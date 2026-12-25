@@ -23,7 +23,7 @@ fn resident_kb(server: &Running) -> anyhow::Result<u64> {
     Ok(String::from_utf8_lossy(&status.stdout).trim().parse()?)
 }
 
-async fn started_with(bucket: &Bucket) -> anyhow::Result<(Running, String)> {
+pub async fn started_with(bucket: &Bucket, copy_bytes: u64) -> anyhow::Result<(Running, String)> {
     let mut server = Running::start_with(&[
         ("BLOB_BACKEND", "s3".to_owned()),
         ("S3_ENDPOINT", bucket.serve().await?),
@@ -31,6 +31,7 @@ async fn started_with(bucket: &Bucket) -> anyhow::Result<(Running, String)> {
         ("S3_REGION", s3_bucket::REGION.to_owned()),
         ("S3_ACCESS_KEY", s3_bucket::ACCESS_KEY.to_owned()),
         ("S3_SECRET_KEY", s3_bucket::SECRET_KEY.to_owned()),
+        ("S3_COPY_BYTES", copy_bytes.to_string()),
     ])
     .await;
     let setup = Request::post("/setup")
@@ -107,7 +108,7 @@ async fn download(server: &Running, login: &str, size: usize) -> anyhow::Result<
 #[tokio::test(flavor = "multi_thread")]
 async fn a_large_file_goes_to_s3_and_back_without_being_held_in_memory() -> anyhow::Result<()> {
     let bucket = Bucket::new(PART, Flaw::Nothing);
-    let (server, login) = started_with(&bucket).await?;
+    let (server, login) = started_with(&bucket, 0).await?;
     upload(&server, &login, SMALL).await?;
     download(&server, &login, SMALL).await?;
     let calm = resident_kb(&server)?;

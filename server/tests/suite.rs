@@ -41,6 +41,7 @@ mod remote_blobs;
 #[path = "binary_http/running.rs"]
 mod running;
 mod s3_bucket;
+mod s3_copies;
 mod s3_memory;
 mod s3_store;
 mod search;

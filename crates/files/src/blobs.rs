@@ -10,14 +10,18 @@ use std::time::Duration;
 use acloud_base::secret::{random_token, unix_now};
 use acloud_base::{Db, Error, Result};
 use bytes::Bytes;
-use futures_util::{Stream, StreamExt};
+use futures_util::{Stream, StreamExt, TryStreamExt};
 use sqlx::PgConnection;
 use tokio::fs::{self, File};
 use tokio::io::AsyncReadExt;
 
 use crate::pipeline::{read_range, write_file};
 
+mod copies;
 mod sweep;
+
+use copies::Copies;
+pub use copies::LocalCopy;
 
 const PART_BYTES: usize = 1024 * 1024;
 const HASH_LENGTH: usize = 64;
@@ -69,6 +73,12 @@ pub trait RemoteBlobs: Send + Sync + Debug {
     fn abort_leftovers(&self, older_than: Duration) -> BoxFuture<'_, Result<u64>>;
 }
 
+#[derive(Clone, Debug)]
+pub struct Remote {
+    pub store: Arc<dyn RemoteBlobs>,
+    pub copy_bytes: u64,
+}
+
 pub async fn hold(c: &mut PgConnection, hashes: &[&str]) -> Result<()> {
     sqlx::query(HOLD).bind(hashes).execute(c).await?;
     Ok(())
@@ -87,7 +97,7 @@ pub async fn release(c: &mut PgConnection, hashes: &[&str]) -> Result<()> {
 pub struct Blobs {
     db: Db,
     root: PathBuf,
-    remote: Option<Arc<dyn RemoteBlobs>>,
+    remote: Option<(Remote, Copies)>,
     claim_every: Duration,
 }
 
@@ -108,9 +118,15 @@ impl Drop for Staged {
 }
 
 impl Blobs {
-    pub fn open(db: Db, root: &Path, remote: Option<Arc<dyn RemoteBlobs>>) -> Result<Self> {
+    pub fn open(db: Db, root: &Path, remote: Option<Remote>) -> Result<Self> {
         std::fs::create_dir_all(root.join("blobs"))?;
         std::fs::create_dir_all(root.join("staging"))?;
+        let remote = remote
+            .map(|remote| {
+                let copies = Copies::open(root.join("copies"), remote.copy_bytes)?;
+                Ok::<_, Error>((remote, copies))
+            })
+            .transpose()?;
         Ok(Self {
             db,
             root: root.to_owned(),
@@ -129,7 +145,7 @@ impl Blobs {
     pub fn backend(&self) -> Backend {
         self.remote
             .as_ref()
-            .map_or(Backend::Local, |remote| remote.backend())
+            .map_or(Backend::Local, |(remote, _)| remote.store.backend())
     }
 
     pub async fn store<S, E, T>(
@@ -161,33 +177,34 @@ impl Blobs {
 
     pub async fn read(&self, hash: &str, range: Range<u64>) -> Result<BlobStream> {
         match File::open(self.path(hash)?).await {
-            Ok(file) => Ok(read_range(file.into_std().await, range)),
-            Err(error) if error.kind() == ErrorKind::NotFound => {
-                let remote = self.remote.as_ref().ok_or(Error::NotFound)?;
-                if range.is_empty() {
-                    return Ok(Box::pin(futures_util::stream::empty()));
-                }
-                remote.read(hash, range).await
-            }
-            Err(error) => Err(error.into()),
+            Err(error) if error.kind() == ErrorKind::NotFound => {}
+            opened => return Ok(read_range(opened?.into_std().await, range)),
         }
+        let (remote, copies) = self.remote.as_ref().ok_or(Error::NotFound)?;
+        if range.is_empty() {
+            return Ok(Box::pin(futures_util::stream::empty()));
+        }
+        let Some(copy) = copies.held(hash).await? else {
+            return remote.store.read(hash, range).await;
+        };
+        let parts = read_range(File::open(&copy).await?.into_std().await, range);
+        Ok(Box::pin(parts.inspect(move |_| {
+            let _in_use = &copy;
+        })))
     }
 
-    pub async fn file(&self, hash: &str) -> Result<File> {
-        Ok(File::open(self.local(hash).await?).await?)
+    pub async fn start(&self, hash: &str, most: u64) -> Result<Vec<u8>> {
+        let parts: Vec<Bytes> = self.read(hash, 0..most).await?.try_collect().await?;
+        Ok(parts.concat())
     }
 
-    pub async fn local(&self, hash: &str) -> Result<PathBuf> {
-        let target = self.path(hash)?;
-        if fs::try_exists(&target).await? {
-            return Ok(target);
+    pub async fn local(&self, hash: &str) -> Result<LocalCopy> {
+        let own = self.path(hash)?;
+        if fs::try_exists(&own).await? {
+            return Ok(LocalCopy::own(own));
         }
-        let remote = self.remote.as_ref().ok_or(Error::NotFound)?;
-        let mut staged = self.stage();
-        remote.fetch(hash, &staged.path).await?;
-        place(&staged.path, &target).await?;
-        staged.is_kept = true;
-        Ok(target)
+        let (remote, copies) = self.remote.as_ref().ok_or(Error::NotFound)?;
+        copies.fetched(hash, remote).await
     }
 
     pub fn staging_directory(&self) -> PathBuf {
@@ -215,10 +232,10 @@ impl Blobs {
 
     async fn keep(&self, staged: &mut Staged, hash: &str) -> Result<()> {
         let target = self.path(hash)?;
-        if let Some(remote) = &self.remote {
+        if let Some((remote, _)) = &self.remote {
             self.claim(hash).await?;
             tokio::select! {
-                stored = remote.put(hash, &staged.path) => stored?,
+                stored = remote.store.put(hash, &staged.path) => stored?,
                 never = self.stay_claimed(hash) => never,
             }
             return self.claim(hash).await;

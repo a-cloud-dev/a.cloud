@@ -9,7 +9,7 @@ use acloud_base::Error;
 use acloud_core::backup::AppKey;
 use acloud_core::testing::aging;
 use acloud_core::{Cloud, CloudConfig as CoreConfig};
-use acloud_files::blobs::{Backend, BlobStream, BoxFuture, RemoteBlobs};
+use acloud_files::blobs::{Backend, BlobStream, BoxFuture, Remote, RemoteBlobs};
 use acloud_files::testing::FolderStore;
 use axum::body::Body;
 use axum::http::{Request, StatusCode};
@@ -56,7 +56,10 @@ async fn cloud_with(
             data: config.data_dir.clone(),
             max_connections: config.db_max_connections,
         },
-        Some(remote),
+        Some(Remote {
+            store: remote,
+            copy_bytes: u64::MAX,
+        }),
         None,
     )
     .await
@@ -131,7 +134,7 @@ async fn files_in_remote_storage_are_backed_up(app: Application) {
 }
 
 #[laravel::test(app = app_with_remote_blobs)]
-async fn the_sweep_removes_an_unused_blob_from_remote_storage(app: Application) {
+async fn the_sweep_removes_an_unused_blob_and_its_copy_from_remote_storage(app: Application) {
     let cloud = app.resolve::<Cloud>().await;
     let bytes = futures_util::stream::iter([Ok::<_, std::io::Error>(bytes::Bytes::from_static(
         b"nobody keeps this",
@@ -142,12 +145,14 @@ async fn the_sweep_removes_an_unused_blob_from_remote_storage(app: Application) 
         .store(bytes, None, ())
         .await
         .expect("a blob");
+    drop(cloud.blobs.local(&blob.hash).await.expect("a copy"));
     aging::age_dead_blobs(&cloud.db).await.expect("long unused");
 
     cloud.blobs.sweep().await.expect("swept");
 
     let data = &app.config().section::<app::config::CloudConfig>().data_dir;
     assert!(!data.join("bucket").join(&blob.hash).exists());
+    assert!(!data.join("copies").join(&blob.hash).exists());
 }
 
 #[laravel::test(app = app_with_remote_blobs)]

@@ -44,8 +44,7 @@ pub async fn show(
             .try_clone()
             .map_err(|error| Error::invalid("ids", error.to_string()))?;
         archive::write(&mut handle, &members, |hash| {
-            std::fs::File::open(runtime.block_on(blobs.local(hash))?)
-                .map_err(|error| Error::invalid("ids", error.to_string()))
+            runtime.block_on(blobs.local(hash))
         })?;
         Ok::<_, Error>(temp)
     })

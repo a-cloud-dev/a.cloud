@@ -178,7 +178,8 @@ impl S3BlobStore {
         if response.status() == StatusCode::NOT_FOUND {
             return Err(Error::NotFound);
         }
-        if !response.status().is_success() {
+        let is_past_the_end = response.status() == StatusCode::RANGE_NOT_SATISFIABLE;
+        if !response.status().is_success() && !is_past_the_end {
             return Err(unreadable(&format!("GET answered {}", response.status())));
         }
         Ok(response)
@@ -272,6 +273,9 @@ impl RemoteBlobs for S3BlobStore {
     fn read<'a>(&'a self, hash: &'a str, range: Range<u64>) -> BoxFuture<'a, Result<BlobStream>> {
         Box::pin(async move {
             let response = self.get(hash, Some(range)).await?;
+            if response.status() == StatusCode::RANGE_NOT_SATISFIABLE {
+                return Ok(Box::pin(futures_util::stream::empty()) as BlobStream);
+            }
             Ok(stall::download(response, self.idle))
         })
     }

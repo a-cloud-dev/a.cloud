@@ -51,6 +51,8 @@ pub struct ClusterConfig {
     pub s3_secret_key: Option<String>,
     #[env("S3_FORCE_PATH_STYLE", default = true)]
     pub s3_force_path_style: bool,
+    #[env("S3_COPY_BYTES", default = 10_737_418_240)]
+    pub s3_copy_bytes: u64,
     #[env("EVENT_BUS_URL")]
     pub event_bus_url: Option<String>,
 }

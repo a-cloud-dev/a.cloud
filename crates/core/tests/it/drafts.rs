@@ -191,10 +191,10 @@ async fn replaced_content_is_released_for_the_sweep_and_restoring_ends_the_runni
     }
     w.cloud.blobs.sweep().await.unwrap();
     assert!(
-        w.cloud.files.blobs().file(&replaced).await.is_err(),
+        w.cloud.files.blobs().local(&replaced).await.is_err(),
         "the replaced content is swept"
     );
-    assert!(w.cloud.files.blobs().file(&current).await.is_ok());
+    assert!(w.cloud.files.blobs().local(&current).await.is_ok());
 
     let versions = w.cloud.files.versions(ann, id).await.unwrap();
     w.cloud

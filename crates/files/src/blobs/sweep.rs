@@ -24,6 +24,7 @@ enum Outcome {
 impl Blobs {
     pub async fn sweep(&self) -> Result<u64> {
         self.abort_leftovers().await;
+        self.tidy_copies().await;
         let mut guard = self.db.connection().await?.detach();
         let is_free: bool = sqlx::query_scalar("SELECT pg_try_advisory_lock_shared($1, $2)")
             .bind(BACKUP_LOCK.0)
@@ -40,12 +41,20 @@ impl Blobs {
     }
 
     async fn abort_leftovers(&self) {
-        let Some(remote) = &self.remote else {
+        let Some((remote, _)) = &self.remote else {
             return;
         };
-        match remote.abort_leftovers(LEFTOVERS_AFTER).await {
+        match remote.store.abort_leftovers(LEFTOVERS_AFTER).await {
             Ok(aborted) => tracing::info!(aborted, "unfinished uploads to the blob store swept"),
             Err(error) => tracing::warn!(%error, "unfinished uploads were not swept"),
+        }
+    }
+
+    async fn tidy_copies(&self) {
+        if let Some((_, copies)) = &self.remote
+            && let Err(error) = copies.tidy().await
+        {
+            tracing::warn!(%error, "the copies of remote files were not tidied");
         }
     }
 
@@ -110,14 +119,19 @@ impl Blobs {
             }
             Err(error) => return Err(error.into()),
         }
+        if let Some((_, copies)) = &self.remote
+            && !copies.remove(hash).await?
+        {
+            return Ok(Outcome::Keep);
+        }
         self.remove(hash).await?;
         Ok(Outcome::Removed)
     }
 
     async fn remove(&self, hash: &str) -> Result<()> {
         let target = self.path(hash)?;
-        if let Some(remote) = &self.remote {
-            remote.delete(hash).await?;
+        if let Some((remote, _)) = &self.remote {
+            remote.store.delete(hash).await?;
         }
         match tokio::fs::remove_file(target).await {
             Err(error) if error.kind() != ErrorKind::NotFound => Err(error.into()),

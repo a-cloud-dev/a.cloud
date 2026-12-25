@@ -39,11 +39,10 @@ pub mod transfers;
 pub mod users;
 
 use std::path::{Path, PathBuf};
-use std::sync::Arc;
 use std::time::Duration;
 
 use acloud_base::{Db, Error, Result, error, secret};
-use acloud_files::blobs::{Blobs, RemoteBlobs};
+use acloud_files::blobs::{Blobs, Remote};
 use acloud_files::uploads::Uploads;
 use sqlx::{Connection, PgConnection, PgPool};
 
@@ -112,7 +111,7 @@ impl Cloud {
 
     pub async fn open_with(
         config: &CloudConfig,
-        remote_blobs: Option<Arc<dyn RemoteBlobs>>,
+        remote_blobs: Option<Remote>,
         event_bus_url: Option<&str>,
     ) -> Result<Self> {
         let mut migrating = PgConnection::connect(&config.database_url).await?;
@@ -144,7 +143,7 @@ impl Cloud {
     pub fn with_options(
         db: PgPool,
         data: &Path,
-        remote_blobs: Option<Arc<dyn RemoteBlobs>>,
+        remote_blobs: Option<Remote>,
         event_bus_url: Option<&str>,
     ) -> Result<Self> {
         let base = Db::new(db.clone());

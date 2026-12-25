@@ -2,7 +2,6 @@ use acloud_core::backup::AppKey;
 use acloud_core::plugins::{ComponentGrant, ComponentHop, Cutover};
 use serde_json::json;
 use sqlx::PgPool;
-use tokio::io::AsyncReadExt;
 
 use crate::support::{
     Chain, QUERY, SCOPE, STORE, TestResult, World, authority_of, chain, empty_world, spec, world,
@@ -137,13 +136,10 @@ async fn a_restored_graph_answers_as_before_and_keeps_its_bytes(db: PgPool) -> T
     }
     assert_eq!(hops(&target).await?, before);
     for hop in before.iter().flatten() {
-        let mut bytes = Vec::new();
-        target
+        let bytes = target
             .cloud
             .blobs
-            .file(&hop.provider_blob_hash)
-            .await?
-            .read_to_end(&mut bytes)
+            .start(&hop.provider_blob_hash, u64::MAX)
             .await?;
         assert_eq!(
             blake3::hash(&bytes).to_hex().as_str(),

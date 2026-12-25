@@ -4,6 +4,7 @@ use std::io::{self, Write};
 use acloud_base::{Error, Result};
 use acloud_core::Cloud;
 use acloud_core::files::Entry;
+use acloud_files::blobs::LocalCopy;
 
 pub const MAX_ENTRIES: usize = 5_000;
 pub const MAX_BYTES: i64 = 2 * 1024 * 1024 * 1024;
@@ -95,7 +96,7 @@ async fn collect(
 pub fn write<W: Write + io::Seek>(
     sink: W,
     plan: &Plan,
-    open: impl Fn(&str) -> Result<std::fs::File>,
+    copy_of: impl Fn(&str) -> Result<LocalCopy>,
 ) -> Result<()> {
     let mut zip = zip::ZipWriter::new(sink);
     let options = zip::write::SimpleFileOptions::default()
@@ -109,7 +110,8 @@ pub fn write<W: Write + io::Seek>(
         } else if let Some(blob) = &member.blob {
             zip.start_file(&member.path, options)
                 .map_err(|error| corrupt(&error))?;
-            let mut file = open(blob)?;
+            let copy = copy_of(blob)?;
+            let mut file = std::fs::File::open(&copy).map_err(|error| corrupt(&error))?;
             io::copy(&mut file, &mut zip).map_err(|error| corrupt(&error))?;
         }
     }

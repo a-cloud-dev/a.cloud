@@ -5,7 +5,7 @@ use std::time::Duration;
 
 use acloud_base::{Db, Error, Result};
 use acloud_core::testing::aging;
-use acloud_files::blobs::{Backend, BlobStream, Blobs, BoxFuture, RemoteBlobs, StoredBlob};
+use acloud_files::blobs::{Backend, BlobStream, Blobs, BoxFuture, Remote, RemoteBlobs, StoredBlob};
 use acloud_files::testing::FolderStore;
 use bytes::Bytes;
 use sqlx::PgPool;
@@ -77,7 +77,11 @@ impl Shelf {
             db: self.db.clone(),
         };
         let root = self.data.path().join(name);
-        Blobs::open(Db::new(self.db.clone()), &root, Some(Arc::new(store)))
+        let remote = Remote {
+            store: Arc::new(store),
+            copy_bytes: u64::MAX,
+        };
+        Blobs::open(Db::new(self.db.clone()), &root, Some(remote))
     }
 
     fn object(&self, stored: &StoredBlob) -> PathBuf {

@@ -1,5 +1,6 @@
 use std::collections::BTreeMap;
 use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
+use std::time::Duration;
 
 use axum::Router;
 use axum::body::{Body, Bytes};
@@ -14,6 +15,7 @@ pub const REGION: &str = "test-1";
 pub const ACCESS_KEY: &str = "test-access";
 pub const SECRET_KEY: &str = "test-secret";
 const PAGE: usize = 2;
+const SLOW: Duration = Duration::from_millis(400);
 const MOST_PARTS: u32 = 10_000;
 const EMPTY: &str = "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855";
 
@@ -24,6 +26,7 @@ pub enum Flaw {
     SecondPartFails,
     SecondPartHangs,
     CompletionFails,
+    SlowReads,
 }
 
 struct Unfinished {
@@ -38,6 +41,7 @@ struct Held {
     unfinished: BTreeMap<String, Unfinished>,
     largest_request: usize,
     parts: u32,
+    reads: BTreeMap<String, u32>,
 }
 
 #[derive(Clone, Default)]
@@ -85,6 +89,10 @@ impl Bucket {
         self.held().parts
     }
 
+    pub fn reads(&self, key: &str) -> u32 {
+        self.held().reads.get(key).copied().unwrap_or_default()
+    }
+
     pub fn begin(&self, key: &str, initiated: &str) -> String {
         let mut held = self.held();
         let id = format!("{:04}+/<&>", held.unfinished.len());
@@ -118,7 +126,13 @@ impl Bucket {
         let part = query.get("partNumber").and_then(|text| text.parse().ok());
         match (head.method, query.get("uploadId"), part) {
             (Method::GET, None, None) if query.contains_key("uploads") => self.list(&query),
-            (Method::GET, ..) => self.read(&key, head.headers.get("range")),
+            (Method::GET, ..) => {
+                *self.held().reads.entry(key.clone()).or_default() += 1;
+                if self.flaw == Flaw::SlowReads {
+                    tokio::time::sleep(SLOW).await;
+                }
+                self.read(&key, head.headers.get("range"))
+            }
             (Method::POST, None, None) => {
                 let id = self.begin(&key, "2999-01-01T00:00:00.000Z");
                 format!("<Result><UploadId>{}</UploadId></Result>", escaped(&id)).into_response()
@@ -241,6 +255,7 @@ impl Bucket {
             return Body::from(object.clone()).into_response();
         };
         match object.get(first..object.len().min(last + 1)) {
+            Some([]) => StatusCode::RANGE_NOT_SATISFIABLE.into_response(),
             Some(part) => (StatusCode::PARTIAL_CONTENT, part.to_vec()).into_response(),
             None => StatusCode::RANGE_NOT_SATISFIABLE.into_response(),
         }

@@ -1,5 +1,3 @@
-use std::path::Path;
-
 use acloud_base::Error;
 use acloud_core::backup::AppKey;
 use acloud_core::files::Permissions;
@@ -207,7 +205,7 @@ async fn a_backup_taken_while_files_are_written_is_one_consistent_snapshot(db: P
         .unwrap();
     for hash in &hashes {
         let path = other.files.blobs().local(hash).await.unwrap();
-        assert!(Path::new(&path).exists(), "{hash}");
+        assert!(path.exists(), "{hash}");
         assert_eq!(
             blake3::hash(&std::fs::read(path).unwrap())
                 .to_hex()

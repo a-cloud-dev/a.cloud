@@ -52,7 +52,7 @@ async fn clean_up(w: &World, hashes: &[String]) {
 async fn still_stored(w: &World, hashes: &[String]) -> usize {
     let mut stored = 0;
     for hash in hashes {
-        if w.cloud.files.blobs().file(hash).await.is_ok() {
+        if w.cloud.files.blobs().local(hash).await.is_ok() {
             stored += 1;
         }
     }

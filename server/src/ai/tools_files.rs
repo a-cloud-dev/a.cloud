@@ -6,6 +6,8 @@ use serde_json::{Value, json};
 
 use crate::ai::tools::{ToolEnv, ToolOutcome};
 
+const MAX_PHOTO: u64 = 512 * 1024;
+
 pub async fn search_suite(env: &ToolEnv<'_>, args: &Value) -> Result<ToolOutcome, String> {
     let query = args["query"].as_str().unwrap_or("").trim();
     let limit = usize::try_from(args["limit"].as_i64().unwrap_or(12).clamp(1, 25)).unwrap_or(12);
@@ -91,10 +93,9 @@ pub async fn find_photos(env: &ToolEnv<'_>, args: &Value) -> Result<ToolOutcome,
         }
         items.push(json!({"id": entry.node.id, "name": entry.name, "mime": entry.node.mime, "size": entry.node.size}));
         if images.len() < 3
-            && entry.node.size <= 512 * 1024
+            && entry.node.size <= MAX_PHOTO.cast_signed()
             && let Ok(blob) = entry.node.content()
-            && let Ok(path) = env.cloud.files.blobs().local(blob).await
-            && let Ok(bytes) = tokio::fs::read(path).await
+            && let Ok(bytes) = env.cloud.files.blobs().start(blob, MAX_PHOTO).await
         {
             images.push(AiImageAttachment {
                 label: entry.name.clone(),
@@ -116,6 +117,7 @@ mod tests {
     use acloud_core::files::Put;
     use acloud_core::users::NewUser;
     use acloud_core::{Cloud, CloudConfig};
+    use acloud_files::blobs::Remote;
     use acloud_files::testing::FolderStore;
     use serde_json::json;
 
@@ -133,7 +135,10 @@ mod tests {
             data: data.path().to_owned(),
             max_connections: 4,
         };
-        let remote = FolderStore::open(&data.path().join("bucket")).expect("a store");
+        let remote = Remote {
+            store: FolderStore::open(&data.path().join("bucket")).expect("a store"),
+            copy_bytes: u64::MAX,
+        };
         let cloud = Cloud::open_with(&config, Some(remote), None)
             .await
             .expect("the cloud");

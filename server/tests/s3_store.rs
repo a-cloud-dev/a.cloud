@@ -64,7 +64,7 @@ async fn serve(manner: Manner) -> anyhow::Result<S3BlobStore> {
     store_at(s3_bucket::serve(router).await?, u64::MAX)
 }
 
-fn config(endpoint: String) -> S3Config {
+pub fn config(endpoint: String) -> S3Config {
     S3Config {
         endpoint,
         bucket: s3_bucket::NAME.to_owned(),
