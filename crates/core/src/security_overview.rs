@@ -2,6 +2,7 @@ use sqlx::PgPool;
 
 use crate::Result;
 use crate::passwords::{self, MAX_MINIMUM_LENGTH, MIN_FLOOR_LENGTH};
+use crate::plugins::commit_rights;
 use crate::settings::Settings;
 
 const TOP: i64 = 10;
@@ -100,13 +101,15 @@ pub async fn end_everyone_except(db: &PgPool, keep_user: i64) -> Result<u64> {
 }
 
 pub async fn revoke_tokens_of(db: &PgPool, user_id: i64) -> Result<u64> {
+    let mut tx = db.begin().await?;
     let apps = sqlx::query("DELETE FROM app_tokens WHERE user_id = $1")
         .bind(user_id)
-        .execute(db)
+        .execute(&mut *tx)
         .await?;
     let agents = sqlx::query("UPDATE agent_tokens SET revoked_at = extract(epoch FROM now())::bigint WHERE user_id = $1 AND revoked_at IS NULL")
         .bind(user_id)
-        .execute(db)
+        .execute(&mut *tx)
         .await?;
+    commit_rights(tx).await?;
     Ok(apps.rows_affected() + agents.rows_affected())
 }

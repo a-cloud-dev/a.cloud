@@ -1,5 +1,6 @@
 mod decide;
 mod lease;
+mod raise;
 mod settle;
 mod snapshot;
 
@@ -19,6 +20,8 @@ use super::components::{ComponentHop, Unbound};
 pub use decide::{Actor, PROVIDER_OFF, Verdict, Who};
 use decide::{Answer, NO_ACCOUNT, NO_BINDING, NOT_ACTIVE, Question};
 use lease::{Held, Keeper};
+pub(crate) use raise::commit_rights;
+pub use raise::{Raise, noting_rights};
 pub use settle::Settlement;
 use snapshot::{Accounts, Snapshot};
 

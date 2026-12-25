@@ -1,6 +1,7 @@
 use serde_json::json;
 use sqlx::PgConnection;
 
+use crate::plugins::commit_rights;
 use crate::secret::unix_now;
 
 use super::super::Plugins;
@@ -108,7 +109,7 @@ impl Plugins {
         lock_scope(&mut tx, grant.scope).await?;
         grant_on(&mut tx, grant, digest, actor).await?;
         decide(&mut tx, grant.scope, &grant.refusal(), true).await?;
-        tx.commit().await?;
+        commit_rights(tx).await?;
         Ok(())
     }
 
@@ -142,7 +143,7 @@ impl Plugins {
             )
             .await?;
         }
-        tx.commit().await?;
+        commit_rights(tx).await?;
         Ok(())
     }
 

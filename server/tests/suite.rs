@@ -39,6 +39,7 @@ mod search;
 #[path = "second_factor/main.rs"]
 mod second_factor;
 mod sending;
+mod settling;
 mod sharing;
 mod shell;
 #[path = "sso/main.rs"]

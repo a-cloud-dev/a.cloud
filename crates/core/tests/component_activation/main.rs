@@ -5,6 +5,7 @@ mod connections;
 mod grants;
 mod install;
 mod publisher;
+mod raises;
 mod resolver;
 mod revocation;
 mod rights;

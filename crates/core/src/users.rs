@@ -18,6 +18,7 @@ pub(crate) use login::person_named;
 use crate::files::txn::Gate;
 use crate::passwords::hash_password;
 pub use crate::passwords::{MIN_PASSWORD_LENGTH, minimum_length as minimum_password_length};
+use crate::plugins::commit_rights;
 use crate::secret::{fresh_etag, unix_now};
 use crate::{Error, Result};
 
@@ -263,7 +264,7 @@ impl Users {
         .await
         .map_err(|error| Error::from(error).or_exists("email"))?;
         require_an_admin(&mut tx).await?;
-        tx.commit().await?;
+        commit_rights(tx).await?;
         self.invalidate();
         Ok(user)
     }

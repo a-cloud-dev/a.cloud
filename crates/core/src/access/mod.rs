@@ -10,6 +10,7 @@ use sqlx::{FromRow, PgConnection, PgPool};
 
 use crate::error::{Error, Result};
 use crate::events::{CHANNEL_ACCESS_CHANGED, EventBus};
+use crate::plugins::commit_rights;
 use crate::secret::unix_now;
 
 pub use model::{
@@ -128,7 +129,7 @@ impl Access {
             .execute(&mut *tx)
             .await?;
         }
-        tx.commit().await?;
+        commit_rights(tx).await?;
         self.invalidate();
         let _ = self.events.publish(CHANNEL_ACCESS_CHANGED, "zones").await;
         self.snapshot().await
@@ -155,7 +156,7 @@ impl Access {
             .execute(&mut *tx)
             .await?;
         }
-        tx.commit().await?;
+        commit_rights(tx).await?;
         self.invalidate();
         let _ = self
             .events

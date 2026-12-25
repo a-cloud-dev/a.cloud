@@ -2,7 +2,7 @@ use std::time::{Duration, Instant};
 
 use acloud_core::{
     Cloud,
-    plugins::{Actor, Rights, Verdict, Who},
+    plugins::{Actor, Rights, Settlement, Verdict, Who},
     users::NewUser,
 };
 use sqlx::{PgPool, postgres::PgPoolOptions};
@@ -71,7 +71,7 @@ async fn a_revoked_edge_is_refused_as_soon_as_the_revocation_returned(db: PgPool
     assert!(stage.allowed(&rights).await?);
 
     stage.world.revoke(&stage.chain.store).await?;
-    stage.world.plugins.settle_rights().await?;
+    stage.world.plugins.settle_newest().await?;
 
     assert!(!stage.allowed(&rights).await?);
     assert_eq!(rights.database_checks(), 0);
@@ -93,7 +93,7 @@ async fn every_node_has_the_revocation_when_the_request_returns(db: PgPool) -> T
     }
 
     stage.world.revoke(&stage.chain.store).await?;
-    stage.world.plugins.settle_rights().await?;
+    stage.world.plugins.settle_newest().await?;
 
     for node in &nodes {
         assert!(!stage.allowed(node).await?);
@@ -112,7 +112,7 @@ async fn a_change_made_in_plain_sql_counts_too(db: PgPool) -> TestResult {
         .bind(stage.user)
         .execute(&db)
         .await?;
-    stage.world.plugins.settle_rights().await?;
+    stage.world.plugins.settle_newest().await?;
 
     assert!(!stage.allowed(&rights).await?);
     assert_eq!(rights.database_checks(), 0);
@@ -133,7 +133,7 @@ async fn a_cut_notification_channel_keeps_no_revoked_right(db: PgPool) -> TestRe
     assert!(cut >= 1);
 
     stage.world.revoke(&stage.chain.store).await?;
-    stage.world.plugins.settle_rights().await?;
+    stage.world.plugins.settle_newest().await?;
 
     assert!(!stage.allowed(&rights).await?);
     Ok(())
@@ -187,15 +187,20 @@ async fn a_dead_node_delays_the_request_for_one_lease_only(db: PgPool) -> TestRe
     stage.world.revoke(&stage.chain.store).await?;
 
     let started = Instant::now();
-    let settled = stage.world.plugins.settle_rights().await?;
+    let settled = stage.world.plugins.settle_newest().await?;
 
     assert!(started.elapsed() >= PAST_THE_LEASE);
-    assert_eq!(settled.lapsed, 1);
-    let left: i64 = sqlx::query_scalar("SELECT count(*) FROM plugin_rights_nodes")
-        .fetch_one(&db)
-        .await?;
-    assert_eq!(left, 0);
-    Ok(())
+    assert_eq!(settled, Settlement::RanOut);
+    while started.elapsed() < PAST_THE_LEASE * 2 {
+        let left: i64 = sqlx::query_scalar("SELECT count(*) FROM plugin_rights_nodes")
+            .fetch_one(&db)
+            .await?;
+        if left == 0 {
+            return Ok(());
+        }
+        tokio::time::sleep(Duration::from_millis(20)).await;
+    }
+    panic!("the dead node is still waited for");
 }
 
 #[sqlx::test]
@@ -219,12 +224,12 @@ async fn a_node_that_cannot_confirm_is_reported_and_denies_without_its_lease(
     stage.world.revoke(&stage.chain.store).await?;
 
     let plugins = stage.world.plugins.clone();
-    let request = tokio::spawn(async move { plugins.settle_rights().await });
+    let request = tokio::spawn(async move { plugins.settle_newest().await });
     tokio::time::sleep(Duration::from_secs(3)).await;
     assert!(!request.is_finished());
     let settled = request.await??;
 
-    assert_eq!(settled.lapsed, 1);
+    assert_eq!(settled, Settlement::RanOut);
     assert_eq!(cut_off.leased_revision(), None);
     assert!(stage.allowed(&cut_off).await.is_err());
     drop(taken);
@@ -245,10 +250,10 @@ async fn a_node_stopped_inside_a_transaction_holds_no_request_up(db: PgPool) -> 
         .await?;
     stage.world.revoke(&stage.chain.store).await?;
 
-    let settling = stage.world.plugins.settle_rights();
+    let settling = stage.world.plugins.settle_newest();
     let settled = tokio::time::timeout(PAST_THE_LEASE * 2, settling).await??;
 
-    assert_eq!(settled.lapsed, 1);
+    assert_eq!(settled, Settlement::RanOut);
     paused.rollback().await?;
     Ok(())
 }
@@ -261,9 +266,9 @@ async fn a_settlement_that_fails_answers_only_after_the_lease(db: PgPool) -> Tes
         .await?;
     let started = Instant::now();
 
-    let settled = stage.world.plugins.settle_rights().await;
+    let settled = stage.world.plugins.settle_newest().await?;
 
-    assert!(settled.is_err());
+    assert_eq!(settled, Settlement::RanOut);
     assert!(started.elapsed() >= Duration::from_secs(4));
     Ok(())
 }

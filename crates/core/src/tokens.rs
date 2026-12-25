@@ -7,6 +7,7 @@ use sqlx::PgPool;
 
 use crate::attempts::{Attempts, address_key};
 use crate::identity::second_factor_applies;
+use crate::plugins::commit_rights;
 use crate::secret::{digest, random_token, unix_now};
 use crate::users::{User, Users};
 use crate::{Error, Result};
@@ -176,11 +177,13 @@ impl Tokens {
     }
 
     pub async fn revoke(&self, user_id: i64, id: i64) -> Result<()> {
+        let mut tx = self.db.begin().await?;
         let removed = sqlx::query("DELETE FROM app_tokens WHERE id = $1 AND user_id = $2")
             .bind(id)
             .bind(user_id)
-            .execute(&self.db)
+            .execute(&mut *tx)
             .await?;
+        commit_rights(tx).await?;
         self.forget_all();
         if removed.rows_affected() == 0 {
             return Err(Error::NotFound);
@@ -189,11 +192,13 @@ impl Tokens {
     }
 
     pub async fn revoke_secret(&self, user_id: i64, secret: &str) -> Result<()> {
+        let mut tx = self.db.begin().await?;
         let removed = sqlx::query("DELETE FROM app_tokens WHERE user_id = $1 AND token_hash = $2")
             .bind(user_id)
             .bind(digest(secret).as_slice())
-            .execute(&self.db)
+            .execute(&mut *tx)
             .await?;
+        commit_rights(tx).await?;
         self.forget_all();
         if removed.rows_affected() == 0 {
             return Err(Error::NotFound);

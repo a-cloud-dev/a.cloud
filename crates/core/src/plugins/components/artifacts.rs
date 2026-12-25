@@ -1,4 +1,5 @@
 use crate::capabilities::sql::Migration;
+use crate::plugins::commit_rights;
 
 use serde_json::{Value, json};
 use sqlx::PgConnection;
@@ -43,7 +44,7 @@ impl Plugins {
     ) -> Result<()> {
         let mut tx = self.db.begin().await?;
         change_trust(&mut tx, authority, trusted, actor).await?;
-        tx.commit().await?;
+        commit_rights(tx).await?;
         Ok(())
     }
 
@@ -69,7 +70,7 @@ impl Plugins {
             ));
         }
         change_trust(&mut tx, &key, trusted, actor).await?;
-        tx.commit().await?;
+        commit_rights(tx).await?;
         Ok(())
     }
 
@@ -81,7 +82,7 @@ impl Plugins {
     ) -> Result<()> {
         let mut tx = self.db.begin().await?;
         set_desired_on(&mut tx, plugin, desired, actor).await?;
-        tx.commit().await?;
+        commit_rights(tx).await?;
         Ok(())
     }
 
@@ -103,7 +104,7 @@ impl Plugins {
             tx.rollback().await?;
             return Ok(false);
         }
-        tx.commit().await?;
+        commit_rights(tx).await?;
         Ok(true)
     }
 }

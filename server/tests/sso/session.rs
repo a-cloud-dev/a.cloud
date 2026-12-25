@@ -1,3 +1,5 @@
+use std::time::Duration;
+
 use acloud_core::Cloud;
 use acloud_core::testing::rights::{knows_node, lagging_node};
 use laravel::testing::TestResponse;
@@ -240,7 +242,15 @@ async fn a_callback_that_takes_the_admin_role_settles_the_rights(app: Applicatio
     fresh_login(&app, "bob").await.assert_authenticated();
 
     assert!(!is_admin(&cloud, "bob").await);
-    assert!(!knows_node(&cloud.db, "lagging").await.expect("node"));
+    let forgotten = async {
+        while knows_node(&cloud.db, "lagging").await.expect("node") {
+            tokio::time::sleep(Duration::from_millis(20)).await;
+        }
+    };
+    let patience = Duration::from_secs(5);
+    tokio::time::timeout(patience, forgotten)
+        .await
+        .expect("forgotten");
 }
 
 async fn account(cloud: &Cloud, username: &str) -> acloud_core::users::User {

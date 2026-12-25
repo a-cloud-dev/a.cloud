@@ -95,7 +95,9 @@ The database holds one revision. Deferred triggers raise it once in every transa
 
 A node renews its lease every 500 ms: in one statement it locks the revision row for reading and records itself and the revision it holds. That lock waits for every uncommitted change and makes every later change wait for the renewal. A lease counts from the moment before the renewal started, on the node's own monotonic clock and also on its wall clock, and is trusted for 3 s. A new snapshot is installed only while the node's row is still there.
 
-The request that changed a right calls `settle_rights` before it answers. It waits until every node row shows the new revision, at most 4 s on its own monotonic clock, then removes the rows that did not, and says how many there were.
+Whoever changes a right in the core ends the transaction with `commit_rights`. Before the commit it asks, over the connection of the transaction, whether the revision was raised, and notes the new number for the request it runs in. A request without such a note asks nothing and waits for nobody: an upload never does.
+
+A request with a note calls `settle_rights` before it answers. It waits until every node row shows that revision, at most 4 s after the commit, the wait for a connection included. Then the answer is the normal one in every case: the change is stored, and a node that did not confirm has lost its lease by then. The rows of such nodes are removed right after the answer, and the log says so. A place that changes rights without `commit_rights` would only be answered too early, the lease ends either way.
 
 ### A node that does not answer
 
@@ -105,12 +107,15 @@ A node that died, or cannot reach the database, keeps its row. The request that 
 - The silent node may still use its old snapshot while its lease lasts, at most 3 s. The revocation is committed but not yet effective there.
 - After that it has no lease. It asks the database, which already has the revocation, and if it cannot, it denies.
 
-Proof, all in `crates/core/tests/component_activation/rights.rs`:
+Proof, where no file is named in `crates/core/tests/component_activation/rights.rs`:
 
 | Statement | Test |
 | --- | --- |
 | The request is not answered while a node is unconfirmed, the node is counted, and without its lease it denies | `a_node_that_cannot_confirm_is_reported_and_denies_without_its_lease` |
 | Without a lease a node uses the database, not old rights | `an_expired_lease_asks_the_database` |
+| A change of rights is noted for its request, another change is not | `raises.rs`: `every_change_of_rights_is_noted_for_its_request`, `a_change_that_touches_no_right_is_not_noted` |
+| Without a free connection the answer comes after 4 s | `raises.rs`: `without_a_free_connection_the_answer_comes_within_the_promised_time` |
+| A stored change is a success although no node can be asked, and an upload does not wait | `server/tests/settling.rs` |
 | A dead node delays one request by one lease and is then removed | `a_dead_node_delays_the_request_for_one_lease_only` |
 | An unreachable database ends in denial | `an_unreachable_database_ends_in_denial` |
 | A node stopped inside a transaction holds no request up | `a_node_stopped_inside_a_transaction_holds_no_request_up` |

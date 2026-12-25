@@ -44,7 +44,7 @@ async fn rights_benchmark(db: PgPool) -> TestResult {
             .execute(&stage.world.db)
             .await?;
         let started = Instant::now();
-        stage.world.plugins.settle_rights().await?;
+        stage.world.plugins.settle_newest().await?;
         settles.push(started.elapsed());
     }
     report("one statement", statements);

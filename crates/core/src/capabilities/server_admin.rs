@@ -6,6 +6,7 @@ use super::settings::require_operator;
 use super::sql::lock_plugin;
 use super::{ApprovedServer, Capabilities, CapabilityError, CapabilityResult};
 use crate::plugins::Plugins;
+use crate::plugins::commit_rights;
 
 const DECLARED: &str = "WITH live AS (SELECT m.digest FROM plugin_component_scopes s
         JOIN plugin_component_live_members m
@@ -198,7 +199,7 @@ impl Capabilities {
             return Err(CapabilityError::Limit("64 servers at most".into()));
         }
         note_approval(&mut tx, (tenant, plugin), server, operator).await?;
-        tx.commit().await?;
+        commit_rights(tx).await?;
         Ok(())
     }
 
@@ -221,7 +222,7 @@ impl Capabilities {
         let server =
             allowed.ok_or_else(|| CapabilityError::Invalid("there is no such server".into()))?;
         note_approval(&mut tx, (tenant, plugin), &server, operator).await?;
-        tx.commit().await?;
+        commit_rights(tx).await?;
         Ok(())
     }
 
@@ -255,7 +256,7 @@ impl Capabilities {
             details,
         )
         .await?;
-        tx.commit().await?;
+        commit_rights(tx).await?;
         Ok(())
     }
 }

@@ -1,6 +1,8 @@
 use serde_json::json;
 use sqlx::PgConnection;
 
+use crate::plugins::commit_rights;
+
 use super::super::Plugins;
 use super::activation::{Activation, Cutover, Switch, apply};
 use super::artifacts::set_desired_on;
@@ -30,7 +32,7 @@ impl Plugins {
             let artifacts = found.graph.order.clone();
             reactivate(&mut tx, found, &artifacts, actor).await?;
         }
-        tx.commit().await?;
+        commit_rights(tx).await?;
         Ok(())
     }
 
@@ -55,7 +57,7 @@ impl Plugins {
         }
         remove(&mut tx, plugin).await?;
         record(&mut tx, actor, "component.uninstall", plugin, json!({})).await?;
-        tx.commit().await?;
+        commit_rights(tx).await?;
         Ok(())
     }
 }

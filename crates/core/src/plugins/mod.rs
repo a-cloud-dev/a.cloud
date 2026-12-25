@@ -22,8 +22,8 @@ pub use components::{
     is_port_capability, platform_event_sentence, port_capability, resolve_components,
 };
 pub use model::{InstalledPlugin, PluginArtwork, PluginRegistry, is_registry_key};
-pub(crate) use rights::CHANNEL_RIGHTS;
-pub use rights::{Actor, PROVIDER_OFF, Rights, Settlement, Verdict, Who};
+pub use rights::{Actor, PROVIDER_OFF, Raise, Rights, Settlement, Verdict, Who, noting_rights};
+pub(crate) use rights::{CHANNEL_RIGHTS, commit_rights};
 
 #[derive(Clone)]
 pub struct Plugins {

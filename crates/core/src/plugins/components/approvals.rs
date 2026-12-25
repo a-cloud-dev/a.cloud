@@ -1,6 +1,8 @@
 use serde_json::{Value, json};
 use sqlx::PgConnection;
 
+use crate::plugins::commit_rights;
+
 use super::super::Plugins;
 use super::audit::record;
 use super::check_scope;
@@ -64,7 +66,7 @@ impl Plugins {
             let action = "component.revoke_approval";
             record(&mut tx, actor, action, &edge.consumer, details).await?;
         }
-        tx.commit().await?;
+        commit_rights(tx).await?;
         Ok(())
     }
 }

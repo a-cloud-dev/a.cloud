@@ -4,6 +4,7 @@ use sqlx::PgConnection;
 use super::SqlHost;
 use super::roles::{find_store, lock_plugin, run};
 use crate::capabilities::{CapabilityError, CapabilityResult};
+use crate::plugins::commit_rights;
 use crate::secret::unix_now;
 
 const RECORD: &str = include_str!("../../../sql/plugins/record_component_audit.sql");
@@ -59,7 +60,7 @@ impl SqlHost {
         lock_plugin(&mut tx, plugin).await?;
         forget_services(&mut tx, plugin).await?;
         let Some(store) = find_store(&mut tx, plugin).await? else {
-            tx.commit().await?;
+            commit_rights(tx).await?;
             return Ok(());
         };
         let mut roles = login_roles(&mut tx, plugin).await?;
@@ -92,7 +93,7 @@ impl SqlHost {
             .bind(json!({}))
             .execute(&mut *tx)
             .await?;
-        tx.commit().await?;
+        commit_rights(tx).await?;
         Ok(())
     }
 }

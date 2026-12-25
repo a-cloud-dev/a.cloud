@@ -3,6 +3,7 @@ use sqlx::PgConnection;
 use super::expiry::Only;
 use super::{User, Users, lock_admin_set, require_an_admin};
 use crate::files::transfer::move_account_tree;
+use crate::plugins::commit_rights;
 use crate::secret::unix_now;
 use crate::{Error, Result};
 
@@ -105,7 +106,7 @@ impl Users {
         require_plain_account(&mut tx, id).await?;
         let outcome = self.apply(&mut tx, id, fate, retention_days).await?;
         require_an_admin(&mut tx).await?;
-        tx.commit().await?;
+        commit_rights(tx).await?;
         self.invalidate();
         Ok(outcome)
     }
@@ -173,13 +174,15 @@ impl Users {
 
     pub async fn restore(&self, id: i64) -> Result<User> {
         let _turn = self.gate.enter(&[id]).await;
+        let mut tx = self.db.begin().await?;
         let restored = sqlx::query_as(
             "UPDATE users SET deleted_at = NULL, is_disabled = FALSE \
              WHERE id = $1 AND deleted_at IS NOT NULL AND NOT is_team RETURNING *",
         )
         .bind(id)
-        .fetch_one(&self.db)
+        .fetch_one(&mut *tx)
         .await?;
+        commit_rights(tx).await?;
         self.invalidate();
         Ok(restored)
     }

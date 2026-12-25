@@ -45,3 +45,11 @@ pub async fn audit_details(db: &PgPool, action: &str) -> Result<Vec<String>> {
             .await?,
     )
 }
+
+pub async fn hold_servers(db: &PgPool) -> Result<Transaction<'static, Postgres>> {
+    let mut held = db.begin().await?;
+    sqlx::query("LOCK TABLE plugin_rights_nodes IN ACCESS EXCLUSIVE MODE")
+        .execute(&mut *held)
+        .await?;
+    Ok(held)
+}
