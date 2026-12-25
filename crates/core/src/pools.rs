@@ -1,7 +1,7 @@
 use sqlx::postgres::{PgConnection, PgPoolOptions};
 use sqlx::{Executor, Row};
 
-const IS_ALONE: &str = "SELECT now() = statement_timestamp()";
+pub(crate) const IS_ALONE: &str = "SELECT now() = statement_timestamp()";
 
 pub(crate) fn options() -> PgPoolOptions {
     PgPoolOptions::new()

@@ -1,6 +1,8 @@
 #[cfg(test)]
 mod bench;
 #[cfg(test)]
+mod between;
+#[cfg(test)]
 mod blobs;
 #[cfg(test)]
 mod capture;

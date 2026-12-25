@@ -5,6 +5,7 @@ pub mod plugin_work;
 pub mod rights;
 pub mod settings;
 pub mod stalling;
+pub mod statements;
 
 use sqlx::{Connection, PgConnection};
 
