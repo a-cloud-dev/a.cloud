@@ -232,6 +232,10 @@ async fn a_worker_at_rest_still_takes_a_new_job_at_once(db: PgPool) {
     touch(&mut connection, Kind::File, 1, Op::Delete, Lane::Fast, 0)
         .await
         .unwrap();
+    sqlx::query("UPDATE search_outbox SET run_after = 0")
+        .execute(&w.db)
+        .await
+        .unwrap();
 
     let step = w.cloud.search.work_if_waiting("one").await.unwrap();
 
