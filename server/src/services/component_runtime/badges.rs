@@ -7,7 +7,8 @@ use futures_util::future::join_all;
 use tokio::time::timeout;
 use tokio_util::sync::CancellationToken;
 
-use super::engine::{CONTRIBUTIONS_INTERFACE, Endpoint};
+use super::agenda::SHELL_INTERFACE;
+use super::engine::Endpoint;
 use super::failure::RuntimeFailure;
 use super::flight::Flight;
 
@@ -27,7 +28,7 @@ fn count(results: &[Val]) -> Option<u32> {
 impl Flight {
     pub(crate) async fn counting(&self) -> Result<Vec<String>, RuntimeFailure> {
         let lease = self.lease().await?;
-        Ok(lease.serving.badge_plugins.iter().cloned().collect())
+        Ok(lease.serving.shell_plugins.iter().cloned().collect())
     }
 
     pub(crate) async fn badges(
@@ -71,7 +72,7 @@ impl Flight {
     async fn ask(&self, caller: &Caller, plugin: &str) -> Result<u32, RuntimeFailure> {
         let lease = self.lease().await?;
         let endpoint = Endpoint {
-            interface: CONTRIBUTIONS_INTERFACE,
+            interface: SHELL_INTERFACE,
             function: BADGE_FUNCTION,
             missing: "no number",
             exported: true,
