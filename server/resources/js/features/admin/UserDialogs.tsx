@@ -1,4 +1,4 @@
-import { Form } from '@inertiajs/react'
+import { Form, usePage } from '@inertiajs/react'
 import type { AdminUser, TeamFolderView } from '@/types/api'
 import { DeleteUserDialog } from './DeleteUserDialog'
 import { notify } from '@/ui/hooks/snackbar'
@@ -6,7 +6,6 @@ import { tNow, useT } from '@/i18n'
 import { Button } from '@/ui/Button'
 import { Dialog, DialogActions } from '@/ui/Dialog'
 import { Checkbox, TextField } from '@/ui/Fields'
-import { MIN_PASSWORD_LENGTH } from '@/limits'
 import { quotaToBytes, quotaToGb, type UserDialog } from './adminDialogState'
 import { serverError } from '@/i18n/serverErrors'
 
@@ -20,6 +19,7 @@ type Props = { dialog: UserDialog; users: AdminUser[]; teams: TeamFolderView[]; 
 
 export function UserDialogs({ dialog, users, teams, onClose }: Props) {
   const t = useT()
+  const { passwordMinLength } = usePage().props
   const close = (open: boolean) => (open ? undefined : onClose())
   switch (dialog.kind) {
     case 'none':
@@ -50,7 +50,7 @@ export function UserDialogs({ dialog, users, teams, onClose }: Props) {
                 <TextField name="displayName" label={t('auth.setup.displayName')} error={serverError(t, errors.displayName)} autoFocus required />
                 <TextField name="username" label={t('auth.setup.username')} error={serverError(t, errors.username)} autoComplete="off" required />
                 <TextField name="email" type="email" label={t('admin.users.email')} error={serverError(t, errors.email)} autoComplete="off" />
-                <TextField name="password" type="password" label={t('auth.password')} helper={t('auth.setup.passwordHint', { n: MIN_PASSWORD_LENGTH })} error={serverError(t, errors.password)} autoComplete="new-password" minLength={MIN_PASSWORD_LENGTH} required />
+                <TextField name="password" type="password" label={t('auth.password')} helper={t('auth.setup.passwordHint', { n: passwordMinLength })} error={serverError(t, errors.password)} autoComplete="new-password" minLength={passwordMinLength} required />
                 <TextField name="quota" label={t('admin.users.quota')} helper={t('admin.users.quotaHint')} inputMode="decimal" error={serverError(t, errors.quotaBytes)} />
                 <Checkbox name="isAdmin" label={t('admin.users.makeAdmin')} />
                 <DialogActions>
@@ -120,7 +120,7 @@ export function UserDialogs({ dialog, users, teams, onClose }: Props) {
           >
             {({ errors, processing }) => (
               <>
-                <TextField name="password" type="password" label={t('account.security.new')} helper={t('auth.setup.passwordHint', { n: MIN_PASSWORD_LENGTH })} error={serverError(t, errors.password)} autoComplete="new-password" minLength={MIN_PASSWORD_LENGTH} autoFocus required />
+                <TextField name="password" type="password" label={t('account.security.new')} helper={t('auth.setup.passwordHint', { n: passwordMinLength })} error={serverError(t, errors.password)} autoComplete="new-password" minLength={passwordMinLength} autoFocus required />
                 <DialogActions>
                   <Button onClick={onClose}>{t('common.cancel')}</Button>
                   <Button type="submit" variant="filled" disabled={processing}>

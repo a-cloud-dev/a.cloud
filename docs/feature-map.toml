@@ -48,7 +48,7 @@ area = "account"
 title = "Change your password"
 status = "done"
 endpoints = ["GET /account/security", "PUT /account/password"]
-tests = ["server/tests/accounts.rs::passwords_change_only_with_the_current_password_and_keep_the_session"]
+tests = ["server/tests/accounts.rs::passwords_change_only_with_the_current_password_and_keep_the_session", "server/resources/js/features/account/passwordHint.test.tsx::the change of a password names the length the server asks for"]
 [feature.ui]
 route = "/account/security"
 control = "Change password form"
@@ -312,7 +312,7 @@ area = "admin"
 title = "Invite people by a single-use link that expires, can be revoked, is stored only as a hash and lets the person choose their own username and password"
 status = "done"
 endpoints = ["POST /admin/invitations", "DELETE /admin/invitations/{id}", "GET /invite/{token}", "POST /invite/{token}"]
-tests = ["crates/core/tests/it/admin_users.rs::an_invitation_works_once_and_never_after_expiry_or_revocation", "crates/core/tests/it/admin_users.rs::a_taken_username_keeps_the_invitation_usable", "server/tests/admin_users.rs::an_invitation_link_works_once_and_is_audited_without_the_token", "server/tests/admin_users.rs::a_revoked_invitation_never_works", "server/tests/admin_users.rs::an_invitation_link_shows_the_guest_a_form_and_only_for_a_real_token", "server/resources/js/features/admin/users/users.test.tsx::pending invitations list the person, their groups and a revoke action"]
+tests = ["crates/core/tests/it/admin_users.rs::an_invitation_works_once_and_never_after_expiry_or_revocation", "crates/core/tests/it/admin_users.rs::a_taken_username_keeps_the_invitation_usable", "server/tests/admin_users.rs::an_invitation_link_works_once_and_is_audited_without_the_token", "server/tests/admin_users.rs::a_revoked_invitation_never_works", "server/tests/admin_users.rs::an_invitation_link_shows_the_guest_a_form_and_only_for_a_real_token", "server/resources/js/features/admin/users/users.test.tsx::pending invitations list the person, their groups and a revoke action", "server/resources/js/features/auth/passwordHint.dom.test.tsx::setup and invitation name the length the server asks for"]
 [feature.ui]
 route = "/admin/users"
 control = "Invite button, Invitations tab"
