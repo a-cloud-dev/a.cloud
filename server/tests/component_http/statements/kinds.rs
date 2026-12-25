@@ -47,6 +47,8 @@ fn by_table(text: &str) -> &'static str {
     let has = |parts: &[&str]| parts.iter().any(|part| text.contains(part));
     if has(&[LOOKUP_OF_A_PLUGIN_STORE]) {
         "schema"
+    } else if has(&["INTO login_sessions"]) {
+        "session"
     } else if has(&["FROM users", "JOIN users"]) {
         "person"
     } else if has(&["iam_"]) {

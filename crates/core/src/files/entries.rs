@@ -69,8 +69,11 @@ impl Files {
     }
 
     pub(crate) async fn unreadable(&self, user_id: i64, nodes: &[i64]) -> Result<HashSet<i64>> {
+        if nodes.is_empty() {
+            return Ok(HashSet::new());
+        }
         let lens = self.iam.file_lens(user_id).await?;
-        if lens.is_plain() || nodes.is_empty() {
+        if lens.is_plain() {
             return Ok(HashSet::new());
         }
         let held: Vec<(i64, i32)> = sqlx::query_as(HELD)
