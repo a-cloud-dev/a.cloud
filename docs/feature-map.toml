@@ -724,7 +724,7 @@ area = "search"
 title = "Search inside file contents: plain text, Markdown, code and data files in the server, PDF, DOCX, XLSX and PPTX through a sandboxed extractor, cached by blob hash"
 status = "done"
 endpoints = ["GET /search/full"]
-tests = ["crates/core/tests/search/outbox.rs::file_content_is_extracted_once_per_blob_and_replaced_on_change", "crates/extract/tests/extract.rs::docx_text_comes_out_paragraph_by_paragraph", "crates/extract/tests/extract.rs::xlsx_gives_sheet_names_and_cell_strings", "crates/extract/tests/extract.rs::pptx_gives_slides_in_order_and_speaker_notes", "crates/extract/tests/extract.rs::pdf_text_is_extracted", "crates/extract/tests/extract.rs::damaged_and_hostile_files_fail_cleanly"]
+tests = ["crates/core/tests/search/outbox.rs::file_content_is_extracted_once_per_blob_and_replaced_on_change", "crates/extract/tests/extract.rs::docx_text_comes_out_paragraph_by_paragraph", "crates/extract/tests/extract.rs::xlsx_gives_sheet_names_and_cell_strings", "crates/extract/tests/extract.rs::pptx_gives_slides_in_order_and_speaker_notes", "crates/extract/tests/extract.rs::pdf_text_is_extracted", "crates/extract/tests/pdf.rs::every_generated_pdf_gives_the_listed_words", "crates/extract/tests/pdf.rs::no_letter_is_lost_against_pdf_extract", "crates/extract/tests/extract.rs::damaged_and_hostile_files_fail_cleanly"]
 [feature.ui]
 route = "/home"
 control = "Command palette and the full search page"
