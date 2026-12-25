@@ -1,8 +1,8 @@
-import { useRef, useState, type DragEvent, type KeyboardEvent, type ReactNode } from 'react'
+import { useEffect, useEffectEvent, useRef, useState, type DragEvent, type KeyboardEvent, type ReactNode } from 'react'
 import { defaultRangeExtractor, useVirtualizer } from '@tanstack/react-virtual'
 import { dropIndex, withoutDragged, type BoardCard } from './boardMove'
 import { useAutoScroll } from './hooks/useAutoScroll'
-import { cardRows, useBoardFocus, useBoardReveal } from './hooks/boardColumn'
+import { cardRows, useBoardFocus } from './boardFocus'
 import { cn } from './shadcn/utils'
 
 type Props<C extends BoardCard> = {
@@ -52,7 +52,10 @@ export function BoardColumn<C extends BoardCard>({ name, cards, bounded, face, s
   })
 
   useBoardFocus(scroll, focus, onFocused)
-  useBoardReveal(reveal, (index) => virtualizer.scrollToIndex(index))
+  const showCard = useEffectEvent((index: number) => virtualizer.scrollToIndex(index))
+  useEffect(() => {
+    if (reveal !== null) showCard(reveal)
+  }, [reveal])
 
   useAutoScroll(scroll, pointer, over && dragged !== null, () => 0, () => undefined)
 

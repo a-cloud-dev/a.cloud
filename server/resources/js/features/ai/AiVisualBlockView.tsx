@@ -8,7 +8,7 @@ import { Frame } from '@/ui/Box'
 import { Button } from '@/ui/Button'
 import { StatusChip } from '@/ui/kit'
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/ui/Table'
-import { notify } from '@/ui/hooks/snackbar'
+import { notify } from '@/ui/dom/snackbar'
 
 const SERIES_COLORS = ['var(--color-primary)', '#16a34a', '#d97706', '#7c3aed', '#0891b2'] as const
 

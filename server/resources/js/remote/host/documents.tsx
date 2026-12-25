@@ -1,10 +1,9 @@
-import { use } from 'react'
+import { use, useEffect, useEffectEvent } from 'react'
 import * as v from 'valibot'
 import { MoreHorizontalIcon } from 'lucide-react'
 import { IconButton } from '@/ui/Button'
 import { Menu, type MenuEntry } from '@/ui/Menu'
 import { contract, type PropsOf } from '@a-cloud/ui/contract'
-import { useWhenChanged } from '@/ui/hooks/useWhenChanged'
 import { useT } from '@/i18n'
 import { readStored, useStoredValue, writeStored } from '@/ui/hooks/useStoredValue'
 import { Empty } from '@/ui/Empty'
@@ -61,6 +60,7 @@ function wayTo(nodes: Branch[], key: string | undefined): string[] {
   }
   return [...way]
 }
+
 type Move = { key: string; parent: string | null; before: string | null }
 
 export function movedBranches(nodes: readonly Branch[], move: Move): readonly Branch[] {
@@ -77,9 +77,10 @@ export function RemoteTree({ session, node: tree }: PartProps<'Tree'>) {
   const on = sends(session, tree)
   const t = useT()
   const [open, toggle] = useOpenBranches(`plugin:${session.plugin.id}:tree:${props.label}`)
-  useWhenChanged([props.current ?? '', ...wayTo(props.nodes, props.current)].join('\n'), (shown) => {
-    for (const branch of branches(shown).filter((entry) => entry !== props.current)) toggle(branch, true)
-  })
+  const way = wayTo(props.nodes, props.current)
+  const shownWay = [props.current ?? '', ...way].join('\n')
+  const openWay = useEffectEvent(() => way.forEach((branch) => toggle(branch, true)))
+  useEffect(() => openWay(), [shownWay])
   const listens = (name: string) => events.includes(name)
   const [held, move] = useMoved<typeof tree, Branch>(session, tree, {
     items: (now) => now.props.nodes,

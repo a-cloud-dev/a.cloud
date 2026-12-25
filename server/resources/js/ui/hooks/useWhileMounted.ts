@@ -1,15 +1,9 @@
 import { useEffect, useEffectEvent } from 'react'
 
-export function useWhileMounted(start: () => () => void, key = ''): void {
-  const run = useEffectEvent(start)
-  useEffect(() => run(), [key])
-}
+type Start<T> = (tell: (value: T) => void) => () => void
 
-export function useOnPageHide(leave: () => void): void {
-  const run = useEffectEvent(leave)
-  useEffect(() => {
-    const hidden = () => run()
-    window.addEventListener('pagehide', hidden)
-    return () => window.removeEventListener('pagehide', hidden)
-  }, [])
+export function useWhileMounted<T = void>(start: Start<T>, heard?: (value: T) => void, key = ''): void {
+  const run = useEffectEvent(start)
+  const tell = useEffectEvent((value: T) => heard?.(value))
+  useEffect(() => run((value) => tell(value)), [key])
 }

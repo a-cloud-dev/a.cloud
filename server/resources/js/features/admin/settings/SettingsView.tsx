@@ -7,7 +7,7 @@ import { Card } from '@/ui/Card'
 import { SelectField, Switch, TextField } from '@/ui/Fields'
 import { Page } from '@/ui/Page'
 import { SettingRow } from '@/ui/SettingRow'
-import { notify } from '@/ui/hooks/snackbar'
+import { notify } from '@/ui/dom/snackbar'
 import { LogoField } from './LogoField'
 import { draftOf, expiryOf, isDirty, type Draft } from './model'
 

@@ -9,13 +9,13 @@ import { CommandPalette, type PaletteGroup, type PaletteItem } from '@/ui/Comman
 import { shownKeys } from '@/ui/fileBar/entries'
 import { createFileState, useFileValues, type OpenFile } from '@/ui/fileBar/state'
 import { FileTypeIcon } from '@/ui/FileTypeIcon'
-import { useAppBar } from '@/ui/hooks/appBar'
+import { useAppBar } from '@/ui/appBar'
 import { PLUGIN_ICON_GLYPHS } from '@/ui/pluginIcons'
 import { useAsyncResult } from '@/ui/hooks/useAsyncResult'
 import { Incomplete, KIND_ICON, KIND_LABEL, resultsHref } from '@/features/search/light'
 import { setAssistantOpen, useAssistantOpen } from './assistantState'
 import { openOverlay, useOverlay } from './overlayState'
-import { useRecent } from '@/ui/hooks/recentItems'
+import { useRecent } from '@/ui/recentItems'
 import { HistoryIcon, SearchIcon, SparklesIcon, TextSearchIcon } from 'lucide-react'
 
 const EMPTY: SearchAnswer = { files: [], people: [], late: [], groups: [], facets: { kinds: [], people: [], dates: [] }, parsed: [], semantic: false, reranked: false, tookMs: 0, nextCursor: null }

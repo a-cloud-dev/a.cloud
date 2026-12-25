@@ -86,7 +86,7 @@ const moduleSelectors = [
 ].map(([names, message]) => ({ selector: `ImportExpression[source.value=${moduleRegex(names)}]`, message }))
 
 const MUI_MESSAGE = 'Material UI and Emotion are removed. Use the components of @/ui and Tailwind classes.'
-const REMOVED_MESSAGE = 'This component was merged into another one and deleted: Empty replaces EmptyHint, EmptyNote, EmptyState, Blank; Skeleton replaces Placeholder and Loading; SegmentedControl replaces Segmented; RadioList replaces RadioChoices; notify() from @/ui/hooks/snackbar replaces Toast; useListKeys replaces listKeys; Tabs replaces PanelTabs; Card flush replaces TableCard; Section divided replaces ListSection; Popover replaces Floating and Surface; NameField replaces prompts for one name. See docs/ui.md.'
+const REMOVED_MESSAGE = 'This component was merged into another one and deleted: Empty replaces EmptyHint, EmptyNote, EmptyState, Blank; Skeleton replaces Placeholder and Loading; SegmentedControl replaces Segmented; RadioList replaces RadioChoices; notify() from @/ui/dom/snackbar replaces Toast; useListKeys replaces listKeys; Tabs replaces PanelTabs; Card flush replaces TableCard; Section divided replaces ListSection; Popover replaces Floating and Surface; NameField replaces prompts for one name. See docs/ui.md.'
 const REMOVED_PATHS = ['Toast', 'Segmented', 'EmptyHint', 'EmptyNote', 'EmptyState', 'Placeholder', 'Blank', 'PanelTabs', 'TableCard', 'ListSection', 'Floating', 'kit/Surface', 'hooks/prompt', 'hooks/listKeys', 'hooks/useAutoClose'].flatMap((name) => [`@/ui/${name}`, `**/ui/${name}`])
 const PRIMITIVE_MESSAGE = 'Radix, cmdk and sonner are wrapped once in @/ui/shadcn and @/ui. Import those components instead.'
 const UI_BANS = [

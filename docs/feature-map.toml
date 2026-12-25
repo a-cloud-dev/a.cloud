@@ -869,7 +869,7 @@ title = "Command palette on Cmd/Ctrl+K: global search, jump to any app or recent
 status = "done"
 endpoints = ["GET /search"]
 tests = [
-  "server/resources/js/ui/hooks/hotkeys.test.ts::mod matches command and control, a plain key matches only without modifiers",
+  "server/resources/js/ui/hotkeys.test.ts::mod matches command and control, a plain key matches only without modifiers",
   "server/resources/js/ui/readyView.dom.test.tsx::a prepared view is drawn at once, not only after its code was asked for again",
   "server/resources/js/features/shell/Overlays.dom.test.tsx::the search is loaded once the page has nothing else to do, before anybody asks for it",
   "server/resources/e2e/keyboard.spec.ts::letters typed right after the first Ctrl+K are in the search, also on a slow line",
@@ -895,7 +895,7 @@ area = "shell"
 title = "Hotkey registry with go-to chords and a ? dialog listing every shortcut"
 status = "done"
 endpoints = []
-tests = ["server/resources/js/ui/hooks/hotkeys.test.ts::shortcuts read as symbols on a Mac and as words elsewhere", "server/resources/js/ui/hooks/hotkeys.dom.test.tsx::a waiting sequence wins over a single key with its last letter", "server/resources/js/ui/hooks/hotkeys.dom.test.tsx::a one-letter key does nothing in %s"]
+tests = ["server/resources/js/ui/hotkeys.test.ts::shortcuts read as symbols on a Mac and as words elsewhere", "server/resources/js/ui/hotkeys.dom.test.tsx::a waiting sequence wins over a single key with its last letter", "server/resources/js/ui/hotkeys.dom.test.tsx::a one-letter key does nothing in %s"]
 [feature.ui]
 route = "/home"
 control = "Press ? or choose Keyboard shortcuts in the avatar menu"
@@ -1048,7 +1048,7 @@ area = "shell"
 title = "Dialogs and toasts do not violate the style content security policy"
 status = "done"
 endpoints = []
-tests = ["server/resources/js/ui/hooks/csp.test.ts::exposes the page nonce to libraries that inject style elements, such as the Radix scroll lock", "server/resources/js/ui/hooks/sonnerStylesheet.test.ts::the installed sonner no longer injects an inline stylesheet"]
+tests = ["server/resources/js/ui/dom/csp.test.ts::exposes the page nonce to libraries that inject style elements, such as the Radix scroll lock", "server/resources/js/ui/hooks/sonnerStylesheet.test.ts::the installed sonner no longer injects an inline stylesheet"]
 [feature.ui]
 route = "/files"
 control = "Any dialog or toast"
@@ -1549,7 +1549,7 @@ tests = [
   "server/resources/e2e-plugins/surface.spec.ts::a hostile surface reaches neither the cloud nor the network",
   "server/resources/e2e-plugins/surface.spec.ts::the page hands the keyboard over and a click in the surface leads out",
   "server/resources/e2e-plugins/surface.spec.ts::a page that is one surface fills the window at",
-  "server/resources/js/ui/hooks/frameReach.dom.test.tsx::leaves a field of the page but not the search of the shell",
+  "server/resources/js/ui/dom/frameReach.dom.test.tsx::leaves a field of the page but not the search of the shell",
   "crates/core/tests/component_activation/storage.rs::assets_leave_with_their_version_and_give_their_blobs_back",
 ]
 [feature.ui]
@@ -2155,7 +2155,7 @@ endpoints = []
 tests = [
   "server/resources/js/remote/host/elements.dom.test.tsx::that is there when the page is opened is closed unless the address asked for it",
   "server/resources/js/ui/hooks/useBackCloses.dom.test.tsx::back closes what was opened over the page and keeps the router out of it",
-  "server/resources/js/ui/hooks/useEvenLeads.dom.test.tsx::the leading marks of one list take the width of the widest, so titles start on one line",
+  "server/resources/js/ui/useEvenLeads.dom.test.tsx::the leading marks of one list take the width of the widest, so titles start on one line",
   "server/resources/js/ui/tree/TreeItem.dom.test.tsx::a name uses the whole row, the buttons take room only when the row is used, and a cut name is told in full",
   "server/resources/js/ui/fittingColumns.test.ts::give way from the end while the table has no room for them",
 ]
@@ -2781,7 +2781,7 @@ tests = [
   "server/resources/e2e-plugins/pagesearch.spec.ts::the bar searches in the app, and the address keeps the words",
   "server/resources/e2e-plugins/pagesearch.spec.ts::keys lead into the field, and everything else stays one step away",
   "server/resources/e2e-plugins/pagesearch.spec.ts::on a phone the search icon opens the field across the bar",
-  "server/resources/js/ui/toldText.test.ts::an answer to earlier words does not take away what was typed since",
+  "server/resources/js/remote/host/toldText.test.ts::an answer to earlier words does not take away what was typed since",
 ]
 [feature.ui]
 route = "/apps/{plugin}"
@@ -3019,7 +3019,7 @@ area = "plugins"
 title = "When what holds the keyboard goes away, what stands next to it has it, and on a new page its content"
 status = "done"
 endpoints = []
-tests = ["server/resources/js/ui/hooks/keptFocus.dom.test.tsx::when the row one stands in is taken away, the keyboard goes on with the next row and never opens a text field", "server/resources/js/ui/hooks/keptFocus.dom.test.tsx::on another page the keyboard starts at its content and not in its middle"]
+tests = ["server/resources/js/ui/dom/keptFocus.dom.test.tsx::when the row one stands in is taken away, the keyboard goes on with the next row and never opens a text field", "server/resources/js/ui/dom/keptFocus.dom.test.tsx::on another page the keyboard starts at its content and not in its middle"]
 [feature.ui]
 route = "/apps/{plugin}"
 control = "Page"
@@ -3030,7 +3030,7 @@ area = "plugins"
 title = "A screen reader says the name of a page one comes to, and how much a search found"
 status = "done"
 endpoints = []
-tests = ["server/resources/js/ui/hooks/pageSaid.dom.test.tsx::the page one loaded is read by the browser and not said twice, the next one is said politely"]
+tests = ["server/resources/js/ui/dom/pageSaid.dom.test.tsx::the page one loaded is read by the browser and not said twice, the next one is said politely"]
 [feature.ui]
 route = "/apps/{plugin}"
 control = "Page"

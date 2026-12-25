@@ -1,7 +1,6 @@
-import { useState, useSyncExternalStore, type ReactNode } from 'react'
+import { useEffect, useEffectEvent, useState, useSyncExternalStore, type ReactNode } from 'react'
 import { SuggestMenu } from '../../SuggestMenu'
 import type { Rect } from '../../Popover'
-import { useLoadOnChange } from '../../hooks/useLoadOnChange'
 import { insertMention, insertPageLink } from '../blocks/blocks'
 import { insertText } from '../commands/insert'
 import { toggleList } from '../commands/lists'
@@ -45,12 +44,13 @@ export function Suggestions({ engine, source, children }: { engine: TextEngine; 
   const [box, setBox] = useState<{ loaded: { key: string; items: readonly Pick[] }; chosen: { key: string; index: number } }>({ loaded: { key: '', items: [] }, chosen: { key: '', index: 0 } })
   const { loaded, chosen } = box
   const trigger = triggerOf(engine.getState())
-  useLoadOnChange(key, () => {
+  const load = useEffectEvent(() => {
     const current = triggerOf(engine.getState())
     if (!current || current.char === '/') return
-    const load = current.char === '@' ? source.people : current.char === '#' ? source.issues : source.pages
-    void load?.(current.query).then((items) => setBox((state) => ({ ...state, loaded: { key, items } })))
+    const find = current.char === '@' ? source.people : current.char === '#' ? source.issues : source.pages
+    void find?.(current.query).then((items) => setBox((state) => ({ ...state, loaded: { key, items } })))
   })
+  useEffect(() => load(), [key])
   const commands: readonly Pick[] = COMMANDS.filter((c) => source.commandLabels[c.id].toLowerCase().includes((trigger?.query ?? '').toLowerCase())).map((c) => ({ id: c.id, label: source.commandLabels[c.id], text: '' }))
   const items: readonly Pick[] = !trigger ? [] : trigger.char === '/' ? commands : loaded.key === key ? loaded.items : []
   const active = chosen.key === key ? Math.min(chosen.index, Math.max(0, items.length - 1)) : 0

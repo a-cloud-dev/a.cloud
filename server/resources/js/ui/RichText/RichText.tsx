@@ -1,15 +1,12 @@
-import { useState } from 'react'
-import { documentLanguage } from '../hooks/documentLanguage'
-import { followLink } from '../hooks/followLink'
-import { notifyError } from '../hooks/snackbar'
+import { useEffect, useSyncExternalStore } from 'react'
+import { documentLanguage } from '../dom/documentLanguage'
+import { followLink } from '../dom/followLink'
+import { notifyError } from '../dom/snackbar'
 import { useCreated } from '../hooks/useCreated'
-import { useFocusWhenShown } from '../hooks/useFocusWhenShown'
-import { useWhenChanged } from '../hooks/useWhenChanged'
 import type { RichTextImage } from './document/images'
 import { UPLOAD_TYPES } from './document/limits'
 import { RichTextSession } from './document/session'
 import { imageUpload, type RichTextUpload } from './document/upload'
-import type { Problem } from './document/validate'
 import { Fullness } from './editor/Fullness'
 import { RichEditor } from './editor/RichEditor'
 import type { PageHit, PersonHit } from './editor/hits'
@@ -43,23 +40,20 @@ const NO_BLOCKS: readonly AppBlock[] = []
 type Props = RichTextProps & { session: RichTextSession; shared?: boolean }
 
 export function SessionText({ session, shared = false, value, onChange, readOnly = false, autoFocus = false, onCheck, mentions, onSearchMentions, images = NO_IMAGES, onUpload, passages = NO_PASSAGES, onComment, onPassage, searchPages, blocks = NO_BLOCKS, labels }: Props) {
-  const [received, setReceived] = useState<{ problem: Problem | null } | null>(null)
-  const problem = received ? received.problem : session.problem
-  useWhenChanged(value, (next) => {
-    if (shared) return
-    const found = session.receive(next)
-    if (found !== problem) setReceived({ problem: found })
-  })
-  useWhenChanged(readOnly, (next) => session.rich?.engine.setReadOnly(next))
-  useWhenChanged(images, (next) => session.show(next))
-  useWhenChanged(blocks, (next) => session.offer(next))
-  useWhenChanged(passages, (next) => session.rich?.setAnchors(next))
-  useWhenChanged({ onChange, onCheck, onPassage, readOnly, labels }, (latest) => session.listen({ passage: (id) => latest.onPassage?.(id), change: (next) => (latest.readOnly ? latest.onCheck : latest.onChange)?.(next), refuse: (reason) => notifyError(latest.labels[reason]) }))
-  const keyboard = useCreated(() => ({ focus: () => (autoFocus ? session.rich?.engine.focus() : undefined) }))
-  useFocusWhenShown(keyboard)
-  useWhenChanged(autoFocus, (on) => {
-    if (on) session.rich?.engine.focus()
-  })
+  const problem = useSyncExternalStore(session.watch, session.found, session.found)
+  useEffect(() => {
+    if (!shared) session.receive(value)
+  }, [session, shared, value])
+  useEffect(() => session.rich?.engine.setReadOnly(readOnly), [session, readOnly])
+  useEffect(() => session.show(images), [session, images])
+  useEffect(() => session.offer(blocks), [session, blocks])
+  useEffect(() => session.rich?.setAnchors(passages), [session, passages])
+  useEffect(() => {
+    session.listen({ passage: (id) => onPassage?.(id), change: (next) => (readOnly ? onCheck : onChange)?.(next), refuse: (reason) => notifyError(labels[reason]) })
+  }, [session, onChange, onCheck, onPassage, readOnly, labels])
+  useEffect(() => {
+    if (autoFocus) session.rich?.engine.focus()
+  }, [session, autoFocus])
   if (problem !== null || session.rich === null) {
     return (
       <p role="alert" className="text-sm text-muted-foreground">

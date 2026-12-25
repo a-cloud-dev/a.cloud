@@ -1,7 +1,7 @@
-import { useRef, type CSSProperties } from 'react'
+import { useEffect, useRef, useState, type CSSProperties } from 'react'
 import { LoaderCircleIcon } from 'lucide-react'
-import { useAfter } from './hooks/useWhen'
 import { cn } from './cn'
+import { later } from './timers'
 
 const QUIET_MS = 300
 
@@ -32,7 +32,8 @@ export function SurfaceFrame({ src, title, loading, ready, height = 'calc(100dvh
 }
 
 function Waiting({ label }: { label: string }) {
-  const late = useAfter(QUIET_MS)
+  const [late, setLate] = useState(false)
+  useEffect(() => later(() => setLate(true), QUIET_MS), [])
   if (!late) return null
   return (
     <div role="status" aria-label={label} className="pointer-events-none absolute inset-0 grid place-items-center text-muted-foreground">

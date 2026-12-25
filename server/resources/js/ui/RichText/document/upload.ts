@@ -1,4 +1,4 @@
-import { notifyError } from '../../hooks/snackbar'
+import { notifyError } from '../../dom/snackbar'
 import type { Attached } from '../editor/RichEditor'
 import type { RichTextLabels } from '../labels'
 import { MAX_UPLOAD_BYTES, UPLOAD_TYPES } from './limits'

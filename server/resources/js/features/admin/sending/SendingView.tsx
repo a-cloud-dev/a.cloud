@@ -9,7 +9,7 @@ import { Card } from '@/ui/Card'
 import { Page } from '@/ui/Page'
 import { InlineConfirm } from '@/ui/InlineConfirm'
 import { SelectField, TextField } from '@/ui/Fields'
-import { notify, notifyError } from '@/ui/hooks/snackbar'
+import { notify, notifyError } from '@/ui/dom/snackbar'
 import { sendingApi } from './sendingApi'
 
 const PORTS = [587, 465, 25] as const

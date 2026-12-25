@@ -1,11 +1,10 @@
-import type { DragEvent, HTMLAttributes, KeyboardEvent, MouseEvent, ReactNode } from 'react'
+import { useEffect, useEffectEvent, type DragEvent, type HTMLAttributes, type KeyboardEvent, type MouseEvent, type ReactNode } from 'react'
 import { PlusIcon } from 'lucide-react'
 import { ExpandButton } from '../StateButtons'
 import { IconButton } from '../Button'
 import { Icon } from '../Icon'
 import { cn } from '../cn'
-import { useLoadOnChange } from '../hooks/useLoadOnChange'
-import { useRevealBeside } from '../hooks/useRevealBeside'
+import { useReveal } from '../hooks/useReveal'
 import { navItemClass } from '../NavItem'
 import { zoneAt, type TreeNode, type TreeRow, type TreeZone } from './model'
 
@@ -45,6 +44,8 @@ function zoneOf(event: DragEvent<HTMLElement>): TreeZone {
   return zoneAt(event.clientY - box.top, box.height)
 }
 
+const BESIDE_THE_PAGE = 'nav, aside, [role="dialog"]'
+
 function nameWhenCut(element: HTMLElement, name: string): void {
   if (element.scrollWidth > element.clientWidth) element.setAttribute('title', name)
   else element.removeAttribute('title')
@@ -57,10 +58,11 @@ function ownKeys(event: KeyboardEvent<HTMLElement>): void {
 export function TreeItem({ row, labels, isCurrent, isReachable, sortable, over, register, onFocus, onKeyDown, onOpen, onToggle, onLoad, onAdd, menu, lifted, touch, onDragStart, onDragOver, onDragLeave, onDrop }: Props) {
   const { node, depth, open } = row
   const title = node.title || labels.untitled
-  const besideRef = useRevealBeside<HTMLDivElement>(isCurrent)
-  useLoadOnChange(`${node.key}:${row.isWaiting}`, () => {
-    if (row.isWaiting) onLoad?.(node.key)
-  })
+  const revealRef = useReveal<HTMLDivElement>(isCurrent, BESIDE_THE_PAGE)
+  const load = useEffectEvent((key: string) => onLoad?.(key))
+  useEffect(() => {
+    if (row.isWaiting) load(node.key)
+  }, [node.key, row.isWaiting])
   const follow = (event: MouseEvent<HTMLElement>) => {
     if (event.metaKey || event.ctrlKey || event.shiftKey) return
     event.preventDefault()
@@ -76,7 +78,7 @@ export function TreeItem({ row, labels, isCurrent, isReachable, sortable, over, 
   return (
     <div
       ref={(element) => {
-        besideRef.current = element
+        revealRef.current = element
         return register(node.key, element)
       }}
       role="treeitem"

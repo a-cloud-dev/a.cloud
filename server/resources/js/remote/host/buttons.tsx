@@ -1,6 +1,6 @@
 import { useSyncExternalStore } from 'react'
 import { Button } from '@/ui/Button'
-import { targetOf } from '@/ui/hooks/outside'
+import { targetOf } from '@/ui/dom/outside'
 import { linkOf } from './linkOf.ts'
 import { sends, type PartProps } from './part.ts'
 

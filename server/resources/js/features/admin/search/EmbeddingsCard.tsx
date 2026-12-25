@@ -11,7 +11,7 @@ import { TextField, Switch } from '@/ui/Fields'
 import { SettingRow } from '@/ui/SettingRow'
 import { RadioList } from '@/ui/RadioList'
 import { StatusChip } from '@/ui/kit'
-import { notify } from '@/ui/hooks/snackbar'
+import { notify } from '@/ui/dom/snackbar'
 import { ConfirmRemoteDialog } from './ConfirmRemoteDialog'
 import { draftOf, isReady, needsConfirmation, requestOf, startingKinds, type Draft } from './model'
 

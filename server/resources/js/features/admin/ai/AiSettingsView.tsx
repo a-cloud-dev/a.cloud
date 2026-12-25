@@ -9,7 +9,7 @@ import { Card } from '@/ui/Card'
 import { Checkbox, Switch, TextField } from '@/ui/Fields'
 import { Page } from '@/ui/Page'
 import { Select, StatusChip, type SelectOption } from '@/ui/kit'
-import { notify, notifyError } from '@/ui/hooks/snackbar'
+import { notify, notifyError } from '@/ui/dom/snackbar'
 
 const DEFAULT_ENDPOINTS: Readonly<Record<AiProviderKind, string>> = {
   ollama: 'http://127.0.0.1:11434',

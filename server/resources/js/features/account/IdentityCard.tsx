@@ -9,7 +9,7 @@ import { Callout } from '@/ui/Callout'
 import { FileButton } from '@/ui/FileButton'
 import { Card } from '@/ui/Card'
 import { SelectField, TextField } from '@/ui/Fields'
-import { notify } from '@/ui/hooks/snackbar'
+import { notify } from '@/ui/dom/snackbar'
 import { ImageIcon } from 'lucide-react'
 import { timeZones } from './timeZones'
 

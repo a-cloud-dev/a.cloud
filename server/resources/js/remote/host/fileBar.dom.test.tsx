@@ -3,7 +3,7 @@ import { createRoot } from 'react-dom/client'
 import { afterEach, beforeAll, expect, test, vi } from 'vitest'
 import type { Json, WireNode } from '@a-cloud/ui/protocol'
 import { FileRow } from '@/ui/fileBar/FileRow'
-import { useAppBar } from '@/ui/hooks/appBar'
+import { useAppBar } from '@/ui/appBar'
 import { cleanup, click, draw, typeIn } from './testing.dom.tsx'
 
 beforeAll(() => {

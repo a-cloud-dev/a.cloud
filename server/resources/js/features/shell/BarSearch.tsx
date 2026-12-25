@@ -3,8 +3,8 @@ import { SearchIcon } from 'lucide-react'
 import { useT } from '@/i18n'
 import { Button } from '@/ui/Button'
 import { cn } from '@/ui/cn'
-import { BAR_SLOT, slotTarget } from '@/ui/hooks/slot'
-import { isApplePlatform } from '@/ui/hooks/platform'
+import { BAR_SLOT, slotTarget } from '@/ui/slot'
+import { isApplePlatform } from '@/ui/dom/platform'
 import { openOverlay } from './overlayState'
 
 export function SearchButton({ label }: { label: string }) {

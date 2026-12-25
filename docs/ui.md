@@ -30,6 +30,8 @@ They live in `server/resources/css/tokens.css`, with light and dark mode via `.d
 - `features`, `pages`, `layouts` and `apps` hold no effects and do not touch the browser. In `ui/` and `remote/host/` an effect stands beside its component. A hook that only renames `useEffect` is not written.
 - A hook of our own needs two using files, or a state machine worth its own test. `ui/hooks/` holds only hooks that are shared; every other hook stands beside its user. No two exported hooks share a name.
 - A plain function that touches the browser is not a hook and lives in `ui/dom/`.
+- One subject, its store and the hooks that read it stand in one file of `ui/`: `appBar.ts`, `hotkeys.ts`, `theme.ts`, `slot.ts`, `newEntries.ts`, `recentItems.ts`, `arrivals.ts`.
+- A feature that listens uses `useWhileMounted(start, heard)`. `heard` is always the one of the newest draw; what `start` reads itself stays as it was at the first.
 - State that distant parts share lives in a `createStore` of `ui/store.ts`, never in a listener set by hand. State of one component is `useState`, as many as it needs, never a copy of its props.
 - `ui/` may use `@/i18n` for its own texts. It knows neither `features` nor `http`.
 
@@ -105,7 +107,7 @@ The signal helpers in `ui/theme/signal` are `signalOf`, `LABEL_SIGNALS` and `AVA
 
 ## Content security policy
 
-Pages run with `style-src 'self' 'nonce-…'`. A library that injects `<style>` elements gets the nonce from `ui/hooks/csp.ts` (`__webpack_nonce__`, read by Radix scroll lock) or a build plugin removes the injection (`server/scripts/sonnerStylesheet.ts`). Never add `'unsafe-inline'` to `style-src`; `e2e/office-shell.spec.ts` fails on CSP errors.
+Pages run with `style-src 'self' 'nonce-…'`. A library that injects `<style>` elements gets the nonce from `ui/dom/csp.ts` (`__webpack_nonce__`, read by Radix scroll lock) or a build plugin removes the injection (`server/scripts/sonnerStylesheet.ts`). Never add `'unsafe-inline'` to `style-src`; `e2e/office-shell.spec.ts` fails on CSP errors.
 
 ## Material UI
 
@@ -121,7 +123,7 @@ The theme folder `ui/theme` holds only `tokens.ts` (sizes in pixels for the few 
 | --- | --- |
 | Empty state, empty note, full-height blank | `Empty` (`layout` is `page`, `fill` or `note`; the icon is optional; text is `body` or `children`) |
 | Loading placeholders | `Skeleton` (one bar, or `rows` for a busy status block) |
-| Notices and undo toasts | `notify` and `notifyError` from `ui/hooks/snackbar`, shown by sonner; `useNotice` fires one from state |
+| Notices and undo toasts | `notify` and `notifyError` from `ui/dom/snackbar`, shown by sonner; `useNotice` fires one from state |
 | One of several options as radios | `RadioList` (`label` may be a node; options take `hint` and `disabled`) |
 | One of several options as a segmented control | `SegmentedControl` (`items`, `block`, `iconOnly`, optional `shortcut` tooltips) |
 | Toggle buttons in a bordered group | `ChoiceGroup` |

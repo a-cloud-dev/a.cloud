@@ -7,15 +7,16 @@ import { useT } from '@/i18n'
 import { cn } from '@/ui/cn'
 import { Avatar } from '@/ui/Avatar'
 import { IconButton, IconLink } from '@/ui/Button'
-import { targetOf } from '@/ui/hooks/outside'
+import { targetOf } from '@/ui/dom/outside'
 import { linkOf } from './linkOf.ts'
-import { useAppBar, useAppFilled, useAppNav, useAppPrimary, useAppSettings } from '@/ui/hooks/appBar'
+import { useAppBar, useBarPart, useAppNav, useAppPrimary, useAppSettings } from '@/ui/appBar'
 import { PageHeading } from '@/ui/PageHeading'
 import { PageGuard } from './leaving.tsx'
 import { useIsPhone } from '@/ui/hooks/useMediaQuery'
 import { useBackCloses } from '@/ui/hooks/useBackCloses'
-import { useAtFirstDraw, useUnasked } from '@/ui/hooks/useUnasked'
-import { NAV_SLOT, useSlot } from '@/ui/hooks/slot'
+import { useCreated } from '@/ui/hooks/useCreated'
+import { useUnasked } from '@/remote/host/useUnasked'
+import { NAV_SLOT, useSlot } from '@/ui/slot'
 import { NavItem } from '@/ui/NavItem'
 import { NavSection } from '@/ui/kit/NavSection'
 import { TabLinks } from '@/ui/kit/TabLinks'
@@ -53,7 +54,7 @@ export function PageFrame({ session, node, parts: all }: { session: Session; nod
   const of = (type: TreeNode['type']) => parts.filter((part) => part.type === type).map((part) => part.element)
   const header = of('AppHeader')
   const panels = of('SidePanel')
-  const openedWith = useAtFirstDraw(node.children)
+  const openedWith = useCreated(() => node.children)
   const listed = node.children.map((child) => (typeof child === 'number' ? session.node(child) : undefined)).find((child) => child?.type === 'ListColumn')
   const column = listed?.type === 'ListColumn' ? listed : undefined
   const phone = useIsPhone()
@@ -70,7 +71,7 @@ export function PageFrame({ session, node, parts: all }: { session: Session; nod
   const inFlow = node.children.filter((child, index): child is number => typeof child === 'number' && !OUT_OF_FLOW.has(all[index]?.type))
   const sole = inFlow.length === 1 ? session.node(inFlow[0] ?? 0) : undefined
   const fill = node.props.fill === true || fileBar.length > 0 || (header.length === 0 && sole?.type === 'Surface' && sole.props.height === 'fill')
-  useAppFilled(fill)
+  useBarPart('filled', fill)
   useAppNav(useNavTold(session, node.id), (id) => void session.emit(id, 'press', null))
   if (session.state().standing) return parts.map((part) => part.element)
   const filled = (

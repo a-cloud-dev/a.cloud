@@ -5,13 +5,13 @@ import { useT } from '@/i18n'
 import { fileKind } from '@/ui/fileKind'
 import { FilePicker } from '@/ui/FilePicker'
 import { KindIcon } from '@/ui/FileTypeIcon'
-import { useContributeNewEntries } from '@/ui/hooks/newEntries'
+import { useContributeNewEntries } from '@/ui/newEntries'
 import type { MenuEntry } from '@/ui/Menu'
 import { pluginGlyph } from '@/ui/pluginIcons'
 import { newFolder } from './newFolder'
 import { fromFileList, uploads } from '@/features/upload'
 import { createFile } from '@/features/opening/light'
-import { useLocale } from '@/i18n/locale'
+import { useStoredLocale } from '@/i18n/locale'
 import { FilePlusIcon, FileUpIcon, FolderPlusIcon, FolderUpIcon } from 'lucide-react'
 
 export function newTarget(folder: FileEntry | undefined): { parentId: number | null; canWrite: boolean } {
@@ -28,7 +28,7 @@ function creationIcon({ extension, icon }: { extension: string; icon: string | n
 export function NewMenu() {
   const t = useT()
   const { props } = usePage<{ folder?: FileEntry }>()
-  const locale = useLocale()
+  const locale = useStoredLocale()
   const { parentId, canWrite } = newTarget(props.folder)
   const filesRef = useRef<HTMLInputElement>(null)
   const folderRef = useRef<HTMLInputElement>(null)

@@ -1,6 +1,6 @@
 import { useT } from '@/i18n'
-import { copyLink, copyText } from '@/ui/hooks/clipboard'
-import { notify, notifyError } from '@/ui/hooks/snackbar'
+import { copyLink, copyText } from '@/ui/dom/clipboard'
+import { notify, notifyError } from '@/ui/dom/snackbar'
 import type { Session } from './session.ts'
 
 export function useCopy(session: Session): (given: string) => Promise<void> {

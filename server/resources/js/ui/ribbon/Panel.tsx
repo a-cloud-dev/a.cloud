@@ -1,7 +1,7 @@
 import { useRef } from 'react'
 import type { RibbonTab } from '@a-cloud/ui/ribbon'
-import { useRovingItems } from '../hooks/useRovingItems'
-import { useShrink } from '../hooks/useShrink'
+import { useRovingItems } from './useRovingItems'
+import { useShrink } from './useShrink'
 import { Group } from './Group'
 import { levelsAfter, shrinkSteps } from './shrinking'
 

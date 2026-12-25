@@ -6,8 +6,8 @@ import { PageTitle } from '@/ui/PageHead'
 import { IconButton } from '@/ui/Button'
 import { Card } from '@/ui/Card'
 import { LogoMark } from '@/ui/Logo'
-import { setThemePreference } from '@/ui/hooks/theme'
-import { useResolvedTheme } from '@/ui/hooks/theme'
+import { setThemePreference } from '@/ui/theme'
+import { useResolvedTheme } from '@/ui/theme'
 import { MoonIcon, SunIcon } from 'lucide-react'
 
 type Props = { title: string; subtitle?: string; children: ReactNode; hero?: ReactNode }

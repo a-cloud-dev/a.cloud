@@ -4,7 +4,7 @@ import { isDragging, type Cell, type Emit, type Interval, type MachineState, typ
 import { intervalOfSpan, type Item } from './items'
 import { useAutoScroll } from '../hooks/useAutoScroll'
 import { useHotkeys } from '../hooks/useHotkeys'
-import { useTouchLock } from '../hooks/useTouchLock'
+import { useTouchLock } from './useTouchLock'
 import { later } from '../timers'
 import { machineConfig } from './geometry'
 

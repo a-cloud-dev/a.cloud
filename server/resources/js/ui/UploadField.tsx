@@ -2,7 +2,7 @@ import { useId, useRef } from 'react'
 import { UploadIcon } from 'lucide-react'
 import { Button } from './Button'
 import { UploadRows } from './UploadRows'
-import { isPending, uploadedOf, useUploads, type Upload, type UploadItem, type Uploaded } from './useUploads'
+import { isPending, uploadedOf, useFieldUploads, type Upload, type UploadItem, type Uploaded } from './useFieldUploads'
 
 export type { Uploaded }
 
@@ -23,7 +23,7 @@ export function UploadField({ label, accept, multiple = false, disabled, error, 
   const tell = (now: readonly UploadItem[]) => {
     if (!now.some(isPending)) onChange(uploadedOf(now))
   }
-  const { items, add, remove } = useUploads(upload, texts.failed, (now) => {
+  const { items, add, remove } = useFieldUploads(upload, texts.failed, (now) => {
     if (now.some((item) => item.id !== undefined)) tell(now)
   })
 

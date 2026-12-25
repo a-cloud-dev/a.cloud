@@ -1,7 +1,7 @@
 import { useRef, type ReactNode } from 'react'
 import { useIsPhone } from './hooks/useMediaQuery'
 import { useReturnFocus } from './hooks/useReturnFocus'
-import { useRoomBeside } from './hooks/useRoomBeside'
+import { useRoomBeside } from './useRoomBeside'
 import { ResizablePane } from './ResizablePane'
 import { cn } from './shadcn/utils'
 import { Sheet, SheetContent, SheetTitle } from './shadcn/sheet'

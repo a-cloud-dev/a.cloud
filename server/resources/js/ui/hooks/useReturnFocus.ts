@@ -1,5 +1,5 @@
 import { useRef } from 'react'
-import { openerOf } from './returnFocus'
+import { openerOf } from '../dom/returnFocus'
 
 const FALLBACK = 'main'
 

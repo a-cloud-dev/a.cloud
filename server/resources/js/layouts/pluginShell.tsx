@@ -2,7 +2,7 @@ import { pluginUrl } from '@/remote/host/path'
 import { PLUGIN_ICON_GLYPHS } from '@/ui/pluginIcons'
 import { SideList } from '@/ui/SideList'
 import type { PluginRef } from '@/remote/host/session'
-import type { NavTab } from '@/ui/hooks/appBar'
+import type { NavTab } from '@/ui/appBar'
 import { activeHref } from './activeHref'
 
 const ANY_ORIGIN = 'http://local'

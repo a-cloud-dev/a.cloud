@@ -2,7 +2,7 @@ import { useState } from 'react'
 import { useT } from '@/i18n'
 import { uploadForPlugin } from '@/http/pluginCall'
 import { Banner } from '@/ui/Banner'
-import { notifyError } from '@/ui/hooks/snackbar'
+import { notifyError } from '@/ui/dom/snackbar'
 import { sends, usePageFiles, type PartProps } from './part.ts'
 import { fileAddress } from './session.ts'
 

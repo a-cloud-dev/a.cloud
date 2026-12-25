@@ -7,7 +7,7 @@ import { Button, IconLink } from '@/ui/Button'
 import { Icon } from '@/ui/Icon'
 import { Skeleton } from '@/ui/Skeleton'
 import { useAsyncResult } from '@/ui/hooks/useAsyncResult'
-import { notify } from '@/ui/hooks/snackbar'
+import { notify } from '@/ui/dom/snackbar'
 
 type Props = { entry: FileEntry; restore: (version: number, done: () => void) => void }
 

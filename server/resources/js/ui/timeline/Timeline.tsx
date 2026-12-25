@@ -1,6 +1,7 @@
 import { useId, useReducer, type CSSProperties } from 'react'
 import { Empty } from '../Empty'
-import { useFocusRequest, useTimelineView } from '../hooks/useTimelineView'
+import { useFocusRequest } from '../hooks/useFocusRequest'
+import { useTimelineView } from './useTimelineView'
 import { useIsPhone } from '../hooks/useMediaQuery'
 import { SegmentedControl } from '../SegmentedControl'
 import { cn } from '../shadcn/utils'

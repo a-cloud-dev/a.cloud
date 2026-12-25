@@ -1,7 +1,7 @@
 import { Children, isValidElement, use, useId, useState, type ChangeEventHandler, type InputHTMLAttributes, type ReactNode, type TextareaHTMLAttributes } from 'react'
 import { IconButton } from './Button'
 import { FieldLabels } from './fieldLabels'
-import { useFieldCheck } from './hooks/useFieldCheck'
+import { useFieldCheck } from './useFieldCheck'
 import { Icon } from './Icon'
 import { Menu } from './Menu'
 import { lineClass, lineLabelClass } from './lineField'

@@ -1,7 +1,7 @@
 import type { SsoButton } from '@/types/api'
 import { useT } from '@/i18n'
 import { Button } from '@/ui/Button'
-import { leaveTo } from '@/ui/hooks/leave'
+import { leaveTo } from '@/ui/dom/leave'
 
 export function SsoButtons({ providers }: { providers: SsoButton[] }) {
   const t = useT()

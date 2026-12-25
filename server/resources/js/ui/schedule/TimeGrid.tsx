@@ -1,9 +1,8 @@
-import { useRef, useState, type KeyboardEvent } from 'react'
+import { useEffect, useEffectEvent, useRef, useState, type KeyboardEvent } from 'react'
 import { cn } from '../cn'
 import { fill } from '../fill'
 import { useElementSize } from '../hooks/useElementSize'
 import type { FocusRegistry } from '../hooks/useFocusRegistry'
-import { useInitialScroll } from '../hooks/useInitialScroll'
 import { RowButton } from '../kit/RowButton'
 import type { Signal } from '../theme/signal'
 import { useScheduleText } from './context'
@@ -94,7 +93,10 @@ export function TimeGrid(props: Props) {
   const nowMinute = (zoneTable(zone).instantToLocal(now) - todayDay * MS_DAY) / 60_000
   const firstDay = days[0] ?? 0
   const columns = { gridTemplateColumns: `repeat(${days.length}, minmax(0, 1fr))` }
-  useInitialScroll(scrollRef, (openingMinute(todayIndex < 0 ? null : nowMinute, props.workHours) / 60) * hourHeight, props.scrollKey)
+  const scrollToOpening = useEffectEvent(() => {
+    if (scrollRef.current) scrollRef.current.scrollTop = (openingMinute(todayIndex < 0 ? null : nowMinute, props.workHours) / 60) * hourHeight
+  })
+  useEffect(() => scrollToOpening(), [props.scrollKey])
   const secondBase = zoneTable(zone).localToInstant(firstDay * MS_DAY)
 
   return (

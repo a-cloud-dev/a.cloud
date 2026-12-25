@@ -1,5 +1,5 @@
 import { Toaster as Sonner, type ToasterProps } from 'sonner'
-import { useResolvedTheme } from '../hooks/theme'
+import { useResolvedTheme } from '../theme'
 
 export function Toaster(props: ToasterProps) {
   const theme = useResolvedTheme()

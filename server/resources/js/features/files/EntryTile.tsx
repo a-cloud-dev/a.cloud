@@ -2,6 +2,7 @@ import { useState } from 'react'
 import { urls } from '@/http/url'
 import { useT } from '@/i18n'
 import type { FileEntry } from '@/types/api'
+import { useReveal } from '@/ui/hooks/useReveal'
 import { Frame } from '@/ui/Box'
 import { FileTypeIcon } from '@/ui/FileTypeIcon'
 import { Button, IconButton } from '@/ui/Button'
@@ -18,11 +19,13 @@ type Props = { entry: FileEntry; index: number; selected: boolean; active: boole
 
 export function EntryTile({ entry, index, selected, active, binding }: Props) {
   const t = useT()
+  const reveal = useReveal<HTMLDivElement>(active)
   const [broken, setBroken] = useState(false)
   const drop = useDropTarget({ enabled: entry.isDir && binding.canDrop, onEntries: binding.onDropEntries, onFiles: binding.onDropFiles })
   const showThumb = !entry.isDir && entry.hasThumbnail && !broken
   return (
     <Frame
+      ref={reveal}
       id={`entry-${entry.id}`}
       role="gridcell"
       aria-colindex={index + 1}

@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import { LinkIcon } from 'lucide-react'
 import type { RichTextImage } from '../document/images'
 import type { AppBlock } from '../plugins/appBlocks'
@@ -9,8 +9,6 @@ import { RowButton } from '../../kit'
 import { cn } from '../../cn'
 import { NameField } from '../../NameField'
 import { useCreated } from '../../hooks/useCreated'
-import { useFocusWhenShown } from '../../hooks/useFocusWhenShown'
-import { useWhenChanged } from '../../hooks/useWhenChanged'
 import { useWritten } from '../../hooks/useWritten'
 import { setLink } from '../commands/marks'
 import type { TextEngine } from '../engine/TextEngine'
@@ -81,7 +79,7 @@ function useWriting(value: DocNode | null, options: Omit<Parameters<typeof creat
 
 function Editing({ value, labels, lang, source, onDone, onSave, drawn }: { value: DocNode | null; labels: RichLabels; lang: string; source?: Source; onDone: () => void; onSave: Props['onSave']; drawn: Drawn }) {
   const engine = useWriting(value, { readOnly: false, label: labels.field, lang, ...drawnBy(drawn) })
-  useFocusWhenShown(engine)
+  useEffect(() => engine.focus(), [engine])
   const [busy, setBusy] = useState(false)
   const [linking, setLinking] = useState(false)
   const save = async () => {
@@ -139,10 +137,8 @@ function Editing({ value, labels, lang, source, onDone, onSave, drawn }: { value
 
 export function RichField({ value, version, labels, lang, readOnly = false, autoFocus = false, source, onSave, resetOnSave = false, media, titles, images, blocks }: Props) {
   const drawn = { media, titles, images, blocks }
-  const [state, setState] = useState({ editing: false, round: 0 })
-  useWhenChanged(autoFocus, (on) => {
-    if (on) setState((before) => (before.editing ? before : { ...before, editing: true }))
-  })
+  const [state, setState] = useState({ editing: false, round: 0, focused: false })
+  if (state.focused !== autoFocus) setState({ ...state, focused: autoFocus, editing: state.editing || autoFocus })
   const { round } = state
   if (state.editing && !readOnly) {
     return (
@@ -155,7 +151,7 @@ export function RichField({ value, version, labels, lang, readOnly = false, auto
         onSave={onSave}
         drawn={drawn}
         onDone={() => {
-          setState({ editing: false, round: round + 1 })
+          setState({ ...state, editing: false, round: round + 1 })
         }}
       />
     )

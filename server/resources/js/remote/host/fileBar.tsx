@@ -1,8 +1,8 @@
 import { useState } from 'react'
 import type { FileBarPlainAction, FileBarPlainItem } from '@a-cloud/ui/filebar'
 import { createFileState, type OpenFile } from '@/ui/fileBar/state'
-import { useAppFile } from '@/ui/hooks/appBar'
-import { useFed } from '@/ui/hooks/useFed'
+import { useBarPart } from '@/ui/appBar'
+import { useFed } from '@/remote/host/useFed'
 import { useGivenFile } from './fileActions.tsx'
 import type { NodeOf, PartProps } from './part.ts'
 import type { Session } from './session.ts'
@@ -46,7 +46,7 @@ export function FileBarPart({ session, node }: PartProps<'FileBar'>) {
     else tellAndReturn('action', id)
   }
   const href = session.link(back?.to ?? '/') ?? undefined
-  useAppFile({
+  useBarPart('file', {
     state,
     icon: iconOf(session, icon),
     back: back && (listens('back') ? { label: back.label, go: () => tell('back', null) } : { label: back.label, href, go: () => undefined }),

@@ -1,7 +1,7 @@
 import { router } from '@inertiajs/react'
 import type { FileEntry, Openers } from '@/types/api'
 import { tNow } from '@/i18n'
-import { notifyError } from '@/ui/hooks/snackbar'
+import { notifyError } from '@/ui/dom/snackbar'
 import { createStore } from '@/ui/store'
 import { choose } from './match'
 

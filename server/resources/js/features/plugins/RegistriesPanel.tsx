@@ -9,7 +9,7 @@ import { Callout } from '@/ui/Callout'
 import { Card } from '@/ui/Card'
 import { TextField } from '@/ui/Fields'
 import { StatusChip } from '@/ui/kit'
-import { notify, notifyError } from '@/ui/hooks/snackbar'
+import { notify, notifyError } from '@/ui/dom/snackbar'
 
 type Props = {
   registries: PluginRegistryView[]

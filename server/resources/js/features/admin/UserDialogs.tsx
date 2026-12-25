@@ -1,7 +1,7 @@
 import { Form } from '@inertiajs/react'
 import type { AdminUser, TeamFolderView } from '@/types/api'
 import { DeleteUserDialog } from './DeleteUserDialog'
-import { notify } from '@/ui/hooks/snackbar'
+import { notify } from '@/ui/dom/snackbar'
 import { tNow, useT } from '@/i18n'
 import { Button } from '@/ui/Button'
 import { Dialog, DialogActions } from '@/ui/Dialog'

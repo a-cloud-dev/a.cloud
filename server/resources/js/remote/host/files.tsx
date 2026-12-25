@@ -6,7 +6,7 @@ import { Button } from '@/ui/Button'
 import { Dialog } from '@/ui/Dialog'
 import { FileNodePicker, type PickableFile } from '@/ui/FileNodePicker'
 import { Checkbox } from '@/ui/Fields'
-import { notify } from '@/ui/hooks/snackbar'
+import { notify } from '@/ui/dom/snackbar'
 import type { PartProps } from './part.ts'
 
 export function RemoteFilePicker({ session, node: { id, props, events } }: PartProps<'FilePicker'>) {

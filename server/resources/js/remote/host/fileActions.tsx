@@ -13,7 +13,7 @@ import { Dialog } from '@/ui/Dialog'
 import { NameField } from '@/ui/NameField'
 import { Menu } from '@/ui/Menu'
 import { useAsyncResult } from '@/ui/hooks/useAsyncResult'
-import { notifyError } from '@/ui/hooks/snackbar'
+import { notifyError } from '@/ui/dom/snackbar'
 import { DownloadIcon, HistoryIcon, PenLineIcon, UserPlusIcon } from 'lucide-react'
 import type { PartProps } from './part.ts'
 

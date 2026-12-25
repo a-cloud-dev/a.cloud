@@ -1,7 +1,7 @@
 import { act } from 'react'
 import { afterEach, beforeAll, describe, expect, test, vi } from 'vitest'
 import type { WireNode } from '@a-cloud/ui/protocol'
-import * as snackbar from '@/ui/hooks/snackbar'
+import * as snackbar from '@/ui/dom/snackbar'
 import { cleanup, draw } from './testing.dom.tsx'
 
 beforeAll(() => {

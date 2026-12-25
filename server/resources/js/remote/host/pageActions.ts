@@ -1,11 +1,10 @@
-import { useState, useSyncExternalStore } from 'react'
+import { useEffect, useEffectEvent, useState, useSyncExternalStore } from 'react'
 import type { FileBarValue } from '@a-cloud/ui/filebar'
 import type { TreeNode } from '@a-cloud/ui/check'
 import { createFileState, type BarAction, type OpenPage } from '@/ui/fileBar/state'
-import { useAppPage } from '@/ui/hooks/appBar'
+import { useAppPage } from '@/ui/appBar'
 import { useIsPhone } from '@/ui/hooks/useMediaQuery'
-import { useWhenChanged } from '@/ui/hooks/useWhenChanged'
-import { targetOf } from '@/ui/hooks/outside'
+import { targetOf } from '@/ui/dom/outside'
 import { followLink, linkOf } from './linkOf.ts'
 import { useTree } from './part.ts'
 import type { Session } from './session.ts'
@@ -79,7 +78,9 @@ export function PageActions({ session, header, fill, title, back }: Props) {
   const told = [...start, ...end]
   const values = Object.fromEntries(told.flatMap((one) => one.values))
   const run = new Map(told.flatMap((one) => [...one.run]))
-  useWhenChanged(JSON.stringify(values), () => state.take({ title: title ?? '', values }))
+  const written = JSON.stringify(values)
+  const take = useEffectEvent(() => state.take({ title: title ?? '', values }))
+  useEffect(() => take(), [written])
   const isEmpty = told.length === 0 && title === undefined && back === undefined
   useAppPage(isEmpty ? null : { state, title, colour: title === undefined ? undefined : header?.props.colour, back, start: start.map((one) => one.action), end: withMain(end.map((one) => one.action)), press: (id) => run.get(id)?.() })
   return null

@@ -1,6 +1,6 @@
 import { isValidElement, use, type ReactElement, type ReactNode } from 'react'
 import { Icon, type LucideIcon } from './Icon'
-import { documentLanguage } from './hooks/documentLanguage'
+import { documentLanguage } from './dom/documentLanguage'
 import { Menu, type MenuEntry } from './Menu'
 import { NavBadge } from './NavBadge'
 import { NavTarget, type NavAim } from './NavTarget'

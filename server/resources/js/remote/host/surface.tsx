@@ -1,4 +1,4 @@
-import { use, useRef, useState } from 'react'
+import { use, useEffect, useRef, useState } from 'react'
 import { usePage } from '@inertiajs/react'
 import type { Json } from '@a-cloud/ui/protocol'
 import { useT } from '@/i18n'
@@ -7,12 +7,11 @@ import { liveRooms } from '@/http/liveRooms'
 import { uploadForPlugin } from '@/http/pluginCall'
 import { Button } from '@/ui/Button'
 import { Empty } from '@/ui/Empty'
-import { openInTab } from '@/ui/hooks/openTab'
-import { notify } from '@/ui/hooks/snackbar'
-import { globalKeys, runGlobalKey } from '@/ui/hooks/hotkeys'
-import { watchFrameWriting, type FrameWriting } from '@/ui/hooks/frameWriting'
-import { surfaceTheme, watchSurfaceTheme } from '@/ui/hooks/surfaceEnvironment'
-import { useSurfaceLink } from '@/ui/hooks/useSurfaceLink'
+import { openInTab } from '@/ui/dom/openTab'
+import { notify } from '@/ui/dom/snackbar'
+import { globalKeys, runGlobalKey } from '@/ui/hotkeys'
+import { watchFrameWriting, type FrameWriting } from '@/ui/dom/frameWriting'
+import { surfaceTheme, watchSurfaceTheme } from '@/ui/dom/surfaceEnvironment'
 import { SurfaceFrame } from '@/ui/SurfaceFrame'
 import { surfaceFonts } from '../surface/fonts.ts'
 import { surfaceRooms } from '../surface/rooms.ts'
@@ -121,13 +120,12 @@ function LiveSurface({ session, node: { id, props }, fail, signedOut }: Props & 
     })
   }
 
-  useSurfaceLink(
-    props.data,
-    names,
-    () => host.current?.data(props.data ?? null),
-    () => host.current?.files(names === '' ? [] : names.split('\n')),
-    () => release.current.splice(0).forEach((stop) => stop()),
-  )
+  useEffect(() => host.current?.data(props.data ?? null), [props.data])
+  useEffect(() => host.current?.files(names === '' ? [] : names.split('\n')), [names])
+  useEffect(() => {
+    const stops = release.current
+    return () => stops.splice(0).forEach((stop) => stop())
+  }, [])
 
   return (
     <SurfaceFrame

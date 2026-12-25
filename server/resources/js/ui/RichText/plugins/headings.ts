@@ -1,7 +1,7 @@
 import type { Node as PmNode } from 'prosemirror-model'
 import { Plugin, PluginKey } from 'prosemirror-state'
 import { Decoration, DecorationSet } from 'prosemirror-view'
-import { scrollToLocation } from '../../hooks/followLink'
+import { scrollToLocation } from '../../dom/followLink'
 
 export function addressOf(text: string): string {
   return text.trim().toLowerCase().replace(/[^\p{L}\p{N}]+/gu, '-').replace(/^-+|-+$/g, '')

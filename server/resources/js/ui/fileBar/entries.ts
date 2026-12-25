@@ -1,6 +1,6 @@
 import type { FileBarPlainItem, FileBarValue } from '@a-cloud/ui/filebar'
-import { display } from '../hooks/hotkeys'
-import { isApplePlatform } from '../hooks/platform'
+import { display } from '../hotkeys'
+import { isApplePlatform } from '../dom/platform'
 import type { MenuEntry } from '../Menu'
 import { PLUGIN_ICON_GLYPHS } from '../pluginIcons'
 import type { BarAction } from './state'

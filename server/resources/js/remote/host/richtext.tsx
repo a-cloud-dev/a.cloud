@@ -1,7 +1,7 @@
 import { lazy, Suspense, useState } from 'react'
 import type { PropsOf } from '@a-cloud/ui/contract'
 import { uploadForPlugin } from '@/http/pluginCall'
-import { documentLanguage } from '@/ui/hooks/documentLanguage'
+import { documentLanguage } from '@/ui/dom/documentLanguage'
 import { useCreated } from '@/ui/hooks/useCreated'
 import { RichField, RichText, type PersonHit, type RichTextImage } from '@/ui/RichText'
 import { embeddedOnly } from '@/ui/RichText/document/images'

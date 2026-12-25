@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, expect, test, vi } from 'vitest'
-import { watchFrameWriting } from '@/ui/hooks/frameWriting'
+import { watchFrameWriting } from '@/ui/dom/frameWriting'
 import { LONGEST_WAIT_MS, staysOpen, subscribeRenewal } from './renewal.ts'
 import { createSession, type PluginRef } from './session.ts'
 
