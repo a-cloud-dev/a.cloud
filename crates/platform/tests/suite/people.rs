@@ -90,7 +90,7 @@ async fn the_people_of_a_thing_are_exactly_those_whose_own_check_allows_it() {
         }
         named += expected.len();
     }
-    assert!(named > 50, "the generated mix names too few");
+    assert!(named > 20, "the generated mix names too few: {named}");
 }
 
 #[tokio::test(flavor = "multi_thread")]

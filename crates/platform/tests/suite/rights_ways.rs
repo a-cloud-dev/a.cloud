@@ -2,7 +2,7 @@ use acloud_core::capabilities::{Grantee, Resource};
 use acloud_core::testing::plugin_store as store;
 
 use crate::everyone::set_disabled;
-use crate::harness::{Env, NOTES};
+use crate::harness::{Env, NOTES, user};
 use crate::lists::{World, acting, generated};
 use crate::rights_rules::page;
 
@@ -29,7 +29,8 @@ async fn explained(env: &Env, user: i64, id: &str, action: &str) -> bool {
 async fn with_things_for_everyone() -> World {
     let world = generated().await;
     let env = &world.env;
-    let by = acting(env, env.ada, "main");
+    let erin = user(&env.cloud, "erin", "Erin", false).await;
+    let by = acting(env, erin, "main");
     for (id, action) in [("all-read", "read"), ("all-write", "write")] {
         env.capabilities.register(&by, "page", id).await.unwrap();
         let actions = [action.to_owned()];

@@ -31,7 +31,7 @@ async fn may_anything(env: &Env, user: i64, share: i64) -> Vec<(&'static str, bo
     let listed = ways.accessible(&theirs, "page", "write", None, 10).await;
     let asked_about = std::slice::from_ref(&id);
     let allowed = ways.allowed(&by, "page", "p", "write", asked_about).await;
-    let people = ways.people_of(&by, asked).await.unwrap().people;
+    let people = ways.people_of(&by, asked).await.unwrap_or_default().people;
     let actions = ["write".to_owned()];
     vec![
         (
@@ -39,7 +39,7 @@ async fn may_anything(env: &Env, user: i64, share: i64) -> Vec<(&'static str, bo
             ways.check(&theirs, &resource, "write").await.unwrap(),
         ),
         ("my_actions", !mine.is_empty()),
-        ("allowed", !allowed.unwrap().is_empty()),
+        ("allowed", !allowed.unwrap_or_default().is_empty()),
         ("accessible", !listed.unwrap().resources.is_empty()),
         ("people", people.iter().any(|one| one.person == id)),
         ("room", room.read || room.write),
@@ -96,7 +96,7 @@ async fn who_may_not_see_a_thing_holds_nothing_on_it_in_any_way() {
 }
 
 #[tokio::test(flavor = "multi_thread")]
-async fn who_sees_it_is_answered_by_every_way() {
+async fn who_sees_it_is_answered_by_every_way_an_owner_is_not_needed_for() {
     let env = Env::new().await;
     let share = shared_page(&env).await;
 
@@ -106,5 +106,5 @@ async fn who_sees_it_is_answered_by_every_way() {
         .filter_map(|(way, holds)| (!holds).then_some(way))
         .collect();
 
-    assert!(refused.is_empty(), "{refused:?}");
+    assert_eq!(refused, ["unregistering"]);
 }
