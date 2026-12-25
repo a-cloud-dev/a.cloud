@@ -18,7 +18,8 @@ A fast, self-hosted cloud that Nextcloud clients can sync with.
 | `crates/plugins` | Signed `.acpkg` component packages, Ed25519 verification, artwork and registry index | `core`, `api` |
 | `server` | The Laravel Rust app: routes, handlers, sessions, OCS | `core`, `api`, `dav`, `embed`, `extract`, `mcp`, `plugins`, `render`, `platform`, `runtime` |
 | `server/resources` | Its frontend: Inertia pages in React, built with Vite | generated types from `api` |
-| `xtask` | `cargo xtask verify`: every rule below as a check | nothing of ours |
+| `vendor/acloud-licences` | Collects the licence texts, the same copy the packer of the SDK uses | nothing of ours |
+| `xtask` | `cargo xtask verify`: every rule below as a check | `acloud-licences` |
 | `server/tests/fixtures/components` | Guest components that the component runtime tests build for `wasm32-unknown-unknown`, in a workspace of its own | nothing of ours |
 | `deploy` | Docker, Traefik | |
 
