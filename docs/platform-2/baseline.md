@@ -13,3 +13,15 @@ Use one synthetic SQL-backed Projects issue-summary fixture with the same owner,
 | Packaging | Compare release builds with identical optimization and feature selection | ELF size, container size, cold startup impact |
 
 Record exact commits, compiler, host OS/CPU, VM limits, PostgreSQL version, configuration, sample counts and raw observations. Run cold at least 10 times and warm at least 5 fixed-duration runs per mode. Initial target: less than 10% added representative CRUD end-to-end latency over the JSON host's measurement, with errors and resource usage no worse at comparable throughput. This is a gate, not a promised result.
+
+## Long folder in Files
+
+For the performance run, not now. Measured on 2026-12-25 with 1200 files in one folder, one Mac under a load of 20 to 29, debug server, the page scrolling itself to its end:
+
+| | Chromium | Firefox |
+|---|---|---|
+| Server, one page of 200 files | 72 to 108 ms | 64 to 93 ms |
+| From the first page to all 1200 rows | 1.8 s | 5.8 s |
+| Longest frame at 400, 800 and 1200 rows | 194, 232, 323 ms | 546, 659, 1701 ms |
+
+The server is not the cost: every page of 200 draws longer than the one before, because all rows stay in the document. Drawing only the rows in view is the place to fix it.
