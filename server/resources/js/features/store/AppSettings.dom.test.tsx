@@ -96,5 +96,5 @@ test('an installed app in the list names what it needs and leads there', async (
   const holder = await draw(<AppTile card={card} />)
 
   expect(holder.textContent).toContain('Tides still needs: Harbour')
-  expect(holder.querySelector('a[href="/admin/apps/harbour?tab=settings"]')?.textContent).toBe('Enter now')
+  expect(holder.querySelector('a[href="/admin/apps/harbour?tab=settings"]')?.getAttribute('aria-label')).toBe('Enter now: Tides')
 })

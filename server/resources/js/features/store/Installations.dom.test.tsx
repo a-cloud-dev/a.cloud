@@ -10,10 +10,10 @@ const stops: (() => void)[] = []
 
 afterEach(() => stops.splice(0).forEach((stop) => stop()))
 
-async function shown(entry: InstallationView) {
+async function shown(entry: InstallationView, about?: string) {
   const holder = document.body.appendChild(document.createElement('div'))
   const root = createRoot(holder)
-  await act(async () => root.render(<Installations list={[entry]} />))
+  await act(async () => root.render(<Installations list={[entry]} about={about} />))
   stops.push(() => {
     act(() => root.unmount())
     holder.remove()
@@ -44,6 +44,13 @@ test('an installed app that needs something names it with a way there', async ()
 
   expect(holder.textContent).toContain('Notes still needs: Heading, Place')
   expect(holder.querySelector('a')?.getAttribute('href')).toBe('/admin/apps/notes?tab=settings')
+})
+
+test('the page of the app names what it needs itself, so the message does not repeat it', async () => {
+  const holder = await shown({ ...notes, state: 'installed', needs: ['Heading'] }, 'notes')
+
+  expect(holder.textContent).toContain('Notes is installed.')
+  expect(holder.textContent).not.toContain('still needs')
 })
 
 test('a refusal is an alert with its reason', async () => {

@@ -9,7 +9,7 @@ export function AppNeeds({ id, name, needs }: Props) {
   if (needs.length === 0) return null
   return (
     <Callout tone="warning" title={t('store.settings.needs', { name, settings: needs.join(', ') })}>
-      <Button flush href={`/admin/apps/${encodeURIComponent(id)}?tab=settings`} aria-label={`${t('store.settings.enter')}: ${name}`}>
+      <Button variant="outlined" compact href={`/admin/apps/${encodeURIComponent(id)}?tab=settings`} aria-label={`${t('store.settings.enter')}: ${name}`}>
         {t('store.settings.enter')}
       </Button>
     </Callout>

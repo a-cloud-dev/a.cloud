@@ -2,7 +2,7 @@ import { Head, router, usePage } from '@inertiajs/react'
 import type { ReactNode } from 'react'
 import type { InstallationView, StoreAppView, StorePictureView } from '@/types/api'
 import SuiteLayout from '@/layouts/SuiteLayout'
-import { AppMark, appHref, CardAction, category, categoryHref, InstallDialog, Installations, isPreparing, PermissionList } from '@/features/store/light'
+import { AppMark, AppNeeds, appHref, CardAction, category, categoryHref, InstallDialog, Installations, isPreparing, PermissionList } from '@/features/store/light'
 import { useLocale, useT } from '@/i18n'
 import { PageTitle } from '@/ui/PageHead'
 import { Button } from '@/ui/Button'
@@ -110,7 +110,8 @@ export default function App({ app, installations }: { app: StoreAppView; install
             {isPreparing(installations, card.id) ? null : <CardAction card={card} primary />}
           </div>
         </div>
-        <Installations list={installations} />
+        <Installations list={installations} about={card.id} />
+        <AppNeeds id={card.id} name={card.name} needs={card.needs} />
         <Pictures name={card.name} shots={app.screenshots} video={app.videoUrl} />
         <div className="grid min-w-0 items-start gap-6 lg:grid-cols-5">
           <div className="min-w-0 lg:col-span-3">

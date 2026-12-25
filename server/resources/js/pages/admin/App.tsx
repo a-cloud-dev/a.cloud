@@ -94,8 +94,8 @@ export default function App({ app, installations }: { app: AdminAppView; install
       <div className="mx-auto flex w-full max-w-240 min-w-0 flex-col gap-4 md:py-4">
         <Crumbs items={trail} label={t('store.crumbs')} />
         <Header app={app} />
-        <Installations list={installations} />
-        {active?.id === 'settings' || isPreparing(installations, id) || installations.some((entry) => entry.id === id && entry.needs.length > 0) ? null : <AppNeeds id={id} name={app.card.name} needs={app.card.needs} />}
+        <Installations list={installations} about={id} />
+        {active?.id === 'settings' || isPreparing(installations, id) ? null : <AppNeeds id={id} name={app.card.name} needs={app.card.needs} />}
         {app.needsUpdate ? <Callout>{t('store.needsUpdate')}</Callout> : null}
         {app.worksWithout.map((name) => (
           <Callout key={name}>{t('store.worksWithout', { name })}</Callout>

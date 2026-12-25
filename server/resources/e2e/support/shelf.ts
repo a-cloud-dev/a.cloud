@@ -5,7 +5,7 @@ import { tmpdir } from 'node:os'
 import { join, normalize, resolve } from 'node:path'
 import { expect, type Page } from '@playwright/test'
 
-export type Shelf = { name: string; add: (page: Page) => Promise<void>; close: () => void }
+export type Shelf = { name: string; add: (page: Page) => Promise<void>; trust: (page: Page) => Promise<void>; close: () => void }
 
 export async function openShelf(title: string, writer: string): Promise<Shelf> {
   const name = `${title} ${Date.now().toString(36)}`
@@ -36,6 +36,12 @@ export async function openShelf(title: string, writer: string): Promise<Shelf> {
       await page.getByLabel('Ed25519 public key (hex)').fill(readFileSync(join(directory, 'public.key'), 'utf8'))
       await page.getByRole('button', { name: 'Add registry' }).click()
       await expect(page.getByText(name, { exact: true })).toBeVisible()
+    },
+    trust: async (page) => {
+      await page.getByRole('tab', { name: /^Plugin engine/ }).click()
+      const trust = page.getByRole('switch', { name: `Trust components from ${name}` })
+      await trust.click()
+      await expect(trust).toBeChecked()
     },
     close: () => {
       server.close()

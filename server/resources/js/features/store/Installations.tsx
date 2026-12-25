@@ -17,7 +17,7 @@ function words(t: Translator, { name, state, reason }: InstallationView) {
   return { tone: 'danger' as const, title: t('store.notInstalled', { name }), body: reason ?? t('store.notInstalledLead') }
 }
 
-function Entry({ entry }: { entry: InstallationView }) {
+function Entry({ entry, isAbout }: { entry: InstallationView; isAbout: boolean }) {
   const t = useT()
   if (entry.state === 'preparing') {
     const title = t('store.preparing', { name: entry.name })
@@ -36,13 +36,13 @@ function Entry({ entry }: { entry: InstallationView }) {
       <Callout tone={tone} title={title}>
         {body}
       </Callout>
-      <AppNeeds id={entry.id} name={entry.name} needs={entry.needs} />
+      {isAbout ? null : <AppNeeds id={entry.id} name={entry.name} needs={entry.needs} />}
     </>
   )
 }
 
-export function Installations({ list }: { list: readonly InstallationView[] }) {
+export function Installations({ list, about }: { list: readonly InstallationView[]; about?: string }) {
   const waiting = list.some((entry) => entry.state === 'preparing')
   usePollWhile(waiting, LOOK_AGAIN_MS)
-  return list.map((entry) => <Entry key={entry.id} entry={entry} />)
+  return list.map((entry) => <Entry key={entry.id} entry={entry} isAbout={entry.id === about} />)
 }

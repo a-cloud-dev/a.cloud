@@ -19,16 +19,17 @@ const shoot = (page: Page, name: string) => shootAt(page, (file) => test.info().
 async function install(page: Page, id: string) {
   await page.goto(`/store/apps/${id}?install=true`)
   await page.getByRole('dialog').getByRole('button', { name: /^Install/ }).click()
-  await expect(page.getByRole('note').filter({ hasText: 'is installed.' })).toBeVisible({ timeout: 120_000 })
+  await expect(page.getByRole('link', { name: 'Manage' })).toBeVisible({ timeout: 120_000 })
 }
 
 test('an administrator enters what an installed app needs', async ({ page }) => {
   test.setTimeout(600_000)
   await signIn(page)
   await shelf.add(page)
+  await shelf.trust(page)
 
   await install(page, 'mail')
-  await expect(page.getByText('App mail still needs: Domain').first()).toBeVisible()
+  await expect(page.getByText('App mail still needs: Domain')).toHaveCount(1)
   await shoot(page, 'installed')
 
   await page.goto('/store?section=installed')
