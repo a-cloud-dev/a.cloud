@@ -17,6 +17,11 @@ export function rowsOf(value: unknown): FileEntry[] | undefined {
   return entryList(value)
 }
 
+function patched(source: unknown, rows: FileEntry[], data: FileEntry[]): EntryRows {
+  const total = typeof source === 'object' && source !== null && 'total' in source ? Number(source.total) : null
+  return total === null ? data : { data, total: total - rows.length + data.length }
+}
+
 function crumbList(value: unknown): Crumb[] | undefined {
   return Array.isArray(value) ? value : undefined
 }
@@ -30,7 +35,7 @@ export function patchEntries(source: Record<string, unknown>, ids: ReadonlySet<n
     })
   const patch: FilesProps = {}
   const rows = rowsOf(source.entries)
-  if (rows) patch.entries = Array.isArray(source.entries) ? apply(rows) : { data: apply(rows) }
+  if (rows) patch.entries = patched(source.entries, rows, apply(rows))
   const folder = isEntry(source.folder) ? source.folder : undefined
   const crumbs = crumbList(source.crumbs)
   if (folder && ids.has(folder.id)) {

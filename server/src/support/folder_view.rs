@@ -64,6 +64,7 @@ pub async fn entry_scroll(
 
     Ok(EntryScroll::new(
         views::file_entries(&window.entries),
+        window.total,
         query.after.clone(),
         window.next,
     ))

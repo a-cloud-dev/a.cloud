@@ -65,7 +65,8 @@ async fn the_inertia_page_and_the_selection_follow_the_same_filters(app: Applica
     .acting_as(&alice)
     .await
     .assert_inertia()
-    .equals("entries.data.0.name", "file-00.txt");
+    .equals("entries.data.0.name", "file-00.txt")
+    .equals("entries.total", 6);
     let selected = app
         .post(format!("/files/select?folderId={folder}&kind=image"))
         .acting_as(&alice)
