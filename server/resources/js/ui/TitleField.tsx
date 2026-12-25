@@ -84,7 +84,7 @@ function Field({ label, value, placeholder, readOnly = false, autoFocus, onChang
         if (isCommitted) onCommit?.(next)
       }}
       onKeyDown={onKeyDown}
-      className={FACE}
+      className={`max-h-none ${FACE}`}
     />
   )
 }

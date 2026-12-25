@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import { TitleField, Table, SearchField, AppHeader, Board, Button, Checkbox, definePlugin, Dialog, DockWindow, FileField, FileLink, Form, Hotkey, Image, List, ListItem, NavAction, Notice, Page, PeopleField, Popover, RichText, Section, Select, Text, TextField, useCall, useEditor, useForm, useRemember, useShared, useVisit, WhenVisible, type Doc, type Person } from '@a-cloud/ui'
+import { TitleField, Table, SearchField, AppHeader, Board, Button, Checkbox, definePlugin, Dialog, DockWindow, FileField, FileLink, Form, Hotkey, Image, List, ListItem, MultiSelectField, NavAction, Notice, Page, PeopleField, Popover, Properties, Property, RichText, Section, Select, Text, TextField, useCall, useEditor, useForm, useRemember, useShared, useVisit, WhenVisible, type Doc, type Person } from '@a-cloud/ui'
 
 type Card = { id: string; column: string; title: string; meta?: string }
 type Column = { id: string; title: string }
@@ -210,6 +210,11 @@ function Echo({ kept }: { kept: Kept }) {
   return (
     <Page title="Kept by the server">
       <TitleField label="Heading" value={kept.heading} onChange={(heading) => save({ heading })} />
+      <Properties>
+        <Property label="Tags">
+          <MultiSelectField label="Tags" values={[kept.heading]} options={[{ value: kept.heading, label: kept.heading }]} onChange={() => undefined} />
+        </Property>
+      </Properties>
       <TextField label="Name" value={kept.name} onChange={(name) => save({ name })} />
       <TextField label="Note" multiline value={kept.note} onChange={(note) => save({ note })} />
       <TextField label="Points" value={kept.points} onCommit={(points) => save({ points })} />

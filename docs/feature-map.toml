@@ -3226,3 +3226,14 @@ tests = [
 [feature.ui]
 route = "/admin/apps/{id}"
 control = "Callout that says the app needs an update"
+
+[[feature]]
+id = "plugins.long-words"
+area = "plugins"
+title = "On an app page a title of any length is shown whole, and a chosen word wider than its field is shortened inside it"
+status = "done"
+endpoints = []
+tests = ["server/resources/e2e-plugins/wide.spec.ts::a title of any length is shown whole, and a chosen word wider than the field is shortened inside it"]
+[feature.ui]
+route = "/apps/{id}"
+control = "Title field and field for several choices"
