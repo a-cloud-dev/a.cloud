@@ -1,13 +1,11 @@
-import { useSyncExternalStore, type ReactNode } from 'react'
-import type { PropsOf } from '@a-cloud/ui/contract'
+import { useSyncExternalStore } from 'react'
 import { Button } from '@/ui/Button'
 import { targetOf } from '@/ui/hooks/outside'
 import { linkOf } from './linkOf.ts'
-import type { Session } from './session.ts'
+import { sends, type PartProps } from './part.ts'
 
-type Props = { session: Session; props: PropsOf<'Button'>; press: (() => void) | undefined; children: ReactNode }
-
-export function RemoteButton({ session, props, press, children }: Props) {
+export function RemoteButton({ session, node, children }: PartProps<'Button'>) {
+  const { props } = node
   const uploading = useSyncExternalStore(session.uploads.subscribe, session.uploads.count) > 0
   const variant = props.variant ?? 'outlined'
   const disabled = props.disabled || (uploading && variant !== 'text')
@@ -20,7 +18,7 @@ export function RemoteButton({ session, props, press, children }: Props) {
       </Button>
     )
   return (
-    <Button {...shared} type={props.type} disabled={disabled} onClick={press}>
+    <Button {...shared} type={props.type} disabled={disabled} onClick={sends(session, node)('press')}>
       {children}
     </Button>
   )

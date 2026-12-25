@@ -1,8 +1,8 @@
-import { useSyncExternalStore } from 'react'
 import { useOpenedInPlace } from '@/ui/hooks/useOpenedInPlace'
+import { useTree } from './part.ts'
 import type { Session } from './session.ts'
 
 export function useInPlace(session: Session, open: boolean): boolean {
-  const tree = useSyncExternalStore(session.subscribe, () => session.state().tree)
+  const tree = useTree(session)
   return useOpenedInPlace(open, tree, !session.state().standing)
 }

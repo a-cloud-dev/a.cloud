@@ -4,11 +4,9 @@ import { useFed } from '@/ui/hooks/useFed'
 import { useFramed } from '@/ui/hooks/useFramed'
 import { Ribbon } from '@/ui/ribbon/Ribbon'
 import { createValues, type RibbonTexts } from '@/ui/ribbon/values'
-import type { TreeNode } from '@a-cloud/ui/check'
+import { usePageFiles, type PartProps } from './part.ts'
 import { fileAddress, type Session } from './session.ts'
 import { stateNode } from './stateNode.ts'
-
-type Node = Extract<TreeNode, { type: 'Ribbon' }>
 
 function useTexts(): RibbonTexts {
   const t = useT()
@@ -23,7 +21,8 @@ function useTexts(): RibbonTexts {
   }
 }
 
-export function RibbonPart({ session, node }: { session: Session; node: Node }) {
+export function RibbonPart({ session, node }: PartProps<'Ribbon'>) {
+  const files = usePageFiles(session)
   const texts = useTexts()
   const [values] = useState(() => createValues())
   useFed(session.subscribe, () => stateNode(session, node.id, 'RibbonState')?.props, values.take)
@@ -36,7 +35,7 @@ export function RibbonPart({ session, node }: { session: Session; node: Node }) 
     texts,
     command: (id: string, value?: string) => send('command', value === undefined ? { id } : { id, value }),
     preview: (id: string, value: string | null) => framed(id, () => send('preview', { id, value })),
-    picture: (file: string) => fileAddress(session.pageFiles(), file),
+    picture: (file: string) => fileAddress(files, file),
   }
   return <Ribbon wiring={wiring} label={node.props.label} tabs={node.props.tabs} file={node.props.file} onFile={() => send('file', null)} onTab={(id) => send('tab', id)} />
 }

@@ -1,14 +1,14 @@
 import { useState } from 'react'
-import type { TreeNode } from '@a-cloud/ui/check'
 import type { FileBarPlainAction, FileBarPlainItem } from '@a-cloud/ui/filebar'
 import { createFileState, type OpenFile } from '@/ui/fileBar/state'
 import { useAppFile } from '@/ui/hooks/appBar'
 import { useFed } from '@/ui/hooks/useFed'
 import { useGivenFile } from './fileActions.tsx'
+import type { NodeOf, PartProps } from './part.ts'
 import type { Session } from './session.ts'
 import { stateNode } from './stateNode.ts'
 
-type Node = Extract<TreeNode, { type: 'FileBar' }>
+type Node = NodeOf<'FileBar'>
 type Entry = FileBarPlainAction | FileBarPlainItem
 type Cloud = NonNullable<Entry['cloud']>
 
@@ -20,7 +20,7 @@ function iconOf(session: Session, icon: Node['props']['icon']): OpenFile['icon']
   return assets ? { src: `/plugin-surface/${id}/${assets}/files/${icon.asset}` } : 'file'
 }
 
-export function FileBarPart({ session, node }: { session: Session; node: Node }) {
+export function FileBarPart({ session, node }: PartProps<'FileBar'>) {
   const { icon, back, search, node: file } = node.props
   const start = node.props.start ?? []
   const end = node.props.end ?? []

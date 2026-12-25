@@ -2,7 +2,6 @@ import { useRef } from 'react'
 import { createPortal } from 'react-dom'
 import { router } from '@inertiajs/react'
 import { SearchIcon } from 'lucide-react'
-import type { TreeNode } from '@a-cloud/ui/check'
 import { resultsHref } from '@/features/search/light'
 import { useT } from '@/i18n'
 import { BarField, type BarEntry } from '@/ui/BarField'
@@ -12,21 +11,22 @@ import { BAR_SLOT, useSlot } from '@/ui/hooks/slot'
 import { useHotkeys } from '@/ui/hooks/useHotkeys'
 import { useToldText } from '@/ui/hooks/useToldText'
 import { PLUGIN_ICON_GLYPHS } from '@/ui/pluginIcons'
+import type { NodeOf, PartProps } from './part.ts'
 import type { Session } from './session.ts'
 
-type Node = Extract<TreeNode, { type: 'Page' }>
+type Node = NodeOf<'Page'>
 type Search = NonNullable<Node['props']['search']>
 
 const ENTRIES = 7
 
-export function PageSearch({ session, node }: { session: Session; node: Node }) {
+export function PageSearch({ session, node }: PartProps<'Page'>) {
   const { search } = node.props
   return search ? <ShownSearch session={session} node={node} search={search} /> : null
 }
 
 const usesSlash = (session: Session) => [...session.state().tree.nodes.values()].some((node) => node.type === 'Hotkey' && node.props.keys === '/')
 
-function ShownSearch({ session, node, search }: { session: Session; node: Node; search: Search }) {
+function ShownSearch({ session, node, search }: PartProps<'Page'> & { search: Search }) {
   const t = useT()
   const target = useSlot(BAR_SLOT)
   const { searching } = useAppBar()

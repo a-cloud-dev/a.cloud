@@ -1,17 +1,17 @@
 import { useState } from 'react'
-import type { PropsOf } from '@a-cloud/ui/contract'
 import { useT } from '@/i18n'
 import { uploadForPlugin } from '@/http/pluginCall'
 import { Banner } from '@/ui/Banner'
 import { notifyError } from '@/ui/hooks/snackbar'
-import type { Session } from './session.ts'
+import { sends, usePageFiles, type PartProps } from './part.ts'
+import { fileAddress } from './session.ts'
 
-type Props = { session: Session; id: number; props: PropsOf<'Banner'>; events: readonly string[]; src?: string }
-
-export function RemoteBanner({ session, id, props, events, src }: Props) {
+export function RemoteBanner({ session, node }: PartProps<'Banner'>) {
+  const { id, props } = node
+  const on = sends(session, node)
+  const src = fileAddress(usePageFiles(session), props.file)
   const t = useT()
   const [busy, setBusy] = useState<number | undefined>(undefined)
-  const listens = (name: string) => events.includes(name)
   const choose = (file: File) => {
     setBusy(0)
     session.uploads.track(uploadForPlugin(session.plugin.id, file, setBusy)).then(
@@ -41,9 +41,9 @@ export function RemoteBanner({ session, id, props, events, src }: Props) {
         cancel: t('common.cancel'),
         handle: t('plugin.cover.handle'),
       }}
-      onChoose={listens('choose') ? choose : undefined}
-      onMove={listens('move') ? (position) => void session.emit(id, 'move', position) : undefined}
-      onRemove={listens('remove') ? () => void session.emit(id, 'remove', null) : undefined}
+      onChoose={node.events.includes('choose') ? choose : undefined}
+      onMove={on('move', (position: number) => position)}
+      onRemove={on('remove')}
     />
   )
 }

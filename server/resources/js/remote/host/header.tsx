@@ -1,4 +1,4 @@
-import { use, type ReactNode } from 'react'
+import { use } from 'react'
 import type { TreeNode } from '@a-cloud/ui/check'
 import { useT } from '@/i18n'
 import { useIsPhone } from '@/ui/hooks/useMediaQuery'
@@ -8,7 +8,7 @@ import { cn } from '@/ui/cn'
 import { PageHeading } from '@/ui/PageHeading'
 import { Filled, NamedByFrame, OwnHeading } from './named.ts'
 import { barredOf } from './pageActions.ts'
-import type { Session } from './session.ts'
+import type { PartProps } from './part.ts'
 
 const SQUARE_SIZE = 24
 const UNSEEN: ReadonlySet<TreeNode['type']> = new Set(['Spacer', 'Hotkey', 'Toast', 'Dialog', 'CommandPicker', 'FilePicker'])
@@ -19,9 +19,7 @@ export function From({ name }: { name: string }) {
   return <span className="hidden text-xs text-subtle sm:inline">{t('plugin.from', { name })}</span>
 }
 
-type Props = { session: Session; node: Extract<TreeNode, { type: 'AppHeader' }>; children: ReactNode[] }
-
-export function HeaderPart({ session, node, children }: Props) {
+export function HeaderPart({ session, node, children = [] }: PartProps<'AppHeader'>) {
   const fill = use(Filled)
   const isOwn = use(OwnHeading)
   const { title, colour } = node.props

@@ -1,4 +1,4 @@
-import { lazy, Suspense, useState, useSyncExternalStore } from 'react'
+import { lazy, Suspense, useState } from 'react'
 import type { PropsOf } from '@a-cloud/ui/contract'
 import { uploadForPlugin } from '@/http/pluginCall'
 import { documentLanguage } from '@/ui/hooks/documentLanguage'
@@ -9,21 +9,23 @@ import { validateDocument } from '@/ui/RichText/document/validate'
 import type { AppBlock } from '@/ui/RichText/plugins/appBlocks'
 import { useDraft } from './draft.ts'
 import { useRichWording } from './richLabels.ts'
+import { sends, usePageFiles, type PartProps } from './part.ts'
 import { fileAddress, type Session } from './session.ts'
 import { createPageSearch, createSearch } from './suggestions.ts'
 
 const SharedText = lazy(() => import('./collab.tsx'))
 
-type Props = { session: Session; id: number; props: PropsOf<'RichText'>; events: readonly string[] }
+type Props = PartProps<'RichText'>
+type Rich = PropsOf<'RichText'>
 
-function storedImages(files: Record<string, string> | undefined, props: Props['props']): RichTextImage[] {
+function storedImages(files: Record<string, string> | undefined, props: Rich): RichTextImage[] {
   return (props.images ?? []).flatMap(({ src, file }) => {
     const url = fileAddress(files, file)
     return url ? [{ src, url }] : []
   })
 }
 
-function blocksOf(session: Session, props: Props['props']): AppBlock[] {
+function blocksOf(session: Session, props: Rich): AppBlock[] {
   return (props.blocks ?? []).map(({ links, doc, ...block }) => ({
     ...block,
     doc: doc ?? null,
@@ -44,7 +46,9 @@ function usePageLinks(session: Session, id: number, events: readonly string[]) {
     })
 }
 
-function LiveText({ session, id, props, events }: Props) {
+function LiveText({ session, node }: Props) {
+  const { id, props, events } = node
+  const on = sends(session, node)
   const { full } = useRichWording()
   const writes = events.includes('change') && !props.readOnly
   const [value, change] = useDraft(session, id, props.value, writes, 'change', 'typed')
@@ -52,7 +56,7 @@ function LiveText({ session, id, props, events }: Props) {
   const [people, setPeople] = useState<readonly PersonHit[]>([])
   const search = useCreated(() => createSearch(session, id))
   const pages = usePageLinks(session, id, events)
-  const files = useSyncExternalStore(session.subscribe, session.pageFiles)
+  const files = usePageFiles(session)
   const stored = storedImages(files, props)
   const upload = async (file: File) => {
     const staged = await uploadForPlugin(session.plugin.id, file, () => undefined)
@@ -71,22 +75,23 @@ function LiveText({ session, id, props, events }: Props) {
     onSearchMentions: events.includes('search') ? (query: string) => void mention(query) : undefined,
     onUpload: events.includes('upload') ? upload : undefined,
     passages: props.passages?.map(({ id: passage, quote, block, active }) => ({ id: passage, quote, blockId: block ?? null, active: active === true })),
-    onComment: events.includes('comment') ? (quote: string, block: string | null) => void session.emit(id, 'comment', { quote, block }) : undefined,
-    onPassage: events.includes('passage') ? (passage: number) => void session.emit(id, 'passage', passage) : undefined,
+    onComment: on('comment', (quote: string, block: string | null) => ({ quote, block })),
+    onPassage: on('passage', (passage: number) => passage),
     searchPages: pages ? async (query: string) => (await pages(query)).map(({ href, title }) => ({ id: href, href, title, emoji: '', detail: '' })) : undefined,
   }
   if (props.session) {
     return (
       <Suspense fallback={<RichText {...shared} value={props.value} readOnly />}>
-        <SharedText {...shared} session={session} id={id} node={props} events={events} readOnly={props.readOnly} />
+        <SharedText {...shared} session={session} node={node} readOnly={props.readOnly} />
       </Suspense>
     )
   }
   return <RichText {...shared} value={value} onChange={change} readOnly={!writes} onCheck={props.readOnly && events.includes('check') ? (next) => session.emit(id, 'check', next) : undefined} />
 }
 
-function SavedText({ session, id, props, events }: Props) {
-  const files = useSyncExternalStore(session.subscribe, session.pageFiles)
+function SavedText({ session, node }: Props) {
+  const { id, props, events } = node
+  const files = usePageFiles(session)
   const wording = useRichWording()
   const [value, save] = useDraft(session, id, props.value, true, 'save', 'committed')
   const search = useCreated(() => createSearch(session, id))
@@ -127,6 +132,6 @@ function SavedText({ session, id, props, events }: Props) {
 }
 
 export default function RemoteRichText(props: Props) {
-  const writable = !props.props.readOnly
-  return writable && !props.props.session && !props.events.includes('change') && props.events.includes('save') ? <SavedText {...props} /> : <LiveText {...props} />
+  const { props: given, events } = props.node
+  return !given.readOnly && !given.session && !events.includes('change') && events.includes('save') ? <SavedText {...props} /> : <LiveText {...props} />
 }

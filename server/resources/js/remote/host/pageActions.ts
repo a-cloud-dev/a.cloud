@@ -7,6 +7,7 @@ import { useIsPhone } from '@/ui/hooks/useMediaQuery'
 import { useWhenChanged } from '@/ui/hooks/useWhenChanged'
 import { targetOf } from '@/ui/hooks/outside'
 import { followLink, linkOf } from './linkOf.ts'
+import { useTree } from './part.ts'
 import type { Session } from './session.ts'
 import { useCopy } from './useCopy.ts'
 
@@ -70,7 +71,7 @@ function withMain(actions: readonly BarAction[]): BarAction[] {
 type Props = { session: Session; header?: Header; fill: boolean; title?: string; back?: OpenPage['back'] }
 
 export function PageActions({ session, header, fill, title, back }: Props) {
-  useSyncExternalStore(session.subscribe, () => session.state().tree)
+  useTree(session)
   const [state] = useState(() => createFileState())
   const tell = useTold(session)
   const barred = barredOf(session, header, { phone: useIsPhone(), fill })

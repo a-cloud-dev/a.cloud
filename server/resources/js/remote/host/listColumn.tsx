@@ -1,5 +1,4 @@
 import { createContext, use, type ReactNode } from 'react'
-import type { TreeNode } from '@a-cloud/ui/check'
 import { useT } from '@/i18n'
 import { useBackCloses } from '@/ui/hooks/useBackCloses'
 import { useIsPhone } from '@/ui/hooks/useMediaQuery'
@@ -8,10 +7,11 @@ import { Section } from '@/ui/Section'
 import { cn } from '@/ui/cn'
 import { sectionButtons } from './planning.tsx'
 import { useInPlace } from './inPlace.ts'
+import type { NodeOf, PartProps } from './part.ts'
 import type { Session } from './session.ts'
 
-type Column = Extract<TreeNode, { type: 'ListColumn' }>
-type Header = Extract<TreeNode, { type: 'AppHeader' }>
+type Column = NodeOf<'ListColumn'>
+type Header = NodeOf<'AppHeader'>
 
 export const Reader = createContext(0)
 const Folds = createContext<string | null>(null)
@@ -49,7 +49,7 @@ export function ColumnFrame({ node, column, children }: { node: Column | undefin
   )
 }
 
-export function ListColumnPart({ session, node, children }: { session: Session; node: Column; children: ReactNode }) {
+export function ListColumnPart({ session, node, children }: PartProps<'ListColumn'>) {
   const phone = useIsPhone()
   const reader = use(Reader)
   return (

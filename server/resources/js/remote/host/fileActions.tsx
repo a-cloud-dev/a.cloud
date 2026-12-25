@@ -15,7 +15,7 @@ import { Menu } from '@/ui/Menu'
 import { useAsyncResult } from '@/ui/hooks/useAsyncResult'
 import { notifyError } from '@/ui/hooks/snackbar'
 import { DownloadIcon, HistoryIcon, PenLineIcon, UserPlusIcon } from 'lucide-react'
-import type { Session } from './session.ts'
+import type { PartProps } from './part.ts'
 
 type Action = PropsOf<'FileActions'>['actions'][number]
 type Opened = { action: Exclude<Action, 'download'>; entry: FileEntry }
@@ -27,7 +27,7 @@ const KINDS: Record<Action, { label: MessageKey; icon: typeof DownloadIcon; allo
   download: { label: 'files.action.download', icon: DownloadIcon, allowed: (entry) => !entry.isDir },
 }
 
-export function RemoteFileActions({ session, props }: { session: Session; props: PropsOf<'FileActions'> }) {
+export function RemoteFileActions({ session, node: { props } }: PartProps<'FileActions'>) {
   return /^\d{1,15}$/.test(props.node) ? <Actions key={props.node} plugin={session.plugin.id} node={Number(props.node)} actions={props.actions} /> : null
 }
 

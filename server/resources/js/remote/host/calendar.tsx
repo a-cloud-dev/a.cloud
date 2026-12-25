@@ -1,4 +1,4 @@
-import { useState, type ReactNode } from 'react'
+import { use, useState } from 'react'
 import * as v from 'valibot'
 import { contract, type PropsOf } from '@a-cloud/ui/contract'
 import { useLocale, useT } from '@/i18n'
@@ -8,10 +8,8 @@ import { cn } from '@/ui/shadcn/utils'
 import { later } from '@/ui/timers'
 import { ScheduleGrid, type ScheduleAnchor, type ScheduleEntry, type ScheduleSpan } from '@/ui/ScheduleGrid'
 import { useDraft } from './draft.ts'
-import type { Session } from './session.ts'
-import { useMoves } from './useMoves.ts'
-
-type Props = { session: Session; id: number; props: PropsOf<'Calendar'>; events: readonly string[]; filled: boolean; card: ReactNode }
+import { Filled } from './named.ts'
+import { sends, useMoved, type PartProps } from './part.ts'
 
 type Entry = PropsOf<'Calendar'>['entries'][number]
 
@@ -49,7 +47,10 @@ function useLabels() {
   }
 }
 
-export default function RemoteCalendar({ session, id, props, events, filled, card }: Props) {
+export default function RemoteCalendar({ session, node, children: card = [] }: PartProps<'Calendar'>) {
+  const { id, props, events } = node
+  const filled = use(Filled)
+  const on = sends(session, node)
   const locale = useLocale()
   const labels = useLabels()
   const listens = (name: string) => events.includes(name)
@@ -62,18 +63,17 @@ export default function RemoteCalendar({ session, id, props, events, filled, car
     const back = opened?.entry
     if (back) later(() => focusEntry(back), 0)
     setOpened(null)
-    if (listens('close')) session.emit(id, 'close', null)
+    on('close')?.()
   }
   const [selected, select] = useDraft(session, id, props.selected ?? null, listens('select'), 'select')
-  const order = () => {
-    const held = session.node(id)
-    return JSON.stringify(held?.type === 'Calendar' ? held.props.entries.map((entry) => [entry.id, entry.start, entry.end]) : [])
-  }
-  const [sent, move] = useMoves(session, id, `calendar:${id}`, order)
-  const entries = sent.reduce<readonly Entry[]>((held, detail) => {
-    if (!v.is(contract.Calendar.events.change, detail) || detail.copy) return held
-    return held.map((entry) => (entry.id === detail.id ? { ...entry, start: detail.start, end: detail.end, allDay: detail.allDay } : entry))
-  }, props.entries)
+  const [entries, move] = useMoved<typeof node, Entry>(session, node, {
+    items: (held) => held.props.entries,
+    order: (entry) => [entry.id, entry.start, entry.end],
+    apply: (held, detail) => {
+      if (!v.is(contract.Calendar.events.change, detail) || detail.copy) return held
+      return held.map((entry) => (entry.id === detail.id ? { ...entry, start: detail.start, end: detail.end, allDay: detail.allDay } : entry))
+    },
+  })
 
   return (
     <section data-slot="calendar" aria-label={props.label} className={cn('flex min-w-0 flex-col', filled ? 'min-h-0 flex-1' : 'h-[max(24rem,calc(100dvh-14rem))]')}>
@@ -112,11 +112,11 @@ export default function RemoteCalendar({ session, id, props, events, filled, car
             : undefined
         }
         onChange={listens('change') ? (entry, span, change) => move({ id: entry, ...span, ...change }, 'change') : undefined}
-        onDelete={listens('delete') ? (entry) => void session.emit(id, 'delete', entry) : undefined}
+        onDelete={on('delete', (entry: string) => entry)}
         onDate={listens('date') ? ask : setStepped}
-        onOpenDay={listens('day') ? (day) => void session.emit(id, 'day', day) : undefined}
+        onOpenDay={on('day', (day: string) => day)}
       />
-      {card ? (
+      {card.length > 0 ? (
         <Popover target={opened?.at ?? null} side={opened?.at.side} label={props.label} size="panel" padding="roomy" onOpenChange={(open) => (open ? undefined : putAway())}>
           {card}
         </Popover>

@@ -1,25 +1,25 @@
-import { useState, type ReactNode } from 'react'
-import type { PropsOf } from '@a-cloud/ui/contract'
+import { useState } from 'react'
+import { useT } from '@/i18n'
 import { cn } from '@/ui/cn'
 import { Dialog } from '@/ui/Dialog'
 import { LINES_TOUCH } from '@/ui/lineField'
-import type { Session } from './session.ts'
+import { sends, type PartProps } from './part.ts'
 
-type Props = { session: Session; from: string; props: PropsOf<'Dialog'>; close: (() => void) | undefined; children: ReactNode }
-
-export function RemoteDialog({ session, from, props, close, children }: Props) {
+export function RemoteDialog({ session, node, children }: PartProps<'Dialog'>) {
+  const t = useT()
+  const { props } = node
   const [dismissed, setDismissed] = useState<number | null>(null)
   return (
     <Dialog
       open={props.open && (dismissed === null || session.sequence() > dismissed)}
       onOpenChange={(open) => {
         if (open) return
-        close?.()
+        sends(session, node)('close')?.()
         setDismissed(session.sequence())
       }}
       title={props.title}
       description={props.description}
-      note={from}
+      note={t('plugin.from', { name: session.plugin.name })}
     >
       <div className={cn('flex min-w-0 flex-col gap-3', LINES_TOUCH)}>{children}</div>
     </Dialog>

@@ -1,4 +1,3 @@
-import type { ReactNode } from 'react'
 import type { PropsOf } from '@a-cloud/ui/contract'
 import { Button, IconButton } from '@/ui/Button'
 import { Empty } from '@/ui/Empty'
@@ -9,10 +8,10 @@ import { useWhileMounted } from '@/ui/hooks/useWhileMounted'
 import { Menu, type MenuEntry } from '@/ui/Menu'
 import { PLUGIN_ICON_GLYPHS } from '@/ui/pluginIcons'
 import { useDraft } from './draft.ts'
+import { sends, type PartProps } from './part.ts'
 import type { Session } from './session.ts'
 import { useCopy } from './useCopy.ts'
 
-type Bound<K extends 'Menu' | 'Switch'> = { session: Session; id: number; props: PropsOf<K>; events: readonly string[] }
 type MenuItem = PropsOf<'Menu'>['items'][number]
 
 export function menuEntries(props: PropsOf<'Menu'>, select: (item: MenuItem) => void): MenuEntry[] {
@@ -29,14 +28,16 @@ export function chooseItem(session: Session, id: number, events: readonly string
   }
 }
 
-export function RemoteMenu({ session, id, props, events }: Bound<'Menu'>) {
+export function RemoteMenu({ session, node }: PartProps<'Menu'>) {
+  const { id, props, events } = node
   const copy = useCopy(session)
   const entries = menuEntries(props, chooseItem(session, id, events, copy))
   const trigger = props.icon ? <IconButton icon={PLUGIN_ICON_GLYPHS[props.icon]} label={props.label} tip={false} /> : <Button variant="outlined">{props.label}</Button>
   return <Menu trigger={trigger} entries={entries} />
 }
 
-export function RemoteSwitch({ session, id, props, events }: Bound<'Switch'>) {
+export function RemoteSwitch({ session, node }: PartProps<'Switch'>) {
+  const { id, props, events } = node
   const listens = events.includes('change')
   const [checked, change] = useDraft(session, id, props.checked, listens)
   return (
@@ -47,13 +48,15 @@ export function RemoteSwitch({ session, id, props, events }: Bound<'Switch'>) {
   )
 }
 
-export function RemoteEmpty({ props, children }: { props: PropsOf<'Empty'>; children: ReactNode[] }) {
+export function RemoteEmpty({ node: { props }, children = [] }: PartProps<'Empty'>) {
   return <Empty title={props.title} body={props.body} icon={props.icon && PLUGIN_ICON_GLYPHS[props.icon]} action={children.length > 0 ? children : undefined} />
 }
 
-export function RemoteToast({ session, id, props, events }: { session: Session; id: number; props: PropsOf<'Toast'>; events: readonly string[] }) {
+export function RemoteToast({ session, node }: PartProps<'Toast'>) {
+  const { props } = node
   const { name, id: plugin } = session.plugin
-  const action = props.action && events.includes('action') ? { label: props.action, run: () => void session.emit(id, 'action', null) } : undefined
+  const run = sends(session, node)('action')
+  const action = props.action && run ? { label: props.action, run } : undefined
   const shown = `plugin:${plugin}`
   useLoadOnChange(props.message, () => notify(`${name}: ${props.message}`, { id: shown, action }))
   useWhileMounted(() => () => (action ? dismissSnackbar(shown) : undefined), props.action)

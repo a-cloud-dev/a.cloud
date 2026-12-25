@@ -4,7 +4,6 @@ import { MoreHorizontalIcon } from 'lucide-react'
 import { IconButton } from '@/ui/Button'
 import { Menu, type MenuEntry } from '@/ui/Menu'
 import { contract, type PropsOf } from '@a-cloud/ui/contract'
-import { useMoves } from './useMoves.ts'
 import { useWhenChanged } from '@/ui/hooks/useWhenChanged'
 import { useT } from '@/i18n'
 import { readStored, useStoredValue, writeStored } from '@/ui/hooks/useStoredValue'
@@ -14,11 +13,10 @@ import { SortableTree } from '@/ui/SortableTree'
 import { PageTitleField, TitleField } from '@/ui/TitleField'
 import { OwnHeading } from './named.ts'
 import { useDraft } from './draft.ts'
-import type { Session } from './session.ts'
+import { sends, useMoved, type PartProps } from './part.ts'
 
-type Bound<K extends 'TitleField' | 'Tree'> = { session: Session; id: number; props: PropsOf<K>; events: readonly string[] }
-
-export function RemoteTitleField({ session, id, props, events }: Bound<'TitleField'>) {
+export function RemoteTitleField({ session, node }: PartProps<'TitleField'>) {
+  const { id, props, events } = node
   const t = useT()
   const changes = events.includes('change')
   const commits = events.includes('commit')
@@ -32,7 +30,7 @@ export function RemoteTitleField({ session, id, props, events }: Bound<'TitleFie
       readOnly={props.readOnly || (!changes && !commits)}
       mark={props.mark}
       markLabel={t('plugin.title.mark')}
-      onMark={events.includes('mark') ? () => void session.emit(id, 'mark', null) : undefined}
+      onMark={sends(session, node)('mark')}
       autoFocus={props.autoFocus}
       onChange={changes ? change : undefined}
       onCommit={commits ? (next) => (changes ? void session.emit(id, 'commit', next) : change(next)) : undefined}
@@ -65,7 +63,7 @@ function wayTo(nodes: Branch[], key: string | undefined): string[] {
 }
 type Move = { key: string; parent: string | null; before: string | null }
 
-export function movedBranches(nodes: Branch[], move: Move): Branch[] {
+export function movedBranches(nodes: readonly Branch[], move: Move): readonly Branch[] {
   const node = nodes.find((each) => each.key === move.key)
   if (!node) return nodes
   const rest = nodes.filter((each) => each !== node)
@@ -74,21 +72,21 @@ export function movedBranches(nodes: Branch[], move: Move): Branch[] {
   return at < 0 ? [...rest, placed] : [...rest.slice(0, at), placed, ...rest.slice(at)]
 }
 
-export function RemoteTree({ session, id, props, events }: Bound<'Tree'>) {
+export function RemoteTree({ session, node: tree }: PartProps<'Tree'>) {
+  const { id, props, events } = tree
+  const on = sends(session, tree)
   const t = useT()
   const [open, toggle] = useOpenBranches(`plugin:${session.plugin.id}:tree:${props.label}`)
   useWhenChanged([props.current ?? '', ...wayTo(props.nodes, props.current)].join('\n'), (shown) => {
     for (const branch of branches(shown).filter((entry) => entry !== props.current)) toggle(branch, true)
   })
   const listens = (name: string) => events.includes(name)
-  const order = () => {
-    const now = session.node(id)
-    return JSON.stringify(now?.type === 'Tree' ? now.props.nodes.map((node) => [node.key, node.parent]) : [])
-  }
-  const [sent, move] = useMoves(session, id, `tree:${id}`, order)
-  const moves = sent.filter((detail) => v.is(contract.Tree.events.move, detail))
+  const [held, move] = useMoved<typeof tree, Branch>(session, tree, {
+    items: (now) => now.props.nodes,
+    order: ({ key, parent }) => [key, parent],
+    apply: (now, detail) => (v.is(contract.Tree.events.move, detail) ? movedBranches(now, detail) : now),
+  })
   if (props.nodes.length === 0 && props.empty) return <Empty layout="note" title={props.empty} />
-  const held = moves.reduce(movedBranches, props.nodes)
   const parents = new Set(held.map((node) => node.parent))
   const nodes = held.map((node) => ({
     key: node.key,
@@ -112,9 +110,9 @@ export function RemoteTree({ session, id, props, events }: Bound<'Tree'>) {
         else if (href) session.follow(href)
       }}
       onToggle={toggle}
-      onLoad={listens('load') ? (key) => void session.emit(id, 'load', key) : undefined}
+      onLoad={on('load', (key: string) => key)}
       onMove={listens('move') ? (next) => move({ key: next.key, parent: next.parentKey, before: next.beforeKey }) : undefined}
-      onAdd={listens('add') ? (key) => void session.emit(id, 'add', key) : undefined}
+      onAdd={on('add', (key: string) => key)}
       menu={(node, isReachable) => {
         const actions = props.nodes.find((entry) => entry.key === node.key)?.actions
         if (!actions?.length || !listens('action')) return null

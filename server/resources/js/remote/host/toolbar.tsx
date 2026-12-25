@@ -1,14 +1,12 @@
-import type { PropsOf } from '@a-cloud/ui/contract'
 import { useT } from '@/i18n'
 import { SearchField } from '@/ui/kit/SearchField'
 import { ToggleChip } from '@/ui/kit/ToggleChip'
 import { MarkView } from './marks.tsx'
 import { useDraft, useSent } from './draft.ts'
-import type { Session } from './session.ts'
+import type { PartProps } from './part.ts'
 
-type Bound<K extends 'SearchField' | 'ToggleChip'> = { session: Session; id: number; props: PropsOf<K>; events: readonly string[] }
-
-export function RemoteSearchField({ session, id, props, events }: Bound<'SearchField'>) {
+export function RemoteSearchField({ session, node }: PartProps<'SearchField'>) {
+  const { id, props, events } = node
   const t = useT()
   const changes = events.includes('change')
   const submits = events.includes('submit')
@@ -30,7 +28,8 @@ export function RemoteSearchField({ session, id, props, events }: Bound<'SearchF
   )
 }
 
-export function RemoteToggleChip({ session, id, props, events }: Bound<'ToggleChip'>) {
+export function RemoteToggleChip({ session, node }: PartProps<'ToggleChip'>) {
+  const { id, props, events } = node
   const [pressed, change] = useDraft(session, id, props.pressed, events.includes('change'))
   const face = props.mark ? <MarkView session={session} mark={props.mark} links={false} /> : undefined
   return <ToggleChip label={props.label} face={face} pressed={pressed} onChange={change} />

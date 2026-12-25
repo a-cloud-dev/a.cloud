@@ -1,4 +1,4 @@
-import { useState, useSyncExternalStore } from 'react'
+import { useState } from 'react'
 import { router } from '@inertiajs/react'
 import { useT } from '@/i18n'
 import { AppMark } from '@/ui/AppMark'
@@ -13,6 +13,7 @@ import { later } from '@/ui/timers'
 import { Away } from './dock.tsx'
 import { answered, asked, drop, forget, heard, keptWindow, unsavedIn, useHeld, windowIds, type Held, type KeptWindow } from './kept.ts'
 import { LeaveGuard } from './leaving.tsx'
+import { useTree } from './part.ts'
 import { RemoteNode } from './RemoteNode.tsx'
 import { wordsOf } from './words.ts'
 
@@ -61,7 +62,7 @@ function Pill({ held, kept }: { held: Held; kept: KeptWindow }) {
 
 function HeldWindows({ held }: { held: Held }) {
   const { session, isHere } = held
-  const tree = useSyncExternalStore(session.subscribe, () => session.state().tree)
+  const tree = useTree(session)
   const kept = keptWindow(tree)
   const isOver = !isHere && !kept && !unsavedIn(tree)
   useWhen(isOver, () => drop(session))
