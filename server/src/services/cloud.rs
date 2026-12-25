@@ -68,7 +68,10 @@ async fn build_cloud(app: &laravel::container::Container) -> laravel::Result<Clo
         max_connections: config.db_max_connections,
     };
     let remote_blobs: Option<Arc<dyn RemoteBlobs>> = match cluster.s3_config() {
-        Some(s3) => Some(Arc::new(super::s3::S3BlobStore::new(s3)?)),
+        Some(s3) => Some(Arc::new(super::s3::S3BlobStore::new(
+            s3,
+            super::s3::Timeouts::default(),
+        )?)),
         None => None,
     };
     let mut cloud = open_with(core, remote_blobs, cluster.event_bus_url.clone()).await?;

@@ -1,6 +1,8 @@
+import type { MessageKey } from '@/i18n'
 import type { FileEntry } from '@/types/api'
 
 export type UploadStatus = 'queued' | 'uploading' | 'done' | 'error' | 'conflict' | 'cancelled'
+export type UploadError = string | { key: MessageKey }
 export type ConflictChoice = 'rename' | 'replace'
 
 export type UploadItem = {
@@ -12,7 +14,7 @@ export type UploadItem = {
   dirs: readonly string[]
   status: UploadStatus
   loaded: number
-  errorMessage: string | null
+  errorMessage: UploadError | null
   choice: ConflictChoice | null
   entry: FileEntry | null
 }
@@ -26,7 +28,7 @@ export type QueueEvent =
   | { type: 'start'; id: number }
   | { type: 'progress'; id: number; loaded: number }
   | { type: 'done'; id: number; entry: FileEntry }
-  | { type: 'failed'; id: number; message: string }
+  | { type: 'failed'; id: number; message: UploadError }
   | { type: 'conflict'; id: number }
   | { type: 'aborted'; id: number }
   | { type: 'cancel'; id: number }

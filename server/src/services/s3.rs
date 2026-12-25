@@ -1,17 +1,25 @@
-use std::io;
+mod sign;
+mod stall;
+
 use std::ops::Range;
 use std::path::Path;
-use std::time::{Duration, SystemTime, UNIX_EPOCH};
+use std::sync::Arc;
+use std::sync::atomic::{AtomicU64, Ordering};
+use std::time::Duration;
 
 use acloud_base::{Error, Result};
 use acloud_files::blobs::{Backend, BlobStream, BoxFuture, RemoteBlobs};
 use futures_util::{StreamExt, TryStreamExt};
+use tokio::fs::File;
+use tokio::sync::watch;
+use tokio_util::io::ReaderStream;
+
+use self::sign::{hex_lower, hmac_sha256, sha256_hex, utc_timestamps};
 use laravel::http::client::reqwest::{self, Client, Method, StatusCode};
 use percent_encoding::{AsciiSet, NON_ALPHANUMERIC, utf8_percent_encode};
-use sha2::{Digest, Sha256};
 use tokio::io::AsyncWriteExt;
 
-const TIMEOUT: Duration = Duration::from_secs(120);
+const PART_BYTES: usize = 64 * 1024;
 const UNSIGNED_PAYLOAD: &str = "UNSIGNED-PAYLOAD";
 const EMPTY_SHA256: &str = "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855";
 const PATH_ENCODE: &AsciiSet = &NON_ALPHANUMERIC
@@ -44,20 +52,46 @@ impl S3Config {
     }
 }
 
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct Timeouts {
+    pub connect: Duration,
+    pub idle: Duration,
+}
+
+impl Default for Timeouts {
+    fn default() -> Self {
+        Self {
+            connect: Duration::from_secs(10),
+            idle: Duration::from_secs(60),
+        }
+    }
+}
+
 #[derive(Debug)]
 pub struct S3BlobStore {
     config: S3Config,
     client: Client,
+    idle: Duration,
+    sent: Arc<AtomicU64>,
 }
 
 impl S3BlobStore {
-    pub fn new(config: S3Config) -> Result<Self> {
+    pub fn new(config: S3Config, timeouts: Timeouts) -> Result<Self> {
         let client = Client::builder()
-            .timeout(TIMEOUT)
+            .connect_timeout(timeouts.connect)
             .user_agent("a.cloud-blobs")
             .build()
             .map_err(|error| Error::invalid("s3", error.to_string()))?;
-        Ok(Self { config, client })
+        Ok(Self {
+            config,
+            client,
+            idle: timeouts.idle,
+            sent: Arc::default(),
+        })
+    }
+
+    pub fn sent_bytes(&self) -> u64 {
+        self.sent.load(Ordering::Relaxed)
     }
 
     fn url_and_host(&self, key: &str) -> Result<(String, String, String)> {
@@ -126,11 +160,53 @@ impl S3BlobStore {
             let last = range.end.saturating_sub(1);
             request = request.header("range", format!("bytes={}-{last}", range.start));
         }
-        let response = request.send().await.map_err(io_error)?;
+        let response = stall::answer(request.send(), self.idle)
+            .await
+            .map_err(|reason| unreadable(&reason))?;
         if response.status() == StatusCode::NOT_FOUND {
             return Err(Error::NotFound);
         }
-        answered("GET", response)
+        if !response.status().is_success() {
+            return Err(unreadable(&format!("GET answered {}", response.status())));
+        }
+        Ok(response)
+    }
+
+    async fn upload(&self, hash: &str, file: &Path) -> Result<()> {
+        let key = self.config.object_key(hash);
+        let file = File::open(file).await?;
+        let length = file.metadata().await?.len();
+        let (progress, moved) = watch::channel(());
+        let sent = Arc::clone(&self.sent);
+        let body = ReaderStream::with_capacity(file, PART_BYTES).inspect_ok(move |part| {
+            sent.fetch_add(part.len() as u64, Ordering::Relaxed);
+            progress.send_replace(());
+        });
+        let request = self
+            .request(Method::PUT, &key, UNSIGNED_PAYLOAD)?
+            .header("content-type", "application/octet-stream")
+            .header("content-length", length)
+            .body(reqwest::Body::wrap_stream(body));
+        let response = stall::upload(request.send(), moved, self.idle)
+            .await
+            .map_err(|reason| not_stored(&reason))?;
+        if !response.status().is_success() {
+            return Err(not_stored(&format!("PUT answered {}", response.status())));
+        }
+        Ok(())
+    }
+
+    async fn remove(&self, hash: &str) -> Result<()> {
+        let key = self.config.object_key(hash);
+        let request = self.request(Method::DELETE, &key, EMPTY_SHA256)?;
+        let response = stall::answer(request.send(), self.idle)
+            .await
+            .map_err(|reason| not_stored(&reason))?;
+        let status = response.status();
+        if !status.is_success() && status != StatusCode::NOT_FOUND {
+            return Err(not_stored(&format!("DELETE answered {status}")));
+        }
+        Ok(())
     }
 
     fn request(
@@ -156,32 +232,24 @@ impl RemoteBlobs for S3BlobStore {
     }
 
     fn put<'a>(&'a self, hash: &'a str, file: &'a Path) -> BoxFuture<'a, Result<()>> {
-        Box::pin(async move {
-            let key = self.config.object_key(hash);
-            let bytes = tokio::fs::read(file).await?;
-            let request = self
-                .request(Method::PUT, &key, UNSIGNED_PAYLOAD)?
-                .header("content-type", "application/octet-stream")
-                .body(bytes);
-            answered("PUT", request.send().await.map_err(io_error)?)?;
-            Ok(())
-        })
+        Box::pin(self.upload(hash, file))
     }
 
     fn read<'a>(&'a self, hash: &'a str, range: Range<u64>) -> BoxFuture<'a, Result<BlobStream>> {
         Box::pin(async move {
             let response = self.get(hash, Some(range)).await?;
-            let stream = response.bytes_stream().map_err(io::Error::other);
-            Ok(Box::pin(stream) as BlobStream)
+            Ok(stall::download(response, self.idle))
         })
     }
 
     fn fetch<'a>(&'a self, hash: &'a str, to: &'a Path) -> BoxFuture<'a, Result<()>> {
         Box::pin(async move {
-            let mut stream = self.get(hash, None).await?.bytes_stream();
-            let mut file = tokio::fs::File::create(to).await?;
+            let response = self.get(hash, None).await?;
+            let mut stream = stall::download(response, self.idle);
+            let mut file = File::create(to).await?;
             while let Some(chunk) = stream.next().await {
-                file.write_all(&chunk.map_err(io_error)?).await?;
+                let chunk = chunk.map_err(|error| unreadable(&error.to_string()))?;
+                file.write_all(&chunk).await?;
             }
             file.flush().await?;
             Ok(())
@@ -189,121 +257,16 @@ impl RemoteBlobs for S3BlobStore {
     }
 
     fn delete<'a>(&'a self, hash: &'a str) -> BoxFuture<'a, Result<()>> {
-        Box::pin(async move {
-            let key = self.config.object_key(hash);
-            let request = self.request(Method::DELETE, &key, EMPTY_SHA256)?;
-            let response = request.send().await.map_err(io_error)?;
-            if response.status() != StatusCode::NOT_FOUND {
-                answered("DELETE", response)?;
-            }
-            Ok(())
-        })
+        Box::pin(self.remove(hash))
     }
 }
 
-fn answered(method: &str, response: reqwest::Response) -> Result<reqwest::Response> {
-    if response.status().is_success() {
-        return Ok(response);
-    }
-    Err(Error::invalid(
-        "s3",
-        format!("S3 {method} failed with status {}", response.status()),
-    ))
+fn not_stored(reason: &str) -> Error {
+    tracing::error!(%reason, "the blob store did not take a change");
+    Error::Storage { is_write: true }
 }
 
-fn io_error(error: reqwest::Error) -> Error {
-    Error::Io(io::Error::other(error.to_string()))
-}
-
-fn sha256_hex(data: &[u8]) -> String {
-    hex_lower(&Sha256::digest(data))
-}
-
-fn hmac_sha256(key: &[u8], data: &[u8]) -> [u8; 32] {
-    let mut padded = [0_u8; 64];
-    if key.len() > 64 {
-        let hashed = Sha256::digest(key);
-        padded[..32].copy_from_slice(&hashed);
-    } else {
-        padded[..key.len()].copy_from_slice(key);
-    }
-    let mut inner = [0x36_u8; 64];
-    let mut outer = [0x5c_u8; 64];
-    for i in 0..64 {
-        inner[i] ^= padded[i];
-        outer[i] ^= padded[i];
-    }
-    let mut hasher = Sha256::new();
-    hasher.update(inner);
-    hasher.update(data);
-    let inner_digest = hasher.finalize();
-    let mut outer_hasher = Sha256::new();
-    outer_hasher.update(outer);
-    outer_hasher.update(inner_digest);
-    let result = outer_hasher.finalize();
-    let mut out = [0_u8; 32];
-    out.copy_from_slice(&result);
-    out
-}
-
-fn hex_lower(bytes: &[u8]) -> String {
-    let mut out = String::with_capacity(bytes.len() * 2);
-    for byte in bytes {
-        use std::fmt::Write;
-        let _ = write!(&mut out, "{byte:02x}");
-    }
-    out
-}
-
-fn utc_timestamps() -> (String, String) {
-    let secs = SystemTime::now()
-        .duration_since(UNIX_EPOCH)
-        .map_or(0, |d| d.as_secs());
-    let days = secs / 86_400;
-    let rem = secs % 86_400;
-    let (year, month, day) = civil_from_days(i64::try_from(days).unwrap_or(0));
-    let hour = rem / 3_600;
-    let minute = (rem % 3_600) / 60;
-    let second = rem % 60;
-    let date = format!("{year:04}{month:02}{day:02}");
-    let full = format!("{date}T{hour:02}{minute:02}{second:02}Z");
-    (full, date)
-}
-
-fn civil_from_days(days_since_epoch: i64) -> (i64, u32, u32) {
-    let z = days_since_epoch + 719_468;
-    let era = if z >= 0 { z } else { z - 146_096 } / 146_097;
-    let doe = u64::try_from(z - era * 146_097).unwrap_or(0);
-    let yoe = (doe - doe / 1_460 + doe / 36_524 - doe / 146_096) / 365;
-    let y = i64::try_from(yoe).unwrap_or(0) + era * 400;
-    let doy = doe - (365 * yoe + yoe / 4 - yoe / 100);
-    let mp = (5 * doy + 2) / 153;
-    let d = doy - (153 * mp + 2) / 5 + 1;
-    let m = if mp < 10 { mp + 3 } else { mp - 9 };
-    let year = y + i64::from(m <= 2);
-    (
-        year,
-        u32::try_from(m).unwrap_or(1),
-        u32::try_from(d).unwrap_or(1),
-    )
-}
-
-#[cfg(test)]
-mod tests {
-    use super::*;
-
-    #[test]
-    fn hmac_sha256_matches_rfc_vector() {
-        let mac = hmac_sha256(b"key", b"The quick brown fox jumps over the lazy dog");
-        assert_eq!(
-            hex_lower(&mac),
-            "f7bc83f430538424b13298e6aa6fb143ef4d59a14946175997479dbc2d1a3cd8"
-        );
-    }
-
-    #[test]
-    fn civil_date_matches_known_epoch() {
-        assert_eq!(civil_from_days(0), (1970, 1, 1));
-        assert_eq!(civil_from_days(20_454), (2026, 1, 1));
-    }
+fn unreadable(reason: &str) -> Error {
+    tracing::error!(%reason, "the blob store did not give a blob");
+    Error::Storage { is_write: false }
 }

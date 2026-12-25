@@ -36,6 +36,7 @@ mod registries;
 mod remote_blobs;
 #[path = "binary_http/running.rs"]
 mod running;
+mod s3_store;
 mod search;
 #[path = "second_factor/main.rs"]
 mod second_factor;

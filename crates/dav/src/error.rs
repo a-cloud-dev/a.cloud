@@ -155,6 +155,15 @@ impl DavError {
         error
     }
 
+    pub(crate) fn storage(is_write: bool) -> Self {
+        let message = if is_write {
+            "The file could not be stored. Try again later."
+        } else {
+            "The file could not be read. Try again later."
+        };
+        Self::new(StatusCode::BAD_GATEWAY, UNAVAILABLE, message)
+    }
+
     pub(crate) fn locked() -> Self {
         Self::new(StatusCode::LOCKED, LOCKED, "The resource is locked")
     }
@@ -248,6 +257,7 @@ impl From<acloud_base::Error> for DavError {
             Error::Busy => Self::busy(),
             Error::Locked => Self::locked(),
             Error::Changed => Self::precondition_failed("The file was modified in the meantime"),
+            Error::Storage { is_write } => Self::storage(is_write),
             Error::Body(BrokenBody::TimedOut) => Self::request_timeout(),
             Error::Body(BrokenBody::CutShort) => Self::bad_request("The body ended early"),
             other => Self::internal(&other),

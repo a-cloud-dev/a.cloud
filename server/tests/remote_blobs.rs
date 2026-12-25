@@ -1,8 +1,14 @@
+use std::ops::Range;
+use std::path::Path;
+use std::sync::Arc;
+
 use crate::files::upload;
 use crate::support;
+use acloud_base::Error;
 use acloud_core::backup::AppKey;
 use acloud_core::testing::aging;
 use acloud_core::{Cloud, CloudConfig as CoreConfig};
+use acloud_files::blobs::{Backend, BlobStream, BoxFuture, RemoteBlobs};
 use acloud_files::testing::FolderStore;
 use laravel::testing::prelude::*;
 
@@ -15,15 +21,30 @@ fn app_with_remote_blobs() -> Application {
     app::testing::configure()
         .with_services(|services| {
             services.singleton(async |app| {
-                remote_cloud(app.config().section::<app::config::CloudConfig>()).await
+                let config = app.config().section::<app::config::CloudConfig>();
+                let remote = FolderStore::open(&config.data_dir.join("bucket"))?;
+                cloud_with(config, remote).await
             });
         })
         .create()
 }
 
-async fn remote_cloud(config: &app::config::CloudConfig) -> laravel::Result<Cloud> {
+fn app_with_a_refusing_store() -> Application {
+    app::testing::configure()
+        .with_services(|services| {
+            services.singleton(async |app| {
+                let config = app.config().section::<app::config::CloudConfig>();
+                cloud_with(config, Arc::new(RefusingStore)).await
+            });
+        })
+        .create()
+}
+
+async fn cloud_with(
+    config: &app::config::CloudConfig,
+    remote: Arc<dyn RemoteBlobs>,
+) -> laravel::Result<Cloud> {
     let url = support::empty_database(&config.database_url).await?;
-    let remote = FolderStore::open(&config.data_dir.join("bucket"))?;
     app::services::open_with(
         CoreConfig {
             database_url: url,
@@ -127,4 +148,48 @@ async fn files_in_remote_storage_download_as_a_zip(app: Application) {
         .await
         .assert_ok()
         .assert_header("content-type", "application/zip");
+}
+
+#[derive(Debug)]
+struct RefusingStore;
+
+impl RemoteBlobs for RefusingStore {
+    fn backend(&self) -> Backend {
+        Backend::S3
+    }
+
+    fn put<'a>(&'a self, _: &'a str, _: &'a Path) -> BoxFuture<'a, acloud_base::Result<()>> {
+        Box::pin(async { Err(Error::Storage { is_write: true }) })
+    }
+
+    fn read<'a>(
+        &'a self,
+        _: &'a str,
+        _: Range<u64>,
+    ) -> BoxFuture<'a, acloud_base::Result<BlobStream>> {
+        Box::pin(async { Err(Error::Storage { is_write: false }) })
+    }
+
+    fn fetch<'a>(&'a self, _: &'a str, _: &'a Path) -> BoxFuture<'a, acloud_base::Result<()>> {
+        Box::pin(async { Err(Error::Storage { is_write: false }) })
+    }
+
+    fn delete<'a>(&'a self, _: &'a str) -> BoxFuture<'a, acloud_base::Result<()>> {
+        Box::pin(async { Err(Error::Storage { is_write: true }) })
+    }
+}
+
+#[laravel::test(app = app_with_a_refusing_store)]
+async fn a_store_that_refuses_is_a_server_error_in_the_browser_and_for_sync(app: Application) {
+    let account = support::member(&app, "alice", false).await;
+
+    let browser = upload(&app, &account, "notes.txt", b"lost".to_vec(), "").await;
+    let sync = app
+        .put("/remote.php/dav/files/alice/notes.txt")
+        .header("authorization", support::basic("alice", support::PASSWORD))
+        .body(b"lost".to_vec())
+        .await;
+
+    browser.assert_status(502);
+    sync.assert_status(502);
 }
