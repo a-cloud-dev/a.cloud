@@ -134,6 +134,7 @@ services:
       POSTGRES_USER: acloud
       POSTGRES_DB: acloud
       POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?set POSTGRES_PASSWORD}
+      PG_MAX_CONNECTIONS: ${PG_MAX_CONNECTIONS:-180}
     volumes:
       - pg_data:/var/lib/postgresql/data
     healthcheck:

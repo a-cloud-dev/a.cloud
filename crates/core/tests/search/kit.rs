@@ -1,3 +1,5 @@
+use std::io::Write;
+
 use acloud_core::search::{Answer, Hit, Mode, Request};
 use acloud_core::secret::unix_now;
 
@@ -48,6 +50,20 @@ pub fn titles(answer: &Answer) -> Vec<String> {
                 .to_owned()
         })
         .collect()
+}
+
+pub async fn has_vectors(w: &World) -> bool {
+    let is_ready = w.cloud.search.vectors_ready().await.expect("an answer");
+    if !is_ready {
+        let test = std::thread::current();
+        let name = test.name().unwrap_or("a test");
+        let told = writeln!(
+            std::io::stderr(),
+            "\nNOT RUN: {name}: this PostgreSQL has no vector extension"
+        );
+        told.expect("a place to say so");
+    }
+    is_ready
 }
 
 pub async fn index(w: &World) {

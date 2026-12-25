@@ -2,7 +2,7 @@ use std::sync::Arc;
 use std::time::Duration;
 
 use acloud_core::transfers::Transfers;
-use acloud_core::{Cloud, CloudConfig as CoreConfig, RemoteBlobStore};
+use acloud_core::{Cloud, CloudConfig as CoreConfig, RemoteBlobStore, most_connections};
 use acloud_embed::{EndpointSource, HttpEmbedder};
 use acloud_plugins::RegistryClient;
 use laravel::config::database::Source;
@@ -35,7 +35,7 @@ pub fn register(app: &mut Registrar) {
     app.singleton(async |app| {
         let outward = app.resolve::<acloud_platform::Outward>().await?;
         let access = app.resolve::<Cloud>().await?.access.clone();
-        Ok(acloud_platform::Border::new(outward.into(), access))
+        Ok(acloud_platform::Border::new(outward, access))
     });
     app.singleton(async |app| {
         let config = app.config().section::<CloudConfig>();
@@ -93,6 +93,7 @@ async fn build_cloud(app: &laravel::container::Container) -> laravel::Result<Clo
         None => None,
     };
     let mut cloud = open_with(core, remote_blobs, cluster.event_bus_url.clone()).await?;
+    require_room(&cloud, config.db_max_connections).await?;
     use_server_login(app, &cloud).await?;
     cloud.search.set_extractor(Arc::new(Extract));
     let remote = embedder(
@@ -105,6 +106,23 @@ async fn build_cloud(app: &laravel::container::Container) -> laravel::Result<Clo
     cloud.transfers =
         Transfers::limited(config.transfers_per_account, config.transfers_per_address);
     Ok(cloud)
+}
+
+async fn require_room(cloud: &Cloud, requests: u32) -> laravel::Result<()> {
+    let accepted = cloud.accepted_connections().await?;
+    match too_little_room(accepted, most_connections(requests, SESSION_CONNECTIONS)) {
+        Some(reason) => Err(laravel::Error::msg(reason)),
+        None => Ok(()),
+    }
+}
+
+fn too_little_room(accepted: usize, needed: usize) -> Option<String> {
+    (needed > accepted).then(|| {
+        format!(
+            "PostgreSQL accepts {accepted} connections, but this server opens up to {needed}: \
+             raise max_connections of PostgreSQL (PG_MAX_CONNECTIONS) or lower DB_MAX_CONNECTIONS"
+        )
+    })
 }
 
 async fn use_server_login(
@@ -156,4 +174,28 @@ pub async fn open_with(
     .map_err(laravel::Error::from)?;
 
     Ok(opened?)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    const USUAL_REQUESTS: u32 = 12;
+    const OPERATIONS: &str = include_str!("../../../docs/services.md");
+
+    #[test]
+    fn a_server_that_cannot_fit_says_what_to_change() {
+        assert_eq!(too_little_room(31, 31), None);
+        let reason = too_little_room(30, 31).unwrap();
+        for part in ["30", "31", "PG_MAX_CONNECTIONS", "DB_MAX_CONNECTIONS"] {
+            assert!(reason.contains(part), "{reason}");
+        }
+    }
+
+    #[test]
+    fn the_operations_page_names_the_sum_of_all_pools() {
+        let sum = most_connections(USUAL_REQUESTS, SESSION_CONNECTIONS);
+        assert!(OPERATIONS.contains(&format!("| Requests and jobs | {USUAL_REQUESTS} (")));
+        assert!(OPERATIONS.contains(&format!("| **{sum}** |")), "{sum}");
+    }
 }

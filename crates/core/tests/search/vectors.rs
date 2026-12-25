@@ -71,7 +71,7 @@ async fn enabled(w: &World, admin: i64) {
 #[sqlx::test]
 async fn meaning_search_finds_what_words_do_not_and_respects_permissions(db: PgPool) {
     let w = world(db);
-    if !w.cloud.search.vectors_ready().await.unwrap() {
+    if !has_vectors(&w).await {
         return;
     }
     let alice = user(&w, "alice").await;
@@ -105,7 +105,7 @@ async fn meaning_search_finds_what_words_do_not_and_respects_permissions(db: PgP
 #[sqlx::test]
 async fn embeddings_are_cached_by_content_and_model_and_switched_off_means_no_semantic(db: PgPool) {
     let w = world(db);
-    if !w.cloud.search.vectors_ready().await.unwrap() {
+    if !has_vectors(&w).await {
         return;
     }
     let alice = user(&w, "alice").await;
@@ -142,7 +142,7 @@ async fn embeddings_are_cached_by_content_and_model_and_switched_off_means_no_se
 #[sqlx::test]
 async fn a_stale_vector_row_of_a_moved_or_deleted_document_never_leaks(db: PgPool) {
     let w = world(db);
-    if !w.cloud.search.vectors_ready().await.unwrap() {
+    if !has_vectors(&w).await {
         return;
     }
     let alice = user(&w, "alice").await;
@@ -182,7 +182,7 @@ impl Embedder for Asking {
 #[sqlx::test]
 async fn no_connection_is_held_while_another_service_works_out_the_meaning(db: PgPool) {
     let w = world(db);
-    if !w.cloud.search.vectors_ready().await.unwrap() {
+    if !has_vectors(&w).await {
         return;
     }
     let alice = user(&w, "alice").await;

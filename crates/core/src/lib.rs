@@ -8,6 +8,7 @@ mod blobs;
 pub mod capabilities;
 mod client_body;
 pub use client_body::{BrokenBody, client_body};
+mod connection_room;
 mod error;
 pub mod events;
 pub mod files;
@@ -57,6 +58,7 @@ use sqlx::postgres::PgPoolOptions;
 use sqlx::{Connection, PgConnection, PgPool};
 
 pub use blobs::{BlobBackend, Blobs, RemoteBlobStore, S3Config, StoredBlob};
+pub use connection_room::most_connections;
 pub use error::{Error, Result};
 pub use server_login::ServerLogin;
 
