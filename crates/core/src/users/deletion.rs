@@ -107,7 +107,6 @@ impl Users {
         let outcome = self.apply(&mut tx, id, fate, retention_days).await?;
         require_an_admin(&mut tx).await?;
         commit_rights(tx).await?;
-        self.invalidate();
         Ok(outcome)
     }
 
@@ -183,7 +182,6 @@ impl Users {
         .fetch_one(&mut *tx)
         .await?;
         commit_rights(tx).await?;
-        self.invalidate();
         Ok(restored)
     }
 }

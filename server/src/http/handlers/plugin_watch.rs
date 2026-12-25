@@ -19,6 +19,7 @@ use laravel::prelude::*;
 use laravel::time::ToSpan;
 use serde::{Deserialize, Serialize};
 use tokio::sync::broadcast::error::{RecvError, TryRecvError};
+use tokio::sync::mpsc;
 use tokio::time::{Instant, interval, sleep, sleep_until};
 
 use self::feed::Feed;
@@ -36,8 +37,7 @@ use crate::support::plugin_page::Watched;
 
 const LINK_MINUTES: i32 = 60;
 const STREAM_LIFETIME: Duration = Duration::from_secs(300);
-const SWEEP: Duration = Duration::from_secs(1);
-const SETTLING: Duration = Duration::from_millis(100);
+const SWEEP: Duration = Duration::from_secs(10);
 const STREAM_NAME: usize = 24;
 
 #[derive(Debug, Clone, Serialize)]
@@ -136,13 +136,13 @@ pub(crate) async fn stream(
         caller,
     };
     let notices = cloud.live_rooms.follow().await?;
-    let rights = cloud.live_rooms.follow_rights().await?;
     let runtime = ComponentRuntime::clone(&runtime);
     let cloud = Cloud::clone(&cloud);
     Ok(EventStream::channel(async move |sender| {
         laravel::task::background(async move {
-            let mut rooms = Rooms::new(random_token(STREAM_NAME));
-            let feed = Feed { notices, rights };
+            let (decided, verdicts) = mpsc::unbounded_channel();
+            let mut rooms = Rooms::new(random_token(STREAM_NAME), decided);
+            let feed = Feed { notices, verdicts };
             watch
                 .run((&cloud, &runtime), (&mut rooms, feed), &sender)
                 .await;
@@ -207,8 +207,11 @@ impl Watch {
                     let changed = std::mem::take(&mut found);
                     self.report(line.runtime, &changed, line.sender).await
                 }
-                heard = feed.next(rooms.asked()) => rooms.take_in(line, heard).await,
-                _ = sweeps.tick() => rooms.sweep(line).await,
+                heard = feed.next() => rooms.take_in(line, heard).await,
+                _ = sweeps.tick() => {
+                    rooms.sweep(line).await;
+                    true
+                }
             };
             if !goes_on {
                 return;

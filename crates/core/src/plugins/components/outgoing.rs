@@ -1,3 +1,5 @@
+use std::collections::HashMap;
+
 use super::super::Plugins;
 
 pub(super) const ANYWHERE: &str = "outbound-any";
@@ -36,6 +38,7 @@ impl OutgoingRight {
 
 #[derive(Clone, Debug, sqlx::FromRow)]
 struct Allowed {
+    plugin_id: String,
     digest: String,
     capability: String,
     name: String,
@@ -80,14 +83,19 @@ impl Plugins {
     pub async fn allowed_outgoing(
         &self,
         scope: &str,
-        plugin: &str,
-    ) -> crate::Result<AllowedOutgoing> {
-        let found = sqlx::query_as(ALLOWED)
+        plugins: &[&str],
+    ) -> crate::Result<HashMap<String, AllowedOutgoing>> {
+        let found: Vec<Allowed> = sqlx::query_as(ALLOWED)
             .bind(scope)
-            .bind(plugin)
+            .bind(plugins)
             .fetch_all(&self.db)
             .await?;
-        Ok(AllowedOutgoing(found))
+        let mut allowed: HashMap<String, AllowedOutgoing> = HashMap::new();
+        for one in found {
+            let of_plugin = allowed.entry(one.plugin_id.clone()).or_default();
+            of_plugin.0.push(one);
+        }
+        Ok(allowed)
     }
 }
 

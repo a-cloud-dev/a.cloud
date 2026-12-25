@@ -7,6 +7,7 @@ mod admin;
 #[cfg(test)]
 mod broken_upload;
 mod chain;
+mod clock;
 mod export;
 mod generations;
 mod hook_limits;

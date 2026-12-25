@@ -52,3 +52,53 @@ async fn rights_benchmark(db: PgPool) -> TestResult {
     report("rights check in memory", after);
     Ok(())
 }
+
+#[sqlx::test]
+#[ignore = "benchmark"]
+async fn kept_sign_in_benchmark(db: PgPool) -> TestResult {
+    let stage = staged(db).await?;
+    let tokens = &stage.world.cloud.tokens;
+    let (_, secret) = tokens.issue(stage.user, "phone").await?;
+    for (label, secret) in [
+        ("app password", secret.as_str()),
+        ("password", "correct horse battery staple"),
+    ] {
+        let started = Instant::now();
+        tokens.authenticate("ada", secret, "203.0.113.7").await?;
+        println!("first sign-in with {label}: {:?}", started.elapsed());
+        let mut kept = Vec::with_capacity(CHECKS);
+        for _ in 0..CHECKS {
+            let started = Instant::now();
+            tokens.authenticate("ada", secret, "203.0.113.7").await?;
+            kept.push(started.elapsed());
+        }
+        report(&format!("kept sign-in with {label}"), kept);
+    }
+    Ok(())
+}
+
+#[sqlx::test]
+#[ignore = "benchmark"]
+async fn many_connections_benchmark(db: PgPool) -> TestResult {
+    let stage = staged(db.clone()).await?;
+    let connections: Vec<i64> = sqlx::query_scalar(
+        "INSERT INTO app_tokens (user_id, name, token_hash, created_at)
+         SELECT $1, 'phone ' || n, convert_to('hash ' || n, 'UTF8'), 0 FROM generate_series(1, 8000) AS n
+         RETURNING id",
+    )
+    .bind(stage.user)
+    .fetch_all(&db)
+    .await?;
+    let tokens = &stage.world.cloud.tokens;
+    for count in [1, 100, 8_000] {
+        let mut asked = Vec::with_capacity(SETTLES);
+        for _ in 0..SETTLES {
+            let started = Instant::now();
+            let withdrawn = tokens.withdrawn_app_tokens(&connections[..count]).await?;
+            asked.push(started.elapsed());
+            assert!(withdrawn.is_empty());
+        }
+        report(&format!("{count} connections, one statement"), asked);
+    }
+    Ok(())
+}

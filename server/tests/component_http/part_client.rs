@@ -15,7 +15,7 @@ use crate::component_http::world::World;
 
 pub const SCANNER: &str = "scanner";
 pub const PATIENCE: Duration = Duration::from_secs(20);
-pub const WITHDRAWN: Duration = Duration::from_secs(3);
+pub const WITHDRAWN: Duration = Duration::from_secs(4);
 pub const FIRST: &str = "127.0.0.1";
 pub const SECOND: &str = "::1";
 const LOOK: Duration = Duration::from_millis(50);
@@ -150,12 +150,17 @@ impl Site {
     }
 
     pub async fn second_node(&self) -> Application {
+        self.second_node_with(&[]).await
+    }
+
+    pub async fn second_node_with(&self, more: &[(&str, &str)]) -> Application {
         let paths = ["cert.pem", "key.pem"].map(|name| self.files.path().join(name));
-        let envs = [
+        let own = [
             ("PLUGIN_PORTS_HOST", SECOND),
             ("PLUGIN_TLS_CERT", paths[0].to_str().expect("path")),
             ("PLUGIN_TLS_KEY", paths[1].to_str().expect("path")),
         ];
+        let envs: Vec<(&str, &str)> = own.into_iter().chain(more.iter().copied()).collect();
         let node = self.world.database.node(&envs).await;
         app::testing::keep_plugin_parts(&node).await;
         node

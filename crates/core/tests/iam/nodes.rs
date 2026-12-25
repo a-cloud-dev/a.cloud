@@ -27,6 +27,7 @@ async fn a_rule_changed_on_one_node_counts_on_the_other_at_once(db: PgPool) {
     let w = world(db.clone());
     let data = tempfile::tempdir().expect("tempdir");
     let other = Cloud::with_pool(db, data.path()).expect("second node");
+    let _kept = [proven(&w.cloud).await, proven(&other).await];
     let root = site_admin(&w, "root").await;
     let ann = user(&w, "ann").await;
     let ann_root = root_id(&w, ann).await;
@@ -49,6 +50,7 @@ async fn a_node_that_lost_its_notices_forgets_the_rules_it_kept(db: PgPool) {
     let w = world(db.clone());
     let data = tempfile::tempdir().expect("tempdir");
     let other = Cloud::with_pool(db.clone(), data.path()).expect("second node");
+    let _kept = [proven(&w.cloud).await, proven(&other).await];
     let ann = user(&w, "ann").await;
     let ann_root = root_id(&w, ann).await;
     let note = file(&w, ann, ann_root, "n.txt", "x").await.node.id;

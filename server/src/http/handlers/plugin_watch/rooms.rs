@@ -1,22 +1,18 @@
 use std::sync::Arc;
-use std::time::Duration;
 
 use acloud_api::{LiveClosed, LiveMemberView, LiveMessage, LiveOpView, LiveRoomRef, LiveSnapshot};
 use acloud_core::Cloud;
-use acloud_core::capabilities::{LiveOp, LiveRooms, Room, RoomEvent, RoomNotice, RoomRights};
+use acloud_core::capabilities::{LiveOp, LiveRooms, Room, RoomEvent, RoomNotice, RoomStanding};
 use acloud_runtime::{Caller, Identity};
 use laravel::http::sse::{Event, Sender};
 use laravel::prelude::*;
-use tokio::sync::broadcast;
 use tokio::sync::broadcast::error::RecvError;
-use tokio::time::Instant;
+use tokio::sync::{broadcast, mpsc};
 
-use crate::services::component_runtime::ComponentRuntime;
-
-const TOUCH_EVERY_SWEEPS: u32 = 10;
-const CHECK_UNASKED_EVERY_SWEEPS: u32 = 10;
+use crate::services::component_runtime::{ComponentRuntime, Decided, Flight, Place};
 
 pub(super) type Notices = broadcast::Receiver<Option<Arc<RoomNotice>>>;
+pub(super) type Verdicts = mpsc::UnboundedReceiver<Decided>;
 
 struct Held {
     room: Room,
@@ -24,12 +20,13 @@ struct Held {
     digest: String,
     seen: i64,
     write: bool,
+    _place: Place,
 }
 
 pub(super) struct Rooms {
     pub(super) stream: String,
     held: Vec<Held>,
-    due: Due,
+    verdicts: mpsc::UnboundedSender<Decided>,
 }
 
 pub(super) struct Line<'a> {
@@ -73,13 +70,14 @@ impl Line<'_> {
             .is_ok()
     }
 
-    async fn access(&self, room: &Room) -> Option<(String, RoomRights)> {
+    async fn access(&self, room: &Room) -> Option<(Flight, RoomStanding)> {
         let flight = self.runtime.flight().await.ok()?;
-        flight
+        let (version, rights) = flight
             .room_access(self.plugin, self.caller, (&room.kind, &room.id))
             .await
             .ok()
-            .filter(|(_, rights)| rights.read)
+            .filter(|(_, rights)| rights.read)?;
+        Some((flight, RoomStanding { version, rights }))
     }
 
     async fn presence(&self, room: &Room) -> bool {
@@ -115,14 +113,6 @@ impl Line<'_> {
         .await
     }
 
-    async fn standing(&self, held: &Held) -> Standing {
-        match self.access(&held.room).await {
-            None => Standing::Lost(LiveClosed::Revoked),
-            Some((digest, _)) if digest != held.digest => Standing::Lost(LiveClosed::Updated),
-            Some((_, rights)) => Standing::Writes(rights.write),
-        }
-    }
-
     async fn rights(&self, room: &Room, write: bool) -> bool {
         let room = reference(room);
         self.send(LiveMessage::Rights { room, write }).await
@@ -136,43 +126,21 @@ impl Line<'_> {
     }
 
     async fn close(&self, held: &Held, reason: LiveClosed) -> bool {
+        let room = reference(&held.room);
+        let goes_on = self.send(LiveMessage::Closed { room, reason }).await;
         if let Err(error) = self.rooms.leave(&held.member, self.person()).await {
             tracing::warn!(%error, "a member could not leave");
         }
-        let room = reference(&held.room);
-        self.send(LiveMessage::Closed { room, reason }).await
-    }
-}
-
-enum Standing {
-    Lost(LiveClosed),
-    Writes(bool),
-}
-
-#[derive(Default)]
-struct Due {
-    sweeps: u32,
-    asked: Option<Instant>,
-}
-
-impl Due {
-    fn ask(&mut self, at: Instant) {
-        self.asked.get_or_insert(at);
-    }
-
-    fn next(&mut self) -> bool {
-        self.sweeps = self.sweeps.wrapping_add(1);
-        let is_unasked = self.sweeps.is_multiple_of(CHECK_UNASKED_EVERY_SWEEPS);
-        self.asked.take().is_some() || is_unasked
+        goes_on
     }
 }
 
 impl Rooms {
-    pub(super) fn new(stream: String) -> Self {
+    pub(super) fn new(stream: String, verdicts: mpsc::UnboundedSender<Decided>) -> Self {
         Self {
             stream,
             held: Vec::new(),
-            due: Due::default(),
+            verdicts,
         }
     }
 
@@ -239,7 +207,17 @@ impl Rooms {
         if held.person != line.person() || held.room != *room {
             return true;
         }
-        let Some((_, rights)) = line.access(room).await else {
+        let Some((flight, allowed)) = line.access(room).await else {
+            return true;
+        };
+        let write = allowed.rights.write;
+        let told = RoomStanding {
+            version: held.digest.clone(),
+            ..allowed
+        };
+        let seat = flight.hold_room((line.caller, member), room, told, self.verdicts.clone());
+        drop(flight);
+        let Some(place) = seat else {
             return true;
         };
         let Ok(backlog) = line.rooms.backlog(room, after).await else {
@@ -256,13 +234,14 @@ impl Rooms {
             member: member.to_owned(),
             digest: held.digest,
             seen,
-            write: rights.write,
+            write,
+            _place: place,
         });
         let joined = LiveMessage::Joined {
             room: reference(room),
             member: member.to_owned(),
             version: backlog.version,
-            write: rights.write,
+            write,
             snapshot: backlog
                 .snapshot
                 .map(|(version, data)| LiveSnapshot { version, data }),
@@ -280,51 +259,31 @@ impl Rooms {
         true
     }
 
-    pub(super) fn ask(
-        &mut self,
-        changed: std::result::Result<(), RecvError>,
-        settling: Duration,
-    ) -> bool {
-        self.due.ask(Instant::now() + settling);
-        !matches!(changed, Err(RecvError::Closed))
-    }
-
-    pub(super) fn asked(&self) -> Option<Instant> {
-        self.due.asked
-    }
-
-    pub(super) async fn sweep(&mut self, line: &Line<'_>) -> bool {
-        let is_due = self.due.next();
-        if self.held.is_empty() {
+    pub(super) async fn follow(&mut self, line: &Line<'_>, verdict: Decided) -> bool {
+        let Some(index) = self
+            .held
+            .iter()
+            .position(|held| held.member == verdict.member)
+        else {
             return true;
-        }
-        if self.due.sweeps.is_multiple_of(TOUCH_EVERY_SWEEPS) {
+        };
+        let reason = match verdict.standing {
+            None => LiveClosed::Revoked,
+            Some(now) if now.version != self.held[index].digest => LiveClosed::Updated,
+            Some(now) => {
+                let held = &mut self.held[index];
+                let is_news = std::mem::replace(&mut held.write, now.rights.write) != held.write;
+                return !is_news || line.rights(&held.room, now.rights.write).await;
+            }
+        };
+        let held = self.held.remove(index);
+        line.dismiss(held, reason).await
+    }
+
+    pub(super) async fn sweep(&self, line: &Line<'_>) {
+        if !self.held.is_empty() {
             self.touch(line).await;
         }
-        !is_due || self.check(line).await
-    }
-
-    pub(super) async fn check(&mut self, line: &Line<'_>) -> bool {
-        self.due.asked = None;
-        let mut index = 0;
-        while index < self.held.len() {
-            let goes_on = match line.standing(&self.held[index]).await {
-                Standing::Lost(reason) => {
-                    let held = self.held.remove(index);
-                    line.dismiss(held, reason).await
-                }
-                Standing::Writes(write) => {
-                    let held = &mut self.held[index];
-                    index += 1;
-                    let is_news = std::mem::replace(&mut held.write, write) != write;
-                    !is_news || line.rights(&held.room, write).await
-                }
-            };
-            if !goes_on {
-                return false;
-            }
-        }
-        true
     }
 
     async fn touch(&self, line: &Line<'_>) {
@@ -349,20 +308,4 @@ fn decoded(data: &str) -> Option<String> {
         .decode(data)
         .ok()?;
     String::from_utf8(bytes).ok()
-}
-
-#[cfg(test)]
-mod tests {
-    use super::*;
-
-    #[test]
-    fn a_quiet_stream_asks_rarely_and_a_change_is_looked_at_next() {
-        let mut due = Due::default();
-        let quiet = (0..30).filter(|_| due.next()).count();
-        due.ask(Instant::now());
-        let after_a_change = (due.next(), due.next());
-
-        assert_eq!(quiet, 3);
-        assert_eq!(after_a_change, (true, false));
-    }
 }

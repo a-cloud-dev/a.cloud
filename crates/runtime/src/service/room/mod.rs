@@ -6,6 +6,8 @@ mod people;
 mod steps;
 mod work;
 
+pub use people::Audience;
+
 use std::{
     collections::{BTreeMap, BTreeSet, HashMap, VecDeque},
     net::IpAddr,

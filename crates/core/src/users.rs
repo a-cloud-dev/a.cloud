@@ -1,6 +1,3 @@
-use std::sync::Arc;
-use std::sync::atomic::{AtomicU64, Ordering};
-
 use sqlx::{PgConnection, PgPool};
 
 mod address;
@@ -99,24 +96,11 @@ impl std::fmt::Debug for Credentials {
 pub struct Users {
     db: PgPool,
     gate: Gate,
-    generation: Arc<AtomicU64>,
 }
 
 impl Users {
     pub(crate) fn new(db: PgPool, gate: Gate) -> Self {
-        Self {
-            db,
-            gate,
-            generation: Arc::default(),
-        }
-    }
-
-    pub(crate) fn generation(&self) -> u64 {
-        self.generation.load(Ordering::Acquire)
-    }
-
-    pub(crate) fn invalidate(&self) {
-        self.generation.fetch_add(1, Ordering::AcqRel);
+        Self { db, gate }
     }
 
     pub async fn create(&self, new: NewUser) -> Result<User> {
@@ -182,9 +166,6 @@ impl Users {
             .bind(new_hash)
             .execute(&self.db)
             .await?;
-        if changed.rows_affected() > 0 {
-            self.invalidate();
-        }
         Ok(changed.rows_affected() > 0)
     }
 
@@ -215,7 +196,6 @@ impl Users {
         if changed.rows_affected() == 0 {
             return Err(Error::NotFound);
         }
-        self.invalidate();
         Ok(())
     }
 
@@ -265,23 +245,23 @@ impl Users {
         .map_err(|error| Error::from(error).or_exists("email"))?;
         require_an_admin(&mut tx).await?;
         commit_rights(tx).await?;
-        self.invalidate();
         Ok(user)
     }
 
     pub async fn set_password(&self, id: i64, password: String) -> Result<()> {
         let hash = hash_password(password).await?;
+        let mut tx = self.db.begin().await?;
         let changed = sqlx::query(
             "UPDATE users SET password = $2, remember_token = NULL WHERE id = $1 AND NOT is_team",
         )
         .bind(id)
         .bind(hash)
-        .execute(&self.db)
+        .execute(&mut *tx)
         .await?;
         if changed.rows_affected() == 0 {
             return Err(Error::NotFound);
         }
-        self.invalidate();
+        commit_rights(tx).await?;
         Ok(())
     }
 }

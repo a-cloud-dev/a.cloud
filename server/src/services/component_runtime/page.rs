@@ -1,14 +1,16 @@
-use acloud_core::capabilities::{LiveSubject, RoomRights, Watcher};
+use acloud_core::capabilities::{HeldRoom, LiveSubject, Room, RoomRights, RoomStanding, Watcher};
 use acloud_core::plugins::{ComponentPageRef, LivePage};
 use acloud_runtime::{
     Authorizer, Caller, Denial, Digest, EntryRequest, GenerationId, Identity, PluginId,
 };
+use tokio::sync::mpsc::UnboundedSender;
 use tokio_util::sync::CancellationToken;
 
 use super::engine::{Engine, HANDLER_FUNCTION, PAGE_INTERFACE};
 use super::failure::RuntimeFailure;
 use super::flight::Flight;
 use super::generations::Lease;
+use super::held_rooms::{Decided, Place};
 use super::page_wire::PageVisit;
 use crate::support::plugin_page::{PageAnswer, logo_address};
 
@@ -130,6 +132,29 @@ impl Flight {
         Ok(allowed)
     }
 
+    pub(crate) fn hold_room(
+        &self,
+        (caller, member): (&Caller, &str),
+        room: &Room,
+        told: RoomStanding,
+        verdicts: UnboundedSender<Decided>,
+    ) -> Option<Place> {
+        let Identity::User(user) = &caller.identity else {
+            return None;
+        };
+        let held = HeldRoom {
+            scope: caller.scope.as_str().to_owned(),
+            zone: caller.zone.as_str().to_owned(),
+            tenant: room.tenant.clone(),
+            plugin: room.plugin.clone(),
+            user: user.parse().ok()?,
+            kind: room.kind.clone(),
+            id: room.id.clone(),
+        };
+        let rooms = &self.engine().held_rooms;
+        Some(rooms.hold((member, held), told, verdicts))
+    }
+
     pub(crate) async fn room_access(
         &self,
         plugin: &str,
@@ -139,8 +164,7 @@ impl Flight {
         let lease = self.lease().await?;
         let engine = self.engine();
         let (digest, page) = engine.open_page(&lease, plugin, caller).await?;
-        let assets = page.assets_digest.unwrap_or_default();
-        let version = format!("{}.{assets}", page.bundle_digest);
+        let version = page.version();
         let Identity::User(user) = &caller.identity else {
             return Ok((version, RoomRights::default()));
         };

@@ -220,7 +220,7 @@ why = { en = "Finds the server of a recipient", de = "Findet den Server eines Em
 
 Checked in the code on 2026-12-23. Today a node finds out about a new version when somebody calls: `Flight::lease` compares the active number before every call. A quiet part would never find out, so it needs a notice of its own.
 
-Every node already follows the channel `acloud_plugin_rights`, asks for the revision every 500 ms even without a notice, and trusts what it holds for 3 s at most (`fast-calls.md`). The keeper of the permanent parts looks at that revision in memory every 250 ms. When it changed, it compares what runs with what should run and asks about every open connection again (**exists**).
+Every node already follows the channel `acloud_plugin_rights`, asks for the revision every 500 ms even without a notice, and trusts what it holds for 3 s at most (`fast-calls.md`). The keeper of the permanent parts is woken when that revision changes. Then it compares what runs with what should run and asks about every open connection again (**exists**).
 
 | What the node hears | What it does |
 | --- | --- |
@@ -228,7 +228,7 @@ Every node already follows the channel `acloud_plugin_rights`, asks for the revi
 | It cannot load the new version | Ends the old part, opens no port, shows the reason, tries again after 30 s like today |
 | Plugin off, port or right taken away, access of a person withdrawn, account disabled | Closes the connections concerned at once |
 | App password deleted, zone changed | The same |
-| Lease lost | Asks the database directly instead. If it does not answer for 3 s, every connection closes and the ports shut until it answers again |
+| Lease lost | Asks the database directly instead. If no answer has come 4 s after the last good one, every connection closes and the ports shut until it answers again |
 
 Two versions side by side:
 
@@ -236,11 +236,11 @@ Two versions side by side:
 - The tables change shortly **before** the switch is saved, because the migration runs first. In that moment the old version works on the new tables, on every node.
 - Both are true for every function of a plugin today and not new with the permanent part. Therefore the same rule holds: a migration must leave the version before it working. An update whose migration removes or tightens something the running version uses is refused (**exists**, `capabilities.md`).
 
-Tested with two nodes on one database and quiet connections on both: a switched-off and a removed app, a withdrawn port, a deleted app password, a disabled account and a closed zone each close them within 3 s, without a call (**exists**).
+Tested with two nodes on one database and quiet connections on both: a switched-off and a removed app, a withdrawn port, a deleted app password, a disabled account and a closed zone each close them within 4 s, without a call (**exists**).
 
 ### Better than today
 
-- **IMAP** learns of an app password withdrawn in the web app only after up to 60 s, because the mail server is a process of its own and counts withdrawals only in itself. In the new form the server closes the connection within 3 s.
+- **IMAP** learns of an app password withdrawn in the web app only after up to 60 s, because the mail server is a process of its own and counts withdrawals only in itself. In the new form the server closes the connection within 4 s.
 - **Matrix sync** checks the device once when a request begins. If the device is signed out while the request waits, that request may still bring news. In the new form everything that is sent after a wait goes through a step, and the step asks again.
 
 ### Measurement before building

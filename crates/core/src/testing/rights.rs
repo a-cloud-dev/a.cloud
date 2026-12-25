@@ -1,4 +1,6 @@
-use sqlx::PgExecutor;
+use std::time::Duration;
+
+use sqlx::{PgExecutor, PgPool};
 
 use crate::Result;
 
@@ -27,4 +29,43 @@ pub async fn cut_channel(db: impl PgExecutor<'_>, channel: &str) -> Result<i64> 
     .bind(channel)
     .fetch_one(db)
     .await?)
+}
+
+pub async fn listening_connections<'e>(db: impl PgExecutor<'e>) -> Result<i64> {
+    Ok(sqlx::query_scalar(
+        "SELECT count(*) FROM pg_stat_activity
+         WHERE datname = current_database() AND query ILIKE 'LISTEN%'",
+    )
+    .fetch_one(db)
+    .await?)
+}
+
+pub async fn mute_notifications(db: impl PgExecutor<'_>) -> Result<()> {
+    sqlx::query(
+        r"DO $mute$
+        DECLARE found oid;
+        BEGIN
+            FOR found IN SELECT oid FROM pg_proc
+                WHERE pronamespace = 'public'::regnamespace AND prosrc LIKE '%pg_notify%'
+            LOOP
+                EXECUTE regexp_replace(
+                    pg_get_functiondef(found), 'PERFORM pg_notify\([^;]*;', 'PERFORM 1;', 'g');
+            END LOOP;
+        END $mute$",
+    )
+    .execute(db)
+    .await?;
+    Ok(())
+}
+
+pub async fn stall_rights(db: PgPool, lasting: Duration) -> Result<()> {
+    let mut stalled = db.begin().await?;
+    sqlx::query("LOCK TABLE plugin_rights_revision, plugins IN ACCESS EXCLUSIVE MODE")
+        .execute(&mut *stalled)
+        .await?;
+    tokio::spawn(async move {
+        tokio::time::sleep(lasting).await;
+        let _ = stalled.rollback().await;
+    });
+    Ok(())
 }

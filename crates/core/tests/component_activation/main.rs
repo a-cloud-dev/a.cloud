@@ -1,5 +1,6 @@
 mod activation;
 mod backup;
+mod clock;
 mod concurrency;
 mod connections;
 mod grants;
@@ -12,6 +13,7 @@ mod rights;
 #[cfg(test)]
 mod rights_bench;
 mod rollback;
+mod rooms_load;
 mod storage;
 mod support;
 mod switched_off;

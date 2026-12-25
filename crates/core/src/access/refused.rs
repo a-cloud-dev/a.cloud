@@ -4,7 +4,7 @@ use std::sync::Arc;
 
 use super::{Access, ZoneSnapshot, parse_cidr};
 use crate::error::{Error, Result};
-use crate::events::CHANNEL_ACCESS_CHANGED;
+use crate::plugins::commit_rights;
 
 const KEY: &str = "network.refused";
 const MOST: usize = 64;
@@ -34,16 +34,17 @@ impl Access {
             })?;
             parsed.push(found.trunc().to_string());
         }
+        let mut tx = self.db.begin().await?;
         sqlx::query(
             "INSERT INTO settings (key, value) VALUES ($1, $2) \
              ON CONFLICT (key) DO UPDATE SET value = excluded.value",
         )
         .bind(KEY)
         .bind(parsed.join(" "))
-        .execute(&self.db)
+        .execute(&mut *tx)
         .await?;
-        self.invalidate();
-        let _ = self.events.publish(CHANNEL_ACCESS_CHANGED, "refused").await;
+        commit_rights(tx).await?;
+        self.kept.forget();
         self.snapshot().await
     }
 }

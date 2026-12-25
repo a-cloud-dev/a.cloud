@@ -104,9 +104,9 @@ Every step is kept as `Decision.steps`, with the rule id, so the explainer print
 **Handlers** call `iam.require(...)`, or the app's own entry point which calls it. The HTTP layer keeps
 the framework's gates for what they fit: `ensure_admin` for `/admin`. They are not a second source.
 
-**Caching.** Roles live in code. Rules are few and are read into an `Arc` snapshot that is reused for two
-seconds. A write through `Iam` clears the snapshot of this process at once; another process picks the
-change up within two seconds. A decision itself is not cached, because a grant change must act at once and
+**Caching.** Roles live in code. Rules are few and are read into an `Arc` snapshot that counts as long as
+this server can prove that no right has changed since (`platform-2/fast-calls.md`, one number: 4 seconds).
+Without that proof every check reads the rules from the database. A decision itself is not cached, because a grant change must act at once and
 the grant lookups are single indexed queries that the app made anyway. Group membership is read only when
 a matching rule names a group.
 

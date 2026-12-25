@@ -1,5 +1,7 @@
 mod decide;
+mod entries;
 mod lease;
+mod proof;
 mod raise;
 mod settle;
 mod snapshot;
@@ -19,15 +21,16 @@ use super::components::{ComponentHop, Unbound};
 
 pub use decide::{Actor, PROVIDER_OFF, Verdict, Who};
 use decide::{Answer, NO_ACCOUNT, NO_BINDING, NOT_ACTIVE, Question};
+pub(crate) use entries::Entries;
 use lease::{Held, Keeper};
+pub(crate) use proof::Kept;
+pub use proof::{Proof, Standing, WITHDRAWN_WITHIN};
 pub(crate) use raise::commit_rights;
 pub use raise::{Raise, noting_rights};
 pub use settle::Settlement;
 use snapshot::{Accounts, Snapshot};
 
 pub(crate) const CHANNEL_RIGHTS: &str = "acloud_plugin_rights";
-const LEASE: Duration = Duration::from_secs(4);
-const TRUSTED: Duration = Duration::from_secs(3);
 const HEARTBEAT: Duration = Duration::from_millis(500);
 const LEAVE: Duration = Duration::from_secs(1);
 const NODE_ID_BYTES: usize = 16;
@@ -47,6 +50,7 @@ impl Plugins {
             db: self.db.clone(),
             node: random_token(NODE_ID_BYTES),
             held: held.clone(),
+            proof: self.proof.clone(),
         };
         tokio::spawn(keeper.run(stopped));
         Rights {
@@ -62,8 +66,8 @@ impl Rights {
     pub fn leased_revision(&self) -> Option<i64> {
         let held = self.held.load();
         held.as_ref()
-            .filter(|held| held.is_current())
-            .map(|held| held.snapshot.revision)
+            .filter(|held| held.proven.is_current())
+            .map(|held| held.proven.revision)
     }
 
     pub fn database_checks(&self) -> u64 {
@@ -124,7 +128,8 @@ impl Rights {
             return Ok(verdict);
         }
         self.database_checks.fetch_add(1, Ordering::Relaxed);
-        let snapshot = Snapshot::load(&self.plugins.db, Accounts::One(actor.who.person())).await?;
+        let asking = Accounts::Of(actor.who.person().into_iter().collect());
+        let snapshot = Snapshot::load(&self.plugins.db, asking).await?;
         Ok(match snapshot.answer(actor, question) {
             Answer::Decided(verdict) => verdict,
             Answer::Unknown
@@ -148,10 +153,10 @@ impl Rights {
         question: Question<'_>,
     ) -> Option<Verdict<Option<ComponentHop>>> {
         let held = self.held.load();
-        let held = held.as_ref().filter(|held| held.is_current())?;
+        let held = held.as_ref().filter(|held| held.proven.is_current())?;
         let answer = held.snapshot.answer(actor, question);
         match answer {
-            Answer::Decided(verdict) if held.is_current() => Some(verdict),
+            Answer::Decided(verdict) if held.proven.is_current() => Some(verdict),
             Answer::Decided(_) | Answer::Unknown => None,
         }
     }

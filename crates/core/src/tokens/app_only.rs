@@ -11,7 +11,7 @@ const NEEDS_OWN: &str = include_str!("../../sql/tokens/needs_own_password.sql");
 pub(super) struct Claimed {
     #[sqlx(flatten)]
     pub(super) user: User,
-    token_id: i64,
+    pub(super) token_id: i64,
 }
 
 #[derive(Debug, Clone, Copy)]

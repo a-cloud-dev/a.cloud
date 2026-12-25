@@ -9,6 +9,7 @@ use crate::common::*;
 #[sqlx::test]
 async fn listings_and_lookups_show_what_the_rules_leave_without_a_check_per_entry(db: PgPool) {
     let w = world(db);
+    let _proof = crate::kit::proven(&w.cloud).await;
     let root = user(&w, "root").await;
     sqlx::query("UPDATE users SET is_admin = TRUE WHERE id = $1")
         .bind(root)

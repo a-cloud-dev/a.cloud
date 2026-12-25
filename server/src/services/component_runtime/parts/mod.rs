@@ -3,6 +3,7 @@ mod change;
 mod host;
 mod news;
 mod trouble;
+mod welcome;
 
 use std::collections::HashMap;
 use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
@@ -11,9 +12,9 @@ use std::time::{Duration, Instant};
 
 use acloud_core::Cloud;
 use acloud_core::access::ZoneSnapshot;
-use acloud_core::plugins::{DEFAULT_COMPONENT_SCOPE, PermanentPart};
+use acloud_core::plugins::{DEFAULT_COMPONENT_SCOPE, PermanentPart, Standing};
 use acloud_platform::Outward;
-use acloud_runtime::{Error, PluginId, Service, ServiceLimits};
+use acloud_runtime::{Audience, Error, Guest, PluginId, Service, ServiceLimits};
 use arc_swap::ArcSwap;
 use futures_util::future::join_all;
 use laravel::Application;
@@ -26,10 +27,9 @@ use super::generations::Serving;
 use super::work::contained;
 use crate::config::{ClusterConfig, PortsConfig, own_port};
 use certificate::Certificate;
+use welcome::{Networks, Welcome};
 
 const LOOK: Duration = Duration::from_millis(250);
-const ASK: Duration = Duration::from_secs(2);
-const TRUSTED: Duration = Duration::from_secs(3);
 const RETRY: Duration = Duration::from_secs(30);
 const GRACE: Duration = Duration::from_secs(10);
 
@@ -60,11 +60,6 @@ pub(super) struct Parts {
     serial: AtomicU64,
     keeper: Mutex<Option<JoinHandle<()>>>,
     stop: CancellationToken,
-}
-
-struct Known {
-    revision: Option<i64>,
-    since: Instant,
 }
 
 impl Parts {
@@ -99,7 +94,8 @@ impl Parts {
         if keeper.is_none() {
             self.app.get_or_init(|| app.clone());
             self.outward.get_or_init(|| outward);
-            let following = follow(Arc::downgrade(engine), self.stop.clone());
+            let standing = engine.cloud.plugins.proof().standing();
+            let following = follow(Arc::downgrade(engine), standing, self.stop.clone());
             let hearing = news::pass_on(Arc::downgrade(engine), self.stop.clone());
             *keeper = Some(tokio::spawn(async {
                 tokio::join!(following, hearing);
@@ -139,9 +135,35 @@ impl Parts {
             .collect()
     }
 
-    async fn review(&self) -> Result<(), String> {
-        for service in self.running() {
-            service.review().await?;
+    async fn review(&self, cloud: &Cloud) -> Result<(), acloud_core::Error> {
+        let audiences: Vec<(String, Audience)> = self
+            .entries()
+            .iter()
+            .filter_map(|(plugin, entry)| match &entry.phase {
+                Phase::Running(service) => Some((plugin, service.audiences())),
+                Phase::Starting | Phase::Failed { .. } => None,
+            })
+            .flat_map(|(plugin, found)| found.into_iter().map(move |one| (plugin.clone(), one)))
+            .collect();
+        let networks = Networks {
+            zones: self.zones.load_full(),
+            fixed_zone: self.fixed_zone.clone(),
+        };
+        let mut guests = Vec::new();
+        for (plugin, audience) in &audiences {
+            guests.extend(
+                audience
+                    .guests()
+                    .iter()
+                    .map(|guest| (plugin.as_str(), guest)),
+            );
+        }
+        let welcome = Welcome::ask(cloud, networks, &guests).await?;
+        for (plugin, audience) in &audiences {
+            let refused = |guest: &&Guest| welcome.refuses(plugin, guest);
+            for guest in audience.guests().iter().filter(refused) {
+                audience.cut(guest);
+            }
         }
         Ok(())
     }
@@ -163,70 +185,55 @@ async fn close(gone: Vec<Entry>) {
     .await;
 }
 
-async fn follow(engine: Weak<Engine>, stop: CancellationToken) {
-    let mut known = Known {
-        revision: None,
-        since: Instant::now(),
-    };
+async fn follow(engine: Weak<Engine>, mut standing: Standing, stop: CancellationToken) {
     loop {
+        let is_in_doubt = tokio::select! {
+            biased;
+            () = stop.cancelled() => return,
+            () = standing.until_in_doubt() => true,
+            () = tokio::time::sleep(LOOK) => false,
+        };
         let Some(engine) = engine.upgrade() else {
             return;
         };
-        tokio::select! {
-            biased;
-            () = stop.cancelled() => return,
-            () = engine.look_after_parts(&mut known) => {}
+        if engine.parts.is_settled() && !is_in_doubt {
+            continue;
         }
-        drop(engine);
         tokio::select! {
             biased;
             () = stop.cancelled() => return,
-            () = tokio::time::sleep(LOOK) => {}
+            () = engine.look_after_parts(&mut standing) => {}
         }
     }
 }
 
 impl Engine {
-    async fn look_after_parts(self: &Arc<Self>, known: &mut Known) {
-        let revision = self.authority.revision();
-        let is_known = revision.is_some() && revision == known.revision;
-        if self.parts.is_settled() && is_known {
-            known.since = Instant::now();
-            return;
-        }
-        let asked = Instant::now();
-        let outcome = tokio::time::timeout(ASK, contained(self.settle_parts())).await;
-        let error = match outcome {
-            Ok(Ok(Ok(()))) => {
-                *known = Known {
-                    revision,
-                    since: asked,
-                };
-                return;
-            }
-            Ok(Ok(Err(error)) | Err(error)) => error,
-            Err(elapsed) => elapsed.to_string(),
-        };
-        known.revision = None;
-        if known.since.elapsed() >= TRUSTED {
-            tracing::error!(%error, "connections of plugins are closed: their rights are unknown");
+    async fn look_after_parts(self: &Arc<Self>, standing: &mut Standing) {
+        let settled = standing.confirm(|| self.settled_parts()).await;
+        if settled.is_none() {
+            tracing::error!("connections of plugins are closed: their rights are unknown");
             self.parts.close_all().await;
         }
     }
 
-    async fn settle_parts(self: &Arc<Self>) -> Result<(), String> {
-        let text = |error: acloud_core::Error| error.to_string();
+    async fn settled_parts(self: &Arc<Self>) -> Result<(), String> {
+        contained(self.settle_parts())
+            .await?
+            .map_err(|error| error.to_string())
+    }
+
+    async fn settle_parts(self: &Arc<Self>) -> Result<(), acloud_core::Error> {
         let plugins = &self.cloud.plugins;
-        let found = plugins.permanent_parts(DEFAULT_COMPONENT_SCOPE).await;
-        let wanted: HashMap<String, PermanentPart> = found
-            .map_err(text)?
+        let wanted: HashMap<String, PermanentPart> = plugins
+            .permanent_parts(DEFAULT_COMPONENT_SCOPE)
+            .await?
             .into_iter()
             .map(|part| (part.plugin.clone(), part))
             .collect();
-        let zones = self.cloud.access.current().await.map_err(text)?;
+        let zones = self.cloud.access.current().await?;
         self.parts.zones.store(Arc::new(zones));
         self.change_parts(wanted).await;
-        self.parts.review().await
+        self.parts.review(&self.cloud).await
     }
 
     pub(super) async fn try_new_parts(&self, next: &Serving) -> Result<(), RuntimeFailure> {

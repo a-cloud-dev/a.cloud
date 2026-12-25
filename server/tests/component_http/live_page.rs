@@ -47,10 +47,14 @@ impl Page {
     }
 
     pub(super) async fn message(&mut self, kind: &str) -> Value {
+        self.first_of(&[kind]).await
+    }
+
+    pub(super) async fn first_of(&mut self, kinds: &[&str]) -> Value {
         loop {
             let block = self.block().await;
             let found: Value = serde_json::from_str(&data_of(&block)).unwrap_or_default();
-            if found["t"] == kind {
+            if kinds.iter().any(|kind| found["t"] == *kind) {
                 return found;
             }
         }

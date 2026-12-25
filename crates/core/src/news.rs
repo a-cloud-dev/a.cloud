@@ -2,7 +2,6 @@ use std::collections::{HashMap, HashSet};
 use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
 use std::time::Duration;
 
-use sqlx::PgPool;
 use tokio::sync::{OnceCell, mpsc, watch};
 
 use crate::error::Result;
@@ -42,15 +41,15 @@ fn signal(payload: &str) -> Signal {
 
 #[derive(Clone, Debug)]
 pub struct News {
-    db: PgPool,
+    notices: EventBus,
     listeners: Listeners,
     listening: Arc<OnceCell<()>>,
 }
 
 impl News {
-    pub(crate) fn new(db: PgPool) -> Self {
+    pub(crate) fn new(notices: EventBus) -> Self {
         Self {
-            db,
+            notices,
             listeners: Listeners::default(),
             listening: Arc::default(),
         }
@@ -67,9 +66,7 @@ impl News {
     }
 
     async fn listen(&self) -> Result<()> {
-        let signals = EventBus::postgres(self.db.clone())
-            .subscribe(CHANNEL)
-            .await?;
+        let signals = self.notices.subscribe(CHANNEL).await?;
         tokio::spawn(deliver(signals, Arc::clone(&self.listeners)));
         Ok(())
     }

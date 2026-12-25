@@ -18,7 +18,7 @@ use crate::component_http::fixtures::Fixture;
 use crate::component_http::store_world::{Release, Shelf, release};
 use crate::component_http::world::World;
 
-const PLUGIN: &str = "gallery";
+pub(super) const PLUGIN: &str = "gallery";
 const PAGE: &str = r#"{"name":"Gallery","icon":"folder","nav":[]}"#;
 const ROOMS: &str = "[[resources]]\nkind = \"note\"\nactions = [\"share\", \"edit\"]\n\
     [[resources]]\nkind = \"draft\"\nactions = [\"share\"]\nlive = \"guarded\"\n";
@@ -29,7 +29,7 @@ pub(super) struct Editing {
     pub(super) world: World,
     pub(super) room: String,
     _shelf: Shelf,
-    node: i64,
+    pub(super) node: i64,
     pub(super) digest: String,
     watching: String,
 }

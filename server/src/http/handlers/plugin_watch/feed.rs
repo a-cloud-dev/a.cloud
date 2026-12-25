@@ -1,32 +1,27 @@
 use std::sync::Arc;
 
 use acloud_core::capabilities::RoomNotice;
-use tokio::sync::broadcast;
 use tokio::sync::broadcast::error::RecvError;
-use tokio::time::Instant;
 
-use super::rooms::{Line, Notices, Rooms};
-use super::until;
-
-pub(super) type Changes = broadcast::Receiver<()>;
+use super::rooms::{Line, Notices, Rooms, Verdicts};
+use crate::services::component_runtime::Decided;
 
 pub(super) enum Heard {
     Notice(Result<Option<Arc<RoomNotice>>, RecvError>),
-    Changed(Result<(), RecvError>),
-    Due,
+    Verdict(Decided),
 }
 
 pub(super) struct Feed {
     pub(super) notices: Notices,
-    pub(super) rights: Changes,
+    pub(super) verdicts: Verdicts,
 }
 
 impl Feed {
-    pub(super) async fn next(&mut self, asked: Option<Instant>) -> Heard {
+    pub(super) async fn next(&mut self) -> Heard {
         tokio::select! {
+            biased;
+            Some(verdict) = self.verdicts.recv() => Heard::Verdict(verdict),
             notice = self.notices.recv() => Heard::Notice(notice),
-            changed = self.rights.recv() => Heard::Changed(changed),
-            () = until(asked) => Heard::Due,
         }
     }
 }
@@ -35,8 +30,7 @@ impl Rooms {
     pub(super) async fn take_in(&mut self, line: &Line<'_>, heard: Heard) -> bool {
         match heard {
             Heard::Notice(notice) => self.receive(line, notice).await,
-            Heard::Changed(changed) => self.ask(changed, super::SETTLING),
-            Heard::Due => self.check(line).await,
+            Heard::Verdict(verdict) => self.follow(line, verdict).await,
         }
     }
 }

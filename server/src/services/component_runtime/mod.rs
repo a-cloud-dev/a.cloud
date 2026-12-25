@@ -13,6 +13,7 @@ mod failure;
 mod flight;
 mod generations;
 mod headers;
+mod held_rooms;
 mod install;
 mod installations;
 mod page;
@@ -24,6 +25,8 @@ mod serve;
 mod tools;
 mod wire;
 mod work;
+
+pub(crate) use held_rooms::{Decided, Place};
 
 pub(crate) use acloud_core::plugins::PROVIDER_OFF;
 use engine::Engine;

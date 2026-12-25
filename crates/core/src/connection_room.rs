@@ -2,7 +2,7 @@ use crate::capabilities::sql::SqlLimits;
 use crate::error::Result;
 use crate::{Cloud, OWNER_CONNECTIONS};
 
-const LISTENERS: u32 = 4;
+const LISTENERS: u32 = 2;
 const MIGRATOR: u32 = 1;
 const LOCK_OF_A_MIGRATION: u32 = 1;
 const LOCKS_OF_THE_SWEEP: u32 = 2;

@@ -43,6 +43,7 @@ pub use inventory::{ComponentGrantRecord, InstalledComponent, component_interfac
 pub use live::ComponentHop;
 pub(crate) use live::Unbound;
 pub use outgoing::{AllowedOutgoing, OutgoingRight};
+pub(crate) use page::page_versions;
 pub use page::{ComponentPage, ComponentPageRef, LivePage};
 pub use permanent::{OpenPort, PermanentPart};
 pub use ports::{is_port_capability, port_capability};

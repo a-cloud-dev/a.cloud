@@ -85,7 +85,6 @@ impl Users {
             record_period_end(&mut tx, id, username).await?;
         }
         commit_rights(tx).await?;
-        self.invalidate();
         Ok(())
     }
 }

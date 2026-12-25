@@ -5,7 +5,6 @@ use std::time::Duration;
 
 use crate::secret::unix_now;
 use crate::throttle::Throttle;
-use crate::users::Users;
 use crate::{Error, Result};
 
 fn is_time_zone(name: &str) -> bool {
@@ -19,7 +18,6 @@ pub const MAX_AVATAR_BYTES: usize = 512 * 1024;
 #[derive(Clone)]
 pub struct Profiles {
     db: PgPool,
-    users: Users,
     exports: Throttle,
 }
 
@@ -42,10 +40,9 @@ pub struct Avatar {
 }
 
 impl Profiles {
-    pub(crate) fn new(db: PgPool, users: Users) -> Self {
+    pub(crate) fn new(db: PgPool) -> Self {
         Self {
             db,
-            users,
             exports: Throttle::new(EXPORTS_PER_HOUR, Duration::from_secs(3600)),
         }
     }
@@ -129,7 +126,6 @@ impl Profiles {
         if changed.rows_affected() == 0 {
             return Err(Error::NotFound);
         }
-        self.users.invalidate();
         Ok(())
     }
 

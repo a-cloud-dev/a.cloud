@@ -82,18 +82,30 @@ impl Room {
         is_welcome
     }
 
-    pub(in crate::service) async fn review(&self) -> Result<(), String> {
-        let guests: Vec<Guest> = {
-            let state = self.state();
-            let lines = state.lines.iter().filter(|(_, line)| !line.is_worker);
-            lines.filter_map(|(line, _)| state.guest(*line)).collect()
-        };
-        if !guests.is_empty() {
-            for line in self.host.unwelcome(&guests).await? {
-                self.cut(line);
-            }
+    pub(in crate::service) fn audience(self: &Arc<Self>) -> Audience {
+        let state = self.state();
+        let lines = state.lines.iter().filter(|(_, line)| !line.is_worker);
+        let guests = lines.filter_map(|(line, _)| state.guest(*line)).collect();
+        drop(state);
+        Audience {
+            room: self.clone(),
+            guests,
         }
-        Ok(())
+    }
+}
+
+pub struct Audience {
+    room: Arc<Room>,
+    guests: Vec<Guest>,
+}
+
+impl Audience {
+    pub fn guests(&self) -> &[Guest] {
+        &self.guests
+    }
+
+    pub fn cut(&self, guest: &Guest) {
+        self.room.cut(guest.connection);
     }
 }
 

@@ -79,9 +79,9 @@ pub struct LiveRooms {
 }
 
 impl LiveRooms {
-    pub(crate) fn new(db: PgPool) -> Self {
+    pub(crate) fn new(db: PgPool, events: EventBus) -> Self {
         Self {
-            events: EventBus::postgres(db.clone()),
+            events,
             db,
             feed: Arc::new(OnceCell::new()),
             rights: Arc::new(OnceCell::new()),

@@ -1,7 +1,13 @@
-use super::others::Watcher;
+use std::collections::{BTreeSet, HashMap};
+
+use sqlx::PgConnection;
+
+use super::guards::{RoomGuard, RoomKey, RoomRight, guards_of};
+use super::others::{Claim, Person, Watcher, people_claiming};
 use super::{Resource, unavailable};
-use crate::capabilities::{Capabilities, CapabilityError, CapabilityResult};
-use crate::iam::plugin::{LiveRights, PluginRules, declared_kinds};
+use crate::capabilities::drive::{Asked, Cover, covers};
+use crate::capabilities::{Capabilities, CapabilityResult};
+use crate::iam::plugin::{LiveRights, PluginRules, kinds_of};
 
 const FILE: &str = "file";
 
@@ -11,6 +17,200 @@ pub struct RoomRights {
     pub write: bool,
 }
 
+pub(super) struct AskedRoom<'a> {
+    pub(super) watcher: Watcher<'a>,
+    pub(super) digest: &'a str,
+    pub(super) kind: &'a str,
+    pub(super) id: &'a str,
+}
+
+enum Way {
+    Closed,
+    File(i64),
+    Shares { read: String, write: String },
+    Guarded,
+}
+
+impl<'a> AskedRoom<'a> {
+    const fn key(&self) -> RoomKey<'a> {
+        (self.watcher.tenant, self.watcher.plugin, self.kind, self.id)
+    }
+
+    const fn claim(&self, kind: &'a str, id: &'a str) -> Claim<'a> {
+        Claim {
+            tenant: self.watcher.tenant,
+            plugin: self.watcher.plugin,
+            kind,
+            id,
+            person: self.watcher.user,
+        }
+    }
+}
+
+struct Evidence<'a> {
+    rules: PluginRules,
+    guards: &'a HashMap<RoomKey<'a>, RoomGuard>,
+    people: HashMap<Claim<'a>, Person>,
+}
+
+impl Evidence<'_> {
+    fn may(&self, room: &AskedRoom<'_>, (kind, id): (&str, &str), action: &str) -> bool {
+        let resource = Resource {
+            owner: room.watcher.plugin.to_owned(),
+            kind: kind.to_owned(),
+            id: id.to_owned(),
+        };
+        self.people
+            .get(&room.claim(kind, id))
+            .is_some_and(|person| person.may(&self.rules, &resource, action))
+    }
+
+    fn holds_all(&self, room: &AskedRoom<'_>, lists: &[Vec<RoomRight>]) -> bool {
+        lists.iter().all(|choices| {
+            choices
+                .iter()
+                .any(|right| self.may(room, (&right.kind, &right.id), &right.action))
+        })
+    }
+
+    fn guarded(&self, room: &AskedRoom<'_>) -> RoomRights {
+        let Some(guard) = self.guards.get(&room.key()) else {
+            return RoomRights::default();
+        };
+        let read = self.holds_all(room, &guard.read);
+        RoomRights {
+            read,
+            write: read && self.holds_all(room, &guard.write),
+        }
+    }
+
+    fn shared(&self, room: &AskedRoom<'_>, (read, write): (&str, &str)) -> RoomRights {
+        let place = (room.kind, room.id);
+        let write = self.may(room, place, write);
+        RoomRights {
+            read: write || self.may(room, place, read),
+            write,
+        }
+    }
+}
+
+async fn ways(conn: &mut PgConnection, asked: &[AskedRoom<'_>]) -> CapabilityResult<Vec<Way>> {
+    let declaring: BTreeSet<(&str, &str)> = asked
+        .iter()
+        .filter(|room| room.kind != FILE)
+        .map(|room| (room.watcher.plugin, room.digest))
+        .collect();
+    let declared = if declaring.is_empty() {
+        HashMap::new()
+    } else {
+        kinds_of(conn, &declaring.into_iter().collect::<Vec<_>>()).await?
+    };
+    Ok(asked
+        .iter()
+        .map(|room| {
+            if room.kind == FILE {
+                return room.id.parse().map_or(Way::Closed, Way::File);
+            }
+            let of = (room.watcher.plugin.to_owned(), room.digest.to_owned());
+            let kinds = declared.get(&of).into_iter().flatten();
+            let live = kinds
+                .filter(|found| found.kind == room.kind)
+                .find_map(|found| found.live.clone());
+            match live {
+                None => Way::Closed,
+                Some(LiveRights::Word(_)) => Way::Guarded,
+                Some(LiveRights::Shares { read, write }) => Way::Shares { read, write },
+            }
+        })
+        .collect())
+}
+
+fn claims_of<'a>(
+    asked: &[AskedRoom<'a>],
+    ways: &[Way],
+    guards: &'a HashMap<RoomKey<'a>, RoomGuard>,
+) -> Vec<Claim<'a>> {
+    let mut claims = Vec::new();
+    for (room, way) in asked.iter().zip(ways) {
+        match way {
+            Way::Closed | Way::File(_) => {}
+            Way::Shares { .. } => claims.push(room.claim(room.kind, room.id)),
+            Way::Guarded => claims.extend(
+                guards
+                    .get(&room.key())
+                    .into_iter()
+                    .flat_map(RoomGuard::rights)
+                    .map(|right| room.claim(&right.kind, &right.id)),
+            ),
+        }
+    }
+    claims
+}
+
+async fn files_of(
+    conn: &mut PgConnection,
+    asked: &[AskedRoom<'_>],
+    ways: &[Way],
+) -> CapabilityResult<HashMap<usize, Cover>> {
+    let mut places = Vec::new();
+    let mut files = Vec::new();
+    for (place, (room, way)) in asked.iter().zip(ways).enumerate() {
+        if let Way::File(node) = way {
+            places.push(place);
+            files.push(Asked {
+                tenant: room.watcher.tenant,
+                plugin: room.watcher.plugin,
+                acting: Some(room.watcher.user),
+                node: *node,
+            });
+        }
+    }
+    let covers = covers(conn, &files).await?;
+    Ok(places
+        .into_iter()
+        .zip(covers)
+        .filter_map(|(place, cover)| Some((place, cover?)))
+        .collect())
+}
+
+pub(super) async fn rights_in(
+    conn: &mut PgConnection,
+    asked: &[AskedRoom<'_>],
+) -> CapabilityResult<Vec<RoomRights>> {
+    let ways = ways(conn, asked).await?;
+    let guarded: Vec<RoomKey<'_>> = asked
+        .iter()
+        .zip(&ways)
+        .filter(|(_, way)| matches!(way, Way::Guarded))
+        .map(|(room, _)| room.key())
+        .collect();
+    let guards = guards_of(conn, &guarded).await?;
+    let claims = claims_of(asked, &ways, &guards);
+    let found = people_claiming(conn, &claims).await?;
+    let claimed = |place: i64| claims.get(usize::try_from(place - 1).ok()?).cloned();
+    let evidence = Evidence {
+        rules: PluginRules::load(&mut *conn).await.map_err(unavailable)?,
+        guards: &guards,
+        people: found
+            .into_iter()
+            .filter_map(|person| Some((claimed(person.place)?, person)))
+            .collect(),
+    };
+    let files = files_of(conn, asked, &ways).await?;
+    let rights = |(place, (room, way)): (usize, (&AskedRoom<'_>, &Way))| match way {
+        Way::Closed => RoomRights::default(),
+        Way::Guarded => evidence.guarded(room),
+        Way::Shares { read, write } => evidence.shared(room, (read, write)),
+        Way::File(_) => files
+            .get(&place)
+            .map_or_else(RoomRights::default, |cover| RoomRights {
+                read: true,
+                write: cover.is_writable(),
+            }),
+    };
+    Ok(asked.iter().zip(&ways).enumerate().map(rights).collect())
+}
+
 impl Capabilities {
     pub async fn room_rights(
         &self,
@@ -18,70 +218,14 @@ impl Capabilities {
         digest: &str,
         (kind, id): (&str, &str),
     ) -> CapabilityResult<RoomRights> {
-        if kind == FILE {
-            return self.file_room_rights(watcher, id).await;
-        }
-        let live = declared_kinds(&self.db, watcher.plugin, digest)
-            .await?
-            .into_iter()
-            .find(|found| found.kind == kind)
-            .and_then(|found| found.live);
-        match live {
-            None => Ok(RoomRights::default()),
-            Some(LiveRights::Word(_)) => match self.live_guard(watcher, kind, id).await? {
-                Some(guard) => self.guarded_rights(watcher, &guard).await,
-                None => Ok(RoomRights::default()),
-            },
-            Some(LiveRights::Shares { read, write }) => {
-                self.shared_room_rights(watcher, (kind, id), (&read, &write))
-                    .await
-            }
-        }
-    }
-
-    async fn shared_room_rights(
-        &self,
-        watcher: Watcher<'_>,
-        (kind, id): (&str, &str),
-        (read, write): (&str, &str),
-    ) -> CapabilityResult<RoomRights> {
-        let resource = Resource {
-            owner: watcher.plugin.to_owned(),
-            kind: kind.to_owned(),
-            id: id.to_owned(),
+        let asked = AskedRoom {
+            watcher,
+            digest,
+            kind,
+            id,
         };
-        let rules = PluginRules::load(&self.db).await.map_err(unavailable)?;
-        let found = self
-            .people_on(watcher.tenant, &resource, &[watcher.user], None)
-            .await?;
-        let may = |action: &str| {
-            found
-                .iter()
-                .any(|person| person.may(&rules, &resource, action))
-        };
-        let writes = may(write);
-        Ok(RoomRights {
-            read: writes || may(read),
-            write: writes,
-        })
-    }
-
-    async fn file_room_rights(
-        &self,
-        watcher: Watcher<'_>,
-        id: &str,
-    ) -> CapabilityResult<RoomRights> {
-        let Ok(node) = id.parse() else {
-            return Ok(RoomRights::default());
-        };
-        let holder = (watcher.tenant, watcher.plugin);
-        match self.access_of(holder, Some(watcher.user), node).await {
-            Ok(access) => Ok(RoomRights {
-                read: true,
-                write: access.is_writable(),
-            }),
-            Err(CapabilityError::NotFound | CapabilityError::Denied) => Ok(RoomRights::default()),
-            Err(error) => Err(error),
-        }
+        let mut connection = self.db.acquire().await?;
+        let rights = rights_in(&mut connection, &[asked]).await?;
+        Ok(rights.into_iter().next().unwrap_or_default())
     }
 }

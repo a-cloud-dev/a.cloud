@@ -5,7 +5,7 @@ use tokio::time::Instant;
 use crate::error::Result;
 
 use super::super::Plugins;
-use super::LEASE;
+use super::proof::WITHDRAWN_WITHIN;
 use super::raise::Raise;
 
 const POLL: Duration = Duration::from_millis(5);
@@ -21,7 +21,7 @@ pub enum Settlement {
 
 impl Plugins {
     pub async fn settle_rights(&self, raise: Raise) -> Settlement {
-        let ends = Instant::from_std(raise.at + LEASE);
+        let ends = Instant::from_std(raise.at + WITHDRAWN_WITHIN);
         match tokio::time::timeout_at(ends, self.confirmed(raise.revision)).await {
             Ok(Ok(())) => return Settlement::Confirmed,
             Ok(Err(error)) => {
@@ -62,7 +62,7 @@ impl Plugins {
     }
 
     async fn drop_silent(&self, revision: i64) {
-        let dropped = tokio::time::timeout(LEASE, self.forget_behind(revision)).await;
+        let dropped = tokio::time::timeout(WITHDRAWN_WITHIN, self.forget_behind(revision)).await;
         let is_forgotten = dropped.is_ok_and(|outcome| outcome.is_ok());
         tracing::warn!(is_forgotten, "a server did not confirm the changed rights");
     }

@@ -183,7 +183,7 @@ async fn a_withdrawn_right_closes_what_is_open() {
     assert_eq!(client.hear().await, "opened 127.0.0.1");
 
     house.host.routes.lock().unwrap().clear();
-    house.service.review().await.unwrap();
+    house.review().await;
 
     assert!(visitor.is_closed_within(SOON).await);
     assert_eq!(client.hear().await, "gone closed by the server");

@@ -10,6 +10,7 @@ use super::audit::AuditQueue;
 use super::authority::CoreAuthority;
 use super::failure::RuntimeFailure;
 use super::generations::{Lease, Refusal, Serving};
+use super::held_rooms::HeldRooms;
 use super::page_wire::{self, PageVisit};
 use super::parts::Parts;
 use super::platform::Services;
@@ -43,6 +44,7 @@ pub(super) struct Engine {
     pub(super) sequence: AtomicU64,
     pub(super) retiring: TaskTracker,
     pub(super) parts: Parts,
+    pub(super) held_rooms: HeldRooms,
     pub(super) running: tokio::sync::Mutex<std::collections::BTreeMap<String, i64>>,
 }
 
@@ -68,6 +70,7 @@ impl Engine {
                 .await
                 .map_err(|error| laravel::Error::new(500, error))?;
         let parts = Parts::new(&cloud).await?;
+        let held_rooms = HeldRooms::new(services.capabilities.clone(), cloud.live_rooms.clone());
         Ok(Self {
             runtime: Arc::new(runtime),
             cloud,
@@ -81,6 +84,7 @@ impl Engine {
             sequence: AtomicU64::default(),
             retiring: TaskTracker::new(),
             parts,
+            held_rooms,
             running: tokio::sync::Mutex::default(),
         })
     }

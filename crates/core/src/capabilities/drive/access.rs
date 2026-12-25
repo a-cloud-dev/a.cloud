@@ -1,18 +1,9 @@
 use super::super::{Capabilities, CapabilityError, CapabilityResult, Invocation, Principal};
+use super::covering::{Asked, covers, needed_to_write};
 use super::refused;
 use crate::files::{Entry, Permissions};
 
-const COVERING: &str = include_str!("../../../sql/plugins/covering_file_grants.sql");
-
-#[derive(sqlx::FromRow)]
-struct Covering {
-    node_id: i64,
-    person_id: i64,
-    can_write: bool,
-    given_at: i64,
-}
-
-pub(in crate::capabilities) struct Access {
+pub(super) struct Access {
     pub(super) grantor: i64,
     pub(super) since: i64,
     pub(super) entry: Entry,
@@ -23,15 +14,12 @@ pub(in crate::capabilities) struct Access {
 
 impl Access {
     pub(super) fn writes(&self, entry: &Entry) -> bool {
-        let needed = if entry.node.is_dir {
-            Permissions::CREATE
-        } else {
-            Permissions::UPDATE
-        };
-        self.acting.is_some() && self.is_write_given && entry.permissions.allows(needed)
+        self.acting.is_some()
+            && self.is_write_given
+            && entry.permissions.allows(needed_to_write(entry.node.is_dir))
     }
 
-    pub(in crate::capabilities) fn is_writable(&self) -> bool {
+    pub(super) fn is_writable(&self) -> bool {
         self.writes(&self.entry)
     }
 }
@@ -59,49 +47,32 @@ impl Capabilities {
         self.access_of(holder, acting, node).await
     }
 
-    pub(in crate::capabilities) async fn access_of(
+    pub(super) async fn access_of(
         &self,
         (tenant, plugin): (&str, &str),
         acting: Option<i64>,
         node: i64,
     ) -> CapabilityResult<Access> {
-        let covering: Vec<Covering> = sqlx::query_as(COVERING)
-            .bind(node)
-            .bind(tenant)
-            .bind(plugin)
-            .bind(acting.is_none())
-            .fetch_all(&self.db)
-            .await?;
-        let mut found: Option<Access> = None;
-        for grant in covering {
-            let Some(given) = self.seen(grant.person_id, grant.node_id).await? else {
-                continue;
-            };
-            let Some(entry) = self.seen(grant.person_id, node).await? else {
-                continue;
-            };
-            let is_write_given = grant.can_write
-                && (given.permissions.allows(Permissions::UPDATE)
-                    || given.permissions.allows(Permissions::CREATE));
-            let viewer = acting.unwrap_or(grant.person_id);
-            let entry = match acting {
-                Some(person) if person != grant.person_id => self.seen(person, node).await?,
-                _ => Some(entry),
-            };
-            let entry = entry.ok_or(CapabilityError::NotFound)?;
-            let access = Access {
-                grantor: grant.person_id,
-                since: grant.given_at,
-                entry,
-                viewer,
-                acting,
-                is_write_given,
-            };
-            if is_write_given {
-                return Ok(access);
-            }
-            found = found.or(Some(access));
-        }
-        found.ok_or(CapabilityError::NotFound)
+        let asked = Asked {
+            tenant,
+            plugin,
+            acting,
+            node,
+        };
+        let covering = {
+            let mut connection = self.db.acquire().await?;
+            covers(&mut connection, &[asked]).await.map_err(refused)?
+        };
+        let cover = covering.into_iter().flatten().next();
+        let cover = cover.ok_or(CapabilityError::NotFound)?;
+        let entry = self.seen(cover.viewer, node).await?;
+        Ok(Access {
+            grantor: cover.grantor,
+            since: cover.since,
+            entry: entry.ok_or(CapabilityError::NotFound)?,
+            viewer: cover.viewer,
+            acting,
+            is_write_given: cover.is_write_given,
+        })
     }
 }

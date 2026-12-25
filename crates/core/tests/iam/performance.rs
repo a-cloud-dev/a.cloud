@@ -10,6 +10,7 @@ const ENTRIES: i64 = 2_000;
 #[sqlx::test]
 async fn listing_two_thousand_entries_makes_no_per_entry_check_and_one_write_makes_few(db: PgPool) {
     let w = world(db);
+    let _proof = proven(&w.cloud).await;
     let ann = user(&w, "ann").await;
     let ben = user(&w, "ben").await;
     let root = root_id(&w, ann).await;
@@ -53,6 +54,7 @@ async fn listing_two_thousand_entries_makes_no_per_entry_check_and_one_write_mak
 #[sqlx::test]
 async fn one_check_costs_one_held_lookup_however_many_rules_exist(db: PgPool) {
     let w = world(db);
+    let _proof = proven(&w.cloud).await;
     let root = site_admin(&w, "root").await;
     let ann = user(&w, "ann").await;
     let ben = user(&w, "ben").await;
@@ -68,6 +70,7 @@ async fn one_check_costs_one_held_lookup_however_many_rules_exist(db: PgPool) {
     }
     let iam = &w.cloud.iam;
     let read = "files.node.read";
+    let _proof = proven(&w.cloud).await;
     iam.require(ann, read, note).await.expect("warm");
     let (checks, lookups) = (iam.checks_made(), iam.lookups_made());
     iam.require(ann, read, note).await.expect("read");

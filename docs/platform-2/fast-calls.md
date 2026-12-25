@@ -19,7 +19,7 @@ A call from one plugin to another should cost so little that nobody designs arou
 | Hop with small values, first use in this request | 15 µs median |
 | Moving 1 MiB of bytes | At most twice the time of two plain memory copies |
 | SQL queries for the right to call, per hop | 0 |
-| Time until a revocation is effective everywhere | Before the request that revoked it returns |
+| Time until a revocation is effective everywhere | Before the request that revoked it returns, 4 s at most |
 
 ## Rights in memory, never stale
 
@@ -86,6 +86,40 @@ A benchmark compares a hop with a native function call, a direct component link 
 | A platform call: grant of a capability, rights on a resource, deny rules, group membership, declared kinds | The database, on every call |
 
 A user or generation that the snapshot does not know yet is looked up in the database. A refused hop is also written to the database as before.
+
+## One number: 4 seconds
+
+A right that was taken away is gone on every server after 4 s at most, also on a server that hears no notice or has lost the database. This holds for everything a server keeps to decide about a right.
+
+Everything hangs on one proof, which the lease below renews every 500 ms: "the state of rights has revision N", trusted for 3 s. The fourth second is for one question to the database.
+
+| What is kept | When it counts | Without a proof |
+| --- | --- | --- |
+| Entry to an app, calls between apps | The proof shows the revision of the snapshot | Asks the database |
+| Deny rules, network zones, refused networks, servers people entered in apps, public addresses of apps | The proof shows the revision they were read with, noted in the same statement or before it | Asks the database |
+| A sign-in with a password or an app password | Only the slow check of the password is kept. Each use asks the database whether account, password and second factor still stand | Asks the database |
+| A connection of a permanent part | Asked again as soon as the revision changes | Asks the database after 3 s, closes at 4 s |
+| A live room | Asked again every second and 0.1 s after a notice | Closes 4 s after the last answer |
+
+- An old proof does not end anything. The server asks the database once more and repeats that every 250 ms. Only when no answer has come 3.75 s after the last good one, or the right is gone, the connection closes. The last quarter of the second is for the closing itself. A database that stands still for two seconds throws nobody out.
+- A new password, a removed app password, a blocked account, a role taken over from the sign-in provider and a refused network raise the revision like every other right.
+- Two things are not covered. A request that has begun runs to its end, a large download too. The stream that tells an open page "there is something new" ends at once with a notice, without one after 5 minutes at the latest. It carries no content, and what the page then loads is checked like every request.
+- Live rooms are asked about on a schedule and do not wait for a revision, because what opens a file room changes with every share, move and group, and also by the clock: a share can expire. One row that every moved file writes to would make all moves wait for each other.
+- One server asks about all its rooms at once, in one read-only transaction that sees one state: **17 statements at most, for 3 rooms as for 8,000**. All its connections cost **6 statements at most**: the permanent parts, three for networks and rules of apps, the app passwords of everybody connected (17 ms for 8,000 connections at load average 25), the servers apps may reach. The revision is read before the question, so a change in between leads to the next question.
+
+Measured on 2026-12-25 on a shared Mac, load average 11 to 20, unoptimised build, PostgreSQL on the same machine. Each room has another person, a third each are shared things, guarded things and files in a folder shared with a group. Medians of 20.
+
+| Rooms on one server | Statements | Time |
+| --- | --- | --- |
+| 1 | 14 | 2 ms |
+| 3 | 17 | 6 ms |
+| 100 | 17 | 18 ms |
+| 1,000 | 17 | 89 ms |
+| 8,000 | 17 | 575 ms, slowest 694 ms |
+
+The time grows evenly with the rooms. The question must be answered within 3.75 s of the last one, otherwise all rooms close, so a server with several times as many rooms needs a second server beside it. That limit was not measured.
+
+A kept sign-in costs one statement with an app password (0.6 ms) and two with the password of the account (2 ms), measured at load average 28. Before, it cost none and could be 30 s old.
 
 Deny rules are read from `iam_rules` through `crates/core/src/iam/plugin`, which the capabilities call for every right on a resource. Deny rules, group membership, resource shares and declared kinds are not in the snapshot, so it cannot keep them alive after a revocation. Whoever moves one of them into it has to add its table to the revision triggers first (`iam_rules`, `group_members`, the resource tables; accounts and artifacts are covered) and a test that revokes it.
 

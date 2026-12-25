@@ -23,7 +23,6 @@ pub mod jobs;
 pub mod locks;
 pub mod net;
 pub mod news;
-mod node_events;
 pub mod notifications;
 pub mod outgoing;
 mod passwords;
@@ -62,9 +61,7 @@ pub use connection_room::most_connections;
 pub use error::{Error, Result};
 pub use server_login::ServerLogin;
 
-pub use events::{
-    CHANNEL_ACCESS_CHANGED, CHANNEL_PLUGINS_CHANGED, CHANNEL_SUITE_EVENTS, EventBus, EventEnvelope,
-};
+pub use events::{CHANNEL_PLUGINS_CHANGED, CHANNEL_SUITE_EVENTS, EventBus, EventEnvelope};
 
 use properties::Properties;
 
@@ -166,7 +163,6 @@ impl Cloud {
         cloud.owner = owner;
         cloud.server_login = login;
         security_overview::load_password_policy(&cloud.settings).await?;
-        cloud.access.spawn_invalidation_listener();
         Ok(cloud)
     }
 
@@ -194,24 +190,21 @@ impl Cloud {
         event_bus_url: Option<&str>,
     ) -> Result<Self> {
         let blobs = open_blobs(data, db.clone(), remote_blobs)?;
-        let events = EventBus::from_url(db.clone(), event_bus_url)?;
+        let notices = EventBus::postgres(db.clone());
+        let events = EventBus::from_url(&notices, event_bus_url)?;
         let settings = Settings::new(db.clone());
-        let iam = Iam::new(db.clone(), Audit::new(db.clone(), settings.clone()));
+        let proof = plugins::Proof::default();
+        let audit = Audit::new(db.clone(), settings.clone());
+        let iam = Iam::new(db.clone(), audit, proof.clone());
         let files = Files::new(db.clone(), Arc::clone(&blobs), iam.clone());
         let users = Users::new(db.clone(), files.gate().clone());
-        node_events::listen(
-            db.clone(),
-            node_events::Kept {
-                users: users.clone(),
-                iam: iam.clone(),
-            },
-        );
         let identity = Identity::new(db.clone(), settings.clone(), users.clone());
         let notifications = notifications::Notifications::new(db.clone());
         build_cloud(
             CoreBase {
                 db,
                 blobs,
+                notices,
                 events,
                 settings,
                 iam,
@@ -219,6 +212,7 @@ impl Cloud {
                 users,
                 identity,
                 notifications,
+                proof,
             },
             data,
         )
@@ -241,6 +235,7 @@ fn pool(max_connections: u32) -> PgPoolOptions {
 struct CoreBase {
     db: PgPool,
     blobs: Arc<Blobs>,
+    notices: EventBus,
     events: EventBus,
     settings: Settings,
     iam: Iam,
@@ -248,12 +243,14 @@ struct CoreBase {
     users: Users,
     identity: Identity,
     notifications: notifications::Notifications,
+    proof: plugins::Proof,
 }
 
 fn build_cloud(base: CoreBase, data: &Path) -> Result<Cloud> {
     let CoreBase {
         db,
         blobs,
+        notices,
         events,
         settings,
         iam,
@@ -261,23 +258,24 @@ fn build_cloud(base: CoreBase, data: &Path) -> Result<Cloud> {
         users,
         identity,
         notifications,
+        proof,
     } = base;
     let audit = identity.audit.clone();
     Ok(Cloud {
-        access: access::Access::new(db.clone(), events.clone()),
+        access: access::Access::new(db.clone(), proof.clone()),
         agents: Agents::new(db.clone(), files.clone()),
         backups: Backups::new(db.clone(), Arc::clone(&blobs), data.to_path_buf()),
         blobs: Arc::clone(&blobs),
-        news: news::News::new(db.clone()),
-        plugin_changes: capabilities::PluginChanges::new(db.clone()),
-        live_rooms: capabilities::LiveRooms::new(db.clone()),
-        plugins: plugins::Plugins::new(db.clone()),
+        news: news::News::new(notices.clone()),
+        plugin_changes: capabilities::PluginChanges::new(notices.clone()),
+        live_rooms: capabilities::LiveRooms::new(db.clone(), notices),
+        plugins: plugins::Plugins::new(db.clone(), proof),
         events,
         groups: Groups::new(db.clone()),
-        home: home_of(&db, &files, &identity, &users),
+        home: home_of(&db, &files, &identity),
         instance: instance::Instance::new(db.clone(), settings.clone(), iam.clone(), audit.clone()),
         iam: iam.clone(),
-        profiles: profile::Profiles::new(db.clone(), users.clone()),
+        profiles: profile::Profiles::new(db.clone()),
         identity,
         jobs: Jobs::new(db.clone()),
         locks: Locks::new(db.clone()),
@@ -312,11 +310,6 @@ fn open_blobs(
     Ok(Arc::new(store))
 }
 
-fn home_of(db: &PgPool, files: &Files, identity: &Identity, users: &Users) -> home::Home {
-    home::Home::new(
-        db.clone(),
-        files.clone(),
-        identity.notices.clone(),
-        users.clone(),
-    )
+fn home_of(db: &PgPool, files: &Files, identity: &Identity) -> home::Home {
+    home::Home::new(db.clone(), files.clone(), identity.notices.clone())
 }

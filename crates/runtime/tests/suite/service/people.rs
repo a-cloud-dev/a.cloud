@@ -55,7 +55,7 @@ async fn a_withdrawn_person_loses_the_connection_and_others_stay() {
     ben.ask("login ben right").await;
 
     house.host.gone.lock().unwrap().insert(4);
-    house.service.review().await.unwrap();
+    house.review().await;
 
     assert!(anna.is_closed_within(SOON).await);
     assert_eq!(ben.ask("echo here").await, "here");
@@ -69,7 +69,7 @@ async fn who_is_withdrawn_while_signing_in_does_not_come_in() {
     anna.say("login anna right").await;
 
     house.host.gone.lock().unwrap().insert(4);
-    house.service.review().await.unwrap();
+    house.review().await;
     drop(held);
 
     assert!(anna.is_closed_within(SOON).await);
@@ -85,7 +85,7 @@ async fn an_address_that_is_not_allowed_reaches_nothing() {
 
     let mut stranger = super::house::Client::new(stranger);
     assert_eq!(stranger.hear().await, "");
-    house.service.review().await.unwrap();
+    house.review().await;
     assert!(known.is_closed_within(SOON).await);
 }
 

@@ -3,14 +3,12 @@ mod policy;
 mod refused;
 
 use std::collections::BTreeMap;
-use std::sync::{Arc, RwLock};
-use std::time::{Duration, Instant};
+use std::sync::Arc;
 
 use sqlx::{FromRow, PgConnection, PgPool};
 
 use crate::error::{Error, Result};
-use crate::events::{CHANNEL_ACCESS_CHANGED, EventBus};
-use crate::plugins::commit_rights;
+use crate::plugins::{Kept, Proof, commit_rights};
 use crate::secret::unix_now;
 
 pub use model::{
@@ -21,8 +19,6 @@ pub use policy::{
     allowed_search_kinds, app_for_search_kind, decide, parse_cidr, plugin_id_from_path,
     resolve_trust,
 };
-
-const CACHE_TTL: Duration = Duration::from_secs(5);
 
 #[derive(FromRow)]
 struct ZoneRow {
@@ -43,67 +39,32 @@ struct PolicyRow {
     allow_cross_zone_write_only: bool,
 }
 
-struct Cached {
-    at: Instant,
-    snapshot: Arc<ZoneSnapshot>,
-}
-
 #[derive(Clone)]
 pub struct Access {
     db: PgPool,
-    events: EventBus,
-    cache: Arc<RwLock<Option<Cached>>>,
+    kept: Kept<ZoneSnapshot>,
 }
 
 impl Access {
-    pub(crate) fn new(db: PgPool, events: EventBus) -> Self {
+    pub(crate) fn new(db: PgPool, proof: Proof) -> Self {
         Self {
             db,
-            events,
-            cache: Arc::new(RwLock::new(None)),
+            kept: Kept::under(proof),
         }
     }
 
     pub async fn snapshot(&self) -> Result<Arc<ZoneSnapshot>> {
-        if let Ok(guard) = self.cache.read()
-            && let Some(cached) = guard.as_ref()
-            && cached.at.elapsed() < CACHE_TTL
-        {
-            return Ok(Arc::clone(&cached.snapshot));
+        if let Some(kept) = self.kept.current() {
+            return Ok(kept);
         }
+        let proven = self.kept.proven();
         let fresh = Arc::new(self.load_snapshot().await?);
-        if let Ok(mut guard) = self.cache.write() {
-            *guard = Some(Cached {
-                at: Instant::now(),
-                snapshot: Arc::clone(&fresh),
-            });
-        }
+        self.kept.keep(proven, &fresh);
         Ok(fresh)
     }
 
     pub async fn current(&self) -> Result<ZoneSnapshot> {
         self.load_snapshot().await
-    }
-
-    pub fn invalidate(&self) {
-        if let Ok(mut guard) = self.cache.write() {
-            *guard = None;
-        }
-    }
-
-    pub fn spawn_invalidation_listener(&self) {
-        let access = self.clone();
-        let events = self.events.clone();
-        tokio::spawn(async move {
-            let Ok(mut rx) = events.subscribe(CHANNEL_ACCESS_CHANGED).await else {
-                return;
-            };
-            while let Some(event) = rx.recv().await {
-                if event.origin != events.origin() {
-                    access.invalidate();
-                }
-            }
-        });
     }
 
     pub async fn save_zones(&self, zones: &[NetworkZone]) -> Result<Arc<ZoneSnapshot>> {
@@ -130,8 +91,7 @@ impl Access {
             .await?;
         }
         commit_rights(tx).await?;
-        self.invalidate();
-        let _ = self.events.publish(CHANNEL_ACCESS_CHANGED, "zones").await;
+        self.kept.forget();
         self.snapshot().await
     }
 
@@ -157,11 +117,7 @@ impl Access {
             .await?;
         }
         commit_rights(tx).await?;
-        self.invalidate();
-        let _ = self
-            .events
-            .publish(CHANNEL_ACCESS_CHANGED, "policies")
-            .await;
+        self.kept.forget();
         self.snapshot().await
     }
 

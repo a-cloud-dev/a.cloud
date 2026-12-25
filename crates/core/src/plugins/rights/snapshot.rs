@@ -10,10 +10,9 @@ use super::super::components::ComponentHop;
 
 const EDGES: &str = include_str!("../../../sql/plugins/rights/edges.sql");
 
-#[derive(Clone, Copy)]
 pub(super) enum Accounts {
     All,
-    One(Option<i64>),
+    Of(Vec<i64>),
 }
 
 #[derive(Clone, Copy, FromRow)]
@@ -54,13 +53,18 @@ struct AccountRow {
 impl Snapshot {
     pub(super) async fn load(db: &PgPool, accounts: Accounts) -> Result<Self> {
         let mut tx = begin_snapshot(db).await?;
+        let snapshot = Self::read(&mut tx, accounts).await?;
+        tx.commit().await?;
+        Ok(snapshot)
+    }
+
+    pub(super) async fn read(tx: &mut PgConnection, accounts: Accounts) -> Result<Self> {
         let revision = sqlx::query_scalar("SELECT revision FROM plugin_rights_revision")
             .fetch_one(&mut *tx)
             .await?;
-        let scopes = load_scopes(&mut tx).await?;
-        let zones = load_zones(&mut tx).await?;
-        let accounts = load_accounts(&mut tx, accounts).await?;
-        tx.commit().await?;
+        let scopes = load_scopes(tx).await?;
+        let zones = load_zones(tx).await?;
+        let accounts = load_accounts(tx, accounts).await?;
         Ok(Self {
             revision,
             scopes,
@@ -110,14 +114,14 @@ async fn load_scopes(tx: &mut PgConnection) -> Result<HashMap<String, HashMap<i6
 }
 
 async fn load_accounts(tx: &mut PgConnection, wanted: Accounts) -> Result<HashMap<i64, Account>> {
-    let (all, one) = match wanted {
-        Accounts::All => (true, None),
-        Accounts::One(id) => (false, id),
+    let (all, some) = match wanted {
+        Accounts::All => (true, Vec::new()),
+        Accounts::Of(people) => (false, people),
     };
     let rows: Vec<AccountRow> =
-        sqlx::query_as("SELECT id, is_disabled FROM users WHERE $1 OR id = $2")
+        sqlx::query_as("SELECT id, is_disabled FROM users WHERE $1 OR id = ANY($2)")
             .bind(all)
-            .bind(one)
+            .bind(some)
             .fetch_all(tx)
             .await?;
     Ok(rows.into_iter().map(|row| (row.id, row.account)).collect())

@@ -49,6 +49,7 @@ pub(crate) struct SchemaFailure {
 impl Services {
     pub(super) async fn start(cloud: &Cloud, border: Border) -> Result<Self, String> {
         let capabilities = Capabilities::new(cloud.db.clone())
+            .with_proof(cloud.plugins.proof())
             .with_blobs(cloud.blobs.clone())
             .with_vault(Arc::new(AppKeyVault))
             .with_public_url(&laravel::config().app.url)

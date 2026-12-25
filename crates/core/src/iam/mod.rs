@@ -10,13 +10,13 @@ pub(crate) mod plugin;
 mod rules;
 mod store;
 
+use std::sync::Arc;
 use std::sync::atomic::{AtomicU64, Ordering};
-use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
-use std::time::{Duration, Instant};
 
 use sqlx::{PgConnection, PgExecutor, PgPool};
 
 use crate::identity::Audit;
+use crate::plugins::{Kept, Proof};
 use crate::{Error, Result};
 
 pub use choices::Choices;
@@ -25,22 +25,15 @@ pub use evaluate::{Decision, Source, Step, Verdict};
 pub use explain::{Explanation, Holding, Person, WhatCan, WhoCan};
 pub use held::Held;
 pub use lens::FileLens;
+pub(crate) use lens::Lenses;
 pub use model::{Condition, Effect, Kind, Ladder, Principal, Resource, Rule, RuleFields};
 pub use plugin::PluginKind;
-
-const CACHE_TTL: Duration = Duration::from_secs(2);
-
-struct Cache {
-    loaded: Option<Instant>,
-    generation: u64,
-    rules: Arc<Vec<Rule>>,
-}
 
 #[derive(Clone)]
 pub struct Iam {
     pub(crate) db: PgPool,
     audit: Audit,
-    cache: Arc<Mutex<Cache>>,
+    rules: Kept<Vec<Rule>>,
     counters: Arc<Counters>,
 }
 
@@ -61,15 +54,11 @@ impl Counters {
 }
 
 impl Iam {
-    pub(crate) fn new(db: PgPool, audit: Audit) -> Self {
+    pub(crate) fn new(db: PgPool, audit: Audit, proof: Proof) -> Self {
         Self {
             db,
             audit,
-            cache: Arc::new(Mutex::new(Cache {
-                loaded: None,
-                generation: 0,
-                rules: Arc::new(Vec::new()),
-            })),
+            rules: Kept::under(proof),
             counters: Arc::default(),
         }
     }
@@ -89,37 +78,14 @@ impl Iam {
     }
 
     pub(crate) async fn rules_snapshot(&self, db: impl PgExecutor<'_>) -> Result<Arc<Vec<Rule>>> {
-        if let Some(rules) = self.fresh() {
+        if let Some(rules) = self.rules.current() {
             return Ok(rules);
         }
         self.counters.lookup();
-        let generation = self.kept().generation;
-        let rules = Arc::new(store::read_rules(db).await?);
-        let mut cache = self.kept();
-        if cache.generation == generation {
-            cache.rules = Arc::clone(&rules);
-            cache.loaded = Some(Instant::now());
-        }
-        drop(cache);
+        let (revision, rules) = store::read_rules(db).await?;
+        let rules = Arc::new(rules);
+        self.rules.keep(Some(revision), &rules);
         Ok(rules)
-    }
-
-    fn kept(&self) -> MutexGuard<'_, Cache> {
-        self.cache.lock().unwrap_or_else(PoisonError::into_inner)
-    }
-
-    fn fresh(&self) -> Option<Arc<Vec<Rule>>> {
-        let cache = self.kept();
-        cache
-            .loaded
-            .filter(|at| at.elapsed() < CACHE_TTL)
-            .map(|_| Arc::clone(&cache.rules))
-    }
-
-    pub(crate) fn invalidate(&self) {
-        let mut cache = self.kept();
-        cache.loaded = None;
-        cache.generation += 1;
     }
 
     pub async fn decide(&self, user: i64, action: &str, resource: Resource) -> Result<Decision> {

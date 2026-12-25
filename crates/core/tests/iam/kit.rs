@@ -1,5 +1,9 @@
+use std::time::Duration;
+
+use acloud_core::Cloud;
 use acloud_core::files::Permissions;
 use acloud_core::iam::{Kind as IamKind, Resource};
+use acloud_core::plugins::Rights;
 
 pub use crate::common::*;
 
@@ -41,4 +45,18 @@ pub async fn rights(w: &World, user: i64, note: Resource) -> [bool; 3] {
         [Permissions::READ, Permissions::UPDATE, Permissions::SHARE]
             .map(|right| entry.permissions.allows(right))
     })
+}
+
+pub async fn proven(cloud: &Cloud) -> Rights {
+    let rights = cloud.plugins.rights();
+    let patience = Duration::from_secs(20);
+    let leased = async {
+        while rights.leased_revision().is_none() {
+            tokio::time::sleep(Duration::from_millis(5)).await;
+        }
+    };
+    tokio::time::timeout(patience, leased)
+        .await
+        .expect("a proof");
+    rights
 }

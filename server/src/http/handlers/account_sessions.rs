@@ -105,7 +105,6 @@ pub async fn destroy_apps(
         .sessions
         .end_all_apps(account.user.id)
         .await?;
-    cloud.tokens.forget_all();
 
     Ok(Redirect::back())
 }

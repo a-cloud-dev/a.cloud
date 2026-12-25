@@ -16,7 +16,6 @@ mod news;
 mod notices;
 mod outgoing;
 mod reservations;
-mod rights_changes;
 mod secret_admin;
 mod secrets;
 mod server_admin;
@@ -30,8 +29,9 @@ mod uploads;
 mod work;
 
 pub use authorization::{
-    Accessible, AccessiblePage, Grantee, MAX_PAGE, MAX_PEOPLE, Member, PeopleAsked, PeoplePage,
-    PersonActions, Resource, ResourceShare, RoomGuard, RoomRight, RoomRights, Watcher,
+    Accessible, AccessiblePage, Grantee, HeldRoom, MAX_PAGE, MAX_PEOPLE, Member, PeopleAsked,
+    PeoplePage, PersonActions, Resource, ResourceShare, RoomGuard, RoomRight, RoomRights,
+    RoomStanding, Watcher,
 };
 pub use blobs::{CallBlobs, PluginBlob};
 pub use channel::{
@@ -57,7 +57,6 @@ pub use notices::Notice;
 pub use outgoing::{
     MailAddressee, MailAttachment, MailDraft, MailIdentity, SendRequest, Submitted,
 };
-pub use rights_changes::RightsChanges;
 pub use secret_admin::NewSecret;
 pub use secrets::Secret;
 pub use servers::ApprovedServer;
@@ -68,6 +67,8 @@ pub use uploads::{PluginFile, Uploader};
 pub use work::{Claim, Delivery, NewJob, Work};
 
 use sqlx::PgPool;
+
+use crate::plugins::Proof;
 
 #[derive(Debug, Clone, PartialEq, Eq, thiserror::Error)]
 pub enum CapabilityError {
@@ -139,6 +140,7 @@ pub struct Capabilities {
     files: Option<crate::files::Files>,
     painter: Option<std::sync::Arc<dyn crate::files::PreviewPainter>>,
     public_url: std::sync::Arc<str>,
+    proof: Proof,
 }
 
 impl Capabilities {
@@ -151,7 +153,16 @@ impl Capabilities {
             files: None,
             painter: None,
             public_url: "".into(),
+            proof: Proof::default(),
         }
+    }
+
+    pub fn with_proof(self, proof: Proof) -> Self {
+        Self { proof, ..self }
+    }
+
+    pub const fn proof(&self) -> &Proof {
+        &self.proof
     }
 
     pub fn with_public_url(self, url: &str) -> Self {

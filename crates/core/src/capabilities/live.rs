@@ -4,7 +4,6 @@ use std::time::{SystemTime, UNIX_EPOCH};
 
 use serde::{Deserialize, Serialize};
 use serde_json::json;
-use sqlx::PgPool;
 use tokio::sync::{OnceCell, broadcast};
 
 use super::CapabilityResult;
@@ -56,9 +55,9 @@ pub fn now_millis() -> i64 {
 }
 
 impl PluginChanges {
-    pub(crate) fn new(db: PgPool) -> Self {
+    pub(crate) fn new(events: EventBus) -> Self {
         Self {
-            events: EventBus::postgres(db),
+            events,
             feed: Arc::new(OnceCell::new()),
         }
     }

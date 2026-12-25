@@ -18,7 +18,7 @@ async fn work_without_a_visitor_hears_what_it_listens_to_and_is_no_connection() 
 
     assert_eq!(client.hear().await, "work told letter");
     assert_eq!(house.service.load().connections, 1);
-    house.service.review().await.unwrap();
+    house.review().await;
     house.service.tell("outbox", "another");
     assert_eq!(client.hear().await, "work told another");
 }

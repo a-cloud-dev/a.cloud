@@ -4,10 +4,9 @@ mod model;
 mod rights;
 mod store;
 pub use artwork::{INSTALLED_ARTWORK, release_day};
-use std::sync::{Arc, Mutex};
-
 use sqlx::PgPool;
 
+pub(crate) use components::page_versions;
 pub use components::{
     Activation, AllowedOutgoing, ArtifactRef, AssetVariant, BoundEdge, CapabilitySentence,
     ComponentArtifact, ComponentBlob, ComponentCandidate, ComponentEdge, ComponentError,
@@ -22,20 +21,30 @@ pub use components::{
     is_port_capability, platform_event_sentence, port_capability, resolve_components,
 };
 pub use model::{InstalledPlugin, PluginArtwork, PluginRegistry, is_registry_key};
-pub use rights::{Actor, PROVIDER_OFF, Raise, Rights, Settlement, Verdict, Who, noting_rights};
-pub(crate) use rights::{CHANNEL_RIGHTS, commit_rights};
+pub use rights::{
+    Actor, PROVIDER_OFF, Proof, Raise, Rights, Settlement, Standing, Verdict, WITHDRAWN_WITHIN,
+    Who, noting_rights,
+};
+pub(crate) use rights::{Entries, Kept, commit_rights};
 
 #[derive(Clone)]
 pub struct Plugins {
     pub(crate) db: PgPool,
-    served: Arc<Mutex<Option<components::Loaded>>>,
+    proof: Proof,
+    served: Kept<components::Loaded>,
 }
 
 impl Plugins {
-    pub(crate) fn new(db: PgPool) -> Self {
+    pub(crate) fn new(db: PgPool, proof: Proof) -> Self {
         Self {
             db,
-            served: Arc::default(),
+            served: Kept::under(proof.clone()),
+            proof,
         }
+    }
+
+    #[must_use]
+    pub fn proof(&self) -> Proof {
+        self.proof.clone()
     }
 }

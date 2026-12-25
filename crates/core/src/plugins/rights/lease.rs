@@ -1,5 +1,4 @@
 use std::sync::Arc;
-use std::time::{Instant, SystemTime};
 
 use arc_swap::ArcSwapOption;
 use sqlx::PgPool;
@@ -9,8 +8,9 @@ use crate::error::Result;
 use crate::events::NodeListener;
 use crate::transactions::begin;
 
+use super::proof::{Proof, Proven, WITHDRAWN_WITHIN};
 use super::snapshot::{Accounts, Snapshot};
-use super::{CHANNEL_RIGHTS, HEARTBEAT, LEASE, LEAVE, TRUSTED};
+use super::{CHANNEL_RIGHTS, HEARTBEAT, LEAVE};
 
 const ANNOUNCE: &str = "WITH current AS (
         SELECT revision FROM plugin_rights_revision FOR SHARE
@@ -22,18 +22,7 @@ const ANNOUNCE: &str = "WITH current AS (
 
 pub(super) struct Held {
     pub(super) snapshot: Arc<Snapshot>,
-    since: Instant,
-    since_wall: SystemTime,
-}
-
-impl Held {
-    pub(super) fn is_current(&self) -> bool {
-        self.since.elapsed() < TRUSTED
-            && self
-                .since_wall
-                .elapsed()
-                .is_ok_and(|passed| passed < TRUSTED)
-    }
+    pub(super) proven: Proven,
 }
 
 fn report(lost: Result<()>) {
@@ -47,22 +36,29 @@ pub(super) struct Keeper {
     pub(super) db: PgPool,
     pub(super) node: String,
     pub(super) held: Arc<ArcSwapOption<Held>>,
+    pub(super) proof: Proof,
 }
 
 impl Keeper {
+    fn hold(&self, next: Option<Arc<Held>>) {
+        let proven = next.as_ref().map(|held| held.proven);
+        self.held.store(next);
+        self.proof.show(proven);
+    }
+
     pub(super) async fn run(self, stop: oneshot::Receiver<()>) {
         tokio::select! {
             _ = stop => {}
             () = self.keep_following() => {}
         }
-        self.held.store(None);
+        self.hold(None);
         self.leave_in_time().await;
     }
 
     async fn keep_following(&self) {
         loop {
             let lost = self.follow().await;
-            self.held.store(None);
+            self.hold(None);
             report(lost);
             tokio::time::sleep(HEARTBEAT).await;
         }
@@ -96,20 +92,20 @@ impl Keeper {
     }
 
     async fn renew_in_time(&self) {
-        let outcome = tokio::time::timeout(LEASE, self.renew()).await;
+        let outcome = tokio::time::timeout(WITHDRAWN_WITHIN, self.renew()).await;
         let error = match outcome {
             Ok(Ok(())) => return,
             Ok(Err(error)) => error.to_string(),
             Err(elapsed) => elapsed.to_string(),
         };
-        self.held.store(None);
+        self.hold(None);
         tracing::warn!(%error, "cannot renew the lease on the plugin rights");
     }
 
     async fn renew(&self) -> Result<()> {
         let held = self.held.load_full();
         let installed = held.as_ref().map(|held| held.snapshot.revision);
-        let (since, since_wall) = (Instant::now(), SystemTime::now());
+        let proven = Proven::asked_now();
         let current = self.announce(installed.unwrap_or(0)).await?;
         let snapshot = match held {
             Some(held) if held.snapshot.revision == current => held.snapshot.clone(),
@@ -118,11 +114,10 @@ impl Keeper {
         let revision = snapshot.revision;
         let next = Some(Arc::new(Held {
             snapshot,
-            since,
-            since_wall,
+            proven: proven(revision),
         }));
         if installed == Some(revision) {
-            self.held.store(next);
+            self.hold(next);
             return Ok(());
         }
         self.confirm(revision, next).await
@@ -137,7 +132,7 @@ impl Keeper {
             .await?
             .rows_affected();
         if confirmed == 1 {
-            self.held.store(next);
+            self.hold(next);
         }
         tx.commit().await?;
         Ok(())

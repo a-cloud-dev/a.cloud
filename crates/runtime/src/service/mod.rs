@@ -36,6 +36,7 @@ pub use outward::{
     Exchange, Failure, Finding, KeyRecord, LookupKind, Records, Route, Target, Trust,
 };
 use part::{Part, Rooms};
+pub use room::Audience;
 pub(crate) use room::Room;
 pub use share::Pace;
 use share::Share;
@@ -240,11 +241,8 @@ impl Service {
         }
     }
 
-    pub async fn review(&self) -> std::result::Result<(), String> {
-        for room in self.rooms() {
-            room.review().await?;
-        }
-        Ok(())
+    pub fn audiences(&self) -> Vec<Audience> {
+        self.rooms().iter().map(Room::audience).collect()
     }
 
     pub(crate) async fn replace(&self, loaded: Arc<Loaded>, next: Replacement) -> Result<()> {

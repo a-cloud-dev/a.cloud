@@ -1,7 +1,7 @@
-use std::collections::BTreeMap;
+use std::collections::{BTreeMap, HashMap};
 
 use serde::Deserialize;
-use sqlx::PgPool;
+use sqlx::{PgConnection, PgPool};
 
 use super::super::Iam;
 use crate::Result;
@@ -44,8 +44,11 @@ const ACTIVE: &str = "SELECT m.plugin_id, a.manifest_json -> 'resources'
     JOIN plugin_component_artifacts a ON a.plugin_id = m.plugin_id AND a.digest = m.digest
     ORDER BY m.plugin_id";
 
-const ARTIFACT: &str = "SELECT plugin_id, manifest_json -> 'resources'
-    FROM plugin_component_artifacts WHERE plugin_id = $1 AND digest = $2";
+const ARTIFACTS: &str = "SELECT a.plugin_id, a.digest, a.manifest_json -> 'resources'
+    FROM unnest($1::text[], $2::text[]) AS asked (plugin_id, digest)
+    JOIN plugin_component_artifacts a USING (plugin_id, digest)";
+
+pub(crate) type KindsOf = HashMap<(String, String), Vec<PluginKind>>;
 
 fn declarations(plugin: &str, declared: Option<serde_json::Value>) -> Vec<Declaration> {
     let Some(value) = declared else {
@@ -75,12 +78,29 @@ pub(crate) async fn declared_kinds(
     plugin: &str,
     digest: &str,
 ) -> std::result::Result<Vec<PluginKind>, sqlx::Error> {
-    let found: Option<(String, Option<serde_json::Value>)> = sqlx::query_as(ARTIFACT)
-        .bind(plugin)
-        .bind(digest)
-        .fetch_optional(db)
+    let mut found = kinds_of(&mut *db.acquire().await?, &[(plugin, digest)]).await?;
+    Ok(found
+        .remove(&(plugin.to_owned(), digest.to_owned()))
+        .unwrap_or_default())
+}
+
+pub(crate) async fn kinds_of(
+    conn: &mut PgConnection,
+    asked: &[(&str, &str)],
+) -> std::result::Result<KindsOf, sqlx::Error> {
+    let (plugins, digests): (Vec<&str>, Vec<&str>) = asked.iter().copied().unzip();
+    let rows: Vec<(String, String, Option<serde_json::Value>)> = sqlx::query_as(ARTIFACTS)
+        .bind(plugins)
+        .bind(digests)
+        .fetch_all(conn)
         .await?;
-    Ok(found.map_or_else(Vec::new, |(plugin, declared)| kinds(&plugin, declared)))
+    Ok(rows
+        .into_iter()
+        .map(|(plugin, digest, declared)| {
+            let found = kinds(&plugin, declared);
+            ((plugin, digest), found)
+        })
+        .collect())
 }
 
 pub(crate) async fn active_kinds(db: &PgPool) -> std::result::Result<Vec<PluginKind>, sqlx::Error> {

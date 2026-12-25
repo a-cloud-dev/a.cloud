@@ -109,14 +109,14 @@ fn application(url: String, data: &Path, extra: &[(&str, &str)]) -> Application 
 
 async fn open_cloud(container: Container, url: String) -> laravel::Result<Cloud> {
     let config = container.config().section::<app::config::CloudConfig>();
-    let cloud = app::services::open(acloud_core::CloudConfig {
+    let cluster = container.config().section::<app::config::ClusterConfig>();
+    let core = acloud_core::CloudConfig {
         database_url: url,
         data: config.data_dir.clone(),
         max_connections: config.db_max_connections,
         app_key: "a key only of the tests".to_owned(),
-    })
-    .await?;
-    Ok(cloud)
+    };
+    app::services::open_with(core, None, cluster.event_bus_url.clone()).await
 }
 
 impl World {

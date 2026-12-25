@@ -1,3 +1,5 @@
+use sqlx::{FromRow as _, Row as _};
+
 use super::Iam;
 use super::model::{Condition, Effect, Kind, Principal, Resource, Rule, RuleFields};
 use crate::plugins::commit_rights;
@@ -86,17 +88,27 @@ fn condition_parts(condition: &Condition) -> (&'static str, Option<&str>) {
     }
 }
 
-pub(crate) async fn read_rules<'e>(db: impl sqlx::PgExecutor<'e>) -> Result<Vec<Rule>> {
-    let rows: Vec<RuleRow> =
-        sqlx::query_as(&format!("SELECT {COLUMNS} FROM iam_rules ORDER BY id"))
-            .fetch_all(db)
-            .await?;
-    rows.into_iter().map(RuleRow::into_rule).collect()
+const RULES_OF_ONE_STATE: &str = "SELECT s.revision, r.id IS NOT NULL AS is_rule, r.*
+    FROM plugin_rights_revision s LEFT JOIN iam_rules r ON true ORDER BY r.id";
+
+pub(crate) async fn read_rules<'e>(db: impl sqlx::PgExecutor<'e>) -> Result<(i64, Vec<Rule>)> {
+    let rows = sqlx::query(RULES_OF_ONE_STATE).fetch_all(db).await?;
+    let revision = rows
+        .first()
+        .ok_or(Error::NotFound)?
+        .try_get::<i64, _>("revision")?;
+    let mut rules = Vec::with_capacity(rows.len());
+    for row in &rows {
+        if row.try_get::<bool, _>("is_rule")? {
+            rules.push(RuleRow::from_row(row)?.into_rule()?);
+        }
+    }
+    Ok((revision, rules))
 }
 
 impl Iam {
     pub(crate) async fn load_rules(&self) -> Result<Vec<Rule>> {
-        read_rules(&self.db).await
+        Ok(read_rules(&self.db).await?.1)
     }
 
     pub(crate) async fn insert_rule(&self, actor: i64, fields: &RuleFields) -> Result<Rule> {

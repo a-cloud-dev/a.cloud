@@ -1,3 +1,7 @@
+use std::collections::BTreeSet;
+
+use sqlx::PgConnection;
+
 use super::declared::Declared;
 use super::people::PersonActions;
 use super::visible::Audience;
@@ -7,7 +11,7 @@ use crate::capabilities::live::LiveSubject;
 use crate::capabilities::{Capabilities, CapabilityError, CapabilityResult, Invocation};
 use crate::iam::plugin::{Granted, Key, PluginRules};
 
-const PEOPLE: &str = "SELECT u.id AS person,
+const PEOPLE: &str = "SELECT a.place, u.id AS person,
     ARRAY(SELECT group_id FROM group_members WHERE user_id = u.id) AS groups,
     r.number, coalesce(r.owner_id = u.id, false) AS is_owner,
     ARRAY(SELECT DISTINCT unnest(s.actions) FROM plugin_resource_shares s
@@ -16,9 +20,38 @@ const PEOPLE: &str = "SELECT u.id AS person,
             AND (s.everyone OR s.user_id = u.id
                  OR s.group_id IN (SELECT group_id FROM group_members WHERE user_id = u.id))
     ) AS actions
-FROM plugin_resources r JOIN users u ON u.id = ANY($5) AND NOT u.is_disabled
-WHERE r.tenant = $1 AND r.plugin_id = $2 AND r.kind = $3 AND r.resource_id = $4
+FROM unnest($1::text[], $2::text[], $3::text[], $4::text[], $5::bigint[])
+    WITH ORDINALITY AS a (tenant, plugin_id, kind, resource_id, person, place)
+JOIN plugin_resources r USING (tenant, plugin_id, kind, resource_id)
+JOIN users u ON u.id = a.person AND NOT u.is_disabled
 ORDER BY u.id";
+
+#[derive(Debug, Clone, PartialEq, Eq, Hash)]
+pub(super) struct Claim<'a> {
+    pub(super) tenant: &'a str,
+    pub(super) plugin: &'a str,
+    pub(super) kind: &'a str,
+    pub(super) id: &'a str,
+    pub(super) person: i64,
+}
+
+pub(super) async fn people_claiming(
+    conn: &mut PgConnection,
+    claims: &[Claim<'_>],
+) -> Result<Vec<Person>, sqlx::Error> {
+    if claims.is_empty() {
+        return Ok(Vec::new());
+    }
+    let column = |of: fn(&Claim<'_>) -> String| claims.iter().map(of).collect::<Vec<_>>();
+    sqlx::query_as(PEOPLE)
+        .bind(column(|claim| claim.tenant.to_owned()))
+        .bind(column(|claim| claim.plugin.to_owned()))
+        .bind(column(|claim| claim.kind.to_owned()))
+        .bind(column(|claim| claim.id.to_owned()))
+        .bind(claims.iter().map(|claim| claim.person).collect::<Vec<_>>())
+        .fetch_all(conn)
+        .await
+}
 
 pub(super) const REGISTERED: &str = "SELECT EXISTS (SELECT 1 FROM plugin_resources
     WHERE tenant = $1 AND plugin_id = $2 AND kind = $3 AND resource_id = $4)";
@@ -32,6 +65,7 @@ pub struct Watcher<'a> {
 
 #[derive(sqlx::FromRow)]
 pub(super) struct Person {
+    pub(super) place: i64,
     person: i64,
     groups: Vec<i64>,
     #[sqlx(flatten)]
@@ -159,15 +193,17 @@ impl Capabilities {
         asked: &[i64],
         caller: Option<i64>,
     ) -> Result<Vec<Person>, sqlx::Error> {
-        let mut wanted = asked.to_vec();
-        wanted.extend(caller);
-        sqlx::query_as(PEOPLE)
-            .bind(tenant)
-            .bind(&resource.owner)
-            .bind(&resource.kind)
-            .bind(&resource.id)
-            .bind(wanted)
-            .fetch_all(&self.db)
-            .await
+        let wanted: BTreeSet<i64> = asked.iter().copied().chain(caller).collect();
+        let claims: Vec<Claim<'_>> = wanted
+            .into_iter()
+            .map(|person| Claim {
+                tenant,
+                plugin: &resource.owner,
+                kind: &resource.kind,
+                id: &resource.id,
+                person,
+            })
+            .collect();
+        people_claiming(&mut *self.db.acquire().await?, &claims).await
     }
 }

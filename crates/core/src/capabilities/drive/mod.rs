@@ -1,10 +1,13 @@
 mod access;
 mod changes;
 mod consent;
+mod covering;
 mod openers;
 mod preview;
 mod watch;
 mod write;
+
+pub(super) use covering::{Asked, Cover, covers};
 
 use super::{CallBlobs, Capabilities, CapabilityError, CapabilityResult, Invocation, PluginBlob};
 use crate::files::{Entry, Files};

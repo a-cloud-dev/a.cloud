@@ -10,7 +10,6 @@ use sqlx::PgPool;
 use crate::files::{Entry, Files};
 use crate::identity::Notices;
 use crate::secret::unix_now;
-use crate::users::Users;
 
 pub use waiting::Waiting;
 
@@ -41,7 +40,6 @@ pub struct Home {
     db: PgPool,
     files: Files,
     notices: Notices,
-    users: Users,
     patience: Duration,
 }
 
@@ -60,12 +58,11 @@ async fn within<T>(patience: Duration, part: impl Future<Output = crate::Result<
 }
 
 impl Home {
-    pub(crate) const fn new(db: PgPool, files: Files, notices: Notices, users: Users) -> Self {
+    pub(crate) const fn new(db: PgPool, files: Files, notices: Notices) -> Self {
         Self {
             db,
             files,
             notices,
-            users,
             patience: PART_TIMEOUT,
         }
     }
@@ -119,8 +116,6 @@ impl Home {
             .bind(page)
             .execute(&self.db)
             .await?;
-        self.users.invalidate();
-
         Ok(())
     }
 }

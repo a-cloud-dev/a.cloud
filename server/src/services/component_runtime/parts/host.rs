@@ -4,7 +4,7 @@ use std::slice;
 use std::sync::{Arc, Weak};
 use std::time::Duration;
 
-use acloud_core::access::{TargetKind, TrustContext, ZoneSnapshot, decide, resolve_trust};
+use acloud_core::access::ZoneSnapshot;
 use acloud_core::identity::{NewAuditEvent, Outcome};
 use acloud_core::plugins::{AllowedOutgoing, DEFAULT_COMPONENT_SCOPE};
 use acloud_core::users::User;
@@ -19,6 +19,7 @@ use async_trait::async_trait;
 use laravel::Application;
 use tokio_util::sync::CancellationToken;
 
+use super::welcome::{Networks, Welcome};
 use crate::services::component_runtime::engine::{Engine, limits};
 
 const RUN: &str = "run";
@@ -80,26 +81,18 @@ fn answer(results: &[Val]) -> Result<Vec<u8>, String> {
 }
 
 impl PartHost {
-    fn trust(&self, zones: &ZoneSnapshot, address: IpAddr) -> TrustContext {
-        resolve_trust(zones, self.fixed_zone.as_deref(), None, Some(address))
-    }
-
-    fn is_reachable_from(&self, zones: &ZoneSnapshot, address: IpAddr) -> bool {
-        let trust = self.trust(zones, address);
-        [TargetKind::App, TargetKind::Plugin]
-            .into_iter()
-            .all(|kind| {
-                decide(zones, &trust, kind, &self.plugin)
-                    .restriction()
-                    .is_none()
-            })
+    fn networks(&self) -> Networks {
+        Networks {
+            zones: self.zones.load_full(),
+            fixed_zone: self.fixed_zone.clone(),
+        }
     }
 
     fn caller(&self, by: Option<&Guest>) -> Caller {
         let person = by.and_then(|guest| Some((guest.address, guest.person.as_ref()?)));
         let (zone, identity) = match person {
             Some((address, person)) => (
-                self.trust(&self.zones.load(), address).zone_id,
+                self.networks().trust(address).zone_id,
                 Identity::User(person.id.clone()),
             ),
             None => (
@@ -127,9 +120,10 @@ impl PartHost {
 
     async fn outgoing(&self) -> Result<AllowedOutgoing, Error> {
         let plugins = &self.cloud.plugins;
-        plugins
-            .allowed_outgoing(DEFAULT_COMPONENT_SCOPE, &self.plugin)
-            .await
+        let mut found = plugins
+            .allowed_outgoing(DEFAULT_COMPONENT_SCOPE, &[&self.plugin])
+            .await?;
+        Ok(found.remove(&self.plugin).unwrap_or_default())
     }
 
     fn outward(&self) -> Result<&Outward, Failure> {
@@ -246,35 +240,16 @@ impl ServiceHost for PartHost {
     }
 
     async fn unwelcome(&self, guests: &[Guest]) -> Result<Vec<u64>, String> {
-        let zones = self.zones.load_full();
-        let proofs: Vec<i64> = guests
+        let known: Vec<_> = guests
             .iter()
-            .filter_map(|guest| guest.person.as_ref().map(|person| person.proof))
+            .map(|guest| (self.plugin.as_str(), guest))
             .collect();
-        let withdrawn = if proofs.is_empty() {
-            Vec::new()
-        } else {
-            let tokens = &self.cloud.tokens;
-            let found = tokens.withdrawn_app_tokens(&proofs).await;
-            found.map_err(|error| error.to_string())?
-        };
-        let outgoing = if guests.iter().any(|guest| guest.target.is_some()) {
-            self.outgoing().await.map_err(|error| error.to_string())?
-        } else {
-            AllowedOutgoing::default()
-        };
-        let is_unwelcome = |guest: &&Guest| {
-            if let Some(target) = &guest.target {
-                return zones.is_refused(guest.address)
-                    || !outgoing.may_connect(&target.name, &target.host, target.port);
-            }
-            let person = guest.person.as_ref();
-            person.is_some_and(|person| withdrawn.contains(&person.proof))
-                || !self.is_reachable_from(&zones, guest.address)
-        };
+        let welcome = Welcome::ask(&self.cloud, self.networks(), &known)
+            .await
+            .map_err(|error| error.to_string())?;
         Ok(guests
             .iter()
-            .filter(is_unwelcome)
+            .filter(|guest| welcome.refuses(&self.plugin, guest))
             .map(|guest| guest.connection)
             .collect())
     }

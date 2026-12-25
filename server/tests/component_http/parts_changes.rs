@@ -157,8 +157,7 @@ async fn a_node_that_loses_the_database_closes_everything() {
 
     second.resolve::<Cloud>().await.db.close().await;
 
-    let patience = WITHDRAWN + Duration::from_secs(3);
-    assert!(other.is_closed_within(patience).await);
+    assert!(other.is_closed_within(WITHDRAWN).await);
     assert!(site.is_shut(SECOND).await);
     assert_eq!(one.ask("echo on").await, "on");
 }

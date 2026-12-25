@@ -16,7 +16,7 @@ impl Iam {
         self.require(actor, MANAGE, Resource::SYSTEM).await?;
         let fields = self.validate(fields).await?;
         let rule = self.insert_rule(actor, &fields).await?;
-        self.invalidate();
+        self.rules.forget();
         self.record_rule(actor, "iam.rule.create", &rule).await;
         Ok(rule)
     }
@@ -35,7 +35,7 @@ impl Iam {
             let fields = self.validate(fields).await?;
             self.replace_rule(id, &fields).await?
         };
-        self.invalidate();
+        self.rules.forget();
         self.record_rule(actor, "iam.rule.update", &rule).await;
         Ok(rule)
     }
@@ -52,7 +52,7 @@ impl Iam {
             return Err(Error::Forbidden);
         }
         self.remove_rule(id).await?;
-        self.invalidate();
+        self.rules.forget();
         self.record_rule(actor, "iam.rule.delete", &current).await;
         Ok(())
     }

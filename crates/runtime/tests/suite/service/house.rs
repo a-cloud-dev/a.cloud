@@ -200,6 +200,19 @@ pub struct House {
     pub host: Arc<TestHost>,
 }
 
+impl House {
+    pub async fn review(&self) {
+        for audience in self.service.audiences() {
+            let unwelcome = self.host.unwelcome(audience.guests()).await.unwrap();
+            for guest in audience.guests() {
+                if unwelcome.contains(&guest.connection) {
+                    audience.cut(guest);
+                }
+            }
+        }
+    }
+}
+
 fn port(name: &str, is_secure: bool) -> ServicePort {
     ServicePort {
         name: name.to_owned(),
