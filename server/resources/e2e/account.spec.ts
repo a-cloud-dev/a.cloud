@@ -41,8 +41,10 @@ test('password change validates and succeeds', async ({ page, person }) => {
 
 test('theme and language switches persist', async ({ page }) => {
   await page.goto('/account')
+  const saved = page.waitForResponse((response) => response.url().endsWith('/account/theme'))
   await page.getByRole('radio', { name: 'Dark' }).click()
   await expect(page.locator('html')).toHaveAttribute('data-theme', 'dark')
+  await saved
   await page.reload()
   await expect(page.locator('html')).toHaveAttribute('data-theme', 'dark')
   await page.getByRole('button', { name: 'Language' }).first().click()
