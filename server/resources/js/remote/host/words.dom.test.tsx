@@ -1,6 +1,6 @@
 import { act, createElement, Fragment } from 'react'
 import { createRoot } from 'react-dom/client'
-import { afterEach, describe, expect, test, vi } from 'vitest'
+import { afterEach, beforeAll, describe, expect, test, vi } from 'vitest'
 import { DockWindow, Page, RichText, Table, Text, useState } from '@a-cloud/ui'
 import { definePlugin, servePlugin } from '@a-cloud/ui/runtime'
 import { guestMessage } from '@a-cloud/ui/protocol'
@@ -60,6 +60,10 @@ const load: Load = async () => (listener) => {
   return { post: (message) => port1.postMessage(message), destroy: () => port1.close() }
 }
 
+const SLOWEST_LOAD = 120_000
+
+beforeAll(async () => void (await import('./richtext.tsx')), SLOWEST_LOAD)
+
 afterEach(() => {
   stops.splice(0).forEach((stop) => stop())
   sessionFor(newer).destroy()
@@ -93,9 +97,13 @@ async function press(name: string) {
 
 async function comment(words: string, opener = 'Add a comment') {
   await press(opener)
-  const editor = document.querySelector<HTMLElement>('[contenteditable="true"]')
+  const editor = await vi.waitFor(() => {
+    const found = document.querySelector<HTMLElement>('[contenteditable="true"]')
+    if (!found) throw new Error('the editor is not open')
+    return found
+  }, 5000)
   const paste = Object.assign(new Event('paste', { bubbles: true, cancelable: true }), { clipboardData: { getData: (type: string) => (type === 'text/plain' ? words : ''), files: [], items: [], types: ['text/plain'] } })
-  await act(async () => void editor?.dispatchEvent(paste))
+  await act(async () => void editor.dispatchEvent(paste))
   await settle()
 }
 
