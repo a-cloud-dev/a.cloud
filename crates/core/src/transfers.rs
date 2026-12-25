@@ -1,6 +1,9 @@
 use std::collections::HashMap;
 use std::sync::{Arc, Mutex, PoisonError};
 
+use acloud_files::blobs::BlobStream;
+use futures_util::StreamExt;
+
 use crate::{Error, Result};
 
 const PER_ACCOUNT: usize = 32;
@@ -64,6 +67,16 @@ impl Transfers {
             address: address.to_owned(),
         })
     }
+}
+
+pub fn guarded(stream: BlobStream, guard: TransferGuard) -> BlobStream {
+    Box::pin(
+        futures_util::stream::unfold((stream, guard), |(mut stream, guard)| async move {
+            let item = stream.next().await?;
+            Some((item, (stream, guard)))
+        })
+        .fuse(),
+    )
 }
 
 impl Drop for TransferGuard {

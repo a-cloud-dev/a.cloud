@@ -64,7 +64,7 @@ pub async fn thumbnail_response(
             .body(axum::body::Body::empty())
             .map_err(into_failure)?);
     }
-    let source = cloud.files.blobs().path(blob)?;
+    let source = cloud.files.blobs().local(blob).await?;
     let bytes = thumbnails
         .get(&source, blob, size, &node.mime)
         .await

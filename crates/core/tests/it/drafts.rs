@@ -16,7 +16,14 @@ async fn save(
 ) -> i64 {
     let stream =
         futures_util::stream::iter([Ok::<_, std::io::Error>(Bytes::from(body.to_owned()))]);
-    let blob = w.cloud.files.blobs().store(stream, None).await.unwrap();
+    let blob = w
+        .cloud
+        .files
+        .blobs()
+        .store(stream, None, ())
+        .await
+        .unwrap()
+        .0;
     let session = Session {
         is_checkpoint,
         window_seconds: window,
@@ -178,16 +185,16 @@ async fn replaced_content_is_released_for_the_sweep_and_restoring_ends_the_runni
     for hash in [&replaced, &current] {
         let file = std::fs::File::options()
             .write(true)
-            .open(w.cloud.files.blobs().path(hash).unwrap())
+            .open(w.cloud.files.blobs().local(hash).await.unwrap())
             .unwrap();
         file.set_modified(old).unwrap();
     }
-    w.cloud.files.sweep_blobs().await.unwrap();
+    w.cloud.blobs.sweep().await.unwrap();
     assert!(
-        w.cloud.files.blobs().open_blob(&replaced).await.is_err(),
+        w.cloud.files.blobs().file(&replaced).await.is_err(),
         "the replaced content is swept"
     );
-    assert!(w.cloud.files.blobs().open_blob(&current).await.is_ok());
+    assert!(w.cloud.files.blobs().file(&current).await.is_ok());
 
     let versions = w.cloud.files.versions(ann, id).await.unwrap();
     w.cloud
@@ -221,7 +228,14 @@ async fn a_lock_held_by_somebody_else_blocks_session_saves(db: PgPool) {
     };
     w.cloud.locks.acquire(ann, lock).await.unwrap();
     let stream = futures_util::stream::iter([Ok::<_, std::io::Error>(Bytes::from("y"))]);
-    let blob = w.cloud.files.blobs().store(stream, None).await.unwrap();
+    let blob = w
+        .cloud
+        .files
+        .blobs()
+        .store(stream, None, ())
+        .await
+        .unwrap()
+        .0;
     let session = Session {
         is_checkpoint: false,
         window_seconds: WINDOW,

@@ -13,7 +13,13 @@ async fn report_in_docs(app: &Application, user: i64) -> i64 {
         .await
         .expect("folder");
     let stream = futures_util::stream::iter([Ok::<_, std::io::Error>(bytes::Bytes::from("x"))]);
-    let blob = cloud.files.blobs().store(stream, None).await.expect("blob");
+    let blob = cloud
+        .files
+        .blobs()
+        .store(stream, None, ())
+        .await
+        .expect("blob")
+        .0;
     cloud
         .files
         .put(

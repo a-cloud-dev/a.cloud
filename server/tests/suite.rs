@@ -33,6 +33,7 @@ mod pages;
 mod paging;
 mod places;
 mod registries;
+mod remote_blobs;
 #[path = "binary_http/running.rs"]
 mod running;
 mod search;

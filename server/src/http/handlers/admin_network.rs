@@ -3,6 +3,7 @@ use acloud_core::Cloud;
 use acloud_core::access::{
     ExposurePolicy, NetworkZone, OutsideUi, TargetKind, TrustContext, ZoneSnapshot,
 };
+use acloud_files::blobs::Backend;
 use axum::Extension;
 use laravel::config::Section;
 use laravel::inertia::{self, Page, props};
@@ -100,7 +101,10 @@ fn build_view(
         zones,
         policies,
         roles: cluster.role_list(),
-        blob_backend: cloud.blobs.backend_name().to_owned(),
+        blob_backend: match cloud.blobs.backend() {
+            Backend::Local => "local_fs".to_owned(),
+            Backend::S3 => "s3".to_owned(),
+        },
         event_bus: cloud.events.backend_name().to_owned(),
     }
 }

@@ -1,16 +1,30 @@
 use std::fmt::Debug;
 use std::future::Future;
+use std::io::ErrorKind;
 use std::ops::Range;
 use std::path::{Path, PathBuf};
 use std::pin::Pin;
 use std::sync::Arc;
 
-use acloud_base::{Db, Result};
+use acloud_base::secret::{random_token, unix_now};
+use acloud_base::{Db, Error, Result};
 use bytes::Bytes;
-use futures_util::Stream;
-use tokio::fs::File;
+use futures_util::{Stream, StreamExt};
+use sqlx::PgConnection;
+use tokio::fs::{self, File};
+use tokio::io::AsyncReadExt;
 
-use crate::unmoved;
+use crate::pipeline::{read_range, write_file};
+
+mod sweep;
+
+const PART_BYTES: usize = 1024 * 1024;
+const HASH_LENGTH: usize = 64;
+const HOLD: &str = "SELECT count(pg_advisory_xact_lock(1, hashtext(blob))::text)
+    FROM (SELECT blob FROM unnest($1::text[]) AS held (blob) ORDER BY hashtext(blob)) AS sorted";
+const RELEASE: &str = "INSERT INTO dead_blobs (blob, dead_since)
+    SELECT DISTINCT blob, $2 FROM unnest($1::text[]) AS released (blob) ORDER BY blob
+    ON CONFLICT (blob) DO UPDATE SET dead_since = excluded.dead_since";
 
 pub type BoxFuture<'a, T> = Pin<Box<dyn Future<Output = T> + Send + 'a>>;
 pub type BlobStream = Pin<Box<dyn Stream<Item = std::io::Result<Bytes>> + Send>>;
@@ -30,12 +44,40 @@ impl Tap for () {
     fn update(&mut self, _: &[u8]) {}
 }
 
+impl<T: Tap> Tap for Option<T> {
+    fn update(&mut self, bytes: &[u8]) {
+        if let Some(tap) = self {
+            tap.update(bytes);
+        }
+    }
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Backend {
+    Local,
+    S3,
+}
+
 pub trait RemoteBlobs: Send + Sync + Debug {
-    fn name(&self) -> &'static str;
+    fn backend(&self) -> Backend;
     fn put<'a>(&'a self, hash: &'a str, file: &'a Path) -> BoxFuture<'a, Result<()>>;
     fn read<'a>(&'a self, hash: &'a str, range: Range<u64>) -> BoxFuture<'a, Result<BlobStream>>;
     fn fetch<'a>(&'a self, hash: &'a str, to: &'a Path) -> BoxFuture<'a, Result<()>>;
     fn delete<'a>(&'a self, hash: &'a str) -> BoxFuture<'a, Result<()>>;
+}
+
+pub async fn hold(c: &mut PgConnection, hashes: &[&str]) -> Result<()> {
+    sqlx::query(HOLD).bind(hashes).execute(c).await?;
+    Ok(())
+}
+
+pub async fn release(c: &mut PgConnection, hashes: &[&str]) -> Result<()> {
+    sqlx::query(RELEASE)
+        .bind(hashes)
+        .bind(unix_now())
+        .execute(c)
+        .await?;
+    Ok(())
 }
 
 #[derive(Clone, Debug)]
@@ -43,6 +85,22 @@ pub struct Blobs {
     db: Db,
     root: PathBuf,
     remote: Option<Arc<dyn RemoteBlobs>>,
+}
+
+struct Staged {
+    path: PathBuf,
+    is_kept: bool,
+}
+
+impl Drop for Staged {
+    fn drop(&mut self) {
+        if !self.is_kept
+            && let Err(error) = std::fs::remove_file(&self.path)
+            && error.kind() != ErrorKind::NotFound
+        {
+            tracing::warn!(path = %self.path.display(), %error, "could not remove a staged upload");
+        }
+    }
 }
 
 impl Blobs {
@@ -56,6 +114,12 @@ impl Blobs {
         })
     }
 
+    pub fn backend(&self) -> Backend {
+        self.remote
+            .as_ref()
+            .map_or(Backend::Local, |remote| remote.backend())
+    }
+
     pub async fn store<S, E, T>(
         &self,
         body: S,
@@ -67,18 +131,122 @@ impl Blobs {
         E: Into<StreamError>,
         T: Tap,
     {
-        unmoved((&self.db, &self.root, &self.remote, body, limit, tap))
+        let mut staged = self.stage();
+        let (written, tap) = write_file(staged.path.clone(), body, limit, true, Some(tap)).await?;
+        let (Some(hash), Some(tap)) = (written.hash, tap) else {
+            return Err(Error::WorkerStopped);
+        };
+        self.keep(&mut staged, &hash).await?;
+        let size = written.size;
+
+        Ok((StoredBlob { hash, size }, tap))
+    }
+
+    pub async fn adopt(&self, parts: &[PathBuf], limit: Option<i64>) -> Result<StoredBlob> {
+        let (stored, ()) = self.store(joined(parts.to_vec()), limit, ()).await?;
+        Ok(stored)
     }
 
     pub async fn read(&self, hash: &str, range: Range<u64>) -> Result<BlobStream> {
-        unmoved((self, hash, range))
+        match File::open(self.path(hash)?).await {
+            Ok(file) => Ok(read_range(file.into_std().await, range)),
+            Err(error) if error.kind() == ErrorKind::NotFound => {
+                let remote = self.remote.as_ref().ok_or(Error::NotFound)?;
+                if range.is_empty() {
+                    return Ok(Box::pin(futures_util::stream::empty()));
+                }
+                remote.read(hash, range).await
+            }
+            Err(error) => Err(error.into()),
+        }
     }
 
     pub async fn file(&self, hash: &str) -> Result<File> {
-        unmoved((self, hash))
+        Ok(File::open(self.local(hash).await?).await?)
     }
 
-    pub async fn sweep(&self) -> Result<u64> {
-        unmoved(self)
+    pub async fn local(&self, hash: &str) -> Result<PathBuf> {
+        let target = self.path(hash)?;
+        if fs::try_exists(&target).await? {
+            return Ok(target);
+        }
+        let remote = self.remote.as_ref().ok_or(Error::NotFound)?;
+        let mut staged = self.stage();
+        remote.fetch(hash, &staged.path).await?;
+        place(&staged.path, &target).await?;
+        staged.is_kept = true;
+        Ok(target)
     }
+
+    pub fn staging_directory(&self) -> PathBuf {
+        self.root.join("staging")
+    }
+
+    fn path(&self, hash: &str) -> Result<PathBuf> {
+        if hash.len() != HASH_LENGTH || !hash.bytes().all(|byte| byte.is_ascii_hexdigit()) {
+            return Err(Error::invalid("blob", "not a content hash"));
+        }
+        Ok(self
+            .root
+            .join("blobs")
+            .join(&hash[..2])
+            .join(&hash[2..4])
+            .join(hash))
+    }
+
+    fn stage(&self) -> Staged {
+        Staged {
+            path: self.staging_directory().join(random_token(24)),
+            is_kept: false,
+        }
+    }
+
+    async fn keep(&self, staged: &mut Staged, hash: &str) -> Result<()> {
+        let target = self.path(hash)?;
+        if let Some(remote) = &self.remote {
+            self.claim(hash).await?;
+            remote.put(hash, &staged.path).await?;
+            return self.claim(hash).await;
+        }
+        let mut tx = self.db.begin();
+        let connection = tx.conn().await?;
+        hold(connection, &[hash]).await?;
+        release(connection, &[hash]).await?;
+        place(&staged.path, &target).await?;
+        staged.is_kept = true;
+        tx.commit().await
+    }
+
+    async fn claim(&self, hash: &str) -> Result<()> {
+        let mut tx = self.db.begin();
+        let connection = tx.conn().await?;
+        hold(connection, &[hash]).await?;
+        release(connection, &[hash]).await?;
+        tx.commit().await
+    }
+}
+
+async fn place(from: &Path, to: &Path) -> Result<()> {
+    if let Some(parent) = to.parent() {
+        fs::create_dir_all(parent).await?;
+    }
+    Ok(fs::rename(from, to).await?)
+}
+
+fn joined(parts: Vec<PathBuf>) -> impl Stream<Item = std::io::Result<Bytes>> + Send {
+    futures_util::stream::iter(parts)
+        .then(File::open)
+        .flat_map(|opened| match opened {
+            Ok(file) => chunks(file).left_stream(),
+            Err(error) => futures_util::stream::iter([Err(error)]).right_stream(),
+        })
+}
+
+fn chunks(file: File) -> impl Stream<Item = std::io::Result<Bytes>> + Send {
+    futures_util::stream::try_unfold(file, |mut file| async move {
+        let mut buffer = vec![0_u8; PART_BYTES];
+        let read = file.read(&mut buffer).await?;
+        buffer.truncate(read);
+        Ok((read > 0).then(|| (Bytes::from(buffer), file)))
+    })
 }

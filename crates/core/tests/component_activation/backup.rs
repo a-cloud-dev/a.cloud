@@ -141,7 +141,7 @@ async fn a_restored_graph_answers_as_before_and_keeps_its_bytes(db: PgPool) -> T
         target
             .cloud
             .blobs
-            .open_blob(&hop.provider_blob_hash)
+            .file(&hop.provider_blob_hash)
             .await?
             .read_to_end(&mut bytes)
             .await?;

@@ -102,7 +102,7 @@ async fn node_for_lock(call: &Call) -> Result<(i64, bool), DavError> {
     let parent = parent_dir(call, parent_segments).await?;
     let files = call.files();
     let empty = stream::empty::<Result<Bytes, std::io::Error>>();
-    let blob = files.blobs().store(empty, None).await?;
+    let (blob, ()) = files.blobs().store(empty, None, ()).await?;
     let put = acloud_core::files::Put {
         condition: acloud_core::files::Condition::MustNotExist,
         ..acloud_core::files::Put::new(parent.node.id, name, blob)

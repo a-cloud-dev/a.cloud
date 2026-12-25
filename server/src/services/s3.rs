@@ -1,11 +1,11 @@
 use std::io;
-use std::path::PathBuf;
+use std::ops::Range;
+use std::path::Path;
 use std::time::{Duration, SystemTime, UNIX_EPOCH};
 
 use acloud_base::{Error, Result};
-use acloud_core::transfers::TransferGuard;
-use acloud_core::{BlobStream, RemoteBlobStore, S3Config};
-use futures_util::TryStreamExt;
+use acloud_files::blobs::{Backend, BlobStream, BoxFuture, RemoteBlobs};
+use futures_util::{StreamExt, TryStreamExt};
 use laravel::http::client::reqwest::{self, Client, Method, StatusCode};
 use percent_encoding::{AsciiSet, NON_ALPHANUMERIC, utf8_percent_encode};
 use sha2::{Digest, Sha256};
@@ -20,6 +20,29 @@ const PATH_ENCODE: &AsciiSet = &NON_ALPHANUMERIC
     .remove(b'.')
     .remove(b'~')
     .remove(b'/');
+
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct S3Config {
+    pub endpoint: String,
+    pub bucket: String,
+    pub region: String,
+    pub prefix: String,
+    pub access_key: String,
+    pub secret_key: String,
+    pub force_path_style: bool,
+}
+
+impl S3Config {
+    pub fn object_key(&self, hash: &str) -> String {
+        let base = format!("blobs/{}/{}/{hash}", &hash[..2], &hash[2..4]);
+        let trimmed = self.prefix.trim_matches('/');
+        if trimmed.is_empty() {
+            base
+        } else {
+            format!("{trimmed}/{base}")
+        }
+    }
+}
 
 #[derive(Debug)]
 pub struct S3BlobStore {
@@ -96,6 +119,20 @@ impl S3BlobStore {
         (amz_date, auth)
     }
 
+    async fn get(&self, hash: &str, range: Option<Range<u64>>) -> Result<reqwest::Response> {
+        let key = self.config.object_key(hash);
+        let mut request = self.request(Method::GET, &key, EMPTY_SHA256)?;
+        if let Some(range) = range {
+            let last = range.end.saturating_sub(1);
+            request = request.header("range", format!("bytes={}-{last}", range.start));
+        }
+        let response = request.send().await.map_err(io_error)?;
+        if response.status() == StatusCode::NOT_FOUND {
+            return Err(Error::NotFound);
+        }
+        answered("GET", response)
+    }
+
     fn request(
         &self,
         method: Method,
@@ -113,128 +150,65 @@ impl S3BlobStore {
     }
 }
 
-impl RemoteBlobStore for S3BlobStore {
-    fn backend_name(&self) -> &'static str {
-        "s3"
+impl RemoteBlobs for S3BlobStore {
+    fn backend(&self) -> Backend {
+        Backend::S3
     }
 
-    fn put<'a>(
-        &'a self,
-        hash: &'a str,
-        file: PathBuf,
-    ) -> std::pin::Pin<Box<dyn std::future::Future<Output = Result<()>> + Send + 'a>> {
+    fn put<'a>(&'a self, hash: &'a str, file: &'a Path) -> BoxFuture<'a, Result<()>> {
         Box::pin(async move {
             let key = self.config.object_key(hash);
-            let bytes = tokio::fs::read(&file).await?;
-            let response = self
+            let bytes = tokio::fs::read(file).await?;
+            let request = self
                 .request(Method::PUT, &key, UNSIGNED_PAYLOAD)?
                 .header("content-type", "application/octet-stream")
-                .body(bytes)
-                .send()
-                .await
-                .map_err(io_error)?;
-            if !response.status().is_success() {
-                return Err(Error::invalid(
-                    "s3",
-                    format!("S3 PUT failed with status {}", response.status()),
-                ));
-            }
+                .body(bytes);
+            answered("PUT", request.send().await.map_err(io_error)?)?;
             Ok(())
         })
     }
 
-    fn get_range<'a>(
-        &'a self,
-        hash: &'a str,
-        start: u64,
-        length: u64,
-        transfer: Option<TransferGuard>,
-    ) -> std::pin::Pin<Box<dyn std::future::Future<Output = Result<BlobStream>> + Send + 'a>> {
+    fn read<'a>(&'a self, hash: &'a str, range: Range<u64>) -> BoxFuture<'a, Result<BlobStream>> {
         Box::pin(async move {
-            let key = self.config.object_key(hash);
-            let mut builder = self.request(Method::GET, &key, EMPTY_SHA256)?;
-            if length > 0 {
-                let end = start.saturating_add(length.saturating_sub(1));
-                builder = builder.header("range", format!("bytes={start}-{end}"));
-            }
-            let response = builder.send().await.map_err(io_error)?;
-            if response.status() == StatusCode::NOT_FOUND {
-                return Err(Error::NotFound);
-            }
-            if !response.status().is_success() {
-                return Err(Error::invalid(
-                    "s3",
-                    format!("S3 GET failed with status {}", response.status()),
-                ));
-            }
-            let guard = transfer;
+            let response = self.get(hash, Some(range)).await?;
             let stream = response.bytes_stream().map_err(io::Error::other);
-            use futures_util::StreamExt;
-            let guarded = futures_util::stream::unfold(
-                (Box::pin(stream), guard),
-                |(mut inner, hold)| async move {
-                    let item = inner.next().await?;
-                    Some((item, (inner, hold)))
-                },
-            )
-            .fuse();
-            Ok(Box::pin(guarded) as BlobStream)
+            Ok(Box::pin(stream) as BlobStream)
         })
     }
 
-    fn download_to_file<'a>(
-        &'a self,
-        hash: &'a str,
-        dest: PathBuf,
-    ) -> std::pin::Pin<Box<dyn std::future::Future<Output = Result<()>> + Send + 'a>> {
+    fn fetch<'a>(&'a self, hash: &'a str, to: &'a Path) -> BoxFuture<'a, Result<()>> {
         Box::pin(async move {
-            let key = self.config.object_key(hash);
-            let response = self
-                .request(Method::GET, &key, EMPTY_SHA256)?
-                .send()
-                .await
-                .map_err(io_error)?;
-            if response.status() == StatusCode::NOT_FOUND {
-                return Err(Error::NotFound);
-            }
-            if !response.status().is_success() {
-                return Err(Error::invalid(
-                    "s3",
-                    format!("S3 GET failed with status {}", response.status()),
-                ));
-            }
-            let mut file = tokio::fs::File::create(&dest).await?;
-            let mut stream = response.bytes_stream();
-            use futures_util::StreamExt;
+            let mut stream = self.get(hash, None).await?.bytes_stream();
+            let mut file = tokio::fs::File::create(to).await?;
             while let Some(chunk) = stream.next().await {
-                let data = chunk.map_err(io_error)?;
-                file.write_all(&data).await?;
+                file.write_all(&chunk.map_err(io_error)?).await?;
             }
             file.flush().await?;
             Ok(())
         })
     }
 
-    fn delete<'a>(
-        &'a self,
-        hash: &'a str,
-    ) -> std::pin::Pin<Box<dyn std::future::Future<Output = Result<()>> + Send + 'a>> {
+    fn delete<'a>(&'a self, hash: &'a str) -> BoxFuture<'a, Result<()>> {
         Box::pin(async move {
             let key = self.config.object_key(hash);
-            let response = self
-                .request(Method::DELETE, &key, EMPTY_SHA256)?
-                .send()
-                .await
-                .map_err(io_error)?;
-            if response.status() == StatusCode::NOT_FOUND || response.status().is_success() {
-                return Ok(());
+            let request = self.request(Method::DELETE, &key, EMPTY_SHA256)?;
+            let response = request.send().await.map_err(io_error)?;
+            if response.status() != StatusCode::NOT_FOUND {
+                answered("DELETE", response)?;
             }
-            Err(Error::invalid(
-                "s3",
-                format!("S3 DELETE failed with status {}", response.status()),
-            ))
+            Ok(())
         })
     }
+}
+
+fn answered(method: &str, response: reqwest::Response) -> Result<reqwest::Response> {
+    if response.status().is_success() {
+        return Ok(response);
+    }
+    Err(Error::invalid(
+        "s3",
+        format!("S3 {method} failed with status {}", response.status()),
+    ))
 }
 
 fn io_error(error: reqwest::Error) -> Error {

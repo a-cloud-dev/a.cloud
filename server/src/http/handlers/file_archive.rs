@@ -35,7 +35,8 @@ pub async fn show(
 ) -> Result<Response> {
     let ids = parse(&selection.ids)?;
     let members = archive::plan(&cloud, account.user.id, &ids).await?;
-    let root = cloud.files.blobs().clone();
+    let blobs = cloud.files.blobs().clone();
+    let runtime = tokio::runtime::Handle::current();
     let file = tokio::task::spawn_blocking(move || {
         let temp =
             tempfile::tempfile().map_err(|error| Error::invalid("ids", error.to_string()))?;
@@ -43,7 +44,7 @@ pub async fn show(
             .try_clone()
             .map_err(|error| Error::invalid("ids", error.to_string()))?;
         archive::write(&mut handle, &members, |hash| {
-            std::fs::File::open(root.path(hash)?)
+            std::fs::File::open(runtime.block_on(blobs.local(hash))?)
                 .map_err(|error| Error::invalid("ids", error.to_string()))
         })?;
         Ok::<_, Error>(temp)

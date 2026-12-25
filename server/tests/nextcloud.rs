@@ -325,9 +325,11 @@ async fn previews_resolve_by_file_id_or_path(app: Application) {
         .store(
             futures_util::stream::iter([Ok::<_, std::io::Error>(bytes::Bytes::from(png))]),
             None,
+            (),
         )
         .await
-        .expect("store");
+        .expect("store")
+        .0;
     let entry = cloud
         .files
         .put(

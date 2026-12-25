@@ -200,7 +200,7 @@ async fn serve(
         None => (asset.blob_hash, asset.size, "identity"),
     };
     let size = u64::try_from(size).unwrap_or(0);
-    let bytes = cloud.blobs.read(&blob, 0, size).await?;
+    let bytes = cloud.blobs.read(&blob, 0..size).await?;
     let mut response = answer(
         Body::from_stream(bytes),
         &[

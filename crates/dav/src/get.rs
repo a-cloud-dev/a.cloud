@@ -1,4 +1,5 @@
 use acloud_core::files::Entry;
+use acloud_core::transfers::guarded;
 use axum::body::Body;
 use axum::http::header::{
     ACCEPT_RANGES, CONTENT_DISPOSITION, CONTENT_LENGTH, CONTENT_RANGE, CONTENT_TYPE, IF_MATCH,
@@ -65,14 +66,14 @@ async fn open_at(call: &Call, hash: &str, start: u64, length: u64) -> Result<Bod
         .cloud()
         .files
         .blobs()
-        .read_with(hash, start, length, Some(call.transfer()?))
+        .read(hash, start..start.saturating_add(length))
         .await
         .map_err(|error| {
             tracing::error!(%hash, %error, "a stored blob could not be opened");
             DavError::internal(&error)
         })?;
 
-    Ok(Body::from_stream(stream))
+    Ok(Body::from_stream(guarded(stream, call.transfer()?)))
 }
 
 pub(crate) async fn serve(call: &Call, entry: Entry, is_head: bool) -> Result<Response, DavError> {

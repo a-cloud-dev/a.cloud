@@ -9,6 +9,7 @@ publish.workspace = true
 [dependencies]
 acloud-base.workspace = true
 acloud-core.workspace = true
+acloud-files.workspace = true
 async-trait = "0.1"
 axum.workspace = true
 bytes.workspace = true

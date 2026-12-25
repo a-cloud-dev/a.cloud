@@ -18,15 +18,16 @@ fn token_of(reply: &crate::common::Reply) -> String {
         .to_owned()
 }
 
-async fn blob(harness: &Harness, text: &'static str) -> acloud_core::StoredBlob {
+async fn blob(harness: &Harness, text: &'static str) -> acloud_files::blobs::StoredBlob {
     let chunks = stream::iter([Ok::<_, std::io::Error>(Bytes::from_static(text.as_bytes()))]);
     harness
         .cloud
         .files
         .blobs()
-        .store(chunks, None)
+        .store(chunks, None, ())
         .await
         .unwrap()
+        .0
 }
 
 #[sqlx::test(migrations = "../core/migrations")]

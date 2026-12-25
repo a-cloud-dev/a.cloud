@@ -85,3 +85,10 @@ pub async fn lock_count(db: &PgPool) -> Result<i64> {
         .fetch_one(db)
         .await?)
 }
+
+pub async fn age_dead_blobs(db: &PgPool) -> Result<()> {
+    sqlx::query("UPDATE dead_blobs SET dead_since = 0")
+        .execute(db)
+        .await?;
+    Ok(())
+}

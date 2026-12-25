@@ -188,7 +188,7 @@ pub(crate) async fn serve_artwork(
         let blobs = cloud.files.blobs();
         Body::from_stream(
             blobs
-                .read_with(&file.blob_hash, start, length, None)
+                .read(&file.blob_hash, start..start.saturating_add(length))
                 .await?,
         )
     };

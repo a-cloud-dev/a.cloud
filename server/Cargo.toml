@@ -19,6 +19,7 @@ acloud-base.workspace = true
 acloud-platform = { path = "../crates/platform" }
 acloud-api.workspace = true
 acloud-core.workspace = true
+acloud-files.workspace = true
 acloud-dav.workspace = true
 acloud-embed.workspace = true
 acloud-extract.workspace = true
@@ -76,6 +77,7 @@ zip = { version = "9", default-features = false, features = ["deflate-flate2-zli
 tempfile.workspace = true
 p256 = { version = "0.14", features = ["pkcs8", "std", "getrandom"] }
 acloud-core = { workspace = true, features = ["testing"] }
+acloud-files = { workspace = true, features = ["testing"] }
 acloud-dav.workspace = true
 acloud-extract.workspace = true
 tower.workspace = true

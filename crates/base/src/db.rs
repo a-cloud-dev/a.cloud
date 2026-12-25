@@ -4,6 +4,8 @@ use sqlx::{PgConnection, PgPool, PgTransaction, Postgres};
 use crate::Result;
 use crate::turns::{Turn, Turns};
 
+pub const BACKUP_LOCK: (i32, i32) = (0x6163_6c64, 3);
+
 const HOLD: &str = "SELECT count(pg_advisory_xact_lock(account)::text)
     FROM (SELECT unnest($1::bigint[]) AS account ORDER BY account) AS sorted";
 

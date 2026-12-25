@@ -12,8 +12,8 @@ pub async fn sweep(cloud: Inject<Cloud>) -> laravel::Result<()> {
     let swept = cloud
         .jobs
         .exclusive(Job::StorageSweep, false, async || {
-            let blobs = cloud.files.sweep_blobs().await?;
-            let uploads = cloud.uploads.sweep_stale().await?;
+            let blobs = cloud.blobs.sweep().await?;
+            let uploads = cloud.uploads.sweep().await?;
             let locks = cloud.locks.sweep().await?;
             let failed = purge_unreachable(&cloud).await;
             Ok((blobs, uploads, locks, failed))

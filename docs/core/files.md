@@ -38,3 +38,9 @@ The cursor holds the values the last entry was sorted by, and its id. The next p
 | base: `settings`, `notices` | `settings`, `suite_notifications`, `notification_preferences` |
 
 Statements of files read `users`, `groups` and `group_members` for names, quotas and membership.
+
+The blob sweep also reads `plugin_component_artifacts`, `plugin_component_assets`, `plugin_blobs` and `plugin_artwork`, to keep every blob apps still name. This is a debt until apps have their own crate and answer that themselves.
+
+## Content
+
+`Blobs` stores content by its hash. Without a remote store the files in the data directory are the only copy. With one (`RemoteBlobs`) they are a cache: `read` asks the remote store when the file is missing, `local` fetches it first and gives the path. Whoever stops naming a blob calls `release` in the same `Tx`, whoever starts naming one that already exists calls `hold`. These two are the only writers of `dead_blobs`.

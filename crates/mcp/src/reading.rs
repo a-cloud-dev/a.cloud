@@ -98,7 +98,7 @@ pub async fn read_text(ctx: &Ctx<'_>, args: &Args<'_>) -> Outcome {
     if !is_text(&entry.node.mime, &entry.name) {
         return Err(Refused::Invalid("only text files can be read".to_owned()));
     }
-    let file = ctx.cloud.files.blobs().open_blob(&blob).await?;
+    let file = ctx.cloud.files.blobs().file(&blob).await?;
     let mut bytes = Vec::new();
     file.take(u64::try_from(limit).unwrap_or(0) + 1)
         .read_to_end(&mut bytes)

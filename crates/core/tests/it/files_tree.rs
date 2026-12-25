@@ -146,9 +146,11 @@ async fn put_honours_conditions_versions_and_directory_targets(db: PgPool) {
                 .store(
                     futures_util::stream::iter([Ok::<_, std::io::Error>(Bytes::from(body))]),
                     None,
+                    (),
                 )
                 .await
                 .unwrap()
+                .0
         }
     };
     let put = |blob, condition| Put {
@@ -250,12 +252,12 @@ async fn superseded_blobs_reach_dead_blobs_and_sweeping_respects_age_and_referen
         .await
         .unwrap();
     assert!(dead >= 2);
-    assert_eq!(w.cloud.files.sweep_blobs().await.unwrap(), 0);
+    assert_eq!(w.cloud.blobs.sweep().await.unwrap(), 0);
     sqlx::query("UPDATE dead_blobs SET dead_since = 0")
         .execute(&w.db)
         .await
         .unwrap();
-    assert_eq!(w.cloud.files.sweep_blobs().await.unwrap(), 0);
+    assert_eq!(w.cloud.blobs.sweep().await.unwrap(), 0);
     let old = std::time::SystemTime::now() - std::time::Duration::from_secs(7200);
     let dead_blobs: Vec<String> = sqlx::query_scalar("SELECT blob FROM dead_blobs")
         .fetch_all(&w.db)
@@ -264,13 +266,13 @@ async fn superseded_blobs_reach_dead_blobs_and_sweeping_respects_age_and_referen
     for blob in &dead_blobs {
         let file = std::fs::File::options()
             .write(true)
-            .open(w.cloud.files.blobs().path(blob).unwrap())
+            .open(w.cloud.files.blobs().local(blob).await.unwrap())
             .unwrap();
         file.set_modified(old).unwrap();
     }
-    let swept = w.cloud.files.sweep_blobs().await.unwrap();
+    let swept = w.cloud.blobs.sweep().await.unwrap();
     assert!(swept >= 2);
-    assert!(w.cloud.files.blobs().path(&kept).unwrap().exists() || dead_blobs.contains(&kept));
+    assert!(w.cloud.files.blobs().local(&kept).await.is_ok() || dead_blobs.contains(&kept));
     let left: i64 = sqlx::query_scalar("SELECT count(*) FROM dead_blobs")
         .fetch_one(&w.db)
         .await
@@ -285,7 +287,7 @@ async fn superseded_blobs_reach_dead_blobs_and_sweeping_respects_age_and_referen
         .node
         .blob
         .unwrap();
-    assert!(w.cloud.files.blobs().path(&current).unwrap().exists());
+    assert!(w.cloud.files.blobs().local(&current).await.is_ok());
 }
 
 #[sqlx::test]

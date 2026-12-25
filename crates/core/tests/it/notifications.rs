@@ -53,15 +53,10 @@ async fn pushed_notifications_belong_to_one_person_and_are_read_by_id_or_app(db:
 
     assert_eq!(unread(&w.cloud.base, ann).await.unwrap(), 3);
     assert_eq!(
-        received(
-            &mut w.cloud.base.connection().await.unwrap(),
-            ben,
-            10,
-            None
-        )
-        .await
-        .unwrap()
-        .len(),
+        received(&mut w.cloud.base.connection().await.unwrap(), ben, 10, None)
+            .await
+            .unwrap()
+            .len(),
         1
     );
 

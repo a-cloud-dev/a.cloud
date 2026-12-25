@@ -71,9 +71,10 @@ pub async fn stage_component(
     let code = Ok::<_, std::io::Error>(component.code);
     let stored = cloud
         .blobs
-        .store(futures_util::stream::iter([code]), None)
+        .store(futures_util::stream::iter([code]), None, ())
         .await
-        .map_err(|error| error.to_string())?;
+        .map_err(|error| error.to_string())?
+        .0;
     let manifest = serde_json::to_value(&package.manifest).map_err(|e| e.to_string())?;
     let staging = ComponentStaging {
         artifact: ComponentArtifact {

@@ -10,10 +10,10 @@ async fn sweep(world: &World) -> TestResult<()> {
     for name in pending_blobs(world).await? {
         let file = std::fs::File::options()
             .write(true)
-            .open(world.cloud.blobs.path(&name)?)?;
+            .open(world.cloud.blobs.local(&name).await?)?;
         file.set_modified(std::time::UNIX_EPOCH)?;
     }
-    world.cloud.files.sweep_blobs().await?;
+    world.cloud.blobs.sweep().await?;
     Ok(())
 }
 
@@ -48,8 +48,8 @@ async fn blobs_of_retained_generations_survive_the_sweep(db: PgPool) -> TestResu
         .uninstall_component(&unused.plugin, None)
         .await?;
     sweep(&world).await?;
-    assert!(world.cloud.blobs.path(&used)?.exists());
-    assert!(!world.cloud.blobs.path(&spare)?.exists());
+    assert!(world.cloud.blobs.local(&used).await.is_ok());
+    assert!(world.cloud.blobs.local(&spare).await.is_err());
     Ok(())
 }
 

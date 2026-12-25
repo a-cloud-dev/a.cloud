@@ -55,10 +55,10 @@ pub async fn store(
     let blob = match cloud
         .files
         .blobs()
-        .store(client_body(body.into_data_stream()), limit)
+        .store(client_body(body.into_data_stream()), limit, ())
         .await
     {
-        Ok(blob) => blob,
+        Ok((blob, ())) => blob,
         Err(error) => return Err(cloud.files.name_quota(upload.parent_id, error).await.into()),
     };
     drop(transfer);

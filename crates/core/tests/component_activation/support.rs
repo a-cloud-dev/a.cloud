@@ -2,12 +2,13 @@ use acloud_core::plugins::{Actor, ComponentHop, Verdict, Who};
 use std::error::Error;
 
 use acloud_core::{
-    BlobStream, Cloud, CloudConfig,
+    Cloud, CloudConfig,
     plugins::{
         Activation, ArtifactRef, ComponentArtifact, ComponentEdge, ComponentError, ComponentImport,
         ComponentStaging, Cutover, DEFAULT_COMPONENT_SCOPE, Generation, Plugins,
     },
 };
+use acloud_files::blobs::BlobStream;
 use bytes::Bytes;
 use serde_json::{Value, json};
 use sqlx::PgPool;
@@ -154,7 +155,7 @@ impl World {
         let stream: BlobStream = Box::pin(futures_util::stream::iter([Ok::<_, std::io::Error>(
             Bytes::from(content),
         )]));
-        Ok(self.cloud.blobs.store(stream, None).await?.hash)
+        Ok(self.cloud.blobs.store(stream, None, ()).await?.0.hash)
     }
 
     pub async fn approve(

@@ -1,6 +1,6 @@
 use std::sync::RwLock;
 
-use acloud_core::S3Config;
+use crate::services::s3::S3Config;
 use laravel::config::Section;
 
 #[derive(Clone, Debug, Default)]

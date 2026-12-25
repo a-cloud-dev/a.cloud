@@ -1,23 +1,31 @@
+use std::io::ErrorKind;
 use std::time::Duration;
 
-use super::Files;
-use crate::blobs::LOCK_BLOB;
-use crate::secret::unix_now;
-use crate::{Error, Result};
+use acloud_base::secret::unix_now;
+use acloud_base::{BACKUP_LOCK, Error, Result};
+
+use super::{Blobs, hold};
 
 const GRACE_SECONDS: i64 = 3600;
 const BATCH: i64 = 500;
 
-const CANDIDATES: &str = include_str!("../../sql/files/dead_blob_candidates.sql");
+const CANDIDATES: &str = include_str!("../../sql/blobs/dead_blob_candidates.sql");
 
-const CLAIM: &str = include_str!("../../sql/files/claim_dead_blob.sql");
+const CLAIM: &str = include_str!("../../sql/blobs/claim_dead_blob.sql");
 
-impl Files {
-    pub async fn sweep_blobs(&self) -> Result<u64> {
-        let mut guard = self.db.acquire().await?.detach();
+#[derive(Clone, Copy)]
+enum Outcome {
+    Keep,
+    Forget,
+    Removed,
+}
+
+impl Blobs {
+    pub async fn sweep(&self) -> Result<u64> {
+        let mut guard = self.db.connection().await?.detach();
         let is_free: bool = sqlx::query_scalar("SELECT pg_try_advisory_lock_shared($1, $2)")
-            .bind(crate::backup::BACKUP_LOCK.0)
-            .bind(crate::backup::BACKUP_LOCK.1)
+            .bind(BACKUP_LOCK.0)
+            .bind(BACKUP_LOCK.1)
             .fetch_one(&mut guard)
             .await?;
         if !is_free {
@@ -38,7 +46,7 @@ impl Files {
                 .bind(cutoff)
                 .bind(&cursor)
                 .bind(BATCH)
-                .fetch_all(&self.db)
+                .fetch_all(&mut *self.db.connection().await?)
                 .await?;
             let Some(last) = batch.last() else {
                 return Ok(removed);
@@ -51,30 +59,27 @@ impl Files {
     }
 
     async fn sweep_one(&self, hash: &str, cutoff: i64) -> Result<bool> {
-        let mut tx = self.db.begin().await?;
-        sqlx::query(LOCK_BLOB)
-            .bind(hash)
-            .fetch_one(&mut *tx)
-            .await?;
+        let mut tx = self.db.begin();
+        let connection = tx.conn().await?;
+        hold(connection, &[hash]).await?;
         let claimed: Option<bool> = sqlx::query_scalar(CLAIM)
             .bind(hash)
             .bind(cutoff)
-            .fetch_optional(&mut *tx)
+            .fetch_optional(connection)
             .await?;
         let outcome = match claimed {
             None => Outcome::Keep,
             Some(true) => Outcome::Forget,
             Some(false) => self.dispose(hash).await?,
         };
-        match outcome {
-            Outcome::Keep => tx.rollback().await?,
-            Outcome::Forget | Outcome::Removed => tx.commit().await?,
+        if !matches!(outcome, Outcome::Keep) {
+            tx.commit().await?;
         }
         Ok(matches!(outcome, Outcome::Removed))
     }
 
     async fn dispose(&self, hash: &str) -> Result<Outcome> {
-        let path = match self.blobs.path(hash) {
+        let path = match self.path(hash) {
             Ok(path) => path,
             Err(Error::Invalid { .. }) => return Ok(Outcome::Forget),
             Err(error) => return Err(error),
@@ -85,18 +90,26 @@ impl Files {
                 if age < Duration::from_secs(GRACE_SECONDS.unsigned_abs()) {
                     return Ok(Outcome::Keep);
                 }
-                self.blobs.remove(hash).await?;
-                Ok(Outcome::Removed)
             }
-            Err(error) if error.kind() == std::io::ErrorKind::NotFound => Ok(Outcome::Forget),
-            Err(error) => Err(error.into()),
+            Err(error) if error.kind() == ErrorKind::NotFound => {
+                if self.remote.is_none() {
+                    return Ok(Outcome::Forget);
+                }
+            }
+            Err(error) => return Err(error.into()),
+        }
+        self.remove(hash).await?;
+        Ok(Outcome::Removed)
+    }
+
+    async fn remove(&self, hash: &str) -> Result<()> {
+        let target = self.path(hash)?;
+        if let Some(remote) = &self.remote {
+            remote.delete(hash).await?;
+        }
+        match tokio::fs::remove_file(target).await {
+            Err(error) if error.kind() != ErrorKind::NotFound => Err(error.into()),
+            _ => Ok(()),
         }
     }
-}
-
-#[derive(Clone, Copy)]
-enum Outcome {
-    Keep,
-    Forget,
-    Removed,
 }

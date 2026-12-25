@@ -18,6 +18,7 @@ dependencies = [
  "acloud-dav",
  "acloud-embed",
  "acloud-extract",
+ "acloud-files",
  "acloud-mcp",
  "acloud-platform",
  "acloud-plugins",
@@ -110,6 +111,7 @@ version = "0.6.0"
 dependencies = [
  "acloud-base",
  "acloud-core",
+ "acloud-files",
  "arc-swap",
  "base64 0.23.1",
  "bcrypt",
@@ -146,6 +148,7 @@ version = "0.6.0"
 dependencies = [
  "acloud-base",
  "acloud-core",
+ "acloud-files",
  "axum",
  "base64 0.23.1",
  "bytes",
@@ -197,10 +200,14 @@ name = "acloud-files"
 version = "0.6.0"
 dependencies = [
  "acloud-base",
+ "acloud-files",
+ "blake3",
  "bytes",
  "futures-util",
  "sqlx",
+ "tempfile",
  "tokio",
+ "tracing",
 ]
 
 [[package]]
@@ -209,6 +216,7 @@ version = "0.6.0"
 dependencies = [
  "acloud-base",
  "acloud-core",
+ "acloud-files",
  "async-trait",
  "axum",
  "bytes",
@@ -228,6 +236,7 @@ version = "0.6.0"
 dependencies = [
  "acloud-base",
  "acloud-core",
+ "acloud-files",
  "acloud-runtime",
  "async-trait",
  "base64 0.23.1",

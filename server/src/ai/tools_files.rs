@@ -93,7 +93,7 @@ pub async fn find_photos(env: &ToolEnv<'_>, args: &Value) -> Result<ToolOutcome,
         if images.len() < 3
             && entry.node.size <= 512 * 1024
             && let Some(blob) = entry.node.blob.as_deref()
-            && let Ok(path) = env.cloud.files.blobs().path(blob)
+            && let Ok(path) = env.cloud.files.blobs().local(blob).await
             && let Ok(bytes) = tokio::fs::read(path).await
         {
             images.push(AiImageAttachment {
@@ -108,4 +108,79 @@ pub async fn find_photos(env: &ToolEnv<'_>, args: &Value) -> Result<ToolOutcome,
         images,
         blocks: Vec::new(),
     })
+}
+
+#[cfg(test)]
+mod tests {
+    use acloud_core::access::{TrustContext, ZoneSnapshot};
+    use acloud_core::files::Put;
+    use acloud_core::users::NewUser;
+    use acloud_core::{Cloud, CloudConfig};
+    use acloud_files::testing::FolderStore;
+    use serde_json::json;
+
+    use super::{ToolEnv, find_photos};
+    use crate::support::Account;
+
+    #[tokio::test]
+    async fn a_photo_in_remote_storage_is_shown_to_the_assistant() {
+        let base = std::env::var("DATABASE_URL").expect("a database");
+        let data = tempfile::tempdir().expect("a directory");
+        let config = CloudConfig {
+            database_url: acloud_core::testing::empty_database(&base)
+                .await
+                .expect("an empty database"),
+            data: data.path().to_owned(),
+            max_connections: 4,
+        };
+        let remote = FolderStore::open(&data.path().join("bucket")).expect("a store");
+        let cloud = Cloud::open_with(&config, Some(remote), None)
+            .await
+            .expect("the cloud");
+        let user = cloud
+            .users
+            .create(NewUser {
+                username: "alice".to_owned(),
+                display_name: "Alice".to_owned(),
+                email: None,
+                password: "correct horse battery".to_owned(),
+                is_admin: false,
+                quota_bytes: None,
+            })
+            .await
+            .expect("a user");
+        let bytes = futures_util::stream::iter([Ok::<_, std::io::Error>(
+            bytes::Bytes::from_static(b"not really a picture"),
+        )]);
+        let (blob, ()) = cloud
+            .files
+            .blobs()
+            .store(bytes, None, ())
+            .await
+            .expect("a blob");
+        let root = cloud.files.root(user.id).await.expect("root").node.id;
+        cloud
+            .files
+            .put(user.id, Put::new(root, "cat.png", blob))
+            .await
+            .expect("a file");
+        let account = Account::from(cloud.users.credentials(user.id).await.expect("credentials"));
+        let env = ToolEnv {
+            account: &account,
+            cloud: &cloud,
+            snapshot: &ZoneSnapshot::default(),
+            trust: &TrustContext {
+                zone_id: "test".to_owned(),
+                zone_label: "Test".to_owned(),
+                rank: 0,
+                bound_by_container: false,
+            },
+        };
+
+        let outcome = find_photos(&env, &json!({ "query": "cat" }))
+            .await
+            .expect("photos");
+
+        assert_eq!(outcome.images.len(), 1);
+    }
 }

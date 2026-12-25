@@ -29,16 +29,18 @@ async fn members_see_their_folder_with_shared_props(app: Application) {
         .has("product");
 }
 
-async fn store(cloud: &acloud_core::Cloud, text: &'static str) -> acloud_core::StoredBlob {
+async fn store(cloud: &acloud_core::Cloud, text: &'static str) -> acloud_files::blobs::StoredBlob {
     cloud
         .files
         .blobs()
         .store(
             futures_util::stream::iter([Ok::<_, std::io::Error>(bytes::Bytes::from(text))]),
             None,
+            (),
         )
         .await
         .expect("blob")
+        .0
 }
 
 #[laravel::test(app = support::app)]

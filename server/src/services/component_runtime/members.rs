@@ -68,7 +68,7 @@ impl Engine {
         let mut payload = Vec::new();
         self.cloud
             .blobs
-            .open_blob(hash)
+            .file(hash)
             .await?
             .take(limit + 1)
             .read_to_end(&mut payload)
