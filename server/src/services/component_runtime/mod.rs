@@ -7,6 +7,7 @@ use tokio::sync::{Mutex, RwLock, watch};
 mod agenda;
 mod audit;
 mod authority;
+mod badges;
 mod engine;
 mod failure;
 mod flight;

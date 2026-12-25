@@ -1,3 +1,4 @@
+use std::collections::BTreeMap;
 use std::time::Duration;
 
 use acloud_core::Cloud;
@@ -9,12 +10,14 @@ use tokio::time::sleep;
 
 use crate::http::{Failure, Result};
 use crate::identity::login::DEVICE_KEY;
+use crate::services::component_runtime::ComponentRuntime;
 use crate::support::Account;
 
 const STREAM_LIFETIME: Duration = Duration::from_secs(300);
 const GATHERING: Duration = Duration::from_millis(200);
 
 struct Listener {
+    runtime: ComponentRuntime,
     cloud: Cloud,
     user: i64,
     token: String,
@@ -24,9 +27,11 @@ pub(crate) async fn show(
     Authenticated(account): Authenticated<Account>,
     session: Session,
     cloud: Inject<Cloud>,
+    runtime: Inject<ComponentRuntime>,
 ) -> Result<EventStream> {
     let ended = || Failure::from(laravel::abort(401));
     let listener = Listener {
+        runtime: ComponentRuntime::clone(&runtime),
         token: session.get::<String>(DEVICE_KEY).ok_or_else(ended)?,
         user: account.user.id,
         cloud: Cloud::clone(&cloud),
@@ -56,7 +61,7 @@ impl Listener {
     }
 
     async fn pass_on(&self, mut heard: watch::Receiver<Heard>, sender: &Sender) {
-        let mut last = *heard.borrow_and_update();
+        let mut last = heard.borrow_and_update().clone();
         let mut next = Some(Event::new("hello", "1"));
         loop {
             if let Some(event) = next.take()
@@ -70,13 +75,36 @@ impl Listener {
             if heard.borrow().checks == last.checks {
                 sleep(GATHERING).await;
             }
-            let now = *heard.borrow_and_update();
+            let now = heard.borrow_and_update().clone();
             if now.checks != last.checks && !self.stands().await {
                 let _ = sender.send(Event::new("gone", "1")).await;
                 return;
             }
+            for app in self.counted(&last.badges, &now.badges).await {
+                if sender.send(Event::new("badge", app)).await.is_err() {
+                    return;
+                }
+            }
             next = (now.news != last.news).then(|| Event::new("news", "1"));
             last = now;
         }
+    }
+
+    async fn counted(
+        &self,
+        before: &BTreeMap<String, u64>,
+        now: &BTreeMap<String, u64>,
+    ) -> Vec<String> {
+        let changed = |(app, told): &(&String, &u64)| before.get(*app) != Some(*told);
+        let mut named = now.iter().filter(changed).peekable();
+        if named.peek().is_none() {
+            return Vec::new();
+        }
+        let counting = async { self.runtime.flight().await?.counting().await };
+        let counting = counting.await.unwrap_or_default();
+        named
+            .map(|(app, _)| app.clone())
+            .filter(|app| counting.contains(app))
+            .collect()
     }
 }

@@ -159,6 +159,7 @@ export const deCore: Record<keyof typeof enCore, string> = {
   'app.account': 'Konto',
   'app.settings': 'Einstellungen',
   'app.switcher': 'Apps',
+  'shell.unread': '{app}, {count} ungelesen',
   'app.menu': 'Hauptmenü',
   'app.skip': 'Zum Inhalt springen',
   'app.home': 'Startseite von {product}',

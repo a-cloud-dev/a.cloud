@@ -3,7 +3,7 @@ import { Head, usePage } from '@inertiajs/react'
 import { appForPath, suiteBottom } from '@/apps/registry'
 import { markUrl } from '@/apps/icons'
 import { useLauncher } from '@/apps/launcher'
-import { Shell } from '@/features/shell'
+import { Shell, type SwitcherApp } from '@/features/shell'
 import { useT } from '@/i18n'
 import type { PluginRef } from '@/remote/host/session'
 import { PluginNavigation } from '@/remote/host/navigation'
@@ -12,6 +12,8 @@ import { PluginNav, pluginTabs } from './pluginShell'
 import { NavSlot } from '@/apps/NavSlot'
 import { currentEntry, entryApp, pluginApp, useAppLookup } from '@/apps/installed'
 import { Reader } from '@/remote/host/listColumn'
+
+const marked = (apps: readonly SwitcherApp[], app: SwitcherApp) => apps.find((one) => one.id === app.id) ?? app
 
 export default function SuiteLayout({ children }: { children: ReactNode }) {
   const t = useT()
@@ -33,7 +35,7 @@ export default function SuiteLayout({ children }: { children: ReactNode }) {
         <link head-key="favicon" rel="icon" type="image/svg+xml" href={markUrl()} />
       </Head>
       <Shell
-        app={own ? (entry ? entryApp(own.id, entry) : pluginApp(own)) : describe(app)}
+        app={own ? marked(apps, entry ? entryApp(own.id, entry) : pluginApp(own)) : describe(app)}
         canCreate={app.hasNoCreate !== true}
         apps={apps}
         planned={page ? pluginTabs(page, path) : undefined}

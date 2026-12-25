@@ -1,3 +1,4 @@
+use std::collections::BTreeMap;
 use std::sync::Arc;
 
 use acloud_core::Cloud;
@@ -12,6 +13,8 @@ use crate::http::middleware::zone::{self, ResolvedZone};
 use crate::services::component_runtime::ComponentRuntime;
 use crate::services::opening;
 use crate::support::{Account, notification_feed, plugin_page, views};
+
+const ONE_BADGE: &str = "x-acloud-badge";
 
 pub struct HandleInertiaRequests;
 
@@ -46,6 +49,7 @@ impl inertia::Middleware for HandleInertiaRequests {
         let caller = account.as_ref().map(|account| caller(account, &zone));
         let listed = Arc::new(opening::AppList::new());
         let openers = openers_prop(request, &cloud, caller.clone(), signed_in, &listed);
+        let caller_of_badges = caller.clone();
         let apps_cloud = cloud.clone();
         let installed_apps = inertia::lazy(async move || {
             opening::app_list(&apps_cloud, caller.clone(), &listed, language).await
@@ -65,11 +69,16 @@ impl inertia::Middleware for HandleInertiaRequests {
             Ok(Some(views::me(&account.user, usage, zone, avatar)))
         });
 
+        let badges = badges_prop(request, &cloud, caller_of_badges);
+
         let ai_enabled = crate::ai::settings::load(&cloud).await.enabled;
         let instance = inertia::lazy(async move || instance_info(&cloud).await);
         let password_min_length = acloud_core::users::minimum_password_length();
 
         let mut shared = props! { product, aiEnabled => ai_enabled, access => access, installedApps => installed_apps, instance => instance, passwordMinLength => password_min_length, me => me, notifications => notifications, preferences => preferences };
+        if let Some(badges) = badges {
+            shared = shared.with("badges", badges);
+        }
         if let Some(openers) = openers {
             shared = shared.with("openers", openers);
         }
@@ -97,6 +106,43 @@ fn preferences_prop(cloud: &Cloud, person: Option<i64>) -> inertia::Prop {
             }
         },
     )
+}
+
+fn badges_prop(request: &Request, cloud: &Cloud, caller: Option<Caller>) -> Option<inertia::Prop> {
+    let caller = caller?;
+    let cloud = cloud.clone();
+    let only = request.header(ONE_BADGE).map(str::to_owned);
+    let counted =
+        inertia::defer(async move || app_badges(&cloud, caller.clone(), only.clone()).await);
+    Some(counted.once().deep_merge())
+}
+
+async fn app_badges(
+    cloud: &Cloud,
+    caller: Caller,
+    only: Option<String>,
+) -> laravel::Result<BTreeMap<String, u32>> {
+    let none = BTreeMap::new();
+    let pages = cloud
+        .plugins
+        .live_component_pages(DEFAULT_COMPONENT_SCOPE)
+        .await
+        .map_err(|error| laravel::Error::new(500, error))?;
+    if pages.is_empty() {
+        return Ok(none);
+    }
+    let runtime = laravel::resolve::<ComponentRuntime>().await?;
+    let counted = async {
+        let flight = runtime.flight().await?;
+        flight.badges(&caller, only.as_deref()).await
+    };
+    match counted.await {
+        Ok(counted) => Ok(counted),
+        Err(error) => {
+            tracing::error!(?error, "the apps show no numbers");
+            Ok(none)
+        }
+    }
 }
 
 fn openers_prop(

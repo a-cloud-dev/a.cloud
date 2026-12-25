@@ -2,12 +2,14 @@ const ADDRESS = '/news/stream'
 const NAME = 'acloud.news'
 const RETRY_MS = [1_000, 5_000, 30_000]
 
+type Heard = (app: string | null) => void
+
 type Deps = {
   later: (run: () => void, ms: number) => () => void
   alsoWhenHidden: () => boolean
 }
 
-function stream(heard: () => void, later: Deps['later']): () => void {
+function stream(heard: Heard, later: Deps['later']): () => void {
   let cancel = () => {}
   let failed = 0
   let source: EventSource
@@ -15,9 +17,10 @@ function stream(heard: () => void, later: Deps['later']): () => void {
     source = new EventSource(ADDRESS)
     source.addEventListener('hello', () => {
       failed = 0
-      heard()
+      heard(null)
     })
-    source.addEventListener('news', heard)
+    source.addEventListener('news', () => heard(null))
+    source.addEventListener('badge', (event: MessageEvent<string>) => heard(event.data))
     source.addEventListener('gone', () => source.close())
     source.onerror = () => {
       source.close()
@@ -32,17 +35,17 @@ function stream(heard: () => void, later: Deps['later']): () => void {
   }
 }
 
-export function followNews(heard: () => void, { later, alsoWhenHidden }: Deps): () => void {
+export function followNews(heard: Heard, { later, alsoWhenHidden }: Deps): () => void {
   const listens = () => document.visibilityState !== 'hidden' || alsoWhenHidden()
   if (!navigator.locks || typeof BroadcastChannel === 'undefined' || typeof EventSource === 'undefined') return () => {}
   const channel = new BroadcastChannel(NAME)
   let leave: (() => void) | null = null
-  const here = () => {
-    if (listens()) heard()
+  const here = (app: string | null) => {
+    if (listens()) heard(app)
   }
-  const tell = () => {
-    channel.postMessage(null)
-    here()
+  const tell = (app: string | null) => {
+    channel.postMessage(app)
+    here(app)
   }
   const join = () => {
     const abort = new AbortController()
@@ -68,9 +71,9 @@ export function followNews(heard: () => void, { later, alsoWhenHidden }: Deps): 
     if (!listens()) return leave?.()
     if (leave) return
     join()
-    if (document.visibilityState !== 'hidden') heard()
+    if (document.visibilityState !== 'hidden') heard(null)
   }
-  channel.onmessage = here
+  channel.onmessage = (event: MessageEvent<string | null>) => here(event.data)
   document.addEventListener('visibilitychange', settle)
   if (listens()) join()
   return () => {
