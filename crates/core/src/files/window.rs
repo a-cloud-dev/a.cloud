@@ -135,6 +135,7 @@ impl Files {
             .filter(|id| !mounted.contains_key(id))
             .collect();
         let mut by_id = full_entries(&mut conn, user_id, node_id, &wanted).await?;
+        drop(conn);
         by_id.extend(mounted);
 
         let mut window = assemble(planned, by_id);

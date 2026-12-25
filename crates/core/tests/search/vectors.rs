@@ -162,3 +162,38 @@ async fn a_stale_vector_row_of_a_moved_or_deleted_document_never_leaks(db: PgPoo
     w.cloud.files.trash(alice, document).await.unwrap();
     assert!(hits(&find(&w, alice, "cat food").await).is_empty());
 }
+
+struct Asking(PgPool);
+
+impl Embedder for Asking {
+    fn embed<'a>(
+        &'a self,
+        _model: &'a str,
+        _kind: EmbedKind,
+        texts: &'a [String],
+    ) -> Embedding<'a> {
+        Box::pin(async move {
+            sqlx::query("SELECT 1").execute(&self.0).await?;
+            Ok(texts.iter().map(|text| vector(text)).collect())
+        })
+    }
+}
+
+#[sqlx::test]
+async fn no_connection_is_held_while_another_service_works_out_the_meaning(db: PgPool) {
+    let w = world(db);
+    if !w.cloud.search.vectors_ready().await.unwrap() {
+        return;
+    }
+    let alice = user(&w, "alice").await;
+    enabled(&w, alice).await;
+    page(&w, alice, "Tierbedarf", "Hundefutter bestellen").await;
+    index(&w).await;
+    let narrow = world(one_connection(&w.db).await);
+    let asking = Asking(narrow.db.clone());
+    narrow.cloud.search.set_embedder(Arc::new(asking));
+
+    let found = find(&narrow, alice, "dog food order").await;
+
+    assert!(found.semantic);
+}

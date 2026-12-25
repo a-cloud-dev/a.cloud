@@ -5,6 +5,7 @@ use axum::http::{HeaderMap, HeaderName, HeaderValue, StatusCode, header};
 use axum::response::Response;
 
 use super::rules;
+use crate::http::failure::BUSY_SECONDS;
 use crate::services::component_runtime::{Answer, Flight, RuntimeFailure};
 use crate::services::store::language;
 
@@ -41,11 +42,13 @@ pub(super) fn refused(status: StatusCode) -> Response {
             HeaderValue::from_static(CHALLENGE),
         );
     }
-    if status == StatusCode::TOO_MANY_REQUESTS {
-        headers.insert(
-            header::RETRY_AFTER,
-            HeaderValue::from_static(RETRY_AFTER_SECONDS),
-        );
+    let wait = match status {
+        StatusCode::TOO_MANY_REQUESTS => Some(RETRY_AFTER_SECONDS),
+        StatusCode::SERVICE_UNAVAILABLE => Some(BUSY_SECONDS),
+        _ => None,
+    };
+    if let Some(seconds) = wait {
+        headers.insert(header::RETRY_AFTER, HeaderValue::from_static(seconds));
     }
     response
 }

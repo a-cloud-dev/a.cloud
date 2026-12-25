@@ -22,6 +22,15 @@ pub fn world(db: PgPool) -> World {
     }
 }
 
+pub async fn one_connection(db: &PgPool) -> PgPool {
+    sqlx::postgres::PgPoolOptions::new()
+        .max_connections(1)
+        .acquire_timeout(std::time::Duration::from_secs(3))
+        .connect_with((*db.connect_options()).clone())
+        .await
+        .expect("one connection")
+}
+
 pub async fn user(world: &World, username: &str) -> i64 {
     let hash = bcrypt::hash("correct horse battery", 4).expect("hash");
     let id: i64 = sqlx::query_scalar(

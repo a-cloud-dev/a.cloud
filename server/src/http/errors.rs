@@ -1,9 +1,11 @@
+use acloud_core::Error as CoreError;
 use laravel::errors::Errors;
 use laravel::http::header;
 use laravel::http::{Json, Request, Response};
 use laravel::validation::InvalidInput;
 use serde_json::Value;
 
+use crate::http::failure::{BUSY_SECONDS, Failure};
 use crate::support::ocs::Ocs;
 
 fn is_ocs(path: &str) -> bool {
@@ -11,7 +13,21 @@ fn is_ocs(path: &str) -> bool {
 }
 
 pub fn configure(errors: &mut Errors, _config: &laravel::config::Config) {
+    errors.render(|error: &CoreError, _, _| is_busy(error).then(|| Failure::from(CoreError::Busy)));
     errors.respond(reshape);
+    errors.respond(ask_to_try_again);
+}
+
+const fn is_busy(error: &CoreError) -> bool {
+    matches!(error, CoreError::Busy)
+}
+
+fn ask_to_try_again(response: Response, error: &laravel::Error, _request: &Request) -> Response {
+    if error.downcast_ref().is_some_and(is_busy) {
+        response.with_header("retry-after", BUSY_SECONDS)
+    } else {
+        response
+    }
 }
 
 fn reshape(response: Response, error: &laravel::Error, request: &Request) -> Response {

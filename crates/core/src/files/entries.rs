@@ -83,8 +83,10 @@ impl Files {
             return Ok(Vec::new());
         }
         let any = Picking::default();
-        let conn = &mut *self.db.acquire().await?;
-        let found = search(conn, user_id, query, limit, place, &any).await?;
+        let found = {
+            let conn = &mut *self.db.acquire().await?;
+            search(conn, user_id, query, limit, place, &any).await?
+        };
         self.lensed(user_id, found).await
     }
 
@@ -95,8 +97,10 @@ impl Files {
         limit: i64,
         picking: &Picking,
     ) -> Result<Vec<Entry>> {
-        let conn = &mut *self.db.acquire().await?;
-        let found = search(conn, user_id, query, limit, PlaceFilter::Any, picking).await?;
+        let found = {
+            let conn = &mut *self.db.acquire().await?;
+            search(conn, user_id, query, limit, PlaceFilter::Any, picking).await?
+        };
         self.lensed(user_id, found).await
     }
 

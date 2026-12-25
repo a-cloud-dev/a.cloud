@@ -5,7 +5,7 @@ use laravel::validation::InvalidInput;
 const INSUFFICIENT_STORAGE: u16 = 507;
 const PRECONDITION_FAILED: u16 = 412;
 const LOCKED: u16 = 423;
-const BUSY_SECONDS: &str = "5";
+pub const BUSY_SECONDS: &str = "5";
 const ALREADY_EXISTS: &str = "already_exists";
 
 pub type Result<T> = std::result::Result<T, Failure>;

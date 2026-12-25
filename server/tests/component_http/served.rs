@@ -13,6 +13,7 @@ use super::fixtures::Fixture;
 use super::world::{World, package};
 use crate::support;
 
+mod busy;
 mod leaving;
 mod own_password;
 mod second;
@@ -85,7 +86,10 @@ async fn grant(world: &World, digest: &str, capability: &str, resource: Option<&
 }
 
 async fn doors() -> Doors {
-    let world = World::new().await;
+    doors_of(World::new().await).await
+}
+
+async fn doors_of(world: World) -> Doors {
     let paths = [SYNC, OWN, FIND, WITHHELD];
     let digest = world
         .install_asking(PLUGIN, "1.0.0", Fixture::Served, &sections(&paths))
