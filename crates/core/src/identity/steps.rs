@@ -13,7 +13,9 @@ const TEN_MINUTES: i64 = 600;
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Step {
     SecondFactor,
-    PasskeyAnswer,
+    PasskeySignIn,
+    PasskeySecondFactor,
+    PasskeyConfirmation,
     PasskeyRegistration,
     Provider,
     ProviderLink,
@@ -23,7 +25,9 @@ impl Step {
     pub const fn name(self) -> &'static str {
         match self {
             Self::SecondFactor => "second_factor",
-            Self::PasskeyAnswer => "passkey_answer",
+            Self::PasskeySignIn => "passkey_sign_in",
+            Self::PasskeySecondFactor => "passkey_second_factor",
+            Self::PasskeyConfirmation => "passkey_confirmation",
             Self::PasskeyRegistration => "passkey_registration",
             Self::Provider => "provider",
             Self::ProviderLink => "provider_link",
@@ -32,7 +36,10 @@ impl Step {
 
     const fn lifetime(self) -> i64 {
         match self {
-            Self::PasskeyAnswer | Self::PasskeyRegistration => FIVE_MINUTES,
+            Self::PasskeySignIn
+            | Self::PasskeySecondFactor
+            | Self::PasskeyConfirmation
+            | Self::PasskeyRegistration => FIVE_MINUTES,
             Self::SecondFactor | Self::Provider | Self::ProviderLink => TEN_MINUTES,
         }
     }

@@ -1,3 +1,4 @@
+use laravel::http::middleware::Throttle;
 use laravel::prelude::*;
 
 use crate::http::handlers::{
@@ -5,16 +6,25 @@ use crate::http::handlers::{
     second_factors, sso_backchannel, sso_links, sso_logins,
 };
 
+const BEGUN_PER_MINUTE: u32 = 60;
+
 pub fn guests(route: &mut Router) {
-    route.get("/auth/sso/{slug}/redirect", sso_logins::redirect);
+    let throttle = || Throttle::per_minute(BEGUN_PER_MINUTE).bucket("sign-in-begin");
+    route
+        .get("/auth/sso/{slug}/redirect", sso_logins::redirect)
+        .middleware(throttle());
     route.get("/login/challenge", second_factors::show);
     route.post("/login/challenge", second_factors::store);
-    route.post(
-        "/login/challenge/passkey/options",
-        passkey_logins::challenge_options,
-    );
+    route
+        .post(
+            "/login/challenge/passkey/options",
+            passkey_logins::challenge_options,
+        )
+        .middleware(throttle());
     route.post("/login/challenge/passkey", passkey_logins::challenge_finish);
-    route.post("/login/passkey/options", passkey_logins::login_options);
+    route
+        .post("/login/passkey/options", passkey_logins::login_options)
+        .middleware(throttle());
     route.post("/login/passkey", passkey_logins::login_finish);
 }
 

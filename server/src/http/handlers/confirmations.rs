@@ -1,4 +1,5 @@
 use acloud_core::Cloud;
+use acloud_core::identity::Step;
 use laravel::hash::Password;
 use laravel::prelude::*;
 use laravel::rate_limit::{self, Limit};
@@ -86,7 +87,7 @@ pub async fn passkey_options(
 ) -> Result<Json<RequestChallengeResponse>> {
     throttled(&account, request.ip()).await?;
 
-    options_for(account.user.id, &session, &cloud).await
+    options_for(Step::PasskeyConfirmation, account.user.id, &session, &cloud).await
 }
 
 pub async fn passkey_finish(
@@ -95,7 +96,14 @@ pub async fn passkey_finish(
     cloud: Inject<Cloud>,
     request: Request,
 ) -> Result<Response> {
-    verify(&session, &cloud, account.user.id, &request).await?;
+    verify(
+        Step::PasskeyConfirmation,
+        &session,
+        &cloud,
+        account.user.id,
+        &request,
+    )
+    .await?;
     confirm::mark(&session);
 
     Ok(StatusCode::NO_CONTENT.into_response())

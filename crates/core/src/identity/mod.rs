@@ -27,8 +27,9 @@ pub use passkeys::{PasskeyRow, Passkeys};
 pub use policy::{Policy, TwoFactorPolicy};
 pub use providers::{Provider, ProviderForm, Providers, SecretChange};
 pub use recovery::RECOVERY_CODE_COUNT;
+pub(crate) use sessions::end_what_remembers;
 pub use sessions::{
-    ConnectedApp, LoginSession, LoginSessions, NewLoginSession, SessionEnd, SsoSession,
+    ConnectedApp, Listed, LoginSession, LoginSessions, NewLoginSession, SessionEnd, SsoSession,
 };
 pub use sso::{Denial, LinkedIdentity, Links, Resolution, SsoClaims};
 pub use steps::{Step, Steps};

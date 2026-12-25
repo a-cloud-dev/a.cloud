@@ -1,6 +1,6 @@
 use acloud_core::Cloud;
 use acloud_core::identity::{NewLoginSession, Outcome, SsoClaims, SsoSession, Step};
-use laravel::auth::Auth;
+use laravel::auth::{Auth, Authenticatable};
 use laravel::prelude::*;
 use serde::{Deserialize, Serialize};
 
@@ -175,6 +175,28 @@ pub async fn bind(
             sso,
         })
         .await?;
+    session.put(DEVICE_KEY, token);
+    Ok(())
+}
+
+pub async fn bind_remembered(
+    session: &Session,
+    cloud: &Cloud,
+    arrival: &Arrival,
+    account: &Account,
+) -> acloud_core::Result<()> {
+    let sessions = &cloud.identity.sessions;
+    let new = NewLoginSession {
+        user_id: account.user.id,
+        method: "session".to_owned(),
+        ip: arrival.ip.clone(),
+        user_agent: arrival.user_agent.clone(),
+        sso: None,
+    };
+    let token = match account.remember_token() {
+        Some(remembered) => sessions.create_remembered(new, remembered).await?,
+        None => sessions.create(new).await?,
+    };
     session.put(DEVICE_KEY, token);
     Ok(())
 }

@@ -10,9 +10,9 @@ CREATE INDEX sign_in_steps_expiry ON sign_in_steps (expires_at);
 
 CREATE OR REPLACE FUNCTION end_logins_of(target BIGINT) RETURNS VOID AS $$
 BEGIN
+    UPDATE users SET remember_token = NULL WHERE id = target AND remember_token IS NOT NULL;
     DELETE FROM login_sessions WHERE user_id = target;
     DELETE FROM sign_in_steps WHERE user_id = target;
-    UPDATE users SET remember_token = NULL WHERE id = target AND remember_token IS NOT NULL;
 END;
 $$ LANGUAGE plpgsql;
 

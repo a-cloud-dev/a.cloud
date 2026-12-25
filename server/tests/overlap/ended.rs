@@ -2,7 +2,7 @@ use acloud_core::{Cloud, CloudConfig};
 use serde_json::json;
 
 use crate::client::Request;
-use crate::overlap::held::{Held, is_let_in, sign_in, started};
+use crate::overlap::held::{Cookies, Held, is_let_in, sign_in, started};
 use crate::running::{PASSWORD, Running};
 
 const SESSION: &str = "acloud_session";
@@ -130,4 +130,26 @@ async fn a_remembered_sign_in_that_opened_only_a_public_page_ends_with_all_other
 
     assert!(!is_let_in(&mut server, &quiet).await);
     assert!(is_let_in(&mut server, &here).await);
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn an_ended_sign_in_is_a_guest_on_public_pages_too() {
+    let mut server = started().await;
+    let other = sign_in(&mut server).await;
+    let here = sign_in(&mut server).await;
+    assert!(is_greeted(&mut server, &other).await);
+
+    let ended = server.send(Request::new("DELETE", "/account/sessions"));
+    assert_eq!(ended.await.0, 302);
+
+    assert!(!is_greeted(&mut server, &other).await);
+    assert!(is_greeted(&mut server, &here).await);
+}
+
+async fn is_greeted(server: &mut Running, cookies: &Cookies) -> bool {
+    let kept = std::mem::replace(&mut server.cookies, cookies.clone());
+    let (status, page) = server.send(Request::get("/no/such/page")).await;
+    server.cookies = kept;
+    assert_eq!(status, 404);
+    page.contains("\"username\":\"root\"") || page.contains("&quot;username&quot;:&quot;root&quot;")
 }

@@ -97,6 +97,7 @@ pub struct Held {
 }
 
 pub async fn start_authentication(
+    step: Step,
     user_id: i64,
     keys: &[Passkey],
     session: &Session,
@@ -107,20 +108,21 @@ pub async fn start_authentication(
         .start_passkey_authentication(keys)
         .map_err(|_| failure(PasskeyFailure::Ceremony))?;
     let held = Some(Held { user_id, state });
-    steps::begin(session, cloud, Step::PasskeyAnswer, Some(user_id), &held).await?;
+    steps::begin(session, cloud, step, Some(user_id), &held).await?;
 
     Ok(challenge)
 }
 
 pub async fn expect_no_answer(session: &Session, cloud: &Cloud) -> Result<(), Failure> {
-    Ok(steps::begin(session, cloud, Step::PasskeyAnswer, None, &None::<Held>).await?)
+    Ok(steps::begin(session, cloud, Step::PasskeySignIn, None, &None::<Held>).await?)
 }
 
 pub async fn take_authentication(
     session: &Session,
     cloud: &Cloud,
+    step: Step,
 ) -> Result<Option<Held>, Failure> {
-    let held: Option<Option<Held>> = steps::take(session, cloud, Step::PasskeyAnswer).await?;
+    let held: Option<Option<Held>> = steps::take(session, cloud, step).await?;
     Ok(held.flatten())
 }
 

@@ -1,4 +1,6 @@
-use acloud_core::identity::Step;
+use acloud_core::Error;
+use acloud_core::identity::{NewLoginSession, SsoSession, Step};
+use acloud_core::security_overview::end_everyone_except;
 use acloud_core::testing::aging::expire_sign_in_steps;
 use sqlx::PgPool;
 
@@ -25,19 +27,19 @@ async fn a_begun_step_is_taken_once_also_by_two_at_the_same_time(db: PgPool) {
 async fn a_begun_step_ends_by_itself_and_is_never_taken_as_another(db: PgPool) {
     let steps = world(db.clone()).cloud.identity.steps;
     let token = steps
-        .begin(Step::PasskeyAnswer, None, &"held")
+        .begin(Step::PasskeySignIn, None, &"held")
         .await
         .unwrap();
 
     let other = steps.take::<String>(Step::SecondFactor, &token).await;
     assert_eq!(other.unwrap(), None);
-    let read = steps.read::<String>(Step::PasskeyAnswer, &token).await;
+    let read = steps.read::<String>(Step::PasskeySignIn, &token).await;
     assert_eq!(read.unwrap().as_deref(), Some("held"));
 
     expire_sign_in_steps(&db).await.unwrap();
-    let read = steps.read::<String>(Step::PasskeyAnswer, &token).await;
+    let read = steps.read::<String>(Step::PasskeySignIn, &token).await;
     assert_eq!(read.unwrap(), None);
-    let taken = steps.take::<String>(Step::PasskeyAnswer, &token).await;
+    let taken = steps.take::<String>(Step::PasskeySignIn, &token).await;
     assert_eq!(taken.unwrap(), None);
 }
 
@@ -62,4 +64,105 @@ async fn a_begun_sign_in_ends_with_the_sign_ins_of_the_person(db: PgPool) {
     assert_eq!(ended.unwrap(), None);
     let kept = steps.read::<i64>(Step::SecondFactor, &of_ben).await;
     assert_eq!(kept.unwrap(), Some(2));
+}
+
+fn at_a_provider(user_id: i64) -> NewLoginSession {
+    NewLoginSession {
+        user_id,
+        method: "sso:one".to_owned(),
+        ip: "198.51.100.7".to_owned(),
+        user_agent: "A browser".to_owned(),
+        sso: Some(SsoSession {
+            provider_id: 1,
+            issuer: "https://issuer.example".to_owned(),
+            subject: "ann-there".to_owned(),
+            provider_sid: None,
+            id_token_sealed: None,
+        }),
+    }
+}
+
+fn remembered(user_id: i64) -> NewLoginSession {
+    NewLoginSession {
+        method: "session".to_owned(),
+        sso: None,
+        ..at_a_provider(user_id)
+    }
+}
+
+#[sqlx::test]
+async fn whoever_ends_sign_ins_ends_the_begun_ones_too(db: PgPool) {
+    sqlx::query(
+        "INSERT INTO oidc_providers (slug, label, issuer, client_id, created_at)
+         VALUES ('one', 'One', 'https://issuer.example', 'acloud', 1)",
+    )
+    .execute(&db)
+    .await
+    .unwrap();
+    let w = world(db.clone());
+    let identity = &w.cloud.identity;
+    let ann = user(&w, "ann").await;
+    let ben = user(&w, "ben").await;
+
+    for way in ["one", "others", "provider", "factors", "everyone"] {
+        let kept = identity.sessions.create(at_a_provider(ann)).await.unwrap();
+        let id = identity.sessions.touch(ann, &kept).await.unwrap().unwrap();
+        let begun = identity.steps.begin(Step::ProviderLink, Some(ann), &1);
+        let begun = begun.await.unwrap();
+        let other = identity.steps.begin(Step::ProviderLink, Some(ben), &2);
+        let other = other.await.unwrap();
+
+        match way {
+            "one" => identity.sessions.end(ann, id).await.unwrap(),
+            "others" => drop(identity.sessions.end_others(ann, Some(id)).await.unwrap()),
+            "provider" => {
+                let ended = identity
+                    .sessions
+                    .end_for_subject("https://issuer.example", Some("ann-there"), None)
+                    .await;
+                assert_eq!(ended.unwrap(), 2);
+            }
+            "factors" => identity.factors.reset_all(ann).await.unwrap(),
+            _ => drop(end_everyone_except(&db, ben).await.unwrap()),
+        }
+
+        let left = identity.steps.read::<i64>(Step::ProviderLink, &begun).await;
+        assert_eq!(left.unwrap(), None, "{way}");
+        let kept = identity.steps.read::<i64>(Step::ProviderLink, &other).await;
+        assert_eq!(kept.unwrap(), Some(2), "{way}");
+    }
+}
+
+#[sqlx::test]
+async fn a_remembered_sign_in_is_not_listed_after_all_others_were_ended(db: PgPool) {
+    let w = world(db.clone());
+    let ann = user(&w, "ann").await;
+    w.cloud.users.set_remember_token(ann, "kept").await.unwrap();
+    let sessions = w.cloud.identity.sessions.clone();
+    sessions
+        .create_remembered(remembered(ann), "kept")
+        .await
+        .unwrap();
+
+    let mut ending = db.begin().await.unwrap();
+    sqlx::query("UPDATE users SET remember_token = NULL WHERE id = $1")
+        .bind(ann)
+        .execute(&mut *ending)
+        .await
+        .unwrap();
+    let late = tokio::spawn({
+        let sessions = sessions.clone();
+        async move { sessions.create_remembered(remembered(ann), "kept").await }
+    });
+    tokio::time::sleep(std::time::Duration::from_millis(500)).await;
+    assert!(!late.is_finished());
+    sqlx::query("DELETE FROM login_sessions WHERE user_id = $1")
+        .bind(ann)
+        .execute(&mut *ending)
+        .await
+        .unwrap();
+    ending.commit().await.unwrap();
+
+    assert!(matches!(late.await.unwrap(), Err(Error::Unauthorized)));
+    assert!(sessions.list(ann).await.unwrap().is_empty());
 }

@@ -1,4 +1,5 @@
 use acloud_core::Cloud;
+use acloud_core::identity::Step;
 use laravel::auth::Auth;
 use laravel::prelude::*;
 use laravel::rate_limit::{self, Limit};
@@ -28,7 +29,7 @@ pub async fn challenge_options(
         return Err(Failure::invalid("passkey", "passkey_unavailable"));
     };
 
-    options_for(pending.user_id, &session, &cloud).await
+    options_for(Step::PasskeySecondFactor, pending.user_id, &session, &cloud).await
 }
 
 pub async fn challenge_finish(
@@ -40,7 +41,15 @@ pub async fn challenge_finish(
     let Some(pending) = challenge::current(&session, &cloud).await? else {
         return Ok(Redirect::to("/login"));
     };
-    if let Err(error) = verify(&session, &cloud, pending.user_id, &request).await {
+    if let Err(error) = verify(
+        Step::PasskeySecondFactor,
+        &session,
+        &cloud,
+        pending.user_id,
+        &request,
+    )
+    .await
+    {
         refuse(&cloud, &request, pending.user_id).await;
         return Err(error);
     }
@@ -83,7 +92,9 @@ pub async fn login_options(
     if keys.is_empty() {
         return decoy().await;
     }
-    let challenge = webauthn::start_authentication(user.id, &keys, &session, &cloud).await?;
+    let challenge =
+        webauthn::start_authentication(Step::PasskeySignIn, user.id, &keys, &session, &cloud)
+            .await?;
     let value = serde_json::to_value(challenge).map_err(|error| laravel::Error::new(500, error))?;
 
     Ok(Json(value))
@@ -95,7 +106,8 @@ pub async fn login_finish(
     cloud: Inject<Cloud>,
     request: Request,
 ) -> Result<Redirect> {
-    let Some(held) = webauthn::take_authentication(&session, &cloud).await? else {
+    let Some(held) = webauthn::take_authentication(&session, &cloud, Step::PasskeySignIn).await?
+    else {
         return Err(invalid());
     };
     let held_user = held.user_id;
@@ -129,6 +141,7 @@ async fn refuse(cloud: &Cloud, request: &Request, user_id: i64) {
 }
 
 pub(super) async fn options_for(
+    step: Step,
     user_id: i64,
     session: &Session,
     cloud: &Cloud,
@@ -138,18 +151,19 @@ pub(super) async fn options_for(
     if keys.is_empty() {
         return Err(Failure::invalid("passkey", "passkey_unavailable"));
     }
-    let challenge = webauthn::start_authentication(user_id, &keys, session, cloud).await?;
+    let challenge = webauthn::start_authentication(step, user_id, &keys, session, cloud).await?;
 
     Ok(Json(challenge))
 }
 
 pub(super) async fn verify(
+    step: Step,
     session: &Session,
     cloud: &Cloud,
     user_id: i64,
     request: &Request,
 ) -> Result<()> {
-    let held = webauthn::take_authentication(session, cloud)
+    let held = webauthn::take_authentication(session, cloud, step)
         .await?
         .filter(|held| held.user_id == user_id)
         .ok_or_else(invalid)?;
