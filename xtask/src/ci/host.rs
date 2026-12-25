@@ -5,10 +5,6 @@ use crate::ci::schedule::{Outcome, Status};
 
 const LANDLOCK_PROBE: &str = "import ctypes;print(ctypes.CDLL(None).syscall(444, None, 0, 1))";
 const STALL_TEST: &str = "stalled_transfers_neither_exhaust_threads_nor_memory";
-const CONFINEMENT_TESTS: &[&str] = &[
-    "a_confined_process_cannot_open_any_file_or_connect",
-    "a_scratch_folder_stays_writable_and_nothing_else_does",
-];
 const MACOS_GAPS: &[(&str, &str)] = &[
     (
         "large stall test",
@@ -74,19 +70,11 @@ impl Host {
         if step.program != "cargo" || !step.runs_sandboxed_children || !self.linux {
             return Vec::new();
         }
-        let mut skipped = Vec::new();
-        if !self.landlock {
-            skipped.extend_from_slice(CONFINEMENT_TESTS);
-        }
         if self.desktop_vm {
-            skipped.push(STALL_TEST);
+            vec!["--", "--skip", STALL_TEST]
+        } else {
+            Vec::new()
         }
-        if skipped.is_empty() {
-            return Vec::new();
-        }
-        std::iter::once("--")
-            .chain(skipped.into_iter().flat_map(|name| ["--skip", name]))
-            .collect()
     }
 
     pub fn gaps(&self, groups: &[Group]) -> Vec<Outcome> {
@@ -100,7 +88,7 @@ impl Host {
             if !self.landlock {
                 gaps.push((
                     "landlock confinement",
-                    "this kernel offers no Landlock; confinement tests were skipped and sandboxed children ran unconfined",
+                    "this kernel offers no Landlock; sandboxed children ran unconfined and the confinement tests fail",
                 ));
             }
             if self.desktop_vm {

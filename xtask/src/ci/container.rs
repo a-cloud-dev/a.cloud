@@ -1,10 +1,10 @@
+mod database;
+
 use crate::ci::checks::TITLE_VARIABLE;
 use crate::ci::env::Env;
 use crate::error::{Error, Result};
 use std::io::{Read, Write};
 use std::process::{Command, Stdio};
-use std::thread::sleep;
-use std::time::Duration;
 
 pub const GROUPS_VARIABLE: &str = "ACLOUD_CI_GROUPS";
 pub const MARKER_VARIABLE: &str = "ACLOUD_CI_CONTAINER";
@@ -13,11 +13,8 @@ pub const INNER: &[&str] = &["cargo", "xtask", "ci", "--linux", "--jobs", "1"];
 const DOCKERFILE: &str = "deploy/Dockerfile.ci";
 const IMAGE: &str = "acloud-ci:local";
 const NETWORK: &str = "acloud-ci-net";
-const POSTGRES: &str =
-    "postgres:17-alpine@sha256:f2febad71654f3a3a0585a140ec675e31956eb6503418d72f81e5b9a59350ef8";
 const CPUS: &str = "6";
 const MEMORY: &str = "6g";
-const READY_ATTEMPTS: u32 = 120;
 const PASSWORD_BYTES: usize = 24;
 const VOLUMES: &[(&str, &str)] = &[
     ("acloud-ci-registry", "/usr/local/cargo/registry"),
@@ -62,37 +59,6 @@ impl Drop for Cleanup<'_> {
 
 fn strings(items: &[&str]) -> Vec<String> {
     items.iter().map(|item| (*item).to_owned()).collect()
-}
-
-fn database_args(names: &Names) -> Vec<String> {
-    let data = format!("{}:/var/lib/postgresql/data", names.data);
-    strings(&[
-        "run",
-        "--detach",
-        "--name",
-        &names.database,
-        "--network",
-        NETWORK,
-        "--env",
-        "POSTGRES_USER=acloud",
-        "--env",
-        "POSTGRES_DB=acloud",
-        "--env",
-        "POSTGRES_HOST_AUTH_METHOD=scram-sha-256",
-        "--env",
-        "POSTGRES_INITDB_ARGS=--auth-host=scram-sha-256",
-        "--env",
-        "POSTGRES_PASSWORD",
-        "--volume",
-        &data,
-        POSTGRES,
-        "-c",
-        "max_connections=400",
-        "-c",
-        "fsync=off",
-        "-c",
-        "jit=off",
-    ])
 }
 
 fn run_args(names: &Names, forwarded: &[(&str, String)], command: &[String]) -> Vec<String> {
@@ -195,32 +161,6 @@ fn build_image(env: &Env) -> Result<()> {
     require(status.success(), "docker build")
 }
 
-fn start_database(env: &Env, names: &Names) -> Result<()> {
-    let known = env
-        .command("docker")
-        .args(["network", "inspect", NETWORK])
-        .output()?
-        .status
-        .success();
-    if !known {
-        let created = docker(env, &strings(&["network", "create", NETWORK]))?;
-        require(created, "docker network create")?;
-    }
-    require(docker(env, &database_args(names))?, "starting PostgreSQL")?;
-    for _ in 0..READY_ATTEMPTS {
-        let ready = env
-            .command("docker")
-            .args(["exec", &names.database, "pg_isready", "-q"])
-            .args(["-h", "127.0.0.1", "-U", "acloud", "-d", "acloud"])
-            .status()?;
-        if ready.success() {
-            return Ok(());
-        }
-        sleep(Duration::from_millis(500));
-    }
-    Err(Error::new("PostgreSQL in the container did not get ready"))
-}
-
 fn feed(env: &Env, revision: &str, args: &[String]) -> Result<bool> {
     let mut archive: Command = env.command("git");
     let mut archive = archive
@@ -285,9 +225,10 @@ pub fn run(env: &Env, command: &[String]) -> Result<bool> {
     let names = Names::new(std::process::id());
     let revision = snapshot(env)?;
     build_image(env)?;
+    database::build(env)?;
     let env = &with_credentials(env, &names, &password()?);
     let _cleanup = Cleanup { env, names: &names };
-    start_database(env, &names)?;
+    database::start(env, &names)?;
     let is_checks = command.is_empty();
     let command = if is_checks {
         let script = format!("rm -rf target/ci && exec {}", INNER.join(" "));
@@ -309,6 +250,7 @@ pub fn run(env: &Env, command: &[String]) -> Result<bool> {
 
 #[cfg(test)]
 mod tests {
+    use super::database::database_args;
     use super::*;
 
     fn flag_values<'a>(args: &'a [String], flag: &str) -> Vec<&'a str> {
