@@ -86,10 +86,10 @@ impl Evidence<'_> {
 
     fn shared(&self, room: &AskedRoom<'_>, (read, write): (&str, &str)) -> RoomRights {
         let place = (room.kind, room.id);
-        let write = self.may(room, place, write);
+        let read = self.may(room, place, read);
         RoomRights {
-            read: write || self.may(room, place, read),
-            write,
+            read,
+            write: read && self.may(room, place, write),
         }
     }
 }
