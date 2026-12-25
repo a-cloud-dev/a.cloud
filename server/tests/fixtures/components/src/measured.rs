@@ -31,6 +31,7 @@ impl Guest for Measured {
             "seed" => seed(),
             "find" => find(argument),
             "folder" => walk(argument),
+            "given" => given(),
             _ => return Answer::NotFound,
         };
         match done {
@@ -112,6 +113,19 @@ fn walk(folder: &str) -> Result<String, String> {
         after = page.next;
         if after.is_none() {
             return Ok(entries.to_string());
+        }
+    }
+}
+
+fn given() -> Result<String, String> {
+    let mut after = None;
+    let mut grants = 0;
+    loop {
+        let page = said(files::granted(after.as_deref(), PAGE))?;
+        grants += page.grants.len();
+        after = page.next;
+        if after.is_none() {
+            return Ok(grants.to_string());
         }
     }
 }

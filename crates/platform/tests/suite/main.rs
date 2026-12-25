@@ -13,6 +13,8 @@ mod directory;
 #[cfg(test)]
 mod drive;
 #[cfg(test)]
+mod drive_pages;
+#[cfg(test)]
 mod everyone;
 #[cfg(test)]
 mod finding;

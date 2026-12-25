@@ -61,17 +61,47 @@ pub(crate) async fn with_root_etag(
 }
 
 pub(crate) async fn find(conn: &mut PgConnection, user_id: i64, node_id: i64) -> Result<Entry> {
-    let row: EntryRow = sqlx::query_as(sql::FIND.as_str())
+    let found = find_each(conn, user_id, &[node_id]).await?;
+    found.into_iter().next().ok_or(Error::NotFound)
+}
+
+pub(crate) async fn find_each(
+    conn: &mut PgConnection,
+    user_id: i64,
+    node_ids: &[i64],
+) -> Result<Vec<Entry>> {
+    let rows: Vec<EntryRow> = sqlx::query_as(sql::FIND.as_str())
+        .bind(user_id)
+        .bind(unix_now())
+        .bind(node_ids)
+        .fetch_all(&mut *conn)
+        .await?;
+    let seen = rows
+        .into_iter()
+        .filter(|row| row.permissions != 0)
+        .collect();
+    let mut found = Vec::new();
+    for entry in entries_of(conn, user_id, seen).await? {
+        found.push(with_root_etag(conn, user_id, entry).await?);
+    }
+    Ok(found)
+}
+
+pub(crate) async fn children_page(
+    conn: &mut PgConnection,
+    user_id: i64,
+    node_id: i64,
+    (after, limit): (&str, i64),
+) -> Result<Vec<Entry>> {
+    let rows: Vec<EntryRow> = sqlx::query_as(sql::CHILDREN_PAGE.as_str())
         .bind(user_id)
         .bind(unix_now())
         .bind(node_id)
-        .fetch_one(&mut *conn)
+        .bind(after)
+        .bind(limit)
+        .fetch_all(conn)
         .await?;
-    if row.permissions == 0 {
-        return Err(Error::NotFound);
-    }
-    let entry = mounts::one(conn, user_id, row).await?;
-    with_root_etag(conn, user_id, entry).await
+    Ok(rows.into_iter().map(EntryRow::into_entry).collect())
 }
 
 pub(crate) async fn children(

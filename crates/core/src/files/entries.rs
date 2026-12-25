@@ -1,7 +1,8 @@
 use super::Picking;
 use super::read::limits;
 use super::read::{
-    children, crumbs, crumbs_of, find, recent, root, search, starred, trashed, usage,
+    children, children_page, crumbs, crumbs_of, find, find_each, recent, root, search, starred,
+    trashed, usage,
 };
 use super::{Crumb, Entry, Files, Permissions, PlaceFilter, Usage, mounts, sql};
 use crate::secret::unix_now;
@@ -33,6 +34,22 @@ impl Files {
             .await?
             .pop()
             .ok_or(Error::NotFound)
+    }
+
+    pub(crate) async fn find_each(&self, user_id: i64, node_ids: &[i64]) -> Result<Vec<Entry>> {
+        let found = find_each(&mut *self.db.acquire().await?, user_id, node_ids).await?;
+        self.lensed(user_id, found).await
+    }
+
+    pub(crate) async fn children_page(
+        &self,
+        user_id: i64,
+        node_id: i64,
+        page: (&str, i64),
+    ) -> Result<Vec<Entry>> {
+        let conn = &mut *self.db.acquire().await?;
+        let found = children_page(conn, user_id, node_id, page).await?;
+        self.lensed(user_id, found).await
     }
 
     pub(crate) async fn readers(&self, node_id: i64, people: &[i64]) -> Result<Vec<i64>> {

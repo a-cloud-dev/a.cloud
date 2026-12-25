@@ -93,11 +93,13 @@ impl Counted {
         tokio::time::sleep(LONGER_THAN_EVERY_CACHE).await;
         self.proxy.quiet().await;
         self.proxy.take();
+        let begun = std::time::Instant::now();
         let answer = self.get(account, path, headers).await;
+        let taken = begun.elapsed();
         self.proxy.quiet().await;
         let counts = Counts::of(&self.proxy.take());
         assert!(answer.contains(expected), "{path}: {answer}");
-        writeln!(std::io::stdout(), "{path}\n{counts}").expect("the table");
+        writeln!(std::io::stdout(), "{path}\n{counts}  in {taken:?}").expect("the table");
         counts
     }
 

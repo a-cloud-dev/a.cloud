@@ -7,6 +7,7 @@ use serde_json::json;
 use super::{Counted, PLUGIN, bounds};
 
 const FILES: usize = 1200;
+const FOLDERS: usize = 150;
 
 impl Counted {
     async fn choose(&self, node: i64) {
@@ -61,8 +62,33 @@ async fn listing_a_large_folder_stays_within_its_statements() {
     platform.within(&bounds(&[
         ("grants", 6),
         ("other", 7),
-        ("person", 25),
-        ("ping", 39),
+        ("person", 19),
+        ("ping", 33),
+        ("rules", 1),
+        ("session", 1),
+    ]));
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn listing_the_chosen_folders_stays_within_its_statements() {
+    let counted = Counted::with_the_app().await;
+    let cloud = counted.world.app.resolve::<Cloud>().await;
+    let person = counted.world.member.user.id;
+    let root = cloud.files.root(person).await.expect("root").node.id;
+    for number in 0..FOLDERS {
+        let name = format!("{number:04}");
+        let made = cloud.files.create_dir(person, root, &name).await;
+        counted.choose(made.expect("folder").node.id).await;
+    }
+    let path = format!("/apps/{PLUGIN}/given");
+
+    let platform = counted.call(&path, "150").await;
+
+    platform.within(&bounds(&[
+        ("grants", 1),
+        ("other", 8),
+        ("person", 3),
+        ("ping", 13),
         ("rules", 1),
         ("session", 1),
     ]));
