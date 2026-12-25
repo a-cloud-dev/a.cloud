@@ -3,10 +3,9 @@ use std::collections::BTreeSet;
 use sqlx::PgPool;
 
 use crate::capabilities::{Capabilities, CapabilityError, CapabilityResult, Invocation};
-use crate::iam::plugin::{Granted, Key, PluginRules};
+use crate::iam::plugin::{Granted, Key, PluginRules, declared_kinds, kind_of};
 
 const SEEN_BY: &str = include_str!("../../../sql/plugins/seen_by.sql");
-const DECLARED_BY: &str = include_str!("../../../sql/plugins/declared_by.sql");
 
 pub(crate) type Subject = (String, String);
 
@@ -14,7 +13,6 @@ pub(crate) type Subject = (String, String);
 struct Seen {
     person: i64,
     groups: Vec<i64>,
-    sees: Option<String>,
     #[sqlx(flatten)]
     granted: Granted,
 }
@@ -22,6 +20,7 @@ struct Seen {
 pub(crate) struct Audience<'a> {
     pub tenant: &'a str,
     pub plugin: &'a str,
+    pub digest: Option<&'a str>,
 }
 
 impl Capabilities {
@@ -33,6 +32,7 @@ impl Capabilities {
         let audience = Audience {
             tenant: &invocation.tenant,
             plugin: &invocation.plugin,
+            digest: Some(&invocation.digest),
         };
         match audience.unknown_kind(&self.db, about).await? {
             None => Ok(()),
@@ -67,18 +67,11 @@ impl Audience<'_> {
         db: &PgPool,
         subjects: &[Subject],
     ) -> Result<Option<String>, sqlx::Error> {
-        let kinds: BTreeSet<&str> = subjects.iter().map(|(kind, _)| kind.as_str()).collect();
-        for kind in kinds {
-            let is_declared: Option<bool> = sqlx::query_scalar(DECLARED_BY)
-                .bind(self.plugin)
-                .bind(kind)
-                .fetch_optional(db)
-                .await?;
-            if is_declared != Some(true) {
-                return Ok(Some(kind.to_owned()));
-            }
-        }
-        Ok(None)
+        let digest = self.digest.unwrap_or_default();
+        let declared = declared_kinds(db, self.plugin, digest).await?;
+        let is_unknown = |kind: &&str| !declared.iter().any(|found| found.kind == *kind);
+        let mut kinds = subjects.iter().map(|(kind, _)| kind.as_str());
+        Ok(kinds.find(is_unknown).map(str::to_owned))
     }
 
     async fn holders(
@@ -94,6 +87,7 @@ impl Audience<'_> {
             .bind(kind)
             .bind(id)
             .bind(people)
+            .bind(self.digest)
             .fetch_all(db)
             .await?;
         Ok(found
@@ -110,8 +104,9 @@ impl Audience<'_> {
             kind,
         };
         let lens = rules.lens(seen.person, &seen.groups);
-        seen.sees
-            .as_deref()
-            .is_some_and(|action| lens.permits(key, action, seen.granted.has(action)))
+        kind_of(self.plugin, seen.granted.declared.as_ref()).is_some_and(|declared| {
+            let sees = declared.sees.as_deref();
+            sees.is_some_and(|action| lens.holds(key, declared.shows(), &seen.granted, action))
+        })
     }
 }

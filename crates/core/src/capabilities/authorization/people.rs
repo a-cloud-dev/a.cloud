@@ -82,7 +82,6 @@ impl Capabilities {
             .people_on(&invocation.tenant, &resource, &candidates, None)
             .await?
             .iter()
-            .filter(|person| person.sees(&rules, &resource, &declared))
             .map(|person| person.actions(&rules, &resource, &declared))
             .filter(|found| match asked.action {
                 Some(action) => found.actions.iter().any(|held| held == action),

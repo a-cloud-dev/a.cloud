@@ -9,7 +9,7 @@ use super::{Resource, check_reference, owned, unavailable};
 use crate::capabilities::identity::MAX_LOOKUP;
 use crate::capabilities::live::LiveSubject;
 use crate::capabilities::{Capabilities, CapabilityError, CapabilityResult, Invocation};
-use crate::iam::plugin::{Granted, Key, PluginRules};
+use crate::iam::plugin::{Granted, Key, PluginRules, Shows};
 
 const PEOPLE: &str = "SELECT a.place, u.id AS person,
     ARRAY(SELECT group_id FROM group_members WHERE user_id = u.id) AS groups,
@@ -56,6 +56,10 @@ pub(super) async fn people_claiming(
 pub(super) const REGISTERED: &str = "SELECT EXISTS (SELECT 1 FROM plugin_resources
     WHERE tenant = $1 AND plugin_id = $2 AND kind = $3 AND resource_id = $4)";
 
+const WATCHED: &str = "SELECT EXISTS (SELECT 1 FROM plugin_resources
+        WHERE tenant = $1 AND plugin_id = $2 AND kind = $3 AND resource_id = $4),
+    EXISTS (SELECT 1 FROM users WHERE id = $5 AND NOT is_disabled)";
+
 #[derive(Debug, Clone, Copy)]
 pub struct Watcher<'a> {
     pub tenant: &'a str,
@@ -73,7 +77,13 @@ pub(super) struct Person {
 }
 
 impl Person {
-    pub(super) fn may(&self, rules: &PluginRules, resource: &Resource, action: &str) -> bool {
+    pub(super) fn may(
+        &self,
+        rules: &PluginRules,
+        resource: &Resource,
+        kind: Shows<'_>,
+        action: &str,
+    ) -> bool {
         let key = Key {
             number: self.granted.number,
             plugin: &resource.owner,
@@ -81,7 +91,7 @@ impl Person {
         };
         rules
             .lens(self.person, &self.groups)
-            .permits(key, action, self.granted.has(action))
+            .holds(key, kind, &self.granted, action)
     }
 
     pub(super) fn sees(
@@ -92,7 +102,7 @@ impl Person {
     ) -> bool {
         declared
             .sees()
-            .is_some_and(|action| self.may(rules, resource, action))
+            .is_some_and(|action| self.may(rules, resource, declared.shows(), action))
     }
 
     pub(super) fn actions(
@@ -101,7 +111,7 @@ impl Person {
         resource: &Resource,
         declared: &Declared,
     ) -> PersonActions {
-        let held = |action: &&String| self.may(rules, resource, action);
+        let held = |action: &&String| self.may(rules, resource, declared.shows(), action);
         PersonActions {
             person: self.person.to_string(),
             actions: declared.actions().iter().filter(held).cloned().collect(),
@@ -133,7 +143,7 @@ fn require_a_right(
     if one_sees(of_caller, rules, resource, declared) {
         Ok(())
     } else {
-        Err(CapabilityError::Denied)
+        Err(CapabilityError::NotFound)
     }
 }
 
@@ -165,8 +175,7 @@ impl Capabilities {
         Ok(found
             .iter()
             .filter(|person| asked.contains(&person.person))
-            .filter(|person| person.sees(&rules, &resource, &declared))
-            .filter(|person| person.may(&rules, &resource, action))
+            .filter(|person| person.may(&rules, &resource, declared.shows(), action))
             .map(|person| person.person.to_string())
             .collect())
     }
@@ -179,16 +188,18 @@ impl Capabilities {
         let audience = Audience {
             tenant: watcher.tenant,
             plugin: watcher.plugin,
+            digest: None,
         };
-        let registered: bool = sqlx::query_scalar(REGISTERED)
+        let (registered, enabled): (bool, bool) = sqlx::query_as(WATCHED)
             .bind(watcher.tenant)
             .bind(watcher.plugin)
             .bind(&subject.kind)
             .bind(&subject.id)
+            .bind(watcher.user)
             .fetch_one(&self.db)
             .await?;
-        if !registered {
-            return Ok(true);
+        if !(registered && enabled) {
+            return Ok(enabled);
         }
         let rules = PluginRules::load(&self.db).await.map_err(unavailable)?;
         let subject = [(subject.kind.clone(), subject.id.clone())];

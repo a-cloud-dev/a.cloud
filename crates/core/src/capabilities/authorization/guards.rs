@@ -6,7 +6,7 @@ use sqlx::PgConnection;
 use sqlx::types::Json;
 
 use super::others::REGISTERED;
-use super::{SHARE_ACTION, audited, check_reference, lock_resource, owned};
+use super::{audited, check_reference, lock_resource, owned};
 use crate::capabilities::{Capabilities, CapabilityError, CapabilityResult, Invocation};
 use crate::iam::plugin::{LiveRights, declared_kinds};
 
@@ -93,10 +93,10 @@ impl Capabilities {
         let user = self.require_user(invocation).await?;
         self.check_guard(invocation, kind, guard).await?;
         let resource = owned(invocation, kind, id);
-        let standing = self.standing(&invocation.tenant, &resource, user).await?;
+        let standing = self.standing(invocation, &resource, user).await?;
         let mut tx = self.db.begin().await?;
         lock_resource(&mut tx, &invocation.tenant, &resource).await?;
-        if !standing.held(&mut tx, user).await?.may(SHARE_ACTION) {
+        if !standing.held(&mut tx, user).await?.may_manage() {
             return Err(CapabilityError::Denied);
         }
         for right in guard.rights() {

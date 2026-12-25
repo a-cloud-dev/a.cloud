@@ -61,25 +61,14 @@ impl Evidence<'_> {
             kind: kind.to_owned(),
             id: id.to_owned(),
         };
-        let Some(sees) = self.sees(room, kind) else {
+        let of = (room.watcher.plugin.to_owned(), room.digest.to_owned());
+        let declared = self.declared.get(&of);
+        let Some(found) = declared.and_then(|all| all.iter().find(|one| one.kind == kind)) else {
             return false;
         };
         self.people
             .get(&room.claim(kind, id))
-            .is_some_and(|person| {
-                person.may(&self.rules, &resource, sees)
-                    && person.may(&self.rules, &resource, action)
-            })
-    }
-
-    fn sees(&self, room: &AskedRoom<'_>, kind: &str) -> Option<&str> {
-        let of = (room.watcher.plugin.to_owned(), room.digest.to_owned());
-        let found = self
-            .declared
-            .get(&of)?
-            .iter()
-            .find(|one| one.kind == kind)?;
-        found.sees.as_deref()
+            .is_some_and(|person| person.may(&self.rules, &resource, found.shows(), action))
     }
 
     fn holds_all(&self, room: &AskedRoom<'_>, lists: &[Vec<RoomRight>]) -> bool {

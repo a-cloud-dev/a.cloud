@@ -1,5 +1,5 @@
 use crate::capabilities::{Capabilities, CapabilityError, CapabilityResult, Invocation};
-use crate::iam::plugin::{active_kinds, declared_kinds};
+use crate::iam::plugin::{Shows, active_kinds, declared_kinds};
 
 const MAX_ACTIONS: usize = 16;
 
@@ -15,6 +15,10 @@ impl Declared {
 
     pub(super) fn sees(&self) -> Option<&str> {
         self.sees.as_deref()
+    }
+
+    pub(super) fn shows(&self) -> Shows<'_> {
+        (&self.actions, self.sees())
     }
 
     pub(super) fn require_known(&self, action: &str) -> CapabilityResult<()> {

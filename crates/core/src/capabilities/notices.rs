@@ -140,6 +140,7 @@ impl Capabilities {
         let audience = Audience {
             tenant: &invocation.tenant,
             plugin: &invocation.plugin,
+            digest: Some(&invocation.digest),
         };
         self.require_seen(invocation, about).await?;
         let seeing = audience.who_sees(&self.db, &rules, about, asked).await?;

@@ -3,7 +3,7 @@ use sqlx::{PgConnection, Postgres, Transaction};
 
 use super::delegation::require_manager_left;
 use super::members::{MAX_SHARES_PER_RESOURCE, NewShare};
-use super::{Member, Resource, SHARE_ACTION, audited, check_reference, lock_resource, owned};
+use super::{Member, Resource, audited, check_reference, lock_resource, owned};
 use crate::capabilities::{Capabilities, CapabilityError, CapabilityResult, Invocation};
 use crate::secret::unix_now;
 
@@ -88,11 +88,11 @@ impl Capabilities {
         check_reference(kind, id)?;
         let user = self.require_user(invocation).await?;
         let resource = owned(invocation, kind, id);
-        let standing = self.standing(&invocation.tenant, &resource, user).await?;
+        let standing = self.standing(invocation, &resource, user).await?;
         let mut tx = self.db.begin().await?;
         lock_resource(&mut tx, &invocation.tenant, &resource).await?;
         let held = standing.held(&mut tx, user).await?;
-        if !(held.is_owner() && held.may(SHARE_ACTION)) {
+        if !(held.is_owner() && held.may_manage()) {
             return Err(CapabilityError::Denied);
         }
         move_owner(&mut tx, &invocation.tenant, &resource, new_owner).await?;
@@ -109,13 +109,12 @@ impl Capabilities {
         check_reference(kind, id)?;
         let user = self.require_user(invocation).await?;
         let resource = owned(invocation, kind, id);
-        let standing = self.standing(&invocation.tenant, &resource, user).await?;
+        let standing = self.standing(invocation, &resource, user).await?;
         let mut tx = self.db.begin().await?;
         let shared = lock_resource(&mut tx, &invocation.tenant, &resource).await?;
-        let mut needed = shared_actions(&mut tx, &invocation.tenant, &resource).await?;
-        needed.push(SHARE_ACTION.to_owned());
+        let shared_out = shared_actions(&mut tx, &invocation.tenant, &resource).await?;
         let held = standing.held(&mut tx, user).await?;
-        if !((shared || held.is_owner()) && needed.iter().all(|a| held.may(a))) {
+        if !((shared || held.is_owner()) && held.may_manage() && held.may_all(&shared_out)) {
             return Err(CapabilityError::Denied);
         }
         remove(tx, invocation, &resource, user).await

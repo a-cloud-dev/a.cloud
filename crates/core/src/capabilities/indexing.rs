@@ -109,7 +109,11 @@ pub(crate) async fn visible_entries(
     let rules = PluginRules::load(db).await?;
     let mut visible = HashSet::new();
     for (id, tenant, plugin, about) in &rows {
-        let audience = Audience { tenant, plugin };
+        let audience = Audience {
+            tenant,
+            plugin,
+            digest: None,
+        };
         let seeing = audience
             .who_sees(db, &rules, &subject_pairs(about), &[user])
             .await?;

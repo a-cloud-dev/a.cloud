@@ -21,9 +21,15 @@ A plugin defines kinds, actions and roles in its manifest. A role is a named set
 
 A rule that runs later stores who created it, and asks with `allowed` whether that person still may do it at that moment. The identity of an absent person is never stored or replayed.
 
+## Seeing comes first
+
+Every kind has one action that means seeing: `view`, or the one `to_see` names. Whoever may not do it holds no action on the thing at all, owner or not: `check`, lists, people, live rooms, search, notifications and sharing all answer as if there were no share. An action the kind does not declare is never held.
+
+A notification already delivered is a message somebody has read. It stays in the list when the right is taken away later.
+
 ## Lists and questions
 
-`accessible(kind, action, after, limit)` returns at most 1000 of the caller's resources of an own kind, ordered by id, each with the declared actions the caller may do, and the id to continue after. `allowed(kind, id, action, people)` returns those of at most 100 people who may. `people(kind, id, action, after, limit)` returns everyone who holds the action, or any action, on a resource of the app itself: the owner, the people and groups it is shared with, minus what a deny rule takes. At most 200 a page, ordered by id, each with the declared actions they may do. Someone who holds nothing on the resource gets `not-found`, the same as for an unknown one; the service identity of the plugin always gets the answer. All three decide exactly like `check`. Unknown and disabled people are never in the answer.
+`accessible(kind, action, after, limit)` returns at most 1000 of the caller's resources of an own kind, ordered by id, each with the declared actions the caller may do, and the id to continue after. `allowed(kind, id, action, people)` returns those of at most 100 people who may. `people(kind, id, action, after, limit)` returns everyone who holds the action, or any action, on a resource of the app itself: the owner, the people and groups it is shared with, minus what a deny rule takes. At most 200 a page, ordered by id, each with the declared actions they may do. Someone who holds nothing on the resource gets `not-found`, the same as for an unknown one; the service identity of the plugin always gets the answer. All three decide exactly like `check`, and `allowed` answers `not-found` to a person who holds nothing as well. Unknown and disabled people are never in the answer.
 
 ## A resource nobody can manage
 

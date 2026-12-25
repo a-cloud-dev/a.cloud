@@ -40,8 +40,7 @@ pub(super) async fn require_may_change(
         return Ok(shared);
     }
     let held = standing.held(connection, change.user).await?;
-    let may_manage = held.may(SHARE_ACTION);
-    if may_manage && change.wanted.iter().chain(&current).all(|a| held.may(a)) {
+    if held.may_manage() && held.may_all(change.wanted.iter().chain(&current)) {
         Ok(shared)
     } else {
         Err(CapabilityError::Denied)

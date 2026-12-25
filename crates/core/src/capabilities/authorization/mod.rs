@@ -141,7 +141,7 @@ impl Capabilities {
     ) -> CapabilityResult<bool> {
         check_reference(&resource.kind, &resource.id)?;
         let user = self.require_user(invocation).await?;
-        let standing = self.standing(&invocation.tenant, resource, user).await?;
+        let standing = self.standing(invocation, resource, user).await?;
         let mut connection = self.db.acquire().await?;
         Ok(standing.held(&mut connection, user).await?.may(action))
     }
@@ -156,7 +156,7 @@ impl Capabilities {
         let declared = self
             .declared_by(invocation, &resource.owner, &resource.kind)
             .await?;
-        let standing = self.standing(&invocation.tenant, resource, user).await?;
+        let standing = self.standing(invocation, resource, user).await?;
         let mut connection = self.db.acquire().await?;
         let held = standing.held(&mut connection, user).await?;
         Ok(declared
@@ -179,7 +179,7 @@ impl Capabilities {
         let user = self.require_user(invocation).await?;
         self.declared(invocation, kind).await?.require(actions)?;
         let resource = owned(invocation, kind, id);
-        let standing = self.standing(&invocation.tenant, &resource, user).await?;
+        let standing = self.standing(invocation, &resource, user).await?;
         let mut tx = self.db.begin().await?;
         let change = Change {
             user,
@@ -212,12 +212,9 @@ impl Capabilities {
         check_reference(kind, id)?;
         let user = self.require_user(invocation).await?;
         let resource = owned(invocation, kind, id);
-        let standing = self.standing(&invocation.tenant, &resource, user).await?;
+        let standing = self.standing(invocation, &resource, user).await?;
         let mut connection = self.db.acquire().await?;
-        let declared = self.declared(invocation, kind).await?;
-        let held = standing.held(&mut connection, user).await?;
-        let sees = declared.sees().is_some_and(|action| held.may(action));
-        if !(sees && held.may(SHARE_ACTION)) {
+        if !standing.held(&mut connection, user).await?.may_manage() {
             return Err(CapabilityError::Denied);
         }
         let rows: Vec<ShareRow> = sqlx::query_as(
@@ -239,7 +236,7 @@ impl Capabilities {
         let mut connection = self.db.acquire().await?;
         let (resource, grantee) = find_share(&mut connection, invocation, share).await?;
         drop(connection);
-        let standing = self.standing(&invocation.tenant, &resource, user).await?;
+        let standing = self.standing(invocation, &resource, user).await?;
         let mut tx = self.db.begin().await?;
         let change = Change {
             user,

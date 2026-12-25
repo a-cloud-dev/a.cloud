@@ -4,6 +4,7 @@ use serde::Deserialize;
 use sqlx::{PgConnection, PgPool};
 
 use super::super::Iam;
+use super::Shows;
 use crate::Result;
 
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -78,6 +79,20 @@ fn kinds(plugin: &str, declared: Option<serde_json::Value>) -> Vec<PluginKind> {
             live: found.live,
         })
         .collect()
+}
+
+pub(crate) fn kind_of(
+    plugin: &str,
+    declared: Option<&sqlx::types::Json<serde_json::Value>>,
+) -> Option<PluginKind> {
+    let one = serde_json::Value::Array(vec![declared?.0.clone()]);
+    kinds(plugin, Some(one)).pop()
+}
+
+impl PluginKind {
+    pub(crate) fn shows(&self) -> Shows<'_> {
+        (&self.actions, self.sees.as_deref())
+    }
 }
 
 pub(crate) async fn declared_kinds(
