@@ -152,11 +152,7 @@ instance = "InstanceInfo"
 "DELETE /admin/security/users/{id}/tokens" = { access = "admin" }
 "POST /files/folders" = { input = "CreateFolderRequest", access = "session" }
 "POST /files/{id}/relocate" = { input = "RelocateRequest", access = "session" }
-"POST /files/{id}/copy" = { input = "RelocateRequest", access = "session" }
-"PUT /files/{id}/star" = { input = "StarRequest", access = "session" }
-"POST /files/{id}/trash" = { access = "session" }
-"POST /files/{id}/restore" = { access = "session" }
-"DELETE /files/{id}" = { access = "session" }
+"POST /files/actions" = { input = "FilesActionRequest", returns = "redirect back; every file is checked before any is changed, errors name the refused ones as files.<id>", access = "session" }
 "DELETE /files/trash" = { access = "session" }
 "POST /versions/{id}/restore" = { access = "session" }
 "GET /versions/{id}/content" = { output = "the bytes of an older version, as a download; 404 for versions of files the person cannot read", access = "session" }

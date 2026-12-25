@@ -214,6 +214,10 @@ export type FilePlace = { kind: PlaceKind, id: number | null, name: string, };
 
 export type FileVersion = { id: number, size: number, modifiedAt: number, };
 
+export type FilesAction = "star" | "unstar" | "trash" | "restore" | "purge" | "move" | "copy";
+
+export type FilesActionRequest = { action: FilesAction, ids: number[], parentId?: number, names?: Array<string>, };
+
 export type FilesHome = { folders: Array<FileEntry>, files: Array<Suggestion>, };
 
 export type FolderView = { folder: FileEntry, crumbs: Array<Crumb>, entries: Array<FileEntry>, total: number, folders: number, next: string | null, };
@@ -473,8 +477,6 @@ export type SsoButton = { slug: string, label: string, };
 export type SsoConfirmView = { provider: string, email: string | null, };
 
 export type SsoSettings = { ssoOnly: boolean, twoFactorPolicy: string, allowPrivateNetworks: boolean, };
-
-export type StarRequest = { isStarred: boolean, };
 
 export type StartPageRequest = { page: string, };
 

@@ -67,8 +67,8 @@ pub use deletion::{DeleteUserRequest, DeletedAccountView, DeletionMode, Deletion
 pub use error::ApiError;
 pub use files::{
     CreateFolderRequest, Crumb, EntryPage, FileActivity, FileComment, FileEntry, FileList,
-    FilePlace, FileVersion, FolderView, NewFileComment, PlaceKind, RelocateRequest, SelectedIds,
-    StarRequest,
+    FilePlace, FileVersion, FilesAction, FilesActionRequest, FolderView, NewFileComment, PlaceKind,
+    RelocateRequest, SelectedIds,
 };
 pub use health::{
     HealthCheckView, HealthFact, HealthStatus, StorageSummaryView, StorageUserView,

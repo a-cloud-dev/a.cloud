@@ -231,6 +231,7 @@ export const enCore = {
   'error.code.email': 'Enter a valid email address',
   'error.code.max_length': 'Use at most {n} characters',
   'error.code.already_exists': 'That name is already taken',
+  'error.code.locked': 'The file is locked by someone else',
   'error.code.name_forbidden': 'That name is not allowed',
   'error.code.name_invalid': 'That name contains characters that are not allowed',
   'error.code.username_invalid': 'Use letters, numbers, dots, dashes and underscores',

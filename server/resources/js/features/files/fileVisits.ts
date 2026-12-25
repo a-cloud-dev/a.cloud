@@ -1,7 +1,8 @@
 import { router } from '@inertiajs/react'
-import type { Errors } from '@inertiajs/core'
-import type { FileEntry } from '@/types/api'
-import { tNow, tNowPlural } from '@/i18n'
+import type { Errors, RequestPayload } from '@inertiajs/core'
+import type { FileEntry, FilesAction, FilesActionRequest } from '@/types/api'
+import { currentTranslator, tNow, tNowPlural } from '@/i18n'
+import { serverError } from '@/i18n/serverErrors'
 import { notify, notifyError } from '@/ui/hooks/snackbar'
 import { isPastFirstPage } from './loadedPages'
 import { idSet, patchEntries, type EntryUpdate } from './propsPatch'
@@ -9,21 +10,25 @@ import { idSet, patchEntries, type EntryUpdate } from './propsPatch'
 const AROUND = ['folder', 'crumbs', 'me']
 const RELOAD = [...AROUND, 'entries']
 
-type Verb = 'post' | 'put' | 'delete'
-
 type Step = {
-  method: Verb
+  method: 'post' | 'delete'
   url: string
-  data?: Record<string, string | number | boolean>
+  data?: RequestPayload
   update?: EntryUpdate
   ids: ReadonlySet<number>
+  entries?: readonly FileEntry[]
   quiet?: boolean
   bringsBack?: boolean
 }
 
-function firstError(errors: Errors): string {
-  const first = Object.values(errors)[0]
-  return typeof first === 'string' ? first : tNow('error.generic')
+const PER_FILE = 'files.'
+
+function problemOf(errors: Errors, entries: readonly FileEntry[]): string {
+  const refused = entries.filter((entry) => errors[`${PER_FILE}${entry.id}`])
+  const [key, raw] = Object.entries(errors)[0] ?? []
+  const reason = serverError(currentTranslator(), raw) ?? tNow('error.generic')
+  if (!key?.startsWith(PER_FILE) || refused.length === 0) return reason
+  return tNow('toast.refused', { names: refused.map((entry) => entry.name).join(', '), reason })
 }
 
 function visitStep(step: Step, onSuccess: () => void, onFailure: (problem: string) => void): void {
@@ -43,7 +48,7 @@ function visitStep(step: Step, onSuccess: () => void, onFailure: (problem: strin
     reset: keepsRows ? [] : ['entries'],
     optimistic: update ? (props) => patchEntries(props, ids, update) : undefined,
     onSuccess,
-    onError: (errors) => fail(firstError(errors)),
+    onError: (errors) => fail(problemOf(errors, step.entries ?? [])),
     onHttpException: () => {
       fail(tNow('error.generic'))
       return false
@@ -55,42 +60,29 @@ function visitStep(step: Step, onSuccess: () => void, onFailure: (problem: strin
   })
 }
 
-function runChain(steps: readonly Step[], onDone: () => void): void {
-  const [first, ...rest] = steps
-  if (!first) {
-    onDone()
-    return
-  }
-  visitStep(first, () => runChain(rest, onDone), () => undefined)
+type Extra = Pick<FilesActionRequest, 'parentId' | 'names'>
+
+function act(action: FilesAction, entries: readonly FileEntry[], onDone: () => void, extra: Partial<Extra> = {}, shown: Pick<Step, 'update' | 'bringsBack'> = {}): void {
+  const data = { action, ids: entries.map((entry) => entry.id), ...extra }
+  visitStep({ method: 'post', url: '/files/actions', data, entries, ids: idSet(entries), ...shown }, onDone, () => undefined)
 }
 
 export function starEntries(entries: readonly FileEntry[], isStarred: boolean): void {
-  const ids = idSet(entries)
   const update: EntryUpdate = (entry) => ({ ...entry, isStarred })
-  const steps = entries.map((entry): Step => ({ method: 'put', url: `/files/${entry.id}/star`, data: { isStarred }, update, ids }))
-  runChain(steps, () => (isStarred ? notify(tNowPlural('toast.starred', entries.length)) : undefined))
+  act(isStarred ? 'star' : 'unstar', entries, () => (isStarred ? notify(tNowPlural('toast.starred', entries.length)) : undefined), {}, { update })
 }
 
 export function restoreEntries(entries: readonly FileEntry[]): void {
-  const ids = idSet(entries)
-  const steps = entries.map((entry): Step => ({ method: 'post', url: `/files/${entry.id}/restore`, update: () => null, ids, bringsBack: true }))
-  runChain(steps, () => notify(tNowPlural('toast.restored', entries.length)))
+  act('restore', entries, () => notify(tNowPlural('toast.restored', entries.length)), {}, { update: () => null, bringsBack: true })
 }
 
 export function trashEntries(entries: readonly FileEntry[]): void {
-  const ids = idSet(entries)
-  const steps = entries.map((entry): Step => ({ method: 'post', url: `/files/${entry.id}/trash`, update: () => null, ids }))
-  runChain(steps, () =>
-    notify(tNowPlural('toast.trashed', entries.length), {
-      action: { label: tNow('common.undo'), run: () => restoreEntries(entries) },
-    }),
-  )
+  const undo = { label: tNow('common.undo'), run: () => restoreEntries(entries) }
+  act('trash', entries, () => notify(tNowPlural('toast.trashed', entries.length), { action: undo }), {}, { update: () => null })
 }
 
 export function purgeEntries(entries: readonly FileEntry[]): void {
-  const ids = idSet(entries)
-  const steps = entries.map((entry): Step => ({ method: 'delete', url: `/files/${entry.id}`, update: () => null, ids }))
-  runChain(steps, () => notify(tNowPlural('toast.purged', entries.length)))
+  act('purge', entries, () => notify(tNowPlural('toast.purged', entries.length)), {}, { update: () => null })
 }
 
 export function emptyTrash(): void {
@@ -123,28 +115,18 @@ export function renameEntry(entry: FileEntry, parentId: number, name: string, { 
 }
 
 export function moveEntries(entries: readonly FileEntry[], fromParent: number, toParent: number, folderName: string, withUndo = true): void {
-  const ids = idSet(entries)
-  const steps = entries.map(
-    (entry): Step => ({ method: 'post', url: `/files/${entry.id}/relocate`, data: { parentId: toParent, name: entry.name }, update: () => null, ids, bringsBack: !withUndo }),
-  )
-  runChain(steps, () => {
+  const done = () => {
     if (!withUndo) return
     notify(tNowPlural('toast.moved', entries.length, { folder: folderName }), {
       action: { label: tNow('common.undo'), run: () => moveEntries(entries, toParent, fromParent, '', false) },
     })
-  })
+  }
+  act('move', entries, done, { parentId: toParent }, { update: () => null, bringsBack: !withUndo })
 }
 
 export function copyEntries(entries: readonly FileEntry[], parentId: number, sameFolder: boolean): void {
-  const steps = entries.map(
-    (entry): Step => ({
-      method: 'post',
-      url: `/files/${entry.id}/copy`,
-      data: { parentId, name: sameFolder ? tNow('files.copyName', { name: entry.name }) : entry.name },
-      ids: new Set(),
-    }),
-  )
-  runChain(steps, () => notify(tNowPlural('toast.copied', entries.length)))
+  const names = sameFolder ? entries.map((entry) => tNow('files.copyName', { name: entry.name })) : undefined
+  act('copy', entries, () => notify(tNowPlural('toast.copied', entries.length)), { parentId, names })
 }
 
 export function createFolder(parentId: number, name: string): Promise<string | null> {

@@ -142,9 +142,10 @@ async fn a_file_taken_away_meanwhile_is_not_acted_on() {
 
     let trashed = world
         .app
-        .post(format!("/files/{node}/trash"))
+        .post("/files/actions")
         .acting_as(&world.member)
         .header("x-acloud-zone", "admin")
+        .json(json!({ "action": "trash", "ids": [node] }))
         .await;
     assert!(trashed.status().is_redirection(), "{}", trashed.status());
 

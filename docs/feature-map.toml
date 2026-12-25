@@ -168,7 +168,7 @@ id = "files.move-copy"
 area = "files"
 title = "Rename, move and copy"
 status = "done"
-endpoints = ["POST /files/{id}/relocate", "POST /files/{id}/copy"]
+endpoints = ["POST /files/{id}/relocate", "POST /files/actions"]
 tests = ["server/resources/e2e/files.spec.ts::star, rename with undo, new folder and context menu", "crates/core/tests/it/files_tree_2.rs::relocate_renames_moves_overwrites_and_refuses_cycles_root_and_bad_names", "crates/dav/tests/dav/tree_ops.rs::copy_duplicates_content"]
 [feature.ui]
 route = "/files"
@@ -179,7 +179,7 @@ id = "files.star-recent"
 area = "files"
 title = "Star files and see recent files"
 status = "done"
-endpoints = ["PUT /files/{id}/star", "GET /files/recent", "GET /files/starred"]
+endpoints = ["POST /files/actions", "GET /files/recent", "GET /files/starred"]
 tests = ["crates/core/tests/it/files_tree.rs::trashed_folder_hides_children_from_recent_starred_and_search"]
 [feature.ui]
 route = "/files/starred"
@@ -201,8 +201,8 @@ id = "trash"
 area = "trash"
 title = "Trash, restore and purge"
 status = "done"
-endpoints = ["GET /files/trash", "POST /files/{id}/trash", "POST /files/{id}/restore", "DELETE /files/{id}", "DELETE /files/trash"]
-tests = ["crates/core/tests/it/files_tree_2.rs::restore_goes_to_a_reachable_parent_or_root_and_avoids_name_clashes", "crates/dav/tests/dav/trash.rs::delete_purges_one_item_or_empties_the_bin"]
+endpoints = ["GET /files/trash", "POST /files/actions", "DELETE /files/trash"]
+tests = ["server/tests/file_actions.rs::one_request_trashes_restores_and_deletes_several_files", "server/tests/file_actions.rs::one_file_the_person_may_not_touch_stops_the_whole_request", "server/tests/file_actions.rs::several_files_are_copied_under_given_names_and_moved_and_a_taken_name_is_named", "server/resources/js/features/files/fileVisits.dom.test.tsx::several files are sent in one visit with the list of their ids", "server/resources/js/features/files/fileVisits.dom.test.tsx::a refusal names the files it happened to and why", "crates/core/tests/it/files_tree_2.rs::restore_goes_to_a_reachable_parent_or_root_and_avoids_name_clashes", "crates/dav/tests/dav/trash.rs::delete_purges_one_item_or_empties_the_bin"]
 [feature.ui]
 route = "/files/trash"
 control = "Row menu, Delete; Trash page"
@@ -509,7 +509,7 @@ id = "files.team-folders"
 area = "files"
 title = "Work in a team folder with the role of your group, its own quota and trash"
 status = "done"
-endpoints = ["GET /files", "GET /files/trash", "POST /files/{id}/restore", "DELETE /files/{id}"]
+endpoints = ["GET /files", "GET /files/trash", "POST /files/actions"]
 tests = ["crates/core/tests/it/teams.rs::roles_decide_what_a_member_may_do", "crates/core/tests/it/teams.rs::a_removed_group_member_loses_access_and_their_links_stop_working", "crates/core/tests/it/teams.rs::quota_belongs_to_the_folder_and_not_to_the_uploader", "crates/core/tests/it/teams_lifecycle.rs::the_team_has_its_own_trash_that_editors_share"]
 [feature.ui]
 route = "/files"
