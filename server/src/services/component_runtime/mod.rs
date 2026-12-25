@@ -93,7 +93,7 @@ impl ComponentRuntime {
             Err(error) => Err(error),
         };
         match outcome {
-            Ok(()) | Err(RuntimeFailure::NotServing) => {}
+            Ok(()) | Err(RuntimeFailure::NoApps | RuntimeFailure::NotServing) => {}
             Err(error) => tracing::error!(%error, "cannot load the active component generation"),
         }
     }

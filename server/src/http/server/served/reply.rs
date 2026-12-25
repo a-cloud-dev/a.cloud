@@ -169,7 +169,7 @@ pub(super) fn runtime_status(error: RuntimeFailure) -> StatusCode {
         )
         | RuntimeFailure::NotServing
         | RuntimeFailure::Stopped => StatusCode::SERVICE_UNAVAILABLE,
-        RuntimeFailure::NoEndpoint => StatusCode::NOT_FOUND,
+        RuntimeFailure::NoApps | RuntimeFailure::NoEndpoint => StatusCode::NOT_FOUND,
         other => unexpected(&other),
     }
 }

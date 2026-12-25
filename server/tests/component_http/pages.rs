@@ -239,6 +239,12 @@ async fn a_page_of_a_plugin_shows_its_table_takes_a_form_and_keeps_others_out() 
     );
 }
 
+#[tokio::test(flavor = "multi_thread")]
+async fn a_server_that_never_had_an_app_says_there_is_no_such_app() {
+    let world = World::new().await;
+    assert_eq!(status(&world, &world.member, "/apps/absent").await, 404);
+}
+
 #[test]
 #[ignore = "writes the registry that resources/e2e/plugin-page.spec.ts serves"]
 fn writes_the_registry_of_the_browser_test() {

@@ -154,7 +154,7 @@ pub(super) fn runtime_failure(error: RuntimeFailure) -> Failure {
             | Engine::TransactionOpen,
         )
         | RuntimeFailure::Malformed => 502,
-        RuntimeFailure::NoEndpoint => 404,
+        RuntimeFailure::NoApps | RuntimeFailure::NoEndpoint => 404,
         RuntimeFailure::Corrupt | RuntimeFailure::Capability(_) => 500,
     };
     if status >= 500 {
