@@ -1,6 +1,7 @@
 import { Plugin, PluginKey, type EditorState } from 'prosemirror-state'
 import type { EditorView } from 'prosemirror-view'
 import type { Rect } from '../../Popover'
+import { createStore } from '../../store'
 
 type TriggerKind = 'slash' | 'mention' | 'page'
 
@@ -10,42 +11,31 @@ type TriggerSnapshot = { trigger: Trigger | null; active: number }
 
 const IDLE: TriggerSnapshot = { trigger: null, active: 0 }
 
-type Listener = () => void
-
 export class TriggerStore {
-  private snapshot: TriggerSnapshot = IDLE
-  private readonly listeners = new Set<Listener>()
+  private readonly shown = createStore(IDLE)
   private choose: ((index: number) => void) | null = null
   private dismissed: number | null = null
   private count = 0
 
-  subscribe = (listener: Listener): (() => void) => {
-    this.listeners.add(listener)
-    return () => this.listeners.delete(listener)
-  }
+  subscribe = this.shown.subscribe
 
-  get = (): TriggerSnapshot => this.snapshot
-
-  private set(next: TriggerSnapshot): void {
-    this.snapshot = next
-    this.listeners.forEach((listener) => listener())
-  }
+  get = this.shown.get
 
   open(trigger: Trigger | null): void {
     if (trigger && this.dismissed === trigger.from) return
     if (!trigger) {
       this.dismissed = null
-      if (this.snapshot.trigger) this.set(IDLE)
+      if (this.get().trigger) this.shown.set(IDLE)
       return
     }
-    const previous = this.snapshot.trigger
+    const previous = this.get().trigger
     const same = previous && previous.kind === trigger.kind && previous.from === trigger.from && previous.query === trigger.query
-    this.set({ trigger, active: same ? this.snapshot.active : 0 })
+    this.shown.set({ trigger, active: same ? this.get().active : 0 })
   }
 
   dismiss(): void {
-    this.dismissed = this.snapshot.trigger?.from ?? null
-    this.set(IDLE)
+    this.dismissed = this.get().trigger?.from ?? null
+    this.shown.set(IDLE)
   }
 
   setCount(count: number): void {
@@ -53,7 +43,7 @@ export class TriggerStore {
   }
 
   setActive(active: number): void {
-    if (active !== this.snapshot.active) this.set({ ...this.snapshot, active })
+    if (active !== this.get().active) this.shown.set({ ...this.get(), active })
   }
 
   onChoose(choose: ((index: number) => void) | null): void {
@@ -61,9 +51,9 @@ export class TriggerStore {
   }
 
   key(event: KeyboardEvent): boolean {
-    const { trigger } = this.snapshot
+    const { trigger } = this.get()
     const { count } = this
-    const active = Math.min(this.snapshot.active, Math.max(0, count - 1))
+    const active = Math.min(this.get().active, Math.max(0, count - 1))
     if (!trigger) return false
     if (event.key === 'Escape') {
       this.dismiss()

@@ -41,7 +41,7 @@ export function NewMenu() {
   }))
   const entries: MenuEntry[] = canWrite
     ? [
-        { id: 'folder', label: t('files.new.folder'), icon: FolderPlusIcon, onSelect: () => (parentId === null ? undefined : newFolder.ask({ parentId })) },
+        { id: 'folder', label: t('files.new.folder'), icon: FolderPlusIcon, onSelect: () => (parentId === null ? undefined : newFolder.set({ parentId })) },
         { id: 'files', label: t('files.new.upload'), icon: FileUpIcon, onSelect: () => filesRef.current?.click() },
         { id: 'dir', label: t('files.new.uploadFolder'), icon: FolderUpIcon, onSelect: () => folderRef.current?.click() },
         ...(creations.length > 0 ? [{ kind: 'separator' as const, id: 'new-documents' }, ...creations] : []),

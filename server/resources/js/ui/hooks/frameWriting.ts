@@ -1,3 +1,4 @@
+import { createSignal } from '../store'
 import { LEFT_MS, PAUSE_MS } from './writing'
 
 const HEARD_PER_SECOND = 10
@@ -8,17 +9,14 @@ type Written = { frame: HTMLIFrameElement; until: number }
 export type FrameWriting = { wrote: () => void; left: () => void; stop: () => void }
 
 const written = new WeakMap<object, Written>()
-const listeners = new Set<() => void>()
+const changed = createSignal()
 
 export const frameWrittenUntil = (owner: object): number => {
   const found = written.get(owner)
   return found?.frame.isConnected === true ? found.until : 0
 }
 
-export function subscribeFrameWriting(listener: () => void): () => void {
-  listeners.add(listener)
-  return () => void listeners.delete(listener)
-}
+export const subscribeFrameWriting = changed.subscribe
 
 export function watchFrameWriting(owner: object, frame: HTMLIFrameElement): FrameWriting {
   let heard: number[] = []
@@ -29,7 +27,7 @@ export function watchFrameWriting(owner: object, frame: HTMLIFrameElement): Fram
   }
   const holds = (until: number) => {
     written.set(owner, { frame, until })
-    listeners.forEach((listener) => listener())
+    changed.tell()
   }
   const isWritten = () => written.get(owner)?.frame === frame && frameWrittenUntil(owner) > performance.now()
   const left = () => {

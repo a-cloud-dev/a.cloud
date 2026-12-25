@@ -1,4 +1,5 @@
 import type { Tree } from '@a-cloud/ui/check'
+import { createStore, useStore } from '@/ui/store'
 import type { Session } from './session.ts'
 
 export type Held = { session: Session; owner: number | undefined; isHere: boolean }
@@ -7,15 +8,13 @@ export type KeptWindow = { title: string; to: string; unsaved: boolean; closes: 
 const AWAY_WINDOWS = 3
 const SILENCE_MS = 60_000
 
-let held: readonly Held[] = []
-const listeners = new Set<() => void>()
+const held = createStore<readonly Held[]>([])
 let silentSince: number | null = null
 
 const set = (next: readonly Held[]): void => {
-  held = next
-  if (held.every(({ isHere }) => isHere)) silentSince = null
-  held.forEach(({ session, isHere }) => session.stay(!isHere))
-  listeners.forEach((listener) => listener())
+  if (next.every(({ isHere }) => isHere)) silentSince = null
+  next.forEach(({ session, isHere }) => session.stay(!isHere))
+  held.set(next)
 }
 
 export const unsavedIn = (tree: Tree): boolean => [...tree.nodes.values()].some((node) => node.type === 'DockWindow' && node.props.unsaved === true)
@@ -34,35 +33,32 @@ export function keptWindow(tree: Tree): KeptWindow | undefined {
   return undefined
 }
 
-export const heldNow = (): readonly Held[] => held
+export const heldNow = held.get
 
-export const subscribeKept = (listener: () => void) => {
-  listeners.add(listener)
-  return () => listeners.delete(listener)
-}
+export const useHeld = (): readonly Held[] => useStore(held)
 
 export function hold(session: Session, owner: number | undefined): void {
   const entry = { session, owner, isHere: true }
-  const at = held.findIndex((other) => other.session.plugin.id === session.plugin.id)
-  set(at < 0 ? [...held, entry] : held.map((other, index) => (index === at ? entry : other)))
+  const at = heldNow().findIndex((other) => other.session.plugin.id === session.plugin.id)
+  set(at < 0 ? [...heldNow(), entry] : heldNow().map((other, index) => (index === at ? entry : other)))
 }
 
 export function drop(session: Session): void {
-  if (!held.some((entry) => entry.session === session)) return
-  set(held.filter((entry) => entry.session !== session))
+  if (!heldNow().some((entry) => entry.session === session)) return
+  set(heldNow().filter((entry) => entry.session !== session))
   session.close()
 }
 
 export function leave(session: Session): void {
   const tree = session.state().tree
   if (!unsavedIn(tree) && !keptWindow(tree)) return drop(session)
-  set(held.map((entry) => (entry.session === session ? { ...entry, isHere: false } : entry)))
-  const running = held.filter((entry) => !entry.isHere && !unsavedIn(entry.session.state().tree))
+  set(heldNow().map((entry) => (entry.session === session ? { ...entry, isHere: false } : entry)))
+  const running = heldNow().filter((entry) => !entry.isHere && !unsavedIn(entry.session.state().tree))
   running.slice(0, -AWAY_WINDOWS).forEach((entry) => drop(entry.session))
 }
 
 export function forget(of: (entry: Held) => boolean = () => true): void {
-  held.filter(of).forEach((entry) => drop(entry.session))
+  heldNow().filter(of).forEach((entry) => drop(entry.session))
 }
 
 export type Standing = { me?: { id?: number } | null; installedApps?: readonly { id: string }[] }

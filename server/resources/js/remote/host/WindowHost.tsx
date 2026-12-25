@@ -11,14 +11,13 @@ import { PLUGIN_ICON_GLYPHS } from '@/ui/pluginIcons'
 import { RunningPill } from '@/ui/RunningPill'
 import { later } from '@/ui/timers'
 import { Away } from './dock.tsx'
-import { answered, asked, drop, forget, heard, heldNow, keptWindow, subscribeKept, unsavedIn, windowIds, type Held, type KeptWindow } from './kept.ts'
+import { answered, asked, drop, forget, heard, keptWindow, unsavedIn, useHeld, windowIds, type Held, type KeptWindow } from './kept.ts'
 import { LeaveGuard } from './leaving.tsx'
 import { RemoteNode } from './RemoteNode.tsx'
 import { wordsOf } from './words.ts'
 
 const CHECK_MS = 30_000
 const CLOSING_MS = 500
-const NONE: readonly Held[] = []
 
 const signsOut = (url: URL): boolean => url.pathname === '/logout'
 
@@ -81,7 +80,7 @@ function HeldWindows({ held }: { held: Held }) {
 }
 
 export function WindowHost() {
-  const held = useSyncExternalStore(subscribeKept, heldNow, () => NONE)
+  const held = useHeld()
   const away = held.filter((entry) => !entry.isHere)
   useArrivals(heard)
   useRepeating(away.length > 0, CHECK_MS, check)

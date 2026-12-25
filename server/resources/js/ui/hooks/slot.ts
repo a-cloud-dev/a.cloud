@@ -1,32 +1,19 @@
-import { useSyncExternalStore } from 'react'
+import { createStore, useStore } from '../store'
 
 export const NAV_SLOT = 'nav'
 export const BAR_SLOT = 'bar'
 
-const targets = new Map<string, HTMLElement>()
-const listeners = new Set<() => void>()
-
-function emit(): void {
-  listeners.forEach((listener) => listener())
-}
+const targets = createStore<ReadonlyMap<string, HTMLElement>>(new Map())
 
 export function slotTarget(name: string): (element: HTMLElement | null) => void {
   return (element) => {
-    if (element) targets.set(name, element)
-    else targets.delete(name)
-    emit()
+    const others = [...targets.get()].filter(([other]) => other !== name)
+    targets.set(new Map(element ? [...others, [name, element]] : others))
   }
 }
 
 export function useSlot(name: string): HTMLElement | null {
-  return useSyncExternalStore(
-    (listener) => {
-      listeners.add(listener)
-      return () => listeners.delete(listener)
-    },
-    () => targets.get(name) ?? null,
-    () => null,
-  )
+  return useStore(targets).get(name) ?? null
 }
 
 let navCloser: (() => void) | null = null

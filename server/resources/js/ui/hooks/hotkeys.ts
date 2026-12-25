@@ -1,4 +1,5 @@
-import { useEffect, useEffectEvent, useSyncExternalStore } from 'react'
+import { useEffect, useEffectEvent } from 'react'
+import { createStore, useStore } from '../store'
 import { later } from '../timers'
 import { isTypingTarget } from './useHotkeys'
 
@@ -6,31 +7,16 @@ export type Hotkey = { id: string; keys: string; label: string; group: string; r
 
 const SEQUENCE_MS = 1200
 
-let registry: readonly Hotkey[] = []
-const listeners = new Set<() => void>()
+const registry = createStore<readonly Hotkey[]>([])
 
-function publish(next: readonly Hotkey[]): void {
-  registry = next
-  listeners.forEach((listener) => listener())
-}
-
-export function useHotkeyList(): readonly Hotkey[] {
-  return useSyncExternalStore(
-    (listener) => {
-      listeners.add(listener)
-      return () => listeners.delete(listener)
-    },
-    () => registry,
-    () => [],
-  )
-}
+export const useHotkeyList = (): readonly Hotkey[] => useStore(registry)
 
 export function globalKeys(): string[] {
-  return registry.flatMap(({ keys, global }) => (global && keys.startsWith('mod+') ? [keys.slice('mod+'.length)] : []))
+  return registry.get().flatMap(({ keys, global }) => (global && keys.startsWith('mod+') ? [keys.slice('mod+'.length)] : []))
 }
 
 export function runGlobalKey(key: string): void {
-  registry.find((hotkey) => hotkey.global && hotkey.keys === `mod+${key}`)?.run()
+  registry.get().find((hotkey) => hotkey.global && hotkey.keys === `mod+${key}`)?.run()
 }
 
 export type KeyPress = Pick<KeyboardEvent, 'key' | 'metaKey' | 'ctrlKey' | 'altKey'> & Partial<Pick<KeyboardEvent, 'shiftKey'>>
@@ -61,7 +47,7 @@ export function matches(keys: string, event: KeyPress): boolean {
 }
 
 export function isPageKey(event: KeyPress): boolean {
-  return registry.some((hotkey) => hotkey.global && matches(hotkey.keys, event))
+  return registry.get().some((hotkey) => hotkey.global && matches(hotkey.keys, event))
 }
 
 const ACTIVATED = 'button, a[href], summary, [role="button"], [role="link"], [role="menuitem"], [role="option"], [role="tab"]'
@@ -96,13 +82,13 @@ export function display(keys: string, mac: boolean): string {
 export function useRegisterHotkeys(keys: readonly Hotkey[]): void {
   useEffect(() => {
     const ids = new Set(keys.map((key) => key.id))
-    publish([...registry.filter((key) => !ids.has(key.id)), ...keys])
-    return () => publish(registry.filter((key) => !ids.has(key.id)))
+    registry.set([...registry.get().filter((key) => !ids.has(key.id)), ...keys])
+    return () => registry.set(registry.get().filter((key) => !ids.has(key.id)))
   }, [keys])
 }
 
 function answering(event: KeyboardEvent, pending: string | null, typing: boolean): Hotkey | undefined {
-  const heard = typing ? registry.filter((hotkey) => hotkey.global) : registry
+  const heard = typing ? registry.get().filter((hotkey) => hotkey.global) : registry.get()
   const finished = heard.find((hotkey) => {
     const [first, second] = hotkey.keys.split(' ')
     return second !== undefined && pending === first && matches(second, event)
@@ -120,7 +106,7 @@ export function useHotkeyDispatcher(): void {
       return null
     }
     if (typing || event.metaKey || event.ctrlKey) return null
-    const starts = registry.some((hotkey) => hotkey.keys.split(' ')[0] === event.key && hotkey.keys.includes(' '))
+    const starts = registry.get().some((hotkey) => hotkey.keys.split(' ')[0] === event.key && hotkey.keys.includes(' '))
     return starts ? event.key : null
   })
   useEffect(() => {

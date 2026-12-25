@@ -2,10 +2,10 @@ import { router } from '@inertiajs/react'
 import type { FileEntry, Openers } from '@/types/api'
 import { tNow } from '@/i18n'
 import { notifyError } from '@/ui/hooks/snackbar'
-import { requestChannel } from '@/ui/hooks/request'
+import { createStore } from '@/ui/store'
 import { choose } from './match'
 
-export const openWith = requestChannel<{ entry: FileEntry }>()
+export const openWith = createStore<{ entry: FileEntry } | null>(null)
 
 const failed = () => notifyError(tNow('error.generic'))
 
@@ -26,6 +26,6 @@ export function openByApp(openers: Openers | undefined, entry: FileEntry): boole
   const choice = choose(openers, entry)
   if (choice.kind === 'none') return false
   if (choice.kind === 'app') launch(entry.id, choice.app.id)
-  else openWith.ask({ entry })
+  else openWith.set({ entry })
   return true
 }

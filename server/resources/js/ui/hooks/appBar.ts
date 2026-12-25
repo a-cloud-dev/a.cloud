@@ -1,7 +1,8 @@
-import { useEffect, useLayoutEffect, useRef, useSyncExternalStore, type RefObject } from 'react'
+import { useEffect, useLayoutEffect, useRef, type RefObject } from 'react'
 import type { IconName } from '@a-cloud/ui/marks'
 import type { OpenFile, OpenPage } from '../fileBar/state'
 import type { LucideIcon } from '../Icon'
+import { createStore, useStore } from '../store'
 
 export type AppPrimary = { label: string; icon: LucideIcon; disabled?: boolean; run: () => void }
 
@@ -13,18 +14,9 @@ type ShownNav = NavTold & { press: (id: number) => void }
 type Bar = { primary: AppPrimary | null; settings: (() => void) | null; filled: boolean; nav: ShownNav | null; strip: boolean; file: OpenFile | null; page: OpenPage | null; passed: string | null; search: (() => boolean) | null; searching: boolean }
 
 const EMPTY: Bar = { primary: null, settings: null, filled: false, nav: null, strip: false, file: null, page: null, passed: null, search: null, searching: false }
-let bar: Bar = EMPTY
-const listeners = new Set<() => void>()
+const bar = createStore(EMPTY)
 
-function publish(change: Partial<Bar>): void {
-  bar = { ...bar, ...change }
-  listeners.forEach((listener) => listener())
-}
-
-function subscribe(listener: () => void): () => void {
-  listeners.add(listener)
-  return () => listeners.delete(listener)
-}
+const publish = (change: Partial<Bar>): void => bar.set({ ...bar.get(), ...change })
 
 export function useAppPrimary(primary: AppPrimary | null): void {
   const runRef = useRef(primary?.run)
@@ -132,14 +124,8 @@ export function useAppSearch(input: RefObject<HTMLInputElement | null>): void {
   }, [input])
 }
 
-export const leadToSearch = (): boolean => bar.search?.() ?? false
+export const leadToSearch = (): boolean => bar.get().search?.() ?? false
 
 export const endSearching = (): void => publish({ searching: false })
 
-export function useAppBar(): Bar {
-  return useSyncExternalStore(
-    subscribe,
-    () => bar,
-    () => EMPTY,
-  )
-}
+export const useAppBar = (): Bar => useStore(bar)
