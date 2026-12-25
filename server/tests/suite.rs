@@ -4,6 +4,7 @@ mod admin_health;
 mod admin_users;
 mod agents;
 mod archive;
+mod archive_stream;
 mod assistant;
 #[path = "audit/main.rs"]
 mod audit;

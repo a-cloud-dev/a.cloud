@@ -244,12 +244,16 @@ async fn a_file_that_lies_only_on_this_disk_never_makes_room() -> anyhow::Result
 }
 
 async fn upload(server: &Running, login: &str, name: &str) -> anyhow::Result<(String, i64)> {
-    let body = name.repeat(SIZE / name.len()).into_bytes();
+    let shade = image::Rgb([name.as_bytes()[0]; 3]);
+    let mut picture = std::io::Cursor::new(Vec::new());
+    image::RgbImage::from_pixel(8, 8, shade).write_to(&mut picture, image::ImageFormat::Png)?;
+    let mut body = picture.into_inner();
+    body.resize(SIZE, 0);
     let hash = blake3::hash(&body).to_string();
     Ok((hash, put(server, login, name, body).await?))
 }
 
-async fn put(server: &Running, login: &str, name: &str, body: Vec<u8>) -> anyhow::Result<i64> {
+pub async fn put(server: &Running, login: &str, name: &str, body: Vec<u8>) -> anyhow::Result<i64> {
     let path = format!("/remote.php/dav/files/root/{name}");
     let mut request = Request::new("PUT", &path);
     request.body = body;
@@ -280,7 +284,7 @@ async fn the_start_of_a_file_is_read_without_a_copy() -> anyhow::Result<()> {
 #[tokio::test(flavor = "multi_thread")]
 async fn a_thumbnail_that_exists_needs_no_original() -> anyhow::Result<()> {
     let bucket = Bucket::new(1, Flaw::Nothing);
-    let (server, login) = started_with(&bucket, 0).await?;
+    let (server, login) = started_with(&bucket, &[("S3_COPY_BYTES", "0".to_owned())]).await?;
     let mut picture = std::io::Cursor::new(Vec::new());
     image::RgbImage::new(600, 300).write_to(&mut picture, image::ImageFormat::Png)?;
     let picture = picture.into_inner();
@@ -301,9 +305,9 @@ async fn a_thumbnail_that_exists_needs_no_original() -> anyhow::Result<()> {
 #[tokio::test(flavor = "multi_thread")]
 async fn two_processes_share_one_folder_of_copies() -> anyhow::Result<()> {
     let bucket = Bucket::new(1, Flaw::SlowReads);
-    let (one, login) = started_with(&bucket, LIMIT).await?;
+    let (one, login) = started_with(&bucket, &[("S3_COPY_BYTES", LIMIT.to_string())]).await?;
     let mut files = Vec::new();
-    for name in ["aaaa", "bbbb", "cccc", "dddd"] {
+    for name in ["a.png", "b.png", "c.png", "d.png"] {
         files.push(upload(&one, &login, name).await?);
     }
     let two = one.beside().await;
@@ -317,16 +321,19 @@ async fn two_processes_share_one_folder_of_copies() -> anyhow::Result<()> {
     let key = settings.object_key(&files[0].0);
     let store = Arc::new(S3BlobStore::new(settings, S3Limits::default())?);
     let here = opened(&database().await?, &data, store).await?;
-    let zip = |id: i64| Request::get(&format!("/files/archive?ids={id}"));
+    let picture = |id: i64| Request::get(&format!("/files/{id}/thumbnail?size=256"));
 
-    let (left, right) = tokio::join!(one.exchange(zip(files[0].1)), two.exchange(zip(files[0].1)));
+    let (left, right) = tokio::join!(
+        one.exchange(picture(files[0].1)),
+        two.exchange(picture(files[0].1))
+    );
     assert_eq!((left?.status, right?.status), (200, 200));
     assert_eq!(bucket.reads(&key), 1);
 
     let held = here.local(&files[0].0).await?;
     for (index, (_, id)) in files.iter().enumerate().skip(1) {
         let server = if index % 2 == 0 { &one } else { &two };
-        assert_eq!(server.exchange(zip(*id)).await?.status, 200);
+        assert_eq!(server.exchange(picture(*id)).await?.status, 200);
     }
 
     assert!(held.exists());

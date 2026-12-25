@@ -7,6 +7,7 @@ use axum::body::{Body, Bytes};
 use axum::extract::Request;
 use axum::http::{Method, StatusCode};
 use axum::response::{IntoResponse, Response};
+use futures_util::StreamExt;
 use hmac::{Hmac, Mac};
 use sha2::{Digest, Sha256};
 
@@ -15,6 +16,9 @@ pub const REGION: &str = "test-1";
 pub const ACCESS_KEY: &str = "test-access";
 pub const SECRET_KEY: &str = "test-secret";
 const PAGE: usize = 2;
+const PIECE: usize = 64 * 1024;
+const BEFORE_THE_BREAK: usize = 8;
+const TRICKLE: Duration = Duration::from_millis(100);
 const SLOW: Duration = Duration::from_millis(400);
 const MOST_PARTS: u32 = 10_000;
 const EMPTY: &str = "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855";
@@ -27,6 +31,8 @@ pub enum Flaw {
     SecondPartHangs,
     CompletionFails,
     SlowReads,
+    ReadsBreak,
+    TricklingReads,
 }
 
 struct Unfinished {
@@ -42,6 +48,22 @@ struct Held {
     largest_request: usize,
     parts: u32,
     reads: BTreeMap<String, u32>,
+    open_reads: usize,
+}
+
+struct OpenRead(Bucket);
+
+impl OpenRead {
+    fn new(bucket: &Bucket) -> Self {
+        bucket.held().open_reads += 1;
+        Self(bucket.clone())
+    }
+}
+
+impl Drop for OpenRead {
+    fn drop(&mut self) {
+        self.0.held().open_reads -= 1;
+    }
 }
 
 #[derive(Clone, Default)]
@@ -93,6 +115,10 @@ impl Bucket {
         self.held().reads.get(key).copied().unwrap_or_default()
     }
 
+    pub fn open_reads(&self) -> usize {
+        self.held().open_reads
+    }
+
     pub fn begin(&self, key: &str, initiated: &str) -> String {
         let mut held = self.held();
         let id = format!("{:04}+/<&>", held.unfinished.len());
@@ -131,7 +157,8 @@ impl Bucket {
                 if self.flaw == Flaw::SlowReads {
                     tokio::time::sleep(SLOW).await;
                 }
-                self.read(&key, head.headers.get("range"))
+                let answer = self.read(&key, head.headers.get("range"));
+                self.in_pieces(answer)
             }
             (Method::POST, None, None) => {
                 let id = self.begin(&key, "2999-01-01T00:00:00.000Z");
@@ -153,6 +180,40 @@ impl Bucket {
             }
             _ => StatusCode::BAD_REQUEST.into_response(),
         }
+    }
+
+    fn in_pieces(&self, answer: Response) -> Response {
+        let (pause, last) = match self.flaw {
+            Flaw::ReadsBreak => (Duration::ZERO, BEFORE_THE_BREAK),
+            Flaw::TricklingReads => (TRICKLE, usize::MAX),
+            _ => return answer,
+        };
+        let open = OpenRead::new(self);
+        answer.map(|body| {
+            let pieces = body
+                .into_data_stream()
+                .flat_map(|whole| {
+                    let mut whole = whole.unwrap_or_default();
+                    let mut pieces = Vec::new();
+                    while !whole.is_empty() {
+                        pieces.push(whole.split_to(whole.len().min(PIECE)));
+                    }
+                    futures_util::stream::iter(pieces)
+                })
+                .enumerate()
+                .then(move |(index, piece)| {
+                    let _is_open = &open;
+                    async move {
+                        tokio::time::sleep(pause).await;
+                        if index < last {
+                            Ok(piece)
+                        } else {
+                            Err(std::io::Error::other("the store broke off"))
+                        }
+                    }
+                });
+            Body::from_stream(pieces)
+        })
     }
 
     async fn take_part(&self, id: &str, number: u32, body: Bytes) -> Response {

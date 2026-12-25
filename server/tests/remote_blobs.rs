@@ -11,8 +11,10 @@ use acloud_core::testing::aging;
 use acloud_core::{Cloud, CloudConfig as CoreConfig};
 use acloud_files::blobs::{Backend, BlobStream, BoxFuture, Remote, RemoteBlobs};
 use acloud_files::testing::FolderStore;
+use app::support::archive;
 use axum::body::Body;
 use axum::http::{Request, StatusCode};
+use futures_util::StreamExt;
 use laravel::testing::prelude::*;
 use serde_json::json;
 use tower::ServiceExt;
@@ -217,4 +219,32 @@ async fn a_store_that_refuses_is_a_server_error_in_the_browser_and_for_sync(app:
 
     browser.assert_status(502);
     assert_eq!(sync.status(), StatusCode::BAD_GATEWAY);
+}
+
+#[laravel::test(app = app_with_remote_blobs)]
+async fn an_archive_that_nobody_reads_any_more_holds_no_copy(app: Application) {
+    let account = support::member(&app, "alice", false).await;
+    let created = upload(&app, &account, "film.bin", vec![b'x'; 4_000_000], "").await;
+    let id = created.json()["id"].as_i64().expect("id");
+    let cloud = app.resolve::<Cloud>().await;
+    let hash = blake3::hash(&vec![b'x'; 4_000_000]).to_string();
+    let copy = cloud.blobs.local(&hash).await.expect("a copy");
+    let file = std::fs::File::open(&copy).expect("the copy");
+    drop(copy);
+    let plan = archive::plan(&cloud, account.user.id, &[id]).await;
+    let mut parts = Box::pin(archive::stream(
+        &cloud,
+        account.user.id,
+        plan.expect("a plan"),
+    ));
+    parts.next().await.expect("a start").expect("bytes");
+    assert!(file.try_lock().is_err());
+
+    drop(parts);
+
+    let started = std::time::Instant::now();
+    while file.try_lock().is_err() {
+        assert!(started.elapsed() < Duration::from_secs(2), "still held");
+        tokio::time::sleep(Duration::from_millis(5)).await;
+    }
 }

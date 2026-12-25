@@ -675,7 +675,7 @@ area = "files"
 title = "A selection of files and folders downloads as one zip, and nobody can download another person's files"
 status = "done"
 endpoints = ["GET /files/archive"]
-tests = ["server/tests/archive.rs::files_and_folders_download_as_one_zip", "server/tests/archive.rs::nobody_downloads_another_persons_files_as_a_zip", "server/tests/archive.rs::a_zip_names_the_files_it_leaves_out_because_they_may_not_be_read"]
+tests = ["server/tests/archive.rs::files_and_folders_download_as_one_zip", "server/tests/archive.rs::nobody_downloads_another_persons_files_as_a_zip", "server/tests/archive.rs::a_zip_names_the_files_it_leaves_out_because_they_may_not_be_read", "server/tests/archive.rs::a_right_taken_away_in_the_middle_ends_with_the_next_file", "server/tests/archive_stream.rs::an_archive_needs_no_temporary_folder", "server/tests/archive_stream.rs::a_source_that_breaks_off_does_not_look_like_a_whole_archive", "server/tests/archive_stream.rs::reading_stops_when_the_person_leaves", "server/tests/archive_stream.rs::a_large_archive_is_not_held_in_memory", "server/tests/remote_blobs.rs::an_archive_that_nobody_reads_any_more_holds_no_copy"]
 [feature.ui]
 route = "/files"
 control = "Download in the selection bar"

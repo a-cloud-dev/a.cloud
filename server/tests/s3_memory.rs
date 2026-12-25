@@ -9,31 +9,34 @@ use crate::client::Request;
 use crate::running::{HOST, PASSWORD, Running, basic};
 use crate::s3_bucket::{self, Bucket, Flaw};
 
-const SMALL: usize = 1024 * 1024;
-const LARGE: usize = 256 * 1024 * 1024;
-const PART: usize = 64 * 1024 * 1024;
+pub const SMALL: usize = 1024 * 1024;
+pub const LARGE: usize = 256 * 1024 * 1024;
+pub const PART: usize = 64 * 1024 * 1024;
 const BLOCK: usize = 64 * 1024;
 const SAMPLE_EVERY: usize = 128;
-const MOST_EXTRA_KB: u64 = 64 * 1024;
+pub const MOST_EXTRA_KB: u64 = 64 * 1024;
 
-fn resident_kb(server: &Running) -> anyhow::Result<u64> {
+pub fn resident_kb(server: &Running) -> anyhow::Result<u64> {
     let status = std::process::Command::new("ps")
         .args(["-o", "rss=", "-p", &server.child.id().to_string()])
         .output()?;
     Ok(String::from_utf8_lossy(&status.stdout).trim().parse()?)
 }
 
-pub async fn started_with(bucket: &Bucket, copy_bytes: u64) -> anyhow::Result<(Running, String)> {
-    let mut server = Running::start_with(&[
+pub async fn started_with(
+    bucket: &Bucket,
+    extra: &[(&'static str, String)],
+) -> anyhow::Result<(Running, String)> {
+    let mut settings = vec![
         ("BLOB_BACKEND", "s3".to_owned()),
         ("S3_ENDPOINT", bucket.serve().await?),
         ("S3_BUCKET", s3_bucket::NAME.to_owned()),
         ("S3_REGION", s3_bucket::REGION.to_owned()),
         ("S3_ACCESS_KEY", s3_bucket::ACCESS_KEY.to_owned()),
         ("S3_SECRET_KEY", s3_bucket::SECRET_KEY.to_owned()),
-        ("S3_COPY_BYTES", copy_bytes.to_string()),
-    ])
-    .await;
+    ];
+    settings.extend(extra.iter().cloned());
+    let mut server = Running::start_with(&settings).await;
     let setup = Request::post("/setup")
         .json(&json!({"username": "root", "displayName": "Root", "password": PASSWORD}));
     assert_eq!(server.send(setup).await.0, 302);
@@ -59,7 +62,10 @@ async fn open(
     Ok(stream)
 }
 
-async fn read_all(server: &Running, mut stream: TcpStream) -> anyhow::Result<(String, usize, u64)> {
+pub async fn read_all(
+    server: &Running,
+    mut stream: TcpStream,
+) -> anyhow::Result<(String, usize, u64)> {
     let mut block = vec![0_u8; BLOCK];
     let (mut head, mut total, mut peak) = (String::new(), 0, 0);
     let mut watch = tokio::time::interval(Duration::from_millis(100));
@@ -80,7 +86,7 @@ async fn read_all(server: &Running, mut stream: TcpStream) -> anyhow::Result<(St
     }
 }
 
-async fn upload(server: &Running, login: &str, size: usize) -> anyhow::Result<u64> {
+pub async fn upload(server: &Running, login: &str, size: usize) -> anyhow::Result<u64> {
     let line = format!("PUT /remote.php/dav/files/root/{size}.bin");
     let mut stream = open(server, &line, login, size).await?;
     let block = vec![7_u8; BLOCK];
@@ -108,7 +114,7 @@ async fn download(server: &Running, login: &str, size: usize) -> anyhow::Result<
 #[tokio::test(flavor = "multi_thread")]
 async fn a_large_file_goes_to_s3_and_back_without_being_held_in_memory() -> anyhow::Result<()> {
     let bucket = Bucket::new(PART, Flaw::Nothing);
-    let (server, login) = started_with(&bucket, 0).await?;
+    let (server, login) = started_with(&bucket, &[]).await?;
     upload(&server, &login, SMALL).await?;
     download(&server, &login, SMALL).await?;
     let calm = resident_kb(&server)?;
