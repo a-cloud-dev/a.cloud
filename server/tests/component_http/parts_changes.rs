@@ -135,9 +135,8 @@ async fn a_stored_part_with_a_port_that_apps_no_longer_get_stays_shut_and_says_w
 
     site.switch(true).await;
 
-    let check = site.health_until("error").await;
-    let text = check["facts"].to_string();
-    assert!(text.contains("port 80 is not given to apps"), "{text}");
+    let check = site.check_until("appPorts", "error").await;
+    assert_eq!(check["facts"][0]["value"], "App scanner (80)");
 }
 
 #[tokio::test(flavor = "multi_thread")]

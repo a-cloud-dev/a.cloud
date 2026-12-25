@@ -27,4 +27,10 @@ describe('the health page', () => {
     expect(html).toContain(reason)
     expect(html).toContain('Switch the app off and on again')
   })
+  it('names the app whose port is not for apps and what to do', () => {
+    const kept: HealthCheckView = { id: 'appPorts', status: 'error', facts: [{ key: 'error', value: 'Scanner (80)' }] }
+    const html = renderToStaticMarkup(<HealthView checks={[kept]} />)
+    expect(html).toContain('gives to no app: Scanner (80)')
+    expect(html).toContain('Update or remove the app.')
+  })
 })

@@ -113,14 +113,16 @@ impl ComponentRuntime {
         }
     }
 
-    pub(crate) async fn parts_checks(&self) -> Vec<Check> {
-        match &*self.0.lock().await {
-            State::Running(engine) => {
-                let checks = [engine.parts.check(), engine.parts.certificate_check()];
-                checks.into_iter().flatten().collect()
-            }
-            _ => Vec::new(),
-        }
+    pub(crate) async fn parts_checks(&self, language: &str) -> Vec<Check> {
+        let (checks, refused) = match &*self.0.lock().await {
+            State::Running(engine) => (
+                [engine.parts.check(), engine.parts.certificate_check()],
+                engine.refused_ports(),
+            ),
+            _ => return Vec::new(),
+        };
+        let ports = parts::ports_check(refused, language).await;
+        checks.into_iter().flatten().chain(ports).collect()
     }
 
     pub(crate) async fn stop(&self) -> laravel::Result<()> {
