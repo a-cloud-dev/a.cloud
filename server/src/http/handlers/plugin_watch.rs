@@ -1,4 +1,5 @@
 mod feed;
+mod line;
 mod pace;
 mod rooms;
 
@@ -24,8 +25,9 @@ use tokio::sync::mpsc;
 use tokio::time::{Instant, interval, sleep, sleep_until};
 
 use self::feed::Feed;
+use self::line::Line;
 use self::pace::Pace;
-use self::rooms::{Line, Rooms};
+use self::rooms::Rooms;
 
 use crate::http::handlers::admin_component_views::runtime_failure;
 use crate::http::handlers::plugin_api::caller;
@@ -33,7 +35,7 @@ use crate::http::handlers::plugin_files::path_of;
 use crate::http::middleware::zone::ResolvedZone;
 use crate::http::{Failure, Result};
 use crate::identity::login::DEVICE_KEY;
-use crate::services::component_runtime::{ComponentRuntime, Visitor};
+use crate::services::component_runtime::{ComponentRuntime, Unheld, Visitor};
 use crate::support::Account;
 use crate::support::plugin_page::Watched;
 
@@ -140,7 +142,10 @@ pub(crate) async fn stream(
     let (decided, verdicts) = mpsc::unbounded_channel();
     let place = flight
         .hold_stream(&plugin, visitor, decided)
-        .ok_or_else(gone)?;
+        .map_err(|unheld| match unheld {
+            Unheld::NoPerson => gone(),
+            Unheld::TooMany => Failure::from(laravel::abort(429)),
+        })?;
     drop(flight);
     let watch = Watch {
         following: cloud.plugin_changes.follow(about.drawn).await?,

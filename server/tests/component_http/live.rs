@@ -3,6 +3,7 @@ use std::time::{Duration, Instant};
 use acloud_core::BlobStream;
 use acloud_core::Cloud;
 use acloud_core::access::{ExposurePolicy, OutsideUi, TargetKind};
+use acloud_core::capabilities::Room;
 use acloud_core::files::{Permissions, Put};
 use acloud_core::shares::{NewGrantee, PasswordChange, ShareTerms};
 use acloud_core::users::UserUpdate;
@@ -126,6 +127,15 @@ async fn editing_file(world: World, shelf: Shelf, node: i64) -> Editing {
 }
 
 impl Editing {
+    pub(super) fn at(&self) -> Room {
+        Room {
+            tenant: "default".to_owned(),
+            plugin: PLUGIN.to_owned(),
+            kind: "file".to_owned(),
+            id: self.node.to_string(),
+        }
+    }
+
     pub(super) async fn open(&self, router: &axum::Router) -> Page {
         let mut request = Request::builder()
             .uri(&self.watching)

@@ -85,6 +85,32 @@ test('a page whose seat is gone when it is asked takes a new one', async () => {
   await vi.waitFor(() => expect(sent).toEqual(['join', 'presence', 'join']))
 })
 
+test('a page that left a room answers nothing when it is asked, and the app hears nothing', async () => {
+  const sent: string[] = []
+  const heard: string[] = []
+  const rooms = createLiveRooms(async (url) => void sent.push(url.split('/').at(-1) ?? ''), () => 'batch')
+  const room = rooms.join(gallery, (message) => heard.push(message.t))
+  rooms.receive(joined('me'))
+  room.leave()
+
+  rooms.receive({ t: 'ask', room: { kind: 'file', id: '7' } })
+
+  await vi.waitFor(() => expect(sent).toEqual(['leave']))
+  expect(heard).toEqual(['joined'])
+})
+
+test('a room that may no longer be entered closes for the app', async () => {
+  const heard: unknown[] = []
+  const rooms = createLiveRooms(async () => {
+    throw new HttpResponseError('no', { status: 403, data: '', headers: {} })
+  }, () => 'batch')
+  rooms.connected('tab')
+
+  rooms.join(gallery, (message) => heard.push(message))
+
+  await vi.waitFor(() => expect(heard).toEqual([{ t: 'closed', room: { kind: 'file', id: '7' }, reason: 'revoked' }]))
+})
+
 test('a room without a free seat tells the app so', async () => {
   const heard: unknown[] = []
   const rooms = createLiveRooms(async () => {

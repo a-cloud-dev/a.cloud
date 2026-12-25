@@ -39,6 +39,7 @@ type Held = { name: RoomName; listen: Listener; id: string | null; member: Promi
 
 const appended = v.object({ outcome: v.picklist(['stored', 'behind', 'full']), version: v.number() })
 
+const FORBIDDEN = 403
 const CONFLICT = 409
 const GONE = 410
 const TOO_MANY = 429
@@ -89,9 +90,10 @@ export function createLiveRooms(post: Post, newBatch: () => string, beacon: Beac
     try {
       await post(address(entry.name, 'join'), body)
     } catch (failure) {
-      if (!hasStatus(failure, TOO_MANY) || !seats.has(entry)) throw failure
+      const reason = hasStatus(failure, TOO_MANY) ? 'full' : hasStatus(failure, FORBIDDEN) ? 'revoked' : null
+      if (reason === null || !seats.has(entry)) throw failure
       const { kind, id } = entry.name
-      take(entry, { t: 'closed', room: { kind, id }, reason: 'full' })
+      take(entry, { t: 'closed', room: { kind, id }, reason })
     }
   }
 

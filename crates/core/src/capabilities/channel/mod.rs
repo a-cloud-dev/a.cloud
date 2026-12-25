@@ -24,6 +24,7 @@ pub const MAX_SNAPSHOT_BYTES: usize = 8 * 1024 * 1024;
 pub const MAX_LOG_OPS: i64 = 10_000;
 pub const MAX_LOG_BYTES: i64 = 8 * 1024 * 1024;
 const MAX_MEMBERS: i64 = 100;
+const MAX_OF_PERSON_IN_ROOM: i64 = 8;
 const MAX_OF_STREAM: i64 = 32;
 const MAX_OF_PERSON: i64 = 256;
 const WAITING: usize = 1024;
@@ -47,6 +48,9 @@ pub enum RoomEvent {
         version: i64,
     },
     Presence,
+    Left {
+        member: String,
+    },
     Signal {
         from: String,
         data: String,

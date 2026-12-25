@@ -1,6 +1,6 @@
 use super::{
-    LiveRooms, MAX_MEMBERS, MAX_OF_PERSON, MAX_OF_STREAM, MAX_PRESENCE_BYTES, MAX_SIGNAL_BYTES,
-    Room, RoomEvent,
+    LiveRooms, MAX_MEMBERS, MAX_OF_PERSON, MAX_OF_PERSON_IN_ROOM, MAX_OF_STREAM,
+    MAX_PRESENCE_BYTES, MAX_SIGNAL_BYTES, Room, RoomEvent,
 };
 use base64::Engine as _;
 use base64::engine::general_purpose::STANDARD;
@@ -12,7 +12,7 @@ use crate::{Error, Result};
 const GONE_AFTER_SECONDS: i64 = 45;
 
 const EXPIRE: &str = "DELETE FROM plugin_live_members WHERE seen_at < $1
-    RETURNING tenant, plugin_id, kind, resource_id";
+    RETURNING member, tenant, plugin_id, kind, resource_id";
 const JOIN: &str = "INSERT INTO plugin_live_members
     (member, stream, tenant, plugin_id, kind, resource_id, person, digest, seen_at)
     VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9)";
@@ -20,12 +20,13 @@ const ONE_AT_A_TIME: &str = "SELECT pg_advisory_xact_lock(hashtextextended($1, 0
 const TAKEN: &str = "SELECT
     (SELECT count(*) FROM plugin_live_members WHERE person = $1 AND seen_at >= $7),
     (SELECT count(*) FROM plugin_live_members WHERE stream = $2 AND seen_at >= $7),
-    (SELECT count(*) FROM plugin_live_members WHERE tenant = $3 AND plugin_id = $4
-       AND kind = $5 AND resource_id = $6 AND seen_at >= $7)";
+    count(*), count(*) FILTER (WHERE person = $1)
+    FROM plugin_live_members WHERE tenant = $3 AND plugin_id = $4
+      AND kind = $5 AND resource_id = $6 AND seen_at >= $7";
 const LEAVE: &str = "DELETE FROM plugin_live_members WHERE member = $1 AND person = $2
-    RETURNING tenant, plugin_id, kind, resource_id";
+    RETURNING member, tenant, plugin_id, kind, resource_id";
 const DROP_STREAM: &str = "DELETE FROM plugin_live_members WHERE stream = $1
-    RETURNING tenant, plugin_id, kind, resource_id";
+    RETURNING member, tenant, plugin_id, kind, resource_id";
 const SEEN: &str = "UPDATE plugin_live_members SET seen_at = $2 WHERE member = $1";
 const PRESENCE: &str = "UPDATE plugin_live_members SET state = $6, seen_at = $7
     WHERE tenant = $1 AND plugin_id = $2 AND kind = $3 AND resource_id = $4 AND member = $5";
@@ -54,9 +55,9 @@ pub struct Membership {
     pub room: Room,
 }
 
-type Place = (String, String, String, String);
+type Left = (String, String, String, String, String);
 
-fn room_of((tenant, plugin, kind, id): Place) -> Room {
+fn room_of([tenant, plugin, kind, id]: [String; 4]) -> Room {
     Room {
         tenant,
         plugin,
@@ -84,7 +85,7 @@ async fn require_seat(
             .execute(&mut *tx)
             .await?;
     }
-    let (by_person, in_stream, in_room): (i64, i64, i64) = sqlx::query_as(TAKEN)
+    let (by_person, in_stream, in_room, own): (i64, i64, i64, i64) = sqlx::query_as(TAKEN)
         .bind(person)
         .bind(stream)
         .bind(tenant)
@@ -94,7 +95,11 @@ async fn require_seat(
         .bind(unix_now() - GONE_AFTER_SECONDS)
         .fetch_one(tx)
         .await?;
-    if by_person >= MAX_OF_PERSON || in_stream >= MAX_OF_STREAM || in_room >= MAX_MEMBERS {
+    let is_full = by_person >= MAX_OF_PERSON
+        || in_stream >= MAX_OF_STREAM
+        || in_room >= MAX_MEMBERS
+        || own >= MAX_OF_PERSON_IN_ROOM;
+    if is_full {
         return Err(Error::RoomsFull);
     }
     Ok(())
@@ -130,7 +135,7 @@ impl LiveRooms {
     }
 
     pub async fn leave(&self, member: &str, person: i64) -> Result<()> {
-        let left: Vec<Place> = sqlx::query_as(LEAVE)
+        let left: Vec<Left> = sqlx::query_as(LEAVE)
             .bind(member)
             .bind(person)
             .fetch_all(&self.db)
@@ -139,7 +144,7 @@ impl LiveRooms {
     }
 
     pub async fn drop_stream(&self, stream: &str) -> Result<()> {
-        let left: Vec<Place> = sqlx::query_as(DROP_STREAM)
+        let left: Vec<Left> = sqlx::query_as(DROP_STREAM)
             .bind(stream)
             .fetch_all(&self.db)
             .await?;
@@ -147,16 +152,17 @@ impl LiveRooms {
     }
 
     pub async fn expire(&self) -> Result<()> {
-        let left: Vec<Place> = sqlx::query_as(EXPIRE)
+        let left: Vec<Left> = sqlx::query_as(EXPIRE)
             .bind(unix_now() - GONE_AFTER_SECONDS)
             .fetch_all(&self.db)
             .await?;
         self.gone(left).await
     }
 
-    async fn gone(&self, left: Vec<Place>) -> Result<()> {
-        for place in left {
-            self.announce(&room_of(place), RoomEvent::Presence).await?;
+    async fn gone(&self, left: Vec<Left>) -> Result<()> {
+        for (member, tenant, plugin, kind, id) in left {
+            let room = room_of([tenant, plugin, kind, id]);
+            self.announce(&room, RoomEvent::Left { member }).await?;
         }
         Ok(())
     }
@@ -221,7 +227,7 @@ impl LiveRooms {
             found.map(|(person, digest, tenant, plugin, kind, id)| Membership {
                 person,
                 digest,
-                room: room_of((tenant, plugin, kind, id)),
+                room: room_of([tenant, plugin, kind, id]),
             }),
         )
     }

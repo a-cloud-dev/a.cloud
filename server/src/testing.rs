@@ -109,3 +109,10 @@ pub async fn stage_component(
 }
 
 pub use crate::http::server::agent_router;
+
+pub async fn seats_in_use(app: &Application) -> impl AsyncFn() -> usize + use<> {
+    let runtime = app
+        .resolve::<crate::services::component_runtime::ComponentRuntime>()
+        .await;
+    async move || runtime.seats_in_use().await
+}

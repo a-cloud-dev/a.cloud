@@ -218,7 +218,7 @@ async fn a_member_nobody_keeps_is_dropped_and_the_others_hear_of_it(db: PgPool) 
     )
     .fetch_one(&db)
     .await?;
-    rooms.join(&at, "lost", person, "digest").await?;
+    let lost = rooms.join(&at, "lost", person, "digest").await?;
     let kept = rooms.join(&at, "tab", person, "digest").await?;
     sqlx::query("UPDATE plugin_live_members SET seen_at = seen_at - 60")
         .execute(&db)
@@ -233,7 +233,8 @@ async fn a_member_nobody_keeps_is_dropped_and_the_others_hear_of_it(db: PgPool) 
     assert_eq!(roster.len(), 1);
     assert_eq!(roster[0].member, kept);
     let heard = tokio::time::timeout(std::time::Duration::from_secs(5), notices.recv()).await??;
-    assert_eq!(heard.ok_or("a notice")?.event, RoomEvent::Presence);
+    let left = RoomEvent::Left { member: lost };
+    assert_eq!(heard.ok_or("a notice")?.event, left);
     Ok(())
 }
 
@@ -323,5 +324,24 @@ async fn the_seats_of_a_server_that_died_stop_counting(db: PgPool) -> TestResult
         .await?;
 
     rooms.join(&room("one more"), "new", 1, "code").await?;
+    Ok(())
+}
+
+#[sqlx::test]
+async fn one_person_cannot_fill_a_room_and_a_seat_left_is_free_again(db: PgPool) -> TestResult {
+    let dir = tempfile::tempdir()?;
+    let (rooms, at) = (rooms(&db, &dir)?, room("1"));
+    let mut seated = Vec::new();
+    for number in 0..8 {
+        let stream = format!("tab {number}");
+        seated.push(rooms.join(&at, &stream, 1, "code").await?);
+    }
+
+    let ninth = rooms.join(&at, "one more", 1, "code").await;
+
+    assert!(matches!(ninth, Err(acloud_core::Error::RoomsFull)));
+    rooms.join(&at, "tab", 2, "code").await?;
+    rooms.leave(&seated[0], 1).await?;
+    rooms.join(&at, "one more", 1, "code").await?;
     Ok(())
 }

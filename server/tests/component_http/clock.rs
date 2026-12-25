@@ -51,6 +51,13 @@ async fn is_told_in_time(page: &mut Page) {
     assert!(since.elapsed() < WITHDRAWN, "{:?}", since.elapsed());
 }
 
+async fn is_let_go_in_time(page: &mut Page) {
+    let since = Instant::now();
+    let said = page.rest().await.expect("the stream goes on");
+    assert!(since.elapsed() < WITHDRAWN, "{:?}", since.elapsed());
+    assert!(!said.contains("revoked"), "taken for a refusal: {said}");
+}
+
 async fn a_room_unheard(bus: &[(&str, &str)]) {
     let editing = editing().await;
     mute(&editing.world.app).await;
@@ -85,16 +92,16 @@ async fn a_room_without_a_database(bus: &[(&str, &str)]) {
 
     stall(&editing.world.app, A_LONG_STALL).await;
 
-    is_told_in_time(&mut page).await;
+    is_let_go_in_time(&mut page).await;
 }
 
 #[tokio::test(flavor = "multi_thread")]
-async fn a_server_without_a_database_closes_a_room_in_time() {
+async fn a_server_without_a_database_lets_a_page_go_in_time_and_not_as_refused() {
     a_room_without_a_database(NO_BUS).await;
 }
 
 #[tokio::test(flavor = "multi_thread")]
-async fn a_server_without_a_database_closes_a_room_in_time_with_nats() {
+async fn a_server_without_a_database_lets_a_page_go_in_time_and_not_as_refused_with_nats() {
     let address = silent_nats().await;
     a_room_without_a_database(&[("EVENT_BUS_URL", &address)]).await;
 }

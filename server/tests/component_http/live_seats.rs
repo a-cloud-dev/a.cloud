@@ -1,0 +1,89 @@
+use std::time::Duration;
+
+use acloud_core::Cloud;
+use app::testing::seats_in_use;
+use serde_json::json;
+use tokio::time::{sleep, timeout};
+
+use crate::component_http::live::{Editing, Page, editing};
+
+const AT_ONCE: Duration = Duration::from_secs(5);
+const WITH_THE_NEXT_ROUND: Duration = Duration::from_secs(25);
+
+async fn sit_at(seats: &impl AsyncFn() -> usize, count: usize, within: Duration) -> bool {
+    let reached = async {
+        while seats().await != count {
+            sleep(Duration::from_millis(50)).await;
+        }
+    };
+    timeout(within, reached).await.is_ok()
+}
+
+async fn hears_nothing_of(page: &mut Page, editing: &Editing, writer: &str) {
+    editing.type_in(writer, 0, "after").await;
+    let heard = timeout(Duration::from_secs(2), page.any(&["ops", "closed"])).await;
+    assert!(heard.is_err(), "who left still hears {heard:?}");
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn who_leaves_a_room_hears_nothing_more_and_makes_room() {
+    let editing = editing().await;
+    let node = editing.world.database.process().await;
+    let seats = seats_in_use(&node).await;
+    let router = node.into_router();
+    let mut leaves = editing.open(&router).await;
+    let mut stays = editing.open(&router).await;
+    let member = editing.join(&mut leaves).await;
+    let writer = editing.join(&mut stays).await;
+    assert_eq!(seats().await, 2);
+
+    let left = editing.post("leave", json!({ "member": member })).await;
+
+    assert_eq!(left.0, 204);
+    assert!(sit_at(&seats, 1, AT_ONCE).await, "the seat is kept");
+    hears_nothing_of(&mut leaves, &editing, &writer).await;
+    let back = editing.join(&mut leaves).await;
+    assert_ne!(back, member);
+    assert_eq!(seats().await, 2);
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn a_seat_that_expired_unheard_is_given_up_and_the_page_is_asked() {
+    let editing = editing().await;
+    let node = editing.world.database.process().await;
+    let seats = seats_in_use(&node).await;
+    let router = node.into_router();
+    let mut lost = editing.open(&router).await;
+    let mut stays = editing.open(&router).await;
+    let member = editing.join(&mut lost).await;
+    let writer = editing.join(&mut stays).await;
+    let cloud = editing.world.app.resolve::<Cloud>().await;
+
+    let gone = acloud_core::testing::live::forget_member(&cloud.owner, &member).await;
+
+    gone.expect("a lost seat");
+    assert!(
+        sit_at(&seats, 1, WITH_THE_NEXT_ROUND).await,
+        "the seat is kept"
+    );
+    lost.message("ask").await;
+    hears_nothing_of(&mut lost, &editing, &writer).await;
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn a_room_seeded_again_keeps_the_seat_it_has() {
+    let editing = editing().await;
+    let node = editing.world.database.process().await;
+    let seats = seats_in_use(&node).await;
+    let router = node.into_router();
+    let mut page = editing.open(&router).await;
+    let member = editing.join(&mut page).await;
+    let cloud = editing.world.app.resolve::<Cloud>().await;
+    let person = editing.world.member.user.id;
+
+    let seeded = cloud.live_rooms.seed(&editing.at(), person, "start").await;
+
+    assert!(seeded.expect("seeded"));
+    assert_eq!(page.message("joined").await["member"], member);
+    assert_eq!(seats().await, 1);
+}

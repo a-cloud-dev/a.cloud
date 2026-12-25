@@ -40,7 +40,7 @@ pub(crate) use generations::{Status, Switch, Target};
 pub(crate) use headers::{RefusedResponse, forwarded_headers, response_headers};
 pub(crate) use install::{AppInstall, Code};
 pub(crate) use installations::{Asked, Installation, Installations, Outcome, Verdict, within};
-pub(crate) use page::Visitor;
+pub(crate) use page::{Unheld, Visitor};
 pub(crate) use page_wire::PageVisit;
 pub(crate) use platform::{PendingMigration, SchemaFailure};
 pub(crate) use serve::{Answer, Content, ServedReply, ServedRequest};

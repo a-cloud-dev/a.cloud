@@ -10,6 +10,7 @@ use acloud_runtime::{
 use tokio::sync::mpsc::UnboundedSender;
 use tokio_util::sync::CancellationToken;
 
+use super::ComponentRuntime;
 use super::engine::{Engine, HANDLER_FUNCTION, PAGE_INTERFACE};
 use super::failure::RuntimeFailure;
 use super::flight::Flight;
@@ -65,10 +66,22 @@ fn denied(denial: Denial) -> RuntimeFailure {
     RuntimeFailure::Call(acloud_runtime::Error::Denied(denial.to_string()))
 }
 
+pub(crate) enum Unheld {
+    NoPerson,
+    TooMany,
+}
+
 pub(crate) struct Visitor<'a> {
     pub(crate) caller: &'a Caller,
     pub(crate) session: SessionKey,
     pub(crate) origin: &'a Origin,
+}
+
+impl ComponentRuntime {
+    pub(crate) async fn seats_in_use(&self) -> usize {
+        let flight = self.flight().await;
+        flight.map_or(0, |flight| flight.engine().held_rooms.taken())
+    }
 }
 
 impl Flight {
@@ -152,20 +165,21 @@ impl Flight {
         plugin: &str,
         visitor: Visitor<'_>,
         verdicts: UnboundedSender<Decided>,
-    ) -> Option<StreamPlace> {
+    ) -> Result<StreamPlace, Unheld> {
         let Identity::User(user) = &visitor.caller.identity else {
-            return None;
+            return Err(Unheld::NoPerson);
         };
         let stream = HeldStream {
             scope: visitor.caller.scope.as_str().to_owned(),
             tenant: visitor.caller.tenant.as_str().to_owned(),
             plugin: plugin.to_owned(),
-            user: user.parse().ok()?,
+            user: user.parse().map_err(|_| Unheld::NoPerson)?,
             session: visitor.session,
             origin: visitor.origin.clone(),
             rooms: Vec::new(),
         };
-        self.engine().held_rooms.open(stream, verdicts)
+        let held = self.engine().held_rooms.open(stream, verdicts);
+        held.ok_or(Unheld::TooMany)
     }
 
     pub(crate) fn hold_room(
