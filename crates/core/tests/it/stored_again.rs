@@ -41,8 +41,8 @@ impl RemoteBlobs for SlowStore {
         self.folder.read(hash, range)
     }
 
-    fn fetch<'a>(&'a self, hash: &'a str, to: &'a Path) -> BoxFuture<'a, Result<()>> {
-        self.folder.fetch(hash, to)
+    fn fetch<'a>(&'a self, hash: &'a str) -> BoxFuture<'a, Result<(u64, BlobStream)>> {
+        self.folder.fetch(hash)
     }
 
     fn delete<'a>(&'a self, hash: &'a str) -> BoxFuture<'a, Result<()>> {

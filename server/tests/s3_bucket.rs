@@ -3,19 +3,23 @@ use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
 use std::time::Duration;
 
 use axum::Router;
-use axum::body::{Body, Bytes};
+use axum::body::{Body, Bytes, HttpBody};
 use axum::extract::Request;
 use axum::http::{Method, StatusCode};
-use axum::response::{IntoResponse, Response};
+use axum::response::{IntoResponse, Redirect, Response};
 use futures_util::StreamExt;
-use hmac::{Hmac, Mac};
-use sha2::{Digest, Sha256};
+
+mod signing;
+
+use signing::is_signed;
 
 pub const NAME: &str = "test";
 pub const REGION: &str = "test-1";
 pub const ACCESS_KEY: &str = "test-access";
 pub const SECRET_KEY: &str = "test-secret";
 const PAGE: usize = 2;
+const SIGN_IN: &str = "/sign-in";
+const FOREVER: Duration = Duration::from_secs(3600);
 const PIECE: usize = 64 * 1024;
 const BEFORE_THE_BREAK: usize = 8;
 const TRICKLE: Duration = Duration::from_millis(100);
@@ -33,6 +37,10 @@ pub enum Flaw {
     SlowReads,
     ReadsBreak,
     TricklingReads,
+    HangingReads,
+    PutsRedirect,
+    ReadsRedirect,
+    EmptyCompletion,
 }
 
 struct Unfinished {
@@ -140,6 +148,9 @@ impl Bucket {
         let body = axum::body::to_bytes(body, usize::MAX)
             .await
             .unwrap_or_default();
+        if head.uri.path() == SIGN_IN {
+            return "please sign in".into_response();
+        }
         if !is_signed(&head, &body) {
             return StatusCode::FORBIDDEN.into_response();
         }
@@ -154,6 +165,9 @@ impl Bucket {
             (Method::GET, None, None) if query.contains_key("uploads") => self.list(&query),
             (Method::GET, ..) => {
                 *self.held().reads.entry(key.clone()).or_default() += 1;
+                if self.flaw == Flaw::ReadsRedirect {
+                    return Redirect::to(SIGN_IN).into_response();
+                }
                 if self.flaw == Flaw::SlowReads {
                     tokio::time::sleep(SLOW).await;
                 }
@@ -166,9 +180,13 @@ impl Bucket {
             }
             (Method::POST, Some(id), None) => self.complete(id, &String::from_utf8_lossy(&body)),
             (Method::PUT, Some(id), Some(number)) => self.take_part(id, number, body).await,
+            (Method::PUT, None, None) if self.flaw == Flaw::PutsRedirect => {
+                Redirect::to(SIGN_IN).into_response()
+            }
             (Method::PUT, None, None) => {
+                let tag = tag(&body);
                 self.held().objects.insert(key, body.to_vec());
-                StatusCode::OK.into_response()
+                ([("etag", tag)], "").into_response()
             }
             (Method::DELETE, Some(id), None) => match self.held().unfinished.remove(id) {
                 Some(_) => StatusCode::NO_CONTENT.into_response(),
@@ -186,10 +204,13 @@ impl Bucket {
         let (pause, last) = match self.flaw {
             Flaw::ReadsBreak => (Duration::ZERO, BEFORE_THE_BREAK),
             Flaw::TricklingReads => (TRICKLE, usize::MAX),
+            Flaw::HangingReads => (FOREVER, usize::MAX),
             _ => return answer,
         };
         let open = OpenRead::new(self);
-        answer.map(|body| {
+        let length = [("content-length", answer.body().size_hint().lower())];
+        let length = length.map(|(name, size)| (name, size.to_string()));
+        let pieces = answer.map(|body| {
             let pieces = body
                 .into_data_stream()
                 .flat_map(|whole| {
@@ -213,7 +234,8 @@ impl Bucket {
                     }
                 });
             Body::from_stream(pieces)
-        })
+        });
+        (pieces.status(), length, pieces.into_body()).into_response()
     }
 
     async fn take_part(&self, id: &str, number: u32, body: Bytes) -> Response {
@@ -239,6 +261,9 @@ impl Bucket {
     }
 
     fn complete(&self, id: &str, listed: &str) -> Response {
+        if self.flaw == Flaw::EmptyCompletion {
+            return StatusCode::OK.into_response();
+        }
         let mut held = self.held();
         let expected = held.unfinished.get(id).map(|upload| {
             upload
@@ -270,7 +295,7 @@ impl Bucket {
             let parts: Vec<Bytes> = upload.parts.into_values().collect();
             held.objects.insert(upload.key, parts.concat());
         }
-        "<Result/>".into_response()
+        "<CompleteMultipartUploadResult/>".into_response()
     }
 
     fn list(&self, query: &BTreeMap<String, String>) -> Response {
@@ -338,41 +363,4 @@ fn escaped(text: &str) -> String {
     text.replace('&', "&amp;")
         .replace('<', "&lt;")
         .replace('>', "&gt;")
-}
-
-fn is_signed(head: &axum::http::request::Parts, body: &[u8]) -> bool {
-    let header = |name: &str| {
-        head.headers
-            .get(name)
-            .and_then(|value| value.to_str().ok())
-            .unwrap_or_default()
-    };
-    let (at, payload) = (header("x-amz-date"), header("x-amz-content-sha256"));
-    if payload == EMPTY && !body.is_empty() {
-        return false;
-    }
-    let canonical = format!(
-        "{}\n{}\n{}\nhost:{}\nx-amz-content-sha256:{payload}\nx-amz-date:{at}\n\nhost;x-amz-content-sha256;x-amz-date\n{payload}",
-        head.method,
-        head.uri.path(),
-        head.uri.query().unwrap_or_default(),
-        header("host"),
-    );
-    let day = at.get(..8).unwrap_or_default();
-    let scope = format!("{day}/{REGION}/s3/aws4_request");
-    let digest = hex::encode(Sha256::digest(canonical));
-    let signed = format!("AWS4-HMAC-SHA256\n{at}\n{scope}\n{digest}");
-    let signature = [day, REGION, "s3", "aws4_request", &signed]
-        .into_iter()
-        .try_fold(format!("AWS4{SECRET_KEY}").into_bytes(), |key, step| {
-            let mut mac = Hmac::<Sha256>::new_from_slice(&key).ok()?;
-            mac.update(step.as_bytes());
-            Some(mac.finalize().into_bytes().to_vec())
-        })
-        .map(hex::encode)
-        .unwrap_or_default();
-    header("authorization")
-        == format!(
-            "AWS4-HMAC-SHA256 Credential={ACCESS_KEY}/{scope}, SignedHeaders=host;x-amz-content-sha256;x-amz-date, Signature={signature}"
-        )
 }

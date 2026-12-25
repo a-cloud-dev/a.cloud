@@ -1,12 +1,13 @@
 use std::path::Path;
 
 use acloud_base::Result;
-use futures_util::TryStreamExt;
+use futures_util::StreamExt;
 use laravel::http::client::reqwest::{Method, RequestBuilder};
 
 use super::{S3BlobStore, not_stored, stall};
 
 const MAX_PARTS: u64 = 10_000;
+const MAX_ANSWER_BYTES: usize = 1024 * 1024;
 
 struct Parts {
     store: S3BlobStore,
@@ -51,11 +52,15 @@ impl S3BlobStore {
         if !status.is_success() {
             return Err(not_stored(&format!("multipart answered {status}")));
         }
-        let text: Vec<_> = stall::download(response, self.idle)
-            .try_collect()
-            .await
-            .map_err(|error| not_stored(&error.to_string()))?;
-        Ok(String::from_utf8_lossy(&text.concat()).into_owned())
+        let mut parts = stall::download(response, self.idle);
+        let mut text = Vec::new();
+        while let Some(part) = parts.next().await {
+            text.extend_from_slice(&part.map_err(|error| not_stored(&error.to_string()))?);
+            if text.len() > MAX_ANSWER_BYTES {
+                return Err(not_stored("the answer of the store is too long"));
+            }
+        }
+        Ok(String::from_utf8_lossy(&text).into_owned())
     }
 }
 
@@ -78,13 +83,7 @@ impl Parts {
 
     async fn send_one(&self, number: &str, file: &Path, part: (u64, u64)) -> Result<String> {
         let query = [("partNumber", number), ("uploadId", &self.id)];
-        let response = self.store.send((&self.key, &query), file, part).await?;
-        response
-            .headers()
-            .get("etag")
-            .and_then(|value| value.to_str().ok())
-            .map(str::to_owned)
-            .ok_or_else(|| not_stored("the store gave a part no tag"))
+        self.store.send((&self.key, &query), file, part).await
     }
 
     async fn complete(&self, listed: &str) -> Result<()> {
@@ -96,7 +95,7 @@ impl Parts {
                 "<CompleteMultipartUpload>{listed}</CompleteMultipartUpload>"
             ));
         let answer = self.store.text_of(request).await?;
-        if answer.contains("<Error>") {
+        if !answer.contains("<CompleteMultipartUploadResult") {
             let code = between(&answer, "<Code>", "</Code>").unwrap_or("unknown");
             return Err(not_stored(&format!("completing the parts failed: {code}")));
         }

@@ -8,7 +8,7 @@ use tokio::sync::{OwnedSemaphorePermit, Semaphore};
 use acloud_base::{Error, Result};
 
 pub(crate) use read::read_range;
-pub(crate) use write::write_file;
+pub(crate) use write::{write_file, write_into};
 
 const CHUNK_BYTES: usize = 512 * 1024;
 const UNIT_BYTES: usize = 64 * 1024;

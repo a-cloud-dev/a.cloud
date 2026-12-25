@@ -3,31 +3,46 @@ use std::io::{ErrorKind, Result};
 use std::ops::Deref;
 use std::os::unix::fs::{FileExt, MetadataExt};
 use std::path::{Path, PathBuf};
-use std::time::{Duration, SystemTime};
+use std::sync::Arc;
+use std::time::SystemTime;
 
+use acloud_base::secret::random_token;
+use tokio::sync::Semaphore;
 use tokio::task::spawn_blocking;
 
-use super::{Remote, Staged};
+use super::Staged;
+
+mod fetching;
+
+use fetching::Running;
 
 const TOTAL: &str = ".total";
 const PART: &str = "part";
-const LOOK_AGAIN: Duration = Duration::from_millis(50);
 
 #[derive(Clone, Debug)]
 pub(super) struct Copies {
     folder: PathBuf,
     limit: u64,
+    places: Arc<Semaphore>,
+    running: Running,
+}
+
+#[derive(Clone, Debug)]
+pub struct LocalCopy {
+    path: PathBuf,
+    _held: Option<Arc<Held>>,
 }
 
 #[derive(Debug)]
-pub struct LocalCopy {
+struct Held {
     path: PathBuf,
-    held: Option<(File, Copies)>,
+    file: Option<File>,
+    copies: Copies,
 }
 
 impl LocalCopy {
     pub(super) fn own(path: PathBuf) -> Self {
-        Self { path, held: None }
+        Self { path, _held: None }
     }
 }
 
@@ -45,12 +60,12 @@ impl AsRef<Path> for LocalCopy {
     }
 }
 
-impl Drop for LocalCopy {
+impl Drop for Held {
     fn drop(&mut self) {
-        let Some((file, copies)) = self.held.take() else {
+        let Some(file) = self.file.take() else {
             return;
         };
-        let path = std::mem::take(&mut self.path);
+        let (path, copies) = (std::mem::take(&mut self.path), self.copies.clone());
         let release = move || {
             if let Err(error) = copies.release(file, &path) {
                 tracing::warn!(path = %path.display(), %error, "a copy could not make room");
@@ -66,54 +81,38 @@ impl Drop for LocalCopy {
 impl Copies {
     pub(super) fn open(folder: PathBuf, limit: u64) -> Result<Self> {
         std::fs::create_dir_all(&folder)?;
-        Ok(Self { folder, limit })
+        if !has_locks(&folder)? {
+            tracing::error!(
+                folder = %folder.display(),
+                "file locks (flock) do not work in this folder, so copies of files from S3 can \
+                 vanish while they are read; put DATA_DIR on a disk where flock works"
+            );
+        }
+        Ok(Self {
+            folder,
+            limit,
+            places: fetching::places(),
+            running: Arc::default(),
+        })
     }
 
     pub(super) async fn held(&self, hash: &str) -> Result<Option<LocalCopy>> {
         let (copies, path) = (self.clone(), self.folder.join(hash));
-        spawn_blocking(move || copies.hold(path)).await?
-    }
-
-    pub(super) async fn fetched(
-        &self,
-        hash: &str,
-        remote: &Remote,
-    ) -> acloud_base::Result<LocalCopy> {
-        let part = self.folder.join(hash).with_extension(PART);
-        loop {
-            if let Some(copy) = self.held(hash).await? {
-                return Ok(copy);
-            }
-            let Some(file) = claimed(&part)? else {
-                tokio::time::sleep(LOOK_AGAIN).await;
-                continue;
-            };
-            let staged = Staged {
-                path: part.clone(),
-                is_kept: false,
-            };
-            if let Some(copy) = self.held(hash).await? {
-                return Ok(copy);
-            }
-            remote.store.fetch(hash, &part).await?;
-            let copies = self.clone();
-            let kept = spawn_blocking(move || copies.keep(file, staged)).await;
-            return Ok(kept.map_err(std::io::Error::other)??);
-        }
+        blocking(move || copies.hold(path)).await
     }
 
     pub(super) async fn remove(&self, hash: &str) -> Result<bool> {
         let (copies, path) = (self.clone(), self.folder.join(hash));
-        spawn_blocking(move || {
+        blocking(move || {
             let _total = copies.total()?;
             is_removed(&path)
         })
-        .await?
+        .await
     }
 
     pub(super) async fn tidy(&self) -> Result<()> {
         let copies = self.clone();
-        spawn_blocking(move || copies.make_room(&copies.total()?)).await?
+        blocking(move || copies.make_room(&copies.total()?)).await
     }
 
     fn hold(&self, path: PathBuf) -> Result<Option<LocalCopy>> {
@@ -125,29 +124,41 @@ impl Copies {
             file.lock_shared()?;
             if lies_at(&file, &path)? {
                 file.set_modified(SystemTime::now())?;
-                let held = Some((file, self.clone()));
-                return Ok(Some(LocalCopy { path, held }));
+                return Ok(Some(self.copy(path, file)));
             }
         }
     }
 
-    fn keep(&self, file: File, mut staged: Staged) -> Result<LocalCopy> {
-        let total = self.total()?;
-        let path = staged.path.with_extension("");
-        let size = file.metadata()?.len();
-        let sum = read(&total)?.map(|sum| sum.saturating_add(self.counted(size)));
-        if let Some(sum) = sum {
-            write(&total, sum)?;
+    fn copy(&self, path: PathBuf, file: File) -> LocalCopy {
+        let held = Held {
+            path: path.clone(),
+            file: Some(file),
+            copies: self.clone(),
+        };
+        LocalCopy {
+            path,
+            _held: Some(Arc::new(held)),
         }
+    }
+
+    fn reserve(&self, part: &File, size: u64) -> Result<()> {
+        let total = self.total()?;
+        part.set_len(size)?;
+        let sum = read(&total)?.map(|sum| sum.saturating_add(self.counted(size)));
+        match sum.filter(|sum| *sum <= self.limit) {
+            Some(sum) => write(&total, sum),
+            None => self.make_room(&total),
+        }
+    }
+
+    fn keep(&self, file: File, mut staged: Staged) -> Result<LocalCopy> {
+        let _total = self.total()?;
+        let path = staged.path.with_extension("");
         std::fs::rename(&staged.path, &path)?;
         staged.is_kept = true;
         file.lock_shared()?;
         file.set_modified(SystemTime::now())?;
-        if sum.is_none_or(|sum| sum > self.limit) {
-            self.make_room(&total)?;
-        }
-        let held = Some((file, self.clone()));
-        Ok(LocalCopy { path, held })
+        Ok(self.copy(path, file))
     }
 
     fn release(&self, file: File, path: &Path) -> Result<()> {
@@ -194,20 +205,20 @@ impl Copies {
             }
         }
         copies.sort_unstable();
-        let is_part = |path: &Path| path.extension().is_some_and(|name| name == PART);
-        let mut sum = copies
-            .iter()
-            .filter(|(_, _, path)| !is_part(path))
-            .fold(0_u64, |sum, (_, size, _)| {
-                sum.saturating_add(self.counted(*size))
-            });
+        let mut sum = 0_u64;
+        for (_, size, path) in &copies {
+            let is_part = path.extension().is_some_and(|name| name == PART);
+            if !is_part || !is_removed(path)? {
+                sum = sum.saturating_add(self.counted(*size));
+            }
+        }
         let goal = if sum > self.limit {
             self.limit - self.limit / 10
         } else {
             self.limit
         };
         for (_, size, path) in &copies {
-            if is_part(path) || *size > self.limit {
+            if *size > self.limit {
                 is_removed(path)?;
             } else if sum > goal && is_removed(path)? {
                 sum = sum.saturating_sub(*size);
@@ -217,13 +228,23 @@ impl Copies {
     }
 }
 
-fn claimed(part: &Path) -> Result<Option<File>> {
-    let file = OpenOptions::new()
-        .write(true)
-        .create(true)
-        .truncate(false)
-        .open(part)?;
-    Ok((is_locked(&file)? && lies_at(&file, part)?).then_some(file))
+async fn blocking<T: Send + 'static>(
+    act: impl FnOnce() -> Result<T> + Send + 'static,
+) -> Result<T> {
+    spawn_blocking(act).await?
+}
+
+fn has_locks(folder: &Path) -> Result<bool> {
+    let probe = Staged {
+        path: folder.join(random_token(24)).with_extension(PART),
+        is_kept: false,
+    };
+    let first = File::create(&probe.path)?;
+    Ok(excludes(&first, &File::open(&probe.path)?))
+}
+
+fn excludes(first: &File, second: &File) -> bool {
+    first.try_lock().is_ok() && matches!(second.try_lock(), Err(TryLockError::WouldBlock))
 }
 
 fn is_removed(path: &Path) -> Result<bool> {
@@ -267,4 +288,19 @@ fn read(total: &File) -> Result<Option<u64>> {
 
 fn write(total: &File, sum: u64) -> Result<()> {
     total.write_all_at(&sum.to_le_bytes(), 0)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn locks_that_keep_nobody_out_are_noticed() -> Result<()> {
+        let folder = tempfile::tempdir()?;
+        assert!(has_locks(folder.path())?);
+        let file = File::create(folder.path().join("a"))?;
+        assert!(!excludes(&file, &file.try_clone()?));
+        assert_eq!(std::fs::read_dir(folder.path())?.count(), 1);
+        Ok(())
+    }
 }

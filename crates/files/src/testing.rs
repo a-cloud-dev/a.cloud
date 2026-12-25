@@ -46,10 +46,10 @@ impl RemoteBlobs for FolderStore {
         })
     }
 
-    fn fetch<'a>(&'a self, hash: &'a str, to: &'a Path) -> BoxFuture<'a, Result<()>> {
+    fn fetch<'a>(&'a self, hash: &'a str) -> BoxFuture<'a, Result<(u64, BlobStream)>> {
         Box::pin(async move {
-            fs::copy(self.folder.join(hash), to).await?;
-            Ok(())
+            let size = fs::metadata(self.folder.join(hash)).await?.len();
+            Ok((size, self.read(hash, 0..size).await?))
         })
     }
 

@@ -5,7 +5,7 @@ use laravel::prelude::*;
 
 use crate::http::Result;
 use crate::http::handlers::file_thumbnails::{Rendition, thumbnail_response};
-use crate::services::Thumbnails;
+use crate::services::{Thumbnails, Visitor};
 use crate::support::Account;
 
 const SMALL: u32 = 256;
@@ -46,5 +46,6 @@ pub async fn show(
         v: None,
     };
 
-    thumbnail_response(&cloud, &thumbnails, &entry.node, &rendition, &headers).await
+    let by = (&*thumbnails, Visitor::Person(user_id));
+    thumbnail_response(&cloud, by, &entry.node, &rendition, &headers).await
 }

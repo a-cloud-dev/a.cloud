@@ -162,6 +162,13 @@ tests = [
   "server/tests/s3_copies.rs::two_readers_of_one_file_fetch_it_once",
   "server/tests/s3_copies.rs::two_processes_share_one_folder_of_copies",
   "server/tests/s3_copies.rs::a_thumbnail_that_exists_needs_no_original",
+  "server/tests/s3_fetches.rs::only_a_few_files_are_fetched_at_a_time",
+  "server/tests/s3_fetches.rs::a_file_on_its_way_already_counts",
+  "server/tests/s3_fetches.rs::content_that_is_not_what_was_asked_for_is_never_kept",
+  "server/tests/s3_fetches.rs::whoever_waits_for_a_file_fails_with_the_first_failure",
+  "server/tests/s3_fetches.rs::a_file_the_store_did_not_take_is_not_in_the_folder",
+  "server/tests/s3_fetches.rs::one_visitor_does_not_keep_the_others_waiting",
+  "server/tests/s3_store.rs::an_answer_that_is_not_from_the_store_counts_as_a_failure",
   "server/tests/s3_memory.rs::a_large_file_goes_to_s3_and_back_without_being_held_in_memory",
   "crates/core/tests/it/stored_again.rs::a_file_uploaded_again_while_the_sweep_removes_it_from_remote_storage_stays",
 ]

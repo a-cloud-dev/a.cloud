@@ -1,12 +1,13 @@
 use std::collections::HashMap;
+use std::hash::Hash;
 use std::path::{Path, PathBuf};
-use std::sync::{Arc, Mutex, PoisonError};
+use std::sync::{Arc, Mutex, PoisonError, Weak};
 
-use acloud_files::blobs::Blobs;
+use acloud_files::blobs::{Backend, Blobs};
 use image::codecs::webp::WebPEncoder;
 use image::imageops::FilterType;
 use image::{ExtendedColorType, ImageEncoder, ImageReader, Limits};
-use tokio::sync::{Mutex as AsyncMutex, Semaphore};
+use tokio::sync::{OwnedSemaphorePermit, Semaphore};
 
 use crate::support::render::{Kind, RenderError, render_in_child};
 
@@ -14,6 +15,7 @@ const MAX_PIXELS: u64 = 50_000_000;
 const MAX_SOURCE_BYTES: u64 = 64 * 1024 * 1024;
 const MAX_DECODE_ALLOCATION: u64 = 1024 * 1024 * 1024;
 const MAX_SIDE: u32 = 20_000;
+const PER_VISITOR: usize = 2;
 
 #[derive(Debug, thiserror::Error)]
 pub enum ThumbnailError {
@@ -29,10 +31,19 @@ pub enum ThumbnailError {
     Render(#[from] RenderError),
 }
 
+#[derive(Clone, PartialEq, Eq, Hash)]
+pub enum Visitor {
+    Person(i64),
+    Address(String),
+}
+
+type Turns<K> = Mutex<HashMap<K, Weak<Semaphore>>>;
+
 pub struct Thumbnails {
     root: PathBuf,
     permits: Arc<Semaphore>,
-    renders: Mutex<HashMap<String, Arc<AsyncMutex<()>>>>,
+    renders: Turns<String>,
+    visitors: Turns<Visitor>,
 }
 
 impl Thumbnails {
@@ -45,13 +56,14 @@ impl Thumbnails {
             root,
             permits: Arc::new(Semaphore::new(workers)),
             renders: Mutex::default(),
+            visitors: Mutex::default(),
         }
     }
 
     pub async fn get(
         &self,
-        blobs: &Blobs,
-        blob_hash: &str,
+        visitor: Visitor,
+        (blobs, blob_hash): (&Blobs, &str),
         size: u32,
         mime: &str,
     ) -> Result<Vec<u8>, ThumbnailError> {
@@ -59,16 +71,13 @@ impl Thumbnails {
         if let Some(bytes) = read_if_present(&cached).await? {
             return Ok(bytes);
         }
-        let key = format!("{blob_hash}_{size}");
-        let turn = self.turn(&key);
-        let result = {
-            let _alone = turn.lock().await;
-            self.render_once((blobs, blob_hash), &cached, size, Kind::of_mime(mime))
-                .await
+        let _share = match blobs.backend() {
+            Backend::S3 => Some(turn(&self.visitors, visitor, PER_VISITOR).await?),
+            Backend::Local => None,
         };
-        self.finish(&key, &turn);
-
-        result
+        let _alone = turn(&self.renders, format!("{blob_hash}_{size}"), 1).await?;
+        self.render_once((blobs, blob_hash), &cached, size, Kind::of_mime(mime))
+            .await
     }
 
     fn path_for(&self, blob_hash: &str, size: u32) -> PathBuf {
@@ -76,18 +85,6 @@ impl Thumbnails {
         self.root
             .join(shard)
             .join(format!("{blob_hash}_{size}.webp"))
-    }
-
-    fn turn(&self, key: &str) -> Arc<AsyncMutex<()>> {
-        let mut renders = self.renders.lock().unwrap_or_else(PoisonError::into_inner);
-        Arc::clone(renders.entry(key.to_owned()).or_default())
-    }
-
-    fn finish(&self, key: &str, turn: &Arc<AsyncMutex<()>>) {
-        let mut renders = self.renders.lock().unwrap_or_else(PoisonError::into_inner);
-        if Arc::strong_count(turn) <= 2 {
-            renders.remove(key);
-        }
     }
 
     async fn render_once(
@@ -115,6 +112,25 @@ impl Thumbnails {
 
         Ok(bytes)
     }
+}
+
+async fn turn<K: Eq + Hash>(
+    turns: &Turns<K>,
+    key: K,
+    places: usize,
+) -> Result<OwnedSemaphorePermit, ThumbnailError> {
+    let semaphore = {
+        let mut turns = turns.lock().unwrap_or_else(PoisonError::into_inner);
+        turns.retain(|_, turn| turn.strong_count() > 0);
+        let known = turns.get(&key).and_then(Weak::upgrade);
+        known.unwrap_or_else(|| {
+            let fresh = Arc::new(Semaphore::new(places));
+            turns.insert(key, Arc::downgrade(&fresh));
+            fresh
+        })
+    };
+    let place = semaphore.acquire_owned().await;
+    place.map_err(|_| ThumbnailError::WorkerStopped)
 }
 
 async fn read_if_present(path: &Path) -> std::io::Result<Option<Vec<u8>>> {

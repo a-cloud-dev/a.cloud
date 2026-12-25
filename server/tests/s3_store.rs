@@ -23,15 +23,23 @@ enum Manner {
     Slow,
     Silent,
     Refusing,
+    Page,
+    LongList,
 }
 
 async fn take(manner: Manner, request: Request) -> Response {
     let is_read = request.method() == Method::GET;
     match manner {
+        Manner::Page => "please sign in".into_response(),
+        Manner::LongList => {
+            let filler = " ".repeat(3 * 1024 * 1024);
+            format!("<Result>{filler}<IsTruncated>false</IsTruncated></Result>").into_response()
+        }
         Manner::Refusing => StatusCode::FORBIDDEN.into_response(),
         Manner::Silent if is_read => {
             let first = futures_util::stream::iter([Ok::<_, std::io::Error>(Bytes::from("a"))]);
-            Body::from_stream(first.chain(futures_util::stream::pending())).into_response()
+            let body = Body::from_stream(first.chain(futures_util::stream::pending()));
+            ([("content-length", "2")], body).into_response()
         }
         Manner::Silent => {
             let _unread = request;
@@ -42,7 +50,7 @@ async fn take(manner: Manner, request: Request) -> Response {
                 tokio::time::sleep(Duration::from_millis(250)).await;
                 Ok::<_, std::io::Error>(Bytes::from("x"))
             });
-            Body::from_stream(parts).into_response()
+            ([("content-length", "12")], Body::from_stream(parts)).into_response()
         }
         Manner::Slow => {
             let mut body = request.into_body().into_data_stream();
@@ -54,7 +62,7 @@ async fn take(manner: Manner, request: Request) -> Response {
                     tokio::time::sleep(Duration::from_millis(100)).await;
                 }
             }
-            StatusCode::OK.into_response()
+            [("etag", "\"taken\"")].into_response()
         }
     }
 }
@@ -116,12 +124,11 @@ async fn an_upload_that_takes_longer_than_the_idle_time_stays_alive() -> anyhow:
 #[tokio::test]
 async fn a_download_that_takes_longer_than_the_idle_time_stays_alive() -> anyhow::Result<()> {
     let store = serve(Manner::Slow).await?;
-    let folder = tempfile::tempdir()?;
-    let target = folder.path().join("fetched");
 
-    store.fetch(HASH, &target).await?;
+    let (size, parts) = store.fetch(HASH).await?;
 
-    assert_eq!(std::fs::read(target)?, b"xxxxxxxxxxxx");
+    let parts: Vec<Bytes> = parts.try_collect().await?;
+    assert_eq!((size, parts.concat()), (12, b"xxxxxxxxxxxx".to_vec()));
     Ok(())
 }
 
@@ -141,12 +148,11 @@ async fn a_store_that_falls_silent_ends_an_upload_that_was_not_read_into_memory(
 #[tokio::test]
 async fn a_store_that_falls_silent_ends_a_download() -> anyhow::Result<()> {
     let store = serve(Manner::Silent).await?;
-    let folder = tempfile::tempdir()?;
+    let (_, parts) = store.fetch(HASH).await?;
 
-    let fetched =
-        tokio::time::timeout(PATIENCE, store.fetch(HASH, &folder.path().join("f"))).await?;
+    let fetched = tokio::time::timeout(PATIENCE, parts.try_collect::<Vec<Bytes>>()).await?;
 
-    assert!(matches!(fetched, Err(Error::Storage { is_write: false })));
+    assert!(matches!(fetched, Err(error) if error.kind() == std::io::ErrorKind::TimedOut));
     Ok(())
 }
 
@@ -198,7 +204,11 @@ async fn parts_grow_when_ten_thousand_would_not_hold_the_file() -> anyhow::Resul
 #[tokio::test]
 async fn the_parts_of_a_broken_upload_are_removed_and_it_is_not_reported_as_stored()
 -> anyhow::Result<()> {
-    for flaw in [Flaw::SecondPartFails, Flaw::CompletionFails] {
+    for flaw in [
+        Flaw::SecondPartFails,
+        Flaw::CompletionFails,
+        Flaw::EmptyCompletion,
+    ] {
         let bucket = Bucket::new(PART, flaw);
         let store = store_at(bucket.serve().await?, PART as u64)?;
 
@@ -247,4 +257,38 @@ async fn the_sweep_aborts_only_our_old_unfinished_uploads() -> anyhow::Result<()
     assert_eq!(aborted?, 5);
     assert_eq!(bucket.unfinished(), [running, foreign]);
     Ok(())
+}
+
+#[tokio::test]
+async fn an_answer_that_is_not_from_the_store_counts_as_a_failure() -> anyhow::Result<()> {
+    let file = file_of(1)?;
+    let bucket = Bucket::new(0, Flaw::PutsRedirect);
+    let redirecting = store_at(bucket.serve().await?, u64::MAX)?;
+
+    for store in [redirecting, serve(Manner::Page).await?] {
+        let put = store.put(HASH, file.path()).await;
+        assert!(matches!(put, Err(Error::Storage { is_write: true })));
+    }
+
+    let read = serve(Manner::Page).await?.read(HASH, 5..9).await;
+    assert!(matches!(read, Err(Error::Storage { is_write: false })));
+    Ok(())
+}
+
+#[tokio::test]
+async fn a_list_that_is_far_too_long_is_not_read_to_its_end() -> anyhow::Result<()> {
+    let store = serve(Manner::LongList).await?;
+
+    let swept = store.abort_leftovers(IDLE).await;
+
+    assert!(matches!(swept, Err(Error::Storage { is_write: true })));
+    Ok(())
+}
+
+#[test]
+fn the_settings_of_the_store_show_no_secret() {
+    let shown = format!("{:?}", config("http://store.test".to_owned()));
+
+    assert!(shown.contains("http://store.test"));
+    assert!(!shown.contains(s3_bucket::SECRET_KEY));
 }

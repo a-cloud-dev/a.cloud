@@ -136,6 +136,21 @@ where
     let file = tokio::task::spawn_blocking(move || std::fs::File::create(path))
         .await
         .map_err(|_| Error::WorkerStopped)??;
+    write_into(file, chunks, limit, is_hashed, tap).await
+}
+
+pub(crate) async fn write_into<S, E, T>(
+    file: std::fs::File,
+    chunks: S,
+    limit: Option<i64>,
+    is_hashed: bool,
+    tap: Option<T>,
+) -> Result<(Written, Option<T>)>
+where
+    S: Stream<Item = std::result::Result<Bytes, E>>,
+    E: Into<Box<dyn std::error::Error + Send + Sync>>,
+    T: Tap,
+{
     let mut writer = Writer {
         file: Arc::new(file),
         digest: (is_hashed || tap.is_some()).then(|| {

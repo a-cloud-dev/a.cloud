@@ -43,6 +43,7 @@ mod remote_blobs;
 mod running;
 mod s3_bucket;
 mod s3_copies;
+mod s3_fetches;
 mod s3_memory;
 mod s3_store;
 mod search;

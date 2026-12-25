@@ -25,7 +25,7 @@ pub fn set_runtime_override(roles: Option<String>, zone: Option<String>) {
     }
 }
 
-#[derive(Clone, Debug, Section)]
+#[derive(Clone, Section)]
 pub struct ClusterConfig {
     #[env("ACLOUD_ROLES", default = "all")]
     pub roles: String,

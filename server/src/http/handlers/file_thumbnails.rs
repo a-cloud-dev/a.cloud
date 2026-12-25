@@ -5,7 +5,7 @@ use axum::response::Response;
 use laravel::prelude::*;
 
 use crate::http::{Failure, Result};
-use crate::services::{ThumbnailError, Thumbnails};
+use crate::services::{ThumbnailError, Thumbnails, Visitor};
 use crate::support::Account;
 use crate::support::thumbnails::can_thumbnail;
 
@@ -25,12 +25,13 @@ pub async fn show(
 ) -> Result<Response> {
     let entry = cloud.files.find(account.user.id, id).await?;
 
-    thumbnail_response(&cloud, &thumbnails, &entry.node, &rendition, &headers).await
+    let by = (&*thumbnails, Visitor::Person(account.user.id));
+    thumbnail_response(&cloud, by, &entry.node, &rendition, &headers).await
 }
 
 pub async fn thumbnail_response(
     cloud: &Cloud,
-    thumbnails: &Thumbnails,
+    (thumbnails, visitor): (&Thumbnails, Visitor),
     node: &acloud_core::files::Node,
     rendition: &Rendition,
     headers: &HeaderMap,
@@ -65,7 +66,7 @@ pub async fn thumbnail_response(
             .map_err(into_failure)?);
     }
     let bytes = thumbnails
-        .get(cloud.files.blobs(), blob, size, &node.mime)
+        .get(visitor, (cloud.files.blobs(), blob), size, &node.mime)
         .await
         .map_err(|error| match error {
             ThumbnailError::Source(error) => error.into(),

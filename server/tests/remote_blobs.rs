@@ -190,7 +190,7 @@ impl RemoteBlobs for RefusingStore {
         Box::pin(async { Err(Error::Storage { is_write: false }) })
     }
 
-    fn fetch<'a>(&'a self, _: &'a str, _: &'a Path) -> BoxFuture<'a, acloud_base::Result<()>> {
+    fn fetch<'a>(&'a self, _: &'a str) -> BoxFuture<'a, acloud_base::Result<(u64, BlobStream)>> {
         Box::pin(async { Err(Error::Storage { is_write: false }) })
     }
 

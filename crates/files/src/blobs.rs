@@ -68,7 +68,7 @@ pub trait RemoteBlobs: Send + Sync + Debug {
     fn backend(&self) -> Backend;
     fn put<'a>(&'a self, hash: &'a str, file: &'a Path) -> BoxFuture<'a, Result<()>>;
     fn read<'a>(&'a self, hash: &'a str, range: Range<u64>) -> BoxFuture<'a, Result<BlobStream>>;
-    fn fetch<'a>(&'a self, hash: &'a str, to: &'a Path) -> BoxFuture<'a, Result<()>>;
+    fn fetch<'a>(&'a self, hash: &'a str) -> BoxFuture<'a, Result<(u64, BlobStream)>>;
     fn delete<'a>(&'a self, hash: &'a str) -> BoxFuture<'a, Result<()>>;
     fn abort_leftovers(&self, older_than: Duration) -> BoxFuture<'_, Result<u64>>;
 }
@@ -204,7 +204,7 @@ impl Blobs {
             return Ok(LocalCopy::own(own));
         }
         let (remote, copies) = self.remote.as_ref().ok_or(Error::NotFound)?;
-        copies.fetched(hash, remote).await
+        copies.fetched(hash, &remote.store).await
     }
 
     pub fn staging_directory(&self) -> PathBuf {

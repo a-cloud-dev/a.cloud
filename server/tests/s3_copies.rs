@@ -13,18 +13,18 @@ use crate::s3_bucket::{Bucket, Flaw};
 use crate::s3_memory::started_with;
 use crate::s3_store::config;
 
-const SIZE: usize = 40_000;
-const LIMIT: u64 = 100_000;
+pub const SIZE: usize = 40_000;
+pub const LIMIT: u64 = 100_000;
 
-struct Shelf {
+pub struct Shelf {
     bucket: Bucket,
-    store: Arc<S3BlobStore>,
-    data: tempfile::TempDir,
+    pub store: Arc<S3BlobStore>,
+    pub data: tempfile::TempDir,
     database: String,
 }
 
 impl Shelf {
-    async fn new(flaw: Flaw) -> anyhow::Result<Self> {
+    pub async fn new(flaw: Flaw) -> anyhow::Result<Self> {
         let bucket = Bucket::new(1, flaw);
         let store = S3BlobStore::new(config(bucket.serve().await?), S3Limits::default())?;
         Ok(Self {
@@ -35,23 +35,24 @@ impl Shelf {
         })
     }
 
-    async fn server(&self) -> anyhow::Result<Blobs> {
+    pub async fn server(&self) -> anyhow::Result<Blobs> {
         opened(&self.database, self.data.path(), self.store.clone()).await
     }
 
-    async fn put(&self, letter: char, size: usize) -> anyhow::Result<String> {
-        let hash = letter.to_string().repeat(64);
+    pub async fn put(&self, letter: char, size: usize) -> anyhow::Result<String> {
+        let content = letter.to_string().repeat(size);
+        let hash = blake3::hash(content.as_bytes()).to_string();
         let file = tempfile::NamedTempFile::new()?;
-        std::fs::write(file.path(), vec![b'x'; size])?;
+        std::fs::write(file.path(), content)?;
         self.store.put(&hash, file.path()).await?;
         Ok(hash)
     }
 
-    fn reads(&self, hash: &str) -> u32 {
+    pub fn reads(&self, hash: &str) -> u32 {
         self.bucket.reads(&config(String::new()).object_key(hash))
     }
 
-    fn files(&self) -> anyhow::Result<Vec<(String, u64)>> {
+    pub fn files(&self) -> anyhow::Result<Vec<(String, u64)>> {
         files_in(self.data.path())
     }
 
@@ -76,7 +77,7 @@ async fn opened(database: &str, data: &Path, store: Arc<S3BlobStore>) -> anyhow:
     Ok(Cloud::open_with(&config, Some(remote), None).await?.blobs)
 }
 
-fn files_in(root: &Path) -> anyhow::Result<Vec<(String, u64)>> {
+pub fn files_in(root: &Path) -> anyhow::Result<Vec<(String, u64)>> {
     let mut folders: Vec<PathBuf> = vec![root.to_owned()];
     let mut files = Vec::new();
     while let Some(folder) = folders.pop() {
@@ -93,7 +94,7 @@ fn files_in(root: &Path) -> anyhow::Result<Vec<(String, u64)>> {
     Ok(files)
 }
 
-async fn soon(is_so: impl Fn() -> anyhow::Result<bool>) -> anyhow::Result<bool> {
+pub async fn soon(is_so: impl Fn() -> anyhow::Result<bool>) -> anyhow::Result<bool> {
     let deadline = Instant::now() + Duration::from_secs(5);
     while Instant::now() < deadline {
         if is_so()? {
@@ -104,7 +105,7 @@ async fn soon(is_so: impl Fn() -> anyhow::Result<bool>) -> anyhow::Result<bool> 
     Ok(false)
 }
 
-fn total(files: &[(String, u64)]) -> u64 {
+pub fn total(files: &[(String, u64)]) -> u64 {
     files.iter().map(|(_, size)| size).sum()
 }
 
@@ -134,10 +135,11 @@ async fn a_copy_in_use_stays_and_makes_room_once_it_is_released() -> anyhow::Res
         held.push(blobs.local(&shelf.put(letter, SIZE).await?).await?);
     }
 
-    drop(other.local(&shelf.put('d', SIZE).await?).await?);
+    let last = shelf.put('d', SIZE).await?;
+    drop(other.local(&last).await?);
 
     assert!(held.iter().all(|copy| copy.exists()));
-    assert!(soon(|| Ok(!shelf.holds(&"d".repeat(64))?)).await?);
+    assert!(soon(|| Ok(!shelf.holds(&last)?)).await?);
     drop(held);
     assert!(soon(|| Ok(total(&shelf.files()?) <= LIMIT)).await?);
     Ok(())
@@ -275,7 +277,7 @@ async fn the_start_of_a_file_is_read_without_a_copy() -> anyhow::Result<()> {
 
     let start = blobs.start(&full, 2_000).await?;
 
-    assert_eq!(start, vec![b'x'; 2_000]);
+    assert_eq!(start, vec![b'a'; 2_000]);
     assert!(blobs.start(&empty, 2_000).await?.is_empty());
     assert!(!shelf.holds(&full)?);
     Ok(())

@@ -3,6 +3,7 @@ mod multipart;
 mod sign;
 mod stall;
 
+use std::fmt::{Debug, Formatter};
 use std::ops::Range;
 use std::path::Path;
 use std::sync::Arc;
@@ -11,15 +12,16 @@ use std::time::Duration;
 
 use acloud_base::{Error, Result};
 use acloud_files::blobs::{Backend, BlobStream, BoxFuture, RemoteBlobs};
-use futures_util::{StreamExt, TryStreamExt};
+use futures_util::TryStreamExt;
 use tokio::fs::File;
 use tokio::sync::watch;
 use tokio_util::io::ReaderStream;
 
+use laravel::http::client::reqwest::redirect::Policy;
 use laravel::http::client::reqwest::{Body, Client, Method, RequestBuilder, Response, StatusCode};
 use laravel::time::Timestamp;
 use percent_encoding::{AsciiSet, NON_ALPHANUMERIC, utf8_percent_encode};
-use tokio::io::{AsyncReadExt, AsyncSeekExt, AsyncWriteExt, SeekFrom};
+use tokio::io::{AsyncReadExt, AsyncSeekExt, SeekFrom};
 use url::Url;
 
 const PART_BYTES: usize = 64 * 1024;
@@ -37,7 +39,7 @@ const QUERY_ENCODE: &AsciiSet = &NON_ALPHANUMERIC
     .remove(b'.')
     .remove(b'~');
 
-#[derive(Clone, Debug, PartialEq, Eq)]
+#[derive(Clone, PartialEq, Eq)]
 pub struct S3Config {
     pub endpoint: String,
     pub bucket: String,
@@ -46,6 +48,18 @@ pub struct S3Config {
     pub access_key: String,
     pub secret_key: String,
     pub force_path_style: bool,
+}
+
+impl Debug for S3Config {
+    fn fmt(&self, formatter: &mut Formatter<'_>) -> std::fmt::Result {
+        formatter
+            .debug_struct("S3Config")
+            .field("endpoint", &self.endpoint)
+            .field("bucket", &self.bucket)
+            .field("region", &self.region)
+            .field("prefix", &self.prefix)
+            .finish_non_exhaustive()
+    }
 }
 
 impl S3Config {
@@ -92,6 +106,7 @@ impl S3BlobStore {
         let client = Client::builder()
             .connect_timeout(limits.connect)
             .user_agent("a.cloud-blobs")
+            .redirect(Policy::none())
             .build()
             .map_err(|error| Error::invalid("s3", error.to_string()))?;
         Ok(Self {
@@ -149,6 +164,10 @@ impl S3BlobStore {
     async fn get(&self, hash: &str, range: Option<Range<u64>>) -> Result<Response> {
         let key = self.config.object_key(hash);
         let mut request = self.request(Method::GET, (&key, &[]))?;
+        let expected = match range {
+            Some(_) => StatusCode::PARTIAL_CONTENT,
+            None => StatusCode::OK,
+        };
         if let Some(range) = range {
             let last = range.end.saturating_sub(1);
             request = request.header("range", format!("bytes={}-{last}", range.start));
@@ -158,7 +177,7 @@ impl S3BlobStore {
             .map_err(|reason| unreadable(&reason))?;
         match response.status() {
             StatusCode::NOT_FOUND => Err(Error::NotFound),
-            status if status.is_success() || status == StatusCode::RANGE_NOT_SATISFIABLE => {
+            status if status == expected || status == StatusCode::RANGE_NOT_SATISFIABLE => {
                 Ok(response)
             }
             status => Err(unreadable(&format!("GET answered {status}"))),
@@ -180,7 +199,7 @@ impl S3BlobStore {
         target: (&str, &[(&str, &str)]),
         file: &Path,
         (start, length): (u64, u64),
-    ) -> Result<Response> {
+    ) -> Result<String> {
         let mut file = File::open(file).await?;
         file.seek(SeekFrom::Start(start)).await?;
         let (progress, moved) = watch::channel(());
@@ -201,7 +220,12 @@ impl S3BlobStore {
         if !response.status().is_success() {
             return Err(not_stored(&format!("PUT answered {}", response.status())));
         }
-        Ok(response)
+        response
+            .headers()
+            .get("etag")
+            .and_then(|value| value.to_str().ok())
+            .map(str::to_owned)
+            .ok_or_else(|| not_stored("PUT was answered without a tag"))
     }
 
     async fn remove(&self, target: (&str, &[(&str, &str)])) -> Result<()> {
@@ -236,17 +260,13 @@ impl RemoteBlobs for S3BlobStore {
         })
     }
 
-    fn fetch<'a>(&'a self, hash: &'a str, to: &'a Path) -> BoxFuture<'a, Result<()>> {
+    fn fetch<'a>(&'a self, hash: &'a str) -> BoxFuture<'a, Result<(u64, BlobStream)>> {
         Box::pin(async move {
             let response = self.get(hash, None).await?;
-            let mut stream = stall::download(response, self.idle);
-            let mut file = File::create(to).await?;
-            while let Some(chunk) = stream.next().await {
-                let chunk = chunk.map_err(|error| unreadable(&error.to_string()))?;
-                file.write_all(&chunk).await?;
-            }
-            file.flush().await?;
-            Ok(())
+            let size = response
+                .content_length()
+                .ok_or_else(|| unreadable("GET was answered without a length"))?;
+            Ok((size, stall::download(response, self.idle)))
         })
     }
 
