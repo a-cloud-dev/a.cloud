@@ -18,7 +18,7 @@ import { NAV_SLOT, useSlot } from '@/ui/hooks/slot'
 import { NavItem } from '@/ui/NavItem'
 import { NavSection } from '@/ui/kit/NavSection'
 import { TabLinks } from '@/ui/kit/TabLinks'
-import { Page } from '@/ui/Page'
+import { Page, PageWidth } from '@/ui/Page'
 import { Tabs } from '@/ui/Tabs'
 import { PLUGIN_ICON_GLYPHS } from '@/ui/pluginIcons'
 import { SidePane, useSidePane } from '@/ui/SidePane'
@@ -28,7 +28,7 @@ import { useNavTold } from './navTold.ts'
 import { InStrip } from '@/ui/navStrip'
 import { sectionButtons } from './planning.tsx'
 import { useCopy } from './useCopy.ts'
-import { ColumnFrame, useColumnWayBack } from './listColumn.tsx'
+import { ColumnFrame, useWayBack } from './listColumn.tsx'
 import { PageActions } from './pageActions.ts'
 import { From } from './header.tsx'
 import { PageSearch } from './pageSearch.tsx'
@@ -41,45 +41,49 @@ type Shell<K extends TreeNode['type']> = { session: Session; node: Of<K>; childr
 const OpenedWith = createContext<ReadonlyArray<number | string>>([])
 const PANEL = { default: 400, min: 320, max: 720 }
 const SQUARE_SIZE = 16
-const OUT_OF_FLOW: ReadonlySet<TreeNode['type'] | undefined> = new Set(['AppHeader', 'SidePanel', 'ListColumn', 'NavSection', 'NavItem', 'NavAction', 'Dialog', 'Hotkey', 'FilePicker', 'CommandPicker', 'Ribbon', 'FileBar'])
+const OUT_OF_FLOW: ReadonlySet<TreeNode['type'] | undefined> = new Set(['AppHeader', 'SidePanel', 'ListColumn', 'NavSection', 'NavItem', 'NavAction', 'Dialog', 'Hotkey', 'FilePicker', 'CommandPicker', 'Ribbon', 'FileBar', 'Toast'])
+const SCROLLS_ITSELF: ReadonlySet<TreeNode['type'] | undefined> = new Set(['Surface', 'Calendar'])
 const FRAMED: ReadonlyArray<TreeNode['type'] | undefined> = ['AppHeader', 'SidePanel', 'ListColumn', 'Ribbon', 'FileBar']
 
 export function PageFrame({ session, node, parts: all }: { session: Session; node: Of<'Page'>; parts: ReadonlyArray<{ type: TreeNode['type'] | undefined; element: ReactNode }> }) {
   const parts = all.filter((part) => part.type !== 'NavSection')
   const settings = node.props.settings === undefined ? null : session.link(node.props.settings)
-  useAppSettings(settings === null ? null : () => router.visit(settings))
+  const acts = node.events.includes('settings')
+  useAppSettings(acts ? () => void session.emit(node.id, 'settings', null) : settings === null ? null : () => router.visit(settings))
   const of = (type: TreeNode['type']) => parts.filter((part) => part.type === type).map((part) => part.element)
   const header = of('AppHeader')
   const panels = of('SidePanel')
   const openedWith = useAtFirstDraw(node.children)
   const listed = node.children.map((child) => (typeof child === 'number' ? session.node(child) : undefined)).find((child) => child?.type === 'ListColumn')
   const column = listed?.type === 'ListColumn' ? listed : undefined
-  const back = useColumnWayBack(session, column)
   const phone = useIsPhone()
   const isOwn = node.props.heading === 'content'
+  const isReadable = node.props.width === 'readable'
   const isListed = phone && column !== undefined && column.props.open !== true
-  const headNode = node.children.map((child) => (typeof child === 'number' ? session.node(child) : undefined)).find((child) => child?.type === 'AppHeader')
+  const headed = node.children.map((child) => (typeof child === 'number' ? session.node(child) : undefined)).find((child) => child?.type === 'AppHeader')
+  const headNode = headed?.type === 'AppHeader' ? headed : undefined
+  const back = useWayBack(session, column, headNode)
   const rest = parts.filter((part) => !FRAMED.includes(part.type)).map((part) => part.element)
   const ribbon = of('Ribbon')
   const fileBar = of('FileBar')
   const inFlow = node.children.filter((child, index): child is number => typeof child === 'number' && !OUT_OF_FLOW.has(all[index]?.type))
-  const sole = header.length === 0 && inFlow.length === 1 ? session.node(inFlow[0] ?? 0) : undefined
-  const fill = node.props.fill === true || fileBar.length > 0 || (sole?.type === 'Surface' && sole.props.height === 'fill')
+  const sole = inFlow.length === 1 ? session.node(inFlow[0] ?? 0) : undefined
+  const fill = node.props.fill === true || fileBar.length > 0 || (header.length === 0 && sole?.type === 'Surface' && sole.props.height === 'fill')
   useAppFilled(fill)
-  useAppNav(useNavTold(session, node.id))
+  useAppNav(useNavTold(session, node.id), (id) => void session.emit(id, 'press', null))
   if (session.state().standing) return parts.map((part) => part.element)
   const filled = (
     <Filled value>
       <div data-slot="page" data-fill className="flex h-full min-h-0 flex-col text-foreground">
         {header.length > 0 ? header : fileBar.length > 0 || isOwn ? null : <PageHeading title={node.props.title} />}
-        <div data-slot="page-body" className={cn('scroll-thin flex min-h-0 min-w-0 flex-1 flex-col overflow-auto [&>*]:shrink-0', sole?.type !== 'Surface' && ROUND_ACTION_ROOM)}>
+        <div data-slot="page-body" className={cn('scroll-thin flex min-h-0 min-w-0 flex-1 flex-col overflow-auto [&>*]:shrink-0', !SCROLLS_ITSELF.has(sole?.type) && ROUND_ACTION_ROOM)}>
           {rest}
         </div>
       </div>
     </Filled>
   )
   const body = (
-    <div data-slot="page-body" className={cn('flex min-w-0 flex-col gap-4 [&>button]:self-start', LINES_TOUCH, node.props.width === 'readable' && 'mx-auto w-full max-w-3xl')}>
+    <div data-slot="page-body" className={cn('flex min-w-0 flex-col gap-4 [&>button]:self-start', LINES_TOUCH)}>
       {rest}
     </div>
   )
@@ -87,7 +91,7 @@ export function PageFrame({ session, node, parts: all }: { session: Session; nod
     <>
       <Head title={node.props.tabTitle ?? node.props.title} />
       {node.props.unsaved === undefined ? null : <PageGuard session={session} unsaved={node.props.unsaved} />}
-      {isListed || fileBar.length > 0 ? null : <PageActions session={session} header={headNode?.type === 'AppHeader' ? headNode : undefined} title={fill && (header.length > 0 || back) ? (headNode?.type === 'AppHeader' ? headNode.props.title : node.props.title) : undefined} back={back} />}
+      {isListed || fileBar.length > 0 ? null : <PageActions session={session} header={headNode} fill={fill} title={fill && (header.length > 0 || back) ? (headNode?.props.title ?? node.props.title) : undefined} back={back} />}
       <OwnHeading value={isOwn}>
         <OpenedWith value={openedWith}>
         <div className="flex h-full min-h-0">
@@ -95,15 +99,17 @@ export function PageFrame({ session, node, parts: all }: { session: Session; nod
             {ribbon.length === 0 ? null : <div className="shrink-0 max-md:order-last">{ribbon}</div>}
             <div className="min-h-0 min-w-0 flex-1">
             {fill ? filled : header.length === 0 ? (
-              <Page title={isOwn ? undefined : node.props.title} actions={<From name={session.plugin.name} />}>
-                {node.props.lead ? <p className={cn('mb-4 text-sm text-muted-foreground', node.props.width === 'readable' && 'mx-auto max-w-3xl')}>{node.props.lead}</p> : null}
+              <Page readable={isReadable} title={isOwn ? undefined : node.props.title} actions={<From name={session.plugin.name} />}>
+                {node.props.lead ? <p className="mb-4 text-sm text-muted-foreground">{node.props.lead}</p> : null}
                 {body}
               </Page>
             ) : (
               <div data-slot="page" className="flex h-full min-h-0 flex-col text-foreground">
                 <div className={cn('scroll-thin min-h-0 flex-1 overflow-y-auto px-4 py-4 md:px-6', ROUND_ACTION_ROOM)}>
-                  {header}
-                  {body}
+                  <PageWidth readable={isReadable}>
+                    {header}
+                    {body}
+                  </PageWidth>
                 </div>
               </div>
             )}
@@ -146,11 +152,12 @@ export function NavSectionPart({ session, node, children }: Shell<'NavSection'>)
 }
 
 export function NavItemPart({ session, node }: Shell<'NavItem'>) {
-  const { label, to, icon, colour, active } = node.props
-  const href = session.link(to)
-  if (href === null) return null
+  const { label, to, icon, colour, active, pressed } = node.props
+  const href = to === undefined ? undefined : (session.link(to) ?? undefined)
+  const press = node.events.includes('press') ? () => void session.emit(node.id, 'press', null) : undefined
+  if (href === undefined && !press) return null
   const leading = colour ? <Avatar name={label} color={colour} square size={SQUARE_SIZE} /> : PLUGIN_ICON_GLYPHS[icon ?? 'list']
-  return <NavItem href={href} label={label} icon={leading} active={active ?? false} count={node.props.count} strong={node.props.strong} prefetch={false} />
+  return <NavItem href={href} onPress={press} pressed={pressed} label={label} icon={leading} active={active ?? false} count={node.props.count} strong={node.props.strong} prefetch={false} />
 }
 
 export function NavActionPart({ session, node }: Shell<'NavAction'>) {

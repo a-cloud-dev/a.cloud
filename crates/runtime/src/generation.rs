@@ -34,6 +34,8 @@ pub struct GenerationSpec {
     pub artifacts: Vec<Artifact>,
     pub edges: Vec<Edge>,
     pub unbound: Vec<(PluginId, String)>,
+    pub optional: Vec<(PluginId, String)>,
+    pub kept: Vec<PluginId>,
 }
 
 #[derive(Clone, Debug)]
@@ -41,6 +43,20 @@ pub struct PreparedPlugin {
     pub plugin: PluginId,
     pub digest: Digest,
     pub shape: Arc<ComponentShape>,
+    pub works_without: Vec<PluginId>,
+    pub is_left_out: bool,
+}
+
+impl PreparedPlugin {
+    pub(crate) fn left_out(plugin: PluginId, digest: Digest) -> Self {
+        Self {
+            plugin,
+            digest,
+            shape: Arc::default(),
+            works_without: Vec::new(),
+            is_left_out: true,
+        }
+    }
 }
 
 pub(crate) struct Member {
@@ -52,18 +68,34 @@ pub(crate) struct GenerationData {
     pub(crate) id: GenerationId,
     pub(crate) members: HashMap<PluginId, Member>,
     edges: HashMap<PluginId, HashMap<String, Edge>>,
+    optional: HashSet<(PluginId, String)>,
+    left_out: HashSet<PluginId>,
 }
 
 impl GenerationData {
     pub(crate) fn link(
         id: GenerationId,
-        members: HashMap<PluginId, Member>,
+        (members, left_out): (HashMap<PluginId, Member>, HashSet<PluginId>),
         edges: Vec<Edge>,
         unbound: &[(PluginId, String)],
+        optional: &[(PluginId, String)],
     ) -> Result<Self> {
+        let mut optional: HashSet<(PluginId, String)> = optional.iter().cloned().collect();
         let mut linked: HashMap<PluginId, HashMap<String, Edge>> = HashMap::new();
         for edge in edges {
-            check_edge(&members, &edge)?;
+            if left_out.contains(&edge.consumer) {
+                continue;
+            }
+            if left_out.contains(&edge.provider) {
+                optional.insert((edge.consumer, edge.interface));
+                continue;
+            }
+            let may_be_left = optional.contains(&(edge.consumer.clone(), edge.interface.clone()));
+            match check_edge(&members, &edge) {
+                Ok(()) => {}
+                Err(_) if may_be_left => continue,
+                Err(error) => return Err(error),
+            }
             let interface = edge.interface.clone();
             let consumer = linked.entry(edge.consumer.clone()).or_default();
             if consumer.insert(interface, edge.clone()).is_some() {
@@ -73,12 +105,60 @@ impl GenerationData {
                 )));
             }
         }
-        check_complete(&members, &linked, unbound)?;
+        check_complete(&members, &linked, (unbound, &optional))?;
         check_acyclic(&linked)?;
         Ok(Self {
             id,
             members,
             edges: linked,
+            optional,
+            left_out,
+        })
+    }
+
+    pub(crate) fn is_optional(&self, request: &HopRequest) -> bool {
+        self.optional
+            .contains(&(request.consumer.clone(), request.interface.clone()))
+    }
+
+    pub(crate) fn is_absent(&self, request: &HopRequest) -> bool {
+        self.is_optional(request) && !self.is_bound(&request.consumer, &request.interface)
+    }
+
+    fn is_bound(&self, consumer: &PluginId, interface: &str) -> bool {
+        self.edges
+            .get(consumer)
+            .is_some_and(|bound| bound.contains_key(interface))
+    }
+
+    pub(crate) fn works_without(&self, consumer: &PluginId) -> Vec<PluginId> {
+        let mut peers: Vec<PluginId> = self
+            .optional
+            .iter()
+            .filter(|(plugin, interface)| plugin == consumer && !self.is_bound(plugin, interface))
+            .filter(|(plugin, interface)| self.fits_nowhere(plugin, interface))
+            .filter_map(|(_, interface)| peer_of(interface))
+            .filter(|peer| self.members.contains_key(peer) || self.left_out.contains(peer))
+            .collect();
+        peers.sort_by(|a, b| a.as_str().cmp(b.as_str()));
+        peers.dedup();
+        peers
+    }
+
+    fn fits_nowhere(&self, consumer: &PluginId, interface: &str) -> bool {
+        let shape = |plugin: &PluginId| self.members.get(plugin).map(|m| &m.loaded.shape);
+        let wanted = shape(consumer).and_then(|found| found.import(interface));
+        let offered = peer_of(interface)
+            .and_then(|peer| shape(&peer))
+            .into_iter()
+            .flat_map(|found| &found.exports)
+            .find(|export| unversioned(&export.name) == unversioned(interface));
+        wanted.zip(offered).is_none_or(|(wanted, offered)| {
+            major(&offered.name) != major(&wanted.name)
+                || wanted
+                    .functions
+                    .iter()
+                    .any(|(name, function)| offered.functions.get(name) != Some(function))
         })
     }
 
@@ -131,10 +211,12 @@ fn check_edge(members: &HashMap<PluginId, Member>, edge: &Edge) -> Result<()> {
     Ok(())
 }
 
+type Import = (PluginId, String);
+
 fn check_complete(
     members: &HashMap<PluginId, Member>,
     edges: &HashMap<PluginId, HashMap<String, Edge>>,
-    unbound: &[(PluginId, String)],
+    (unbound, optional): (&[Import], &HashSet<Import>),
 ) -> Result<()> {
     for (plugin, member) in members {
         let missing = member.loaded.shape.imports.iter().find(|import| {
@@ -143,6 +225,7 @@ fn check_complete(
                 && edges
                     .get(plugin)
                     .is_none_or(|bound| !bound.contains_key(&import.name))
+                && !optional.contains(&(plugin.clone(), import.name.clone()))
                 && !unbound
                     .iter()
                     .any(|(left, name)| left == plugin && *name == import.name)
@@ -155,6 +238,22 @@ fn check_complete(
         }
     }
     Ok(())
+}
+
+fn unversioned(interface: &str) -> &str {
+    interface
+        .split_once('@')
+        .map_or(interface, |(name, _)| name)
+}
+
+fn major(interface: &str) -> Option<&str> {
+    let (_, version) = interface.split_once('@')?;
+    version.split('.').next()
+}
+
+fn peer_of(interface: &str) -> Option<PluginId> {
+    let (peer, _) = interface.strip_prefix("plugin:")?.split_once('/')?;
+    Some(PluginId::new(peer))
 }
 
 fn check_acyclic(edges: &HashMap<PluginId, HashMap<String, Edge>>) -> Result<()> {

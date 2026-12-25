@@ -1,0 +1,18 @@
+package plugin:diary@1.0.0;
+
+interface dates {
+    variant failure {
+        not-found,
+        denied,
+        invalid(string),
+        conflict(string),
+        limit(string),
+        unavailable,
+    }
+
+    count: func(day: string) -> result<u32, failure>;
+}
+
+world diary {
+    export dates;
+}

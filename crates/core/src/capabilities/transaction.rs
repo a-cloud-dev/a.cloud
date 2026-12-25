@@ -135,19 +135,26 @@ impl PlatformTransaction {
     }
 
     async fn emit(&mut self, effect: Effect) -> CapabilityResult<()> {
+        self.emit_all(vec![effect]).await
+    }
+
+    async fn emit_all(&mut self, effects: Vec<Effect>) -> CapabilityResult<()> {
+        let count = self.effects.len() + effects.len();
         self.capabilities
-            .require_queue_room(&self.invocation.plugin, self.effects.len() + 1)
+            .require_queue_room(&self.invocation.plugin, count)
             .await?;
-        if !self.is_open() {
-            return self.capabilities.apply(&self.invocation, &[effect]).await;
-        }
-        let bytes: usize = self.effects.iter().map(Effect::size).sum();
-        if self.effects.len() >= MAX_EFFECTS || bytes + effect.size() > MAX_EFFECT_BYTES {
+        let open = self.is_open();
+        let held = self.effects.iter().chain(&effects);
+        let bytes: usize = held.map(Effect::size).sum();
+        if count > MAX_EFFECTS || (open && bytes > MAX_EFFECT_BYTES) {
             return Err(CapabilityError::Limit(
                 "one transaction holds too much work".into(),
             ));
         }
-        self.effects.push(effect);
+        if !open {
+            return self.capabilities.apply(&self.invocation, &effects).await;
+        }
+        self.effects.extend(effects);
         Ok(())
     }
 
@@ -242,6 +249,12 @@ impl PlatformTransaction {
 
     pub async fn changed(&mut self, kind: &str, id: &str) -> CapabilityResult<()> {
         self.emit(changed_effect(kind, id)?).await
+    }
+
+    pub async fn changed_all(&mut self, about: &[(String, String)]) -> CapabilityResult<()> {
+        let effects = about.iter().map(|(kind, id)| changed_effect(kind, id));
+        self.emit_all(effects.collect::<CapabilityResult<_>>()?)
+            .await
     }
 
     pub async fn live_document(&self, kind: &str, id: &str) -> CapabilityResult<LiveDocument> {

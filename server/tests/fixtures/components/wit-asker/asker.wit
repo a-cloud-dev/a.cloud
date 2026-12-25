@@ -1,0 +1,6 @@
+package vendor:asker@1.0.0;
+
+world asker {
+    import plugin:diary/dates@1.0.0;
+    export acloud:http/handler@1.0.0;
+}

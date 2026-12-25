@@ -8,7 +8,6 @@ import { CALLS_PER_WINDOW, REMEMBERED_KEYS, VISIT_WINDOW_MS } from '../limits.ts
 import { pluginUrl } from './path.ts'
 import { createUploads } from './uploads.ts'
 import { createVisits, type Visit } from './visits.ts'
-import { asOwnVisit } from '@/ui/hooks/ownVisits'
 import { later } from '@/ui/timers'
 import { createMoves } from './moves.ts'
 import { createEditors } from './editors.ts'
@@ -17,6 +16,8 @@ import { applyCommit, emptyTree, keptTree, type Tree } from '@a-cloud/ui/check'
 import { UI_LEVEL } from '@a-cloud/ui/contract'
 import { inSandbox, type Load } from './load.ts'
 import { unsavedIn } from './kept.ts'
+import { headers, navigate } from './navigate.ts'
+import { createSettling } from './settling.ts'
 import { standingTree } from './standing.ts'
 import { fileAddress, targets } from './pageFiles.ts'
 
@@ -63,8 +64,21 @@ export function createSession(plugin: PluginRef, load: Load = inSandbox) {
   const answeredBy = (errors: Errors) => {
     running -= 1
     moves.failed(errors)
+    settling.start()
     set({})
   }
+
+  const settling = createSettling({
+    isIdle: () => running === 0 && !visits.isWaiting(),
+    ask: () => {
+      sequence += 1
+      post({ t: 'event', i: instance, node: 0, name: 'settled', detail: null, seq: sequence })
+      return sequence
+    },
+    answered: () => state.ack,
+    later,
+  })
+
   const surfaces = createSurfaceRoutes()
   const editors = createEditors()
 
@@ -81,6 +95,7 @@ export function createSession(plugin: PluginRef, load: Load = inSandbox) {
     realm?.destroy()
     realm = null
     running = 0
+    settling.drop()
     moves.drop()
     ready = false
     booting = false
@@ -95,27 +110,6 @@ export function createSession(plugin: PluginRef, load: Load = inSandbox) {
   }
 
   const own = (path: string) => pluginUrl(plugin.id, path, location.origin)
-
-  const headers = (files: string[] | undefined): Record<string, string> => (files?.length ? { 'X-Plugin-Files': files.join(',') } : {})
-
-  const navigate = (url: string, { method, data, only, files, background }: Extract<GuestMessage, { t: 'visit' }>): Promise<Errors> =>
-    new Promise((resolve) => {
-      let errors: Errors = {}
-      asOwnVisit(() => router.visit(url, {
-        method,
-        data,
-        headers: headers(files),
-        only: only ? [...only.map((name) => `data.${name}`), 'errors'] : [],
-        async: background ?? false,
-        showProgress: !background,
-        preserveState: true,
-        preserveScroll: true,
-        onError: (failures) => {
-          errors = failures
-        },
-        onFinish: () => resolve(errors),
-      }))
-    })
 
   const within = (times: number[], limit: number): number[] | null => {
     const now = performance.now()
@@ -138,7 +132,10 @@ export function createSession(plugin: PluginRef, load: Load = inSandbox) {
       })
     },
     answer: (message, errors) => post({ t: 'visited', i: message.i, id: message.id, errors }),
-    visiting: (is) => set({ visiting: is }),
+    visiting: (is) => {
+      if (!is) settling.start()
+      set({ visiting: is })
+    },
     fail: (reason) => fail(reason),
     now: () => performance.now(),
     later,
@@ -241,6 +238,7 @@ export function createSession(plugin: PluginRef, load: Load = inSandbox) {
     },
     sequence: () => sequence,
     typing: () => typed > state.ack,
+    isBusy: settling.isBusy,
     narrowed: (next: boolean) => {
       if (next === narrow) return
       narrow = next
@@ -250,6 +248,7 @@ export function createSession(plugin: PluginRef, load: Load = inSandbox) {
       shown = next
       instance += 1
       moves.drop()
+      settling.drop()
       const tree = standingTree(state.tree)
       surfaces.clear((node) => tree.nodes.has(node))
       editors.turn((node) => tree.nodes.has(node))

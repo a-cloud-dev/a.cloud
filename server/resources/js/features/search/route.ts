@@ -6,7 +6,7 @@ const DAY_SECONDS = 86_400
 
 export const DATE_DAYS: Record<string, number> = { day: 1, week: 7, month: 30, year: 365 }
 
-export type Narrowing = { kinds?: readonly SearchKind[]; cursor?: string | null; from?: number | null }
+export type Narrowing = { kinds?: readonly SearchKind[]; cursor?: string | null; from?: number | null; longer?: boolean }
 
 export function kindsOf(url: string): SearchKind[] {
   const raw = new URL(url, 'http://local').searchParams.get('kinds') ?? ''
@@ -22,8 +22,12 @@ export function fromOf(url: string): number | null {
   return Number.isFinite(raw) && raw > 0 ? raw : null
 }
 
+export function isLonger(url: string): boolean {
+  return new URL(url, 'http://local').searchParams.get('longer') === 'true'
+}
+
 export function resultsHref(query: string, narrowing: Narrowing = {}): string {
-  return withQuery('/search/results', { q: query, kinds: (narrowing.kinds ?? []).join(','), cursor: narrowing.cursor, from: narrowing.from })
+  return withQuery('/search/results', { q: query, kinds: (narrowing.kinds ?? []).join(','), cursor: narrowing.cursor, from: narrowing.from, longer: narrowing.longer === true ? true : undefined })
 }
 
 export function appSearchHref(query: string, kind: SearchKind): string {

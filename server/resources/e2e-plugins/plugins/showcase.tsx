@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import { Board, Button, Checkbox, definePlugin, Dialog, DockWindow, FileField, FileLink, Form, Hotkey, Image, List, ListItem, NavAction, Notice, Page, PeopleField, Popover, RichText, Section, Select, Text, TextField, useCall, useEditor, useForm, useRemember, useShared, useVisit, WhenVisible, type Doc, type Person } from '@a-cloud/ui'
+import { TitleField, Table, SearchField, AppHeader, Board, Button, Checkbox, definePlugin, Dialog, DockWindow, FileField, FileLink, Form, Hotkey, Image, List, ListItem, NavAction, Notice, Page, PeopleField, Popover, RichText, Section, Select, Text, TextField, useCall, useEditor, useForm, useRemember, useShared, useVisit, WhenVisible, type Doc, type Person } from '@a-cloud/ui'
 
 type Card = { id: string; column: string; title: string; meta?: string }
 type Column = { id: string; title: string }
@@ -176,6 +176,7 @@ function Talk({ open, names }: { open: string; names: string[] }) {
   const [, setWriting] = useShared('writing', false)
   return (
     <Page title="Talks">
+      {open === 'none' ? null : <AppHeader title={open} back="Talks" onBack={() => void visit('get', '/talk/none')} />}
       <List label="Conversations">
         {names.map((name) => (
           <ListItem key={name} title={name} onPress={() => void visit('get', `/talk/${name}`)} />
@@ -189,4 +190,36 @@ function Talk({ open, names }: { open: string; names: string[] }) {
   )
 }
 
-definePlugin({ views: { Talk, Answer, Board: BoardView, Draft, Editor, Inbox, Parts }, windows: Writing })
+function Long({ size, text }: { size: string; text: Doc | null }) {
+  const visit = useVisit()
+  const [state, setState] = useState('Unchanged')
+  const save = (next: Doc | null) => void visit('post', `/long/${size}`, { text: next }).then((errors) => setState(errors['text'] ?? `Saved ${JSON.stringify(next).length}`))
+  return (
+    <Page title="Long text">
+      <Text>{state}</Text>
+      <RichText label="Text" value={text} onChange={save} />
+    </Page>
+  )
+}
+
+type Kept = { name: string; note: string; heading: string; find: string; points: string; cell: string; ready: boolean; text: Doc | null }
+
+function Echo({ kept }: { kept: Kept }) {
+  const visit = useVisit()
+  const save = (changes: Partial<Kept>) => void visit('post', '/echo', changes)
+  return (
+    <Page title="Kept by the server">
+      <TitleField label="Heading" value={kept.heading} onChange={(heading) => save({ heading })} />
+      <TextField label="Name" value={kept.name} onChange={(name) => save({ name })} />
+      <TextField label="Note" multiline value={kept.note} onChange={(note) => save({ note })} />
+      <TextField label="Points" value={kept.points} onCommit={(points) => save({ points })} />
+      <SearchField label="Find" value={kept.find} onSubmit={(find) => save({ find })} />
+      <Checkbox label="Ready" checked={kept.ready} onChange={(ready) => save({ ready })} />
+      <Table label="Berths" columns={[{ key: 'berth', title: 'Berth' }, { key: 'guest', title: 'Guest' }]} rows={[{ id: 'a', cells: ['North', { edit: true, text: kept.cell }] }]} onEdit={({ text }) => save({ cell: text })} />
+      <RichText label="Text" value={kept.text} onChange={(text) => save({ text })} />
+      <Text>{`Server: ${JSON.stringify(kept)}`}</Text>
+    </Page>
+  )
+}
+
+definePlugin({ views: { Talk, Long, Echo, Answer, Board: BoardView, Draft, Editor, Inbox, Parts }, windows: Writing })

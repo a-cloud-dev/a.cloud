@@ -26,10 +26,12 @@ export function HeaderPart({ session, node, children }: Props) {
   const isOwn = use(OwnHeading)
   const { title, colour } = node.props
   const parts = node.children.map((child, index) => ({ node: typeof child === 'number' ? session.node(child) : undefined, element: children[index] }))
-  const barred = new Set<TreeNode>(barredOf(session, node, useIsPhone()))
+  const { start, end } = barredOf(session, node, { phone: useIsPhone(), fill })
+  const barred = new Set<TreeNode>([...start, ...end])
   const left = parts.filter((part) => part.node === undefined || !barred.has(part.node))
-  const elements = left.map((part) => part.element)
   const isSeen = left.some((part) => part.node !== undefined && !UNSEEN.has(part.node.type))
+  const hasRow = isSeen || (!fill && !isOwn)
+  const elements = left.filter((part) => hasRow || part.node?.type !== 'Spacer').map((part) => part.element)
   if (!fill && !isOwn)
     return (
       <PageHead title={title} leading={colour ? <Avatar name={title} color={colour} square size={SQUARE_SIZE} /> : undefined}>

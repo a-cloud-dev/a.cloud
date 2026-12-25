@@ -94,6 +94,10 @@ export default function App({ app, installations }: { app: AdminAppView; install
         <Crumbs items={trail} label={t('store.crumbs')} />
         <Header app={app} />
         <Installations list={installations} />
+        {app.needsUpdate ? <Callout>{t('store.needsUpdate')}</Callout> : null}
+        {app.worksWithout.map((name) => (
+          <Callout key={name}>{t('store.worksWithout', { name })}</Callout>
+        ))}
         <TurnedOff id={id} app={app.card.name} entries={app.turnedOff} />
         {app.card.state === 'update' ? (
           <Callout title={t('store.available', { version: app.card.version })}>

@@ -110,6 +110,17 @@ impl LoginSessions {
         Ok(Some(id))
     }
 
+    pub async fn stands(&self, user_id: i64, token: &str) -> Result<bool> {
+        Ok(sqlx::query_scalar(
+            "SELECT EXISTS (SELECT FROM login_sessions s JOIN users u ON u.id = s.user_id
+             WHERE s.token_hash = $1 AND s.user_id = $2 AND NOT u.is_disabled)",
+        )
+        .bind(hash(token).as_slice())
+        .bind(user_id)
+        .fetch_one(&self.db)
+        .await?)
+    }
+
     pub async fn list(&self, user_id: i64) -> Result<Vec<LoginSession>> {
         Ok(sqlx::query_as(
             "SELECT id, method, ip, user_agent, created_at, last_seen_at, provider_id IS NOT NULL AS is_sso

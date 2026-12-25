@@ -54,14 +54,40 @@ const month: WireNode[] = [
 ]
 
 test.each([
-  ['a wide screen', false, 'TodayDecember', ['Meet now']],
+  ['a wide screen', false, 'December', ['Today', 'Meet now']],
   ['a phone', true, 'December', ['Meet now', 'More']],
-])('buttons before a Spacer stay with the content on %s', async (_, matches, row, buttons) => {
+])('buttons before a Spacer stand first in the bar of a filled page on %s', async (_, matches, row, buttons) => {
   vi.stubGlobal('matchMedia', () => ({ matches, addEventListener: () => undefined, removeEventListener: () => undefined }))
   await draw(month, {}, { fill: true })
 
   expect(document.querySelector('[data-slot="page-head"]')?.textContent).toBe(row)
   expect(head()).toEqual(buttons)
+})
+
+test('buttons before a Spacer come before the title of a filled page, and stay with the title of any other', async () => {
+  const { sent } = await draw(month, {}, { fill: true })
+  const today = [...(bar()?.querySelectorAll('button') ?? [])][0]
+  const title = bar()?.querySelector('[data-slot="bar-title"]')
+  expect(today && title && today.compareDocumentPosition(title) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
+  await click(today)
+  expect(sent).toEqual([['press', null]])
+  cleanup()
+
+  await draw(month, {}, {})
+  expect(document.querySelector('[data-slot="page-head"] button')?.textContent).toBe('Today')
+  expect(head()).toEqual(['Meet now'])
+})
+
+test.each([
+  ['a wide screen', false],
+  ['a phone', true],
+])('a Spacer between buttons takes no room beside the content of a filled page on %s', async (_, matches) => {
+  vi.stubGlobal('matchMedia', () => ({ matches, addEventListener: () => undefined, removeEventListener: () => undefined }))
+  await draw([[2, 'AppHeader', { title: 'Calendar' }, [], [3, 5, 6]], ...month.filter(([id]) => id === 3 || id > 4)], {}, { fill: true })
+
+  expect(head()).toContain('Meet now')
+  expect(document.querySelector('[data-slot="page-head"]')).toBeNull()
+  expect(document.querySelectorAll('[data-slot="spacer"]')).toHaveLength(0)
 })
 
 const heading: WireNode[] = [

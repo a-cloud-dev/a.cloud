@@ -34,12 +34,21 @@ pub struct Provider {
 #[error("{reason}")]
 pub struct Denial {
     pub reason: String,
+    pub is_provider_gone: bool,
 }
 
 impl Denial {
     pub fn new(reason: impl Into<String>) -> Self {
         Self {
             reason: reason.into(),
+            is_provider_gone: false,
+        }
+    }
+
+    pub fn provider_gone(reason: impl Into<String>) -> Self {
+        Self {
+            is_provider_gone: true,
+            ..Self::new(reason)
         }
     }
 }

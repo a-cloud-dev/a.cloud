@@ -120,7 +120,7 @@ fn served(imports: &[String], offered: &[PlatformInterface]) -> Result<Vec<Strin
             InterfaceKind::Platform if offered.iter().any(|known| known.name() == name) => {
                 Some(Ok(name.clone()))
             }
-            InterfaceKind::Platform => Some(Err(incompatible(format!(
+            InterfaceKind::Platform => Some(Err(Error::Outdated(format!(
                 "{name}: the platform does not offer this interface"
             )))),
             InterfaceKind::Business if name.contains(':') && name.contains('@') => {

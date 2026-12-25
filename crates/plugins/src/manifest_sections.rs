@@ -125,6 +125,8 @@ pub struct ServeSection {
     pub name: BTreeMap<String, String>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub redirect: Option<String>,
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub post: bool,
 }
 
 #[derive(Clone, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]

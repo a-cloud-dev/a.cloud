@@ -1,0 +1,7 @@
+package vendor:gallery@1.0.0;
+
+world gallery {
+    import acloud:platform/live@1.0.0;
+
+    export acloud:page/handler@1.0.0;
+}

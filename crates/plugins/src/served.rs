@@ -6,7 +6,7 @@ pub const DAV_ROOT: &str = "/remote.php/dav";
 const MAX_PATH: usize = 2048;
 const MAX_SEGMENTS: usize = 64;
 
-pub const CORE_ROOTS: [&str; 50] = [
+pub const CORE_ROOTS: [&str; 51] = [
     "account",
     "admin",
     "ai",
@@ -34,6 +34,7 @@ pub const CORE_ROOTS: [&str; 50] = [
     "logout",
     "mcp",
     "network",
+    "news",
     "notifications",
     "ocs",
     "permissions",

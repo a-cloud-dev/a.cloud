@@ -1,11 +1,13 @@
 import * as v from 'valibot'
-import { guestMessage, type GuestMessage, type HostMessage } from '@a-cloud/ui/protocol'
+import { guestMessage, MESSAGE_CHARS, TOO_LARGE, type GuestMessage, type HostMessage } from '@a-cloud/ui/protocol'
 import { later } from '@/ui/timers'
-import { MESSAGE_CHARS, MESSAGES_PER_SECOND, PING_EVERY_MS, READY_MS, SILENCE_MS } from '../limits.ts'
+import { MESSAGES_PER_SECOND, PING_EVERY_MS, READY_MS, SILENCE_MS } from '../limits.ts'
 
 export type Realm = { post: (message: HostMessage) => void; destroy: () => void }
 
 export type Listener = { message: (message: GuestMessage) => void; fail: (reason: string) => void }
+
+const ASKED = /^\{"t":"(?:visit|call)","id":(\d+),"i":(\d+),/
 
 export const REALM_PATH = '/plugin-realm'
 
@@ -56,10 +58,17 @@ export function startRealm(bundle: Uint8Array, listener: Listener): Realm {
     after(PING_EVERY_MS, () => watch(now + PING_EVERY_MS))
   }
 
+  const refuse = (data: string) => {
+    const [, id, i] = ASKED.exec(data) ?? []
+    if (id === undefined) return fail('message too large')
+    channel.port1.postMessage({ t: 'visited', id: Number(id), i: Number(i), errors: TOO_LARGE } satisfies HostMessage)
+  }
+
   const receive = (data: unknown) => {
     if (dead) return
     if (flooding()) return fail('too many messages')
-    if (typeof data !== 'string' || data.length > MESSAGE_CHARS) return fail('message too large')
+    if (typeof data !== 'string') return fail('unreadable message')
+    if (data.length > MESSAGE_CHARS) return refuse(data)
     let message: GuestMessage
     try {
       message = v.parse(guestMessage, JSON.parse(data))

@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, test, vi } from 'vitest'
-import { focusFrame, isInFront, openOutside, wasClickedIn } from './frameReach'
+import { focusFrame, isInFront, offerFocus, openOutside, wasClickedIn } from './frameReach'
 
 afterEach(() => {
   document.body.innerHTML = ''
@@ -22,6 +22,36 @@ const field = (id: string) => {
 }
 
 const enter = (id: string) => field(id).dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true }))
+
+describe('focus a surface takes when it has loaded', () => {
+  test.each(['<div role="menu" id="layer"></div>', '<div role="dialog" id="layer"></div>', '<div role="listbox" data-slot="popover-content" id="layer"></div>'])('waits for %s', (layer) => {
+    vi.useFakeTimers()
+    const frame = page('')
+    const focused = vi.fn()
+    document.body.insertAdjacentHTML('beforeend', layer)
+    offerFocus(frame, focused)
+    vi.advanceTimersByTime(300)
+    expect(focused).not.toHaveBeenCalled()
+
+    document.getElementById('layer')?.remove()
+    vi.runAllTimers()
+    expect(focused).toHaveBeenCalledOnce()
+  })
+
+  test('is not taken from somebody who types, also after a line was entered', () => {
+    vi.useFakeTimers()
+    const frame = page('')
+    const focused = vi.fn()
+    field('formula').focus()
+    enter('formula')
+    field('formula').dispatchEvent(new Event('input', { bubbles: true }))
+    offerFocus(frame, focused)
+    vi.runAllTimers()
+
+    expect(focused).not.toHaveBeenCalled()
+    expect(document.activeElement).toBe(field('formula'))
+  })
+})
 
 describe('focus from the page into a surface', () => {
   test('leaves a field of the page but not the search of the shell', () => {

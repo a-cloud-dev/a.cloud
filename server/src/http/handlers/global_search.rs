@@ -4,7 +4,7 @@ use acloud_api::{Person, SearchAnswer};
 use acloud_core::Cloud;
 use acloud_core::access::{TargetKind, decide};
 use acloud_core::files::PlaceFilter;
-use acloud_core::search::{Kind, Mode, Request};
+use acloud_core::search::{Kind, Mode, Patience, Request};
 use acloud_core::secret::unix_now;
 use laravel::config::Section;
 use laravel::prelude::*;
@@ -30,6 +30,18 @@ pub struct Term {
     to: Option<i64>,
     #[serde(rename = "in")]
     within: Option<String>,
+    #[default]
+    longer: bool,
+}
+
+impl Term {
+    const fn patience(&self) -> Patience {
+        if self.longer {
+            Patience::Longer
+        } else {
+            Patience::Usual
+        }
+    }
 }
 
 pub fn request(me: i64, term: &Term, mode: Mode, limit: usize) -> Request {
@@ -37,6 +49,7 @@ pub fn request(me: i64, term: &Term, mode: Mode, limit: usize) -> Request {
         user: me,
         query: term.q.trim().to_owned(),
         mode,
+        patience: term.patience(),
         kinds: term
             .kinds
             .as_deref()
@@ -58,10 +71,10 @@ pub fn request(me: i64, term: &Term, mode: Mode, limit: usize) -> Request {
 }
 
 async fn within<T>(
-    name: &str,
+    (name, budget): (&str, Duration),
     part: impl Future<Output = Result<T>>,
 ) -> std::result::Result<T, String> {
-    match tokio::time::timeout(PART_TIMEOUT, part).await {
+    match tokio::time::timeout(budget, part).await {
         Ok(Ok(found)) => Ok(found),
         Ok(Err(_)) | Err(_) => {
             tracing::warn!(part = name, "a part of the search failed or took too long");
@@ -140,11 +153,11 @@ pub async fn index(
 
 async fn gated_part<T>(
     allowed: bool,
-    name: &str,
-    part: impl Future<Output = Result<Vec<T>>>,
+    part: (&str, Duration),
+    found: impl Future<Output = Result<Vec<T>>>,
 ) -> std::result::Result<Vec<T>, String> {
     if allowed {
-        within(name, part).await
+        within(part, found).await
     } else {
         Ok(Vec::new())
     }
@@ -176,11 +189,20 @@ async fn answer(
             offset.to_string()
         })));
     }
+    let budget = term.patience().or_longer(PART_TIMEOUT);
     let can = |app| decide(&snapshot, &trust, TargetKind::App, app).is_allowed();
     let (found, files, people) = tokio::join!(
         cloud.search.search_in_trust(&req, &snapshot, &trust),
-        gated_part(can("files"), "files", files(&cloud, me, &query, limit)),
-        gated_part(can("people"), "people", people(&cloud, me, &query, limit)),
+        gated_part(
+            can("files"),
+            ("files", budget),
+            files(&cloud, me, &query, limit)
+        ),
+        gated_part(
+            can("people"),
+            ("people", budget),
+            people(&cloud, me, &query, limit)
+        ),
     );
     let mut answer = search_views::answer(&found?, |offset| offset.to_string());
     let mut late = std::mem::take(&mut answer.late);

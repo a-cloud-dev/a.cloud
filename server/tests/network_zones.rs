@@ -121,7 +121,7 @@ async fn admin_network_page_enforces_rbac_and_exposes_topology(app: Application)
 
 async fn search_as(app: &Application, user: &Account, zone: &str) -> acloud_api::SearchAnswer {
     serde_json::from_value(
-        app.get("/search?q=SecretContract")
+        app.get("/search?q=SecretContract&longer=true")
             .acting_as(user)
             .header("x-acloud-zone", zone)
             .header("accept", "application/json")

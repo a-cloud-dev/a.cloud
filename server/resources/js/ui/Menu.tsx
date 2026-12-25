@@ -1,11 +1,12 @@
-import { useRef, useState, type MouseEvent, type ReactElement, type ReactNode } from 'react'
+import { useRef, useState, type KeyboardEvent, type MouseEvent, type ReactElement, type ReactNode } from 'react'
 import { ContextMenu as ContextPrimitive, DropdownMenu as DropdownPrimitive } from 'radix-ui'
 import { keepMovedFocus, returnFocusInto } from './hooks/returnFocus'
 import { useFrameEntered } from './hooks/useFrameEntered'
+import { useIsPhone } from './hooks/useMediaQuery'
 import { glyph, type LucideIcon } from './Icon'
 import { surfaceClass } from './shadcn/popover'
 import { cn } from './shadcn/utils'
-import { CheckIcon, ChevronRightIcon } from 'lucide-react'
+import { ArrowLeftIcon, CheckIcon, ChevronRightIcon } from 'lucide-react'
 
 export type MenuItemEntry = {
   kind?: 'item'
@@ -28,7 +29,7 @@ export type MenuEntry = MenuItemEntry | { kind: 'separator'; id: string } | { ki
 
 type Parts = typeof DropdownPrimitive | typeof ContextPrimitive
 
-const contentClass = cn(surfaceClass, 'max-h-(--radix-popper-available-height) min-w-44 overflow-y-auto p-1')
+const contentClass = cn(surfaceClass, 'max-h-(--radix-popper-available-height) max-w-(--radix-popper-available-width) min-w-44 overflow-y-auto p-1')
 
 const itemClass =
   'relative flex min-h-control cursor-default items-center gap-2 rounded-sm px-2 text-sm text-popover-foreground outline-none select-none focus:bg-accent data-[disabled]:pointer-events-none data-[disabled]:opacity-40 data-[state=open]:bg-accent data-[danger]:text-destructive'
@@ -56,7 +57,57 @@ function Body({ entry }: { entry: MenuItemEntry }) {
   )
 }
 
-function Entries({ parts: P, entries }: { parts: Parts; entries: readonly MenuEntry[] }) {
+type Inside = { enter: (id: string) => void; left: string | null }
+
+const takeFocus = (node: HTMLElement | null) => node?.focus()
+
+const onKey = (key: string, act: () => void) => (event: KeyboardEvent) => {
+  if (event.key !== key) return
+  event.preventDefault()
+  act()
+}
+
+const stayOpen = (act: () => void) => (event: Event) => {
+  event.preventDefault()
+  act()
+}
+
+function PhoneEntries({ parts: P, entries }: { parts: Parts; entries: readonly MenuEntry[] }) {
+  const [path, setPath] = useState<readonly string[]>([])
+  const [left, setLeft] = useState<string | null>(null)
+  const { shown, parent } = path.reduce<{ shown: readonly MenuEntry[]; parent?: MenuItemEntry }>(
+    (at, id) => {
+      const found = at.shown.find((entry): entry is MenuItemEntry => entry.id === id && (entry.kind === undefined || entry.kind === 'item'))
+      return found?.submenu ? { shown: found.submenu, parent: found } : at
+    },
+    { shown: entries },
+  )
+  const enter = (id: string) => {
+    setLeft(null)
+    setPath([...path, id])
+  }
+  const leave = () => {
+    setLeft(path.at(-1) ?? null)
+    setPath(path.slice(0, -1))
+  }
+  if (!parent) return <Entries parts={P} entries={shown} inside={{ enter, left }} />
+  return (
+    <div key={path.join('/')} onKeyDown={onKey('ArrowLeft', leave)}>
+      <P.Item ref={left === null ? takeFocus : undefined} className={cn(itemClass, 'font-medium')} aria-expanded onSelect={stayOpen(leave)}>
+        <ArrowLeftIcon className="size-4 shrink-0 text-muted-foreground" />
+        <span className="truncate">{parent.label}</span>
+      </P.Item>
+      <P.Separator className="-mx-1 my-1 h-px bg-border" />
+      <Entries parts={P} entries={shown} inside={{ enter, left }} />
+    </div>
+  )
+}
+
+function AllEntries(props: { parts: Parts; entries: readonly MenuEntry[] }) {
+  return useIsPhone() ? <PhoneEntries {...props} /> : <Entries {...props} />
+}
+
+function Entries({ parts: P, entries, inside }: { parts: Parts; entries: readonly MenuEntry[]; inside?: Inside }) {
   const reserve = hasLeading(entries)
   return entries.map((entry) => {
     switch (entry.kind) {
@@ -79,6 +130,27 @@ function Entries({ parts: P, entries }: { parts: Parts; entries: readonly MenuEn
         const highlight = {
           onFocus: () => entry.onHighlight?.(true),
           onBlur: () => entry.onHighlight?.(false),
+        }
+        if (entry.submenu && inside) {
+          const open = () => inside.enter(entry.id)
+          return (
+            <P.Item
+              key={entry.id}
+              ref={inside.left === entry.id ? takeFocus : undefined}
+              className={itemClass}
+              disabled={entry.disabled}
+              data-danger={entry.danger || undefined}
+              aria-haspopup="menu"
+              aria-expanded={false}
+              onSelect={stayOpen(open)}
+              onKeyDown={onKey('ArrowRight', open)}
+              {...highlight}
+            >
+              <Leading entry={entry} reserve={reserve} />
+              <Body entry={entry} />
+              <ChevronRightIcon className="size-4 shrink-0 text-muted-foreground" />
+            </P.Item>
+          )
         }
         if (entry.submenu) {
           return (
@@ -173,7 +245,7 @@ export function Menu({ trigger, entries, align = 'start', side = 'bottom', open,
             if (restoreFocus && !leftOutside.current) returnFocusInto(triggerRef.current)
           }}
         >
-          <Entries parts={DropdownPrimitive} entries={entries} />
+          <AllEntries parts={DropdownPrimitive} entries={entries} />
         </DropdownPrimitive.Content>
       </DropdownPrimitive.Portal>
     </DropdownPrimitive.Root>
@@ -195,7 +267,7 @@ export function ContextMenu({ children, entries, onOpen, disabled }: ContextProp
       </ContextPrimitive.Trigger>
       <ContextPrimitive.Portal>
         <ContextPrimitive.Content data-slot="menu" className={contentClass} onCloseAutoFocus={keepMovedFocus}>
-          <Entries parts={ContextPrimitive} entries={entries} />
+          <AllEntries parts={ContextPrimitive} entries={entries} />
         </ContextPrimitive.Content>
       </ContextPrimitive.Portal>
     </ContextPrimitive.Root>

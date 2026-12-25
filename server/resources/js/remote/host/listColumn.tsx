@@ -10,6 +10,7 @@ import { sectionButtons } from './planning.tsx'
 import type { Session } from './session.ts'
 
 type Column = Extract<TreeNode, { type: 'ListColumn' }>
+type Header = Extract<TreeNode, { type: 'AppHeader' }>
 
 export const Reader = createContext(0)
 const Folds = createContext<string | null>(null)
@@ -21,13 +22,18 @@ export function ColumnSection(props: Parameters<typeof Section>[0]) {
 
 type WayBack = { label: string; go: () => void }
 
-export function useColumnWayBack(session: Session, node: Column | undefined): WayBack | undefined {
+function leadingBack(column: Column | undefined, header: Header | undefined): { id: number; name?: string } | undefined {
+  if (column) return column.props.open === true && column.events.includes('back') ? { id: column.id, name: column.props.label } : undefined
+  return header?.events.includes('back') ? { id: header.id, name: header.props.back } : undefined
+}
+
+export function useWayBack(session: Session, column: Column | undefined, header: Header | undefined): WayBack | undefined {
   const t = useT()
   const phone = useIsPhone()
-  const shown = phone && node?.props.open === true && node.events.includes('back')
-  const back = () => void (node && session.emit(node.id, 'back', null))
-  useBackCloses(shown, back)
-  return shown ? { label: t('plugin.column.back', { name: node.props.label }), go: back } : undefined
+  const list = phone ? leadingBack(column, header) : undefined
+  const go = () => void (list && session.emit(list.id, 'back', null))
+  useBackCloses(list !== undefined, go)
+  return list && { label: list.name ? t('plugin.column.back', { name: list.name }) : t('common.back'), go }
 }
 
 export function ColumnFrame({ node, column, children }: { node: Column | undefined; column: ReactNode; children: ReactNode }) {

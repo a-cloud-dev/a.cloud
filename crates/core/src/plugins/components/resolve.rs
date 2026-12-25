@@ -76,6 +76,7 @@ pub struct Graph {
     pub order: Vec<ArtifactRef>,
     pub edges: Vec<BoundEdge>,
     pub unbound: BTreeSet<(String, String)>,
+    pub optional: BTreeSet<(String, String)>,
 }
 
 #[derive(Clone, Debug, PartialEq, Eq, thiserror::Error)]
@@ -140,10 +141,15 @@ pub(super) fn resolve_keeping(
     let nodes = index(candidates, held)?;
     let mut edges = Vec::new();
     let mut unbound = BTreeSet::new();
+    let mut optional = BTreeSet::new();
     for node in nodes.values() {
         let mut imports: Vec<&ComponentImport> = node.candidate.imports.iter().collect();
         imports.sort_by(|a, b| a.interface.cmp(&b.interface));
         for import in imports {
+            if !import.required {
+                let own = node.candidate.artifact.plugin.clone();
+                optional.insert((own, import.interface.clone()));
+            }
             match bind(&nodes, approved, (held, refused), node, import)? {
                 Some(edge) => edges.push(edge),
                 None => {
@@ -170,6 +176,7 @@ pub(super) fn resolve_keeping(
         order,
         edges,
         unbound,
+        optional,
     })
 }
 
@@ -266,16 +273,15 @@ fn bind(
             export: (*export).to_owned(),
             required: import.required,
         })),
+        [] if !import.required => Ok(None),
         [] => match chosen.first() {
             Some(provider) => Err(failure(provider)),
-            None if import.required && !nodes.keys().any(|found| is_refused(found)) => {
-                Err(match off.first() {
-                    Some(provider) => ResolveError::DisabledPlugin {
-                        plugin: (*provider).to_owned(),
-                    },
-                    None => unbound(nodes, own, &wanted, &import.interface),
-                })
-            }
+            None if !nodes.keys().any(|found| is_refused(found)) => Err(match off.first() {
+                Some(provider) => ResolveError::DisabledPlugin {
+                    plugin: (*provider).to_owned(),
+                },
+                None => unbound(nodes, own, &wanted, &import.interface),
+            }),
             None => Ok(None),
         },
         several => Err(ResolveError::AmbiguousProvider {

@@ -108,6 +108,8 @@ impl Broker {
                 export: interface("shape"),
             }],
             unbound: Vec::new(),
+            optional: Vec::new(),
+            kept: Vec::new(),
         };
         runtime.prepare(spec).await.unwrap();
         Self {

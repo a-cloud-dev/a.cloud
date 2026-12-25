@@ -21,20 +21,21 @@ type Bound<K extends 'TitleField' | 'Tree'> = { session: Session; id: number; pr
 export function RemoteTitleField({ session, id, props, events }: Bound<'TitleField'>) {
   const t = useT()
   const changes = events.includes('change')
-  const [value, change] = useDraft(session, id, props.value, changes)
+  const commits = events.includes('commit')
+  const [value, change] = useDraft(session, id, props.value, changes || commits, changes ? 'change' : 'commit', changes ? 'typed' : 'committed')
   const Shown = use(OwnHeading) ? PageTitleField : TitleField
   return (
     <Shown
       label={props.label}
       value={value}
       placeholder={props.placeholder}
-      readOnly={props.readOnly || (!changes && !events.includes('commit'))}
+      readOnly={props.readOnly || (!changes && !commits)}
       mark={props.mark}
       markLabel={t('plugin.title.mark')}
       onMark={events.includes('mark') ? () => void session.emit(id, 'mark', null) : undefined}
       autoFocus={props.autoFocus}
       onChange={changes ? change : undefined}
-      onCommit={events.includes('commit') ? (next) => void session.emit(id, 'commit', next) : undefined}
+      onCommit={commits ? (next) => (changes ? void session.emit(id, 'commit', next) : change(next)) : undefined}
     />
   )
 }

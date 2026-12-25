@@ -74,6 +74,9 @@ pub enum LiveMessage {
         room: LiveRoomRef,
         write: bool,
     },
+    Ask {
+        room: LiveRoomRef,
+    },
     Closed {
         room: LiveRoomRef,
         reason: LiveClosed,
@@ -117,7 +120,7 @@ pub struct LiveOpsAnswer {
 #[ts(export_to = "api.ts")]
 pub struct LivePresenceRequest {
     pub member: String,
-    pub state: String,
+    pub state: Option<String>,
 }
 
 #[derive(Debug, Clone, Deserialize, TS)]

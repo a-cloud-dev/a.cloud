@@ -26,12 +26,14 @@ fn sections(paths: &[&str]) -> String {
     let serves: String = paths
         .iter()
         .map(|path| {
-            let redirect = if path.starts_with("/.well-known") {
+            let more = if path.starts_with("/.well-known") {
                 "redirect = \"/remote.php/dav/\"\n"
+            } else if *path == SYNC {
+                "post = true\n"
             } else {
                 ""
             };
-            format!("[[serves]]\npath = \"{path}\"\nname = {{ en = \"Sync\" }}\n{redirect}")
+            format!("[[serves]]\npath = \"{path}\"\nname = {{ en = \"Sync\" }}\n{more}")
         })
         .collect();
     format!(
@@ -165,7 +167,11 @@ async fn only_an_app_password_opens_a_path_and_the_app_never_sees_it() {
         let refused = doors.send("PROPFIND", &path, &headers, Vec::new()).await;
         assert_eq!(refused.status, 401, "{}", refused.body);
         assert!(refused.header("www-authenticate").starts_with("Basic"));
+        assert!(refused.body.contains("app password"), "{}", refused.body);
     }
+    let german = [("accept-language", "de-DE,de;q=0.9")];
+    let refused = doors.send("PROPFIND", &path, &german, Vec::new()).await;
+    assert!(refused.body.contains("App-Passwort"), "{}", refused.body);
 
     let sent = [
         ("depth", "1"),
@@ -293,6 +299,9 @@ async fn discovery_names_what_apps_declare() {
     );
     let options = doors.send("OPTIONS", SYNC, &[], Vec::new()).await;
     assert_eq!(options.header("dav"), "1, 3, served-sync");
+    assert!(options.header("allow").contains(" POST,"));
+    let withheld = doors.send("OPTIONS", WITHHELD, &[], Vec::new()).await;
+    assert!(!withheld.header("allow").contains("POST"));
     let core = doors
         .send("OPTIONS", "/remote.php/dav/", &[], Vec::new())
         .await;

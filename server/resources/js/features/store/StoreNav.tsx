@@ -20,6 +20,7 @@ export function StoreNav() {
     { id: 'installed', href: '/store?section=installed', icon: CircleCheckIcon, label: t('store.installed'), count: null },
     { id: 'updates', href: '/store?section=updates', icon: RefreshCwIcon, label: t('store.updates'), count: found?.updates ?? null },
   ]
+  const categories = found?.categories ?? []
   return (
     <nav aria-label={t('app.store')}>
       <NavSection>
@@ -27,11 +28,13 @@ export function StoreNav() {
           <NavItem key={entry.id} href={entry.href} icon={entry.icon} label={entry.label} count={entry.count} active={section === entry.id && picked === null} />
         ))}
       </NavSection>
-      <NavSection title={t('store.categories')}>
-        {(found?.categories ?? []).map((id) => (
-          <NavItem key={id} href={categoryHref(id)} {...category(t, id)} active={picked === id} />
-        ))}
-      </NavSection>
+      {categories.length > 0 && (
+        <NavSection title={t('store.categories')}>
+          {categories.map((id) => (
+            <NavItem key={id} href={categoryHref(id)} {...category(t, id)} active={picked === id} />
+          ))}
+        </NavSection>
+      )}
     </nav>
   )
 }

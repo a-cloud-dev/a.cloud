@@ -1,0 +1,172 @@
+use acloud_core::Cloud;
+use acloud_core::plugins::{Activation, ArtifactRef, Cutover, DEFAULT_COMPONENT_SCOPE};
+use laravel::testing::prelude::*;
+use serde_json::{Value, json};
+
+use crate::component_http::fixtures::Fixture;
+use crate::component_http::store_world::{Release, Shelf, release};
+use crate::component_http::world::{World, package};
+
+const ASKS_LIVE: &str = "[capabilities]\nscopes = [\"acloud:platform/live\"]\n";
+
+fn asker() -> Release {
+    Release {
+        scopes: "",
+        sections: "[peers]\noptional = [\"diary\"]\n",
+        ..release("asker", "1.0.0", Fixture::Asker)
+    }
+}
+
+fn other() -> Release {
+    Release {
+        scopes: "",
+        ..release("other", "1.0.0", Fixture::Gallery)
+    }
+}
+
+async fn ask(world: &World) -> (u16, String) {
+    let response = world
+        .app
+        .get("/plugins/asker/api/today")
+        .acting_as(&world.member)
+        .header("x-acloud-zone", "admin")
+        .await;
+    (response.status().as_u16(), response.text())
+}
+
+async fn staged(world: &World, version: &str, fixture: Fixture, asks: &str) -> String {
+    let built = package("diary", version, fixture, asks, &[]);
+    let (status, body) = world.submit("diary", version, &built).await;
+    assert_eq!(status, 200, "{body}");
+    let desired = "/admin/plugins/diary/component-desired";
+    let enabled = json!({ "enabled": true });
+    assert_eq!(world.admin_send("PUT", desired, enabled).await.0, 302);
+    acloud_plugins::sha256_hex(&built)
+}
+
+async fn installed_before_the_server_was_updated(world: &World) -> String {
+    staged(world, "1.0.0", Fixture::DatedDiary, ASKS_LIVE).await
+}
+
+async fn served(world: &World) -> Vec<ArtifactRef> {
+    let cloud = world.app.resolve::<Cloud>().await;
+    let found = cloud
+        .plugins
+        .active_component_generation(DEFAULT_COMPONENT_SCOPE)
+        .await
+        .expect("read");
+    found.expect("a generation").graph.order
+}
+
+async fn activate_unchecked(world: &World, digest: &str) {
+    let cloud = world.app.resolve::<Cloud>().await;
+    let mut artifacts = served(world).await;
+    artifacts.retain(|artifact| artifact.plugin != "diary");
+    artifacts.push(ArtifactRef::new("diary", digest));
+    cloud
+        .plugins
+        .activate_component_generation(&Activation {
+            scope: DEFAULT_COMPONENT_SCOPE,
+            artifacts: &artifacts,
+            expected_revision: world.revision().await,
+            cutover: Cutover::default(),
+            actor: Some(world.admin.user.id),
+        })
+        .await
+        .expect("an activation from before");
+}
+
+async fn app_page(world: &World, id: &str) -> Value {
+    let path = format!("/admin/apps/{id}");
+    world.page(&path, "admin/App", "app").await
+}
+
+#[tokio::test(flavor = "multi_thread", worker_threads = 8)]
+async fn an_app_that_no_longer_fits_is_left_out_and_the_others_run_on() {
+    let world = World::new().await;
+    let shelf = Shelf::open().await;
+    shelf.publish(&[asker(), other()]);
+    world.subscribe(&shelf).await;
+    world.take_offer("asker").await;
+    let digest = installed_before_the_server_was_updated(&world).await;
+    activate_unchecked(&world, &digest).await;
+
+    world.take_offer("other").await;
+
+    let unavailable = "no diary: Failure::Unavailable".to_owned();
+    assert_eq!(ask(&world).await, (200, unavailable));
+    assert_eq!(app_page(&world, "diary").await["needsUpdate"], true);
+    assert_eq!(app_page(&world, "other").await["needsUpdate"], false);
+
+    let off = json!({ "enabled": false });
+    let (status, body) = world
+        .admin_send("PUT", "/admin/apps/diary/enabled", off)
+        .await;
+    assert_eq!(status, 302, "{body}");
+    let on = json!({ "enabled": true });
+    let (status, body) = world
+        .admin_send("PUT", "/admin/apps/diary/enabled", on)
+        .await;
+    assert_eq!(status, 302, "{body}");
+
+    let fitting = staged(&world, "1.1.0", Fixture::Diary, "").await;
+    let mut artifacts = served(&world).await;
+    let asking = artifacts
+        .iter()
+        .find(|artifact| artifact.plugin == "asker")
+        .expect("the asker")
+        .digest
+        .clone();
+    artifacts.retain(|artifact| artifact.plugin != "diary");
+    artifacts.push(ArtifactRef::new("diary", &fitting));
+    let dates = "plugin:diary/dates@1.0.0";
+    world
+        .approval(("asker", &asking), dates, ("diary", &fitting), true)
+        .await;
+    let artifacts: Vec<Value> = artifacts
+        .iter()
+        .map(|one| json!({ "plugin": one.plugin, "digest": one.digest }))
+        .collect();
+    let body = json!({ "artifacts": artifacts, "expectedRevision": world.revision().await });
+    let (status, answer) = world
+        .admin_send("POST", "/admin/plugins/components/activate", body)
+        .await;
+    assert_eq!(status, 302, "{answer}");
+
+    assert_eq!(app_page(&world, "diary").await["needsUpdate"], false);
+    assert_eq!(ask(&world).await, (200, "diary says 5".to_owned()));
+}
+
+#[tokio::test(flavor = "multi_thread", worker_threads = 8)]
+async fn an_app_that_does_not_fit_is_refused_by_name() {
+    let world = World::new().await;
+    let digest = installed_before_the_server_was_updated(&world).await;
+    let body = json!({
+        "artifacts": [{ "plugin": "diary", "digest": digest }],
+        "expectedRevision": world.revision().await,
+    });
+
+    let (status, answer) = world
+        .admin_send("POST", "/admin/plugins/components/activate", body)
+        .await;
+
+    assert_eq!(status, 422, "{answer}");
+    assert!(
+        answer.contains("diary: acloud:platform/live@1.0.0#read"),
+        "{answer}"
+    );
+    let body = json!({
+        "artifacts": [{ "plugin": "diary", "digest": digest }],
+        "expectedRevision": world.revision().await,
+    });
+    let response = world
+        .app
+        .post("/admin/plugins/components/activate")
+        .acting_as(&world.admin)
+        .header("x-acloud-zone", "admin")
+        .header("x-inertia", "true")
+        .json(body)
+        .header("accept", "text/html, application/xhtml+xml")
+        .await;
+    response.assert_invalid(&["generation", "needsUpdate"]);
+}

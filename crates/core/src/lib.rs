@@ -22,6 +22,7 @@ pub mod instance;
 pub mod jobs;
 pub mod locks;
 pub mod net;
+pub mod news;
 pub mod notifications;
 pub mod outgoing;
 mod passwords;
@@ -95,6 +96,7 @@ pub struct Cloud {
     pub profiles: profile::Profiles,
     pub jobs: Jobs,
     pub locks: Locks,
+    pub news: news::News,
     pub notifications: notifications::Notifications,
     pub outgoing: outgoing::Outgoing,
     pub plugin_changes: capabilities::PluginChanges,
@@ -217,6 +219,7 @@ fn build_cloud(base: CoreBase, data: &Path) -> Result<Cloud> {
         agents: Agents::new(db.clone(), files.clone()),
         backups: Backups::new(db.clone(), Arc::clone(&blobs), data.to_path_buf()),
         blobs: Arc::clone(&blobs),
+        news: news::News::new(db.clone()),
         plugin_changes: capabilities::PluginChanges::new(db.clone()),
         live_rooms: capabilities::LiveRooms::new(db.clone()),
         plugins: plugins::Plugins::new(db.clone()),

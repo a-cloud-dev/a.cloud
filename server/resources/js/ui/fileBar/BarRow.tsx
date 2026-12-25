@@ -57,7 +57,7 @@ export function BarRow({ of, target, start = NONE, end, content, more, phone, ke
       <div className={cn('flex items-center justify-end gap-1', tight ? 'shrink-0' : 'min-w-max flex-1 basis-0')}>
         {small ? lens : null}
         {end.filter((action) => !leaving.includes(action)).map((action) => (
-          <FileAction key={action.id} target={target} action={action} worded={action === main && (action === lasting || folded < untilActions)} />
+          <FileAction key={action.id} target={target} action={action} worded={action === main && ((of === 'page' && action === lasting) || folded < untilActions)} />
         ))}
         {away.length + rest.length > 0 ? <More target={target} label={more} away={away} rest={rest} /> : null}
         {phone ? children : <div className="flex items-center gap-1 pl-4">{children}</div>}

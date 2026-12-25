@@ -5,9 +5,10 @@ use base64::engine::general_purpose::STANDARD;
 use crate::secret::{random_token, unix_now};
 use crate::{Error, Result};
 
-const GONE_AFTER_SECONDS: i64 = 30;
+const GONE_AFTER_SECONDS: i64 = 45;
 
-const EXPIRE: &str = "DELETE FROM plugin_live_members WHERE seen_at < $1";
+const EXPIRE: &str = "DELETE FROM plugin_live_members WHERE seen_at < $1
+    RETURNING tenant, plugin_id, kind, resource_id";
 const JOIN: &str = "INSERT INTO plugin_live_members
     (member, stream, tenant, plugin_id, kind, resource_id, person, digest, seen_at)
     SELECT $1, $2, $3, $4, $5, $6, $7, $8, $9
@@ -17,7 +18,7 @@ const LEAVE: &str = "DELETE FROM plugin_live_members WHERE member = $1 AND perso
     RETURNING tenant, plugin_id, kind, resource_id";
 const DROP_STREAM: &str = "DELETE FROM plugin_live_members WHERE stream = $1
     RETURNING tenant, plugin_id, kind, resource_id";
-const TOUCH: &str = "UPDATE plugin_live_members SET seen_at = $2 WHERE stream = $1";
+const SEEN: &str = "UPDATE plugin_live_members SET seen_at = $2 WHERE member = $1";
 const PRESENCE: &str = "UPDATE plugin_live_members SET state = $6, seen_at = $7
     WHERE tenant = $1 AND plugin_id = $2 AND kind = $3 AND resource_id = $4 AND member = $5";
 const ROSTER: &str = "SELECT m.member, m.stream, m.person, m.digest, m.state,
@@ -64,11 +65,7 @@ impl LiveRooms {
         person: i64,
         digest: &str,
     ) -> Result<String> {
-        let now = unix_now();
-        sqlx::query(EXPIRE)
-            .bind(now - GONE_AFTER_SECONDS)
-            .execute(&self.db)
-            .await?;
+        self.expire().await?;
         let member = random_token(16);
         let done = sqlx::query(JOIN)
             .bind(&member)
@@ -79,7 +76,7 @@ impl LiveRooms {
             .bind(&room.id)
             .bind(person)
             .bind(digest)
-            .bind(now)
+            .bind(unix_now())
             .bind(MAX_MEMBERS)
             .execute(&self.db)
             .await?;
@@ -107,6 +104,14 @@ impl LiveRooms {
         self.gone(left).await
     }
 
+    pub async fn expire(&self) -> Result<()> {
+        let left: Vec<Place> = sqlx::query_as(EXPIRE)
+            .bind(unix_now() - GONE_AFTER_SECONDS)
+            .fetch_all(&self.db)
+            .await?;
+        self.gone(left).await
+    }
+
     async fn gone(&self, left: Vec<Place>) -> Result<()> {
         for place in left {
             self.announce(&room_of(place), RoomEvent::Presence).await?;
@@ -114,13 +119,13 @@ impl LiveRooms {
         Ok(())
     }
 
-    pub async fn touch(&self, stream: &str) -> Result<()> {
-        sqlx::query(TOUCH)
-            .bind(stream)
+    pub async fn seen(&self, member: &str) -> Result<bool> {
+        let done = sqlx::query(SEEN)
+            .bind(member)
             .bind(unix_now())
             .execute(&self.db)
             .await?;
-        Ok(())
+        Ok(done.rows_affected() > 0)
     }
 
     pub async fn presence(&self, room: &Room, member: &str, state: &str) -> Result<bool> {

@@ -1,3 +1,4 @@
+import { HttpResponseError } from '@inertiajs/core'
 import { afterEach, beforeEach, expect, test, vi } from 'vitest'
 import { follow, type Watching } from './changes'
 import { createLiveRooms } from './liveRooms'
@@ -45,8 +46,9 @@ beforeEach(() => {
   pending = []
   vi.stubGlobal('EventSource', FakeSource)
 })
-afterEach(() => {
+afterEach(async () => {
   tab(false)
+  await new Promise<void>((resolve) => setTimeout(resolve, 0))
   vi.unstubAllGlobals()
 })
 
@@ -218,17 +220,65 @@ test('a stream that ends late does not take the seats of the next page', async (
   end()
 })
 
-test('a hidden tab gives what was typed a moment before it closes the stream', async () => {
+test('a hidden tab keeps the stream while it is in a room, and closes it when it is in none', () => {
   const rooms = noRooms()
   const end = follow(() => watching('/watch/room', false), async () => undefined, later, rooms)
-  rooms.join(gallery, () => {})
+  const room = rooms.join(gallery, () => {})
   const [source] = FakeSource.opened
 
   tab(true)
-  expect(source?.isClosed).toBe(false)
   pending.forEach((run) => run())
+  expect(source?.isClosed).toBe(false)
+
+  room.leave()
+  tab(true)
   expect(source?.isClosed).toBe(true)
   end()
-  tab(false)
-  await new Promise<void>((resolve) => setTimeout(resolve, 0))
+})
+
+test('a hidden tab in a room comes back with a new address when its old one is refused', async () => {
+  let url = '/watch/hour'
+  const rooms = noRooms()
+  const load = async () => {
+    url = '/watch/next'
+  }
+  const end = follow(() => watching(url, false), load, later, rooms)
+  rooms.join(gallery, () => {})
+  const [source] = FakeSource.opened
+  tab(true)
+  if (source) source.readyState = FakeSource.CLOSED
+
+  source?.onerror?.()
+  pending.forEach((run) => run())
+
+  await vi.waitFor(() => expect(FakeSource.opened.at(-1)?.url).toBe('/watch/next'))
+  end()
+})
+
+test('a page that is asked says it is still there, without telling the app', async () => {
+  const sent: [string, object][] = []
+  const heard: string[] = []
+  const rooms = createLiveRooms(async (url, body) => void sent.push([url, body]), () => 'batch')
+  rooms.join(gallery, (message) => heard.push(message.t))
+  rooms.receive(joined('me'))
+
+  rooms.receive({ t: 'ask', room: { kind: 'file', id: '7' } })
+
+  await vi.waitFor(() => expect(sent).toEqual([['/apps/gallery/live/file/7/presence', { member: 'me' }]]))
+  expect(heard).toEqual(['joined'])
+})
+
+test('a page whose seat is gone when it is asked takes a new one', async () => {
+  const sent: string[] = []
+  const rooms = createLiveRooms(async (url) => {
+    sent.push(url.split('/').at(-1) ?? '')
+    if (url.endsWith('/presence')) throw new HttpResponseError('gone', { status: 410, data: '', headers: {} })
+  }, () => 'batch')
+  rooms.connected('tab')
+  rooms.join(gallery, () => {})
+  rooms.receive(joined('lost'))
+
+  rooms.receive({ t: 'ask', room: { kind: 'file', id: '7' } })
+
+  await vi.waitFor(() => expect(sent).toEqual(['join', 'presence', 'join']))
 })

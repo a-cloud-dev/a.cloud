@@ -50,6 +50,7 @@ export type OpenPage = BarTarget & {
   title?: string
   colour?: string
   back?: { label: string; go: () => void }
+  start?: readonly BarAction[]
   end: readonly BarAction[]
 }
 

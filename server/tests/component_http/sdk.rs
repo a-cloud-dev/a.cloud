@@ -139,7 +139,7 @@ async fn found(world: &World, account: &Account, word: &str) -> String {
         .await
         .expect("the plugin's entries");
     cloud.search.index_now().await.expect("the index");
-    let url = format!("/search/full?q={word}");
+    let url = format!("/search/full?q={word}&longer=true");
     world.app.get(&url).acting_as(account).await.text()
 }
 

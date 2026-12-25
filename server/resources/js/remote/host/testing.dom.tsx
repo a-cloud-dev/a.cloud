@@ -35,9 +35,9 @@ function Docked({ session }: { session: Session }) {
   )
 }
 
-export async function draw(wires: WireNode[], files: Record<string, string> = {}, page?: object, children: number[] = [2]) {
+export async function draw(wires: WireNode[], files: Record<string, string> = {}, page?: object, children: number[] = [2], events: string[] = []) {
   const roots = [1, ...wires.filter(([, type]) => type === 'Windows').map(([id]) => id)]
-  let tree = applyCommit(emptyTree, { nodes: [[1, 'Page', { title: 'x', ...page }, [], children], ...wires], roots }, () => true)
+  let tree = applyCommit(emptyTree, { nodes: [[1, 'Page', { title: 'x', ...page }, events, children], ...wires], roots }, () => true)
   const listeners = new Set<() => void>()
   const sent: [string, Json][] = []
   const real = createSession(plugin)

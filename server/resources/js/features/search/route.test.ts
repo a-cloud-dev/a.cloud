@@ -1,5 +1,5 @@
 import { expect, test } from 'vitest'
-import { appSearchHref, resultsHref, sinceSeconds, suggestions, withPerson, wantsEverywhere, withoutOperators, withoutPerson } from './route'
+import { appSearchHref, isLonger, resultsHref, sinceSeconds, suggestions, withPerson, wantsEverywhere, withoutOperators, withoutPerson } from './route'
 
 test('a person is added to the query once and can be taken out again', () => {
   const added = withPerson('budget', 'Anna Weber')
@@ -16,6 +16,9 @@ test('date buckets count back from now and unknown labels have no bound', () => 
 test('the results link keeps only what narrows the search', () => {
   expect(resultsHref('a', { kinds: ['file'], from: 5 })).toBe('/search/results?q=a&kinds=file&from=5')
   expect(resultsHref('a')).toBe('/search/results?q=a')
+  expect(resultsHref('a', { longer: false })).toBe('/search/results?q=a')
+  expect(isLonger(resultsHref('a', { longer: true }))).toBe(true)
+  expect(isLonger(resultsHref('a'))).toBe(false)
 })
 
 test('operators and date words are taken out of a query for the suggestion', () => {

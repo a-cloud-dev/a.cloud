@@ -37,7 +37,7 @@ test.beforeAll(async () => {
   const address = server.address()
   if (address === null || typeof address === 'string') throw new Error('the registry has no port')
   base = `http://127.0.0.1:${address.port}`
-  execFileSync('cargo', ['test', '--locked', '-p', 'acloud', '--test', 'suite', 'component_http::export::writes', '--', '--ignored'], {
+  execFileSync('cargo', ['test', '--locked', '-p', 'acloud', '--test', 'suite', 'component_http::export::', '--', '--ignored'], {
     cwd: resolve(import.meta.dirname, '../..'),
     env: { ...process.env, ACLOUD_E2E_REGISTRY: directory, ACLOUD_E2E_REGISTRY_URL: base },
     stdio: 'inherit',

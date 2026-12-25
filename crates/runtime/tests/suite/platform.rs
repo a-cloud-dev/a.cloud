@@ -156,6 +156,8 @@ async fn harness(limits: Limits) -> Harness {
                 export: interface("back"),
             }],
             unbound: Vec::new(),
+            optional: Vec::new(),
+            kept: Vec::new(),
         })
         .await
         .unwrap();
@@ -275,11 +277,14 @@ async fn an_import_must_match_what_the_platform_offers() {
             artifacts: vec![artifact("c", &changed)],
             edges: Vec::new(),
             unbound: Vec::new(),
+            optional: Vec::new(),
+            kept: Vec::new(),
         })
         .await;
 
-    let Err(Error::Incompatible(reason)) = outcome else {
+    let Err(Error::NeedsUpdate { plugin, reason }) = outcome else {
         panic!("{outcome:?}");
     };
+    assert_eq!(plugin, "c");
     assert!(reason.contains("sql@1.0.0#begin"), "{reason}");
 }

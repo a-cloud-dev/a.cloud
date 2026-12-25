@@ -1,6 +1,7 @@
 import type { MessageKey } from '@/i18n'
+import type { StoreOutdatedRefusal } from '@/types/api'
 
-export type Refusal = { message: MessageKey; details: string }
+export type Refusal = { message: MessageKey; app?: string; details: string }
 
 const WHY: Readonly<Record<string, MessageKey>> = {
   plugin: 'store.refused.package',
@@ -11,9 +12,13 @@ const WHY: Readonly<Record<string, MessageKey>> = {
   revision: 'store.refused.changed',
 }
 
+const NEEDS_UPDATE: keyof StoreOutdatedRefusal = 'needsUpdate'
+
 export function refusalOf(errors: Readonly<Record<string, string>>): Refusal | null {
-  const found = Object.entries(errors)
-  if (found.length === 0) return null
-  const [first] = found
-  return { message: WHY[first?.[0] ?? ''] ?? 'store.refused.unknown', details: found.map(([field, reason]) => `${field}: ${reason}`).join('\n') }
+  const found = Object.entries(errors).filter(([field]) => field !== NEEDS_UPDATE)
+  const app = errors[NEEDS_UPDATE]
+  if (found.length === 0 && app === undefined) return null
+  const details = found.map(([field, reason]) => `${field}: ${reason}`).join('\n')
+  if (app !== undefined) return { message: 'store.refused.outdated', app, details }
+  return { message: WHY[found[0]?.[0] ?? ''] ?? 'store.refused.unknown', details }
 }

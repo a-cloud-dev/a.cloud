@@ -1,19 +1,22 @@
 package acloud:platform@1.0.0;
 
 interface live {
-    use types.{error, subject};
+    use types.{blob, error, subject};
 
     changed: func(about: subject) -> result<_, error>;
+    /// The same for many things at once; open pages load again one time.
+    changed-all: func(about: list<subject>) -> result<_, error>;
 
     record document {
         version: u64,
         snapshot: option<string>,
         snapshot-version: u64,
         snapshot-by: option<string>,
+        large: option<blob>,
     }
 
     read: func(about: subject) -> result<document, error>;
-    seed: func(about: subject, snapshot: string) -> result<bool, error>;
+    seed: func(about: subject, blob: string) -> result<bool, error>;
     revert: func(about: subject) -> result<bool, error>;
 
     record right {

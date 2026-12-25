@@ -82,6 +82,8 @@ async fn prepare(runtime: &Runtime, front: &[u8], back: &[u8]) {
             export: interface("back"),
         }],
         unbound: Vec::new(),
+        optional: Vec::new(),
+        kept: Vec::new(),
     };
     runtime.prepare(spec).await.unwrap();
 }
