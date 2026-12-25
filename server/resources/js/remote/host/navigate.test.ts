@@ -1,0 +1,43 @@
+import { expect, test, vi } from 'vitest'
+import { navigate } from './navigate.ts'
+
+type Visit = { onError: (errors: Record<string, string>) => void; onNetworkError: () => void; onHttpException: (response: { status: number }) => void; onFinish: () => void }
+
+const server = vi.hoisted(() => ({ answer: (_: Visit): void => undefined }))
+
+vi.mock('@inertiajs/react', () => ({
+  router: {
+    visit: (_: string, visit: Visit) => {
+      server.answer(visit)
+      visit.onFinish()
+    },
+  },
+}))
+
+const change = { t: 'visit', i: 1, id: 1, method: 'post', path: '/notes', data: { text: 'Pier 4' } } as const
+
+const answeredBy = (answer: (visit: Visit) => void) => void (server.answer = answer)
+
+test('a change that was taken has no errors', async () => {
+  answeredBy(() => undefined)
+
+  expect(await navigate('/apps/notes/notes', change)).toEqual({})
+})
+
+test('a change that was refused has the words of the app', async () => {
+  answeredBy(({ onError }) => onError({ text: 'Too long' }))
+
+  expect(await navigate('/apps/notes/notes', change)).toEqual({ text: 'Too long' })
+})
+
+test('a change that never reached the server is told to the app as failed', async () => {
+  answeredBy(({ onNetworkError }) => onNetworkError())
+
+  expect(await navigate('/apps/notes/notes', change)).toEqual({ visit: 'failed 0' })
+})
+
+test.each([403, 500, 503])('an answer of %i is told to the app as failed', async (status) => {
+  answeredBy(({ onHttpException }) => onHttpException({ status }))
+
+  expect(await navigate('/apps/notes/notes', change)).toEqual({ visit: `failed ${status}` })
+})

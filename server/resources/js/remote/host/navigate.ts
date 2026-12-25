@@ -19,6 +19,12 @@ export const navigate = (url: string, { method, data, only, files, background }:
       onError: (failures) => {
         errors = failures
       },
+      onNetworkError: () => {
+        errors = { visit: 'failed 0' }
+      },
+      onHttpException: ({ status }) => {
+        errors = { visit: `failed ${status}` }
+      },
       onFinish: () => resolve(errors),
     }))
   })
