@@ -158,7 +158,7 @@ area = "viewer"
 title = "Preview images and open files in the viewer"
 status = "done"
 endpoints = ["GET /files/{id}/thumbnail"]
-tests = ["server/tests/files.rs::thumbnails_are_webp_cached_and_revalidated"]
+tests = ["server/resources/js/pageComponents.dom.test.tsx::a file opened at the moment an answer arrives stays open", "server/tests/files.rs::thumbnails_are_webp_cached_and_revalidated"]
 [feature.ui]
 route = "/files"
 control = "Thumbnails and the viewer dialog"
