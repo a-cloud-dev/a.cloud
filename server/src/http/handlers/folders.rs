@@ -1,9 +1,12 @@
 use acloud_core::Cloud;
-use laravel::inertia::{self, Page, props};
+use laravel::inertia::{self, Page};
 use laravel::prelude::*;
+
+use serde_json::{Value, json};
 
 use crate::http::Result;
 use crate::support::listing::Listing;
+use crate::support::props::lazy_page;
 use crate::support::{Account, folder_view};
 
 #[laravel::input]
@@ -42,7 +45,6 @@ async fn folder_page(
     listing: Listing,
 ) -> Result<Page> {
     listing.page().validate()?;
-    let head = folder_view::folder_head(cloud, user_id, folder_id).await?;
     let source = cloud.clone();
     let entries = inertia::scroll_with(async move || {
         folder_view::entry_scroll(&source, user_id, folder_id, &listing.page()).await
@@ -50,8 +52,18 @@ async fn folder_page(
 
     Ok(inertia::render(
         "files/Folder",
-        props! { folder => head.folder, crumbs => head.crumbs, entries => entries },
+        lazy_page(
+            &["folder", "crumbs"],
+            folder_data(cloud.clone(), user_id, folder_id),
+        )
+        .with("entries", entries),
     ))
+}
+
+async fn folder_data(cloud: Cloud, user_id: i64, folder_id: i64) -> Result<Value> {
+    let head = folder_view::folder_head(&cloud, user_id, folder_id).await?;
+
+    Ok(json!({ "folder": head.folder, "crumbs": head.crumbs }))
 }
 
 pub async fn store(

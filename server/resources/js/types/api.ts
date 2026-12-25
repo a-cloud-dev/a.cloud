@@ -198,7 +198,7 @@ export type DeletionPlanView = { files: number, folders: number, bytes: number, 
 
 export type EnrolledUser = { id: number, username: string, };
 
-export type EntryPage = { data: Array<FileEntry>, };
+export type EntryPage = { data: Array<FileEntry>, total: number, };
 
 export type ExposurePolicyView = { targetKind: string, targetId: string, minZoneId: string, outsideUi: string, maskMetadata: boolean, allowCrossZoneWriteOnly: boolean, };
 

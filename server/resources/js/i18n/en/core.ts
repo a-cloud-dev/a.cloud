@@ -276,4 +276,6 @@ export const enCore = {
   'shell.search.everywhere': 'Search everywhere',
   'shell.side': 'Side bar',
   'app.settingsOf': '{app} settings',
+  'common.copy': 'Copy',
+  'common.copied': 'Copied',
 } as const

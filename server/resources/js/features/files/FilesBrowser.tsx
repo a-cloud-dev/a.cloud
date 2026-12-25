@@ -37,6 +37,7 @@ import { SearchIcon } from 'lucide-react'
 export type BrowserSource = {
   view: ViewKind
   entries: readonly FileEntry[]
+  total?: number
   folder: FileEntry | null
   crumbs: readonly Crumb[]
   query: string
@@ -169,6 +170,7 @@ export function FilesBrowser({ source }: { source: BrowserSource }) {
         <InlineTasks dialog={dialog} parentId={parentId} onClose={closeDialog} />
         <BrowserSurface
           entries={entries}
+          total={source.total ?? entries.length}
           layout={layout}
           paged={parentId !== null}
           canOpen={view !== 'trash'}

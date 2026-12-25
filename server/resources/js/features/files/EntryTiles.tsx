@@ -10,6 +10,7 @@ import type { Selection } from './selection'
 
 export type LayoutProps = {
   entries: readonly FileEntry[]
+  total: number
   folders: number
   lines: readonly Line[]
   columns: number
@@ -23,7 +24,9 @@ export type LayoutProps = {
   onWidth: (width: number) => void
 }
 
-export function EntryTiles({ entries, folders, lines, columns, width, selection, label, bind, kept, scroll, handle, onWidth }: LayoutProps) {
+const UNKNOWN = -1
+
+export function EntryTiles({ entries, total, folders, lines, columns, width, selection, label, bind, kept, scroll, handle, onWidth }: LayoutProps) {
   const t = useT()
   const line = (at: number) => {
     const current = lines[at]
@@ -47,7 +50,7 @@ export function EntryTiles({ entries, folders, lines, columns, width, selection,
     )
   }
   return (
-    <div role="grid" aria-label={label} aria-multiselectable="true" aria-rowcount={lines.length} aria-colcount={columns} aria-activedescendant={selection.focus === null ? undefined : `entry-${selection.focus}`} tabIndex={0} className="min-h-full p-4 outline-none">
+    <div role="grid" aria-label={label} aria-multiselectable="true" aria-rowcount={entries.length < total ? UNKNOWN : lines.length} aria-colcount={columns} aria-activedescendant={selection.focus === null ? undefined : `entry-${selection.focus}`} tabIndex={0} className="min-h-full p-4 outline-none">
       <VirtualLines ref={handle} scroll={scroll} count={lines.length} keyOf={(at) => lines[at]?.key ?? at} estimate={(at) => lineHeight(lines[at], folders, width, true)} kept={kept} onWidth={onWidth}>
         {line}
       </VirtualLines>

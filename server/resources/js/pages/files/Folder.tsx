@@ -12,7 +12,7 @@ export default function Folder({ folder, crumbs, entries }: Props) {
   return (
     <>
       <Head title={isRoot ? t('nav.myFiles') : folder.name} />
-      <FilesBrowser key={folder.id} source={{ view: 'my', entries: entries.data, folder, crumbs, query: '' }} />
+      <FilesBrowser key={folder.id} source={{ view: 'my', entries: entries.data, total: entries.total, folder, crumbs, query: '' }} />
     </>
   )
 }

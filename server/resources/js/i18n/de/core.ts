@@ -278,4 +278,6 @@ export const deCore: Record<keyof typeof enCore, string> = {
   'shell.search.everywhere': 'Überall suchen',
   'shell.side': 'Seitenleiste',
   'app.settingsOf': 'Einstellungen: {app}',
+  'common.copy': 'Kopieren',
+  'common.copied': 'Kopiert',
 }

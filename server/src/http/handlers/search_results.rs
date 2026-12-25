@@ -43,10 +43,7 @@ async fn found_data(
     let found = if query.is_empty() {
         Vec::new()
     } else {
-        cloud
-            .files
-            .search_in(user_id, &query, LIMIT, place)
-            .await?
+        cloud.files.search_in(user_id, &query, LIMIT, place).await?
     };
     let mut entries = views::file_entries(&found);
     places::fill(&cloud, user_id, &mut entries).await;

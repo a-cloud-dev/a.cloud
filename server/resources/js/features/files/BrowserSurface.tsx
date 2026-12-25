@@ -21,6 +21,7 @@ import type { SortKey, Sorting } from './viewState'
 
 type Props = {
   entries: readonly FileEntry[]
+  total: number
   layout: 'list' | 'grid'
   paged: boolean
   canOpen: boolean
@@ -145,7 +146,7 @@ export function BrowserSurface(props: Props) {
 
   const surfaceDrop = useDropTarget({ enabled: props.canDropFiles, onFiles: (transfer) => props.onFilesDropped(transfer, null) })
   const box = marquee.box ? normalizeRect(marquee.box.from.x, marquee.box.from.y, marquee.box.to.x, marquee.box.to.y) : null
-  const layoutProps = { entries, folders, lines, columns, width, selection, bind, kept, scroll: scrollRef, handle: linesRef, onWidth: setWidth, label: props.label }
+  const layoutProps = { entries, total: props.total, folders, lines, columns, width, selection, bind, kept, scroll: scrollRef, handle: linesRef, onWidth: setWidth, label: props.label }
   const content = isGrid ? <EntryTiles {...layoutProps} /> : <EntryTable {...layoutProps} sorting={props.sorting} onSort={props.onSort} />
 
   return (

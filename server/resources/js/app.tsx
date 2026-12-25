@@ -1,17 +1,27 @@
 import '../css/app.css'
 import '@/ui/dom/csp'
-import { createInertiaApp, router } from '@inertiajs/react'
-import { loadLocale, tNow } from '@/i18n'
+import { createInertiaApp, router, type ResolvedComponent } from '@inertiajs/react'
+import { resolvePageComponent } from 'laravel-vite-plugin/inertia-helpers'
+import { loadAdministration, loadLocale, tNow } from '@/i18n'
 import { getLocale, tellServer } from '@/i18n/locale'
 import { SnackbarHost } from '@/ui/Snackbar'
 import { ConfirmHost } from '@/confirmHost'
 import { WindowHost } from '@/remote/host/WindowHost'
 import { notifyError } from '@/ui/dom/snackbar'
 import { failedVisit } from '@/http/failedVisit'
+import { isAddressUnder } from '@/ui/dom/address'
 import { keepFocus } from '@/ui/dom/keptFocus'
 import { sayPages } from '@/ui/dom/pageSaid'
 import { watchBack } from '@/ui/hooks/useBackCloses'
 import { watchLoadedPages } from '@/features/files/light'
+
+const pages = import.meta.glob<{ default: ResolvedComponent }>(['./pages/**/*.tsx', '!./pages/**/*.test.tsx'])
+
+async function resolvePage(name: string) {
+  const administers = name.startsWith('admin/') || isAddressUnder('/admin')
+  const [page] = await Promise.all([resolvePageComponent(`./pages/${name}.tsx`, pages), administers ? loadAdministration() : undefined])
+  return page.default
+}
 
 let current = ''
 let documentHasMedia = false
@@ -48,6 +58,7 @@ sayPages()
 void loadLocale(getLocale()).then(() =>
   createInertiaApp({
     progress: false,
+    resolve: resolvePage,
     withApp: (app, { page }) => {
       documentHasMedia = page.props.needsMedia === true
       return (

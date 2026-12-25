@@ -41,6 +41,9 @@ impl inertia::Middleware for HandleInertiaRequests {
         let me = me_prop(&cloud, account);
 
         let mut shared = props! { product, aiEnabled => ai_enabled, access => access, passwordMinLength => password_min_length, me => me };
+        if request.header("x-inertia").is_none() {
+            shared = shared.with("language", language);
+        }
         let person = Person {
             cloud,
             id: signed_in,

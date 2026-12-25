@@ -23,11 +23,12 @@ beforeEach(() => {
 
 afterEach(() => act(() => root.unmount()))
 
-function Files({ layout }: { layout: 'list' | 'grid' }) {
+function Files({ layout, total }: { layout: 'list' | 'grid'; total: number }) {
   const [selection, move] = useReducer(reduceSelection, selectOnly(1))
   return (
     <BrowserSurface
       entries={entries}
+      total={total}
       layout={layout}
       paged={false}
       canOpen
@@ -51,7 +52,7 @@ function Files({ layout }: { layout: 'list' | 'grid' }) {
   )
 }
 
-const show = (layout: 'list' | 'grid') => act(async () => root.render(<Files layout={layout} />))
+const show = (layout: 'list' | 'grid', total = entries.length) => act(async () => root.render(<Files layout={layout} total={total} />))
 
 test('a switch to the grid leaves the page where it is', async () => {
   await show('list')
@@ -71,4 +72,12 @@ test('an arrow key brings the next tile into view', async () => {
 
   expect(document.getElementById('entry-2')).not.toBeNull()
   expect(scrolled.mock.contexts).toContain(host.querySelector('[scroll-region]'))
+})
+
+test('the list says how long it is although it holds only its first page', async () => {
+  const said = () => host.querySelector('[role="grid"]')?.getAttribute('aria-rowcount')
+  await show('list', 1200)
+  expect(said()).toBe('1201')
+  await show('grid', 1200)
+  expect(said()).toBe('-1')
 })

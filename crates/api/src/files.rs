@@ -81,6 +81,8 @@ pub struct FolderView {
 #[serde(rename_all = "camelCase")]
 pub struct EntryPage {
     pub data: Vec<FileEntry>,
+    #[ts(type = "number")]
+    pub total: i64,
 }
 
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize, TS)]

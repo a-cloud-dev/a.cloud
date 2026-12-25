@@ -104,21 +104,32 @@ pub(crate) async fn index(
     runtime: Inject<ComponentRuntime>,
     cloud: Inject<Cloud>,
 ) -> Result<Page> {
-    Ok(inertia::render(
-        "account/Agents",
-        lazy_page(
-            &["tokens", "calls", "folders", "apps", "endpoint"],
-            agent_data(
-                Cloud::clone(&cloud),
-                ComponentRuntime::clone(&runtime),
-                caller(&account, &zone),
-                account.user.id,
-            ),
+    let user = account.user.id;
+    let endpoint = format!("{}/mcp", laravel::config().app.url.trim_end_matches('/'));
+    let (for_calls, for_folders) = (Cloud::clone(&cloud), Cloud::clone(&cloud));
+    let props = lazy_page(
+        &["tokens", "apps"],
+        token_data(
+            Cloud::clone(&cloud),
+            ComponentRuntime::clone(&runtime),
+            caller(&account, &zone),
+            user,
         ),
-    ))
+    )
+    .with("endpoint", endpoint)
+    .with(
+        "calls",
+        inertia::lazy(async move || calls(&for_calls, user).await),
+    )
+    .with(
+        "folders",
+        inertia::lazy(async move || folders(&for_folders, user).await),
+    );
+
+    Ok(inertia::render("account/Agents", props))
 }
 
-async fn agent_data(
+async fn token_data(
     cloud: Cloud,
     runtime: ComponentRuntime,
     caller: acloud_runtime::Caller,
@@ -132,30 +143,26 @@ async fn agent_data(
         .iter()
         .map(|token| token_view(token, &apps))
         .collect();
-    let calls: Vec<AgentCallView> = cloud
-        .agents
-        .calls(user, CALLS_SHOWN)
-        .await?
-        .iter()
-        .map(call_view)
-        .collect();
+
+    Ok(json!({ "tokens": tokens, "apps": apps }))
+}
+
+async fn calls(cloud: &Cloud, user: i64) -> laravel::Result<Vec<AgentCallView>> {
+    let calls = cloud.agents.calls(user, CALLS_SHOWN).await?;
+    Ok(calls.iter().map(call_view).collect())
+}
+
+async fn folders(cloud: &Cloud, user: i64) -> laravel::Result<Vec<AgentFolderOption>> {
     let root = cloud.files.root(user).await?;
-    let folders: Vec<AgentFolderOption> = cloud
-        .files
-        .children(user, root.node.id)
-        .await?
+    let children = cloud.files.children(user, root.node.id).await?;
+    Ok(children
         .into_iter()
         .filter(|entry| entry.node.is_dir)
         .map(|entry| AgentFolderOption {
             id: entry.node.id,
             name: entry.name,
         })
-        .collect();
-    let endpoint = format!("{}/mcp", laravel::config().app.url.trim_end_matches('/'));
-
-    Ok(
-        json!({ "tokens": tokens, "calls": calls, "folders": folders, "apps": apps, "endpoint": endpoint }),
-    )
+        .collect())
 }
 
 pub(crate) async fn store(
