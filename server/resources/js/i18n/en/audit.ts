@@ -175,6 +175,8 @@ export const enAudit = {
   'audit.sentence.admin.network.zones': '{actor} changed the network zones',
   'audit.action.admin.network.policies': 'Changed the app exposure policies',
   'audit.sentence.admin.network.policies': '{actor} changed the app exposure policies',
+  'audit.action.admin.network.refused': 'Changed the refused networks',
+  'audit.sentence.admin.network.refused': '{actor} changed the refused networks',
   'audit.action.admin.search.backfill': 'Started indexing for search',
   'audit.sentence.admin.search.backfill': '{actor} started indexing for search',
   'audit.action.admin.team_folder.create': 'Created a team folder',

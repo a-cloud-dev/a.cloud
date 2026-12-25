@@ -140,6 +140,12 @@ pub const RULES: &[Rule] = &[
         "settings",
     ),
     rule(
+        "PUT",
+        "/admin/network/refused",
+        "admin.network.refused",
+        "settings",
+    ),
+    rule(
         "POST",
         "/admin/search/backfill",
         "admin.search.backfill",

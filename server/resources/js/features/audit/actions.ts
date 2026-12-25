@@ -63,6 +63,7 @@ export const AUDIT_ACTIONS = [
   'admin.ai.update',
   'admin.network.zones',
   'admin.network.policies',
+  'admin.network.refused',
   'admin.search.backfill',
   'admin.registry.add',
   'admin.registry.sync',
