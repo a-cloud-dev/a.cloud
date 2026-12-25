@@ -86,6 +86,7 @@ pub(crate) async fn serve(call: &Call, entry: Entry, is_head: bool) -> Result<Re
         );
         return Ok(response);
     }
+    let hash = entry.node.content()?;
     if let Some(wanted) = text(headers, IF_MATCH)
         && !matches_any(wanted, &entry.node.etag)
     {
@@ -120,9 +121,10 @@ pub(crate) async fn serve(call: &Call, entry: Entry, is_head: bool) -> Result<Re
     if let Some(checksum) = &entry.node.checksum {
         response_headers.insert(OC_CHECKSUM, value(checksum));
     }
-    let body = match (&entry.node.blob, is_head) {
-        (Some(hash), false) => open_at(call, hash, start, length).await?,
-        _ => Body::empty(),
+    let body = if is_head {
+        Body::empty()
+    } else {
+        open_at(call, hash, start, length).await?
     };
     let mut response = Response::new(body);
     *response.status_mut() = status;

@@ -200,7 +200,10 @@ async fn serve_on_the_network(app: &Application) {
 async fn ends_within_ten_seconds(app: &Application, session: &TestResponse) -> bool {
     for _ in 0..40 {
         let probe = app.get("/files").with_cookies_from(session).await;
-        if probe.header("location") == Some("/login") {
+        if probe
+            .header("location")
+            .is_some_and(|to| to.ends_with("/login"))
+        {
             return true;
         }
         tokio::time::sleep(std::time::Duration::from_millis(250)).await;

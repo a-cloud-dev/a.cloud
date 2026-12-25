@@ -11,13 +11,13 @@ use crate::http::handlers::{
     user_deletions, user_passwords, users,
 };
 use crate::http::middleware::ensure_admin;
-use crate::identity::guard::{bound_session, guests_only_visit_pages};
+use crate::identity::guard::{enrolled, guests_only_visit_pages};
 
 pub fn routes(route: &mut Router) {
     let administrators = (
         guests_only_visit_pages,
         Authenticate,
-        bound_session,
+        enrolled,
         ensure_admin,
     );
     route

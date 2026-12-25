@@ -71,3 +71,21 @@ pub async fn waiting_plugin_statements(db: &PgPool) -> Result<i64> {
     .await?;
     Ok(waiting)
 }
+
+pub async fn hold_forgotten(db: &PgPool, person: i64) -> Result<Transaction<'static, Postgres>> {
+    let mut held = db.begin().await?;
+    sqlx::query("UPDATE users SET remember_token = NULL WHERE id = $1")
+        .bind(person)
+        .execute(&mut *held)
+        .await?;
+    Ok(held)
+}
+
+pub async fn end_sign_ins(mut held: Transaction<'static, Postgres>, person: i64) -> Result<()> {
+    sqlx::query("DELETE FROM login_sessions WHERE user_id = $1")
+        .bind(person)
+        .execute(&mut *held)
+        .await?;
+    held.commit().await?;
+    Ok(())
+}

@@ -4,7 +4,7 @@ use std::time::{Duration, Instant};
 use sqlx::FromRow;
 
 use super::answer::{facets_of, groups_of};
-use super::fuse::{TITLE_WEIGHT, VECTOR_WEIGHT, WORD_WEIGHT, fuse};
+use super::fuse::{Fused, TITLE_WEIGHT, VECTOR_WEIGHT, WORD_WEIGHT, fuse};
 use super::lanes::{Candidate, Filter, kind_codes};
 use super::model::{Answer, Facets, Group, Hit, Mode, Request};
 use super::operators::{self, Parsed};
@@ -175,11 +175,7 @@ impl Search {
             name_late(&mut late, &wanted);
         }
         let vectors = vectors.and_then(Result::ok).flatten().unwrap_or_default();
-        let fused = fuse(&[
-            (TITLE_WEIGHT, &titles),
-            (WORD_WEIGHT, &words),
-            (VECTOR_WEIGHT, &vectors),
-        ]);
+        let fused = self.fused(request.user, titles, words, vectors).await?;
         let (verified, mut pool) = self.verified(request.user, &fused).await?;
         let mut hits = self
             .hits_for(
@@ -200,6 +196,30 @@ impl Search {
             late,
         };
         Ok(page(request, parsed, hits, pool, outcome, started))
+    }
+
+    async fn fused(
+        &self,
+        user: i64,
+        titles: Vec<Candidate>,
+        mut words: Vec<Candidate>,
+        mut vectors: Vec<Candidate>,
+    ) -> Result<Vec<Fused>> {
+        let is_file = |found: &Candidate| found.kind == Kind::File.code();
+        let by_content = words.iter().chain(&vectors);
+        let files: Vec<i64> = by_content
+            .filter(|found| is_file(found))
+            .map(|found| found.ref_id)
+            .collect();
+        let hidden = self.files.unreadable(user, &files).await?;
+        for lane in [&mut words, &mut vectors] {
+            lane.retain(|found| !is_file(found) || !hidden.contains(&found.ref_id));
+        }
+        Ok(fuse(&[
+            (TITLE_WEIGHT, &titles),
+            (WORD_WEIGHT, &words),
+            (VECTOR_WEIGHT, &vectors),
+        ]))
     }
 
     async fn run_lanes(

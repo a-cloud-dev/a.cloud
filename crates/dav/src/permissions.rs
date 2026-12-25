@@ -9,9 +9,7 @@ pub(crate) fn dav_permissions(entry: &Entry) -> String {
     if permissions.allows(Permissions::SHARE) {
         text.push('R');
     }
-    if permissions.allows(Permissions::READ) {
-        text.push('G');
-    }
+    text.push('G');
     if permissions.allows(Permissions::DELETE) {
         text.push('D');
     }
@@ -48,6 +46,7 @@ mod tests {
         assert_eq!(dav_permissions(&with(false, 31)), "RGDNVW");
         assert_eq!(dav_permissions(&with(false, 1)), "G");
         assert_eq!(dav_permissions(&with(true, 1)), "G");
+        assert_eq!(dav_permissions(&with(false, 0)), "G");
         let mut shared = with(true, 15);
         shared.is_mount = true;
         assert_eq!(dav_permissions(&shared), "SGDNVCK");

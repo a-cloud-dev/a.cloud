@@ -1,3 +1,5 @@
+use std::collections::HashSet;
+
 use super::Picking;
 use super::read::limits;
 use super::read::{
@@ -8,6 +10,9 @@ use super::{Crumb, Entry, Files, Permissions, PlaceFilter, Usage, mounts, sql};
 use crate::secret::unix_now;
 use crate::{Error, Result};
 
+const HELD: &str = "SELECT id, CASE WHEN owner_id = $1 THEN 31 ELSE share_bits($1, id, $3) END
+    FROM nodes WHERE id = ANY($2)";
+
 impl Files {
     pub(crate) async fn lensed(&self, user_id: i64, mut entries: Vec<Entry>) -> Result<Vec<Entry>> {
         let lens = self.iam.file_lens(user_id).await?;
@@ -15,6 +20,11 @@ impl Files {
             for entry in &mut entries {
                 entry.permissions =
                     Permissions::from_bits(lens.effective(entry.permissions.bits()));
+                if !entry.permissions.allows(Permissions::READ) {
+                    entry.node.blob = None;
+                    entry.node.checksum = None;
+                    entry.has_preview = false;
+                }
             }
         }
         Ok(entries)
@@ -50,6 +60,32 @@ impl Files {
         let conn = &mut *self.db.acquire().await?;
         let found = children_page(conn, user_id, node_id, page).await?;
         self.lensed(user_id, found).await
+    }
+
+    pub(super) async fn require_readable(&self, user_id: i64, node_id: i64) -> Result<Entry> {
+        let entry = self.find(user_id, node_id).await?;
+        entry.permissions.require(Permissions::READ)?;
+        Ok(entry)
+    }
+
+    pub(crate) async fn unreadable(&self, user_id: i64, nodes: &[i64]) -> Result<HashSet<i64>> {
+        let lens = self.iam.file_lens(user_id).await?;
+        if lens.is_plain() || nodes.is_empty() {
+            return Ok(HashSet::new());
+        }
+        let held: Vec<(i64, i32)> = sqlx::query_as(HELD)
+            .bind(user_id)
+            .bind(nodes)
+            .bind(unix_now())
+            .fetch_all(&self.db)
+            .await?;
+        Ok(held
+            .into_iter()
+            .filter(|(_, bits)| {
+                !Permissions::from_bits(lens.effective(*bits)).allows(Permissions::READ)
+            })
+            .map(|(node, _)| node)
+            .collect())
     }
 
     pub(crate) async fn readers(&self, node_id: i64, people: &[i64]) -> Result<Vec<i64>> {

@@ -307,3 +307,31 @@ async fn every_call_is_audited_revocation_stops_access_and_calls_are_limited(poo
         .unwrap();
     assert_eq!(after.status(), 401);
 }
+
+#[sqlx::test(migrations = "../core/migrations")]
+async fn an_agent_reads_nothing_its_person_may_not_read(pool: PgPool) {
+    let fixture = start(pool).await;
+    let (cloud, user) = (&fixture.cloud, fixture.user);
+    let root = cloud.files.root(user).await.unwrap().node.id;
+    let docs = cloud.files.create_dir(user, root, "docs").await.unwrap();
+    let docs = docs.node.id;
+    let file = put(cloud, user, docs, "a.txt", "secret words").await;
+    let client = connect(&fixture, &token(&fixture, READ, &[docs]).await).await;
+    let read = async || call(&client, "read_text_file", json!({"file_id": file})).await;
+    assert!(text(&read().await).contains("secret words"));
+
+    let rule = acloud_core::iam::RuleFields {
+        name: "No reading".to_owned(),
+        description: String::new(),
+        effect: acloud_core::iam::Effect::Deny,
+        actions: vec!["files.node.read".to_owned()],
+        principal: None,
+        scope: None,
+        condition: acloud_core::iam::Condition::Always,
+        enabled: true,
+    };
+    cloud.iam.create_rule(user, &rule).await.unwrap();
+    let refused = read().await;
+    assert_eq!(refused.is_error, Some(true));
+    assert!(!text(&refused).contains("secret words"));
+}
