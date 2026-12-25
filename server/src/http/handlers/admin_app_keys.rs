@@ -21,7 +21,9 @@ pub(crate) async fn listed(
         .secrets
         .into_iter()
         .map(|(name, label)| (name, label, false));
-    let signing = manifest.signing.into_iter().map(|(name, section)| {
+    let typed_signing = manifest.signing.into_iter();
+    let typed_signing = typed_signing.filter(|(_, section)| section.kind.is_none());
+    let signing = typed_signing.map(|(name, section)| {
         let said = section.why.get(language).or_else(|| section.why.get("en"));
         let label = said.cloned().unwrap_or_else(|| name.clone());
         (name, label, true)

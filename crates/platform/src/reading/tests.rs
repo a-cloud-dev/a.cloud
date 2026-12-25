@@ -49,7 +49,7 @@ const CHANGING: &[(&str, &[&str])] = &[
     ("mail-submission", &["cancel", "send"]),
     ("notifications", &["send", "withdraw"]),
     ("search", &["put", "remove"]),
-    ("secrets", &["remove", "set"]),
+    ("secrets", &["public-key", "remove", "set"]),
     ("sql", &["execute"]),
     ("webhooks", &["close", "open", "set-secret"]),
 ];

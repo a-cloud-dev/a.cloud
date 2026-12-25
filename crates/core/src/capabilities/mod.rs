@@ -1,3 +1,4 @@
+mod allowance;
 mod audit;
 mod authorization;
 mod blobs;
@@ -15,6 +16,7 @@ mod log;
 mod news;
 mod notices;
 mod outgoing;
+mod own_keys;
 mod reservations;
 mod secret_admin;
 mod secrets;
@@ -133,6 +135,7 @@ pub struct Invocation {
 
 #[derive(Clone)]
 pub struct Capabilities {
+    allowance: allowance::Allowance,
     db: PgPool,
     reservations: reservations::Reservations,
     blobs: Option<std::sync::Arc<crate::Blobs>>,
@@ -147,6 +150,7 @@ impl Capabilities {
     pub fn new(db: PgPool) -> Self {
         Self {
             db,
+            allowance: allowance::Allowance::default(),
             reservations: reservations::Reservations::default(),
             blobs: None,
             vault: None,

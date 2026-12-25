@@ -11,6 +11,8 @@ mod delegation;
 #[cfg(test)]
 mod directory;
 #[cfg(test)]
+mod dkim;
+#[cfg(test)]
 mod drive;
 #[cfg(test)]
 mod everyone;
@@ -51,6 +53,8 @@ mod outbound;
 mod outgoing;
 #[cfg(test)]
 mod outward;
+#[cfg(test)]
+mod own_keys;
 #[cfg(test)]
 mod people;
 #[cfg(test)]

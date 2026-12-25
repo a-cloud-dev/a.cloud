@@ -217,3 +217,13 @@ pub async fn mend_file_walks(db: &mut PgConnection) -> Result<()> {
         .await?;
     Ok(())
 }
+
+pub async fn kept_key<'e>(db: impl PgExecutor<'e>, plugin: &str, name: &str) -> Result<String> {
+    Ok(
+        sqlx::query_scalar("SELECT sealed FROM plugin_keys WHERE plugin_id = $1 AND name = $2")
+            .bind(plugin)
+            .bind(name)
+            .fetch_one(db)
+            .await?,
+    )
+}

@@ -31,7 +31,10 @@ pub fn manifest() -> serde_json::Value {
         "jobs": [{"name": "digest"}, {"name": "hourly", "every": "1h"}],
         "resources": resources,
         "secrets": {"key": "Key of the server"},
-        "signing": {"ticket_key": {"why": {"en": "Signs tickets"}}},
+        "signing": {"ticket_key": {"why": {"en": "Signs tickets"}},
+            "mail-a": {"kind": "rsa-sha256", "why": {"en": "Signs mail"}},
+            "mail-b": {"kind": "rsa-sha256", "why": {"en": "Signs mail"}},
+            "unasked": {"kind": "rsa-sha256", "why": {"en": "Was not allowed"}}},
         "servers": {"requests": {"why": {"en": "Sends your web requests"}, "many": true},
             "mirror": {"why": {"en": "Keeps one copy"}}},
         "config": {"instance": {

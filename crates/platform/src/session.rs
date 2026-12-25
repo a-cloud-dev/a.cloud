@@ -135,8 +135,8 @@ impl PlatformSession for Session {
                 };
                 content(name, &mut ready.transaction, held, (function, args)).await
             }
-            "secrets" if function == "sign-jwt" => {
-                secrets::sign(capabilities, invocation, args).await
+            "secrets" if secrets::signs(function) => {
+                secrets::sign(capabilities, invocation, (function, args)).await
             }
             "secrets" => secrets::call(&mut ready.transaction, function, args).await,
             name @ ("identity" | "config" | "directory" | "servers" | "webhooks") => {

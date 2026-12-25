@@ -14,8 +14,9 @@ pub use error::{PluginError, Result};
 pub use manifest::{PluginManifest, unversioned, valid_plugin_id};
 pub use manifest_sections::{
     AppSection, ConnectSection, CreatesSection, DavSection, EventSection, Hosts, JobSection,
-    LookupsSection, OpensSection, PeersSection, PortEncryption, PortSection, PrincipalProperty,
-    ProvidesSection, ServeSection, SigningSection, SubscriptionSection, ToolAccess, ToolSection,
+    LookupsSection, OpensSection, OwnKey, PeersSection, PortEncryption, PortSection,
+    PrincipalProperty, ProvidesSection, ServeSection, SigningSection, SubscriptionSection,
+    ToolAccess, ToolSection,
 };
 pub use package::{
     ComponentAdmission, PackageSignature, TOOLS_SCOPE, build_acpkg, check_tool_input,

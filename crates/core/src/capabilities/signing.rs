@@ -12,7 +12,8 @@ use crate::secret::unix_now;
 
 const DECLARED_KEY: &str = "SELECT EXISTS (SELECT 1 FROM plugin_component_grants g
         WHERE (g.scope, g.plugin_id) = (m.scope, m.plugin_id)
-          AND g.capability = 'signing' AND g.resource = $5)
+          AND g.capability = 'signing' AND g.resource = $5),
+        coalesce(m.manifest_json -> 'signing' -> $5 ? 'kind', false)
     FROM plugin_component_live_members m
     WHERE m.scope = $1 AND m.generation = $2 AND m.plugin_id = $3 AND m.digest = $4
       AND coalesce(m.manifest_json -> 'signing' ? $5, false)";
@@ -29,6 +30,17 @@ pub(super) fn undeclared(name: &str) -> CapabilityError {
     CapabilityError::Invalid(format!(
         "Declare [signing.{name}] in plugin.toml to get the token itself."
     ))
+}
+
+pub(super) fn made_here(name: &str) -> CapabilityError {
+    CapabilityError::Invalid(format!(
+        "[signing.{name}] is a key the server makes: use it with sign and public_key."
+    ))
+}
+
+pub(super) struct DeclaredKey {
+    pub(super) is_granted: bool,
+    pub(super) is_own: bool,
 }
 
 pub(super) fn long_enough(key: &str) -> CapabilityResult<()> {
@@ -76,15 +88,16 @@ impl Capabilities {
         &self,
         invocation: &Invocation,
         name: &str,
-    ) -> CapabilityResult<Option<bool>> {
-        Ok(sqlx::query_scalar(DECLARED_KEY)
+    ) -> CapabilityResult<Option<DeclaredKey>> {
+        let declared: Option<(bool, bool)> = sqlx::query_as(DECLARED_KEY)
             .bind(&invocation.scope)
             .bind(invocation.generation)
             .bind(&invocation.plugin)
             .bind(&invocation.digest)
             .bind(checked(name)?)
             .fetch_optional(&self.db)
-            .await?)
+            .await?;
+        Ok(declared.map(|(is_granted, is_own)| DeclaredKey { is_granted, is_own }))
     }
 
     async fn granted_signing_key(
@@ -92,7 +105,11 @@ impl Capabilities {
         invocation: &Invocation,
         name: &str,
     ) -> CapabilityResult<String> {
-        if self.signing_key(invocation, name).await? != Some(true) {
+        let declared = self.signing_key(invocation, name).await?;
+        if declared.as_ref().is_some_and(|key| key.is_own) {
+            return Err(made_here(name));
+        }
+        if !declared.is_some_and(|key| key.is_granted) {
             return Err(CapabilityError::Denied);
         }
         let key = self.secret_for_host(invocation, name, "").await?;

@@ -261,12 +261,12 @@ pub(super) const CAPABILITIES: [Capability; 28] = [
     declared(
         "signing",
         (
-            "Sign passes with the key \"{host}\"",
-            "It can create passes that the holder of this key accepts",
+            "Sign with the key \"{host}\"",
+            "It can create signatures that others accept as coming from you",
         ),
         (
-            "Ausweise mit dem Schlüssel „{host}“ ausstellen",
-            "Sie kann Ausweise erstellen, die der Besitzer dieses Schlüssels annimmt",
+            "Mit dem Schlüssel „{host}“ unterschreiben",
+            "Sie kann Unterschriften erstellen, die andere als deine annehmen",
         ),
     ),
     declared(
