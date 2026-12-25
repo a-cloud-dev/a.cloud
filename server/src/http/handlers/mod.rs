@@ -1,3 +1,4 @@
+pub mod about;
 pub mod account_passkeys;
 pub mod account_passwords;
 pub mod account_profile;

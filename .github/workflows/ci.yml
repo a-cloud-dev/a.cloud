@@ -74,7 +74,7 @@ jobs:
           persist-credentials: false
       - name: Start the a.cloud database with pgvector
         run: |
-          docker build --tag acloud-ci-db:local --file deploy/Dockerfile.db deploy
+          docker build --tag acloud-ci-db:local --file deploy/Dockerfile.db .
           docker run --detach --name acloud-ci-db --publish 127.0.0.1:5499:5432 \
             --env POSTGRES_USER=acloud --env POSTGRES_DB=acloud --env POSTGRES_HOST_AUTH_METHOD=trust \
             --env PG_MAX_CONNECTIONS=400 --env PG_MEMORY_MB=1024 \
