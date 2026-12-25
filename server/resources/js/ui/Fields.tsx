@@ -107,6 +107,7 @@ export function SelectField({ label, children, value, defaultValue, name, disabl
       </span>
       {name ? <input type="hidden" name={name} value={current} /> : null}
       <Menu
+        label={label}
         restoreFocus={false}
         trigger={
           <button type="button" disabled={disabled} aria-labelledby={`${labelId} ${valueId}`} className={cn(inputClass, 'cursor-pointer items-center justify-between gap-2 text-left hover:bg-sidebar')}>
