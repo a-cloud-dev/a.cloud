@@ -1,5 +1,5 @@
 import { useRef, type ReactNode, type Ref } from 'react'
-import { useAppPassed } from './hooks/appBar'
+import { useBarPart } from './appBar'
 import { usePassed } from './hooks/usePassed'
 import { cn } from './shadcn/utils'
 
@@ -9,7 +9,7 @@ const TABS_BELOW = '[&>[data-slot=tabs]]:order-last [&>[data-slot=tabs]]:w-full'
 
 export function PageHead({ title, leading, actions, children }: Props) {
   const ref = useRef<HTMLHeadingElement>(null)
-  useAppPassed(usePassed(ref) ? title : null)
+  useBarPart('passed', usePassed(ref) ? title : null)
   return (
     <header data-slot="page-head" className={cn('flex min-h-control flex-wrap items-center gap-x-3 gap-y-2 pb-4', TABS_BELOW)}>
       {leading}

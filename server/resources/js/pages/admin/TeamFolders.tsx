@@ -1,5 +1,4 @@
 import { Head } from '@inertiajs/react'
-import type { ReactNode } from 'react'
 import type { GroupView, StorageSummaryView, TeamFolderView } from '@/types/api'
 import SuiteLayout from '@/layouts/SuiteLayout'
 import { TeamFoldersView } from '@/features/admin'
@@ -15,4 +14,4 @@ export default function TeamFolders({ folders, groups, summary }: { folders: Tea
   )
 }
 
-TeamFolders.layout = (page: ReactNode) => <SuiteLayout>{page}</SuiteLayout>
+TeamFolders.layout = SuiteLayout

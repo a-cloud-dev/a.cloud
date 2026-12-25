@@ -25,8 +25,6 @@
 "POST /ai/confirm" = { input = "AiConfirmRequest", returns = "AiConfirmResponse (approve or cancel a pending write/external AI action)", access = "session" }
 "POST /ai/block/action" = { input = "AiBlockActionRequest", returns = "AiBlockActionResponse (execute an inline block action or export an AI visual block to Drive)", access = "session" }
 "GET /admin/ai" = { page = "admin/Ai", props = "settings: AiSettingsView", access = "admin" }
-"PUT /admin/ai" = { returns = "AiSettingsView (updated AI provider, model, key and governance settings)", access = "admin" }
-"POST /admin/ai/test" = { returns = "AiTestResult (connectivity check and discovered models for the configured provider)", access = "admin" }
 "GET /admin/network" = { page = "admin/Network", props = "network: NetworkAdminView", access = "admin" }
 "PUT /admin/network/zones" = { input = "UpdateZonesRequest", returns = "NetworkAdminView (updated network zones, CIDRs and proxy header mapping)", access = "admin" }
 "PUT /admin/network/policies" = { input = "UpdatePoliciesRequest", returns = "NetworkAdminView (updated app and plugin zone exposure policies)", access = "admin" }
@@ -114,6 +112,14 @@ instance = "InstanceInfo"
 "DELETE /account/avatar" = { access = "session" }
 "PUT /admin/settings" = { input = "UpdateInstanceSettings", access = "admin" }
 "DELETE /admin/settings/logo" = { access = "admin" }
+"PUT /admin/ai" = { input = "{enabled, provider, endpoint, model, apiKey, clearApiKey, confirmation, disabledApps, allowExternalMcp}; apiKey null keeps the stored one", access = "admin" }
+"POST /admin/ai/test" = { returns = "redirect back with flash.aiTest: AiTestResult", access = "admin" }
+"PUT /admin/sending" = { input = "SaveOutgoingServerRequest; password null keeps the stored one, an empty username means the server asks for no login", access = "admin" }
+"DELETE /admin/sending" = { returns = "redirect back; nothing is sent any more", access = "admin" }
+"POST /admin/sending/test" = { input = "TestOutgoingServerRequest", returns = "redirect back with flash.sendingTest: OutgoingTestView", access = "admin" }
+"POST /admin/iam/rules" = { input = "IamRuleRequest", access = "admin" }
+"PUT /admin/iam/rules/{id}" = { input = "IamRuleRequest; built-in rules only change enabled", access = "admin" }
+"DELETE /admin/iam/rules/{id}" = { access = "admin" }
 "PUT /account/theme" = { input = "ThemeRequest", access = "session" }
 "POST /notifications/read" = { input = "ReadNotificationsRequest", output = "204; id = account-N, project-N or suite-N for one notification, app for all of one app, neither for everything; only the signed-in person's own", access = "session" }
 "PUT /account/password" = { input = "ChangePasswordRequest", access = "session" }
@@ -200,8 +206,8 @@ instance = "InstanceInfo"
 "GET /plugin-surface/{plugin}/{digest}/{surface}" = { returns = "the sandboxed document a surface of a plugin draws in, with the policy that ties it to the assets of one version, also of an edition an update replaced a short while ago", access = "session", caller = "the frame of a Surface element" }
 "GET /plugin-surface/{plugin}/{digest}/files/{*path}" = { returns = "one file from the assets folder for the shell itself, such as the icon of a file bar", access = "session", caller = "the file bar of the page of an installed app" }
 "GET /plugin-assets/{plugin}/{digest}/{variant}/{*path}" = { returns = "one file from the assets folder of the active version, immutable; of an edition replaced a short while ago only with the pass of a person who may open the app", access = "public", caller = "the sandboxed frame of a surface, which sends no cookie" }
-"POST /admin/users/import" = { input = "ImportUsersRequest", output = "ImportUsersResult; dryRun previews every problem without creating anything", access = "admin" }
-"POST /admin/invitations" = { input = "CreateInvitationRequest", output = "CreatedInvitation; the link is shown once, only its hash is stored", access = "admin" }
+"POST /admin/users/import" = { input = "ImportUsersRequest", output = "ImportUsersResult; dryRun previews every problem without creating anything. Not a visit, because generated passwords are shown once and must not lie in the session", access = "admin" }
+"POST /admin/invitations" = { input = "CreateInvitationRequest", output = "CreatedInvitation; the link is shown once, only its hash is stored. Not a visit, because the link must not lie in the session", access = "admin" }
 "POST /login/challenge/passkey/options" = { output = "PasskeyRequestOptions", access = "guest" }
 "POST /login/passkey/options" = { input = "PasskeyLoginRequest", output = "PasskeyRequestOptions", access = "guest" }
 "POST /account/security/totp" = { output = "TotpSetup", access = "session" }
@@ -211,11 +217,8 @@ instance = "InstanceInfo"
 "POST /account/security/confirm/passkey/options" = { output = "PasskeyRequestOptions", access = "session" }
 "POST /account/security/confirm/passkey" = { input = "PasskeyAssertion", output = "204", access = "session" }
 "POST /account/security/passkeys/options" = { output = "PasskeyCreationOptions", access = "session" }
-"POST /account/agents" = { input = "CreateAgentTokenRequest", output = "CreatedAgentToken", access = "session" }
-"PUT /admin/sending" = { input = "SaveOutgoingServerRequest", output = "OutgoingServerView; password null keeps the stored one, an empty username drops the login; 422 for a missing host, a sender that is no address or a username without password", access = "admin" }
-"DELETE /admin/sending" = { output = "204; nothing is sent any more", access = "admin" }
-"POST /admin/sending/test" = { input = "TestOutgoingServerRequest", output = "OutgoingTestView; sends a test message to `to` and gives the answer of the server; 422 without a stored server", access = "admin" }
-"POST /account/apps" = { input = "CreateAppTokenRequest", output = "CreatedAppToken", access = "session" }
+"POST /account/agents" = { input = "CreateAgentTokenRequest", output = "CreatedAgentToken; not a visit, because the secret is shown once and must not lie in the session", access = "session" }
+"POST /account/apps" = { input = "CreateAppTokenRequest", output = "CreatedAppToken; not a visit, because the secret is shown once and must not lie in the session", access = "session" }
 "POST /files/select" = { output = "SelectedIds; ?folderId&kind&people&modified", access = "session" }
 "GET /files/archive" = { output = "application/zip; ?ids=1,2,3 (files and folders, at most 5000 entries and 2 GiB)", access = "session" }
 "GET /search" = { output = "SearchAnswer; ?q=&mode=instant|full&kinds=file,person,plugin&limit=&cursor=&from=&to=&in=&longer=true; late names what was not searched in time, so an answer with late is incomplete; longer=true gives every part 5 s instead of 200 or 400 ms; without mode the start page parts (files, people, events, pages) are filled as before and a part that is slow or fails is empty and named in late; always groups of the instant mode: titles only, at most 3 per type, typos tolerated, operators von: typ: in: vor: nach: am: and date words in German and English parsed into parsed; a browser navigation (Accept: text/html first) is redirected to /search/results with the same query", access = "session", caller = "header search box, start page" }
@@ -236,9 +239,6 @@ instance = "InstanceInfo"
 "POST /files/{id}/shares" = { input = "CreateShareRequest", output = "ShareView", access = "session" }
 "PUT /shares/{id}" = { input = "UpdateShareRequest", output = "ShareView", access = "session" }
 "DELETE /shares/{id}" = { output = "204", access = "session" }
-"POST /admin/iam/rules" = { input = "IamRuleRequest", output = "IamRuleView", access = "admin" }
-"PUT /admin/iam/rules/{id}" = { input = "IamRuleRequest", output = "IamRuleView; built-in rules only change enabled", access = "admin" }
-"DELETE /admin/iam/rules/{id}" = { access = "admin" }
 "PUT /admin/iam/plugin-resources/{id}/manager" = { input = "IamPrincipalView", access = "admin", caller = "an administrator's API client; no page offers this yet" }
 "POST /admin/iam/check" = { input = "IamAccessCheckRequest", output = "IamAccessCheckView; the same decision the app takes, with every step", access = "admin" }
 "POST /admin/iam/who-can" = { input = "IamWhoCanRequest", output = "IamWhoCanEntry[]; everyone the action is allowed for, at most 1000 accounts", access = "admin" }

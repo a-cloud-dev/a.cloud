@@ -1,6 +1,5 @@
-import { useImperativeHandle, useRef, type ReactNode, type Ref, type RefObject } from 'react'
+import { useImperativeHandle, useLayoutEffect, useRef, useState, type ReactNode, type Ref, type RefObject } from 'react'
 import { defaultRangeExtractor, useVirtualizer } from '@tanstack/react-virtual'
-import { useListPlace } from './hooks/useListPlace'
 
 export type LinesHandle = {
   reveal: (line: number) => void
@@ -20,6 +19,23 @@ type Props = {
 
 const FIRST_VIEW = { width: 800, height: 600 }
 const OVERSCAN = 6
+
+function useListPlace(list: RefObject<HTMLElement | null>, onWidth: (width: number) => void): number {
+  const [top, setTop] = useState(0)
+  useLayoutEffect(() => {
+    const element = list.current
+    if (!element) return
+    const measure = () => {
+      setTop(element.offsetTop)
+      onWidth(element.clientWidth)
+    }
+    measure()
+    const observer = new ResizeObserver(measure)
+    observer.observe(element)
+    return () => observer.disconnect()
+  }, [list, onWidth])
+  return top
+}
 
 export function VirtualLines({ ref, scroll, count, keyOf, estimate, kept, onWidth, children }: Props) {
   'use no memo'

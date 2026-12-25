@@ -3,7 +3,7 @@ import { router, usePage } from '@inertiajs/react'
 import type { Crumb, FileEntry } from '@/types/api'
 import { urls } from '@/http/url'
 import { useT } from '@/i18n'
-import { useLocale } from '@/i18n/locale'
+import { useStoredLocale } from '@/i18n/locale'
 import { PageTitle } from '@/ui/PageHead'
 import { Button } from '@/ui/Button'
 import { Empty } from '@/ui/Empty'
@@ -48,7 +48,7 @@ const DetailsPanel = lazy(() => import('./DetailsPanel').then((module) => ({ def
 
 export function FilesBrowser({ source }: { source: BrowserSource }) {
   const t = useT()
-  const locale = useLocale()
+  const locale = useStoredLocale()
   const page = usePage()
   const { view, folder, crumbs } = source
   const parentId = folder?.id ?? null

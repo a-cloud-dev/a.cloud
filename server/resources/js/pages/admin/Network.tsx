@@ -1,5 +1,4 @@
 import { Head } from '@inertiajs/react'
-import type { ReactNode } from 'react'
 import type { NetworkAdminView } from '@/types/api'
 import SuiteLayout from '@/layouts/SuiteLayout'
 import { NetworkView } from '@/features/admin'
@@ -15,4 +14,4 @@ export default function Network({ network }: { network: NetworkAdminView }) {
   )
 }
 
-Network.layout = (page: ReactNode) => <SuiteLayout>{page}</SuiteLayout>
+Network.layout = SuiteLayout

@@ -1,5 +1,4 @@
 import { useState } from 'react'
-import type { PropsOf } from '@a-cloud/ui/contract'
 import { useT } from '@/i18n'
 import { failureText } from '@/i18n/serverErrors'
 import { httpApi } from '@/http/client'
@@ -7,12 +6,10 @@ import { Button } from '@/ui/Button'
 import { Dialog } from '@/ui/Dialog'
 import { FileNodePicker, type PickableFile } from '@/ui/FileNodePicker'
 import { Checkbox } from '@/ui/Fields'
-import { notify } from '@/ui/hooks/snackbar'
-import type { Session } from './session.ts'
+import { notify } from '@/ui/dom/snackbar'
+import type { PartProps } from './part.ts'
 
-type Props = { session: Session; id: number; from: string; props: PropsOf<'FilePicker'>; events: readonly string[] }
-
-export function RemoteFilePicker({ session, id, from, props, events }: Props) {
+export function RemoteFilePicker({ session, node: { id, props, events } }: PartProps<'FilePicker'>) {
   const t = useT()
   const kind = props.kind ?? 'file'
   const accept = (props.accept ?? []).join(',')
@@ -56,7 +53,7 @@ export function RemoteFilePicker({ session, id, from, props, events }: Props) {
   return (
     <FileNodePicker
       title={props.label}
-      description={from}
+      description={t('plugin.from', { name: session.plugin.name })}
       placeholder={t(kind === 'folder' ? 'plugin.file.searchFolders' : 'plugin.file.search')}
       emptyText={t(kind === 'folder' ? 'plugin.file.noFolders' : 'plugin.file.none')}
       nothingYet={t(kind === 'folder' ? 'plugin.file.noFoldersYet' : 'plugin.file.noneYet')}

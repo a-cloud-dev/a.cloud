@@ -46,7 +46,7 @@ export function Overlays() {
       </Cell>
       <Cell title="Suggestion list">
         <Button variant="outlined" onClick={(event) => setSuggestAt(suggestAt ? null : event.currentTarget.getBoundingClientRect())}>{de ? 'Vorschläge zeigen' : 'Show suggestions'}</Button>
-        <SuggestMenu open={suggestAt !== null} rect={suggestAt} label="Suggestions" active={1} emptyText="Nothing found" onPick={() => setSuggestAt(null)} items={[
+        <SuggestMenu open={suggestAt !== null} rect={suggestAt} label="Suggestions" active={1} emptyText="Nothing found" onPick={() => setSuggestAt(null)} onClose={() => setSuggestAt(null)} items={[
           { id: 'h1', label: de ? 'Überschrift 1' : 'Heading 1', description: de ? 'Große Überschrift' : 'Large heading', icon: FileTextIcon, group: 'Text' },
           { id: 'tb', label: de ? 'Tabelle' : 'Table', description: de ? 'Zeilen und Spalten' : 'Rows and columns', icon: SheetIcon, group: 'Text' },
           { id: 'cd', label: 'Code', icon: CodeIcon, group: de ? 'Blöcke' : 'Blocks' },

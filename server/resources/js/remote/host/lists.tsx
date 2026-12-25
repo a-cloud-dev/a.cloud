@@ -1,8 +1,8 @@
 import { useRef, type ReactNode } from 'react'
-import { useEvenEnds } from '@/ui/hooks/useEvenLeads'
+import { useEvenEnds } from '@/ui/useEvenLeads'
 import { useIsPhone } from '@/ui/hooks/useMediaQuery'
 import * as v from 'valibot'
-import { contract, type PropsOf } from '@a-cloud/ui/contract'
+import { contract } from '@a-cloud/ui/contract'
 import { useT } from '@/i18n'
 import { DragList } from '@/ui/DragList'
 import { Empty } from '@/ui/Empty'
@@ -10,9 +10,10 @@ import { List } from '@/ui/List'
 import { movedRows, type ListMove } from '@/ui/listMove'
 import { useDraft } from './draft.ts'
 import { useMoves } from './useMoves.ts'
+import { sends, type PartProps } from './part.ts'
 import type { Session } from './session.ts'
 
-type Props = { session: Session; id: number; props: PropsOf<'List'>; events: readonly string[]; rows: readonly (number | string)[]; draw: (row: number | string) => ReactNode }
+type Props = PartProps<'List'> & { draw: (row: number | string) => ReactNode }
 
 function nodeOf(session: Session, row: number | string) {
   return typeof row === 'string' ? undefined : session.node(row)
@@ -37,7 +38,8 @@ function shownRows(session: Session, group: string, listKey: string, rows: reado
   return movedRows(rows, listKey, moves, (row) => itemOf(session, row), (item) => all.get(item))
 }
 
-export function RemoteList({ session, id, props, events, rows, draw }: Props) {
+export function RemoteList({ session, node, draw }: Props) {
+  const { id, props, events, children: rows } = node
   const t = useT()
   const phone = useIsPhone()
   const listens = (name: string) => events.includes(name)
@@ -66,17 +68,10 @@ export function RemoteList({ session, id, props, events, rows, draw }: Props) {
       listKey={listKey}
       label={props.label ?? ''}
       items={items}
-      labels={{
-        select: (title) => t('plugin.table.select', { name: title }),
-        more: (title) => t('plugin.list.more', { title }),
-        up: t('plugin.list.up'),
-        down: t('plugin.list.down'),
-        moveTo: (list) => t('plugin.list.moveTo', { list }),
-        add: props.add ?? t('plugin.list.add'),
-      }}
+      add={props.add}
       selection={props.selectable ? { selected, onChange: select } : undefined}
       onMove={listens('move') ? move : undefined}
-      onAdd={listens('add') ? (title) => void session.emit(id, 'add', title) : undefined}
+      onAdd={sends(session, node)('add', (title: string) => title)}
     >
       <List plain label={props.label}>
         {held.length === 0 ? <li className="flex min-h-row items-center px-3 text-sm text-muted-foreground">{props.empty ?? t('plugin.list.empty')}</li> : held}

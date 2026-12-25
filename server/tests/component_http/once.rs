@@ -80,7 +80,11 @@ async fn an_app_switched_off_leaves_the_list_on_the_next_visit() {
     let (world, _shelf) = installed().await;
     let (client, _) = first_visit(&world, &world.member).await;
     let (status, body) = world
-        .admin_send("PUT", "/admin/apps/gallery/enabled", json!({ "enabled": false }))
+        .admin_send(
+            "PUT",
+            "/admin/apps/gallery/enabled",
+            json!({ "enabled": false }),
+        )
         .await;
     assert_eq!(status, 302, "{body}");
 
@@ -103,7 +107,9 @@ async fn a_right_taken_away_shows_on_the_next_visit() {
         "targetKind": "app", "targetId": "gallery", "minZoneId": "admin", "outsideUi": "hide",
         "maskMetadata": true, "allowCrossZoneWriteOnly": false
     }] });
-    let (status, body) = world.admin_send("PUT", "/admin/network/policies", policies).await;
+    let (status, body) = world
+        .admin_send("PUT", "/admin/network/policies", policies)
+        .await;
     assert_eq!(status, 200, "{body}");
 
     let again = next_visit(&world, &world.member, &client).await;

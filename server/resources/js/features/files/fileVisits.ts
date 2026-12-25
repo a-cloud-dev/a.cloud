@@ -3,7 +3,7 @@ import type { Errors, RequestPayload } from '@inertiajs/core'
 import type { FileEntry, FilesAction, FilesActionRequest } from '@/types/api'
 import { currentTranslator, tNow, tNowPlural } from '@/i18n'
 import { serverError } from '@/i18n/serverErrors'
-import { notify, notifyError } from '@/ui/hooks/snackbar'
+import { notify, notifyError } from '@/ui/dom/snackbar'
 import { isPastFirstPage } from './loadedPages'
 import { idSet, patchEntries, type EntryUpdate } from './propsPatch'
 

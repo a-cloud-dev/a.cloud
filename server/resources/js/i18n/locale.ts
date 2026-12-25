@@ -19,7 +19,7 @@ export function setLocale(next: Locale): void {
   setDocumentLanguage(next)
 }
 
-export function useLocale(): Locale {
+export function useStoredLocale(): Locale {
   const stored = useStoredValue(STORAGE_KEY, '')
   return detectLocale(stored || null, browserLanguage())
 }

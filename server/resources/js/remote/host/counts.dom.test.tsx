@@ -1,7 +1,7 @@
 import { act } from 'react'
 import { afterEach, describe, expect, test } from 'vitest'
 import type { WireNode } from '@a-cloud/ui/protocol'
-import { NAV_SLOT, slotTarget } from '@/ui/hooks/slot'
+import { NAV_SLOT, slotTarget } from '@/ui/slot'
 import { cleanup, draw } from './testing.dom.tsx'
 
 afterEach(() => {

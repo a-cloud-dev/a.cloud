@@ -1,5 +1,5 @@
 import { useForm, usePage } from '@inertiajs/react'
-import { notify } from '@/ui/hooks/snackbar'
+import { notify } from '@/ui/dom/snackbar'
 import { tNow, useT } from '@/i18n'
 import { serverError } from '@/i18n/serverErrors'
 import { Button } from '@/ui/Button'

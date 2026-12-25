@@ -1,9 +1,9 @@
 import { useT } from '@/i18n'
 import { Frame } from '@/ui/Box'
 import { Button } from '@/ui/Button'
-import { copyText } from '@/ui/hooks/clipboard'
-import { printPage, saveText } from '@/ui/hooks/saveText'
-import { notify } from '@/ui/hooks/snackbar'
+import { copyText } from '@/ui/dom/clipboard'
+import { printPage, saveText } from '@/ui/dom/saveText'
+import { notify } from '@/ui/dom/snackbar'
 import { CopyIcon, DownloadIcon } from 'lucide-react'
 
 export function RecoveryCodes({ codes }: { codes: string[] }) {

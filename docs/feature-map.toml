@@ -257,7 +257,7 @@ area = "admin"
 title = "Manage users"
 status = "done"
 endpoints = ["GET /admin/users", "POST /admin/users", "PUT /admin/users/{id}", "PUT /admin/users/{id}/password", "DELETE /admin/users/{id}"]
-tests = ["server/tests/accounts.rs::administrators_create_users_and_duplicates_name_the_field", "server/tests/accounts.rs::administration_needs_an_administrator"]
+tests = ["server/tests/accounts.rs::administrators_create_users_and_duplicates_name_the_field", "server/resources/js/features/admin/dialogs.dom.test.tsx::a new user is sent with trimmed names, no email as none and the quota in bytes", "server/resources/js/features/admin/dialogs.dom.test.tsx::a refused name stands at its field and the dialog stays with what was typed", "server/resources/js/ui/FormDialog.dom.test.tsx::an error without a field of its own is said above the buttons", "server/tests/accounts.rs::administration_needs_an_administrator"]
 [feature.ui]
 route = "/admin/users"
 control = "User list, Create user, Edit, Reset password, Delete"
@@ -499,7 +499,7 @@ area = "admin"
 title = "Manage team folders owned by the organisation, with group roles and quota"
 status = "done"
 endpoints = ["GET /admin/team-folders", "POST /admin/team-folders", "PUT /admin/team-folders/{id}", "DELETE /admin/team-folders/{id}", "POST /admin/team-folders/{id}/restore", "DELETE /admin/team-folders/{id}/purge", "PUT /admin/team-folders/{id}/groups", "DELETE /admin/team-folders/{id}/groups/{group}"]
-tests = ["server/tests/team_folders.rs::an_administrator_creates_a_team_folder_and_names_stay_unique", "server/tests/team_folders.rs::group_roles_decide_who_gets_the_folder", "server/tests/team_folders.rs::team_folders_can_be_deleted_restored_and_purged", "server/tests/team_folders.rs::team_folders_are_for_administrators_only"]
+tests = ["server/tests/team_folders.rs::an_administrator_creates_a_team_folder_and_names_stay_unique", "server/resources/js/features/admin/dialogs.dom.test.tsx::a team folder is created with its quota in bytes, a refused name stands at its field", "server/tests/team_folders.rs::group_roles_decide_who_gets_the_folder", "server/tests/team_folders.rs::team_folders_can_be_deleted_restored_and_purged", "server/tests/team_folders.rs::team_folders_are_for_administrators_only"]
 [feature.ui]
 route = "/admin/team-folders"
 control = "Team folder cards, create form, role selects"
@@ -801,7 +801,7 @@ area = "admin"
 title = "Rules that allow or deny actions for everyone, a user or a group, with a condition"
 status = "done"
 endpoints = ["GET /admin/permissions", "POST /admin/iam/rules", "PUT /admin/iam/rules/{id}", "DELETE /admin/iam/rules/{id}"]
-tests = ["crates/core/tests/iam/files.rs::a_rule_can_remove_one_file_permission_from_a_group_even_for_the_owner", "crates/core/tests/iam/restrict.rs::a_rule_can_name_a_lower_role", "crates/core/tests/iam/escalation.rs::built_in_rules_cannot_be_deleted_or_rewritten", "crates/core/tests/iam/links.rs::external_sharing_off_and_guests_may_not_share_outside", "server/tests/iam.rs::rules_are_created_checked_explained_and_deleted_over_http", "server/resources/js/features/admin/permissions/PermissionsView.test.tsx::the permissions page explains roles, lists the rules, and answers can-do and who-can"]
+tests = ["server/resources/js/features/admin/permissions/RulesPanel.dom.test.tsx::a changed rule is sent and the dialog closes", "server/resources/js/features/admin/permissions/RulesPanel.dom.test.tsx::a refused rule stays open and shows each error, also one without a field", "crates/core/tests/iam/files.rs::a_rule_can_remove_one_file_permission_from_a_group_even_for_the_owner", "crates/core/tests/iam/restrict.rs::a_rule_can_name_a_lower_role", "crates/core/tests/iam/escalation.rs::built_in_rules_cannot_be_deleted_or_rewritten", "crates/core/tests/iam/links.rs::external_sharing_off_and_guests_may_not_share_outside", "server/tests/iam.rs::rules_are_created_checked_explained_and_deleted_over_http", "server/resources/js/features/admin/permissions/PermissionsView.test.tsx::the permissions page explains roles, lists the rules, and answers can-do and who-can"]
 [feature.ui]
 route = "/admin/permissions"
 control = "Rules list and rule editor"
@@ -869,7 +869,7 @@ title = "Command palette on Cmd/Ctrl+K: global search, jump to any app or recent
 status = "done"
 endpoints = ["GET /search"]
 tests = [
-  "server/resources/js/ui/hooks/hotkeys.test.ts::mod matches command and control, a plain key matches only without modifiers",
+  "server/resources/js/ui/hotkeys.test.ts::mod matches command and control, a plain key matches only without modifiers",
   "server/resources/js/ui/readyView.dom.test.tsx::a prepared view is drawn at once, not only after its code was asked for again",
   "server/resources/js/features/shell/Overlays.dom.test.tsx::the search is loaded once the page has nothing else to do, before anybody asks for it",
   "server/resources/e2e/keyboard.spec.ts::letters typed right after the first Ctrl+K are in the search, also on a slow line",
@@ -895,7 +895,7 @@ area = "shell"
 title = "Hotkey registry with go-to chords and a ? dialog listing every shortcut"
 status = "done"
 endpoints = []
-tests = ["server/resources/js/ui/hooks/hotkeys.test.ts::shortcuts read as symbols on a Mac and as words elsewhere", "server/resources/js/ui/hooks/hotkeys.dom.test.tsx::a waiting sequence wins over a single key with its last letter", "server/resources/js/ui/hooks/hotkeys.dom.test.tsx::a one-letter key does nothing in %s"]
+tests = ["server/resources/js/ui/hotkeys.test.ts::shortcuts read as symbols on a Mac and as words elsewhere", "server/resources/js/ui/hotkeys.dom.test.tsx::a waiting sequence wins over a single key with its last letter", "server/resources/js/ui/hotkeys.dom.test.tsx::a one-letter key does nothing in %s"]
 [feature.ui]
 route = "/home"
 control = "Press ? or choose Keyboard shortcuts in the avatar menu"
@@ -1026,7 +1026,7 @@ area = "admin"
 title = "Admin AI and MCP governance: master toggle, Ollama/Ollama Cloud/OpenAI/Anthropic/Gemini config, confirmation policy, and per-app tool restrictions"
 status = "done"
 endpoints = ["GET /admin/ai", "PUT /admin/ai", "POST /admin/ai/test"]
-tests = ["server/tests/ai.rs::ai_is_off_by_default_and_admin_can_configure_provider_and_restrictions"]
+tests = ["server/tests/ai.rs::ai_is_off_by_default_and_admin_can_configure_provider_and_restrictions", "server/resources/js/features/admin/ai/AiSettingsView.dom.test.tsx::an empty key field keeps the stored key", "server/resources/js/features/admin/ai/AiSettingsView.dom.test.tsx::removing the stored key is offered once and sent"]
 [feature.ui]
 route = "/admin/ai"
 control = "Admin AI & MCP settings page"
@@ -1048,7 +1048,7 @@ area = "shell"
 title = "Dialogs and toasts do not violate the style content security policy"
 status = "done"
 endpoints = []
-tests = ["server/resources/js/ui/hooks/csp.test.ts::exposes the page nonce to libraries that inject style elements, such as the Radix scroll lock", "server/resources/js/ui/hooks/sonnerStylesheet.test.ts::the installed sonner no longer injects an inline stylesheet"]
+tests = ["server/resources/js/ui/dom/csp.test.ts::exposes the page nonce to libraries that inject style elements, such as the Radix scroll lock", "server/resources/js/ui/hooks/sonnerStylesheet.test.ts::the installed sonner no longer injects an inline stylesheet"]
 [feature.ui]
 route = "/files"
 control = "Any dialog or toast"
@@ -1235,7 +1235,7 @@ area = "admin"
 title = "Zero-trust network zones (clearweb vs. VPN), per-app exposure policies, zone-filtered global search, ZoneGate UI lock cards, and scalable multi-container roles, S3 blobs and EventBus"
 status = "done"
 endpoints = ["GET /admin/network", "PUT /admin/network/zones", "PUT /admin/network/policies"]
-tests = ["server/tests/network_zones.rs::admin_network_page_enforces_rbac_and_exposes_topology", "server/tests/network_zones.rs::clearweb_gets_403_zone_restricted_on_drive_download_thumbnail_and_zero_search_hits", "server/tests/network_zones.rs::event_bus_pg_listen_notify_delivers_live_events", "server/resources/js/ui/ZoneGate.test.tsx::renders compact lock card when resource access is zone restricted"]
+tests = ["server/tests/network_zones.rs::admin_network_page_enforces_rbac_and_exposes_topology", "server/resources/js/features/admin/network/NetworkView.dom.test.tsx::zones are sent as numbers and lists, and the page then shows what the server stored", "server/resources/js/features/admin/network/NetworkView.dom.test.tsx::only apps that differ from open to everyone are sent as policies", "server/tests/network_zones.rs::clearweb_gets_403_zone_restricted_on_drive_download_thumbnail_and_zero_search_hits", "server/tests/network_zones.rs::event_bus_pg_listen_notify_delivers_live_events", "server/resources/js/ui/ZoneGate.test.tsx::renders compact lock card when resource access is zone restricted"]
 [feature.ui]
 route = "/admin/network"
 control = "Network & zones page: node topology chips, zone CIDR/header editor, and per-app exposure policy rules"
@@ -1549,7 +1549,7 @@ tests = [
   "server/resources/e2e-plugins/surface.spec.ts::a hostile surface reaches neither the cloud nor the network",
   "server/resources/e2e-plugins/surface.spec.ts::the page hands the keyboard over and a click in the surface leads out",
   "server/resources/e2e-plugins/surface.spec.ts::a page that is one surface fills the window at",
-  "server/resources/js/ui/hooks/frameReach.dom.test.tsx::leaves a field of the page but not the search of the shell",
+  "server/resources/js/ui/dom/frameReach.dom.test.tsx::leaves a field of the page but not the search of the shell",
   "crates/core/tests/component_activation/storage.rs::assets_leave_with_their_version_and_give_their_blobs_back",
 ]
 [feature.ui]
@@ -2155,7 +2155,7 @@ endpoints = []
 tests = [
   "server/resources/js/remote/host/elements.dom.test.tsx::that is there when the page is opened is closed unless the address asked for it",
   "server/resources/js/ui/hooks/useBackCloses.dom.test.tsx::back closes what was opened over the page and keeps the router out of it",
-  "server/resources/js/ui/hooks/useEvenLeads.dom.test.tsx::the leading marks of one list take the width of the widest, so titles start on one line",
+  "server/resources/js/ui/useEvenLeads.dom.test.tsx::the leading marks of one list take the width of the widest, so titles start on one line",
   "server/resources/js/ui/tree/TreeItem.dom.test.tsx::a name uses the whole row, the buttons take room only when the row is used, and a cut name is told in full",
   "server/resources/js/ui/fittingColumns.test.ts::give way from the end while the table has no room for them",
 ]
@@ -2383,6 +2383,22 @@ title = "The command key with enter in a text does what the page of the app says
 status = "done"
 endpoints = []
 tests = ["server/resources/js/ui/RichText/engine/pageKeys.dom.test.tsx::without a key of the page it breaks the page as before"]
+[feature.ui]
+route = "/apps/{plugin}"
+control = "RichText"
+
+[[feature]]
+id = "plugins.pages.suggestions"
+area = "plugins"
+title = "The list of commands, people and pages in a text is walked with the arrows, taken with enter or tab and closed with escape, which leaves the dialog around it open"
+status = "done"
+endpoints = []
+tests = [
+  "server/resources/js/ui/RichText/suggestions.dom.test.tsx::the arrows walk the commands around the ends and enter runs the marked one",
+  "server/resources/js/ui/RichText/suggestions.dom.test.tsx::tab takes the marked person",
+  "server/resources/js/ui/RichText/suggestions.dom.test.tsx::the command for a mention goes on to the people",
+  "server/resources/js/ui/RichText/suggestions.dom.test.tsx::escape closes the list, not the dialog around it, and the next one is for the page",
+]
 [feature.ui]
 route = "/apps/{plugin}"
 control = "RichText"
@@ -2781,7 +2797,7 @@ tests = [
   "server/resources/e2e-plugins/pagesearch.spec.ts::the bar searches in the app, and the address keeps the words",
   "server/resources/e2e-plugins/pagesearch.spec.ts::keys lead into the field, and everything else stays one step away",
   "server/resources/e2e-plugins/pagesearch.spec.ts::on a phone the search icon opens the field across the bar",
-  "server/resources/js/ui/toldText.test.ts::an answer to earlier words does not take away what was typed since",
+  "server/resources/js/remote/host/toldText.test.ts::an answer to earlier words does not take away what was typed since",
 ]
 [feature.ui]
 route = "/apps/{plugin}"
@@ -2964,7 +2980,7 @@ area = "ui"
 title = "A dialog opened from a menu gives the keyboard back to the button of the menu"
 status = "done"
 endpoints = []
-tests = ["server/resources/js/ui/menuDialog.dom.test.tsx::a dialog opened from %s gives the keyboard back to the button of the menu", "server/resources/e2e-plugins/pages.spec.ts::a title that has scrolled away stands in the bar, and a dialog from a menu there gives the keyboard back"]
+tests = ["server/resources/js/ui/menuDialog.dom.test.tsx::a dialog opened from %s gives the keyboard back to the button of the menu", "server/resources/js/ui/Dialog.dom.test.tsx::returns focus after a field that takes it by itself, every time", "server/resources/e2e-plugins/pages.spec.ts::a title that has scrolled away stands in the bar, and a dialog from a menu there gives the keyboard back"]
 [feature.ui]
 route = "/apps/{plugin}"
 control = "Dialog"
@@ -3019,7 +3035,7 @@ area = "plugins"
 title = "When what holds the keyboard goes away, what stands next to it has it, and on a new page its content"
 status = "done"
 endpoints = []
-tests = ["server/resources/js/ui/hooks/keptFocus.dom.test.tsx::when the row one stands in is taken away, the keyboard goes on with the next row and never opens a text field", "server/resources/js/ui/hooks/keptFocus.dom.test.tsx::on another page the keyboard starts at its content and not in its middle"]
+tests = ["server/resources/js/ui/dom/keptFocus.dom.test.tsx::when the row one stands in is taken away, the keyboard goes on with the next row and never opens a text field", "server/resources/js/ui/dom/keptFocus.dom.test.tsx::on another page the keyboard starts at its content and not in its middle"]
 [feature.ui]
 route = "/apps/{plugin}"
 control = "Page"
@@ -3030,7 +3046,7 @@ area = "plugins"
 title = "A screen reader says the name of a page one comes to, and how much a search found"
 status = "done"
 endpoints = []
-tests = ["server/resources/js/ui/hooks/pageSaid.dom.test.tsx::the page one loaded is read by the browser and not said twice, the next one is said politely"]
+tests = ["server/resources/js/ui/dom/pageSaid.dom.test.tsx::the page one loaded is read by the browser and not said twice, the next one is said politely"]
 [feature.ui]
 route = "/apps/{plugin}"
 control = "Page"
@@ -3250,7 +3266,8 @@ tests = [
   "server/tests/sending.rs::the_password_is_stored_sealed_never_shown_and_kept_for_the_same_login",
   "server/tests/sending.rs::a_wrong_host_or_sender_is_refused_and_no_user_name_means_no_login",
   "server/tests/sending.rs::the_test_needs_a_server_and_says_why_one_does_not_answer",
-  "server/resources/js/features/admin/sending/SendingView.test.tsx::saving without a new password keeps the stored one, and the test sends the address",
+  "server/resources/js/features/admin/sending/SendingView.dom.test.tsx::saving without a new password keeps the stored one",
+  "server/resources/js/features/admin/sending/SendingView.dom.test.tsx::the test sends the address and shows what the server answered",
 ]
 [feature.ui]
 route = "/admin/sending"

@@ -1,5 +1,3 @@
-import type { ReactNode } from 'react'
-import type { TreeNode } from '@a-cloud/ui/check'
 import { useT } from '@/i18n'
 import { Item } from '@/ui/List'
 import { Marked } from '@/ui/Marked'
@@ -10,19 +8,18 @@ import { CopyButton } from './copy.tsx'
 import { useDraft } from './draft.ts'
 import { linkOf } from './linkOf.ts'
 import { Marks } from './marks.tsx'
-import { fileAddress, type Session } from './session.ts'
+import { sends, usePageFiles, type PartProps } from './part.ts'
+import { fileAddress } from './session.ts'
 
-type Props = { session: Session; id: number; node: Extract<TreeNode, { type: 'ListItem' }>; files: Record<string, string> | undefined; below: ReactNode[] }
-
-export function RemoteListItem({ session, id, node, files, below }: Props) {
+export function RemoteListItem({ session, node, children: below = [] }: PartProps<'ListItem'>) {
   const t = useT()
-  const [checked, check] = useDraft(session, id, node.props.checked ?? false, node.events.includes('check'), 'check')
-  const source = fileAddress(files, node.props.file)
+  const [checked, check] = useDraft(session, node.id, node.props.checked ?? false, node.events.includes('check'), 'check')
+  const source = fileAddress(usePageFiles(session), node.props.file)
   const href = source ?? linkOf(session, node.props.to) ?? undefined
-  const onPress = node.events.includes('press') ? () => void session.emit(id, 'press', null) : undefined
+  const onPress = sends(session, node)('press')
   const pressable = href !== undefined || onPress !== undefined
   const marks = node.props.trailing?.length ? <Marks session={session} marks={node.props.trailing} links /> : undefined
-  const send = (action: string) => void session.emit(id, 'action', action)
+  const send = (action: string) => void session.emit(node.id, 'action', action)
   const actions = rowActions({ label: t('plugin.row.actions', { title: node.props.title }), actions: node.props.actions ?? [], listens: node.events.includes('action'), send })
   const marked = (text: string) => (node.props.marked ? <Marked text={text} words={node.props.marked} /> : text)
   return (

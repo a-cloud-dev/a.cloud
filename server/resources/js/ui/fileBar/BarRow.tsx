@@ -1,7 +1,7 @@
 import { useRef, type ReactNode } from 'react'
 import { MoreVerticalIcon } from 'lucide-react'
 import { IconButton } from '../Button'
-import { useFolding } from '../hooks/useFolding'
+import { useFolding } from './useFolding'
 import { Menu, type MenuEntry } from '../Menu'
 import { cn } from '../shadcn/utils'
 import { foldedEntries } from './entries'

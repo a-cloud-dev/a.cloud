@@ -8,7 +8,7 @@ import { Card } from '@/ui/Card'
 import { FieldRow } from '@/ui/FieldRow'
 import { TextField } from '@/ui/Fields'
 import { Item, List } from '@/ui/List'
-import { createPasskey } from '@/ui/hooks/passkey'
+import { createPasskey } from '@/ui/dom/passkey'
 import { KeyRoundIcon, Trash2Icon } from 'lucide-react'
 
 export function PasskeysCard({ security }: { security: SecurityOverview }) {

@@ -1,4 +1,3 @@
-import type { ReactNode } from 'react'
 import { Head } from '@inertiajs/react'
 import HomeLayout from '@/layouts/HomeLayout'
 import { HomePage, type AgendaEntry, type HomeView } from '@/features/home'
@@ -14,4 +13,4 @@ export default function Home({ home, agenda }: { home: HomeView; agenda?: Agenda
   )
 }
 
-Home.layout = (page: ReactNode) => <HomeLayout>{page}</HomeLayout>
+Home.layout = HomeLayout

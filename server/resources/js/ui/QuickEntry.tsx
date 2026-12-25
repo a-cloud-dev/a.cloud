@@ -1,7 +1,7 @@
 import { useState, type KeyboardEvent } from 'react'
 import { PlusIcon } from 'lucide-react'
 import { Icon } from './Icon'
-import { isPlainEnter } from './hooks/plainEnter'
+import { isPlainEnter } from './dom/plainEnter'
 import { useWritten } from './hooks/useWritten'
 import { cn } from './shadcn/utils'
 

@@ -25,6 +25,18 @@ They live in `server/resources/css/tokens.css`, with light and dark mode via `.d
 - A button shows one icon: in front, or a chevron behind when it opens something, never both. The types do not allow two.
 - A button takes no `className` in a feature. Its look comes from props, its place from the parent. Icons are passed as `icon={PlusIcon}`, so the button draws every one in the same size and stroke. ESLint enforces both, and bans `[&_svg]:…` selectors that restyle another component.
 
+## Hooks, effects and state
+
+- `features`, `pages`, `layouts` and `apps` hold no effects and do not touch the browser. In `ui/` and `remote/host/` an effect stands beside its component. A hook that only renames `useEffect` is not written.
+- A hook of our own needs two using files, or a state machine worth its own test. `ui/hooks/` holds only hooks that are shared; every other hook stands beside its user. No two exported hooks share a name.
+- A plain function that touches the browser is not a hook and lives in `ui/dom/`.
+- One subject, its store and the hooks that read it stand in one file of `ui/`: `appBar.ts`, `hotkeys.ts`, `theme.ts`, `slot.ts`, `newEntries.ts`, `recentItems.ts`, `arrivals.ts`.
+- A feature that listens uses `useWhileMounted(start, heard)`. `heard` is always the one of the newest draw; what `start` reads itself stays as it was at the first.
+- State that distant parts share lives in a `createStore` of `ui/store.ts`, never in a listener set by hand. State of one component is `useState`, as many as it needs, never a copy of its props.
+- A part of `ui/` reads its own texts with `useT()` from `@/i18n`; what a page passes in is only the page's own words, such as a title or a label. `ui/` knows neither `features` nor `http`.
+
+`cargo xtask verify` checks the hooks and stores (`web-hooks`), ESLint the rest. What was there before stands in `docs/web-hooks.toml`; that list only gets shorter.
+
 ## Components
 
 Props are listed in full. The props listed after "new" were added for the shadcn rebuild.
@@ -42,6 +54,7 @@ Props are listed in full. The props listed after "new" were added for the shadcn
 | | `StarButton`, `SortButton`, `ExpandButton`, `HotspotButton` | One button per state that apps share: favourite, sorted column, open row, area on a page |
 | Dialogs | `Dialog` | `open`, `onOpenChange`, `title`, `description`, `closeLabel`, `width`, `actions`, `secondary`, `children` |
 | | `DialogActions` | |
+| | `FormDialog` | `title`, `description`, `submit`, `done` (the notice after saving), `action`, `method`, `transform`, `width`, `onClose`, `children(error)`. Asks for a few fields and saves them with one Inertia visit; an error of the server stands at its field, any other above the buttons. Call `error(name)` while drawing the children, not inside a component of theirs |
 | | `FullscreenDialog` | `label`, `onClose`, `onKeyDown`, `children` |
 | Popups | `Popover` | `trigger`, `anchor` (an element) or `target` (an element, a rectangle or a point), `open`, `onOpenChange`, `side`, `align`, `size` (`fit`, `match`, `narrow`, `menu`, `panel`, `wide`), `padding` (`none`, `list`, `normal`, `roomy`), `focus` (`move`, `keep`), `restoreFocus`, `role`, `label` |
 | In place | `InlineConfirm` | `title`, `description`, `confirmLabel`, `cancelLabel`, `danger`, `busy`, `onConfirm`, `onCancel` |
@@ -58,15 +71,15 @@ Props are listed in full. The props listed after "new" were added for the shadcn
 | | `Switch` | `checked`, `onChange`, `label`, `disabled` |
 | | `Checkbox` | `label`, `checked`, `defaultChecked`, `onChange`, `name`, `disabled` |
 | | `SearchField` | `label`, `placeholder`, `value`, `onChange`, `onClear`, `onSubmit`, `inputRef`, `inputProps`, `maxWidth`, `squareBottom`, `trailing` |
-| | `BarField` | `placeholder`, `value`, `onChange`, `onEnter`, `onEverywhere`, `filter` (`label`, `press`), `entries` (`id`, `label`, `icon`, `keys`, `run`), `texts`; the search of a page in the top bar |
+| | `BarField` | `placeholder`, `value`, `onChange`, `onEnter`, `onEverywhere`, `filter` (`label`, `press`), `entries` (`id`, `label`, `icon`, `keys`, `run`); the search of a page in the top bar |
 | | `InlineInput` | `variant` (one of `plain`, `outlined`, `title`, `filled`), `multiline`, `width`, `height` |
 | | `DateField` | `plain`, `placeholder`, `compact`, `locale`, `label`, `value`, `onChange`, `openLabel`, `min`, `error` |
 | Layout | `Page` | `title`, `lead`, `actions`. Always the full width of the content area, so every page reaches the right edge |
 | | `PageHead` | `title`, `leading`, `actions`, `children`. The heading of the content: no surface, no line, scrolls away; then the top bar shows the title |
 | | `NavItem` | `href`, `icon`, `label`, `active`, `drop`, `prefetch`, `count`, `strong`, `trailing`; inside `InStrip` it draws itself as an icon with a word below |
 | | `NavSection` (new) | `title`, `action`, `children` |
-| | `ribbon/Ribbon` (new) | `wiring` (values, texts, command, preview), `label`, `tabs`, `file`; the commands of an editor, told as data |
-| | `fileBar/FileRow` (new) | `file` (icon, back, start, end, press and a store of title, status and values), `texts`, `phone`, `search`, `rest`, `children`; the row of the top bar while a file is open, told as data |
+| | `ribbon/Ribbon` (new) | `wiring` (values, command, preview), `label`, `tabs`, `file`; the commands of an editor, told as data |
+| | `fileBar/FileRow` (new) | `file` (icon, back, start, end, press and a store of title, status and values), `phone`, `search`, `rest`, `children`; the row of the top bar while a file is open, told as data |
 | | `KindIcon` (new) | `kind`, `size`; the one icon of a type of file, in the top bar, Files, the New menu and search |
 | | `TabLinks` (new) | `tabs` (each an `id`, `label` and `href`), `active`, `label` |
 | | `Properties` and `Property` (new) | `Property` takes `label` and `children` |
@@ -75,9 +88,9 @@ Props are listed in full. The props listed after "new" were added for the shadcn
 | Identity | `Avatar` | `name`, `size`, `label` |
 | | `AvatarButton` | `name`, `id`, `size`, `label` |
 | | `Icon` | `icon` (a Lucide icon), `size`, `filled`, `className` |
-| Messages | `PeopleField` | `label`, `value` (entries of `id`, `title`, `description`, `typed`, `invalid`), `onChange`, `found` (`query`, `people`), `onSearch(query)` (after 200 ms), `picture(entry)`, `suggestedOnly`, `line`, `texts`. One chip each, suggestions under the field, several addresses pasted at once |
-| | `Dock`, `DockWindow` | `title`, `size` (`small`, `normal`, `large`), `onSize`, `onClose`, `note`, `takesFocus`, `texts`, `footer`, `children`. Windows stand side by side at the lower edge; on a phone an open one fills the screen. Small keeps the content, Escape makes it smaller and never closes |
-| | `RichDocument` (new) | `blocks`, `images` (`count`, `shown`, `proxy`), `onShowRemote`, `texts`. Draws a document of an unknown sender from data: never HTML, links only outward and without referrer, pictures only from this site, at most 20 nested tables, 100,000 pieces and 2 MB of text, colours that stay readable, light when printed |
+| Messages | `PeopleField` | `label`, `value` (entries of `id`, `title`, `description`, `typed`, `invalid`), `onChange`, `found` (`query`, `people`), `onSearch(query)` (after 200 ms), `picture(entry)`, `suggestedOnly`, `line`. One chip each, suggestions under the field, several addresses pasted at once |
+| | `Dock`, `DockWindow` | `title`, `size` (`small`, `normal`, `large`), `onSize`, `onClose`, `note`, `takesFocus`, `footer`, `children`. Windows stand side by side at the lower edge; on a phone an open one fills the screen. Small keeps the content, Escape makes it smaller and never closes |
+| | `RichDocument` (new) | `blocks`, `images` (`count`, `shown`, `proxy`), `onShowRemote`. Draws a document of an unknown sender from data: never HTML, links only outward and without referrer, pictures only from this site, at most 20 nested tables, 100,000 pieces and 2 MB of text, colours that stay readable, light when printed |
 | Signals | `Dot` | `signal`, `small` |
 | | `SignalIcon` | `signal`, `label`, `children` |
 | | `Tag` | `signal`, `icon`, `strong` |
@@ -90,7 +103,7 @@ The signal helpers in `ui/theme/signal` are `signalOf`, `LABEL_SIGNALS` and `AVA
 
 ## Content security policy
 
-Pages run with `style-src 'self' 'nonce-…'`. A library that injects `<style>` elements gets the nonce from `ui/hooks/csp.ts` (`__webpack_nonce__`, read by Radix scroll lock) or a build plugin removes the injection (`server/scripts/sonnerStylesheet.ts`). Never add `'unsafe-inline'` to `style-src`; `e2e/office-shell.spec.ts` fails on CSP errors.
+Pages run with `style-src 'self' 'nonce-…'`. A library that injects `<style>` elements gets the nonce from `ui/dom/csp.ts` (`__webpack_nonce__`, read by Radix scroll lock) or a build plugin removes the injection (`server/scripts/sonnerStylesheet.ts`). Never add `'unsafe-inline'` to `style-src`; `e2e/office-shell.spec.ts` fails on CSP errors.
 
 ## Material UI
 
@@ -106,7 +119,7 @@ The theme folder `ui/theme` holds only `tokens.ts` (sizes in pixels for the few 
 | --- | --- |
 | Empty state, empty note, full-height blank | `Empty` (`layout` is `page`, `fill` or `note`; the icon is optional; text is `body` or `children`) |
 | Loading placeholders | `Skeleton` (one bar, or `rows` for a busy status block) |
-| Notices and undo toasts | `notify` and `notifyError` from `ui/hooks/snackbar`, shown by sonner |
+| Notices and undo toasts | `notify` and `notifyError` from `ui/dom/snackbar`, shown by sonner |
 | One of several options as radios | `RadioList` (`label` may be a node; options take `hint` and `disabled`) |
 | One of several options as a segmented control | `SegmentedControl` (`items`, `block`, `iconOnly`, optional `shortcut` tooltips) |
 | Choose several from a list | `MultiSelectField` |

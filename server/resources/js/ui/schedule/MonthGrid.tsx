@@ -1,18 +1,18 @@
 import { useRef, useSyncExternalStore, type KeyboardEvent } from 'react'
+import { useT } from '@/i18n'
 import { cn } from '../cn'
-import { fill } from '../fill'
 import { useElementSize } from '../hooks/useElementSize'
 import type { FocusRegistry } from '../hooks/useFocusRegistry'
 import { RowButton } from '../kit/RowButton'
 import { SIGNAL_BG } from '../theme/signal'
 import { useScheduleText } from './context'
 import { byStart, type Item } from './items'
-import type { Cell, Emit, MachineState } from './machine'
+import { previewOf, type Cell, type Emit, type MachineState } from './machine'
 import { dayNumberOf, isoWeekNumber, isoWeekday, zoneTable, ymdOfDay } from './time'
 import { layoutMonthWeek } from './month'
 import { chipClass, SignalBar } from './chip'
 import { clamp } from './geometry'
-import { useGridInteraction, intervalOf } from './gridInteraction'
+import { useGridInteraction } from './gridInteraction'
 import { weekdayShown } from './range'
 import type { ScheduleAnchor } from './types'
 
@@ -38,7 +38,8 @@ const HEADER_PX = 30
 const LINE_PX = 24
 
 export function MonthGrid(props: Props) {
-  const { fmt, labels, zone } = useScheduleText()
+  const { fmt, zone } = useScheduleText()
+  const t = useT()
   const { items, itemMap } = props
   const rootRef = useRef<HTMLDivElement>(null)
   const weeksRef = useRef<HTMLDivElement>(null)
@@ -82,7 +83,7 @@ export function MonthGrid(props: Props) {
     onEmit: props.onEmit,
   })
   const tabbableId = props.selectedId && itemMap.has(props.selectedId) ? props.selectedId : ([...items].sort(byStart)[0]?.key ?? null)
-  const ghost = useSyncExternalStore(interaction.store.subscribe, () => intervalOf(interaction.store.get()), () => null)
+  const ghost = useSyncExternalStore(interaction.store.subscribe, () => previewOf(interaction.store.get()), () => null)
 
   const columns = { gridTemplateColumns: numbers ? `2.25rem repeat(${count}, minmax(0, 1fr))` : `repeat(${count}, minmax(0, 1fr))` }
   const cellColumns = { gridTemplateColumns: `repeat(${count}, minmax(0, 1fr))` }
@@ -127,7 +128,7 @@ export function MonthGrid(props: Props) {
                       <RowButton
                         className={cn('inline-flex h-6 min-h-0! w-auto min-w-6 justify-center px-1.5 text-xs', ymd.month !== month && 'text-subtle', isToday && 'h-6 w-6 min-h-0! min-w-6 rounded-md bg-primary p-0 font-medium text-primary-foreground hover:bg-primary')}
                         onClick={() => props.onGotoDay(day)}
-                        aria-label={fill(labels.cell, { day: ymd.day === 1 ? `${fmt.dayMonth(day)}, ${fmt.weekdayLong(day)}` : fmt.dayLong(day), count: week.totals[column] ?? 0 })}
+                        aria-label={t('plugin.calendar.cell', { day: ymd.day === 1 ? `${fmt.dayMonth(day)}, ${fmt.weekdayLong(day)}` : fmt.dayLong(day), count: String(week.totals[column] ?? 0) })}
                       >
                         {ymd.day === 1 ? fmt.dayMonth(day) : ymd.day}
                       </RowButton>
@@ -136,7 +137,7 @@ export function MonthGrid(props: Props) {
                         .filter(({ span }) => span !== null && span[0] === column)
                         .map(({ bar, span }) => {
                           const { key, entry, startMs, endMs, startDay, endDay } = bar.item
-                          const title = entry.title || labels.untitled
+                          const title = entry.title || t('plugin.calendar.untitled')
                           const visibleSpan = (span ? posOf(span[1]) - posOf(span[0]) : 0) + 1
                           return (
                             <div
@@ -159,7 +160,7 @@ export function MonthGrid(props: Props) {
                         .filter((line) => line.column === column)
                         .map((line) => {
                           const { key, entry, startMs } = line.item
-                          const title = entry.title || labels.untitled
+                          const title = entry.title || t('plugin.calendar.untitled')
                           return (
                             <div
                               key={`${key}@${line.column}`}
@@ -189,7 +190,7 @@ export function MonthGrid(props: Props) {
                           style={{ top: itemTop + (capacity - 1) * lineHeight, left: `calc(${(posOf(column) / count) * 100}% + 2px)`, width: `calc(${100 / count}% - 4px)` }}
                           onClick={() => props.onGotoDay(weekFirst + column)}
                         >
-                          {fill(labels.more, { n: week.more[column] ?? 0 })}
+                          {t('plugin.calendar.more', { n: String(week.more[column] ?? 0) })}
                         </RowButton>
                       ) : null}
                     </div>

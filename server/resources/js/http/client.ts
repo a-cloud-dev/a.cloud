@@ -1,6 +1,6 @@
 import { http } from '@inertiajs/react'
 import { HttpCancelledError, HttpResponseError } from '@inertiajs/core'
-import type { SearchSettings, UpdateSearchEmbeddings, CreateAgentTokenRequest, CreatedAgentToken, DeletionPlanView, ApiError, FileEntry, FileList, FileVersion, FolderView, ShareTargets, ShareView, CreateShareRequest, UpdateShareRequest, CreatedAppToken, CreateAppTokenRequest, IamRuleRequest, IamRuleView, IamAccessCheckRequest, IamAccessCheckView, IamWhoCanRequest, IamWhoCanEntry, IamWhatCanView, ImportUsersRequest, ImportUsersResult, CreateInvitationRequest, CreatedInvitation, ChooseFileRequest, ChooseNewFolderRequest } from '@/types/api'
+import type { SearchSettings, UpdateSearchEmbeddings, CreateAgentTokenRequest, CreatedAgentToken, DeletionPlanView, ApiError, FileEntry, FileList, FileVersion, FolderView, ShareTargets, ShareView, CreateShareRequest, UpdateShareRequest, CreatedAppToken, CreateAppTokenRequest, IamAccessCheckRequest, IamAccessCheckView, IamWhoCanRequest, IamWhoCanEntry, IamWhatCanView, ImportUsersRequest, ImportUsersResult, CreateInvitationRequest, CreatedInvitation, ChooseFileRequest, ChooseNewFolderRequest } from '@/types/api'
 import { withQuery } from './url'
 import { CONFIRMATION_REQUIRED, askConfirmation } from './confirmation'
 
@@ -87,8 +87,6 @@ export const httpApi = {
   importUsers: (body: ImportUsersRequest) => call<ImportUsersResult>('post', '/admin/users/import', body),
   createInvitation: (body: CreateInvitationRequest) => call<CreatedInvitation>('post', '/admin/invitations', body),
   updateSearchSettings: (body: UpdateSearchEmbeddings) => call<SearchSettings>('put', '/admin/search/settings', body),
-  createIamRule: (body: IamRuleRequest) => call<IamRuleView>('post', '/admin/iam/rules', body),
-  updateIamRule: (id: number, body: IamRuleRequest) => call<IamRuleView>('put', `/admin/iam/rules/${id}`, body),
   checkAccess: (body: IamAccessCheckRequest) => call<IamAccessCheckView>('post', '/admin/iam/check', body),
   whoCan: (body: IamWhoCanRequest) => call<IamWhoCanEntry[]>('post', '/admin/iam/who-can', body),
   accessOf: (userId: number) => call<IamWhatCanView>('get', `/admin/iam/users/${userId}/access`),

@@ -1,4 +1,4 @@
-import { useSyncExternalStore, type ReactNode } from 'react'
+import type { ReactNode } from 'react'
 import { Link } from '@inertiajs/react'
 import type { Mark, RowMark } from '@a-cloud/ui/marks'
 import { Avatar, NoAvatar } from '@/ui/Avatar'
@@ -13,6 +13,7 @@ import { Tooltip } from '@/ui/kit/Tooltip'
 import { ProgressBar } from '@/ui/ProgressBar'
 import { Row } from '@/ui/Stack'
 import { Text } from '@/ui/Text'
+import { usePageFiles } from './part.ts'
 import { fileAddress, type Session } from './session.ts'
 import { linkOf } from './linkOf.ts'
 import { DateMark } from './dates.tsx'
@@ -44,7 +45,7 @@ export function IconMark({ icon, label, signal, framed: isAsked, quiet = false }
 }
 
 export function AvatarMark({ session, name, label, colour, square, showName, file, size = 'small', quiet = false }: Omit<Of<'avatar'>, 'kind'> & { session: Session; quiet?: boolean }) {
-  const files = useSyncExternalStore(session.subscribe, session.pageFiles)
+  const files = usePageFiles(session)
   const src = fileAddress(files, file)
   const pixels = AVATAR_SIZES[size]
   const shown = name ?? label

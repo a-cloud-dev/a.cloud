@@ -1,12 +1,7 @@
 import { useState } from 'react'
 import { SegmentedControl } from '@/ui/SegmentedControl'
-import { ScheduleGrid, type ScheduleEntry, type ScheduleLabels, type ScheduleView } from '@/ui/ScheduleGrid'
+import { ScheduleGrid, type ScheduleEntry, type ScheduleView } from '@/ui/ScheduleGrid'
 import type { Say } from './TreeDemo'
-
-const LABELS: Record<'en' | 'de', ScheduleLabels> = {
-  en: { grid: 'Schedule, {range}', cell: '{day}, {count} entries', week: 'Week {n}', allDay: 'All day', more: '{n} more', untitled: '(No title)', list: 'List', empty: 'Nothing planned', emptyDay: 'Nothing on this day', clocksForward: 'Clocks go forward', clocksBack: 'Clocks go back', shortDay: 'Short day', longDay: 'Long day', earlier: 'Frühere Tage', later: 'Spätere Tage' },
-  de: { grid: 'Plan, {range}', cell: '{day}, {count} Einträge', week: 'KW {n}', allDay: 'Ganztägig', more: '{n} weitere', untitled: '(Ohne Titel)', list: 'Liste', empty: 'Nichts geplant', emptyDay: 'Nichts an diesem Tag', clocksForward: 'Uhr wird vorgestellt', clocksBack: 'Uhr wird zurückgestellt', shortDay: 'Kurzer Tag', longDay: 'Langer Tag', earlier: 'Frühere Tage', later: 'Spätere Tage' },
-}
 
 const VIEWS: Record<'en' | 'de', ReadonlyArray<{ id: ScheduleView; label: string }>> = {
   en: [{ id: 'day', label: 'Day' }, { id: 'week', label: 'Week' }, { id: 'month', label: 'Month' }, { id: 'list', label: 'List' }],
@@ -29,14 +24,13 @@ export function ScheduleDemo({ isGerman, say }: { isGerman: boolean; say: Say })
   const [view, setView] = useState<ScheduleView>('week')
   return (
     <>
-      <SegmentedControl label={LABELS[language].grid.split(',')[0] ?? ''} value={view} items={VIEWS[language]} onChange={setView} />
+      <SegmentedControl label={isGerman ? 'Plan' : 'Schedule'} value={view} items={VIEWS[language]} onChange={setView} />
       <div className="flex h-96 min-w-0 flex-col overflow-hidden">
         <ScheduleGrid
           view={view}
           date="2026-12-15"
           timeZone="Europe/Berlin"
           locale={isGerman ? 'de-DE' : 'en-GB'}
-          labels={LABELS[language]}
           entries={entries}
           onOpen={(key) => say('open', key)}
           onCreate={(span) => say('create', span)}

@@ -4,9 +4,9 @@ import type { FileEntry } from '@/types/api'
 import { useT } from '@/i18n'
 import { ContextMenu, type MenuEntry } from '@/ui/Menu'
 import { beginEntryDrag, endEntryDrag, useDropTarget } from '@/ui/hooks/dnd'
-import { useIsCoarsePointer } from '@/ui/hooks/useMediaQuery'
+import { COARSE_QUERY, useMediaQuery } from '@/ui/hooks/useMediaQuery'
 import { useMarquee } from '@/ui/hooks/useMarquee'
-import { useRevealLine } from '@/ui/hooks/useRevealLine'
+import { useRevealLine } from '@/ui/useRevealLine'
 import { cn } from '@/ui/cn'
 import { ROUND_ACTION_ROOM } from '@/ui/RoundAction'
 import type { LinesHandle } from '@/ui/VirtualLines'
@@ -50,7 +50,7 @@ export function BrowserSurface(props: Props) {
   const { entries, layout, selection, onSelection, onOpen } = props
   const t = useT()
   const scrollRef = useRef<HTMLDivElement>(null)
-  const coarse = useIsCoarsePointer()
+  const coarse = useMediaQuery(COARSE_QUERY)
   const isGrid = layout === 'grid'
   const folders = entries.filter((entry) => entry.isDir).length
   const ordered = entries.map((entry) => entry.id)
@@ -62,7 +62,7 @@ export function BrowserSurface(props: Props) {
   const lines = isGrid ? tileLines(ordered, folders, columns) : rowLines(ordered)
   const lineOfId = (id: number | null) => (id === null ? -1 : lineOfEntry(lines, ordered.indexOf(id)))
   const kept = [selection.focus, props.editing, dragged].map(lineOfId).filter((line) => line >= 0)
-  useRevealLine(`${layout}:${selection.focus}`, () => {
+  useRevealLine(selection.focus, () => {
     const line = lineOfId(selection.focus)
     if (line >= 0) linesRef.current?.reveal(line)
   })

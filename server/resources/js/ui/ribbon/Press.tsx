@@ -1,4 +1,5 @@
 import type { RibbonSmall } from '@a-cloud/ui/ribbon'
+import { useT } from '@/i18n'
 import { ChevronDownIcon } from 'lucide-react'
 import { Icon } from '../Icon'
 import { ToolbarButton } from '../kit/ToolbarButton'
@@ -24,7 +25,8 @@ export function MenuFace({ control }: { control: Of<'menu'> }) {
 }
 
 export function Split({ control }: { control: Of<'split'> }) {
-  const { command, texts } = useRibbon()
+  const { command } = useRibbon()
+  const t = useT()
   const state = useValue(control.id)
   if (state.hidden) return null
   const large = control.size === 'large'
@@ -34,7 +36,7 @@ export function Split({ control }: { control: Of<'split'> }) {
       <Drop
         control={control}
         trigger={
-          <ToolbarButton data-ribbon-item label={texts.options(state.label ?? control.label)} aria-haspopup="menu" disabled={state.disabled} icon={<Icon icon={ChevronDownIcon} size={12} />} className={large ? 'h-auto w-full flex-1 items-start rounded-t-none' : 'h-7 min-w-4 rounded-l-none'} />
+          <ToolbarButton data-ribbon-item label={t('ribbon.options', { label: state.label ?? control.label })} aria-haspopup="menu" disabled={state.disabled} icon={<Icon icon={ChevronDownIcon} size={12} />} className={large ? 'h-auto w-full flex-1 items-start rounded-t-none' : 'h-7 min-w-4 rounded-l-none'} />
         }
       />
     </span>

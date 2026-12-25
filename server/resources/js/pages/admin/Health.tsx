@@ -1,5 +1,4 @@
 import { Head } from '@inertiajs/react'
-import type { ReactNode } from 'react'
 import type { HealthCheckView } from '@/types/api'
 import SuiteLayout from '@/layouts/SuiteLayout'
 import { HealthView } from '@/features/admin'
@@ -15,4 +14,4 @@ export default function Health({ checks }: { checks: HealthCheckView[] }) {
   )
 }
 
-Health.layout = (page: ReactNode) => <SuiteLayout>{page}</SuiteLayout>
+Health.layout = SuiteLayout

@@ -1,5 +1,4 @@
 import { Head } from '@inertiajs/react'
-import type { ReactNode } from 'react'
 import type { AuditPage, AuditSettings } from '@/types/api'
 import SuiteLayout from '@/layouts/SuiteLayout'
 import { AuditView } from '@/features/audit'
@@ -15,4 +14,4 @@ export default function Audit({ page, settings }: { page: AuditPage; settings: A
   )
 }
 
-Audit.layout = (page: ReactNode) => <SuiteLayout>{page}</SuiteLayout>
+Audit.layout = SuiteLayout

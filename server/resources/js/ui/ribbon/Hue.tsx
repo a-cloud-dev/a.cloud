@@ -1,5 +1,6 @@
 import { useState } from 'react'
 import type { RibbonSmall } from '@a-cloud/ui/ribbon'
+import { useT } from '@/i18n'
 import { ChevronDownIcon } from 'lucide-react'
 import { Icon } from '../Icon'
 import { Popover } from '../Popover'
@@ -11,7 +12,8 @@ import { useRibbon, useValue } from './values'
 type Control = Extract<RibbonSmall, { kind: 'colour' }>
 
 export function Hue({ control }: { control: Control }) {
-  const { command, preview, texts } = useRibbon()
+  const { command, preview } = useRibbon()
+  const t = useT()
   const state = useValue(control.id)
   const [open, setOpen] = useState(false)
   const [picked, setLast] = useState<string>()
@@ -47,7 +49,7 @@ export function Hue({ control }: { control: Control }) {
         onOpenChange={(next) => { setOpen(next); if (!next) preview(control.id, null) }}
         label={label}
         restoreFocus={false}
-        trigger={<ToolbarButton data-ribbon-item label={texts.options(label)} aria-haspopup="true" disabled={state.disabled} icon={<Icon icon={ChevronDownIcon} size={12} />} className="h-7 min-w-4 rounded-l-none" />}
+        trigger={<ToolbarButton data-ribbon-item label={t('ribbon.options', { label: label })} aria-haspopup="true" disabled={state.disabled} icon={<Icon icon={ChevronDownIcon} size={12} />} className="h-7 min-w-4 rounded-l-none" />}
       >
         <Swatches id={control.id} label={label} palette={control} value={state.value} pick={pick} />
       </Popover>

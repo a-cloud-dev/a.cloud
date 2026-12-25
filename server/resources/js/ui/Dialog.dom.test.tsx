@@ -67,6 +67,23 @@ async function openAndClose(removeTrigger: boolean): Promise<void> {
   expect(document.querySelector('[role=dialog]')).toBeNull()
 }
 
+function Asking() {
+  const [open, setOpen] = useState(false)
+  return (
+    <main tabIndex={-1}>
+      <button type="button" id="trigger" onClick={() => setOpen(true)}>
+        Open
+      </button>
+      <Dialog open={open} onOpenChange={setOpen} title="Name">
+        <input autoFocus id="name" />
+        <button type="button" id="done" onClick={() => setOpen(false)}>
+          Done
+        </button>
+      </Dialog>
+    </main>
+  )
+}
+
 describe('Dialog without a trigger of its own', () => {
   test('returns focus to what opened it', async () => {
     await openAndClose(false)
@@ -84,5 +101,15 @@ describe('Dialog without a trigger of its own', () => {
     await press('trigger')
     await press('done')
     expect(document.activeElement).toBe(find('trigger'))
+  })
+
+  test('returns focus after a field that takes it by itself, every time', async () => {
+    await act(async () => root.render(<Asking />))
+    for (const _ of [1, 2]) {
+      await press('trigger')
+      expect(document.activeElement).toBe(find('name'))
+      await press('done')
+      expect(document.activeElement).toBe(find('trigger'))
+    }
   })
 })

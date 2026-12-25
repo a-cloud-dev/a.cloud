@@ -1,6 +1,6 @@
 import { useT } from '@/i18n'
 import { SegmentedControl } from '@/ui/SegmentedControl'
-import { chooseTheme, useThemePreference, type ThemePreference } from '@/ui/hooks/theme'
+import { chooseTheme, useThemePreference, type ThemePreference } from '@/ui/theme'
 import { ContrastIcon, MoonIcon, SunIcon } from 'lucide-react'
 
 export function ThemeChoice() {

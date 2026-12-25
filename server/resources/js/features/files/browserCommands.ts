@@ -31,7 +31,7 @@ export function perform(context: CommandContext, action: ActionId, entries: read
       else if (!openByApp(context.openers, first)) context.setParams({ open: first.id }, true)
       return
     case 'openWith':
-      if (first) openWith.ask({ entry: first })
+      if (first) openWith.set({ entry: first })
       return
     case 'preview':
       if (first) context.setParams({ open: first.id }, true)

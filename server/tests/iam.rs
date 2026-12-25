@@ -32,24 +32,24 @@ async fn rules_are_created_checked_explained_and_deleted_over_http(app: Applicat
     let member = support::member(&app, "mia", false).await;
     let cloud = app.resolve::<Cloud>().await;
 
-    let created = app
-        .post("/admin/iam/rules")
+    let mut rule = json!({
+        "name": "External sharing off",
+        "description": "",
+        "effect": "deny",
+        "actions": ["files.share.link"],
+        "principal": null,
+        "scope": null,
+        "condition": "always",
+        "conditionRole": null,
+        "enabled": true
+    });
+    app.post("/admin/iam/rules")
         .acting_as(&admin)
-        .json(json!({
-            "name": "External sharing off",
-            "description": "",
-            "effect": "deny",
-            "actions": ["files.share.link"],
-            "principal": null,
-            "scope": null,
-            "condition": "always",
-            "conditionRole": null,
-            "enabled": true
-        }))
-        .await;
-    created
-        .assert_ok()
-        .assert_json(json!({"name": "External sharing off", "builtIn": false}));
+        .from("/admin/permissions")
+        .json(rule.clone())
+        .header("accept", support::VISIT)
+        .await
+        .assert_redirect_back_without_errors();
 
     let check = json!({
         "userId": member.user.id,
@@ -75,6 +75,26 @@ async fn rules_are_created_checked_explained_and_deleted_over_http(app: Applicat
 
     let rules = cloud.iam.list_rules(admin.user.id).await.expect("rules");
     let made = rules.iter().find(|r| r.builtin.is_none()).expect("made");
+    assert_eq!(made.name, "External sharing off");
+    rule["enabled"] = json!(false);
+    app.put(format!("/admin/iam/rules/{}", made.id))
+        .acting_as(&admin)
+        .from("/admin/permissions")
+        .json(rule.clone())
+        .header("accept", support::VISIT)
+        .await
+        .assert_redirect_back_without_errors();
+    rule["actions"] = json!([]);
+    app.put(format!("/admin/iam/rules/{}", made.id))
+        .acting_as(&admin)
+        .from("/admin/permissions")
+        .json(rule)
+        .header("accept", support::VISIT)
+        .await
+        .assert_redirect_back_with_errors(&["actions"]);
+    let rules = cloud.iam.list_rules(admin.user.id).await.expect("rules");
+    let changed = rules.iter().find(|r| r.id == made.id).expect("changed");
+    assert!(!changed.enabled);
     app.delete(format!("/admin/iam/rules/{}", made.id))
         .acting_as(&member)
         .await
@@ -117,7 +137,7 @@ async fn federated_and_link_shares_over_ocs_follow_the_rules(app: Application) {
                 "condition": "always", "conditionRole": null, "enabled": true
             }))
             .await
-            .assert_ok();
+            .assert_redirect();
         let refused = share(kind).await;
         assert_eq!(refused.status().as_u16(), expected, "{name}");
     }

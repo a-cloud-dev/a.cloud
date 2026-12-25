@@ -2,13 +2,14 @@ import { useRef, useState, useSyncExternalStore, type ReactNode } from 'react'
 import { TextSelection } from 'prosemirror-state'
 import { FilePicker } from '../../FilePicker'
 import { cn } from '../../cn'
-import { notifyError } from '../../hooks/snackbar'
-import { useSessionGuard } from '../../hooks/useSessionGuard'
+import { notifyError } from '../../dom/snackbar'
+import { useSessionGuard } from './useSessionGuard'
 import { later } from '../../timers'
 import { insertChildList, insertPageLink, typeText } from '../blocks/blocks'
 import { insertImageBlock } from '../commands/image'
 import type { RichEngine } from '../engine/richEngine'
-import { LabelProvider, type RichTextLabels } from '../labels'
+import { Surface } from '../engine/Surface'
+import { tNow } from '@/i18n'
 import styles from '../richtext.module.css'
 import { TableControls } from '../table/TableControls'
 import { Dialogs, type OpenDialog } from './Dialogs'
@@ -27,7 +28,6 @@ export type Attached = { url: string; name: string; mime: string }
 type Props = {
   rich: RichEngine
   editable: boolean
-  labels: RichTextLabels
   notice?: ReactNode
   sources?: Partial<RichSources>
   feed?: MentionFeed
@@ -44,7 +44,7 @@ async function fitted(file: File): Promise<{ width: number; height: number }> {
   return { width: Math.round(size.width * scale), height: Math.round(size.height * scale) }
 }
 
-export function RichEditor({ rich, editable, labels, notice, sources = {}, feed, compact = false, accept, attach, onComment, blocks }: Props) {
+export function RichEditor({ rich, editable, notice, sources = {}, feed, compact = false, accept, attach, onComment, blocks }: Props) {
   const picker = useRef<HTMLInputElement>(null)
   const { engine, triggers } = rich
   const openSession = useSessionGuard(engine, editable)
@@ -75,7 +75,7 @@ export function RichEditor({ rich, editable, labels, notice, sources = {}, feed,
   }
   const upload = (files: FileList) => {
     const file = files[0]
-    if (file) insertFile(file).catch(() => notifyError(labels['attach.failed']))
+    if (file) insertFile(file).catch(() => notifyError(tNow('rt.attach.failed')))
   }
   const closeDialog = () => {
     setDialog(null)
@@ -90,23 +90,21 @@ export function RichEditor({ rich, editable, labels, notice, sources = {}, feed,
     view.dispatch(view.state.tr.setSelection(TextSelection.create(view.state.doc, to)))
   }
   return (
-    <LabelProvider value={labels}>
-      <div data-typing-area={editable || undefined} className={cn(styles.root, compact && styles.compact)}>
-        {editable ? (
-          <div className={cn('sticky z-10 mb-3 border-b border-border bg-background py-1', compact ? 'top-0' : 'top-toolbar')}>
-            <Toolbar engine={engine} actions={actions} onLink={() => setDialog('link')} />
-            {notice}
-          </div>
-        ) : null}
-        <div className="relative">
-          <div ref={(element: HTMLElement | null) => engine.attach(element)} />
-          {editable ? <TableControls engine={engine} /> : null}
+    <div data-typing-area={editable || undefined} className={cn(styles.root, compact && styles.compact)}>
+      {editable ? (
+        <div className={cn('sticky z-10 mb-3 border-b border-border bg-background py-1', compact ? 'top-0' : 'top-toolbar')}>
+          <Toolbar engine={engine} actions={actions} onLink={() => setDialog('link')} />
+          {notice}
         </div>
-        {editable || onComment ? <FormatBar engine={engine} editable={editable} onLink={() => (editable ? setDialog('link') : undefined)} onComment={onComment ? comment : undefined} /> : null}
-        {editable && attach ? <FilePicker ref={picker} accept={accept} onFiles={upload} /> : null}
-        {editable ? <TriggerMenus engine={engine} store={triggers} actions={actions} sources={sources} feed={feed} blocks={blocks} /> : null}
-        <Dialogs open={dialog} engine={engine} link={state.link} sources={sources} onClose={closeDialog} />
+      ) : null}
+      <div className="relative">
+        <Surface engine={engine} />
+        {editable ? <TableControls engine={engine} /> : null}
       </div>
-    </LabelProvider>
+      {editable || onComment ? <FormatBar engine={engine} editable={editable} onLink={() => (editable ? setDialog('link') : undefined)} onComment={onComment ? comment : undefined} /> : null}
+      {editable && attach ? <FilePicker ref={picker} accept={accept} onFiles={upload} /> : null}
+      {editable ? <TriggerMenus engine={engine} store={triggers} actions={actions} sources={sources} feed={feed} blocks={blocks} /> : null}
+      <Dialogs open={dialog} engine={engine} link={state.link} sources={sources} onClose={closeDialog} />
+    </div>
   )
 }

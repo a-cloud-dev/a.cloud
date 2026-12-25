@@ -1,5 +1,4 @@
 import { Head, router, usePage } from '@inertiajs/react'
-import type { ReactNode } from 'react'
 import type { InstallationView, StoreAppView, StorePictureView } from '@/types/api'
 import SuiteLayout from '@/layouts/SuiteLayout'
 import { AppMark, AppNeeds, appHref, CardAction, category, categoryHref, InstallDialog, Installations, isPreparing, PermissionList } from '@/features/store/light'
@@ -40,14 +39,7 @@ function Pictures({ name, shots, video }: { name: string; shots: readonly StoreP
     <Gallery
       pictures={shots.map((shot) => ({ src: shot.url, alt: shot.alt }))}
       lead={video === null ? undefined : <Clip src={video} label={t('store.video')} />}
-      labels={{
-        list: t('store.screenshots'),
-        title: t('store.screenshotsOf', { name }),
-        close: t('store.closePicture'),
-        previous: t('store.previousPicture'),
-        next: t('store.nextPicture'),
-        open: (position) => t('store.openPicture', { position, total: shots.length }),
-      }}
+      label={t('store.screenshotsOf', { name })}
     />
   )
 }
@@ -128,4 +120,4 @@ export default function App({ app, installations }: { app: StoreAppView; install
   )
 }
 
-App.layout = (page: ReactNode) => <SuiteLayout>{page}</SuiteLayout>
+App.layout = SuiteLayout

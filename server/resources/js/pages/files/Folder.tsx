@@ -1,4 +1,3 @@
-import type { ReactNode } from 'react'
 import { Head } from '@inertiajs/react'
 import type { Crumb, EntryPage, FileEntry } from '@/types/api'
 import SuiteLayout from '@/layouts/SuiteLayout'
@@ -18,4 +17,4 @@ export default function Folder({ folder, crumbs, entries }: Props) {
   )
 }
 
-Folder.layout = (page: ReactNode) => <SuiteLayout>{page}</SuiteLayout>
+Folder.layout = SuiteLayout

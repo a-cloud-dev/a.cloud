@@ -1,28 +1,24 @@
 import * as v from 'valibot'
-import type { TreeNode } from '@a-cloud/ui/check'
 import { contract } from '@a-cloud/ui/contract'
 import { useT } from '@/i18n'
 import { Board } from '@/ui/Board'
 import { Dot } from '@/ui/kit/Dot'
 import { moved } from '@/ui/boardMove'
-import { useMoves } from './useMoves.ts'
 import { MarkView } from './marks.tsx'
-import type { Session } from './session.ts'
+import { sends, useMoved, type NodeOf, type PartProps } from './part.ts'
 
-type Node = Extract<TreeNode, { type: 'Board' }>
-type Card = Node['props']['cards'][number]
+type Card = NodeOf<'Board'>['props']['cards'][number]
 type Marked = Card['marks']
 
-export function BoardPart({ session, node }: { session: Session; node: Node }) {
+export function BoardPart({ session, node }: PartProps<'Board'>) {
   const t = useT()
-  const { label, columns, cards, lanes, selected } = node.props
-  const listens = (name: string) => node.events.includes(name)
-  const order = () => {
-    const now = session.node(node.id)
-    return JSON.stringify(now?.type === 'Board' ? now.props.cards.map((card) => [card.id, card.column, card.lane]) : [])
-  }
-  const [sent, move] = useMoves(session, node.id, `board:${node.id}`, order)
-  const moves = sent.filter((detail) => v.is(contract.Board.events.move, detail))
+  const { label, columns, lanes, selected } = node.props
+  const on = sends(session, node)
+  const [cards, move] = useMoved<typeof node, Card>(session, node, {
+    items: (held) => held.props.cards,
+    order: ({ id, column, lane }) => [id, column, lane],
+    apply: (held, detail) => (v.is(contract.Board.events.move, detail) ? moved(held, detail) : held),
+  })
   const marks = (held: Marked) => held?.map((mark, index) => <MarkView key={index} session={session} mark={mark} links={false} />)
   return (
     <Board
@@ -30,7 +26,7 @@ export function BoardPart({ session, node }: { session: Session; node: Node }) {
       help={t('plugin.board.help')}
       announce={(card, column, position) => t('plugin.board.target', { card, column, position })}
       columns={columns}
-      cards={moves.reduce<readonly Card[]>((held, move) => moved(held, move), cards)}
+      cards={cards}
       lanes={lanes}
       selected={selected}
       face={(card) => (
@@ -54,10 +50,10 @@ export function BoardPart({ session, node }: { session: Session; node: Node }) {
         </>
       )}
       laneLead={(lane) => marks(lane.marks)}
-      onOpen={listens('open') ? (card) => void session.emit(node.id, 'open', card) : undefined}
-      onAdd={listens('add') ? (column) => void session.emit(node.id, 'add', column) : undefined}
-      onQuickAdd={listens('quickadd') ? (column, title) => void session.emit(node.id, 'quickadd', { column, title }) : undefined}
-      onMove={listens('move') ? move : undefined}
+      onOpen={on('open', (card: string) => card)}
+      onAdd={on('add', (column: string) => column)}
+      onQuickAdd={on('quickadd', (column: string, title: string) => ({ column, title }))}
+      onMove={node.events.includes('move') ? move : undefined}
     />
   )
 }

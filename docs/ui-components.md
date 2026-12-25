@@ -53,7 +53,7 @@ A window over the page hides what the question is about. Take the first line tha
 `ui` is the kit of the platform, not a place for one app:
 
 - A component is named after what it does, not after the app that needed it first.
-- It holds no app name, no text and no data of an app. Texts come in as props.
+- It holds no app name, no text and no data of an app. Its own words it reads from `@/i18n`; only what the place decides, such as a label or a title, comes in as a prop.
 - What only one app can ever use belongs in that app and is put together from the kit.
 
 ## Rich text
@@ -66,7 +66,6 @@ A window over the page hides what the question is about. Take the first line tha
 | `readOnly` | Shows the text without tools |
 | `mentions`, `onSearchMentions` | People `{ id, name }` to offer after `@`; with the callback the app searches, without it the list is filtered |
 | `images`, `onUpload` | `{ src, url }` says where the picture with the reference `src` is loaded from: a path of this server, a `blob:` address or an embedded picture. `onUpload(file)` stores a PNG, JPEG, GIF or WebP file of up to 10 MB and answers with `{ src }` |
-| `labels` | All texts; `richTextLabels(read)` builds them from a function, `RICH_TEXT_LABELS` lists the keys |
 
 The schema is `document/schema.ts`, the limits are in `document/limits.ts`: 20,000 nodes, 32 levels, 1,000,000 characters. A document outside them is not shown but named, and an edit beyond them is refused.
 
@@ -80,6 +79,6 @@ The target opens ready to confirm: nothing has to be typed again, and nothing is
 
 ## Components for plugins
 
-`ScheduleGrid`, `AccessDialog` and `SortableTree` take plain data, texts and callbacks: no class, no style, no ref, no HTML and no function that returns text. A page without access to the DOM can therefore describe them. Texts with a gap are templates such as `'Role of {name}'`.
+`ScheduleGrid`, `AccessDialog` and `SortableTree` take plain data and callbacks: no class, no style, no ref, no HTML and no function that returns text. A page without access to the DOM can therefore describe them. Their own words they read themselves.
 
 `resources/dev/components.html` shows all three with data of its own. `pnpm build:gallery` builds it, `pnpm exec vite preview -c vite.gallery.config.ts` serves it at `/components.html` (`?theme=dark`, `?lang=de`), and `resources/e2e/components.spec.ts` drives it.
