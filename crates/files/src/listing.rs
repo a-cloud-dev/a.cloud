@@ -6,9 +6,13 @@ use sqlx::PgConnection;
 use crate::{Crumb, Entry, unmoved};
 
 #[derive(Clone, Copy, Debug)]
-pub enum Of<'a> {
+pub enum Which<'a> {
     Ids(&'a [i64]),
     Path(&'a [String]),
+}
+
+#[derive(Clone, Copy, Debug)]
+pub enum Of<'a> {
     Folder(i64),
     Recent,
     Starred,
@@ -83,6 +87,10 @@ pub struct Usage {
     pub trashed: i64,
     pub versions: i64,
     pub quota: Option<i64>,
+}
+
+pub async fn find(c: &mut PgConnection, ctx: &Ctx<'_>, which: Which<'_>) -> Result<Vec<Entry>> {
+    unmoved((c, ctx, which))
 }
 
 pub async fn list(

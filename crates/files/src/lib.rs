@@ -15,8 +15,8 @@ mod write;
 
 pub use entry::{Crumb, Entry, Node, Permissions, Person};
 pub use listing::{
-    Age, By, Counts, Kind, Of, Search, Usage, View, Within, counts, list, paths, readers, room,
-    usage,
+    Age, By, Counts, Kind, Of, Search, Usage, View, Which, Within, counts, find, list, paths,
+    readers, room, usage,
 };
 pub use trash::{Bin, purge, restore, trash};
 pub use write::{

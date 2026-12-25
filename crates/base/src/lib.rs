@@ -11,7 +11,7 @@ pub use ctx::{Actor, Ctx, Gate, Keys, Lens};
 pub use db::{Db, Tx};
 pub use error::{BrokenBody, Error, Result};
 pub use notices::{Notice, notify};
-pub use page::{Ask, Cursor, From, Page};
+pub use page::{Ask, Cursor, Page, Place, only};
 pub use settings::{set_settings, settings};
 
 fn unmoved<A, T>(_: A) -> Result<T> {

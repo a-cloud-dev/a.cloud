@@ -1,5 +1,5 @@
-use acloud_base::{Ask, Ctx, Db, Error, Gate, Page, Result};
-use acloud_files::{Crumb, Entry, Of, View, list, paths};
+use acloud_base::{Ask, Ctx, Db, Error, Gate, Page, Result, only};
+use acloud_files::{Crumb, Entry, Of, View, Which, find, list, paths};
 
 pub struct Folder {
     pub folder: Entry,
@@ -8,7 +8,7 @@ pub struct Folder {
 }
 
 pub async fn root(db: &Db, gate: &dyn Gate, me: i64, view: &View, ask: &Ask) -> Result<Folder> {
-    folder(db, &Ctx::person(me, gate), Of::Path(&[]), view, ask).await
+    folder(db, &Ctx::person(me, gate), Which::Path(&[]), view, ask).await
 }
 
 pub async fn show(
@@ -19,14 +19,18 @@ pub async fn show(
     view: &View,
     ask: &Ask,
 ) -> Result<Folder> {
-    folder(db, &Ctx::person(me, gate), Of::Ids(&[id]), view, ask).await
+    folder(db, &Ctx::person(me, gate), Which::Ids(&[id]), view, ask).await
 }
 
-async fn folder(db: &Db, ctx: &Ctx<'_>, of: Of<'_>, view: &View, ask: &Ask) -> Result<Folder> {
+async fn folder(
+    db: &Db,
+    ctx: &Ctx<'_>,
+    which: Which<'_>,
+    view: &View,
+    ask: &Ask,
+) -> Result<Folder> {
     let c = &mut *db.connection().await?;
-    let folder = list(c, ctx, of, &View::default(), &Ask::first(1))
-        .await?
-        .only()?;
+    let folder = only(find(c, ctx, which).await?)?;
     if !folder.node.is_dir {
         return Err(Error::NotFound);
     }

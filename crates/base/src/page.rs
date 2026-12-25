@@ -4,7 +4,7 @@ use crate::{Error, Result};
 pub struct Cursor(pub String);
 
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
-pub enum From {
+pub enum Place {
     #[default]
     Start,
     After(Cursor),
@@ -13,15 +13,17 @@ pub enum From {
 
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Ask {
-    pub from: From,
+    pub from: Place,
     pub limit: u16,
+    pub has_total: bool,
 }
 
 impl Ask {
     pub const fn first(limit: u16) -> Self {
         Self {
-            from: From::Start,
+            from: Place::Start,
             limit,
+            has_total: false,
         }
     }
 }
@@ -29,12 +31,10 @@ impl Ask {
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Page<T> {
     pub items: Vec<T>,
-    pub total: i64,
     pub next: Option<Cursor>,
+    pub total: Option<i64>,
 }
 
-impl<T> Page<T> {
-    pub fn only(self) -> Result<T> {
-        self.items.into_iter().next().ok_or(Error::NotFound)
-    }
+pub fn only<T>(found: Vec<T>) -> Result<T> {
+    found.into_iter().next().ok_or(Error::NotFound)
 }

@@ -4,19 +4,21 @@
 
 ## Four things to know
 
-**Reading takes a connection, writing takes a `Tx`.** `db.connection()` gives the first, `db.begin()` the second. Several writes in one `Tx` happen together or not at all, with their activity and notices. A `Tx` takes its connection only at the first statement. The first write waits for its turn at the account before that, so a hundred uploads into one account occupy one connection. Therefore look things up first, then `begin`.
+**Reading takes a connection, writing takes a `Tx`.** `db.connection()` gives the first, `db.begin()` the second. Several writes in one `Tx` happen together or not at all, with their activity and notices. A `Tx` takes its connection only at the first statement. The first write waits for its turn at the account before that, so a hundred uploads into one account occupy one connection. Therefore look things up first and give the connection back, then `begin`. A test with a pool of one connection finds a writing function that waits while it holds one.
 
 **`Ctx` says who acts.** A person or a public link, the `Gate`, and which locks the caller may pass: those of the person, or only the tokens a WebDAV client sent. A function without `Ctx` decides nothing about rights; its caller has.
 
 **`Gate` answers for rights.** Files computes from ownership and shares what somebody holds. The gate returns a `Lens`: for each of the 32 combinations of the five rights, what the rules of the administrator leave of it. The lens goes into the statement, so a page is cut after hidden files are gone. It is asked for in every call and never kept.
 
-**Functions take sets.** There is no second function for a single file. `page.only()` takes the one entry or answers "not found".
+**Functions take sets.** There is no second function for a single file. `only(...)` takes the one entry or answers "not found".
 
-## One list
+## Find and list
 
-`list(c, ctx, of, view, ask)` returns every kind of list. `Of` says which files, `View` sorts and filters, `Ask` says where the page starts and how long it is. Without a sort, each list has its own order: recent files by change, the trash by deletion, a search by relevance, everything else by name with folders first.
+`find` names files, by ids or by a path, and returns them in the order asked. What does not exist or may not be seen is missing.
 
-The cursor names the last entry shown, not a number of entries, so new files do not shift the next page. Sorted by name, a file renamed meanwhile can still be missed. A sync client would delete it, so WebDAV sorts by `By::Id`, which never changes.
+`list(c, ctx, of, view, ask)` returns every kind of list. `Of` says which one, `View` sorts and filters, `Ask` says where the page starts and how long it is. Without a sort, each list has its own order: recent files by change, the trash by deletion, a search by relevance, everything else by name with folders first.
+
+The cursor holds the values the last entry was sorted by, and its id. The next page is therefore right even when files arrive, or that entry was renamed or deleted meanwhile. The total is counted only when `Ask` wants it. Sorted by name, a file renamed meanwhile can still be missed. A sync client would delete it, so WebDAV sorts by `By::Id`, which never changes.
 
 ## Who writes which table
 

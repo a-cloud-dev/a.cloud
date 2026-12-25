@@ -1,8 +1,8 @@
 use std::collections::HashMap;
 
-use acloud_base::{Ask, Ctx, Db, Error, Result};
+use acloud_base::{Ctx, Db, Result, only};
 use acloud_files::shares::{self, Grantee, Share, Terms, share};
-use acloud_files::{Crumb, Entry, Of, View, list, paths};
+use acloud_files::{Crumb, Entry, Which, find, paths};
 
 pub struct Shown {
     pub shares: Vec<Share>,
@@ -44,9 +44,7 @@ pub async fn given_by_me(db: &Db, ctx: &Ctx<'_>) -> Result<Shown> {
 
 async fn at(db: &Db, ctx: &Ctx<'_>, path: &[String]) -> Result<Entry> {
     let c = &mut *db.connection().await?;
-    list(c, ctx, Of::Path(path), &View::default(), &Ask::first(1))
-        .await?
-        .only()
+    only(find(c, ctx, Which::Path(path)).await?)
 }
 
 async fn shown(db: &Db, ctx: &Ctx<'_>, shares: Vec<Share>) -> Result<Shown> {
@@ -54,14 +52,10 @@ async fn shown(db: &Db, ctx: &Ctx<'_>, shares: Vec<Share>) -> Result<Shown> {
     let mut nodes: Vec<i64> = shares.iter().map(|share| share.node_id).collect();
     nodes.sort_unstable();
     nodes.dedup();
-    let ask = Ask::first(
-        u16::try_from(nodes.len()).map_err(|_| Error::invalid("shares", "too many at once"))?,
-    );
-    let found = list(c, ctx, Of::Ids(&nodes), &View::default(), &ask).await?;
+    let found = find(c, ctx, Which::Ids(&nodes)).await?;
     Ok(Shown {
         paths: paths(c, ctx, &nodes).await?,
         entries: found
-            .items
             .into_iter()
             .map(|entry| (entry.node.id, entry))
             .collect(),

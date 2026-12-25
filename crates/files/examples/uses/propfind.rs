@@ -1,9 +1,11 @@
 use std::collections::HashMap;
 
-use acloud_base::{Ask, Ctx, Db, Error, From, Result};
+use acloud_base::{Ask, Ctx, Db, Error, Place, Result, only};
 use acloud_files::locks::{self, Lock};
 use acloud_files::properties::{self, Property};
-use acloud_files::{By, Counts, Crumb, Entry, Of, Usage, View, counts, list, paths, usage};
+use acloud_files::{
+    By, Counts, Crumb, Entry, Of, Usage, View, Which, counts, find, list, paths, usage,
+};
 use sqlx::PgConnection;
 use tokio::sync::mpsc::Sender;
 
@@ -36,15 +38,7 @@ pub async fn propfind(
     client: &Sender<Rows>,
 ) -> Result<()> {
     let mut c = db.connection().await?;
-    let entry = list(
-        &mut c,
-        ctx,
-        Of::Path(path),
-        &View::default(),
-        &Ask::first(1),
-    )
-    .await?
-    .only()?;
+    let entry = only(find(&mut c, ctx, Which::Path(path)).await?)?;
     let (id, is_dir) = (entry.node.id, entry.node.is_dir);
     let mut first = rows(&mut c, ctx, vec![entry], wanted).await?;
     if wanted.usage && is_dir {
@@ -82,7 +76,7 @@ async fn children(
         let Some(next) = page.next else {
             return Ok(());
         };
-        ask.from = From::After(next);
+        ask.from = Place::After(next);
     }
 }
 
