@@ -3039,3 +3039,17 @@ tests = ["server/tests/component_http/live_news.rs::a_change_is_on_the_page_at_o
 [feature.ui]
 route = "/apps/{plugin}"
 control = "Page of an installed app"
+
+[[feature]]
+id = "plugins.outdated-app"
+area = "plugins"
+title = "An installed app that no longer fits the server is left out and says on its page that it needs an update, while other apps install and run on; every refusal names the app"
+status = "done"
+endpoints = []
+tests = [
+  "server/tests/component_http/store_unfit.rs::an_app_that_does_not_fit_is_refused_by_name",
+  "server/tests/component_http/store_unfit.rs::an_app_that_no_longer_fits_is_left_out_and_the_others_run_on",
+]
+[feature.ui]
+route = "/admin/apps/{id}"
+control = "Callout that says the app needs an update"

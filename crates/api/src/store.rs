@@ -241,6 +241,14 @@ pub struct StoreTurnedOff {
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize, TS)]
 #[ts(export_to = "api.ts")]
 #[serde(rename_all = "camelCase")]
+pub struct StoreOutdatedRefusal {
+    pub needs_update: String,
+    pub generation: String,
+}
+
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize, TS)]
+#[ts(export_to = "api.ts")]
+#[serde(rename_all = "camelCase")]
 pub struct AdminSecretView {
     pub name: String,
     pub label: String,
@@ -291,6 +299,7 @@ pub struct AdminAppView {
     pub subscriptions: Vec<StoreSubscriptionView>,
     pub turned_off: Vec<StoreTurnedOff>,
     pub works_without: Vec<String>,
+    pub needs_update: bool,
     pub versions: Vec<AdminAppVersionView>,
     pub secrets: Vec<AdminSecretView>,
     pub secret_hosts: Vec<String>,
@@ -336,5 +345,6 @@ pub fn export_store_types(config: &Config) -> Result<(), ExportError> {
     InstallAppRequest::export_all(config)?;
     AppVersionRequest::export_all(config)?;
     StoreRefusal::export_all(config)?;
+    StoreOutdatedRefusal::export_all(config)?;
     AdminAppView::export_all(config)
 }

@@ -94,6 +94,13 @@ database. A process never serves an outdated generation: while the active one
 cannot be prepared, calls answer 503, the reason is logged and shown on
 the plugin engine page, and preparation is tried again after 30 seconds.
 
+A member the active generation already serves may stop fitting when the server is
+updated: it uses a platform function that changed or is gone. It is left out: it
+has no connections, calls to it and to it from other apps answer unavailable, its
+page in the administration says that it needs an update, and its data is kept.
+Everything else runs and other apps can be installed and updated. A package that
+is new or updated has to fit, and every refusal names the app.
+
 Activation and rollback plan, prepare the exact planned generation, commit by
 revision and only then retire the previous one once its calls have ended.
 

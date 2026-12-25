@@ -39,6 +39,7 @@ mod store_servers;
 mod store_signing;
 mod store_slow;
 mod store_switched_off;
+mod store_unfit;
 mod store_world;
 mod surface;
 mod tools;

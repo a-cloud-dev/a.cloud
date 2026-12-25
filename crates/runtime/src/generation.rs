@@ -35,6 +35,7 @@ pub struct GenerationSpec {
     pub edges: Vec<Edge>,
     pub unbound: Vec<(PluginId, String)>,
     pub optional: Vec<(PluginId, String)>,
+    pub kept: Vec<PluginId>,
 }
 
 #[derive(Clone, Debug)]
@@ -43,6 +44,19 @@ pub struct PreparedPlugin {
     pub digest: Digest,
     pub shape: Arc<ComponentShape>,
     pub works_without: Vec<PluginId>,
+    pub is_left_out: bool,
+}
+
+impl PreparedPlugin {
+    pub(crate) fn left_out(plugin: PluginId, digest: Digest) -> Self {
+        Self {
+            plugin,
+            digest,
+            shape: Arc::default(),
+            works_without: Vec::new(),
+            is_left_out: true,
+        }
+    }
 }
 
 pub(crate) struct Member {
@@ -55,19 +69,27 @@ pub(crate) struct GenerationData {
     pub(crate) members: HashMap<PluginId, Member>,
     edges: HashMap<PluginId, HashMap<String, Edge>>,
     optional: HashSet<(PluginId, String)>,
+    left_out: HashSet<PluginId>,
 }
 
 impl GenerationData {
     pub(crate) fn link(
         id: GenerationId,
-        members: HashMap<PluginId, Member>,
+        (members, left_out): (HashMap<PluginId, Member>, HashSet<PluginId>),
         edges: Vec<Edge>,
         unbound: &[(PluginId, String)],
         optional: &[(PluginId, String)],
     ) -> Result<Self> {
-        let optional: HashSet<(PluginId, String)> = optional.iter().cloned().collect();
+        let mut optional: HashSet<(PluginId, String)> = optional.iter().cloned().collect();
         let mut linked: HashMap<PluginId, HashMap<String, Edge>> = HashMap::new();
         for edge in edges {
+            if left_out.contains(&edge.consumer) {
+                continue;
+            }
+            if left_out.contains(&edge.provider) {
+                optional.insert((edge.consumer, edge.interface));
+                continue;
+            }
             let may_be_left = optional.contains(&(edge.consumer.clone(), edge.interface.clone()));
             match check_edge(&members, &edge) {
                 Ok(()) => {}
@@ -90,6 +112,7 @@ impl GenerationData {
             members,
             edges: linked,
             optional,
+            left_out,
         })
     }
 
@@ -115,7 +138,7 @@ impl GenerationData {
             .filter(|(plugin, interface)| plugin == consumer && !self.is_bound(plugin, interface))
             .filter(|(plugin, interface)| self.fits_nowhere(plugin, interface))
             .filter_map(|(_, interface)| peer_of(interface))
-            .filter(|peer| self.members.contains_key(peer))
+            .filter(|peer| self.members.contains_key(peer) || self.left_out.contains(peer))
             .collect();
         peers.sort_by(|a, b| a.as_str().cmp(b.as_str()));
         peers.dedup();
