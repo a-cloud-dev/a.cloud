@@ -1,4 +1,4 @@
-import type { ComponentProps, ComponentPropsWithoutRef, ReactNode } from 'react'
+import type { ComponentPropsWithoutRef, ReactNode } from 'react'
 import { cn } from './shadcn/utils'
 
 type Tone = 'surface' | 'card' | 'muted' | 'elevated' | 'selected' | 'dashed' | 'field' | 'danger' | 'transparent'
@@ -15,7 +15,7 @@ const TONES: Record<Tone, string> = {
   transparent: 'rounded-md border border-transparent',
 }
 
-type FrameProps = ComponentProps<'div'> & {
+type FrameProps = ComponentPropsWithoutRef<'div'> & {
   tone?: Tone
   children: ReactNode
 }

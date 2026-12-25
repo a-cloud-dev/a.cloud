@@ -5,6 +5,7 @@ import { useT } from '@/i18n'
 import { ContextMenu, type MenuEntry } from '@/ui/Menu'
 import { beginEntryDrag, endEntryDrag, useDropTarget } from '@/ui/hooks/dnd'
 import { COARSE_QUERY, useMediaQuery } from '@/ui/hooks/useMediaQuery'
+import { useRevealEntry } from '@/ui/useRevealEntry'
 import { useMarquee } from '@/ui/hooks/useMarquee'
 import { entryIdsInBox, gridColumns } from '@/ui/dom/gridMeasure'
 import { cn } from '@/ui/cn'
@@ -52,6 +53,8 @@ export function BrowserSurface(props: Props) {
   const folders = entries.filter((entry) => entry.isDir).length
   const ordered = entries.map((entry) => entry.id)
   const focusIndex = selection.focus === null ? -1 : ordered.indexOf(selection.focus)
+
+  useRevealEntry(selection.focus)
 
   const marquee = useMarquee({
     onChange: (box) => {
