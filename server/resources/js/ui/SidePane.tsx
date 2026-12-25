@@ -26,7 +26,7 @@ export function SidePane({ pane, storageKey, label, onClose, className, testId, 
   if (pane.covering) {
     return (
       <Sheet open onOpenChange={(open) => (open ? undefined : onClose?.())}>
-        <SheetContent side="right" aria-describedby={undefined} data-testid={testId} className={cn('w-full max-w-full bg-background sm:w-md', className)} onOpenAutoFocus={focus.remember} onCloseAutoFocus={focus.restore}>
+        <SheetContent side="right" aria-describedby={undefined} data-testid={testId} className={cn('w-full max-w-full bg-background sm:w-md', className)} {...focus}>
           <SheetTitle className="sr-only">{label}</SheetTitle>
           {children}
         </SheetContent>

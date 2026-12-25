@@ -22,6 +22,7 @@ function Opener({ children }: { children: (close: () => void) => ReactNode }) {
 
 async function openUser(dialog: UserDialog) {
   await draw(<Opener>{(close) => <UserDialogs dialog={dialog} users={[]} teams={[]} onClose={close} />}</Opener>)
+  control('Open').focus()
   await press('Open')
 }
 
@@ -43,6 +44,7 @@ test('a new user is sent with trimmed names, no email as none and the quota in b
 
   expect(seen[0]).toMatchObject({ method: 'post', url: expect.stringContaining('/admin/users'), data: { username: 'ben', displayName: 'Ben Fischer', email: null, password: 'example-password', isAdmin: false, quotaBytes: null } })
   expect(document.querySelector('[role="dialog"]')).toBeNull()
+  expect(document.activeElement).toBe(control('Open'))
 })
 
 test('a refused name stands at its field and the dialog stays with what was typed', async () => {
