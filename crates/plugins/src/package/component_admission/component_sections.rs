@@ -79,6 +79,15 @@ fn require_reach(manifest: &PluginManifest) -> Result<()> {
         "ports need a unique name of a-z 0-9 _ -, a unique port from 1 to 65535 and an encryption",
     )?;
     require(
+        manifest.workers.len() <= MAX_PORTS
+            && are_distinct(manifest.workers.iter().map(|one| &one.name))
+            && manifest
+                .workers
+                .iter()
+                .all(|one| is_word(&one.name, 40, b"_-")),
+        "workers need unique names of a-z 0-9 _ -",
+    )?;
+    require(
         are_connects(&manifest.connects),
         "connects need a name of a-z 0-9 _ -, ports from 1 to 65535, hosts = \"any\" or a list such as [\"*.example.org\"], and why in English",
     )?;

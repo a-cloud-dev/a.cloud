@@ -27,7 +27,7 @@ impl Room {
         let is_full = state.is_closed || state.lines.len() >= self.limits.max_connections;
         match places.filter(|_| !is_full) {
             Some((of_share, place)) => {
-                let seat = state.take_seat(nowhere, place, None);
+                let seat = state.take_seat(nowhere, Some(place), None);
                 let line = seat.line;
                 if let Some(found) = state.lines.get_mut(&line) {
                     found.target = Some(target.clone());

@@ -62,7 +62,9 @@ impl Room {
     async fn welcome(&self, line: u64, person: Person) -> Option<Person> {
         if let Some(found) = self.state().lines.get_mut(&line) {
             found.person = Some(person.clone());
-            self.shared.welcome(&mut found.place, found.address);
+            if let Some(place) = &mut found.place {
+                self.shared.welcome(place, found.address);
+            }
             found.stranger = None;
         }
         self.is_welcome(line).await.then_some(person)
@@ -83,8 +85,8 @@ impl Room {
     pub(in crate::service) async fn review(&self) -> Result<(), String> {
         let guests: Vec<Guest> = {
             let state = self.state();
-            let lines = state.lines.keys();
-            lines.filter_map(|line| state.guest(*line)).collect()
+            let lines = state.lines.iter().filter(|(_, line)| !line.is_worker);
+            lines.filter_map(|(line, _)| state.guest(*line)).collect()
         };
         if !guests.is_empty() {
             for line in self.host.unwelcome(&guests).await? {

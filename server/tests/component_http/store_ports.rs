@@ -232,11 +232,11 @@ async fn a_port_turned_off_stays_off_when_an_update_changes_its_encryption() {
     world.take_offer(SCANNER).await;
 
     let plugins = &world.app.resolve::<Cloud>().await.plugins;
-    let open = plugins.allowed_ports("default").await.expect("ports");
+    let open = plugins.permanent_parts("default").await.expect("parts");
     assert!(open.is_empty(), "{open:?}");
 
     let (status, body) = allow_again(&world, SCANNER, "inbound-plain").await;
     assert_eq!(status, 302, "{body}");
-    let open = plugins.allowed_ports("default").await.expect("ports");
+    let open = plugins.permanent_parts("default").await.expect("parts");
     assert_eq!(open.len(), 1);
 }

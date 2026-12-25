@@ -7,7 +7,7 @@ use crate::listing::Listing;
 use crate::manifest_sections::{
     AppSection, ConnectSection, CreatesSection, DavSection, EventSection, JobSection,
     LookupsSection, OpensSection, PeersSection, PortSection, ProvidesSection, ServeSection,
-    ServerSection, SigningSection, SubscriptionSection, ToolSection, WebhookSection,
+    ServerSection, SigningSection, SubscriptionSection, ToolSection, WebhookSection, WorkerSection,
 };
 
 #[derive(Clone, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
@@ -149,6 +149,8 @@ pub struct PluginManifest {
     pub jobs: Vec<JobSection>,
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub ports: Vec<PortSection>,
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub workers: Vec<WorkerSection>,
     #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
     pub connects: BTreeMap<String, ConnectSection>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
@@ -256,7 +258,7 @@ impl PluginManifest {
     }
 }
 
-const KEYS: [&str; 42] = [
+const KEYS: [&str; 43] = [
     "apps",
     "dav",
     "serves",
@@ -299,6 +301,7 @@ const KEYS: [&str; 42] = [
     "version",
     "video",
     "webhooks",
+    "workers",
 ];
 
 fn require_known_keys(table: &toml::Table) -> Result<()> {

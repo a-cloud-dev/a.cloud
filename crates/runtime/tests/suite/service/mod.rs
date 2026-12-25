@@ -9,6 +9,7 @@ mod news;
 mod outward;
 mod people;
 mod update;
+mod work;
 
 use acloud_runtime::ServiceLimits;
 use house::House;

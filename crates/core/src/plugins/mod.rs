@@ -9,14 +9,14 @@ use std::sync::{Arc, Mutex};
 use sqlx::PgPool;
 
 pub use components::{
-    Activation, AllowedOutgoing, AllowedPort, ArtifactRef, AssetVariant, BoundEdge,
-    CapabilitySentence, ComponentArtifact, ComponentBlob, ComponentCandidate, ComponentEdge,
-    ComponentError, ComponentFailure, ComponentGrant, ComponentGrantRecord, ComponentHop,
-    ComponentImport, ComponentInstall, ComponentPage, ComponentPageRef, ComponentPlan,
-    ComponentRefusal, ComponentRefusals, ComponentStaging, ComponentSubscription, Cutover,
-    DEFAULT_COMPONENT_SCOPE, Generation, Graph, InstalledComponent, KEPT_EARLIER_GENERATIONS,
-    KNOWN_CAPABILITIES, LiveAsset, LivePage, MAX_COMPONENT_DEPTH, MAX_COMPONENT_EDGES,
-    MAX_COMPONENT_INTERFACES, MAX_COMPONENT_NODES, OfferingApp, OutgoingRight, PrincipalClaim,
+    Activation, AllowedOutgoing, ArtifactRef, AssetVariant, BoundEdge, CapabilitySentence,
+    ComponentArtifact, ComponentBlob, ComponentCandidate, ComponentEdge, ComponentError,
+    ComponentFailure, ComponentGrant, ComponentGrantRecord, ComponentHop, ComponentImport,
+    ComponentInstall, ComponentPage, ComponentPageRef, ComponentPlan, ComponentRefusal,
+    ComponentRefusals, ComponentStaging, ComponentSubscription, Cutover, DEFAULT_COMPONENT_SCOPE,
+    Generation, Graph, InstalledComponent, KEPT_EARLIER_GENERATIONS, KNOWN_CAPABILITIES, LiveAsset,
+    LivePage, MAX_COMPONENT_DEPTH, MAX_COMPONENT_EDGES, MAX_COMPONENT_INTERFACES,
+    MAX_COMPONENT_NODES, OfferingApp, OpenPort, OutgoingRight, PermanentPart, PrincipalClaim,
     RequestedCapability, ResolveError, Rollback, SERVICE_IDENTITY_CAPABILITY, ServedPath,
     ServedTable, StoredAsset, capability_sentence, component_interface_offers, is_known_capability,
     is_port_capability, platform_event_sentence, port_capability, resolve_components,

@@ -50,6 +50,21 @@ pub(super) fn obeyed(connection: u64, word: &str, rest: &str) -> bool {
             Some(server::connect(name, host, port, encryption))
         }
         ("find", [what, name]) => Some(server::look_up(kind(what), name)),
+        ("work", _) => Some(server::attend()),
+        ("trouble", [name]) => {
+            server::trouble(name, None);
+            None
+        }
+        ("trouble", [name, text]) => {
+            server::trouble(name, Some(text));
+            None
+        }
+        ("attend", [name]) => {
+            for line in owned(connection) {
+                server::listen(line, name);
+            }
+            None
+        }
         ("pass", _) => {
             let text = format!("{rest}\n");
             owned(connection)
@@ -110,6 +125,13 @@ pub(super) fn heard(event: Event) -> Option<Event> {
         Event::Closed(ending) if owner(ending.connection).is_some() => {
             say(owner(ending.connection)?, &format!("gone {}", ending.reason));
             forget(ending.connection);
+        }
+        Event::Told(news) if owner(news.connection).is_some() => {
+            say(owner(news.connection)?, &format!("work told {}", news.text));
+        }
+        Event::Stopping(line) if owner(line).is_some() => {
+            say(owner(line)?, "work stops");
+            server::close(line);
         }
         other => return Some(other),
     }

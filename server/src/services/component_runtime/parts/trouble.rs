@@ -1,20 +1,30 @@
 use acloud_core::health::{Check, Status};
-use acloud_runtime::ServiceState;
+use acloud_runtime::{Service, ServiceState};
 
 use super::{Parts, Phase};
 
 const ID: &str = "connections";
 
+fn work_that_fails(service: &Service) -> Option<(Status, String)> {
+    let found = service.troubles();
+    let texts: Vec<String> = found
+        .into_iter()
+        .map(|(name, text)| format!("{name}: {text}"))
+        .collect();
+    (!texts.is_empty()).then(|| (Status::Warning, texts.join("; ")))
+}
+
 fn trouble(phase: &Phase) -> Option<(Status, String)> {
-    let state = match phase {
+    let service = match phase {
         Phase::Starting => return None,
         Phase::Failed { reason, .. } => return Some((Status::Error, reason.clone())),
-        Phase::Running(service) => service.state(),
+        Phase::Running(service) => service,
     };
-    match state {
+    match service.state() {
         ServiceState::Off { reason } => Some((Status::Error, reason)),
         ServiceState::Pausing { reason, .. } => Some((Status::Warning, reason)),
-        ServiceState::Starting | ServiceState::Running | ServiceState::Stopped => None,
+        ServiceState::Running => work_that_fails(service),
+        ServiceState::Starting | ServiceState::Stopped => None,
     }
 }
 

@@ -16,6 +16,7 @@ mod live;
 mod order;
 mod outgoing;
 mod page;
+mod permanent;
 mod ports;
 mod refusals;
 mod resolve;
@@ -43,7 +44,8 @@ pub use live::ComponentHop;
 pub(crate) use live::Unbound;
 pub use outgoing::{AllowedOutgoing, OutgoingRight};
 pub use page::{ComponentPage, ComponentPageRef, LivePage};
-pub use ports::{AllowedPort, is_port_capability, port_capability};
+pub use permanent::{OpenPort, PermanentPart};
+pub use ports::{is_port_capability, port_capability};
 pub use refusals::{ComponentRefusal, ComponentRefusals};
 pub use resolve::{
     ArtifactRef, BoundEdge, ComponentCandidate, ComponentEdge, ComponentImport, Graph,

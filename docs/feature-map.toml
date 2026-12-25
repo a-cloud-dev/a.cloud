@@ -1697,6 +1697,21 @@ route = "/store"
 control = "Connections in the permission list of the install dialog"
 
 [[feature]]
+id = "plugins.permanent-work"
+area = "plugins"
+title = "An app may work on its own without anyone connected to it; work that keeps failing is shown on the health page until it goes on"
+status = "done"
+endpoints = []
+tests = [
+  "server/tests/component_http/parts_work.rs::a_part_with_work_runs_on_when_no_port_is_allowed_any_more",
+  "server/tests/component_http/parts_work.rs::work_that_fails_is_shown_on_the_health_page_until_it_goes_on",
+  "crates/runtime/tests/suite/service/work.rs::work_is_asked_to_end_before_the_server_stops_and_none_begins_after",
+]
+[feature.ui]
+route = "/admin/health"
+control = "Connections to apps"
+
+[[feature]]
 id = "plugins.permanent-part"
 area = "plugins"
 title = "An app may keep running and hold connections on its own port; people sign in there with an app password, and a withdrawn password, account, port or app closes the connections on every node"

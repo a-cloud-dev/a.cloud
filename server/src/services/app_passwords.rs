@@ -19,12 +19,16 @@ pub(crate) async fn targets(
     cloud: &Cloud,
     language: &str,
 ) -> Result<Vec<AppPasswordTarget>, Error> {
-    let ports = cloud.plugins.allowed_ports(DEFAULT_COMPONENT_SCOPE).await?;
+    let parts = cloud
+        .plugins
+        .permanent_parts(DEFAULT_COMPONENT_SCOPE)
+        .await?;
     let served = cloud.plugins.served_table(DEFAULT_COMPONENT_SCOPE).await?;
     let answering = served.paths.iter().filter(|path| path.redirect.is_none());
-    let apps: BTreeSet<&str> = ports
+    let apps: BTreeSet<&str> = parts
         .iter()
-        .map(|port| port.plugin.as_str())
+        .filter(|part| !part.ports.is_empty())
+        .map(|part| part.plugin.as_str())
         .chain(answering.map(|path| path.plugin.as_str()))
         .collect();
     let mut found = Vec::with_capacity(apps.len());

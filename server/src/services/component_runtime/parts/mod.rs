@@ -11,7 +11,7 @@ use std::time::{Duration, Instant};
 
 use acloud_core::Cloud;
 use acloud_core::access::ZoneSnapshot;
-use acloud_core::plugins::{AllowedPort, DEFAULT_COMPONENT_SCOPE};
+use acloud_core::plugins::{DEFAULT_COMPONENT_SCOPE, PermanentPart};
 use acloud_platform::Outward;
 use acloud_runtime::{Error, PluginId, Service, ServiceLimits};
 use arc_swap::ArcSwap;
@@ -33,8 +33,6 @@ const TRUSTED: Duration = Duration::from_secs(3);
 const RETRY: Duration = Duration::from_secs(30);
 const GRACE: Duration = Duration::from_secs(10);
 
-pub(super) type Ports = Vec<AllowedPort>;
-
 enum Phase {
     Starting,
     Running(Arc<Service>),
@@ -43,7 +41,7 @@ enum Phase {
 
 struct Entry {
     serial: u64,
-    ports: Ports,
+    part: PermanentPart,
     phase: Phase,
     is_changing: bool,
 }
@@ -219,11 +217,12 @@ impl Engine {
     async fn settle_parts(self: &Arc<Self>) -> Result<(), String> {
         let text = |error: acloud_core::Error| error.to_string();
         let plugins = &self.cloud.plugins;
-        let found = plugins.allowed_ports(DEFAULT_COMPONENT_SCOPE).await;
-        let mut wanted: HashMap<String, Ports> = HashMap::new();
-        for port in found.map_err(text)? {
-            wanted.entry(port.plugin.clone()).or_default().push(port);
-        }
+        let found = plugins.permanent_parts(DEFAULT_COMPONENT_SCOPE).await;
+        let wanted: HashMap<String, PermanentPart> = found
+            .map_err(text)?
+            .into_iter()
+            .map(|part| (part.plugin.clone(), part))
+            .collect();
         let zones = self.cloud.access.current().await.map_err(text)?;
         self.parts.zones.store(Arc::new(zones));
         self.change_parts(wanted).await;

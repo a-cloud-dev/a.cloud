@@ -223,6 +223,11 @@ impl Service {
             })
     }
 
+    pub fn troubles(&self) -> Vec<(String, String)> {
+        let rooms = self.rooms();
+        rooms.last().map_or_else(Vec::new, |room| room.troubles())
+    }
+
     pub fn tell(&self, name: &str, text: &str) {
         for room in self.rooms() {
             room.tell(name, text);

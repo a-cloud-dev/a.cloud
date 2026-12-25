@@ -4,14 +4,14 @@ use std::sync::Arc;
 use std::sync::atomic::Ordering;
 use std::time::Instant;
 
-use acloud_core::plugins::AllowedPort;
+use acloud_core::plugins::PermanentPart;
 use acloud_runtime::{
     Certificates, PluginId, Replacement, Service, ServiceHost, ServiceLimits, ServicePort,
     ServiceSpec,
 };
 
 use super::host::PartHost;
-use super::{Entry, GRACE, Parts, Phase, Ports, RETRY, close};
+use super::{Entry, GRACE, Parts, Phase, RETRY, close};
 use crate::services::component_runtime::engine::Engine;
 use crate::services::component_runtime::generations::Lease;
 
@@ -20,16 +20,8 @@ const NEVER: &str = "none";
 const NO_CERTIFICATE: &str =
     "this server has no certificate for connections of apps (PLUGIN_TLS_CERT and PLUGIN_TLS_KEY)";
 
-fn digest(ports: &Ports) -> &str {
-    ports.first().map_or("", |port| port.digest.as_str())
-}
-
-fn are_same_doors(one: &Ports, other: &Ports) -> bool {
-    let is_same = |(one, other): (&AllowedPort, &AllowedPort)| {
-        (one.epoch, &one.name, one.port, &one.encryption)
-            == (other.epoch, &other.name, other.port, &other.encryption)
-    };
-    one.len() == other.len() && one.iter().zip(other).all(is_same)
+fn are_same_doors(one: &PermanentPart, other: &PermanentPart) -> bool {
+    one.epoch == other.epoch && one.ports == other.ports
 }
 
 enum Change {
@@ -40,7 +32,7 @@ enum Change {
 struct Next {
     serial: u64,
     plugin: String,
-    ports: Ports,
+    part: PermanentPart,
 }
 
 impl Parts {
@@ -52,7 +44,7 @@ impl Parts {
 }
 
 impl Engine {
-    pub(super) async fn change_parts(self: &Arc<Self>, wanted: HashMap<String, Ports>) {
+    pub(super) async fn change_parts(self: &Arc<Self>, wanted: HashMap<String, PermanentPart>) {
         let (gone, changes) = self.planned(wanted);
         let engine = self.clone();
         let changing = async move {
@@ -78,7 +70,7 @@ impl Engine {
         }
     }
 
-    fn planned(&self, mut wanted: HashMap<String, Ports>) -> (Vec<Entry>, Vec<Change>) {
+    fn planned(&self, mut wanted: HashMap<String, PermanentPart>) -> (Vec<Entry>, Vec<Change>) {
         let mut entries = self.parts.entries();
         let mut gone = Vec::new();
         let mut changes = Vec::new();
@@ -87,7 +79,7 @@ impl Engine {
             .filter(|(plugin, entry)| {
                 wanted
                     .get(*plugin)
-                    .is_none_or(|ports| !are_same_doors(ports, &entry.ports))
+                    .is_none_or(|part| !are_same_doors(part, &entry.part))
             })
             .map(|(plugin, _)| plugin.clone())
             .collect();
@@ -95,14 +87,14 @@ impl Engine {
             gone.extend(entries.remove(&plugin));
         }
         for (plugin, entry) in entries.iter_mut().filter(|(_, entry)| !entry.is_changing) {
-            let Some(ports) = wanted.get(plugin) else {
+            let Some(part) = wanted.get(plugin) else {
                 continue;
             };
-            let is_new = digest(ports) != digest(&entry.ports);
+            let is_new = part.digest != entry.part.digest;
             let next = Next {
                 serial: entry.serial,
                 plugin: plugin.clone(),
-                ports: ports.clone(),
+                part: part.clone(),
             };
             match &entry.phase {
                 Phase::Running(service) if is_new => {
@@ -116,11 +108,11 @@ impl Engine {
             entry.is_changing = true;
         }
         wanted.retain(|plugin, _| !entries.contains_key(plugin));
-        for (plugin, ports) in wanted {
+        for (plugin, part) in wanted {
             let serial = self.parts.serial.fetch_add(1, Ordering::Relaxed);
             let entry = Entry {
                 serial,
-                ports: ports.clone(),
+                part: part.clone(),
                 phase: Phase::Starting,
                 is_changing: true,
             };
@@ -128,7 +120,7 @@ impl Engine {
             changes.push(Change::Begin(Next {
                 serial,
                 plugin,
-                ports,
+                part,
             }));
         }
         (gone, changes)
@@ -174,7 +166,7 @@ impl Engine {
             let mut entries = self.parts.entries();
             match entries.get_mut(&next.plugin) {
                 Some(entry) if entry.serial == next.serial => {
-                    entry.ports = next.ports;
+                    entry.part = next.part;
                     entry.phase = phase;
                     entry.is_changing = false;
                     None
@@ -192,11 +184,11 @@ impl Engine {
     }
 
     async fn started(self: &Arc<Self>, next: &Next) -> Result<Service, String> {
-        let is_encrypted = next.ports.iter().any(|port| port.encryption != NEVER);
+        let is_encrypted = next.part.ports.iter().any(|port| port.encryption != NEVER);
         if is_encrypted && self.parts.certificate.current().is_none() {
             return Err(NO_CERTIFICATE.to_owned());
         }
-        for port in &next.ports {
+        for port in &next.part.ports {
             if u16::try_from(port.port).is_ok_and(|port| port == self.parts.own_port) {
                 return Err(format!("port {} is already used by a.cloud", port.port));
             }
@@ -208,6 +200,7 @@ impl Engine {
         let lease = self.lease_of(next).await?;
         let spec = ServiceSpec {
             ports: next
+                .part
                 .ports
                 .iter()
                 .map(|port| {
@@ -250,7 +243,7 @@ impl Engine {
             .await
             .map_err(|error| error.to_string())?;
         let active = lease.serving.digests.get(&next.plugin);
-        if active.is_some_and(|active| active == digest(&next.ports)) {
+        if active.is_some_and(|active| active == &next.part.digest) {
             Ok(lease)
         } else {
             Err("another version is active".to_owned())
@@ -266,7 +259,7 @@ impl Engine {
             app: self.parts.app.get().cloned(),
             outward: self.parts.outward.get().cloned(),
             plugin: next.plugin.clone(),
-            digest: digest(&next.ports).to_owned(),
+            digest: next.part.digest.clone(),
         })
     }
 }

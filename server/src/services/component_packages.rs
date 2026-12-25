@@ -106,9 +106,14 @@ fn require_part(shape: &ComponentShape, manifest: &PluginManifest) -> Result<(),
 fn require_ports(shape: &ComponentShape, manifest: &PluginManifest) -> Result<(), StagingError> {
     let mut found = shape.exports.iter().chain(&shape.imports);
     let is_permanent = found.any(|one| one.kind == InterfaceKind::Service);
-    let reason = match (is_permanent, manifest.ports.is_empty()) {
-        (true, true) => "a permanent part needs [[ports]] in the manifest",
-        (false, false) => "the manifest lists [[ports]] and the component has no permanent part",
+    let reason = match (
+        is_permanent,
+        manifest.ports.is_empty() && manifest.workers.is_empty(),
+    ) {
+        (true, true) => "a permanent part needs [[ports]] or [[workers]] in the manifest",
+        (false, false) => {
+            "the manifest lists [[ports]] or [[workers]] and the component has no permanent part"
+        }
         _ => return Ok(()),
     };
     Err(refused("acloud:service/part", reason))

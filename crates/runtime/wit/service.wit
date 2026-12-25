@@ -114,6 +114,8 @@ interface connections {
     close: func(connection: u64);
     listen: func(connection: u64, name: string) -> bool;
     identified: func(connection: u64);
+    attend: func() -> u64;
+    trouble: func(worker: string, text: option<string>);
     sign-in: func(connection: u64, name: string, password: string);
     step: func(name: string, input: list<u8>, by: option<u64>) -> u64;
 }

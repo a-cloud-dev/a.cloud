@@ -46,6 +46,8 @@ name = "import"
 name = "talk"
 port = 7400
 encryption = "later"
+[[workers]]
+name = "delivery"
 [peers]
 optional = ["contacts"]
 [secrets]
@@ -154,6 +156,8 @@ fn unsound_sections_are_refused() -> Result<(), Box<dyn Error>> {
         "[[jobs]]\nname = \"a\"\ndaily = \"24:00\"\n",
         "[[jobs]]\nname = \"a\"\nevery = \"1h\"\ndaily = \"03:00\"\n",
         "[[jobs]]\nname = \"a\"\n[[jobs]]\nname = \"a\"\n",
+        "[[workers]]\nname = \"A B\"\n",
+        "[[workers]]\nname = \"a\"\n[[workers]]\nname = \"a\"\n",
         "[[ports]]\nname = \"Talk\"\nport = 7400\nencryption = \"none\"\n",
         "[[ports]]\nname = \"talk\"\nport = 0\nencryption = \"none\"\n",
         "[[ports]]\nname = \"talk\"\nport = 7400\n",

@@ -28,18 +28,7 @@ pub(super) fn taken_back_with<'a>(capability: &'a &'a str) -> &'a [&'a str] {
     }
 }
 
-const ALLOWED: &str = include_str!("../../../sql/plugins/component_allowed_ports.sql");
 const HOLDER: &str = include_str!("../../../sql/plugins/component_port_holder.sql");
-
-#[derive(Clone, Debug, PartialEq, Eq, sqlx::FromRow)]
-pub struct AllowedPort {
-    pub plugin: String,
-    pub digest: String,
-    pub epoch: i64,
-    pub name: String,
-    pub port: i32,
-    pub encryption: String,
-}
 
 pub(super) async fn require_free_port(
     tx: &mut PgConnection,
@@ -70,13 +59,6 @@ pub(super) async fn require_free_port(
 }
 
 impl Plugins {
-    pub async fn allowed_ports(&self, scope: &str) -> crate::Result<Vec<AllowedPort>> {
-        Ok(sqlx::query_as(ALLOWED)
-            .bind(scope)
-            .fetch_all(&self.db)
-            .await?)
-    }
-
     pub async fn component_port_holder(
         &self,
         port: &str,

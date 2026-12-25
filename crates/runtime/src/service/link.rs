@@ -62,7 +62,7 @@ pub(crate) fn link(
     core: &Weak<Core>,
 ) -> wasmtime::Result<()> {
     wait(linker, core)?;
-    outward(linker, core)?;
+    beyond_visitors(linker, core)?;
     let weak = core.clone();
     linker.func_wrap("receive", move |mut store: Store<'_>, (line,): (u64,)| {
         paid(&weak, &mut store, 0)?.receive(line);
@@ -127,6 +127,8 @@ type Destination = (WasmStr, WasmStr, u16, Option<Trust>);
 
 const LONGEST_TARGET_NAME: usize = 40;
 const LONGEST_HOST: usize = 253;
+const LONGEST_WORKER_NAME: usize = 64;
+const LONGEST_TROUBLE: usize = 500;
 
 fn short(store: &Store<'_>, text: &WasmStr, most: usize) -> wasmtime::Result<Option<String>> {
     let text = text.to_str(store)?;
@@ -169,6 +171,41 @@ fn outward(linker: &mut LinkerInstance<'_, SharedCtx>, core: &Weak<Core>) -> was
             Ok((lookup,))
         },
     )
+}
+
+fn beyond_visitors(
+    linker: &mut LinkerInstance<'_, SharedCtx>,
+    core: &Weak<Core>,
+) -> wasmtime::Result<()> {
+    outward(linker, core)?;
+    work(linker, core)
+}
+
+fn work(linker: &mut LinkerInstance<'_, SharedCtx>, core: &Weak<Core>) -> wasmtime::Result<()> {
+    let weak = core.clone();
+    linker.func_wrap("attend", move |mut store: Store<'_>, (): ()| {
+        Ok((paid(&weak, &mut store, 0)?.attend(),))
+    })?;
+    let weak = core.clone();
+    linker.func_wrap(
+        "trouble",
+        move |mut store: Store<'_>, (worker, text): (WasmStr, Option<WasmStr>)| {
+            let room = paid(&weak, &mut store, LONGEST_TROUBLE)?;
+            let worker = short(&store, &worker, LONGEST_WORKER_NAME)?;
+            let text = text
+                .map(|text| begin_of(&store, &text, LONGEST_TROUBLE))
+                .transpose()?;
+            if let Some(worker) = worker {
+                room.trouble(worker, text);
+            }
+            Ok(())
+        },
+    )
+}
+
+fn begin_of(store: &Store<'_>, text: &WasmStr, most: usize) -> wasmtime::Result<String> {
+    let text = text.to_str(store)?;
+    Ok(text[..text.floor_char_boundary(most)].to_owned())
 }
 
 fn wait(linker: &mut LinkerInstance<'_, SharedCtx>, core: &Weak<Core>) -> wasmtime::Result<()> {

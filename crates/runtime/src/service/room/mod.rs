@@ -1,11 +1,13 @@
+mod leaving;
 mod news;
 mod outgoing;
 mod outward;
 mod people;
 mod steps;
+mod work;
 
 use std::{
-    collections::{BTreeSet, HashMap, VecDeque},
+    collections::{BTreeMap, BTreeSet, HashMap, VecDeque},
     net::IpAddr,
     sync::{Arc, Mutex, MutexGuard, PoisonError},
     time::Duration,
@@ -36,12 +38,13 @@ struct Line {
     orders: mpsc::Sender<Order>,
     cut: CancellationToken,
     address: IpAddr,
-    place: Place,
+    place: Option<Place>,
     person: Option<Person>,
     stranger: Option<Counted>,
     target: Option<Arc<Target>>,
     counted: Option<Counted>,
     of_share: Option<OwnedSemaphorePermit>,
+    is_worker: bool,
     is_secure: bool,
     is_signing_in: bool,
     has_arrived: bool,
@@ -72,6 +75,7 @@ struct State {
     is_leaving: bool,
     refuses_steps: bool,
     is_closed: bool,
+    troubles: BTreeMap<String, String>,
 }
 
 pub(super) struct Seat {
@@ -133,7 +137,7 @@ impl Room {
         let place = self.shared.place(address)?;
         let most = self.limits.max_unidentified_per_address;
         let stranger = self.shared.strangers.enter(address, most)?;
-        Some(state.take_seat(address, place, Some(stranger)))
+        Some(state.take_seat(address, Some(place), Some(stranger)))
     }
 
     pub(super) fn arrived(&self, line: u64, port: &str, peer: IpAddr, is_secure: bool) {
@@ -282,46 +286,11 @@ impl Room {
         }
     }
 
-    pub(super) fn begin_leaving(&self, takes_steps: bool) -> Vec<u64> {
-        let mut state = self.state();
-        state.is_leaving = true;
-        state.refuses_steps = !takes_steps;
-        let visitors = state.lines.iter().filter(|(_, line)| line.target.is_none());
-        let mut lines: Vec<u64> = visitors.map(|(id, _)| *id).collect();
-        lines.sort_unstable();
-        lines
-    }
-
-    pub(super) fn ask_to_leave(&self, line: u64) {
-        if self.state().lines.contains_key(&line) {
-            self.push(Event::Stopping(line));
-        }
-    }
-
-    pub(super) fn is_empty(&self) -> bool {
-        self.state().lines.is_empty()
-    }
-
-    pub(super) fn cut(&self, line: u64) {
-        if let Some(found) = self.state().lines.get(&line) {
-            found.cut.cancel();
-        }
-    }
-
-    pub(super) fn end(&self) {
-        let mut state = self.state();
-        state.is_closed = true;
-        state.events.clear();
-        for line in state.lines.values() {
-            line.cut.cancel();
-        }
-    }
-
     pub(super) fn load(&self) -> ServiceLoad {
         let state = self.state();
         let free = self.in_bytes.available_permits();
         ServiceLoad {
-            connections: state.lines.len(),
+            connections: state.lines.values().filter(|line| !line.is_worker).count(),
             waiting_in: self.limits.part_in_bytes().saturating_sub(free),
             waiting_out: state.held_bytes,
         }
@@ -329,7 +298,12 @@ impl Room {
 }
 
 impl State {
-    fn take_seat(&mut self, address: IpAddr, place: Place, stranger: Option<Counted>) -> Seat {
+    fn take_seat(
+        &mut self,
+        address: IpAddr,
+        place: Option<Place>,
+        stranger: Option<Counted>,
+    ) -> Seat {
         self.last += 1;
         let line = self.last;
         let (sender, orders) = mpsc::channel(ORDERS_PER_LINE);
@@ -346,6 +320,7 @@ impl State {
                 target: None,
                 counted: None,
                 of_share: None,
+                is_worker: false,
                 is_secure: false,
                 is_signing_in: false,
                 has_arrived: false,
