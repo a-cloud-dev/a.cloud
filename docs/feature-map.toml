@@ -3103,6 +3103,9 @@ status = "done"
 endpoints = []
 tests = [
   "server/resources/js/remote/host/column.dom.test.tsx::a page that draws its own list leads back from its header %s",
+  "server/resources/js/remote/host/column.dom.test.tsx::back closes what was opened without a new address",
+  "server/resources/js/remote/host/column.dom.test.tsx::back is left to the browser when what is open has an address of its own",
+  "server/resources/js/remote/host/column.dom.test.tsx::back leads out of an app that was opened at one of its things",
   "server/resources/e2e-plugins/presses.spec.ts::${way} leads from what is open back to the list an app draws itself, on a phone only",
 ]
 [feature.ui]
