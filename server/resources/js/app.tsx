@@ -1,11 +1,8 @@
 import '../css/app.css'
 import '@/ui/dom/csp'
 import { createInertiaApp, router } from '@inertiajs/react'
-import type { ReactNode } from 'react'
-import { loadLocale, tNow, useT } from '@/i18n'
+import { loadLocale, tNow } from '@/i18n'
 import { getLocale, tellServer } from '@/i18n/locale'
-import { FieldLabels } from '@/ui/fieldLabels'
-import { NavWords } from '@/ui/navStrip'
 import { SnackbarHost } from '@/ui/Snackbar'
 import { ConfirmHost } from '@/confirmHost'
 import { WindowHost } from '@/remote/host/WindowHost'
@@ -15,15 +12,6 @@ import { keepFocus } from '@/ui/dom/keptFocus'
 import { sayPages } from '@/ui/dom/pageSaid'
 import { watchBack } from '@/ui/hooks/useBackCloses'
 import { watchLoadedPages } from '@/features/files/light'
-
-function Labels({ children }: { children: ReactNode }) {
-  const t = useT()
-  return (
-    <FieldLabels value={{ show: t('field.showPassword'), hide: t('field.hidePassword'), check: (reason, limit) => t(`field.invalid.${reason}`, { limit: limit ?? '' }) }}>
-      <NavWords value={{ unread: (label) => t('shell.nav.unread', { label }), more: t('shell.nav.more') }}>{children}</NavWords>
-    </FieldLabels>
-  )
-}
 
 let current = ''
 let documentHasMedia = false
@@ -64,7 +52,7 @@ void loadLocale(getLocale()).then(() =>
       documentHasMedia = page.props.needsMedia === true
       return (
         <>
-          <Labels>{app}</Labels>
+          {app}
           <SnackbarHost />
           <ConfirmHost />
           <WindowHost />

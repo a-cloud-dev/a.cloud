@@ -1,7 +1,8 @@
 import { useId, useRef, useState, type FocusEvent, type MouseEvent } from 'react'
+import { useT } from '@/i18n'
 import { Avatar } from './Avatar'
 import { InputSuggestions } from './kit/InputSuggestions'
-import { Chips, type ChipTexts } from './peopleField/Chips'
+import { Chips } from './peopleField/Chips'
 import type { PersonEntry } from './peopleField/entries'
 import { usePeople, type PeopleState } from './peopleField/usePeople'
 import { lineClass, lineLabelClass } from './lineField'
@@ -9,7 +10,7 @@ import { cn } from './shadcn/utils'
 
 export type { PersonEntry }
 
-export type PeopleFieldProps = Omit<PeopleState, 'announce'> & {
+export type PeopleFieldProps = PeopleState & {
   label: string
   placeholder?: string
   hint?: string
@@ -18,7 +19,6 @@ export type PeopleFieldProps = Omit<PeopleState, 'announce'> & {
   autoFocus?: boolean
   line?: boolean
   picture?: (person: PersonEntry) => string | undefined
-  texts: ChipTexts & PeopleState['announce'] & { suggestions: string }
 }
 
 const BOX = 'flex min-h-control w-full min-w-0 flex-wrap items-center gap-1 rounded-md border border-input bg-background px-1 py-0.5 text-base text-foreground focus-within:border-ring focus-within:ring-3 focus-within:ring-ring/25 has-[input:disabled]:bg-muted has-[input:disabled]:text-muted-foreground'
@@ -36,14 +36,15 @@ function Suggestion({ person, picture }: { person: PersonEntry; picture: PeopleF
 }
 
 export function PeopleField(props: PeopleFieldProps) {
-  const { label, value, placeholder, hint, error, disabled = false, autoFocus, line = false, picture, texts } = props
+  const { label, value, placeholder, hint, error, disabled = false, autoFocus, line = false, picture } = props
+  const t = useT()
   const id = useId()
   const listId = `${id}-list`
   const note = `${id}-note`
   const input = useRef<HTMLInputElement>(null)
   const chips = useRef<(HTMLElement | null)[]>([])
   const [anchor, setAnchor] = useState<HTMLDivElement | null>(null)
-  const people = usePeople({ ...props, announce: texts }, { input, chips })
+  const people = usePeople(props, { input, chips })
   const { shown, active } = people.suggestions
   const open = shown.length > 0
   const message = error ?? hint
@@ -63,7 +64,7 @@ export function PeopleField(props: PeopleFieldProps) {
         {label}
       </label>
       <div ref={setAnchor} onMouseDown={press} className={line ? 'flex min-h-10 min-w-0 flex-1 flex-wrap items-center gap-1 py-0.5 text-base' : cn(BOX, error && 'border-destructive')}>
-        <Chips people={value} nodesRef={chips} disabled={disabled} texts={texts} picture={picture} onRemove={people.remove} onEdit={people.edit} focusChip={people.focusChip} />
+        <Chips people={value} nodesRef={chips} disabled={disabled} label={label} picture={picture} onRemove={people.remove} onEdit={people.edit} focusChip={people.focusChip} />
         <input
           ref={input}
           id={id}
@@ -97,7 +98,7 @@ export function PeopleField(props: PeopleFieldProps) {
       </span>
       <InputSuggestions
         anchor={open ? anchor : null}
-        label={texts.suggestions}
+        label={t('plugin.people.suggestions')}
         id={listId}
         active={active}
         onPick={(index) => people.commit(shown[index])}

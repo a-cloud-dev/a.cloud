@@ -1,18 +1,19 @@
 import { useRef, useState, type DragEvent, type KeyboardEvent, type ReactNode } from 'react'
+import { useT } from '@/i18n'
 import { showDragLabel } from './hooks/dnd'
 import { useFocusRegistry } from './hooks/useFocusRegistry'
 import { useTouchLock } from './hooks/useTouchLock'
 import { useTouchCarry } from './tree/useTouchCarry'
 import { dropMove, rowsOf, stepMove, zoneAt, type TreeMove, type TreeNode, type TreeRow, type TreeStep, type TreeZone } from './tree/model'
-import { TreeItem, type SortableTreeLabels } from './tree/TreeItem'
+import { TreeItem } from './tree/TreeItem'
 
-export type { SortableTreeLabels, TreeMove, TreeNode }
+export type { TreeMove, TreeNode }
 
 export type SortableTreeProps = {
   nodes: readonly TreeNode[]
   openKeys: readonly string[]
   currentKey?: string | null
-  labels: SortableTreeLabels
+  label: string
   onOpen: (key: string) => void
   onToggle: (key: string, open: boolean) => void
   onLoad?: (key: string) => void
@@ -25,7 +26,8 @@ type Drag = { key: string; over: { key: string; zone: TreeZone } | null }
 
 const STEPS: Partial<Record<string, TreeStep>> = { ArrowUp: 'up', ArrowDown: 'down', ArrowRight: 'in', ArrowLeft: 'out' }
 
-export function SortableTree({ nodes, openKeys, currentKey = null, labels, onOpen, onToggle, onLoad, onMove, onAdd, menu }: SortableTreeProps) {
+export function SortableTree({ nodes, openKeys, currentKey = null, label, onOpen, onToggle, onLoad, onMove, onAdd, menu }: SortableTreeProps) {
+  const t = useT()
   const [focused, setFocused] = useState<string | null>(null)
   const [drag, setDrag] = useState<Drag | null>(null)
   const items = useFocusRegistry()
@@ -71,7 +73,7 @@ export function SortableTree({ nodes, openKeys, currentKey = null, labels, onOpe
   const start = (event: DragEvent, node: TreeNode) => {
     event.dataTransfer.effectAllowed = 'move'
     event.dataTransfer.setData('text/plain', node.title)
-    showDragLabel(event, node.title || labels.untitled)
+    showDragLabel(event, node.title || t('plugin.tree.untitled'))
     setDrag({ key: node.key, over: null })
   }
   const hover = (event: DragEvent, node: TreeNode, zone: TreeZone) => {
@@ -102,12 +104,11 @@ export function SortableTree({ nodes, openKeys, currentKey = null, labels, onOpe
     cancel: () => setDrag(null),
   })
   return (
-    <div ref={treeRef} role="tree" aria-label={labels.tree} aria-description={onMove ? labels.moveKeys : undefined} onDragEnd={() => setDrag(null)} className="flex flex-col gap-px pb-2">
+    <div ref={treeRef} role="tree" aria-label={label} aria-description={onMove ? t('plugin.tree.moveKeys') : undefined} onDragEnd={() => setDrag(null)} className="flex flex-col gap-px pb-2">
       {rows.map((row) => (
         <TreeItem
           key={row.node.key}
           row={row}
-          labels={labels}
           isCurrent={row.node.key === currentKey}
           isReachable={row.node.key === reachable}
           sortable={onMove !== undefined}

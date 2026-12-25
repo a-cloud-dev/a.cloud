@@ -1,6 +1,7 @@
-import { use, useState, type FormEvent } from 'react'
-import { FieldLabels, type FieldFault } from './fieldLabels'
+import { useState, type FormEvent } from 'react'
+import { useT } from '@/i18n'
 
+type FieldFault = 'required' | 'number' | 'email' | 'url' | 'min' | 'max' | 'short' | 'long' | 'format'
 type Field = HTMLInputElement | HTMLTextAreaElement
 type Fault = { reason: FieldFault; limit?: string }
 
@@ -23,9 +24,9 @@ const isFirstFault = (field: Field) =>
 
 export function useFieldCheck() {
   const [fault, setFault] = useState<Fault | null>(null)
-  const { check } = use(FieldLabels)
+  const t = useT()
   return {
-    fault: fault ? check(fault.reason, fault.limit) : null,
+    fault: fault ? t(`field.invalid.${fault.reason}`, { limit: fault.limit ?? '' }) : null,
     onInvalid: (event: FormEvent<Field>) => {
       event.preventDefault()
       setFault(faultOf(event.currentTarget))

@@ -63,7 +63,6 @@ function Pill({ held, kept }: { held: Held; kept: KeptWindow }) {
         mark={<AppMark src={session.plugin.logo} glyph={PLUGIN_ICON_GLYPHS[session.plugin.icon]} />}
         title={kept.title}
         note={t('plugin.from', { name: session.plugin.name })}
-        texts={{ open: t('plugin.dock.back', { title: kept.title }), end: t('plugin.dock.end', { title: kept.title }) }}
         onOpen={() => router.visit(session.link(kept.to) ?? `/apps/${session.plugin.id}`)}
         onEnd={() => (kept.unsaved ? ask(true) : end())}
       />

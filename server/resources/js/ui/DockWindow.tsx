@@ -1,4 +1,5 @@
 import { useRef, type KeyboardEvent, type ReactNode } from 'react'
+import { useT } from '@/i18n'
 import { ChevronUpIcon, Maximize2Icon, Minimize2Icon, MinusIcon, XIcon } from 'lucide-react'
 import { IconButton } from './Button'
 import { useBackCloses } from './hooks/useBackCloses'
@@ -9,8 +10,6 @@ import { cn } from './shadcn/utils'
 
 export type DockSize = 'small' | 'normal' | 'large'
 
-export type DockTexts = { small: string; restore: string; large: string; smaller: string; close: string }
-
 type Props = {
   title: string
   size: DockSize
@@ -19,7 +18,6 @@ type Props = {
   note?: string
   takesFocus?: boolean
   away?: boolean
-  texts: DockTexts
   footer?: ReactNode
   children: ReactNode
 }
@@ -32,7 +30,8 @@ const SIZES: Record<DockSize, string> = {
   large: 'max-md:fixed max-md:inset-0 md:fixed md:inset-10 md:z-10 md:rounded-lg',
 }
 
-function Header({ title, size, onSize, onClose, note, texts, titleRef }: Omit<Props, 'children' | 'footer' | 'takesFocus' | 'away'> & { titleRef: React.RefObject<HTMLButtonElement | null> }) {
+function Header({ title, size, onSize, onClose, note, titleRef }: Omit<Props, 'children' | 'footer' | 'takesFocus' | 'away'> & { titleRef: React.RefObject<HTMLButtonElement | null> }) {
+  const t = useT()
   const small = size === 'small'
   const large = size === 'large'
   return (
@@ -43,13 +42,13 @@ function Header({ title, size, onSize, onClose, note, texts, titleRef }: Omit<Pr
         </button>
       </h2>
       {note ? <span className="hidden shrink-0 text-xs text-subtle @xs:inline">{note}</span> : null}
-      <IconButton small icon={small ? ChevronUpIcon : MinusIcon} label={small ? texts.restore : texts.small} onClick={() => onSize(small ? 'normal' : 'small')} />
+      <IconButton small icon={small ? ChevronUpIcon : MinusIcon} label={small ? t('plugin.dock.restore') : t('plugin.dock.small')} onClick={() => onSize(small ? 'normal' : 'small')} />
       {small ? null : (
         <span className="max-md:hidden">
-          <IconButton small icon={large ? Minimize2Icon : Maximize2Icon} label={large ? texts.smaller : texts.large} onClick={() => onSize(large ? 'normal' : 'large')} />
+          <IconButton small icon={large ? Minimize2Icon : Maximize2Icon} label={large ? t('plugin.dock.smaller') : t('plugin.dock.large')} onClick={() => onSize(large ? 'normal' : 'large')} />
         </span>
       )}
-      {onClose ? <IconButton small icon={XIcon} label={texts.close} onClick={onClose} /> : null}
+      {onClose ? <IconButton small icon={XIcon} label={t('common.close')} onClick={onClose} /> : null}
     </header>
   )
 }

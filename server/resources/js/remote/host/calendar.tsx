@@ -1,7 +1,7 @@
 import { use, useState } from 'react'
 import * as v from 'valibot'
 import { contract, type PropsOf } from '@a-cloud/ui/contract'
-import { useLocale, useT } from '@/i18n'
+import { useLocale } from '@/i18n'
 import { focusEntry, withRoom } from '@/ui/schedule/beside'
 import { Popover } from '@/ui/Popover'
 import { cn } from '@/ui/shadcn/utils'
@@ -26,33 +26,11 @@ const entryOf = (entry: Entry, changes: boolean): ScheduleEntry => ({
   detail: entry.detail,
 })
 
-function useLabels() {
-  const t = useT()
-  return {
-    grid: t('plugin.calendar.grid', { range: '{range}' }),
-    cell: t('plugin.calendar.cell', { day: '{day}', count: '{count}' }),
-    week: t('plugin.calendar.week', { n: '{n}' }),
-    allDay: t('plugin.calendar.allDay'),
-    more: t('plugin.calendar.more', { n: '{n}' }),
-    untitled: t('plugin.calendar.untitled'),
-    list: t('plugin.calendar.list'),
-    empty: t('plugin.calendar.empty'),
-    emptyDay: t('plugin.calendar.emptyDay'),
-    clocksForward: t('plugin.calendar.clocksForward'),
-    clocksBack: t('plugin.calendar.clocksBack'),
-    shortDay: t('plugin.calendar.shortDay'),
-    longDay: t('plugin.calendar.longDay'),
-    earlier: t('plugin.calendar.earlier'),
-    later: t('plugin.calendar.later'),
-  }
-}
-
 export default function RemoteCalendar({ session, node, children: card = [] }: PartProps<'Calendar'>) {
   const { id, props, events } = node
   const filled = use(Filled)
   const on = sends(session, node)
   const locale = useLocale()
-  const labels = useLabels()
   const listens = (name: string) => events.includes(name)
   const [asked, ask] = useDraft(session, id, props.date, listens('date'), 'date')
   const [stepped, setStepped] = useState<string | null>(null)
@@ -84,7 +62,6 @@ export default function RemoteCalendar({ session, node, children: card = [] }: P
         timeZone={props.timeZone ?? Intl.DateTimeFormat().resolvedOptions().timeZone}
         secondTimeZone={props.secondTimeZone}
         locale={locale}
-        labels={labels}
         selectedKey={selected}
         draft={props.draft ? { ...spanOf(props.draft), title: props.draft.title, color: props.draft.signal ?? 'blue' } : null}
         suggestion={props.suggestion ? spanOf(props.suggestion) : null}

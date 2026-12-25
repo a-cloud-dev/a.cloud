@@ -21,7 +21,7 @@ async function field() {
     container.remove()
   }
   const upload = (file: File) => new Promise<string>((resolve, reject) => waiting.set(file.name, { done: () => resolve(`id-${file.name}`), fail: () => reject(new Error('no')) }))
-  await act(async () => root.render(<UploadField label="Files" multiple texts={{ choose: 'Choose', failed: 'failed', remove: (name) => `Remove ${name}` }} upload={upload} onChange={(files) => told.push(files)} />))
+  await act(async () => root.render(<UploadField label="Files" multiple upload={upload} onChange={(files) => told.push(files)} />))
   const pick = (...names: string[]) =>
     act(async () => {
       const input = container.querySelector('input') ?? document.createElement('input')

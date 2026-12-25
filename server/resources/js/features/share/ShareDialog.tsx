@@ -80,32 +80,6 @@ export default function ShareDialog({ entry, onClose }: Props) {
       locale={locale}
       state={list.loaded ? 'ready' : 'loading'}
       roles={roleOptions(t)}
-      labels={{
-        add: t('share.addPeople'),
-        role: t('share.role'),
-        roleOf: t('share.roleFor'),
-        remove: t('share.remove'),
-        done: t('share.done'),
-        people: t('share.peopleWithAccess'),
-        owner: t('share.owner'),
-        suggestions: t('share.suggestions'),
-        noMatches: t('share.noMatches'),
-        loading: t('common.loading'),
-        link: {
-          title: t('share.generalAccess'),
-          closed: t('share.restricted'),
-          closedHint: t('share.restrictedHint'),
-          open: t('share.anyoneWithLink'),
-          openHint: t('share.anyoneHint'),
-          expires: t('share.expires'),
-          pickDate: t('share.pickDate'),
-          protect: t('share.passwordProtect'),
-          newPassword: t('share.newPassword'),
-          changePassword: t('share.passwordChange'),
-          save: t('common.save'),
-          copy: t('share.copyLink'),
-        },
-      }}
       owner={{ key: 'owner', name: entry.owner.displayName, note: entry.owner.username, picture: 'person' }}
       entries={entries}
       query={query}

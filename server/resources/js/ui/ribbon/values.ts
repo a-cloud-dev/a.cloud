@@ -40,11 +40,8 @@ export function createValues(first: Fed = {}) {
 
 export type Values = ReturnType<typeof createValues>
 
-export type RibbonTexts = { fold: string; unfold: string; mixed: string; options: (label: string) => string; size: (columns: number, rows: number) => string; decrease: (label: string) => string; increase: (label: string) => string }
-
 export type Ribbon = {
   values: Values
-  texts: RibbonTexts
   command: (id: string, value?: string) => void
   preview: (id: string, value: string | null) => void
   picture: (file: string) => string | undefined

@@ -1,6 +1,6 @@
 import * as v from 'valibot'
 import { contract, type PropsOf } from '@a-cloud/ui/contract'
-import { useLocale, useT } from '@/i18n'
+import { useLocale } from '@/i18n'
 import { useMinuteClock } from '@/ui/hooks/useMinuteClock'
 import { reordered } from '@/ui/timeline/reorder'
 import { Timeline } from '@/ui/timeline/Timeline'
@@ -32,7 +32,6 @@ function formats(locale: string) {
 
 export default function RemoteTimeline({ session, node }: PartProps<'Timeline'>) {
   const { props } = node
-  const t = useT()
   const locale = useLocale()
   const now = useMinuteClock()
   const [rows, move] = useMoved<typeof node, Row>(session, node, {
@@ -57,21 +56,6 @@ export default function RemoteTimeline({ session, node }: PartProps<'Timeline'>)
       markers={props.markers?.map(({ date, label }) => ({ day: dayOf(date), label }))}
       empty={props.empty}
       format={formats(locale)}
-      texts={{
-        help: t('plugin.timeline.help'),
-        today: t('plugin.timeline.today'),
-        fold: (title) => t('plugin.timeline.fold', { title }),
-        unfold: (title) => t('plugin.timeline.unfold', { title }),
-        draw: (title) => t('plugin.timeline.draw', { title }),
-        show: (title) => t('plugin.timeline.show', { title }),
-        linking: (from, to) => t('plugin.timeline.linking', { from, to }),
-        unlink: (from, to) => t('plugin.timeline.unlink', { from, to }),
-        moved: (title) => t('plugin.timeline.moved', { title }),
-        scale: t('plugin.timeline.scale'),
-        week: t('plugin.timeline.week'),
-        month: t('plugin.timeline.month'),
-        quarter: t('plugin.timeline.quarter'),
-      }}
       onMove={node.events.includes('move') ? (row, span) => move({ id: row, start: isoOf(span.start), end: isoOf(span.end) }) : undefined}
       onOpen={on('open', (row: string) => row)}
       onLink={on('link', (from: string, to: string) => ({ from, to }))}

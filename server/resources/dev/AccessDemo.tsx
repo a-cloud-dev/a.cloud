@@ -1,16 +1,11 @@
 import { useState } from 'react'
-import { AccessDialog, type AccessEntry, type AccessLabels, type AccessTarget } from '@/ui/AccessDialog'
+import { AccessDialog, type AccessEntry, type AccessTarget } from '@/ui/AccessDialog'
 import { Button } from '@/ui/Button'
 import type { Say } from './TreeDemo'
 
 const TEXTS = {
   en: { button: 'Share', title: 'Share “Plan”', viewer: 'Viewer', editor: 'Editor', group: 'Group' },
   de: { button: 'Freigeben', title: '„Plan“ freigeben', viewer: 'Leser', editor: 'Bearbeiter', group: 'Gruppe' },
-}
-
-const LABELS: Record<'en' | 'de', AccessLabels> = {
-  en: { add: 'Add people or groups', role: 'Role', roleOf: 'Role of {name}', remove: 'Remove access', done: 'Done', people: 'People with access', owner: 'Owner', suggestions: 'People and groups', noMatches: 'Nobody found' },
-  de: { add: 'Personen oder Gruppen hinzufügen', role: 'Rolle', roleOf: 'Rolle von {name}', remove: 'Zugriff entfernen', done: 'Fertig', people: 'Personen mit Zugriff', owner: 'Eigentümer', suggestions: 'Personen und Gruppen', noMatches: 'Niemand gefunden' },
 }
 
 export function AccessDemo({ isGerman, say }: { isGerman: boolean; say: Say }) {
@@ -32,7 +27,6 @@ export function AccessDemo({ isGerman, say }: { isGerman: boolean; say: Say }) {
           title={texts.title}
           locale={language}
           state="ready"
-          labels={LABELS[language]}
           roles={[{ value: 'viewer', label: texts.viewer }, { value: 'editor', label: texts.editor }]}
           owner={{ key: 'me', name: 'Mia Example', picture: 'person' }}
           entries={entries}

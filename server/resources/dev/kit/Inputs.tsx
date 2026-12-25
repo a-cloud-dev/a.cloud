@@ -10,15 +10,6 @@ import { NameDemo } from '../InPlaceDemos'
 import { Cell, Group, Wide } from './Cell'
 import { FONTS } from './entries'
 
-const PEOPLE_TEXTS = {
-  remove: (name: string) => `Remove ${name}`,
-  invalid: (name: string) => `${name}, not valid`,
-  added: (name: string) => `Added ${name}`,
-  removed: (name: string) => `Removed ${name}`,
-  chosen: 'Chosen',
-  suggestions: 'Suggestions',
-}
-
 export function Inputs() {
   const de = useLocale() === 'de'
   const [query, setQuery] = useState('')
@@ -60,7 +51,7 @@ export function Inputs() {
         <Wide><InlineInput label="Description" variant="filled" multiline height={80} width="100%" placeholder="Description" value={description} onChange={(event) => setDescription(event.target.value)} /></Wide>
       </Cell>
       <Cell title="Chips in a field">
-        <Wide><PeopleField label="Guests" value={people} onChange={setPeople} texts={PEOPLE_TEXTS} /></Wide>
+        <Wide><PeopleField label="Guests" value={people} onChange={setPeople} /></Wide>
       </Cell>
       <Cell title="Copy field">
         <Wide><CopyField label="Link" value="https://cloud.example.org/s/Xk29" copyLabel="Copy" copiedLabel="Copied" failedLabel="Copying failed" /></Wide>

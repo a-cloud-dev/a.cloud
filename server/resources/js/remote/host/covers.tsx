@@ -33,14 +33,6 @@ export function RemoteBanner({ session, node }: PartProps<'Banner'>) {
       alt={props.alt}
       position={props.position}
       busy={busy}
-      texts={{
-        choose: t(src === undefined ? 'plugin.cover.add' : 'plugin.cover.change'),
-        move: t('plugin.cover.move'),
-        remove: t('plugin.cover.remove'),
-        save: t('plugin.cover.save'),
-        cancel: t('common.cancel'),
-        handle: t('plugin.cover.handle'),
-      }}
       onChoose={node.events.includes('choose') ? choose : undefined}
       onMove={on('move', (position: number) => position)}
       onRemove={on('remove')}

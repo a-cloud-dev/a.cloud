@@ -19,7 +19,6 @@ afterEach(() => {
   document.body.replaceChildren()
 })
 
-const texts = { more: 'More', rename: 'Name', save: 'Save', cancel: 'Cancel' }
 let draws = 0
 
 function Structure() {
@@ -30,7 +29,7 @@ function Structure() {
 function Bar({ phone }: { phone: boolean }) {
   const { file } = useAppBar()
   return file ? (
-    <FileRow file={file} texts={texts} phone={phone} field={null} lens={null} rest={[]}>
+    <FileRow file={file} phone={phone} field={null} lens={null} rest={[]}>
       {null}
     </FileRow>
   ) : (

@@ -34,24 +34,6 @@ export type ScheduleAnchor = { x: number; y: number; side?: 'left' | 'right' | '
 
 export type ScheduleChange = { kind: 'move' | 'resize'; copy: boolean }
 
-export type ScheduleLabels = {
-  grid: string
-  cell: string
-  week: string
-  allDay: string
-  more: string
-  untitled: string
-  list: string
-  empty: string
-  emptyDay: string
-  clocksForward: string
-  clocksBack: string
-  shortDay: string
-  longDay: string
-  earlier: string
-  later: string
-}
-
 export type ScheduleGridProps = {
   view: ScheduleView
   date: string
@@ -62,7 +44,6 @@ export type ScheduleGridProps = {
   timeZone: string
   secondTimeZone?: string | null
   locale: string
-  labels: ScheduleLabels
   selectedKey?: string | null
   draft?: ScheduleDraft | null
   suggestion?: ScheduleSpan | null

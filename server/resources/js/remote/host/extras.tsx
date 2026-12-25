@@ -1,5 +1,4 @@
 import type { ReactNode } from 'react'
-import { useT } from '@/i18n'
 import { uploadForPlugin } from '@/http/pluginCall'
 import { Button } from '@/ui/Button'
 import { useRegisterHotkeys } from '@/ui/hotkeys'
@@ -20,7 +19,6 @@ function RemoteHotkey({ session, node }: PartProps<'Hotkey'>) {
 }
 
 export function RemoteExtra({ session, node, children }: PartProps<Extra>): ReactNode {
-  const t = useT()
   const files = usePageFiles(session)
   const emit = (name: string, detail: Parameters<Session['emit']>[2]) => {
     if (node.events.includes(name)) session.emit(node.id, name, detail)
@@ -33,7 +31,6 @@ export function RemoteExtra({ session, node, children }: PartProps<Extra>): Reac
           label={node.props.label}
           accept={node.props.accept}
           disabled={node.props.disabled || !node.events.includes('drop')}
-          texts={{ failed: t('upload.failed'), refused: t('plugin.upload.refused'), remove: (name) => t('plugin.upload.remove', { name }) }}
           upload={(file, onProgress) => session.uploads.track(uploadForPlugin(session.plugin.id, file, onProgress))}
           onDrop={(files) => emit('drop', files)}
         />
@@ -46,11 +43,6 @@ export function RemoteExtra({ session, node, children }: PartProps<Extra>): Reac
           multiple={node.props.multiple}
           disabled={node.props.disabled}
           error={node.props.error}
-          texts={{
-            choose: t(node.props.multiple ? 'plugin.upload.chooseMany' : 'plugin.upload.choose'),
-            failed: t('upload.failed'),
-            remove: (name) => t('plugin.upload.remove', { name }),
-          }}
           upload={(file, onProgress) => session.uploads.track(uploadForPlugin(session.plugin.id, file, onProgress))}
           onChange={(files) => emit('change', files)}
         />

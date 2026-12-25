@@ -79,6 +79,6 @@ The target opens ready to confirm: nothing has to be typed again, and nothing is
 
 ## Components for plugins
 
-`ScheduleGrid`, `AccessDialog` and `SortableTree` take plain data, texts and callbacks: no class, no style, no ref, no HTML and no function that returns text. A page without access to the DOM can therefore describe them. Texts with a gap are templates such as `'Role of {name}'`.
+`ScheduleGrid`, `AccessDialog` and `SortableTree` take plain data and callbacks: no class, no style, no ref, no HTML and no function that returns text. A page without access to the DOM can therefore describe them. Their own words they read themselves.
 
 `resources/dev/components.html` shows all three with data of its own. `pnpm build:gallery` builds it, `pnpm exec vite preview -c vite.gallery.config.ts` serves it at `/components.html` (`?theme=dark`, `?lang=de`), and `resources/e2e/components.spec.ts` drives it.

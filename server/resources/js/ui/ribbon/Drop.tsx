@@ -1,5 +1,6 @@
 import { useState, type MouseEvent, type ReactElement } from 'react'
 import type { RibbonItem, RibbonSmall } from '@a-cloud/ui/ribbon'
+import { useT } from '@/i18n'
 import { Menu } from '../Menu'
 import { Popover } from '../Popover'
 import { gridKeys } from '../dom/gridKeys'
@@ -56,7 +57,8 @@ function Entries({ control, off, chosen, pick }: RowsProps) {
 }
 
 export function Drop({ control, trigger }: { control: Control; trigger: ReactElement<{ onClick?: (event: MouseEvent<HTMLElement>) => void }> }) {
-  const { command, preview, texts } = useRibbon()
+  const { command, preview } = useRibbon()
+  const t = useT()
   const state = useValue(control.id)
   const [open, setOpen] = useState(false)
   const off = state.off ?? []
@@ -81,7 +83,7 @@ export function Drop({ control, trigger }: { control: Control; trigger: ReactEle
           <GridPicker
             columns={control.squares.columns}
             rows={control.squares.rows}
-            caption={(rows, columns) => texts.size(columns, rows)}
+            caption={(rows, columns) => t('ribbon.size', { columns, rows })}
             onHighlight={(size) => preview(control.id, size ? `${size.columns}x${size.rows}` : null)}
             onPick={(rows, columns) => pick(`${columns}x${rows}`)}
           />

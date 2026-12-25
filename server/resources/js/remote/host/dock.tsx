@@ -31,7 +31,6 @@ export function RemoteDockWindow({ session, node, children = [] }: PartProps<'Do
       onClose={on('close')}
       takesFocus={session.sequence() > 0}
       footer={from < children.length ? children.slice(from) : undefined}
-      texts={{ small: t('plugin.dock.small'), restore: t('plugin.dock.restore'), large: t('plugin.dock.large'), smaller: t('plugin.dock.smaller'), close: t('common.close') }}
     >
       {children.slice(0, from)}
     </DockWindow>

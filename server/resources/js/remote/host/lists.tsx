@@ -68,14 +68,7 @@ export function RemoteList({ session, node, draw }: Props) {
       listKey={listKey}
       label={props.label ?? ''}
       items={items}
-      labels={{
-        select: (title) => t('plugin.table.select', { name: title }),
-        more: (title) => t('plugin.list.more', { title }),
-        up: t('plugin.list.up'),
-        down: t('plugin.list.down'),
-        moveTo: (list) => t('plugin.list.moveTo', { list }),
-        add: props.add ?? t('plugin.list.add'),
-      }}
+      add={props.add}
       selection={props.selectable ? { selected, onChange: select } : undefined}
       onMove={listens('move') ? move : undefined}
       onAdd={sends(session, node)('add', (title: string) => title)}

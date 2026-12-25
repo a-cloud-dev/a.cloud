@@ -1,10 +1,10 @@
-import { isValidElement, use, type ReactElement, type ReactNode } from 'react'
+import { isValidElement, type ReactElement, type ReactNode } from 'react'
+import { useT } from '@/i18n'
 import { Icon, type LucideIcon } from './Icon'
 import { documentLanguage } from './dom/documentLanguage'
 import { Menu, type MenuEntry } from './Menu'
 import { NavBadge } from './NavBadge'
 import { NavTarget, type NavAim } from './NavTarget'
-import { NavWords } from './navStrip'
 import { cn } from './shadcn/utils'
 
 export type StripItemProps = NavAim & {
@@ -34,9 +34,9 @@ export function StripFace({ icon, label, count, strong, children }: Pick<StripIt
 }
 
 export function useNavName(label: string, count?: number | null, strong?: boolean): string {
-  const words = use(NavWords)
+  const t = useT()
   if (count) return `${label}, ${count}`
-  return strong ? words.unread(label) : label
+  return strong ? t('shell.nav.unread', { label }) : label
 }
 
 export function StripItem({ href, onPress, pressed, icon, label, active, count, strong, className }: StripItemProps) {
@@ -51,7 +51,8 @@ export function StripItem({ href, onPress, pressed, icon, label, active, count, 
 type MoreProps = { icon: LucideIcon; entries: readonly MenuEntry[]; active: boolean; strong: boolean; className?: string }
 
 export function StripMore({ icon, entries, active, strong, className }: MoreProps) {
-  const { more } = use(NavWords)
+  const t = useT()
+  const more = t('shell.nav.more')
   const trigger = (
     <button type="button" aria-label={more} aria-current={active ? 'page' : undefined} className={cn(stripClass, className)}>
       <StripFace icon={icon} label={more} strong={strong} />

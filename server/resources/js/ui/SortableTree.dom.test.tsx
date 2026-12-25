@@ -12,14 +12,13 @@ afterEach(() => {
   vi.useRealTimers()
 })
 
-const labels = { tree: 'Pages', expand: 'Expand', collapse: 'Collapse', untitled: 'Untitled', addChild: 'Add', moveKeys: 'Shift and arrows move' }
 const nodes = ['one', 'two'].map((key) => ({ key, parentKey: null, title: key, hasChildren: false }))
 
 async function tree() {
   const moves: TreeMove[] = []
   const holder = document.body.appendChild(document.createElement('div'))
   const root = createRoot(holder)
-  await act(async () => root.render(<SortableTree nodes={nodes} openKeys={[]} labels={labels} onOpen={() => undefined} onToggle={() => undefined} onMove={(move) => void moves.push(move)} />))
+  await act(async () => root.render(<SortableTree nodes={nodes} openKeys={[]} label="Pages" onOpen={() => undefined} onToggle={() => undefined} onMove={(move) => void moves.push(move)} />))
   stops.push(() => {
     act(() => root.unmount())
     holder.remove()

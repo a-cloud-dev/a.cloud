@@ -39,14 +39,7 @@ function Pictures({ name, shots, video }: { name: string; shots: readonly StoreP
     <Gallery
       pictures={shots.map((shot) => ({ src: shot.url, alt: shot.alt }))}
       lead={video === null ? undefined : <Clip src={video} label={t('store.video')} />}
-      labels={{
-        list: t('store.screenshots'),
-        title: t('store.screenshotsOf', { name }),
-        close: t('store.closePicture'),
-        previous: t('store.previousPicture'),
-        next: t('store.nextPicture'),
-        open: (position) => t('store.openPicture', { position, total: shots.length }),
-      }}
+      label={t('store.screenshotsOf', { name })}
     />
   )
 }

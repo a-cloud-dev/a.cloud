@@ -50,8 +50,6 @@ export type OpenPage = BarTarget & {
   end: readonly BarAction[]
 }
 
-export type FileTexts = { more: string; rename: string; save: string; cancel: string }
-
 export function useHeading(state: FileState): Heading {
   return useStore(state.heading)
 }

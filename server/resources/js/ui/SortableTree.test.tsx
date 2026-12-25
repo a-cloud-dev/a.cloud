@@ -11,7 +11,7 @@ const props: SortableTreeProps = {
   ],
   openKeys: ['home'],
   currentKey: 'draft',
-  labels: { tree: 'Pages', expand: 'Expand', collapse: 'Collapse', untitled: 'Untitled', addChild: 'Add child page', moveKeys: 'Shift and arrow keys move a page' },
+  label: 'Pages',
   onOpen: nothing,
   onToggle: nothing,
 }
@@ -29,11 +29,11 @@ test('says level, place and state of every row and lets the tab key reach only t
 
 test('offers moving and adding only when somebody listens', () => {
   const still = renderToStaticMarkup(<SortableTree {...props} />)
-  expect(still).not.toMatch(/draggable="true"|Add child page|aria-description/)
+  expect(still).not.toMatch(/draggable="true"|Add a page below|aria-description/)
   const live = renderToStaticMarkup(<SortableTree {...props} onMove={nothing} onAdd={nothing} />)
   expect(items(live).every((row) => row.includes('draggable="true"'))).toBe(true)
-  expect(live).toContain('Shift and arrow keys move a page')
-  expect(live).toContain('aria-label="Add child page"')
+  expect(live).toContain('Shift with the arrow keys moves the entry')
+  expect(live).toContain('aria-label="Add a page below"')
 })
 
 test('a node with an address is a link, so that it opens in a new tab as well', () => {

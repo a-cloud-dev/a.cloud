@@ -62,7 +62,6 @@ function ShownSearch({ session, node, search }: PartProps<'Page'> & { search: Se
       inputRef={input}
       autoFocus={searching}
       placeholder={search.placeholder}
-      texts={{ clear: t('search.clear'), entries: t('search.suggestions') }}
       value={text}
       onChange={type}
       onEnter={enter}

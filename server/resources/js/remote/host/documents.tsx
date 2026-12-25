@@ -104,7 +104,7 @@ export function RemoteTree({ session, node: tree }: PartProps<'Tree'>) {
       nodes={nodes}
       openKeys={open}
       currentKey={props.current ?? null}
-      labels={{ tree: props.label, expand: t('plugin.tree.expand'), collapse: t('plugin.tree.collapse'), untitled: t('plugin.tree.untitled'), addChild: t('plugin.tree.add'), moveKeys: t('plugin.tree.moveKeys') }}
+      label={props.label}
       onOpen={(key) => {
         const href = nodes.find((node) => node.key === key)?.href
         if (listens('open')) void session.emit(id, 'open', key)

@@ -1,5 +1,6 @@
 import { memo, useId, useRef, useState } from 'react'
 import type { RibbonTab } from '@a-cloud/ui/ribbon'
+import { useT } from '@/i18n'
 import { ChevronDownIcon, ChevronUpIcon } from 'lucide-react'
 import { IconButton } from '../Button'
 import { useFolded } from './useFolded'
@@ -15,6 +16,7 @@ import { RibbonContext, type Ribbon as Wiring } from './values'
 export type RibbonProps = { wiring: Wiring; label: string; tabs: readonly RibbonTab[]; file?: string; onFile: () => void; onTab: (id: string) => void }
 
 function Wide({ wiring, label, tabs: all, file, onFile, onTab }: RibbonProps) {
+  const t = useT()
   const rootRef = useRef<HTMLDivElement>(null)
   const panel = useId()
   const { tabs, active, choose } = useTabs(all, wiring.values, onTab)
@@ -35,7 +37,7 @@ function Wide({ wiring, label, tabs: all, file, onFile, onTab }: RibbonProps) {
       <div className="flex items-center justify-between gap-2 border-b border-border bg-sidebar">
         <TabBar tabs={tabs} active={active?.id} panel={panel} label={label} file={file} onFile={onFile} onPick={pick} onFold={toggle} />
         <span className="pr-1">
-          <IconButton small icon={folded ? ChevronDownIcon : ChevronUpIcon} label={folded ? wiring.texts.unfold : wiring.texts.fold} onClick={toggle} />
+          <IconButton small icon={folded ? ChevronDownIcon : ChevronUpIcon} label={t(folded ? 'ribbon.unfold' : 'ribbon.fold')} onClick={toggle} />
         </span>
       </div>
       {active && (!folded || peek) ? (

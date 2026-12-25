@@ -1,6 +1,6 @@
 import { useEffect, useEffectEvent, useRef, useState, type KeyboardEvent } from 'react'
+import { useT } from '@/i18n'
 import { cn } from '../cn'
-import { fill } from '../fill'
 import { useElementSize } from '../hooks/useElementSize'
 import type { FocusRegistry } from '../hooks/useFocusRegistry'
 import { RowButton } from '../kit/RowButton'
@@ -45,7 +45,8 @@ type Props = {
 
 export function TimeGrid(props: Props) {
   const { days, hourHeight, items, itemMap, now } = props
-  const { fmt, labels, zone } = useScheduleText()
+  const { fmt, zone } = useScheduleText()
+  const t = useT()
   const rootRef = useRef<HTMLDivElement>(null)
   const scrollRef = useRef<HTMLDivElement>(null)
   const headRef = useRef<HTMLDivElement>(null)
@@ -104,7 +105,7 @@ export function TimeGrid(props: Props) {
       ref={rootRef}
       className="relative flex h-full min-h-0 flex-col bg-background outline-none select-none touch-pan-y"
       role="grid"
-      aria-label={fill(labels.grid, { range: fmt.rangeTitle(firstDay, days[days.length - 1] ?? firstDay) })}
+      aria-label={t('plugin.calendar.grid', { range: fmt.rangeTitle(firstDay, days[days.length - 1] ?? firstDay) })}
       aria-colcount={days.length}
       aria-rowcount={3}
       {...interaction.handlers}
@@ -117,7 +118,7 @@ export function TimeGrid(props: Props) {
       <div ref={scrollRef} className="scroll-thin relative min-h-0 flex-1 overflow-x-hidden overflow-y-scroll overscroll-contain">
         <div ref={headRef} className="sticky top-0 z-6 bg-background" role="rowgroup">
           <div className="grid border-b border-border" style={gutterColumns(props.secondZone !== null)} role="row">
-            <div className="flex items-end justify-center pb-2 text-xs text-subtle">{props.showWeek ? fill(labels.week, { n: isoWeekNumber(firstDay) }) : null}</div>
+            <div className="flex items-end justify-center pb-2 text-xs text-subtle">{props.showWeek ? t('plugin.calendar.week', { n: String(isoWeekNumber(firstDay)) }) : null}</div>
             <div className="grid" style={columns}>
               {days.map((day) => {
                 const shape = dayShape(zone, day)
@@ -131,7 +132,7 @@ export function TimeGrid(props: Props) {
                     >
                       {fmt.dayNumber(day)}
                     </RowButton>
-                    {shape.lengthMinutes !== 1440 ? <span className="rounded-sm bg-muted px-1.5 text-xs text-muted-foreground">{shape.lengthMinutes < 1440 ? labels.shortDay : labels.longDay}</span> : null}
+                    {shape.lengthMinutes !== 1440 ? <span className="rounded-sm bg-muted px-1.5 text-xs text-muted-foreground">{shape.lengthMinutes < 1440 ? t('plugin.calendar.shortDay') : t('plugin.calendar.longDay')}</span> : null}
                   </div>
                 )
               })}

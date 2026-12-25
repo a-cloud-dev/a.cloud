@@ -13,7 +13,6 @@ export function CellColor({ engine, value }: { engine: TextEngine; value: string
       label={t('rt.table.cellColor')}
       icon={PaintBucketIcon}
       value={value}
-      texts={{ reset: t('rt.picker.none'), document: t('rt.picker.document'), custom: t('rt.picker.custom'), add: t('rt.picker.add') }}
       onPick={(color) => void engine.exec(setCellBackground(color))}
     />
   )

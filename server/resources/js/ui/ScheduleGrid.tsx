@@ -1,4 +1,5 @@
 import { Suspense, use } from 'react'
+import { useT } from '@/i18n'
 import { useFocusRegistry } from './hooks/useFocusRegistry'
 import { useIsPhone } from './hooks/useMediaQuery'
 import { useMinuteClock } from './hooks/useMinuteClock'
@@ -17,7 +18,7 @@ import { dayNumberOf, dayOfIso, formatLocalDate, zoneTable } from './schedule/ti
 import { TimeGrid } from './schedule/TimeGrid'
 import type { ScheduleAnchor, ScheduleGridProps, ScheduleLane, ScheduleWorkHours } from './schedule/types'
 
-export type { ScheduleAction, ScheduleAnchor, ScheduleChange, ScheduleDraft, ScheduleEntry, ScheduleGridProps, ScheduleLabels, ScheduleLane, ScheduleSpan, ScheduleView, ScheduleWorkHours } from './schedule/types'
+export type { ScheduleAction, ScheduleAnchor, ScheduleChange, ScheduleDraft, ScheduleEntry, ScheduleGridProps, ScheduleLane, ScheduleSpan, ScheduleView, ScheduleWorkHours } from './schedule/types'
 
 const MonthGrid = lazyView(() => import('./schedule/MonthGrid').then((module) => module.MonthGrid), null)
 const EntryList = lazyView(() => import('./schedule/EntryList').then((module) => module.EntryList), null)
@@ -43,12 +44,13 @@ function Schedule(props: ScheduleGridProps) {
   const phone = useIsPhone()
   const now = useMinuteClock()
   const registry = useFocusRegistry()
-  const { view, timeZone: zone, labels, weekStart = 1, hiddenWeekdays = NO_WEEKDAYS, selectedKey = null, newColor = 'blue', onCreate, onChange, onOpen } = props
+  const t = useT()
+  const { view, timeZone: zone, weekStart = 1, hiddenWeekdays = NO_WEEKDAYS, selectedKey = null, newColor = 'blue', onCreate, onChange, onOpen } = props
   const anchor = dayOfIso(props.date)
   const today = dayNumberOf(zoneTable(zone).instantToLocal(now))
   const items = itemsOf(props.entries, zone)
   const itemMap = new Map(items.map((item) => [item.key, item]))
-  const text = { fmt: makeFormatter(props.locale, zone), labels, zone }
+  const text = { fmt: makeFormatter(props.locale, zone), zone }
   const openItem = (key: string, at: ScheduleAnchor) => onOpen?.(key, besideEntry(key, at))
   const onItemKey = itemKeyHandler({ items, zone, registry, onSelect: props.onSelect, onOpen: openItem, onChange, onDelete: props.onDelete })
   const onEmit = (emit: Emit, at: ScheduleAnchor) => {
@@ -69,7 +71,7 @@ function Schedule(props: ScheduleGridProps) {
     const days = daysFrom(anchor, props.dayCount ?? LIST_DAYS)
     return (
       <ScheduleTextContext value={text}>
-        <EntryList days={days} today={today} items={items} emptyText={labels.empty} onOpen={openItem} onAction={props.onAction} />
+        <EntryList days={days} today={today} items={items} emptyText={t('plugin.calendar.empty')} onOpen={openItem} onAction={props.onAction} />
       </ScheduleTextContext>
     )
   }
@@ -91,7 +93,7 @@ function Schedule(props: ScheduleGridProps) {
           </div>
           {phone ? (
             <div className="min-h-0 flex-1 border-t border-border">
-              <EntryList days={[anchor]} today={today} items={items} emptyText={labels.emptyDay} onOpen={openItem} onAction={props.onAction} />
+              <EntryList days={[anchor]} today={today} items={items} emptyText={t('plugin.calendar.emptyDay')} onOpen={openItem} onAction={props.onAction} />
             </div>
           ) : null}
         </div>
@@ -103,7 +105,7 @@ function Schedule(props: ScheduleGridProps) {
   const step = (day: number) => props.onDate?.(formatLocalDate(day))
   return (
     <ScheduleTextContext value={text}>
-      {paged ? <DayPager title={text.fmt.rangeTitle(days[0] ?? anchor, days[days.length - 1] ?? anchor)} earlier={labels.earlier} later={labels.later} onEarlier={() => step(paged.earlier)} onLater={() => step(paged.later)} /> : null}
+      {paged ? <DayPager title={text.fmt.rangeTitle(days[0] ?? anchor, days[days.length - 1] ?? anchor)} earlier={t('plugin.calendar.earlier')} later={t('plugin.calendar.later')} onEarlier={() => step(paged.earlier)} onLater={() => step(paged.later)} /> : null}
       <TimeGrid
         {...shared}
         days={days}

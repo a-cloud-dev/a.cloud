@@ -1,4 +1,5 @@
 import { useId, useRef } from 'react'
+import { useT } from '@/i18n'
 import { UploadIcon } from 'lucide-react'
 import { Button } from './Button'
 import { UploadRows } from './UploadRows'
@@ -12,18 +13,18 @@ type Props = {
   multiple?: boolean
   disabled?: boolean
   error?: string
-  texts: { choose: string; failed: string; remove: (name: string) => string }
   upload: Upload
   onChange: (files: Uploaded[]) => void
 }
 
-export function UploadField({ label, accept, multiple = false, disabled, error, texts, upload, onChange }: Props) {
+export function UploadField({ label, accept, multiple = false, disabled, error, upload, onChange }: Props) {
   const labelId = useId()
   const input = useRef<HTMLInputElement>(null)
   const tell = (now: readonly UploadItem[]) => {
     if (!now.some(isPending)) onChange(uploadedOf(now))
   }
-  const { items, add, remove } = useFieldUploads(upload, texts.failed, (now) => {
+  const t = useT()
+  const { items, add, remove } = useFieldUploads(upload, t('upload.failed'), (now) => {
     if (now.some((item) => item.id !== undefined)) tell(now)
   })
 
@@ -44,9 +45,9 @@ export function UploadField({ label, accept, multiple = false, disabled, error, 
         }}
       />
       <Button variant="outlined" type="button" icon={UploadIcon} disabled={disabled} onClick={() => input.current?.click()}>
-        {texts.choose}
+        {t(multiple ? 'plugin.upload.chooseMany' : 'plugin.upload.choose')}
       </Button>
-      <UploadRows items={items} remove={(key) => tell(remove(key))} removeText={texts.remove} />
+      <UploadRows items={items} remove={(key) => tell(remove(key))} />
       {error ? <p role="alert" className="text-sm text-destructive">{error}</p> : null}
     </div>
   )
