@@ -2471,7 +2471,7 @@ control = "Page unsaved"
 [[feature]]
 id = "plugins.pages.update-waits"
 area = "plugins"
-title = "An update of an app waits while its open page has something unsaved or somebody writes in one of its fields, and comes as soon as that is kept and the field is left"
+title = "An update of an app waits while its open page has something unsaved or somebody writes in one of its fields or surfaces, and comes as soon as that is kept and the field is left"
 status = "done"
 endpoints = []
 tests = [
@@ -2489,6 +2489,17 @@ tests = [
   "server/resources/js/remote/host/updated.dom.test.tsx::a text that several people share takes the update at once, also while somebody writes, but a plain field beside it does not",
   "server/resources/e2e-plugins/updates.spec.ts::whoever writes in a plain field keeps the cursor and every letter, and the update comes afterwards",
   "server/resources/js/remote/host/windows.dom.test.tsx::an update of the app does not take away what is being written",
+  "server/resources/js/remote/host/surfaceWriting.dom.test.tsx::an update waits for a minute after the last word in a surface",
+  "server/resources/js/remote/host/surfaceWriting.dom.test.tsx::an update comes when the surface says it was left, and the page is told",
+  "server/resources/js/remote/host/surfaceWriting.dom.test.tsx::an update comes when somebody goes from the surface to the page around it",
+  "server/resources/js/remote/host/surfaceWriting.dom.test.tsx::a surface that says without end that somebody writes gets the update in the end",
+  "server/resources/js/remote/host/surfaceWriting.dom.test.tsx::whoever has written for long before the update came still gets the whole wait",
+  "server/resources/js/remote/host/surfaceWriting.dom.test.tsx::a surface without the keyboard, one that floods and one that is gone hold nothing back",
+  "server/resources/e2e-plugins/surface-writing.spec.ts::no letter is lost when an update comes while somebody types in a surface, run",
+  "server/resources/e2e-plugins/surface-writing.spec.ts::two updates two seconds apart lose no letter either",
+  "server/resources/e2e-plugins/surface-writing.spec.ts::an update waits for whoever writes in an editor of its own kind:",
+  "server/resources/e2e-plugins/surface-writing.spec.ts::somebody who only looks, presses keys that write nothing or presses a button holds nothing back",
+  "server/resources/e2e-plugins/surface-writing.spec.ts::a composition holds the update back from its first letter",
 ]
 [feature.ui]
 route = "/apps/{plugin}"

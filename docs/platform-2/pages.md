@@ -55,6 +55,7 @@ A surface is the part of a page a plugin draws itself: an editor, a canvas, a vi
 | Messages | Over a `MessagePort`: the `data` property and theme in, `send`/`onMessage` with the page code, `read` of the files the element names, `upload`. At most 200 per second and 256 000 characters each, a message of another shape closes the surface | Drawing and typing need no message at all |
 | Leaving | A second load of the frame closes the surface | The page of the shell refuses other origins with `default-src 'self'` |
 | Shortcuts | The global ones of the shell are forwarded from the surface | Command palette works from inside an editor |
+| Somebody writes in it | The start script says `writing`, at most once a second, on input, compositions, paste and keys that write, also when the script of the plugin cancels them; and `left` when the field is left. Never what was written | An update of the app waits for it as for a field: until it is left, a minute after the last word, and ten minutes in all, because the frame is not trusted. Without the keyboard in the frame the shell does not believe it |
 
 ### Reach of a surface
 

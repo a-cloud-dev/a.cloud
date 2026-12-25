@@ -8,6 +8,7 @@ import { uploadForPlugin } from '@/http/pluginCall'
 import { Button } from '@/ui/Button'
 import { Empty } from '@/ui/Empty'
 import { globalKeys, runGlobalKey } from '@/ui/hooks/hotkeys'
+import { watchFrameWriting, type FrameWriting } from '@/ui/hooks/frameWriting'
 import { surfaceTheme, watchSurfaceTheme } from '@/ui/hooks/surfaceEnvironment'
 import { useSurfaceLink } from '@/ui/hooks/useSurfaceLink'
 import { SurfaceFrame } from '@/ui/SurfaceFrame'
@@ -32,6 +33,7 @@ type Wiring = {
   started: number
   rooms: ReturnType<typeof surfaceRooms>
   reach: ReturnType<typeof surfaceReach>
+  writing: FrameWriting
   painted: () => void
 }
 
@@ -42,7 +44,7 @@ function fileOf(session: Session, id: number, name: string): string {
   return url
 }
 
-function handlers({ session, id, fail, started, rooms, reach, painted }: Wiring): SurfaceHandlers {
+function handlers({ session, id, fail, started, rooms, reach, writing, painted }: Wiring): SurfaceHandlers {
   return {
     open: reach.open,
     download: reach.download,
@@ -51,6 +53,8 @@ function handlers({ session, id, fail, started, rooms, reach, painted }: Wiring)
       if (session.node(id)?.events.includes('message')) session.emit(id, 'message', { type, data })
     },
     shortcut: runGlobalKey,
+    writing: writing.wrote,
+    left: writing.left,
     read: async (name) => new Uint8Array(await getBytes(fileOf(session, id, name))).buffer,
     fontList: async () => (await import('../surface/sharedFonts.ts')).sharedFontList(),
     font: async (wanted) => (await import('../surface/sharedFonts.ts')).sharedFont(wanted),
@@ -84,8 +88,9 @@ function LiveSurface({ session, id, props, fail }: Props & { fail: (reason: stri
       const data = current(session, id)?.data ?? null
       const files = Object.keys(current(session, id)?.files ?? {})
       const rooms = surfaceRooms(liveRooms, session.plugin.id, `${session.plugin.digest}.${session.plugin.assets ?? ''}`)
-      release.current.push(rooms.leaveAll)
-      const opened = openSurface(frame, { data, files, fonts, theme: surfaceTheme(), shortcuts: globalKeys() }, handlers({ session, id, fail, started, rooms, reach, painted: () => setReady(true) }))
+      const writing = watchFrameWriting(session, element)
+      release.current.push(rooms.leaveAll, writing.stop)
+      const opened = openSurface(frame, { data, files, fonts, theme: surfaceTheme(), shortcuts: globalKeys() }, handlers({ session, id, fail, started, rooms, reach, writing, painted: () => setReady(true) }))
       host.current = opened
       release.current.push(session.surface(id, opened.message, reach.focus), watchSurfaceTheme(opened.theme), opened.close)
     })

@@ -116,13 +116,14 @@ function picked(props: Record<string, unknown>, only: readonly string[]): Record
 
 const CREATES = [['docx', 'Document'], ['xlsx', 'Spreadsheet'], ['pptx', 'Presentation']].map(([extension, en]) => ({ extension, names: { en }, icon: null }))
 const OPENERS = { apps: [{ id: 'office', name: 'Office', logo: null, extensions: ['docx', 'xlsx', 'pptx'], types: [], creates: CREATES }], defaults: {} }
+const ALWAYS = ['plugin', 'view', 'files', 'watching']
 const ONE_PAGE = { pageName: 'page', previousPage: null, nextPage: null, currentPage: 1 }
 
 function pageObject(result: Extract<PageResult, { component: string }>, session: Session, url: string, request: IncomingMessage) {
   const user = USERS.find(({ id }) => id === session.userId) ?? null
   const partial = request.headers['x-inertia-partial-component'] === result.component
   const only = String(request.headers['x-inertia-partial-data'] ?? '').split(',').filter(Boolean)
-  const props = partial && only.length > 0 ? picked(result.props, only) : result.props
+  const props = partial && only.length > 0 ? { ...picked(result.props, only), ...picked(result.props, ALWAYS) } : result.props
   const errors = session.errors
   session.errors = {}
   return {
