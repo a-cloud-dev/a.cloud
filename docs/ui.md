@@ -25,6 +25,16 @@ They live in `server/resources/css/tokens.css`, with light and dark mode via `.d
 - A button shows one icon: in front, or a chevron behind when it opens something, never both. The types do not allow two.
 - A button takes no `className` in a feature. Its look comes from props, its place from the parent. Icons are passed as `icon={PlusIcon}`, so the button draws every one in the same size and stroke. ESLint enforces both, and bans `[&_svg]:…` selectors that restyle another component.
 
+## Hooks, effects and state
+
+- `features`, `pages`, `layouts` and `apps` hold no effects and do not touch the browser. In `ui/` and `remote/host/` an effect stands beside its component. A hook that only renames `useEffect` is not written.
+- A hook of our own needs two using files, or a state machine worth its own test. `ui/hooks/` holds only hooks that are shared; every other hook stands beside its user. No two exported hooks share a name.
+- A plain function that touches the browser is not a hook and lives in `ui/dom/`.
+- State that distant parts share lives in a `createStore` of `ui/store.ts`, never in a listener set by hand. State of one component is `useState`, as many as it needs, never a copy of its props.
+- `ui/` may use `@/i18n` for its own texts. It knows neither `features` nor `http`.
+
+`cargo xtask verify` checks the hooks and stores (`web-hooks`), ESLint the rest. What was there before stands in `docs/web-hooks.toml`; that list only gets shorter.
+
 ## Components
 
 Props are listed in full. The props listed after "new" were added for the shadcn rebuild.

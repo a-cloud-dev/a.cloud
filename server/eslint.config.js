@@ -6,14 +6,15 @@ import globals from 'globals'
 import acloud from './eslint/acloud-plugin.js'
 
 const HOOKS_DIR = 'resources/js/ui/hooks/**'
+const BROWSER_PARTS = ['resources/js/ui/**', 'resources/js/remote/host/**']
 const TIMER_FILE = 'resources/js/ui/timers.ts'
 
 const EFFECT_MESSAGE =
-  'Effects are only allowed in resources/js/ui/hooks, in small named hooks that sync with a browser API. Use page props, compute during render, act in the event handler, or reset with `key`.'
+  'Effects belong beside their component in resources/js/ui or resources/js/remote/host, to sync with a browser API. Use page props, compute during render, act in the event handler, or reset with `key`.'
 const TIMER_MESSAGE =
   'Timers live in resources/js/ui/timers.ts only. The cause is usually a state or layout problem: use CSS transitions, transitionend or React state.'
 const DOM_MESSAGE =
-  'Direct browser access belongs in resources/js/ui/hooks or resources/js/http. Wrap it in a hook there and use the hook.'
+  'Direct browser access belongs in resources/js/ui, resources/js/remote/host or resources/js/http. Use the component or function that does it, or add one there.'
 const HTTP_MESSAGE = 'Network access belongs in resources/js/http. Use Inertia visits, useHttp, or the helpers exported from http.'
 
 const nameSelectors = (names, message) => [
@@ -238,19 +239,22 @@ export default tseslint.config(
   },
   {
     files: ['resources/js/ui/**'],
-    rules: { 'no-restricted-imports': ['error', { paths: ROUTER_BANS, patterns: patterns([noFeatures, noPages, { group: ['@/i18n', '@/i18n/*', '@/http', '@/http/*'], message: 'ui is the bottom layer and imports nothing of ours above it.' }]) }] },
+    rules: { 'no-restricted-imports': ['error', { paths: ROUTER_BANS, patterns: patterns([noFeatures, noPages, { group: ['@/http', '@/http/*'], message: 'ui draws what it is given and knows no server. Only i18n lies below it.' }]) }] },
   },
   {
     files: ['resources/js/i18n/**'],
     rules: { 'no-restricted-imports': ['error', { paths: ROUTER_BANS, patterns: patterns([noFeatures, noPages]) }] },
   },
   {
-    files: [HOOKS_DIR],
+    files: BROWSER_PARTS,
     rules: {
       'no-restricted-syntax': ['error', ...memoSelectors, ...timerSelectors, ...httpCallSelectors, ...moduleSelectors],
       'no-restricted-globals': ['error', ...httpGlobals],
-      'acloud/state-discipline': ['error', { allowParamState: true }],
     },
+  },
+  {
+    files: [HOOKS_DIR],
+    rules: { 'acloud/state-discipline': ['error', { allowParamState: true }] },
   },
   {
     files: ['resources/js/http/**'],
@@ -260,7 +264,7 @@ export default tseslint.config(
     },
   },
   {
-    files: ['resources/js/remote/realm/**', 'resources/js/remote/host/session.ts'],
+    files: ['resources/js/remote/realm/**'],
     rules: { 'no-restricted-globals': ['error', ...httpGlobals] },
   },
   {
