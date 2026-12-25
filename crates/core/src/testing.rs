@@ -18,7 +18,7 @@ use crate::server_login::role_of;
 
 const PREFIX: &str = "acloud_t_";
 const STALE_AFTER_SECONDS: i64 = 3600;
-const IDLE_AFTER_SECONDS: i64 = 120;
+const IDLE_AFTER_SECONDS: i64 = 900;
 
 pub struct TestDatabase {
     pub url: String,
