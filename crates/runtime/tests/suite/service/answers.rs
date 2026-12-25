@@ -8,7 +8,7 @@ use super::{
 
 const REQUEST: &[u8] = b"GET / HTTP/1.1\r\nHost: cloud\r\nCookie: session=secret\r\n\r\n";
 
-const ANSWERS: [&str; 10] = [
+const ANSWERS: [&str; 12] = [
     "HTTP/1.1 200 OK^^<script></script>",
     "http/1.1 200 ok^^",
     "HTTP 200 OK^^",
@@ -19,6 +19,8 @@ const ANSWERS: [&str; 10] = [
     "^^^^^^^^^^HTTP/1.1 200 OK^^",
     "^|^|H|T|T|P/1.1 200 OK^^",
     "xx|ht|tp/1.1 200 OK^^",
+    "xxxxxHTTP/1.1 200 OK^^",
+    "xxxxxxxxxxxxxxxxICY 200 OK^^",
 ];
 
 const GREETINGS: [&str; 8] = [
@@ -48,6 +50,14 @@ async fn no_answer_of_the_web_leaves_a_plain_port() {
         let heard = client.rest().await;
         assert!(!is_an_answer(&heard), "{answer:?} left as {heard:?}");
     }
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn nothing_leaves_of_a_start_that_turns_into_an_answer() {
+    let house = House::open(ServiceLimits::default()).await;
+    let mut client = house.enter_mute().await;
+    client.say("pieces xxxxx|HT|TP/1.1 200 OK^^").await;
+    assert!(client.rest().await.is_empty());
 }
 
 #[tokio::test(flavor = "multi_thread")]
@@ -84,8 +94,8 @@ async fn greetings_of_other_protocols_go_through() {
         client.say(&format!("pieces {greeting}")).await;
         let sent = greeting.replace('|', "").replace('^', "\r\n");
         assert_eq!(client.take(sent.len()).await, sent.as_bytes(), "{greeting}");
-        client.say("echo HTTP/1.1 comes later").await;
-        assert_eq!(client.hear().await, "HTTP/1.1 comes later");
+        client.say("echo and much later HTTP/1.1 comes").await;
+        assert_eq!(client.hear().await, "and much later HTTP/1.1 comes");
     }
 }
 

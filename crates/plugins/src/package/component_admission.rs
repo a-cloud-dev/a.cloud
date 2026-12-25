@@ -13,6 +13,7 @@ mod serves;
 mod tools;
 
 pub use assets::asset_media_type;
+pub use component_sections::KEPT_PORTS;
 pub use page::{NavEntry, PackagePage, PageManifest, Side, SurfaceSpec};
 pub use provided_sections::is_field_interface;
 pub use tools::{TOOLS_SCOPE, check_tool_input};

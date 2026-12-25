@@ -39,13 +39,18 @@ pub(super) struct Paced<F> {
     work: Pin<Box<F>>,
     rest: Option<Pin<Box<Sleep>>>,
     budgets: [Arc<Budget>; 2],
+    little: Arc<Budget>,
 }
+
+const LITTLE_OF_A_SPAN: u32 = 20;
 
 impl<F: Future> Paced<F> {
     pub(super) fn new(work: F, budgets: [Arc<Budget>; 2]) -> Self {
+        let span = budgets[1].span;
         Self {
             work: Box::pin(work),
             rest: None,
+            little: Budget::new(span / LITTLE_OF_A_SPAN, span),
             budgets,
         }
     }
@@ -72,8 +77,10 @@ impl<F: Future> Future for Paced<F> {
         let begun = Instant::now();
         let polled = self.work.as_mut().poll(context);
         let spent = begun.elapsed();
-        let budgets = self.budgets.iter();
-        let until = budgets.filter_map(|budget| budget.spent_until(spent)).max();
+        let is_little = self.little.spent_until(spent).is_none();
+        let [own, shared] = &self.budgets;
+        let shared = shared.spent_until(spent).filter(|_| !is_little);
+        let until = own.spent_until(spent).max(shared);
         if let Some(until) = until.filter(|_| polled.is_pending()) {
             self.rest = Some(Box::pin(sleep_until(until)));
             if self.has_rested(context) {
@@ -121,5 +128,29 @@ mod tests {
         let computed = SLICE * u32::try_from(slices.load(Ordering::Relaxed)).unwrap();
         assert!(computed > Duration::ZERO);
         assert!(computed < Duration::from_millis(400), "{computed:?}");
+    }
+
+    #[tokio::test(flavor = "multi_thread", worker_threads = 4)]
+    async fn a_part_that_computes_little_does_not_wait_for_busy_ones() {
+        let span = Duration::from_secs(2);
+        let together = Budget::new(Duration::from_millis(20), span);
+        let paced = |slices: &Arc<AtomicU64>| {
+            let budgets = [Budget::new(span, span), together.clone()];
+            tokio::spawn(Paced::new(busy(slices.clone()), budgets))
+        };
+        let hogs = [paced(&Arc::default()), paced(&Arc::default())];
+        tokio::time::sleep(span / 4).await;
+
+        let polite = async {
+            for _ in 0..100 {
+                tokio::task::yield_now().await;
+            }
+        };
+        let budgets = [Budget::new(span, span), together.clone()];
+        let done = tokio::spawn(Paced::new(polite, budgets));
+        let done = tokio::time::timeout(span / 4, done).await;
+
+        hogs.iter().for_each(|hog| hog.abort());
+        assert!(done.is_ok(), "the polite part waits for the busy ones");
     }
 }

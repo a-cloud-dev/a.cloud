@@ -18,7 +18,7 @@ pub use manifest_sections::{
     ProvidesSection, ServeSection, SigningSection, SubscriptionSection, ToolAccess, ToolSection,
 };
 pub use package::{
-    ComponentAdmission, PackageSignature, TOOLS_SCOPE, build_acpkg, check_tool_input,
+    ComponentAdmission, KEPT_PORTS, PackageSignature, TOOLS_SCOPE, build_acpkg, check_tool_input,
     is_field_interface, require_public_key, sanitize_entry_path, sha256_hex, sign_bytes,
     verify_component_package, verify_signature,
 };

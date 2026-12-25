@@ -1,7 +1,7 @@
 use std::time::Duration;
 
 use acloud_core::Cloud;
-use acloud_core::testing::rights::cut_channel;
+use acloud_core::testing::rights::{cut_channel, rewrite_stored_port};
 use serde_json::json;
 
 use crate::component_http::fixtures::Fixture;
@@ -120,6 +120,24 @@ async fn a_port_in_use_is_said_on_the_health_page_and_opens_later() {
     site.switch(true).await;
     let mut client = site.connect(FIRST).await;
     assert_eq!(client.ask("echo open").await, "open");
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn a_stored_part_with_a_port_that_apps_no_longer_get_stays_shut_and_says_why() {
+    let site = Site::open("none").await;
+    assert_eq!(site.health_until("ok").await["status"], "ok");
+    site.switch(false).await;
+    tokio::time::sleep(WITHDRAWN).await;
+    let cloud = site.world.app.resolve::<Cloud>().await;
+    rewrite_stored_port(&cloud.db, SCANNER, 80)
+        .await
+        .expect("a part from before");
+
+    site.switch(true).await;
+
+    let check = site.health_until("error").await;
+    let text = check["facts"].to_string();
+    assert!(text.contains("port 80 is not given to apps"), "{text}");
 }
 
 #[tokio::test(flavor = "multi_thread")]

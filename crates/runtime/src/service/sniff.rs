@@ -12,9 +12,11 @@ const METHODS: [&[u8]; 9] = [
 const TARGETS: &[u8] = b"/*";
 const ENCRYPTION: &[u8] = &[0x16, 0x03];
 const ANSWER: &[u8] = b"http";
-const OLD_ANSWER: &[u8] = b"icy";
+const LATE_ANSWER: &[u8] = b"http/";
+const OLD_ANSWER: &[u8] = b"icy ";
 const MOST_SKIPPED: usize = 4;
-const MOST_LOOKED_AT: usize = MOST_SKIPPED + ANSWER.len();
+const FARTHEST_ANSWER: usize = 16;
+const MOST_LOOKED_AT: usize = FARTHEST_ANSWER + LATE_ANSWER.len();
 
 #[derive(Debug, PartialEq, Eq)]
 pub(super) enum Start {
@@ -56,8 +58,10 @@ impl Answer {
         }
         let room = MOST_LOOKED_AT - self.0.len();
         self.0.extend(bytes.iter().take(room));
-        let skipping = (0..=MOST_SKIPPED).map(|skipped| self.reads(skipped, ANSWER));
-        let found: Vec<Option<bool>> = skipping.chain([self.reads(0, OLD_ANSWER)]).collect();
+        let near = (0..=MOST_SKIPPED).map(|from| self.reads(from, ANSWER));
+        let late = (MOST_SKIPPED + 1..=FARTHEST_ANSWER).map(|from| self.reads(from, LATE_ANSWER));
+        let old = (0..=FARTHEST_ANSWER).map(|from| self.reads(from, OLD_ANSWER));
+        let found: Vec<Option<bool>> = near.chain(late).chain(old).collect();
         if found.contains(&Some(true)) {
             Start::Browser
         } else if found.contains(&Some(false)) {
@@ -117,6 +121,9 @@ mod tests {
             b"icy 200",
             b"xxxxhTtP",
             b"\r\n\n\r\r\nHTTP",
+            b"xxxxxHTTP/1.1 200 OK",
+            b"xxxxxxxxxxxxxxxxhttp/1.1",
+            b"xxxxxxxxxxxxxxxxICY 200",
         ] {
             for cut in 0..answer.len() {
                 let mut heard = Answer::default();
@@ -131,14 +138,17 @@ mod tests {
             b"* OK ready",
             b"SSH-2.0-x",
             b"+OK\r\n",
-            b"xxxxxHTTP",
+            b"xxxxxHTTP:",
+            b"xxxxxxxxxxxxxxxxxHTTP/1.1",
         ] {
-            assert_eq!(
+            assert_ne!(
                 Answer::default().goes_on(greeting),
-                Start::Other,
+                Start::Browser,
                 "{greeting:?}"
             );
         }
+        let long = b"220 mail.example.org ESMTP ready\r\n";
+        assert_eq!(Answer::default().goes_on(long), Start::Other);
     }
 
     #[test]
