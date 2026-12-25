@@ -261,7 +261,7 @@ Vector storage: `halfvec(384)` (recall 0.998 against float32 on the subset), cos
 
 Operators: `von:`, `an:`, `typ:`, `in:`, `vor:`, `nach:`, `am:`, date words in German and English, `"phrase"`, `-word`. Operators only narrow the result.
 
-The vector tests in `crates/core/tests/search/vectors.rs` return early when pgvector 0.8 is missing.
+The vector tests in `crates/core/tests/search/vectors.rs` need pgvector 0.8. Without it they say NOT RUN, and in CI they fail.
 
 Not built: answering questions from the hits.
 
