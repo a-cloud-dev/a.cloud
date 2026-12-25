@@ -94,6 +94,9 @@ async fn visit(
     if is_visit && !is_new && is_for_the_shell(&headers) {
         return Ok(inertia::render(VIEW, props! {}).into_response());
     }
+    if is_visit && flight.needs_update(plugin).await {
+        return Ok(outdated(plugin));
+    }
     if request.method != "get" {
         request.files = attached(&flight, plugin, &caller, &headers).await?;
     }
@@ -158,6 +161,14 @@ fn preparing(plugin: &str) -> Response {
     inertia::render(
         VIEW,
         props! { preparing => inertia::always(plugin.to_owned()) },
+    )
+    .into_response()
+}
+
+fn outdated(plugin: &str) -> Response {
+    inertia::render(
+        "plugins/View",
+        props! { outdated => inertia::always(plugin.to_owned()) },
     )
     .into_response()
 }

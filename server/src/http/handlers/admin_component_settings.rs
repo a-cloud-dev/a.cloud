@@ -1,36 +1,66 @@
-use acloud_core::capabilities::{CapabilityError, NewSecret, SettingValue};
+use std::collections::BTreeMap;
+
+use acloud_core::Cloud;
+use acloud_core::capabilities::{CapabilityError, NewSecret, SettingChange};
+use acloud_plugins::PluginManifest;
 use laravel::prelude::*;
-use laravel::validation::Valid;
+use laravel::validation::{InvalidInput, Valid};
 use serde_json::Value;
 
 use crate::http::handlers::admin_component_views::runtime_failure;
 use crate::http::{Failure, Result};
 use crate::services::component_runtime::ComponentRuntime;
+use crate::services::store::catalog::manifest_of;
+use crate::services::store::settings;
 use crate::support::Account;
 
 #[laravel::input]
 #[validate(authenticated)]
 #[serde(rename_all = "camelCase", deny_unknown_fields)]
-pub struct SettingInput {
-    #[validate(required)]
-    name: String,
-    #[serde(default)]
-    value: Option<Value>,
+pub struct SettingsInput {
+    values: BTreeMap<String, Option<Value>>,
 }
 
 pub(crate) async fn write(
     Authenticated(operator): Authenticated<Account>,
     Params(plugin): Params<String>,
     runtime: Inject<ComponentRuntime>,
-    Valid(input): Valid<SettingInput>,
+    cloud: Inject<Cloud>,
+    Valid(input): Valid<SettingsInput>,
 ) -> Result<Redirect> {
-    let value = input.value.map(setting_value).transpose()?;
+    let manifest = cloud
+        .plugins
+        .get_plugin(&plugin)
+        .await?
+        .as_ref()
+        .and_then(manifest_of)
+        .ok_or_else(|| Failure::from(laravel::abort(404)))?;
+    let changes = checked(&manifest, input.values)?;
     let flight = runtime.flight().await.map_err(runtime_failure)?;
     flight
-        .configure(&plugin, &input.name, value.as_ref(), operator.user.id)
+        .configure(&plugin, &changes, operator.user.id)
         .await
         .map_err(refused)?;
     Ok(Redirect::back())
+}
+
+fn checked(
+    manifest: &PluginManifest,
+    values: BTreeMap<String, Option<Value>>,
+) -> Result<Vec<SettingChange>> {
+    let mut faults = InvalidInput::new();
+    let mut changes = Vec::new();
+    for (name, value) in values {
+        match settings::checked(manifest, &name, value.as_ref()) {
+            Ok(value) => changes.push((name, value)),
+            Err(fault) => faults = faults.with(&name, fault),
+        }
+    }
+    if faults.is_empty() {
+        Ok(changes)
+    } else {
+        Err(Failure::from(laravel::Error::from(faults)))
+    }
 }
 
 #[laravel::input]
@@ -67,18 +97,6 @@ pub(crate) async fn keep_secret(
         .await
         .map_err(refused)?;
     Ok(Redirect::back())
-}
-
-fn setting_value(value: Value) -> Result<SettingValue> {
-    match value {
-        Value::String(text) => Ok(SettingValue::Text(text)),
-        Value::Bool(flag) => Ok(SettingValue::Boolean(flag)),
-        Value::Number(number) => number
-            .as_i64()
-            .map(SettingValue::Integer)
-            .ok_or_else(|| Failure::invalid("value", "use a whole number")),
-        _ => Err(Failure::invalid("value", "use text, a number or a boolean")),
-    }
 }
 
 pub(crate) fn refused(error: CapabilityError) -> Failure {

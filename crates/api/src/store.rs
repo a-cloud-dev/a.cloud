@@ -44,6 +44,7 @@ pub struct StoreCardView {
     pub state: StoreAppState,
     pub is_off: bool,
     pub open_url: Option<String>,
+    pub needs: Vec<String>,
 }
 
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize, TS)]
@@ -288,6 +289,40 @@ pub struct AdminServerNeedView {
     pub entries: Vec<AdminServerView>,
 }
 
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize, TS)]
+#[ts(export_to = "api.ts")]
+#[serde(rename_all = "lowercase")]
+pub enum AdminSettingKind {
+    Text,
+    Number,
+    Switch,
+    Choice,
+}
+
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize, TS)]
+#[ts(export_to = "api.ts")]
+#[serde(rename_all = "camelCase")]
+pub struct AdminSettingChoiceView {
+    pub value: String,
+    pub label: String,
+}
+
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize, TS)]
+#[ts(export_to = "api.ts")]
+#[serde(rename_all = "camelCase")]
+pub struct AdminSettingView {
+    pub name: String,
+    pub label: String,
+    pub hint: Option<String>,
+    pub example: Option<String>,
+    pub kind: AdminSettingKind,
+    pub required: bool,
+    pub is_missing: bool,
+    #[ts(type = "string | number | boolean | null")]
+    pub value: serde_json::Value,
+    pub choices: Vec<AdminSettingChoiceView>,
+}
+
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize, TS)]
 #[ts(export_to = "api.ts")]
 #[serde(rename_all = "camelCase")]
@@ -304,6 +339,7 @@ pub struct AdminAppView {
     pub secrets: Vec<AdminSecretView>,
     pub secret_hosts: Vec<String>,
     pub servers: Vec<AdminServerNeedView>,
+    pub settings: Vec<AdminSettingView>,
     pub opens: Vec<crate::AdminOpenerView>,
     #[ts(type = "number")]
     pub revision: i64,
@@ -327,6 +363,7 @@ pub struct InstallationView {
     pub name: String,
     pub state: InstallationState,
     pub reason: Option<String>,
+    pub needs: Vec<String>,
 }
 
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize, TS)]

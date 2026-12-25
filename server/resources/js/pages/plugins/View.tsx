@@ -1,7 +1,7 @@
 import type { ReactNode } from 'react'
 import { router, usePage } from '@inertiajs/react'
 import type { Json } from '@a-cloud/ui/protocol'
-import { GettingReady } from '@/features/plugins/light'
+import { GettingReady, NeedsUpdate } from '@/features/plugins/light'
 import { useLocale } from '@/i18n/locale'
 import SuiteLayout from '@/layouts/SuiteLayout'
 import { NamedByFrame } from '@/remote/host/named'
@@ -16,7 +16,7 @@ import { liveRooms } from '@/http/liveRooms'
 
 type Shown = { plugin: PluginRef; view: string; data: Json; files?: Record<string, string>; watching?: Watching | null }
 
-type Props = Shown | { preparing: string }
+type Props = Shown | { preparing: string } | { outdated: string }
 
 const LINKS_LAST_MS = 30 * 60_000
 
@@ -26,7 +26,9 @@ const loadAgain = (only: readonly string[] | null) =>
   })
 
 export default function View(props: Props) {
-  return 'preparing' in props ? <GettingReady plugin={props.preparing} /> : <Installed {...props} />
+  if ('preparing' in props) return <GettingReady plugin={props.preparing} />
+  if ('outdated' in props) return <NeedsUpdate plugin={props.outdated} />
+  return <Installed {...props} />
 }
 
 function Installed({ plugin, view, data, files, watching }: Shown) {

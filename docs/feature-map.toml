@@ -1953,6 +1953,29 @@ route = "/account/app-files"
 control = "Files in apps"
 
 [[feature]]
+id = "plugins.settings.admin"
+area = "plugins"
+title = "An administrator enters the settings an app declares, with name, hint and example in the own language; an app names what it still needs after its installation and in the list of apps"
+status = "done"
+endpoints = ["PUT /admin/plugins/{id}/component-settings", "GET /admin/apps/{id}", "GET /store"]
+tests = [
+  "server/tests/component_http/store_settings.rs::an_administrator_reads_and_changes_the_settings_an_app_declares",
+  "server/tests/component_http/store_settings.rs::a_wrong_value_is_named_at_its_setting_and_nothing_is_saved",
+  "server/tests/component_http/store_settings.rs::only_an_administrator_changes_a_setting_and_the_trail_keeps_no_value",
+  "server/tests/component_http/store_settings.rs::an_app_names_what_it_still_needs_until_it_is_entered",
+  "server/src/services/store/settings.rs::a_secret_an_app_declares_as_a_setting_is_never_listed",
+  "server/resources/js/features/store/AppSettings.dom.test.tsx::every kind has its field with name, hint and example, and no name of the code",
+  "server/resources/js/features/store/AppSettings.dom.test.tsx::saving sends only what changed or is still needed",
+  "server/resources/js/features/store/AppSettings.dom.test.tsx::an error stands at its field",
+  "server/resources/js/features/store/AppSettings.dom.test.tsx::an installed app in the list names what it needs and leads there",
+  "server/resources/js/features/store/Installations.dom.test.tsx::an installed app that needs something names it with a way there",
+  "server/resources/e2e/app-settings.spec.ts::an administrator enters what an installed app needs",
+]
+[feature.ui]
+route = "/admin/apps/{id}"
+control = "Settings"
+
+[[feature]]
 id = "plugins.secrets.admin"
 area = "plugins"
 title = "An administrator enters the keys an app names; they are never shown again and go only to the chosen address"
@@ -3216,12 +3239,16 @@ control = "Page of an installed app"
 [[feature]]
 id = "plugins.outdated-app"
 area = "plugins"
-title = "An installed app that no longer fits the server is left out and says on its page that it needs an update, while other apps install and run on; every refusal names the app"
+title = "An installed app that no longer fits the server is left out and says in the App Store and to whoever opens it that it needs an update, while other apps install and run on; every refusal names the app"
 status = "done"
 endpoints = []
 tests = [
   "server/tests/component_http/store_unfit.rs::an_app_that_does_not_fit_is_refused_by_name",
   "server/tests/component_http/store_unfit.rs::an_app_that_no_longer_fits_is_left_out_and_the_others_run_on",
+  "server/tests/component_http/store_unfit.rs::whoever_opens_an_app_that_no_longer_fits_is_told_that_it_needs_an_update",
+  "server/resources/js/pages/plugins/View.dom.test.tsx::an administrator reads that an app needs an update and gets to it in the App Store",
+  "server/resources/js/pages/plugins/View.dom.test.tsx::everybody else is sent to their administrator",
+  "server/resources/e2e-plugins/outdated.spec.ts::an administrator gets from an outdated app to it in the App Store",
 ]
 [feature.ui]
 route = "/admin/apps/{id}"

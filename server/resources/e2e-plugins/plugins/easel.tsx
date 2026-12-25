@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react'
-import { Button, definePlugin, DockWindow, FileBar, Page, Surface, Text, useShared, useSurface, useVisit } from '@a-cloud/ui'
+import { AppHeader, Button, definePlugin, Dialog, DockWindow, FileBar, NavItem, NavSection, Page, Spacer, Surface, Text, useShared, useSurface, useVisit } from '@a-cloud/ui'
 
 type Props = { surface: string; sink: string; core: string }
 
@@ -111,4 +111,33 @@ function Letter({ quiet }: { quiet: boolean }) {
   )
 }
 
-definePlugin({ views: { Easel, Whole, Timer, Letter }, windows: Tea })
+const YEARS = [2026, 2027]
+
+function Year({ year }: { year: number }) {
+  const visit = useVisit()
+  const [tides, setTides] = useState(true)
+  const [asking, setAsking] = useState(false)
+  return (
+    <Page title={`Tides of ${year}`} fill settings="/" onSettings={() => setAsking(true)}>
+      <AppHeader title={`Tides of ${year}`}>
+        <Button onPress={() => void visit('get', '/year/2026')}>This year</Button>
+        <Spacer />
+        <Button variant="filled" onPress={() => setTides(true)}>Show the tides</Button>
+      </AppHeader>
+      <NavSection title="Years">
+        {YEARS.map((one) => (
+          <NavItem key={one} label={String(one)} icon="calendar" to={`/year/${one}`} active={one === year} onPress={() => void visit('get', `/year/${one}`)} />
+        ))}
+      </NavSection>
+      <NavSection title="Shown">
+        <NavItem label="Tides" colour="#4f5bd5" pressed={tides} onPress={() => setTides(!tides)} />
+      </NavSection>
+      <Surface name="letter" label="Letter" height="fill" data={{ quiet: true }} />
+      <Dialog title="Settings of the tides" open={asking} onClose={() => setAsking(false)}>
+        <Text>{`Tides are ${tides ? 'shown' : 'hidden'}`}</Text>
+      </Dialog>
+    </Page>
+  )
+}
+
+definePlugin({ views: { Easel, Whole, Timer, Letter, Year }, windows: Tea })

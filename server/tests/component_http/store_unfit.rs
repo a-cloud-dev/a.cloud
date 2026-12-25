@@ -1,5 +1,8 @@
 use acloud_core::Cloud;
-use acloud_core::plugins::{Activation, ArtifactRef, Cutover, DEFAULT_COMPONENT_SCOPE};
+use acloud_core::plugins::{
+    Activation, ArtifactRef, ComponentArtifact, ComponentInstall, ComponentPage, ComponentStaging,
+    Cutover, DEFAULT_COMPONENT_SCOPE,
+};
 use laravel::testing::prelude::*;
 use serde_json::{Value, json};
 
@@ -74,6 +77,52 @@ async fn activate_unchecked(world: &World, digest: &str) {
         })
         .await
         .expect("an activation from before");
+}
+
+async fn installed_with_a_page(world: &World, digest: &str) {
+    let cloud = world.app.resolve::<Cloud>().await;
+    let inventory = cloud.plugins.component_inventory().await.expect("read");
+    let stored = inventory
+        .iter()
+        .find(|one| one.digest == digest)
+        .expect("staged");
+    let page = ComponentPage {
+        manifest: json!({ "name": "Diary", "icon": "folder", "nav": [] }),
+        bundle: b"export {}".to_vec(),
+        bundle_digest: acloud_plugins::sha256_hex(b"export {}"),
+        assets_digest: None,
+        assets: Vec::new(),
+    };
+    let install = ComponentInstall {
+        scope: DEFAULT_COMPONENT_SCOPE,
+        staging: ComponentStaging {
+            artifact: ComponentArtifact {
+                plugin_id: "diary",
+                version: &stored.version,
+                digest,
+                blob_hash: "",
+                authority: &stored.authority,
+            },
+            manifest: &stored.manifest,
+            imports: &stored.imports,
+            exports: &stored.exports,
+            migrations: &[],
+            registry_id: None,
+            actor: Some(world.admin.user.id),
+        },
+        capabilities: &[],
+        connections: &[],
+        subscriptions: None,
+        artwork: None,
+        page: Some(&page),
+        expected_revision: world.revision().await,
+        cutover: Cutover::default(),
+        turn_on: true,
+    };
+    let plan = cloud.plugins.plan_component_install(&install).await;
+    let plan = plan.expect("a plan from before");
+    let installed = cloud.plugins.install_component(&install, &plan).await;
+    installed.expect("an installation from before");
 }
 
 async fn app_page(world: &World, id: &str) -> Value {
@@ -169,4 +218,34 @@ async fn an_app_that_does_not_fit_is_refused_by_name() {
         .header("accept", "text/html, application/xhtml+xml")
         .await;
     response.assert_invalid(&["generation", "needsUpdate"]);
+}
+
+#[tokio::test(flavor = "multi_thread", worker_threads = 8)]
+async fn whoever_opens_an_app_that_no_longer_fits_is_told_that_it_needs_an_update() {
+    let world = World::new().await;
+    let digest = installed_before_the_server_was_updated(&world).await;
+    installed_with_a_page(&world, &digest).await;
+    assert_eq!(app_page(&world, "diary").await["needsUpdate"], true);
+
+    for person in [&world.admin, &world.member] {
+        let response = world
+            .app
+            .get("/apps/diary")
+            .acting_as(person)
+            .header("x-acloud-zone", "admin")
+            .await;
+        response.assert_ok();
+        let page = response.assert_inertia();
+        page.component("plugins/View");
+        assert_eq!(page.prop("outdated"), Some(&json!("diary")));
+        assert_eq!(page.prop("plugin"), None);
+    }
+    let call = world
+        .app
+        .get("/apps/diary")
+        .acting_as(&world.member)
+        .header("x-acloud-zone", "admin")
+        .header("x-plugin-call", "1")
+        .await;
+    assert_eq!(call.status().as_u16(), 503);
 }

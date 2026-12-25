@@ -22,7 +22,7 @@ use crate::http::handlers::store_install::{
 use crate::http::{Failure, Result};
 use crate::services::component_runtime::{AppInstall, Asked, Code, ComponentRuntime, Outcome};
 use crate::services::store::catalog::{self, App};
-use crate::services::store::{events, offer, turned_off, views};
+use crate::services::store::{events, offer, settings, turned_off, views};
 use crate::support::Account;
 
 #[laravel::input]
@@ -90,13 +90,14 @@ pub(crate) async fn show(
         secrets,
         secret_hosts,
         servers,
+        settings: settings::listed(entry, &found.language),
         opens,
         revision: cloud
             .plugins
             .component_revision(DEFAULT_COMPONENT_SCOPE)
             .await?,
     };
-    let installations = installing::shown(&runtime, person.user.id);
+    let installations = installing::shown(&runtime, person.user.id, &found);
     Ok(inertia::render("admin/App", props! { app, installations }))
 }
 

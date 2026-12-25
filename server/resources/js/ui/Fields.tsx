@@ -26,6 +26,16 @@ export { FieldLabels }
 
 const labelClass = 'text-xs font-medium text-muted-foreground'
 
+function Note({ id, error, helper, className }: { id: string; error?: string | null; helper?: string; className?: string }) {
+  const text = error ?? helper
+  if (!text) return null
+  return (
+    <p id={id} role={error ? 'alert' : undefined} className={cn('text-xs', error ? 'text-destructive' : 'text-muted-foreground', className)}>
+      {text}
+    </p>
+  )
+}
+
 export function TextField({ label, error, helper, trailing, filled, line = false, className, id, type: wanted, ...rest }: TextFieldProps) {
   const generated = useId()
   const inputId = id ?? generated
@@ -60,11 +70,7 @@ export function TextField({ label, error, helper, trailing, filled, line = false
           </span>
         ) : null}
       </div>
-      {message ? (
-        <p id={note} role={wrong ? 'alert' : undefined} className={cn('text-xs', line && 'basis-full pb-2', wrong ? 'text-destructive' : 'text-muted-foreground')}>
-          {message}
-        </p>
-      ) : null}
+      <Note id={note} error={wrong} helper={helper} className={line ? 'basis-full pb-2' : undefined} />
     </div>
   )
 }
@@ -79,6 +85,8 @@ type SelectFieldProps = {
   name?: string
   disabled?: boolean
   hideLabel?: boolean
+  error?: string | null
+  helper?: string
   onChange?: SelectChange
 }
 
@@ -92,13 +100,15 @@ function choicesOf(children: ReactNode): Choice[] {
   })
 }
 
-export function SelectField({ label, children, value, defaultValue, name, disabled, hideLabel, onChange }: SelectFieldProps) {
+export function SelectField({ label, children, value, defaultValue, name, disabled, hideLabel, error, helper, onChange }: SelectFieldProps) {
   const choices = choicesOf(children)
   const [picked, setOwn] = useState<string | null>(null)
   const own = picked ?? (defaultValue === undefined ? (choices[0]?.value ?? '') : String(defaultValue))
   const current = value === undefined ? own : String(value)
   const labelId = useId()
   const valueId = useId()
+  const noteId = useId()
+  const note = error ?? helper
   const shown = choices.find((choice) => choice.value === current)
   return (
     <div data-slot="field" className="flex w-full flex-col gap-1">
@@ -110,7 +120,7 @@ export function SelectField({ label, children, value, defaultValue, name, disabl
         label={label}
         restoreFocus={false}
         trigger={
-          <button type="button" disabled={disabled} aria-labelledby={`${labelId} ${valueId}`} className={cn(inputClass, 'cursor-pointer items-center justify-between gap-2 text-left hover:bg-sidebar')}>
+          <button type="button" disabled={disabled} aria-labelledby={`${labelId} ${valueId}`} aria-describedby={note ? noteId : undefined} data-invalid={error ? true : undefined} className={cn(inputClass, error && 'border-destructive', 'cursor-pointer items-center justify-between gap-2 text-left hover:bg-sidebar')}>
             <span id={valueId} className="min-w-0 truncate">{shown?.label ?? ' '}</span>
             <Icon icon={ChevronDownIcon} size={14} className="text-subtle" />
           </button>
@@ -126,6 +136,7 @@ export function SelectField({ label, children, value, defaultValue, name, disabl
           },
         }))}
       />
+      <Note id={noteId} error={error} helper={helper} />
     </div>
   )
 }
@@ -190,11 +201,7 @@ export function TextareaField({ label, error, helper, className, id, ...rest }: 
         onInvalid={check.onInvalid}
         onInput={check.onInput}
       />
-      {message ? (
-        <p id={note} role={wrong ? 'alert' : undefined} className={cn('text-xs', wrong ? 'text-destructive' : 'text-muted-foreground')}>
-          {message}
-        </p>
-      ) : null}
+      <Note id={note} error={wrong} helper={helper} />
     </div>
   )
 }

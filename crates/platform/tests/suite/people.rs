@@ -42,7 +42,7 @@ async fn paged(
                 },
             )
             .await
-            .unwrap();
+            .expect("a page of people");
         assert!(page.people.len() <= 1);
         found.extend(page.people);
         after = page.next;

@@ -1,7 +1,7 @@
 use std::sync::Arc;
 
 use acloud_core::capabilities::{
-    ApprovedServer, Capabilities, CapabilityError, NewSecret, SettingValue,
+    ApprovedServer, Capabilities, CapabilityError, NewSecret, SettingChange,
 };
 use acloud_core::plugins::{ArtifactRef, DEFAULT_COMPONENT_SCOPE};
 use laravel::task;
@@ -94,14 +94,13 @@ impl Flight {
     pub(crate) async fn configure(
         &self,
         plugin: &str,
-        name: &str,
-        value: Option<&SettingValue>,
+        changes: &[SettingChange],
         operator: i64,
     ) -> Result<(), CapabilityError> {
         self.engine
             .services
             .capabilities
-            .write_setting(DEFAULT_COMPONENT_SCOPE, plugin, name, value, operator)
+            .write_settings(DEFAULT_COMPONENT_SCOPE, plugin, changes, operator)
             .await
     }
 

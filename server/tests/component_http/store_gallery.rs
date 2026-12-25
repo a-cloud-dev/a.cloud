@@ -59,9 +59,12 @@ fn pictured(id: &'static str, pictures: usize) -> Release {
 #[test]
 #[ignore = "writes the registry that resources/e2e/store-gallery.spec.ts serves"]
 fn writes_the_registry_of_the_gallery_browser_test() {
+    write_registry(&[pictured("desk-lamps", 4), pictured("one-picture", 1)]);
+}
+
+pub(super) fn write_registry(releases: &[Release]) {
     let variable = |name: &str| std::env::var(name).expect("the browser test sets it");
     let directory = std::path::PathBuf::from(variable("ACLOUD_E2E_REGISTRY"));
-    let releases = [pictured("desk-lamps", 4), pictured("one-picture", 1)];
     let packages: Vec<_> = releases
         .iter()
         .map(|found| {

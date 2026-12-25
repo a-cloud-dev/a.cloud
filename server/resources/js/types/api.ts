@@ -4,7 +4,7 @@ export type AccessContextView = { zone: ZoneSummary, apps: { [key in string]: Ta
 
 export type AdminAppVersionView = { digest: string, version: string, isCurrent: boolean, permissions: Array<StorePermissionView>, connections: Array<StoreConnectionView>, };
 
-export type AdminAppView = { card: StoreCardView, installedVersion: string, isEnabled: boolean, permissions: Array<StorePermissionView>, subscriptions: Array<StoreSubscriptionView>, turnedOff: Array<StoreTurnedOff>, worksWithout: Array<string>, needsUpdate: boolean, versions: Array<AdminAppVersionView>, secrets: Array<AdminSecretView>, secretHosts: Array<string>, servers: Array<AdminServerNeedView>, opens: Array<AdminOpenerView>, revision: number, };
+export type AdminAppView = { card: StoreCardView, installedVersion: string, isEnabled: boolean, permissions: Array<StorePermissionView>, subscriptions: Array<StoreSubscriptionView>, turnedOff: Array<StoreTurnedOff>, worksWithout: Array<string>, needsUpdate: boolean, versions: Array<AdminAppVersionView>, secrets: Array<AdminSecretView>, secretHosts: Array<string>, servers: Array<AdminServerNeedView>, settings: Array<AdminSettingView>, opens: Array<AdminOpenerView>, revision: number, };
 
 export type AdminNote = { kind: string, details: { [key in string]: string }, };
 
@@ -23,6 +23,12 @@ export type AdminServerReach = "internet" | "own-network" | "never" | "unresolve
 export type AdminServerView = { host: string, port: number, inNetwork: boolean, hasOwnAuthority: boolean, addresses: Array<string>, reach: AdminServerReach, };
 
 export type AdminSessionView = { id: number, device: string, ip: string, method: string, createdAt: number, lastSeenAt: number, isSso: boolean, };
+
+export type AdminSettingChoiceView = { value: string, label: string, };
+
+export type AdminSettingKind = "text" | "number" | "switch" | "choice";
+
+export type AdminSettingView = { name: string, label: string, hint: string | null, example: string | null, kind: AdminSettingKind, required: boolean, isMissing: boolean, value: string | number | boolean | null, choices: Array<AdminSettingChoiceView>, };
 
 export type AdminUser = { id: number, username: string, displayName: string, email: string | null, emailConfirmed: boolean, isAdmin: boolean, isDisabled: boolean, usage: Usage, createdAt: number, };
 
@@ -276,7 +282,7 @@ export type InstallAppRequest = { registryId: string, sha256: string, expectedRe
 
 export type InstallationState = "preparing" | "installed" | "changed" | "refused";
 
-export type InstallationView = { id: string, name: string, state: InstallationState, reason: string | null, };
+export type InstallationView = { id: string, name: string, state: InstallationState, reason: string | null, needs: Array<string>, };
 
 export type InstalledApp = { id: string, name: string, logo: string | null, apps: Array<AppEntry>, };
 
@@ -480,7 +486,7 @@ export type StoreAppState = "available" | "installed" | "update";
 
 export type StoreAppView = { card: StoreCardView, description: string, publisher: string, screenshots: Array<StorePictureView>, videoUrl: string | null, releases: Array<StoreReleaseView>, permissions: Array<StorePermissionView>, languages: Array<string>, categories: Array<string>, updates: number, offer: StoreOfferView | null, };
 
-export type StoreCardView = { id: string, name: string, summary: string, category: string, version: string, iconUrl: string | null, screenshot: StorePictureView | null, state: StoreAppState, isOff: boolean, openUrl: string | null, };
+export type StoreCardView = { id: string, name: string, summary: string, category: string, version: string, iconUrl: string | null, screenshot: StorePictureView | null, state: StoreAppState, isOff: boolean, openUrl: string | null, needs: Array<string>, };
 
 export type StoreChoice = { interface: string, provider: string, };
 

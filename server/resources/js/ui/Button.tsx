@@ -62,7 +62,7 @@ const ICON_TONES = {
   favorite: 'text-signal-amber hover:text-signal-amber aria-pressed:bg-transparent [&_svg]:text-current',
 }
 
-type AnchorProps = { href: string; download?: boolean; target?: string; children: ReactNode }
+type AnchorProps = { href: string; download?: boolean; target?: string; 'aria-label'?: string; children: ReactNode }
 
 function Anchor({ href, download, target, children, ...rest }: AnchorProps) {
   if (isRouterHref(href, { download, target })) {
