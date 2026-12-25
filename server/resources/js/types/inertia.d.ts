@@ -12,6 +12,7 @@ declare module '@inertiajs/core' {
       me: Me | null
       notifications?: NotificationFeed | null
       installedApps?: InstalledApp[]
+      badges?: Partial<Record<string, number>>
       openers?: Openers
       preferences?: Preferences | null
     }

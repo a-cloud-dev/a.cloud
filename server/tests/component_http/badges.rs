@@ -1,0 +1,53 @@
+use laravel::testing::prelude::*;
+use serde_json::json;
+
+use crate::component_http::fixtures::Fixture;
+use crate::component_http::store_world::{Release, Shelf, release};
+use crate::component_http::world::World;
+
+const PAGE: &str = r#"{"name":"Gallery","icon":"folder","nav":[]}"#;
+
+async fn installed() -> (World, Shelf) {
+    let world = World::new().await;
+    let shelf = Shelf::open().await;
+    let mut gallery: Release = release("gallery", "1.0.0", Fixture::CountedGallery);
+    gallery.assets.push(("page/page.js", b"export {}".to_vec()));
+    gallery.assets.push(("page/page.json", PAGE.into()));
+    shelf.publish(&[gallery]);
+    world.subscribe(&shelf).await;
+    world.take_offer("gallery").await;
+    (world, shelf)
+}
+
+#[tokio::test(flavor = "multi_thread", worker_threads = 8)]
+async fn an_app_shows_its_number_to_who_may_open_it() {
+    let (world, _shelf) = installed().await;
+
+    let home = world
+        .app
+        .get("/home")
+        .acting_as(&world.member)
+        .header("x-acloud-zone", "admin")
+        .await;
+    let first = home.assert_inertia();
+    assert!(first.prop("badges").is_none(), "asked after the page opens");
+    let loaded = first.load_deferred_props().await;
+
+    assert_eq!(loaded.prop("badges"), Some(&json!({ "gallery": 3 })));
+}
+
+#[tokio::test(flavor = "multi_thread", worker_threads = 8)]
+async fn a_reload_for_one_app_asks_no_other() {
+    let (world, _shelf) = installed().await;
+
+    let home = world
+        .app
+        .get("/home")
+        .acting_as(&world.member)
+        .header("x-acloud-zone", "admin")
+        .header("x-acloud-badge", "another")
+        .await;
+    let loaded = home.assert_inertia().load_deferred_props().await;
+
+    assert_eq!(loaded.prop("badges"), Some(&json!({})));
+}

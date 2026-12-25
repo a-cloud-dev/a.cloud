@@ -1,3 +1,4 @@
+import type { ReactNode } from 'react'
 import { cn } from './shadcn/utils'
 
 const MOST_SHOWN = 99
@@ -15,4 +16,14 @@ export function NavBadge({ count, strong }: { count?: number | null; strong?: bo
     )
   }
   return strong ? <span aria-hidden data-slot="nav-dot" className="absolute -top-0.5 -right-0.5 size-2 rounded-full bg-primary" /> : null
+}
+
+export function Badged({ count, children }: { count: number; children: ReactNode }) {
+  return (
+    <span className="relative inline-flex">
+      {children}
+      <NavBadge count={count} strong />
+      <span className="sr-only">{count}</span>
+    </span>
+  )
 }

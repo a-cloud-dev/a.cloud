@@ -3085,3 +3085,18 @@ tests = [
 [feature.ui]
 route = "/admin/apps/{id}"
 control = "Callout that says the app needs an update"
+
+[[feature]]
+id = "plugins.app-badges"
+area = "plugins"
+title = "An installed app shows a number at its icon in the launcher and the bar, only to who may open it, asked after a page opened and again when that app changed something"
+status = "done"
+endpoints = ["GET /news/stream"]
+tests = [
+  "server/tests/component_http/badges.rs::an_app_shows_its_number_to_who_may_open_it",
+  "server/tests/component_http/badges.rs::a_reload_for_one_app_asks_no_other",
+  "server/resources/js/apps/launcher.dom.test.tsx::is drawn once, at the first of its icons, and not for zero",
+]
+[feature.ui]
+route = "/home"
+control = "Number at the app's icon"

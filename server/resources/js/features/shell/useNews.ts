@@ -6,6 +6,6 @@ import { later } from '@/ui/timers'
 const alsoWhenHidden = () => notificationState() === 'granted'
 const nothing = () => {}
 
-export function useNews(listener: string, heard: () => void): void {
+export function useNews(listener: string, heard: (app: string | null) => void): void {
   useWhileMounted(() => (listener ? followNews(heard, { later, alsoWhenHidden }) : nothing), listener)
 }

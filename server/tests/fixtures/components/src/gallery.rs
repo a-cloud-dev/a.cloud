@@ -4,7 +4,7 @@ use exports::acloud::page::handler::{
 
 use crate::gallery::acloud::platform::types::Subject;
 
-#[cfg(not(feature = "news"))]
+#[cfg(not(any(feature = "news", feature = "counted")))]
 wit_bindgen::generate!({
     path: [
         "../../../../crates/platform/wit",
@@ -24,6 +24,33 @@ wit_bindgen::generate!({
     world: "vendor:gallery/gallery@1.0.0",
     generate_all,
 });
+
+#[cfg(feature = "counted")]
+wit_bindgen::generate!({
+    path: [
+        "../../../../crates/platform/wit",
+        "../../../../docs/platform-2/interfaces/page.wit",
+        "../../../../docs/platform-2/interfaces/shell.wit",
+        "wit-gallery-counted",
+    ],
+    world: "vendor:gallery/gallery@1.0.0",
+    generate_all,
+});
+
+#[cfg(feature = "counted")]
+impl exports::acloud::shell::contributions::Guest for Gallery {
+    fn badge() -> Result<u32, String> {
+        Ok(3)
+    }
+
+    fn agenda(
+        _: i64,
+        _: i64,
+        _: u32,
+    ) -> Result<Vec<exports::acloud::shell::contributions::AgendaEntry>, String> {
+        Ok(Vec::new())
+    }
+}
 
 #[cfg(feature = "news")]
 fn touch(path: &str) {
