@@ -15,3 +15,5 @@ aud.log
 /server/tests/fixtures/lighthouse/
 
 /.claude/worktrees/
+
+server/resources/e2e/.auth/
