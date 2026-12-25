@@ -13,7 +13,7 @@ use crate::http::handlers::{
     share_targets, shared_files, shares, starred_files, trashed_files, version_content,
     version_restores,
 };
-use crate::identity::guard::bound_session;
+use crate::identity::guard::{bound_session, guests_only_visit_pages};
 use crate::routes::{admin, identity, plugins};
 
 pub fn routes(route: &mut Router) {
@@ -23,7 +23,7 @@ pub fn routes(route: &mut Router) {
     public(route);
     plugins::public(route);
     route
-        .middleware((Authenticate, bound_session))
+        .middleware((guests_only_visit_pages, Authenticate, bound_session))
         .group(|route| {
             identity::authenticated(route);
             route.post("/logout", sessions::destroy);

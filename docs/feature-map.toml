@@ -15,7 +15,7 @@ area = "account"
 title = "Sign in with a username and password"
 status = "done"
 endpoints = ["GET /login", "POST /login", "GET /"]
-tests = ["server/tests/accounts.rs::members_log_in_with_a_username_and_wrong_passwords_are_refused", "server/tests/accounts.rs::repeated_failed_logins_are_throttled_even_for_the_right_password", "server/tests/hardening/throttling.rs::many_addresses_cannot_guess_the_password_of_one_name"]
+tests = ["server/tests/accounts.rs::members_log_in_with_a_username_and_wrong_passwords_are_refused", "server/tests/accounts.rs::repeated_failed_logins_are_throttled_even_for_the_right_password", "server/tests/hardening/throttling.rs::many_addresses_cannot_guess_the_password_of_one_name", "server/tests/sign_in_return.rs::only_a_page_a_person_goes_to_is_shown_after_the_sign_in", "server/resources/e2e/sign-in-return.spec.ts::the news stream of another tab does not change where the sign-in leads", "server/resources/e2e/sign-in-return.spec.ts::a frame of another tab does not change where the sign-in leads"]
 [feature.ui]
 route = "/login"
 control = "Sign-in form"
