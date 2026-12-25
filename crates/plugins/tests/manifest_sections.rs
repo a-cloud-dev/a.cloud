@@ -160,6 +160,10 @@ fn unsound_sections_are_refused() -> Result<(), Box<dyn Error>> {
         "[[workers]]\nname = \"a\"\n[[workers]]\nname = \"a\"\n",
         "[[ports]]\nname = \"Talk\"\nport = 7400\nencryption = \"none\"\n",
         "[[ports]]\nname = \"talk\"\nport = 0\nencryption = \"none\"\n",
+        "[[ports]]\nname = \"talk\"\nport = 22\nencryption = \"none\"\n",
+        "[[ports]]\nname = \"talk\"\nport = 80\nencryption = \"later\"\n",
+        "[[ports]]\nname = \"talk\"\nport = 443\nencryption = \"always\"\n",
+        "[[ports]]\nname = \"talk\"\nport = 5432\nencryption = \"none\"\n",
         "[[ports]]\nname = \"talk\"\nport = 7400\n",
         "[[ports]]\nname = \"a\"\nport = 7400\nencryption = \"none\"\n\
          [[ports]]\nname = \"b\"\nport = 7400\nencryption = \"always\"\n",
