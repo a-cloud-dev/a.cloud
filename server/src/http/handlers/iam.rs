@@ -135,11 +135,11 @@ pub async fn store(
     Authenticated(account): Authenticated<Account>,
     cloud: Inject<Cloud>,
     Valid(input): Valid<RuleInput>,
-) -> Result<Json<IamRuleView>> {
+) -> Result<Redirect> {
     let fields = views::rule_fields(&request(input))?;
-    let rule = cloud.iam.create_rule(account.user.id, &fields).await?;
+    cloud.iam.create_rule(account.user.id, &fields).await?;
 
-    Ok(Json(views::rule(&rule)))
+    Ok(Redirect::back())
 }
 
 pub async fn update(
@@ -147,11 +147,11 @@ pub async fn update(
     Params(id): Params<i64>,
     cloud: Inject<Cloud>,
     Valid(input): Valid<RuleInput>,
-) -> Result<Json<IamRuleView>> {
+) -> Result<Redirect> {
     let fields = views::rule_fields(&request(input))?;
-    let rule = cloud.iam.update_rule(account.user.id, id, &fields).await?;
+    cloud.iam.update_rule(account.user.id, id, &fields).await?;
 
-    Ok(Json(views::rule(&rule)))
+    Ok(Redirect::back())
 }
 
 pub async fn destroy(

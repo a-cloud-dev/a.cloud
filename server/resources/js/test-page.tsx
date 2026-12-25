@@ -1,7 +1,7 @@
 import { act, type ReactElement } from 'react'
 import { createRoot } from 'react-dom/client'
 import { http, router } from '@inertiajs/react'
-import { HttpResponseError, type HttpRequestConfig } from '@inertiajs/core'
+import { HttpResponseError, type HttpRequestConfig, type Page } from '@inertiajs/core'
 import { onTestFinished } from 'vitest'
 
 Object.assign(globalThis, { IS_REACT_ACT_ENVIRONMENT: true })
@@ -73,3 +73,5 @@ export function startPage(): void {
 }
 
 export const answerErrors = (errors: Record<string, string>) => ({ status: 200, headers: { 'x-inertia': 'true' }, data: JSON.stringify({ ...PAGE, props: { errors } }) })
+
+export const answerFlash = (flash: Page['flash']) => ({ ...answerErrors({}), data: JSON.stringify({ ...PAGE, flash }) })

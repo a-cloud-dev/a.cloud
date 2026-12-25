@@ -801,7 +801,7 @@ area = "admin"
 title = "Rules that allow or deny actions for everyone, a user or a group, with a condition"
 status = "done"
 endpoints = ["GET /admin/permissions", "POST /admin/iam/rules", "PUT /admin/iam/rules/{id}", "DELETE /admin/iam/rules/{id}"]
-tests = ["crates/core/tests/iam/files.rs::a_rule_can_remove_one_file_permission_from_a_group_even_for_the_owner", "crates/core/tests/iam/restrict.rs::a_rule_can_name_a_lower_role", "crates/core/tests/iam/escalation.rs::built_in_rules_cannot_be_deleted_or_rewritten", "crates/core/tests/iam/links.rs::external_sharing_off_and_guests_may_not_share_outside", "server/tests/iam.rs::rules_are_created_checked_explained_and_deleted_over_http", "server/resources/js/features/admin/permissions/PermissionsView.test.tsx::the permissions page explains roles, lists the rules, and answers can-do and who-can"]
+tests = ["server/resources/js/features/admin/permissions/RulesPanel.dom.test.tsx::a changed rule is sent and the dialog closes", "server/resources/js/features/admin/permissions/RulesPanel.dom.test.tsx::a refused rule stays open and shows each error, also one without a field", "crates/core/tests/iam/files.rs::a_rule_can_remove_one_file_permission_from_a_group_even_for_the_owner", "crates/core/tests/iam/restrict.rs::a_rule_can_name_a_lower_role", "crates/core/tests/iam/escalation.rs::built_in_rules_cannot_be_deleted_or_rewritten", "crates/core/tests/iam/links.rs::external_sharing_off_and_guests_may_not_share_outside", "server/tests/iam.rs::rules_are_created_checked_explained_and_deleted_over_http", "server/resources/js/features/admin/permissions/PermissionsView.test.tsx::the permissions page explains roles, lists the rules, and answers can-do and who-can"]
 [feature.ui]
 route = "/admin/permissions"
 control = "Rules list and rule editor"
@@ -1026,7 +1026,7 @@ area = "admin"
 title = "Admin AI and MCP governance: master toggle, Ollama/Ollama Cloud/OpenAI/Anthropic/Gemini config, confirmation policy, and per-app tool restrictions"
 status = "done"
 endpoints = ["GET /admin/ai", "PUT /admin/ai", "POST /admin/ai/test"]
-tests = ["server/resources/js/features/admin/ai/AiSettingsView.dom.test.tsx::an empty key field keeps the stored key", "server/resources/js/features/admin/ai/AiSettingsView.dom.test.tsx::removing the stored key is sent and the page then offers no removal", "server/tests/ai.rs::ai_is_off_by_default_and_admin_can_configure_provider_and_restrictions"]
+tests = ["server/tests/ai.rs::ai_is_off_by_default_and_admin_can_configure_provider_and_restrictions", "server/resources/js/features/admin/ai/AiSettingsView.dom.test.tsx::an empty key field keeps the stored key", "server/resources/js/features/admin/ai/AiSettingsView.dom.test.tsx::removing the stored key is offered once and sent"]
 [feature.ui]
 route = "/admin/ai"
 control = "Admin AI & MCP settings page"
@@ -3266,7 +3266,8 @@ tests = [
   "server/tests/sending.rs::the_password_is_stored_sealed_never_shown_and_kept_for_the_same_login",
   "server/tests/sending.rs::a_wrong_host_or_sender_is_refused_and_no_user_name_means_no_login",
   "server/tests/sending.rs::the_test_needs_a_server_and_says_why_one_does_not_answer",
-  "server/resources/js/features/admin/sending/SendingView.test.tsx::saving without a new password keeps the stored one, and the test sends the address",
+  "server/resources/js/features/admin/sending/SendingView.dom.test.tsx::saving without a new password keeps the stored one",
+  "server/resources/js/features/admin/sending/SendingView.dom.test.tsx::the test sends the address and shows what the server answered",
 ]
 [feature.ui]
 route = "/admin/sending"

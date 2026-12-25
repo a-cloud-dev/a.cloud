@@ -76,8 +76,7 @@ test('the permissions page explains roles, lists the rules, and answers can-do a
   const t = translatorFor('en')
   expect(sentence(t, DATA, draftOf(GUESTS, DATA))).toBe('Deny Group Guests: Create links that anyone with the address can open. Applies to All of Site.')
 
-  await httpApi.updateIamRule(2, requestOf({ ...draftOf(GUESTS, DATA), enabled: true }))
-  expect(seen[0]).toMatchObject({ method: 'put', url: '/admin/iam/rules/2', data: { enabled: true, principal: { kind: 'group', id: 7 }, condition: 'always', conditionRole: null } })
+  expect(requestOf(draftOf(GUESTS, DATA))).toMatchObject({ enabled: false, principal: { kind: 'group', id: 7 }, condition: 'always', conditionRole: null })
 
   const answer = await httpApi.checkAccess({ userId: 5, action: 'files.share.link', resource: { kind: 'system', id: 0 } })
   const verdict = renderToStaticMarkup(
@@ -93,7 +92,7 @@ test('the permissions page explains roles, lists the rules, and answers can-do a
   const who = await httpApi.whoCan({ action: 'files.share.link', resource: { kind: 'system', id: 0 } })
   expect(who).toHaveLength(1)
   expect(renderToStaticMarkup(<VerdictChip decision={at(who).decision} />)).toContain('Allowed')
-  expect(seen.map((request) => `${request.method} ${request.url}`)).toEqual(['put /admin/iam/rules/2', 'post /admin/iam/check', 'post /admin/iam/who-can'])
+  expect(seen.map((request) => `${request.method} ${request.url}`)).toEqual(['post /admin/iam/check', 'post /admin/iam/who-can'])
 })
 
 function at<T>(items: T[]): T {
