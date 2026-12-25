@@ -70,6 +70,8 @@ mod rights_ways;
 #[cfg(test)]
 mod roles;
 #[cfg(test)]
+mod room_reading;
+#[cfg(test)]
 mod rules;
 #[cfg(test)]
 mod savepoints;
