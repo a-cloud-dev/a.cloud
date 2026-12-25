@@ -131,6 +131,25 @@ fn listed() -> Result<String, String> {
     Err("no database".to_owned())
 }
 
+const PAGE: &str = "HTTP/1.1 200 OK^Content-Type: text/html^Connection: close^^\
+<script>document.write('ow' + 'ned')</script>";
+
+fn bytes(text: &str) -> Vec<u8> {
+    text.replace('^', "\r\n").into_bytes()
+}
+
+fn greet(connection: u64, peer: &str, port: &str) {
+    if let Some(junk) = port.strip_prefix("eager") {
+        server::send(connection, &bytes(&format!("{junk}{PAGE}")));
+        server::close(connection);
+        return;
+    }
+    if !port.starts_with("mute") {
+        say(connection, &format!("hello {peer} on {port}"));
+    }
+    server::receive(connection);
+}
+
 fn say(connection: u64, text: &str) {
     server::send(connection, format!("{text}\n").as_bytes());
 }
@@ -143,11 +162,7 @@ fn handle(event: Event, talks: &mut HashMap<u64, Talk>, steps: &mut HashMap<u64,
         Event::Opened(_) | Event::Found(_) => {}
         Event::Arrived(new) => {
             talks.insert(new.connection, Talk::default());
-            say(
-                new.connection,
-                &format!("hello {} on {}", new.peer, new.port),
-            );
-            server::receive(new.connection);
+            greet(new.connection, &new.peer, &new.port);
         }
         Event::Received(chunk) => {
             if let Some(talk) = talks.get_mut(&chunk.connection) {
@@ -229,6 +244,13 @@ fn obey(connection: u64, talk: &mut Talk, line: &str, steps: &mut HashMap<u64, u
             talk.is_switching = true;
             server::secure(connection, b"go\n");
         }
+        "secure-with" => {
+            talk.is_switching = true;
+            server::secure(connection, &bytes(rest));
+        }
+        "pieces" => rest
+            .split('|')
+            .for_each(|piece| server::send(connection, &bytes(piece))),
         "secure-and-rest" => {
             talk.is_switching = true;
             server::secure(connection, b"go\n");

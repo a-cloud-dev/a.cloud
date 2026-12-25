@@ -66,6 +66,7 @@ impl Room {
                 self.shared.welcome(place, found.address);
             }
             found.stranger = None;
+            found.is_introduced = true;
         }
         let is_welcome = self.is_welcome(line).await;
         if is_welcome {

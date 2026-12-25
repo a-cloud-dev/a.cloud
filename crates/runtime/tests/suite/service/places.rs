@@ -49,3 +49,29 @@ async fn the_rest_is_for_signed_in_people_and_their_addresses() {
 
     assert!(is_refused(&house).await);
 }
+
+#[tokio::test(flavor = "multi_thread")]
+async fn a_part_cannot_take_a_stranger_out_of_the_count_by_naming_it() {
+    let house = House::open(eight_places()).await;
+    let mut strangers = Vec::new();
+    for _ in 0..6 {
+        let mut client = house.enter().await;
+        assert_eq!(client.ask("identified").await, "known");
+        strangers.push(client);
+    }
+
+    assert!(is_refused(&house).await);
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn where_somebody_signed_in_the_part_may_name_a_connection() {
+    let house = House::open(eight_places()).await;
+    let mut anna = house.enter_encrypted().await;
+    assert_eq!(anna.ask("login anna right").await, "you are anna");
+    let mut others = Vec::new();
+    for _ in 0..7 {
+        let mut client = house.enter().await;
+        assert_eq!(client.ask("identified").await, "known");
+        others.push(client);
+    }
+}

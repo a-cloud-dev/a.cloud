@@ -2,14 +2,17 @@ use std::{
     collections::HashMap,
     net::IpAddr,
     sync::{Arc, Mutex, MutexGuard, PoisonError},
+    time::Duration,
 };
 
 use tokio::sync::{OwnedSemaphorePermit, Semaphore};
 use wash_runtime::engine::guest_memory::{GuestMemoryBudget, GuestMemoryMode};
 
+use super::paced::Budget;
 use crate::limits::Limits;
 
 const KEPT_SHARE: usize = 4;
+const COMPUTING_SPAN: Duration = Duration::from_secs(1);
 
 pub(crate) struct Shared {
     places: Arc<Semaphore>,
@@ -18,6 +21,7 @@ pub(crate) struct Shared {
     pub(crate) memory: Arc<GuestMemoryBudget>,
     pub(super) steps: Arc<Semaphore>,
     pub(super) strangers: Arc<PerNetwork>,
+    pub(super) computing: Arc<Budget>,
 }
 
 impl Shared {
@@ -33,6 +37,7 @@ impl Shared {
             )),
             steps: Arc::new(Semaphore::new(limits.max_part_steps)),
             strangers: Arc::default(),
+            computing: Budget::new(COMPUTING_SPAN * limits.max_part_cores, COMPUTING_SPAN),
         }
     }
 

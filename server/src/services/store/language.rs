@@ -2,27 +2,31 @@ use axum::http::{HeaderMap, header};
 
 pub(crate) const COOKIE: &str = "acloud.locale";
 pub(crate) const SECURED_COOKIE: &str = "__Host-acloud.locale";
-const HOST_ONLY: &str = "__Host-";
 const SUPPORTED: [&str; 2] = ["en", "de"];
 
 pub(crate) fn preferred(headers: &HeaderMap, fallback: &str) -> String {
-    chosen(headers)
+    chosen(&sent(headers))
         .or_else(|| browser(headers))
         .unwrap_or(fallback)
         .to_owned()
 }
 
-fn chosen(headers: &HeaderMap) -> Option<&'static str> {
+pub(crate) fn chosen(cookies: &[&str]) -> Option<&'static str> {
+    let pairs = cookies.iter().flat_map(|value| value.split(';'));
+    [SECURED_COOKIE, COOKIE].into_iter().find_map(|name| {
+        pairs
+            .clone()
+            .find_map(|pair| pair.trim().strip_prefix(name)?.strip_prefix('='))
+            .and_then(|wanted| SUPPORTED.into_iter().find(|known| *known == wanted))
+    })
+}
+
+fn sent(headers: &HeaderMap) -> Vec<&str> {
     headers
         .get_all(header::COOKIE)
         .iter()
         .filter_map(|value| value.to_str().ok())
-        .flat_map(|value| value.split(';'))
-        .map(|pair| pair.trim())
-        .map(|pair| pair.strip_prefix(HOST_ONLY).unwrap_or(pair))
-        .filter_map(|pair| pair.strip_prefix(COOKIE))
-        .find_map(|rest| rest.strip_prefix('='))
-        .and_then(|wanted| SUPPORTED.into_iter().find(|known| *known == wanted))
+        .collect()
 }
 
 fn browser(headers: &HeaderMap) -> Option<&'static str> {
@@ -50,6 +54,8 @@ mod tests {
         assert_eq!(preferred(&both, "en"), "de");
         let secured = headers("__Host-acloud.locale=de", "en-GB");
         assert_eq!(preferred(&secured, "en"), "de");
+        let left_over = headers("acloud.locale=en; __Host-acloud.locale=de", "en-GB");
+        assert_eq!(preferred(&left_over, "en"), "de");
         assert_eq!(preferred(&headers("a=1", "de-DE,de;q=0.9"), "en"), "de");
         assert_eq!(preferred(&headers("acloud.locale=xx", "fr"), "de"), "en");
         assert_eq!(preferred(&HeaderMap::new(), "de"), "de");

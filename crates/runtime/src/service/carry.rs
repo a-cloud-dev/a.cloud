@@ -16,7 +16,7 @@ use super::{
     Certificates, Trust,
     limits::CHUNK,
     room::{Order, Room, Seat},
-    sniff::{self, Start},
+    sniff::{self, Answer, Start},
 };
 
 #[cfg(target_os = "linux")]
@@ -47,6 +47,7 @@ pub(super) struct Carrier<'a> {
     has_heard: bool,
     first_until: Option<Instant>,
     opening: Option<Vec<u8>>,
+    answer: Option<Answer>,
 }
 
 pub(super) async fn carry(room: Arc<Room>, port: Arc<Port>, stream: TcpStream, seat: Seat) {
@@ -64,7 +65,7 @@ pub(super) async fn carry(room: Arc<Room>, port: Arc<Port>, stream: TcpStream, s
         if port.is_secure {
             carrier.accept_encryption().await?;
         } else {
-            carrier.opening = Some(Vec::new());
+            carrier.watch_for_the_web();
         }
         room.arrived(line, &port.name, peer?.ip(), port.is_secure);
         carrier.follow_all(&mut orders).await
@@ -92,6 +93,7 @@ impl<'a> Carrier<'a> {
     pub(super) fn new(room: &'a Room, side: Side<'a>, line: u64, stream: TcpStream) -> Self {
         let _delay = stream.set_nodelay(true);
         keep_little_in_the_kernel(&stream);
+        let answer = matches!(side, Side::Door(_)).then(Answer::default);
         Self {
             room,
             side,
@@ -102,6 +104,7 @@ impl<'a> Carrier<'a> {
             has_heard: false,
             first_until: None,
             opening: None,
+            answer,
         }
     }
 
@@ -203,10 +206,28 @@ impl<'a> Carrier<'a> {
         Ok(true)
     }
 
+    fn watch_for_the_web(&mut self) {
+        self.opening = Some(Vec::new());
+        self.answer = Some(Answer::default());
+    }
+
+    fn refuse_an_answer(&mut self, bytes: &[u8]) -> io::Result<()> {
+        let Some(answer) = &mut self.answer else {
+            return Ok(());
+        };
+        match answer.goes_on(bytes) {
+            Start::Browser => return Err(io::Error::other("this would answer a browser")),
+            Start::Undecided => {}
+            Start::Other => self.answer = None,
+        }
+        Ok(())
+    }
+
     async fn write(&mut self, bytes: &[u8]) -> io::Result<()> {
         if bytes.is_empty() {
             return Ok(());
         }
+        self.refuse_an_answer(bytes)?;
         let writing = async {
             self.wire.write_all(bytes).await?;
             self.wire.flush().await
@@ -237,6 +258,7 @@ impl<'a> Carrier<'a> {
         };
         let secured = in_time(self.room.limits.handshake, shaking).await?;
         self.wire = Box::new(secured);
+        self.watch_for_the_web();
         Ok(())
     }
 

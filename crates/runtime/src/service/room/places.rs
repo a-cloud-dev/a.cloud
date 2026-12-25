@@ -1,4 +1,7 @@
-use std::{collections::BTreeSet, net::IpAddr};
+use std::{
+    collections::{BTreeSet, VecDeque},
+    net::IpAddr,
+};
 
 use tokio::sync::mpsc;
 use tokio_util::sync::CancellationToken;
@@ -26,8 +29,13 @@ impl Room {
     }
 
     pub(crate) fn identified(&self, line: u64) {
-        if let Some(found) = self.state().lines.get_mut(&line) {
-            found.stranger = None;
+        let mut state = self.state();
+        let State { lines, known, .. } = &mut *state;
+        if let Some(found) = lines.get_mut(&line) {
+            found.is_introduced = true;
+            if known.contains(&found.address) {
+                found.stranger = None;
+            }
         }
     }
 
@@ -36,7 +44,7 @@ impl Room {
         let is_known = {
             let state = self.state();
             let found = state.lines.get(&line);
-            found.is_some_and(|line| line.stranger.is_none())
+            found.is_some_and(|line| line.is_introduced)
         };
         if is_known {
             std::future::pending::<()>().await;
@@ -55,9 +63,8 @@ impl State {
     }
 
     pub(super) fn remember(&mut self, line: u64, most: usize) {
-        let address = self.lines.get(&line).map(|found| found.address);
-        if let Some(address) = address.filter(|_| self.known.len() < most) {
-            self.known.insert(address);
+        if let Some(found) = self.lines.get(&line) {
+            keep_the_newest(&mut self.known, found.address, most);
         }
     }
 
@@ -80,6 +87,7 @@ impl State {
                 place,
                 person: None,
                 stranger,
+                is_introduced: false,
                 target: None,
                 counted: None,
                 of_share: None,
@@ -96,5 +104,29 @@ impl State {
             },
         );
         Seat { line, orders, cut }
+    }
+}
+
+fn keep_the_newest(known: &mut VecDeque<IpAddr>, address: IpAddr, most: usize) {
+    known.retain(|one| *one != address);
+    known.push_back(address);
+    if known.len() > most {
+        known.pop_front();
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn the_address_seen_longest_ago_is_forgotten_first() {
+        let [first, second, third]: [IpAddr; 3] =
+            ["192.0.2.1", "192.0.2.2", "192.0.2.3"].map(|text| text.parse().unwrap());
+        let mut known = VecDeque::new();
+        for address in [first, second, first, third] {
+            keep_the_newest(&mut known, address, 2);
+        }
+        assert_eq!(known, [first, third]);
     }
 }
