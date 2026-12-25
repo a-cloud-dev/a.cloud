@@ -350,5 +350,5 @@ async fn a_plugin_lists_and_asks_and_a_stranger_learns_nothing() {
         )
         .await;
 
-    assert_eq!(stranger, ["ok:|", "err:denied:", "err:denied:"]);
+    assert_eq!(stranger, ["ok:|", "err:not-found:", "err:not-found:"]);
 }

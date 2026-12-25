@@ -218,7 +218,7 @@ async fn a_deny_rule_wins_over_ownership() {
     team.deny(&["read", "share"], team.env.ada, None).await;
 
     assert!(!team.holds(team.env.ada, "mine", "read").await);
-    assert!(team.holds(team.env.ada, "mine", "write").await);
+    assert!(!team.holds(team.env.ada, "mine", "write").await);
     let refused = team
         .env
         .notes(&[
@@ -262,7 +262,8 @@ async fn explorer_and_simulator_know_plugin_resources() {
         .iter()
         .find(|holding| holding.resource == resource)
         .unwrap();
-    assert_eq!(holding.denied, ["read"]);
+    assert!(holding.allowed.is_empty(), "{:?}", holding.allowed);
+    assert_eq!(holding.denied.len(), 2);
     assert!(
         choices
             .resources
