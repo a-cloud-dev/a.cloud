@@ -647,7 +647,7 @@ area = "files"
 title = "A selection of files and folders downloads as one zip, and nobody can download another person's files"
 status = "done"
 endpoints = ["GET /files/archive"]
-tests = ["server/tests/archive.rs::files_and_folders_download_as_one_zip", "server/tests/archive.rs::nobody_downloads_another_persons_files_as_a_zip"]
+tests = ["server/tests/archive.rs::files_and_folders_download_as_one_zip", "server/tests/archive.rs::nobody_downloads_another_persons_files_as_a_zip", "server/tests/archive.rs::a_zip_names_the_files_it_leaves_out_because_they_may_not_be_read"]
 [feature.ui]
 route = "/files"
 control = "Download in the selection bar"
@@ -801,7 +801,7 @@ area = "admin"
 title = "Rules that allow or deny actions for everyone, a user or a group, with a condition"
 status = "done"
 endpoints = ["GET /admin/permissions", "POST /admin/iam/rules", "PUT /admin/iam/rules/{id}", "DELETE /admin/iam/rules/{id}"]
-tests = ["crates/core/tests/iam/files.rs::a_rule_can_remove_one_file_permission_from_a_group_even_for_the_owner", "crates/core/tests/iam/restrict.rs::a_rule_can_name_a_lower_role", "crates/core/tests/iam/escalation.rs::built_in_rules_cannot_be_deleted_or_rewritten", "crates/core/tests/iam/links.rs::external_sharing_off_and_guests_may_not_share_outside", "server/tests/iam.rs::rules_are_created_checked_explained_and_deleted_over_http", "server/resources/js/features/admin/permissions/PermissionsView.test.tsx::the permissions page explains roles, lists the rules, and answers can-do and who-can"]
+tests = ["crates/core/tests/iam/files.rs::a_rule_can_remove_one_file_permission_from_a_group_even_for_the_owner", "crates/core/tests/search/permissions.rs::who_may_not_read_finds_a_file_by_its_name_and_not_by_its_text", "server/tests/read_denied.rs::a_rule_against_reading_keeps_the_content_from_who_was_given_the_file", "server/tests/read_denied.rs::a_rule_against_reading_keeps_the_content_from_its_owner", "server/tests/read_denied.rs::a_link_ends_when_its_sharer_may_no_longer_read", "crates/core/tests/iam/restrict.rs::a_rule_can_name_a_lower_role", "crates/core/tests/iam/escalation.rs::built_in_rules_cannot_be_deleted_or_rewritten", "crates/core/tests/iam/links.rs::external_sharing_off_and_guests_may_not_share_outside", "server/tests/iam.rs::rules_are_created_checked_explained_and_deleted_over_http", "server/resources/js/features/admin/permissions/PermissionsView.test.tsx::the permissions page explains roles, lists the rules, and answers can-do and who-can"]
 [feature.ui]
 route = "/admin/permissions"
 control = "Rules list and rule editor"

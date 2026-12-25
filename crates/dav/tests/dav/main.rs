@@ -25,6 +25,8 @@ mod propfind;
 #[cfg(test)]
 mod put_get;
 #[cfg(test)]
+mod read_denied;
+#[cfg(test)]
 mod replicas;
 #[cfg(test)]
 mod security;

@@ -22,14 +22,17 @@ const PASSWORD: &str = include_str!("../../sql/shares/link_password.sql");
 
 impl Shares {
     async fn require_link_allowed(&self, token: &str) -> Result<()> {
-        let sharer: Option<i64> =
-            sqlx::query_scalar("SELECT sharer_id FROM shares WHERE token = $1")
+        let shared: Option<(i64, i64)> =
+            sqlx::query_as("SELECT sharer_id, node_id FROM shares WHERE token = $1")
                 .bind(token)
                 .fetch_optional(&self.db)
                 .await?;
-        let Some(sharer) = sharer else {
+        let Some((sharer, node)) = shared else {
             return Ok(());
         };
+        if !self.files.unreadable(sharer, &[node]).await?.is_empty() {
+            return Err(Error::NotFound);
+        }
         let decision = self
             .iam
             .decide(

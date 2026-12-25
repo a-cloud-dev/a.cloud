@@ -32,6 +32,7 @@ mod nextcloud;
 mod pages;
 mod paging;
 mod places;
+mod read_denied;
 mod registries;
 #[path = "binary_http/running.rs"]
 mod running;
