@@ -2,11 +2,9 @@ import { useState } from 'react'
 import { AlignCenterIcon, AlignJustifyIcon, AlignLeftIcon, AlignRightIcon, LayoutGridIcon, ListIcon } from 'lucide-react'
 import { useLocale } from '@/i18n'
 import { Checkbox, Switch } from '@/ui/Fields'
-import { ChoiceGroup, FilterChip, Gallery as PicturePicker, MultiSelectField, Select, ToggleChip } from '@/ui/kit'
-import { PreviewButton } from '@/ui/PreviewButton'
+import { FilterChip, Gallery as PicturePicker, MultiSelectField, Select, ToggleChip } from '@/ui/kit'
 import { RadioList } from '@/ui/RadioList'
 import { SegmentedControl } from '@/ui/SegmentedControl'
-import { Slider } from '@/ui/Slider'
 import { Cell, Group, Row, Wide } from './Cell'
 import { FONTS } from './entries'
 
@@ -16,10 +14,8 @@ export function Choices() {
   const [align, setAlign] = useState('left')
   const [view, setView] = useState('list')
   const [role, setRole] = useState('viewer')
-  const [reply, setReply] = useState('yes')
   const [on, setOn] = useState(true)
   const [mine, setMine] = useState(true)
-  const [zoom, setZoom] = useState(60)
   const [filter, setFilter] = useState<string | null>(null)
   const [owner, setOwner] = useState<string | null>('Ada')
   const [picked, setPicked] = useState<string | null>('b')
@@ -52,7 +48,6 @@ export function Choices() {
           { id: 'right', icon: AlignRightIcon, label: 'Right' },
           { id: 'justify', icon: AlignJustifyIcon, label: 'Justify' },
         ]} />
-        <ChoiceGroup label="Reply" value={reply} onChange={setReply} options={[{ id: 'yes', label: 'Yes' }, { id: 'maybe', label: 'Maybe' }, { id: 'no', label: 'No' }]} />
       </Cell>
       <Cell title="Switch and checkbox">
         <Row>
@@ -66,14 +61,6 @@ export function Choices() {
       </Cell>
       <Cell title="Radio list">
         <Wide><RadioList label="Who can open it" value={role} onChange={setRole} options={[{ id: 'viewer', label: 'Viewer', hint: 'Can read and download' }, { id: 'editor', label: 'Editor', hint: 'Can also change it' }]} /></Wide>
-      </Cell>
-      <Cell title="Slider">
-        <Wide><Slider label="Zoom" value={zoom} min={0} max={100} step={5} onChange={setZoom} /></Wide>
-      </Cell>
-      <Cell title="Preview buttons">
-        <div className="grid w-full grid-cols-3 gap-2">
-          {[0, 1, 2].map((index) => <PreviewButton key={index} layout="card" selected={index === 1} aria-pressed={index === 1}><span className="block h-10 rounded-sm bg-muted" /><span className="text-xs">{index + 1}</span></PreviewButton>)}
-        </div>
       </Cell>
       <Cell title="Picture gallery">
         <Wide>

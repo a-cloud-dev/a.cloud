@@ -40,8 +40,6 @@ Props are listed in full. The props listed after "new" were added for the shadcn
 | | `SplitAction` | `icon`, `label`, `disabled`, `onClick`, `menuLabel`, `entries` |
 | | `RoundAction` | `icon`, `label`; the main action of a page on a phone. A scrolling list takes `ROUND_ACTION_ROOM` for the room below its last row |
 | | `StarButton`, `SortButton`, `ExpandButton`, `HotspotButton` | One button per state that apps share: favourite, sorted column, open row, area on a page |
-| | `PreviewButton` | `selected`, `layout` (`column`, `row`, `card`), and every button prop. Pages, slides and pictures to choose from |
-| | `MediaButton` | `label`, `onClick`, `children`. A picture that opens |
 | Dialogs | `Dialog` | `open`, `onOpenChange`, `title`, `description`, `closeLabel`, `width`, `actions`, `secondary`, `children` |
 | | `DialogActions` | |
 | | `FullscreenDialog` | `label`, `onClose`, `onKeyDown`, `children` |
@@ -77,10 +75,7 @@ Props are listed in full. The props listed after "new" were added for the shadcn
 | Identity | `Avatar` | `name`, `size`, `label` |
 | | `AvatarButton` | `name`, `id`, `size`, `label` |
 | | `Icon` | `icon` (a Lucide icon), `size`, `filled`, `className` |
-| Messages | `Feed` (new) | `label`, `items` (each a `key` with a `divider` text or `content`), `stickToBottom`, `start` (`text`, `busy`), `onReachStart`, `onSeen(key)`, `scrollTo` (`key`, `turn`), `unreadFrom` (`key`, `divider`, `jump`), `onUnreadMissing`. Draws only what is in view, follows new items at the end and keeps its place when older ones load |
-| | `MessageInput` (new) | `label`, `placeholder`, `value`, `disabled`, `onSubmit(text)` (resolves to `false` when it failed, then the text stays), `onTyping` (at most every 4 seconds), `onCancel`, `onFiles`, `context`, `triggers` (each a `char`, `label`, `emptyText` and `items`), `attachments`, `progress`, `toolbar` (`files`, `emoji`), `texts`. Text, caret, Enter against Shift+Enter, input methods and suggestion lists live inside |
-| | `PeopleField` | `label`, `value` (entries of `id`, `title`, `description`, `typed`, `invalid`), `onChange`, `found` (`query`, `people`), `onSearch(query)` (after 200 ms), `picture(entry)`, `suggestedOnly`, `line`, `texts`. One chip each, suggestions under the field, several addresses pasted at once |
-| | `TextArea` (new) | `label`, `value`, `onChange(value, image)`, `formats` (any of `bold`, `italic`, `link`, `list`, `quote`, `image`), `images`, `imageLimit`, `minHeight`, `autoFocus`, `texts`. The formats act on the selection and write Markdown; a picked picture comes with the text that names it |
+| Messages | `PeopleField` | `label`, `value` (entries of `id`, `title`, `description`, `typed`, `invalid`), `onChange`, `found` (`query`, `people`), `onSearch(query)` (after 200 ms), `picture(entry)`, `suggestedOnly`, `line`, `texts`. One chip each, suggestions under the field, several addresses pasted at once |
 | | `Dock`, `DockWindow` | `title`, `size` (`small`, `normal`, `large`), `onSize`, `onClose`, `note`, `takesFocus`, `texts`, `footer`, `children`. Windows stand side by side at the lower edge; on a phone an open one fills the screen. Small keeps the content, Escape makes it smaller and never closes |
 | | `RichDocument` (new) | `blocks`, `images` (`count`, `shown`, `proxy`), `onShowRemote`, `texts`. Draws a document of an unknown sender from data: never HTML, links only outward and without referrer, pictures only from this site, at most 20 nested tables, 100,000 pieces and 2 MB of text, colours that stay readable, light when printed |
 | Signals | `Dot` | `signal`, `small` |
@@ -111,10 +106,9 @@ The theme folder `ui/theme` holds only `tokens.ts` (sizes in pixels for the few 
 | --- | --- |
 | Empty state, empty note, full-height blank | `Empty` (`layout` is `page`, `fill` or `note`; the icon is optional; text is `body` or `children`) |
 | Loading placeholders | `Skeleton` (one bar, or `rows` for a busy status block) |
-| Notices and undo toasts | `notify` and `notifyError` from `ui/hooks/snackbar`, shown by sonner; `useNotice` fires one from state |
+| Notices and undo toasts | `notify` and `notifyError` from `ui/hooks/snackbar`, shown by sonner |
 | One of several options as radios | `RadioList` (`label` may be a node; options take `hint` and `disabled`) |
 | One of several options as a segmented control | `SegmentedControl` (`items`, `block`, `iconOnly`, optional `shortcut` tooltips) |
-| Toggle buttons in a bordered group | `ChoiceGroup` |
 | Choose several from a list | `MultiSelectField` |
 | Type to filter one option | `Combobox` |
 | Keyboard navigation of rows | `useListKeys(searchSelector?, rows?)` |

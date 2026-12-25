@@ -1,6 +1,5 @@
 import AxeBuilder from '@axe-core/playwright'
 import { expect, test, type Page } from '@playwright/test'
-import { PNG } from './helpers'
 import { GALLERY } from './support/gallery'
 
 test.use({ baseURL: GALLERY })
@@ -80,7 +79,7 @@ test('children that are not there yet are asked for once when their parent opens
   await expect(page.getByRole('log').getByText('load "team"')).toHaveCount(1)
 })
 
-test('the other shared components answer with keys, spans and a picture', async ({ page }) => {
+test('the other shared components answer with keys and spans', async ({ page }) => {
   await open(page)
   await page.getByRole('button', { name: /^Planning/ }).focus()
   await page.keyboard.press('Shift+ArrowDown')
@@ -92,9 +91,6 @@ test('the other shared components answer with keys, spans and a picture', async 
   await expect(dialog.getByRole('button', { name: 'Role of Ben Example' })).toBeVisible()
   await dialog.getByRole('button', { name: 'Done' }).click()
   await expect(said(page)).toHaveText('add "ben"')
-  await page.locator('input[type=file]').setInputFiles({ name: 'face.png', mimeType: 'image/png', buffer: PNG })
-  await page.getByRole('dialog', { name: 'Adjust picture' }).getByRole('button', { name: 'Use picture' }).click()
-  await expect(said(page)).toHaveText('cropped "data:image/jpeg;base64,"')
 })
 
 for (const theme of ['light', 'dark'] as const) {
