@@ -11,35 +11,35 @@ use crate::http::handlers::{
     user_deletions, user_passwords, users,
 };
 use crate::http::middleware::ensure_admin;
-use crate::identity::guard::bound_session;
+use crate::identity::guard::enrolled;
 
 pub fn routes(route: &mut Router) {
     route
         .prefix("/admin")
-        .middleware((Authenticate, bound_session, ensure_admin))
+        .middleware((Authenticate, enrolled, ensure_admin))
         .group(administration);
     route
         .prefix("/admin")
-        .middleware((Authenticate, bound_session, ensure_admin))
+        .middleware((Authenticate, enrolled, ensure_admin))
         .group(administration_sending);
     route
         .prefix("/admin")
-        .middleware((Authenticate, bound_session, ensure_admin))
+        .middleware((Authenticate, enrolled, ensure_admin))
         .group(administration_tenants);
     route
         .prefix("/admin")
-        .middleware((Authenticate, bound_session, ensure_admin))
+        .middleware((Authenticate, enrolled, ensure_admin))
         .group(administration_system);
     route
         .prefix("/admin")
-        .middleware((Authenticate, bound_session, ensure_admin))
+        .middleware((Authenticate, enrolled, ensure_admin))
         .group(component_routes);
     route
         .prefix("/admin")
-        .middleware((Authenticate, bound_session, ensure_admin))
+        .middleware((Authenticate, enrolled, ensure_admin))
         .group(app_pages);
     route
-        .middleware((Authenticate, bound_session, ensure_admin))
+        .middleware((Authenticate, enrolled, ensure_admin))
         .group(store_routes);
 }
 

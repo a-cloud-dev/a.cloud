@@ -16,7 +16,7 @@ use serde_json::{Map, Value};
 
 pub use claims::{map as map_claims, parse_quota};
 pub use discovery::Discovery;
-pub use flow::{Completed, PENDING_KEY, Pending};
+pub use flow::{Completed, Pending};
 pub use logout::LogoutToken;
 pub use token::{LEEWAY_SECONDS, Rules, TokenError, verify as verify_token};
 

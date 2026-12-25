@@ -29,7 +29,7 @@ pub async fn content(
     }
     let found = public_tree::find(&cloud, &token, id).await?;
     let node = &found.entry.node;
-    let blob = node.blob.as_deref().ok_or(Error::NotFound)?;
+    let blob = node.content()?;
     let stored = Stored {
         name: &found.entry.name,
         mime: &node.mime,

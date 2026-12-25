@@ -12,7 +12,7 @@ use crate::http::handlers::{
     search_results, security, sessions, setup, share_targets, shared_files, shares, starred_files,
     trashed_files, version_content, version_restores,
 };
-use crate::identity::guard::bound_session;
+use crate::identity::guard::enrolled;
 use crate::routes::{admin, identity, plugins};
 
 pub fn routes(route: &mut Router) {
@@ -21,19 +21,17 @@ pub fn routes(route: &mut Router) {
     identity::open(route);
     public(route);
     plugins::public(route);
-    route
-        .middleware((Authenticate, bound_session))
-        .group(|route| {
-            identity::authenticated(route);
-            route.post("/logout", sessions::destroy);
-            login_flow(route);
-            browsing(route);
-            streams(route);
-            file_actions(route);
-            sharing(route);
-            account(route);
-            plugins::authenticated(route);
-        });
+    route.middleware((Authenticate, enrolled)).group(|route| {
+        identity::authenticated(route);
+        route.post("/logout", sessions::destroy);
+        login_flow(route);
+        browsing(route);
+        streams(route);
+        file_actions(route);
+        sharing(route);
+        account(route);
+        plugins::authenticated(route);
+    });
     admin::routes(route);
     route.fallback(async || laravel::abort(404));
 }

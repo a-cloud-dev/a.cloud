@@ -1,5 +1,6 @@
-use sqlx::PgPool;
+use sqlx::{PgConnection, PgPool};
 
+use super::steps::Step;
 use crate::secret::{random_token, unix_now};
 use crate::{Error, Result};
 
@@ -52,6 +53,13 @@ pub struct ConnectedApp {
     pub last_ip: Option<String>,
 }
 
+#[derive(Clone, Copy, Debug, PartialEq, Eq, sqlx::FromRow)]
+pub struct Listed {
+    pub id: i64,
+    pub user_id: i64,
+    last_seen_at: i64,
+}
+
 #[derive(Clone)]
 pub struct LoginSessions {
     db: PgPool,
@@ -63,14 +71,29 @@ impl LoginSessions {
     }
 
     pub async fn create(&self, new: NewLoginSession) -> Result<String> {
+        self.keep(new, None).await
+    }
+
+    pub async fn create_remembered(
+        &self,
+        new: NewLoginSession,
+        remember_token: &str,
+    ) -> Result<String> {
+        self.keep(new, Some(remember_token)).await
+    }
+
+    async fn keep(&self, new: NewLoginSession, remember_token: Option<&str>) -> Result<String> {
         let token = random_token(TOKEN_LENGTH);
         let now = unix_now();
         let sso = new.sso.as_ref();
-        sqlx::query(
-            "INSERT INTO login_sessions
+        let kept = sqlx::query(
+            "WITH person AS (
+               SELECT id FROM users
+               WHERE id = $1 AND ($12::text IS NULL OR remember_token = $12) FOR SHARE)
+             INSERT INTO login_sessions
                (user_id, token_hash, method, ip, user_agent, created_at, last_seen_at,
                 provider_id, issuer, subject, provider_sid, id_token_sealed)
-             VALUES ($1,$2,$3,$4,$5,$6,$6,$7,$8,$9,$10,$11)",
+             SELECT id,$2,$3,$4,$5,$6,$6,$7,$8,$9,$10,$11 FROM person",
         )
         .bind(new.user_id)
         .bind(hash(&token).as_slice())
@@ -83,31 +106,40 @@ impl LoginSessions {
         .bind(sso.map(|sso| sso.subject.as_str()))
         .bind(sso.and_then(|sso| sso.provider_sid.as_deref()))
         .bind(sso.and_then(|sso| sso.id_token_sealed.as_deref()))
+        .bind(remember_token)
         .execute(&self.db)
         .await?;
+        if kept.rows_affected() == 0 {
+            return Err(Error::Unauthorized);
+        }
         Ok(token)
     }
 
     pub async fn touch(&self, user_id: i64, token: &str) -> Result<Option<i64>> {
+        let listed = self.listed(token).await?;
+        Ok(listed
+            .filter(|listed| listed.user_id == user_id)
+            .map(|listed| listed.id))
+    }
+
+    pub async fn listed(&self, token: &str) -> Result<Option<Listed>> {
         let now = unix_now();
-        let found: Option<(i64, i64)> = sqlx::query_as(
-            "SELECT id, last_seen_at FROM login_sessions WHERE token_hash = $1 AND user_id = $2",
+        let found: Option<Listed> = sqlx::query_as(
+            "SELECT id, user_id, last_seen_at FROM login_sessions WHERE token_hash = $1",
         )
         .bind(hash(token).as_slice())
-        .bind(user_id)
         .fetch_optional(&self.db)
         .await?;
-        let Some((id, seen)) = found else {
-            return Ok(None);
-        };
-        if now - seen >= TOUCH_EVERY {
+        if let Some(listed) = &found
+            && now - listed.last_seen_at >= TOUCH_EVERY
+        {
             sqlx::query("UPDATE login_sessions SET last_seen_at = $2 WHERE id = $1")
-                .bind(id)
+                .bind(listed.id)
                 .bind(now)
                 .execute(&self.db)
                 .await?;
         }
-        Ok(Some(id))
+        Ok(found)
     }
 
     pub async fn stands(&self, user_id: i64, token: &str) -> Result<bool> {
@@ -132,26 +164,31 @@ impl LoginSessions {
     }
 
     pub async fn end(&self, user_id: i64, id: i64) -> Result<()> {
+        let mut tx = self.db.begin().await?;
+        end_what_remembers(&mut tx, &[user_id]).await?;
         let removed = sqlx::query("DELETE FROM login_sessions WHERE id = $1 AND user_id = $2")
             .bind(id)
             .bind(user_id)
-            .execute(&self.db)
+            .execute(&mut *tx)
             .await?;
         if removed.rows_affected() == 0 {
             return Err(Error::NotFound);
         }
-        self.forget_remember(user_id).await
+        tx.commit().await?;
+        Ok(())
     }
 
     pub async fn end_others(&self, user_id: i64, keep_id: Option<i64>) -> Result<u64> {
+        let mut tx = self.db.begin().await?;
+        end_what_remembers(&mut tx, &[user_id]).await?;
         let removed = sqlx::query(
             "DELETE FROM login_sessions WHERE user_id = $1 AND ($2::bigint IS NULL OR id <> $2)",
         )
         .bind(user_id)
         .bind(keep_id)
-        .execute(&self.db)
+        .execute(&mut *tx)
         .await?;
-        self.forget_remember(user_id).await?;
+        tx.commit().await?;
         Ok(removed.rows_affected())
     }
 
@@ -161,19 +198,40 @@ impl LoginSessions {
         subject: Option<&str>,
         provider_sid: Option<&str>,
     ) -> Result<u64> {
-        let removed = sqlx::query(
-            "WITH gone AS (
-               DELETE FROM login_sessions WHERE issuer = $1
-                 AND ($2::text IS NULL OR subject = $2)
-                 AND ($3::text IS NULL OR provider_sid = $3)
-               RETURNING user_id)
-             UPDATE users SET remember_token = NULL WHERE id IN (SELECT user_id FROM gone)",
+        let mut tx = self.db.begin().await?;
+        let people: Vec<i64> = sqlx::query_scalar(
+            "SELECT DISTINCT user_id FROM login_sessions WHERE issuer = $1
+               AND ($2::text IS NULL OR subject = $2)
+               AND ($3::text IS NULL OR provider_sid = $3)",
         )
         .bind(issuer)
         .bind(subject)
         .bind(provider_sid)
-        .execute(&self.db)
+        .fetch_all(&mut *tx)
         .await?;
+        end_what_remembers(&mut tx, &people).await?;
+        let removed = sqlx::query(
+            "DELETE FROM login_sessions WHERE issuer = $1
+               AND ($2::text IS NULL OR subject = $2)
+               AND ($3::text IS NULL OR provider_sid = $3)",
+        )
+        .bind(issuer)
+        .bind(subject)
+        .bind(provider_sid)
+        .execute(&mut *tx)
+        .await?;
+        sqlx::query(
+            "DELETE FROM sign_in_steps WHERE kind = $4 AND content #>> '{sso,issuer}' = $1
+               AND ($2::text IS NULL OR content #>> '{sso,subject}' = $2)
+               AND ($3::text IS NULL OR content #>> '{sso,provider_sid}' = $3)",
+        )
+        .bind(issuer)
+        .bind(subject)
+        .bind(provider_sid)
+        .bind(Step::SecondFactor.name())
+        .execute(&mut *tx)
+        .await?;
+        tx.commit().await?;
         Ok(removed.rows_affected())
     }
 
@@ -229,14 +287,18 @@ impl LoginSessions {
             .await?;
         Ok(removed.rows_affected())
     }
+}
 
-    async fn forget_remember(&self, user_id: i64) -> Result<()> {
-        sqlx::query("UPDATE users SET remember_token = NULL WHERE id = $1")
-            .bind(user_id)
-            .execute(&self.db)
-            .await?;
-        Ok(())
-    }
+pub(crate) async fn end_what_remembers(conn: &mut PgConnection, people: &[i64]) -> Result<()> {
+    sqlx::query("UPDATE users SET remember_token = NULL WHERE id = ANY($1)")
+        .bind(people)
+        .execute(&mut *conn)
+        .await?;
+    sqlx::query("DELETE FROM sign_in_steps WHERE user_id = ANY($1)")
+        .bind(people)
+        .execute(conn)
+        .await?;
+    Ok(())
 }
 
 fn hash(token: &str) -> [u8; 32] {

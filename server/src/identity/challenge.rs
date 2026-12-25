@@ -1,18 +1,19 @@
 use acloud_core::Cloud;
-use acloud_core::secret::unix_now;
+use acloud_core::identity::{SsoSession, Step};
+use laravel::auth::Auth;
 use laravel::prelude::*;
 use serde::{Deserialize, Serialize};
 
-pub const PENDING_KEY: &str = "login.pending";
-const LIFETIME: i64 = 600;
+use super::login::{Arrival, SignIn, landing, sign_in};
+use super::steps;
+use crate::http::Result;
+use crate::support::Account;
 
 #[derive(Clone, Serialize, Deserialize)]
 pub struct PendingLogin {
     pub user_id: i64,
     pub remember: bool,
     pub method: String,
-    pub started_at: i64,
-    #[serde(default)]
     pub sso: Option<PendingSso>,
 }
 
@@ -31,23 +32,61 @@ impl PendingLogin {
             user_id,
             remember,
             method: method.to_owned(),
-            started_at: unix_now(),
             sso: None,
         }
     }
 }
 
-pub fn hold(session: &Session, pending: &PendingLogin) {
-    session.put(PENDING_KEY, pending);
+pub async fn hold(
+    session: &Session,
+    cloud: &Cloud,
+    pending: &PendingLogin,
+) -> acloud_core::Result<()> {
+    steps::begin(
+        session,
+        cloud,
+        Step::SecondFactor,
+        Some(pending.user_id),
+        pending,
+    )
+    .await
 }
 
-pub fn current(session: &Session) -> Option<PendingLogin> {
-    let pending: PendingLogin = session.get(PENDING_KEY)?;
-    if unix_now() - pending.started_at > LIFETIME {
-        session.forget(PENDING_KEY);
-        return None;
-    }
-    Some(pending)
+pub async fn current(
+    session: &Session,
+    cloud: &Cloud,
+) -> acloud_core::Result<Option<PendingLogin>> {
+    steps::current(session, cloud, Step::SecondFactor).await
+}
+
+pub async fn complete(
+    auth: &Auth<Account>,
+    session: &Session,
+    cloud: &Cloud,
+    arrival: &Arrival,
+    factor: &str,
+) -> Result<Redirect> {
+    let taken: Option<PendingLogin> = steps::take(session, cloud, Step::SecondFactor).await?;
+    let Some(pending) = taken else {
+        return Ok(Redirect::to("/login"));
+    };
+    let account = Account::from(cloud.users.credentials(pending.user_id).await?);
+    let method = format!("{}+{factor}", pending.method);
+    let sign = SignIn {
+        account: &account,
+        method: &method,
+        remember: pending.remember,
+        sso: pending.sso.map(|held| SsoSession {
+            provider_id: held.provider_id,
+            issuer: held.issuer,
+            subject: held.subject,
+            provider_sid: held.provider_sid,
+            id_token_sealed: held.id_token_sealed,
+        }),
+    };
+    sign_in(auth, session, cloud, arrival, sign).await?;
+
+    Ok(landing(session, cloud).await?)
 }
 
 pub async fn requires_challenge(cloud: &Cloud, user_id: i64) -> laravel::Result<bool> {

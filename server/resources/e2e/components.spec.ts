@@ -35,7 +35,7 @@ test('the tree is walked with the arrow keys and opened with enter', async ({ pa
   await page.keyboard.press('Home')
   await expect(row(page, 'Welcome')).toBeFocused()
   await page.keyboard.press('Tab')
-  await expect(row(page, 'Welcome').getByRole('button', { name: 'Add child page' })).toBeFocused()
+  await expect(row(page, 'Welcome').getByRole('button', { name: 'Add a page below' })).toBeFocused()
   await page.keyboard.press('Enter')
   await expect(said(page)).toHaveText('add "home"')
 })

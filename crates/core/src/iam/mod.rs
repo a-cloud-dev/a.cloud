@@ -1,4 +1,5 @@
 mod audit;
+mod cache;
 pub mod catalogue;
 mod choices;
 mod evaluate;
@@ -10,9 +11,8 @@ pub(crate) mod plugin;
 mod rules;
 mod store;
 
+use std::sync::Arc;
 use std::sync::atomic::{AtomicU64, Ordering};
-use std::sync::{Arc, Mutex, PoisonError};
-use std::time::{Duration, Instant};
 
 use sqlx::PgPool;
 
@@ -27,18 +27,13 @@ pub use lens::FileLens;
 pub use model::{Condition, Effect, Kind, Ladder, Principal, Resource, Rule, RuleFields};
 pub use plugin::PluginKind;
 
-const CACHE_TTL: Duration = Duration::from_secs(2);
-
-struct Cache {
-    loaded: Option<Instant>,
-    rules: Arc<Vec<Rule>>,
-}
+use cache::{Found, RulesCache};
 
 #[derive(Clone)]
 pub struct Iam {
     pub(crate) db: PgPool,
     audit: Audit,
-    cache: Arc<Mutex<Cache>>,
+    cache: Arc<RulesCache>,
     counters: Arc<Counters>,
 }
 
@@ -63,10 +58,7 @@ impl Iam {
         Self {
             db,
             audit,
-            cache: Arc::new(Mutex::new(Cache {
-                loaded: None,
-                rules: Arc::new(Vec::new()),
-            })),
+            cache: Arc::default(),
             counters: Arc::default(),
         }
     }
@@ -86,28 +78,18 @@ impl Iam {
     }
 
     pub(crate) async fn rules_snapshot(&self) -> Result<Arc<Vec<Rule>>> {
-        if let Some(rules) = self.fresh() {
-            return Ok(rules);
-        }
+        let change = match self.cache.find() {
+            Found::Fresh(rules) => return Ok(rules),
+            Found::Missing { change } => change,
+        };
         self.counters.lookup();
         let rules = Arc::new(self.load_rules().await?);
-        let mut cache = self.cache.lock().unwrap_or_else(PoisonError::into_inner);
-        cache.rules = Arc::clone(&rules);
-        cache.loaded = Some(Instant::now());
+        self.cache.keep(change, &rules);
         Ok(rules)
     }
 
-    fn fresh(&self) -> Option<Arc<Vec<Rule>>> {
-        let cache = self.cache.lock().unwrap_or_else(PoisonError::into_inner);
-        cache
-            .loaded
-            .filter(|at| at.elapsed() < CACHE_TTL)
-            .map(|_| Arc::clone(&cache.rules))
-    }
-
     pub(crate) fn invalidate(&self) {
-        let mut cache = self.cache.lock().unwrap_or_else(PoisonError::into_inner);
-        cache.loaded = None;
+        self.cache.invalidate();
     }
 
     pub async fn decide(&self, user: i64, action: &str, resource: Resource) -> Result<Decision> {

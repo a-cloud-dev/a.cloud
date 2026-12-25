@@ -46,7 +46,6 @@ async fn a_refused_ai_form_names_the_field_and_keeps_the_key_out_of_the_session(
         .header("accept", support::VISIT)
         .await
         .assert_redirect_back_with_errors(&["model"])
-        .assert_session_has_input("model", "not a model")
         .assert_session_missing_input("apiKey");
 }
 

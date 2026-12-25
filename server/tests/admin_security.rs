@@ -176,18 +176,3 @@ async fn the_overview_counts_sessions_and_revoking_tokens_empties_a_person(app: 
             .is_empty()
     );
 }
-
-#[laravel::test(app = support::app)]
-async fn a_refused_sign_in_provider_keeps_its_secret_out_of_the_session(app: Application) {
-    let admin = support::member(&app, "root", true).await;
-
-    app.post("/admin/sso/providers")
-        .acting_as(&admin)
-        .from("/admin/sso")
-        .json(json!({"slug": "", "label": "Company", "issuer": "https://login.example.org", "clientId": "cloud", "clientSecret": "example-client-secret"}))
-        .header("accept", support::VISIT)
-        .await
-        .assert_redirect_back_with_errors(&["slug"])
-        .assert_session_has_input("label", "Company")
-        .assert_session_missing_input("clientSecret");
-}

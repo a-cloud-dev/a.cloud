@@ -1,6 +1,6 @@
 use laravel::errors::Errors;
 use laravel::http::header;
-use laravel::http::{Json, Request, Response};
+use laravel::http::{Json, Redirect, Request, Response, StatusCode};
 use laravel::validation::InvalidInput;
 use serde_json::Value;
 
@@ -11,15 +11,26 @@ fn is_ocs(path: &str) -> bool {
 }
 
 pub fn configure(errors: &mut Errors, _config: &laravel::config::Config) {
-    errors.dont_flash(["apiKey", "clientSecret"]);
+    errors.render(back_without_what_was_typed);
     errors.respond(reshape);
+}
+
+fn back_without_what_was_typed(
+    invalid: &InvalidInput,
+    request: &Request,
+    status: StatusCode,
+) -> Option<Redirect> {
+    let is_refused_form = status == StatusCode::UNPROCESSABLE_ENTITY
+        && !request.expects_json()
+        && request.session().is_ok();
+    is_refused_form.then(|| Redirect::back().with_errors(invalid))
 }
 
 fn reshape(response: Response, error: &laravel::Error, request: &Request) -> Response {
     let mut status = response.status();
     if is_ocs(request.path()) {
         if status.is_redirection() {
-            status = laravel::http::StatusCode::UNAUTHORIZED;
+            status = StatusCode::UNAUTHORIZED;
         }
         let ocs = Ocs::from_request(
             request.path(),
@@ -66,7 +77,7 @@ fn reshape(response: Response, error: &laravel::Error, request: &Request) -> Res
     rebuilt
 }
 
-fn public_message(status: laravel::http::StatusCode, error: &laravel::Error) -> String {
+fn public_message(status: StatusCode, error: &laravel::Error) -> String {
     if status.is_client_error() {
         error.to_string()
     } else {

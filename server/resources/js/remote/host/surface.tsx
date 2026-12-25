@@ -1,5 +1,4 @@
 import { use, useEffect, useRef, useState } from 'react'
-import { usePage } from '@inertiajs/react'
 import type { Json } from '@a-cloud/ui/protocol'
 import { useT } from '@/i18n'
 import { BytesFailure, getBytes, statusOf } from '@/http/bytes'
@@ -7,7 +6,7 @@ import { liveRooms } from '@/http/liveRooms'
 import { uploadForPlugin } from '@/http/pluginCall'
 import { Button } from '@/ui/Button'
 import { Empty } from '@/ui/Empty'
-import { openInTab } from '@/ui/dom/openTab'
+import { openInTab, shownAddress } from '@/ui/dom/openTab'
 import { notify } from '@/ui/dom/snackbar'
 import { globalKeys, runGlobalKey } from '@/ui/hotkeys'
 import { watchFrameWriting, type FrameWriting } from '@/ui/dom/frameWriting'
@@ -93,11 +92,10 @@ function LiveSurface({ session, node: { id, props }, fail, signedOut }: Props & 
   const t = useT()
   const names = Object.keys(props.files ?? {}).join('\n')
   const filled = use(Filled)
-  const page = usePage().url
   const address = `/plugin-surface/${session.plugin.id}/${session.plugin.assets}/${props.name}`
 
   const tellSignedOut = () => {
-    if (!leadToSignIn(session)) notify(t('plugin.signedOut.title'), { id: 'signed-out', action: { label: t('auth.login.submit'), run: () => openInTab(page) } })
+    if (!leadToSignIn(session)) notify(t('plugin.signedOut.title'), { id: 'signed-out', action: { label: t('auth.login.submit'), run: () => openInTab(shownAddress()) } })
   }
 
   const open = (frame: Window, element: HTMLIFrameElement) => {
@@ -145,10 +143,9 @@ type Trouble = 'failed' | 'signedOut'
 
 function Stopped({ trouble, name, retry }: { trouble: Trouble; name: string; retry?: () => void }) {
   const t = useT()
-  const page = usePage().url
   const again = retry ? <Button variant={trouble === 'failed' ? 'filled' : 'outlined'} onClick={retry}>{t('plugin.reload')}</Button> : undefined
   if (trouble === 'failed') return <Empty role="alert" title={t('plugin.failed.title')} body={t('plugin.failed.body', { name })} action={again} />
-  const signIn = <Button variant="filled" href={page} target="_blank">{t('auth.login.submit')}</Button>
+  const signIn = <Button variant="filled" href={shownAddress()} target="_blank">{t('auth.login.submit')}</Button>
   return <Empty role="alert" title={t('plugin.signedOut.title')} body={t('plugin.signedOut.body')} action={<>{signIn}{again}</>} />
 }
 
