@@ -75,6 +75,7 @@ pub(crate) async fn show(
     let turned_off =
         turned_off::listed(&cloud, &id, &permissions, &subscriptions, &versions).await?;
     let (secrets, secret_hosts) = keys::listed(&cloud, &record, &found.language).await?;
+    let made_keys = keys::made(&cloud, &record, &found.language).await?;
     let servers = servers::listed(&cloud, &record, &found.language).await?;
     let opens = opens::listed(&cloud, &record).await?;
     let missed = match runtime.flight().await {
@@ -97,6 +98,7 @@ pub(crate) async fn show(
         versions,
         secrets,
         secret_hosts,
+        keys: made_keys,
         servers,
         opens,
         revision: cloud

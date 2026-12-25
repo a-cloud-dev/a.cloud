@@ -194,6 +194,12 @@ fn component_routes(route: &mut Router) {
         )
         .middleware(LimitBody::bytes(4 * 1024));
     route
+        .delete(
+            "/plugins/{id}/component-keys",
+            crate::http::handlers::admin_app_keys::delete_made,
+        )
+        .middleware(LimitBody::bytes(4 * 1024));
+    route
         .put(
             "/plugins/{id}/component-secrets",
             crate::http::handlers::admin_component_settings::keep_secret,

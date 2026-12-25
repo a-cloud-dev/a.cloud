@@ -240,3 +240,15 @@ pub async fn copy_key<'e>(db: impl PgExecutor<'e>, from: &str, to: &str) -> Resu
     .await?;
     Ok(())
 }
+
+pub async fn put_key<'e>(db: impl PgExecutor<'e>, plugin: &str, name: &str) -> Result<()> {
+    sqlx::query(
+        "INSERT INTO plugin_keys (tenant, plugin_id, name, sealed, public, created_at)
+         VALUES ('default', $1, $2, 'sealed', 'PUBLICHALF', 1700000000000000)",
+    )
+    .bind(plugin)
+    .bind(name)
+    .execute(db)
+    .await?;
+    Ok(())
+}

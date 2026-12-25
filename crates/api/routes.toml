@@ -43,6 +43,7 @@
 "PUT /admin/plugins/components/subscriptions" = { input = "{consumer, consumerDigest, source, name, approved: boolean}", returns = "redirect back after approving or revoking one event subscription", access = "admin" }
 "PUT /admin/plugins/components/grants" = { input = "{plugin, digest (to grant), capability, resource?: string, granted: boolean}", returns = "redirect back after granting or revoking a declared capability", access = "admin" }
 "PUT /admin/plugins/{id}/component-secrets" = { input = "{name: string, value: string | null, host: string | null}", returns = "redirect back after keeping or removing one key the app names; the value is never sent back", access = "admin" }
+"DELETE /admin/plugins/{id}/component-keys" = { input = "{tenant: string, name: string}", returns = "redirect back after deleting one key a.cloud made for the app", access = "admin" }
 "PUT /admin/plugins/{id}/component-servers" = { input = "{need: string, host: string, port: number, inNetwork: boolean, ca: string | null}", returns = "redirect back after an administrator enters one server the app asks for", access = "admin" }
 "PUT /admin/plugins/{id}/component-servers/network" = { input = "{host: string, port: number}", returns = "redirect back after an administrator allows an entered server inside their own network; its certificate authority stays", access = "admin" }
 "DELETE /admin/plugins/{id}/component-servers" = { input = "{host: string, port: number}", returns = "redirect back after removing one server and the keys bound to it", access = "admin" }

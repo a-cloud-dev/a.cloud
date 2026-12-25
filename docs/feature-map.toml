@@ -2068,6 +2068,8 @@ tests = [
   "crates/platform/tests/suite/own_keys.rs::a_dkim_signature_passes_an_independent_verifier",
   "crates/platform/tests/suite/own_keys.rs::signing_never_makes_a_key",
   "server/tests/component_http/store_signing.rs::a_key_the_server_makes_is_not_asked_of_the_administrator",
+  "server/tests/component_http/store_signing.rs::an_administrator_sees_a_made_key_and_deletes_it",
+  "server/resources/js/features/store/OwnKeys.test.tsx",
 ]
 
 [[feature]]

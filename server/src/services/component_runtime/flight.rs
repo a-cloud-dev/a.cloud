@@ -114,6 +114,19 @@ impl Flight {
             .await
     }
 
+    pub(crate) async fn delete_key(
+        &self,
+        plugin: &str,
+        (tenant, name): (&str, &str),
+        operator: i64,
+    ) -> Result<(), CapabilityError> {
+        self.engine
+            .services
+            .capabilities
+            .delete_key((tenant, plugin, name), operator)
+            .await
+    }
+
     pub(crate) async fn approve_server(
         &self,
         plugin: &str,

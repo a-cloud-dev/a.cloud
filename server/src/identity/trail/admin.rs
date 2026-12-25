@@ -191,6 +191,12 @@ pub const RULES: &[Rule] = &[
         "plugin",
     ),
     rule(
+        "DELETE",
+        "/admin/plugins/{id}/component-keys",
+        "admin.plugin.key_delete",
+        "plugin",
+    ),
+    rule(
         "PUT",
         "/admin/plugins/{id}/component-secrets",
         "admin.plugin.secret",
