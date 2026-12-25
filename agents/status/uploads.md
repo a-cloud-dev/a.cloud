@@ -16,7 +16,7 @@ Lines in `src`: 607 added, 233 removed. Zip and handler 201 before, 363 now, 51 
 
 Ran in full on bc59d33d, PostgreSQL 17, Linux: server 557, core 442, files 6, dav 195, mcp 13, platform 199, runtime 61, xtask 190, all others: 0 failed. Clippy with all targets and fmt clean. `verify`: 17 passed, only `boundaries` red, as expected. cargo-deny 0.22.3 (installed outside the repository as in ci.yml): ok.
 
-Ignored tests, one after the other, debug build: 6 server, 2 core, 3 platform, 0 failed. The search benchmark enforces no targets at its default size. `hanging_work_of_one_plugin_does_not_hold_up_another` passes, though its reason says it cannot yet; I left the mark. The 4 of runtime (release build) are still running, no result yet.
+Ignored tests, one after the other, debug build: 6 server, 2 core, 3 platform, 0 failed. The search benchmark enforces no targets at its default size. `hanging_work_of_one_plugin_does_not_hold_up_another` passes, though its reason says it cannot yet; I left the mark. Runtime in release: 3 passed, **1 red**: `no_hop_is_a_fifth_slower_than_its_reference`, 4 runs of 4 on this cloud machine with 4 cores (small value, repeated hop 0.27 to 0.29, reference 0.22; 100 records 21 to 24, reference 18). This branch changes nothing in `crates/runtime`; I did not run it on main and left the reference alone.
 
 **Did not run:** 17 tests that need Keycloak; 7 that need a package built with the SDK repository, which I do not have; browser suite, frontend checks (no file of the web changed), doc tests, helm. Never a real S3 or MinIO, nor a disk without `flock`.
 
