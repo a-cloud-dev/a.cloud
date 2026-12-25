@@ -11,7 +11,7 @@ import { setAssistantOpen, useAssistantOpen } from './assistantState'
 import { openSearch } from './openSearch'
 import { openOverlay, useOverlay } from './overlayState'
 import { useNews } from './useNews'
-import { ALL_NUMBERS } from '@/http/news'
+import { reloadForNews } from './reloadForNews'
 import { Arrivals } from './Arrivals'
 import { useRecordRecent } from '@/ui/hooks/recentItems'
 import { useWhileMounted } from '@/ui/hooks/useWhileMounted'
@@ -34,11 +34,7 @@ export function Overlays() {
   useRecordRecent()
   useWhileMounted(() => whenIdle(() => void palette.prepare().catch(() => undefined), READY_MS))
   usePoll(POLL_MS, { only: ['notifications'] }, { keepAlive: notificationState() === 'granted' })
-  useNews(String(props.me?.id ?? ''), (app) => {
-    if (app === null) router.reload({ only: ['notifications'] })
-    else if (app === ALL_NUMBERS) router.reload({ only: ['badges'] })
-    else router.reload({ only: ['badges'], headers: { 'x-acloud-badge': app } })
-  })
+  useNews(String(props.me?.id ?? ''), (app) => reloadForNews(app, Object.keys(props.badges ?? {}).length > 0))
   useAccountTheme(props.preferences?.theme)
   useHotkeyDispatcher()
   const hotkeys: Hotkey[] = (() => {
