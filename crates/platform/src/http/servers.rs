@@ -1,9 +1,9 @@
 use std::collections::HashMap;
 use std::future::Future;
-use std::sync::{Mutex, PoisonError};
+use std::sync::{Arc, Mutex, MutexGuard, PoisonError, Weak};
 
 use acloud_core::capabilities::{ApprovedServer, Capabilities, CapabilityError, Invocation};
-use acloud_core::plugins::Standing;
+use acloud_core::plugins::{Proof, Standing};
 use reqwest::Client;
 
 use super::outbound::Outbound;
@@ -17,7 +17,22 @@ struct Clients {
 }
 
 #[derive(Default)]
-pub(super) struct Servers(Mutex<Clients>);
+pub(super) struct Servers(Arc<Mutex<Clients>>);
+
+fn locked(clients: &Mutex<Clients>) -> MutexGuard<'_, Clients> {
+    clients.lock().unwrap_or_else(PoisonError::into_inner)
+}
+
+async fn close_when_in_doubt(kept: Weak<Mutex<Clients>>, proof: Proof, revision: i64) {
+    proof.standing_since(Some(revision)).until_in_doubt().await;
+    let Some(kept) = kept.upgrade() else {
+        return;
+    };
+    let mut clients = locked(&kept);
+    if clients.revision == Some(revision) {
+        *clients = Clients::default();
+    }
+}
 
 pub(super) struct Entered {
     pub(super) server: ApprovedServer,
@@ -59,36 +74,47 @@ impl Right<'_> {
 }
 
 impl Servers {
+    fn kept_since(&self, proof: &Proof, revision: i64) -> MutexGuard<'_, Clients> {
+        let mut clients = locked(&self.0);
+        if clients.revision != Some(revision) {
+            *clients = Clients {
+                revision: Some(revision),
+                of: HashMap::new(),
+            };
+            let kept = Arc::downgrade(&self.0);
+            tokio::spawn(close_when_in_doubt(kept, proof.clone(), revision));
+        }
+        clients
+    }
+
     pub(super) fn client_of(
         &self,
-        outbound: &Outbound,
+        (outbound, proof): (&Outbound, &Proof),
         Entered { server, seen }: &Entered,
         port: u16,
     ) -> Result<Client, CapabilityError> {
+        let fresh = || {
+            outbound
+                .client_of_server(server.in_network, server.ca.as_deref())
+                .map_err(|_| {
+                    CapabilityError::Invalid("the certificate authority is unusable".into())
+                })
+        };
+        let Some(revision) = *seen else {
+            return fresh();
+        };
         let key = (
             server.host.clone(),
             port,
             server.in_network,
             server.ca.clone(),
         );
-        let mut clients = self.0.lock().unwrap_or_else(PoisonError::into_inner);
-        if clients.revision != *seen {
-            *clients = Clients {
-                revision: *seen,
-                of: HashMap::new(),
-            };
-        }
+        let mut clients = self.kept_since(proof, revision);
         if let Some(client) = clients.of.get(&key) {
             return Ok(client.clone());
         }
-        let client = outbound
-            .client_of_server(server.in_network, server.ca.as_deref())
-            .map_err(|_| {
-                CapabilityError::Invalid("the certificate authority is unusable".into())
-            })?;
-        if seen.is_some() {
-            clients.of.insert(key, client.clone());
-        }
+        let client = fresh()?;
+        clients.of.insert(key, client.clone());
         Ok(client)
     }
 }

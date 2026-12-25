@@ -281,6 +281,7 @@ impl Env {
         let generation = activate(&cloud, &artifacts).await;
         let sql = SqlHost::new(&cloud, Arc::new(TestVault), sql_limits);
         let capabilities = Capabilities::new(cloud.db.clone())
+            .with_proof(cloud.plugins.proof())
             .with_blobs(cloud.blobs.clone())
             .with_files(cloud.files.clone())
             .with_vault(Arc::new(TestVault));

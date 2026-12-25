@@ -49,7 +49,8 @@ impl Gateway {
     }
 
     async fn route(&self, exchange: &Exchange<'_>, target: &Target) -> Outcome<Route> {
-        let seen = exchange.capabilities.proof().revision();
+        let proof = exchange.capabilities.proof();
+        let seen = proof.revision();
         let server = exchange
             .capabilities
             .server_at(exchange.invocation, &target.host, target.port)
@@ -58,7 +59,7 @@ impl Gateway {
             let entered = Entered { server, seen };
             let client = self
                 .servers
-                .client_of(&self.outbound, &entered, target.port)?;
+                .client_of((&self.outbound, proof), &entered, target.port)?;
             return Ok(Route {
                 client,
                 is_inside: entered.server.in_network,
