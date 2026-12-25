@@ -1,6 +1,6 @@
 import type { KeyboardEvent } from 'react'
 
-export function useGridKeys(columns: number): (event: KeyboardEvent<HTMLElement>) => void {
+export function gridKeys(columns: number): (event: KeyboardEvent<HTMLElement>) => void {
   return (event) => {
     const step = { ArrowRight: 1, ArrowLeft: -1, ArrowDown: columns, ArrowUp: -columns }[event.key]
     if (step === undefined) return

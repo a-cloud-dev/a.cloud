@@ -1,12 +1,12 @@
 import { useState } from 'react'
-import { useGridKeys } from '../hooks/useGridKeys'
+import { gridKeys } from '../dom/gridKeys'
 import { cn } from '../shadcn/utils'
 
 type Props = { rows?: number; columns?: number; caption: (rows: number, columns: number) => string; onPick: (rows: number, columns: number) => void; onHighlight?: (size: { rows: number; columns: number } | null) => void }
 
 export function GridPicker({ rows = 8, columns = 10, caption, onPick, onHighlight }: Props) {
   const [hover, setHover] = useState<{ row: number; column: number }>({ row: 0, column: 0 })
-  const keys = useGridKeys(columns)
+  const keys = gridKeys(columns)
   const set = (row: number, column: number) => {
     setHover({ row, column })
     onHighlight?.(row === 0 ? null : { rows: row, columns: column })
