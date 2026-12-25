@@ -93,7 +93,7 @@ export function PageFrame({ session, node, parts: all }: { session: Session; nod
   return (
     <>
       <Head title={node.props.tabTitle ?? node.props.title} />
-      {node.props.unsaved === undefined ? null : <PageGuard session={session} unsaved={node.props.unsaved} />}
+      <PageGuard session={session} unsaved={node.props.unsaved} />
       {isListed || fileBar.length > 0 ? null : <PageActions session={session} header={headNode} fill={fill} title={fill && (header.length > 0 || back) ? (headNode?.props.title ?? node.props.title) : undefined} back={back} />}
       <OwnHeading value={isOwn}>
         <OpenedWith value={openedWith}>

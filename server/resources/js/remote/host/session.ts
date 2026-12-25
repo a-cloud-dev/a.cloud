@@ -291,7 +291,7 @@ const sessions = new Map<string, Session>()
 
 export function sessionFor(plugin: PluginRef, load?: Load): Session {
   const existing = sessions.get(plugin.id)
-  if (existing && ((existing.plugin.digest === plugin.digest && existing.plugin.assets === plugin.assets) || holdsWork(existing.state().tree))) return existing
+  if (existing && ((existing.plugin.digest === plugin.digest && existing.plugin.assets === plugin.assets) || holdsWork(existing))) return existing
   existing?.destroy()
   const created = createSession(plugin, load)
   sessions.set(plugin.id, created)

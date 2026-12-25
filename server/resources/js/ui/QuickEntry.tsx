@@ -2,10 +2,12 @@ import { useState, type KeyboardEvent } from 'react'
 import { PlusIcon } from 'lucide-react'
 import { Icon } from './Icon'
 import { isPlainEnter } from './hooks/plainEnter'
+import { useWritten } from './hooks/useWritten'
 import { cn } from './shadcn/utils'
 
 export function QuickEntry({ label, onAdd, className }: { label: string; onAdd: (title: string) => void; className?: string }) {
   const [title, setTitle] = useState('')
+  useWritten(title.trim() !== '')
   const enter = (event: KeyboardEvent<HTMLInputElement>) => {
     if (!isPlainEnter(event)) return
     event.preventDefault()

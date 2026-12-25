@@ -3096,6 +3096,23 @@ route = "/admin/apps/{id}"
 control = "Callout that says which app it works without"
 
 [[feature]]
+id = "plugins.pages.words"
+area = "plugins"
+title = "Words an app has not heard yet, in a text with its own Save or in the line for a new row, outlive an update of the app, and leaving the page asks first"
+status = "done"
+endpoints = []
+tests = [
+  "server/resources/js/remote/host/words.dom.test.tsx::a comment that is being written outlives an update, and is told before the update comes",
+  "server/resources/js/remote/host/words.dom.test.tsx::the update comes when the comment is given up",
+  "server/resources/js/remote/host/words.dom.test.tsx::an editor that was only opened holds nothing",
+  "server/resources/js/remote/host/words.dom.test.tsx::a comment that is being written asks before the page is left",
+  "server/resources/js/remote/host/words.dom.test.tsx::half a row in the line for a new one outlives an update",
+]
+[feature.ui]
+route = "/apps/{plugin}"
+control = "RichText, Table, List, Board"
+
+[[feature]]
 id = "plugins.pages.way-back"
 area = "plugins"
 title = "On a phone the bar leads from what is open in an app back to the list the app draws itself, by its arrow and by the back button of the browser"

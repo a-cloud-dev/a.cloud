@@ -6,9 +6,11 @@ import { Empty } from '@/ui/Empty'
 import { useLoadOnChange } from '@/ui/hooks/useLoadOnChange'
 import { useIsPhone } from '@/ui/hooks/useMediaQuery'
 import { useMirror } from '@/ui/hooks/useMirror'
+import { WrittenHere } from '@/ui/hooks/useWritten'
 import { RemoteNode } from './RemoteNode.tsx'
 import type { PluginRef, Shown } from './session.ts'
 import { useSession } from './useSession.ts'
+import { wordsOf } from './words.ts'
 
 export function RemoteView({ plugin, shown }: { plugin: PluginRef; shown: Shown }) {
   const session = useSession(plugin)
@@ -24,7 +26,13 @@ export function RemoteView({ plugin, shown }: { plugin: PluginRef; shown: Shown 
     shown.files,
   )
   if (failure !== null) return <Stopped name={plugin.name} reason={failure} retry={session.retry} />
-  return tree.roots.filter((id) => tree.nodes.get(id)?.type !== 'Windows').map((id) => <RemoteNode key={id} session={session} id={id} />)
+  return (
+    <WrittenHere value={wordsOf(session)}>
+      {tree.roots.filter((id) => tree.nodes.get(id)?.type !== 'Windows').map((id) => (
+        <RemoteNode key={id} session={session} id={id} />
+      ))}
+    </WrittenHere>
+  )
 }
 
 function Stopped({ name, reason, retry }: { name: string; reason: string; retry: () => void }) {

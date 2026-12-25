@@ -1,5 +1,6 @@
 import type { Tree } from '@a-cloud/ui/check'
 import type { Session } from './session.ts'
+import { holdsWords, isTelling } from './words.ts'
 
 export type Held = { session: Session; owner: number | undefined; isHere: boolean }
 export type KeptWindow = { title: string; to: string; unsaved: boolean; closes: number | undefined }
@@ -20,7 +21,9 @@ const set = (next: readonly Held[]): void => {
 
 export const unsavedIn = (tree: Tree): boolean => [...tree.nodes.values()].some((node) => node.type === 'DockWindow' && node.props.unsaved === true)
 
-export const holdsWork = (tree: Tree): boolean => unsavedIn(tree) || [...tree.nodes.values()].some((node) => node.type === 'Page' && node.props.unsaved === true)
+const isUnsaved = (tree: Tree): boolean => unsavedIn(tree) || [...tree.nodes.values()].some((node) => node.type === 'Page' && node.props.unsaved === true)
+
+export const holdsWork = (session: Session): boolean => isUnsaved(session.state().tree) || holdsWords(session) || isTelling(session)
 
 export function windowIds(tree: Tree): number[] {
   const windows = tree.roots.map((id) => tree.nodes.get(id)).find((node) => node?.type === 'Windows')
