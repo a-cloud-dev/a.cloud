@@ -33,7 +33,9 @@ export function Overlays() {
   useRecordRecent()
   useWhileMounted(() => whenIdle(() => void palette.prepare().catch(() => undefined), READY_MS))
   usePoll(POLL_MS, { only: ['notifications'] }, { keepAlive: notificationState() === 'granted' })
-  useNews(String(props.me?.id ?? ''), () => router.reload({ only: ['notifications'] }))
+  useNews(String(props.me?.id ?? ''), (app) =>
+    router.reload(app === null ? { only: ['notifications'] } : { only: ['badges'], headers: { 'x-acloud-badge': app } }),
+  )
   useAccountTheme(props.preferences?.theme)
   useHotkeyDispatcher()
   const hotkeys: Hotkey[] = (() => {

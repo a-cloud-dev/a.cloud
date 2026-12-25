@@ -1,7 +1,7 @@
 import { later } from '../timers'
 
-const PAUSE_MS = 60_000
-const LEFT_MS = 300
+export const PAUSE_MS = 60_000
+export const LEFT_MS = 300
 const KEEPS_ITS_WORDS = '[data-shared-text]'
 
 let until = 0

@@ -50,12 +50,12 @@ export function keepFocus(): () => void {
     const app = document.querySelector(APP)
     if (document.activeElement === document.body && app) successor(lost, records, app)?.focus({ preventScroll: true })
   })
-  document.addEventListener('focusin', taken)
+  document.addEventListener('focusin', taken, true)
   document.addEventListener('focusout', left)
   observer.observe(document.body, { childList: true, subtree: true, attributeFilter: ['disabled'] })
   return () => {
     observer.disconnect()
-    document.removeEventListener('focusin', taken)
+    document.removeEventListener('focusin', taken, true)
     document.removeEventListener('focusout', left)
   }
 }

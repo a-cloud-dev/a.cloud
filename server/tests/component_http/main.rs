@@ -5,6 +5,8 @@ mod fixtures;
 
 mod admin;
 mod agenda;
+mod badge_news;
+mod badges;
 #[cfg(test)]
 mod broken_upload;
 mod caller;

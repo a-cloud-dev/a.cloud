@@ -54,7 +54,9 @@ A surface is the part of a page a plugin draws itself: an editor, a canvas, a vi
 | Right to have one | `acloud:surface`, granted by an administrator | See the limit below |
 | Messages | Over a `MessagePort`: the `data` property and theme in, `send`/`onMessage` with the page code, `read` of the files the element names, `upload`. At most 200 per second and 256 000 characters each, a message of another shape closes the surface | Drawing and typing need no message at all |
 | Leaving | A second load of the frame closes the surface | The page of the shell refuses other origins with `default-src 'self'` |
+| A frame that does not answer | The start script answers at once. After a second without an answer the page asks for the document itself: 401 leads to the sign-in, or, while somebody has unsaved work on the page, says so and opens the page on a new tab, which leads to the sign-in and back; anything else ends the surface with a button to load it again | The frame cannot be read, and a refused document looks like one that still loads |
 | Shortcuts | The global ones of the shell are forwarded from the surface | Command palette works from inside an editor |
+| Somebody writes in it | The start script says `writing`, at most once a second, on input, compositions, paste and keys that write, also when the script of the plugin cancels them; and `left` when the field is left. Never what was written | An update of the app waits for it as for a field: until it is left, a minute after the last word, and ten minutes in all, because the frame is not trusted. Without the keyboard in the frame the shell does not believe it |
 
 ### Reach of a surface
 
@@ -76,6 +78,7 @@ Everything a surface loads is a file of `assets/`; `surface.assets` is the addre
 | Question | Decision | Reason |
 | --- | --- | --- |
 | Address | `/plugin-assets/{plugin}/{digest}/{variant}/{path}`, the digest over the asset files of the version | Immutable, cached for a year, and another version has another address |
+| After an update | The bundle, the surfaces and the files of an edition stay reachable for 15 minutes after it was replaced, at most five editions of an app. The document of a surface carries a pass of its person in the folder of the assets, because the frame sends no cookie; the right to open the app is asked anew for every file. A rollback, a lower version, an app switched off or a maker no longer trusted ends it at once | A page that waits with an update still asks for files of its own edition. It waits for a surface ten minutes at most, a test keeps that below the 15 |
 | Compression | Brotli once at install, served when the browser accepts it; images, `woff` and files under 1 KiB as they are | No work per request |
 | WebAssembly | Served as `application/wasm` | `compileStreaming` and `instantiateStreaming` work |
 | Workers | `fetch` the script and start it from a `blob:` address | The frame has an opaque origin, so no worker script loads from a URL |

@@ -40,6 +40,27 @@ test('a menu of the bar shows what is on and gives the keyboard back', async ({ 
   await expect(page.getByRole('menu')).toHaveCount(0)
 })
 
+for (const by of ['mouse', 'keyboard'] as const) {
+  test(`a style chosen in the ribbon by ${by} leaves the keyboard in the text`, async ({ page }) => {
+    await page.goto('/apps/easel/styles')
+    await expect(letter(page)).toBeFocused()
+    const style = page.getByRole('button', { name: /^Style: / })
+    const heading = page.getByRole('menuitemradio', { name: 'Heading' }).or(page.getByRole('menuitem', { name: 'Heading' }))
+    if (by === 'mouse') {
+      await style.click()
+      await heading.click()
+    } else {
+      await style.press('Enter')
+      await heading.press('Enter')
+    }
+    await expect(style).toHaveText('Heading')
+    await expect(page.getByRole('menu')).toHaveCount(0)
+    await expect(letter(page)).toBeFocused()
+    await page.keyboard.type('Dear Lea')
+    await expect(letter(page)).toHaveText('Dear Lea')
+  })
+}
+
 const lateSurface = (page: Page) =>
   page.route('**/plugin-surface/**', async (route) => {
     await new Promise((resolve) => setTimeout(resolve, 1500))

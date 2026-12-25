@@ -142,6 +142,7 @@ pub(super) fn runtime_failure(error: RuntimeFailure) -> Failure {
         RuntimeFailure::Call(
             Engine::Overloaded(_) | Engine::Unavailable(_) | Engine::Absent | Engine::Cancelled,
         )
+        | RuntimeFailure::NoApps
         | RuntimeFailure::NotServing
         | RuntimeFailure::Stopped => 503,
         RuntimeFailure::Call(

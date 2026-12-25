@@ -1,7 +1,9 @@
 use std::sync::LazyLock;
 
 use acloud_core::Cloud;
-use acloud_core::plugins::{AssetVariant, DEFAULT_COMPONENT_SCOPE};
+use acloud_core::plugins::{AssetVariant, DEFAULT_COMPONENT_SCOPE, LiveAsset};
+use acloud_runtime::{Caller, Error as RuntimeError};
+use axum::Extension;
 use axum::body::Body;
 use base64::{Engine, engine::general_purpose::STANDARD};
 use laravel::http::StatusCode;
@@ -9,10 +11,18 @@ use laravel::http::header::{self, HeaderName, HeaderValue};
 use laravel::prelude::*;
 use sha2::{Digest, Sha256};
 
+use crate::config::ClusterConfig;
+use crate::http::handlers::admin_component_views::runtime_failure;
+use crate::http::handlers::plugin_api::{caller, caller_of};
 use crate::http::middleware::precompressed::accepted;
+use crate::http::middleware::zone::{ResolvedZone, resolve_request_trust};
 use crate::http::{Failure, Result};
+use crate::services::component_runtime::{ComponentRuntime, RuntimeFailure};
 use crate::services::store::SEAL;
+use crate::support::{Account, surface_pass};
 
+const PUBLIC: &str = "public, max-age=31536000, immutable";
+const PRIVATE: &str = "private, max-age=31536000, immutable";
 const BOOT: &str = include_str!("../../../resources/js/remote/surface/boot.js");
 const DOCUMENT: &str = include_str!("../../../resources/js/remote/surface/document.html");
 const POLICY: &str = include_str!("../../../resources/js/remote/surface/policy.txt");
@@ -34,18 +44,47 @@ fn missing() -> Failure {
     Failure::from(laravel::abort(404))
 }
 
-pub async fn document(
+fn app_key() -> Result<String> {
+    laravel::config().app.key.clone().ok_or_else(|| {
+        let reason = std::io::Error::other("the application has no key");
+        Failure::from(laravel::Error::new(500, reason))
+    })
+}
+
+async fn require_right(runtime: &ComponentRuntime, plugin: &str, caller: &Caller) -> Result<()> {
+    let flight = runtime.flight().await.map_err(runtime_failure)?;
+    match flight.open_page(plugin, caller).await {
+        Ok(_) => Ok(()),
+        Err(RuntimeFailure::Call(RuntimeError::Denied(_))) => Err(missing()),
+        Err(other) => Err(runtime_failure(other)),
+    }
+}
+
+pub(crate) async fn document(
+    Authenticated(account): Authenticated<Account>,
+    Extension(zone): Extension<ResolvedZone>,
     Params((plugin, digest, surface)): Params<(String, String, String)>,
     cloud: Inject<Cloud>,
+    runtime: Inject<ComponentRuntime>,
     request: Request,
 ) -> Result<Response> {
-    let script = cloud
-        .plugins
+    require_right(&runtime, &plugin, &caller(&account, &zone)).await?;
+    let plugins = &cloud.plugins;
+    let live = plugins
         .live_surface(DEFAULT_COMPONENT_SCOPE, &plugin, &digest, &surface)
-        .await?
-        .ok_or_else(missing)?;
+        .await?;
+    let script = match live {
+        Some(script) => script,
+        None => plugins
+            .earlier_surface(DEFAULT_COMPONENT_SCOPE, &plugin, &digest, &surface)
+            .await?
+            .ok_or_else(missing)?,
+    };
+    let sealed = AssetVariant::Sealed.name();
+    let edition = (plugin.as_str(), digest.as_str());
+    let folder = surface_pass::add(sealed, &app_key()?, edition, account.user.id);
     let assets = format!(
-        "{}/plugin-assets/{plugin}/{digest}/sealed/",
+        "{}/plugin-assets/{plugin}/{digest}/{folder}/",
         request.origin()
     );
     let body = DOCUMENT
@@ -69,24 +108,94 @@ pub async fn document(
     )
 }
 
-pub async fn asset(
-    Params((plugin, digest, variant, path)): Params<(String, String, String, String)>,
+pub(crate) async fn file(
+    Authenticated(account): Authenticated<Account>,
+    Extension(zone): Extension<ResolvedZone>,
+    Params((plugin, digest, path)): Params<(String, String, String)>,
     cloud: Inject<Cloud>,
+    runtime: Inject<ComponentRuntime>,
     request: Request,
 ) -> Result<Response> {
-    let variant = match variant.as_str() {
+    require_right(&runtime, &plugin, &caller(&account, &zone)).await?;
+    let wanted = Wanted {
+        plugin: &plugin,
+        digest: &digest,
+        variant: AssetVariant::Sealed,
+        path: &path,
+    };
+    let asset = match wanted.live(&cloud).await? {
+        Some(asset) => asset,
+        None => wanted.earlier(&cloud).await?.ok_or_else(missing)?,
+    };
+    serve(&cloud, &request, asset, PRIVATE).await
+}
+
+pub(crate) async fn asset(
+    Params((plugin, digest, folder, path)): Params<(String, String, String, String)>,
+    cloud: Inject<Cloud>,
+    runtime: Inject<ComponentRuntime>,
+    request: Request,
+) -> Result<Response> {
+    let (folder, pass) = surface_pass::split(&folder);
+    let variant = match folder {
         "sealed" => AssetVariant::Sealed,
         "open" => AssetVariant::Open,
         _ => return Err(missing()),
     };
-    let asset = cloud
-        .plugins
-        .live_asset(DEFAULT_COMPONENT_SCOPE, &plugin, &digest, variant, &path)
-        .await?
+    let wanted = Wanted {
+        plugin: &plugin,
+        digest: &digest,
+        variant,
+        path: &path,
+    };
+    if let Some(asset) = wanted.live(&cloud).await? {
+        return serve(&cloud, &request, asset, PUBLIC).await;
+    }
+    let user = pass
+        .and_then(|pass| Some((pass, app_key().ok()?)))
+        .and_then(|(pass, key)| surface_pass::holder(pass, &key, (&plugin, &digest)))
         .ok_or_else(missing)?;
+    let cluster = laravel::config().section::<ClusterConfig>().clone();
+    let (_, trust) = resolve_request_trust(&request, &cloud, &cluster).await?;
+    require_right(&runtime, &plugin, &caller_of(user, &trust)).await?;
+    let asset = wanted.earlier(&cloud).await?.ok_or_else(missing)?;
+    serve(&cloud, &request, asset, PRIVATE).await
+}
+
+struct Wanted<'a> {
+    plugin: &'a str,
+    digest: &'a str,
+    variant: AssetVariant,
+    path: &'a str,
+}
+
+impl Wanted<'_> {
+    async fn live(&self, cloud: &Cloud) -> Result<Option<LiveAsset>> {
+        let scope = DEFAULT_COMPONENT_SCOPE;
+        Ok(cloud
+            .plugins
+            .live_asset(scope, self.plugin, self.digest, self.variant, self.path)
+            .await?)
+    }
+
+    async fn earlier(&self, cloud: &Cloud) -> Result<Option<LiveAsset>> {
+        let scope = DEFAULT_COMPONENT_SCOPE;
+        Ok(cloud
+            .plugins
+            .earlier_asset(scope, self.plugin, self.digest, self.variant, self.path)
+            .await?)
+    }
+}
+
+async fn serve(
+    cloud: &Cloud,
+    request: &Request,
+    asset: LiveAsset,
+    caching: &str,
+) -> Result<Response> {
     let compressed = asset.br_blob_hash.zip(asset.br_size);
     let has_variants = compressed.is_some();
-    let (blob, size, coding) = match compressed.filter(|_| accepted(&request, "br")) {
+    let (blob, size, coding) = match compressed.filter(|_| accepted(request, "br")) {
         Some((blob, size)) => (blob, size, "br"),
         None => (asset.blob_hash, asset.size, "identity"),
     };
@@ -101,7 +210,7 @@ pub async fn asset(
             ("access-control-allow-origin", "*"),
             ("cross-origin-resource-policy", "cross-origin"),
             ("x-content-type-options", "nosniff"),
-            ("cache-control", "public, max-age=31536000, immutable"),
+            ("cache-control", caching),
         ],
     )?;
     if coding != "identity" {
@@ -132,6 +241,23 @@ fn answer(body: Body, headers: &[(&'static str, &str)]) -> Result<Response> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    const RENEWAL: &str = include_str!("../../../resources/js/remote/host/renewal.ts");
+
+    #[test]
+    fn a_page_waits_shorter_for_an_update_than_the_files_of_its_edition_stay() {
+        let wait: i64 = RENEWAL
+            .lines()
+            .find_map(|line| line.strip_prefix("export const LONGEST_WAIT_MS = "))
+            .map(|product| {
+                let factors = product.split(" * ").map(|one| one.replace('_', ""));
+                factors.filter_map(|one| one.parse::<i64>().ok()).product()
+            })
+            .unwrap_or(i64::MAX);
+
+        assert!(wait >= 60_000);
+        assert!(wait + 60_000 < acloud_core::plugins::EARLIER_EDITION_SECONDS * 1000);
+    }
 
     #[test]
     fn a_surface_reaches_only_its_own_assets() {

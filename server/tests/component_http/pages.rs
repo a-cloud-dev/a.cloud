@@ -1,10 +1,8 @@
-use acloud_plugins::sdk::build_signed_registry_index;
-use acloud_plugins::sign_bytes;
 use app::support::Account;
-use ed25519_dalek::SigningKey;
 use laravel::testing::prelude::*;
 use serde_json::{Value, json};
 
+use crate::component_http::store_gallery::write_index;
 use crate::component_http::store_world::Shelf;
 use crate::component_http::world::World;
 use crate::support;
@@ -239,6 +237,12 @@ async fn a_page_of_a_plugin_shows_its_table_takes_a_form_and_keeps_others_out() 
     );
 }
 
+#[tokio::test(flavor = "multi_thread")]
+async fn a_server_that_never_had_an_app_says_there_is_no_such_app() {
+    let world = World::new().await;
+    assert_eq!(status(&world, &world.member, "/apps/absent").await, 404);
+}
+
 #[test]
 #[ignore = "writes the registry that resources/e2e/plugin-page.spec.ts serves"]
 fn writes_the_registry_of_the_browser_test() {
@@ -246,16 +250,5 @@ fn writes_the_registry_of_the_browser_test() {
     let directory = std::path::PathBuf::from(variable("ACLOUD_E2E_REGISTRY"));
     let package = directory.join(format!("{PLUGIN}-0.1.0.acpkg"));
     std::fs::copy(variable("ACLOUD_PAGE_PACKAGE"), &package).expect("the built package");
-    let signer = SigningKey::from_bytes(&[42; 32]);
-    let base = variable("ACLOUD_E2E_REGISTRY_URL");
-    let (_, index, _) =
-        build_signed_registry_index("Fixtures", &base, &[package], &signer).expect("signed index");
-    let signature = sign_bytes(index.as_bytes(), &signer);
-    for (name, content) in [
-        ("index.json.sig", signature),
-        ("index.json", index),
-        ("public.key", hex::encode(signer.verifying_key().to_bytes())),
-    ] {
-        std::fs::write(directory.join(name), content).expect("write the registry");
-    }
+    write_index(&directory, &variable("ACLOUD_E2E_REGISTRY_URL"), &[package]);
 }

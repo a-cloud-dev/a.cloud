@@ -1,11 +1,11 @@
 import { execFileSync } from 'node:child_process'
-import { mkdtempSync, readFileSync, rmSync } from 'node:fs'
+import { copyFileSync, mkdtempSync, readFileSync, rmSync } from 'node:fs'
 import { createServer } from 'node:http'
 import { tmpdir } from 'node:os'
 import { join, normalize, resolve } from 'node:path'
 import { expect, type Page } from '@playwright/test'
 
-export type Shelf = { name: string; add: (page: Page) => Promise<void>; trust: (page: Page) => Promise<void>; close: () => void }
+export type Shelf = { name: string; add: (page: Page) => Promise<void>; trust: (page: Page) => Promise<void>; turnTo: (edition: string) => void; close: () => void }
 
 export async function openShelf(title: string, writer: string, given: Record<string, string> = {}): Promise<Shelf> {
   const name = `${title} ${Date.now().toString(36)}`
@@ -43,6 +43,7 @@ export async function openShelf(title: string, writer: string, given: Record<str
       await trust.click()
       await expect(trust).toBeChecked()
     },
+    turnTo: (edition) => ['index.json', 'index.json.sig', 'public.key'].forEach((file) => copyFileSync(join(directory, edition, file), join(directory, file))),
     close: () => {
       server.close()
       rmSync(directory, { recursive: true, force: true })

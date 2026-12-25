@@ -143,6 +143,31 @@ test('move with the folder dialog and by dragging onto a folder', async ({ page 
   await expect(row(page, /budget\.csv/)).toBeVisible()
 })
 
+test('the mouse goes on after Undo: a file is dragged and a search field keeps the keyboard', async ({ page }) => {
+  const { folderId } = await seedWorkspace(page, 'Mouse')
+  await page.goto(`/files/folders/${folderId}`)
+  const trashAndUndo = async () => {
+    await row(page, /notes\.txt/).click()
+    await expect(page.getByRole('grid')).toBeFocused()
+    await page.keyboard.press('Delete')
+    await expect(row(page, /notes\.txt/)).toHaveCount(0)
+    await page.getByRole('grid').focus()
+    await page.getByRole('button', { name: 'Undo' }).click()
+    await expect(row(page, /notes\.txt/)).toBeVisible()
+  }
+
+  await trashAndUndo()
+  await row(page, /budget\.csv/).dragTo(row(page, /Contracts/))
+  await expect(page.getByText(/Moved to “Contracts”/)).toBeVisible()
+  await expect(page.getByRole('button', { name: 'Undo' })).toHaveCount(0, { timeout: 30_000 })
+
+  await trashAndUndo()
+  const search = page.getByRole('combobox', { name: 'Search in files' })
+  await search.click()
+  await expect(page.getByRole('button', { name: 'Undo' })).toHaveCount(0, { timeout: 30_000 })
+  await expect(search).toBeFocused()
+})
+
 test('a folder looked at while a file is on its way there shows the file when it is opened', async ({ page }) => {
   const { folderId } = await seedWorkspace(page, 'Glance')
   await page.goto(`/files/folders/${folderId}`)
