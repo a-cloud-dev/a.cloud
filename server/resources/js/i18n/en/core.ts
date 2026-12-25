@@ -153,6 +153,7 @@ export const enCore = {
   'app.account': 'Account',
   'app.settings': 'Settings',
   'app.switcher': 'Apps',
+  'shell.unread': '{app}, {count} unread',
   'app.menu': 'Main menu',
   'app.skip': 'Skip to content',
   'app.home': '{product} home',

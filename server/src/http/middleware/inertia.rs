@@ -75,7 +75,10 @@ impl inertia::Middleware for HandleInertiaRequests {
         let instance = inertia::lazy(async move || instance_info(&cloud).await);
         let password_min_length = acloud_core::users::minimum_password_length();
 
-        let mut shared = props! { product, aiEnabled => ai_enabled, access => access, installedApps => installed_apps, badges => badges, instance => instance, passwordMinLength => password_min_length, me => me, notifications => notifications, preferences => preferences };
+        let mut shared = props! { product, aiEnabled => ai_enabled, access => access, installedApps => installed_apps, instance => instance, passwordMinLength => password_min_length, me => me, notifications => notifications, preferences => preferences };
+        if let Some(badges) = badges {
+            shared = shared.with("badges", badges);
+        }
         if let Some(openers) = openers {
             shared = shared.with("openers", openers);
         }
@@ -105,23 +108,21 @@ fn preferences_prop(cloud: &Cloud, person: Option<i64>) -> inertia::Prop {
     )
 }
 
-fn badges_prop(request: &Request, cloud: &Cloud, caller: Option<Caller>) -> inertia::Prop {
+fn badges_prop(request: &Request, cloud: &Cloud, caller: Option<Caller>) -> Option<inertia::Prop> {
+    let caller = caller?;
     let cloud = cloud.clone();
     let only = request.header(ONE_BADGE).map(str::to_owned);
-    inertia::defer(async move || app_badges(&cloud, caller.clone(), only.clone()).await)
-        .once()
-        .deep_merge()
+    let counted =
+        inertia::defer(async move || app_badges(&cloud, caller.clone(), only.clone()).await);
+    Some(counted.once().deep_merge())
 }
 
 async fn app_badges(
     cloud: &Cloud,
-    caller: Option<Caller>,
+    caller: Caller,
     only: Option<String>,
 ) -> laravel::Result<BTreeMap<String, u32>> {
     let none = BTreeMap::new();
-    let Some(caller) = caller else {
-        return Ok(none);
-    };
     let pages = cloud
         .plugins
         .live_component_pages(DEFAULT_COMPONENT_SCOPE)

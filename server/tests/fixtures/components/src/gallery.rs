@@ -68,7 +68,44 @@ fn touch(path: &str) {
     }
 }
 
-#[cfg(not(feature = "news"))]
+#[cfg(feature = "counted")]
+fn touch(path: &str) {
+    use crate::gallery::acloud::platform::{authorization, live, notifications};
+
+    let done = if let Some(id) = path.strip_prefix("touch/") {
+        live::changed(&list(id))
+    } else if let Some(id) = path.strip_prefix("person/") {
+        live::changed(&Subject {
+            kind: "person".to_owned(),
+            id: id.to_owned(),
+        })
+    } else if let Some(ids) = path.strip_prefix("tell/") {
+        let told: Vec<String> = ids.split(',').map(str::to_owned).collect();
+        if authorization::register("room", "1").is_ok() {
+            let read = ["read".to_owned()];
+            let everyone = authorization::Grantee::Everyone;
+            drop(authorization::grant("room", "1", &everyone, &read));
+        }
+        let notice = notifications::Notification {
+            kind: "announced".to_owned(),
+            about: vec![Subject {
+                kind: "room".to_owned(),
+                id: "1".to_owned(),
+            }],
+            path: "/".to_owned(),
+            arguments: Vec::new(),
+            key: None,
+        };
+        notifications::send(&told, &notice).map(drop)
+    } else {
+        return;
+    };
+    if let Err(refused) = done {
+        panic!("{refused:?}");
+    }
+}
+
+#[cfg(not(any(feature = "news", feature = "counted")))]
 fn touch(_: &str) {}
 
 struct Gallery;
@@ -92,7 +129,10 @@ impl Guest for Gallery {
     fn handle(visit: Visit) -> Answer {
         let node = visit.path.trim_start_matches('/');
         touch(node);
-        let files = if node.is_empty() || node.starts_with("touch") {
+        let is_told = ["touch", "person", "tell"]
+            .iter()
+            .any(|word| node.starts_with(word));
+        let files = if node.is_empty() || is_told {
             Vec::new()
         } else {
             vec![

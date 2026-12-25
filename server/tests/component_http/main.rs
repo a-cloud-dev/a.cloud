@@ -4,6 +4,7 @@
 mod fixtures;
 
 mod admin;
+mod badge_news;
 mod badges;
 #[cfg(test)]
 mod broken_upload;

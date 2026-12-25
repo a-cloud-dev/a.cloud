@@ -3089,12 +3089,17 @@ control = "Callout that says the app needs an update"
 [[feature]]
 id = "plugins.app-badges"
 area = "plugins"
-title = "An installed app shows a number at its icon in the launcher and the bar, only to who may open it, asked after a page opened and again when that app changed something"
+title = "An installed app shows a number at its icon in the launcher and the bar, only to who may open it, asked after a page opened and again only for the people it names by a notice or a live change about them"
 status = "done"
 endpoints = ["GET /news/stream"]
 tests = [
   "server/tests/component_http/badges.rs::an_app_shows_its_number_to_who_may_open_it",
   "server/tests/component_http/badges.rs::a_reload_for_one_app_asks_no_other",
+  "server/tests/component_http/badge_news.rs::only_the_people_an_app_names_are_asked_for_its_number_again",
+  "crates/core/src/news.rs::a_notice_tells_only_the_person_it_names",
+  "crates/core/tests/it/notifications.rs::a_notice_of_an_app_tells_its_person_to_count_again",
+  "crates/core/tests/it/notifications.rs::a_badge_signal_that_fails_keeps_the_notice",
+  "server/tests/component_http/badges.rs::a_page_before_sign_in_leaves_no_numbers_behind",
   "server/resources/js/apps/launcher.dom.test.tsx::is drawn once, at the first of its icons, and not for zero",
 ]
 [feature.ui]

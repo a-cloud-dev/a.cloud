@@ -7,10 +7,14 @@ use crate::component_http::world::World;
 
 const PAGE: &str = r#"{"name":"Gallery","icon":"folder","nav":[]}"#;
 
-async fn installed() -> (World, Shelf) {
+pub(super) async fn installed() -> (World, Shelf) {
     let world = World::new().await;
     let shelf = Shelf::open().await;
     let mut gallery: Release = release("gallery", "1.0.0", Fixture::CountedGallery);
+    gallery.scopes = r#""acloud:platform/authorization", "acloud:platform/live",
+        "acloud:platform/notifications""#;
+    gallery.sections = "[notifications.announced]\nen = \"News\"\n\
+        [[resources]]\nkind = \"room\"\nactions = [\"share\", \"read\"]\n";
     gallery.assets.push(("page/page.js", b"export {}".to_vec()));
     gallery.assets.push(("page/page.json", PAGE.into()));
     shelf.publish(&[gallery]);
@@ -50,4 +54,14 @@ async fn a_reload_for_one_app_asks_no_other() {
     let loaded = home.assert_inertia().load_deferred_props().await;
 
     assert_eq!(loaded.prop("badges"), Some(&json!({})));
+}
+
+#[tokio::test(flavor = "multi_thread", worker_threads = 8)]
+async fn a_page_before_sign_in_leaves_no_numbers_behind() {
+    let (world, _shelf) = installed().await;
+
+    let login = world.app.get("/login").await;
+    let loaded = login.assert_inertia().load_deferred_props().await;
+
+    assert_eq!(loaded.prop("badges"), None);
 }

@@ -48,4 +48,9 @@ describe('the number an app counts', () => {
       .map((app) => renderToStaticMarkup(createElement(Fragment, null, app.icon)).includes('>4<'))
     expect(drawn).toEqual([true, false, false])
   })
+
+  it('is said with the name of the app', () => {
+    const spoken = launcher().map((app) => app.spoken).filter(Boolean)
+    expect(spoken).toEqual(['DOCS, 4 unread'])
+  })
 })

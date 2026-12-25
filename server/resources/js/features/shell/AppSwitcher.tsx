@@ -7,7 +7,7 @@ import { Popover } from '@/ui/Popover'
 import { useRecent } from '@/ui/hooks/recentItems'
 import { HistoryIcon, LayoutGridIcon, LockIcon } from 'lucide-react'
 
-export type SwitcherApp = { id: string; href: string; label: string; icon: ReactNode; locked?: string }
+export type SwitcherApp = { id: string; href: string; label: string; icon: ReactNode; locked?: string; spoken?: string }
 
 type Props = { apps: readonly SwitcherApp[]; current: string }
 
@@ -43,6 +43,7 @@ export function AppSwitcher({ apps, current }: Props) {
               ) : (
                 <Link
                   href={app.href}
+                  aria-label={app.spoken}
                   onClick={() => setOpen(false)}
                   aria-current={app.id === current ? 'page' : undefined}
                   className="flex w-full flex-col items-center gap-2 rounded-md p-3 text-sm text-foreground no-underline outline-none hover:bg-accent focus-visible:ring-2 focus-visible:ring-ring/40 aria-[current=page]:bg-accent"

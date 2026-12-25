@@ -1,23 +1,29 @@
-use std::collections::{HashMap, HashSet};
+use std::collections::{BTreeMap, HashMap, HashSet};
 use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
 use std::time::Duration;
 
+use serde::Deserialize;
 use sqlx::PgPool;
 use tokio::sync::{OnceCell, mpsc, watch};
 
+use crate::capabilities::LiveSubject;
 use crate::error::Result;
 use crate::events::{EventBus, EventEnvelope};
+use crate::plugins::DEFAULT_COMPONENT_SCOPE;
 
 const CHANNEL: &str = "acloud_news";
+const LIVE: &str = "acloud_plugin_live";
+const PERSON: &str = "person";
 const ARRIVING: Duration = Duration::from_millis(20);
 const CROWD: usize = 50;
 const SPREAD_MILLIS: u64 = 2000;
 const SCATTER: u64 = 0x9E37_79B9_7F4A_7C15;
 
-#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+#[derive(Clone, Debug, Default, PartialEq, Eq)]
 pub struct Heard {
     pub news: u64,
     pub checks: u64,
+    pub badges: BTreeMap<String, u64>,
 }
 
 type Listeners = Arc<Mutex<HashMap<i64, watch::Sender<Heard>>>>;
@@ -26,10 +32,34 @@ type Listeners = Arc<Mutex<HashMap<i64, watch::Sender<Heard>>>>;
 enum Signal {
     News(i64),
     Check(i64),
+    Badge(i64, String),
     Missed,
 }
 
+#[derive(Deserialize)]
+struct Changed {
+    tenant: String,
+    plugin: String,
+    subject: LiveSubject,
+}
+
+fn badge(user: &str, app: &str) -> Option<Signal> {
+    Some(Signal::Badge(user.parse().ok()?, app.to_owned()))
+}
+
+fn named(payload: &str) -> Option<Signal> {
+    let changed: Changed = serde_json::from_str(payload).ok()?;
+    let is_here = changed.tenant == DEFAULT_COMPONENT_SCOPE && changed.subject.kind == PERSON;
+    is_here.then(|| badge(&changed.subject.id, &changed.plugin))?
+}
+
 fn signal(payload: &str) -> Signal {
+    if let Some((user, app)) = payload
+        .strip_prefix("b:")
+        .and_then(|rest| rest.split_once(':'))
+    {
+        return badge(user, app).unwrap_or(Signal::Missed);
+    }
     let parsed = payload
         .split_once(':')
         .and_then(|(kind, user)| Some((kind, user.parse().ok()?)));
@@ -67,10 +97,11 @@ impl News {
     }
 
     async fn listen(&self) -> Result<()> {
-        let signals = EventBus::postgres(self.db.clone())
-            .subscribe(CHANNEL)
-            .await?;
+        let events = EventBus::postgres(self.db.clone());
+        let signals = events.subscribe(CHANNEL).await?;
+        let changes = events.subscribe(LIVE).await?;
         tokio::spawn(deliver(signals, Arc::clone(&self.listeners)));
+        tokio::spawn(deliver_named(changes, Arc::clone(&self.listeners)));
         Ok(())
     }
 }
@@ -90,6 +121,14 @@ async fn deliver(mut signals: mpsc::Receiver<EventEnvelope>, listeners: Listener
     }
 }
 
+async fn deliver_named(mut changes: mpsc::Receiver<EventEnvelope>, listeners: Listeners) {
+    while let Some(change) = changes.recv().await {
+        if let Some(signal) = named(&change.payload) {
+            spread(vec![signal], &listeners);
+        }
+    }
+}
+
 fn spread(arrived: Vec<Signal>, listeners: &Listeners) {
     let mut people = HashSet::new();
     let mut checked = HashSet::new();
@@ -98,6 +137,9 @@ fn spread(arrived: Vec<Signal>, listeners: &Listeners) {
         match signal {
             Signal::News(user) => drop(people.insert(user)),
             Signal::Check(user) => drop(checked.insert(user)),
+            Signal::Badge(user, app) => tell(listeners, user, |heard| {
+                *heard.badges.entry(app).or_default() += 1;
+            }),
             Signal::Missed => is_missed = true,
         }
     }
@@ -180,7 +222,37 @@ mod tests {
 
         spread(vec![signal("")], &listeners);
 
-        let expected = Heard { news: 1, checks: 1 };
+        let expected = Heard {
+            news: 1,
+            checks: 1,
+            ..Heard::default()
+        };
         assert!(few.iter().all(|receiver| *receiver.borrow() == expected));
+    }
+
+    fn live(tenant: &str, kind: &str, id: &str) -> String {
+        let subject = format!(r#"{{"kind":"{kind}","id":"{id}"}}"#);
+        format!(r#"{{"tenant":"{tenant}","plugin":"chat","subject":{subject}}}"#)
+    }
+
+    #[test]
+    fn only_a_change_about_a_person_of_this_cloud_names_someone() {
+        let named_person = named(&live(DEFAULT_COMPONENT_SCOPE, "person", "7"));
+
+        assert_eq!(named_person, Some(Signal::Badge(7, "chat".to_owned())));
+        assert_eq!(named(&live(DEFAULT_COMPONENT_SCOPE, "channel", "7")), None);
+        assert_eq!(named(&live("elsewhere", "person", "7")), None);
+        assert_eq!(named(""), None);
+    }
+
+    #[test]
+    fn a_notice_tells_only_the_person_it_names() {
+        let (listeners, few) = listening(1..4);
+
+        spread(vec![signal("b:2:chat"), signal("b:2:chat")], &listeners);
+
+        let counted: Vec<_> = few.iter().map(|one| one.borrow().badges.clone()).collect();
+        assert_eq!(counted[1], BTreeMap::from([("chat".to_owned(), 2)]));
+        assert!(counted[0].is_empty() && counted[2].is_empty());
     }
 }

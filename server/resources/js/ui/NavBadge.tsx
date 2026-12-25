@@ -10,7 +10,7 @@ export const listCount = (count: number): string => (count > MOST_IN_FULL ? shor
 export function NavBadge({ count, strong }: { count?: number | null; strong?: boolean }) {
   if (count) {
     return (
-      <span aria-hidden className={cn('absolute -top-1.5 left-3 min-w-4 rounded-full px-1 text-center text-[10px] leading-4 font-semibold tabular-nums', strong ? 'bg-primary text-primary-foreground' : 'border border-border bg-muted text-muted-foreground')}>
+      <span aria-hidden data-wide={count > 9 || undefined} className={cn('absolute -top-1.5 left-3 min-w-4 rounded-full px-1 text-center text-[10px] leading-4 font-semibold tabular-nums', strong ? 'bg-primary text-primary-foreground' : 'border border-border bg-muted text-muted-foreground')}>
         {count > MOST_SHOWN ? `${MOST_SHOWN}+` : count}
       </span>
     )
@@ -23,7 +23,6 @@ export function Badged({ count, children }: { count: number; children: ReactNode
     <span className="relative inline-flex">
       {children}
       <NavBadge count={count} strong />
-      <span className="sr-only">{count}</span>
     </span>
   )
 }
