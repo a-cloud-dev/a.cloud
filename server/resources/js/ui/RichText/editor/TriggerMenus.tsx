@@ -27,7 +27,7 @@ function fromFeed({ hits, onSearch }: MentionFeed, query: string): readonly Pers
 export function TriggerMenus({ engine, store, actions, sources, feed, blocks = [] }: Props) {
   const t = useLabels()
   const { trigger, active } = useSyncExternalStore(store.subscribe, store.get, store.get)
-  const kind = trigger?.kind ?? null
+  const kind = trigger && trigger.kind !== 'issue' ? trigger.kind : null
   const query = trigger?.query ?? ''
   const found = useAsyncResult(kind === 'mention' && sources.people ? query : null, async (q) => (await sources.people?.(q)) ?? NO_PEOPLE, NO_PEOPLE)
   const pages = useAsyncResult(kind === 'page' && sources.pages ? query : null, async (q) => (await sources.pages?.(q)) ?? NO_PAGES, NO_PAGES)
@@ -51,7 +51,6 @@ export function TriggerMenus({ engine, store, actions, sources, feed, blocks = [
     page: () => pages.map((page) => ({ id: page.id, label: `${page.emoji ? `${page.emoji} ` : ''}${page.title}`, description: page.detail, icon: FileTextIcon })),
   }
   const items = kind ? suggestions[kind]() : []
-  store.setCount(items.length)
   const pick = (index: number) => {
     if (!trigger) return
     const range = { from: trigger.from, to: trigger.to }
@@ -66,10 +65,9 @@ export function TriggerMenus({ engine, store, actions, sources, feed, blocks = [
     }
     if (person) engine.exec(insertMention(person.id, person.name, range))
     if (page) engine.exec(insertPageLink(page.href, page.title, range))
-    store.dismiss()
   }
-  store.onChoose(pick)
   const shown = kind === 'slash' || (kind === 'mention' && actions.mention !== undefined) || (kind === 'page' && actions.page !== undefined)
+  store.offer({ count: items.length, pick })
   const name = kind ?? 'slash'
-  return <SuggestMenu open={shown} rect={trigger?.rect ?? null} label={t(`${name}.label`)} items={items} active={Math.min(active, Math.max(0, items.length - 1))} emptyText={t(`${name}.empty`)} onPick={pick} onHover={(index) => store.setActive(index)} />
+  return <SuggestMenu open={shown} rect={trigger?.rect ?? null} label={t(`${name}.label`)} items={items} active={Math.min(active, Math.max(0, items.length - 1))} emptyText={t(`${name}.empty`)} onPick={pick} onHover={(index) => store.setActive(index)} onClose={() => store.dismiss()} />
 }

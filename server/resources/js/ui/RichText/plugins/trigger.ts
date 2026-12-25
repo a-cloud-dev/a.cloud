@@ -3,19 +3,22 @@ import type { EditorView } from 'prosemirror-view'
 import type { Rect } from '../../Popover'
 import { createStore } from '../../store'
 
-type TriggerKind = 'slash' | 'mention' | 'page'
+type TriggerKind = 'slash' | 'mention' | 'issue' | 'page'
 
-export type Trigger = { kind: TriggerKind; from: number; to: number; query: string; rect: Rect }
+type Found = { kind: TriggerKind; from: number; to: number; query: string }
+
+export type Trigger = Found & { rect: Rect }
 
 type TriggerSnapshot = { trigger: Trigger | null; active: number }
+
+type Offer = { count: number; pick: (index: number) => void }
 
 const IDLE: TriggerSnapshot = { trigger: null, active: 0 }
 
 export class TriggerStore {
   private readonly shown = createStore(IDLE)
-  private choose: ((index: number) => void) | null = null
+  private offered: Offer = { count: 0, pick: () => undefined }
   private dismissed: number | null = null
-  private count = 0
 
   subscribe = this.shown.subscribe
 
@@ -38,56 +41,49 @@ export class TriggerStore {
     this.shown.set(IDLE)
   }
 
-  setCount(count: number): void {
-    this.count = count
+  offer(offered: Offer): void {
+    this.offered = offered
   }
 
   setActive(active: number): void {
     if (active !== this.get().active) this.shown.set({ ...this.get(), active })
   }
 
-  onChoose(choose: ((index: number) => void) | null): void {
-    this.choose = choose
-  }
-
   key(event: KeyboardEvent): boolean {
     const { trigger } = this.get()
-    const { count } = this
-    const active = Math.min(this.get().active, Math.max(0, count - 1))
-    if (!trigger) return false
-    if (event.key === 'Escape') {
-      this.dismiss()
-      return true
-    }
-    if (count === 0) return false
+    const { count, pick } = this.offered
+    if (!trigger || count === 0) return false
+    const active = Math.min(this.get().active, count - 1)
     if (event.key === 'ArrowDown' || event.key === 'ArrowUp') {
       const step = event.key === 'ArrowDown' ? 1 : -1
       this.setActive((active + step + count) % count)
       return true
     }
     if (event.key === 'Enter' || event.key === 'Tab') {
-      this.choose?.(active)
+      pick(active)
       return true
     }
     return false
   }
 }
 
-const PATTERN = /(?:^|[\s(])(\/|@|\[\[)([^\s/@[\]]{0,40})$/
+const KINDS: Partial<Record<string, TriggerKind>> = { '/': 'slash', '@': 'mention', '#': 'issue', '[[': 'page' }
 
-function detect(state: EditorState): { kind: TriggerKind; from: number; to: number; query: string } | null {
+const PATTERN = /(?:^|[\s(])(\/|@|#|\[\[)([^\s/@#[\]\uFFFC]{0,40})$/
+
+export function detect(state: EditorState): Found | null {
   const { selection } = state
   if (!selection.empty) return null
   const { $from } = selection
   if (!$from.parent.isTextblock || $from.parent.type.name === 'codeBlock') return null
-  const before = $from.parent.textBetween(0, $from.parentOffset, undefined, '\u0000')
+  const before = $from.parent.textBetween(0, $from.parentOffset, undefined, '\uFFFC')
   const match = PATTERN.exec(before)
   if (!match) return null
   const mark = match[1] ?? ''
   const query = match[2] ?? ''
   const length = mark.length + query.length
-  const kind: TriggerKind = mark === '/' ? 'slash' : mark === '@' ? 'mention' : 'page'
-  return { kind, from: $from.pos - length, to: $from.pos, query }
+  const kind = KINDS[mark]
+  return kind === undefined ? null : { kind, from: $from.pos - length, to: $from.pos, query }
 }
 
 function rectAt(view: EditorView, pos: number): Rect {

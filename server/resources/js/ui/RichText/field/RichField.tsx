@@ -3,6 +3,7 @@ import { LinkIcon } from 'lucide-react'
 import type { RichTextImage } from '../document/images'
 import type { AppBlock } from '../plugins/appBlocks'
 import type { DocNode } from '../model/wire'
+import { TriggerStore } from '../plugins/trigger'
 import { Frame } from '../../Box'
 import { Button } from '../../Button'
 import { RowButton } from '../../kit'
@@ -13,6 +14,7 @@ import { useWritten } from '../../hooks/useWritten'
 import { setLink } from '../commands/marks'
 import type { TextEngine } from '../engine/TextEngine'
 import { createCompactEngine } from '../engine/compact'
+import { Surface } from '../engine/Surface'
 import surface from '../surface.module.css'
 import { CompactToolbar, type CompactToolbarLabels } from './CompactToolbar'
 import { Suggestions, type Source } from './Suggestions'
@@ -47,9 +49,7 @@ function drawnBy({ media, titles, images = [], blocks = [] }: Drawn) {
   return { media, titles, images: () => images, blocks: () => blocks }
 }
 
-function Surface({ engine }: { engine: TextEngine }) {
-  return <div ref={(element: HTMLElement | null) => engine.attach(element)} className={cn(surface.surface, styles.field, 'text-foreground')} />
-}
+const SURFACE = cn(surface.surface, styles.field, 'text-foreground')
 
 function Reading({ value, labels, lang, onEdit, readOnly, drawn }: { value: DocNode | null; labels: RichLabels; lang: string; onEdit: () => void; readOnly: boolean; drawn: Drawn }) {
   const engine = createCompactEngine(value, { readOnly: true, label: labels.field, lang, onChange: () => undefined, ...drawnBy(drawn) })
@@ -63,7 +63,7 @@ function Reading({ value, labels, lang, onEdit, readOnly, drawn }: { value: DocN
   }
   return (
     <div onClick={readOnly ? undefined : (event) => (event.target instanceof Element && event.target.closest('a') ? undefined : onEdit())} className={cn('-mx-3 rounded-md px-3 py-1', readOnly ? 'cursor-default' : 'cursor-text hover:bg-accent')}>
-      <Surface engine={engine} />
+      <Surface engine={engine} className={SURFACE} />
     </div>
   )
 }
@@ -78,7 +78,8 @@ function useWriting(value: DocNode | null, options: Omit<Parameters<typeof creat
 }
 
 function Editing({ value, labels, lang, source, onDone, onSave, drawn }: { value: DocNode | null; labels: RichLabels; lang: string; source?: Source; onDone: () => void; onSave: Props['onSave']; drawn: Drawn }) {
-  const engine = useWriting(value, { readOnly: false, label: labels.field, lang, ...drawnBy(drawn) })
+  const triggers = useCreated(() => new TriggerStore())
+  const engine = useWriting(value, { readOnly: false, label: labels.field, lang, triggers, ...drawnBy(drawn) })
   useEffect(() => engine.focus(), [engine])
   const [busy, setBusy] = useState(false)
   const [linking, setLinking] = useState(false)
@@ -92,11 +93,6 @@ function Editing({ value, labels, lang, source, onDone, onSave, drawn }: { value
       setBusy(false)
     }
   }
-  const body = (
-    <div className="scroll-thin max-h-105 min-h-18 overflow-y-auto px-3 py-2">
-      <Surface engine={engine} />
-    </div>
-  )
   const link = (href: string | null) => {
     setLinking(false)
     engine.exec(setLink(href))
@@ -125,7 +121,10 @@ function Editing({ value, labels, lang, source, onDone, onSave, drawn }: { value
             <NameField icon={LinkIcon} label={labels.linkPrompt} initial="https://" selectTo={0} saveLabel={labels.save} cancelLabel={labels.cancel} onSave={link} onCancel={leaveLink} />
           </div>
         ) : null}
-        {source ? <Suggestions engine={engine} source={source}>{body}</Suggestions> : body}
+        <div className="scroll-thin max-h-105 min-h-18 overflow-y-auto px-3 py-2">
+          <Surface engine={engine} className={SURFACE} />
+        </div>
+        {source ? <Suggestions engine={engine} store={triggers} source={source} /> : null}
         <div className="flex items-center gap-2 px-2 pb-2">
           <Button variant="filled" compact onClick={() => void save()} disabled={busy}>{labels.save}</Button>
           <Button variant="text" compact onClick={onDone}>{labels.cancel}</Button>

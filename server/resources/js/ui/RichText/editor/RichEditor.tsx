@@ -8,6 +8,7 @@ import { later } from '../../timers'
 import { insertChildList, insertPageLink, typeText } from '../blocks/blocks'
 import { insertImageBlock } from '../commands/image'
 import type { RichEngine } from '../engine/richEngine'
+import { Surface } from '../engine/Surface'
 import { LabelProvider, type RichTextLabels } from '../labels'
 import styles from '../richtext.module.css'
 import { TableControls } from '../table/TableControls'
@@ -99,7 +100,7 @@ export function RichEditor({ rich, editable, labels, notice, sources = {}, feed,
           </div>
         ) : null}
         <div className="relative">
-          <div ref={(element: HTMLElement | null) => engine.attach(element)} />
+          <Surface engine={engine} />
           {editable ? <TableControls engine={engine} /> : null}
         </div>
         {editable || onComment ? <FormatBar engine={engine} editable={editable} onLink={() => (editable ? setDialog('link') : undefined)} onComment={onComment ? comment : undefined} /> : null}

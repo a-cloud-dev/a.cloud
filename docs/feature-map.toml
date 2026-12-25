@@ -2388,6 +2388,22 @@ route = "/apps/{plugin}"
 control = "RichText"
 
 [[feature]]
+id = "plugins.pages.suggestions"
+area = "plugins"
+title = "The list of commands, people and pages in a text is walked with the arrows, taken with enter or tab and closed with escape, which leaves the dialog around it open"
+status = "done"
+endpoints = []
+tests = [
+  "server/resources/js/ui/RichText/suggestions.dom.test.tsx::the arrows walk the commands around the ends and enter runs the marked one",
+  "server/resources/js/ui/RichText/suggestions.dom.test.tsx::tab takes the marked person",
+  "server/resources/js/ui/RichText/suggestions.dom.test.tsx::the command for a mention goes on to the people",
+  "server/resources/js/ui/RichText/suggestions.dom.test.tsx::escape closes the list, not the dialog around it, and the next one is for the page",
+]
+[feature.ui]
+route = "/apps/{plugin}"
+control = "RichText"
+
+[[feature]]
 id = "plugins.pages.people"
 area = "plugins"
 title = "A field for people in a page of an app: one chip each, suggestions, several pasted at once, all by keyboard"
