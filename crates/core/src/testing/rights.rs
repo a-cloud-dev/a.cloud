@@ -69,6 +69,27 @@ pub async fn mute_notifications(db: impl PgExecutor<'_>) -> Result<()> {
     Ok(())
 }
 
+pub async fn rewrite_stored_port(db: &PgPool, plugin: &str, port: i32) -> Result<()> {
+    sqlx::query(
+        "UPDATE plugin_component_artifacts
+         SET manifest_json = jsonb_set(manifest_json, '{ports,0,port}', to_jsonb($2::integer))
+         WHERE plugin_id = $1",
+    )
+    .bind(plugin)
+    .bind(port)
+    .execute(db)
+    .await?;
+    sqlx::query(
+        "UPDATE plugin_component_grants SET resource = $2::integer::text
+         WHERE plugin_id = $1 AND capability LIKE 'inbound%'",
+    )
+    .bind(plugin)
+    .bind(port)
+    .execute(db)
+    .await?;
+    Ok(())
+}
+
 pub async fn stall_rights(db: PgPool, lasting: Duration) -> Result<()> {
     let mut stalled = db.begin().await?;
     sqlx::query("LOCK TABLE plugin_rights_revision, plugins IN ACCESS EXCLUSIVE MODE")

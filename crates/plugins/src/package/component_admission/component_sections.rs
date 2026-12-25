@@ -13,7 +13,7 @@ const PLATFORM: &str = "platform";
 const MAX_ENTRIES: usize = 64;
 const MAX_HOSTS: usize = 32;
 const MAX_PORTS: usize = 16;
-const KEPT_PORTS: [u16; 4] = [22, 80, 443, 5432];
+pub const KEPT_PORTS: [u16; 4] = [22, 80, 443, 5432];
 const MAX_TEXT: usize = 500;
 
 pub(super) fn require_sound(manifest: &PluginManifest) -> Result<()> {
