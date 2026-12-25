@@ -71,7 +71,7 @@ impl Host {
     }
 
     pub fn test_filters(&self, step: &Step) -> Vec<&'static str> {
-        if !step.runs_sandboxed_children || !self.linux {
+        if step.program != "cargo" || !step.runs_sandboxed_children || !self.linux {
             return Vec::new();
         }
         let mut skipped = Vec::new();

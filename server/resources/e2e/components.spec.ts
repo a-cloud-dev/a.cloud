@@ -1,18 +1,12 @@
-import { execFileSync } from 'node:child_process'
-import { resolve } from 'node:path'
 import AxeBuilder from '@axe-core/playwright'
 import { expect, test, type Page } from '@playwright/test'
 import { PNG } from './helpers'
+import { GALLERY } from './support/gallery'
 
-test.skip(process.env.E2E_REAL === '1', 'a page of the mock server')
-test.use({ storageState: { cookies: [], origins: [] } })
-
-test.beforeAll(() => {
-  execFileSync('pnpm', ['exec', 'vite', 'build', '-c', 'vite.gallery.config.ts'], { cwd: resolve(import.meta.dirname, '../..'), stdio: 'ignore' })
-})
+test.use({ baseURL: GALLERY })
 
 async function open(page: Page, query = '') {
-  await page.goto(`/components${query}`)
+  await page.goto(`/components.html${query}`)
   await expect(page.getByRole('tree')).toBeVisible()
 }
 

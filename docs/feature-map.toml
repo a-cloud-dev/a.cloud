@@ -2966,7 +2966,7 @@ tests = [
   "server/resources/js/features/shell/Arrivals.dom.test.tsx::what was there at first is known, a new one is shown once with its text and can be opened",
   "server/resources/js/features/shell/Arrivals.dom.test.tsx::two tabs show it once",
   "server/resources/js/features/shell/Arrivals.dom.test.tsx::with that permission a hidden tab shows it through the system",
-  "server/resources/e2e/elements.spec.ts::a card lies above the heads of a page in Firefox",
+  "server/resources/e2e/elements.spec.ts::a card lies above the heads of a page",
 ]
 [feature.ui]
 route = "/home"
@@ -3063,7 +3063,7 @@ title = "A notice of an app, such as a call, lies above everything that sticks o
 status = "done"
 endpoints = []
 tests = [
-  "server/resources/e2e/elements.spec.ts::a card lies above the heads of a page in Firefox",
+  "server/resources/e2e/elements.spec.ts::a card lies above the heads of a page",
   "server/resources/e2e-plugins/presses.spec.ts::a call shows above an open window of an app on a phone and can be answered",
 ]
 [feature.ui]

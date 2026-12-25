@@ -154,5 +154,5 @@ The browser spec needs a built server binary and frontend.
 ```sh
 DATABASE_URL=postgresql://localhost/postgres cargo test --locked -p acloud-core --test component_activation
 DATABASE_URL=postgresql://localhost/postgres cargo test --locked -p acloud --test suite component_http::
-E2E_REAL=1 pnpm --dir server exec playwright test plugin-engine
+pnpm --dir server exec playwright test plugin-engine
 ```

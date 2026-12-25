@@ -3,20 +3,18 @@ import { existsSync, readFileSync, statSync } from 'node:fs'
 import { extname, join, normalize } from 'node:path'
 import { randomBytes } from 'node:crypto'
 import { fileURLToPath } from 'node:url'
-import { httpApi, visit, me, type Body } from './actions.ts'
-import { resolvePage, userOf, type PageResult, type Session } from './pages.ts'
-import { streams } from './streams.ts'
-import { createStore, type Store } from './store.ts'
+import { resolvePage, type PageResult, type Session } from './pages.ts'
+import { PASSWORD, USER } from './store.ts'
 import { liveRoom, onTheLine, openWatch, resetRooms } from './rooms.ts'
 import { pluginAsset, pluginCall, pluginPage, pluginVisit, resetPlugins } from './plugins.ts'
 
 const root = fileURLToPath(new URL('../../', import.meta.url))
 const buildDir = join(root, 'public', 'build')
-const galleryDir = join(root, 'gallery-dist')
 const port = Number(process.env.PORT ?? 4010)
 const MIME: Record<string, string> = { '.js': 'text/javascript', '.css': 'text/css', '.svg': 'image/svg+xml', '.woff2': 'font/woff2', '.woff': 'font/woff', '.json': 'application/json', '.html': 'text/html' }
 
-let store: Store = createStore(false)
+type Body = Record<string, unknown>
+
 const PLUGIN_APPS = [
   { id: 'notes', name: 'Notes', icon: 'note', href: '/apps/notes' },
   { id: 'harbour', name: 'Harbour', icon: 'board', href: '/apps/harbour' },
@@ -53,7 +51,7 @@ function sessionFor(request: IncomingMessage, setCookies: string[]): { session: 
   const jar = cookies(request)
   let session = sessions.get(jar.session ?? '')
   if (!session) {
-    session = { id: randomBytes(12).toString('hex'), userId: null, unlocked: new Set(), errors: {}, flash: null }
+    session = { id: randomBytes(12).toString('hex'), userId: null, errors: {} }
     sessions.set(session.id, session)
     setCookies.push(`session=${session.id}; Path=/; HttpOnly; SameSite=Lax`)
   }
@@ -121,7 +119,7 @@ const OPENERS = { apps: [{ id: 'office', name: 'Office', logo: null, extensions:
 const ONE_PAGE = { pageName: 'page', previousPage: null, nextPage: null, currentPage: 1 }
 
 function pageObject(result: Extract<PageResult, { component: string }>, session: Session, url: string, request: IncomingMessage) {
-  const user = userOf(store, session)
+  const user = session.userId === null ? null : USER
   const partial = request.headers['x-inertia-partial-component'] === result.component
   const only = String(request.headers['x-inertia-partial-data'] ?? '').split(',').filter(Boolean)
   const props = partial && only.length > 0 ? picked(result.props, only) : result.props
@@ -130,20 +128,11 @@ function pageObject(result: Extract<PageResult, { component: string }>, session:
   return {
     component: result.component,
     ...('entries' in props ? { scrollProps: { entries: ONE_PAGE } } : {}),
-    props: { ...props, openers: user ? OPENERS : undefined, errors, product: 'a.cloud', notifications: user ? { unread: 2, items: [{ id: 'account-1', source: 'account', app: 'account', kind: 'new_device', details: { userAgent: 'Mozilla/5.0 (iPhone; CPU iPhone OS 17_0 like Mac OS X) AppleWebKit/605.1.15 Version/17.0 Mobile Safari/604.1', address: '84.130.12.5' }, at: Math.floor(Date.now() / 1000) - 600, read: false }, { id: 'files-4', source: 'files', app: 'files', kind: 'shared', details: { by: 'Lea Hoffmann', name: 'Preisliste 2027.xlsx' }, at: Math.floor(Date.now() / 1000) - 7200, read: false }] } : null, me: user ? me(store, user) : null, pluginApps: user ? PLUGIN_APPS : [] },
+    props: { ...props, openers: user ? OPENERS : undefined, errors, product: 'a.cloud', notifications: user ? { unread: 2, items: [{ id: 'account-1', source: 'account', app: 'account', kind: 'new_device', details: { userAgent: 'Mozilla/5.0 (iPhone; CPU iPhone OS 17_0 like Mac OS X) AppleWebKit/605.1.15 Version/17.0 Mobile Safari/604.1', address: '84.130.12.5' }, at: Math.floor(Date.now() / 1000) - 600, read: false }, { id: 'files-4', source: 'files', app: 'files', kind: 'shared', details: { by: 'Lea Hoffmann', name: 'Preisliste 2027.xlsx' }, at: Math.floor(Date.now() / 1000) - 7200, read: false }] } : null, me: user, pluginApps: user ? PLUGIN_APPS : [] },
     url,
     version: manifest()?.version ?? 'dev',
     flash: {},
   }
-}
-
-function serveComponents(response: ServerResponse, path: string, nonce: string): boolean {
-  const file = path === '/components' ? 'components.html' : /^\/assets\/[\w.-]+$/.test(path) ? path.slice(1) : null
-  if (!file || !existsSync(join(galleryDir, file))) return false
-  const content = readFileSync(join(galleryDir, file))
-  response.writeHead(200, { 'Content-Type': MIME[extname(file)] ?? 'application/octet-stream' })
-  response.end(file.endsWith('.html') ? content.toString('utf8').replaceAll('<script ', `<script nonce="${nonce}" `) : content)
-  return true
 }
 
 async function handle(request: IncomingMessage, response: ServerResponse): Promise<void> {
@@ -161,19 +150,17 @@ async function handle(request: IncomingMessage, response: ServerResponse): Promi
     return originalWriteHead(status, ...rest)
   }
   if (path === '/__mock/reset' && method === 'POST') {
-    store = createStore(url.searchParams.get('fresh') === '1')
     resetPlugins()
     resetRooms()
     sessions.clear()
     response.writeHead(204).end()
     return
   }
-  if (path === '/api/v1/setup') {
-    response.writeHead(200, { 'Content-Type': 'application/json' }).end(JSON.stringify({ needsSetup: store.needsSetup, productName: 'a.cloud' }))
+  if (path === '/up') {
+    response.writeHead(204).end()
     return
   }
-  if (serveStatic(request, response, path) || serveComponents(response, path, nonce)) return
-  if (await streams(store, session, request, response, path, url.searchParams)) return
+  if (serveStatic(request, response, path)) return
   const inertia = request.headers['x-inertia'] === 'true'
   if (method !== 'GET' && request.headers['x-xsrf-token'] !== xsrf) {
     response.writeHead(403, { 'X-CSRF-Error': 'token-mismatch' }).end('Token mismatch')
@@ -184,12 +171,6 @@ async function handle(request: IncomingMessage, response: ServerResponse): Promi
   const live = method === 'POST' ? liveRoom(path, body) : null
   if (live) {
     response.writeHead(live.status, { 'Content-Type': 'application/json' }).end(JSON.stringify(live.body))
-    return
-  }
-  const wantsJson = !inertia && request.headers.accept?.includes('application/json') === true
-  const api = wantsJson ? httpApi(store, session, method, path, url.searchParams, body) : null
-  if (api && api.kind === 'json') {
-    response.writeHead(api.status, { 'Content-Type': 'application/json' }).end(api.status === 204 ? undefined : JSON.stringify(api.body))
     return
   }
   const called = request.headers['x-plugin-call'] === '1' ? pluginCall(path) : null
@@ -203,17 +184,12 @@ async function handle(request: IncomingMessage, response: ServerResponse): Promi
     return
   }
   if (method !== 'GET') {
-    const result = visit(store, session, method, path, body, url.searchParams.get('back') ?? new URL(request.headers.referer ?? 'http://local/files').pathname + new URL(request.headers.referer ?? 'http://local/files').search)
-    if (result.kind === 'errors') {
-      session.errors = result.errors
-      const referer = new URL(request.headers.referer ?? 'http://local/files')
-      response.writeHead(303, { Location: `${referer.pathname}${referer.search}`, 'X-Inertia': 'true' }).end()
-      return
-    }
-    response.writeHead(303, { Location: result.kind === 'redirect' ? result.to : '/files' }).end()
+    const isKnown = path === '/login' && body.login === USER.username && body.password === PASSWORD
+    session.userId = isKnown ? USER.id : null
+    response.writeHead(303, { Location: isKnown ? '/files' : '/login' }).end()
     return
   }
-  const result = pluginPage(session, url, String(request.headers['x-inertia-partial-data'] ?? '').split(',')) ?? resolvePage(store, session, path, url.searchParams)
+  const result = pluginPage(session, url, String(request.headers['x-inertia-partial-data'] ?? '').split(',')) ?? resolvePage(session, path)
   if ('redirect' in result) {
     response.writeHead(inertia ? 303 : 302, { Location: result.redirect }).end()
     return

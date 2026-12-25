@@ -7,7 +7,9 @@ use serde_json::{Value, json};
 use crate::component_http::fixtures::{self, Fixture};
 use crate::component_http::world::{FRONT, MIDDLE, TAIL};
 
-const ASKS: &str = "[capabilities]\nscopes = [\"acloud:platform/config\", \"vendor:unheard\"]\nhttp = [\"api.example.test\"]\n";
+const ASKS: &str =
+    "[capabilities]\nscopes = [\"acloud:platform/config\"]\nhttp = [\"api.example.test\"]\n";
+const ASKS_UNHEARD: &str = "[capabilities]\nscopes = [\"vendor:unheard\"]\n";
 const SIGNING_SEED: [u8; 32] = [42; 32];
 
 struct Registry {
@@ -57,8 +59,10 @@ fn writes_the_browser_test_registry() {
     };
     let front = registry.package(FRONT, "1.0.0", Fixture::Front, "");
     let middle = registry.package(MIDDLE, "1.0.0", Fixture::Middle, "");
+    let unheard = registry.package(TAIL, "0.9.0", Fixture::Tail, ASKS_UNHEARD);
     let tail = registry.package(TAIL, "1.0.0", Fixture::Tail, ASKS);
     let upgraded = registry.package(TAIL, "1.0.1", Fixture::UpgradedTail, ASKS);
+    registry.index("unheard.json", &[&unheard]);
     registry.index("index.json", &[&front, &middle, &tail]);
     registry.index("upgrade.json", &[&front, &middle, &upgraded]);
     write(

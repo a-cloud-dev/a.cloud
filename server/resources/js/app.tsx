@@ -12,6 +12,7 @@ import { WindowHost } from '@/remote/host/WindowHost'
 import { notifyError } from '@/ui/hooks/snackbar'
 import { failedVisit } from '@/http/failedVisit'
 import { watchBack } from '@/ui/hooks/useBackCloses'
+import { watchLoadedPages } from '@/features/files/light'
 
 function Labels({ children }: { children: ReactNode }) {
   const t = useT()
@@ -39,6 +40,11 @@ router.on('httpException', (event) => {
 
 router.on('before', (event) => {
   if (documentHasMedia) event.detail.visit.headers['X-Page-Media'] = 'on'
+  if (event.detail.visit.method !== 'get') router.flushAll()
+})
+
+watchLoadedPages()
+router.on('finish', (event) => {
   if (event.detail.visit.method !== 'get') router.flushAll()
 })
 

@@ -1,13 +1,8 @@
-import { expect, type Locator, type Page } from '@playwright/test'
+import { expect, type APIRequestContext, type Locator, type Page } from '@playwright/test'
 
 export const ADMIN = { login: 'admin', password: 'correct-horse-battery-staple', name: 'Ada Admin' }
 
 export const unique = (label: string): string => `${label} ${Date.now().toString(36)}`
-
-export async function resetMock(page: Page): Promise<void> {
-  const response = await page.request.post('/__mock/reset?fresh=1')
-  if (response.status() !== 404) expect(response.status()).toBe(204)
-}
 
 export async function completeSetup(page: Page): Promise<void> {
   await page.goto('/setup')
@@ -50,6 +45,19 @@ export async function xsrf(page: Page): Promise<string> {
   const cookie = (await page.context().cookies()).find((entry) => entry.name === 'XSRF-TOKEN')
   if (!cookie) throw new Error('no XSRF cookie')
   return decodeURIComponent(cookie.value)
+}
+
+export type Person = { login: string; name: string; password: string }
+
+export async function createPerson(admin: APIRequestContext, person: Person): Promise<void> {
+  const token = (await admin.storageState()).cookies.find((entry) => entry.name === 'XSRF-TOKEN')?.value
+  if (!token) throw new Error('no XSRF cookie')
+  const created = await admin.post('/admin/users', {
+    headers: { 'X-XSRF-TOKEN': decodeURIComponent(token), Accept: 'application/json' },
+    data: { username: person.login, displayName: person.name, email: null, password: person.password, isAdmin: false, quotaBytes: null },
+    maxRedirects: 0,
+  })
+  expect(created.status(), await created.text()).toBeLessThan(400)
 }
 
 export async function makeFolder(page: Page, parentId: number, name: string): Promise<number> {

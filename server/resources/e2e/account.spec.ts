@@ -1,8 +1,10 @@
-import { expect, test } from '@playwright/test'
-import { ADMIN, signIn, unique } from './helpers'
+import { SIGNED_OUT, expect, test } from './fixtures'
+import { signIn, unique } from './helpers'
 
-test.beforeEach(async ({ page }) => {
-  await signIn(page)
+test.use({ storageState: SIGNED_OUT })
+
+test.beforeEach(async ({ page, person }) => {
+  await signIn(page, person.login, person.password)
 })
 
 test('app passwords: the secret is shown once and can be revoked', async ({ page }) => {
@@ -21,7 +23,7 @@ test('app passwords: the secret is shown once and can be revoked', async ({ page
   await expect(page.getByText(name)).toHaveCount(0)
 })
 
-test('password change validates and succeeds', async ({ page }) => {
+test('password change validates and succeeds', async ({ page, person }) => {
   await page.goto('/account/security')
   const card = page.getByRole('region', { name: 'Change password' })
   await card.getByLabel('Current password').fill('not my password')
@@ -30,9 +32,9 @@ test('password change validates and succeeds', async ({ page }) => {
   await card.getByRole('button', { name: 'Change password' }).click()
   await expect(page.getByText(/not correct|incorrect|current password/i).first()).toBeVisible()
   await expect(card.getByLabel('New password')).toHaveValue('')
-  await card.getByLabel('Current password').fill(ADMIN.password)
-  await card.getByLabel('New password').fill(ADMIN.password)
-  await card.getByLabel('Confirm password').fill(ADMIN.password)
+  await card.getByLabel('Current password').fill(person.password)
+  await card.getByLabel('New password').fill(person.password)
+  await card.getByLabel('Confirm password').fill(person.password)
   await card.getByRole('button', { name: 'Change password' }).click()
   await expect(page.locator('[data-sonner-toast]').filter({ hasText: 'Password changed' })).toBeVisible()
 })

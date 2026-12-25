@@ -1,4 +1,5 @@
 use crate::ci::tools::Tool;
+use crate::ci::web_steps::{BROWSER_FIXTURES, BROWSER_SERVER};
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Group {
@@ -68,6 +69,9 @@ pub const LINUX_STEP: Step = Step {
 };
 
 pub fn runs_in_container(step: &Step) -> bool {
+    if [BROWSER_SERVER, BROWSER_FIXTURES].contains(&step.name) {
+        return false;
+    }
     step.program == "cargo" || ["plugin cli dependencies", "verify"].contains(&step.name)
 }
 
@@ -131,12 +135,32 @@ mod tests {
                 "{name}"
             );
         }
-        for name in ["web build", "pages", "pr title"] {
+        for name in [
+            "web build",
+            "browser server",
+            "browser fixtures",
+            "browser suite",
+            "pages",
+            "pr title",
+        ] {
             assert!(
                 all().any(|s| s.name == name && !runs_in_container(s)),
                 "{name}"
             );
         }
+    }
+
+    #[test]
+    fn an_app_change_runs_the_whole_browser_suite_in_both_browsers() {
+        let suite = select(&[Group::App])
+            .into_iter()
+            .find(|step| step.name == "browser suite")
+            .unwrap();
+        assert_eq!(
+            suite.args,
+            ["--dir", "server", "exec", "playwright", "test"]
+        );
+        assert!(suite.tools.contains(&Tool::Chromium) && suite.tools.contains(&Tool::Firefox));
     }
 
     #[test]

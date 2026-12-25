@@ -1,4 +1,4 @@
-import { expect, test } from '@playwright/test'
+import { expect, test } from './fixtures'
 import { seedWorkspace, signIn } from './helpers'
 
 test.describe('phone', () => {
@@ -29,16 +29,4 @@ test.describe('tablet', () => {
     await expect(page.getByRole('link', { name: 'Trash' })).toBeVisible()
     expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true)
   })
-})
-
-test('ten thousand entries stay virtualised', async ({ page }) => {
-  await signIn(page)
-  await page.goto('/files')
-  const archive = page.getByRole('row', { name: /Archive/ })
-  test.skip((await archive.count()) === 0, 'needs the mock archive folder')
-  await archive.dblclick()
-  await expect(page.getByRole('row').first()).toBeVisible()
-  expect(await page.getByRole('row').count()).toBeLessThan(80)
-  const rows = await page.getByRole('grid').getAttribute('aria-rowcount')
-  expect(Number(rows)).toBeGreaterThan(9000)
 })

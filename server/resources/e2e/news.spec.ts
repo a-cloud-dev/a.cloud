@@ -1,19 +1,10 @@
 import { createServer, type Server, type ServerResponse } from 'node:http'
-import type { ChildProcess } from 'node:child_process'
 import { expect, test, type Page } from '@playwright/test'
-import { GALLERY, startGallery, stopGallery } from './support/gallery'
+import { GALLERY } from './support/gallery'
 
 const WINDOWS = 7
 
 test.use({ storageState: { cookies: [], origins: [] }, baseURL: GALLERY })
-
-let gallery: ChildProcess | null = null
-
-test.beforeAll(async () => {
-  gallery = await startGallery()
-})
-
-test.afterAll(() => stopGallery(gallery))
 
 async function site(behind: string) {
   const streams = new Set<ServerResponse>()

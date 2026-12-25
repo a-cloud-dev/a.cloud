@@ -41,6 +41,20 @@ Without `--changed` everything runs. With it, `.github/scripts/ci-paths.py` choo
 
 Everything also runs when the base is not a commit, the classifier differs from the one at the base, or its answer is incomplete. The classifier's own test (`python3 .github/scripts/test-ci-paths.py`) is part of every run.
 
+## Browser suite
+
+The step `browser suite` runs `server/resources/e2e` in Chromium and Firefox against the server built by `browser server`. Every Playwright worker starts a server of its own with a new database `browser_suite_<port>` beside the one in `DATABASE_URL`, signs in once and reuses that session; both are removed at the end. A spec that needs a server without the traces of others names it with `test.use({ world: '…' })`. Server logs are in `server/test-results/servers`.
+
+```sh
+cargo build -p acloud -p acloud-render -p acloud-extract
+pnpm --dir server e2e
+pnpm --dir server exec playwright test files --project=firefox
+```
+
+`pnpm e2e` builds the frontend and the gallery pages first; the last line uses what is built.
+
+`plugin-page.spec.ts` runs only with `ACLOUD_PAGE_PACKAGE` (built by `server/tests/fixtures/page-probe/build.sh`), `plugin-together.spec.ts` only with two servers and a registry; both are skipped otherwise. On macOS set `ACLOUD_ALLOW_UNCONFINED=1` when you start the suite by hand.
+
 ## Tools
 
 | Tool | Version | Install |
@@ -50,7 +64,7 @@ Everything also runs when the base is not a commit, the classifier differs from 
 | cargo-deny | 0.22.3 | `cargo install --locked --version 0.22.3 --root <state>/tools cargo-deny` |
 | Node, pnpm | 24 or newer, 10.6.3 | `brew install node`, `npm install --global pnpm@10.6.3` |
 | Python | 3.11 or newer | `brew install python` |
-| Chromium | the one of the locked Playwright | `pnpm --dir server exec playwright install chromium` |
+| Chromium, Firefox | the ones of the locked Playwright | `pnpm --dir server exec playwright install chromium firefox` |
 | PostgreSQL | 17 | `brew install postgresql@17` |
 
 `<state>` is `.claude/worktrees/.local-ci` in the main checkout, shared by all git worktrees; `ACLOUD_CI_HOME` overrides it. `<state>/tools/bin` is searched first.

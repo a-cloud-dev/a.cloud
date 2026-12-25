@@ -199,9 +199,10 @@ type MenuProps = {
   open?: boolean
   onOpenChange?: (open: boolean) => void
   restoreFocus?: boolean
+  label?: string
 }
 
-export function Menu({ trigger, entries, align = 'start', side = 'bottom', open, onOpenChange, restoreFocus = true }: MenuProps) {
+export function Menu({ trigger, entries, align = 'start', side = 'bottom', open, onOpenChange, restoreFocus = true, label }: MenuProps) {
   const [ownOpen, setOwnOpen] = useState(false)
   const [opening, setOpening] = useState(0)
   const triggerRef = useRef<HTMLButtonElement>(null)
@@ -228,6 +229,7 @@ export function Menu({ trigger, entries, align = 'start', side = 'bottom', open,
         <DropdownPrimitive.Content
           key={opening}
           data-slot="menu"
+          {...(label === undefined ? {} : { 'aria-label': label, 'aria-labelledby': undefined })}
           className={contentClass}
           align={align}
           side={side}
