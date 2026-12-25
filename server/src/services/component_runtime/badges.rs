@@ -77,6 +77,7 @@ impl Flight {
             missing: "no number",
             exported: true,
             value_bytes: None,
+            timeout: ANSWERS_WITHIN,
         };
         let cancel = CancellationToken::new();
         let nothing = (Vec::new(), Vec::new());
