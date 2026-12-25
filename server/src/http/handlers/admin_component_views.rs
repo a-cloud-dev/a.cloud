@@ -1,12 +1,14 @@
 use acloud_api::{
     ComponentArtifactView, ComponentEdgeView, ComponentGenerationView, ComponentMigrationView,
-    ComponentPlanView, ComponentRuntimeView, ComponentSubscriptionView,
+    ComponentPlanView, ComponentRuntimeView, ComponentSubscriptionView, StoreOutdatedRefusal,
 };
 use acloud_core::capabilities::CapabilityError;
 use acloud_core::plugins::{
     ArtifactRef, BoundEdge, ComponentError, ComponentPlan, ComponentSubscription, Generation,
 };
 use acloud_plugins::listing::localized;
+
+use laravel::validation::InvalidInput;
 
 use crate::http::Failure;
 use crate::services::component_runtime::{
@@ -106,6 +108,17 @@ pub(super) fn component_failure(error: ComponentError) -> Failure {
     }
 }
 
+fn needs_update(plugin: String, reason: &str) -> Failure {
+    let refusal = StoreOutdatedRefusal {
+        generation: format!("cannot be prepared: {plugin}: {reason}"),
+        needs_update: plugin,
+    };
+    let input = InvalidInput::new()
+        .with("generation", refusal.generation)
+        .with("needsUpdate", refusal.needs_update);
+    Failure::from(laravel::Error::from(input))
+}
+
 pub(super) fn runtime_failure(error: RuntimeFailure) -> Failure {
     use acloud_runtime::Error as Engine;
 
@@ -115,6 +128,9 @@ pub(super) fn runtime_failure(error: RuntimeFailure) -> Failure {
         RuntimeFailure::Schema(failure) => return schema_failure(failure),
         RuntimeFailure::Prepare(Engine::Incompatible(reason)) => {
             return Failure::invalid("generation", format!("cannot be prepared: {reason}"));
+        }
+        RuntimeFailure::Prepare(Engine::NeedsUpdate { plugin, reason }) => {
+            return needs_update(plugin, &reason);
         }
         RuntimeFailure::Prepare(error) => {
             tracing::error!(%error, "cannot prepare a component generation");
@@ -132,6 +148,8 @@ pub(super) fn runtime_failure(error: RuntimeFailure) -> Failure {
             Engine::Budget(_)
             | Engine::Trap(_)
             | Engine::Incompatible(_)
+            | Engine::Outdated(_)
+            | Engine::NeedsUpdate { .. }
             | Engine::Refused(_)
             | Engine::TransactionOpen,
         )

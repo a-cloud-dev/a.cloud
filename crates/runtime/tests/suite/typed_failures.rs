@@ -89,6 +89,7 @@ async fn a_missing_provider_is_told_as_unavailable() {
             edges: Vec::new(),
             unbound: vec![(PluginId::new("a"), interface("field"))],
             optional: Vec::new(),
+            kept: Vec::new(),
         })
         .await
         .unwrap();

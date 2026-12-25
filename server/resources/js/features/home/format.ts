@@ -11,6 +11,11 @@ function cachedDate(locale: Locale, key: string, options: Intl.DateTimeFormatOpt
   return created
 }
 
+export function clockTime(ms: number, locale: Locale, zone?: string): string {
+  const timeZone = zone || undefined
+  return cachedDate(locale, `clock:${zone ?? ''}`, { timeStyle: 'short', timeZone }).format(ms)
+}
+
 export function longDate(ms: number, locale: Locale): string {
   return cachedDate(locale, 'long', { weekday: 'long', day: 'numeric', month: 'long' }).format(ms)
 }

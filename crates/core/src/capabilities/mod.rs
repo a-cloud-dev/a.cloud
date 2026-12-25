@@ -15,6 +15,7 @@ mod log;
 mod news;
 mod notices;
 mod outgoing;
+mod peers;
 mod reservations;
 mod secret_admin;
 mod secrets;
@@ -60,7 +61,7 @@ pub use outgoing::{
 pub use secret_admin::NewSecret;
 pub use secrets::Secret;
 pub use servers::ApprovedServer;
-pub use settings::{SettingValue, declared_settings};
+pub use settings::{MAX_SETTING_TEXT, SettingChange, SettingValue, declared_settings};
 pub use staged::{BlobUpload, MAX_UPLOAD_BYTES};
 pub use transaction::PlatformTransaction;
 pub use uploads::{PluginFile, Uploader};

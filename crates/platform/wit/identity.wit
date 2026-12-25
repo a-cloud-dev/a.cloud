@@ -25,4 +25,5 @@ interface identity {
 
     current: func() -> result<actor, error>;
     lookup: func(ids: list<string>) -> result<list<person>, error>;
+    caller: func() -> result<option<string>, error>;
 }

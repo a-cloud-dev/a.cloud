@@ -1,4 +1,4 @@
-import { expect, test } from '@playwright/test'
+import { expect, test } from './fixtures'
 import { row, seedWorkspace, signIn } from './helpers'
 
 test.use({ viewport: { width: 390, height: 844 }, hasTouch: true })
@@ -25,6 +25,6 @@ test('on a phone the sort menu replaces the column headers', async ({ page }) =>
   await page.goto(`/files/folders/${folderId}`)
   await expect(page.getByRole('columnheader')).toHaveCount(0)
   await page.getByRole('button', { name: 'Name', exact: true }).click()
-  await page.getByRole('menuitem', { name: 'File size' }).click()
+  await page.getByRole('menuitemcheckbox', { name: 'File size' }).click()
   await expect(page).toHaveURL(/sort=size/)
 })

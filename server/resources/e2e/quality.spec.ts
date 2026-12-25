@@ -1,5 +1,5 @@
 import AxeBuilder from '@axe-core/playwright'
-import { expect, test } from '@playwright/test'
+import { expect, test } from './fixtures'
 import { openFolder, seedWorkspace, signIn } from './helpers'
 
 const pages = ['/files', '/files/recent', '/files/trash', '/account', '/account/security', '/account/apps', '/admin', '/admin/users', '/admin/groups']

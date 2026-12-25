@@ -1,6 +1,7 @@
-import { use } from 'react'
+import { use, type ChangeEvent } from 'react'
 import type { PropsOf } from '@a-cloud/ui/contract'
-import { CommitInput, commitHandlers } from '@/ui/CommitInput'
+import { CommitInput } from '@/ui/CommitInput'
+import { useCommitting } from '@/ui/hooks/useCommitting'
 import { Checkbox, TextareaField, TextField } from '@/ui/Fields'
 import { useDraft } from './draft.ts'
 import { InProperty } from './property.ts'
@@ -12,15 +13,16 @@ export function RemoteTextField({ session, id, props, events }: Bound<'TextField
   const inProperty = use(InProperty)
   const changes = events.includes('change')
   const commits = events.includes('commit')
-  const [value, change] = useDraft(session, id, props.value, changes)
+  const [value, change] = useDraft(session, id, props.value, changes || commits, commits ? 'commit' : 'change', commits ? 'committed' : 'typed')
   const commit = (next: string) => {
-    if (changes) change(next)
-    if (commits) void session.emit(id, 'commit', next)
+    if (commits && changes) void session.emit(id, 'change', next)
+    change(next)
   }
+  const { round, ...committing } = useCommitting({ value, multiline: props.multiline, onCommit: commit })
   if (inProperty) {
     return (
       <div className="flex w-full min-w-0 flex-col gap-1">
-        <CommitInput label={props.label} value={props.value} onCommit={commit} readOnly={!changes && !commits} disabled={props.disabled} multiline={props.multiline} placeholder={props.placeholder} maxLength={props.maxLength} autoFocus={props.autoFocus} />
+        <CommitInput label={props.label} value={value} onCommit={commit} readOnly={!changes && !commits} disabled={props.disabled} multiline={props.multiline} placeholder={props.placeholder} maxLength={props.maxLength} autoFocus={props.autoFocus} />
         {props.hint && !props.error ? <p className="text-xs text-muted-foreground">{props.hint}</p> : null}
         {props.error ? (
           <p role="alert" className="text-xs text-destructive">
@@ -31,13 +33,12 @@ export function RemoteTextField({ session, id, props, events }: Bound<'TextField
     )
   }
   const shared = { label: props.label, error: props.error, disabled: props.disabled, required: props.required, maxLength: props.maxLength, helper: props.hint, autoFocus: props.autoFocus, placeholder: props.placeholder }
-  const held = commits
-    ? { key: props.value, defaultValue: props.value, ...commitHandlers({ value: props.value, multiline: props.multiline, onCommit: commit }) }
-    : { value }
+  const held = commits ? committing : { value, onChange: (event: ChangeEvent<HTMLInputElement | HTMLTextAreaElement>) => change(event.target.value) }
+  const key = commits ? round : undefined
   return props.multiline ? (
-    <TextareaField {...shared} {...held} rows={6} onChange={commits ? undefined : (event) => change(event.target.value)} />
+    <TextareaField key={key} {...shared} {...held} rows={6} />
   ) : (
-    <TextField {...shared} {...held} line={props.variant === 'line'} autoComplete="off" onChange={commits ? undefined : (event) => change(event.target.value)} />
+    <TextField key={key} {...shared} {...held} line={props.variant === 'line'} autoComplete="off" />
   )
 }
 

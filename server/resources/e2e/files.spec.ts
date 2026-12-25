@@ -1,4 +1,5 @@
-import { expect, test } from '@playwright/test'
+import type { Response } from '@playwright/test'
+import { expect, test } from './fixtures'
 import { openFolder, row, seedWorkspace, signIn } from './helpers'
 
 test.beforeEach(async ({ page }) => {
@@ -100,6 +101,7 @@ test('trash, undo, restore and delete forever', async ({ page }) => {
   await expect(row(page, /notes\.txt/)).toHaveCount(0)
   await page.getByRole('button', { name: 'Undo' }).click()
   await expect(row(page, /notes\.txt/)).toBeVisible()
+  await expect(page.getByText('Moved to trash', { exact: true })).toHaveCount(0)
 
   await row(page, /notes\.txt/).click()
   await page.keyboard.press('Delete')
@@ -136,6 +138,29 @@ test('move with the folder dialog and by dragging onto a folder', async ({ page 
 
   await row(page, /budget\.csv/).dragTo(row(page, /Contracts/))
   await expect(row(page, /budget\.csv/)).toHaveCount(0)
+  await expect(page.getByText(/Moved to “Contracts”/)).toBeVisible()
+  await openFolder(page, 'Contracts')
+  await expect(row(page, /budget\.csv/)).toBeVisible()
+})
+
+test('a folder looked at while a file is on its way there shows the file when it is opened', async ({ page }) => {
+  const { folderId } = await seedWorkspace(page, 'Glance')
+  await page.goto(`/files/folders/${folderId}`)
+  let arrive = (): void => {}
+  const arrival = new Promise<void>((resolve) => {
+    arrive = resolve
+  })
+  await page.route('**/relocate', async (route) => {
+    await arrival
+    await route.continue()
+  })
+  const isGlance = (response: Response) => response.request().headers().purpose === 'prefetch'
+  const glance = page.waitForRequest('**/relocate').then(() => page.waitForResponse(isGlance))
+  await row(page, /budget\.csv/).dragTo(row(page, /Contracts/))
+  await row(page, /photo\.png/).hover()
+  await row(page, /Contracts/).hover()
+  await (await glance).finished()
+  arrive()
   await expect(page.getByText(/Moved to “Contracts”/)).toBeVisible()
   await openFolder(page, 'Contracts')
   await expect(row(page, /budget\.csv/)).toBeVisible()

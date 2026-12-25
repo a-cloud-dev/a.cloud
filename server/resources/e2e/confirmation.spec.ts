@@ -1,7 +1,9 @@
-import { expect, test, type Page } from '@playwright/test'
+import type { Page } from '@playwright/test'
+import { SIGNED_OUT, expect, test } from './fixtures'
 import { ADMIN } from './helpers'
+import { CONFIRMATION_WINDOW_SECONDS, ageConfirmations } from './support/sessions'
 
-test.use({ storageState: { cookies: [], origins: [] } })
+test.use({ storageState: SIGNED_OUT })
 
 async function freshSession(page: Page): Promise<void> {
   await page.goto('/login')
@@ -11,13 +13,12 @@ async function freshSession(page: Page): Promise<void> {
   await expect(page).toHaveURL(/\/files/)
 }
 
-test('an old session is asked to confirm before an app password and before connecting an app', async ({ browser, request }) => {
-  test.setTimeout(480_000)
+test('an old session is asked to confirm before an app password and before connecting an app', async ({ browser, cloud, request }) => {
   const apps = await (await browser.newContext()).newPage()
   const flow = await (await browser.newContext()).newPage()
   await freshSession(apps)
   await freshSession(flow)
-  await apps.waitForTimeout(305_000)
+  expect(ageConfirmations(cloud.databaseUrl, CONFIRMATION_WINDOW_SECONDS + 1)).toBeGreaterThanOrEqual(2)
 
   const started = await request.post('/index.php/login/v2', { headers: { 'User-Agent': 'Nextcloud-android' } })
   const login: { login: string; poll: { token: string; endpoint: string } } = await started.json()

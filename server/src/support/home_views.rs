@@ -2,8 +2,10 @@ use std::collections::BTreeMap;
 
 use acloud_api as api;
 use acloud_core::home::{AdminNote, HomeParts, Waiting};
+use acloud_core::profile::Day;
 
-use super::views;
+use super::{plugin_page, views};
+use crate::services::component_runtime::AgendaItem;
 
 fn waiting(item: Waiting) -> api::WaitingItem {
     match item {
@@ -62,4 +64,28 @@ pub fn home(parts: HomeParts, start_page: String) -> api::HomeView {
             .map(|notes| notes.into_iter().map(note).collect()),
         start_page,
     }
+}
+
+fn agenda_entry(item: AgendaItem, day: Day) -> Option<api::AgendaEntry> {
+    let is_later = item.starts_at.is_some_and(|at| at >= day.end);
+    if is_later || item.title.trim().is_empty() {
+        return None;
+    }
+    Some(api::AgendaEntry {
+        href: plugin_page::address(&item.plugin, &item.path)?,
+        app: item.plugin,
+        title: item.title,
+        detail: item.detail,
+        starts_at: item.starts_at,
+        is_ongoing: item.starts_at.is_some_and(|at| at < day.start),
+    })
+}
+
+pub(crate) fn agenda(items: Vec<AgendaItem>, day: Day) -> Vec<api::AgendaEntry> {
+    let mut entries: Vec<_> = items
+        .into_iter()
+        .filter_map(|item| agenda_entry(item, day))
+        .collect();
+    entries.sort_by_key(|entry| entry.starts_at);
+    entries
 }

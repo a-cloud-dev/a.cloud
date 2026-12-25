@@ -1,6 +1,6 @@
 use std::sync::Arc;
 
-use acloud_core::files::Permissions;
+use acloud_core::files::{Permissions, Target};
 use acloud_core::search::embed::Embedding;
 use acloud_core::search::{DIMENSIONS, EmbedKind, Embedder, EmbeddingChange};
 use sqlx::PgPool;
@@ -139,6 +139,16 @@ async fn embeddings_are_cached_by_content_and_model_and_switched_off_means_no_se
     assert!(!find(&w, alice, "hunde").await.semantic);
 }
 
+async fn move_to(w: &World, user: i64, document: i64, parent_id: i64) {
+    let target = Target {
+        parent_id,
+        name: "Katzenfutter.md".to_owned(),
+        is_overwrite: false,
+    };
+    let moved = w.cloud.files.relocate(user, document, target).await;
+    moved.expect("a move");
+}
+
 #[sqlx::test]
 async fn a_stale_vector_row_of_a_moved_or_deleted_document_never_leaks(db: PgPool) {
     let w = world(db);
@@ -148,17 +158,26 @@ async fn a_stale_vector_row_of_a_moved_or_deleted_document_never_leaks(db: PgPoo
     let alice = user(&w, "alice").await;
     let eve = user(&w, "eve").await;
     enabled(&w, alice).await;
-    let document = page(&w, alice, "Katzenfutter", "Katzenfutter bestellen").await;
-    index(&w).await;
     let root = root_id(&w, alice).await;
-    let share = share_with(&w, alice, root, eve, Permissions::READ).await;
+    let shared = dir(&w, alice, root, "Tiere").await.node.id;
+    let text = "Katzenfutter bestellen";
+    let document = file(&w, alice, shared, "Katzenfutter.md", text).await;
+    let document = document.node.id;
+    let share = share_with(&w, alice, shared, eve, Permissions::READ).await;
     index(&w).await;
-    assert_eq!(
-        titles(&find(&w, eve, "cat food").await),
-        vec!["Katzenfutter".to_owned()]
-    );
+    let seen = vec!["Katzenfutter".to_owned()];
+    assert_eq!(titles(&find(&w, eve, "cat food").await), seen);
+
+    move_to(&w, alice, document, root).await;
+    assert!(hits(&find(&w, eve, "cat food").await).is_empty());
+    assert_eq!(titles(&find(&w, alice, "cat food").await), seen);
+
+    move_to(&w, alice, document, shared).await;
+    index(&w).await;
+    assert_eq!(titles(&find(&w, eve, "cat food").await), seen);
     w.cloud.shares.delete(alice, share.id).await.unwrap();
     assert!(hits(&find(&w, eve, "cat food").await).is_empty());
+
     w.cloud.files.trash(alice, document).await.unwrap();
     assert!(hits(&find(&w, alice, "cat food").await).is_empty());
 }

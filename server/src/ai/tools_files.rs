@@ -1,5 +1,5 @@
 use acloud_api::{AiBlock, AiEntityCard, AiImageAttachment};
-use acloud_core::search::{Kind, Mode, Request};
+use acloud_core::search::{Kind, Mode, Patience, Request};
 use base64::Engine as _;
 use base64::engine::general_purpose::STANDARD;
 use serde_json::{Value, json};
@@ -22,6 +22,7 @@ pub async fn search_suite(env: &ToolEnv<'_>, args: &Value) -> Result<ToolOutcome
                 query: query.to_owned(),
                 kinds,
                 mode: Mode::Full,
+                patience: Patience::Longer,
                 limit,
                 offset: 0,
                 after: None,

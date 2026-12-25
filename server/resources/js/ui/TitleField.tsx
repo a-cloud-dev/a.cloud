@@ -2,6 +2,7 @@ import { useRef, type KeyboardEvent } from 'react'
 import { AutoTextarea } from './AutoTextarea'
 import { Button } from './Button'
 import { focusNextEditable } from './hooks/focusNext'
+import { useOwnText } from './hooks/useCommitting'
 import { useAppPassed } from './hooks/appBar'
 import { usePassed } from './hooks/usePassed'
 import { PageHeading } from './PageHeading'
@@ -49,6 +50,7 @@ export function TitleField({ mark, markLabel, onMark, ...props }: Props) {
 }
 
 function Field({ label, value, placeholder, readOnly = false, autoFocus, onChange, onCommit, level: Level = 'h2' }: Omit<Props, 'mark' | 'markLabel' | 'onMark'>) {
+  const kept = useOwnText(value)
   if (readOnly) {
     return (
       <Level data-slot="title-field" className={`m-0 min-h-10 ${FACE}`}>
@@ -67,19 +69,22 @@ function Field({ label, value, placeholder, readOnly = false, autoFocus, onChang
   }
   return (
     <AutoTextarea
-      key={onChange ? undefined : value}
+      key={onChange ? undefined : kept.round}
       aria-label={label}
       placeholder={placeholder ?? label}
       autoFocus={autoFocus}
-      defaultValue={onChange ? undefined : value}
+      defaultValue={onChange ? undefined : kept.text}
       value={onChange ? value : undefined}
-      onChange={onChange ? (event) => onChange(event.target.value.replaceAll('\n', ' ')) : undefined}
+      onChange={onChange ? (event) => onChange(event.target.value.replaceAll('\n', ' ')) : (event) => kept.write(event.target.value)}
+      onFocus={(event) => kept.enter(event.target.value)}
       onBlur={(event) => {
         const next = event.target.value.replaceAll('\n', ' ')
-        if (onChange || next !== value) onCommit?.(next)
+        const isCommitted = onChange !== undefined || next !== kept.start
+        kept.leave(event.target.value, isCommitted)
+        if (isCommitted) onCommit?.(next)
       }}
       onKeyDown={onKeyDown}
-      className={FACE}
+      className={`max-h-none ${FACE}`}
     />
   )
 }

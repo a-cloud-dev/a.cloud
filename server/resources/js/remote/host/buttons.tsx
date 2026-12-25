@@ -1,7 +1,8 @@
 import { useSyncExternalStore, type ReactNode } from 'react'
 import type { PropsOf } from '@a-cloud/ui/contract'
 import { Button } from '@/ui/Button'
-import { linkOf, targetOf } from './linkOf.ts'
+import { targetOf } from '@/ui/hooks/outside'
+import { linkOf } from './linkOf.ts'
 import type { Session } from './session.ts'
 
 type Props = { session: Session; props: PropsOf<'Button'>; press: (() => void) | undefined; children: ReactNode }

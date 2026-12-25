@@ -1,2 +1,2 @@
 export { HomePage } from './HomePage'
-export type { HomeView } from './types'
+export type { AgendaEntry, HomeView } from './types'

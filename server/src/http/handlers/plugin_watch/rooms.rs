@@ -11,6 +11,8 @@ use tokio::sync::{broadcast, mpsc};
 
 use crate::services::component_runtime::{ComponentRuntime, Decided, Flight, Place};
 
+const ASK_EVERY_SWEEPS: u32 = 2;
+
 pub(super) type Notices = broadcast::Receiver<Option<Arc<RoomNotice>>>;
 pub(super) type Verdicts = mpsc::UnboundedReceiver<Decided>;
 
@@ -26,6 +28,7 @@ struct Held {
 pub(super) struct Rooms {
     pub(super) stream: String,
     held: Vec<Held>,
+    sweeps: u32,
     verdicts: mpsc::UnboundedSender<Decided>,
 }
 
@@ -118,6 +121,19 @@ impl Line<'_> {
         self.send(LiveMessage::Rights { room, write }).await
     }
 
+    async fn keeps_alone(&self, held: &Held) -> bool {
+        let Ok(roster) = self.rooms.roster(&held.room).await else {
+            return false;
+        };
+        let is_alone = roster.iter().all(|other| other.member == held.member);
+        is_alone && self.rooms.seen(&held.member).await.unwrap_or_default()
+    }
+
+    async fn ask(&self, room: &Room) -> bool {
+        let room = reference(room);
+        self.send(LiveMessage::Ask { room }).await
+    }
+
     async fn dismiss(&self, mut held: Held, reason: LiveClosed) -> bool {
         if reason == LiveClosed::Updated && !self.newer(&mut held).await {
             return false;
@@ -140,6 +156,7 @@ impl Rooms {
         Self {
             stream,
             held: Vec::new(),
+            sweeps: 0,
             verdicts,
         }
     }
@@ -280,19 +297,22 @@ impl Rooms {
         line.dismiss(held, reason).await
     }
 
-    pub(super) async fn sweep(&self, line: &Line<'_>) {
-        if !self.held.is_empty() {
-            self.touch(line).await;
-        }
+    pub(super) async fn sweep(&mut self, line: &Line<'_>) -> bool {
+        self.sweeps = self.sweeps.wrapping_add(1);
+        self.held.is_empty() || self.keep(line).await
     }
 
-    async fn touch(&self, line: &Line<'_>) {
-        if let Err(error) = line.rooms.touch(&self.stream).await {
-            tracing::warn!(%error, "members could not be kept");
+    async fn keep(&self, line: &Line<'_>) -> bool {
+        let is_asking = self.sweeps.is_multiple_of(ASK_EVERY_SWEEPS);
+        for held in &self.held {
+            if !line.keeps_alone(held).await && is_asking && !line.ask(&held.room).await {
+                return false;
+            }
         }
         if let Err(error) = line.rooms.expire().await {
             tracing::warn!(%error, "members of a lost connection could not be dropped");
         }
+        true
     }
 
     pub(super) async fn end(&self, cloud: &Cloud) {

@@ -242,6 +242,9 @@ impl Engine {
             .current_lease()
             .await
             .map_err(|error| error.to_string())?;
+        if lease.serving.left_out.contains(&next.plugin) {
+            return Err("this app needs an update".to_owned());
+        }
         let active = lease.serving.digests.get(&next.plugin);
         if active.is_some_and(|active| active == &next.part.digest) {
             Ok(lease)

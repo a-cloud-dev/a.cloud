@@ -108,7 +108,7 @@ async fn a_short_stall_closes_no_room() {
     tokio::time::sleep(A_SHORT_STALL + WITHDRAWN).await;
 
     assert_eq!(editing.type_in(&member, 0, "on").await["outcome"], "stored");
-    let told = page.first_of(&["closed", "ops"]).await;
+    let told = page.any(&["closed", "ops"]).await;
     assert_eq!(told["t"], "ops", "{told}");
 }
 

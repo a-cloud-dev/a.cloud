@@ -106,14 +106,14 @@ async fn plan(world: &World, digest: &str) -> Value {
 
 async fn assert_settings_apply(world: &World) {
     let settings = format!("/admin/plugins/{NOTES}/component-settings");
-    let written = json!({ "name": "greeting", "value": "good day" });
+    let written = json!({ "values": { "greeting": "good day" } });
     let (status, body) = world.admin_send("PUT", &settings, written.clone()).await;
     assert_eq!(status, 302, "{body}");
     assert_eq!(
         get(world, "notes").await,
         (200, "good day:\"lamp\"".to_owned())
     );
-    let unknown = json!({ "name": "nothing", "value": "x" });
+    let unknown = json!({ "values": { "nothing": "x" } });
     assert_eq!(world.admin_send("PUT", &settings, unknown).await.0, 422);
     let by_member = world
         .app

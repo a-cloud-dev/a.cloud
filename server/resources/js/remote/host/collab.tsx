@@ -1,8 +1,10 @@
+import { router } from '@inertiajs/react'
 import type { PropsOf } from '@a-cloud/ui/contract'
 import { isRefused, liveRooms } from '@/http/liveRooms'
 import { useCreated } from '@/ui/hooks/useCreated'
 import { CollabText, type CollabTextProps } from '@/ui/RichText/collab/CollabText'
 import type { CollabJoin } from '@/ui/RichText/collab/room'
+import { renewOnce } from './renewal.ts'
 import type { Session } from './session.ts'
 
 export type SharedTextProps = Omit<CollabTextProps, 'place' | 'join' | 'attach' | 'newName' | 'onSave' | 'value'> & {
@@ -16,7 +18,11 @@ export default function SharedText({ session, id, node, events, ...props }: Shar
   const room = node.session
   const join = useCreated<CollabJoin>(() => (listener) => {
     const digest = `${session.plugin.digest}.${session.plugin.assets ?? ''}`
-    const joined = liveRooms.join({ plugin: session.plugin.id, digest, kind: room?.kind ?? '', id: room?.id ?? '' }, listener)
+    const hear: typeof listener = (message) => {
+      listener(message)
+      if (message.t === 'closed' && message.reason === 'updated') renewOnce(`${session.plugin.id} ${digest}`, () => router.reload({ preserveErrors: true }))
+    }
+    const joined = liveRooms.join({ plugin: session.plugin.id, digest, kind: room?.kind ?? '', id: room?.id ?? '' }, hear)
     const snapshot = (version: number, data: string) =>
       joined.snapshot(version, data).then(
         () => true,

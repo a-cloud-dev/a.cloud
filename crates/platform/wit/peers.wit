@@ -1,0 +1,7 @@
+package acloud:platform@1.0.0;
+
+interface peers {
+    use types.{error};
+
+    is-installed: func(plugin: string) -> result<bool, error>;
+}

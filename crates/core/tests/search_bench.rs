@@ -6,7 +6,7 @@ mod common;
 use std::io::Write;
 use std::time::Instant;
 
-use acloud_core::search::{Mode, Request};
+use acloud_core::search::{Mode, Patience, Request};
 use acloud_core::secret::unix_now;
 use common::{World, world};
 use sqlx::PgPool;
@@ -108,6 +108,7 @@ fn request(user: i64, query: &str, mode: Mode) -> Request {
         user,
         query: query.to_owned(),
         mode,
+        patience: Patience::Usual,
         kinds: Vec::new(),
         limit: 20,
         offset: 0,

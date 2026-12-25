@@ -35,7 +35,7 @@ async function enter(text: string) {
     line.dispatchEvent(new Event('input', { bubbles: true }))
   })
   await act(async () => {
-    line.form?.requestSubmit()
+    line.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true, cancelable: true }))
   })
   return line
 }

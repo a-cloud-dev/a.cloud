@@ -11,6 +11,7 @@ import { NameField } from '../../NameField'
 import { useCreated } from '../../hooks/useCreated'
 import { useFocusWhenShown } from '../../hooks/useFocusWhenShown'
 import { useWhenChanged } from '../../hooks/useWhenChanged'
+import { useWritten } from '../../hooks/useWritten'
 import { setLink } from '../commands/marks'
 import type { TextEngine } from '../engine/TextEngine'
 import { createCompactEngine } from '../engine/compact'
@@ -69,8 +70,17 @@ function Reading({ value, labels, lang, onEdit, readOnly, drawn }: { value: DocN
   )
 }
 
+function useWriting(value: DocNode | null, options: Omit<Parameters<typeof createCompactEngine>[1], 'onChange'>): TextEngine {
+  const [isWritten, setWritten] = useState(false)
+  useWritten(isWritten)
+  return useCreated(() => {
+    const engine: TextEngine = createCompactEngine(value, { ...options, onChange: () => setWritten(value !== null || !isBlank(engine.model().doc)) })
+    return engine
+  })
+}
+
 function Editing({ value, labels, lang, source, onDone, onSave, drawn }: { value: DocNode | null; labels: RichLabels; lang: string; source?: Source; onDone: () => void; onSave: Props['onSave']; drawn: Drawn }) {
-  const engine = useCreated(() => createCompactEngine(value, { readOnly: false, label: labels.field, lang, onChange: () => undefined, ...drawnBy(drawn) }))
+  const engine = useWriting(value, { readOnly: false, label: labels.field, lang, ...drawnBy(drawn) })
   useFocusWhenShown(engine)
   const [busy, setBusy] = useState(false)
   const [linking, setLinking] = useState(false)

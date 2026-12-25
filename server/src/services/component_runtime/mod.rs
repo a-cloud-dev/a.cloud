@@ -6,6 +6,7 @@ use acloud_platform::{Border, Outward};
 use laravel::{Application, foundation::ApplicationBuilder};
 use tokio::sync::{Mutex, RwLock, watch};
 
+mod agenda;
 mod audit;
 mod authority;
 mod engine;
@@ -16,6 +17,7 @@ mod headers;
 mod held_rooms;
 mod install;
 mod installations;
+mod members;
 mod page;
 mod page_files;
 mod page_wire;
@@ -29,6 +31,7 @@ mod work;
 pub(crate) use held_rooms::{Decided, Place};
 
 pub(crate) use acloud_core::plugins::PROVIDER_OFF;
+pub(crate) use agenda::AgendaItem;
 use engine::Engine;
 pub(crate) use failure::RuntimeFailure;
 pub(crate) use flight::Flight;

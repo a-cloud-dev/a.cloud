@@ -6,6 +6,7 @@ import { ConfirmDialog } from '@/ui/ConfirmDialog'
 import { Dock } from '@/ui/Dock'
 import { useArrivals, useAskBeforeUnload } from '@/ui/hooks/useLeaveGuard'
 import { useRepeating, useWhen } from '@/ui/hooks/useWhen'
+import { WrittenHere } from '@/ui/hooks/useWritten'
 import { PLUGIN_ICON_GLYPHS } from '@/ui/pluginIcons'
 import { RunningPill } from '@/ui/RunningPill'
 import { later } from '@/ui/timers'
@@ -13,6 +14,7 @@ import { Away } from './dock.tsx'
 import { answered, asked, drop, forget, heard, heldNow, keptWindow, subscribeKept, unsavedIn, windowIds, type Held, type KeptWindow } from './kept.ts'
 import { LeaveGuard } from './leaving.tsx'
 import { RemoteNode } from './RemoteNode.tsx'
+import { wordsOf } from './words.ts'
 
 const CHECK_MS = 30_000
 const CLOSING_MS = 500
@@ -68,9 +70,11 @@ function HeldWindows({ held }: { held: Held }) {
   if (!isHere && !kept) return null
   return (
     <Away value={!isHere}>
-      {windowIds(tree).map((id) => (
-        <RemoteNode key={id} session={session} id={id} />
-      ))}
+      <WrittenHere value={wordsOf(session, 'window')}>
+        {windowIds(tree).map((id) => (
+          <RemoteNode key={id} session={session} id={id} />
+        ))}
+      </WrittenHere>
       {!isHere && kept ? <Pill held={held} kept={kept} /> : null}
     </Away>
   )

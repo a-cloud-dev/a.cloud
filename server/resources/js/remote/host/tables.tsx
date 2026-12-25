@@ -5,12 +5,13 @@ import { DataTable, type DataColumn } from '@/ui/DataTable'
 import { Empty } from '@/ui/Empty'
 import { IconButton } from '@/ui/Button'
 import { Menu } from '@/ui/Menu'
+import { focusCellInColumn } from '@/ui/hooks/focusCell'
 import { QuickEntry } from '@/ui/QuickEntry'
 import { Row, Stack } from '@/ui/Stack'
 import { Text } from '@/ui/Text'
 import { EllipsisVerticalIcon } from 'lucide-react'
 import { ActionButton, rowActions } from './actions.tsx'
-import { useDraft } from './draft.ts'
+import { useDraft, useSent } from './draft.ts'
 import { MarkView, Marks } from './marks.tsx'
 import type { Session } from './session.ts'
 
@@ -28,11 +29,20 @@ const words = (cell: Cell | undefined): string => {
   return cell.kind === 'avatar' ? (cell.name ?? cell.label ?? '') : cell.label
 }
 
-type Typed = { label: string; end: boolean; commit?: (text: string) => void }
+type Typed = { label: string; end: boolean; commit?: (text: string) => number }
+
+function TypedCell({ session, text, label, end, commit }: Typed & { session: Session; text: string; commit: (text: string) => number }) {
+  const [value, change] = useSent(session, text, commit, 'committed')
+  return (
+    <span className="-mx-2.25 block">
+      <CommitInput label={label} value={value} onCommit={change} onEnter={focusCellInColumn} align={end ? 'right' : 'left'} className="text-sm pointer-coarse:text-base [&_input]:text-ellipsis" />
+    </span>
+  )
+}
 
 function CellView({ session, cell, links, typed }: { session: Session; cell: Cell | undefined; links: boolean; typed: Typed }) {
   if (cell === undefined || typeof cell === 'string') return cell ?? null
-  if ('edit' in cell) return typed.commit ? <span className="-mx-2.25 block"><CommitInput label={typed.label} value={cell.text} onCommit={typed.commit} align={typed.end ? 'right' : 'left'} className="text-sm pointer-coarse:text-base [&_input]:text-ellipsis" /></span> : cell.text
+  if ('edit' in cell) return typed.commit ? <TypedCell session={session} text={cell.text} {...typed} commit={typed.commit} /> : cell.text
   if ('below' in cell)
     return (
       <Stack gap={0}>
@@ -79,7 +89,7 @@ function columnsFor({ session, id, props, events }: Props): DataColumn<Line>[] {
           typed={{
             label: `${column.title}, ${words(line.cells[0])}`,
             end: column.align === 'end',
-            commit: events.includes('edit') ? (text) => void session.emit(id, 'edit', { row: line.id, column: column.key, text }) : undefined,
+            commit: events.includes('edit') ? (text) => session.emit(id, 'edit', { row: line.id, column: column.key, text }) : undefined,
           }}
         />
       ),

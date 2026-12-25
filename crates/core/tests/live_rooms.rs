@@ -220,9 +220,11 @@ async fn a_member_nobody_keeps_is_dropped_and_the_others_hear_of_it(db: PgPool) 
     .await?;
     rooms.join(&at, "lost", person, "digest").await?;
     let kept = rooms.join(&at, "tab", person, "digest").await?;
-    sqlx::query("UPDATE plugin_live_members SET seen_at = seen_at - 60 WHERE stream = 'lost'")
+    sqlx::query("UPDATE plugin_live_members SET seen_at = seen_at - 60")
         .execute(&db)
         .await?;
+    assert!(rooms.seen(&kept).await?);
+    assert!(!rooms.seen("nobody").await?);
     let mut notices = rooms.follow().await?;
 
     rooms.expire().await?;

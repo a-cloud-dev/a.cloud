@@ -1,4 +1,4 @@
-import { expect, test } from '@playwright/test'
+import { expect, test } from './fixtures'
 import { row, seedWorkspace, signIn } from './helpers'
 
 test.beforeEach(async ({ page }) => {
@@ -45,4 +45,19 @@ test('menus close with escape and return focus to the trigger', async ({ page })
   await page.keyboard.press('Escape')
   await expect(page.getByRole('menuitem', { name: 'New folder' })).toHaveCount(0)
   await expect(create).toBeFocused()
+})
+
+test('letters typed right after the first Ctrl+K are in the search, also on a slow line', async ({ page }) => {
+  await page.route('**/assets/Palette-*.js', async (route) => {
+    await new Promise((resolve) => setTimeout(resolve, 1000))
+    await route.continue()
+  })
+  await page.goto('/home')
+  await expect(page.getByRole('button', { name: /Account of/ })).toBeVisible()
+  await page.waitForTimeout(5000)
+
+  await page.keyboard.press('Control+k')
+  await page.keyboard.type('pier', { delay: 60 })
+
+  await expect(page.getByRole('dialog').getByRole('combobox')).toHaveValue('pier')
 })

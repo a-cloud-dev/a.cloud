@@ -4,6 +4,8 @@ import { usePage } from '@inertiajs/react'
 import { useLeaveGuard } from '@/ui/hooks/useLeaveGuard'
 import { useUnsavedPage } from '@/ui/hooks/useUnsavedPage'
 import type { Session } from './session.ts'
+import { keptWindow } from './kept.ts'
+import { holdsPageWords, holdsWords, useHoldsWords } from './words.ts'
 
 type Props = { asks: (url: URL) => boolean; name?: string; onDiscard: () => void }
 
@@ -22,7 +24,16 @@ export function LeaveGuard({ asks, name, onDiscard }: Props) {
   return <Question name={name} onLeave={discard} onStay={stay} />
 }
 
-export function PageGuard({ session, unsaved }: { session: Session; unsaved: boolean }) {
-  const { asked, stay, leave } = useUnsavedPage(usePage().url, () => unsaved || session.typing())
+type Page = { session: Session; unsaved: boolean | undefined }
+
+export function PageGuard({ session, unsaved }: Page) {
+  const isWritten = useHoldsWords(session)
+  return isWritten || unsaved !== undefined ? <AskingGuard session={session} unsaved={unsaved} /> : null
+}
+
+const losesWords = (session: Session): boolean => holdsPageWords(session) || (holdsWords(session) && !keptWindow(session.state().tree))
+
+function AskingGuard({ session, unsaved }: Page) {
+  const { asked, stay, leave } = useUnsavedPage(usePage().url, () => losesWords(session) || (unsaved !== undefined && (unsaved || session.typing())))
   return asked ? <Question name={session.plugin.name} onLeave={leave} onStay={stay} /> : null
 }

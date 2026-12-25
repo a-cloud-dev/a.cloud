@@ -8,6 +8,16 @@ export const RETRY_MS = 1500
 
 export const pause = (ms: number) => new Promise<void>((resolve) => void later(resolve, ms))
 
+export async function sendAtOnce(room: CollabRoom, version: number, update: Uint8Array, name: string): Promise<number | null> {
+  let after = version
+  for (const [at, piece] of inPieces(update, name).entries()) {
+    const answer = await room.send(after, [piece], `${name}.${at}`)
+    if (answer.outcome !== 'stored') return null
+    after = answer.version
+  }
+  return after
+}
+
 type Batch = { name: string; op: string }
 
 export type OutboxHost = {

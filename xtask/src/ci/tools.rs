@@ -8,8 +8,8 @@ const PNPM: &str = "10.6.3";
 const NODE_MAJOR: u32 = 24;
 const PYTHON: (u32, u32) = (3, 11);
 const WASM_TARGET: &str = "wasm32-unknown-unknown";
-const CHROMIUM_PROBE: &str =
-    "const{chromium}=require('@playwright/test');console.log(chromium.executablePath())";
+const BROWSER_PROBE: &str =
+    "console.log(require('@playwright/test')[process.argv[1]].executablePath())";
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Tool {
@@ -19,6 +19,7 @@ pub enum Tool {
     CargoDeny,
     WasmTarget,
     Chromium,
+    Firefox,
     Database,
     Docker,
 }
@@ -44,6 +45,7 @@ pub fn install_hint(tool: Tool, state: &Path) -> String {
         ),
         Tool::WasmTarget => format!("rustup target add {WASM_TARGET}"),
         Tool::Chromium => "pnpm --dir server exec playwright install chromium".to_owned(),
+        Tool::Firefox => "pnpm --dir server exec playwright install firefox".to_owned(),
         Tool::Docker => {
             "start a Docker engine and point DOCKER_HOST at it, see docs/ci.md".to_owned()
         }
@@ -67,6 +69,17 @@ fn database_reachable(url: &str) -> bool {
     })
 }
 
+fn has_browser(env: &Env, override_variable: &str, name: &str) -> bool {
+    env.get(override_variable)
+        .or_else(|| {
+            let mut command = env.command("node");
+            command.current_dir(env.root.join("server"));
+            let output = command.args(["-e", BROWSER_PROBE, name]).output().ok()?;
+            Some(String::from_utf8_lossy(&output.stdout).trim().to_owned())
+        })
+        .is_some_and(|path| Path::new(&path).is_file())
+}
+
 fn present(env: &Env, tool: Tool) -> bool {
     let line = |program: &str, args: &[&str]| env.output_line(program, args);
     match tool {
@@ -85,15 +98,8 @@ fn present(env: &Env, tool: Tool) -> bool {
                 .join(WASM_TARGET)
                 .is_dir()
         }),
-        Tool::Chromium => env
-            .get("E2E_CHROMIUM")
-            .or_else(|| {
-                let mut command = env.command("node");
-                command.current_dir(env.root.join("server"));
-                let output = command.args(["-e", CHROMIUM_PROBE]).output().ok()?;
-                Some(String::from_utf8_lossy(&output.stdout).trim().to_owned())
-            })
-            .is_some_and(|path| Path::new(&path).is_file()),
+        Tool::Chromium => has_browser(env, "E2E_CHROMIUM", "chromium"),
+        Tool::Firefox => has_browser(env, "E2E_FIREFOX", "firefox"),
         Tool::Docker => line("docker", &["version", "--format", "{{.Server.Version}}"]).is_some(),
         Tool::Database => env
             .get("DATABASE_URL")

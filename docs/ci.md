@@ -41,6 +41,20 @@ Without `--changed` everything runs. With it, `.github/scripts/ci-paths.py` choo
 
 Everything also runs when the base is not a commit, the classifier differs from the one at the base, or its answer is incomplete. The classifier's own test (`python3 .github/scripts/test-ci-paths.py`) is part of every run.
 
+## Browser suite
+
+The step `browser suite` runs `server/resources/e2e` in Chromium and Firefox against the server built by `browser server`. Every Playwright worker starts a server of its own with a new database `browser_suite_<port>` beside the one in `DATABASE_URL`, signs in once and reuses that session; both are removed at the end. A spec that needs a server without the traces of others names it with `test.use({ world: '…' })`. Server logs are in `server/test-results/servers`.
+
+```sh
+cargo build -p acloud -p acloud-render -p acloud-extract
+pnpm --dir server e2e
+pnpm --dir server exec playwright test files --project=firefox
+```
+
+`pnpm e2e` builds the frontend and the gallery pages first; the last line uses what is built.
+
+`plugin-page.spec.ts` runs only with `ACLOUD_PAGE_PACKAGE` (built by `server/tests/fixtures/page-probe/build.sh`), `plugin-together.spec.ts` only with two servers and a registry; both are skipped otherwise. On macOS set `ACLOUD_ALLOW_UNCONFINED=1` when you start the suite by hand.
+
 ## Tools
 
 | Tool | Version | Install |
@@ -50,8 +64,9 @@ Everything also runs when the base is not a commit, the classifier differs from 
 | cargo-deny | 0.22.3 | `cargo install --locked --version 0.22.3 --root <state>/tools cargo-deny` |
 | Node, pnpm | 24 or newer, 10.6.3 | `brew install node`, `npm install --global pnpm@10.6.3` |
 | Python | 3.11 or newer | `brew install python` |
-| Chromium | the one of the locked Playwright | `pnpm --dir server exec playwright install chromium` |
+| Chromium, Firefox | the ones of the locked Playwright | `pnpm --dir server exec playwright install chromium firefox` |
 | PostgreSQL | 17 | `brew install postgresql@17` |
+| pgvector | 0.8 or newer | `brew install pgvector` |
 
 `<state>` is `.claude/worktrees/.local-ci` in the main checkout, shared by all git worktrees; `ACLOUD_CI_HOME` overrides it. `<state>/tools/bin` is searched first.
 
@@ -85,7 +100,7 @@ DOCKER_HOST="unix://$HOME/.colima/acloud-ci/docker.sock" cargo xtask ci --linux
 - The Docker client runs with an empty configuration written to `target/ci/docker-config`: no registry login or credential helper of yours is read. All images are public. (A credential helper of a stopped Docker Desktop otherwise makes every pull hang.)
 - The server tests are one program, `server/tests/suite.rs`, because every program links the whole server again: 78 programs took 33 GB. A new test file is added there with `mod <name>;`. Only tests that change the state of the whole process or measure it stand alone in `server/Cargo.toml`. The check `test-programs` reports a file that no program contains.
 - On aarch64 the image links with `lld`, as Rust does by default on x86_64. The GNU linker needs about 3 GB per test binary and was killed inside the 6 GB limit.
-- `deploy/Dockerfile.ci` is the image `acloud-ci:local`, built on every run from the Docker cache. PostgreSQL 17 runs beside it on the private network `acloud-ci-net` and demands a password (`scram-sha-256`), made new for each run and handed over through the environment only. Test databases run with `fsync` and `jit` off: their content is thrown away, and the production image has `jit` off too. A test that opens another database takes the credentials from `DATABASE_URL`.
+- `deploy/Dockerfile.ci` is the image `acloud-ci:local`, built on every run from the Docker cache. The database is `acloud-ci-db:local`, built from `deploy/Dockerfile.db`, the published image with pgvector. It runs beside it on the private network `acloud-ci-net` and demands a password (`scram-sha-256`), made new for each run and handed over through the environment only. Test databases run with `fsync` and `jit` off: their content is thrown away, and the production image has `jit` off too. A test that opens another database takes the credentials from `DATABASE_URL`.
 - The source is a `git archive` of the commit, sent to the container on standard input. With a dirty tree it is a snapshot of tracked and untracked files without ignored ones; `container_source` in the report names it, and `dirty` is true.
 - The source, build output and Cargo registry are in volumes named `acloud-ci-*` and are reused: only changed files get a new time stamp, so Cargo rebuilds only what changed. Removing the volumes only costs a rebuild. Two runs cannot use them at once.
 - The container runs as an ordinary user with 6 CPUs, 6 GB, no capabilities, no host path, no Docker socket and no published port. The run removes its own containers and database volume and nothing else.
@@ -101,15 +116,19 @@ cargo xtask ci-linux sh -c 'cargo test -p acloud --test suite files::'
 The sandboxed children (extractor, renderer) refuse to run without Landlock. `cargo xtask ci` asks the kernel for its Landlock ABI at run time:
 
 - **Present** (a usual Linux host): no switch is set, the confinement tests run, confinement counts as covered.
-- **Missing** (macOS, Docker Desktop): the server test steps (`test`, `component test`) get `ACLOUD_ALLOW_UNCONFINED=1`, the confinement tests are skipped by name, and `landlock confinement` is NOT COVERED. A green run then says nothing about confinement. An inherited `ACLOUD_ALLOW_UNCONFINED` is always removed. The product default is unchanged.
+- **Missing** (macOS, Docker Desktop): the server test steps (`test`, `component test`) get `ACLOUD_ALLOW_UNCONFINED=1`, and `landlock confinement` is NOT COVERED. In Linux the confinement tests then fail, because a proof that did not run must not look green; use the Colima VM above. On macOS they do not exist, so a green native run says nothing about confinement. An inherited `ACLOUD_ALLOW_UNCONFINED` is always removed. The product default is unchanged.
 
 The report field `landlock` is that of the host; the `linux: landlock confinement` entry is that of the container.
+
+## What a check needs
+
+A test that needs something the machine lacks may say NOT RUN by hand. With `CI` set, as `cargo xtask ci` and the container do, it fails: the tests of search by meaning without pgvector, the confinement tests without Landlock.
 
 ## Not covered
 
 | Check | Where | Reason |
 | --- | --- | --- |
-| Landlock confinement | native macOS, Docker Desktop | no Landlock in either kernel; covered by `--linux` on a kernel with Landlock |
+| Landlock confinement | native macOS | no Landlock; covered by `--linux` on a kernel with Landlock, and red on one without |
 | Large stall test | native macOS, Docker Desktop | it exhausts the network buffers. Never run it there, also not with `--ignored` |
 | Code behind `cfg(target_os = "linux")` | native macOS | neither linted nor tested; covered with `--linux` |
 

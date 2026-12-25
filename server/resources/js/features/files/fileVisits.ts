@@ -3,9 +3,11 @@ import type { Errors } from '@inertiajs/core'
 import type { FileEntry } from '@/types/api'
 import { tNow, tNowPlural } from '@/i18n'
 import { notify, notifyError } from '@/ui/hooks/snackbar'
+import { isPastFirstPage } from './loadedPages'
 import { idSet, patchEntries, type EntryUpdate } from './propsPatch'
 
-const RELOAD = ['folder', 'crumbs', 'entries', 'me']
+const AROUND = ['folder', 'crumbs', 'me']
+const RELOAD = [...AROUND, 'entries']
 
 type Verb = 'post' | 'put' | 'delete'
 
@@ -16,6 +18,7 @@ type Step = {
   update?: EntryUpdate
   ids: ReadonlySet<number>
   quiet?: boolean
+  bringsBack?: boolean
 }
 
 function firstError(errors: Errors): string {
@@ -25,6 +28,7 @@ function firstError(errors: Errors): string {
 
 function visitStep(step: Step, onSuccess: () => void, onFailure: (problem: string) => void): void {
   const { ids, update } = step
+  const keepsRows = isPastFirstPage() && update !== undefined && !step.bringsBack
   const fail = (problem: string) => {
     if (!step.quiet) notifyError(problem)
     onFailure(problem)
@@ -35,8 +39,8 @@ function visitStep(step: Step, onSuccess: () => void, onFailure: (problem: strin
     async: true,
     preserveScroll: true,
     preserveState: true,
-    only: RELOAD,
-    reset: ['entries'],
+    only: keepsRows ? AROUND : RELOAD,
+    reset: keepsRows ? [] : ['entries'],
     optimistic: update ? (props) => patchEntries(props, ids, update) : undefined,
     onSuccess,
     onError: (errors) => fail(firstError(errors)),
@@ -69,7 +73,7 @@ export function starEntries(entries: readonly FileEntry[], isStarred: boolean): 
 
 export function restoreEntries(entries: readonly FileEntry[]): void {
   const ids = idSet(entries)
-  const steps = entries.map((entry): Step => ({ method: 'post', url: `/files/${entry.id}/restore`, update: () => null, ids }))
+  const steps = entries.map((entry): Step => ({ method: 'post', url: `/files/${entry.id}/restore`, update: () => null, ids, bringsBack: true }))
   runChain(steps, () => notify(tNowPlural('toast.restored', entries.length)))
 }
 
@@ -102,7 +106,7 @@ export function renameEntry(entry: FileEntry, parentId: number, name: string, { 
     method: 'post',
     url: `/files/${entry.id}/relocate`,
     data: { parentId, name },
-    update: inline ? undefined : (current) => ({ ...current, name }),
+    update: (current) => ({ ...current, name }),
     ids: idSet([entry]),
     quiet: inline,
   }
@@ -121,7 +125,7 @@ export function renameEntry(entry: FileEntry, parentId: number, name: string, { 
 export function moveEntries(entries: readonly FileEntry[], fromParent: number, toParent: number, folderName: string, withUndo = true): void {
   const ids = idSet(entries)
   const steps = entries.map(
-    (entry): Step => ({ method: 'post', url: `/files/${entry.id}/relocate`, data: { parentId: toParent, name: entry.name }, update: () => null, ids }),
+    (entry): Step => ({ method: 'post', url: `/files/${entry.id}/relocate`, data: { parentId: toParent, name: entry.name }, update: () => null, ids, bringsBack: !withUndo }),
   )
   runChain(steps, () => {
     if (!withUndo) return

@@ -1,6 +1,7 @@
 use crate::support;
 use acloud_core::Cloud;
 use acloud_core::users::UserUpdate;
+use laravel::testing::TestResponse;
 use laravel::testing::prelude::*;
 
 #[laravel::test(app = support::app)]
@@ -277,4 +278,65 @@ async fn an_address_signs_its_owner_in_even_if_somebody_is_called_like_it(app: A
         .await
         .assert_redirect_to("/files")
         .assert_authenticated_as(&ben);
+}
+
+fn app_with_the_password_cost_of_production() -> Application {
+    support::app_with_envs([("BCRYPT_ROUNDS", "12")])
+}
+
+async fn sign_in(app: &Application, password: &str) -> TestResponse {
+    let response = app
+        .post("/login")
+        .form([("login", "root"), ("password", password)])
+        .await;
+    response.assert_authenticated();
+    response
+}
+
+async fn assert_signed_in(app: &Application, session: &TestResponse) {
+    app.get("/files")
+        .with_cookies_from(session)
+        .await
+        .assert_ok();
+}
+
+#[laravel::test(app = app_with_the_password_cost_of_production)]
+async fn a_second_sign_in_keeps_the_first_session_of_a_new_account(app: Application) {
+    let laptop = app
+        .post("/setup")
+        .form([("username", "root"), ("password", support::PASSWORD)])
+        .await;
+    laptop.assert_authenticated();
+
+    let phone = sign_in(&app, support::PASSWORD).await;
+
+    assert_signed_in(&app, &laptop).await;
+    assert_signed_in(&app, &phone).await;
+}
+
+#[laravel::test(app = app_with_the_password_cost_of_production)]
+async fn a_second_sign_in_keeps_the_session_that_changed_the_password(app: Application) {
+    let new_password = "another long password";
+    support::member(&app, "root", true).await;
+    let laptop = sign_in(&app, support::PASSWORD).await;
+    let tablet = sign_in(&app, support::PASSWORD).await;
+    let changed = app
+        .put("/account/password")
+        .with_cookies_from(&laptop)
+        .from("/account/security")
+        .form([
+            ("currentPassword", support::PASSWORD),
+            ("newPassword", new_password),
+        ])
+        .await;
+    changed.assert_redirect_back();
+    app.get("/files")
+        .with_cookies_from(&tablet)
+        .await
+        .assert_redirect_to("/login");
+
+    let phone = sign_in(&app, new_password).await;
+
+    assert_signed_in(&app, &changed).await;
+    assert_signed_in(&app, &phone).await;
 }

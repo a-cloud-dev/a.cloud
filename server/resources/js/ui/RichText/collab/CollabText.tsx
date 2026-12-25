@@ -8,7 +8,7 @@ import styles from './CollabText.module.css'
 import { createLiveText, type LiveText } from './live'
 import { People } from './People'
 import type { CollabJoin } from './room'
-import type { CollabState } from './session'
+import type { CollabState } from './state'
 
 export type CollabTextProps = Omit<RichTextProps, 'onChange' | 'onCheck'> & {
   place: string
@@ -23,15 +23,20 @@ function Editing({ live, state, ...props }: CollabTextProps & { live: LiveText; 
   const canWrite = state.canWrite && !props.readOnly
   useWhenChanged(`${state.self} ${canWrite}`, () => editor.presence.writes(canWrite))
   useWhenChanged(state.members, (members) => editor.presence.show(members, state.self))
-  return <SessionText {...props} session={editor.text} shared readOnly={!canWrite} />
+  return <SessionText {...props} session={editor.text} shared autoFocus={props.autoFocus || editor.isBack} readOnly={!canWrite} />
 }
 
 function Shared({ live, ...props }: CollabTextProps & { live: LiveText }) {
   const state = useSyncExternalStore(live.collab.subscribe, live.collab.current)
   if (!state.isReady) return <RichText {...props} readOnly />
   return (
-    <div className={styles.together}>
+    <div data-shared-text className={styles.together}>
       <People members={state.members} self={state.self} />
+      {state.closed && (
+        <p role="status" className="px-2 py-1 text-sm text-destructive">
+          {props.labels[`closed.${state.closed}`]}
+        </p>
+      )}
       <Editing key={state.generation} {...props} live={live} state={state} />
     </div>
   )

@@ -3,10 +3,11 @@ use super::{Capabilities, CapabilityError, CapabilityResult, Invocation};
 const ALLOWS: &str = include_str!("../../sql/plugins/platform_grant.sql");
 const SERVES: &str = include_str!("../../sql/plugins/platform_member.sql");
 
-pub const FREE_INTERFACES: [&str; 3] = [
+pub const FREE_INTERFACES: [&str; 4] = [
     "acloud:platform/log",
     "acloud:platform/types",
     "acloud:platform/transactions",
+    "acloud:platform/peers",
 ];
 
 impl Capabilities {

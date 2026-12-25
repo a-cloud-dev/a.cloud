@@ -14,15 +14,15 @@
     "lint": "eslint . --max-warnings 0",
     "test": "vitest run",
     "mock": "node resources/mock/server.ts",
-    "e2e": "playwright test",
-    "e2e:real": "vite build && E2E_REAL=1 E2E_PORT=4020 playwright test",
+    "build:gallery": "vite build -c vite.gallery.config.ts",
+    "e2e": "vite build && pnpm build:gallery && playwright test",
     "sizes": "node scripts/sizes.ts"
   },
   "engines": {
     "node": ">=24"
   },
   "dependencies": {
-    "@a-cloud/ui": "file:vendor/a-cloud-ui-0.91.0.tgz",
+    "@a-cloud/ui": "file:vendor/a-cloud-ui-0.93.1.tgz",
     "@fontsource-variable/caveat": "^5.3.1",
     "@fontsource-variable/crimson-pro": "^5.3.1",
     "@fontsource-variable/dancing-script": "^5.3.1",

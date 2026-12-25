@@ -6,11 +6,11 @@ use acloud_core::plugins::{
     Activation, ArtifactRef, ComponentError, Cutover, DEFAULT_COMPONENT_SCOPE, Generation, Graph,
     Rollback,
 };
-use acloud_runtime::{Artifact, Digest, Edge, GenerationId, GenerationSpec, PART, PluginId};
+use acloud_runtime::{Edge, GenerationId, GenerationSpec, PART, PluginId, PreparedPlugin};
 use bytes::Bytes;
-use tokio::io::AsyncReadExt;
 use tokio_util::task::{TaskTracker, task_tracker::TaskTrackerToken};
 
+use super::agenda::SHELL_INTERFACE;
 use super::engine::{Engine, HANDLER_INTERFACE, PAGE_INTERFACE, SERVE_INTERFACE};
 use super::failure::RuntimeFailure;
 
@@ -47,6 +47,8 @@ pub(super) struct Serving {
     pub(super) digests: HashMap<String, String>,
     pub(super) works_without: HashMap<String, Vec<String>>,
     pub(super) serve_plugins: HashSet<String>,
+    pub(super) shell_plugins: HashSet<String>,
+    pub(super) left_out: HashSet<String>,
     users: TaskTracker,
 }
 
@@ -209,6 +211,7 @@ impl Engine {
         graph: &Graph,
         unstored: Option<(&ArtifactRef, &Bytes)>,
     ) -> Result<Serving, RuntimeFailure> {
+        let kept = self.serving_already(graph).await?;
         let sequence = self.sequence.fetch_add(1, Ordering::Relaxed);
         let id = GenerationId::numbered(number, sequence);
         let prepared = self
@@ -217,19 +220,17 @@ impl Engine {
                 id: id.clone(),
                 artifacts: self.artifacts(&graph.order, unstored).await?,
                 edges: graph.edges.iter().map(edge).collect(),
-                unbound: graph
-                    .unbound
-                    .iter()
-                    .map(|(plugin, name)| (PluginId::new(plugin.as_str()), name.clone()))
-                    .collect(),
-                optional: graph
-                    .optional
-                    .iter()
-                    .map(|(plugin, name)| (PluginId::new(plugin.as_str()), name.clone()))
-                    .collect(),
+                unbound: imports(&graph.unbound),
+                optional: imports(&graph.optional),
+                kept,
             })
             .await
             .map_err(RuntimeFailure::Prepare)?;
+        let left_out = prepared
+            .iter()
+            .filter(|plugin| plugin.is_left_out)
+            .map(|plugin| plugin.plugin.as_str().to_owned())
+            .collect();
         let exporting = |interface: &str| {
             prepared
                 .iter()
@@ -240,18 +241,9 @@ impl Engine {
         let http_plugins = exporting(HANDLER_INTERFACE);
         let page_plugins = exporting(PAGE_INTERFACE);
         let permanent = exporting(PART);
-        let works_without = prepared
-            .iter()
-            .filter(|plugin| !plugin.works_without.is_empty())
-            .map(|plugin| {
-                let peers = plugin.works_without.iter();
-                (
-                    plugin.plugin.as_str().to_owned(),
-                    peers.map(|peer| peer.as_str().to_owned()).collect(),
-                )
-            })
-            .collect();
+        let works_without = missing_peers(&prepared);
         let serve_plugins = exporting(SERVE_INTERFACE);
+        let shell_plugins = exporting(SHELL_INTERFACE);
         Ok(Serving {
             number,
             id,
@@ -265,58 +257,10 @@ impl Engine {
                 .map(|member| (member.plugin.clone(), member.digest.clone()))
                 .collect(),
             serve_plugins,
+            shell_plugins,
+            left_out,
             users: TaskTracker::new(),
         })
-    }
-
-    async fn artifacts(
-        &self,
-        order: &[ArtifactRef],
-        unstored: Option<(&ArtifactRef, &Bytes)>,
-    ) -> Result<Vec<Artifact>, RuntimeFailure> {
-        let stored: Vec<_> = order
-            .iter()
-            .filter(|member| unstored.is_none_or(|(new, _)| new != *member))
-            .cloned()
-            .collect();
-        let blobs = self.cloud.plugins.component_blobs(&stored).await?;
-        let mut artifacts = Vec::with_capacity(order.len());
-        if let Some((new, bytes)) = unstored {
-            artifacts.push(Artifact {
-                plugin: PluginId::new(new.plugin.as_str()),
-                digest: Digest::new(new.digest.as_str()),
-                bytes: bytes.clone(),
-            });
-        }
-        for blob in blobs {
-            artifacts.push(Artifact {
-                plugin: PluginId::new(blob.artifact.plugin),
-                digest: Digest::new(blob.artifact.digest),
-                bytes: self.read_blob(&blob.blob_hash).await?,
-            });
-        }
-        if artifacts.len() == order.len() {
-            Ok(artifacts)
-        } else {
-            Err(RuntimeFailure::Corrupt)
-        }
-    }
-
-    pub(super) async fn read_blob(&self, hash: &str) -> Result<Bytes, RuntimeFailure> {
-        let limit = acloud_runtime::Limits::default().max_component_bytes as u64;
-        let mut payload = Vec::new();
-        self.cloud
-            .blobs
-            .open_blob(hash)
-            .await?
-            .take(limit + 1)
-            .read_to_end(&mut payload)
-            .await
-            .map_err(acloud_core::Error::from)?;
-        if blake3::hash(&payload).to_hex().as_str() != hash {
-            return Err(RuntimeFailure::Corrupt);
-        }
-        Ok(payload.into())
     }
 
     pub(super) fn install(&self, serving: Serving) {
@@ -384,6 +328,27 @@ impl Engine {
             dropped_audit_records: self.audit.dropped(),
         })
     }
+}
+
+fn imports<'a>(named: impl IntoIterator<Item = &'a (String, String)>) -> Vec<(PluginId, String)> {
+    named
+        .into_iter()
+        .map(|(plugin, name)| (PluginId::new(plugin.as_str()), name.clone()))
+        .collect()
+}
+
+fn missing_peers(prepared: &[PreparedPlugin]) -> HashMap<String, Vec<String>> {
+    prepared
+        .iter()
+        .filter(|plugin| !plugin.works_without.is_empty())
+        .map(|plugin| {
+            let peers = plugin.works_without.iter();
+            (
+                plugin.plugin.as_str().to_owned(),
+                peers.map(|peer| peer.as_str().to_owned()).collect(),
+            )
+        })
+        .collect()
 }
 
 fn edge(bound: &acloud_core::plugins::BoundEdge) -> Edge {

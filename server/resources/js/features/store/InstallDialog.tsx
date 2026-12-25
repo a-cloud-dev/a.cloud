@@ -58,7 +58,7 @@ export function InstallDialog({ id, name, offer, isUpdate, onClose }: Props) {
         </>
       }
     >
-      {refusal ? <RefusedInstall name={name} refusal={refusal} /> : null}
+      {refusal ? <RefusedInstall name={refusal.app === undefined || refusal.app === id ? name : refusal.app} refusal={refusal} /> : null}
       {offer.blocked !== null ? (
         <Callout tone="danger">{t('store.blocked', { reason: offer.blocked })}</Callout>
       ) : (

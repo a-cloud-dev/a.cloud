@@ -12,6 +12,7 @@ export function TestBar() {
     <BarRow
       of="page"
       target={page}
+      start={page.start}
       end={page.end}
       content=""
       more="More"

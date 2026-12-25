@@ -1,4 +1,4 @@
-import { expect, test } from '@playwright/test'
+import { SIGNED_OUT, expect, test } from './fixtures'
 import { row, seedWorkspace, signIn, unique } from './helpers'
 
 test('share dialog: add a person, create a protected link, open it as a guest', async ({ page, browser }) => {
@@ -40,7 +40,7 @@ test('share dialog: add a person, create a protected link, open it as a guest', 
   const url = shares.find((share) => share.grantee.kind === 'link')?.grantee.url
   if (!url) throw new Error('no link share')
 
-  const guest = await browser.newContext({ baseURL: page.url().split('/files')[0], storageState: { cookies: [], origins: [] } })
+  const guest = await browser.newContext({ baseURL: page.url().split('/files')[0], storageState: SIGNED_OUT })
   const guestPage = await guest.newPage()
   await guestPage.goto(url)
   await expect(guestPage.getByRole('heading', { name: 'This link is password protected' }).first()).toBeVisible()

@@ -23,7 +23,7 @@ use crate::http::{Failure, Result};
 use crate::services::component_runtime::{AppInstall, Asked, Code, ComponentRuntime, Outcome};
 use crate::services::store::catalog::{self, App};
 use crate::services::store::connections::{Connected, Wiring, connect};
-use crate::services::store::{events, turned_off, views};
+use crate::services::store::{events, settings, turned_off, views};
 use crate::support::Account;
 
 #[laravel::input]
@@ -77,17 +77,10 @@ pub(crate) async fn show(
     let (secrets, secret_hosts) = keys::listed(&cloud, &record, &found.language).await?;
     let servers = servers::listed(&cloud, &record, &found.language).await?;
     let opens = opens::listed(&cloud, &record).await?;
-    let missed = match runtime.flight().await {
-        Ok(flight) => flight.works_without(&id).await,
-        Err(_) => Vec::new(),
-    };
-    let works_without = missed
-        .iter()
-        .filter_map(|peer| found.apps.iter().find(|app| &app.id == peer))
-        .map(|app| views::card(app, &found.language).name)
-        .collect();
+    let (works_without, needs_update) = fit(&runtime, &found, &id).await;
     let app = AdminAppView {
         works_without,
+        needs_update,
         is_enabled: !card.is_off,
         installed_version: record.version.clone(),
         card,
@@ -98,14 +91,32 @@ pub(crate) async fn show(
         secrets,
         secret_hosts,
         servers,
+        settings: settings::listed(entry, &found.language),
         opens,
         revision: cloud
             .plugins
             .component_revision(DEFAULT_COMPONENT_SCOPE)
             .await?,
     };
-    let installations = installing::shown(&runtime, person.user.id);
+    let installations = installing::shown(&runtime, person.user.id, &found);
     Ok(inertia::render("admin/App", props! { app, installations }))
+}
+
+async fn fit(
+    runtime: &ComponentRuntime,
+    found: &catalog::Catalog,
+    id: &str,
+) -> (Vec<String>, bool) {
+    let Ok(flight) = runtime.flight().await else {
+        return (Vec::new(), false);
+    };
+    let missed = flight.works_without(id).await;
+    let works_without = missed
+        .iter()
+        .filter_map(|peer| found.apps.iter().find(|app| &app.id == peer))
+        .map(|app| views::card(app, &found.language).name)
+        .collect();
+    (works_without, flight.needs_update(id).await)
 }
 
 fn permissions_of(entry: &App, record: &InstalledPlugin) -> Vec<StorePermission> {

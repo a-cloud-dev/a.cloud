@@ -59,6 +59,19 @@ pub struct HomeView {
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize, TS)]
 #[ts(export_to = "api.ts")]
 #[serde(rename_all = "camelCase")]
+pub struct AgendaEntry {
+    pub app: String,
+    pub title: String,
+    pub detail: String,
+    pub href: String,
+    #[ts(type = "number | null")]
+    pub starts_at: Option<i64>,
+    pub is_ongoing: bool,
+}
+
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize, TS)]
+#[ts(export_to = "api.ts")]
+#[serde(rename_all = "camelCase")]
 pub struct StartPageRequest {
     pub page: String,
 }
@@ -66,6 +79,7 @@ pub struct StartPageRequest {
 pub fn export_start_types(config: &Config) -> Result<(), ExportError> {
     WaitingItem::export_all(config)?;
     AdminNote::export_all(config)?;
+    AgendaEntry::export_all(config)?;
     HomeView::export_all(config)?;
     StartPageRequest::export_all(config)?;
     crate::files::SelectedIds::export_all(config)?;

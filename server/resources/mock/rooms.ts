@@ -65,6 +65,14 @@ const send = (stream: string, message: RoomMessage): void => void streams.get(st
 
 const shown = (room: Room) => room.members.map(({ member, state }) => ({ member, person: '1', name: 'Anna', state }))
 
+export function closeRooms(reason: 'revoked' | 'updated'): void {
+  rooms.forEach((room, key) => {
+    const [kind = '', id = ''] = key.split('/')
+    room.members.forEach(({ stream }) => send(stream, { t: 'closed', room: { kind, id }, reason }))
+    rooms.set(key, { ...room, members: [] })
+  })
+}
+
 export function liveRoom(path: string, given: unknown): { status: number; body: object } | null {
   const [, kind = '', id = '', action] = LIVE.exec(path) ?? []
   if (!action) return null

@@ -252,6 +252,7 @@ impl World {
                     .collect(),
                 unbound: Vec::new(),
                 optional: Vec::new(),
+                kept: Vec::new(),
             })
             .await
     }

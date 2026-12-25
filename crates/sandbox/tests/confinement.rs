@@ -1,6 +1,7 @@
 #![cfg(target_os = "linux")]
 #![expect(clippy::expect_used)]
 
+use std::io::Write;
 use std::net::{TcpListener, TcpStream};
 
 use acloud_sandbox::{Confinement, confine};
@@ -28,12 +29,18 @@ fn a_confined_process_cannot_open_any_file_or_connect() {
 
     match status.code() {
         Some(0) => {}
-        Some(UNSUPPORTED_EXIT) if std::env::var_os("CI").is_some() => {
-            panic!("this kernel has no Landlock, and in CI that proof must run")
-        }
-        Some(UNSUPPORTED_EXIT) => eprintln!("skipped: this kernel has no Landlock"),
+        Some(UNSUPPORTED_EXIT) => not_run(),
         other => panic!("the confined child ended with {other:?}"),
     }
+}
+
+fn not_run() {
+    assert!(
+        std::env::var_os("CI").is_none(),
+        "this kernel has no Landlock, and in CI that proof must run"
+    );
+    writeln!(std::io::stderr(), "\nNOT RUN: this kernel has no Landlock")
+        .expect("a place to say so");
 }
 
 fn kernel_release() -> (u32, u32) {
@@ -90,7 +97,7 @@ fn a_scratch_folder_stays_writable_and_nothing_else_does() {
     let _ = std::fs::remove_dir_all(&folder);
     match status.code() {
         Some(0) => {}
-        Some(UNSUPPORTED_EXIT) => eprintln!("skipped: this kernel has no Landlock"),
+        Some(UNSUPPORTED_EXIT) => not_run(),
         other => panic!("the confined child ended with {other:?}"),
     }
 }

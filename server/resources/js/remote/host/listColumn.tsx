@@ -7,6 +7,7 @@ import { ListColumn } from '@/ui/ListColumn'
 import { Section } from '@/ui/Section'
 import { cn } from '@/ui/cn'
 import { sectionButtons } from './planning.tsx'
+import { useInPlace } from './inPlace.ts'
 import type { Session } from './session.ts'
 
 type Column = Extract<TreeNode, { type: 'ListColumn' }>
@@ -32,7 +33,7 @@ export function useWayBack(session: Session, column: Column | undefined, header:
   const phone = useIsPhone()
   const list = phone ? leadingBack(column, header) : undefined
   const go = () => void (list && session.emit(list.id, 'back', null))
-  useBackCloses(list !== undefined, go)
+  useBackCloses(useInPlace(session, list !== undefined), go)
   return list && { label: list.name ? t('plugin.column.back', { name: list.name }) : t('common.back'), go }
 }
 
