@@ -175,6 +175,8 @@ export const deCore: Record<keyof typeof enCore, string> = {
   'about.sourceLink': 'Quellcode dieser Version',
   'about.others': 'Andere Software',
   'about.licences': 'Open-Source-Lizenzen',
+  'about.apps': 'Deine Apps',
+  'about.licencesOf': 'Lizenzen von {name}',
   'user.manage': 'Konto verwalten',
   'user.signOut': 'Abmelden',
   'nav.files': 'Dateinavigation',

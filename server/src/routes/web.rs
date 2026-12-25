@@ -27,6 +27,7 @@ pub fn routes(route: &mut Router) {
         .group(|route| {
             identity::authenticated(route);
             route.post("/logout", sessions::destroy);
+            route.get("/about/licences/{plugin}/{sha256}", about::app_licences);
             login_flow(route);
             browsing(route);
             streams(route);

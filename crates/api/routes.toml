@@ -16,6 +16,7 @@
 "GET /apps/{plugin}/drive/{viewer}/{presentation}/{node}" = { returns = "a Drive file a page of this app shows to this viewer: chosen for the app, readable by the viewer, newest content, Range supported, at a signed address that ends after an hour", access = "session", caller = "addresses the server writes into the files prop" }
 "GET /about" = { page = "About", props = "about: AboutView", access = "public" }
 "GET /about/licences" = { returns = "the texts of all open source software in this version, as plain text", access = "public", caller = "the link on the about page" }
+"GET /about/licences/{plugin}/{sha256}" = { returns = "the licence texts packed with an installed app, as plain text, only for who may open the app", access = "session", caller = "the links the server writes into the props of the about page" }
 "GET /setup" = { page = "auth/Setup", props = "", access = "guest" }
 "GET /login" = { page = "auth/Login", props = "login: LoginOptions", access = "guest" }
 "GET /login/flow/{token}" = { page = "auth/ConnectClient", props = "flow: LoginFlowView", access = "session" }

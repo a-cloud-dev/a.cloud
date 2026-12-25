@@ -173,6 +173,8 @@ export const enCore = {
   'about.sourceLink': 'Source code of this version',
   'about.others': 'Other software',
   'about.licences': 'Open source licences',
+  'about.apps': 'Your apps',
+  'about.licencesOf': 'Licences of {name}',
   'user.manage': 'Manage your account',
   'user.signOut': 'Sign out',
   'nav.files': 'Files navigation',

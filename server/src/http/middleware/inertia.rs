@@ -161,7 +161,7 @@ fn openers_prop(
     })
 }
 
-fn language_of(request: &Request) -> &'static str {
+pub(crate) fn language_of(request: &Request) -> &'static str {
     plugin_page::language(request.header("cookie"), request.header("accept-language"))
 }
 
@@ -176,7 +176,10 @@ fn shows_files(path: &str) -> bool {
     path == "/files" || path.starts_with("/files/") || path == "/account/app-files"
 }
 
-async fn resolved_zone(request: &Request, cloud: &Cloud) -> laravel::Result<ResolvedZone> {
+pub(crate) async fn resolved_zone(
+    request: &Request,
+    cloud: &Cloud,
+) -> laravel::Result<ResolvedZone> {
     if let Some(resolved) = request.extension::<ResolvedZone>() {
         return Ok(resolved.clone());
     }

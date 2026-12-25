@@ -3421,6 +3421,17 @@ route = "/store/apps/{id}"
 control = "Open source licences in the facts of the app"
 
 [[feature]]
+id = "about.app-licences"
+area = "account"
+title = "Everybody who is signed in reads the licences of the software packed with the apps they may open"
+status = "done"
+endpoints = ["GET /about", "GET /about/licences/{plugin}/{sha256}"]
+tests = ["server/tests/component_http/about.rs::a_person_reads_the_licences_of_the_apps_they_may_open", "server/tests/component_http/about.rs::the_licences_of_a_closed_app_are_neither_listed_nor_served", "server/resources/e2e/about.spec.ts::a guest and a signed-in person read about the software and its licences"]
+[feature.ui]
+route = "/about"
+control = "Your apps in the facts about a.cloud"
+
+[[feature]]
 id = "plugins.app-badges"
 area = "plugins"
 title = "An installed app shows a number at its icon in the launcher and the bar, only to who may open it, asked after a page opened and again only for the people it names by a notice or a live change about them"

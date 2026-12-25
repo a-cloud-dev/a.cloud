@@ -3,6 +3,7 @@
 #[path = "../support/components.rs"]
 mod fixtures;
 
+mod about;
 mod admin;
 mod agenda;
 mod badge_news;
