@@ -119,7 +119,17 @@ async fn a_subject_nobody_registered_passes_the_watching_and_nothing_else() {
         .await;
 
     assert!(watches(&env, env.bob, "nothing").await);
-    assert_eq!(lines, ["ok:0", "ok:false", "err:denied:"]);
+    assert_eq!(lines, ["ok:0", "ok:false", "err:not-found:"]);
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn a_disabled_person_does_not_watch_even_what_nobody_registered() {
+    let env = Env::new().await;
+    assert!(watches(&env, env.bob, "nothing").await);
+
+    set_disabled(&env, true).await;
+
+    assert!(!watches(&env, env.bob, "nothing").await);
 }
 
 #[tokio::test(flavor = "multi_thread")]

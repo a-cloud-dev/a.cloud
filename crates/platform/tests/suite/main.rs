@@ -82,6 +82,8 @@ mod secrets;
 #[cfg(test)]
 mod seeing;
 #[cfg(test)]
+mod seeing_ways;
+#[cfg(test)]
 mod server_entries;
 #[cfg(test)]
 mod servers;

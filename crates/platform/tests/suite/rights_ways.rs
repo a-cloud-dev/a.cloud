@@ -73,7 +73,7 @@ async fn my_actions_and_the_explorer_answer_like_the_check() {
 }
 
 #[tokio::test(flavor = "multi_thread")]
-async fn the_explorer_still_allows_a_disabled_person_what_every_way_refuses() {
+async fn the_explorer_refuses_a_disabled_person_like_every_way() {
     let env = Env::new().await;
     let bob = env.bob.to_string();
     env.notes(&[
@@ -87,11 +87,11 @@ async fn the_explorer_still_allows_a_disabled_person_what_every_way_refuses() {
     let theirs = acting(&env, env.bob, "main");
     let check = env.capabilities.check(&theirs, &page("p"), "read").await;
     assert!(check.is_err());
-    assert!(explained(&env, env.bob, "p", "read").await);
+    assert!(!explained(&env, env.bob, "p", "read").await);
 }
 
 #[tokio::test(flavor = "multi_thread")]
-async fn only_the_check_says_yes_to_an_action_nobody_declared() {
+async fn no_way_says_yes_to_an_action_nobody_declared() {
     let env = Env::new().await;
     env.notes(&[&["register", "page", "p"]]).await;
     let by = acting(&env, env.ada, "main");
@@ -103,7 +103,7 @@ async fn only_the_check_says_yes_to_an_action_nobody_declared() {
     let nobody: [String; 0] = [];
     let allowed = ways.allowed(&by, "page", "p", "erase", &nobody).await;
 
-    assert!(checked);
+    assert!(!checked);
     assert!(!mine.iter().any(|action| action == "erase"));
     assert!(listed.is_err() && allowed.is_err());
 }
