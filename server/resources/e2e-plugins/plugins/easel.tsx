@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react'
-import { AppHeader, Button, definePlugin, Dialog, DockWindow, FileBar, NavItem, NavSection, Page, Spacer, Surface, Text, useShared, useSurface, useVisit } from '@a-cloud/ui'
+import { AppHeader, Button, definePlugin, Dialog, DockWindow, FileBar, NavItem, NavSection, Page, Spacer, Surface, Text, TextField, useShared, useSurface, useVisit } from '@a-cloud/ui'
 
 type Props = { surface: string; sink: string; core: string }
 
@@ -111,6 +111,15 @@ function Letter({ quiet }: { quiet: boolean }) {
   )
 }
 
+function Sheet() {
+  return (
+    <Page title="Sheet">
+      <TextField label="Name" value="" onChange={() => undefined} />
+      <Surface name="sheet" label="Sheet" height={400} />
+    </Page>
+  )
+}
+
 const YEARS = [2026, 2027]
 
 function Year({ year }: { year: number }) {
@@ -140,4 +149,4 @@ function Year({ year }: { year: number }) {
   )
 }
 
-definePlugin({ views: { Easel, Whole, Timer, Letter, Year }, windows: Tea })
+definePlugin({ views: { Easel, Whole, Timer, Letter, Sheet, Year }, windows: Tea })

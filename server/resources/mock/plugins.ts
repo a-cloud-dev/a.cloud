@@ -6,7 +6,7 @@ import * as v from 'valibot'
 import { pageManifest, type PageManifest } from '@a-cloud/ui/manifest'
 import { realmDocument } from '../js/remote/realm/document.ts'
 import type { PageResult, Session } from './pages.ts'
-import { closeRooms } from './rooms.ts'
+import { closeRooms, loadAgain } from './rooms.ts'
 import { pluginSurface, SURFACE_ASSETS } from './surfaces.ts'
 import { createPluginData, pluginAction, pluginData, pluginTotal } from './pluginData.ts'
 
@@ -20,6 +20,8 @@ let data = createPluginData()
 let log: string[] = []
 let next: string | null = null
 let edition = 0
+
+const WATCHED: Readonly<Record<string, { url: string; key: string; watches: boolean }>> = { Draft: { url: '/watch/mock', key: 'draft', watches: false }, Year: { url: '/watch/mock', key: 'year', watches: true }, Sheet: { url: '/watch/mock', key: 'sheet', watches: true } }
 let uploads: readonly { name: string; bytes: Buffer }[] = []
 
 export function resetPlugins(): void {
@@ -86,6 +88,7 @@ export function pluginAsset(request: IncomingMessage, response: ServerResponse, 
   if (path === '/__mock/plugins/update') {
     edition += 1
     closeRooms('updated')
+    loadAgain()
     response.writeHead(204).end()
     return true
   }
@@ -130,7 +133,7 @@ export function pluginPage(session: Session, url: URL, only: readonly string[] =
   const manifest = manifestOf(bundle)
   const logo = logoOf(id)
   const installedApps = logo || id === 'easel' ? [{ id, name: manifest.name, logo, apps: [] }] : []
-  return { component: 'plugins/View', props: { plugin: { id, ...manifest, digest, bundle: `/apps/${id}/bundle/${digest}.js`, logo, assets: manifest.surfaces ? SURFACE_ASSETS : null }, watching: page.view === 'Draft' ? { url: '/watch/mock', key: 'draft', watches: false } : null, installedApps, files, ...page } }
+  return { component: 'plugins/View', props: { plugin: { id, ...manifest, digest, bundle: `/apps/${id}/bundle/${digest}.js`, logo, assets: manifest.surfaces ? SURFACE_ASSETS : null }, watching: WATCHED[page.view] ?? null, installedApps, files, ...page } }
 }
 
 export function pluginVisit(session: Session, path: string, body: Record<string, unknown>, attached: string): string | null {

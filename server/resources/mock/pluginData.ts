@@ -67,6 +67,7 @@ export function pluginData(data: PluginData, id: string, route: string, query: U
     return note ? { view: 'Editor', data: { note } } : null
   }
   if (id === 'easel' && route === '/letter') return { view: 'Letter', data: { quiet: query.has('quiet') } }
+  if (id === 'easel' && route === '/sheet') return { view: 'Sheet', data: {} }
   if (id === 'easel' && route.startsWith('/year/')) return { view: 'Year', data: { year: Number(route.slice('/year/'.length)) } }
   if (id === 'easel') return { view: route === '/whole' ? 'Whole' : route === '/timer' ? 'Timer' : 'Easel', data: { surface: route === '/hostile' ? 'hostile' : 'editor', sink: query.get('sink') ?? '', core: query.get('core') ?? '' } }
   if (id === 'trap') return { view: 'Trap', data: {} }

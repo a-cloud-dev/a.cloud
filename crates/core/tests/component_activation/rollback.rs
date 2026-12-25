@@ -3,7 +3,7 @@ use sqlx::PgPool;
 
 use crate::support::{Chain, SCOPE, STORE, TestResult, World, authority_of, chain, spec, world};
 
-async fn roll_back(world: &World, generation: i64) -> Result<Generation, ComponentError> {
+pub async fn roll_back(world: &World, generation: i64) -> Result<Generation, ComponentError> {
     let expected_revision = world.plugins.component_revision(SCOPE).await?;
     world
         .plugins
