@@ -4,16 +4,13 @@ use acloud_core::identity::{AuditFilter, Outcome};
 use axum::body::Body;
 use axum::http::{HeaderValue, header};
 use axum::response::Response;
-use laravel::inertia::{self, Page};
+use laravel::inertia::{self, Page, props};
 use laravel::prelude::*;
-
-use serde_json::{Value, json};
 
 use crate::http::Result;
 use crate::identity::audit::{self, Actor, Object};
 use crate::identity::login::Arrival;
 use crate::support::Account;
-use crate::support::props::lazy_page;
 
 const PAGE: i64 = 100;
 
@@ -106,17 +103,19 @@ pub async fn export(
 }
 
 pub async fn index(Query(search): Query<Search>, cloud: Inject<Cloud>) -> Result<Page> {
+    let filter = filter_of(&search);
+    let (for_page, for_settings) = (Cloud::clone(&cloud), Cloud::clone(&cloud));
     Ok(inertia::render(
         "admin/Audit",
-        lazy_page(
-            &["page", "settings"],
-            audit_data(Cloud::clone(&cloud), filter_of(&search)),
-        ),
+        props! {
+            page => inertia::lazy(async move || events(&for_page, &filter).await),
+            settings => inertia::lazy(async move || settings(&for_settings).await),
+        },
     ))
 }
 
-async fn audit_data(cloud: Cloud, filter: AuditFilter) -> Result<Value> {
-    let rows = cloud.identity.audit.search(&filter, PAGE + 1).await?;
+async fn events(cloud: &Cloud, filter: &AuditFilter) -> laravel::Result<AuditPage> {
+    let rows = cloud.identity.audit.search(filter, PAGE + 1).await?;
     let has_more = rows.len() > usize::try_from(PAGE).unwrap_or(100);
     let events: Vec<AuditEventView> = rows
         .into_iter()
@@ -135,12 +134,14 @@ async fn audit_data(cloud: Cloud, filter: AuditFilter) -> Result<Value> {
             details: row.details.0,
         })
         .collect();
-    let page = AuditPage { events, has_more };
-    let settings = AuditSettings {
-        retention_days: cloud.identity.audit.retention_days().await?,
-    };
 
-    Ok(json!({ "page": page, "settings": settings }))
+    Ok(AuditPage { events, has_more })
+}
+
+async fn settings(cloud: &Cloud) -> laravel::Result<AuditSettings> {
+    Ok(AuditSettings {
+        retention_days: cloud.identity.audit.retention_days().await?,
+    })
 }
 
 pub async fn update_settings(

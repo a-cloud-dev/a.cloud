@@ -1,6 +1,4 @@
-use acloud_api::{
-    AdminUser, DeletedAccountView, GroupView, InvitationView, TeamFolderView, UserFilterView,
-};
+use acloud_api::{AdminUser, DeletedAccountView, InvitationView, UserFilterView};
 use acloud_core::Cloud;
 use acloud_core::users::deletion::Fate;
 use acloud_core::users::{NewUser, UserFilter, UserUpdate};
@@ -14,7 +12,7 @@ use serde_json::{Value, json};
 use crate::http::handlers::admin_users;
 use crate::http::handlers::user_deletions::deleted_view;
 use crate::http::{Failure, Result};
-use crate::support::props::lazy_page;
+use crate::support::props::{every_group, lazy_page, open_teams};
 use crate::support::{Account, retention, views};
 
 const PAGE_SIZE: usize = 100;
@@ -104,32 +102,56 @@ pub struct AccountChanges {
 }
 
 pub async fn index(Query(listing): Query<Listing>, cloud: Inject<Cloud>) -> Result<Page> {
-    Ok(inertia::render(
-        "admin/Users",
-        lazy_page(
-            &[
-                "users",
-                "query",
-                "offset",
-                "hasMore",
-                "deleted",
-                "teams",
-                "groups",
-                "invitations",
-                "filters",
-            ],
-            user_data(Cloud::clone(&cloud), listing),
-        ),
-    ))
+    let query = listing.q.trim().to_owned();
+    let offset = listing.offset;
+    let filters = UserFilterView {
+        role: listing.role.clone(),
+        status: listing.status.clone(),
+        group: filter_of(&listing).group,
+        factor: listing.factor.clone(),
+    };
+    let (for_deleted, for_teams, for_groups, for_invitations) = (
+        Cloud::clone(&cloud),
+        Cloud::clone(&cloud),
+        Cloud::clone(&cloud),
+        Cloud::clone(&cloud),
+    );
+    let props = lazy_page(
+        &["users", "hasMore"],
+        user_data(Cloud::clone(&cloud), listing),
+    )
+    .with("query", query)
+    .with("offset", offset)
+    .with("filters", filters)
+    .with(
+        "deleted",
+        inertia::lazy(async move || deleted_accounts(&for_deleted).await),
+    )
+    .with(
+        "teams",
+        inertia::lazy(async move || open_teams(&for_teams).await),
+    )
+    .with(
+        "groups",
+        inertia::lazy(async move || every_group(&for_groups).await),
+    )
+    .with(
+        "invitations",
+        inertia::lazy(async move || invitations(&for_invitations).await),
+    );
+
+    Ok(inertia::render("admin/Users", props))
 }
 
 async fn user_data(cloud: Cloud, listing: Listing) -> Result<Value> {
-    let query = listing.q.trim().to_owned();
     let offset = i64::from(listing.offset);
-    let filter = filter_of(&listing);
     let fetched = cloud
         .users
-        .filtered(&filter, i64::try_from(PAGE_SIZE + 1).unwrap_or(101), offset)
+        .filtered(
+            &filter_of(&listing),
+            i64::try_from(PAGE_SIZE + 1).unwrap_or(101),
+            offset,
+        )
         .await?;
     let has_more = fetched.len() > PAGE_SIZE;
     let page: Vec<_> = fetched.into_iter().take(PAGE_SIZE).collect();
@@ -138,43 +160,26 @@ async fn user_data(cloud: Cloud, listing: Listing) -> Result<Value> {
         Ok::<_, laravel::Error>(views::admin_user(&user, usage))
     })
     .await?;
-    let offset = listing.offset;
-    let days = retention::deleted_account_days(&cloud).await?;
-    let deleted: Vec<DeletedAccountView> = cloud
-        .users
-        .deleted()
-        .await?
+
+    Ok(json!({ "users": users, "hasMore": has_more }))
+}
+
+async fn deleted_accounts(cloud: &Cloud) -> laravel::Result<Vec<DeletedAccountView>> {
+    let days = retention::deleted_account_days(cloud).await?;
+    let deleted = cloud.users.deleted().await?;
+    Ok(deleted
         .iter()
         .map(|account| deleted_view(account, days))
-        .collect();
-    let teams: Vec<TeamFolderView> = cloud
-        .teams
-        .list()
-        .await?
-        .iter()
-        .filter(|folder| folder.deleted_at.is_none())
-        .map(views::team_folder)
-        .collect();
+        .collect())
+}
 
-    let group_list = cloud.groups.list().await?;
-    let groups: Vec<GroupView> = group_list.iter().map(views::group).collect();
-    let invitations: Vec<InvitationView> = cloud
-        .users
-        .pending_invitations()
-        .await?
+async fn invitations(cloud: &Cloud) -> laravel::Result<Vec<InvitationView>> {
+    let groups = cloud.groups.list().await?;
+    let pending = cloud.users.pending_invitations().await?;
+    Ok(pending
         .iter()
-        .map(|invitation| admin_users::invitation(invitation, &group_list))
-        .collect();
-    let filters = UserFilterView {
-        role: listing.role.clone(),
-        status: listing.status.clone(),
-        group: filter.group,
-        factor: listing.factor.clone(),
-    };
-
-    Ok(
-        json!({ "users": users, "query": query, "offset": offset, "hasMore": has_more, "deleted": deleted, "teams": teams, "groups": groups, "invitations": invitations, "filters": filters }),
-    )
+        .map(|invitation| admin_users::invitation(invitation, &groups))
+        .collect())
 }
 
 pub async fn store(cloud: Inject<Cloud>, Valid(input): Valid<NewAccount>) -> Result<Redirect> {

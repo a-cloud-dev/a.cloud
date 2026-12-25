@@ -2,6 +2,8 @@ use std::future::Future;
 use std::pin::Pin;
 use std::sync::{Arc, Mutex, PoisonError};
 
+use acloud_api::{GroupView, TeamFolderView};
+use acloud_core::Cloud;
 use base64::Engine;
 use base64::engine::general_purpose::URL_SAFE_NO_PAD;
 use laravel::inertia::{self, Props};
@@ -11,6 +13,7 @@ use sha2::{Digest, Sha256};
 use tokio::sync::OnceCell;
 
 use crate::http::Result;
+use crate::support::views;
 
 const STAMP_BYTES: usize = 12;
 
@@ -56,6 +59,25 @@ async fn loaded(data: &Data) -> laravel::Result<Value> {
             std::io::Error::other("the page data failed to load"),
         )),
     }
+}
+
+pub(crate) async fn every_group(cloud: &Cloud) -> laravel::Result<Vec<GroupView>> {
+    Ok(cloud
+        .groups
+        .list()
+        .await?
+        .iter()
+        .map(views::group)
+        .collect())
+}
+
+pub(crate) async fn open_teams(cloud: &Cloud) -> laravel::Result<Vec<TeamFolderView>> {
+    let folders = cloud.teams.list().await?;
+    Ok(folders
+        .iter()
+        .filter(|folder| folder.deleted_at.is_none())
+        .map(views::team_folder)
+        .collect())
 }
 
 pub(crate) fn kept(name: &str, value: impl Serialize) -> laravel::Result<inertia::Prop> {

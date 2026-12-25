@@ -1,6 +1,6 @@
 use acloud_api::{
-    AdminSessionView, AdminUser, GroupView, ImportProblemView, ImportRowView, ImportUsersResult,
-    InvitationView, TeamFolderView, UserDetailView, UserFactorsView,
+    AdminSessionView, AdminUser, ImportProblemView, ImportRowView, ImportUsersResult,
+    InvitationView, UserDetailView, UserFactorsView,
 };
 use acloud_core::Cloud;
 use acloud_core::files::Usage;
@@ -9,13 +9,11 @@ use acloud_core::identity::AuditFilter;
 use acloud_core::users::UserFilter;
 use acloud_core::users::import::{self, Outcome};
 use acloud_core::users::invitations::Invitation;
-use laravel::inertia::{self, Page};
+use laravel::inertia::{self, Page, props};
 use laravel::prelude::*;
 
-use serde_json::{Value, json};
-
 use crate::http::{Failure, Result};
-use crate::support::props::lazy_page;
+use crate::support::props::{every_group, open_teams};
 use crate::support::views;
 
 const EVENTS: i64 = 20;
@@ -120,43 +118,50 @@ async fn events_of(cloud: &Cloud, username: &str) -> Result<Vec<acloud_api::Audi
 
 pub async fn show(Params(id): Params<i64>, cloud: Inject<Cloud>) -> Result<Page> {
     let found = cloud.users.find(id).await?;
+    let (for_detail, for_groups, for_people, for_teams) = (
+        Cloud::clone(&cloud),
+        Cloud::clone(&cloud),
+        Cloud::clone(&cloud),
+        Cloud::clone(&cloud),
+    );
     Ok(inertia::render(
         "admin/User",
-        lazy_page(
-            &["detail", "groups", "users", "teams"],
-            detail_data(Cloud::clone(&cloud), found),
-        ),
+        props! {
+            detail => inertia::lazy(async move || detail(&for_detail, &found).await),
+            groups => inertia::lazy(async move || every_group(&for_groups).await),
+            users => inertia::lazy(async move || others(&for_people, id).await),
+            teams => inertia::lazy(async move || open_teams(&for_teams).await),
+        },
     ))
 }
 
-async fn detail_data(cloud: Cloud, found: acloud_core::users::User) -> Result<Value> {
+async fn detail(
+    cloud: &Cloud,
+    found: &acloud_core::users::User,
+) -> laravel::Result<UserDetailView> {
     let id = found.id;
-    let (usage, user_groups, all_groups, sessions, factors, events, raw_people, raw_teams) = tokio::try_join!(
+    let (usage, groups, sessions, factors, events) = tokio::try_join!(
         async { Ok::<_, crate::http::Failure>(cloud.files.usage(id).await?) },
         async { Ok::<_, crate::http::Failure>(cloud.groups.of_user(id).await?) },
-        async { Ok::<_, crate::http::Failure>(cloud.groups.list().await?) },
-        sessions_of(&cloud, id),
-        factors_of(&cloud, id),
-        events_of(&cloud, &found.username),
-        async {
-            Ok::<_, crate::http::Failure>(
-                cloud
-                    .users
-                    .filtered(&UserFilter::default(), OTHERS, 0)
-                    .await?,
-            )
-        },
-        async { Ok::<_, crate::http::Failure>(cloud.teams.list().await?) },
+        sessions_of(cloud, id),
+        factors_of(cloud, id),
+        events_of(cloud, &found.username),
     )?;
-    let detail = UserDetailView {
-        user: views::admin_user(&found, usage),
-        groups: user_groups.iter().map(views::group).collect(),
+    Ok(UserDetailView {
+        user: views::admin_user(found, usage),
+        groups: groups.iter().map(views::group).collect(),
         sessions,
         factors,
         events,
-    };
-    let every_group: Vec<GroupView> = all_groups.iter().map(views::group).collect();
-    let people: Vec<AdminUser> = raw_people
+    })
+}
+
+async fn others(cloud: &Cloud, id: i64) -> laravel::Result<Vec<AdminUser>> {
+    let people = cloud
+        .users
+        .filtered(&UserFilter::default(), OTHERS, 0)
+        .await?;
+    Ok(people
         .iter()
         .filter(|other| other.id != id)
         .map(|other| {
@@ -170,14 +175,7 @@ async fn detail_data(cloud: Cloud, found: acloud_core::users::User) -> Result<Va
                 },
             )
         })
-        .collect();
-    let teams: Vec<TeamFolderView> = raw_teams
-        .iter()
-        .filter(|folder| folder.deleted_at.is_none())
-        .map(views::team_folder)
-        .collect();
-
-    Ok(json!({ "detail": detail, "groups": every_group, "users": people, "teams": teams }))
+        .collect())
 }
 
 pub async fn set_groups(

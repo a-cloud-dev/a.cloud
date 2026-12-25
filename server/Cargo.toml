@@ -108,6 +108,9 @@ name = "idle"
 name = "m3_extensions_ai"
 
 [[test]]
+name = "partial_visits"
+
+[[test]]
 name = "stall"
 
 [[test]]

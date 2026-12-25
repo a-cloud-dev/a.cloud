@@ -1,6 +1,6 @@
 use acloud_api::{
-    GroupView, IamAccessCheckView, IamResourceOption, IamRuleView, IamWhatCanView, IamWhoCanEntry,
-    Person,
+    IamAccessCheckView, IamCatalogueView, IamResourceOption, IamRuleView, IamWhatCanView,
+    IamWhoCanEntry, Person,
 };
 use acloud_core::Cloud;
 use acloud_core::iam::Principal;
@@ -10,7 +10,7 @@ use laravel::prelude::*;
 use serde_json::{Value, json};
 
 use crate::http::Result;
-use crate::support::props::lazy_page;
+use crate::support::props::{every_group, lazy_page};
 use crate::support::{Account, iam_views as views};
 
 #[laravel::input]
@@ -97,38 +97,47 @@ pub async fn page(
     Authenticated(account): Authenticated<Account>,
     cloud: Inject<Cloud>,
 ) -> Result<Page> {
-    Ok(inertia::render(
-        "admin/Permissions",
-        lazy_page(
-            &["catalogue", "rules", "resources", "people", "groups"],
-            rule_data(Cloud::clone(&cloud), account.user.id),
-        ),
-    ))
+    let actor = account.user.id;
+    let (for_catalogue, for_rules, for_groups) = (
+        Cloud::clone(&cloud),
+        Cloud::clone(&cloud),
+        Cloud::clone(&cloud),
+    );
+    let props = lazy_page(
+        &["resources", "people"],
+        choices(Cloud::clone(&cloud), actor),
+    )
+    .with(
+        "catalogue",
+        inertia::lazy(async move || catalogue(&for_catalogue).await),
+    )
+    .with(
+        "rules",
+        inertia::lazy(async move || rules(&for_rules, actor).await),
+    )
+    .with(
+        "groups",
+        inertia::lazy(async move || every_group(&for_groups).await),
+    );
+
+    Ok(inertia::render("admin/Permissions", props))
 }
 
-async fn rule_data(cloud: Cloud, actor: i64) -> Result<Value> {
-    let catalogue = views::catalogue(&cloud.iam.plugin_kinds().await?);
-    let rules: Vec<IamRuleView> = cloud
-        .iam
-        .list_rules(actor)
-        .await?
-        .iter()
-        .map(views::rule)
-        .collect();
+async fn catalogue(cloud: &Cloud) -> laravel::Result<IamCatalogueView> {
+    Ok(views::catalogue(&cloud.iam.plugin_kinds().await?))
+}
+
+async fn rules(cloud: &Cloud, actor: i64) -> laravel::Result<Vec<IamRuleView>> {
+    let rules = cloud.iam.list_rules(actor).await?;
+    Ok(rules.iter().map(views::rule).collect())
+}
+
+async fn choices(cloud: Cloud, actor: i64) -> Result<Value> {
     let choices = cloud.iam.choices(actor).await?;
     let resources: Vec<IamResourceOption> = choices.resources.iter().map(views::option).collect();
     let people: Vec<Person> = choices.people.iter().map(views::person).collect();
-    let groups: Vec<GroupView> = cloud
-        .groups
-        .list()
-        .await?
-        .iter()
-        .map(crate::support::views::group)
-        .collect();
 
-    Ok(
-        json!({ "catalogue": catalogue, "rules": rules, "resources": resources, "people": people, "groups": groups }),
-    )
+    Ok(json!({ "resources": resources, "people": people }))
 }
 
 pub async fn store(
