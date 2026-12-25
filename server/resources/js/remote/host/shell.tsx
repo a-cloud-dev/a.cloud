@@ -29,6 +29,7 @@ import { InStrip } from '@/ui/navStrip'
 import { sectionButtons } from './planning.tsx'
 import { useCopy } from './useCopy.ts'
 import { ColumnFrame, useWayBack } from './listColumn.tsx'
+import { useInPlace } from './inPlace.ts'
 import { PageActions } from './pageActions.ts'
 import { From } from './header.tsx'
 import { PageSearch } from './pageSearch.tsx'
@@ -39,6 +40,7 @@ type Of<K extends TreeNode['type']> = Extract<TreeNode, { type: K }>
 type Shell<K extends TreeNode['type']> = { session: Session; node: Of<K>; children?: ReactNode }
 
 const OpenedWith = createContext<ReadonlyArray<number | string>>([])
+const PanelInPlace = createContext(true)
 const PANEL = { default: 400, min: 320, max: 720 }
 const SQUARE_SIZE = 16
 const OUT_OF_FLOW: ReadonlySet<TreeNode['type'] | undefined> = new Set(['AppHeader', 'SidePanel', 'ListColumn', 'NavSection', 'NavItem', 'NavAction', 'Dialog', 'Hotkey', 'FilePicker', 'CommandPicker', 'Ribbon', 'FileBar', 'Toast'])
@@ -63,6 +65,7 @@ export function PageFrame({ session, node, parts: all }: { session: Session; nod
   const headed = node.children.map((child) => (typeof child === 'number' ? session.node(child) : undefined)).find((child) => child?.type === 'AppHeader')
   const headNode = headed?.type === 'AppHeader' ? headed : undefined
   const back = useWayBack(session, column, headNode)
+  const panelInPlace = useInPlace(session, panels.length > 0)
   const rest = parts.filter((part) => !FRAMED.includes(part.type)).map((part) => part.element)
   const ribbon = of('Ribbon')
   const fileBar = of('FileBar')
@@ -115,7 +118,7 @@ export function PageFrame({ session, node, parts: all }: { session: Session; nod
             )}
             </div>
           </ColumnFrame>
-          {panels}
+          <PanelInPlace value={panelInPlace}>{panels}</PanelInPlace>
           {fileBar.length > 0 ? fileBar : <PageSearch session={session} node={node} />}
         </div>
         </OpenedWith>
@@ -212,7 +215,7 @@ function ShownPanel({ session, node, pane, close, children }: Shown) {
   const { label } = node.props
   const openedWith = use(OpenedWith)
   const unasked = useUnasked(pane.covering && openedWith.includes(node.id) && node.props.linked !== true && close !== undefined, () => close?.())
-  useBackCloses(pane.covering && !unasked && close !== undefined, () => close?.())
+  useBackCloses(use(PanelInPlace) && pane.covering && !unasked && close !== undefined, () => close?.())
   if (unasked) return null
   return (
     <SidePane pane={pane} storageKey={`plugin-panel:${session.plugin.id}`} label={label} onClose={close}>

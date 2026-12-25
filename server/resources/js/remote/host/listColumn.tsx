@@ -1,13 +1,13 @@
-import { createContext, use, useSyncExternalStore, type ReactNode } from 'react'
+import { createContext, use, type ReactNode } from 'react'
 import type { TreeNode } from '@a-cloud/ui/check'
 import { useT } from '@/i18n'
 import { useBackCloses } from '@/ui/hooks/useBackCloses'
 import { useIsPhone } from '@/ui/hooks/useMediaQuery'
-import { useOpenedInPlace } from '@/ui/hooks/useOpenedInPlace'
 import { ListColumn } from '@/ui/ListColumn'
 import { Section } from '@/ui/Section'
 import { cn } from '@/ui/cn'
 import { sectionButtons } from './planning.tsx'
+import { useInPlace } from './inPlace.ts'
 import type { Session } from './session.ts'
 
 type Column = Extract<TreeNode, { type: 'ListColumn' }>
@@ -33,9 +33,7 @@ export function useWayBack(session: Session, column: Column | undefined, header:
   const phone = useIsPhone()
   const list = phone ? leadingBack(column, header) : undefined
   const go = () => void (list && session.emit(list.id, 'back', null))
-  const tree = useSyncExternalStore(session.subscribe, () => session.state().tree)
-  const inPlace = useOpenedInPlace(list !== undefined, tree, !session.state().standing)
-  useBackCloses(inPlace, go)
+  useBackCloses(useInPlace(session, list !== undefined), go)
   return list && { label: list.name ? t('plugin.column.back', { name: list.name }) : t('common.back'), go }
 }
 
