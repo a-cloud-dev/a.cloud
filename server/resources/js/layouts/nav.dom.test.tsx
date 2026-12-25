@@ -189,3 +189,26 @@ test('the shell has the width of the side bar before the page has drawn, from th
 
   expect(side()?.getAttribute('data-nav')).toBe('strip')
 })
+
+const WAITING = [
+  { outdated: 'easel', at: 1440 },
+  { outdated: 'easel', at: 375 },
+  { preparing: 'easel', at: 1440 },
+  { preparing: 'easel', at: 375 },
+]
+
+test.each(WAITING)('an app that cannot be shown keeps its name and logo in the bar, without an empty side bar: %o', async ({ at, ...state }) => {
+  width = at
+  shown.props = { ...state, me, installedApps: [{ id: 'easel', name: 'Easel', logo: '/easel.svg', apps: [] }] }
+  const container = document.createElement('div')
+  document.body.append(container)
+  const root = createRoot(container)
+  await act(async () => root.render(createElement(SuiteLayout, null, null)))
+  unmount = () => act(() => root.unmount())
+
+  const header = container.querySelector('header')
+  expect(header?.querySelector('img[data-slot="app-mark"]')?.getAttribute('src')).toBe('/easel.svg')
+  expect(header?.querySelector('[role="img"][aria-label="Easel"]') ?? link(header, 'Easel')).toBeTruthy()
+  expect(side()).toBeNull()
+  expect(header?.querySelector('button[aria-label="Main menu"]')).toBeNull()
+})
