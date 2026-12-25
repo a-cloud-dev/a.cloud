@@ -150,6 +150,7 @@ async fn save(app: &Application, admin: &Account, form: Value) {
         .acting_as(admin)
         .from(PAGE)
         .json(form)
+        .header("accept", support::VISIT)
         .await
         .assert_redirect_back_without_errors();
 }
@@ -210,6 +211,7 @@ async fn the_password_is_stored_sealed_never_shown_and_kept_for_the_same_login(a
             .acting_as(&admin)
             .from(PAGE)
             .json(changed)
+            .header("accept", support::VISIT)
             .await
             .assert_redirect_back_with_errors(&["password"]);
     }
@@ -228,6 +230,7 @@ async fn a_wrong_host_or_sender_is_refused_and_no_user_name_means_no_login(app: 
             .acting_as(&admin)
             .from(PAGE)
             .json(refused)
+            .header("accept", support::VISIT)
             .await
             .assert_redirect_back_with_errors(&[field])
             .assert_session_missing_input("password");
@@ -253,16 +256,23 @@ async fn the_test_needs_a_server_and_says_why_one_does_not_answer(app: Applicati
         .acting_as(&admin)
         .from(PAGE)
         .json(to.clone())
+        .header("accept", support::VISIT)
         .await
         .assert_redirect_back_with_errors(&["server"]);
     save(&app, &admin, form("localhost", 1, "", None)).await;
-    app.post(PROBE)
+    let probe = app
+        .post(PROBE)
         .acting_as(&admin)
         .from(PAGE)
         .json(to)
-        .await
-        .assert_redirect_back_without_errors();
-    let page = app.get(PAGE).acting_as(&admin).await;
+        .header("accept", support::VISIT)
+        .await;
+    probe.assert_redirect_back_without_errors();
+    let page = app
+        .get(PAGE)
+        .acting_as(&admin)
+        .with_cookies_from(&probe)
+        .await;
     page.assert_inertia().flash("sendingTest.ok", false);
     assert!(
         page.text().contains("localhost did not answer"),
@@ -356,15 +366,18 @@ async fn a_server_with_an_unknown_certificate_gets_nothing(app: Application) {
     server.is_set_up(&app).await;
     let admin = support::member(&app, "second", true).await;
 
-    app.post(PROBE)
+    let probe = app
+        .post(PROBE)
         .acting_as(&admin)
         .from(PAGE)
         .json(json!({"to": "ann@example.org"}))
-        .await
-        .assert_redirect_back_without_errors();
+        .header("accept", support::VISIT)
+        .await;
+    probe.assert_redirect_back_without_errors();
 
     app.get(PAGE)
         .acting_as(&admin)
+        .with_cookies_from(&probe)
         .await
         .assert_inertia()
         .flash("sendingTest.ok", false);

@@ -1026,7 +1026,7 @@ area = "admin"
 title = "Admin AI and MCP governance: master toggle, Ollama/Ollama Cloud/OpenAI/Anthropic/Gemini config, confirmation policy, and per-app tool restrictions"
 status = "done"
 endpoints = ["GET /admin/ai", "PUT /admin/ai", "POST /admin/ai/test"]
-tests = ["server/tests/ai.rs::a_refused_ai_form_names_the_field_and_keeps_the_key_out_of_the_session", "server/tests/ai.rs::the_connection_test_tells_its_result_on_the_page_once", "server/resources/js/features/admin/ai/AiSettingsView.dom.test.tsx::an empty key field keeps the stored key", "server/resources/js/features/admin/ai/AiSettingsView.dom.test.tsx::removing the stored key is offered once and sent", "server/tests/ai.rs::ai_is_off_by_default_and_admin_can_configure_provider_and_restrictions"]
+tests = ["server/tests/ai.rs::ai_is_off_by_default_and_admin_can_configure_provider_and_restrictions", "server/resources/js/features/admin/ai/AiSettingsView.dom.test.tsx::an empty key field keeps the stored key", "server/resources/js/features/admin/ai/AiSettingsView.dom.test.tsx::removing the stored key is offered once and sent"]
 [feature.ui]
 route = "/admin/ai"
 control = "Admin AI & MCP settings page"

@@ -47,6 +47,7 @@ async fn rules_are_created_checked_explained_and_deleted_over_http(app: Applicat
         .acting_as(&admin)
         .from("/admin/permissions")
         .json(rule.clone())
+        .header("accept", support::VISIT)
         .await
         .assert_redirect_back_without_errors();
 
@@ -80,6 +81,7 @@ async fn rules_are_created_checked_explained_and_deleted_over_http(app: Applicat
         .acting_as(&admin)
         .from("/admin/permissions")
         .json(rule.clone())
+        .header("accept", support::VISIT)
         .await
         .assert_redirect_back_without_errors();
     rule["actions"] = json!([]);
@@ -87,6 +89,7 @@ async fn rules_are_created_checked_explained_and_deleted_over_http(app: Applicat
         .acting_as(&admin)
         .from("/admin/permissions")
         .json(rule)
+        .header("accept", support::VISIT)
         .await
         .assert_redirect_back_with_errors(&["actions"]);
     let rules = cloud.iam.list_rules(admin.user.id).await.expect("rules");
