@@ -4,7 +4,7 @@ use sqlx::PgConnection;
 use sqlx::types::Json;
 
 use crate::secret::unix_now;
-use crate::{Error, Result, Tx};
+use crate::{Error, Result, Tx, is_own_path};
 
 const MAX_TITLE: usize = 300;
 const MAX_LIST: i64 = 100;
@@ -42,8 +42,7 @@ pub enum Which<'a> {
 }
 
 pub async fn notify(tx: &mut Tx, people: &[i64], notice: &Notice<'_>) -> Result<()> {
-    let is_ours = |href: &str| href.starts_with('/') && !href.starts_with("//");
-    if notice.href.is_some_and(|href| !is_ours(href)) {
+    if notice.href.is_some_and(|href| !is_own_path(href)) {
         return Err(Error::invalid("href", "must be a path of this server"));
     }
     if people.is_empty() {
