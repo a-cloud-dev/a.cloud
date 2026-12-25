@@ -2943,6 +2943,17 @@ route = "/apps/{plugin}"
 control = "Select"
 
 [[feature]]
+id = "plugins.pages.focus-kept"
+area = "plugins"
+title = "When what holds the keyboard goes away, what stands next to it has it, and on a new page its content"
+status = "done"
+endpoints = []
+tests = ["server/resources/js/ui/hooks/keptFocus.dom.test.tsx::when the row one stands in is taken away, the keyboard goes on with the next row and never opens a text field", "server/resources/js/ui/hooks/keptFocus.dom.test.tsx::on another page the keyboard starts at its content and not in its middle"]
+[feature.ui]
+route = "/apps/{plugin}"
+control = "Page"
+
+[[feature]]
 id = "plugins.pages.column-groups"
 area = "plugins"
 title = "Groups of the list column of an app fold, and stay folded for the person on this device"
