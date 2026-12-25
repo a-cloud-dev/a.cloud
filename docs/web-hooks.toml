@@ -1,16 +1,7 @@
 [single_use]
-useAnswer = "nothing uses it"
-useFeed = "has one user"
-useInitial = "nothing uses it"
 useKeyboardOpen = "its user is a feature, and features do not touch the browser"
 useMarquee = "its user is a feature, and features do not touch the browser"
-useMicLevel = "nothing uses it"
 useNavigating = "its user is a feature, and features do not touch the browser"
-useNearTop = "has one user"
-useNotice = "nothing uses it"
-usePayloadDrop = "nothing uses it"
-usePendingVisit = "nothing uses it"
-usePicture = "has one user"
 useWhenVisible = "its user is a feature, and features do not touch the browser"
 
 [same_name]

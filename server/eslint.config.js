@@ -131,7 +131,7 @@ const noPages = { group: ['@/pages/*', '@/pages/**', '@/layouts/*'], message: 'F
 const noFeatures = { group: ['@/features/*', '@/features/**'], message: 'ui, i18n and http never import features. Dependencies point downwards.' }
 const noUi = { group: ['@/ui/*', '@/ui/**'], message: 'http and i18n must not import ui components.' }
 
-const CONTROLS = '/^(Button|IconButton|IconLink|ToolbarButton|SplitAction|MediaButton)$/'
+const CONTROLS = '/^(Button|IconButton|IconLink|ToolbarButton|SplitAction)$/'
 
 const controlSelectors = [
   {

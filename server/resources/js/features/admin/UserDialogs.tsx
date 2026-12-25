@@ -1,6 +1,6 @@
+import { usePage } from '@inertiajs/react'
 import type { AdminUser, TeamFolderView } from '@/types/api'
 import { useT } from '@/i18n'
-import { MIN_PASSWORD_LENGTH } from '@/limits'
 import { Checkbox, TextField } from '@/ui/Fields'
 import { FormDialog, type FormFields } from '@/ui/FormDialog'
 import { quotaToBytes, quotaToGb, type UserDialog } from './adminDialogState'
@@ -19,7 +19,8 @@ const detailsOf = (data: FormFields) => ({
 
 function Password({ label, error, autoFocus }: { label: string; error: string | null; autoFocus?: boolean }) {
   const t = useT()
-  return <TextField name="password" type="password" label={label} helper={t('auth.setup.passwordHint', { n: MIN_PASSWORD_LENGTH })} error={error} autoComplete="new-password" minLength={MIN_PASSWORD_LENGTH} autoFocus={autoFocus} required />
+  const { passwordMinLength } = usePage().props
+  return <TextField name="password" type="password" label={label} helper={t('auth.setup.passwordHint', { n: passwordMinLength })} error={error} autoComplete="new-password" minLength={passwordMinLength} autoFocus={autoFocus} required />
 }
 
 export function UserDialogs({ dialog, users, teams, onClose }: Props) {

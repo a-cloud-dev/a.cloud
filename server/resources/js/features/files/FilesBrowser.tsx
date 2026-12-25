@@ -177,6 +177,7 @@ export function FilesBrowser({ source }: { source: BrowserSource }) {
           canDropFiles={canUpload}
           canDropEntries={parentId !== null && view !== 'trash'}
           label={title}
+          editing={dialog.kind === 'rename' ? dialog.entry.id : null}
           empty={isFiltering(filters) ? <Empty icon={SearchIcon} title={t('files.filter.none')} /> : <FilesEmpty view={view} query={source.query} canUpload={canUpload} />}
           menu={menuFor(selected.length > 0 ? selected : [])}
           onSort={changeSorting}

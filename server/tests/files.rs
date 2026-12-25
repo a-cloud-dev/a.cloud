@@ -181,10 +181,13 @@ async fn users_cannot_see_each_others_files(app: Application) {
             .await
             .assert_not_found();
     }
-    app.post(format!("/files/{id}/trash"))
+    app.post("/files/actions")
         .acting_as(&bob)
+        .header("x-inertia", "true")
+        .json(json!({"action": "trash", "ids": [id]}))
+        .header("accept", "text/html, application/xhtml+xml")
         .await
-        .assert_not_found();
+        .assert_invalid_messages(&[(&format!("files.{id}"), "not_found")]);
     app.get(format!("/files/{id}"))
         .acting_as(&alice)
         .await
@@ -253,18 +256,13 @@ async fn names_nextcloud_forbids_are_refused_in_any_case(app: Application) {
 #[laravel::test(app = support::app)]
 async fn missing_fields_answer_with_stable_codes_instead_of_english_text(app: Application) {
     let account = support::member(&app, "alice", false).await;
-    let id = upload(&app, &account, "a.txt", b"x".to_vec(), "")
-        .await
-        .json()["id"]
-        .as_i64()
-        .expect("id");
 
-    app.put(format!("/files/{id}/star"))
+    app.post("/files/actions")
         .acting_as(&account)
         .from("/files")
-        .form([("other", "value")])
+        .form([("action", "trash")])
         .await
-        .assert_invalid_messages(&[("isStarred", "required")]);
+        .assert_invalid_messages(&[("ids", "required")]);
 }
 
 #[laravel::test(app = support::app)]

@@ -31,7 +31,6 @@ There is exactly one filled button per view: the create button, or the confirmin
 | Side panel, popover, menu, dialog | `Drawer`, `Popover`, `Menu`, `Dialog` |
 | Entries in time: day, week, month, list | `ScheduleGrid`. Takes plain entries and answers with keys and spans |
 | Things inside things that people sort: pages, folders, chapters | `SortableTree`. Arrow keys walk, Shift and arrow keys move, dragging does the same; only the answer of `onMove` changes the order |
-| Cutting a square or round part out of a picture | `ImageCropper`. Takes the file, answers with a JPEG data URL |
 | Who has access: people, groups, roles, link | `AccessDialog`. Search and changes go out as callbacks, `density="compact"` for small lists |
 | Formatted text with lists, tables and images | `RichText`, see below |
 | Choosing one value | `SelectField` in forms, `Select` in toolbars, `SegmentedControl` for two to five visible choices |
@@ -81,6 +80,6 @@ The target opens ready to confirm: nothing has to be typed again, and nothing is
 
 ## Components for plugins
 
-`ScheduleGrid`, `AccessDialog`, `ImageCropper` and `SortableTree` take plain data, texts and callbacks: no class, no style, no ref, no HTML and no function that returns text. A page without access to the DOM can therefore describe them. Texts with a gap are templates such as `'Role of {name}'`.
+`ScheduleGrid`, `AccessDialog` and `SortableTree` take plain data, texts and callbacks: no class, no style, no ref, no HTML and no function that returns text. A page without access to the DOM can therefore describe them. Texts with a gap are templates such as `'Role of {name}'`.
 
-`resources/dev/components.html` shows all four with data of its own. `pnpm build:gallery` builds it, `pnpm exec vite preview -c vite.gallery.config.ts` serves it at `/components.html` (`?theme=dark`, `?lang=de`), and `resources/e2e/components.spec.ts` drives it.
+`resources/dev/components.html` shows all three with data of its own. `pnpm build:gallery` builds it, `pnpm exec vite preview -c vite.gallery.config.ts` serves it at `/components.html` (`?theme=dark`, `?lang=de`), and `resources/e2e/components.spec.ts` drives it.

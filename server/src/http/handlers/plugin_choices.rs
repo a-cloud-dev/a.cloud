@@ -3,12 +3,15 @@ use acloud_core::Cloud;
 use acloud_core::capabilities::{Capabilities, CapabilityError, FileGrant, Giving};
 use axum::Extension;
 use axum::http::HeaderMap;
-use laravel::inertia::{self, Page, props};
+use laravel::inertia::{self, Page};
 use laravel::prelude::*;
+
+use serde_json::{Value, json};
 
 use crate::http::handlers::plugin_api::{caller, refuse_other_sites};
 use crate::http::middleware::zone::ResolvedZone;
 use crate::http::{Failure, Result};
+use crate::support::props::lazy_page;
 use crate::support::{Account, views};
 
 #[laravel::input]
@@ -96,9 +99,22 @@ pub(crate) async fn index(
     Extension(zone): Extension<ResolvedZone>,
     cloud: Inject<Cloud>,
 ) -> Result<Page> {
-    let caller = caller(&account, &zone);
+    Ok(inertia::render(
+        "account/AppFiles",
+        lazy_page(
+            &["given"],
+            given_data(
+                Cloud::clone(&cloud),
+                caller(&account, &zone),
+                account.user.id,
+            ),
+        ),
+    ))
+}
+
+async fn given_data(cloud: Cloud, caller: acloud_runtime::Caller, user_id: i64) -> Result<Value> {
     let given: Vec<GivenFileView> = capabilities(&cloud)
-        .files_given_by(caller.tenant.as_str(), account.user.id)
+        .files_given_by(caller.tenant.as_str(), user_id)
         .await
         .map_err(refused)?
         .into_iter()
@@ -112,7 +128,7 @@ pub(crate) async fn index(
         })
         .collect();
 
-    Ok(inertia::render("account/AppFiles", props! { given }))
+    Ok(json!({ "given": given }))
 }
 
 pub(crate) async fn destroy(

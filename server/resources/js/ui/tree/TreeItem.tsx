@@ -4,7 +4,7 @@ import { ExpandButton } from '../StateButtons'
 import { IconButton } from '../Button'
 import { Icon } from '../Icon'
 import { cn } from '../cn'
-import { useReveal } from '../hooks/useReveal'
+import { useReveal } from './useReveal'
 import { navItemClass } from '../NavItem'
 import { zoneAt, type TreeNode, type TreeRow, type TreeZone } from './model'
 

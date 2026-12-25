@@ -1,8 +1,11 @@
 use acloud_core::Cloud;
-use laravel::inertia::{self, Page, props};
+use laravel::inertia::{self, Page};
 use laravel::prelude::*;
 
+use serde_json::{Value, json};
+
 use crate::http::Result;
+use crate::support::props::lazy_page;
 use crate::support::{Account, notification_feed};
 
 #[laravel::input]
@@ -44,15 +47,25 @@ pub async fn show(
     Authenticated(account): Authenticated<Account>,
     cloud: Inject<Cloud>,
 ) -> Result<Page> {
+    Ok(inertia::render(
+        "account/Notifications",
+        lazy_page(
+            &["apps"],
+            preference_data(Cloud::clone(&cloud), account.user.id),
+        ),
+    ))
+}
+
+async fn preference_data(cloud: Cloud, user_id: i64) -> Result<Value> {
     let apps: Vec<acloud_api::NotificationPreference> = cloud
         .notifications
-        .enabled_apps(account.user.id)
+        .enabled_apps(user_id)
         .await?
         .into_iter()
         .map(|(app, enabled)| acloud_api::NotificationPreference { app, enabled })
         .collect();
 
-    Ok(inertia::render("account/Notifications", props! { apps }))
+    Ok(json!({ "apps": apps }))
 }
 
 pub async fn update(

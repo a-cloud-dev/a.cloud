@@ -1,11 +1,11 @@
 import { router, usePage } from '@inertiajs/react'
 import { appLabel } from '@/apps/registry'
 import { useInstalledApps } from '@/apps/installed'
-import { call } from '@/http/client'
 import { useT } from '@/i18n'
 import type { NotificationItem } from '@/types/api'
 import { useArrivals } from '@/ui/arrivals'
 import { Notice } from '@/ui/Notice'
+import { markRead } from './markRead'
 import { textOf } from './noticeText'
 import { openOverlay } from './overlayState'
 
@@ -29,8 +29,7 @@ export function Arrivals({ hiddenWaitMs = HIDDEN_WAIT_MS }: { hiddenWaitMs?: num
   const open = () => {
     dismiss()
     if (cards.length > 1) return openOverlay('notifications')
-    void call<null>('post', '/notifications/read', { id: first.id }).catch(() => undefined)
-    router.visit(first.href ?? '/home')
+    router.visit(first.href ?? '/home', { onFinish: markRead({ id: first.id }) })
   }
   return <Notice polite label={t('shell.notifications.new')} title={title} text={body} actions={[{ id: 'open', label: t('shell.notifications.open'), tone: 'primary' }]} onAction={open} closeLabel={t('common.close')} onClose={dismiss} />
 }

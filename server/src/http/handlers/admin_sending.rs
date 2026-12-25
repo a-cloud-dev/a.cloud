@@ -1,12 +1,15 @@
 use acloud_api::{OutgoingServerView, OutgoingTestView};
 use acloud_core::Cloud;
 use acloud_core::outgoing::{OutgoingServer, parse_address};
-use laravel::inertia::{self, Page, props};
+use laravel::inertia::{self, Page};
 use laravel::mail::{self, Message};
 use laravel::prelude::*;
 
+use serde_json::{Value, json};
+
 use crate::http::{Failure, Result};
 use crate::identity::vault;
+use crate::support::props::lazy_page;
 
 const MAX_HOST: usize = 253;
 
@@ -81,9 +84,16 @@ fn sealed_password(
 }
 
 pub async fn show(cloud: Inject<Cloud>) -> Result<Page> {
+    Ok(inertia::render(
+        "admin/Sending",
+        lazy_page(&["server"], sending_data(Cloud::clone(&cloud))),
+    ))
+}
+
+async fn sending_data(cloud: Cloud) -> Result<Value> {
     let server = cloud.outgoing.server().await?.as_ref().map(view);
 
-    Ok(inertia::render("admin/Sending", props! { server }))
+    Ok(json!({ "server": server }))
 }
 
 pub async fn update(

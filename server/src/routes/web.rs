@@ -5,13 +5,12 @@ use laravel::prelude::*;
 
 use crate::http::handlers::{
     account_passwords, account_profile, admin_invitations, admin_settings, agent_tokens, ai,
-    app_tokens, file_activity, file_archive, file_comments, file_content, file_copies,
-    file_relocations, file_restores, file_selections, file_shares, file_stars, file_suggestions,
-    file_thumbnails, file_trash, file_versions, files, files_home, folder_children, folders,
-    global_search, home, login_flows, news_stream, notifications, profile, public_files,
-    public_shares, recent_files, search_full, search_results, security, sessions, setup,
-    share_targets, shared_files, shares, starred_files, trashed_files, version_content,
-    version_restores,
+    app_tokens, file_actions, file_activity, file_archive, file_comments, file_content,
+    file_relocations, file_selections, file_shares, file_suggestions, file_thumbnails,
+    file_versions, files, files_home, folder_children, folders, global_search, home, login_flows,
+    news_stream, notifications, profile, public_files, public_shares, recent_files, search_full,
+    search_results, security, sessions, setup, share_targets, shared_files, shares, starred_files,
+    trashed_files, version_content, version_restores,
 };
 use crate::identity::guard::bound_session;
 use crate::routes::{admin, identity, plugins};
@@ -125,11 +124,7 @@ fn file_actions(route: &mut Router) {
     route.post("/files/select", file_selections::store);
     route.delete("/files/trash", trashed_files::destroy);
     route.post("/files/{id}/relocate", file_relocations::store);
-    route.post("/files/{id}/copy", file_copies::store);
-    route.put("/files/{id}/star", file_stars::update);
-    route.post("/files/{id}/trash", file_trash::store);
-    route.post("/files/{id}/restore", file_restores::store);
-    route.delete("/files/{id}", files::destroy);
+    route.post("/files/actions", file_actions::store);
     route.post("/versions/{id}/restore", version_restores::store);
 }
 

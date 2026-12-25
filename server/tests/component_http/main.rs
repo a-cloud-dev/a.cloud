@@ -23,6 +23,7 @@ mod live_news;
 mod live_page;
 mod live_shell;
 mod load;
+mod once;
 mod pages;
 mod platform;
 mod rules;

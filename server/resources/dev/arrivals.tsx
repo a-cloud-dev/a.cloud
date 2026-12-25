@@ -16,8 +16,10 @@ const count = () => {
   document.documentElement.dataset.heard = String(Number(document.documentElement.dataset.heard ?? 0) + 1)
 }
 
+const listener = location.search === '?news' ? 'me' : ''
+
 function Screen() {
-  useNews(location.search === '?news' ? 'me' : '', count)
+  useNews(listener, count)
   return (
     <div className="flex h-screen flex-col bg-background text-foreground">
       <PageMain>

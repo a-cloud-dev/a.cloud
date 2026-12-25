@@ -48,7 +48,7 @@ area = "account"
 title = "Change your password"
 status = "done"
 endpoints = ["GET /account/security", "PUT /account/password"]
-tests = ["server/tests/accounts.rs::passwords_change_only_with_the_current_password_and_keep_the_session"]
+tests = ["server/tests/accounts.rs::passwords_change_only_with_the_current_password_and_keep_the_session", "server/resources/js/features/account/passwordHint.test.tsx::the change of a password names the length the server asks for"]
 [feature.ui]
 route = "/account/security"
 control = "Change password form"
@@ -168,8 +168,8 @@ id = "files.move-copy"
 area = "files"
 title = "Rename, move and copy"
 status = "done"
-endpoints = ["POST /files/{id}/relocate", "POST /files/{id}/copy"]
-tests = ["server/resources/e2e/files.spec.ts::star, rename with undo, new folder and context menu", "crates/core/tests/it/files_tree_2.rs::relocate_renames_moves_overwrites_and_refuses_cycles_root_and_bad_names", "crates/dav/tests/dav/tree_ops.rs::copy_duplicates_content"]
+endpoints = ["POST /files/{id}/relocate", "POST /files/actions"]
+tests = ["server/resources/e2e/paging.spec.ts::only the rows in view are drawn, and keyboard, select all and going back reach the others", "server/resources/e2e/paging.spec.ts::tiles draw the lines in view and the keyboard reaches the last tile", "server/resources/js/features/files/lines.test.ts::a box reaches every entry of the lines it covers, drawn or not", "server/resources/e2e/files.spec.ts::star, rename with undo, new folder and context menu", "crates/core/tests/it/files_tree_2.rs::relocate_renames_moves_overwrites_and_refuses_cycles_root_and_bad_names", "crates/dav/tests/dav/tree_ops.rs::copy_duplicates_content"]
 [feature.ui]
 route = "/files"
 control = "Row menu, Move or copy"
@@ -179,7 +179,7 @@ id = "files.star-recent"
 area = "files"
 title = "Star files and see recent files"
 status = "done"
-endpoints = ["PUT /files/{id}/star", "GET /files/recent", "GET /files/starred"]
+endpoints = ["POST /files/actions", "GET /files/recent", "GET /files/starred"]
 tests = ["crates/core/tests/it/files_tree.rs::trashed_folder_hides_children_from_recent_starred_and_search"]
 [feature.ui]
 route = "/files/starred"
@@ -201,8 +201,8 @@ id = "trash"
 area = "trash"
 title = "Trash, restore and purge"
 status = "done"
-endpoints = ["GET /files/trash", "POST /files/{id}/trash", "POST /files/{id}/restore", "DELETE /files/{id}", "DELETE /files/trash"]
-tests = ["crates/core/tests/it/files_tree_2.rs::restore_goes_to_a_reachable_parent_or_root_and_avoids_name_clashes", "crates/dav/tests/dav/trash.rs::delete_purges_one_item_or_empties_the_bin"]
+endpoints = ["GET /files/trash", "POST /files/actions", "DELETE /files/trash"]
+tests = ["server/tests/file_actions.rs::one_request_trashes_restores_and_deletes_several_files", "server/tests/file_actions.rs::one_file_the_person_may_not_touch_stops_the_whole_request", "server/tests/file_actions.rs::several_files_are_copied_under_given_names_and_moved_and_a_taken_name_is_named", "server/resources/js/features/files/fileVisits.dom.test.tsx::several files are sent in one visit with the list of their ids", "server/resources/js/features/files/fileVisits.dom.test.tsx::a refusal names the files it happened to and why", "crates/core/tests/it/files_tree_2.rs::restore_goes_to_a_reachable_parent_or_root_and_avoids_name_clashes", "crates/dav/tests/dav/trash.rs::delete_purges_one_item_or_empties_the_bin"]
 [feature.ui]
 route = "/files/trash"
 control = "Row menu, Delete; Trash page"
@@ -312,7 +312,7 @@ area = "admin"
 title = "Invite people by a single-use link that expires, can be revoked, is stored only as a hash and lets the person choose their own username and password"
 status = "done"
 endpoints = ["POST /admin/invitations", "DELETE /admin/invitations/{id}", "GET /invite/{token}", "POST /invite/{token}"]
-tests = ["crates/core/tests/it/admin_users.rs::an_invitation_works_once_and_never_after_expiry_or_revocation", "crates/core/tests/it/admin_users.rs::a_taken_username_keeps_the_invitation_usable", "server/tests/admin_users.rs::an_invitation_link_works_once_and_is_audited_without_the_token", "server/tests/admin_users.rs::a_revoked_invitation_never_works", "server/tests/admin_users.rs::an_invitation_link_shows_the_guest_a_form_and_only_for_a_real_token", "server/resources/js/features/admin/users/users.test.tsx::pending invitations list the person, their groups and a revoke action"]
+tests = ["crates/core/tests/it/admin_users.rs::an_invitation_works_once_and_never_after_expiry_or_revocation", "crates/core/tests/it/admin_users.rs::a_taken_username_keeps_the_invitation_usable", "server/tests/admin_users.rs::an_invitation_link_works_once_and_is_audited_without_the_token", "server/tests/admin_users.rs::a_revoked_invitation_never_works", "server/tests/admin_users.rs::an_invitation_link_shows_the_guest_a_form_and_only_for_a_real_token", "server/resources/js/features/admin/users/users.test.tsx::pending invitations list the person, their groups and a revoke action", "server/resources/js/features/auth/passwordHint.dom.test.tsx::setup and invitation name the length the server asks for"]
 [feature.ui]
 route = "/admin/users"
 control = "Invite button, Invitations tab"
@@ -509,7 +509,7 @@ id = "files.team-folders"
 area = "files"
 title = "Work in a team folder with the role of your group, its own quota and trash"
 status = "done"
-endpoints = ["GET /files", "GET /files/trash", "POST /files/{id}/restore", "DELETE /files/{id}"]
+endpoints = ["GET /files", "GET /files/trash", "POST /files/actions"]
 tests = ["crates/core/tests/it/teams.rs::roles_decide_what_a_member_may_do", "crates/core/tests/it/teams.rs::a_removed_group_member_loses_access_and_their_links_stop_working", "crates/core/tests/it/teams.rs::quota_belongs_to_the_folder_and_not_to_the_uploader", "crates/core/tests/it/teams_lifecycle.rs::the_team_has_its_own_trash_that_editors_share"]
 [feature.ui]
 route = "/files"
@@ -3303,10 +3303,21 @@ area = "shell"
 title = "A notice reaches the open windows within a second, over one stream per browser, and the stream ends with the session"
 status = "done"
 endpoints = ["GET /news/stream"]
-tests = ["server/tests/news_stream.rs::a_notice_written_elsewhere_is_heard_within_a_second", "server/tests/news_stream.rs::an_ended_session_closes_its_stream_at_once", "server/tests/news_stream.rs::a_deactivated_account_closes_its_stream_at_once", "server/resources/e2e/news.spec.ts::7 windows of one browser share one news stream and all load"]
+tests = ["server/tests/news_stream.rs::a_notice_written_elsewhere_is_heard_within_a_second", "server/tests/news_stream.rs::an_ended_session_closes_its_stream_at_once", "server/tests/news_stream.rs::a_deactivated_account_closes_its_stream_at_once", "server/resources/e2e/news.spec.ts::7 windows of one browser share one news stream and all load", "server/resources/js/http/news.test.ts::the first hello of a page loads nothing, the hello after a gap does", "server/resources/js/features/shell/Overlays.dom.test.tsx::the notices are asked for by the clock only while the stream is down"]
 [feature.ui]
 route = "/home"
 control = "Notifications bell"
+
+[[feature]]
+id = "shell.kept-props"
+area = "shell"
+title = "What a browser already has is not sent again, and a change to it shows on the next visit without a reload by hand"
+status = "done"
+endpoints = ["GET /home"]
+tests = ["server/tests/component_http/once.rs::what_a_browser_keeps_is_not_sent_again_and_access_is", "server/tests/component_http/once.rs::a_renamed_instance_shows_on_the_next_visit", "server/tests/component_http/once.rs::an_app_switched_off_leaves_the_list_on_the_next_visit", "server/tests/component_http/once.rs::a_right_taken_away_shows_on_the_next_visit"]
+[feature.ui]
+route = "/home"
+control = "App switcher"
 
 [[feature]]
 id = "store.optional-apps"

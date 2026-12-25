@@ -7,17 +7,21 @@ const MARKER: &str = "xtask smoke";
 
 pub fn clean_up(context: &mut Context) -> Result<()> {
     let folder = context.folder_id;
-    let trashed = context
-        .browser
-        .visit("POST", &format!("/files/{folder}/trash"), &json!({}))?;
+    let trashed = context.browser.visit(
+        "POST",
+        "/files/actions",
+        &json!({"action": "trash", "ids": [folder]}),
+    )?;
     expect(trashed.is_success_or_redirect(), || {
-        status_error("POST /files/{id}/trash", &trashed)
+        status_error("POST /files/actions", &trashed)
     })?;
-    let purged = context
-        .browser
-        .visit("DELETE", &format!("/files/{folder}"), &json!({}))?;
+    let purged = context.browser.visit(
+        "POST",
+        "/files/actions",
+        &json!({"action": "purge", "ids": [folder]}),
+    )?;
     expect(purged.is_success_or_redirect(), || {
-        status_error("DELETE /files/{id}", &purged)
+        status_error("POST /files/actions", &purged)
     })?;
     let page = context.browser.page("/account/apps")?.json()?;
     let ours: Vec<i64> = page["props"]["tokens"]

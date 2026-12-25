@@ -233,6 +233,7 @@ export const deCore: Record<keyof typeof enCore, string> = {
   'error.code.email': 'Gib eine gültige E-Mail-Adresse ein',
   'error.code.max_length': 'Verwende höchstens {n} Zeichen',
   'error.code.already_exists': 'Dieser Name ist bereits vergeben',
+  'error.code.locked': 'Die Datei ist von jemand anderem gesperrt',
   'error.code.name_forbidden': 'Dieser Name ist nicht erlaubt',
   'error.code.name_invalid': 'Dieser Name enthält nicht erlaubte Zeichen',
   'error.code.username_invalid': 'Verwende Buchstaben, Ziffern, Punkte, Bindestriche und Unterstriche',

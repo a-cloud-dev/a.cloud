@@ -1,4 +1,3 @@
-import { useReveal } from '@/ui/hooks/useReveal'
 import { usePage } from '@inertiajs/react'
 import type { FileEntry } from '@/types/api'
 import { useFormat, useT } from '@/i18n'
@@ -31,7 +30,6 @@ export function EntryRow({ entry, index, selected, active, binding }: Props) {
   const t = useT()
   const format = useFormat()
   const me = usePage().props.me
-  const reveal = useReveal<HTMLDivElement>(active)
   const drop = useDropTarget({ enabled: entry.isDir && binding.canDrop, onEntries: binding.onDropEntries, onFiles: binding.onDropFiles })
   const when = format.modified(entry.modifiedAt)
   const modifier = entry.modifiedBy ?? null
@@ -41,7 +39,6 @@ export function EntryRow({ entry, index, selected, active, binding }: Props) {
   return (
     <div
       id={`entry-${entry.id}`}
-      ref={reveal}
       role="row"
       aria-rowindex={index + 2}
       aria-selected={selected}

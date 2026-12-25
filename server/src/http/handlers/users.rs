@@ -5,13 +5,16 @@ use acloud_core::Cloud;
 use acloud_core::users::deletion::Fate;
 use acloud_core::users::{NewUser, UserFilter, UserUpdate};
 use laravel::hash::Password;
-use laravel::inertia::{self, Page, props};
+use laravel::inertia::{self, Page};
 use laravel::prelude::*;
 use laravel::task;
+
+use serde_json::{Value, json};
 
 use crate::http::handlers::admin_users;
 use crate::http::handlers::user_deletions::deleted_view;
 use crate::http::{Failure, Result};
+use crate::support::props::lazy_page;
 use crate::support::{Account, retention, views};
 
 const PAGE_SIZE: usize = 100;
@@ -101,6 +104,26 @@ pub struct AccountChanges {
 }
 
 pub async fn index(Query(listing): Query<Listing>, cloud: Inject<Cloud>) -> Result<Page> {
+    Ok(inertia::render(
+        "admin/Users",
+        lazy_page(
+            &[
+                "users",
+                "query",
+                "offset",
+                "hasMore",
+                "deleted",
+                "teams",
+                "groups",
+                "invitations",
+                "filters",
+            ],
+            user_data(Cloud::clone(&cloud), listing),
+        ),
+    ))
+}
+
+async fn user_data(cloud: Cloud, listing: Listing) -> Result<Value> {
     let query = listing.q.trim().to_owned();
     let offset = i64::from(listing.offset);
     let filter = filter_of(&listing);
@@ -149,10 +172,9 @@ pub async fn index(Query(listing): Query<Listing>, cloud: Inject<Cloud>) -> Resu
         factor: listing.factor.clone(),
     };
 
-    Ok(inertia::render(
-        "admin/Users",
-        props! { users, query, offset, hasMore => has_more, deleted, teams, groups, invitations, filters },
-    ))
+    Ok(
+        json!({ "users": users, "query": query, "offset": offset, "hasMore": has_more, "deleted": deleted, "teams": teams, "groups": groups, "invitations": invitations, "filters": filters }),
+    )
 }
 
 pub async fn store(cloud: Inject<Cloud>, Valid(input): Valid<NewAccount>) -> Result<Redirect> {

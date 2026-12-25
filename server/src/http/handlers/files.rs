@@ -79,16 +79,6 @@ pub async fn store(
     Ok((status, Json(views::file_entry(&written.entry))).into_response())
 }
 
-pub async fn destroy(
-    Authenticated(account): Authenticated<Account>,
-    Params(id): Params<i64>,
-    cloud: Inject<Cloud>,
-) -> Result<Redirect> {
-    cloud.files.purge(account.user.id, id).await?;
-
-    Ok(Redirect::back())
-}
-
 async fn put_new(cloud: &Cloud, user_id: i64, put: Put) -> Result<acloud_core::files::Written> {
     let candidate = Put {
         condition: Condition::MustNotExist,

@@ -1,10 +1,15 @@
 import { act, useState, type ReactNode } from 'react'
-import { beforeEach, expect, test } from 'vitest'
+import { beforeEach, expect, test, vi } from 'vitest'
 import type { AdminUser } from '@/types/api'
 import { answerErrors, answerWith, control, draw, field, press, startPage, type } from '@/test-page'
 import type { UserDialog } from './adminDialogState'
 import { TeamFoldersView } from './TeamFoldersView'
 import { UserDialogs } from './UserDialogs'
+
+vi.mock('@inertiajs/react', async (original) => ({
+  ...(await original<typeof import('@inertiajs/react')>()),
+  usePage: () => ({ props: { passwordMinLength: 16 }, url: '/admin/users' }),
+}))
 
 const ANNA: AdminUser = { id: 7, username: 'anna', displayName: 'Anna Weber', email: 'anna@example.org', isAdmin: true, isDisabled: false, emailConfirmed: true, usage: { used: 0, trashed: 0, quota: 2_000_000_000 }, createdAt: 0 }
 

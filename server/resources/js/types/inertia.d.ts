@@ -7,6 +7,7 @@ declare module '@inertiajs/core' {
       product: string
       needsMedia?: boolean
       aiEnabled?: boolean
+      passwordMinLength: number
       access?: AccessContextView
       instance?: InstanceInfo
       me: Me | null

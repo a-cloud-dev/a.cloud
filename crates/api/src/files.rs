@@ -120,8 +120,27 @@ pub struct RelocateRequest {
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize, TS)]
 #[ts(export_to = "api.ts")]
 #[serde(rename_all = "camelCase")]
-pub struct StarRequest {
-    pub is_starred: bool,
+pub struct FilesActionRequest {
+    pub action: FilesAction,
+    #[ts(type = "number[]")]
+    pub ids: Vec<i64>,
+    #[ts(type = "number", optional)]
+    pub parent_id: Option<i64>,
+    #[ts(optional)]
+    pub names: Option<Vec<String>>,
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize, TS)]
+#[ts(export_to = "api.ts")]
+#[serde(rename_all = "camelCase")]
+pub enum FilesAction {
+    Star,
+    Unstar,
+    Trash,
+    Restore,
+    Purge,
+    Move,
+    Copy,
 }
 
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize, TS)]
