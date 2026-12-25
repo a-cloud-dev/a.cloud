@@ -133,6 +133,7 @@ pub struct Invocation {
 pub struct Capabilities {
     db: PgPool,
     reservations: reservations::Reservations,
+    declarations: settings::Declarations,
     blobs: Option<std::sync::Arc<crate::Blobs>>,
     vault: Option<std::sync::Arc<dyn sql::SecretVault>>,
     files: Option<crate::files::Files>,
@@ -145,6 +146,7 @@ impl Capabilities {
         Self {
             db,
             reservations: reservations::Reservations::default(),
+            declarations: settings::Declarations::default(),
             blobs: None,
             vault: None,
             files: None,
