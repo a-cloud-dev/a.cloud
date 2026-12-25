@@ -2,7 +2,11 @@ use crate::support;
 use acloud_core::Cloud;
 use acloud_core::iam::Ladder;
 use acloud_core::testing::plugin_fill;
+use app::support::Account;
+use laravel::http::Method;
+use laravel::testing::TestResponse;
 use laravel::testing::prelude::*;
+use serde_json::Value;
 
 #[laravel::test(app = support::app)]
 async fn only_administrators_reach_the_iam_dashboard_data(app: Application) {
@@ -26,13 +30,8 @@ async fn only_administrators_reach_the_iam_dashboard_data(app: Application) {
         .has("groups");
 }
 
-#[laravel::test(app = support::app)]
-async fn rules_are_created_checked_explained_and_deleted_over_http(app: Application) {
-    let admin = support::member(&app, "root", true).await;
-    let member = support::member(&app, "mia", false).await;
-    let cloud = app.resolve::<Cloud>().await;
-
-    let mut rule = json!({
+fn sharing_off() -> Value {
+    json!({
         "name": "External sharing off",
         "description": "",
         "effect": "deny",
@@ -42,14 +41,38 @@ async fn rules_are_created_checked_explained_and_deleted_over_http(app: Applicat
         "condition": "always",
         "conditionRole": null,
         "enabled": true
-    });
-    app.post("/admin/iam/rules")
-        .acting_as(&admin)
+    })
+}
+
+async fn write_rule(
+    app: &Application,
+    admin: &Account,
+    method: Method,
+    path: &str,
+    rule: &Value,
+) -> TestResponse {
+    app.request(method, path)
+        .acting_as(admin)
         .from("/admin/permissions")
-        .json(rule.clone())
+        .json(rule)
         .header("accept", support::VISIT)
         .await
-        .assert_redirect_back_without_errors();
+}
+
+#[laravel::test(app = support::app)]
+async fn rules_are_created_checked_explained_and_deleted_over_http(app: Application) {
+    let admin = support::member(&app, "root", true).await;
+    let member = support::member(&app, "mia", false).await;
+    let cloud = app.resolve::<Cloud>().await;
+    write_rule(
+        &app,
+        &admin,
+        Method::POST,
+        "/admin/iam/rules",
+        &sharing_off(),
+    )
+    .await
+    .assert_redirect_back_without_errors();
 
     let check = json!({
         "userId": member.user.id,
@@ -76,34 +99,43 @@ async fn rules_are_created_checked_explained_and_deleted_over_http(app: Applicat
     let rules = cloud.iam.list_rules(admin.user.id).await.expect("rules");
     let made = rules.iter().find(|r| r.builtin.is_none()).expect("made");
     assert_eq!(made.name, "External sharing off");
-    rule["enabled"] = json!(false);
-    app.put(format!("/admin/iam/rules/{}", made.id))
-        .acting_as(&admin)
-        .from("/admin/permissions")
-        .json(rule.clone())
-        .header("accept", support::VISIT)
-        .await
-        .assert_redirect_back_without_errors();
-    rule["actions"] = json!([]);
-    app.put(format!("/admin/iam/rules/{}", made.id))
-        .acting_as(&admin)
-        .from("/admin/permissions")
-        .json(rule)
-        .header("accept", support::VISIT)
-        .await
-        .assert_redirect_back_with_errors(&["actions"]);
-    let rules = cloud.iam.list_rules(admin.user.id).await.expect("rules");
-    let changed = rules.iter().find(|r| r.id == made.id).expect("changed");
-    assert!(!changed.enabled);
-    app.delete(format!("/admin/iam/rules/{}", made.id))
+    let path = format!("/admin/iam/rules/{}", made.id);
+    app.delete(&path)
         .acting_as(&member)
         .await
         .assert_forbidden();
-    app.delete(format!("/admin/iam/rules/{}", made.id))
+    app.delete(&path)
         .acting_as(&admin)
         .from("/admin/iam")
         .await
         .assert_redirect_back();
+}
+
+#[laravel::test(app = support::app)]
+async fn a_rule_is_changed_over_http_and_a_refused_change_says_why(app: Application) {
+    let admin = support::member(&app, "root", true).await;
+    let cloud = app.resolve::<Cloud>().await;
+    let mut rule = sharing_off();
+    write_rule(&app, &admin, Method::POST, "/admin/iam/rules", &rule)
+        .await
+        .assert_redirect_back_without_errors();
+    let rules = cloud.iam.list_rules(admin.user.id).await.expect("rules");
+    let made = rules.iter().find(|r| r.builtin.is_none()).expect("made");
+    let path = format!("/admin/iam/rules/{}", made.id);
+
+    rule["enabled"] = json!(false);
+    write_rule(&app, &admin, Method::PUT, &path, &rule)
+        .await
+        .assert_redirect_back_without_errors();
+    rule["actions"] = json!([]);
+    write_rule(&app, &admin, Method::PUT, &path, &rule)
+        .await
+        .assert_redirect_back_with_errors(&["actions"]);
+
+    let rules = cloud.iam.list_rules(admin.user.id).await.expect("rules");
+    let changed = rules.iter().find(|r| r.id == made.id).expect("changed");
+    assert!(!changed.enabled);
+    assert_eq!(changed.actions, ["files.share.link"]);
 }
 
 #[laravel::test(app = support::app)]
