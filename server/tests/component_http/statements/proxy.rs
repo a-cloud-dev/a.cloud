@@ -99,6 +99,9 @@ async fn accept(listener: TcpListener, server: String, log: Log) {
         let Ok(upstream) = TcpStream::connect(&server).await else {
             return;
         };
+        if client.set_nodelay(true).is_err() || upstream.set_nodelay(true).is_err() {
+            return;
+        }
         let (from_client, to_client) = client.into_split();
         let (mut from_server, to_server) = upstream.into_split();
         let mut back = to_client;
@@ -139,9 +142,11 @@ async fn relay(mut from: OwnedReadHalf, mut to: OwnedWriteHalf, log: Log) -> std
         let length = from.read_i32().await?;
         let message = body(&mut from, length).await?;
         session.read(kind, &message, &log);
-        to.write_u8(kind).await?;
-        to.write_i32(length).await?;
-        to.write_all(&message).await?;
+        let mut whole = Vec::with_capacity(message.len() + 5);
+        whole.push(kind);
+        whole.extend_from_slice(&length.to_be_bytes());
+        whole.extend_from_slice(&message);
+        to.write_all(&whole).await?;
     }
 }
 
