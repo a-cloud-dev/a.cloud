@@ -15,7 +15,7 @@ fn reaching_private_networks() -> Application {
     support::app_with_envs([("OIDC_ALLOW_PRIVATE_NETWORKS", "true")])
 }
 
-fn origin() -> url::Url {
+pub fn origin() -> url::Url {
     url::Url::parse("http://localhost").expect("origin")
 }
 
@@ -232,31 +232,6 @@ async fn a_passkey_taken_away_does_not_finish_a_sign_in_that_had_begun(app: Appl
         .json(&assertion)
         .await
         .assert_guest();
-}
-
-#[laravel::test(app = support::app)]
-async fn an_answer_given_to_confirm_a_change_does_not_sign_in(app: Application) {
-    support::member(&app, "alice", false).await;
-    let mut authenticator = SoftPasskey::new(true);
-    let session = password_login(&app, "alice").await;
-    let registered = register(&app, &session, &mut authenticator, "Laptop").await;
-    let options = app
-        .post("/account/security/confirm/passkey/options")
-        .with_cookies_from(&registered)
-        .json(json!({}))
-        .await;
-    options.assert_ok();
-    let challenge = serde_json::from_value(options.json()).expect("options");
-    let assertion = authenticator
-        .do_authentication(origin(), challenge)
-        .expect("assertion");
-
-    app.post("/login/passkey")
-        .with_cookies_from(&options)
-        .header("accept", "application/json")
-        .json(&assertion)
-        .await
-        .assert_status(422);
 }
 
 #[laravel::test(app = reaching_private_networks)]

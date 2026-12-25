@@ -1,5 +1,6 @@
 use sqlx::{PgConnection, PgPool};
 
+use super::steps::Step;
 use crate::secret::{random_token, unix_now};
 use crate::{Error, Result};
 
@@ -217,6 +218,17 @@ impl LoginSessions {
         .bind(issuer)
         .bind(subject)
         .bind(provider_sid)
+        .execute(&mut *tx)
+        .await?;
+        sqlx::query(
+            "DELETE FROM sign_in_steps WHERE kind = $4 AND content #>> '{sso,issuer}' = $1
+               AND ($2::text IS NULL OR content #>> '{sso,subject}' = $2)
+               AND ($3::text IS NULL OR content #>> '{sso,provider_sid}' = $3)",
+        )
+        .bind(issuer)
+        .bind(subject)
+        .bind(provider_sid)
+        .bind(Step::SecondFactor.name())
         .execute(&mut *tx)
         .await?;
         tx.commit().await?;

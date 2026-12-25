@@ -1,3 +1,4 @@
+use acloud_core::testing::holds::{end_sign_ins, hold_forgotten};
 use acloud_core::{Cloud, CloudConfig};
 use serde_json::json;
 
@@ -8,6 +9,7 @@ use crate::running::{PASSWORD, Running};
 const SESSION: &str = "acloud_session";
 const NEW_PASSWORD: &str = "another horse battery";
 const NO_PICTURE: &str = "this is not a picture";
+const UNDER_WAY: std::time::Duration = std::time::Duration::from_secs(2);
 const NOBODY: &str = r#"{"login":"nobody","password":"nothing at all"}"#;
 
 async fn writer(server: &Running) -> (Cloud, i64) {
@@ -152,4 +154,25 @@ async fn is_greeted(server: &mut Running, cookies: &Cookies) -> bool {
     server.cookies = kept;
     assert_eq!(status, 404);
     page.contains("\"username\":\"root\"") || page.contains("&quot;username&quot;:&quot;root&quot;")
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn a_remembered_sign_in_that_opens_while_all_are_ended_is_not_listed() {
+    let mut server = started().await;
+    sign_in(&mut server).await;
+    server.cookies.retain(|(name, _)| name != SESSION);
+    let (cloud, root) = writer(&server).await;
+    let ending = hold_forgotten(&cloud.db, root).await.expect("begun");
+
+    let (answer, ()) = tokio::join!(server.send(Request::get("/no/such/page")), async {
+        tokio::time::sleep(UNDER_WAY).await;
+        end_sign_ins(ending, root).await.expect("ended");
+    });
+
+    assert_eq!(answer.0, 404);
+    assert!(!answer.1.contains("\"username\":\"root\""));
+    let opened = server.cookies.clone();
+    assert!(!is_let_in(&mut server, &opened).await);
+    let listed = cloud.identity.sessions.list(root).await.expect("sign-ins");
+    assert!(listed.is_empty());
 }

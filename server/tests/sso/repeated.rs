@@ -107,22 +107,33 @@ async fn an_ended_sign_in_finishes_no_link_to_a_provider(app: Application) {
     assert_eq!(redeemed.load(Ordering::SeqCst), 0);
 }
 
+async fn begin(app: &Application, method: &str, path: &str, host: u16) -> u16 {
+    let address = std::net::Ipv6Addr::new(0x2001, 0xdb8, 1, 2, 0, 0, 0, host);
+    let request = if method == "GET" {
+        app.get(path)
+    } else {
+        app.post(path)
+            .json(json!({"login": format!("person-{host}")}))
+    };
+    request.with_ip(address).await.status().as_u16()
+}
+
 #[laravel::test(app = keycloak::app)]
-async fn sign_ins_at_a_provider_begin_a_limited_number_of_times_for_an_address(app: Application) {
+async fn sign_ins_begin_a_limited_number_of_times_for_a_network(app: Application) {
     app.freeze_time();
-    let begin =
-        async |address: [u8; 4]| app.get("/auth/sso/nobody/redirect").with_ip(address).await;
-    for _ in 0..60 {
-        begin([203, 0, 113, 9]).await.assert_status(404);
+    for (method, path) in [
+        ("GET", "/auth/sso/nobody/redirect"),
+        ("POST", "/login/passkey/options"),
+        ("POST", "/login/challenge/passkey/options"),
+    ] {
+        for host in 1..=60 {
+            assert_ne!(begin(&app, method, path, host).await, 429, "{path} {host}");
+        }
+        assert_eq!(begin(&app, method, path, 61).await, 429, "{path}");
     }
 
-    begin([203, 0, 113, 9]).await.assert_status(429);
-    for options in ["/login/passkey/options", "/login/challenge/passkey/options"] {
-        app.post(options)
-            .with_ip([203, 0, 113, 9])
-            .json(json!({"login": "ann"}))
-            .await
-            .assert_status(429);
-    }
-    begin([203, 0, 113, 10]).await.assert_status(404);
+    app.get("/auth/sso/nobody/redirect")
+        .with_ip(std::net::Ipv6Addr::new(0x2001, 0xdb8, 1, 3, 0, 0, 0, 1))
+        .await
+        .assert_status(404);
 }

@@ -23,7 +23,7 @@ export async function streamAiChat(
 ): Promise<boolean> {
   const headers: Record<string, string> = {
     'Content-Type': 'application/json',
-    Accept: 'text/event-stream',
+    Accept: 'application/json, text/event-stream',
   }
   const token = readXsrfToken()
   if (token) headers['X-XSRF-TOKEN'] = token

@@ -166,3 +166,50 @@ async fn a_remembered_sign_in_is_not_listed_after_all_others_were_ended(db: PgPo
     assert!(matches!(late.await.unwrap(), Err(Error::Unauthorized)));
     assert!(sessions.list(ann).await.unwrap().is_empty());
 }
+
+#[sqlx::test]
+async fn a_logout_at_the_provider_ends_the_sign_in_that_waits_for_the_second_factor(db: PgPool) {
+    let w = world(db);
+    let identity = &w.cloud.identity;
+    let ann = user(&w, "ann").await;
+    let waiting = |issuer: &str, subject: &str, sid: &str| {
+        let sso = serde_json::json!({"issuer": issuer, "subject": subject, "provider_sid": sid});
+        serde_json::json!({ "sso": sso })
+    };
+    let here = "https://issuer.example";
+    let mut begun = Vec::new();
+    for content in [
+        waiting(here, "ann-there", "first"),
+        waiting(here, "ann-there", "second"),
+        waiting(here, "ben-there", "third"),
+        waiting("https://other.example", "ann-there", "first"),
+        serde_json::json!({"sso": null}),
+    ] {
+        let step = identity
+            .steps
+            .begin(Step::SecondFactor, Some(ann), &content);
+        begun.push(step.await.unwrap());
+    }
+    let left = async || {
+        let mut left = Vec::new();
+        for token in &begun {
+            let step = identity
+                .steps
+                .read::<serde_json::Value>(Step::SecondFactor, token);
+            left.push(step.await.unwrap().is_some());
+        }
+        left
+    };
+
+    let by_session = identity
+        .sessions
+        .end_for_subject(here, Some("ann-there"), Some("first"));
+    assert_eq!(by_session.await.unwrap(), 0);
+    assert_eq!(left().await, [false, true, true, true, true]);
+
+    let by_subject = identity
+        .sessions
+        .end_for_subject(here, Some("ann-there"), None);
+    by_subject.await.unwrap();
+    assert_eq!(left().await, [false, false, true, true, true]);
+}
