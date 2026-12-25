@@ -13,6 +13,7 @@ test.use({ actionTimeout: 30_000, world: 'plugin-engine' })
 const PROVIDERS_FIRST = ['chain-tail', 'chain-middle', 'chain-front'] as const
 const REGISTRY = `Engine fixtures ${Date.now().toString(36)}`
 const shots = process.env.E2E_SHOTS
+const LEFT_OUT = 'Not included'
 const MENU_WRAPPER = '<span data-slot="menu-trigger"'
 
 let directory = ''
@@ -84,8 +85,8 @@ async function chooseByKeyboard(page: Page, plugin: string, version: string): Pr
   const menu = page.getByRole('menu', { name: label })
   await expect(menu.locator(':focus')).toBeVisible()
   await page.keyboard.press('Home')
-  await expect(menu.locator(':focus')).toContainText('Not included')
-  await page.keyboard.type(version)
+  await expect(menu.locator(':focus')).toContainText(LEFT_OUT)
+  if (version !== LEFT_OUT) await page.keyboard.type(version)
   await expect(menu.locator(':focus')).toContainText(version)
   await page.keyboard.press('Enter')
   await expect(menu).toHaveCount(0)
@@ -99,11 +100,13 @@ async function expectNoViolations(page: Page): Promise<void> {
   expect(found).toEqual([])
 }
 
-async function installFromStore(page: Page, plugin: string, action: 'Install' | 'Update'): Promise<void> {
+async function installFromStore(page: Page, plugin: string, action: 'Install' | 'Update', version: string): Promise<void> {
   await page.goto(`/store/apps/${plugin}`)
   await page.getByRole('link', { name: `${action}: ${plugin}` }).click()
   await page.getByRole('dialog', { name: `${action} ${plugin}?` }).getByRole('button', { name: action, exact: true }).click()
-  await expect(page.getByText(`${plugin} is installed.`)).toBeVisible({ timeout: 90_000 })
+  await expect(page.getByRole('link', { name: 'Manage' })).toBeVisible({ timeout: 90_000 })
+  await expect(page.getByRole('link', { name: `${action}: ${plugin}` })).toHaveCount(0)
+  await expect(page.locator('dt:text-is("Version") + dd')).toHaveText(version)
 }
 
 async function syncFromIndex(page: Page, name: string): Promise<void> {
@@ -163,7 +166,7 @@ test('an administrator installs, approves, activates, revokes and rolls back com
 
   await test.step('install from the store', async () => {
     await syncFromIndex(page, 'index.json')
-    for (const plugin of PROVIDERS_FIRST) await installFromStore(page, plugin, 'Install')
+    for (const plugin of PROVIDERS_FIRST) await installFromStore(page, plugin, 'Install', '1.0.0')
     await openEngine(page)
     await expectActive(page, 3)
     expect(await answer(page)).toEqual({ status: 200, body: 'front>middle>tail:lamp' })
@@ -171,7 +174,7 @@ test('an administrator installs, approves, activates, revokes and rolls back com
 
   await test.step('update one component from the store', async () => {
     await syncFromIndex(page, 'upgrade.json')
-    await installFromStore(page, 'chain-tail', 'Update')
+    await installFromStore(page, 'chain-tail', 'Update', '1.0.1')
     await openEngine(page)
     await expectActive(page, 4)
     expect(await answer(page)).toEqual({ status: 200, body: 'front>middle>tail2:lamp' })
@@ -229,13 +232,18 @@ test('an administrator installs, approves, activates, revokes and rolls back com
 
   await test.step('review, approve and activate with the keyboard only', async () => {
     await openEngine(page)
-    await chooseByKeyboard(page, 'chain-tail', '1.0.0')
-    await press(page, page.getByRole('button', { name: 'Review changes' }))
     const review = card(page, 'Review before activating')
-    await expect(review.getByText('This selection cannot be activated')).toBeVisible()
-    await expect(review.getByText('New version: chain-tail')).toBeVisible()
     const activate = review.getByRole('button', { name: 'Activate', exact: true })
+    const refused = review.getByText('This selection cannot be activated')
+    await chooseByKeyboard(page, 'chain-tail', LEFT_OUT)
+    await press(page, page.getByRole('button', { name: 'Review changes' }))
+    await expect(refused).toBeVisible()
     await expect(activate).toBeDisabled()
+    await chooseByKeyboard(page, 'chain-tail', '1.0.0')
+    await expect(activate).toBeDisabled()
+    await press(page, page.getByRole('button', { name: 'Review changes' }))
+    await expect(review.getByText('New version: chain-tail')).toBeVisible()
+    await expect(refused).toHaveCount(0)
     const allow = review.getByRole('button', { name: 'Allow: chain-tail, acloud:platform/config' })
     await press(page, allow)
     await expect(allow).toHaveCount(0)
