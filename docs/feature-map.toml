@@ -257,7 +257,7 @@ area = "admin"
 title = "Manage users"
 status = "done"
 endpoints = ["GET /admin/users", "POST /admin/users", "PUT /admin/users/{id}", "PUT /admin/users/{id}/password", "DELETE /admin/users/{id}"]
-tests = ["server/tests/accounts.rs::administrators_create_users_and_duplicates_name_the_field", "server/tests/accounts.rs::administration_needs_an_administrator"]
+tests = ["server/tests/accounts.rs::administrators_create_users_and_duplicates_name_the_field", "server/resources/js/features/admin/dialogs.dom.test.tsx::a new user is sent with trimmed names, no email as none and the quota in bytes", "server/resources/js/features/admin/dialogs.dom.test.tsx::a refused name stands at its field and the dialog stays with what was typed", "server/tests/accounts.rs::administration_needs_an_administrator"]
 [feature.ui]
 route = "/admin/users"
 control = "User list, Create user, Edit, Reset password, Delete"
@@ -499,7 +499,7 @@ area = "admin"
 title = "Manage team folders owned by the organisation, with group roles and quota"
 status = "done"
 endpoints = ["GET /admin/team-folders", "POST /admin/team-folders", "PUT /admin/team-folders/{id}", "DELETE /admin/team-folders/{id}", "POST /admin/team-folders/{id}/restore", "DELETE /admin/team-folders/{id}/purge", "PUT /admin/team-folders/{id}/groups", "DELETE /admin/team-folders/{id}/groups/{group}"]
-tests = ["server/tests/team_folders.rs::an_administrator_creates_a_team_folder_and_names_stay_unique", "server/tests/team_folders.rs::group_roles_decide_who_gets_the_folder", "server/tests/team_folders.rs::team_folders_can_be_deleted_restored_and_purged", "server/tests/team_folders.rs::team_folders_are_for_administrators_only"]
+tests = ["server/tests/team_folders.rs::an_administrator_creates_a_team_folder_and_names_stay_unique", "server/resources/js/features/admin/dialogs.dom.test.tsx::a team folder is created with its quota in bytes, a refused name stands at its field", "server/tests/team_folders.rs::group_roles_decide_who_gets_the_folder", "server/tests/team_folders.rs::team_folders_can_be_deleted_restored_and_purged", "server/tests/team_folders.rs::team_folders_are_for_administrators_only"]
 [feature.ui]
 route = "/admin/team-folders"
 control = "Team folder cards, create form, role selects"
@@ -1026,7 +1026,7 @@ area = "admin"
 title = "Admin AI and MCP governance: master toggle, Ollama/Ollama Cloud/OpenAI/Anthropic/Gemini config, confirmation policy, and per-app tool restrictions"
 status = "done"
 endpoints = ["GET /admin/ai", "PUT /admin/ai", "POST /admin/ai/test"]
-tests = ["server/tests/ai.rs::ai_is_off_by_default_and_admin_can_configure_provider_and_restrictions"]
+tests = ["server/resources/js/features/admin/ai/AiSettingsView.dom.test.tsx::an empty key field keeps the stored key", "server/resources/js/features/admin/ai/AiSettingsView.dom.test.tsx::removing the stored key is sent and the page then offers no removal", "server/tests/ai.rs::ai_is_off_by_default_and_admin_can_configure_provider_and_restrictions"]
 [feature.ui]
 route = "/admin/ai"
 control = "Admin AI & MCP settings page"
@@ -1235,7 +1235,7 @@ area = "admin"
 title = "Zero-trust network zones (clearweb vs. VPN), per-app exposure policies, zone-filtered global search, ZoneGate UI lock cards, and scalable multi-container roles, S3 blobs and EventBus"
 status = "done"
 endpoints = ["GET /admin/network", "PUT /admin/network/zones", "PUT /admin/network/policies"]
-tests = ["server/tests/network_zones.rs::admin_network_page_enforces_rbac_and_exposes_topology", "server/tests/network_zones.rs::clearweb_gets_403_zone_restricted_on_drive_download_thumbnail_and_zero_search_hits", "server/tests/network_zones.rs::event_bus_pg_listen_notify_delivers_live_events", "server/resources/js/ui/ZoneGate.test.tsx::renders compact lock card when resource access is zone restricted"]
+tests = ["server/tests/network_zones.rs::admin_network_page_enforces_rbac_and_exposes_topology", "server/resources/js/features/admin/network/NetworkView.dom.test.tsx::zones are sent as numbers and lists, and the page then shows what the server stored", "server/resources/js/features/admin/network/NetworkView.dom.test.tsx::only apps that differ from open to everyone are sent as policies", "server/tests/network_zones.rs::clearweb_gets_403_zone_restricted_on_drive_download_thumbnail_and_zero_search_hits", "server/tests/network_zones.rs::event_bus_pg_listen_notify_delivers_live_events", "server/resources/js/ui/ZoneGate.test.tsx::renders compact lock card when resource access is zone restricted"]
 [feature.ui]
 route = "/admin/network"
 control = "Network & zones page: node topology chips, zone CIDR/header editor, and per-app exposure policy rules"

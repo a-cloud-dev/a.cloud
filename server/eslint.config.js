@@ -287,7 +287,7 @@ export default tseslint.config(
     rules: { 'no-restricted-syntax': ['error', ...effectSelectors, ...timerSelectors, ...httpCallSelectors, ...moduleSelectors] },
   },
   {
-    files: ['resources/js/**/*.dom.test.tsx', 'resources/mock/**', 'resources/e2e/**', 'resources/e2e-plugins/**', 'scripts/**', '*.ts', 'eslint/**/*.ts'],
+    files: ['resources/js/**/*.dom.test.tsx', 'resources/js/test-page.tsx', 'resources/mock/**', 'resources/e2e/**', 'resources/e2e-plugins/**', 'scripts/**', '*.ts', 'eslint/**/*.ts'],
     rules: {
       'no-restricted-globals': 'off',
       'no-restricted-syntax': 'off',
