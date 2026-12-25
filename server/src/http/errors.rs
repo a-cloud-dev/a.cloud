@@ -11,6 +11,7 @@ fn is_ocs(path: &str) -> bool {
 }
 
 pub fn configure(errors: &mut Errors, _config: &laravel::config::Config) {
+    errors.dont_flash(["apiKey"]);
     errors.respond(reshape);
 }
 

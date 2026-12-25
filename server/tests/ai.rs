@@ -5,6 +5,7 @@ mod support;
 use acloud_core::Cloud;
 use app::support::Account;
 use laravel::testing::prelude::*;
+use serde_json::Value;
 
 async fn unreadable_settings_close_everything(app: &Application, admin: &Account) {
     let cloud = app.resolve::<Cloud>().await;
@@ -18,6 +19,56 @@ async fn unreadable_settings_close_everything(app: &Application, admin: &Account
         .equals("settings.enabled", false)
         .equals("settings.allowExternalMcp", false)
         .equals("settings.disabledApps", json!(["files"]));
+}
+
+fn ai_form(model: &str) -> Value {
+    json!({
+        "enabled": true,
+        "provider": "ollama_cloud",
+        "endpoint": "https://ollama.com",
+        "model": model,
+        "apiKey": "secret-ollama-token",
+        "clearApiKey": false,
+        "confirmation": "write_only",
+        "disabledApps": ["files"],
+        "allowExternalMcp": true,
+    })
+}
+
+#[laravel::test(app = support::app)]
+async fn a_refused_ai_form_names_the_field_and_keeps_the_key_out_of_the_session(app: Application) {
+    let admin = support::member(&app, "admin", true).await;
+
+    app.put("/admin/ai")
+        .acting_as(&admin)
+        .from("/admin/ai")
+        .json(ai_form("not a model"))
+        .await
+        .assert_redirect_back_with_errors(&["model"])
+        .assert_session_has_input("model", "not a model")
+        .assert_session_missing_input("apiKey");
+}
+
+#[laravel::test(app = support::app)]
+async fn the_connection_test_tells_its_result_on_the_page_once(app: Application) {
+    let admin = support::member(&app, "admin", true).await;
+
+    app.post("/admin/ai/test")
+        .acting_as(&admin)
+        .from("/admin/ai")
+        .json(json!({}))
+        .await
+        .assert_redirect_back();
+    app.get("/admin/ai")
+        .acting_as(&admin)
+        .await
+        .assert_inertia()
+        .has_flash("aiTest.message");
+    app.get("/admin/ai")
+        .acting_as(&admin)
+        .await
+        .assert_inertia()
+        .missing_flash("aiTest");
 }
 
 #[laravel::test(app = support::app)]
@@ -49,28 +100,20 @@ async fn ai_is_off_by_default_and_admin_can_configure_provider_and_restrictions(
         .assert_inertia()
         .component("admin/Ai");
 
-    let saved: acloud_api::AiSettingsView = serde_json::from_value(
-        app.put("/admin/ai")
-            .acting_as(&admin)
-            .json(json!({
-                "enabled": true,
-                "provider": "ollama_cloud",
-                "endpoint": "https://ollama.com",
-                "model": "qwen2.5:14b",
-                "apiKey": "secret-ollama-token",
-                "clearApiKey": false,
-                "confirmation": "write_only",
-                "disabledApps": ["files"],
-                "allowExternalMcp": true,
-            }))
-            .await
-            .assert_ok()
-            .json(),
-    )
-    .expect("saved ai settings");
-    assert!(saved.enabled);
-    assert!(saved.has_api_key);
-    assert_eq!(saved.disabled_apps, vec!["files".to_owned()]);
+    app.put("/admin/ai")
+        .acting_as(&admin)
+        .from("/admin/ai")
+        .json(ai_form("qwen2.5:14b"))
+        .await
+        .assert_redirect_back_without_errors();
+    app.get("/admin/ai")
+        .acting_as(&admin)
+        .await
+        .assert_ok()
+        .assert_inertia()
+        .equals("settings.enabled", true)
+        .equals("settings.hasApiKey", true)
+        .equals("settings.disabledApps", json!(["files"]));
 
     let updated: acloud_api::AiPublicStatus = serde_json::from_value(
         app.get("/ai/status")

@@ -97,7 +97,7 @@ async fn a_person_who_may_not_make_folders_is_refused_and_nothing_is_given() {
         "condition": "always", "conditionRole": null, "enabled": true
     });
     let (status, _) = world.admin_send("POST", "/admin/iam/rules", rule).await;
-    assert_eq!(status, 200);
+    assert_eq!(status, 302);
 
     assert_eq!(make(&world, &world.member, "Scans", true).await.0, 403);
 

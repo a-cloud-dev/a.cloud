@@ -1,8 +1,7 @@
 import { Fragment, useState } from 'react'
 import { router } from '@inertiajs/react'
-import { httpApi } from '@/http/client'
 import { useT } from '@/i18n'
-import { failureText } from '@/i18n/serverErrors'
+import { serverError } from '@/i18n/serverErrors'
 import { RowButtons } from '@/ui/ActionCell'
 import { Button } from '@/ui/Button'
 import { ConfirmRow } from '@/ui/InlineConfirm'
@@ -15,6 +14,7 @@ import { notify, notifyError } from '@/ui/dom/snackbar'
 import { openRow, useListKeys } from '@/ui/hooks/useListKeys'
 import { ActionCell, ActionHead, Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/ui/Table'
 import type { IamRuleView } from '@/types/api'
+import type { RuleErrors } from './fieldErrors'
 import { draftOf, requestOf, type Data } from './model'
 import { RuleDialog } from './RuleDialog'
 import { actionsText, scopeText, whenText, whoText } from './ruleText'
@@ -26,13 +26,9 @@ export function RulesPanel({ data, highlight }: { data: Data; highlight: number 
   const t = useT()
   const [dialog, setDialog] = useState<Dialog>(null)
   useListKeys()
-  async function toggle(rule: IamRuleView, enabled: boolean): Promise<void> {
-    try {
-      await httpApi.updateIamRule(rule.id, requestOf({ ...draftOf(rule, data), enabled }))
-      router.reload({ only: ['rules'] })
-    } catch (failure) {
-      notifyError(failureText(t, failure))
-    }
+  function toggle(rule: IamRuleView, enabled: boolean): void {
+    const refused = (errors: RuleErrors) => notifyError(serverError(t, Object.values(errors)[0]) ?? t('error.generic'))
+    router.put(`/admin/iam/rules/${rule.id}`, requestOf({ ...draftOf(rule, data), enabled }), { preserveScroll: true, only: ['rules'], onError: refused })
   }
   function remove(rule: IamRuleView): void {
     setDialog(null)
@@ -87,7 +83,7 @@ export function RulesPanel({ data, highlight }: { data: Data; highlight: number 
                       <span className="block truncate text-sm">{[whoText(t, data, draft.who), scopeText(t, data, draft), when].filter(Boolean).join(' · ')}</span>
                     </TableCell>
                     <TableCell>
-                      <Switch checked={rule.enabled} label={t('admin.permissions.rules.enable', { name: rule.name })} onChange={(checked) => void toggle(rule, checked)} />
+                      <Switch checked={rule.enabled} label={t('admin.permissions.rules.enable', { name: rule.name })} onChange={(checked) => toggle(rule, checked)} />
                     </TableCell>
                     <ActionCell className="w-24 text-right">
                       <div className={`flex justify-end ${HOVER_ACTION}`}>

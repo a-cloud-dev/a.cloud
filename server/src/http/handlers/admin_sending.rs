@@ -86,10 +86,7 @@ pub async fn show(cloud: Inject<Cloud>) -> Result<Page> {
     Ok(inertia::render("admin/Sending", props! { server }))
 }
 
-pub async fn update(
-    cloud: Inject<Cloud>,
-    Valid(form): Valid<ServerForm>,
-) -> Result<Json<OutgoingServerView>> {
+pub async fn update(cloud: Inject<Cloud>, Valid(form): Valid<ServerForm>) -> Result<Redirect> {
     let host = checked_host(&form.host)?;
     let username = form.username.as_deref().unwrap_or_default().trim();
     let kept = cloud
@@ -107,19 +104,16 @@ pub async fn update(
     };
     cloud.outgoing.set_server(&stored).await?;
 
-    Ok(Json(view(&stored)))
+    Ok(Redirect::back())
 }
 
-pub async fn destroy(cloud: Inject<Cloud>) -> Result<StatusCode> {
+pub async fn destroy(cloud: Inject<Cloud>) -> Result<Redirect> {
     cloud.outgoing.clear_server().await?;
 
-    Ok(StatusCode::NO_CONTENT)
+    Ok(Redirect::back())
 }
 
-pub async fn test(
-    cloud: Inject<Cloud>,
-    Valid(form): Valid<ServerTest>,
-) -> Result<Json<OutgoingTestView>> {
+pub async fn test(cloud: Inject<Cloud>, Valid(form): Valid<ServerTest>) -> Result<Redirect> {
     let to = checked_address(&form.to, "to")?;
     let server = cloud
         .outgoing
@@ -133,11 +127,14 @@ pub async fn test(
         .text("The server can send messages.");
     let sent = mail::to(to).send(message).await;
 
-    Ok(Json(OutgoingTestView {
+    let result = OutgoingTestView {
         ok: sent.is_ok(),
         message: sent
             .err()
             .map(|error| error.to_string())
             .unwrap_or_default(),
-    }))
+    };
+    inertia::flash("sendingTest", result)?;
+
+    Ok(Redirect::back())
 }

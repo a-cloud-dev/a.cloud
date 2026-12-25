@@ -1,8 +1,9 @@
-import { useReducer } from 'react'
+import { useState } from 'react'
+import { router, useForm } from '@inertiajs/react'
 import { CheckIcon, PlugZapIcon, SaveIcon, Trash2Icon } from 'lucide-react'
 import type { AiConfirmationPolicy, AiProviderKind, AiSettingsView, AiTestResult } from '@/types/api'
-import { call } from '@/http/client'
 import { useT } from '@/i18n'
+import { serverError } from '@/i18n/serverErrors'
 import { Button } from '@/ui/Button'
 import { Callout } from '@/ui/Callout'
 import { Card } from '@/ui/Card'
@@ -21,47 +22,28 @@ const DEFAULT_ENDPOINTS: Readonly<Record<AiProviderKind, string>> = {
 
 const APPS = ['files'] as const
 
-type FormState = {
+type Draft = {
   enabled: boolean
   provider: AiProviderKind
   endpoint: string
   model: string
   apiKey: string
-  hasApiKey: boolean
   clearApiKey: boolean
   confirmation: AiConfirmationPolicy
-  disabledApps: readonly string[]
+  disabledApps: string[]
   allowExternalMcp: boolean
-  saving: boolean
-  testing: boolean
-  testResult: AiTestResult | null
 }
 
-function initial(settings: AiSettingsView): FormState {
-  return {
-    enabled: settings.enabled,
-    provider: settings.provider,
-    endpoint: settings.endpoint,
-    model: settings.model,
-    apiKey: '',
-    hasApiKey: settings.hasApiKey,
-    clearApiKey: false,
-    confirmation: settings.confirmation,
-    disabledApps: settings.disabledApps,
-    allowExternalMcp: settings.allowExternalMcp,
-    saving: false,
-    testing: false,
-    testResult: null,
-  }
-}
-
-function merge(state: FormState, patch: Partial<FormState>): FormState {
-  return { ...state, ...patch }
+function draftOf({ enabled, provider, endpoint, model, confirmation, disabledApps, allowExternalMcp }: AiSettingsView): Draft {
+  return { enabled, provider, endpoint, model, apiKey: '', clearApiKey: false, confirmation, disabledApps, allowExternalMcp }
 }
 
 export function AiSettingsView({ settings }: { settings: AiSettingsView }) {
   const t = useT()
-  const [form, patch] = useReducer(merge, settings, initial)
+  const { data: form, setData, transform, put, errors, processing } = useForm(draftOf(settings))
+  const [result, setResult] = useState<AiTestResult | null>(null)
+  const [isTesting, setTesting] = useState(false)
+  const patch = (next: Partial<Draft>) => setData((current) => ({ ...current, ...next }))
 
   const providerOptions: SelectOption<AiProviderKind>[] = [
     { value: 'ollama', label: t('admin.ai.provider.ollama') },
@@ -82,40 +64,22 @@ export function AiSettingsView({ settings }: { settings: AiSettingsView }) {
     patch({ disabledApps: next })
   }
 
-  const save = async () => {
-    patch({ saving: true })
-    try {
-      const updated = await call<AiSettingsView>('put', '/admin/ai', {
-        enabled: form.enabled,
-        provider: form.provider,
-        endpoint: form.endpoint,
-        model: form.model,
-        apiKey: form.apiKey.trim() || null,
-        clearApiKey: form.clearApiKey,
-        confirmation: form.confirmation,
-        disabledApps: form.disabledApps,
-        allowExternalMcp: form.allowExternalMcp,
-      })
-      patch({
-        ...initial(updated),
-        saving: false,
-        testResult: form.testResult,
-      })
-      notify(t('admin.ai.saved'))
-    } catch {
-      patch({ saving: false })
-      notifyError(t('shell.ai.failed'))
-    }
+  const save = () => {
+    transform((data) => ({ ...data, apiKey: data.apiKey.trim() || null }))
+    put('/admin/ai', {
+      preserveScroll: true,
+      onSuccess: () => {
+        patch({ apiKey: '', clearApiKey: false })
+        notify(t('admin.ai.saved'))
+      },
+      onError: () => notifyError(t('shell.ai.failed')),
+    })
   }
 
-  const test = async () => {
-    patch({ testing: true, testResult: null })
-    try {
-      const result = await call<AiTestResult>('post', '/admin/ai/test', {})
-      patch({ testing: false, testResult: result })
-    } catch {
-      patch({ testing: false, testResult: { ok: false, message: t('shell.ai.failed'), models: [] } })
-    }
+  const test = () => {
+    setTesting(true)
+    setResult(null)
+    router.post('/admin/ai/test', {}, { preserveScroll: true, onFlash: ({ aiTest }) => setResult(aiTest ?? null), onFinish: () => setTesting(false) })
   }
 
   return (
@@ -144,17 +108,17 @@ export function AiSettingsView({ settings }: { settings: AiSettingsView }) {
               onChange={(provider) => patch({ provider, endpoint: DEFAULT_ENDPOINTS[provider] })}
             />
           </div>
-          <TextField label={t('admin.ai.endpoint')} value={form.endpoint} onChange={(event) => patch({ endpoint: event.target.value })} />
-          <TextField label={t('admin.ai.model')} value={form.model} onChange={(event) => patch({ model: event.target.value })} />
+          <TextField label={t('admin.ai.endpoint')} error={serverError(t, errors.endpoint)} value={form.endpoint} onChange={(event) => patch({ endpoint: event.target.value })} />
+          <TextField label={t('admin.ai.model')} error={serverError(t, errors.model)} value={form.model} onChange={(event) => patch({ model: event.target.value })} />
           <div className="grid gap-2">
             <TextField
               type="password"
               label={t('admin.ai.apiKey')}
-              helper={form.hasApiKey ? t('admin.ai.apiKeyPlaceholder') : undefined}
+              helper={settings.hasApiKey ? t('admin.ai.apiKeyPlaceholder') : undefined}
               value={form.apiKey}
               onChange={(event) => patch({ apiKey: event.target.value, clearApiKey: false })}
             />
-            {form.hasApiKey && !form.clearApiKey ? (
+            {settings.hasApiKey && !form.clearApiKey ? (
               <div className="flex items-center justify-between gap-2">
                 <StatusChip tone="success" label={t('admin.ai.apiKeySaved')} />
                 <Button variant="text" compact icon={Trash2Icon} onClick={() => patch({ clearApiKey: true, apiKey: '' })}>
@@ -189,13 +153,13 @@ export function AiSettingsView({ settings }: { settings: AiSettingsView }) {
           </div>
         </Card>
 
-        {form.testResult ? (
-          <Callout tone={form.testResult.ok ? 'info' : 'warning'} title={form.testResult.message}>
-            {form.testResult.models.length > 0 ? (
+        {result ? (
+          <Callout tone={result.ok ? 'info' : 'warning'} title={result.message}>
+            {result.models.length > 0 ? (
               <div className="mt-2 flex flex-col gap-2">
                 <span className="text-xs text-muted-foreground">{t('admin.ai.modelsFound')}</span>
                 <div className="flex flex-wrap gap-1.5">
-                  {form.testResult.models.slice(0, 12).map((name) => (
+                  {result.models.slice(0, 12).map((name) => (
                     <Button key={name} variant={form.model === name ? 'filled' : 'outlined'} compact icon={form.model === name ? CheckIcon : undefined} onClick={() => patch({ model: name })}>
                       {name}
                     </Button>
@@ -207,10 +171,10 @@ export function AiSettingsView({ settings }: { settings: AiSettingsView }) {
         ) : null}
 
         <div className="flex flex-wrap items-center gap-2.5">
-          <Button variant="filled" icon={SaveIcon} disabled={form.saving} onClick={() => void save()}>
+          <Button variant="filled" icon={SaveIcon} disabled={processing} onClick={save}>
             {t('admin.ai.save')}
           </Button>
-          <Button variant="outlined" icon={PlugZapIcon} disabled={form.testing} onClick={() => void test()}>
+          <Button variant="outlined" icon={PlugZapIcon} disabled={isTesting} onClick={test}>
             {t('admin.ai.test')}
           </Button>
         </div>
