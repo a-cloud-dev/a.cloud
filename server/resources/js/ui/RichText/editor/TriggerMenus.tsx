@@ -4,7 +4,7 @@ import { SuggestMenu, type Suggestion } from '../../SuggestMenu'
 import { useAsyncResult } from '../../hooks/useAsyncResult'
 import { insertAppBlock, insertMention, insertPageLink, removeRange } from '../blocks/blocks'
 import type { TextEngine } from '../engine/TextEngine'
-import { useLabels } from '../labels'
+import { useT } from '@/i18n'
 import type { AppBlock } from '../plugins/appBlocks'
 import type { TriggerStore } from '../plugins/trigger'
 import type { PageHit, PersonHit, RichSources } from './hits'
@@ -25,7 +25,7 @@ function fromFeed({ hits, onSearch }: MentionFeed, query: string): readonly Pers
 }
 
 export function TriggerMenus({ engine, store, actions, sources, feed, blocks = [] }: Props) {
-  const t = useLabels()
+  const t = useT()
   const { trigger, active } = useSyncExternalStore(store.subscribe, store.get, store.get)
   const kind = trigger && trigger.kind !== 'issue' ? trigger.kind : null
   const query = trigger?.query ?? ''
@@ -45,7 +45,7 @@ export function TriggerMenus({ engine, store, actions, sources, feed, blocks = [
   const suggestions: Record<'slash' | 'mention' | 'page', () => readonly Suggestion[]> = {
     slash: () => [
       ...slash.map((item) => ({ id: item.id, label: t(item.label), description: t(item.hint), icon: item.icon, group: t(item.group) })),
-      ...own.map((block) => ({ id: `block:${block.key}`, label: block.label, icon: BlocksIcon, group: t('group.blocks') })),
+      ...own.map((block) => ({ id: `block:${block.key}`, label: block.label, icon: BlocksIcon, group: t('rt.group.blocks') })),
     ],
     mention: () => people.map((person) => ({ id: String(person.id), label: person.name, icon: UserIcon })),
     page: () => pages.map((page) => ({ id: page.id, label: `${page.emoji ? `${page.emoji} ` : ''}${page.title}`, description: page.detail, icon: FileTextIcon })),
@@ -69,5 +69,5 @@ export function TriggerMenus({ engine, store, actions, sources, feed, blocks = [
   const shown = kind === 'slash' || (kind === 'mention' && actions.mention !== undefined) || (kind === 'page' && actions.page !== undefined)
   store.offer({ count: items.length, pick })
   const name = kind ?? 'slash'
-  return <SuggestMenu open={shown} rect={trigger?.rect ?? null} label={t(`${name}.label`)} items={items} active={Math.min(active, Math.max(0, items.length - 1))} emptyText={t(`${name}.empty`)} onPick={pick} onHover={(index) => store.setActive(index)} onClose={() => store.dismiss()} />
+  return <SuggestMenu open={shown} rect={trigger?.rect ?? null} label={t(`rt.${name}.label`)} items={items} active={Math.min(active, Math.max(0, items.length - 1))} emptyText={t(`rt.${name}.empty`)} onPick={pick} onHover={(index) => store.setActive(index)} onClose={() => store.dismiss()} />
 }

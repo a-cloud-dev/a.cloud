@@ -3,11 +3,9 @@ import { act, createElement } from 'react'
 import { describe, expect, test } from 'vitest'
 import { compactModel } from '../engine/compact'
 import { createRichEngine } from '../engine/richEngine'
-import { richTextLabels } from '../labels'
 import { render } from '../testing/render'
 import { RichEditor, type Attached } from './RichEditor'
 
-const labels = richTextLabels((key) => key)
 
 function document() {
   const changes: unknown[] = []
@@ -20,7 +18,7 @@ function uploading() {
   const first = document()
   const pending: ((value: Attached) => void)[] = []
   const attach = () => new Promise<Attached>((resolve) => pending.push(resolve))
-  const editor = (rich: typeof first.rich, editable: boolean) => createElement(RichEditor, { rich, editable, labels, attach })
+  const editor = (rich: typeof first.rich, editable: boolean) => createElement(RichEditor, { rich, editable, attach })
   const view = render(editor(first.rich, true))
   const pick = () => {
     const input = view.host.querySelector('input[type=file]')

@@ -3,14 +3,12 @@ import { createRoot, type Root } from 'react-dom/client'
 import { afterEach, beforeEach, expect, test, vi } from 'vitest'
 import { toggleList } from './commands/lists'
 import { createCompactEngine } from './engine/compact'
-import { richTextLabels } from './labels'
 import type { DocNode } from './model/wire'
-import { RichField, type RichLabels } from './field/RichField'
+import { RichField } from './field/RichField'
 import { RichText, type RichTextProps } from './RichText'
 
 Object.assign(globalThis, { IS_REACT_ACT_ENVIRONMENT: true })
 
-const fieldLabels: RichLabels = { save: 'save', cancel: 'cancel', placeholder: 'placeholder', field: 'field', linkPrompt: 'link', toolbar: 'toolbar', bold: 'bold', italic: 'italic', underline: 'underline', strike: 'strike', bullets: 'bullets', numbers: 'numbers', checks: 'checks', heading: 'heading', clear: 'clear', undo: 'undo', redo: 'redo', link: 'linkButton' }
 
 function checklist(): DocNode {
   const engine = createCompactEngine(null, { readOnly: false, label: 'x', lang: 'en', onChange: () => undefined })
@@ -32,7 +30,7 @@ afterEach(async () => {
   document.body.replaceChildren()
 })
 
-const show = (props: Omit<RichTextProps, 'labels'>) => act(async () => root.render(<RichText {...props} labels={richTextLabels((key) => key)} />))
+const show = (props: RichTextProps) => act(async () => root.render(<RichText {...props} />))
 const editor = () => host.querySelector('[role="textbox"]')
 
 test('it takes the keyboard when asked to', async () => {
@@ -60,7 +58,7 @@ test('a reader who may tick hands on the new text and not a change', async () =>
 })
 
 test('a field that is asked for the keyboard opens ready to type', async () => {
-  await act(async () => root.render(<RichField value={null} version="1" labels={fieldLabels} lang="en" autoFocus onSave={() => undefined} />))
+  await act(async () => root.render(<RichField value={null} version="1" label="Description" lang="en" autoFocus onSave={() => undefined} />))
   expect(document.activeElement).toBe(editor())
 })
 
@@ -81,7 +79,7 @@ test('mod+enter is left to the page in a compact text, and breaks no page', asyn
 })
 
 test('an empty field has the edge of a field', async () => {
-  await act(async () => root.render(<RichField value={null} version="1" labels={fieldLabels} lang="en" onSave={() => undefined} />))
+  await act(async () => root.render(<RichField value={null} version="1" label="Description" lang="en" onSave={() => undefined} />))
 
   expect(host.querySelector('button')?.className).toContain('border-input')
 })

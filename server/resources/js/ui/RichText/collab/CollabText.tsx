@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState, useSyncExternalStore } from 'react'
+import { tNow, useT } from '@/i18n'
 import { notifyError } from '../../dom/snackbar'
 import { useCreated } from '../../hooks/useCreated'
 import { RichText, SessionText, type RichTextProps } from '../RichText'
@@ -25,6 +26,7 @@ function Editing({ live, state, ...props }: CollabTextProps & { live: LiveText; 
 }
 
 function Shared({ live, ...props }: CollabTextProps & { live: LiveText }) {
+  const t = useT()
   const state = useSyncExternalStore(live.collab.subscribe, live.collab.current)
   if (!state.isReady) return <RichText {...props} readOnly />
   return (
@@ -32,7 +34,7 @@ function Shared({ live, ...props }: CollabTextProps & { live: LiveText }) {
       <People members={state.members} self={state.self} />
       {state.closed && (
         <p role="status" className="px-2 py-1 text-sm text-destructive">
-          {props.labels[`closed.${state.closed}`]}
+          {t(`rt.closed.${state.closed}`)}
         </p>
       )}
       <Editing key={state.generation} {...props} live={live} state={state} />
@@ -51,10 +53,9 @@ export function CollabText(props: CollabTextProps) {
       place: latest.current.place,
       join: latest.current.join,
       value: () => latest.current.value,
-      labels: () => latest.current.labels,
       onSave: (value) => latest.current.onSave(value),
       newName: latest.current.newName,
-      onRefused: (problem) => notifyError(latest.current.labels[problem]),
+      onRefused: (problem) => notifyError(tNow(`rt.${problem}`)),
     })
     created.collab.start()
     setLive(created)

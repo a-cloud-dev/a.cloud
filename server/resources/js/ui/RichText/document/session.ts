@@ -3,7 +3,7 @@ import { compactModel } from '../engine/compact'
 import type { SharedEditing } from '../collab/shared'
 import type { TextEngine } from '../engine/TextEngine'
 import { createRichEngine, type RichEngine } from '../engine/richEngine'
-import type { RichTextLabels } from '../labels'
+import { tNow } from '@/i18n'
 import { readNode } from '../model/load'
 import { serializeNode } from '../model/serialize'
 import type { DocNode } from '../model/wire'
@@ -21,7 +21,6 @@ export type SessionInput = {
   value: DocNode | null
   readOnly: boolean
   tickable?: boolean
-  labels: RichTextLabels
   lang: string
   onNavigate: (href: string) => void
   shared?: SharedEditing
@@ -46,17 +45,17 @@ export class RichTextSession {
   private handlers: Handlers = { change: () => undefined, refuse: () => undefined }
 
   constructor(input: SessionInput) {
-    const { labels, shared } = input
+    const { shared } = input
     const judged = shared ? repairDocument : undefined
     this.measure = createMeasure(judged)
     this.rich = createRichEngine({
       model: compactModel(this.accept(input.value)),
-      label: labels.editor,
+      label: tNow('rt.editor'),
       lang: input.lang,
       readOnly: input.readOnly,
       tickable: input.tickable,
       compact: true,
-      context: { tocTitle: labels.toc, childrenTitle: '', plainCode: labels['code.plain'] },
+      context: { tocTitle: tNow('rt.toc'), childrenTitle: '', plainCode: tNow('rt.code.plain') },
       media: embeddedOnly,
       plugins: [...(shared?.plugins ?? []), documentGuard({ measure: this.measure, refused: (problem) => this.handlers.refuse(problem), isFromOthers: shared?.isFromOthers, judged }), imageSources(() => this.images), appBlocks(() => this.blocks), headingAddresses],
       history: shared?.history,

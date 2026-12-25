@@ -1,11 +1,11 @@
 import { useSyncExternalStore } from 'react'
-import { documentLanguage } from '../../dom/documentLanguage'
+import { useT } from '@/i18n'
 import type { RichTextSession } from '../document/session'
-import type { RichTextLabels } from '../labels'
 
-export function Fullness({ session, labels }: { session: RichTextSession; labels: RichTextLabels }) {
+export function Fullness({ session }: { session: RichTextSession }) {
+  const t = useT()
   const excess = useSyncExternalStore(session.watch, session.excess, session.excess)
-  const text = excess === null ? '' : excess === 0 ? labels.nearlyFull : labels.tooLong.replace('{n}', excess.toLocaleString(documentLanguage()))
+  const text = excess === null ? '' : excess === 0 ? t('rt.nearlyFull') : t('rt.tooLong', { n: excess })
   return (
     <p role="status" className="px-2 text-sm text-muted-foreground not-empty:py-1 data-[over]:text-destructive" data-over={excess ? '' : undefined}>
       {text}

@@ -2,7 +2,6 @@ import { act, createElement } from 'react'
 import { TextSelection } from 'prosemirror-state'
 import { createRoot, type Root } from 'react-dom/client'
 import { afterEach, beforeEach, expect, test, vi } from 'vitest'
-import { richTextLabels } from '../labels'
 import type { DocNode } from '../model/wire'
 import { CollabText } from './CollabText'
 import { createLiveText, type LiveText } from './live'
@@ -11,7 +10,6 @@ import { TestRoom } from './testing/testRoom'
 
 Object.assign(globalThis, { IS_REACT_ACT_ENVIRONMENT: true })
 
-const labels = richTextLabels((key) => key)
 const text: DocNode = { type: 'doc', content: [{ type: 'paragraph', content: [{ type: 'text', text: 'The boat house needs paint' }] }] }
 let roots: Root[] = []
 let names = 0
@@ -21,12 +19,12 @@ const pass = (ms = 200) => act(() => vi.advanceTimersByTimeAsync(ms))
 async function open(room: TestRoom, seat: string) {
   const root = createRoot(document.body.appendChild(document.createElement('div')))
   roots = [...roots, root]
-  await act(async () => root.render(createElement(CollabText, { place: 'page/1', join: room.join(seat), value: text, labels, attach: () => () => undefined, newName: () => `n${++names}`, onSave: () => undefined })))
+  await act(async () => root.render(createElement(CollabText, { place: 'page/1', join: room.join(seat), value: text, attach: () => () => undefined, newName: () => `n${++names}`, onSave: () => undefined })))
   await pass()
 }
 
 function writing(room: TestRoom, seat: string) {
-  const live = createLiveText({ place: 'page/1', join: room.join(seat), value: () => text, labels: () => labels, onSave: () => undefined, onRefused: () => undefined, newName: () => `n${++names}` })
+  const live = createLiveText({ place: 'page/1', join: room.join(seat), value: () => text, onSave: () => undefined, onRefused: () => undefined, newName: () => `n${++names}` })
   live.collab.start()
   return live
 }
@@ -110,7 +108,7 @@ test('a text that stays closed says why, but not while the page loads itself aga
   expect(told()).toBe('')
   await pass(5000)
 
-  expect(told()).toBe('closed.updated')
+  expect(told()).toBe('This app was updated. Reload the page to go on writing.')
 })
 
 test('whoever may no longer open the text is told at once', async () => {
@@ -119,5 +117,5 @@ test('whoever may no longer open the text is told at once', async () => {
 
   await act(async () => room.seat('before').listen({ t: 'closed', reason: 'revoked' }))
 
-  expect(document.querySelector('[role="status"]')?.textContent).toBe('closed.revoked')
+  expect(document.querySelector('[role="status"]')?.textContent).toBe('You can no longer write here. Your access has changed.')
 })

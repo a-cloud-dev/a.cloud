@@ -5,9 +5,8 @@ import { draw } from '@/test-page'
 import { Dialog } from '../Dialog'
 import { insertText } from './commands/insert'
 import { TextEngine } from './engine/TextEngine'
-import { RichField, type RichLabels } from './field/RichField'
+import { RichField } from './field/RichField'
 import type { Source } from './field/Suggestions'
-import { richTextLabels } from './labels'
 import { RichText } from './RichText'
 
 const focused = vi.spyOn(TextEngine.prototype, 'focus')
@@ -15,11 +14,8 @@ vi.spyOn(EditorView.prototype, 'coordsAtPos').mockReturnValue({ left: 0, right: 
 
 beforeEach(() => void focused.mockClear())
 
-const labels: RichLabels = { save: '', cancel: '', placeholder: '', field: '', linkPrompt: '', toolbar: '', bold: '', italic: '', underline: '', strike: '', bullets: '', numbers: '', checks: '', heading: '', clear: '', undo: '', redo: '', link: '' }
 const people = [{ id: 1, name: 'Ada' }, { id: 2, name: 'Ann' }]
 const source: Source = {
-  list: 'Suggestions',
-  commandLabels: { h1: 'Heading 1', h2: 'Heading 2', bullets: 'Bullets', numbers: 'Numbers', checks: 'Checks', bold: 'Bold', mention: 'Mention', issue: 'Issue' },
   people: async () => people.map(({ id, name }) => ({ id: `u${id}`, label: name, text: name, userId: id })),
   issues: async () => [],
 }
@@ -47,8 +43,8 @@ async function open(element: ReactElement) {
   return { write, press, blocks, mentioned }
 }
 
-const field = <RichField value={null} version="1" labels={labels} lang="en" autoFocus source={source} onSave={() => undefined} />
-const page = <RichText value={null} autoFocus labels={richTextLabels((key) => key)} mentions={people} />
+const field = <RichField value={null} version="1" label="Description" lang="en" autoFocus source={source} onSave={() => undefined} />
+const page = <RichText value={null} autoFocus mentions={people} />
 
 describe.each([['the small field', field], ['the page editor', page]])('suggestions in %s', (_name, element) => {
   test('the arrows walk the commands around the ends and enter runs the marked one', async () => {

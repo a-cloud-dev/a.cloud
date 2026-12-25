@@ -1,5 +1,6 @@
 import { lazy, Suspense, useState } from 'react'
 import type { PropsOf } from '@a-cloud/ui/contract'
+import { useT } from '@/i18n'
 import { uploadForPlugin } from '@/http/pluginCall'
 import { documentLanguage } from '@/ui/dom/documentLanguage'
 import { useCreated } from '@/ui/hooks/useCreated'
@@ -8,7 +9,6 @@ import { embeddedOnly } from '@/ui/RichText/document/images'
 import { validateDocument } from '@/ui/RichText/document/validate'
 import type { AppBlock } from '@/ui/RichText/plugins/appBlocks'
 import { useDraft } from './draft.ts'
-import { useRichWording } from './richLabels.ts'
 import { sends, usePageFiles, type PartProps } from './part.ts'
 import { fileAddress, type Session } from './session.ts'
 import { createPageSearch, createSearch } from './suggestions.ts'
@@ -49,7 +49,6 @@ function usePageLinks(session: Session, id: number, events: readonly string[]) {
 function LiveText({ session, node }: Props) {
   const { id, props, events } = node
   const on = sends(session, node)
-  const { full } = useRichWording()
   const writes = events.includes('change') && !props.readOnly
   const [value, change] = useDraft(session, id, props.value, writes, 'change', 'typed')
   const [added, setAdded] = useState<readonly RichTextImage[]>([])
@@ -67,7 +66,6 @@ function LiveText({ session, node }: Props) {
   }
   const mention = async (query: string) => setPeople((await search('mention', query)).map((hit) => ({ id: hit.id, name: hit.label })))
   const shared = {
-    labels: full,
     autoFocus: props.autoFocus,
     images: [...added.filter((image) => !stored.some(({ src }) => src === image.src)), ...stored],
     mentions: events.includes('search') ? people : undefined,
@@ -92,14 +90,14 @@ function LiveText({ session, node }: Props) {
 function SavedText({ session, node }: Props) {
   const { id, props, events } = node
   const files = usePageFiles(session)
-  const wording = useRichWording()
+  const t = useT()
   const [value, save] = useDraft(session, id, props.value, true, 'save', 'committed')
   const search = useCreated(() => createSearch(session, id))
   const pages = usePageLinks(session, id, events)
   if (value !== null && !validateDocument(value).ok) {
     return (
       <p role="alert" className="text-sm text-muted-foreground">
-        {wording.full.invalid}
+        {t('rt.invalid')}
       </p>
     )
   }
@@ -107,8 +105,6 @@ function SavedText({ session, node }: Props) {
   const source =
     people || pages
       ? {
-          list: wording.list,
-          commandLabels: wording.commands,
           people: async (query: string) => (people ? (await search('mention', query)).map((hit) => ({ id: `u${hit.id}`, label: hit.label, text: hit.text, userId: hit.id })) : []),
           issues: async (query: string) => (people ? (await search('issue', query)).map((hit) => ({ id: `i${hit.id}`, label: hit.label, text: hit.text })) : []),
           pages: pages ? async (query: string) => (await pages(query)).map(({ href, title }) => ({ id: href, label: title, text: '', href })) : undefined,
@@ -118,13 +114,13 @@ function SavedText({ session, node }: Props) {
     <RichField
       value={value}
       version={JSON.stringify(value)}
-      labels={wording.field(props.label, props.placeholder)}
+      label={props.label}
+      placeholder={props.placeholder}
       lang={documentLanguage()}
       source={source}
       onSave={save}
       autoFocus={props.autoFocus}
       media={embeddedOnly}
-      titles={{ toc: wording.full.toc, plainCode: wording.full['code.plain'] }}
       images={storedImages(files, props)}
       blocks={blocksOf(session, props)}
     />

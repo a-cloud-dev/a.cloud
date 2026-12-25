@@ -1,3 +1,4 @@
+import '../testing/dom'
 import { expect, test } from 'vitest'
 import { insertText } from '../commands/insert'
 import { createCompactEngine } from '../engine/compact'
