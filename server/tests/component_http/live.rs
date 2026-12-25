@@ -32,7 +32,7 @@ pub(super) struct Editing {
     _shelf: Shelf,
     pub(super) node: i64,
     pub(super) digest: String,
-    watching: String,
+    pub(super) watching: String,
 }
 
 pub(super) struct Page {
@@ -137,8 +137,18 @@ impl Editing {
     }
 
     pub(super) async fn open(&self, router: &axum::Router) -> Page {
+        self.open_at(router, &self.watching).await
+    }
+
+    pub(super) async fn open_at(&self, router: &axum::Router, address: &str) -> Page {
+        let mut page = self.open_unnamed(router, address).await;
+        page.name = page.event("hello").await;
+        page
+    }
+
+    pub(super) async fn open_unnamed(&self, router: &axum::Router, address: &str) -> Page {
         let mut request = Request::builder()
-            .uri(&self.watching)
+            .uri(address)
             .header("x-acloud-zone", self.zone)
             .body(Body::empty())
             .expect("a request");
@@ -148,13 +158,11 @@ impl Editing {
         );
         let response = router.clone().oneshot(request).await.expect("a response");
         assert_eq!(response.status(), 200);
-        let mut page = Page {
+        Page {
             lines: response.into_body().into_data_stream(),
             unread: String::new(),
             name: String::new(),
-        };
-        page.name = page.event("hello").await;
-        page
+        }
     }
 
     pub(super) async fn post(&self, action: &str, body: Value) -> (u16, Value) {

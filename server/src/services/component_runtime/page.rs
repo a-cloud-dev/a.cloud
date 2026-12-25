@@ -7,6 +7,7 @@ use acloud_core::plugins::{ComponentPageRef, LivePage};
 use acloud_runtime::{
     Authorizer, Caller, Denial, Digest, EntryRequest, GenerationId, Identity, PluginId,
 };
+use tokio::sync::OwnedSemaphorePermit;
 use tokio::sync::mpsc::UnboundedSender;
 use tokio_util::sync::CancellationToken;
 
@@ -63,6 +64,9 @@ fn entry(caller: &Caller, page: &LivePage) -> EntryRequest {
 }
 
 fn denied(denial: Denial) -> RuntimeFailure {
+    if denial.is_unavailable && !denial.is_provider_gone {
+        return RuntimeFailure::Stopped;
+    }
     RuntimeFailure::Call(acloud_runtime::Error::Denied(denial.to_string()))
 }
 
@@ -81,6 +85,11 @@ impl ComponentRuntime {
     pub(crate) async fn seats_in_use(&self) -> usize {
         let flight = self.flight().await;
         flight.map_or(0, |flight| flight.engine().held_rooms.taken())
+    }
+
+    pub(crate) async fn every_free_seat(&self) -> Option<OwnedSemaphorePermit> {
+        let flight = self.flight().await.ok()?;
+        flight.engine().held_rooms.every_free_seat()
     }
 }
 
@@ -233,5 +242,21 @@ impl Flight {
         self.engine()
             .handle_page(&lease, plugin, caller, visit, cancel)
             .await
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn a_right_that_could_not_be_looked_up_is_not_refused() {
+        let unknown = denied(Denial::unavailable("no database"));
+        assert!(matches!(unknown, RuntimeFailure::Stopped), "{unknown}");
+
+        for refused in [Denial::new("no right"), Denial::provider_gone("off")] {
+            let failure = denied(refused);
+            assert!(matches!(failure, RuntimeFailure::Call(_)), "{failure}");
+        }
     }
 }

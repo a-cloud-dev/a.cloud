@@ -1,36 +1,12 @@
 import { afterEach, beforeEach, expect, test, vi } from 'vitest'
 import { follow, type Watching } from './changes'
+import { FakeSource } from './fakeSource'
 import { createLiveRooms } from './liveRooms'
 
 let pending: (() => void)[] = []
 const later = (run: () => void) => {
   pending.push(run)
   return () => {}
-}
-
-class FakeSource {
-  static CLOSED = 2
-  static opened: FakeSource[] = []
-  readyState = 1
-  isClosed = false
-  onmessage: ((event: { data: string }) => void) | null = null
-  onerror: (() => void) | null = null
-  constructor(readonly url: string) {
-    FakeSource.opened.push(this)
-  }
-  close() {
-    this.isClosed = true
-  }
-  say(only: string[]) {
-    this.hear({ only })
-  }
-  hear(message: unknown) {
-    this.onmessage?.({ data: JSON.stringify(message) })
-  }
-  addEventListener(_: string, listener: (event: { data: string }) => void) {
-    this.hello = (name) => listener({ data: name })
-  }
-  hello: (name: string) => void = () => {}
 }
 
 const watching = (url: string, watches = true): Watching => ({ url, key: url, watches })

@@ -116,3 +116,12 @@ pub async fn seats_in_use(app: &Application) -> impl AsyncFn() -> usize + use<> 
         .await;
     async move || runtime.seats_in_use().await
 }
+
+pub async fn every_free_seat(
+    app: &Application,
+) -> impl AsyncFn() -> Option<tokio::sync::OwnedSemaphorePermit> + use<> {
+    let runtime = app
+        .resolve::<crate::services::component_runtime::ComponentRuntime>()
+        .await;
+    async move || runtime.every_free_seat().await
+}

@@ -53,6 +53,10 @@ async fn what_only_the_shell_asks_for_does_not_run_the_app() {
     let editing = following().await;
     let router = editing.world.database.process().await.into_router();
     let mut page = editing.open(&router).await;
+    assert!(
+        page.loads_again(SOON).await,
+        "a new server cannot know what was missed"
+    );
 
     let (status, props) = reload(&editing, "admin", "notifications").await;
     assert_eq!(

@@ -16,6 +16,7 @@ mod news;
 mod notices;
 mod outgoing;
 mod peers;
+mod recent;
 mod reservations;
 mod secret_admin;
 mod secrets;

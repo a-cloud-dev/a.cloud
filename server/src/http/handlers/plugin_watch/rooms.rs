@@ -115,13 +115,19 @@ impl Rooms {
         member: &str,
         after: Option<i64>,
     ) -> bool {
-        let Ok(Some(held)) = line.rooms.member(member).await else {
+        let Ok(found) = line.rooms.member(member).await else {
+            return false;
+        };
+        let Some(held) = found else {
             return true;
         };
         if held.person != line.person() || held.room != *room {
             return true;
         }
-        let Some((flight, allowed)) = line.access(room).await else {
+        let Ok(access) = line.access(room).await else {
+            return false;
+        };
+        let Some((flight, allowed)) = access else {
             return true;
         };
         let write = allowed.rights.write;
@@ -228,10 +234,11 @@ impl Rooms {
         true
     }
 
+    pub(super) fn is_refused(&self) -> bool {
+        self.place.is_refused()
+    }
+
     pub(super) async fn withdraw(&self, sender: &Sender) {
-        if !self.place.is_refused() {
-            return;
-        }
         let farewell = async {
             for held in &self.held {
                 let message = closed(&held.room, LiveClosed::Revoked);

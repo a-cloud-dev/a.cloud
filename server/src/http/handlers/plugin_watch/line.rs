@@ -1,14 +1,15 @@
+use std::result::Result;
 use std::time::Duration;
 
 use acloud_api::{LiveClosed, LiveMemberView, LiveMessage, LiveOpView, LiveRoomRef};
 use acloud_core::capabilities::{LiveOp, LiveRooms, Room, RoomStanding};
-use acloud_runtime::{Caller, Identity};
+use acloud_runtime::{Caller, Error, Identity};
 use laravel::http::sse::{Event, Sender};
 use laravel::prelude::*;
 use tokio::time::timeout;
 use tokio_util::sync::CancellationToken;
 
-use crate::services::component_runtime::{ComponentRuntime, Flight, Place};
+use crate::services::component_runtime::{ComponentRuntime, Flight, Place, RuntimeFailure};
 
 const SENT_WITHIN: Duration = Duration::from_secs(10);
 
@@ -79,14 +80,21 @@ impl Line<'_> {
         matches!(timeout(SENT_WITHIN, sent).await, Ok(Ok(())))
     }
 
-    pub(super) async fn access(&self, room: &Room) -> Option<(Flight, RoomStanding)> {
-        let flight = self.runtime.flight().await.ok()?;
-        let (version, rights) = flight
-            .room_access(self.plugin, self.caller, (&room.kind, &room.id))
-            .await
-            .ok()
-            .filter(|(_, rights)| rights.read)?;
-        Some((flight, RoomStanding { version, rights }))
+    pub(super) async fn access(
+        &self,
+        room: &Room,
+    ) -> Result<Option<(Flight, RoomStanding)>, RuntimeFailure> {
+        let flight = self.runtime.flight().await?;
+        let access = flight.room_access(self.plugin, self.caller, (&room.kind, &room.id));
+        let (version, rights) = match access.await {
+            Ok(found) => found,
+            Err(RuntimeFailure::Call(Error::Denied(_)) | RuntimeFailure::NoEndpoint) => {
+                return Ok(None);
+            }
+            Err(error) => return Err(error),
+        };
+        let standing = RoomStanding { version, rights };
+        Ok(rights.read.then_some((flight, standing)))
     }
 
     pub(super) async fn presence(&self, room: &Room) -> bool {

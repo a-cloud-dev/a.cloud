@@ -10,7 +10,7 @@ use acloud_core::capabilities::{
 };
 use acloud_core::plugins::{Proof, Standing};
 use tokio::sync::broadcast::error::RecvError;
-use tokio::sync::{Semaphore, mpsc};
+use tokio::sync::{OwnedSemaphorePermit, Semaphore, mpsc};
 use tokio::task::JoinHandle;
 use tokio::time::{Instant, sleep};
 
@@ -73,6 +73,11 @@ impl HeldRooms {
 
     pub(super) fn taken(&self) -> usize {
         ROOMS_PER_SERVER - self.free.available_permits()
+    }
+
+    pub(super) fn every_free_seat(&self) -> Option<OwnedSemaphorePermit> {
+        let free = u32::try_from(self.free.available_permits()).ok()?;
+        Arc::clone(&self.free).try_acquire_many_owned(free).ok()
     }
 
     pub(super) fn seat(

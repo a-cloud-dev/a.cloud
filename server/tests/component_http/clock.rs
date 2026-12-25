@@ -4,7 +4,7 @@ use acloud_core::Cloud;
 use acloud_core::testing::rights::{mute_notifications, stall_rights};
 use laravel::Application;
 use laravel::testing::prelude::*;
-use serde_json::json;
+use serde_json::{Value, json};
 use tokio::io::{AsyncReadExt, copy, sink};
 use tokio::net::TcpListener;
 
@@ -51,11 +51,14 @@ async fn is_told_in_time(page: &mut Page) {
     assert!(since.elapsed() < WITHDRAWN, "{:?}", since.elapsed());
 }
 
-async fn is_let_go_in_time(page: &mut Page) {
+async fn is_let_go_in_time(page: &mut Page) -> Value {
     let since = Instant::now();
     let said = page.rest().await.expect("the stream goes on");
     assert!(since.elapsed() < WITHDRAWN, "{:?}", since.elapsed());
     assert!(!said.contains("revoked"), "taken for a refusal: {said}");
+    let (_, later) = said.split_once("event: later").expect("no word of later");
+    let told = later.lines().find_map(|line| line.strip_prefix("data: "));
+    serde_json::from_str(told.expect("an address")).expect("words for a page")
 }
 
 async fn a_room_unheard(bus: &[(&str, &str)]) {
@@ -88,11 +91,18 @@ async fn a_server_that_hears_nothing_closes_a_room_in_time_with_nats() {
 
 async fn a_room_without_a_database(bus: &[(&str, &str)]) {
     let editing = editing().await;
-    let (mut page, _) = in_a_room(&editing, bus).await;
+    let router = editing.world.database.node(bus).await.into_router();
+    let mut page = editing.open(&router).await;
+    editing.join(&mut page).await;
 
     stall(&editing.world.app, A_LONG_STALL).await;
 
-    is_let_go_in_time(&mut page).await;
+    let later = is_let_go_in_time(&mut page).await;
+    assert_eq!(later["isBusy"], false);
+    tokio::time::sleep(A_LONG_STALL).await;
+    let address = later["url"].as_str().expect("an address");
+    let mut back = editing.open_at(&router, address).await;
+    editing.join(&mut back).await;
 }
 
 #[tokio::test(flavor = "multi_thread")]
