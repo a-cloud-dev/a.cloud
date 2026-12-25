@@ -2,7 +2,8 @@ import { useEffect, useEffectEvent, useRef, useState, type DragEvent, type Keybo
 import { defaultRangeExtractor, useVirtualizer } from '@tanstack/react-virtual'
 import { dropIndex, withoutDragged, type BoardCard } from './boardMove'
 import { useAutoScroll } from './hooks/useAutoScroll'
-import { cardRows, useBoardFocus } from './boardFocus'
+import { cardRows } from './cardRows'
+import { useFocusRequest } from './hooks/useFocusRequest'
 import { cn } from './shadcn/utils'
 
 type Props<C extends BoardCard> = {
@@ -51,7 +52,7 @@ export function BoardColumn<C extends BoardCard>({ name, cards, bounded, face, s
     rangeExtractor: (range) => [...new Set([...defaultRangeExtractor(range), stop, draggedAt])].filter((index) => index >= 0 && index < cards.length).sort((a, b) => a - b),
   })
 
-  useBoardFocus(scroll, focus, onFocused)
+  useFocusRequest(scroll, focus, onFocused)
   const showCard = useEffectEvent((index: number) => virtualizer.scrollToIndex(index))
   useEffect(() => {
     if (reveal !== null) showCard(reveal)
@@ -107,6 +108,7 @@ export function BoardColumn<C extends BoardCard>({ name, cards, bounded, face, s
               >
                 <button
                   type="button"
+                  data-focus={card.id}
                   tabIndex={item.index === stop ? 0 : -1}
                   aria-pressed={held === card.id}
                   aria-describedby={help}
