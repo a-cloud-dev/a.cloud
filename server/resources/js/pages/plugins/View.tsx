@@ -1,4 +1,3 @@
-import type { ReactNode } from 'react'
 import { usePage } from '@inertiajs/react'
 import type { Json } from '@a-cloud/ui/protocol'
 import { GettingReady, NeedsUpdate } from '@/features/plugins/light'
@@ -31,4 +30,4 @@ function Installed({ plugin, view, data, files, watching }: Shown) {
   )
 }
 
-View.layout = (page: ReactNode) => <SuiteLayout>{page}</SuiteLayout>
+View.layout = SuiteLayout

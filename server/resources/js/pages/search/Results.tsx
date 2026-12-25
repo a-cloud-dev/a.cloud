@@ -1,4 +1,3 @@
-import type { ReactNode } from 'react'
 import { Head } from '@inertiajs/react'
 import SuiteLayout from '@/layouts/SuiteLayout'
 import { ResultsPage } from '@/features/search'
@@ -15,4 +14,4 @@ export default function Results({ query, answer }: { query: string; answer: Sear
   )
 }
 
-Results.layout = (page: ReactNode) => <SuiteLayout>{page}</SuiteLayout>
+Results.layout = SuiteLayout
