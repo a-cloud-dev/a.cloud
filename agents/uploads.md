@@ -1,3 +1,12 @@
+## First of all, 25 December, 23:00 UTC: mends from the review of 1a60129f
+
+Released for joining; nothing critical. These come before the zip, each red first:
+
+1. `server/src/services/s3.rs:92`, `s3/multipart.rs:99`: a wrong answer of the store must not count as stored. The client follows no redirect (`Policy::none()`), and completing needs `<CompleteMultipartUploadResult` in the answer. Tests: PUT answered with 303 to a page with 200; GET answered with a redirect to a login page; completion with an empty 200. All fail, no file entry, no copy left.
+2. `services/thumbnails.rs:103-107`, `blobs/copies.rs:77-102`: the number of fetches at a time is small and fixed, taken before a copy begins, and what is on its way counts against the limit. Test: slow store, 20 thumbnails at once, never more `.part` files than the bound. One visitor must not take all places from the others for long.
+3. A fetched copy is compared with its hash and synced before the rename. Waiting readers fail with the first failure instead of one after the other. `S3Config` shows no secret in `Debug`. XML of the store is read up to 1 MB. A data folder without working `flock` is said at the start in plain words.
+4. Write into docs/core/files.md: two installations never share one bucket and prefix.
+
 ## New order, 25 December, 22:50 UTC
 
 The limit, the thumbnails and the shorter client (1a60129f) are taken for review; mends from it come here. `sign_in_steps` belonging to `identity` is right.
