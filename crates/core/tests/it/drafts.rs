@@ -219,14 +219,16 @@ async fn a_lock_held_by_somebody_else_blocks_session_saves(db: PgPool) {
     let docs = dir(&w, ann, root, "docs").await.node.id;
     share_with(&w, ann, docs, bob, Permissions::EDITOR).await;
     let id = file(&w, ann, docs, "c.docx", "x").await.node.id;
-    let lock = acloud_core::locks::NewLock {
+    let lock = acloud_files::locks::NewLock {
         node_id: id,
         is_exclusive: true,
         is_infinite: false,
-        owner_info: "dav".into(),
+        owner_info: "dav",
         timeout: 600,
     };
-    w.cloud.locks.acquire(ann, lock).await.unwrap();
+    acloud_core::testing::locks::lock(&w.cloud, ann, &lock)
+        .await
+        .unwrap();
     let stream = futures_util::stream::iter([Ok::<_, std::io::Error>(Bytes::from("y"))]);
     let blob = w
         .cloud

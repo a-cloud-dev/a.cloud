@@ -4,11 +4,11 @@ use crate::support;
 use acloud_base::secret::unix_now;
 use acloud_core::Cloud;
 use acloud_core::files::Permissions;
-use acloud_core::locks::NewLock;
 use acloud_core::shares::{NewGrantee, PasswordChange, ShareTerms};
 use acloud_core::testing::aging;
 use acloud_core::testing::settings::store;
 use acloud_core::users::deletion::Fate;
+use acloud_files::locks::NewLock;
 use app::support::retention::DELETED_ACCOUNTS_KEY;
 use laravel::testing::prelude::*;
 
@@ -183,10 +183,12 @@ async fn locked_folder_with_an_expired_share(cloud: &Cloud, owner: i64, other: i
         node_id: shared,
         is_exclusive: true,
         is_infinite: false,
-        owner_info: String::new(),
+        owner_info: "",
         timeout: 60,
     };
-    cloud.locks.acquire(owner, lock).await.expect("lock");
+    acloud_core::testing::locks::lock(cloud, owner, &lock)
+        .await
+        .expect("lock");
     acloud_core::testing::expire_all_locks(&cloud.db)
         .await
         .expect("expire locks");

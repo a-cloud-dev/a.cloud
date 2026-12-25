@@ -62,19 +62,25 @@ async fn cloud_with(
     .await
 }
 
-fn picture() -> Vec<u8> {
+fn picture() -> image::ImageResult<Vec<u8>> {
     let mut png = Vec::new();
     let picture = image::RgbImage::from_pixel(600, 300, image::Rgb([200, 30, 30]));
     image::DynamicImage::ImageRgb8(picture)
-        .write_to(&mut std::io::Cursor::new(&mut png), image::ImageFormat::Png)
-        .expect("encode");
-    png
+        .write_to(&mut std::io::Cursor::new(&mut png), image::ImageFormat::Png)?;
+    Ok(png)
 }
 
 #[laravel::test(app = app_with_remote_blobs)]
 async fn a_picture_that_lies_only_in_remote_storage_has_a_thumbnail(app: Application) {
     let account = support::member(&app, "alice", false).await;
-    let created = upload(&app, &account, "photo.png", picture(), "").await;
+    let created = upload(
+        &app,
+        &account,
+        "photo.png",
+        picture().expect("a picture"),
+        "",
+    )
+    .await;
     let id = created.json()["id"].as_i64().expect("id");
 
     app.get(format!("/files/{id}/thumbnail?size=256"))

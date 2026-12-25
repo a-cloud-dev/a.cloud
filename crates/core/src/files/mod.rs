@@ -1,3 +1,7 @@
+use std::sync::Arc;
+
+use acloud_base::{Ctx, Keys};
+use acloud_files::locks::{Spot, require_free};
 use sqlx::PgPool;
 
 mod activity;
@@ -35,7 +39,6 @@ pub(crate) use folders::Naming;
 pub use write::Session;
 
 use crate::iam::Iam;
-use crate::locks::{self, Holder, Probe};
 use crate::{Error, Result};
 use acloud_files::blobs::{Blobs, StoredBlob};
 
@@ -179,7 +182,7 @@ pub struct Files {
     db: PgPool,
     blobs: Blobs,
     gate: txn::Gate,
-    holder: Holder,
+    tokens: Option<Arc<[String]>>,
     iam: Iam,
 }
 
@@ -190,14 +193,14 @@ impl Files {
             db,
             blobs,
             gate: txn::Gate::default(),
-            holder: Holder::Web,
+            tokens: None,
         }
     }
 
     #[must_use]
     pub fn holding(&self, tokens: Vec<String>) -> Self {
         Self {
-            holder: Holder::tokens(tokens),
+            tokens: Some(tokens.into()),
             ..self.clone()
         }
     }
@@ -206,9 +209,16 @@ impl Files {
         &self,
         locked: &mut txn::Locked,
         user_id: i64,
-        probes: &[Probe],
+        spots: &[Spot],
     ) -> Result<()> {
-        locks::check(&mut locked.tx, user_id, &self.holder, probes).await
+        require_free(&mut locked.tx, &self.ctx(user_id), spots).await
+    }
+
+    fn ctx(&self, user_id: i64) -> Ctx<'_> {
+        Ctx {
+            keys: self.tokens.as_deref().map_or(Keys::OfPerson, Keys::Tokens),
+            ..Ctx::person(user_id, &self.iam)
+        }
     }
 
     pub(crate) const fn gate(&self) -> &txn::Gate {

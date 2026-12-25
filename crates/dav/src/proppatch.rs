@@ -1,7 +1,7 @@
 use acloud_base::Error;
 use acloud_core::files::Entry;
-use acloud_core::locks::Probe;
-use acloud_core::properties::{DeadProperty, PropertyChange};
+use acloud_files::locks::{Spot, require_free};
+use acloud_files::properties::{Change, Property, change};
 use axum::body::Body;
 use axum::http::{HeaderValue, StatusCode, header};
 use axum::response::Response;
@@ -35,7 +35,7 @@ enum Action {
     Nothing,
     Star(bool),
     Touch(i64),
-    Dead(PropertyChange),
+    Dead(Change),
 }
 
 struct Outcome {
@@ -87,12 +87,12 @@ fn judge_set(prop: &Prop, text: &str, xml: &str) -> Outcome {
     }
     match prop {
         Prop::Unknown { ns, name } if is_storable(prop) => {
-            let property = DeadProperty {
+            let property = Property {
                 namespace: ns.clone(),
                 name: name.clone(),
                 value: xml.to_owned(),
             };
-            accepted(prop, OK, Action::Dead(PropertyChange::Set(property)))
+            accepted(prop, OK, Action::Dead(Change::Set(property)))
         }
         _ => refused(prop),
     }
@@ -104,7 +104,7 @@ fn judge_remove(prop: &Prop) -> Outcome {
     }
     match prop {
         Prop::Unknown { ns, name } if is_storable(prop) => {
-            let change = PropertyChange::Remove {
+            let change = Change::Remove {
                 namespace: ns.clone(),
                 name: name.clone(),
             };
@@ -185,8 +185,15 @@ fn render(href: &str, outcomes: &[Outcome]) -> String {
     out
 }
 
+async fn change_dead(call: &Call, node: i64, changes: &[Change]) -> acloud_base::Result<()> {
+    let mut tx = call.cloud().base.begin();
+    require_free(tx.conn().await?, &call.ctx(), &[Spot::Node(node)]).await?;
+    change(&mut tx, &call.ctx(), node, changes).await?;
+    tx.commit().await
+}
+
 async fn apply(call: &Call, entry: &Entry, outcomes: &mut [Outcome]) -> Result<(), DavError> {
-    let dead: Vec<PropertyChange> = outcomes
+    let dead: Vec<Change> = outcomes
         .iter()
         .filter_map(|outcome| match &outcome.action {
             Action::Dead(change) => Some(change.clone()),
@@ -194,20 +201,7 @@ async fn apply(call: &Call, entry: &Entry, outcomes: &mut [Outcome]) -> Result<(
         })
         .collect();
     if !dead.is_empty() {
-        call.cloud()
-            .locks
-            .require_free(
-                call.user_id(),
-                &call.holder(),
-                &[Probe::node(entry.node.id)],
-            )
-            .await?;
-        match call
-            .cloud()
-            .properties
-            .apply(call.user_id(), entry.node.id, &dead)
-            .await
-        {
+        match change_dead(call, entry.node.id, &dead).await {
             Ok(()) => {}
             Err(Error::QuotaExceeded) => {
                 exceed_limits(outcomes);
@@ -298,10 +292,7 @@ mod tests {
         let custom = Prop::from_name("urn:schemas-microsoft-com:", "Win32CreationTime");
         let stored = judge(&set(custom, "Mon"));
         assert_eq!(stored.status, OK);
-        assert!(matches!(
-            stored.action,
-            Action::Dead(PropertyChange::Set(_))
-        ));
+        assert!(matches!(stored.action, Action::Dead(Change::Set(_))));
         let nameless = judge(&set(Prop::from_name("", "plain"), "x"));
         assert_eq!(nameless.status, OK);
         let reserved = judge(&set(
@@ -315,7 +306,7 @@ mod tests {
         );
         assert!(matches!(
             judge(&Patch::Remove(Prop::from_name("urn:x", "y"))).action,
-            Action::Dead(PropertyChange::Remove { .. })
+            Action::Dead(Change::Remove { .. })
         ));
     }
 

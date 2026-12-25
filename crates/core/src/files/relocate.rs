@@ -1,3 +1,4 @@
+use acloud_files::locks::Spot;
 use sqlx::PgConnection;
 
 use super::limits::{
@@ -7,7 +8,6 @@ use super::names::validate_name;
 use super::txn::{Held, Locked, bump};
 use super::write::{EXISTING, check_quota, mime_for, require_live_dir};
 use super::{Files, Node, Permissions, Target, Written, read, record_in};
-use crate::locks::Probe;
 use crate::secret::unix_now;
 use crate::{Error, Result};
 
@@ -84,13 +84,13 @@ async fn prepare(locked: &mut Locked, node_id: i64, target: &Target) -> Result<P
     })
 }
 
-fn write_probes(source: Option<Probe>, prepared: &Prepared, target: &Target) -> Vec<Probe> {
-    let mut probes: Vec<Probe> = source.into_iter().collect();
-    probes.push(Probe::creating_in(target.parent_id));
+fn spots_of(source: Option<Spot>, prepared: &Prepared, target: &Target) -> Vec<Spot> {
+    let mut spots: Vec<Spot> = source.into_iter().collect();
+    spots.push(Spot::NewIn(target.parent_id));
     if let Some(existing) = prepared.existing.as_ref().filter(|_| target.is_overwrite) {
-        probes.push(Probe::tree(existing.id));
+        spots.push(Spot::Tree(existing.id));
     }
-    probes
+    spots
 }
 
 async fn clear_target(locked: &mut Locked, prepared: &Prepared, target: &Target) -> Result<()> {
@@ -142,8 +142,8 @@ impl Files {
         if prepared.source.is_mount {
             return Err(Error::Forbidden);
         }
-        let probes = write_probes(Some(Probe::tree(node_id)), &prepared, &target);
-        self.require_unlocked(&mut locked, user_id, &probes).await?;
+        let spots = spots_of(Some(Spot::Tree(node_id)), &prepared, &target);
+        self.require_unlocked(&mut locked, user_id, &spots).await?;
         let source = &prepared.source.node;
         let is_rename = source.parent_id == Some(target.parent_id);
         if is_rename && source.name == target.name {
@@ -202,8 +202,8 @@ impl Files {
         }
         let size = prepared.source.node.size;
         check_quota(&mut locked.tx, owner_id, size).await?;
-        let probes = write_probes(None, &prepared, &target);
-        self.require_unlocked(&mut locked, user_id, &probes).await?;
+        let spots = spots_of(None, &prepared, &target);
+        self.require_unlocked(&mut locked, user_id, &spots).await?;
         clear_target(&mut locked, &prepared, &target).await?;
         let new_id: i64 = sqlx::query_scalar(COPY_TREE)
             .bind(node_id)

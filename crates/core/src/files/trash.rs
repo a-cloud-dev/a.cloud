@@ -1,3 +1,4 @@
+use acloud_files::locks::Spot;
 use std::collections::HashSet;
 
 use sqlx::PgConnection;
@@ -6,7 +7,6 @@ use super::limits::require_subtree_depth;
 use super::names::restored_candidates;
 use super::txn::bump;
 use super::{Entry, Files, Permissions, read, record_in};
-use crate::locks::Probe;
 use crate::secret::unix_now;
 use crate::{Error, Result, shares};
 
@@ -72,7 +72,7 @@ impl Files {
             shares::leave_in(&mut locked.tx, user_id, node_id).await?;
         } else {
             held.require(Permissions::DELETE)?;
-            self.require_unlocked(&mut locked, user_id, &[Probe::tree(node_id)])
+            self.require_unlocked(&mut locked, user_id, &[Spot::Tree(node_id)])
                 .await?;
             super::relocate::trash_existing(&mut locked.tx, &held.node, unix_now()).await?;
             bump(&mut locked.tx, parent_id, 0).await?;

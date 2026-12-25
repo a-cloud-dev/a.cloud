@@ -8,6 +8,7 @@ mod batches;
 pub mod capabilities;
 pub mod events;
 pub mod files;
+mod gate;
 pub mod groups;
 pub mod health;
 pub mod hidden;
@@ -16,7 +17,6 @@ pub mod iam;
 pub mod identity;
 pub mod instance;
 pub mod jobs;
-pub mod locks;
 pub mod net;
 pub mod news;
 pub mod notifications;
@@ -25,7 +25,6 @@ mod passwords;
 pub mod plugins;
 mod pools;
 pub mod profile;
-pub mod properties;
 pub mod search;
 pub mod security_overview;
 pub mod shares;
@@ -52,8 +51,6 @@ pub use events::{
     CHANNEL_ACCESS_CHANGED, CHANNEL_PLUGINS_CHANGED, CHANNEL_SUITE_EVENTS, EventBus, EventEnvelope,
 };
 
-use properties::Properties;
-
 use agents::Agents;
 use backup::Backups;
 use files::Files;
@@ -62,7 +59,6 @@ use iam::Iam;
 use identity::Audit;
 use identity::Identity;
 use jobs::Jobs;
-use locks::Locks;
 use shares::Shares;
 use teams::Teams;
 use tokens::Tokens;
@@ -85,14 +81,12 @@ pub struct Cloud {
     pub instance: instance::Instance,
     pub profiles: profile::Profiles,
     pub jobs: Jobs,
-    pub locks: Locks,
     pub news: news::News,
     pub notifications: notifications::Notifications,
     pub outgoing: outgoing::Outgoing,
     pub plugin_changes: capabilities::PluginChanges,
     pub live_rooms: capabilities::LiveRooms,
     pub plugins: plugins::Plugins,
-    pub properties: Properties,
     pub search: search::Search,
     pub shares: Shares,
     pub teams: Teams,
@@ -222,10 +216,8 @@ fn build_cloud(base: CoreBase, data: &Path) -> Result<Cloud> {
         profiles: profile::Profiles::new(db.clone(), users.clone()),
         identity,
         jobs: Jobs::new(db.clone()),
-        locks: Locks::new(db.clone()),
         notifications,
         outgoing: outgoing::Outgoing::new(db.clone()),
-        properties: Properties::new(db.clone()),
         search: search::Search::new(db.clone(), files.clone(), audit),
         shares: Shares::new(db.clone(), files.clone(), iam.clone()),
         teams: Teams::new(db.clone(), files.clone()),

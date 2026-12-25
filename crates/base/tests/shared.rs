@@ -72,7 +72,7 @@ async fn a_notice_reaches_everybody_who_has_not_muted_the_app(pool: PgPool) {
     notify(&mut tx, &[ann, ben], &note("mail", "two"))
         .await
         .unwrap();
-    for href in ["//evil.example", "https://evil.example"] {
+    for href in ["//evil.example", "/\\evil.example", "https://evil.example"] {
         let outside = Notice {
             href: Some(href),
             ..note("files", "bad")

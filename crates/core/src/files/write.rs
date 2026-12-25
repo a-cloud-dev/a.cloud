@@ -1,3 +1,4 @@
+use acloud_files::locks::Spot;
 use std::sync::LazyLock;
 
 use sqlx::PgConnection;
@@ -7,7 +8,6 @@ use super::names::{validate_checksum, validate_name};
 use super::sql::assemble;
 use super::txn::{Held, bump};
 use super::{Condition, Entry, Files, Node, Permissions, Put, Written, read};
-use crate::locks::Probe;
 use crate::secret::unix_now;
 use crate::{Error, Result};
 use acloud_files::blobs::{StoredBlob, release};
@@ -98,7 +98,7 @@ impl Files {
         let Some(parent_id) = held.node.parent_id.filter(|_| held.is_reachable) else {
             return Err(Error::NotFound);
         };
-        self.require_unlocked(&mut locked, user_id, &[Probe::node(node_id)])
+        self.require_unlocked(&mut locked, user_id, &[Spot::Node(node_id)])
             .await?;
         sqlx::query(SET_MTIME)
             .bind(node_id)
@@ -154,7 +154,7 @@ impl Files {
         if node.etag != expected_etag {
             return Err(Error::Changed);
         }
-        self.require_unlocked(&mut locked, user_id, &[Probe::node(node_id)])
+        self.require_unlocked(&mut locked, user_id, &[Spot::Node(node_id)])
             .await?;
         let keeps_old = node.blob.as_deref() != Some(blob.hash.as_str());
         let extra = blob.size - node.size + if keeps_old { node.size } else { 0 };
@@ -209,13 +209,10 @@ impl Files {
             .fetch_optional(&mut *locked.tx)
             .await?;
         check_condition(&put.condition, existing.as_ref())?;
-        let probe = existing
+        let spot = existing
             .as_ref()
-            .map_or(Probe::creating_in(put.parent_id), |node| {
-                Probe::node(node.id)
-            });
-        self.require_unlocked(&mut locked, user_id, &[probe])
-            .await?;
+            .map_or(Spot::NewIn(put.parent_id), |node| Spot::Node(node.id));
+        self.require_unlocked(&mut locked, user_id, &[spot]).await?;
         if existing.as_ref().is_some_and(|node| node.is_dir) {
             return Err(Error::invalid("name", "a folder with this name exists"));
         }

@@ -1,5 +1,6 @@
 use std::collections::BTreeMap;
 
+use acloud_base::is_own_path;
 use serde_json::{Value, json};
 
 use super::authorization::Audience;
@@ -52,7 +53,7 @@ pub(super) fn subjects(about: &[(String, String)]) -> Value {
 }
 
 pub(super) fn app_path(plugin: &str, path: &str) -> CapabilityResult<String> {
-    if !path.starts_with('/') || path.starts_with("//") || path.len() > MAX_PATH {
+    if !is_own_path(path) || path.len() > MAX_PATH {
         return Err(invalid("a path starts with one / and is short"));
     }
     Ok(format!("/apps/{plugin}{path}"))

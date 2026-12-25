@@ -1,3 +1,6 @@
+use acloud_base::Ctx;
+use acloud_core::Cloud;
+use acloud_files::properties;
 use axum::http::StatusCode;
 use sqlx::PgPool;
 
@@ -36,6 +39,12 @@ async fn get(harness: &Harness, path: &str, names: &str) -> String {
         .propfind(&files(path), "0", &ask(names))
         .await
         .text()
+}
+
+async fn dead(cloud: &Cloud, person: i64, nodes: &[i64]) -> acloud_base::Result<usize> {
+    let mut c = cloud.base.connection().await?;
+    let found = properties::list(&mut c, &Ctx::person(person, &cloud.iam), nodes).await?;
+    Ok(found.values().map(Vec::len).sum())
 }
 
 #[sqlx::test(migrations = "../core/migrations")]
@@ -191,8 +200,8 @@ async fn properties_follow_moves_copies_and_die_with_the_node(pool: PgPool) {
     let stored = |harness: &Harness| {
         let ids = ids.clone();
         let user = harness.user.id;
-        let properties = harness.cloud.properties.clone();
-        async move { properties.for_nodes(user, &ids).await.unwrap().len() }
+        let cloud = harness.cloud.clone();
+        async move { dead(&cloud, user, &ids).await.unwrap() }
     };
     assert_eq!(stored(&harness).await, 4);
     harness.send("DELETE", &files("moved"), &[], "").await;
@@ -218,24 +227,13 @@ async fn properties_are_private_to_each_user(pool: PgPool) {
         .unwrap()
         .node
         .id;
-    let own = harness
-        .cloud
-        .properties
-        .for_nodes(harness.user.id, &[id])
-        .await
-        .unwrap();
-    assert_eq!(own.len(), 1);
+    let own = dead(&harness.cloud, harness.user.id, &[id]).await.unwrap();
+    assert_eq!(own, 1);
     let (bob, _) = harness.second_user("bob").await;
-    assert!(
-        harness
-            .cloud
-            .properties
-            .for_nodes(bob.id, &[id])
-            .await
-            .unwrap()
-            .is_empty()
-    );
-    let hidden = harness.cloud.properties.apply(bob.id, id, &[]).await;
+    assert_eq!(dead(&harness.cloud, bob.id, &[id]).await.unwrap(), 0);
+    let mut tx = harness.cloud.base.begin();
+    let ctx = Ctx::person(bob.id, &harness.cloud.iam);
+    let hidden = properties::change(&mut tx, &ctx, id, &[]).await;
     assert!(hidden.is_err(), "bob has no access to alice's file");
 }
 

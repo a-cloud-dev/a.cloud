@@ -5,9 +5,7 @@ backup = ["backup_runs"]
 files = [
     "file_activity",
     "file_comments",
-    "node_locks",
     "node_previews",
-    "node_properties",
     "nodes",
     "shares",
     "stars",

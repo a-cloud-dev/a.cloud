@@ -9,6 +9,7 @@ publish.workspace = true
 [dependencies]
 acloud-base.workspace = true
 acloud-files.workspace = true
+async-trait = "0.1"
 arc-swap = "1"
 bcrypt.workspace = true
 blake3.workspace = true
