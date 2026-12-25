@@ -234,3 +234,25 @@ async fn a_link_ends_when_its_sharer_may_no_longer_read(app: Application) {
     assert_eq!(not_answered_with(404, &answers), Vec::<String>::new());
     app.get(&page).await.assert_not_found();
 }
+
+#[laravel::test(app = support::app)]
+async fn who_may_not_read_shares_nothing_over_ocs(app: Application) {
+    let scene = scene(&app).await;
+    support::member(&app, "second", false).await;
+    let secret = support::app_password(&app, &scene.owner).await;
+    let authorization = support::basic("ann", &secret);
+    deny_reading(&scene, scene.owner.user.id).await;
+
+    let refused = app
+        .post("/ocs/v2.php/apps/files_sharing/api/v1/shares?format=json")
+        .header("authorization", &authorization)
+        .form([
+            ("path", "/docs"),
+            ("shareType", "0"),
+            ("shareWith", "second"),
+            ("permissions", "1"),
+        ])
+        .await;
+
+    assert_eq!(refused.json()["ocs"]["meta"]["statuscode"], 403);
+}
