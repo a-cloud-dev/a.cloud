@@ -23,6 +23,8 @@ use crate::support::Account;
 use crate::support::plugin_page::{self, Asked, PageAnswer, PluginRef, ShownPage, address};
 
 const MAX_PATH_BYTES: usize = 2048;
+const VIEW: &str = "plugins/View";
+const OF_THE_PAGE: [&str; 6] = ["data", "files", "plugin", "preparing", "view", "watching"];
 
 struct Incoming {
     parts: Parts,
@@ -88,6 +90,9 @@ async fn visit(
     let Some(page) = opened(runtime, &flight, plugin, &caller, is_visit).await? else {
         return Ok(preparing(plugin));
     };
+    if is_visit && is_for_the_shell(&headers) {
+        return Ok(inertia::render(VIEW, props! {}).into_response());
+    }
     if request.method != "get" {
         request.files = attached(&flight, plugin, &caller, &headers).await?;
     }
@@ -146,7 +151,7 @@ async fn is_loaded_soon(flight: &Flight) -> bool {
 
 fn preparing(plugin: &str) -> Response {
     inertia::render(
-        "plugins/View",
+        VIEW,
         props! { preparing => inertia::always(plugin.to_owned()) },
     )
     .into_response()
@@ -154,6 +159,21 @@ fn preparing(plugin: &str) -> Response {
 
 fn header<'a>(headers: &'a HeaderMap, name: &str) -> Option<&'a str> {
     headers.get(name).and_then(|value| value.to_str().ok())
+}
+
+fn is_for_the_shell(headers: &HeaderMap) -> bool {
+    let wanted = header(headers, "x-inertia-partial-data").unwrap_or_default();
+    let mut names = wanted
+        .split(',')
+        .map(str::trim)
+        .filter(|name| !name.is_empty())
+        .peekable();
+    header(headers, "x-inertia-partial-component") == Some(VIEW)
+        && names.peek().is_some()
+        && names.all(|name| {
+            let first = name.split('.').next().unwrap_or(name);
+            !OF_THE_PAGE.contains(&first)
+        })
 }
 
 fn asked(headers: &HeaderMap) -> Asked {
@@ -235,7 +255,7 @@ fn show(shown: Shown, page: ShownPage, caller: &acloud_runtime::Caller) -> Resul
     let files = links(&plugin.id, caller, &page.files)?;
     let data = json(&page.props)?;
     Ok(inertia::render(
-        "plugins/View",
+        VIEW,
         props! {
             plugin => inertia::always(plugin),
             view => inertia::always(page.name),

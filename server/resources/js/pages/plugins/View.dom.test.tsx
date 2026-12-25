@@ -1,6 +1,8 @@
 import { act } from 'react'
 import { createRoot } from 'react-dom/client'
 import { afterEach, expect, test, vi } from 'vitest'
+import { router } from '@inertiajs/react'
+import type { PluginRef } from '@/remote/host/session'
 import View from './View'
 
 const poll = vi.hoisted(() => vi.fn())
@@ -9,6 +11,7 @@ const installed = vi.hoisted(() => {
   return { apps }
 })
 
+vi.mock('@/remote/host/RemoteView', () => ({ RemoteView: () => null }))
 vi.mock('@inertiajs/react', async (original) => ({ ...(await original()), usePoll: poll, Head: () => null, usePage: () => ({ props: { installedApps: installed.apps } }) }))
 
 Object.assign(globalThis, { IS_REACT_ACT_ENVIRONMENT: true })
@@ -17,10 +20,10 @@ const stops: (() => void)[] = []
 
 afterEach(() => stops.splice(0).forEach((stop) => stop()))
 
-async function draw() {
+async function draw(page = <View preparing="notes" />) {
   const holder = document.body.appendChild(document.createElement('div'))
   const root = createRoot(holder)
-  await act(async () => root.render(<View preparing="notes" />))
+  await act(async () => root.render(page))
   stops.push(() => {
     act(() => root.unmount())
     holder.remove()
@@ -43,4 +46,24 @@ test('someone who may not open the app does not learn its name', async () => {
 
   expect(holder.textContent).toContain('Getting ready')
   expect(holder.textContent).not.toContain('notes')
+})
+
+const notes: PluginRef = { id: 'notes', name: 'Notes', logo: null, icon: 'folder', nav: [], digest: 'a', assets: 'b', bundle: '/b.js' }
+
+const cases: { files: Record<string, string>; asked: unknown[] }[] = [
+  { files: { picture: '/apps/notes/files/1' }, asked: [[{ only: ['files'], preserveErrors: true }]] },
+  { files: {}, asked: [] },
+]
+
+test.each(cases)('the addresses of files are renewed before they expire: $files', async ({ files, asked }) => {
+  vi.useFakeTimers()
+  const reload = vi.spyOn(router, 'reload').mockImplementation(() => {})
+  await draw(<View plugin={notes} view="one" data={{}} files={files} />)
+
+  vi.advanceTimersByTime(29 * 60_000)
+  expect(reload).not.toHaveBeenCalled()
+  vi.advanceTimersByTime(60_000)
+  expect(reload.mock.calls).toEqual(asked)
+  reload.mockRestore()
+  vi.useRealTimers()
 })

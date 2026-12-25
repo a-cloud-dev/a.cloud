@@ -1394,6 +1394,7 @@ endpoints = [
 ]
 tests = [
   "server/tests/component_http/pages.rs::a_page_of_a_plugin_shows_its_table_takes_a_form_and_keeps_others_out",
+  "server/tests/component_http/live_shell.rs::what_only_the_shell_asks_for_does_not_run_the_app",
   "server/resources/e2e/plugin-page.spec.ts::the page of an installed plugin shows its table and its form changes it",
 ]
 [feature.ui]

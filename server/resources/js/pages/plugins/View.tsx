@@ -8,6 +8,7 @@ import { NamedByFrame } from '@/remote/host/named'
 import { RemoteView } from '@/remote/host/RemoteView'
 import type { PluginRef } from '@/remote/host/session'
 import { useFollowing } from '@/ui/hooks/useFollowing'
+import { useRenewal } from '@/ui/hooks/useRenewal'
 import { later } from '@/ui/timers'
 import { follow, type Watching } from '@/http/changes'
 import { liveRooms } from '@/http/liveRooms'
@@ -15,6 +16,8 @@ import { liveRooms } from '@/http/liveRooms'
 type Shown = { plugin: PluginRef; view: string; data: Json; files?: Record<string, string>; watching?: Watching | null }
 
 type Props = Shown | { preparing: string }
+
+const LINKS_LAST_MS = 30 * 60_000
 
 const loadAgain = (only: readonly string[] | null) =>
   new Promise<void>((resolve) => {
@@ -27,6 +30,8 @@ export default function View(props: Props) {
 
 function Installed({ plugin, view, data, files, watching }: Shown) {
   useFollowing(watching?.key, watching, (address) => follow(address, loadAgain, later, liveRooms))
+  const hasLinks = files !== undefined && Object.keys(files).length > 0
+  useRenewal(hasLinks ? files : undefined, LINKS_LAST_MS, () => router.reload({ only: ['files'], preserveErrors: true }))
   const { errors } = usePage().props
   const locale = useLocale()
   return (
