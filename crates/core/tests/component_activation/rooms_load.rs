@@ -54,9 +54,9 @@ impl Subscriber for CountStatements {
 
 async fn page_with_live_kinds(db: &PgPool) -> TestResult {
     let kinds = json!([
-        {"kind": "note", "actions": ["share", "read", "write"],
+        {"kind": "note", "actions": ["share", "read", "write"], "to_see": "read",
             "live": {"read": "read", "write": "write"}},
-        {"kind": "list", "actions": ["share"], "live": "guarded"}
+        {"kind": "list", "actions": ["share"], "to_see": "share", "live": "guarded"}
     ]);
     sqlx::query(
         "UPDATE plugin_component_artifacts

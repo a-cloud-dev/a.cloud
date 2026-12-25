@@ -5,7 +5,7 @@ use acloud_core::capabilities::{
 
 use crate::everyone::set_disabled;
 use crate::harness::{Env, NOTES};
-use crate::lists::{acting, generated};
+use crate::lists::{acting, generated, sees};
 
 fn asked<'a>(id: &'a str, action: Option<&'a str>) -> PeopleAsked<'a> {
     PeopleAsked {
@@ -63,7 +63,7 @@ async fn the_people_of_a_thing_are_exactly_those_whose_own_check_allows_it() {
     for id in checked[0].1.keys() {
         let expected: Vec<PersonActions> = checked
             .iter()
-            .filter(|(_, theirs)| !theirs[id].is_empty())
+            .filter(|(_, theirs)| sees(&theirs[id]))
             .map(|(user, theirs)| PersonActions {
                 person: user.to_string(),
                 actions: theirs[id].clone(),
@@ -82,7 +82,7 @@ async fn the_people_of_a_thing_are_exactly_those_whose_own_check_allows_it() {
         for (user, theirs) in &checked {
             let by = acting(&world.env, *user, "main");
             let answer = capabilities.people_of(&by, asked(id, None)).await;
-            if theirs[id].is_empty() {
+            if !sees(&theirs[id]) {
                 assert!(matches!(answer, Err(CapabilityError::NotFound)), "{id}");
             } else {
                 assert_eq!(answer.unwrap().people, expected, "{id}");

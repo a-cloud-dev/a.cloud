@@ -7,7 +7,7 @@ use super::others::{Claim, Person, Watcher, people_claiming};
 use super::{Resource, unavailable};
 use crate::capabilities::drive::{Asked, Cover, covers};
 use crate::capabilities::{Capabilities, CapabilityResult};
-use crate::iam::plugin::{LiveRights, PluginRules, kinds_of};
+use crate::iam::plugin::{KindsOf, LiveRights, PluginRules, kinds_of};
 
 const FILE: &str = "file";
 
@@ -50,6 +50,7 @@ impl<'a> AskedRoom<'a> {
 struct Evidence<'a> {
     rules: PluginRules,
     guards: &'a HashMap<RoomKey<'a>, RoomGuard>,
+    declared: &'a KindsOf,
     people: HashMap<Claim<'a>, Person>,
 }
 
@@ -60,9 +61,25 @@ impl Evidence<'_> {
             kind: kind.to_owned(),
             id: id.to_owned(),
         };
+        let Some(sees) = self.sees(room, kind) else {
+            return false;
+        };
         self.people
             .get(&room.claim(kind, id))
-            .is_some_and(|person| person.may(&self.rules, &resource, action))
+            .is_some_and(|person| {
+                person.may(&self.rules, &resource, sees)
+                    && person.may(&self.rules, &resource, action)
+            })
+    }
+
+    fn sees(&self, room: &AskedRoom<'_>, kind: &str) -> Option<&str> {
+        let of = (room.watcher.plugin.to_owned(), room.digest.to_owned());
+        let found = self
+            .declared
+            .get(&of)?
+            .iter()
+            .find(|one| one.kind == kind)?;
+        found.sees.as_deref()
     }
 
     fn holds_all(&self, room: &AskedRoom<'_>, lists: &[Vec<RoomRight>]) -> bool {
@@ -94,7 +111,10 @@ impl Evidence<'_> {
     }
 }
 
-async fn ways(conn: &mut PgConnection, asked: &[AskedRoom<'_>]) -> CapabilityResult<Vec<Way>> {
+async fn ways(
+    conn: &mut PgConnection,
+    asked: &[AskedRoom<'_>],
+) -> CapabilityResult<(Vec<Way>, KindsOf)> {
     let declaring: BTreeSet<(&str, &str)> = asked
         .iter()
         .filter(|room| room.kind != FILE)
@@ -105,7 +125,7 @@ async fn ways(conn: &mut PgConnection, asked: &[AskedRoom<'_>]) -> CapabilityRes
     } else {
         kinds_of(conn, &declaring.into_iter().collect::<Vec<_>>()).await?
     };
-    Ok(asked
+    let ways = asked
         .iter()
         .map(|room| {
             if room.kind == FILE {
@@ -122,7 +142,8 @@ async fn ways(conn: &mut PgConnection, asked: &[AskedRoom<'_>]) -> CapabilityRes
                 Some(LiveRights::Shares { read, write }) => Way::Shares { read, write },
             }
         })
-        .collect())
+        .collect();
+    Ok((ways, declared))
 }
 
 fn claims_of<'a>(
@@ -177,7 +198,7 @@ pub(super) async fn rights_in(
     conn: &mut PgConnection,
     asked: &[AskedRoom<'_>],
 ) -> CapabilityResult<Vec<RoomRights>> {
-    let ways = ways(conn, asked).await?;
+    let (ways, declared) = ways(conn, asked).await?;
     let guarded: Vec<RoomKey<'_>> = asked
         .iter()
         .zip(&ways)
@@ -191,6 +212,7 @@ pub(super) async fn rights_in(
     let evidence = Evidence {
         rules: PluginRules::load(&mut *conn).await.map_err(unavailable)?,
         guards: &guards,
+        declared: &declared,
         people: found
             .into_iter()
             .filter_map(|person| Some((claimed(person.place)?, person)))

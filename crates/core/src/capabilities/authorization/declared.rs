@@ -5,11 +5,16 @@ const MAX_ACTIONS: usize = 16;
 
 pub(super) struct Declared {
     actions: Vec<String>,
+    sees: Option<String>,
 }
 
 impl Declared {
     pub(super) fn actions(&self) -> &[String] {
         &self.actions
+    }
+
+    pub(super) fn sees(&self) -> Option<&str> {
+        self.sees.as_deref()
     }
 
     pub(super) fn require_known(&self, action: &str) -> CapabilityResult<()> {
@@ -51,6 +56,7 @@ impl Capabilities {
             .find(|found| found.plugin == owner && found.kind == kind)
             .map(|found| Declared {
                 actions: found.actions,
+                sees: found.sees,
             })
             .ok_or_else(|| {
                 CapabilityError::Invalid("that plugin does not declare this resource kind".into())
@@ -68,6 +74,7 @@ impl Capabilities {
             .find(|found| found.kind == kind)
             .map(|found| Declared {
                 actions: found.actions,
+                sees: found.sees,
             })
             .ok_or_else(|| {
                 CapabilityError::Invalid("the plugin does not declare this resource kind".into())

@@ -1,3 +1,5 @@
+use std::collections::HashSet;
+
 use super::{check_reference, unavailable};
 use crate::capabilities::{Capabilities, CapabilityError, CapabilityResult, Invocation};
 use crate::iam::plugin::{Granted, PluginLens, Reach};
@@ -21,6 +23,11 @@ SELECT r.resource_id, r.number, coalesce(r.owner_id = $4, false) AS is_owner,
 FROM mine JOIN plugin_resources r ON r.tenant = $1 AND r.plugin_id = $2 AND r.kind = $3
     AND r.resource_id = mine.resource_id
 WHERE r.number <> ALL($7)
+    AND (coalesce(r.owner_id = $4, false) OR EXISTS (SELECT 1 FROM plugin_resource_shares s
+        WHERE s.tenant = r.tenant AND s.plugin_id = r.plugin_id AND s.kind = r.kind
+            AND s.resource_id = r.resource_id AND $9 = ANY(s.actions)
+            AND (s.everyone OR s.user_id = $4
+                 OR s.group_id IN (SELECT group_id FROM group_members WHERE user_id = $4))))
 ORDER BY r.resource_id LIMIT $8";
 
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -59,6 +66,7 @@ impl Row {
 struct Wanted<'a> {
     kind: &'a str,
     action: &'a str,
+    sees: &'a str,
     after: &'a str,
     limit: usize,
 }
@@ -90,6 +98,13 @@ fn page(mut rows: Vec<Row>, limit: usize, reaches: &[(&String, Reach)]) -> Acces
     }
 }
 
+fn denied_on<'a>(reaches: &'a [(&String, Reach)], action: &str) -> Option<&'a HashSet<i64>> {
+    match reaches.iter().find(|(known, _)| *known == action) {
+        Some((_, Reach::Except(denied))) => Some(denied),
+        _ => None,
+    }
+}
+
 impl Capabilities {
     pub async fn accessible(
         &self,
@@ -111,15 +126,19 @@ impl Capabilities {
             .iter()
             .map(|known| (known, lens.reach(&invocation.plugin, kind, known)))
             .collect();
+        let Some(sees) = declared.sees() else {
+            return Ok(AccessiblePage::default());
+        };
         let wanted = Wanted {
             kind,
             action,
+            sees,
             after: after.unwrap_or_default(),
             limit,
         };
-        let rows = match reaches.iter().find(|(known, _)| *known == action) {
-            Some((_, Reach::Except(denied))) => {
-                let denied = denied.iter().copied().collect();
+        let rows = match (denied_on(&reaches, action), denied_on(&reaches, sees)) {
+            (Some(of_action), Some(of_sight)) => {
+                let denied = of_action.union(of_sight).copied().collect();
                 self.accessible_rows(invocation, user, &wanted, denied)
                     .await?
             }
@@ -145,6 +164,7 @@ impl Capabilities {
             .bind(wanted.action)
             .bind(denied)
             .bind(one_more)
+            .bind(wanted.sees)
             .fetch_all(&self.db)
             .await
     }

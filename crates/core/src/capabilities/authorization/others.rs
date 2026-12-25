@@ -84,6 +84,17 @@ impl Person {
             .permits(key, action, self.granted.has(action))
     }
 
+    pub(super) fn sees(
+        &self,
+        rules: &PluginRules,
+        resource: &Resource,
+        declared: &Declared,
+    ) -> bool {
+        declared
+            .sees()
+            .is_some_and(|action| self.may(rules, resource, action))
+    }
+
     pub(super) fn actions(
         &self,
         rules: &PluginRules,
@@ -98,7 +109,7 @@ impl Person {
     }
 }
 
-pub(super) fn holds_one<'a>(
+pub(super) fn one_sees<'a>(
     people: impl IntoIterator<Item = &'a Person>,
     rules: &PluginRules,
     resource: &Resource,
@@ -106,7 +117,7 @@ pub(super) fn holds_one<'a>(
 ) -> bool {
     people
         .into_iter()
-        .any(|person| !person.actions(rules, resource, declared).actions.is_empty())
+        .any(|person| person.sees(rules, resource, declared))
 }
 
 fn require_a_right(
@@ -119,7 +130,7 @@ fn require_a_right(
         return Ok(());
     };
     let of_caller = found.iter().filter(|person| person.person == caller);
-    if holds_one(of_caller, rules, resource, declared) {
+    if one_sees(of_caller, rules, resource, declared) {
         Ok(())
     } else {
         Err(CapabilityError::Denied)
@@ -154,6 +165,7 @@ impl Capabilities {
         Ok(found
             .iter()
             .filter(|person| asked.contains(&person.person))
+            .filter(|person| person.sees(&rules, &resource, &declared))
             .filter(|person| person.may(&rules, &resource, action))
             .map(|person| person.person.to_string())
             .collect())

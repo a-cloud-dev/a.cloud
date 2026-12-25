@@ -11,7 +11,7 @@ use crate::component_http::live::{Editing, editing};
 use crate::component_http::platform::{SCHEMA, release};
 use crate::component_http::world::World;
 
-const DRAFTS: &str = "[[resources]]\nkind = \"draft\"\nactions = [\"share\"]\nlive = \"guarded\"\n";
+const DRAFTS: &str = "[[resources]]\nkind = \"draft\"\nactions = [\"share\"]\nto_see = \"share\"\nlive = \"guarded\"\n";
 const AT_ONCE: Duration = Duration::from_secs(1);
 const NOTHING: RoomRights = RoomRights {
     read: false,

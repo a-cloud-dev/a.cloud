@@ -214,11 +214,10 @@ impl Capabilities {
         let resource = owned(invocation, kind, id);
         let standing = self.standing(&invocation.tenant, &resource, user).await?;
         let mut connection = self.db.acquire().await?;
-        if !standing
-            .held(&mut connection, user)
-            .await?
-            .may(SHARE_ACTION)
-        {
+        let declared = self.declared(invocation, kind).await?;
+        let held = standing.held(&mut connection, user).await?;
+        let sees = declared.sees().is_some_and(|action| held.may(action));
+        if !(sees && held.may(SHARE_ACTION)) {
             return Err(CapabilityError::Denied);
         }
         let rows: Vec<ShareRow> = sqlx::query_as(

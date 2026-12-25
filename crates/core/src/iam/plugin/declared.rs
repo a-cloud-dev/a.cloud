@@ -11,6 +11,7 @@ pub struct PluginKind {
     pub plugin: String,
     pub kind: String,
     pub actions: Vec<String>,
+    pub sees: Option<String>,
     pub roles: BTreeMap<String, Vec<String>>,
     pub live: Option<LiveRights>,
 }
@@ -32,6 +33,8 @@ pub enum GuardWord {
 struct Declaration {
     kind: String,
     actions: Vec<String>,
+    #[serde(default)]
+    to_see: Option<String>,
     #[serde(default)]
     roles: BTreeMap<String, Vec<String>>,
     #[serde(default)]
@@ -64,6 +67,10 @@ fn kinds(plugin: &str, declared: Option<serde_json::Value>) -> Vec<PluginKind> {
     declarations(plugin, declared)
         .into_iter()
         .map(|found| PluginKind {
+            sees: found.to_see.or_else(|| {
+                let view = found.actions.iter().find(|action| *action == "view");
+                view.cloned()
+            }),
             plugin: plugin.to_owned(),
             kind: found.kind,
             actions: found.actions,

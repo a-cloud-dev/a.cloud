@@ -19,7 +19,7 @@ pub fn manifest() -> serde_json::Value {
         .map(|name| format!("acloud:platform/{name}"))
         .collect();
     let resources = vec![json!({"kind": "page",
-        "actions": ["share", "read", "write", "delete"], "roles": {"reader": ["read"]},
+        "actions": ["share", "read", "write", "delete"], "to_see": "read", "roles": {"reader": ["read"]},
         "live": {"read": "read", "write": "write"}})];
     json!({
         "capabilities": {"scopes": scopes, "http": HOSTS},

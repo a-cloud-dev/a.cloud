@@ -1,6 +1,5 @@
 use std::collections::BTreeSet;
 
-use serde_json::Value;
 use sqlx::PgPool;
 
 use crate::capabilities::{Capabilities, CapabilityError, CapabilityResult, Invocation};
@@ -15,7 +14,7 @@ pub(crate) type Subject = (String, String);
 struct Seen {
     person: i64,
     groups: Vec<i64>,
-    actions_of_kind: Value,
+    sees: Option<String>,
     #[sqlx(flatten)]
     granted: Granted,
 }
@@ -99,23 +98,20 @@ impl Audience<'_> {
             .await?;
         Ok(found
             .iter()
-            .filter(|seen| self.holds_one(rules, kind, seen))
+            .filter(|seen| self.sees(rules, kind, seen))
             .map(|seen| seen.person)
             .collect())
     }
 
-    fn holds_one(&self, rules: &PluginRules, kind: &str, seen: &Seen) -> bool {
+    fn sees(&self, rules: &PluginRules, kind: &str, seen: &Seen) -> bool {
         let key = Key {
             number: seen.granted.number,
             plugin: self.plugin,
             kind,
         };
         let lens = rules.lens(seen.person, &seen.groups);
-        seen.actions_of_kind
-            .as_array()
-            .into_iter()
-            .flatten()
-            .filter_map(Value::as_str)
-            .any(|action| lens.permits(key, action, seen.granted.has(action)))
+        seen.sees
+            .as_deref()
+            .is_some_and(|action| lens.permits(key, action, seen.granted.has(action)))
     }
 }

@@ -50,6 +50,10 @@ pub fn acting(env: &Env, user: i64, tenant: &str) -> Invocation {
     }
 }
 
+pub(crate) fn sees(may: &[String]) -> bool {
+    may.iter().any(|held| held == "read")
+}
+
 fn name(number: u64) -> String {
     format!("p{number:03}")
 }
@@ -227,7 +231,7 @@ async fn a_list_holds_exactly_what_a_check_allows() {
         for action in ACTIONS {
             let expected: BTreeMap<_, _> = checked
                 .iter()
-                .filter(|(_, may)| may.iter().any(|held| held == action))
+                .filter(|(_, may)| sees(may) && may.iter().any(|held| held == action))
                 .map(|(id, may)| (id.clone(), may.clone()))
                 .collect();
             let listed = world.listed(user, action).await;
@@ -254,7 +258,7 @@ async fn a_question_about_others_answers_like_their_own_check() {
                 .capabilities()
                 .allowed(&by, "page", id, "read", &people)
                 .await;
-            if may.is_empty() {
+            if !sees(may) {
                 assert!(answer.is_err(), "{caller} {id}");
                 continue;
             }
