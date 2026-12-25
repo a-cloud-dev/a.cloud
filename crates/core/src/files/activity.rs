@@ -1,6 +1,6 @@
 use sqlx::PgConnection;
 
-use super::{Files, read};
+use super::Files;
 use crate::Result;
 use crate::secret::unix_now;
 
@@ -54,13 +54,12 @@ impl Files {
     }
 
     pub async fn activity(&self, user_id: i64, node_id: i64) -> Result<Vec<Activity>> {
-        let mut conn = self.db.acquire().await?;
-        read::find(&mut conn, user_id, node_id).await?;
+        self.require_readable(user_id, node_id).await?;
 
         Ok(sqlx::query_as(LIST)
             .bind(node_id)
             .bind(MAX_LISTED)
-            .fetch_all(&mut *conn)
+            .fetch_all(&self.db)
             .await?)
     }
 }
