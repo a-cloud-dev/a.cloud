@@ -78,6 +78,18 @@ test('buttons before a Spacer come before the title of a filled page, and stay w
   expect(head()).toEqual(['Meet now'])
 })
 
+test.each([
+  ['a wide screen', false],
+  ['a phone', true],
+])('a Spacer between buttons takes no room beside the content of a filled page on %s', async (_, matches) => {
+  vi.stubGlobal('matchMedia', () => ({ matches, addEventListener: () => undefined, removeEventListener: () => undefined }))
+  await draw([[2, 'AppHeader', { title: 'Calendar' }, [], [3, 5, 6]], ...month.filter(([id]) => id === 3 || id > 4)], {}, { fill: true })
+
+  expect(head()).toContain('Meet now')
+  expect(document.querySelector('[data-slot="page-head"]')).toBeNull()
+  expect(document.querySelectorAll('[data-slot="spacer"]')).toHaveLength(0)
+})
+
 const heading: WireNode[] = [
   [2, 'AppHeader', { title: 'June' }, [], [3, 4, 5, 6, 7]],
   [3, 'Spacer', {}, [], []],
