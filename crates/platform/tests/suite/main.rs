@@ -80,6 +80,8 @@ mod search;
 #[cfg(test)]
 mod secrets;
 #[cfg(test)]
+mod seeing;
+#[cfg(test)]
 mod server_entries;
 #[cfg(test)]
 mod servers;

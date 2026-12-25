@@ -320,3 +320,21 @@ fn every_text_the_sdk_packs_is_admitted_in_every_language() -> Result<(), Box<dy
     }
     Ok(())
 }
+
+const UNSEEN: &str = "[[resources]]\nkind = \"ledger\"\nactions = [\"open\", \"book\"]\n";
+
+#[test]
+fn a_kind_says_which_action_means_seeing_unless_it_has_view() -> Result<(), Box<dyn Error>> {
+    let refused = admit(&with(UNSEEN))?.err().map(|error| error.to_string());
+    let named = format!("{UNSEEN}to_see = \"open\"\n");
+    let undeclared = format!("{UNSEEN}to_see = \"peek\"\n");
+
+    let message = refused.ok_or("admitted without an action that means seeing")?;
+    assert!(
+        message.contains("`ledger`") && message.contains("to_see = "),
+        "{message}"
+    );
+    assert!(admit(&with(&named))?.is_ok());
+    assert!(admit(&with(&undeclared))?.is_err());
+    Ok(())
+}
