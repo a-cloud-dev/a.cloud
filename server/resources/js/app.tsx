@@ -12,6 +12,7 @@ import { WindowHost } from '@/remote/host/WindowHost'
 import { notifyError } from '@/ui/hooks/snackbar'
 import { failedVisit } from '@/http/failedVisit'
 import { keepFocus } from '@/ui/hooks/keptFocus'
+import { sayPages } from '@/ui/hooks/pageSaid'
 import { watchBack } from '@/ui/hooks/useBackCloses'
 import { watchLoadedPages } from '@/features/files/light'
 
@@ -55,6 +56,7 @@ tellServer(getLocale())
 
 watchBack()
 keepFocus()
+sayPages()
 void loadLocale(getLocale()).then(() =>
   createInertiaApp({
     progress: false,

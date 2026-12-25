@@ -2954,6 +2954,17 @@ route = "/apps/{plugin}"
 control = "Page"
 
 [[feature]]
+id = "plugins.pages.pages-said"
+area = "plugins"
+title = "A screen reader says the name of a page one comes to, and how much a search found"
+status = "done"
+endpoints = []
+tests = ["server/resources/js/ui/hooks/pageSaid.dom.test.tsx::the page one loaded is read by the browser and not said twice, the next one is said politely"]
+[feature.ui]
+route = "/apps/{plugin}"
+control = "Page"
+
+[[feature]]
 id = "plugins.pages.column-groups"
 area = "plugins"
 title = "Groups of the list column of an app fold, and stay folded for the person on this device"
