@@ -257,7 +257,7 @@ area = "admin"
 title = "Manage users"
 status = "done"
 endpoints = ["GET /admin/users", "POST /admin/users", "PUT /admin/users/{id}", "PUT /admin/users/{id}/password", "DELETE /admin/users/{id}"]
-tests = ["server/tests/accounts.rs::administrators_create_users_and_duplicates_name_the_field", "server/resources/js/features/admin/dialogs.dom.test.tsx::a new user is sent with trimmed names, no email as none and the quota in bytes", "server/resources/js/features/admin/dialogs.dom.test.tsx::a refused name stands at its field and the dialog stays with what was typed", "server/tests/accounts.rs::administration_needs_an_administrator"]
+tests = ["server/tests/accounts.rs::administrators_create_users_and_duplicates_name_the_field", "server/resources/js/features/admin/dialogs.dom.test.tsx::a new user is sent with trimmed names, no email as none and the quota in bytes", "server/resources/js/features/admin/dialogs.dom.test.tsx::a refused name stands at its field and the dialog stays with what was typed", "server/resources/js/ui/FormDialog.dom.test.tsx::an error without a field of its own is said above the buttons", "server/tests/accounts.rs::administration_needs_an_administrator"]
 [feature.ui]
 route = "/admin/users"
 control = "User list, Create user, Edit, Reset password, Delete"

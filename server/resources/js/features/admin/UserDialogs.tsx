@@ -2,7 +2,7 @@ import type { AdminUser, TeamFolderView } from '@/types/api'
 import { useT } from '@/i18n'
 import { MIN_PASSWORD_LENGTH } from '@/limits'
 import { Checkbox, TextField } from '@/ui/Fields'
-import { FormDialog, type FieldError, type FormFields } from '@/ui/FormDialog'
+import { FormDialog, type FormFields } from '@/ui/FormDialog'
 import { quotaToBytes, quotaToGb, type UserDialog } from './adminDialogState'
 import { DeleteUserDialog } from './DeleteUserDialog'
 
@@ -17,9 +17,9 @@ const detailsOf = (data: FormFields) => ({
   quotaBytes: quotaToBytes(data.quota),
 })
 
-function Password({ label, error, autoFocus }: { label: string; error: FieldError; autoFocus?: boolean }) {
+function Password({ label, error, autoFocus }: { label: string; error: string | null; autoFocus?: boolean }) {
   const t = useT()
-  return <TextField name="password" type="password" label={label} helper={t('auth.setup.passwordHint', { n: MIN_PASSWORD_LENGTH })} error={error('password')} autoComplete="new-password" minLength={MIN_PASSWORD_LENGTH} autoFocus={autoFocus} required />
+  return <TextField name="password" type="password" label={label} helper={t('auth.setup.passwordHint', { n: MIN_PASSWORD_LENGTH })} error={error} autoComplete="new-password" minLength={MIN_PASSWORD_LENGTH} autoFocus={autoFocus} required />
 }
 
 export function UserDialogs({ dialog, users, teams, onClose }: Props) {
@@ -44,7 +44,7 @@ export function UserDialogs({ dialog, users, teams, onClose }: Props) {
               <TextField name="displayName" label={t('auth.setup.displayName')} error={error('displayName')} autoFocus required />
               <TextField name="username" label={t('auth.setup.username')} error={error('username')} autoComplete="off" required />
               <TextField name="email" type="email" label={t('admin.users.email')} error={error('email')} autoComplete="off" />
-              <Password label={t('auth.password')} error={error} />
+              <Password label={t('auth.password')} error={error('password')} />
               <TextField name="quota" label={t('admin.users.quota')} helper={t('admin.users.quotaHint')} inputMode="decimal" error={error('quotaBytes')} />
               <Checkbox name="isAdmin" label={t('admin.users.makeAdmin')} />
             </>
@@ -88,7 +88,7 @@ export function UserDialogs({ dialog, users, teams, onClose }: Props) {
           method="put"
           onClose={onClose}
         >
-          {(error) => <Password label={t('account.security.new')} error={error} autoFocus />}
+          {(error) => <Password label={t('account.security.new')} error={error('password')} autoFocus />}
         </FormDialog>
       )
     }
