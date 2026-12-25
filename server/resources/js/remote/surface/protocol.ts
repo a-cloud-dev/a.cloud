@@ -13,6 +13,7 @@ const fontWeight = v.pipe(v.number(), v.safeInteger(), v.minValue(1), v.maxValue
 const ADDRESS_CHARS = 2000
 
 export const frameMessage = v.variant('t', [
+  v.strictObject({ t: v.literal('started') }),
   v.strictObject({ t: v.literal('ready') }),
   v.strictObject({ t: v.literal('painted') }),
   v.strictObject({ t: v.literal('writing') }),

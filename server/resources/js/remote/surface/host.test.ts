@@ -15,6 +15,7 @@ function opened() {
     open: vi.fn<SurfaceHandlers['open']>(async () => undefined),
     download: vi.fn<SurfaceHandlers['download']>(async () => undefined),
     live: vi.fn(async () => null),
+    started: vi.fn<SurfaceHandlers['started']>(),
     painted: vi.fn<SurfaceHandlers['painted']>(),
     writing: vi.fn<SurfaceHandlers['writing']>(),
     left: vi.fn<SurfaceHandlers['left']>(),

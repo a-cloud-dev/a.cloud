@@ -8,6 +8,8 @@ export const enCore = {
   'plugin.outdated.open': 'Open in the App Store',
   'plugin.failed.title': 'This app page stopped',
   'plugin.failed.body': '{name} did something that is not allowed, stopped answering or could not be loaded.',
+  'plugin.signedOut.title': 'You are signed out',
+  'plugin.signedOut.body': 'Sign in on a new tab, then load this part again. What you wrote on this page stays.',
   'plugin.file.actions': 'File actions',
   'plugin.file.gone': 'This file is not available to you any more.',
   'plugin.failed.part': 'This part of the page could not be shown.',
