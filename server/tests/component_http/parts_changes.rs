@@ -177,3 +177,14 @@ async fn a_stopping_server_lets_a_step_finish_and_closes_the_rest() {
     assert!(client.is_closed_within(WITHDRAWN).await);
     assert!(site.is_shut(FIRST).await);
 }
+
+#[tokio::test(flavor = "multi_thread")]
+async fn a_certificate_that_is_also_for_the_cloud_is_said_on_the_health_page() {
+    let site = Site::open("always").await;
+    site.health_until("ok").await;
+
+    let check = site.health_check("appCertificate").await;
+
+    assert_eq!(check["status"], "warning", "{check}");
+    assert!(check["facts"].to_string().contains("localhost"), "{check}");
+}

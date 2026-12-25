@@ -1125,7 +1125,7 @@ area = "admin"
 title = "A system health page that probes the database, file storage, thumbnail and text programs, the storage of apps, search queue and outgoing messages with plain explanations and a fix for each problem"
 status = "done"
 endpoints = ["GET /admin/health"]
-tests = ["server/tests/admin_health.rs::only_administrators_see_the_health_page", "server/tests/admin_health.rs::the_checks_name_each_part_and_the_database_passes", "server/src/support/health.rs::a_missing_binary_is_an_error_naming_the_path", "crates/core/tests/platform_sql/server_login.rs::one_plain_login_starts_and_an_administrator_login_later_lets_plugins_store", "server/resources/js/features/admin/health/HealthView.test.tsx::shows each check with its explanation and a fix for what needs attention"]
+tests = ["server/tests/admin_health.rs::only_administrators_see_the_health_page", "server/tests/admin_health.rs::the_checks_name_each_part_and_the_database_passes", "server/tests/component_http/parts_changes.rs::a_certificate_that_is_also_for_the_cloud_is_said_on_the_health_page", "server/src/support/health.rs::a_missing_binary_is_an_error_naming_the_path", "crates/core/tests/platform_sql/server_login.rs::one_plain_login_starts_and_an_administrator_login_later_lets_plugins_store", "server/resources/js/features/admin/health/HealthView.test.tsx::shows each check with its explanation and a fix for what needs attention"]
 [feature.ui]
 route = "/admin/health"
 control = "Health checks list"

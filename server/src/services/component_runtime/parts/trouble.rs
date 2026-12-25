@@ -4,6 +4,8 @@ use acloud_runtime::{Service, ServiceState};
 use super::{Parts, Phase};
 
 const ID: &str = "connections";
+const CERTIFICATE_ID: &str = "appCertificate";
+const NEVER: &str = "none";
 
 fn work_that_fails(service: &Service) -> Option<(Status, String)> {
     let found = service.troubles();
@@ -28,7 +30,26 @@ fn trouble(phase: &Phase) -> Option<(Status, String)> {
     }
 }
 
+fn cloud_host() -> Option<String> {
+    let url = url::Url::parse(&laravel::config().app.url).ok()?;
+    url.host_str().map(str::to_owned)
+}
+
 impl Parts {
+    pub(in crate::services::component_runtime) fn certificate_check(&self) -> Option<Check> {
+        let is_encrypting = self.entries().values().any(|entry| {
+            let mut ports = entry.part.ports.iter();
+            ports.any(|port| port.encryption != NEVER)
+        });
+        let host =
+            cloud_host().filter(|host| is_encrypting && self.certificate.is_also_for(host))?;
+        Some(Check::new(
+            CERTIFICATE_ID,
+            Status::Warning,
+            vec![("host", host)],
+        ))
+    }
+
     pub(in crate::services::component_runtime) fn check(&self) -> Option<Check> {
         let entries = self.entries();
         if entries.is_empty() {
