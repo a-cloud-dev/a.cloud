@@ -45,3 +45,15 @@ pub async fn audit_details(db: &PgPool, action: &str) -> Result<Vec<String>> {
             .await?,
     )
 }
+
+pub async fn refuse_audit_rows(db: &sqlx::PgPool) -> Result<()> {
+    sqlx::raw_sql(
+        "CREATE FUNCTION test_refuse_audit() RETURNS TRIGGER LANGUAGE plpgsql AS \
+         $$ BEGIN RAISE EXCEPTION 'the audit row cannot be written'; END $$; \
+         CREATE TRIGGER test_refuse_audit BEFORE INSERT ON audit_events \
+         FOR EACH ROW EXECUTE FUNCTION test_refuse_audit()",
+    )
+    .execute(db)
+    .await?;
+    Ok(())
+}
