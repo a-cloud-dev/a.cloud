@@ -1,22 +1,21 @@
 # uploads
 
-Done, on 53f6441c of files-crate: 876fd9e2 multipart and sweep, 4c819e3b merge.
+Order of 25 December, 21:30, done. b449bd4e merge of main 344266da, 0d55f67f limit, bb88eb65 thumbnails, 34a6ee98 S3 client.
 
-- **Over 5 GB:** parts of 64 MB (a parameter), larger ones when 10,000 would not hold the file. No file over 5 GB was sent; tests use small parts against a small S3 server of ours that checks signatures. Never tried on a real S3 or MinIO.
-- **Broken uploads:** parts are removed at once when one fails or the person leaves. The hourly sweep aborts what a crash left, after seven days. The key needs `s3:ListBucketMultipartUploads` and `s3:AbortMultipartUpload`.
-- **Uploaded again during the sweep:** safe, by test. A second loss found and mended: an upload longer than an hour could lose its object to the sweep. It now claims its content every ten minutes. Both tests seen red with the claim taken out of the new code, not on 4dd42a48.
-- **Two tests of a6dd64c5 and 3da33875 could never pass** and are corrected: search asked for file names, the sync client asked a router without WebDAV.
+- **Limit:** `S3_COPY_BYTES`, 10 GB if not set, `0` keeps no copy. The copy used longest ago goes first, down to nine tenths. Files in use or on their way can exceed the limit for that time.
+- **In use, once, two processes:** file locks from the standard library, no new dependency. The operating system drops the locks of a process that dies. Needs a data folder with working `flock`.
+- **Copies lie in `copies/`, no longer in `blobs/`:** `blobs/` may hold the only copy from the time before S3, so it is never tidied. Copies that older versions left in `blobs/` cannot be told apart and stay.
+- **Fewer copies:** the assistant, MCP reading and components read the start of a file from S3 without a copy. A thumbnail that exists no longer fetches the original. An empty file in S3 reads as empty, not as an error.
+- **`hmac`** moves from the test dependencies to the server: it replaces our own HMAC and is in the lock file already.
 
-Red on 4dd42a48, green here (tests ported to the old interface): thumbnail, search, AI tool, backup, zip, orphan after the sweep, slow store (140 s against its 120 s limit), silent store (no end after 90 s), refusing store (422 instead of 502), memory.
+Red with the setting in place but without the limit, green now: least recently used, in use and room after release, larger than the limit, two readers, two processes (real binary and a second process on one folder), copy removed by the sweep, existing thumbnail. With the lock taken out, in use, many readers and two processes turn red. Never red on the old code: a reader who leaves, own files stay, many readers, start of a file without a copy.
 
-Memory for 256 MB through the real binary to S3 and back: before 270 MB more up and 274 down, now 13 and 21; the test allows 64. Buffers: 64 KB blocks to S3, 512 KB blocks to disk, 1 MB blocks when joining chunks; writes to disk share 64 MB, reads from disk 128 MB per process. Reads from S3 have no shared limit.
+Lines: S3 client 670 before, 632 now, with a new test of 27 lines; the calendar and HMAC tests are kept, adapted. `copies.rs` is new with 270; blobs and sweep 276 + 127 before, 293 + 141 now. In total more, not less.
 
-Lines (blobs, uploads, pipeline, transfers, sweep): 1,554 before, 1,360 now. S3 client: 335 before, 670 now. Test store: 66 new. Together 1,889 to 2,096, so more, not less.
+Ran in full, PostgreSQL 17, Linux: server 539 on 34a6ee98 (before formatting of one line). On the limit and the new client, before the thumbnail change, which touches only the server: files 5, core 442, dav 195, mcp 13, platform 199, runtime 61, all others: 0 failed. Clippy with all targets and fmt clean. `verify`: 17 passed, only `boundaries` red, as expected. tsc, eslint, vitest 1,514 passed (Node 22, not 24).
 
-Ran on the merge, PostgreSQL 17, Linux: files 5, core 432, dav 193, mcp 12 (all with unit tests), server 500 passed, 0 failed; also base, platform, runtime, plugins, render, extract, sandbox, embed, xtask: 0 failed. Clippy with all targets clean. `verify`: only `boundaries` red. Frontend: tsc, eslint, vitest 1,512 passed (Node 22, not 24).
+**Did not run:** ignored tests (30 server, 2 core, 3 platform, 4 runtime), browser suite, cargo-deny, doc tests, helm rendering. Never tried on a real S3 or MinIO, nor on a network file system.
 
-**Did not run:** 30 ignored server tests (17 need Keycloak, the rest built packages or are measurements), 1 in core, 3 in platform, 4 in runtime; browser suite; cargo-deny; doc tests.
+For the lead: the merge needed an owner for `sign_in_steps`, added to `crates/core/tables.toml` as `identity`.
 
-Questions, with what I do if nobody replies:
-1. With S3, files fetched for thumbnails, search, zip and backup stay on the local disk until deleted, without a limit. I leave it; it needs a task of its own.
-2. A failed part fails the whole upload, the client starts again. I add no retry.
+Question, with what I do if nobody replies: a zip is built whole in `/tmp` before it is sent, and the enterprise compose file gives `/tmp` 256 MB, so larger zips should fail there, with or without S3. I leave it; streaming the zip is a task of its own.
