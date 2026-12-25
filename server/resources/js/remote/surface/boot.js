@@ -48,6 +48,7 @@
 
   const run = async (port, init) => {
     const tellShell = port.postMessage.bind(port)
+    tellShell({ t: 'started' })
     tellWriting(tellShell)
     const root = document.documentElement
     const heard = { data: new Set(), theme: new Set(), message: new Set(), files: new Set(), focus: new Set() }

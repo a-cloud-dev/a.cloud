@@ -1,12 +1,15 @@
 import { use, useRef, useState } from 'react'
+import { usePage } from '@inertiajs/react'
 import type { PropsOf } from '@a-cloud/ui/contract'
 import type { Json } from '@a-cloud/ui/protocol'
 import { useT } from '@/i18n'
-import { getBytes } from '@/http/bytes'
+import { BytesFailure, getBytes, statusOf } from '@/http/bytes'
 import { liveRooms } from '@/http/liveRooms'
 import { uploadForPlugin } from '@/http/pluginCall'
 import { Button } from '@/ui/Button'
 import { Empty } from '@/ui/Empty'
+import { openInTab } from '@/ui/hooks/openTab'
+import { notify } from '@/ui/hooks/snackbar'
 import { globalKeys, runGlobalKey } from '@/ui/hooks/hotkeys'
 import { watchFrameWriting, type FrameWriting } from '@/ui/hooks/frameWriting'
 import { surfaceTheme, watchSurfaceTheme } from '@/ui/hooks/surfaceEnvironment'
@@ -16,6 +19,8 @@ import { surfaceFonts } from '../surface/fonts.ts'
 import { surfaceRooms } from '../surface/rooms.ts'
 import { openSurface, type SurfaceHandlers, type SurfaceHost } from '../surface/host.ts'
 import { Filled } from './named.ts'
+import { leadToSignIn } from './signedOut.ts'
+import { awaitAnswer } from './surfaceAnswer.ts'
 import { surfaceReach } from './surfaceReach.ts'
 import { fileAddress, type Session } from './session.ts'
 
@@ -34,7 +39,9 @@ type Wiring = {
   rooms: ReturnType<typeof surfaceRooms>
   reach: ReturnType<typeof surfaceReach>
   writing: FrameWriting
+  answered: () => void
   painted: () => void
+  signedOut: () => void
 }
 
 function fileOf(session: Session, id: number, name: string): string {
@@ -44,7 +51,7 @@ function fileOf(session: Session, id: number, name: string): string {
   return url
 }
 
-function handlers({ session, id, fail, started, rooms, reach, writing, painted }: Wiring): SurfaceHandlers {
+function handlers({ session, id, fail, started, rooms, reach, writing, answered, painted, signedOut }: Wiring): SurfaceHandlers {
   return {
     open: reach.open,
     download: reach.download,
@@ -55,7 +62,15 @@ function handlers({ session, id, fail, started, rooms, reach, writing, painted }
     shortcut: runGlobalKey,
     writing: writing.wrote,
     left: writing.left,
-    read: async (name) => new Uint8Array(await getBytes(fileOf(session, id, name))).buffer,
+    started: answered,
+    read: async (name) => {
+      try {
+        return new Uint8Array(await getBytes(fileOf(session, id, name))).buffer
+      } catch (cause) {
+        if (cause instanceof BytesFailure && cause.status === 401) signedOut()
+        throw cause
+      }
+    },
     fontList: async () => (await import('../surface/sharedFonts.ts')).sharedFontList(),
     font: async (wanted) => (await import('../surface/sharedFonts.ts')).sharedFont(wanted),
     upload: (name, blob) => uploadForPlugin(session.plugin.id, new File([blob], name, { type: blob.type }), () => undefined),
@@ -68,7 +83,9 @@ function handlers({ session, id, fail, started, rooms, reach, writing, painted }
   }
 }
 
-function LiveSurface({ session, id, props, fail }: Props & { fail: (reason: string) => void }) {
+type Ends = { fail: (reason: string) => void; signedOut: () => void }
+
+function LiveSurface({ session, id, props, fail, signedOut }: Props & Ends) {
   const host = useRef<SurfaceHost | null>(null)
   const shown = useRef<HTMLIFrameElement | null>(null)
   const release = useRef<(() => void)[]>([])
@@ -77,6 +94,12 @@ function LiveSurface({ session, id, props, fail }: Props & { fail: (reason: stri
   const t = useT()
   const names = Object.keys(props.files ?? {}).join('\n')
   const filled = use(Filled)
+  const page = usePage().url
+  const address = `/plugin-surface/${session.plugin.id}/${session.plugin.assets}/${props.name}`
+
+  const tellSignedOut = () => {
+    if (!leadToSignIn(session)) notify(t('plugin.signedOut.title'), { id: 'signed-out', action: { label: t('auth.login.submit'), run: () => openInTab(page) } })
+  }
 
   const open = (frame: Window, element: HTMLIFrameElement) => {
     shown.current = element
@@ -90,7 +113,9 @@ function LiveSurface({ session, id, props, fail }: Props & { fail: (reason: stri
       const rooms = surfaceRooms(liveRooms, session.plugin.id, `${session.plugin.digest}.${session.plugin.assets ?? ''}`)
       const writing = watchFrameWriting(session, element)
       release.current.push(rooms.leaveAll, writing.stop)
-      const opened = openSurface(frame, { data, files, fonts, theme: surfaceTheme(), shortcuts: globalKeys() }, handlers({ session, id, fail, started, rooms, reach, writing, painted: () => setReady(true) }))
+      const answered = awaitAnswer(() => statusOf(address), { signedOut, fail })
+      release.current.push(answered)
+      const opened = openSurface(frame, { data, files, fonts, theme: surfaceTheme(), shortcuts: globalKeys() }, handlers({ session, id, fail, started, rooms, reach, writing, answered, painted: () => setReady(true), signedOut: tellSignedOut }))
       host.current = opened
       release.current.push(session.surface(id, opened.message, reach.focus), watchSurfaceTheme(opened.theme), opened.close)
     })
@@ -106,7 +131,7 @@ function LiveSurface({ session, id, props, fail }: Props & { fail: (reason: stri
 
   return (
     <SurfaceFrame
-      src={`/plugin-surface/${session.plugin.id}/${session.plugin.assets}/${props.name}`}
+      src={address}
       title={props.label}
       loading={t('common.loading')}
       ready={ready}
@@ -118,25 +143,28 @@ function LiveSurface({ session, id, props, fail }: Props & { fail: (reason: stri
   )
 }
 
-export function RemoteSurface({ session, id, props }: Props) {
+type Trouble = 'failed' | 'signedOut'
+
+function Stopped({ trouble, name, retry }: { trouble: Trouble; name: string; retry?: () => void }) {
   const t = useT()
+  const page = usePage().url
+  const again = retry ? <Button variant={trouble === 'failed' ? 'filled' : 'outlined'} onClick={retry}>{t('plugin.reload')}</Button> : undefined
+  if (trouble === 'failed') return <Empty role="alert" title={t('plugin.failed.title')} body={t('plugin.failed.body', { name })} action={again} />
+  const signIn = <Button variant="filled" href={page} target="_blank">{t('auth.login.submit')}</Button>
+  return <Empty role="alert" title={t('plugin.signedOut.title')} body={t('plugin.signedOut.body')} action={<>{signIn}{again}</>} />
+}
+
+export function RemoteSurface({ session, id, props }: Props) {
   const [attempt, setAttempt] = useState(0)
-  const [failed, setFailed] = useState(false)
+  const [trouble, setTrouble] = useState<Trouble | null>(null)
   const declared = session.plugin.assets && Object.hasOwn(session.plugin.surfaces ?? {}, props.name)
 
-  if (failed || !declared) {
+  if (trouble !== null || !declared) {
     const retry = () => {
-      setFailed(false)
+      setTrouble(null)
       setAttempt(attempt + 1)
     }
-    return (
-      <Empty
-        role="alert"
-        title={t('plugin.failed.title')}
-        body={t('plugin.failed.body', { name: session.plugin.name })}
-        action={declared ? <Button variant="filled" onClick={retry}>{t('plugin.reload')}</Button> : undefined}
-      />
-    )
+    return <Stopped trouble={trouble ?? 'failed'} name={session.plugin.name} retry={declared ? retry : undefined} />
   }
   return (
     <LiveSurface
@@ -144,9 +172,13 @@ export function RemoteSurface({ session, id, props }: Props) {
       session={session}
       id={id}
       props={props}
+      signedOut={() => {
+        setTrouble('signedOut')
+        leadToSignIn(session)
+      }}
       fail={(reason) => {
         console.warn(`plugin ${session.plugin.id}: ${reason}`)
-        setFailed(true)
+        setTrouble('failed')
       }}
     />
   )

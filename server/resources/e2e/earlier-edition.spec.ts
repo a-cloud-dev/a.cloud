@@ -1,14 +1,11 @@
-import { existsSync } from 'node:fs'
-import { resolve } from 'node:path'
 import type { Page } from '@playwright/test'
 import { expect, test } from './fixtures'
 import { signIn, xsrf } from './helpers'
-import { PROBE_PACKAGE } from './support/probe'
-import { install, openShelf, type Shelf } from './support/shelf'
+import { openEditions } from './support/probe'
+import { install, type Shelf } from './support/shelf'
 
 test.use({ actionTimeout: 30_000, world: 'earlier-edition' })
 
-const BUNDLE = resolve(import.meta.dirname, '../../public/build/plugin-fixtures/editions.js')
 const APART_MS = 2000
 
 type Offer = { registryId: string; sha256: string; revision: number; turnsOn: boolean; permissions: { permission: unknown }[]; connections: { edge: unknown }[]; subscriptions: { isAvailable: boolean; subscription: unknown }[] }
@@ -18,9 +15,7 @@ let shelf: Shelf
 
 test.beforeAll(async () => {
   test.setTimeout(900_000)
-  for (const built of [PROBE_PACKAGE, BUNDLE]) if (!existsSync(built)) throw new Error(`${built} is missing: pnpm build:probe && pnpm build:plugins`)
-  shelf = await openShelf('Editions', 'component_http::surface::writes', { ACLOUD_PAGE_PACKAGE: PROBE_PACKAGE, ACLOUD_PAGE_BUNDLE: BUNDLE })
-  shelf.turnTo('0.1.0')
+  shelf = await openEditions('Editions')
 })
 
 test.afterAll(() => shelf.close())
@@ -67,6 +62,8 @@ test('a page two updates back gets the surfaces and files it asks for only then,
   await expect(page.getByText('Edition 0.1.0')).toBeVisible()
   await more.getByRole('button', { name: 'Ask for more' }).click()
   await expect(more.getByText('more of 0.1.0')).toBeVisible()
+  await more.getByRole('button', { name: 'Load the rest' }).click()
+  await expect(more.getByText('font, worker of 0.1.0, engine')).toBeVisible()
   await page.getByRole('button', { name: 'Open the second sheet' }).click()
   await expect(page.frameLocator('iframe[title="Second sheet"]').getByText('The second sheet of 0.1.0')).toBeVisible()
   await expect(stopped).toHaveCount(0)

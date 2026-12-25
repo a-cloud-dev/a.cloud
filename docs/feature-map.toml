@@ -2537,6 +2537,24 @@ route = "/apps/{plugin}"
 control = "Editor or canvas inside the page of an installed app"
 
 [[feature]]
+id = "plugins.pages.surface-sign-in"
+area = "plugins"
+title = "A surface opened after the sign-in ended leads to the sign-in, and unsaved words stay on the page"
+status = "done"
+endpoints = ["GET /plugin-surface/{plugin}/{digest}/{surface}"]
+tests = [
+  "server/resources/e2e/surface-sign-in.spec.ts::a surface opened after the sign-in ended leads to the sign-in and back to the page",
+  "server/resources/e2e/surface-sign-in.spec.ts::a page with unsaved words stays, says that the sign-in ended and shows the surface after a new one",
+  "server/resources/e2e/surface-sign-in.spec.ts::a surface gets a font, a worker and an engine it asks for later, also after the sign-in ended",
+  "server/resources/e2e-plugins/surface-signed-out.spec.ts::whoever writes in a surface keeps the words when a file is asked for after the sign-in ended",
+  "server/resources/e2e-plugins/surface-signed-out.spec.ts::a surface whose document is gone says so instead of loading for ever",
+  "server/resources/js/remote/host/surfaceAnswer.test.ts::a frame without an answer is told apart by what its document says",
+]
+[feature.ui]
+route = "/apps/{plugin}"
+control = "Editor or canvas inside the page of an installed app"
+
+[[feature]]
 id = "plugins.pages.update-shared-text"
 area = "plugins"
 title = "Whoever writes in a shared text while its app is updated goes on at the same place with every word, or is told why the text is closed"

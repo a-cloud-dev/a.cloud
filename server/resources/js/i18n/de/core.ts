@@ -10,6 +10,8 @@ export const deCore: Record<keyof typeof enCore, string> = {
   'plugin.outdated.open': 'Im App Store öffnen',
   'plugin.failed.title': 'Diese App-Seite wurde angehalten',
   'plugin.failed.body': '{name} hat etwas Unerlaubtes getan, antwortet nicht mehr oder konnte nicht geladen werden.',
+  'plugin.signedOut.title': 'Du bist abgemeldet',
+  'plugin.signedOut.body': 'Melde dich in einem neuen Tab an und lade diesen Teil dann neu. Was du auf dieser Seite geschrieben hast, bleibt stehen.',
   'plugin.file.actions': 'Dateiaktionen',
   'plugin.file.gone': 'Diese Datei steht dir nicht mehr zur Verfügung.',
   'plugin.failed.part': 'Dieser Teil der Seite konnte nicht angezeigt werden.',
