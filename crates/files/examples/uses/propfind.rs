@@ -17,13 +17,10 @@ pub struct Wanted {
     pub properties: bool,
 }
 
-pub struct Head {
-    pub usage: Option<Usage>,
-    pub counts: Option<Counts>,
-}
-
 #[derive(Default)]
 pub struct Rows {
+    pub usage: Option<Usage>,
+    pub counts: Option<Counts>,
     pub entries: Vec<Entry>,
     pub locks: Vec<Lock>,
     pub lock_roots: HashMap<i64, Vec<Crumb>>,
@@ -37,7 +34,7 @@ pub async fn propfind(
     path: &[String],
     wanted: &Wanted,
     client: &Sender<Rows>,
-) -> Result<Head> {
+) -> Result<()> {
     let mut c = db.connection().await?;
     let entry = list(
         &mut c,
@@ -49,23 +46,19 @@ pub async fn propfind(
     .await?
     .only()?;
     let (id, is_dir) = (entry.node.id, entry.node.is_dir);
-    let head = Head {
-        usage: match wanted.usage && is_dir {
-            true => usage(&mut c, &[me]).await?.remove(&me),
-            false => None,
-        },
-        counts: match wanted.counts && is_dir {
-            true => counts(&mut c, ctx, &[id]).await?.remove(&id),
-            false => None,
-        },
-    };
-    let first = rows(&mut c, ctx, vec![entry], wanted).await?;
+    let mut first = rows(&mut c, ctx, vec![entry], wanted).await?;
+    if wanted.usage && is_dir {
+        first.usage = usage(&mut c, &[me]).await?.remove(&me);
+    }
+    if wanted.counts && is_dir {
+        first.counts = counts(&mut c, ctx, &[id]).await?.remove(&id);
+    }
     drop(c);
     send(client, first).await?;
     if wanted.has_children && is_dir {
         children(db, ctx, id, wanted, client).await?;
     }
-    Ok(head)
+    Ok(())
 }
 
 async fn children(
