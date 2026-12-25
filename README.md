@@ -83,6 +83,8 @@ The server sends no mail on its own. Under Administration → Outgoing mail an a
 
 `backup:create` writes a consistent copy of the database and every stored file into a new directory while the server keeps running. It reads one database snapshot, verifies each file by its hash while copying, writes a manifest with a checksum per table, and holds the hourly blob sweep off until it is done. `backup:restore` loads such a directory into an empty, migrated instance, checks every checksum first and changes nothing if one is wrong.
 
+To make a second instance, use `backup:restore` as well, not a raw copy of the database (`pg_dump`, `CREATE DATABASE ... TEMPLATE`) on the same PostgreSQL server: a raw copy shares the database roles of the apps with its original, and removing an app's data in one takes the role from the other. Restore gives them new names.
+
 The backup holds password hashes, secrets and all files. The command creates the directory with mode 0700 and everything inside with 0600; keep it private and store it encrypted.
 
 The application key encrypts the two-factor and single sign-on secrets in the database. With the Docker setup `APP_KEY` comes from `deploy/.env`, so it is not part of the backup (the manifest records only a fingerprint). Keep `deploy/.env` safe: restore refuses a target whose `APP_KEY` has another fingerprint. Without `APP_KEY` in the environment the key lives in `DATA_DIR/app.key` and is copied into the backup as `app.key` (mode 0600), then put back on restore.
