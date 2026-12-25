@@ -1,4 +1,4 @@
-import { act } from 'react'
+import { act, type ComponentProps } from 'react'
 import { createRoot } from 'react-dom/client'
 import { afterEach, expect, test, vi } from 'vitest'
 import View from './View'
@@ -6,10 +6,10 @@ import View from './View'
 const poll = vi.hoisted(() => vi.fn())
 const installed = vi.hoisted(() => {
   const apps: { id: string; name: string }[] = []
-  return { apps }
+  return { apps, isAdmin: false }
 })
 
-vi.mock('@inertiajs/react', async (original) => ({ ...(await original()), usePoll: poll, Head: () => null, usePage: () => ({ props: { installedApps: installed.apps } }) }))
+vi.mock('@inertiajs/react', async (original) => ({ ...(await original()), usePoll: poll, Head: () => null, usePage: () => ({ props: { installedApps: installed.apps, me: { isAdmin: installed.isAdmin } } }) }))
 
 Object.assign(globalThis, { IS_REACT_ACT_ENVIRONMENT: true })
 
@@ -17,10 +17,10 @@ const stops: (() => void)[] = []
 
 afterEach(() => stops.splice(0).forEach((stop) => stop()))
 
-async function draw() {
+async function draw(props: ComponentProps<typeof View> = { preparing: 'notes' }) {
   const holder = document.body.appendChild(document.createElement('div'))
   const root = createRoot(holder)
-  await act(async () => root.render(<View preparing="notes" />))
+  await act(async () => root.render(<View {...props} />))
   stops.push(() => {
     act(() => root.unmount())
     holder.remove()
@@ -43,4 +43,25 @@ test('someone who may not open the app does not learn its name', async () => {
 
   expect(holder.textContent).toContain('Getting ready')
   expect(holder.textContent).not.toContain('notes')
+})
+
+test('an administrator reads that an app needs an update and gets to it in the App Store', async () => {
+  installed.apps = [{ id: 'notes', name: 'Notes' }]
+  installed.isAdmin = true
+  const holder = await draw({ outdated: 'notes' })
+
+  expect(holder.querySelector('h2')?.textContent).toBe('Notes needs an update')
+  expect(holder.textContent).toContain('Its data is kept.')
+  expect(holder.textContent).not.toMatch(/try again|ask your administrator/i)
+  expect(holder.querySelector('a[href="/admin/apps/notes"]')?.textContent).toBe('Open in the App Store')
+})
+
+test('everybody else is sent to their administrator', async () => {
+  installed.apps = [{ id: 'notes', name: 'Notes' }]
+  installed.isAdmin = false
+  const holder = await draw({ outdated: 'notes' })
+
+  expect(holder.textContent).toContain('Its data is kept. Ask your administrator.')
+  expect(holder.textContent).not.toMatch(/try again/i)
+  expect(holder.querySelector('a, button')).toBeNull()
 })

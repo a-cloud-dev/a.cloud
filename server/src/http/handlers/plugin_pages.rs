@@ -88,6 +88,9 @@ async fn visit(
     let Some(page) = opened(runtime, &flight, plugin, &caller, is_visit).await? else {
         return Ok(preparing(plugin));
     };
+    if is_visit && flight.needs_update(plugin).await {
+        return Ok(outdated(plugin));
+    }
     if request.method != "get" {
         request.files = attached(&flight, plugin, &caller, &headers).await?;
     }
@@ -148,6 +151,14 @@ fn preparing(plugin: &str) -> Response {
     inertia::render(
         "plugins/View",
         props! { preparing => inertia::always(plugin.to_owned()) },
+    )
+    .into_response()
+}
+
+fn outdated(plugin: &str) -> Response {
+    inertia::render(
+        "plugins/View",
+        props! { outdated => inertia::always(plugin.to_owned()) },
     )
     .into_response()
 }

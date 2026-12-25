@@ -3098,12 +3098,15 @@ control = "Page of an installed app"
 [[feature]]
 id = "plugins.outdated-app"
 area = "plugins"
-title = "An installed app that no longer fits the server is left out and says on its page that it needs an update, while other apps install and run on; every refusal names the app"
+title = "An installed app that no longer fits the server is left out and says in the App Store and to whoever opens it that it needs an update, while other apps install and run on; every refusal names the app"
 status = "done"
 endpoints = []
 tests = [
   "server/tests/component_http/store_unfit.rs::an_app_that_does_not_fit_is_refused_by_name",
   "server/tests/component_http/store_unfit.rs::an_app_that_no_longer_fits_is_left_out_and_the_others_run_on",
+  "server/tests/component_http/store_unfit.rs::whoever_opens_an_app_that_no_longer_fits_is_told_that_it_needs_an_update",
+  "server/resources/js/pages/plugins/View.dom.test.tsx::an administrator reads that an app needs an update and gets to it in the App Store",
+  "server/resources/js/pages/plugins/View.dom.test.tsx::everybody else is sent to their administrator",
 ]
 [feature.ui]
 route = "/admin/apps/{id}"
