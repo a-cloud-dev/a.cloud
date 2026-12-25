@@ -4,7 +4,7 @@ use axum::body::Body;
 use axum::http::StatusCode;
 use axum::response::Response;
 
-use acloud_core::locks::Probe;
+use acloud_files::locks::{Spot, require_free};
 
 use crate::conditions::{check_write, needs_lookup, write_condition};
 use crate::error::DavError;
@@ -78,15 +78,13 @@ async fn prepare(call: &Call) -> Result<(i64, Option<i64>), DavError> {
         check_write(headers, existing.as_ref())?;
     }
     if is_large {
-        let probe = existing
+        let spot = existing
             .as_ref()
-            .map_or(Probe::creating_in(parent.node.id), |entry| {
-                Probe::node(entry.node.id)
+            .map_or(Spot::NewIn(parent.node.id), |entry| {
+                Spot::Node(entry.node.id)
             });
-        call.cloud()
-            .locks
-            .require_free(call.user_id(), &call.holder(), &[probe])
-            .await?;
+        let mut c = call.cloud().base.connection().await?;
+        require_free(&mut c, &call.ctx(), &[spot]).await?;
     }
     let etag = existing.as_ref().map(|entry| entry.node.etag.as_str());
     check_if(call, &[Subject::new(&call.route.segments, etag)]).await?;

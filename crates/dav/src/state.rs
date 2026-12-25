@@ -1,5 +1,6 @@
 use std::sync::Arc;
 
+use acloud_base::{Ctx, Keys};
 use acloud_core::Cloud;
 use acloud_core::users::User;
 use axum::http::HeaderMap;
@@ -49,6 +50,7 @@ pub(crate) struct Call {
     pub route: Route,
     pub parts: Parts,
     pub if_header: Option<IfHeader>,
+    pub tokens: Vec<String>,
 }
 
 impl Call {
@@ -57,12 +59,7 @@ impl Call {
     }
 
     pub(crate) fn files(&self) -> acloud_core::files::Files {
-        let tokens = self
-            .if_header
-            .as_ref()
-            .map(IfHeader::tokens)
-            .unwrap_or_default();
-        self.dav.cloud.files.holding(tokens)
+        self.dav.cloud.files.holding(self.tokens.clone())
     }
 
     pub(crate) fn transfer(&self) -> Result<acloud_core::transfers::TransferGuard, DavError> {
@@ -79,13 +76,11 @@ impl Call {
             .acquire(Some(self.user.id), address)?)
     }
 
-    pub(crate) fn holder(&self) -> acloud_core::locks::Holder {
-        let tokens = self
-            .if_header
-            .as_ref()
-            .map(IfHeader::tokens)
-            .unwrap_or_default();
-        acloud_core::locks::Holder::tokens(tokens)
+    pub(crate) fn ctx(&self) -> Ctx<'_> {
+        Ctx {
+            keys: Keys::Tokens(&self.tokens),
+            ..Ctx::person(self.user.id, &self.dav.cloud.iam)
+        }
     }
 
     pub(crate) fn user_id(&self) -> i64 {

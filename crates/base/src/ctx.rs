@@ -31,6 +31,13 @@ impl<'a> Ctx<'a> {
         }
     }
 
+    pub const fn require_person(&self) -> Result<i64> {
+        match self.actor {
+            Actor::Person(id) => Ok(id),
+            Actor::Link(_) => Err(Error::Forbidden),
+        }
+    }
+
     pub async fn require(&self, c: &mut PgConnection, action: &str) -> Result<()> {
         if self.gate.allows(c, self.actor, action).await? {
             Ok(())

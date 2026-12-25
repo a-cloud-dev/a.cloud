@@ -1,3 +1,4 @@
+pub mod locks;
 pub mod notices;
 pub mod plugin_fill;
 pub mod plugin_sql;

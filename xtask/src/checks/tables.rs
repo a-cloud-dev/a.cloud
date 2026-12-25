@@ -10,9 +10,25 @@ const LIST: &str = "tables.toml";
 const WRITES: [&str; 3] = ["INSERT INTO ", "UPDATE ", "DELETE FROM "];
 const NOT_SHIPPED: [&str; 4] = ["/migrations/", "/tests/", "/tests.rs", "/src/testing"];
 
+const EXCEPTIONS: [Exception; 1] = [Exception {
+    file: "crates/core/sql/files/copy_tree.sql",
+    table: "node_properties",
+    reason: "a copied tree and its properties are one statement; it moves to crates/files with it",
+}];
+
+struct Exception {
+    file: &'static str,
+    table: &'static str,
+    reason: &'static str,
+}
+
 type Owners = BTreeMap<String, String>;
 
 pub fn run(repo: &Repo) -> Result<Findings> {
+    check(repo, &EXCEPTIONS)
+}
+
+fn check(repo: &Repo, exceptions: &[Exception]) -> Result<Findings> {
     let mut findings = Findings::default();
     let owners = owners(repo, &mut findings)?;
     if owners.is_empty() {
@@ -20,6 +36,7 @@ pub fn run(repo: &Repo) -> Result<Findings> {
         return Ok(findings);
     }
     let mut written = BTreeSet::new();
+    let mut unused: Vec<&Exception> = exceptions.iter().collect();
     for dir in SQL_OWNERS {
         for file in repo.files(dir, &["rs", "sql"])? {
             if NOT_SHIPPED.iter().any(|part| file.rel.contains(part)) {
@@ -27,11 +44,24 @@ pub fn run(repo: &Repo) -> Result<Findings> {
             }
             findings.scanned += 1;
             for (table, offset) in writes(&file.rel, &file.text) {
+                let excepted = |one: &&Exception| one.file == file.rel && one.table == table;
+                if exceptions.iter().any(|one| excepted(&one)) {
+                    unused.retain(|one| !excepted(one));
+                    continue;
+                }
                 let line = line_of(&file.text, offset);
                 judge(dir, &table, &owners, (&file.rel, line), &mut findings);
                 written.insert(table);
             }
         }
+    }
+    for one in unused {
+        findings.push(Violation::new(
+            one.file,
+            1,
+            format!("does not write the table {} any more", one.table),
+            format!("remove its exception from this check: {}.", one.reason),
+        ));
     }
     for (table, dir) in &owners {
         if !written.contains(table) {
@@ -152,8 +182,12 @@ mod tests {
     );
 
     fn problems(files: &[(&str, &str)]) -> Vec<(String, usize)> {
+        excepting(&[], files)
+    }
+
+    fn excepting(exceptions: &[Exception], files: &[(&str, &str)]) -> Vec<(String, usize)> {
         let dir = fixture(files);
-        run(&Repo::new(dir.path()))
+        check(&Repo::new(dir.path()), exceptions)
             .unwrap()
             .violations
             .into_iter()
@@ -186,6 +220,24 @@ mod tests {
                 ("crates/core/sql/a.sql".to_owned(), 2),
                 ("crates/core/src/a.rs".to_owned(), 2),
             ]
+        );
+    }
+
+    #[test]
+    fn a_named_exception_passes_and_fails_once_it_is_unused() {
+        const COPY: Exception = Exception {
+            file: "crates/core/sql/copy.sql",
+            table: "node_locks",
+            reason: "one statement",
+        };
+        let copy = (
+            COPY.file,
+            "WITH x AS (SELECT 1)\nINSERT INTO node_locks (a) SELECT 1",
+        );
+        assert!(excepting(&[COPY], &[FILES, OWN, copy]).is_empty());
+        assert_eq!(
+            excepting(&[COPY], &[FILES, OWN]),
+            [(COPY.file.to_owned(), 1)]
         );
     }
 

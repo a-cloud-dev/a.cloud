@@ -1,6 +1,7 @@
 use acloud_base::secret::unix_now;
 use acloud_core::Cloud;
 use acloud_core::jobs::Job;
+use acloud_files::locks;
 use laravel::prelude::Inject;
 
 use super::unreachable::purge_unreachable;
@@ -14,7 +15,9 @@ pub async fn sweep(cloud: Inject<Cloud>) -> laravel::Result<()> {
         .exclusive(Job::StorageSweep, false, async || {
             let blobs = cloud.files.sweep_blobs().await?;
             let uploads = cloud.uploads.sweep_stale().await?;
-            let locks = cloud.locks.sweep().await?;
+            let mut tx = cloud.base.begin();
+            let locks = locks::sweep(&mut tx).await?;
+            tx.commit().await?;
             let failed = purge_unreachable(&cloud).await;
             Ok((blobs, uploads, locks, failed))
         })

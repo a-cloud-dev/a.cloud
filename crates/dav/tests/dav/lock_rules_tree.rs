@@ -1,4 +1,4 @@
-use acloud_core::locks::Unlocked;
+use acloud_core::testing::locks::unlock;
 use axum::http::StatusCode;
 use sqlx::PgPool;
 
@@ -95,14 +95,7 @@ async fn an_editors_lock_on_a_whole_tree_lasts_an_hour_and_never_stops_the_owner
         StatusCode::LOCKED,
         "locks themselves still conflict"
     );
-    assert_eq!(
-        h.cloud
-            .locks
-            .unlock(h.user.id, team.folder, None)
-            .await
-            .unwrap(),
-        Unlocked::Released
-    );
+    assert!(unlock(&h.cloud, h.user.id, team.folder).await.unwrap());
     let long = h
         .send(
             "LOCK",

@@ -3,9 +3,10 @@ use acloud_core::capabilities::{
     CallBlobs, CapabilityError, FileGrant, Giving, Invocation, Keep, Principal,
 };
 use acloud_core::files::{Permissions, Put};
-use acloud_core::locks::NewLock;
 use acloud_core::shares::{NewGrantee, PasswordChange, ShareTerms};
+use acloud_core::testing::locks::lock as take_lock;
 use acloud_core::testing::plugin_store as store;
+use acloud_files::locks::NewLock;
 use bytes::Bytes;
 
 use crate::harness::{Env, NOTES, OTHER, SCOPE};
@@ -257,10 +258,10 @@ async fn writing_needs_the_write_choice_the_expected_version_and_no_foreign_lock
         node_id: node,
         is_exclusive: true,
         is_infinite: false,
-        owner_info: "ada".into(),
+        owner_info: "ada",
         timeout: 600,
     };
-    env.cloud.locks.acquire(env.ada, lock).await.unwrap();
+    take_lock(&env.cloud, env.ada, &lock).await.unwrap();
     let version = env.cloud.files.find(env.ada, node).await.unwrap().node.etag;
     let locked = env
         .run(

@@ -63,7 +63,9 @@ async fn propfind_of_a_thousand_entries_is_fast(pool: PgPool) {
             )
             .await;
         best[4] = best[4].min(median(&harness, WITH_LOCKS).await);
-        harness.cloud.locks.sweep().await.unwrap();
+        acloud_core::testing::locks::sweep(&harness.cloud)
+            .await
+            .unwrap();
     }
     let [known, desktop, allprop, unlocked, locked] = best;
     eprintln!(

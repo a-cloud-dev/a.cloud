@@ -95,7 +95,7 @@ async fn rows(
         rows.properties = properties::list(c, ctx, &ids).await?;
     }
     if wanted.locks {
-        rows.locks = locks::list(c, ctx, &ids).await?;
+        rows.locks = locks::list(c, &ids).await?;
     }
     if !rows.locks.is_empty() {
         let roots: Vec<i64> = rows.locks.iter().map(|lock| lock.node_id).collect();

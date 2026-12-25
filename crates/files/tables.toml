@@ -1,0 +1,2 @@
+locks = ["node_locks"]
+properties = ["node_properties"]
