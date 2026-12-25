@@ -25,7 +25,7 @@ const READING: &[(&str, &[&str])] = &[
     ("config", &["get"]),
     ("directory", &["accounts", "by-address", "find", "lookup"]),
     ("files", &["get", "children", "granted", "open"]),
-    ("identity", &["current", "lookup"]),
+    ("identity", &["caller", "current", "lookup"]),
     ("live", &["read"]),
     ("log", &["write"]),
     ("mail-submission", &["identities", "submissions"]),

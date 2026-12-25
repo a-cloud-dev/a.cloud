@@ -1,13 +1,13 @@
 use std::sync::Arc;
 
 use acloud_core::capabilities::{Capabilities, Invocation, PlatformTransaction, sql::SqlHost};
-use acloud_runtime::{Fault, FaultKind, PlatformRequest, PlatformSession, Val};
+use acloud_runtime::{Fault, FaultKind, PlatformRequest, PlatformSession, PluginId, Val};
 use async_trait::async_trait;
 
 use crate::{
     access,
     blobs::Blobs,
-    convert::malformed,
+    convert::{malformed, optional, string},
     directory, files,
     http::{Exchange, Gateway},
     live, notifications, outgoing, reading, search, secrets, servers, sql, unavailable, webhooks,
@@ -18,6 +18,7 @@ struct Ready {
     invocation: Invocation,
     transaction: PlatformTransaction,
     read_only: bool,
+    caller: Option<String>,
 }
 
 pub(crate) struct Session {
@@ -33,7 +34,7 @@ impl Session {
         capabilities: Capabilities,
         host: &SqlHost,
         invocation: Result<Invocation, Fault>,
-        (files, read_only): (Vec<String>, bool),
+        (files, read_only, chain): (Vec<String>, bool, &[PluginId]),
         gateway: Arc<Gateway>,
     ) -> Self {
         let ready = invocation.map(|invocation| Ready {
@@ -44,6 +45,7 @@ impl Session {
             ),
             invocation,
             read_only,
+            caller: calling(chain),
         });
         Self {
             capabilities,
@@ -140,6 +142,9 @@ impl PlatformSession for Session {
                 secrets::sign(capabilities, invocation, args).await
             }
             "secrets" => secrets::call(&mut ready.transaction, function, args).await,
+            "identity" if function == "caller" => {
+                Ok(Some(optional(ready.caller.clone().map(string))))
+            }
             name @ ("identity" | "config" | "peers" | "directory" | "servers" | "webhooks") => {
                 shared(name, capabilities, invocation, (function, args)).await
             }
@@ -168,5 +173,24 @@ impl PlatformSession for Session {
             ready.transaction.close().await;
         }
         self.blobs.close(&self.capabilities).await;
+    }
+}
+
+fn calling(chain: &[PluginId]) -> Option<String> {
+    let before = chain.len().checked_sub(2)?;
+    chain.get(before).map(|plugin| plugin.as_str().to_owned())
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn the_caller_is_the_plugin_before_this_one_in_the_chain() {
+        let chain = ["a", "b", "c"].map(PluginId::new);
+
+        assert_eq!(calling(&chain), Some("b".to_owned()));
+        assert_eq!(calling(&chain[..1]), None);
+        assert_eq!(calling(&[]), None);
     }
 }
