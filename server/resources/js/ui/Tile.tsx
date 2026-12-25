@@ -1,10 +1,11 @@
 import type { ReactNode } from 'react'
 import { Link } from '@inertiajs/react'
 import { cn } from './shadcn/utils'
+import { WarningSign } from './WarningSign'
 
-type Props = { children?: ReactNode; leading?: ReactNode; title?: ReactNode; description?: ReactNode; trailing?: ReactNode; href?: string; onClick?: () => void; selected?: boolean; dashed?: boolean; flush?: boolean; wrapped?: boolean; label?: string; className?: string }
+type Props = { children?: ReactNode; leading?: ReactNode; title?: ReactNode; description?: ReactNode; trailing?: ReactNode; href?: string; onClick?: () => void; selected?: boolean; dashed?: boolean; flush?: boolean; wrapped?: boolean; warning?: boolean; label?: string; className?: string }
 
-export function Tile({ children, leading, title, description, trailing, href, onClick, selected = false, dashed = false, flush = false, wrapped = false, label, className }: Props) {
+export function Tile({ children, leading, title, description, trailing, href, onClick, selected = false, dashed = false, flush = false, wrapped = false, warning = false, label, className }: Props) {
   const pressable = href !== undefined || onClick !== undefined
   const classes = cn(
     'block min-w-0 overflow-hidden rounded-md border border-border bg-card text-left text-sm text-foreground',
@@ -14,7 +15,16 @@ export function Tile({ children, leading, title, description, trailing, href, on
     selected && 'border-primary ring-1 ring-primary',
     className,
   )
-  const note = description ? <span className={cn('text-xs text-muted-foreground', wrapped ? 'line-clamp-2 min-h-8' : 'truncate')}>{description}</span> : null
+  const words = description ? <span className={cn('text-xs', warning ? 'text-foreground' : 'text-muted-foreground', wrapped ? 'line-clamp-2 min-h-8' : 'truncate')}>{description}</span> : null
+  const note =
+    words && warning ? (
+      <span className="flex min-w-0 items-start gap-2">
+        <WarningSign />
+        {words}
+      </span>
+    ) : (
+      words
+    )
   const head =
     title === undefined ? null : (
       <span className={cn('grid min-w-0 gap-2', flush && 'p-3')}>

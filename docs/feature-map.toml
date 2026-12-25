@@ -1947,6 +1947,7 @@ tests = [
   "server/resources/js/features/store/AppSettings.dom.test.tsx::saving sends only what changed or is still needed",
   "server/resources/js/features/store/AppSettings.dom.test.tsx::an error stands at its field",
   "server/resources/js/features/store/AppSettings.dom.test.tsx::an installed app in the list names what it needs and leads there",
+  "server/resources/js/features/store/AppSettings.dom.test.tsx::an app that needs nothing shows its summary without a warning sign",
   "server/resources/js/features/store/Installations.dom.test.tsx::an installed app that needs something names it with a way there",
   "server/resources/e2e/app-settings.spec.ts::an administrator enters what an installed app needs",
 ]

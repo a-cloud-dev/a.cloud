@@ -22,6 +22,7 @@ export function AppTile({ card }: { card: StoreCardView }) {
     <Tile
       flush
       wrapped
+      warning={isWaiting}
       leading={<AppMark card={card} />}
       title={
         <Link href={appHref(card.id)} className="rounded-sm no-underline outline-none hover:underline focus-visible:ring-2 focus-visible:ring-ring/40">
