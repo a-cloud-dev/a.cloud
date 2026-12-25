@@ -18,6 +18,7 @@ mod everyone;
 mod finding;
 #[cfg(test)]
 mod free;
+mod giving;
 #[cfg(test)]
 mod guest;
 #[cfg(test)]

@@ -154,6 +154,30 @@ pub async fn fill_shares<'e>(
     Ok(())
 }
 
+pub async fn old_share<'e>(
+    db: impl PgExecutor<'e>,
+    plugin: &str,
+    resource: (&str, &str),
+    user: Option<i64>,
+    actions: &[&str],
+) -> Result<()> {
+    sqlx::query(
+        "INSERT INTO plugin_resource_shares
+         (tenant, plugin_id, kind, resource_id, user_id, everyone, actions, created_at)
+         VALUES ('main', $1, $2, $3, $4, $4 IS NULL, $5, 0)
+         ON CONFLICT (tenant, plugin_id, kind, resource_id, user_id, group_id)
+         DO UPDATE SET actions = excluded.actions",
+    )
+    .bind(plugin)
+    .bind(resource.0)
+    .bind(resource.1)
+    .bind(user)
+    .bind(actions)
+    .execute(db)
+    .await?;
+    Ok(())
+}
+
 pub async fn resource_number<'e>(
     db: impl PgExecutor<'e>,
     tenant: &str,
