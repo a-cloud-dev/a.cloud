@@ -274,6 +274,19 @@ fn obey(connection: u64, talk: &mut Talk, line: &str, steps: &mut HashMap<u64, u
         "loop" => loop {
             std::hint::black_box(connection);
         },
+        "knock" => loop {
+            server::connect("", "", 0, None);
+            server::wait(None);
+        },
+        "crunch" => {
+            (0..number()).for_each(|step| {
+                std::hint::black_box(step);
+            });
+            say(connection, "crunched");
+        }
+        "GET" | "POST" => {
+            steps.insert(server::step("browser", line.as_bytes(), None), connection);
+        }
         "version" => say(connection, "one"),
         "eat" => {
             let mut kept = Vec::new();

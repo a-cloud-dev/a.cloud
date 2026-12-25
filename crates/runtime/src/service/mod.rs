@@ -5,10 +5,12 @@ mod event;
 mod limits;
 mod link;
 mod outward;
+mod paced;
 mod part;
 mod room;
 mod share;
 mod shared;
+mod sniff;
 mod supervise;
 mod unproven;
 
