@@ -3107,6 +3107,7 @@ tests = [
   "server/tests/component_http/store_unfit.rs::whoever_opens_an_app_that_no_longer_fits_is_told_that_it_needs_an_update",
   "server/resources/js/pages/plugins/View.dom.test.tsx::an administrator reads that an app needs an update and gets to it in the App Store",
   "server/resources/js/pages/plugins/View.dom.test.tsx::everybody else is sent to their administrator",
+  "server/resources/e2e-plugins/outdated.spec.ts::an administrator gets from an outdated app to it in the App Store",
 ]
 [feature.ui]
 route = "/admin/apps/{id}"

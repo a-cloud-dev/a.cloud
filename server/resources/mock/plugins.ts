@@ -112,6 +112,7 @@ export function pluginPage(session: Session, url: URL, only: readonly string[] =
   const bundle = BUNDLES[id]
   if (!match || !bundle) return null
   if (session.userId === null) return { redirect: '/login' }
+  if (id === 'easel' && match[2] === '/outdated') return { component: 'plugins/View', props: { outdated: id, installedApps: [{ id, name: manifestOf(bundle).name, logo: null, apps: [] }] } }
   const page = pluginData(data, id, match[2] ?? '/', url.searchParams, only, named)
   if (!page) return { status: 404, message: 'Not found' }
   const digest = digestOf(bundle)

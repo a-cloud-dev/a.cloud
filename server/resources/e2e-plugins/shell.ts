@@ -1,9 +1,9 @@
 import { expect, type Page } from '@playwright/test'
 
-export async function enter(page: Page): Promise<void> {
+export async function enter(page: Page, username = 'anna'): Promise<void> {
   await page.request.post('/__mock/reset')
   await page.goto('/login')
-  await page.getByLabel('Username or email').fill('anna')
+  await page.getByLabel('Username or email').fill(username)
   await page.getByLabel('Password', { exact: true }).fill('admin')
   await page.getByRole('button', { name: 'Sign in', exact: true }).press('Enter')
   await expect(page).toHaveURL(/\/files/)
