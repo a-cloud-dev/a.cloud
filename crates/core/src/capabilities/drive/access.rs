@@ -1,5 +1,3 @@
-use std::collections::BTreeSet;
-
 use super::super::{Capabilities, CapabilityError, CapabilityResult, Invocation, Principal};
 use super::{node_of, refused};
 use crate::files::{Entry, Permissions};
@@ -52,17 +50,11 @@ impl Capabilities {
         &self,
         invocation: &Invocation,
         file: &str,
-        people: Vec<i64>,
+        people: &[i64],
     ) -> CapabilityResult<Vec<i64>> {
         let node = node_of(file)?;
         self.file_access(invocation, node).await?;
-        let mut opening = BTreeSet::new();
-        for person in people {
-            if self.seen(person, node).await?.is_some() {
-                opening.insert(person);
-            }
-        }
-        Ok(opening.into_iter().collect())
+        self.files()?.readers(node, people).await.map_err(refused)
     }
 
     pub(super) async fn file_access(

@@ -1,3 +1,5 @@
+use std::collections::BTreeMap;
+
 use super::Iam;
 use super::catalogue::{self, ActionDef};
 use super::evaluate::{matches_subject, resolve};
@@ -40,6 +42,14 @@ impl FileLens {
 
 impl Iam {
     pub async fn file_lens(&self, user: i64) -> Result<FileLens> {
+        Ok(self
+            .file_lenses(&[user])
+            .await?
+            .remove(&user)
+            .unwrap_or_default())
+    }
+
+    pub(crate) async fn file_lenses(&self, users: &[i64]) -> Result<BTreeMap<i64, FileLens>> {
         let snapshot = self.rules_snapshot().await?;
         let relevant: Vec<&Rule> = snapshot
             .iter()
@@ -52,16 +62,18 @@ impl Iam {
                         .any(|action| action.starts_with(NODE_PREFIX))
             })
             .collect();
-        if relevant.is_empty() {
-            return Ok(FileLens::default());
-        }
-        let groups = self.groups_for(user, &relevant).await?;
-        Ok(FileLens {
-            rules: relevant
-                .into_iter()
-                .filter(|rule| matches_subject(rule, user, &groups))
-                .cloned()
-                .collect(),
-        })
+        let groups = self.groups_of(users, &relevant).await?;
+        Ok(users
+            .iter()
+            .map(|user| {
+                let own = groups.get(user).map_or(&[][..], Vec::as_slice);
+                let rules = relevant
+                    .iter()
+                    .filter(|rule| matches_subject(rule, *user, own))
+                    .map(|rule| (*rule).clone())
+                    .collect();
+                (*user, FileLens { rules })
+            })
+            .collect())
     }
 }

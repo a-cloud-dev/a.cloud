@@ -16,7 +16,6 @@ const EVERYONE: &str = "everyone";
 const FILE: &str = "files.entry";
 const MAX_EVERYONE: usize = 5000;
 const ENABLED: &str = "SELECT id FROM users WHERE NOT is_disabled ORDER BY id LIMIT $1";
-const WORKING: &str = "SELECT id FROM users WHERE NOT is_disabled AND id = ANY($1)";
 const MAX_SUBJECTS: usize = 10;
 const MAX_TITLE: usize = 300;
 const MAX_PATH: usize = 400;
@@ -123,14 +122,8 @@ impl Capabilities {
         if !things.is_empty() {
             people = self.seeing(invocation, &things, &people).await?;
         }
-        if !files.is_empty() {
-            people = sqlx::query_scalar(WORKING)
-                .bind(&people)
-                .fetch_all(&self.db)
-                .await?;
-        }
         for (_, file) in &files {
-            people = self.opening(invocation, file, people).await?;
+            people = self.opening(invocation, file, &people).await?;
         }
         Ok(people)
     }

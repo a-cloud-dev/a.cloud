@@ -1,3 +1,5 @@
+use std::collections::BTreeMap;
+
 use super::Iam;
 use super::catalogue::{self, ActionDef, RoleDef};
 use super::held::Held;
@@ -156,19 +158,30 @@ impl Iam {
     }
 
     pub(super) async fn groups_for(&self, user: i64, candidates: &[&Rule]) -> Result<Vec<i64>> {
+        let mut groups = self.groups_of(&[user], candidates).await?;
+        Ok(groups.remove(&user).unwrap_or_default())
+    }
+
+    pub(super) async fn groups_of(
+        &self,
+        users: &[i64],
+        candidates: &[&Rule],
+    ) -> Result<BTreeMap<i64, Vec<i64>>> {
         let needs_groups = candidates
             .iter()
             .any(|rule| matches!(rule.principal, Some(Principal::Group(_))));
         if !needs_groups {
-            return Ok(Vec::new());
+            return Ok(BTreeMap::new());
         }
         self.counters().lookup();
-        Ok(
-            sqlx::query_scalar("SELECT group_id FROM group_members WHERE user_id = $1")
-                .bind(user)
-                .fetch_all(&self.db)
-                .await?,
+        let rows: Vec<(i64, Vec<i64>)> = sqlx::query_as(
+            "SELECT user_id, array_agg(group_id) FROM group_members
+             WHERE user_id = ANY($1) GROUP BY user_id",
         )
+        .bind(users)
+        .fetch_all(&self.db)
+        .await?;
+        Ok(rows.into_iter().collect())
     }
 }
 
