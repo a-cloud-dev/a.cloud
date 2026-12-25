@@ -1,21 +1,27 @@
 use std::collections::BTreeMap;
+use std::sync::LazyLock;
 
 use base64::Engine;
 use base64::engine::general_purpose::STANDARD;
 use serde_json::{Value, json};
 use sqlx::PgConnection;
 
+use super::rest::NextWork;
 use super::schedule::next_run;
 use crate::capabilities::{Capabilities, CapabilityResult, audit};
 
 const FAN_OUT: &str = include_str!("../../../sql/plugins/work_fan_out.sql");
-const DECLARED_SCHEDULES: &str = include_str!("../../../sql/plugins/work_schedules.sql");
+const CHANGED_SCHEDULES: &str = include_str!("../../../sql/plugins/work_schedules.sql");
 const CLAIM: &str = include_str!("../../../sql/plugins/work_claim.sql");
+static NEXT: LazyLock<String> = LazyLock::new(|| {
+    include_str!("../../../sql/plugins/work_next.sql").replace(
+        "{{listening}}",
+        include_str!("../../../sql/plugins/file_watch_listening.sql"),
+    )
+});
 
-const DROP_UNDECLARED: &str = "DELETE FROM plugin_job_schedules s
-    WHERE s.scope = $1 AND NOT EXISTS (
-        SELECT 1 FROM unnest($2::text[], $3::text[]) AS kept (plugin_id, name)
-        WHERE (kept.plugin_id, kept.name) = (s.plugin_id, s.name))";
+const DROP_SCHEDULE: &str = "DELETE FROM plugin_job_schedules
+    WHERE (scope, plugin_id, name) = ($1, $2, $3)";
 const DUE: &str = "SELECT next_at, schedule FROM plugin_job_schedules
     WHERE scope = $1 AND plugin_id = $2 AND name = $3 FOR UPDATE";
 const SET_SCHEDULE: &str =
@@ -178,6 +184,19 @@ async fn run_schedule(
     Ok(())
 }
 
+async fn drop_schedule(
+    tx: &mut PgConnection,
+    (scope, plugin, name): (&str, &str, &str),
+) -> Result<(), sqlx::Error> {
+    sqlx::query(DROP_SCHEDULE)
+        .bind(scope)
+        .bind(plugin)
+        .bind(name)
+        .execute(tx)
+        .await?;
+    Ok(())
+}
+
 impl Capabilities {
     pub async fn prepare_work(&self, scope: &str, now: i64) -> CapabilityResult<()> {
         sqlx::query(FAN_OUT).bind(scope).execute(&self.db).await?;
@@ -185,24 +204,37 @@ impl Capabilities {
         self.watch_files(scope, now).await;
         self.drop_abandoned_blobs(now.div_euclid(MICROS)).await?;
         self.drop_unused_openings(now.div_euclid(MICROS)).await?;
-        let declared: Vec<(String, String, String)> = sqlx::query_as(DECLARED_SCHEDULES)
+        self.run_schedules(scope, now).await
+    }
+
+    async fn run_schedules(&self, scope: &str, now: i64) -> CapabilityResult<()> {
+        let changed: Vec<(String, String, Option<String>)> = sqlx::query_as(CHANGED_SCHEDULES)
             .bind(scope)
+            .bind(now)
             .fetch_all(&self.db)
             .await?;
-        let plugins: Vec<&str> = declared.iter().map(|one| one.0.as_str()).collect();
-        let names: Vec<&str> = declared.iter().map(|one| one.1.as_str()).collect();
+        if changed.is_empty() {
+            return Ok(());
+        }
         let mut tx = self.db.begin().await?;
-        sqlx::query(DROP_UNDECLARED)
-            .bind(scope)
-            .bind(plugins)
-            .bind(names)
-            .execute(&mut *tx)
-            .await?;
-        for (plugin, name, schedule) in &declared {
-            run_schedule(&mut tx, scope, (plugin, name, schedule), now).await?;
+        for (plugin, name, declared) in &changed {
+            match declared {
+                Some(schedule) => {
+                    run_schedule(&mut tx, scope, (plugin, name, schedule), now).await?;
+                }
+                None => drop_schedule(&mut tx, (scope, plugin, name)).await?,
+            }
         }
         tx.commit().await?;
         Ok(())
+    }
+
+    pub(super) async fn next_work(&self, scope: &str, now: i64) -> CapabilityResult<NextWork> {
+        Ok(sqlx::query_as(NEXT.as_str())
+            .bind(scope)
+            .bind(now)
+            .fetch_one(&self.db)
+            .await?)
     }
 
     pub async fn claim_work(

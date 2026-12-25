@@ -135,7 +135,7 @@ impl ComponentRuntime {
         serve_and_drain: impl Future<Output = laravel::Result<T>>,
     ) -> laravel::Result<T> {
         let outcome = match self.boot_and_start(app).await {
-            Ok(()) => serve_and_drain.await,
+            Ok(()) => self.following_work(serve_and_drain).await,
             Err(error) => Err(error),
         };
         match (outcome, self.stop().await) {
@@ -144,6 +144,21 @@ impl ComponentRuntime {
             (Err(error), Err(shutdown)) => Err(laravel::Error::msg(format!(
                 "{error}; component runtime shutdown also failed: {shutdown}"
             ))),
+        }
+    }
+
+    async fn following_work<T>(&self, serving: impl Future<Output = T>) -> T {
+        let followed = self
+            .flight()
+            .await
+            .map(|flight| (flight.engine().rest.clone(), flight.capabilities().clone()));
+        let Ok((rest, capabilities)) = followed else {
+            return serving.await;
+        };
+        tokio::pin!(serving);
+        tokio::select! {
+            served = &mut serving => served,
+            () = rest.follow(&capabilities) => serving.await,
         }
     }
 

@@ -64,7 +64,7 @@ pub use settings::{MAX_SETTING_TEXT, SettingChange, SettingValue, declared_setti
 pub use staged::{BlobUpload, MAX_UPLOAD_BYTES};
 pub use transaction::PlatformTransaction;
 pub use uploads::{PluginFile, Uploader};
-pub use work::{Claim, Delivery, NewJob, Work};
+pub use work::{Claim, Delivery, NewJob, Work, WorkRest};
 
 use sqlx::PgPool;
 

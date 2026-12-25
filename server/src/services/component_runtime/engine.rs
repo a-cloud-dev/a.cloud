@@ -1,6 +1,6 @@
 use std::sync::{Arc, Mutex, RwLock, atomic::AtomicU64};
 
-use acloud_core::{Cloud, plugins::DEFAULT_COMPONENT_SCOPE};
+use acloud_core::{Cloud, capabilities::WorkRest, plugins::DEFAULT_COMPONENT_SCOPE};
 use acloud_runtime::{Budget, Call, Caller, Limits, PluginId, Runtime, Val};
 use tokio::task::JoinHandle;
 use tokio_util::{sync::CancellationToken, task::TaskTracker};
@@ -42,6 +42,7 @@ pub(super) struct Engine {
     pub(super) sequence: AtomicU64,
     pub(super) retiring: TaskTracker,
     pub(super) running: tokio::sync::Mutex<std::collections::BTreeMap<String, i64>>,
+    pub(super) rest: Arc<WorkRest>,
 }
 
 pub(super) fn limits() -> Limits {
@@ -76,6 +77,7 @@ impl Engine {
             sequence: AtomicU64::default(),
             retiring: TaskTracker::new(),
             running: tokio::sync::Mutex::default(),
+            rest: Arc::default(),
         })
     }
 

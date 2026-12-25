@@ -1,6 +1,7 @@
-use std::time::{SystemTime, UNIX_EPOCH};
+use std::sync::Arc;
+use std::time::{Duration, SystemTime, UNIX_EPOCH};
 
-use acloud_core::capabilities::{Claim, FileGrant, Work};
+use acloud_core::capabilities::{CapabilityError, Claim, FileGrant, Work, WorkRest};
 use acloud_core::files::Target;
 use acloud_core::testing::plugin_store as store;
 use sqlx::{Connection, PgConnection};
@@ -292,4 +293,45 @@ async fn a_file_given_by_opening_is_dropped_after_90_days_and_a_chosen_one_stays
                 .any(|one| one.node_id == chosen && one.can_write)
         );
     }
+}
+
+async fn heard_while_resting(env: &Env, rest: &WorkRest) -> Vec<String> {
+    let mut found = Vec::new();
+    let look = async {
+        found = heard(env).await;
+        Ok::<_, CapabilityError>(())
+    };
+    rest.turn(&env.capabilities, (SCOPE, now()), look)
+        .await
+        .unwrap();
+    found
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn a_server_at_rest_hears_a_change_in_a_given_folder_at_once() {
+    let env = Env::new().await;
+    let ada = env.ada;
+    let top = root(&env, ada).await;
+    let given = folder(&env, ada, top, "given").await;
+    let rest = Arc::new(WorkRest::default());
+    let following = tokio::spawn({
+        let (rest, capabilities) = (rest.clone(), env.capabilities.clone());
+        async move { rest.follow(&capabilities).await }
+    });
+    give(&env, ada, given, false).await.unwrap();
+    while !rest.is_listening() {
+        tokio::time::sleep(Duration::from_millis(20)).await;
+    }
+    for _ in 0..10 {
+        assert!(heard_while_resting(&env, &rest).await.is_empty());
+        tokio::time::sleep(Duration::from_millis(50)).await;
+    }
+
+    let added = file(&env, ada, given, "added.txt", "new").await;
+
+    assert_eq!(
+        heard_while_resting(&env, &rest).await,
+        [format!("file.changed file:{added}")]
+    );
+    following.abort();
 }
