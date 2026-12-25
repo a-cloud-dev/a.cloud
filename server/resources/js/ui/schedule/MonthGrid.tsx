@@ -7,12 +7,12 @@ import { RowButton } from '../kit/RowButton'
 import { SIGNAL_BG } from '../theme/signal'
 import { useScheduleText } from './context'
 import { byStart, type Item } from './items'
-import type { Cell, Emit, MachineState } from './machine'
+import { previewOf, type Cell, type Emit, type MachineState } from './machine'
 import { dayNumberOf, isoWeekNumber, isoWeekday, zoneTable, ymdOfDay } from './time'
 import { layoutMonthWeek } from './month'
 import { chipClass, SignalBar } from './chip'
 import { clamp } from './geometry'
-import { useGridInteraction, intervalOf } from './gridInteraction'
+import { useGridInteraction } from './gridInteraction'
 import { weekdayShown } from './range'
 import type { ScheduleAnchor } from './types'
 
@@ -82,7 +82,7 @@ export function MonthGrid(props: Props) {
     onEmit: props.onEmit,
   })
   const tabbableId = props.selectedId && itemMap.has(props.selectedId) ? props.selectedId : ([...items].sort(byStart)[0]?.key ?? null)
-  const ghost = useSyncExternalStore(interaction.store.subscribe, () => intervalOf(interaction.store.get()), () => null)
+  const ghost = useSyncExternalStore(interaction.store.subscribe, () => previewOf(interaction.store.get()), () => null)
 
   const columns = { gridTemplateColumns: numbers ? `2.25rem repeat(${count}, minmax(0, 1fr))` : `repeat(${count}, minmax(0, 1fr))` }
   const cellColumns = { gridTemplateColumns: `repeat(${count}, minmax(0, 1fr))` }
