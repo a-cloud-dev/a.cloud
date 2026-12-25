@@ -1,6 +1,8 @@
 import type { FileEntry } from '../js/types/api.ts'
 
-export const USER = { id: 1, username: 'anna', displayName: 'Anna Weber', email: 'anna.weber@example.com', isAdmin: true, usage: { used: 1_048_576, trashed: 0, quota: null } }
+const USER = { id: 1, username: 'anna', displayName: 'Anna Weber', email: 'anna.weber@example.com', isAdmin: true, usage: { used: 1_048_576, trashed: 0, quota: null } }
+const OTHER = { ...USER, id: 2, username: 'ben', displayName: 'Ben Keller', email: 'ben.keller@example.com', isAdmin: false }
+export const USERS = [USER, OTHER]
 export const PASSWORD = 'admin'
 
 const OWNER = { id: USER.id, username: USER.username, displayName: USER.displayName }

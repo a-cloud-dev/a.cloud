@@ -4,7 +4,7 @@ import { extname, join, normalize } from 'node:path'
 import { randomBytes } from 'node:crypto'
 import { fileURLToPath } from 'node:url'
 import { resolvePage, type PageResult, type Session } from './pages.ts'
-import { PASSWORD, USER } from './store.ts'
+import { PASSWORD, USERS } from './store.ts'
 import { liveRoom, onTheLine, openWatch, resetRooms } from './rooms.ts'
 import { pluginAsset, pluginCall, pluginPage, pluginVisit, resetPlugins } from './plugins.ts'
 
@@ -119,7 +119,7 @@ const OPENERS = { apps: [{ id: 'office', name: 'Office', logo: null, extensions:
 const ONE_PAGE = { pageName: 'page', previousPage: null, nextPage: null, currentPage: 1 }
 
 function pageObject(result: Extract<PageResult, { component: string }>, session: Session, url: string, request: IncomingMessage) {
-  const user = session.userId === null ? null : USER
+  const user = USERS.find(({ id }) => id === session.userId) ?? null
   const partial = request.headers['x-inertia-partial-component'] === result.component
   const only = String(request.headers['x-inertia-partial-data'] ?? '').split(',').filter(Boolean)
   const props = partial && only.length > 0 ? picked(result.props, only) : result.props
@@ -184,9 +184,9 @@ async function handle(request: IncomingMessage, response: ServerResponse): Promi
     return
   }
   if (method !== 'GET') {
-    const isKnown = path === '/login' && body.login === USER.username && body.password === PASSWORD
-    session.userId = isKnown ? USER.id : null
-    response.writeHead(303, { Location: isKnown ? '/files' : '/login' }).end()
+    const user = path === '/login' && body.password === PASSWORD ? USERS.find(({ username }) => username === body.login) : undefined
+    session.userId = user?.id ?? null
+    response.writeHead(303, { Location: user ? '/files' : '/login' }).end()
     return
   }
   const result = pluginPage(session, url, String(request.headers['x-inertia-partial-data'] ?? '').split(',')) ?? resolvePage(session, path)
