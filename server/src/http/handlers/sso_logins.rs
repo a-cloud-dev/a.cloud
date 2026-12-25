@@ -1,7 +1,7 @@
 use std::collections::HashMap;
 
 use acloud_core::Cloud;
-use acloud_core::identity::{Denial, Provider, Resolution, SsoSession};
+use acloud_core::identity::{Denial, Provider, Resolution, SsoClaims, SsoSession, Step};
 use laravel::auth::Auth;
 use laravel::inertia;
 use laravel::prelude::*;
@@ -9,12 +9,12 @@ use laravel::prelude::*;
 use crate::http::Result;
 use crate::http::middleware::settle;
 use crate::identity::challenge::{self, PendingLogin, PendingSso};
-use crate::identity::login::{self, Arrival, ERROR_KEY, PENDING_LINK_KEY, SignIn};
-use crate::identity::oidc::{Completed, Oidc, OidcError, map_claims};
-use crate::identity::vault;
+use crate::identity::login::{self, Arrival, ERROR_KEY, PendingLink, SignIn};
+use crate::identity::oidc::{Completed, Oidc, OidcError, Pending, map_claims};
+use crate::identity::{steps, vault};
 use crate::support::Account;
 
-pub fn callback_url(slug: &str) -> String {
+fn callback_url(slug: &str) -> String {
     laravel::url::to(&format!("/auth/sso/{slug}/callback"))
 }
 
@@ -25,13 +25,28 @@ pub async fn redirect(
     oidc: Inject<Oidc>,
 ) -> Result<Response> {
     let provider = enabled(&cloud, &slug).await?;
-    match oidc
-        .begin(&session, &provider, &callback_url(&slug), None)
-        .await
-    {
+    match begin(&session, &cloud, &oidc, &provider, None).await? {
         Ok(url) => Ok(inertia::location(url)?.into_response()),
         Err(error) => Ok(back_to_login(&session, error.code())),
     }
+}
+
+pub(super) async fn begin(
+    session: &Session,
+    cloud: &Cloud,
+    oidc: &Oidc,
+    provider: &Provider,
+    link_user: Option<i64>,
+) -> Result<std::result::Result<String, OidcError>> {
+    let begun = oidc
+        .begin(provider, &callback_url(&provider.slug), link_user)
+        .await;
+    let (url, pending) = match begun {
+        Ok(begun) => begun,
+        Err(error) => return Ok(Err(error)),
+    };
+    steps::begin(session, cloud, Step::Provider, link_user, &pending).await?;
+    Ok(Ok(url))
 }
 
 pub async fn callback(
@@ -43,17 +58,15 @@ pub async fn callback(
     request: Request,
 ) -> Result<Response> {
     let provider = enabled(&cloud, &slug).await?;
-    let query: HashMap<String, String> =
-        url::form_urlencoded::parse(request.uri().query().unwrap_or_default().as_bytes())
-            .into_owned()
-            .collect();
+    let query = query_of(&request);
     let secret = provider
         .client_secret_sealed
         .as_deref()
         .map(vault::open)
         .transpose()?;
+    let pending: Option<Pending> = steps::take(&session, &cloud, Step::Provider).await?;
     let done = match oidc
-        .complete(&session, &provider, secret.as_deref(), &query)
+        .complete(pending, &provider, secret.as_deref(), &query)
         .await
     {
         Ok(done) => done,
@@ -85,8 +98,7 @@ pub async fn callback(
             sign_in_user(&auth, &session, &cloud, &request, &provider, &done, user.id).await
         }
         Resolution::LinkRequired { user_id } => {
-            session.put(PENDING_LINK_KEY, (&provider.id, &claims, user_id));
-            Ok(back_to_login(&session, "sso_link_required"))
+            ask_to_link(&session, &cloud, provider.id, claims, user_id).await
         }
         Resolution::Denied(denial) => {
             refuse(
@@ -99,6 +111,28 @@ pub async fn callback(
             Ok(back_to(&session, denial_code(denial), target))
         }
     }
+}
+
+fn query_of(request: &Request) -> HashMap<String, String> {
+    url::form_urlencoded::parse(request.uri().query().unwrap_or_default().as_bytes())
+        .into_owned()
+        .collect()
+}
+
+async fn ask_to_link(
+    session: &Session,
+    cloud: &Cloud,
+    provider_id: i64,
+    claims: SsoClaims,
+    user_id: i64,
+) -> Result<Response> {
+    let link = PendingLink {
+        provider_id,
+        claims,
+        user_id,
+    };
+    steps::begin(session, cloud, Step::ProviderLink, Some(user_id), &link).await?;
+    Ok(back_to_login(session, "sso_link_required"))
 }
 
 async fn sign_in_user(
@@ -136,7 +170,7 @@ async fn sign_in_user(
             provider_sid: sso.provider_sid,
             id_token_sealed: sso.id_token_sealed,
         });
-        challenge::hold(session, &pending);
+        challenge::hold(session, cloud, &pending).await?;
         return Ok(Redirect::to("/login/challenge").into_response());
     }
     let arrival = Arrival::of(request);
@@ -153,7 +187,7 @@ async fn sign_in_user(
         },
     )
     .await?;
-    Ok(login::landing(session).into_response())
+    Ok(login::landing(session, cloud).await?.into_response())
 }
 
 async fn refuse(cloud: &Cloud, request: &Request, login: &str, reason: &str) {

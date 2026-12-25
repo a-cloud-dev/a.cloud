@@ -17,24 +17,45 @@ pub async fn bound_session(
         return Ok(next.run(request).await);
     };
     let cloud = laravel::resolve::<Cloud>().await?;
-    match session.get::<String>(DEVICE_KEY) {
+    let alive = match session.get::<String>(DEVICE_KEY) {
         Some(token) => {
-            let alive = cloud
+            cloud
                 .identity
                 .sessions
                 .touch(account.user.id, &token)
-                .await?;
-            if alive.is_none() {
-                return end(&auth, &request).await;
-            }
+                .await?
         }
-        None => {
-            let arrival = Arrival::of(&request);
-            bind(&session, &cloud, &arrival, account.user.id, "session", None).await?;
-        }
+        None => None,
+    };
+    if alive.is_none() {
+        return end(&auth, &request).await;
     }
     if must_enroll_first(&cloud, account.user.id, &request).await? {
         return enroll_first(&request);
+    }
+    Ok(next.run(request).await)
+}
+
+#[middleware]
+pub async fn every_sign_in_is_listed(
+    auth: Auth<Account>,
+    session: Session,
+    request: Request,
+    next: Next,
+) -> laravel::Result<Response> {
+    let Some(account) = auth.user().await? else {
+        return Ok(next.run(request).await);
+    };
+    if session.has(DEVICE_KEY) {
+        return Ok(next.run(request).await);
+    }
+    let was_stored = request.cookie(&laravel::config().session.cookie) == Some(session.id());
+    if was_stored {
+        auth.logout().await?;
+    } else {
+        let cloud = laravel::resolve::<Cloud>().await?;
+        let arrival = Arrival::of(&request);
+        bind(&session, &cloud, &arrival, account.user.id, "session", None).await?;
     }
     Ok(next.run(request).await)
 }

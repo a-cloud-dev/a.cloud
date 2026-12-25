@@ -13,6 +13,7 @@ mod sso;
 mod sso_groups;
 mod sso_sync;
 mod sso_users;
+mod steps;
 
 use sqlx::PgPool;
 
@@ -30,6 +31,7 @@ pub use sessions::{
     ConnectedApp, LoginSession, LoginSessions, NewLoginSession, SessionEnd, SsoSession,
 };
 pub use sso::{Denial, LinkedIdentity, Links, Resolution, SsoClaims};
+pub use steps::{Step, Steps};
 
 use crate::settings::Settings;
 
@@ -42,6 +44,7 @@ pub struct Identity {
     pub factors: Factors,
     pub passkeys: Passkeys,
     pub sessions: LoginSessions,
+    pub steps: Steps,
     pub devices: Devices,
     pub notices: Notices,
     pub audit: Audit,
@@ -56,6 +59,7 @@ impl Identity {
             factors: Factors::new(db.clone()),
             passkeys: Passkeys::new(db.clone()),
             sessions: LoginSessions::new(db.clone()),
+            steps: Steps::new(db.clone()),
             devices: Devices::new(db.clone()),
             notices: Notices::new(db.clone()),
             audit: Audit::new(db.clone(), settings.clone()),

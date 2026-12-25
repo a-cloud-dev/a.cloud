@@ -192,3 +192,37 @@ async fn an_assertion_for_another_account_does_not_sign_in(app: Application) {
             .assert_guest();
     }
 }
+
+#[laravel::test(app = support::app)]
+async fn a_passkey_taken_away_does_not_finish_a_sign_in_that_had_begun(app: Application) {
+    let account = support::member(&app, "alice", false).await;
+    let mut authenticator = SoftPasskey::new(true);
+    let session = password_login(&app, "alice").await;
+    register(&app, &session, &mut authenticator, "Laptop")
+        .await
+        .assert_redirect_back();
+    let options = app
+        .post("/login/passkey/options")
+        .json(json!({ "login": "alice" }))
+        .await;
+    let challenge: RequestChallengeResponse =
+        serde_json::from_value(options.json()).expect("options");
+    let assertion = authenticator
+        .do_authentication(origin(), challenge)
+        .expect("assertion");
+
+    let cloud = cloud(&app).await;
+    cloud
+        .identity
+        .factors
+        .reset_all(account.user.id)
+        .await
+        .expect("reset");
+
+    app.post("/login/passkey")
+        .with_cookies_from(&options)
+        .from("/login")
+        .json(&assertion)
+        .await
+        .assert_guest();
+}

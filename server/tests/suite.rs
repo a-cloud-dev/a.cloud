@@ -29,6 +29,8 @@ mod interface_fixes;
 mod network_zones;
 mod news_stream;
 mod nextcloud;
+#[path = "overlap/main.rs"]
+mod overlap;
 mod pages;
 mod paging;
 mod places;

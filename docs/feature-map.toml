@@ -26,7 +26,7 @@ area = "account"
 title = "Sign out"
 status = "done"
 endpoints = ["POST /logout"]
-tests = ["server/tests/accounts.rs::logging_out_ends_the_session_for_every_later_request"]
+tests = ["server/tests/accounts.rs::logging_out_ends_the_session_for_every_later_request", "server/tests/overlap/ended.rs::a_request_that_ends_after_the_sign_out_does_not_bring_the_sign_in_back"]
 [feature.ui]
 route = "/account"
 control = "Account menu, Sign out"
@@ -433,7 +433,7 @@ area = "account"
 title = "Sign in with OpenID Connect (Keycloak, Authentik, Entra ID, Google, Zitadel), with PKCE, state and nonce and a fully validated ID token"
 status = "done"
 endpoints = ["GET /auth/sso/{slug}/redirect", "GET /auth/sso/{slug}/callback"]
-tests = ["server/tests/sso/login.rs::a_member_signs_in_through_keycloak_and_is_provisioned_from_the_claims", "server/tests/sso/session.rs::forged_states_and_foreign_sessions_do_not_complete_a_sign_in", "server/tests/sso/session.rs::a_callback_works_once_and_the_session_id_changes_at_sign_in", "server/tests/sso/tokens.rs::every_claim_attack_is_refused", "server/tests/sso/tokens.rs::forged_signatures_none_and_key_confusion_are_refused"]
+tests = ["server/tests/sso/login.rs::a_member_signs_in_through_keycloak_and_is_provisioned_from_the_claims", "server/tests/sso/session.rs::forged_states_and_foreign_sessions_do_not_complete_a_sign_in", "server/tests/sso/session.rs::a_callback_works_once_and_the_session_id_changes_at_sign_in", "server/tests/sso/tokens.rs::every_claim_attack_is_refused", "server/tests/sso/tokens.rs::forged_signatures_none_and_key_confusion_are_refused", "server/tests/sso/repeated.rs::the_answer_of_a_provider_is_redeemed_once_also_when_it_arrives_twice_at_once"]
 [feature.ui]
 route = "/login"
 control = "Continue with provider buttons"
@@ -532,7 +532,7 @@ area = "account"
 title = "Two-factor with an authenticator app: local QR code, replay protection, encrypted secret, ten single-use recovery codes"
 status = "done"
 endpoints = ["GET /login/challenge", "POST /login/challenge", "POST /account/security/totp", "PUT /account/security/totp", "DELETE /account/security/totp", "POST /account/security/recovery-codes"]
-tests = ["server/tests/second_factor/enrol.rs::an_authenticator_needs_a_valid_code_before_it_counts_and_returns_ten_recovery_codes", "server/tests/second_factor/login.rs::a_code_works_once_and_a_replay_in_a_new_sign_in_is_refused", "server/tests/second_factor/login.rs::guessing_codes_is_stopped_even_for_the_right_code", "server/tests/second_factor/login.rs::recovery_codes_work_once_each"]
+tests = ["server/tests/second_factor/enrol.rs::an_authenticator_needs_a_valid_code_before_it_counts_and_returns_ten_recovery_codes", "server/tests/second_factor/login.rs::a_code_works_once_and_a_replay_in_a_new_sign_in_is_refused", "server/tests/second_factor/login.rs::guessing_codes_is_stopped_even_for_the_right_code", "server/tests/second_factor/login.rs::recovery_codes_work_once_each", "server/tests/overlap/single_use.rs::one_password_is_followed_by_one_sign_in_also_with_two_valid_codes_at_once"]
 [feature.ui]
 route = "/account/security"
 control = "Two-factor card"
@@ -543,7 +543,7 @@ area = "account"
 title = "Passkeys as a second factor and for sign-in without a password"
 status = "done"
 endpoints = ["POST /login/challenge/passkey/options", "POST /login/challenge/passkey", "POST /login/passkey/options", "POST /login/passkey", "POST /account/security/passkeys/options", "POST /account/security/passkeys", "DELETE /account/security/passkeys/{id}"]
-tests = ["server/tests/second_factor/passkeys.rs::a_passkey_completes_the_second_step_after_the_password", "server/tests/second_factor/passkeys.rs::a_passkey_signs_in_without_a_password_and_unknown_accounts_look_the_same"]
+tests = ["server/tests/second_factor/passkeys.rs::a_passkey_completes_the_second_step_after_the_password", "server/tests/second_factor/passkeys.rs::a_passkey_signs_in_without_a_password_and_unknown_accounts_look_the_same", "server/tests/second_factor/passkeys.rs::a_passkey_taken_away_does_not_finish_a_sign_in_that_had_begun", "server/tests/overlap/single_use.rs::one_answer_of_a_passkey_signs_in_once_also_when_it_is_sent_twice_at_once", "server/tests/overlap/single_use.rs::a_used_confirmation_with_a_passkey_does_not_come_back_with_a_late_request", "crates/core/tests/it/sign_in_steps.rs::a_begun_step_ends_by_itself_and_is_never_taken_as_another"]
 [feature.ui]
 route = "/account/security"
 control = "Passkeys card"
@@ -587,7 +587,7 @@ area = "account"
 title = "See and end sessions and connected apps, with device, address and last use"
 status = "done"
 endpoints = ["GET /account/sessions", "DELETE /account/sessions/{id}", "DELETE /account/sessions", "DELETE /account/apps"]
-tests = ["server/tests/audit/sessions.rs::people_see_their_sessions_and_end_one_of_them", "server/tests/audit/sessions.rs::a_password_change_disabling_or_losing_admin_rights_ends_the_other_sessions", "server/tests/audit/sessions.rs::connected_apps_show_where_they_were_last_used_and_all_can_be_ended"]
+tests = ["server/tests/audit/sessions.rs::people_see_their_sessions_and_end_one_of_them", "server/tests/audit/sessions.rs::a_password_change_disabling_or_losing_admin_rights_ends_the_other_sessions", "server/tests/audit/sessions.rs::connected_apps_show_where_they_were_last_used_and_all_can_be_ended", "server/tests/overlap/ended.rs::a_remembered_sign_in_that_opened_only_a_public_page_ends_with_all_others", "server/tests/overlap/ended.rs::a_request_that_ends_after_all_others_were_ended_does_not_bring_its_sign_in_back"]
 [feature.ui]
 route = "/account/sessions"
 control = "Sessions and connected apps"

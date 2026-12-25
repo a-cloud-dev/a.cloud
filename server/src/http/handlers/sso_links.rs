@@ -1,13 +1,14 @@
 use acloud_api::SsoConfirmView;
 use acloud_core::Cloud;
-use acloud_core::identity::SsoClaims;
+use acloud_core::identity::Step;
 use laravel::inertia::{self, props};
 use laravel::prelude::*;
 
-use super::sso_logins::callback_url;
+use super::sso_logins::begin;
 use crate::http::Result;
-use crate::identity::login::PENDING_LINK_KEY;
+use crate::identity::login::PendingLink;
 use crate::identity::oidc::Oidc;
+use crate::identity::steps;
 use crate::support::Account;
 
 pub async fn create(
@@ -19,14 +20,8 @@ pub async fn create(
 ) -> Result<Response> {
     let provider = cloud.identity.providers.find_by_slug(&slug).await?;
     laravel::abort_unless(provider.is_enabled, 404)?;
-    let url = oidc
-        .begin(
-            &session,
-            &provider,
-            &callback_url(&slug),
-            Some(account.user.id),
-        )
-        .await
+    let url = begin(&session, &cloud, &oidc, &provider, Some(account.user.id))
+        .await?
         .map_err(|error| laravel::abort_with(502, error.to_string()))?;
 
     Ok(inertia::location(url)?.into_response())
@@ -37,13 +32,17 @@ pub async fn show(
     session: Session,
     cloud: Inject<Cloud>,
 ) -> Result<Response> {
-    let Some((provider_id, claims, user_id)) =
-        session.get::<(i64, SsoClaims, i64)>(PENDING_LINK_KEY)
+    let pending = steps::current(&session, &cloud, Step::ProviderLink).await?;
+    let Some(PendingLink {
+        provider_id,
+        claims,
+        user_id,
+    }) = pending
     else {
         return Ok(Redirect::to("/account/security").into_response());
     };
     if user_id != account.user.id {
-        session.forget(PENDING_LINK_KEY);
+        steps::abandon(&session, &cloud, Step::ProviderLink).await?;
         return Ok(Redirect::to("/account/security").into_response());
     }
     let provider = cloud.identity.providers.find(provider_id).await?;
@@ -60,8 +59,12 @@ pub async fn store(
     session: Session,
     cloud: Inject<Cloud>,
 ) -> Result<Redirect> {
-    let Some((provider_id, claims, user_id)) =
-        session.pull::<(i64, SsoClaims, i64)>(PENDING_LINK_KEY)
+    let pending = steps::take(&session, &cloud, Step::ProviderLink).await?;
+    let Some(PendingLink {
+        provider_id,
+        claims,
+        user_id,
+    }) = pending
     else {
         return Ok(Redirect::to("/account/security"));
     };
@@ -78,9 +81,13 @@ pub async fn store(
     Ok(Redirect::to("/account/security"))
 }
 
-pub async fn cancel(Authenticated(_account): Authenticated<Account>, session: Session) -> Redirect {
-    session.forget(PENDING_LINK_KEY);
-    Redirect::to("/account/security")
+pub async fn cancel(
+    Authenticated(_account): Authenticated<Account>,
+    session: Session,
+    cloud: Inject<Cloud>,
+) -> Result<Redirect> {
+    steps::abandon(&session, &cloud, Step::ProviderLink).await?;
+    Ok(Redirect::to("/account/security"))
 }
 
 pub async fn destroy(

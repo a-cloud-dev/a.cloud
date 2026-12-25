@@ -1,5 +1,8 @@
+use acloud_core::Cloud;
+use acloud_core::identity::Step;
+use acloud_core::users::User;
 use laravel::session::Session;
-use serde::Serialize;
+use serde::{Deserialize, Serialize};
 use url::Url;
 use webauthn_rs::prelude::{
     CreationChallengeResponse, Passkey, PasskeyAuthentication, PasskeyRegistration,
@@ -7,8 +10,8 @@ use webauthn_rs::prelude::{
     WebauthnBuilder,
 };
 
-pub const REGISTRATION_KEY: &str = "webauthn.registration";
-pub const AUTHENTICATION_KEY: &str = "webauthn.authentication";
+use super::steps;
+use crate::http::Failure;
 
 #[derive(Debug, thiserror::Error)]
 pub enum PasskeyFailure {
@@ -16,8 +19,6 @@ pub enum PasskeyFailure {
     Origin,
     #[error("the passkey ceremony failed")]
     Ceremony,
-    #[error("the ceremony expired")]
-    Expired,
 }
 
 pub fn relying_party() -> Result<Webauthn, PasskeyFailure> {
@@ -31,10 +32,10 @@ pub fn relying_party() -> Result<Webauthn, PasskeyFailure> {
         .map_err(|_| PasskeyFailure::Origin)
 }
 
-pub fn failure(error: PasskeyFailure) -> crate::http::Failure {
+pub fn failure(error: PasskeyFailure) -> Failure {
     match error {
-        PasskeyFailure::Origin => crate::http::Failure::invalid("passkey", "passkey_unavailable"),
-        other => crate::http::Failure::from(laravel::Error::new(500, other)),
+        PasskeyFailure::Origin => Failure::invalid("passkey", "passkey_unavailable"),
+        other => Failure::from(laravel::Error::new(500, other)),
     }
 }
 
@@ -48,58 +49,79 @@ pub fn parse_credentials(rows: &[acloud_core::identity::PasskeyRow]) -> Vec<Pass
         .collect()
 }
 
-pub fn start_registration(
-    username: &str,
-    display_name: &str,
+pub async fn start_registration(
+    user: &User,
     handle: &str,
     existing: &[Passkey],
     session: &Session,
-) -> Result<CreationChallengeResponse, PasskeyFailure> {
+    cloud: &Cloud,
+) -> Result<CreationChallengeResponse, Failure> {
     let exclude = existing.iter().map(|key| key.cred_id().clone()).collect();
-    let (challenge, state) = relying_party()?
-        .start_passkey_registration(user_handle(handle)?, username, display_name, Some(exclude))
-        .map_err(|_| PasskeyFailure::Ceremony)?;
-    session.put(REGISTRATION_KEY, &state);
+    let handle = user_handle(handle).map_err(failure)?;
+    let (challenge, state) = relying_party()
+        .map_err(failure)?
+        .start_passkey_registration(handle, &user.username, &user.display_name, Some(exclude))
+        .map_err(|_| failure(PasskeyFailure::Ceremony))?;
+    steps::begin(
+        session,
+        cloud,
+        Step::PasskeyRegistration,
+        Some(user.id),
+        &state,
+    )
+    .await?;
 
     Ok(challenge)
 }
 
-pub fn finish_registration(
+pub async fn finish_registration(
     credential: &RegisterPublicKeyCredential,
     session: &Session,
-) -> Result<Passkey, PasskeyFailure> {
-    let state: PasskeyRegistration = session
-        .pull(REGISTRATION_KEY)
-        .ok_or(PasskeyFailure::Expired)?;
+    cloud: &Cloud,
+) -> Result<Passkey, Failure> {
+    let invalid = || Failure::invalid("passkey", "passkey_invalid");
+    let state: PasskeyRegistration = steps::take(session, cloud, Step::PasskeyRegistration)
+        .await?
+        .ok_or_else(invalid)?;
 
-    relying_party()?
+    relying_party()
+        .map_err(failure)?
         .finish_passkey_registration(credential, &state)
-        .map_err(|_| PasskeyFailure::Ceremony)
+        .map_err(|_| invalid())
 }
 
-#[derive(Serialize, serde::Deserialize)]
+#[derive(Serialize, Deserialize)]
 pub struct Held {
     pub user_id: i64,
     pub state: PasskeyAuthentication,
 }
 
-pub fn start_authentication(
+pub async fn start_authentication(
     user_id: i64,
     keys: &[Passkey],
     session: &Session,
-) -> Result<RequestChallengeResponse, PasskeyFailure> {
-    let (challenge, state) = relying_party()?
+    cloud: &Cloud,
+) -> Result<RequestChallengeResponse, Failure> {
+    let (challenge, state) = relying_party()
+        .map_err(failure)?
         .start_passkey_authentication(keys)
-        .map_err(|_| PasskeyFailure::Ceremony)?;
-    session.put(AUTHENTICATION_KEY, Held { user_id, state });
+        .map_err(|_| failure(PasskeyFailure::Ceremony))?;
+    let held = Some(Held { user_id, state });
+    steps::begin(session, cloud, Step::PasskeyAnswer, Some(user_id), &held).await?;
 
     Ok(challenge)
 }
 
-pub fn take_authentication(session: &Session) -> Result<Held, PasskeyFailure> {
-    session
-        .pull(AUTHENTICATION_KEY)
-        .ok_or(PasskeyFailure::Expired)
+pub async fn expect_no_answer(session: &Session, cloud: &Cloud) -> Result<(), Failure> {
+    Ok(steps::begin(session, cloud, Step::PasskeyAnswer, None, &None::<Held>).await?)
+}
+
+pub async fn take_authentication(
+    session: &Session,
+    cloud: &Cloud,
+) -> Result<Option<Held>, Failure> {
+    let held: Option<Option<Held>> = steps::take(session, cloud, Step::PasskeyAnswer).await?;
+    Ok(held.flatten())
 }
 
 pub fn finish_authentication(

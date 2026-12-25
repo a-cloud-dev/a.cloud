@@ -5,10 +5,10 @@ use laravel::rate_limit::{self, Limit};
 use laravel::validation::ValidRequest;
 use webauthn_rs::prelude::RequestChallengeResponse;
 
-use super::passkey_logins::verify;
+use super::passkey_logins::{options_for, verify};
 use super::second_factors::code_is_valid;
 use crate::http::{Failure, Result};
-use crate::identity::{confirm, webauthn};
+use crate::identity::confirm;
 use crate::support::Account;
 
 const CONFIRM_LIMIT: Limit = Limit::per_minute(5);
@@ -85,15 +85,8 @@ pub async fn passkey_options(
     request: Request,
 ) -> Result<Json<RequestChallengeResponse>> {
     throttled(&account, request.ip()).await?;
-    let rows = cloud.identity.passkeys.list(account.user.id).await?;
-    let keys = webauthn::parse_credentials(&rows);
-    if keys.is_empty() {
-        return Err(Failure::invalid("passkey", "passkey_unavailable"));
-    }
-    let challenge = webauthn::start_authentication(account.user.id, &keys, &session)
-        .map_err(webauthn::failure)?;
 
-    Ok(Json(challenge))
+    options_for(account.user.id, &session, &cloud).await
 }
 
 pub async fn passkey_finish(

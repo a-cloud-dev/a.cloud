@@ -3,6 +3,7 @@
 mod admin;
 mod keycloak;
 mod login;
+mod repeated;
 mod second_factor;
 mod session;
 mod tokens;
