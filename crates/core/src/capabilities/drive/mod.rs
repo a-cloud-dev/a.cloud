@@ -7,6 +7,7 @@ mod preview;
 mod watch;
 mod write;
 
+pub(super) use access::files_open_from;
 pub(super) use covering::{Asked, Cover, covers};
 
 use super::{CallBlobs, Capabilities, CapabilityError, CapabilityResult, Invocation, PluginBlob};

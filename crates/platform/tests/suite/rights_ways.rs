@@ -32,9 +32,14 @@ async fn with_things_for_everyone() -> World {
     let erin = user(&env.cloud, "erin", "Erin", false).await;
     let by = acting(env, erin, "main");
     for (id, action) in [("all-read", "read"), ("all-write", "write")] {
-        env.capabilities.register(&by, "page", id).await.unwrap();
+        env.capabilities
+            .resources
+            .register(&by, "page", id)
+            .await
+            .unwrap();
         let actions = ["read", action].map(str::to_owned);
         env.capabilities
+            .resources
             .share(&by, "page", id, Grantee::Everyone, &actions)
             .await
             .unwrap();
@@ -52,7 +57,11 @@ async fn my_actions_and_the_explorer_answer_like_the_check() {
             let by = acting(env, user, "main");
             let mut may = Vec::new();
             for action in ACTIONS {
-                let holds = env.capabilities.check(&by, &page(id), action).await;
+                let holds = env
+                    .capabilities
+                    .resources
+                    .check(&by, &page(id), action)
+                    .await;
                 if holds.unwrap() {
                     may.push(action.to_owned());
                 }
@@ -62,7 +71,12 @@ async fn my_actions_and_the_explorer_answer_like_the_check() {
         let by = acting(env, user, "main");
         for (id, may) in &checked {
             let resource: Resource = page(id);
-            let mine = env.capabilities.my_actions(&by, &resource).await.unwrap();
+            let mine = env
+                .capabilities
+                .resources
+                .my_actions(&by, &resource)
+                .await
+                .unwrap();
             assert_eq!(&mine, may, "{user} {id}");
             for action in ACTIONS {
                 let expected = may.iter().any(|held| held == action);
@@ -86,7 +100,11 @@ async fn the_explorer_refuses_a_disabled_person_like_every_way() {
     set_disabled(&env, true).await;
 
     let theirs = acting(&env, env.bob, "main");
-    let check = env.capabilities.check(&theirs, &page("p"), "read").await;
+    let check = env
+        .capabilities
+        .resources
+        .check(&theirs, &page("p"), "read")
+        .await;
     assert!(check.is_err());
     assert!(!explained(&env, env.bob, "p", "read").await);
 }
@@ -96,7 +114,7 @@ async fn no_way_says_yes_to_an_action_nobody_declared() {
     let env = Env::new().await;
     env.notes(&[&["register", "page", "p"]]).await;
     let by = acting(&env, env.ada, "main");
-    let ways = &env.capabilities;
+    let ways = &env.capabilities.resources;
 
     let checked = ways.check(&by, &page("p"), "erase").await.unwrap();
     let mine = ways.my_actions(&by, &page("p")).await.unwrap();

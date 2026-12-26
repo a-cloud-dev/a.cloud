@@ -4,9 +4,9 @@ use tempfile::NamedTempFile;
 use tokio::fs::File;
 use tokio::io::AsyncWriteExt;
 
-use super::blobs::{PluginBlob, broken};
 use super::reservations::Reservation;
-use super::{Capabilities, CapabilityError, CapabilityResult};
+use super::{AppBlobs, PluginBlob, broken};
+use crate::capabilities::{CapabilityError, CapabilityResult};
 use crate::secret::{random_token, unix_now};
 use acloud_files::blobs::StoredBlob;
 
@@ -112,25 +112,24 @@ impl Joined {
     }
 }
 
-impl Capabilities {
-    pub fn start_upload(&self, name: &str, media_type: &str) -> CapabilityResult<BlobUpload> {
-        BlobUpload::start_in(&self.blobs()?.staging_directory(), name, media_type)
+impl AppBlobs {
+    pub fn start(&self, name: &str, media_type: &str) -> CapabilityResult<BlobUpload> {
+        BlobUpload::start_in(&self.store()?.staging_directory(), name, media_type)
     }
 
-    pub(super) async fn store_upload(
+    pub(super) async fn keep_upload(
         &self,
         scope: (&str, &str),
-        uploaded_by: Option<i64>,
         upload: BlobUpload,
     ) -> CapabilityResult<PluginBlob> {
-        let joined = self.join_upload(upload).await?;
-        joined.record(&self.db, scope, uploaded_by).await
+        let joined = self.join(upload).await?;
+        joined.record(&self.db, scope, None).await
     }
 
-    pub(super) async fn join_upload(&self, mut upload: BlobUpload) -> CapabilityResult<Joined> {
+    pub(super) async fn join(&self, mut upload: BlobUpload) -> CapabilityResult<Joined> {
         upload.file.flush().await.map_err(broken)?;
         let part = upload.staged.path().to_path_buf();
-        let stored = self.blobs()?.adopt(&[part], None).await.map_err(broken)?;
+        let stored = self.store()?.adopt(&[part], None).await.map_err(broken)?;
         Ok(Joined {
             stored,
             name: upload.name,

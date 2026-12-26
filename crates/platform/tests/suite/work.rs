@@ -26,7 +26,7 @@ pub async fn claimed(env: &Env, at: i64) -> Vec<Delivery> {
         per_plugin: 100,
         limit: 100,
     };
-    let mut found = env.capabilities.claim_work(SCOPE, claim).await.unwrap();
+    let mut found = env.capabilities.work.claim(SCOPE, claim).await.unwrap();
     found.sort_by(|a, b| (&a.plugin, &a.name, a.id).cmp(&(&b.plugin, &b.name, b.id)));
     found
 }
@@ -179,7 +179,8 @@ async fn failed_work_is_tried_again_with_longer_pauses_and_then_given_up() {
     while let Some(one) = digest(&env, at).await {
         attempts.push(one.attempt);
         env.capabilities
-            .work_failed(&one, "no luck", at)
+            .work
+            .failed(&one, "no luck", at)
             .await
             .unwrap();
         if one.attempt == 2 {
@@ -237,7 +238,7 @@ async fn a_changed_group_is_announced_once_and_only_when_someone_came_or_went() 
     let told = async |of: &[i64]| {
         let mut found = claimed(&env, now()).await;
         for one in &found {
-            env.capabilities.work_done(one).await.unwrap();
+            env.capabilities.work.done(one).await.unwrap();
         }
         found.retain(|one| one.plugin == NOTES);
         let expected: Vec<String> = of

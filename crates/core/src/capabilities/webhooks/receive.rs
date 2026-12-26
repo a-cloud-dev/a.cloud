@@ -4,8 +4,8 @@ use serde_json::{Value, json};
 use sqlx::PgConnection;
 
 use super::signature::{self, Signature};
-use super::{key_hash, unsealed};
-use crate::capabilities::{Capabilities, CapabilityResult};
+use super::{Webhooks, key_hash};
+use crate::capabilities::CapabilityResult;
 
 const FIND: &str = "SELECT h.tenant, h.name, h.about, h.sealed, h.key_hash,
         m.manifest_json -> 'webhooks' -> h.name AS section
@@ -75,8 +75,8 @@ impl Hook {
     }
 }
 
-impl Capabilities {
-    pub async fn hook_at(
+impl Webhooks {
+    pub async fn find(
         &self,
         scope: &str,
         plugin: &str,
@@ -95,21 +95,21 @@ impl Capabilities {
         }))
     }
 
-    pub fn verified_report<'a>(
+    pub fn verify<'a>(
         &self,
         hook: &Hook,
         header: Option<&str>,
         body: &'a [u8],
         now: i64,
     ) -> CapabilityResult<Option<Report<'a>>> {
-        let secret = unsealed(self.vault()?, &hook.found.sealed)?;
+        let secret = self.vault.open(&hook.found.sealed)?;
         let signature = Signature::of(&hook.found.section["signature"]);
         let repeat =
             header.and_then(|sent| signature::verified(&signature, &secret, sent, body, now));
         Ok(repeat.map(|repeat| Report { body, repeat, now }))
     }
 
-    pub async fn accept_hook(
+    pub async fn accept(
         &self,
         hook: &Hook,
         report: Report<'_>,

@@ -1,9 +1,10 @@
+use super::Resources;
 use std::collections::BTreeSet;
 
 use super::others::Watcher;
 use super::rooms::{AskedRoom, FILE, RoomRights, rights_in};
 use crate::access::{Origin, files_decision};
-use crate::capabilities::{Capabilities, CapabilityResult};
+use crate::capabilities::CapabilityResult;
 use crate::identity::{SessionKey, sessions_standing};
 use crate::plugins::{Entries, page_versions};
 use acloud_base::transactions::begin_snapshot;
@@ -58,7 +59,7 @@ impl Open<'_> {
     }
 }
 
-impl Capabilities {
+impl Resources {
     pub async fn streams_standing(
         &self,
         held: &[HeldStream],

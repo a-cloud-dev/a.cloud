@@ -65,7 +65,11 @@ impl PlatformTransaction {
         let effects = std::mem::take(&mut self.pending).effects;
         self.forget();
         if std::mem::take(&mut self.is_open_without_store) {
-            return self.capabilities.apply(&self.invocation, &effects).await;
+            return self
+                .capabilities
+                .work
+                .apply(&self.invocation, &effects)
+                .await;
         }
         if effects.is_empty() {
             return Ok(self.sql.commit().await?);
@@ -149,7 +153,7 @@ impl PlatformTransaction {
             Some(waiting) => waiting,
             None => {
                 let plugin = &self.invocation.plugin;
-                self.capabilities.waiting_work(plugin).await?
+                self.capabilities.work.waiting(plugin).await?
             }
         };
         self.waiting = open.then_some(waiting);
@@ -167,7 +171,11 @@ impl PlatformTransaction {
             ));
         }
         if !open {
-            return self.capabilities.apply(&self.invocation, &effects).await;
+            return self
+                .capabilities
+                .work
+                .apply(&self.invocation, &effects)
+                .await;
         }
         self.pending.add(effects, bytes);
         Ok(())
@@ -176,13 +184,14 @@ impl PlatformTransaction {
     pub async fn publish(&mut self, name: &str, kind: &str, id: &str) -> CapabilityResult<()> {
         let effect = self
             .capabilities
-            .publishable(&self.invocation, name, (kind, id))
+            .work
+            .event(&self.invocation, name, (kind, id))
             .await?;
         self.emit(effect).await
     }
 
     pub async fn enqueue(&mut self, job: NewJob) -> CapabilityResult<()> {
-        let effect = self.capabilities.queued(&self.invocation, job).await?;
+        let effect = self.capabilities.work.job(&self.invocation, job).await?;
         self.emit(effect).await
     }
 
@@ -191,6 +200,7 @@ impl PlatformTransaction {
         let was_pending = self.pending.drop_queued(name, key);
         let is_waiting = self
             .capabilities
+            .work
             .is_waiting(&self.invocation, name, key)
             .await?;
         if is_waiting {
@@ -220,6 +230,7 @@ impl PlatformTransaction {
         let waiting = self.pending.effects.iter().map(Effect::kept_bytes).sum();
         let effect = self
             .capabilities
+            .blobs
             .keepable(&self.invocation, id, call, waiting)
             .await?;
         self.emit(effect).await
@@ -228,6 +239,7 @@ impl PlatformTransaction {
     pub async fn release(&mut self, id: &str, call: &mut CallBlobs) -> CapabilityResult<()> {
         let effect = self
             .capabilities
+            .blobs
             .releasable(&self.invocation, id, call)
             .await?;
         call.released(id);
@@ -243,7 +255,8 @@ impl PlatformTransaction {
         let pending = self.pending.effects.len();
         let effect = self
             .capabilities
-            .sealed_secret(&self.invocation, (name, value, host), pending)
+            .secrets
+            .sealed(&self.invocation, (name, value, host), pending)
             .await?;
         self.emit(effect).await
     }
@@ -256,7 +269,7 @@ impl PlatformTransaction {
         let pending = self.pending.effects.iter().rev();
         match pending.filter_map(|one| one.secret_state(name)).next() {
             Some(state) => Ok(state),
-            None => self.capabilities.has_secret(&self.invocation, name).await,
+            None => self.capabilities.secrets.has(&self.invocation, name).await,
         }
     }
 
@@ -276,7 +289,8 @@ impl PlatformTransaction {
 
     pub async fn live_document(&self, kind: &str, id: &str) -> CapabilityResult<LiveDocument> {
         self.capabilities
-            .live_document(&self.invocation, kind, id)
+            .live
+            .read(&self.invocation, (kind, id))
             .await
     }
 
@@ -287,13 +301,15 @@ impl PlatformTransaction {
         snapshot: &str,
     ) -> CapabilityResult<bool> {
         self.capabilities
-            .seed_live_document(&self.invocation, kind, id, snapshot)
+            .live
+            .seed(&self.invocation, (kind, id), snapshot)
             .await
     }
 
     pub async fn revert_live_document(&self, kind: &str, id: &str) -> CapabilityResult<bool> {
         self.capabilities
-            .revert_live_document(&self.invocation, kind, id)
+            .live
+            .revert(&self.invocation, (kind, id))
             .await
     }
 
@@ -304,13 +320,15 @@ impl PlatformTransaction {
         guard: &RoomGuard,
     ) -> CapabilityResult<()> {
         self.capabilities
+            .resources
             .guard_live_room(&self.invocation, kind, id, guard)
             .await
     }
 
     pub async fn clear_live_document(&self, kind: &str, id: &str) -> CapabilityResult<()> {
         self.capabilities
-            .clear_live_document(&self.invocation, kind, id)
+            .live
+            .clear(&self.invocation, (kind, id))
             .await
     }
 
@@ -320,6 +338,7 @@ impl PlatformTransaction {
             .flat_map(|entry| entry.about.iter().cloned())
             .collect();
         self.capabilities
+            .resources
             .require_seen(&self.invocation, &about)
             .await?;
         let plugin = &self.invocation.plugin;

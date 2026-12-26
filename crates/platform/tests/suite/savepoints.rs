@@ -23,7 +23,8 @@ async fn jobs(env: &Env) -> Vec<String> {
     };
     let mut inputs: Vec<String> = env
         .capabilities
-        .claim_work(SCOPE, claim)
+        .work
+        .claim(SCOPE, claim)
         .await
         .unwrap()
         .into_iter()

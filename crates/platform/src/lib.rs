@@ -23,7 +23,7 @@ mod work;
 use std::sync::Arc;
 
 use acloud_core::capabilities::{
-    Capabilities, CapabilityError, FREE_INTERFACES, Invocation as CoreInvocation, Principal,
+    Capabilities, CapabilityError, FREE_INTERFACES, Invocation as CoreInvocation, Principal, grant,
 };
 use acloud_core::plugins::is_known_capability;
 use acloud_runtime::{
@@ -157,10 +157,9 @@ impl PlatformProvider for Platform {
         if !is_listed(interface) {
             return Err(Fault::new(FaultKind::Denied, ""));
         }
-        self.capabilities
-            .require_grant(&core_invocation(invocation)?, interface)
-            .await
-            .map_err(fault)
+        let by = core_invocation(invocation)?;
+        let mut c = self.capabilities.connection().await.map_err(fault)?;
+        grant::require(&mut c, &by, interface).await.map_err(fault)
     }
 
     fn session(&self, invocation: &Invocation) -> Box<dyn PlatformSession> {

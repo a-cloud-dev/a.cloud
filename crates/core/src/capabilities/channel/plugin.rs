@@ -1,6 +1,8 @@
+use sqlx::PgPool;
+
 use super::{LiveDocument, LiveRooms, Room};
 use crate::capabilities::authorization::Watcher;
-use crate::capabilities::{Capabilities, CapabilityError, CapabilityResult, Invocation, Principal};
+use crate::capabilities::{CapabilityError, CapabilityResult, Invocation, Principal, Resources};
 use crate::events::EventBus;
 
 enum Need {
@@ -21,24 +23,37 @@ fn failed(error: crate::Error) -> CapabilityError {
     }
 }
 
-impl Capabilities {
+#[derive(Clone)]
+pub struct LiveDocuments {
+    db: PgPool,
+    resources: Resources,
+}
+
+impl LiveDocuments {
+    pub(in crate::capabilities) fn new(db: PgPool) -> Self {
+        Self {
+            resources: Resources::new(db.clone()),
+            db,
+        }
+    }
+
     async fn room_of(
         &self,
-        invocation: &Invocation,
-        kind: &str,
-        id: &str,
+        by: &Invocation,
+        (kind, id): (&str, &str),
         need: Need,
     ) -> CapabilityResult<(LiveRooms, Room, i64)> {
-        let Principal::User(user) = &invocation.principal else {
+        let Principal::User(user) = &by.principal else {
             return Err(CapabilityError::Denied);
         };
         let watcher = Watcher {
-            tenant: &invocation.tenant,
-            plugin: &invocation.plugin,
+            tenant: &by.tenant,
+            plugin: &by.plugin,
             user: *user,
         };
         let rights = self
-            .room_rights(watcher, &invocation.digest, (kind, id))
+            .resources
+            .room_rights(watcher, &by.digest, (kind, id))
             .await?;
         let allowed = match need {
             Need::Read => rights.read,
@@ -48,8 +63,8 @@ impl Capabilities {
             return Err(CapabilityError::Denied);
         }
         let room = Room {
-            tenant: invocation.tenant.clone(),
-            plugin: invocation.plugin.clone(),
+            tenant: by.tenant.clone(),
+            plugin: by.plugin.clone(),
             kind: kind.to_owned(),
             id: id.to_owned(),
         };
@@ -57,44 +72,32 @@ impl Capabilities {
         Ok((LiveRooms::new(self.db.clone(), notices), room, *user))
     }
 
-    pub async fn live_document(
+    pub async fn read(
         &self,
-        invocation: &Invocation,
-        kind: &str,
-        id: &str,
+        by: &Invocation,
+        about: (&str, &str),
     ) -> CapabilityResult<LiveDocument> {
-        let (rooms, room, _) = self.room_of(invocation, kind, id, Need::Read).await?;
+        let (rooms, room, _) = self.room_of(by, about, Need::Read).await?;
         rooms.read(&room).await.map_err(failed)
     }
 
-    pub async fn seed_live_document(
+    pub async fn seed(
         &self,
-        invocation: &Invocation,
-        kind: &str,
-        id: &str,
+        by: &Invocation,
+        about: (&str, &str),
         snapshot: &str,
     ) -> CapabilityResult<bool> {
-        let (rooms, room, user) = self.room_of(invocation, kind, id, Need::Write).await?;
+        let (rooms, room, user) = self.room_of(by, about, Need::Write).await?;
         rooms.seed(&room, user, snapshot).await.map_err(failed)
     }
 
-    pub async fn revert_live_document(
-        &self,
-        invocation: &Invocation,
-        kind: &str,
-        id: &str,
-    ) -> CapabilityResult<bool> {
-        let (rooms, room, _) = self.room_of(invocation, kind, id, Need::Write).await?;
+    pub async fn revert(&self, by: &Invocation, about: (&str, &str)) -> CapabilityResult<bool> {
+        let (rooms, room, _) = self.room_of(by, about, Need::Write).await?;
         rooms.revert(&room).await.map_err(failed)
     }
 
-    pub async fn clear_live_document(
-        &self,
-        invocation: &Invocation,
-        kind: &str,
-        id: &str,
-    ) -> CapabilityResult<()> {
-        let (rooms, room, _) = self.room_of(invocation, kind, id, Need::Write).await?;
+    pub async fn clear(&self, by: &Invocation, about: (&str, &str)) -> CapabilityResult<()> {
+        let (rooms, room, _) = self.room_of(by, about, Need::Write).await?;
         rooms.clear(&room).await.map_err(failed)
     }
 }

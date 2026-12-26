@@ -39,7 +39,8 @@ pub(crate) async fn receive(
     let flight = runtime.flight().await.map_err(runtime_failure)?;
     let capabilities = flight.capabilities();
     let hook = capabilities
-        .hook_at(DEFAULT_COMPONENT_SCOPE, &plugin, &key)
+        .webhooks
+        .find(DEFAULT_COMPONENT_SCOPE, &plugin, &key)
         .await
         .map_err(failed)?
         .ok_or_else(|| answer(404))?;
@@ -52,7 +53,8 @@ pub(crate) async fn receive(
         .await
         .map_err(|_| answer(413))?;
     let report = capabilities
-        .verified_report(&hook, header.as_deref(), &body, unix_now())
+        .webhooks
+        .verify(&hook, header.as_deref(), &body, unix_now())
         .map_err(failed)?;
     let Some(report) = report else {
         within(
@@ -64,7 +66,8 @@ pub(crate) async fn receive(
     };
     within(format!("hook:{plugin}:{key}"), PER_HOOK_AND_MINUTE).await?;
     match capabilities
-        .accept_hook(&hook, report)
+        .webhooks
+        .accept(&hook, report)
         .await
         .map_err(failed)?
     {

@@ -1,7 +1,7 @@
 use std::collections::HashMap;
 use std::sync::{Arc, Mutex, PoisonError};
 
-use super::{Capabilities, CapabilityError, CapabilityResult, Invocation};
+use crate::capabilities::{CapabilityError, CapabilityResult, Invocation};
 use crate::secret::unix_now;
 
 const SIGNATURES_A_MINUTE: u32 = 600;
@@ -48,6 +48,18 @@ type Counted = HashMap<(String, Spent), (i64, u32)>;
 pub(super) struct Allowance(Arc<Mutex<Counted>>);
 
 impl Allowance {
+    pub fn spend(&self, by: &Invocation, spent: Spent) -> CapabilityResult<()> {
+        self.spend_many(by, spent, 1)
+    }
+
+    pub fn spend_many(&self, by: &Invocation, spent: Spent, amount: u32) -> CapabilityResult<()> {
+        if self.take(&by.plugin, (spent, amount), unix_now()) {
+            Ok(())
+        } else {
+            Err(CapabilityError::Limit(spent.refusal().into()))
+        }
+    }
+
     fn take(&self, plugin: &str, (spent, amount): (Spent, u32), now: i64) -> bool {
         let window = now / spent.window();
         let mut counted = self.0.lock().unwrap_or_else(PoisonError::into_inner);
@@ -63,28 +75,6 @@ impl Allowance {
         }
         entry.1 = wanted;
         true
-    }
-}
-
-impl Capabilities {
-    pub(super) fn spend(&self, invocation: &Invocation, spent: Spent) -> CapabilityResult<()> {
-        self.spend_many(invocation, spent, 1)
-    }
-
-    pub(super) fn spend_many(
-        &self,
-        invocation: &Invocation,
-        spent: Spent,
-        amount: u32,
-    ) -> CapabilityResult<()> {
-        if self
-            .allowance
-            .take(&invocation.plugin, (spent, amount), unix_now())
-        {
-            Ok(())
-        } else {
-            Err(CapabilityError::Limit(spent.refusal().into()))
-        }
     }
 }
 

@@ -95,19 +95,23 @@ pub(crate) async fn call(
 ) -> Result<Option<Val>, Fault> {
     let answered = match (function, args) {
         ("identities", []) => capabilities
-            .mail_identities(invocation)
+            .outgoing
+            .identities(invocation)
             .await
             .map(|found| Some(listed(found, identity))),
         ("send", [content, options]) => capabilities
-            .send_mail(invocation, &request(content, options)?, blobs)
+            .outgoing
+            .send(invocation, &request(content, options)?, blobs)
             .await
             .map(|sent| Some(submitted(sent))),
         ("cancel", [id]) => capabilities
-            .cancel_mail(invocation, text(id)?)
+            .outgoing
+            .cancel(invocation, text(id)?)
             .await
             .map(|()| None),
         ("submissions", [ids]) => capabilities
-            .mail_submissions(invocation, &texts(ids)?)
+            .outgoing
+            .submissions(invocation, &texts(ids)?)
             .await
             .map(|found| Some(listed(found, submitted))),
         _ => return Err(malformed()),

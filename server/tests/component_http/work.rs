@@ -1,7 +1,7 @@
 use std::time::Duration;
 
 use acloud_core::Cloud;
-use acloud_core::capabilities::{Capabilities, Invocation, NewJob, Principal};
+use acloud_core::capabilities::{Capabilities, Invocation, NewJob, Principal, Resources};
 use acloud_core::testing::plugin_work::{waiting_work, work_errors};
 use serde_json::{Value, json};
 
@@ -82,9 +82,10 @@ pub(super) async fn enqueue(world: &World, plugin: &str, digest: &str, input: &s
             run_at: None,
             key: None,
         };
-        effects.push(capabilities.queued(&invocation, job).await.expect("job"));
+        effects.push(capabilities.work.job(&invocation, job).await.expect("job"));
     }
     capabilities
+        .work
         .apply(&invocation, &effects)
         .await
         .expect("enqueue");
@@ -173,7 +174,7 @@ async fn a_handler_calls_a_peer_only_over_an_approved_connection_and_as_no_perso
     }
     let cloud = world.app.resolve::<Cloud>().await;
     let owner = Principal::User(world.member.user.id);
-    Capabilities::new(cloud.db.clone())
+    Resources::new(cloud.db.clone())
         .register(
             &invocation(&world, VAULT, &vault, owner).await,
             "page",

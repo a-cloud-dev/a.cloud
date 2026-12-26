@@ -41,7 +41,7 @@ impl Server {
         let rest = Arc::new(rest);
         let following = tokio::spawn({
             let (rest, capabilities) = (rest.clone(), capabilities.clone());
-            async move { rest.follow(&capabilities).await }
+            async move { rest.follow(&capabilities.work).await }
         });
         let server = Self {
             capabilities,
@@ -60,7 +60,7 @@ impl Server {
             per_plugin: 100,
             limit: 100,
         };
-        let found = self.capabilities.claim_work(SCOPE, claim).await?;
+        let found = self.capabilities.work.claim(SCOPE, claim).await?;
         taken.extend(found.into_iter().map(|one| one.plugin));
         Ok(())
     }

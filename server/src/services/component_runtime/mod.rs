@@ -200,7 +200,7 @@ impl ComponentRuntime {
         tokio::pin!(serving);
         tokio::select! {
             served = &mut serving => served,
-            () = rest.follow(&capabilities) => serving.await,
+            () = rest.follow(&capabilities.work) => serving.await,
         }
     }
 

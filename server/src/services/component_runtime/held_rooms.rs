@@ -96,7 +96,7 @@ async fn standing_of(
     held: Vec<HeldStream>,
 ) -> Found {
     let _turn = turns.acquire().await.map_err(|error| error.to_string())?;
-    contained(capabilities.streams_standing(&held))
+    contained(capabilities.resources.streams_standing(&held))
         .await?
         .map_err(|error| error.to_string())
 }
