@@ -50,7 +50,7 @@ impl Ctx<'_> {
     }
 
     pub fn acting(&self) -> acloud_base::Ctx<'_> {
-        acloud_base::Ctx::agent(self.user(), &self.cloud.iam)
+        acloud_base::Ctx::agent(self.user(), Some(self.session.token_id), &self.cloud.iam)
     }
 
     pub async fn listed(&self, of: Of<'_>, most: u16) -> Result<Vec<Entry>, Refused> {
@@ -89,16 +89,13 @@ pub fn describe(entry: &Entry) -> Value {
 mod tests {
     use acloud_base::{ADMINISTER, Error};
     use acloud_core::Cloud;
-    use acloud_core::agents::AgentSession;
+    use acloud_core::agents::{NewAgentToken, READ, WRITE};
     use acloud_core::users::NewUser;
     use sqlx::PgPool;
 
     use super::Ctx;
 
-    #[sqlx::test(migrations = "../core/migrations")]
-    async fn the_agent_of_an_administrator_does_not_administer(pool: PgPool) {
-        let data = tempfile::tempdir().expect("a folder");
-        let cloud = Cloud::with_pool(pool, data.path()).expect("the cloud");
+    async fn key_of_an_administrator(cloud: &Cloud) -> String {
         let new = NewUser {
             username: "ann".to_owned(),
             display_name: "Ann".to_owned(),
@@ -107,20 +104,36 @@ mod tests {
             is_admin: true,
             quota_bytes: None,
         };
-        let session = AgentSession {
-            token_id: 1,
-            user_id: cloud.users.create(new).await.expect("a person").id,
+        let ann = cloud.users.create(new).await.expect("a person").id;
+        let files = cloud.files();
+        let home = files.root(ann).await.expect("a home").node.id;
+        let folder = files.create_dir(ann, home, "docs").await.expect("a folder");
+        let token = NewAgentToken {
+            apps: Vec::new(),
             name: "agent".to_owned(),
-            scopes: i32::MAX,
+            scopes: READ | WRITE,
+            folder_ids: vec![folder.node.id],
+            days: 30,
         };
+        cloud.agents.issue(ann, token).await.expect("a token").1
+    }
+
+    #[sqlx::test(migrations = "../core/migrations")]
+    async fn the_agent_of_an_administrator_does_not_administer(pool: PgPool) {
+        let data = tempfile::tempdir().expect("a folder");
+        let cloud = Cloud::with_pool(pool, data.path()).expect("the cloud");
+        let key = key_of_an_administrator(&cloud).await;
+        let session = cloud.agents.authenticate(&key).await.expect("a session");
         let ctx = Ctx {
             cloud: &cloud,
             session: &session,
         };
 
         let mut c = cloud.base.connection().await.expect("a connection");
-        let asked = ctx.acting().require(&mut c, ADMINISTER).await;
+        let shared = ctx.acting().require(&mut c, "files.share.link").await;
+        let administered = ctx.acting().require(&mut c, ADMINISTER).await;
 
-        assert!(matches!(asked, Err(Error::Forbidden)));
+        assert!(shared.is_ok());
+        assert!(matches!(administered, Err(Error::Forbidden)));
     }
 }

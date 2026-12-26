@@ -146,7 +146,13 @@ impl Capabilities {
         };
         self.resources.require_seen(invocation, about).await?;
         let seeing = audience
-            .who_sees(&self.db, &rules, &mut Declarations::default(), about, asked)
+            .who_sees(
+                &mut *self.db.acquire().await?,
+                &rules,
+                &mut Declarations::default(),
+                about,
+                asked,
+            )
             .await?;
         Ok(seeing.into_iter().collect())
     }

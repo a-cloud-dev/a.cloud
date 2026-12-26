@@ -21,7 +21,7 @@ pub struct ToolEnv<'a> {
 
 impl ToolEnv<'_> {
     pub fn acting(&self) -> Ctx<'_> {
-        Ctx::agent(self.account.user.id, &self.cloud.iam)
+        Ctx::agent(self.account.user.id, None, &self.cloud.iam)
     }
 }
 

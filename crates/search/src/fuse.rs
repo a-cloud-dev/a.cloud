@@ -1,8 +1,8 @@
-use std::collections::HashMap;
+use std::collections::{HashMap, HashSet};
 
-use super::lanes::Candidate;
+use crate::lanes::Candidate;
 
-pub const RRF_K: f64 = 60.0;
+const RRF_K: f64 = 60.0;
 pub const TITLE_WEIGHT: f64 = 1.5;
 pub const WORD_WEIGHT: f64 = 1.0;
 pub const VECTOR_WEIGHT: f64 = 1.0;
@@ -19,7 +19,7 @@ pub struct Fused {
 pub fn fuse(lanes: &[(f64, &[Candidate])]) -> Vec<Fused> {
     let mut by_doc: HashMap<i64, Fused> = HashMap::new();
     for (weight, lane) in lanes {
-        let mut seen = std::collections::HashSet::new();
+        let mut seen = HashSet::new();
         let mut rank = 0.0;
         for candidate in lane.iter().filter(|c| seen.insert(c.doc_id)) {
             rank += 1.0;

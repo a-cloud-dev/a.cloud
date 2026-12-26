@@ -7,6 +7,7 @@ use acloud_embed::{EndpointSource, HttpEmbedder};
 use acloud_files::blobs::Remote;
 use acloud_plugins::RegistryClient;
 use acloud_runtime::ReadyApps;
+use acloud_search::embeddings;
 use laravel::config::database::Source;
 use laravel::config::mail::{Mail, MailerConfig};
 use laravel::container::Registrar;
@@ -119,14 +120,14 @@ async fn build_cloud(app: &laravel::container::Container) -> laravel::Result<Clo
     let mut cloud = open_with(core, remote_blobs, cluster.event_bus_url.clone()).await?;
     require_room(&cloud, config.db_max_connections).await?;
     use_server_login(app, &cloud).await?;
-    cloud.search.set_extractor(Arc::new(Extract));
+    cloud.extractors.use_one(Arc::new(Extract));
     let remote = embedder(
         &cloud,
         config.embed_url.clone(),
         config.embed_api_key.clone(),
     );
-    cloud.search.set_embedder(remote.clone());
-    cloud.search.set_reranker(remote);
+    cloud.search.use_embedder(remote.clone());
+    cloud.search.use_reranker(remote);
     cloud.transfers =
         Transfers::limited(config.transfers_per_account, config.transfers_per_address);
     Ok(cloud)
@@ -169,10 +170,10 @@ async fn use_server_login(
 }
 
 fn embedder(cloud: &Cloud, url: Option<String>, key: Option<String>) -> Arc<HttpEmbedder> {
-    let search = cloud.search.clone();
+    let base = cloud.base.clone();
     let source: EndpointSource = Arc::new(move || {
-        let search = search.clone();
-        Box::pin(async move { search.embedding_settings().await })
+        let base = base.clone();
+        Box::pin(async move { embeddings(&mut *base.connection().await?).await })
     });
     Arc::new(HttpEmbedder::new(source, url, key))
 }

@@ -55,5 +55,4 @@ export const enAdminPlatform = {
   'admin.store.addRegistry': 'Add registry',
   'admin.store.registryAdded': 'Registry added',
   'admin.store.registryUnreachable': '{name} was added, but its catalog could not be loaded. Sync to try again.',
-  'admin.store.saveFailed': 'Could not save plugin settings.',
 } as const

@@ -1,7 +1,18 @@
-use acloud_core::search::{Kind, Lane, Op, touch};
+use acloud_search::testing::{claim, fail};
+use acloud_search::{Kind, Op, Ref, backlog, touch};
 use sqlx::PgPool;
 
 use crate::kit::*;
+
+async fn queue(w: &World, id: i64, op: Op) {
+    let mut tx = w.cloud.base.begin();
+    let file = Ref {
+        kind: Kind::File,
+        id,
+    };
+    touch(&mut tx, &[file], op).await.unwrap();
+    tx.commit().await.unwrap();
+}
 
 async fn pending(w: &World) -> i64 {
     sqlx::query_scalar("SELECT count(*) FROM search_outbox WHERE claimed_by IS NULL")
@@ -133,8 +144,8 @@ async fn two_workers_never_claim_the_same_job(db: PgPool) {
         .await
         .unwrap();
     let (first, second) = tokio::join!(
-        w.cloud.search.claim("one", Lane::Fast, 20),
-        w.cloud.search.claim("two", Lane::Fast, 20)
+        claim(&w.cloud.base, "one", 20),
+        claim(&w.cloud.base, "two", 20)
     );
     let (first, second) = (first.unwrap(), second.unwrap());
     assert!(first.iter().all(|a| second.iter().all(|b| a.id != b.id)));
@@ -151,7 +162,7 @@ async fn a_killed_worker_loses_nothing(db: PgPool) {
         .execute(&w.db)
         .await
         .unwrap();
-    let claimed = w.cloud.search.claim("dead", Lane::Fast, 10).await.unwrap();
+    let claimed = claim(&w.cloud.base, "dead", 10).await.unwrap();
     assert!(!claimed.is_empty());
     sqlx::query(
         "UPDATE search_outbox SET claimed_at = claimed_at - 1000 WHERE claimed_by = 'dead'",
@@ -171,35 +182,26 @@ async fn a_killed_worker_loses_nothing(db: PgPool) {
 #[sqlx::test]
 async fn failing_jobs_back_off_and_end_up_dead_after_ten_tries(db: PgPool) {
     let w = world(db);
-    let mut conn = w.db.acquire().await.unwrap();
-    touch(&mut conn, Kind::File, 999_999, Op::Upsert, Lane::Fast, 0)
-        .await
-        .unwrap();
-    drop(conn);
+    queue(&w, 999_999, Op::Upsert).await;
     for _ in 0..10 {
         sqlx::query("UPDATE search_outbox SET run_after = 0")
             .execute(&w.db)
             .await
             .unwrap();
-        let jobs = w.cloud.search.claim("w", Lane::Fast, 5).await.unwrap();
+        let jobs = claim(&w.cloud.base, "w", 5).await.unwrap();
         for job in jobs {
-            w.cloud.search.fail(&job, "boom").await.unwrap();
+            fail(&w.cloud.base, &job, "boom").await.unwrap();
         }
     }
-    let backlog = w.cloud.search.backlog().await.unwrap();
+    let backlog = backlog(&mut w.cloud.base.connection().await.unwrap())
+        .await
+        .unwrap();
     assert_eq!((backlog.pending, backlog.dead), (0, 1));
     sqlx::query("UPDATE search_outbox SET run_after = 0")
         .execute(&w.db)
         .await
         .unwrap();
-    assert!(
-        w.cloud
-            .search
-            .claim("w", Lane::Fast, 5)
-            .await
-            .unwrap()
-            .is_empty()
-    );
+    assert!(claim(&w.cloud.base, "w", 5).await.unwrap().is_empty());
 }
 
 #[sqlx::test]
@@ -228,10 +230,7 @@ async fn a_worker_at_rest_still_takes_a_new_job_at_once(db: PgPool) {
     w.cloud.search.index_now().await.unwrap();
     let rested = w.cloud.search.work_if_waiting("one").await.unwrap();
     assert_eq!(rested.done, 0);
-    let mut connection = w.db.acquire().await.unwrap();
-    touch(&mut connection, Kind::File, 1, Op::Delete, Lane::Fast, 0)
-        .await
-        .unwrap();
+    queue(&w, 1, Op::Delete).await;
     sqlx::query("UPDATE search_outbox SET run_after = 0")
         .execute(&w.db)
         .await

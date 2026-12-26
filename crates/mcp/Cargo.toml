@@ -10,6 +10,7 @@ publish.workspace = true
 acloud-base.workspace = true
 acloud-core.workspace = true
 acloud-files.workspace = true
+acloud-search.workspace = true
 async-trait = "0.1"
 axum.workspace = true
 bytes.workspace = true
