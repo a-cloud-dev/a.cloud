@@ -58,18 +58,17 @@ pub async fn save_groups(
     by: &By<'_>,
     changes: &[GroupChange<'_>],
 ) -> Result<Vec<Group>> {
-    by.administering(tx.conn().await?).await?;
+    by.administering_first(tx.conn().await?).await?;
     let mut ids = Vec::with_capacity(changes.len());
     let mut events = Vec::new();
     for change in changes {
-        let (id, added) = saved(tx.conn().await?, change).await?;
+        let (id, name, added) = saved(tx.conn().await?, change).await?;
         if added {
-            let name = change.name.unwrap_or_default().trim();
-            events.push(event(by, "admin.group.create", id, name));
+            events.push(event(by, "admin.group.create", id, &name));
         }
         if let Some(members) = change.members {
             replace_members(tx.conn().await?, id, members).await?;
-            events.push(event(by, "admin.group.members", id, ""));
+            events.push(event(by, "admin.group.members", id, &name));
         }
         ids.push(id);
     }
@@ -77,7 +76,7 @@ pub async fn save_groups(
     groups(tx.conn().await?, Which::Ids(&ids)).await
 }
 
-async fn saved(c: &mut PgConnection, change: &GroupChange<'_>) -> Result<(i64, bool)> {
+async fn saved(c: &mut PgConnection, change: &GroupChange<'_>) -> Result<(i64, String, bool)> {
     let name = change.name.map(valid_name).transpose()?;
     let Some(id) = change.id else {
         let name = name.ok_or_else(|| Error::invalid("name", "a new group needs a name"))?;
@@ -86,13 +85,13 @@ async fn saved(c: &mut PgConnection, change: &GroupChange<'_>) -> Result<(i64, b
             .fetch_one(c)
             .await
             .map_err(|error| Error::from(error).or_exists(name))?;
-        return Ok((id, true));
+        return Ok((id, name.to_owned(), true));
     };
     let held: String = sqlx::query_scalar("SELECT name FROM groups WHERE id = $1 FOR UPDATE")
         .bind(id)
         .fetch_one(&mut *c)
         .await?;
-    if let Some(name) = name.filter(|name| *name != held) {
+    if let Some(name) = name.filter(|name| *name != held.as_str()) {
         sqlx::query("UPDATE groups SET name = $2 WHERE id = $1")
             .bind(id)
             .bind(name)
@@ -100,7 +99,7 @@ async fn saved(c: &mut PgConnection, change: &GroupChange<'_>) -> Result<(i64, b
             .await
             .map_err(|error| Error::from(error).or_exists(name))?;
     }
-    Ok((id, false))
+    Ok((id, held, false))
 }
 
 fn valid_name(name: &str) -> Result<&str> {
@@ -126,9 +125,9 @@ async fn replace_members(c: &mut PgConnection, id: i64, members: &[i64]) -> Resu
 }
 
 pub async fn delete_groups(tx: &mut Tx, by: &By<'_>, ids: &[i64]) -> Result<()> {
-    by.administering(tx.conn().await?).await?;
-    let deleted: Vec<i64> =
-        sqlx::query_scalar("DELETE FROM groups WHERE id = ANY($1) RETURNING id")
+    by.administering_first(tx.conn().await?).await?;
+    let deleted: Vec<(i64, String)> =
+        sqlx::query_as("DELETE FROM groups WHERE id = ANY($1) RETURNING id, name")
             .bind(ids)
             .fetch_all(tx.conn().await?)
             .await?;
@@ -137,7 +136,7 @@ pub async fn delete_groups(tx: &mut Tx, by: &By<'_>, ids: &[i64]) -> Result<()> 
     }
     let events: Vec<Event> = deleted
         .into_iter()
-        .map(|id| event(by, "admin.group.delete", id, ""))
+        .map(|(id, name)| event(by, "admin.group.delete", id, &name))
         .collect();
     audit::record(tx, &events).await
 }
@@ -148,20 +147,21 @@ pub async fn set_memberships(
     person: i64,
     group_ids: &[i64],
 ) -> Result<()> {
-    by.administering(tx.conn().await?).await?;
-    sqlx::query_scalar::<_, i64>("SELECT id FROM users WHERE id = $1 AND NOT is_team FOR UPDATE")
-        .bind(person)
-        .fetch_one(tx.conn().await?)
-        .await?;
+    by.administering_first(tx.conn().await?).await?;
+    let username: String =
+        sqlx::query_scalar("SELECT username FROM users WHERE id = $1 AND NOT is_team FOR UPDATE")
+            .bind(person)
+            .fetch_one(tx.conn().await?)
+            .await?;
     sqlx::query("DELETE FROM group_members WHERE user_id = $1 AND NOT (group_id = ANY($2))")
         .bind(person)
         .bind(group_ids)
         .execute(tx.conn().await?)
         .await?;
     join(tx.conn().await?, person, group_ids).await?;
-    let changed = by
-        .event("admin.user.groups", Outcome::Ok)
-        .about("user", &person.to_string(), "");
+    let changed =
+        by.event("admin.user.groups", Outcome::Ok)
+            .about("user", &person.to_string(), &username);
     audit::record(tx, &[changed]).await
 }
 
