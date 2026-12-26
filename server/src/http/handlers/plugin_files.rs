@@ -2,8 +2,8 @@ use acloud_base::{Error as CoreError, client_body};
 use std::collections::HashSet;
 
 use acloud_core::Cloud;
+use acloud_core::access::ClientAddress;
 use acloud_core::capabilities::{CapabilityError, PluginBlob};
-use acloud_dav::ClientAddress;
 use acloud_runtime::{Caller, Identity};
 use axum::Extension;
 use axum::body::Body;

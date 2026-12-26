@@ -14,11 +14,11 @@ use support::{call, connect, put, start, text, token};
 async fn a_key_bound_to_a_folder_gets_nothing_outside_it(pool: PgPool) {
     let fixture = start(pool).await;
     let (cloud, user) = (&fixture.cloud, fixture.user);
-    let root = cloud.files.root(user).await.unwrap().node.id;
-    let docs = cloud.files.create_dir(user, root, "docs").await.unwrap();
+    let root = cloud.files().root(user).await.unwrap().node.id;
+    let docs = cloud.files().create_dir(user, root, "docs").await.unwrap();
     let docs = docs.node.id;
     let inside = put(cloud, user, docs, "open.txt", "inside").await;
-    let other = cloud.files.create_dir(user, root, "other").await.unwrap();
+    let other = cloud.files().create_dir(user, root, "other").await.unwrap();
     let other = other.node.id;
     let secret = put(cloud, user, other, "secret.txt", "hidden words").await;
     let shared = shared_with(cloud, user, "shared.txt").await.unwrap();
@@ -64,7 +64,7 @@ async fn a_key_bound_to_a_folder_gets_nothing_outside_it(pool: PgPool) {
     }
     let listed = client.list_all_tools().await.unwrap();
     assert!(listed.iter().all(|tool| !tool.name.contains("share")));
-    assert_eq!(cloud.files.children(user, other).await.unwrap().len(), 1);
+    assert_eq!(cloud.files().children(user, other).await.unwrap().len(), 1);
 }
 
 async fn shared_with(cloud: &Cloud, user: i64, name: &str) -> acloud_base::Result<i64> {
@@ -80,7 +80,7 @@ async fn shared_with(cloud: &Cloud, user: i64, name: &str) -> acloud_base::Resul
         })
         .await?
         .id;
-    let root = cloud.files.root(ben).await?.node.id;
+    let root = cloud.files().root(ben).await?.node.id;
     let file = put(cloud, ben, root, name, "hidden words").await;
     let terms = ShareTerms {
         permissions: Permissions::READ,

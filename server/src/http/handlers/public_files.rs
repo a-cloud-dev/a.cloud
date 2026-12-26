@@ -5,7 +5,7 @@ use axum::http::{HeaderMap, Method};
 use axum::response::Response;
 use laravel::prelude::*;
 
-use acloud_dav::ClientAddress;
+use acloud_core::access::ClientAddress;
 use axum::Extension;
 
 use super::file_content::{Delivery, client_of};

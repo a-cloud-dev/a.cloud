@@ -58,7 +58,7 @@ impl InstalledTools {
             .flatten();
         let address = from
             .extensions
-            .get::<acloud_dav::ClientAddress>()
+            .get::<acloud_core::access::ClientAddress>()
             .and_then(|stamped| stamped.0.parse().ok());
         let fixed = self.cluster.effective_zone();
         let trust = resolve_trust(&snapshot, fixed.as_deref(), header, address);

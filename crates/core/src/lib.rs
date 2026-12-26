@@ -113,6 +113,14 @@ pub struct CloudConfig {
 }
 
 impl Cloud {
+    pub async fn all_groups(&self) -> Result<Vec<acloud_people::groups::Group>> {
+        let mut connection = self.base.connection().await?;
+        Ok(
+            acloud_people::groups::groups(&mut connection, acloud_people::groups::Which::All)
+                .await?,
+        )
+    }
+
     pub async fn connection(&self) -> Result<PoolConnection<Postgres>> {
         Ok(self.db.acquire().await?)
     }
@@ -272,7 +280,7 @@ fn build_cloud(base: CoreBase, data: &Path) -> Result<Cloud> {
         news: news::News::new(notices.clone()),
         plugin_changes: capabilities::PluginChanges::new(notices.clone()),
         live_rooms: capabilities::LiveRooms::new(db.clone(), notices),
-        plugins: plugins::Plugins::new(db.clone(), proof),
+        plugins: plugins::Plugins::new(db.clone(), proof.clone()),
         events,
         home: home::Home::new(
             db.clone(),
@@ -280,7 +288,7 @@ fn build_cloud(base: CoreBase, data: &Path) -> Result<Cloud> {
             iam.clone(),
             identity.notices.clone(),
         ),
-        instance: instance::Instance::new(db.clone(), iam.clone()),
+        instance: instance::Instance::new(db.clone(), iam.clone(), proof),
         iam: iam.clone(),
         app_rights: AppRights::new(db.clone(), iam.clone()),
         profiles: profile::Profiles::new(db.clone()),
