@@ -108,7 +108,8 @@ impl Flight {
         self.engine
             .services
             .capabilities
-            .write_settings(DEFAULT_COMPONENT_SCOPE, plugin, changes, operator)
+            .settings
+            .write(DEFAULT_COMPONENT_SCOPE, plugin, changes, operator)
             .await
     }
 
@@ -122,7 +123,8 @@ impl Flight {
         self.engine
             .services
             .capabilities
-            .administer_secret((DEFAULT_COMPONENT_SCOPE, plugin, name), new, operator)
+            .secrets
+            .administer((DEFAULT_COMPONENT_SCOPE, plugin, name), new, operator)
             .await
     }
 
@@ -135,7 +137,8 @@ impl Flight {
         self.engine
             .services
             .capabilities
-            .delete_key((tenant, plugin, name), operator)
+            .keys
+            .delete((tenant, plugin, name), operator)
             .await
     }
 
@@ -156,7 +159,8 @@ impl Flight {
         self.engine
             .services
             .capabilities
-            .approve_server((DEFAULT_COMPONENT_SCOPE, plugin), server, operator)
+            .servers
+            .approve((DEFAULT_COMPONENT_SCOPE, plugin), server, operator)
             .await
     }
 
@@ -169,6 +173,7 @@ impl Flight {
         self.engine
             .services
             .capabilities
+            .servers
             .allow_in_network((DEFAULT_COMPONENT_SCOPE, plugin), server, operator)
             .await
     }
@@ -182,7 +187,8 @@ impl Flight {
         self.engine
             .services
             .capabilities
-            .remove_server((DEFAULT_COMPONENT_SCOPE, plugin), server, operator)
+            .servers
+            .remove((DEFAULT_COMPONENT_SCOPE, plugin), server, operator)
             .await
     }
 

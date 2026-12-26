@@ -51,7 +51,8 @@ impl Right<'_> {
         let port = u16::try_from(server.port).unwrap_or_default();
         let found = self
             .capabilities
-            .server_at(self.invocation, &server.host, port)
+            .servers
+            .at(self.invocation, &server.host, port)
             .await?;
         Ok(found.is_some_and(|found| found == *server))
     }

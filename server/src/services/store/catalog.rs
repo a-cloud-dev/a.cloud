@@ -1,6 +1,7 @@
 use std::collections::BTreeMap;
 
 use acloud_core::Cloud;
+use acloud_core::capabilities::settings;
 use acloud_core::plugins::{
     DEFAULT_COMPONENT_SCOPE, INSTALLED_ARTWORK, InstalledPlugin, PluginArtwork, PluginRegistry,
     is_known_capability,
@@ -77,7 +78,7 @@ pub(crate) async fn load(cloud: &Cloud) -> Result<Catalog, acloud_base::Error> {
         cloud.instance.read(),
         cloud.plugins.list_artwork(INSTALLED_ARTWORK),
         cloud.plugins.live_component_pages(DEFAULT_COMPONENT_SCOPE),
-        cloud.plugins.component_settings(DEFAULT_COMPONENT_SCOPE),
+        async { settings::all(&mut *cloud.connection().await?, DEFAULT_COMPONENT_SCOPE).await },
     )?;
     registries.sort_by(|a, b| a.id.cmp(&b.id));
     let unreachable = registries

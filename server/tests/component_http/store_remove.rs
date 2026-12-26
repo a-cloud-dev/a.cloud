@@ -1,4 +1,5 @@
 use acloud_core::Cloud;
+use acloud_core::capabilities::secrets;
 use acloud_core::testing::plugin_store::put_key;
 use serde_json::{Value, json};
 
@@ -40,12 +41,8 @@ async fn removed(world: &World) -> Value {
 
 async fn kept_keys(world: &World) -> usize {
     let cloud = world.app.resolve::<Cloud>().await;
-    cloud
-        .plugins
-        .component_keys(PLUGIN)
-        .await
-        .expect("keys")
-        .len()
+    let mut c = cloud.db.acquire().await.expect("a connection");
+    secrets::made_by(&mut c, PLUGIN).await.expect("keys").len()
 }
 
 #[tokio::test(flavor = "multi_thread")]

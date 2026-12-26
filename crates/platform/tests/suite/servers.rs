@@ -45,7 +45,8 @@ pub fn entry(web: &Web, host: &str, in_network: bool) -> ApprovedServer {
 
 pub async fn approve(env: &Env, server: &ApprovedServer) {
     env.capabilities
-        .approve_server((MAIN, NOTES), server, env.ada)
+        .servers
+        .approve((MAIN, NOTES), server, env.ada)
         .await
         .unwrap();
 }
@@ -134,7 +135,8 @@ async fn a_secret_stays_with_its_server_and_goes_with_it() {
 
     let elsewhere = get(&env, &web.url(DECLARED, "/"), &["x-key=secret:key"]).await;
     env.capabilities
-        .remove_server((MAIN, NOTES), (OWN, i32::from(web.port)), env.ada)
+        .servers
+        .remove((MAIN, NOTES), (OWN, i32::from(web.port)), env.ada)
         .await
         .unwrap();
     let gone = get(&env, &web.url(OWN, "/"), &[]).await;
@@ -151,7 +153,8 @@ async fn only_an_administrator_enters_a_server_and_only_by_name() {
 
     let by_bob = env
         .capabilities
-        .approve_server((MAIN, NOTES), &entry(&web, OWN, true), env.bob)
+        .servers
+        .approve((MAIN, NOTES), &entry(&web, OWN, true), env.bob)
         .await;
     let unasked = ApprovedServer {
         need: "other".into(),
@@ -159,12 +162,14 @@ async fn only_an_administrator_enters_a_server_and_only_by_name() {
     };
     let undeclared = env
         .capabilities
-        .approve_server((MAIN, NOTES), &unasked, env.ada)
+        .servers
+        .approve((MAIN, NOTES), &unasked, env.ada)
         .await;
     for host in ["127.0.0.1", "[::1]", "localhost:1", "a b.test", ""] {
         let refused = env
             .capabilities
-            .approve_server((MAIN, NOTES), &entry(&web, host, false), env.ada)
+            .servers
+            .approve((MAIN, NOTES), &entry(&web, host, false), env.ada)
             .await;
         assert!(refused.is_err(), "{host}");
     }

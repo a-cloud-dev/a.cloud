@@ -1,7 +1,7 @@
 use std::collections::HashMap;
 use std::sync::{Arc, Mutex, PoisonError};
 
-use super::{Capabilities, CapabilityError, CapabilityResult, Invocation};
+use crate::capabilities::{CapabilityError, CapabilityResult, Invocation};
 use crate::secret::unix_now;
 
 const SIGNATURES_A_MINUTE: u32 = 600;
@@ -35,6 +35,14 @@ type Counted = HashMap<(String, Spent), (i64, u32)>;
 pub(super) struct Allowance(Arc<Mutex<Counted>>);
 
 impl Allowance {
+    pub fn spend(&self, by: &Invocation, spent: Spent) -> CapabilityResult<()> {
+        if self.take(&by.plugin, spent, unix_now() / 60) {
+            Ok(())
+        } else {
+            Err(CapabilityError::Limit(spent.refusal().into()))
+        }
+    }
+
     fn take(&self, plugin: &str, spent: Spent, minute: i64) -> bool {
         let mut counted = self.0.lock().unwrap_or_else(PoisonError::into_inner);
         let entry = counted
@@ -48,19 +56,6 @@ impl Allowance {
         }
         entry.1 += 1;
         true
-    }
-}
-
-impl Capabilities {
-    pub(super) fn spend(&self, invocation: &Invocation, spent: Spent) -> CapabilityResult<()> {
-        if self
-            .allowance
-            .take(&invocation.plugin, spent, unix_now() / 60)
-        {
-            Ok(())
-        } else {
-            Err(CapabilityError::Limit(spent.refusal().into()))
-        }
     }
 }
 

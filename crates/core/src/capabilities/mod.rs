@@ -1,4 +1,3 @@
-mod allowance;
 mod audit;
 mod authorization;
 mod blobs;
@@ -7,31 +6,26 @@ mod directory;
 mod drive;
 mod finding;
 pub mod grant;
-mod hooks;
 pub mod identity;
 mod indexing;
-mod key_admin;
 mod live;
 mod log;
 mod news;
 mod notices;
 mod outgoing;
-mod own_keys;
 pub mod peers;
 mod pending;
 mod recent;
 mod reservations;
-mod secret_admin;
-mod secrets;
-mod server_admin;
-mod servers;
-mod settings;
-mod signing;
+pub mod secrets;
+pub mod servers;
+pub mod settings;
 pub mod sql;
 pub(crate) use sql::{APP_DATA, lock_plugin};
 mod staged;
 mod transaction;
 mod uploads;
+mod webhooks;
 mod work;
 
 pub use authorization::{
@@ -52,11 +46,9 @@ pub use drive::{
 };
 pub use finding::FoundEntry;
 pub use grant::FREE_INTERFACES;
-pub use hooks::{Hook, HookRefusal, OpenedHook, Report};
 pub use identity::{Actor, ActorKind, Person};
 pub use indexing::SearchEntry;
 pub(crate) use indexing::{readable_entries, visible_entries};
-pub use key_admin::MadeKey;
 pub use live::{Following, LiveChange, LiveSubject, PluginChanges, now_millis};
 pub use log::{Level, LogLine};
 pub use news::{HeardNews, NewsFeed, PluginNews};
@@ -64,18 +56,21 @@ pub use notices::Notice;
 pub use outgoing::{
     MailAddressee, MailAttachment, MailDraft, MailIdentity, SendRequest, Submitted,
 };
-pub use secret_admin::NewSecret;
-pub use secrets::Secret;
-pub use servers::ApprovedServer;
-pub use settings::{MAX_SETTING_TEXT, SettingChange, SettingValue, declared_settings};
+pub use secrets::{MadeKey, NewSecret, OwnKeys, Secret, Secrets};
+pub use servers::{ApprovedServer, Servers};
+pub use settings::{MAX_SETTING_TEXT, SettingChange, SettingValue, Settings, declared_settings};
 pub use staged::{BlobUpload, MAX_UPLOAD_BYTES};
 pub use transaction::PlatformTransaction;
 pub use uploads::{PluginFile, Uploader};
+pub use webhooks::{Hook, HookRefusal, OpenedHook, Report, Webhooks};
 pub use work::{Claim, Delivery, NewJob, Work, WorkRest};
+
+use std::sync::Arc;
 
 use sqlx::pool::PoolConnection;
 use sqlx::{PgPool, Postgres};
 
+use self::secrets::Vault;
 use crate::plugins::Proof;
 
 #[derive(Debug, Clone, PartialEq, Eq, thiserror::Error)]
@@ -141,30 +136,36 @@ pub struct Invocation {
 
 #[derive(Clone)]
 pub struct Capabilities {
-    allowance: allowance::Allowance,
+    pub settings: Settings,
+    pub servers: Servers,
+    pub secrets: Secrets,
+    pub keys: OwnKeys,
+    pub webhooks: Webhooks,
     db: PgPool,
     reservations: reservations::Reservations,
-    declarations: settings::Declarations,
     blobs: Option<acloud_files::blobs::Blobs>,
-    vault: Option<std::sync::Arc<dyn sql::SecretVault>>,
     files: Option<crate::files::Files>,
-    painter: Option<std::sync::Arc<dyn crate::files::PreviewPainter>>,
-    public_url: std::sync::Arc<str>,
+    painter: Option<Arc<dyn crate::files::PreviewPainter>>,
     proof: Proof,
 }
 
 impl Capabilities {
     pub fn new(db: PgPool) -> Self {
         Self {
+            settings: Settings::new(db.clone()),
+            servers: Servers::new(db.clone()),
+            secrets: Secrets::new(db.clone(), Vault::default()),
+            keys: OwnKeys::new(db.clone(), Vault::default()),
+            webhooks: Webhooks {
+                db: db.clone(),
+                vault: Vault::default(),
+                public_url: "".into(),
+            },
             db,
-            allowance: allowance::Allowance::default(),
             reservations: reservations::Reservations::default(),
-            declarations: settings::Declarations::default(),
             blobs: None,
-            vault: None,
             files: None,
             painter: None,
-            public_url: "".into(),
             proof: Proof::default(),
         }
     }
@@ -181,9 +182,25 @@ impl Capabilities {
         &self.proof
     }
 
+    pub fn with_vault(self, vault: Arc<dyn sql::SecretVault>) -> Self {
+        let vault = Vault::new(vault);
+        Self {
+            secrets: Secrets::new(self.db.clone(), vault.clone()),
+            keys: OwnKeys::new(self.db.clone(), vault.clone()),
+            webhooks: Webhooks {
+                vault,
+                ..self.webhooks
+            },
+            ..self
+        }
+    }
+
     pub fn with_public_url(self, url: &str) -> Self {
         Self {
-            public_url: url.trim_end_matches('/').into(),
+            webhooks: Webhooks {
+                public_url: url.trim_end_matches('/').into(),
+                ..self.webhooks
+            },
             ..self
         }
     }

@@ -191,21 +191,22 @@ impl Capabilities {
             .await?;
         Ok(found.into_iter().map(party).collect())
     }
+
     async fn require_group(
         &self,
         invocation: &Invocation,
         group: Option<i64>,
     ) -> CapabilityResult<i64> {
-        let found: Option<(bool, bool)> =
-            match asking(&mut *self.db.acquire().await?, invocation).await? {
-                Some(person) => sqlx::query_as(IS_THEIRS).bind(group).bind(person),
-                None => sqlx::query_as(IS_GIVEN)
-                    .bind(group)
-                    .bind(&invocation.tenant)
-                    .bind(&invocation.plugin),
-            }
-            .fetch_optional(&self.db)
-            .await?;
+        let person = asking(&mut *self.db.acquire().await?, invocation).await?;
+        let found: Option<(bool, bool)> = match person {
+            Some(person) => sqlx::query_as(IS_THEIRS).bind(group).bind(person),
+            None => sqlx::query_as(IS_GIVEN)
+                .bind(group)
+                .bind(&invocation.tenant)
+                .bind(&invocation.plugin),
+        }
+        .fetch_optional(&self.db)
+        .await?;
         match (found, group) {
             (Some((true, true)), Some(group)) => Ok(group),
             (Some((true, _)), _) => Err(CapabilityError::NotFound),

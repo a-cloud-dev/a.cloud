@@ -248,7 +248,8 @@ impl PlatformTransaction {
         let pending = self.pending.effects.len();
         let effect = self
             .capabilities
-            .sealed_secret(&self.invocation, (name, value, host), pending)
+            .secrets
+            .sealed(&self.invocation, (name, value, host), pending)
             .await?;
         self.emit(effect).await
     }
@@ -261,7 +262,7 @@ impl PlatformTransaction {
         let pending = self.pending.effects.iter().rev();
         match pending.filter_map(|one| one.secret_state(name)).next() {
             Some(state) => Ok(state),
-            None => self.capabilities.has_secret(&self.invocation, name).await,
+            None => self.capabilities.secrets.has(&self.invocation, name).await,
         }
     }
 

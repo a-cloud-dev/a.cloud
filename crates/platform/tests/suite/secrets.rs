@@ -60,11 +60,11 @@ async fn the_value_is_stored_sealed_and_is_given_only_for_its_host() {
 
     assert_eq!(stored, [(TestVault.seal(VALUE).unwrap(), HOST.to_owned())]);
     let notes = invocation(&env, NOTES).await;
-    let given = env.capabilities.secret_for_host(&notes, "key", HOST).await;
+    let given = env.capabilities.secrets.open(&notes, "key", HOST).await;
     assert_eq!(given.unwrap().reveal(), VALUE);
     for (plugin, host) in [(NOTES, "other.example.test"), (OTHER, HOST)] {
         let asked = invocation(&env, plugin).await;
-        let refused = env.capabilities.secret_for_host(&asked, "key", host).await;
+        let refused = env.capabilities.secrets.open(&asked, "key", host).await;
         assert_eq!(refused.unwrap_err(), CapabilityError::Denied);
     }
 }

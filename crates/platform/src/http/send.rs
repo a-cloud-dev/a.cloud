@@ -53,7 +53,8 @@ impl Gateway {
         let seen = proof.revision();
         let server = exchange
             .capabilities
-            .server_at(exchange.invocation, &target.host, target.port)
+            .servers
+            .at(exchange.invocation, &target.host, target.port)
             .await?;
         if let Some(server) = server {
             let entered = Entered { server, seen };
@@ -98,6 +99,7 @@ impl Gateway {
                 HeaderText::Signed { name, claims } => {
                     let pass = exchange
                         .capabilities
+                        .secrets
                         .signed_for(exchange.invocation, (name, claims), (host, is_entered))
                         .await?;
                     (pass, "Bearer ")
@@ -114,7 +116,8 @@ impl Gateway {
     async fn kept(&self, exchange: &Exchange<'_>, name: &str, host: &str) -> Outcome<Secret> {
         exchange
             .capabilities
-            .secret_for_host(exchange.invocation, name, host)
+            .secrets
+            .open(exchange.invocation, name, host)
             .await
     }
 

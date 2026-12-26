@@ -283,7 +283,8 @@ pub(crate) async fn config(
         return Err(malformed());
     };
     let found = capabilities
-        .setting(invocation, text(name)?)
+        .settings
+        .get(invocation, text(name)?)
         .await
         .map_err(fault)?;
     Ok(Some(optional(found.map(|value| match value {

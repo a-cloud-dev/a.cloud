@@ -1,12 +1,21 @@
+mod admin;
+mod allowance;
+mod keys;
+mod signing;
+mod vault;
+
+pub use admin::{NewSecret, hosts_of};
+pub use keys::{MadeKey, OwnKeys, made_by};
+pub(super) use vault::Vault;
+
 use std::fmt;
-use std::sync::Arc;
 
 use serde_json::json;
+use sqlx::PgPool;
 
-use super::signing::{long_enough, made_here, undeclared};
-use super::sql::SecretVault;
+use self::signing::{long_enough, made_here, undeclared};
 use super::work::Effect;
-use super::{Capabilities, CapabilityError, CapabilityResult, Invocation};
+use super::{CapabilityError, CapabilityResult, Invocation};
 
 const HAS: &str = "SELECT EXISTS (SELECT 1 FROM plugin_secrets
     WHERE tenant = $1 AND plugin_id = $2 AND name = $3)
@@ -30,7 +39,7 @@ const MAX_NAME: usize = 64;
 const MAX_VALUE: usize = 4096;
 const MAX_SECRETS: i64 = 200;
 
-pub struct Secret(pub(super) String);
+pub struct Secret(String);
 
 impl Secret {
     pub fn reveal(&self) -> &str {
@@ -81,46 +90,36 @@ pub(super) fn removal(name: &str) -> CapabilityResult<Effect> {
     ))
 }
 
-impl Capabilities {
-    pub fn with_vault(self, vault: Arc<dyn SecretVault>) -> Self {
-        Self {
-            vault: Some(vault),
-            ..self
-        }
+#[derive(Clone)]
+pub struct Secrets {
+    db: PgPool,
+    vault: Vault,
+}
+
+impl Secrets {
+    pub(super) const fn new(db: PgPool, vault: Vault) -> Self {
+        Self { db, vault }
     }
 
-    pub(super) fn seal_secret(&self, value: &str) -> CapabilityResult<String> {
-        self.vault()?
-            .seal(checked_value(value)?)
-            .map_err(|_| CapabilityError::Unavailable)
-    }
-
-    pub(super) fn vault(&self) -> CapabilityResult<&dyn SecretVault> {
-        self.vault.as_deref().ok_or(CapabilityError::Unavailable)
-    }
-
-    pub(super) async fn sealed_secret(
+    pub(super) async fn sealed(
         &self,
-        invocation: &Invocation,
+        by: &Invocation,
         (name, value, host): (&str, &str, &str),
         pending: usize,
     ) -> CapabilityResult<Effect> {
         let name = checked(name)?;
         let value = checked_value(value)?;
-        self.require_place(invocation, (name, value, host)).await?;
+        self.require_place(by, (name, value, host)).await?;
         let others: i64 = sqlx::query_scalar(COUNT_OTHERS)
-            .bind(&invocation.tenant)
-            .bind(&invocation.plugin)
+            .bind(&by.tenant)
+            .bind(&by.plugin)
             .bind(name)
             .fetch_one(&self.db)
             .await?;
         if others.saturating_add(i64::try_from(pending).unwrap_or(i64::MAX)) >= MAX_SECRETS {
             return Err(CapabilityError::Limit("200 secrets at most".into()));
         }
-        let sealed = self
-            .vault()?
-            .seal(value)
-            .map_err(|_| CapabilityError::Unavailable)?;
+        let sealed = self.vault.seal(value)?;
         let payload = json!({ "sealed": sealed, "host": host });
         let key = Some(name.to_owned());
         Ok(Effect::new("secret-set", "secret", key, payload))
@@ -128,10 +127,10 @@ impl Capabilities {
 
     async fn require_place(
         &self,
-        invocation: &Invocation,
+        by: &Invocation,
         (name, value, host): (&str, &str, &str),
     ) -> CapabilityResult<()> {
-        let signing = self.signing_key(invocation, name).await?;
+        let signing = self.declared(by, name).await?;
         if signing.as_ref().is_some_and(|key| key.is_own) {
             return Err(made_here(name));
         }
@@ -145,12 +144,12 @@ impl Capabilities {
             ));
         }
         let is_declared: bool = sqlx::query_scalar(DECLARED_HOST)
-            .bind(&invocation.scope)
-            .bind(invocation.generation)
-            .bind(&invocation.plugin)
-            .bind(&invocation.digest)
+            .bind(&by.scope)
+            .bind(by.generation)
+            .bind(&by.plugin)
+            .bind(&by.digest)
             .bind(host)
-            .bind(&invocation.tenant)
+            .bind(&by.tenant)
             .fetch_one(&self.db)
             .await?;
         if is_declared {
@@ -162,36 +161,24 @@ impl Capabilities {
         }
     }
 
-    pub async fn has_secret(&self, invocation: &Invocation, name: &str) -> CapabilityResult<bool> {
+    pub async fn has(&self, by: &Invocation, name: &str) -> CapabilityResult<bool> {
         Ok(sqlx::query_scalar(HAS)
-            .bind(&invocation.tenant)
-            .bind(&invocation.plugin)
+            .bind(&by.tenant)
+            .bind(&by.plugin)
             .bind(checked(name)?)
             .fetch_one(&self.db)
             .await?)
     }
 
-    pub async fn secret_for_host(
-        &self,
-        invocation: &Invocation,
-        name: &str,
-        host: &str,
-    ) -> CapabilityResult<Secret> {
+    pub async fn open(&self, by: &Invocation, name: &str, host: &str) -> CapabilityResult<Secret> {
         let sealed: Option<String> = sqlx::query_scalar(SEALED)
-            .bind(&invocation.tenant)
-            .bind(&invocation.plugin)
+            .bind(&by.tenant)
+            .bind(&by.plugin)
             .bind(checked(name)?)
             .bind(host)
             .fetch_optional(&self.db)
             .await?;
         let sealed = sealed.ok_or(CapabilityError::Denied)?;
-        self.vault()?
-            .open(&sealed)
-            .map(Secret)
-            .map_err(|_| CapabilityError::Unavailable)
+        self.vault.open(&sealed).map(Secret)
     }
-}
-
-pub(super) fn unsealed(vault: &dyn SecretVault, sealed: &str) -> CapabilityResult<String> {
-    vault.open(sealed).map_err(|_| CapabilityError::Unavailable)
 }

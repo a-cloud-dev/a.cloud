@@ -40,15 +40,18 @@ pub(crate) async fn sign(
 ) -> Result<Option<Val>, Fault> {
     let done = match (function, args) {
         ("sign-jwt", [name, claims]) => capabilities
+            .secrets
             .sign_jwt(invocation, text(name)?, text(claims)?)
             .await
             .map(Val::String),
         ("sign", [name, content]) => capabilities
+            .keys
             .sign(invocation, text(name)?, bytes(list(content)?)?)
             .await
             .map(|signature| Val::List(signature.into_iter().map(Val::U8).collect())),
         ("public-key", [name]) => capabilities
-            .public_key(invocation, text(name)?)
+            .keys
+            .public(invocation, text(name)?)
             .await
             .map(Val::String),
         _ => return Err(malformed()),
