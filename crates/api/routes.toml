@@ -275,6 +275,8 @@ instance = "InstanceInfo"
 [nextcloud]
 "GET /status.php" = { behaviour = "installation state" }
 "GET /index.php/status.php" = { behaviour = "installation state" }
+"GET /204" = { behaviour = "answers 204 without a body: a client learns that it reaches the server" }
+"GET /index.php/204" = { behaviour = "answers 204 without a body: a client learns that it reaches the server" }
 "POST /login/v2" = { behaviour = "login flow v2 start", trail = { none = "only prepares or asks, the step that follows is recorded" } }
 "POST /index.php/login/v2" = { behaviour = "login flow v2 start", trail = { none = "only prepares or asks, the step that follows is recorded" } }
 "POST /login/v2/poll" = { behaviour = "login flow v2 poll", trail = { action = "app_password.create", object = "client" } }

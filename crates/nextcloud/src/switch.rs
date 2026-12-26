@@ -2,7 +2,8 @@ use acloud_base::Result;
 use acloud_core::Cloud;
 use laravel::http::{Next, Request, Response, StatusCode, middleware};
 
-const ROOTS: [&str; 8] = [
+const ROOTS: [&str; 9] = [
+    "/204",
     "/index.php",
     "/ocs",
     "/status.php",

@@ -28,6 +28,7 @@ pub fn routes(route: &mut Router) {
 
 fn plain(route: &mut Router) {
     route.get("/status.php", status::show);
+    route.get("/204", status::reachable);
     route
         .post("/login/v2", login_flow::store)
         .middleware(Throttle::per_minute(60).bucket("login-flow"));

@@ -118,8 +118,8 @@ id = "sync.ocs-status"
 area = "sync clients"
 title = "Answer the status and OCS probes of Nextcloud clients"
 status = "done"
-endpoints = ["GET /status.php", "GET /ocs/v2.php/cloud/capabilities", "GET /ocs/v2.php/cloud/user"]
-tests = ["server/tests/nextcloud.rs::status_php_reports_the_installation", "server/tests/nextcloud.rs::capabilities_answer_on_both_ocs_versions_without_unserved_features", "server/tests/nextcloud.rs::cloud_user_answers_in_json_and_xml_on_both_versions"]
+endpoints = ["GET /status.php", "GET /204", "GET /index.php/204", "GET /ocs/v2.php/cloud/capabilities", "GET /ocs/v2.php/cloud/user"]
+tests = ["server/tests/nextcloud_reads.rs::a_client_that_asks_whether_it_reaches_the_server_gets_204", "server/tests/nextcloud.rs::status_php_reports_the_installation", "server/tests/nextcloud.rs::capabilities_answer_on_both_ocs_versions_without_unserved_features", "server/tests/nextcloud.rs::cloud_user_answers_in_json_and_xml_on_both_versions"]
 [feature.ui]
 route = "/account/apps"
 control = "Connected apps list shows the client"
