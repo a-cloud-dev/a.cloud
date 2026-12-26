@@ -1,8 +1,9 @@
 use std::sync::Arc;
 
 use acloud_core::Cloud;
+use acloud_core::access::ClientAddress;
 use acloud_core::access::{AccessDecision, FilesClosed, Origin, ZoneSnapshot, files_decision};
-use acloud_dav::ClientAddress;
+use acloud_nextcloud::Ocs;
 use axum::extract::{Request, State};
 use axum::http::{StatusCode, header};
 use axum::middleware::Next;
@@ -11,7 +12,6 @@ use percent_encoding::percent_decode_str;
 
 use crate::http::failure::BUSY_SECONDS;
 use crate::http::middleware::zone::zone_restricted_response;
-use crate::support::ocs::Ocs;
 
 const FILES: &str = "files";
 

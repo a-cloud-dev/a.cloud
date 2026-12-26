@@ -1,34 +1,40 @@
 use crate::error::Result;
 use crate::lex::{self, Token};
-use crate::repo::Repo;
+use crate::repo::{Repo, SourceFile};
 use crate::report::{Findings, Violation};
-use crate::sources::paths::{DOCS, HANDLERS_DIR, ROUTES_DIR};
+use crate::sources::paths::{DOCS, HANDLERS_DIR, ROUTE_DIRS};
 use crate::sources::server_routes::{Handler, Registered};
 
 pub fn check(repo: &Repo, routes: &[Registered], findings: &mut Findings) -> Result<()> {
-    for file in repo.files(ROUTES_DIR, &["rs"])? {
-        let imported = handler_modules(&file.text);
-        for reg in routes.iter().filter(|r| r.file == file.rel) {
-            let Handler::Path(path) = &reg.handler else {
-                if reg.handler == Handler::Closure {
-                    findings.push(handler_violation(
-                        reg,
-                        "is a closure, not a function in the handlers directory",
-                    ));
-                }
-                continue;
-            };
-            let in_handlers = path.first().is_some_and(|first| imported.contains(first))
-                || path.iter().any(|p| p == "handlers");
-            if !in_handlers {
-                findings.push(handler_violation(
-                    reg,
-                    "does not come from the handlers directory",
-                ));
-            }
+    for dir in ROUTE_DIRS {
+        for file in repo.files(dir, &["rs"])? {
+            check_file(&file, routes, findings);
         }
     }
     Ok(())
+}
+
+fn check_file(file: &SourceFile, routes: &[Registered], findings: &mut Findings) {
+    let imported = handler_modules(&file.text);
+    for reg in routes.iter().filter(|r| r.file == file.rel) {
+        let Handler::Path(path) = &reg.handler else {
+            if reg.handler == Handler::Closure {
+                findings.push(handler_violation(
+                    reg,
+                    "is a closure, not a function in the handlers directory",
+                ));
+            }
+            continue;
+        };
+        let in_handlers = path.first().is_some_and(|first| imported.contains(first))
+            || path.iter().any(|p| p == "handlers");
+        if !in_handlers {
+            findings.push(handler_violation(
+                reg,
+                "does not come from the handlers directory",
+            ));
+        }
+    }
 }
 
 fn handler_violation(reg: &Registered, why: &str) -> Violation {

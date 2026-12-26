@@ -1,4 +1,4 @@
-use super::paths::{COMPOSITION_FILE, ROUTES_DIR};
+use super::paths::{COMPOSITION_FILE, ROUTE_DIRS};
 use crate::error::Result;
 use crate::lex::{self, Token, matching_close};
 use crate::repo::{Repo, SourceFile};
@@ -30,8 +30,10 @@ pub struct Registered {
 
 pub fn registered(repo: &Repo, findings: &mut Findings) -> Result<Vec<Registered>> {
     let mut all = Vec::new();
-    for file in repo.files(ROUTES_DIR, &["rs"])? {
-        all.extend(known(&file, laravel, findings));
+    for dir in ROUTE_DIRS {
+        for file in repo.files(dir, &["rs"])? {
+            all.extend(known(&file, laravel, findings));
+        }
     }
     Ok(all)
 }

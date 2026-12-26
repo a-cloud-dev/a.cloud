@@ -15,7 +15,6 @@ acloud-api = { path = "crates/api" }
 acloud-base = { path = "crates/base" }
 acloud-people = { path = "crates/people" }
 acloud-core = { path = "crates/core" }
-acloud-dav = { path = "crates/dav" }
 acloud-embed = { path = "crates/embed" }
 acloud-extract = { path = "crates/extract" }
 acloud-files = { path = "crates/files" }
