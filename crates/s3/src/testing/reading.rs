@@ -1,11 +1,11 @@
-use std::time::Duration;
+use std::time::{Duration, Instant};
 
 use axum::body::{Body, HttpBody};
 use axum::http::{HeaderValue, StatusCode};
 use axum::response::{IntoResponse, Redirect, Response};
 use futures_util::StreamExt;
 
-use super::{Bucket, Flaw, SIGN_IN};
+use super::{Bucket, Flaw, REST, SIGN_IN};
 
 const PIECE: usize = 64 * 1024;
 const BEFORE_THE_BREAK: usize = 8;
@@ -64,8 +64,14 @@ impl Bucket {
             Flaw::ReadsBreak => (Duration::ZERO, BEFORE_THE_BREAK),
             Flaw::TricklingReads => (TRICKLE, usize::MAX),
             Flaw::HangingReads => (FOREVER, usize::MAX),
+            Flaw::RestingReadsClose => (Duration::ZERO, usize::MAX),
             _ => return answer,
         };
+        let most_rest = match self.flaw {
+            Flaw::RestingReadsClose => REST,
+            _ => Duration::MAX,
+        };
+        let mut asked = Instant::now();
         let open = OpenRead::new(self);
         let length = [("content-length", answer.body().size_hint().lower())];
         let length = length.map(|(name, size)| (name, size.to_string()));
@@ -83,9 +89,11 @@ impl Bucket {
                 .enumerate()
                 .then(move |(index, piece)| {
                     let _is_open = &open;
+                    let has_rested = asked.elapsed() > most_rest;
+                    asked = Instant::now();
                     async move {
                         tokio::time::sleep(pause).await;
-                        if index < last {
+                        if index < last && !has_rested {
                             Ok(piece)
                         } else {
                             Err(std::io::Error::other("the store broke off"))

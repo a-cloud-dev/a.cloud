@@ -53,6 +53,8 @@ pub struct ClusterConfig {
     pub s3_force_path_style: bool,
     #[env("S3_COPY_BYTES", default = 10_737_418_240)]
     pub s3_copy_bytes: u64,
+    #[env("S3_PARTS_AT_ONCE", default = 16)]
+    pub s3_parts_at_once: u32,
     #[env("EVENT_BUS_URL")]
     pub event_bus_url: Option<String>,
 }

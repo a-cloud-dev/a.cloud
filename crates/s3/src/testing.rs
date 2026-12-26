@@ -1,5 +1,6 @@
 use std::collections::BTreeMap;
 use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
+use std::time::Duration;
 
 use axum::Router;
 use axum::body::Bytes;
@@ -21,6 +22,7 @@ pub const ACCESS_KEY: &str = "test-access";
 pub const SECRET_KEY: &str = "test-secret";
 const PAGE: usize = 2;
 const SIGN_IN: &str = "/sign-in";
+const REST: Duration = Duration::from_millis(300);
 const MOST_PARTS: u32 = 10_000;
 
 #[derive(Clone, Copy, Default, PartialEq)]
@@ -33,6 +35,8 @@ pub enum Flaw {
     CompletionFails,
     ShortObjects,
     ShortCopies,
+    NoListing,
+    RestingReadsClose,
     SlowReads,
     ReadsBreak,
     TricklingReads,
@@ -57,6 +61,8 @@ struct Held {
     copied: u32,
     reads: BTreeMap<String, u32>,
     open_reads: usize,
+    kept: Vec<String>,
+    begun: usize,
 }
 
 #[derive(Clone, Default)]
@@ -92,11 +98,24 @@ impl Bucket {
         self.held().objects.insert(key.to_owned(), content);
     }
 
+    pub fn spoil(&self) {
+        let mut held = self.held();
+        let bytes = held
+            .objects
+            .values_mut()
+            .flat_map(|object| object.iter_mut());
+        bytes.for_each(|byte| *byte = byte.wrapping_add(1));
+    }
+
     pub fn shorten(&self, length: usize) {
         let mut held = self.held();
         held.objects
             .values_mut()
             .for_each(|object| object.truncate(length));
+    }
+
+    pub fn refuse_to_delete(&self, key: &str) {
+        self.held().kept.push(key.to_owned());
     }
 
     pub fn sizes(&self) -> Vec<usize> {
@@ -129,7 +148,8 @@ impl Bucket {
 
     pub fn begin(&self, key: &str, initiated: &str) -> String {
         let mut held = self.held();
-        let id = format!("{:04}+/<&>", held.unfinished.len());
+        let id = format!("{:04}+/<&>", held.begun);
+        held.begun += 1;
         let upload = Unfinished {
             key: key.to_owned(),
             initiated: initiated.to_owned(),
@@ -191,12 +211,18 @@ impl Bucket {
                 Some(_) => StatusCode::NO_CONTENT.into_response(),
                 None => StatusCode::NOT_FOUND.into_response(),
             },
-            (Method::DELETE, None, None) => {
-                self.held().objects.remove(&key);
-                StatusCode::NO_CONTENT.into_response()
-            }
+            (Method::DELETE, None, None) => self.delete(&key).into_response(),
             _ => StatusCode::BAD_REQUEST.into_response(),
         }
+    }
+
+    fn delete(&self, key: &str) -> StatusCode {
+        let mut held = self.held();
+        if held.kept.iter().any(|kept| kept == key) {
+            return StatusCode::INTERNAL_SERVER_ERROR;
+        }
+        held.objects.remove(key);
+        StatusCode::NO_CONTENT
     }
 
     async fn take_part(&self, id: &str, number: u32, body: Bytes) -> Response {
@@ -205,6 +231,9 @@ impl Bucket {
         }
         if number == 2 && self.flaw == Flaw::SecondPartHangs {
             return std::future::pending().await;
+        }
+        if self.flaw == Flaw::RestingReadsClose {
+            tokio::time::sleep(REST * 3).await;
         }
         let mut held = self.held();
         held.parts += 1;
@@ -264,6 +293,9 @@ impl Bucket {
     }
 
     fn list(&self, query: &BTreeMap<String, String>) -> Response {
+        if self.flaw == Flaw::NoListing {
+            return StatusCode::FORBIDDEN.into_response();
+        }
         let given = |name: &str| query.get(name).map(String::as_str).unwrap_or_default();
         let after = (given("key-marker"), given("upload-id-marker"));
         let held = self.held();

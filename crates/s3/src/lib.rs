@@ -304,7 +304,10 @@ impl RemoteBlobs for S3BlobStore {
 
     fn abandon<'a>(&'a self, name: Name<'a>) -> BoxFuture<'a, Result<()>> {
         Box::pin(async move {
-            self.abort_all_of(&self.config.object_key(name)).await?;
+            let key = self.config.object_key(name);
+            if let Err(error) = self.abort_all_of(&key).await {
+                tracing::warn!(%error, "unfinished parts of a piece stay in the store");
+            }
             self.delete(name).await
         })
     }

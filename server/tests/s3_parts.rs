@@ -33,6 +33,10 @@ async fn store(blobs: &Blobs, content: &[u8]) -> acloud_base::Result<StoredBlob>
 }
 
 async fn cloud(shelf: &Shelf, part_bytes: u64) -> anyhow::Result<Cloud> {
+    cloud_with(shelf, part_bytes, 1).await
+}
+
+async fn cloud_with(shelf: &Shelf, part_bytes: u64, parts_at_once: u32) -> anyhow::Result<Cloud> {
     let config = CloudConfig {
         database_url: shelf.database.clone(),
         data: shelf.data.path().to_owned(),
@@ -43,6 +47,7 @@ async fn cloud(shelf: &Shelf, part_bytes: u64) -> anyhow::Result<Cloud> {
         store: shelf.store.clone(),
         copy_bytes: 0,
         part_bytes,
+        parts_at_once,
     };
     Ok(Cloud::open_with(&config, Some(remote), None).await?)
 }
@@ -85,13 +90,25 @@ async fn a_file_of_exactly_one_part_is_not_sent_in_parts() -> anyhow::Result<()>
 #[tokio::test]
 async fn parts_grow_before_there_are_too_many() -> anyhow::Result<()> {
     let shelf = Shelf::new(Flaw::Nothing).await?;
-    let cloud = cloud(&shelf, 1).await?;
+    let cloud = cloud_with(&shelf, 1, 8).await?;
 
     store(&cloud.blobs, &patterned(2_504)).await?;
 
     let sent = (shelf.bucket.parts(), shelf.bucket.largest_request());
     assert_eq!(sent, (2_502, 2));
     assert_eq!(shelf.bucket.sizes(), [2_504]);
+    Ok(())
+}
+
+#[tokio::test]
+async fn no_part_is_larger_than_the_room_for_all_parts() -> anyhow::Result<()> {
+    let shelf = Shelf::new(Flaw::Nothing).await?;
+    let cloud = cloud(&shelf, 1).await?;
+
+    store(&cloud.blobs, &patterned(2_504)).await?;
+
+    let sent = (shelf.bucket.parts(), shelf.bucket.largest_request());
+    assert_eq!(sent, (2_504, 1));
     Ok(())
 }
 
@@ -171,6 +188,144 @@ async fn the_sweep_removes_a_lost_piece_and_keeps_one_of_an_open_upload() -> any
     );
     uploads.abort(HOLIDAY).await?;
     assert_eq!(shelf.bucket.sizes(), [1_000]);
+    Ok(())
+}
+
+async fn lost_pieces(shelf: &Shelf, cloud: &Cloud, count: usize) -> anyhow::Result<Vec<String>> {
+    cloud.uploads.begin(HOLIDAY).await?;
+    for chunk in 0..count {
+        let endless =
+            futures_util::StreamExt::chain(of(&patterned(2_000)), futures_util::stream::pending());
+        let chunk = chunk.to_string();
+        let left = cloud
+            .uploads
+            .put_chunk(HOLIDAY, &chunk, endless, Space::default());
+        assert!(tokio::time::timeout(PATIENCE, left).await.is_err());
+    }
+    aging::age_loose_pieces(&cloud.db).await?;
+    let lost = aging::loose_pieces(&cloud.db).await?;
+    let keys = lost
+        .iter()
+        .map(|piece| config(String::new()).object_key(Name::Piece(piece)));
+    let keys: Vec<String> = keys.collect();
+    for key in &keys {
+        shelf.bucket.place(key, patterned(3_000));
+    }
+    assert_eq!(keys.len(), count);
+    Ok(keys)
+}
+
+#[tokio::test]
+async fn a_key_that_may_not_list_unfinished_uploads_still_removes_lost_pieces() -> anyhow::Result<()>
+{
+    let shelf = Shelf::new(Flaw::NoListing).await?;
+    let cloud = cloud(&shelf, PART_BYTES).await?;
+    lost_pieces(&shelf, &cloud, 2).await?;
+
+    cloud.blobs.sweep().await?;
+
+    assert!(shelf.bucket.sizes().is_empty());
+    assert!(aging::loose_pieces(&cloud.db).await?.is_empty());
+    Ok(())
+}
+
+#[tokio::test]
+async fn a_piece_the_store_does_not_let_go_does_not_stop_the_sweep() -> anyhow::Result<()> {
+    let shelf = Shelf::new(Flaw::Nothing).await?;
+    let cloud = cloud(&shelf, PART_BYTES).await?;
+    let lost = lost_pieces(&shelf, &cloud, 3).await?;
+    let [kept, _, _] = lost.as_slice() else {
+        anyhow::bail!("three pieces were lost");
+    };
+    shelf.bucket.refuse_to_delete(kept);
+
+    cloud.blobs.sweep().await?;
+
+    assert_eq!(shelf.bucket.object(kept), Some(patterned(3_000)));
+    assert_eq!(shelf.bucket.sizes(), [3_000]);
+    assert_eq!(aging::loose_pieces(&cloud.db).await?.len(), 1);
+    Ok(())
+}
+
+#[tokio::test]
+async fn other_bytes_under_the_name_of_a_piece_are_no_file() -> anyhow::Result<()> {
+    let shelf = Shelf::new(Flaw::Nothing).await?;
+    let cloud = cloud(&shelf, PART).await?;
+    let uploads = &cloud.uploads;
+    uploads.begin(HOLIDAY).await?;
+    for (chunk, length) in [("1", 1_000), ("2", 130_000)] {
+        let content = of(&patterned(length));
+        uploads
+            .put_chunk(HOLIDAY, chunk, content, Space::default())
+            .await?;
+    }
+    shelf.bucket.spoil();
+
+    let assembled = uploads.assemble(HOLIDAY, Some(131_000), None).await;
+
+    assert!(matches!(assembled, Err(Error::Storage { is_write: false })));
+    assert_eq!(uploads.chunks(HOLIDAY).await?.len(), 2);
+    Ok(())
+}
+
+#[tokio::test]
+async fn parts_on_the_disk_wait_for_each_other_and_nobody_is_refused() -> anyhow::Result<()> {
+    let shelf = Shelf::new(Flaw::RestingReadsClose).await?;
+    let cloud = cloud(&shelf, PART).await?;
+    let staging = shelf.data.path().join("staging");
+    let (first, second) = (patterned(130_000), patterned(110_000));
+    let both = async { tokio::join!(store(&cloud.blobs, &first), store(&cloud.blobs, &second)) };
+    tokio::pin!(both);
+
+    let mut most = 0;
+    let (one, two) = loop {
+        tokio::select! {
+            stored = &mut both => break stored,
+            () = tokio::time::sleep(Duration::from_millis(10)) => {
+                most = most.max(std::fs::read_dir(&staging)?.count());
+            }
+        }
+    };
+
+    assert_eq!((one?.size, two?.size), (130_000, 110_000));
+    assert_eq!(most, 1);
+    Ok(())
+}
+
+#[tokio::test]
+async fn a_small_file_does_not_wait_for_a_slow_large_one() -> anyhow::Result<()> {
+    let shelf = Shelf::new(Flaw::Nothing).await?;
+    let cloud = cloud(&shelf, PART).await?;
+    let halted =
+        futures_util::StreamExt::chain(of(&patterned(20_000)), futures_util::stream::pending());
+    let slow = cloud.blobs.store(halted, None, ());
+    tokio::pin!(slow);
+    assert!(tokio::time::timeout(PATIENCE, &mut slow).await.is_err());
+
+    let small = patterned(700);
+    let stored = tokio::time::timeout(Duration::from_secs(20), store(&cloud.blobs, &small));
+
+    assert_eq!(stored.await??.size, 700);
+    let large = patterned(20_000);
+    let waits = tokio::time::timeout(PATIENCE, store(&cloud.blobs, &large));
+    assert!(waits.await.is_err());
+    Ok(())
+}
+
+#[tokio::test]
+async fn a_store_that_closes_a_resting_connection_is_read_on() -> anyhow::Result<()> {
+    let shelf = Shelf::new(Flaw::RestingReadsClose).await?;
+    let cloud = cloud(&shelf, 4 * 1024 * 1024).await?;
+    let content = patterned(24 * 1024 * 1024);
+    let uploads = &cloud.uploads;
+    uploads.begin(HOLIDAY).await?;
+    uploads
+        .put_chunk(HOLIDAY, "1", of(&content), Space::default())
+        .await?;
+
+    let assembled = uploads.assemble(HOLIDAY, None, None).await?;
+
+    assert_eq!(assembled.hash, blake3::hash(&content).to_string());
     Ok(())
 }
 

@@ -13,21 +13,23 @@ use bytes::Bytes;
 use futures_util::{Stream, StreamExt, TryStreamExt};
 use sqlx::PgConnection;
 use tokio::fs::{self, File};
+use tokio::sync::Semaphore;
 
 use crate::pipeline::{read_range, write_file};
 
 mod arriving;
 mod copies;
 pub(crate) mod pieces;
+mod reading_on;
 mod sweep;
 
 use arriving::Place;
 use copies::Copies;
 pub use copies::LocalCopy;
-use pieces::loosen;
+use pieces::{forget_older_uploads, loosen};
 
 pub const PART_BYTES: u64 = 64 * 1024 * 1024;
-const CHUNKS_BEFORE_PIECES: &str = "uploads";
+pub const PARTS_AT_ONCE: u32 = 16;
 const HASH_LENGTH: usize = 64;
 const CLAIM_EVERY: Duration = Duration::from_secs(10 * 60);
 const HOLD: &str = "SELECT count(pg_advisory_xact_lock(1, hashtext(blob))::text)
@@ -98,6 +100,7 @@ pub struct Remote {
     pub store: Arc<dyn RemoteBlobs>,
     pub copy_bytes: u64,
     pub part_bytes: u64,
+    pub parts_at_once: u32,
 }
 
 pub async fn hold(c: &mut PgConnection, hashes: &[&str]) -> Result<()> {
@@ -120,6 +123,7 @@ pub struct Blobs {
     root: PathBuf,
     remote: Option<(Remote, Copies)>,
     claim_every: Duration,
+    laid: Arc<Semaphore>,
 }
 
 pub(crate) struct Staged {
@@ -140,12 +144,19 @@ impl Drop for Staged {
 
 impl Blobs {
     pub fn open(db: Db, root: &Path, remote: Option<Remote>) -> Result<Self> {
-        gone(std::fs::remove_dir_all(root.join(CHUNKS_BEFORE_PIECES)))?;
+        forget_older_uploads(root);
         std::fs::create_dir_all(root.join("blobs"))?;
         std::fs::create_dir_all(root.join("staging"))?;
         std::fs::create_dir_all(root.join("pieces"))?;
+        let at_once = remote
+            .as_ref()
+            .map_or(1, |remote| remote.parts_at_once.max(1));
         let remote = remote
             .map(|remote| {
+                let remote = Remote {
+                    parts_at_once: at_once,
+                    ..remote
+                };
                 let copies = Copies::open(root.join("copies"), remote.copy_bytes)?;
                 Ok::<_, Error>((remote, copies))
             })
@@ -155,6 +166,7 @@ impl Blobs {
             root: root.to_owned(),
             remote,
             claim_every: CLAIM_EVERY,
+            laid: Arc::new(Semaphore::new(at_once as usize)),
         })
     }
 
@@ -216,7 +228,7 @@ impl Blobs {
         let target = Name::Blob(&hash);
         self.claim(target).await?;
         let moving = match &arrived.place {
-            Place::File(staged) => remote.store.put(target, &staged.path),
+            Place::File(laid) => remote.store.put(target, laid.path()),
             Place::Piece => remote.store.copy(source, target, size.unsigned_abs()),
         };
         self.while_claimed(target, moving).await?;

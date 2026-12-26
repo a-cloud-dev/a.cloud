@@ -25,6 +25,8 @@ pub struct Chunk {
     pub size: i64,
 }
 
+type Row = (Option<String>, Option<String>, Option<i64>, Option<String>);
+
 #[derive(Clone, Debug)]
 pub struct Uploads {
     db: Db,
@@ -70,7 +72,7 @@ fn compare_chunks(left: &Chunk, right: &Chunk) -> Ordering {
         .then_with(|| left.name.cmp(&right.name))
 }
 
-fn sorted(mut chunks: Vec<(Chunk, String)>) -> Vec<(Chunk, String)> {
+fn sorted(mut chunks: Vec<(Chunk, Piece)>) -> Vec<(Chunk, Piece)> {
     let is_numeric = chunks
         .iter()
         .all(|(chunk, _)| chunk.name.bytes().all(|byte| byte.is_ascii_digit()));
@@ -210,14 +212,15 @@ impl Uploads {
         let connection = tx.conn().await?;
         fasten(connection, &piece.name).await?;
         sqlx::query(
-            "INSERT INTO upload_pieces (person, upload, chunk, piece, size)
-             VALUES ($1, $2, $3, $4, $5)",
+            "INSERT INTO upload_pieces (person, upload, chunk, piece, size, hash)
+             VALUES ($1, $2, $3, $4, $5, $6)",
         )
         .bind(upload.person)
         .bind(upload.name)
         .bind(chunk)
         .bind(&piece.name)
         .bind(piece.size)
+        .bind(&piece.hash)
         .execute(connection)
         .await?;
         tx.commit().await?;
@@ -227,10 +230,10 @@ impl Uploads {
         Ok(replaced)
     }
 
-    async fn pieces(&self, upload: Upload<'_>) -> Result<Vec<(Chunk, String)>> {
+    async fn pieces(&self, upload: Upload<'_>) -> Result<Vec<(Chunk, Piece)>> {
         upload.check()?;
-        let rows: Vec<(Option<String>, Option<String>, Option<i64>)> = sqlx::query_as(
-            "SELECT p.chunk, p.piece, p.size FROM open_uploads u
+        let rows: Vec<Row> = sqlx::query_as(
+            "SELECT p.chunk, p.piece, p.size, p.hash FROM open_uploads u
              LEFT JOIN upload_pieces p ON p.person = u.person AND p.upload = u.name
              WHERE u.person = $1 AND u.name = $2",
         )
@@ -241,9 +244,10 @@ impl Uploads {
         if rows.is_empty() {
             return Err(Error::NotFound);
         }
-        let named = |(name, piece, size): (Option<String>, Option<String>, Option<i64>)| {
-            let (name, size) = (name?, size?);
-            Some((Chunk { name, size }, piece?))
+        let named = |(chunk, name, size, hash): Row| {
+            let (name, size, hash) = (name?, size?, hash?);
+            let chunk = Chunk { name: chunk?, size };
+            Some((chunk, Piece { name, size, hash }))
         };
         Ok(sorted(rows.into_iter().filter_map(named).collect()))
     }
@@ -263,10 +267,7 @@ impl Uploads {
             .pieces(upload)
             .await?
             .into_iter()
-            .map(|(chunk, name)| Piece {
-                name,
-                size: chunk.size,
-            })
+            .map(|(_, piece)| piece)
             .collect();
         let total: i64 = pieces.iter().map(|piece| piece.size).sum();
         if size.is_some_and(|expected| expected != total) {
