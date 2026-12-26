@@ -189,7 +189,7 @@ async fn a_link_stops_working_when_the_expiry_set_later_has_passed(app: Applicat
 }
 
 #[laravel::test(app = support::app)]
-async fn thumbnails_of_a_link_count_as_transfers(app: Application) {
+async fn thumbnails_of_a_link_do_not_wait_for_transfers(app: Application) {
     let alice = support::member(&app, "alice", false).await;
     let folder = shared_folder(&app, &alice).await;
     let created = app
@@ -209,7 +209,8 @@ async fn thumbnails_of_a_link_count_as_transfers(app: Application) {
         }
     }
 
-    app.get(&thumbnail).await.assert_status(429);
-    drop(held);
-    app.get(&thumbnail).await.assert_not_found();
+    assert!(!held.is_empty());
+    let answer = app.get(&thumbnail).await;
+    answer.assert_not_found();
+    answer.assert_header("x-ratelimit-limit", "1200");
 }

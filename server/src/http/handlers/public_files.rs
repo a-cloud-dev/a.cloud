@@ -51,13 +51,11 @@ pub async fn thumbnail(
     address: Option<Extension<ClientAddress>>,
     headers: HeaderMap,
 ) -> Result<Response> {
-    let address = client_of(address);
-    let _transfer = cloud.transfers.acquire(None, &address)?;
     if !is_open(&cloud, &session, &token).await? {
         return Err(Error::Forbidden.into());
     }
     let found = cloud.shares.link_find(&token, id).await?;
 
-    let by = (&*thumbnails, Visitor::Address(address));
+    let by = (&*thumbnails, Visitor::Address(client_of(address)));
     thumbnail_response(&cloud, by, &found.entry.node, &rendition, &headers).await
 }
