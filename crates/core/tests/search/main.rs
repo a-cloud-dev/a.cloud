@@ -14,5 +14,6 @@ mod permissions;
 mod ranking;
 mod rerank;
 mod revocation;
+mod sources;
 mod targets;
 mod vectors;

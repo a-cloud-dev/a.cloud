@@ -1,5 +1,5 @@
 use acloud_api::{AiBlock, AiEntityCard, AiImageAttachment};
-use acloud_core::search::{Kind, Mode, Patience, Request};
+use acloud_search::{Kind, Mode, Patience, Query};
 use base64::Engine as _;
 use base64::engine::general_purpose::STANDARD;
 use serde_json::{Value, json};
@@ -15,26 +15,21 @@ pub async fn search_suite(env: &ToolEnv<'_>, args: &Value) -> Result<ToolOutcome
         .as_str()
         .and_then(Kind::parse)
         .map_or_else(Vec::new, |k| vec![k]);
+    let asked = Query {
+        text: query.to_owned(),
+        kinds,
+        mode: Mode::Full,
+        patience: Patience::Longer,
+        limit,
+        offset: 0,
+        after: None,
+        before: None,
+        within: None,
+        now: acloud_base::secret::unix_now(),
+    };
     let answer = env
         .cloud
-        .search
-        .search_in_trust(
-            &Request {
-                user: env.account.user.id,
-                query: query.to_owned(),
-                kinds,
-                mode: Mode::Full,
-                patience: Patience::Longer,
-                limit,
-                offset: 0,
-                after: None,
-                before: None,
-                within: None,
-                now: acloud_base::secret::unix_now(),
-            },
-            env.snapshot,
-            env.trust,
-        )
+        .find_in_trust(env.account.user.id, &asked, (env.snapshot, env.trust))
         .await
         .map_err(|e| e.to_string())?;
     let mut hits = Vec::new();

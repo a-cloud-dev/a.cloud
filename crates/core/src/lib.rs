@@ -25,10 +25,10 @@ pub mod outgoing;
 mod passwords;
 pub mod plugins;
 pub mod profile;
-pub mod search;
 pub mod security_overview;
 mod server_login;
 pub mod shares;
+pub mod sources;
 pub mod storage_summary;
 pub mod teams;
 #[cfg(feature = "testing")]
@@ -44,6 +44,7 @@ use std::time::Duration;
 use acloud_base::{Db, Error, Result, error, secret};
 use acloud_files::blobs::{Blobs, Remote};
 use acloud_files::uploads::Uploads;
+use acloud_search::Search;
 use sqlx::pool::PoolConnection;
 use sqlx::postgres::PgPoolOptions;
 use sqlx::{Connection, PgConnection, PgPool, Postgres};
@@ -94,7 +95,8 @@ pub struct Cloud {
     pub plugin_changes: capabilities::PluginChanges,
     pub live_rooms: capabilities::LiveRooms,
     pub plugins: plugins::Plugins,
-    pub search: search::Search,
+    pub extractors: sources::Extractors,
+    pub search: Search,
     pub shares: Shares,
     pub teams: Teams,
     pub tokens: Tokens,
@@ -266,6 +268,7 @@ fn build_cloud(base: CoreBase, data: &Path) -> Result<Cloud> {
         notifications,
         proof,
     } = base;
+    let extractors = sources::Extractors::default();
     Ok(Cloud {
         access: access::Access::new(db.clone(), proof.clone()),
         agents: Agents::new(db.clone(), files.clone()),
@@ -285,7 +288,8 @@ fn build_cloud(base: CoreBase, data: &Path) -> Result<Cloud> {
         jobs: Jobs::new(db.clone()),
         notifications,
         outgoing: outgoing::Outgoing::new(db.clone()),
-        search: search::Search::new(db.clone(), files.clone()),
+        search: sources::search(&base, blobs.clone(), extractors.clone()),
+        extractors,
         shares: Shares::new(db.clone(), files.clone(), iam.clone()),
         teams: Teams::new(db.clone(), files.clone()),
         transfers: transfers::Transfers::default(),

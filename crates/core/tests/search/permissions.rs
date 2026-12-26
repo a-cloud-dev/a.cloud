@@ -38,7 +38,7 @@ async fn scene(db: PgPool) -> Scene {
     }
 }
 
-fn assert_blind(answer: &acloud_core::search::Answer) {
+fn assert_blind(answer: &acloud_search::Answer) {
     let json = serde_json::to_string(answer).unwrap().to_lowercase();
     assert!(!json.contains("kanarie"), "leaked: {json}");
     assert!(hits(answer).is_empty());

@@ -1,5 +1,8 @@
 use std::collections::HashSet;
 
+use acloud_base::{Actor, Gate};
+use sqlx::PgConnection;
+
 use super::Picking;
 use super::read::limits;
 use super::read::{
@@ -72,26 +75,8 @@ impl Files {
     }
 
     pub(crate) async fn unreadable(&self, user_id: i64, nodes: &[i64]) -> Result<HashSet<i64>> {
-        if nodes.is_empty() {
-            return Ok(HashSet::new());
-        }
-        let lens = self.iam.file_lens(user_id).await?;
-        if lens.is_plain() {
-            return Ok(HashSet::new());
-        }
-        let held: Vec<(i64, i32)> = sqlx::query_as(HELD)
-            .bind(user_id)
-            .bind(nodes)
-            .bind(unix_now())
-            .fetch_all(&self.db)
-            .await?;
-        Ok(held
-            .into_iter()
-            .filter(|(_, bits)| {
-                !Permissions::from_bits(lens.effective(*bits)).allows(Permissions::READ)
-            })
-            .map(|(node, _)| node)
-            .collect())
+        let connection = &mut *self.db.acquire().await?;
+        unreadable(connection, &self.iam, user_id, nodes).await
     }
 
     pub(crate) async fn readers(&self, node_id: i64, people: &[i64]) -> Result<Vec<i64>> {
@@ -209,4 +194,41 @@ impl Files {
     pub async fn upload_limit(&self, user_id: i64, parent_id: i64) -> Result<Option<i64>> {
         limits(&mut *self.db.acquire().await?, user_id, parent_id).await
     }
+}
+
+pub(crate) async fn unreadable(
+    connection: &mut PgConnection,
+    gate: &dyn Gate,
+    user_id: i64,
+    nodes: &[i64],
+) -> Result<HashSet<i64>> {
+    if nodes.is_empty() {
+        return Ok(HashSet::new());
+    }
+    let lenses = gate
+        .lenses(&mut *connection, &[Actor::Person(user_id)])
+        .await?;
+    let left_of = |held: i32| {
+        let left = lenses.first().and_then(|lens| {
+            let slot = usize::try_from(held).ok()?;
+            lens.table().get(slot).copied()
+        });
+        Permissions::from_bits(left.unwrap_or(0))
+    };
+    let takes_nothing = (0..=Permissions::ALL.bits()).all(|held| left_of(held).bits() == held);
+    if takes_nothing {
+        return Ok(HashSet::new());
+    }
+    let held: Vec<(i64, i32)> = sqlx::query_as(HELD)
+        .bind(user_id)
+        .bind(nodes)
+        .bind(unix_now())
+        .fetch_all(connection)
+        .await?;
+    let is_closed = |bits: i32| !left_of(bits).allows(Permissions::READ);
+    Ok(held
+        .into_iter()
+        .filter(|(_, bits)| is_closed(*bits))
+        .map(|(node, _)| node)
+        .collect())
 }

@@ -230,10 +230,7 @@ pub async fn run() -> ExitCode {
         key: std::env::var("EMBED_API_KEY")
             .ok()
             .filter(|key| !key.is_empty()),
-        name: setting(
-            "EMBED_MODEL_NAME",
-            acloud_core::search::embed::DEFAULT_MODEL,
-        ),
+        name: setting("EMBED_MODEL_NAME", acloud_search::DEFAULT_MODEL),
     });
     let app = Router::new()
         .route("/v1/embeddings", post(embeddings))

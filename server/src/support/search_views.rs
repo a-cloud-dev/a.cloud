@@ -2,8 +2,7 @@ use acloud_api::{
     SearchAnswer, SearchChip, SearchDateCount, SearchFacets, SearchGroup, SearchHit, SearchKind,
     SearchKindCount, SearchPersonCount, SearchSnippet,
 };
-use acloud_core::search::operators::Chip;
-use acloud_core::search::{Answer, Group, Hit, Kind, Target};
+use acloud_search::{Answer, Chip, Group, Hit, Kind, Target};
 use percent_encoding::{NON_ALPHANUMERIC, utf8_percent_encode};
 
 pub const fn kind(kind: Kind) -> SearchKind {

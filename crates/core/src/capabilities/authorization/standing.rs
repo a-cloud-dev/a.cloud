@@ -86,7 +86,7 @@ impl Resources {
         resource: &'a Resource,
         user: i64,
     ) -> CapabilityResult<Standing<'a>> {
-        let lens = PluginLens::load(&self.db, user)
+        let lens = PluginLens::load(&mut *self.db.acquire().await?, user)
             .await
             .map_err(super::unavailable)?;
         let own = resource.owner == invocation.plugin;
