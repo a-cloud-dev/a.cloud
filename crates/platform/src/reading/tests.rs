@@ -6,10 +6,12 @@ use acloud_runtime::PlatformInterface;
 use super::READING;
 use crate::events::EventCall;
 use crate::jobs::JobCall;
+use crate::notifications::NotificationCall;
 use crate::secrets::SecretCall;
 
 const ROUTED: &[(&str, &[(&str, bool)])] = &[
     ("secrets", SecretCall::FUNCTIONS),
+    ("notifications", NotificationCall::FUNCTIONS),
     ("jobs", JobCall::FUNCTIONS),
     ("events", EventCall::FUNCTIONS),
 ];
@@ -54,7 +56,6 @@ const CHANGING: &[(&str, &[&str])] = &[
         ],
     ),
     ("mail-submission", &["cancel", "send"]),
-    ("notifications", &["send", "withdraw"]),
     ("search", &["put", "remove"]),
     ("sql", &["execute"]),
     ("webhooks", &["close", "open", "set-secret"]),

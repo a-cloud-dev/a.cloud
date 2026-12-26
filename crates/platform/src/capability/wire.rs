@@ -1,6 +1,6 @@
 use acloud_runtime::{Fault, Val};
 
-use crate::convert::{bytes, list, malformed, subject, text};
+use crate::convert::{amount, bytes, list, malformed, subject, text, texts};
 
 pub(crate) trait Wire: Sized {
     fn read(value: &Val) -> Result<Self, Fault>;
@@ -52,6 +52,24 @@ impl Shown for Vec<u8> {
 impl Wire for (String, String) {
     fn read(value: &Val) -> Result<Self, Fault> {
         subject(value)
+    }
+}
+
+impl Wire for Vec<String> {
+    fn read(value: &Val) -> Result<Self, Fault> {
+        texts(value)
+    }
+}
+
+impl Wire for u32 {
+    fn read(value: &Val) -> Result<Self, Fault> {
+        amount(value)
+    }
+}
+
+impl Shown for u32 {
+    fn show(self) -> Val {
+        Val::U32(self)
     }
 }
 

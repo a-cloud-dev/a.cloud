@@ -54,7 +54,10 @@ pub const WIT: [(&str, &str); 21] = [
         <events::Events as capability::Capability>::ABOUT.wit,
     ),
     ("jobs", <jobs::Jobs as capability::Capability>::ABOUT.wit),
-    ("notifications", include_str!("../wit/notifications.wit")),
+    (
+        "notifications",
+        <notifications::Notifications as capability::Capability>::ABOUT.wit,
+    ),
     ("directory", include_str!("../wit/directory.wit")),
     ("search", include_str!("../wit/search.wit")),
     ("live", include_str!("../wit/live.wit")),
@@ -116,6 +119,7 @@ impl Platform {
                 Box::new(secrets::Secrets),
                 Box::new(events::Events),
                 Box::new(jobs::Jobs),
+                Box::new(notifications::Notifications),
                 Box::new(http::Gateway::new(outbound)?),
             ]),
         }))
