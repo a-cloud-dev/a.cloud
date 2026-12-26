@@ -7,9 +7,9 @@ use sqlx::{PgPool, Postgres};
 
 use super::secrets::Vault;
 use super::{
-    AppBlobs, CapabilityResult, Directory, Drive, FileAccess, FileGifts, LiveDocuments, Notices, PreviewPainter,
-    OutgoingMail, OwnKeys, Resources, SearchIndex, Secrets, Servers, Settings, Uploads, Webhooks,
-    WorkQueue,
+    AppBlobs, CapabilityResult, Directory, Drive, FileAccess, FileGifts, LiveDocuments, Notices,
+    OutgoingMail, OwnKeys, PreviewPainter, Resources, SearchIndex, Secrets, Servers, Settings,
+    Uploads, Webhooks, WorkQueue,
 };
 use crate::Cloud;
 
