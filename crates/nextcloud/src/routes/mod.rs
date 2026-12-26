@@ -5,7 +5,7 @@ use laravel::prelude::*;
 use crate::guard::AppPasswords;
 use crate::handlers::{
     app_password, autocomplete, avatar, capabilities, groupfolders, login_flow, notifications,
-    preview, sharees, status, unified_search, user, webfinger,
+    preview, sharees, shares, status, unified_search, user, webfinger,
 };
 
 const OCS_ROOTS: [&str; 4] = [
@@ -55,6 +55,11 @@ fn ocs(route: &mut Router) {
             route.delete("/core/apppassword", app_password::destroy);
             route.get("/core/autocomplete/get", autocomplete::show);
             route.get("/apps/files_sharing/api/v1/sharees", sharees::index);
+            route.get("/apps/files_sharing/api/v1/shares", shares::index);
+            route.post("/apps/files_sharing/api/v1/shares", shares::store);
+            route.get("/apps/files_sharing/api/v1/shares/{id}", shares::show);
+            route.put("/apps/files_sharing/api/v1/shares/{id}", shares::update);
+            route.delete("/apps/files_sharing/api/v1/shares/{id}", shares::destroy);
             route.get("/search/providers", unified_search::providers);
             route.get("/search/providers/{provider}/search", unified_search::show);
             route.get("/apps/groupfolders/folders", groupfolders::index);

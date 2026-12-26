@@ -59,7 +59,6 @@ pub mod iam;
 mod installing;
 pub mod login_flows;
 pub mod news_stream;
-pub mod nextcloud;
 pub mod notice_reads;
 pub mod notifications;
 pub mod passkey_logins;
