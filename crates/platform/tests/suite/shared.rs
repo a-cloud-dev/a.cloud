@@ -85,6 +85,18 @@ fn share_of(listed: &str, user: &str) -> String {
 }
 
 #[tokio::test(flavor = "multi_thread")]
+async fn who_a_rule_keeps_from_sharing_is_no_manager_left() {
+    let team = Team::new().await;
+    let (ada_share, _) = team.managed_by_both("s1").await;
+    team.deny(&["share"], team.env.bob, None).await;
+
+    let lines = team.run(team.env.ada, &[&["revoke", &ada_share]]).await;
+
+    assert!(lines[0].starts_with("err:conflict:"), "{lines:?}");
+    assert!(team.holds(team.env.ada, "s1", "share").await);
+}
+
+#[tokio::test(flavor = "multi_thread")]
 async fn a_removed_creator_loses_access_at_the_next_call() {
     let team = Team::new().await;
     let (ada_share, _) = team.managed_by_both("s1").await;
