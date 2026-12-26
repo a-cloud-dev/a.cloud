@@ -9,11 +9,11 @@ use async_trait::async_trait;
 use crate::{
     access,
     blobs::Blobs,
+    capability::{Routed, Routes, Turn},
     convert::{malformed, optional, string, subject},
     directory, fault, files,
     http::{Exchange, Gateway},
-    live, notifications, outgoing, reading, search, secrets, servers, sql, unavailable, webhooks,
-    work,
+    live, notifications, outgoing, reading, search, servers, sql, unavailable, webhooks, work,
 };
 
 const FILES_LOOKED_AT_AGAIN_AFTER: Duration = Duration::from_secs(3);
@@ -32,6 +32,7 @@ pub(crate) struct Session {
     ready: Result<Ready, Fault>,
     blobs: Blobs,
     gateway: Arc<Gateway>,
+    routes: Routes,
     requests: u32,
 }
 
@@ -41,7 +42,7 @@ impl Session {
         host: &Stores,
         invocation: Result<Invocation, Fault>,
         (files, read_only, zone, chain): (Vec<String>, bool, &str, &[PluginId]),
-        gateway: Arc<Gateway>,
+        (gateway, routes): (Arc<Gateway>, Routes),
     ) -> Self {
         let mode = if read_only {
             Mode::ReadOnly
@@ -65,6 +66,7 @@ impl Session {
             ready,
             blobs: Blobs::given(files),
             gateway,
+            routes,
             requests: 0,
         }
     }
@@ -110,6 +112,20 @@ async fn content(
     call.run(function, args).await
 }
 
+async fn run(
+    routed: &dyn Routed,
+    capabilities: &Capabilities,
+    ready: &mut Ready,
+    (function, args): (&str, &[Val]),
+) -> Result<Option<Val>, Fault> {
+    let mut turn = Turn {
+        host: capabilities,
+        call: &ready.invocation,
+        transaction: &mut ready.transaction,
+    };
+    routed.run(&mut turn, ready.read_only, function, args).await
+}
+
 async fn admit(
     capabilities: &Capabilities,
     invocation: &Invocation,
@@ -137,6 +153,9 @@ impl PlatformSession for Session {
         let (capabilities, invocation) = (&self.capabilities, &ready.invocation);
         let PlatformRequest { function, args, .. } = request;
         let interface = name_of(request.interface);
+        if let Some(routed) = self.routes.iter().find(|one| one.about().name == interface) {
+            return run(routed.as_ref(), capabilities, ready, (function, args)).await;
+        }
         let seen = &mut ready.files_seen_open;
         let place = (ready.read_only, ready.zone.as_str(), seen);
         admit(capabilities, invocation, place, (interface, function, args)).await?;
@@ -171,10 +190,6 @@ impl PlatformSession for Session {
                 };
                 content(name, &mut ready.transaction, held, (function, args)).await
             }
-            "secrets" if secrets::signs(function) => {
-                secrets::sign(capabilities, invocation, (function, args)).await
-            }
-            "secrets" => secrets::call(&mut ready.transaction, function, args).await,
             "identity" if function == "caller" => {
                 Ok(Some(optional(ready.caller.clone().map(string))))
             }
