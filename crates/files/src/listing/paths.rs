@@ -16,6 +16,7 @@ struct Step {
     node_id: i64,
     id: i64,
     name: String,
+    is_dir: bool,
     is_top: bool,
     is_team: bool,
     home: Option<i64>,
@@ -71,6 +72,7 @@ fn downward(trail: &[Step]) -> Vec<Crumb> {
         .map(|step| Crumb {
             id: step.id,
             name: step.name.clone(),
+            is_dir: step.is_dir,
             is_team: step.is_team,
         })
         .collect()
@@ -93,6 +95,7 @@ fn from_home(trail: &[Step], names: &HashMap<i64, String>) -> Option<(i64, Vec<C
             Crumb {
                 id: top.home?,
                 name: String::new(),
+                is_dir: true,
                 is_team: false,
             },
         );
