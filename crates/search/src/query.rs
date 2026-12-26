@@ -33,14 +33,13 @@ pub struct Among<'a> {
 }
 
 impl Among<'static> {
-    pub const EVERYTHING: Self = Self::of(&Kind::ALL);
+    pub const EVERYTHING: Self = Self {
+        kinds: &Kind::ALL,
+        closed: &[],
+    };
 }
 
-impl<'a> Among<'a> {
-    pub const fn of(kinds: &'a [Kind]) -> Self {
-        Self { kinds, closed: &[] }
-    }
-
+impl Among<'_> {
     pub(crate) fn is_open(&self, kind: Kind, path: &str) -> bool {
         let is_below = |(of, closed): &(Kind, String)| *of == kind && path.starts_with(closed);
         !self.closed.iter().any(is_below)

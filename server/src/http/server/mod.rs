@@ -34,13 +34,7 @@ use crate::services::agent_tools;
 pub fn router(app: &Application, cloud: &Cloud) -> Router {
     let app_url = app.config().app.url.clone();
     let cluster = app.config().section::<ClusterConfig>();
-    let files = FileZone {
-        cloud: cloud.clone(),
-        fixed_zone: cluster.effective_zone(),
-        zone_header: cluster
-            .trust_zone_header
-            .then(|| cluster.zone_header.clone()),
-    };
+    let files = FileZone::of(app, cloud);
     let edge = Edge {
         proxies: TrustedProxies(app.config().section::<CloudConfig>().trusted_networks()),
         zone_header: cluster.zone_header.clone(),
@@ -68,8 +62,10 @@ pub fn router(app: &Application, cloud: &Cloud) -> Router {
 }
 
 fn agent_routes(app: &Application, cloud: &Cloud, url: &str) -> Router {
-    let tools = agent_tools::installed(app, cloud);
+    let tools = agent_tools::installed(app);
+    let zone = FileZone::of(app, cloud);
     acloud_mcp::router(cloud.clone(), url, Some(tools))
+        .layer(from_fn_with_state(zone, file_zone::tell_the_zone))
         .layer(from_fn_with_state(cloud.clone(), wrong_keys::count_them))
 }
 

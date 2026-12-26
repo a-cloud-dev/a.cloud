@@ -2291,6 +2291,8 @@ status = "done"
 endpoints = []
 tests = [
   "server/tests/component_http/tools_reach.rs::a_reading_tool_cannot_have_another_app_write",
+  "server/tests/component_http/tools_reach.rs::the_search_of_an_agent_gives_nothing_that_is_closed_where_it_calls_from",
+  "crates/mcp/tests/boundaries.rs::who_comes_from_an_unknown_place_is_treated_as_outside",
   "server/tests/component_http/tools_reach.rs::a_person_who_lost_the_app_neither_sees_nor_calls_its_tools",
   "server/tests/component_http/tools.rs::a_token_offers_no_app_until_it_is_chosen_and_changes_only_when_allowed",
   "server/tests/component_http/tools.rs::a_chosen_app_is_used_with_checked_input_and_marked_answers",

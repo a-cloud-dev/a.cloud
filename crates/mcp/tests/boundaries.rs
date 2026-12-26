@@ -1,6 +1,6 @@
 mod support;
 
-use acloud_core::access::FilesClosed;
+use acloud_core::access::{ExposurePolicy, FilesClosed, OutsideUi, TargetKind};
 use acloud_core::agents::{READ, WRITE};
 use acloud_core::testing::settings;
 use serde_json::json;
@@ -265,4 +265,28 @@ async fn a_network_that_may_not_reach_files_gets_no_file_tools(pool: PgPool) {
     let refused = call(&client, "search_files", json!({"query": "a"})).await;
     assert_eq!(refused.is_error, Some(true));
     assert!(text(&refused).contains("restricted"));
+}
+
+#[sqlx::test(migrations = "../core/migrations")]
+async fn who_comes_from_an_unknown_place_is_treated_as_outside(pool: PgPool) {
+    let fixture = start(pool).await;
+    let (cloud, user) = (&fixture.cloud, fixture.user);
+    let root = cloud.files().root(user).await.unwrap().node.id;
+    let client = connect(&fixture, &token(&fixture, READ, &[root]).await).await;
+    let people = json!({"query": "Ann", "kind": "person"});
+    let open = call(&client, "search_suite", people.clone()).await;
+    assert!(text(&open).starts_with("1 suite"), "{}", text(&open));
+
+    let closed = ExposurePolicy {
+        target_kind: TargetKind::App,
+        target_id: "people".to_owned(),
+        min_zone_id: "admin".to_owned(),
+        outside_ui: OutsideUi::Hide,
+        mask_metadata: true,
+        allow_cross_zone_write_only: false,
+    };
+    cloud.access.save_policies(&[closed]).await.unwrap();
+
+    let shut = call(&client, "search_suite", people).await;
+    assert!(text(&shut).starts_with("0 suite"), "{}", text(&shut));
 }

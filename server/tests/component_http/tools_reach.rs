@@ -1,4 +1,5 @@
 use acloud_core::Cloud;
+use acloud_core::access::{ExposurePolicy, OutsideUi, TargetKind};
 use acloud_core::agents::{READ, WRITE};
 use laravel::testing::prelude::*;
 
@@ -138,4 +139,46 @@ async fn a_person_who_lost_the_app_neither_sees_nor_calls_its_tools() {
     let (ok, text) = call(&writer, "tools_list", json!({})).await;
     assert!(ok && text.contains("titles:before"), "{text}");
     assert!(!text.contains("after"), "{text}");
+}
+
+fn kept_for_admins(app: &str) -> ExposurePolicy {
+    ExposurePolicy {
+        target_kind: TargetKind::App,
+        target_id: app.to_owned(),
+        min_zone_id: "admin".to_owned(),
+        outside_ui: OutsideUi::Hide,
+        mask_metadata: true,
+        allow_cross_zone_write_only: false,
+    }
+}
+
+async fn finds(served: &Served, zone: &'static str, kind: &str, word: &str) -> bool {
+    let client = served.client_in(Some(zone), "tools", READ, None).await;
+    let cloud = served.world.app.resolve::<Cloud>().await;
+    while cloud.search.index_now().await.expect("indexed").done > 0 {}
+    let asked = json!({"query": word, "kind": kind});
+    let (ok, text) = call(&client, "search_suite", asked).await;
+    assert!(ok, "{text}");
+    !text.starts_with("0 suite")
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn the_search_of_an_agent_gives_nothing_that_is_closed_where_it_calls_from() {
+    let served = served().await;
+    let cloud = served.world.app.resolve::<Cloud>().await;
+    let name = served.world.member.user.username.clone();
+    let asked = [
+        ("people", "person", name.as_str()),
+        ("files", "file", "folder"),
+    ];
+    for (_, kind, word) in asked {
+        assert!(finds(&served, "public", kind, word).await, "{kind}");
+    }
+
+    for (app, kind, word) in asked {
+        let closed = [kept_for_admins(app)];
+        cloud.access.save_policies(&closed).await.expect("policy");
+        assert!(!finds(&served, "public", kind, word).await, "{kind}");
+        assert!(finds(&served, "admin", kind, word).await, "{kind}");
+    }
 }
