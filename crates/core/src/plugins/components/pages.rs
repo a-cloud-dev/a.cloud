@@ -8,12 +8,20 @@ use crate::error::Result;
 use super::super::artwork::INSTALLED_ARTWORK;
 use super::assets::{AssetVariant, LiveAsset, StoredAsset, store_assets};
 use super::earlier::oldest;
+use super::resolve::ArtifactRef;
 
 const SURFACE: &str = include_str!("../../../sql/plugins/component_surface.sql");
 const ASSET: &str = include_str!("../../../sql/plugins/component_asset.sql");
 const EARLIER_SURFACE: &str = include_str!("../../../sql/plugins/earlier_surface.sql");
 const EARLIER_ASSET: &str = include_str!("../../../sql/plugins/earlier_asset.sql");
 const EARLIER_BUNDLE: &str = include_str!("../../../sql/plugins/earlier_bundle.sql");
+
+#[derive(Clone, Copy, Debug)]
+pub struct Edition<'a> {
+    pub scope: &'a str,
+    pub plugin: &'a str,
+    pub assets_digest: &'a str,
+}
 
 #[derive(Clone, Debug, PartialEq)]
 pub struct ComponentPage {
@@ -135,101 +143,84 @@ pub async fn page(
 
 pub async fn bundle(
     c: &mut PgConnection,
-    plugin: &str,
-    digest: &str,
+    running: (&str, &ArtifactRef),
     bundle_digest: &str,
 ) -> Result<Option<Vec<u8>>> {
-    Ok(sqlx::query_scalar(
+    let (scope, artifact) = running;
+    let current = sqlx::query_scalar(
         "SELECT bundle FROM plugin_component_pages
          WHERE plugin_id = $1 AND digest = $2 AND bundle_digest = $3",
     )
-    .bind(plugin)
-    .bind(digest)
+    .bind(&artifact.plugin)
+    .bind(&artifact.digest)
     .bind(bundle_digest)
-    .fetch_optional(c)
-    .await?)
+    .fetch_optional(&mut *c)
+    .await?;
+    if current.is_some() {
+        return Ok(current);
+    }
+    Ok(sqlx::query_scalar(EARLIER_BUNDLE)
+        .bind(scope)
+        .bind(&artifact.plugin)
+        .bind(bundle_digest)
+        .bind(oldest())
+        .fetch_optional(c)
+        .await?)
 }
 
 pub async fn surface(
     c: &mut PgConnection,
-    scope: &str,
-    plugin: &str,
-    assets_digest: &str,
+    edition: Edition<'_>,
     surface: &str,
 ) -> Result<Option<String>> {
-    Ok(sqlx::query_scalar(SURFACE)
-        .bind(scope)
-        .bind(plugin)
-        .bind(assets_digest)
+    let live = sqlx::query_scalar(SURFACE)
+        .bind(edition.scope)
+        .bind(edition.plugin)
+        .bind(edition.assets_digest)
         .bind(surface)
+        .fetch_optional(&mut *c)
+        .await?;
+    if live.is_some() {
+        return Ok(live);
+    }
+    Ok(sqlx::query_scalar(EARLIER_SURFACE)
+        .bind(edition.scope)
+        .bind(edition.plugin)
+        .bind(edition.assets_digest)
+        .bind(surface)
+        .bind(oldest())
         .fetch_optional(c)
         .await?)
 }
 
-pub async fn asset(
+pub async fn live_asset(
     c: &mut PgConnection,
-    scope: &str,
-    plugin: &str,
-    assets_digest: &str,
+    edition: Edition<'_>,
     variant: AssetVariant,
     path: &str,
 ) -> Result<Option<LiveAsset>> {
     Ok(sqlx::query_as(ASSET)
-        .bind(scope)
-        .bind(plugin)
-        .bind(assets_digest)
+        .bind(edition.scope)
+        .bind(edition.plugin)
+        .bind(edition.assets_digest)
         .bind(variant.name())
         .bind(path)
-        .fetch_optional(c)
-        .await?)
-}
-
-pub async fn earlier_surface(
-    c: &mut PgConnection,
-    scope: &str,
-    plugin: &str,
-    assets_digest: &str,
-    surface: &str,
-) -> Result<Option<String>> {
-    Ok(sqlx::query_scalar(EARLIER_SURFACE)
-        .bind(scope)
-        .bind(plugin)
-        .bind(assets_digest)
-        .bind(surface)
-        .bind(oldest())
         .fetch_optional(c)
         .await?)
 }
 
 pub async fn earlier_asset(
     c: &mut PgConnection,
-    scope: &str,
-    plugin: &str,
-    assets_digest: &str,
+    edition: Edition<'_>,
     variant: AssetVariant,
     path: &str,
 ) -> Result<Option<LiveAsset>> {
     Ok(sqlx::query_as(EARLIER_ASSET)
-        .bind(scope)
-        .bind(plugin)
-        .bind(assets_digest)
+        .bind(edition.scope)
+        .bind(edition.plugin)
+        .bind(edition.assets_digest)
         .bind(variant.name())
         .bind(path)
-        .bind(oldest())
-        .fetch_optional(c)
-        .await?)
-}
-
-pub async fn earlier_bundle(
-    c: &mut PgConnection,
-    scope: &str,
-    plugin: &str,
-    bundle_digest: &str,
-) -> Result<Option<Vec<u8>>> {
-    Ok(sqlx::query_scalar(EARLIER_BUNDLE)
-        .bind(scope)
-        .bind(plugin)
-        .bind(bundle_digest)
         .bind(oldest())
         .fetch_optional(c)
         .await?)

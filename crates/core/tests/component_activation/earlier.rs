@@ -36,10 +36,10 @@ async fn updated(world: &World, versions: &[&'static str]) -> TestResult<Vec<Art
 }
 
 async fn is_reachable(world: &World, edition: &ArtifactRef) -> TestResult<bool> {
-    let found = plugins::pages::earlier_bundle(
+    let other = ArtifactRef::new(APP, "of-no-release");
+    let found = plugins::pages::bundle(
         &mut *world.cloud.connection().await?,
-        SCOPE,
-        APP,
+        (SCOPE, &other),
         &edition.digest,
     )
     .await?;
