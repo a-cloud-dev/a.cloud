@@ -19,6 +19,7 @@ mod session;
 mod sql;
 #[cfg(feature = "testing")]
 pub mod testing;
+mod transactions;
 mod webhooks;
 
 use std::sync::Arc;
@@ -42,10 +43,13 @@ pub use search::entry_page;
 pub const WIT: [(&str, &str); 21] = [
     ("types", include_str!("../wit/types.wit")),
     ("webhooks", include_str!("../wit/webhooks.wit")),
-    ("transactions", include_str!("../wit/transactions.wit")),
+    (
+        "transactions",
+        <transactions::Transactions as capability::Capability>::ABOUT.wit,
+    ),
     ("identity", include_str!("../wit/identity.wit")),
     ("authorization", include_str!("../wit/authorization.wit")),
-    ("sql", include_str!("../wit/sql.wit")),
+    ("sql", <sql::Sql as capability::Capability>::ABOUT.wit),
     ("config", include_str!("../wit/config.wit")),
     ("log", include_str!("../wit/log.wit")),
     ("peers", include_str!("../wit/peers.wit")),
@@ -124,6 +128,8 @@ impl Platform {
                 Box::new(jobs::Jobs),
                 Box::new(notifications::Notifications),
                 Box::new(search::Search),
+                Box::new(sql::Sql),
+                Box::new(transactions::Transactions),
                 Box::new(http::Gateway::new(outbound)?),
             ]),
         }))

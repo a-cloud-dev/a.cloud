@@ -1,9 +1,9 @@
-use acloud_core::capabilities::PlatformTransaction;
 use acloud_runtime::{Fault, Val};
 use acloud_store::{ColumnType, Rows, Value};
+use async_trait::async_trait;
 
+use crate::capability::{About, Answer, Capability, Turn, Wire, calls};
 use crate::convert::{case, list, malformed, record, string, text};
-use crate::fault;
 
 const TYPES: [(&str, ColumnType); 11] = [
     ("boolean", ColumnType::Boolean),
@@ -110,51 +110,43 @@ fn rows(found: Rows) -> Val {
     ])
 }
 
-async fn run(
-    session: &mut PlatformTransaction,
-    statement: &Val,
-    parameters: &Val,
-) -> Result<Rows, Fault> {
-    let parameters = list(parameters)?
-        .iter()
-        .map(parameter)
-        .collect::<Result<Vec<_>, _>>()?;
-    session
-        .query(text(statement)?, &parameters)
-        .await
-        .map_err(fault)
-}
-
-pub(crate) async fn call(
-    session: &mut PlatformTransaction,
-    function: &str,
-    args: &[Val],
-) -> Result<Option<Val>, Fault> {
-    match (function, args) {
-        ("query", [statement, parameters]) => {
-            Ok(Some(rows(run(session, statement, parameters).await?)))
-        }
-        ("execute", [statement, parameters]) => {
-            let found = run(session, statement, parameters).await?;
-            Ok(Some(Val::U64(found.affected)))
-        }
-        _ => Err(malformed()),
+impl Wire for Vec<Value> {
+    fn read(value: &Val) -> Result<Self, Fault> {
+        list(value)?.iter().map(parameter).collect()
     }
 }
 
-pub(crate) async fn transaction(
-    session: &mut PlatformTransaction,
-    function: &str,
-    args: &[Val],
-) -> Result<Option<Val>, Fault> {
-    let outcome = match (function, args) {
-        ("begin", []) => session.begin().await,
-        ("commit", []) => session.commit().await,
-        ("rollback", []) => session.rollback().await,
-        ("savepoint", []) => session.savepoint().await,
-        ("release-savepoint", []) => session.release_savepoint().await,
-        ("rollback-to-savepoint", []) => session.rollback_to_savepoint().await,
-        _ => return Err(malformed()),
+calls! { pub(crate) enum SqlCall {
+    reading "query" => Query { statement: String, parameters: Vec<Value> },
+    "execute" => Execute { statement: String, parameters: Vec<Value> },
+} }
+
+pub(crate) struct Sql;
+
+#[async_trait]
+impl Capability for Sql {
+    const ABOUT: About = About {
+        name: "sql",
+        wit: include_str!("../../wit/sql.wit"),
     };
-    outcome.map(|()| None).map_err(fault)
+    type Call = SqlCall;
+
+    async fn call(&self, turn: &mut Turn<'_>, call: SqlCall) -> Answer {
+        match call {
+            SqlCall::Query {
+                statement,
+                parameters,
+            } => {
+                let found = turn.transaction.query(&statement, &parameters).await?;
+                Ok(Some(rows(found)))
+            }
+            SqlCall::Execute {
+                statement,
+                parameters,
+            } => {
+                let found = turn.transaction.query(&statement, &parameters).await?;
+                Ok(Some(Val::U64(found.affected)))
+            }
+        }
+    }
 }

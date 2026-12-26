@@ -10,7 +10,7 @@ use crate::{
     blobs::Blobs,
     capability::{Routed, Routes, Turn},
     convert::{malformed, optional, string, subject},
-    directory, fault, files, live, outgoing, reading, servers, sql, unavailable, webhooks,
+    directory, fault, files, live, outgoing, reading, servers, unavailable, webhooks,
 };
 
 const FILES_LOOKED_AT_AGAIN_AFTER: Duration = Duration::from_secs(3);
@@ -170,8 +170,6 @@ impl PlatformSession for Session {
                 access::authorization(capabilities, invocation, function, args).await
             }
             "log" => access::log(invocation, function, args),
-            "sql" => sql::call(&mut ready.transaction, function, args).await,
-            "transactions" => sql::transaction(&mut ready.transaction, function, args).await,
             name @ ("files" | "live") => {
                 let held = live::Call {
                     capabilities,

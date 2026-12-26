@@ -23,18 +23,6 @@ const READING: &[(&str, &[&str])] = &[
     ("mail-submission", &["identities", "submissions"]),
     ("peers", &["is-installed"]),
     ("servers", &["list"]),
-    ("sql", &["query"]),
-    (
-        "transactions",
-        &[
-            "begin",
-            "commit",
-            "rollback",
-            "savepoint",
-            "release-savepoint",
-            "rollback-to-savepoint",
-        ],
-    ),
 ];
 
 pub(crate) fn allows(interface: &str, function: &str) -> bool {
