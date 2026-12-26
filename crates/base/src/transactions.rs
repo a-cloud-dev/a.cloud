@@ -1,16 +1,16 @@
 use sqlx::{PgPool, PgTransaction};
 
-use crate::error::Result;
+use crate::Result;
 
-pub(crate) async fn begin(db: &PgPool) -> Result<PgTransaction<'static>> {
+pub async fn begin(db: &PgPool) -> Result<PgTransaction<'static>> {
     open(db, "BEGIN").await
 }
 
-pub(crate) async fn begin_snapshot(db: &PgPool) -> Result<PgTransaction<'static>> {
+pub async fn begin_snapshot(db: &PgPool) -> Result<PgTransaction<'static>> {
     open(db, "BEGIN ISOLATION LEVEL REPEATABLE READ READ ONLY").await
 }
 
-pub(crate) async fn begin_brief(db: &PgPool) -> Result<PgTransaction<'static>> {
+pub async fn begin_brief(db: &PgPool) -> Result<PgTransaction<'static>> {
     open(
         db,
         "BEGIN; SET LOCAL statement_timeout = '3s';
@@ -19,7 +19,7 @@ pub(crate) async fn begin_brief(db: &PgPool) -> Result<PgTransaction<'static>> {
     .await
 }
 
-pub(crate) async fn begin_brief_snapshot(db: &PgPool) -> Result<PgTransaction<'static>> {
+pub async fn begin_brief_snapshot(db: &PgPool) -> Result<PgTransaction<'static>> {
     open(
         db,
         "BEGIN ISOLATION LEVEL REPEATABLE READ READ ONLY; SET LOCAL statement_timeout = '3s';

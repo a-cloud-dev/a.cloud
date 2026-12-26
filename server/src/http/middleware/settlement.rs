@@ -1,5 +1,5 @@
+use acloud_base::rights::noting_rights;
 use acloud_core::Cloud;
-use acloud_core::plugins::noting_rights;
 use laravel::http::{Next, Request, Response, middleware};
 
 #[middleware]

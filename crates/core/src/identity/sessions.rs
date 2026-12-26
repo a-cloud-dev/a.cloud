@@ -1,9 +1,9 @@
 use sqlx::{PgConnection, PgPool};
 
 use super::steps::Step;
-use crate::plugins::commit_rights;
 use crate::secret::{random_token, unix_now};
 use crate::{Error, Result};
+use acloud_base::rights::commit_rights;
 
 const TOKEN_LENGTH: usize = 48;
 const TOUCH_EVERY: i64 = 60;

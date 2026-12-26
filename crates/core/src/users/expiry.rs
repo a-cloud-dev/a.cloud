@@ -4,9 +4,9 @@ use sqlx::PgConnection;
 
 use super::{Users, lock_admin_set, require_an_admin};
 use crate::identity::{NewAuditEvent, Outcome, record_audit_in};
-use crate::plugins::commit_rights;
 use crate::secret::unix_now;
 use crate::{Error, Result};
+use acloud_base::rights::commit_rights;
 
 const SECONDS_PER_DAY: i64 = 86_400;
 

@@ -6,7 +6,7 @@ use super::settings::require_operator;
 use super::sql::lock_plugin;
 use super::{ApprovedServer, Capabilities, CapabilityError, CapabilityResult};
 use crate::plugins::Plugins;
-use crate::plugins::commit_rights;
+use acloud_base::rights::commit_rights;
 
 const DECLARED: &str = "WITH live AS (SELECT m.digest FROM plugin_component_scopes s
         JOIN plugin_component_live_members m

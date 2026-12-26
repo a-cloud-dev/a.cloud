@@ -16,8 +16,8 @@ use std::sync::atomic::{AtomicU64, Ordering};
 use sqlx::{PgConnection, PgExecutor, PgPool};
 
 use crate::identity::Audit;
-use crate::plugins::{Kept, Proof};
 use crate::{Error, Result};
+use acloud_base::rights::{Kept, Proof};
 
 pub use choices::Choices;
 use evaluate::Subject;

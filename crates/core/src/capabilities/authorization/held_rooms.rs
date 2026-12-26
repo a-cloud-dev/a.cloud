@@ -6,7 +6,7 @@ use crate::access::{Origin, files_decision};
 use crate::capabilities::{Capabilities, CapabilityResult};
 use crate::identity::{SessionKey, sessions_standing};
 use crate::plugins::{Entries, page_versions};
-use crate::transactions::begin_snapshot;
+use acloud_base::transactions::begin_snapshot;
 
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct HeldRoom {

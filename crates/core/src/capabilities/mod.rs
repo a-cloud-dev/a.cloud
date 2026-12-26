@@ -76,7 +76,7 @@ pub use work::{Claim, Delivery, NewJob, Work, WorkRest};
 
 use sqlx::PgPool;
 
-use crate::plugins::Proof;
+use acloud_base::rights::Proof;
 
 #[derive(Debug, Clone, PartialEq, Eq, thiserror::Error)]
 pub enum CapabilityError {

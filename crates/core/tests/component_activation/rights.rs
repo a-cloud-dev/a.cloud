@@ -1,8 +1,9 @@
 use std::time::{Duration, Instant};
 
+use acloud_base::rights::Settlement;
 use acloud_core::{
     Cloud,
-    plugins::{Actor, Rights, Settlement, Verdict, Who},
+    plugins::{Actor, Rights, Verdict, Who},
     users::NewUser,
 };
 use sqlx::{PgPool, postgres::PgPoolOptions};

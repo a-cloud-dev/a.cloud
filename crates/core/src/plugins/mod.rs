@@ -3,6 +3,7 @@ mod components;
 mod model;
 mod rights;
 mod store;
+use acloud_base::rights::{Kept, Proof};
 pub use artwork::{INSTALLED_ARTWORK, release_day};
 use sqlx::PgPool;
 
@@ -22,11 +23,8 @@ pub use components::{
     platform_event_sentence, port_capability, resolve_components,
 };
 pub use model::{InstalledPlugin, PluginArtwork, PluginRegistry, is_registry_key};
-pub use rights::{
-    Actor, PROVIDER_OFF, Proof, Raise, Rights, Settlement, Standing, Verdict, WITHDRAWN_WITHIN,
-    Who, noting_rights,
-};
-pub(crate) use rights::{Entries, Kept, commit_rights, commit_rights_of};
+pub(crate) use rights::Entries;
+pub use rights::{Actor, PROVIDER_OFF, Rights, Verdict, Who};
 
 #[derive(Clone)]
 pub struct Plugins {

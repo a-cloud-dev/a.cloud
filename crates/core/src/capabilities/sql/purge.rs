@@ -6,8 +6,8 @@ use super::SqlHost;
 use super::names::StoreName;
 use super::roles::{Store, find_store, lock_plugin, run};
 use crate::capabilities::{CapabilityError, CapabilityResult};
-use crate::plugins::commit_rights;
 use crate::secret::unix_now;
+use acloud_base::rights::commit_rights;
 
 const RECORD: &str = include_str!("../../../sql/plugins/record_component_audit.sql");
 

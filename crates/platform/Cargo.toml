@@ -10,6 +10,7 @@ publish.workspace = true
 testing = []
 
 [dependencies]
+acloud-base.workspace = true
 acloud-core.workspace = true
 acloud-runtime = { path = "../runtime" }
 async-trait = "0.1"
@@ -26,7 +27,6 @@ url = "2"
 
 [dev-dependencies]
 acloud-files.workspace = true
-acloud-base.workspace = true
 acloud-platform = { path = ".", features = ["testing"] }
 acloud-core = { workspace = true, features = ["testing"] }
 base64.workspace = true

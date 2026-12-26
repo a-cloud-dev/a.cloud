@@ -1,6 +1,6 @@
 use crate::capabilities::lock_plugin;
 use crate::capabilities::sql::Migration;
-use crate::plugins::commit_rights;
+use acloud_base::rights::commit_rights;
 
 use serde_json::{Value, json};
 use sqlx::PgConnection;

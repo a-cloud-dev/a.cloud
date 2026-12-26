@@ -24,7 +24,6 @@ mod old_app_data;
 pub mod outgoing;
 mod passwords;
 pub mod plugins;
-mod pools;
 pub mod profile;
 pub mod search;
 pub mod security_overview;
@@ -36,7 +35,6 @@ pub mod teams;
 pub mod testing;
 pub mod throttle;
 pub mod tokens;
-mod transactions;
 pub mod transfers;
 pub mod users;
 
@@ -198,7 +196,7 @@ impl Cloud {
         let blobs = Blobs::open(base.clone(), data, remote_blobs)?;
         let notices = EventBus::postgres(db.clone());
         let events = EventBus::from_url(&notices, event_bus_url)?;
-        let proof = plugins::Proof::default();
+        let proof = acloud_base::rights::Proof::default();
         let audit = Audit::new(db.clone());
         let iam = Iam::new(db.clone(), audit, proof.clone());
         let files = Files::new(db.clone(), blobs.clone(), iam.clone());
@@ -225,7 +223,7 @@ impl Cloud {
 }
 
 fn pool(max_connections: u32) -> PgPoolOptions {
-    pools::options()
+    acloud_base::pools::options()
         .max_connections(max_connections)
         .acquire_timeout(ACQUIRE_TIMEOUT)
         .idle_timeout(IDLE)
@@ -248,7 +246,7 @@ struct CoreBase {
     users: Users,
     identity: Identity,
     notifications: notifications::Notifications,
-    proof: plugins::Proof,
+    proof: acloud_base::rights::Proof,
 }
 
 fn build_cloud(base: CoreBase, data: &Path) -> Result<Cloud> {

@@ -68,8 +68,6 @@ plugins = [
     "plugin_registries",
     "plugin_resource_shares",
     "plugin_resources",
-    "plugin_rights_nodes",
-    "plugin_rights_revision",
     "plugin_search_entries",
     "plugin_secrets",
     "plugin_servers",

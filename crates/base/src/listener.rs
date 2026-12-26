@@ -1,16 +1,19 @@
+use std::time::Duration;
+
 use sqlx::PgPool;
 use sqlx::postgres::{PgListener, PgNotification};
 
-use super::CONNECT_TIMEOUT;
-use crate::error::Result;
+use crate::Result;
 
-pub(crate) struct NodeListener {
+const CONNECT_TIMEOUT: Duration = Duration::from_secs(5);
+
+pub struct NodeListener {
     queries: PgPool,
     inner: PgListener,
 }
 
 impl NodeListener {
-    pub(crate) async fn connect(queries: &PgPool, channels: &[&str]) -> Result<Self> {
+    pub async fn connect(queries: &PgPool, channels: &[&str]) -> Result<Self> {
         let own = crate::pools::options()
             .max_connections(1)
             .acquire_timeout(CONNECT_TIMEOUT)
@@ -29,18 +32,15 @@ impl NodeListener {
         Ok(listener)
     }
 
-    pub(crate) async fn listen(&mut self, channel: &str) -> Result<()> {
+    pub async fn listen(&mut self, channel: &str) -> Result<()> {
         Ok(self.inner.listen(channel).await?)
     }
 
-    pub(crate) async fn listen_all(
-        &mut self,
-        channels: impl IntoIterator<Item = &str>,
-    ) -> Result<()> {
+    pub async fn listen_all(&mut self, channels: impl IntoIterator<Item = &str>) -> Result<()> {
         Ok(self.inner.listen_all(channels).await?)
     }
 
-    pub(crate) async fn try_recv(&mut self) -> Result<Option<PgNotification>> {
+    pub async fn try_recv(&mut self) -> Result<Option<PgNotification>> {
         tokio::select! {
             _ = self.queries.close_event() => Err(sqlx::Error::PoolClosed.into()),
             heard = self.inner.try_recv() => Ok(heard?),
@@ -50,11 +50,9 @@ impl NodeListener {
 
 #[cfg(test)]
 mod tests {
-    use std::time::Duration;
-
     use super::*;
 
-    #[sqlx::test]
+    #[sqlx::test(migrations = false)]
     async fn closing_the_pool_ends_a_listener(db: PgPool) {
         let mut listener = NodeListener::connect(&db, &["news"]).await.unwrap();
 

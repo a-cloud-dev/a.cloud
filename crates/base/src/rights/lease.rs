@@ -1,16 +1,17 @@
 use std::sync::Arc;
 
 use arc_swap::ArcSwapOption;
-use sqlx::PgPool;
+use async_trait::async_trait;
+use sqlx::{PgConnection, PgPool};
 use tokio::sync::oneshot;
 
-use crate::error::Result;
-use crate::events::NodeListener;
+use crate::Result;
+use crate::listener::NodeListener;
+use crate::secret::random_token;
 use crate::transactions::{begin_brief, begin_brief_snapshot};
 
 use super::proof::{Proof, Proven, WITHDRAWN_WITHIN};
-use super::snapshot::{Accounts, Snapshot};
-use super::{CHANNEL_RIGHTS, HEARTBEAT, LEAVE};
+use super::{CHANNEL_RIGHTS, HEARTBEAT, LEAVE, NODE_ID_BYTES};
 
 const ANNOUNCE: &str = "WITH current AS (
         SELECT revision FROM plugin_rights_revision FOR SHARE
@@ -20,9 +21,51 @@ const ANNOUNCE: &str = "WITH current AS (
     )
     SELECT current.revision FROM current, announced";
 
-pub(super) struct Held {
-    pub(super) snapshot: Arc<Snapshot>,
-    pub(super) proven: Proven,
+#[async_trait]
+pub trait Load: Send + Sync + 'static {
+    type Snapshot: Send + Sync + 'static;
+
+    async fn load(&self, c: &mut PgConnection) -> Result<(i64, Self::Snapshot)>;
+}
+
+struct Held<S> {
+    revision: i64,
+    snapshot: Arc<S>,
+    proven: Proven,
+}
+
+pub struct Lease<S> {
+    held: Arc<ArcSwapOption<Held<S>>>,
+    _stop: oneshot::Sender<()>,
+}
+
+impl<S: Send + Sync + 'static> Lease<S> {
+    pub fn follow(db: PgPool, proof: Proof, loader: impl Load<Snapshot = S>) -> Self {
+        let held = Arc::new(ArcSwapOption::empty());
+        let (stop, stopped) = oneshot::channel();
+        let keeper = Keeper {
+            db,
+            node: random_token(NODE_ID_BYTES),
+            held: held.clone(),
+            proof,
+            loader,
+        };
+        tokio::spawn(keeper.run(stopped));
+        Self { held, _stop: stop }
+    }
+
+    pub fn revision(&self) -> Option<i64> {
+        let held = self.held.load();
+        held.as_ref()
+            .filter(|held| held.proven.is_current())
+            .map(|held| held.proven.revision)
+    }
+
+    pub fn answer<T>(&self, ask: impl FnOnce(&S) -> Option<T>) -> Option<T> {
+        let held = self.held.load();
+        let held = held.as_ref().filter(|held| held.proven.is_current())?;
+        ask(&held.snapshot).filter(|_| held.proven.is_current())
+    }
 }
 
 fn report(lost: Result<()>) {
@@ -32,21 +75,22 @@ fn report(lost: Result<()>) {
     }
 }
 
-pub(super) struct Keeper {
-    pub(super) db: PgPool,
-    pub(super) node: String,
-    pub(super) held: Arc<ArcSwapOption<Held>>,
-    pub(super) proof: Proof,
+struct Keeper<L: Load> {
+    db: PgPool,
+    node: String,
+    held: Arc<ArcSwapOption<Held<L::Snapshot>>>,
+    proof: Proof,
+    loader: L,
 }
 
-impl Keeper {
-    fn hold(&self, next: Option<Arc<Held>>) {
+impl<L: Load> Keeper<L> {
+    fn hold(&self, next: Option<Arc<Held<L::Snapshot>>>) {
         let proven = next.as_ref().map(|held| held.proven);
         self.held.store(next);
         self.proof.show(proven);
     }
 
-    pub(super) async fn run(self, stop: oneshot::Receiver<()>) {
+    async fn run(self, stop: oneshot::Receiver<()>) {
         tokio::select! {
             _ = stop => {}
             () = self.keep_following() => {}
@@ -104,15 +148,15 @@ impl Keeper {
 
     async fn renew(&self) -> Result<()> {
         let held = self.held.load_full();
-        let installed = held.as_ref().map(|held| held.snapshot.revision);
+        let installed = held.as_ref().map(|held| held.revision);
         let proven = Proven::asked_now();
         let current = self.announce(installed.unwrap_or(0)).await?;
-        let snapshot = match held {
-            Some(held) if held.snapshot.revision == current => held.snapshot.clone(),
-            _ => Arc::new(self.load().await?),
+        let (revision, snapshot) = match held {
+            Some(held) if held.revision == current => (current, held.snapshot.clone()),
+            _ => self.load().await?,
         };
-        let revision = snapshot.revision;
         let next = Some(Arc::new(Held {
+            revision,
             snapshot,
             proven: proven(revision),
         }));
@@ -123,7 +167,7 @@ impl Keeper {
         self.confirm(revision, next).await
     }
 
-    async fn confirm(&self, revision: i64, next: Option<Arc<Held>>) -> Result<()> {
+    async fn confirm(&self, revision: i64, next: Option<Arc<Held<L::Snapshot>>>) -> Result<()> {
         let mut tx = begin_brief(&self.db).await?;
         let confirmed = sqlx::query("UPDATE plugin_rights_nodes SET revision = $2 WHERE node = $1")
             .bind(&self.node)
@@ -149,11 +193,11 @@ impl Keeper {
         Ok(current)
     }
 
-    async fn load(&self) -> Result<Snapshot> {
+    async fn load(&self) -> Result<(i64, Arc<L::Snapshot>)> {
         let mut tx = begin_brief_snapshot(&self.db).await?;
-        let snapshot = Snapshot::read(&mut tx, Accounts::All).await?;
+        let (revision, snapshot) = self.loader.load(&mut tx).await?;
         tx.commit().await?;
-        Ok(snapshot)
+        Ok((revision, Arc::new(snapshot)))
     }
 
     async fn leave(&self) -> Result<()> {

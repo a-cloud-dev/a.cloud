@@ -2,9 +2,9 @@ use sqlx::PgConnection;
 
 use super::{TeamFolder, Teams};
 use crate::files::names::validate_name;
-use crate::plugins::commit_rights;
 use crate::secret::{random_token, unix_now};
 use crate::{Error, Result};
+use acloud_base::rights::commit_rights;
 
 const DIR_MIME: &str = "httpd/unix-directory";
 

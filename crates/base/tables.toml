@@ -1,2 +1,3 @@
 settings = ["settings"]
 notices = ["suite_notifications", "notification_preferences"]
+rights = ["plugin_rights_nodes", "plugin_rights_revision"]

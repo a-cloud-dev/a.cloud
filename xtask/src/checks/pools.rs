@@ -4,7 +4,7 @@ use crate::lex;
 use crate::repo::{Repo, is_vendored, line_of};
 use crate::report::{Findings, Violation};
 
-const BUILDER: &str = "crates/core/src/pools.rs";
+const BUILDER: &str = "crates/base/src/pools.rs";
 const MAKERS: &[(&str, &str)] = &[
     ("PgPoolOptions", "new"),
     ("PgPool", "connect"),
@@ -14,7 +14,7 @@ const MAKERS: &[(&str, &str)] = &[
 ];
 const PROBLEM: &str = "a pool built here hands out connections that may still be in a transaction";
 const FIX: &str =
-    "build the pool from crate::pools::options() in crates/core, which checks every connection.";
+    "build the pool from acloud_base::pools::options(), which checks every connection.";
 
 pub fn run(repo: &Repo) -> Result<Findings> {
     let mut findings = Findings::default();

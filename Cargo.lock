@@ -96,6 +96,7 @@ dependencies = [
 name = "acloud-base"
 version = "0.7.0"
 dependencies = [
+ "arc-swap",
  "async-trait",
  "bcrypt",
  "blake3",
