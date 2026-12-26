@@ -12,6 +12,9 @@ use tower::ServiceExt;
 use super::fixtures::Fixture;
 use super::world::{World, package};
 use crate::support;
+use acloud_core::iam::By;
+
+const TEST: By<'static> = By::System("test");
 
 mod alone;
 mod busy;
@@ -339,11 +342,8 @@ async fn discovery_names_what_apps_declare() {
     assert!(answered.body.contains(&own_account), "{}", answered.body);
 
     let id = doors.world.member.user.id;
-    cloud
-        .users
-        .confirm_email(&acloud_core::iam::By::System("test"), id)
-        .await
-        .ok();
+    let confirmed = cloud.users.confirm_email(&TEST, id);
+    confirmed.await.ok();
     let answered = doors
         .send("PROPFIND", &principal, &basic, ask.to_vec())
         .await;
@@ -372,14 +372,8 @@ async fn a_withdrawn_app_and_a_removed_person_are_out_with_the_next_request() {
         .admin_send("PUT", &desired, json!({ "enabled": true }))
         .await;
     assert_eq!(status, 302, "{body}");
-    cloud
-        .users
-        .delete(
-            &acloud_core::iam::By::System("test"),
-            doors.world.member.user.id,
-        )
-        .await
-        .expect("removed");
+    let gone = cloud.users.delete(&TEST, doors.world.member.user.id);
+    gone.await.expect("removed");
     assert_eq!(doors.ask("PROPFIND", &path, &[]).await.status, 401);
 }
 
