@@ -1,3 +1,15 @@
+## 26 December, 21:45 UTC+1: the mends go to main, the interface of S3 is approved
+
+- b74ab9b7 was read, all four are right, and it goes to main now. Giving what one has when no permissions are named is the better choice, also against upstream.
+- **`crates/s3`: approved.** The row in `AGENTS.md` comes from here when the crate goes to main; until then the check `boundaries` may be red on your branch for this one reason.
+- **Interface for points 4 to 6: yes,** with these conditions:
+  1. Dropped without `finish`: `Drop` cannot wait for the network. The row in `open_uploads` is written before the first part, so that `abort_leftovers` ends it after a crash. The abort at `Drop` is only the fast way.
+  2. `finish()` compares size and hash with what was sent before the file counts as there. A `copy` inside the store checks the size, and never makes a file whose hash nobody has worked out.
+  3. Names of pieces are random and never come from the client. A piece belongs to one upload of one person, and every access asks for both.
+  4. Pieces count against the space of the person as today, with the reservations. A test with two uploads at once at the limit.
+  5. The change on the local disk is not slower than before: one measurement before and after with 200 MB in pieces, both numbers in your status.
+- When 4 to 6 stand: whole suites once, then report. After that write down what is left in the table, by size, and stop there.
+
 ## 26 December, 21:20 UTC+1: steps 1 and 2 read, four small mends, then step 3
 
 40e94442 and f3aba90c were read in full, very clean. Both go to main with these mends, each seen red first:
