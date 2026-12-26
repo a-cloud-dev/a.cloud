@@ -92,6 +92,31 @@ fn a_service_with_a_published_port_starts_once() {
     }
 }
 
+#[test]
+fn every_published_port_is_open_to_this_machine_only() {
+    for name in ["compose.yml", "docker-compose.enterprise.yml"] {
+        let file = deploy_file(name);
+        let ports: Vec<&str> = file
+            .lines()
+            .map(str::trim)
+            .filter(|line| line.starts_with("- \"") && line.ends_with(":8080\""))
+            .collect();
+        assert!(!ports.is_empty(), "{name} publishes nothing");
+        for port in ports {
+            assert!(port.contains("127.0.0.1"), "{name}: {port}");
+        }
+    }
+}
+
+#[test]
+fn the_trial_with_several_servers_has_a_project_of_its_own() {
+    assert!(deploy_file("docker-compose.enterprise.yml").starts_with("name: acloud-enterprise\n"));
+    assert!(
+        deploy_file("../docs/services.md")
+            .contains("-p acloud-enterprise -f deploy/docker-compose.enterprise.yml")
+    );
+}
+
 fn operating_page() -> String {
     deploy_file("../docs/install.md")
 }

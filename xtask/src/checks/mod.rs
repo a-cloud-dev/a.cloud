@@ -20,6 +20,7 @@ mod paths;
 mod plugin_setup;
 mod pools;
 mod radius;
+mod release_version;
 mod routes_toml;
 mod secrets;
 mod server_routes;
@@ -100,6 +101,10 @@ pub const ALL: &[Check] = &[
     Check {
         name: "nextcloud-compat",
         run: compat::run,
+    },
+    Check {
+        name: "release-version",
+        run: release_version::run,
     },
     Check {
         name: "secrets",

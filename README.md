@@ -29,7 +29,6 @@ On a Linux machine with Git and Docker with Compose 2.24.4 or newer:
 git clone --depth 1 --branch v0.7.0 https://github.com/a-cloud-dev/a.cloud.git
 cd a.cloud
 deploy/setup.sh http://localhost:8080
-echo ACLOUD_VERSION=0.7.0 >> deploy/.env
 docker compose -f deploy/compose.yml up -d
 ```
 
@@ -75,7 +74,7 @@ Only for development. `deploy/compose.build.yml` adds the source builds and name
 docker compose -f deploy/compose.yml -f deploy/compose.build.yml up -d --build
 ```
 
-The server build needs about 2 GB of free memory per compiler job (`ACLOUD_BUILD_JOBS`, 4 by default). The release image workflows (`.github/workflows/image.yml` and `db-image.yml`) do not run while GitHub Actions is switched off (see `docs/ci.md`), so a version tag alone publishes nothing.
+The server build needs about 2 GB of free memory per compiler job (`ACLOUD_BUILD_JOBS`, 4 by default). The images of a release come from `.github/workflows/release.yml`, which runs only while GitHub Actions is switched on (see `docs/ci.md`). [Packages](https://github.com/orgs/a-cloud-dev/packages) shows which versions exist.
 
 ### Licences
 

@@ -18,6 +18,12 @@ One repository, one version, one release. A service that faces hostile input or 
 - Search does not find the text inside files, only their names.
 - Previews and the download of several files as a zip fail.
 
+Start it with a project name of its own. Otherwise the name in the `deploy/.env` of `setup.sh` counts, and it takes over the containers of `deploy/compose.yml`:
+
+```sh
+docker compose -p acloud-enterprise -f deploy/docker-compose.enterprise.yml up -d
+```
+
 And in this setup:
 
 - Create the bucket (`S3_BUCKET`, else `acloud-blobs`) yourself before the first upload.
@@ -28,7 +34,7 @@ And in this setup:
 
 For real use take `deploy/compose.yml`.
 
-The private network is not the protection. Only the reverse proxy is published.
+Both web servers listen on `127.0.0.1` only: the one for the open network on port 8080, so stop `deploy/compose.yml` first or change its `HTTP_PORT`, the internal one on 8443. Put your reverse proxy before them, or give `PUBLIC_HTTP_BIND` and `VPN_HTTP_BIND` the address of the network each of them belongs to. The private network is not the protection.
 
 ## Connections to the database
 
