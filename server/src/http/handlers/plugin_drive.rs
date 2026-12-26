@@ -50,7 +50,6 @@ pub(crate) async fn show(
             v: None,
         };
         let by = (&*thumbnails, Visitor::Person(account.user.id));
-        let entry = cloud.files.find(account.user.id, node).await?;
         return thumbnail_response(&cloud, by, &entry.node, &rendition, &headers).await;
     }
     let blob = entry.node.content()?;

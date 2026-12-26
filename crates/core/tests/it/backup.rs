@@ -259,7 +259,8 @@ async fn a_backup_taken_while_files_are_written_is_one_consistent_snapshot(db: P
     other.backups.restore(backup.path(), KEY).await.unwrap();
 
     let mismatched: i64 = sqlx::query_scalar(
-        "SELECT count(*) FROM users u WHERE u.node_count <> (SELECT count(*) FROM nodes n WHERE n.owner_id = u.id)",
+        "SELECT count(*) FROM users u LEFT JOIN file_counts f ON f.owner_id = u.id \
+         WHERE COALESCE(f.nodes, 0) <> (SELECT count(*) FROM nodes n WHERE n.owner_id = u.id)",
     )
     .fetch_one(&other.db)
     .await

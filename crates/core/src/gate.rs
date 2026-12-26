@@ -5,7 +5,7 @@ use async_trait::async_trait;
 use sqlx::PgConnection;
 
 use crate::Result;
-use crate::iam::{Iam, Lenses, Resource, held_site};
+use crate::iam::{Iam, Resource, held_site};
 
 #[async_trait]
 impl Gate for Iam {
@@ -22,7 +22,7 @@ impl Gate for Iam {
 
     async fn lenses(&self, c: &mut PgConnection, actors: &[Actor]) -> Result<Vec<Lens>> {
         let people: BTreeSet<i64> = actors.iter().filter_map(|actor| person(*actor)).collect();
-        let lenses = Lenses::load(c, &people).await?;
+        let lenses = self.file_lenses(c, &people).await?;
         Ok(actors
             .iter()
             .map(|actor| {

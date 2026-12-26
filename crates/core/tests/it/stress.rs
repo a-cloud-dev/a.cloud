@@ -128,8 +128,8 @@ async fn random_concurrent_operations_keep_every_counter_and_size_consistent(db:
     .await
     .unwrap();
     let bad_counters: i64 = sqlx::query_scalar(
-        "SELECT count(*) FROM users u WHERE u.node_count <> (SELECT count(*) FROM nodes n WHERE n.owner_id = u.id) \
-         OR u.version_bytes <> (SELECT COALESCE(sum(v.size), 0) FROM versions v WHERE v.owner_id = u.id) \
+        "SELECT count(*) FROM users u JOIN file_counts f ON f.owner_id = u.id WHERE f.nodes <> (SELECT count(*) FROM nodes n WHERE n.owner_id = u.id) \
+         OR f.version_bytes <> (SELECT COALESCE(sum(v.size), 0) FROM versions v WHERE v.owner_id = u.id) \
          OR EXISTS (SELECT 1 FROM versions v JOIN nodes n ON n.id = v.node_id WHERE v.owner_id <> n.owner_id)",
     )
     .fetch_one(&w.db)

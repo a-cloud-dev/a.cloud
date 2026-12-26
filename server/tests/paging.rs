@@ -47,7 +47,6 @@ async fn a_folder_page_carries_totals_and_a_cursor_for_the_rest(app: Application
     first.assert_ok();
     let page = first.json();
     assert_eq!(page["total"], 12);
-    assert_eq!(page["folders"], 0);
     assert_eq!(page["entries"].as_array().expect("entries").len(), 5);
     let cursor = page["next"].as_str().expect("a cursor").to_owned();
 

@@ -1,9 +1,7 @@
 use sqlx::PgConnection;
 
-use super::Files;
-use super::limits::require_node_room;
+use super::limits::{check_quota, require_node_room};
 use super::txn::bump;
-use super::write::check_quota;
 use crate::secret::unix_now;
 use crate::{Error, Result};
 use acloud_files::names::{validate_name, with_suffix};
@@ -34,11 +32,7 @@ fn candidates(base: &str) -> Vec<String> {
     names
 }
 
-pub(super) async fn free_name(
-    conn: &mut PgConnection,
-    parent_id: i64,
-    label: &str,
-) -> Result<String> {
+async fn free_name(conn: &mut PgConnection, parent_id: i64, label: &str) -> Result<String> {
     let wanted = candidates(&validate_name(label)?);
     first_free(conn, parent_id, label, wanted).await
 }
@@ -138,23 +132,4 @@ pub(crate) async fn move_account_tree(
         bytes,
         container_id,
     })
-}
-
-fn numbered(label: &str) -> Vec<String> {
-    let (stem, ending) = match label.rfind('.') {
-        Some(dot) if dot > 0 => label.split_at(dot),
-        _ => (label, ""),
-    };
-    let mut names = vec![label.to_owned()];
-    names.extend((2..=MAX_SUFFIX).map(|number| format!("{stem} {number}{ending}")));
-    names
-}
-
-impl Files {
-    pub async fn unused_name(&self, user_id: i64, parent_id: i64, label: &str) -> Result<String> {
-        self.find(user_id, parent_id).await?;
-        let wanted = numbered(&validate_name(label)?);
-        let mut conn = self.db.acquire().await?;
-        first_free(&mut conn, parent_id, label, wanted).await
-    }
 }

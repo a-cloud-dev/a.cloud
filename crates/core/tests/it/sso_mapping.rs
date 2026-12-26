@@ -132,14 +132,7 @@ async fn an_sso_account_with_the_name_of_a_deleted_account_gets_none_of_its_shar
     let old = user(&w, "ann").await;
     let root = crate::common::root_id(&w, owner).await;
     let docs = crate::common::dir(&w, owner, root, "docs").await.node.id;
-    crate::common::share_with(
-        &w,
-        owner,
-        docs,
-        old,
-        acloud_core::files::Permissions::EDITOR,
-    )
-    .await;
+    crate::common::share_with(&w, owner, docs, old, acloud_files::Permissions::EDITOR).await;
     assert!(w.cloud.files().find(old, docs).await.is_ok());
     w.cloud.users.delete(old).await.unwrap();
     let p = provider(&w, |f| f.auto_create = true).await;

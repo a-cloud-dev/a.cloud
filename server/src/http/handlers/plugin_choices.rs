@@ -91,7 +91,6 @@ pub(crate) async fn store_folder(
         .give_new_folder(by, &input.name, input.write)
         .await
         .map_err(refused)?;
-    let folder = cloud.files.find(account.user.id, folder.node.id).await?;
     Ok(Json(views::file_entry(&folder)))
 }
 

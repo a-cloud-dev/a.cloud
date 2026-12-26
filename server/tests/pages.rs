@@ -80,7 +80,7 @@ async fn the_files_home_lists_folders_in_use_and_recent_and_shared_files(app: Ap
             gift.node.id,
             acloud_core::shares::NewGrantee::User(alice.user.id),
             acloud_core::shares::ShareTerms {
-                permissions: acloud_core::files::Permissions::READ,
+                permissions: acloud_files::Permissions::READ,
                 expires_at: None,
                 password: acloud_core::shares::PasswordChange::Keep,
             },
@@ -117,7 +117,7 @@ async fn the_home_page_names_the_person_who_last_edited_a_shared_file(app: Appli
             work.node.id,
             acloud_core::shares::NewGrantee::User(bob.user.id),
             acloud_core::shares::ShareTerms {
-                permissions: acloud_core::files::Permissions::EDITOR,
+                permissions: acloud_files::Permissions::EDITOR,
                 expires_at: None,
                 password: acloud_core::shares::PasswordChange::Keep,
             },

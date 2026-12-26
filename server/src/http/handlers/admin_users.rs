@@ -3,16 +3,17 @@ use acloud_api::{
     InvitationView, UserDetailView, UserFactorsView,
 };
 use acloud_core::Cloud;
-use acloud_core::files::Usage;
 use acloud_core::groups::Group;
 use acloud_core::identity::AuditFilter;
 use acloud_core::users::UserFilter;
 use acloud_core::users::import::{self, Outcome};
 use acloud_core::users::invitations::Invitation;
+use acloud_files::Usage;
 use laravel::inertia::{self, Page, props};
 use laravel::prelude::*;
 
 use crate::http::{Failure, Result};
+use crate::support::drive;
 use crate::support::props::{every_group, open_teams};
 use crate::support::views;
 
@@ -141,7 +142,7 @@ async fn detail(
 ) -> laravel::Result<UserDetailView> {
     let id = found.id;
     let (usage, groups, sessions, factors, events) = tokio::try_join!(
-        async { Ok::<_, crate::http::Failure>(cloud.files.usage(id).await?) },
+        async { Ok::<_, crate::http::Failure>(drive::usage_of(cloud, id).await?) },
         async { Ok::<_, crate::http::Failure>(cloud.groups.of_user(id).await?) },
         sessions_of(cloud, id),
         factors_of(cloud, id),

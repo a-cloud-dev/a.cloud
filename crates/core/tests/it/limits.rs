@@ -75,7 +75,7 @@ async fn node_limits_cap_creation_and_copies(db: PgPool) {
         .await
         .unwrap();
     assert!(count <= 60, "{count}");
-    let counter: i64 = sqlx::query_scalar("SELECT node_count FROM users WHERE id = $1")
+    let counter: i64 = sqlx::query_scalar("SELECT nodes FROM file_counts WHERE owner_id = $1")
         .bind(a)
         .fetch_one(&w.db)
         .await
@@ -196,7 +196,7 @@ async fn deep_trees_can_be_purged(db: PgPool) {
     .unwrap();
     w.cloud.files().trash(a, top).await.unwrap();
     w.cloud.files().purge(a, top).await.unwrap();
-    let left: i64 = sqlx::query_scalar("SELECT node_count FROM users WHERE id = $1")
+    let left: i64 = sqlx::query_scalar("SELECT nodes FROM file_counts WHERE owner_id = $1")
         .bind(a)
         .fetch_one(&w.db)
         .await
@@ -304,7 +304,7 @@ async fn moving_across_owners_leaves_trashed_children_with_the_old_owner(db: PgP
     let restored = w.cloud.files().restore(a, big).await.unwrap();
     assert_eq!(restored.node.parent_id, Some(root_a));
     let counts: Vec<(i64, i64)> = sqlx::query_as(
-        "SELECT u.node_count, (SELECT count(*) FROM nodes n WHERE n.owner_id = u.id) FROM users u ORDER BY u.id",
+        "SELECT f.nodes, (SELECT count(*) FROM nodes n WHERE n.owner_id = f.owner_id) FROM file_counts f ORDER BY f.owner_id",
     )
     .fetch_all(&w.db)
     .await

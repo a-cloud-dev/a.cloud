@@ -1,36 +1,16 @@
-use acloud_base::Ctx;
-use acloud_files::history;
-use acloud_files::locks::{Spot, require_free};
 use sqlx::PgPool;
 
-mod limits;
-mod mounts;
-mod places;
-pub use places::Place;
-pub use read::PlaceFilter;
-mod picking;
-pub use picking::Picking;
 mod entries;
-mod folders;
-pub mod paging;
-mod read;
-mod relocate;
-mod resolve;
+mod limits;
 pub(crate) mod rows;
 pub(crate) mod sql;
 pub(crate) mod transfer;
-mod trash;
 pub(crate) mod txn;
-mod versions;
-mod window;
-pub use window::{Window, window_of_entries};
-mod write;
 
 pub use acloud_files::Permissions;
 
+use crate::Result;
 use crate::iam::Iam;
-use crate::{Error, Result};
-use acloud_files::blobs::{Blobs, StoredBlob};
 
 #[derive(Clone, Debug, PartialEq, Eq, sqlx::FromRow)]
 pub struct Node {
@@ -48,15 +28,6 @@ pub struct Node {
     pub trashed_at: Option<i64>,
     pub checksum: Option<String>,
     pub modified_by: Option<i64>,
-}
-
-impl Node {
-    pub fn content(&self) -> Result<&str> {
-        if self.is_dir {
-            return Err(Error::NotFound);
-        }
-        self.blob.as_deref().ok_or(Error::Forbidden)
-    }
 }
 
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -81,91 +52,20 @@ pub struct Crumb {
     pub name: String,
 }
 
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub struct Usage {
-    pub used: i64,
-    pub trashed: i64,
-    pub versions: i64,
-    pub quota: Option<i64>,
-}
-
-#[derive(Clone, Debug)]
-pub struct Put {
-    pub parent_id: i64,
-    pub name: String,
-    pub blob: StoredBlob,
-    pub mtime: Option<i64>,
-    pub condition: Condition,
-    pub checksum: Option<String>,
-}
-
-impl Put {
-    pub fn new(parent_id: i64, name: impl Into<String>, blob: StoredBlob) -> Self {
-        Self {
-            parent_id,
-            name: name.into(),
-            blob,
-            mtime: None,
-            condition: Condition::None,
-            checksum: None,
-        }
-    }
-}
-
-#[derive(Clone, Debug, Default, PartialEq, Eq)]
-pub enum Condition {
-    #[default]
-    None,
-    MustNotExist,
-    EtagIs(String),
-}
-
-#[derive(Clone, Debug)]
-pub struct Target {
-    pub parent_id: i64,
-    pub name: String,
-    pub is_overwrite: bool,
-}
-
-#[derive(Clone, Debug)]
-pub struct Written {
-    pub entry: Entry,
-    pub is_created: bool,
-}
-
 #[derive(Clone)]
 pub struct Files {
     db: PgPool,
-    blobs: Blobs,
     gate: txn::Gate,
     iam: Iam,
 }
 
 impl Files {
-    pub(crate) fn new(db: PgPool, blobs: Blobs, iam: Iam) -> Self {
+    pub(crate) fn new(db: PgPool, iam: Iam) -> Self {
         Self {
             iam,
             db,
-            blobs,
             gate: txn::Gate::default(),
         }
-    }
-
-    pub(crate) async fn require_unlocked(
-        &self,
-        locked: &mut txn::Locked,
-        user_id: i64,
-        spots: &[Spot],
-    ) -> Result<()> {
-        require_free(&mut locked.tx, &self.ctx(user_id), spots).await
-    }
-
-    pub(crate) async fn record(&self, node_id: i64, actor: i64, kind: &str) -> Result<()> {
-        history::record(&mut *self.db.acquire().await?, node_id, actor, kind, None).await
-    }
-
-    fn ctx(&self, user_id: i64) -> Ctx<'_> {
-        Ctx::person(user_id, &self.iam)
     }
 
     pub(crate) const fn gate(&self) -> &txn::Gate {
@@ -178,9 +78,5 @@ impl Files {
 
     pub(crate) async fn begin_owner(&self, owner_id: i64) -> Result<txn::Locked> {
         txn::begin_owner(&self.db, &self.gate, owner_id).await
-    }
-
-    pub fn blobs(&self) -> &Blobs {
-        &self.blobs
     }
 }

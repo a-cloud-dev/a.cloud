@@ -31,6 +31,14 @@ impl<'a> Ctx<'a> {
         }
     }
 
+    pub fn link(id: i64, gate: &'a dyn Gate) -> Self {
+        Self {
+            actor: Actor::Link(id),
+            gate,
+            keys: Keys::OfPerson,
+        }
+    }
+
     pub const fn require_person(&self) -> Result<i64> {
         match self.actor {
             Actor::Person(id) => Ok(id),

@@ -5,10 +5,12 @@ use std::io::{self, ErrorKind};
 
 use acloud_base::{Error, Result};
 use acloud_core::Cloud;
-use acloud_core::files::Entry;
 use acloud_files::blobs::BlobStream;
+use acloud_files::{Entry, Of, Which};
 use bytes::Bytes;
 use futures_util::{Stream, StreamExt};
+
+use super::drive;
 
 pub use zipping::Zipping;
 
@@ -50,8 +52,13 @@ fn too_much() -> Error {
 pub async fn plan(cloud: &Cloud, user_id: i64, ids: &[i64]) -> Result<Plan> {
     let mut plan = Plan::default();
     let mut taken = HashSet::new();
-    for id in ids {
-        let entry = cloud.files.find(user_id, *id).await?;
+    let mut seen = HashSet::new();
+    let ids: Vec<i64> = ids.iter().copied().filter(|id| seen.insert(*id)).collect();
+    let chosen = drive::entries(cloud, user_id, Which::Ids(&ids)).await?;
+    if chosen.len() < ids.len() {
+        return Err(Error::NotFound);
+    }
+    for entry in chosen {
         let top = unique(&mut taken, &entry.name);
         collect(cloud, user_id, entry, top, &mut plan).await?;
     }
@@ -100,7 +107,7 @@ async fn collect(
             is_dir: entry.node.is_dir,
         });
         if entry.node.is_dir {
-            for child in cloud.files.children(user_id, entry.node.id).await? {
+            for child in drive::all(cloud, user_id, Of::Folder(entry.node.id)).await? {
                 let child_path = format!("{path}/{}", child.name);
                 plan.makes_room_for(&child_path)?;
                 pending.push((child, child_path));
@@ -167,7 +174,7 @@ impl Sending {
     }
 
     async fn begin(&mut self, member: Member) -> io::Result<()> {
-        let entry = match self.cloud.files.find(self.user_id, member.id).await {
+        let entry = match drive::entry(&self.cloud, self.user_id, member.id).await {
             Err(Error::NotFound | Error::Forbidden) => {
                 self.left_out.push(member.path);
                 return Ok(());

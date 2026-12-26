@@ -78,7 +78,6 @@ pub struct Cloud {
     pub backups: Backups,
     pub blobs: Blobs,
     pub events: EventBus,
-    pub files: Files,
     pub groups: Groups,
     pub home: home::Home,
     pub iam: Iam,
@@ -197,7 +196,7 @@ impl Cloud {
         let proof = plugins::Proof::default();
         let audit = Audit::new(db.clone());
         let iam = Iam::new(db.clone(), audit, proof.clone());
-        let files = Files::new(db.clone(), blobs.clone(), iam.clone());
+        let files = Files::new(db.clone(), iam.clone());
         let users = Users::new(db.clone(), files.gate().clone());
         let identity = Identity::new(db.clone(), users.clone());
         let notifications = notifications::Notifications::new(db.clone());
@@ -264,7 +263,7 @@ fn build_cloud(base: CoreBase, data: &Path) -> Result<Cloud> {
     let audit = identity.audit.clone();
     Ok(Cloud {
         access: access::Access::new(db.clone(), proof.clone()),
-        agents: Agents::new(db.clone(), files.clone()),
+        agents: Agents::new(db.clone(), base.clone(), iam.clone()),
         backups: Backups::new(db.clone(), blobs.clone(), data.to_path_buf()),
         blobs: blobs.clone(),
         news: news::News::new(notices.clone()),
@@ -273,7 +272,12 @@ fn build_cloud(base: CoreBase, data: &Path) -> Result<Cloud> {
         plugins: plugins::Plugins::new(db.clone(), proof),
         events,
         groups: Groups::new(db.clone()),
-        home: home_of(&db, &files, &identity),
+        home: home::Home::new(
+            db.clone(),
+            base.clone(),
+            iam.clone(),
+            identity.notices.clone(),
+        ),
         instance: instance::Instance::new(db.clone(), iam.clone(), audit.clone()),
         iam: iam.clone(),
         profiles: profile::Profiles::new(db.clone()),
@@ -281,21 +285,16 @@ fn build_cloud(base: CoreBase, data: &Path) -> Result<Cloud> {
         jobs: Jobs::new(db.clone()),
         notifications,
         outgoing: outgoing::Outgoing::new(db.clone()),
-        search: search::Search::new(db.clone(), files.clone(), audit),
+        search: search::Search::new(db.clone(), base.clone(), blobs.clone(), iam.clone(), audit),
         shares: Shares::new(db.clone(), files.clone(), iam.clone()),
-        teams: Teams::new(db.clone(), files.clone()),
+        teams: Teams::new(db.clone(), files),
         transfers: transfers::Transfers::default(),
         tokens: Tokens::new(db.clone(), users.clone()),
         uploads: Uploads::open(&data.join("uploads"), blobs)?,
-        files,
         users,
         base,
         owner: db.clone(),
         server_login: None,
         db,
     })
-}
-
-fn home_of(db: &PgPool, files: &Files, identity: &Identity) -> home::Home {
-    home::Home::new(db.clone(), files.clone(), identity.notices.clone())
 }

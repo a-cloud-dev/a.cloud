@@ -1,50 +1,13 @@
 use std::collections::HashSet;
 
-use super::Picking;
-use super::read::limits;
-use super::read::{
-    children, crumbs, crumbs_of, find, recent, root, search, starred, trashed, usage,
-};
-use super::{Crumb, Entry, Files, Permissions, PlaceFilter, Usage, mounts};
+use super::{Files, Permissions};
+use crate::Result;
 use crate::secret::unix_now;
-use crate::{Error, Result};
 
 const HELD: &str = "SELECT id, CASE WHEN owner_id = $1 THEN 31 ELSE share_bits($1, id, $3) END
     FROM nodes WHERE id = ANY($2)";
 
 impl Files {
-    pub(crate) async fn lensed(&self, user_id: i64, mut entries: Vec<Entry>) -> Result<Vec<Entry>> {
-        let lens = self.iam.file_lens(user_id).await?;
-        if !lens.is_plain() {
-            for entry in &mut entries {
-                entry.permissions =
-                    Permissions::from_bits(lens.effective(entry.permissions.bits()));
-                if !entry.permissions.allows(Permissions::READ) {
-                    entry.node.blob = None;
-                    entry.node.checksum = None;
-                    entry.has_preview = false;
-                }
-            }
-        }
-        Ok(entries)
-    }
-
-    pub async fn root(&self, user_id: i64) -> Result<Entry> {
-        let entry = root(&mut *self.db.acquire().await?, user_id).await?;
-        self.lensed(user_id, vec![entry])
-            .await?
-            .pop()
-            .ok_or(Error::NotFound)
-    }
-
-    pub async fn find(&self, user_id: i64, node_id: i64) -> Result<Entry> {
-        let entry = find(&mut *self.db.acquire().await?, user_id, node_id).await?;
-        self.lensed(user_id, vec![entry])
-            .await?
-            .pop()
-            .ok_or(Error::NotFound)
-    }
-
     pub(crate) async fn unreadable(&self, user_id: i64, nodes: &[i64]) -> Result<HashSet<i64>> {
         if nodes.is_empty() {
             return Ok(HashSet::new());
@@ -66,101 +29,5 @@ impl Files {
             })
             .map(|(node, _)| node)
             .collect())
-    }
-
-    pub async fn children(&self, user_id: i64, node_id: i64) -> Result<Vec<Entry>> {
-        let found = children(&mut *self.db.acquire().await?, user_id, node_id).await?;
-        self.lensed(user_id, found).await
-    }
-
-    pub async fn crumbs(&self, user_id: i64, node_id: i64) -> Result<Vec<Crumb>> {
-        crumbs(&mut *self.db.acquire().await?, user_id, node_id).await
-    }
-
-    pub async fn crumbs_of(&self, user_id: i64, entry: &Entry) -> Result<Vec<Crumb>> {
-        crumbs_of(&mut *self.db.acquire().await?, user_id, entry).await
-    }
-
-    pub async fn recent(&self, user_id: i64, limit: i64) -> Result<Vec<Entry>> {
-        let found = recent(&mut *self.db.acquire().await?, user_id, limit).await?;
-        self.lensed(user_id, found).await
-    }
-
-    pub async fn starred(&self, user_id: i64) -> Result<Vec<Entry>> {
-        let found = starred(&mut *self.db.acquire().await?, user_id).await?;
-        self.lensed(user_id, found).await
-    }
-
-    pub async fn shared_with(&self, user_id: i64) -> Result<Vec<Entry>> {
-        let found = mounts::load(&mut *self.db.acquire().await?, user_id).await?;
-        self.lensed(user_id, found).await
-    }
-
-    pub async fn trashed(&self, user_id: i64) -> Result<Vec<Entry>> {
-        let found = trashed(&mut *self.db.acquire().await?, user_id).await?;
-        self.lensed(user_id, found).await
-    }
-
-    pub async fn search(&self, user_id: i64, query: &str, limit: i64) -> Result<Vec<Entry>> {
-        self.search_in(user_id, query, limit, PlaceFilter::Any)
-            .await
-    }
-
-    pub async fn search_in(
-        &self,
-        user_id: i64,
-        query: &str,
-        limit: i64,
-        place: PlaceFilter,
-    ) -> Result<Vec<Entry>> {
-        if query.trim().is_empty() {
-            return Ok(Vec::new());
-        }
-        let any = Picking::default();
-        let found = {
-            let conn = &mut *self.db.acquire().await?;
-            search(conn, user_id, query, limit, place, &any).await?
-        };
-        self.lensed(user_id, found).await
-    }
-
-    pub async fn suggest(
-        &self,
-        user_id: i64,
-        query: &str,
-        limit: i64,
-        picking: &Picking,
-    ) -> Result<Vec<Entry>> {
-        let found = {
-            let conn = &mut *self.db.acquire().await?;
-            search(conn, user_id, query, limit, PlaceFilter::Any, picking).await?
-        };
-        self.lensed(user_id, found).await
-    }
-
-    pub async fn usage(&self, user_id: i64) -> Result<Usage> {
-        usage(&mut *self.db.acquire().await?, user_id).await
-    }
-
-    pub async fn name_quota(&self, node_id: i64, error: Error) -> Error {
-        if !matches!(error, Error::QuotaExceeded) {
-            return error;
-        }
-        let owner: std::result::Result<i64, sqlx::Error> =
-            sqlx::query_scalar("SELECT owner_id FROM nodes WHERE id = $1")
-                .bind(node_id)
-                .fetch_one(&self.db)
-                .await;
-        match owner {
-            Ok(owner) => match self.db.acquire().await {
-                Ok(mut conn) => super::write::quota_error(&mut conn, owner).await,
-                Err(_) => error,
-            },
-            Err(_) => error,
-        }
-    }
-
-    pub async fn upload_limit(&self, user_id: i64, parent_id: i64) -> Result<Option<i64>> {
-        limits(&mut *self.db.acquire().await?, user_id, parent_id).await
     }
 }

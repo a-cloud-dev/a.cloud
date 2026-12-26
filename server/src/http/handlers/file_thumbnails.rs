@@ -7,8 +7,8 @@ use laravel::prelude::*;
 
 use crate::http::{Failure, Result};
 use crate::services::{ThumbnailError, Thumbnails, Visitor};
-use crate::support::Account;
 use crate::support::thumbnails::can_thumbnail;
+use crate::support::{Account, drive};
 
 #[laravel::query]
 pub struct Rendition {
@@ -24,7 +24,7 @@ pub async fn show(
     thumbnails: Inject<Thumbnails>,
     headers: HeaderMap,
 ) -> Result<Response> {
-    let entry = cloud.files.find(account.user.id, id).await?;
+    let entry = drive::entry(&cloud, account.user.id, id).await?;
 
     let by = (&*thumbnails, Visitor::Person(account.user.id));
     thumbnail_response(&cloud, by, &entry.node, &rendition, &headers).await
@@ -33,7 +33,7 @@ pub async fn show(
 pub async fn thumbnail_response(
     cloud: &Cloud,
     (thumbnails, visitor): (&Thumbnails, Visitor),
-    node: &acloud_core::files::Node,
+    node: &acloud_files::Node,
     rendition: &Rendition,
     headers: &HeaderMap,
 ) -> Result<Response> {
@@ -82,7 +82,7 @@ pub async fn thumbnail_response(
 
 async fn preview_response(
     cloud: &Cloud,
-    node: &acloud_core::files::Node,
+    node: &acloud_files::Node,
     size: u32,
     headers: &HeaderMap,
 ) -> Result<Response> {

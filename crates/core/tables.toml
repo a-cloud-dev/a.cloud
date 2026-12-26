@@ -2,12 +2,8 @@ access = ["exposure_policies", "network_zones"]
 agents = ["agent_calls", "agent_token_apps", "agent_token_folders", "agent_tokens"]
 backup = ["backup_runs"]
 files = [
-    "nodes",
-    "shares",
-    "stars",
     "team_folder_groups",
     "team_folders",
-    "versions",
 ]
 groups = ["group_members", "groups"]
 home = ["user_preferences"]

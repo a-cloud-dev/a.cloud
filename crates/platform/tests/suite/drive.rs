@@ -211,6 +211,11 @@ async fn one_persons_choice_widens_nobody_elses_rights() {
     assert_eq!(lines[1], "err:denied:");
 }
 
+async fn etag(env: &Env, node: i64) -> String {
+    let entry = env.cloud.files().find(env.ada, node).await;
+    entry.unwrap().node.etag
+}
+
 #[tokio::test(flavor = "multi_thread")]
 async fn writing_needs_the_write_choice_the_expected_version_and_no_foreign_lock() {
     let env = Env::new().await;
@@ -226,14 +231,7 @@ async fn writing_needs_the_write_choice_the_expected_version_and_no_foreign_lock
     assert_eq!(denied[1], "err:denied:");
 
     give(&env, env.ada, given, true).await.unwrap();
-    let version = env
-        .cloud
-        .files()
-        .find(env.ada, node)
-        .await
-        .unwrap()
-        .node
-        .etag;
+    let version = etag(&env, node).await;
     let lines = env
         .notes(&[
             upload,
@@ -268,14 +266,7 @@ async fn writing_needs_the_write_choice_the_expected_version_and_no_foreign_lock
         timeout: 600,
     };
     take_lock(&env.cloud, env.ada, &lock).await.unwrap();
-    let version = env
-        .cloud
-        .files()
-        .find(env.ada, node)
-        .await
-        .unwrap()
-        .node
-        .etag;
+    let version = etag(&env, node).await;
     let locked = env
         .run(
             NOTES,

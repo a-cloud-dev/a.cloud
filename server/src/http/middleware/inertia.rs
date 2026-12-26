@@ -14,7 +14,7 @@ use crate::http::middleware::zone::{self, ResolvedZone};
 use crate::services::component_runtime::ComponentRuntime;
 use crate::services::opening;
 use crate::support::props::kept;
-use crate::support::{Account, notification_feed, plugin_page, views};
+use crate::support::{Account, drive, notification_feed, plugin_page, views};
 
 const ONE_BADGE: &str = "x-acloud-badge";
 
@@ -85,7 +85,7 @@ fn me_prop(cloud: &Cloud, account: Option<Account>) -> inertia::Prop {
         };
         let user_id = account.user.id;
         let (usage, zone, avatar) = tokio::try_join!(
-            cloud.files.usage(user_id),
+            drive::usage_of(&cloud, user_id),
             cloud.profiles.time_zone(user_id),
             cloud.profiles.avatar_version(user_id),
         )?;

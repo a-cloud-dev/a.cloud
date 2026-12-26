@@ -22,9 +22,11 @@ mod worker;
 use std::sync::{Arc, Mutex, OnceLock};
 use std::time::Instant;
 
+use acloud_base::Db;
+use acloud_files::blobs::Blobs;
 use sqlx::PgPool;
 
-use crate::files::Files;
+use crate::iam::Iam;
 use crate::identity::Audit;
 
 pub use embed::{DIMENSIONS, EmbedKind, Embedder, EmbeddingChange, EmbeddingSettings};
@@ -40,7 +42,9 @@ pub use worker::WorkReport;
 #[derive(Clone)]
 pub struct Search {
     pub(crate) db: PgPool,
-    files: Files,
+    base: Db,
+    blobs: Blobs,
+    iam: Iam,
     audit: Audit,
     extractor: Arc<OnceLock<Arc<dyn Extractor>>>,
     embedder: Arc<OnceLock<Arc<dyn Embedder>>>,
@@ -49,10 +53,12 @@ pub struct Search {
 }
 
 impl Search {
-    pub(crate) fn new(db: PgPool, files: Files, audit: Audit) -> Self {
+    pub(crate) fn new(db: PgPool, base: Db, blobs: Blobs, iam: Iam, audit: Audit) -> Self {
         Self {
             db,
-            files,
+            base,
+            blobs,
+            iam,
             audit,
             extractor: Arc::new(OnceLock::new()),
             embedder: Arc::new(OnceLock::new()),

@@ -1,4 +1,5 @@
-use acloud_base::{Attempts, Db};
+use acloud_base::{Attempts, Ctx, Db, only};
+use acloud_files::{Which, find};
 use sqlx::PgPool;
 
 mod link;
@@ -11,7 +12,6 @@ pub use link::FoundInLink;
 pub(crate) use policy::{
     LINK_EXPIRY, LINK_PASSWORD, LINKS_ON, link_expiry_days, link_needs_password, links_are_enabled,
 };
-pub(crate) use prune::leave_in;
 
 use crate::files::{Files, Permissions};
 use crate::groups::Group;
@@ -81,7 +81,10 @@ impl Shares {
     }
 
     pub async fn of_node(&self, user_id: i64, node_id: i64) -> Result<Vec<Share>> {
-        self.files.find(user_id, node_id).await?;
+        let mut c = self.base.connection().await?;
+        let ctx = Ctx::person(user_id, &self.iam);
+        only(find(&mut c, &ctx, Which::Ids(&[node_id])).await?)?;
+        drop(c);
         let rows: Vec<ShareRow> = sqlx::query_as(rows::OF_NODE.as_str())
             .bind(user_id)
             .bind(node_id)

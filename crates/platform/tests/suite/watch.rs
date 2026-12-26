@@ -133,7 +133,7 @@ async fn taking_back_the_choice_or_the_right_withdraws_and_says_nothing_after() 
     let top = root(&env, ada).await;
     let mine = folder(&env, ada, top, "mine").await;
     let shared = folder(&env, ada, top, "shared").await;
-    let grant = share(&env, shared, acloud_core::files::Permissions::READ).await;
+    let grant = share(&env, shared, acloud_files::Permissions::READ).await;
     give(&env, ada, mine, false).await.unwrap();
     give(&env, bob, shared, false).await.unwrap();
     assert!(heard(&env).await.is_empty());

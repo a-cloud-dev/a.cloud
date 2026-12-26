@@ -75,7 +75,7 @@ impl Search {
         if let Some(cached) = self.cached_text(blob).await? {
             return Ok(Some(cached));
         }
-        let path = self.files.blobs().local(blob).await?;
+        let path = self.blobs.local(blob).await?;
         let text = if is_plain(name, mime) {
             read_plain(&path).await?
         } else if is_document(name, mime) {

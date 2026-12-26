@@ -1,6 +1,8 @@
-use std::collections::HashMap;
+use std::collections::{HashMap, HashSet};
 use std::time::{Duration, Instant};
 
+use acloud_base::{Ctx, Gate, Lens, only};
+use acloud_files::{Permissions, Which, find};
 use sqlx::FromRow;
 
 use super::answer::{facets_of, groups_of};
@@ -198,6 +200,21 @@ impl Search {
         Ok(page(request, parsed, hits, pool, outcome, started))
     }
 
+    async fn unreadable(&self, user: i64, files: &[i64]) -> Result<HashSet<i64>> {
+        let mut c = self.base.connection().await?;
+        let ctx = Ctx::person(user, &self.iam);
+        let lens = only(self.iam.lenses(&mut c, &[ctx.actor]).await?)?;
+        if files.is_empty() || lens == Lens::new(|held| held) {
+            return Ok(HashSet::new());
+        }
+        let found = find(&mut c, &ctx, Which::Ids(files)).await?;
+        Ok(found
+            .into_iter()
+            .filter(|entry| !entry.permissions.allows(Permissions::READ))
+            .map(|entry| entry.node.id)
+            .collect())
+    }
+
     async fn fused(
         &self,
         user: i64,
@@ -211,7 +228,7 @@ impl Search {
             .filter(|found| is_file(found))
             .map(|found| found.ref_id)
             .collect();
-        let hidden = self.files.unreadable(user, &files).await?;
+        let hidden = self.unreadable(user, &files).await?;
         for lane in [&mut words, &mut vectors] {
             lane.retain(|found| !is_file(found) || !hidden.contains(&found.ref_id));
         }

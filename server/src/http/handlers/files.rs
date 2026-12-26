@@ -2,17 +2,15 @@ use acloud_api::FileEntry;
 use acloud_base::Error;
 use acloud_base::client_body;
 use acloud_core::Cloud;
-use acloud_core::files::{Condition, Put};
 use acloud_dav::ClientAddress;
+use acloud_files::{Clash, To, no_room, room};
 use axum::Extension;
 use axum::body::Body;
 use laravel::prelude::*;
 
 use super::file_content::client_of;
 use crate::http::Result;
-use crate::support::{Account, names, views};
-
-const MAX_RENAME_ATTEMPTS: u32 = 500;
+use crate::support::{Account, drive, views};
 
 #[laravel::query]
 #[serde(rename_all = "camelCase")]
@@ -35,7 +33,7 @@ pub async fn show(
     Params(id): Params<i64>,
     cloud: Inject<Cloud>,
 ) -> Result<Json<FileEntry>> {
-    let entry = cloud.files.find(account.user.id, id).await?;
+    let entry = drive::entry(&cloud, account.user.id, id).await?;
 
     Ok(Json(views::file_entry(&entry)))
 }
@@ -51,24 +49,35 @@ pub async fn store(
     let transfer = cloud
         .transfers
         .acquire(Some(user_id), &client_of(address))?;
-    let limit = cloud.files.upload_limit(user_id, upload.parent_id).await?;
-    let blob = match cloud
+    let ctx = drive::person(&cloud, user_id);
+    let limit = room(&mut *cloud.base.connection().await?, &ctx, upload.parent_id).await?;
+    let stored = cloud
         .blobs
         .store(client_body(body.into_data_stream()), limit, ())
-        .await
-    {
+        .await;
+    let blob = match stored {
         Ok((blob, ())) => blob,
-        Err(error) => return Err(cloud.files.name_quota(upload.parent_id, error).await.into()),
+        Err(Error::QuotaExceeded) => {
+            let mut c = cloud.base.connection().await?;
+            return Err(no_room(&mut c, &ctx, upload.parent_id).await?.into());
+        }
+        Err(error) => return Err(error.into()),
     };
     drop(transfer);
-    let put = Put {
-        mtime: upload.modified_at,
-        ..Put::new(upload.parent_id, upload.name.clone(), blob)
+    let to = To::Folder {
+        id: upload.parent_id,
+        name: &upload.name,
+        clash: match upload.on_conflict {
+            Some(Conflict::Replace) => Clash::Reuse,
+            Some(Conflict::Rename) => Clash::Rename,
+            None => Clash::Refuse,
+        },
     };
-    let written = match upload.on_conflict {
-        Some(Conflict::Replace) => cloud.files.put(user_id, put).await?,
-        Some(Conflict::Rename) => put_renaming(&cloud, user_id, put).await?,
-        None => put_new(&cloud, user_id, put).await?,
+    let written = match drive::put_at(&cloud, user_id, to, &blob, upload.modified_at).await {
+        Err(Error::AlreadyExists(_)) if upload.on_conflict.is_none() => {
+            return Err(laravel::abort_with(409, "already_exists").into());
+        }
+        written => written?,
     };
     let status = if written.is_created {
         StatusCode::CREATED
@@ -77,43 +86,4 @@ pub async fn store(
     };
 
     Ok((status, Json(views::file_entry(&written.entry))).into_response())
-}
-
-async fn put_new(cloud: &Cloud, user_id: i64, put: Put) -> Result<acloud_core::files::Written> {
-    let candidate = Put {
-        condition: Condition::MustNotExist,
-        ..put
-    };
-    match cloud.files.put(user_id, candidate).await {
-        Err(Error::AlreadyExists(_) | Error::Changed) => {
-            Err(laravel::abort_with(409, "already_exists").into())
-        }
-        outcome => Ok(outcome?),
-    }
-}
-
-async fn put_renaming(
-    cloud: &Cloud,
-    user_id: i64,
-    put: Put,
-) -> acloud_base::Result<acloud_core::files::Written> {
-    let original = put.name.clone();
-    for attempt in 0..=MAX_RENAME_ATTEMPTS {
-        let name = if attempt == 0 {
-            original.clone()
-        } else {
-            names::numbered(&original, attempt)
-        };
-        let candidate = Put {
-            name,
-            condition: Condition::MustNotExist,
-            ..put.clone()
-        };
-        match cloud.files.put(user_id, candidate).await {
-            Err(Error::AlreadyExists(_) | Error::Changed) => {}
-            outcome => return outcome,
-        }
-    }
-
-    Err(Error::AlreadyExists(original))
 }

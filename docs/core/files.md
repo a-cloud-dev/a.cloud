@@ -8,7 +8,7 @@
 
 **`Ctx` says who acts.** A person or a public link, the `Gate`, and which locks the caller may pass: those of the person, or only the tokens a WebDAV client sent. A function without `Ctx` decides nothing about rights; its caller has.
 
-**`Gate` answers for rights.** Files computes from ownership and shares what somebody holds. The gate returns a `Lens`: for each of the 32 combinations of the five rights, what the rules of the administrator leave of it. The lens goes into the statement, so a page is cut after hidden files are gone. It is asked for in every call and never kept.
+**`Gate` answers for rights.** Files computes from ownership and shares what somebody holds. The gate returns a `Lens`: for each of the 32 combinations of the five rights, what the rules of the administrator leave of it. The lens goes into the statement, so a page is cut after hidden files are gone. Files asks for it in every call and never keeps it; the gate answers from the rules it holds under the proof of the rights revision, so a rule counts everywhere after 4 seconds at most.
 
 **Functions take sets.** There is no second function for a single file. `only(...)` takes the one entry or answers "not found".
 
@@ -30,6 +30,7 @@ Over WebDAV a single folder with far more than 100,000 entries is refused with 5
 | --- | --- |
 | `list`, `put`, `relocate`, `trash`, `homes`, `previews` | `nodes`, `stars`, `node_previews` |
 | `versions` | `versions` |
+| `usage`, limits | `file_counts`, kept by triggers on `nodes` and `versions` |
 | `history` | `file_activity`, `file_comments` |
 | `shares` | `shares` |
 | `teams` | `team_folders`, `team_folder_groups` |

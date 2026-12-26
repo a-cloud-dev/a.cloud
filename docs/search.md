@@ -74,7 +74,7 @@ Measured filter cost with a container stand-in (`owner = ANY(k ids)`), same tabl
 
 | Type | Container (locator) | Resolved by | Special rules |
 | --- | --- | --- | --- |
-| Files | owner home and each ancestor folder | existing `grants` CTE (`crates/core/src/files`) | trashed hidden at once (verify), versions not indexed, files in team folders follow its rights |
+| Files | owner home and each ancestor folder | existing `grants` CTE (`crates/files/src/listing`) | trashed hidden at once (verify), versions not indexed, files in team folders follow its rights |
 | People | the directory | everybody signed in, minus disabled and team accounts | no vector; names by trigram |
 | Plugin | one locator per entry | the entry rows of the plugin, checked against live rights | hidden where the zone rules forbid the plugin |
 

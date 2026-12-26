@@ -9,8 +9,8 @@ use laravel::prelude::*;
 
 use crate::http::Result;
 use crate::http::handlers::file_content::client_of;
-use crate::support::Account;
 use crate::support::content::{Stored, respond};
+use crate::support::{Account, drive};
 
 pub async fn show(
     Authenticated(account): Authenticated<Account>,
@@ -27,7 +27,7 @@ pub async fn show(
     let ctx = Ctx::person(account.user.id, &cloud.iam);
     let version = only(versions::list(&mut c, &ctx, Of::Ids(&[id])).await?)?;
     drop(c);
-    let entry = cloud.files.find(account.user.id, version.node_id).await?;
+    let entry = drive::entry(&cloud, account.user.id, version.node_id).await?;
     let stored = Stored {
         name: &entry.name,
         mime: &entry.node.mime,

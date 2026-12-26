@@ -1,15 +1,15 @@
 use acloud_base::Error;
 use acloud_core::Cloud;
-use acloud_core::files::{Entry, Permissions};
 use acloud_core::iam::Resource;
 use acloud_core::iam::catalogue::SHARE_FEDERATED;
 use acloud_core::shares::{Grantee, NewGrantee, PasswordChange, Share, ShareTerms};
+use acloud_files::{Entry, Permissions, paths};
 use laravel::hash::Password;
 use laravel::prelude::*;
 use serde_json::{Value, json};
 
 use crate::support::ocs::Ocs;
-use crate::support::{Account, dates, thumbnails};
+use crate::support::{Account, dates, drive, thumbnails};
 
 const USER_SHARE: i64 = 0;
 const GROUP_SHARE: i64 = 1;
@@ -60,7 +60,7 @@ pub async fn index(
     }
     let user_id = account.user.id;
     let shares = match listing.path.as_deref() {
-        Some(path) => match cloud.files.resolve(user_id, &segments(path)).await {
+        Some(path) => match drive::at_path(&cloud, user_id, &segments(path)).await {
             Ok(entry) => cloud.shares.of_node(user_id, entry.node.id).await?,
             Err(Error::NotFound) => {
                 return Ok(ocs.failure(404, "Wrong path, file/folder does not exist"));
@@ -97,7 +97,7 @@ pub async fn store(
     Valid(input): Valid<NewShare>,
 ) -> laravel::Result<Response> {
     let user_id = account.user.id;
-    let entry = match cloud.files.resolve(user_id, &segments(&input.path)).await {
+    let entry = match drive::at_path(&cloud, user_id, &segments(&input.path)).await {
         Ok(entry) => entry,
         Err(Error::NotFound) => {
             return Ok(ocs.failure(404, "Wrong path, file/folder does not exist"));
@@ -230,7 +230,7 @@ fn segments(path: &str) -> Vec<String> {
 }
 
 async fn format_share(cloud: &Cloud, user_id: i64, share: &Share) -> laravel::Result<Value> {
-    let entry = cloud.files.find(user_id, share.node_id).await?;
+    let entry = drive::entry(cloud, user_id, share.node_id).await?;
     let path = path_of(cloud, user_id, &entry).await?;
     let owner = cloud.users.find(share.sharer_id).await?;
     let node = &entry.node;
@@ -245,16 +245,16 @@ async fn format_share(cloud: &Cloud, user_id: i64, share: &Share) -> laravel::Re
         "parent": null,
         "expiration": share.expires_at.map(dates::format_date),
         "token": null,
-        "uid_file_owner": entry.owner_username,
+        "uid_file_owner": entry.owner.username,
         "note": "",
         "label": "",
-        "displayname_file_owner": entry.owner_name,
+        "displayname_file_owner": entry.owner.name,
         "path": path,
         "item_type": if node.is_dir { "folder" } else { "file" },
         "item_permissions": entry.permissions.bits(),
         "mimetype": node.mime,
         "has_preview": node.content().is_ok() && thumbnails::can_thumbnail(&node.mime, node.size),
-        "storage_id": format!("home::{}", entry.owner_username),
+        "storage_id": format!("home::{}", entry.owner.username),
         "storage": 1,
         "item_source": node.id,
         "file_source": node.id,
@@ -302,9 +302,11 @@ fn grantee_fields(grantee: &Grantee) -> Value {
 }
 
 async fn path_of(cloud: &Cloud, user_id: i64, entry: &Entry) -> laravel::Result<String> {
-    let crumbs = cloud.files.crumbs(user_id, entry.node.id).await?;
-    let names: Vec<String> = crumbs.into_iter().skip(1).map(|crumb| crumb.name).collect();
-    let _ = entry;
+    let mut c = cloud.base.connection().await?;
+    let ctx = drive::person(cloud, user_id);
+    let mut trails = paths(&mut c, &ctx, &[entry.node.id]).await?;
+    let trail = trails.remove(&entry.node.id).unwrap_or_default();
+    let names: Vec<String> = trail.into_iter().skip(1).map(|crumb| crumb.name).collect();
 
     Ok(format!("/{}", names.join("/")))
 }

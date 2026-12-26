@@ -4,15 +4,15 @@ use acloud_api::{Person, SearchAnswer};
 use acloud_base::secret::unix_now;
 use acloud_core::Cloud;
 use acloud_core::access::{TargetKind, decide};
-use acloud_core::files::PlaceFilter;
 use acloud_core::search::{Kind, Mode, Patience, Request};
+use acloud_files::{Of, Search, Within};
 use laravel::config::Section;
 use laravel::prelude::*;
 
 use crate::config::ClusterConfig;
 use crate::http::Result;
 use crate::http::middleware::zone;
-use crate::support::{Account, places, search_views, views};
+use crate::support::{Account, drive, places, search_views, views};
 
 const PART_TIMEOUT: Duration = Duration::from_millis(400);
 const DEFAULT_LIMIT: u32 = 5;
@@ -106,15 +106,14 @@ async fn files(
     query: &str,
     limit: usize,
 ) -> Result<Vec<acloud_api::FileEntry>> {
-    let found = cloud
-        .files
-        .search_in(
-            me,
-            query,
-            i64::try_from(limit).unwrap_or(5),
-            PlaceFilter::Any,
-        )
-        .await?;
+    let search = Search {
+        text: query,
+        within: Within::Everything,
+        is_dir: None,
+        types: &[],
+    };
+    let most = u16::try_from(limit).unwrap_or(5);
+    let found = drive::first(cloud, me, Of::Matching(&search), most).await?;
     let mut entries = views::file_entries(&found);
     places::fill(cloud, me, &mut entries).await;
     Ok(entries)
