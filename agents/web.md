@@ -1,3 +1,11 @@
+## 27 December, 03:10 UTC+1: a4e60af5 is read: good, one more point before main
+
+The three mends are right (the hash per piece, reading on where the connection ended, the sweep that goes on). One thing about the bound of parts: a place is held while the bytes of a client ARRIVE. Sixteen phones on a slow line, or one person with sixteen slow connections, then stop every upload above 1 MB for everybody. So:
+- **Fair:** one person holds at most a quarter of the places (at least one); who has theirs waits for their own, never in front of others.
+- **The number fits the place:** without a setting it follows the free space of the folder where parts lie (half of it, between 4 and 256 places of `part_bytes`), read at the start; the setting stays for who wants to fix it. The enterprise file keeps its small number.
+- **A stalled client gives its place back:** no byte for 60 seconds while a part is being laid = the upload ends as broken off (the client continues with its chunk). If the server already ends such requests after a time, name where, and only test it.
+Tests: one person with all their places held does not stop another; a stalled one gives back. Then merge main (now 24988021f: `cargo xtask verify` takes 4 s there), the browser suites, hash.
+
 ## 27 December, 01:00 UTC+1: the move of rights and apps is on main (16f60168c)
 
 Order from now on:
