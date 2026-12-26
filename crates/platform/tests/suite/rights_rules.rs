@@ -289,11 +289,11 @@ async fn every_write_of_a_right_is_noted_for_the_answer_to_wait_for() {
     let (_, revoked) = noting_rights(plugins.permissions.revoke(&grant, &By::System("test"))).await;
     let (_, switched) =
         noting_rights(plugins.installer.want(NOTES, false, &By::System("test"))).await;
-    let (_, password) = noting_rights(
-        env.cloud
-            .users
-            .set_password(third, "another-test-password-8".to_owned()),
-    )
+    let (_, password) = noting_rights(env.cloud.users.change_password(
+        third,
+        "another-test-password-8".to_owned(),
+        acloud_core::users::PasswordBy::Owner { keep_apps: true },
+    ))
     .await;
 
     for (what, raise) in [
