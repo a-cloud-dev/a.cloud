@@ -15,9 +15,8 @@ use std::sync::atomic::{AtomicU64, Ordering};
 
 use sqlx::{PgConnection, PgExecutor, PgPool};
 
-use crate::identity::Audit;
-use crate::plugins::{Kept, Proof};
 use crate::{Error, Result};
+use acloud_base::rights::{Kept, Proof};
 
 pub use choices::Choices;
 use evaluate::Subject;
@@ -33,7 +32,6 @@ pub use plugin::PluginKind;
 #[derive(Clone)]
 pub struct Iam {
     pub(crate) db: PgPool,
-    audit: Audit,
     rules: Kept<Vec<Rule>>,
     counters: Arc<Counters>,
 }
@@ -55,10 +53,9 @@ impl Counters {
 }
 
 impl Iam {
-    pub(crate) fn new(db: PgPool, audit: Audit, proof: Proof) -> Self {
+    pub(crate) fn new(db: PgPool, proof: Proof) -> Self {
         Self {
             db,
-            audit,
             rules: Kept::under(proof),
             counters: Arc::default(),
         }

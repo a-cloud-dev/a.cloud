@@ -17,7 +17,7 @@ pub async fn create_folder(ctx: &Ctx<'_>, args: &Args<'_>) -> Outcome {
     ctx.allow(parent).await?;
     let mut tx = ctx.cloud.base.begin();
     let paths = [vec![name.to_owned()]];
-    let made = create_folders(&mut tx, &ctx.person(), parent, &paths, Clash::Refuse).await?;
+    let made = create_folders(&mut tx, &ctx.acting(), parent, &paths, Clash::Refuse).await?;
     let made = only(made)?;
     tx.commit().await?;
     Ok(Done {
@@ -58,7 +58,7 @@ pub async fn upload_text(ctx: &Ctx<'_>, args: &Args<'_>) -> Outcome {
         draft: None,
     };
     let mut tx = ctx.cloud.base.begin();
-    let written = put(&mut tx, &ctx.person(), &text).await?;
+    let written = put(&mut tx, &ctx.acting(), &text).await?;
     tx.commit().await?;
     let verb = if written.is_created {
         "Created"
@@ -92,7 +92,7 @@ pub async fn move_file(ctx: &Ctx<'_>, args: &Args<'_>) -> Outcome {
         is_overwrite: false,
     };
     let mut tx = ctx.cloud.base.begin();
-    let moved = relocate(&mut tx, &ctx.person(), &[id], &target, Relocation::Move).await?;
+    let moved = relocate(&mut tx, &ctx.acting(), &[id], &target, Relocation::Move).await?;
     let moved = only(moved)?;
     tx.commit().await?;
     Ok(Done {
@@ -107,7 +107,7 @@ pub async fn trash(ctx: &Ctx<'_>, args: &Args<'_>) -> Outcome {
     ctx.allow_below(id).await?;
     let entry = ctx.entry(id).await?;
     let mut tx = ctx.cloud.base.begin();
-    to_trash(&mut tx, &ctx.person(), &[id]).await?;
+    to_trash(&mut tx, &ctx.acting(), &[id]).await?;
     tx.commit().await?;
     Ok(Done {
         text: format!(

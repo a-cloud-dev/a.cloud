@@ -27,8 +27,8 @@ pub async fn paths(
     ids: &[i64],
 ) -> Result<HashMap<i64, Vec<Crumb>>> {
     let (me, query) = match ctx.actor {
-        Actor::Person(me) => (me, &PATHS),
         Actor::Link(link) => (link, &LINK_PATHS),
+        _ => (ctx.require_person()?, &PATHS),
     };
     let steps: Vec<Step> = sqlx::query_as(query.as_str())
         .bind(me)

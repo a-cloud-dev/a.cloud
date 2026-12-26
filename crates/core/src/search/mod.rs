@@ -27,7 +27,6 @@ use acloud_files::blobs::Blobs;
 use sqlx::PgPool;
 
 use crate::iam::Iam;
-use crate::identity::Audit;
 
 pub use embed::{DIMENSIONS, EmbedKind, Embedder, EmbeddingChange, EmbeddingSettings};
 pub use extract::Extractor;
@@ -45,7 +44,6 @@ pub struct Search {
     base: Db,
     blobs: Blobs,
     iam: Iam,
-    audit: Audit,
     extractor: Arc<OnceLock<Arc<dyn Extractor>>>,
     embedder: Arc<OnceLock<Arc<dyn Embedder>>>,
     reranker: Arc<OnceLock<Arc<dyn Reranker>>>,
@@ -53,13 +51,12 @@ pub struct Search {
 }
 
 impl Search {
-    pub(crate) fn new(db: PgPool, base: Db, blobs: Blobs, iam: Iam, audit: Audit) -> Self {
+    pub(crate) fn new(db: PgPool, base: Db, blobs: Blobs, iam: Iam) -> Self {
         Self {
             db,
             base,
             blobs,
             iam,
-            audit,
             extractor: Arc::new(OnceLock::new()),
             embedder: Arc::new(OnceLock::new()),
             reranker: Arc::new(OnceLock::new()),

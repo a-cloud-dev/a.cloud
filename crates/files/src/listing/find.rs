@@ -27,13 +27,13 @@ pub enum Which<'a> {
 
 pub async fn find(c: &mut PgConnection, ctx: &Ctx<'_>, which: Which<'_>) -> Result<Vec<Entry>> {
     let found = match (ctx.actor, which) {
-        (Actor::Person(me), Which::Ids(ids)) => by_ids(c, me, ids).await?,
-        (Actor::Person(me), Which::Path(path)) => at_path(c, me, &normalize_all(path))
+        (Actor::Link(link), Which::Ids(ids)) => in_order(ids, link_rows(c, link, ids).await?),
+        (Actor::Link(link), Which::Path(path)) => below_link(c, link, &normalize_all(path)).await?,
+        (_, Which::Ids(ids)) => by_ids(c, ctx.require_person()?, ids).await?,
+        (_, Which::Path(path)) => at_path(c, ctx.require_person()?, &normalize_all(path))
             .await?
             .into_iter()
             .collect(),
-        (Actor::Link(link), Which::Ids(ids)) => in_order(ids, link_rows(c, link, ids).await?),
-        (Actor::Link(link), Which::Path(path)) => below_link(c, link, &normalize_all(path)).await?,
     };
     lensed(c, ctx, found).await
 }

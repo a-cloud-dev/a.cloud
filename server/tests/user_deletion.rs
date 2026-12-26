@@ -1,8 +1,10 @@
 #![expect(clippy::expect_used)]
 
 use crate::support;
+use acloud_base::Ask;
+use acloud_base::audit::Filter;
+use acloud_base::audit::search;
 use acloud_core::Cloud;
-use acloud_core::identity::AuditFilter;
 use acloud_core::users::deletion::Fate;
 use laravel::testing::prelude::*;
 
@@ -140,16 +142,18 @@ async fn erasing_an_account_now_is_recorded_with_the_administrator(app: Applicat
         .await
         .assert_redirect_back();
 
-    let filter = AuditFilter {
+    let filter = Filter {
         action: Some("admin.user.purge".to_owned()),
-        ..AuditFilter::default()
+        ..Filter::default()
     };
-    let entries = cloud
-        .identity
-        .audit
-        .search(&filter, 10)
-        .await
-        .expect("audit");
+    let entries = search(
+        &mut cloud.base.connection().await.expect("connection"),
+        &filter,
+        &Ask::first(10),
+    )
+    .await
+    .expect("audit")
+    .items;
     assert_eq!(entries.len(), 1);
     assert_eq!(entries[0].actor_id, Some(admin.user.id));
     assert_eq!(entries[0].object_label, "leaver");

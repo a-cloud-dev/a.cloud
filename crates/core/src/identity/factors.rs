@@ -3,9 +3,9 @@ use sqlx::PgPool;
 
 use super::recovery;
 use super::sessions::end_what_remembers;
-use crate::plugins::commit_rights;
 use crate::secret::unix_now;
 use crate::{Error, Result};
+use acloud_base::rights::commit_rights;
 
 const FAILURE_WINDOW: i64 = 15 * 60;
 const CODES_FROM_ONE_PLACE: Attempts = Attempts::new(5, FAILURE_WINDOW);

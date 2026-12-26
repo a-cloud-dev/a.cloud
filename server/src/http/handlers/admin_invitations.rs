@@ -112,7 +112,7 @@ pub async fn accept(
         &arrival,
         Actor::known(user.id, &user.username),
         "invitation.accept",
-        acloud_core::identity::Outcome::Ok,
+        acloud_base::audit::Outcome::Ok,
         Object::user(user.id, &user.username),
         &[],
     )

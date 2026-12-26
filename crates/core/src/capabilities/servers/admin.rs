@@ -5,7 +5,7 @@ use super::{ApprovedServer, Servers};
 use crate::capabilities::audit::record;
 use crate::capabilities::settings::require_operator;
 use crate::capabilities::{CapabilityError, CapabilityResult};
-use crate::plugins::commit_rights;
+use acloud_base::rights::commit_rights;
 
 const DECLARED: &str = "WITH live AS (SELECT m.digest FROM plugin_component_scopes s
         JOIN plugin_component_live_members m

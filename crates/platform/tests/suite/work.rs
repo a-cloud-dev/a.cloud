@@ -1,8 +1,10 @@
+use acloud_base::Ask;
+use acloud_base::audit::search;
 use std::collections::BTreeMap;
 use std::time::{Duration, SystemTime, UNIX_EPOCH};
 
+use acloud_base::audit::Filter;
 use acloud_core::capabilities::{Claim, Delivery, Work};
-use acloud_core::identity::AuditFilter;
 use acloud_core::users::UserUpdate;
 use acloud_runtime::{Call, Identity, Val};
 
@@ -188,11 +190,14 @@ async fn failed_work_is_tried_again_with_longer_pauses_and_then_given_up() {
     }
 
     assert_eq!(attempts, (1..=10).collect::<Vec<u32>>());
-    let filter = AuditFilter {
+    let filter = Filter {
         action: Some("component.work_failed".into()),
-        ..AuditFilter::default()
+        ..Filter::default()
     };
-    let audit = env.cloud.identity.audit.search(&filter, 100).await.unwrap();
+    let mut connection = env.cloud.base.connection().await.expect("connection");
+    let ask = Ask::first(100);
+    let found = search(&mut connection, &filter, &ask);
+    let audit = found.await.unwrap().items;
     assert_eq!(audit.len(), 1);
 }
 

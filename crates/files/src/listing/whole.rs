@@ -79,8 +79,7 @@ pub(super) async fn entries(
     let reach = i64::try_from(reach).unwrap_or(i64::MAX);
     let me = match (actor, of) {
         (Actor::Link(link), Of::Folder(id)) => return below_link(c, link, id).await,
-        (Actor::Link(_), _) => return Err(Error::Forbidden),
-        (Actor::Person(me), _) => me,
+        _ => actor.account().ok_or(Error::Forbidden)?,
     };
     let rows: Vec<EntryRow> = match of {
         Of::Folder(id) => {

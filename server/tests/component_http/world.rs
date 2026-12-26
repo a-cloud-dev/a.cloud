@@ -1,8 +1,8 @@
+use super::recorded::newest;
 use std::path::Path;
 use std::time::Duration;
 
 use acloud_core::Cloud;
-use acloud_core::identity::AuditFilter;
 use acloud_core::plugins::PluginRegistry;
 use acloud_plugins::{
     RegistryPackageEntry, artwork, build_acpkg, sha256_hex, sign_bytes, verify_component_package,
@@ -180,15 +180,9 @@ impl World {
     }
 
     pub async fn audited(&self, action: &str) -> String {
-        let cloud = self.app.resolve::<Cloud>().await;
         let written = async {
             loop {
-                let events = cloud
-                    .identity
-                    .audit
-                    .search(&AuditFilter::default(), 50)
-                    .await
-                    .expect("audit events");
+                let events = newest(self, 50).await;
                 let found = events.into_iter().find(|event| {
                     event.action == action
                         && event.details.values().any(|value| value.contains("#note"))

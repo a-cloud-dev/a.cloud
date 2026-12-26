@@ -1,3 +1,4 @@
+use acloud_base::audit::note;
 use std::collections::BTreeMap;
 use std::net::IpAddr;
 use std::slice;
@@ -5,9 +6,9 @@ use std::sync::{Arc, Weak};
 use std::time::Duration;
 
 use acloud_base::Error;
+use acloud_base::audit::{Event, Outcome};
 use acloud_core::Cloud;
 use acloud_core::access::ZoneSnapshot;
-use acloud_core::identity::{NewAuditEvent, Outcome};
 use acloud_core::plugins::{AllowedOutgoing, DEFAULT_COMPONENT_SCOPE};
 use acloud_core::users::User;
 use acloud_platform::{ClientConfig, Outward};
@@ -174,7 +175,7 @@ impl PartHost {
         if let Err(error) = found {
             details.insert("reason".to_owned(), error.to_string());
         }
-        let event = NewAuditEvent {
+        let event = Event {
             actor_id: found.as_ref().ok().map(|(user, _)| user.id),
             actor_name: name
                 .chars()
@@ -194,7 +195,7 @@ impl PartHost {
             user_agent: String::new(),
             details,
         };
-        if let Err(error) = self.cloud.identity.audit.record(event).await {
+        if let Err(error) = note(&self.cloud.base, event).await {
             tracing::warn!(%error, "the audit row of a login on a connection was not written");
         }
     }

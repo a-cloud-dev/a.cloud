@@ -1,6 +1,3 @@
-mod audit;
-mod audit_export;
-mod audit_search;
 mod devices;
 mod factors;
 mod notices;
@@ -18,9 +15,6 @@ mod steps;
 
 use sqlx::PgPool;
 
-pub use audit::{Audit, AuditEvent, NewAuditEvent, Outcome};
-pub(crate) use audit::{record_audit_in, text_details};
-pub use audit_search::AuditFilter;
 pub use devices::Devices;
 pub use factors::{Factors, Guess, TotpState};
 pub use notices::{Notice, Notices};
@@ -49,7 +43,6 @@ pub struct Identity {
     pub steps: Steps,
     pub devices: Devices,
     pub notices: Notices,
-    pub audit: Audit,
     pub policy: Policy,
 }
 
@@ -64,7 +57,6 @@ impl Identity {
             steps: Steps::new(db.clone()),
             devices: Devices::new(db.clone()),
             notices: Notices::new(db.clone()),
-            audit: Audit::new(db.clone()),
             policy: Policy::new(db),
         }
     }

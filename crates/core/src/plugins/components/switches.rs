@@ -1,7 +1,7 @@
 use serde_json::json;
 use sqlx::PgConnection;
 
-use crate::plugins::commit_rights;
+use acloud_base::rights::commit_rights;
 
 use super::super::Plugins;
 use super::activation::{Activation, Cutover, Switch, apply};

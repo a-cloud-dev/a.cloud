@@ -22,10 +22,9 @@ pub mod hooks;
 
 use crate::Result;
 use crate::iam::Iam;
-use crate::identity::Audit;
-use crate::plugins::Proof;
 use crate::secret::{random_token, unix_now};
 use crate::server_login::role_of;
+use acloud_base::rights::Proof;
 
 const PREFIX: &str = "acloud_t_";
 const STALE_AFTER_SECONDS: i64 = 3600;
@@ -38,7 +37,7 @@ pub struct TestDatabase {
 }
 
 pub fn gate_over(db: &PgPool) -> Iam {
-    Iam::new(db.clone(), Audit::new(db.clone()), Proof::default())
+    Iam::new(db.clone(), Proof::default())
 }
 
 impl Drop for TestDatabase {

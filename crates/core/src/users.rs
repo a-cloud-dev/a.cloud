@@ -14,10 +14,10 @@ pub use filter::UserFilter;
 pub(crate) use login::person_named;
 
 use crate::files::txn::Gate;
-use crate::plugins::commit_rights;
 use crate::secret::{fresh_etag, unix_now};
 use crate::security_overview::{EndedAccess, end_access_of};
 use crate::{Error, Result};
+use acloud_base::rights::commit_rights;
 
 const FIRST_ADMIN_LOCK: i64 = -1;
 const ADMIN_SET_LOCK: i64 = -2;

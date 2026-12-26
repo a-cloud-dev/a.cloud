@@ -1,5 +1,5 @@
 use acloud_api::{AiBlock, AiEntityCard, AiImageAttachment};
-use acloud_base::{Ask, Ctx};
+use acloud_base::Ask;
 use acloud_core::search::{Kind, Mode, Patience, Request};
 use acloud_files::{Entry, Of, Search, View, Within, list};
 use base64::Engine as _;
@@ -85,7 +85,7 @@ async fn photos(env: &ToolEnv<'_>, text: &str, most: u16) -> acloud_base::Result
         is_dir: Some(false),
         types: &["image/*".to_owned()],
     };
-    let ctx = Ctx::person(env.account.user.id, &env.cloud.iam);
+    let ctx = env.acting();
     let mut c = env.cloud.base.connection().await?;
     let ask = Ask::first(most);
     let page = list(&mut c, &ctx, Of::Matching(&search), &View::default(), &ask).await?;
@@ -121,6 +121,9 @@ pub async fn find_photos(env: &ToolEnv<'_>, args: &Value) -> Result<ToolOutcome,
 
 #[cfg(test)]
 mod tests {
+    use std::path::Path;
+
+    use acloud_base::{ADMINISTER, Error};
     use acloud_core::access::{TrustContext, ZoneSnapshot};
     use acloud_core::testing::filing::Put;
     use acloud_core::users::NewUser;
@@ -132,58 +135,68 @@ mod tests {
     use super::{ToolEnv, find_photos};
     use crate::support::Account;
 
-    #[tokio::test]
-    async fn a_photo_in_remote_storage_is_shown_to_the_assistant() {
+    async fn cloud_in(data: &Path, remote: Option<Remote>) -> Cloud {
         let base = std::env::var("DATABASE_URL").expect("a database");
-        let data = tempfile::tempdir().expect("a directory");
         let config = CloudConfig {
             database_url: acloud_core::testing::empty_database(&base)
                 .await
                 .expect("an empty database"),
-            data: data.path().to_owned(),
+            data: data.to_owned(),
             max_connections: 4,
             app_key: "a key only of the tests".to_owned(),
         };
+        Cloud::open_with(&config, remote, None)
+            .await
+            .expect("the cloud")
+    }
+
+    async fn alice(cloud: &Cloud, is_admin: bool) -> Account {
+        let new = NewUser {
+            username: "alice".to_owned(),
+            display_name: "Alice".to_owned(),
+            email: None,
+            password: "correct horse battery".to_owned(),
+            is_admin,
+            quota_bytes: None,
+        };
+        let id = cloud.users.create(new).await.expect("a user").id;
+        Account::from(cloud.users.credentials(id).await.expect("credentials"))
+    }
+
+    fn trust() -> TrustContext {
+        TrustContext {
+            zone_id: "test".to_owned(),
+            zone_label: "Test".to_owned(),
+            rank: 0,
+            bound_by_container: false,
+        }
+    }
+
+    #[tokio::test]
+    async fn a_photo_in_remote_storage_is_shown_to_the_assistant() {
+        let data = tempfile::tempdir().expect("a directory");
         let remote = Remote {
             store: FolderStore::open(&data.path().join("bucket")).expect("a store"),
             copy_bytes: u64::MAX,
         };
-        let cloud = Cloud::open_with(&config, Some(remote), None)
-            .await
-            .expect("the cloud");
-        let user = cloud
-            .users
-            .create(NewUser {
-                username: "alice".to_owned(),
-                display_name: "Alice".to_owned(),
-                email: None,
-                password: "correct horse battery".to_owned(),
-                is_admin: false,
-                quota_bytes: None,
-            })
-            .await
-            .expect("a user");
+        let cloud = cloud_in(data.path(), Some(remote)).await;
+        let account = alice(&cloud, false).await;
+        let user = account.user.id;
         let bytes = futures_util::stream::iter([Ok::<_, std::io::Error>(
             bytes::Bytes::from_static(b"not really a picture"),
         )]);
         let (blob, ()) = cloud.blobs.store(bytes, None, ()).await.expect("a blob");
-        let root = cloud.files().root(user.id).await.expect("root").node.id;
+        let root = cloud.files().root(user).await.expect("root").node.id;
         cloud
             .files()
-            .put(user.id, Put::new(root, "cat.png", blob))
+            .put(user, Put::new(root, "cat.png", blob))
             .await
             .expect("a file");
-        let account = Account::from(cloud.users.credentials(user.id).await.expect("credentials"));
         let env = ToolEnv {
             account: &account,
             cloud: &cloud,
             snapshot: &ZoneSnapshot::default(),
-            trust: &TrustContext {
-                zone_id: "test".to_owned(),
-                zone_label: "Test".to_owned(),
-                rank: 0,
-                bound_by_container: false,
-            },
+            trust: &trust(),
         };
 
         let outcome = find_photos(&env, &json!({ "query": "cat" }))
@@ -191,5 +204,23 @@ mod tests {
             .expect("photos");
 
         assert_eq!(outcome.images.len(), 1);
+    }
+
+    #[tokio::test]
+    async fn the_assistant_of_an_administrator_does_not_administer() {
+        let data = tempfile::tempdir().expect("a directory");
+        let cloud = cloud_in(data.path(), None).await;
+        let account = alice(&cloud, true).await;
+        let env = ToolEnv {
+            account: &account,
+            cloud: &cloud,
+            snapshot: &ZoneSnapshot::default(),
+            trust: &trust(),
+        };
+
+        let mut c = cloud.base.connection().await.expect("a connection");
+        let asked = env.acting().require(&mut c, ADMINISTER).await;
+
+        assert!(matches!(asked, Err(Error::Forbidden)));
     }
 }

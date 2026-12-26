@@ -2,9 +2,11 @@ use acloud_api::{
     AdminSessionView, AdminUser, ImportProblemView, ImportRowView, ImportUsersResult,
     InvitationView, UserDetailView, UserFactorsView,
 };
+use acloud_base::Ask;
+use acloud_base::audit::Filter;
+use acloud_base::audit::search;
 use acloud_core::Cloud;
 use acloud_core::groups::Group;
-use acloud_core::identity::AuditFilter;
 use acloud_core::users::UserFilter;
 use acloud_core::users::import::{self, Outcome};
 use acloud_core::users::invitations::Invitation;
@@ -17,7 +19,7 @@ use crate::support::drive;
 use crate::support::props::{every_group, open_teams};
 use crate::support::views;
 
-const EVENTS: i64 = 20;
+const EVENTS: u16 = 20;
 const OTHERS: i64 = 500;
 
 #[laravel::input]
@@ -89,17 +91,14 @@ async fn factors_of(cloud: &Cloud, id: i64) -> Result<UserFactorsView> {
 }
 
 async fn events_of(cloud: &Cloud, username: &str) -> Result<Vec<acloud_api::AuditEventView>> {
-    Ok(cloud
-        .identity
-        .audit
-        .search(
-            &AuditFilter {
-                object: Some(username.to_owned()),
-                ..AuditFilter::default()
-            },
-            EVENTS,
-        )
-        .await?
+    let about = Filter {
+        object: Some(username.to_owned()),
+        ..Filter::default()
+    };
+    let mut connection = cloud.base.connection().await?;
+    let found = search(&mut connection, &about, &Ask::first(EVENTS)).await?;
+    Ok(found
+        .items
         .into_iter()
         .map(|row| acloud_api::AuditEventView {
             id: row.id,

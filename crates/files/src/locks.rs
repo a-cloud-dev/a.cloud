@@ -224,8 +224,8 @@ pub async fn sweep(tx: &mut Tx) -> Result<u64> {
 }
 
 fn may_pass(actor: Actor, keys: Keys<'_>, lock: &InTheWay) -> bool {
-    let is_mine = actor == Actor::Person(lock.owner_id);
-    let is_on_my_file = actor == Actor::Person(lock.node_owner);
+    let is_mine = actor.account() == Some(lock.owner_id);
+    let is_on_my_file = actor.account() == Some(lock.node_owner);
     match keys {
         Keys::OfPerson => is_mine || is_on_my_file,
         Keys::Tokens(held) => (is_on_my_file && !is_mine) || held.contains(&lock.token),

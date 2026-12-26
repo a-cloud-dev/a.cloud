@@ -21,7 +21,7 @@ async fn note(w: &World, person: i64, node: i64, value: &str) {
 }
 
 async fn notes(w: &World, person: i64, node: i64) -> Vec<String> {
-    let mut c = w.cloud.base.connection().await.unwrap();
+    let mut c = w.cloud.base.connection().await.expect("connection");
     let ctx = Ctx::person(person, &w.cloud.iam);
     let mut found = properties::list(&mut c, &ctx, &[node]).await.unwrap();
     let own = found.remove(&node).unwrap_or_default();

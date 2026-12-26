@@ -4,7 +4,7 @@ use sqlx::{FromRow, PgConnection, PgPool};
 
 use crate::access::{ZoneSnapshot, load_zones};
 use crate::error::Result;
-use crate::transactions::begin_snapshot;
+use acloud_base::transactions::begin_snapshot;
 
 use super::super::components::ComponentHop;
 

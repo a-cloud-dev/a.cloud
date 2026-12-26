@@ -1,21 +1,25 @@
 mod attempts;
+pub mod audit;
 mod client_body;
 mod ctx;
 mod db;
 pub mod error;
 mod like;
+pub mod listener;
 pub mod notices;
 mod own_path;
 mod page;
 pub mod passwords;
 pub mod pool;
+pub mod rights;
 pub mod secret;
 mod settings;
+pub mod transactions;
 mod turns;
 
 pub use attempts::{Attempts, address_key};
 pub use client_body::{BrokenBody, client_body, read_failure};
-pub use ctx::{Actor, Ctx, Gate, Keys, Lens};
+pub use ctx::{ADMINISTER, Actor, Ctx, Gate, Keys, Lens};
 pub use db::{BACKUP_LOCK, Db, Tx};
 pub use error::{Error, Result};
 pub use like::escape_like;

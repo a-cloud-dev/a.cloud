@@ -2,9 +2,9 @@ use sqlx::{FromRow as _, Row as _};
 
 use super::Iam;
 use super::model::{Condition, Effect, Kind, Principal, Resource, Rule, RuleFields};
-use crate::plugins::commit_rights;
 use crate::secret::unix_now;
 use crate::{Error, Result};
+use acloud_base::rights::commit_rights;
 
 #[derive(sqlx::FromRow)]
 struct RuleRow {

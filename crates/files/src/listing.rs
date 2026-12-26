@@ -1,7 +1,7 @@
 use std::collections::HashMap;
 
 use acloud_base::secret::unix_now;
-use acloud_base::{Actor, Ask, Ctx, Error, Page, Result};
+use acloud_base::{Ask, Ctx, Error, Page, Result};
 use sqlx::postgres::PgRow;
 use sqlx::{FromRow, PgConnection, Row};
 
@@ -126,11 +126,9 @@ pub async fn list(
     view: &View,
     ask: &Ask,
 ) -> Result<Page<Entry>> {
-    let page = match (ctx.actor, of) {
-        (Actor::Person(me), Of::Folder(id)) if view.is_plain() => {
-            folder::by_name(c, me, id, ask).await?
-        }
-        (Actor::Person(me), Of::Folder(id)) => folder::ordered(c, me, id, view, ask).await?,
+    let page = match (ctx.actor.account(), of) {
+        (Some(me), Of::Folder(id)) if view.is_plain() => folder::by_name(c, me, id, ask).await?,
+        (Some(me), Of::Folder(id)) => folder::ordered(c, me, id, view, ask).await?,
         _ => whole::page(c, ctx, of, view, ask).await?,
     };
     Ok(Page {
@@ -145,8 +143,8 @@ pub async fn select(
     of: Of<'_>,
     view: &View,
 ) -> Result<Vec<i64>> {
-    let items = match (ctx.actor, of) {
-        (Actor::Person(me), Of::Folder(id)) => folder::index(c, me, id).await?.0,
+    let items = match (ctx.actor.account(), of) {
+        (Some(me), Of::Folder(id)) => folder::index(c, me, id).await?.0,
         _ => whole::entries(c, ctx.actor, of, whole::MAX_FOUND)
             .await?
             .iter()

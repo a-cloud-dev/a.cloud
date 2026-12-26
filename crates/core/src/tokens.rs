@@ -4,10 +4,10 @@ use acloud_base::{Attempts, Db, address_key};
 use sqlx::PgPool;
 
 use crate::identity::{Policy, second_factor_applies};
-use crate::plugins::commit_rights;
 use crate::secret::{digest, random_token, unix_now};
 use crate::users::{User, Users, person_named};
 use crate::{Error, Result};
+use acloud_base::rights::commit_rights;
 
 mod app_only;
 mod flights;

@@ -9,7 +9,6 @@ groups = ["group_members", "groups"]
 home = ["user_preferences"]
 iam = ["iam_rules"]
 identity = [
-    "audit_events",
     "identities",
     "known_devices",
     "login_sessions",
@@ -60,8 +59,6 @@ plugins = [
     "plugin_registries",
     "plugin_resource_shares",
     "plugin_resources",
-    "plugin_rights_nodes",
-    "plugin_rights_revision",
     "plugin_search_entries",
     "plugin_secrets",
     "plugin_servers",

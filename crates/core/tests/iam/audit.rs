@@ -1,24 +1,25 @@
+use acloud_base::Ask;
+use acloud_base::audit::search;
+use acloud_base::audit::{Filter, Recorded};
 use acloud_core::iam::Principal;
-use acloud_core::identity::{AuditEvent, AuditFilter};
 use acloud_core::shares::NewGrantee;
 use acloud_files::Permissions;
 use sqlx::PgPool;
 
 use crate::kit::*;
 
-async fn events(w: &World, prefix: &str) -> Vec<AuditEvent> {
-    w.cloud
-        .identity
-        .audit
-        .search(
-            &AuditFilter {
-                action: Some(prefix.to_owned()),
-                ..AuditFilter::default()
-            },
-            100,
-        )
-        .await
-        .expect("audit")
+async fn events(w: &World, prefix: &str) -> Vec<Recorded> {
+    search(
+        &mut w.cloud.base.connection().await.expect("connection"),
+        &Filter {
+            action: Some(prefix.to_owned()),
+            ..Filter::default()
+        },
+        &Ask::first(100),
+    )
+    .await
+    .expect("audit")
+    .items
 }
 
 #[sqlx::test]

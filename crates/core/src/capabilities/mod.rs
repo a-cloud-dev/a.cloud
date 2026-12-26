@@ -67,13 +67,13 @@ pub use work::{Claim, Delivery, NewJob, Work, WorkQueue, WorkRest};
 
 use std::sync::Arc;
 
+use acloud_base::rights::Proof;
 use acloud_files::blobs::Blobs;
 use sqlx::pool::PoolConnection;
 use sqlx::{PgPool, Postgres};
 
 use self::allowance::Allowance;
 use self::secrets::Vault;
-use crate::plugins::Proof;
 
 #[derive(Debug, Clone, PartialEq, Eq, thiserror::Error)]
 pub enum CapabilityError {

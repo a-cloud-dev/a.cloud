@@ -1,8 +1,8 @@
 use std::time::{Duration, Instant};
 
+use acloud_base::rights::{WITHDRAWN_WITHIN, noting_rights};
 use acloud_core::Cloud;
 use acloud_core::identity::Resolution;
-use acloud_core::plugins::{WITHDRAWN_WITHIN, noting_rights};
 use acloud_core::testing::rights::mute_notifications;
 use acloud_core::users::UserUpdate;
 use sqlx::PgPool;
