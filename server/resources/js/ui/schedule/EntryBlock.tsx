@@ -2,7 +2,6 @@ import { Fragment, memo, useSyncExternalStore } from 'react'
 import { useT } from '@/i18n'
 import { cn } from '../cn'
 import { SIGNAL_BG } from '../theme/signal'
-import type { FocusRegistry } from '../hooks/useFocusRegistry'
 import { useScheduleText } from './context'
 import { sameEntry } from './items'
 import type { MachineStore } from './machineStore'
@@ -17,7 +16,6 @@ type Props = {
   tabbable: boolean
   selected: boolean
   store: MachineStore
-  register: FocusRegistry['register']
 }
 
 const MAX_SIDE_BY_SIDE = 3
@@ -28,10 +26,10 @@ function sameBlock(a: Block, b: Block): boolean {
 }
 
 function sameProps(a: Props, b: Props): boolean {
-  return a.hourHeight === b.hourHeight && a.columnPx === b.columnPx && a.tabbable === b.tabbable && a.selected === b.selected && a.store === b.store && a.register === b.register && sameBlock(a.block, b.block)
+  return a.hourHeight === b.hourHeight && a.columnPx === b.columnPx && a.tabbable === b.tabbable && a.selected === b.selected && a.store === b.store && sameBlock(a.block, b.block)
 }
 
-export const EntryBlock = memo(function EntryBlock({ block, hourHeight, columnPx, tabbable, selected, store, register }: Props) {
+export const EntryBlock = memo(function EntryBlock({ block, hourHeight, columnPx, tabbable, selected, store }: Props) {
   const { fmt } = useScheduleText()
   const t = useT()
   const { item } = block
@@ -67,12 +65,12 @@ export const EntryBlock = memo(function EntryBlock({ block, hourHeight, columnPx
         <div className={cn('absolute rounded-sm opacity-25', SIGNAL_BG[entry.color])} style={{ top: top - bufferBefore, height: bufferBefore, left: style.left, width: style.width }} aria-hidden="true" />
       ) : null}
       <div
-        ref={(element) => register(item.key, element)}
         role="button"
         tabIndex={tabbable ? 0 : -1}
         className={cn(chipClass(entry, selected, dragging), 'group/ev touch-pan-y pr-1.5 pl-2.5 text-xs leading-4', compact ? 'flex items-center gap-1 py-0' : 'pt-0.5', narrow && 'pr-0.5 pl-2')}
         style={style}
         data-occ={item.key}
+        data-focus={item.key}
         aria-label={`${title}, ${range}${entry.detail ? `, ${entry.detail}` : ''}`}
         aria-pressed={selected}
         title={`${title}\n${range}`}

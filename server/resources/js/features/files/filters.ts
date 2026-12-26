@@ -42,7 +42,7 @@ export function applyFilters(entries: readonly FileEntry[], filters: Filters, no
   })
 }
 
-export function placeKey(entry: FileEntry): string | null {
+function placeKey(entry: FileEntry): string | null {
   const place = entry.place
   if (!place) return null
   return place.kind === 'folder' || place.kind === 'team' ? `${place.kind}:${place.id ?? ''}` : place.kind

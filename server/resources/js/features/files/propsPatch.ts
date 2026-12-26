@@ -1,7 +1,7 @@
 import type { Crumb, EntryPage, FileEntry } from '@/types/api'
 
-export type EntryRows = FileEntry[] | EntryPage
-export type FilesProps = { folder?: FileEntry; crumbs?: Crumb[]; entries?: EntryRows }
+type EntryRows = FileEntry[] | EntryPage
+type FilesProps = { folder?: FileEntry; crumbs?: Crumb[]; entries?: EntryRows }
 export type EntryUpdate = (entry: FileEntry) => FileEntry | null
 
 function isEntry(value: unknown): value is FileEntry {

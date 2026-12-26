@@ -66,6 +66,35 @@ export async function choose(label: string, option: string): Promise<void> {
   await press(option)
 }
 
+class DragEventOfTheBrowser extends MouseEvent {
+  readonly dataTransfer: DataTransfer | null
+  constructor(kind: string, init: DragEventInit = {}) {
+    super(kind, init)
+    this.dataTransfer = init.dataTransfer ?? null
+  }
+}
+
+Object.assign(globalThis, { DragEvent: DragEventOfTheBrowser })
+DataTransfer.prototype.setDragImage = () => undefined
+
+export async function touch(target: Element, kind: 'touchstart' | 'touchmove' | 'touchend' | 'touchcancel', x = 0, y = 0): Promise<{ scrolls: boolean }> {
+  const event = new Event(kind, { bubbles: true, cancelable: true })
+  const fingers = [{ clientX: x, clientY: y }]
+  Object.assign(event, { touches: kind === 'touchend' ? [] : fingers, changedTouches: fingers })
+  await act(async () => void target.dispatchEvent(event))
+  return { scrolls: !event.defaultPrevented }
+}
+
+export async function carry(from: Element, over: Element): Promise<void> {
+  const under = document.elementFromPoint
+  onTestFinished(() => void (document.elementFromPoint = under))
+  document.elementFromPoint = () => over
+  await touch(from, 'touchstart', 5, 5)
+  await act(() => new Promise<void>((done) => setTimeout(done, 450)))
+  await touch(from, 'touchmove', 5, 50)
+  await touch(from, 'touchend', 5, 50)
+}
+
 const PAGE = { component: 'Test', url: '/', version: null, props: { errors: {} }, flash: {}, rememberedState: {}, rescuedProps: [] }
 
 export function startPage(): void {

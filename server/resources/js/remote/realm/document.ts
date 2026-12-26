@@ -1,11 +1,11 @@
 import { createHash } from 'node:crypto'
 import { readFileSync } from 'node:fs'
 
-export type RealmDocument = { body: string; headers: Record<string, string> }
+type RealmDocument = { body: string; headers: Record<string, string> }
 
-export const realmLauncher = (): string => readFileSync(new URL('./launcher.js', import.meta.url), 'utf8')
+const realmLauncher = (): string => readFileSync(new URL('./launcher.js', import.meta.url), 'utf8')
 
-export function realmPolicy(launcher: string): string {
+function realmPolicy(launcher: string): string {
   const hash = createHash('sha256').update(launcher).digest('base64')
   return [
     'sandbox allow-scripts',

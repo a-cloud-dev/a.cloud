@@ -6,7 +6,7 @@ import { Button, IconButton } from './Button'
 import { noticeHost } from './dom/noticeHost'
 import type { LucideIcon } from './Icon'
 
-export type NoticeAction = { id: string; label: string; icon?: LucideIcon; tone?: 'primary' | 'danger' }
+type NoticeAction = { id: string; label: string; icon?: LucideIcon; tone?: 'primary' | 'danger' }
 
 type Props = { label: string; title: string; text?: string; leading?: ReactNode; actions: readonly NoticeAction[]; onAction: (id: string) => void; onClose?: () => void; polite?: boolean }
 

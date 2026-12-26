@@ -18,7 +18,7 @@ const SYSTEMS: ReadonlyArray<readonly [RegExp, string]> = [
 
 const find = (table: ReadonlyArray<readonly [RegExp, string]>, text: string): string | null => table.find(([pattern]) => pattern.test(text))?.[1] ?? null
 
-export type Device = { browser: string | null; system: string | null; client: string | null }
+type Device = { browser: string | null; system: string | null; client: string | null }
 
 export function parseDevice(agent: string): Device {
   const browser = find(BROWSERS, agent)

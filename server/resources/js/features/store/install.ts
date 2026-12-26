@@ -3,7 +3,7 @@ import type { StoreChoice, StoreOfferView } from '@/types/api'
 
 export type Picks = Readonly<Record<string, string>>
 
-export function chosen(offer: StoreOfferView, picks: Picks): StoreChoice[] {
+function chosen(offer: StoreOfferView, picks: Picks): StoreChoice[] {
   return offer.choices.flatMap(({ interface: wanted }) => {
     const provider = picks[wanted]
     return provider ? [{ interface: wanted, provider }] : []

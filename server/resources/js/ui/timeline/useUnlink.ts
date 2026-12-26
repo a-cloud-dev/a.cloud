@@ -1,4 +1,5 @@
 import type { KeyboardEvent, PointerEvent } from 'react'
+import { around, vertical } from '../keys'
 import { middle, near, type Joined } from './linkPaths'
 
 export type Picked = { key: string; source: string; target: string; anchor: string; x: number; y: number }
@@ -62,10 +63,10 @@ export function useUnlink({ links, column, picked, setPicked, hovered, setHovere
 
   const onKey = (event: KeyboardEvent) => {
     if (!picked) return
-    const turn = event.key === 'ArrowUp' ? -1 : event.key === 'ArrowDown' ? 1 : 0
+    const turn = vertical(event.key)
     if (turn !== 0) {
       const all = of(picked.anchor)
-      const next = all[(all.findIndex((link) => link.key === picked.key) + turn + all.length) % all.length]
+      const next = all[around(all.findIndex((link) => link.key === picked.key) + turn, all.length)]
       if (next) pick(next, picked.anchor, middle(next.points))
     } else if (event.key === 'Delete' || event.key === 'Backspace') remove()
     else if (event.key === 'Escape') {

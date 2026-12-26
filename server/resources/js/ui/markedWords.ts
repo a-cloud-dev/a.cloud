@@ -1,4 +1,4 @@
-export type Piece = { text: string; marked: boolean }
+type Piece = { text: string; marked: boolean }
 
 const literal = (word: string) => word.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')
 

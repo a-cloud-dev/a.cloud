@@ -5,9 +5,9 @@ import { IconButton } from './Button'
 import { copyText } from './dom/clipboard'
 import { notify, notifyError } from './dom/snackbar'
 
-type Props = { label: string; value: string; copyLabel?: string; copiedLabel?: string; failedLabel?: string }
+type Props = { label: string; value: string; copiedLabel?: string }
 
-export function CopyField({ label, value, copyLabel, copiedLabel, failedLabel }: Props) {
+export function CopyField({ label, value, copiedLabel }: Props) {
   const t = useT()
   return (
     <TextField
@@ -15,7 +15,7 @@ export function CopyField({ label, value, copyLabel, copiedLabel, failedLabel }:
       value={value}
       readOnly
       onChange={() => undefined}
-      trailing={<IconButton icon={CopyIcon} label={copyLabel ?? t('common.copy')} onClick={() => copyText(value).then((ok) => (ok ? notify(copiedLabel ?? t('common.copied')) : notifyError(failedLabel ?? t('error.generic'))))} />}
+      trailing={<IconButton icon={CopyIcon} label={t('common.copy')} onClick={() => copyText(value).then((ok) => (ok ? notify(copiedLabel ?? t('common.copied')) : notifyError(t('error.generic'))))} />}
     />
   )
 }

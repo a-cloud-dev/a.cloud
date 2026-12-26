@@ -26,7 +26,7 @@ export const ACTION_LABELS: Record<string, MessageKey | undefined> = {
   'iam.manage': 'admin.permissions.action.iam.manage',
 }
 
-export function appOfAction(catalogue: IamCatalogueView, action: string): string | null {
+function appOfAction(catalogue: IamCatalogueView, action: string): string | null {
   return catalogue.actions.find((entry) => entry.id === action)?.app ?? null
 }
 

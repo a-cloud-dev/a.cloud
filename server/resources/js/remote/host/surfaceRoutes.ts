@@ -1,7 +1,7 @@
 import type { Json } from '@a-cloud/ui/protocol'
 import { SURFACE_HELD_MESSAGES } from '../limits.ts'
 
-export type Deliver = (type: string, data: Json) => void
+type Deliver = (type: string, data: Json) => void
 
 export function createSurfaceRoutes() {
   const targets = new Map<number, Deliver>()

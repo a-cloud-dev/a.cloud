@@ -15,7 +15,7 @@ type Props = { name: string; id?: number; size?: number; label?: string; src?: s
 
 const DARKEST_FOR_BLACK_TEXT = 0.1791
 
-export function readableOn(color: string): '#000000' | '#ffffff' {
+function readableOn(color: string): '#000000' | '#ffffff' {
   const [red = 0, green = 0, blue = 0] = [1, 3, 5].map((start) => {
     const channel = Number.parseInt(color.slice(start, start + 2), 16) / 255
     return channel <= 0.04045 ? channel / 12.92 : ((channel + 0.055) / 1.055) ** 2.4

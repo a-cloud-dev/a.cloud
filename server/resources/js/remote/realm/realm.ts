@@ -9,7 +9,7 @@ export type Listener = { message: (message: GuestMessage) => void; fail: (reason
 
 const ASKED = /^\{"t":"(?:visit|call)","id":(\d+),"i":(\d+),/
 
-export const REALM_PATH = '/plugin-realm'
+const REALM_PATH = '/plugin-realm'
 
 export function startRealm(bundle: Uint8Array, listener: Listener): Realm {
   const frame = document.createElement('iframe')

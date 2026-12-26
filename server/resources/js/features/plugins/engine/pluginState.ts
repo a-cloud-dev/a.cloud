@@ -1,7 +1,7 @@
 import type { ComponentEngineView, ComponentVersionView } from '@/types/api'
 import { encodeSelection, select } from './engine'
 
-export type PluginState = {
+type PluginState = {
   running: string | null
   stalled: string | null
   ready: { version: string; reviewHref: string } | null
