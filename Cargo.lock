@@ -285,16 +285,21 @@ dependencies = [
 name = "acloud-runtime"
 version = "0.6.0"
 dependencies = [
+ "acloud-sandbox",
  "anyhow",
  "async-trait",
  "blake3",
  "bytes",
  "rcgen",
+ "rustix",
+ "sha2 0.10.9",
  "socket2",
+ "tempfile",
  "thiserror 2.0.21",
  "tokio",
  "tokio-rustls",
  "tokio-util",
+ "tracing",
  "wash-runtime",
  "wasmparser 0.254.2",
  "wasmtime",

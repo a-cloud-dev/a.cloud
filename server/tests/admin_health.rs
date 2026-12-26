@@ -31,6 +31,7 @@ async fn the_checks_name_each_part_and_the_database_passes(app: Application) {
         .equals("checks.2.id", "search")
         .equals("checks.3.id", "outgoing")
         .equals("checks.4.id", "renderer")
-        .equals("checks.6.id", "pluginStorage")
-        .equals("checks.6.status", "ok");
+        .equals("checks.6.id", "compiler")
+        .equals("checks.7.id", "pluginStorage")
+        .equals("checks.7.status", "ok");
 }

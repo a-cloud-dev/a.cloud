@@ -1,8 +1,8 @@
 use std::sync::{Arc, Mutex, RwLock, atomic::AtomicU64};
 
-use acloud_core::{Cloud, plugins::DEFAULT_COMPONENT_SCOPE};
+use acloud_core::{Cloud, capabilities::WorkRest, plugins::DEFAULT_COMPONENT_SCOPE};
 use acloud_platform::Border;
-use acloud_runtime::{Budget, Call, Caller, Limits, PluginId, Runtime, Val};
+use acloud_runtime::{Budget, Call, Caller, Limits, PluginId, ReadyApps, Runtime, Val};
 use tokio::task::JoinHandle;
 use tokio_util::{sync::CancellationToken, task::TaskTracker};
 
@@ -47,6 +47,7 @@ pub(super) struct Engine {
     pub(super) parts: Parts,
     pub(super) held_rooms: HeldRooms,
     pub(super) running: tokio::sync::Mutex<std::collections::BTreeMap<String, i64>>,
+    pub(super) rest: Arc<WorkRest>,
 }
 
 pub(super) fn limits() -> Limits {
@@ -59,17 +60,26 @@ pub(super) fn limits() -> Limits {
 }
 
 impl Engine {
-    pub(super) async fn start(cloud: Cloud, border: Border) -> laravel::Result<Self> {
+    pub(super) async fn start(
+        cloud: Cloud,
+        border: Border,
+        ready: ReadyApps,
+    ) -> laravel::Result<Self> {
         let services = Services::start(&cloud, border)
             .await
             .map_err(laravel::Error::msg)?;
         let authority = Arc::new(CoreAuthority::new(cloud.clone()));
         let (audit, audit_writer) = AuditQueue::start(cloud.clone());
         let platform = services.platform.clone();
-        let runtime =
-            Runtime::start_with_platform(limits(), authority.clone(), audit.clone(), platform)
-                .await
-                .map_err(|error| laravel::Error::new(500, error))?;
+        let runtime = Runtime::start_with_ready_apps(
+            limits(),
+            authority.clone(),
+            audit.clone(),
+            platform,
+            ready,
+        )
+        .await
+        .map_err(|error| laravel::Error::new(500, error))?;
         let parts = Parts::new(&cloud).await?;
         let held_rooms = HeldRooms::new(&services.capabilities, &cloud);
         Ok(Self {
@@ -87,6 +97,7 @@ impl Engine {
             parts,
             held_rooms,
             running: tokio::sync::Mutex::default(),
+            rest: Arc::default(),
         })
     }
 

@@ -64,12 +64,20 @@ async fn check_data(
     let mut found = health::checks(&cloud, &data_dir).await;
     found.push(binary("renderer", acloud_render::child_program()));
     found.push(binary("extractor", acloud_extract::child_program()));
+    found.push(compiler(runtime.compiler_problem().await));
     found.push(health::plugin_storage(&cloud).await);
     found.extend(runtime.parts_checks(&language).await);
     found.push(probes::version());
     let checks: Vec<HealthCheckView> = found.iter().map(view).collect();
 
     Ok(json!({ "checks": checks }))
+}
+
+fn compiler(problem: Option<String>) -> Check {
+    match problem {
+        None => Check::new("compiler", Status::Ok, Vec::new()),
+        Some(reason) => Check::new("compiler", Status::Warning, vec![("error", reason)]),
+    }
 }
 
 fn binary<E: std::fmt::Display>(

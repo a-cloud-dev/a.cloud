@@ -1,4 +1,5 @@
 mod activation;
+mod at_rest;
 mod backup;
 mod clock;
 mod concurrency;

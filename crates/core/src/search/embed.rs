@@ -23,6 +23,15 @@ const KEY_MODEL: &str = "search.embeddings.model";
 const KEY_RERANK: &str = "search.rerank.enabled";
 const KEY_KINDS: &str = "search.embeddings.kinds";
 const KEY_CONFIRMED: &str = "search.embeddings.confirmed";
+const KEYS: [&str; 7] = [
+    KEY_ENABLED,
+    KEY_REMOTE,
+    KEY_ENDPOINT,
+    KEY_MODEL,
+    KEY_RERANK,
+    KEY_KINDS,
+    KEY_CONFIRMED,
+];
 const PRIVATE_KINDS: [Kind; 1] = [Kind::Plugin];
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -116,21 +125,19 @@ impl Search {
     }
 
     pub async fn embedding_settings(&self) -> Result<EmbeddingSettings> {
-        let get = |key: &'static str| self.settings.get(key);
-        let confirmed = get(KEY_CONFIRMED).await?.unwrap_or_default();
-        let kinds = match get(KEY_KINDS).await? {
-            Some(text) => parse_kinds(&text),
-            None => default_kinds(),
-        };
+        let stored = self.settings.get_all(&KEYS).await?;
+        let get = |key: &str| stored.get(key).map(String::as_str);
+        let confirmed = get(KEY_CONFIRMED).unwrap_or_default();
+        let kinds = get(KEY_KINDS).map_or_else(default_kinds, parse_kinds);
         Ok(EmbeddingSettings {
-            enabled: get(KEY_ENABLED).await?.as_deref() == Some("1"),
-            remote: get(KEY_REMOTE).await?.as_deref() == Some("1"),
-            endpoint: get(KEY_ENDPOINT).await?.unwrap_or_default(),
+            enabled: get(KEY_ENABLED) == Some("1"),
+            remote: get(KEY_REMOTE) == Some("1"),
+            endpoint: get(KEY_ENDPOINT).unwrap_or_default().to_owned(),
             model: get(KEY_MODEL)
-                .await?
                 .filter(|model| !model.is_empty())
-                .unwrap_or_else(|| DEFAULT_MODEL.to_owned()),
-            rerank: get(KEY_RERANK).await?.as_deref() == Some("1"),
+                .unwrap_or(DEFAULT_MODEL)
+                .to_owned(),
+            rerank: get(KEY_RERANK) == Some("1"),
             confirmed_by: confirmed.split(':').next().and_then(|id| id.parse().ok()),
             kinds,
         })

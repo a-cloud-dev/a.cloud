@@ -46,7 +46,7 @@ Everything also runs when the base is not a commit, the classifier differs from 
 The step `browser suite` runs `server/resources/e2e` in Chromium and Firefox against the server built by `browser server`. Every Playwright worker starts a server of its own with a new database `browser_suite_<port>` beside the one in `DATABASE_URL`, signs in once and reuses that session; both are removed at the end. A spec that needs a server without the traces of others names it with `test.use({ world: '…' })`. Server logs are in `server/test-results/servers`.
 
 ```sh
-cargo build -p acloud -p acloud-render -p acloud-extract
+cargo build -p acloud -p acloud-render -p acloud-extract -p acloud-runtime
 pnpm --dir server e2e
 pnpm --dir server exec playwright test files --project=firefox
 ```

@@ -13,7 +13,7 @@ const DECLARED: &str = "interface sql {
     variant error { denied, not-found, invalid(string), conflict(string), limit(string), unavailable }
     query: func() -> result<_, error>; }";
 
-struct Instant(Vec<PlatformInterface>);
+pub struct Instant(pub Vec<PlatformInterface>);
 
 struct Answer;
 

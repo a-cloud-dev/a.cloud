@@ -116,7 +116,7 @@ Run that nightly from cron on the Docker host:
 15 2 * * * cd /opt/acloud && docker compose -f deploy/compose.yml run --rm -T -v /srv/acloud-backups:/backups acloud backup:create /backups/$(date +\%Y-\%m-\%d-\%H\%M) >> /var/log/acloud-backup.log 2>&1
 ```
 
-The command refuses a directory that already holds a backup, so every run needs a new name; delete old directories yourself. Copy them off the machine (rsync, restic, rclone).
+The command refuses a directory that already holds a backup, so every run needs a new name; delete old directories yourself. Copy them off the machine (rsync, restic, rclone). If you also copy the data volume itself, leave out `ready-apps`: the server makes that folder anew.
 
 To restore on a new machine: set up the new instance (`deploy/setup.sh`, put the old `APP_KEY` into `deploy/.env`), start only the database, and run the restore before the first start of the server. The target must have no users and no files.
 

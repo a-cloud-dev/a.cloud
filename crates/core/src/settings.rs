@@ -1,3 +1,5 @@
+use std::collections::HashMap;
+
 use sqlx::PgPool;
 
 use crate::Result;
@@ -21,6 +23,15 @@ impl Settings {
                 .fetch_optional(&self.db)
                 .await?,
         )
+    }
+
+    pub async fn get_all(&self, keys: &[&str]) -> Result<HashMap<String, String>> {
+        let found: Vec<(String, String)> =
+            sqlx::query_as("SELECT key, value FROM settings WHERE key = ANY($1)")
+                .bind(keys)
+                .fetch_all(&self.db)
+                .await?;
+        Ok(found.into_iter().collect())
     }
 
     pub async fn insert_if_absent(&self, key: &str, value: &str) -> Result<String> {

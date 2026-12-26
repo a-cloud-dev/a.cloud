@@ -33,4 +33,12 @@ describe('the health page', () => {
     expect(html).toContain('gives to no app: Scanner (80)')
     expect(html).toContain('Update or remove the app.')
   })
+
+  it('says that apps work when they cannot be prepared once', () => {
+    const facts = [{ key: 'error', value: 'the child could not run' }]
+    const html = renderToStaticMarkup(<HealthView checks={[{ id: 'compiler', status: 'warning', facts }]} />)
+    expect(html).toContain('Apps work, but')
+    expect(html).toContain('the child could not run')
+    expect(html).toContain('How to fix')
+  })
 })

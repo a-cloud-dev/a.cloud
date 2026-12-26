@@ -3,6 +3,7 @@ use std::{future::Future, sync::Arc};
 use acloud_core::Cloud;
 use acloud_core::health::Check;
 use acloud_platform::{Border, Outward};
+use acloud_runtime::ReadyApps;
 use laravel::{Application, foundation::ApplicationBuilder};
 use tokio::sync::{Mutex, RwLock, watch};
 
@@ -78,7 +79,12 @@ impl ComponentRuntime {
         })
     }
 
-    pub(crate) async fn start(&self, cloud: Cloud, border: Border) -> laravel::Result<()> {
+    pub(crate) async fn start(
+        &self,
+        cloud: Cloud,
+        border: Border,
+        ready: ReadyApps,
+    ) -> laravel::Result<()> {
         {
             let mut state = self.0.lock().await;
             match &*state {
@@ -88,11 +94,18 @@ impl ComponentRuntime {
                 }
                 State::Idle => {}
             }
-            let engine = Engine::start(cloud, border).await?;
+            let engine = Engine::start(cloud, border, ready).await?;
             *state = State::Running(Arc::new(engine));
         }
         self.preload().await;
         Ok(())
+    }
+
+    pub(crate) async fn compiler_problem(&self) -> Option<String> {
+        match &*self.0.lock().await {
+            State::Running(engine) => engine.runtime.compiler_problem(),
+            State::Idle | State::Stopping(_) => None,
+        }
     }
 
     async fn preload(&self) {
@@ -163,7 +176,7 @@ impl ComponentRuntime {
         let outcome = match self.boot_and_start(app).await {
             Ok(()) => {
                 self.keep_parts(app).await;
-                serve_and_drain.await
+                self.following_work(serve_and_drain).await
             }
             Err(error) => Err(error),
         };
@@ -176,10 +189,27 @@ impl ComponentRuntime {
         }
     }
 
+    async fn following_work<T>(&self, serving: impl Future<Output = T>) -> T {
+        let followed = self
+            .flight()
+            .await
+            .map(|flight| (flight.engine().rest.clone(), flight.capabilities().clone()));
+        let Ok((rest, capabilities)) = followed else {
+            return serving.await;
+        };
+        tokio::pin!(serving);
+        tokio::select! {
+            served = &mut serving => served,
+            () = rest.follow(&capabilities) => serving.await,
+        }
+    }
+
     async fn boot_and_start(&self, app: &Application) -> laravel::Result<()> {
         app.boot().await?;
         let cloud = app.resolve::<Cloud>().await;
         let border = app.resolve::<Border>().await;
-        self.start((*cloud).clone(), (*border).clone()).await
+        let ready = app.resolve::<ReadyApps>().await;
+        self.start((*cloud).clone(), (*border).clone(), (*ready).clone())
+            .await
     }
 }

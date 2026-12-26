@@ -1,7 +1,9 @@
 mod delivery;
+mod rest;
 mod schedule;
 
 pub use delivery::{Claim, Delivery, Work};
+pub use rest::WorkRest;
 
 use serde::Serialize;
 use serde_json::{Value, json};

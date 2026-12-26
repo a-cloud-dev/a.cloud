@@ -33,13 +33,14 @@ COPY vendor vendor
 COPY THIRD-PARTY-LICENCES.txt ./
 RUN --mount=type=cache,id=acloud-cargo-registry,target=/usr/local/cargo/registry \
     --mount=type=cache,id=acloud-target-${TARGETARCH},target=/src/target \
-    cargo build --profile ${PROFILE} --locked --package acloud --package acloud-render --package acloud-extract \
+    cargo build --profile ${PROFILE} --locked --package acloud --package acloud-render --package acloud-extract --package acloud-runtime \
     && mkdir /out \
-    && cp target/${PROFILE}/acloud target/${PROFILE}/acloud-render target/${PROFILE}/acloud-extract /out/
+    && cp target/${PROFILE}/acloud target/${PROFILE}/acloud-render target/${PROFILE}/acloud-extract target/${PROFILE}/acloud-compile /out/
 
 FROM debian:bookworm-slim@sha256:e67eeead736ff7bbe258ef088bff683635c561b1fcfefad0806c1df4ab49ce0e AS layout
-RUN mkdir -p /layout/app/storage /layout/data \
-    && chown -R 65532:65532 /layout/app/storage /layout/data
+RUN mkdir -p /layout/app/storage /layout/data/ready-apps \
+    && chown -R 65532:65532 /layout/app/storage /layout/data \
+    && chmod 0700 /layout/data/ready-apps
 
 FROM gcr.io/distroless/cc-debian12:nonroot@sha256:9dac0a79194e45a7da0158a9c6da57b217585af0786db3845d1f0ec1a0dd182f AS runtime
 ARG VERSION=dev
@@ -51,6 +52,7 @@ WORKDIR /app
 COPY --from=builder /out/acloud /app/acloud
 COPY --from=builder /out/acloud-render /app/acloud-render
 COPY --from=builder /out/acloud-extract /app/acloud-extract
+COPY --from=builder /out/acloud-compile /app/acloud-compile
 COPY --from=web /src/server/public /app/public
 COPY server/resources/views /app/resources/views
 COPY LICENSE NOTICE THIRD-PARTY-LICENCES.txt /app/
@@ -60,7 +62,9 @@ ENV APP_BASE_PATH=/app \
     SERVER_HOST=0.0.0.0 \
     SERVER_PORT=8080 \
     DATA_DIR=/data \
-    LOG_CHANNEL=stderr
+    LOG_CHANNEL=stderr \
+    MIMALLOC_ALLOW_THP=0 \
+    MIMALLOC_PURGE_DELAY=0
 USER 65532:65532
 EXPOSE 8080
 VOLUME ["/data"]

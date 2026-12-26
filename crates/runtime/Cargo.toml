@@ -6,12 +6,24 @@ rust-version.workspace = true
 license.workspace = true
 publish.workspace = true
 
+[lib]
+name = "acloud_runtime"
+
+[[bin]]
+name = "acloud-compile"
+path = "src/main.rs"
+
 [dependencies]
+acloud-sandbox.workspace = true
 anyhow = "1"
 async-trait = "0.1"
 blake3.workspace = true
 bytes.workspace = true
+rustix = { version = "1.1", features = ["fs"] }
+sha2 = "0.10"
+tempfile.workspace = true
 thiserror.workspace = true
+tracing.workspace = true
 tokio = { workspace = true, features = ["io-util", "macros", "net", "rt", "sync", "time"] }
 tokio-rustls = { version = "0.26", default-features = false, features = ["aws-lc-rs", "tls12"] }
 tokio-util = { workspace = true, features = ["rt"] }
@@ -31,5 +43,20 @@ tokio-util.workspace = true
 wat = "1"
 wit-component = "=0.254.2"
 
-[lints]
-workspace = true
+[lints.rust]
+unsafe_code = "deny"
+unused_must_use = "deny"
+
+[lints.clippy]
+unwrap_used = "deny"
+expect_used = "deny"
+panic = "deny"
+todo = "deny"
+unimplemented = "deny"
+dbg_macro = "deny"
+print_stdout = "deny"
+print_stderr = "deny"
+await_holding_lock = "deny"
+allow_attributes = "deny"
+too_many_lines = "deny"
+cognitive_complexity = "deny"

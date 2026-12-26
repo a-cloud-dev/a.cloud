@@ -1,3 +1,4 @@
+use super::unsafe_code;
 use crate::error::Result;
 use crate::lex::{self, Token, matching_close};
 use crate::repo::{Repo, is_generated, is_vendored, line_of};
@@ -88,6 +89,7 @@ fn rust_escapes(rel: &str, text: &str) -> std::result::Result<Vec<Escape>, Strin
                 .iter()
                 .any(|(open, close)| *open < index && index < *close);
         let silenced = silencing_attribute(&tokens, index)
+            .filter(|_| !unsafe_code::is_the_allowed_attribute(rel, &tokens, index))
             .filter(|name| !(in_tests && TEST_ONLY_ATTRIBUTES.contains(&name.as_str())));
         if let Some(name) = silenced {
             found.push(Escape {
