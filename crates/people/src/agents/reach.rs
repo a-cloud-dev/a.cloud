@@ -2,7 +2,7 @@ use std::collections::HashSet;
 
 use sqlx::PgConnection;
 
-use crate::Result;
+use acloud_base::Result;
 
 const ROOTS: &str = "SELECT node_id FROM agent_token_folders WHERE token_id = $1 ORDER BY node_id";
 const INSIDE: &str = "SELECT asked.id FROM unnest($2::bigint[]) AS asked (id)

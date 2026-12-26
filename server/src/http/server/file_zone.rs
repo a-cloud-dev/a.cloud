@@ -2,9 +2,9 @@ use std::sync::Arc;
 
 use acloud_core::Cloud;
 use acloud_core::access::{
-    AccessDecision, FilesClosed, Origin, TrustContext, ZoneSnapshot, files_decision,
+    AccessDecision, ClientAddress, FilesClosed, Origin, TrustContext, ZoneSnapshot, files_decision,
 };
-use acloud_dav::ClientAddress;
+use acloud_nextcloud::Ocs;
 use axum::extract::{Request, State};
 use axum::http::{StatusCode, header};
 use axum::middleware::Next;
@@ -15,7 +15,6 @@ use percent_encoding::percent_decode_str;
 use crate::config::ClusterConfig;
 use crate::http::failure::BUSY_SECONDS;
 use crate::http::middleware::zone::zone_restricted_response;
-use crate::support::ocs::Ocs;
 
 const FILES: &str = "files";
 
@@ -59,11 +58,7 @@ impl FileZone {
                 let trust = origin.trust(&snapshot);
                 Ok((snapshot, trust))
             }
-            Err(error) => {
-                tracing::error!(%error, "the network zones could not be read");
-                let retry = [(header::RETRY_AFTER, BUSY_SECONDS)];
-                Err((StatusCode::SERVICE_UNAVAILABLE, retry).into_response())
-            }
+            Err(error) => Err(busy(&error)),
         }
     }
 }
@@ -123,6 +118,11 @@ pub async fn keep_files_in_their_zone(
     let Some(door) = door(request.uri().path()) else {
         return next.run(request).await;
     };
+    match acloud_nextcloud::is_closed(&zone.cloud, request.uri().path()).await {
+        Ok(false) => {}
+        Ok(true) => return StatusCode::NOT_FOUND.into_response(),
+        Err(error) => return busy(&error),
+    }
     let origin = zone.origin(&request);
     let (snapshot, trust) = match zone.trust(&origin).await {
         Ok(found) => found,
@@ -153,6 +153,12 @@ pub async fn keep_files_in_their_zone(
             zone_restricted_response(FILES, required_zone, zone_label).into_http()
         }
     }
+}
+
+fn busy(error: &acloud_base::Error) -> Response {
+    tracing::error!(%error, "the network zones could not be read");
+    let retry = [(header::RETRY_AFTER, BUSY_SECONDS)];
+    (StatusCode::SERVICE_UNAVAILABLE, retry).into_response()
 }
 
 fn refused_from(decision: &AccessDecision) -> Option<(String, String)> {

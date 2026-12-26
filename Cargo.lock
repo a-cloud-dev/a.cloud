@@ -15,11 +15,11 @@ dependencies = [
  "acloud-api",
  "acloud-base",
  "acloud-core",
- "acloud-dav",
  "acloud-embed",
  "acloud-extract",
  "acloud-files",
  "acloud-mcp",
+ "acloud-nextcloud",
  "acloud-platform",
  "acloud-plugins",
  "acloud-render",
@@ -154,30 +154,6 @@ dependencies = [
 ]
 
 [[package]]
-name = "acloud-dav"
-version = "0.7.0"
-dependencies = [
- "acloud-base",
- "acloud-core",
- "acloud-files",
- "axum",
- "base64 0.23.1",
- "bytes",
- "futures-util",
- "http-body-util",
- "httpdate",
- "percent-encoding",
- "quick-xml",
- "rand 0.9.5",
- "sha1 0.10.7",
- "sqlx",
- "tempfile",
- "tokio",
- "tower",
- "tracing",
-]
-
-[[package]]
 name = "acloud-embed"
 version = "0.7.0"
 dependencies = [
@@ -252,6 +228,34 @@ dependencies = [
  "sqlx",
  "tempfile",
  "tokio",
+ "tracing",
+]
+
+[[package]]
+name = "acloud-nextcloud"
+version = "0.7.0"
+dependencies = [
+ "acloud-base",
+ "acloud-core",
+ "acloud-files",
+ "axum",
+ "base64 0.23.1",
+ "bytes",
+ "futures-util",
+ "http-body-util",
+ "httpdate",
+ "image",
+ "laravel-rust",
+ "percent-encoding",
+ "quick-xml",
+ "rand 0.9.5",
+ "serde",
+ "serde_json",
+ "sha1 0.10.7",
+ "sqlx",
+ "tempfile",
+ "tokio",
+ "tower",
  "tracing",
 ]
 

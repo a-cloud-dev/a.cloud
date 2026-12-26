@@ -10,6 +10,7 @@ export function draftOf(settings: InstanceSettingsView): Draft {
     linksEnabled: settings.linksEnabled,
     linkExpiryDays: settings.linkExpiryDays,
     linkPasswordRequired: settings.linkPasswordRequired,
+    nextcloudClients: settings.nextcloudClients,
   }
 }
 

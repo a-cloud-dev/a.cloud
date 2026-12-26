@@ -84,7 +84,8 @@ fn calls_of_settings() -> Vec<Call> {
         call(
             "PUT /admin/settings",
             &json!({ "name": "Our cloud", "language": "de",
-            "startPage": "home", "linksEnabled": true, "linkExpiryDays": 0, "linkPasswordRequired": false }),
+            "startPage": "home", "linksEnabled": true, "linkExpiryDays": 0, "linkPasswordRequired": false,
+            "nextcloudClients": true }),
         ),
         picture,
         call("DELETE /admin/settings/logo", &Value::Null),
