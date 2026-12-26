@@ -5,7 +5,7 @@ import { dePermissions } from '@/i18n/de/permissions'
 import { enPermissions } from '@/i18n/en/permissions'
 import { ACTION_SUMMARIES, ROLE_SUMMARIES } from './catalogueText'
 
-const CATALOGUE = resolve(import.meta.dirname, '../../../../../../crates/core/src/iam/catalogue')
+const CATALOGUE = resolve(import.meta.dirname, '../../../../../../crates/people/src/rules/catalogue')
 const read = (name: string) => readFileSync(resolve(CATALOGUE, name), 'utf8')
 const constants = new Map([...read('mod.rs').matchAll(/pub const (\w+): &str = "([^"]+)"/g)].map((match) => [match[1], match[2]]))
 
