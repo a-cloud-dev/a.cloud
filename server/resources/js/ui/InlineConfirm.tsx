@@ -3,7 +3,7 @@ import { useT } from '@/i18n'
 import { Button } from './Button'
 import { TableRow } from './Table'
 
-export type ConfirmProps = { title: string; description?: string; confirmLabel: string; busy?: boolean; danger?: boolean; onConfirm: () => void; onCancel: () => void }
+type ConfirmProps = { title: string; description?: string; confirmLabel: string; busy?: boolean; danger?: boolean; onConfirm: () => void; onCancel: () => void }
 
 export function InlineConfirm({ title, description, confirmLabel, busy = false, danger = true, onConfirm, onCancel }: ConfirmProps) {
   const t = useT()

@@ -1,8 +1,7 @@
-import { useEffect, useEffectEvent, useRef, useState, type KeyboardEvent } from 'react'
+import { useEffect, useEffectEvent, useRef, useState, type KeyboardEvent, type RefObject } from 'react'
 import { useT } from '@/i18n'
 import { cn } from '../cn'
 import { useElementSize } from '../hooks/useElementSize'
-import type { FocusRegistry } from '../hooks/useFocusRegistry'
 import { RowButton } from '../kit/RowButton'
 import type { Signal } from '../theme/signal'
 import { useScheduleText } from './context'
@@ -40,14 +39,13 @@ type Props = {
   onEmit: (emit: Emit, at: ScheduleAnchor) => void
   onGotoDay: (day: number) => void
   onItemKey: (item: Item, event: KeyboardEvent<HTMLElement>) => void
-  register: FocusRegistry['register']
+  rootRef: RefObject<HTMLDivElement | null>
 }
 
-export function TimeGrid(props: Props) {
+export function TimeGrid({ rootRef, ...props }: Props) {
   const { days, hourHeight, items, itemMap, now } = props
   const { fmt, zone } = useScheduleText()
   const t = useT()
-  const rootRef = useRef<HTMLDivElement>(null)
   const scrollRef = useRef<HTMLDivElement>(null)
   const headRef = useRef<HTMLDivElement>(null)
   const daysRef = useRef<HTMLDivElement>(null)
@@ -145,7 +143,6 @@ export function TimeGrid(props: Props) {
             selectedId={props.selectedId}
             expanded={expanded}
             onToggle={() => setExpanded(!expanded)}
-            register={props.register}
             tabbableId={tabbableId}
             ghost={<AllDayGhosts days={days} store={interaction.store} items={itemMap} newColor={props.newColor} draft={props.draft} />}
           />
@@ -179,7 +176,6 @@ export function TimeGrid(props: Props) {
               store={interaction.store}
               lanes={props.lanes}
               workHours={props.workHours}
-              register={props.register}
             />
             {todayIndex >= 0 ? (
               <div

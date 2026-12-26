@@ -8,7 +8,7 @@ import { readNode } from '../model/load'
 import type { DocNode } from '../model/wire'
 import styles from '../richtext.module.css'
 
-export type AppBlockLink = { title: string; href: string; note?: string }
+type AppBlockLink = { title: string; href: string; note?: string }
 export type AppBlock = { key: string; label: string; title?: string; links?: readonly AppBlockLink[]; doc?: DocNode | null; empty?: string; offered?: boolean }
 
 function part(tag: string, className: string | undefined, text?: string): HTMLElement {

@@ -7,7 +7,7 @@ import type { CollabMember } from './room'
 const ANNOUNCE_MS = 100
 const COLORS = ['#1a73e8', '#d93025', '#188038', '#e37400', '#9334e6', '#007b83', '#c5221f', '#b06000', '#8430ce', '#0b8043']
 
-export type Cursor = { anchor: unknown; head: unknown }
+type Cursor = { anchor: unknown; head: unknown }
 
 export function colorOf(person: string): string {
   const sum = [...person].reduce((total, letter) => (total * 31 + letter.charCodeAt(0)) >>> 0, 7)

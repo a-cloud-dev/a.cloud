@@ -1,11 +1,13 @@
-import { useId, useState, type KeyboardEvent, type ReactNode } from 'react'
+import { useId, useRef, useState, type KeyboardEvent, type ReactNode } from 'react'
 import { useT } from '@/i18n'
 import { PlusIcon } from 'lucide-react'
 import { BoardColumn as Cell } from './BoardColumn'
 import { cellOf, steer, type BoardCard, type BoardColumn, type BoardLane, type BoardMove } from './boardMove'
 import { IconButton } from './Button'
-import { useCardDrag } from './cardDrag'
 import { Dot } from './kit/Dot'
+import { useFingerDrag } from './drag'
+import { useFocusKeys } from './focus'
+import { vertical } from './keys'
 import { QuickEntry } from './QuickEntry'
 import { cn } from './shadcn/utils'
 
@@ -26,7 +28,6 @@ type Props<C extends BoardCard, L extends BoardLane> = {
 type State = {
   held: BoardMove | null
   active: Readonly<Record<string, number>>
-  focus: string | null
 }
 
 function grouped<C>(cards: readonly C[], keyOf: (card: C) => string): ReadonlyMap<string, readonly C[]> {
@@ -69,8 +70,11 @@ function EntryLines({ columns, onAdd }: { columns: readonly BoardColumn[]; onAdd
 
 export function Board<C extends BoardCard, L extends BoardLane>({ label, columns, cards, lanes, face, laneLead, selected, onOpen, onAdd, onQuickAdd, onMove }: Props<C, L>) {
   const t = useT()
-  const [{ held, active, focus }, setState] = useState<State>({ held: null, active: {}, focus: null })
-  const drag = useCardDrag<string>()
+  const [{ held, active }, setState] = useState<State>({ held: null, active: {} })
+  const board = useRef<HTMLElement>(null)
+  const { focus } = useFocusKeys(board)
+  const [dragged, setDragged] = useState<string | null>(null)
+  useFingerDrag(board)
   const helpId = useId()
   const laned = lanes !== undefined && lanes.length > 0
   const laneOf = (card: C) => (laned ? card.lane : undefined)
@@ -85,8 +89,8 @@ export function Board<C extends BoardCard, L extends BoardLane>({ label, columns
     setState((before) => ({
       held: null,
       active: follow ? { ...before.active, [cellOf(next.column, next.lane)]: next.index } : before.active,
-      focus: follow ? next.card : null,
     }))
+    if (follow) focus(next.card)
     onMove(next)
   }
 
@@ -94,11 +98,14 @@ export function Board<C extends BoardCard, L extends BoardLane>({ label, columns
     if (event.key === 'Enter' && !held && onOpen) return
     const picking = event.key === ' ' || event.key === 'Enter'
     if (!held) {
-      const step = event.key === 'ArrowDown' ? 1 : event.key === 'ArrowUp' ? -1 : 0
+      const step = vertical(event.key)
       const cell = cellOf(card.column, laneOf(card))
       const next = cells.get(cell)?.[index + step]
       if (picking && onMove) patch({ held: { card: card.id, column: card.column, lane: laneOf(card), index } })
-      else if (step !== 0 && next) patch({ focus: next.id, active: { ...active, [cell]: index + step } })
+      else if (step !== 0 && next) {
+        activate(cell, index + step)
+        focus(next.id)
+      }
       else if (step === 0) return
     } else if (picking) move(held, true)
     else if (event.key === 'Escape') patch({ held: null })
@@ -132,17 +139,15 @@ export function Board<C extends BoardCard, L extends BoardLane>({ label, columns
             targeted={here}
             reveal={here ? held.index : null}
             active={active[cell] ?? 0}
-            focus={focus}
-            dragged={drag.dragged}
-            onFocused={() => patch({ focus: null })}
+            dragged={dragged}
             onActive={(index) => activate(cell, index)}
             onKey={key}
             onBlur={() => patch({ held: null })}
-            onDragStart={drag.start}
-            onDragEnd={drag.end}
+            onDragStart={setDragged}
+            onDragEnd={() => setDragged(null)}
             onDrop={(index) => {
-              if (drag.dragged !== null) move({ card: drag.dragged, column: column.id, lane: lane?.id, index }, false)
-              drag.end()
+              if (dragged !== null) move({ card: dragged, column: column.id, lane: lane?.id, index }, false)
+              setDragged(null)
             }}
           />
         )
@@ -151,7 +156,7 @@ export function Board<C extends BoardCard, L extends BoardLane>({ label, columns
   )
 
   return (
-    <section data-slot="board" aria-label={label} className="flex min-w-0 flex-col">
+    <section ref={board} data-slot="board" aria-label={label} className="flex min-w-0 flex-col">
       <p className="sr-only" id={helpId}>
         {t('plugin.board.help')}
       </p>

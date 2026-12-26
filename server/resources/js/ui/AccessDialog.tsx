@@ -7,7 +7,7 @@ import type { AccessDialogProps } from './access/types'
 import { Button } from './Button'
 import { Dialog } from './Dialog'
 
-export type { AccessDialogProps, AccessEntry, AccessLink, AccessLinkChange, AccessPicture, AccessRole, AccessTarget } from './access/types'
+export type { AccessDialogProps, AccessEntry, AccessLink, AccessLinkChange, AccessTarget } from './access/types'
 
 function Content(props: AccessDialogProps) {
   const t = useT()

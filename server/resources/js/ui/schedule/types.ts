@@ -4,7 +4,7 @@ export type ScheduleView = 'day' | 'week' | 'month' | 'list'
 
 export type ScheduleSpan = { start: string; end: string; allDay: boolean }
 
-export type ScheduleAction = { id: string; label: string; icon: 'accept' | 'decline' }
+type ScheduleAction = { id: string; label: string; icon: 'accept' | 'decline' }
 
 export type ScheduleEntry = ScheduleSpan & {
   key: string
@@ -32,7 +32,7 @@ export type ScheduleWorkHours = { startMinute: number; endMinute: number; weekda
 
 export type ScheduleAnchor = { x: number; y: number; side?: 'left' | 'right' | 'bottom' }
 
-export type ScheduleChange = { kind: 'move' | 'resize'; copy: boolean }
+type ScheduleChange = { kind: 'move' | 'resize'; copy: boolean }
 
 export type ScheduleGridProps = {
   view: ScheduleView

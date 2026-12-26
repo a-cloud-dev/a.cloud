@@ -66,7 +66,7 @@ const BY_EXTENSION: Record<string, FileKind> = {
   m4a: 'audio',
 }
 
-export function extensionOf(name: string): string {
+function extensionOf(name: string): string {
   const dot = name.lastIndexOf('.')
   return dot > 0 ? name.slice(dot + 1).toLowerCase() : ''
 }

@@ -1,8 +1,8 @@
 use serde::{Deserialize, Serialize};
-use ts_rs::{Config, ExportError, TS};
+use ts_rs::TS;
 
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize, TS)]
-#[ts(export_to = "api.ts")]
+#[ts(export, export_to = "api.ts")]
 #[serde(rename_all = "camelCase")]
 pub struct SsoButton {
     pub slug: String,
@@ -10,7 +10,7 @@ pub struct SsoButton {
 }
 
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize, TS)]
-#[ts(export_to = "api.ts")]
+#[ts(export, export_to = "api.ts")]
 #[serde(rename_all = "camelCase")]
 pub struct LoginOptions {
     pub sso: Vec<SsoButton>,
@@ -19,7 +19,7 @@ pub struct LoginOptions {
 }
 
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize, TS)]
-#[ts(export_to = "api.ts")]
+#[ts(export, export_to = "api.ts")]
 #[serde(rename_all = "camelCase")]
 pub struct IdentityView {
     #[ts(type = "number")]
@@ -33,7 +33,7 @@ pub struct IdentityView {
 }
 
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize, TS)]
-#[ts(export_to = "api.ts")]
+#[ts(export, export_to = "api.ts")]
 #[serde(rename_all = "camelCase")]
 pub struct SecurityOverview {
     pub has_password: bool,
@@ -49,7 +49,7 @@ pub struct SecurityOverview {
 }
 
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize, TS)]
-#[ts(export_to = "api.ts")]
+#[ts(export, export_to = "api.ts")]
 #[serde(rename_all = "camelCase")]
 pub struct SsoConfirmView {
     pub provider: String,
@@ -57,7 +57,7 @@ pub struct SsoConfirmView {
 }
 
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize, TS)]
-#[ts(export_to = "api.ts")]
+#[ts(export, export_to = "api.ts")]
 #[serde(rename_all = "camelCase")]
 pub struct ProviderView {
     #[ts(type = "number")]
@@ -87,7 +87,7 @@ pub struct ProviderView {
 }
 
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize, TS)]
-#[ts(export_to = "api.ts")]
+#[ts(export, export_to = "api.ts")]
 #[serde(rename_all = "camelCase")]
 pub struct ProviderRequest {
     pub slug: String,
@@ -114,7 +114,7 @@ pub struct ProviderRequest {
 }
 
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize, TS)]
-#[ts(export_to = "api.ts")]
+#[ts(export, export_to = "api.ts")]
 #[serde(rename_all = "camelCase")]
 pub struct SsoSettings {
     pub sso_only: bool,
@@ -123,7 +123,7 @@ pub struct SsoSettings {
 }
 
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize, TS)]
-#[ts(export_to = "api.ts")]
+#[ts(export, export_to = "api.ts")]
 #[serde(rename_all = "camelCase")]
 pub struct PasskeyView {
     #[ts(type = "number")]
@@ -136,7 +136,7 @@ pub struct PasskeyView {
 }
 
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize, TS)]
-#[ts(export_to = "api.ts")]
+#[ts(export, export_to = "api.ts")]
 #[serde(rename_all = "camelCase")]
 pub struct ChallengeView {
     pub has_totp: bool,
@@ -144,7 +144,7 @@ pub struct ChallengeView {
 }
 
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize, TS)]
-#[ts(export_to = "api.ts")]
+#[ts(export, export_to = "api.ts")]
 #[serde(rename_all = "camelCase")]
 pub struct TotpSetup {
     pub secret: String,
@@ -153,19 +153,19 @@ pub struct TotpSetup {
 }
 
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize, TS)]
-#[ts(export_to = "api.ts")]
+#[ts(export, export_to = "api.ts")]
 pub struct CodeRequest {
     pub code: String,
 }
 
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize, TS)]
-#[ts(export_to = "api.ts")]
+#[ts(export, export_to = "api.ts")]
 pub struct RecoveryCodes {
     pub codes: Vec<String>,
 }
 
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize, TS)]
-#[ts(export_to = "api.ts")]
+#[ts(export, export_to = "api.ts")]
 #[serde(rename_all = "camelCase")]
 pub struct ConfirmationRequest {
     pub current_password: Option<String>,
@@ -173,13 +173,13 @@ pub struct ConfirmationRequest {
 }
 
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize, TS)]
-#[ts(export_to = "api.ts")]
+#[ts(export, export_to = "api.ts")]
 pub struct PasskeyLoginRequest {
     pub login: String,
 }
 
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize, TS)]
-#[ts(export_to = "api.ts")]
+#[ts(export, export_to = "api.ts")]
 pub struct EnrolledUser {
     #[ts(type = "number")]
     pub id: i64,
@@ -187,23 +187,23 @@ pub struct EnrolledUser {
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize, TS)]
-#[ts(export_to = "api.ts", type = "Record<string, unknown>")]
+#[ts(export, export_to = "api.ts", type = "Record<string, unknown>")]
 pub struct PasskeyAssertion;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize, TS)]
-#[ts(export_to = "api.ts", type = "Record<string, unknown>")]
+#[ts(export, export_to = "api.ts", type = "Record<string, unknown>")]
 pub struct PasskeyAttestation;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize, TS)]
-#[ts(export_to = "api.ts", type = "Record<string, unknown>")]
+#[ts(export, export_to = "api.ts", type = "Record<string, unknown>")]
 pub struct PasskeyRequestOptions;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize, TS)]
-#[ts(export_to = "api.ts", type = "Record<string, unknown>")]
+#[ts(export, export_to = "api.ts", type = "Record<string, unknown>")]
 pub struct PasskeyCreationOptions;
 
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize, TS)]
-#[ts(export_to = "api.ts")]
+#[ts(export, export_to = "api.ts")]
 #[serde(rename_all = "camelCase")]
 pub struct SessionView {
     #[ts(type = "number")]
@@ -219,7 +219,7 @@ pub struct SessionView {
 }
 
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize, TS)]
-#[ts(export_to = "api.ts")]
+#[ts(export, export_to = "api.ts")]
 #[serde(rename_all = "camelCase")]
 pub struct ConnectedAppView {
     #[ts(type = "number")]
@@ -233,7 +233,7 @@ pub struct ConnectedAppView {
 }
 
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize, TS)]
-#[ts(export_to = "api.ts")]
+#[ts(export, export_to = "api.ts")]
 #[serde(rename_all = "camelCase")]
 pub struct NoticeView {
     #[ts(type = "number")]
@@ -247,7 +247,7 @@ pub struct NoticeView {
 }
 
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize, TS)]
-#[ts(export_to = "api.ts")]
+#[ts(export, export_to = "api.ts")]
 #[serde(rename_all = "camelCase")]
 pub struct AuditEventView {
     #[ts(type = "number")]
@@ -266,7 +266,7 @@ pub struct AuditEventView {
 }
 
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize, TS)]
-#[ts(export_to = "api.ts")]
+#[ts(export, export_to = "api.ts")]
 #[serde(rename_all = "camelCase")]
 pub struct PasskeyRegistration {
     pub name: String,
@@ -274,7 +274,7 @@ pub struct PasskeyRegistration {
 }
 
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize, TS)]
-#[ts(export_to = "api.ts")]
+#[ts(export, export_to = "api.ts")]
 #[serde(rename_all = "camelCase")]
 pub struct AuditPage {
     pub events: Vec<AuditEventView>,
@@ -282,40 +282,9 @@ pub struct AuditPage {
 }
 
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize, TS)]
-#[ts(export_to = "api.ts")]
+#[ts(export, export_to = "api.ts")]
 #[serde(rename_all = "camelCase")]
 pub struct AuditSettings {
     #[ts(type = "number")]
     pub retention_days: i64,
-}
-
-pub fn export_identity_types(config: &Config) -> Result<(), ExportError> {
-    SsoButton::export_all(config)?;
-    LoginOptions::export_all(config)?;
-    IdentityView::export_all(config)?;
-    SecurityOverview::export_all(config)?;
-    SsoConfirmView::export_all(config)?;
-    ProviderView::export_all(config)?;
-    ProviderRequest::export_all(config)?;
-    SsoSettings::export_all(config)?;
-    PasskeyView::export_all(config)?;
-    ChallengeView::export_all(config)?;
-    TotpSetup::export_all(config)?;
-    PasskeyAssertion::export_all(config)?;
-    PasskeyAttestation::export_all(config)?;
-    PasskeyRequestOptions::export_all(config)?;
-    PasskeyCreationOptions::export_all(config)?;
-    PasskeyRegistration::export_all(config)?;
-    CodeRequest::export_all(config)?;
-    RecoveryCodes::export_all(config)?;
-    ConfirmationRequest::export_all(config)?;
-    PasskeyLoginRequest::export_all(config)?;
-    EnrolledUser::export_all(config)?;
-    SessionView::export_all(config)?;
-    ConnectedAppView::export_all(config)?;
-    NoticeView::export_all(config)?;
-    AuditEventView::export_all(config)?;
-    AuditPage::export_all(config)?;
-    AuditSettings::export_all(config)?;
-    Ok(())
 }

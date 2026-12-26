@@ -1,5 +1,6 @@
 import { useId, useReducer } from 'react'
 import { TextField } from '../Fields'
+import { around, vertical } from '../keys'
 import { Popover, PopoverAnchor, PopoverContent } from '../shadcn/popover'
 import { cn } from '../shadcn/utils'
 import { formatTimeText, parseTimeText } from './dateText'
@@ -32,7 +33,7 @@ export function TimeField({ label, value, onChange, step = 30, error, disabled, 
   }
   const move = (delta: number) => {
     const from = active ?? (delta > 0 ? -1 : 0)
-    patch({ open: true, moved: state.open ? (from + delta + times.length) % times.length : (active ?? 0) })
+    patch({ open: true, moved: state.open ? around(from + delta, times.length) : (active ?? 0) })
   }
   return (
     <Popover open={state.open}>
@@ -53,9 +54,10 @@ export function TimeField({ label, value, onChange, step = 30, error, disabled, 
             onChange={(event) => patch({ text: event.target.value, open: true, moved: null })}
             onBlur={commit}
             onKeyDown={(event) => {
-              if (event.key === 'ArrowDown' || event.key === 'ArrowUp') {
+              const step = vertical(event.key)
+              if (step !== 0) {
                 event.preventDefault()
-                move(event.key === 'ArrowDown' ? 1 : -1)
+                move(step)
               }
               if (event.key === 'Enter' && (state.open || state.text !== null)) {
                 event.preventDefault()

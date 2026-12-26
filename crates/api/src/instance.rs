@@ -1,8 +1,8 @@
 use serde::{Deserialize, Serialize};
-use ts_rs::{Config, ExportError, TS};
+use ts_rs::TS;
 
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize, TS)]
-#[ts(export_to = "api.ts")]
+#[ts(export, export_to = "api.ts")]
 #[serde(rename_all = "camelCase")]
 pub struct InstanceInfo {
     pub name: String,
@@ -12,7 +12,7 @@ pub struct InstanceInfo {
 }
 
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize, TS)]
-#[ts(export_to = "api.ts")]
+#[ts(export, export_to = "api.ts")]
 #[serde(rename_all = "camelCase")]
 pub struct InstanceSettingsView {
     pub name: String,
@@ -27,7 +27,7 @@ pub struct InstanceSettingsView {
 }
 
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize, TS)]
-#[ts(export_to = "api.ts")]
+#[ts(export, export_to = "api.ts")]
 #[serde(rename_all = "camelCase")]
 pub struct UpdateInstanceSettings {
     pub name: String,
@@ -40,7 +40,7 @@ pub struct UpdateInstanceSettings {
 }
 
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize, TS)]
-#[ts(export_to = "api.ts")]
+#[ts(export, export_to = "api.ts")]
 #[serde(rename_all = "camelCase")]
 pub struct ProfileView {
     pub time_zone: String,
@@ -51,7 +51,7 @@ pub struct ProfileView {
 }
 
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize, TS)]
-#[ts(export_to = "api.ts")]
+#[ts(export, export_to = "api.ts")]
 #[serde(rename_all = "camelCase")]
 pub struct UpdateProfileRequest {
     pub display_name: String,
@@ -60,7 +60,7 @@ pub struct UpdateProfileRequest {
 }
 
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize, TS)]
-#[ts(export_to = "api.ts")]
+#[ts(export, export_to = "api.ts")]
 #[serde(rename_all = "camelCase")]
 pub struct NotificationPreferenceRequest {
     pub app: String,
@@ -68,7 +68,7 @@ pub struct NotificationPreferenceRequest {
 }
 
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize, TS)]
-#[ts(export_to = "api.ts")]
+#[ts(export, export_to = "api.ts")]
 #[serde(rename_all = "camelCase")]
 pub struct DeleteAccountRequest {
     pub password: Option<String>,
@@ -76,7 +76,7 @@ pub struct DeleteAccountRequest {
 }
 
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize, TS)]
-#[ts(export_to = "api.ts")]
+#[ts(export, export_to = "api.ts")]
 pub struct InstalledApp {
     pub id: String,
     pub name: String,
@@ -85,7 +85,7 @@ pub struct InstalledApp {
 }
 
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize, TS)]
-#[ts(export_to = "api.ts")]
+#[ts(export, export_to = "api.ts")]
 pub struct AppEntry {
     pub id: String,
     pub name: String,
@@ -94,7 +94,7 @@ pub struct AppEntry {
 }
 
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize, TS)]
-#[ts(export_to = "api.ts")]
+#[ts(export, export_to = "api.ts")]
 #[serde(rename_all = "camelCase")]
 pub struct AboutView {
     pub version: String,
@@ -103,24 +103,9 @@ pub struct AboutView {
 }
 
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize, TS)]
-#[ts(export_to = "api.ts")]
+#[ts(export, export_to = "api.ts")]
 #[serde(rename_all = "camelCase")]
 pub struct AppLicences {
     pub name: String,
     pub href: String,
-}
-
-pub fn export_instance_types(config: &Config) -> Result<(), ExportError> {
-    AboutView::export_all(config)?;
-    AppLicences::export_all(config)?;
-    InstanceInfo::export_all(config)?;
-    InstalledApp::export_all(config)?;
-    AppEntry::export_all(config)?;
-    InstanceSettingsView::export_all(config)?;
-    UpdateInstanceSettings::export_all(config)?;
-    ProfileView::export_all(config)?;
-    UpdateProfileRequest::export_all(config)?;
-    NotificationPreferenceRequest::export_all(config)?;
-    DeleteAccountRequest::export_all(config)?;
-    Ok(())
 }

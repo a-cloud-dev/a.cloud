@@ -1,6 +1,6 @@
 use acloud_core::capabilities::{
-    AccessiblePage, ActorKind, Grantee, Host, Invocation, Level, LogLine, Member, PeopleAsked,
-    PeoplePage, Resource, ResourceShare, SettingValue, identity, peers,
+    AccessiblePage, Grantee, Host, Invocation, Member, PeopleAsked, PeoplePage, Resource,
+    ResourceShare,
 };
 use acloud_runtime::{Fault, Val};
 
@@ -8,50 +8,6 @@ use crate::convert::{
     case, field, list, malformed, optional, optional_text, record, string, strings, text, texts,
 };
 use crate::fault;
-
-pub(crate) async fn identity(
-    capabilities: &Host,
-    invocation: &Invocation,
-    function: &str,
-    args: &[Val],
-) -> Result<Option<Val>, Fault> {
-    match (function, args) {
-        ("current", []) => {
-            let mut c = capabilities.connection().await.map_err(fault)?;
-            let actor = identity::actor(&mut c, invocation).await.map_err(fault)?;
-            let kind = match actor.kind {
-                ActorKind::User => "user",
-                ActorKind::Service => "service",
-            };
-            Ok(Some(record(vec![
-                ("id", string(actor.id)),
-                ("account", optional(actor.account.map(string))),
-                ("display-name", string(actor.display_name)),
-                ("language", optional(actor.language.map(string))),
-                ("time-zone", optional(actor.time_zone.map(string))),
-                ("kind", Val::Enum(kind.into())),
-            ])))
-        }
-        ("lookup", [ids]) => {
-            let mut c = capabilities.connection().await.map_err(fault)?;
-            let people = identity::people(&mut c, invocation, &texts(ids)?)
-                .await
-                .map_err(fault)?;
-            Ok(Some(Val::List(
-                people
-                    .into_iter()
-                    .map(|person| {
-                        record(vec![
-                            ("id", string(person.id)),
-                            ("display-name", string(person.display_name)),
-                        ])
-                    })
-                    .collect(),
-            )))
-        }
-        _ => Err(malformed()),
-    }
-}
 
 fn grantee(value: &Val) -> Result<Grantee, Fault> {
     let Val::Variant(name, payload) = value else {
@@ -282,76 +238,4 @@ async fn listing(
         }
         _ => Err(malformed()),
     }
-}
-
-pub(crate) async fn config(
-    capabilities: &Host,
-    invocation: &Invocation,
-    function: &str,
-    args: &[Val],
-) -> Result<Option<Val>, Fault> {
-    let ("get", [name]) = (function, args) else {
-        return Err(malformed());
-    };
-    let found = capabilities
-        .settings
-        .get(invocation, text(name)?)
-        .await
-        .map_err(fault)?;
-    Ok(Some(optional(found.map(|value| match value {
-        SettingValue::Text(text) => case("text", string(text)),
-        SettingValue::Integer(number) => case("integer", Val::S64(number)),
-        SettingValue::Boolean(flag) => case("boolean", Val::Bool(flag)),
-    }))))
-}
-
-pub(crate) async fn peers(
-    capabilities: &Host,
-    invocation: &Invocation,
-    function: &str,
-    args: &[Val],
-) -> Result<Option<Val>, Fault> {
-    let ("is-installed", [plugin]) = (function, args) else {
-        return Err(malformed());
-    };
-    let mut c = capabilities.connection().await.map_err(fault)?;
-    let found = peers::is_installed(&mut c, invocation, text(plugin)?)
-        .await
-        .map_err(fault)?;
-    Ok(Some(Val::Bool(found)))
-}
-
-fn level(value: &Val) -> Result<Level, Fault> {
-    match value {
-        Val::Enum(name) => match name.as_str() {
-            "debug" => Ok(Level::Debug),
-            "info" => Ok(Level::Info),
-            "warn" => Ok(Level::Warn),
-            "error" => Ok(Level::Error),
-            _ => Err(malformed()),
-        },
-        _ => Err(malformed()),
-    }
-}
-
-pub(crate) fn log(
-    invocation: &Invocation,
-    function: &str,
-    args: &[Val],
-) -> Result<Option<Val>, Fault> {
-    let ("write", [severity, message, fields]) = (function, args) else {
-        return Err(malformed());
-    };
-    let fields = list(fields)?
-        .iter()
-        .map(|field| match field {
-            Val::Tuple(pair) => match pair.as_slice() {
-                [key, value] => Ok((text(key)?.to_owned(), text(value)?.to_owned())),
-                _ => Err(malformed()),
-            },
-            _ => Err(malformed()),
-        })
-        .collect::<Result<Vec<_>, Fault>>()?;
-    LogLine::new(text(message)?, &fields).write(invocation, level(severity)?);
-    Ok(None)
 }

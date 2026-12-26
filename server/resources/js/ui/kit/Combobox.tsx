@@ -5,7 +5,7 @@ import { InlineInput } from './InlineInput'
 import { Option } from './Option'
 import { ChevronDownIcon } from 'lucide-react'
 
-export type ComboOption = { value: string; label: ReactNode; text: string }
+type ComboOption = { value: string; label: ReactNode; text: string }
 
 type Props = { label: string; value: string; options: readonly ComboOption[]; onChange: (value: string) => void; onHighlight?: (value: string | null) => void; onTyped?: (text: string) => void; typedWins?: boolean; width?: number | string; popupWidth?: number; lead?: ReactElement; variant?: 'outlined' | 'plain'; disabled?: boolean; labelled?: boolean }
 

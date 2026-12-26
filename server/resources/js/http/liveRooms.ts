@@ -3,14 +3,14 @@ import { HttpResponseError } from '@inertiajs/core'
 import * as v from 'valibot'
 import { readXsrfToken } from './xsrf'
 
-export type RoomName = { plugin: string; digest: string; kind: string; id: string }
+type RoomName = { plugin: string; digest: string; kind: string; id: string }
 
 const op = v.object({ seq: v.number(), by: v.string(), batch: v.string(), data: v.string() })
 const room = v.object({ kind: v.string(), id: v.string() })
 const member = v.object({ member: v.string(), person: v.string(), name: v.string(), state: v.nullable(v.string()) })
 const snapshot = v.object({ version: v.number(), data: v.nullable(v.string()) })
 
-export const roomMessage = v.variant('t', [
+const roomMessage = v.variant('t', [
   v.object({ t: v.literal('joined'), room, member: v.string(), version: v.number(), write: v.boolean(), snapshot: v.nullable(snapshot), ops: v.array(op) }),
   v.object({ t: v.literal('ops'), room, ops: v.array(op) }),
   v.object({ t: v.literal('presence'), room, members: v.array(member) }),
@@ -22,10 +22,10 @@ export const roomMessage = v.variant('t', [
 
 type Heard = v.InferOutput<typeof roomMessage>
 export type RoomMessage = Exclude<Heard, { t: 'ask' }>
-export type Listener = (message: RoomMessage) => void
-export type Post = (url: string, body: Record<string, unknown>) => Promise<unknown>
+type Listener = (message: RoomMessage) => void
+type Post = (url: string, body: Record<string, unknown>) => Promise<unknown>
 export type Later = (run: () => void, ms: number) => () => void
-export type Beacon = (url: string, body: Record<string, unknown>) => void
+type Beacon = (url: string, body: Record<string, unknown>) => void
 
 export type Joined = {
   send: (after: number, ops: readonly string[], batch?: string) => Promise<{ outcome: 'stored' | 'behind' | 'full'; version: number; batch: string }>

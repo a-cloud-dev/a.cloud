@@ -1,8 +1,8 @@
 use serde::{Deserialize, Serialize};
-use ts_rs::{Config, ExportError, TS};
+use ts_rs::TS;
 
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize, TS)]
-#[ts(export_to = "api.ts")]
+#[ts(export, export_to = "api.ts")]
 #[serde(rename_all = "camelCase")]
 pub struct ComponentArtifactView {
     pub plugin: String,
@@ -10,7 +10,7 @@ pub struct ComponentArtifactView {
 }
 
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize, TS)]
-#[ts(export_to = "api.ts")]
+#[ts(export, export_to = "api.ts")]
 #[serde(rename_all = "camelCase")]
 pub struct ComponentEdgeView {
     pub consumer: String,
@@ -23,7 +23,7 @@ pub struct ComponentEdgeView {
 }
 
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize, TS)]
-#[ts(export_to = "api.ts")]
+#[ts(export, export_to = "api.ts")]
 #[serde(rename_all = "camelCase")]
 pub struct ComponentMigrationView {
     pub plugin: String,
@@ -33,7 +33,7 @@ pub struct ComponentMigrationView {
 }
 
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize, TS)]
-#[ts(export_to = "api.ts")]
+#[ts(export, export_to = "api.ts")]
 #[serde(rename_all = "camelCase")]
 pub struct ComponentSubscriptionView {
     pub consumer: String,
@@ -46,7 +46,7 @@ pub struct ComponentSubscriptionView {
 }
 
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize, TS)]
-#[ts(export_to = "api.ts")]
+#[ts(export, export_to = "api.ts")]
 #[serde(rename_all = "camelCase")]
 pub struct ComponentPlanView {
     #[ts(type = "number")]
@@ -58,7 +58,7 @@ pub struct ComponentPlanView {
 }
 
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize, TS)]
-#[ts(export_to = "api.ts")]
+#[ts(export, export_to = "api.ts")]
 #[serde(rename_all = "camelCase")]
 pub struct ComponentGenerationView {
     #[ts(type = "number")]
@@ -72,7 +72,7 @@ pub struct ComponentGenerationView {
 }
 
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize, TS)]
-#[ts(export_to = "api.ts")]
+#[ts(export, export_to = "api.ts")]
 #[serde(rename_all = "camelCase")]
 pub struct ComponentRuntimeView {
     #[ts(type = "number")]
@@ -91,7 +91,7 @@ pub struct ComponentRuntimeView {
 }
 
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize, TS)]
-#[ts(export_to = "api.ts")]
+#[ts(export, export_to = "api.ts")]
 #[serde(rename_all = "camelCase")]
 pub struct ComponentImportView {
     pub interface: String,
@@ -99,7 +99,7 @@ pub struct ComponentImportView {
 }
 
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize, TS)]
-#[ts(export_to = "api.ts")]
+#[ts(export, export_to = "api.ts")]
 #[serde(rename_all = "camelCase")]
 pub struct ComponentRequestView {
     pub capability: String,
@@ -108,7 +108,7 @@ pub struct ComponentRequestView {
 }
 
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize, TS)]
-#[ts(export_to = "api.ts")]
+#[ts(export, export_to = "api.ts")]
 #[serde(rename_all = "camelCase")]
 pub struct ComponentVersionView {
     pub plugin: String,
@@ -125,7 +125,7 @@ pub struct ComponentVersionView {
 }
 
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize, TS)]
-#[ts(export_to = "api.ts")]
+#[ts(export, export_to = "api.ts")]
 #[serde(rename_all = "camelCase")]
 pub struct ComponentSourceView {
     pub registry: String,
@@ -135,7 +135,7 @@ pub struct ComponentSourceView {
 }
 
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize, TS)]
-#[ts(export_to = "api.ts")]
+#[ts(export, export_to = "api.ts")]
 #[serde(rename_all = "camelCase")]
 pub struct ComponentGrantView {
     pub plugin: String,
@@ -145,7 +145,7 @@ pub struct ComponentGrantView {
 }
 
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize, TS)]
-#[ts(export_to = "api.ts")]
+#[ts(export, export_to = "api.ts")]
 #[serde(rename_all = "camelCase")]
 pub struct ComponentApprovalView {
     pub consumer: String,
@@ -156,7 +156,7 @@ pub struct ComponentApprovalView {
 }
 
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize, TS)]
-#[ts(export_to = "api.ts")]
+#[ts(export, export_to = "api.ts")]
 #[serde(rename_all = "camelCase")]
 pub struct ComponentHistoryView {
     #[ts(type = "number")]
@@ -170,7 +170,7 @@ pub struct ComponentHistoryView {
 }
 
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize, TS)]
-#[ts(export_to = "api.ts")]
+#[ts(export, export_to = "api.ts")]
 #[serde(rename_all = "camelCase")]
 pub struct ComponentBindingView {
     pub consumer: String,
@@ -181,7 +181,7 @@ pub struct ComponentBindingView {
 }
 
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize, TS)]
-#[ts(export_to = "api.ts")]
+#[ts(export, export_to = "api.ts")]
 #[serde(rename_all = "camelCase")]
 pub struct ComponentProviderView {
     pub plugin: String,
@@ -191,7 +191,7 @@ pub struct ComponentProviderView {
 }
 
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize, TS)]
-#[ts(export_to = "api.ts")]
+#[ts(export, export_to = "api.ts")]
 #[serde(rename_all = "camelCase")]
 pub struct ComponentReviewView {
     pub selection: Vec<ComponentArtifactView>,
@@ -201,7 +201,7 @@ pub struct ComponentReviewView {
 }
 
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize, TS)]
-#[ts(export_to = "api.ts")]
+#[ts(export, export_to = "api.ts")]
 #[serde(rename_all = "camelCase")]
 pub struct ComponentEngineView {
     pub runtime: Option<ComponentRuntimeView>,
@@ -211,15 +211,4 @@ pub struct ComponentEngineView {
     pub approvals: Vec<ComponentApprovalView>,
     pub history: Vec<ComponentHistoryView>,
     pub review: Option<ComponentReviewView>,
-}
-
-pub fn export_component_types(config: &Config) -> Result<(), ExportError> {
-    ComponentArtifactView::export_all(config)?;
-    ComponentEdgeView::export_all(config)?;
-    ComponentMigrationView::export_all(config)?;
-    ComponentSubscriptionView::export_all(config)?;
-    ComponentPlanView::export_all(config)?;
-    ComponentGenerationView::export_all(config)?;
-    ComponentRuntimeView::export_all(config)?;
-    ComponentEngineView::export_all(config)
 }

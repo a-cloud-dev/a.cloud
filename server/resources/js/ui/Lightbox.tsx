@@ -1,6 +1,7 @@
 import type { KeyboardEvent } from 'react'
 import { useT } from '@/i18n'
 import { ChevronLeftIcon, ChevronRightIcon, XIcon } from 'lucide-react'
+import { sideways } from './keys'
 import { IconButton } from './Button'
 import { FullscreenDialog } from './FullscreenDialog'
 
@@ -17,7 +18,7 @@ export function Lightbox({ pictures, index, label, onIndex, onClose }: Props) {
   const previous = index > 0 ? index - 1 : null
   const next = index < pictures.length - 1 ? index + 1 : null
   const onKeyDown = (event: KeyboardEvent) => {
-    const target = event.key === 'ArrowLeft' ? previous : event.key === 'ArrowRight' ? next : null
+    const target = [previous, null, next][sideways(event.key) + 1] ?? null
     if (target === null) return
     event.preventDefault()
     onIndex(target)

@@ -7,7 +7,7 @@ import { NavBadge } from './NavBadge'
 import { NavTarget, type NavAim } from './NavTarget'
 import { cn } from './shadcn/utils'
 
-export type StripItemProps = NavAim & {
+type StripItemProps = NavAim & {
   icon: LucideIcon | ReactElement
   label: string
   count?: number | null
@@ -15,10 +15,10 @@ export type StripItemProps = NavAim & {
   className?: string
 }
 
-export const stripClass =
+const stripClass =
   'group/strip flex w-full min-w-0 cursor-pointer flex-col items-center gap-0.5 rounded-md px-0.5 py-1.5 text-center text-[10px] leading-3 text-muted-foreground no-underline outline-none hover:bg-accent hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring/40 aria-[current=page]:bg-accent aria-[current=page]:font-medium aria-[current=page]:text-foreground aria-pressed:bg-accent aria-pressed:font-medium aria-pressed:text-foreground'
 
-export function StripFace({ icon, label, count, strong, children }: Pick<StripItemProps, 'icon' | 'label' | 'count' | 'strong'> & { children?: ReactNode }) {
+function StripFace({ icon, label, count, strong, children }: Pick<StripItemProps, 'icon' | 'label' | 'count' | 'strong'> & { children?: ReactNode }) {
   return (
     <>
       <span className="relative inline-flex size-5 items-center justify-center">

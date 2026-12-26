@@ -12,7 +12,6 @@ import { PencilIcon } from 'lucide-react'
 export function ProviderCard({ provider, onEdit }: { provider: ProviderView; onEdit: () => void }) {
   const t = useT()
   const [removing, setRemoving] = useState(false)
-  const copy = { copyLabel: t('common.copy'), copiedLabel: t('common.copied'), failedLabel: t('error.generic') }
   return (
     <Card label={provider.label}>
       <header className="flex items-center gap-3">
@@ -22,8 +21,8 @@ export function ProviderCard({ provider, onEdit }: { provider: ProviderView; onE
         </div>
         <StatusChip label={provider.isEnabled ? t('admin.sso.enabledState') : t('admin.sso.disabledState')} signal={provider.isEnabled ? 'green' : 'gray'} />
       </header>
-      <CopyField label={t('admin.sso.callbackLabel')} value={provider.callbackUrl} {...copy} />
-      <CopyField label={t('admin.sso.backchannelLabel')} value={provider.backchannelLogoutUrl} {...copy} />
+      <CopyField label={t('admin.sso.callbackLabel')} value={provider.callbackUrl} />
+      <CopyField label={t('admin.sso.backchannelLabel')} value={provider.backchannelLogoutUrl} />
       <footer className="flex gap-2">
         <Button variant="outlined" icon={PencilIcon} onClick={onEdit}>
           {t('admin.sso.edit')}

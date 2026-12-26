@@ -17,7 +17,7 @@ import { validateDocument, type Problem } from './validate'
 
 const MAX_UNCONFIRMED = 64
 
-export type SessionInput = {
+type SessionInput = {
   value: DocNode | null
   readOnly: boolean
   tickable?: boolean

@@ -61,7 +61,7 @@ function wayTo(nodes: Branch[], key: string | undefined): string[] {
 
 type Move = { key: string; parent: string | null; before: string | null }
 
-export function movedBranches(nodes: readonly Branch[], move: Move): readonly Branch[] {
+function movedBranches(nodes: readonly Branch[], move: Move): readonly Branch[] {
   const node = nodes.find((each) => each.key === move.key)
   if (!node) return nodes
   const rest = nodes.filter((each) => each !== node)

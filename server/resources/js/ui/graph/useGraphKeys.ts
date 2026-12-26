@@ -1,8 +1,9 @@
 import type { KeyboardEvent } from 'react'
 import { LEAP, STEP, type Draft, type GraphEdge, type GraphNode, type Linking, type Picked, type Place } from './types'
 import type { Shape } from './shapes'
+import { around, sideways, vertical } from '../keys'
 
-const ARROWS: Record<string, Place> = { ArrowLeft: { x: -1, y: 0 }, ArrowRight: { x: 1, y: 0 }, ArrowUp: { x: 0, y: -1 }, ArrowDown: { x: 0, y: 1 } }
+const arrowOf = (key: string): Place | null => (vertical(key) === 0 && sideways(key) === 0 ? null : { x: sideways(key), y: vertical(key) })
 
 type Props = {
   nodes: readonly GraphNode[]
@@ -35,10 +36,10 @@ export function useGraphKeys({ nodes, shapes, places, draft, setDraft, linking, 
 
   const link = (event: KeyboardEvent, from: string) => {
     if (!linking) return
-    const arrow = ARROWS[event.key]
+    const arrow = arrowOf(event.key)
     if (arrow) {
       const at = nodes.findIndex((node) => node.id === linking.to)
-      const next = nodes[(at + (arrow.x + arrow.y) + nodes.length) % nodes.length]
+      const next = nodes[around(at + arrow.x + arrow.y, nodes.length)]
       if (next) setLinking({ from, to: next.id })
     } else if (event.key === 'Enter') {
       setLinking(null)
@@ -52,7 +53,7 @@ export function useGraphKeys({ nodes, shapes, places, draft, setDraft, linking, 
 
   const onNode = (event: KeyboardEvent, id: string) => {
     if (linking) return link(event, id)
-    const arrow = ARROWS[event.key]
+    const arrow = arrowOf(event.key)
     const place = draft?.id === id ? draft : places.get(id)
     if (arrow && onMove && place) {
       const step = event.shiftKey ? LEAP : STEP
@@ -80,10 +81,10 @@ export function useGraphKeys({ nodes, shapes, places, draft, setDraft, linking, 
 
   const onPicked = (event: KeyboardEvent) => {
     if (!picked) return
-    const arrow = ARROWS[event.key]
+    const arrow = arrowOf(event.key)
     if (arrow) {
       const all = of(picked.anchor)
-      const next = all[(all.findIndex((edge) => edge.key === picked.key) + arrow.x + arrow.y + all.length) % all.length]
+      const next = all[around(all.findIndex((edge) => edge.key === picked.key) + arrow.x + arrow.y, all.length)]
       if (next) setPicked(pickedFrom(next, picked.anchor))
     } else if (event.key === 'Delete' || event.key === 'Backspace') remove()
     else if (event.key === 'Escape') {

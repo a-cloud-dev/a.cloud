@@ -1,4 +1,4 @@
-export type Piece = { text: string; marked: boolean }
+type Piece = { text: string; marked: boolean }
 
 export function pieces(text: string, marks: readonly (readonly [number, number])[]): Piece[] {
   const letters = Array.from(text)

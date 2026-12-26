@@ -14,7 +14,7 @@ export type Dialog =
 
 export type OpenDialog = Exclude<Dialog, { kind: 'none' }>
 
-export type DialogEvent = { type: 'open'; dialog: OpenDialog } | { type: 'close'; dialog: Dialog }
+type DialogEvent = { type: 'open'; dialog: OpenDialog } | { type: 'close'; dialog: Dialog }
 
 export const noDialog: Dialog = { kind: 'none' }
 

@@ -4,9 +4,9 @@ import { withQuery } from '@/http/url'
 const KINDS: readonly SearchKind[] = ['file', 'person', 'plugin']
 const DAY_SECONDS = 86_400
 
-export const DATE_DAYS: Record<string, number> = { day: 1, week: 7, month: 30, year: 365 }
+const DATE_DAYS: Record<string, number> = { day: 1, week: 7, month: 30, year: 365 }
 
-export type Narrowing = { kinds?: readonly SearchKind[]; cursor?: string | null; from?: number | null; longer?: boolean }
+type Narrowing = { kinds?: readonly SearchKind[]; cursor?: string | null; from?: number | null; longer?: boolean }
 
 export function kindsOf(url: string): SearchKind[] {
   const raw = new URL(url, 'http://local').searchParams.get('kinds') ?? ''
@@ -43,7 +43,7 @@ export function sinceSeconds(label: string, nowMs: number): number | null {
   return days === undefined ? null : Math.floor(nowMs / 1000) - days * DAY_SECONDS
 }
 
-export function personOperator(name: string): string {
+function personOperator(name: string): string {
   return `von:"${name.replaceAll('"', '')}"`
 }
 
@@ -63,7 +63,7 @@ export function withoutOperators(query: string): string {
   return query.replace(OPERATOR, ' ').replace(DATE_WORDS, ' ').replace(/\s+/g, ' ').trim()
 }
 
-export type Suggestion = { id: 'allTypes' | 'withoutOperators' | 'spelling' | 'fewer' | 'operators'; href: string | null }
+type Suggestion = { id: 'allTypes' | 'withoutOperators' | 'spelling' | 'fewer' | 'operators'; href: string | null }
 
 export function suggestions(query: string, kinds: readonly SearchKind[], from: number | null): Suggestion[] {
   const plain = withoutOperators(query)

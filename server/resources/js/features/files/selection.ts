@@ -6,7 +6,7 @@ export type Selection = {
 
 export const emptySelection: Selection = { ids: new Set(), anchor: null, focus: null }
 
-export type ClickModifiers = { shift: boolean; toggle: boolean }
+type ClickModifiers = { shift: boolean; toggle: boolean }
 
 export function selectOnly(id: number): Selection {
   return { ids: new Set([id]), anchor: id, focus: id }
@@ -19,7 +19,7 @@ export function toggle(selection: Selection, id: number): Selection {
   return { ids, anchor: id, focus: id }
 }
 
-export function selectRange(selection: Selection, ordered: readonly number[], to: number, keepExisting: boolean): Selection {
+function selectRange(selection: Selection, ordered: readonly number[], to: number, keepExisting: boolean): Selection {
   const anchor = selection.anchor !== null && ordered.includes(selection.anchor) ? selection.anchor : to
   const from = ordered.indexOf(anchor)
   const end = ordered.indexOf(to)
@@ -50,7 +50,7 @@ export function applyClick(selection: Selection, ordered: readonly number[], id:
   return selectOnly(id)
 }
 
-export type MoveMode = 'select' | 'extend' | 'focus'
+type MoveMode = 'select' | 'extend' | 'focus'
 
 export function moveFocus(selection: Selection, id: number, ordered: readonly number[], mode: MoveMode): Selection {
   switch (mode) {

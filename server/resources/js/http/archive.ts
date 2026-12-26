@@ -1,7 +1,7 @@
 import type { MessageKey } from '@/i18n'
 import { triggerDownload } from './download'
 
-export function archiveProblem(status: number): MessageKey {
+function archiveProblem(status: number): MessageKey {
   if (status === 422) return 'files.archive.tooMuch'
   if (status === 403) return 'error.forbidden'
   return status === 404 ? 'error.code.not_found' : 'error.generic'

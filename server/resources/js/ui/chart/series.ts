@@ -2,7 +2,7 @@ import type { Signal } from '../theme/signal'
 
 const ORDER: readonly Signal[] = ['blue', 'amber', 'teal', 'orange', 'violet', 'green', 'indigo', 'red']
 
-export const SHAPES = ['circle', 'square', 'diamond', 'triangle'] as const
+const SHAPES = ['circle', 'square', 'diamond', 'triangle'] as const
 
 export type Look = { color: string; shape: (typeof SHAPES)[number]; dash: string | undefined }
 
