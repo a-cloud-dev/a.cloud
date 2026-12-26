@@ -159,6 +159,12 @@ test = "crates/nextcloud/tests/dav :: put_get::client_mtime_is_honoured_and_vali
 differs = "X-OC-CTime is ignored because core stores no separate creation time"
 
 [[dav]]
+behaviour = "X-OC-MTime with a fraction of a second is cut to whole seconds, and X-OC-CTime does not stand in the way: iOS sends both like this"
+upstream = "apps/dav/lib/Connector/Sabre/File.php (put, x-oc-ctime); nextcloudkit bc191169 Sources/NextcloudKit/NextcloudKit+Upload.swift (upload, uploadChunk) and NextcloudKitBackground.swift"
+test = "crates/nextcloud/tests/dav :: put_get::the_times_of_a_phone_have_a_fraction"
+differs = "Upstream keeps the time of creation from X-OC-CTime; a.cloud does not read it"
+
+[[dav]]
 behaviour = "OC-Checksum is verified for SHA1 and ADLER32 and OC-Total-Length must match the received size"
 upstream = "apps/dav/lib/Connector/Sabre/File.php; apps/dav/lib/Connector/Sabre/ChecksumUpdatePlugin.php"
 test = "crates/nextcloud/tests/dav :: put_get::checksums_and_total_length_are_verified"
@@ -261,6 +267,12 @@ behaviour = "Trashbin: listing with trashbin-filename, original location, deleti
 upstream = "apps/files_trashbin/lib/Sabre/TrashbinPlugin.php; apps/files_trashbin/lib/Sabre/TrashRoot.php"
 test = "crates/nextcloud/tests/dav :: trash::deleted_files_are_listed_with_trash_properties"
 differs = "trashbin-title, deleted-by-id, deleted-by-display-name and backend are not reported; the etag is the node etag"
+
+[[dav]]
+behaviour = "A DELETE with X-NC-Skip-Trashbin moves to the trash like every other"
+upstream = "apps/files_trashbin/lib/Storage.php (X-NC-Skip-Trashbin); desktop e03d390c src/libsync/deletejob.cpp and discovery.cpp (_permanentDeletionRequests)"
+test = "crates/nextcloud/tests/dav :: trash::a_client_that_wants_no_trash_still_leaves_the_file_there"
+differs = "Upstream deletes for good; a.cloud keeps what can still be restored"
 
 [[dav]]
 behaviour = "Trashbin restore by MOVE to restore/"
@@ -385,6 +397,11 @@ behaviour = "The password of a link is never shown, only that it has one; the sh
 upstream = "apps/files_sharing/lib/Controller/ShareAPIController.php (updateShare, formatPasswordField); nextcloudkit bc191169 Sources/NextcloudKit/NextcloudKit+Share.swift (updateShare); ios cdaaaff6 iOSClient/Share/NCShareNetworking.swift"
 test = "server/tests/nextcloud_shares :: a_link_keeps_its_password_when_a_phone_sends_the_shown_one_back"
 differs = "The shown text is 1 instead of redacted; no password can be that short"
+
+[[server]]
+behaviour = "Capabilities carry every field, in its type, without which the Android app drops the whole answer or iOS cannot decode it"
+upstream = "android-library 2abe2eba library/src/main/java/com/owncloud/android/lib/resources/status/GetCapabilitiesRemoteOperation.java (parseResponse); nextcloudkit bc191169 Sources/NextcloudKit/NextcloudKit+Capabilities.swift (CapabilityNextcloud)"
+test = "server/tests/nextcloud_reads :: capabilities_have_what_the_apps_cannot_do_without"
 
 [[server]]
 behaviour = "The search for people and groups to share with gives every list the apps read, also the empty ones: the Android app gives up on an answer that lacks one"

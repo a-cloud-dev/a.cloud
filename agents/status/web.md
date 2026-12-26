@@ -1,8 +1,8 @@
 # web: state of the work
 
-Branch `platform2/after-release-web`, 26 December, 18:17 UTC, cut from ee913b24, merged with 6ccbdcad. Newest on top. (The last status says 19:20 UTC: that clock was wrong, it was 17:00.)
+Branch `platform2/after-release-web`, 26 December, 18:20 UTC, cut from ee913b24, merged with 6ccbdcad. Newest on top. (The last status says 19:20 UTC: that clock was wrong, it was 17:00.)
 
-## After the release: eight steps
+## After the release: nine steps
 
 - **The search of the apps, e84d444a.** Desktop, Android and iOS ask `/ocs/v2.php/search/providers` and find files by name, page by page. My reading:
   - **Rights:** it goes through the same listing as every other list: own files, what is shared with the person, team folders. What is in the trash or no longer shared is not found (test). A rule against reading closes the content and not the name, as in every list today (read in the code, no test of its own).
@@ -18,10 +18,12 @@ Branch `platform2/after-release-web`, 26 December, 18:17 UTC, cut from ee913b24,
 - **Sixth, 972087b8, seen red:** an `If` header with a name as it is written (raw umlauts) was passed over whole: who held the lock got 423, and a condition in it was not looked at. Now it counts, and a header that is no text is 400. **No fault for the release:** the desktop sends such names only with a lock token it reads from a property we do not offer; its other `If` is encoded. `acloud-nextcloud`: 225 passed.
 - **Seventh:** ending all expired shares, round by round, lives in `acloud_files::shares`; `sweep` tests: 5 passed, seen green before and after.
 - **Eighth, both seen red, no fault for the release:** the search for people to share with (`sharees`). Somebody whose login was typed exactly was cut off when 50 others came before them by name; now they always stand in `exact`. `page` was not looked at: every page was the first. The apps only ask for the first today. Server `nextcloud*` and `sweep`: 43 passed, 1 ignored.
+- **Ninth, facts from the clients:** I read what desktop, Android and iOS take from capabilities, status, login flow, sharees and the headers of an upload. **Nothing found that breaks one of them.** New in `docs/nextcloud-compat.toml`, each with a test, all green on the old code: the 20 fields of the capabilities without which Android drops the answer or iOS cannot read it; times with a fraction from iOS; a deletion "without the trash" (desktop, only for encrypted folders) still goes to the trash.
+- **Question:** the capabilities say `resharing: false`, so the desktop offers nobody to pass a share on, though our web can. I leave it `false` unless you say otherwise.
 - Run for the first two: server `file_actions`, `files`, `nextcloud_search`, `file_zone`, `nextcloud_off` (32), core `chosen` (2 new), `clippy` of `files`, `nextcloud`, `acloud`, `verify`. **Not run on this branch:** browser suites, the other crates (`core` only `chosen`), the server suite again after 972087b8, a real phone against the search.
 - **Question:** the provider is called "Files" in every language, because these answers do not look at a language yet. Taken unless you say otherwise.
 - **Whole server suite**, on 3d77134c without `clock` and `parts*` (IPv6, as you said): 582 passed in the large suite and 104 in the others, 34 ignored, 3 red. `recorded::every_excused_change…` is the one you mended in 6ccbdcad, green after merging it. The two of `language_file` need the built web files, which my new working copy did not have; green with them. A first run ended early because my disk was full; it says nothing.
-- **Next:** what the apps read from status, capabilities, login flow, PROPFIND and chunked upload, against our tests.
+- **Next:** the properties the apps ask for with PROPFIND and what they do when a chunked upload breaks off, against our tests; then the browser suites on this branch.
 
 ## The run that counts: ee913b24, everything green
 
