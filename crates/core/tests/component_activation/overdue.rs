@@ -2,9 +2,11 @@ use std::sync::Arc;
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::time::Duration;
 
+use acloud_base::Error;
 use acloud_base::secret::unix_now;
 use acloud_core::iam::By;
 use acloud_core::outgoing::{NewMessage, put};
+use acloud_core::testing::committed;
 use acloud_core::users::NewUser;
 use sqlx::PgPool;
 
@@ -96,5 +98,24 @@ async fn what_came_due_while_an_app_was_removed_is_never_sent(db: PgPool) -> Tes
         );
         removed(&world).await?;
     }
+    Ok(())
+}
+
+#[sqlx::test]
+async fn only_what_a_removed_app_left_is_forgotten(db: PgPool) -> TestResult {
+    let world = world(db)?;
+    world.stage(spec("app")).await?;
+    let forget = async || {
+        committed(&world.cloud, async |tx| {
+            acloud_apps::forget(tx, "app", &By::System("test")).await
+        })
+        .await
+    };
+
+    assert!(matches!(forget().await, Err(Error::NotFound)));
+    removed(&world).await?;
+    forget().await?;
+    let left = acloud_apps::left_behind(&mut *world.cloud.connection().await?).await?;
+    assert!(left.is_empty());
     Ok(())
 }

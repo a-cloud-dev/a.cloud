@@ -28,11 +28,15 @@ pub async fn left_behind(c: &mut PgConnection) -> Result<Vec<LeftData>> {
     Ok(sqlx::query_as(LEFT).fetch_all(c).await?)
 }
 
-pub const FORGET: &str = "DELETE FROM plugin_data_owners WHERE plugin_id = $1";
+pub const FORGET: &str = "DELETE FROM plugin_data_owners
+    WHERE plugin_id = $1 AND removed_at IS NOT NULL";
 
 pub async fn forget(tx: &mut Tx, app: &str, by: &By<'_>) -> Result<()> {
     let c = tx.conn().await?;
     by.administering(c).await?;
-    sqlx::query(FORGET).bind(app).execute(c).await?;
+    let forgotten = sqlx::query(FORGET).bind(app).execute(c).await?;
+    if forgotten.rows_affected() == 0 {
+        return Err(acloud_base::Error::NotFound);
+    }
     Ok(())
 }
