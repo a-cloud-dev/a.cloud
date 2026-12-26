@@ -70,9 +70,7 @@ async fn a_job_works_with_a_single_connection(db: PgPool) {
 
     let swept = cloud
         .jobs
-        .exclusive(Job::StorageSweep, false, async || {
-            cloud.blobs.sweep().await
-        })
+        .exclusive(Job::StorageSweep, false, async || cloud.blobs.sweep().await)
         .await;
 
     assert_eq!(swept.expect("a sweep"), Some(0));

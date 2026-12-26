@@ -1,8 +1,8 @@
 use std::path::Path;
 use std::time::Duration;
 
-use acloud_core::testing::settings::stored;
 use acloud_core::Cloud;
+use acloud_core::testing::settings::stored;
 use sqlx::PgPool;
 use sqlx::postgres::PgPoolOptions;
 

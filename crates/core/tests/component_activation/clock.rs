@@ -2,11 +2,11 @@ use std::future::Future;
 use std::net::{IpAddr, Ipv4Addr};
 use std::time::{Duration, Instant};
 
+use acloud_base::{Error, Result};
+use acloud_core::Cloud;
 use acloud_core::plugins::Rights;
 use acloud_core::testing::rights::mute_notifications;
 use acloud_core::users::UserUpdate;
-use acloud_base::{Error, Result};
-use acloud_core::Cloud;
 use sqlx::{PgPool, postgres::PgPoolOptions};
 use tempfile::TempDir;
 use tokio::io::{AsyncReadExt, copy, sink};

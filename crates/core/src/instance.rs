@@ -62,11 +62,7 @@ pub struct Logo {
 
 impl Instance {
     pub(crate) fn new(db: PgPool, iam: Iam, audit: Audit) -> Self {
-        Self {
-            db,
-            iam,
-            audit,
-        }
+        Self { db, iam, audit }
     }
 
     pub async fn read(&self) -> Result<InstanceSettings> {

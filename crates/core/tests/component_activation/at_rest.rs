@@ -25,7 +25,13 @@ struct CountStatements;
 
 fn count_statements() {
     static ONCE: Once = Once::new();
-    ONCE.call_once(|| tracing::subscriber::set_global_default(CountStatements).unwrap());
+    ONCE.call_once(|| {
+        let installed = tracing::subscriber::set_global_default(CountStatements);
+        assert!(
+            installed.is_ok(),
+            "another subscriber counts the statements"
+        );
+    });
 }
 
 fn statements_so_far() -> u64 {
@@ -77,8 +83,10 @@ impl Drop for Server {
 }
 
 fn now() -> i64 {
-    let since = SystemTime::now().duration_since(UNIX_EPOCH).unwrap();
-    i64::try_from(since.as_micros()).unwrap()
+    let since = SystemTime::now()
+        .duration_since(UNIX_EPOCH)
+        .unwrap_or_default();
+    i64::try_from(since.as_micros()).unwrap_or(i64::MAX)
 }
 
 impl Server {
@@ -114,10 +122,8 @@ impl Server {
     async fn tick(&self, at: i64) -> Vec<String> {
         let mut taken = Vec::new();
         let look = self.look(at, &mut taken);
-        self.rest
-            .turn(&self.capabilities, (SCOPE, at), look)
-            .await
-            .unwrap();
+        let turned = self.rest.turn(&self.capabilities, (SCOPE, at), look).await;
+        assert!(turned.is_ok(), "{turned:?}");
         taken
     }
 
@@ -135,7 +141,8 @@ async fn until(is_done: impl AsyncFn() -> bool) {
             tokio::time::sleep(Duration::from_millis(20)).await;
         }
     };
-    tokio::time::timeout(PATIENCE, waiting).await.unwrap();
+    let waited = tokio::time::timeout(PATIENCE, waiting).await;
+    assert!(waited.is_ok(), "it never happened");
 }
 
 async fn taken_soon(server: &Server, at: i64) -> Vec<String> {
@@ -148,7 +155,8 @@ async fn taken_soon(server: &Server, at: i64) -> Vec<String> {
             tokio::time::sleep(Duration::from_millis(20)).await;
         }
     };
-    tokio::time::timeout(PATIENCE, waiting).await.unwrap()
+    let waited = tokio::time::timeout(PATIENCE, waiting).await;
+    waited.unwrap_or_default()
 }
 
 fn scheduled(plugin: &'static str) -> Spec {

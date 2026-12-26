@@ -1,8 +1,8 @@
 use std::path::Path;
 
-use acloud_core::testing::settings::{store, stored};
 use acloud_core::health::{Status, plugin_storage};
 use acloud_core::testing::plugin_store::drop_roles;
+use acloud_core::testing::settings::{store, stored};
 use acloud_core::testing::{TestDatabase, create_database};
 use acloud_core::{Cloud, CloudConfig, ServerLogin};
 use sqlx::postgres::PgConnectOptions;
