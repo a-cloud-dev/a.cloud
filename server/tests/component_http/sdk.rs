@@ -1,8 +1,8 @@
 use acloud_core::Cloud;
-use acloud_core::capabilities::now_millis;
 use acloud_core::plugins::DEFAULT_COMPONENT_SCOPE;
 use acloud_core::testing::notices::listed;
 use acloud_platform::SearchIndex;
+use acloud_platform::now_millis;
 use app::support::Account;
 use laravel::testing::prelude::*;
 use serde_json::json;
@@ -141,8 +141,8 @@ async fn found(world: &World, account: &Account, word: &str) -> String {
 }
 
 async fn all_five_services(world: &World) {
-    let cloud = world.app.resolve::<Cloud>().await;
-    let listening = cloud.plugin_changes.follow(now_millis()).await;
+    let live = world.app.resolve::<acloud_platform::LiveFeeds>().await;
+    let listening = live.changes.follow(now_millis()).await;
     let mut changes = listening.expect("listening").changes;
 
     let (status, body) = send(world, "announce/component-admin", Some("lantern")).await;

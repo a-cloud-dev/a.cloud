@@ -1,7 +1,7 @@
 use acloud_base::notices::forget_app;
 use acloud_base::{Db, Tx};
 use acloud_core::capabilities::audit::record;
-use acloud_core::capabilities::{CapabilityError, CapabilityResult, authorization, channel};
+use acloud_core::capabilities::{CapabilityError, CapabilityResult, authorization};
 use acloud_core::iam::By;
 use acloud_core::{Cloud, outgoing, plugins};
 use acloud_store::Stores;
@@ -11,7 +11,9 @@ use crate::search::indexing::forget_entries;
 
 const ENTRIES: &str = "SELECT id FROM plugin_search_entries WHERE plugin_id = $1";
 
-pub(crate) const FORGET: [&str; 12] = [
+pub(crate) const FORGET: [&str; 14] = [
+    "DELETE FROM plugin_live_members WHERE plugin_id = $1",
+    "DELETE FROM plugin_live_documents WHERE plugin_id = $1",
     "DELETE FROM plugin_work WHERE plugin_id = $1",
     "DELETE FROM plugin_job_schedules WHERE plugin_id = $1",
     "DELETE FROM plugin_search_entries WHERE plugin_id = $1",
@@ -62,7 +64,6 @@ pub async fn purge_app(
     }
     forget_capabilities(&mut tx, app).await?;
     let c = tx.conn().await?;
-    channel::forget(c, app).await?;
     authorization::forget(c, app).await?;
     outgoing::forget(c, app).await?;
     forget_app(c, app).await?;

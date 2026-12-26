@@ -5,16 +5,16 @@ mod plugin;
 use std::sync::Arc;
 
 use serde::{Deserialize, Serialize};
-use sqlx::{PgConnection, PgPool};
+use sqlx::PgPool;
 use tokio::sync::{OnceCell, broadcast};
 
 pub use documents::{Appended, Backlog, LiveDocument, LiveOp};
 pub use members::{LiveMember, Membership};
 pub use plugin::LiveDocuments;
 
-use crate::access::Access;
-use crate::events::EventBus;
-use crate::iam::Iam;
+use acloud_core::access::Access;
+use acloud_core::events::EventBus;
+use acloud_core::iam::Iam;
 
 pub const LIVE_ROOMS: &str = "acloud_plugin_rooms";
 const RIGHTS_CHANNELS: [&str; 2] = ["acloud_plugin_room_rights", "acloud_plugin_rights"];
@@ -97,7 +97,9 @@ impl LiveRooms {
         }
     }
 
-    pub async fn follow(&self) -> crate::Result<broadcast::Receiver<Option<Arc<RoomNotice>>>> {
+    pub async fn follow(
+        &self,
+    ) -> acloud_base::Result<broadcast::Receiver<Option<Arc<RoomNotice>>>> {
         let feed = self
             .feed
             .get_or_try_init(|| async {
@@ -109,7 +111,7 @@ impl LiveRooms {
                         pass_on(&envelope.payload, &sender);
                     }
                 });
-                Ok::<_, crate::Error>(notices)
+                Ok::<_, acloud_base::Error>(notices)
             })
             .await?;
         Ok(feed.subscribe())
@@ -119,7 +121,7 @@ impl LiveRooms {
         &self,
         iam: &Iam,
         access: &Access,
-    ) -> crate::Result<broadcast::Receiver<()>> {
+    ) -> acloud_base::Result<broadcast::Receiver<()>> {
         let changes = self
             .rights
             .get_or_try_init(|| async {
@@ -136,7 +138,7 @@ impl LiveRooms {
                         }
                     });
                 }
-                Ok::<_, crate::Error>(changes)
+                Ok::<_, acloud_base::Error>(changes)
             })
             .await?;
         Ok(changes.subscribe())
@@ -148,7 +150,7 @@ impl LiveRooms {
         member: &str,
         stream: &str,
         after: Option<i64>,
-    ) -> crate::Result<()> {
+    ) -> acloud_base::Result<()> {
         let event = RoomEvent::Joined {
             member: member.to_owned(),
             stream: stream.to_owned(),
@@ -157,25 +159,13 @@ impl LiveRooms {
         self.announce(room, event).await
     }
 
-    async fn announce(&self, room: &Room, event: RoomEvent) -> crate::Result<()> {
+    async fn announce(&self, room: &Room, event: RoomEvent) -> acloud_base::Result<()> {
         let notice = RoomNotice {
             room: room.clone(),
             event,
         };
         let payload = serde_json::to_string(&notice)
-            .map_err(|error| crate::Error::invalid("live", error.to_string()))?;
+            .map_err(|error| acloud_base::Error::invalid("live", error.to_string()))?;
         self.events.publish(LIVE_ROOMS, &payload).await
     }
-}
-
-pub const FORGET: [&str; 2] = [
-    "DELETE FROM plugin_live_members WHERE plugin_id = $1",
-    "DELETE FROM plugin_live_documents WHERE plugin_id = $1",
-];
-
-pub async fn forget(c: &mut PgConnection, app: &str) -> crate::Result<()> {
-    for statement in FORGET {
-        sqlx::query(statement).bind(app).execute(&mut *c).await?;
-    }
-    Ok(())
 }

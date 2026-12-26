@@ -3,8 +3,8 @@ use std::time::{Duration, Instant};
 
 use acloud_core::Cloud;
 use acloud_core::access::{ExposurePolicy, OutsideUi, TargetKind};
-use acloud_core::capabilities::{Appended, LiveRooms, Room, RoomEvent};
 use acloud_core::testing::plugin_fill::installed_stub;
+use acloud_platform::{Appended, LiveFeeds, LiveRooms, Room, RoomEvent};
 use sqlx::PgPool;
 
 type TestResult<T = ()> = Result<T, Box<dyn std::error::Error>>;
@@ -20,7 +20,8 @@ fn room(id: &str) -> Room {
 
 async fn rooms(db: &PgPool, dir: &tempfile::TempDir) -> Result<LiveRooms, acloud_base::Error> {
     installed_stub(db, "notes").await?;
-    Ok(Cloud::with_pool(db.clone(), dir.path())?.live_rooms)
+    let cloud = Cloud::with_pool(db.clone(), dir.path())?;
+    Ok(LiveFeeds::new(&cloud).rooms)
 }
 
 fn ops(all: &[&str]) -> Vec<String> {
@@ -355,8 +356,8 @@ async fn who_hears_of_changed_rights_no_longer_goes_by_the_old_zones(db: PgPool)
     let (dir, other_dir) = (tempfile::tempdir()?, tempfile::tempdir()?);
     let here = Cloud::with_pool(db.clone(), dir.path())?;
     let elsewhere = Cloud::with_pool(db.clone(), other_dir.path())?;
-    let mut rights = here
-        .live_rooms
+    let mut rights = LiveFeeds::new(&here)
+        .rooms
         .follow_rights(&here.iam, &here.access)
         .await?;
     assert!(here.access.snapshot().await?.policies.is_empty());

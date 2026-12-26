@@ -4,8 +4,8 @@ use super::{
     LiveRooms, MAX_BATCH_BYTES, MAX_BATCH_OPS, MAX_LOG_BYTES, MAX_LOG_OPS, MAX_SNAPSHOT_BYTES,
     Room, RoomEvent,
 };
-use crate::secret::unix_now;
-use crate::{Error, Result};
+use acloud_base::secret::unix_now;
+use acloud_base::{Error, Result};
 
 const KEEP_PREVIOUS_SECONDS: i64 = 24 * 3600;
 const MAX_STORED_BYTES: i64 = 5 * 1024 * 1024 * 1024;

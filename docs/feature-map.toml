@@ -1319,7 +1319,7 @@ area = "admin"
 title = "Zero-trust network zones (clearweb vs. VPN), per-app exposure policies, zone-filtered global search, and scalable multi-container roles, S3 blobs and EventBus"
 status = "done"
 endpoints = ["GET /admin/network", "PUT /admin/network/zones", "PUT /admin/network/policies", "PUT /admin/network/refused"]
-tests = ["crates/core/tests/live_rooms.rs::who_hears_of_changed_rights_no_longer_goes_by_the_old_zones", "crates/core/tests/it/zones.rs::zones_loaded_before_a_change_are_not_kept_after_it", "server/tests/network_zones.rs::admin_network_page_enforces_rbac_and_exposes_topology", "server/tests/network_zones.rs::saving_that_would_shut_the_administrator_out_is_refused", "server/tests/network_zones.rs::a_header_counts_only_when_the_saving_request_carries_it", "server/tests/component_http/live_sessions.rs::a_room_of_a_file_ends_where_files_may_not_be_opened", "server/tests/network_zones.rs::clearweb_gets_403_zone_restricted_on_drive_download_thumbnail_and_zero_search_hits", "server/tests/network_zones.rs::an_administrator_names_networks_apps_never_connect_to", "server/tests/network_zones.rs::event_bus_pg_listen_notify_delivers_live_events", "server/resources/js/features/admin/network/NetworkView.dom.test.tsx::zones are sent as numbers and lists, and the page then shows what the server stored", "server/resources/js/features/admin/network/NetworkView.dom.test.tsx::only apps that differ from open to everyone are sent as policies", "server/resources/js/features/admin/network/NetworkView.dom.test.tsx::refused networks are sent as a list, and the page then shows what the server stored", "server/resources/js/features/admin/network/NetworkView.dom.test.tsx::what was typed never enters the history of the browser"]
+tests = ["crates/platform/tests/waiting/live_rooms.rs::who_hears_of_changed_rights_no_longer_goes_by_the_old_zones", "crates/core/tests/it/zones.rs::zones_loaded_before_a_change_are_not_kept_after_it", "server/tests/network_zones.rs::admin_network_page_enforces_rbac_and_exposes_topology", "server/tests/network_zones.rs::saving_that_would_shut_the_administrator_out_is_refused", "server/tests/network_zones.rs::a_header_counts_only_when_the_saving_request_carries_it", "server/tests/component_http/live_sessions.rs::a_room_of_a_file_ends_where_files_may_not_be_opened", "server/tests/network_zones.rs::clearweb_gets_403_zone_restricted_on_drive_download_thumbnail_and_zero_search_hits", "server/tests/network_zones.rs::an_administrator_names_networks_apps_never_connect_to", "server/tests/network_zones.rs::event_bus_pg_listen_notify_delivers_live_events", "server/resources/js/features/admin/network/NetworkView.dom.test.tsx::zones are sent as numbers and lists, and the page then shows what the server stored", "server/resources/js/features/admin/network/NetworkView.dom.test.tsx::only apps that differ from open to everyone are sent as policies", "server/resources/js/features/admin/network/NetworkView.dom.test.tsx::refused networks are sent as a list, and the page then shows what the server stored", "server/resources/js/features/admin/network/NetworkView.dom.test.tsx::what was typed never enters the history of the browser"]
 [feature.ui]
 route = "/admin/network"
 control = "Network & zones page: node topology chips, zone CIDR/header editor, and per-app exposure policy rules"
@@ -2365,19 +2365,19 @@ tests = [
   "server/tests/component_http/live_sessions.rs::a_stream_ends_with_its_session",
   "server/tests/component_http/live_seats.rs::who_leaves_a_room_hears_nothing_more_and_makes_room",
   "server/tests/component_http/live_seats.rs::a_seat_that_expired_unheard_is_given_up_and_the_page_is_asked",
-  "crates/core/tests/live_rooms.rs::one_person_cannot_fill_a_room_and_a_seat_left_is_free_again",
+  "crates/platform/tests/waiting/live_rooms.rs::one_person_cannot_fill_a_room_and_a_seat_left_is_free_again",
   "server/tests/component_http/live_sessions.rs::a_server_that_hears_nothing_ends_a_stream_outside_the_network",
   "server/tests/component_http/live_sessions.rs::a_page_that_reads_nothing_leaves_a_room_that_was_withdrawn",
-  "crates/core/tests/live_rooms.rs::a_person_gets_no_more_seats_than_allowed_over_two_servers_at_once",
+  "crates/platform/tests/waiting/live_rooms.rs::a_person_gets_no_more_seats_than_allowed_over_two_servers_at_once",
   "server/resources/js/http/liveRooms.test.ts::a room without a free seat is tried once more when lost seats are free again, then the app is told",
   "server/resources/js/http/comingBack.dom.test.tsx::a page that is asked to come later does so at the address it was given and loads nothing",
   "server/resources/js/http/comingBack.dom.test.tsx::one window too many waits a minute and loads nothing",
   "server/resources/js/http/changes.dom.test.tsx::a hundred pages whose streams end at once come back spread over seconds",
-  "crates/core/tests/live_rooms.rs::who_typed_on_the_empty_state_is_behind_a_seed",
-  "crates/core/tests/live_rooms.rs::a_return_after_clearing_gets_the_whole_state",
-  "crates/core/tests/live_rooms.rs::typing_costs_the_same_in_a_full_store",
+  "crates/platform/tests/waiting/live_rooms.rs::who_typed_on_the_empty_state_is_behind_a_seed",
+  "crates/platform/tests/waiting/live_rooms.rs::a_return_after_clearing_gets_the_whole_state",
+  "crates/platform/tests/waiting/live_rooms.rs::typing_costs_the_same_in_a_full_store",
   "crates/platform/tests/suite/live.rs::a_plugin_reaches_a_live_document_with_the_rights_of_the_person",
-  "crates/core/tests/live_rooms.rs::a_faulty_snapshot_can_be_taken_back",
+  "crates/platform/tests/waiting/live_rooms.rs::a_faulty_snapshot_can_be_taken_back",
   "server/resources/js/http/changes.dom.test.tsx::six hidden tabs hold no connection, and one that is seen again catches up",
 ]
 [feature.ui]

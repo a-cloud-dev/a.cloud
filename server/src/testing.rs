@@ -32,11 +32,17 @@ pub fn configure_with_component_runtime() -> ApplicationBuilder {
     configure().booted(|container| async move {
         let cloud = container.resolve::<acloud_core::Cloud>().await?;
         let border = container.resolve::<acloud_platform::Border>().await?;
+        let live = container.resolve::<acloud_platform::LiveFeeds>().await?;
         let ready = container.resolve::<acloud_runtime::ReadyApps>().await?;
         container
             .resolve::<crate::services::component_runtime::ComponentRuntime>()
             .await?
-            .start((*cloud).clone(), (*border).clone(), (*ready).clone())
+            .start(
+                (*cloud).clone(),
+                (*live).clone(),
+                (*border).clone(),
+                (*ready).clone(),
+            )
             .await
     })
 }

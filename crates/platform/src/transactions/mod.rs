@@ -6,12 +6,12 @@ use crate::FoundEntry;
 use crate::Host;
 use crate::blobs::CallBlobs;
 use crate::events::told::told_effect;
+use crate::live::LiveDocument;
 use crate::live::changed::changed_effect;
 use crate::search::indexing::{entry_effect, removal_effect};
 use crate::transactions::pending::Pending;
 use crate::work::{self, Effect, NewJob, require_queue_room};
 use crate::{Notice, SearchEntry};
-use acloud_core::capabilities::LiveDocument;
 use acloud_core::capabilities::RoomGuard;
 use acloud_core::capabilities::{CapabilityError, CapabilityResult, Invocation};
 

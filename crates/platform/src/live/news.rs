@@ -1,8 +1,8 @@
 use serde::Deserialize;
 use tokio::sync::mpsc;
 
-use super::live::PluginChanges;
-use crate::events::EventEnvelope;
+use super::changes::PluginChanges;
+use acloud_core::events::EventEnvelope;
 
 const CHANNEL: &str = "acloud_plugin_news";
 
@@ -32,7 +32,7 @@ impl NewsFeed {
 }
 
 impl PluginChanges {
-    pub async fn news(&self) -> crate::Result<NewsFeed> {
+    pub async fn news(&self) -> acloud_base::Result<NewsFeed> {
         let received = self.events().subscribe(CHANNEL).await?;
         Ok(NewsFeed { received })
     }

@@ -5,13 +5,14 @@ use acloud_store::SecretVault;
 use sqlx::pool::PoolConnection;
 use sqlx::{PgPool, Postgres};
 
+use crate::live::LiveDocuments;
 use crate::secrets::Vault;
 use crate::{
     AppBlobs, Directory, Drive, FileAccess, FileGifts, Notices, OutgoingMail, OwnKeys,
     PreviewPainter, SearchIndex, Secrets, Servers, Settings, Uploads, Webhooks, WorkQueue,
 };
 use acloud_core::Cloud;
-use acloud_core::capabilities::{CapabilityResult, LiveDocuments, Resources};
+use acloud_core::capabilities::{CapabilityResult, Resources};
 
 const MICROS: i64 = 1_000_000;
 

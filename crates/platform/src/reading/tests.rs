@@ -10,7 +10,7 @@ use crate::directory::wire::DirectoryCall;
 use crate::events::EventCall;
 use crate::identity::IdentityCall;
 use crate::jobs::JobCall;
-use crate::live::LiveCall;
+use crate::live::wire::LiveCall;
 use crate::log::wire::LogCall;
 use crate::mail_submission::wire::MailCall;
 use crate::notifications::wire::NotificationCall;

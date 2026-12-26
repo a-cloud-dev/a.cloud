@@ -58,6 +58,12 @@ pub use files::{
     GivenFile, Giving, Keep, LiveOpener, OpenDefault, PluginEntry, PreviewPainter,
 };
 pub use host::{Host, Outside};
+pub use live::{
+    Appended, Backlog, Following, HeardNews, LIVE_ROOMS, LiveChange, LiveDocument, LiveDocuments,
+    LiveFeeds, LiveMember, LiveOp, LiveRooms, MAX_BATCH_BYTES, MAX_BATCH_OPS, MAX_PRESENCE_BYTES,
+    MAX_SIGNAL_BYTES, MAX_SNAPSHOT_BYTES, Membership, NewsFeed, PluginChanges, PluginNews, Room,
+    RoomEvent, RoomNotice, now_millis,
+};
 pub use log::{Level, LogLine};
 pub use mail_submission::{
     MailAddressee, MailAttachment, MailDraft, MailIdentity, OutgoingMail, SendRequest, Submitted,
@@ -114,7 +120,10 @@ pub const WIT: [(&str, &str); 21] = [
         "search",
         <search::wire::Search as capability::Capability>::ABOUT.wit,
     ),
-    ("live", <live::Live as capability::Capability>::ABOUT.wit),
+    (
+        "live",
+        <live::wire::Live as capability::Capability>::ABOUT.wit,
+    ),
     (
         "blobs",
         <blobs::wire::Blobs as capability::Capability>::ABOUT.wit,
@@ -189,7 +198,7 @@ impl Platform {
             Box::new(identity::Identity {
                 host: capabilities.clone(),
             }),
-            Box::new(live::Live {
+            Box::new(live::wire::Live {
                 blobs: capabilities.blobs.clone(),
             }),
             Box::new(blobs::wire::Blobs {

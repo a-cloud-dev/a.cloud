@@ -1,6 +1,7 @@
 use super::Resources;
 use std::collections::BTreeSet;
 
+use serde::{Deserialize, Serialize};
 use sqlx::PgConnection;
 
 use super::declared::Declared;
@@ -9,9 +10,14 @@ use super::visible::{Audience, Declarations};
 use super::{Resource, check_reference, owned, unavailable};
 use crate::capabilities::identity::MAX_LOOKUP;
 use crate::capabilities::identity::asking;
-use crate::capabilities::live::LiveSubject;
 use crate::capabilities::{CapabilityError, CapabilityResult, Invocation};
 use crate::iam::plugin::{Granted, Key, PluginRules, Shows};
+
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct LiveSubject {
+    pub kind: String,
+    pub id: String,
+}
 
 const PEOPLE: &str = "SELECT a.place, u.id AS person,
     ARRAY(SELECT group_id FROM group_members WHERE user_id = u.id) AS groups,

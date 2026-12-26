@@ -1,27 +1,16 @@
 pub mod audit;
 pub mod authorization;
-pub mod channel;
 pub mod covering;
 pub mod grant;
 pub mod identity;
-mod live;
-mod news;
-mod recent;
 
 pub use authorization::{
-    Accessible, AccessiblePage, Grantee, HeldRoom, HeldStream, MAX_PAGE, MAX_PEOPLE, Member,
-    PeopleAsked, PeoplePage, PersonActions, Resource, ResourceShare, Resources, RoomGuard,
+    Accessible, AccessiblePage, Grantee, HeldRoom, HeldStream, LiveSubject, MAX_PAGE, MAX_PEOPLE,
+    Member, PeopleAsked, PeoplePage, PersonActions, Resource, ResourceShare, Resources, RoomGuard,
     RoomRight, RoomRights, RoomStanding, StreamStanding, Watcher,
-};
-pub use channel::{
-    Appended, Backlog, LIVE_ROOMS, LiveDocument, LiveDocuments, LiveMember, LiveOp, LiveRooms,
-    MAX_BATCH_BYTES, MAX_BATCH_OPS, MAX_PRESENCE_BYTES, MAX_SIGNAL_BYTES, MAX_SNAPSHOT_BYTES,
-    Membership, Room, RoomEvent, RoomNotice,
 };
 pub use grant::FREE_INTERFACES;
 pub use identity::{Actor, ActorKind, Person};
-pub use live::{Following, LiveChange, LiveSubject, PluginChanges, now_millis};
-pub use news::{HeardNews, NewsFeed, PluginNews};
 
 #[derive(Debug, Clone, PartialEq, Eq, thiserror::Error)]
 pub enum CapabilityError {

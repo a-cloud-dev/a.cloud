@@ -1,7 +1,7 @@
 use std::collections::VecDeque;
 use std::sync::Arc;
 
-use super::live::LiveChange;
+use super::changes::LiveChange;
 
 const REMEMBERED_MILLIS: i64 = 60_000;
 const REMEMBERED: usize = 10_000;
@@ -45,7 +45,7 @@ impl Recent {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::capabilities::LiveSubject;
+    use acloud_core::capabilities::LiveSubject;
 
     fn change(id: &str) -> Arc<LiveChange> {
         Arc::new(LiveChange {

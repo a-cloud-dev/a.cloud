@@ -1,21 +1,22 @@
 use sqlx::PgPool;
 
 use super::{LiveDocument, LiveRooms, Room};
-use crate::capabilities::authorization::Watcher;
-use crate::capabilities::{CapabilityError, CapabilityResult, Invocation, Principal, Resources};
-use crate::events::EventBus;
+use acloud_core::capabilities::{
+    CapabilityError, CapabilityResult, Invocation, Principal, Resources, Watcher,
+};
+use acloud_core::events::EventBus;
 
 enum Need {
     Read,
     Write,
 }
 
-fn failed(error: crate::Error) -> CapabilityError {
+fn failed(error: acloud_base::Error) -> CapabilityError {
     match error {
-        crate::Error::Invalid { field, reason } => {
+        acloud_base::Error::Invalid { field, reason } => {
             CapabilityError::Invalid(format!("{field}: {reason}"))
         }
-        crate::Error::QuotaExceeded => CapabilityError::Limit("the storage is full".into()),
+        acloud_base::Error::QuotaExceeded => CapabilityError::Limit("the storage is full".into()),
         error => {
             tracing::error!(%error, "a live document could not be reached");
             CapabilityError::Unavailable

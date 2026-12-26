@@ -6,8 +6,8 @@ use base64::Engine as _;
 use base64::engine::general_purpose::STANDARD;
 use sqlx::PgConnection;
 
-use crate::secret::{random_token, unix_now};
-use crate::{Error, Result};
+use acloud_base::secret::{random_token, unix_now};
+use acloud_base::{Error, Result};
 
 const GONE_AFTER_SECONDS: i64 = 45;
 
