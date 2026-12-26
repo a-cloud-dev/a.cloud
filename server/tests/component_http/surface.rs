@@ -1,3 +1,4 @@
+use acloud_core::plugins;
 use std::path::PathBuf;
 
 use acloud_core::Cloud;
@@ -53,8 +54,13 @@ async fn take(world: &World, shelf: &Shelf, version: &str) -> Edition {
     shelf.publish_packages(&[(format!("{PLUGIN}-{version}.acpkg"), built)]);
     world.sync().await;
     world.take_offer(PLUGIN).await;
-    let plugins = &world.app.resolve::<Cloud>().await.plugins;
-    let page = plugins.assets.page(PLUGIN, &digest).await;
+    let cloud = world.app.resolve::<Cloud>().await;
+    let page = plugins::pages::page(
+        &mut *cloud.connection().await.expect("a connection"),
+        PLUGIN,
+        &digest,
+    )
+    .await;
     let page = page.expect("read the page").expect("a page");
     Edition {
         bundle: page.bundle_digest,
@@ -309,10 +315,10 @@ fn probe_as(version: &str, probe: &[u8], page: &str) -> Vec<u8> {
 #[ignore = "writes the registries that earlier-edition.spec.ts and surface-sign-in.spec.ts serve"]
 fn writes_the_editions_of_the_browser_test() {
     let variable = |name: &str| std::env::var(name).expect("the browser test sets it");
-    let directory = PathBuf::from(variable("ACLOUD_E2E_REGISTRY"));
-    let base = variable("ACLOUD_E2E_REGISTRY_URL");
-    let probe = std::fs::read(variable("ACLOUD_PAGE_PACKAGE")).expect("the built package");
-    let page = std::fs::read_to_string(variable("ACLOUD_PAGE_BUNDLE")).expect("the built page");
+    let directory = PathBuf::from(variable("Acloud_E2E_REGISTRY"));
+    let base = variable("Acloud_E2E_REGISTRY_URL");
+    let probe = std::fs::read(variable("Acloud_PAGE_PACKAGE")).expect("the built package");
+    let page = std::fs::read_to_string(variable("Acloud_PAGE_BUNDLE")).expect("the built page");
     let mut packages = Vec::new();
     for version in ["0.1.0", "0.2.0", "0.3.0"] {
         let package = directory.join(format!("page-probe-{version}.acpkg"));

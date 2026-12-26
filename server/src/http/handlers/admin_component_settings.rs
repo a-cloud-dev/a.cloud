@@ -1,3 +1,4 @@
+use acloud_core::plugins;
 use std::collections::BTreeMap;
 
 use acloud_core::Cloud;
@@ -28,10 +29,7 @@ pub(crate) async fn write(
     cloud: Inject<Cloud>,
     Valid(input): Valid<SettingsInput>,
 ) -> Result<Redirect> {
-    let manifest = cloud
-        .plugins
-        .inventory
-        .plugin(&plugin)
+    let manifest = plugins::installed_app(&mut *cloud.connection().await?, &plugin)
         .await?
         .as_ref()
         .and_then(manifest_of)

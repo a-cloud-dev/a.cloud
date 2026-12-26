@@ -1,4 +1,5 @@
 use acloud_core::iam::By;
+use acloud_core::plugins;
 use acloud_core::{
     Cloud,
     plugins::{INSTALLED_ARTWORK, PluginArtwork, PluginRegistry},
@@ -51,7 +52,7 @@ async fn a_registry_needs_a_key_to_be_added_and_to_be_synced(db: PgPool) -> Test
         .update_cache("fixtures", "etag", &json!({}), &By::System("test"))
         .await;
     assert!(synced.is_err());
-    let listed = cloud.plugins.registries.list().await?;
+    let listed = plugins::registries::list(&mut *cloud.connection().await?).await?;
     assert!(
         listed
             .iter()
@@ -83,14 +84,17 @@ async fn artwork_is_released_with_its_entry_its_registry_and_its_plugin(db: PgPo
         .replace(owner, std::slice::from_ref(&file), &By::System("test"))
         .await?;
     assert_eq!(
-        plugins.artwork.find(&file.sha256).await?,
+        plugins::artwork::find(&mut *cloud.connection().await?, &file.sha256).await?,
         Some(file.clone())
     );
     plugins
         .artwork
         .replace(owner, &[], &By::System("test"))
         .await?;
-    assert_eq!(plugins.artwork.find(&file.sha256).await?, None);
+    assert_eq!(
+        plugins::artwork::find(&mut *cloud.connection().await?, &file.sha256).await?,
+        None
+    );
     let dead: i64 = sqlx::query_scalar("SELECT count(*) FROM dead_blobs WHERE blob = $1")
         .bind(&file.blob_hash)
         .fetch_one(&db)
@@ -112,8 +116,16 @@ async fn artwork_is_released_with_its_entry_its_registry_and_its_plugin(db: PgPo
     sqlx::query("DELETE FROM plugin_registries WHERE id = 'fixtures'")
         .execute(&db)
         .await?;
-    assert_eq!(plugins.artwork.list(owner).await?, []);
-    assert_eq!(plugins.artwork.list(INSTALLED_ARTWORK).await?.len(), 1);
+    assert_eq!(
+        plugins::artwork::list(&mut *cloud.connection().await?, owner).await?,
+        []
+    );
+    assert_eq!(
+        plugins::artwork::list(&mut *cloud.connection().await?, INSTALLED_ARTWORK)
+            .await?
+            .len(),
+        1
+    );
     sqlx::query(
         "INSERT INTO plugins (id, version, runtime, manifest_json, enabled, status,
                               installed_at, updated_at)
@@ -124,7 +136,10 @@ async fn artwork_is_released_with_its_entry_its_registry_and_its_plugin(db: PgPo
     sqlx::query("DELETE FROM plugins WHERE id = 'notes'")
         .execute(&db)
         .await?;
-    assert_eq!(plugins.artwork.list(INSTALLED_ARTWORK).await?, []);
+    assert_eq!(
+        plugins::artwork::list(&mut *cloud.connection().await?, INSTALLED_ARTWORK).await?,
+        []
+    );
     Ok(())
 }
 

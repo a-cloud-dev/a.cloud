@@ -1,3 +1,4 @@
+use acloud_core::plugins;
 use std::sync::{Arc, Mutex, RwLock, atomic::AtomicU64};
 
 use acloud_core::{Cloud, capabilities::WorkRest, plugins::DEFAULT_COMPONENT_SCOPE};
@@ -102,12 +103,13 @@ impl Engine {
     }
 
     pub(super) async fn active_number(&self) -> Result<i64, RuntimeFailure> {
-        self.cloud
-            .plugins
-            .generations
-            .active_number(DEFAULT_COMPONENT_SCOPE)
-            .await?
-            .ok_or(RuntimeFailure::NoApps)
+        plugins::standing(
+            &mut *self.cloud.connection().await?,
+            DEFAULT_COMPONENT_SCOPE,
+        )
+        .await?
+        .active
+        .ok_or(RuntimeFailure::NoApps)
     }
 
     pub(super) async fn handle_http(

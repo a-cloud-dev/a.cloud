@@ -1,7 +1,7 @@
 use acloud_base::{Ctx, Error};
 use acloud_core::iam::{By, Client};
 use acloud_core::plugins::{
-    ArtifactRef, ComponentArtifact, ComponentError, ComponentGrant, ComponentInstall,
+    self, ArtifactRef, ComponentArtifact, ComponentError, ComponentGrant, ComponentInstall,
     ComponentStaging, ComponentSubscription, Cutover, Expected, PluginRegistry, To, switch, turn,
     uninstall,
 };
@@ -46,7 +46,9 @@ fn staging<'a>(app: &'a ArtifactRef, manifest: &'a serde_json::Value) -> Compone
 
 async fn trying_installs(world: &World, chain: &Chain, by: &By<'_>) -> TestResult<Tried> {
     let plugins = &world.plugins;
-    let expected_revision = plugins.generations.revision(SCOPE).await?;
+    let expected_revision = plugins::standing(&mut *world.cloud.connection().await?, SCOPE)
+        .await?
+        .revision;
     let artifacts = chain.all().map(Clone::clone);
     let manifest = json!({});
     let install = ComponentInstall {
@@ -92,8 +94,9 @@ async fn trying_installs(world: &World, chain: &Chain, by: &By<'_>) -> TestResul
 }
 
 async fn trying_generations(world: &World, chain: &Chain, by: &By<'_>) -> TestResult<Tried> {
-    let plugins = &world.plugins;
-    let expected_revision = plugins.generations.revision(SCOPE).await?;
+    let expected_revision = plugins::standing(&mut *world.cloud.connection().await?, SCOPE)
+        .await?
+        .revision;
     let artifacts = chain.all().map(Clone::clone);
     let mut tried = Vec::new();
     for (name, to) in [

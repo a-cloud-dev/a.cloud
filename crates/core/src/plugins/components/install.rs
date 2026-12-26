@@ -7,18 +7,18 @@ use super::super::Installer;
 use super::super::artwork::replace_app_artwork;
 use super::super::model::PluginArtwork;
 use super::approvals::approve_on;
-use super::artifacts::{ComponentStaging, set_desired_on, stage_on};
+use super::artifacts::{ComponentStaging, set_desired_on, stage_on, trusts};
 use super::check_scope;
 use super::error::ComponentError;
 use super::generations::{Candidates, Generation, load_candidates, load_graph, lock_scope};
 use super::grants::{ComponentGrant, grant_on, is_known_capability};
 use super::held::Held;
-use super::page::{ComponentPage, store_page};
+use super::pages::{ComponentPage, store_page};
 use super::refusals::{self, ComponentRefusals};
 use super::resolve::{
     ArtifactRef, ComponentCandidate, ComponentEdge, ResolveError, resolve_keeping,
 };
-use super::subscriptions::{ComponentSubscription, declared_subscriptions, replace_on};
+use super::subscriptions::{ComponentSubscription, replace_on, subscriptions};
 use super::switch::{ComponentPlan, Cutover, Expected, Switch, apply, lock_expected};
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -94,9 +94,9 @@ impl Installer {
         by: &By<'_>,
     ) -> Result<ComponentPlan, ComponentError> {
         install.check()?;
-        let is_trusted = self.trusts(install.staging.artifact.authority).await?;
         let mut tx = acloud_base::transactions::begin(&self.db).await?;
         let by = by.administering(&mut tx).await?;
+        let is_trusted = trusts(&mut tx, install.staging.artifact.authority).await?;
         let state = lock_expected(
             &mut tx,
             install.scope,
@@ -126,10 +126,10 @@ impl Installer {
         }
         let mut approved: Vec<_> = approvals.into_iter().map(|(edge, _)| edge).collect();
         approved.extend_from_slice(install.connections);
-        let refused = refusals::load(&mut tx, install.scope).await?;
+        let refused = refusals::refusals(&mut tx, install.scope).await?;
         let graph = resolve_keeping(&components, &approved, &held, &refused)?;
         admit(&mut tx, &install.staging, by).await?;
-        let subscriptions = declared_subscriptions(&mut tx, install.scope, &graph.order).await?;
+        let subscriptions = subscriptions(&mut tx, install.scope, &graph.order).await?;
         Ok(ComponentPlan {
             revision: state.revision,
             graph,
@@ -151,7 +151,7 @@ impl Installer {
         let mut members = other_members(&mut tx, scope, active, plugin).await?;
         members.push(ArtifactRef::new(plugin, staging.artifact.digest));
         admit(&mut tx, staging, by).await?;
-        let found = declared_subscriptions(&mut tx, scope, &members).await?;
+        let found = subscriptions(&mut tx, scope, &members).await?;
         tx.rollback().await.map_err(crate::Error::from)?;
         Ok(found)
     }
@@ -174,7 +174,7 @@ impl Installer {
         let is_on = stays_on(&mut tx, install).await?;
         admit(&mut tx, &install.staging, by).await?;
         set_desired_on(&mut tx, install.staging.artifact.plugin_id, is_on, by).await?;
-        let refused = refusals::load(&mut tx, install.scope).await?;
+        let refused = refusals::refusals(&mut tx, install.scope).await?;
         replace_grants(&mut tx, install, &refused, by).await?;
         replace_approvals(&mut tx, install, &refused, by).await?;
         store_parts(&mut tx, install, &refused, by).await?;

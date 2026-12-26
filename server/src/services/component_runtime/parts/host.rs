@@ -9,7 +9,7 @@ use acloud_base::Error;
 use acloud_base::audit::{Event, Outcome};
 use acloud_core::Cloud;
 use acloud_core::access::ZoneSnapshot;
-use acloud_core::plugins::{AllowedOutgoing, DEFAULT_COMPONENT_SCOPE};
+use acloud_core::plugins::{self, AllowedOutgoing, DEFAULT_COMPONENT_SCOPE};
 use acloud_core::users::User;
 use acloud_platform::{ClientConfig, Outward};
 use acloud_runtime::{
@@ -119,11 +119,12 @@ impl PartHost {
     }
 
     async fn outgoing(&self) -> Result<AllowedOutgoing, Error> {
-        let plugins = &self.cloud.plugins;
-        let mut found = plugins
-            .permissions
-            .outgoing(DEFAULT_COMPONENT_SCOPE, &[&self.plugin])
-            .await?;
+        let mut found = plugins::outgoing(
+            &mut *self.cloud.connection().await?,
+            DEFAULT_COMPONENT_SCOPE,
+            &[&self.plugin],
+        )
+        .await?;
         Ok(found.remove(&self.plugin).unwrap_or_default())
     }
 

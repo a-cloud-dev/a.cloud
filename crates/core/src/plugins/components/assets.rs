@@ -2,11 +2,6 @@ use sqlx::PgConnection;
 
 use crate::error::Result;
 
-use super::super::Assets;
-
-const SURFACE: &str = include_str!("../../../sql/plugins/component_surface.sql");
-const ASSET: &str = include_str!("../../../sql/plugins/component_asset.sql");
-
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum AssetVariant {
     Sealed,
@@ -66,40 +61,4 @@ pub(super) async fn store_assets(
         .await?;
     }
     Ok(())
-}
-
-impl Assets {
-    pub async fn surface(
-        &self,
-        scope: &str,
-        plugin: &str,
-        assets_digest: &str,
-        surface: &str,
-    ) -> Result<Option<String>> {
-        Ok(sqlx::query_scalar(SURFACE)
-            .bind(scope)
-            .bind(plugin)
-            .bind(assets_digest)
-            .bind(surface)
-            .fetch_optional(&self.db)
-            .await?)
-    }
-
-    pub async fn find(
-        &self,
-        scope: &str,
-        plugin: &str,
-        assets_digest: &str,
-        variant: AssetVariant,
-        path: &str,
-    ) -> Result<Option<LiveAsset>> {
-        Ok(sqlx::query_as(ASSET)
-            .bind(scope)
-            .bind(plugin)
-            .bind(assets_digest)
-            .bind(variant.name())
-            .bind(path)
-            .fetch_optional(&self.db)
-            .await?)
-    }
 }

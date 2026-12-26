@@ -4,7 +4,7 @@ use std::time::{Duration, Instant};
 
 use acloud_core::plugins::{
     self, ArtifactRef, ComponentError, Cutover, DEFAULT_COMPONENT_SCOPE, Expected, Generation,
-    Graph, To,
+    Graph, To, Which,
 };
 use acloud_runtime::{Edge, GenerationId, GenerationSpec, PART, PluginId, PreparedPlugin};
 use bytes::Bytes;
@@ -103,12 +103,13 @@ impl Engine {
 
     pub(super) async fn switch(&self, switch: Switch) -> Result<Generation, RuntimeFailure> {
         let _switching = self.switching.lock().await;
-        let plugins = &self.cloud.plugins;
-        let number = plugins
-            .generations
-            .active_number(DEFAULT_COMPONENT_SCOPE)
-            .await?
-            .unwrap_or(0)
+        let number = plugins::standing(
+            &mut *self.cloud.connection().await?,
+            DEFAULT_COMPONENT_SCOPE,
+        )
+        .await?
+        .active
+        .unwrap_or(0)
             + 1;
         let graph = self.intended(&switch).await?;
         let prepared = self.prepare(number, &graph, None).await?;
@@ -159,29 +160,32 @@ impl Engine {
     }
 
     async fn intended(&self, switch: &Switch) -> Result<Graph, RuntimeFailure> {
-        let plugins = &self.cloud.plugins;
         let conflict = |actual| {
-            RuntimeFailure::Component(acloud_core::plugins::ComponentError::Conflict {
+            RuntimeFailure::Component(ComponentError::Conflict {
                 expected: switch.expected_revision,
                 actual,
             })
         };
         let (revision, graph) = match &switch.target {
             Target::Artifacts(artifacts) => {
-                let plan = plugins
+                let plan = self
+                    .cloud
+                    .plugins
                     .generations
                     .plan(DEFAULT_COMPONENT_SCOPE, artifacts)
                     .await?;
                 (plan.revision, plan.graph)
             }
             Target::Earlier(generation) => {
-                let earlier = plugins
-                    .generations
-                    .find(DEFAULT_COMPONENT_SCOPE, *generation)
-                    .await?
-                    .ok_or(acloud_core::plugins::ComponentError::UnknownGeneration {
-                        generation: *generation,
-                    })?;
+                let earlier = plugins::generation(
+                    &mut *self.cloud.connection().await?,
+                    DEFAULT_COMPONENT_SCOPE,
+                    Which::Number(*generation),
+                )
+                .await?
+                .ok_or(ComponentError::UnknownGeneration {
+                    generation: *generation,
+                })?;
                 (earlier.revision, earlier.graph)
             }
         };
@@ -193,13 +197,13 @@ impl Engine {
     }
 
     async fn load(&self, number: i64) -> Result<Serving, RuntimeFailure> {
-        let generation = self
-            .cloud
-            .plugins
-            .generations
-            .find(DEFAULT_COMPONENT_SCOPE, number)
-            .await?
-            .ok_or(RuntimeFailure::NotServing)?;
+        let generation = plugins::generation(
+            &mut *self.cloud.connection().await?,
+            DEFAULT_COMPONENT_SCOPE,
+            Which::Number(number),
+        )
+        .await?
+        .ok_or(RuntimeFailure::NotServing)?;
         self.prepare(number, &generation.graph, None).await
     }
 
@@ -300,8 +304,17 @@ impl Engine {
     }
 
     pub(super) async fn status(&self) -> Result<Status, RuntimeFailure> {
-        let plugins = &self.cloud.plugins;
-        let active = plugins.generations.active(DEFAULT_COMPONENT_SCOPE).await?;
+        let mut c = self.cloud.connection().await?;
+        let active = plugins::generation(&mut c, DEFAULT_COMPONENT_SCOPE, Which::Active).await?;
+        let revision = match &active {
+            Some(active) => active.revision,
+            None => {
+                let standing = plugins::standing(&mut c, DEFAULT_COMPONENT_SCOPE).await?;
+                standing.revision
+            }
+        };
+        let kept = plugins::kept(&mut c, DEFAULT_COMPONENT_SCOPE).await?;
+        drop(c);
         let number = active.as_ref().map(|generation| generation.generation);
         let serving = self
             .serving
@@ -310,15 +323,12 @@ impl Engine {
             .as_ref()
             .map(|serving| serving.number);
         Ok(Status {
-            revision: plugins
-                .generations
-                .revision(DEFAULT_COMPONENT_SCOPE)
-                .await?,
+            revision,
             failure: self
                 .refusal()
                 .filter(|refusal| Some(refusal.number) == number)
                 .map(|refusal| refusal.reason),
-            retained: plugins.generations.numbers(DEFAULT_COMPONENT_SCOPE).await?,
+            retained: kept.into_iter().map(|one| one.generation).collect(),
             active,
             serving,
             stats: self.runtime.stats(),

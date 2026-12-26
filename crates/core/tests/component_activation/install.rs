@@ -1,6 +1,6 @@
 use acloud_core::iam::By;
 use acloud_core::plugins::{
-    ArtifactRef, ComponentArtifact, ComponentEdge, ComponentError, ComponentImport,
+    self, ArtifactRef, ComponentArtifact, ComponentEdge, ComponentError, ComponentImport,
     ComponentInstall, ComponentStaging, Cutover, RequestedCapability,
 };
 use serde_json::{Value, json};
@@ -87,7 +87,11 @@ async fn base(world: &World) -> TestResult<ArtifactRef> {
 }
 
 async fn revision(world: &World) -> TestResult<i64> {
-    Ok(world.plugins.generations.revision(SCOPE).await?)
+    Ok(
+        plugins::standing(&mut *world.cloud.connection().await?, SCOPE)
+            .await?
+            .revision,
+    )
 }
 
 async fn traces(world: &World) -> TestResult<i64> {

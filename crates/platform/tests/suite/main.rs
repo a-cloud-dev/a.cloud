@@ -113,6 +113,7 @@ mod staging;
 mod steps;
 #[cfg(test)]
 mod store;
+mod switching;
 #[cfg(test)]
 mod unmanaged;
 #[cfg(test)]

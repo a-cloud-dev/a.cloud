@@ -1,7 +1,7 @@
 use std::sync::Arc;
 
 use acloud_core::plugins::{
-    ArtifactRef, ComponentArtifact, ComponentEdge, ComponentError, ComponentImport,
+    self, ArtifactRef, ComponentArtifact, ComponentEdge, ComponentError, ComponentImport,
     ComponentInstall, ComponentPage, ComponentStaging, ComponentSubscription, Cutover,
     DEFAULT_COMPONENT_SCOPE, Generation, PluginArtwork, RequestedCapability,
 };
@@ -84,9 +84,9 @@ impl Engine {
         let blob_hash = app.code.hash();
         let capabilities = requested(&app);
         let artwork = described(&app);
-        let plugins = &self.cloud.plugins;
+        let installer = &self.cloud.plugins.installer;
         let by = app.operator.by(&self.cloud);
-        let known = plugins.inventory.plugins().await?;
+        let known = plugins::installed(&mut *self.cloud.connection().await?).await?;
         let is_first = !known.iter().any(|known| known.id == app.plugin);
         let install = ComponentInstall {
             scope: DEFAULT_COMPONENT_SCOPE,
@@ -100,12 +100,14 @@ impl Engine {
             cutover: Cutover::Drain,
             turn_on: app.turn_on || is_first,
         };
-        let planned = plugins.installer.plan(&install, &by).await?;
-        let number = plugins
-            .generations
-            .active_number(DEFAULT_COMPONENT_SCOPE)
-            .await?
-            .unwrap_or(0)
+        let planned = installer.plan(&install, &by).await?;
+        let number = plugins::standing(
+            &mut *self.cloud.connection().await?,
+            DEFAULT_COMPONENT_SCOPE,
+        )
+        .await?
+        .active
+        .unwrap_or(0)
             + 1;
         let new = ArtifactRef::new(app.plugin.clone(), app.digest.clone());
         let unstored = app.unstored().map(|bytes| (&new, bytes));
@@ -113,8 +115,7 @@ impl Engine {
         let first = is_first.then_some(&install.staging);
         let ready = self.ready(&app, first).await;
         let outcome = match self.with_parts(ready, &prepared).await {
-            Ok(()) => plugins
-                .installer
+            Ok(()) => installer
                 .install(&install, &planned, &by)
                 .await
                 .map_err(RuntimeFailure::from),

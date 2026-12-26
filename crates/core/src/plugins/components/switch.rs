@@ -16,7 +16,8 @@ use super::generations::{
 use super::held::Held;
 use super::refusals;
 use super::resolve::{ArtifactRef, Graph, ResolveError, resolve_keeping};
-use super::subscriptions::{ComponentSubscription, declared_subscriptions};
+use super::serving::{Standing, standing};
+use super::subscriptions::{ComponentSubscription, subscriptions};
 
 const REVOKE_EDGES: &str = include_str!("../../../sql/plugins/revoke_component_edges.sql");
 
@@ -62,15 +63,15 @@ impl Generations {
         artifacts: &[ArtifactRef],
     ) -> Result<ComponentPlan, ComponentError> {
         check_scope(scope)?;
-        let revision = self.revision(scope).await?;
-        let active = self.active_number(scope).await?.unwrap_or(0);
         let mut connection = self.db.acquire().await?;
+        let Standing { revision, active } = standing(&mut connection, scope).await?;
+        let active = active.unwrap_or(0);
         let held = Held::load(&mut connection, scope, active).await?;
         let found = load_candidates(&mut connection, scope, artifacts).await?;
         let approved: Vec<_> = found.approvals.into_iter().map(|(edge, _)| edge).collect();
-        let refused = refusals::load(&mut connection, scope).await?;
+        let refused = refusals::refusals(&mut connection, scope).await?;
         let graph = resolve_keeping(&found.components, &approved, &held, &refused)?;
-        let subscriptions = declared_subscriptions(&mut connection, scope, artifacts).await?;
+        let subscriptions = subscriptions(&mut connection, scope, artifacts).await?;
         Ok(ComponentPlan {
             revision,
             graph,
@@ -166,7 +167,7 @@ pub(super) async fn apply(
         })
         .cloned()
         .collect();
-    let refused = refusals::load(tx, scope).await?;
+    let refused = refusals::refusals(tx, scope).await?;
     let graph = resolve_keeping(&found.components, &approved, &held, &refused)?;
     if let Some((_, target)) = restored {
         require_every_edge(target, &graph)?;

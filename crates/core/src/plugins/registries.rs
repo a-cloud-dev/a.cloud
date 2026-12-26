@@ -1,23 +1,14 @@
 use acloud_people::By;
 use serde_json::Value;
+use sqlx::PgConnection;
 
 use crate::error::{Error, Result};
 use crate::secret::unix_now;
 
-use super::model::{InstalledPlugin, PluginRegistry, is_registry_key};
-use super::{Inventory, Registries};
+use super::Registries;
+use super::model::{PluginRegistry, is_registry_key};
 
 impl Registries {
-    pub async fn list(&self) -> Result<Vec<PluginRegistry>> {
-        let rows = sqlx::query_as::<_, PluginRegistry>(
-            "SELECT id, name, url, public_key_ed25519, enabled, etag, cached_index_json, synced_at, \
-             sync_error FROM plugin_registries ORDER BY name ASC",
-        )
-        .fetch_all(&self.db)
-        .await?;
-        Ok(rows)
-    }
-
     pub async fn upsert(&self, registry: &PluginRegistry, by: &By<'_>) -> Result<PluginRegistry> {
         require_key(&registry.public_key_ed25519)?;
         let mut tx = self.db.begin().await?;
@@ -102,33 +93,6 @@ impl Registries {
     }
 }
 
-impl Inventory {
-    pub async fn plugins(&self) -> Result<Vec<InstalledPlugin>> {
-        let rows = sqlx::query_as::<_, InstalledPlugin>(
-            "SELECT id, version, source_registry_id, runtime, manifest_json, \
-                    package_blob_hash, package_sha256, enabled, status, last_error, \
-                    installed_by, installed_at, updated_at \
-             FROM plugins ORDER BY id ASC",
-        )
-        .fetch_all(&self.db)
-        .await?;
-        Ok(rows)
-    }
-
-    pub async fn plugin(&self, id: &str) -> Result<Option<InstalledPlugin>> {
-        let row = sqlx::query_as::<_, InstalledPlugin>(
-            "SELECT id, version, source_registry_id, runtime, manifest_json, \
-                    package_blob_hash, package_sha256, enabled, status, last_error, \
-                    installed_by, installed_at, updated_at \
-             FROM plugins WHERE id = $1",
-        )
-        .bind(id)
-        .fetch_optional(&self.db)
-        .await?;
-        Ok(row)
-    }
-}
-
 fn require_key(candidate: &str) -> Result<()> {
     if is_registry_key(candidate) {
         Ok(())
@@ -138,4 +102,14 @@ fn require_key(candidate: &str) -> Result<()> {
             "a registry needs its Ed25519 public key (64 hex characters)",
         ))
     }
+}
+
+pub async fn list(c: &mut PgConnection) -> Result<Vec<PluginRegistry>> {
+    let rows = sqlx::query_as::<_, PluginRegistry>(
+        "SELECT id, name, url, public_key_ed25519, enabled, etag, cached_index_json, synced_at, \
+         sync_error FROM plugin_registries ORDER BY name ASC",
+    )
+    .fetch_all(c)
+    .await?;
+    Ok(rows)
 }

@@ -1,5 +1,5 @@
 use acloud_core::iam::By;
-use acloud_core::plugins::{ArtifactRef, EARLIER_EDITION_SECONDS, EARLIER_EDITIONS, Plugins};
+use acloud_core::plugins::{self, ArtifactRef, EARLIER_EDITION_SECONDS, EARLIER_EDITIONS};
 use sqlx::PgPool;
 
 use crate::rollback::roll_back;
@@ -35,18 +35,21 @@ async fn updated(world: &World, versions: &[&'static str]) -> TestResult<Vec<Art
     Ok(editions)
 }
 
-async fn is_reachable(plugins: &Plugins, edition: &ArtifactRef) -> TestResult<bool> {
-    let found = plugins
-        .assets
-        .earlier_bundle(SCOPE, APP, &edition.digest)
-        .await?;
+async fn is_reachable(world: &World, edition: &ArtifactRef) -> TestResult<bool> {
+    let found = plugins::pages::earlier_bundle(
+        &mut *world.cloud.connection().await?,
+        SCOPE,
+        APP,
+        &edition.digest,
+    )
+    .await?;
     Ok(found.is_some())
 }
 
 async fn reachable(world: &World, editions: &[ArtifactRef]) -> TestResult<Vec<bool>> {
     let mut answers = Vec::new();
     for edition in editions {
-        answers.push(is_reachable(&world.plugins, edition).await?);
+        answers.push(is_reachable(world, edition).await?);
     }
     Ok(answers)
 }

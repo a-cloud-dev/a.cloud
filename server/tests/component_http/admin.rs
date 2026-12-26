@@ -1,6 +1,6 @@
 use acloud_core::Cloud;
 use acloud_core::capabilities::FREE_INTERFACES;
-use acloud_core::plugins::{KNOWN_CAPABILITIES, SERVICE_IDENTITY_CAPABILITY};
+use acloud_core::plugins::{self, KNOWN_CAPABILITIES, SERVICE_IDENTITY_CAPABILITY};
 use laravel::testing::prelude::*;
 use serde_json::Value;
 
@@ -304,12 +304,10 @@ async fn only_administrators_reach_the_page_and_every_action() {
         &format!("{TAIL}-1.0.0-registry")
     ));
     let cloud = world.app.resolve::<Cloud>().await;
-    let active = cloud
-        .plugins
-        .generations
-        .active_number("default")
+    let active = plugins::standing(&mut *cloud.connection().await.expect("active"), "default")
         .await
-        .expect("active");
+        .expect("active")
+        .active;
     assert_eq!(active, None);
 }
 

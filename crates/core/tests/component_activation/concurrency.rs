@@ -1,5 +1,5 @@
 use acloud_core::iam::By;
-use acloud_core::plugins::{ComponentError, Cutover, Expected, ResolveError, To, switch};
+use acloud_core::plugins::{self, ComponentError, Cutover, Expected, ResolveError, To, switch};
 use sqlx::PgPool;
 
 use crate::support::{SCOPE, STORE, TestResult, chain, world};
@@ -11,7 +11,9 @@ async fn concurrent_activations_have_exactly_one_winner(db: PgPool) -> TestResul
     let world = world(db)?;
     let chain = chain(&world).await?;
     let artifacts = chain.all().map(Clone::clone).to_vec();
-    let expected_revision = world.plugins.generations.revision(SCOPE).await?;
+    let expected_revision = plugins::standing(&mut *world.cloud.connection().await?, SCOPE)
+        .await?
+        .revision;
     let mut tasks = tokio::task::JoinSet::new();
     for index in 0..CONTENDERS {
         let base = world.cloud.base.clone();

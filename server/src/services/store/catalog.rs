@@ -3,8 +3,8 @@ use std::collections::BTreeMap;
 use acloud_core::Cloud;
 use acloud_core::capabilities::settings;
 use acloud_core::plugins::{
-    DEFAULT_COMPONENT_SCOPE, INSTALLED_ARTWORK, InstalledPlugin, PluginArtwork, PluginRegistry,
-    is_known_capability,
+    self, DEFAULT_COMPONENT_SCOPE, INSTALLED_ARTWORK, InstalledPlugin, PluginArtwork,
+    PluginRegistry, artwork, is_known_capability, pages,
 };
 use acloud_plugins::listing::Listing;
 use acloud_plugins::manifest::require_component_runtime;
@@ -73,11 +73,11 @@ pub(crate) async fn load_for(
 
 pub(crate) async fn load(cloud: &Cloud) -> Result<Catalog, acloud_base::Error> {
     let (records, mut registries, instance, kept, pages, mut entered) = tokio::try_join!(
-        cloud.plugins.inventory.plugins(),
-        cloud.plugins.registries.list(),
+        async { plugins::installed(&mut *cloud.connection().await?).await },
+        async { plugins::registries::list(&mut *cloud.connection().await?).await },
         cloud.instance.read(),
-        cloud.plugins.artwork.list(INSTALLED_ARTWORK),
-        cloud.plugins.assets.pages(DEFAULT_COMPONENT_SCOPE),
+        async { artwork::list(&mut *cloud.connection().await?, INSTALLED_ARTWORK).await },
+        async { pages::list(&mut *cloud.connection().await?, DEFAULT_COMPONENT_SCOPE).await },
         async { settings::all(&mut *cloud.connection().await?, DEFAULT_COMPONENT_SCOPE).await },
     )?;
     registries.sort_by(|a, b| a.id.cmp(&b.id));
@@ -97,7 +97,8 @@ pub(crate) async fn load(cloud: &Cloud) -> Result<Catalog, acloud_base::Error> {
         let index: RegistryIndex =
             serde_json::from_value(registry.cached_index_json.clone()).unwrap_or_default();
         highlighted = highlighted.or(index.highlighted);
-        let stored = cloud.plugins.artwork.list(&owner(&registry.id)).await?;
+        let stored =
+            plugins::artwork::list(&mut *cloud.connection().await?, &owner(&registry.id)).await?;
         for entry in index.packages.into_iter().filter(runs_here) {
             offer_entry(&mut apps, registry, entry, &stored);
         }

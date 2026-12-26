@@ -5,7 +5,7 @@ use acloud_api::{
     StoreSubscriptionView, StoreTurnedOff,
 };
 use acloud_core::Cloud;
-use acloud_core::plugins::{ComponentRefusals, DEFAULT_COMPONENT_SCOPE};
+use acloud_core::plugins::{self, ComponentRefusals, DEFAULT_COMPONENT_SCOPE};
 use acloud_plugins::unversioned;
 
 use super::catalog::manifest_of;
@@ -76,24 +76,22 @@ async fn connections(
     let Some(current) = versions.iter().find(|version| version.is_current) else {
         return Ok(Vec::new());
     };
-    let rows = cloud.plugins.inventory.components().await?;
+    let rows = plugins::releases(&mut *cloud.connection().await?).await?;
     let imported: BTreeSet<&str> = rows
         .iter()
         .filter(|row| row.plugin == plugin && row.digest == current.digest)
         .flat_map(|row| row.imports.iter())
         .map(|import| unversioned(&import.interface))
         .collect();
-    let refused = cloud
-        .plugins
-        .generations
-        .refusals(DEFAULT_COMPONENT_SCOPE)
-        .await?;
+    let refused =
+        plugins::refusals(&mut *cloud.connection().await?, DEFAULT_COMPONENT_SCOPE).await?;
     let mut listed = Vec::new();
     for found in refused.of(plugin) {
         if found.kind != "connection" || !imported.contains(found.subject.as_str()) {
             continue;
         }
-        let provider = cloud.plugins.inventory.plugin(&found.object).await?;
+        let provider =
+            plugins::installed_app(&mut *cloud.connection().await?, &found.object).await?;
         let name = provider
             .as_ref()
             .and_then(manifest_of)

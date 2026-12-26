@@ -2,7 +2,6 @@ use std::collections::BTreeSet;
 
 use sqlx::PgConnection;
 
-use super::super::Generations;
 use super::interface::Interface;
 use super::ports::{is_port_capability, port_capability};
 
@@ -83,7 +82,7 @@ impl ComponentRefusals {
     }
 }
 
-pub(super) async fn load(tx: &mut PgConnection, scope: &str) -> crate::Result<ComponentRefusals> {
+pub async fn refusals(tx: &mut PgConnection, scope: &str) -> crate::Result<ComponentRefusals> {
     let found: Vec<ComponentRefusal> = sqlx::query_as(LOAD).bind(scope).fetch_all(tx).await?;
     Ok(ComponentRefusals(found.into_iter().collect()))
 }
@@ -103,11 +102,4 @@ pub(super) async fn decide(
         .execute(tx)
         .await?;
     Ok(())
-}
-
-impl Generations {
-    pub async fn refusals(&self, scope: &str) -> crate::Result<ComponentRefusals> {
-        let mut connection = self.db.acquire().await?;
-        load(&mut connection, scope).await
-    }
 }

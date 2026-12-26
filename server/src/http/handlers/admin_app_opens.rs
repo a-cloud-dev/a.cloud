@@ -3,7 +3,7 @@ use std::collections::BTreeSet;
 use acloud_api::AdminOpenerView;
 use acloud_core::Cloud;
 use acloud_core::capabilities::{DefaultFor, FileOpeners};
-use acloud_core::plugins::{DEFAULT_COMPONENT_SCOPE, InstalledPlugin};
+use acloud_core::plugins::{self, DEFAULT_COMPONENT_SCOPE, InstalledPlugin};
 use laravel::prelude::*;
 
 use crate::http::handlers::plugin_choices::refused;
@@ -60,10 +60,7 @@ pub(crate) async fn set(
     Valid(input): Valid<DefaultForAllInput>,
 ) -> Result<Redirect> {
     let not_found = || Failure::from(laravel::abort(404));
-    let record = cloud
-        .plugins
-        .inventory
-        .plugin(&id)
+    let record = plugins::installed_app(&mut *cloud.connection().await?, &id)
         .await?
         .ok_or_else(not_found)?;
     if !extensions(&record).contains(&input.extension) {

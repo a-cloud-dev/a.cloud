@@ -1,4 +1,5 @@
-use crate::harness::{Env, turn, uninstall};
+use crate::harness::Env;
+use crate::switching::{turn, uninstall};
 
 impl Env {
     pub async fn remove(&self, plugin: &str) {

@@ -2,7 +2,7 @@ use std::time::Duration;
 
 use acloud_core::Cloud;
 use acloud_core::iam::By;
-use acloud_core::plugins::{PluginArtwork, PluginRegistry};
+use acloud_core::plugins::{self, PluginArtwork, PluginRegistry};
 use acloud_plugins::artwork::{self, Artwork, Role};
 use acloud_plugins::{
     FetchIndexResult, PluginError, RegistryClient, RegistryIndex, RegistryPackageEntry,
@@ -104,7 +104,8 @@ async fn fetch_artwork(
     index: &RegistryIndex,
     budget: &mut Budget,
 ) -> Result<(Vec<PluginArtwork>, Vec<String>), SyncError> {
-    let known = cloud.plugins.artwork.list(&owner(&registry.id)).await?;
+    let known =
+        plugins::artwork::list(&mut *cloud.connection().await?, &owner(&registry.id)).await?;
     let mut files = Vec::new();
     let mut problems = Vec::new();
     for entry in &index.packages {

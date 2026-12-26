@@ -1,5 +1,5 @@
 use crate::Result;
-use crate::plugins::Inventory;
+use sqlx::PgConnection;
 
 const LEFT: &str = "SELECT d.plugin_id AS id, d.name, d.removed_at,
         (coalesce((SELECT sum(b.size) FROM plugin_blobs b WHERE b.plugin_id = d.plugin_id), 0)
@@ -21,8 +21,6 @@ pub struct LeftData {
     pub size: i64,
 }
 
-impl Inventory {
-    pub async fn left_data(&self) -> Result<Vec<LeftData>> {
-        Ok(sqlx::query_as(LEFT).fetch_all(&self.db).await?)
-    }
+pub async fn left_behind(c: &mut PgConnection) -> Result<Vec<LeftData>> {
+    Ok(sqlx::query_as(LEFT).fetch_all(c).await?)
 }

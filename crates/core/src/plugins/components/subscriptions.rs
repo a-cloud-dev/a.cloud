@@ -88,7 +88,7 @@ pub struct ComponentSubscription {
     pub undeclared: bool,
 }
 
-pub(super) async fn declared_subscriptions(
+pub async fn subscriptions(
     tx: &mut PgConnection,
     scope: &str,
     artifacts: &[ArtifactRef],
@@ -106,15 +106,6 @@ pub(super) async fn declared_subscriptions(
 }
 
 impl Permissions {
-    pub async fn subscriptions(
-        &self,
-        scope: &str,
-        artifacts: &[ArtifactRef],
-    ) -> crate::Result<Vec<ComponentSubscription>> {
-        let mut connection = self.db.acquire().await?;
-        declared_subscriptions(&mut connection, scope, artifacts).await
-    }
-
     pub async fn subscribe(
         &self,
         scope: &str,
@@ -168,7 +159,7 @@ pub(super) async fn replace_on(
     wanted: &[ComponentSubscription],
     by: Administrator,
 ) -> Result<(), ComponentError> {
-    let held = declared_subscriptions(tx, scope, std::slice::from_ref(installed)).await?;
+    let held = subscriptions(tx, scope, std::slice::from_ref(installed)).await?;
     let is_wanted = |one: &ComponentSubscription| {
         wanted.iter().any(|other| {
             (

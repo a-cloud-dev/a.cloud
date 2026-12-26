@@ -7,8 +7,8 @@ use acloud_api::{
 use acloud_core::Cloud;
 use acloud_core::capabilities::FREE_INTERFACES;
 use acloud_core::plugins::{
-    ArtifactRef, ComponentEdge, ComponentError, DEFAULT_COMPONENT_SCOPE, InstalledComponent,
-    MAX_COMPONENT_NODES, PluginRegistry, component_interface_offers, is_known_capability,
+    self, ArtifactRef, ComponentEdge, ComponentError, DEFAULT_COMPONENT_SCOPE, InstalledComponent,
+    MAX_COMPONENT_NODES, PluginRegistry, Which, component_interface_offers, is_known_capability,
     port_capability,
 };
 use acloud_plugins::LookupsSection;
@@ -32,14 +32,14 @@ pub(super) async fn build(
     runtime: &ComponentRuntime,
     select: Option<&str>,
 ) -> Result<ComponentEngineView> {
-    let plugins = &cloud.plugins;
-    let (inventory, registries, grants, approvals, trusted) = tokio::try_join!(
-        plugins.inventory.components(),
-        plugins.registries.list(),
-        plugins.permissions.granted(DEFAULT_COMPONENT_SCOPE),
-        plugins.permissions.approved(DEFAULT_COMPONENT_SCOPE),
-        plugins.inventory.trusted_authorities(),
-    )?;
+    let mut c = cloud.connection().await?;
+    let inventory = plugins::releases(&mut c).await?;
+    let registries = plugins::registries::list(&mut c).await?;
+    let grants = plugins::granted(&mut c, DEFAULT_COMPONENT_SCOPE).await?;
+    let approvals = plugins::approved(&mut c, DEFAULT_COMPONENT_SCOPE).await?;
+    let trusted = plugins::trusted(&mut c).await?;
+    drop(c);
+    let history = history(cloud).await?;
     let review = match select.filter(|select| !select.is_empty()) {
         Some(select) => {
             let chosen = selection(select)?;
@@ -64,7 +64,7 @@ pub(super) async fn build(
             })
             .collect(),
         approvals: approvals.into_iter().map(approval).collect(),
-        history: history(cloud).await?,
+        history,
         review,
     })
 }
@@ -80,26 +80,18 @@ async fn status(runtime: &ComponentRuntime) -> Result<Option<ComponentRuntimeVie
 }
 
 async fn history(cloud: &Cloud) -> Result<Vec<ComponentHistoryView>> {
-    let plugins = &cloud.plugins;
-    let times = plugins.generations.times(DEFAULT_COMPONENT_SCOPE).await?;
-    let mut numbers = plugins.generations.numbers(DEFAULT_COMPONENT_SCOPE).await?;
-    numbers.sort_unstable_by(|a, b| b.cmp(a));
-    let mut history = Vec::with_capacity(numbers.len());
-    for number in numbers {
-        let found = plugins
-            .generations
-            .find(DEFAULT_COMPONENT_SCOPE, number)
-            .await?;
+    let mut c = cloud.connection().await?;
+    let kept = plugins::kept(&mut c, DEFAULT_COMPONENT_SCOPE).await?;
+    let mut history = Vec::with_capacity(kept.len());
+    for one in kept {
+        let number = Which::Number(one.generation);
+        let found = plugins::generation(&mut c, DEFAULT_COMPONENT_SCOPE, number).await?;
         let Some(found) = found else { continue };
-        let created_at = times
-            .iter()
-            .find(|(generation, _)| *generation == number)
-            .map_or(0, |(_, at)| *at);
         let view = views::generation(found);
         history.push(ComponentHistoryView {
             generation: view.generation,
             rollback_of: view.rollback_of,
-            created_at,
+            created_at: one.created_at,
             order: view.order,
             edges: view.edges,
         });

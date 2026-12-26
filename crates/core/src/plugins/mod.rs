@@ -1,8 +1,9 @@
-mod artwork;
+pub mod artwork;
 mod components;
+mod installed;
 mod model;
+pub mod registries;
 mod rights;
-mod store;
 use acloud_base::rights::{Kept, Proof};
 pub use artwork::{INSTALLED_ARTWORK, release_day};
 use sqlx::PgPool;
@@ -15,13 +16,17 @@ pub use components::{
     ComponentPage, ComponentPageRef, ComponentPlan, ComponentRefusal, ComponentRefusals,
     ComponentStaging, ComponentSubscription, Cutover, DEFAULT_COMPONENT_SCOPE,
     EARLIER_EDITION_SECONDS, EARLIER_EDITIONS, Expected, Generation, Graph, InstalledComponent,
-    KEPT_EARLIER_GENERATIONS, KNOWN_CAPABILITIES, LeftData, LiveAsset, LivePage,
+    KEPT_EARLIER_GENERATIONS, KNOWN_CAPABILITIES, KeptGeneration, LeftData, LiveAsset, LivePage,
     MAX_COMPONENT_DEPTH, MAX_COMPONENT_EDGES, MAX_COMPONENT_INTERFACES, MAX_COMPONENT_NODES,
     OfferingApp, OpenPort, OutgoingRight, PermanentPart, PrincipalClaim, RequestedCapability,
-    ResolveError, SERVICE_IDENTITY_CAPABILITY, ServedPath, ServedTable, StoredAsset, To,
-    capability_sentence, component_interface_offers, is_known_capability, is_port_capability,
-    platform_event_sentence, port_capability, resolve_components, switch, turn, uninstall,
+    ResolveError, SERVICE_IDENTITY_CAPABILITY, ServedPath, ServedTable, Standing, StoredAsset, To,
+    Which, approved, blobs, capability_sentence, component_interface_offers, digest_of, generation,
+    granted, is_known_capability, is_port_capability, kept, left_behind, offering_apps, outgoing,
+    pages, permanent_parts, platform_event_sentence, port_capability, port_holder,
+    principal_claims, refusals, releases, resolve_components, standing, subscriptions, switch,
+    trusted, trusts, turn, uninstall,
 };
+pub use installed::{installed, installed_app};
 pub use model::{InstalledPlugin, PluginArtwork, PluginRegistry, is_registry_key};
 pub(crate) use rights::Entries;
 pub use rights::{Actor, PROVIDER_OFF, Rights, Verdict, Who};
@@ -52,16 +57,6 @@ pub struct Generations {
 }
 
 #[derive(Clone)]
-pub struct Inventory {
-    db: PgPool,
-}
-
-#[derive(Clone)]
-pub struct Assets {
-    db: PgPool,
-}
-
-#[derive(Clone)]
 pub struct Served {
     db: PgPool,
     served: Kept<components::Loaded>,
@@ -74,8 +69,6 @@ pub struct Plugins {
     pub installer: Installer,
     pub permissions: Permissions,
     pub generations: Generations,
-    pub inventory: Inventory,
-    pub assets: Assets,
     pub served: Served,
     proof: Proof,
 }
@@ -88,8 +81,6 @@ impl Plugins {
             installer: Installer { db: db.clone() },
             permissions: Permissions { db: db.clone() },
             generations: Generations { db: db.clone() },
-            inventory: Inventory { db: db.clone() },
-            assets: Assets { db: db.clone() },
             served: Served {
                 db,
                 served: Kept::under(proof.clone()),

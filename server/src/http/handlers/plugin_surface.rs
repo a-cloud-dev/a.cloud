@@ -1,7 +1,7 @@
 use std::sync::LazyLock;
 
 use acloud_core::Cloud;
-use acloud_core::plugins::{AssetVariant, DEFAULT_COMPONENT_SCOPE, LiveAsset};
+use acloud_core::plugins::{self, AssetVariant, DEFAULT_COMPONENT_SCOPE, LiveAsset};
 use acloud_runtime::{Caller, Error as RuntimeError};
 use axum::Extension;
 use axum::body::Body;
@@ -69,18 +69,25 @@ pub(crate) async fn document(
     request: Request,
 ) -> Result<Response> {
     require_right(&runtime, &plugin, &caller(&account, &zone)).await?;
-    let plugins = &cloud.plugins;
-    let live = plugins
-        .assets
-        .surface(DEFAULT_COMPONENT_SCOPE, &plugin, &digest, &surface)
-        .await?;
+    let live = plugins::pages::surface(
+        &mut *cloud.connection().await?,
+        DEFAULT_COMPONENT_SCOPE,
+        &plugin,
+        &digest,
+        &surface,
+    )
+    .await?;
     let script = match live {
         Some(script) => script,
-        None => plugins
-            .assets
-            .earlier_surface(DEFAULT_COMPONENT_SCOPE, &plugin, &digest, &surface)
-            .await?
-            .ok_or_else(missing)?,
+        None => plugins::pages::earlier_surface(
+            &mut *cloud.connection().await?,
+            DEFAULT_COMPONENT_SCOPE,
+            &plugin,
+            &digest,
+            &surface,
+        )
+        .await?
+        .ok_or_else(missing)?,
     };
     let sealed = AssetVariant::Sealed.name();
     let edition = (plugin.as_str(), digest.as_str());
@@ -174,20 +181,28 @@ struct Wanted<'a> {
 impl Wanted<'_> {
     async fn live(&self, cloud: &Cloud) -> Result<Option<LiveAsset>> {
         let scope = DEFAULT_COMPONENT_SCOPE;
-        Ok(cloud
-            .plugins
-            .assets
-            .find(scope, self.plugin, self.digest, self.variant, self.path)
-            .await?)
+        Ok(plugins::pages::asset(
+            &mut *cloud.connection().await?,
+            scope,
+            self.plugin,
+            self.digest,
+            self.variant,
+            self.path,
+        )
+        .await?)
     }
 
     async fn earlier(&self, cloud: &Cloud) -> Result<Option<LiveAsset>> {
         let scope = DEFAULT_COMPONENT_SCOPE;
-        Ok(cloud
-            .plugins
-            .assets
-            .earlier(scope, self.plugin, self.digest, self.variant, self.path)
-            .await?)
+        Ok(plugins::pages::earlier_asset(
+            &mut *cloud.connection().await?,
+            scope,
+            self.plugin,
+            self.digest,
+            self.variant,
+            self.path,
+        )
+        .await?)
     }
 }
 

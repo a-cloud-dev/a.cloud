@@ -1,6 +1,5 @@
 use sqlx::PgConnection;
 
-use super::super::Permissions;
 use super::error::ComponentError;
 use super::grants::ComponentGrant;
 
@@ -58,13 +57,15 @@ pub(super) async fn require_free_port(
     }
 }
 
-impl Permissions {
-    pub async fn port_holder(&self, port: &str, asking: &str) -> crate::Result<Option<String>> {
-        let holder: Option<(String, String)> = sqlx::query_as(HOLDER)
-            .bind(port)
-            .bind(asking)
-            .fetch_optional(&self.db)
-            .await?;
-        Ok(holder.map(|(plugin, _)| plugin))
-    }
+pub async fn port_holder(
+    c: &mut PgConnection,
+    port: &str,
+    asking: &str,
+) -> crate::Result<Option<String>> {
+    let holder: Option<(String, String)> = sqlx::query_as(HOLDER)
+        .bind(port)
+        .bind(asking)
+        .fetch_optional(c)
+        .await?;
+    Ok(holder.map(|(plugin, _)| plugin))
 }

@@ -21,14 +21,6 @@ const LOGO: &str = "SELECT a.app, a.path, a.sha256, a.blob_hash, a.media_type, a
     WHERE p.id = $2";
 
 impl Artwork {
-    pub async fn logo(&self, plugin: &str) -> Result<Option<PluginArtwork>> {
-        Ok(sqlx::query_as(LOGO)
-            .bind(INSTALLED_ARTWORK)
-            .bind(plugin)
-            .fetch_optional(&self.db)
-            .await?)
-    }
-
     pub async fn replace(&self, owner: &str, files: &[PluginArtwork], by: &By<'_>) -> Result<()> {
         let mut tx = self.db.begin().await?;
         by.administering(&mut tx).await?;
@@ -41,26 +33,6 @@ impl Artwork {
         }
         tx.commit().await?;
         Ok(())
-    }
-
-    pub async fn list(&self, owner: &str) -> Result<Vec<PluginArtwork>> {
-        Ok(sqlx::query_as(
-            "SELECT app, path, sha256, blob_hash, media_type, size FROM plugin_artwork
-             WHERE owner = $1 ORDER BY app, path",
-        )
-        .bind(owner)
-        .fetch_all(&self.db)
-        .await?)
-    }
-
-    pub async fn find(&self, sha256: &str) -> Result<Option<PluginArtwork>> {
-        Ok(sqlx::query_as(
-            "SELECT app, path, sha256, blob_hash, media_type, size FROM plugin_artwork
-             WHERE sha256 = $1 LIMIT 1",
-        )
-        .bind(sha256)
-        .fetch_optional(&self.db)
-        .await?)
     }
 }
 
@@ -96,4 +68,32 @@ async fn insert_artwork(tx: &mut PgConnection, owner: &str, file: &PluginArtwork
     .execute(&mut *tx)
     .await?;
     Ok(())
+}
+
+pub async fn logo(c: &mut PgConnection, plugin: &str) -> Result<Option<PluginArtwork>> {
+    Ok(sqlx::query_as(LOGO)
+        .bind(INSTALLED_ARTWORK)
+        .bind(plugin)
+        .fetch_optional(c)
+        .await?)
+}
+
+pub async fn list(c: &mut PgConnection, owner: &str) -> Result<Vec<PluginArtwork>> {
+    Ok(sqlx::query_as(
+        "SELECT app, path, sha256, blob_hash, media_type, size FROM plugin_artwork
+         WHERE owner = $1 ORDER BY app, path",
+    )
+    .bind(owner)
+    .fetch_all(c)
+    .await?)
+}
+
+pub async fn find(c: &mut PgConnection, sha256: &str) -> Result<Option<PluginArtwork>> {
+    Ok(sqlx::query_as(
+        "SELECT app, path, sha256, blob_hash, media_type, size FROM plugin_artwork
+         WHERE sha256 = $1 LIMIT 1",
+    )
+    .bind(sha256)
+    .fetch_optional(c)
+    .await?)
 }

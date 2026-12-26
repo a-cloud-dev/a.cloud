@@ -2,8 +2,8 @@ use acloud_api::{StoreRefusal, StoreRefusalKind};
 use acloud_base::Error;
 use acloud_core::Cloud;
 use acloud_core::plugins::{
-    ComponentEdge, ComponentGrant, ComponentSubscription, Cutover, DEFAULT_COMPONENT_SCOPE,
-    Generation, InstalledComponent,
+    self, ComponentEdge, ComponentGrant, ComponentSubscription, Cutover, DEFAULT_COMPONENT_SCOPE,
+    Generation, InstalledComponent, Which,
 };
 use acloud_plugins::unversioned;
 use laravel::prelude::*;
@@ -37,13 +37,14 @@ pub(crate) async fn allow(
     let (input, arrived) = input.into_parts();
     let operator = Operator::arrived(&account, &arrived);
     let refusal = refusal(input)?;
-    let active = cloud
-        .plugins
-        .generations
-        .active(DEFAULT_COMPONENT_SCOPE)
-        .await?
-        .ok_or(Error::NotFound)?;
-    let rows = cloud.plugins.inventory.components().await?;
+    let active = plugins::generation(
+        &mut *cloud.connection().await?,
+        DEFAULT_COMPONENT_SCOPE,
+        Which::Active,
+    )
+    .await?
+    .ok_or(Error::NotFound)?;
+    let rows = plugins::releases(&mut *cloud.connection().await?).await?;
     let current = member(&active, &rows, &id)?;
     match refusal.kind {
         StoreRefusalKind::Permission => permission(&cloud, current, &refusal, &operator).await?,
@@ -163,11 +164,12 @@ async fn reactivate(
 ) -> Result<()> {
     let switch = Switch {
         target: Target::Artifacts(members),
-        expected_revision: cloud
-            .plugins
-            .generations
-            .revision(DEFAULT_COMPONENT_SCOPE)
-            .await?,
+        expected_revision: plugins::standing(
+            &mut *cloud.connection().await?,
+            DEFAULT_COMPONENT_SCOPE,
+        )
+        .await?
+        .revision,
         cutover: Cutover::Drain,
         operator,
     };

@@ -1,5 +1,6 @@
 use acloud_core::plugins::{
-    ArtifactRef, ComponentError, Cutover, Expected, PROVIDER_OFF, ResolveError, To, Verdict,
+    self, ArtifactRef, ComponentError, Cutover, Expected, PROVIDER_OFF, ResolveError, To, Verdict,
+    Which,
 };
 use sqlx::PgPool;
 
@@ -88,7 +89,9 @@ async fn going_back_works_while_an_app_is_off(db: PgPool) -> TestResult {
     world.approve(&next, QUERY, &chain.middle).await?;
     world.activate(&[&next, &chain.middle, &chain.base]).await?;
     switch_off(&world, "app").await?;
-    let revision = world.plugins.generations.revision(SCOPE).await?;
+    let revision = plugins::standing(&mut *world.cloud.connection().await?, SCOPE)
+        .await?
+        .revision;
     let back = world
         .switch(
             SCOPE,
@@ -115,11 +118,12 @@ async fn an_off_app_is_removed_unless_another_one_needs_it(db: PgPool) -> TestRe
 
     switch_off(&world, "app").await?;
     world.uninstall("app").await?;
-    assert!(world.plugins.inventory.plugin("app").await?.is_none());
-    let active = world
-        .plugins
-        .generations
-        .active(SCOPE)
+    assert!(
+        plugins::installed_app(&mut *world.cloud.connection().await?, "app")
+            .await?
+            .is_none()
+    );
+    let active = plugins::generation(&mut *world.cloud.connection().await?, SCOPE, Which::Active)
         .await?
         .ok_or("no generation")?;
     assert!(

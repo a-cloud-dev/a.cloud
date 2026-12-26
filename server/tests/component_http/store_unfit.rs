@@ -1,8 +1,8 @@
 use acloud_core::Cloud;
 use acloud_core::iam::By;
 use acloud_core::plugins::{
-    ArtifactRef, ComponentArtifact, ComponentInstall, ComponentPage, ComponentStaging, Cutover,
-    DEFAULT_COMPONENT_SCOPE, Expected, To, switch,
+    self, ArtifactRef, ComponentArtifact, ComponentInstall, ComponentPage, ComponentStaging,
+    Cutover, DEFAULT_COMPONENT_SCOPE, Expected, To, Which, switch,
 };
 use laravel::testing::prelude::*;
 use serde_json::{Value, json};
@@ -54,12 +54,13 @@ async fn installed_before_the_server_was_updated(world: &World) -> String {
 
 async fn served(world: &World) -> Vec<ArtifactRef> {
     let cloud = world.app.resolve::<Cloud>().await;
-    let found = cloud
-        .plugins
-        .generations
-        .active(DEFAULT_COMPONENT_SCOPE)
-        .await
-        .expect("read");
+    let found = plugins::generation(
+        &mut *cloud.connection().await.expect("read"),
+        DEFAULT_COMPONENT_SCOPE,
+        Which::Active,
+    )
+    .await
+    .expect("read");
     found.expect("a generation").graph.order
 }
 
@@ -86,7 +87,9 @@ async fn activate_unchecked(world: &World, digest: &str) {
 
 async fn installed_with_a_page(world: &World, digest: &str) {
     let cloud = world.app.resolve::<Cloud>().await;
-    let inventory = cloud.plugins.inventory.components().await.expect("read");
+    let inventory = plugins::releases(&mut *cloud.connection().await.expect("read"))
+        .await
+        .expect("read");
     let stored = inventory
         .iter()
         .find(|one| one.digest == digest)

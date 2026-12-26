@@ -1,6 +1,7 @@
 use acloud_core::iam::By;
 use acloud_core::plugins::{
-    ComponentArtifact, ComponentError, ComponentStaging, Cutover, Expected, ResolveError, To,
+    self, ComponentArtifact, ComponentError, ComponentStaging, Cutover, Expected, ResolveError, To,
+    Which,
 };
 use sqlx::PgPool;
 
@@ -20,7 +21,8 @@ async fn a_three_level_graph_activates_and_answers_each_hop(db: PgPool) -> TestR
         .map(|a| a.plugin.as_str())
         .collect();
     assert_eq!(order, ["base", "middle", "app"]);
-    let active = world.plugins.generations.active(SCOPE).await?;
+    let active =
+        plugins::generation(&mut *world.cloud.connection().await?, SCOPE, Which::Active).await?;
     assert_eq!(active.ok_or("no active generation")?, generation);
     let hop = world
         .hop(SCOPE, 1, "app", QUERY)
@@ -148,7 +150,9 @@ async fn a_stale_revision_or_unknown_artifact_changes_nothing(db: PgPool) -> Tes
     let world = world(db)?;
     let chain = chain(&world).await?;
     let artifacts = chain.all().map(Clone::clone);
-    let observed = world.plugins.generations.revision(SCOPE).await?;
+    let observed = plugins::standing(&mut *world.cloud.connection().await?, SCOPE)
+        .await?
+        .revision;
     let plan = world.plugins.generations.plan(SCOPE, &artifacts).await?;
     assert_eq!(plan.revision, observed);
     assert_eq!(plan.graph.edges.len(), 2);
@@ -243,7 +247,11 @@ async fn staging_requires_a_trusted_authority_and_well_formed_interfaces(db: PgP
             .stage(&staging, &By::System("test"))
             .await?
     );
-    assert!(world.plugins.inventory.plugin("app").await?.is_none());
+    assert!(
+        plugins::installed_app(&mut *world.cloud.connection().await?, "app")
+            .await?
+            .is_none()
+    );
     assert_eq!(world.audited("component.stage").await?, 0);
     let malformed = vec!["store".to_owned()];
     staging.exports = &malformed;
@@ -276,7 +284,7 @@ async fn staging_requires_a_trusted_authority_and_well_formed_interfaces(db: PgP
             .await
             .is_err()
     );
-    let identity = world.plugins.inventory.plugin("app").await?;
+    let identity = plugins::installed_app(&mut *world.cloud.connection().await?, "app").await?;
     assert!(identity.is_some_and(|plugin| !plugin.enabled));
     Ok(())
 }

@@ -66,15 +66,6 @@ impl Installer {
         Ok(())
     }
 
-    pub async fn trusts(&self, authority: &str) -> Result<bool> {
-        Ok(sqlx::query_scalar(
-            "SELECT EXISTS (SELECT 1 FROM plugin_component_authorities WHERE id = $1 AND trusted)",
-        )
-        .bind(authority)
-        .fetch_one(&self.db)
-        .await?)
-    }
-
     pub async fn stage(
         &self,
         staging: &ComponentStaging<'_>,
@@ -349,4 +340,13 @@ async fn insert_interfaces(tx: &mut PgConnection, staging: &ComponentStaging<'_>
     .execute(&mut *tx)
     .await?;
     Ok(())
+}
+
+pub async fn trusts(c: &mut PgConnection, authority: &str) -> Result<bool> {
+    Ok(sqlx::query_scalar(
+        "SELECT EXISTS (SELECT 1 FROM plugin_component_authorities WHERE id = $1 AND trusted)",
+    )
+    .bind(authority)
+    .fetch_one(c)
+    .await?)
 }

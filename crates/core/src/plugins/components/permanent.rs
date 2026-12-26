@@ -1,4 +1,4 @@
-use super::super::Inventory;
+use sqlx::PgConnection;
 
 const PARTS: &str = include_str!("../../../sql/plugins/component_permanent_parts.sql");
 
@@ -45,21 +45,19 @@ impl Row {
     }
 }
 
-impl Inventory {
-    pub async fn permanent_parts(&self, scope: &str) -> crate::Result<Vec<PermanentPart>> {
-        let rows: Vec<Row> = sqlx::query_as(PARTS)
-            .bind(scope)
-            .fetch_all(&self.db)
-            .await?;
-        let mut parts: Vec<PermanentPart> = Vec::new();
-        for (part, port) in rows.into_iter().map(Row::split) {
-            if parts.last().is_none_or(|last| last.plugin != part.plugin) {
-                parts.push(part);
-            }
-            if let Some(last) = parts.last_mut() {
-                last.ports.extend(port);
-            }
+pub async fn permanent_parts(
+    c: &mut PgConnection,
+    scope: &str,
+) -> crate::Result<Vec<PermanentPart>> {
+    let rows: Vec<Row> = sqlx::query_as(PARTS).bind(scope).fetch_all(c).await?;
+    let mut parts: Vec<PermanentPart> = Vec::new();
+    for (part, port) in rows.into_iter().map(Row::split) {
+        if parts.last().is_none_or(|last| last.plugin != part.plugin) {
+            parts.push(part);
         }
-        Ok(parts)
+        if let Some(last) = parts.last_mut() {
+            last.ports.extend(port);
+        }
     }
+    Ok(parts)
 }

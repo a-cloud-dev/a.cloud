@@ -9,7 +9,8 @@ use acloud_core::backup::AppKey;
 use acloud_core::capabilities::DefaultFor;
 use acloud_store::{Limits, Mode, Stores};
 
-use crate::harness::{Env, NOTES, TestVault, open_cloud, turn};
+use crate::harness::{Env, NOTES, TestVault, open_cloud};
+use crate::switching::turn;
 use acloud_core::testing::app_data::tables_that_outlive_deletion;
 
 const KEY: AppKey<'static> = AppKey {

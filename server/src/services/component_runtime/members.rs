@@ -1,4 +1,4 @@
-use acloud_core::plugins::{ArtifactRef, DEFAULT_COMPONENT_SCOPE, Graph};
+use acloud_core::plugins::{self, ArtifactRef, DEFAULT_COMPONENT_SCOPE, Graph, Which};
 use acloud_runtime::{Artifact, Digest, PluginId};
 use bytes::Bytes;
 
@@ -10,18 +10,21 @@ impl Engine {
         &self,
         graph: &Graph,
     ) -> Result<Vec<PluginId>, RuntimeFailure> {
-        let plugins = &self.cloud.plugins;
-        let number = plugins
-            .generations
-            .active_number(DEFAULT_COMPONENT_SCOPE)
-            .await?;
+        let number = plugins::standing(
+            &mut *self.cloud.connection().await?,
+            DEFAULT_COMPONENT_SCOPE,
+        )
+        .await?
+        .active;
         let Some(number) = number else {
             return Ok(Vec::new());
         };
-        let active = plugins
-            .generations
-            .find(DEFAULT_COMPONENT_SCOPE, number)
-            .await?;
+        let active = plugins::generation(
+            &mut *self.cloud.connection().await?,
+            DEFAULT_COMPONENT_SCOPE,
+            Which::Number(number),
+        )
+        .await?;
         let held = active.map(|found| found.graph.order).unwrap_or_default();
         Ok(graph
             .order
@@ -41,7 +44,7 @@ impl Engine {
             .filter(|member| unstored.is_none_or(|(new, _)| new != *member))
             .cloned()
             .collect();
-        let blobs = self.cloud.plugins.generations.blobs(&stored).await?;
+        let blobs = plugins::blobs(&mut *self.cloud.connection().await?, &stored).await?;
         let mut artifacts = Vec::with_capacity(order.len());
         if let Some((new, bytes)) = unstored {
             artifacts.push(Artifact {

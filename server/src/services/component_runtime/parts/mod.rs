@@ -16,7 +16,7 @@ use std::time::{Duration, Instant};
 use acloud_base::rights::Standing;
 use acloud_core::Cloud;
 use acloud_core::access::ZoneSnapshot;
-use acloud_core::plugins::{DEFAULT_COMPONENT_SCOPE, PermanentPart};
+use acloud_core::plugins::{self, DEFAULT_COMPONENT_SCOPE, PermanentPart};
 use acloud_platform::Outward;
 use acloud_runtime::{Audience, Error, Guest, PluginId, Service, ServiceLimits};
 use arc_swap::{ArcSwap, ArcSwapOption};
@@ -244,14 +244,14 @@ impl Engine {
     }
 
     async fn settle_parts(self: &Arc<Self>) -> Result<(), acloud_base::Error> {
-        let plugins = &self.cloud.plugins;
-        let wanted: HashMap<String, PermanentPart> = plugins
-            .inventory
-            .permanent_parts(DEFAULT_COMPONENT_SCOPE)
-            .await?
-            .into_iter()
-            .map(|part| (part.plugin.clone(), part))
-            .collect();
+        let wanted: HashMap<String, PermanentPart> = plugins::permanent_parts(
+            &mut *self.cloud.connection().await?,
+            DEFAULT_COMPONENT_SCOPE,
+        )
+        .await?
+        .into_iter()
+        .map(|part| (part.plugin.clone(), part))
+        .collect();
         let zones = self.cloud.access.current().await?;
         self.parts.zones.store(Arc::new(zones));
         self.change_parts(wanted).await;

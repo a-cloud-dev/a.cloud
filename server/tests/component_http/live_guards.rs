@@ -1,3 +1,4 @@
+use acloud_core::plugins;
 use std::time::{Duration, Instant};
 
 use acloud_core::Cloud;
@@ -84,7 +85,8 @@ impl Wiki {
 
     async fn of_an_open_app(editing: &mut Editing) -> Self {
         let cloud = editing.world.app.resolve::<Cloud>().await;
-        let installed = cloud.plugins.inventory.components().await;
+        let installed =
+            plugins::releases(&mut *cloud.connection().await.expect("a connection")).await;
         let gallery = installed
             .expect("installed")
             .into_iter()

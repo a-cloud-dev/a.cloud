@@ -1,13 +1,12 @@
 use serde_json::Value;
+use sqlx::PgConnection;
 
-use super::super::{Generations, Inventory, Permissions};
 use super::interface::Interface;
 use super::resolve::{ComponentEdge, ComponentImport};
 
 const ARTIFACTS: &str = include_str!("../../../sql/plugins/component_inventory.sql");
 const GRANTS: &str = include_str!("../../../sql/plugins/component_grant_list.sql");
 const APPROVALS: &str = include_str!("../../../sql/plugins/component_approval_list.sql");
-const TIMES: &str = include_str!("../../../sql/plugins/component_generation_times.sql");
 const TRUSTED: &str = include_str!("../../../sql/plugins/component_trusted_authorities.sql");
 
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -53,43 +52,6 @@ pub fn component_interface_offers(import: &str, export: &str) -> bool {
         .is_some_and(|(wanted, offered)| wanted.is_satisfied_by(&offered))
 }
 
-impl Inventory {
-    pub async fn components(&self) -> crate::Result<Vec<InstalledComponent>> {
-        let rows: Vec<InventoryRow> = sqlx::query_as(ARTIFACTS).fetch_all(&self.db).await?;
-        Ok(rows.into_iter().map(installed).collect())
-    }
-
-    pub async fn trusted_authorities(&self) -> crate::Result<Vec<String>> {
-        Ok(sqlx::query_scalar(TRUSTED).fetch_all(&self.db).await?)
-    }
-}
-
-impl Permissions {
-    pub async fn granted(&self, scope: &str) -> crate::Result<Vec<ComponentGrantRecord>> {
-        Ok(sqlx::query_as(GRANTS)
-            .bind(scope)
-            .fetch_all(&self.db)
-            .await?)
-    }
-
-    pub async fn approved(&self, scope: &str) -> crate::Result<Vec<ComponentEdge>> {
-        let rows: Vec<(String, String, String, String, String)> = sqlx::query_as(APPROVALS)
-            .bind(scope)
-            .fetch_all(&self.db)
-            .await?;
-        Ok(rows.into_iter().map(edge).collect())
-    }
-}
-
-impl Generations {
-    pub async fn times(&self, scope: &str) -> crate::Result<Vec<(i64, i64)>> {
-        Ok(sqlx::query_as(TIMES)
-            .bind(scope)
-            .fetch_all(&self.db)
-            .await?)
-    }
-}
-
 fn installed(row: InventoryRow) -> InstalledComponent {
     InstalledComponent {
         plugin: row.plugin_id,
@@ -119,4 +81,26 @@ fn edge(row: (String, String, String, String, String)) -> ComponentEdge {
         provider,
         provider_digest,
     }
+}
+
+pub async fn releases(c: &mut PgConnection) -> crate::Result<Vec<InstalledComponent>> {
+    let rows: Vec<InventoryRow> = sqlx::query_as(ARTIFACTS).fetch_all(c).await?;
+    Ok(rows.into_iter().map(installed).collect())
+}
+
+pub async fn trusted(c: &mut PgConnection) -> crate::Result<Vec<String>> {
+    Ok(sqlx::query_scalar(TRUSTED).fetch_all(c).await?)
+}
+
+pub async fn granted(
+    c: &mut PgConnection,
+    scope: &str,
+) -> crate::Result<Vec<ComponentGrantRecord>> {
+    Ok(sqlx::query_as(GRANTS).bind(scope).fetch_all(c).await?)
+}
+
+pub async fn approved(c: &mut PgConnection, scope: &str) -> crate::Result<Vec<ComponentEdge>> {
+    let rows: Vec<(String, String, String, String, String)> =
+        sqlx::query_as(APPROVALS).bind(scope).fetch_all(c).await?;
+    Ok(rows.into_iter().map(edge).collect())
 }

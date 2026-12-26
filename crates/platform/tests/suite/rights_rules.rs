@@ -8,8 +8,9 @@ use acloud_core::plugins::ComponentGrant;
 use acloud_core::testing::rights::raising_tables;
 
 use crate::everyone::set_disabled;
-use crate::harness::{Env, NOTES, SCOPE, turn, user};
+use crate::harness::{Env, NOTES, SCOPE, user};
 use crate::lists::acting;
+use crate::switching::turn;
 
 const RAISING_TABLES: [&str; 17] = [
     "app_tokens",

@@ -1,3 +1,4 @@
+use acloud_core::plugins;
 use std::collections::HashMap;
 use std::io::Cursor;
 use std::sync::atomic::{AtomicUsize, Ordering};
@@ -306,24 +307,24 @@ impl World {
 
     pub async fn traces(&self) -> (Value, usize) {
         let cloud = self.app.resolve::<acloud_core::Cloud>().await;
-        let plugins = &cloud.plugins;
-        let inventory = plugins.inventory.components().await.expect("inventory");
-        let grants = plugins
-            .permissions
-            .granted("default")
+        let inventory = plugins::releases(&mut *cloud.connection().await.expect("inventory"))
+            .await
+            .expect("inventory");
+        let grants = plugins::granted(&mut *cloud.connection().await.expect("grants"), "default")
             .await
             .expect("grants");
-        let approvals = plugins
-            .permissions
-            .approved("default")
-            .await
-            .expect("approvals");
+        let approvals = plugins::approved(
+            &mut *cloud.connection().await.expect("approvals"),
+            "default",
+        )
+        .await
+        .expect("approvals");
         let rows = json!({
-            "plugins": plugins.inventory.plugins().await.expect("plugins").len(),
+            "plugins": plugins::installed(&mut *cloud.connection().await.expect("plugins")).await.expect("plugins").len(),
             "artifacts": inventory.len(),
             "grants": grants.len(),
             "approvals": approvals.len(),
-            "revision": plugins.generations.revision("default").await.expect("revision"),
+            "revision": plugins::standing(&mut *cloud.connection().await.expect("revision"), "default").await.expect("revision").revision,
         });
         (rows, count_files(&self.database.blob_directory()))
     }

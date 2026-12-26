@@ -136,10 +136,7 @@ impl Flight {
         let Ok(lease) = self.lease().await else {
             return false;
         };
-        let scope = caller.scope.as_str();
-        let number = lease.serving.number;
-        let plugins = &self.engine().cloud.plugins;
-        let Ok(Some(digest)) = plugins.generations.digest_of(scope, number, plugin).await else {
+        let Ok(digest) = self.engine().digest_of(&lease, plugin, caller).await else {
             return false;
         };
         let entry = EntryRequest {

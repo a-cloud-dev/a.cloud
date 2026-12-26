@@ -5,7 +5,6 @@ use sqlx::PgConnection;
 
 use crate::secret::unix_now;
 
-use super::super::Generations;
 use super::resolve::{
     ArtifactRef, BoundEdge, ComponentCandidate, ComponentEdge, ComponentImport, Graph,
 };
@@ -310,40 +309,4 @@ pub(super) fn is_same(approved: &ComponentEdge, bound: &BoundEdge) -> bool {
         && approved.interface == bound.interface
         && approved.provider == bound.provider
         && approved.provider_digest == bound.provider_digest
-}
-
-impl Generations {
-    pub async fn revision(&self, scope: &str) -> crate::Result<i64> {
-        let revision: Option<i64> =
-            sqlx::query_scalar("SELECT revision FROM plugin_component_scopes WHERE scope = $1")
-                .bind(scope)
-                .fetch_optional(&self.db)
-                .await?;
-        Ok(revision.unwrap_or(0))
-    }
-
-    pub async fn active(&self, scope: &str) -> crate::Result<Option<Generation>> {
-        let mut tx = self
-            .db
-            .begin_with("BEGIN ISOLATION LEVEL REPEATABLE READ READ ONLY")
-            .await?;
-        let state: Option<ScopeState> = sqlx::query_as(
-            "SELECT revision, active_generation FROM plugin_component_scopes WHERE scope = $1",
-        )
-        .bind(scope)
-        .fetch_optional(&mut *tx)
-        .await?;
-        let Some(state) = state else {
-            return Ok(None);
-        };
-        let loaded = load_graph(&mut tx, scope, state.active_generation).await?;
-        tx.commit().await?;
-        Ok(loaded.map(|(rollback_of, graph)| Generation {
-            scope: scope.to_owned(),
-            generation: state.active_generation,
-            revision: state.revision,
-            rollback_of,
-            graph,
-        }))
-    }
 }

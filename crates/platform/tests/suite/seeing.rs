@@ -3,13 +3,14 @@ use acloud_core::iam::By;
 use acloud_core::plugins::ArtifactRef;
 use acloud_core::testing::plugin_store as store;
 
-use crate::harness::{Env, NOTES, subscription, switched};
+use crate::harness::{Env, NOTES, subscription};
 use crate::lists::acting;
 use crate::manifest::{SUBSCRIBED, manifest};
 use crate::notifications::bell;
 use crate::rights_rules::{deny, watches};
 use crate::search::index;
 use crate::staging::stage;
+use crate::switching::switched;
 
 async fn written_and_shared() -> Env {
     let env = Env::new().await;

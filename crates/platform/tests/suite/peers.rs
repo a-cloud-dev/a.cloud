@@ -1,4 +1,5 @@
-use crate::harness::{Env, OTHER, turn};
+use crate::harness::{Env, OTHER};
+use crate::switching::turn;
 
 #[tokio::test(flavor = "multi_thread")]
 async fn an_app_learns_whether_an_app_it_names_is_installed() {

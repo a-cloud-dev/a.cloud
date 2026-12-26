@@ -1,5 +1,6 @@
 use crate::support;
 use acloud_core::Cloud;
+use acloud_core::plugins;
 use laravel::testing::prelude::*;
 
 fn plugin_app() -> Application {
@@ -28,7 +29,9 @@ async fn a_registry_that_cannot_be_read_is_added_and_says_why(app: Application) 
         .await;
     added.assert_redirect();
     let cloud = (*app.resolve::<Cloud>().await).clone();
-    let kept = cloud.plugins.registries.list().await.expect("list");
+    let kept = plugins::registries::list(&mut *cloud.connection().await.expect("list"))
+        .await
+        .expect("list");
     let gone = kept.iter().find(|registry| registry.id == "gone");
     assert!(gone.is_some_and(|registry| !registry.sync_error.is_empty()));
 }
@@ -51,6 +54,8 @@ async fn a_registry_without_a_key_is_not_added(app: Application) {
         assert_eq!(added.status(), 422, "{}", added.text());
     }
     let cloud = (*app.resolve::<Cloud>().await).clone();
-    let kept = cloud.plugins.registries.list().await.expect("list");
+    let kept = plugins::registries::list(&mut *cloud.connection().await.expect("list"))
+        .await
+        .expect("list");
     assert!(!kept.iter().any(|registry| registry.id == "open"));
 }

@@ -1,6 +1,5 @@
+use sqlx::PgConnection;
 use std::collections::HashMap;
-
-use super::super::Permissions;
 
 pub(super) const ANYWHERE: &str = "outbound-any";
 pub(super) const SOMEWHERE: &str = "outbound";
@@ -79,24 +78,22 @@ impl AllowedOutgoing {
     }
 }
 
-impl Permissions {
-    pub async fn outgoing(
-        &self,
-        scope: &str,
-        plugins: &[&str],
-    ) -> crate::Result<HashMap<String, AllowedOutgoing>> {
-        let found: Vec<Allowed> = sqlx::query_as(ALLOWED)
-            .bind(scope)
-            .bind(plugins)
-            .fetch_all(&self.db)
-            .await?;
-        let mut allowed: HashMap<String, AllowedOutgoing> = HashMap::new();
-        for one in found {
-            let of_plugin = allowed.entry(one.plugin_id.clone()).or_default();
-            of_plugin.0.push(one);
-        }
-        Ok(allowed)
+pub async fn outgoing(
+    c: &mut PgConnection,
+    scope: &str,
+    plugins: &[&str],
+) -> crate::Result<HashMap<String, AllowedOutgoing>> {
+    let found: Vec<Allowed> = sqlx::query_as(ALLOWED)
+        .bind(scope)
+        .bind(plugins)
+        .fetch_all(c)
+        .await?;
+    let mut allowed: HashMap<String, AllowedOutgoing> = HashMap::new();
+    for one in found {
+        let of_plugin = allowed.entry(one.plugin_id.clone()).or_default();
+        of_plugin.0.push(one);
     }
+    Ok(allowed)
 }
 
 #[cfg(test)]

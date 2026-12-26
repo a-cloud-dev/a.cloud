@@ -4,8 +4,6 @@ use sqlx::PgConnection;
 use crate::error::Result;
 use crate::secret::unix_now;
 
-use super::super::Assets;
-use super::assets::{AssetVariant, LiveAsset};
 use super::generations::Generation;
 
 pub const EARLIER_EDITIONS: i64 = 5;
@@ -14,9 +12,6 @@ pub const EARLIER_EDITION_SECONDS: i64 = 15 * 60;
 const REPLACED: &str = include_str!("../../../sql/plugins/replaced_editions.sql");
 const KEEP: &str = include_str!("../../../sql/plugins/keep_editions.sql");
 const FORGET: &str = include_str!("../../../sql/plugins/forget_editions.sql");
-const SURFACE: &str = include_str!("../../../sql/plugins/earlier_surface.sql");
-const ASSET: &str = include_str!("../../../sql/plugins/earlier_asset.sql");
-const BUNDLE: &str = include_str!("../../../sql/plugins/earlier_bundle.sql");
 
 #[derive(sqlx::FromRow)]
 struct Replaced {
@@ -35,7 +30,7 @@ impl Replaced {
     }
 }
 
-fn oldest() -> i64 {
+pub(super) fn oldest() -> i64 {
     unix_now().saturating_sub(EARLIER_EDITION_SECONDS)
 }
 
@@ -70,57 +65,4 @@ pub(super) async fn keep_replaced(tx: &mut PgConnection, generation: &Generation
         .execute(tx)
         .await?;
     Ok(())
-}
-
-impl Assets {
-    pub async fn earlier_surface(
-        &self,
-        scope: &str,
-        plugin: &str,
-        assets_digest: &str,
-        surface: &str,
-    ) -> Result<Option<String>> {
-        Ok(sqlx::query_scalar(SURFACE)
-            .bind(scope)
-            .bind(plugin)
-            .bind(assets_digest)
-            .bind(surface)
-            .bind(oldest())
-            .fetch_optional(&self.db)
-            .await?)
-    }
-
-    pub async fn earlier(
-        &self,
-        scope: &str,
-        plugin: &str,
-        assets_digest: &str,
-        variant: AssetVariant,
-        path: &str,
-    ) -> Result<Option<LiveAsset>> {
-        Ok(sqlx::query_as(ASSET)
-            .bind(scope)
-            .bind(plugin)
-            .bind(assets_digest)
-            .bind(variant.name())
-            .bind(path)
-            .bind(oldest())
-            .fetch_optional(&self.db)
-            .await?)
-    }
-
-    pub async fn earlier_bundle(
-        &self,
-        scope: &str,
-        plugin: &str,
-        bundle_digest: &str,
-    ) -> Result<Option<Vec<u8>>> {
-        Ok(sqlx::query_scalar(BUNDLE)
-            .bind(scope)
-            .bind(plugin)
-            .bind(bundle_digest)
-            .bind(oldest())
-            .fetch_optional(&self.db)
-            .await?)
-    }
 }

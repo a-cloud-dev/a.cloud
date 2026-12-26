@@ -1,4 +1,5 @@
 use acloud_core::Cloud;
+use acloud_core::plugins::{self, Which};
 use serde_json::{Value, json};
 
 use crate::component_http::fixtures::Fixture;
@@ -50,13 +51,14 @@ async fn allow(world: &World, id: &str, refusal: &Value) {
 
 async fn holds(world: &World, plugin: &str, capability: &str) -> bool {
     let cloud = world.app.resolve::<Cloud>().await;
-    let generation = cloud
-        .plugins
-        .generations
-        .active("default")
-        .await
-        .expect("generation")
-        .expect("active");
+    let generation = plugins::generation(
+        &mut *cloud.connection().await.expect("generation"),
+        "default",
+        Which::Active,
+    )
+    .await
+    .expect("generation")
+    .expect("active");
     cloud
         .plugins
         .permissions

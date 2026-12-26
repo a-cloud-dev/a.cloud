@@ -1,5 +1,5 @@
 use acloud_core::iam::By;
-use acloud_core::plugins::{Actor, ComponentHop, Verdict, Who};
+use acloud_core::plugins::{self, Actor, ComponentHop, Verdict, Which, Who};
 use std::error::Error;
 
 use acloud_core::{
@@ -232,7 +232,9 @@ impl World {
         cutover: Cutover,
     ) -> Result<Generation, ComponentError> {
         let artifacts: Vec<ArtifactRef> = artifacts.iter().map(|a| (*a).clone()).collect();
-        let expected_revision = self.plugins.generations.revision(scope).await?;
+        let expected_revision = plugins::standing(&mut *self.cloud.connection().await?, scope)
+            .await?
+            .revision;
         let to = To::Releases(&artifacts);
         let expected = Expected::Revision(expected_revision);
         self.switch(scope, to, expected, cutover).await
@@ -295,12 +297,11 @@ impl World {
     }
 
     pub async fn active_generation(&self, scope: &str) -> TestResult<Option<i64>> {
-        Ok(self
-            .plugins
-            .generations
-            .active(scope)
-            .await?
-            .map(|active| active.generation))
+        Ok(
+            plugins::generation(&mut *self.cloud.connection().await?, scope, Which::Active)
+                .await?
+                .map(|active| active.generation),
+        )
     }
 
     pub async fn audited(&self, action: &str) -> TestResult<i64> {

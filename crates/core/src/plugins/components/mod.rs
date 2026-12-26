@@ -16,7 +16,7 @@ mod left;
 mod live;
 mod order;
 mod outgoing;
-mod page;
+pub mod pages;
 mod permanent;
 mod ports;
 mod refusals;
@@ -30,10 +30,10 @@ mod switch;
 mod tools;
 mod turn;
 
-pub use artifacts::{ComponentArtifact, ComponentStaging};
+pub use artifacts::{ComponentArtifact, ComponentStaging, trusts};
 pub use assets::{AssetVariant, LiveAsset, StoredAsset};
 pub use capabilities::SERVICE_IDENTITY_CAPABILITY;
-pub use claims::{PrincipalClaim, ServedPath};
+pub use claims::{PrincipalClaim, ServedPath, principal_claims};
 pub use earlier::{EARLIER_EDITION_SECONDS, EARLIER_EDITIONS};
 pub use error::ComponentError;
 pub use generations::{Generation, KEPT_EARLIER_GENERATIONS};
@@ -42,16 +42,19 @@ pub use grants::{
     is_known_capability,
 };
 pub use install::{ComponentInstall, RequestedCapability};
-pub use inventory::{ComponentGrantRecord, InstalledComponent, component_interface_offers};
-pub use left::LeftData;
-pub use live::ComponentHop;
+pub use inventory::{
+    ComponentGrantRecord, InstalledComponent, approved, component_interface_offers, granted,
+    releases, trusted,
+};
+pub use left::{LeftData, left_behind};
 pub(crate) use live::Unbound;
-pub use outgoing::{AllowedOutgoing, OutgoingRight};
-pub(crate) use page::page_versions;
-pub use page::{ComponentPage, ComponentPageRef, LivePage};
-pub use permanent::{OpenPort, PermanentPart};
-pub use ports::{is_port_capability, port_capability};
-pub use refusals::{ComponentRefusal, ComponentRefusals};
+pub use live::{ComponentHop, digest_of};
+pub use outgoing::{AllowedOutgoing, OutgoingRight, outgoing};
+pub(crate) use pages::page_versions;
+pub use pages::{ComponentPage, ComponentPageRef, LivePage};
+pub use permanent::{OpenPort, PermanentPart, permanent_parts};
+pub use ports::{is_port_capability, port_capability, port_holder};
+pub use refusals::{ComponentRefusal, ComponentRefusals, refusals};
 pub use resolve::{
     ArtifactRef, BoundEdge, ComponentCandidate, ComponentEdge, ComponentImport, Graph,
     MAX_COMPONENT_DEPTH, MAX_COMPONENT_EDGES, MAX_COMPONENT_INTERFACES, MAX_COMPONENT_NODES,
@@ -60,11 +63,14 @@ pub use resolve::{
 pub(crate) use served_table::Loaded;
 pub use served_table::ServedTable;
 pub use switch::{ComponentPlan, Cutover, Expected, To, switch};
-pub use tools::OfferingApp;
+pub use tools::{OfferingApp, offering_apps};
 pub use turn::{turn, uninstall};
 
-pub use serving::{ComponentBlob, ComponentFailure};
-pub use subscriptions::{ComponentSubscription, platform_event_sentence};
+pub use serving::{
+    ComponentBlob, ComponentFailure, KeptGeneration, Standing, Which, blobs, generation, kept,
+    standing,
+};
+pub use subscriptions::{ComponentSubscription, platform_event_sentence, subscriptions};
 
 pub const DEFAULT_COMPONENT_SCOPE: &str = "default";
 const MAX_SCOPE: usize = 64;
