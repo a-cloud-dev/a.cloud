@@ -48,7 +48,7 @@ async fn created_users_get_a_root_and_can_authenticate_with_passwords(db: PgPool
         w.cloud.users.create_first_admin(without_a_hash).await,
         Err(Error::Forbidden)
     ));
-    assert!(w.cloud.files.root(ann.id).await.is_ok());
+    assert!(w.cloud.files().root(ann.id).await.is_ok());
     assert!(matches!(
         w.cloud.users.create(new_user("ANN")).await,
         Err(Error::AlreadyExists(_))

@@ -1,6 +1,8 @@
-use acloud_core::files::{Permissions, Put};
 use acloud_core::iam::{Condition, Effect, Principal, RuleFields};
 use acloud_core::shares::{NewGrantee, PasswordChange, ShareTerms};
+use acloud_core::testing::filing::Put;
+use acloud_core::testing::history::versions;
+use acloud_files::Permissions;
 use axum::http::StatusCode;
 use sqlx::PgPool;
 
@@ -27,9 +29,9 @@ impl Denied {
             .send("PUT", &files("docs/a.txt"), &headers, "abc")
             .await;
         let (cloud, ann) = (&harness.cloud, harness.user.id);
-        let docs = cloud.files.resolve(ann, &["docs".to_owned()]).await;
+        let docs = cloud.files().resolve(ann, &["docs".to_owned()]).await;
         let docs = docs.unwrap().node.id;
-        let node = cloud.files.children(ann, docs).await.unwrap()[0].node.id;
+        let node = cloud.files().children(ann, docs).await.unwrap()[0].node.id;
         let terms = ShareTerms {
             permissions: Permissions::ALL,
             expires_at: None,
@@ -121,18 +123,18 @@ async fn who_may_write_and_not_read_overwrites_the_file_itself_and_not_its_name(
     assert_eq!(put, StatusCode::FORBIDDEN);
 
     let cloud = &denied.harness.cloud;
-    let etag = cloud.files.find(denied.bob, denied.node).await.unwrap();
+    let etag = cloud.files().find(denied.bob, denied.node).await.unwrap();
     let etag = etag.node.etag;
     let stream = futures_util::stream::iter([Ok::<_, std::io::Error>("new".into())]);
-    let (blob, _) = cloud.files.blobs().store(stream, None, ()).await.unwrap();
+    let (blob, _) = cloud.blobs.store(stream, None, ()).await.unwrap();
     let blob = Put::new(0, "", blob).blob;
     let saved = cloud
-        .files
+        .files()
         .save_node(denied.bob, denied.node, blob, &etag, None)
         .await;
     assert!(saved.is_ok());
     let owner = denied.harness.user.id;
-    let versions = cloud.files.versions(owner, denied.node).await.unwrap();
+    let versions = versions(cloud, owner, denied.node).await.unwrap();
     assert_eq!(versions.len(), 1);
     let read = denied.harness.get_text(&files("docs/a.txt")).await;
     assert_eq!(read, "new");

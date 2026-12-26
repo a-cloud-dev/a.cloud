@@ -1,5 +1,5 @@
-use acloud_core::files::Entry;
 use acloud_files::properties::Property;
+use acloud_files::{Counts, Entry};
 
 use crate::files_row_extras::{lock_discovery, write_dead_property};
 use crate::permissions::{dav_permissions, share_permissions};
@@ -30,7 +30,7 @@ pub(crate) struct FileRow<'a> {
     pub entry: &'a Entry,
     pub prefix: &'a str,
     pub name: &'a str,
-    pub counts: Option<(usize, usize)>,
+    pub counts: Option<Counts>,
 }
 
 pub(crate) fn content_type(entry: &Entry) -> &str {
@@ -50,7 +50,7 @@ fn mount_type(entry: &Entry) -> &'static str {
 }
 
 fn has_preview(entry: &Entry) -> bool {
-    entry.node.blob.is_some() && PREVIEW_MIMES.contains(&entry.node.mime.as_str())
+    entry.node.content().is_ok() && PREVIEW_MIMES.contains(&entry.node.mime.as_str())
 }
 
 impl FileRow<'_> {
@@ -113,9 +113,9 @@ impl FileRow<'_> {
             Known::Favorite => {
                 text_element(out, "oc:favorite", if entry.is_starred { "1" } else { "0" })
             }
-            Known::OwnerId => text_element(out, "oc:owner-id", &entry.owner_username),
+            Known::OwnerId => text_element(out, "oc:owner-id", &entry.owner.username),
             Known::OwnerDisplayName => {
-                text_element(out, "oc:owner-display-name", &entry.owner_name)
+                text_element(out, "oc:owner-display-name", &entry.owner.name)
             }
             Known::ShareTypes if entry.is_shared => {
                 raw_element(out, "oc:share-types", "<oc:share-type>0</oc:share-type>");
@@ -166,20 +166,20 @@ impl FileRow<'_> {
             Known::CreationTime => int_element(out, "nc:creation_time", node.created_at),
             Known::UploadTime if !node.is_dir => int_element(out, "nc:upload_time", node.mtime),
             Known::FolderCount => {
-                return self.count(out, "nc:contained-folder-count", |counts| counts.0);
+                return self.count(out, "nc:contained-folder-count", |counts| counts.folders);
             }
             Known::FileCount => {
-                return self.count(out, "nc:contained-file-count", |counts| counts.1);
+                return self.count(out, "nc:contained-file-count", |counts| counts.files);
             }
             _ => return false,
         }
         true
     }
 
-    fn count(&self, out: &mut String, tag: &str, pick: impl Fn((usize, usize)) -> usize) -> bool {
+    fn count(&self, out: &mut String, tag: &str, pick: impl Fn(Counts) -> i64) -> bool {
         match self.counts {
             Some(counts) => {
-                int_element(out, tag, i64::try_from(pick(counts)).unwrap_or(i64::MAX));
+                int_element(out, tag, pick(counts));
                 true
             }
             None => false,
@@ -243,47 +243,10 @@ impl Resource for FileRow<'_> {
 }
 
 #[cfg(test)]
-pub(crate) fn sample_entry(is_dir: bool) -> Entry {
-    tests::sample(is_dir, 31)
-}
-
-#[cfg(test)]
 mod tests {
-    use acloud_core::files::{Node, Permissions};
+    use acloud_files::testing::sample;
 
     use super::*;
-
-    pub(crate) fn sample(is_dir: bool, bits: i32) -> Entry {
-        Entry {
-            node: Node {
-                id: 7,
-                owner_id: 1,
-                parent_id: Some(1),
-                name: "a b".to_owned(),
-                is_dir,
-                size: 12,
-                mime: if is_dir { DIRECTORY_MIME } else { "text/plain" }.to_owned(),
-                blob: (!is_dir).then(|| "0".repeat(64)),
-                etag: "abc".to_owned(),
-                mtime: 1_136_214_245,
-                created_at: 0,
-                trashed_at: None,
-                checksum: None,
-                modified_by: None,
-            },
-            name: "a b".to_owned(),
-            permissions: Permissions::from_bits(bits),
-            owner_username: "alice".to_owned(),
-            owner_name: "Alice <A>".to_owned(),
-            modified_by_name: None,
-            modified_by_username: None,
-            is_mount: false,
-            is_starred: true,
-            is_shared: false,
-            has_preview: false,
-            team_id: None,
-        }
-    }
 
     fn render(entry: &Entry, prop: Known) -> Option<String> {
         let row = FileRow {

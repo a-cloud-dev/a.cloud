@@ -1,8 +1,8 @@
 use acloud_base::{ADMINISTRATION, Actor, Gate, Lens};
 use acloud_core::agents::{READ, WRITE};
-use acloud_core::files::Permissions;
 use acloud_core::iam::Resource;
 use acloud_core::iam::catalogue::{ACTIONS, MANAGE};
+use acloud_files::Permissions;
 use sqlx::PgPool;
 
 use crate::kit::*;

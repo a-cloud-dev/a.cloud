@@ -1,10 +1,10 @@
 use std::collections::HashMap;
 
+use acloud_files::Permissions;
 use sqlx::PgConnection;
 
 use crate::Result;
 use crate::agents::WRITE;
-use crate::files::Permissions;
 use crate::secret::unix_now;
 
 const SCOPES: &str = "SELECT t.id, t.scopes

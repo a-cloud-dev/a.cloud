@@ -1,17 +1,9 @@
 access = ["exposure_policies", "network_zones"]
 agents = ["agent_calls", "agent_token_apps", "agent_token_folders", "agent_tokens"]
-attempts = ["login_attempts"]
 backup = ["backup_runs"]
 files = [
-    "file_activity",
-    "file_comments",
-    "node_previews",
-    "nodes",
-    "shares",
-    "stars",
     "team_folder_groups",
     "team_folders",
-    "versions",
 ]
 groups = ["group_members", "groups"]
 home = ["user_preferences"]
@@ -73,14 +65,6 @@ plugins = [
     "plugin_webhooks",
     "plugin_work",
     "plugins",
-]
-search = [
-    "search_chunk",
-    "search_chunk_vec",
-    "search_doc",
-    "search_embedding_cache",
-    "search_extract_cache",
-    "search_outbox",
 ]
 tokens = ["app_tokens", "login_flows"]
 users = ["user_avatars", "user_invitations", "users"]

@@ -26,7 +26,7 @@ pub use evaluate::{
     Decision, Source, Step, Target, Verdict, applies_to, apply_rules, matches_subject, step,
 };
 pub use explain::{Explanation, Holding, Person, WhatCan, WhoCan};
-pub use held::Held;
+pub use held::{Held, held_site};
 pub use lens::FileLens;
 pub use lens::Lenses;
 pub use model::{Condition, Effect, Kind, Ladder, Principal, Resource, Rule, RuleFields};

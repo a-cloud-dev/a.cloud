@@ -1,6 +1,6 @@
 use acloud_base::Error;
-use acloud_core::files::Permissions;
 use acloud_core::iam::Principal;
+use acloud_files::Permissions;
 
 use sqlx::PgPool;
 
@@ -34,11 +34,11 @@ async fn a_rule_can_remove_one_file_permission_from_a_group_even_for_the_owner(d
     };
     let made = crate::rule(&w.cloud, root, &fields).await;
     assert!(matches!(
-        w.cloud.files.trash(ann, note).await,
+        w.cloud.files().trash(ann, note).await,
         Err(Error::Forbidden)
     ));
     assert!(matches!(
-        w.cloud.files.trash(ben, note).await,
+        w.cloud.files().trash(ben, note).await,
         Err(Error::Forbidden)
     ));
     w.cloud
@@ -46,5 +46,9 @@ async fn a_rule_can_remove_one_file_permission_from_a_group_even_for_the_owner(d
         .delete_rule(&w.cloud.by(root), made.id)
         .await
         .expect("delete rule");
-    w.cloud.files.trash(ben, note).await.expect("allowed again");
+    w.cloud
+        .files()
+        .trash(ben, note)
+        .await
+        .expect("allowed again");
 }

@@ -1,3 +1,5 @@
+pub mod filing;
+pub mod history;
 pub mod live;
 pub mod locks;
 pub mod notices;
@@ -7,20 +9,23 @@ pub mod plugin_store;
 pub mod plugin_work;
 pub mod rights;
 pub mod settings;
+pub mod sharing;
 pub mod stalling;
 pub mod statements;
 
-use sqlx::{Connection, PgConnection};
+use sqlx::{Connection, PgConnection, PgPool};
 
 pub mod aging;
 pub mod app_data;
 pub mod holds;
 pub mod hooks;
 
-use crate::iam::{By, Client};
+use crate::iam::{By, Client, Iam, Targets};
 use crate::secret::{random_token, unix_now};
 use crate::server_login::role_of;
 use crate::{Cloud, Result};
+use acloud_base::Db;
+use acloud_base::rights::Proof;
 
 const PREFIX: &str = "acloud_t_";
 const STALE_AFTER_SECONDS: i64 = 3600;
@@ -41,6 +46,14 @@ pub struct TestDatabase {
     pub url: String,
     admin_url: String,
     name: String,
+}
+
+pub fn gate_over(db: &PgPool) -> Iam {
+    Iam::new(
+        Db::new(db.clone()),
+        Proof::default(),
+        std::sync::Arc::new(Targets),
+    )
 }
 
 impl Drop for TestDatabase {

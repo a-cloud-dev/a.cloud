@@ -4,7 +4,7 @@ use acloud_base::{ADMINISTER, ADMINISTRATION, Actor, Gate, Lens};
 use async_trait::async_trait;
 use sqlx::PgConnection;
 
-use super::{Iam, Lenses, Resource};
+use super::{Iam, Resource, held_site};
 use acloud_base::Result;
 
 const EVERYTHING: i32 = !0;
@@ -14,7 +14,7 @@ impl Gate for Iam {
     async fn allows(&self, c: &mut PgConnection, actor: Actor, action: &str) -> Result<bool> {
         match actor {
             Actor::Person(id) if action == ADMINISTER => administers(c, id).await,
-            Actor::Person(id) => Ok(self.decide(id, action, Resource::SYSTEM).await?.allowed),
+            Actor::Person(id) => self.decides(c, id, action).await,
             Actor::Agent { person, token } => {
                 let in_scope = match token {
                     Some(token) => {
@@ -26,7 +26,7 @@ impl Gate for Iam {
                 if ADMINISTRATION.contains(&action) || !in_scope {
                     return Ok(false);
                 }
-                Ok(self.decide(person, action, Resource::SYSTEM).await?.allowed)
+                self.decides(c, person, action).await
             }
             Actor::Link(_) => Ok(false),
         }
@@ -43,7 +43,7 @@ impl Gate for Iam {
         } else {
             self.targets.token_reach(c, &tokens).await?
         };
-        let lenses = Lenses::load(c, &people).await?;
+        let lenses = self.file_lenses(c, &people).await?;
         Ok(actors
             .iter()
             .map(|actor| {
@@ -54,6 +54,16 @@ impl Gate for Iam {
                 Lens::new(|held| lens.map_or(held, |lens| lens.effective(held)) & kept)
             })
             .collect())
+    }
+}
+
+impl Iam {
+    async fn decides(&self, c: &mut PgConnection, id: i64, action: &str) -> Result<bool> {
+        let held = held_site(&mut *c, id).await?;
+        let decisions = self
+            .decide_held(c, id, &[action], Resource::SYSTEM, &held)
+            .await?;
+        Ok(decisions.iter().all(|decision| decision.allowed))
     }
 }
 

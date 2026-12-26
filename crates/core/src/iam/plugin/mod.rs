@@ -3,8 +3,8 @@ mod explain;
 mod reach;
 mod rights;
 
+use sqlx::PgConnection;
 use sqlx::types::Json;
-use sqlx::{PgConnection, PgPool};
 
 use crate::Result;
 use acloud_people::rules::{
@@ -95,19 +95,15 @@ pub(crate) struct PluginLens {
 }
 
 impl PluginLens {
-    pub(crate) async fn load(db: &PgPool, user: i64) -> Result<Self> {
-        Self::load_on(&mut *db.acquire().await?, user).await
-    }
-
-    pub(crate) async fn load_on(c: &mut PgConnection, user: i64) -> Result<Self> {
-        let rules = PluginRules::load(&mut *c).await?;
+    pub(crate) async fn load(connection: &mut PgConnection, user: i64) -> Result<Self> {
+        let rules = PluginRules::load(&mut *connection).await?;
         if rules.is_empty() {
             return Ok(rules.lens(user, &[]));
         }
         let groups: Vec<i64> =
             sqlx::query_scalar("SELECT group_id FROM group_members WHERE user_id = $1")
                 .bind(user)
-                .fetch_all(c)
+                .fetch_all(connection)
                 .await?;
         Ok(rules.lens(user, &groups))
     }

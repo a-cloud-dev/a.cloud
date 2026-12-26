@@ -1,7 +1,27 @@
-use acloud_base::{Ctx, Db, Gate, Result, Tx};
+use acloud_base::{Ctx, Result};
 use sqlx::PgConnection;
 
-use crate::{Permissions, Person, unmoved};
+use crate::seen::require_reachable;
+use crate::sql::query;
+use crate::{Permissions, Person};
+
+mod ending;
+mod link;
+mod policy;
+mod rows;
+mod write;
+
+pub(crate) use ending::leave;
+pub use ending::sweep;
+pub use link::{link, unlock_link};
+pub use policy::LinkPolicy;
+use rows::{by_ids, shares};
+pub use write::{change, share, unshare};
+
+query!(OF_NODES, "shares/of_nodes.sql");
+query!(GIVEN, "shares/given.sql");
+
+pub const SHARE_LINK: &str = "files.share.link";
 
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Share {
@@ -67,46 +87,18 @@ pub enum Change<T> {
 }
 
 pub async fn list(c: &mut PgConnection, ctx: &Ctx<'_>, of: Of<'_>) -> Result<Vec<Share>> {
-    unmoved((c, ctx, of))
-}
-
-pub async fn share(
-    tx: &mut Tx,
-    ctx: &Ctx<'_>,
-    nodes: &[i64],
-    with: &[Grantee],
-    terms: &Terms<'_>,
-) -> Result<Vec<Share>> {
-    unmoved((tx, ctx, nodes, with, terms))
-}
-
-pub async fn change(
-    tx: &mut Tx,
-    ctx: &Ctx<'_>,
-    ids: &[i64],
-    changes: &Changes<'_>,
-) -> Result<Vec<Share>> {
-    unmoved((tx, ctx, ids, changes))
-}
-
-pub async fn unshare(tx: &mut Tx, ctx: &Ctx<'_>, ids: &[i64]) -> Result<()> {
-    unmoved((tx, ctx, ids))
-}
-
-pub async fn link(c: &mut PgConnection, gate: &dyn Gate, token: &str) -> Result<Share> {
-    unmoved((c, gate, token))
-}
-
-pub async fn unlock_link(
-    db: &Db,
-    gate: &dyn Gate,
-    token: &str,
-    password: &str,
-    client: &str,
-) -> Result<Share> {
-    unmoved((db, gate, token, password, client))
-}
-
-pub async fn sweep(tx: &mut Tx) -> Result<u64> {
-    unmoved(tx)
+    let me = ctx.require_person()?;
+    let rows = match of {
+        Of::Ids(ids) => return by_ids(c, me, ids).await,
+        Of::Nodes(nodes) => {
+            require_reachable(c, me, nodes).await?;
+            let query = sqlx::query_as(OF_NODES.as_str()).bind(me).bind(nodes);
+            query.fetch_all(c).await?
+        }
+        Of::Given => {
+            let query = sqlx::query_as(GIVEN.as_str()).bind(me);
+            query.fetch_all(c).await?
+        }
+    };
+    shares(rows)
 }

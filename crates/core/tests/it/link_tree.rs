@@ -1,6 +1,6 @@
 use acloud_base::Error;
-use acloud_core::files::Permissions;
-use acloud_core::shares::{Grantee, NewGrantee};
+use acloud_files::Permissions;
+use acloud_files::shares::{Grantee, SharedWith, Terms};
 use sqlx::PgPool;
 
 use crate::common::*;
@@ -12,10 +12,14 @@ const MOST_STATEMENTS: usize = 8;
 const NOBODY: i64 = 9_000_000_000;
 
 async fn link_to(w: &World, person: i64, node: i64) -> String {
-    let shares = &w.cloud.shares;
-    let terms = terms(Permissions::VIEWER);
-    let made = shares.create(person, node, NewGrantee::Link, terms).await;
-    let Grantee::Link { token, .. } = made.unwrap().grantee else {
+    let shares = w.cloud.shares();
+    let terms = Terms {
+        permissions: Permissions::READ,
+        expires_at: None,
+        password: None,
+    };
+    let made = shares.create(person, node, Grantee::Link, terms).await;
+    let SharedWith::Link { token, .. } = made.unwrap().with else {
         unreachable!("a link was asked for")
     };
     token
@@ -50,7 +54,7 @@ async fn a_guest_finds_a_file_of_a_link_without_a_walk_through_the_tree(db: PgPo
     let deep = file(&w, ann, folder, "deep.txt", "x").await.node.id;
     trail.push(deep);
     let token = link_to(&w, ann, top).await;
-    let shares = &w.cloud.shares;
+    let shares = w.cloud.shares();
 
     count();
     let found = shares.link_find(&token, deep).await.unwrap();
@@ -78,7 +82,7 @@ async fn a_link_finds_only_what_it_shows(db: PgPool) {
     let inside = file(&w, ann, inner, "in.txt", "x").await.node.id;
     let outside = file(&w, ann, root, "out.txt", "x").await.node.id;
     let token = link_to(&w, ann, top).await;
-    let shares = &w.cloud.shares;
+    let shares = w.cloud.shares();
 
     let itself = shares.link_find(&token, top).await.unwrap();
     assert_eq!(itself.entry, shares.link_entry(&token, &[]).await.unwrap());
@@ -93,7 +97,7 @@ async fn a_link_finds_only_what_it_shows(db: PgPool) {
     let unknown = shares.link_find("no such token", inside).await;
     assert!(matches!(unknown, Err(Error::NotFound)));
 
-    w.cloud.files.trash(ann, inner).await.unwrap();
+    w.cloud.files().trash(ann, inner).await.unwrap();
     for trashed in [inner, inside] {
         let refused = shares.link_find(&token, trashed).await;
         assert!(matches!(refused, Err(Error::NotFound)));

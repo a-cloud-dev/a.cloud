@@ -230,7 +230,7 @@ export type FilesActionRequest = { action: FilesAction, ids: number[], parentId?
 
 export type FilesHome = { folders: Array<FileEntry>, files: Array<Suggestion>, };
 
-export type FolderView = { folder: FileEntry, crumbs: Array<Crumb>, entries: Array<FileEntry>, total: number, folders: number, next: string | null, };
+export type FolderView = { folder: FileEntry, crumbs: Array<Crumb>, entries: Array<FileEntry>, total: number, next: string | null, };
 
 export type GivenFileView = { plugin: string, node: number, name: string | null, isDir: boolean, write: boolean, givenAt: number, };
 

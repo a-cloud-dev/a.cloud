@@ -1,7 +1,7 @@
 use acloud_base::Error;
-use acloud_core::files::Permissions;
 use acloud_core::iam::{Principal, Resource};
 use acloud_core::shares::NewGrantee;
+use acloud_files::Permissions;
 use sqlx::PgPool;
 
 use crate::common::*;
@@ -9,7 +9,7 @@ use crate::common::*;
 async fn link(w: &World, user: i64, node: i64) -> Result<(), Error> {
     w.cloud
         .shares
-        .create(user, node, NewGrantee::Link, terms(Permissions::VIEWER))
+        .create(user, node, NewGrantee::Link, terms(Permissions::READ))
         .await
         .map(|_| ())
 }

@@ -73,7 +73,15 @@ pub struct Lenses {
 impl Lenses {
     pub async fn load(conn: &mut PgConnection, people: &BTreeSet<i64>) -> Result<Self> {
         let (_, rules) = read_rules(&mut *conn).await?;
-        let relevant: Vec<&Rule> = about_nodes(&rules).collect();
+        Self::under(&rules, conn, people).await
+    }
+
+    async fn under(
+        rules: &[Rule],
+        conn: &mut PgConnection,
+        people: &BTreeSet<i64>,
+    ) -> Result<Self> {
+        let relevant: Vec<&Rule> = about_nodes(rules).collect();
         if relevant.is_empty() {
             return Ok(Self::default());
         }
@@ -110,6 +118,15 @@ async fn groups_of(
 }
 
 impl Iam {
+    pub(super) async fn file_lenses(
+        &self,
+        conn: &mut PgConnection,
+        people: &BTreeSet<i64>,
+    ) -> Result<Lenses> {
+        let rules = self.rules_snapshot_on(conn).await?;
+        Lenses::under(&rules, conn, people).await
+    }
+
     pub async fn file_lens(&self, user: i64) -> Result<FileLens> {
         let snapshot = self.rules_snapshot().await?;
         let relevant: Vec<&Rule> = about_nodes(&snapshot).collect();

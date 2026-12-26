@@ -2,8 +2,8 @@ use std::time::{Duration, Instant};
 
 use crate::common::*;
 use acloud_base::secret::unix_now;
-use acloud_core::files::Permissions;
 use acloud_core::home::{Reader, Waiting};
+use acloud_files::Permissions;
 use sqlx::PgPool;
 
 const FILES: i64 = 10_000;
@@ -69,7 +69,7 @@ async fn notices_shares_and_storage_wait_in_order(db: PgPool) {
     let bob = user(&w, "bob").await;
     let root = root_id(&w, bob).await;
     let docs = dir(&w, bob, root, "docs").await.node.id;
-    share_with(&w, bob, docs, ann, Permissions::VIEWER).await;
+    share_with(&w, bob, docs, ann, Permissions::READ).await;
     w.cloud
         .identity
         .notices

@@ -1,21 +1,21 @@
 use acloud_base::Error;
 use acloud_base::client_body;
-use acloud_core::files::Put;
 use acloud_files::uploads::{Space, Upload};
+use acloud_files::{Put, To};
 use axum::body::Body;
 use axum::http::StatusCode;
 use axum::response::Response;
 
-use crate::conditions::{check_write, write_condition};
+use crate::conditions::{check_write, write_guard};
 use crate::error::DavError;
 use crate::headers::plain;
 use crate::locks::{Subject, check_if};
 use crate::meta::{lenient_mtime, total_length};
 use crate::ops::destination_route;
 use crate::propfind::{Depth, Plan};
-use crate::put::{check_declared_size, written_response};
+use crate::put::{check_declared_size, placed, room_in, written_response};
 use crate::render::Ctx;
-use crate::resolve::{find, parent_dir, split_name};
+use crate::resolve::{entry_at, find, parent_dir, split_name};
 use crate::rows::ChunkRow;
 use crate::state::Call;
 use crate::xml::request::refuse;
@@ -63,18 +63,18 @@ fn upload<'a>(call: &Call, name: &'a str) -> Upload<'a> {
 }
 
 async fn upload_limit(call: &Call) -> Result<Option<i64>, DavError> {
-    let files = &call.cloud().files;
-    let parent_id = match destination_route(call) {
+    let parent = match destination_route(call) {
         Ok(destination) => {
             let keep = destination.segments.len().saturating_sub(1);
-            match find(call, &destination.segments[..keep]).await? {
-                Some(parent) => parent.node.id,
-                None => files.root(call.user_id()).await?.node.id,
-            }
+            find(call, &destination.segments[..keep]).await?
         }
-        Err(_) => files.root(call.user_id()).await?.node.id,
+        Err(_) => None,
     };
-    Ok(files.upload_limit(call.user_id(), parent_id).await?)
+    let folder = match parent {
+        Some(parent) => parent,
+        None => entry_at(call, &[]).await?,
+    };
+    room_in(call, folder.node.id).await
 }
 
 pub(crate) async fn mkcol(call: Call) -> Result<Response, DavError> {
@@ -181,19 +181,26 @@ pub(crate) async fn finish(call: Call) -> Result<Response, DavError> {
             "The destination already exists",
         ));
     }
-    let files = call.files();
-    let limit = files.upload_limit(call.user_id(), parent.node.id).await?;
+    let limit = room_in(&call, parent.node.id).await?;
     let blob = call
         .cloud()
         .uploads
         .assemble(upload(&call, id), total_length(call.headers()), limit)
         .await?;
+    let guard = write_guard(call.headers(), is_overwrite);
     let put = Put {
+        to: To::Folder {
+            id: parent.node.id,
+            name: file_name,
+            clash: guard.clash(),
+        },
+        blob: &blob,
         mtime,
-        condition: write_condition(call.headers(), is_overwrite),
-        ..Put::new(parent.node.id, file_name, blob)
+        checksum: None,
+        condition: guard.condition(),
+        draft: None,
     };
-    let written = files.put(call.user_id(), put).await?;
+    let written = placed(&call, &put).await?;
     if let Err(error) = call.cloud().uploads.abort(upload(&call, id)).await
         && !matches!(error, Error::NotFound)
     {

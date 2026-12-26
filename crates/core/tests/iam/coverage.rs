@@ -1,5 +1,5 @@
-use acloud_core::files::Permissions;
 use acloud_core::iam::{Kind as IamKind, Resource};
+use acloud_files::Permissions;
 use sqlx::PgPool;
 
 use crate::kit::*;
@@ -14,7 +14,7 @@ async fn file_explanations_match_the_real_checks(db: PgPool) {
     let ann_root = root_id(&w, ann).await;
     let folder = dir(&w, ann, ann_root, "d").await.node.id;
     let note = file(&w, ann, folder, "n.txt", "x").await.node.id;
-    share_with(&w, ann, folder, viewer, Permissions::VIEWER).await;
+    share_with(&w, ann, folder, viewer, Permissions::READ).await;
     share_with(&w, ann, folder, editor, Permissions::EDITOR).await;
     let node = Resource {
         kind: IamKind::Node,
@@ -37,7 +37,7 @@ async fn file_explanations_match_the_real_checks(db: PgPool) {
             .await
             .expect("view");
         assert!(explained.decision.allowed);
-        let real = w.cloud.files.find(who, note).await.expect("find");
+        let real = w.cloud.files().find(who, note).await.expect("find");
         assert_eq!(real.permissions.allows(Permissions::UPDATE), may_edit);
     }
     let who = w

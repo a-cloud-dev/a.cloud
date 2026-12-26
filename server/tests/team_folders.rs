@@ -5,9 +5,9 @@ use acloud_core::Cloud;
 use laravel::testing::prelude::*;
 
 async fn names_at_root(cloud: &Cloud, user_id: i64) -> Vec<String> {
-    let root = cloud.files.root(user_id).await.expect("root");
+    let root = cloud.files().root(user_id).await.expect("root");
     cloud
-        .files
+        .files()
         .children(user_id, root.node.id)
         .await
         .expect("children")

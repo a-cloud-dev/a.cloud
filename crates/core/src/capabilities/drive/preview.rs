@@ -1,9 +1,23 @@
+use std::future::Future;
+use std::path::Path;
+use std::pin::Pin;
+
+use acloud_base::Db;
+use acloud_files::previews::{Previews, keep};
+
 use super::super::{Capabilities, CapabilityError, CapabilityResult, Invocation, Principal};
 use super::{node_of, refused};
 use crate::capabilities::{CallBlobs, Uploader};
-use crate::files::Permissions;
+use acloud_files::Permissions;
 
 const MAX_PICTURE: i64 = 1 << 20;
+
+pub trait PreviewPainter: Send + Sync {
+    fn paint<'a>(
+        &'a self,
+        picture: &'a Path,
+    ) -> Pin<Box<dyn Future<Output = Option<Previews>> + Send + 'a>>;
+}
 
 impl Capabilities {
     pub async fn set_preview(
@@ -44,10 +58,11 @@ impl Capabilities {
         let painted = painter.paint(&source).await.ok_or_else(|| {
             CapabilityError::Invalid("the preview is not a PNG or JPEG picture".into())
         })?;
-        self.files()?
-            .keep_preview(access.entry.node.id, version, painted)
+        let mut tx = Db::new(self.db.clone()).begin();
+        keep(&mut tx, access.entry.node.id, version, &painted)
             .await
             .map_err(refused)?;
+        tx.commit().await.map_err(refused)?;
         if let Principal::User(user) = invocation.principal {
             let by = Uploader {
                 tenant: &invocation.tenant,
@@ -59,10 +74,7 @@ impl Capabilities {
         Ok(())
     }
 
-    pub fn with_preview_painter(
-        self,
-        painter: std::sync::Arc<dyn crate::files::PreviewPainter>,
-    ) -> Self {
+    pub fn with_preview_painter(self, painter: std::sync::Arc<dyn PreviewPainter>) -> Self {
         Self {
             painter: Some(painter),
             ..self

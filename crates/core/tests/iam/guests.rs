@@ -1,6 +1,6 @@
 use acloud_base::Error;
-use acloud_core::files::Permissions;
 use acloud_core::shares::{Grantee, NewGrantee};
+use acloud_files::Permissions;
 use sqlx::PgPool;
 
 use crate::kit::*;
@@ -15,7 +15,7 @@ async fn turning_external_sharing_off_also_closes_the_links_that_already_exist(d
     let made = w
         .cloud
         .shares
-        .create(ann, folder, NewGrantee::Link, terms(Permissions::VIEWER))
+        .create(ann, folder, NewGrantee::Link, terms(Permissions::READ))
         .await
         .expect("link");
     let Grantee::Link { token, .. } = made.grantee else {

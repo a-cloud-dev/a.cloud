@@ -1,12 +1,15 @@
+mod attempts;
 pub mod audit;
 mod client_body;
 mod ctx;
 mod db;
 pub mod error;
+mod like;
 pub mod listener;
 pub mod notices;
 mod own_path;
 mod page;
+pub mod passwords;
 pub mod pool;
 pub mod rights;
 pub mod secret;
@@ -14,10 +17,12 @@ mod settings;
 pub mod transactions;
 mod turns;
 
+pub use attempts::{Attempts, address_key};
 pub use client_body::{BrokenBody, client_body, read_failure};
 pub use ctx::{ADMINISTER, ADMINISTRATION, Actor, Ctx, Gate, Keys, Lens};
 pub use db::{BACKUP_LOCK, Db, Tx};
 pub use error::{Error, Result};
+pub use like::escape_like;
 pub use own_path::is_own_path;
 pub use page::{Ask, Cursor, Page, Place, only};
 pub use settings::{MAX_DAYS, days, first_setting, set_settings, settings};

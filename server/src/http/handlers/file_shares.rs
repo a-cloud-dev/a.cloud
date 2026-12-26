@@ -6,7 +6,7 @@ use laravel::hash::Password;
 use laravel::prelude::*;
 
 use crate::http::{Failure, Result};
-use crate::support::{Account, views};
+use crate::support::{Account, drive, views};
 
 #[derive(Clone, Copy, Debug, serde::Deserialize, serde::Serialize, Enum)]
 #[serde(rename_all = "lowercase")]
@@ -43,7 +43,7 @@ pub struct NewShare {
     password: Option<Password>,
 }
 
-pub fn permissions(role: RoleName) -> acloud_core::files::Permissions {
+pub fn permissions(role: RoleName) -> acloud_files::Permissions {
     match role {
         RoleName::Viewer => views::permissions(&acloud_api::Role::Viewer),
         RoleName::Editor => views::permissions(&acloud_api::Role::Editor),
@@ -70,7 +70,7 @@ async fn announce(cloud: &Cloud, account: &Account, recipient: i64, node: i64) {
     if recipient == account.user.id {
         return;
     }
-    let Ok(entry) = cloud.files.find(account.user.id, node).await else {
+    let Ok(entry) = drive::entry(cloud, account.user.id, node).await else {
         return;
     };
     let href = if entry.node.is_dir {

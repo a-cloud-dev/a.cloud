@@ -1,6 +1,6 @@
 use acloud_base::secret::unix_now;
-use acloud_core::files::Permissions;
 use acloud_core::iam::{Kind, Principal, Resource};
+use acloud_files::Permissions;
 use sqlx::PgPool;
 
 use crate::kit::*;
@@ -31,7 +31,7 @@ async fn listing_two_thousand_entries_makes_no_per_entry_check_and_one_write_mak
     let note = file(&w, ann, folder, "note.txt", "x").await.node.id;
     let iam = &w.cloud.iam;
     let (checks, lookups) = (iam.checks_made(), iam.lookups_made());
-    let listed = w.cloud.files.children(ben, folder).await.expect("list");
+    let listed = w.cloud.files().children(ben, folder).await.expect("list");
     assert!(listed.len() >= ENTRIES as usize);
     assert_eq!(
         iam.checks_made() - checks,
@@ -43,7 +43,7 @@ async fn listing_two_thousand_entries_makes_no_per_entry_check_and_one_write_mak
         "a listing loads the rules at most once, never per entry"
     );
     let (checks, lookups) = (iam.checks_made(), iam.lookups_made());
-    w.cloud.files.trash(ben, note).await.expect("trash");
+    w.cloud.files().trash(ben, note).await.expect("trash");
     assert!(iam.checks_made() - checks <= 10, "one write, a few checks");
     assert!(
         iam.lookups_made() - lookups <= 2,
