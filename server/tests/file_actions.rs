@@ -154,6 +154,14 @@ async fn a_file_chosen_together_with_its_folder_goes_with_it(app: Application) {
     act(&app, &alice, to_place).await.assert_valid(&[]);
     let inside = files.children(alice.user.id, place).await.expect("moved");
     assert_eq!(inside.len(), 2);
+}
+
+#[laravel::test(app = support::app)]
+async fn a_folder_and_a_file_inside_are_both_starred_and_trashed_as_one(app: Application) {
+    let alice = support::member(&app, "alice", false).await;
+    let files = app.resolve::<Cloud>().await.files.clone();
+    let (folder, file) = folder_with_a_file(&app, &alice).await;
+    let both = json!([folder, file]);
 
     act(&app, &alice, json!({ "action": "star", "ids": both })).await;
     let starred = files.starred(alice.user.id).await.expect("starred");
