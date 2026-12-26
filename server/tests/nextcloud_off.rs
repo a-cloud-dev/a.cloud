@@ -5,6 +5,7 @@ use acloud_base::Ask;
 use acloud_base::audit::{Filter, search};
 use acloud_core::Cloud;
 use acloud_core::access::{ExposurePolicy, OutsideUi, TargetKind};
+use acloud_core::iam::By;
 use app::support::Account;
 use axum::Router;
 use axum::body::{Body, to_bytes};
@@ -99,7 +100,11 @@ async fn keep_files_out_of_reach(cloud: &Cloud) {
         mask_metadata: false,
         allow_cross_zone_write_only: false,
     };
-    cloud.access.save_policies(&[files]).await.expect("policy");
+    cloud
+        .access
+        .save_policies(&By::System("test"), &[files])
+        .await
+        .expect("policy");
 }
 
 async fn recorded(cloud: &Cloud) -> usize {
