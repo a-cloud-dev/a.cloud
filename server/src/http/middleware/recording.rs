@@ -9,7 +9,14 @@ use crate::identity::login::Arrival;
 use crate::identity::trail::{self, Matched};
 use crate::support::Account;
 
-const LABEL_FIELDS: [&str; 5] = ["username", "name", "label", "slug", "displayName"];
+const LABEL_FIELDS: [&str; 6] = [
+    "username",
+    "name",
+    "label",
+    "slug",
+    "displayName",
+    "mountpoint",
+];
 
 #[middleware]
 pub async fn audit_trail(request: Request, next: Next) -> laravel::Result<Response> {

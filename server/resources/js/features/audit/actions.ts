@@ -98,6 +98,8 @@ export const AUDIT_ACTIONS = [
   'component.open_default',
   'component.server.approve',
   'component.server.remove',
+  'agent.access.create',
+  'agent.access.revoke',
 ] as const
 
 type AuditAction = (typeof AUDIT_ACTIONS)[number]

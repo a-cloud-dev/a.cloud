@@ -129,7 +129,7 @@ instance = "InstanceInfo"
 "PUT /account/theme" = { input = "ThemeRequest", access = "session", trail = { none = "a choice of the person for themselves that gives nobody a right" } }
 "POST /notifications/read" = { input = "ReadNotificationsRequest", output = "204; id = account-N, project-N or suite-N for one notification, app for all of one app, neither for everything; only the signed-in person's own", access = "session", trail = { none = "a choice of the person for themselves that gives nobody a right" } }
 "PUT /account/password" = { input = "ChangePasswordRequest", access = "session", trail = { action = "account.password.change", object = "user" } }
-"DELETE /account/agents/{id}" = { access = "session", trail = { none = "a gap" } }
+"DELETE /account/agents/{id}" = { access = "session", trail = { action = "agent.access.revoke", object = "agent" } }
 "DELETE /account/app-files/{plugin}/{node}" = { access = "session", trail = { none = "a change of files: the activity of the file tells it" } }
 "DELETE /account/apps/{id}" = { access = "session", trail = { action = "app_password.revoke", object = "app_password" } }
 "GET /auth/sso/{slug}/redirect" = { access = "guest" }
@@ -223,7 +223,7 @@ instance = "InstanceInfo"
 "POST /account/security/confirm/passkey/options" = { output = "PasskeyRequestOptions", access = "session", trail = { none = "only prepares or asks, the step that follows is recorded" } }
 "POST /account/security/confirm/passkey" = { input = "PasskeyAssertion", output = "204", access = "session", trail = { none = "only prepares or asks, the step that follows is recorded" } }
 "POST /account/security/passkeys/options" = { output = "PasskeyCreationOptions", access = "session", trail = { none = "only prepares or asks, the step that follows is recorded" } }
-"POST /account/agents" = { input = "CreateAgentTokenRequest", output = "CreatedAgentToken; not a visit, because the secret is shown once and must not lie in the session", access = "session", trail = { none = "a gap" } }
+"POST /account/agents" = { input = "CreateAgentTokenRequest", output = "CreatedAgentToken; not a visit, because the secret is shown once and must not lie in the session", access = "session", trail = { action = "agent.access.create", object = "agent" } }
 "POST /account/apps" = { input = "CreateAppTokenRequest", output = "CreatedAppToken; not a visit, because the secret is shown once and must not lie in the session", access = "session", trail = { action = "app_password.create", object = "app_password" } }
 "POST /files/select" = { output = "SelectedIds; ?folderId&kind&people&modified", access = "session", trail = { none = "changes nothing" } }
 "GET /files/archive" = { output = "application/zip; ?ids=1,2,3 (at most 5000 files and folders with up to 100000 entries and 8 MiB of paths in them, 422 above; HEAD tells before the download; sent while it is made; a source that fails breaks the connection)", access = "session" }
@@ -346,35 +346,35 @@ instance = "InstanceInfo"
 "GET /ocs/v2.php/apps/groupfolders/folders" = { behaviour = "list team folders" }
 "GET /index.php/ocs/v1.php/apps/groupfolders/folders" = { behaviour = "list team folders" }
 "GET /index.php/ocs/v2.php/apps/groupfolders/folders" = { behaviour = "list team folders" }
-"POST /ocs/v1.php/apps/groupfolders/folders" = { behaviour = "create a team folder", trail = { none = "a gap" } }
-"POST /ocs/v2.php/apps/groupfolders/folders" = { behaviour = "create a team folder", trail = { none = "a gap" } }
-"POST /index.php/ocs/v1.php/apps/groupfolders/folders" = { behaviour = "create a team folder", trail = { none = "a gap" } }
-"POST /index.php/ocs/v2.php/apps/groupfolders/folders" = { behaviour = "create a team folder", trail = { none = "a gap" } }
+"POST /ocs/v1.php/apps/groupfolders/folders" = { behaviour = "create a team folder", trail = { action = "admin.team_folder.create", object = "team_folder" } }
+"POST /ocs/v2.php/apps/groupfolders/folders" = { behaviour = "create a team folder", trail = { action = "admin.team_folder.create", object = "team_folder" } }
+"POST /index.php/ocs/v1.php/apps/groupfolders/folders" = { behaviour = "create a team folder", trail = { action = "admin.team_folder.create", object = "team_folder" } }
+"POST /index.php/ocs/v2.php/apps/groupfolders/folders" = { behaviour = "create a team folder", trail = { action = "admin.team_folder.create", object = "team_folder" } }
 "GET /ocs/v1.php/apps/groupfolders/folders/{id}" = { behaviour = "one team folder" }
 "GET /ocs/v2.php/apps/groupfolders/folders/{id}" = { behaviour = "one team folder" }
 "GET /index.php/ocs/v1.php/apps/groupfolders/folders/{id}" = { behaviour = "one team folder" }
 "GET /index.php/ocs/v2.php/apps/groupfolders/folders/{id}" = { behaviour = "one team folder" }
-"DELETE /ocs/v1.php/apps/groupfolders/folders/{id}" = { behaviour = "delete a team folder", trail = { none = "a gap" } }
-"DELETE /ocs/v2.php/apps/groupfolders/folders/{id}" = { behaviour = "delete a team folder", trail = { none = "a gap" } }
-"DELETE /index.php/ocs/v1.php/apps/groupfolders/folders/{id}" = { behaviour = "delete a team folder", trail = { none = "a gap" } }
-"DELETE /index.php/ocs/v2.php/apps/groupfolders/folders/{id}" = { behaviour = "delete a team folder", trail = { none = "a gap" } }
-"POST /ocs/v1.php/apps/groupfolders/folders/{id}/mountpoint" = { behaviour = "rename a team folder", trail = { none = "a gap" } }
-"POST /ocs/v2.php/apps/groupfolders/folders/{id}/mountpoint" = { behaviour = "rename a team folder", trail = { none = "a gap" } }
-"POST /index.php/ocs/v1.php/apps/groupfolders/folders/{id}/mountpoint" = { behaviour = "rename a team folder", trail = { none = "a gap" } }
-"POST /index.php/ocs/v2.php/apps/groupfolders/folders/{id}/mountpoint" = { behaviour = "rename a team folder", trail = { none = "a gap" } }
-"POST /ocs/v1.php/apps/groupfolders/folders/{id}/quota" = { behaviour = "set the quota of a team folder", trail = { none = "a gap" } }
-"POST /ocs/v2.php/apps/groupfolders/folders/{id}/quota" = { behaviour = "set the quota of a team folder", trail = { none = "a gap" } }
-"POST /index.php/ocs/v1.php/apps/groupfolders/folders/{id}/quota" = { behaviour = "set the quota of a team folder", trail = { none = "a gap" } }
-"POST /index.php/ocs/v2.php/apps/groupfolders/folders/{id}/quota" = { behaviour = "set the quota of a team folder", trail = { none = "a gap" } }
-"POST /ocs/v1.php/apps/groupfolders/folders/{id}/groups" = { behaviour = "give a group access to a team folder", trail = { none = "a gap" } }
-"POST /ocs/v2.php/apps/groupfolders/folders/{id}/groups" = { behaviour = "give a group access to a team folder", trail = { none = "a gap" } }
-"POST /index.php/ocs/v1.php/apps/groupfolders/folders/{id}/groups" = { behaviour = "give a group access to a team folder", trail = { none = "a gap" } }
-"POST /index.php/ocs/v2.php/apps/groupfolders/folders/{id}/groups" = { behaviour = "give a group access to a team folder", trail = { none = "a gap" } }
-"POST /ocs/v1.php/apps/groupfolders/folders/{id}/groups/{group}" = { behaviour = "set the permissions of a group", trail = { none = "a gap" } }
-"POST /ocs/v2.php/apps/groupfolders/folders/{id}/groups/{group}" = { behaviour = "set the permissions of a group", trail = { none = "a gap" } }
-"POST /index.php/ocs/v1.php/apps/groupfolders/folders/{id}/groups/{group}" = { behaviour = "set the permissions of a group", trail = { none = "a gap" } }
-"POST /index.php/ocs/v2.php/apps/groupfolders/folders/{id}/groups/{group}" = { behaviour = "set the permissions of a group", trail = { none = "a gap" } }
-"DELETE /ocs/v1.php/apps/groupfolders/folders/{id}/groups/{group}" = { behaviour = "remove a group from a team folder", trail = { none = "a gap" } }
-"DELETE /ocs/v2.php/apps/groupfolders/folders/{id}/groups/{group}" = { behaviour = "remove a group from a team folder", trail = { none = "a gap" } }
-"DELETE /index.php/ocs/v1.php/apps/groupfolders/folders/{id}/groups/{group}" = { behaviour = "remove a group from a team folder", trail = { none = "a gap" } }
-"DELETE /index.php/ocs/v2.php/apps/groupfolders/folders/{id}/groups/{group}" = { behaviour = "remove a group from a team folder", trail = { none = "a gap" } }
+"DELETE /ocs/v1.php/apps/groupfolders/folders/{id}" = { behaviour = "delete a team folder", trail = { action = "admin.team_folder.delete", object = "team_folder" } }
+"DELETE /ocs/v2.php/apps/groupfolders/folders/{id}" = { behaviour = "delete a team folder", trail = { action = "admin.team_folder.delete", object = "team_folder" } }
+"DELETE /index.php/ocs/v1.php/apps/groupfolders/folders/{id}" = { behaviour = "delete a team folder", trail = { action = "admin.team_folder.delete", object = "team_folder" } }
+"DELETE /index.php/ocs/v2.php/apps/groupfolders/folders/{id}" = { behaviour = "delete a team folder", trail = { action = "admin.team_folder.delete", object = "team_folder" } }
+"POST /ocs/v1.php/apps/groupfolders/folders/{id}/mountpoint" = { behaviour = "rename a team folder", trail = { action = "admin.team_folder.update", object = "team_folder" } }
+"POST /ocs/v2.php/apps/groupfolders/folders/{id}/mountpoint" = { behaviour = "rename a team folder", trail = { action = "admin.team_folder.update", object = "team_folder" } }
+"POST /index.php/ocs/v1.php/apps/groupfolders/folders/{id}/mountpoint" = { behaviour = "rename a team folder", trail = { action = "admin.team_folder.update", object = "team_folder" } }
+"POST /index.php/ocs/v2.php/apps/groupfolders/folders/{id}/mountpoint" = { behaviour = "rename a team folder", trail = { action = "admin.team_folder.update", object = "team_folder" } }
+"POST /ocs/v1.php/apps/groupfolders/folders/{id}/quota" = { behaviour = "set the quota of a team folder", trail = { action = "admin.team_folder.update", object = "team_folder" } }
+"POST /ocs/v2.php/apps/groupfolders/folders/{id}/quota" = { behaviour = "set the quota of a team folder", trail = { action = "admin.team_folder.update", object = "team_folder" } }
+"POST /index.php/ocs/v1.php/apps/groupfolders/folders/{id}/quota" = { behaviour = "set the quota of a team folder", trail = { action = "admin.team_folder.update", object = "team_folder" } }
+"POST /index.php/ocs/v2.php/apps/groupfolders/folders/{id}/quota" = { behaviour = "set the quota of a team folder", trail = { action = "admin.team_folder.update", object = "team_folder" } }
+"POST /ocs/v1.php/apps/groupfolders/folders/{id}/groups" = { behaviour = "give a group access to a team folder", trail = { action = "admin.team_folder.access", object = "team_folder" } }
+"POST /ocs/v2.php/apps/groupfolders/folders/{id}/groups" = { behaviour = "give a group access to a team folder", trail = { action = "admin.team_folder.access", object = "team_folder" } }
+"POST /index.php/ocs/v1.php/apps/groupfolders/folders/{id}/groups" = { behaviour = "give a group access to a team folder", trail = { action = "admin.team_folder.access", object = "team_folder" } }
+"POST /index.php/ocs/v2.php/apps/groupfolders/folders/{id}/groups" = { behaviour = "give a group access to a team folder", trail = { action = "admin.team_folder.access", object = "team_folder" } }
+"POST /ocs/v1.php/apps/groupfolders/folders/{id}/groups/{group}" = { behaviour = "set the permissions of a group", trail = { action = "admin.team_folder.access", object = "team_folder" } }
+"POST /ocs/v2.php/apps/groupfolders/folders/{id}/groups/{group}" = { behaviour = "set the permissions of a group", trail = { action = "admin.team_folder.access", object = "team_folder" } }
+"POST /index.php/ocs/v1.php/apps/groupfolders/folders/{id}/groups/{group}" = { behaviour = "set the permissions of a group", trail = { action = "admin.team_folder.access", object = "team_folder" } }
+"POST /index.php/ocs/v2.php/apps/groupfolders/folders/{id}/groups/{group}" = { behaviour = "set the permissions of a group", trail = { action = "admin.team_folder.access", object = "team_folder" } }
+"DELETE /ocs/v1.php/apps/groupfolders/folders/{id}/groups/{group}" = { behaviour = "remove a group from a team folder", trail = { action = "admin.team_folder.access_remove", object = "team_folder" } }
+"DELETE /ocs/v2.php/apps/groupfolders/folders/{id}/groups/{group}" = { behaviour = "remove a group from a team folder", trail = { action = "admin.team_folder.access_remove", object = "team_folder" } }
+"DELETE /index.php/ocs/v1.php/apps/groupfolders/folders/{id}/groups/{group}" = { behaviour = "remove a group from a team folder", trail = { action = "admin.team_folder.access_remove", object = "team_folder" } }
+"DELETE /index.php/ocs/v2.php/apps/groupfolders/folders/{id}/groups/{group}" = { behaviour = "remove a group from a team folder", trail = { action = "admin.team_folder.access_remove", object = "team_folder" } }
