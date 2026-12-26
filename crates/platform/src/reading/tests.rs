@@ -5,6 +5,7 @@ use acloud_runtime::PlatformInterface;
 
 use super::READING;
 use crate::config::ConfigCall;
+use crate::directory::DirectoryCall;
 use crate::events::EventCall;
 use crate::jobs::JobCall;
 use crate::log::LogCall;
@@ -18,6 +19,7 @@ use crate::webhooks::WebhookCall;
 
 const ROUTED: &[(&str, &[(&str, bool)])] = &[
     ("secrets", SecretCall::FUNCTIONS),
+    ("directory", DirectoryCall::FUNCTIONS),
     ("config", ConfigCall::FUNCTIONS),
     ("webhooks", WebhookCall::FUNCTIONS),
     ("servers", ServerCall::FUNCTIONS),

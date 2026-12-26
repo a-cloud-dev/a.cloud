@@ -11,10 +11,6 @@ const READING: &[(&str, &[&str])] = &[
         ],
     ),
     ("blobs", &["get", "read"]),
-    (
-        "directory",
-        &["accounts", "by-address", "find", "lookup", "members"],
-    ),
     ("files", &["get", "children", "granted", "open"]),
     ("identity", &["caller", "current", "lookup"]),
     ("live", &["read"]),

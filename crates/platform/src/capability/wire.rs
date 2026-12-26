@@ -79,6 +79,14 @@ impl Wire for Option<(String, String)> {
     }
 }
 
+impl Wire for Option<String> {
+    fn read(value: &Val) -> Result<Self, Fault> {
+        optional_value(value)?
+            .map(|one| text(one).map(str::to_owned))
+            .transpose()
+    }
+}
+
 macro_rules! is_reading_word {
     () => {
         false

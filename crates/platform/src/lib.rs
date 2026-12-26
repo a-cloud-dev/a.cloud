@@ -70,7 +70,10 @@ pub const WIT: [(&str, &str); 21] = [
         "notifications",
         <notifications::Notifications as capability::Capability>::ABOUT.wit,
     ),
-    ("directory", include_str!("../wit/directory.wit")),
+    (
+        "directory",
+        <directory::Directory as capability::Capability>::ABOUT.wit,
+    ),
     (
         "search",
         <search::Search as capability::Capability>::ABOUT.wit,
@@ -141,6 +144,9 @@ impl Platform {
             Box::new(sql::Sql),
             Box::new(transactions::Transactions),
             Box::new(log::Log),
+            Box::new(directory::Directory {
+                directory: capabilities.directory.clone(),
+            }),
             Box::new(config::Config {
                 settings: capabilities.settings.clone(),
             }),
