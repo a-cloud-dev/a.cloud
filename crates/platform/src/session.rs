@@ -10,7 +10,7 @@ use crate::{
     blobs::OpenBlobs,
     capability::{Routed, Routes, Turn},
     convert::{malformed, optional, string, subject},
-    fault, files, live, outgoing, reading, unavailable,
+    fault, files, live, reading, unavailable,
 };
 
 const FILES_LOOKED_AT_AGAIN_AFTER: Duration = Duration::from_secs(3);
@@ -170,10 +170,6 @@ impl PlatformSession for Session {
             }
             name @ ("identity" | "peers") => {
                 shared(name, capabilities, invocation, (function, args)).await
-            }
-            "mail-submission" => {
-                let call = self.blobs.of_call();
-                outgoing::call(capabilities, invocation, call, function, args).await
             }
             "blobs" => {
                 let transaction = &mut ready.transaction;

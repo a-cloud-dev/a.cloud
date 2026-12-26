@@ -10,8 +10,8 @@ mod http;
 mod jobs;
 mod live;
 mod log;
+mod mail_submission;
 mod notifications;
-mod outgoing;
 mod outward;
 mod reading;
 mod search;
@@ -82,7 +82,7 @@ pub const WIT: [(&str, &str); 21] = [
     ("blobs", include_str!("../wit/blobs.wit")),
     (
         "mail-submission",
-        include_str!("../wit/mail-submission.wit"),
+        <mail_submission::Mail as capability::Capability>::ABOUT.wit,
     ),
     (
         "secrets",
@@ -144,6 +144,9 @@ impl Platform {
             Box::new(sql::Sql),
             Box::new(transactions::Transactions),
             Box::new(log::Log),
+            Box::new(mail_submission::Mail {
+                outgoing: capabilities.outgoing.clone(),
+            }),
             Box::new(directory::Directory {
                 directory: capabilities.directory.clone(),
             }),

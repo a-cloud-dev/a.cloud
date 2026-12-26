@@ -9,6 +9,7 @@ use crate::directory::DirectoryCall;
 use crate::events::EventCall;
 use crate::jobs::JobCall;
 use crate::log::LogCall;
+use crate::mail_submission::MailCall;
 use crate::notifications::NotificationCall;
 use crate::search::SearchCall;
 use crate::secrets::SecretCall;
@@ -19,6 +20,7 @@ use crate::webhooks::WebhookCall;
 
 const ROUTED: &[(&str, &[(&str, bool)])] = &[
     ("secrets", SecretCall::FUNCTIONS),
+    ("mail-submission", MailCall::FUNCTIONS),
     ("directory", DirectoryCall::FUNCTIONS),
     ("config", ConfigCall::FUNCTIONS),
     ("webhooks", WebhookCall::FUNCTIONS),
@@ -71,7 +73,6 @@ const CHANGING: &[(&str, &[&str])] = &[
             "tell",
         ],
     ),
-    ("mail-submission", &["cancel", "send"]),
 ];
 
 fn every_function() -> BTreeSet<(String, String)> {

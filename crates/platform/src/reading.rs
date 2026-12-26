@@ -14,7 +14,6 @@ const READING: &[(&str, &[&str])] = &[
     ("files", &["get", "children", "granted", "open"]),
     ("identity", &["caller", "current", "lookup"]),
     ("live", &["read"]),
-    ("mail-submission", &["identities", "submissions"]),
     ("peers", &["is-installed"]),
 ];
 
