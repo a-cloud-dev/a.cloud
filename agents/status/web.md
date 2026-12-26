@@ -1,6 +1,6 @@
 # web: state of the work
 
-Branch `platform2/web-next`, with `main` (344266da) and `platform2/round-95` (7e4923b1) in it. The final run on f6c02e80 is under way; numbers of runs below are of the states named.
+Branch `platform2/web-next`, with `main` (344266da) and `platform2/round-95` (7e4923b1) in it. The final run below is of 363e2ffd. `platform2/web-base` and `platform2/web-lean` stand on the same state.
 
 **Done.** A `web-lean`, B `web-next` (8: d23c9de2, 4a: cd2d9fe7, 4b: 6e45d408), C `web-admin-forms` (854d0603), joined in 97bccd62. A: only the chosen language loads, together with the page; the texts of the administration only there (d9033c67); a visit for a part reads only that part (8783418d, red on `/admin/users`); the list says its whole length (524c3958); scrolling draws only new lines (red seen).
 **The two orders.** eefedf8e is out, also its test: the one on `main` checks more. `clientVisit.ts` is out: with 9ae90a4c alone `files.spec.ts:209` passed 16 of 16 in Chromium and in Firefox at a load of 11. Its cases push and replace are in `pageComponents.dom.test.tsx`, both red without the mend. The case of "another page" tested the retry itself. On `main` the click was lost 13 times of 36.
@@ -11,3 +11,10 @@ Branch `platform2/web-next`, with `main` (344266da) and `platform2/round-95` (7e
 **Firefox:** first rows 772 → 423 | 750 → 404 ms; all loaded 3.5 → 1.1 s | not after 100 s (8,200) → 9.5 s; **slower:** frames while scrolling fast, median 17 → 24 | 17 → 19 ms, slowest 5 % 26 → 34 | 18 → 34 ms.
 **Finding:** the browser's own search finds only rows that are drawn (about 28), before it found all that were loaded. Screen readers hear the length of the folder from the start (`aria-rowcount` 1,201, before 201); this was read from the page, no screen reader ran. The tiles say "unknown" until all are loaded.
 **Lines** of `server/resources` without tests: 53,935 → 51,854.
+**Found by the final run:** the counting tests of `round-95` were red here: calls of an app and downloads read the list of apps, the instance and the preferences that only a page shows, and an open folder read the sharing rules twice. Mended in 363e2ffd; red seen for all of it.
+
+**Ran, green but for one in WebKit:** tsc, eslint, vitest 1,560 (web files as in f6c02e80); server and crates 1,783 passed, and 3 ignored ones by hand with a built package; fmt, clippy with `-D warnings`; `cargo xtask verify` 19 of 19; main suite 133 in Chromium and 133 in Firefox; plugin suite 142 in Chromium, 141 in Firefox with 1 skipped; plugin suite in WebKit once: 140, 1 skipped, **1 failed**: `surface.spec.ts:31`, key to drawing 53 ms, limit 50. Alone 5 of 5 passed; before, 4 of 5 both on `main` and here. Taken as the limit of this machine, so `platform2/web-base` moved.
+**No word changed:** the words drawn in both languages were compared before `round-95` was merged, not again after it.
+**Did not run:** 17 tests of the sign-in through Keycloak and all that needs containers (no Docker here); 21 other ignored tests: measurements, benchmarks (also `no_hop_is_a_fifth_slower_than_its_reference`), writers of test registries, tests that need a package of the SDK, two that need a checkout of a.cloud beside the SDK; Landlock was not proven on this kernel; `cargo deny`; the main suite in WebKit; a real screen reader; the tests of the SDK. The measurements were not repeated after 9ae90a4c.
+**Waits:** the network page, until `platform2/services` is on `main`.
+**Questions:** none.
