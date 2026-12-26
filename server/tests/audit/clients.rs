@@ -68,9 +68,15 @@ async fn a_client_that_changes_team_folders_is_recorded_as_the_admin_page_is(app
 async fn creating_and_revoking_the_access_of_an_agent_is_recorded(app: Application) {
     let alice = support::member(&app, "alice", false).await;
     let cloud = app.resolve::<Cloud>().await;
-    let root = cloud.files.root(alice.user.id).await.expect("root").node.id;
+    let root = cloud
+        .files()
+        .root(alice.user.id)
+        .await
+        .expect("root")
+        .node
+        .id;
     let folder = cloud
-        .files
+        .files()
         .create_dir(alice.user.id, root, "Reports")
         .await
         .expect("folder")
