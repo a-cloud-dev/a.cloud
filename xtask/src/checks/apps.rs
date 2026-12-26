@@ -18,7 +18,7 @@ struct Function {
     start: usize,
     is_offered: bool,
     takes: BTreeSet<String>,
-    uses: BTreeSet<String>,
+    calls: BTreeSet<String>,
     writes: bool,
 }
 
@@ -95,7 +95,7 @@ fn writers<'a>(functions: impl Iterator<Item = &'a Function> + Clone) -> BTreeSe
         let more: Vec<String> = functions
             .clone()
             .filter(|function| !found.contains(&function.name))
-            .filter(|function| !function.uses.is_disjoint(&found))
+            .filter(|function| !function.calls.is_disjoint(&found))
             .map(|function| function.name.clone())
             .collect();
         if more.is_empty() {
@@ -124,7 +124,7 @@ fn functions(repo: &Repo, tokens: &[Token]) -> Result<Vec<Function>> {
             start: token.start,
             is_offered: is_offered(tokens, index),
             takes: names(inputs),
-            uses,
+            calls: calls(body),
             writes: is_writing,
         });
     }
@@ -206,12 +206,26 @@ fn names(tokens: &[Token]) -> BTreeSet<String> {
 }
 
 fn called_in(text: &str) -> BTreeSet<String> {
-    lex::tokens(text)
-        .unwrap_or_default()
+    calls(&lex::tokens(text).unwrap_or_default())
+}
+
+fn calls(tokens: &[Token]) -> BTreeSet<String> {
+    tokens
         .windows(2)
-        .filter(|pair| pair[1].is_open('('))
-        .filter_map(|pair| pair[0].ident().map(str::to_owned))
+        .enumerate()
+        .filter(|(index, pair)| pair[1].is_open('(') && !is_of_a_type(&tokens[..*index]))
+        .filter_map(|(_, pair)| pair[0].ident().map(str::to_owned))
         .collect()
+}
+
+fn is_of_a_type(before: &[Token]) -> bool {
+    match before {
+        [.., dot] if dot.is_punct('.') => true,
+        [.., owner, first, second] if first.is_punct(':') && second.is_punct(':') => owner
+            .ident()
+            .is_some_and(|name| name.starts_with(char::is_uppercase)),
+        _ => false,
+    }
 }
 
 fn other_uses_of_files(tokens: &[Token]) -> Vec<usize> {
@@ -240,7 +254,10 @@ mod tests {
     fn problems(source: &str, cases: &str) -> Vec<String> {
         let files = [
             ("crates/apps/src/a.rs", source),
-            ("crates/apps/sql/a.sql", "DELETE FROM plugins WHERE id = $1"),
+            (
+                "crates/apps/sql/a.sql",
+                "WITH gone AS (DELETE FROM plugins WHERE id = $1 RETURNING id) SELECT 1",
+            ),
             (CASES, cases),
         ];
         found(run, &files)
@@ -285,6 +302,19 @@ mod tests {
             problems(source, ""),
             ["drop_app writes on a plain connection"]
         );
+    }
+
+    #[test]
+    fn a_reader_beside_a_writer_of_a_like_name_stays_a_reader() {
+        let source = "const GONE: &str = include_str!(\"../sql/a.sql\");
+            async fn connection(c: &mut PgConnection) { sqlx::query(GONE).execute(c).await }
+            async fn new(c: &mut PgConnection) { connection(c).await }
+            pub async fn list(c: &mut PgConnection) { Vec::new(); db.connection().await }
+            pub async fn find(c: &mut PgConnection) { list(c).await }";
+
+        assert!(problems(source, "").is_empty());
+        let writer = source.replace("list(c)", "new(c)");
+        assert_eq!(problems(&writer, ""), ["find writes on a plain connection"]);
     }
 
     #[test]
