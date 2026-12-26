@@ -11,6 +11,13 @@ use crate::support::{Chain, SCOPE, STORE, TestResult, World, chain, world};
 
 const ZONE: &str = "vpn";
 const PAST_THE_LEASE: Duration = Duration::from_secs(4);
+const POOL: u32 = 5;
+const MANY_RENEWALS: u32 = 44;
+const BETWEEN_LOOKS: Duration = Duration::from_millis(500);
+const PROMPTLY: Duration = Duration::from_secs(2);
+const WAITING: &str = "SELECT count(*) FROM pg_stat_activity
+    WHERE datname = current_database() AND wait_event_type = 'Lock'
+      AND query LIKE 'WITH current AS%'";
 
 pub struct Stage {
     pub world: World,
@@ -157,6 +164,44 @@ async fn an_expired_lease_asks_the_database(db: PgPool) -> TestResult {
     assert!(!stage.allowed(&rights).await?);
     assert_eq!(rights.database_checks(), 2);
     stalled.rollback().await?;
+    Ok(())
+}
+
+#[sqlx::test]
+async fn renewals_held_up_by_a_lock_keep_no_connections(db: PgPool) -> TestResult {
+    let stage = staged(db.clone()).await?;
+    let own = PgPoolOptions::new()
+        .max_connections(POOL)
+        .acquire_timeout(PROMPTLY)
+        .connect_with((*db.connect_options()).clone())
+        .await?;
+    let dir = tempfile::tempdir()?;
+    let cloud = Cloud::with_pool(own.clone(), dir.path())?;
+    let rights = cloud.plugins.rights();
+    leased(&rights).await?;
+    let mut stalled = db.begin().await?;
+    sqlx::query("LOCK TABLE plugin_rights_nodes IN ACCESS EXCLUSIVE MODE")
+        .execute(&mut *stalled)
+        .await?;
+
+    let (mut most_waiting, mut most_in_use) = (0, 0);
+    for _ in 0..MANY_RENEWALS {
+        tokio::time::sleep(BETWEEN_LOOKS).await;
+        let waiting: i64 = sqlx::query_scalar(WAITING).fetch_one(&db).await?;
+        most_waiting = most_waiting.max(waiting);
+        most_in_use = most_in_use.max(own.size() as usize - own.num_idle());
+    }
+
+    assert!(most_waiting <= 1, "{most_waiting} renewals wait at once");
+    assert!(
+        most_in_use <= 1,
+        "{most_in_use} connections are in use at once"
+    );
+    assert_eq!(rights.leased_revision(), None);
+    let answered = tokio::time::timeout(PROMPTLY, stage.allowed(&rights)).await??;
+    assert!(answered);
+    stalled.rollback().await?;
+    leased(&rights).await?;
     Ok(())
 }
 

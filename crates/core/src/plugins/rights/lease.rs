@@ -6,7 +6,7 @@ use tokio::sync::oneshot;
 
 use crate::error::Result;
 use crate::events::NodeListener;
-use crate::transactions::begin;
+use crate::transactions::{begin_brief, begin_brief_snapshot};
 
 use super::proof::{Proof, Proven, WITHDRAWN_WITHIN};
 use super::snapshot::{Accounts, Snapshot};
@@ -109,7 +109,7 @@ impl Keeper {
         let current = self.announce(installed.unwrap_or(0)).await?;
         let snapshot = match held {
             Some(held) if held.snapshot.revision == current => held.snapshot.clone(),
-            _ => Arc::new(Snapshot::load(&self.db, Accounts::All).await?),
+            _ => Arc::new(self.load().await?),
         };
         let revision = snapshot.revision;
         let next = Some(Arc::new(Held {
@@ -124,7 +124,7 @@ impl Keeper {
     }
 
     async fn confirm(&self, revision: i64, next: Option<Arc<Held>>) -> Result<()> {
-        let mut tx = begin(&self.db).await?;
+        let mut tx = begin_brief(&self.db).await?;
         let confirmed = sqlx::query("UPDATE plugin_rights_nodes SET revision = $2 WHERE node = $1")
             .bind(&self.node)
             .bind(revision)
@@ -139,11 +139,21 @@ impl Keeper {
     }
 
     async fn announce(&self, installed: i64) -> Result<i64> {
-        Ok(sqlx::query_scalar(ANNOUNCE)
+        let mut tx = begin_brief(&self.db).await?;
+        let current = sqlx::query_scalar(ANNOUNCE)
             .bind(&self.node)
             .bind(installed)
-            .fetch_one(&self.db)
-            .await?)
+            .fetch_one(&mut *tx)
+            .await?;
+        tx.commit().await?;
+        Ok(current)
+    }
+
+    async fn load(&self) -> Result<Snapshot> {
+        let mut tx = begin_brief_snapshot(&self.db).await?;
+        let snapshot = Snapshot::read(&mut tx, Accounts::All).await?;
+        tx.commit().await?;
+        Ok(snapshot)
     }
 
     async fn leave(&self) -> Result<()> {
