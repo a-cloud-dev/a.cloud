@@ -1,4 +1,7 @@
-use quick_xml::events::Event;
+use std::collections::HashSet;
+use std::sync::Arc;
+
+use quick_xml::events::{BytesStart, Event};
 use quick_xml::name::ResolveResult;
 use quick_xml::reader::NsReader;
 
@@ -6,6 +9,9 @@ use crate::error::DavError;
 use crate::xml::write::escape_into;
 
 const MAX_DEPTH: usize = 48;
+const MAX_ELEMENTS: usize = 10_000;
+const MAX_NAMESPACE_BYTES: usize = 1024;
+const MAX_NAME_BYTES: usize = 255;
 
 #[derive(Debug)]
 pub(crate) enum Piece {
@@ -15,7 +21,7 @@ pub(crate) enum Piece {
 
 #[derive(Debug, Default)]
 pub(crate) struct Element {
-    pub ns: String,
+    pub ns: Arc<str>,
     pub name: String,
     pub text: String,
     pub children: Vec<Element>,
@@ -24,7 +30,7 @@ pub(crate) struct Element {
 
 impl Element {
     pub(crate) fn is(&self, ns: &str, name: &str) -> bool {
-        self.ns == ns && self.name == name
+        *self.ns == *ns && self.name == name
     }
 
     pub(crate) fn find_all<'a>(&'a self, ns: &str, name: &str, out: &mut Vec<&'a Element>) {
@@ -36,16 +42,19 @@ impl Element {
         }
     }
 
-    pub(crate) fn write_inner(&self, out: &mut String) {
+    pub(crate) fn write_inner(&self, out: &mut String, enough: usize) {
         for piece in &self.pieces {
+            if out.len() > enough {
+                return;
+            }
             match piece {
                 Piece::Text(text) => escape_into(out, text),
-                Piece::Child(index) => self.children[*index].write_outer(out),
+                Piece::Child(index) => self.children[*index].write_outer(out, enough),
             }
         }
     }
 
-    fn write_outer(&self, out: &mut String) {
+    fn write_outer(&self, out: &mut String, enough: usize) {
         out.push('<');
         out.push_str(&self.name);
         out.push_str(" xmlns=\"");
@@ -55,7 +64,7 @@ impl Element {
             return;
         }
         out.push_str("\">");
-        self.write_inner(out);
+        self.write_inner(out, enough);
         out.push_str("</");
         out.push_str(&self.name);
         out.push('>');
@@ -68,22 +77,6 @@ impl Element {
 
 fn malformed() -> DavError {
     DavError::bad_request("The request body is not well-formed XML")
-}
-
-fn open_element(
-    resolved: &ResolveResult<'_>,
-    start: &quick_xml::events::BytesStart<'_>,
-) -> Result<Element, DavError> {
-    let ns = match resolved {
-        ResolveResult::Bound(namespace) => namespace.0.to_owned(),
-        ResolveResult::Unbound => String::new(),
-        ResolveResult::Unknown(_) => return Err(malformed()),
-    };
-    Ok(Element {
-        ns,
-        name: start.local_name().as_ref().to_owned(),
-        ..Element::default()
-    })
 }
 
 fn reference_char(name: &str) -> Option<char> {
@@ -104,12 +97,54 @@ fn reference_char(name: &str) -> Option<char> {
     }
 }
 
+#[derive(Default)]
 struct Builder {
     stack: Vec<Element>,
     root: Option<Element>,
+    namespaces: HashSet<Arc<str>>,
+    elements: usize,
 }
 
 impl Builder {
+    fn open_element(
+        &mut self,
+        resolved: &ResolveResult<'_>,
+        start: &BytesStart<'_>,
+    ) -> Result<Element, DavError> {
+        self.elements += 1;
+        if self.elements > MAX_ELEMENTS {
+            return Err(DavError::bad_request(
+                "The XML document has too many elements",
+            ));
+        }
+        let ns = match resolved {
+            ResolveResult::Bound(namespace) => self.shared(namespace.0)?,
+            ResolveResult::Unbound => self.shared("")?,
+            ResolveResult::Unknown(_) => return Err(malformed()),
+        };
+        let name = start.local_name().into_inner();
+        if name.len() > MAX_NAME_BYTES {
+            return Err(DavError::bad_request("An XML name is too long"));
+        }
+        Ok(Element {
+            ns,
+            name: name.to_owned(),
+            ..Element::default()
+        })
+    }
+
+    fn shared(&mut self, namespace: &str) -> Result<Arc<str>, DavError> {
+        if namespace.len() > MAX_NAMESPACE_BYTES {
+            return Err(DavError::bad_request("An XML namespace is too long"));
+        }
+        if let Some(known) = self.namespaces.get(namespace) {
+            return Ok(Arc::clone(known));
+        }
+        let new: Arc<str> = Arc::from(namespace);
+        self.namespaces.insert(Arc::clone(&new));
+        Ok(new)
+    }
+
     fn finish_element(&mut self, element: Element) {
         match self.stack.last_mut() {
             Some(parent) => {
@@ -133,15 +168,12 @@ impl Builder {
 
 pub(crate) fn parse(body: &str) -> Result<Option<Element>, DavError> {
     let mut reader = NsReader::from_str(body);
-    let mut builder = Builder {
-        stack: Vec::new(),
-        root: None,
-    };
+    let mut builder = Builder::default();
     loop {
         let (resolved, event) = reader.read_resolved_event().map_err(|_| malformed())?;
         match event {
             Event::Start(start) => {
-                let element = open_element(&resolved, &start)?;
+                let element = builder.open_element(&resolved, &start)?;
                 if builder.stack.len() >= MAX_DEPTH {
                     return Err(DavError::bad_request(
                         "The XML document is nested too deeply",
@@ -150,7 +182,7 @@ pub(crate) fn parse(body: &str) -> Result<Option<Element>, DavError> {
                 builder.stack.push(element);
             }
             Event::Empty(start) => {
-                let element = open_element(&resolved, &start)?;
+                let element = builder.open_element(&resolved, &start)?;
                 builder.finish_element(element);
             }
             Event::End(_) => {
@@ -205,7 +237,7 @@ mod tests {
             r#"<a:p xmlns:a="DAV:" xmlns:b="urn:b">one <b:x y="1">t&amp;u</b:x> two<b:e/></a:p>"#;
         let root = parse(xml).unwrap().unwrap();
         let mut out = String::new();
-        root.write_inner(&mut out);
+        root.write_inner(&mut out, usize::MAX);
         assert_eq!(
             out,
             r#"one <x xmlns="urn:b">t&amp;u</x> two<e xmlns="urn:b"/>"#
@@ -213,7 +245,7 @@ mod tests {
         let again = parse(&format!(r#"<p xmlns="DAV:">{out}</p>"#))
             .unwrap()
             .unwrap();
-        assert_eq!(again.children[0].ns, "urn:b");
+        assert_eq!(&*again.children[0].ns, "urn:b");
     }
 
     #[test]
@@ -232,6 +264,34 @@ mod tests {
         assert!(parse("<a><b></a>").is_err());
         assert!(parse("<a>").is_err());
         assert!(parse("<q:a/>").is_err());
+    }
+
+    #[test]
+    fn elements_share_their_namespace() {
+        let xml = format!(r#"<a xmlns="urn:{}"><b/><c/></a>"#, "n".repeat(1000));
+        let root = parse(&xml).unwrap().unwrap();
+        assert!(Arc::ptr_eq(&root.ns, &root.children[0].ns));
+        assert!(Arc::ptr_eq(&root.ns, &root.children[1].ns));
+    }
+
+    #[test]
+    fn caps_namespaces_names_and_elements() {
+        let named = |bytes: usize| format!(r#"<a xmlns="{}"/>"#, "n".repeat(bytes));
+        assert!(parse(&named(1024)).is_ok());
+        assert!(parse(&named(1025)).is_err());
+        assert!(parse(&format!("<{}/>", "n".repeat(255))).is_ok());
+        assert!(parse(&format!("<{}/>", "n".repeat(256))).is_err());
+        let with = |elements: usize| format!("<a>{}</a>", "<b/>".repeat(elements - 1));
+        assert!(parse(&with(10_000)).is_ok());
+        assert!(parse(&with(10_001)).is_err());
+    }
+
+    #[test]
+    fn writing_stops_once_there_is_enough() {
+        let xml = format!("<a>{}</a>", "<b/>".repeat(1000));
+        let mut out = String::new();
+        parse(&xml).unwrap().unwrap().write_inner(&mut out, 100);
+        assert!((101..200).contains(&out.len()), "{}", out.len());
     }
 
     #[test]

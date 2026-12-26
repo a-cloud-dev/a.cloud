@@ -120,7 +120,7 @@ async fn home(call: &Call, depth: Depth, plan: &Plan, ctx: Ctx<'_>) -> Result<Re
         multistatus.push(&collection(&restore, RESTORE));
         multistatus.push(&collection(&trash, TRASH));
     }
-    Ok(multistatus.finish())
+    multistatus.finish()
 }
 
 pub(crate) async fn propfind(call: &Call, depth: Depth, plan: &Plan) -> Result<Response, DavError> {
@@ -132,7 +132,7 @@ pub(crate) async fn propfind(call: &Call, depth: Depth, plan: &Plan) -> Result<R
             let own = call.route.href();
             let mut multistatus = plan.multistatus(ctx, 1);
             multistatus.push(&collection(&own, RESTORE));
-            Ok(multistatus.finish())
+            multistatus.finish()
         }
         [only] if only == TRASH => {
             let own = call.route.href();
@@ -144,7 +144,7 @@ pub(crate) async fn propfind(call: &Call, depth: Depth, plan: &Plan) -> Result<R
             let mut multistatus = plan.multistatus(ctx, items.len() + 1);
             multistatus.push(&collection(&own, TRASH));
             push_entries(call, plan, &mut multistatus, &items, &own, true).await?;
-            Ok(multistatus.finish())
+            multistatus.finish()
         }
         [first, rest @ ..] if first == TRASH => item(call, depth, plan, ctx, rest).await,
         _ => Err(DavError::not_found()),
@@ -188,7 +188,7 @@ async fn item(
     });
     let own_href = call.route.href();
     push_entries(call, plan, &mut multistatus, &children, &own_href, false).await?;
-    Ok(multistatus.finish())
+    multistatus.finish()
 }
 
 pub(crate) async fn restore(call: Call) -> Result<Response, DavError> {

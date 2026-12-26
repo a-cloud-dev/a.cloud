@@ -138,6 +138,25 @@ async fn the_sharing_policy_fills_in_the_terms_of_new_links(app: Application) {
         .await;
     created.assert_created();
     assert!(created.json()["expiresAt"].as_i64().is_some());
+
+    let share = format!("/shares/{}", created.json()["id"]);
+    let change = |password: &str| json!({"role": "viewer", "expiresAt": null, "password": {"kind": password}});
+    rejected(
+        &app.put(&share)
+            .acting_as(&alice)
+            .json(change("clear"))
+            .header("accept", "application/json")
+            .await,
+        "password",
+    );
+    let kept = app
+        .put(&share)
+        .acting_as(&alice)
+        .json(change("keep"))
+        .header("accept", "application/json")
+        .await;
+    kept.assert_ok();
+    assert!(kept.json()["expiresAt"].as_i64().is_some());
 }
 
 #[laravel::test(app = support::app)]

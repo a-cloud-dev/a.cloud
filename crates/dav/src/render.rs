@@ -3,6 +3,7 @@ use axum::body::Body;
 use axum::http::{HeaderName, HeaderValue, StatusCode, header};
 use axum::response::Response;
 
+use crate::error::DavError;
 use crate::locks::LockView;
 use crate::props::{Column, Known};
 
@@ -11,6 +12,8 @@ const FOUND_END: &str = "</d:prop><d:status>HTTP/1.1 200 OK</d:status></d:propst
 const MISSING_END: &str = "</d:prop><d:status>HTTP/1.1 404 Not Found</d:status></d:propstat>";
 const ROW_OVERHEAD: usize = 160;
 const PROP_ESTIMATE: usize = 72;
+const MAX_FIRST_RESERVE: usize = 16 * 1024 * 1024;
+const MAX_ANSWER: usize = 128 * 1024 * 1024;
 const PREFERENCE_APPLIED: HeaderName = HeaderName::from_static("preference-applied");
 
 pub(crate) struct Ctx<'a> {
@@ -47,6 +50,7 @@ pub(crate) trait Resource {
 
 pub(crate) struct Multistatus<'a> {
     out: String,
+    limit: usize,
     columns: &'a [Column],
     ctx: Ctx<'a>,
     names_only: bool,
@@ -64,12 +68,13 @@ impl<'a> Multistatus<'a> {
         minimal: bool,
         names_only: bool,
     ) -> Self {
-        let mut out = String::with_capacity(
-            PREAMBLE.len() + 32 + expected_rows * (ROW_OVERHEAD + columns.len() * PROP_ESTIMATE),
-        );
+        let expected =
+            PREAMBLE.len() + 32 + expected_rows * (ROW_OVERHEAD + columns.len() * PROP_ESTIMATE);
+        let mut out = String::with_capacity(expected.min(MAX_FIRST_RESERVE));
         out.push_str(PREAMBLE);
         Self {
             out,
+            limit: MAX_ANSWER,
             columns,
             ctx,
             names_only,
@@ -91,6 +96,9 @@ impl<'a> Multistatus<'a> {
     }
 
     pub(crate) fn push<R: Resource>(&mut self, resource: &R) {
+        if self.out.len() > self.limit {
+            return;
+        }
         self.out.push_str("<d:response><d:href>");
         resource.write_href(&mut self.out);
         self.out.push_str("</d:href>");
@@ -141,7 +149,10 @@ impl<'a> Multistatus<'a> {
         self.out.push_str(MISSING_END);
     }
 
-    pub(crate) fn finish(mut self) -> Response {
+    pub(crate) fn finish(mut self) -> Result<Response, DavError> {
+        if self.out.len() > self.limit {
+            return Err(DavError::answer_too_large());
+        }
         self.out.push_str("</d:multistatus>");
         let mut response = Response::new(Body::from(self.out));
         *response.status_mut() = StatusCode::MULTI_STATUS;
@@ -156,7 +167,7 @@ impl<'a> Multistatus<'a> {
                 HeaderValue::from_static("return=minimal"),
             );
         }
-        response
+        Ok(response)
     }
 }
 
@@ -201,7 +212,7 @@ mod tests {
         let ctx = Ctx::new("oc", None);
         let mut multistatus = Multistatus::new(&cols, ctx, 1, minimal, names_only);
         multistatus.push(&Fake);
-        let response = multistatus.finish();
+        let response = multistatus.finish().unwrap();
         let bytes = futures_util::FutureExt::now_or_never(axum::body::to_bytes(
             response.into_body(),
             1 << 20,
@@ -209,6 +220,21 @@ mod tests {
         .unwrap()
         .unwrap();
         String::from_utf8(bytes.to_vec()).unwrap()
+    }
+
+    #[test]
+    fn an_answer_above_its_limit_stops_growing_and_is_refused() {
+        let cols = columns(&[Prop::from_name("urn:custom", "thing")]);
+        let mut multistatus = Multistatus::new(&cols, Ctx::new("oc", None), 1, false, false);
+        multistatus.limit = 2000;
+        for _ in 0..1000 {
+            multistatus.push(&Fake);
+        }
+        assert!(multistatus.out.len() < 2500);
+        assert_eq!(
+            multistatus.finish().unwrap_err().status(),
+            StatusCode::INSUFFICIENT_STORAGE
+        );
     }
 
     #[test]

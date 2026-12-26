@@ -35,6 +35,7 @@ async fn external_sharing_off_and_guests_may_not_share_outside(db: PgPool) {
     let ann_dir = dir(&w, ann, ann_root, "d").await.node.id;
     let guest_dir = dir(&w, guest, guest_root, "d").await.node.id;
     link(&w, ann, ann_dir).await.expect("allowed by default");
+    link(&w, guest, guest_dir).await.expect("no rule yet");
     let mut fields = crate::deny("Guests may not share outside", &["files.share.link"]);
     fields.principal = Some(Principal::Group(guests.id));
     let guest_rule = crate::rule(&w.cloud, root, &fields).await;
@@ -42,6 +43,17 @@ async fn external_sharing_off_and_guests_may_not_share_outside(db: PgPool) {
         link(&w, guest, guest_dir).await,
         Err(Error::Forbidden)
     ));
+    let given = w.cloud.shares.of_node(guest, guest_dir).await;
+    let given = given.expect("shares").remove(0);
+    let update = |user, share| {
+        let editor = terms(Permissions::EDITOR);
+        w.cloud.shares.update(user, share, editor)
+    };
+    assert!(matches!(
+        update(guest, given.id).await,
+        Err(Error::Forbidden)
+    ));
+    assert!(matches!(update(ann, given.id).await, Err(Error::NotFound)));
     link(&w, ann, ann_dir).await.expect("others are unaffected");
     w.cloud
         .iam

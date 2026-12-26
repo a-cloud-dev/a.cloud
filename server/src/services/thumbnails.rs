@@ -71,9 +71,11 @@ impl Thumbnails {
         if let Some(bytes) = read_if_present(&cached).await? {
             return Ok(bytes);
         }
-        let _share = match blobs.backend() {
-            Backend::S3 => Some(turn(&self.visitors, visitor, PER_VISITOR).await?),
-            Backend::Local => None,
+        let is_shared = blobs.backend() == Backend::S3 || matches!(visitor, Visitor::Address(_));
+        let _share = if is_shared {
+            Some(turn(&self.visitors, visitor, PER_VISITOR).await?)
+        } else {
+            None
         };
         let _alone = turn(&self.renders, format!("{blob_hash}_{size}"), 1).await?;
         self.render_once((blobs, blob_hash), &cached, size, Kind::of_mime(mime))
@@ -98,20 +100,29 @@ impl Thumbnails {
             return Ok(bytes);
         }
         let source = blobs.local(blob_hash).await?;
-        let _permit = Arc::clone(&self.permits)
+        let permit = Arc::clone(&self.permits)
             .acquire_owned()
             .await
             .map_err(|_| ThumbnailError::WorkerStopped)?;
         let bytes = match kind {
             Some(kind) => render_in_child(kind, &source, size).await?,
-            None => tokio::task::spawn_blocking(move || render(&source, size))
-                .await
-                .map_err(|_| ThumbnailError::WorkerStopped)??,
+            None => holding(permit, move || render(&source, size)).await??,
         };
         store(cached, &bytes).await?;
 
         Ok(bytes)
     }
+}
+
+async fn holding<T: Send + 'static>(
+    permit: OwnedSemaphorePermit,
+    work: impl FnOnce() -> T + Send + 'static,
+) -> Result<T, ThumbnailError> {
+    let worker = tokio::task::spawn_blocking(move || {
+        let _permit = permit;
+        work()
+    });
+    worker.await.map_err(|_| ThumbnailError::WorkerStopped)
 }
 
 async fn turn<K: Eq + Hash>(
@@ -191,4 +202,29 @@ fn open(source: &Path) -> Result<ImageReader<std::io::BufReader<std::fs::File>>,
     ImageReader::open(source)?
         .with_guessed_format()
         .map_err(ThumbnailError::Storage)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[tokio::test]
+    async fn a_picture_keeps_its_place_when_the_visitor_leaves() {
+        let permits = Arc::new(Semaphore::new(1));
+        let permit = Arc::clone(&permits).acquire_owned().await.expect("place");
+        let (begun, has_begun) = tokio::sync::oneshot::channel();
+        let (finish, is_finished) = std::sync::mpsc::channel::<()>();
+        let visit = tokio::spawn(holding(permit, move || {
+            let _ = begun.send(());
+            let _ = is_finished.recv();
+        }));
+        has_begun.await.expect("begun");
+
+        visit.abort();
+        assert!(visit.await.is_err());
+        assert_eq!(permits.available_permits(), 0);
+
+        drop(finish);
+        let _free = permits.acquire().await.expect("free again");
+    }
 }

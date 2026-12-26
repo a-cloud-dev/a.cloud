@@ -1,6 +1,7 @@
 use std::collections::HashSet;
 
 use acloud_files::locks::Spot;
+use acloud_files::properties::MAX_BYTES_PER_PERSON;
 use sqlx::PgConnection;
 
 use super::limits::{
@@ -225,6 +226,7 @@ impl Files {
             .bind(mime_for(&target.name))
             .bind(unix_now())
             .bind(user_id)
+            .bind(MAX_BYTES_PER_PERSON)
             .fetch_one(&mut *locked.tx)
             .await?;
         bump(&mut locked.tx, target.parent_id, size).await?;

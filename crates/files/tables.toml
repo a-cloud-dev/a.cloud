@@ -4,3 +4,4 @@
 blobs = ["dead_blobs"]
 locks = ["node_locks"]
 properties = ["node_properties"]
+uploads = ["upload_reservations"]

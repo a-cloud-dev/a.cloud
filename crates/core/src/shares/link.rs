@@ -2,9 +2,9 @@ use std::sync::LazyLock;
 
 use super::rows::{self, ShareRow};
 use super::{Share, Shares};
-use crate::files::Entry;
 use crate::files::rows::EntryRow;
 use crate::files::sql::assemble;
+use crate::files::{Crumb, Entry};
 use crate::passwords::verify_hash;
 use crate::secret::unix_now;
 use crate::{Error, Result};
@@ -18,7 +18,34 @@ static CHILDREN: LazyLock<String> =
 static NODE: LazyLock<String> =
     LazyLock::new(|| assemble(include_str!("../../sql/shares/link_node.sql")));
 
+static FOUND: LazyLock<String> =
+    LazyLock::new(|| assemble(include_str!("../../sql/shares/link_find.sql")));
+
 const PASSWORD: &str = include_str!("../../sql/shares/link_password.sql");
+
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct FoundInLink {
+    pub entry: Entry,
+    pub crumbs: Vec<Crumb>,
+}
+
+#[derive(sqlx::FromRow)]
+struct FoundRow {
+    #[sqlx(flatten)]
+    row: EntryRow,
+    trail_ids: Vec<i64>,
+    trail_names: Vec<String>,
+}
+
+impl FoundRow {
+    fn into_found(self) -> FoundInLink {
+        let trail = self.trail_ids.into_iter().zip(self.trail_names);
+        FoundInLink {
+            entry: self.row.into_entry(),
+            crumbs: trail.map(|(id, name)| Crumb { id, name }).collect(),
+        }
+    }
+}
 
 impl Shares {
     async fn require_link_allowed(&self, token: &str) -> Result<()> {
@@ -96,6 +123,17 @@ impl Shares {
             .fetch_one(&self.db)
             .await?;
         Ok(row.into_entry())
+    }
+
+    pub async fn link_find(&self, token: &str, node_id: i64) -> Result<FoundInLink> {
+        self.require_link_allowed(token).await?;
+        let row: FoundRow = sqlx::query_as(FOUND.as_str())
+            .bind(token)
+            .bind(unix_now())
+            .bind(node_id)
+            .fetch_one(&self.db)
+            .await?;
+        Ok(row.into_found())
     }
 
     pub async fn link_children(&self, token: &str, node_id: i64) -> Result<Vec<Entry>> {
