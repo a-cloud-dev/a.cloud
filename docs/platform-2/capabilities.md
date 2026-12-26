@@ -51,7 +51,7 @@ Three other constructions were set aside. A custom setting that the host sets fo
 
 **Some ids belong to a.cloud.** A plugin cannot call itself `platform`, `acloud`, `core`, `system`, `files`, `people`, `ai`, `admin`, `account` or `home`.
 
-**Removing a plugin keeps its data.** Deleting data is a separate, confirmed action. A removed app sends nothing and its queued search work waits; installed again, mail that fell due meanwhile is not sent afterwards. Backup and restore include plugin schemas and roles. Two limits hold in 0.7: a single call that outlives removing an app, deleting its data and installing the same id from another publisher can still write rows that publisher reads, because a write carries the app's id and not its publisher or generation, and if a server stops between removing an app and deleting its data, the app stays listed with "Delete data" until an administrator chooses it again.
+**Removing a plugin keeps its data.** Deleting data is a separate, confirmed action. A switched-off app sends nothing, its mail waits and goes when it is on again. A removed app sends nothing and its queued search work waits; installed again, mail that fell due meanwhile is not sent afterwards. Backup and restore include plugin schemas and roles. Two limits hold in 0.7: a single call that outlives removing an app, deleting its data and installing the same id from another publisher can still write rows that publisher reads, because a write carries the app's id and not its publisher or generation, and if a server stops between removing an app and deleting its data, the app stays listed with "Delete data" until an administrator chooses it again.
 
 ## State
 

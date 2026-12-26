@@ -162,3 +162,25 @@ async fn mail_of_a_removed_app_is_not_sent_and_what_fell_due_meanwhile_never_is(
     assert!(while_removed.is_none());
     assert!(installed_again.is_none());
 }
+
+#[tokio::test(flavor = "multi_thread")]
+async fn mail_of_an_app_that_is_switched_off_waits_until_it_is_on_again() {
+    let env = sending_env().await;
+    env.notes(&[&["send-now", ADA, "x@example.net", "Hi", "due"]])
+        .await;
+    let plugins = &env.cloud.plugins;
+
+    plugins
+        .set_component_desired_enabled(NOTES, false, None)
+        .await
+        .unwrap();
+    let while_off = env.cloud.outgoing.claim().await.unwrap();
+    plugins
+        .set_component_desired_enabled(NOTES, true, None)
+        .await
+        .unwrap();
+    let on_again = env.cloud.outgoing.claim().await.unwrap();
+
+    assert!(while_off.is_none());
+    assert!(on_again.is_some());
+}
