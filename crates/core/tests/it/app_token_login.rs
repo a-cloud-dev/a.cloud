@@ -25,6 +25,24 @@ async fn the_account_password_never_logs_in_where_only_app_tokens_count(db: PgPo
 }
 
 #[sqlx::test]
+async fn wrong_agent_keys_do_not_throttle_passwords_of_the_same_address(db: PgPool) {
+    let w = world(db);
+    user(&w, "ann").await;
+    let tokens = &w.cloud.tokens;
+    let mut last = Ok(());
+    for _ in 0..100 {
+        last = tokens.count_agent_failure("10.0.0.1").await;
+    }
+    assert!(matches!(last, Err(Error::Throttled)));
+
+    let signed_in = tokens
+        .authenticate("ann", "correct horse battery", "10.0.0.1")
+        .await;
+
+    assert!(signed_in.is_ok());
+}
+
+#[sqlx::test]
 async fn using_a_token_records_only_the_address_and_only_its_owner_lists_it(db: PgPool) {
     let w = world(db);
     let ann = user(&w, "ann").await;
