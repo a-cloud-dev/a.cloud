@@ -2,7 +2,9 @@ mod wire;
 
 use std::sync::Arc;
 
-use acloud_core::capabilities::{Capabilities, CapabilityResult, Invocation, PlatformTransaction};
+use acloud_core::capabilities::{
+    CallBlobs, Capabilities, CapabilityResult, Invocation, PlatformTransaction,
+};
 use acloud_runtime::{Fault, FaultKind, Val};
 use async_trait::async_trait;
 
@@ -31,6 +33,8 @@ pub(crate) struct Turn<'a> {
     pub(crate) host: &'a Capabilities,
     pub(crate) call: &'a Invocation,
     pub(crate) transaction: &'a mut PlatformTransaction,
+    pub(crate) blobs: &'a mut CallBlobs,
+    pub(crate) requests: &'a mut u32,
 }
 
 #[async_trait]

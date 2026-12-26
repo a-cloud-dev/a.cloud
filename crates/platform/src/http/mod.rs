@@ -11,11 +11,12 @@ use std::time::{Duration, Instant};
 
 use acloud_core::capabilities::{CallBlobs, Capabilities, CapabilityError, Invocation};
 use acloud_runtime::{Fault, Val};
+use async_trait::async_trait;
 
 pub use outbound::{Lookup, Outbound};
 
+use crate::capability::{About, Answer, Call, Capability, Turn};
 use crate::convert::malformed;
-use crate::fault;
 
 const MAX_CALLS_PER_INVOCATION: u32 = 32;
 const WINDOW: Duration = Duration::from_secs(60);
@@ -68,17 +69,40 @@ pub(crate) struct Exchange<'a> {
     pub(crate) used: &'a mut u32,
 }
 
-impl Gateway {
-    pub(crate) async fn call(
-        &self,
-        exchange: Exchange<'_>,
-        function: &str,
-        args: &[Val],
-    ) -> Result<Option<Val>, Fault> {
+pub(crate) struct Send(request::Request);
+
+impl Call for Send {
+    fn read(function: &str, args: &[Val]) -> Result<Self, Fault> {
         let ("send", [wanted]) = (function, args) else {
             return Err(malformed());
         };
-        let request = request::Request::parse(wanted)?;
-        self.send(exchange, request).await.map(Some).map_err(fault)
+        request::Request::parse(wanted).map(Self)
+    }
+
+    fn is_reading(&self) -> bool {
+        self.0.method == reqwest::Method::GET
+    }
+
+    fn fits_a_transaction(&self) -> bool {
+        false
+    }
+}
+
+#[async_trait]
+impl Capability for Gateway {
+    const ABOUT: About = About {
+        name: "http-client",
+        wit: include_str!("../../wit/http-client.wit"),
+    };
+    type Call = Send;
+
+    async fn call(&self, turn: &mut Turn<'_>, Send(request): Send) -> Answer {
+        let exchange = Exchange {
+            capabilities: turn.host,
+            invocation: turn.call,
+            blobs: turn.blobs,
+            used: turn.requests,
+        };
+        self.send(exchange, request).await.map(Some)
     }
 }

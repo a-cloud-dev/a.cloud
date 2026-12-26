@@ -1,14 +1,3 @@
-use acloud_runtime::Val;
-
-use crate::convert::field;
-
-fn only_gets(args: &[Val]) -> bool {
-    let Some(request) = args.first() else {
-        return false;
-    };
-    matches!(field(request, "method"), Ok(Val::Enum(method)) if method == "get")
-}
-
 const READING: &[(&str, &[&str])] = &[
     (
         "authorization",
@@ -49,10 +38,7 @@ const READING: &[(&str, &[&str])] = &[
     ),
 ];
 
-pub(crate) fn allows(interface: &str, function: &str, args: &[Val]) -> bool {
-    if interface == "http-client" {
-        return function == "send" && only_gets(args);
-    }
+pub(crate) fn allows(interface: &str, function: &str) -> bool {
     READING
         .iter()
         .any(|(name, functions)| *name == interface && functions.contains(&function))

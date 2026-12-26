@@ -1,7 +1,6 @@
-use std::sync::Arc;
 use std::time::{Duration, Instant};
 
-use acloud_core::capabilities::{Capabilities, Invocation, PlatformTransaction};
+use acloud_core::capabilities::{CallBlobs, Capabilities, Invocation, PlatformTransaction};
 use acloud_runtime::{Fault, FaultKind, PlatformRequest, PlatformSession, PluginId, Val};
 use acloud_store::{Mode, Stores};
 use async_trait::async_trait;
@@ -11,9 +10,8 @@ use crate::{
     blobs::Blobs,
     capability::{Routed, Routes, Turn},
     convert::{malformed, optional, string, subject},
-    directory, fault, files,
-    http::{Exchange, Gateway},
-    live, notifications, outgoing, reading, search, servers, sql, unavailable, webhooks, work,
+    directory, fault, files, live, notifications, outgoing, reading, search, servers, sql,
+    unavailable, webhooks, work,
 };
 
 const FILES_LOOKED_AT_AGAIN_AFTER: Duration = Duration::from_secs(3);
@@ -31,7 +29,6 @@ pub(crate) struct Session {
     capabilities: Capabilities,
     ready: Result<Ready, Fault>,
     blobs: Blobs,
-    gateway: Arc<Gateway>,
     routes: Routes,
     requests: u32,
 }
@@ -42,7 +39,7 @@ impl Session {
         host: &Stores,
         invocation: Result<Invocation, Fault>,
         (files, read_only, zone, chain): (Vec<String>, bool, &str, &[PluginId]),
-        (gateway, routes): (Arc<Gateway>, Routes),
+        routes: Routes,
     ) -> Self {
         let mode = if read_only {
             Mode::ReadOnly
@@ -65,7 +62,6 @@ impl Session {
             capabilities,
             ready,
             blobs: Blobs::given(files),
-            gateway,
             routes,
             requests: 0,
         }
@@ -116,12 +112,15 @@ async fn run(
     routed: &dyn Routed,
     capabilities: &Capabilities,
     ready: &mut Ready,
+    (blobs, requests): (&mut CallBlobs, &mut u32),
     (function, args): (&str, &[Val]),
 ) -> Result<Option<Val>, Fault> {
     let mut turn = Turn {
         host: capabilities,
         call: &ready.invocation,
         transaction: &mut ready.transaction,
+        blobs,
+        requests,
     };
     routed.run(&mut turn, ready.read_only, function, args).await
 }
@@ -132,7 +131,7 @@ async fn admit(
     (read_only, zone, files_seen_open): (bool, &str, &mut Option<Instant>),
     (interface, function, args): (&str, &str, &[Val]),
 ) -> Result<(), Fault> {
-    if read_only && !reading::allows(interface, function, args) {
+    if read_only && !reading::allows(interface, function) {
         return Err(Fault::new(FaultKind::Denied, ""));
     }
     let needs_files = interface == "files" || (interface == "live" && opens_a_file(function, args));
@@ -154,7 +153,15 @@ impl PlatformSession for Session {
         let PlatformRequest { function, args, .. } = request;
         let interface = name_of(request.interface);
         if let Some(routed) = self.routes.iter().find(|one| one.about().name == interface) {
-            return run(routed.as_ref(), capabilities, ready, (function, args)).await;
+            let shared = (self.blobs.of_call(), &mut self.requests);
+            return run(
+                routed.as_ref(),
+                capabilities,
+                ready,
+                shared,
+                (function, args),
+            )
+            .await;
         }
         let seen = &mut ready.files_seen_open;
         let place = (ready.read_only, ready.zone.as_str(), seen);
@@ -170,18 +177,6 @@ impl PlatformSession for Session {
             "jobs" => work::jobs(&mut ready.transaction, function, args).await,
             "notifications" => notifications::call(&mut ready.transaction, function, args).await,
             "search" => search::call(&mut ready.transaction, function, args).await,
-            "http-client" => {
-                if ready.transaction.is_open() {
-                    return Err(Fault::new(FaultKind::Invalid, "not inside a transaction"));
-                }
-                let exchange = Exchange {
-                    capabilities,
-                    invocation,
-                    blobs: self.blobs.of_call(),
-                    used: &mut self.requests,
-                };
-                self.gateway.call(exchange, function, args).await
-            }
             name @ ("files" | "live") => {
                 let held = live::Call {
                     capabilities,

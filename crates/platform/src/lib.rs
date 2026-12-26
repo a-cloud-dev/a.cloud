@@ -65,7 +65,10 @@ pub const WIT: [(&str, &str); 21] = [
     ),
     ("servers", include_str!("../wit/servers.wit")),
     ("files", include_str!("../wit/files.wit")),
-    ("http-client", include_str!("../wit/http-client.wit")),
+    (
+        "http-client",
+        <http::Gateway as capability::Capability>::ABOUT.wit,
+    ),
 ];
 
 #[derive(Debug, thiserror::Error)]
@@ -80,7 +83,6 @@ pub struct Platform {
     capabilities: Capabilities,
     sql: Stores,
     interfaces: Vec<PlatformInterface>,
-    gateway: Arc<http::Gateway>,
     routes: capability::Routes,
 }
 
@@ -106,8 +108,10 @@ impl Platform {
             capabilities,
             sql,
             interfaces: PlatformInterface::parse_package(&WIT)?,
-            gateway: Arc::new(http::Gateway::new(outbound)?),
-            routes: Arc::new([Box::new(secrets::Secrets)]),
+            routes: Arc::new([
+                Box::new(secrets::Secrets),
+                Box::new(http::Gateway::new(outbound)?),
+            ]),
         }))
     }
 }
@@ -174,7 +178,7 @@ impl PlatformProvider for Platform {
                 invocation.caller.zone.as_str(),
                 &invocation.chain,
             ),
-            (self.gateway.clone(), self.routes.clone()),
+            self.routes.clone(),
         ))
     }
 }
