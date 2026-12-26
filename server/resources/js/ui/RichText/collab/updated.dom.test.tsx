@@ -99,6 +99,27 @@ test('words that were not sent yet when the app is updated are in the text after
   after.stop()
 })
 
+test('words that were not sent yet when the page is loaded again are in the text afterwards, once', async () => {
+  const room = new TestRoom()
+  const first = writing(room, 'a')
+  const before = await shownIn(first)
+  room.seat('a').isOnline = false
+  before.put(1)
+  before.type('Old: ')
+  await updated(room, 'a')
+  window.dispatchEvent(new Event('pagehide'))
+
+  const second = await shownIn(writing(room, 'b'))
+  await pass(5_000)
+  expect(second.written()).toBe('Old: The boat house needs paint')
+  second.put(1)
+  second.type('Very ')
+  await pass(5_000)
+  const third = await shownIn(writing(room, 'c'))
+  expect(third.written()).toBe('Very Old: The boat house needs paint')
+  first.stop()
+})
+
 test('a text that stays closed says why, but not while the page loads itself again', async () => {
   const room = new TestRoom()
   await open(room, 'before')

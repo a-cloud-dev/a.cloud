@@ -7,7 +7,7 @@ import { cleanup, draw } from './testing.dom.tsx'
 
 const { reload } = vi.hoisted(() => ({ reload: vi.fn() }))
 
-vi.mock('@inertiajs/react', async (original) => ({ ...(await original<typeof import('@inertiajs/react')>()), Head: () => null, router: { reload } }))
+vi.mock('@inertiajs/react', async (original) => ({ ...(await original<typeof import('@inertiajs/react')>()), Head: () => null, usePage: () => ({ props: {} }), router: { reload } }))
 
 afterEach(cleanup)
 
