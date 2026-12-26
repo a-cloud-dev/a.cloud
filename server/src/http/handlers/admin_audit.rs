@@ -72,7 +72,7 @@ pub async fn export(
     request: Request,
 ) -> Result<Response> {
     let filter = filter_of(&search);
-    let data = audit_log::export(&mut cloud.base.connection().await?, &filter).await?;
+    let data = audit_log::export(&mut *cloud.base.connection().await?, &filter).await?;
     audit::record(
         &cloud,
         &Arrival::of(&request),
@@ -119,7 +119,7 @@ pub async fn index(Query(search): Query<Search>, cloud: Inject<Cloud>) -> Result
 }
 
 async fn events(cloud: &Cloud, filter: &Filter, ask: &Ask) -> laravel::Result<AuditPage> {
-    let found = audit_log::search(&mut cloud.base.connection().await?, filter, ask).await?;
+    let found = audit_log::search(&mut *cloud.base.connection().await?, filter, ask).await?;
     let has_more = found.next.is_some();
     let events: Vec<AuditEventView> = found
         .items
@@ -144,7 +144,7 @@ async fn events(cloud: &Cloud, filter: &Filter, ask: &Ask) -> laravel::Result<Au
 
 async fn settings(cloud: &Cloud) -> laravel::Result<AuditSettings> {
     Ok(AuditSettings {
-        retention_days: audit_log::retention_days(&mut cloud.base.connection().await?).await?,
+        retention_days: audit_log::retention_days(&mut *cloud.base.connection().await?).await?,
     })
 }
 

@@ -1,11 +1,6 @@
+use acloud_base::audit::{Event, Outcome, append, text_details};
 use serde_json::Value;
-use sqlx::{PgConnection, types::Json};
-
-use acloud_base::audit::text_details;
-
-use crate::secret::unix_now;
-
-const RECORD: &str = include_str!("../../sql/plugins/record_component_audit.sql");
+use sqlx::PgConnection;
 
 pub(super) async fn record(
     tx: &mut PgConnection,
@@ -13,15 +8,9 @@ pub(super) async fn record(
     action: &str,
     plugin: &str,
     details: Value,
-) -> Result<(), sqlx::Error> {
-    sqlx::query(RECORD)
-        .bind(unix_now())
-        .bind(actor)
-        .bind(action)
-        .bind(acloud_base::audit::Outcome::Ok.as_str())
-        .bind(plugin)
-        .bind(Json(text_details(details)))
-        .execute(tx)
-        .await?;
-    Ok(())
+) -> crate::Result<()> {
+    let event = Event::new(actor, action, Outcome::Ok)
+        .about("component", plugin, plugin)
+        .with(text_details(details));
+    append(tx, &[event]).await
 }

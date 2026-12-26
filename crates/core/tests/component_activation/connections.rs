@@ -109,7 +109,7 @@ async fn heard(world: &World) -> TestResult<Vec<(String, String)>> {
 
 async fn approvals(world: &World) -> TestResult<Vec<Recorded>> {
     let found = search(
-        &mut world.cloud.base.connection().await.unwrap(),
+        &mut *world.cloud.base.connection().await?,
         &Filter::default(),
         &Ask::first(100),
     )

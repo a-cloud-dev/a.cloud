@@ -1,6 +1,7 @@
 use std::collections::BTreeMap;
 
-use acloud_base::audit::{Event, Filter, Outcome};
+use acloud_base::audit::{self, Event, Filter, Outcome, Recorded};
+use acloud_base::{Ask, Cursor, Place};
 use sqlx::PgPool;
 
 use crate::common::{World, user, world};
@@ -21,15 +22,15 @@ fn event(actor: &str, action: &str, outcome: Outcome) -> Event {
 }
 
 async fn all(w: &World, filter: &Filter, limit: u16) -> Vec<Recorded> {
-    let mut connection = w.cloud.base.connection().await.unwrap();
+    let mut connection = w.cloud.base.connection().await.expect("connection");
     let found = audit::search(&mut connection, filter, &Ask::first(limit)).await;
-    found.unwrap().items
+    found.expect("audit").items
 }
 
 async fn log(w: &World, actor: &str, action: &str, outcome: Outcome) -> i64 {
     audit::note(&w.cloud.base, event(actor, action, outcome))
         .await
-        .unwrap();
+        .expect("note");
     all(w, &Filter::default(), 1).await[0].id
 }
 
@@ -40,7 +41,7 @@ async fn retention(w: &World, days: i64) -> acloud_base::Result<()> {
 }
 
 async fn purged(w: &World) -> u64 {
-    audit::purge_expired(&w.cloud.base).await.unwrap()
+    audit::purge_expired(&w.cloud.base).await.expect("purge")
 }
 
 #[sqlx::test]
@@ -152,10 +153,10 @@ async fn admins_search_by_actor_action_outcome_text_and_time_with_paging(db: PgP
         .len(),
         0
     );
-    let mut connection = w.cloud.base.connection().await.unwrap();
+    let mut connection = w.cloud.base.connection().await.expect("connection");
     let from_last = Ask {
         from: Place::After(Cursor(last.to_string())),
-        limit: 50,
+        ..Ask::first(50)
     };
     let older = audit::search(&mut connection, &Filter::default(), &from_last)
         .await
@@ -178,7 +179,7 @@ async fn retention_removes_only_old_events_and_zero_keeps_everything(db: PgPool)
         .await
         .unwrap();
     }
-    let mut connection = w.cloud.base.connection().await.unwrap();
+    let mut connection = w.cloud.base.connection().await.expect("connection");
     assert_eq!(audit::retention_days(&mut connection).await.unwrap(), 365);
 
     assert_eq!(purged(&w).await, 1);

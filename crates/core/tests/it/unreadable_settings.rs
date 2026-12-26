@@ -120,7 +120,7 @@ async fn unreadable_retention_days_delete_nothing(db: PgPool) {
 
     for value in hostile() {
         stored(&w, "audit_retention_days", &value).await;
-        let mut connection = w.cloud.base.connection().await.unwrap();
+        let mut connection = w.cloud.base.connection().await.expect("connection");
         assert_eq!(audit::retention_days(&mut connection).await.unwrap(), 0);
         assert_eq!(audit::purge_expired(&w.cloud.base).await.unwrap(), 0);
 

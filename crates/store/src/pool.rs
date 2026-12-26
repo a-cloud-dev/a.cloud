@@ -86,7 +86,7 @@ impl Stores {
             .into_iter()
             .map(|(name, value)| (name.to_owned(), value))
             .unzip();
-        acloud_base::pools::options()
+        acloud_base::pool::options()
             .max_connections(limits.connections_per_login)
             .min_connections(0)
             .idle_timeout(limits.idle_timeout)

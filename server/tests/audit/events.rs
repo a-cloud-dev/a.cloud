@@ -20,7 +20,7 @@ pub async fn events(app: &Application, action: &str) -> Vec<Recorded> {
     };
 
     search(
-        &mut cloud.base.connection().await.unwrap(),
+        &mut cloud.base.connection().await.expect("connection"),
         &filter,
         &Ask::first(50),
     )

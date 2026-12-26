@@ -336,7 +336,7 @@ async fn the_console_opens_an_app_that_a_zone_closed_and_the_audit_says_so() {
         ..Default::default()
     };
     let rows = search(
-        &mut cloud.base.connection().await.unwrap(),
+        &mut cloud.base.connection().await.expect("connection"),
         &opened,
         &Ask::first(5),
     )

@@ -87,7 +87,7 @@ async fn the_password_policy_changes_what_a_new_password_needs_and_is_audited(ap
             .is_ok()
     );
     let found = search(
-        &mut cloud.base.connection().await.unwrap(),
+        &mut cloud.base.connection().await.expect("connection"),
         &acloud_base::audit::Filter {
             action: Some("admin.password_policy.update".to_owned()),
             ..Default::default()

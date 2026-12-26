@@ -202,7 +202,7 @@ async fn only_an_administrator_changes_a_setting_and_the_trail_keeps_no_value() 
     assert!(status < 400, "{body}");
     let cloud = world.app.resolve::<Cloud>().await;
     let events = search(
-        &mut cloud.base.connection().await.unwrap(),
+        &mut cloud.base.connection().await.expect("connection"),
         &Default::default(),
         &Ask::first(100),
     )

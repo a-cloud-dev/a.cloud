@@ -1,9 +1,7 @@
-use acloud_base::Ask;
-use acloud_base::audit::search;
+use super::recorded::newest;
 use std::path::Path;
 use std::time::Duration;
 
-use acloud_base::audit::Filter;
 use acloud_core::Cloud;
 use acloud_core::plugins::PluginRegistry;
 use acloud_plugins::{
@@ -182,17 +180,9 @@ impl World {
     }
 
     pub async fn audited(&self, action: &str) -> String {
-        let cloud = self.app.resolve::<Cloud>().await;
         let written = async {
             loop {
-                let events = search(
-                    &mut cloud.base.connection().await.unwrap(),
-                    &Filter::default(),
-                    &Ask::first(50),
-                )
-                .await
-                .expect("audit events")
-                .items;
+                let events = newest(self, 50).await;
                 let found = events.into_iter().find(|event| {
                     event.action == action
                         && event.details.values().any(|value| value.contains("#note"))

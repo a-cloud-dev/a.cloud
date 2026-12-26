@@ -136,7 +136,7 @@ async fn a_deleted_managers_resource_gets_one_new_manager_from_an_administrator(
         action: Some("iam.plugin_resource.manager".into()),
         ..Filter::default()
     };
-    let mut connection = env.cloud.base.connection().await.unwrap();
+    let mut connection = env.cloud.base.connection().await.expect("connection");
     let ask = Ask::first(10);
     let found = search(&mut connection, &filter, &ask);
     let written = found.await.unwrap().items;

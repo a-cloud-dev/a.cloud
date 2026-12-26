@@ -110,11 +110,12 @@ async fn calls_of_rules(world: &World) -> Vec<Call> {
     ]
 }
 
-async fn newest(world: &World, count: u16) -> Vec<Recorded> {
+pub async fn newest(world: &World, count: u16) -> Vec<Recorded> {
     let cloud = world.app.resolve::<Cloud>().await;
     let filter = Filter::default();
     let mut connection = cloud.base.connection().await.expect("connection");
-    let found = search(&mut connection, &filter, &Ask::first(count));
+    let ask = Ask::first(count);
+    let found = search(&mut connection, &filter, &ask);
     found.await.expect("audit events").items
 }
 

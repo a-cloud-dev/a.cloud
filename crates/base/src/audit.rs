@@ -42,8 +42,12 @@ const HEADER: [&str; 10] = [
 
 const RECORD: &str = "INSERT INTO audit_events
     (at, actor_id, actor_name, action, outcome, object_type, object_id, object_label, ip, user_agent, details)
-    SELECT $1, * FROM unnest($2::bigint[], $3::text[], $4::text[], $5::text[], $6::text[], $7::text[],
-        $8::text[], $9::text[], $10::text[], $11::jsonb[])";
+    SELECT $1, actor_id,
+        CASE WHEN actor_name = '' THEN coalesce((SELECT username FROM users WHERE id = actor_id), '') ELSE actor_name END,
+        action, outcome, object_type, object_id, object_label, ip, user_agent, details
+    FROM unnest($2::bigint[], $3::text[], $4::text[], $5::text[], $6::text[], $7::text[],
+        $8::text[], $9::text[], $10::text[], $11::jsonb[])
+        AS event(actor_id, actor_name, action, outcome, object_type, object_id, object_label, ip, user_agent, details)";
 
 const SEARCH: &str = "SELECT * FROM audit_events
     WHERE ($1::text IS NULL OR strpos(lower(actor_name), lower($1)) > 0)
@@ -84,6 +88,39 @@ pub struct Event {
     pub ip: String,
     pub user_agent: String,
     pub details: BTreeMap<String, String>,
+}
+
+impl Event {
+    #[must_use]
+    pub fn new(actor_id: Option<i64>, action: &str, outcome: Outcome) -> Self {
+        Self {
+            actor_id,
+            actor_name: String::new(),
+            action: action.to_owned(),
+            outcome,
+            object_type: String::new(),
+            object_id: String::new(),
+            object_label: String::new(),
+            ip: String::new(),
+            user_agent: String::new(),
+            details: BTreeMap::new(),
+        }
+    }
+
+    #[must_use]
+    pub fn about(self, kind: &str, id: &str, label: &str) -> Self {
+        Self {
+            object_type: kind.to_owned(),
+            object_id: id.to_owned(),
+            object_label: label.to_owned(),
+            ..self
+        }
+    }
+
+    #[must_use]
+    pub fn with(self, details: BTreeMap<String, String>) -> Self {
+        Self { details, ..self }
+    }
 }
 
 #[derive(Clone, Debug, PartialEq, Eq, sqlx::FromRow)]

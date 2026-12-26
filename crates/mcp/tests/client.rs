@@ -266,7 +266,7 @@ async fn every_call_is_audited_revocation_stops_access_and_calls_are_limited(poo
     assert!(calls.iter().all(|call| call.agent_name == "test agent"));
 
     let trail = search(
-        &mut cloud.base.connection().await.unwrap(),
+        &mut cloud.base.connection().await.expect("connection"),
         &acloud_base::audit::Filter {
             action: Some("agent.call".to_owned()),
             ..Default::default()

@@ -143,7 +143,7 @@ async fn erasing_an_account_now_is_recorded_with_the_administrator(app: Applicat
         ..Filter::default()
     };
     let entries = search(
-        &mut cloud.base.connection().await.unwrap(),
+        &mut cloud.base.connection().await.expect("connection"),
         &filter,
         &Ask::first(10),
     )

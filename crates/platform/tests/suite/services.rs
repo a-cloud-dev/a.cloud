@@ -265,7 +265,7 @@ async fn what_plugins_do_can_be_read_in_the_audit_log() {
     };
 
     let written = search(
-        &mut env.cloud.base.connection().await.unwrap(),
+        &mut env.cloud.base.connection().await.expect("connection"),
         &filter,
         &Ask::first(100),
     )

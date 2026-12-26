@@ -253,7 +253,7 @@ async fn an_invitation_link_works_once_and_is_audited_without_the_token(app: App
         Some("eve@example.org")
     );
     let events = search(
-        &mut cloud.base.connection().await.unwrap(),
+        &mut cloud.base.connection().await.expect("connection"),
         &acloud_base::audit::Filter {
             action: Some("invitation.".to_owned()),
             ..Default::default()

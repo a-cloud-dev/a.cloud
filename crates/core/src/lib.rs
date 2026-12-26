@@ -221,7 +221,7 @@ impl Cloud {
 }
 
 fn pool(max_connections: u32) -> PgPoolOptions {
-    acloud_base::pools::options()
+    acloud_base::pool::options()
         .max_connections(max_connections)
         .acquire_timeout(ACQUIRE_TIMEOUT)
         .idle_timeout(IDLE)

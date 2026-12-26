@@ -7,7 +7,7 @@ pub mod listener;
 pub mod notices;
 mod own_path;
 mod page;
-pub mod pools;
+pub mod pool;
 pub mod rights;
 pub mod secret;
 mod settings;

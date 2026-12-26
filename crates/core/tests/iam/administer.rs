@@ -7,11 +7,9 @@ use crate::kit::*;
 
 async fn administers(w: &World, ctx: Ctx<'_>) -> bool {
     let mut connection = w.cloud.base.connection().await.expect("connection");
-    match ctx.require(&mut connection, ADMINISTER).await {
-        Ok(()) => true,
-        Err(Error::Forbidden) => false,
-        Err(error) => panic!("{error}"),
-    }
+    let outcome = ctx.require(&mut connection, ADMINISTER).await;
+    assert!(matches!(outcome, Ok(()) | Err(Error::Forbidden)));
+    outcome.is_ok()
 }
 
 async fn change(w: &World, statement: &'static str, id: i64) {

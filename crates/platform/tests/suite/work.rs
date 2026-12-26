@@ -193,7 +193,7 @@ async fn failed_work_is_tried_again_with_longer_pauses_and_then_given_up() {
         action: Some("component.work_failed".into()),
         ..Filter::default()
     };
-    let mut connection = env.cloud.base.connection().await.unwrap();
+    let mut connection = env.cloud.base.connection().await.expect("connection");
     let ask = Ask::first(100);
     let found = search(&mut connection, &filter, &ask);
     let audit = found.await.unwrap().items;

@@ -87,7 +87,7 @@ async fn an_install_approves_what_was_shown_and_the_event_arrives() {
     assert_eq!(found["subscriptions"][0]["title"], shown["title"]);
     let cloud = world.app.resolve::<Cloud>().await;
     let audit = search(
-        &mut cloud.base.connection().await.unwrap(),
+        &mut cloud.base.connection().await.expect("connection"),
         &Default::default(),
         &Ask::first(100),
     )

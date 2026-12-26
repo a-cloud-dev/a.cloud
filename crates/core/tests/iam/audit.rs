@@ -10,7 +10,7 @@ use crate::kit::*;
 
 async fn events(w: &World, prefix: &str) -> Vec<Recorded> {
     search(
-        &mut w.cloud.base.connection().await.unwrap(),
+        &mut w.cloud.base.connection().await.expect("connection"),
         &Filter {
             action: Some(prefix.to_owned()),
             ..Filter::default()
