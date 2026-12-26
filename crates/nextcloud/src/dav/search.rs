@@ -1,5 +1,5 @@
 use acloud_base::Ask;
-use acloud_files::{Entry, Of, Search, Timeline, View, Within, list, whole};
+use acloud_files::{Entry, Of, Search, Timeline, View, Which, Within, find, list, whole};
 use axum::body::Body;
 use axum::response::Response;
 use sqlx::PgConnection;
@@ -73,6 +73,14 @@ async fn found(
     let ctx = call.ctx();
     match sought {
         Sought {
+            id: Some(id),
+            name: None,
+            is_favorite: false,
+            is_folder: false,
+            ..
+        } if !is_timed(sought) => Ok(find(c, &ctx, Which::Ids(&[*id])).await?),
+        Sought {
+            id: None,
             name: Some(name),
             is_favorite: false,
             ..
@@ -87,6 +95,7 @@ async fn found(
             Ok(first(c, call, Of::Matching(&search), most).await?.0)
         }
         Sought {
+            id: None,
             name: None,
             is_favorite: true,
             ..
@@ -96,6 +105,7 @@ async fn found(
             Ok(starred)
         }
         Sought {
+            id: None,
             name: None,
             is_folder: false,
             ..

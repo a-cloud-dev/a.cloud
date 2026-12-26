@@ -11,6 +11,7 @@ type Span = (i64, i64);
 
 #[derive(Debug, PartialEq, Eq)]
 pub(crate) struct Sought {
+    pub id: Option<i64>,
     pub name: Option<String>,
     pub types: Vec<String>,
     pub spans: Vec<Span>,
@@ -51,12 +52,14 @@ impl Sought {
             self.is_favorite = true;
             return Some(());
         }
-        None
+        let id = literal.parse().ok().filter(|_| prop.is(NS_OC, "fileid"));
+        put(&mut self.id, Some(id?), Option::is_none)
     }
 }
 
 pub(crate) fn sought(filter: &Element) -> Option<Sought> {
     let mut sought = Sought {
+        id: None,
         name: None,
         types: Vec::new(),
         spans: vec![EVER],

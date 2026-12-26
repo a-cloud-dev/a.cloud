@@ -10,6 +10,7 @@ const IOS_MEDIA: &str = include_str!("clients/ios-media.xml");
 const IOS_MISSING: &str = include_str!("clients/ios-missing-capture-date.xml");
 const IOS_FAVORITES: &str = include_str!("clients/ios-favorites.xml");
 const IOS_DAY: &str = include_str!("clients/ios-day.xml");
+const IOS_FILE_ID: &str = include_str!("clients/ios-file-id.xml");
 const ANDROID_GALLERY: &str = include_str!("clients/android-gallery.xml");
 const ANDROID_RECENT: &str = include_str!("clients/android-recent.xml");
 const MODIFIED: &str = "d:getlastmodified";
@@ -195,6 +196,28 @@ async fn a_search_stays_below_a_folder_of_the_person_who_asks(pool: PgPool) {
         let reply = search(&harness, Media { href, ..ALL }.body()).await;
         assert_eq!(reply.status, StatusCode::NOT_FOUND, "{href}");
     }
+}
+
+#[sqlx::test(migrations = "../core/migrations")]
+async fn ios_finds_a_file_by_its_number(pool: PgPool) {
+    let harness = library(pool).await;
+    let ann = harness.user.id;
+    let path = ["trip 1".to_owned(), "film.mp4".to_owned()];
+    let film = harness.cloud.files().resolve(ann, &path).await.unwrap();
+    let bob = harness.cloud.users.find_by_username("bob").await.unwrap();
+    let hidden = ["hidden.png".to_owned()];
+    let hidden = harness.cloud.files().resolve(bob.id, &hidden).await;
+    let hidden = hidden.unwrap().node.id;
+    store(&harness, &format!("{}.png", film.node.id), 1_400_000_000).await;
+    let body = |id: i64| {
+        IOS_FILE_ID
+            .replace("{user}", "alice")
+            .replace("{id}", &id.to_string())
+    };
+
+    let by_number = found(&harness, body(film.node.id)).await;
+    assert_eq!(by_number, ["trip%201/film.mp4"]);
+    assert!(found(&harness, body(hidden)).await.is_empty());
 }
 
 #[sqlx::test(migrations = "../core/migrations")]

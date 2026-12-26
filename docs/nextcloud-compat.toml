@@ -603,6 +603,11 @@ upstream = "nextcloud/ios cdaaaff iOSClient/Media/NCMediaNetwork.swift (getReque
 test = "crates/nextcloud/tests/dav :: search::a_search_stays_below_a_folder_of_the_person_who_asks"
 
 [[dav]]
+behaviour = "A SEARCH for oc:fileid finds the one file with this number and never a file whose name holds it"
+upstream = "nextcloud/NextcloudKit bc19116 NKDataFileXML.swift (getRequestBodySearchFileId)"
+test = "crates/nextcloud/tests/dav :: search::ios_finds_a_file_by_its_number"
+
+[[dav]]
 behaviour = "A SEARCH whose conditions are not understood is 400 and never an empty 207: the Android gallery takes an empty answer for the deletion of every picture it knows and removes the copies on the phone"
 upstream = "nextcloud/android 14d0a9f GallerySearchTask.kt (parseMedia)"
 test = "crates/nextcloud/tests/dav :: search::a_search_that_is_not_understood_is_refused_and_never_empty"
