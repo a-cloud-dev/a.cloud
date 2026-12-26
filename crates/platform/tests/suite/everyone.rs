@@ -19,7 +19,11 @@ pub(crate) async fn set_disabled(env: &Env, is_disabled: bool) {
         is_disabled,
         quota_bytes: None,
     };
-    env.cloud.users.update(env.bob, &update).await.unwrap();
+    env.cloud
+        .users
+        .update(&acloud_core::iam::By::System("test"), env.bob, &update)
+        .await
+        .unwrap();
 }
 
 #[tokio::test(flavor = "multi_thread")]

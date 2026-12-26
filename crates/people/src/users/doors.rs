@@ -1,0 +1,121 @@
+use sqlx::PgConnection;
+
+use super::{
+    NewUser, PasswordBy, User, UserUpdate, Users, insert, require_an_admin, validate_username,
+};
+use crate::By;
+use crate::sessions::{end_all, end_sign_ins};
+use crate::tokens::EndedAccess;
+use acloud_base::passwords::hash_password;
+use acloud_base::rights::commit_rights;
+use acloud_base::{Error, Result};
+
+impl Users {
+    pub async fn create(&self, by: &By<'_>, new: NewUser) -> Result<User> {
+        self.create_in_groups(by, new, &[]).await
+    }
+
+    pub(super) async fn create_in_groups(
+        &self,
+        by: &By<'_>,
+        new: NewUser,
+        groups: &[i64],
+    ) -> Result<User> {
+        validate_username(&new.username)?;
+        let password = hash_password(new.password.clone()).await?;
+        let (mut tx, _) = by.begin_administering(&self.db).await?;
+        let user = insert(self.homes.as_ref(), &mut tx, &new, &password).await?;
+        if !groups.is_empty() {
+            join(&mut tx, user.id, groups).await?;
+        }
+        commit_rights(tx).await?;
+        Ok(user)
+    }
+
+    pub async fn update(&self, by: &By<'_>, id: i64, update: &UserUpdate) -> Result<User> {
+        let (mut tx, _) = by.begin_administering(&self.db).await?;
+        let email = update
+            .email
+            .as_deref()
+            .map(str::trim)
+            .filter(|email| !email.is_empty());
+        let user = sqlx::query_as(
+            "UPDATE users SET display_name = $2, email = $3, is_admin = $4, is_disabled = $5,
+             quota_bytes = $6, email_confirmed = $3::text IS NOT NULL
+             AND (email_confirmed OR lower(email) IS DISTINCT FROM lower($3)) WHERE id = $1 AND NOT is_team RETURNING *",
+        )
+        .bind(id)
+        .bind(&update.display_name)
+        .bind(email)
+        .bind(update.is_admin)
+        .bind(update.is_disabled)
+        .bind(update.quota_bytes)
+        .fetch_one(&mut *tx)
+        .await
+        .map_err(|error| Error::from(error).or_exists("email"))?;
+        require_an_admin(&mut tx).await?;
+        if update.is_disabled {
+            end_all(&mut tx, id).await?;
+        }
+        commit_rights(tx).await?;
+        Ok(user)
+    }
+
+    pub async fn set_admin(&self, id: i64, is_admin: bool) -> Result<User> {
+        let system = By::System("single sign-on role");
+        let (mut tx, _) = system.begin_administering(&self.db).await?;
+        let user = sqlx::query_as(
+            "UPDATE users SET is_admin = $2 WHERE id = $1 AND NOT is_team RETURNING *",
+        )
+        .bind(id)
+        .bind(is_admin)
+        .fetch_one(&mut *tx)
+        .await?;
+        require_an_admin(&mut tx).await?;
+        commit_rights(tx).await?;
+        Ok(user)
+    }
+
+    pub async fn change_password(
+        &self,
+        id: i64,
+        password: String,
+        change: PasswordBy<'_>,
+    ) -> Result<EndedAccess> {
+        let hash = hash_password(password).await?;
+        let mut tx = match change {
+            PasswordBy::Owner { .. } => self.db.begin().await?,
+            PasswordBy::Administrator(by) => by.begin_administering(&self.db).await?.0,
+        };
+        let changed = sqlx::query("UPDATE users SET password = $2 WHERE id = $1 AND NOT is_team")
+            .bind(id)
+            .bind(hash)
+            .execute(&mut *tx)
+            .await?;
+        if changed.rows_affected() == 0 {
+            return Err(Error::NotFound);
+        }
+        let ended = match change {
+            PasswordBy::Owner { keep_apps: true } => {
+                end_sign_ins(&mut tx, id).await?;
+                EndedAccess::default()
+            }
+            PasswordBy::Owner { keep_apps: false } | PasswordBy::Administrator(_) => {
+                end_all(&mut tx, id).await?
+            }
+        };
+        commit_rights(tx).await?;
+        Ok(ended)
+    }
+}
+
+async fn join(conn: &mut PgConnection, person: i64, groups: &[i64]) -> Result<()> {
+    sqlx::query(
+        "INSERT INTO group_members (group_id, user_id) SELECT id, $1 FROM groups WHERE id = ANY($2) ON CONFLICT DO NOTHING",
+    )
+    .bind(person)
+    .bind(groups)
+    .execute(conn)
+    .await?;
+    Ok(())
+}

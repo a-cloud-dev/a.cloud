@@ -207,7 +207,12 @@ async fn two_factor_turns_the_account_password_off_for_webdav_but_not_app_passwo
         .await
         .unwrap();
 
-    w.cloud.identity.factors.reset_all(id).await.unwrap();
+    w.cloud
+        .identity
+        .factors
+        .reset_all(&acloud_core::iam::By::System("test"), id)
+        .await
+        .unwrap();
     for _ in 0..30 {
         if w.cloud
             .tokens
@@ -339,7 +344,12 @@ async fn an_administrator_reset_removes_every_factor_and_ends_the_sessions(db: P
         .unwrap();
     assert_eq!(w.cloud.identity.factors.enrolled().await.unwrap().len(), 1);
 
-    w.cloud.identity.factors.reset_all(id).await.unwrap();
+    w.cloud
+        .identity
+        .factors
+        .reset_all(&acloud_core::iam::By::System("test"), id)
+        .await
+        .unwrap();
 
     assert!(!w.cloud.identity.factors.has_factor(id).await.unwrap());
     assert!(

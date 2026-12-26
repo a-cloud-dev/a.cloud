@@ -10,7 +10,7 @@ import { DataCard } from './DataCard'
 import { IdentityCard } from './IdentityCard'
 import { ThemeChoice } from './ThemeChoice'
 
-const NO_PROFILE: Profile = { timeZone: '', avatarVersion: null, hasPassword: true, canEditIdentity: true }
+const NO_PROFILE: Profile = { timeZone: '', avatarVersion: null, deleteWithPassword: true, canEditIdentity: true }
 
 export function ProfileView({ profile = NO_PROFILE }: { profile?: Profile }) {
   const t = useT()
@@ -59,7 +59,7 @@ export function ProfileView({ profile = NO_PROFILE }: { profile?: Profile }) {
           </Property>
         </Properties>
       </Card>
-      <DataCard username={me.username} hasPassword={profile.hasPassword} />
+      <DataCard username={me.username} withPassword={profile.deleteWithPassword} />
     </AccountPage>
   )
 }

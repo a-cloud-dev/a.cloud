@@ -1,5 +1,7 @@
 use acloud_base::{ADMINISTER, Ctx, Error, Result};
-use sqlx::PgConnection;
+use sqlx::{PgConnection, PgPool, Postgres, Transaction};
+
+use crate::users::lock_admin_set;
 
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Client {
@@ -24,6 +26,16 @@ impl Administrator {
 }
 
 impl By<'_> {
+    pub async fn begin_administering(
+        &self,
+        db: &PgPool,
+    ) -> Result<(Transaction<'static, Postgres>, Administrator)> {
+        let mut tx = db.begin().await?;
+        lock_admin_set(&mut tx).await?;
+        let administrator = self.administering(&mut tx).await?;
+        Ok((tx, administrator))
+    }
+
     pub async fn administering(&self, tx: &mut PgConnection) -> Result<Administrator> {
         let (ctx, person) = match self {
             Self::Person(ctx, _) => (ctx, ctx.actor.account().ok_or(Error::Forbidden)?),

@@ -2,6 +2,7 @@ use std::io::{Cursor, Write};
 
 use acloud_base::Error;
 use acloud_core::Cloud;
+use acloud_core::users::User;
 use axum::body::{Body, to_bytes};
 use axum::http::{HeaderValue, StatusCode, header};
 use axum::response::Response;
@@ -15,6 +16,7 @@ use zip::write::SimpleFileOptions;
 use super::account_passwords::check_current;
 use crate::http::{Failure, Result};
 use crate::identity::audit::{self, Actor, Object};
+use crate::identity::confirm;
 use crate::identity::login::Arrival;
 use crate::support::{Account, pictures, retention};
 
@@ -173,27 +175,37 @@ pub async fn export(
     Ok(response)
 }
 
+pub(crate) async fn deletes_by_password(cloud: &Cloud, user: &User) -> Result<bool> {
+    Ok(cloud.identity.links.has_password(user.id).await?
+        && !cloud
+            .identity
+            .policy
+            .refuses_password(user.is_admin)
+            .await?)
+}
+
 pub async fn destroy(
     auth: Auth<Account>,
     Authenticated(account): Authenticated<Account>,
+    session: Session,
     cloud: Inject<Cloud>,
     input: ValidRequest<DeleteInput>,
 ) -> Result<Redirect> {
     let user = &account.user;
-    if cloud.identity.links.has_password(user.id).await? {
+    if deletes_by_password(&cloud, user).await? {
         let password = input
             .password
             .as_ref()
             .ok_or_else(|| Failure::invalid("password", "required"))?;
         check_current(&cloud, user.id, password.as_str(), "password").await?;
-    } else if input.username.as_deref() != Some(user.username.as_str()) {
-        return Err(Failure::invalid("username", "username_mismatch"));
+    } else {
+        if input.username.as_deref() != Some(user.username.as_str()) {
+            return Err(Failure::invalid("username", "username_mismatch"));
+        }
+        confirm::require(&session)?;
     }
     let days = retention::deleted_account_days(&cloud).await?;
-    cloud
-        .users
-        .remove(user.id, acloud_core::users::deletion::Fate::Keep, days)
-        .await?;
+    cloud.users.remove_own(user.id, days).await?;
     audit::record(
         &cloud,
         &Arrival::of(input.request()),

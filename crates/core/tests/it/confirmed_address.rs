@@ -87,7 +87,12 @@ async fn only_an_administrator_makes_a_self_set_address_count_and_a_change_withd
             .is_empty()
     );
 
-    world.cloud.users.confirm_email(mallory).await.unwrap();
+    world
+        .cloud
+        .users
+        .confirm_email(&acloud_core::iam::By::System("test"), mallory)
+        .await
+        .unwrap();
     assert!(is_confirmed(&world, mallory).await);
     assert!(
         world
@@ -115,10 +120,22 @@ async fn only_an_administrator_makes_a_self_set_address_count_and_a_change_withd
 async fn two_accounts_may_name_one_address_but_only_one_is_confirmed(db: PgPool) {
     let world = world(db);
     let mallory = claimer(&world).await;
-    let carol = world.cloud.users.create(carol()).await.unwrap();
+    let carol = world
+        .cloud
+        .users
+        .create(&acloud_core::iam::By::System("test"), carol())
+        .await
+        .unwrap();
 
     assert!(carol.email_confirmed);
-    assert!(world.cloud.users.confirm_email(mallory).await.is_err());
+    assert!(
+        world
+            .cloud
+            .users
+            .confirm_email(&acloud_core::iam::By::System("test"), mallory)
+            .await
+            .is_err()
+    );
     assert!(!is_confirmed(&world, mallory).await);
 }
 
@@ -131,7 +148,12 @@ async fn editing_the_rest_of_an_account_confirms_nothing(db: PgPool) {
         email: None,
         ..carol()
     };
-    world.cloud.users.create(admin).await.unwrap();
+    world
+        .cloud
+        .users
+        .create(&acloud_core::iam::By::System("test"), admin)
+        .await
+        .unwrap();
     let mut update = UserUpdate {
         display_name: "Still Mallory".to_owned(),
         email: Some(COLLEAGUE.to_owned()),
@@ -140,11 +162,21 @@ async fn editing_the_rest_of_an_account_confirms_nothing(db: PgPool) {
         quota_bytes: None,
     };
 
-    let kept = world.cloud.users.update(mallory, &update).await.unwrap();
+    let kept = world
+        .cloud
+        .users
+        .update(&acloud_core::iam::By::System("test"), mallory, &update)
+        .await
+        .unwrap();
     assert!(!kept.email_confirmed);
 
     update.email = Some("mallory@example.org".to_owned());
-    let changed = world.cloud.users.update(mallory, &update).await.unwrap();
+    let changed = world
+        .cloud
+        .users
+        .update(&acloud_core::iam::By::System("test"), mallory, &update)
+        .await
+        .unwrap();
     assert!(changed.email_confirmed);
 }
 
