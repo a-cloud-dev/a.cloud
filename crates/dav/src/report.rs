@@ -106,5 +106,5 @@ pub(crate) async fn render(
             counts: None,
         });
     }
-    Ok(multistatus.finish())
+    multistatus.finish()
 }

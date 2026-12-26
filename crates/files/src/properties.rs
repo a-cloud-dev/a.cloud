@@ -2,17 +2,20 @@ use std::collections::HashMap;
 
 use acloud_base::secret::unix_now;
 use acloud_base::{Ctx, Error, Result, Tx};
+use futures_util::TryStreamExt;
 use sqlx::PgConnection;
 
 const LIST: &str = include_str!("../sql/properties/list.sql");
 const ACCESS: &str = include_str!("../sql/properties/access.sql");
 const SET: &str = include_str!("../sql/properties/set.sql");
 const REMOVE: &str = include_str!("../sql/properties/remove.sql");
-const COUNT: &str = "SELECT count(*) FROM node_properties WHERE user_id = $1 AND node_id = $2";
+const USED: &str = include_str!("../sql/properties/used.sql");
 const ONE_AT_A_TIME: &str = "SELECT pg_advisory_xact_lock($1, ($2 % 2147483647)::int)";
 const LOCK_SPACE: i32 = 0x7072_6f70;
 const MAX_PER_NODE: i64 = 100;
-const MAX_VALUE_BYTES: usize = 64 * 1024;
+pub const MAX_VALUE_BYTES: usize = 64 * 1024;
+pub const MAX_BYTES_PER_PERSON: i64 = 32 * 1024 * 1024;
+const MAX_BYTES_AT_ONCE: usize = 16 * 1024 * 1024;
 const MAX_NAME_BYTES: usize = 255;
 const MAX_NAMESPACE_BYTES: usize = 1024;
 
@@ -34,13 +37,17 @@ pub async fn list(
     ctx: &Ctx<'_>,
     nodes: &[i64],
 ) -> Result<HashMap<i64, Vec<Property>>> {
-    let rows: Vec<(i64, String, String, String)> = sqlx::query_as(LIST)
+    let mut rows = sqlx::query_as::<_, (i64, String, String, String)>(LIST)
         .bind(ctx.require_person()?)
         .bind(nodes)
-        .fetch_all(c)
-        .await?;
+        .fetch(c);
     let mut found: HashMap<i64, Vec<Property>> = HashMap::new();
-    for (node, namespace, name, value) in rows {
+    let mut bytes = 0;
+    while let Some((node, namespace, name, value)) = rows.try_next().await? {
+        bytes += namespace.len() + name.len() + value.len();
+        if bytes > MAX_BYTES_AT_ONCE {
+            return Err(Error::QuotaExceeded);
+        }
         found.entry(node).or_default().push(Property {
             namespace,
             name,
@@ -56,7 +63,7 @@ pub async fn change(tx: &mut Tx, ctx: &Ctx<'_>, node: i64, changes: &[Change]) -
     let c = tx.conn().await?;
     sqlx::query(ONE_AT_A_TIME)
         .bind(LOCK_SPACE)
-        .bind(node)
+        .bind(person)
         .execute(&mut *c)
         .await?;
     let reachable: i64 = sqlx::query_scalar(ACCESS)
@@ -84,12 +91,15 @@ pub async fn change(tx: &mut Tx, ctx: &Ctx<'_>, node: i64, changes: &[Change]) -
         };
         query.execute(&mut *c).await?;
     }
-    let count: i64 = sqlx::query_scalar(COUNT)
+    if !changes.iter().any(|one| matches!(one, Change::Set(_))) {
+        return Ok(());
+    }
+    let (count, bytes): (i64, i64) = sqlx::query_as(USED)
         .bind(person)
         .bind(node)
         .fetch_one(c)
         .await?;
-    if count > MAX_PER_NODE {
+    if count > MAX_PER_NODE || bytes > MAX_BYTES_PER_PERSON {
         return Err(Error::QuotaExceeded);
     }
     Ok(())

@@ -212,7 +212,7 @@ pub(crate) async fn propfind(call: &Call, depth: Depth, plan: &Plan) -> Result<R
                 name: user,
                 size: None,
             });
-            Ok(multistatus.finish())
+            multistatus.finish()
         }
         [id] => folder(call, depth, plan, ctx, valid_id(id)?).await,
         [id, name] => single_chunk(call, plan, ctx, valid_id(id)?, name).await,
@@ -251,7 +251,7 @@ async fn folder(
             });
         }
     }
-    Ok(multistatus.finish())
+    multistatus.finish()
 }
 
 async fn single_chunk(
@@ -274,7 +274,7 @@ async fn single_chunk(
         name,
         size: Some(size),
     });
-    Ok(multistatus.finish())
+    multistatus.finish()
 }
 
 #[cfg(test)]
