@@ -6,7 +6,7 @@ use crate::admin::GroupView;
 use crate::files::FileEntry;
 
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize, TS)]
-#[ts(export_to = "api.ts")]
+#[ts(export, export_to = "api.ts")]
 #[serde(rename_all = "camelCase")]
 pub enum Role {
     Viewer,
@@ -14,7 +14,7 @@ pub enum Role {
 }
 
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize, TS)]
-#[ts(export_to = "api.ts")]
+#[ts(export, export_to = "api.ts")]
 #[serde(rename_all = "camelCase")]
 #[serde(tag = "kind")]
 pub enum ShareGrantee {
@@ -35,7 +35,7 @@ pub enum ShareGrantee {
 }
 
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize, TS)]
-#[ts(export_to = "api.ts")]
+#[ts(export, export_to = "api.ts")]
 #[serde(rename_all = "camelCase")]
 pub struct ShareView {
     #[ts(type = "number")]
@@ -49,7 +49,7 @@ pub struct ShareView {
 }
 
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize, TS)]
-#[ts(export_to = "api.ts")]
+#[ts(export, export_to = "api.ts")]
 #[serde(rename_all = "camelCase")]
 #[serde(tag = "kind")]
 pub enum NewShareGrantee {
@@ -65,7 +65,7 @@ pub enum NewShareGrantee {
 }
 
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize, TS)]
-#[ts(export_to = "api.ts")]
+#[ts(export, export_to = "api.ts")]
 #[serde(rename_all = "camelCase")]
 pub struct CreateShareRequest {
     pub grantee: NewShareGrantee,
@@ -76,7 +76,7 @@ pub struct CreateShareRequest {
 }
 
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize, TS)]
-#[ts(export_to = "api.ts")]
+#[ts(export, export_to = "api.ts")]
 #[serde(rename_all = "camelCase")]
 #[serde(tag = "kind")]
 pub enum PasswordUpdate {
@@ -86,7 +86,7 @@ pub enum PasswordUpdate {
 }
 
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize, TS)]
-#[ts(export_to = "api.ts")]
+#[ts(export, export_to = "api.ts")]
 #[serde(rename_all = "camelCase")]
 pub struct UpdateShareRequest {
     pub role: Role,
@@ -96,7 +96,7 @@ pub struct UpdateShareRequest {
 }
 
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize, TS)]
-#[ts(export_to = "api.ts")]
+#[ts(export, export_to = "api.ts")]
 #[serde(rename_all = "camelCase")]
 pub struct ShareTargets {
     pub people: Vec<Person>,
@@ -104,7 +104,7 @@ pub struct ShareTargets {
 }
 
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize, TS)]
-#[ts(export_to = "api.ts")]
+#[ts(export, export_to = "api.ts")]
 #[serde(rename_all = "camelCase")]
 pub struct PublicShare {
     pub needs_password: bool,
@@ -112,7 +112,7 @@ pub struct PublicShare {
 }
 
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize, TS)]
-#[ts(export_to = "api.ts")]
+#[ts(export, export_to = "api.ts")]
 #[serde(rename_all = "camelCase")]
 pub struct PublicPasswordRequest {
     pub password: String,

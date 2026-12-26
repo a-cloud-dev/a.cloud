@@ -3,7 +3,7 @@ import { useEffect } from 'react'
 import { later } from './timers'
 import { readStored, useStoredValue, writeStored } from './hooks/useStoredValue'
 
-export type RecentItem = { href: string; title: string }
+type RecentItem = { href: string; title: string }
 
 const KEY = 'acloud.recent'
 const LIMIT = 8

@@ -1,9 +1,9 @@
 import type { ReactNode } from 'react'
 import { FADES_ON, useScrollReach } from './hooks/useScrollReach'
-import { Tabs as Root, TabsContent, TabsList, TabsTrigger } from './shadcn/tabs'
+import { Tabs as Root, TabsList, TabsTrigger } from './shadcn/tabs'
 import { cn } from './shadcn/utils'
 
-export type TabItem = { id: string; label: string; testId?: string; color?: string | null }
+type TabItem = { id: string; label: string; testId?: string; color?: string | null }
 
 type Props = {
   value: string
@@ -39,13 +39,5 @@ export function Tabs({ value, tabs, onChange, label, height = 'row', divided = t
       </TabsList>
       {children}
     </Root>
-  )
-}
-
-export function TabPanel({ value, children }: { value: string; children: ReactNode }) {
-  return (
-    <TabsContent value={value} className="flex min-h-0 flex-1 flex-col data-[state=inactive]:hidden">
-      {children}
-    </TabsContent>
   )
 }

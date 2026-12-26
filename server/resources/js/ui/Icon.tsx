@@ -3,7 +3,7 @@ import type { LucideIcon } from 'lucide-react'
 
 export type { LucideIcon }
 
-export const ICON_STROKE = 1.75
+const ICON_STROKE = 1.75
 
 const TINT = 0.18
 

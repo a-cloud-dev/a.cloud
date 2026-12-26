@@ -9,6 +9,5 @@ pub mod routes;
 pub mod services;
 pub mod support;
 pub mod testing;
-pub mod ts;
 
 pub use app::{configure, create};

@@ -1,7 +1,7 @@
 import { useId, useReducer, type CSSProperties } from 'react'
 import { useT } from '@/i18n'
 import { Empty } from '../Empty'
-import { useFocusRequest } from '../hooks/useFocusRequest'
+import { useFocusKeys } from '../focus'
 import { useTimelineView } from './useTimelineView'
 import { useIsPhone } from '../hooks/useMediaQuery'
 import { SegmentedControl } from '../SegmentedControl'
@@ -30,17 +30,17 @@ const OVERSCAN = 6
 const UNMEASURED = 30
 const VIEWPORT = 1200
 
-type State = { folds: ReadonlyMap<string, boolean>; draft: Draft | null; linking: Linking | null; active: string | null; request: string | null; picked: Picked | null; hovered: string | null; drop: Drop | null; said: string }
+type State = { folds: ReadonlyMap<string, boolean>; draft: Draft | null; linking: Linking | null; active: string | null; picked: Picked | null; hovered: string | null; drop: Drop | null; said: string }
 
 const sticky = (column: number, head: number): CSSProperties & Record<'--timeline-column' | '--timeline-head', string> => ({ '--timeline-column': `${column + 8}px`, '--timeline-head': `${head}px` })
 
 const merge = (state: State, change: Partial<State>): State => ({ ...state, ...change })
 
-const FRESH: State = { folds: new Map(), draft: null, linking: null, active: null, request: null, picked: null, hovered: null, drop: null, said: '' }
+const FRESH: State = { folds: new Map(), draft: null, linking: null, active: null, picked: null, hovered: null, drop: null, said: '' }
 
 export function Timeline({ label, column, scale, today, rows, links = [], markers = [], empty, format, onMove, onOpen, onLink, onUnlink, onReorder, onScale }: TimelineProps) {
   const t = useT()
-  const [{ folds, draft, linking, active, request, picked, hovered, drop, said }, patch] = useReducer(merge, FRESH)
+  const [{ folds, draft, linking, active, picked, hovered, drop, said }, patch] = useReducer(merge, FRESH)
   const setDraft = (next: Draft | null) => patch({ draft: next })
   const setLinking = (next: Linking | null) => patch({ linking: next })
   const helpId = useId()
@@ -50,6 +50,7 @@ export function Timeline({ label, column, scale, today, rows, links = [], marker
   const days = [...rows.flatMap((row) => [row.start, row.end].filter((day) => day !== undefined)), ...markers.map((marker) => marker.day)]
   const range = rangeFor(days, today, scale, VIEWPORT)
   const { ref, width: viewWidth, height: viewHeight, left, top, onScroll, showDay } = useTimelineView(range.from, dayWidth, today, columnWidth)
+  const { going, focus } = useFocusKeys(ref)
 
   const isOpen = (row: TimelineRow) => !(folds.get(row.id) ?? row.folded ?? false)
   const shown = draft ? rows.map((row) => (row.id === draft.id ? { ...row, ...draft.span } : row)) : rows
@@ -65,7 +66,10 @@ export function Timeline({ label, column, scale, today, rows, links = [], marker
   }
   const current = active !== null && lines.some((line) => line.row.id === active) ? active : (lines[0]?.row.id ?? null)
   const fold = (row: TimelineRow) => patch({ folds: new Map(folds).set(row.id, isOpen(row)) })
-  const go = (id: string, part: 'name' | 'bar') => patch({ active: id, request: `${id}:${part}` })
+  const go = (id: string, part: 'name' | 'bar') => {
+    patch({ active: id })
+    focus(`${id}:${part}`)
+  }
 
   const head = headOf(markers)
   const reorder = onReorder
@@ -80,9 +84,8 @@ export function Timeline({ label, column, scale, today, rows, links = [], marker
   const first = Math.max(0, Math.floor(top / ROW) - OVERSCAN)
   const last = Math.min(lines.length - 1, first + (viewHeight > 0 ? Math.ceil(viewHeight / ROW) + 2 * OVERSCAN : UNMEASURED))
   const drawn = joined(links, lines, shown, range.from, dayWidth, [first, last])
-  const unlinking = useUnlink({ links: drawn, column: columnWidth, picked, setPicked: (next) => patch({ picked: next }), hovered, setHovered: (next) => patch({ hovered: next }), focus: (target) => patch({ request: target }), onUnlink })
+  const unlinking = useUnlink({ links: drawn, column: columnWidth, picked, setPicked: (next) => patch({ picked: next }), hovered, setHovered: (next) => patch({ hovered: next }), focus, onUnlink })
   const keys = useKeys({ rows, onReorder: reorder, unlink: unlinking.open, lines, today, draft, setDraft, linking, setLinking, isOpen, fold, go, spans, saved, onMove, onOpen, onLink })
-  useFocusRequest(ref, request, () => patch({ request: null }))
 
   const width = (range.to - range.from) * dayWidth
   const places = lines.map((_, at) => at).filter((at) => (at >= first && at <= last) || lines[at]?.row.id === current)
@@ -163,7 +166,7 @@ export function Timeline({ label, column, scale, today, rows, links = [], marker
                         onCreate={() => keys.create(row.id)}
                         onOpen={onOpen ? () => onOpen(row.id) : undefined}
                         onBlur={() => {
-                          if (request === null) keys.commit()
+                          if (going() === null) keys.commit()
                         }}
                       />
                     </div>
@@ -180,7 +183,7 @@ export function Timeline({ label, column, scale, today, rows, links = [], marker
                 onRemove={unlinking.remove}
                 onKey={unlinking.onKey}
                 onLeave={() => {
-                  if (request !== 'unlink') patch({ picked: null })
+                  if (going() !== 'unlink') patch({ picked: null })
                 }}
               />
             ) : null}

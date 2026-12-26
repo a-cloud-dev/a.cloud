@@ -1,8 +1,6 @@
-export const SIGNALS = ['gray', 'amber', 'indigo', 'green', 'blue', 'red', 'violet', 'orange', 'teal', 'pink'] as const
+export type Signal = 'gray' | 'amber' | 'indigo' | 'green' | 'blue' | 'red' | 'violet' | 'orange' | 'teal' | 'pink'
 
-export type Signal = (typeof SIGNALS)[number]
-
-export type SignalColors = Record<Signal, string>
+type SignalColors = Record<Signal, string>
 
 export const SIGNAL_LIGHT: SignalColors = {
   gray: '#8b8d93',
@@ -30,13 +28,7 @@ export const SIGNAL_DARK: SignalColors = {
   pink: '#e07fad',
 }
 
-export const LABEL_SIGNALS: readonly Signal[] = ['blue', 'green', 'amber', 'violet', 'pink', 'teal', 'orange', 'red']
-
 export const AVATAR_SIGNALS: readonly Signal[] = ['indigo', 'blue', 'teal', 'green', 'violet', 'pink', 'orange', 'red']
-
-export function signalPath(signal: Signal): string {
-  return `signal.${signal}`
-}
 
 export function signalOf(name: string, from: readonly Signal[]): Signal {
   let hash = 0

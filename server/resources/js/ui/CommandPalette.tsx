@@ -5,7 +5,7 @@ import { Command, CommandEmpty, CommandGroup, CommandInput, CommandItem, Command
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from './shadcn/dialog'
 import { useReturnFocus } from './hooks/useReturnFocus'
 
-export type PaletteAction = { id: string; label: string; icon: LucideIcon; onSelect: () => void }
+type PaletteAction = { id: string; label: string; icon: LucideIcon; onSelect: () => void }
 export type PaletteItem = { id: string; label: string; hint?: string; icon?: LucideIcon | ReactElement; keywords?: string[]; actions?: readonly PaletteAction[]; onSelect: () => void }
 export type PaletteGroup = { id: string; heading: string; items: readonly PaletteItem[] }
 

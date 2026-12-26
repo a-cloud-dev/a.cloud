@@ -49,3 +49,20 @@ describe('settings', () => {
     expect(await lint(code, 'resources/js/features/account/PasswordCard.tsx')).toEqual([])
   })
 })
+
+describe('the step of an arrow key', () => {
+  const step = "export const step = (key: string) => (key === 'ArrowDown' ? 1 : key === 'ArrowUp' ? -1 : 0)\n"
+
+  test.each([feature, 'resources/js/ui/Sample.ts', 'resources/js/ui/Sample.tsx', 'resources/js/remote/host/Sample.tsx'])('is not written anew in %s', async (path) => {
+    expect((await lint(step, path))[0]).toContain('vertical(event.key)')
+  })
+
+  test('another meaning of the key is free', async () => {
+    expect(await lint("export const edge = (key: string, end: number) => (key === 'ArrowLeft' ? 0 : end)\n", 'resources/js/ui/Sample.ts')).toEqual([])
+  })
+})
+
+test('a finger is not listened to by hand', async () => {
+  const code = "export const A = () => <div onTouchStart={() => undefined} />\n"
+  expect((await lint(code, 'resources/js/ui/Sample.tsx'))[0]).toContain('useFingerDrag')
+})

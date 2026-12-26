@@ -4,14 +4,14 @@ import { later } from '@/ui/timers'
 
 const SETTLE_MS = 30
 
-export type Link = {
+type Link = {
   emit: (node: number, name: string, detail: Json) => number
   answered: () => number
   running: () => number
   subscribe: (listener: () => void) => () => unknown
 }
 
-export type Sent = {
+type Sent = {
   name?: string
   scope: string
   node: number
@@ -93,5 +93,3 @@ export function createMoves(link: Link) {
     },
   }
 }
-
-export type Moves = ReturnType<typeof createMoves>

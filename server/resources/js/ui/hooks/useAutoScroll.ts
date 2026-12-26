@@ -4,7 +4,7 @@ import { frame } from '../timers'
 const EDGE_PX = 56
 const MAX_SPEED = 18
 
-export function autoScrollSpeed(pointerY: number, top: number, bottom: number): number {
+function autoScrollSpeed(pointerY: number, top: number, bottom: number): number {
   if (pointerY < top + EDGE_PX) return -MAX_SPEED * Math.min(1, (top + EDGE_PX - pointerY) / EDGE_PX)
   if (pointerY > bottom - EDGE_PX) return MAX_SPEED * Math.min(1, (pointerY - (bottom - EDGE_PX)) / EDGE_PX)
   return 0

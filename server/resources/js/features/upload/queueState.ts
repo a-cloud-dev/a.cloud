@@ -1,7 +1,7 @@
 import type { MessageKey } from '@/i18n'
 import type { FileEntry } from '@/types/api'
 
-export type UploadStatus = 'queued' | 'uploading' | 'done' | 'error' | 'conflict' | 'cancelled'
+type UploadStatus = 'queued' | 'uploading' | 'done' | 'error' | 'conflict' | 'cancelled'
 export type UploadError = string | { key: MessageKey }
 export type ConflictChoice = 'rename' | 'replace'
 
@@ -19,7 +19,7 @@ export type UploadItem = {
   entry: FileEntry | null
 }
 
-export type NewUpload = { name: string; size: number; mime: string; dirs: readonly string[] }
+type NewUpload = { name: string; size: number; mime: string; dirs: readonly string[] }
 
 export type QueueState = { items: readonly UploadItem[]; nextId: number }
 
@@ -38,7 +38,7 @@ export type QueueEvent =
 
 export const emptyQueue: QueueState = { items: [], nextId: 1 }
 
-export const isActive = (item: UploadItem): boolean => item.status === 'queued' || item.status === 'uploading'
+const isActive = (item: UploadItem): boolean => item.status === 'queued' || item.status === 'uploading'
 export const isOpen = (item: UploadItem): boolean => isActive(item) || item.status === 'conflict'
 
 function patch(state: QueueState, id: number, update: (item: UploadItem) => UploadItem): QueueState {

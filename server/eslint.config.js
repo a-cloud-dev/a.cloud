@@ -28,6 +28,7 @@ import {
   domSelectors,
   effectSelectors,
   failureSelectors,
+  fingerSelectors,
   formSelectors,
   httpCallSelectors,
   httpGlobals,
@@ -35,6 +36,7 @@ import {
   moduleSelectors,
   ownWordSelectors,
   rawSelectors,
+  stepSelectors,
   surfaceSelectors,
   timerSelectors,
 } from './eslint/syntax.js'
@@ -42,6 +44,7 @@ import {
 const HOOKS_DIR = 'resources/js/ui/hooks/**'
 const BROWSER_PARTS = ['resources/js/ui/**', 'resources/js/remote/host/**']
 const TIMER_FILE = 'resources/js/ui/timers.ts'
+const FINGER_FILE = 'resources/js/ui/drag.ts'
 const DRAWN_WITHOUT_PAGE = ['pages/Error', 'features/auth/AuthLayout', 'features/files/FilesBrowser', 'features/public/PublicShare'].map((name) => `resources/js/${name}.tsx`)
 
 const base = {
@@ -162,13 +165,17 @@ export default tseslint.config(
   {
     files: BROWSER_PARTS,
     rules: {
-      'no-restricted-syntax': ['error', ...memoSelectors, ...timerSelectors, ...httpCallSelectors, ...moduleSelectors],
+      'no-restricted-syntax': ['error', ...memoSelectors, ...stepSelectors, ...fingerSelectors, ...timerSelectors, ...httpCallSelectors, ...moduleSelectors],
       'no-restricted-globals': ['error', ...httpGlobals],
     },
   },
   {
     files: ['resources/js/ui/**/*.tsx'],
-    rules: { 'no-restricted-syntax': ['error', ...memoSelectors, ...timerSelectors, ...httpCallSelectors, ...moduleSelectors, ...ownWordSelectors] },
+    rules: { 'no-restricted-syntax': ['error', ...memoSelectors, ...stepSelectors, ...fingerSelectors, ...timerSelectors, ...httpCallSelectors, ...moduleSelectors, ...ownWordSelectors] },
+  },
+  {
+    files: [FINGER_FILE],
+    rules: { 'no-restricted-syntax': ['error', ...memoSelectors, ...stepSelectors, ...timerSelectors, ...httpCallSelectors, ...moduleSelectors] },
   },
   {
     files: [HOOKS_DIR],

@@ -1,5 +1,6 @@
 import { Plugin, PluginKey, type EditorState } from 'prosemirror-state'
 import type { EditorView } from 'prosemirror-view'
+import { around, vertical } from '../../keys'
 import type { Rect } from '../../Popover'
 import { createStore } from '../../store'
 
@@ -54,9 +55,9 @@ export class TriggerStore {
     const { count, pick } = this.offered
     if (!trigger || count === 0) return false
     const active = Math.min(this.get().active, count - 1)
-    if (event.key === 'ArrowDown' || event.key === 'ArrowUp') {
-      const step = event.key === 'ArrowDown' ? 1 : -1
-      this.setActive((active + step + count) % count)
+    const step = vertical(event.key)
+    if (step !== 0) {
+      this.setActive(around(active + step, count))
       return true
     }
     if (event.key === 'Enter' || event.key === 'Tab') {

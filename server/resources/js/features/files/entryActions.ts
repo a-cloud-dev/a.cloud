@@ -17,7 +17,7 @@ export type ActionId =
   | 'restore'
   | 'purge'
 
-export type ActionContext = { view: ViewKind; inFolder: boolean; hasApps?: (entry: FileEntry) => boolean }
+type ActionContext = { view: ViewKind; inFolder: boolean; hasApps?: (entry: FileEntry) => boolean }
 
 export function availableActions(entries: readonly FileEntry[], context: ActionContext): ActionId[] {
   if (entries.length === 0) return []

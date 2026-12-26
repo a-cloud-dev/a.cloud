@@ -1,8 +1,7 @@
-import { useRef, useSyncExternalStore, type KeyboardEvent } from 'react'
+import { useRef, useSyncExternalStore, type KeyboardEvent, type RefObject } from 'react'
 import { useT } from '@/i18n'
 import { cn } from '../cn'
 import { useElementSize } from '../hooks/useElementSize'
-import type { FocusRegistry } from '../hooks/useFocusRegistry'
 import { RowButton } from '../kit/RowButton'
 import { SIGNAL_BG } from '../theme/signal'
 import { useScheduleText } from './context'
@@ -31,17 +30,16 @@ type Props = {
   onEmit: (emit: Emit, at: ScheduleAnchor) => void
   onGotoDay: (day: number) => void
   onItemKey: (item: Item, event: KeyboardEvent<HTMLElement>) => void
-  register: FocusRegistry['register']
+  rootRef: RefObject<HTMLDivElement | null>
 }
 
 const HEADER_PX = 30
 const LINE_PX = 24
 
-export function MonthGrid(props: Props) {
+export function MonthGrid({ rootRef, ...props }: Props) {
   const { fmt, zone } = useScheduleText()
   const t = useT()
   const { items, itemMap } = props
-  const rootRef = useRef<HTMLDivElement>(null)
   const weeksRef = useRef<HTMLDivElement>(null)
   const size = useElementSize(weeksRef)
   const rowHeight = props.weekStarts.length > 0 ? size.height / props.weekStarts.length : 100
@@ -142,10 +140,10 @@ export function MonthGrid(props: Props) {
                           return (
                             <div
                               key={`${key}@${bar.fromColumn}`}
-                              ref={(element) => props.register(key, element)}
                               role="button"
                               tabIndex={tabbableId === key ? 0 : -1}
                               data-occ={key}
+                              data-focus={key}
                               className={cn(chipClass(entry, props.selectedId === key), 'h-4.5 text-left text-xs leading-4.5 font-medium', props.compact ? 'h-1.5 pl-1.5' : 'overflow-visible pr-1.5 pl-2.5 after:absolute after:inset-x-0 after:-inset-y-0.75', bar.continuesBefore && 'rounded-l-none *:rounded-l-none', bar.continuesAfter && 'rounded-r-none')}
                               style={{ top: itemTop + bar.lane * lineHeight, left: `calc(${(posOf(column) / count) * 100}% + 2px)`, width: `calc(${(visibleSpan / count) * 100}% - 4px)` }}
                               title={title}
@@ -164,10 +162,10 @@ export function MonthGrid(props: Props) {
                           return (
                             <div
                               key={`${key}@${line.column}`}
-                              ref={(element) => props.register(key, element)}
                               role="button"
                               tabIndex={tabbableId === key ? 0 : -1}
                               data-occ={key}
+                              data-focus={key}
                               className={cn('absolute box-border flex h-4.5 cursor-pointer items-center gap-1.5 rounded-sm px-1 text-xs leading-4.5 outline-none hover:bg-accent focus-visible:ring-2 focus-visible:ring-ring/60', entry.declined && 'line-through opacity-60', props.selectedId === key && 'ring-2 ring-primary', props.compact ? 'h-2 overflow-hidden px-0' : 'after:absolute after:inset-x-0 after:-inset-y-0.75')}
                               style={{ top: itemTop + line.lane * lineHeight, left: `calc(${(posOf(line.column) / count) * 100}% + 2px)`, width: `calc(${100 / count}% - 4px)` }}
                               title={`${title}\n${fmt.time(startMs)}`}

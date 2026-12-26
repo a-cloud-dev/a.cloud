@@ -1,7 +1,7 @@
 import type { KeyboardEvent, Ref } from 'react'
 import { useT } from '@/i18n'
 import { useDebouncedCallback } from '@/ui/hooks/useDebouncedCallback'
-import { focusFirst } from '@/ui/hooks/useHotkeys'
+import { focusFirst } from '@/ui/focus'
 import { SearchField } from '@/ui/kit'
 
 const SETTLED_MS = 180

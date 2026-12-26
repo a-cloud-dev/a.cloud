@@ -2,7 +2,7 @@ import { useEffect, useRef, useState, useSyncExternalStore } from 'react'
 import { later } from './timers'
 import { notificationState, showNotification } from './dom/browserNotifications'
 
-export type Arrival = { id: string; read: boolean }
+type Arrival = { id: string; read: boolean }
 
 const KEPT = 200
 const WATCHING = 'acloud.notices.watching'

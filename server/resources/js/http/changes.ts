@@ -3,7 +3,7 @@ import { comingBack, type Later, type LiveRooms } from './liveRooms'
 
 export type Watching = { url: string; key: string; watches: boolean }
 
-export type Reload = (only: readonly string[] | null) => Promise<void>
+type Reload = (only: readonly string[] | null) => Promise<void>
 
 const again = v.object({ only: v.array(v.string()) })
 const pause = v.object({ url: v.string(), isBusy: v.boolean() })

@@ -14,7 +14,7 @@ test('a name uses the whole row, the buttons take room only when the row is used
   const nothing = () => undefined
   await act(async () =>
     root.render(
-      <TreeItem row={row} isCurrent={false} isReachable sortable={false} over={null} register={nothing} onFocus={nothing} onKeyDown={nothing} onOpen={nothing} onToggle={nothing} onAdd={nothing} onDragStart={nothing} onDragOver={nothing} onDragLeave={nothing} onDrop={nothing} />,
+      <TreeItem row={row} isCurrent={false} isReachable sortable={false} over={null} onFocus={nothing} onKeyDown={nothing} onOpen={nothing} onToggle={nothing} onAdd={nothing} onDragStart={nothing} onDragOver={nothing} onDragLeave={nothing} onDrop={nothing} />,
     ),
   )
   const name = host.querySelector('[data-slot="tree-name"]')

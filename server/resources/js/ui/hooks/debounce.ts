@@ -1,6 +1,6 @@
 import { later } from '../timers'
 
-export type Debounced<Args extends unknown[]> = { call: (...args: Args) => void; cancel: () => void }
+type Debounced<Args extends unknown[]> = { call: (...args: Args) => void; cancel: () => void }
 
 export function debounced<Args extends unknown[]>(run: (...args: Args) => void, ms: number): Debounced<Args> {
   let stop: (() => void) | null = null
