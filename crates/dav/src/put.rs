@@ -5,13 +5,14 @@ use axum::http::StatusCode;
 use axum::response::Response;
 
 use acloud_files::locks::{Spot, require_free};
+use acloud_files::uploads::Space;
 
 use crate::conditions::{check_write, needs_lookup, write_condition};
 use crate::error::DavError;
 use crate::headers::{OC_MTIME, add_entry_headers, plain, value};
 use crate::locks::{Subject, check_if};
 use crate::meta::{
-    Digest, auto_mkcol, checksum_header, declared_length, request_mtime, total_length,
+    Digest, auto_mkcol, body_length, checksum_header, declared_length, request_mtime, total_length,
 };
 use crate::resolve::{ensure_dirs, find, parent_dir, split_name};
 use crate::state::Call;
@@ -117,11 +118,16 @@ async fn store_and_put(
         return Err(refuse(body, error).await);
     }
     let _transfer = call.transfer()?;
-    let (stored, digest) = files
-        .blobs()
-        .store(
+    let (stored, digest) = call
+        .cloud()
+        .uploads
+        .put_whole(
+            call.user_id(),
             client_body(body.into_data_stream()),
-            limit,
+            Space {
+                limit,
+                declared: body_length(headers),
+            },
             Digest::from_headers(headers),
         )
         .await?;

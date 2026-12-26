@@ -171,3 +171,55 @@ async fn the_sweep_gives_back_what_a_stopped_server_left(pool: PgPool) {
         .await
         .unwrap();
 }
+
+#[sqlx::test]
+async fn whole_files_sent_at_once_over_two_servers_stay_within_the_room(pool: PgPool) {
+    let dir = tempfile::tempdir().unwrap();
+    let servers = [
+        server(&pool, dir.path()).await,
+        server(&pool, dir.path()).await,
+    ];
+    servers[0].begin(UPLOAD).await.unwrap();
+    let piece = servers[0].put_chunk(UPLOAD, "1", whole(40), UNDECLARED);
+    piece.await.unwrap();
+
+    let endless = || whole(35).chain(stream::pending());
+    let first = servers[0].clone();
+    let sending =
+        tokio::spawn(async move { first.put_whole(PERSON, endless(), UNDECLARED, ()).await });
+    until_reserved(&pool, |bytes| bytes >= 35).await;
+
+    let beside = servers[1]
+        .put_whole(PERSON, whole(35), UNDECLARED, ())
+        .await;
+    assert!(matches!(beside, Err(Error::QuotaExceeded)), "{beside:?}");
+    let other = servers[1].put_whole(PERSON + 1, whole(35), UNDECLARED, ());
+    assert_eq!(other.await.unwrap().0.size, 35);
+
+    sending.abort();
+    until_reserved(&pool, |bytes| bytes == 0).await;
+    let cut = whole(35).chain(stream::iter([Err(io::Error::other("cut"))]));
+    let cut = servers[0].put_whole(PERSON, cut, UNDECLARED, ()).await;
+    assert!(matches!(cut, Err(Error::Io(_))), "{cut:?}");
+    assert_eq!(reserved(&pool).await, 0);
+    let after = servers[1]
+        .put_whole(PERSON, whole(35), UNDECLARED, ())
+        .await;
+    assert_eq!(after.unwrap().0.size, 35);
+    assert_eq!(files_in(&dir.path().join("staging")), 0);
+}
+
+#[sqlx::test]
+async fn the_sweep_forgets_a_whole_file_of_a_stopped_server(pool: PgPool) {
+    let dir = tempfile::tempdir().unwrap();
+    let uploads = server(&pool, dir.path()).await;
+    sqlx::query("INSERT INTO upload_reservations (user_id, bytes, renewed_at) VALUES ($1, 90, 0)")
+        .bind(PERSON)
+        .execute(&pool)
+        .await
+        .unwrap();
+
+    uploads.sweep().await.unwrap();
+
+    assert_eq!(reserved(&pool).await, 0);
+}

@@ -25,10 +25,15 @@ const FORGOTTEN: &str =
     "SELECT id, user_id, upload FROM upload_reservations WHERE renewed_at <= $1 ORDER BY id";
 const FORGET: &str = "DELETE FROM upload_reservations WHERE id = ANY($1) AND renewed_at <= $2";
 
+#[derive(Clone, Copy)]
+pub(super) enum Sending<'a> {
+    Piece { of: Upload<'a>, name: &'a str },
+    Whole { person: i64 },
+}
+
 pub(super) struct Reservation<'a> {
     uploads: &'a Uploads,
-    upload: Upload<'a>,
-    chunk: &'a str,
+    sending: Sending<'a>,
     limit: i64,
     row: Row,
     bytes: i64,
@@ -61,6 +66,29 @@ fn require_one(done: &sqlx::postgres::PgQueryResult) -> Result<()> {
         Ok(())
     } else {
         Err(Error::Busy)
+    }
+}
+
+impl<'a> Sending<'a> {
+    const fn person(self) -> i64 {
+        match self {
+            Self::Piece { of, .. } => of.person,
+            Self::Whole { person } => person,
+        }
+    }
+
+    const fn upload(self) -> Option<&'a str> {
+        match self {
+            Self::Piece { of, .. } => Some(of.name),
+            Self::Whole { .. } => None,
+        }
+    }
+
+    async fn stored_beside(self, uploads: &Uploads) -> Result<i64> {
+        match self {
+            Self::Piece { of, name } => uploads.stored_beside(of, name).await,
+            Self::Whole { person } => uploads.open_bytes(person, None).await,
+        }
     }
 }
 
@@ -98,23 +126,21 @@ async fn remove(db: &Db, id: i64) -> Result<()> {
 impl<'a> Reservation<'a> {
     pub(super) async fn open(
         uploads: &'a Uploads,
-        upload: Upload<'a>,
-        chunk: &'a str,
+        sending: Sending<'a>,
         limit: i64,
         declared: Option<i64>,
     ) -> Result<Self> {
         let mut tx = uploads.db.begin();
-        tx.hold(&[queue_of(upload.person)]).await?;
+        tx.hold(&[queue_of(sending.person())]).await?;
         let id: i64 = sqlx::query_scalar(OPEN)
-            .bind(upload.person)
-            .bind(upload.name)
+            .bind(sending.person())
+            .bind(sending.upload())
             .bind(unix_now())
             .fetch_one(tx.conn().await?)
             .await?;
         let mut new = Self {
             uploads,
-            upload,
-            chunk,
+            sending,
             limit,
             row: Row {
                 db: uploads.db.clone(),
@@ -176,7 +202,7 @@ impl<'a> Reservation<'a> {
             return Ok(());
         }
         let mut tx = self.uploads.db.begin();
-        tx.hold(&[queue_of(self.upload.person)]).await?;
+        tx.hold(&[queue_of(self.sending.person())]).await?;
         let bytes = self.grown(&mut tx, missing, ahead).await?;
         tx.commit().await?;
         self.bytes = bytes;
@@ -186,10 +212,10 @@ impl<'a> Reservation<'a> {
 
     async fn grown(&self, tx: &mut Tx, needed: i64, ahead: fn(i64) -> i64) -> Result<i64> {
         let held: i64 = sqlx::query_scalar(HELD)
-            .bind(self.upload.person)
+            .bind(self.sending.person())
             .fetch_one(tx.conn().await?)
             .await?;
-        let stored = self.uploads.stored_beside(self.upload, self.chunk).await?;
+        let stored = self.sending.stored_beside(self.uploads).await?;
         let room = self.limit.saturating_sub(stored).saturating_sub(held);
         if needed > room {
             return Err(Error::QuotaExceeded);
@@ -207,7 +233,7 @@ impl<'a> Reservation<'a> {
 
     pub(super) async fn finish(&mut self, from: &Path, to: &Path) -> Result<()> {
         let mut tx = self.uploads.db.begin();
-        tx.hold(&[queue_of(self.upload.person)]).await?;
+        tx.hold(&[queue_of(self.sending.person())]).await?;
         let done = sqlx::query(CLOSE)
             .bind(self.row.id)
             .execute(tx.conn().await?)
@@ -227,18 +253,17 @@ impl<'a> Reservation<'a> {
 pub(super) async fn sweep(uploads: &Uploads) -> Result<()> {
     let forgotten_at = unix_now() - FORGOTTEN_AFTER_SECONDS;
     let mut c = uploads.db.connection().await?;
-    let forgotten: Vec<(i64, i64, String)> = sqlx::query_as(FORGOTTEN)
+    let forgotten: Vec<(i64, i64, Option<String>)> = sqlx::query_as(FORGOTTEN)
         .bind(forgotten_at)
         .fetch_all(&mut *c)
         .await?;
     drop(c);
     let mut ids = Vec::with_capacity(forgotten.len());
     for (id, person, name) in forgotten {
-        let folder = uploads.folder(Upload {
-            person,
-            name: &name,
-        })?;
-        super::discard(&folder.join(format!("{TEMP_PREFIX}{id}"))).await;
+        if let Some(name) = &name {
+            let folder = uploads.folder(Upload { person, name })?;
+            super::discard(&folder.join(format!("{TEMP_PREFIX}{id}"))).await;
+        }
         ids.push(id);
     }
     let mut c = uploads.db.connection().await?;

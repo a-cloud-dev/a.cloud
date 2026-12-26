@@ -72,6 +72,10 @@ pub(crate) fn declared_length(headers: &HeaderMap) -> i64 {
     .unwrap_or(0)
 }
 
+pub(crate) fn body_length(headers: &HeaderMap) -> Option<i64> {
+    text(headers, "content-length").and_then(|length| length.trim().parse().ok())
+}
+
 pub(crate) fn checksum_header(headers: &HeaderMap) -> Option<String> {
     let (kind, hex) = text(headers, "oc-checksum")?.trim().split_once(':')?;
     let kind = kind.trim().to_ascii_uppercase();

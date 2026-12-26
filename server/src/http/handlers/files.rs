@@ -4,8 +4,10 @@ use acloud_base::client_body;
 use acloud_core::Cloud;
 use acloud_core::files::{Condition, Put};
 use acloud_dav::ClientAddress;
+use acloud_files::uploads::Space;
 use axum::Extension;
 use axum::body::Body;
+use axum::http::{HeaderMap, header};
 use laravel::prelude::*;
 
 use super::file_content::client_of;
@@ -45,6 +47,7 @@ pub async fn store(
     Query(upload): Query<Upload>,
     cloud: Inject<Cloud>,
     address: Option<Extension<ClientAddress>>,
+    headers: HeaderMap,
     body: Body,
 ) -> Result<Response> {
     let user_id = account.user.id;
@@ -52,12 +55,14 @@ pub async fn store(
         .transfers
         .acquire(Some(user_id), &client_of(address))?;
     let limit = cloud.files.upload_limit(user_id, upload.parent_id).await?;
-    let blob = match cloud
-        .files
-        .blobs()
-        .store(client_body(body.into_data_stream()), limit, ())
-        .await
-    {
+    let space = Space {
+        limit,
+        declared: headers
+            .get(header::CONTENT_LENGTH)
+            .and_then(|length| length.to_str().ok()?.parse().ok()),
+    };
+    let chunks = client_body(body.into_data_stream());
+    let blob = match cloud.uploads.put_whole(user_id, chunks, space, ()).await {
         Ok((blob, ())) => blob,
         Err(error) => return Err(cloud.files.name_quota(upload.parent_id, error).await.into()),
     };

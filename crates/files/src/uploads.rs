@@ -15,8 +15,9 @@ use crate::blobs::{Blobs, Staged, StoredBlob, StreamError};
 use crate::pipeline::write_file;
 
 mod reservation;
+mod whole;
 
-use reservation::Reservation;
+use reservation::{Reservation, Sending};
 
 const MAX_NAME_LENGTH: usize = 128;
 const STALE_AFTER: Duration = Duration::from_secs(24 * 60 * 60);
@@ -158,7 +159,11 @@ impl Uploads {
         }
         let mut reservation = match space.limit {
             Some(limit) => {
-                let open = Reservation::open(self, upload, chunk, limit, space.declared);
+                let piece = Sending::Piece {
+                    of: upload,
+                    name: chunk,
+                };
+                let open = Reservation::open(self, piece, limit, space.declared);
                 Some(open.await?)
             }
             None => None,
@@ -179,15 +184,17 @@ impl Uploads {
             .filter(|existing| existing.name != chunk)
             .map(|existing| existing.size)
             .sum();
-        Ok(own.saturating_add(self.open_bytes(upload).await?))
+        Ok(own.saturating_add(self.open_bytes(upload.person, Some(upload.name)).await?))
     }
 
-    async fn open_bytes(&self, except: Upload<'_>) -> Result<i64> {
-        let user = self.root.join(except.person.to_string());
-        let mut uploads = fs::read_dir(&user).await.map_err(not_found)?;
+    async fn open_bytes(&self, person: i64, except: Option<&str>) -> Result<i64> {
+        let folder = self.root.join(person.to_string());
+        let Some(mut uploads) = if_present(fs::read_dir(&folder).await)? else {
+            return Ok(0);
+        };
         let mut total = 0_i64;
         while let Some(upload) = uploads.next_entry().await? {
-            if upload.file_name() == except.name {
+            if except.is_some_and(|name| upload.file_name() == name) {
                 continue;
             }
             total = total.saturating_add(self.folder_total(&upload.path()).await?);

@@ -64,5 +64,6 @@ mod sso;
 mod support;
 mod sweep;
 mod team_folders;
+mod upload_room;
 mod user_deletion;
 mod version_downloads;
