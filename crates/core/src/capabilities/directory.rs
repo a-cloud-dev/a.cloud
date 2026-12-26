@@ -1,6 +1,8 @@
 use std::collections::HashMap;
 
 use super::{Capabilities, CapabilityError, CapabilityResult, Invocation};
+use crate::capabilities::identity::asking;
+use crate::capabilities::identity::require_user;
 use crate::users::person_named;
 
 const MAX_FOUND: u32 = 50;
@@ -112,7 +114,7 @@ impl Capabilities {
         invocation: &Invocation,
         people: &[String],
     ) -> CapabilityResult<Vec<Option<String>>> {
-        self.require_user(invocation).await?;
+        require_user(&mut *self.db.acquire().await?, invocation).await?;
         require_few(people.len())?;
         let ids: Vec<Option<i64>> = people.iter().map(|id| id.parse().ok()).collect();
         let found: Vec<(i64, String)> = sqlx::query_as(ACCOUNTS)
@@ -131,7 +133,7 @@ impl Capabilities {
         invocation: &Invocation,
         addresses: &[String],
     ) -> CapabilityResult<Vec<Option<Party>>> {
-        self.require_user(invocation).await?;
+        require_user(&mut *self.db.acquire().await?, invocation).await?;
         require_few(addresses.len())?;
         let (asked, is_mail): (Vec<&str>, Vec<bool>) =
             addresses.iter().map(|text| address(text)).unzip();
@@ -156,7 +158,7 @@ impl Capabilities {
         text: &str,
         limit: u32,
     ) -> CapabilityResult<Vec<Party>> {
-        self.require_user(invocation).await?;
+        require_user(&mut *self.db.acquire().await?, invocation).await?;
         if text.len() > MAX_TEXT {
             return Err(CapabilityError::Limit("the text is too long".into()));
         }
@@ -173,7 +175,7 @@ impl Capabilities {
         invocation: &Invocation,
         wanted: &[PartyRef],
     ) -> CapabilityResult<Vec<Party>> {
-        self.require_user(invocation).await?;
+        require_user(&mut *self.db.acquire().await?, invocation).await?;
         require_few(wanted.len())?;
         let of = |is_group: bool| -> Vec<i64> {
             wanted
@@ -194,15 +196,16 @@ impl Capabilities {
         invocation: &Invocation,
         group: Option<i64>,
     ) -> CapabilityResult<i64> {
-        let found: Option<(bool, bool)> = match self.asking(invocation).await? {
-            Some(person) => sqlx::query_as(IS_THEIRS).bind(group).bind(person),
-            None => sqlx::query_as(IS_GIVEN)
-                .bind(group)
-                .bind(&invocation.tenant)
-                .bind(&invocation.plugin),
-        }
-        .fetch_optional(&self.db)
-        .await?;
+        let found: Option<(bool, bool)> =
+            match asking(&mut *self.db.acquire().await?, invocation).await? {
+                Some(person) => sqlx::query_as(IS_THEIRS).bind(group).bind(person),
+                None => sqlx::query_as(IS_GIVEN)
+                    .bind(group)
+                    .bind(&invocation.tenant)
+                    .bind(&invocation.plugin),
+            }
+            .fetch_optional(&self.db)
+            .await?;
         match (found, group) {
             (Some((true, true)), Some(group)) => Ok(group),
             (Some((true, _)), _) => Err(CapabilityError::NotFound),

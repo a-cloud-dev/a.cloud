@@ -7,6 +7,7 @@ use sqlx::types::Json;
 
 use super::others::REGISTERED;
 use super::{audited, check_reference, lock_resource, owned};
+use crate::capabilities::identity::require_user;
 use crate::capabilities::{Capabilities, CapabilityError, CapabilityResult, Invocation};
 use crate::iam::plugin::{LiveRights, declared_kinds};
 
@@ -90,7 +91,7 @@ impl Capabilities {
         guard: &RoomGuard,
     ) -> CapabilityResult<()> {
         check_reference(kind, id)?;
-        let user = self.require_user(invocation).await?;
+        let user = require_user(&mut *self.db.acquire().await?, invocation).await?;
         self.check_guard(invocation, kind, guard).await?;
         let resource = owned(invocation, kind, id);
         let standing = self.standing(invocation, &resource, user).await?;

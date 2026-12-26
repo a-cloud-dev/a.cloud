@@ -1,5 +1,6 @@
 use super::others::{Person, one_sees};
 use super::{check_reference, owned, unavailable};
+use crate::capabilities::identity::asking;
 use crate::capabilities::{Capabilities, CapabilityError, CapabilityResult, Invocation};
 use crate::iam::plugin::PluginRules;
 
@@ -51,7 +52,7 @@ impl Capabilities {
         asked: PeopleAsked<'_>,
     ) -> CapabilityResult<PeoplePage> {
         let after = asked.checked()?;
-        let user = self.asking(invocation).await?;
+        let user = asking(&mut *self.db.acquire().await?, invocation).await?;
         let declared = self.declared(invocation, asked.kind).await?;
         if let Some(action) = asked.action {
             declared.require_known(action)?;

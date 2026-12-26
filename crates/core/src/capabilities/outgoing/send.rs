@@ -1,6 +1,7 @@
 use super::compose::{MailAddressee, MailDraft};
 use super::{Capabilities, CapabilityError, CapabilityResult, Invocation};
 use crate::capabilities::CallBlobs;
+use crate::capabilities::identity::require_user;
 use crate::outgoing::Outgoing;
 use crate::secret::unix_now;
 
@@ -89,7 +90,7 @@ impl Capabilities {
         &self,
         invocation: &Invocation,
     ) -> CapabilityResult<Vec<MailIdentity>> {
-        let user = self.require_user(invocation).await?;
+        let user = require_user(&mut *self.db.acquire().await?, invocation).await?;
         if self.sender().await?.is_none() {
             return Ok(Vec::new());
         }
@@ -122,7 +123,7 @@ impl Capabilities {
         invocation: &Invocation,
         ids: &[String],
     ) -> CapabilityResult<Vec<Submitted>> {
-        let user = self.require_user(invocation).await?;
+        let user = require_user(&mut *self.db.acquire().await?, invocation).await?;
         if ids.len() > MAX_ASKED {
             return Err(CapabilityError::Limit("at most 50 at once".into()));
         }
@@ -208,7 +209,7 @@ impl Capabilities {
         request: &SendRequest,
         call: &CallBlobs,
     ) -> CapabilityResult<Submitted> {
-        let user = self.require_user(invocation).await?;
+        let user = require_user(&mut *self.db.acquire().await?, invocation).await?;
         let (plugin, key) = (invocation.plugin.as_str(), request.key.as_str());
         if key.is_empty() || key.len() > MAX_KEY {
             return Err(CapabilityError::Invalid("a key has 1 to 128 bytes".into()));
@@ -227,7 +228,7 @@ impl Capabilities {
     }
 
     pub async fn cancel_mail(&self, invocation: &Invocation, id: &str) -> CapabilityResult<()> {
-        let user = self.require_user(invocation).await?;
+        let user = require_user(&mut *self.db.acquire().await?, invocation).await?;
         let id = number(id)?;
         let removed = sqlx::query(CANCEL)
             .bind(user)

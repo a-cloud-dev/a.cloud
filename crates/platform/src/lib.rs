@@ -22,7 +22,7 @@ mod work;
 use std::sync::Arc;
 
 use acloud_core::capabilities::{
-    Capabilities, CapabilityError, Invocation as CoreInvocation, Principal, sql::SqlHost,
+    Capabilities, CapabilityError, Invocation as CoreInvocation, Principal, grant, sql::SqlHost,
 };
 use acloud_runtime::{
     Fault, FaultKind, Identity, Invocation, PlatformInterface, PlatformProvider, PlatformSession,
@@ -141,10 +141,9 @@ impl PlatformProvider for Platform {
     }
 
     async fn authorize(&self, invocation: &Invocation, interface: &str) -> Result<(), Fault> {
-        self.capabilities
-            .require_grant(&core_invocation(invocation)?, interface)
-            .await
-            .map_err(fault)
+        let by = core_invocation(invocation)?;
+        let mut c = self.capabilities.connection().await.map_err(fault)?;
+        grant::require(&mut c, &by, interface).await.map_err(fault)
     }
 
     fn session(&self, invocation: &Invocation) -> Box<dyn PlatformSession> {

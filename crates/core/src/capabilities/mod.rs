@@ -6,10 +6,9 @@ mod channel;
 mod directory;
 mod drive;
 mod finding;
-mod grant;
+pub mod grant;
 mod hooks;
-mod hosts;
-mod identity;
+pub mod identity;
 mod indexing;
 mod key_admin;
 mod live;
@@ -18,7 +17,7 @@ mod news;
 mod notices;
 mod outgoing;
 mod own_keys;
-mod peers;
+pub mod peers;
 mod pending;
 mod recent;
 mod reservations;
@@ -74,7 +73,8 @@ pub use transaction::PlatformTransaction;
 pub use uploads::{PluginFile, Uploader};
 pub use work::{Claim, Delivery, NewJob, Work, WorkRest};
 
-use sqlx::PgPool;
+use sqlx::pool::PoolConnection;
+use sqlx::{PgPool, Postgres};
 
 use crate::plugins::Proof;
 
@@ -171,6 +171,10 @@ impl Capabilities {
 
     pub fn with_proof(self, proof: Proof) -> Self {
         Self { proof, ..self }
+    }
+
+    pub async fn connection(&self) -> CapabilityResult<PoolConnection<Postgres>> {
+        Ok(self.db.acquire().await?)
     }
 
     pub const fn proof(&self) -> &Proof {

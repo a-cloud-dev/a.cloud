@@ -1,6 +1,6 @@
 use acloud_core::capabilities::{
     AccessiblePage, ActorKind, Capabilities, Grantee, Invocation, Level, LogLine, Member,
-    PeopleAsked, PeoplePage, Resource, ResourceShare, SettingValue,
+    PeopleAsked, PeoplePage, Resource, ResourceShare, SettingValue, identity, peers,
 };
 use acloud_runtime::{Fault, Val};
 
@@ -17,7 +17,8 @@ pub(crate) async fn identity(
 ) -> Result<Option<Val>, Fault> {
     match (function, args) {
         ("current", []) => {
-            let actor = capabilities.actor(invocation).await.map_err(fault)?;
+            let mut c = capabilities.connection().await.map_err(fault)?;
+            let actor = identity::actor(&mut c, invocation).await.map_err(fault)?;
             let kind = match actor.kind {
                 ActorKind::User => "user",
                 ActorKind::Service => "service",
@@ -32,8 +33,8 @@ pub(crate) async fn identity(
             ])))
         }
         ("lookup", [ids]) => {
-            let people = capabilities
-                .people(invocation, &texts(ids)?)
+            let mut c = capabilities.connection().await.map_err(fault)?;
+            let people = identity::people(&mut c, invocation, &texts(ids)?)
                 .await
                 .map_err(fault)?;
             Ok(Some(Val::List(
@@ -301,8 +302,8 @@ pub(crate) async fn peers(
     let ("is-installed", [plugin]) = (function, args) else {
         return Err(malformed());
     };
-    let found = capabilities
-        .is_peer_installed(invocation, text(plugin)?)
+    let mut c = capabilities.connection().await.map_err(fault)?;
+    let found = peers::is_installed(&mut c, invocation, text(plugin)?)
         .await
         .map_err(fault)?;
     Ok(Some(Val::Bool(found)))

@@ -1,4 +1,4 @@
-use acloud_core::capabilities::{CapabilityError, Secret};
+use acloud_core::capabilities::{CapabilityError, Secret, grant};
 use acloud_runtime::Val;
 use reqwest::header::{AUTHORIZATION, CONTENT_TYPE, COOKIE, HeaderMap, HeaderValue, LOCATION};
 use reqwest::{Client, Method, Response, StatusCode, Url};
@@ -69,10 +69,9 @@ impl Gateway {
         if target.port != self.outbound.port {
             return Err(CapabilityError::Denied);
         }
-        exchange
-            .capabilities
-            .require_host(exchange.invocation, &target.host)
-            .await?;
+        let mut c = exchange.capabilities.connection().await?;
+        grant::require_host(&mut c, exchange.invocation, &target.host).await?;
+        drop(c);
         Ok(Route {
             client: self.servers.public((&self.outbound, proof), seen)?,
             is_inside: false,
