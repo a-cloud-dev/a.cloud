@@ -15,7 +15,7 @@ pub mod transactions;
 mod turns;
 
 pub use client_body::{BrokenBody, client_body, read_failure};
-pub use ctx::{ADMINISTER, Actor, Ctx, Gate, Keys, Lens};
+pub use ctx::{ADMINISTER, ADMINISTRATION, Actor, Ctx, Gate, Keys, Lens};
 pub use db::{BACKUP_LOCK, Db, Tx};
 pub use error::{Error, Result};
 pub use own_path::is_own_path;

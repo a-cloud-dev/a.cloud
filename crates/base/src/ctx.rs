@@ -4,6 +4,7 @@ use sqlx::PgConnection;
 use crate::{Error, Result};
 
 pub const ADMINISTER: &str = "system.administer";
+pub const ADMINISTRATION: [&str; 2] = [ADMINISTER, "iam.manage"];
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
 pub enum Actor {
