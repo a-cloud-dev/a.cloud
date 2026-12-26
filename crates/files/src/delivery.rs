@@ -28,7 +28,7 @@ pub fn matches_any(tags: &str, etag: &str) -> bool {
 pub fn shown(mime: &str, wants_download: bool) -> Shown {
     let essence = mime.split(';').next().unwrap_or_default();
     let essence = essence.trim().to_ascii_lowercase();
-    if wants_download || !is_safe_inline(&essence) {
+    if wants_download || !is_well_formed(&essence) || !is_safe_inline(&essence) {
         return Shown {
             mime: "application/octet-stream".to_owned(),
             is_inline: false,
@@ -43,6 +43,19 @@ pub fn shown(mime: &str, wants_download: bool) -> Shown {
         mime,
         is_inline: true,
     }
+}
+
+fn is_well_formed(essence: &str) -> bool {
+    let is_name = |name: &str| {
+        let mut bytes = name.bytes();
+        bytes
+            .next()
+            .is_some_and(|first| first.is_ascii_alphanumeric())
+            && bytes.all(|byte| byte.is_ascii_alphanumeric() || b"!#$&-^_.+".contains(&byte))
+    };
+    essence
+        .split_once('/')
+        .is_some_and(|(family, kind)| is_name(family) && is_name(kind))
 }
 
 fn is_safe_inline(essence: &str) -> bool {
@@ -168,5 +181,30 @@ mod tests {
         assert!(!shown("text/html", true).is_inline);
         assert_eq!(shown("text/html", false).mime, "text/plain; charset=utf-8");
         assert!(!shown("application/x-msdownload", false).is_inline);
+    }
+
+    #[test]
+    fn a_type_that_is_not_well_formed_is_a_download() {
+        let broken = [
+            "text/",
+            "image/",
+            "image",
+            "image/*",
+            "image/png/x",
+            "image/png,text/html",
+            "image/png\r\nx-more: 1",
+            "text/ht ml",
+            "audio/m\u{f6}p3",
+            "",
+        ];
+        for mime in broken {
+            let download = Shown {
+                mime: "application/octet-stream".to_owned(),
+                is_inline: false,
+            };
+            assert_eq!(shown(mime, false), download, "{mime:?}");
+        }
+        assert!(shown("audio/x-m4a", false).is_inline);
+        assert!(shown("image/vnd.adobe.photoshop", false).is_inline);
     }
 }
