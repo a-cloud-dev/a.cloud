@@ -1,6 +1,9 @@
 use std::collections::HashMap;
 
-use super::{Capabilities, CapabilityError, CapabilityResult, Invocation};
+use sqlx::PgPool;
+
+use super::{CapabilityError, CapabilityResult, Invocation};
+use crate::capabilities::identity::{asking, require_user};
 use crate::users::person_named;
 
 const MAX_FOUND: u32 = 50;
@@ -106,13 +109,22 @@ fn require_few(asked: usize) -> CapabilityResult<()> {
     Ok(())
 }
 
-impl Capabilities {
+#[derive(Clone)]
+pub struct Directory {
+    db: PgPool,
+}
+
+impl Directory {
+    pub const fn new(db: PgPool) -> Self {
+        Self { db }
+    }
+
     pub async fn accounts(
         &self,
-        invocation: &Invocation,
+        by: &Invocation,
         people: &[String],
     ) -> CapabilityResult<Vec<Option<String>>> {
-        self.require_user(invocation).await?;
+        require_user(&mut *self.db.acquire().await?, by).await?;
         require_few(people.len())?;
         let ids: Vec<Option<i64>> = people.iter().map(|id| id.parse().ok()).collect();
         let found: Vec<(i64, String)> = sqlx::query_as(ACCOUNTS)
@@ -126,12 +138,12 @@ impl Capabilities {
             .collect())
     }
 
-    pub async fn parties_by_address(
+    pub async fn by_address(
         &self,
-        invocation: &Invocation,
+        by: &Invocation,
         addresses: &[String],
     ) -> CapabilityResult<Vec<Option<Party>>> {
-        self.require_user(invocation).await?;
+        require_user(&mut *self.db.acquire().await?, by).await?;
         require_few(addresses.len())?;
         let (asked, is_mail): (Vec<&str>, Vec<bool>) =
             addresses.iter().map(|text| address(text)).unzip();
@@ -150,13 +162,13 @@ impl Capabilities {
             .collect())
     }
 
-    pub async fn find_parties(
+    pub async fn find(
         &self,
-        invocation: &Invocation,
+        by: &Invocation,
         text: &str,
         limit: u32,
     ) -> CapabilityResult<Vec<Party>> {
-        self.require_user(invocation).await?;
+        require_user(&mut *self.db.acquire().await?, by).await?;
         if text.len() > MAX_TEXT {
             return Err(CapabilityError::Limit("the text is too long".into()));
         }
@@ -168,12 +180,12 @@ impl Capabilities {
         Ok(found.into_iter().map(party).collect())
     }
 
-    pub async fn lookup_parties(
+    pub async fn lookup(
         &self,
-        invocation: &Invocation,
+        by: &Invocation,
         wanted: &[PartyRef],
     ) -> CapabilityResult<Vec<Party>> {
-        self.require_user(invocation).await?;
+        require_user(&mut *self.db.acquire().await?, by).await?;
         require_few(wanted.len())?;
         let of = |is_group: bool| -> Vec<i64> {
             wanted
@@ -189,17 +201,15 @@ impl Capabilities {
             .await?;
         Ok(found.into_iter().map(party).collect())
     }
-    async fn require_group(
-        &self,
-        invocation: &Invocation,
-        group: Option<i64>,
-    ) -> CapabilityResult<i64> {
-        let found: Option<(bool, bool)> = match self.asking(invocation).await? {
+
+    async fn require_group(&self, by: &Invocation, group: Option<i64>) -> CapabilityResult<i64> {
+        let person = asking(&mut *self.db.acquire().await?, by).await?;
+        let found: Option<(bool, bool)> = match person {
             Some(person) => sqlx::query_as(IS_THEIRS).bind(group).bind(person),
             None => sqlx::query_as(IS_GIVEN)
                 .bind(group)
-                .bind(&invocation.tenant)
-                .bind(&invocation.plugin),
+                .bind(&by.tenant)
+                .bind(&by.plugin),
         }
         .fetch_optional(&self.db)
         .await?;
@@ -210,14 +220,14 @@ impl Capabilities {
         }
     }
 
-    pub async fn group_members(
+    pub async fn members(
         &self,
-        invocation: &Invocation,
+        by: &Invocation,
         group: &str,
         after: Option<&str>,
         limit: u32,
     ) -> CapabilityResult<Vec<Party>> {
-        let group = self.require_group(invocation, group.parse().ok()).await?;
+        let group = self.require_group(by, group.parse().ok()).await?;
         let after: i64 = after
             .map_or(Ok(0), str::parse)
             .map_err(|_| CapabilityError::Invalid("after is not the id of a person".into()))?;

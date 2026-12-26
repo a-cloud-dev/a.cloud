@@ -2,11 +2,10 @@ use std::collections::{BTreeMap, HashMap};
 use std::sync::{Arc, Mutex, PoisonError};
 
 use serde_json::Value;
-use sqlx::PgConnection;
+use sqlx::{PgConnection, PgPool};
 
 use super::audit::record;
-use super::{Capabilities, CapabilityError, CapabilityResult, Invocation};
-use crate::plugins::Plugins;
+use super::{CapabilityError, CapabilityResult, Invocation};
 use crate::secret::unix_now;
 
 pub const MAX_SETTING_TEXT: usize = 4096;
@@ -31,7 +30,7 @@ struct Declared {
 }
 
 #[derive(Clone, Default)]
-pub(super) struct Declarations(Arc<Mutex<HashMap<Artifact, Declared>>>);
+struct Declarations(Arc<Mutex<HashMap<Artifact, Declared>>>);
 
 impl Declarations {
     fn held(&self, artifact: &Artifact) -> Option<Declared> {
@@ -128,18 +127,27 @@ fn refuse_secret(kind: &str) -> CapabilityResult<()> {
     Ok(())
 }
 
-impl Capabilities {
-    pub async fn setting(
-        &self,
-        invocation: &Invocation,
-        name: &str,
-    ) -> CapabilityResult<Option<SettingValue>> {
-        let artifact = (invocation.plugin.clone(), invocation.digest.clone());
+#[derive(Clone)]
+pub struct Settings {
+    db: PgPool,
+    declarations: Declarations,
+}
+
+impl Settings {
+    pub fn new(db: PgPool) -> Self {
+        Self {
+            db,
+            declarations: Declarations::default(),
+        }
+    }
+
+    pub async fn get(&self, by: &Invocation, name: &str) -> CapabilityResult<Option<SettingValue>> {
+        let artifact = (by.plugin.clone(), by.digest.clone());
         let held = self.declarations.held(&artifact);
         let found: Option<(String, Option<Value>, Option<Value>)> = sqlx::query_as(STORED)
-            .bind(&invocation.plugin)
-            .bind(&invocation.digest)
-            .bind(&invocation.scope)
+            .bind(&by.plugin)
+            .bind(&by.digest)
+            .bind(&by.scope)
             .bind(name)
             .bind(held.as_ref().map(|held| held.row.as_str()))
             .fetch_optional(&self.db)
@@ -159,7 +167,7 @@ impl Capabilities {
         Ok(SettingValue::current(kind, stored.as_ref(), default))
     }
 
-    pub async fn write_settings(
+    pub async fn write(
         &self,
         scope: &str,
         plugin: &str,
@@ -169,33 +177,31 @@ impl Capabilities {
         let mut tx = self.db.begin().await?;
         require_operator(&mut tx, operator).await?;
         for (name, value) in changes {
-            write(&mut tx, (scope, plugin, name), value.as_ref(), operator).await?;
+            write_one(&mut tx, (scope, plugin, name), value.as_ref(), operator).await?;
         }
         tx.commit().await?;
         Ok(())
     }
 }
 
-impl Plugins {
-    pub async fn component_settings(
-        &self,
-        scope: &str,
-    ) -> crate::Result<BTreeMap<String, BTreeMap<String, Value>>> {
-        let rows: Vec<(String, String, Value)> = sqlx::query_as(
-            "SELECT plugin_id, name, value FROM plugin_component_settings WHERE scope = $1",
-        )
-        .bind(scope)
-        .fetch_all(&self.db)
-        .await?;
-        let mut found: BTreeMap<String, BTreeMap<String, Value>> = BTreeMap::new();
-        for (plugin, name, value) in rows {
-            found.entry(plugin).or_default().insert(name, value);
-        }
-        Ok(found)
+pub async fn all(
+    c: &mut PgConnection,
+    scope: &str,
+) -> crate::Result<BTreeMap<String, BTreeMap<String, Value>>> {
+    let rows: Vec<(String, String, Value)> = sqlx::query_as(
+        "SELECT plugin_id, name, value FROM plugin_component_settings WHERE scope = $1",
+    )
+    .bind(scope)
+    .fetch_all(c)
+    .await?;
+    let mut found: BTreeMap<String, BTreeMap<String, Value>> = BTreeMap::new();
+    for (plugin, name, value) in rows {
+        found.entry(plugin).or_default().insert(name, value);
     }
+    Ok(found)
 }
 
-async fn write(
+async fn write_one(
     connection: &mut PgConnection,
     (scope, plugin, name): (&str, &str, &str),
     value: Option<&SettingValue>,

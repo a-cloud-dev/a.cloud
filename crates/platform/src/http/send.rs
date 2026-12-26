@@ -1,4 +1,4 @@
-use acloud_core::capabilities::{ApprovedServer, CapabilityError, Secret};
+use acloud_core::capabilities::{ApprovedServer, CapabilityError, Secret, grant};
 use acloud_runtime::Val;
 use reqwest::header::{AUTHORIZATION, CONTENT_TYPE, COOKIE, HeaderMap, HeaderValue, LOCATION};
 use reqwest::{Client, Method, Response, StatusCode, Url};
@@ -52,7 +52,8 @@ impl Gateway {
         let seen = proof.revision();
         let server = exchange
             .capabilities
-            .server_at(exchange.invocation, &target.host, target.port)
+            .servers
+            .at(exchange.invocation, &target.host, target.port)
             .await?;
         if let Some(server) = server {
             let client =
@@ -67,10 +68,9 @@ impl Gateway {
         if target.port != self.outbound.port {
             return Err(CapabilityError::Denied);
         }
-        exchange
-            .capabilities
-            .require_host(exchange.invocation, &target.host)
-            .await?;
+        let mut c = exchange.capabilities.connection().await?;
+        grant::require_host(&mut c, exchange.invocation, &target.host).await?;
+        drop(c);
         Ok(Route {
             client: self.servers.public((&self.outbound, proof), seen)?,
             allowed: Allowed {
@@ -99,6 +99,7 @@ impl Gateway {
                 HeaderText::Signed { name, claims } => {
                     let pass = exchange
                         .capabilities
+                        .secrets
                         .signed_for(exchange.invocation, (name, claims), (host, is_entered))
                         .await?;
                     (pass, "Bearer ")
@@ -115,7 +116,8 @@ impl Gateway {
     async fn kept(&self, exchange: &Exchange<'_>, name: &str, host: &str) -> Outcome<Secret> {
         exchange
             .capabilities
-            .secret_for_host(exchange.invocation, name, host)
+            .secrets
+            .open(exchange.invocation, name, host)
             .await
     }
 
@@ -126,7 +128,10 @@ impl Gateway {
             Body::Blob(id) => id,
         };
         let (capabilities, invocation) = (exchange.capabilities, exchange.invocation);
-        let found = capabilities.blob(invocation, id, exchange.blobs).await?;
+        let found = capabilities
+            .blobs
+            .find(invocation, id, exchange.blobs)
+            .await?;
         if found.size > MAX_BODY as u64 {
             return Err(CapabilityError::Limit("a request is 32 MiB at most".into()));
         }
@@ -134,7 +139,8 @@ impl Gateway {
         while (content.len() as u64) < found.size {
             let range = (content.len() as u64, CHUNK);
             let part = capabilities
-                .read_blob(invocation, id, range, exchange.blobs)
+                .blobs
+                .read(invocation, id, range, exchange.blobs)
                 .await?;
             if part.is_empty() {
                 return Err(CapabilityError::Unavailable);

@@ -16,11 +16,13 @@ fn uploader(env: &Env) -> Uploader<'static> {
 pub async fn surface_upload(env: &Env, text: &str) -> CapabilityResult<String> {
     let mut upload = env
         .capabilities
-        .start_upload("page.pdf", "application/pdf")?;
+        .blobs
+        .start("page.pdf", "application/pdf")?;
     upload.write(text.as_bytes()).await?;
     let stored = env
         .capabilities
-        .accept_upload(uploader(env), upload)
+        .uploads
+        .accept(uploader(env), upload)
         .await?;
     Ok(stored.id)
 }
@@ -38,7 +40,7 @@ pub async fn request(env: &Env, id: &str, steps: &[&[&str]]) -> Vec<String> {
 
 async fn waits(env: &Env, id: &str) -> bool {
     let ids = [id.to_owned()];
-    let found = env.capabilities.unclaimed_uploads(uploader(env), &ids);
+    let found = env.capabilities.uploads.unclaimed(uploader(env), &ids);
     found.await.is_ok()
 }
 
@@ -71,7 +73,7 @@ async fn parallel_uploads_cannot_pass_the_number_that_may_wait() {
 
     let taken = [a, b, c, d].iter().filter(|one| one.is_ok()).count();
     assert_eq!(taken, 2);
-    let waiting = env.capabilities.waiting_uploads(uploader(&env)).await;
+    let waiting = env.capabilities.uploads.waiting(uploader(&env)).await;
     assert_eq!(waiting.unwrap(), i64::try_from(MAY_WAIT).unwrap());
 }
 
@@ -82,12 +84,14 @@ async fn uploads_that_are_still_arriving_count_too() {
     for _ in 0..MAY_WAIT {
         let started = env
             .capabilities
-            .start_reserved_upload(uploader(&env), "a.txt", "text/plain");
+            .uploads
+            .start(uploader(&env), "a.txt", "text/plain");
         arriving.push(started.await.unwrap());
     }
     let one_more = env
         .capabilities
-        .start_reserved_upload(uploader(&env), "b.txt", "text/plain")
+        .uploads
+        .start(uploader(&env), "b.txt", "text/plain")
         .await;
     assert!(matches!(one_more, Err(CapabilityError::Limit(_))));
 
@@ -95,7 +99,8 @@ async fn uploads_that_are_still_arriving_count_too() {
 
     let again = env
         .capabilities
-        .start_reserved_upload(uploader(&env), "b.txt", "text/plain")
+        .uploads
+        .start(uploader(&env), "b.txt", "text/plain")
         .await;
     assert!(again.is_ok());
 }

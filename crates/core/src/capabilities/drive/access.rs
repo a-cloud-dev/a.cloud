@@ -1,5 +1,7 @@
 use std::collections::{BTreeMap, HashMap};
 
+use sqlx::PgConnection;
+
 use super::super::{Capabilities, CapabilityError, CapabilityResult, Invocation, Principal};
 use super::covering::{Asked, Cover, covers, needed_to_write};
 use super::{node_of, refused};
@@ -40,19 +42,12 @@ impl Capabilities {
         invocation: &Invocation,
         zone: &str,
     ) -> CapabilityResult<()> {
-        if acting_of(invocation).is_none() || self.files_open_from(zone).await? {
+        if acting_of(invocation).is_none()
+            || files_open_from(&mut *self.db.acquire().await?, zone).await?
+        {
             return Ok(());
         }
         Err(CapabilityError::Denied)
-    }
-
-    pub(in crate::capabilities) async fn files_open_from(
-        &self,
-        zone: &str,
-    ) -> CapabilityResult<bool> {
-        let mut connection = self.db.acquire().await?;
-        let closed = are_files_closed_in(&mut connection, zone).await;
-        Ok(!closed.map_err(refused)?)
     }
 
     pub(super) async fn seen(&self, person: i64, nodes: &[i64]) -> CapabilityResult<Vec<Entry>> {
@@ -142,6 +137,13 @@ impl Capabilities {
         }
         Ok(found)
     }
+}
+
+pub(in crate::capabilities) async fn files_open_from(
+    c: &mut PgConnection,
+    zone: &str,
+) -> CapabilityResult<bool> {
+    Ok(!are_files_closed_in(c, zone).await.map_err(refused)?)
 }
 
 const fn shown(cover: &Cover, acting: Option<i64>, entry: Entry) -> Access {

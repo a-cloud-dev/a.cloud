@@ -45,7 +45,8 @@ pub(crate) async fn call(
 ) -> Result<Option<Val>, Fault> {
     match (function, args) {
         ("find", [needle, Val::U32(limit)]) => capabilities
-            .find_parties(invocation, text(needle)?, *limit)
+            .directory
+            .find(invocation, text(needle)?, *limit)
             .await
             .map(parties)
             .map_err(fault),
@@ -55,7 +56,8 @@ pub(crate) async fn call(
                 .map(wanted)
                 .collect::<Result<Vec<_>, _>>()?;
             capabilities
-                .lookup_parties(invocation, &asked)
+                .directory
+                .lookup(invocation, &asked)
                 .await
                 .map(parties)
                 .map_err(fault)
@@ -63,18 +65,21 @@ pub(crate) async fn call(
         ("members", [group, Val::Option(after), Val::U32(limit)]) => {
             let after = after.as_deref().map(text).transpose()?;
             capabilities
-                .group_members(invocation, text(group)?, after, *limit)
+                .directory
+                .members(invocation, text(group)?, after, *limit)
                 .await
                 .map(parties)
                 .map_err(fault)
         }
         ("accounts", [people]) => capabilities
+            .directory
             .accounts(invocation, &texts(people)?)
             .await
             .map(|found| each(found, string))
             .map_err(fault),
         ("by-address", [addresses]) => capabilities
-            .parties_by_address(invocation, &texts(addresses)?)
+            .directory
+            .by_address(invocation, &texts(addresses)?)
             .await
             .map(|found| each(found, party))
             .map_err(fault),

@@ -13,7 +13,8 @@ pub(crate) async fn call(
     match (function, args) {
         ("open", [name, about]) => {
             let hook = capabilities
-                .open_hook(invocation, text(name)?, text(about)?)
+                .webhooks
+                .open(invocation, text(name)?, text(about)?)
                 .await
                 .map_err(fault)?;
             Ok(Some(record(vec![
@@ -22,12 +23,14 @@ pub(crate) async fn call(
             ])))
         }
         ("set-secret", [name, about, secret]) => capabilities
-            .set_hook_secret(invocation, text(name)?, text(about)?, text(secret)?)
+            .webhooks
+            .set_secret(invocation, text(name)?, text(about)?, text(secret)?)
             .await
             .map(|()| None)
             .map_err(fault),
         ("close", [name, about]) => capabilities
-            .close_hook(invocation, text(name)?, text(about)?)
+            .webhooks
+            .close(invocation, text(name)?, text(about)?)
             .await
             .map(|()| None)
             .map_err(fault),

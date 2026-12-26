@@ -58,7 +58,7 @@ impl Capabilities {
             .permissions
             .require(Permissions::CREATE)
             .map_err(refused)?;
-        let blob = self.stored(invocation, content, call).await?;
+        let blob = self.blobs.stored(invocation, content, call).await?;
         let put = Put {
             condition: Condition::MustNotExist,
             ..Put::new(access.entry.node.id, name, blob)
@@ -71,7 +71,9 @@ impl Capabilities {
                 Error::Changed => CapabilityError::Conflict("the name is taken".into()),
                 other => refused(other),
             })?;
-        self.used_up(taken_by(invocation, person), content).await;
+        self.uploads
+            .used_up(taken_by(invocation, person), content)
+            .await;
         Ok(PluginEntry::shown(&written.entry, true))
     }
 
@@ -87,14 +89,16 @@ impl Capabilities {
         if access.entry.node.is_dir || !access.is_writable() {
             return Err(CapabilityError::Denied);
         }
-        let blob: StoredBlob = self.stored(invocation, content, call).await?;
+        let blob: StoredBlob = self.blobs.stored(invocation, content, call).await?;
         let node = access.entry.node.id;
         let written = self
             .files()?
             .save_node(person, node, blob, expected, keep.session())
             .await
             .map_err(refused)?;
-        self.used_up(taken_by(invocation, person), content).await;
+        self.uploads
+            .used_up(taken_by(invocation, person), content)
+            .await;
         Ok(PluginEntry::shown(&written.entry, true))
     }
 }

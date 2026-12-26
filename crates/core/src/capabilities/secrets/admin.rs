@@ -4,11 +4,11 @@ use std::fmt;
 use serde_json::json;
 use sqlx::PgConnection;
 
-use super::audit::record;
-use super::settings::require_operator;
 use super::signing::long_enough;
-use super::{Capabilities, CapabilityError, CapabilityResult};
-use crate::plugins::Plugins;
+use super::{Secrets, checked_value};
+use crate::capabilities::audit::record;
+use crate::capabilities::settings::require_operator;
+use crate::capabilities::{CapabilityError, CapabilityResult};
 
 const SENT_TO: &str = "SELECT name, host FROM plugin_secrets
     WHERE tenant = $1 AND plugin_id = $2";
@@ -39,23 +39,20 @@ impl fmt::Debug for NewSecret {
     }
 }
 
-impl Plugins {
-    pub async fn component_secret_hosts(
-        &self,
-        tenant: &str,
-        plugin: &str,
-    ) -> crate::Result<BTreeMap<String, String>> {
-        let rows: Vec<(String, String)> = sqlx::query_as(SENT_TO)
-            .bind(tenant)
-            .bind(plugin)
-            .fetch_all(&self.db)
-            .await?;
-        Ok(rows.into_iter().collect())
-    }
+pub async fn hosts_of(
+    c: &mut PgConnection,
+    (tenant, plugin): (&str, &str),
+) -> crate::Result<BTreeMap<String, String>> {
+    let rows: Vec<(String, String)> = sqlx::query_as(SENT_TO)
+        .bind(tenant)
+        .bind(plugin)
+        .fetch_all(c)
+        .await?;
+    Ok(rows.into_iter().collect())
 }
 
-impl Capabilities {
-    pub async fn administer_secret(
+impl Secrets {
+    pub async fn administer(
         &self,
         (tenant, plugin, name): (&str, &str, &str),
         new: Option<&NewSecret>,
@@ -64,9 +61,12 @@ impl Capabilities {
         let sealed = match new {
             Some(new) if new.host.is_empty() => {
                 long_enough(&new.value)?;
-                Some((self.seal_secret(&new.value)?, ""))
+                Some((self.vault.seal(checked_value(&new.value)?)?, ""))
             }
-            Some(new) => Some((self.seal_secret(&new.value)?, new.host.as_str())),
+            Some(new) => Some((
+                self.vault.seal(checked_value(&new.value)?)?,
+                new.host.as_str(),
+            )),
             None => None,
         };
         let mut tx = self.db.begin().await?;

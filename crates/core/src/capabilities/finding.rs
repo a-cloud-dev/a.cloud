@@ -4,6 +4,7 @@ use sqlx::PgPool;
 use super::indexing::{MICROS, readable_of, subject_pairs, visible_entries};
 use super::notices::subjects;
 use super::{Capabilities, CapabilityError, CapabilityResult, Invocation};
+use crate::capabilities::identity::require_user;
 use crate::search::prefix_query;
 
 const FIND: &str = include_str!("../../sql/plugins/find_entries.sql");
@@ -105,7 +106,7 @@ impl Capabilities {
         about: Option<(String, String)>,
         limit: usize,
     ) -> CapabilityResult<Vec<FoundEntry>> {
-        let user = self.require_user(invocation).await?;
+        let user = require_user(&mut *self.db.acquire().await?, invocation).await?;
         let query: String = query.chars().take(MAX_QUERY_CHARS).collect();
         let prefix = prefix_query(&query);
         if prefix.is_empty() {

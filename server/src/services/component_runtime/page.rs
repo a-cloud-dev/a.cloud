@@ -162,6 +162,7 @@ impl Flight {
             let may = engine
                 .services
                 .capabilities
+                .resources
                 .may_watch(watcher, subject)
                 .await;
             allowed.push(may.map_err(|_| RuntimeFailure::Stopped)?);
@@ -225,6 +226,7 @@ impl Flight {
         let rights = engine
             .services
             .capabilities
+            .resources
             .room_rights_from(caller.zone.as_str(), watcher, &digest, (kind, id))
             .await
             .map_err(|_| RuntimeFailure::Stopped)?;
