@@ -218,6 +218,39 @@ async fn delete_chunk_removes_one_chunk_validates_names_and_reports_missing(db: 
 }
 
 #[sqlx::test]
+async fn other_bytes_in_the_file_of_a_piece_are_no_file(db: PgPool) {
+    let w = world(db);
+    let up = &w.cloud.uploads;
+    let holiday = upload(1, "holiday");
+    up.begin(holiday).await.unwrap();
+    up.put_chunk(holiday, "1", body("mine"), Space::default())
+        .await
+        .unwrap();
+    let pieces = std::fs::read_dir(w._dir.path().join("pieces")).unwrap();
+    for piece in pieces {
+        std::fs::write(piece.unwrap().path(), "miue").unwrap();
+    }
+
+    let assembled = up.assemble(holiday, Some(4), None).await;
+
+    assert!(matches!(assembled, Err(Error::Storage { is_write: false })));
+    assert_eq!(up.chunks(holiday).await.unwrap().len(), 1);
+}
+
+#[sqlx::test]
+async fn the_folder_of_older_uploads_is_emptied_and_stays(db: PgPool) {
+    let dir = tempfile::tempdir().unwrap();
+    let older = dir.path().join("uploads");
+    std::fs::create_dir_all(older.join("7/holiday")).unwrap();
+    std::fs::write(older.join("7/holiday/1"), "old").unwrap();
+    std::fs::write(older.join("note"), "old").unwrap();
+
+    acloud_core::Cloud::with_pool(db, dir.path()).unwrap();
+
+    assert_eq!(std::fs::read_dir(&older).unwrap().count(), 0);
+}
+
+#[sqlx::test]
 async fn an_upload_of_the_same_name_belongs_to_one_person_only(db: PgPool) {
     let w = world(db);
     let up = &w.cloud.uploads;

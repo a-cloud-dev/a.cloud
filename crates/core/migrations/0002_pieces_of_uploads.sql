@@ -18,6 +18,7 @@ CREATE TABLE upload_pieces (
     chunk text NOT NULL,
     piece text NOT NULL UNIQUE,
     size bigint NOT NULL,
+    hash text NOT NULL,
     PRIMARY KEY (person, upload, chunk),
     FOREIGN KEY (person, upload) REFERENCES open_uploads (person, name)
 );

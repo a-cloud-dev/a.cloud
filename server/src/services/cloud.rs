@@ -122,6 +122,7 @@ async fn build_cloud(app: &laravel::container::Container) -> laravel::Result<Clo
             store: Arc::new(S3BlobStore::new(s3, S3Limits::default())?),
             copy_bytes: cluster.s3_copy_bytes,
             part_bytes: PART_BYTES,
+            parts_at_once: cluster.s3_parts_at_once,
         }),
         None => None,
     };

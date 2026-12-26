@@ -1,16 +1,32 @@
+use std::collections::VecDeque;
+use std::path::Path;
 use std::pin::{Pin, pin};
+use std::sync::Arc;
 
 use acloud_base::{Error, Result};
 use bytes::Bytes;
 use futures_util::{Stream, StreamExt};
+use tokio::sync::OwnedSemaphorePermit;
 
 use super::{Blobs, Name, Remote, Staged, StreamError, Tap};
 use crate::pipeline::write_file;
 
 const PARTS_OF_ONE_SIZE: u32 = 2_500;
+const SMALL_PART: u64 = 64;
+
+pub(super) struct Laid {
+    staged: Staged,
+    _room: OwnedSemaphorePermit,
+}
+
+impl Laid {
+    pub(super) fn path(&self) -> &Path {
+        &self.staged.path
+    }
+}
 
 pub(super) enum Place {
-    File(Staged),
+    File(Laid),
     Piece,
 }
 
@@ -21,9 +37,9 @@ pub(super) struct Arrived<T> {
     pub place: Place,
 }
 
-struct Whole<T> {
-    blake: blake3::Hasher,
-    tap: T,
+pub(super) struct Whole<T> {
+    pub(super) blake: blake3::Hasher,
+    pub(super) tap: T,
 }
 
 impl<T: Tap> Tap for Whole<T> {
@@ -35,7 +51,7 @@ impl<T: Tap> Tap for Whole<T> {
 
 struct Incoming<'a, S> {
     body: Pin<&'a mut S>,
-    next: Option<std::result::Result<Bytes, StreamError>>,
+    ahead: VecDeque<std::result::Result<Bytes, StreamError>>,
     is_over: bool,
 }
 
@@ -44,26 +60,45 @@ where
     S: Stream<Item = std::result::Result<Bytes, E>> + Send,
     E: Into<StreamError>,
 {
-    async fn has_more(&mut self) -> bool {
-        while self.next.is_none() && !self.is_over {
-            match self.body.next().await {
-                None => self.is_over = true,
-                Some(Ok(bytes)) if bytes.is_empty() => {}
-                Some(item) => self.next = Some(item.map_err(Into::into)),
-            }
+    async fn pull(&mut self) -> u64 {
+        let Some(item) = self.body.next().await else {
+            self.is_over = true;
+            return 0;
+        };
+        let length = item.as_ref().map_or(0, |bytes| bytes.len() as u64);
+        if length > 0 || item.is_err() {
+            self.ahead.push_back(item.map_err(Into::into));
         }
-        self.next.is_some()
+        length
+    }
+
+    async fn ends_within(&mut self, room: u64) -> bool {
+        let mut read = 0;
+        while !self.is_over && read <= room && !self.ahead.back().is_some_and(|item| item.is_err())
+        {
+            read += self.pull().await;
+        }
+        read <= room
+    }
+
+    async fn has_more(&mut self) -> bool {
+        while self.ahead.is_empty() && !self.is_over {
+            self.pull().await;
+        }
+        !self.ahead.is_empty()
     }
 
     async fn next_within(&mut self, room: u64) -> Option<std::result::Result<Bytes, StreamError>> {
         if room == 0 || !self.has_more().await {
             return None;
         }
-        let mut item = self.next.take()?;
+        let mut item = self.ahead.pop_front()?;
         if let Ok(bytes) = &mut item {
             let fits = usize::try_from(room).map_or(bytes.len(), |room| room.min(bytes.len()));
             let rest = bytes.split_off(fits);
-            self.next = (!rest.is_empty()).then_some(Ok(rest));
+            if !rest.is_empty() {
+                self.ahead.push_front(Ok(rest));
+            }
         }
         Some(item)
     }
@@ -81,6 +116,17 @@ where
 }
 
 impl Blobs {
+    async fn lay(&self, places: u32) -> Result<Laid> {
+        let room = Arc::clone(&self.laid)
+            .acquire_many_owned(places)
+            .await
+            .map_err(|_| Error::WorkerStopped)?;
+        Ok(Laid {
+            staged: self.stage(),
+            _room: room,
+        })
+    }
+
     pub(super) async fn arrive<S, E, T>(
         &self,
         (remote, piece): (&Remote, &str),
@@ -95,34 +141,36 @@ impl Blobs {
     {
         let mut incoming = Incoming {
             body: pin!(body),
-            next: None,
+            ahead: VecDeque::new(),
             is_over: false,
         };
+        let is_small = incoming.ends_within(remote.part_bytes / SMALL_PART).await;
         let mut whole = Whole {
             blake: blake3::Hasher::new(),
             tap,
         };
         let (mut size, mut number, mut parts) = (0, 0, None);
         let place = loop {
-            let room = remote.part_bytes << (number / PARTS_OF_ONE_SIZE).min(3);
-            let staged = self.stage();
+            let places = (1 << (number / PARTS_OF_ONE_SIZE).min(3)).min(remote.parts_at_once);
+            let room = remote.part_bytes * u64::from(places);
+            let laid = self.lay(if is_small { 0 } else { places }).await?;
             let left = limit.map(|limit| limit - size);
             let part = incoming.part(room);
             let (written, back) =
-                write_file(staged.path.clone(), part, left, false, Some(whole)).await?;
+                write_file(laid.path().to_owned(), part, left, false, Some(whole)).await?;
             whole = back.ok_or(Error::WorkerStopped)?;
             size += written.size;
             let is_last = !incoming.has_more().await;
             let begun = match parts.take() {
                 Some(parts) => parts,
-                None if is_last => break Place::File(staged),
+                None if is_last => break Place::File(laid),
                 None => {
                     self.claim(Name::Piece(piece)).await?;
                     remote.store.begin(Name::Piece(piece)).await?
                 }
             };
             let parts = parts.insert(begun);
-            parts.send(&staged.path).await?;
+            parts.send(laid.path()).await?;
             if is_last {
                 parts.finish().await?;
                 break Place::Piece;

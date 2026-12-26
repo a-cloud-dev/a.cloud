@@ -83,6 +83,7 @@ async fn opened(database: &str, data: &Path, store: Arc<S3BlobStore>) -> anyhow:
         store,
         copy_bytes: LIMIT,
         part_bytes: PART,
+        parts_at_once: 1,
     };
     Ok(Cloud::open_with(&config, Some(remote), None).await?.blobs)
 }
