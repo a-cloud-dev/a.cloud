@@ -9,7 +9,7 @@ use crate::{
     access,
     blobs::OpenBlobs,
     capability::{Routed, Routes, Turn},
-    convert::{malformed, optional, string, subject},
+    convert::{malformed, subject},
     fault, files, reading, unavailable,
 };
 
@@ -70,18 +70,6 @@ impl Session {
 pub(crate) fn name_of(interface: &str) -> &str {
     let bare = interface.split('@').next().unwrap_or(interface);
     bare.rsplit('/').next().unwrap_or(bare)
-}
-
-async fn shared(
-    name: &str,
-    capabilities: &Capabilities,
-    invocation: &Invocation,
-    (function, args): (&str, &[Val]),
-) -> Result<Option<Val>, Fault> {
-    match name {
-        "peers" => access::peers(capabilities, invocation, function, args).await,
-        _ => Err(malformed()),
-    }
 }
 
 async fn run(
@@ -147,7 +135,6 @@ impl PlatformSession for Session {
                 };
                 call.run(function, args).await
             }
-            name @ ("peers") => shared(name, capabilities, invocation, (function, args)).await,
             _ => Err(malformed()),
         }
     }

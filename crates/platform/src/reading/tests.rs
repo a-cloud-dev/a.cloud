@@ -14,6 +14,7 @@ use crate::live::LiveCall;
 use crate::log::LogCall;
 use crate::mail_submission::MailCall;
 use crate::notifications::NotificationCall;
+use crate::peers::PeerCall;
 use crate::search::SearchCall;
 use crate::secrets::SecretCall;
 use crate::servers::ServerCall;
@@ -23,6 +24,7 @@ use crate::webhooks::WebhookCall;
 
 const ROUTED: &[(&str, &[(&str, bool)])] = &[
     ("secrets", SecretCall::FUNCTIONS),
+    ("peers", PeerCall::FUNCTIONS),
     ("identity", IdentityCall::FUNCTIONS),
     ("live", LiveCall::FUNCTIONS),
     ("blobs", BlobCall::FUNCTIONS),

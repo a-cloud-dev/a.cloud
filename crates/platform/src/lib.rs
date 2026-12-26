@@ -14,6 +14,7 @@ mod log;
 mod mail_submission;
 mod notifications;
 mod outward;
+mod peers;
 mod reading;
 mod search;
 mod secrets;
@@ -64,7 +65,7 @@ pub const WIT: [(&str, &str); 21] = [
         <config::Config as capability::Capability>::ABOUT.wit,
     ),
     ("log", <log::Log as capability::Capability>::ABOUT.wit),
-    ("peers", include_str!("../wit/peers.wit")),
+    ("peers", <peers::Peers as capability::Capability>::ABOUT.wit),
     (
         "events",
         <events::Events as capability::Capability>::ABOUT.wit,
@@ -148,6 +149,9 @@ impl Platform {
             Box::new(sql::Sql),
             Box::new(transactions::Transactions),
             Box::new(log::Log),
+            Box::new(peers::Peers {
+                host: capabilities.clone(),
+            }),
             Box::new(identity::Identity {
                 host: capabilities.clone(),
             }),

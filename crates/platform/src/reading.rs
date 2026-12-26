@@ -11,7 +11,6 @@ const READING: &[(&str, &[&str])] = &[
         ],
     ),
     ("files", &["get", "children", "granted", "open"]),
-    ("peers", &["is-installed"]),
 ];
 
 pub(crate) fn allows(interface: &str, function: &str) -> bool {

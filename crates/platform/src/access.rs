@@ -1,6 +1,6 @@
 use acloud_core::capabilities::{
     AccessiblePage, Capabilities, Grantee, Invocation, Member, PeopleAsked, PeoplePage, Resource,
-    ResourceShare, peers,
+    ResourceShare,
 };
 use acloud_runtime::{Fault, Val};
 
@@ -238,20 +238,4 @@ async fn listing(
         }
         _ => Err(malformed()),
     }
-}
-
-pub(crate) async fn peers(
-    capabilities: &Capabilities,
-    invocation: &Invocation,
-    function: &str,
-    args: &[Val],
-) -> Result<Option<Val>, Fault> {
-    let ("is-installed", [plugin]) = (function, args) else {
-        return Err(malformed());
-    };
-    let mut c = capabilities.connection().await.map_err(fault)?;
-    let found = peers::is_installed(&mut c, invocation, text(plugin)?)
-        .await
-        .map_err(fault)?;
-    Ok(Some(Val::Bool(found)))
 }
