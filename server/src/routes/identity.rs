@@ -30,7 +30,7 @@ pub fn open(route: &mut Router) {
 }
 
 pub fn authenticated(route: &mut Router) {
-    route.get("/account/sso/{slug}/link", sso_links::create);
+    route.post("/account/sso/{slug}/link", sso_links::create);
     route.get("/account/sso/confirm", sso_links::show);
     route.post("/account/sso/confirm", sso_links::store);
     route.delete("/account/sso/confirm", sso_links::cancel);

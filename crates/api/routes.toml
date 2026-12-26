@@ -134,7 +134,7 @@ instance = "InstanceInfo"
 "DELETE /account/apps/{id}" = { access = "session" }
 "GET /auth/sso/{slug}/redirect" = { access = "guest" }
 "GET /auth/sso/{slug}/callback" = { access = "public", caller = "identity provider" }
-"GET /account/sso/{slug}/link" = { access = "session" }
+"POST /account/sso/{slug}/link" = { access = "session" }
 "POST /account/sso/confirm" = { access = "session" }
 "DELETE /account/sso/confirm" = { access = "session" }
 "DELETE /account/identities/{id}" = { access = "session" }
