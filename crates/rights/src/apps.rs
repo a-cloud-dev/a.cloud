@@ -1,8 +1,8 @@
 use sqlx::PgPool;
 
-use super::{PluginKind, declared};
-use crate::Result;
-use crate::iam::Iam;
+use crate::declared::{self, PluginKind};
+use acloud_base::Result;
+use acloud_people::rules::Iam;
 
 #[derive(Clone)]
 pub struct AppRights {
@@ -11,7 +11,7 @@ pub struct AppRights {
 }
 
 impl AppRights {
-    pub(crate) const fn new(db: PgPool, iam: Iam) -> Self {
+    pub const fn new(db: PgPool, iam: Iam) -> Self {
         Self { iam, db }
     }
 

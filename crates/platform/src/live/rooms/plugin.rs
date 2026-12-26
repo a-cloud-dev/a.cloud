@@ -1,3 +1,4 @@
+use acloud_core::capabilities::authorization::room_rights;
 use sqlx::PgPool;
 
 use super::{LiveDocument, LiveRooms, Room};
@@ -52,10 +53,7 @@ impl LiveDocuments {
             plugin: &by.plugin,
             user: *user,
         };
-        let rights = self
-            .resources
-            .room_rights(watcher, &by.digest, (kind, id))
-            .await?;
+        let rights = room_rights(&self.resources, watcher, &by.digest, (kind, id)).await?;
         let allowed = match need {
             Need::Read => rights.read,
             Need::Write => rights.write,

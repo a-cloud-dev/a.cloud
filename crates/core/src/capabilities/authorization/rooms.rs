@@ -1,14 +1,15 @@
-use super::Resources;
 use std::collections::{BTreeSet, HashMap};
 
 use sqlx::PgConnection;
 
-use super::guards::{RoomGuard, RoomKey, RoomRight, guards_of};
-use super::others::{Claim, Person, Watcher, people_claiming};
-use super::{Resource, unavailable};
+use acloud_rights::lens::{KindsOf, LiveRights, PluginKind, PluginRules, kinds_of};
+use acloud_rights::resources::{
+    Claim, Person, Resource, Resources, RoomGuard, RoomKey, RoomRight, Watcher, guards_of,
+    people_claiming, unavailable,
+};
+
 use crate::capabilities::CapabilityResult;
 use crate::capabilities::covering::{Asked, Cover, covers, files_open_from};
-use crate::iam::plugin::{KindsOf, LiveRights, PluginKind, PluginRules, kinds_of};
 
 pub(super) const FILE: &str = "file";
 
@@ -246,34 +247,32 @@ pub(super) async fn rights_in(
     Ok(asked.iter().zip(&ways).enumerate().map(rights).collect())
 }
 
-impl Resources {
-    pub async fn room_rights_from(
-        &self,
-        zone: &str,
-        watcher: Watcher<'_>,
-        digest: &str,
-        (kind, id): (&str, &str),
-    ) -> CapabilityResult<RoomRights> {
-        if kind == FILE && !files_open_from(&mut *self.db.acquire().await?, zone).await? {
-            return Ok(RoomRights::default());
-        }
-        self.room_rights(watcher, digest, (kind, id)).await
+pub async fn room_rights_from(
+    resources: &Resources,
+    zone: &str,
+    watcher: Watcher<'_>,
+    digest: &str,
+    (kind, id): (&str, &str),
+) -> CapabilityResult<RoomRights> {
+    if kind == FILE && !files_open_from(&mut *resources.db().acquire().await?, zone).await? {
+        return Ok(RoomRights::default());
     }
+    room_rights(resources, watcher, digest, (kind, id)).await
+}
 
-    pub async fn room_rights(
-        &self,
-        watcher: Watcher<'_>,
-        digest: &str,
-        (kind, id): (&str, &str),
-    ) -> CapabilityResult<RoomRights> {
-        let asked = AskedRoom {
-            watcher,
-            digest,
-            kind,
-            id,
-        };
-        let mut connection = self.db.acquire().await?;
-        let rights = rights_in(&mut connection, &[asked]).await?;
-        Ok(rights.into_iter().next().unwrap_or_default())
-    }
+pub async fn room_rights(
+    resources: &Resources,
+    watcher: Watcher<'_>,
+    digest: &str,
+    (kind, id): (&str, &str),
+) -> CapabilityResult<RoomRights> {
+    let asked = AskedRoom {
+        watcher,
+        digest,
+        kind,
+        id,
+    };
+    let mut connection = resources.db().acquire().await?;
+    let rights = rights_in(&mut connection, &[asked]).await?;
+    Ok(rights.into_iter().next().unwrap_or_default())
 }

@@ -1,14 +1,24 @@
+mod apps;
+pub mod audit;
+mod declared;
 mod error;
 mod grants;
+pub mod identity;
+pub mod lens;
 mod live;
 mod names;
 mod outgoing;
 mod ports;
 mod principal;
+mod reach;
 mod refusals;
+pub mod require;
+pub mod resources;
 mod sentences;
+pub mod targets;
 pub mod zones;
 
+pub use apps::AppRights;
 pub use error::{Error, Result};
 pub use grants::{Grant, forget_of_app, give, take_back};
 pub use live::{Actor, Entries, Hop, PROVIDER_OFF, Rights, Verdict, Who};

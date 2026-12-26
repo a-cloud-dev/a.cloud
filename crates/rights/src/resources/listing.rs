@@ -2,9 +2,9 @@ use super::Resources;
 use std::collections::HashSet;
 
 use super::{check_reference, unavailable};
-use crate::capabilities::identity::require_user;
-use crate::capabilities::{CapabilityError, CapabilityResult, Invocation};
-use crate::iam::plugin::{Granted, PluginLens, Reach};
+use crate::identity::require_user;
+use crate::lens::{Granted, PluginLens, Reach};
+use crate::{Call, Error, Result};
 
 pub const MAX_PAGE: usize = 1000;
 
@@ -73,12 +73,12 @@ struct Wanted<'a> {
     limit: usize,
 }
 
-fn check_page(kind: &str, after: Option<&str>, limit: usize) -> CapabilityResult<()> {
+fn check_page(kind: &str, after: Option<&str>, limit: usize) -> Result<()> {
     check_reference(kind, after.unwrap_or("first"))?;
     if (1..=MAX_PAGE).contains(&limit) {
         Ok(())
     } else {
-        Err(CapabilityError::Limit(format!(
+        Err(Error::Limit(format!(
             "a page holds 1 to {MAX_PAGE} resources"
         )))
     }
@@ -110,12 +110,12 @@ fn denied_on<'a>(reaches: &'a [(&String, Reach)], action: &str) -> Option<&'a Ha
 impl Resources {
     pub async fn accessible(
         &self,
-        invocation: &Invocation,
+        invocation: &Call,
         kind: &str,
         action: &str,
         after: Option<&str>,
         limit: usize,
-    ) -> CapabilityResult<AccessiblePage> {
+    ) -> Result<AccessiblePage> {
         check_page(kind, after, limit)?;
         let user = require_user(&mut *self.db.acquire().await?, invocation).await?;
         let declared = self.declared(invocation, kind).await?;
@@ -151,11 +151,11 @@ impl Resources {
 
     async fn accessible_rows(
         &self,
-        invocation: &Invocation,
+        invocation: &Call,
         user: i64,
         wanted: &Wanted<'_>,
         denied: Vec<i64>,
-    ) -> Result<Vec<Row>, sqlx::Error> {
+    ) -> std::result::Result<Vec<Row>, sqlx::Error> {
         let one_more = i64::try_from(wanted.limit + 1).unwrap_or(i64::MAX);
         sqlx::query_as(ACCESSIBLE)
             .bind(&invocation.tenant)

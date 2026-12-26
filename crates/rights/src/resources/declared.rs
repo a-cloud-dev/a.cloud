@@ -1,6 +1,6 @@
 use super::Resources;
-use crate::capabilities::{CapabilityError, CapabilityResult, Invocation};
-use crate::iam::plugin::{Shows, active_kinds, declared_kinds};
+use crate::lens::{Shows, active_kinds, declared_kinds};
+use crate::{Call, Error, Result};
 
 const MAX_ACTIONS: usize = 16;
 
@@ -22,26 +22,26 @@ impl Declared {
         (&self.actions, self.sees())
     }
 
-    pub(super) fn require_known(&self, action: &str) -> CapabilityResult<()> {
+    pub(super) fn require_known(&self, action: &str) -> Result<()> {
         if self.actions.iter().any(|known| known == action) {
             Ok(())
         } else {
-            Err(CapabilityError::Invalid(
+            Err(Error::Invalid(
                 "an action that the plugin declares for this kind".into(),
             ))
         }
     }
 
-    pub(super) fn require(&self, kind: &str, actions: &[String]) -> CapabilityResult<()> {
+    pub(super) fn require(&self, kind: &str, actions: &[String]) -> Result<()> {
         let is_known = |action: &String| self.actions.contains(action);
         if !(1..=MAX_ACTIONS).contains(&actions.len()) || !actions.iter().all(is_known) {
-            return Err(CapabilityError::Invalid(
+            return Err(Error::Invalid(
                 "1 to 16 actions that the plugin declares for this kind".into(),
             ));
         }
         match self.sees() {
             Some(sees) if !actions.iter().any(|action| action == sees) => {
-                Err(CapabilityError::Invalid(format!(
+                Err(Error::Invalid(format!(
                     "`{}` without `{sees}` on kind `{kind}` gives nothing: share `{sees}` too",
                     actions.join("`, `")
                 )))
@@ -54,32 +54,26 @@ impl Declared {
 impl Resources {
     pub(super) async fn declared_by(
         &self,
-        invocation: &Invocation,
+        invocation: &Call,
         owner: &str,
         kind: &str,
-    ) -> CapabilityResult<Declared> {
+    ) -> Result<Declared> {
         if owner == invocation.plugin {
             return self.declared(invocation, kind).await;
         }
         active_kinds(&self.db)
             .await
-            .map_err(|_| CapabilityError::Unavailable)?
+            .map_err(|_| Error::Unavailable)?
             .into_iter()
             .find(|found| found.plugin == owner && found.kind == kind)
             .map(|found| Declared {
                 actions: found.actions,
                 sees: found.sees,
             })
-            .ok_or_else(|| {
-                CapabilityError::Invalid("that plugin does not declare this resource kind".into())
-            })
+            .ok_or_else(|| Error::Invalid("that plugin does not declare this resource kind".into()))
     }
 
-    pub(super) async fn declared(
-        &self,
-        invocation: &Invocation,
-        kind: &str,
-    ) -> CapabilityResult<Declared> {
+    pub(super) async fn declared(&self, invocation: &Call, kind: &str) -> Result<Declared> {
         declared_kinds(&self.db, &invocation.plugin, &invocation.digest)
             .await?
             .into_iter()
@@ -88,8 +82,6 @@ impl Resources {
                 actions: found.actions,
                 sees: found.sees,
             })
-            .ok_or_else(|| {
-                CapabilityError::Invalid("the plugin does not declare this resource kind".into())
-            })
+            .ok_or_else(|| Error::Invalid("the plugin does not declare this resource kind".into()))
     }
 }

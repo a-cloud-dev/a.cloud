@@ -2,6 +2,7 @@ mod house;
 mod people;
 mod street;
 
+use acloud_core::capabilities::authorization::streams_standing;
 use std::sync::Arc;
 use std::time::Duration;
 
@@ -97,7 +98,7 @@ impl HeldRooms {
 
 async fn standing_of(resources: Resources, turns: Arc<Semaphore>, held: Vec<HeldStream>) -> Found {
     let _turn = turns.acquire().await.map_err(|error| error.to_string())?;
-    contained(resources.streams_standing(&held))
+    contained(streams_standing(&resources, &held))
         .await?
         .map_err(|error| error.to_string())
 }

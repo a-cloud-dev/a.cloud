@@ -1,10 +1,10 @@
 use sqlx::PgConnection;
 
 use super::{Resource, SHARE_ACTION};
-use crate::Result;
-use crate::iam::plugin::{Granted, Key, PluginKind, PluginRules, Shown};
+use crate::lens::{Granted, Key, PluginKind, PluginRules, Shown};
+use acloud_base::Result;
 
-const MAY_SHARE: &str = include_str!("../../../sql/plugins/may_share.sql");
+const MAY_SHARE: &str = include_str!("../../sql/may_share.sql");
 
 const AT_A_TIME: usize = 100;
 

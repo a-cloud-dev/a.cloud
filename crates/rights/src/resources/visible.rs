@@ -4,10 +4,10 @@ use std::collections::{BTreeSet, HashMap, HashSet};
 
 use sqlx::{PgConnection, PgPool};
 
-use crate::capabilities::{CapabilityError, CapabilityResult, Invocation};
-use crate::iam::plugin::{Granted, Key, PluginKind, PluginRules, Shown, declared_kinds};
+use crate::lens::{Granted, Key, PluginKind, PluginRules, Shown, declared_kinds};
+use crate::{Call, Error, Result};
 
-const SEEN_BY: &str = include_str!("../../../sql/plugins/seen_by.sql");
+const SEEN_BY: &str = include_str!("../../sql/seen_by.sql");
 
 pub type Subject = (String, String);
 
@@ -51,7 +51,7 @@ async fn seen_by(
     db: &mut PgConnection,
     asked: &[About],
     people: &[i64],
-) -> Result<Vec<Seen>, sqlx::Error> {
+) -> std::result::Result<Vec<Seen>, sqlx::Error> {
     let each = |part: fn(&About) -> &str| asked.iter().map(part).collect::<Vec<_>>();
     sqlx::query_as(SEEN_BY)
         .bind(each(|one| &one.tenant))
@@ -68,7 +68,7 @@ pub async fn entries_seen(
     rules: &PluginRules,
     entries: &[Entry],
     person: i64,
-) -> Result<HashSet<i64>, sqlx::Error> {
+) -> std::result::Result<HashSet<i64>, sqlx::Error> {
     let asked: Vec<About> = entries
         .iter()
         .flat_map(|entry| entry.subjects.iter().map(|subject| entry.about(subject)))
@@ -115,7 +115,7 @@ impl Declarations {
         db: &mut PgConnection,
         audience: &Audience<'_>,
         kind: &str,
-    ) -> Result<Option<&PluginKind>, sqlx::Error> {
+    ) -> std::result::Result<Option<&PluginKind>, sqlx::Error> {
         let question = (
             audience.tenant.to_owned(),
             audience.plugin.to_owned(),
@@ -139,11 +139,7 @@ impl Declarations {
 }
 
 impl Resources {
-    pub async fn require_seen(
-        &self,
-        invocation: &Invocation,
-        about: &[Subject],
-    ) -> CapabilityResult<()> {
+    pub async fn require_seen(&self, invocation: &Call, about: &[Subject]) -> Result<()> {
         let audience = Audience {
             tenant: &invocation.tenant,
             plugin: &invocation.plugin,
@@ -151,7 +147,7 @@ impl Resources {
         };
         match audience.unknown_kind(&self.db, about).await? {
             None => Ok(()),
-            Some(kind) => Err(CapabilityError::Invalid(format!(
+            Some(kind) => Err(Error::Invalid(format!(
                 "nobody can see `{kind}`: declare the resource"
             ))),
         }
@@ -166,7 +162,7 @@ impl Audience<'_> {
         declarations: &mut Declarations,
         subjects: &[Subject],
         people: &[i64],
-    ) -> Result<BTreeSet<i64>, sqlx::Error> {
+    ) -> std::result::Result<BTreeSet<i64>, sqlx::Error> {
         let mut remaining: BTreeSet<i64> = people.iter().copied().collect();
         if subjects.is_empty() {
             return Ok(BTreeSet::new());
@@ -187,7 +183,7 @@ impl Audience<'_> {
         &self,
         db: &PgPool,
         subjects: &[Subject],
-    ) -> Result<Option<String>, sqlx::Error> {
+    ) -> std::result::Result<Option<String>, sqlx::Error> {
         let digest = self.digest.unwrap_or_default();
         let declared = declared_kinds(db, self.plugin, digest).await?;
         let is_unknown = |kind: &&str| !declared.iter().any(|found| found.kind == *kind);
@@ -201,7 +197,7 @@ impl Audience<'_> {
         rules: &PluginRules,
         (declared, id): (&PluginKind, &str),
         people: &[i64],
-    ) -> Result<BTreeSet<i64>, sqlx::Error> {
+    ) -> std::result::Result<BTreeSet<i64>, sqlx::Error> {
         let about = About {
             tenant: self.tenant.to_owned(),
             plugin: self.plugin.to_owned(),

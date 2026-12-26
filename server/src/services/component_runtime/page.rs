@@ -1,4 +1,5 @@
 use acloud_apps::{ArtifactRef, ComponentPageRef, LivePage};
+use acloud_core::capabilities::authorization::room_rights_from;
 use acloud_core::capabilities::{
     HeldRoom, HeldStream, LiveSubject, RoomRights, RoomStanding, Watcher,
 };
@@ -230,11 +231,9 @@ impl Flight {
             plugin,
             user: user.parse().unwrap_or_default(),
         };
-        let rights = engine
-            .services
-            .capabilities
-            .resources
-            .room_rights_from(caller.zone.as_str(), watcher, &digest, (kind, id))
+        let resources = &engine.services.capabilities.resources;
+        let zone = caller.zone.as_str();
+        let rights = room_rights_from(resources, zone, watcher, &digest, (kind, id))
             .await
             .map_err(|_| RuntimeFailure::Stopped)?;
         Ok((version, rights))

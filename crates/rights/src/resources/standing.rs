@@ -2,8 +2,8 @@ use super::Resources;
 use sqlx::PgConnection;
 
 use super::{Resource, SHARE_ACTION};
-use crate::capabilities::{CapabilityResult, Invocation};
-use crate::iam::plugin::{Granted, Key, Lookup, PluginKind, PluginLens, granted, kind_of};
+use crate::lens::{Granted, Key, Lookup, PluginKind, PluginLens, granted, kind_of};
+use crate::{Call, Result};
 
 pub(super) struct Standing<'a> {
     pub tenant: &'a str,
@@ -61,7 +61,7 @@ impl<'a> Standing<'a> {
         &'a self,
         connection: &mut PgConnection,
         user: i64,
-    ) -> CapabilityResult<Held<'a>> {
+    ) -> Result<Held<'a>> {
         let lookup = Lookup {
             tenant: self.tenant,
             plugin: &self.resource.owner,
@@ -82,10 +82,10 @@ impl<'a> Standing<'a> {
 impl Resources {
     pub(super) async fn standing<'a>(
         &self,
-        invocation: &'a Invocation,
+        invocation: &'a Call,
         resource: &'a Resource,
         user: i64,
-    ) -> CapabilityResult<Standing<'a>> {
+    ) -> Result<Standing<'a>> {
         let lens = PluginLens::load(&mut *self.db.acquire().await?, user)
             .await
             .map_err(super::unavailable)?;

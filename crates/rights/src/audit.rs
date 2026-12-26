@@ -8,7 +8,7 @@ pub async fn record(
     action: &str,
     plugin: &str,
     details: Value,
-) -> crate::Result<()> {
+) -> acloud_base::Result<()> {
     let event = Event::new(actor, action, Outcome::Ok)
         .about("component", plugin, plugin)
         .with(text_details(details));

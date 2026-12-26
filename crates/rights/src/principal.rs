@@ -9,7 +9,7 @@ pub struct Call {
     pub scope: String,
     pub generation: i64,
     pub tenant: String,
-    pub app: String,
+    pub plugin: String,
     pub digest: String,
-    pub who: Principal,
+    pub principal: Principal,
 }

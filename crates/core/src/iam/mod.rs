@@ -1,4 +1,4 @@
-pub(crate) mod plugin;
+mod targets;
 mod token_reach;
 
 pub(crate) use acloud_people::rules::Lenses;
@@ -8,4 +8,6 @@ pub use acloud_people::rules::{
     catalogue,
 };
 pub use acloud_people::{By, Client};
-pub use plugin::{AppRights, PluginKind, PluginRules, Targets};
+pub use acloud_rights::AppRights;
+pub use acloud_rights::lens::{PluginKind, PluginRules};
+pub use targets::Targets;
