@@ -1,6 +1,6 @@
-use acloud_core::shares::{NewGrantee, PasswordChange, ShareTerms};
 use acloud_core::testing::library::every_fourth_a_picture;
 use acloud_files::Permissions;
+use acloud_files::shares::{Grantee, Terms};
 use axum::http::StatusCode;
 use sqlx::PgPool;
 
@@ -105,13 +105,13 @@ async fn library(pool: PgPool) -> Harness {
     }
     let album = ["album".to_owned()];
     let album = harness.cloud.files().resolve(bob.id, &album).await.unwrap();
-    let terms = ShareTerms {
+    let terms = Terms {
         permissions: Permissions::READ,
         expires_at: None,
-        password: PasswordChange::Keep,
+        password: None,
     };
-    let to = NewGrantee::User(harness.user.id);
-    let shares = &harness.cloud.shares;
+    let to = Grantee::Person(harness.user.id);
+    let shares = harness.cloud.shares();
     shares
         .create(bob.id, album.node.id, to, terms)
         .await
