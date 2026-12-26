@@ -7,6 +7,7 @@ import AxeBuilder from '@axe-core/playwright'
 import type { Locator, Page } from '@playwright/test'
 import { expect, test } from './fixtures'
 import { signIn } from './helpers'
+import { addRegistry } from './support/shelf'
 
 test.use({ actionTimeout: 30_000, world: 'plugin-engine' })
 
@@ -54,9 +55,8 @@ const card = (page: Page, name: string) => page.getByRole('region', { name, exac
 const confirm = (page: Page, button: string) => page.getByRole('alertdialog').or(page.getByRole('dialog')).getByRole('button', { name: button, exact: true }).click()
 
 async function syncRegistry(page: Page): Promise<void> {
-  const synced = page.waitForResponse((response) => response.url().endsWith('/sync'))
   await page.locator('[data-slot="frame"]', { has: page.getByText(REGISTRY, { exact: true }) }).getByRole('button', { name: 'Sync' }).click()
-  expect((await synced).status()).toBe(200)
+  await expect(page.getByText('Catalog synced', { exact: true })).toBeVisible()
 }
 
 async function answer(page: Page): Promise<{ status: number; body: string }> {
@@ -142,16 +142,11 @@ test('an administrator installs, approves, activates, revokes and rolls back com
 
   await test.step('add the registry and trust its key', async () => {
     await tab(page, /^Registries/)
-    await page.getByLabel('Registry name').fill(`Gone ${REGISTRY}`)
-    await page.getByLabel('Index URL').fill(`${base}/missing.json`)
-    await page.getByLabel('Ed25519 public key (hex)').fill(readFileSync(join(directory, 'public.key'), 'utf8'))
-    await page.getByRole('button', { name: 'Add registry' }).click()
+    const key = readFileSync(join(directory, 'public.key'), 'utf8')
+    await addRegistry(page, `Gone ${REGISTRY}`, `${base}/missing.json`, key)
     await expect(page.getByText(`Gone ${REGISTRY} was added, but its catalog could not be loaded. Sync to try again.`)).toBeVisible()
     await expect(page.getByText('the registry answered with HTTP 404', { exact: false })).toBeVisible()
-    await page.getByLabel('Registry name').fill(REGISTRY)
-    await page.getByLabel('Index URL').fill(`${base}/index.json`)
-    await page.getByLabel('Ed25519 public key (hex)').fill(readFileSync(join(directory, 'public.key'), 'utf8'))
-    await page.getByRole('button', { name: 'Add registry' }).click()
+    await addRegistry(page, REGISTRY, `${base}/index.json`, key)
     await expect(page.getByText(REGISTRY, { exact: true })).toBeVisible()
     await tab(page, /^Plugin engine/)
     const trust = page.getByRole('switch', { name: `Trust components from ${REGISTRY}` })
