@@ -4,7 +4,7 @@ use sqlx::PgPool;
 
 use super::{CapabilityError, CapabilityResult, Invocation};
 use crate::capabilities::identity::{asking, require_user};
-use crate::users::person_named;
+use acloud_people::person_named;
 
 const MAX_FOUND: u32 = 50;
 const MAX_LOOKUP: usize = 200;

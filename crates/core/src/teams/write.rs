@@ -1,15 +1,15 @@
 use sqlx::PgConnection;
 
 use super::{TeamFolder, Teams};
-use crate::secret::{random_token, unix_now};
+use crate::secret::unix_now;
 use crate::{Error, Result};
 use acloud_base::rights::commit_rights;
 use acloud_files::names::validate_name;
+use acloud_people::users::{
+    add_team_account, remove_team_account, rename_team_account, set_team_quota,
+};
 
 const DIR_MIME: &str = "httpd/unix-directory";
-
-const INSERT_ACCOUNT: &str = "INSERT INTO users (username, display_name, password, is_disabled, is_team, quota_bytes, created_at) \
-     VALUES ($1, $2, '!', TRUE, TRUE, $3, $4) RETURNING id";
 
 const INSERT_ROOT: &str = "INSERT INTO nodes (owner_id, name, is_dir, mime, etag, mtime, created_at) \
      VALUES ($1, '', TRUE, $2, fresh_etag(), $3, $3) RETURNING id";
@@ -54,14 +54,7 @@ async fn insert_all(
     quota: Option<i64>,
     now: i64,
 ) -> Result<i64> {
-    let username = format!("~team-{}", random_token(16).to_lowercase());
-    let account: i64 = sqlx::query_scalar(INSERT_ACCOUNT)
-        .bind(username)
-        .bind(name)
-        .bind(quota)
-        .bind(now)
-        .fetch_one(&mut *tx)
-        .await?;
+    let account = add_team_account(&mut *tx, name, quota, now).await?;
     let root: i64 = sqlx::query_scalar(INSERT_ROOT)
         .bind(account)
         .bind(DIR_MIME)
@@ -114,11 +107,7 @@ impl Teams {
             .bind(&name)
             .execute(&mut *locked.tx)
             .await?;
-        sqlx::query("UPDATE users SET display_name = $2 WHERE id = $1")
-            .bind(account)
-            .bind(&name)
-            .execute(&mut *locked.tx)
-            .await?;
+        rename_team_account(&mut locked.tx, account, &name).await?;
         locked.tx.commit().await?;
         self.find(id).await
     }
@@ -129,11 +118,8 @@ impl Teams {
             .bind(id)
             .fetch_one(&self.db)
             .await?;
-        sqlx::query("UPDATE users SET quota_bytes = $2 WHERE id = $1")
-            .bind(account)
-            .bind(quota)
-            .execute(&self.db)
-            .await?;
+        let mut c = self.db.acquire().await?;
+        set_team_quota(&mut c, account, quota).await?;
         self.find(id).await
     }
 
@@ -250,10 +236,7 @@ impl Teams {
             return Err(Error::Forbidden);
         }
         let mut locked = self.files.begin_owner(account).await?;
-        sqlx::query("DELETE FROM users WHERE id = $1 AND is_team")
-            .bind(account)
-            .execute(&mut *locked.tx)
-            .await?;
+        remove_team_account(&mut locked.tx, account).await?;
         commit_rights(locked.tx).await?;
         Ok(())
     }
