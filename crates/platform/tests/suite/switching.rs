@@ -1,3 +1,5 @@
+#![expect(clippy::unwrap_used)]
+
 use acloud_apps::{ArtifactRef, ComponentError, Cutover, Expected, Generation, To, switch};
 use acloud_core::Cloud;
 use acloud_core::iam::By;

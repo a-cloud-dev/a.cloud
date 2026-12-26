@@ -1,6 +1,9 @@
 use std::sync::LazyLock;
 
-use acloud_apps::{AssetVariant, DEFAULT_COMPONENT_SCOPE, LiveAsset, pages::Edition};
+use acloud_apps::{
+    AssetVariant, DEFAULT_COMPONENT_SCOPE, LiveAsset,
+    pages::{self, Edition},
+};
 use acloud_core::Cloud;
 use acloud_runtime::{Caller, Error as RuntimeError};
 use axum::Extension;

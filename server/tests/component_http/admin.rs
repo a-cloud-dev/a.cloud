@@ -304,7 +304,7 @@ async fn only_administrators_reach_the_page_and_every_action() {
         &format!("{TAIL}-1.0.0-registry")
     ));
     let cloud = world.app.resolve::<Cloud>().await;
-    let active = acloud_apps::standing(&mut *cloud.connection().await.expect("active"), "default")
+    let active = acloud_apps::standing(&mut cloud.connection().await.expect("active"), "default")
         .await
         .expect("active")
         .active;

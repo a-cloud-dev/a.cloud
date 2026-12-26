@@ -1,10 +1,11 @@
-use acloud_api::{AdminAppVersionView, AdminAppView, StorePermission};
+use acloud_api::{AdminAppVersionView, AdminAppView, StorePermission, StorePermissionView};
 use acloud_apps::{
     ArtifactRef, ComponentEdge, ComponentError, DEFAULT_COMPONENT_SCOPE, InstalledComponent,
     InstalledPlugin, Which, turn, uninstall,
 };
 use acloud_core::Cloud;
 use acloud_plugins::PluginManifest;
+use acloud_rights::Refusals;
 use axum::http::HeaderMap;
 use laravel::http::Response;
 use laravel::inertia::{self, Page};
@@ -92,11 +93,7 @@ async fn app_data(
     let subscriptions = events::installed(&cloud, &id, &found.language).await?;
     let refused =
         acloud_rights::refusals(&mut *cloud.connection().await?, DEFAULT_COMPONENT_SCOPE).await?;
-    let mut permissions = views::described(permissions_of(entry, &record), &found.language);
-    turned_off::mark(&refused, &id, &mut permissions);
-    if let Some(manifest) = catalog::manifest_of(&record) {
-        views::explain(&mut permissions, &manifest, &found.language);
-    }
+    let permissions = permissions_shown(entry, &record, &refused, &found.language);
     let turned_off =
         turned_off::listed(&cloud, &id, &permissions, &subscriptions, &versions).await?;
     let (secrets, secret_hosts) = keys::listed(&cloud, &record, &found.language).await?;
@@ -141,6 +138,20 @@ async fn works_without(
         .filter_map(|peer| found.apps.iter().find(|app| &app.id == peer))
         .map(|app| views::card(app, &found.language).name)
         .collect()
+}
+
+fn permissions_shown(
+    entry: &App,
+    record: &InstalledPlugin,
+    refused: &Refusals,
+    language: &str,
+) -> Vec<StorePermissionView> {
+    let mut permissions = views::described(permissions_of(entry, record), language);
+    turned_off::mark(refused, &record.id, &mut permissions);
+    if let Some(manifest) = catalog::manifest_of(record) {
+        views::explain(&mut permissions, &manifest, language);
+    }
+    permissions
 }
 
 fn permissions_of(entry: &App, record: &InstalledPlugin) -> Vec<StorePermission> {

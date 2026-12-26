@@ -68,19 +68,28 @@ pub async fn permit(
             decide(c, scope, &refusal, true, by).await?;
         }
         Change::Revoke(grant) => take_back(c, &grant.stored(scope)?, by).await?,
-        Change::Connect(edge) => {
-            lock_apps(c, edge).await?;
-            decide(c, scope, &edge.connection(scope).refusal(), true, by).await?;
-            if connect_on(c, scope, edge, by).await? {
-                bump_revision(c, scope).await?;
-            }
-        }
-        Change::Disconnect(edge) => {
-            lock_apps(c, edge).await?;
-            if disconnect(c, &edge.connection(scope), by).await? {
-                bump_revision(c, scope).await?;
-            }
-        }
+        Change::Connect(edge) => connection(c, scope, (edge, true), by).await?,
+        Change::Disconnect(edge) => connection(c, scope, (edge, false), by).await?,
+    }
+    Ok(())
+}
+
+async fn connection(
+    tx: &mut PgConnection,
+    scope: &str,
+    (edge, is_wanted): (&ComponentEdge, bool),
+    by: &By<'_>,
+) -> Result<(), ComponentError> {
+    lock_apps(tx, edge).await?;
+    let connection = edge.connection(scope);
+    let has_changed = if is_wanted {
+        decide(tx, scope, &connection.refusal(), true, by).await?;
+        connect_on(tx, scope, edge, by).await?
+    } else {
+        disconnect(tx, &connection, by).await?
+    };
+    if has_changed {
+        bump_revision(tx, scope).await?;
     }
     Ok(())
 }

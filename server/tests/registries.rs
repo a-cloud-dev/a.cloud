@@ -28,7 +28,7 @@ async fn a_registry_that_cannot_be_read_is_added_and_says_why(app: Application) 
         .await;
     added.assert_redirect();
     let cloud = (*app.resolve::<Cloud>().await).clone();
-    let kept = acloud_apps::registries::list(&mut *cloud.connection().await.expect("list"))
+    let kept = acloud_apps::registries::list(&mut cloud.connection().await.expect("list"))
         .await
         .expect("list");
     let gone = kept.iter().find(|registry| registry.id == "gone");
@@ -53,7 +53,7 @@ async fn a_registry_without_a_key_is_not_added(app: Application) {
         assert_eq!(added.status(), 422, "{}", added.text());
     }
     let cloud = (*app.resolve::<Cloud>().await).clone();
-    let kept = acloud_apps::registries::list(&mut *cloud.connection().await.expect("list"))
+    let kept = acloud_apps::registries::list(&mut cloud.connection().await.expect("list"))
         .await
         .expect("list");
     assert!(!kept.iter().any(|registry| registry.id == "open"));

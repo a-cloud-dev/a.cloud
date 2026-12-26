@@ -55,7 +55,7 @@ async fn take(world: &World, shelf: &Shelf, version: &str) -> Edition {
     world.take_offer(PLUGIN).await;
     let cloud = world.app.resolve::<Cloud>().await;
     let page = acloud_apps::pages::page(
-        &mut *cloud.connection().await.expect("a connection"),
+        &mut cloud.connection().await.expect("a connection"),
         PLUGIN,
         &digest,
     )

@@ -52,7 +52,7 @@ async fn allow(world: &World, id: &str, refusal: &Value) {
 async fn holds(world: &World, plugin: &str, capability: &str) -> bool {
     let cloud = world.app.resolve::<Cloud>().await;
     let generation = acloud_apps::generation(
-        &mut *cloud.connection().await.expect("generation"),
+        &mut cloud.connection().await.expect("generation"),
         "default",
         Which::Active,
     )
@@ -60,7 +60,7 @@ async fn holds(world: &World, plugin: &str, capability: &str) -> bool {
     .expect("generation")
     .expect("active");
     acloud_core::testing::rights::holds(
-        &mut *cloud.connection().await.expect("capability"),
+        &mut cloud.connection().await.expect("capability"),
         "default",
         generation.generation,
         plugin,

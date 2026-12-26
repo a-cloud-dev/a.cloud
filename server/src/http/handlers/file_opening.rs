@@ -1,4 +1,7 @@
-use acloud_apps::{AssetVariant, pages::Edition};
+use acloud_apps::{
+    AssetVariant,
+    pages::{self, Edition},
+};
 use acloud_core::Cloud;
 use acloud_files::blobs::BlobStream;
 use acloud_files::{Clash, Entry, To};

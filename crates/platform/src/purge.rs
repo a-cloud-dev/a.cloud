@@ -6,6 +6,7 @@ use acloud_core::iam::By;
 use acloud_core::{Cloud, outgoing};
 use acloud_store::Stores;
 use serde_json::json;
+use sqlx::PgConnection;
 
 use crate::search::indexing::forget_entries;
 
@@ -28,7 +29,7 @@ pub(crate) const FORGET: [&str; 14] = [
     "DELETE FROM plugin_open_defaults WHERE plugin_id = $1",
 ];
 
-async fn forget_capabilities(tx: &mut Tx, app: &str) -> acloud_base::Result<()> {
+async fn forget_capabilities(tx: &mut Tx, app: &str) -> CapabilityResult<()> {
     let entries: Vec<i64> = sqlx::query_scalar(ENTRIES)
         .bind(app)
         .fetch_all(tx.conn().await?)
@@ -38,7 +39,22 @@ async fn forget_capabilities(tx: &mut Tx, app: &str) -> acloud_base::Result<()> 
     for statement in FORGET {
         sqlx::query(statement).bind(app).execute(&mut *c).await?;
     }
+    authorization::forget(c, app).await?;
+    outgoing::forget(c, app).await?;
+    forget_app(c, app).await?;
     Ok(())
+}
+
+async fn require_left(c: &mut PgConnection, app: &str) -> CapabilityResult<()> {
+    if acloud_apps::installed_app(c, app).await?.is_some() {
+        return Err(CapabilityError::Conflict("remove the app first".into()));
+    }
+    let left = acloud_apps::left_behind(c).await?;
+    if left.iter().any(|left| left.id == app) {
+        Ok(())
+    } else {
+        Err(CapabilityError::NotFound)
+    }
 }
 
 pub async fn purge_app(
@@ -52,21 +68,8 @@ pub async fn purge_app(
     let c = tx.conn().await?;
     let operator = by.administering(c).await?;
     acloud_store::lock_app(c, app).await?;
-    if acloud_apps::installed_app(c, app).await?.is_some() {
-        return Err(CapabilityError::Conflict("remove the app first".into()));
-    }
-    if !acloud_apps::left_behind(c)
-        .await?
-        .iter()
-        .any(|left| left.id == app)
-    {
-        return Err(CapabilityError::NotFound);
-    }
+    require_left(c, app).await?;
     forget_capabilities(&mut tx, app).await?;
-    let c = tx.conn().await?;
-    authorization::forget(c, app).await?;
-    outgoing::forget(c, app).await?;
-    forget_app(c, app).await?;
     acloud_apps::forget(&mut tx, app, by).await?;
     acloud_store::forget(&mut tx, app).await?;
     let c = tx.conn().await?;

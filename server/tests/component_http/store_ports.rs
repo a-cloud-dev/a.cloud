@@ -47,7 +47,7 @@ fn port_of<'a>(offer: &'a Value, port: &str) -> &'a Value {
 async fn may_listen(world: &World, plugin: &str, port: &str) -> bool {
     let cloud = world.app.resolve::<Cloud>().await;
     let active = acloud_apps::generation(
-        &mut *cloud.connection().await.expect("generation"),
+        &mut cloud.connection().await.expect("generation"),
         "default",
         Which::Active,
     )
@@ -55,7 +55,7 @@ async fn may_listen(world: &World, plugin: &str, port: &str) -> bool {
     .expect("generation")
     .expect("active");
     acloud_core::testing::rights::holds(
-        &mut *cloud.connection().await.expect("capability"),
+        &mut cloud.connection().await.expect("capability"),
         "default",
         active.generation,
         plugin,
@@ -182,7 +182,7 @@ async fn no_port_is_allowed_without_its_number() {
     let (world, _shelf) = stocked(&[part(SCANNER, "1.0.0", ONE)]).await;
     world.take_offer(SCANNER).await;
     let cloud = world.app.resolve::<Cloud>().await;
-    let inventory = acloud_apps::releases(&mut *cloud.connection().await.expect("inventory"))
+    let inventory = acloud_apps::releases(&mut cloud.connection().await.expect("inventory"))
         .await
         .expect("inventory");
 
@@ -252,7 +252,7 @@ async fn a_port_turned_off_stays_off_when_an_update_changes_its_encryption() {
 
     let cloud = world.app.resolve::<Cloud>().await;
     let open =
-        acloud_apps::permanent_parts(&mut *cloud.connection().await.expect("parts"), "default")
+        acloud_apps::permanent_parts(&mut cloud.connection().await.expect("parts"), "default")
             .await
             .expect("parts");
     assert!(open.is_empty(), "{open:?}");
@@ -260,7 +260,7 @@ async fn a_port_turned_off_stays_off_when_an_update_changes_its_encryption() {
     let (status, body) = allow_again(&world, SCANNER, "inbound-plain").await;
     assert_eq!(status, 302, "{body}");
     let open =
-        acloud_apps::permanent_parts(&mut *cloud.connection().await.expect("parts"), "default")
+        acloud_apps::permanent_parts(&mut cloud.connection().await.expect("parts"), "default")
             .await
             .expect("parts");
     assert_eq!(open.len(), 1);

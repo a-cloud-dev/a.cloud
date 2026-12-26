@@ -172,7 +172,7 @@ async fn grant_signing(cloud: &Cloud, artifact: &ArtifactRef, name: &str) {
         },
         resource: Some(name),
     };
-    committed(&cloud, async |tx| {
+    committed(cloud, async |tx| {
         acloud_apps::permit(
             tx,
             SCOPE,
@@ -189,7 +189,7 @@ pub async fn activate(cloud: &Cloud, artifacts: &[ArtifactRef]) -> i64 {
     for artifact in artifacts {
         for (source, name) in SUBSCRIBED {
             let approved = subscription(artifact, source, name);
-            committed(&cloud, async |tx| {
+            committed(cloud, async |tx| {
                 acloud_apps::hear(tx, SCOPE, &approved, &By::System("test")).await
             })
             .await
@@ -208,7 +208,7 @@ pub async fn activate(cloud: &Cloud, artifacts: &[ArtifactRef]) -> i64 {
                 capability: &capability,
                 resource: None,
             };
-            committed(&cloud, async |tx| {
+            committed(cloud, async |tx| {
                 acloud_apps::permit(
                     tx,
                     SCOPE,
@@ -229,7 +229,7 @@ pub async fn activate(cloud: &Cloud, artifacts: &[ArtifactRef]) -> i64 {
                 capability: "http",
                 resource: Some(host),
             };
-            committed(&cloud, async |tx| {
+            committed(cloud, async |tx| {
                 acloud_apps::permit(
                     tx,
                     SCOPE,

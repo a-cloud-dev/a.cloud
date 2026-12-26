@@ -27,7 +27,7 @@ async fn a_plugin_built_with_the_sdk_installs_with_every_text_it_shows() {
 
     let cloud = world.app.resolve::<Cloud>().await;
     let held =
-        acloud_apps::installed_app(&mut *cloud.connection().await.expect("the plugins"), PLUGIN)
+        acloud_apps::installed_app(&mut cloud.connection().await.expect("the plugins"), PLUGIN)
             .await
             .expect("the plugins");
     let shown = held.expect("the plugin").manifest_json.to_string();

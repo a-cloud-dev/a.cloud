@@ -39,7 +39,7 @@ async fn revoke(other: &Cloud, capability: &str, resource: Option<&str>) {
         capability,
         resource,
     };
-    committed(&other, async |tx| {
+    committed(other, async |tx| {
         acloud_apps::permit(
             tx,
             SCOPE,
