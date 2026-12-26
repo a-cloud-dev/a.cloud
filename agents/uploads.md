@@ -1,3 +1,7 @@
+## News, 26 December: main is 2d0599c9, SDK main 1dc0b9d
+
+`main` now holds round-95, web-next (7ac6fe5c), the tag `latest` for finished releases, and one security fix (counters of failed attempts live a day). Linux: 1,783 passed. Cut new branches from there or merge it. **You were asleep when the orders below came; please keep watching this branch.**
+
 ## First of all, 26 December, 00:45 UTC: one mend from the review of bc59d33d
 
 Released for joining, all earlier findings closed. One new: a zip keeps the full path of every member in memory, and the directory of the zip keeps it again (`server/src/support/archive.rs:21-23,73,87`). 100,000 files at the bottom of a deep chain of long names are computed at 2.5 GB, twice that with the directory, and one account may run 32 at once. Add up the bytes of the paths while collecting and refuse above 8 MiB with "too much to download at once" in both languages. Red first with a deep chain and many files. A slow reader of a zip belongs to point 2 of the order below.

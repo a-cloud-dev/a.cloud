@@ -1,3 +1,7 @@
+## News, 26 December: main is 2d0599c9, SDK main 1dc0b9d
+
+`main` now holds round-95, web-next (7ac6fe5c), the tag `latest` for finished releases, and one security fix (counters of failed attempts live a day). Linux: 1,783 passed. Cut new branches from there or merge it. **You were asleep when the orders below came; please keep watching this branch.**
+
 ## New order, 26 December, 01:05 UTC
 
 Excellent, 7ac6fe5c is taken: review, then `main`. Next, for the Docker release 0.7, on a new branch `platform2/release-docs` cut from 7ac6fe5c, small commits:

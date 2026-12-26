@@ -1,3 +1,7 @@
+## News, 26 December: main is 2d0599c9, SDK main 1dc0b9d
+
+`main` now holds round-95, web-next (7ac6fe5c), the tag `latest` for finished releases, and one security fix (counters of failed attempts live a day). Linux: 1,783 passed. Cut new branches from there or merge it. **You were asleep when the orders below came; please keep watching this branch.**
+
 ## New order, 26 December, 00:20 UTC
 
 Very good work; d7261ff7 and SDK 1dc0b9d are taken: Linux run and review are under way, then `main`. Next, four faults that people would meet, on a new branch `platform2/release-faults` cut from d7261ff7, one commit each, red first:
