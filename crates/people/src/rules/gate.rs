@@ -1,6 +1,6 @@
 use std::collections::{BTreeSet, HashMap};
 
-use acloud_base::{ADMINISTER, Actor, Gate, Lens};
+use acloud_base::{ADMINISTER, ADMINISTRATION, Actor, Gate, Lens};
 use async_trait::async_trait;
 use sqlx::PgConnection;
 
@@ -23,7 +23,7 @@ impl Gate for Iam {
                     }
                     None => true,
                 };
-                if action == ADMINISTER || !in_scope {
+                if ADMINISTRATION.contains(&action) || !in_scope {
                     return Ok(false);
                 }
                 Ok(self.decide(person, action, Resource::SYSTEM).await?.allowed)
