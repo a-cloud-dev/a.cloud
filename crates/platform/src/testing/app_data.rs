@@ -1,8 +1,8 @@
 use sqlx::PgPool;
 
 use acloud_base::{Result, notices};
-use acloud_core::capabilities::authorization;
 use acloud_core::outgoing;
+use acloud_rights::resources;
 
 use crate::purge;
 
@@ -44,7 +44,7 @@ pub async fn tables_that_take_rows_of_absent_apps(db: &PgPool) -> Result<Vec<Str
 }
 
 fn deleted_from() -> impl Iterator<Item = &'static str> {
-    let below = [authorization::FORGET, outgoing::FORGET, acloud_apps::FORGET];
+    let below = [resources::FORGET, outgoing::FORGET, acloud_apps::FORGET];
     purge::FORGET
         .into_iter()
         .chain(notices::FORGET)

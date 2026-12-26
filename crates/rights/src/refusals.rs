@@ -4,7 +4,9 @@ use sqlx::PgConnection;
 
 use acloud_base::Result;
 use acloud_people::By;
+use serde_json::json;
 
+use crate::grants::{lock_scope, record};
 use crate::ports::{is_port_capability, port_capability};
 
 const LOAD: &str =
@@ -85,15 +87,13 @@ pub async fn refusals(tx: &mut PgConnection, scope: &str) -> Result<Refusals> {
     Ok(Refusals(found.into_iter().collect()))
 }
 
-pub async fn decide(
+pub(crate) async fn remember(
     tx: &mut PgConnection,
     scope: &str,
     refusal: &Refusal,
     is_allowed: bool,
-    by: &By<'_>,
-) -> Result<()> {
-    by.administering(tx).await?;
-    sqlx::query(if is_allowed { FORGET } else { REMEMBER })
+) -> Result<bool> {
+    let changed = sqlx::query(if is_allowed { FORGET } else { REMEMBER })
         .bind(scope)
         .bind(&refusal.plugin_id)
         .bind(&refusal.kind)
@@ -101,5 +101,40 @@ pub async fn decide(
         .bind(&refusal.object)
         .execute(tx)
         .await?;
-    Ok(())
+    Ok(changed.rows_affected() != 0)
+}
+
+#[derive(Clone, Copy, Debug)]
+pub struct EventChoice<'a> {
+    pub consumer: &'a str,
+    pub consumer_digest: &'a str,
+    pub source: &'a str,
+    pub name: &'a str,
+    pub is_allowed: bool,
+}
+
+pub async fn decide_event(
+    tx: &mut PgConnection,
+    scope: &str,
+    choice: &EventChoice<'_>,
+    has_subscription_changed: bool,
+    by: &By<'_>,
+) -> Result<()> {
+    let administrator = by.administering(tx).await?;
+    lock_scope(tx, scope).await?;
+    let refusal = Refusal::event(choice.consumer, choice.source, choice.name);
+    let has_refusal_changed = remember(tx, scope, &refusal, choice.is_allowed).await?;
+    if !has_subscription_changed && !has_refusal_changed {
+        return Ok(());
+    }
+    let action = if choice.is_allowed {
+        "component.approve_subscription"
+    } else {
+        "component.revoke_subscription"
+    };
+    let details = json!({
+        "scope": scope, "source": choice.source, "name": choice.name,
+        "consumer_digest": choice.consumer_digest,
+    });
+    record(tx, administrator, action, choice.consumer, details).await
 }

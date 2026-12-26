@@ -17,6 +17,7 @@ mod plugin_setup;
 mod pools;
 mod radius;
 mod release_version;
+mod rights_doors;
 mod secrets;
 mod size;
 mod tables;
