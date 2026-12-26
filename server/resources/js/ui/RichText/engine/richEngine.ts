@@ -1,5 +1,4 @@
 import type { Plugin } from 'prosemirror-state'
-import type { RichContext } from '../blocks/context'
 import { richNodes } from '../blocks/nodes'
 import { codeHighlight } from '../code/plugin'
 import { loadDocument } from '../model/load'
@@ -18,7 +17,6 @@ export type RichOptions = {
   readOnly: boolean
   tickable?: boolean
   compact?: boolean
-  context: Omit<RichContext, 'readOnly' | 'lang' | 'children'> & { children?: RichContext['children'] }
   media?: MediaUrl
   plugins?: Plugin[]
   history?: History
@@ -27,13 +25,13 @@ export type RichOptions = {
   onNavigate: (href: string) => void
 }
 
-export type RichEngine = { engine: TextEngine; triggers: TriggerStore; hasChildren: boolean; snapshot: () => JsonValue; setAnchors: (anchors: readonly CommentAnchor[]) => void }
+export type RichEngine = { engine: TextEngine; triggers: TriggerStore; snapshot: () => JsonValue; setAnchors: (anchors: readonly CommentAnchor[]) => void }
 
 const sameUrl: MediaUrl = (src) => src
 
 export function createRichEngine(options: RichOptions): RichEngine | null {
-  const { lang, readOnly, context, onAnchor, plugins = [] } = options
-  const nodes = richNodes({ ...context, children: context.children ?? (() => []), lang, readOnly })
+  const { lang, readOnly, onAnchor, plugins = [] } = options
+  const nodes = richNodes({ lang, readOnly })
   const loaded = loadDocument(JSON.parse(JSON.stringify(options.model)), options.media ?? sameUrl, nodes)
   if (!loaded.ok) return null
   const triggers = new TriggerStore()
@@ -79,5 +77,5 @@ export function createRichEngine(options: RichOptions): RichEngine | null {
     engine.redraw()
   }
   const snapshot = (): JsonValue => JSON.parse(JSON.stringify(engine.model()))
-  return { engine, triggers, hasChildren: context.children !== undefined, setAnchors, snapshot }
+  return { engine, triggers, setAnchors, snapshot }
 }

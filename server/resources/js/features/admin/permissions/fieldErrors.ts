@@ -1,7 +1,4 @@
 import type { MessageKey, Translator } from '@/i18n'
-import { serverError } from '@/i18n/serverErrors'
-
-export type RuleErrors = Partial<Record<string, string>>
 
 const MESSAGES = {
   name: 'admin.permissions.error.name',
@@ -12,10 +9,9 @@ const MESSAGES = {
   condition: 'admin.permissions.error.condition',
 } satisfies Record<string, MessageKey>
 
-export function errorAt(t: Translator, errors: RuleErrors, field: keyof typeof MESSAGES): string | null {
-  return errors[field] ? t(MESSAGES[field]) : null
-}
+type Field = keyof typeof MESSAGES
 
-export function errorsElsewhere(t: Translator, errors: RuleErrors): string[] {
-  return Object.entries(errors).flatMap(([field, code]) => (field in MESSAGES ? [] : (serverError(t, code) ?? [])))
+export function ruleErrors(t: Translator, error: (field: string) => string | null): Record<Field, string | null> {
+  const at = (field: Field) => (error(field) === null ? null : t(MESSAGES[field]))
+  return { name: at('name'), description: at('description'), actions: at('actions'), principal: at('principal'), scope: at('scope'), condition: at('condition') }
 }

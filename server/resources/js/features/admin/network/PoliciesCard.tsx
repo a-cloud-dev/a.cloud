@@ -1,4 +1,3 @@
-import { useForm } from '@inertiajs/react'
 import { SaveIcon } from 'lucide-react'
 import type { ExposurePolicyView, NetworkAdminView } from '@/types/api'
 import { useT } from '@/i18n'
@@ -8,7 +7,7 @@ import { Button } from '@/ui/Button'
 import { Card } from '@/ui/Card'
 import { Switch } from '@/ui/Fields'
 import { Select, type SelectOption } from '@/ui/kit'
-import { notify, notifyError } from '@/ui/dom/snackbar'
+import { useSettingsForm } from '@/ui/hooks/useSettingsForm'
 import { storedNetwork } from './network'
 
 const MANAGED_APPS = ['files', 'people', 'ai', 'admin'] as const
@@ -39,7 +38,17 @@ const requestOf = (policy: PolicyDraft): ExposurePolicyView => ({ ...policy, tar
 
 export function PoliciesCard({ zones, policies }: Pick<NetworkAdminView, 'zones' | 'policies'>) {
   const t = useT()
-  const { data, setData, transform, put, processing } = useForm({ policies: draftsOf(policies) })
+  const { data, setData, processing, save } = useSettingsForm({
+    start: { policies: draftsOf(policies) },
+    address: '/admin/network/policies',
+    saved: t('admin.network.policiesSaved'),
+    request: (draft) => ({ policies: draft.policies.filter(isRestricted).map(requestOf) }),
+    settled: (draft, page) => {
+      const stored = storedNetwork(page)
+      return stored ? { policies: draftsOf(stored.policies) } : draft
+    },
+    refused: (errors) => serverError(t, errors.policies) ?? t('admin.network.saveFailed'),
+  })
 
   const zoneOptions: SelectOption<string>[] = zones.map((zone) => ({ value: zone.id, label: `${zone.label} (${zone.id})` }))
   const outsideOptions: SelectOption<'lock' | 'hide'>[] = [
@@ -49,19 +58,6 @@ export function PoliciesCard({ zones, policies }: Pick<NetworkAdminView, 'zones'
 
   const edit = (targetId: string, next: Partial<PolicyDraft>) =>
     setData((current) => ({ policies: current.policies.map((policy) => (policy.targetId === targetId ? { ...policy, ...next } : policy)) }))
-
-  const save = () => {
-    transform((draft) => ({ policies: draft.policies.filter(isRestricted).map(requestOf) }))
-    put('/admin/network/policies', {
-      preserveScroll: true,
-      onSuccess: (page) => {
-        const stored = storedNetwork(page)
-        if (stored) setData({ policies: draftsOf(stored.policies) })
-        notify(t('admin.network.policiesSaved'))
-      },
-      onError: (errors) => notifyError(serverError(t, errors.policies) ?? t('admin.network.saveFailed')),
-    })
-  }
 
   return (
     <Card title={t('admin.network.policies')} description={t('admin.network.policiesBody')}>

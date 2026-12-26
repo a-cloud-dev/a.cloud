@@ -36,7 +36,7 @@ export function Actions() {
       </Cell>
       <Cell title="Full width actions">
         <Wide><Button variant="filled" icon={PlusIcon} align="start" block>New</Button></Wide>
-        <Wide><SplitAction icon={FileTextIcon} label="New document" menuLabel="More" entries={MENU.slice(0, 3)} onClick={noop} /></Wide>
+        <Wide><SplitAction icon={FileTextIcon} label="New document" entries={MENU.slice(0, 3)} onClick={noop} /></Wide>
         <Wide><Button variant="filled" large block>Sign in</Button></Wide>
         <Wide><Button variant="outlined" wrap block>A suggestion that is long enough to need a second line inside a narrow panel</Button></Wide>
       </Cell>

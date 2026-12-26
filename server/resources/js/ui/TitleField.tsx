@@ -1,4 +1,5 @@
 import { useRef, type KeyboardEvent } from 'react'
+import { useT } from '@/i18n'
 import { AutoTextarea } from './AutoTextarea'
 import { Button } from './Button'
 import { focusNextEditable } from './dom/focusNext'
@@ -16,7 +17,6 @@ type Props = {
   onChange?: (value: string) => void
   onCommit?: (value: string) => void
   mark?: string
-  markLabel?: string
   onMark?: () => void
   level?: 'h1' | 'h2'
 }
@@ -33,12 +33,13 @@ export function PageTitleField(props: Omit<Props, 'level'>) {
 }
 
 const FACE = 'block w-full min-w-0 px-0 py-1 text-2xl font-semibold tracking-tight break-words text-foreground'
-export function TitleField({ mark, markLabel, onMark, ...props }: Props) {
+export function TitleField({ mark, onMark, ...props }: Props) {
+  const t = useT()
   if (mark === undefined || mark === '') return <Field {...props} />
   return (
     <div className="flex min-w-0 items-start gap-2">
       {onMark ? (
-        <Button variant="quiet" aria-label={markLabel} className="h-10 shrink-0 px-1.5 text-2xl" onClick={onMark}>
+        <Button variant="quiet" aria-label={t('plugin.title.mark')} className="h-10 shrink-0 px-1.5 text-2xl" onClick={onMark}>
           {mark}
         </Button>
       ) : (
@@ -49,7 +50,7 @@ export function TitleField({ mark, markLabel, onMark, ...props }: Props) {
   )
 }
 
-function Field({ label, value, placeholder, readOnly = false, autoFocus, onChange, onCommit, level: Level = 'h2' }: Omit<Props, 'mark' | 'markLabel' | 'onMark'>) {
+function Field({ label, value, placeholder, readOnly = false, autoFocus, onChange, onCommit, level: Level = 'h2' }: Omit<Props, 'mark' | 'onMark'>) {
   const kept = useOwnText(value)
   if (readOnly) {
     return (

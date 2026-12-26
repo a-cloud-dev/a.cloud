@@ -73,10 +73,12 @@ export function PageFrame({ session, node, parts: all }: { session: Session; nod
   const fill = node.props.fill === true || fileBar.length > 0 || (header.length === 0 && sole?.type === 'Surface' && sole.props.height === 'fill')
   useBarPart('filled', fill)
   useAppNav(useNavTold(session, node.id), (id) => void session.emit(id, 'press', null))
+  const tab = node.props.tabTitle ?? node.props.title
   if (session.state().standing) return parts.map((part) => part.element)
   const filled = (
     <Filled value>
       <div data-slot="page" data-fill className="flex h-full min-h-0 flex-col text-foreground">
+        <Head title={tab} />
         {header.length > 0 ? header : fileBar.length > 0 || isOwn ? null : <PageHeading title={node.props.title} />}
         <div data-slot="page-body" className={cn('scroll-thin flex min-h-0 min-w-0 flex-1 flex-col overflow-auto [&>*]:shrink-0', !SCROLLS_ITSELF.has(sole?.type) && ROUND_ACTION_ROOM)}>
           {rest}
@@ -91,7 +93,6 @@ export function PageFrame({ session, node, parts: all }: { session: Session; nod
   )
   return (
     <>
-      <Head title={node.props.tabTitle ?? node.props.title} />
       <PageGuard session={session} unsaved={node.props.unsaved} />
       {isListed || fileBar.length > 0 ? null : <PageActions session={session} header={headNode} fill={fill} title={fill && (header.length > 0 || back) ? (headNode?.props.title ?? node.props.title) : undefined} back={back} />}
       <OwnHeading value={isOwn}>
@@ -101,12 +102,13 @@ export function PageFrame({ session, node, parts: all }: { session: Session; nod
             {ribbon.length === 0 ? null : <div className="shrink-0 max-md:order-last">{ribbon}</div>}
             <div className="min-h-0 min-w-0 flex-1">
             {fill ? filled : header.length === 0 ? (
-              <Page readable={isReadable} title={isOwn ? undefined : node.props.title} actions={<From name={session.plugin.name} />}>
+              <Page readable={isReadable} title={isOwn ? undefined : node.props.title} tab={tab} actions={<From name={session.plugin.name} />}>
                 {node.props.lead ? <p className="mb-4 text-sm text-muted-foreground">{node.props.lead}</p> : null}
                 {body}
               </Page>
             ) : (
               <div data-slot="page" className="flex h-full min-h-0 flex-col text-foreground">
+                <Head title={tab} />
                 <div className={cn('scroll-thin min-h-0 flex-1 overflow-y-auto px-4 py-4 md:px-6', ROUND_ACTION_ROOM)}>
                   <PageWidth readable={isReadable}>
                     {header}

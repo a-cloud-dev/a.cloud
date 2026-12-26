@@ -50,7 +50,7 @@ function KeyRemoval({ id, secret }: { id: string; secret: AdminSecretView }) {
   const [asking, setAsking] = useState(false)
   const remove = () => router.put(addressOf(id), { name: secret.name, value: null, host: null }, { preserveScroll: true, onFinish: () => setAsking(false) })
   return asking ? (
-    <InlineConfirm title={t('store.keys.removeTitle', { name: secret.label })} description={t('store.keys.removeHint')} confirmLabel={t('store.keys.remove')} cancelLabel={t('store.keys.cancel')} onConfirm={remove} onCancel={() => setAsking(false)} />
+    <InlineConfirm title={t('store.keys.removeTitle', { name: secret.label })} description={t('store.keys.removeHint')} confirmLabel={t('store.keys.remove')} onConfirm={remove} onCancel={() => setAsking(false)} />
   ) : (
     <Button variant="text" aria-label={`${t('store.keys.remove')}: ${secret.label}`} onClick={() => setAsking(true)}>
       {t('store.keys.remove')}

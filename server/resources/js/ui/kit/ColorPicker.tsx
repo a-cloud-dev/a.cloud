@@ -1,4 +1,5 @@
 import { useState } from 'react'
+import { useT } from '@/i18n'
 import { Button, IconButton } from '../Button'
 import { TextField } from '../Fields'
 import { Tooltip } from './Tooltip'
@@ -9,10 +10,6 @@ import { CircleXIcon, PlusIcon } from 'lucide-react'
 type Props = {
   value: string | null
   documentColors?: readonly string[]
-  resetLabel: string
-  documentLabel: string
-  customLabel: string
-  addLabel: string
   onPick: (color: string | null) => void
   onHighlight?: (color: string | null) => void
 }
@@ -38,13 +35,14 @@ function Swatch({ color, selected, onPick, onHighlight }: { color: string; selec
   )
 }
 
-export function ColorPicker({ value, documentColors = [], resetLabel, documentLabel, customLabel, addLabel, onPick, onHighlight }: Props) {
+export function ColorPicker({ value, documentColors = [], onPick, onHighlight }: Props) {
+  const t = useT()
   const [hex, setHex] = useState('')
   const parsed = HEX.exec(hex.trim())
   return (
     <div className="flex w-60 flex-col gap-2">
       <Button variant="text" compact icon={CircleXIcon} onClick={() => onPick(null)}>
-        {resetLabel}
+        {t('rt.picker.none')}
       </Button>
       <div role="grid" className="grid gap-1">
         {PALETTE.map((row) => (
@@ -57,7 +55,7 @@ export function ColorPicker({ value, documentColors = [], resetLabel, documentLa
       </div>
       {documentColors.length > 0 ? (
         <div>
-          <p className="mb-1 text-sm text-muted-foreground">{documentLabel}</p>
+          <p className="mb-1 text-sm text-muted-foreground">{t('rt.picker.document')}</p>
           <div className="flex flex-wrap gap-1">
             {documentColors.map((color) => (
               <Swatch key={color} color={color} selected={value === color} onPick={onPick} onHighlight={onHighlight} />
@@ -67,8 +65,8 @@ export function ColorPicker({ value, documentColors = [], resetLabel, documentLa
       ) : null}
       <div className="flex min-w-0 items-end gap-2">
         <span aria-hidden className={cn('mb-0.5 size-7 shrink-0 rounded-full border border-border', !parsed?.[1] && 'bg-transparent')} style={parsed?.[1] ? { backgroundColor: `#${parsed[1]}` } : undefined} />
-        <TextField className="min-w-0 flex-1" label={customLabel} value={hex} onChange={(event) => setHex(event.target.value)} />
-        <IconButton icon={PlusIcon} label={addLabel} disabled={!parsed} onClick={() => parsed?.[1] && onPick(`#${parsed[1].toLowerCase()}`)} />
+        <TextField className="min-w-0 flex-1" label={t('rt.picker.custom')} value={hex} onChange={(event) => setHex(event.target.value)} />
+        <IconButton icon={PlusIcon} label={t('rt.picker.add')} disabled={!parsed} onClick={() => parsed?.[1] && onPick(`#${parsed[1].toLowerCase()}`)} />
       </div>
     </div>
   )

@@ -1,5 +1,4 @@
 import type { ReactNode } from 'react'
-import { useT } from '@/i18n'
 import { ArrowLeftIcon } from 'lucide-react'
 import { IconButton, IconLink } from '../Button'
 import { FILE_TYPE_KIND } from '../fileKind'
@@ -21,7 +20,6 @@ type Props = {
 }
 
 export function FileRow({ file, phone, children, ...parts }: Props) {
-  const t = useT()
   const { title, status } = useHeading(file.state)
   const { back } = file
   return (
@@ -31,7 +29,6 @@ export function FileRow({ file, phone, children, ...parts }: Props) {
       start={file.start}
       end={file.end}
       content={`${title}|${status?.text}`}
-      more={t('shell.nav.more')}
       phone={phone}
       keepsMain={phone && file.end.some((action) => action.main && action.icon)}
       lead={

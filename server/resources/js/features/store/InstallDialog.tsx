@@ -39,18 +39,15 @@ export function InstallDialog({ id, name, offer, isUpdate, onClose }: Props) {
   const users = offer.connections.filter((view) => view.edge.consumer !== id && !view.isTurnedOff)
   return (
     <Dialog
-      open
-      onOpenChange={(open) => {
-        if (!open) onClose()
-      }}
+      onClose={onClose}
       title={t(isUpdate ? 'store.updateTitle' : 'store.installTitle', { name })}
       description={offer.blocked === null ? t('store.installLead') : undefined}
-      closeLabel={t('store.cancel')}
+      cross="cancel"
       focusFirstField={false}
       actions={
         <>
           <Button variant="outlined" onClick={onClose}>
-            {t('store.cancel')}
+            {t('common.cancel')}
           </Button>
           <Button variant="filled" disabled={!isReady(offer, picks)} onClick={() => install(id, offer, picks, () => setAnswer({ changed: true, refusal: null }), (errors) => setAnswer((before) => ({ ...before, refusal: refusalOf(errors) })))}>
             {t(actionKey(offer, isUpdate))}

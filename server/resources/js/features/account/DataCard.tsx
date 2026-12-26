@@ -34,17 +34,10 @@ export function DataCard({ username, hasPassword }: { username: string; hasPassw
       </SettingRow>
       <Dialog
         open={state.open}
-        onOpenChange={(open) => patch({ open })}
+        onClose={() => patch({ open: false })}
         title={t('account.delete.title')}
         description={t('account.delete.warning')}
-        actions={
-          <>
-            <Button onClick={() => patch({ open: false })}>{t('common.cancel')}</Button>
-            <Button variant="danger" disabled={state.secret === ''} onClick={remove}>
-              {t('account.delete.confirm')}
-            </Button>
-          </>
-        }
+        confirm={{ label: t('account.delete.confirm'), run: remove, disabled: state.secret === '', danger: true }}
       >
         <div className="grid gap-3">
           {state.error ? <Callout tone="warning">{hasPassword ? t('account.delete.wrongPassword') : t('account.delete.wrongName')}</Callout> : null}

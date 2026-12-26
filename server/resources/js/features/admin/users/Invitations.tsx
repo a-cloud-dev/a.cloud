@@ -74,7 +74,6 @@ export function Invitations({ invitations, onInvite }: Props) {
                   title={t('admin.invite.revokeTitle', { email: invitation.email })}
                   description={t('admin.invite.revokeBody')}
                   confirmLabel={t('admin.invite.revoke')}
-                  cancelLabel={t('common.cancel')}
                   onCancel={() => setRevoking(null)}
                   onConfirm={() => {
                     router.delete(`/admin/invitations/${invitation.id}`, { preserveScroll: true, preserveState: true, only: ['invitations'] })

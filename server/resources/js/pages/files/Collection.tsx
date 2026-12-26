@@ -1,8 +1,5 @@
-import { Head } from '@inertiajs/react'
 import type { FileEntry } from '@/types/api'
-import SuiteLayout from '@/layouts/SuiteLayout'
-import { FilesBrowser } from '@/features/files'
-import { useT } from '@/i18n'
+import { FilesBrowser } from '@/features/files/FilesBrowser'
 
 type Props = {
   collection: 'recent' | 'starred' | 'shared' | 'trash' | 'search'
@@ -11,13 +8,5 @@ type Props = {
 }
 
 export default function Collection({ collection, entries, query = '' }: Props) {
-  const t = useT()
-  return (
-    <>
-      <Head title={t(`nav.title.${collection}`)} />
-      <FilesBrowser source={{ view: collection, entries, folder: null, crumbs: [], query }} />
-    </>
-  )
+  return <FilesBrowser source={{ view: collection, entries, folder: null, crumbs: [], query }} />
 }
-
-Collection.layout = SuiteLayout

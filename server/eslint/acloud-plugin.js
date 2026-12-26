@@ -82,4 +82,13 @@ const stateDiscipline = {
   },
 }
 
-export default { rules: { 'no-comments': noComments, 'state-discipline': stateDiscipline } }
+const tabTitle = {
+  meta: { type: 'problem', schema: [], messages: { head: 'Page from @/ui/Page names the browser tab after its title. Pass tab when the tab says something else.' } },
+  create(context) {
+    return {
+      'ImportDeclaration[source.value="@inertiajs/react"] > ImportSpecifier[imported.name="Head"]': (node) => context.report({ node, messageId: 'head' }),
+    }
+  },
+}
+
+export default { rules: { 'no-comments': noComments, 'state-discipline': stateDiscipline, 'tab-title': tabTitle } }

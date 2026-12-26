@@ -4,6 +4,9 @@ use std::fs;
 use acloud_runtime::PlatformInterface;
 
 use super::READING;
+use crate::secrets::SecretCall;
+
+const ROUTED: &[(&str, &[(&str, bool)])] = &[("secrets", SecretCall::FUNCTIONS)];
 
 const PROVIDED_BY_PLUGINS: &str = "assistant-tools.wit";
 
@@ -49,7 +52,6 @@ const CHANGING: &[(&str, &[&str])] = &[
     ("mail-submission", &["cancel", "send"]),
     ("notifications", &["send", "withdraw"]),
     ("search", &["put", "remove"]),
-    ("secrets", &["public-key", "remove", "set"]),
     ("sql", &["execute"]),
     ("webhooks", &["close", "open", "set-secret"]),
 ];
@@ -95,6 +97,10 @@ fn every_platform_function_is_named_as_reading_or_changing() {
     let mut decided = listed(READING);
     decided.extend(listed(CHANGING));
     decided.extend(listed(DECIDED_BY_ARGUMENTS));
+    for (name, functions) in ROUTED {
+        let named = functions.iter().map(|(function, _)| *function);
+        decided.extend(named.map(|function| ((*name).to_owned(), function.to_owned())));
+    }
     let named: BTreeSet<(String, String)> = decided.iter().cloned().collect();
     assert_eq!(named.len(), decided.len(), "a function is listed twice");
 
@@ -106,4 +112,58 @@ fn every_platform_function_is_named_as_reading_or_changing() {
         "say in reading.rs or reading/tests.rs whether these read or change: {forgotten:?}"
     );
     assert!(gone.is_empty(), "these do not exist: {gone:?}");
+}
+
+const READ_BEFORE_THE_SPLIT: &[(&str, &[&str])] = &[
+    (
+        "authorization",
+        &[
+            "check",
+            "my-actions",
+            "grants",
+            "accessible",
+            "allowed",
+            "people",
+        ],
+    ),
+    ("blobs", &["get", "read"]),
+    ("config", &["get"]),
+    (
+        "directory",
+        &["accounts", "by-address", "find", "lookup", "members"],
+    ),
+    ("files", &["get", "children", "granted", "open"]),
+    ("identity", &["caller", "current", "lookup"]),
+    ("live", &["read"]),
+    ("log", &["write"]),
+    ("mail-submission", &["identities", "submissions"]),
+    ("peers", &["is-installed"]),
+    ("search", &["find"]),
+    ("secrets", &["is-set", "sign", "sign-jwt"]),
+    ("servers", &["list"]),
+    ("sql", &["query"]),
+    (
+        "transactions",
+        &[
+            "begin",
+            "commit",
+            "rollback",
+            "savepoint",
+            "release-savepoint",
+            "rollback-to-savepoint",
+        ],
+    ),
+];
+
+#[test]
+fn every_function_reads_or_changes_as_before_the_split() {
+    let mut reading: BTreeSet<(String, String)> = listed(READING).into_iter().collect();
+    for (name, functions) in ROUTED {
+        let of_it = functions.iter().filter(|(_, is_reading)| *is_reading);
+        reading.extend(of_it.map(|(function, _)| ((*name).to_owned(), (*function).to_owned())));
+    }
+
+    let before: BTreeSet<(String, String)> = listed(READ_BEFORE_THE_SPLIT).into_iter().collect();
+
+    assert_eq!(reading, before);
 }

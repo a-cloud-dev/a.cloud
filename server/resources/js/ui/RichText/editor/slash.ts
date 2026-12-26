@@ -1,4 +1,4 @@
-import { AtSignIcon, CalendarIcon, ChevronDownIcon, CircleCheckIcon, CodeIcon, FileUpIcon, HeadingIcon, InfoIcon, LinkIcon, ListChecksIcon, ListIcon, ListOrderedIcon, NetworkIcon, NotebookPenIcon, PaperclipIcon, SheetIcon, SquareKanbanIcon, TableOfContentsIcon, TagIcon, TriangleAlertIcon } from 'lucide-react'
+import { AtSignIcon, CalendarIcon, ChevronDownIcon, CircleCheckIcon, CodeIcon, FileUpIcon, HeadingIcon, InfoIcon, LinkIcon, ListChecksIcon, ListIcon, ListOrderedIcon, NotebookPenIcon, PaperclipIcon, SheetIcon, SquareKanbanIcon, TableOfContentsIcon, TagIcon, TriangleAlertIcon } from 'lucide-react'
 import type { LucideIcon } from '../../Icon'
 import { insertCodeBlock, insertExpand, insertPanel, insertToc, removeRange } from '../blocks/blocks'
 import { insertTable } from '../commands/insert'
@@ -7,7 +7,7 @@ import { HEADING_1, HEADING_2, HEADING_3, setStyle, type NamedStyle } from '../c
 import type { TextEngine } from '../engine/TextEngine'
 import type { MessageKey } from '@/i18n'
 
-type Action = 'status' | 'due' | 'children' | 'attach' | 'file' | 'issue' | 'page' | 'mention'
+type Action = 'status' | 'due' | 'attach' | 'file' | 'issue' | 'page' | 'mention'
 
 export type SlashActions = Readonly<Partial<Record<Action, () => void>>>
 
@@ -41,7 +41,6 @@ const SLASH_ITEMS: readonly SlashItem[] = [
   { id: 'success', label: 'rt.slash.success', hint: 'rt.slash.success.hint', icon: CircleCheckIcon, group: 'rt.group.panels', run: (engine) => void engine.exec(insertPanel('success')) },
   { id: 'expand', label: 'rt.slash.expand', hint: 'rt.slash.expand.hint', icon: ChevronDownIcon, group: 'rt.group.panels', run: (engine) => void engine.exec(insertExpand()) },
   { id: 'toc', label: 'rt.slash.toc', hint: 'rt.slash.toc.hint', icon: TableOfContentsIcon, group: 'rt.group.macros', run: (engine) => void engine.exec(insertToc()) },
-  { id: 'children', label: 'rt.slash.children', hint: 'rt.slash.children.hint', icon: NetworkIcon, group: 'rt.group.macros', needs: 'children' },
   { id: 'attach', label: 'rt.slash.attach', hint: 'rt.slash.attach.hint', icon: PaperclipIcon, group: 'rt.group.blocks', needs: 'attach' },
   { id: 'due', label: 'rt.slash.due', hint: 'rt.slash.due.hint', icon: CalendarIcon, group: 'rt.group.macros', needs: 'due' },
   { id: 'file', label: 'rt.slash.file', hint: 'rt.slash.file.hint', icon: FileUpIcon, group: 'rt.group.blocks', needs: 'file' },

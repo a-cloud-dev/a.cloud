@@ -1,4 +1,5 @@
 import { useRef, type ReactNode } from 'react'
+import { useT } from '@/i18n'
 import { MoreVerticalIcon } from 'lucide-react'
 import { IconButton } from '../Button'
 import { useFolding } from './useFolding'
@@ -20,7 +21,6 @@ type Props = {
   start?: readonly BarAction[]
   end: readonly BarAction[]
   content: string
-  more: string
   phone: boolean
   keepsMain?: boolean
   lead: ReactNode
@@ -33,7 +33,7 @@ type Props = {
 
 const NONE: readonly BarAction[] = []
 
-export function BarRow({ of, target, start = NONE, end, content, more, phone, keepsMain = false, lead, name, field, lens, rest, children }: Props) {
+export function BarRow({ of, target, start = NONE, end, content, phone, keepsMain = false, lead, name, field, lens, rest, children }: Props) {
   const row = useRef<HTMLDivElement>(null)
   const main = end.find((action) => action.main)
   const untilActions = SEARCH_ICON + (main ? 1 : 0)
@@ -59,15 +59,16 @@ export function BarRow({ of, target, start = NONE, end, content, more, phone, ke
         {end.filter((action) => !leaving.includes(action)).map((action) => (
           <FileAction key={action.id} target={target} action={action} worded={action === main && ((of === 'page' && action === lasting) || folded < untilActions)} />
         ))}
-        {away.length + rest.length > 0 ? <More target={target} label={more} away={away} rest={rest} /> : null}
+        {away.length + rest.length > 0 ? <More target={target} away={away} rest={rest} /> : null}
         {phone ? children : <div className="flex items-center gap-1 pl-4">{children}</div>}
       </div>
     </div>
   )
 }
 
-function More({ target, label, away, rest }: { target: BarTarget; label: string; away: readonly BarAction[]; rest: readonly MenuEntry[] }) {
+function More({ target, away, rest }: { target: BarTarget; away: readonly BarAction[]; rest: readonly MenuEntry[] }) {
+  const t = useT()
   const values = useFileValues(target.state)
   const separator: MenuEntry[] = away.length > 0 && rest.length > 0 ? [{ kind: 'separator', id: 'rest' }] : []
-  return <Menu align="end" trigger={<IconButton icon={MoreVerticalIcon} label={label} />} entries={[...foldedEntries(away, values, target.press), ...separator, ...rest]} />
+  return <Menu align="end" trigger={<IconButton icon={MoreVerticalIcon} label={t('shell.nav.more')} />} entries={[...foldedEntries(away, values, target.press), ...separator, ...rest]} />
 }

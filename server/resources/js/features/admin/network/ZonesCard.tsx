@@ -1,4 +1,3 @@
-import { useForm } from '@inertiajs/react'
 import { SaveIcon } from 'lucide-react'
 import type { NetworkZoneView } from '@/types/api'
 import { useT } from '@/i18n'
@@ -7,7 +6,7 @@ import { Frame } from '@/ui/Box'
 import { Button } from '@/ui/Button'
 import { Card } from '@/ui/Card'
 import { TextField } from '@/ui/Fields'
-import { notify, notifyError } from '@/ui/dom/snackbar'
+import { useSettingsForm } from '@/ui/hooks/useSettingsForm'
 import { listed, storedNetwork } from './network'
 
 type ZoneDraft = {
@@ -30,22 +29,19 @@ const requestOf = (zone: ZoneDraft): NetworkZoneView => ({
 
 export function ZonesCard({ zones }: { zones: readonly NetworkZoneView[] }) {
   const t = useT()
-  const { data, setData, transform, put, processing } = useForm({ zones: zones.map(draftOf) })
+  const { data, setData, processing, save } = useSettingsForm({
+    start: { zones: zones.map(draftOf) },
+    address: '/admin/network/zones',
+    saved: t('admin.network.zonesSaved'),
+    request: (draft) => ({ zones: draft.zones.map(requestOf) }),
+    settled: (draft, page) => {
+      const stored = storedNetwork(page)
+      return stored ? { zones: stored.zones.map(draftOf) } : draft
+    },
+    refused: (errors) => serverError(t, errors.zones) ?? t('admin.network.saveFailed'),
+  })
 
   const edit = (id: string, next: Partial<ZoneDraft>) => setData((current) => ({ zones: current.zones.map((zone) => (zone.id === id ? { ...zone, ...next } : zone)) }))
-
-  const save = () => {
-    transform((draft) => ({ zones: draft.zones.map(requestOf) }))
-    put('/admin/network/zones', {
-      preserveScroll: true,
-      onSuccess: (page) => {
-        const stored = storedNetwork(page)
-        if (stored) setData({ zones: stored.zones.map(draftOf) })
-        notify(t('admin.network.zonesSaved'))
-      },
-      onError: (errors) => notifyError(serverError(t, errors.zones) ?? t('admin.network.saveFailed')),
-    })
-  }
 
   return (
     <Card title={t('admin.network.zones')} description={t('admin.network.zonesBody')}>

@@ -38,7 +38,7 @@ export function TokensCard({ users }: { users: TokenUsageView[] }) {
                   {t('admin.security.revoke')}
                 </Button>
               }
-              below={target?.id === user.id ? <InlineConfirm title={t('admin.security.revokeTitle', { name: target.displayName })} description={t('admin.security.revokeBody')} confirmLabel={t('admin.security.revoke')} cancelLabel={t('common.cancel')} onConfirm={() => revoke(target)} onCancel={() => setTarget(null)} /> : null}
+              below={target?.id === user.id ? <InlineConfirm title={t('admin.security.revokeTitle', { name: target.displayName })} description={t('admin.security.revokeBody')} confirmLabel={t('admin.security.revoke')} onConfirm={() => revoke(target)} onCancel={() => setTarget(null)} /> : null}
             />
           ))}
         </List>

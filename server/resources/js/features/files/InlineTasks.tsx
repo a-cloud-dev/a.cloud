@@ -18,7 +18,7 @@ export function RenameField({ entry, parentId, onClose }: { entry: FileEntry; pa
     if (problem === null) onClose()
     return problem === null ? null : (serverError(t, problem) ?? problem)
   }
-  return <NameField label={t('files.rename.label')} initial={entry.name} selectTo={extensionStart(entry.name)} saveLabel={t('common.save')} cancelLabel={t('common.cancel')} onSave={save} onCancel={onClose} />
+  return <NameField label={t('files.rename.label')} initial={entry.name} selectTo={extensionStart(entry.name)} onSave={save} onCancel={onClose} />
 }
 
 function NewFolderField({ asked }: { asked: { parentId: number } }) {
@@ -31,7 +31,7 @@ function NewFolderField({ asked }: { asked: { parentId: number } }) {
   }
   return (
     <div className="flex h-row flex-none items-center border-b border-border px-4">
-      <NameField creates icon={FolderIcon} label={t('files.newFolder.label')} initial={t('files.newFolder.default')} saveLabel={t('files.newFolder.create')} cancelLabel={t('common.cancel')} onSave={save} onCancel={() => newFolder.set(null)} />
+      <NameField creates icon={FolderIcon} label={t('files.newFolder.label')} initial={t('files.newFolder.default')} saveLabel={t('files.newFolder.create')} onSave={save} onCancel={() => newFolder.set(null)} />
     </div>
   )
 }
@@ -46,8 +46,8 @@ export function InlineTasks({ dialog, parentId, onClose }: { dialog: Dialog; par
   return (
     <>
       {asked !== null && asked.parentId === parentId ? <NewFolderField asked={asked} /> : null}
-      {dialog.kind === 'purge' ? <InlineConfirm title={t.plural('files.purge.title', dialog.entries.length)} description={t('files.purge.body')} confirmLabel={t('files.action.purge')} cancelLabel={t('common.cancel')} onConfirm={run(() => purgeEntries(dialog.entries))} onCancel={onClose} /> : null}
-      {dialog.kind === 'emptyTrash' ? <InlineConfirm title={t('files.emptyTrash.title')} description={t('files.emptyTrash.body')} confirmLabel={t('files.emptyTrash.confirm')} cancelLabel={t('common.cancel')} onConfirm={run(emptyTrash)} onCancel={onClose} /> : null}
+      {dialog.kind === 'purge' ? <InlineConfirm title={t.plural('files.purge.title', dialog.entries.length)} description={t('files.purge.body')} confirmLabel={t('files.action.purge')} onConfirm={run(() => purgeEntries(dialog.entries))} onCancel={onClose} /> : null}
+      {dialog.kind === 'emptyTrash' ? <InlineConfirm title={t('files.emptyTrash.title')} description={t('files.emptyTrash.body')} confirmLabel={t('files.emptyTrash.confirm')} onConfirm={run(emptyTrash)} onCancel={onClose} /> : null}
     </>
   )
 }

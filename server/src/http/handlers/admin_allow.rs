@@ -1,4 +1,5 @@
 use acloud_api::{StoreRefusal, StoreRefusalKind};
+use acloud_base::Error;
 use acloud_core::Cloud;
 use acloud_core::plugins::{
     ComponentEdge, ComponentGrant, ComponentSubscription, Cutover, DEFAULT_COMPONENT_SCOPE,
@@ -38,7 +39,7 @@ pub(crate) async fn allow(
         .plugins
         .active_component_generation(DEFAULT_COMPONENT_SCOPE)
         .await?
-        .ok_or_else(|| Failure::from(laravel::abort(404)))?;
+        .ok_or(Error::NotFound)?;
     let rows = cloud.plugins.component_inventory().await?;
     let current = member(&active, &rows, &id)?;
     match refusal.kind {
@@ -77,7 +78,7 @@ fn member<'a>(
             rows.iter()
                 .find(|row| row.plugin == member.plugin && row.digest == member.digest)
         })
-        .ok_or_else(|| Failure::from(laravel::abort(404)))
+        .ok_or_else(|| Error::NotFound.into())
 }
 
 async fn permission(
@@ -133,7 +134,7 @@ async fn connection(
         .imports
         .iter()
         .find(|import| unversioned(&import.interface) == interface)
-        .ok_or_else(|| Failure::from(laravel::abort(404)))?;
+        .ok_or(Error::NotFound)?;
     let edge = ComponentEdge {
         consumer: consumer.plugin.clone(),
         consumer_digest: consumer.digest.clone(),
