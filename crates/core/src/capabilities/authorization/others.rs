@@ -94,6 +94,22 @@ impl Person {
             .holds(key, kind, &self.granted, action)
     }
 
+    pub(super) fn is_kept_out(
+        &self,
+        rules: &PluginRules,
+        resource: &Resource,
+        action: &str,
+    ) -> bool {
+        let key = Key {
+            number: self.granted.number,
+            plugin: &resource.owner,
+            kind: &resource.kind,
+        };
+        !rules
+            .lens(self.person, &self.groups)
+            .permits(key, action, true)
+    }
+
     pub(super) fn sees(
         &self,
         rules: &PluginRules,

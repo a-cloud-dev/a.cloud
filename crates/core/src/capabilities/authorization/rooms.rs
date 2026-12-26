@@ -7,7 +7,7 @@ use super::others::{Claim, Person, Watcher, people_claiming};
 use super::{Resource, unavailable};
 use crate::capabilities::drive::{Asked, Cover, covers};
 use crate::capabilities::{Capabilities, CapabilityResult};
-use crate::iam::plugin::{KindsOf, LiveRights, PluginRules, kinds_of};
+use crate::iam::plugin::{KindsOf, LiveRights, PluginKind, PluginRules, kinds_of};
 
 const FILE: &str = "file";
 
@@ -36,6 +36,14 @@ impl<'a> AskedRoom<'a> {
         (self.watcher.tenant, self.watcher.plugin, self.kind, self.id)
     }
 
+    fn resource(&self, kind: &str, id: &str) -> Resource {
+        Resource {
+            owner: self.watcher.plugin.to_owned(),
+            kind: kind.to_owned(),
+            id: id.to_owned(),
+        }
+    }
+
     const fn claim(&self, kind: &'a str, id: &'a str) -> Claim<'a> {
         Claim {
             tenant: self.watcher.tenant,
@@ -55,20 +63,31 @@ struct Evidence<'a> {
 }
 
 impl Evidence<'_> {
-    fn may(&self, room: &AskedRoom<'_>, (kind, id): (&str, &str), action: &str) -> bool {
-        let resource = Resource {
-            owner: room.watcher.plugin.to_owned(),
-            kind: kind.to_owned(),
-            id: id.to_owned(),
-        };
+    fn declared_kind(&self, room: &AskedRoom<'_>, kind: &str) -> Option<&PluginKind> {
         let of = (room.watcher.plugin.to_owned(), room.digest.to_owned());
-        let declared = self.declared.get(&of);
-        let Some(found) = declared.and_then(|all| all.iter().find(|one| one.kind == kind)) else {
+        let all = self.declared.get(&of)?;
+        all.iter().find(|one| one.kind == kind)
+    }
+
+    fn may(&self, room: &AskedRoom<'_>, (kind, id): (&str, &str), action: &str) -> bool {
+        let Some(found) = self.declared_kind(room, kind) else {
             return false;
         };
+        let resource = room.resource(kind, id);
         self.people
             .get(&room.claim(kind, id))
             .is_some_and(|person| person.may(&self.rules, &resource, found.shows(), action))
+    }
+
+    fn is_kept_out(&self, room: &AskedRoom<'_>) -> bool {
+        let found = self.declared_kind(room, room.kind);
+        let Some(sees) = found.and_then(|found| found.sees.as_deref()) else {
+            return false;
+        };
+        let resource = room.resource(room.kind, room.id);
+        self.people
+            .get(&room.claim(room.kind, room.id))
+            .is_some_and(|person| person.is_kept_out(&self.rules, &resource, sees))
     }
 
     fn holds_all(&self, room: &AskedRoom<'_>, lists: &[Vec<RoomRight>]) -> bool {
@@ -83,6 +102,9 @@ impl Evidence<'_> {
         let Some(guard) = self.guards.get(&room.key()) else {
             return RoomRights::default();
         };
+        if self.is_kept_out(room) {
+            return RoomRights::default();
+        }
         let read = self.holds_all(room, &guard.read);
         RoomRights {
             read,
@@ -145,13 +167,14 @@ fn claims_of<'a>(
         match way {
             Way::Closed | Way::File(_) => {}
             Way::Shares { .. } => claims.push(room.claim(room.kind, room.id)),
-            Way::Guarded => claims.extend(
-                guards
+            Way::Guarded => {
+                claims.push(room.claim(room.kind, room.id));
+                let rights = guards
                     .get(&room.key())
                     .into_iter()
-                    .flat_map(RoomGuard::rights)
-                    .map(|right| room.claim(&right.kind, &right.id)),
-            ),
+                    .flat_map(RoomGuard::rights);
+                claims.extend(rights.map(|right| room.claim(&right.kind, &right.id)));
+            }
         }
     }
     claims
