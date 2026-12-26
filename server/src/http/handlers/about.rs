@@ -1,4 +1,5 @@
 use acloud_api::{AboutView, AppLicences, InstalledApp};
+use acloud_base::Error;
 use acloud_core::Cloud;
 use acloud_core::plugins::{INSTALLED_ARTWORK, PluginArtwork};
 use axum::http::{HeaderMap, HeaderValue, Method, header};
@@ -8,10 +9,10 @@ use laravel::inertia::{self, Page, props};
 use laravel::prelude::*;
 
 use crate::config::CloudConfig;
+use crate::http::Result;
 use crate::http::handlers::plugin_api::caller;
 use crate::http::handlers::store::serve_artwork;
 use crate::http::middleware::inertia::{installed_apps, language_of, resolved_zone};
-use crate::http::{Failure, Result};
 use crate::services::store::package;
 use crate::support::Account;
 
@@ -50,7 +51,7 @@ pub async fn app_licences(
         .await?
         .into_iter()
         .find(|(app, texts)| app.id == plugin && texts.sha256 == sha256)
-        .ok_or_else(|| Failure::from(laravel::abort(404)))?;
+        .ok_or(Error::NotFound)?;
     serve_artwork(texts, method, headers, &cloud).await
 }
 
