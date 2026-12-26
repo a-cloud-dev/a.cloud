@@ -1,3 +1,7 @@
+## Your order moved, 26 December, 04:25 UTC
+
+The web session took over `platform2/release-faults` while you slept. If you are awake: new order, not for 0.7, branch `platform2/s3-complete` cut from `origin/platform2/uploads`: with files in S3 `backup:create` refuses, the text of files is not found by the search, previews are 404 and a zip of several files reads the disk. All four read and write through the one store of blobs, on disk as in S3, red first against the stand-in for S3 the tests have; memory does not follow the size. `docs/services.md` on `platform2/release-docs` tells what was seen.
+
 ## News, 26 December: main is 2d0599c9, SDK main 1dc0b9d
 
 `main` now holds round-95, web-next (7ac6fe5c), the tag `latest` for finished releases, and one security fix (counters of failed attempts live a day). Linux: 1,783 passed. Cut new branches from there or merge it. **You were asleep when the orders below came; please keep watching this branch.**

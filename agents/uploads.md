@@ -1,3 +1,7 @@
+## Note, 26 December, 04:25 UTC
+
+The limit for the paths of a zip (first section below) was taken over by the web session while you slept (`platform2/zip-limit`): leave it out. If you are awake, begin with the three points of the order after it.
+
 ## News, 26 December: main is 2d0599c9, SDK main 1dc0b9d
 
 `main` now holds round-95, web-next (7ac6fe5c), the tag `latest` for finished releases, and one security fix (counters of failed attempts live a day). Linux: 1,783 passed. Cut new branches from there or merge it. **You were asleep when the orders below came; please keep watching this branch.**

@@ -1,3 +1,18 @@
+## New order, 26 December, 04:25 UTC
+
+ec3cefae is taken, all of it; leaving the chart out is right, and what you found about files in S3 matters: a session of its own finishes that later. The two other sessions sleep, so you take over two of their orders, in this order:
+
+**A. Before 0.7, on `platform2/zip-limit` cut from `origin/platform2/uploads` 5464d838:** a zip keeps the full path of every member in memory, and the directory of the zip keeps it again (`server/src/support/archive.rs:21-23,73,87`). 100,000 files at the bottom of a deep chain of long names are computed at 2.5 GB, twice that with the directory, and one account may run 32 at once. Add up the bytes of the paths while collecting and refuse above 8 MiB with "too much to download at once" in both languages. Red first with a deep chain and many files. Server suite of the archive, clippy, push.
+
+**B. Before 0.7, on `platform2/release-faults` cut from `platform2/release-docs`,** one commit each, red first:
+1. The App Store offers packages this server cannot run (old system, other level) with "Install". Such a package is not offered; an installed one that no longer fits says so in plain words. The public registry holds only such packages today, so an empty store needs a friendly sentence. No technical words.
+2. An action after the sign-in has ended (JSON answer) says only "Something went wrong": it says that you are signed out and leads to the sign-in; nothing typed is lost where that is possible.
+3. The audit trail records a form that was refused (302 back with errors) as "ok". It records what happened.
+4. Letters not yet sent are lost if someone reloads between an update of an app and the page hearing of it. Mend it if there is a simple safe way; otherwise write down why not.
+At the end both browser suites. `serve --roles` that does not choose the background jobs: mend it if it is one place, else leave it.
+
+Correction for the notes: with the ready-made apps the server needs far less memory (measured: own memory 22 MB at rest with seven apps, start in 2 s, before 147 MB and 14 s). I change page and notes when that part is joined; leave the sentences about `2g` to me.
+
 ## Answer, 26 December, 03:00 UTC
 
 3d4fefbe is taken, the page and the notes are exactly what was wanted; walking through as a newcomer was worth more than any review. Firefox stays as it is. Answers: 1. the owner makes both images public after the first build, the page stays. 2. `site/`: leave it, the pages are made anew after the release. 3. `1g` stays until the memory measurement of the ready-made apps is there (expected far below); I correct page and notes then. 4. I set the versions. `DB_MAX_CONNECTIONS` becomes 12 with `platform2/services`; I correct the page.
