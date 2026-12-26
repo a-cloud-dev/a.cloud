@@ -236,6 +236,16 @@ test = "crates/nextcloud/tests/dav :: chunking::resume_lists_the_chunks_already_
 differs = "Chunk rows carry only name and size"
 
 [[dav]]
+behaviour = "The Android app goes on with a chunked upload that broke off: MKCOL again is 405, only chunks that arrived whole are listed, and their sizes add up to where it goes on"
+upstream = "android-library 2abe2eba library/src/main/java/com/owncloud/android/lib/resources/files/ChunkedFileUploadRemoteOperation.kt (uploadAndAssemble, uploadedChunks)"
+test = "crates/nextcloud/tests/dav :: chunking_phones::android_goes_on_after_the_chunks_that_arrived_whole"
+
+[[dav]]
+behaviour = "iOS sends the length of the whole file with every chunk, and the version it replaces as If on the last MOVE: another version is 412 and the chunks are kept"
+upstream = "nextcloudkit bc191169 Sources/NextcloudKit/NextcloudKit+Upload.swift (uploadChunkAsync)"
+test = "crates/nextcloud/tests/dav :: chunking_phones::ios_replaces_only_the_version_it_knows"
+
+[[dav]]
 behaviour = "A chunk that would pass the quota together with the chunks stored and on their way is 507"
 upstream = "apps/dav/lib/Connector/Sabre/QuotaPlugin.php (beforeCreateFile of an upload)"
 test = "crates/nextcloud/tests/dav :: chunking::a_chunk_beyond_the_quota_gets_507_and_leaves_the_others; chunking::a_chunk_counts_as_a_transfer_of_its_person"

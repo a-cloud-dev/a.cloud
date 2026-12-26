@@ -7,6 +7,8 @@ mod checksum_trust;
 #[cfg(test)]
 mod chunking;
 #[cfg(test)]
+mod chunking_phones;
+#[cfg(test)]
 mod client_contract;
 #[cfg(test)]
 mod common;
