@@ -3,8 +3,8 @@ use std::sync::Arc;
 
 use crate::support::by::Operator;
 use acloud_apps::{ArtifactRef, DEFAULT_COMPONENT_SCOPE};
-use acloud_core::capabilities::CapabilityError;
 use acloud_platform::{ApprovedServer, Host, NewSecret, SettingChange, purge_app};
+use acloud_rights::Error as CapabilityError;
 use laravel::task;
 use tokio::sync::OwnedRwLockReadGuard;
 use tokio_util::sync::CancellationToken;

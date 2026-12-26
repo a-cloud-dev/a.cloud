@@ -8,8 +8,9 @@ use std::time::Duration;
 
 use acloud_base::rights::{Proof, Standing};
 use acloud_core::Cloud;
-use acloud_core::capabilities::{HeldRoom, HeldStream, Resources, RoomStanding, StreamStanding};
+use acloud_core::capabilities::{HeldRoom, HeldStream, RoomStanding, StreamStanding};
 use acloud_platform::LiveRooms;
+use acloud_rights::resources::Resources;
 use tokio::sync::broadcast::error::RecvError;
 use tokio::sync::{OwnedSemaphorePermit, Semaphore, mpsc};
 use tokio::task::JoinHandle;

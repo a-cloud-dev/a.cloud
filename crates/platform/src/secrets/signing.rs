@@ -9,7 +9,7 @@ use sqlx::PgConnection;
 
 use super::{Secret, Secrets, checked};
 use acloud_base::secret::unix_now;
-use acloud_core::capabilities::{CapabilityError, CapabilityResult, Invocation};
+use acloud_rights::{Call as Invocation, Error as CapabilityError, Result as CapabilityResult};
 
 const DECLARED_KEY: &str = "SELECT EXISTS (SELECT 1 FROM plugin_component_grants g
         WHERE (g.scope, g.plugin_id) = (m.scope, m.plugin_id)

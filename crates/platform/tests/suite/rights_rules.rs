@@ -1,12 +1,11 @@
 use acloud_apps::ComponentGrant;
 use acloud_base::rights::noting_rights;
-use acloud_core::capabilities::{
-    CapabilityError, Grantee, LiveSubject, PeopleAsked, Principal, Resource, Watcher,
-};
 use acloud_core::iam::By;
 use acloud_core::iam::{Condition, Effect, RuleFields};
 use acloud_core::testing::committed;
 use acloud_core::testing::rights::raising_tables;
+use acloud_rights::resources::{Grantee, LiveSubject, PeopleAsked, Resource, Watcher};
+use acloud_rights::{Error as CapabilityError, Principal};
 
 use crate::everyone::set_disabled;
 use crate::harness::{Env, NOTES, SCOPE, user};

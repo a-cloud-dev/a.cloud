@@ -1,7 +1,7 @@
 use std::time::Duration;
 
-use acloud_core::capabilities::{CapabilityError, CapabilityResult};
 use acloud_platform::Uploader;
+use acloud_rights::{Error as CapabilityError, Result as CapabilityResult};
 
 use crate::drive::{MAIN, by, give, own_file};
 use crate::harness::{Env, NOTES};

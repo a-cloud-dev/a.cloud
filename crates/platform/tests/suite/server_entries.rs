@@ -1,10 +1,10 @@
 use std::time::Duration;
 
 use acloud_apps::ArtifactRef;
-use acloud_core::capabilities::CapabilityError;
 use acloud_core::testing::holds::{audit_details, drop_server, hold_audit, hold_server};
 use acloud_platform::Outbound;
 use acloud_platform::{ApprovedServer, purge_app, servers};
+use acloud_rights::Error as CapabilityError;
 
 use crate::drive::MAIN;
 use crate::guest::guest;

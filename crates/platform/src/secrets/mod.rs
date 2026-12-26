@@ -15,7 +15,7 @@ use sqlx::PgPool;
 
 use self::signing::{long_enough, made_here, undeclared};
 use crate::work::Effect;
-use acloud_core::capabilities::{CapabilityError, CapabilityResult, Invocation};
+use acloud_rights::{Call as Invocation, Error as CapabilityError, Result as CapabilityResult};
 
 const HAS: &str = "SELECT EXISTS (SELECT 1 FROM plugin_secrets
     WHERE tenant = $1 AND plugin_id = $2 AND name = $3)

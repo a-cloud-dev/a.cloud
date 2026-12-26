@@ -1,5 +1,5 @@
 use crate::{CallBlobs, FolderGrant, Host, Keep, PluginEntry};
-use acloud_core::capabilities::Invocation;
+use acloud_rights::Call as Invocation;
 use acloud_runtime::{Fault, FaultKind, Val};
 
 use crate::blobs::wire::shown;

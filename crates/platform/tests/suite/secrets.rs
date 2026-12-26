@@ -1,5 +1,5 @@
-use acloud_core::capabilities::{CapabilityError, Invocation, Principal};
 use acloud_core::testing::plugin_store as store;
+use acloud_rights::{Call as Invocation, Error as CapabilityError, Principal};
 use acloud_store::SecretVault;
 
 use crate::capture::Captured;

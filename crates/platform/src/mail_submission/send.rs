@@ -2,8 +2,8 @@ use super::compose::{MailAddressee, MailDraft};
 use super::{CapabilityError, CapabilityResult, Invocation, OutgoingMail};
 use crate::CallBlobs;
 use acloud_base::secret::unix_now;
-use acloud_core::capabilities::identity::require_user;
 use acloud_core::outgoing::{self, NewMessage, Outgoing};
+use acloud_rights::identity::require_user;
 
 const OWN_ADDRESS: &str = "SELECT display_name, email FROM users
     WHERE id = $1 AND email_confirmed AND email <> ''";

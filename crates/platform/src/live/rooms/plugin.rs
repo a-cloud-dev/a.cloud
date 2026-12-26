@@ -2,10 +2,11 @@ use acloud_core::capabilities::authorization::room_rights;
 use sqlx::PgPool;
 
 use super::{LiveDocument, LiveRooms, Room};
-use acloud_core::capabilities::{
-    CapabilityError, CapabilityResult, Invocation, Principal, Resources, Watcher,
-};
 use acloud_core::events::EventBus;
+use acloud_rights::resources::{Resources, Watcher};
+use acloud_rights::{
+    Call as Invocation, Error as CapabilityError, Principal, Result as CapabilityResult,
+};
 
 enum Need {
     Read,

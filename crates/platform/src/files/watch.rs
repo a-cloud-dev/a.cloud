@@ -4,7 +4,7 @@ use sqlx::PgConnection;
 
 use crate::files::FileGifts;
 use crate::files::changes::{Change, Seen, Watch, first_walk, follow, publish};
-use acloud_core::capabilities::CapabilityResult;
+use acloud_rights::Result as CapabilityResult;
 
 const LISTENING: &str = include_str!("../../sql/file_watch_listening.sql");
 const DUE: &str = include_str!("../../sql/file_watch_due.sql");

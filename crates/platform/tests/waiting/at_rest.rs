@@ -2,9 +2,9 @@ use std::collections::BTreeMap;
 use std::sync::Arc;
 use std::time::{Duration, SystemTime, UNIX_EPOCH};
 
-use acloud_core::capabilities::CapabilityError;
 use acloud_platform::testing::outside::host;
 use acloud_platform::{Claim, Host, WorkRest};
+use acloud_rights::Error as CapabilityError;
 use serde_json::json;
 use sqlx::PgPool;
 use tokio::task::JoinHandle;

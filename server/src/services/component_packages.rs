@@ -1,7 +1,7 @@
 use acloud_apps::{ComponentError, ComponentImport};
-use acloud_core::capabilities::FREE_INTERFACES;
 use acloud_plugins::package::ComponentAdmission;
 use acloud_plugins::{PluginError, PluginManifest, unversioned};
+use acloud_rights::require::FREE_INTERFACES;
 use acloud_runtime::{ComponentShape, InterfaceKind, Limits};
 use acloud_store::{Migration, Plan};
 

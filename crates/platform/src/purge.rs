@@ -1,9 +1,9 @@
 use acloud_base::notices::forget_app;
 use acloud_base::{Db, Tx};
-use acloud_core::capabilities::audit::record;
-use acloud_core::capabilities::{CapabilityError, CapabilityResult};
 use acloud_core::iam::By;
 use acloud_core::{Cloud, outgoing};
+use acloud_rights::audit::record;
+use acloud_rights::{Error as CapabilityError, Result as CapabilityResult};
 use acloud_store::Stores;
 use serde_json::json;
 use sqlx::PgConnection;

@@ -1,5 +1,5 @@
-use acloud_core::capabilities::{CapabilityError, CapabilityResult};
 use acloud_platform::PluginBlob;
+use acloud_rights::{Error as CapabilityError, Result as CapabilityResult};
 use acloud_runtime::{Authorizer, Caller, Digest, EntryRequest, PluginId, Val};
 use tokio_util::sync::CancellationToken;
 

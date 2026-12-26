@@ -1,7 +1,7 @@
 use std::collections::HashMap;
 use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
 
-use acloud_core::capabilities::CapabilityError;
+use acloud_rights::Error as CapabilityError;
 
 pub(super) const MAX_PENDING_FILES: i64 = 40;
 pub(super) const MAX_PENDING_BYTES: i64 = 512 * 1024 * 1024;

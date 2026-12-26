@@ -1,8 +1,8 @@
 use std::sync::Arc;
 use std::time::Duration;
 
-use acloud_core::capabilities::{LiveSubject, Watcher};
 use acloud_platform::{HeardNews, LiveChange, LiveFeeds, now_millis};
+use acloud_rights::resources::{LiveSubject, Watcher};
 use tokio::sync::broadcast::Receiver;
 
 use crate::harness::{Env, NOTES};

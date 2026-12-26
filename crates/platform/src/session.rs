@@ -1,7 +1,7 @@
 use std::time::{Duration, Instant};
 
 use crate::{Host, PlatformTransaction};
-use acloud_core::capabilities::Invocation;
+use acloud_rights::Call as Invocation;
 use acloud_runtime::{Fault, FaultKind, PlatformRequest, PlatformSession, PluginId, Val};
 use acloud_store::{Mode, Stores};
 use async_trait::async_trait;

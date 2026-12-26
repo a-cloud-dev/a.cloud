@@ -2,7 +2,7 @@ use std::sync::Arc;
 
 use acloud_store::SecretVault;
 
-use acloud_core::capabilities::{CapabilityError, CapabilityResult};
+use acloud_rights::{Error as CapabilityError, Result as CapabilityResult};
 
 #[derive(Clone)]
 pub(crate) struct Vault(Arc<dyn SecretVault>);

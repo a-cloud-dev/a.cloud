@@ -1,6 +1,7 @@
 use crate::Host;
-use acloud_core::capabilities::{
-    AccessiblePage, Grantee, Invocation, Member, PeopleAsked, PeoplePage, Resource, ResourceShare,
+use acloud_rights::Call as Invocation;
+use acloud_rights::resources::{
+    AccessiblePage, Grantee, Member, PeopleAsked, PeoplePage, Resource, ResourceShare,
 };
 use acloud_runtime::{Fault, Val};
 

@@ -1,5 +1,5 @@
 use super::{Letter, Loaded, MailAddressee};
-use acloud_core::capabilities::CapabilityError;
+use acloud_rights::Error as CapabilityError;
 
 fn person(name: &str, address: &str) -> MailAddressee {
     MailAddressee {

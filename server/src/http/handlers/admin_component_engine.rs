@@ -9,8 +9,8 @@ use acloud_apps::{
     InstalledComponent, MAX_COMPONENT_NODES, PluginRegistry, Which, component_interface_offers,
 };
 use acloud_core::Cloud;
-use acloud_core::capabilities::FREE_INTERFACES;
 use acloud_plugins::LookupsSection;
+use acloud_rights::require::FREE_INTERFACES;
 use acloud_rights::{is_known_capability, port_capability};
 use serde_json::Value;
 

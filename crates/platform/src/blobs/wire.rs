@@ -1,7 +1,7 @@
 use std::collections::HashMap;
 
 use crate::{AppBlobs, BlobUpload, CallBlobs, PluginBlob};
-use acloud_core::capabilities::CapabilityError;
+use acloud_rights::Error as CapabilityError;
 use acloud_runtime::{Fault, Val};
 use async_trait::async_trait;
 

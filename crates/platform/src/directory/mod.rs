@@ -3,9 +3,9 @@ use std::collections::HashMap;
 
 use sqlx::PgPool;
 
-use acloud_core::capabilities::identity::{asking, require_user};
-use acloud_core::capabilities::{CapabilityError, CapabilityResult, Invocation};
 use acloud_people::person_named;
+use acloud_rights::identity::{asking, require_user};
+use acloud_rights::{Call as Invocation, Error as CapabilityError, Result as CapabilityResult};
 
 const MAX_FOUND: u32 = 50;
 const MAX_LOOKUP: usize = 200;

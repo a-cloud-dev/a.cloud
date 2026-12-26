@@ -1,5 +1,5 @@
-use acloud_core::capabilities::{CapabilityError, CapabilityResult};
 use acloud_platform::{BlobUpload, PluginBlob, PluginFile, Uploader};
+use acloud_rights::{Error as CapabilityError, Result as CapabilityResult};
 use acloud_runtime::{Caller, Identity};
 
 use super::flight::Flight;

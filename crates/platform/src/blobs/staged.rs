@@ -7,8 +7,8 @@ use tokio::io::AsyncWriteExt;
 use super::reservations::Reservation;
 use super::{AppBlobs, PluginBlob, broken};
 use acloud_base::secret::{random_token, unix_now};
-use acloud_core::capabilities::{CapabilityError, CapabilityResult};
 use acloud_files::blobs::StoredBlob;
+use acloud_rights::{Error as CapabilityError, Result as CapabilityResult};
 
 const INSERT: &str = "INSERT INTO plugin_blobs
     (id, tenant, plugin_id, blob, name, media_type, size, created_at, uploaded_by)
