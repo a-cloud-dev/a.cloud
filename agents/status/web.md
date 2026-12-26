@@ -1,24 +1,34 @@
 # web: state of the work
 
-Order of 26 December, 09:15 UTC: the interface in clean parts. Branch `platform2/web-parts`, cut from f966e68f. The state before it is in this file at f966e68f.
+Order of 26 December, 10:15 UTC: two parts of the server. Branch `platform2/web-server-parts`, cut from d0c249bd. The state before it is in this file at d0c249bd.
 
-**1, 2a, 2b:** done (6e4a29f5, 98585cd4, 7b9642b8), told in this file at 7b9642b8. `main` d4ea27f6 merged (d14b5ab8): tsc, eslint, verify, all 1,615 web tests (two failed in a mock, mended, that folder run again).
+**1. The audit trail:** done (a27f3fe7, 177071e9, f7be0bdc).
+- Each changing route in `routes.toml` says what the trail keeps, or why nothing; 216 entries. The old list is gone. The check `trail` refuses a changing route without either.
+- Before the old list went, a test compared its 82 rules and the 11 of the core with the new entries: the same words.
+- **Two gaps found and mended, tests seen red:** 28 routes for team folders used by clients, and making and deleting the access of an agent, were not recorded. Four recorded actions had no sentence on the screen; added in both languages.
+- **One difference:** a path that looks like a route of a client but is none (404) no longer leaves a row.
 
-**2c:** done and taken, told in this file at 97b18cb1.
+**2. `xtask`:** done (5ce91874). Each helper stands once, each check is one file. All 213 tests kept, 3 new, 216 pass. On a tree broken on purpose the old one finds 438 faults, the new one the same and one more.
+- **Hole closed, red seen:** a workspace without `[workspace.lints]` passed the check for `unsafe` in silence.
 
-**2d. RichText, focus, keys, leaving:** done, three commits (bd8d7686, 88596f25 and the one with this text).
-- **Suggestions, one menu now:** `TriggerMenu` for people, commands and links, in the field and in the editor; `SuggestMenu` is gone. The three toolbars share `Tools.tsx`; inserting a block and changing a table each go through one wrapper.
-- **Focus, one now:** `useFocusKeys` in `ui/focus` in place of a registry (tree, calendar) and a request in the state (board, graph, timeline). What takes the focus carries `data-focus`.
-- **Arrow keys, one now:** `ui/keys` gives the step; 14 places had written it themselves. What a key means stays with its part, as the plan says. ESLint refuses the step by hand.
-- **Hotkeys, one file now:** `ui/hotkeys.ts`; the hooks stood in a second one that imported it back.
-- **Leaving: nothing changed, the plan is wrong there.** It is one already: `useLeaving` asks, `beforeUnload` and `askBeforeBack` are its two doors, the tab and the way back.
-- **Not joined, on purpose:** the field keeps its shorter list of commands. One list would change which command Enter takes.
-- **What a person can notice:** who asked for an element that is not drawn yet and then went on elsewhere is no longer called back to it.
-- **`CopyField`:** says the common words, `copyLabel` and `failedLabel` are gone. `copiedLabel` stays for "App password copied".
-- **Lines without tests and docs:** bd8d7686 251 in, 363 out; 88596f25 271 in, 265 out.
-- **Ran:** tsc, eslint, verify (22 passed, one with skipped parts), the tests of `ui`, `remote`, files, search and eslint (1,339), then account, security, store, sso, auth, i18n. New tests for blocks, tables and the calendar pass on the old code too. The picture of a profile and the passkey at the second step have their test.
-- **Did not run:** browser suites, server suite, all web tests together since the merge. They come once at the end.
+**3. What was open and needs no server:** done (50bb5f61, 89aa6faf). 41 texts per language that nothing says are out, a test keeps it so; the cache with one user is out; clocks, waiting for a pause, and folding until it fits are one each; `store.ts` lies below `ui` and `http`, so the last sets of listeners by hand in `http` are gone. 115 lines in, 350 out.
+- **Fault mended, red seen:** in "Delete account" a plan that could not be read took the dialog down, and a second opening showed the old numbers.
 
-**Next:** 2e, `drag.ts`, the test with a finger first.
+**`web-interfaces.md`**
+- Done: dead parts, page and layout, settings form, dialog form, call with an error, editing in place, unused texts, own cache; `notifications` kept, `hello` ignored, poll only without the stream, page data lazy, shared props kept, one route for many files, password length, language from the document, folder fetched ahead with a delay.
+- Wrong in the plan: hand-built tables into `DataTable`; one list with paging (one caller only).
+- Open, needs the server: starred and trash in pages; choices of the dialogs in people and permissions only when a dialog opens.
+- Open, a decision: the 12,364 lines only an app wants, the engine view, the built-in AI.
 
-**Requests to the server** (each answers JSON today, as a form it would be a plain visit): `PUT /admin/search/settings`, `POST /admin/search/backfill`, `POST /admin/store/registries` and its `/sync`. Invitations, import, agents and app passwords stay as they are: their secret must not lie in the session.
+**`web-inside.md`**
+- Done: steps 1 to 6, 8, 9, 10. Step 7 but for the four handlers that will answer as forms (search settings, backfill, registries, sync).
+- Wrong in the plan: `useEvenLeads` as subgrid (rows ask for their own width, and such a row cannot take part in a subgrid); `useRoomBeside` as container query (it chooses between two components and limits the dragging, CSS does neither); outside press by Radix (its three users are no Radix parts); `ScheduleTextContext` holds no words; leaving is one already; one `ui/index.ts` (it would pull everything into each page).
+- Open, a decision: "phone" ends at 719 px in some places and at 767 in others. One number moves the layout between them, so I left it.
+
+**Ran on 89aa6faf:** tsc, eslint, verify, web tests of `ui`, `remote` and eslint (1,251); all 1,666 web tests on 50bb5f61, one line before it.
+Browser suites on 89aa6faf: main 140 in Chromium and 140 in Firefox, plugins 143 in Chromium, 142 in Firefox with 1 skipped; none failed. The first start in Firefox failed on the preview server still closing, started again.
+Server: clippy with `-D warnings` for `api`, `server` and `xtask`; 296 tests of `api`, 42 of the server (trail, security, team folders, agents), 216 of `xtask`.
+The measuring test of going back, red on `main` d4ea27f6 in both browsers, was a fault of the test; 4bd481e5 has mended it, green here.
+**Did not run:** the whole server suite and the crates since d0c249bd, WebKit.
+
+**Requests to the server:** the two open lines above. **Questions:** 719 or 767 px? Taken until answered: both stay.
