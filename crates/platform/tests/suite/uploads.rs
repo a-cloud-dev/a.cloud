@@ -49,7 +49,7 @@ async fn writable_file(env: &Env) -> (i64, String) {
 }
 
 async fn version(env: &Env, node: i64) -> String {
-    let found = env.cloud.files.find(env.ada, node).await.unwrap();
+    let found = env.cloud.files().find(env.ada, node).await.unwrap();
     found.node.etag
 }
 

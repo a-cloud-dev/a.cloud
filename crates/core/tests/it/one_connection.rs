@@ -83,7 +83,7 @@ impl Narrow {
 
     async fn blob(&self, text: &'static str) -> StoredBlob {
         let body = futures_util::stream::iter([Ok::<_, std::io::Error>(Bytes::from(text))]);
-        let blobs = self.w.cloud.files.blobs();
+        let blobs = &self.w.cloud.blobs;
         blobs.store(body, None, ()).await.unwrap().0
     }
 

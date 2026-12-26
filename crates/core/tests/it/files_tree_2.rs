@@ -1,7 +1,8 @@
 use crate::common::*;
 use acloud_base::Error;
-use acloud_core::files::{Permissions, Put, Target};
+use acloud_core::testing::filing::{Put, Target};
 use acloud_core::testing::history;
+use acloud_files::Permissions;
 use bytes::Bytes;
 use sqlx::PgPool;
 
@@ -19,16 +20,22 @@ async fn relocate_renames_moves_overwrites_and_refuses_cycles_root_and_bad_names
         is_overwrite,
     };
     assert!(matches!(
-        w.cloud.files.relocate(ann, a, target(b, "a", false)).await,
-        Err(Error::Invalid { .. })
-    ));
-    assert!(matches!(
-        w.cloud.files.relocate(ann, a, target(a, "a2", false)).await,
+        w.cloud
+            .files()
+            .relocate(ann, a, target(b, "a", false))
+            .await,
         Err(Error::Invalid { .. })
     ));
     assert!(matches!(
         w.cloud
-            .files
+            .files()
+            .relocate(ann, a, target(a, "a2", false))
+            .await,
+        Err(Error::Invalid { .. })
+    ));
+    assert!(matches!(
+        w.cloud
+            .files()
             .relocate(ann, root, target(a, "x", false))
             .await,
         Err(Error::Forbidden)
@@ -36,7 +43,7 @@ async fn relocate_renames_moves_overwrites_and_refuses_cycles_root_and_bad_names
     for bad in ["", "..", "x/y", "x\\y", "bad\u{7}"] {
         assert!(matches!(
             w.cloud
-                .files
+                .files()
                 .relocate(ann, f.node.id, target(root, bad, false))
                 .await,
             Err(Error::Invalid { .. })
@@ -44,7 +51,7 @@ async fn relocate_renames_moves_overwrites_and_refuses_cycles_root_and_bad_names
     }
     let moved = w
         .cloud
-        .files
+        .files()
         .relocate(ann, f.node.id, target(root, "g.md", false))
         .await
         .unwrap();
@@ -55,22 +62,22 @@ async fn relocate_renames_moves_overwrites_and_refuses_cycles_root_and_bad_names
     let other = file(&w, ann, a, "h.md", "zz").await;
     let clash = w
         .cloud
-        .files
+        .files()
         .relocate(ann, other.node.id, target(root, "g.md", false))
         .await;
     assert!(matches!(clash, Err(Error::AlreadyExists(_))));
     let replaced = w
         .cloud
-        .files
+        .files()
         .relocate(ann, other.node.id, target(root, "g.md", true))
         .await
         .unwrap();
     assert!(!replaced.is_created);
-    assert_eq!(w.cloud.files.trashed(ann).await.unwrap().len(), 1);
+    assert_eq!(w.cloud.files().trashed(ann).await.unwrap().len(), 1);
     assert_eq!(size(&w, ann, root).await, 2);
     let copy = w
         .cloud
-        .files
+        .files()
         .copy(ann, a, target(root, "a-copy", false))
         .await
         .unwrap();
@@ -78,7 +85,7 @@ async fn relocate_renames_moves_overwrites_and_refuses_cycles_root_and_bad_names
     let copied_file = file(&w, ann, b, "n.txt", "four").await;
     let again = w
         .cloud
-        .files
+        .files()
         .copy(ann, a, target(root, "a-copy2", false))
         .await
         .unwrap();
@@ -86,7 +93,7 @@ async fn relocate_renames_moves_overwrites_and_refuses_cycles_root_and_bad_names
     assert_ne!(again.entry.node.id, a);
     let inside = w
         .cloud
-        .files
+        .files()
         .resolve(ann, &path(&["a-copy2", "b", "n.txt"]))
         .await
         .unwrap();
@@ -104,21 +111,21 @@ async fn restore_goes_to_a_reachable_parent_or_root_and_avoids_name_clashes(db: 
     let root = root_id(&w, ann).await;
     let a = dir(&w, ann, root, "a").await.node.id;
     let f = file(&w, ann, a, "f.txt", "1").await;
-    w.cloud.files.trash(ann, f.node.id).await.unwrap();
+    w.cloud.files().trash(ann, f.node.id).await.unwrap();
     file(&w, ann, a, "f.txt", "2").await;
-    let back = w.cloud.files.restore(ann, f.node.id).await.unwrap();
+    let back = w.cloud.files().restore(ann, f.node.id).await.unwrap();
     assert_eq!(back.node.parent_id, Some(a));
     assert_eq!(back.name, "f.txt (restored)");
-    w.cloud.files.trash(ann, back.node.id).await.unwrap();
-    w.cloud.files.trash(ann, a).await.unwrap();
-    let rooted = w.cloud.files.restore(ann, back.node.id).await.unwrap();
+    w.cloud.files().trash(ann, back.node.id).await.unwrap();
+    w.cloud.files().trash(ann, a).await.unwrap();
+    let rooted = w.cloud.files().restore(ann, back.node.id).await.unwrap();
     assert_eq!(rooted.node.parent_id, Some(root));
     assert!(matches!(
-        w.cloud.files.purge(ann, rooted.node.id).await,
-        Err(Error::Forbidden)
+        w.cloud.files().purge(ann, rooted.node.id).await,
+        Err(Error::NotFound)
     ));
-    w.cloud.files.empty_trash(ann).await.unwrap();
-    assert!(w.cloud.files.trashed(ann).await.unwrap().is_empty());
+    w.cloud.files().empty_trash(ann).await.unwrap();
+    assert!(w.cloud.files().trashed(ann).await.unwrap().is_empty());
 }
 
 #[sqlx::test]
@@ -128,17 +135,17 @@ async fn paths_and_crumbs_and_children_are_consistent(db: PgPool) {
     let root = root_id(&w, ann).await;
     let a = dir(&w, ann, root, "a").await.node.id;
     let b = dir(&w, ann, a, "b").await.node.id;
-    let crumbs = w.cloud.files.crumbs(ann, b).await.unwrap();
+    let crumbs = w.cloud.files().crumbs(ann, b).await.unwrap();
     let names: Vec<_> = crumbs.iter().map(|crumb| crumb.name.as_str()).collect();
     assert_eq!(names, ["", "a", "b"]);
     assert!(matches!(
-        w.cloud.files.children(ann, 999_999).await,
+        w.cloud.files().children(ann, 999_999).await,
         Err(Error::NotFound)
     ));
-    assert!(w.cloud.files.children(ann, b).await.unwrap().is_empty());
+    assert!(w.cloud.files().children(ann, b).await.unwrap().is_empty());
     assert_eq!(
         Permissions::ALL,
-        w.cloud.files.find(ann, b).await.unwrap().permissions
+        w.cloud.files().find(ann, b).await.unwrap().permissions
     );
 }
 
@@ -150,18 +157,18 @@ async fn set_mtime_needs_update_and_changes_etags_up_to_the_root(db: PgPool) {
     let root = root_id(&w, ann).await;
     let a = dir(&w, ann, root, "a").await.node.id;
     let f = file(&w, ann, a, "f.txt", "x").await.node.id;
-    share_with(&w, ann, a, bob, Permissions::VIEWER).await;
+    share_with(&w, ann, a, bob, Permissions::READ).await;
     assert!(matches!(
-        w.cloud.files.set_mtime(bob, f, 5).await,
+        w.cloud.files().set_mtime(bob, f, 5).await,
         Err(Error::Forbidden)
     ));
     let (before_root, before_file) = (etag(&w, ann, root).await, etag(&w, ann, f).await);
-    let entry = w.cloud.files.set_mtime(ann, f, 1234).await.unwrap();
+    let entry = w.cloud.files().set_mtime(ann, f, 1234).await.unwrap();
     assert_eq!(entry.node.mtime, 1234);
     assert_ne!(entry.node.etag, before_file);
     assert_ne!(etag(&w, ann, root).await, before_root);
     assert!(matches!(
-        w.cloud.files.set_mtime(ann, 999_999, 5).await,
+        w.cloud.files().set_mtime(ann, 999_999, 5).await,
         Err(Error::NotFound)
     ));
 }
@@ -175,8 +182,7 @@ async fn checksums_are_validated_replaced_cleared_copied_and_restored(db: PgPool
         let w = &w;
         async move {
             w.cloud
-                .files
-                .blobs()
+                .blobs
                 .store(
                     futures_util::stream::iter([Ok::<_, std::io::Error>(Bytes::from(body))]),
                     None,
@@ -201,14 +207,14 @@ async fn checksums_are_validated_replaced_cleared_copied_and_restored(db: PgPool
     ] {
         let result = w
             .cloud
-            .files
+            .files()
             .put(ann, with(store("one").await, Some(bad)))
             .await;
         assert!(matches!(result, Err(Error::Invalid { .. })), "{bad}");
     }
     let first = w
         .cloud
-        .files
+        .files()
         .put(ann, with(store("one").await, Some("SHA1:ab12")))
         .await
         .unwrap()
@@ -216,7 +222,7 @@ async fn checksums_are_validated_replaced_cleared_copied_and_restored(db: PgPool
     assert_eq!(first.node.checksum.as_deref(), Some("SHA1:ab12"));
     let same = w
         .cloud
-        .files
+        .files()
         .put(ann, with(store("one").await, None))
         .await
         .unwrap()
@@ -224,7 +230,7 @@ async fn checksums_are_validated_replaced_cleared_copied_and_restored(db: PgPool
     assert_eq!(same.node.checksum.as_deref(), Some("SHA1:ab12"));
     let changed = w
         .cloud
-        .files
+        .files()
         .put(ann, with(store("two").await, None))
         .await
         .unwrap()
@@ -232,7 +238,7 @@ async fn checksums_are_validated_replaced_cleared_copied_and_restored(db: PgPool
     assert_eq!(changed.node.checksum, None);
     let copy = w
         .cloud
-        .files
+        .files()
         .copy(
             ann,
             first.node.id,
@@ -247,14 +253,14 @@ async fn checksums_are_validated_replaced_cleared_copied_and_restored(db: PgPool
     assert_eq!(copy.entry.node.checksum, None);
     let third = w
         .cloud
-        .files
+        .files()
         .put(ann, with(store("three").await, Some("MD5:ff")))
         .await
         .unwrap()
         .entry;
     let copy = w
         .cloud
-        .files
+        .files()
         .copy(
             ann,
             third.node.id,
@@ -274,7 +280,7 @@ async fn checksums_are_validated_replaced_cleared_copied_and_restored(db: PgPool
         .iter()
         .find(|version| version.size == 3 && version.blob == first.node.content().unwrap())
         .unwrap();
-    let restored = w.cloud.files.restore_version(ann, old.id).await.unwrap();
+    let restored = w.cloud.files().restore_version(ann, old.id).await.unwrap();
     assert_eq!(restored.node.checksum.as_deref(), Some("SHA1:ab12"));
     let back = history::versions(&w.cloud, ann, first.node.id)
         .await
@@ -287,7 +293,7 @@ async fn stored_blobs_are_registered_and_an_upload_in_flight_survives_the_sweep(
     let w = world(db);
     let ann = user(&w, "ann").await;
     let root = root_id(&w, ann).await;
-    let blobs = w.cloud.files.blobs();
+    let blobs = &w.cloud.blobs;
     let stream =
         || futures_util::stream::iter([Ok::<_, std::io::Error>(Bytes::from("same content"))]);
     let orphan = blobs.store(stream(), None, ()).await.unwrap().0;
@@ -317,7 +323,7 @@ async fn stored_blobs_are_registered_and_an_upload_in_flight_survives_the_sweep(
     assert_eq!(w.cloud.blobs.sweep().await.unwrap(), 0);
     let put = w
         .cloud
-        .files
+        .files()
         .put(ann, Put::new(root, "f.txt", again))
         .await
         .unwrap();

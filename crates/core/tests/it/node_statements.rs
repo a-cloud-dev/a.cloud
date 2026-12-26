@@ -1,36 +1,12 @@
-use std::cell::Cell;
-use std::sync::Once;
-
 use crate::common::*;
+use crate::statements::{count, taken};
 use acloud_base::{Actor, Ctx, Gate, Lens, Result};
-use acloud_core::files::Permissions;
 use acloud_core::testing::history as past;
+use acloud_files::Permissions;
 use acloud_files::history::{self, activity, comments};
 use acloud_files::versions::{self, Of};
 use async_trait::async_trait;
 use sqlx::{PgConnection, PgPool};
-use tracing::span::{Attributes, Id, Record};
-use tracing::{Event, Metadata, Subscriber};
-
-thread_local! {
-    static STATEMENTS: Cell<usize> = const { Cell::new(0) };
-}
-
-static COUNTING: Once = Once::new();
-
-struct Statements;
-
-fn count() {
-    COUNTING.call_once(|| {
-        tracing::subscriber::set_global_default(Statements).unwrap();
-        tracing::callsite::rebuild_interest_cache();
-    });
-    STATEMENTS.set(0);
-}
-
-fn taken() -> usize {
-    STATEMENTS.replace(0)
-}
 
 struct Open;
 
@@ -45,28 +21,6 @@ impl Gate for Open {
     }
 }
 
-impl Subscriber for Statements {
-    fn enabled(&self, metadata: &Metadata<'_>) -> bool {
-        metadata.target() == "sqlx::query"
-    }
-
-    fn new_span(&self, _: &Attributes<'_>) -> Id {
-        Id::from_u64(1)
-    }
-
-    fn record(&self, _: &Id, _: &Record<'_>) {}
-
-    fn record_follows_from(&self, _: &Id, _: &Id) {}
-
-    fn event(&self, _: &Event<'_>) {
-        STATEMENTS.set(STATEMENTS.get() + 1);
-    }
-
-    fn enter(&self, _: &Id) {}
-
-    fn exit(&self, _: &Id) {}
-}
-
 #[sqlx::test]
 async fn the_past_of_a_file_stays_within_its_statements(pool: PgPool) {
     let w = world(pool.clone());
@@ -76,7 +30,7 @@ async fn the_past_of_a_file_stays_within_its_statements(pool: PgPool) {
     let docs = dir(&w, ann, root, "docs").await.node.id;
     let node = file(&w, ann, docs, "a.txt", "one").await.node.id;
     file(&w, ann, docs, "a.txt", "second").await;
-    share_with(&w, ann, docs, bob, Permissions::VIEWER).await;
+    share_with(&w, ann, docs, bob, Permissions::READ).await;
     let kept = past::versions(&w.cloud, bob, node).await.unwrap();
     let (db, _) = one_connection_and_gate(&pool).await;
     let ctx = Ctx::person(bob, &Open);

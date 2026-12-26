@@ -6,9 +6,9 @@ use laravel::testing::prelude::*;
 
 async fn folder_with_files(app: &Application, user: i64, count: usize) -> i64 {
     let cloud = app.resolve::<Cloud>().await;
-    let root = cloud.files.root(user).await.expect("root");
+    let root = cloud.files().root(user).await.expect("root");
     let folder = cloud
-        .files
+        .files()
         .create_dir(user, root.node.id, "many")
         .await
         .expect("folder");
@@ -16,18 +16,16 @@ async fn folder_with_files(app: &Application, user: i64, count: usize) -> i64 {
         let stream = futures_util::stream::iter([Ok::<_, std::io::Error>(bytes::Bytes::from(
             format!("{index}"),
         ))]);
-        let blob = cloud
-            .files
-            .blobs()
-            .store(stream, None, ())
-            .await
-            .expect("blob")
-            .0;
+        let blob = cloud.blobs.store(stream, None, ()).await.expect("blob").0;
         cloud
-            .files
+            .files()
             .put(
                 user,
-                acloud_core::files::Put::new(folder.node.id, format!("file-{index:02}.txt"), blob),
+                acloud_core::testing::filing::Put::new(
+                    folder.node.id,
+                    format!("file-{index:02}.txt"),
+                    blob,
+                ),
             )
             .await
             .expect("file");

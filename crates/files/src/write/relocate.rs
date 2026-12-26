@@ -10,6 +10,7 @@ use crate::history::record;
 use crate::limits::{depth_of, require_bytes, require_nodes, require_tree_depth, tree_size};
 use crate::locks::{Spot, require_free};
 use crate::names::validate_name;
+use crate::properties::MAX_BYTES_PER_PERSON;
 use crate::trash::move_to_trash;
 use crate::{Entry, Node, Permissions, Which, find};
 
@@ -179,6 +180,7 @@ async fn copied(
         .bind(mime_for(&step.name))
         .bind(unix_now())
         .bind(person)
+        .bind(MAX_BYTES_PER_PERSON)
         .fetch_one(&mut *c)
         .await?;
     bump(c, target.folder, source.size).await?;

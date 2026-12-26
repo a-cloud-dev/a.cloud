@@ -2,10 +2,11 @@
 
 use crate::support;
 use acloud_core::Cloud;
-use acloud_core::files::{Permissions, Put};
 use acloud_core::iam::{Condition, Effect, Principal, RuleFields};
 use acloud_core::shares::{Grantee, NewGrantee, PasswordChange, ShareTerms};
+use acloud_core::testing::filing::Put;
 use acloud_core::testing::history as past;
+use acloud_files::Permissions;
 use acloud_files::previews::Previews;
 use app::support::Account;
 use axum::Router;
@@ -32,19 +33,14 @@ struct Scene {
 
 async fn put(cloud: &Cloud, user: i64, parent: i64, name: &str, text: &'static str) -> i64 {
     let stream = futures_util::stream::iter([Ok::<_, std::io::Error>(bytes::Bytes::from(text))]);
-    let (blob, _) = cloud
-        .files
-        .blobs()
-        .store(stream, None, ())
-        .await
-        .expect("blob");
-    let written = cloud.files.put(user, Put::new(parent, name, blob)).await;
+    let (blob, _) = cloud.blobs.store(stream, None, ()).await.expect("blob");
+    let written = cloud.files().put(user, Put::new(parent, name, blob)).await;
     written.expect("file").entry.node.id
 }
 
 async fn share(cloud: &Cloud, owner: i64, node: i64, with: NewGrantee) -> Option<String> {
     let terms = ShareTerms {
-        permissions: Permissions::VIEWER,
+        permissions: Permissions::READ,
         expires_at: None,
         password: PasswordChange::Keep,
     };
@@ -56,7 +52,7 @@ async fn share(cloud: &Cloud, owner: i64, node: i64, with: NewGrantee) -> Option
 }
 
 async fn keep_preview(cloud: &Cloud, person: i64, file: i64) {
-    let entry = cloud.files.find(person, file).await.expect("entry");
+    let entry = cloud.files().find(person, file).await.expect("entry");
     let painted = Previews {
         small: MARK.into(),
         large: MARK.into(),
@@ -73,8 +69,8 @@ async fn scene(app: &Application) -> Scene {
     app.boot().await.expect("boot");
     let cloud = app.resolve::<Cloud>().await;
     let (ann, bob) = (owner.user.id, reader.user.id);
-    let root = cloud.files.root(ann).await.expect("root").node.id;
-    let docs = cloud.files.create_dir(ann, root, "docs").await;
+    let root = cloud.files().root(ann).await.expect("root").node.id;
+    let docs = cloud.files().create_dir(ann, root, "docs").await;
     let docs = docs.expect("folder").node.id;
     let file = put(&cloud, ann, docs, FILE, "geheim eins").await;
     put(&cloud, ann, docs, FILE, "geheim zwei").await;

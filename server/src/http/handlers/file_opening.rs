@@ -174,7 +174,7 @@ pub(crate) async fn create(
         .files
         .unused_name(account.user.id, folder, &label)
         .await?;
-    let (blob, ()) = cloud.files.blobs().store(stream, None, ()).await?;
+    let (blob, ()) = cloud.blobs.store(stream, None, ()).await?;
     let mut put = Put::new(folder, name, blob);
     put.condition = Condition::MustNotExist;
     let written = cloud.files.put(account.user.id, put).await?;

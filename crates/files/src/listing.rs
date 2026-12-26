@@ -58,6 +58,7 @@ pub struct View {
     pub kind: Option<Kind>,
     pub owner: Option<i64>,
     pub modified: Option<Age>,
+    pub name: Option<String>,
 }
 
 #[derive(Clone, Copy, Debug)]
@@ -98,6 +99,7 @@ impl View {
                 kind: None,
                 owner: None,
                 modified: None,
+                name: None,
             }
         )
     }

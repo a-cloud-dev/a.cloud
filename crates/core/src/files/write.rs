@@ -6,10 +6,9 @@ use sqlx::PgConnection;
 use super::limits::require_node_room;
 use super::sql::assemble;
 use super::txn::{Held, bump};
-use super::{Condition, Entry, Files, Node, Permissions, Put, Written, read};
+use super::{Condition, Files, Node, Permissions, Put, Written, read};
 use crate::secret::unix_now;
 use crate::{Error, Result};
-use acloud_files::blobs::{StoredBlob, release};
 use acloud_files::names::{validate_checksum, validate_name};
 
 const MAX_VERSIONS: i64 = 20;
@@ -20,10 +19,6 @@ pub(crate) static EXISTING: LazyLock<String> =
     LazyLock::new(|| assemble(include_str!("../../sql/files/existing_child.sql")));
 
 const OVERWRITE: &str = include_str!("../../sql/files/overwrite.sql");
-
-const OVERWRITE_DRAFT: &str = include_str!("../../sql/files/overwrite_draft.sql");
-
-const DRAFT_STATE: &str = "SELECT draft_by, draft_at FROM nodes WHERE id = $1";
 
 pub(crate) fn mime_for(name: &str) -> String {
     mime_guess::from_path(name)
@@ -88,103 +83,9 @@ fn check_condition(condition: &Condition, existing: Option<&Node>) -> Result<()>
     }
 }
 
-const SET_MTIME: &str = include_str!("../../sql/files/set_mtime.sql");
-
 impl Files {
-    pub async fn set_mtime(&self, user_id: i64, node_id: i64, mtime: i64) -> Result<Entry> {
-        let mut locked = self.begin_locked(user_id, &[node_id]).await?;
-        let held = locked.get(node_id)?.clone();
-        held.require(Permissions::UPDATE)?;
-        let Some(parent_id) = held.node.parent_id.filter(|_| held.is_reachable) else {
-            return Err(Error::NotFound);
-        };
-        self.require_unlocked(&mut locked, user_id, &[Spot::Node(node_id)])
-            .await?;
-        sqlx::query(SET_MTIME)
-            .bind(node_id)
-            .bind(mtime)
-            .execute(&mut *locked.tx)
-            .await?;
-        bump(&mut locked.tx, parent_id, 0).await?;
-        let entry = read::find(&mut locked.tx, user_id, node_id).await?;
-        locked.tx.commit().await?;
-        Ok(entry)
-    }
-
     pub async fn put(&self, user_id: i64, put: Put) -> Result<Written> {
-        self.put_in(user_id, put, None).await
-    }
-
-    pub async fn put_session(&self, user_id: i64, put: Put, session: Session) -> Result<Written> {
-        self.put_in(user_id, put, Some(session)).await
-    }
-
-    pub async fn save_node(
-        &self,
-        user_id: i64,
-        node_id: i64,
-        blob: StoredBlob,
-        expected_etag: &str,
-        session: Option<Session>,
-    ) -> Result<Written> {
-        let written = self
-            .try_save_node(user_id, node_id, blob, expected_etag, session)
-            .await?;
-        self.record(written.entry.node.id, user_id, "updated")
-            .await?;
-        Ok(written)
-    }
-
-    async fn try_save_node(
-        &self,
-        user_id: i64,
-        node_id: i64,
-        blob: StoredBlob,
-        expected_etag: &str,
-        session: Option<Session>,
-    ) -> Result<Written> {
-        let mut locked = self.begin_locked(user_id, &[node_id]).await?;
-        let held = locked.get(node_id)?;
-        held.require(Permissions::UPDATE)?;
-        let node = held.node.clone();
-        let parent_id = node
-            .parent_id
-            .filter(|_| held.is_reachable && !node.is_dir && node.trashed_at.is_none())
-            .ok_or(Error::NotFound)?;
-        if node.etag != expected_etag {
-            return Err(Error::Changed);
-        }
-        self.require_unlocked(&mut locked, user_id, &[Spot::Node(node_id)])
-            .await?;
-        let keeps_old = node.blob.as_deref() != Some(blob.hash.as_str());
-        let extra = blob.size - node.size + if keeps_old { node.size } else { 0 };
-        check_quota(&mut locked.tx, node.owner_id, extra).await?;
-        let size = blob.size;
-        let put = Put::new(parent_id, node.name.clone(), blob);
-        let (id, replaced) = self
-            .store_node(
-                &mut locked.tx,
-                (node.owner_id, user_id),
-                &put,
-                &node.name,
-                Some(&node),
-                session,
-            )
-            .await?;
-        bump(&mut locked.tx, parent_id, size - node.size).await?;
-        let entry = read::find(&mut locked.tx, user_id, id).await?;
-        if let Some(replaced) = &replaced {
-            release(&mut locked.tx, &[replaced]).await?;
-        }
-        locked.tx.commit().await?;
-        Ok(Written {
-            entry,
-            is_created: false,
-        })
-    }
-
-    async fn put_in(&self, user_id: i64, put: Put, session: Option<Session>) -> Result<Written> {
-        let written = self.try_put(user_id, &put, session).await?;
+        let written = self.try_put(user_id, &put).await?;
         let kind = if written.is_created {
             "created"
         } else {
@@ -194,7 +95,7 @@ impl Files {
         Ok(written)
     }
 
-    async fn try_put(&self, user_id: i64, put: &Put, session: Option<Session>) -> Result<Written> {
+    async fn try_put(&self, user_id: i64, put: &Put) -> Result<Written> {
         let name = validate_name(&put.name)?;
         validate_checksum(put.checksum.as_deref())?;
         let mut locked = self.begin_locked(user_id, &[put.parent_id]).await?;
@@ -230,21 +131,17 @@ impl Files {
         if existing.is_none() {
             require_node_room(&mut locked.tx, owner_id, 1).await?;
         }
-        let (id, replaced) = self
+        let id = self
             .store_node(
                 &mut locked.tx,
                 (owner_id, user_id),
                 put,
                 &name,
                 existing.as_ref(),
-                session,
             )
             .await?;
         bump(&mut locked.tx, put.parent_id, put.blob.size - old_size).await?;
         let entry = read::find(&mut locked.tx, user_id, id).await?;
-        if let Some(replaced) = &replaced {
-            release(&mut locked.tx, &[replaced]).await?;
-        }
         locked.tx.commit().await?;
         Ok(Written {
             entry,
@@ -259,48 +156,25 @@ impl Files {
         put: &Put,
         name: &str,
         existing: Option<&Node>,
-        session: Option<Session>,
-    ) -> Result<(i64, Option<String>)> {
+    ) -> Result<i64> {
         let now = unix_now();
         let mtime = put.mtime.unwrap_or(now);
         let mime = mime_for(name);
         let Some(old) = existing else {
-            return Ok((
-                sqlx::query_scalar(INSERT_FILE)
-                    .bind(owner_id)
-                    .bind(put.parent_id)
-                    .bind(name)
-                    .bind(put.blob.size)
-                    .bind(&mime)
-                    .bind(&put.blob.hash)
-                    .bind(mtime)
-                    .bind(now)
-                    .bind(&put.checksum)
-                    .bind(actor_id)
-                    .fetch_one(conn)
-                    .await?,
-                None,
-            ));
-        };
-        if let Some(session) = session
-            && self
-                .continues_draft(conn, old.id, actor_id, session, now)
-                .await?
-        {
-            let replaced: Option<String> = sqlx::query_scalar(OVERWRITE_DRAFT)
-                .bind(old.id)
-                .bind(&put.blob.hash)
+            return Ok(sqlx::query_scalar(INSERT_FILE)
+                .bind(owner_id)
+                .bind(put.parent_id)
+                .bind(name)
                 .bind(put.blob.size)
                 .bind(&mime)
+                .bind(&put.blob.hash)
                 .bind(mtime)
+                .bind(now)
                 .bind(&put.checksum)
                 .bind(actor_id)
-                .bind(now)
                 .fetch_one(conn)
-                .await?;
-            return Ok((old.id, replaced.filter(|blob| *blob != put.blob.hash)));
-        }
-        let draft = session.map(|_| (actor_id, now));
+                .await?);
+        };
         sqlx::query(OVERWRITE)
             .bind(old.id)
             .bind(&put.blob.hash)
@@ -310,34 +184,10 @@ impl Files {
             .bind(MAX_VERSIONS - 1)
             .bind(&put.checksum)
             .bind(actor_id)
-            .bind(draft.map(|(user, _)| user))
-            .bind(draft.map(|(_, at)| at))
+            .bind(None::<i64>)
+            .bind(None::<i64>)
             .execute(conn)
             .await?;
-        Ok((old.id, None))
+        Ok(old.id)
     }
-
-    async fn continues_draft(
-        &self,
-        conn: &mut PgConnection,
-        node_id: i64,
-        actor_id: i64,
-        session: Session,
-        now: i64,
-    ) -> Result<bool> {
-        if session.is_checkpoint {
-            return Ok(false);
-        }
-        let (by, at): (Option<i64>, Option<i64>) = sqlx::query_as(DRAFT_STATE)
-            .bind(node_id)
-            .fetch_one(conn)
-            .await?;
-        Ok(by == Some(actor_id) && at.is_some_and(|at| now - at <= session.window_seconds))
-    }
-}
-
-#[derive(Clone, Copy, Debug)]
-pub struct Session {
-    pub is_checkpoint: bool,
-    pub window_seconds: i64,
 }

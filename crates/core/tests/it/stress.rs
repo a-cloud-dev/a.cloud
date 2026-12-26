@@ -1,8 +1,9 @@
 use std::time::{Duration, Instant};
 
 use acloud_base::Error;
-use acloud_core::files::{Condition, Permissions, Put, Target};
+use acloud_core::testing::filing::{Condition, Put, Target};
 use acloud_core::testing::history;
+use acloud_files::Permissions;
 use rand::rngs::StdRng;
 use rand::{Rng, SeedableRng};
 use sqlx::PgPool;
@@ -31,7 +32,7 @@ async fn random_concurrent_operations_keep_every_counter_and_size_consistent(db:
     let deadline = Instant::now() + Duration::from_secs(6);
     let mut handles = Vec::new();
     for seed in 0..8_u64 {
-        let (cloud, files) = (w.cloud.clone(), w.cloud.files.clone());
+        let (cloud, files) = (w.cloud.clone(), w.cloud.files());
         let (users, roots, shared, db) =
             (users.clone(), roots.clone(), shared.clone(), w.db.clone());
         handles.push(tokio::spawn(async move {
@@ -61,8 +62,8 @@ async fn random_concurrent_operations_keep_every_counter_and_size_consistent(db:
                     0 => files.create_dir(me, parent, &name).await.map(|_| ()),
                     1 | 2 => {
                         let text = "z".repeat(rng.random_range(0..50));
-                        let blob = files
-                            .blobs()
+                        let blob = cloud
+                            .blobs
                             .store(
                                 futures_util::stream::iter([Ok::<_, std::io::Error>(
                                     bytes::Bytes::from(text),

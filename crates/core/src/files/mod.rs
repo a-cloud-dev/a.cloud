@@ -1,6 +1,4 @@
-use std::sync::Arc;
-
-use acloud_base::{Ctx, Keys};
+use acloud_base::Ctx;
 use acloud_files::history;
 use acloud_files::locks::{Spot, require_free};
 use sqlx::PgPool;
@@ -27,8 +25,8 @@ mod versions;
 mod window;
 pub use window::{Window, window_of_entries};
 mod write;
-pub(crate) use folders::Naming;
-pub use write::Session;
+
+pub use acloud_files::Permissions;
 
 use crate::iam::Iam;
 use crate::{Error, Result};
@@ -58,40 +56,6 @@ impl Node {
             return Err(Error::NotFound);
         }
         self.blob.as_deref().ok_or(Error::Forbidden)
-    }
-}
-
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub struct Permissions(i32);
-
-impl Permissions {
-    pub const READ: Self = Self(1);
-    pub const UPDATE: Self = Self(2);
-    pub const CREATE: Self = Self(4);
-    pub const DELETE: Self = Self(8);
-    pub const SHARE: Self = Self(16);
-    pub const VIEWER: Self = Self(1);
-    pub const EDITOR: Self = Self(15);
-    pub const ALL: Self = Self(31);
-
-    pub const fn from_bits(bits: i32) -> Self {
-        Self(bits & Self::ALL.0)
-    }
-
-    pub const fn bits(self) -> i32 {
-        self.0
-    }
-
-    pub const fn allows(self, needed: Self) -> bool {
-        self.0 & needed.0 == needed.0
-    }
-
-    pub const fn require(self, needed: Self) -> Result<()> {
-        if self.allows(needed) {
-            Ok(())
-        } else {
-            Err(Error::Forbidden)
-        }
     }
 }
 
@@ -174,7 +138,6 @@ pub struct Files {
     db: PgPool,
     blobs: Blobs,
     gate: txn::Gate,
-    tokens: Option<Arc<[String]>>,
     iam: Iam,
 }
 
@@ -185,15 +148,6 @@ impl Files {
             db,
             blobs,
             gate: txn::Gate::default(),
-            tokens: None,
-        }
-    }
-
-    #[must_use]
-    pub fn holding(&self, tokens: Vec<String>) -> Self {
-        Self {
-            tokens: Some(tokens.into()),
-            ..self.clone()
         }
     }
 
@@ -211,10 +165,7 @@ impl Files {
     }
 
     fn ctx(&self, user_id: i64) -> Ctx<'_> {
-        Ctx {
-            keys: self.tokens.as_deref().map_or(Keys::OfPerson, Keys::Tokens),
-            ..Ctx::person(user_id, &self.iam)
-        }
+        Ctx::person(user_id, &self.iam)
     }
 
     pub(crate) const fn gate(&self) -> &txn::Gate {

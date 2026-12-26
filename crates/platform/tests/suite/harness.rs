@@ -287,7 +287,7 @@ impl Env {
         let capabilities = Capabilities::new(cloud.db.clone())
             .with_proof(cloud.plugins.proof())
             .with_blobs(cloud.blobs.clone())
-            .with_files(cloud.files.clone())
+            .with_files(cloud.iam.clone())
             .with_vault(Arc::new(TestVault));
         let platform =
             Platform::with_outbound(capabilities.clone(), sql.clone(), outbound).unwrap();

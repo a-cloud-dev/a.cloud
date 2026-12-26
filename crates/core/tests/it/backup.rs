@@ -1,9 +1,9 @@
 use acloud_base::Error;
 use acloud_core::backup::{AppKey, Manifest, TableEntry};
-use acloud_core::files::Permissions;
 use acloud_core::shares::NewGrantee;
 use acloud_core::teams::EDITOR;
 use acloud_core::{Cloud, CloudConfig};
+use acloud_files::Permissions;
 use sqlx::{PgPool, Row};
 
 use crate::common::*;
@@ -42,7 +42,7 @@ async fn populate(w: &World) -> i64 {
     share_with(w, ann, docs, bob, Permissions::EDITOR).await;
     w.cloud
         .shares
-        .create(ann, docs, NewGrantee::Link, terms(Permissions::VIEWER))
+        .create(ann, docs, NewGrantee::Link, terms(Permissions::READ))
         .await
         .unwrap();
     let staff = w.cloud.groups.create("staff").await.unwrap().id;
@@ -65,14 +65,14 @@ async fn populate_files(w: &World, ann: i64) -> i64 {
     file(w, ann, docs, "empty.txt", "").await;
     file(w, ann, root, "ünï cödé.bin", "binary \u{0} bytes").await;
     let gone = file(w, ann, docs, "gone.txt", "to the trash").await.node.id;
-    w.cloud.files.trash(ann, gone).await.unwrap();
-    w.cloud.files.set_starred(ann, note, true).await.unwrap();
+    w.cloud.files().trash(ann, gone).await.unwrap();
+    w.cloud.files().set_starred(ann, note, true).await.unwrap();
     docs
 }
 
 async fn same_bytes(left: &Cloud, right: &Cloud, hash: &str) {
     let read = async |cloud: &Cloud| {
-        let path = cloud.files.blobs().local(hash).await.unwrap();
+        let path = cloud.blobs.local(hash).await.unwrap();
         std::fs::read(path).unwrap()
     };
     let (a, b) = (read(left).await, read(right).await);
@@ -118,20 +118,25 @@ async fn a_restore_into_an_empty_instance_gives_back_every_row_and_every_file(db
     for hash in &hashes {
         same_bytes(&w.cloud, &other, hash).await;
     }
-    let root = other.files.root(ann).await.unwrap();
+    let root = other.files().root(ann).await.unwrap();
     assert_eq!(
-        other.files.children(ann, root.node.id).await.unwrap().len(),
+        other
+            .files()
+            .children(ann, root.node.id)
+            .await
+            .unwrap()
+            .len(),
         2
     );
     let fresh = other
-        .files
+        .files()
         .create_dir(ann, root.node.id, "after")
         .await
         .unwrap();
     assert!(fresh.node.id > root.node.id);
     assert_eq!(
-        other.files.usage(ann).await.unwrap(),
-        w.cloud.files.usage(ann).await.unwrap()
+        other.files().usage(ann).await.unwrap(),
+        w.cloud.files().usage(ann).await.unwrap()
     );
 }
 
@@ -236,11 +241,12 @@ async fn a_backup_taken_while_files_are_written_is_one_consistent_snapshot(db: P
                 let body = format!("written while backing up {index}");
                 let stream =
                     futures_util::stream::iter([Ok::<_, std::io::Error>(bytes::Bytes::from(body))]);
-                let Ok((blob, ())) = cloud.files.blobs().store(stream, None, ()).await else {
+                let Ok((blob, ())) = cloud.blobs.store(stream, None, ()).await else {
                     return;
                 };
-                let put = acloud_core::files::Put::new(root, format!("live-{index}.txt"), blob);
-                let _ = cloud.files.put(ann, put).await;
+                let put =
+                    acloud_core::testing::filing::Put::new(root, format!("live-{index}.txt"), blob);
+                let _ = cloud.files().put(ann, put).await;
             }
         })
     };
@@ -263,7 +269,7 @@ async fn a_backup_taken_while_files_are_written_is_one_consistent_snapshot(db: P
         .await
         .unwrap();
     for hash in &hashes {
-        let path = other.files.blobs().local(hash).await.unwrap();
+        let path = other.blobs.local(hash).await.unwrap();
         assert!(path.exists(), "{hash}");
         assert_eq!(
             blake3::hash(&std::fs::read(path).unwrap())
@@ -277,7 +283,7 @@ async fn a_backup_taken_while_files_are_written_is_one_consistent_snapshot(db: P
 #[sqlx::test]
 async fn a_running_backup_holds_the_blob_sweep_off_so_nothing_vanishes_under_it(db: PgPool) {
     let w = world(db);
-    let blobs = w.cloud.files.blobs();
+    let blobs = &w.cloud.blobs;
     let lonely = blobs
         .store(
             futures_util::stream::iter([Ok::<_, std::io::Error>(bytes::Bytes::from(

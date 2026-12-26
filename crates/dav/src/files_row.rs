@@ -1,5 +1,5 @@
-use acloud_core::files::Entry;
 use acloud_files::properties::Property;
+use acloud_files::{Counts, Entry};
 
 use crate::files_row_extras::{lock_discovery, write_dead_property};
 use crate::permissions::{dav_permissions, share_permissions};
@@ -30,7 +30,7 @@ pub(crate) struct FileRow<'a> {
     pub entry: &'a Entry,
     pub prefix: &'a str,
     pub name: &'a str,
-    pub counts: Option<(usize, usize)>,
+    pub counts: Option<Counts>,
 }
 
 pub(crate) fn content_type(entry: &Entry) -> &str {
@@ -113,9 +113,9 @@ impl FileRow<'_> {
             Known::Favorite => {
                 text_element(out, "oc:favorite", if entry.is_starred { "1" } else { "0" })
             }
-            Known::OwnerId => text_element(out, "oc:owner-id", &entry.owner_username),
+            Known::OwnerId => text_element(out, "oc:owner-id", &entry.owner.username),
             Known::OwnerDisplayName => {
-                text_element(out, "oc:owner-display-name", &entry.owner_name)
+                text_element(out, "oc:owner-display-name", &entry.owner.name)
             }
             Known::ShareTypes if entry.is_shared => {
                 raw_element(out, "oc:share-types", "<oc:share-type>0</oc:share-type>");
@@ -166,20 +166,20 @@ impl FileRow<'_> {
             Known::CreationTime => int_element(out, "nc:creation_time", node.created_at),
             Known::UploadTime if !node.is_dir => int_element(out, "nc:upload_time", node.mtime),
             Known::FolderCount => {
-                return self.count(out, "nc:contained-folder-count", |counts| counts.0);
+                return self.count(out, "nc:contained-folder-count", |counts| counts.folders);
             }
             Known::FileCount => {
-                return self.count(out, "nc:contained-file-count", |counts| counts.1);
+                return self.count(out, "nc:contained-file-count", |counts| counts.files);
             }
             _ => return false,
         }
         true
     }
 
-    fn count(&self, out: &mut String, tag: &str, pick: impl Fn((usize, usize)) -> usize) -> bool {
+    fn count(&self, out: &mut String, tag: &str, pick: impl Fn(Counts) -> i64) -> bool {
         match self.counts {
             Some(counts) => {
-                int_element(out, tag, i64::try_from(pick(counts)).unwrap_or(i64::MAX));
+                int_element(out, tag, pick(counts));
                 true
             }
             None => false,
@@ -244,7 +244,7 @@ impl Resource for FileRow<'_> {
 
 #[cfg(test)]
 mod tests {
-    use acloud_core::testing::entry::sample;
+    use acloud_files::testing::sample;
 
     use super::*;
 

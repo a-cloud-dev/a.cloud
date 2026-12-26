@@ -1,4 +1,4 @@
-use acloud_core::files::{Entry, Permissions};
+use acloud_files::{Entry, Permissions};
 
 pub(crate) fn dav_permissions(entry: &Entry) -> String {
     let permissions = entry.permissions;
@@ -36,7 +36,7 @@ pub(crate) fn share_permissions(entry: &Entry) -> i32 {
 
 #[cfg(test)]
 mod tests {
-    use acloud_core::testing::entry::sample;
+    use acloud_files::testing::sample;
 
     use super::*;
 

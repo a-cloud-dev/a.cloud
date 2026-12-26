@@ -131,7 +131,7 @@ pub fn role(permissions: Permissions) -> api::Role {
 pub fn permissions(role: &api::Role) -> Permissions {
     match role {
         api::Role::Editor => Permissions::EDITOR,
-        api::Role::Viewer => Permissions::VIEWER,
+        api::Role::Viewer => Permissions::READ,
     }
 }
 

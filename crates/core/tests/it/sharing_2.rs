@@ -1,8 +1,9 @@
 use crate::common::*;
 use acloud_base::Error;
-use acloud_core::files::{Permissions, Target};
 use acloud_core::shares::{NewGrantee, PasswordChange, ShareTerms};
+use acloud_core::testing::filing::Target;
 use acloud_core::testing::history;
+use acloud_files::Permissions;
 use sqlx::PgPool;
 
 fn target(parent_id: i64, name: &str) -> Target {
@@ -27,11 +28,11 @@ async fn share_creation_rules_are_enforced(db: PgPool) {
             .create(ann, docs, grantee, terms(permissions))
     };
     assert!(matches!(
-        new(NewGrantee::User(ann), Permissions::VIEWER).await,
+        new(NewGrantee::User(ann), Permissions::READ).await,
         Err(Error::Invalid { .. })
     ));
     let past = ShareTerms {
-        permissions: Permissions::VIEWER,
+        permissions: Permissions::READ,
         expires_at: Some(1),
         password: PasswordChange::Keep,
     };
@@ -41,7 +42,7 @@ async fn share_creation_rules_are_enforced(db: PgPool) {
         .create(ann, docs, NewGrantee::Link, past)
         .await;
     assert!(matches!(expired, Err(Error::Invalid { .. })));
-    let link = new(NewGrantee::Link, Permissions::VIEWER).await.unwrap();
+    let link = new(NewGrantee::Link, Permissions::READ).await.unwrap();
     let acloud_core::shares::Grantee::Link { token, .. } = &link.grantee else {
         panic!("not a link")
     };
@@ -57,7 +58,7 @@ async fn share_creation_rules_are_enforced(db: PgPool) {
     let inside = w
         .cloud
         .shares
-        .create(bob, docs, NewGrantee::User(cat), terms(Permissions::VIEWER))
+        .create(bob, docs, NewGrantee::User(cat), terms(Permissions::READ))
         .await
         .unwrap();
     assert_eq!(
@@ -74,7 +75,7 @@ async fn share_creation_rules_are_enforced(db: PgPool) {
     let viewer_only = w
         .cloud
         .shares
-        .create(cat, docs, NewGrantee::User(ann), terms(Permissions::VIEWER))
+        .create(cat, docs, NewGrantee::User(ann), terms(Permissions::READ))
         .await;
     assert!(matches!(viewer_only, Err(Error::Forbidden)));
     w.cloud
@@ -117,7 +118,7 @@ async fn links_are_confined_to_their_subtree_and_respect_expiry_and_sharer(db: P
             shared,
             NewGrantee::Link,
             ShareTerms {
-                permissions: Permissions::VIEWER,
+                permissions: Permissions::READ,
                 expires_at: None,
                 password: PasswordChange::Set("link-password-1".into()),
             },
@@ -138,7 +139,7 @@ async fn links_are_confined_to_their_subtree_and_respect_expiry_and_sharer(db: P
         .execute(&w.db)
         .await
         .unwrap();
-    let files = &w.cloud.files;
+    let files = w.cloud.files();
     let shares = &w.cloud.shares;
     assert_eq!(
         shares.link_entry(&token, &[]).await.unwrap().node.id,
@@ -148,7 +149,7 @@ async fn links_are_confined_to_their_subtree_and_respect_expiry_and_sharer(db: P
         .link_entry(&token, &path(&["sub", "in.txt"]))
         .await
         .unwrap();
-    assert_eq!(entry.permissions, Permissions::VIEWER);
+    assert_eq!(entry.permissions, Permissions::READ);
     assert_eq!(shares.link_children(&token, shared).await.unwrap().len(), 1);
     assert_eq!(shares.link_children(&token, sub).await.unwrap().len(), 1);
     assert!(matches!(
@@ -229,14 +230,14 @@ async fn copies_get_no_shares_stars_or_versions(db: PgPool) {
     let f = file(&w, ann, ar, "f.txt", "one").await;
     file(&w, ann, ar, "f.txt", "two").await;
     w.cloud
-        .files
+        .files()
         .set_starred(ann, f.node.id, true)
         .await
         .unwrap();
-    share_with(&w, ann, f.node.id, bob, Permissions::VIEWER).await;
+    share_with(&w, ann, f.node.id, bob, Permissions::READ).await;
     let copy = w
         .cloud
-        .files
+        .files()
         .copy(ann, f.node.id, target(ar, "g.txt"))
         .await
         .unwrap()

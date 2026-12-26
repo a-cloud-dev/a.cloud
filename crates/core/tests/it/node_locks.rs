@@ -1,6 +1,6 @@
 use crate::common::*;
 use acloud_base::{Actor, Ctx, Error, Keys};
-use acloud_core::files::Permissions;
+use acloud_files::Permissions;
 use acloud_files::locks::{self, MAX_TIMEOUT, NewLock, Spot};
 use acloud_files::properties::{self, Change, Property};
 use sqlx::PgPool;

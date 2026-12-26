@@ -3,11 +3,9 @@ use std::collections::HashSet;
 use super::Picking;
 use super::read::limits;
 use super::read::{
-    children, children_page, crumbs, crumbs_of, find, find_each, recent, root, search, starred,
-    trashed, usage,
+    children, crumbs, crumbs_of, find, recent, root, search, starred, trashed, usage,
 };
-use super::{Crumb, Entry, Files, Permissions, PlaceFilter, Usage, mounts, sql};
-use crate::iam::Lenses;
+use super::{Crumb, Entry, Files, Permissions, PlaceFilter, Usage, mounts};
 use crate::secret::unix_now;
 use crate::{Error, Result};
 
@@ -47,24 +45,6 @@ impl Files {
             .ok_or(Error::NotFound)
     }
 
-    pub(crate) async fn find_each(&self, user_id: i64, node_ids: &[i64]) -> Result<Vec<Entry>> {
-        let found = find_each(&mut *self.db.acquire().await?, user_id, node_ids).await?;
-        self.lensed(user_id, found).await
-    }
-
-    pub(crate) async fn children_page(
-        &self,
-        user_id: i64,
-        node_id: i64,
-        page: (&str, i64),
-    ) -> Result<Vec<Entry>> {
-        let found = {
-            let conn = &mut *self.db.acquire().await?;
-            children_page(conn, user_id, node_id, page).await?
-        };
-        self.lensed(user_id, found).await
-    }
-
     pub(crate) async fn unreadable(&self, user_id: i64, nodes: &[i64]) -> Result<HashSet<i64>> {
         if nodes.is_empty() {
             return Ok(HashSet::new());
@@ -85,26 +65,6 @@ impl Files {
                 !Permissions::from_bits(lens.effective(*bits)).allows(Permissions::READ)
             })
             .map(|(node, _)| node)
-            .collect())
-    }
-
-    pub(crate) async fn readers(&self, node_id: i64, people: &[i64]) -> Result<Vec<i64>> {
-        let mut connection = self.db.acquire().await?;
-        let held: Vec<(i64, i32)> = sqlx::query_as(sql::READERS.as_str())
-            .bind(people)
-            .bind(unix_now())
-            .bind(node_id)
-            .fetch_all(&mut *connection)
-            .await?;
-        let everyone = people.iter().copied().collect();
-        let lenses = Lenses::load(&mut connection, &everyone).await?;
-        Ok(held
-            .into_iter()
-            .filter(|(person, bits)| {
-                let bits = lenses.of(*person).effective(*bits);
-                Permissions::from_bits(bits).allows(Permissions::READ)
-            })
-            .map(|(person, _)| person)
             .collect())
     }
 

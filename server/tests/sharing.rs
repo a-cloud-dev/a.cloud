@@ -10,9 +10,9 @@ use serde_json::Value;
 async fn password_protected_links_open_only_after_unlocking(app: Application) {
     let alice = support::member(&app, "alice", false).await;
     let cloud = app.resolve::<Cloud>().await;
-    let root = cloud.files.root(alice.user.id).await.expect("root");
+    let root = cloud.files().root(alice.user.id).await.expect("root");
     let folder = cloud
-        .files
+        .files()
         .create_dir(alice.user.id, root.node.id, "Pictures")
         .await
         .expect("folder");
@@ -67,9 +67,9 @@ async fn shares_are_listed_updated_and_removed_by_their_owner_only(app: Applicat
     let alice = support::member(&app, "alice", false).await;
     let bob = support::member(&app, "bob", false).await;
     let cloud = app.resolve::<Cloud>().await;
-    let root = cloud.files.root(alice.user.id).await.expect("root");
+    let root = cloud.files().root(alice.user.id).await.expect("root");
     let folder = cloud
-        .files
+        .files()
         .create_dir(alice.user.id, root.node.id, "Team")
         .await
         .expect("folder");
@@ -102,9 +102,9 @@ async fn shares_are_listed_updated_and_removed_by_their_owner_only(app: Applicat
 
 async fn shared_folder(app: &Application, owner: &app::support::Account) -> i64 {
     let cloud = app.resolve::<Cloud>().await;
-    let root = cloud.files.root(owner.user.id).await.expect("root");
+    let root = cloud.files().root(owner.user.id).await.expect("root");
     cloud
-        .files
+        .files()
         .create_dir(owner.user.id, root.node.id, "Pictures")
         .await
         .expect("folder")

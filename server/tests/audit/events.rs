@@ -83,10 +83,16 @@ async fn an_unknown_login_is_recorded_without_storing_what_was_typed(app: Applic
 
 async fn make_folder(app: &Application, owner: &app::support::Account) -> i64 {
     let cloud = app.resolve::<Cloud>().await;
-    let root = cloud.files.root(owner.user.id).await.expect("root").node.id;
+    let root = cloud
+        .files()
+        .root(owner.user.id)
+        .await
+        .expect("root")
+        .node
+        .id;
 
     cloud
-        .files
+        .files()
         .create_dir(owner.user.id, root, "docs")
         .await
         .expect("dir")

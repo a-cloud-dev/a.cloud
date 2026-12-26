@@ -182,7 +182,7 @@ impl Sending {
             return Ok(());
         };
         let left = u64::try_from(entry.node.size).unwrap_or(0);
-        let blobs = self.cloud.files.blobs();
+        let blobs = &self.cloud.blobs;
         let parts = blobs.read(blob, 0..left).await.map_err(io::Error::other)?;
         self.source = Some(Source { parts, left });
         self.zipping.file(&member.path, left)

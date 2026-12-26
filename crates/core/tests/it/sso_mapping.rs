@@ -140,7 +140,7 @@ async fn an_sso_account_with_the_name_of_a_deleted_account_gets_none_of_its_shar
         acloud_core::files::Permissions::EDITOR,
     )
     .await;
-    assert!(w.cloud.files.find(old, docs).await.is_ok());
+    assert!(w.cloud.files().find(old, docs).await.is_ok());
     w.cloud.users.delete(old).await.unwrap();
     let p = provider(&w, |f| f.auto_create = true).await;
 
@@ -159,7 +159,7 @@ async fn an_sso_account_with_the_name_of_a_deleted_account_gets_none_of_its_shar
     assert_eq!(fresh.username, "ann");
     assert_ne!(fresh.id, old);
     assert!(matches!(
-        w.cloud.files.find(fresh.id, docs).await,
+        w.cloud.files().find(fresh.id, docs).await,
         Err(acloud_base::Error::NotFound)
     ));
     let shared: i64 =

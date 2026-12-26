@@ -84,9 +84,11 @@ fn by_of(view: &View) -> By {
 
 pub(super) fn sorted(items: Vec<Light>, view: &View) -> Vec<Light> {
     let now = unix_now();
+    let name = view.name.as_deref().unwrap_or_default().trim();
+    let name = name.to_lowercase();
     let mut ranked: Vec<(Rank, Light)> = items
         .into_iter()
-        .filter(|item| is_wanted(item, view, now))
+        .filter(|item| is_wanted(item, view, now) && item.name.to_lowercase().contains(&name))
         .map(|item| (Rank::of(&item, by_of(view)), item))
         .collect();
     ranked.sort_by(|(left, _), (right, _)| left.cmp(right, view));

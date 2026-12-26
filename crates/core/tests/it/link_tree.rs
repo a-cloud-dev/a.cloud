@@ -1,6 +1,6 @@
 use acloud_base::Error;
-use acloud_core::files::Permissions;
 use acloud_core::shares::{Grantee, NewGrantee};
+use acloud_files::Permissions;
 use sqlx::PgPool;
 
 use crate::common::*;
@@ -13,7 +13,7 @@ const NOBODY: i64 = 9_000_000_000;
 
 async fn link_to(w: &World, person: i64, node: i64) -> String {
     let shares = &w.cloud.shares;
-    let terms = terms(Permissions::VIEWER);
+    let terms = terms(Permissions::READ);
     let made = shares.create(person, node, NewGrantee::Link, terms).await;
     let Grantee::Link { token, .. } = made.unwrap().grantee else {
         unreachable!("a link was asked for")
@@ -93,7 +93,7 @@ async fn a_link_finds_only_what_it_shows(db: PgPool) {
     let unknown = shares.link_find("no such token", inside).await;
     assert!(matches!(unknown, Err(Error::NotFound)));
 
-    w.cloud.files.trash(ann, inner).await.unwrap();
+    w.cloud.files().trash(ann, inner).await.unwrap();
     for trashed in [inner, inside] {
         let refused = shares.link_find(&token, trashed).await;
         assert!(matches!(refused, Err(Error::NotFound)));

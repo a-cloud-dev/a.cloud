@@ -55,7 +55,13 @@ async fn upload(
 }
 
 async fn version(env: &Env, node: i64) -> String {
-    env.cloud.files.find(env.ada, node).await.unwrap().node.etag
+    env.cloud
+        .files()
+        .find(env.ada, node)
+        .await
+        .unwrap()
+        .node
+        .etag
 }
 
 async fn set(

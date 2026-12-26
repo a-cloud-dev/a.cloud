@@ -2,7 +2,7 @@ use std::sync::Arc;
 use std::time::{Duration, SystemTime, UNIX_EPOCH};
 
 use acloud_core::capabilities::{CapabilityError, Claim, FileGrant, Work, WorkRest};
-use acloud_core::files::Target;
+use acloud_core::testing::filing::Target;
 use acloud_core::testing::plugin_store as store;
 use sqlx::{Connection, PgConnection};
 
@@ -78,9 +78,9 @@ async fn a_chosen_file_is_heard_once_however_often_it_changed() {
 
     assert_eq!(heard(&env).await, [format!("file.changed file:{chosen}")]);
     assert!(heard(&env).await.is_empty());
-    env.cloud.files.trash(ada, chosen).await.unwrap();
+    env.cloud.files().trash(ada, chosen).await.unwrap();
     assert_eq!(heard(&env).await, [format!("file.removed file:{chosen}")]);
-    env.cloud.files.restore(ada, chosen).await.unwrap();
+    env.cloud.files().restore(ada, chosen).await.unwrap();
     let back = heard_at(&env, now() + LATER).await;
     assert_eq!(back, [format!("file.changed file:{chosen}")]);
 }
@@ -101,7 +101,7 @@ async fn a_given_folder_names_the_files_that_changed_inside_it() {
     let added = file(&env, ada, deep, "added.txt", "new").await;
     rewrite(&env, ada, deep, "inner.txt", "two").await;
     env.cloud
-        .files
+        .files()
         .relocate(ada, moving, onto(given, "moved.txt"))
         .await
         .unwrap();
@@ -110,16 +110,16 @@ async fn a_given_folder_names_the_files_that_changed_inside_it() {
     assert_eq!(heard(&env).await, wanted);
 
     env.cloud
-        .files
+        .files()
         .relocate(ada, still, onto(top, "still.txt"))
         .await
         .unwrap();
-    env.cloud.files.trash(ada, deep).await.unwrap();
+    env.cloud.files().trash(ada, deep).await.unwrap();
     let mut gone = [still, inner, added].map(|id| format!("file.removed file:{id}"));
     gone.sort();
     assert_eq!(heard(&env).await, gone);
 
-    env.cloud.files.trash(ada, given).await.unwrap();
+    env.cloud.files().trash(ada, given).await.unwrap();
     assert_eq!(
         heard(&env).await,
         [format!("folder.withdrawn folder:{given}")]
@@ -217,7 +217,7 @@ async fn a_change_between_the_choice_and_the_first_walk_is_told() {
 
     file(&env, ada, given, "new.txt", "x").await;
     rewrite(&env, ada, top, "single.txt", "two").await;
-    env.cloud.files.trash(ada, gone).await.unwrap();
+    env.cloud.files().trash(ada, gone).await.unwrap();
 
     let mut wanted = [
         format!("file.changed file:{single}"),

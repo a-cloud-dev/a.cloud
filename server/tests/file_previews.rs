@@ -25,7 +25,7 @@ async fn a_picture_from_an_app_is_shown_to_readers_of_the_file_until_it_changes(
     let answer: serde_json::Value = serde_json::from_str(&uploaded.text()).expect("an entry");
     let id = answer["id"].as_i64().expect("an id");
     let version = cloud
-        .files
+        .files()
         .find(owner.user.id, id)
         .await
         .expect("the file")

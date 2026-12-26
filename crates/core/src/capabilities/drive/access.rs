@@ -4,7 +4,7 @@ use super::super::{Capabilities, CapabilityError, CapabilityResult, Invocation, 
 use super::covering::{Asked, Cover, covers, needed_to_write};
 use super::{node_of, refused};
 use crate::access::{files_decision, load_zones, trust_in_zone};
-use crate::files::{Entry, Permissions};
+use acloud_files::{Entry, Permissions, Which, find, readers};
 
 pub(super) struct Access {
     pub(super) grantor: i64,
@@ -57,7 +57,9 @@ impl Capabilities {
     }
 
     pub(super) async fn seen(&self, person: i64, nodes: &[i64]) -> CapabilityResult<Vec<Entry>> {
-        match self.files()?.find_each(person, nodes).await {
+        let (db, ctx) = self.drive_of(person)?;
+        let mut c = db.connection().await.map_err(refused)?;
+        match find(&mut c, &ctx, Which::Ids(nodes)).await {
             Ok(found) => Ok(found
                 .into_iter()
                 .filter(|entry| entry.permissions.allows(Permissions::READ))
@@ -74,8 +76,10 @@ impl Capabilities {
         people: &[i64],
     ) -> CapabilityResult<Vec<i64>> {
         let node = node_of(file)?;
-        self.file_access(invocation, node).await?;
-        self.files()?.readers(node, people).await.map_err(refused)
+        let access = self.file_access(invocation, node).await?;
+        let (db, ctx) = self.drive_of(access.viewer)?;
+        let mut c = db.connection().await.map_err(refused)?;
+        readers(&mut c, &ctx, node, people).await.map_err(refused)
     }
 
     pub(super) async fn file_access(

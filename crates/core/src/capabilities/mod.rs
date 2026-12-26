@@ -147,7 +147,7 @@ pub struct Capabilities {
     declarations: settings::Declarations,
     blobs: Option<acloud_files::blobs::Blobs>,
     vault: Option<std::sync::Arc<dyn sql::SecretVault>>,
-    files: Option<crate::files::Files>,
+    files: Option<crate::iam::Iam>,
     painter: Option<std::sync::Arc<dyn PreviewPainter>>,
     public_url: std::sync::Arc<str>,
     proof: Proof,

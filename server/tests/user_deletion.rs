@@ -9,9 +9,9 @@ use laravel::testing::prelude::*;
 async fn leaver_with_a_file(app: &Application, username: &str) -> (i64, i64) {
     let leaver = support::member(app, username, false).await;
     let cloud = app.resolve::<Cloud>().await;
-    let root = cloud.files.root(leaver.user.id).await.expect("root");
+    let root = cloud.files().root(leaver.user.id).await.expect("root");
     let folder = cloud
-        .files
+        .files()
         .create_dir(leaver.user.id, root.node.id, "work")
         .await
         .expect("folder");
@@ -53,7 +53,7 @@ async fn deleting_keeps_the_account_listed_and_restorable(app: Application) {
         .assert_inertia()
         .equals("deleted.0.username", "leaver")
         .equals("users.0.username", "root");
-    assert!(cloud.files.find(leaver, folder).await.is_ok());
+    assert!(cloud.files().find(leaver, folder).await.is_ok());
 
     app.post(format!("/admin/users/{leaver}/restore"))
         .acting_as(&admin)
@@ -87,7 +87,11 @@ async fn files_can_go_to_a_person_and_a_target_is_required(app: Application) {
         .await
         .assert_redirect_back();
 
-    let moved = cloud.files.find(heir.user.id, folder).await.expect("moved");
+    let moved = cloud
+        .files()
+        .find(heir.user.id, folder)
+        .await
+        .expect("moved");
     assert_eq!(moved.node.owner_id, heir.user.id);
     assert!(cloud.users.find(leaver).await.is_err());
 }
@@ -105,14 +109,14 @@ async fn files_can_go_to_a_team_folder(app: Application) {
         .await
         .assert_redirect_back();
     let in_team = cloud
-        .files
+        .files()
         .children(team.account_id, team.node_id)
         .await
         .expect("team content");
     assert_eq!(in_team.len(), 1);
     assert!(
         cloud
-            .files
+            .files()
             .find(team.account_id, second_folder)
             .await
             .is_ok()

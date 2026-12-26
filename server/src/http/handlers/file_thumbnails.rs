@@ -67,7 +67,7 @@ pub async fn thumbnail_response(
             .map_err(into_failure)?);
     }
     let bytes = thumbnails
-        .get(visitor, (cloud.files.blobs(), blob), size, &node.mime)
+        .get(visitor, (&cloud.blobs, blob), size, &node.mime)
         .await
         .map_err(|error| match error {
             ThumbnailError::Source(error) => error.into(),

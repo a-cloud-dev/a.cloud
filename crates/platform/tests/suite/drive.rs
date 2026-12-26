@@ -1,11 +1,12 @@
 use acloud_core::capabilities::{
     CallBlobs, CapabilityError, FileGrant, Giving, Invocation, Keep, Principal,
 };
-use acloud_core::files::{Permissions, Put};
 use acloud_core::shares::{NewGrantee, PasswordChange, ShareTerms};
+use acloud_core::testing::filing::Put;
 use acloud_core::testing::history::versions;
 use acloud_core::testing::locks::lock as take_lock;
 use acloud_core::testing::plugin_store as store;
+use acloud_files::Permissions;
 use acloud_files::blobs::BlobStream;
 use acloud_files::locks::NewLock;
 use bytes::Bytes;
@@ -15,11 +16,11 @@ use crate::harness::{Env, NOTES, OTHER, SCOPE};
 pub(crate) const MAIN: &str = "main";
 
 pub(crate) async fn root(env: &Env, person: i64) -> i64 {
-    env.cloud.files.root(person).await.unwrap().node.id
+    env.cloud.files().root(person).await.unwrap().node.id
 }
 
 pub(crate) async fn folder(env: &Env, person: i64, parent: i64, name: &str) -> i64 {
-    let files = &env.cloud.files;
+    let files = env.cloud.files();
     files
         .create_dir(person, parent, name)
         .await
@@ -34,7 +35,7 @@ pub(crate) async fn file(env: &Env, person: i64, parent: i64, name: &str, text: 
     let blob = env.cloud.blobs.store(stream, None, ()).await.unwrap().0;
     let put = Put::new(parent, name, blob);
     env.cloud
-        .files
+        .files()
         .put(person, put)
         .await
         .unwrap()
@@ -164,7 +165,7 @@ async fn a_share_taken_away_or_a_choice_taken_back_works_on_the_very_next_call()
     let root = root(&env, env.ada).await;
     let shared = folder(&env, env.ada, root, "shared").await;
     let node = file(&env, env.ada, shared, "plan.txt", "plan").await;
-    let share_id = share(&env, shared, Permissions::VIEWER).await;
+    let share_id = share(&env, shared, Permissions::READ).await;
 
     give(&env, env.bob, node, false).await.unwrap();
     assert!(get(&env, env.bob, node).await.starts_with("ok:file:"));
@@ -191,7 +192,7 @@ async fn one_persons_choice_widens_nobody_elses_rights() {
     give(&env, env.ada, node, true).await.unwrap();
 
     assert_eq!(get(&env, env.bob, node).await, "err:not-found:");
-    share(&env, node, Permissions::VIEWER).await;
+    share(&env, node, Permissions::READ).await;
     let seen = get(&env, env.bob, node).await;
     assert!(seen.ends_with(":ro"), "{seen}");
     let forced = give(&env, env.bob, node, true).await.unwrap();
@@ -225,7 +226,14 @@ async fn writing_needs_the_write_choice_the_expected_version_and_no_foreign_lock
     assert_eq!(denied[1], "err:denied:");
 
     give(&env, env.ada, given, true).await.unwrap();
-    let version = env.cloud.files.find(env.ada, node).await.unwrap().node.etag;
+    let version = env
+        .cloud
+        .files()
+        .find(env.ada, node)
+        .await
+        .unwrap()
+        .node
+        .etag;
     let lines = env
         .notes(&[
             upload,
@@ -260,7 +268,14 @@ async fn writing_needs_the_write_choice_the_expected_version_and_no_foreign_lock
         timeout: 600,
     };
     take_lock(&env.cloud, env.ada, &lock).await.unwrap();
-    let version = env.cloud.files.find(env.ada, node).await.unwrap().node.etag;
+    let version = env
+        .cloud
+        .files()
+        .find(env.ada, node)
+        .await
+        .unwrap()
+        .node
+        .etag;
     let locked = env
         .run(
             NOTES,
@@ -297,7 +312,7 @@ async fn autosaves_replace_the_running_version_and_a_kept_version_stays() {
 }
 
 async fn save(env: &Env, node: i64, id: &str, step: &str, text: &str) -> usize {
-    let found = env.cloud.files.find(env.ada, node).await.unwrap();
+    let found = env.cloud.files().find(env.ada, node).await.unwrap();
     let upload: &[&str] = &["upload", "x", text];
     let lines = env.notes(&[upload, &[step, id, &found.node.etag]]).await;
     assert!(lines[1].starts_with("ok:file:"), "{}", lines[1]);
@@ -334,7 +349,7 @@ async fn without_a_person_only_given_folders_are_read() {
         .await;
     assert!(matches!(changed, Err(CapabilityError::Denied)));
 
-    env.cloud.files.trash(env.ada, given).await.unwrap();
+    env.cloud.files().trash(env.ada, given).await.unwrap();
     let gone = capabilities.file_entry(&job, &inside.to_string()).await;
     assert!(matches!(gone, Err(CapabilityError::NotFound)));
     assert_eq!(get(&env, env.ada, inside).await, "err:not-found:");

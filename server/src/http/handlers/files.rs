@@ -53,8 +53,7 @@ pub async fn store(
         .acquire(Some(user_id), &client_of(address))?;
     let limit = cloud.files.upload_limit(user_id, upload.parent_id).await?;
     let blob = match cloud
-        .files
-        .blobs()
+        .blobs
         .store(client_body(body.into_data_stream()), limit, ())
         .await
     {

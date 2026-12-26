@@ -30,7 +30,7 @@ pub struct NewFolderChoice {
 }
 
 pub(crate) fn capabilities(cloud: &Cloud) -> Capabilities {
-    Capabilities::new(cloud.db.clone()).with_files(cloud.files.clone())
+    Capabilities::new(cloud.db.clone()).with_files(cloud.iam.clone())
 }
 
 pub(crate) fn refused(error: CapabilityError) -> Failure {
@@ -91,6 +91,7 @@ pub(crate) async fn store_folder(
         .give_new_folder(by, &input.name, input.write)
         .await
         .map_err(refused)?;
+    let folder = cloud.files.find(account.user.id, folder.node.id).await?;
     Ok(Json(views::file_entry(&folder)))
 }
 

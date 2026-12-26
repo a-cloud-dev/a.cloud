@@ -8,8 +8,8 @@ use acloud_core::access::{
     AccessDecision, ExposurePolicy, NetworkZone, OutsideUi, TargetKind, files_decision,
     trust_in_zone,
 };
-use acloud_core::files::{Condition, Put};
 use acloud_core::identity::AuditFilter;
+use acloud_core::testing::filing::{Condition, Put};
 use acloud_core::{CHANNEL_PLUGINS_CHANGED, Cloud};
 use app::support::Account;
 use bytes::Bytes;
@@ -30,7 +30,7 @@ fn zone_app() -> Application {
 async fn seed_secret_file(app: &Application, owner: &Account) -> i64 {
     let cloud = app.resolve::<Cloud>().await;
     let home = cloud
-        .files
+        .files()
         .root(owner.user.id)
         .await
         .expect("alice root folder");
@@ -48,7 +48,7 @@ async fn seed_secret_file(app: &Application, owner: &Account) -> i64 {
     let mut put = Put::new(home.node.id, "SecretContract.txt".to_owned(), stored);
     put.condition = Condition::MustNotExist;
     cloud
-        .files
+        .files()
         .put(owner.user.id, put)
         .await
         .expect("create file")

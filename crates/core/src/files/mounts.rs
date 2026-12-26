@@ -122,7 +122,7 @@ mod tests {
                     modified_by: None,
                 },
                 name: name.to_owned(),
-                permissions: Permissions::VIEWER,
+                permissions: Permissions::READ,
                 owner_username: String::new(),
                 owner_name: String::new(),
                 modified_by_name: None,

@@ -31,8 +31,7 @@ async fn members_see_their_folder_with_shared_props(app: Application) {
 
 async fn store(cloud: &acloud_core::Cloud, text: &'static str) -> acloud_files::blobs::StoredBlob {
     cloud
-        .files
-        .blobs()
+        .blobs
         .store(
             futures_util::stream::iter([Ok::<_, std::io::Error>(bytes::Bytes::from(text))]),
             None,
@@ -48,28 +47,28 @@ async fn the_files_home_lists_folders_in_use_and_recent_and_shared_files(app: Ap
     let alice = support::member(&app, "alice", false).await;
     let bob = support::member(&app, "bob", false).await;
     let cloud = app.resolve::<acloud_core::Cloud>().await;
-    let root = cloud.files.root(alice.user.id).await.expect("root");
+    let root = cloud.files().root(alice.user.id).await.expect("root");
     let work = cloud
-        .files
+        .files()
         .create_dir(alice.user.id, root.node.id, "Work")
         .await
         .expect("folder");
     let blob = store(&cloud, "plan").await;
     cloud
-        .files
+        .files()
         .put(
             alice.user.id,
-            acloud_core::files::Put::new(work.node.id, "plan.txt", blob),
+            acloud_core::testing::filing::Put::new(work.node.id, "plan.txt", blob),
         )
         .await
         .expect("file");
-    let bob_root = cloud.files.root(bob.user.id).await.expect("root");
+    let bob_root = cloud.files().root(bob.user.id).await.expect("root");
     let blob = store(&cloud, "gift").await;
     let gift = cloud
-        .files
+        .files()
         .put(
             bob.user.id,
-            acloud_core::files::Put::new(bob_root.node.id, "gift.txt", blob),
+            acloud_core::testing::filing::Put::new(bob_root.node.id, "gift.txt", blob),
         )
         .await
         .expect("file")
@@ -81,7 +80,7 @@ async fn the_files_home_lists_folders_in_use_and_recent_and_shared_files(app: Ap
             gift.node.id,
             acloud_core::shares::NewGrantee::User(alice.user.id),
             acloud_core::shares::ShareTerms {
-                permissions: acloud_core::files::Permissions::VIEWER,
+                permissions: acloud_core::files::Permissions::READ,
                 expires_at: None,
                 password: acloud_core::shares::PasswordChange::Keep,
             },
@@ -105,9 +104,9 @@ async fn the_home_page_names_the_person_who_last_edited_a_shared_file(app: Appli
     let alice = support::member(&app, "alice", false).await;
     let bob = support::member(&app, "bob", false).await;
     let cloud = app.resolve::<acloud_core::Cloud>().await;
-    let root = cloud.files.root(alice.user.id).await.expect("root");
+    let root = cloud.files().root(alice.user.id).await.expect("root");
     let work = cloud
-        .files
+        .files()
         .create_dir(alice.user.id, root.node.id, "Work")
         .await
         .expect("folder");
@@ -127,10 +126,10 @@ async fn the_home_page_names_the_person_who_last_edited_a_shared_file(app: Appli
         .expect("share");
     let blob = store(&cloud, "by bob").await;
     cloud
-        .files
+        .files()
         .put(
             bob.user.id,
-            acloud_core::files::Put::new(work.node.id, "plan.txt", blob),
+            acloud_core::testing::filing::Put::new(work.node.id, "plan.txt", blob),
         )
         .await
         .expect("file");

@@ -89,23 +89,6 @@ pub(crate) async fn find_each(
     Ok(found)
 }
 
-pub(crate) async fn children_page(
-    conn: &mut PgConnection,
-    user_id: i64,
-    node_id: i64,
-    (after, limit): (&str, i64),
-) -> Result<Vec<Entry>> {
-    let rows: Vec<EntryRow> = sqlx::query_as(sql::CHILDREN_PAGE.as_str())
-        .bind(user_id)
-        .bind(unix_now())
-        .bind(node_id)
-        .bind(after)
-        .bind(limit)
-        .fetch_all(conn)
-        .await?;
-    Ok(rows.into_iter().map(EntryRow::into_entry).collect())
-}
-
 pub(crate) async fn children(
     conn: &mut PgConnection,
     user_id: i64,

@@ -1,7 +1,8 @@
 use acloud_base::Error;
-use acloud_core::files::Entry;
+use acloud_files::Entry;
 use acloud_files::locks::{Spot, require_free};
 use acloud_files::properties::{Change, Property, change};
+use acloud_files::{set_my_stars, touch};
 use axum::body::Body;
 use axum::http::{HeaderValue, StatusCode, header};
 use axum::response::Response;
@@ -185,48 +186,36 @@ fn render(href: &str, outcomes: &[Outcome]) -> String {
     out
 }
 
-async fn change_dead(call: &Call, node: i64, changes: &[Change]) -> acloud_base::Result<()> {
-    let mut tx = call.cloud().base.begin();
-    require_free(tx.conn().await?, &call.ctx(), &[Spot::Node(node)]).await?;
-    change(&mut tx, &call.ctx(), node, changes).await?;
+async fn change_all(call: &Call, node: i64, outcomes: &[Outcome]) -> acloud_base::Result<()> {
+    let (mut tx, ctx) = (call.cloud().base.begin(), call.ctx());
+    let mut dead: Vec<Change> = Vec::new();
+    for outcome in outcomes {
+        match &outcome.action {
+            Action::Touch(seconds) => {
+                touch(&mut tx, &ctx, &[node], *seconds).await?;
+            }
+            Action::Star(is_starred) => {
+                set_my_stars(&mut tx, &ctx, &[node], *is_starred).await?;
+            }
+            Action::Dead(change) => dead.push(change.clone()),
+            Action::Nothing => {}
+        }
+    }
+    if !dead.is_empty() {
+        require_free(tx.conn().await?, &ctx, &[Spot::Node(node)]).await?;
+        change(&mut tx, &ctx, node, &dead).await?;
+    }
     tx.commit().await
 }
 
 async fn apply(call: &Call, entry: &Entry, outcomes: &mut [Outcome]) -> Result<(), DavError> {
-    let dead: Vec<Change> = outcomes
-        .iter()
-        .filter_map(|outcome| match &outcome.action {
-            Action::Dead(change) => Some(change.clone()),
-            _ => None,
-        })
-        .collect();
-    if !dead.is_empty() {
-        match change_dead(call, entry.node.id, &dead).await {
-            Ok(()) => {}
-            Err(Error::QuotaExceeded) => {
-                exceed_limits(outcomes);
-                return Ok(());
-            }
-            Err(error) => return Err(error.into()),
+    match change_all(call, entry.node.id, outcomes).await {
+        Err(Error::QuotaExceeded) => {
+            exceed_limits(outcomes);
+            Ok(())
         }
+        done => Ok(done?),
     }
-    let files = call.files();
-    for outcome in outcomes.iter() {
-        match outcome.action {
-            Action::Star(is_starred) => {
-                files
-                    .set_starred(call.user_id(), entry.node.id, is_starred)
-                    .await?;
-            }
-            Action::Touch(seconds) => {
-                files
-                    .set_mtime(call.user_id(), entry.node.id, seconds)
-                    .await?;
-            }
-            Action::Nothing | Action::Dead(_) => {}
-        }
-    }
-    Ok(())
 }
 
 pub(crate) async fn handle(call: Call, body: Body) -> Result<Response, DavError> {

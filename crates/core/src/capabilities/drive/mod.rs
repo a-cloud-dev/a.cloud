@@ -9,8 +9,11 @@ mod write;
 
 pub(super) use covering::{Asked, Cover, covers};
 
+use acloud_base::{Ask, Ctx, Cursor, Db, Place};
+use acloud_files::{Entry, Of, View, list};
+
 use super::{CallBlobs, Capabilities, CapabilityError, CapabilityResult, Invocation, PluginBlob};
-use crate::files::{Entry, Files};
+use crate::iam::Iam;
 use crate::{Error, secret::random_token, secret::unix_now};
 
 pub use consent::{FileGrant, GivenFile, Giving};
@@ -26,7 +29,7 @@ const GIVEN: &str = "SELECT DISTINCT node_id FROM plugin_file_grants g
     WHERE g.tenant = $1 AND g.plugin_id = $2 AND g.node_id > $3 AND (n.is_dir OR NOT $4)
     ORDER BY node_id LIMIT $5";
 
-const MAX_PAGE: u32 = 200;
+const MAX_PAGE: u16 = 200;
 const MAX_BORROWED_PER_CALL: usize = 64;
 const MAX_OPEN_SIZE: u64 = 256 * 1024 * 1024;
 
@@ -88,20 +91,25 @@ pub(super) fn refused(error: Error) -> CapabilityError {
     }
 }
 
+fn page_size(asked: u32) -> u16 {
+    u16::try_from(asked).unwrap_or(MAX_PAGE).clamp(1, MAX_PAGE)
+}
+
 fn node_of(id: &str) -> CapabilityResult<i64> {
     id.parse().map_err(|_| CapabilityError::NotFound)
 }
 
 impl Capabilities {
-    pub fn with_files(self, files: Files) -> Self {
+    pub fn with_files(self, iam: Iam) -> Self {
         Self {
-            files: Some(files),
+            files: Some(iam),
             ..self
         }
     }
 
-    fn files(&self) -> CapabilityResult<&Files> {
-        self.files.as_ref().ok_or(CapabilityError::Unavailable)
+    fn drive_of(&self, person: i64) -> CapabilityResult<(Db, Ctx<'_>)> {
+        let iam = self.files.as_ref().ok_or(CapabilityError::Unavailable)?;
+        Ok((Db::new(self.db.clone()), Ctx::person(person, iam)))
     }
 
     pub async fn file_entry(
@@ -119,9 +127,9 @@ impl Capabilities {
         folder: Option<&str>,
         (after, limit): (Option<&str>, u32),
     ) -> CapabilityResult<FilePage> {
-        let limit = limit.clamp(1, MAX_PAGE);
+        let limit = page_size(limit);
         let Some(folder) = folder else {
-            let page = (after, limit as usize);
+            let page = (after, usize::from(limit));
             return self.given_entries(invocation, page).await;
         };
         let access = self.file_access(invocation, node_of(folder)?).await?;
@@ -129,23 +137,24 @@ impl Capabilities {
             return Err(CapabilityError::Invalid("not a folder".into()));
         }
         let after = after.and_then(|after| after.split('\0').next());
-        let asked = (after.unwrap_or_default(), i64::from(limit) + 1);
-        let found = self
-            .files()?
-            .children_page(access.viewer, access.entry.node.id, asked)
+        let ask = Ask {
+            from: after.map_or(Place::Start, |after| Place::After(Cursor(after.to_owned()))),
+            ..Ask::first(limit)
+        };
+        let (db, ctx) = self.drive_of(access.viewer)?;
+        let mut c = db.connection().await.map_err(refused)?;
+        let of = Of::Folder(access.entry.node.id);
+        let page = list(&mut c, &ctx, of, &View::default(), &ask)
             .await
             .map_err(refused)?;
-        let mut entries: Vec<PluginEntry> = found
-            .iter()
-            .map(|entry| PluginEntry::shown(entry, access.writes(entry)))
-            .collect();
-        let has_more = entries.len() > limit as usize;
-        entries.truncate(limit as usize);
-        let next = entries
-            .last()
-            .filter(|_| has_more)
-            .map(|entry| entry.name.clone());
-        Ok(FilePage { entries, next })
+        Ok(FilePage {
+            entries: page
+                .items
+                .iter()
+                .map(|entry| PluginEntry::shown(entry, access.writes(entry)))
+                .collect(),
+            next: page.next.map(|Cursor(next)| next),
+        })
     }
 
     async fn given_entries(
@@ -164,7 +173,7 @@ impl Capabilities {
         after: Option<&str>,
         limit: u32,
     ) -> CapabilityResult<(Vec<FolderGrant>, Option<String>)> {
-        let limit = limit.clamp(1, MAX_PAGE) as usize;
+        let limit = usize::from(page_size(limit));
         self.given(invocation, (after, limit), true).await
     }
 

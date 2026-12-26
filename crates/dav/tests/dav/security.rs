@@ -68,12 +68,12 @@ async fn internal_failures_hide_their_details(pool: PgPool) {
     harness.put("a.txt", "x").await;
     let node = harness
         .cloud
-        .files
+        .files()
         .resolve(harness.user.id, &["a.txt".to_owned()])
         .await
         .unwrap();
     let hash = node.node.content().unwrap();
-    std::fs::remove_file(harness.cloud.files.blobs().local(hash).await.unwrap()).unwrap();
+    std::fs::remove_file(harness.cloud.blobs.local(hash).await.unwrap()).unwrap();
     let reply = harness
         .send("GET", "/remote.php/dav/files/alice/a.txt", &[], "")
         .await;

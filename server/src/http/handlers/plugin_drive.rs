@@ -37,7 +37,7 @@ pub(crate) async fn show(
         person: account.user.id,
     };
     let entry = Capabilities::new(cloud.db.clone())
-        .with_files(cloud.files.clone())
+        .with_files(cloud.iam.clone())
         .file_for_viewer(by, node)
         .await
         .map_err(|error| match error {
@@ -50,6 +50,7 @@ pub(crate) async fn show(
             v: None,
         };
         let by = (&*thumbnails, Visitor::Person(account.user.id));
+        let entry = cloud.files.find(account.user.id, node).await?;
         return thumbnail_response(&cloud, by, &entry.node, &rendition, &headers).await;
     }
     let blob = entry.node.content()?;

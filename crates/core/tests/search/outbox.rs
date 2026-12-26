@@ -76,11 +76,11 @@ async fn the_index_matches_the_domain_after_creates_renames_moves_and_deletes(db
             .unwrap();
     assert_eq!(path, "/alpha/inner");
     w.cloud
-        .files
+        .files()
         .relocate(
             alice,
             inner,
-            acloud_core::files::Target {
+            acloud_core::testing::filing::Target {
                 parent_id: b,
                 name: "inner".to_owned(),
                 is_overwrite: false,
@@ -109,7 +109,7 @@ async fn the_index_matches_the_domain_after_creates_renames_moves_and_deletes(db
         .await
         .unwrap();
     assert!(chunk_moved);
-    w.cloud.files.trash(alice, b).await.unwrap();
+    w.cloud.files().trash(alice, b).await.unwrap();
     index(&w).await;
     let live: i64 =
         sqlx::query_scalar("SELECT count(*) FROM search_doc WHERE ref_id = $1 AND kind = 1")

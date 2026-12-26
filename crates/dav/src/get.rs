@@ -1,5 +1,5 @@
-use acloud_core::files::Entry;
 use acloud_core::transfers::guarded;
+use acloud_files::Entry;
 use axum::body::Body;
 use axum::http::header::{
     ACCEPT_RANGES, CONTENT_DISPOSITION, CONTENT_LENGTH, CONTENT_RANGE, CONTENT_TYPE, IF_MATCH,
@@ -64,8 +64,7 @@ fn base_headers(entry: &Entry, instance: &str) -> HeaderMap {
 async fn open_at(call: &Call, hash: &str, start: u64, length: u64) -> Result<Body, DavError> {
     let stream = call
         .cloud()
-        .files
-        .blobs()
+        .blobs
         .read(hash, start..start.saturating_add(length))
         .await
         .map_err(|error| {
@@ -144,7 +143,7 @@ mod tests {
 
     #[test]
     fn if_none_match_wins_over_if_modified_since() {
-        let entry = acloud_core::testing::entry::sample(false, 31);
+        let entry = acloud_files::testing::sample(false, 31);
         let mut headers = HeaderMap::new();
         headers.insert(IF_NONE_MATCH, HeaderValue::from_static("\"other\""));
         headers.insert(
@@ -158,7 +157,7 @@ mod tests {
 
     #[test]
     fn if_modified_since_compares_whole_seconds() {
-        let entry = acloud_core::testing::entry::sample(false, 31);
+        let entry = acloud_files::testing::sample(false, 31);
         let mut headers = HeaderMap::new();
         headers.insert(IF_MODIFIED_SINCE, value(&http_date(entry.node.mtime)));
         assert!(is_not_modified(&headers, &entry));
@@ -168,7 +167,7 @@ mod tests {
 
     #[test]
     fn if_range_with_a_stale_tag_ignores_the_range() {
-        let entry = acloud_core::testing::entry::sample(false, 31);
+        let entry = acloud_files::testing::sample(false, 31);
         let mut headers = HeaderMap::new();
         headers.insert(RANGE, HeaderValue::from_static("bytes=0-3"));
         assert_eq!(
@@ -186,7 +185,7 @@ mod tests {
 
     #[test]
     fn unsatisfiable_range_is_an_error() {
-        let entry = acloud_core::testing::entry::sample(false, 31);
+        let entry = acloud_files::testing::sample(false, 31);
         let mut headers = HeaderMap::new();
         headers.insert(RANGE, HeaderValue::from_static("bytes=500-"));
         assert!(decide_span(&headers, &entry).is_err());

@@ -1,5 +1,5 @@
 use acloud_core::Cloud;
-use acloud_core::files::Put;
+use acloud_core::testing::filing::Put;
 use acloud_files::blobs::BlobStream;
 use bytes::Bytes;
 use laravel::testing::prelude::*;
@@ -28,15 +28,18 @@ impl Counted {
 async fn folder_of_many(counted: &Counted) -> i64 {
     let cloud = counted.world.app.resolve::<Cloud>().await;
     let person = counted.world.member.user.id;
-    let root = cloud.files.root(person).await.expect("root").node.id;
-    let made = cloud.files.create_dir(person, root, "many").await;
+    let root = cloud.files().root(person).await.expect("root").node.id;
+    let made = cloud.files().create_dir(person, root, "many").await;
     let folder = made.expect("folder").node.id;
     for number in 0..FILES {
         let content = Ok::<_, std::io::Error>(Bytes::from_static(b"x"));
         let stream: BlobStream = Box::pin(futures_util::stream::iter([content]));
         let blob = cloud.blobs.store(stream, None, ()).await.expect("blob").0;
         let name = format!("{number:04}.txt");
-        let written = cloud.files.put(person, Put::new(folder, &name, blob)).await;
+        let written = cloud
+            .files()
+            .put(person, Put::new(folder, &name, blob))
+            .await;
         written.expect("a file");
     }
     folder
@@ -74,10 +77,10 @@ async fn listing_the_chosen_folders_stays_within_its_statements() {
     let counted = Counted::with_the_app().await;
     let cloud = counted.world.app.resolve::<Cloud>().await;
     let person = counted.world.member.user.id;
-    let root = cloud.files.root(person).await.expect("root").node.id;
+    let root = cloud.files().root(person).await.expect("root").node.id;
     for number in 0..FOLDERS {
         let name = format!("{number:04}");
-        let made = cloud.files.create_dir(person, root, &name).await;
+        let made = cloud.files().create_dir(person, root, &name).await;
         counted.choose(made.expect("folder").node.id).await;
     }
     let path = format!("/apps/{PLUGIN}/given");

@@ -1,9 +1,9 @@
 use crate::common::*;
 use acloud_base::{Ctx, Error};
-use acloud_core::files::Permissions;
 use acloud_core::iam::{Condition, Effect, Principal, RuleFields};
 use acloud_core::testing::history as past;
 use acloud_core::testing::notices::unread;
+use acloud_files::Permissions;
 use acloud_files::history::{self, activity, comments};
 use acloud_files::previews::{self, Previews, Size};
 use acloud_files::versions::{self, Of};
@@ -26,7 +26,7 @@ async fn shared(pool: PgPool) -> Shared {
     let docs = dir(&w, ann, root, "docs").await.node.id;
     let node = file(&w, ann, docs, "a.txt", "one").await.node.id;
     file(&w, ann, docs, "a.txt", "second").await;
-    share_with(&w, ann, docs, bob, Permissions::VIEWER).await;
+    share_with(&w, ann, docs, bob, Permissions::READ).await;
     Shared {
         w,
         ann,
@@ -140,7 +140,14 @@ async fn old_versions_and_the_past_are_seen_only_by_who_sees_the_file(pool: PgPo
 #[sqlx::test]
 async fn a_preview_belongs_to_one_state_of_the_file(pool: PgPool) {
     let s = shared(pool).await;
-    let etag = s.w.cloud.files.find(s.ann, s.node).await.unwrap().node.etag;
+    let etag =
+        s.w.cloud
+            .files()
+            .find(s.ann, s.node)
+            .await
+            .unwrap()
+            .node
+            .etag;
     let painted = Previews {
         small: b"s".to_vec(),
         large: b"l".to_vec(),
