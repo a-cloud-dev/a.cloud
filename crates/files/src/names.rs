@@ -3,7 +3,8 @@ use unicode_normalization::UnicodeNormalization;
 use acloud_base::{Error, Result};
 
 const MAX_NAME_BYTES: usize = 250;
-pub const MAX_SUFFIX_ATTEMPTS: usize = 50;
+const MAX_SUFFIX_ATTEMPTS: usize = 50;
+const MAX_NUMBER: usize = 500;
 pub const FORBIDDEN_NAMES: [&str; 1] = [".htaccess"];
 pub const FORBIDDEN_EXTENSIONS: [&str; 2] = [".filepart", ".part"];
 pub const FORBIDDEN_CHARACTERS: [&str; 2] = ["/", "\\"];
@@ -70,6 +71,17 @@ pub fn with_suffix(base: &str, suffix: &str) -> String {
         end -= 1;
     }
     format!("{}{suffix}", &base[..end])
+}
+
+pub fn numbered(name: &str, has_ending: bool) -> Vec<String> {
+    let (stem, ending) = match name.rfind('.') {
+        Some(dot) if has_ending && dot > 0 => name.split_at(dot),
+        _ => (name, ""),
+    };
+    let mut candidates = vec![name.to_owned()];
+    candidates
+        .extend((1..=MAX_NUMBER).map(|number| with_suffix(stem, &format!(" ({number}){ending}"))));
+    candidates
 }
 
 pub fn restored_candidates(base: &str) -> Vec<String> {
@@ -148,6 +160,19 @@ mod tests {
         let suffixed = with_suffix(&base, " (restored)");
         assert!(suffixed.len() <= MAX_NAME_BYTES);
         assert!(suffixed.ends_with(" (restored)"));
+    }
+
+    #[test]
+    fn numbers_go_before_the_ending() {
+        for (name, second) in [
+            ("report.pdf", "report (1).pdf"),
+            ("archive.tar.gz", "archive.tar (1).gz"),
+            ("notes", "notes (1)"),
+            (".env", ".env (1)"),
+        ] {
+            assert_eq!(numbered(name, true)[..2], [name, second]);
+        }
+        assert_eq!(numbered("v1.2", false)[1], "v1.2 (1)");
     }
 
     #[test]

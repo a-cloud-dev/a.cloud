@@ -55,7 +55,7 @@ macro_rules! query {
         pub(crate) static $name: std::sync::LazyLock<String> = std::sync::LazyLock::new(|| {
             $crate::sql::assembled(include_str!(concat!(
                 env!("CARGO_MANIFEST_DIR"),
-                "/sql/listing/",
+                "/sql/",
                 $file
             )))
         });

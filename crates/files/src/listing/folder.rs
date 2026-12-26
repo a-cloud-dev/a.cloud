@@ -9,9 +9,9 @@ use super::{View, counts_of};
 use crate::sql::query;
 use crate::{Entry, seen};
 
-query!(CHILDREN, "children.sql");
-query!(CHILDREN_BY_IDS, "children_by_ids.sql");
-query!(INDEX, "index.sql");
+query!(CHILDREN, "listing/children.sql");
+query!(CHILDREN_BY_IDS, "listing/children_by_ids.sql");
+query!(INDEX, "listing/index.sql");
 
 #[derive(sqlx::FromRow)]
 struct Indexed {

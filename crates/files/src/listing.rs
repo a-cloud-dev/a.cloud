@@ -18,10 +18,10 @@ mod whole;
 pub use find::{Which, find};
 pub use paths::paths;
 
-query!(COUNTS, "counts.sql");
-query!(READERS, "readers.sql");
-query!(ROOM, "room.sql");
-query!(USAGE, "usage.sql");
+query!(COUNTS, "listing/counts.sql");
+query!(READERS, "listing/readers.sql");
+query!(ROOM, "listing/room.sql");
+query!(USAGE, "listing/usage.sql");
 
 const MAX_SELECTED: usize = 10_000;
 

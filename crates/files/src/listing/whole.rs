@@ -13,11 +13,11 @@ use crate::Entry;
 use crate::names::normalize;
 use crate::sql::query;
 
-query!(RECENT, "recent.sql");
-query!(STARRED, "starred.sql");
-query!(TRASHED, "trashed.sql");
-query!(MATCHING, "matching.sql");
-query!(LINK_CHILDREN, "link_children.sql");
+query!(RECENT, "listing/recent.sql");
+query!(STARRED, "listing/starred.sql");
+query!(TRASHED, "listing/trashed.sql");
+query!(MATCHING, "listing/matching.sql");
+query!(LINK_CHILDREN, "listing/link_children.sql");
 
 pub(super) const MAX_FOUND: usize = 1000;
 const MAX_CANDIDATES: i64 = 2000;

@@ -10,12 +10,12 @@ use crate::seen::lensed;
 use crate::sql::query;
 use crate::{Entry, Node};
 
-query!(FIND, "find.sql");
-query!(WALK_FROM_ROOT, "walk_from_root.sql");
-query!(WALK_FROM_NODE, "walk_from_node.sql");
-query!(MOUNT_STATE, "mount_state.sql");
-query!(LINK_FIND, "link_find.sql");
-query!(LINK_WALK, "link_walk.sql");
+query!(FIND, "listing/find.sql");
+query!(WALK_FROM_ROOT, "listing/walk_from_root.sql");
+query!(WALK_FROM_NODE, "listing/walk_from_node.sql");
+query!(MOUNT_STATE, "listing/mount_state.sql");
+query!(LINK_FIND, "listing/link_find.sql");
+query!(LINK_WALK, "listing/link_walk.sql");
 
 const ETAG_LENGTH: usize = 32;
 

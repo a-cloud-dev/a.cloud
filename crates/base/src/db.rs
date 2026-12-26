@@ -57,6 +57,16 @@ impl Tx {
         Ok(())
     }
 
+    pub async fn hold_found(&mut self, accounts: &'static str, ids: &[i64]) -> Result<Vec<i64>> {
+        let query = sqlx::query_scalar(accounts).bind(ids);
+        let found: Vec<i64> = match &mut self.open {
+            Some(open) => query.fetch_all(&mut **open).await?,
+            None => query.fetch_all(&self.db.pool).await?,
+        };
+        self.hold(&found).await?;
+        Ok(found)
+    }
+
     pub async fn conn(&mut self) -> Result<&mut PgConnection> {
         let open = match self.open.take() {
             Some(open) => open,

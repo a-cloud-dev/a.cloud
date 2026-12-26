@@ -8,7 +8,7 @@ use crate::names::with_suffix;
 use crate::sql::query;
 use crate::{Entry, Node, Permissions, Person};
 
-query!(MOUNTS, "mounts.sql");
+query!(MOUNTS, "listing/mounts.sql");
 
 #[derive(sqlx::FromRow)]
 pub(super) struct EntryRow {

@@ -1,7 +1,27 @@
-use acloud_base::{Ctx, Result, Tx};
+use acloud_base::secret::unix_now;
+use acloud_base::{Ctx, Error, Result, Tx};
+use sqlx::PgConnection;
 
 use crate::blobs::StoredBlob;
-use crate::{Entry, unmoved};
+use crate::held::{bump, load, owners};
+use crate::locks::{Spot, require_free};
+use crate::sql::query;
+use crate::{Entry, Node, Permissions, Which, find};
+
+mod folders;
+mod put;
+mod relocate;
+
+pub use folders::create_folders;
+pub use put::put;
+pub use relocate::relocate;
+
+query!(CHILD, "write/child.sql");
+
+const TAKEN_NAMES: &str = include_str!("../sql/write/taken_names.sql");
+const STAR: &str = include_str!("../sql/write/star.sql");
+const UNSTAR: &str = "DELETE FROM stars WHERE user_id = $1 AND node_id = ANY($2)";
+const TOUCH: &str = "UPDATE nodes SET mtime = $2, etag = fresh_etag() WHERE id = $1";
 
 #[derive(Clone, Copy, Debug)]
 pub enum To<'a> {
@@ -61,34 +81,72 @@ pub struct Target<'a> {
     pub is_overwrite: bool,
 }
 
-pub async fn put(tx: &mut Tx, ctx: &Ctx<'_>, put: &Put<'_>) -> Result<Written> {
-    unmoved((tx, ctx, put))
-}
-
-pub async fn create_folders(
-    tx: &mut Tx,
-    ctx: &Ctx<'_>,
-    below: i64,
-    paths: &[Vec<String>],
-    clash: Clash,
-) -> Result<Vec<Entry>> {
-    unmoved((tx, ctx, below, paths, clash))
-}
-
-pub async fn relocate(
-    tx: &mut Tx,
-    ctx: &Ctx<'_>,
-    ids: &[i64],
-    target: &Target<'_>,
-    how: Relocation,
-) -> Result<Vec<Written>> {
-    unmoved((tx, ctx, ids, target, how))
-}
-
 pub async fn touch(tx: &mut Tx, ctx: &Ctx<'_>, ids: &[i64], mtime: i64) -> Result<Vec<Entry>> {
-    unmoved((tx, ctx, ids, mtime))
+    let owners = owners(tx, ids).await?;
+    let c = tx.conn().await?;
+    for id in ids {
+        let [held] = load(c, ctx, &owners, [*id]).await?;
+        held.require(Permissions::UPDATE)?;
+        let folder = held.live_parent()?;
+        require_free(c, ctx, &[Spot::Node(*id)]).await?;
+        sqlx::query(TOUCH)
+            .bind(id)
+            .bind(mtime)
+            .execute(&mut *c)
+            .await?;
+        bump(c, folder, 0).await?;
+    }
+    find(c, ctx, Which::Ids(ids)).await
 }
 
 pub async fn star(tx: &mut Tx, ctx: &Ctx<'_>, ids: &[i64], is_starred: bool) -> Result<()> {
-    unmoved((tx, ctx, ids, is_starred))
+    let person = ctx.require_person()?;
+    let c = tx.conn().await?;
+    if !is_starred {
+        sqlx::query(UNSTAR)
+            .bind(person)
+            .bind(ids)
+            .execute(c)
+            .await?;
+        return Ok(());
+    }
+    let seen: Vec<i64> = sqlx::query_scalar(STAR)
+        .bind(person)
+        .bind(ids)
+        .bind(unix_now())
+        .fetch_one(c)
+        .await?;
+    if ids.iter().all(|id| seen.contains(id)) {
+        Ok(())
+    } else {
+        Err(Error::NotFound)
+    }
+}
+
+async fn child(c: &mut PgConnection, folder: i64, name: &str) -> Result<Option<Node>> {
+    Ok(sqlx::query_as(CHILD.as_str())
+        .bind(folder)
+        .bind(name)
+        .fetch_optional(c)
+        .await?)
+}
+
+pub(crate) async fn first_free(
+    c: &mut PgConnection,
+    folder: i64,
+    wanted: Vec<String>,
+) -> Result<String> {
+    let taken: Vec<String> = sqlx::query_scalar(TAKEN_NAMES)
+        .bind(folder)
+        .bind(&wanted)
+        .fetch_all(c)
+        .await?;
+    let free = wanted.iter().find(|name| !taken.contains(name)).cloned();
+    free.ok_or_else(|| Error::AlreadyExists(wanted.into_iter().next().unwrap_or_default()))
+}
+
+fn mime_for(name: &str) -> String {
+    mime_guess::from_path(name)
+        .first_or_octet_stream()
+        .to_string()
 }

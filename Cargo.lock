@@ -204,6 +204,7 @@ dependencies = [
  "blake3",
  "bytes",
  "futures-util",
+ "mime_guess",
  "sqlx",
  "tempfile",
  "tokio",

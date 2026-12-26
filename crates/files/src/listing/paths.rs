@@ -8,8 +8,8 @@ use super::rows::mounts;
 use crate::Crumb;
 use crate::sql::query;
 
-query!(PATHS, "paths.sql");
-query!(LINK_PATHS, "link_paths.sql");
+query!(PATHS, "listing/paths.sql");
+query!(LINK_PATHS, "listing/link_paths.sql");
 
 #[derive(sqlx::FromRow)]
 struct Step {

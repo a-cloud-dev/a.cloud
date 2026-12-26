@@ -3,6 +3,10 @@ use sqlx::PgConnection;
 
 use crate::{Permissions, Person, unmoved};
 
+mod leave;
+
+pub(crate) use leave::leave;
+
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Share {
     pub id: i64,
