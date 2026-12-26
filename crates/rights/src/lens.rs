@@ -82,7 +82,7 @@ pub(crate) async fn granted(
 pub type Shows<'a> = (&'a [String], Option<&'a str>);
 
 pub struct PluginLens {
-    rules: Vec<Rule>,
+    pub(crate) rules: Vec<Rule>,
 }
 
 impl PluginLens {
