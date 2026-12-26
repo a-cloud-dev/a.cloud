@@ -11,6 +11,7 @@ use tokio::{
 
 use super::{
     limits::ServiceLimits,
+    paced::Budget,
     shared::{Counted, PerNetwork},
 };
 
@@ -53,6 +54,7 @@ pub(super) struct Share {
     lookups: Arc<Semaphore>,
     connects_paced: Paced,
     lookups_paced: Paced,
+    pub(super) computing: Arc<Budget>,
 }
 
 impl Share {
@@ -64,6 +66,7 @@ impl Share {
             lookups: Arc::new(Semaphore::new(limits.max_lookups)),
             connects_paced: Paced::new(limits.connects),
             lookups_paced: Paced::new(limits.lookups),
+            computing: Budget::new(limits.computing, limits.computing_span),
         })
     }
 

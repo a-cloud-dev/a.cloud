@@ -20,6 +20,7 @@ mod outgoing;
 mod own_keys;
 mod peers;
 mod pending;
+mod recent;
 mod reservations;
 mod secret_admin;
 mod secrets;
@@ -35,9 +36,9 @@ mod uploads;
 mod work;
 
 pub use authorization::{
-    Accessible, AccessiblePage, Grantee, HeldRoom, MAX_PAGE, MAX_PEOPLE, Member, PeopleAsked,
-    PeoplePage, PersonActions, Resource, ResourceShare, RoomGuard, RoomRight, RoomRights,
-    RoomStanding, Watcher,
+    Accessible, AccessiblePage, Grantee, HeldRoom, HeldStream, MAX_PAGE, MAX_PEOPLE, Member,
+    PeopleAsked, PeoplePage, PersonActions, Resource, ResourceShare, RoomGuard, RoomRight,
+    RoomRights, RoomStanding, StreamStanding, Watcher,
 };
 pub use blobs::{CallBlobs, PluginBlob};
 pub use channel::{

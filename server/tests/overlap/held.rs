@@ -7,6 +7,7 @@ use tokio::net::TcpStream;
 use crate::client::{Reply, Request};
 use crate::running::{HOST, PASSWORD, Running};
 
+pub const APP_KEY: &str = "base64:AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA=";
 const UNDER_WAY: Duration = Duration::from_millis(700);
 const SENT_AT_FIRST: usize = 5;
 
@@ -72,7 +73,7 @@ pub async fn sign_in(server: &mut Running) -> Cookies {
 }
 
 pub async fn started() -> Running {
-    let mut server = Running::start().await;
+    let mut server = Running::start_with(&[("APP_KEY", APP_KEY.to_owned())]).await;
     let setup = Request::post("/setup")
         .json(&json!({"username": "root", "displayName": "Root", "password": PASSWORD}));
     assert_eq!(server.send(setup).await.0, 302);

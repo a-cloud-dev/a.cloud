@@ -24,6 +24,25 @@ wit_bindgen::generate!({
 use self::acloud::platform::{identity, live, sql, transactions};
 use self::acloud::service::connections::{self as server, Event};
 
+#[cfg(feature = "dated")]
+mod dated {
+    wit_bindgen::generate!({
+        path: ["wit-dated-platform", "wit-dated-part"],
+        world: "vendor:dated/part@1.0.0",
+        generate_all,
+    });
+
+    use self::acloud::platform::live;
+
+    pub fn ask_for_a_room() {
+        let about = live::Subject {
+            kind: "day".to_owned(),
+            id: "today".to_owned(),
+        };
+        drop(live::read(&about));
+    }
+}
+
 const MIB: usize = 1024 * 1024;
 
 #[derive(Default)]
@@ -41,6 +60,8 @@ struct Part;
 impl exports::acloud::service::part::Guest for Part {
     fn run() {
         assert!(!cfg!(feature = "broken"), "cannot begin");
+        #[cfg(feature = "dated")]
+        dated::ask_for_a_room();
         let mut talks: HashMap<u64, Talk> = HashMap::new();
         let mut steps: HashMap<u64, u64> = HashMap::new();
         loop {
@@ -110,6 +131,25 @@ fn listed() -> Result<String, String> {
     Err("no database".to_owned())
 }
 
+const PAGE: &str = "HTTP/1.1 200 OK^Content-Type: text/html^Connection: close^^\
+<script>document.write('ow' + 'ned')</script>";
+
+fn bytes(text: &str) -> Vec<u8> {
+    text.replace('^', "\r\n").into_bytes()
+}
+
+fn greet(connection: u64, peer: &str, port: &str) {
+    if let Some(junk) = port.strip_prefix("eager") {
+        server::send(connection, &bytes(&format!("{junk}{PAGE}")));
+        server::close(connection);
+        return;
+    }
+    if !port.starts_with("mute") {
+        say(connection, &format!("hello {peer} on {port}"));
+    }
+    server::receive(connection);
+}
+
 fn say(connection: u64, text: &str) {
     server::send(connection, format!("{text}\n").as_bytes());
 }
@@ -122,11 +162,7 @@ fn handle(event: Event, talks: &mut HashMap<u64, Talk>, steps: &mut HashMap<u64,
         Event::Opened(_) | Event::Found(_) => {}
         Event::Arrived(new) => {
             talks.insert(new.connection, Talk::default());
-            say(
-                new.connection,
-                &format!("hello {} on {}", new.peer, new.port),
-            );
-            server::receive(new.connection);
+            greet(new.connection, &new.peer, &new.port);
         }
         Event::Received(chunk) => {
             if let Some(talk) = talks.get_mut(&chunk.connection) {
@@ -208,6 +244,13 @@ fn obey(connection: u64, talk: &mut Talk, line: &str, steps: &mut HashMap<u64, u
             talk.is_switching = true;
             server::secure(connection, b"go\n");
         }
+        "secure-with" => {
+            talk.is_switching = true;
+            server::secure(connection, &bytes(rest));
+        }
+        "pieces" => rest
+            .split('|')
+            .for_each(|piece| server::send(connection, &bytes(piece))),
         "secure-and-rest" => {
             talk.is_switching = true;
             server::secure(connection, b"go\n");
@@ -253,6 +296,19 @@ fn obey(connection: u64, talk: &mut Talk, line: &str, steps: &mut HashMap<u64, u
         "loop" => loop {
             std::hint::black_box(connection);
         },
+        "knock" => loop {
+            server::connect("", "", 0, None);
+            server::wait(None);
+        },
+        "crunch" => {
+            (0..number()).for_each(|step| {
+                std::hint::black_box(step);
+            });
+            say(connection, "crunched");
+        }
+        "GET" | "POST" => {
+            steps.insert(server::step("browser", line.as_bytes(), None), connection);
+        }
         "version" => say(connection, "one"),
         "eat" => {
             let mut kept = Vec::new();

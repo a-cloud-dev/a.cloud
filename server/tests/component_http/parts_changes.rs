@@ -1,7 +1,7 @@
 use std::time::Duration;
 
 use acloud_core::Cloud;
-use acloud_core::testing::rights::cut_channel;
+use acloud_core::testing::rights::{cut_channel, rewrite_stored_port};
 use serde_json::json;
 
 use crate::component_http::fixtures::Fixture;
@@ -123,6 +123,23 @@ async fn a_port_in_use_is_said_on_the_health_page_and_opens_later() {
 }
 
 #[tokio::test(flavor = "multi_thread")]
+async fn a_stored_part_with_a_port_that_apps_no_longer_get_stays_shut_and_says_why() {
+    let site = Site::open("none").await;
+    assert_eq!(site.health_until("ok").await["status"], "ok");
+    site.switch(false).await;
+    tokio::time::sleep(WITHDRAWN).await;
+    let cloud = site.world.app.resolve::<Cloud>().await;
+    rewrite_stored_port(&cloud.db, SCANNER, 80)
+        .await
+        .expect("a part from before");
+
+    site.switch(true).await;
+
+    let check = site.check_until("appPorts", "error").await;
+    assert_eq!(check["facts"][0]["value"], "App scanner (80)");
+}
+
+#[tokio::test(flavor = "multi_thread")]
 async fn without_a_certificate_an_encrypted_port_stays_shut_and_says_so() {
     let site = Site::hosted("always", false).await;
 
@@ -176,4 +193,15 @@ async fn a_stopping_server_lets_a_step_finish_and_closes_the_rest() {
     assert_eq!(client.hear().await.as_deref(), Some("step kept"));
     assert!(client.is_closed_within(WITHDRAWN).await);
     assert!(site.is_shut(FIRST).await);
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn a_certificate_that_is_also_for_the_cloud_is_said_on_the_health_page() {
+    let site = Site::open("always").await;
+    site.health_until("ok").await;
+
+    let check = site.health_check("appCertificate").await;
+
+    assert_eq!(check["status"], "warning", "{check}");
+    assert!(check["facts"].to_string().contains("localhost"), "{check}");
 }

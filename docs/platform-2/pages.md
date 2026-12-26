@@ -148,7 +148,7 @@ The kind `file` needs no declaration: the file must be given to the plugin, read
 | Two servers | Operations and members in PostgreSQL, `NOTIFY` wakes the streams | |
 | Storage | Counts into the 5 GiB of the plugin, is in the backup, goes with the resource and with uninstalling | |
 
-Limits: 100 operations and 64 KB per batch, presence 2 KB, a signal 4 KB, a snapshot 8 MB, 10 000 operations or 8 MB since the last snapshot (then `full`), 100 members, 1800 writes a minute per person.
+Limits: 100 operations and 64 KB per batch, presence 2 KB, a signal 4 KB, a snapshot 8 MB, 10 000 operations or 8 MB since the last snapshot (then `full`), 100 members in a room and 8 of them the same person, 32 rooms in one stream, 256 rooms for one person, 8,000 on one server (beyond that a join is answered with 429 or closed with `full`), 1800 writes a minute per person.
 
 The plugin itself reads with `acloud:platform/live`: `read(about)` gives the version, the snapshot and who wrote it, `seed(about, snapshot)` fills an empty room, `revert` puts back the earlier snapshot and `clear` empties it. They need the person's right in the room and take effect at once, not with a transaction.
 

@@ -8,8 +8,11 @@ use serde_json::{Value, json};
 use tokio::io::{AsyncReadExt, AsyncWriteExt};
 use tokio::net::{TcpListener, TcpStream};
 
+use crate::component_http::clock::{A_LONG_STALL, mute, stall};
 use crate::component_http::fixtures::Fixture;
-use crate::component_http::part_client::{FIRST, PATIENCE, SCANNER, SECOND, Site, WITHDRAWN};
+use crate::component_http::part_client::{
+    Client, FIRST, PATIENCE, SCANNER, SECOND, Site, WITHDRAWN,
+};
 use crate::component_http::store_world::{Shelf, release};
 use crate::component_http::world::World;
 
@@ -263,4 +266,39 @@ async fn only_a_permanent_part_connects() {
 
     let text = offer.to_string();
     assert!(text.contains("no permanent part"), "{text}");
+}
+
+async fn opened(site: &Site, far: &Far, node: &str) -> (Client, TcpStream) {
+    let mut client = site.connect(node).await;
+    let port = far.port();
+    client.say(&format!("connect delivery {HOST} {port}")).await;
+    let visitor = far.visitor().await;
+    assert_eq!(client.hear().await.as_deref(), Some("opened 127.0.0.1"));
+    (client, visitor)
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn a_node_that_hears_nothing_ends_what_is_open_in_time() {
+    let far = Far::open().await;
+    let port = far.port();
+    let site = Site::reaching(connects(port, "\"any\"")).await;
+    mute(&site.world.app).await;
+    let _second = site.second_node().await;
+    let (_client, visitor) = opened(&site, &far, SECOND).await;
+
+    withdraw(&site, "outbound-any", Some(&port.to_string())).await;
+
+    assert!(is_hung_up(visitor).await);
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn a_node_without_a_database_ends_what_is_open_in_time() {
+    let far = Far::open().await;
+    let site = Site::reaching(connects(far.port(), "\"any\"")).await;
+    let _second = site.second_node().await;
+    let (_client, visitor) = opened(&site, &far, SECOND).await;
+
+    stall(&site.world.app, A_LONG_STALL).await;
+
+    assert!(is_hung_up(visitor).await);
 }

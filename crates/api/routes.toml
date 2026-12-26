@@ -29,9 +29,9 @@
 "POST /ai/block/action" = { input = "AiBlockActionRequest", returns = "AiBlockActionResponse (execute an inline block action or export an AI visual block to Drive)", access = "session" }
 "GET /admin/ai" = { page = "admin/Ai", props = "settings: AiSettingsView", access = "admin" }
 "GET /admin/network" = { page = "admin/Network", props = "network: NetworkAdminView", access = "admin" }
-"PUT /admin/network/zones" = { input = "UpdateZonesRequest", returns = "NetworkAdminView (updated network zones, CIDRs and proxy header mapping)", access = "admin" }
-"PUT /admin/network/policies" = { input = "UpdatePoliciesRequest", returns = "NetworkAdminView (updated app and plugin zone exposure policies)", access = "admin" }
-"PUT /admin/network/refused" = { input = "UpdateRefusedNetworksRequest", returns = "NetworkAdminView (updated networks apps never connect to)", access = "admin" }
+"PUT /admin/network/zones" = { input = "UpdateZonesRequest", returns = "redirect back after saving the network zones, CIDRs and proxy header mapping; errors.zones when refused", access = "admin" }
+"PUT /admin/network/policies" = { input = "UpdatePoliciesRequest", returns = "redirect back after saving the zone exposure policies of apps and plugins; errors.policies when refused", access = "admin" }
+"PUT /admin/network/refused" = { input = "UpdateRefusedNetworksRequest", returns = "redirect back after saving the networks apps never connect to; errors.refused when refused", access = "admin" }
 "GET /admin/store" = { page = "admin/Store", props = "store: PluginStoreView, engine: ComponentEngineView (query select = plugin:digest,… adds the review)", access = "admin" }
 "GET /store" = { page = "store/Store", props = "view: StorePageView (query section, category, q; stored data only)", access = "admin" }
 "GET /store/apps/{id}" = { page = "store/App", props = "app: StoreAppView (query install adds the offer to confirm)", access = "admin" }

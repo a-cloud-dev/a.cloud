@@ -3,6 +3,7 @@ mod news;
 mod outgoing;
 mod outward;
 mod people;
+mod places;
 mod steps;
 mod work;
 
@@ -11,7 +12,10 @@ pub use people::Audience;
 use std::{
     collections::{BTreeMap, BTreeSet, HashMap, VecDeque},
     net::IpAddr,
-    sync::{Arc, Mutex, MutexGuard, PoisonError},
+    sync::{
+        Arc, Mutex, MutexGuard, PoisonError,
+        atomic::{AtomicU64, Ordering},
+    },
     time::Duration,
 };
 
@@ -43,6 +47,7 @@ struct Line {
     place: Option<Place>,
     person: Option<Person>,
     stranger: Option<Counted>,
+    is_introduced: bool,
     target: Option<Arc<Target>>,
     counted: Option<Counted>,
     of_share: Option<OwnedSemaphorePermit>,
@@ -78,6 +83,7 @@ struct State {
     refuses_steps: bool,
     is_closed: bool,
     troubles: BTreeMap<String, String>,
+    known: VecDeque<IpAddr>,
 }
 
 pub(super) struct Seat {
@@ -97,6 +103,7 @@ pub(crate) struct Room {
     shared: Arc<Shared>,
     share: Arc<Share>,
     host: Arc<dyn ServiceHost>,
+    owed: AtomicU64,
 }
 
 impl Room {
@@ -120,26 +127,21 @@ impl Room {
             share,
             host,
             limits,
+            owed: AtomicU64::new(0),
         })
+    }
+
+    pub(crate) fn charge(&self, price: u64) -> u64 {
+        let owed = self.owed.fetch_add(price, Ordering::Relaxed);
+        owed.saturating_add(price)
+    }
+
+    pub(crate) fn settle(&self) {
+        self.owed.store(0, Ordering::Relaxed);
     }
 
     fn state(&self) -> MutexGuard<'_, State> {
         self.state.lock().unwrap_or_else(PoisonError::into_inner)
-    }
-
-    pub(super) fn seat(&self, address: IpAddr) -> Option<Seat> {
-        let mut state = self.state();
-        if state.is_closed
-            || state.is_leaving
-            || state.events.len() >= self.limits.max_events_waiting / 2
-            || state.lines.len() >= self.limits.max_connections
-        {
-            return None;
-        }
-        let place = self.shared.place(address)?;
-        let most = self.limits.max_unidentified_per_address;
-        let stranger = self.shared.strangers.enter(address, most)?;
-        Some(state.take_seat(address, Some(place), Some(stranger)))
     }
 
     pub(super) fn arrived(&self, line: u64, port: &str, peer: IpAddr, is_secure: bool) {
@@ -215,6 +217,7 @@ impl Room {
     pub(crate) async fn wait(&self, longest: Option<Duration>) -> Vec<Event> {
         self.ready.send_replace(true);
         self.state().busy_since = None;
+        tokio::task::yield_now().await;
         let until =
             longest.and_then(|longest| Instant::now().checked_add(longest.max(SHORTEST_WAIT)));
         loop {
@@ -270,24 +273,6 @@ impl Room {
             .map_or(Duration::ZERO, |since| since.elapsed())
     }
 
-    pub(crate) fn identified(&self, line: u64) {
-        if let Some(found) = self.state().lines.get_mut(&line) {
-            found.stranger = None;
-        }
-    }
-
-    pub(super) async fn stays_unknown(&self, line: u64) {
-        tokio::time::sleep(self.limits.introduction).await;
-        let is_known = {
-            let state = self.state();
-            let found = state.lines.get(&line);
-            found.is_some_and(|line| line.stranger.is_none())
-        };
-        if is_known {
-            std::future::pending::<()>().await;
-        }
-    }
-
     pub(super) fn load(&self) -> ServiceLoad {
         let state = self.state();
         let free = self.in_bytes.available_permits();
@@ -300,43 +285,6 @@ impl Room {
 }
 
 impl State {
-    fn take_seat(
-        &mut self,
-        address: IpAddr,
-        place: Option<Place>,
-        stranger: Option<Counted>,
-    ) -> Seat {
-        self.last += 1;
-        let line = self.last;
-        let (sender, orders) = mpsc::channel(ORDERS_PER_LINE);
-        let cut = CancellationToken::new();
-        self.lines.insert(
-            line,
-            Line {
-                orders: sender,
-                cut: cut.clone(),
-                address: address.to_canonical(),
-                place,
-                person: None,
-                stranger,
-                target: None,
-                counted: None,
-                of_share: None,
-                is_worker: false,
-                is_secure: false,
-                is_signing_in: false,
-                has_arrived: false,
-                is_switching: false,
-                waiting_out: 0,
-                news: 0,
-                has_missed: false,
-                has_unread_sent: false,
-                names: BTreeSet::new(),
-            },
-        );
-        Seat { line, orders, cut }
-    }
-
     fn begin_switch(&mut self, line: u64) -> bool {
         let Some(found) = self.lines.get_mut(&line) else {
             return false;

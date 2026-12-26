@@ -47,6 +47,7 @@ impl From<CoreError> for Failure {
                 laravel::abort_with(INSUFFICIENT_STORAGE, "storage quota exceeded")
             }
             CoreError::Throttled => laravel::abort_with(429, "too many attempts, retry later"),
+            CoreError::RoomsFull => laravel::abort_with(429, "too many open rooms"),
             CoreError::Busy => laravel::abort_with(503, "the server is busy, retry shortly")
                 .with_header("retry-after", BUSY_SECONDS),
             CoreError::Locked => laravel::abort_with(LOCKED, "locked"),

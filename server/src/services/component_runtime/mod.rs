@@ -29,7 +29,7 @@ mod tools;
 mod wire;
 mod work;
 
-pub(crate) use held_rooms::{Decided, Place};
+pub(crate) use held_rooms::{Decided, Place, StreamPlace};
 
 pub(crate) use acloud_core::plugins::PROVIDER_OFF;
 pub(crate) use agenda::AgendaItem;
@@ -40,6 +40,7 @@ pub(crate) use generations::{Status, Switch, Target};
 pub(crate) use headers::{RefusedResponse, forwarded_headers, response_headers};
 pub(crate) use install::{AppInstall, Code};
 pub(crate) use installations::{Asked, Installation, Installations, Outcome, Verdict, within};
+pub(crate) use page::{Unheld, Visitor};
 pub(crate) use page_wire::PageVisit;
 pub(crate) use platform::{PendingMigration, SchemaFailure};
 pub(crate) use serve::{Answer, Content, ServedReply, ServedRequest};
@@ -112,11 +113,16 @@ impl ComponentRuntime {
         }
     }
 
-    pub(crate) async fn parts_check(&self) -> Option<Check> {
-        match &*self.0.lock().await {
-            State::Running(engine) => engine.parts.check(),
-            _ => None,
-        }
+    pub(crate) async fn parts_checks(&self, language: &str) -> Vec<Check> {
+        let (checks, refused) = match &*self.0.lock().await {
+            State::Running(engine) => (
+                [engine.parts.check(), engine.parts.certificate_check()],
+                engine.refused_ports(),
+            ),
+            _ => return Vec::new(),
+        };
+        let ports = parts::ports_check(refused, language).await;
+        checks.into_iter().flatten().chain(ports).collect()
     }
 
     pub(crate) async fn stop(&self) -> laravel::Result<()> {

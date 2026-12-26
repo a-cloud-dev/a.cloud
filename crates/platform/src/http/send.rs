@@ -74,7 +74,7 @@ impl Gateway {
             .require_host(exchange.invocation, &target.host)
             .await?;
         Ok(Route {
-            client: self.client.clone(),
+            client: self.servers.public((&self.outbound, proof), seen)?,
             is_inside: false,
             entered: None,
         })

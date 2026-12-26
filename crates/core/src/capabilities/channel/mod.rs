@@ -11,7 +11,9 @@ use tokio::sync::{OnceCell, broadcast};
 pub use documents::{Appended, Backlog, LiveDocument, LiveOp};
 pub use members::{LiveMember, Membership};
 
+use crate::access::Access;
 use crate::events::EventBus;
+use crate::iam::Iam;
 
 pub const LIVE_ROOMS: &str = "acloud_plugin_rooms";
 const RIGHTS_CHANNELS: [&str; 2] = ["acloud_plugin_room_rights", "acloud_plugin_rights"];
@@ -23,7 +25,10 @@ pub const MAX_SIGNAL_BYTES: usize = 4096;
 pub const MAX_SNAPSHOT_BYTES: usize = 8 * 1024 * 1024;
 pub const MAX_LOG_OPS: i64 = 10_000;
 pub const MAX_LOG_BYTES: i64 = 8 * 1024 * 1024;
-pub const MAX_MEMBERS: i64 = 100;
+const MAX_MEMBERS: i64 = 100;
+const MAX_OF_PERSON_IN_ROOM: i64 = 8;
+const MAX_OF_STREAM: i64 = 32;
+const MAX_OF_PERSON: i64 = 256;
 const WAITING: usize = 1024;
 
 #[derive(Debug, Clone, PartialEq, Eq, Hash, Serialize, Deserialize)]
@@ -45,6 +50,9 @@ pub enum RoomEvent {
         version: i64,
     },
     Presence,
+    Left {
+        member: String,
+    },
     Signal {
         from: String,
         data: String,
@@ -106,7 +114,11 @@ impl LiveRooms {
         Ok(feed.subscribe())
     }
 
-    pub async fn follow_rights(&self) -> crate::Result<broadcast::Receiver<()>> {
+    pub async fn follow_rights(
+        &self,
+        iam: &Iam,
+        access: &Access,
+    ) -> crate::Result<broadcast::Receiver<()>> {
         let changes = self
             .rights
             .get_or_try_init(|| async {
@@ -114,8 +126,11 @@ impl LiveRooms {
                 for channel in RIGHTS_CHANNELS {
                     let mut received = self.events.subscribe(channel).await?;
                     let sender = changes.clone();
+                    let (iam, access) = (iam.clone(), access.clone());
                     tokio::spawn(async move {
                         while received.recv().await.is_some() {
+                            iam.invalidate();
+                            access.invalidate();
                             let _ = sender.send(());
                         }
                     });

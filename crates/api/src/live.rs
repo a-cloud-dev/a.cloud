@@ -42,6 +42,7 @@ pub enum LiveClosed {
     Revoked,
     Updated,
     Reverted,
+    Full,
 }
 
 #[derive(Debug, Clone, Serialize, TS)]

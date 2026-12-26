@@ -1125,7 +1125,7 @@ area = "admin"
 title = "A system health page that probes the database, file storage, thumbnail and text programs, the storage of apps, search queue and outgoing messages with plain explanations and a fix for each problem"
 status = "done"
 endpoints = ["GET /admin/health"]
-tests = ["server/tests/admin_health.rs::only_administrators_see_the_health_page", "server/tests/admin_health.rs::the_checks_name_each_part_and_the_database_passes", "server/src/support/health.rs::a_missing_binary_is_an_error_naming_the_path", "crates/core/tests/platform_sql/server_login.rs::one_plain_login_starts_and_an_administrator_login_later_lets_plugins_store", "server/resources/js/features/admin/health/HealthView.test.tsx::shows each check with its explanation and a fix for what needs attention"]
+tests = ["server/tests/admin_health.rs::only_administrators_see_the_health_page", "server/tests/admin_health.rs::the_checks_name_each_part_and_the_database_passes", "server/tests/component_http/parts_changes.rs::a_certificate_that_is_also_for_the_cloud_is_said_on_the_health_page", "server/src/support/health.rs::a_missing_binary_is_an_error_naming_the_path", "crates/core/tests/platform_sql/server_login.rs::one_plain_login_starts_and_an_administrator_login_later_lets_plugins_store", "server/resources/js/features/admin/health/HealthView.test.tsx::shows each check with its explanation and a fix for what needs attention"]
 [feature.ui]
 route = "/admin/health"
 control = "Health checks list"
@@ -1235,7 +1235,7 @@ area = "admin"
 title = "Zero-trust network zones (clearweb vs. VPN), per-app exposure policies, zone-filtered global search, ZoneGate UI lock cards, and scalable multi-container roles, S3 blobs and EventBus"
 status = "done"
 endpoints = ["GET /admin/network", "PUT /admin/network/zones", "PUT /admin/network/policies", "PUT /admin/network/refused"]
-tests = ["server/tests/network_zones.rs::admin_network_page_enforces_rbac_and_exposes_topology", "server/resources/js/features/admin/network/NetworkView.dom.test.tsx::zones are sent as numbers and lists, and the page then shows what the server stored", "server/resources/js/features/admin/network/NetworkView.dom.test.tsx::only apps that differ from open to everyone are sent as policies", "server/tests/network_zones.rs::clearweb_gets_403_zone_restricted_on_drive_download_thumbnail_and_zero_search_hits", "server/tests/network_zones.rs::an_administrator_names_networks_apps_never_connect_to", "server/tests/network_zones.rs::event_bus_pg_listen_notify_delivers_live_events", "server/resources/js/ui/ZoneGate.test.tsx::renders compact lock card when resource access is zone restricted"]
+tests = ["crates/core/tests/live_rooms.rs::who_hears_of_changed_rights_no_longer_goes_by_the_old_zones", "crates/core/tests/it/zones.rs::zones_loaded_before_a_change_are_not_kept_after_it", "server/tests/network_zones.rs::admin_network_page_enforces_rbac_and_exposes_topology", "server/tests/network_zones.rs::clearweb_gets_403_zone_restricted_on_drive_download_thumbnail_and_zero_search_hits", "server/tests/network_zones.rs::an_administrator_names_networks_apps_never_connect_to", "server/tests/network_zones.rs::event_bus_pg_listen_notify_delivers_live_events", "server/resources/js/ui/ZoneGate.test.tsx::renders compact lock card when resource access is zone restricted", "server/resources/js/features/admin/network/NetworkView.dom.test.tsx::zones are sent as numbers and lists, and the page then shows what the server stored", "server/resources/js/features/admin/network/NetworkView.dom.test.tsx::only apps that differ from open to everyone are sent as policies", "server/resources/js/features/admin/network/NetworkView.dom.test.tsx::refused networks are sent as a list, and the page then shows what the server stored", "server/resources/js/features/admin/network/NetworkView.dom.test.tsx::what was typed never enters the history of the browser"]
 [feature.ui]
 route = "/admin/network"
 control = "Network & zones page: node topology chips, zone CIDR/header editor, and per-app exposure policy rules"
@@ -2273,8 +2273,19 @@ tests = [
   "server/tests/component_http/live.rs::two_instances_share_a_room_and_lost_access_closes_it",
   "server/tests/component_http/live.rs::a_disabled_person_stops_receiving_at_once",
   "server/tests/component_http/live.rs::losing_access_to_the_app_closes_its_rooms",
-  "server/tests/component_http/live.rs::a_rule_against_reading_closes_the_room_of_an_open_file",
+  "server/tests/component_http/live_rules.rs::a_rule_against_reading_closes_the_room_of_an_open_file",
   "server/tests/component_http/live.rs::a_share_turned_to_viewing_makes_the_room_read_only_and_back",
+  "server/tests/component_http/live_sessions.rs::a_stream_ends_with_its_session",
+  "server/tests/component_http/live_seats.rs::who_leaves_a_room_hears_nothing_more_and_makes_room",
+  "server/tests/component_http/live_seats.rs::a_seat_that_expired_unheard_is_given_up_and_the_page_is_asked",
+  "crates/core/tests/live_rooms.rs::one_person_cannot_fill_a_room_and_a_seat_left_is_free_again",
+  "server/tests/component_http/live_sessions.rs::a_server_that_hears_nothing_ends_a_stream_outside_the_network",
+  "server/tests/component_http/live_sessions.rs::a_page_that_reads_nothing_leaves_a_room_that_was_withdrawn",
+  "crates/core/tests/live_rooms.rs::a_person_gets_no_more_seats_than_allowed_over_two_servers_at_once",
+  "server/resources/js/http/liveRooms.test.ts::a room without a free seat is tried once more when lost seats are free again, then the app is told",
+  "server/resources/js/http/comingBack.dom.test.tsx::a page that is asked to come later does so at the address it was given and loads nothing",
+  "server/resources/js/http/comingBack.dom.test.tsx::one window too many waits a minute and loads nothing",
+  "server/resources/js/http/changes.dom.test.tsx::a hundred pages whose streams end at once come back spread over seconds",
   "crates/core/tests/live_rooms.rs::who_typed_on_the_empty_state_is_behind_a_seed",
   "crates/core/tests/live_rooms.rs::a_return_after_clearing_gets_the_whole_state",
   "crates/core/tests/live_rooms.rs::typing_costs_the_same_in_a_full_store",
@@ -2627,8 +2638,8 @@ tests = [
   "server/resources/e2e-plugins/leaving.spec.ts::storing now says when there is no connection",
   "server/resources/js/http/changes.dom.test.tsx::the stream stays open for somebody who leaves the page and still sends",
   "server/resources/js/http/changes.dom.test.tsx::a hidden tab keeps the stream while it is in a room, and closes it when it is in none",
-  "server/resources/js/http/changes.dom.test.tsx::a page that is asked says it is still there, without telling the app",
-  "server/resources/js/http/changes.dom.test.tsx::a page whose seat is gone when it is asked takes a new one",
+  "server/resources/js/http/liveRooms.test.ts::a page that is asked says it is still there, without telling the app",
+  "server/resources/js/http/liveRooms.test.ts::a page whose seat is gone when it is asked takes a new one",
   "server/tests/component_http/live_leaving.rs::a_window_that_no_longer_answers_loses_its_seat_and_one_that_does_keeps_it",
   "server/resources/js/ui/RichText/collab/behind.dom.test.tsx::an app that missed the last words hears them once after joining",
   "server/resources/js/ui/RichText/collab/behind.dom.test.tsx::an app with the text of the room hears nothing on joining",

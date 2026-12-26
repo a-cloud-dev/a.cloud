@@ -81,11 +81,16 @@ impl Iam {
         if let Some(rules) = self.rules.current() {
             return Ok(rules);
         }
+        let asked = self.rules.moment();
         self.counters.lookup();
         let (revision, rules) = store::read_rules(db).await?;
         let rules = Arc::new(rules);
-        self.rules.keep(Some(revision), &rules);
+        self.rules.keep(asked.at(revision), &rules);
         Ok(rules)
+    }
+
+    pub(crate) fn invalidate(&self) {
+        self.rules.forget();
     }
 
     pub async fn decide(&self, user: i64, action: &str, resource: Resource) -> Result<Decision> {

@@ -60,7 +60,8 @@ async fn a_change_is_on_the_page_at_once_and_a_burst_loads_it_a_few_times() {
         }
         began.elapsed()
     };
-    let (took, loaded) = tokio::join!(touching, loads(&mut page));
+    let (took, during) = tokio::join!(touching, loads(&mut page));
+    let loaded = during + loads(&mut page).await;
     touch_path(&editing, "touch-all").await;
     assert!(page.loads_again(SOON).await);
     assert_eq!(loads(&mut page).await, 0, "many things said at once");

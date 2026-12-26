@@ -189,8 +189,8 @@ impl Engine {
             return Err(NO_CERTIFICATE.to_owned());
         }
         for port in &next.part.ports {
-            if u16::try_from(port.port).is_ok_and(|port| port == self.parts.own_port) {
-                return Err(format!("port {} is already used by a.cloud", port.port));
+            if self.parts.is_kept(port.port) {
+                return Err(format!("port {} is not free for apps", port.port));
             }
         }
         let host = &self.parts.settings.host;
@@ -242,6 +242,9 @@ impl Engine {
             .current_lease()
             .await
             .map_err(|error| error.to_string())?;
+        if lease.serving.left_out.contains(&next.plugin) {
+            return Err("this app needs an update".to_owned());
+        }
         let active = lease.serving.digests.get(&next.plugin);
         if active.is_some_and(|active| active == &next.part.digest) {
             Ok(lease)

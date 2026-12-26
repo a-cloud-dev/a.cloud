@@ -45,7 +45,7 @@ impl Plugins {
     }
 
     pub async fn fresh_served_table(&self, scope: &str) -> crate::Result<Arc<ServedTable>> {
-        let proven = self.served.proven();
+        let asked = self.served.moment();
         let table = Arc::new(ServedTable {
             paths: sqlx::query_as(PATHS)
                 .bind(scope)
@@ -60,7 +60,7 @@ impl Plugins {
             scope: scope.to_owned(),
             table: table.clone(),
         };
-        self.served.keep(proven, &Arc::new(loaded));
+        self.served.keep(asked, &Arc::new(loaded));
         Ok(table)
     }
 }

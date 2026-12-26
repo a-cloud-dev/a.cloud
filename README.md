@@ -53,9 +53,9 @@ The server listens on `0.0.0.0:8080` inside the container and is published on `1
 
 To check the installation from the outside: `cargo xtask smoke http://localhost:8080` (needs a Rust toolchain) signs in, uploads, downloads, shares and connects a client the way the Nextcloud app does.
 
-The server uses the login in `DATABASE_URL` to install, migrate, back up and restore. For everything else it creates a second login that may only read and change rows of its own tables and cannot reach the tables of plugins. Its password comes from `APP_KEY`, so there is nothing to set. This needs a database superuser, as in `compose.yml`. With a plain login the server starts, says once that the second login is missing, and plugins cannot store data.
+Settings the server reads: `DATABASE_URL`, `DATA_DIR`, `APP_URL`, `APP_KEY`, `TRUSTED_PROXIES`, `PRODUCT_NAME`, `SOURCE_URL`, `DB_MAX_CONNECTIONS`. If you run a changed version, set `SOURCE_URL` to the address of your source code: the page "About a.cloud" links to it, as section 13 of the AGPL asks. Sessions and the cache live in PostgreSQL, so several replicas can share one database. Replicas also need the same `DATA_DIR` and the same `APP_KEY`.
 
-Settings the server reads: `DATABASE_URL`, `DATA_DIR`, `APP_URL`, `APP_KEY`, `TRUSTED_PROXIES`, `PRODUCT_NAME`, `SOURCE_URL`, `DB_MAX_CONNECTIONS`. If you run a changed version, set `SOURCE_URL` to the address of your source code: the page "About a.cloud" links to it, as section 13 of the AGPL asks. Sessions and the cache live in PostgreSQL, so several replicas can share one database. Replicas also need the same `DATA_DIR` and the same `APP_KEY`:
+The server uses the login in `DATABASE_URL` to install, migrate, back up and restore. For everything else it creates a second login that may only read and change rows of its own tables and cannot reach the tables of plugins. Its password comes from `APP_KEY`, so there is nothing to set. This needs a database superuser, as in `compose.yml`. With a plain login the server starts, says once that the second login is missing, and plugins cannot store data.
 
 ```sh
 docker compose -f deploy/compose.yml -f deploy/compose.traefik.yml up -d --scale acloud=3

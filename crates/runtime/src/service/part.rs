@@ -4,7 +4,7 @@ use tokio::{
     sync::{Mutex, watch},
     task::JoinHandle,
 };
-use tokio_util::sync::CancellationToken;
+use tokio_util::{sync::CancellationToken, task::TaskTracker};
 
 use super::{
     ServiceHost,
@@ -50,6 +50,7 @@ impl Part {
             state,
             room,
             stop: stop.clone(),
+            running: TaskTracker::new(),
         };
         Arc::new(Self {
             state: seen,

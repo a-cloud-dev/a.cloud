@@ -61,7 +61,7 @@ async fn configure_vpn_files_policy(app: &Application, admin: &Account) {
             ]
         }))
         .await
-        .assert_ok();
+        .assert_redirect();
 
     app.put("/admin/network/policies")
         .acting_as(admin)
@@ -79,7 +79,7 @@ async fn configure_vpn_files_policy(app: &Application, admin: &Account) {
             ]
         }))
         .await
-        .assert_ok();
+        .assert_redirect();
 }
 
 async fn assert_zone_blocked(app: &Application, alice: &Account, path: String) {
@@ -126,14 +126,21 @@ async fn an_administrator_names_networks_apps_never_connect_to(app: Application)
     let send = async |account: &Account, refused: serde_json::Value| {
         app.put("/admin/network/refused")
             .json(json!({ "refused": refused }))
+            .header("accept", support::VISIT)
+            .from("/admin/network")
             .acting_as(account)
             .await
     };
 
     send(&member, json!([])).await.assert_forbidden();
-    send(&admin, json!(["my network"])).await.assert_status(422);
+    let refused = send(&admin, json!(["my network"])).await;
+    refused
+        .assert_redirect_back_with_errors(&["refused"])
+        .assert_session_missing_input("refused");
+    let errors = app.get("/admin/network").acting_as(&admin).await.text();
+    assert!(!errors.contains("my network"), "{errors}");
     let saved = send(&admin, json!(["203.0.113.7/24", "2001:db8::1"])).await;
-    saved.assert_ok();
+    saved.assert_redirect_back_without_errors();
 
     let response = app.get("/admin/network").acting_as(&admin).await;
     let page = response.assert_inertia();

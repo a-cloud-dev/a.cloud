@@ -13,6 +13,7 @@ const PLATFORM: &str = "platform";
 const MAX_ENTRIES: usize = 64;
 const MAX_HOSTS: usize = 32;
 const MAX_PORTS: usize = 16;
+pub const KEPT_PORTS: [u16; 4] = [22, 80, 443, 5432];
 const MAX_TEXT: usize = 500;
 
 pub(super) fn require_sound(manifest: &PluginManifest) -> Result<()> {
@@ -75,7 +76,7 @@ pub(super) fn require_sound(manifest: &PluginManifest) -> Result<()> {
 fn require_reach(manifest: &PluginManifest) -> Result<()> {
     require(
         are_ports(&manifest.ports),
-        "ports need a unique name of a-z 0-9 _ -, a unique port from 1 to 65535 and an encryption",
+        "ports need a unique name of a-z 0-9 _ -, a unique port from 1 to 65535 and an encryption; 22, 80, 443 and 5432 belong to the server",
     )?;
     require(
         manifest.workers.len() <= MAX_PORTS
@@ -172,9 +173,9 @@ fn are_ports(found: &[PortSection]) -> bool {
     found.len() <= MAX_PORTS
         && are_distinct(found.iter().map(|one| &one.name))
         && are_distinct(found.iter().map(|one| one.port))
-        && found
-            .iter()
-            .all(|one| is_word(&one.name, 40, b"_-") && one.port > 0)
+        && found.iter().all(|one| {
+            is_word(&one.name, 40, b"_-") && one.port > 0 && !KEPT_PORTS.contains(&one.port)
+        })
 }
 
 fn is_reach(hosts: &Hosts) -> bool {

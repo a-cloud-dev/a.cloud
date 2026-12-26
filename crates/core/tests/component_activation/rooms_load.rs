@@ -1,13 +1,16 @@
 use std::cell::Cell;
-use std::sync::Once;
-use std::time::Instant;
+use std::sync::{Arc, Once};
+use std::time::{Duration, Instant};
 
-use acloud_core::capabilities::{Capabilities, HeldRoom};
+use acloud_core::access::Origin;
+use acloud_core::capabilities::{Capabilities, HeldRoom, HeldStream};
 use acloud_core::files::Permissions;
+use acloud_core::identity::{NewLoginSession, SessionKey};
 use acloud_core::shares::{NewGrantee, PasswordChange, ShareTerms};
 use acloud_core::testing::plugin_fill::{analyze, fill_people};
 use serde_json::json;
 use sqlx::PgPool;
+use tokio::sync::Semaphore;
 use tracing::{Event, Metadata, Subscriber, span};
 
 use crate::rights::{Stage, staged};
@@ -16,6 +19,7 @@ use crate::support::{SCOPE, TestResult};
 const PLUGIN: &str = "middle";
 const DIGEST: &str = "0000000000000000000000000000000000000000000000000000000000000000";
 const ROUNDS: usize = 20;
+const QUESTIONS_AT_ONCE: usize = 2;
 
 thread_local! {
     static STATEMENTS: Cell<u64> = const { Cell::new(0) };
@@ -144,7 +148,7 @@ async fn files(stage: &Stage, group: i64, count: i32) -> TestResult<i64> {
     first.first().copied().ok_or_else(|| "no file".into())
 }
 
-async fn held(db: PgPool, count: i32) -> TestResult<(Capabilities, Vec<HeldRoom>)> {
+async fn held(db: PgPool, count: i32) -> TestResult<(Capabilities, Vec<HeldStream>)> {
     let stage = staged(db.clone()).await?;
     page_with_live_kinds(&db).await?;
     let group = stage.world.cloud.groups.create("everyone").await?.id;
@@ -162,26 +166,48 @@ async fn held(db: PgPool, count: i32) -> TestResult<(Capabilities, Vec<HeldRoom>
                 (first + i64::try_from(place).unwrap_or(0)).to_string(),
             ),
         };
-        HeldRoom {
+        let room = HeldRoom {
+            kind: kind.to_owned(),
+            id,
+        };
+        (user, room)
+    });
+    let sessions = stage.world.cloud.identity.sessions.clone();
+    let mut streams = Vec::new();
+    for (user, room) in rooms {
+        let new = NewLoginSession {
+            user_id: user,
+            method: "password".to_owned(),
+            ip: String::new(),
+            user_agent: String::new(),
+            sso: None,
+        };
+        streams.push(HeldStream {
             scope: SCOPE.to_owned(),
-            zone: "vpn".to_owned(),
             tenant: "main".to_owned(),
             plugin: PLUGIN.to_owned(),
             user,
-            kind: kind.to_owned(),
-            id,
-        }
-    });
-    Ok((Capabilities::new(db), rooms.collect()))
+            session: SessionKey::of(&sessions.create(new).await?),
+            origin: Origin {
+                fixed_zone: Some("vpn".to_owned()),
+                ..Origin::default()
+            },
+            rooms: vec![room],
+        });
+    }
+    Ok((Capabilities::new(db), streams))
 }
 
-async fn statements(capabilities: &Capabilities, rooms: &[HeldRoom]) -> TestResult<u64> {
+async fn statements(capabilities: &Capabilities, streams: &[HeldStream]) -> TestResult<u64> {
     COUNTING.call_once(|| {
         let _already = tracing::subscriber::set_global_default(CountStatements);
     });
     let before = STATEMENTS.get();
-    let standing = capabilities.rooms_standing(rooms).await?;
-    let is_open = |found: &Option<_>| found.is_some();
+    let standing = capabilities.streams_standing(streams).await?;
+    let is_open = |found: &Option<Vec<Option<_>>>| {
+        let rooms = found.as_deref().unwrap_or_default();
+        !rooms.is_empty() && rooms.iter().all(Option::is_some)
+    };
     assert!(standing.iter().all(is_open), "a room is closed");
     Ok(STATEMENTS.get() - before)
 }
@@ -208,7 +234,7 @@ async fn measure_many_rooms(db: PgPool) -> TestResult {
         let mut took = Vec::with_capacity(ROUNDS);
         for _ in 0..ROUNDS {
             let started = Instant::now();
-            capabilities.rooms_standing(asked).await?;
+            capabilities.streams_standing(asked).await?;
             took.push(started.elapsed());
         }
         took.sort();
@@ -218,5 +244,69 @@ async fn measure_many_rooms(db: PgPool) -> TestResult {
             took[ROUNDS - 1]
         );
     }
+    Ok(())
+}
+
+async fn a_round(
+    capabilities: &Capabilities,
+    parts: &[Vec<HeldStream>],
+) -> TestResult<(Duration, Duration)> {
+    let turns = Arc::new(Semaphore::new(QUESTIONS_AT_ONCE));
+    let begun = Instant::now();
+    let asked = parts.iter().map(|part| {
+        let (capabilities, turns) = (capabilities.clone(), Arc::clone(&turns));
+        let part = part.clone();
+        tokio::spawn(async move {
+            let _turn = turns.acquire().await;
+            let since = Instant::now();
+            let found = capabilities.streams_standing(&part).await;
+            found.map(|_| (since.elapsed(), begun.elapsed()))
+        })
+    });
+    let (mut longest, mut last) = (Duration::ZERO, Duration::ZERO);
+    for one in asked.collect::<Vec<_>>() {
+        let (alone, with_waiting) = one.await??;
+        longest = longest.max(alone);
+        last = last.max(with_waiting);
+    }
+    Ok((longest, last))
+}
+
+const ROOMS_OF_A_PAGE: usize = 8;
+const PAGES_OF_A_PART: usize = 100;
+
+fn as_a_server_asks(singles: &[HeldStream]) -> Vec<Vec<HeldStream>> {
+    let pages: Vec<HeldStream> = singles
+        .chunks(ROOMS_OF_A_PAGE)
+        .map(|chunk| HeldStream {
+            rooms: chunk.iter().flat_map(|one| one.rooms.clone()).collect(),
+            ..chunk[0].clone()
+        })
+        .collect();
+    let parts = pages.chunks(PAGES_OF_A_PART);
+    parts.map(<[HeldStream]>::to_vec).collect()
+}
+
+#[sqlx::test]
+#[ignore = "a measurement"]
+async fn measure_a_full_server_in_parts(db: PgPool) -> TestResult {
+    let (capabilities, singles) = held(db, 8_000).await?;
+    let parts = as_a_server_asks(&singles);
+    for part in &parts {
+        statements(&capabilities, part).await?;
+    }
+    let mut rounds = Vec::with_capacity(ROUNDS);
+    for _ in 0..ROUNDS {
+        rounds.push(a_round(&capabilities, &parts).await?);
+    }
+    rounds.sort_by_key(|(_, last)| *last);
+    let slowest_question = rounds.iter().map(|(longest, _)| *longest).max();
+    println!(
+        "8000 rooms of 1000 pages in {} parts: round median {:?}, slowest {:?}, longest question {:?}",
+        parts.len(),
+        rounds[ROUNDS / 2].1,
+        rounds[ROUNDS - 1].1,
+        slowest_question.unwrap_or_default(),
+    );
     Ok(())
 }

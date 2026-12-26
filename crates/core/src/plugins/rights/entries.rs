@@ -4,6 +4,7 @@ use sqlx::PgConnection;
 
 use super::decide::{Actor, Answer, Question, Verdict, Who};
 use super::snapshot::{Accounts, Snapshot};
+use crate::access::ZoneSnapshot;
 use crate::error::Result;
 
 pub(crate) struct Entries {
@@ -23,6 +24,10 @@ impl Entries {
             active: active.into_iter().collect(),
             snapshot: Snapshot::read(state, Accounts::Of(people)).await?,
         })
+    }
+
+    pub(crate) fn zones(&self) -> &ZoneSnapshot {
+        &self.snapshot.zones
     }
 
     pub(crate) fn enter(

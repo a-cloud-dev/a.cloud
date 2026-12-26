@@ -22,7 +22,7 @@ use super::audit::record;
 use super::{Capabilities, CapabilityError, CapabilityResult, Invocation};
 
 pub use guards::{RoomGuard, RoomRight};
-pub use held_rooms::{HeldRoom, RoomStanding};
+pub use held_rooms::{HeldRoom, HeldStream, RoomStanding, StreamStanding};
 pub use listing::{Accessible, AccessiblePage, MAX_PAGE};
 pub use others::Watcher;
 pub use people::{MAX_PEOPLE, PeopleAsked, PeoplePage, PersonActions};

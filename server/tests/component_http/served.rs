@@ -17,6 +17,7 @@ mod busy;
 mod leaving;
 mod own_password;
 mod second;
+mod unheard;
 
 const PLUGIN: &str = "served";
 const SYNC: &str = "/remote.php/dav/served";

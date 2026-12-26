@@ -1,5 +1,9 @@
 mod admission;
+mod answers;
 mod attacks;
+mod browsers;
+mod chromium;
+mod client;
 mod encryption;
 mod failures;
 mod guest;
@@ -8,6 +12,8 @@ mod limits;
 mod news;
 mod outward;
 mod people;
+mod places;
+mod steady;
 mod update;
 mod work;
 

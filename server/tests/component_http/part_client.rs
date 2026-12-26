@@ -19,7 +19,7 @@ pub const WITHDRAWN: Duration = Duration::from_secs(4);
 pub const FIRST: &str = "127.0.0.1";
 pub const SECOND: &str = "::1";
 const LOOK: Duration = Duration::from_millis(50);
-const SCHEMA: &[u8] = include_bytes!("../fixtures/components/sql/0001_notes.sql");
+pub const SCHEMA: &[u8] = include_bytes!("../fixtures/components/sql/0001_notes.sql");
 
 trait Wire: AsyncRead + AsyncWrite + Send + Unpin {}
 impl<T: AsyncRead + AsyncWrite + Send + Unpin> Wire for T {}
@@ -199,6 +199,10 @@ impl Site {
     }
 
     pub async fn health(&self) -> Value {
+        self.health_check("connections").await
+    }
+
+    pub async fn health_check(&self, id: &str) -> Value {
         let checks = self
             .world
             .page("/admin/health", "admin/Health", "checks")
@@ -207,15 +211,19 @@ impl Site {
             .as_array()
             .expect("checks")
             .iter()
-            .find(|check| check["id"] == "connections")
+            .find(|check| check["id"] == id)
             .cloned()
             .unwrap_or_default()
     }
 
     pub async fn health_until(&self, status: &str) -> Value {
+        self.check_until("connections", status).await
+    }
+
+    pub async fn check_until(&self, id: &str, status: &str) -> Value {
         let found = async {
             loop {
-                let check = self.health().await;
+                let check = self.health_check(id).await;
                 if check["status"] == status {
                     return check;
                 }

@@ -9,6 +9,7 @@ use acloud_platform::{Outward, Surroundings};
 use crate::harness::Env;
 use crate::servers::{approve, entry, get};
 use crate::web::{LOCAL, OWN, Web};
+use crate::withdrawal::{is_closed_in_time, leased};
 
 const DECLARED: &str = "api.example.test";
 const CLOUD: &str = "cloud.test";
@@ -95,4 +96,44 @@ async fn nothing_goes_out_while_the_own_networks_are_unknown() {
 
     assert_eq!(lines(&web, &env).await, ["err:unavailable:"; 2]);
     assert!(web.seen().is_empty());
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn an_open_connection_to_a_network_refused_since_carries_no_further_request() {
+    let (web, env) = beside(Surroundings::new(far_away, None), false).await;
+    for host in [DECLARED, OWN] {
+        let url = web.url(host, "/again");
+        assert_eq!(get(&env, &url, &[]).await, "ok:200|hello");
+    }
+
+    let networks = [format!("{LOCAL}/32")];
+    env.cloud.access.save_refused(&networks).await.unwrap();
+
+    for host in [DECLARED, OWN] {
+        let url = web.url(host, "/again");
+        assert_eq!(get(&env, &url, &[]).await, "err:denied:");
+    }
+    assert_eq!(web.seen().len(), 2, "a refused network heard a request");
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn a_kept_connection_to_a_public_host_ends_with_the_rights_it_was_opened_under() {
+    let (web, env) = beside(Surroundings::new(far_away, None), false).await;
+    let _rights = leased(&env).await;
+    let url = web.url(DECLARED, "/again");
+    for _ in 0..2 {
+        assert_eq!(get(&env, &url, &[]).await, "ok:200|hello");
+    }
+    tokio::time::sleep(std::time::Duration::from_millis(300)).await;
+    assert_eq!(web.dropped(), 0, "the connection was not kept");
+
+    let networks = [format!("{LOCAL}/32")];
+    env.cloud.access.save_refused(&networks).await.unwrap();
+
+    assert!(
+        is_closed_in_time(&web).await,
+        "the connection is still open"
+    );
+    assert_eq!(get(&env, &url, &[]).await, "err:denied:");
+    assert_eq!(web.seen().len(), 2);
 }

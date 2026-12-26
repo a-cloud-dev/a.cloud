@@ -10,7 +10,7 @@ use super::proxy::Statement;
 
 const ALLOWS: &str = include_str!("../../../../crates/core/sql/plugins/platform_grant.sql");
 const SERVES: &str = include_str!("../../../../crates/core/sql/plugins/platform_member.sql");
-const PLUGIN_ROLE: &str = "acl_";
+const PLUGIN_ROLE: &str = "acl_l_";
 const NOT_COUNTED: &str = "connect";
 
 pub struct Counts {

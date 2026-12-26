@@ -13,7 +13,7 @@ fn uploader(env: &Env) -> Uploader<'static> {
     }
 }
 
-async fn surface_upload(env: &Env, text: &str) -> CapabilityResult<String> {
+pub async fn surface_upload(env: &Env, text: &str) -> CapabilityResult<String> {
     let mut upload = env
         .capabilities
         .start_upload("page.pdf", "application/pdf")?;
@@ -25,7 +25,7 @@ async fn surface_upload(env: &Env, text: &str) -> CapabilityResult<String> {
     Ok(stored.id)
 }
 
-async fn request(env: &Env, id: &str, steps: &[&[&str]]) -> Vec<String> {
+pub async fn request(env: &Env, id: &str, steps: &[&[&str]]) -> Vec<String> {
     let remember: &[&str] = &["remember", id];
     let steps: Vec<&[&str]> = std::iter::once(remember)
         .chain(steps.iter().copied())

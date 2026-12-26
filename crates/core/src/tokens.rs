@@ -1,5 +1,4 @@
-use std::collections::HashMap;
-use std::sync::{Arc, Mutex, PoisonError};
+use std::sync::Arc;
 use std::time::Duration;
 
 use sqlx::PgPool;
@@ -12,8 +11,10 @@ use crate::users::{User, Users};
 use crate::{Error, Result};
 
 mod app_only;
+mod flights;
 mod kept;
 
+use flights::Flights;
 use kept::{By, Key, SignIn, SignIns};
 
 const ISSUE: &str = include_str!("../sql/tokens/issue_for_app.sql");
@@ -44,8 +45,6 @@ pub struct LoginFlow {
     pub login_token: String,
 }
 
-type Flights = HashMap<Key, Arc<tokio::sync::Mutex<()>>>;
-
 #[derive(Clone)]
 pub struct Tokens {
     db: PgPool,
@@ -54,7 +53,7 @@ pub struct Tokens {
     attempts: Attempts,
     spray: Attempts,
     flows: Attempts,
-    inflight: Arc<Mutex<Flights>>,
+    inflight: Flights,
 }
 
 impl Tokens {
@@ -66,24 +65,22 @@ impl Tokens {
             db,
             users,
             kept: Arc::default(),
-            inflight: Arc::default(),
+            inflight: Flights::default(),
         }
     }
 
     pub async fn authenticate(&self, login: &str, secret: &str, client: &str) -> Result<Arc<User>> {
-        let key = digest(&format!("{}\0{secret}", login.to_lowercase()));
+        let key = self.kept.key(login, secret);
         if let Some(user) = self.signed_in_before(&key, login).await? {
             return Ok(Arc::new(user));
         }
-        let flight = self.flight(key);
-        let turn = flight.lock().await;
+        let flight = self.inflight.board(key);
+        let _turn = flight.turn.lock().await;
         let outcome = match self.signed_in_before(&key, login).await {
             Ok(None) => self.verify(login, secret, client, key).await,
             Ok(Some(user)) => Ok(user),
             Err(error) => Err(error),
         };
-        drop(turn);
-        self.land(&key, flight);
         outcome.map(Arc::new)
     }
 
@@ -104,18 +101,6 @@ impl Tokens {
         let person = user.id;
         self.kept.keep(key, SignIn { person, by });
         Ok(user)
-    }
-
-    fn flight(&self, key: Key) -> Arc<tokio::sync::Mutex<()>> {
-        let mut inflight = self.inflight.lock().unwrap_or_else(PoisonError::into_inner);
-        Arc::clone(inflight.entry(key).or_default())
-    }
-
-    fn land(&self, key: &Key, flight: Arc<tokio::sync::Mutex<()>>) {
-        let mut inflight = self.inflight.lock().unwrap_or_else(PoisonError::into_inner);
-        if Arc::strong_count(&flight) <= 2 {
-            inflight.remove(key);
-        }
     }
 
     pub async fn issue(&self, user_id: i64, name: &str) -> Result<(AppToken, String)> {

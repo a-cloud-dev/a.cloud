@@ -14,6 +14,7 @@ type ServerKey = (String, u16, bool, Option<String>);
 struct Clients {
     revision: Option<i64>,
     of: HashMap<ServerKey, Client>,
+    public: Option<Client>,
 }
 
 #[derive(Default)]
@@ -79,12 +80,30 @@ impl Servers {
         if clients.revision != Some(revision) {
             *clients = Clients {
                 revision: Some(revision),
-                of: HashMap::new(),
+                ..Clients::default()
             };
             let kept = Arc::downgrade(&self.0);
             tokio::spawn(close_when_in_doubt(kept, proof.clone(), revision));
         }
         clients
+    }
+
+    pub(super) fn public(
+        &self,
+        (outbound, proof): (&Outbound, &Proof),
+        seen: Option<i64>,
+    ) -> Result<Client, CapabilityError> {
+        let fresh = || outbound.client().map_err(|_| CapabilityError::Unavailable);
+        let Some(revision) = seen else {
+            return fresh();
+        };
+        let mut clients = self.kept_since(proof, revision);
+        if let Some(client) = &clients.public {
+            return Ok(client.clone());
+        }
+        let client = fresh()?;
+        clients.public = Some(client.clone());
+        Ok(client)
     }
 
     pub(super) fn client_of(

@@ -80,7 +80,7 @@ services:
       APP_URL: http://acloud:8080
       APP_KEY: ${BENCH_APP_KEY:?run bench/run.sh}
       TRUSTED_PROXIES: 172.16.0.0/12
-      DB_MAX_CONNECTIONS: ${BENCH_DB_MAX_CONNECTIONS:-24}
+      DB_MAX_CONNECTIONS: ${BENCH_DB_MAX_CONNECTIONS:-12}
     volumes:
       - ac-data:/data
     tmpfs:

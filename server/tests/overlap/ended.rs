@@ -3,10 +3,10 @@ use acloud_core::{Cloud, CloudConfig};
 use serde_json::json;
 
 use crate::client::Request;
-use crate::overlap::held::{Cookies, Held, is_let_in, sign_in, started};
+use crate::overlap::held::{APP_KEY, Cookies, Held, is_let_in, sign_in, started};
 use crate::running::{PASSWORD, Running};
 
-const SESSION: &str = "acloud_session";
+const SESSION: &str = "__Host-acloud_session";
 const NEW_PASSWORD: &str = "another horse battery";
 const NO_PICTURE: &str = "this is not a picture";
 const UNDER_WAY: std::time::Duration = std::time::Duration::from_secs(2);
@@ -23,7 +23,7 @@ async fn writer(server: &Running) -> (Cloud, i64) {
         database_url: url,
         data: std::env::temp_dir(),
         max_connections: 2,
-        app_key: "a key only of the tests".to_owned(),
+        app_key: APP_KEY.to_owned(),
     };
     let cloud = Cloud::open(&config).await.expect("a writer");
     let root = cloud.users.find_by_username("root").await.expect("root").id;

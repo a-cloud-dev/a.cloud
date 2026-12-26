@@ -6,4 +6,4 @@ mod ports;
 pub use cloud::CloudConfig;
 pub use cluster::{ClusterConfig, set_runtime_override};
 pub use identity::IdentityConfig;
-pub use ports::{PortsConfig, own_port};
+pub use ports::{PortsConfig, kept_ports};

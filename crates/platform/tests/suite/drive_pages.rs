@@ -1,5 +1,10 @@
-use acloud_core::capabilities::{Invocation, Principal};
+use std::time::Duration;
+
+use acloud_core::Cloud;
+use acloud_core::capabilities::{Capabilities, Invocation, Principal};
 use acloud_core::files::{Permissions, Target};
+use acloud_core::iam::{Condition, Effect, Principal as Whom, RuleFields};
+use sqlx::postgres::PgPoolOptions;
 
 use crate::drive::{background, file, folder, give, root, share};
 use crate::harness::Env;
@@ -141,4 +146,53 @@ async fn a_chosen_entry_shows_what_the_person_asking_holds_and_calls_it() {
     let (grants, _) = ask.await.unwrap();
     let found = &grants[0].folder;
     assert_eq!((found.name.as_str(), found.writable), ("plans", true));
+}
+
+async fn a_rule_for_a_group_of(env: &Env, person: i64) {
+    let group = env.cloud.groups.create("keepers").await.unwrap().id;
+    env.cloud
+        .groups
+        .set_members(group, &[person])
+        .await
+        .unwrap();
+    let fields = RuleFields {
+        name: "Keepers may not delete".into(),
+        description: String::new(),
+        effect: Effect::Deny,
+        actions: vec!["files.node.delete".into()],
+        principal: Some(Whom::Group(group)),
+        scope: None,
+        condition: Condition::Always,
+        enabled: true,
+    };
+    env.cloud.iam.create_rule(env.ada, &fields).await.unwrap();
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn files_are_listed_over_a_single_connection() {
+    let env = Env::new().await;
+    let root = root(&env, env.ada).await;
+    let given = folder(&env, env.ada, root, "given").await;
+    file(&env, env.ada, given, "letter", "text").await;
+    give(&env, env.ada, given, false).await.unwrap();
+    a_rule_for_a_group_of(&env, env.ada).await;
+    let ada = person(&env, env.ada);
+    let narrow = PgPoolOptions::new()
+        .max_connections(1)
+        .acquire_timeout(Duration::from_secs(3))
+        .connect_with((*env.cloud.db.connect_options()).clone())
+        .await
+        .unwrap();
+    let dir = tempfile::tempdir().unwrap();
+    let files = Cloud::with_pool(narrow.clone(), dir.path()).unwrap().files;
+    let capabilities = Capabilities::new(narrow).with_files(files);
+    let id = given.to_string();
+
+    let chosen = capabilities.file_children(&ada, None, (None, 3)).await;
+    let inside = capabilities.file_children(&ada, Some(&id), (None, 3)).await;
+    let grants = capabilities.folder_grants(&ada, None, 3).await;
+
+    assert_eq!(chosen.unwrap().entries[0].name, "given");
+    assert_eq!(inside.unwrap().entries[0].name, "letter");
+    assert_eq!(grants.unwrap().0.len(), 1);
 }

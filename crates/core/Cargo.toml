@@ -42,6 +42,7 @@ testing = []
 [dev-dependencies]
 acloud-core = { path = ".", features = ["testing"] }
 tempfile.workspace = true
+tokio = { workspace = true, features = ["test-util"] }
 toml = "1"
 
 [lints]

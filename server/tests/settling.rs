@@ -23,11 +23,18 @@ async fn a_stored_change_of_rights_is_a_success_without_the_other_servers(app: A
     let _silent = hold_servers(&cloud.db).await.expect("a lock");
     let started = Instant::now();
 
-    let request = app.post("/admin/iam/rules").acting_as(&admin).json(rule);
+    let request = app
+        .post("/admin/iam/rules")
+        .acting_as(&admin)
+        .from("/admin/permissions")
+        .header("accept", support::VISIT)
+        .json(rule);
     let answer = timeout(PATIENCE, request).await.expect("an answer");
 
-    answer.assert_ok();
+    answer.assert_redirect_back_without_errors();
     assert!(started.elapsed() >= PROMISED, "{:?}", started.elapsed());
+    let rules = cloud.iam.list_rules(admin.user.id).await.expect("rules");
+    assert!(rules.iter().any(|rule| rule.name == "External sharing off"));
 }
 
 #[laravel::test(app = support::app)]

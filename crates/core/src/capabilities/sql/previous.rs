@@ -63,7 +63,9 @@ fn first_breaking(waiting: &[&Migration]) -> CapabilityResult<Option<i64>> {
 fn keeps_what_exists(statement: &Statement, created: &mut HashSet<String>) -> bool {
     match statement {
         Statement::CreateTable(table) => {
-            created.insert(table.name.to_string());
+            if !table.if_not_exists {
+                created.insert(table.name.to_string());
+            }
             true
         }
         Statement::CreateIndex(index) => {
@@ -149,6 +151,10 @@ mod tests {
             "ALTER TABLE notes ALTER COLUMN title TYPE varchar(10)",
             "ALTER TABLE notes ADD CONSTRAINT short CHECK (length(title) < 9)",
             "CREATE UNIQUE INDEX notes_title ON notes (title)",
+            "CREATE TABLE IF NOT EXISTS notes (tenant text NOT NULL);
+             ALTER TABLE notes DROP COLUMN title",
+            "CREATE TABLE IF NOT EXISTS notes (tenant text NOT NULL);
+             CREATE UNIQUE INDEX notes_title ON notes (title)",
         ] {
             assert!(breaking(statements), "{statements}");
         }

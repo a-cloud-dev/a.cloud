@@ -5,7 +5,7 @@ use super::covering::{Asked, Cover, covers, needed_to_write};
 use super::{node_of, refused};
 use crate::files::{Entry, Permissions};
 
-pub(in crate::capabilities) struct Access {
+pub(super) struct Access {
     pub(super) grantor: i64,
     pub(super) since: i64,
     pub(super) entry: Entry,
@@ -26,7 +26,7 @@ impl Access {
     }
 }
 
-fn acting_of(invocation: &Invocation) -> Option<i64> {
+const fn acting_of(invocation: &Invocation) -> Option<i64> {
     match &invocation.principal {
         Principal::User(person) => Some(*person),
         Principal::Service(_) => None,
@@ -90,46 +90,46 @@ impl Capabilities {
         acting: Option<i64>,
         nodes: &[i64],
     ) -> CapabilityResult<HashMap<i64, Access>> {
-        let asked: Vec<Asked<'_>> = nodes
-            .iter()
-            .map(|&node| Asked {
-                tenant,
-                plugin,
-                acting,
-                node,
-            })
-            .collect();
+        let asked = |node: &i64| Asked {
+            tenant,
+            plugin,
+            acting,
+            node: *node,
+        };
+        let asked: Vec<Asked<'_>> = nodes.iter().map(asked).collect();
         let covering = {
             let mut connection = self.db.acquire().await?;
             covers(&mut connection, &asked).await.map_err(refused)?
         };
-        let covered: Vec<(i64, Cover)> = nodes
-            .iter()
-            .zip(covering)
-            .filter_map(|(&node, cover)| Some((node, cover?)))
-            .collect();
-        let mut wanted: BTreeMap<i64, Vec<i64>> = BTreeMap::new();
-        for (node, cover) in &covered {
-            wanted.entry(cover.viewer).or_default().push(*node);
-        }
-        let mut seen: HashMap<(i64, i64), Entry> = HashMap::new();
-        for (viewer, theirs) in wanted {
-            for entry in self.seen(viewer, &theirs).await? {
-                seen.insert((viewer, entry.node.id), entry);
+        let mut of_viewer: BTreeMap<i64, HashMap<i64, Cover>> = BTreeMap::new();
+        for (node, cover) in nodes.iter().zip(covering) {
+            if let Some(cover) = cover {
+                of_viewer
+                    .entry(cover.viewer)
+                    .or_default()
+                    .insert(*node, cover);
             }
         }
-        let access = |(node, cover): (i64, Cover)| {
-            let entry = seen.get(&(cover.viewer, node))?.clone();
-            let found = Access {
-                grantor: cover.grantor,
-                since: cover.since,
-                entry,
-                viewer: cover.viewer,
-                acting,
-                is_write_given: cover.is_write_given,
-            };
-            Some((node, found))
-        };
-        Ok(covered.into_iter().filter_map(access).collect())
+        let mut found = HashMap::new();
+        for (viewer, covered) in of_viewer {
+            let nodes: Vec<i64> = covered.keys().copied().collect();
+            for entry in self.seen(viewer, &nodes).await? {
+                if let Some(cover) = covered.get(&entry.node.id) {
+                    found.insert(entry.node.id, shown(cover, acting, entry));
+                }
+            }
+        }
+        Ok(found)
+    }
+}
+
+const fn shown(cover: &Cover, acting: Option<i64>, entry: Entry) -> Access {
+    Access {
+        grantor: cover.grantor,
+        since: cover.since,
+        entry,
+        viewer: cover.viewer,
+        acting,
+        is_write_given: cover.is_write_given,
     }
 }

@@ -63,6 +63,7 @@ mod outward;
 mod own_keys;
 #[cfg(test)]
 mod peers;
+#[cfg(test)]
 mod people;
 #[cfg(test)]
 mod previews;

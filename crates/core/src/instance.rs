@@ -1,5 +1,4 @@
 use std::collections::BTreeMap;
-use std::sync::{Arc, RwLock};
 
 use sqlx::PgPool;
 
@@ -23,6 +22,9 @@ const START_PAGE: &str = "instance.start_page";
 const LINKS_ON: &str = "links.enabled";
 const LINK_EXPIRY: &str = "links.expiry_days";
 const LINK_PASSWORD: &str = "links.password_required";
+const LOGO: &str = "logo.version";
+const READ: &str = "SELECT key, value FROM settings WHERE key = ANY($1)
+    UNION ALL SELECT $2, updated_at::text FROM instance_logo WHERE id = 1";
 
 #[derive(Clone)]
 pub struct Instance {
@@ -30,7 +32,6 @@ pub struct Instance {
     settings: Settings,
     iam: Iam,
     audit: Audit,
-    cache: Arc<RwLock<Option<InstanceSettings>>>,
 }
 
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -68,22 +69,10 @@ impl Instance {
             settings,
             iam,
             audit,
-            cache: Arc::new(RwLock::new(None)),
-        }
-    }
-
-    fn invalidate(&self) {
-        if let Ok(mut guard) = self.cache.write() {
-            *guard = None;
         }
     }
 
     pub async fn read(&self) -> Result<InstanceSettings> {
-        if let Ok(guard) = self.cache.read()
-            && let Some(cached) = guard.as_ref()
-        {
-            return Ok(cached.clone());
-        }
         let keys = [
             NAME,
             LANGUAGE,
@@ -92,15 +81,11 @@ impl Instance {
             LINK_EXPIRY,
             LINK_PASSWORD,
         ];
-        let settings_query = sqlx::query_as::<_, (String, String)>(
-            "SELECT key, value FROM settings WHERE key = ANY($1)",
-        )
-        .bind(&keys[..])
-        .fetch_all(&self.db);
-        let (stored, logo_version) = tokio::try_join!(
-            async { settings_query.await.map_err(Error::from) },
-            self.logo_version(),
-        )?;
+        let stored: Vec<(String, String)> = sqlx::query_as(READ)
+            .bind(&keys[..])
+            .bind(LOGO)
+            .fetch_all(&self.db)
+            .await?;
         let kept = |key: &str| {
             stored
                 .iter()
@@ -108,19 +93,15 @@ impl Instance {
                 .map(|(_, found)| found.as_str())
         };
         let value = |key: &str, default: &str| kept(key).unwrap_or(default).to_owned();
-        let loaded = InstanceSettings {
+        Ok(InstanceSettings {
             name: value(NAME, "a.cloud"),
             language: value(LANGUAGE, "en"),
             start_page: value(START_PAGE, "home"),
             links_enabled: links_are_enabled(kept(LINKS_ON)),
             link_expiry_days: link_expiry_days(kept(LINK_EXPIRY)),
             link_password_required: link_needs_password(kept(LINK_PASSWORD)),
-            logo_version,
-        };
-        if let Ok(mut guard) = self.cache.write() {
-            *guard = Some(loaded.clone());
-        }
-        Ok(loaded)
+            logo_version: kept(LOGO).and_then(|version| version.parse().ok()),
+        })
     }
 
     pub async fn update(&self, actor: i64, change: &InstanceChange) -> Result<InstanceSettings> {
@@ -167,7 +148,6 @@ impl Instance {
         }
         self.apply_links_rule(actor, change.links_enabled).await?;
         self.record(actor, "instance.settings.update", name).await;
-        self.invalidate();
         self.read().await
     }
 
@@ -216,14 +196,6 @@ impl Instance {
         }))
     }
 
-    async fn logo_version(&self) -> Result<Option<i64>> {
-        Ok(
-            sqlx::query_scalar("SELECT updated_at FROM instance_logo WHERE id = 1")
-                .fetch_optional(&self.db)
-                .await?,
-        )
-    }
-
     pub async fn set_logo(&self, actor: i64, mime: &str, bytes: &[u8]) -> Result<()> {
         self.iam
             .require(actor, crate::iam::catalogue::MANAGE, Resource::SYSTEM)
@@ -243,7 +215,6 @@ impl Instance {
         .bind(unix_now())
         .execute(&self.db)
         .await?;
-        self.invalidate();
         self.record(actor, "instance.logo.set", "logo").await;
         Ok(())
     }
@@ -255,7 +226,6 @@ impl Instance {
         sqlx::query("DELETE FROM instance_logo WHERE id = 1")
             .execute(&self.db)
             .await?;
-        self.invalidate();
         self.record(actor, "instance.logo.remove", "logo").await;
         Ok(())
     }
