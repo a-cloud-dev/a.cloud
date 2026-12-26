@@ -39,7 +39,7 @@ test('an old session is asked to confirm before an app password and before conne
   expect(polled.status()).toBe(200)
 
   await apps.goto('/account/apps')
-  await apps.getByLabel('App name').fill('Phone')
+  await apps.getByLabel('Device').fill('Phone')
   await apps.getByRole('button', { name: 'Create' }).click()
   const appsDialog = apps.getByRole('dialog', { name: 'Confirm it is you' })
   await expect(appsDialog).toBeVisible()

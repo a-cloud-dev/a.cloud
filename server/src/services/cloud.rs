@@ -2,12 +2,15 @@ use std::sync::Arc;
 use std::time::Duration;
 
 use acloud_core::transfers::Transfers;
-use acloud_core::{Cloud, CloudConfig as CoreConfig};
+use acloud_core::{Cloud, CloudConfig as CoreConfig, most_connections};
 use acloud_embed::{EndpointSource, HttpEmbedder};
 use acloud_files::blobs::Remote;
 use acloud_plugins::RegistryClient;
+use acloud_runtime::ReadyApps;
+use laravel::config::database::Source;
 use laravel::config::mail::{Mail, MailerConfig};
 use laravel::container::Registrar;
+use laravel::db::DatabaseManager;
 
 use super::extract::Extract;
 use super::s3::{S3BlobStore, S3Limits};
@@ -17,6 +20,9 @@ use crate::config::{CloudConfig, ClusterConfig};
 use crate::http::guards::AppPasswords;
 use crate::identity::ssrf::NetworkPolicy;
 
+pub const OWNER_CONNECTION: &str = "owner";
+const SESSION_CONNECTIONS: u32 = 4;
+const IDLE: Duration = Duration::from_secs(60);
 const RELAY: &str = "relay";
 
 pub fn register(app: &mut Registrar) {
@@ -24,9 +30,21 @@ pub fn register(app: &mut Registrar) {
     app.singleton(async |app| build_cloud(&app).await);
     app.singleton(async |_| Ok(Avatars::new()));
     app.singleton(async |app| {
+        let url = url::Url::parse(&app.config().app.url).ok();
+        let public_name = url.as_ref().and_then(url::Url::host_str);
+        let public_name = public_name.map(|name| name.trim_matches(['[', ']']));
+        Ok(acloud_platform::Outward::of_server(public_name))
+    });
+    app.singleton(async |app| {
+        let outward = app.resolve::<acloud_platform::Outward>().await?;
+        let access = app.resolve::<Cloud>().await?.access.clone();
+        Ok(acloud_platform::Border::new(outward, access))
+    });
+    app.singleton(async |app| {
         let config = app.config().section::<CloudConfig>();
         Ok(Thumbnails::new(config.data_dir.join("thumbnails")))
     });
+    app.singleton(async |app| ready_apps(&app));
     app.singleton(async |app| relay(&app).await);
     app.mail()
         .extend(RELAY, async |app, _mailer| relay(&app).await);
@@ -60,6 +78,23 @@ fn registry_client() -> Result<RegistryClient, String> {
     Ok(RegistryClient::new(of(true)?, of(false)?, is_public))
 }
 
+fn ready_apps(app: &laravel::container::Container) -> laravel::Result<ReadyApps> {
+    let config = app.config().section::<CloudConfig>();
+    let key = app
+        .config()
+        .app
+        .key
+        .as_deref()
+        .ok_or_else(|| laravel::Error::msg("the application has no key"))?;
+    let compiler =
+        acloud_runtime::compiler_program().map_err(|error| laravel::Error::new(500, error))?;
+    Ok(ReadyApps::new(
+        config.data_dir.join("ready-apps"),
+        key,
+        compiler,
+    ))
+}
+
 async fn build_cloud(app: &laravel::container::Container) -> laravel::Result<Cloud> {
     let config = app.config().section::<CloudConfig>();
     let cluster = app.config().section::<ClusterConfig>();
@@ -67,6 +102,12 @@ async fn build_cloud(app: &laravel::container::Container) -> laravel::Result<Clo
         database_url: config.database_url.clone(),
         data: config.data_dir.clone(),
         max_connections: config.db_max_connections,
+        app_key: app
+            .config()
+            .app
+            .key
+            .clone()
+            .ok_or_else(|| laravel::Error::msg("APP_KEY is missing"))?,
     };
     let remote_blobs = match cluster.s3_config() {
         Some(s3) => Some(Remote {
@@ -76,6 +117,8 @@ async fn build_cloud(app: &laravel::container::Container) -> laravel::Result<Clo
         None => None,
     };
     let mut cloud = open_with(core, remote_blobs, cluster.event_bus_url.clone()).await?;
+    require_room(&cloud, config.db_max_connections).await?;
+    use_server_login(app, &cloud).await?;
     cloud.search.set_extractor(Arc::new(Extract));
     let remote = embedder(
         &cloud,
@@ -87,6 +130,42 @@ async fn build_cloud(app: &laravel::container::Container) -> laravel::Result<Clo
     cloud.transfers =
         Transfers::limited(config.transfers_per_account, config.transfers_per_address);
     Ok(cloud)
+}
+
+async fn require_room(cloud: &Cloud, requests: u32) -> laravel::Result<()> {
+    let accepted = cloud.accepted_connections().await?;
+    match too_little_room(accepted, most_connections(requests, SESSION_CONNECTIONS)) {
+        Some(reason) => Err(laravel::Error::msg(reason)),
+        None => Ok(()),
+    }
+}
+
+fn too_little_room(accepted: usize, needed: usize) -> Option<String> {
+    (needed > accepted).then(|| {
+        format!(
+            "PostgreSQL accepts {accepted} connections, but this server opens up to {needed}: \
+             raise max_connections of PostgreSQL (PG_MAX_CONNECTIONS) or lower DB_MAX_CONNECTIONS"
+        )
+    })
+}
+
+async fn use_server_login(
+    app: &laravel::container::Container,
+    cloud: &Cloud,
+) -> laravel::Result<()> {
+    let databases = app.resolve::<DatabaseManager>().await?;
+    let default = databases.default_connection_name();
+    let mut owner = databases.configuration(&default)?;
+    owner.max_connections = 1;
+    owner.idle_timeout = Some(IDLE.into());
+    let mut server = owner.clone();
+    server.max_connections = SESSION_CONNECTIONS;
+    if let Some(url) = cloud.server_database_url() {
+        server.source = Source::Url(url);
+    }
+    databases.add_connection(default, server);
+    databases.add_connection(OWNER_CONNECTION, owner);
+    Ok(())
 }
 
 fn embedder(cloud: &Cloud, url: Option<String>, key: Option<String>) -> Arc<HttpEmbedder> {
@@ -119,4 +198,28 @@ pub async fn open_with(
     .map_err(laravel::Error::from)?;
 
     Ok(opened?)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    const USUAL_REQUESTS: u32 = 12;
+    const OPERATIONS: &str = include_str!("../../../docs/services.md");
+
+    #[test]
+    fn a_server_that_cannot_fit_says_what_to_change() {
+        assert_eq!(too_little_room(31, 31), None);
+        let reason = too_little_room(30, 31).unwrap();
+        for part in ["30", "31", "PG_MAX_CONNECTIONS", "DB_MAX_CONNECTIONS"] {
+            assert!(reason.contains(part), "{reason}");
+        }
+    }
+
+    #[test]
+    fn the_operations_page_names_the_sum_of_all_pools() {
+        let sum = most_connections(USUAL_REQUESTS, SESSION_CONNECTIONS);
+        assert!(OPERATIONS.contains(&format!("| Requests and jobs | {USUAL_REQUESTS} (")));
+        assert!(OPERATIONS.contains(&format!("| **{sum}** |")), "{sum}");
+    }
 }

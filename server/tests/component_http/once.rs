@@ -102,7 +102,7 @@ async fn a_right_taken_away_shows_on_the_next_visit() {
         { "id": "admin", "label": "Admin", "rank": 20, "cidrs": ["10.9.0.0/24"], "proxyHeaderValue": "admin" }
     ] });
     let (status, body) = world.admin_send("PUT", "/admin/network/zones", zones).await;
-    assert_eq!(status, 200, "{body}");
+    assert_eq!(status, 302, "{body}");
     let policies = json!({ "policies": [{
         "targetKind": "app", "targetId": "gallery", "minZoneId": "admin", "outsideUi": "hide",
         "maskMetadata": true, "allowCrossZoneWriteOnly": false
@@ -110,7 +110,7 @@ async fn a_right_taken_away_shows_on_the_next_visit() {
     let (status, body) = world
         .admin_send("PUT", "/admin/network/policies", policies)
         .await;
-    assert_eq!(status, 200, "{body}");
+    assert_eq!(status, 302, "{body}");
 
     let again = next_visit(&world, &world.member, &client).await;
 

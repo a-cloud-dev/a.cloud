@@ -7,9 +7,18 @@ use std::{
 };
 
 use crate::{
-    audit::AuditSink, auth::Authorizer, frame::Frame, gate::Gate, limits::Limits,
-    platform::PlatformProvider,
+    audit::AuditSink,
+    auth::Authorizer,
+    error::{Error, Limit, Result},
+    frame::Frame,
+    gate::Gate,
+    limits::Limits,
+    platform::{Fault, FaultKind, PlatformProvider},
+    service::Room,
+    service::Shared,
 };
+
+const NO_DATA: &str = "a connection has no data of its own: write a #[step] function and await it";
 
 pub(crate) struct Core {
     pub(crate) limits: Limits,
@@ -18,7 +27,9 @@ pub(crate) struct Core {
     pub(crate) gate: Arc<Gate>,
     pub(crate) platform: Option<Arc<dyn PlatformProvider>>,
     frames: Mutex<HashMap<Arc<str>, Arc<Frame>>>,
+    rooms: Mutex<HashMap<Arc<str>, Arc<Room>>>,
     live_stores: AtomicUsize,
+    pub(crate) shared: Arc<Shared>,
 }
 
 impl Core {
@@ -30,13 +41,20 @@ impl Core {
     ) -> Self {
         Self {
             gate: Gate::new(limits.clone()),
+            shared: Arc::new(Shared::new(&limits)),
             limits,
             authorizer,
             audit,
             platform,
             frames: Mutex::default(),
+            rooms: Mutex::default(),
             live_stores: AtomicUsize::new(0),
         }
+    }
+
+    pub(crate) fn missing_frame(&self, store: &str) -> Option<Fault> {
+        let is_part = self.rooms().contains_key(store);
+        is_part.then(|| Fault::new(FaultKind::Invalid, NO_DATA))
     }
 
     pub(crate) fn frame(&self, store: &str) -> Option<Arc<Frame>> {
@@ -50,6 +68,38 @@ impl Core {
             core: self.clone(),
             store,
         }
+    }
+
+    pub(crate) fn room(&self, store: &str) -> Option<Arc<Room>> {
+        self.rooms().get(store).cloned()
+    }
+
+    pub(crate) fn seat(self: &Arc<Self>, store: Arc<str>, room: Arc<Room>) -> Result<Seated> {
+        let mut rooms = self.rooms();
+        if rooms.len() >= self.limits.max_permanent_parts {
+            return Err(Error::Overloaded(Limit::Parts));
+        }
+        rooms.insert(store.clone(), room);
+        Ok(Seated {
+            core: self.clone(),
+            store,
+        })
+    }
+
+    pub(crate) fn room_for_a_part(&self) -> Result<()> {
+        if self.rooms().len() >= self.limits.max_permanent_parts {
+            return Err(Error::Overloaded(Limit::Parts));
+        }
+        let memory = &self.shared.memory;
+        let needed = memory.cap() / self.limits.max_permanent_parts.max(1) as u64;
+        if memory.in_use().saturating_add(needed) > memory.cap() {
+            return Err(Error::Overloaded(Limit::PartMemory));
+        }
+        Ok(())
+    }
+
+    fn rooms(&self) -> MutexGuard<'_, HashMap<Arc<str>, Arc<Room>>> {
+        self.rooms.lock().unwrap_or_else(PoisonError::into_inner)
     }
 
     pub(crate) fn live_stores(&self) -> usize {
@@ -70,5 +120,16 @@ impl Drop for Registered {
     fn drop(&mut self) {
         self.core.frames().remove(&self.store);
         self.core.live_stores.fetch_sub(1, Ordering::Relaxed);
+    }
+}
+
+pub(crate) struct Seated {
+    core: Arc<Core>,
+    store: Arc<str>,
+}
+
+impl Drop for Seated {
+    fn drop(&mut self) {
+        self.core.rooms().remove(&self.store);
     }
 }

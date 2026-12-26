@@ -1,4 +1,4 @@
-use acloud_core::plugins::{ArtifactRef, ComponentError, ResolveError};
+use acloud_core::plugins::{ArtifactRef, ComponentError, PROVIDER_OFF, ResolveError, Verdict};
 use sqlx::PgPool;
 
 use crate::support::{Chain, QUERY, SCOPE, STORE, TestResult, World, chain, spec, world};
@@ -45,11 +45,11 @@ async fn a_member_stays_while_off_and_gets_nothing_new(db: PgPool) -> TestResult
         world.provider_of(kept.generation, "middle", STORE).await?,
         None
     );
-    assert!(
+    assert_eq!(
         world
-            .plugins
-            .is_component_provider_off(SCOPE, kept.generation, "middle", STORE)
-            .await?
+            .verdict(SCOPE, kept.generation, "middle", STORE)
+            .await?,
+        Verdict::Unavailable(PROVIDER_OFF)
     );
 
     let consumer = world.stage(spec("consumer").needs(STORE)).await?;

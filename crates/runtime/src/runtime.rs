@@ -1,3 +1,5 @@
+mod permanent;
+
 use std::{
     collections::{HashMap, HashSet},
     sync::{Arc, Mutex, MutexGuard, PoisonError},
@@ -12,24 +14,22 @@ use wash_runtime::host::Host;
 use wasmtime::component::Val;
 
 use crate::{
-    audit::AuditSink,
-    auth::{Authorizer, EntryRequest},
-    broker::BrokerPlugin,
-    engine,
+    auth::EntryRequest,
     error::{Error, Result},
     execute::Target,
     frame::{Chain, Frame},
     generation::{GenerationData, GenerationSpec, Member, PreparedPlugin},
     limits::Limits,
-    load::Loader,
-    platform::PlatformProvider,
     pool::{Lease, Pool, Probe},
+    ready::{Handed, Shelf},
     recording::Recording,
     shape::incompatible,
     state::Core,
     types::{Caller, Digest, GenerationId, PluginId},
     values,
 };
+
+mod start;
 
 #[derive(Clone, Debug)]
 pub struct Call {
@@ -60,6 +60,7 @@ pub struct Stats {
     pub generations: usize,
     pub loaded_workloads: usize,
     pub compilations: u64,
+    pub compiled_in_server: u64,
     pub running_calls: usize,
     pub queued_calls: usize,
     pub live_stores: usize,
@@ -80,55 +81,12 @@ pub struct Runtime {
     core: Arc<Core>,
     pool: Arc<Pool>,
     host: Arc<Host>,
+    ready: Option<Arc<Shelf>>,
+    handed: Arc<Handed>,
     generations: Mutex<HashMap<GenerationId, Active>>,
 }
 
 impl Runtime {
-    pub async fn start(
-        limits: Limits,
-        authorizer: Arc<dyn Authorizer>,
-        audit: Arc<dyn AuditSink>,
-    ) -> Result<Self> {
-        Self::launch(limits, authorizer, audit, None).await
-    }
-
-    pub async fn start_with_platform(
-        limits: Limits,
-        authorizer: Arc<dyn Authorizer>,
-        audit: Arc<dyn AuditSink>,
-        platform: Arc<dyn PlatformProvider>,
-    ) -> Result<Self> {
-        Self::launch(limits, authorizer, audit, Some(platform)).await
-    }
-
-    async fn launch(
-        limits: Limits,
-        authorizer: Arc<dyn Authorizer>,
-        audit: Arc<dyn AuditSink>,
-        platform: Option<Arc<dyn PlatformProvider>>,
-    ) -> Result<Self> {
-        let core = Arc::new(Core::new(
-            limits.clone(),
-            authorizer,
-            audit,
-            platform.clone(),
-        ));
-        let plugin = Arc::new(BrokerPlugin::new(&core));
-        let host = engine::host(&limits, plugin.clone()).await?;
-        let pool = Pool::new(Loader {
-            host: host.clone(),
-            plugin,
-            limits,
-            platform,
-        });
-        Ok(Self {
-            core,
-            pool,
-            host,
-            generations: Mutex::default(),
-        })
-    }
-
     pub async fn prepare(&self, spec: GenerationSpec) -> Result<Vec<PreparedPlugin>> {
         let mut members = HashMap::new();
         let mut leases = Vec::new();
@@ -327,6 +285,7 @@ impl Runtime {
             generations: self.generations().len(),
             loaded_workloads: self.pool.loaded(),
             compilations: self.pool.compilations(),
+            compiled_in_server: self.handed.compiled_in_server(),
             running_calls: self.core.gate.running(),
             queued_calls: self.core.gate.queued(),
             live_stores: self.core.live_stores(),

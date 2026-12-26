@@ -46,7 +46,7 @@ Everything also runs when the base is not a commit, the classifier differs from 
 The step `browser suite` runs `server/resources/e2e` in Chromium and Firefox against the server built by `browser server`. Every Playwright worker starts a server of its own with a new database `browser_suite_<port>` beside the one in `DATABASE_URL`, signs in once and reuses that session; both are removed at the end. A spec that needs a server without the traces of others names it with `test.use({ world: '…' })`. Server logs are in `server/test-results/servers`.
 
 ```sh
-cargo build -p acloud -p acloud-render -p acloud-extract
+cargo build -p acloud -p acloud-render -p acloud-extract -p acloud-runtime
 pnpm --dir server e2e
 pnpm --dir server exec playwright test files --project=firefox
 ```
@@ -150,7 +150,7 @@ Keycloak tests stay `ignored`, as before.
 
 ## Reactivating GitHub Actions
 
-The workflow files are unchanged and kept. For each repository:
+The workflow files are kept. For each repository:
 
 ```sh
 gh api -X PUT repos/a-cloud-dev/<repo>/actions/permissions -F enabled=true -f allowed_actions=all
@@ -159,6 +159,51 @@ gh workflow enable <workflow> --repo a-cloud-dev/<repo>
 ```
 
 Run `gh workflow enable` once per workflow that should run again. Then update this document and `README.md`.
+
+## A release by hand
+
+While the other workflows are off, a version is published in this order, here with v0.7.0. The version is already in `Cargo.toml`, `.release-please-manifest.json` and the Compose files; `cargo xtask verify` compares them.
+
+Before the tag, run the comparison of the SDK with this checkout, in the SDK that goes with the release. Nothing else runs it, and it has to pass:
+
+```sh
+ACLOUD_SOURCE=<this checkout> cargo test -p acloud --all-features --test wit_copies --test reading -- --ignored
+```
+
+1. Switch Actions on as above and look at `gh workflow list --all`: only `db-image` may be active. `ci` and `image` would start with the tag too, so switch off what is on with `gh workflow disable <workflow>`.
+
+   ```sh
+   gh workflow enable db-image.yml
+   ```
+
+2. Push the tag and wait until the run is green. The Compose file needs the database image under the same version, that is why it comes first.
+
+   ```sh
+   git push origin v0.7.0
+   gh run list --workflow db-image.yml --limit 1
+   gh run watch <run> --exit-status
+   ```
+
+3. Build the image of a.cloud from the same tag and wait again.
+
+   ```sh
+   gh workflow enable image.yml
+   gh workflow run image.yml --ref v0.7.0 -f tag=v0.7.0
+   ```
+
+4. Make both packages public, once: on GitHub under the packages of the organisation, `a.cloud` and `a.cloud-db`, Package settings, Change visibility. New packages are private.
+5. Check as a stranger, with an empty Docker configuration and therefore without a login. Each command must list `linux/amd64` and `linux/arm64`:
+
+   ```sh
+   export DOCKER_CONFIG="$(mktemp -d)"
+   docker manifest inspect ghcr.io/a-cloud-dev/a.cloud-db:0.7.0
+   docker manifest inspect ghcr.io/a-cloud-dev/a.cloud:0.7.0
+   docker manifest inspect ghcr.io/a-cloud-dev/a.cloud:latest
+   unset DOCKER_CONFIG
+   ```
+
+   Then install once as in [install.md](install.md) on a machine that never had a.cloud.
+6. Only now publish the release on GitHub with the text of `docs/releases/0.7.md`, and switch the workflows off again.
 
 ## Release profile
 

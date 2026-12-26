@@ -35,6 +35,6 @@ en = ["First version."]
 [[events]]
 name = "item-changed"
 subject = "item"
-text = "A work item was created or changed."
+text = { en = "A work item was created or changed." }
 
 [peers]

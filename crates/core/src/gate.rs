@@ -1,9 +1,11 @@
+use std::collections::BTreeSet;
+
 use acloud_base::{Actor, Gate, Lens};
 use async_trait::async_trait;
 use sqlx::PgConnection;
 
 use crate::Result;
-use crate::iam::{Iam, Resource, held_site};
+use crate::iam::{Iam, Lenses, Resource, held_site};
 
 #[async_trait]
 impl Gate for Iam {
@@ -19,13 +21,13 @@ impl Gate for Iam {
     }
 
     async fn lenses(&self, c: &mut PgConnection, actors: &[Actor]) -> Result<Vec<Lens>> {
-        let people = actors.iter().filter_map(|actor| person(*actor)).collect();
-        let lenses = self.file_lenses(c, &people).await?;
+        let people: BTreeSet<i64> = actors.iter().filter_map(|actor| person(*actor)).collect();
+        let lenses = Lenses::load(c, &people).await?;
         Ok(actors
             .iter()
-            .map(|actor| match person(*actor) {
-                Some(id) => Lens::new(|held| lenses.of(id).effective(held)),
-                None => Lens::new(|held| held),
+            .map(|actor| {
+                let lens = person(*actor).map(|id| lenses.of(id));
+                Lens::new(|held| lens.map_or(held, |lens| lens.effective(held)))
             })
             .collect())
     }

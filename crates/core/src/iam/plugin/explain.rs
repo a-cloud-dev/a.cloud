@@ -2,7 +2,7 @@ use super::super::Iam;
 use super::super::evaluate::Decision;
 use super::super::explain::Holding;
 use super::super::model::{Effect, Kind, Ladder, Resource};
-use super::{Granted, Key, Lookup, PluginKind, PluginLens, granted, parse_action};
+use super::{Granted, Key, Lookup, PluginKind, PluginLens, granted, kind_of, parse_action};
 use crate::{Error, Result};
 
 const CHOICES: i64 = 1000;
@@ -34,6 +34,8 @@ impl Found {
         )
     }
 }
+
+const DISABLED: &str = "SELECT is_disabled FROM users WHERE id = $1";
 
 fn standing(held: &Granted) -> &'static str {
     if held.is_owner { "owner" } else { "member" }
@@ -103,11 +105,21 @@ impl Iam {
             plugin: &found.plugin_id,
             kind: &found.kind,
             id: &found.resource_id,
+            digest: None,
         };
         let mut connection = self.db.acquire().await?;
-        granted(&mut connection, &lookup, user)
+        let mut held = granted(&mut connection, &lookup, user)
             .await?
-            .ok_or(Error::NotFound)
+            .ok_or(Error::NotFound)?;
+        let disabled: Option<bool> = sqlx::query_scalar(DISABLED)
+            .bind(user)
+            .fetch_optional(&mut *connection)
+            .await?;
+        if disabled != Some(false) {
+            held.is_owner = false;
+            held.actions = Vec::new();
+        }
+        Ok(held)
     }
 
     pub(in crate::iam) async fn decide_plugin(
@@ -128,7 +140,18 @@ impl Iam {
             })?;
         let held = self.plugin_grant(user, &found).await?;
         let lens = PluginLens::load(&self.db, user).await?;
-        let (allowed, steps) = lens.verdict(found.key(), verb, held.has(verb));
+        let kind = kind_of(&found.plugin_id, held.declared.as_ref());
+        let (_, mut steps) = lens.verdict(found.key(), verb, held.has(verb));
+        let allowed = kind
+            .as_ref()
+            .is_some_and(|kind| lens.holds(found.key(), kind.shows(), &held, verb));
+        let sees = kind.as_ref().and_then(|kind| kind.sees.as_deref());
+        if let Some(sees) = sees.filter(|sees| *sees != verb) {
+            let (may_see, sight) = lens.verdict(found.key(), sees, held.has(sees));
+            if !may_see {
+                steps.extend(sight);
+            }
+        }
         let hidden = held.holds_nothing();
         Ok(Decision {
             allowed,
@@ -180,20 +203,18 @@ impl Iam {
             return Ok(None);
         };
         let held = self.plugin_grant(user, &found).await?;
+        let Some(kind) = kind_of(&found.plugin_id, held.declared.as_ref()) else {
+            return Ok(None);
+        };
         let actions = if held.is_owner {
-            let kinds = self.plugin_kinds().await?;
-            kinds
-                .into_iter()
-                .find(|known| known.plugin == found.plugin_id && known.kind == found.kind)
-                .map(|known| known.actions)
-                .unwrap_or_default()
+            kind.actions.clone()
         } else {
             held.actions.clone()
         };
         let lens = PluginLens::load(&self.db, user).await?;
         let (allowed, denied) = actions
             .into_iter()
-            .partition(|action| lens.permits(found.key(), action, true));
+            .partition(|action| lens.holds(found.key(), kind.shows(), &held, action));
         Ok(Some(Holding {
             label: found.label(),
             resource,

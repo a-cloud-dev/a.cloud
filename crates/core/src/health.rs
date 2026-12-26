@@ -41,6 +41,28 @@ pub async fn checks(cloud: &Cloud, data_dir: &Path) -> Vec<Check> {
     ]
 }
 
+pub async fn plugin_storage(cloud: &Cloud) -> Check {
+    let found: Result<(String, bool), _> =
+        sqlx::query_as("SELECT rolname::text, rolsuper FROM pg_roles WHERE rolname = current_user")
+            .fetch_one(&cloud.owner)
+            .await;
+    match found {
+        Ok((login, is_administrator)) => {
+            let status = if is_administrator {
+                Status::Ok
+            } else {
+                Status::Error
+            };
+            Check::new("pluginStorage", status, vec![("login", login)])
+        }
+        Err(error) => Check::new(
+            "pluginStorage",
+            Status::Error,
+            vec![("error", error.to_string())],
+        ),
+    }
+}
+
 async fn database(cloud: &Cloud) -> Check {
     let started = Instant::now();
     let reached =

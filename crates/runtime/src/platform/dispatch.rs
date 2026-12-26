@@ -39,11 +39,16 @@ pub(crate) async fn dispatch(
     params: &[Val],
     results: &mut [Val],
 ) -> wasmtime::Result<()> {
-    let Some(frame) = core.frame(&store.data().active_ctx.store_id) else {
-        return Err(wasmtime::format_err!("no invocation context"));
-    };
     let [result] = results else {
         return Err(wasmtime::format_err!("platform functions have one result"));
+    };
+    let id = &store.data().active_ctx.store_id;
+    let Some(frame) = core.frame(id) else {
+        let fault = core.missing_frame(id);
+        *result = fault
+            .ok_or_else(|| wasmtime::format_err!("no invocation context"))?
+            .encode();
+        return Ok(());
     };
     let hop = Hop {
         request: frame.hop(&import.interface, &import.function),

@@ -1,3 +1,4 @@
+use std::collections::HashSet;
 use std::sync::Arc;
 
 use acloud_core::capabilities::{
@@ -64,6 +65,13 @@ impl Flight {
         lease.is_ok_and(|lease| lease.serving.left_out.contains(plugin))
     }
 
+    pub(crate) async fn left_out(&self) -> HashSet<String> {
+        let lease = self.lease().await;
+        lease
+            .map(|lease| lease.serving.left_out.clone())
+            .unwrap_or_default()
+    }
+
     pub(crate) async fn switch(
         &self,
         switch: Switch,
@@ -116,6 +124,27 @@ impl Flight {
             .capabilities
             .administer_secret((DEFAULT_COMPONENT_SCOPE, plugin, name), new, operator)
             .await
+    }
+
+    pub(crate) async fn delete_key(
+        &self,
+        plugin: &str,
+        (tenant, name): (&str, &str),
+        operator: i64,
+    ) -> Result<(), CapabilityError> {
+        self.engine
+            .services
+            .capabilities
+            .delete_key((tenant, plugin, name), operator)
+            .await
+    }
+
+    pub(crate) async fn delete_app_data(
+        &self,
+        plugin: &str,
+        operator: i64,
+    ) -> Result<(), CapabilityError> {
+        self.engine.services.sql.purge(plugin, operator).await
     }
 
     pub(crate) async fn approve_server(

@@ -97,6 +97,7 @@ pub async fn empty_world(base: &PgPool) -> TestResult<World> {
         database_url: format!("{server}/{name}"),
         data: dir.path().to_path_buf(),
         max_connections: 4,
+        app_key: "a key only of the tests".to_owned(),
     })
     .await?;
     Ok(World {
@@ -230,6 +231,21 @@ impl World {
         consumer: &str,
         interface: &str,
     ) -> TestResult<Option<ComponentHop>> {
+        Ok(
+            match self.verdict(scope, generation, consumer, interface).await? {
+                Verdict::Allowed(hop) => Some(hop),
+                Verdict::Refused(_) | Verdict::Unavailable(_) => None,
+            },
+        )
+    }
+
+    pub async fn verdict(
+        &self,
+        scope: &str,
+        generation: i64,
+        consumer: &str,
+        interface: &str,
+    ) -> TestResult<Verdict<ComponentHop>> {
         let actor = Actor {
             scope,
             generation,
@@ -237,10 +253,7 @@ impl World {
             zone: "",
         };
         let rights = self.plugins.rights();
-        Ok(match rights.hop(&actor, consumer, interface).await? {
-            Verdict::Allowed(hop) => Some(hop),
-            Verdict::Refused(_) => None,
-        })
+        Ok(rights.hop(&actor, consumer, interface).await?)
     }
 
     pub async fn live_blob(&self, generation: i64, plugin: &str) -> TestResult<Option<String>> {

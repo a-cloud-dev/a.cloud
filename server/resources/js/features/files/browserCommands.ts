@@ -2,7 +2,10 @@ import type { KeyboardEvent } from 'react'
 import { router } from '@inertiajs/react'
 import type { FileEntry, Openers } from '@/types/api'
 import { openByApp, openWith } from '@/features/opening/light'
+import { downloadArchive } from '@/http/archive'
 import { triggerDownload } from '@/http/download'
+import { tNow } from '@/i18n'
+import { notifyError } from '@/ui/dom/snackbar'
 import { urls } from '@/http/url'
 import type { ActionId } from './entryActions'
 import { availableActions } from './entryActions'
@@ -22,6 +25,12 @@ export type CommandContext = {
   clear: () => void
 }
 
+function downloadTogether(entries: readonly FileEntry[]): void {
+  void downloadArchive(entries.map((entry) => entry.id)).then((problem) => {
+    if (problem) notifyError(tNow(problem))
+  })
+}
+
 export function perform(context: CommandContext, action: ActionId, entries: readonly FileEntry[]): void {
   const [first] = entries
   switch (action) {
@@ -38,7 +47,7 @@ export function perform(context: CommandContext, action: ActionId, entries: read
       return
     case 'download':
       if (first && entries.length === 1 && !first.isDir) triggerDownload(urls.content(first.id, true))
-      else if (first) triggerDownload(`/files/archive?ids=${entries.map((entry) => entry.id).join(',')}`)
+      else if (first) downloadTogether(entries)
       return
     case 'share':
       if (entries.length > 1) context.openDialog({ kind: 'shareMany', entries })

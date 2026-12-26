@@ -3,16 +3,20 @@ use std::collections::{BTreeMap, BTreeSet};
 use crate::error::{PluginError, Result};
 use crate::manifest::{PluginManifest, valid_plugin_id};
 use crate::manifest_sections::{
-    EventSection, JobSection, ServerSection, SigningSection, SubscriptionSection, WebhookSection,
+    ConnectSection, Hosts, JobSection, PortSection, ServerSection, SigningSection,
+    SubscriptionSection, WebhookSection,
 };
+
+use super::provided_sections::{are_events, are_provided, is_field_interface};
 
 const PLATFORM: &str = "platform";
 const MAX_ENTRIES: usize = 64;
 const MAX_HOSTS: usize = 32;
+const MAX_PORTS: usize = 16;
+pub const KEPT_PORTS: [u16; 4] = [22, 80, 443, 5432];
 const MAX_TEXT: usize = 500;
 
 pub(super) fn require_sound(manifest: &PluginManifest) -> Result<()> {
-    require(manifest.id != PLATFORM, "the id `platform` is the server's")?;
     let hosts = &manifest.capabilities.http;
     require(
         hosts.len() <= MAX_HOSTS && hosts.iter().all(|host| is_host(host)),
@@ -23,16 +27,21 @@ pub(super) fn require_sound(manifest: &PluginManifest) -> Result<()> {
         "subscriptions need a unique source and name",
     )?;
     require(
-        are_events(&manifest.events),
-        "events need a unique name, a subject kind and one sentence",
+        are_provided(&manifest.provides),
+        "provides needs a unique interface such as acme:stock/goods, its functions in reads or changes, and a title and text in English",
+    )?;
+    require(
+        are_events(&manifest.events, &manifest.provides),
+        "events need a unique name, a subject kind, one sentence in English and, if they name an interface, one listed in provides",
     )?;
     require(
         are_jobs(&manifest.jobs),
         "jobs need unique names and at most one of every = \"15m\" or daily = \"03:00\"",
     )?;
+    require_reach(manifest)?;
     require(
         are_peers(&manifest.id, &manifest.peers.optional),
-        "peers.optional lists other plugins",
+        "peers.optional lists other plugins or interfaces",
     )?;
     require(
         are_peers(&manifest.id, &manifest.peers.listens),
@@ -64,6 +73,33 @@ pub(super) fn require_sound(manifest: &PluginManifest) -> Result<()> {
     )
 }
 
+fn require_reach(manifest: &PluginManifest) -> Result<()> {
+    require(
+        are_ports(&manifest.ports),
+        "ports need a unique name of a-z 0-9 _ -, a unique port from 1 to 65535 and an encryption; 22, 80, 443 and 5432 belong to the server",
+    )?;
+    require(
+        manifest.workers.len() <= MAX_PORTS
+            && are_distinct(manifest.workers.iter().map(|one| &one.name))
+            && manifest
+                .workers
+                .iter()
+                .all(|one| is_word(&one.name, 40, b"_-")),
+        "workers need unique names of a-z 0-9 _ -",
+    )?;
+    require(
+        are_connects(&manifest.connects),
+        "connects need a name of a-z 0-9 _ -, ports from 1 to 65535, hosts = \"any\" or a list such as [\"*.example.org\"], and why in English",
+    )?;
+    require(
+        manifest
+            .lookups
+            .as_ref()
+            .is_none_or(|one| are_translations(&one.why)),
+        "lookups need why in English",
+    )
+}
+
 fn require(is_sound: bool, reason: &str) -> Result<()> {
     if is_sound {
         Ok(())
@@ -72,7 +108,7 @@ fn require(is_sound: bool, reason: &str) -> Result<()> {
     }
 }
 
-fn is_word(text: &str, limit: usize, marks: &[u8]) -> bool {
+pub(super) fn is_word(text: &str, limit: usize, marks: &[u8]) -> bool {
     (1..=limit).contains(&text.len())
         && text
             .bytes()
@@ -83,7 +119,7 @@ fn is_host(host: &str) -> bool {
     host.len() <= 253 && host.contains('.') && host.split('.').all(|part| is_word(part, 63, b"-"))
 }
 
-fn are_distinct<T: Ord>(found: impl ExactSizeIterator<Item = T>) -> bool {
+pub(super) fn are_distinct<T: Ord>(found: impl ExactSizeIterator<Item = T>) -> bool {
     let count = found.len();
     count <= MAX_ENTRIES && found.collect::<BTreeSet<T>>().len() == count
 }
@@ -92,16 +128,11 @@ fn are_subscriptions(found: &[SubscriptionSection]) -> bool {
     are_distinct(found.iter().map(|one| (&one.source, &one.name)))
         && found
             .iter()
-            .all(|one| valid_plugin_id(&one.source) && is_word(&one.name, 64, b"._-"))
+            .all(|one| is_party(&one.source) && is_word(&one.name, 64, b"._-"))
 }
 
-fn are_events(found: &[EventSection]) -> bool {
-    are_distinct(found.iter().map(|one| &one.name))
-        && found.iter().all(|one| {
-            is_word(&one.name, 64, b"._-")
-                && is_word(&one.subject, 64, b"._-")
-                && is_text(&one.text)
-        })
+fn is_party(name: &str) -> bool {
+    valid_plugin_id(name) || is_field_interface(name)
 }
 
 fn is_interval(text: &str) -> bool {
@@ -138,11 +169,42 @@ fn are_jobs(found: &[JobSection]) -> bool {
             .all(|job| is_word(&job.name, 64, b"._-") && is_schedule(job))
 }
 
+fn are_ports(found: &[PortSection]) -> bool {
+    found.len() <= MAX_PORTS
+        && are_distinct(found.iter().map(|one| &one.name))
+        && are_distinct(found.iter().map(|one| one.port))
+        && found.iter().all(|one| {
+            is_word(&one.name, 40, b"_-") && one.port > 0 && !KEPT_PORTS.contains(&one.port)
+        })
+}
+
+fn is_reach(hosts: &Hosts) -> bool {
+    match hosts {
+        Hosts::Any(_) => true,
+        Hosts::These(found) => {
+            (1..=MAX_HOSTS).contains(&found.len())
+                && are_distinct(found.iter())
+                && found
+                    .iter()
+                    .all(|host| is_host(host.strip_prefix("*.").unwrap_or(host)))
+        }
+    }
+}
+
+fn are_connects(found: &BTreeMap<String, ConnectSection>) -> bool {
+    found.len() <= MAX_PORTS
+        && found.iter().all(|(name, one)| {
+            is_word(name, 40, b"_-")
+                && (1..=MAX_PORTS).contains(&one.ports.len())
+                && are_distinct(one.ports.iter())
+                && !one.ports.contains(&0)
+                && is_reach(&one.hosts)
+                && are_translations(&one.why)
+        })
+}
+
 fn are_peers(own: &str, found: &[String]) -> bool {
-    are_distinct(found.iter())
-        && found
-            .iter()
-            .all(|peer| valid_plugin_id(peer) && peer != own)
+    are_distinct(found.iter()) && found.iter().all(|peer| is_party(peer) && peer != own)
 }
 
 fn are_heard(manifest: &PluginManifest) -> bool {
@@ -150,6 +212,7 @@ fn are_heard(manifest: &PluginManifest) -> bool {
     manifest.subscriptions.iter().all(|one| {
         let source = &one.source;
         source == PLATFORM
+            || is_field_interface(source)
             || source == &manifest.id
             || peers.listens.contains(source)
             || peers.optional.contains(source)
@@ -196,7 +259,7 @@ fn gaps(text: &str) -> BTreeSet<&str> {
         .collect()
 }
 
-fn are_translations(texts: &BTreeMap<String, String>) -> bool {
+pub(super) fn are_translations(texts: &BTreeMap<String, String>) -> bool {
     texts.get("en").is_some_and(|english| {
         texts
             .values()

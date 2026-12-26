@@ -22,14 +22,14 @@ export function AppTile({ card }: { card: StoreCardView }) {
     <Tile
       flush
       wrapped
-      warning={isWaiting}
+      warning={isWaiting || card.needsUpdate}
       leading={<AppMark card={card} />}
       title={
         <Link href={appHref(card.id)} className="rounded-sm no-underline outline-none hover:underline focus-visible:ring-2 focus-visible:ring-ring/40">
           {card.name}
         </Link>
       }
-      description={isWaiting ? t('store.settings.needs', { name: card.name, settings: card.needs.join(', ') }) : card.summary}
+      description={card.needsUpdate ? t('store.needsUpdate') : isWaiting ? t('store.settings.needs', { name: card.name, settings: card.needs.join(', ') }) : card.summary}
       trailing={action}
     >
       {card.screenshot ? (

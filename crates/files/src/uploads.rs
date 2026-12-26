@@ -6,13 +6,17 @@ use std::sync::{Arc, Mutex, PoisonError};
 use std::time::{Duration, SystemTime};
 
 use acloud_base::secret::random_token;
-use acloud_base::{Error, Result};
+use acloud_base::{Db, Error, Result};
 use bytes::Bytes;
 use futures_util::Stream;
 use tokio::fs;
 
-use crate::blobs::{Blobs, StoredBlob, StreamError};
+use crate::blobs::{Blobs, Staged, StoredBlob, StreamError};
 use crate::pipeline::write_file;
+
+mod reservation;
+
+use reservation::Reservation;
 
 const MAX_NAME_LENGTH: usize = 128;
 const STALE_AFTER: Duration = Duration::from_secs(24 * 60 * 60);
@@ -31,9 +35,16 @@ pub struct Chunk {
 
 #[derive(Clone, Debug)]
 pub struct Uploads {
+    db: Db,
     root: PathBuf,
     blobs: Blobs,
     sizes: Arc<Mutex<Sizes>>,
+}
+
+#[derive(Clone, Copy, Debug, Default)]
+pub struct Space {
+    pub limit: Option<i64>,
+    pub declared: Option<i64>,
 }
 
 #[derive(Clone, Copy, Debug)]
@@ -89,10 +100,18 @@ fn not_found(error: std::io::Error) -> Error {
     }
 }
 
+fn if_present<T>(found: std::io::Result<T>) -> Result<Option<T>> {
+    match found {
+        Err(error) if error.kind() == ErrorKind::NotFound => Ok(None),
+        other => Ok(Some(other?)),
+    }
+}
+
 impl Uploads {
     pub fn open(root: &Path, blobs: Blobs) -> Result<Self> {
         std::fs::create_dir_all(root)?;
         Ok(Self {
+            db: blobs.db().clone(),
             root: root.to_owned(),
             blobs,
             sizes: Arc::default(),
@@ -125,7 +144,7 @@ impl Uploads {
         upload: Upload<'_>,
         chunk: &str,
         body: S,
-        limit: Option<i64>,
+        space: Space,
     ) -> Result<()>
     where
         S: Stream<Item = std::result::Result<Bytes, E>> + Send,
@@ -137,24 +156,30 @@ impl Uploads {
         if siblings.len() >= MAX_CHUNKS && !siblings.iter().any(|existing| existing.name == chunk) {
             return Err(Error::QuotaExceeded);
         }
+        let mut reservation = match space.limit {
+            Some(limit) => {
+                let open = Reservation::open(self, upload, chunk, limit, space.declared);
+                Some(open.await?)
+            }
+            None => None,
+        };
+        let stored = receive(&folder, chunk, body, reservation.as_mut()).await;
+        if stored.is_err()
+            && let Some(reservation) = reservation
+        {
+            reservation.give_back().await;
+        }
+        stored
+    }
+
+    async fn stored_beside(&self, upload: Upload<'_>, chunk: &str) -> Result<i64> {
+        let siblings = self.chunks(upload).await?;
         let own: i64 = siblings
             .iter()
             .filter(|existing| existing.name != chunk)
             .map(|existing| existing.size)
             .sum();
-        let elsewhere = self.open_bytes(upload).await?;
-        let room = limit.map(|limit| limit - own - elsewhere);
-        let temporary = folder.join(format!("{TEMP_PREFIX}{}", random_token(16)));
-        let written = write_stream(&temporary, body, room).await;
-        if let Err(error) = written {
-            discard(&temporary).await;
-            return Err(error);
-        }
-        if let Err(error) = fs::rename(&temporary, folder.join(chunk)).await {
-            discard(&temporary).await;
-            return Err(not_found(error));
-        }
-        Ok(())
+        Ok(own.saturating_add(self.open_bytes(upload).await?))
     }
 
     async fn open_bytes(&self, except: Upload<'_>) -> Result<i64> {
@@ -162,7 +187,7 @@ impl Uploads {
         let mut uploads = fs::read_dir(&user).await.map_err(not_found)?;
         let mut total = 0_i64;
         while let Some(upload) = uploads.next_entry().await? {
-            if upload.file_name() == except.name || !upload.metadata().await?.is_dir() {
+            if upload.file_name() == except.name {
                 continue;
             }
             total = total.saturating_add(self.folder_total(&upload.path()).await?);
@@ -171,7 +196,11 @@ impl Uploads {
     }
 
     async fn folder_total(&self, folder: &Path) -> Result<i64> {
-        let modified = fs::metadata(folder).await?.modified()?;
+        let found = if_present(fs::metadata(folder).await)?;
+        let Some(found) = found.filter(std::fs::Metadata::is_dir) else {
+            return Ok(0);
+        };
+        let modified = found.modified()?;
         let is_settled = modified.elapsed().is_ok_and(|age| age > FRESH_FOLDER);
         let cached = self
             .sizes
@@ -183,17 +212,18 @@ impl Uploads {
             return Ok(total);
         }
         let mut total = 0_i64;
-        let mut entries = fs::read_dir(folder).await?;
+        let Some(mut entries) = if_present(fs::read_dir(folder).await)? else {
+            return Ok(0);
+        };
         while let Some(entry) = entries.next_entry().await? {
-            let metadata = entry.metadata().await?;
-            if metadata.is_file() {
-                total = total.saturating_add(i64::try_from(metadata.len()).unwrap_or(i64::MAX));
-            }
+            total = total.saturating_add(chunk_of(&entry).await?.map_or(0, |chunk| chunk.size));
         }
-        self.sizes
-            .lock()
-            .unwrap_or_else(PoisonError::into_inner)
-            .insert(folder.to_path_buf(), (modified, total));
+        if is_settled {
+            self.sizes
+                .lock()
+                .unwrap_or_else(PoisonError::into_inner)
+                .insert(folder.to_path_buf(), (modified, total));
+        }
         Ok(total)
     }
 
@@ -202,16 +232,7 @@ impl Uploads {
         let mut entries = fs::read_dir(&folder).await.map_err(not_found)?;
         let mut chunks = Vec::new();
         while let Some(entry) = entries.next_entry().await? {
-            let Ok(name) = entry.file_name().into_string() else {
-                continue;
-            };
-            let metadata = entry.metadata().await?;
-            if metadata.is_file() && validate("chunk", &name).is_ok() {
-                chunks.push(Chunk {
-                    name,
-                    size: i64::try_from(metadata.len()).unwrap_or(i64::MAX),
-                });
-            }
+            chunks.extend(chunk_of(&entry).await?);
         }
         Ok(sorted(chunks))
     }
@@ -252,6 +273,7 @@ impl Uploads {
     }
 
     pub async fn sweep(&self) -> Result<u64> {
+        reservation::sweep(self).await?;
         let mut removed = 0;
         let mut users = fs::read_dir(&self.root).await?;
         while let Some(user) = users.next_entry().await? {
@@ -263,19 +285,56 @@ impl Uploads {
     }
 }
 
-async fn write_stream<S, E>(path: &Path, body: S, room: Option<i64>) -> Result<()>
+async fn chunk_of(entry: &fs::DirEntry) -> Result<Option<Chunk>> {
+    let Ok(name) = entry.file_name().into_string() else {
+        return Ok(None);
+    };
+    if validate("chunk", &name).is_err() {
+        return Ok(None);
+    }
+    let found = if_present(entry.metadata().await)?.filter(std::fs::Metadata::is_file);
+    Ok(found.map(|metadata| Chunk {
+        name,
+        size: i64::try_from(metadata.len()).unwrap_or(i64::MAX),
+    }))
+}
+
+async fn receive<S, E>(
+    folder: &Path,
+    chunk: &str,
+    body: S,
+    reservation: Option<&mut Reservation<'_>>,
+) -> Result<()>
 where
     S: Stream<Item = std::result::Result<Bytes, E>> + Send,
     E: Into<StreamError>,
 {
-    if let Some(parent) = path.parent()
-        && !fs::try_exists(parent).await.map_err(not_found)?
-    {
+    if !fs::try_exists(folder).await.map_err(not_found)? {
         return Err(Error::NotFound);
     }
-    write_file(path.to_path_buf(), body, room, false, None::<()>).await?;
-
+    let target = folder.join(chunk);
+    let Some(reservation) = reservation else {
+        let mut part = partial(folder, &random_token(16));
+        write_file(part.path.clone(), body, None, false, None::<()>).await?;
+        fs::rename(&part.path, target).await.map_err(not_found)?;
+        part.is_kept = true;
+        return Ok(());
+    };
+    let mut part = partial(folder, &reservation.id().to_string());
+    let counted = reservation.counting(body);
+    let written = write_file(part.path.clone(), counted, None, false, None::<()>).await;
+    reservation.refused()?;
+    written?;
+    reservation.finish(&part.path, &target).await?;
+    part.is_kept = true;
     Ok(())
+}
+
+fn partial(folder: &Path, name: &str) -> Staged {
+    Staged {
+        path: folder.join(format!("{TEMP_PREFIX}{name}")),
+        is_kept: false,
+    }
 }
 
 async fn discard(path: &Path) {

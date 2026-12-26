@@ -48,6 +48,23 @@ test('letters still on their way when the app is updated are in the text', async
   await expect(editor(page)).toHaveText('Pier 4 opens again at noon')
 })
 
+test('letters still on their way are in the text when somebody reloads before the page hears of the update', async ({ page }) => {
+  await writeAround(page)
+  await page.waitForTimeout(500)
+  await page.request.post('/__mock/rooms/slow?line=700')
+  await page.keyboard.type(' again', { delay: 30 })
+
+  await update(page)
+  await page.reload()
+
+  await expect(editor(page)).toHaveAttribute('contenteditable', 'true', { timeout: 15_000 })
+  await page.request.post('/__mock/rooms/slow?')
+  await expect(editor(page)).toHaveText('Pier 4 opens again at noon')
+  await page.waitForTimeout(500)
+  await page.reload()
+  await expect(editor(page)).toHaveText('Pier 4 opens again at noon')
+})
+
 test('a text that cannot be opened again after an update says so', async ({ page }) => {
   await writeAround(page)
   await page.route('**/apps/showcase/draft', (route) => route.abort())

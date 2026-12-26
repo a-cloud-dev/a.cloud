@@ -5,13 +5,14 @@ use acloud_core::capabilities::{
     Capabilities, CapabilityError, Grantee, Invocation, Principal, RoomGuard, RoomRight,
     RoomRights, Watcher,
 };
+use acloud_core::iam::{Condition, Effect, RuleFields};
 use serde_json::json;
 
 use crate::component_http::live::{Editing, editing};
 use crate::component_http::platform::{SCHEMA, release};
 use crate::component_http::world::World;
 
-const DRAFTS: &str = "[[resources]]\nkind = \"draft\"\nactions = [\"share\"]\nlive = \"guarded\"\n";
+const DRAFTS: &str = "[[resources]]\nkind = \"draft\"\nactions = [\"share\"]\nto_see = \"share\"\nlive = \"guarded\"\n";
 const AT_ONCE: Duration = Duration::from_secs(1);
 const NOTHING: RoomRights = RoomRights {
     read: false,
@@ -160,6 +161,36 @@ async fn a_room_may_take_its_rights_from_several_things() {
     wiki.share("note", "lock", &["edit", "share"]).await;
     assert_eq!(wiki.rights().await, WRITING);
     wiki.revoke(space).await;
+    assert_eq!(wiki.rights().await, NOTHING);
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn a_rule_against_the_thing_itself_closes_a_guarded_room() {
+    let mut editing = editing().await;
+    let wiki = Wiki::of_an_open_app(&mut editing).await;
+    wiki.share("note", "space", &["edit"]).await;
+    wiki.say(&wiki.owns(), &of_the_space())
+        .await
+        .expect("guarded");
+    assert_eq!(wiki.rights().await, WRITING);
+
+    let cloud = editing.world.app.resolve::<Cloud>().await;
+    let fields = RuleFields {
+        name: "keep out".to_owned(),
+        description: String::new(),
+        effect: Effect::Deny,
+        actions: vec!["plugin:gallery:draft:share".to_owned()],
+        principal: Some(acloud_core::iam::Principal::User(wiki.member)),
+        scope: None,
+        condition: Condition::Always,
+        enabled: true,
+    };
+    cloud
+        .iam
+        .create_rule(wiki.owner, &fields)
+        .await
+        .expect("a rule");
+
     assert_eq!(wiki.rights().await, NOTHING);
 }
 

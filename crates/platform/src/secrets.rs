@@ -1,7 +1,7 @@
 use acloud_core::capabilities::{Capabilities, Invocation, PlatformTransaction};
 use acloud_runtime::{Fault, Val};
 
-use crate::convert::{malformed, text};
+use crate::convert::{bytes, list, malformed, text};
 use crate::fault;
 
 pub(crate) async fn call(
@@ -29,17 +29,29 @@ pub(crate) async fn call(
     }
 }
 
+pub(crate) fn signs(function: &str) -> bool {
+    matches!(function, "sign-jwt" | "sign" | "public-key")
+}
+
 pub(crate) async fn sign(
     capabilities: &Capabilities,
     invocation: &Invocation,
-    args: &[Val],
+    (function, args): (&str, &[Val]),
 ) -> Result<Option<Val>, Fault> {
-    let [name, claims] = args else {
-        return Err(malformed());
+    let done = match (function, args) {
+        ("sign-jwt", [name, claims]) => capabilities
+            .sign_jwt(invocation, text(name)?, text(claims)?)
+            .await
+            .map(Val::String),
+        ("sign", [name, content]) => capabilities
+            .sign(invocation, text(name)?, bytes(list(content)?)?)
+            .await
+            .map(|signature| Val::List(signature.into_iter().map(Val::U8).collect())),
+        ("public-key", [name]) => capabilities
+            .public_key(invocation, text(name)?)
+            .await
+            .map(Val::String),
+        _ => return Err(malformed()),
     };
-    capabilities
-        .sign_jwt(invocation, text(name)?, text(claims)?)
-        .await
-        .map(|token| Some(Val::String(token)))
-        .map_err(fault)
+    done.map(Some).map_err(fault)
 }

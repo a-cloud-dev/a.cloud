@@ -12,6 +12,10 @@ pub enum ComponentError {
     UnknownGeneration { generation: i64 },
     #[error("{plugin} belongs to another signing authority")]
     ForeignPublisher { plugin: String },
+    #[error(
+        "Another publisher's app named {plugin} left its data here. Delete that data in the App Store first."
+    )]
+    LeftData { plugin: String },
     #[error("component admission is no longer authorized")]
     AdmissionRefused,
     #[error("{plugin} already answers {claim}")]
@@ -20,6 +24,8 @@ pub enum ComponentError {
     NotDeclared,
     #[error("this version of a.cloud does not support the permission {capability}")]
     UnsupportedCapability { capability: String },
+    #[error("port {port} is already used by {app}")]
+    PortTaken { port: String, app: String },
     #[error(transparent)]
     Core(#[from] crate::Error),
 }

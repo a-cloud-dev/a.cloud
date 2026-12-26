@@ -30,6 +30,7 @@ pub struct Actor<'a> {
 pub enum Verdict<T> {
     Allowed(T),
     Refused(&'static str),
+    Unavailable(&'static str),
 }
 
 pub(super) const NOT_ACTIVE: &str = "the plugin is not active";

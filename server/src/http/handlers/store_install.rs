@@ -115,7 +115,7 @@ pub(crate) async fn install(
     runtime: Inject<ComponentRuntime>,
     Valid(input): Valid<InstallAppInput>,
 ) -> Result<Response> {
-    let found = catalog::load_for(&cloud, &headers).await?;
+    let found = catalog::load_for(&cloud, &runtime, &headers).await?;
     let app = found
         .apps
         .into_iter()
@@ -344,6 +344,7 @@ fn refused(error: RuntimeFailure) -> Failure {
         }
         RuntimeFailure::Component(
             foreign @ (ComponentError::ForeignPublisher { .. }
+            | ComponentError::LeftData { .. }
             | ComponentError::AdmissionRefused
             | ComponentError::Claimed { .. }),
         ) => Failure::invalid("plugin", foreign.to_string()),

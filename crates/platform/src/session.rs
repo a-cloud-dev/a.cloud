@@ -7,8 +7,8 @@ use async_trait::async_trait;
 use crate::{
     access,
     blobs::Blobs,
-    convert::{malformed, optional, string},
-    directory, files,
+    convert::{malformed, optional, string, subject},
+    directory, fault, files,
     http::{Exchange, Gateway},
     live, notifications, outgoing, reading, search, secrets, servers, sql, unavailable, webhooks,
     work,
@@ -18,6 +18,7 @@ struct Ready {
     invocation: Invocation,
     transaction: PlatformTransaction,
     read_only: bool,
+    zone: String,
     caller: Option<String>,
 }
 
@@ -34,7 +35,7 @@ impl Session {
         capabilities: Capabilities,
         host: &SqlHost,
         invocation: Result<Invocation, Fault>,
-        (files, read_only, chain): (Vec<String>, bool, &[PluginId]),
+        (files, read_only, zone, chain): (Vec<String>, bool, &str, &[PluginId]),
         gateway: Arc<Gateway>,
     ) -> Self {
         let ready = invocation.map(|invocation| Ready {
@@ -45,6 +46,7 @@ impl Session {
             ),
             invocation,
             read_only,
+            zone: zone.to_owned(),
             caller: calling(chain),
         });
         Self {
@@ -97,6 +99,22 @@ async fn content(
     call.run(function, args).await
 }
 
+async fn admit(
+    capabilities: &Capabilities,
+    invocation: &Invocation,
+    (read_only, zone): (bool, &str),
+    (interface, function, args): (&str, &str, &[Val]),
+) -> Result<(), Fault> {
+    if read_only && !reading::allows(interface, function, args) {
+        return Err(Fault::new(FaultKind::Denied, ""));
+    }
+    if interface == "files" || (interface == "live" && opens_a_file(function, args)) {
+        let asked = capabilities.require_files_from(invocation, zone);
+        asked.await.map_err(fault)?;
+    }
+    Ok(())
+}
+
 #[async_trait]
 impl PlatformSession for Session {
     async fn call(&mut self, request: PlatformRequest<'_>) -> Result<Option<Val>, Fault> {
@@ -104,9 +122,8 @@ impl PlatformSession for Session {
         let (capabilities, invocation) = (&self.capabilities, &ready.invocation);
         let PlatformRequest { function, args, .. } = request;
         let interface = name_of(request.interface);
-        if ready.read_only && !reading::allows(interface, function, args) {
-            return Err(Fault::new(FaultKind::Denied, ""));
-        }
+        let place = (ready.read_only, ready.zone.as_str());
+        admit(capabilities, invocation, place, (interface, function, args)).await?;
         match interface {
             "authorization" => {
                 access::authorization(capabilities, invocation, function, args).await
@@ -138,8 +155,8 @@ impl PlatformSession for Session {
                 };
                 content(name, &mut ready.transaction, held, (function, args)).await
             }
-            "secrets" if function == "sign-jwt" => {
-                secrets::sign(capabilities, invocation, args).await
+            "secrets" if secrets::signs(function) => {
+                secrets::sign(capabilities, invocation, (function, args)).await
             }
             "secrets" => secrets::call(&mut ready.transaction, function, args).await,
             "identity" if function == "caller" => {
@@ -174,6 +191,13 @@ impl PlatformSession for Session {
         }
         self.blobs.close(&self.capabilities).await;
     }
+}
+
+fn opens_a_file(function: &str, args: &[Val]) -> bool {
+    matches!(function, "read" | "seed" | "revert" | "clear")
+        && args
+            .first()
+            .is_some_and(|about| subject(about).is_ok_and(|(kind, _)| kind == "file"))
 }
 
 fn calling(chain: &[PluginId]) -> Option<String> {

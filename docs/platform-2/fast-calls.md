@@ -19,7 +19,7 @@ A call from one plugin to another should cost so little that nobody designs arou
 | Hop with small values, first use in this request | 15 µs median |
 | Moving 1 MiB of bytes | At most twice the time of two plain memory copies |
 | SQL queries for the right to call, per hop | 0 |
-| Time until a revocation is effective everywhere | Before the request that revoked it returns |
+| Time until a revocation is effective everywhere | Before the request that revoked it returns, 4 s at most |
 
 ## Rights in memory, never stale
 
@@ -87,6 +87,83 @@ A benchmark compares a hop with a native function call, a direct component link 
 
 A user or generation that the snapshot does not know yet is looked up in the database. A refused hop is also written to the database as before.
 
+## One number: 4 seconds
+
+A right that was taken away is gone on every server after 4 s at most, also on a server that hears no notice or has lost the database. This holds for everything a server keeps to decide about a right.
+
+Everything hangs on one proof, which the lease below renews every 500 ms: "the state of rights has revision N", trusted for 3 s. The fourth second is for one question to the database.
+
+| What is kept | When it counts | Without a proof |
+| --- | --- | --- |
+| Entry to an app, calls between apps | The proof shows the revision of the snapshot | Asks the database |
+| Deny rules, network zones, refused networks, servers people entered in apps, public addresses of apps | The proof shows the revision they were read with, noted in the same statement or before it | Asks the database |
+| A sign-in with a password or an app password | Only the slow check of the password is kept. Each use asks the database whether account, password and second factor still stand. The kept name is a digest with a secret of the process, it goes after 30 s, and one person has 64 at most | Asks the database |
+| A connection of a permanent part | Asked again as soon as the revision changes | Asks the database after 3 s, closes at 4 s |
+| An open connection to a server entered in an app or to a public host | Only until the revision changes. The next request then opens a new one | Closes after 3 s |
+| The files of an app for 15 minutes after its update, for pages still open with the edition before | Only the files are kept. Each request checks the entry to the app like any other, and the trust in the publisher in the database | Asks the database |
+| The stream of an open page and its live rooms | Session, account, entry from the network the visitor comes from, and each room: asked again every second and 0.1 s after a notice | The whole stream ends 4 s after the last answer |
+
+- An old proof does not end anything. The server asks the database once more and repeats that every 250 ms. Only when no answer has come 3.75 s after the last good one, or the right is gone, the connection closes. The last quarter of the second is for the closing itself. A database that stands still for two seconds throws nobody out; one that answers nothing for 3.75 s ends streams, rooms and connections, and the pages come back by themselves.
+- A new password, a removed app password, a blocked account, a role taken over from the sign-in provider and a refused network raise the revision like every other right.
+- Two things are not covered. A request that has begun runs to its end, a large download too. The stream that tells an open page "there is something new" ends at once with a notice, without one after 5 minutes at the latest. It carries no content, and what the page then loads is checked like every request. That is the stream of the shell (`news_stream.rs`). The stream of the page of an app carries what is written in its live rooms and is therefore held like them.
+- Live rooms are asked about on a schedule and do not wait for a revision, because what opens a file room changes with every share, move and group, and also by the clock: a share can expire. One row that every moved file writes to would make all moves wait for each other.
+- One server asks about its streams and rooms in parts of about 1,000, two at a time. A new stream goes into the first part with fewer than 100 entries, which leaves space for its rooms, and a stream that outgrows its part takes its next room to the emptiest one. So 1,000 pages that open eight rooms each make ten parts of 900. Each part is one read-only transaction that sees one state and costs **18 statements at most, for 3 rooms as for 1,000**. Each part has its own 3.75 s, so a slow one ends nothing but its own streams. The next question starts one second after the last one started, not after it ended.
+- A server that could not ask says "later" and ends the stream. The page comes back after a random 2 to 20 s, then 4 to 40 s, then 6 to 60 s, so that a slow database is not met by all pages at once. It comes back at an address that says up to when it was up to date, and loads its data again only if something changed since. A server remembers changes for 60 s; when it does not know, because that is longer ago, notices were lost or it has just started, the page loads. After five tries without an answer the page loads as well. A room whose right could not be looked up is asked for again in the same rhythm (`clock.rs`: `a_server_without_a_database_lets_a_page_go_in_time_and_not_as_refused`).
+- Only a room or a stream that was really refused is told so, and the editor closes.
+- A room without a free seat is tried once more after 46 to 48 s, when the seats of a lost server are free again. Then the app is told that it is full. One window more than a person may have open waits 60 to 90 s between tries and loads nothing meanwhile.
+- A seat ends when the page leaves the room, on every server. A lost notice or a seat that ran out is found with the next round, 10 s later at most. The page is then asked whether it is still there and takes a new seat if it is.
+- A page that reads nothing cannot hold on: the end of its session or of a room does not wait for what is still being sent.
+- Seats are limited: 32 rooms in one stream, 256 for one person over all servers, 100 seats in one room of which one person has 8 at most, 8,000 rooms on one server. One person has 64 open streams on one server at most, which is 64 visible windows. A seat whose server died stops counting after 45 s.
+- All the connections of one server cost **6 statements at most**: the permanent parts, three for networks and rules of apps, the app passwords of everybody connected (17 ms for 8,000 connections at load average 25), the servers apps may reach. The revision is read before the question, so a change in between leads to the next question.
+
+Measured on 2026-12-25 on a shared Mac, load average 28 to 37, unoptimised build, PostgreSQL on the same machine. Each room has another person with an own session and stream, a third each are shared things, guarded things and files in a folder shared with a group. Medians of 20.
+
+| Rooms asked about | Statements | Time |
+| --- | --- | --- |
+| 1 | 15 | 6 ms |
+| 3 | 18 | 9 ms |
+| 100 | 18 | 27 ms |
+| 1,000, one part | 18 | 162 ms |
+| 8,000 in eight even parts | 8 times 18 | 875 ms, slowest 1.05 s, the longest single part 365 ms |
+| 8,000 as a full server asks, 1,000 pages with eight rooms each in ten parts, load average 40 to 47 | 10 times 18 | 1.8 s, slowest 5.0 s, the longest single part 1.5 s |
+
+A part has to be answered 3.75 s after its last good question began, and the next question begins when the last one is answered, one second after its start at the earliest. So **a round may take about 1.8 s**, not 3.75 s, if every part is to be in time again and again. Waiting for a turn counts. Both ways of dividing the rooms take equally long side by side (2.4 and 2.5 s median at load average 39 to 49), so the difference in the table is the busy machine. There even the median reached the 1.8 s and the slowest round took 5.0 s: parts that come last would be too late, their pages would lose the connection and come back. A full server is therefore not proven on such a machine. At load average 70 to 120 a single part took up to 5.2 s. A full server therefore needs a database that is not overloaded like this. An optimised build and more rooms than 8,000 were not measured; more are refused.
+
+A kept sign-in costs one statement with an app password (0.6 ms) and two with the password of the account (2 ms), measured at load average 28. Before, it cost none and could be 30 s old.
+
+### Every kept thing and the test that shows it gone
+
+"Withdrawn" is a change that is announced, "silent" a server that hears no notice, "no database" one that cannot ask. All of them within 4 s, on another server than the one that changed the right unless noted.
+
+| Kept | Withdrawn | Silent | No database |
+| --- | --- | --- | --- |
+| Rights of apps and calls | `rights.rs`: `a_revoked_edge_is_refused_as_soon_as_the_revocation_returned` | `a_cut_notification_channel_keeps_no_revoked_right`, `an_expired_lease_asks_the_database` | `an_unreachable_database_ends_in_denial` |
+| Deny rules | `iam/nodes.rs`: `a_rule_changed_on_one_node_counts_on_the_other_at_once` | `a_node_that_hears_nothing_knows_a_new_rule_in_time` | none, asks the database each time |
+| Networks and refused networks | `component_activation/clock.rs` | `a_server_that_hears_nothing_knows_a_refused_network_in_time` | the same test |
+| Public addresses of apps | `served.rs`: `a_withdrawn_app_and_a_removed_person_are_out_with_the_next_request`, same server | `served/unheard.rs` | none, asks the database each time |
+| Sign-ins with a password | `it/accounts_review.rs`: `revoked_tokens_stop_working_in_other_processes` | `a_server_that_hears_nothing_ends_kept_sign_ins_in_time` | the same test |
+| Ports and their connections | `parts_changes.rs`: port, app off, app removed | `component_http/clock.rs`: `a_server_that_hears_nothing_closes_a_port_in_time` | `a_server_without_a_database_closes_a_port_in_time` |
+| Connections of a person to a port | `parts.rs`: app password, account, zone | `a_node_that_hears_nothing_closes_the_connections_of_a_deleted_app_password`, `clock.rs`: `a_server_that_hears_nothing_closes_a_port_outside_the_network` | as the port |
+| Connections an app opens | `parts_outgoing.rs`: `a_withdrawn_right_ends_what_is_open_on_every_node_and_opens_nothing_more` | `a_node_that_hears_nothing_ends_what_is_open_in_time` | `a_node_without_a_database_ends_what_is_open_in_time` |
+| Work of a permanent part | `parts_work.rs`: `a_part_with_work_runs_on_when_no_port_is_allowed_any_more`, same server | `a_node_that_hears_nothing_ends_the_work_of_a_switched_off_app_in_time` | as the port |
+| Open connections to entered servers | `withdrawal.rs`: `withdrawing_closes_the_connection_that_was_kept` for right, entry and app | `a_server_that_no_longer_knows_the_rights_closes_what_it_kept` | the same test |
+| An answer still arriving from an entered server | `withdrawing_ends_an_answer_that_is_still_arriving` | the same test, its server has no proof at all | `without_a_database_an_answer_that_is_still_arriving_ends` |
+| Live rooms | `live.rs`, `live_guards.rs`: share, person, app, guard | `clock.rs`: `a_server_that_hears_nothing_closes_a_room_in_time` | `a_server_without_a_database_lets_a_page_go_in_time_and_not_as_refused` |
+| Stream of the page of an app | `live_sessions.rs`: `a_stream_ends_with_its_session`, `a_stream_ends_when_its_address_is_no_longer_in_the_network` | `a_server_that_hears_nothing_ends_a_stream_with_its_session`, `a_server_that_hears_nothing_ends_a_stream_outside_the_network` | as the rooms |
+| Idle connection to a public host | `suite/border.rs`: `an_open_connection_to_a_network_refused_since_carries_no_further_request`, same server | kept in the same place as for entered servers, no test of its own | the same |
+
+Without such a test, because the promise does not hold there:
+
+| Kept | How long | What it can do |
+| --- | --- | --- |
+| Stream "there is something new" (`news_stream.rs`) | Ends at once with a notice (`an_ended_session_closes_its_stream_at_once`), otherwise 5 minutes | Says that there is something, never what |
+| A request that has begun, also a download or an answer of an app | To its end | What it was allowed when it began |
+| An answer still arriving from a public host an app may call | The time limit of the request | The connection is not tied to an app. Each new request is checked |
+| Database logins of an app (`capabilities/sql/pool.rs`) | Idle 30 s | Reached only through a call, and each call is checked |
+| An action the assistant waits to have confirmed (`ai/pending.rs`) | 10 minutes | App, zone and rights are checked again when it is confirmed |
+| Keys and addresses of a sign-in provider (`identity/oidc`) | 10 minutes and 1 hour | A key the provider withdrew signs in until then |
+| Own network addresses (`outward/surroundings.rs`) | 60 s | A new own address counts as foreign until then |
+
 Deny rules are read from `iam_rules` through `crates/core/src/iam/plugin`, which the capabilities call for every right on a resource. Deny rules, group membership, resource shares and declared kinds are not in the snapshot, so it cannot keep them alive after a revocation. Whoever moves one of them into it has to add its table to the revision triggers first (`iam_rules`, `group_members`, the resource tables; accounts and artifacts are covered) and a test that revokes it.
 
 ## How the rights check stays correct
@@ -95,7 +172,9 @@ The database holds one revision. Deferred triggers raise it once in every transa
 
 A node renews its lease every 500 ms: in one statement it locks the revision row for reading and records itself and the revision it holds. That lock waits for every uncommitted change and makes every later change wait for the renewal. A lease counts from the moment before the renewal started, on the node's own monotonic clock and also on its wall clock, and is trusted for 3 s. A new snapshot is installed only while the node's row is still there.
 
-The request that changed a right calls `settle_rights` before it answers. It waits until every node row shows the new revision, at most 4 s on its own monotonic clock, then removes the rows that did not, and says how many there were.
+Whoever changes a right in the core ends the transaction with `commit_rights`. Before the commit it asks, over the connection of the transaction, whether the revision was raised, and notes the new number for the request it runs in. A request without such a note asks nothing and waits for nobody: an upload never does.
+
+A request with a note calls `settle_rights` before it answers. It waits until every node row shows that revision, at most 4 s after the commit, the wait for a connection included. Then the answer is the normal one in every case: the change is stored, and a node that did not confirm has lost its lease by then. The rows of such nodes are removed right after the answer, and the log says so. A place that changes rights without `commit_rights` would only be answered too early, the lease ends either way.
 
 ### A node that does not answer
 
@@ -105,12 +184,15 @@ A node that died, or cannot reach the database, keeps its row. The request that 
 - The silent node may still use its old snapshot while its lease lasts, at most 3 s. The revocation is committed but not yet effective there.
 - After that it has no lease. It asks the database, which already has the revocation, and if it cannot, it denies.
 
-Proof, all in `crates/core/tests/component_activation/rights.rs`:
+Proof, where no file is named in `crates/core/tests/component_activation/rights.rs`:
 
 | Statement | Test |
 | --- | --- |
 | The request is not answered while a node is unconfirmed, the node is counted, and without its lease it denies | `a_node_that_cannot_confirm_is_reported_and_denies_without_its_lease` |
 | Without a lease a node uses the database, not old rights | `an_expired_lease_asks_the_database` |
+| A change of rights is noted for its request, another change is not | `raises.rs`: `every_change_of_rights_is_noted_for_its_request`, `a_change_that_touches_no_right_is_not_noted` |
+| Without a free connection the answer comes after 4 s | `raises.rs`: `without_a_free_connection_the_answer_comes_within_the_promised_time` |
+| A stored change is a success although no node can be asked, and an upload does not wait | `server/tests/settling.rs` |
 | A dead node delays one request by one lease and is then removed | `a_dead_node_delays_the_request_for_one_lease_only` |
 | An unreachable database ends in denial | `an_unreachable_database_ends_in_denial` |
 | A node stopped inside a transaction holds no request up | `a_node_stopped_inside_a_transaction_holds_no_request_up` |

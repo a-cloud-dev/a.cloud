@@ -9,6 +9,8 @@ const CONTEXT: &str = ".";
 const IMAGE: &str = "acloud-ci-db:local";
 const READY_ATTEMPTS: u32 = 120;
 
+const SHARED_MEMORY: &str = "512m";
+
 pub fn database_args(names: &Names) -> Vec<String> {
     let data = format!("{}:/var/lib/postgresql/data", names.data);
     strings(&[
@@ -18,6 +20,8 @@ pub fn database_args(names: &Names) -> Vec<String> {
         &names.database,
         "--network",
         NETWORK,
+        "--shm-size",
+        SHARED_MEMORY,
         "--env",
         "POSTGRES_USER=acloud",
         "--env",

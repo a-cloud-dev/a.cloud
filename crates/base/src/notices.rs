@@ -8,7 +8,7 @@ use crate::{Error, Result, Tx, is_own_path};
 
 const MAX_TITLE: usize = 300;
 const MAX_LIST: i64 = 100;
-const FORGET: [&str; 2] = [
+pub const FORGET: [&str; 2] = [
     "DELETE FROM suite_notifications WHERE app = $1 AND plugin_tenant IS NOT NULL",
     "DELETE FROM notification_preferences WHERE app = $1",
 ];

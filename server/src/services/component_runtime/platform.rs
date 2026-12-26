@@ -4,7 +4,7 @@ use acloud_core::Cloud;
 use acloud_core::capabilities::sql::{SecretVault, SqlHost, SqlLimits, VaultError};
 use acloud_core::capabilities::{Capabilities, CapabilityError};
 use acloud_core::plugins::ArtifactRef;
-use acloud_platform::Platform;
+use acloud_platform::{Border, Platform};
 
 use crate::identity::vault;
 use crate::services::ChildPainter;
@@ -47,21 +47,18 @@ pub(crate) struct SchemaFailure {
 }
 
 impl Services {
-    pub(super) async fn start(cloud: &Cloud) -> Result<Self, String> {
+    pub(super) async fn start(cloud: &Cloud, border: Border) -> Result<Self, String> {
         let capabilities = Capabilities::new(cloud.db.clone())
+            .with_proof(cloud.plugins.proof())
             .with_blobs(cloud.blobs.clone())
             .with_vault(Arc::new(AppKeyVault))
             .with_public_url(&laravel::config().app.url)
             .with_files(cloud.files.clone())
             .with_preview_painter(Arc::new(ChildPainter::default()));
-        let sql = SqlHost::new(
-            cloud.db.clone(),
-            Arc::new(AppKeyVault),
-            SqlLimits::default(),
-        );
+        let sql = SqlHost::new(cloud, Arc::new(AppKeyVault), SqlLimits::default());
         sql.recover().await.map_err(|error| error.to_string())?;
-        let platform =
-            Platform::new(capabilities.clone(), sql.clone()).map_err(|error| error.to_string())?;
+        let platform = Platform::new(capabilities.clone(), sql.clone(), border)
+            .map_err(|error| error.to_string())?;
         Ok(Self {
             capabilities,
             sql,

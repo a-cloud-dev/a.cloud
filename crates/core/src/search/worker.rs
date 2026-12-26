@@ -1,10 +1,19 @@
-use super::outbox::{Job, Lane, Op};
+use std::sync::PoisonError;
+use std::time::{Duration, Instant};
+
+use super::outbox::{Job, Lane, MAX_ATTEMPTS, Op, STALE_CLAIM_SECONDS};
 use super::{Kind, Search};
 use crate::Result;
+use crate::secret::unix_now;
 
 pub const FAST_BATCH: i64 = 200;
 pub const SLOW_BATCH: i64 = 20;
 const EMBED_BATCH: i64 = 64;
+const LONGEST_REST: Duration = Duration::from_secs(30);
+const IS_ANYTHING_WAITING: &str = r#"SELECT
+    EXISTS (SELECT 1 FROM search_outbox WHERE claimed_by IS NULL AND run_after <= $1 AND attempts < $2)
+    OR EXISTS (SELECT 1 FROM search_outbox WHERE claimed_by IS NOT NULL AND claimed_at < $3)
+    OR EXISTS (SELECT 1 FROM settings WHERE key = 'search.backfill' AND value LIKE '%"running":true%')"#;
 
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 pub struct WorkReport {
@@ -43,6 +52,35 @@ impl Search {
         report.done += usize::from(stepped);
         report.embedded = self.embed_pending(EMBED_BATCH).await.unwrap_or(0);
         Ok(report)
+    }
+
+    pub async fn work_if_waiting(&self, worker: &str) -> Result<WorkReport> {
+        if self.has_looked_lately() && !self.is_anything_waiting().await? {
+            return Ok(WorkReport::default());
+        }
+        let report = self.work_until_idle(worker).await?;
+        *self
+            .looked_at
+            .lock()
+            .unwrap_or_else(PoisonError::into_inner) = Some(Instant::now());
+        Ok(report)
+    }
+
+    fn has_looked_lately(&self) -> bool {
+        self.looked_at
+            .lock()
+            .unwrap_or_else(PoisonError::into_inner)
+            .is_some_and(|at| at.elapsed() < LONGEST_REST)
+    }
+
+    async fn is_anything_waiting(&self) -> Result<bool> {
+        let now = unix_now();
+        Ok(sqlx::query_scalar(IS_ANYTHING_WAITING)
+            .bind(now)
+            .bind(MAX_ATTEMPTS)
+            .bind(now - STALE_CLAIM_SECONDS)
+            .fetch_one(&self.db)
+            .await?)
     }
 
     pub async fn work_until_idle(&self, worker: &str) -> Result<WorkReport> {

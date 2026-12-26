@@ -114,7 +114,7 @@ impl Served {
         if parts.method == Method::OPTIONS && claim.claim.starts_with(DAV_ROOT) {
             return self.options(claim).await.map(Gate::Answered);
         }
-        let (person, caller) = self.sign_in(parts).await?;
+        let (person, caller) = self.sign_in(&claim.plugin, parts).await?;
         let fresh = self
             .cloud
             .plugins
@@ -165,7 +165,7 @@ impl Served {
         ))
     }
 
-    async fn sign_in(&self, parts: &Parts) -> Result<(i64, Caller), StatusCode> {
+    async fn sign_in(&self, plugin: &str, parts: &Parts) -> Result<(i64, Caller), StatusCode> {
         let (login, secret) = parts
             .headers
             .get(header::AUTHORIZATION)
@@ -177,7 +177,7 @@ impl Served {
         let (user, _) = self
             .cloud
             .tokens
-            .authenticate_app_token(&login, &secret, address)
+            .authenticate_for_path_of(plugin, &login, &secret, address)
             .await
             .map_err(reply::core_status)?;
         Ok((user.id, self.caller(parts, user.id).await?))

@@ -1,93 +1,59 @@
+mod address;
 mod feed;
+mod line;
 mod pace;
 mod rooms;
 
 use std::collections::BTreeSet;
 use std::sync::Arc;
+use std::sync::atomic::{AtomicI64, Ordering};
 use std::time::Duration;
 
 use acloud_base::secret::random_token;
 use acloud_core::Cloud;
 use acloud_core::capabilities::{Following, LiveChange, LiveSubject, now_millis};
+use acloud_core::identity::SessionKey;
 use acloud_runtime::{Caller, Identity};
 use axum::Extension;
 use axum::http::HeaderMap;
-use base64::Engine as _;
-use base64::engine::general_purpose::URL_SAFE_NO_PAD;
 use laravel::http::sse::{Event, EventStream, Sender};
 use laravel::prelude::*;
-use laravel::time::ToSpan;
-use serde::{Deserialize, Serialize};
+use serde::Serialize;
 use tokio::sync::broadcast::error::{RecvError, TryRecvError};
-use tokio::time::{Instant, interval, sleep, sleep_until};
+use tokio::sync::mpsc;
+use tokio::time::{Instant, interval, sleep, sleep_until, timeout};
 
+pub use self::address::Watching;
+pub(super) use self::address::address;
+
+use self::address::About;
 use self::feed::Feed;
+use self::line::Line;
 use self::pace::Pace;
-use self::rooms::{Line, Rooms};
+use self::rooms::Rooms;
 
 use crate::http::handlers::admin_component_views::runtime_failure;
 use crate::http::handlers::plugin_api::caller;
-use crate::http::handlers::plugin_files::path_of;
 use crate::http::middleware::zone::ResolvedZone;
 use crate::http::{Failure, Result};
-use crate::services::component_runtime::ComponentRuntime;
+use crate::identity::login::DEVICE_KEY;
+use crate::services::component_runtime::{ComponentRuntime, Unheld, Visitor};
 use crate::support::Account;
 use crate::support::plugin_page::Watched;
 
-const LINK_MINUTES: i32 = 60;
 const STREAM_LIFETIME: Duration = Duration::from_secs(300);
-const SWEEP: Duration = Duration::from_secs(1);
-const SETTLING: Duration = Duration::from_millis(100);
+const SWEEP: Duration = Duration::from_secs(10);
 const STREAM_NAME: usize = 24;
-
-#[derive(Debug, Clone, Serialize)]
-pub struct Watching {
-    url: String,
-    key: String,
-    watches: bool,
-}
-
-#[derive(Serialize, Deserialize)]
-struct About {
-    drawn: i64,
-    watched: Vec<Watched>,
-}
+const FAREWELL: Duration = Duration::from_secs(1);
+const ON_THE_WAY_MILLIS: i64 = 1_000;
 
 #[derive(Serialize)]
 struct Again {
     only: Vec<String>,
 }
 
-pub(super) async fn address(
-    plugin: &str,
-    caller: &Caller,
-    drawn: i64,
-    watched: &[Watched],
-) -> Result<Option<Watching>> {
-    let Identity::User(viewer) = &caller.identity else {
-        return Ok(None);
-    };
-    laravel::resolve::<Cloud>()
-        .await?
-        .plugin_changes
-        .listen()
-        .await?;
-    let about = About {
-        drawn,
-        watched: watched.to_vec(),
-    };
-    let encoded = URL_SAFE_NO_PAD.encode(encode(&about)?);
-    let parameters = (plugin, &**viewer, encoded.as_str());
-    let signed = laravel::url::temporary_signed_route(stream, LINK_MINUTES.minutes(), parameters)?;
-    Ok(Some(Watching {
-        url: path_of(&signed)?,
-        key: blake3::hash(&encode(&about.watched)?).to_hex().to_string(),
-        watches: !about.watched.is_empty(),
-    }))
-}
-
-fn encode(value: &impl Serialize) -> Result<Vec<u8>> {
-    serde_json::to_vec(value).map_err(|error| Failure::from(laravel::Error::new(500, error)))
+fn gone() -> Failure {
+    Failure::from(laravel::abort(404))
 }
 
 async fn until(deadline: Option<Instant>) {
@@ -103,6 +69,7 @@ struct Watch {
     watched: Vec<Watched>,
     following: Following,
     is_back: bool,
+    up_to_date: Arc<AtomicI64>,
 }
 
 pub(crate) async fn stream(
@@ -111,49 +78,84 @@ pub(crate) async fn stream(
     Params((plugin, viewer, about)): Params<(String, String, String)>,
     cloud: Inject<Cloud>,
     runtime: Inject<ComponentRuntime>,
+    session: Session,
     headers: HeaderMap,
 ) -> Result<EventStream> {
     let caller = caller(&account, &zone);
-    let gone = || Failure::from(laravel::abort(404));
     if !matches!(&caller.identity, Identity::User(user) if **user == *viewer) {
         return Err(gone());
     }
-    let about: About = URL_SAFE_NO_PAD
-        .decode(about)
-        .ok()
-        .and_then(|bytes| serde_json::from_slice(&bytes).ok())
-        .ok_or_else(gone)?;
+    let about = About::read(&about).ok_or_else(gone)?;
     let flight = runtime.flight().await.map_err(runtime_failure)?;
     flight
         .may_watch(&plugin, &caller, &[])
         .await
         .map_err(runtime_failure)?;
+    let token = session.get::<String>(DEVICE_KEY);
+    let visitor = Visitor {
+        caller: &caller,
+        session: SessionKey::of(&token.ok_or_else(|| Failure::from(laravel::abort(401)))?),
+        origin: &zone.origin,
+    };
+    let (decided, verdicts) = mpsc::unbounded_channel();
+    let place = match flight.hold_stream(&plugin, visitor, decided) {
+        Ok(place) => place,
+        Err(Unheld::NoPerson) => return Err(gone()),
+        Err(Unheld::TooMany) => return Ok(only(about.later((&plugin, &viewer), true)?)),
+    };
+    drop(flight);
+    let up_to_date = Arc::new(AtomicI64::new(about.drawn));
     let watch = Watch {
         following: cloud.plugin_changes.follow(about.drawn).await?,
-        watched: about.watched,
+        watched: about.watched.clone(),
         is_back: headers.contains_key("last-event-id"),
-        plugin,
+        up_to_date: Arc::clone(&up_to_date),
+        plugin: plugin.clone(),
         caller,
     };
     let notices = cloud.live_rooms.follow().await?;
-    let rights = cloud
-        .live_rooms
-        .follow_rights(&cloud.iam, &cloud.access)
-        .await?;
     let runtime = ComponentRuntime::clone(&runtime);
     let cloud = Cloud::clone(&cloud);
     Ok(EventStream::channel(async move |sender| {
         laravel::task::background(async move {
-            let mut rooms = Rooms::new(random_token(STREAM_NAME));
-            let feed = Feed { notices, rights };
-            watch
-                .run((&cloud, &runtime), (&mut rooms, feed), &sender)
-                .await;
+            let over = place.over.clone();
+            let mut rooms = Rooms::new(random_token(STREAM_NAME), place);
+            let feed = Feed { notices, verdicts };
+            let began = Instant::now();
+            tokio::select! {
+                biased;
+                () = over.cancelled() => {}
+                () = watch.run((&cloud, &runtime), (&mut rooms, feed), &sender) => {}
+            }
+            if rooms.is_refused() {
+                rooms.withdraw(&sender).await;
+            } else if over.is_cancelled() || began.elapsed() < STREAM_LIFETIME {
+                let drawn = up_to_date.load(Ordering::Relaxed);
+                pause(&About { drawn, ..about }, (&plugin, &viewer), &sender).await;
+            }
+            drop(sender);
             rooms.end(&cloud).await;
             Ok(())
         })
     })
     .without_end_event())
+}
+
+fn only(event: Event) -> EventStream {
+    EventStream::channel(async move |sender| {
+        let _ = sender.send(event).await;
+        Ok(())
+    })
+    .without_end_event()
+}
+
+async fn pause(about: &About, page: (&str, &str), sender: &Sender) {
+    match about.later(page, false) {
+        Ok(later) => {
+            let _ = timeout(FAREWELL, sender.send(later)).await;
+        }
+        Err(_) => tracing::warn!("a page is not told when to come back"),
+    }
 }
 
 impl Watch {
@@ -170,7 +172,8 @@ impl Watch {
         let first = if self.is_back {
             self.every()
         } else {
-            self.matching(&self.following.missed)
+            let missed = self.following.missed.as_ref();
+            missed.map_or_else(|| self.every(), |missed| self.matching(missed))
         };
         if !first.is_empty() && !self.report(runtime, &first, sender).await {
             return;
@@ -193,6 +196,7 @@ impl Watch {
         let mut pace = Pace::default();
         let mut gathered: Option<Instant> = None;
         loop {
+            self.note_the_time(&found);
             let goes_on = tokio::select! {
                 () = line.sender.closed() => false,
                 () = &mut ends => false,
@@ -210,12 +214,19 @@ impl Watch {
                     let changed = std::mem::take(&mut found);
                     self.report(line.runtime, &changed, line.sender).await
                 }
-                heard = feed.next(rooms.asked()) => rooms.take_in(line, heard).await,
+                heard = feed.next() => rooms.take_in(line, heard).await,
                 _ = sweeps.tick() => rooms.sweep(line).await,
             };
             if !goes_on {
                 return;
             }
+        }
+    }
+
+    fn note_the_time(&self, found: &BTreeSet<usize>) {
+        if found.is_empty() && self.following.changes.is_empty() {
+            let now = now_millis() - ON_THE_WAY_MILLIS;
+            self.up_to_date.fetch_max(now, Ordering::Relaxed);
         }
     }
 
@@ -342,9 +353,10 @@ mod tests {
             watched: vec![watched("mine"), watched("shared")],
             following: Following {
                 changes: received,
-                missed: Vec::new(),
+                missed: None,
             },
             is_back: false,
+            up_to_date: Arc::default(),
         };
         for id in ["shared", "elsewhere", "elsewhere"] {
             changes.send(change(id)).expect("a receiver");

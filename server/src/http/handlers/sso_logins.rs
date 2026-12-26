@@ -7,7 +7,6 @@ use laravel::inertia;
 use laravel::prelude::*;
 
 use crate::http::Result;
-use crate::http::middleware::settle;
 use crate::identity::challenge::{self, PendingLogin, PendingSso};
 use crate::identity::login::{self, Arrival, ERROR_KEY, PendingLink, SignIn};
 use crate::identity::oidc::{Completed, Oidc, OidcError, Pending, map_claims};
@@ -89,7 +88,6 @@ pub async fn callback(
         .links
         .resolve(&provider, &claims, linking)
         .await?;
-    settle(&cloud).await?;
     match resolution {
         Resolution::SignedIn { .. } if linking.is_some() => {
             Ok(Redirect::to("/account/security").into_response())

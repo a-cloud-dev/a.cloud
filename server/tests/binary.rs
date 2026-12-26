@@ -109,6 +109,14 @@ async fn created_users_can_log_in(server: &mut Running) {
         .expect("run user:create");
     assert!(created.success(), "user:create exited with {created}");
 
+    let rows = Request::get("/admin/audit/export?action=admin.user.create");
+    let (status, rows) = server.send(rows).await;
+    assert_eq!(status, 200);
+    let row = rows.lines().find(|row| row.contains("bob"));
+    let row = row.expect("a row for the new user");
+    assert!(row.contains("console"), "{row}");
+    assert!(!row.contains(PASSWORD));
+
     server.cookies.clear();
     let wrong =
         Request::post("/login").json(&json!({"login": "bob", "password": "wrong password"}));
@@ -116,6 +124,21 @@ async fn created_users_can_log_in(server: &mut Running) {
     let right = Request::post("/login").json(&json!({"login": "bob", "password": PASSWORD}));
     assert_eq!(server.send(right).await.0, 302);
     assert_eq!(server.send(Request::get("/files")).await.0, 200);
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn the_roles_of_the_command_choose_the_background_jobs() {
+    let roles = |named: &str| [("ACLOUD_ROLES", named.to_owned())];
+    let (mcp, files) = (roles("mcp"), roles("files"));
+    let sweeping = Running::start_as(&["serve", "--roles=files"], &mcp);
+    let other = Running::start_as(&["serve", "--roles=mcp"], &files);
+    let (sweeping, other) = tokio::join!(sweeping, other);
+
+    the_sweep_runs_inside_the_server(&sweeping);
+    tokio::time::sleep(Duration::from_secs(3)).await;
+
+    let log = std::fs::read_to_string(&other.log).expect("log");
+    assert!(!log.contains("storage swept"), "{log}");
 }
 
 fn the_sweep_runs_inside_the_server(server: &Running) {

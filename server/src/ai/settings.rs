@@ -1,6 +1,3 @@
-use std::sync::{LazyLock, RwLock};
-use std::time::{Duration, Instant};
-
 use acloud_api::{AiConfirmationPolicy, AiProviderKind, AiPublicStatus, AiSettingsView};
 use acloud_base::{set_settings, settings};
 use acloud_core::Cloud;
@@ -10,12 +7,8 @@ use crate::identity::ssrf::NetworkPolicy;
 use crate::identity::vault;
 
 pub const SETTINGS_KEY: &str = "ai.settings";
-const CACHE_TTL: Duration = Duration::from_secs(30);
 
 pub const AI_APPS: &[&str] = &["files"];
-
-static CACHE: LazyLock<RwLock<Option<(Instant, StoredAiSettings)>>> =
-    LazyLock::new(|| RwLock::new(None));
 
 #[derive(Clone, Debug, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
@@ -140,31 +133,20 @@ impl StoredAiSettings {
 }
 
 pub async fn load(cloud: &Cloud) -> StoredAiSettings {
-    let now = Instant::now();
-    if let Ok(guard) = CACHE.read()
-        && let Some((at, cached)) = guard.as_ref()
-        && now.duration_since(*at) < CACHE_TTL
-    {
-        return cached.clone();
-    }
-    let loaded = match stored(cloud).await {
+    match stored(cloud).await {
         Ok(None) => StoredAiSettings::default(),
         Ok(Some(raw)) => match serde_json::from_str(&raw) {
             Ok(stored) => stored,
             Err(error) => {
                 tracing::error!(%error, "the stored AI settings are unreadable: AI is closed");
-                return StoredAiSettings::closed();
+                StoredAiSettings::closed()
             }
         },
         Err(error) => {
             tracing::error!(%error, "the AI settings could not be read: AI is closed");
-            return StoredAiSettings::closed();
+            StoredAiSettings::closed()
         }
-    };
-    if let Ok(mut guard) = CACHE.write() {
-        *guard = Some((now, loaded.clone()));
     }
-    loaded
 }
 
 pub async fn stored(cloud: &Cloud) -> acloud_base::Result<Option<String>> {
@@ -184,11 +166,7 @@ pub async fn save(cloud: &Cloud, settings: &StoredAiSettings) -> laravel::Result
         serde_json::to_string(settings).map_err(|error| laravel::Error::msg(error.to_string()))?;
     store(cloud, &json)
         .await
-        .map_err(|error| laravel::Error::msg(error.to_string()))?;
-    if let Ok(mut guard) = CACHE.write() {
-        *guard = Some((Instant::now(), settings.clone()));
-    }
-    Ok(())
+        .map_err(|error| laravel::Error::msg(error.to_string()))
 }
 
 pub fn seal_key(plain: &str) -> laravel::Result<String> {

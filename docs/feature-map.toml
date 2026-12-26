@@ -21,6 +21,22 @@ route = "/login"
 control = "Sign-in form"
 
 [[feature]]
+id = "auth.signed-out-notice"
+area = "auth"
+title = "An action or a form sent after the sign-in has ended says so and leads to the sign-in on a new tab; what was typed stays and can be sent again"
+status = "done"
+endpoints = []
+tests = [
+  "server/tests/sign_in_return.rs::a_guest_who_sends_a_form_of_a_page_is_refused_instead_of_led_away",
+  "server/resources/js/http/signedOut.dom.test.tsx::an action sent after the sign-in ended tells the page, any other refusal does not",
+  "server/resources/e2e/account.spec.ts::a page whose sign-in was ended on another device leads to the sign-in and back, and keeps what was typed",
+  "server/resources/e2e/account.spec.ts::a form sent after the sign-in ended says so, keeps what was typed and is saved after a new sign-in",
+]
+[feature.ui]
+route = "/account"
+control = "Notice at the lower left"
+
+[[feature]]
 id = "auth.logout"
 area = "account"
 title = "Sign out"
@@ -48,7 +64,7 @@ area = "account"
 title = "Change your password"
 status = "done"
 endpoints = ["GET /account/security", "PUT /account/password"]
-tests = ["server/tests/accounts.rs::passwords_change_only_with_the_current_password_and_keep_the_session", "server/resources/js/features/account/passwordHint.test.tsx::the change of a password names the length the server asks for"]
+tests = ["server/tests/accounts.rs::passwords_change_only_with_the_current_password_and_keep_the_session", "server/tests/audit/sessions.rs::a_new_password_ends_app_passwords_when_asked_and_always_on_a_reset", "server/resources/js/features/account/passwordHint.test.tsx::the change of a password names the length the server asks for"]
 [feature.ui]
 route = "/account/security"
 control = "Change password form"
@@ -56,13 +72,13 @@ control = "Change password form"
 [[feature]]
 id = "connected-apps"
 area = "account"
-title = "List, create and revoke app passwords, each showing when and from which address it was last used"
+title = "List, create and revoke app passwords, for everything that syncs or for one app, each showing when and from which address it was last used"
 status = "done"
 endpoints = ["GET /account/apps", "POST /account/apps", "DELETE /account/apps/{id}"]
-tests = ["server/tests/nextcloud.rs::app_passwords_are_revoked_by_the_client", "crates/dav/tests/dav/auth.rs::app_tokens_and_passwords_both_authenticate", "crates/core/tests/it/app_token_login.rs::using_a_token_records_only_the_address_and_only_its_owner_lists_it"]
+tests = ["server/tests/nextcloud.rs::app_passwords_are_revoked_by_the_client", "crates/dav/tests/dav/auth.rs::app_tokens_and_passwords_both_authenticate", "crates/core/tests/it/app_token_login.rs::using_a_token_records_only_the_address_and_only_its_owner_lists_it", "crates/core/tests/it/app_token_login.rs::a_password_for_one_app_opens_only_that_app", "crates/core/tests/it/app_token_login.rs::a_password_for_something_else_is_noticed_once_until_the_app_has_its_own", "server/tests/component_http/parts.rs::only_a_password_made_for_the_app_opens_its_port_and_it_opens_nothing_else", "server/tests/component_http/parts.rs::the_dialog_offers_the_apps_with_a_port_and_no_other"]
 [feature.ui]
 route = "/account/apps"
-control = "Connected apps list, Create app password, Revoke"
+control = "Connected apps list, New app password with For, Revoke; Security page, Notices, Create password"
 
 [[feature]]
 id = "sync.login-flow-v2"
@@ -92,7 +108,7 @@ area = "sync clients"
 title = "Upload large files in chunks"
 status = "done"
 endpoints = ["MKCOL /remote.php/dav/uploads/{user}", "MOVE /remote.php/dav/uploads/{user}"]
-tests = ["crates/dav/tests/dav/chunking.rs::chunks_assemble_into_one_file", "crates/dav/tests/dav/chunking.rs::resume_lists_the_chunks_already_stored"]
+tests = ["crates/dav/tests/dav/chunking.rs::chunks_assemble_into_one_file", "crates/dav/tests/dav/chunking.rs::resume_lists_the_chunks_already_stored", "crates/dav/tests/dav/chunking.rs::a_chunk_counts_as_a_transfer_of_its_person", "crates/core/tests/it/upload_room.rs::pieces_sent_at_once_over_two_servers_stay_within_the_room", "crates/core/tests/it/upload_room.rs::a_broken_piece_gives_its_room_back", "crates/core/tests/it/upload_room.rs::the_sweep_gives_back_what_a_stopped_server_left"]
 [feature.ui]
 route = "/account/apps"
 control = "Connected apps list shows the client"
@@ -237,7 +253,7 @@ area = "trash"
 title = "Trash, restore and purge"
 status = "done"
 endpoints = ["GET /files/trash", "POST /files/actions", "DELETE /files/trash"]
-tests = ["server/tests/file_actions.rs::one_request_trashes_restores_and_deletes_several_files", "server/tests/file_actions.rs::one_file_the_person_may_not_touch_stops_the_whole_request", "server/tests/file_actions.rs::several_files_are_copied_under_given_names_and_moved_and_a_taken_name_is_named", "server/resources/js/features/files/fileVisits.dom.test.tsx::several files are sent in one visit with the list of their ids", "server/resources/js/features/files/fileVisits.dom.test.tsx::a refusal names the files it happened to and why", "crates/core/tests/it/files_tree_2.rs::restore_goes_to_a_reachable_parent_or_root_and_avoids_name_clashes", "crates/dav/tests/dav/trash.rs::delete_purges_one_item_or_empties_the_bin"]
+tests = ["server/tests/file_actions.rs::one_request_trashes_restores_and_deletes_several_files", "server/tests/file_actions.rs::one_file_the_person_may_not_touch_stops_the_whole_request", "server/tests/file_actions.rs::several_files_are_copied_under_given_names_and_moved_and_a_taken_name_is_named", "server/tests/file_actions.rs::a_file_chosen_together_with_its_folder_goes_with_it", "server/tests/file_actions.rs::a_folder_and_a_file_inside_are_both_starred_and_trashed_as_one", "server/tests/file_actions.rs::a_file_deleted_for_good_together_with_its_folder_is_no_error", "server/resources/js/features/files/fileVisits.dom.test.tsx::several files are sent in one visit with the list of their ids", "server/resources/js/features/files/fileVisits.dom.test.tsx::a refusal names the files it happened to and why", "crates/core/tests/it/files_tree_2.rs::restore_goes_to_a_reachable_parent_or_root_and_avoids_name_clashes", "crates/dav/tests/dav/trash.rs::delete_purges_one_item_or_empties_the_bin"]
 [feature.ui]
 route = "/files/trash"
 control = "Row menu, Delete; Trash page"
@@ -270,7 +286,7 @@ area = "links"
 title = "Public share links with password and expiry"
 status = "done"
 endpoints = ["GET /s/{token}", "GET /s/{token}/folders/{id}", "POST /s/{token}/unlock", "GET /s/{token}/files/{id}/content", "GET /s/{token}/files/{id}/thumbnail"]
-tests = ["server/tests/sharing.rs::password_protected_links_open_only_after_unlocking", "server/tests/sharing.rs::a_link_stops_working_when_the_expiry_set_later_has_passed", "crates/core/tests/it/sharing_2.rs::links_are_confined_to_their_subtree_and_respect_expiry_and_sharer"]
+tests = ["server/tests/sharing.rs::password_protected_links_open_only_after_unlocking", "server/tests/sharing.rs::a_link_stops_working_when_the_expiry_set_later_has_passed", "crates/core/tests/it/sharing_2.rs::links_are_confined_to_their_subtree_and_respect_expiry_and_sharer", "crates/core/tests/it/link_tree.rs::a_link_finds_only_what_it_shows", "crates/core/tests/it/link_tree.rs::a_guest_finds_a_file_of_a_link_without_a_walk_through_the_tree", "server/tests/sharing.rs::thumbnails_of_a_link_do_not_wait_for_transfers", "server/src/services/thumbnails.rs::a_picture_keeps_its_place_when_the_visitor_leaves", "server/tests/file_zone.rs::files_stay_in_their_zone_on_every_way_to_them"]
 [feature.ui]
 route = "/s/{token}"
 control = "Public share page, Unlock form"
@@ -489,7 +505,7 @@ id = "sso.link"
 area = "account"
 title = "Link a provider identity to an account by confirmation, never silently by email"
 status = "done"
-endpoints = ["GET /account/sso/{slug}/link", "GET /account/sso/confirm", "POST /account/sso/confirm", "DELETE /account/sso/confirm", "DELETE /account/identities/{id}"]
+endpoints = ["POST /account/sso/{slug}/link", "GET /account/sso/confirm", "POST /account/sso/confirm", "DELETE /account/sso/confirm", "DELETE /account/identities/{id}"]
 tests = ["server/tests/sso/login.rs::linking_an_existing_account_needs_the_signed_in_owner_to_confirm", "server/tests/sso/login.rs::an_unverified_email_claim_cannot_take_over_an_account", "server/tests/sso/login.rs::a_verified_email_links_without_asking_when_the_administrator_allows_it", "server/tests/sso/repeated.rs::an_ended_sign_in_finishes_no_link_to_a_provider"]
 [feature.ui]
 route = "/account/security"
@@ -644,7 +660,7 @@ area = "admin"
 title = "Append-only audit log of sign-ins, security changes, app passwords, shares and administrator actions, searchable, with retention"
 status = "done"
 endpoints = ["GET /admin/audit", "PUT /admin/audit/settings"]
-tests = ["server/tests/audit/events.rs::sign_ins_and_failures_are_recorded_with_address_time_and_actor", "server/tests/audit/events.rs::shares_links_app_passwords_and_admin_actions_are_recorded", "server/tests/audit/events.rs::only_administrators_search_the_log_and_set_the_retention", "crates/core/tests/it/audit.rs::the_log_is_append_only_even_for_the_application_connection", "crates/core/tests/it/audit.rs::secrets_never_reach_the_log_and_long_values_are_cut"]
+tests = ["server/tests/audit/events.rs::a_refused_form_and_a_guest_led_to_the_sign_in_are_recorded_as_failed", "server/tests/component_http/recorded.rs::every_excused_change_leaves_the_row_of_the_core", "crates/platform/tests/suite/server_entries.rs::the_audit_names_the_server_another_one_took_the_place_of", "server/tests/audit/events.rs::sign_ins_and_failures_are_recorded_with_address_time_and_actor", "server/tests/audit/events.rs::shares_links_app_passwords_and_admin_actions_are_recorded", "server/tests/audit/events.rs::only_administrators_search_the_log_and_set_the_retention", "crates/core/tests/it/audit.rs::the_log_is_append_only_even_for_the_application_connection", "crates/core/tests/it/audit.rs::secrets_never_reach_the_log_and_long_values_are_cut"]
 [feature.ui]
 route = "/admin/audit"
 control = "Audit log table"
@@ -682,7 +698,7 @@ area = "files"
 title = "A selection of files and folders downloads as one zip, and nobody can download another person's files"
 status = "done"
 endpoints = ["GET /files/archive"]
-tests = ["server/tests/archive.rs::files_and_folders_download_as_one_zip", "server/tests/archive.rs::nobody_downloads_another_persons_files_as_a_zip", "server/tests/archive.rs::a_zip_names_the_files_it_leaves_out_because_they_may_not_be_read", "server/tests/archive.rs::a_right_taken_away_in_the_middle_ends_with_the_next_file", "server/tests/archive_stream.rs::an_archive_needs_no_temporary_folder", "server/tests/archive_stream.rs::a_source_that_breaks_off_does_not_look_like_a_whole_archive", "server/tests/archive_stream.rs::reading_stops_when_the_person_leaves", "server/tests/archive_stream.rs::a_large_archive_is_not_held_in_memory", "server/tests/remote_blobs.rs::an_archive_that_nobody_reads_any_more_holds_no_copy"]
+tests = ["server/tests/archive.rs::files_and_folders_download_as_one_zip", "server/tests/archive.rs::nobody_downloads_another_persons_files_as_a_zip", "server/tests/archive.rs::a_zip_names_the_files_it_leaves_out_because_they_may_not_be_read", "server/tests/archive.rs::a_right_taken_away_in_the_middle_ends_with_the_next_file", "server/tests/archive.rs::many_files_below_a_deep_chain_of_long_names_are_too_much_for_one_zip", "server/resources/js/http/archive.dom.test.tsx::too much for one zip is said and nothing is saved", "server/tests/archive_stream.rs::an_archive_needs_no_temporary_folder", "server/tests/archive_stream.rs::a_source_that_breaks_off_does_not_look_like_a_whole_archive", "server/tests/archive_stream.rs::reading_stops_when_the_person_leaves", "server/tests/archive_stream.rs::a_large_archive_is_not_held_in_memory", "server/tests/remote_blobs.rs::an_archive_that_nobody_reads_any_more_holds_no_copy"]
 [feature.ui]
 route = "/files"
 control = "Download in the selection bar"
@@ -730,6 +746,17 @@ tests = ["server/tests/paging.rs::a_folder_page_carries_totals_and_a_cursor_for_
 [feature.ui]
 route = "/files"
 control = "File list while scrolling"
+
+[[feature]]
+id = "files.filter_by_name"
+area = "files"
+title = "Ctrl+F or Cmd+F in the file list leads into a filter by name that covers the whole folder, also what is not loaded yet; pressed again it opens the search of the browser"
+status = "done"
+endpoints = ["GET /files/folders/{id}", "POST /files/select"]
+tests = ["server/resources/e2e/keyboard.spec.ts::the find key filters the folder by name, pressed again it is left to the browser", "server/tests/paging.rs::the_inertia_page_and_the_selection_follow_the_same_filters", "server/resources/js/features/files/filters.test.ts::name finds a part of it, whatever its case"]
+[feature.ui]
+route = "/files"
+control = "Filter by name above the file list"
 
 [[feature]]
 id = "ui.rich_text"
@@ -1094,7 +1121,7 @@ area = "admin"
 title = "Set the name and logo of the server, the default language and start page, which apps are on, and the sharing policy for public links (off, expiry, password), enforced through an IAM rule"
 status = "done"
 endpoints = ["GET /admin/settings", "PUT /admin/settings", "POST /admin/settings/logo", "DELETE /admin/settings/logo", "GET /instance/logo"]
-tests = ["server/tests/instance_settings.rs::only_administrators_change_the_instance_and_every_page_carries_it", "server/tests/instance_settings.rs::switching_links_off_blocks_them_through_an_iam_rule", "server/tests/instance_settings.rs::the_sharing_policy_fills_in_the_terms_of_new_links", "server/tests/instance_settings.rs::the_logo_is_validated_reencoded_and_served_publicly"]
+tests = ["server/tests/instance_settings.rs::only_administrators_change_the_instance_and_every_page_carries_it", "server/tests/instance_settings.rs::switching_links_off_blocks_them_through_an_iam_rule", "server/tests/instance_settings.rs::the_sharing_policy_fills_in_the_terms_of_new_links", "crates/core/tests/it/link_rules.rs::a_changed_link_keeps_the_password_the_server_asks_for", "crates/core/tests/it/link_rules.rs::a_changed_link_keeps_an_end_when_the_server_asks_for_one", "crates/core/tests/it/link_rules.rs::no_link_is_changed_while_links_are_off", "server/tests/instance_settings.rs::the_logo_is_validated_reencoded_and_served_publicly"]
 [feature.ui]
 route = "/admin/settings"
 control = "Name, logo, apps and sharing policy"
@@ -1157,10 +1184,10 @@ control = "Delete account"
 [[feature]]
 id = "admin.health"
 area = "admin"
-title = "A system health page that probes the database, file storage, thumbnail and text programs, search queue and outgoing messages with plain explanations and a fix for each problem"
+title = "A system health page that probes the database, file storage, thumbnail and text programs, the storage of apps, preparation of apps, search queue and outgoing messages with plain explanations and a fix for each problem"
 status = "done"
 endpoints = ["GET /admin/health"]
-tests = ["server/tests/admin_health.rs::only_administrators_see_the_health_page", "server/tests/admin_health.rs::the_checks_name_each_part_and_the_database_passes", "server/src/support/health.rs::a_missing_binary_is_an_error_naming_the_path", "server/resources/js/features/admin/health/HealthView.test.tsx::shows each check with its explanation and a fix for what needs attention"]
+tests = ["server/tests/admin_health.rs::only_administrators_see_the_health_page", "server/tests/admin_health.rs::the_checks_name_each_part_and_the_database_passes", "server/tests/component_http/parts_changes.rs::a_certificate_that_is_also_for_the_cloud_is_said_on_the_health_page", "server/src/support/health.rs::a_missing_binary_is_an_error_naming_the_path", "crates/core/tests/platform_sql/server_login.rs::one_plain_login_starts_and_an_administrator_login_later_lets_plugins_store", "server/resources/js/features/admin/health/HealthView.test.tsx::shows each check with its explanation and a fix for what needs attention", "server/resources/js/features/admin/health/HealthView.test.tsx::says that apps work when they cannot be prepared once", "crates/runtime/tests/suite/ready.rs::without_a_usable_folder_or_compiler_apps_run_and_the_reason_is_known"]
 [feature.ui]
 route = "/admin/health"
 control = "Health checks list"
@@ -1269,8 +1296,8 @@ id = "admin.network-zones"
 area = "admin"
 title = "Zero-trust network zones (clearweb vs. VPN), per-app exposure policies, zone-filtered global search, ZoneGate UI lock cards, and scalable multi-container roles, S3 blobs and EventBus"
 status = "done"
-endpoints = ["GET /admin/network", "PUT /admin/network/zones", "PUT /admin/network/policies"]
-tests = ["server/tests/network_zones.rs::admin_network_page_enforces_rbac_and_exposes_topology", "server/resources/js/features/admin/network/NetworkView.dom.test.tsx::zones are sent as numbers and lists, and the page then shows what the server stored", "server/resources/js/features/admin/network/NetworkView.dom.test.tsx::only apps that differ from open to everyone are sent as policies", "server/tests/network_zones.rs::clearweb_gets_403_zone_restricted_on_drive_download_thumbnail_and_zero_search_hits", "server/tests/network_zones.rs::event_bus_pg_listen_notify_delivers_live_events", "server/resources/js/ui/ZoneGate.test.tsx::renders compact lock card when resource access is zone restricted", "crates/core/tests/live_rooms.rs::who_hears_of_changed_rights_no_longer_goes_by_the_old_zones", "crates/core/tests/it/zones.rs::zones_loaded_before_a_change_are_not_kept_after_it"]
+endpoints = ["GET /admin/network", "PUT /admin/network/zones", "PUT /admin/network/policies", "PUT /admin/network/refused"]
+tests = ["crates/core/tests/live_rooms.rs::who_hears_of_changed_rights_no_longer_goes_by_the_old_zones", "crates/core/tests/it/zones.rs::zones_loaded_before_a_change_are_not_kept_after_it", "server/tests/network_zones.rs::admin_network_page_enforces_rbac_and_exposes_topology", "server/tests/network_zones.rs::saving_that_would_shut_the_administrator_out_is_refused", "server/tests/network_zones.rs::a_header_counts_only_when_the_saving_request_carries_it", "server/tests/component_http/live_sessions.rs::a_room_of_a_file_ends_where_files_may_not_be_opened", "server/tests/network_zones.rs::clearweb_gets_403_zone_restricted_on_drive_download_thumbnail_and_zero_search_hits", "server/tests/network_zones.rs::an_administrator_names_networks_apps_never_connect_to", "server/tests/network_zones.rs::event_bus_pg_listen_notify_delivers_live_events", "server/resources/js/ui/ZoneGate.test.tsx::renders compact lock card when resource access is zone restricted", "server/resources/js/features/admin/network/NetworkView.dom.test.tsx::zones are sent as numbers and lists, and the page then shows what the server stored", "server/resources/js/features/admin/network/NetworkView.dom.test.tsx::only apps that differ from open to everyone are sent as policies", "server/resources/js/features/admin/network/NetworkView.dom.test.tsx::refused networks are sent as a list, and the page then shows what the server stored", "server/resources/js/features/admin/network/NetworkView.dom.test.tsx::what was typed never enters the history of the browser"]
 [feature.ui]
 route = "/admin/network"
 control = "Network & zones page: node topology chips, zone CIDR/header editor, and per-app exposure policy rules"
@@ -1423,6 +1450,25 @@ tests = ["server/tests/component_http/store.rs::an_app_is_found_installed_and_sh
 [feature.ui]
 route = "/store"
 control = "Store, app page, Install or Update"
+
+[[feature]]
+id = "admin.app-data"
+area = "admin"
+title = "An administrator removes an app and keeps its data or deletes everything it stored, and can delete what a removed app left behind later"
+status = "done"
+endpoints = [
+  "DELETE /admin/apps/{id}/data",
+  "DELETE /admin/plugins/{id}/component-keys",
+]
+tests = [
+  "server/tests/component_http/store_remove.rs::a_removed_app_is_listed_with_its_data_until_that_is_deleted",
+  "server/tests/component_http/store_remove.rs::removing_with_the_second_choice_leaves_nothing_behind",
+  "server/resources/js/features/store/RemoveAppDialog.dom.test.tsx::keeps the data unless the second choice is made",
+  "server/resources/js/features/store/RemoveAppDialog.dom.test.tsx::deletes only after choosing it, with the name of the app on the button",
+]
+[feature.ui]
+route = "/admin/apps/{id}"
+control = "Uninstall"
 
 [[feature]]
 id = "plugins.pages"
@@ -1744,6 +1790,145 @@ route = "/store"
 control = "Events in the permission list of the install dialog and of the app page"
 
 [[feature]]
+id = "plugins.provided-fields"
+area = "plugins"
+title = "An app can bring a new field of use with an interface and events of its own, without a change to the server: its manifest describes them, the install dialog shows these sentences to whoever connects to it, tells reading from changing, warns when personal data could leave the server, and asks again when an update wants more"
+status = "done"
+endpoints = []
+tests = [
+  "server/tests/component_http/store_fields.rs::a_connection_is_shown_with_the_words_of_its_provider",
+  "server/tests/component_http/store_fields.rs::a_function_the_manifest_does_not_list_is_refused",
+  "server/tests/component_http/store_fields.rs::a_provider_that_starts_to_change_things_is_asked_about_again",
+  "server/tests/component_http/store_fields.rs::an_app_that_sees_personal_data_and_reaches_out_is_warned_about",
+  "server/tests/component_http/store_fields.rs::an_event_of_a_field_is_offered_from_the_connected_app",
+  "crates/core/tests/component_activation/connections.rs::choosing_another_provider_replaces_the_earlier_one",
+  "crates/core/tests/component_activation/connections.rs::an_event_of_a_field_comes_only_from_the_connected_provider",
+  "crates/core/tests/component_activation/connections.rs::a_missing_provider_is_unavailable_and_a_revoked_one_refused",
+]
+[feature.ui]
+route = "/store"
+control = "Connections in the permission list of the install dialog"
+
+[[feature]]
+id = "plugins.permanent-work"
+area = "plugins"
+title = "An app may work on its own without anyone connected to it; work that keeps failing is shown on the health page until it goes on"
+status = "done"
+endpoints = []
+tests = [
+  "server/tests/component_http/parts_work.rs::a_part_with_work_runs_on_when_no_port_is_allowed_any_more",
+  "server/tests/component_http/parts_work.rs::work_that_fails_is_shown_on_the_health_page_until_it_goes_on",
+  "crates/runtime/tests/suite/service/work.rs::work_is_asked_to_end_before_the_server_stops_and_none_begins_after",
+]
+[feature.ui]
+route = "/admin/health"
+control = "Connections to apps"
+
+[[feature]]
+id = "plugins.permanent-part"
+area = "plugins"
+title = "An app may keep running and hold connections on its own port; people sign in there with an app password, and a withdrawn password, account, port or app closes the connections on every node"
+status = "done"
+endpoints = []
+tests = [
+  "server/tests/component_http/parts.rs::a_step_stores_in_the_database_of_the_app",
+  "server/tests/component_http/parts.rs::a_part_itself_reaches_no_database",
+  "server/tests/component_http/parts.rs::a_person_signs_in_with_an_app_password_and_steps_run_in_their_name",
+  "server/tests/component_http/parts.rs::a_deleted_app_password_closes_its_connections_on_every_node",
+  "server/tests/component_http/parts.rs::a_disabled_account_loses_its_connections_on_every_node",
+  "server/tests/component_http/parts.rs::a_closed_zone_closes_connections_and_lets_nobody_in",
+  "server/tests/component_http/parts.rs::no_step_runs_for_a_person_whose_app_password_was_just_deleted",
+  "server/tests/component_http/parts_changes.rs::a_withdrawn_port_closes_on_every_node",
+  "server/tests/component_http/parts_changes.rs::a_switched_off_app_closes_its_port_and_opens_it_again",
+  "server/tests/component_http/parts_changes.rs::a_removed_app_closes_its_port_on_every_node",
+  "server/tests/component_http/parts_changes.rs::an_update_keeps_the_port_open",
+  "server/tests/component_http/parts_changes.rs::a_version_that_cannot_begin_is_not_installed",
+  "server/tests/component_http/parts_changes.rs::a_port_in_use_is_said_on_the_health_page_and_opens_later",
+  "server/tests/component_http/parts_changes.rs::without_a_certificate_an_encrypted_port_stays_shut_and_says_so",
+  "server/tests/component_http/parts_changes.rs::a_cut_notice_channel_keeps_no_port_open",
+  "server/tests/component_http/parts_changes.rs::a_node_that_loses_the_database_closes_everything",
+  "server/tests/component_http/parts_changes.rs::a_stopping_server_lets_a_step_finish_and_closes_the_rest",
+  "server/tests/component_http/parts_crowded.rs::an_app_is_installed_while_all_places_are_taken_and_waits_for_one",
+  "server/tests/component_http/parts_news.rs::a_step_tells_the_listening_connections_of_every_node",
+  "server/tests/component_http/parts_news.rs::a_step_that_fails_tells_nobody",
+  "server/tests/component_http/parts_news.rs::a_node_that_lost_its_notices_says_so_and_hears_again",
+]
+[feature.ui]
+route = "/admin/health"
+control = "Connections to apps"
+
+[[feature]]
+id = "plugins.ports"
+area = "plugins"
+title = "An app that accepts connections from outside names its ports, the administrator allows each one at the installation, an update that adds a port asks again, and a port another app already uses is refused with the name of that app"
+status = "done"
+endpoints = []
+tests = [
+  "server/tests/component_http/store_ports.rs::a_port_is_asked_for_in_plain_words_and_only_then_allowed",
+  "server/tests/component_http/store_ports.rs::a_taken_port_is_refused_with_the_name_of_the_other_app",
+  "server/tests/component_http/store_ports.rs::a_port_given_up_goes_to_the_next_app_and_does_not_come_back_by_itself",
+  "server/tests/component_http/store_ports.rs::an_update_that_adds_a_port_asks_again",
+  "server/tests/component_http/store_ports.rs::a_permanent_part_and_its_ports_belong_together",
+  "server/tests/component_http/store_ports.rs::no_port_is_allowed_without_its_number",
+  "server/tests/component_http/store_ports.rs::an_update_that_gives_up_encryption_asks_again",
+  "server/tests/component_http/store_ports.rs::a_port_has_one_owner_with_and_without_encryption",
+  "server/tests/component_http/store_ports.rs::a_port_turned_off_stays_off_when_an_update_changes_its_encryption",
+]
+[feature.ui]
+route = "/store/apps/{id}"
+control = "Install dialog with the permissions of the app"
+
+[[feature]]
+id = "plugins.outgoing"
+area = "plugins"
+title = "An app that connects to servers on the internet or looks up names says where to and why, the administrator allows each port and the lookups on their own, the network of the server is never reached, and a withdrawn permission ends open connections"
+status = "done"
+endpoints = []
+tests = [
+  "server/tests/component_http/parts_outgoing.rs::an_app_finds_a_server_and_talks_to_it",
+  "server/tests/component_http/parts_outgoing.rs::an_app_reaches_only_the_port_the_name_and_the_servers_it_was_allowed",
+  "server/tests/component_http/parts_outgoing.rs::a_withdrawn_right_ends_what_is_open_on_every_node_and_opens_nothing_more",
+  "server/tests/component_http/parts_outgoing.rs::looking_up_names_is_a_right_of_its_own",
+  "server/tests/component_http/parts_outgoing.rs::an_app_asks_in_plain_words_and_again_when_it_wants_more",
+  "server/tests/component_http/parts_outgoing.rs::only_a_permanent_part_connects",
+  "crates/runtime/tests/suite/service/outward.rs::a_part_connects_talks_and_hangs_up",
+  "crates/runtime/tests/suite/service/outward.rs::a_part_hears_that_the_other_side_is_gone",
+  "crates/runtime/tests/suite/service/outward.rs::a_connection_switches_to_encryption_and_drops_what_came_before",
+  "crates/runtime/tests/suite/service/outward.rs::a_certificate_for_another_name_is_taken_only_when_any_will_do",
+  "crates/runtime/tests/suite/service/outward.rs::a_switch_that_fails_ends_the_connection",
+  "crates/runtime/tests/suite/service/outward.rs::what_is_not_allowed_is_never_reached",
+  "crates/runtime/tests/suite/service/outward.rs::the_next_address_is_tried_when_the_first_refuses",
+  "crates/runtime/tests/suite/service/outward.rs::a_withdrawn_right_closes_what_is_open",
+  "crates/runtime/tests/suite/service/outward.rs::a_part_reaches_only_so_many_servers_at_once",
+  "crates/runtime/tests/suite/service/outward.rs::a_part_opens_no_more_than_its_whole_share",
+  "crates/runtime/tests/suite/service/outward.rs::a_server_that_stays_silent_is_given_up",
+  "crates/runtime/tests/suite/service/outward.rs::a_lookup_tells_nothing_there_from_not_known",
+  "crates/runtime/tests/suite/service/outward.rs::a_route_the_server_loses_is_answered_too",
+  "crates/platform/tests/suite/outward.rs::servers_for_mail_come_by_preference_and_equal_ones_in_any_order",
+  "crates/platform/tests/suite/outward.rs::a_domain_that_takes_no_mail_says_so",
+  "crates/platform/tests/suite/outward.rs::nothing_there_is_not_the_same_as_no_answer",
+  "crates/platform/tests/suite/outward.rs::texts_keys_and_names_of_addresses_are_read",
+  "crates/platform/tests/suite/outward.rs::addresses_of_the_inside_are_never_shown_or_reached",
+  "crates/platform/tests/suite/outward.rs::a_block_list_answers_with_an_address_of_this_machine",
+  "crates/platform/tests/suite/outward.rs::a_name_that_leads_nowhere_an_address_and_port_nought_are_no_target",
+  "crates/platform/tests/suite/outward.rs::the_address_is_judged_by_the_rule_it_was_given",
+  "crates/platform/tests/suite/outward.rs::public_addresses_of_this_server_and_beside_it_are_never_reached",
+  "crates/platform/tests/suite/outward.rs::nothing_is_reached_while_the_own_addresses_are_not_known",
+  "crates/platform/tests/suite/outward.rs::networks_an_administrator_named_are_refused_in_every_form",
+  "crates/platform/tests/suite/outward.rs::names_of_the_own_network_are_not_told",
+  "crates/platform/tests/suite/outward.rs::why_a_lookup_failed_stays_with_the_server",
+  "crates/runtime/tests/suite/service/outward.rs::names_that_are_too_long_are_refused_before_anyone_is_asked",
+  "crates/runtime/tests/suite/service/outward.rs::a_part_that_asks_too_fast_is_refused_before_its_rights_are_read",
+  "crates/runtime/tests/suite/service/outward.rs::both_parts_of_an_update_have_one_share",
+  "crates/runtime/tests/suite/service/outward.rs::a_route_nobody_waits_for_is_given_up",
+  "server/tests/component_http/parts_outgoing.rs::a_network_the_administrator_refuses_is_cut_off_and_stays_so",
+  "server/tests/component_http/parts_outgoing.rs::a_part_that_is_replaced_keeps_its_connections_and_opens_no_more",
+]
+[feature.ui]
+route = "/store/apps/{id}"
+control = "Install dialog with the permissions of the app"
+
+[[feature]]
 id = "plugins.store-turned-off"
 area = "plugins"
 title = "What an administrator turned off for an app (a permission, a connection, an event) stays off through updates, is shown on its page and can be allowed again"
@@ -1934,6 +2119,7 @@ tests = [
   "crates/platform/tests/suite/drive.rs::a_number_nobody_chose_is_refused_whoever_owns_the_file",
   "crates/platform/tests/suite/uploads.rs::choosing_a_file_again_never_takes_writing_away_and_taking_back_does",
   "crates/platform/tests/suite/drive.rs::an_opened_file_is_read_in_this_call_and_cannot_be_kept",
+  "crates/platform/tests/suite/drive_zones.rs::a_person_reads_files_through_an_app_only_where_files_may_be_opened",
   "crates/platform/tests/suite/drive.rs::a_share_taken_away_or_a_choice_taken_back_works_on_the_very_next_call",
   "crates/platform/tests/suite/drive.rs::one_persons_choice_widens_nobody_elses_rights",
   "crates/platform/tests/suite/drive.rs::writing_needs_the_write_choice_the_expected_version_and_no_foreign_lock",
@@ -1986,6 +2172,23 @@ tests = [
 [feature.ui]
 route = "/account/app-files"
 control = "Files in apps"
+
+[[feature]]
+id = "plugins.secrets.own-keys"
+area = "plugins"
+title = "An app signs with a key the server makes and never shows, so that mail it sends passes DKIM"
+status = "done"
+endpoints = []
+tests = [
+  "crates/platform/tests/suite/own_keys.rs::a_dkim_signature_passes_an_independent_verifier",
+  "crates/platform/tests/suite/own_keys.rs::signing_never_makes_a_key",
+  "server/tests/component_http/store_signing.rs::a_key_the_server_makes_is_not_asked_of_the_administrator",
+  "server/tests/component_http/store_signing.rs::an_administrator_sees_a_made_key_and_deletes_it",
+  "server/resources/js/features/store/OwnKeys.test.tsx::shows the public half, the date and a way to delete",
+]
+[feature.ui]
+route = "/admin/apps/{id}"
+control = "Keys"
 
 [[feature]]
 id = "plugins.settings.admin"
@@ -2133,8 +2336,19 @@ tests = [
   "server/tests/component_http/live.rs::two_instances_share_a_room_and_lost_access_closes_it",
   "server/tests/component_http/live.rs::a_disabled_person_stops_receiving_at_once",
   "server/tests/component_http/live.rs::losing_access_to_the_app_closes_its_rooms",
-  "server/tests/component_http/live.rs::a_rule_against_reading_closes_the_room_of_an_open_file",
+  "server/tests/component_http/live_rules.rs::a_rule_against_reading_closes_the_room_of_an_open_file",
   "server/tests/component_http/live.rs::a_share_turned_to_viewing_makes_the_room_read_only_and_back",
+  "server/tests/component_http/live_sessions.rs::a_stream_ends_with_its_session",
+  "server/tests/component_http/live_seats.rs::who_leaves_a_room_hears_nothing_more_and_makes_room",
+  "server/tests/component_http/live_seats.rs::a_seat_that_expired_unheard_is_given_up_and_the_page_is_asked",
+  "crates/core/tests/live_rooms.rs::one_person_cannot_fill_a_room_and_a_seat_left_is_free_again",
+  "server/tests/component_http/live_sessions.rs::a_server_that_hears_nothing_ends_a_stream_outside_the_network",
+  "server/tests/component_http/live_sessions.rs::a_page_that_reads_nothing_leaves_a_room_that_was_withdrawn",
+  "crates/core/tests/live_rooms.rs::a_person_gets_no_more_seats_than_allowed_over_two_servers_at_once",
+  "server/resources/js/http/liveRooms.test.ts::a room without a free seat is tried once more when lost seats are free again, then the app is told",
+  "server/resources/js/http/comingBack.dom.test.tsx::a page that is asked to come later does so at the address it was given and loads nothing",
+  "server/resources/js/http/comingBack.dom.test.tsx::one window too many waits a minute and loads nothing",
+  "server/resources/js/http/changes.dom.test.tsx::a hundred pages whose streams end at once come back spread over seconds",
   "crates/core/tests/live_rooms.rs::who_typed_on_the_empty_state_is_behind_a_seed",
   "crates/core/tests/live_rooms.rs::a_return_after_clearing_gets_the_whole_state",
   "crates/core/tests/live_rooms.rs::typing_costs_the_same_in_a_full_store",
@@ -2302,6 +2516,39 @@ tests = [
 [feature.ui]
 route = "/login"
 control = "Form fields"
+
+[[feature]]
+id = "shell.late-answers"
+area = "shell"
+title = "A dialog or question asked for while an earlier change is still being saved opens and stays open"
+status = "done"
+endpoints = []
+tests = [
+  "server/resources/e2e/late-answers.spec.ts::Move to… asked for while a rename is still being saved opens its dialog and keeps it",
+  "server/resources/e2e/late-answers.spec.ts::Share asked for while a rename is still being saved opens its dialog and keeps it",
+  "server/resources/e2e/late-answers.spec.ts::a question asked while the answer to another is on its way stays",
+  "server/resources/js/features/files/propsPatch.test.ts::an answer that comes late closes only the dialog it belongs to",
+]
+[feature.ui]
+route = "/files"
+control = "Dialogs of the file list"
+
+[[feature]]
+id = "store.fits"
+area = "plugins"
+title = "The store offers only apps this server can run, an installed app that no longer fits says so, and a store without apps says it in a friendly sentence"
+status = "done"
+endpoints = []
+tests = [
+  "server/tests/component_http/store_front.rs::an_app_this_server_cannot_run_is_not_offered",
+  "server/tests/component_http/store_front.rs::an_installed_app_gets_no_update_this_server_cannot_run",
+  "server/tests/component_http/store_unfit.rs::an_app_that_no_longer_fits_is_left_out_and_the_others_run_on",
+  "server/resources/js/features/store/AppSettings.dom.test.tsx::an app that no longer fits says so and does not offer to open",
+  "server/resources/e2e/admin.spec.ts::a store without an app for this server says so in a friendly sentence",
+]
+[feature.ui]
+route = "/store"
+control = "App tiles"
 
 [[feature]]
 id = "store.install-refused"
@@ -2487,8 +2734,8 @@ tests = [
   "server/resources/e2e-plugins/leaving.spec.ts::storing now says when there is no connection",
   "server/resources/js/http/changes.dom.test.tsx::the stream stays open for somebody who leaves the page and still sends",
   "server/resources/js/http/changes.dom.test.tsx::a hidden tab keeps the stream while it is in a room, and closes it when it is in none",
-  "server/resources/js/http/changes.dom.test.tsx::a page that is asked says it is still there, without telling the app",
-  "server/resources/js/http/changes.dom.test.tsx::a page whose seat is gone when it is asked takes a new one",
+  "server/resources/js/http/liveRooms.test.ts::a page that is asked says it is still there, without telling the app",
+  "server/resources/js/http/liveRooms.test.ts::a page whose seat is gone when it is asked takes a new one",
   "server/tests/component_http/live_leaving.rs::a_window_that_no_longer_answers_loses_its_seat_and_one_that_does_keeps_it",
   "server/resources/js/ui/RichText/collab/behind.dom.test.tsx::an app that missed the last words hears them once after joining",
   "server/resources/js/ui/RichText/collab/behind.dom.test.tsx::an app with the text of the room hears nothing on joining",
@@ -2597,6 +2844,11 @@ endpoints = ["GET /plugin-surface/{plugin}/{digest}/{surface}"]
 tests = [
   "server/resources/e2e/surface-sign-in.spec.ts::a surface opened after the sign-in ended leads to the sign-in and back to the page",
   "server/resources/e2e/surface-sign-in.spec.ts::a page with unsaved words stays, says that the sign-in ended and shows the surface after a new one",
+  "server/resources/e2e/surface-sign-in.spec.ts::a page with unsaved words never loads itself after the sign-in ended",
+  "server/resources/js/remote/host/signInEnded.dom.test.tsx::a page that holds nothing leads to the sign-in",
+  "server/resources/js/remote/host/signInEnded.dom.test.tsx::a refusal for another reason, a page of the sign-in and a guest hear nothing",
+  "server/resources/js/remote/host/signInEnded.dom.test.tsx::a page with typed words stays however long ago they were typed, and says so in one notice",
+  "server/tests/accounts.rs::what_a_page_loads_by_itself_is_refused_to_a_guest_and_not_led_to_the_sign_in",
   "server/resources/e2e/surface-sign-in.spec.ts::a surface gets a font, a worker and an engine it asks for later, also after the sign-in ended",
   "server/resources/e2e/surface-sign-in.spec.ts::a surface whose files are gone offers to reload the page and asks before words are lost",
   "server/resources/e2e-plugins/surface-signed-out.spec.ts::whoever writes in a surface keeps the words when a file is asked for after the sign-in ended",
@@ -2621,6 +2873,8 @@ tests = [
   "server/resources/js/ui/RichText/collab/updated.dom.test.tsx::whoever may no longer open the text is told at once",
   "server/resources/e2e-plugins/updates.spec.ts::whoever writes goes on at the same place without a click when the app is updated",
   "server/resources/e2e-plugins/updates.spec.ts::letters still on their way when the app is updated are in the text",
+  "server/resources/e2e-plugins/updates.spec.ts::letters still on their way are in the text when somebody reloads before the page hears of the update",
+  "server/resources/js/ui/RichText/collab/updated.dom.test.tsx::words that were not sent yet when the page is loaded again are in the text afterwards, once",
   "server/resources/e2e-plugins/updates.spec.ts::a text that cannot be opened again after an update says so",
   "server/resources/js/remote/host/collabRenewal.dom.test.tsx::a page whose shared texts are closed by an update loads itself again, once",
 ]

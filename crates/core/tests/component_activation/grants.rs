@@ -112,13 +112,24 @@ async fn only_known_capabilities_can_be_granted_or_count(db: PgPool) -> TestResu
     let manifest = json!({"capabilities": {
         "scopes": KNOWN_CAPABILITIES.iter().chain(&["vendor:unheard"]).collect::<Vec<_>>(),
         "http": ["api.example.test"],
-    }, "signing": {"ticket_key": {}}, "serves": [{"path": "/app"}]});
+    }, "ports": [
+        {"name": "closed", "port": "7400", "encryption": "always"},
+        {"name": "open", "port": "7401", "encryption": "later"},
+    ], "signing": {"ticket_key": {}, "mail_key": {"kind": "rsa-sha256"}}, "lookups": {}, "connects": {
+        "delivery": {"ports": [25], "hosts": "any"},
+        "relay": {"ports": [465], "hosts": ["*.example.test"]},
+    }, "serves": [{"path": "/app"}]});
     let app = world.stage(spec("app").manifest(manifest)).await?;
     world.activate(&[&app]).await?;
     for capability in KNOWN_CAPABILITIES {
+        let resource = match capability {
+            "inbound" => Some("7400"),
+            "inbound-plain" => Some("7401"),
+            other => named(other),
+        };
         world
             .plugins
-            .grant_component_capability(&grant(capability, named(capability)), &app.digest, None)
+            .grant_component_capability(&grant(capability, resource), &app.digest, None)
             .await?;
     }
     let unknown = world
@@ -142,10 +153,51 @@ async fn only_known_capabilities_can_be_granted_or_count(db: PgPool) -> TestResu
     Ok(())
 }
 
+#[sqlx::test]
+async fn turning_a_port_off_takes_it_back_for_every_version(db: PgPool) -> TestResult {
+    let world = world(db)?;
+    let version = |encryption: &str| json!({"ports": [{"name": "scan", "port": "7400", "encryption": encryption}]});
+    let old = world.stage(spec("app").manifest(version("later"))).await?;
+    let new = world
+        .stage(spec("app").version("2.0.0").manifest(version("always")))
+        .await?;
+    let plugins = &world.plugins;
+    let (plain, encrypted) = (
+        grant("inbound-plain", Some("7400")),
+        grant("inbound", Some("7400")),
+    );
+    plugins
+        .grant_component_capability(&plain, &old.digest, None)
+        .await?;
+    plugins
+        .grant_component_capability(&encrypted, &new.digest, None)
+        .await?;
+
+    plugins
+        .revoke_component_capability(&encrypted, None)
+        .await?;
+
+    let left: i64 = sqlx::query_scalar("SELECT count(*) FROM plugin_component_grants")
+        .fetch_one(&world.db)
+        .await?;
+    assert_eq!(left, 0);
+    let noted: Option<String> = sqlx::query_scalar(
+        "SELECT details ->> 'alsoTakenBack' FROM audit_events
+         WHERE action = 'component.revoke_grant'",
+    )
+    .fetch_one(&world.db)
+    .await?;
+    assert_eq!(noted.as_deref(), Some("inbound-plain"));
+    Ok(())
+}
+
 fn named(capability: &str) -> Option<&'static str> {
     match capability {
         "serve" => Some("/app"),
         "signing" => Some("ticket_key"),
+        "own-signing" => Some("mail_key"),
+        "outbound-any" => Some("25"),
+        "outbound" => Some("*.example.test:465"),
         _ => None,
     }
 }

@@ -7,6 +7,7 @@ use super::catalogue::{self, ActionDef};
 use super::evaluate::{matches_subject, resolve};
 use super::held::Held;
 use super::model::Rule;
+use super::store::read_rules;
 use crate::Result;
 
 const NODE_PREFIX: &str = "files.node.";
@@ -70,12 +71,9 @@ pub(crate) struct Lenses {
 }
 
 impl Lenses {
-    async fn under(
-        conn: &mut PgConnection,
-        rules: &[Rule],
-        people: &BTreeSet<i64>,
-    ) -> Result<Self> {
-        let relevant: Vec<&Rule> = about_nodes(rules).collect();
+    pub(crate) async fn load(conn: &mut PgConnection, people: &BTreeSet<i64>) -> Result<Self> {
+        let (_, rules) = read_rules(&mut *conn).await?;
+        let relevant: Vec<&Rule> = about_nodes(&rules).collect();
         if relevant.is_empty() {
             return Ok(Self::default());
         }
@@ -112,15 +110,6 @@ async fn groups_of(
 }
 
 impl Iam {
-    pub(crate) async fn file_lenses(
-        &self,
-        conn: &mut PgConnection,
-        people: &BTreeSet<i64>,
-    ) -> Result<Lenses> {
-        let rules = self.rules_snapshot(&mut *conn).await?;
-        Lenses::under(conn, &rules, people).await
-    }
-
     pub async fn file_lens(&self, user: i64) -> Result<FileLens> {
         let snapshot = self.rules_snapshot(&self.db).await?;
         let relevant: Vec<&Rule> = about_nodes(&snapshot).collect();

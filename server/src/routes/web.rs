@@ -15,6 +15,8 @@ use crate::http::handlers::{
 use crate::identity::guard::{enrolled, guests_only_visit_pages};
 use crate::routes::{admin, identity, plugins};
 
+const LINK_THUMBNAILS_PER_MINUTE: u32 = 1200;
+
 pub fn routes(route: &mut Router) {
     guests(route);
     identity::guests(route);
@@ -60,7 +62,9 @@ fn public(route: &mut Router) {
     route
         .get("/s/{token}/files/{id}/content", public_files::content)
         .middleware(Timeout::none());
-    route.get("/s/{token}/files/{id}/thumbnail", public_files::thumbnail);
+    route
+        .get("/s/{token}/files/{id}/thumbnail", public_files::thumbnail)
+        .middleware(Throttle::per_minute(LINK_THUMBNAILS_PER_MINUTE).bucket("link-thumbnail"));
 }
 
 fn login_flow(route: &mut Router) {

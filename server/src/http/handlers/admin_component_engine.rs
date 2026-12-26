@@ -9,12 +9,16 @@ use acloud_core::capabilities::FREE_INTERFACES;
 use acloud_core::plugins::{
     ArtifactRef, ComponentEdge, ComponentError, DEFAULT_COMPONENT_SCOPE, InstalledComponent,
     MAX_COMPONENT_NODES, PluginRegistry, component_interface_offers, is_known_capability,
+    port_capability,
 };
+use acloud_plugins::LookupsSection;
 use serde_json::Value;
 
 use crate::http::handlers::admin_component_views as views;
 use crate::http::{Failure, Result};
 use crate::services::component_runtime::{ComponentRuntime, PendingMigration, RuntimeFailure};
+use crate::services::store::outgoing::permissions;
+use crate::services::store::views::signing_capability;
 
 const KEY_HEX_LENGTH: usize = 64;
 
@@ -280,20 +284,53 @@ fn requests(manifest: &Value) -> Vec<ComponentRequestView> {
                 resource: Some(host.to_owned()),
             }),
         )
+        .chain(
+            ports(manifest).map(|(port, capability)| ComponentRequestView {
+                supported: is_known_capability(capability),
+                capability: capability.to_owned(),
+                resource: Some(port.to_string()),
+            }),
+        )
+        .chain(outgoing(manifest))
         .chain(signing(manifest))
         .chain(served(manifest))
         .collect()
 }
 
+fn ports(manifest: &Value) -> impl Iterator<Item = (u64, &'static str)> {
+    let listed = manifest.get("ports").and_then(Value::as_array);
+    listed.into_iter().flatten().filter_map(|one| {
+        let port = one.get("port").and_then(Value::as_u64)?;
+        let is_encrypted = one.get("encryption").is_some_and(|kind| kind == "always");
+        Some((port, port_capability(is_encrypted)))
+    })
+}
+
+fn outgoing(manifest: &Value) -> impl Iterator<Item = ComponentRequestView> {
+    let connects = manifest.get("connects").cloned();
+    let connects = connects.and_then(|found| serde_json::from_value(found).ok());
+    let lookups = manifest.get("lookups").cloned();
+    let lookups: Option<LookupsSection> =
+        lookups.and_then(|found| serde_json::from_value(found).ok());
+    permissions(&connects.unwrap_or_default(), lookups.as_ref())
+        .into_iter()
+        .map(|asked| ComponentRequestView {
+            supported: is_known_capability(&asked.capability),
+            capability: asked.capability,
+            resource: asked.resource,
+        })
+}
+
 fn signing(manifest: &Value) -> impl Iterator<Item = ComponentRequestView> {
     let keys = manifest.get("signing").and_then(Value::as_object);
-    keys.into_iter()
-        .flatten()
-        .map(|(name, _)| ComponentRequestView {
-            supported: is_known_capability("signing"),
-            capability: "signing".to_owned(),
+    keys.into_iter().flatten().map(|(name, key)| {
+        let capability = signing_capability(key.get("kind").is_some());
+        ComponentRequestView {
+            supported: is_known_capability(capability),
+            capability: capability.to_owned(),
             resource: Some(name.clone()),
-        })
+        }
+    })
 }
 
 fn served(manifest: &Value) -> impl Iterator<Item = ComponentRequestView> {

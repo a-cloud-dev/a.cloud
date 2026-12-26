@@ -46,6 +46,14 @@ pub async fn audit_details(db: &PgPool, action: &str) -> Result<Vec<String>> {
     )
 }
 
+pub async fn hold_servers(db: &PgPool) -> Result<Transaction<'static, Postgres>> {
+    let mut held = db.begin().await?;
+    sqlx::query("LOCK TABLE plugin_rights_nodes IN ACCESS EXCLUSIVE MODE")
+        .execute(&mut *held)
+        .await?;
+    Ok(held)
+}
+
 pub async fn hold_plugin_table(
     db: &PgPool,
     plugin: &str,
@@ -88,4 +96,16 @@ pub async fn end_sign_ins(mut held: Transaction<'static, Postgres>, person: i64)
         .await?;
     held.commit().await?;
     Ok(())
+}
+
+pub async fn hold_written(db: &PgPool, plugin: &str) -> Result<Transaction<'static, Postgres>> {
+    let mut held = db.begin().await?;
+    sqlx::query(
+        "INSERT INTO plugin_secrets (tenant, plugin_id, name, sealed, host, updated_at)
+         VALUES ('main', $1, 'held', '', '', 0)",
+    )
+    .bind(plugin)
+    .execute(&mut *held)
+    .await?;
+    Ok(held)
 }

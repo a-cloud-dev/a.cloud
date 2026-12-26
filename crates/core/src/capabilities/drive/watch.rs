@@ -46,11 +46,13 @@ enum Holding {
 }
 
 impl Capabilities {
-    pub(crate) async fn watch_files(&self, scope: &str, now: i64) {
+    pub(crate) async fn watch_files(&self, scope: &str, now: i64) -> bool {
         if self.files.is_none() {
-            return;
+            return false;
         }
-        for (tenant, plugin, root) in self.due_roots(scope, now).await {
+        let due = self.due_roots(scope, now).await;
+        let is_anything_due = !due.is_empty();
+        for (tenant, plugin, root) in due {
             let watch = Watch {
                 scope,
                 tenant: &tenant,
@@ -62,6 +64,7 @@ impl Capabilities {
                 self.postpone(watch, now + AFTER_A_FAILURE).await;
             }
         }
+        is_anything_due
     }
 
     async fn due_roots(&self, scope: &str, now: i64) -> Vec<(String, String, i64)> {

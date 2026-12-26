@@ -1,6 +1,8 @@
 use sqlx::postgres::PgConnectOptions;
 use sqlx::{Connection, Executor, PgConnection};
 
+use super::names::StoreName;
+use super::previous::leave_running_version_working;
 use super::roles::{
     PLUGIN_LOCK, Store, grant_statements, keep_secrets_out_of_logs, lock_plugin, password, run,
 };
@@ -107,7 +109,7 @@ pub(super) async fn pending<'a>(
 
 async fn set_login(
     admin: &sqlx::PgPool,
-    role: &str,
+    role: &StoreName,
     secret: Option<&str>,
 ) -> Result<(), sqlx::Error> {
     let mut tx = admin.begin().await?;
@@ -142,7 +144,7 @@ async fn enter_schema(
 
 fn as_migrator(admin: &sqlx::PgPool, store: &Store, secret: &str) -> PgConnectOptions {
     PgConnectOptions::clone(&admin.connect_options())
-        .username(&store.migrator_role)
+        .username(store.migrator_role.as_str())
         .password(secret)
 }
 
@@ -172,7 +174,7 @@ async fn replay_as(
     for migration in migrations {
         execute(&mut tx, migration).await?;
     }
-    verify::seal_tables(&mut tx, &store.schema_name).await?;
+    verify::seal_tables(&mut tx, store.schema_name.as_str()).await?;
     tx.commit().await?;
     connection.close().await?;
     Ok(())
@@ -229,19 +231,22 @@ impl SqlHost {
         compatible_from: Option<i64>,
     ) -> CapabilityResult<()> {
         check_migrations(migrations)?;
-        let floor = compatible_from.unwrap_or_else(|| newest_of(migrations));
         let (host, plugin, migrations) = (self.clone(), plugin.to_owned(), migrations.to_vec());
-        uninterrupted(async move { host.migrate_locked(&plugin, &migrations, floor).await }).await
+        uninterrupted(async move {
+            host.migrate_locked(&plugin, &migrations, compatible_from)
+                .await
+        })
+        .await
     }
 
     async fn migrate_locked(
         &self,
         plugin: &str,
         migrations: &[Migration],
-        floor: i64,
+        compatible_from: Option<i64>,
     ) -> CapabilityResult<()> {
         let store = self.ensure_store(plugin).await?;
-        let mut lock = self.inner.admin.acquire().await?.detach();
+        let mut lock = self.inner.owner.acquire().await?.detach();
         sqlx::query("SELECT pg_advisory_lock($1, hashtext($2))")
             .bind(PLUGIN_LOCK + 1)
             .bind(plugin)
@@ -251,15 +256,16 @@ impl SqlHost {
         if waiting.is_empty() {
             return Ok(lock.close().await?);
         }
+        leave_running_version_working(&mut lock, plugin, &waiting, compatible_from).await?;
         let secret = password();
-        set_login(&self.inner.admin, &store.migrator_role, Some(&secret)).await?;
+        set_login(&self.inner.owner, &store.migrator_role, Some(&secret)).await?;
         let change = Change {
             plugin,
             waiting: &waiting,
-            floor,
+            floor: compatible_from.unwrap_or_else(|| newest_of(migrations)),
         };
         let outcome = self.migrate_as(&store, &secret, &change).await;
-        let closed = set_login(&self.inner.admin, &store.migrator_role, None).await;
+        let closed = set_login(&self.inner.owner, &store.migrator_role, None).await;
         self.forget(plugin).await;
         lock.close().await?;
         outcome?;
@@ -273,9 +279,9 @@ impl SqlHost {
         change: &Change<'_>,
     ) -> CapabilityResult<()> {
         let plugin = change.plugin;
-        let mut logins_held = self.inner.admin.begin().await?;
+        let mut logins_held = self.inner.owner.begin().await?;
         lock_plugin(&mut logins_held, plugin).await?;
-        let logins: Vec<String> =
+        let logins: Vec<StoreName> =
             sqlx::query_scalar("SELECT role_name FROM plugin_sql_logins WHERE plugin_id = $1")
                 .bind(plugin)
                 .fetch_all(&mut *logins_held)
@@ -290,18 +296,18 @@ impl SqlHost {
         store: &Store,
         secret: &str,
         change: &Change<'_>,
-        logins: &[String],
+        logins: &[StoreName],
     ) -> CapabilityResult<()> {
         let (_bounded, options) = self.bounded(self.migrator(store, secret))?;
         let mut connection = PgConnection::connect_with(&options).await?;
         let mut tx = connection.begin().await?;
         let timeout = self.inner.limits.migration_timeout.as_millis();
         enter_schema(&mut tx, store, timeout).await?;
-        verify::open_tables(&mut tx, &store.schema_name).await?;
+        verify::open_tables(&mut tx, store.schema_name.as_str()).await?;
         for migration in change.waiting {
             apply(&mut tx, store, migration, change.floor).await?;
         }
-        verify::seal_tables(&mut tx, &store.schema_name).await?;
+        verify::seal_tables(&mut tx, store.schema_name.as_str()).await?;
         for role in logins {
             run(&mut tx, &grant_statements(&store.schema_name, role)).await?;
         }
@@ -311,25 +317,25 @@ impl SqlHost {
     }
 
     fn migrator(&self, store: &Store, secret: &str) -> PgConnectOptions {
-        as_migrator(&self.inner.admin, store, secret)
+        as_migrator(&self.inner.owner, store, secret)
     }
 
     pub async fn recover(&self) -> CapabilityResult<()> {
-        let stores: Vec<(String, String)> = sqlx::query_as(
+        let stores: Vec<(String, StoreName)> = sqlx::query_as(
             "SELECT s.plugin_id, s.migrator_role FROM plugin_sql_schemas s
              JOIN pg_roles r ON r.rolname = s.migrator_role WHERE r.rolcanlogin",
         )
-        .fetch_all(&self.inner.admin)
+        .fetch_all(&self.inner.owner)
         .await?;
         for (plugin, migrator) in stores {
-            let mut lock = self.inner.admin.acquire().await?.detach();
+            let mut lock = self.inner.owner.acquire().await?.detach();
             let is_idle: bool = sqlx::query_scalar("SELECT pg_try_advisory_lock($1, hashtext($2))")
                 .bind(PLUGIN_LOCK + 1)
                 .bind(&plugin)
                 .fetch_one(&mut lock)
                 .await?;
             if is_idle {
-                set_login(&self.inner.admin, &migrator, None).await?;
+                set_login(&self.inner.owner, &migrator, None).await?;
             }
             lock.close().await?;
         }

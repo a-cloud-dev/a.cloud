@@ -6,7 +6,8 @@ use sqlx::PgConnection;
 use super::prune::{members_of, prune_resharers};
 use super::rows::{self, ShareRow};
 use super::{
-    LINK_EXPIRY, LINK_PASSWORD, LINKS_ON, link_expiry_days, link_needs_password, links_are_enabled,
+    Grantee, LINK_EXPIRY, LINK_PASSWORD, LINKS_ON, link_expiry_days, link_needs_password,
+    links_are_enabled,
 };
 use super::{NewGrantee, PasswordChange, Share, ShareTerms, Shares, validate_terms};
 use crate::files::Permissions;
@@ -47,6 +48,34 @@ fn require_ceiling(held: &Held, wanted: Permissions) -> Result<()> {
     }
 }
 
+async fn with_link_policy(
+    conn: &mut PgConnection,
+    mut terms: ShareTerms,
+    has_password: bool,
+) -> Result<ShareTerms> {
+    let stored = settings(conn, &[LINKS_ON, LINK_EXPIRY, LINK_PASSWORD]).await?;
+    let value = |key: &str| stored.get(key).map(String::as_str);
+    if !links_are_enabled(value(LINKS_ON)) {
+        return Err(Error::Forbidden);
+    }
+    let days = link_expiry_days(value(LINK_EXPIRY));
+    if days > 0 && terms.expires_at.is_none() {
+        terms.expires_at = Some(unix_now() + days * 86_400);
+    }
+    let will_have_password = match &terms.password {
+        PasswordChange::Keep => has_password,
+        PasswordChange::Clear => false,
+        PasswordChange::Set(text) => !text.is_empty(),
+    };
+    if link_needs_password(value(LINK_PASSWORD)) && !will_have_password {
+        return Err(Error::invalid(
+            "password",
+            "links need a password on this server",
+        ));
+    }
+    Ok(terms)
+}
+
 async fn check_grantee(
     conn: &mut PgConnection,
     grantee: NewGrantee,
@@ -81,20 +110,14 @@ impl Shares {
         terms: ShareTerms,
     ) -> Result<Share> {
         let terms = if grantee == NewGrantee::Link {
-            self.with_link_policy(terms).await?
+            with_link_policy(&mut *self.db.acquire().await?, terms, false).await?
         } else {
             terms
         };
         validate_terms(&terms)?;
         let (_, password) = hashed(grantee == NewGrantee::Link, &terms.password).await?;
         if grantee == NewGrantee::Link {
-            self.iam
-                .require(
-                    user_id,
-                    crate::iam::catalogue::SHARE_LINK,
-                    crate::iam::Resource::SYSTEM,
-                )
-                .await?;
+            self.require_giving_links(user_id).await?;
         }
         let mut locked = self.files.begin_locked(user_id, &[node_id]).await?;
         let held = locked.get(node_id)?.clone();
@@ -120,34 +143,20 @@ impl Shares {
         Ok(share)
     }
 
-    async fn with_link_policy(&self, mut terms: ShareTerms) -> Result<ShareTerms> {
-        let mut conn = self.db.acquire().await?;
-        let keys = [LINKS_ON, LINK_EXPIRY, LINK_PASSWORD];
-        let stored = settings(&mut conn, &keys).await?;
-        let value = |key: &str| stored.get(key).map(String::as_str);
-        if !links_are_enabled(value(LINKS_ON)) {
-            return Err(Error::Forbidden);
-        }
-        let days = link_expiry_days(value(LINK_EXPIRY));
-        if days > 0 && terms.expires_at.is_none() {
-            terms.expires_at = Some(unix_now() + days * 86_400);
-        }
-        let has_password = matches!(&terms.password, PasswordChange::Set(text) if !text.is_empty());
-        if link_needs_password(value(LINK_PASSWORD)) && !has_password {
-            return Err(Error::invalid(
-                "password",
-                "links need a password on this server",
-            ));
-        }
-        Ok(terms)
+    async fn require_giving_links(&self, user_id: i64) -> Result<()> {
+        let action = crate::iam::catalogue::SHARE_LINK;
+        self.iam
+            .require(user_id, action, crate::iam::Resource::SYSTEM)
+            .await
     }
 
     pub async fn update(&self, user_id: i64, share_id: i64, terms: ShareTerms) -> Result<Share> {
         validate_terms(&terms)?;
-        let node_id: i64 = sqlx::query_scalar(SHARE_NODE)
-            .bind(share_id)
-            .fetch_one(&self.db)
-            .await?;
+        let found = self.find(user_id, share_id).await?;
+        if matches!(found.grantee, Grantee::Link { .. }) {
+            self.require_giving_links(user_id).await?;
+        }
+        let node_id = found.node_id;
         let mut locked = self.files.begin_locked(user_id, &[node_id]).await?;
         let held = locked.get(node_id)?.clone();
         let current: ShareRow = sqlx::query_as(rows::FIND.as_str())
@@ -158,7 +167,13 @@ impl Shares {
         let current = current.into_share()?;
         held.require(Permissions::READ)?;
         require_ceiling(&held, terms.permissions)?;
-        let is_link = matches!(current.grantee, super::Grantee::Link { .. });
+        let (is_link, terms) = match current.grantee {
+            Grantee::Link { has_password, .. } => {
+                let terms = with_link_policy(&mut locked.tx, terms, has_password).await?;
+                (true, terms)
+            }
+            Grantee::User(_) | Grantee::Group(_) => (false, terms),
+        };
         let (is_changed, password) = hashed(is_link, &terms.password).await?;
         sqlx::query(UPDATE)
             .bind(share_id)
@@ -193,9 +208,9 @@ impl Shares {
             .await?;
         prune_after(&mut locked.tx, &current).await?;
         let label = match &current.grantee {
-            super::Grantee::User(user) => user.display_name.clone(),
-            super::Grantee::Group(group) => group.name.clone(),
-            super::Grantee::Link { .. } => "link".to_owned(),
+            Grantee::User(user) => user.display_name.clone(),
+            Grantee::Group(group) => group.name.clone(),
+            Grantee::Link { .. } => "link".to_owned(),
         };
         record(&mut locked.tx, node_id, user_id, "unshared", Some(&label)).await?;
         locked.tx.commit().await?;
@@ -223,9 +238,9 @@ async fn grantee_label(conn: &mut PgConnection, grantee: NewGrantee) -> Result<S
 
 async fn prune_after(conn: &mut PgConnection, share: &Share) -> Result<()> {
     let affected = match &share.grantee {
-        super::Grantee::User(user) => vec![user.id],
-        super::Grantee::Group(group) => members_of(conn, &[group.id]).await?,
-        super::Grantee::Link { .. } => Vec::new(),
+        Grantee::User(user) => vec![user.id],
+        Grantee::Group(group) => members_of(conn, &[group.id]).await?,
+        Grantee::Link { .. } => Vec::new(),
     };
     prune_resharers(conn, affected).await
 }

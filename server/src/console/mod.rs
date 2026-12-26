@@ -1,6 +1,7 @@
 mod backup;
 mod create_user;
 mod healthcheck;
+mod open_network;
 mod outgoing_messages;
 mod plugin_work;
 mod search_backfill;
@@ -24,5 +25,6 @@ pub fn register(commands: &mut Commands) {
         .add::<search_backfill::SearchBackfill>()
         .add::<backup::BackupCreate>()
         .add::<backup::BackupRestore>()
-        .add::<create_user::CreateUser>();
+        .add::<create_user::CreateUser>()
+        .add::<open_network::OpenNetwork>();
 }

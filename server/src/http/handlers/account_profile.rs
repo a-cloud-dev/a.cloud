@@ -12,6 +12,7 @@ use laravel::validation::ValidRequest;
 use zip::ZipWriter;
 use zip::write::SimpleFileOptions;
 
+use super::account_passwords::check_current;
 use crate::http::{Failure, Result};
 use crate::identity::audit::{self, Actor, Object};
 use crate::identity::login::Arrival;
@@ -184,17 +185,7 @@ pub async fn destroy(
             .password
             .as_ref()
             .ok_or_else(|| Failure::invalid("password", "required"))?;
-        match cloud
-            .users
-            .verify_password_of(user.id, password.as_str())
-            .await
-        {
-            Ok(_) => {}
-            Err(Error::Unauthorized) => {
-                return Err(Failure::invalid("password", "password_incorrect"));
-            }
-            Err(error) => return Err(error.into()),
-        }
+        check_current(&cloud, user.id, password.as_str(), "password").await?;
     } else if input.username.as_deref() != Some(user.username.as_str()) {
         return Err(Failure::invalid("username", "username_mismatch"));
     }

@@ -1,24 +1,26 @@
-use std::collections::HashMap;
-use std::sync::atomic::{AtomicU64, Ordering};
-use std::sync::{Arc, Mutex, PoisonError};
-use std::time::{Duration, Instant};
+use std::sync::Arc;
 
 use acloud_base::{Attempts, Db, address_key};
 use sqlx::PgPool;
 
-use crate::identity::second_factor_applies;
+use crate::identity::{Policy, second_factor_applies};
+use crate::plugins::commit_rights;
 use crate::secret::{digest, random_token, unix_now};
 use crate::users::{User, Users, person_named};
 use crate::{Error, Result};
 
 mod app_only;
+mod flights;
+mod kept;
 
+use flights::Flights;
+use kept::{By, Key, SignIn, SignIns};
+
+const ISSUE: &str = include_str!("../sql/tokens/issue_for_app.sql");
 const TOKEN_LENGTH: usize = 72;
 const FLOW_TOKEN_LENGTH: usize = 128;
 const MAX_NAME_LENGTH: usize = 120;
 const FLOW_LIFETIME: i64 = 20 * 60;
-const CACHE_LIFETIME: Duration = Duration::from_secs(30);
-const MAX_CACHED: usize = 10_000;
 const MAX_OPEN_FLOWS: i64 = 1000;
 const LOGINS: Attempts = Attempts::new(10, 60);
 const LOGINS_PER_ADDRESS: Attempts = Attempts::new(40, 60);
@@ -36,6 +38,7 @@ pub struct AppToken {
     pub created_at: i64,
     pub last_used_at: Option<i64>,
     pub last_ip: Option<String>,
+    pub plugin_id: Option<String>,
 }
 
 #[derive(Clone, Debug)]
@@ -49,17 +52,13 @@ struct LoginAttempt {
     person: String,
 }
 
-type Flights = HashMap<[u8; 32], Arc<tokio::sync::Mutex<()>>>;
-type Verified = HashMap<[u8; 32], (Arc<User>, Instant, u64, bool)>;
-
 #[derive(Clone)]
 pub struct Tokens {
     db: PgPool,
     users: Users,
-    verified: Arc<Mutex<Verified>>,
+    kept: Arc<SignIns>,
     base: Db,
-    inflight: Arc<Mutex<Flights>>,
-    revoked: Arc<AtomicU64>,
+    inflight: Flights,
 }
 
 impl Tokens {
@@ -68,50 +67,39 @@ impl Tokens {
             base: Db::new(db.clone()),
             db,
             users,
-            verified: Arc::default(),
-            inflight: Arc::default(),
-            revoked: Arc::default(),
+            kept: Arc::default(),
+            inflight: Flights::default(),
         }
-    }
-
-    pub fn revocations(&self) -> u64 {
-        self.revoked
-            .load(Ordering::Acquire)
-            .wrapping_add(self.users.generation())
     }
 
     pub async fn authenticate(&self, login: &str, secret: &str, client: &str) -> Result<Arc<User>> {
-        let key = digest(&format!("{}\0{secret}", login.to_lowercase()));
-        if let Some(hit) = self.cached(&key) {
-            return self.recheck(&key, hit).await;
+        let key = self.kept.key(login, secret);
+        if let Some(user) = self.signed_in_before(&key, login).await? {
+            return Ok(Arc::new(user));
         }
-        let flight = self.flight(key);
-        let _turn = flight.lock().await;
-        let outcome = match self.cached(&key) {
-            Some(hit) => self.recheck(&key, hit).await,
-            None => self.verify(login, secret, client, key).await,
+        let flight = self.inflight.board(key);
+        let _turn = flight.turn.lock().await;
+        let outcome = match self.signed_in_before(&key, login).await {
+            Ok(None) => self.verify(login, secret, client, key).await,
+            Ok(Some(user)) => Ok(user),
+            Err(error) => Err(error),
         };
-        drop(_turn);
-        self.land(&key, flight);
-        outcome
+        outcome.map(Arc::new)
     }
 
-    async fn verify(
-        &self,
-        login: &str,
-        secret: &str,
-        client: &str,
-        key: [u8; 32],
-    ) -> Result<Arc<User>> {
-        let generation = self.users.generation();
+    async fn verify(&self, login: &str, secret: &str, client: &str, key: Key) -> Result<User> {
         let attempt = self.count_login(login, client).await?;
-        let (found, via_password) = match self.user_for_token(login, secret, client).await? {
-            Some(user) => (Ok(user), false),
-            None => (self.password_user(login, secret).await, true),
+        let found = match self
+            .claim(app_only::Opens::Account, login, secret, client)
+            .await?
+        {
+            Some(claimed) => Ok((claimed.user, By::AppPassword(claimed.token_id))),
+            None => self.password_user(login, secret).await,
         };
-        let user = Arc::new(found?);
+        let (user, by) = found?;
         self.forgive(&attempt).await?;
-        self.remember(key, Arc::clone(&user), generation, via_password);
+        let person = user.id;
+        self.kept.keep(key, SignIn { person, by });
         Ok(user)
     }
 
@@ -132,48 +120,36 @@ impl Tokens {
         Attempts::take_back(&self.base, &attempt.address).await
     }
 
-    async fn recheck(&self, key: &[u8; 32], hit: (Arc<User>, bool)) -> Result<Arc<User>> {
-        let (user, via_password) = hit;
-        if via_password && second_factor_applies(&self.db, user.id).await? {
-            self.verified
-                .lock()
-                .unwrap_or_else(PoisonError::into_inner)
-                .remove(key);
-            return Err(Error::Unauthorized);
-        }
-        Ok(user)
-    }
-
-    fn flight(&self, key: [u8; 32]) -> Arc<tokio::sync::Mutex<()>> {
-        let mut inflight = self.inflight.lock().unwrap_or_else(PoisonError::into_inner);
-        Arc::clone(inflight.entry(key).or_default())
-    }
-
-    fn land(&self, key: &[u8; 32], flight: Arc<tokio::sync::Mutex<()>>) {
-        let mut inflight = self.inflight.lock().unwrap_or_else(PoisonError::into_inner);
-        if Arc::strong_count(&flight) <= 2 {
-            inflight.remove(key);
-        }
+    pub async fn count_agent_failure(&self, client: &str) -> Result<()> {
+        let place = format!("agent|{}", address_key(client));
+        LOGINS_PER_ADDRESS.count(&self.base, &place).await
     }
 
     pub async fn issue(&self, user_id: i64, name: &str) -> Result<(AppToken, String)> {
+        self.issue_for(user_id, name, None).await
+    }
+
+    pub async fn issue_for(
+        &self,
+        user_id: i64,
+        name: &str,
+        app: Option<&str>,
+    ) -> Result<(AppToken, String)> {
         let secret = random_token(TOKEN_LENGTH);
-        let token = sqlx::query_as(
-            "INSERT INTO app_tokens (user_id, name, token_hash, created_at)
-             VALUES ($1, $2, $3, $4) RETURNING id, name, created_at, last_used_at, last_ip",
-        )
-        .bind(user_id)
-        .bind(name.chars().take(MAX_NAME_LENGTH).collect::<String>())
-        .bind(digest(&secret).as_slice())
-        .bind(unix_now())
-        .fetch_one(&self.db)
-        .await?;
+        let token = sqlx::query_as(ISSUE)
+            .bind(user_id)
+            .bind(name.chars().take(MAX_NAME_LENGTH).collect::<String>())
+            .bind(digest(&secret).as_slice())
+            .bind(unix_now())
+            .bind(app)
+            .fetch_one(&self.db)
+            .await?;
         Ok((token, secret))
     }
 
     pub async fn list(&self, user_id: i64) -> Result<Vec<AppToken>> {
         Ok(sqlx::query_as(
-            "SELECT id, name, created_at, last_used_at, last_ip FROM app_tokens
+            "SELECT id, name, created_at, last_used_at, last_ip, plugin_id FROM app_tokens
              WHERE user_id = $1 ORDER BY id DESC",
         )
         .bind(user_id)
@@ -182,12 +158,13 @@ impl Tokens {
     }
 
     pub async fn revoke(&self, user_id: i64, id: i64) -> Result<()> {
+        let mut tx = self.db.begin().await?;
         let removed = sqlx::query("DELETE FROM app_tokens WHERE id = $1 AND user_id = $2")
             .bind(id)
             .bind(user_id)
-            .execute(&self.db)
+            .execute(&mut *tx)
             .await?;
-        self.forget_all();
+        commit_rights(tx).await?;
         if removed.rows_affected() == 0 {
             return Err(Error::NotFound);
         }
@@ -195,24 +172,17 @@ impl Tokens {
     }
 
     pub async fn revoke_secret(&self, user_id: i64, secret: &str) -> Result<()> {
+        let mut tx = self.db.begin().await?;
         let removed = sqlx::query("DELETE FROM app_tokens WHERE user_id = $1 AND token_hash = $2")
             .bind(user_id)
             .bind(digest(secret).as_slice())
-            .execute(&self.db)
+            .execute(&mut *tx)
             .await?;
-        self.forget_all();
+        commit_rights(tx).await?;
         if removed.rows_affected() == 0 {
             return Err(Error::NotFound);
         }
         Ok(())
-    }
-
-    pub fn forget_all(&self) {
-        self.revoked.fetch_add(1, Ordering::AcqRel);
-        self.verified
-            .lock()
-            .unwrap_or_else(PoisonError::into_inner)
-            .clear();
     }
 
     pub async fn start_flow(&self, client_name: &str, address: &str) -> Result<LoginFlow> {
@@ -298,56 +268,14 @@ impl Tokens {
         Ok((user, secret))
     }
 
-    async fn password_user(&self, login: &str, secret: &str) -> Result<User> {
-        let user = self.users.verify_password(login, secret).await?;
-        if second_factor_applies(&self.db, user.id).await? {
+    async fn password_user(&self, login: &str, secret: &str) -> Result<(User, By)> {
+        let (user, hash) = self.users.verify_login(login, secret).await?;
+        let closed = Policy::new(self.db.clone());
+        if closed.refuses_password(user.is_admin).await?
+            || second_factor_applies(&self.db, user.id).await?
+        {
             return Err(Error::Unauthorized);
         }
-        Ok(user)
-    }
-
-    async fn user_for_token(
-        &self,
-        login: &str,
-        secret: &str,
-        client: &str,
-    ) -> Result<Option<User>> {
-        if secret.len() != TOKEN_LENGTH {
-            return Ok(None);
-        }
-        Ok(sqlx::query_as(concat!(
-            "UPDATE app_tokens SET last_used_at = $3, last_ip = $4 FROM users
-             WHERE token_hash = $1 AND users.id = user_id AND NOT is_disabled
-               AND users.id = ",
-            person_named!("$2"),
-            " RETURNING users.*",
-        ))
-        .bind(digest(secret).as_slice())
-        .bind(login)
-        .bind(unix_now())
-        .bind(client.chars().take(64).collect::<String>())
-        .fetch_optional(&self.db)
-        .await?)
-    }
-
-    fn cached(&self, key: &[u8; 32]) -> Option<(Arc<User>, bool)> {
-        self.verified
-            .lock()
-            .unwrap_or_else(PoisonError::into_inner)
-            .get(key)
-            .filter(|(_, since, generation, _)| {
-                since.elapsed() < CACHE_LIFETIME && *generation == self.users.generation()
-            })
-            .map(|(user, _, _, via_password)| (Arc::clone(user), *via_password))
-    }
-
-    fn remember(&self, key: [u8; 32], user: Arc<User>, generation: u64, via_password: bool) {
-        let mut verified = self.verified.lock().unwrap_or_else(PoisonError::into_inner);
-        if verified.len() >= MAX_CACHED {
-            verified.retain(|_, (_, since, _, _)| since.elapsed() < CACHE_LIFETIME);
-        }
-        if verified.len() < MAX_CACHED {
-            verified.insert(key, (user, Instant::now(), generation, via_password));
-        }
+        Ok((user, By::Password(hash)))
     }
 }

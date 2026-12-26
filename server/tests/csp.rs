@@ -32,6 +32,34 @@ impl Drop for Probe {
     }
 }
 
+fn secure_cloud() -> Application {
+    support::app_with_envs([("APP_URL", "https://cloud.test")])
+}
+
+#[laravel::test(app = secure_cloud)]
+async fn under_https_every_cookie_is_for_https_alone(app: Application) {
+    let response = app.get("/login").await;
+    let cookies: Vec<&str> = response
+        .headers()
+        .get_all("set-cookie")
+        .iter()
+        .filter_map(|value| value.to_str().ok())
+        .collect();
+
+    assert!(
+        cookies.iter().all(|cookie| cookie.contains("; Secure")),
+        "{cookies:?}"
+    );
+    let session = cookies
+        .iter()
+        .find(|cookie| cookie.starts_with("__Host-acloud_session="));
+    let session = session.unwrap_or_else(|| panic!("{cookies:?}"));
+    assert!(
+        session.contains("; Path=/") && !session.contains("Domain"),
+        "{session}"
+    );
+}
+
 #[laravel::test(app = support::app)]
 async fn ordinary_pages_keep_the_strict_policy(app: Application) {
     let alice = support::member(&app, "alice", false).await;

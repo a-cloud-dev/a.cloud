@@ -1,148 +1,158 @@
 use std::collections::HashMap;
 use std::future::Future;
-use std::sync::{Arc, Mutex, PoisonError, Weak};
-use std::time::Duration;
+use std::sync::{Arc, Mutex, MutexGuard, PoisonError, Weak};
 
-use acloud_core::capabilities::{
-    ApprovedServer, Capabilities, CapabilityError, Invocation, RightsChanges,
-};
+use acloud_core::capabilities::{ApprovedServer, Capabilities, CapabilityError, Invocation};
+use acloud_core::plugins::{Proof, Standing};
 use reqwest::Client;
-use tokio::sync::{OnceCell, watch};
 
 use super::outbound::Outbound;
 
-const LOOK_AGAIN: Duration = Duration::from_secs(1);
-const ANSWERED_WITHIN: Duration = Duration::from_secs(2);
-
 type ServerKey = (String, u16, bool, Option<String>);
-type Clients = Mutex<HashMap<ServerKey, Client>>;
 
 #[derive(Default)]
-pub(super) struct Servers {
-    clients: Arc<Clients>,
-    changed: Arc<watch::Sender<u64>>,
-    watching: OnceCell<()>,
+struct Clients {
+    revision: Option<i64>,
+    of: HashMap<ServerKey, Client>,
+    public: Option<Client>,
+}
+
+#[derive(Default)]
+pub(super) struct Servers(Arc<Mutex<Clients>>);
+
+fn locked(clients: &Mutex<Clients>) -> MutexGuard<'_, Clients> {
+    clients.lock().unwrap_or_else(PoisonError::into_inner)
+}
+
+async fn close_when_in_doubt(kept: Weak<Mutex<Clients>>, proof: Proof, revision: i64) {
+    proof.standing_since(Some(revision)).until_in_doubt().await;
+    let Some(kept) = kept.upgrade() else {
+        return;
+    };
+    let mut clients = locked(&kept);
+    if clients.revision == Some(revision) {
+        *clients = Clients::default();
+    }
+}
+
+pub(super) struct Entered {
+    pub(super) server: ApprovedServer,
+    pub(super) seen: Option<i64>,
 }
 
 pub(super) struct Right<'a> {
     pub(super) capabilities: &'a Capabilities,
     pub(super) invocation: &'a Invocation,
-    pub(super) server: Option<&'a ApprovedServer>,
+    pub(super) entered: Option<&'a Entered>,
 }
 
 impl Right<'_> {
-    async fn still_holds(&self, server: &ApprovedServer) -> bool {
+    async fn holds(&self, server: &ApprovedServer) -> Result<bool, CapabilityError> {
         let port = u16::try_from(server.port).unwrap_or_default();
-        let asked = self
+        let found = self
             .capabilities
-            .server_at(self.invocation, &server.host, port);
-        let found = tokio::time::timeout(ANSWERED_WITHIN, asked).await;
-        matches!(found, Ok(Ok(Some(found))) if found == *server)
+            .server_at(self.invocation, &server.host, port)
+            .await?;
+        Ok(found.is_some_and(|found| found == *server))
     }
-}
 
-async fn follow(
-    mut changes: RightsChanges,
-    clients: Weak<Clients>,
-    changed: Arc<watch::Sender<u64>>,
-) {
-    loop {
-        let next = changes.next();
-        tokio::pin!(next);
-        let outcome = loop {
-            tokio::select! {
-                outcome = &mut next => break outcome,
-                () = tokio::time::sleep(LOOK_AGAIN) => {}
-            }
-            if clients.strong_count() == 0 {
+    async fn still_holds(&self, standing: &mut Standing, server: &ApprovedServer) -> bool {
+        standing
+            .confirm(|| self.holds(server))
+            .await
+            .unwrap_or(false)
+    }
+
+    async fn withdrawn(&self, entered: &Entered) {
+        let mut standing = self.capabilities.proof().standing_since(entered.seen);
+        loop {
+            standing.until_in_doubt().await;
+            if !self.still_holds(&mut standing, &entered.server).await {
                 return;
             }
-        };
-        let Some(clients) = clients.upgrade() else {
-            return;
-        };
-        changed.send_modify(|count| *count += 1);
-        clients
-            .lock()
-            .unwrap_or_else(PoisonError::into_inner)
-            .clear();
-        if let Err(error) = outcome {
-            tracing::warn!(%error, "cannot follow the rights of entered servers");
-            tokio::time::sleep(LOOK_AGAIN).await;
         }
     }
 }
 
 impl Servers {
-    pub(super) fn changes(&self) -> u64 {
-        *self.changed.borrow()
+    fn kept_since(&self, proof: &Proof, revision: i64) -> MutexGuard<'_, Clients> {
+        let mut clients = locked(&self.0);
+        if clients.revision != Some(revision) {
+            *clients = Clients {
+                revision: Some(revision),
+                ..Clients::default()
+            };
+            let kept = Arc::downgrade(&self.0);
+            tokio::spawn(close_when_in_doubt(kept, proof.clone(), revision));
+        }
+        clients
     }
 
-    pub(super) async fn client_of(
+    pub(super) fn public(
         &self,
-        capabilities: &Capabilities,
-        outbound: &Outbound,
-        (server, seen): (&ApprovedServer, u64),
+        (outbound, proof): (&Outbound, &Proof),
+        seen: Option<i64>,
+    ) -> Result<Client, CapabilityError> {
+        let fresh = || outbound.client().map_err(|_| CapabilityError::Unavailable);
+        let Some(revision) = seen else {
+            return fresh();
+        };
+        let mut clients = self.kept_since(proof, revision);
+        if let Some(client) = &clients.public {
+            return Ok(client.clone());
+        }
+        let client = fresh()?;
+        clients.public = Some(client.clone());
+        Ok(client)
+    }
+
+    pub(super) fn client_of(
+        &self,
+        (outbound, proof): (&Outbound, &Proof),
+        Entered { server, seen }: &Entered,
         port: u16,
     ) -> Result<Client, CapabilityError> {
-        self.watching
-            .get_or_try_init(|| async {
-                let changes = capabilities.rights_changes().await?;
-                let clients = Arc::downgrade(&self.clients);
-                tokio::spawn(follow(changes, clients, self.changed.clone()));
-                Ok::<_, CapabilityError>(())
-            })
-            .await?;
+        let fresh = || {
+            outbound
+                .client_of_server(server.in_network, server.ca.as_deref())
+                .map_err(|_| {
+                    CapabilityError::Invalid("the certificate authority is unusable".into())
+                })
+        };
+        let Some(revision) = *seen else {
+            return fresh();
+        };
         let key = (
             server.host.clone(),
             port,
             server.in_network,
             server.ca.clone(),
         );
-        let mut clients = self.clients.lock().unwrap_or_else(PoisonError::into_inner);
-        if let Some(client) = clients.get(&key) {
+        let mut clients = self.kept_since(proof, revision);
+        if let Some(client) = clients.of.get(&key) {
             return Ok(client.clone());
         }
-        let client = outbound
-            .client_of_server(server.in_network, server.ca.as_deref())
-            .map_err(|_| {
-                CapabilityError::Invalid("the certificate authority is unusable".into())
-            })?;
-        if *self.changed.borrow() == seen {
-            clients.insert(key, client.clone());
-        }
+        let client = fresh()?;
+        clients.of.insert(key, client.clone());
         Ok(client)
     }
+}
 
-    async fn withdrawn(&self, right: &Right<'_>, server: &ApprovedServer) {
-        let mut changed = self.changed.subscribe();
-        loop {
-            tokio::select! {
-                _ = changed.changed() => {}
-                () = tokio::time::sleep(LOOK_AGAIN) => {}
-            }
-            if !right.still_holds(server).await {
-                return;
-            }
-        }
-    }
-
-    pub(super) async fn while_allowed<T>(
-        &self,
-        right: Right<'_>,
-        work: impl Future<Output = Result<T, CapabilityError>>,
-    ) -> Result<T, CapabilityError> {
-        let Some(server) = right.server else {
-            return work.await;
-        };
-        let done = tokio::select! {
-            () = self.withdrawn(&right, server) => return Err(CapabilityError::Denied),
-            done = work => done,
-        };
-        if right.still_holds(server).await {
-            done
-        } else {
-            Err(CapabilityError::Denied)
-        }
+pub(super) async fn while_allowed<T>(
+    right: Right<'_>,
+    work: impl Future<Output = Result<T, CapabilityError>>,
+) -> Result<T, CapabilityError> {
+    let Some(entered) = right.entered else {
+        return work.await;
+    };
+    let done = tokio::select! {
+        () = right.withdrawn(entered) => return Err(CapabilityError::Denied),
+        done = work => done,
+    };
+    let mut last = right.capabilities.proof().standing();
+    if right.still_holds(&mut last, &entered.server).await {
+        done
+    } else {
+        Err(CapabilityError::Denied)
     }
 }

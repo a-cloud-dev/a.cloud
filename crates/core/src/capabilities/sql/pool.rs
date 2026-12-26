@@ -1,12 +1,13 @@
-use std::sync::Arc;
+use std::sync::{Arc, Mutex};
 use std::time::Instant;
 
 use sqlx::postgres::PgConnectOptions;
 use sqlx::{Executor, PgPool};
 
 use super::bounded::Bounded;
-use super::session::Held;
-use super::{Login, SqlHost, errors, locked};
+use super::names::StoreName;
+use super::turns::Queue;
+use super::{Login, SqlHost, locked};
 use crate::capabilities::{CapabilityError, CapabilityResult};
 
 const SESSION: &str = "SELECT set_config(name, value, false) FROM unnest($1::text[], $2::text[])
@@ -23,10 +24,10 @@ const STORE: &str = "SELECT s.schema_name, s.authority IS NOT DISTINCT FROM p.au
     WHERE s.plugin_id = $1";
 
 impl SqlHost {
-    pub(super) async fn schema_of(&self, plugin: &str) -> CapabilityResult<String> {
-        let found: Option<(String, bool)> = sqlx::query_as(STORE)
+    pub(super) async fn schema_of(&self, plugin: &str) -> CapabilityResult<StoreName> {
+        let found: Option<(StoreName, bool)> = sqlx::query_as(STORE)
             .bind(plugin)
-            .fetch_optional(&self.inner.admin)
+            .fetch_optional(&self.inner.db)
             .await?;
         match found {
             Some((schema, true)) => Ok(schema),
@@ -35,40 +36,22 @@ impl SqlHost {
         }
     }
 
-    pub(super) async fn acquire(&self, plugin: &str, tenant: &str) -> CapabilityResult<Held> {
-        let permit = tokio::time::timeout(
-            self.inner.limits.acquire_timeout,
-            self.inner.active.clone().acquire_owned(),
-        )
-        .await
-        .map_err(|_| CapabilityError::Limit("no database connection is free".into()))?
-        .map_err(|_| CapabilityError::Unavailable)?;
-        let login = self.login(plugin, tenant).await?;
-        let trips_before = login.bounded.trips();
-        let connection = login.pool.acquire().await.map_err(errors::map)?;
-        Ok(Held {
-            bounded: login.bounded,
-            trips_before,
-            connection,
-            is_settled: false,
-            _permit: permit,
-        })
-    }
-
-    async fn login(&self, plugin: &str, tenant: &str) -> CapabilityResult<Login> {
+    pub(super) async fn login(&self, plugin: &str, tenant: &str) -> CapabilityResult<Login> {
         let schema = self.schema_of(plugin).await?;
         let key = (plugin.to_owned(), tenant.to_owned());
         if let Some(login) = locked(&self.inner.pools).get(&key) {
             return Ok(login.clone());
         }
         let (role, password) = self.ensure_login(plugin, tenant).await?;
-        let options = PgConnectOptions::clone(&self.inner.admin.connect_options())
-            .username(&role)
+        let options = PgConnectOptions::clone(&self.inner.db.connect_options())
+            .username(role.as_str())
             .password(&password);
         let (bounded, options) = self.bounded(options)?;
         let login = Login {
             pool: self.open_pool(options, schema),
             bounded: Arc::new(bounded),
+            turns: Queue::of(self.inner.limits.connections_per_login as usize),
+            used: Arc::new(Mutex::new(Instant::now())),
         };
         Ok(locked(&self.inner.pools)
             .entry(key)
@@ -86,7 +69,7 @@ impl SqlHost {
         })
     }
 
-    fn open_pool(&self, options: PgConnectOptions, schema: String) -> PgPool {
+    fn open_pool(&self, options: PgConnectOptions, schema: StoreName) -> PgPool {
         let limits = &self.inner.limits;
         let millis = |duration: std::time::Duration| duration.as_millis().to_string();
         let settings: Vec<(&str, String)> = vec![
@@ -147,7 +130,7 @@ impl SqlHost {
             None => {
                 let bytes: i64 = sqlx::query_scalar(SIZE)
                     .bind(plugin)
-                    .fetch_one(&self.inner.admin)
+                    .fetch_one(&self.inner.db)
                     .await?;
                 locked(&self.inner.sizes).insert(plugin.to_owned(), (Instant::now(), bytes));
                 bytes

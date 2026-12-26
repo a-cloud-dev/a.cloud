@@ -1,8 +1,5 @@
-use std::sync::Arc;
-use std::sync::atomic::{AtomicU64, Ordering};
-
 use acloud_base::passwords::hash_password;
-use sqlx::{PgConnection, PgPool};
+use sqlx::{PgConnection, PgExecutor, PgPool};
 
 mod address;
 mod csv;
@@ -17,7 +14,9 @@ pub use filter::UserFilter;
 pub(crate) use login::person_named;
 
 use crate::files::txn::Gate;
+use crate::plugins::commit_rights;
 use crate::secret::{fresh_etag, unix_now};
+use crate::security_overview::{EndedAccess, end_access_of};
 use crate::{Error, Result};
 
 const FIRST_ADMIN_LOCK: i64 = -1;
@@ -93,28 +92,21 @@ impl std::fmt::Debug for Credentials {
     }
 }
 
+async fn has_users(db: impl PgExecutor<'_>) -> Result<bool> {
+    Ok(sqlx::query_scalar("SELECT EXISTS (SELECT FROM users)")
+        .fetch_one(db)
+        .await?)
+}
+
 #[derive(Clone)]
 pub struct Users {
     db: PgPool,
     gate: Gate,
-    generation: Arc<AtomicU64>,
 }
 
 impl Users {
     pub(crate) fn new(db: PgPool, gate: Gate) -> Self {
-        Self {
-            db,
-            gate,
-            generation: Arc::default(),
-        }
-    }
-
-    pub(crate) fn generation(&self) -> u64 {
-        self.generation.load(Ordering::Acquire)
-    }
-
-    pub(crate) fn invalidate(&self) {
-        self.generation.fetch_add(1, Ordering::AcqRel);
+        Self { db, gate }
     }
 
     pub async fn create(&self, new: NewUser) -> Result<User> {
@@ -128,16 +120,16 @@ impl Users {
 
     pub async fn create_first_admin(&self, new: NewUser) -> Result<User> {
         validate_username(&new.username)?;
+        if has_users(&self.db).await? {
+            return Err(Error::Forbidden);
+        }
         let password = hash_password(new.password.clone()).await?;
         let mut tx = self.db.begin().await?;
         sqlx::query("SELECT pg_advisory_xact_lock($1)")
             .bind(FIRST_ADMIN_LOCK)
             .execute(&mut *tx)
             .await?;
-        let is_taken: bool = sqlx::query_scalar("SELECT EXISTS (SELECT FROM users)")
-            .fetch_one(&mut *tx)
-            .await?;
-        if is_taken {
+        if has_users(&mut *tx).await? {
             return Err(Error::Forbidden);
         }
         let admin = NewUser {
@@ -180,9 +172,6 @@ impl Users {
             .bind(new_hash)
             .execute(&self.db)
             .await?;
-        if changed.rows_affected() > 0 {
-            self.invalidate();
-        }
         Ok(changed.rows_affected() > 0)
     }
 
@@ -213,7 +202,6 @@ impl Users {
         if changed.rows_affected() == 0 {
             return Err(Error::NotFound);
         }
-        self.invalidate();
         Ok(())
     }
 
@@ -262,25 +250,47 @@ impl Users {
         .await
         .map_err(|error| Error::from(error).or_exists("email"))?;
         require_an_admin(&mut tx).await?;
-        tx.commit().await?;
-        self.invalidate();
+        commit_rights(tx).await?;
         Ok(user)
     }
 
     pub async fn set_password(&self, id: i64, password: String) -> Result<()> {
+        self.write_password(id, password, false).await.map(|_| ())
+    }
+
+    pub async fn set_password_ending_access(
+        &self,
+        id: i64,
+        password: String,
+    ) -> Result<EndedAccess> {
+        self.write_password(id, password, true).await
+    }
+
+    async fn write_password(
+        &self,
+        id: i64,
+        password: String,
+        ends_access: bool,
+    ) -> Result<EndedAccess> {
         let hash = hash_password(password).await?;
+        let mut tx = self.db.begin().await?;
         let changed = sqlx::query(
             "UPDATE users SET password = $2, remember_token = NULL WHERE id = $1 AND NOT is_team",
         )
         .bind(id)
         .bind(hash)
-        .execute(&self.db)
+        .execute(&mut *tx)
         .await?;
         if changed.rows_affected() == 0 {
             return Err(Error::NotFound);
         }
-        self.invalidate();
-        Ok(())
+        let ended = if ends_access {
+            end_access_of(&mut tx, id).await?
+        } else {
+            EndedAccess::default()
+        };
+        commit_rights(tx).await?;
+        Ok(ended)
     }
 }
 

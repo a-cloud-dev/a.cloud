@@ -6,6 +6,7 @@ use laravel::prelude::*;
 
 use super::sso_logins::begin;
 use crate::http::Result;
+use crate::identity::confirm;
 use crate::identity::login::PendingLink;
 use crate::identity::oidc::Oidc;
 use crate::identity::steps;
@@ -18,6 +19,7 @@ pub async fn create(
     cloud: Inject<Cloud>,
     oidc: Inject<Oidc>,
 ) -> Result<Response> {
+    confirm::require(&session)?;
     let provider = cloud.identity.providers.find_by_slug(&slug).await?;
     laravel::abort_unless(provider.is_enabled, 404)?;
     let url = begin(&session, &cloud, &oidc, &provider, Some(account.user.id))
@@ -59,6 +61,7 @@ pub async fn store(
     session: Session,
     cloud: Inject<Cloud>,
 ) -> Result<Redirect> {
+    confirm::require(&session)?;
     let pending = steps::take(&session, &cloud, Step::ProviderLink).await?;
     let Some(PendingLink {
         provider_id,

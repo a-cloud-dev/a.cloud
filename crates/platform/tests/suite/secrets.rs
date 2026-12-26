@@ -133,7 +133,7 @@ async fn a_value_appears_in_no_audit_row_log_line_or_error_text() {
             &["commit"],
         ])
         .await;
-    store::hide_secrets(&env.cloud.db).await.unwrap();
+    store::hide_secrets(&env.cloud.owner).await.unwrap();
     said.extend(env.notes(&[set, &["secret-is-set", "key"]]).await);
 
     assert!(

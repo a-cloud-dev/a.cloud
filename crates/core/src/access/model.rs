@@ -1,6 +1,10 @@
 use std::collections::BTreeMap;
+use std::net::IpAddr;
 
+use ipnet::IpNet;
 use serde::{Deserialize, Serialize};
+
+use crate::net::innermost;
 
 pub const SUITE_APPS: [&str; 4] = ["files", "people", "ai", "admin"];
 
@@ -121,4 +125,13 @@ impl AccessDecision {
 pub struct ZoneSnapshot {
     pub zones: Vec<NetworkZone>,
     pub policies: BTreeMap<(TargetKind, String), ExposurePolicy>,
+    pub refused: Vec<IpNet>,
+}
+
+impl ZoneSnapshot {
+    pub fn is_refused(&self, address: IpAddr) -> bool {
+        let inner = innermost(address);
+        let holds = |range: &IpNet| range.contains(&address) || range.contains(&inner);
+        self.refused.iter().any(holds)
+    }
 }

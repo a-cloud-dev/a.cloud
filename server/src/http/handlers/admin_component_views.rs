@@ -6,6 +6,7 @@ use acloud_core::capabilities::CapabilityError;
 use acloud_core::plugins::{
     ArtifactRef, BoundEdge, ComponentError, ComponentPlan, ComponentSubscription, Generation,
 };
+use acloud_plugins::listing::localized;
 
 use laravel::validation::InvalidInput;
 
@@ -31,7 +32,7 @@ fn subscription(found: ComponentSubscription) -> ComponentSubscriptionView {
         source: found.source,
         name: found.name,
         approved: found.approved,
-        text: found.text,
+        text: found.text.map(|text| localized(&text, "en", "").to_owned()),
         undeclared: found.undeclared,
     }
 }
@@ -92,7 +93,9 @@ pub(super) fn component_failure(error: ComponentError) -> Failure {
     match error {
         ComponentError::Resolve(problem) => Failure::invalid("generation", problem.to_string()),
         ComponentError::Conflict { .. } => Failure::invalid("revision", "conflict"),
-        foreign @ (ComponentError::ForeignPublisher { .. } | ComponentError::AdmissionRefused) => {
+        foreign @ (ComponentError::ForeignPublisher { .. }
+        | ComponentError::LeftData { .. }
+        | ComponentError::AdmissionRefused) => {
             Failure::from(laravel::abort_with(409, foreign.to_string()))
         }
         unknown @ (ComponentError::UnknownArtifact { .. }
@@ -101,9 +104,8 @@ pub(super) fn component_failure(error: ComponentError) -> Failure {
         }
         refused @ (ComponentError::NotDeclared
         | ComponentError::Claimed { .. }
-        | ComponentError::UnsupportedCapability { .. }) => {
-            Failure::invalid("capability", refused.to_string())
-        }
+        | ComponentError::UnsupportedCapability { .. }
+        | ComponentError::PortTaken { .. }) => Failure::invalid("capability", refused.to_string()),
         ComponentError::Core(error) => error.into(),
     }
 }

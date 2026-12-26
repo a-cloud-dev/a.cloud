@@ -144,11 +144,11 @@ The kind `file` needs no declaration: the file must be given to the plugin, read
 | Sending again | A batch keeps its name until it is answered; operations carry it, so a client knows its own | A lost answer adds nothing twice |
 | Snapshot | Accepted only for `snapshot version < version <= current`; the earlier one and its operations are kept for 24 hours and it is recorded who wrote it | A faulty client cannot destroy text |
 | Plugin update | The join carries the code version of the page; when another version is active the room closes with `updated`. The old page may still write while nobody of the new version is there | Two editor versions never write into one document |
-| Rights | Checked at each write, at once when rights, shares, people or plugins change, and every ten seconds as a safety net. `closed` says `revoked`, `rights` says whether writing is still allowed | Losing access stops reading within two seconds. A share that only expires closes within ten |
+| Rights | Checked at each write, at once when rights, shares, people or plugins change, and every second without a notice. `closed` says `revoked`, `rights` says whether writing is still allowed | Losing access stops reading within 4 seconds, usually within half a second, also when a share expires or the server loses the database (`fast-calls.md`) |
 | Two servers | Operations and members in PostgreSQL, `NOTIFY` wakes the streams | |
 | Storage | Counts into the 5 GiB of the plugin, is in the backup, goes with the resource and with uninstalling | |
 
-Limits: 100 operations and 64 KB per batch, presence 2 KB, a signal 4 KB, a snapshot 8 MB, 10 000 operations or 8 MB since the last snapshot (then `full`), 100 members, 1800 writes a minute per person.
+Limits: 100 operations and 64 KB per batch, presence 2 KB, a signal 4 KB, a snapshot 8 MB, 10 000 operations or 8 MB since the last snapshot (then `full`), 100 members in a room and 8 of them the same person, 32 rooms in one stream, 256 rooms for one person, 8,000 on one server (beyond that a join is answered with 429 or closed with `full`), 1800 writes a minute per person.
 
 The plugin itself reads with `acloud:platform/live`: `read(about)` gives the version, the snapshot and who wrote it, `seed(about, snapshot)` fills an empty room, `revert` puts back the earlier snapshot and `clear` empties it. They need the person's right in the room and take effect at once, not with a transaction.
 

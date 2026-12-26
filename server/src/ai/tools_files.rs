@@ -134,6 +134,7 @@ mod tests {
                 .expect("an empty database"),
             data: data.path().to_owned(),
             max_connections: 4,
+            app_key: "a key only of the tests".to_owned(),
         };
         let remote = Remote {
             store: FolderStore::open(&data.path().join("bucket")).expect("a store"),

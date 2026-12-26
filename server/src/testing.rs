@@ -29,12 +29,21 @@ pub fn configure() -> ApplicationBuilder {
 pub fn configure_with_component_runtime() -> ApplicationBuilder {
     configure().booted(|container| async move {
         let cloud = container.resolve::<acloud_core::Cloud>().await?;
+        let border = container.resolve::<acloud_platform::Border>().await?;
+        let ready = container.resolve::<acloud_runtime::ReadyApps>().await?;
         container
             .resolve::<crate::services::component_runtime::ComponentRuntime>()
             .await?
-            .start((*cloud).clone())
+            .start((*cloud).clone(), (*border).clone(), (*ready).clone())
             .await
     })
+}
+
+pub async fn keep_plugin_parts(app: &Application) {
+    app.resolve::<crate::services::component_runtime::ComponentRuntime>()
+        .await
+        .keep_parts(app)
+        .await;
 }
 
 pub async fn stop_component_runtime(app: &Application) -> laravel::Result<()> {
@@ -102,3 +111,19 @@ pub async fn stage_component(
 }
 
 pub use crate::http::server::agent_router;
+
+pub async fn seats_in_use(app: &Application) -> impl AsyncFn() -> usize + use<> {
+    let runtime = app
+        .resolve::<crate::services::component_runtime::ComponentRuntime>()
+        .await;
+    async move || runtime.seats_in_use().await
+}
+
+pub async fn every_free_seat(
+    app: &Application,
+) -> impl AsyncFn() -> Option<tokio::sync::OwnedSemaphorePermit> + use<> {
+    let runtime = app
+        .resolve::<crate::services::component_runtime::ComponentRuntime>()
+        .await;
+    async move || runtime.every_free_seat().await
+}

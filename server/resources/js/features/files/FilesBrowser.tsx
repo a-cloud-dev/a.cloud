@@ -1,4 +1,5 @@
-import { Suspense, lazy, useReducer, useState } from 'react'
+import { Suspense, lazy, useReducer, useRef, useState } from 'react'
+import { flushSync } from 'react-dom'
 import { router, usePage } from '@inertiajs/react'
 import type { Crumb, FileEntry } from '@/types/api'
 import { urls } from '@/http/url'
@@ -8,7 +9,8 @@ import { PageTitle } from '@/ui/PageHead'
 import { Button } from '@/ui/Button'
 import { Empty } from '@/ui/Empty'
 import { useNowSeconds } from '@/ui/hooks/useNowSeconds'
-import { useHotkeys } from '@/ui/hooks/useHotkeys'
+import { useHotkeys, type HotkeyEvent } from '@/ui/hooks/useHotkeys'
+import { matches } from '@/ui/hotkeys'
 import { useStoredValue, writeStored } from '@/ui/hooks/useStoredValue'
 import { collectDropped, uploads } from '@/features/upload'
 import { Viewer } from '@/features/viewer'
@@ -43,6 +45,9 @@ export type BrowserSource = {
   query: string
 }
 
+const isFindKey = (event: HotkeyEvent) => matches('mod+f', event) && !event.shiftKey
+const isInDialog = (target: EventTarget | null) => target instanceof Element && target.closest('[role="dialog"]') !== null
+
 const LAYOUT_KEY = 'acloud.layout'
 const FileDialogs = lazy(() => import('./FileDialogs'))
 const DetailsPanel = lazy(() => import('./DetailsPanel').then((module) => ({ default: module.DetailsPanel })))
@@ -68,11 +73,14 @@ export function FilesBrowser({ source }: { source: BrowserSource }) {
     return wanted !== null && ordered.includes(wanted) ? selectOnly(wanted) : emptySelection
   })
   const [dialog, dispatchDialog] = useReducer(reduceDialog, noDialog)
-  const closeDialog = () => dispatchDialog({ type: 'close' })
+  const closeDialog = () => dispatchDialog({ type: 'close', dialog })
   const selection = prune(rawSelection, new Set(ordered))
   const selected = entries.filter((entry) => selection.ids.has(entry.id))
   const detailsEntry = selected.length === 1 ? selected[0] : selected.length === 0 ? folder : null
   const canUpload = parentId !== null && folder?.canEdit !== false
+
+  const nameField = useRef<HTMLInputElement>(null)
+  const showChips = view !== 'trash' && (source.entries.length > 0 || isFiltering(filters))
 
   const selectEverything = () => {
     if (parentId !== null) void selectEverythingIn(parentId, sorting, filters, cursor).then((ids) => dispatchSelection({ type: 'selectAll', ordered: ids }))
@@ -108,6 +116,12 @@ export function FilesBrowser({ source }: { source: BrowserSource }) {
       event.preventDefault()
       context.openDialog({ kind: 'shortcuts' })
     }
+    if (isFindKey(event) && showChips && !isInDialog(event.target)) {
+      flushSync(() => dispatchSelection({ type: 'clear' }))
+      if (!nameField.current?.checkVisibility()) return
+      nameField.current.focus()
+      event.preventDefault()
+    }
   })
 
   const dropFiles = (transfer: DataTransfer, target: FileEntry | null) => {
@@ -141,7 +155,6 @@ export function FilesBrowser({ source }: { source: BrowserSource }) {
       overflow={menuFor(selected)}
     />
   )
-  const showChips = source.entries.length > 0 && view !== 'trash'
 
   return (
     <div className="flex h-full min-h-0">
@@ -165,7 +178,7 @@ export function FilesBrowser({ source }: { source: BrowserSource }) {
         {selected.length > 0 ? (
           <div className="flex h-12 flex-none items-center px-4">{selectionBar}</div>
         ) : showChips ? (
-          <FilterChips entries={allEntries} filters={filters} onChange={changeFilters} />
+          <FilterChips nameField={nameField} entries={allEntries} filters={filters} onChange={changeFilters} />
         ) : null}
         <InlineTasks dialog={dialog} parentId={parentId} onClose={closeDialog} />
         <BrowserSurface

@@ -12,7 +12,9 @@ const MAX_STORED_BYTES: i64 = 5 * 1024 * 1024 * 1024;
 const MAX_BATCH_NAME: usize = 64;
 
 const ENSURE: &str = "INSERT INTO plugin_live_documents (tenant, plugin_id, kind, resource_id)
-    VALUES ($1, $2, $3, $4) ON CONFLICT DO NOTHING";
+    SELECT $1, $2, $3, $4 WHERE NOT EXISTS (SELECT 1 FROM plugin_live_documents
+        WHERE tenant = $1 AND plugin_id = $2 AND kind = $3 AND resource_id = $4)
+    ON CONFLICT DO NOTHING";
 const DOCUMENT: &str = "SELECT version, snapshot, snapshot_version, snapshot_by
     FROM plugin_live_documents
     WHERE tenant = $1 AND plugin_id = $2 AND kind = $3 AND resource_id = $4";

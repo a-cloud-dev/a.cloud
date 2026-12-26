@@ -6,9 +6,10 @@ use acloud_api::{
 };
 use acloud_core::Cloud;
 use acloud_core::plugins::{ComponentRefusals, DEFAULT_COMPONENT_SCOPE};
+use acloud_plugins::unversioned;
 
 use super::catalog::manifest_of;
-use super::offer::Connected;
+use super::connections::Connected;
 
 pub(crate) fn mark(
     refused: &ComponentRefusals,
@@ -104,12 +105,6 @@ async fn connections(
         ));
     }
     Ok(listed)
-}
-
-pub(crate) fn unversioned(interface: &str) -> &str {
-    interface
-        .split_once('@')
-        .map_or(interface, |(name, _)| name)
 }
 
 fn entry(kind: StoreRefusalKind, subject: &str, object: &str, name: &str) -> StoreTurnedOff {

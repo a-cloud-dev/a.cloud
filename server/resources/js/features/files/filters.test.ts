@@ -28,8 +28,13 @@ describe('applyFilters', () => {
     expect(applyFilters(all, { ...noFilters, modified: 'today' }, NOW).map((entry) => entry.id)).toEqual([1])
   })
 
+  test('name finds a part of it, whatever its case', () => {
+    expect(applyFilters(all, { ...noFilters, name: 'BUDG' }, NOW).map((entry) => entry.id)).toEqual([2])
+    expect(applyFilters(all, { ...noFilters, name: 'nothing' }, NOW)).toEqual([])
+  })
+
   test('filters combine', () => {
-    expect(applyFilters(all, { kind: 'sheet', owner: 1, modified: 'month', place: null }, NOW).map((entry) => entry.id)).toEqual([2])
+    expect(applyFilters(all, { kind: 'sheet', owner: 1, modified: 'month', place: null, name: 'budget' }, NOW).map((entry) => entry.id)).toEqual([2])
   })
 
   test('owners are unique and sorted by name', () => {

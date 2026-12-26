@@ -6,6 +6,10 @@ use acloud_core::{Cloud, CloudConfig};
 use sqlx::pool::PoolConnection;
 use sqlx::{Connection, PgConnection, Postgres, Row};
 
+const FRESH_TABLE: &str = "DROP TABLE IF EXISTS written;
+    CREATE TABLE written (one int);
+    GRANT INSERT ON written TO PUBLIC";
+
 struct Single {
     _others: Vec<PoolConnection<Postgres>>,
     cloud: Cloud,
@@ -23,6 +27,7 @@ async fn single() -> Single {
         database_url: between.url.clone(),
         data: data.path().to_owned(),
         max_connections: 4,
+        app_key: "a key only of the tests".to_owned(),
     };
     let cloud = Cloud::open(&config).await.expect("cloud");
     let mut others = Vec::new();
@@ -72,16 +77,20 @@ impl Single {
             .and_then(|row| row.try_get(0))
             .expect("the pool answers");
         assert!(is_alone, "a transaction is still open");
-        sqlx::query("CREATE TABLE IF NOT EXISTS written (one int)")
+        let mut outside = PgConnection::connect(&self.database.url)
+            .await
+            .expect("connect");
+        sqlx::raw_sql(FRESH_TABLE)
+            .execute(&mut outside)
+            .await
+            .expect("a table");
+        sqlx::query("INSERT INTO written VALUES (1)")
             .execute(&self.cloud.db)
             .await
             .expect("a write");
         tokio::time::sleep(Duration::from_millis(100)).await;
-        let mut outside = PgConnection::connect(&self.database.url)
-            .await
-            .expect("connect");
         sqlx::query("SELECT one FROM written")
-            .execute(&mut outside)
+            .fetch_one(&mut outside)
             .await
             .expect("the write is committed");
     }

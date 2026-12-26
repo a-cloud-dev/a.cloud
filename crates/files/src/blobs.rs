@@ -101,9 +101,9 @@ pub struct Blobs {
     claim_every: Duration,
 }
 
-struct Staged {
-    path: PathBuf,
-    is_kept: bool,
+pub(crate) struct Staged {
+    pub(crate) path: PathBuf,
+    pub(crate) is_kept: bool,
 }
 
 impl Drop for Staged {
@@ -140,6 +140,10 @@ impl Blobs {
             claim_every,
             ..self
         }
+    }
+
+    pub(crate) fn db(&self) -> &Db {
+        &self.db
     }
 
     pub fn backend(&self) -> Backend {

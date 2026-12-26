@@ -195,6 +195,18 @@ async fn logging_out_ends_the_session_for_every_later_request(app: Application) 
 }
 
 #[laravel::test(app = support::app)]
+async fn what_a_page_loads_by_itself_is_refused_to_a_guest_and_not_led_to_the_sign_in(
+    app: Application,
+) {
+    support::member(&app, "alice", false).await;
+
+    let reload = app.get("/files").header("x-page-reload", "on").await;
+    assert_eq!(reload.status().as_u16(), 401);
+
+    app.get("/files").await.assert_redirect_to("/login");
+}
+
+#[laravel::test(app = support::app)]
 async fn api_failures_use_the_api_error_shape(app: Application) {
     let account = support::member(&app, "alice", false).await;
 

@@ -27,7 +27,7 @@ impl Dice {
         ACTIONS
             .iter()
             .enumerate()
-            .filter(|(bit, _)| mask & (1 << bit) != 0)
+            .filter(|(bit, action)| **action == "read" || mask & (1 << bit) != 0)
             .map(|(_, action)| (*action).to_owned())
             .collect()
     }
@@ -48,6 +48,10 @@ pub fn acting(env: &Env, user: i64, tenant: &str) -> Invocation {
         digest: blake3::hash(guest()).to_hex().to_string(),
         principal: Principal::User(user),
     }
+}
+
+pub(crate) fn sees(may: &[String]) -> bool {
+    may.iter().any(|held| held == "read")
 }
 
 fn name(number: u64) -> String {
@@ -116,7 +120,7 @@ impl World {
         }
         let manager = Member {
             grantee: Grantee::User(creator),
-            actions: vec!["share".to_owned()],
+            actions: vec!["share".to_owned(), "read".to_owned()],
         };
         let other = Member {
             grantee: Grantee::Group(self.groups[dice.roll(2) as usize]),
@@ -227,7 +231,7 @@ async fn a_list_holds_exactly_what_a_check_allows() {
         for action in ACTIONS {
             let expected: BTreeMap<_, _> = checked
                 .iter()
-                .filter(|(_, may)| may.iter().any(|held| held == action))
+                .filter(|(_, may)| sees(may) && may.iter().any(|held| held == action))
                 .map(|(id, may)| (id.clone(), may.clone()))
                 .collect();
             let listed = world.listed(user, action).await;
@@ -254,7 +258,7 @@ async fn a_question_about_others_answers_like_their_own_check() {
                 .capabilities()
                 .allowed(&by, "page", id, "read", &people)
                 .await;
-            if may.is_empty() {
+            if !sees(may) {
                 assert!(answer.is_err(), "{caller} {id}");
                 continue;
             }
@@ -346,5 +350,5 @@ async fn a_plugin_lists_and_asks_and_a_stranger_learns_nothing() {
         )
         .await;
 
-    assert_eq!(stranger, ["ok:|", "err:denied:", "err:denied:"]);
+    assert_eq!(stranger, ["ok:|", "err:not-found:", "err:not-found:"]);
 }

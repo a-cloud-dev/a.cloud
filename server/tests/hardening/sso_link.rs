@@ -28,7 +28,33 @@ async fn pending_for(app: &Application, user_id: i64) -> Value {
         .await
         .expect("a begun link");
 
-    json!({ "steps": { "provider_link": token } })
+    json!({
+        "steps": { "provider_link": token },
+        "identity": { "confirmed": acloud_base::secret::unix_now() },
+    })
+}
+
+#[laravel::test(app = support::app)]
+async fn an_open_browser_alone_links_no_provider(app: Application) {
+    let alice = support::member(&app, "alice", false).await;
+    let mut pending = pending_for(&app, alice.user.id).await;
+    pending["identity"]["confirmed"] = json!(0);
+
+    app.post("/account/sso/confirm")
+        .acting_as(&alice)
+        .from("/account/sso/confirm")
+        .with_session(pending)
+        .await
+        .assert_redirect_back_with_errors(&["confirmation"]);
+    app.post("/account/sso/keycloak/link")
+        .acting_as(&alice)
+        .from("/account/security")
+        .await
+        .assert_redirect_back_with_errors(&["confirmation"]);
+
+    let cloud = app.resolve::<Cloud>().await;
+    let links = cloud.identity.links.list(alice.user.id).await;
+    assert!(links.expect("links").is_empty());
 }
 
 #[laravel::test(app = support::app)]

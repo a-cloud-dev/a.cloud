@@ -140,7 +140,6 @@ async fn disabled_users_are_locked_out(pool: PgPool) {
         quota_bytes: None,
     };
     harness.cloud.users.update(bob.id, &update).await.unwrap();
-    harness.cloud.tokens.forget_all();
     let reply = harness
         .send_with(
             Some(&basic("bob", &secret)),

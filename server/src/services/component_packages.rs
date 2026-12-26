@@ -2,8 +2,10 @@ use acloud_core::capabilities::FREE_INTERFACES;
 use acloud_core::capabilities::sql::{Migration, check_migrations};
 use acloud_core::plugins::{ComponentError, ComponentImport};
 use acloud_plugins::package::ComponentAdmission;
-use acloud_plugins::{PluginError, PluginManifest};
+use acloud_plugins::{PluginError, PluginManifest, unversioned};
 use acloud_runtime::{ComponentShape, InterfaceKind, Limits};
+
+use super::component_provides::require_described;
 
 #[derive(Debug, thiserror::Error)]
 pub(crate) enum StagingError {
@@ -34,6 +36,9 @@ pub(crate) async fn interfaces(
     .map_err(|error| StagingError::Refused(error.to_string()))?;
     require_listed_platform_imports(&shape, manifest)?;
     require_tools_export(&shape, manifest)?;
+    require_ports(&shape, manifest)?;
+    require_part(&shape, manifest)?;
+    require_described(&shape, manifest)?;
     require_serve_export(&shape, manifest)?;
     Ok(declared(&shape, manifest))
 }
@@ -86,6 +91,34 @@ fn require_tools_export(
     ))
 }
 
+fn require_part(shape: &ComponentShape, manifest: &PluginManifest) -> Result<(), StagingError> {
+    let mut found = shape.exports.iter().chain(&shape.imports);
+    let is_permanent = found.any(|one| one.kind == InterfaceKind::Service);
+    if is_permanent || (manifest.connects.is_empty() && manifest.lookups.is_none()) {
+        return Ok(());
+    }
+    Err(refused(
+        "acloud:service/part",
+        "the manifest lists [connects] or [lookups] and the component has no permanent part",
+    ))
+}
+
+fn require_ports(shape: &ComponentShape, manifest: &PluginManifest) -> Result<(), StagingError> {
+    let mut found = shape.exports.iter().chain(&shape.imports);
+    let is_permanent = found.any(|one| one.kind == InterfaceKind::Service);
+    let reason = match (
+        is_permanent,
+        manifest.ports.is_empty() && manifest.workers.is_empty(),
+    ) {
+        (true, true) => "a permanent part needs [[ports]] or [[workers]] in the manifest",
+        (false, false) => {
+            "the manifest lists [[ports]] or [[workers]] and the component has no permanent part"
+        }
+        _ => return Ok(()),
+    };
+    Err(refused("acloud:service/part", reason))
+}
+
 const SERVE: &str = "acloud:serve/handler@";
 
 fn require_serve_export(
@@ -103,7 +136,7 @@ fn require_serve_export(
     ))
 }
 
-fn refused(interface: &str, reason: &str) -> StagingError {
+pub(super) fn refused(interface: &str, reason: &str) -> StagingError {
     StagingError::Refused(format!("{interface}: {reason}"))
 }
 
@@ -120,11 +153,16 @@ fn is_checked(export: &str) -> bool {
 }
 
 fn is_optional(manifest: &PluginManifest, interface: &str) -> bool {
-    let peer = interface
+    let name = unversioned(interface);
+    let peer = name
         .strip_prefix("plugin:")
         .and_then(|rest| rest.split_once('/'))
         .map(|(plugin, _)| plugin);
-    peer.is_some_and(|peer| manifest.peers.optional.iter().any(|found| found == peer))
+    manifest
+        .peers
+        .optional
+        .iter()
+        .any(|found| found == name || Some(found.as_str()) == peer)
 }
 
 fn declared(

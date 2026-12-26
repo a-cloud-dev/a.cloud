@@ -99,6 +99,14 @@ impl DavError {
         )
     }
 
+    pub(crate) fn answer_too_large() -> Self {
+        Self::new(
+            StatusCode::INSUFFICIENT_STORAGE,
+            INSUFFICIENT_STORAGE,
+            "The answer is too large, ask for fewer properties",
+        )
+    }
+
     pub(crate) fn not_implemented(message: impl Into<String>) -> Self {
         Self::new(StatusCode::NOT_IMPLEMENTED, NOT_IMPLEMENTED, message)
     }

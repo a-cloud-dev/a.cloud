@@ -15,6 +15,20 @@ impl TrustedProxies {
     }
 }
 
+#[derive(Clone)]
+pub struct Edge {
+    pub proxies: TrustedProxies,
+    pub zone_header: String,
+}
+
+impl Edge {
+    fn drop_a_strangers_zone(&self, peer: Option<IpAddr>, headers: &mut HeaderMap) {
+        if !peer.is_some_and(|peer| self.proxies.trusts(peer.to_canonical())) {
+            headers.remove(self.zone_header.as_str());
+        }
+    }
+}
+
 pub fn client_address(peer: IpAddr, headers: &HeaderMap, proxies: &TrustedProxies) -> IpAddr {
     let peer = peer.to_canonical();
     if !proxies.trusts(peer) {
@@ -39,7 +53,7 @@ pub fn client_address(peer: IpAddr, headers: &HeaderMap, proxies: &TrustedProxie
 }
 
 pub async fn stamp_client_address(
-    axum::extract::State(proxies): axum::extract::State<TrustedProxies>,
+    axum::extract::State(edge): axum::extract::State<Edge>,
     mut request: Request,
     next: Next,
 ) -> Response {
@@ -47,8 +61,9 @@ pub async fn stamp_client_address(
         .extensions()
         .get::<ConnectInfo<SocketAddr>>()
         .map(|info| info.0.ip());
+    edge.drop_a_strangers_zone(peer, request.headers_mut());
     if let Some(peer) = peer {
-        let address = client_address(peer, request.headers(), &proxies);
+        let address = client_address(peer, request.headers(), &edge.proxies);
         request
             .extensions_mut()
             .insert(acloud_dav::ClientAddress(address.to_string()));
@@ -68,6 +83,30 @@ mod tests {
         let mut headers = HeaderMap::new();
         headers.insert("x-forwarded-for", value.parse().expect("header"));
         headers
+    }
+
+    #[test]
+    fn only_a_trusted_proxy_names_a_zone() {
+        let edge = Edge {
+            proxies: proxies(),
+            zone_header: "X-Acloud-Zone".to_owned(),
+        };
+        let claimed = || {
+            let mut headers = HeaderMap::new();
+            headers.insert("x-acloud-zone", "admin".parse().expect("header"));
+            headers
+        };
+        let heard = |peer: Option<&str>| {
+            let mut headers = claimed();
+            let peer = peer.map(|peer| peer.parse().expect("ip"));
+            edge.drop_a_strangers_zone(peer, &mut headers);
+            headers.contains_key("x-acloud-zone")
+        };
+
+        assert!(heard(Some("10.1.2.3")));
+        assert!(heard(Some("::ffff:10.1.2.3")));
+        assert!(!heard(Some("203.0.113.9")));
+        assert!(!heard(None));
     }
 
     #[test]

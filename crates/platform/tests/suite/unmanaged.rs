@@ -4,6 +4,7 @@ use acloud_core::identity::AuditFilter;
 use acloud_core::testing::plugin_store as store;
 
 use crate::harness::{Env, NOTES, user};
+use crate::rights_rules::deny;
 
 struct Orphan {
     env: Env,
@@ -49,6 +50,23 @@ fn is_refused(outcome: Result<(), Error>) -> bool {
             ..
         })
     )
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn a_manager_a_rule_keeps_from_sharing_is_replaced() {
+    let world = Orphan::new().await;
+    let env = &world.env;
+    let dave = user(&env.cloud, "dave", "Dave", false).await;
+    let number = world.shared("barred", &env.bob.to_string()).await;
+    deny(env, env.bob, "share").await;
+    deny(env, dave, "share").await;
+
+    let to_barred = world.name(env.ada, number, Principal::User(dave)).await;
+
+    assert!(is_refused(to_barred));
+    let carol = Principal::User(world.carol);
+    world.name(env.ada, number, carol).await.unwrap();
+    assert!(world.holds(world.carol, "barred", "share").await);
 }
 
 #[tokio::test(flavor = "multi_thread")]

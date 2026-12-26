@@ -6,7 +6,7 @@ use acloud_core::plugins::{
     Activation, ArtifactRef, ComponentError, Cutover, DEFAULT_COMPONENT_SCOPE, Generation, Graph,
     Rollback,
 };
-use acloud_runtime::{Edge, GenerationId, GenerationSpec, PluginId};
+use acloud_runtime::{Edge, GenerationId, GenerationSpec, PART, PluginId, PreparedPlugin};
 use bytes::Bytes;
 use tokio_util::task::{TaskTracker, task_tracker::TaskTrackerToken};
 
@@ -43,6 +43,8 @@ pub(super) struct Serving {
     pub(super) id: GenerationId,
     pub(super) http_plugins: HashSet<String>,
     pub(super) page_plugins: HashSet<String>,
+    pub(super) permanent: HashSet<String>,
+    pub(super) digests: HashMap<String, String>,
     pub(super) works_without: HashMap<String, Vec<String>>,
     pub(super) serve_plugins: HashSet<String>,
     pub(super) shell_plugins: HashSet<String>,
@@ -108,9 +110,13 @@ impl Engine {
             + 1;
         let graph = self.intended(&switch).await?;
         let prepared = self.prepare(number, &graph, None).await?;
-        if let Err(error) = self.services.upgrade(&graph.order).await {
+        let ready = match self.services.upgrade(&graph.order).await {
+            Ok(()) => self.try_new_parts(&prepared).await,
+            Err(error) => Err(error.into()),
+        };
+        if let Err(error) = ready {
             self.retire(Arc::new(prepared));
-            return Err(error.into());
+            return Err(error);
         }
         let outcome = self.commit(&switch).await;
         match outcome {
@@ -234,17 +240,8 @@ impl Engine {
         };
         let http_plugins = exporting(HANDLER_INTERFACE);
         let page_plugins = exporting(PAGE_INTERFACE);
-        let works_without = prepared
-            .iter()
-            .filter(|plugin| !plugin.works_without.is_empty())
-            .map(|plugin| {
-                let peers = plugin.works_without.iter();
-                (
-                    plugin.plugin.as_str().to_owned(),
-                    peers.map(|peer| peer.as_str().to_owned()).collect(),
-                )
-            })
-            .collect();
+        let permanent = exporting(PART);
+        let works_without = missing_peers(&prepared);
         let serve_plugins = exporting(SERVE_INTERFACE);
         let shell_plugins = exporting(SHELL_INTERFACE);
         Ok(Serving {
@@ -253,6 +250,12 @@ impl Engine {
             works_without,
             http_plugins,
             page_plugins,
+            permanent,
+            digests: graph
+                .order
+                .iter()
+                .map(|member| (member.plugin.clone(), member.digest.clone()))
+                .collect(),
             serve_plugins,
             shell_plugins,
             left_out,
@@ -331,6 +334,20 @@ fn imports<'a>(named: impl IntoIterator<Item = &'a (String, String)>) -> Vec<(Pl
     named
         .into_iter()
         .map(|(plugin, name)| (PluginId::new(plugin.as_str()), name.clone()))
+        .collect()
+}
+
+fn missing_peers(prepared: &[PreparedPlugin]) -> HashMap<String, Vec<String>> {
+    prepared
+        .iter()
+        .filter(|plugin| !plugin.works_without.is_empty())
+        .map(|plugin| {
+            let peers = plugin.works_without.iter();
+            (
+                plugin.plugin.as_str().to_owned(),
+                peers.map(|peer| peer.as_str().to_owned()).collect(),
+            )
+        })
         .collect()
 }
 

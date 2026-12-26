@@ -21,6 +21,8 @@ mod locks;
 #[cfg(test)]
 mod perf;
 #[cfg(test)]
+mod property_limits;
+#[cfg(test)]
 mod propfind;
 #[cfg(test)]
 mod put_get;

@@ -11,6 +11,7 @@ use crate::error::{Error, Result};
 pub enum InterfaceKind {
     Wasi,
     Platform,
+    Service,
     Business,
 }
 

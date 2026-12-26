@@ -1,9 +1,9 @@
 pub mod access;
 pub mod agents;
-mod auth_events;
 pub mod backup;
 mod batches;
 pub mod capabilities;
+mod connection_room;
 pub mod events;
 pub mod files;
 mod gate;
@@ -15,16 +15,17 @@ pub mod iam;
 pub mod identity;
 pub mod instance;
 pub mod jobs;
-mod latest;
 pub mod net;
 pub mod news;
 pub mod notifications;
+mod old_app_data;
 pub mod outgoing;
 pub mod plugins;
 mod pools;
 pub mod profile;
 pub mod search;
 pub mod security_overview;
+mod server_login;
 pub mod shares;
 pub mod storage_summary;
 pub mod teams;
@@ -42,11 +43,13 @@ use std::time::Duration;
 use acloud_base::{Db, Error, Result, error, secret};
 use acloud_files::blobs::{Blobs, Remote};
 use acloud_files::uploads::Uploads;
+use sqlx::postgres::PgPoolOptions;
 use sqlx::{Connection, PgConnection, PgPool};
 
-pub use events::{
-    CHANNEL_ACCESS_CHANGED, CHANNEL_PLUGINS_CHANGED, CHANNEL_SUITE_EVENTS, EventBus, EventEnvelope,
-};
+pub use connection_room::most_connections;
+pub use server_login::ServerLogin;
+
+pub use events::{CHANNEL_PLUGINS_CHANGED, CHANNEL_SUITE_EVENTS, EventBus, EventEnvelope};
 
 use agents::Agents;
 use backup::Backups;
@@ -62,6 +65,12 @@ use tokens::Tokens;
 use users::Users;
 
 const ACQUIRE_TIMEOUT: Duration = Duration::from_secs(10);
+const OWNER_CONNECTIONS: u32 = 2;
+const NO_SERVER_LOGIN: &str = "the login in DATABASE_URL may not create logins: \
+    plugins cannot store data, see the health page of the administration";
+const IDLE: Duration = Duration::from_secs(60);
+const SESSION_LIMITS: &str = "SELECT set_config('statement_timeout', '30s', false),
+    set_config('lock_timeout', '15s', false)";
 
 #[derive(Clone)]
 pub struct Cloud {
@@ -93,13 +102,16 @@ pub struct Cloud {
     pub users: Users,
     pub base: Db,
     pub db: PgPool,
+    pub owner: PgPool,
+    server_login: Option<ServerLogin>,
 }
 
-#[derive(Clone, Debug)]
+#[derive(Clone)]
 pub struct CloudConfig {
     pub database_url: String,
     pub data: PathBuf,
     pub max_connections: u32,
+    pub app_key: String,
 }
 
 impl Cloud {
@@ -112,26 +124,60 @@ impl Cloud {
         remote_blobs: Option<Remote>,
         event_bus_url: Option<&str>,
     ) -> Result<Self> {
+        let login = ServerLogin::derive(&config.database_url, &config.app_key)?;
         let mut migrating = PgConnection::connect(&config.database_url).await?;
+        old_app_data::refuse_to_delete_unasked(&mut migrating).await?;
         sqlx::migrate!().run(&mut migrating).await?;
+        let login = login.admit(&mut migrating).await?.then_some(login);
+        if login.is_none() {
+            tracing::warn!(NO_SERVER_LOGIN);
+        }
         migrating.close().await?;
-        let db = pools::options()
-            .max_connections(config.max_connections)
-            .acquire_timeout(ACQUIRE_TIMEOUT)
-            .after_connect(|connection, _| {
-                Box::pin(async move {
-                    sqlx::query("SELECT set_config('statement_timeout', '30s', false), set_config('lock_timeout', '15s', false)")
-                        .execute(connection)
-                        .await?;
-                    Ok(())
-                })
+        let db = pool(config.max_connections)
+            .connect_with(match &login {
+                Some(login) => login.options(),
+                None => config.database_url.parse()?,
             })
-            .connect(&config.database_url)
             .await?;
-        let cloud = Self::with_options(db, &config.data, remote_blobs, event_bus_url)?;
+        let owner = pool(OWNER_CONNECTIONS).connect_lazy(&config.database_url)?;
+        let mut cloud = Self::with_options(db, &config.data, remote_blobs, event_bus_url)?;
+        cloud.backups = Backups::new(owner.clone(), cloud.blobs.clone(), config.data.clone());
+        cloud.owner = owner;
+        cloud.server_login = login;
         security_overview::load_password_policy(&cloud.db).await?;
-        cloud.access.spawn_invalidation_listener();
         Ok(cloud)
+    }
+
+    pub async fn has_outstanding_migrations(database_url: &str) -> Result<bool> {
+        let mut database = PgConnection::connect(database_url).await?;
+        let is_set_up: bool =
+            sqlx::query_scalar("SELECT to_regclass('_sqlx_migrations') IS NOT NULL")
+                .fetch_one(&mut database)
+                .await?;
+        if !is_set_up {
+            return Ok(false);
+        }
+        let applied: Vec<i64> =
+            sqlx::query_scalar("SELECT version FROM _sqlx_migrations WHERE success")
+                .fetch_all(&mut database)
+                .await?;
+        database.close().await?;
+        Ok(sqlx::migrate!()
+            .iter()
+            .any(|migration| !applied.contains(&migration.version)))
+    }
+
+    pub async fn admit_server(&self) -> Result<()> {
+        let Some(login) = &self.server_login else {
+            return Ok(());
+        };
+        let mut owner = self.owner.acquire().await?;
+        login.admit(&mut owner).await?;
+        Ok(())
+    }
+
+    pub fn server_database_url(&self) -> Option<String> {
+        self.server_login.as_ref().map(ServerLogin::url)
     }
 
     pub fn with_pool(db: PgPool, data: &Path) -> Result<Self> {
@@ -147,11 +193,13 @@ impl Cloud {
         let base = Db::new(db.clone());
         std::fs::create_dir_all(data)?;
         let blobs = Blobs::open(base.clone(), data, remote_blobs)?;
-        let events = EventBus::from_url(db.clone(), event_bus_url)?;
-        let iam = Iam::new(db.clone(), Audit::new(db.clone()));
+        let notices = EventBus::postgres(db.clone());
+        let events = EventBus::from_url(&notices, event_bus_url)?;
+        let proof = plugins::Proof::default();
+        let audit = Audit::new(db.clone());
+        let iam = Iam::new(db.clone(), audit, proof.clone());
         let files = Files::new(db.clone(), blobs.clone(), iam.clone());
         let users = Users::new(db.clone(), files.gate().clone());
-        auth_events::listen(db.clone(), users.clone());
         let identity = Identity::new(db.clone(), users.clone());
         let notifications = notifications::Notifications::new(db.clone());
         build_cloud(
@@ -159,28 +207,45 @@ impl Cloud {
                 base,
                 db,
                 blobs,
+                notices,
                 events,
                 iam,
                 files,
                 users,
                 identity,
                 notifications,
+                proof,
             },
             data,
         )
     }
 }
 
+fn pool(max_connections: u32) -> PgPoolOptions {
+    pools::options()
+        .max_connections(max_connections)
+        .acquire_timeout(ACQUIRE_TIMEOUT)
+        .idle_timeout(IDLE)
+        .after_connect(|connection, _| {
+            Box::pin(async move {
+                sqlx::query(SESSION_LIMITS).execute(connection).await?;
+                Ok(())
+            })
+        })
+}
+
 struct CoreBase {
     base: Db,
     db: PgPool,
     blobs: Blobs,
+    notices: EventBus,
     events: EventBus,
     iam: Iam,
     files: Files,
     users: Users,
     identity: Identity,
     notifications: notifications::Notifications,
+    proof: plugins::Proof,
 }
 
 fn build_cloud(base: CoreBase, data: &Path) -> Result<Cloud> {
@@ -188,29 +253,31 @@ fn build_cloud(base: CoreBase, data: &Path) -> Result<Cloud> {
         base,
         db,
         blobs,
+        notices,
         events,
         iam,
         files,
         users,
         identity,
         notifications,
+        proof,
     } = base;
     let audit = identity.audit.clone();
     Ok(Cloud {
-        access: access::Access::new(db.clone(), events.clone()),
+        access: access::Access::new(db.clone(), proof.clone()),
         agents: Agents::new(db.clone(), files.clone()),
         backups: Backups::new(db.clone(), blobs.clone(), data.to_path_buf()),
         blobs: blobs.clone(),
-        news: news::News::new(db.clone()),
-        plugin_changes: capabilities::PluginChanges::new(db.clone()),
-        live_rooms: capabilities::LiveRooms::new(db.clone()),
-        plugins: plugins::Plugins::new(db.clone()),
+        news: news::News::new(notices.clone()),
+        plugin_changes: capabilities::PluginChanges::new(notices.clone()),
+        live_rooms: capabilities::LiveRooms::new(db.clone(), notices),
+        plugins: plugins::Plugins::new(db.clone(), proof),
         events,
         groups: Groups::new(db.clone()),
-        home: home_of(&db, &files, &identity, &users),
+        home: home_of(&db, &files, &identity),
         instance: instance::Instance::new(db.clone(), iam.clone(), audit.clone()),
         iam: iam.clone(),
-        profiles: profile::Profiles::new(db.clone(), users.clone()),
+        profiles: profile::Profiles::new(db.clone()),
         identity,
         jobs: Jobs::new(db.clone()),
         notifications,
@@ -224,15 +291,12 @@ fn build_cloud(base: CoreBase, data: &Path) -> Result<Cloud> {
         files,
         users,
         base,
+        owner: db.clone(),
+        server_login: None,
         db,
     })
 }
 
-fn home_of(db: &PgPool, files: &Files, identity: &Identity, users: &Users) -> home::Home {
-    home::Home::new(
-        db.clone(),
-        files.clone(),
-        identity.notices.clone(),
-        users.clone(),
-    )
+fn home_of(db: &PgPool, files: &Files, identity: &Identity) -> home::Home {
+    home::Home::new(db.clone(), files.clone(), identity.notices.clone())
 }

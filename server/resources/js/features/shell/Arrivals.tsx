@@ -1,7 +1,7 @@
 import { router, usePage } from '@inertiajs/react'
 import { appLabel } from '@/apps/registry'
 import { useInstalledApps } from '@/apps/installed'
-import { useT } from '@/i18n'
+import { useLocale, useT } from '@/i18n'
 import type { NotificationItem } from '@/types/api'
 import { useArrivals } from '@/ui/arrivals'
 import { Notice } from '@/ui/Notice'
@@ -14,11 +14,12 @@ const LISTED = 3
 
 export function Arrivals({ hiddenWaitMs = HIDDEN_WAIT_MS }: { hiddenWaitMs?: number }) {
   const t = useT()
+  const locale = useLocale()
   const installed = useInstalledApps()
   const { me, notifications } = usePage().props
   const say = (items: NotificationItem[]) => {
     const [first] = items
-    const listed = items.slice(0, LISTED).map((item) => textOf(item, t))
+    const listed = items.slice(0, LISTED).map((item) => textOf(item, t, locale))
     const title = items.length === 1 && first ? appLabel(first.app, t, installed) : t('shell.notifications.several', { count: items.length })
     return { title, body: listed.join('\n') }
   }

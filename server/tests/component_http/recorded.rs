@@ -1,0 +1,169 @@
+use std::collections::BTreeSet;
+
+use acloud_core::Cloud;
+use acloud_core::identity::{AuditEvent, AuditFilter};
+use app::identity::trail::RECORDED_BY_THE_CORE;
+use laravel::testing::prelude::*;
+use serde_json::{Value, json};
+
+use crate::component_http::fixtures::Fixture;
+use crate::component_http::store_world::{Release, Shelf, release};
+use crate::component_http::world::World;
+
+const PLUGIN: &str = "gallery";
+const HOST: &str = "tracker.example.org";
+const PAGE: &str = r#"{"name":"Gallery","icon":"folder","nav":[]}"#;
+const SECTIONS: &str = "[[opens]]\nextensions = [\"docx\"]\npath = \"/open/{file}\"\nwrite = true\n\
+    [servers.requests]\nwhy = { en = \"Sends your web requests\" }\n";
+
+struct Call {
+    route: &'static str,
+    path: String,
+    body: Vec<u8>,
+}
+
+fn call(route: &'static str, body: &Value) -> Call {
+    Call {
+        path: route
+            .split_once(' ')
+            .map_or(route, |(_, path)| path)
+            .replace("{id}", PLUGIN),
+        body: body.to_string().into_bytes(),
+        route,
+    }
+}
+
+fn app_with_everything() -> Release {
+    let mut release = release(PLUGIN, "1.0.0", Fixture::Gallery);
+    release.scopes = r#""acloud:platform/files", "acloud:platform/servers""#;
+    release.sections = SECTIONS;
+    release.assets.push(("page/page.js", b"export {}".to_vec()));
+    release.assets.push(("page/page.json", PAGE.into()));
+    release
+}
+
+fn logo() -> Vec<u8> {
+    let mut bytes = std::io::Cursor::new(Vec::new());
+    image::DynamicImage::new_rgba8(8, 8)
+        .write_to(&mut bytes, image::ImageFormat::Png)
+        .expect("a picture");
+    bytes.into_inner()
+}
+
+fn rule(name: &str) -> Value {
+    json!({
+        "name": name, "description": "", "effect": "deny", "actions": ["files.share.link"],
+        "principal": null, "scope": null, "condition": "always", "conditionRole": null,
+        "enabled": true
+    })
+}
+
+fn calls_of_apps() -> Vec<Call> {
+    let of = json!({ "host": HOST, "port": 8443 });
+    let server = json!({ "need": "requests", "host": HOST, "port": 8443, "inNetwork": false,
+        "ca": null });
+    let opens = json!({ "extension": "docx", "isDefault": true });
+    vec![
+        call("PUT /admin/plugins/{id}/component-servers", &server),
+        call("PUT /admin/plugins/{id}/component-servers/network", &of),
+        call("DELETE /admin/plugins/{id}/component-servers", &of),
+        call("PUT /admin/apps/{id}/opens", &opens),
+    ]
+}
+
+fn calls_of_settings() -> Vec<Call> {
+    let search = json!({ "enabled": true, "remote": true, "endpoint": "https://api.example.org/v1",
+        "model": "text-embedding-3-small", "confirmRemote": true });
+    let picture = Call {
+        body: logo(),
+        ..call("POST /admin/settings/logo", &Value::Null)
+    };
+    vec![
+        call("PUT /admin/search/settings", &search),
+        call(
+            "PUT /admin/settings",
+            &json!({ "name": "Our cloud", "language": "de",
+            "startPage": "home", "linksEnabled": true, "linkExpiryDays": 0, "linkPasswordRequired": false }),
+        ),
+        picture,
+        call("DELETE /admin/settings/logo", &Value::Null),
+    ]
+}
+
+async fn calls_of_rules(world: &World) -> Vec<Call> {
+    let cloud = world.app.resolve::<Cloud>().await;
+    let rules = cloud.iam.list_rules(world.admin.user.id).await;
+    let own = rules.expect("rules").into_iter();
+    let made = own
+        .filter(|rule| rule.builtin.is_none())
+        .map(|rule| rule.id);
+    let id = made.max().expect("a rule");
+    let at = |call: Call| Call {
+        path: format!("/admin/iam/rules/{id}"),
+        ..call
+    };
+    vec![
+        at(call("PUT /admin/iam/rules/{id}", &rule("Renamed"))),
+        at(call("DELETE /admin/iam/rules/{id}", &Value::Null)),
+    ]
+}
+
+async fn newest(world: &World, count: i64) -> Vec<AuditEvent> {
+    let cloud = world.app.resolve::<Cloud>().await;
+    let filter = AuditFilter::default();
+    let found = cloud.identity.audit.search(&filter, count);
+    found.await.expect("audit events")
+}
+
+async fn is_recorded(world: &World, call: Call) -> &'static str {
+    let excused = RECORDED_BY_THE_CORE
+        .into_iter()
+        .find(|(route, _)| *route == call.route);
+    assert!(excused.is_some(), "{} is not excused", call.route);
+    let expected = excused.map(|(_, action)| action).unwrap_or_default();
+    let before = newest(world, 1).await[0].id;
+    let path = call.path.as_str();
+    let request = match call.route.split_once(' ').map(|(method, _)| method) {
+        Some("PUT") => world.app.put(path),
+        Some("DELETE") => world.app.delete(path),
+        _ => world.app.post(path),
+    };
+    let response = request
+        .acting_as(&world.admin)
+        .header("x-acloud-zone", "admin")
+        .header("content-type", "application/json")
+        .header("accept", "application/json")
+        .body(call.body)
+        .await;
+    let status = response.status().as_u16();
+    assert!(status < 400, "{} {status} {}", call.route, response.text());
+    let written = newest(world, 5).await;
+    let written: Vec<_> = written.iter().filter(|row| row.id > before).collect();
+    let actions: Vec<&str> = written.iter().map(|row| row.action.as_str()).collect();
+    assert_eq!(actions, [expected], "{}", call.route);
+    assert_eq!(written[0].actor_id, Some(world.admin.user.id));
+    call.route
+}
+
+#[tokio::test]
+async fn every_excused_change_leaves_the_row_of_the_core() {
+    let world = World::new().await;
+    let shelf = Shelf::open().await;
+    shelf.publish(&[app_with_everything()]);
+    world.subscribe(&shelf).await;
+    world.take_offer(PLUGIN).await;
+    let mut called = BTreeSet::new();
+    let mut first = calls_of_apps();
+    first.extend(calls_of_settings());
+    first.push(call("POST /admin/iam/rules", &rule("No links")));
+
+    for one in first {
+        called.insert(is_recorded(&world, one).await);
+    }
+    for one in calls_of_rules(&world).await {
+        called.insert(is_recorded(&world, one).await);
+    }
+
+    let excused = RECORDED_BY_THE_CORE.into_iter().map(|(route, _)| route);
+    assert_eq!(called, excused.collect(), "an excused route was not called");
+}

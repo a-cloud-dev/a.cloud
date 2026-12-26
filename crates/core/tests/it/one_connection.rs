@@ -60,7 +60,7 @@ async fn narrow(pool: PgPool) -> Narrow {
     let docs = dir(&w, ann, root, "docs").await.node.id;
     let node = file(&w, ann, docs, "a.txt", "one").await.node.id;
     file(&w, ann, docs, "a.txt", "second").await;
-    let (db, gate) = one_connection(&pool).await;
+    let (db, gate) = one_connection_and_gate(&pool).await;
     Narrow {
         w,
         db,
@@ -300,8 +300,8 @@ async fn all_about_a_file_is_written_over_one_connection(pool: PgPool) {
 
     let mut tx = s.db.begin();
     let c = tx.conn().await.unwrap();
-    record(c, s.node, s.ann, "edited", None).await.unwrap();
-    assert_eq!(activity(c, &ctx, s.node).await.unwrap()[0].kind, "edited");
+    record(c, s.node, s.ann, "updated", None).await.unwrap();
+    assert_eq!(activity(c, &ctx, s.node).await.unwrap()[0].kind, "updated");
 }
 
 #[sqlx::test]
@@ -366,7 +366,7 @@ async fn a_link_is_opened_and_read_over_one_connection(pool: PgPool) {
 
 #[sqlx::test]
 async fn contents_are_stored_and_swept_over_one_connection(pool: PgPool) {
-    let (db, _) = one_connection(&pool).await;
+    let (db, _) = one_connection_and_gate(&pool).await;
     let folder = tempfile::tempdir().unwrap();
     let blobs = Blobs::open(db, folder.path(), None).unwrap();
     let body = futures_util::stream::iter([Ok::<_, std::io::Error>(Bytes::from("x"))]);

@@ -16,6 +16,10 @@ const NOTHING: Changes<'static> = Changes {
 async fn open_link(w: &World, ann: i64) -> Share {
     let root = root_id(w, ann).await;
     let docs = dir(w, ann, root, "docs").await.node.id;
+    given(w, ann, docs, Grantee::Link).await
+}
+
+async fn given(w: &World, ann: i64, node: i64, to: Grantee) -> Share {
     let terms = Terms {
         permissions: Permissions::READ,
         expires_at: None,
@@ -23,7 +27,7 @@ async fn open_link(w: &World, ann: i64) -> Share {
     };
     let mut tx = w.cloud.base.begin();
     let ctx = Ctx::person(ann, &w.cloud.iam);
-    let made = share(&mut tx, &ctx, &[docs], &[Grantee::Link], &terms).await;
+    let made = share(&mut tx, &ctx, &[node], &[to], &terms).await;
     tx.commit().await.unwrap();
     made.unwrap().remove(0)
 }
@@ -61,18 +65,14 @@ async fn a_changed_link_keeps_the_password_the_server_asks_for(db: PgPool) {
     changed(&w, ann, &link, &with).await.unwrap();
     changed(&w, ann, &link, &NOTHING).await.unwrap();
 
-    let password = Change::Clear;
-    let cleared = changed(
-        &w,
-        ann,
-        &link,
-        &Changes {
+    for password in [Change::Clear, Change::Set("")] {
+        let without = Changes {
             password,
             ..NOTHING
-        },
-    )
-    .await;
-    assert!(matches!(cleared, Err(Error::Invalid { .. })));
+        };
+        let refused = changed(&w, ann, &link, &without).await;
+        assert!(matches!(refused, Err(Error::Invalid { .. })));
+    }
 }
 
 #[sqlx::test]
@@ -99,7 +99,10 @@ async fn a_changed_link_keeps_an_end_when_the_server_asks_for_one(db: PgPool) {
 async fn no_link_is_changed_while_links_are_off(db: PgPool) {
     let w = world(db);
     let ann = user(&w, "ann").await;
+    let bob = user(&w, "bob").await;
     let link = open_link(&w, ann).await;
+    let node = link.node_id;
+    let person = given(&w, ann, node, Grantee::Person(bob)).await;
     store(&w.cloud.base, "links.enabled", "false")
         .await
         .unwrap();
@@ -107,4 +110,11 @@ async fn no_link_is_changed_while_links_are_off(db: PgPool) {
     let refused = changed(&w, ann, &link, &NOTHING).await;
 
     assert!(matches!(refused, Err(Error::Forbidden)));
+    let editor = Changes {
+        permissions: Some(Permissions::EDITOR),
+        ..NOTHING
+    };
+    let raised = changed(&w, ann, &person, &editor).await.unwrap();
+    assert_eq!(raised.permissions, Permissions::EDITOR);
+    assert_eq!(raised.expires_at, None);
 }

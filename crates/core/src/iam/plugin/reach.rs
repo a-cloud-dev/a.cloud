@@ -1,6 +1,6 @@
 use std::collections::HashSet;
 
-use sqlx::PgPool;
+use sqlx::PgExecutor;
 
 use super::super::evaluate::matches_subject;
 use super::super::model::{Effect, Rule};
@@ -13,8 +13,8 @@ const NO_RESOURCE: i64 = 0;
 pub(crate) struct PluginRules(Vec<Rule>);
 
 impl PluginRules {
-    pub(crate) async fn load(db: &PgPool) -> Result<Self> {
-        let mut rules = read_rules(db).await?;
+    pub(crate) async fn load(db: impl PgExecutor<'_>) -> Result<Self> {
+        let (_, mut rules) = read_rules(db).await?;
         rules.retain(|rule| rule.enabled && names_plugins(&rule.actions));
         Ok(Self(rules))
     }

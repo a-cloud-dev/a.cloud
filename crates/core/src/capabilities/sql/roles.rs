@@ -1,23 +1,20 @@
 use sqlx::{Executor, PgConnection, Postgres, Transaction};
 
+use super::names::{LOGIN, MIGRATOR, OWNER, SCHEMA, StoreName};
 use super::{SqlHost, errors};
 use crate::capabilities::{CapabilityError, CapabilityResult};
 use crate::secret::{random_token, unix_now};
 
 pub(super) const PLUGIN_LOCK: i32 = 0x6163_7371;
-const NAME_LENGTH: usize = 20;
+const NODES: u32 = 8;
 const PASSWORD_LENGTH: usize = 40;
 
 #[derive(Debug, Clone, sqlx::FromRow)]
 pub(super) struct Store {
     pub(super) authority: String,
-    pub(super) schema_name: String,
-    pub(super) owner_role: String,
-    pub(super) migrator_role: String,
-}
-
-pub(super) fn fresh(prefix: &str) -> String {
-    format!("{prefix}{}", random_token(NAME_LENGTH).to_lowercase())
+    pub(super) schema_name: StoreName,
+    pub(super) owner_role: StoreName,
+    pub(super) migrator_role: StoreName,
 }
 
 pub(super) fn password() -> String {
@@ -69,7 +66,7 @@ pub(super) fn owner_statements(store: &Store) -> Vec<String> {
     ]
 }
 
-pub(super) fn grant_statements(schema: &str, role: &str) -> Vec<String> {
+pub(super) fn grant_statements(schema: &StoreName, role: &StoreName) -> Vec<String> {
     vec![
         format!(
             "GRANT SELECT, INSERT, UPDATE, DELETE ON ALL TABLES IN SCHEMA \"{schema}\" TO \"{role}\""
@@ -95,7 +92,7 @@ const RESTRICTED: &str = "SELECT
         SELECT 1 FROM pg_auth_members m JOIN pg_roles r ON r.oid = m.member
         WHERE r.rolname = $1)";
 
-pub(in crate::capabilities) async fn lock_plugin(
+pub(crate) async fn lock_plugin(
     connection: &mut PgConnection,
     plugin: &str,
 ) -> Result<(), sqlx::Error> {
@@ -122,7 +119,7 @@ pub(super) async fn find_store(
 
 impl SqlHost {
     pub(super) async fn ensure_store(&self, plugin: &str) -> CapabilityResult<Store> {
-        let mut tx = self.inner.admin.begin().await?;
+        let mut tx = self.inner.owner.begin().await?;
         lock_plugin(&mut tx, plugin).await?;
         let authority: Option<String> = sqlx::query_scalar(
             "SELECT authority FROM plugin_component_publishers WHERE plugin_id = $1",
@@ -140,9 +137,9 @@ impl SqlHost {
         }
         let store = Store {
             authority,
-            schema_name: fresh("plg_"),
-            owner_role: fresh("acl_o_"),
-            migrator_role: fresh("acl_m_"),
+            schema_name: StoreName::fresh(SCHEMA),
+            owner_role: StoreName::fresh(OWNER),
+            migrator_role: StoreName::fresh(MIGRATOR),
         };
         run(&mut tx, &owner_statements(&store)).await?;
         insert_store(&mut tx, plugin, &store).await?;
@@ -154,13 +151,13 @@ impl SqlHost {
         &self,
         plugin: &str,
         tenant: &str,
-    ) -> CapabilityResult<(String, String)> {
-        let mut tx = self.inner.admin.begin().await?;
+    ) -> CapabilityResult<(StoreName, String)> {
+        let mut tx = self.inner.owner.begin().await?;
         lock_plugin(&mut tx, plugin).await?;
         let store = find_store(&mut tx, plugin)
             .await?
             .ok_or_else(|| CapabilityError::Invalid("the plugin has no store".into()))?;
-        let found: Option<(String, String)> = sqlx::query_as(
+        let found: Option<(StoreName, String)> = sqlx::query_as(
             "SELECT role_name, sealed_password FROM plugin_sql_logins
              WHERE plugin_id = $1 AND tenant = $2",
         )
@@ -186,8 +183,8 @@ impl SqlHost {
         store: &Store,
         plugin: &str,
         tenant: &str,
-    ) -> CapabilityResult<(String, String)> {
-        let (role, password) = (fresh("acl_l_"), password());
+    ) -> CapabilityResult<(StoreName, String)> {
+        let (role, password) = (StoreName::fresh(LOGIN), password());
         let sealed = self
             .inner
             .vault
@@ -199,7 +196,7 @@ impl SqlHost {
         let mut statements = vec![format!(
             "CREATE ROLE \"{role}\" LOGIN PASSWORD '{password}' CONNECTION LIMIT {} NOSUPERUSER \
              NOCREATEDB NOCREATEROLE NOREPLICATION NOBYPASSRLS NOINHERIT",
-            limits.connections_per_login
+            limits.connections_per_login.saturating_mul(NODES)
         )];
         statements.push(format!("GRANT USAGE ON SCHEMA \"{schema}\" TO \"{role}\""));
         statements.extend(grant_statements(schema, &role));
@@ -222,7 +219,7 @@ impl SqlHost {
         )
         .bind(plugin)
         .bind(tenant)
-        .bind(&role)
+        .bind(role.as_str())
         .bind(sealed)
         .bind(unix_now())
         .execute(&mut **tx)
@@ -244,9 +241,9 @@ async fn insert_store(
     )
     .bind(plugin)
     .bind(&store.authority)
-    .bind(&store.schema_name)
-    .bind(&store.owner_role)
-    .bind(&store.migrator_role)
+    .bind(store.schema_name.as_str())
+    .bind(store.owner_role.as_str())
+    .bind(store.migrator_role.as_str())
     .bind(unix_now())
     .execute(connection)
     .await?;
@@ -255,7 +252,7 @@ async fn insert_store(
 
 async fn limit_temporary_files(
     connection: &mut PgConnection,
-    role: &str,
+    role: &StoreName,
     kib: u32,
 ) -> Result<(), sqlx::Error> {
     let is_superuser: bool = sqlx::query_scalar("SELECT current_setting('is_superuser') = 'on'")
@@ -272,12 +269,12 @@ async fn limit_temporary_files(
 
 async fn require_restricted(
     connection: &mut PgConnection,
-    role: &str,
-    schema: &str,
+    role: &StoreName,
+    schema: &StoreName,
 ) -> CapabilityResult<()> {
     let is_too_wide: bool = sqlx::query_scalar(RESTRICTED)
-        .bind(role)
-        .bind(schema)
+        .bind(role.as_str())
+        .bind(schema.as_str())
         .fetch_one(connection)
         .await?;
     if is_too_wide {

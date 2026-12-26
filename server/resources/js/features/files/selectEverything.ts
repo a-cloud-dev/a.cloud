@@ -15,6 +15,7 @@ function query(sorting: Sorting, filters: Filters): string {
   if (filters.kind) params.set('kind', filters.kind)
   if (filters.owner !== null) params.set('people', String(filters.owner))
   if (filters.modified) params.set('modified', filters.modified)
+  if (filters.name) params.set('name', filters.name)
   return params.toString()
 }
 

@@ -5,6 +5,7 @@ import { AppMark, AppNeeds, appHref, CardAction, category, categoryHref, Install
 import { useLocale, useT } from '@/i18n'
 import { PageTitle } from '@/ui/PageHead'
 import { Button } from '@/ui/Button'
+import { Callout } from '@/ui/Callout'
 import { Crumbs } from '@/ui/Crumbs'
 import { Page } from '@/ui/Page'
 import { Section } from '@/ui/Section'
@@ -110,6 +111,7 @@ export default function App({ app, installations }: { app: StoreAppView; install
           </div>
         </div>
         <Installations list={installations} about={card.id} />
+        {card.needsUpdate ? <Callout>{t('store.needsUpdate')}</Callout> : null}
         <AppNeeds id={card.id} name={card.name} needs={card.needs} />
         <Pictures name={card.name} shots={app.screenshots} video={app.videoUrl} />
         <div className="grid min-w-0 items-start gap-6 lg:grid-cols-5">

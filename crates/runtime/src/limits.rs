@@ -20,6 +20,11 @@ pub struct Limits {
     pub max_concurrent_calls: usize,
     pub max_concurrent_per_plugin: usize,
     pub max_concurrent_per_tenant: usize,
+    pub max_permanent_parts: usize,
+    pub max_part_memory_bytes: usize,
+    pub max_part_connections: usize,
+    pub max_part_steps: usize,
+    pub max_part_cores: u32,
     pub max_queued_calls: usize,
     pub max_queued_per_tenant: usize,
     pub max_fuel: u64,
@@ -47,6 +52,11 @@ impl Default for Limits {
             max_concurrent_calls: 32,
             max_concurrent_per_plugin: 32,
             max_concurrent_per_tenant: 16,
+            max_permanent_parts: 32,
+            max_part_memory_bytes: 512 * MIB,
+            max_part_connections: 8_000,
+            max_part_steps: 16,
+            max_part_cores: half_of_the_cores(),
             max_queued_calls: 256,
             max_queued_per_tenant: 64,
             max_fuel: 1_000_000_000,
@@ -61,7 +71,13 @@ impl Limits {
     pub(crate) fn max_live_stores(&self) -> u32 {
         let stores = self
             .max_concurrent_calls
-            .saturating_mul(self.max_call_depth);
+            .saturating_mul(self.max_call_depth)
+            .saturating_add(self.max_permanent_parts);
         u32::try_from(stores.max(1)).unwrap_or(u32::MAX)
     }
+}
+
+fn half_of_the_cores() -> u32 {
+    let cores = std::thread::available_parallelism().map_or(1, std::num::NonZero::get);
+    u32::try_from((cores / 2).max(1)).unwrap_or(1)
 }

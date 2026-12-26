@@ -1,8 +1,8 @@
 import { Head, router, usePage } from '@inertiajs/react'
-import type { ReactNode } from 'react'
+import { useState, type ReactNode } from 'react'
 import type { AdminAppView, InstallationView } from '@/types/api'
 import SuiteLayout from '@/layouts/SuiteLayout'
-import { AppKeys, AppMark, AppNeeds, appHref, AppServers, AppSettings, AppVersions, Installations, isPreparing, PermissionList, TurnedOff } from '@/features/store/light'
+import { AppKeys, AppMark, AppNeeds, appHref, AppServers, AppSettings, OwnKeys, AppVersions, Installations, isPreparing, PermissionList, RemoveAppDialog, TurnedOff } from '@/features/store/light'
 import { useT } from '@/i18n'
 import type { MessageKey } from '@/i18n'
 import { PageTitle } from '@/ui/PageHead'
@@ -15,6 +15,8 @@ import { Card } from '@/ui/Card'
 import { Page } from '@/ui/Page'
 import { StatusChip } from '@/ui/kit/StatusChip'
 import { TabLinks } from '@/ui/kit/TabLinks'
+
+const used = (app: AdminAppView) => app.versions.find((version) => version.isCurrent)?.connections.filter((view) => view.edge.consumer === app.card.id)
 
 type Tab = { id: string; label: MessageKey; shown: boolean; body: () => ReactNode }
 
@@ -35,12 +37,21 @@ function DefaultFor({ app }: { app: AdminAppView }) {
   )
 }
 
+function KeysTab({ app }: { app: AdminAppView }) {
+  return (
+    <div className="grid gap-4">
+      {app.secrets.length > 0 ? <AppKeys id={app.card.id} secrets={app.secrets} hosts={app.secretHosts} /> : null}
+      {app.keys.length > 0 ? <OwnKeys id={app.card.id} keys={app.keys} /> : null}
+    </div>
+  )
+}
+
 function tabsOf(app: AdminAppView): Tab[] {
   const all: Tab[] = [
-    { id: 'permissions', label: 'store.permissions', shown: true, body: () => <PermissionList entries={app.permissions} events={app.subscriptions} /> },
+    { id: 'permissions', label: 'store.permissions', shown: true, body: () => <PermissionList entries={app.permissions} connections={used(app)} events={app.subscriptions} /> },
     { id: 'settings', label: 'store.settings', shown: app.settings.length > 0, body: () => <AppSettings key={app.card.id} id={app.card.id} settings={app.settings} /> },
     { id: 'servers', label: 'store.servers', shown: app.servers.length > 0, body: () => <AppServers id={app.card.id} needs={app.servers} /> },
-    { id: 'keys', label: 'store.keys', shown: app.secrets.length > 0, body: () => <AppKeys id={app.card.id} secrets={app.secrets} hosts={app.secretHosts} /> },
+    { id: 'keys', label: 'store.keys', shown: app.secrets.length + app.keys.length > 0, body: () => <KeysTab app={app} /> },
     { id: 'opens', label: 'store.opens', shown: app.opens.length > 0, body: () => <DefaultFor app={app} /> },
     { id: 'versions', label: 'store.versions', shown: app.versions.length > 0, body: () => <AppVersions app={app} /> },
   ]
@@ -49,6 +60,7 @@ function tabsOf(app: AdminAppView): Tab[] {
 
 function Header({ app }: { app: AdminAppView }) {
   const t = useT()
+  const [removing, setRemoving] = useState(false)
   const { card } = app
   return (
     <div className="flex min-w-0 flex-wrap items-center gap-4">
@@ -67,10 +79,11 @@ function Header({ app }: { app: AdminAppView }) {
           </Button>
         ) : null}
         {!app.isEnabled ? (
-          <Button variant="outlined" onClick={() => router.delete(`/admin/apps/${encodeURIComponent(card.id)}`)}>
+          <Button variant="outlined" onClick={() => setRemoving(true)}>
             {t('store.uninstall')}
           </Button>
         ) : null}
+        {removing ? <RemoveAppDialog id={card.id} name={card.name} onClose={() => setRemoving(false)} /> : null}
         <Switch label={t('store.enabled', { name: card.name })} checked={app.isEnabled} onChange={(enabled) => router.put(`/admin/apps/${encodeURIComponent(card.id)}/enabled`, { enabled }, { preserveScroll: true })} />
       </div>
     </div>
@@ -96,7 +109,7 @@ export default function App({ app, installations }: { app: AdminAppView; install
         <Header app={app} />
         <Installations list={installations} about={id} />
         {active?.id === 'settings' || isPreparing(installations, id) ? null : <AppNeeds id={id} name={app.card.name} needs={app.card.needs} />}
-        {app.needsUpdate ? <Callout>{t('store.needsUpdate')}</Callout> : null}
+        {app.card.needsUpdate ? <Callout>{t('store.needsUpdate')}</Callout> : null}
         {app.worksWithout.map((name) => (
           <Callout key={name}>{t('store.worksWithout', { name })}</Callout>
         ))}

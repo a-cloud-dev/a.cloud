@@ -5,15 +5,20 @@ mod between;
 #[cfg(test)]
 mod blobs;
 #[cfg(test)]
+mod border;
+#[cfg(test)]
 mod capture;
 #[cfg(test)]
 mod delegation;
 #[cfg(test)]
 mod directory;
 #[cfg(test)]
+mod dkim;
+#[cfg(test)]
 mod drive;
 #[cfg(test)]
 mod drive_pages;
+mod drive_zones;
 #[cfg(test)]
 mod effects;
 #[cfg(test)]
@@ -22,6 +27,7 @@ mod everyone;
 mod finding;
 #[cfg(test)]
 mod free;
+mod giving;
 #[cfg(test)]
 mod guest;
 #[cfg(test)]
@@ -54,7 +60,12 @@ mod outbound;
 #[cfg(test)]
 mod outgoing;
 #[cfg(test)]
+mod outward;
+#[cfg(test)]
+mod own_keys;
+#[cfg(test)]
 mod peers;
+#[cfg(test)]
 mod people;
 #[cfg(test)]
 mod previews;
@@ -63,7 +74,17 @@ mod reading;
 #[cfg(test)]
 mod recovery;
 #[cfg(test)]
+mod removal;
+#[cfg(test)]
+mod rights_requests;
+#[cfg(test)]
+mod rights_rules;
+#[cfg(test)]
+mod rights_ways;
+#[cfg(test)]
 mod roles;
+#[cfg(test)]
+mod room_reading;
 #[cfg(test)]
 mod rules;
 #[cfg(test)]
@@ -72,6 +93,10 @@ mod savepoints;
 mod search;
 #[cfg(test)]
 mod secrets;
+#[cfg(test)]
+mod seeing;
+#[cfg(test)]
+mod seeing_ways;
 #[cfg(test)]
 mod server_entries;
 #[cfg(test)]

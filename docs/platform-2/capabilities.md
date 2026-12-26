@@ -49,7 +49,9 @@ Three other constructions were set aside. A custom setting that the host sets fo
 
 **Schema changes are part of the signed package.** Migrations are numbered files. The host applies them as a separate owner role of the plugin schema, in one transaction, before the activation switches the generation, and only creates or changes objects inside that schema. Migrations have to stay readable for the previous version, so that a rollback needs no reverse migration. A package that removes something does so one version later.
 
-**Removing a plugin keeps its data.** Deleting data is a separate, confirmed action. Backup and restore include plugin schemas and roles.
+**Some ids belong to a.cloud.** A plugin cannot call itself `platform`, `acloud`, `core`, `system`, `files`, `people`, `ai`, `admin`, `account` or `home`.
+
+**Removing a plugin keeps its data.** Deleting data is a separate, confirmed action. A switched-off app sends nothing, its mail waits and goes when it is on again. A removed app sends nothing and its queued search work waits; installed again, mail that fell due meanwhile is not sent afterwards. Backup and restore include plugin schemas and roles. Two limits hold in 0.7: a single call that outlives removing an app, deleting its data and installing the same id from another publisher can still write rows that publisher reads, because a write carries the app's id and not its publisher or generation, and if a server stops between removing an app and deleting its data, the app stays listed with "Delete data" until an administrator chooses it again.
 
 ## State
 
@@ -63,8 +65,9 @@ How to use it:
 - Settings are declared in the manifest as `config.instance.<name>.type` (`text`, `integer`, `boolean`) with an optional `default`, `required`, `choices`, and `name`, `hint` and `example` per language. An administrator enters them on the page of the app, `PUT /admin/plugins/{id}/component-settings` writes them together. `secret` settings are refused and never listed.
 - Migrations are the files `migrations/<number>_<name>.sql` of the package, covered by its signature. The activation plan lists the ones that are waiting. The server applies them before it commits the generation.
 - A failed migration commits no generation and the previous one keeps serving. Each plugin migrates in its own transaction, so plugins migrated before the failing one keep their new schema. The same holds when the commit fails after the migrations.
+- A migration must leave the running version working, because both run side by side during an update. Allowed are new tables, new columns that may stay empty or have a default, indexes that are not unique, and changes of rows. Anything else on a table that already exists (drop, rename, change of type, new constraint) is refused with the number of the migration while the plugin is in use. Two ways out: release a version first that no longer uses the old part and declare `database.compatible_from` with its last migration, or switch the plugin off for the update. The check reads the statements; it cannot see that changed rows mean something else to the old version.
 - A rollback never reverts a schema. A version that knows fewer migrations than the database has is refused unless the manifest of the last applied package says `database.compatible_from = <number>` and the version reaches that number. Without the declaration only the newest schema level is accepted.
-- Manifests declare the kinds of resources under `[[resources]]` with `kind`, `actions` and optional `roles`. Only declared kinds can be registered and only declared actions granted.
+- Manifests declare the kinds of resources under `[[resources]]` with `kind`, `actions` and optional `to_see` and `roles`. Only declared kinds can be registered and only declared actions granted. Seeing a thing is one action, `view` or the one `to_see` names: search, notices, change notices, lists and live rooms show a thing only to who may do it, and a package with a kind that has neither is refused.
 - `register` makes a personal resource with one owner. `register-shared` makes a resource without owner from initial members. A shared resource always keeps a member who may share it: a change that would remove the last one is a `conflict`, also when two happen at once.
 - `share`, `grants` and `revoke` need the `share` action. Everybody may grant only actions they hold at that moment, directly or through a group (the owner holds all), and may change or revoke only a share whose actions they all hold. Reducing or revoking the own share is allowed. A refusal is `denied`.
 - Deny rules of IAM apply to plugin resources, to owners too. Their actions are named `plugin:<plugin>:<kind>:<action>`, and a rule may be limited to one resource. Allow rules cannot grant plugin rights. Explorer and simulator list the kinds and actions of active plugins.
@@ -75,6 +78,21 @@ How to use it:
 
 Migrations of a plugin may create and alter tables and indexes and change rows. Every table needs `tenant`, every unique key and foreign key includes it. Sequences come from identity columns. Functions, types, views, triggers, rules and own policies are refused.
 
+### The login of the server
+
+`ServerLogin` (`crates/core/src/server_login.rs`) derives a role name from the database and a password from `APP_KEY`. Every start gives that role the rights on rows of the schemas `public` and `laravel` and on `acloud_plugin_host.put`, nothing else.
+
+| Login | Used for |
+| --- | --- |
+| `Cloud::db` and the default connection of the framework | Every request, job and listener |
+| `Cloud::owner` and the connection `owner` of the framework | Migrations, creating and removing the store of a plugin, backup and restore |
+
+The server's own login cannot read a table of a plugin, take over a role, create or change tables, or switch off triggers. It protects against a wrong or injected statement, not against somebody who controls the process, because `DATABASE_URL` and `APP_KEY` are in its memory.
+
+Its password comes from `APP_KEY`. A server or command started with another key is refused while a server uses the login, because it would lock the running one out. Once nobody uses it, the new key takes over.
+
+If the login in `DATABASE_URL` is not an administrator of PostgreSQL, the server runs, but plugins cannot store data. The health page says so and what to do: name an administrator login and restart. The start then also closes the functions below to the public.
+
 Not covered:
 
 - With the parser switched off a login role can still send `NOTIFY`, change its own password and session limits, and read catalog metadata including the names of other schemas. It cannot read their rows.
@@ -82,7 +100,7 @@ Not covered:
 - The byte limit on connections was tested over TCP without TLS.
 - Numeric and array parameters are not supported. Results of other types than the listed ones have to be cast.
 - `identity` has no pictures and no language.
-- Without a database superuser migration 1022 cannot remove the public rights on large object, advisory lock, sleep and notify functions. Creating a login then fails.
+- Without a database superuser nobody can remove the public rights on large object, advisory lock, sleep and notify functions, so creating the login of a plugin fails.
 - Password authentication was not tested, the test cluster trusts local connections.
 
 ## Order

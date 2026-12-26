@@ -4,6 +4,7 @@ use sqlx::PgPool;
 
 use crate::common::world;
 
+const IN_TIME: Duration = Duration::from_secs(60);
 const WAITS: &str = "SELECT EXISTS (SELECT 1 FROM pg_locks
     WHERE NOT granted AND relation = 'exposure_policies'::regclass)";
 
@@ -19,7 +20,15 @@ async fn until_a_reader_waits(db: &PgPool) {
 
 #[sqlx::test]
 async fn zones_loaded_before_a_change_are_not_kept_after_it(db: PgPool) {
-    let access = world(db.clone()).cloud.access;
+    let cloud = world(db.clone()).cloud;
+    let rights = cloud.plugins.rights();
+    let leased = async {
+        while rights.leased_revision().is_none() {
+            tokio::time::sleep(Duration::from_millis(5)).await;
+        }
+    };
+    tokio::time::timeout(IN_TIME, leased).await.unwrap();
+    let access = cloud.access.clone();
     let mut holding = db.begin().await.unwrap();
     sqlx::query("LOCK TABLE exposure_policies")
         .execute(&mut *holding)
@@ -27,7 +36,8 @@ async fn zones_loaded_before_a_change_are_not_kept_after_it(db: PgPool) {
         .unwrap();
     let reader = access.clone();
     let reading = tokio::spawn(async move { reader.snapshot().await });
-    until_a_reader_waits(&db).await;
+    let waiting = until_a_reader_waits(&db);
+    tokio::time::timeout(IN_TIME, waiting).await.unwrap();
 
     sqlx::query("UPDATE network_zones SET label = 'Changed'")
         .execute(&db)

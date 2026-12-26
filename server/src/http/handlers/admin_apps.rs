@@ -13,6 +13,7 @@ use laravel::validation::Valid;
 
 use serde_json::{Value, json};
 
+use crate::http::handlers::admin_app_data as app_data;
 use crate::http::handlers::admin_app_keys as keys;
 use crate::http::handlers::admin_app_opens as opens;
 use crate::http::handlers::admin_app_servers as servers;
@@ -24,7 +25,8 @@ use crate::http::handlers::store_install::{
 use crate::http::{Failure, Result};
 use crate::services::component_runtime::{AppInstall, Asked, Code, ComponentRuntime, Outcome};
 use crate::services::store::catalog::{self, App};
-use crate::services::store::{events, offer, settings, turned_off, views};
+use crate::services::store::connections::{Connected, Wiring, connect};
+use crate::services::store::{events, settings, turned_off, views};
 use crate::support::Account;
 use crate::support::props::lazy_page;
 
@@ -77,7 +79,7 @@ async fn app_data(
     id: String,
     headers: HeaderMap,
 ) -> Result<Value> {
-    let found = catalog::load_for(&cloud, &headers).await?;
+    let found = catalog::load_for(&cloud, &runtime, &headers).await?;
     let entry = found
         .apps
         .iter()
@@ -99,12 +101,12 @@ async fn app_data(
     let turned_off =
         turned_off::listed(&cloud, &id, &permissions, &subscriptions, &versions).await?;
     let (secrets, secret_hosts) = keys::listed(&cloud, &record, &found.language).await?;
+    let made_keys = keys::made(&cloud, &record, &found.language).await?;
     let servers = servers::listed(&cloud, &record, &found.language).await?;
     let opens = opens::listed(&cloud, &record).await?;
-    let (works_without, needs_update) = fit(&runtime, &found, &id).await;
+    let works_without = works_without(&runtime, &found, &id).await;
     let app = AdminAppView {
         works_without,
-        needs_update,
         is_enabled: !card.is_off,
         installed_version: record.version.clone(),
         card,
@@ -114,6 +116,7 @@ async fn app_data(
         versions,
         secrets,
         secret_hosts,
+        keys: made_keys,
         servers,
         settings: settings::listed(entry, &found.language),
         opens,
@@ -126,21 +129,20 @@ async fn app_data(
     Ok(json!({ "app": app, "installations": installations }))
 }
 
-async fn fit(
+async fn works_without(
     runtime: &ComponentRuntime,
     found: &catalog::Catalog,
     id: &str,
-) -> (Vec<String>, bool) {
+) -> Vec<String> {
     let Ok(flight) = runtime.flight().await else {
-        return (Vec::new(), false);
+        return Vec::new();
     };
     let missed = flight.works_without(id).await;
-    let works_without = missed
+    missed
         .iter()
         .filter_map(|peer| found.apps.iter().find(|app| &app.id == peer))
         .map(|app| views::card(app, &found.language).name)
-        .collect();
-    (works_without, flight.needs_update(id).await)
+        .collect()
 }
 
 fn permissions_of(entry: &App, record: &InstalledPlugin) -> Vec<StorePermission> {
@@ -163,7 +165,7 @@ async fn versions(cloud: &Cloud, id: &str, language: &str) -> Result<Vec<AdminAp
     let rows = cloud.plugins.component_inventory().await?;
     let mut versions = Vec::new();
     for row in rows.into_iter().filter(|row| row.plugin == id) {
-        let connected = connected(cloud, &row).await?;
+        let connected = connected(cloud, &row, language).await?;
         versions.push(AdminAppVersionView {
             is_current: current
                 .iter()
@@ -178,14 +180,16 @@ async fn versions(cloud: &Cloud, id: &str, language: &str) -> Result<Vec<AdminAp
     Ok(versions)
 }
 
-async fn connected(cloud: &Cloud, row: &InstalledComponent) -> Result<offer::Connected> {
-    let wiring = offer::Wiring {
+async fn connected(cloud: &Cloud, row: &InstalledComponent, language: &str) -> Result<Connected> {
+    let wiring = Wiring {
         plugin: &row.plugin,
         digest: &row.digest,
         imports: &row.imports,
         exports: &row.exports,
+        manifest: &row.manifest,
+        language,
     };
-    Ok(offer::connect(cloud, &wiring).await?)
+    Ok(connect(cloud, &wiring).await?)
 }
 
 async fn current_members(cloud: &Cloud) -> Result<Vec<ArtifactRef>> {
@@ -224,9 +228,16 @@ pub async fn set_enabled(
     Ok(Redirect::back())
 }
 
-pub async fn remove(
+#[laravel::query]
+pub(crate) struct RemoveQuery {
+    data: Option<String>,
+}
+
+pub(crate) async fn remove(
     Authenticated(operator): Authenticated<Account>,
     Params(id): Params<String>,
+    Query(query): Query<RemoveQuery>,
+    runtime: Inject<ComponentRuntime>,
     cloud: Inject<Cloud>,
 ) -> Result<Redirect> {
     cloud
@@ -240,6 +251,9 @@ pub async fn remove(
             ComponentError::Core(error) => error.into(),
             other => component_views::runtime_failure(other.into()),
         })?;
+    if query.data.as_deref() == Some("delete") {
+        app_data::delete(&runtime, &id, operator.user.id).await?;
+    }
     Ok(Redirect::to("/store?section=installed"))
 }
 
@@ -259,7 +273,7 @@ pub(crate) async fn set_version(
         .into_iter()
         .find(|row| row.plugin == id && row.digest == input.digest)
         .ok_or_else(|| Failure::from(laravel::abort(404)))?;
-    let connected = connected(&cloud, &row).await?;
+    let connected = connected(&cloud, &row, "en").await?;
     let is_confirmed = permission_set(&input.permissions)
         == declared_by(&row).into_iter().collect()
         && same_edges(&input.connections, &connected.connections);
@@ -307,7 +321,7 @@ async fn earlier(
     cloud: &Cloud,
     record: &InstalledPlugin,
     row: InstalledComponent,
-    connected: offer::Connected,
+    connected: Connected,
     actor: i64,
     expected_revision: i64,
 ) -> Result<AppInstall> {

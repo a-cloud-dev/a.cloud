@@ -19,7 +19,8 @@ pub mod text;
 mod verify;
 mod worker;
 
-use std::sync::{Arc, OnceLock};
+use std::sync::{Arc, Mutex, OnceLock};
+use std::time::Instant;
 
 use sqlx::PgPool;
 
@@ -44,6 +45,7 @@ pub struct Search {
     extractor: Arc<OnceLock<Arc<dyn Extractor>>>,
     embedder: Arc<OnceLock<Arc<dyn Embedder>>>,
     reranker: Arc<OnceLock<Arc<dyn Reranker>>>,
+    looked_at: Arc<Mutex<Option<Instant>>>,
 }
 
 impl Search {
@@ -55,6 +57,7 @@ impl Search {
             extractor: Arc::new(OnceLock::new()),
             embedder: Arc::new(OnceLock::new()),
             reranker: Arc::new(OnceLock::new()),
+            looked_at: Arc::default(),
         }
     }
 }

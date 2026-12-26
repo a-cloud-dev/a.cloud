@@ -1,5 +1,7 @@
 use sqlx::PgConnection;
 
+use crate::plugins::commit_rights;
+
 use super::super::Plugins;
 use super::super::artwork::replace_app_artwork;
 use super::super::model::PluginArtwork;
@@ -183,7 +185,7 @@ impl Plugins {
                 actual: generation.revision,
             });
         }
-        tx.commit().await?;
+        commit_rights(tx).await?;
         Ok(generation)
     }
 }

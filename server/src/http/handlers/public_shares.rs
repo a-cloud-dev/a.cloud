@@ -11,7 +11,7 @@ use laravel::validation::ValidRequest;
 
 use crate::http::{Failure, Result};
 use crate::support::listing::Listing;
-use crate::support::{public_tree, views};
+use crate::support::views;
 
 const UNLOCKED: &str = "unlocked_shares";
 
@@ -121,7 +121,7 @@ async fn folder_view(
     id: i64,
     query: &PageQuery,
 ) -> acloud_base::Result<FolderView> {
-    let found = public_tree::find(cloud, token, id).await?;
+    let found = cloud.shares.link_find(token, id).await?;
     if !found.entry.node.is_dir {
         return Err(Error::NotFound);
     }

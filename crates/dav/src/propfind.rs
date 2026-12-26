@@ -172,7 +172,7 @@ async fn files(call: &Call, depth: Depth, plan: &Plan) -> Result<Response, DavEr
             counts: None,
         });
     }
-    Ok(multistatus.finish())
+    multistatus.finish()
 }
 
 async fn locks_on(call: &Call, nodes: &[i64]) -> Result<Vec<Lock>, DavError> {
@@ -283,5 +283,5 @@ async fn virtual_resource(call: &Call, plan: &Plan) -> Result<Response, DavError
     };
     let mut multistatus = plan.multistatus(Ctx::new(instance, None), 1);
     multistatus.push(&row);
-    Ok(multistatus.finish())
+    multistatus.finish()
 }

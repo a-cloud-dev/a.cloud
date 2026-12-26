@@ -5,8 +5,9 @@ use serde::{Deserialize, Serialize};
 use crate::error::{PluginError, Result};
 use crate::listing::Listing;
 use crate::manifest_sections::{
-    AppSection, CreatesSection, DavSection, EventSection, JobSection, OpensSection, PeersSection,
-    ServeSection, ServerSection, SigningSection, SubscriptionSection, ToolSection, WebhookSection,
+    AppSection, ConnectSection, CreatesSection, DavSection, EventSection, JobSection,
+    LookupsSection, OpensSection, PeersSection, PortSection, ProvidesSection, ServeSection,
+    ServerSection, SigningSection, SubscriptionSection, ToolSection, WebhookSection, WorkerSection,
 };
 
 #[derive(Clone, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
@@ -101,6 +102,8 @@ pub struct DatabaseSection {
 pub struct ResourceSection {
     pub kind: String,
     pub actions: Vec<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub to_see: Option<String>,
     #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
     pub roles: BTreeMap<String, Vec<String>>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
@@ -154,7 +157,17 @@ pub struct PluginManifest {
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub events: Vec<EventSection>,
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub provides: Vec<ProvidesSection>,
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub jobs: Vec<JobSection>,
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub ports: Vec<PortSection>,
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub workers: Vec<WorkerSection>,
+    #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
+    pub connects: BTreeMap<String, ConnectSection>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub lookups: Option<LookupsSection>,
     #[serde(default)]
     pub peers: PeersSection,
     #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
@@ -208,6 +221,11 @@ impl PluginManifest {
         Ok(manifest)
     }
 
+    pub fn provided(&self, interface: &str) -> Option<&ProvidesSection> {
+        let name = unversioned(interface);
+        self.provides.iter().find(|found| found.interface == name)
+    }
+
     pub fn component_action_path(&self, action: &str) -> Option<String> {
         let actions = &self.contributes.component_actions;
         (self.runtime == "component"
@@ -218,12 +236,7 @@ impl PluginManifest {
     }
 
     fn validate(&self) -> Result<()> {
-        if !valid_plugin_id(&self.id) {
-            return Err(PluginError::InvalidManifest(format!(
-                "invalid plugin id `{}`",
-                self.id
-            )));
-        }
+        require_own_id(&self.id)?;
         if self.name.trim().is_empty() || self.name.len() > 80 {
             return Err(PluginError::InvalidManifest(
                 "plugin name must be 1..=80 characters".to_owned(),
@@ -253,7 +266,7 @@ impl PluginManifest {
     }
 }
 
-const KEYS: [&str; 38] = [
+const KEYS: [&str; 43] = [
     "apps",
     "dav",
     "serves",
@@ -262,6 +275,7 @@ const KEYS: [&str; 38] = [
     "category",
     "changelog",
     "config",
+    "connects",
     "contributes",
     "creates",
     "database",
@@ -272,6 +286,7 @@ const KEYS: [&str; 38] = [
     "icon",
     "id",
     "jobs",
+    "lookups",
     "min_acloud",
     "name",
     "names",
@@ -279,6 +294,8 @@ const KEYS: [&str; 38] = [
     "notifications",
     "opens",
     "peers",
+    "ports",
+    "provides",
     "readme",
     "resources",
     "runtime",
@@ -292,6 +309,7 @@ const KEYS: [&str; 38] = [
     "version",
     "video",
     "webhooks",
+    "workers",
 ];
 
 fn require_known_keys(table: &toml::Table) -> Result<()> {
@@ -313,6 +331,27 @@ pub fn require_component_runtime(runtime: Option<&str>) -> Result<()> {
     )))
 }
 
+const RESERVED_IDS: [&str; 10] = [
+    "platform", "acloud", "core", "system", "files", "people", "ai", "admin", "account", "home",
+];
+
+fn require_own_id(id: &str) -> Result<()> {
+    let refusal = if !valid_plugin_id(id) {
+        format!("invalid plugin id `{id}`")
+    } else if RESERVED_IDS.contains(&id) {
+        format!("the id `{id}` belongs to a.cloud itself: choose another one")
+    } else {
+        return Ok(());
+    };
+    Err(PluginError::InvalidManifest(refusal))
+}
+
+pub fn unversioned(interface: &str) -> &str {
+    interface
+        .split_once('@')
+        .map_or(interface, |(name, _)| name)
+}
+
 pub fn valid_plugin_id(id: &str) -> bool {
     !id.is_empty()
         && id.len() <= 64
@@ -330,65 +369,4 @@ fn valid_component_actions(actions: &[String]) -> bool {
 }
 
 #[cfg(test)]
-mod action_tests {
-    use super::PluginManifest;
-
-    fn manifest(actions: &str) -> String {
-        format!(
-            "id = 'forms'\nname = 'Forms'\nversion = '2.0.0'\nruntime = 'component'\nentry = 'component.wasm'\n[contributes]\ncomponent_actions = {actions}\n"
-        )
-    }
-
-    #[test]
-    fn only_a_declared_action_resolves_to_fixed_ingress() -> Result<(), Box<dyn std::error::Error>>
-    {
-        let declared =
-            PluginManifest::parse_component_toml(&manifest("['refresh', 'submit-form']"))?;
-        let snapshot = serde_json::from_value::<PluginManifest>(serde_json::to_value(declared)?)?;
-        assert_eq!(
-            snapshot.component_action_path("submit-form").as_deref(),
-            Some("/actions/submit-form")
-        );
-        for action in [
-            "missing",
-            "../submit-form",
-            "/submit-form",
-            "submit-form?x=y",
-            "SUBMIT-FORM",
-        ] {
-            assert_eq!(snapshot.component_action_path(action), None);
-        }
-        Ok(())
-    }
-
-    #[test]
-    fn invalid_component_action_declarations_are_rejected() {
-        for actions in [
-            "['refresh', 'refresh']",
-            "['../refresh']",
-            "['']",
-            "['refresh?x=y']",
-        ] {
-            assert!(PluginManifest::parse_component_toml(&manifest(actions)).is_err());
-        }
-        let over_limit = (0..65)
-            .map(|id| format!("'action-{id}'"))
-            .collect::<Vec<_>>()
-            .join(", ");
-        assert!(
-            PluginManifest::parse_component_toml(&manifest(&format!("[{over_limit}]"))).is_err()
-        );
-    }
-
-    #[test]
-    fn a_package_in_the_old_format_is_refused_by_name() {
-        for runtime in ["wasm", "http", "builtin"] {
-            let raw = manifest("[]").replace("'component'", &format!("'{runtime}'"));
-            let refused = PluginManifest::parse_component_toml(&raw);
-            assert!(
-                refused.is_err_and(|error| error.to_string().contains("old plugin format")),
-                "{runtime}"
-            );
-        }
-    }
-}
+mod tests;

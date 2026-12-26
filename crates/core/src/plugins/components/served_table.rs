@@ -1,12 +1,10 @@
-use std::sync::{Arc, PoisonError};
-use std::time::{Duration, Instant};
+use std::sync::Arc;
 
 use super::super::Plugins;
 use super::claims::ServedPath;
 
 const PATHS: &str = include_str!("../../../sql/plugins/served_paths.sql");
 const COMPLIANCE: &str = include_str!("../../../sql/plugins/compliance_words.sql");
-const TRUSTED_FOR: Duration = Duration::from_secs(3);
 
 #[derive(Debug, Default)]
 pub struct ServedTable {
@@ -17,7 +15,6 @@ pub struct ServedTable {
 #[derive(Debug)]
 pub(crate) struct Loaded {
     scope: String,
-    at: Instant,
     table: Arc<ServedTable>,
 }
 
@@ -38,10 +35,8 @@ impl Plugins {
     pub async fn served_table(&self, scope: &str) -> crate::Result<Arc<ServedTable>> {
         let held = self
             .served
-            .lock()
-            .unwrap_or_else(PoisonError::into_inner)
-            .as_ref()
-            .filter(|held| held.scope == scope && held.at.elapsed() < TRUSTED_FOR)
+            .current()
+            .filter(|held| held.scope == scope)
             .map(|held| held.table.clone());
         match held {
             Some(table) => Ok(table),
@@ -50,7 +45,7 @@ impl Plugins {
     }
 
     pub async fn fresh_served_table(&self, scope: &str) -> crate::Result<Arc<ServedTable>> {
-        let at = Instant::now();
+        let asked = self.served.moment();
         let table = Arc::new(ServedTable {
             paths: sqlx::query_as(PATHS)
                 .bind(scope)
@@ -61,11 +56,11 @@ impl Plugins {
                 .fetch_all(&self.db)
                 .await?,
         });
-        *self.served.lock().unwrap_or_else(PoisonError::into_inner) = Some(Loaded {
+        let loaded = Loaded {
             scope: scope.to_owned(),
-            at,
             table: table.clone(),
-        });
+        };
+        self.served.keep(asked, &Arc::new(loaded));
         Ok(table)
     }
 }

@@ -7,12 +7,15 @@ mod http;
 mod live;
 mod notifications;
 mod outgoing;
+mod outward;
 mod reading;
 mod search;
 mod secrets;
 mod servers;
 mod session;
 mod sql;
+#[cfg(feature = "testing")]
+pub mod testing;
 mod webhooks;
 mod work;
 
@@ -28,6 +31,8 @@ use acloud_runtime::{
 use async_trait::async_trait;
 
 pub use http::{Lookup, Outbound};
+pub use outward::{Border, Outward, Surroundings};
+pub use rustls::ClientConfig;
 pub use search::entry_page;
 
 pub const WIT: [(&str, &str); 21] = [
@@ -73,8 +78,16 @@ pub struct Platform {
 }
 
 impl Platform {
-    pub fn new(capabilities: Capabilities, sql: SqlHost) -> Result<Arc<Self>, PlatformError> {
-        Self::with_outbound(capabilities, sql, Outbound::default())
+    pub fn new(
+        capabilities: Capabilities,
+        sql: SqlHost,
+        border: Border,
+    ) -> Result<Arc<Self>, PlatformError> {
+        let outbound = Outbound {
+            border: Some(border),
+            ..Outbound::default()
+        };
+        Self::with_outbound(capabilities, sql, outbound)
     }
 
     pub fn with_outbound(
@@ -142,6 +155,7 @@ impl PlatformProvider for Platform {
             (
                 invocation.files.clone(),
                 invocation.caller.read_only,
+                invocation.caller.zone.as_str(),
                 &invocation.chain,
             ),
             self.gateway.clone(),

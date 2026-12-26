@@ -125,3 +125,27 @@ async fn two_authorities_racing_for_a_new_plugin_leave_one_owner(db: PgPool) -> 
     }
     Ok(())
 }
+
+#[sqlx::test]
+async fn what_a_removed_app_left_behind_stays_with_its_publisher(db: PgPool) -> TestResult {
+    let world = world(db)?;
+    world.stage(spec("app")).await?;
+    world
+        .plugins
+        .set_component_authority("other", true, None)
+        .await?;
+    world
+        .plugins
+        .set_component_desired_enabled("app", false, None)
+        .await?;
+    world.plugins.uninstall_component("app", None).await?;
+
+    let stranger = publish(&world, "app", "2.0.0", "other").await;
+
+    assert!(
+        matches!(stranger, Err(ComponentError::LeftData { ref plugin }) if plugin == "app"),
+        "{stranger:?}"
+    );
+    assert!(publish(&world, "app", "2.0.0", &authority_of("app")).await?);
+    Ok(())
+}

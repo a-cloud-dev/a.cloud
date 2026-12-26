@@ -1,3 +1,5 @@
+use std::collections::HashMap;
+
 use serde_json::Value;
 use sqlx::PgConnection;
 
@@ -56,6 +58,39 @@ pub struct LivePage {
     pub manifest: Value,
     pub logo_digest: Option<String>,
     pub apps: Value,
+}
+
+fn page_version(bundle: &str, assets: Option<&str>) -> String {
+    format!("{bundle}.{}", assets.unwrap_or_default())
+}
+
+impl ComponentPageRef {
+    #[must_use]
+    pub fn version(&self) -> String {
+        page_version(&self.bundle_digest, self.assets_digest.as_deref())
+    }
+}
+
+pub(crate) async fn page_versions(
+    conn: &mut PgConnection,
+    pages: &[(&str, &str)],
+) -> Result<HashMap<(String, String), String>> {
+    let (plugins, digests): (Vec<&str>, Vec<&str>) = pages.iter().copied().unzip();
+    let rows: Vec<(String, String, String, Option<String>)> = sqlx::query_as(
+        "SELECT p.plugin_id, p.digest, p.bundle_digest, p.assets_digest
+         FROM unnest($1::text[], $2::text[]) AS asked (plugin_id, digest)
+         JOIN plugin_component_pages p USING (plugin_id, digest)",
+    )
+    .bind(plugins)
+    .bind(digests)
+    .fetch_all(conn)
+    .await?;
+    Ok(rows
+        .into_iter()
+        .map(|(plugin, digest, bundle, assets)| {
+            ((plugin, digest), page_version(&bundle, assets.as_deref()))
+        })
+        .collect())
 }
 
 impl Plugins {

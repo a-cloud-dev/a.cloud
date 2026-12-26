@@ -49,6 +49,7 @@ export const AUDIT_ACTIONS = [
   'instance.settings.update',
   'instance.logo.set',
   'instance.logo.remove',
+  'plugin.connection.login',
   'search.embeddings.configure',
   'admin.invitation.create',
   'admin.invitation.revoke',
@@ -62,6 +63,7 @@ export const AUDIT_ACTIONS = [
   'admin.ai.update',
   'admin.network.zones',
   'admin.network.policies',
+  'admin.network.refused',
   'admin.search.backfill',
   'admin.registry.add',
   'admin.registry.sync',
@@ -69,11 +71,13 @@ export const AUDIT_ACTIONS = [
   'admin.app.install',
   'admin.app.switch',
   'admin.app.remove',
+  'admin.app.delete_data',
   'admin.app.allow',
   'admin.app.version',
   'admin.plugin.switch',
   'admin.plugin.settings',
   'admin.plugin.secret',
+  'admin.plugin.key_delete',
   'admin.plugin.connection',
   'admin.plugin.permission',
   'admin.plugin.subscription',
@@ -94,7 +98,7 @@ export const AUDIT_ACTIONS = [
 export type AuditAction = (typeof AUDIT_ACTIONS)[number]
 
 export const AUDIT_APPS = [
-  { id: 'signin', prefixes: 'auth.,login.,session.,identity.,two_factor.,webauthn.,app_password.,account.' },
+  { id: 'signin', prefixes: 'auth.,login.,session.,identity.,two_factor.,webauthn.,app_password.,account.,plugin.connection.' },
   { id: 'files', prefixes: 'share.' },
   { id: 'agents', prefixes: 'agent.,ai.' },
   { id: 'admin', prefixes: 'admin.,sso.,iam.,instance.,search.' },

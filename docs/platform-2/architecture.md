@@ -29,6 +29,7 @@ Only plain values cross a plugin boundary. Resources, streams and futures are re
 An invocation context holds the user or service identity, tenant, zone, the calling plugin, the chain of plugins before it, the remaining budget and the activation generation.
 
 - A provider called by another plugin acts for the original user, with its own grants, and never with more than the user may do.
+- A function that returns the platform's `error` type answers `unavailable` or `denied` when its provider is missing or refused. Other functions end the request.
 - A caller does not gain the grants of its provider. A provider does not gain the grants of its caller.
 - A plugin acts without a user only as a service identity it was granted explicitly.
 - Default is deny. An import without an approved binding fails activation if required and returns a typed error if optional.

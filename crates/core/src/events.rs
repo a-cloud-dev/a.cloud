@@ -12,9 +12,11 @@ use crate::secret::random_token;
 use hub::Hub;
 
 mod hub;
+mod node_listener;
+
+pub(crate) use node_listener::NodeListener;
 
 pub const CHANNEL_PLUGINS_CHANGED: &str = "acloud_plugins_changed";
-pub const CHANNEL_ACCESS_CHANGED: &str = "acloud_access_changed";
 pub const CHANNEL_SUITE_EVENTS: &str = "acloud_suite_events";
 
 const CHANNEL_CAPACITY: usize = 256;
@@ -52,9 +54,9 @@ impl EventBus {
         }
     }
 
-    pub fn from_url(db: PgPool, url: Option<&str>) -> Result<Self> {
+    pub fn from_url(notices: &Self, url: Option<&str>) -> Result<Self> {
         let Some(raw) = url.map(str::trim).filter(|value| !value.is_empty()) else {
-            return Ok(Self::postgres(db));
+            return Ok(notices.clone());
         };
         if let Some(rest) = raw.strip_prefix("nats://") {
             let host_port = rest.split('/').next().unwrap_or_default().trim();
@@ -257,11 +259,7 @@ mod tests {
     async fn any_number_of_subscribers_share_one_listener_connection(pool: PgPool) -> Result<()> {
         let queries = one_connection_pool(&pool).await?;
         let bus = EventBus::postgres(queries.clone());
-        let channels = [
-            CHANNEL_ACCESS_CHANGED,
-            CHANNEL_PLUGINS_CHANGED,
-            CHANNEL_SUITE_EVENTS,
-        ];
+        let channels = ["acloud_more", CHANNEL_PLUGINS_CHANGED, CHANNEL_SUITE_EVENTS];
         let mut receivers = Vec::new();
         for channel in channels.iter().cycle().take(12) {
             receivers.push((*channel, bus.subscribe(channel).await?));

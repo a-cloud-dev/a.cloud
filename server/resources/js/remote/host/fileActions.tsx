@@ -13,7 +13,9 @@ import { Dialog } from '@/ui/Dialog'
 import { NameField } from '@/ui/NameField'
 import { Menu } from '@/ui/Menu'
 import { useAsyncResult } from '@/ui/hooks/useAsyncResult'
+import { notifyFailure } from '@/ui/dom/signedOutNotice'
 import { notifyError } from '@/ui/dom/snackbar'
+import { closes } from '@/ui/closes'
 import { DownloadIcon, HistoryIcon, PenLineIcon, UserPlusIcon } from 'lucide-react'
 import type { PartProps } from './part.ts'
 
@@ -65,7 +67,7 @@ export function useGivenFile(plugin: string, node: number | null, actions: reado
     else setOpened({ action, entry: fresh })
   }
   const close = () => {
-    setOpened(null)
+    setOpened(closes(opened))
     again()
   }
   return { offered, run, opened: opened ? <Opened plugin={plugin} opened={opened} close={close} /> : null }
@@ -76,7 +78,7 @@ function Opened({ plugin, opened: { action, entry }, close }: { plugin: string; 
   if (action === 'share') return <ShareDialog entry={entry} onClose={close} />
   const rename = (name: string) => httpApi.renameGivenFile(plugin, entry.id, name).then(close, (failure: unknown) => failureText(t, failure))
   const restore = (version: number, done: () => void) =>
-    void httpApi.restoreGivenVersion(plugin, entry.id, version).then(done, (failure: unknown) => notifyError(failureText(t, failure)))
+    void httpApi.restoreGivenVersion(plugin, entry.id, version).then(done, notifyFailure)
   return (
     <Dialog open onOpenChange={(open) => !open && close()} title={entry.name}>
       {action === 'versions' ? (

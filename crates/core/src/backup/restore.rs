@@ -4,11 +4,12 @@ use std::path::Path;
 use sqlx::{Connection, PgConnection, Postgres, Transaction};
 use tokio::io::AsyncReadExt;
 
+use super::dump::TABLES;
 use super::secure::write_private;
 use super::{
     AppKey, Backups, FORMAT, Manifest, Restored, fingerprint, key_path, manifest_path, table_path,
 };
-use crate::capabilities::sql::restore_plugin_tables;
+use crate::capabilities::sql::{check_plugin_tables, restore_plugin_tables};
 use crate::{Error, Result};
 
 const CHUNK: usize = 1 << 20;
@@ -63,6 +64,18 @@ fn load_order(tables: &[String], edges: &[(String, String)]) -> Vec<String> {
         order.extend(ready.into_iter().map(str::to_owned));
     }
     order
+}
+
+async fn require_known(conn: &mut PgConnection, manifest: &Manifest) -> Result<()> {
+    let known: Vec<String> = sqlx::query_scalar(TABLES).fetch_all(conn).await?;
+    let is_known = |table: &super::TableEntry| known.contains(&table.name);
+    if !manifest.tables.iter().all(is_known) {
+        return Err(Error::invalid(
+            "backup",
+            "it names a table that this version does not have",
+        ));
+    }
+    check_plugin_tables(&manifest.plugin_tables)
 }
 
 async fn require_empty(conn: &mut PgConnection, manifest: &Manifest) -> Result<()> {
@@ -145,8 +158,9 @@ async fn guard(conn: &mut PgConnection, dir: &Path, manifest: &Manifest) -> Resu
             "the backup was made by another version of the schema",
         ));
     }
+    require_known(conn, manifest).await?;
     require_empty(conn, manifest).await?;
-    for table in &manifest.tables {
+    for table in manifest.tables.iter().chain(&manifest.plugin_tables) {
         verify_file(dir, table).await?;
     }
     Ok(())

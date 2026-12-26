@@ -1,6 +1,4 @@
-use std::net::IpAddr;
-
-use acloud_core::capabilities::{ApprovedServer, CapabilityError, Secret};
+use acloud_core::capabilities::{CapabilityError, Secret};
 use acloud_runtime::Val;
 use reqwest::header::{AUTHORIZATION, CONTENT_TYPE, COOKIE, HeaderMap, HeaderValue, LOCATION};
 use reqwest::{Client, Method, Response, StatusCode, Url};
@@ -8,7 +6,7 @@ use url::Host;
 
 use super::outbound::Refused;
 use super::request::{Body, HeaderText, MAX_BODY, Request};
-use super::servers::Right;
+use super::servers::{Entered, Right, while_allowed};
 use super::{Exchange, Gateway};
 
 const MAX_REDIRECTS: usize = 5;
@@ -18,8 +16,8 @@ type Outcome<T> = Result<T, CapabilityError>;
 
 struct Route {
     client: Client,
-    permits: fn(IpAddr) -> bool,
-    server: Option<ApprovedServer>,
+    is_inside: bool,
+    entered: Option<Entered>,
 }
 
 struct Target {
@@ -51,21 +49,21 @@ impl Gateway {
     }
 
     async fn route(&self, exchange: &Exchange<'_>, target: &Target) -> Outcome<Route> {
-        let seen = self.servers.changes();
+        let proof = exchange.capabilities.proof();
+        let seen = proof.revision();
         let server = exchange
             .capabilities
             .server_at(exchange.invocation, &target.host, target.port)
             .await?;
         if let Some(server) = server {
-            let capabilities = exchange.capabilities;
+            let entered = Entered { server, seen };
             let client = self
                 .servers
-                .client_of(capabilities, &self.outbound, (&server, seen), target.port)
-                .await?;
+                .client_of((&self.outbound, proof), &entered, target.port)?;
             return Ok(Route {
                 client,
-                permits: self.outbound.permitted(server.in_network),
-                server: Some(server),
+                is_inside: entered.server.in_network,
+                entered: Some(entered),
             });
         }
         if target.port != self.outbound.port {
@@ -76,9 +74,9 @@ impl Gateway {
             .require_host(exchange.invocation, &target.host)
             .await?;
         Ok(Route {
-            client: self.client.clone(),
-            permits: self.outbound.permits,
-            server: None,
+            client: self.servers.public((&self.outbound, proof), seen)?,
+            is_inside: false,
+            entered: None,
         })
     }
 
@@ -152,14 +150,14 @@ impl Gateway {
         target: &Target,
         request: &Request,
         body: &[u8],
-    ) -> Outcome<(Response, Option<ApprovedServer>)> {
+    ) -> Outcome<(Response, Option<Entered>)> {
         self.admit(exchange.invocation, exchange.used)?;
         let route = self.route(exchange, target).await?;
         let authority = route
-            .server
+            .entered
             .as_ref()
-            .map_or_else(|| target.host.clone(), ApprovedServer::authority);
-        let to = (authority.as_str(), route.server.is_some());
+            .map_or_else(|| target.host.clone(), |entered| entered.server.authority());
+        let to = (authority.as_str(), route.entered.is_some());
         let headers = self.headers(exchange, to, &request.headers).await?;
         let mut outgoing = route
             .client
@@ -171,22 +169,23 @@ impl Gateway {
         let right = Right {
             capabilities: exchange.capabilities,
             invocation: exchange.invocation,
-            server: route.server.as_ref(),
+            entered: route.entered.as_ref(),
         };
-        let response = self
-            .servers
-            .while_allowed(right, async {
-                outgoing
-                    .send()
-                    .await
-                    .map_err(|error| failed(&target.host, &error))
-            })
-            .await?;
-        let is_allowed = response
-            .remote_addr()
-            .is_some_and(|address| (route.permits)(address.ip()));
+        let response = while_allowed(right, async {
+            outgoing
+                .send()
+                .await
+                .map_err(|error| failed(&target.host, &error))
+        })
+        .await?;
+        let reached: Vec<_> = response.remote_addr().iter().map(|at| at.ip()).collect();
+        let is_allowed = self.outbound.allows(route.is_inside, &reached).await;
+        let is_allowed = is_allowed.map_err(|error| {
+            tracing::warn!(%error, "the networks of this server cannot be read");
+            CapabilityError::Unavailable
+        })?;
         if is_allowed {
-            Ok((response, route.server))
+            Ok((response, route.entered))
         } else {
             Err(CapabilityError::Denied)
         }
@@ -197,10 +196,10 @@ impl Gateway {
         let mut target = self.target(first)?;
         let mut body = self.payload(exchange, &request.body).await?;
         for _ in 0..=MAX_REDIRECTS {
-            let (response, server) = self.hop(exchange, &target, &request, &body).await?;
+            let (response, entered) = self.hop(exchange, &target, &request, &body).await?;
             let Some(next) = redirected(&response, &target.url)? else {
                 return self
-                    .answer(exchange, &target.url, response, server.as_ref())
+                    .answer(exchange, &target.url, response, entered.as_ref())
                     .await;
             };
             let next = self.target(next)?;

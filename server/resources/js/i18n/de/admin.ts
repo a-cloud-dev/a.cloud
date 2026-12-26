@@ -6,6 +6,7 @@ import { deAdminSecurity } from './adminSecurity'
 import { deAdminSearch } from './adminSearch'
 import { deAdminSettings } from './adminSettings'
 import { deAudit } from './audit'
+import { deAuditApps } from './auditApps'
 import { dePermissions } from './permissions'
 
 export const deAdmin = {
@@ -17,6 +18,7 @@ export const deAdmin = {
   ...deAdminStorage,
   ...deAdminSettings,
   ...deAudit,
+  ...deAuditApps,
   ...dePermissions,
   'admin.nav.home': 'Übersicht',
   'admin.nav.ai': 'KI & MCP',
@@ -100,7 +102,7 @@ export const deAdmin = {
   'admin.users.editTitle': '{name} bearbeiten',
   'admin.users.resetPassword': 'Passwort zurücksetzen',
   'admin.users.resetTitle': 'Passwort von {name} zurücksetzen',
-  'admin.users.resetBody': 'Wähle ein neues Passwort. Die Person wird überall abgemeldet.',
+  'admin.users.resetBody': 'Wähle ein neues Passwort. Die Person wird überall abgemeldet, und ihre Apps und Agenten müssen neu verbunden werden.',
   'admin.users.passwordReset': 'Passwort zurückgesetzt',
   'admin.users.delete': 'Löschen',
   'admin.users.deleteTitle': '{name} löschen?',

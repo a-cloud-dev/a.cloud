@@ -1,4 +1,5 @@
-use acloud_core::testing::plugin_fill;
+use acloud_core::iam::{Condition, Effect, Kind, Principal, Resource, RuleFields};
+use acloud_core::testing::{plugin_fill, plugin_store as store};
 
 use crate::harness::{Env, NOTES, OTHER};
 use crate::search::index;
@@ -81,6 +82,47 @@ async fn a_search_of_a_plugin_shows_only_what_the_person_may_see() {
         ["e2"]
     );
     assert!(ids(&find(&env, env.bob, &["seek", "zeppelin", "10"]).await).is_empty());
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn hits_a_rule_hides_do_not_use_up_the_page() {
+    let env = Env::new().await;
+    let bob = env.bob.to_string();
+    written(&env).await;
+    env.notes(&[
+        &["grant", "page", "p1", &bob, "read"],
+        &["grant", "page", "p2", &bob, "read"],
+    ])
+    .await;
+    let names: Vec<String> = (0..60).map(|at| format!("hidden-{at}")).collect();
+    let steps: Vec<[&str; 4]> = names
+        .iter()
+        .map(|name| ["index", name, "p1", "Glider hangar"])
+        .collect();
+    let steps: Vec<&[&str]> = steps.iter().map(<[_; 4]>::as_slice).collect();
+    env.notes(&steps).await;
+    index(&env).await;
+    let number = store::resource_number(&env.cloud.db, "main", NOTES, "p1")
+        .await
+        .unwrap();
+    let fields = RuleFields {
+        name: "keep out".into(),
+        description: String::new(),
+        effect: Effect::Deny,
+        actions: vec![format!("plugin:{NOTES}:page:read")],
+        principal: Some(Principal::User(env.bob)),
+        scope: Some(Resource {
+            kind: Kind::Plugin,
+            id: number,
+        }),
+        condition: Condition::Always,
+        enabled: true,
+    };
+    env.cloud.iam.create_rule(env.ada, &fields).await.unwrap();
+
+    let hits = find(&env, env.bob, &["seek", "hangar", "1"]).await;
+
+    assert_eq!(ids(&hits), ["e2"]);
 }
 
 #[tokio::test(flavor = "multi_thread")]

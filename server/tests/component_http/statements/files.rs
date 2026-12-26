@@ -54,18 +54,17 @@ async fn listing_a_large_folder_stays_within_its_statements() {
     let platform = counted.call(&path, "1200").await;
 
     web.within(&bounds(&[
-        ("other", 7),
+        ("other", 6),
         ("person", 7),
-        ("ping", 14),
-        ("rules", 1),
+        ("ping", 13),
         ("session", 1),
     ]));
     platform.within(&bounds(&[
         ("grants", 6),
-        ("other", 7),
+        ("other", 5),
         ("person", 19),
-        ("ping", 33),
-        ("rules", 1),
+        ("ping", 31),
+        ("rules", 6),
         ("session", 1),
     ]));
 }
@@ -87,9 +86,9 @@ async fn listing_the_chosen_folders_stays_within_its_statements() {
 
     platform.within(&bounds(&[
         ("grants", 1),
-        ("other", 8),
+        ("other", 6),
         ("person", 3),
-        ("ping", 13),
+        ("ping", 11),
         ("rules", 1),
         ("session", 1),
     ]));

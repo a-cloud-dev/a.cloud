@@ -1,56 +1,29 @@
 use std::collections::BTreeSet;
 
-use acloud_api::{
-    ComponentEdgeView, StoreChoiceView, StoreConnectionView, StoreOfferView, StorePermission,
-    StorePermissionView,
-};
+use acloud_api::{StoreConnectionView, StoreOfferView, StorePermission, StorePermissionView};
 use acloud_core::Cloud;
 use acloud_core::plugins::{
-    BoundEdge, ComponentImport, DEFAULT_COMPONENT_SCOPE, InstalledComponent, InstalledPlugin,
-    component_interface_offers, is_known_capability,
+    ComponentError, DEFAULT_COMPONENT_SCOPE, InstalledPlugin, is_known_capability,
+    is_port_capability,
 };
-use serde_json::Value;
+use acloud_plugins::PluginManifest;
+
+use crate::config::kept_ports;
 
 use super::catalog::{Offered, manifest_of};
+use super::connections::{Connected, Wiring, connect};
 use super::events;
 use super::package::Package;
 use super::turned_off;
 use super::views::{declared, described, explain};
 
-pub(crate) struct Wiring<'a> {
-    pub(crate) plugin: &'a str,
-    pub(crate) digest: &'a str,
-    pub(crate) imports: &'a [ComponentImport],
-    pub(crate) exports: &'a [String],
-}
-
-pub(crate) struct Connected {
-    pub(crate) connections: Vec<StoreConnectionView>,
-    pub(crate) choices: Vec<StoreChoiceView>,
-    pub(crate) missing: Option<String>,
-}
-
-impl Connected {
-    pub(crate) fn unresolved(&self) -> Option<String> {
-        self.missing.clone().or_else(|| {
-            self.choices
-                .iter()
-                .find(|choice| choice.required)
-                .map(|choice| {
-                    let names: Vec<&str> = choice
-                        .candidates
-                        .iter()
-                        .map(|view| view.name.as_str())
-                        .collect();
-                    format!(
-                        "several apps provide {}: {}",
-                        choice.interface,
-                        names.join(", ")
-                    )
-                })
-        })
-    }
-}
+const REACHES_OUT: [&str; 5] = [
+    "http",
+    "acloud:platform/http-client",
+    "outbound-any",
+    "outbound",
+    "lookups",
+];
 
 pub(crate) async fn offer(
     cloud: &Cloud,
@@ -70,24 +43,12 @@ pub(crate) async fn offer(
     turned_off::mark(&refused, &package.manifest.id, &mut permissions);
     permissions.sort_by_key(|view| !view.is_new);
     let component = &package.component;
-    let mut connections = Vec::new();
-    let mut choices = Vec::new();
-    let mut blocked = refusal(cloud, &component.authority, &package.manifest).await?;
-    match &component.interfaces {
-        Ok((imports, exports)) => {
-            let wiring = Wiring {
-                plugin: &package.manifest.id,
-                digest: &component.digest,
-                imports,
-                exports,
-            };
-            let found = connect(cloud, &wiring).await?;
-            connections = found.connections;
-            choices = found.choices;
-            blocked = blocked.or(found.missing);
-        }
-        Err(reason) => blocked = Some(reason.clone()),
-    }
+    let wired = wired(cloud, package, language).await?;
+    let (mut connections, choices) = (wired.connections, wired.choices);
+    let mut blocked = refusal(cloud, &component.authority, &package.manifest)
+        .await?
+        .or(wired.missing)
+        .or(taken_port(cloud, &package.manifest.id, &permissions, language).await?);
     connections.sort_by_key(|view| !view.is_new);
     let registry = offered.registry.id.as_str();
     let heard = events::offered(cloud, package, registry, installed.is_some(), language).await?;
@@ -101,6 +62,11 @@ pub(crate) async fn offer(
         || choices
             .iter()
             .any(|choice| choice.required && installed.is_some());
+    let is_sending_personal_data = is_reaching_out(&package.manifest, &permissions)
+        && connections
+            .iter()
+            .chain(choices.iter().flat_map(|choice| &choice.candidates))
+            .any(|view| sees_personal_data(&package.manifest.id, view));
     Ok(StoreOfferView {
         registry_id: offered.registry.id.clone(),
         sha256: offered.entry.sha256.clone(),
@@ -113,9 +79,80 @@ pub(crate) async fn offer(
         choices,
         subscriptions: heard.views,
         is_asking_for_more,
+        is_sending_personal_data,
         turns_on: installed.is_some_and(|record| !record.enabled),
         blocked,
     })
+}
+
+async fn taken_port(
+    cloud: &Cloud,
+    plugin: &str,
+    permissions: &[StorePermissionView],
+    language: &str,
+) -> Result<Option<String>, acloud_base::Error> {
+    let ports = permissions
+        .iter()
+        .filter(|view| !view.is_turned_off && is_port_capability(&view.permission.capability))
+        .filter_map(|view| view.permission.resource.as_deref());
+    for port in ports {
+        if port.parse().is_ok_and(|port| kept_ports().contains(&port)) {
+            let taken = ComponentError::PortTaken {
+                port: port.to_owned(),
+                app: "a.cloud".to_owned(),
+            };
+            return Ok(Some(taken.to_string()));
+        }
+        if let Some(holder) = cloud.plugins.component_port_holder(port, plugin).await? {
+            let taken = ComponentError::PortTaken {
+                port: port.to_owned(),
+                app: events::name_of(cloud, &holder, None, language).await?,
+            };
+            return Ok(Some(taken.to_string()));
+        }
+    }
+    Ok(None)
+}
+
+async fn wired(
+    cloud: &Cloud,
+    package: &Package,
+    language: &str,
+) -> Result<Connected, acloud_base::Error> {
+    let component = &package.component;
+    let (imports, exports) = match &component.interfaces {
+        Ok(found) => found,
+        Err(reason) => {
+            return Ok(Connected {
+                missing: Some(reason.clone()),
+                ..Connected::default()
+            });
+        }
+    };
+    let manifest = serde_json::to_value(&package.manifest)
+        .map_err(|error| acloud_base::Error::invalid("manifest", error.to_string()))?;
+    let wiring = Wiring {
+        plugin: &package.manifest.id,
+        digest: &component.digest,
+        imports,
+        exports,
+        manifest: &manifest,
+        language,
+    };
+    connect(cloud, &wiring).await
+}
+
+fn is_reaching_out(manifest: &PluginManifest, permissions: &[StorePermissionView]) -> bool {
+    let is_way_out =
+        |capability: &str| is_port_capability(capability) || REACHES_OUT.contains(&capability);
+    !manifest.servers.is_empty()
+        || permissions
+            .iter()
+            .any(|view| !view.is_turned_off && is_way_out(&view.permission.capability))
+}
+
+fn sees_personal_data(plugin: &str, view: &StoreConnectionView) -> bool {
+    view.is_personal && !view.is_turned_off && view.edge.consumer == plugin
 }
 
 fn mark_new(views: &mut [StorePermissionView], before: Option<&BTreeSet<StorePermission>>) {
@@ -127,7 +164,7 @@ fn mark_new(views: &mut [StorePermissionView], before: Option<&BTreeSet<StorePer
 async fn refusal(
     cloud: &Cloud,
     authority: &str,
-    manifest: &acloud_plugins::PluginManifest,
+    manifest: &PluginManifest,
 ) -> Result<Option<String>, acloud_base::Error> {
     if !cloud
         .plugins
@@ -147,221 +184,54 @@ async fn refusal(
         }))
 }
 
-pub(crate) async fn connect(
-    cloud: &Cloud,
-    wiring: &Wiring<'_>,
-) -> Result<Connected, acloud_base::Error> {
-    let inventory = cloud.plugins.component_inventory().await?;
-    let graph = cloud
-        .plugins
-        .active_component_generation(DEFAULT_COMPONENT_SCOPE)
-        .await?
-        .map(|active| active.graph);
-    let (order, edges) = graph.map_or_else(Default::default, |g| (g.order, g.edges));
-    let members: Vec<&InstalledComponent> = order
-        .iter()
-        .filter(|member| member.plugin != wiring.plugin)
-        .filter_map(|member| {
-            inventory
-                .iter()
-                .find(|row| row.plugin == member.plugin && row.digest == member.digest)
-        })
-        .collect();
-    let is_installed = order.iter().any(|member| member.plugin == wiring.plugin);
-    let refused = cloud
-        .plugins
-        .component_refusals(DEFAULT_COMPONENT_SCOPE)
-        .await?;
-    let mut connected = Connected {
-        connections: Vec::new(),
-        choices: Vec::new(),
-        missing: None,
-    };
-    for import in wiring.imports {
-        wire_import(
-            &mut connected,
-            wiring,
-            import,
-            &members,
-            &edges,
-            is_installed,
-        );
-    }
-    for edge in edges.iter().filter(|edge| edge.provider == wiring.plugin) {
-        wire_consumer(&mut connected, wiring, edge, &members);
-    }
-    for member in &members {
-        wire_waiting(&mut connected, wiring, member, &edges, is_installed);
-    }
-    turned_off::mark_connections(&refused, &mut connected);
-    Ok(connected)
-}
+#[cfg(test)]
+mod tests {
+    use acloud_plugins::PluginManifest;
+    use serde_json::{Value, json};
 
-fn wire_import(
-    connected: &mut Connected,
-    wiring: &Wiring<'_>,
-    import: &ComponentImport,
-    members: &[&InstalledComponent],
-    edges: &[BoundEdge],
-    is_installed: bool,
-) {
-    let previous = edges
-        .iter()
-        .find(|edge| edge.consumer == wiring.plugin && edge.interface == import.interface);
-    let previously =
-        |member: &InstalledComponent| previous.is_some_and(|edge| edge.provider == member.plugin);
-    let offered = members.iter().filter_map(|member| {
-        offering(&member.exports, &import.interface).map(|export| (*member, export))
-    });
-    let (providers, off): (Vec<_>, Vec<_>) =
-        offered.partition(|(member, _)| member.is_enabled || previously(member));
-    let chosen = match providers.as_slice() {
-        [only] => Some(*only),
-        many => many.iter().find(|(member, _)| previously(member)).copied(),
-    };
-    let connect = |(provider, export): (&InstalledComponent, &String)| StoreConnectionView {
-        name: name_of(&provider.manifest, &provider.plugin),
-        is_new: is_installed && !previously(provider),
-        is_turned_off: false,
-        edge: ComponentEdgeView {
-            consumer: wiring.plugin.to_owned(),
-            consumer_digest: wiring.digest.to_owned(),
-            interface: import.interface.clone(),
-            provider: provider.plugin.clone(),
-            provider_digest: provider.digest.clone(),
-            export: export.clone(),
-            required: import.required,
-        },
-    };
-    match chosen {
-        Some(found) => connected.connections.push(connect(found)),
-        None if providers.len() > 1 => connected.choices.push(StoreChoiceView {
-            interface: import.interface.clone(),
-            required: import.required,
-            candidates: providers.into_iter().map(connect).collect(),
-        }),
-        None if import.required => {
-            connected.missing = Some(unprovided(&import.interface, &off));
-        }
-        None => {}
-    }
-}
+    use super::{declared, described, is_reaching_out};
 
-fn unprovided(interface: &str, off: &[(&InstalledComponent, &String)]) -> String {
-    if off.is_empty() {
-        return format!("no installed app provides {interface}");
-    }
-    let names: Vec<String> = off
-        .iter()
-        .map(|(member, _)| name_of(&member.manifest, &member.plugin))
-        .collect();
-    format!(
-        "{interface} is provided only by an app that is switched off: {}",
-        names.join(", ")
-    )
-}
-
-fn wire_consumer(
-    connected: &mut Connected,
-    wiring: &Wiring<'_>,
-    edge: &BoundEdge,
-    members: &[&InstalledComponent],
-) {
-    let consumer = members.iter().find(|member| member.plugin == edge.consumer);
-    let name = consumer.map_or_else(
-        || edge.consumer.clone(),
-        |member| name_of(&member.manifest, &member.plugin),
-    );
-    let Some(export) = offering(wiring.exports, &edge.interface) else {
-        if edge.required {
-            connected.missing = Some(format!("{name} still needs {}", edge.interface));
-        }
-        return;
-    };
-    connected.connections.push(StoreConnectionView {
-        name,
-        is_new: false,
-        is_turned_off: false,
-        edge: ComponentEdgeView {
-            consumer: edge.consumer.clone(),
-            consumer_digest: edge.consumer_digest.clone(),
-            interface: edge.interface.clone(),
-            provider: wiring.plugin.to_owned(),
-            provider_digest: wiring.digest.to_owned(),
-            export: export.clone(),
-            required: edge.required,
-        },
-    });
-}
-
-fn wire_waiting(
-    connected: &mut Connected,
-    wiring: &Wiring<'_>,
-    member: &InstalledComponent,
-    edges: &[BoundEdge],
-    is_installed: bool,
-) {
-    if depends_on(connected, wiring.plugin, edges, &member.plugin) {
-        return;
-    }
-    let is_bound = |interface: &str| {
-        edges
-            .iter()
-            .any(|edge| edge.consumer == member.plugin && edge.interface == interface)
-    };
-    let waiting = member
-        .imports
-        .iter()
-        .filter(|import| !import.required && !is_bound(&import.interface))
-        .filter_map(|import| Some((import, offering(wiring.exports, &import.interface)?)));
-    for (import, export) in waiting {
-        connected.connections.push(StoreConnectionView {
-            name: name_of(&member.manifest, &member.plugin),
-            is_new: is_installed,
-            is_turned_off: false,
-            edge: ComponentEdgeView {
-                consumer: member.plugin.clone(),
-                consumer_digest: member.digest.clone(),
-                interface: import.interface.clone(),
-                provider: wiring.plugin.to_owned(),
-                provider_digest: wiring.digest.to_owned(),
-                export: export.clone(),
-                required: false,
-            },
+    fn reaches_out(section: &str, value: Value) -> bool {
+        let mut manifest = json!({
+            "id": "mail", "name": "Mail", "version": "1.0.0",
+            "runtime": "component", "entry": "mail.wasm",
         });
+        manifest[section] = value;
+        let manifest: PluginManifest = serde_json::from_value(manifest).expect("manifest");
+        let permissions = described(declared(&manifest), "en");
+        is_reaching_out(&manifest, &permissions)
     }
-}
 
-fn depends_on(connected: &Connected, plugin: &str, edges: &[BoundEdge], other: &str) -> bool {
-    let mut next: Vec<&str> = connected
-        .connections
-        .iter()
-        .filter(|view| view.edge.consumer == plugin)
-        .map(|view| view.edge.provider.as_str())
-        .collect();
-    let mut seen = BTreeSet::new();
-    while let Some(found) = next.pop() {
-        if found == other {
-            return true;
-        }
-        if seen.insert(found) {
-            let further = edges.iter().filter(|edge| edge.consumer == found);
-            next.extend(further.map(|edge| edge.provider.as_str()));
+    #[test]
+    fn every_way_out_of_the_server_counts() {
+        let why = json!({"en": "Mail"});
+        let ways = [
+            (
+                "connects",
+                json!({"out": {"ports": [25], "hosts": "any", "why": why}}),
+            ),
+            (
+                "connects",
+                json!({"out": {"ports": [25], "hosts": ["mx.example.org"], "why": why}}),
+            ),
+            ("lookups", json!({"why": why})),
+            (
+                "ports",
+                json!([{"name": "mail", "port": 993, "encryption": "always"}]),
+            ),
+            (
+                "ports",
+                json!([{"name": "mail", "port": 25, "encryption": "later"}]),
+            ),
+            ("servers", json!({"upstream": {"why": why}})),
+        ];
+        for (section, value) in ways {
+            assert!(reaches_out(section, value.clone()), "{section} {value}");
         }
     }
-    false
-}
 
-fn offering<'a>(exports: &'a [String], interface: &str) -> Option<&'a String> {
-    exports
-        .iter()
-        .find(|export| component_interface_offers(interface, export))
-}
-
-fn name_of(manifest: &Value, fallback: &str) -> String {
-    manifest
-        .get("name")
-        .and_then(Value::as_str)
-        .unwrap_or(fallback)
-        .to_owned()
+    #[test]
+    fn an_app_that_stays_inside_reaches_nothing() {
+        assert!(!reaches_out("description", json!("Notes")));
+    }
 }

@@ -7,6 +7,7 @@ import { Icon } from '@/ui/Icon'
 import { InlineConfirm } from '@/ui/InlineConfirm'
 import { ProgressBar } from '@/ui/ProgressBar'
 import { StatusChip, Tag } from '@/ui/kit'
+import { closes } from '@/ui/closes'
 import { TeamFolderDialog } from './TeamFolderDialog'
 import { FolderSymlinkIcon, PencilIcon } from 'lucide-react'
 
@@ -47,7 +48,7 @@ export function TeamFolderCard({ folder, groups }: { folder: TeamFolderView; gro
           {t('admin.teams.edit')}
         </Button>
       )}
-      {dialog === 'edit' ? <TeamFolderDialog folder={folder} groups={groups} onClose={() => setDialog(null)} /> : null}
+      {dialog === 'edit' ? <TeamFolderDialog folder={folder} groups={groups} onClose={() => setDialog(closes(dialog))} /> : null}
       {dialog === 'purge' ? (
         <InlineConfirm
           title={t('admin.teams.purgeTitle', { name: folder.name })}
@@ -55,7 +56,7 @@ export function TeamFolderCard({ folder, groups }: { folder: TeamFolderView; gro
           confirmLabel={t('admin.teams.purge')}
           cancelLabel={t('common.cancel')}
           onCancel={() => setDialog(null)}
-          onConfirm={() => router.delete(`/admin/team-folders/${folder.id}/purge`, { ...keep, onSuccess: () => setDialog(null) })}
+          onConfirm={() => router.delete(`/admin/team-folders/${folder.id}/purge`, { ...keep, onSuccess: () => setDialog(closes(dialog)) })}
         />
       ) : null}
     </li>

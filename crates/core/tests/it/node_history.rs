@@ -39,7 +39,7 @@ async fn shared(pool: PgPool) -> Shared {
 #[sqlx::test]
 async fn a_comment_its_activity_and_its_notice_come_and_go_together(pool: PgPool) {
     let s = shared(pool.clone()).await;
-    let (db, gate) = one_connection(&pool).await;
+    let (db, gate) = one_connection_and_gate(&pool).await;
     let ctx = Ctx::person(s.bob, &gate);
     let before = {
         let mut c = db.connection().await.unwrap();

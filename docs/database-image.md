@@ -1,6 +1,6 @@
 # Database image
 
-`ghcr.io/henryschwerdt/a.cloud-db` is PostgreSQL 17 (Alpine) with pgvector 0.8.1, built from `deploy/Dockerfile.db` by `.github/workflows/db-image.yml` for amd64 and arm64. The workflow starts the image with 1 GB, checks the tuning and the `vector` extension, and publishes `latest` and `17-pgvector0.8.1` from main and the version from a `v*` tag. While GitHub Actions is switched off (`docs/ci.md`) the workflow does not run: nothing is checked or published, and `cargo xtask ci` does not replace it.
+`ghcr.io/a-cloud-dev/a.cloud-db` is PostgreSQL 17 (Alpine) with pgvector 0.8.1, built from `deploy/Dockerfile.db` by `.github/workflows/db-image.yml` for amd64 and arm64. The workflow starts the image with 1 GB, checks the tuning and the `vector` extension, and publishes `17-pgvector0.8.1`. For a release it also publishes the version, before the image of a.cloud with the same version, and `latest`; a preview such as `v0.8.0-rc.1` does not become `latest`. It runs only while GitHub Actions is switched on (`docs/ci.md`), and `cargo xtask ci` does not replace it.
 
 The image is built from the root of the repository (`docker build --file deploy/Dockerfile.db .`), because it carries `LICENSE`, `NOTICE` and `THIRD-PARTY-LICENCES.txt` in `/usr/local/share/licenses/a.cloud`, beside the licence of pgvector out of the archive it is built from.
 
@@ -25,6 +25,4 @@ At start `deploy/db-tune.sh` reads the container's memory limit (cgroup, else th
 
 ## Connections per app process
 
-Each app process opens up to `DB_MAX_CONNECTIONS` connections for requests, plus one more that every event-bus subscriber of the process shares (`LISTEN`/`NOTIFY`, fan-out in the process). With NATS as the event bus, that extra connection does not exist. Set `PG_MAX_CONNECTIONS` to at least `processes * (DB_MAX_CONNECTIONS + 1)`, plus headroom for migrations, backups and `psql`.
-
-Inside `DB_MAX_CONNECTIONS`, one other listener holds one connection for the life of the process: sign-in invalidation.
+How many connections one process opens, and what `PG_MAX_CONNECTIONS` has to be, is in `services.md`.

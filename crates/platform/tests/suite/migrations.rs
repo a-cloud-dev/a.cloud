@@ -6,6 +6,8 @@ use acloud_core::capabilities::CapabilityError;
 
 use crate::harness::{Env, NOTES, migration};
 
+const MIGRATION_PATIENCE: Duration = Duration::from_secs(120);
+
 #[tokio::test(flavor = "multi_thread")]
 async fn a_malicious_migration_cannot_leave_its_schema() {
     let env = Env::migrated().await;
@@ -71,13 +73,13 @@ async fn migrations_run_once_also_when_started_twice() {
     ));
 }
 
-fn upgrade(env: &Env) -> tokio::task::JoinHandle<Result<(), CapabilityError>> {
+fn upgrade(
+    env: &Env,
+    second: &'static str,
+) -> tokio::task::JoinHandle<Result<(), CapabilityError>> {
     let sql = env.sql.clone();
     tokio::spawn(async move {
-        let both = [
-            migration(1, stmt::NOTES_SCHEMA),
-            migration(2, stmt::SLOW_MIGRATION),
-        ];
+        let both = [migration(1, stmt::NOTES_SCHEMA), migration(2, second)];
         sql.migrate(NOTES, &both).await
     })
 }
@@ -85,10 +87,11 @@ fn upgrade(env: &Env) -> tokio::task::JoinHandle<Result<(), CapabilityError>> {
 #[tokio::test(flavor = "multi_thread")]
 async fn a_login_created_during_a_migration_reaches_the_new_tables() {
     let env = Env::migrated().await;
-    let migrating = upgrade(&env);
+    let migrating = upgrade(&env, stmt::THREE_SECONDS_MIGRATION);
     tokio::time::sleep(Duration::from_millis(300)).await;
 
-    let first = env.run(NOTES, env.ada, "gamma", &[&["q", stmt::ONE]]).await;
+    let asking = env.invocation(NOTES, env.ada, "gamma", &[&["q", stmt::ONE]]);
+    let first = env.call(asking, MIGRATION_PATIENCE).await.unwrap();
     migrating.await.unwrap().unwrap();
     let after = env
         .run(NOTES, env.ada, "gamma", &[&["q", stmt::COUNT_EXTRA]])
@@ -101,12 +104,12 @@ async fn a_login_created_during_a_migration_reaches_the_new_tables() {
 #[tokio::test(flavor = "multi_thread")]
 async fn an_abandoned_migration_leaves_no_login_behind() {
     let env = Env::migrated().await;
-    let migrating = upgrade(&env);
+    let migrating = upgrade(&env, stmt::SLOW_MIGRATION);
     tokio::time::sleep(Duration::from_millis(500)).await;
     migrating.abort();
 
     let mut is_open = true;
-    for _ in 0..100 {
+    for _ in 0..600 {
         tokio::time::sleep(Duration::from_millis(200)).await;
         is_open = store::migrator_can_log_in(&env.cloud.db, NOTES)
             .await
@@ -123,7 +126,7 @@ async fn an_abandoned_migration_leaves_no_login_behind() {
 async fn recovery_closes_a_migrator_login_left_by_a_crash() {
     let env = Env::migrated().await;
     let role = store::migrator_role(&env.cloud.db, NOTES).await.unwrap();
-    store::allow_login(&env.cloud.db, &role).await.unwrap();
+    store::allow_login(&env.cloud.owner, &role).await.unwrap();
 
     env.sql.recover().await.unwrap();
 

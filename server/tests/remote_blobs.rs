@@ -57,6 +57,7 @@ async fn cloud_with(
             database_url: url,
             data: config.data_dir.clone(),
             max_connections: config.db_max_connections,
+            app_key: "a key only of the tests".to_owned(),
         },
         Some(Remote {
             store: remote,

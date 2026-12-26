@@ -1,4 +1,4 @@
-use super::others::{Person, holds_one};
+use super::others::{Person, one_sees};
 use super::{check_reference, owned, unavailable};
 use crate::capabilities::{Capabilities, CapabilityError, CapabilityResult, Invocation};
 use crate::iam::plugin::PluginRules;
@@ -61,7 +61,7 @@ impl Capabilities {
         let caller: Vec<Person> = self
             .people_on(&invocation.tenant, &resource, &[], user)
             .await?;
-        if user.is_some() && !holds_one(&caller, &rules, &resource, &declared) {
+        if user.is_some() && !one_sees(&caller, &rules, &resource, &declared) {
             return Err(CapabilityError::NotFound);
         }
         let one_more = i64::try_from(asked.limit + 1).unwrap_or(i64::MAX);

@@ -20,6 +20,7 @@ mod paths;
 mod plugin_setup;
 mod pools;
 mod radius;
+mod release_version;
 mod routes_toml;
 mod secrets;
 mod server_routes;
@@ -27,6 +28,7 @@ mod size;
 mod tables;
 mod test_programs;
 mod tests_ref;
+mod unsafe_code;
 mod vendored;
 mod web_hooks;
 
@@ -101,6 +103,10 @@ pub const ALL: &[Check] = &[
         run: compat::run,
     },
     Check {
+        name: "release-version",
+        run: release_version::run,
+    },
+    Check {
         name: "secrets",
         run: secrets::run,
     },
@@ -119,6 +125,10 @@ pub const ALL: &[Check] = &[
     Check {
         name: "pools",
         run: pools::run,
+    },
+    Check {
+        name: "unsafe-code",
+        run: unsafe_code::run,
     },
 ];
 

@@ -2,6 +2,7 @@ mod declared;
 mod explain;
 mod reach;
 
+use sqlx::types::Json;
 use sqlx::{PgConnection, PgPool};
 
 use super::evaluate::step;
@@ -10,7 +11,9 @@ use super::model::{Kind, Resource, Rule};
 use crate::Result;
 
 pub use declared::PluginKind;
-pub(crate) use declared::{LiveRights, active_kinds, declared_kinds};
+pub(crate) use declared::{
+    KindsOf, LiveRights, Shown, active_kinds, declared_kinds, kind_of, kinds_of,
+};
 pub(crate) use reach::{PluginRules, Reach};
 
 const PREFIX: &str = "plugin:";
@@ -41,6 +44,8 @@ pub(crate) struct Granted {
     pub number: i64,
     pub is_owner: bool,
     pub actions: Vec<String>,
+    #[sqlx(default)]
+    pub declared: Option<Json<serde_json::Value>>,
 }
 
 impl Granted {
@@ -59,7 +64,16 @@ const GRANTED: &str = "SELECT r.number, coalesce(r.owner_id = $5, false) AS is_o
             AND s.resource_id = r.resource_id
             AND (s.everyone OR s.user_id = $5
                  OR s.group_id IN (SELECT group_id FROM group_members WHERE user_id = $5))
-    ) AS actions
+    ) AS actions,
+    (SELECT d FROM plugin_component_artifacts a,
+            jsonb_array_elements(coalesce(a.manifest_json -> 'resources', '[]')) AS d
+        WHERE a.plugin_id = r.plugin_id AND d ->> 'kind' = r.kind
+            AND a.digest = coalesce($6, (SELECT m.digest FROM plugin_component_live_members m
+                JOIN plugin_component_scopes c
+                    ON c.scope = m.scope AND c.active_generation = m.generation
+                WHERE m.plugin_id = r.plugin_id
+                ORDER BY m.scope = r.tenant DESC, m.scope LIMIT 1))
+        LIMIT 1) AS declared
 FROM plugin_resources r
 WHERE r.tenant = $1 AND r.plugin_id = $2 AND r.kind = $3 AND r.resource_id = $4";
 
@@ -68,6 +82,7 @@ pub(crate) struct Lookup<'a> {
     pub plugin: &'a str,
     pub kind: &'a str,
     pub id: &'a str,
+    pub digest: Option<&'a str>,
 }
 
 pub(crate) async fn granted(
@@ -81,9 +96,12 @@ pub(crate) async fn granted(
         .bind(resource.kind)
         .bind(resource.id)
         .bind(user)
+        .bind(resource.digest)
         .fetch_optional(connection)
         .await
 }
+
+pub(crate) type Shows<'a> = (&'a [String], Option<&'a str>);
 
 pub(crate) struct PluginLens {
     rules: Vec<Rule>,
@@ -124,6 +142,17 @@ impl PluginLens {
 
     pub(crate) fn permits(&self, key: Key<'_>, action: &str, granted: bool) -> bool {
         self.verdict(key, action, granted).0
+    }
+
+    pub(crate) fn holds(
+        &self,
+        key: Key<'_>,
+        (actions, sees): Shows<'_>,
+        granted: &Granted,
+        action: &str,
+    ) -> bool {
+        let may = |asked: &str| self.permits(key, asked, granted.has(asked));
+        actions.iter().any(|known| known == action) && sees.is_some_and(may) && may(action)
     }
 }
 

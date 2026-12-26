@@ -1,6 +1,7 @@
 import * as Y from 'yjs'
 import { later } from '../../timers'
 import { epochIn, epochOf, startOf } from './epoch'
+import type { Words } from './keptWords'
 import { holdPlace, markUnsent, releasePlace, wordsLeftAt, type Leaver } from './leaving'
 import { Outbox, pause, RETRY_MS, sendAtOnce } from './outbox'
 import type { CollabMessage, CollabRoom } from './room'
@@ -108,6 +109,11 @@ export class CollabSession implements Leaver {
     const name = this.options.newName()
     const ops = inPieces(update, name)
     for (const after of [this.known, this.known + 1]) this.room.hurry(after, ops, name)
+  }
+
+  unsent(): Words | null {
+    const update = this.outbox.pending()
+    return update && { place: this.options.place, epoch: epochOf(this.doc), update }
   }
 
   handOver(epoch: unknown): Uint8Array | null {
@@ -228,7 +234,7 @@ export class CollabSession implements Leaver {
     else this.seed()
   }
 
-  private closed(reason: 'revoked' | 'updated' | 'reverted'): void {
+  private closed(reason: 'revoked' | 'updated' | 'reverted' | 'full'): void {
     if (reason === 'updated') this.options.outdated?.()
     this.room = null
     if (reason === 'updated') {
@@ -237,7 +243,7 @@ export class CollabSession implements Leaver {
       this.cancelTold = later(() => this.set({ closed: reason }), RENEWED_MS)
       return
     }
-    if (reason === 'revoked') return this.set({ canWrite: false, closed: reason })
+    if (reason !== 'reverted') return this.set({ canWrite: false, closed: reason })
     this.restart()
     if (!this.isLeaving) this.start()
   }

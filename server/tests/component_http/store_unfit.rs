@@ -144,8 +144,17 @@ async fn an_app_that_no_longer_fits_is_left_out_and_the_others_run_on() {
 
     let unavailable = "no diary: Failure::Unavailable".to_owned();
     assert_eq!(ask(&world).await, (200, unavailable));
-    assert_eq!(app_page(&world, "diary").await["needsUpdate"], true);
-    assert_eq!(app_page(&world, "other").await["needsUpdate"], false);
+    assert_eq!(app_page(&world, "diary").await["card"]["needsUpdate"], true);
+    let view = world.page("/store?section=installed", "store/Store", "view");
+    let view = view.await;
+    let cards = view["apps"].as_array().expect("apps");
+    for card in cards {
+        assert_eq!(card["needsUpdate"], card["id"] == "diary", "{card}");
+    }
+    assert_eq!(
+        app_page(&world, "other").await["card"]["needsUpdate"],
+        false
+    );
 
     let off = json!({ "enabled": false });
     let (status, body) = world
@@ -182,7 +191,10 @@ async fn an_app_that_no_longer_fits_is_left_out_and_the_others_run_on() {
         .await;
     assert_eq!(status, 302, "{answer}");
 
-    assert_eq!(app_page(&world, "diary").await["needsUpdate"], false);
+    assert_eq!(
+        app_page(&world, "diary").await["card"]["needsUpdate"],
+        false
+    );
     assert_eq!(ask(&world).await, (200, "diary says 5".to_owned()));
 }
 
@@ -225,7 +237,7 @@ async fn whoever_opens_an_app_that_no_longer_fits_is_told_that_it_needs_an_updat
     let world = World::new().await;
     let digest = installed_before_the_server_was_updated(&world).await;
     installed_with_a_page(&world, &digest).await;
-    assert_eq!(app_page(&world, "diary").await["needsUpdate"], true);
+    assert_eq!(app_page(&world, "diary").await["card"]["needsUpdate"], true);
 
     for person in [&world.admin, &world.member] {
         let response = world

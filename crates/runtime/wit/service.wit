@@ -1,0 +1,129 @@
+package acloud:service@1.0.0;
+
+interface connections {
+    record arrival {
+        connection: u64,
+        port: string,
+        peer: string,
+    }
+
+    record chunk {
+        connection: u64,
+        bytes: list<u8>,
+    }
+
+    record ending {
+        connection: u64,
+        reason: string,
+    }
+
+    record news {
+        connection: u64,
+        name: string,
+        text: string,
+    }
+
+    record outcome {
+        step: u64,
+        answer: result<list<u8>, string>,
+    }
+
+    record entry {
+        connection: u64,
+        person: option<string>,
+    }
+
+    enum trust {
+        any,
+        verified,
+    }
+
+    variant failure {
+        denied,
+        invalid,
+        missing,
+        limit,
+        unavailable(string),
+    }
+
+    record opening {
+        connection: u64,
+        peer: result<string, failure>,
+    }
+
+    enum lookup-kind {
+        addresses,
+        mx,
+        txt,
+        ptr,
+        tlsa,
+    }
+
+    record exchange {
+        preference: u16,
+        host: string,
+    }
+
+    record key-record {
+        usage: u8,
+        selector: u8,
+        matching: u8,
+        data: list<u8>,
+    }
+
+    variant records {
+        names(list<string>),
+        exchanges(list<exchange>),
+        no-exchange,
+        keys(list<key-record>),
+    }
+
+    record finding {
+        records: records,
+        ttl: u32,
+        is-authentic: bool,
+    }
+
+    record findings {
+        lookup: u64,
+        answer: result<option<finding>, failure>,
+    }
+
+    variant event {
+        arrived(arrival),
+        received(chunk),
+        sent(u64),
+        secured(u64),
+        closed(ending),
+        told(news),
+        missed(u64),
+        answered(outcome),
+        signed-in(entry),
+        stopping(u64),
+        opened(opening),
+        found(findings),
+    }
+
+    wait: func(milliseconds: option<u32>) -> list<event>;
+    receive: func(connection: u64);
+    send: func(connection: u64, bytes: list<u8>);
+    secure: func(connection: u64, last: list<u8>);
+    connect: func(name: string, host: string, port: u16, encrypted: option<trust>) -> u64;
+    encrypt: func(connection: u64, trust: trust);
+    look-up: func(kind: lookup-kind, name: string) -> u64;
+    close: func(connection: u64);
+    listen: func(connection: u64, name: string) -> bool;
+    identified: func(connection: u64);
+    attend: func() -> u64;
+    trouble: func(worker: string, text: option<string>);
+    sign-in: func(connection: u64, name: string, password: string);
+    step: func(name: string, input: list<u8>, by: option<u64>) -> u64;
+}
+
+interface steps {
+    run: func(name: string, input: list<u8>) -> result<list<u8>, string>;
+}
+
+interface part {
+    run: func();
+}

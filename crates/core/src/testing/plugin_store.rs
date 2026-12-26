@@ -57,6 +57,15 @@ pub async fn schema_name<'e>(db: impl PgExecutor<'e>, plugin: &str) -> Result<St
     Ok(name)
 }
 
+pub async fn rename_schema<'e>(db: impl PgExecutor<'e>, plugin: &str, name: &str) -> Result<()> {
+    sqlx::query("UPDATE plugin_sql_schemas SET schema_name = $2 WHERE plugin_id = $1")
+        .bind(plugin)
+        .bind(name)
+        .execute(db)
+        .await?;
+    Ok(())
+}
+
 pub async fn owner_role<'e>(db: impl PgExecutor<'e>, plugin: &str) -> Result<String> {
     let role = sqlx::query_scalar("SELECT owner_role FROM plugin_sql_schemas WHERE plugin_id = $1")
         .bind(plugin)
@@ -154,6 +163,30 @@ pub async fn fill_shares<'e>(
     Ok(())
 }
 
+pub async fn old_share<'e>(
+    db: impl PgExecutor<'e>,
+    plugin: &str,
+    resource: (&str, &str),
+    user: Option<i64>,
+    actions: &[&str],
+) -> Result<()> {
+    sqlx::query(
+        "INSERT INTO plugin_resource_shares
+         (tenant, plugin_id, kind, resource_id, user_id, everyone, actions, created_at)
+         VALUES ('main', $1, $2, $3, $4, $4 IS NULL, $5, 0)
+         ON CONFLICT (tenant, plugin_id, kind, resource_id, user_id, group_id)
+         DO UPDATE SET actions = excluded.actions",
+    )
+    .bind(plugin)
+    .bind(resource.0)
+    .bind(resource.1)
+    .bind(user)
+    .bind(actions)
+    .execute(db)
+    .await?;
+    Ok(())
+}
+
 pub async fn resource_number<'e>(
     db: impl PgExecutor<'e>,
     tenant: &str,
@@ -215,6 +248,41 @@ pub async fn mend_file_walks(db: &mut PgConnection) -> Result<()> {
     sqlx::query("DROP TRIGGER refuse_file_walk ON plugin_file_seen")
         .execute(db)
         .await?;
+    Ok(())
+}
+
+pub async fn kept_key<'e>(db: impl PgExecutor<'e>, plugin: &str, name: &str) -> Result<String> {
+    Ok(
+        sqlx::query_scalar("SELECT sealed FROM plugin_keys WHERE plugin_id = $1 AND name = $2")
+            .bind(plugin)
+            .bind(name)
+            .fetch_one(db)
+            .await?,
+    )
+}
+
+pub async fn copy_key<'e>(db: impl PgExecutor<'e>, from: &str, to: &str) -> Result<()> {
+    sqlx::query(
+        "INSERT INTO plugin_keys (tenant, plugin_id, name, sealed, public, created_at)
+         SELECT tenant, plugin_id, $2, sealed, public, created_at
+         FROM plugin_keys WHERE name = $1",
+    )
+    .bind(from)
+    .bind(to)
+    .execute(db)
+    .await?;
+    Ok(())
+}
+
+pub async fn put_key<'e>(db: impl PgExecutor<'e>, plugin: &str, name: &str) -> Result<()> {
+    sqlx::query(
+        "INSERT INTO plugin_keys (tenant, plugin_id, name, sealed, public, created_at)
+         VALUES ('default', $1, $2, 'sealed', 'PUBLICHALF', 1700000000000000)",
+    )
+    .bind(plugin)
+    .bind(name)
+    .execute(db)
+    .await?;
     Ok(())
 }
 

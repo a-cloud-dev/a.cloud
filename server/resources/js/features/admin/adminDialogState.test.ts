@@ -19,8 +19,9 @@ describe('quota conversion', () => {
 
 describe('reduceUserDialog', () => {
   test('opens and closes', () => {
-    expect(reduceUserDialog(noUserDialog, { type: 'open', dialog: { kind: 'create' } }).kind).toBe('create')
-    expect(reduceUserDialog({ kind: 'create' }, { type: 'close' })).toBe(noUserDialog)
-    expect(reduceUserDialog(noUserDialog, { type: 'close' })).toBe(noUserDialog)
+    const create = reduceUserDialog(noUserDialog, { type: 'open', dialog: { kind: 'create' } })
+    expect(create.kind).toBe('create')
+    expect(reduceUserDialog(create, { type: 'close', dialog: create })).toBe(noUserDialog)
+    expect(reduceUserDialog(noUserDialog, { type: 'close', dialog: create })).toBe(noUserDialog)
   })
 })

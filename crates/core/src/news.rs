@@ -3,7 +3,6 @@ use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
 use std::time::Duration;
 
 use serde::Deserialize;
-use sqlx::PgPool;
 use tokio::sync::{OnceCell, mpsc, watch};
 
 use crate::capabilities::LiveSubject;
@@ -77,15 +76,15 @@ fn signal(payload: &str) -> Signal {
 
 #[derive(Clone, Debug)]
 pub struct News {
-    db: PgPool,
+    notices: EventBus,
     listeners: Listeners,
     listening: Arc<OnceCell<()>>,
 }
 
 impl News {
-    pub(crate) fn new(db: PgPool) -> Self {
+    pub(crate) fn new(notices: EventBus) -> Self {
         Self {
-            db,
+            notices,
             listeners: Listeners::default(),
             listening: Arc::default(),
         }
@@ -102,9 +101,8 @@ impl News {
     }
 
     async fn listen(&self) -> Result<()> {
-        let events = EventBus::postgres(self.db.clone());
-        let signals = events.subscribe(CHANNEL).await?;
-        let changes = events.subscribe(LIVE).await?;
+        let signals = self.notices.subscribe(CHANNEL).await?;
+        let changes = self.notices.subscribe(LIVE).await?;
         tokio::spawn(deliver(signals, Arc::clone(&self.listeners)));
         tokio::spawn(deliver_named(changes, Arc::clone(&self.listeners)));
         Ok(())

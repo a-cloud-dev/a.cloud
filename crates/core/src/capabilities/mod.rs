@@ -1,3 +1,4 @@
+mod allowance;
 mod audit;
 mod authorization;
 mod blobs;
@@ -10,14 +11,17 @@ mod hooks;
 mod hosts;
 mod identity;
 mod indexing;
+mod key_admin;
 mod live;
 mod log;
+mod news;
 mod notices;
 mod outgoing;
+mod own_keys;
 mod peers;
 mod pending;
+mod recent;
 mod reservations;
-mod rights_changes;
 mod secret_admin;
 mod secrets;
 mod server_admin;
@@ -25,14 +29,16 @@ mod servers;
 mod settings;
 mod signing;
 pub mod sql;
+pub(crate) use sql::{APP_DATA, lock_plugin};
 mod staged;
 mod transaction;
 mod uploads;
 mod work;
 
 pub use authorization::{
-    Accessible, AccessiblePage, Grantee, MAX_PAGE, MAX_PEOPLE, Member, PeopleAsked, PeoplePage,
-    PersonActions, Resource, ResourceShare, RoomGuard, RoomRight, RoomRights, Watcher,
+    Accessible, AccessiblePage, Grantee, HeldRoom, HeldStream, MAX_PAGE, MAX_PEOPLE, Member,
+    PeopleAsked, PeoplePage, PersonActions, Resource, ResourceShare, RoomGuard, RoomRight,
+    RoomRights, RoomStanding, StreamStanding, Watcher,
 };
 pub use blobs::{CallBlobs, PluginBlob};
 pub use channel::{
@@ -51,13 +57,14 @@ pub use hooks::{Hook, HookRefusal, OpenedHook, Report};
 pub use identity::{Actor, ActorKind, Person};
 pub use indexing::SearchEntry;
 pub(crate) use indexing::{readable_entries, visible_entries};
+pub use key_admin::MadeKey;
 pub use live::{Following, LiveChange, LiveSubject, PluginChanges, now_millis};
 pub use log::{Level, LogLine};
+pub use news::{HeardNews, NewsFeed, PluginNews};
 pub use notices::Notice;
 pub use outgoing::{
     MailAddressee, MailAttachment, MailDraft, MailIdentity, SendRequest, Submitted,
 };
-pub use rights_changes::RightsChanges;
 pub use secret_admin::NewSecret;
 pub use secrets::Secret;
 pub use servers::ApprovedServer;
@@ -65,9 +72,11 @@ pub use settings::{MAX_SETTING_TEXT, SettingChange, SettingValue, declared_setti
 pub use staged::{BlobUpload, MAX_UPLOAD_BYTES};
 pub use transaction::PlatformTransaction;
 pub use uploads::{PluginFile, Uploader};
-pub use work::{Claim, Delivery, NewJob, Work};
+pub use work::{Claim, Delivery, NewJob, Work, WorkRest};
 
 use sqlx::PgPool;
+
+use crate::plugins::Proof;
 
 #[derive(Debug, Clone, PartialEq, Eq, thiserror::Error)]
 pub enum CapabilityError {
@@ -132,6 +141,7 @@ pub struct Invocation {
 
 #[derive(Clone)]
 pub struct Capabilities {
+    allowance: allowance::Allowance,
     db: PgPool,
     reservations: reservations::Reservations,
     declarations: settings::Declarations,
@@ -140,12 +150,14 @@ pub struct Capabilities {
     files: Option<crate::files::Files>,
     painter: Option<std::sync::Arc<dyn PreviewPainter>>,
     public_url: std::sync::Arc<str>,
+    proof: Proof,
 }
 
 impl Capabilities {
     pub fn new(db: PgPool) -> Self {
         Self {
             db,
+            allowance: allowance::Allowance::default(),
             reservations: reservations::Reservations::default(),
             declarations: settings::Declarations::default(),
             blobs: None,
@@ -153,7 +165,16 @@ impl Capabilities {
             files: None,
             painter: None,
             public_url: "".into(),
+            proof: Proof::default(),
         }
+    }
+
+    pub fn with_proof(self, proof: Proof) -> Self {
+        Self { proof, ..self }
+    }
+
+    pub const fn proof(&self) -> &Proof {
+        &self.proof
     }
 
     pub fn with_public_url(self, url: &str) -> Self {

@@ -14,8 +14,8 @@ use crate::{
 
 pub(crate) use dispatch::dispatch;
 pub(crate) use handles::resource_type;
-pub(crate) use spec::check_imports;
 pub use spec::{PlatformInterface, WitError};
+pub(crate) use spec::{answers_fault, check_imports};
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum FaultKind {

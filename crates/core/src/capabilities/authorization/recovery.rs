@@ -1,23 +1,15 @@
 use serde_json::json;
 use sqlx::{PgConnection, Postgres, Transaction};
 
-use super::delegation::has_manager;
+use super::managed::Managed;
 use super::members::NewShare;
-use super::{Grantee, Resource, SHARE_ACTION};
+use super::{Grantee, Resource};
 use crate::capabilities::audit::record;
 use crate::iam::{Iam, Principal, Resource as IamResource, catalogue};
 use crate::{Error, Result};
 
 const LOCK: &str = "SELECT tenant, plugin_id, kind, resource_id, shared
     FROM plugin_resources WHERE number = $1 FOR UPDATE";
-
-const IS_HELD: &str = "SELECT EXISTS (
-    SELECT 1 FROM plugin_resource_shares s
-    WHERE s.tenant = $1 AND s.plugin_id = $2 AND s.kind = $3 AND s.resource_id = $4
-      AND $5 = ANY(s.actions)
-      AND (s.everyone OR EXISTS (SELECT 1 FROM users u WHERE u.id = s.user_id AND u.deleted_at IS NULL)
-           OR EXISTS (SELECT 1 FROM group_members m JOIN users u ON u.id = m.user_id
-                      WHERE m.group_id = s.group_id AND u.deleted_at IS NULL)))";
 
 const IS_SELF: &str = "SELECT coalesce($2 = $1, false)
     OR EXISTS (SELECT 1 FROM group_members WHERE group_id = $3 AND user_id = $1)";
@@ -37,20 +29,19 @@ async fn lock_unmanaged(connection: &mut PgConnection, number: i64) -> Result<Un
         .fetch_optional(&mut *connection)
         .await?;
     let (tenant, owner, kind, id, is_shared) = found.ok_or(Error::NotFound)?;
-    let is_held: bool = sqlx::query_scalar(IS_HELD)
-        .bind(&tenant)
-        .bind(&owner)
-        .bind(&kind)
-        .bind(&id)
-        .bind(SHARE_ACTION)
-        .fetch_one(connection)
-        .await?;
+    let resource = Resource { owner, kind, id };
+    let held = Managed {
+        tenant: &tenant,
+        resource: &resource,
+        digest: None,
+        counts_disabled: true,
+    };
+    let is_held = held.has_manager(connection).await?;
     if !is_shared || is_held {
         return Err(refused(
             "only a shared resource that nobody can manage gets a new manager",
         ));
     }
-    let resource = Resource { owner, kind, id };
     Ok(Unmanaged { tenant, resource })
 }
 
@@ -87,7 +78,13 @@ async fn appoint(
             }
             _ => Error::from(error),
         })?;
-    if !has_manager(&mut tx, &found.tenant, &found.resource).await? {
+    let managed = Managed {
+        tenant: &found.tenant,
+        resource: &found.resource,
+        digest: None,
+        counts_disabled: false,
+    };
+    if !managed.has_manager(&mut tx).await? {
         return Err(refused("name an active account or a group with one"));
     }
     let (user, group, _) = share.grantee.columns();

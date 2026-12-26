@@ -230,6 +230,12 @@ test = "crates/dav/tests/dav :: chunking::resume_lists_the_chunks_already_stored
 differs = "Chunk rows carry only name and size"
 
 [[dav]]
+behaviour = "A chunk that would pass the quota together with the chunks stored and on their way is 507"
+upstream = "apps/dav/lib/Connector/Sabre/QuotaPlugin.php (beforeCreateFile of an upload)"
+test = "crates/dav/tests/dav :: chunking::a_chunk_beyond_the_quota_gets_507_and_leaves_the_others; chunking::a_chunk_counts_as_a_transfer_of_its_person"
+differs = "Upstream checks each chunk alone; a.cloud reserves the bytes on their way per person over all servers. More than 32 transfers of a person at once are 429"
+
+[[dav]]
 behaviour = "A wrong OC-Total-Length on the final MOVE is 400 and the chunks are kept"
 upstream = "build/integration/dav_features/webdav-related.feature (Upload file via new chunking endpoint with wrong size header)"
 test = "crates/dav/tests/dav :: chunking::a_wrong_total_length_is_a_bad_request_and_keeps_the_chunks"
@@ -433,9 +439,9 @@ upstream = "litmus props suite (propnullns, prophighunicode, propvalnspace, prop
 test = "crates/dav/tests/dav :: dead_props::unusual_names_namespaces_and_values_round_trip"
 
 [[dav]]
-behaviour = "Stored properties follow the node on MOVE, are copied by COPY (also inside a folder) and are removed with the node"
+behaviour = "Stored properties follow the node on MOVE, are copied by COPY (also inside a folder, only those of the user who copies) and are removed with the node"
 upstream = "apps/dav/lib/DAV/CustomPropertiesBackend.php (move, delete)"
-test = "crates/dav/tests/dav :: dead_props::properties_follow_moves_copies_and_die_with_the_node"
+test = "crates/dav/tests/dav :: dead_props::properties_follow_moves_copies_and_die_with_the_node; crates/core/tests/it :: copied_properties::a_copy_carries_only_the_properties_of_who_copies"
 
 [[dav]]
 behaviour = "Stored properties are private to the user who set them"
@@ -447,6 +453,18 @@ behaviour = "At most 100 stored properties per user and node and 64 KiB per valu
 upstream = "none (a.cloud limit, upstream has none)"
 test = "crates/dav/tests/dav :: dead_props::limits_on_count_and_size_answer_507"
 differs = "a.cloud limit"
+
+[[dav]]
+behaviour = "At most 32 MiB of stored properties per user and 16 MiB in one answer, both 507; a COPY that would pass the bound leaves the properties out"
+upstream = "none (a.cloud limit, upstream has none)"
+test = "crates/dav/tests/dav :: property_limits::the_properties_of_a_person_and_of_an_answer_are_bounded_in_bytes"
+differs = "a.cloud limit; 32 MiB hold the four properties Windows sets for about 75,000 files"
+
+[[dav]]
+behaviour = "XML bodies with a namespace above 1,024 bytes, a name above 255 bytes, more than 10,000 elements or more than 200 different properties are 400; an answer above 128 MiB is 507"
+upstream = "none (a.cloud limit, upstream has none)"
+test = "crates/dav/tests/dav :: property_limits::long_namespaces_and_a_thousand_properties_are_refused"
+differs = "a.cloud limit; a.cloud itself knows fewer than 200 properties, the desktop client asks for about 20"
 
 [[dav]]
 behaviour = "Properties in the reserved DAV:, oc, nc and ocs namespaces are refused with 403 and void the whole PROPPATCH with 424"

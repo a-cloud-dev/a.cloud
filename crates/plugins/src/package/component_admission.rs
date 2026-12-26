@@ -8,11 +8,14 @@ mod assets;
 mod component_sections;
 mod openers;
 mod page;
+mod provided_sections;
 mod serves;
 mod tools;
 
 pub use assets::asset_media_type;
+pub use component_sections::KEPT_PORTS;
 pub use page::{NavEntry, PackagePage, PageManifest, Side, SurfaceSpec};
+pub use provided_sections::is_field_interface;
 pub use tools::{TOOLS_SCOPE, check_tool_input};
 
 use super::{checked_sha256, extract_files, manifest_text, sanitize_entry_path, verify_signature};
@@ -188,6 +191,7 @@ fn is_sound(resource: &ResourceSection) -> bool {
     is_name(&resource.kind)
         && (1..=MAX_ACTIONS).contains(&resource.actions.len())
         && resource.actions.iter().all(|action| is_name(action))
+        && resource.to_see.iter().all(declares)
         && resource.roles.len() <= MAX_ACTIONS
         && resource
             .roles
@@ -199,16 +203,29 @@ fn is_sound(resource: &ResourceSection) -> bool {
         })
 }
 
+fn require_seeing(resources: &[ResourceSection]) -> Result<()> {
+    let blind = resources.iter().find(|resource| {
+        resource.to_see.is_none() && !resource.actions.iter().any(|action| action == "view")
+    });
+    match blind {
+        None => Ok(()),
+        Some(resource) => Err(PluginError::InvalidManifest(format!(
+            "resource `{}` has no action \"view\": write to_see = \"<action>\" with the action a person needs to see it",
+            resource.kind
+        ))),
+    }
+}
+
 fn require_sound_resources(resources: &[ResourceSection]) -> Result<()> {
     let kinds: BTreeSet<&str> = resources.iter().map(|r| r.kind.as_str()).collect();
     if resources.len() <= MAX_KINDS
         && kinds.len() == resources.len()
         && resources.iter().all(is_sound)
     {
-        return Ok(());
+        return require_seeing(resources);
     }
     Err(PluginError::InvalidManifest(
-        "resources need unique kinds, 1 to 16 actions of a-z 0-9 . _ -, roles and live access of declared actions or \"guarded\" beside \"share\""
+        "resources need unique kinds, 1 to 16 actions of a-z 0-9 . _ -, to_see, roles and live access of declared actions or \"guarded\" beside \"share\""
             .to_owned(),
     ))
 }

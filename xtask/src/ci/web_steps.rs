@@ -91,6 +91,8 @@ pub const STEPS: &[Step] = &[
             "acloud-render",
             "-p",
             "acloud-extract",
+            "-p",
+            "acloud-runtime",
         ],
         lane: Some(Lane::Root),
         after: &["test"],

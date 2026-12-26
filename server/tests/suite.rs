@@ -10,6 +10,7 @@ mod assistant;
 #[path = "audit/main.rs"]
 mod audit;
 mod backup_cli;
+mod backup_of_older;
 mod binary;
 #[path = "binary_http/client.rs"]
 mod client;
@@ -22,6 +23,7 @@ mod file_actions;
 mod file_activity;
 mod file_comments;
 mod file_previews;
+mod file_zone;
 mod files;
 mod flow;
 #[path = "hardening/main.rs"]
@@ -53,6 +55,7 @@ mod search;
 #[path = "second_factor/main.rs"]
 mod second_factor;
 mod sending;
+mod settling;
 mod sharing;
 mod shell;
 mod sign_in_return;

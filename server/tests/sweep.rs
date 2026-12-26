@@ -196,7 +196,7 @@ async fn locked_folder_with_an_expired_share(cloud: &Cloud, owner: i64, other: i
 }
 
 async fn refuse(cloud: &Cloud, table: &str, id: i64) {
-    aging::refuse_deleting(&cloud.db, table, id)
+    aging::refuse_deleting(&cloud.owner, table, id)
         .await
         .expect("refuse deleting");
 }

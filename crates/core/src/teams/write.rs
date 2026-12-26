@@ -1,6 +1,7 @@
 use sqlx::PgConnection;
 
 use super::{TeamFolder, Teams};
+use crate::plugins::commit_rights;
 use crate::secret::{random_token, unix_now};
 use crate::{Error, Result};
 use acloud_files::names::validate_name;
@@ -253,7 +254,7 @@ impl Teams {
             .bind(account)
             .execute(&mut *locked.tx)
             .await?;
-        locked.tx.commit().await?;
+        commit_rights(locked.tx).await?;
         Ok(())
     }
 

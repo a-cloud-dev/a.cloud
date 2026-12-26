@@ -2,6 +2,37 @@ use std::{path::Path, process::Command};
 
 use anyhow::{Context, Result, ensure};
 
+const PROVIDES_MIDDLE: &str = r#"
+[[provides]]
+interface = "vendor:chain/middle"
+reads = ["label"]
+title = { en = "Read labels", de = "Beschriftungen lesen" }
+text = { en = "Sees how things are labelled", de = "Sieht, wie Dinge beschriftet sind" }
+"#;
+const PROVIDES_TAIL: &str = r#"
+[[provides]]
+interface = "vendor:chain/tail"
+reads = ["note"]
+title = { en = "Read notes", de = "Notizen lesen" }
+text = { en = "Sees the notes of the tail", de = "Sieht die Notizen am Ende" }
+"#;
+const PROVIDES_VAULT: &str = r#"
+[[provides]]
+interface = "vendor:worker/vault"
+reads = ["look"]
+personal = true
+title = { en = "Look into the vault", de = "In den Tresor schauen" }
+text = { en = "Sees the pages people keep there", de = "Sieht die Seiten, die Personen dort ablegen" }
+"#;
+const PROVIDES_KEEPER: &str = r#"
+[[provides]]
+interface = "vendor:jot/keeper"
+reads = ["titles"]
+changes = ["jot"]
+title = { en = "Read and write jottings", de = "Einträge lesen und schreiben" }
+text = { en = "Sees the titles kept there and adds new ones", de = "Sieht die Titel dort und fügt neue hinzu" }
+"#;
+
 #[derive(Clone, Copy, Debug)]
 pub(crate) enum Fixture {
     Front,
@@ -18,6 +49,9 @@ pub(crate) enum Fixture {
     Tools,
     Keeper,
     Relay,
+    Scanner,
+    BrokenScanner,
+    DatedPart,
     Asker,
     Diary,
     ReshapedDiary,
@@ -26,6 +60,7 @@ pub(crate) enum Fixture {
     CountedGallery,
     Served,
     Hooked,
+    Badge,
     Today,
     StuckToday,
     RefusingToday,
@@ -50,6 +85,9 @@ impl Fixture {
             Self::Tools => ("tools", "tools"),
             Self::Keeper => ("keeper", "keeper"),
             Self::Relay => ("relay", "relay"),
+            Self::Scanner => ("scanner", "scanner"),
+            Self::BrokenScanner => ("broken-scanner", "scanner,broken"),
+            Self::DatedPart => ("dated-part", "service,dated"),
             Self::Asker => ("asker", "asker"),
             Self::Diary => ("diary", "diary"),
             Self::ReshapedDiary => ("reshaped-diary", "diary,reshaped"),
@@ -58,11 +96,22 @@ impl Fixture {
             Self::CountedGallery => ("counted-gallery", "gallery,counted"),
             Self::Served => ("served", "served"),
             Self::Hooked => ("hooked", "hooked"),
+            Self::Badge => ("badge", "badge"),
             Self::Today => ("today", "today"),
             Self::StuckToday => ("stuck-today", "today,stuck"),
             Self::RefusingToday => ("refusing-today", "today,refusing"),
             Self::CrashingToday => ("crashing-today", "today,crashing"),
             Self::Measured => ("measured", "measured"),
+        }
+    }
+
+    pub(crate) fn provides(self) -> &'static str {
+        match self {
+            Self::Middle => PROVIDES_MIDDLE,
+            Self::Tail | Self::UpgradedTail | Self::WrongShapeTail => PROVIDES_TAIL,
+            Self::Vault => PROVIDES_VAULT,
+            Self::Keeper => PROVIDES_KEEPER,
+            _ => "",
         }
     }
 }

@@ -4,7 +4,19 @@ use sqlx::PgPool;
 
 use crate::common::{World, user, world};
 
+async fn install(w: &World, app: &str) {
+    sqlx::query(
+        "INSERT INTO plugins (id, version, runtime, manifest_json, installed_at, updated_at)
+         VALUES ($1, '1.0.0', 'component', '{}', 0, 0) ON CONFLICT (id) DO NOTHING",
+    )
+    .bind(app)
+    .execute(&w.db)
+    .await
+    .unwrap();
+}
+
 async fn queued(w: &World, person: i64, recipients: &[&str], send_at: i64) -> i64 {
+    install(w, "calendar").await;
     sqlx::query_scalar(
         "INSERT INTO outgoing_messages (user_id, plugin_id, key, subject, recipients, statuses,
             details, content, send_at, created_at)

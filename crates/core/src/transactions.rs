@@ -10,6 +10,24 @@ pub(crate) async fn begin_snapshot(db: &PgPool) -> Result<PgTransaction<'static>
     open(db, "BEGIN ISOLATION LEVEL REPEATABLE READ READ ONLY").await
 }
 
+pub(crate) async fn begin_brief(db: &PgPool) -> Result<PgTransaction<'static>> {
+    open(
+        db,
+        "BEGIN; SET LOCAL statement_timeout = '3s';
+         SET LOCAL idle_in_transaction_session_timeout = '3s'",
+    )
+    .await
+}
+
+pub(crate) async fn begin_brief_snapshot(db: &PgPool) -> Result<PgTransaction<'static>> {
+    open(
+        db,
+        "BEGIN ISOLATION LEVEL REPEATABLE READ READ ONLY; SET LOCAL statement_timeout = '3s';
+         SET LOCAL idle_in_transaction_session_timeout = '3s'",
+    )
+    .await
+}
+
 async fn open(db: &PgPool, statement: &'static str) -> Result<PgTransaction<'static>> {
     let db = db.clone();
     tokio::spawn(async move { db.begin_with(statement).await })

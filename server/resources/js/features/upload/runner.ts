@@ -1,4 +1,5 @@
 import type { FileEntry } from '@/types/api'
+import { createStore } from '@/ui/store'
 import { emptyQueue, nextQueued, reduce, uploadingCount, type ConflictChoice, type QueueEvent, type QueueState, type UploadError, type UploadItem } from './queueState'
 
 export type PendingFile = { file: File; dirs: readonly string[] }

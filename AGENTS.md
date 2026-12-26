@@ -10,7 +10,7 @@ A fast, self-hosted cloud that Nextcloud clients can sync with.
 | `crates/api` | JSON types and `routes.toml`, the contract between server and web | nothing of ours |
 | `crates/dav` | WebDAV under `/remote.php` | `base`, `core`, `files` |
 | `crates/render` | Thumbnails of PDF and text in a sandboxed child process: the renderer binary and the code that runs it | `sandbox` |
-| `crates/runtime` | Plugin engine on embedded wasmCloud: one workload per component digest, the broker that binds business imports, limits and leases. No HTTP ingress, no database | nothing of ours |
+| `crates/runtime` | Plugin engine on embedded wasmCloud: one workload per component digest, the broker that binds business imports, limits and leases. No HTTP ingress, no database | `sandbox` |
 | `crates/platform` | The host capabilities plugins may import | `base`, `core`, `files`, `runtime` |
 | `crates/platform/tests/guest` | Test guest of the platform tests | nothing of ours |
 | `crates/sandbox` | Landlock confinement, resource limits and running a child process with a timeout and an output cap, shared by `render` and `extract`. No HTTP, no database. | nothing of ours |

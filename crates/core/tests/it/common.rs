@@ -8,7 +8,6 @@ use acloud_core::shares::{NewGrantee, PasswordChange, Share, ShareTerms};
 use acloud_core::testing::gate_over;
 use bytes::Bytes;
 use sqlx::PgPool;
-use sqlx::postgres::PgPoolOptions;
 use tempfile::TempDir;
 
 pub struct World {
@@ -26,6 +25,15 @@ pub fn world(db: PgPool) -> World {
         db,
         _dir: dir,
     }
+}
+
+pub async fn one_connection(db: &PgPool) -> PgPool {
+    sqlx::postgres::PgPoolOptions::new()
+        .max_connections(1)
+        .acquire_timeout(std::time::Duration::from_secs(3))
+        .connect_with((*db.connect_options()).clone())
+        .await
+        .expect("one connection")
 }
 
 pub async fn user(world: &World, username: &str) -> i64 {
@@ -145,14 +153,8 @@ pub fn path(parts: &[&str]) -> Vec<String> {
     parts.iter().map(|part| (*part).to_owned()).collect()
 }
 
-pub async fn one_connection(pool: &PgPool) -> (Db, Iam) {
-    let options = pool.connect_options().as_ref().clone();
-    let single = PgPoolOptions::new()
-        .max_connections(1)
-        .acquire_timeout(Duration::from_secs(2))
-        .connect_with(options)
-        .await
-        .expect("one connection");
+pub async fn one_connection_and_gate(pool: &PgPool) -> (Db, Iam) {
+    let single = one_connection(pool).await;
     let gate = gate_over(&single);
     (Db::new(single), gate)
 }

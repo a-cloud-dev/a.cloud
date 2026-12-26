@@ -1,14 +1,22 @@
-use acloud_core::capabilities::{LiveSubject, RoomRights, Watcher};
+use acloud_core::access::Origin;
+use acloud_core::capabilities::{
+    HeldRoom, HeldStream, LiveSubject, Room, RoomRights, RoomStanding, Watcher,
+};
+use acloud_core::identity::SessionKey;
 use acloud_core::plugins::{ComponentPageRef, LivePage};
 use acloud_runtime::{
     Authorizer, Caller, Denial, Digest, EntryRequest, GenerationId, Identity, PluginId,
 };
+use tokio::sync::OwnedSemaphorePermit;
+use tokio::sync::mpsc::UnboundedSender;
 use tokio_util::sync::CancellationToken;
 
+use super::ComponentRuntime;
 use super::engine::{Engine, HANDLER_FUNCTION, PAGE_INTERFACE};
 use super::failure::RuntimeFailure;
 use super::flight::Flight;
 use super::generations::Lease;
+use super::held_rooms::{Decided, Place, StreamPlace};
 use super::page_wire::PageVisit;
 use crate::support::plugin_page::{PageAnswer, logo_address};
 
@@ -56,7 +64,33 @@ fn entry(caller: &Caller, page: &LivePage) -> EntryRequest {
 }
 
 fn denied(denial: Denial) -> RuntimeFailure {
+    if denial.is_unavailable && !denial.is_provider_gone {
+        return RuntimeFailure::Stopped;
+    }
     RuntimeFailure::Call(acloud_runtime::Error::Denied(denial.to_string()))
+}
+
+pub(crate) enum Unheld {
+    NoPerson,
+    TooMany,
+}
+
+pub(crate) struct Visitor<'a> {
+    pub(crate) caller: &'a Caller,
+    pub(crate) session: SessionKey,
+    pub(crate) origin: &'a Origin,
+}
+
+impl ComponentRuntime {
+    pub(crate) async fn seats_in_use(&self) -> usize {
+        let flight = self.flight().await;
+        flight.map_or(0, |flight| flight.engine().held_rooms.taken())
+    }
+
+    pub(crate) async fn every_free_seat(&self) -> Option<OwnedSemaphorePermit> {
+        let flight = self.flight().await.ok()?;
+        flight.engine().held_rooms.every_free_seat()
+    }
 }
 
 impl Flight {
@@ -135,6 +169,41 @@ impl Flight {
         Ok(allowed)
     }
 
+    pub(crate) fn hold_stream(
+        &self,
+        plugin: &str,
+        visitor: Visitor<'_>,
+        verdicts: UnboundedSender<Decided>,
+    ) -> Result<StreamPlace, Unheld> {
+        let Identity::User(user) = &visitor.caller.identity else {
+            return Err(Unheld::NoPerson);
+        };
+        let stream = HeldStream {
+            scope: visitor.caller.scope.as_str().to_owned(),
+            tenant: visitor.caller.tenant.as_str().to_owned(),
+            plugin: plugin.to_owned(),
+            user: user.parse().map_err(|_| Unheld::NoPerson)?,
+            session: visitor.session,
+            origin: visitor.origin.clone(),
+            rooms: Vec::new(),
+        };
+        let held = self.engine().held_rooms.open(stream, verdicts);
+        held.ok_or(Unheld::TooMany)
+    }
+
+    pub(crate) fn hold_room(
+        &self,
+        stream: &StreamPlace,
+        (member, room): (&str, &Room),
+        told: RoomStanding,
+    ) -> Option<Place> {
+        let held = HeldRoom {
+            kind: room.kind.clone(),
+            id: room.id.clone(),
+        };
+        self.engine().held_rooms.seat(stream, (member, held), told)
+    }
+
     pub(crate) async fn room_access(
         &self,
         plugin: &str,
@@ -144,8 +213,7 @@ impl Flight {
         let lease = self.lease().await?;
         let engine = self.engine();
         let (digest, page) = engine.open_page(&lease, plugin, caller).await?;
-        let assets = page.assets_digest.unwrap_or_default();
-        let version = format!("{}.{assets}", page.bundle_digest);
+        let version = page.version();
         let Identity::User(user) = &caller.identity else {
             return Ok((version, RoomRights::default()));
         };
@@ -157,7 +225,7 @@ impl Flight {
         let rights = engine
             .services
             .capabilities
-            .room_rights(watcher, &digest, (kind, id))
+            .room_rights_from(caller.zone.as_str(), watcher, &digest, (kind, id))
             .await
             .map_err(|_| RuntimeFailure::Stopped)?;
         Ok((version, rights))
@@ -174,5 +242,21 @@ impl Flight {
         self.engine()
             .handle_page(&lease, plugin, caller, visit, cancel)
             .await
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn a_right_that_could_not_be_looked_up_is_not_refused() {
+        let unknown = denied(Denial::unavailable("no database"));
+        assert!(matches!(unknown, RuntimeFailure::Stopped), "{unknown}");
+
+        for refused in [Denial::new("no right"), Denial::provider_gone("off")] {
+            let failure = denied(refused);
+            assert!(matches!(failure, RuntimeFailure::Call(_)), "{failure}");
+        }
     }
 }

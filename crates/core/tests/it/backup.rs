@@ -1,5 +1,5 @@
 use acloud_base::Error;
-use acloud_core::backup::AppKey;
+use acloud_core::backup::{AppKey, Manifest, TableEntry};
 use acloud_core::files::Permissions;
 use acloud_core::shares::NewGrantee;
 use acloud_core::teams::EDITOR;
@@ -21,6 +21,7 @@ async fn empty_instance() -> (Cloud, tempfile::TempDir) {
         database_url,
         data: dir.path().to_path_buf(),
         max_connections: 4,
+        app_key: "a key only of the tests".to_owned(),
     })
     .await
     .unwrap();
@@ -83,6 +84,13 @@ async fn same_bytes(left: &Cloud, right: &Cloud, hash: &str) {
 async fn a_restore_into_an_empty_instance_gives_back_every_row_and_every_file(db: PgPool) {
     let w = world(db);
     let ann = populate(&w).await;
+    sqlx::query(
+        "INSERT INTO upload_reservations (user_id, upload, bytes, renewed_at) VALUES ($1, 'u', 9, 0)",
+    )
+    .bind(ann)
+    .execute(&w.db)
+    .await
+    .unwrap();
     let backup = tempfile::tempdir().unwrap();
 
     let manifest = w.cloud.backups.create(backup.path(), KEY).await.unwrap();
@@ -99,6 +107,7 @@ async fn a_restore_into_an_empty_instance_gives_back_every_row_and_every_file(db
             table.name
         );
     }
+    assert_eq!(rows_of(&other.db, "upload_reservations").await, "");
     let hashes: Vec<String> = sqlx::query_scalar(
         "SELECT blob FROM nodes WHERE blob IS NOT NULL UNION SELECT blob FROM versions",
     )
@@ -163,6 +172,56 @@ async fn a_damaged_backup_is_refused_before_anything_is_kept(db: PgPool) {
         .await
         .unwrap();
     assert_eq!(users, 0);
+}
+
+fn add_table(backup: &std::path::Path, name: &str, is_of_an_app: bool) {
+    let file = backup.join("manifest.json");
+    let mut manifest: Manifest = serde_json::from_slice(&std::fs::read(&file).unwrap()).unwrap();
+    let empty = manifest
+        .tables
+        .iter()
+        .find(|table| table.rows == 0)
+        .unwrap();
+    let tables = backup.join("tables");
+    let copy = tables.join(format!("{name}.copy"));
+    std::fs::copy(tables.join(format!("{}.copy", empty.name)), copy).unwrap();
+    let added = TableEntry {
+        name: name.to_owned(),
+        ..empty.clone()
+    };
+    if is_of_an_app {
+        manifest.plugin_tables.push(added);
+    } else {
+        manifest.tables.push(added);
+    }
+    std::fs::write(&file, serde_json::to_vec(&manifest).unwrap()).unwrap();
+}
+
+#[sqlx::test]
+async fn a_backup_that_names_a_table_it_may_not_write_is_refused_before_anything_is_kept(
+    db: PgPool,
+) {
+    let w = world(db);
+    populate(&w).await;
+    for (name, is_of_an_app) in [
+        ("plugin_rights_nodes", false),
+        ("users\" (id) FROM STDIN; --", false),
+        ("public.plugin_rights_nodes", true),
+        ("pg_catalog.pg_authid", true),
+    ] {
+        let backup = tempfile::tempdir().unwrap();
+        w.cloud.backups.create(backup.path(), KEY).await.unwrap();
+        add_table(backup.path(), name, is_of_an_app);
+        let (other, _data) = empty_instance().await;
+
+        let refused = other.backups.restore(backup.path(), KEY).await;
+
+        assert!(
+            matches!(refused, Err(Error::Invalid { .. })),
+            "{name}: {refused:?}"
+        );
+        assert_eq!(other.users.count().await.unwrap(), 0, "{name}");
+    }
 }
 
 #[sqlx::test]

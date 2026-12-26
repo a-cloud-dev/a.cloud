@@ -85,6 +85,7 @@ fn public_v4(ip: Ipv4Addr) -> bool {
         || (a == 100 && (64..128).contains(&b))
         || (a == 192 && b == 0 && c == 0)
         || (a == 192 && b == 0 && c == 2)
+        || (a == 192 && b == 88 && c == 99)
         || (a == 198 && (b == 18 || b == 19))
         || (a == 198 && b == 51 && c == 100)
         || (a == 203 && b == 0 && c == 113)
@@ -92,28 +93,45 @@ fn public_v4(ip: Ipv4Addr) -> bool {
     !blocked
 }
 
-fn public_v6(ip: Ipv6Addr) -> bool {
-    if let Some(mapped) = ip.to_ipv4_mapped() {
-        return public_v4(mapped);
-    }
-    let segments = ip.segments();
-    let embedded = |high: u16, low: u16| {
-        let [a, b] = high.to_be_bytes();
-        let [c, d] = low.to_be_bytes();
-        Ipv4Addr::new(a, b, c, d)
+const NOT_PUBLIC_V6: [(Ipv6Addr, u32); 11] = [
+    (Ipv6Addr::UNSPECIFIED, 96),
+    (Ipv6Addr::new(0, 0, 0, 0, 0xffff, 0, 0, 0), 96),
+    (Ipv6Addr::new(0x64, 0xff9b, 0, 0, 0, 0, 0, 0), 32),
+    (Ipv6Addr::new(0x100, 0, 0, 0, 0, 0, 0, 0), 64),
+    (Ipv6Addr::new(0x2001, 0, 0, 0, 0, 0, 0, 0), 32),
+    (Ipv6Addr::new(0x2001, 0xdb8, 0, 0, 0, 0, 0, 0), 32),
+    (Ipv6Addr::new(0x3fff, 0, 0, 0, 0, 0, 0, 0), 20),
+    (Ipv6Addr::new(0x5f00, 0, 0, 0, 0, 0, 0, 0), 16),
+    (Ipv6Addr::new(0xfc00, 0, 0, 0, 0, 0, 0, 0), 7),
+    (Ipv6Addr::new(0xfe80, 0, 0, 0, 0, 0, 0, 0), 9),
+    (Ipv6Addr::new(0xff00, 0, 0, 0, 0, 0, 0, 0), 8),
+];
+
+pub fn innermost(ip: IpAddr) -> IpAddr {
+    let IpAddr::V6(outer) = ip else {
+        return ip;
     };
-    let blocked = ip.is_unspecified()
-        || ip.is_loopback()
-        || ip.is_multicast()
-        || (segments[0] & 0xfe00) == 0xfc00
-        || (segments[0] & 0xffc0) == 0xfe80
-        || (segments[0] == 0x2001 && segments[1] == 0x0db8)
-        || (segments[0] == 0x0064
-            && segments[1] == 0xff9b
-            && !public_v4(embedded(segments[6], segments[7])))
-        || (segments[0] == 0x2002 && !public_v4(embedded(segments[1], segments[2])))
-        || segments[..6] == [0; 6];
-    !blocked
+    if let Some(mapped) = outer.to_ipv4_mapped() {
+        return IpAddr::V4(mapped);
+    }
+    let segments = outer.segments();
+    let embedded = |high: u16, low: u16| {
+        let bits = (u32::from(high) << 16) | u32::from(low);
+        IpAddr::V4(Ipv4Addr::from_bits(bits))
+    };
+    match segments {
+        [0x64, 0xff9b, 0, 0, 0, 0, high, low] | [0x2002, high, low, ..] => embedded(high, low),
+        _ => ip,
+    }
+}
+
+fn public_v6(ip: Ipv6Addr) -> bool {
+    match innermost(IpAddr::V6(ip)) {
+        IpAddr::V4(inner) => public_v4(inner),
+        IpAddr::V6(ip) => !NOT_PUBLIC_V6
+            .iter()
+            .any(|(start, bits)| ip.to_bits() >> (128 - bits) == start.to_bits() >> (128 - bits)),
+    }
 }
 
 #[cfg(test)]
@@ -153,10 +171,25 @@ mod tests {
             "::ffff:169.254.169.254",
             "64:ff9b::a9fe:a9fe",
             "2002:7f00:1::",
+            "::ffff:0:10.0.0.5",
+            "64:ff9b::10.0.0.5",
+            "64:ff9b:1::1.1.1.1",
+            "2001::1",
+            "100::1",
+            "fec0::1",
+            "3fff::1",
+            "5f00::1",
+            "192.88.99.1",
         ] {
             assert!(!is_public(address.parse().unwrap()), "{address}");
         }
-        for address in ["1.1.1.1", "8.8.8.8", "2606:4700:4700::1111"] {
+        for address in [
+            "1.1.1.1",
+            "8.8.8.8",
+            "2606:4700:4700::1111",
+            "2001:4860:4860::8888",
+            "64:ff9b::1.1.1.1",
+        ] {
             assert!(is_public(address.parse().unwrap()), "{address}");
         }
     }

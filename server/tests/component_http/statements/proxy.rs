@@ -2,7 +2,9 @@ use std::collections::HashMap;
 use std::sync::{Arc, Mutex, PoisonError};
 use std::time::{Duration, Instant};
 
-use acloud_core::testing::statements::{CHECK_AFTER_A_RELEASE, RENEWAL_OF_A_LEASE};
+use acloud_core::testing::statements::{
+    CHECK_AFTER_A_RELEASE, OPENING_OF_A_BRIEF_TRANSACTION, RENEWAL_OF_A_LEASE,
+};
 use tokio::io::{AsyncReadExt, AsyncWriteExt};
 use tokio::net::tcp::{OwnedReadHalf, OwnedWriteHalf};
 use tokio::net::{TcpListener, TcpStream};
@@ -126,6 +128,8 @@ struct Session {
     prepared: HashMap<String, String>,
     portals: HashMap<String, Portal>,
     is_after_the_clock: bool,
+    opened: Option<String>,
+    is_renewing: bool,
 }
 
 async fn relay(mut from: OwnedReadHalf, mut to: OwnedWriteHalf, log: Log) -> std::io::Result<()> {
@@ -212,6 +216,22 @@ impl Session {
     }
 
     fn ran(&mut self, text: &str, is_by_the_clock: bool, log: &Log) {
+        if text.starts_with(OPENING_OF_A_BRIEF_TRANSACTION) {
+            self.opened = Some(text.to_owned());
+            return;
+        }
+        if let Some(opened) = self.opened.take() {
+            self.is_renewing = text.contains(RENEWAL_OF_A_LEASE);
+            if !self.is_renewing {
+                log.add(&self.role, &opened);
+            }
+        }
+        if self.is_renewing {
+            let is_over = text == "COMMIT" || text == "ROLLBACK";
+            self.is_renewing = !is_over;
+            self.is_after_the_clock = is_over;
+            return;
+        }
         let is_its_check = self.is_after_the_clock && text == CHECK_AFTER_A_RELEASE;
         self.is_after_the_clock = is_by_the_clock || text.contains(RENEWAL_OF_A_LEASE);
         if !self.is_after_the_clock && !is_its_check {

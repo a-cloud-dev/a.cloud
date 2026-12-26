@@ -20,6 +20,8 @@ pub enum Error {
     TeamFolderFull(String),
     #[error("too many attempts, retry later")]
     Throttled,
+    #[error("too many open rooms")]
+    RoomsFull,
     #[error("the server is busy, retry shortly")]
     Busy,
     #[error("the resource is locked")]

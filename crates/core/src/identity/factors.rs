@@ -3,6 +3,7 @@ use sqlx::PgPool;
 
 use super::recovery;
 use super::sessions::end_what_remembers;
+use crate::plugins::commit_rights;
 use crate::secret::unix_now;
 use crate::{Error, Result};
 
@@ -204,7 +205,7 @@ impl Factors {
             .bind(user_id)
             .execute(&mut *tx)
             .await?;
-        tx.commit().await?;
+        commit_rights(tx).await?;
         Ok(())
     }
 

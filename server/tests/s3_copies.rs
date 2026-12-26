@@ -71,6 +71,7 @@ async fn opened(database: &str, data: &Path, store: Arc<S3BlobStore>) -> anyhow:
         database_url: database.to_owned(),
         data: data.to_owned(),
         max_connections: 2,
+        app_key: "a key only of the tests".to_owned(),
     };
     let copy_bytes = LIMIT;
     let remote = Remote { store, copy_bytes };

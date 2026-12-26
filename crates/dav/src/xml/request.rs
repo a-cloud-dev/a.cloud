@@ -1,5 +1,7 @@
+use std::collections::HashSet;
 use std::time::Duration;
 
+use acloud_files::properties::MAX_VALUE_BYTES;
 use axum::body::Body;
 use axum::http::HeaderMap;
 use axum::http::header::CONTENT_LENGTH;
@@ -11,6 +13,7 @@ use crate::props::{NS_DAV, NS_NC, NS_OC, Prop};
 use crate::xml::tree::{Element, parse};
 
 pub(crate) const MAX_BODY: usize = 1024 * 1024;
+const MAX_PROPS: usize = 200;
 
 pub(crate) enum PropfindKind {
     All,
@@ -74,6 +77,7 @@ pub(crate) fn search(root: Option<&Element>) -> Result<SearchQuery, DavError> {
             .child(NS_DAV, "select")
             .and_then(|select| select.child(NS_DAV, "prop"))
             .map(props_of)
+            .transpose()?
             .unwrap_or_default(),
         limit: limit.unwrap_or(DEFAULT_SEARCH_LIMIT).min(MAX_SEARCH_LIMIT),
     })
@@ -144,12 +148,25 @@ pub(crate) async fn read_xml(headers: &HeaderMap, body: Body) -> Result<Option<E
     parse(text)
 }
 
-fn props_of(element: &Element) -> Vec<Prop> {
-    element
-        .children
-        .iter()
-        .map(|child| Prop::from_name(&child.ns, &child.name))
-        .collect()
+fn too_many_props() -> DavError {
+    DavError::bad_request(format!(
+        "At most {MAX_PROPS} properties fit into one request"
+    ))
+}
+
+fn props_of(element: &Element) -> Result<Vec<Prop>, DavError> {
+    let mut seen = HashSet::new();
+    let mut props = Vec::new();
+    for child in &element.children {
+        if !seen.insert((&*child.ns, child.name.as_str())) {
+            continue;
+        }
+        if props.len() == MAX_PROPS {
+            return Err(too_many_props());
+        }
+        props.push(Prop::from_name(&child.ns, &child.name));
+    }
+    Ok(props)
 }
 
 pub(crate) fn propfind(root: Option<&Element>) -> Result<PropfindKind, DavError> {
@@ -160,7 +177,7 @@ pub(crate) fn propfind(root: Option<&Element>) -> Result<PropfindKind, DavError>
         return Err(DavError::bad_request("Expected a DAV:propfind request"));
     }
     if let Some(prop) = root.child(NS_DAV, "prop") {
-        return Ok(PropfindKind::Props(props_of(prop)));
+        return Ok(PropfindKind::Props(props_of(prop)?));
     }
     if root.child(NS_DAV, "propname").is_some() {
         return Ok(PropfindKind::Names);
@@ -182,10 +199,13 @@ pub(crate) fn proppatch(root: Option<&Element>) -> Result<Vec<Patch>, DavError> 
             continue;
         };
         for child in &prop.children {
+            if patches.len() == MAX_PROPS {
+                return Err(too_many_props());
+            }
             let name = Prop::from_name(&child.ns, &child.name);
             patches.push(if is_set {
                 let mut xml = String::new();
-                child.write_inner(&mut xml);
+                child.write_inner(&mut xml, MAX_VALUE_BYTES);
                 Patch::Set {
                     prop: name,
                     text: child.text.trim().to_owned(),
@@ -215,7 +235,11 @@ pub(crate) fn filter_files(root: Option<&Element>) -> Result<FilterFiles, DavErr
     Ok(FilterFiles {
         favorite,
         has_rules: rules.is_some_and(|rules| !rules.children.is_empty()),
-        props: root.child(NS_DAV, "prop").map(props_of).unwrap_or_default(),
+        props: root
+            .child(NS_DAV, "prop")
+            .map(props_of)
+            .transpose()?
+            .unwrap_or_default(),
         limit: number_of(limit.and_then(|limit| limit.child(NS_DAV, "nresults"))),
         offset: number_of(limit.and_then(|limit| limit.child(NS_NC, "firstresult"))).unwrap_or(0),
     })
@@ -247,6 +271,32 @@ mod tests {
         assert!(props[0].is(Known::ETag));
         assert!(props[1].is(Known::Id));
         assert!(matches!(props[2], Prop::Unknown { .. }));
+    }
+
+    fn asking(names: impl Iterator<Item = usize>) -> Option<Element> {
+        let names: String = names.map(|index| format!("<p{index}/>")).collect();
+        parsed(&format!(
+            r#"<d:propfind xmlns:d="DAV:"><d:prop>{names}</d:prop></d:propfind>"#
+        ))
+    }
+
+    #[test]
+    fn wanted_props_are_named_once_and_at_most_200() {
+        let kind = propfind(asking((0..1000).map(|index| index % 200)).as_ref()).unwrap();
+        assert!(matches!(kind, PropfindKind::Props(props) if props.len() == 200));
+        assert!(propfind(asking(0..201).as_ref()).is_err());
+    }
+
+    #[test]
+    fn a_patch_names_at_most_200_props() {
+        let patch = |count: usize| {
+            parsed(&format!(
+                r#"<d:propertyupdate xmlns:d="DAV:"><d:set><d:prop>{}</d:prop></d:set></d:propertyupdate>"#,
+                r#"<p xmlns="urn:x">v</p>"#.repeat(count)
+            ))
+        };
+        assert_eq!(proppatch(patch(200).as_ref()).unwrap().len(), 200);
+        assert!(proppatch(patch(201).as_ref()).is_err());
     }
 
     #[test]

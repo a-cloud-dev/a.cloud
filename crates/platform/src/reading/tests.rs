@@ -36,12 +36,20 @@ const CHANGING: &[(&str, &[&str])] = &[
     ("jobs", &["cancel", "enqueue"]),
     (
         "live",
-        &["changed", "changed-all", "clear", "guard", "revert", "seed"],
+        &[
+            "changed",
+            "changed-all",
+            "clear",
+            "guard",
+            "revert",
+            "seed",
+            "tell",
+        ],
     ),
     ("mail-submission", &["cancel", "send"]),
     ("notifications", &["send", "withdraw"]),
     ("search", &["put", "remove"]),
-    ("secrets", &["remove", "set"]),
+    ("secrets", &["public-key", "remove", "set"]),
     ("sql", &["execute"]),
     ("webhooks", &["close", "open", "set-secret"]),
 ];

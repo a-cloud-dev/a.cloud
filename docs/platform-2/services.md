@@ -39,3 +39,7 @@ An app may answer a path of the server itself (`acloud:serve`), with every metho
 ## Combinations
 
 Reading all files and sending to the internet are each reasonable and together a way to copy a company's files. The administrator sees such combinations named as one risk before approving. A grant for personal data and a grant for free internet access are approved separately, never in one click.
+
+## For the performance run
+
+Every statement of a plugin outside a transaction, and every `begin`, first asks the pool of the core which store belongs to the plugin and whether its publisher is still the same (`schema_of` in `crates/core/src/capabilities/sql/pool.rs`). That is one round trip per statement, and a full pool of the core slows plugins with it. The store of an installed app changes only with a generation, so the answer can live as long as the generation. What must not get lost: a change of the publisher and a removal close the store at once on every node. Before and after are measured with `platform_sql connections::how_long_writers_wait`.

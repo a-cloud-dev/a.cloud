@@ -125,3 +125,24 @@ async fn an_open_browser_alone_cannot_create_a_long_lived_key(app: Application) 
             .is_empty()
     );
 }
+
+#[laravel::test(app = support::app)]
+async fn wrong_agent_keys_count_as_failed_attempts(app: Application) {
+    app.boot().await.expect("boot");
+    let cloud = app.resolve::<Cloud>().await;
+    let router = app::http::server::router(&app, &cloud);
+    let mut answers = Vec::new();
+    for _ in 0..41 {
+        let peer: std::net::SocketAddr = "203.0.113.9:50000".parse().expect("peer");
+        let request = axum::http::Request::post("/mcp")
+            .header("host", "cloud.test")
+            .header("authorization", "Bearer acm_nope")
+            .extension(axum::extract::ConnectInfo(peer))
+            .body(axum::body::Body::empty())
+            .expect("request");
+        let response = tower::ServiceExt::oneshot(router.clone(), request).await;
+        answers.push(response.expect("response").status().as_u16());
+    }
+
+    assert_eq!((answers[0], answers[40]), (401, 429));
+}

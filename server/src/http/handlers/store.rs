@@ -1,4 +1,4 @@
-use acloud_api::{StoreAppState, StoreAppView, StoreOfferView, StoreSection};
+use acloud_api::{AdminRemovedAppView, StoreAppState, StoreAppView, StoreOfferView, StoreSection};
 use acloud_base::secret::unix_now;
 use acloud_core::Cloud;
 use acloud_core::plugins::{DEFAULT_COMPONENT_SCOPE, PluginArtwork, release_day};
@@ -75,10 +75,26 @@ async fn store_data(
         category: query.category.filter(|category| !category.is_empty()),
         query: query.q.unwrap_or_default(),
     };
-    let found = catalog::load_for(&cloud, &headers).await?;
-    let view = views::page(&found, filter, &release_day(unix_now()));
+    let found = catalog::load_for(&cloud, &runtime, &headers).await?;
+    let mut view = views::page(&found, filter, &release_day(unix_now()));
+    if section == StoreSection::Installed {
+        view.removed = removed_apps(&cloud).await?;
+    }
     let installations = installing::shown(&runtime, user_id, &found);
     Ok(json!({ "view": view, "installations": installations }))
+}
+
+async fn removed_apps(cloud: &Cloud) -> Result<Vec<AdminRemovedAppView>> {
+    let left = cloud.plugins.left_data().await?;
+    Ok(left
+        .into_iter()
+        .map(|app| AdminRemovedAppView {
+            id: app.id,
+            name: app.name,
+            removed_at: app.removed_at,
+            size: app.size,
+        })
+        .collect())
 }
 
 pub(crate) async fn show(
@@ -112,7 +128,7 @@ async fn app_data(
     (user_id, id, query): (i64, String, AppQuery),
     headers: HeaderMap,
 ) -> Result<Value> {
-    let found = catalog::load_for(&cloud, &headers).await?;
+    let found = catalog::load_for(&cloud, &runtime, &headers).await?;
     let cards: Vec<_> = found
         .apps
         .iter()
@@ -181,6 +197,7 @@ async fn offer_for(
             subscriptions: Vec::new(),
             choices: Vec::new(),
             is_asking_for_more: false,
+            is_sending_personal_data: false,
             turns_on: false,
             blocked: Some(error.to_string()),
         })),

@@ -12,12 +12,11 @@ mod store;
 
 use std::sync::Arc;
 use std::sync::atomic::{AtomicU64, Ordering};
-use std::time::Duration;
 
 use sqlx::{PgConnection, PgExecutor, PgPool};
 
 use crate::identity::Audit;
-use crate::latest::{Found, Latest};
+use crate::plugins::{Kept, Proof};
 use crate::{Error, Result};
 
 pub use choices::Choices;
@@ -27,16 +26,15 @@ pub use explain::{Explanation, Holding, Person, WhatCan, WhoCan};
 pub use held::Held;
 pub(crate) use held::held_site;
 pub use lens::FileLens;
+pub(crate) use lens::Lenses;
 pub use model::{Condition, Effect, Kind, Ladder, Principal, Resource, Rule, RuleFields};
 pub use plugin::PluginKind;
-
-const RULES_LAST: Duration = Duration::from_secs(2);
 
 #[derive(Clone)]
 pub struct Iam {
     pub(crate) db: PgPool,
     audit: Audit,
-    cache: Arc<Latest<Vec<Rule>>>,
+    rules: Kept<Vec<Rule>>,
     counters: Arc<Counters>,
 }
 
@@ -57,11 +55,11 @@ impl Counters {
 }
 
 impl Iam {
-    pub(crate) fn new(db: PgPool, audit: Audit) -> Self {
+    pub(crate) fn new(db: PgPool, audit: Audit, proof: Proof) -> Self {
         Self {
             db,
             audit,
-            cache: Arc::new(Latest::new(RULES_LAST)),
+            rules: Kept::under(proof),
             counters: Arc::default(),
         }
     }
@@ -81,18 +79,19 @@ impl Iam {
     }
 
     pub(crate) async fn rules_snapshot(&self, db: impl PgExecutor<'_>) -> Result<Arc<Vec<Rule>>> {
-        let change = match self.cache.find() {
-            Found::Fresh(rules) => return Ok(rules),
-            Found::Missing { change } => change,
-        };
+        if let Some(rules) = self.rules.current() {
+            return Ok(rules);
+        }
+        let asked = self.rules.moment();
         self.counters.lookup();
-        let rules = Arc::new(store::read_rules(db).await?);
-        self.cache.keep(change, &rules);
+        let (revision, rules) = store::read_rules(db).await?;
+        let rules = Arc::new(rules);
+        self.rules.keep(asked.at(revision), &rules);
         Ok(rules)
     }
 
     pub(crate) fn invalidate(&self) {
-        self.cache.invalidate();
+        self.rules.forget();
     }
 
     pub async fn decide(&self, user: i64, action: &str, resource: Resource) -> Result<Decision> {

@@ -62,6 +62,13 @@ async fn nobody_downloads_another_persons_files_as_a_zip(app: Application) {
     let root = cloud.files.root(alice.user.id).await.expect("root");
     let secret = put(&cloud, alice.user.id, root.node.id, "secret.txt", "private").await;
 
+    app.request(
+        laravel::http::Method::HEAD,
+        format!("/files/archive?ids={secret}"),
+    )
+    .acting_as(&alice)
+    .await
+    .assert_ok();
     app.get(format!("/files/archive?ids={secret}"))
         .acting_as(&bob)
         .await
@@ -163,4 +170,45 @@ async fn a_right_taken_away_in_the_middle_ends_with_the_next_file(app: Applicati
     let mut left_out = zip.by_name("Not included.txt").expect("a note");
     std::io::Read::read_to_string(&mut left_out, &mut note).expect("text");
     assert!(note.contains("b.txt"));
+}
+
+async fn deep_chain(cloud: &Cloud, user: i64, depth: usize) -> (i64, i64) {
+    let mut parent = cloud.files.root(user).await.expect("root").node.id;
+    let mut top = parent;
+    for level in 0..depth {
+        let made = cloud.files.create_dir(user, parent, &"d".repeat(250)).await;
+        parent = made.expect("folder").node.id;
+        if level == 0 {
+            top = parent;
+        }
+    }
+    (top, parent)
+}
+
+#[laravel::test(app = support::app)]
+async fn many_files_below_a_deep_chain_of_long_names_are_too_much_for_one_zip(app: Application) {
+    let alice = support::member(&app, "alice", false).await;
+    let cloud = app.resolve::<Cloud>().await;
+    let (top, bottom) = deep_chain(&cloud, alice.user.id, 40).await;
+    for number in 0..900 {
+        let name = format!("{number}.txt");
+        put(&cloud, alice.user.id, bottom, &name, "words").await;
+        if number == 99 {
+            let fits = archive::plan(&cloud, alice.user.id, &[top]).await;
+            assert!(fits.is_ok());
+        }
+    }
+
+    let refused = archive::plan(&cloud, alice.user.id, &[top]).await;
+    assert!(refused.is_err());
+
+    let asked = app
+        .request(
+            laravel::http::Method::HEAD,
+            format!("/files/archive?ids={top}"),
+        )
+        .acting_as(&alice)
+        .header("accept", "application/json")
+        .await;
+    asked.assert_unprocessable();
 }
