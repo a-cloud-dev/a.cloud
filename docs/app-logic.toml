@@ -139,3 +139,4 @@ paths = [
 "server/resources/js/remote/host/calendar.tsx" = "the element that shows entries on days and hours, for any plugin that plans time"
 "crates/core/migrations/1200_mail_leaves.sql" = "takes mail out and only drops"
 "crates/platform/wit/mail-submission.wit" = "any plugin sends a message through the mail server the administrator entered; the calendar uses it for invitations"
+"crates/platform/src/mail_submission/mod.rs" = "the capability behind mail-submission.wit: any plugin sends a message through the mail server the administrator entered"
