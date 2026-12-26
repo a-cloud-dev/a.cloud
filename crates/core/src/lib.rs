@@ -10,6 +10,7 @@ pub mod files;
 pub use acloud_people::groups;
 pub mod health;
 pub mod hidden;
+mod history;
 pub mod home;
 pub mod iam;
 pub use acloud_people::identity;
@@ -130,7 +131,9 @@ impl Cloud {
     ) -> Result<Self> {
         let login = ServerLogin::derive(&config.database_url, &config.app_key)?;
         let mut migrating = PgConnection::connect(&config.database_url).await?;
-        sqlx::migrate!().run(&mut migrating).await?;
+        let migrator = sqlx::migrate!();
+        history::refuse_earlier(&mut migrating, &migrator).await?;
+        migrator.run(&mut migrating).await?;
         let login = login.admit(&mut migrating).await?.then_some(login);
         if login.is_none() {
             tracing::warn!(NO_SERVER_LOGIN);
