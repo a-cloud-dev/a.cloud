@@ -126,7 +126,7 @@ fn note_unconfined(errors: &[u8]) {
         .find_map(|line| line.strip_prefix(UNCONFINED_NOTICE));
     if let Some(reason) = reason {
         NOTED.call_once(|| {
-            tracing::warn!(%reason, "a sandboxed child runs without file system and network confinement, only with CPU and memory limits");
+            tracing::warn!(%reason, "a program for previews runs without Landlock: taken over by a harmful file it could delete files of the server and take over the server");
         });
     }
 }

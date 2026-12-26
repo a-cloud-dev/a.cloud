@@ -113,3 +113,22 @@ async fn a_notice_to_everyone_stops_at_five_thousand_people() {
 
     assert!(lines[0].starts_with("err:limit:"), "{lines:?}");
 }
+
+#[tokio::test(flavor = "multi_thread")]
+async fn an_app_tells_fifty_thousand_people_an_hour_at_most() {
+    let env = Env::new().await;
+    let group = env.cloud.groups.create("fillers").await.unwrap().id;
+    plugin_fill::fill_people(&env.cloud.db, 4000, group)
+        .await
+        .unwrap();
+    let send: &[&str] = &["notify", "shared", "p1", "", "everyone"];
+    env.notes(&[&["register", "page", "p1"], SHARE]).await;
+
+    let lines = env.notes(&[send; 13]).await;
+
+    assert!(
+        lines[..12].iter().all(|line| line == "ok:4002"),
+        "{lines:?}"
+    );
+    assert!(lines[12].starts_with("err:limit:"), "{lines:?}");
+}

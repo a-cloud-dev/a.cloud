@@ -6,7 +6,7 @@ Everything runs in two containers: a.cloud and its PostgreSQL. All commands belo
 
 - A Linux server with Git and Docker with Compose 2.24.4 or newer, for amd64 or arm64.
 - 2 GB of memory and two processors for the default settings. With one processor write `ACLOUD_CPUS=1` and `DB_CPUS=1` into `deploy/.env`, Docker refuses to start otherwise.
-- For previews and for search inside PDF and Office files: a kernel with Landlock (5.13 or newer, for example Ubuntu 24.04). More under [previews](../README.md#previews-of-pdf-and-text-files).
+- For previews and for search inside PDF and Office files: a kernel with Landlock, 5.13 or newer. **Recommended is 6.12 or newer**, for example Debian 13. On older ones a harmful file that takes over the program for previews could end the server (before 6.12) or empty stored files (before 6.2, for example Debian 12 and Ubuntu 22.04). The page System health says what your kernel lacks. `ACLOUD_ALLOW_UNCONFINED=1` makes previews without Landlock and gives up the protection of the server: such a file could then delete stored files and take over the server. More under [previews](../README.md#previews-of-pdf-and-text-files).
 
 ## Install
 
