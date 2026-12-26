@@ -3,9 +3,9 @@ use acloud_core::users::User;
 use laravel::prelude::*;
 use serde_json::{Value, json};
 
-use crate::support::Account;
 use crate::support::nextcloud::{SPACE_UNKNOWN, SPACE_UNLIMITED};
 use crate::support::ocs::Ocs;
+use crate::support::{Account, drive};
 
 pub async fn show(
     ocs: Ocs,
@@ -33,7 +33,7 @@ pub async fn lookup(
 }
 
 async fn user_data(cloud: &Cloud, user: &User) -> laravel::Result<Value> {
-    let usage = cloud.files.usage(user.id).await?;
+    let usage = drive::usage_of(cloud, user.id).await?;
     let quota = match usage.quota {
         Some(total) => json!({
             "free": (total - usage.used).max(0),

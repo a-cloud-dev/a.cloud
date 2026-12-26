@@ -2,7 +2,8 @@ use std::future::Future;
 use std::path::Path;
 use std::pin::Pin;
 
-use acloud_core::files::{PreviewPainter, Previews};
+use acloud_core::capabilities::PreviewPainter;
+use acloud_files::previews::Previews;
 use tokio::sync::Semaphore;
 
 use crate::support::render::{Kind, render_in_child};

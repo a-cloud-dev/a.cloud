@@ -1,9 +1,10 @@
 use crate::common::*;
-use acloud_core::files::{Permissions, Session};
+use acloud_core::testing::history;
+use acloud_files::{Draft, Permissions};
 use bytes::Bytes;
 use sqlx::PgPool;
 
-const RUNNING: Session = Session {
+const RUNNING: Draft = Draft {
     is_checkpoint: false,
     window_seconds: 900,
 };
@@ -11,18 +12,11 @@ const RUNNING: Session = Session {
 async fn autosave(w: &World, person: i64, node: i64, body: &str) -> String {
     let stream =
         futures_util::stream::iter([Ok::<_, std::io::Error>(Bytes::from(body.to_owned()))]);
-    let blob = w
-        .cloud
-        .files
-        .blobs()
-        .store(stream, None, ())
-        .await
-        .unwrap()
-        .0;
+    let blob = w.cloud.blobs.store(stream, None, ()).await.unwrap().0;
     let hash = blob.hash.clone();
-    let etag = w.cloud.files.find(person, node).await.unwrap().node.etag;
+    let etag = w.cloud.files().find(person, node).await.unwrap().node.etag;
     w.cloud
-        .files
+        .files()
         .save_node(person, node, blob, &etag, Some(RUNNING))
         .await
         .unwrap();
@@ -30,7 +24,10 @@ async fn autosave(w: &World, person: i64, node: i64, body: &str) -> String {
 }
 
 async fn versions(w: &World, person: i64, node: i64) -> usize {
-    w.cloud.files.versions(person, node).await.unwrap().len()
+    history::versions(&w.cloud, person, node)
+        .await
+        .unwrap()
+        .len()
 }
 
 async fn clean_up(w: &World, hashes: &[String]) {
@@ -40,7 +37,7 @@ async fn clean_up(w: &World, hashes: &[String]) {
         .unwrap();
     let old = std::time::SystemTime::now() - std::time::Duration::from_secs(7200);
     for hash in hashes {
-        if let Ok(path) = w.cloud.files.blobs().local(hash).await
+        if let Ok(path) = w.cloud.blobs.local(hash).await
             && let Ok(file) = std::fs::File::options().write(true).open(path)
         {
             file.set_modified(old).unwrap();
@@ -52,7 +49,7 @@ async fn clean_up(w: &World, hashes: &[String]) {
 async fn still_stored(w: &World, hashes: &[String]) -> usize {
     let mut stored = 0;
     for hash in hashes {
-        if w.cloud.files.blobs().local(hash).await.is_ok() {
+        if w.cloud.blobs.local(hash).await.is_ok() {
             stored += 1;
         }
     }
@@ -70,12 +67,12 @@ async fn a_hundred_autosaves_leave_one_version_and_nothing_of_what_they_replaced
     let id = file(&w, ann, docs, "a.docx", "before 0").await.node.id;
 
     let mut written = vec![autosave(&w, ann, id, "typing 000").await];
-    let used = w.cloud.files.usage(ann).await.unwrap();
+    let used = w.cloud.files().usage(ann).await.unwrap();
     for number in 1..100 {
         written.push(autosave(&w, ann, id, &format!("typing {number:03}")).await);
     }
     assert_eq!(versions(&w, ann, id).await, 1);
-    assert_eq!(w.cloud.files.usage(ann).await.unwrap(), used);
+    assert_eq!(w.cloud.files().usage(ann).await.unwrap(), used);
 
     clean_up(&w, &written).await;
     assert_eq!(still_stored(&w, &written).await, 1);

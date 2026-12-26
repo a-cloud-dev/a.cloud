@@ -1,6 +1,7 @@
+use acloud_base::passwords::verify_hash;
+
 use super::{Credentials, User, Users};
 use crate::identity::Policy;
-use crate::passwords::verify_hash;
 use crate::person_named;
 use acloud_base::{Error, Result};
 

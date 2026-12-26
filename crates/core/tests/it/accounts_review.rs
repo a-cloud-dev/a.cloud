@@ -3,9 +3,9 @@ use std::time::Duration;
 
 use acloud_base::Error;
 use acloud_core::Cloud;
-use acloud_core::files::Permissions;
 use acloud_core::shares::{NewGrantee, PasswordChange, ShareTerms};
 use acloud_core::users::UserUpdate;
+use acloud_files::Permissions;
 use bytes::Bytes;
 use sqlx::PgPool;
 
@@ -183,7 +183,7 @@ async fn link_password_guesses_share_their_counter_through_the_database(db: PgPo
             shared,
             NewGrantee::Link,
             ShareTerms {
-                permissions: Permissions::VIEWER,
+                permissions: Permissions::READ,
                 expires_at: None,
                 password: PasswordChange::Keep,
             },
@@ -285,7 +285,7 @@ async fn expired_shares_do_not_block_new_ones_and_get_cleaned_up(db: PgPool) {
     let (a, b) = (user(&w, "a").await, user(&w, "b").await);
     let root = root_id(&w, a).await;
     let d = dir(&w, a, root, "d").await.node.id;
-    let first = share_with(&w, a, d, b, Permissions::VIEWER).await;
+    let first = share_with(&w, a, d, b, Permissions::READ).await;
     sqlx::query("UPDATE shares SET expires_at = 1 WHERE id = $1")
         .bind(first.id)
         .execute(&w.db)
@@ -294,7 +294,7 @@ async fn expired_shares_do_not_block_new_ones_and_get_cleaned_up(db: PgPool) {
     let again = share_with(&w, a, d, b, Permissions::EDITOR).await;
     assert_ne!(again.id, first.id);
     assert_eq!(
-        w.cloud.files.find(b, d).await.unwrap().permissions,
+        w.cloud.files().find(b, d).await.unwrap().permissions,
         Permissions::EDITOR
     );
     sqlx::query("UPDATE shares SET expires_at = 1 WHERE id = $1")
@@ -322,7 +322,7 @@ async fn the_root_etag_of_a_receiver_follows_shares_and_edits_inside_them(db: Pg
     let e3 = etag(&w, b, root_b).await;
     w.cloud
         .shares
-        .update(a, share.id, terms(Permissions::VIEWER))
+        .update(a, share.id, terms(Permissions::READ))
         .await
         .unwrap();
     let e4 = etag(&w, b, root_b).await;
@@ -338,8 +338,8 @@ async fn the_root_etag_of_a_receiver_follows_shares_and_edits_inside_them(db: Pg
         }
     }
     assert_eq!(e5, e0);
-    assert_eq!(w.cloud.files.root(b).await.unwrap().node.etag, e5);
-    assert_eq!(w.cloud.files.resolve(b, &[]).await.unwrap().node.etag, e5);
+    assert_eq!(w.cloud.files().root(b).await.unwrap().node.etag, e5);
+    assert_eq!(w.cloud.files().resolve(b, &[]).await.unwrap().node.etag, e5);
 }
 
 #[sqlx::test]

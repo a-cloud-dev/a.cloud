@@ -1,10 +1,10 @@
 use sqlx::PgConnection;
 
 use super::{TeamFolder, Teams};
-use crate::files::names::validate_name;
 use crate::secret::unix_now;
 use crate::{Error, Result};
 use acloud_base::rights::commit_rights;
+use acloud_files::names::validate_name;
 use acloud_people::users::{
     add_team_account, remove_team_account, rename_team_account, set_team_quota,
 };

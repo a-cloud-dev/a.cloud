@@ -1,6 +1,6 @@
 use acloud_base::Error;
-use acloud_core::files::Permissions;
 use acloud_core::iam::{Principal, Resource};
+use acloud_files::Permissions;
 use sqlx::PgPool;
 
 use crate::kit::*;
@@ -94,7 +94,7 @@ async fn a_rule_cannot_reveal_what_no_grant_shows(db: PgPool) {
     );
     crate::rule(&w.cloud, root, &open).await;
     assert!(matches!(
-        w.cloud.files.find(out, note.id).await,
+        w.cloud.files().find(out, note.id).await,
         Err(Error::NotFound)
     ));
 }
@@ -106,7 +106,7 @@ async fn an_allow_rule_widens_only_what_the_person_can_already_see(db: PgPool) {
     let ann = user(&w, "ann").await;
     let ben = user(&w, "ben").await;
     let note = note(&w, ann).await;
-    share(&w, ann, note, ben, Permissions::VIEWER).await;
+    share(&w, ann, note, ben, Permissions::READ).await;
     assert_eq!(rights(&w, ben, note).await, [true, false, false]);
     let fields = crate::allow("ben edits", &[WRITE], Principal::User(ben));
     crate::rule(&w.cloud, root, &fields).await;
@@ -122,7 +122,7 @@ async fn deny_beats_allow_and_group_rules_reach_only_members(db: PgPool) {
     let cy = user(&w, "cy").await;
     let note = note(&w, ann).await;
     for who in [ben, cy] {
-        share(&w, ann, note, who, Permissions::VIEWER).await;
+        share(&w, ann, note, who, Permissions::READ).await;
     }
     let team = group(&w, "team", &[ben]).await;
     let allow = crate::allow("team writes", &[WRITE], Principal::Group(team));

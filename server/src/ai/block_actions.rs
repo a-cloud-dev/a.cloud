@@ -1,6 +1,8 @@
 use acloud_api::{AiBlockActionRequest, AiBlockActionResponse};
+use acloud_base::{Ctx, only};
+use acloud_core::Cloud;
 use acloud_core::access::{TargetKind, decide};
-use acloud_core::files::Put;
+use acloud_files::{Clash, Condition, Put, To, Which, Written, find, put};
 use bytes::Bytes;
 use futures_util::stream;
 use serde_json::{Value, json};
@@ -9,10 +11,11 @@ use crate::ai::tools::ToolEnv;
 
 pub async fn run(
     env: &ToolEnv<'_>,
+    by: &Ctx<'_>,
     request: &AiBlockActionRequest,
 ) -> Result<AiBlockActionResponse, String> {
     match request.action.as_str() {
-        "export_drive_csv" => export_drive_csv(env, &request.payload).await,
+        "export_drive_csv" => export_drive_csv(env, by, &request.payload).await,
         other => Err(format!("unsupported block action `{other}`")),
     }
 }
@@ -92,8 +95,36 @@ fn build_csv(payload: &Value) -> String {
     lines.join("\n")
 }
 
+async fn save_at_home(
+    cloud: &Cloud,
+    by: &Ctx<'_>,
+    name: &str,
+    text: String,
+) -> acloud_base::Result<Written> {
+    let chunks = stream::iter([Ok::<_, std::io::Error>(Bytes::from(text))]);
+    let (blob, ()) = cloud.blobs.store(chunks, None, ()).await?;
+    let mut tx = cloud.base.begin();
+    let home = only(find(tx.conn().await?, by, Which::Path(&[])).await?)?;
+    let export = Put {
+        to: To::Folder {
+            id: home.node.id,
+            name,
+            clash: Clash::Reuse,
+        },
+        blob: &blob,
+        mtime: None,
+        checksum: None,
+        condition: Condition::None,
+        draft: None,
+    };
+    let written = put(&mut tx, by, &export).await?;
+    tx.commit().await?;
+    Ok(written)
+}
+
 async fn export_drive_csv(
     env: &ToolEnv<'_>,
+    by: &Ctx<'_>,
     payload: &Value,
 ) -> Result<AiBlockActionResponse, String> {
     if !decide(env.snapshot, env.trust, TargetKind::App, "files").is_allowed() {
@@ -101,26 +132,7 @@ async fn export_drive_csv(
     }
     let title = payload["title"].as_str().unwrap_or("ai-export");
     let filename = format!("{}.csv", sanitize_filename(title));
-    let csv = build_csv(payload);
-    let root = env
-        .cloud
-        .files
-        .root(env.account.user.id)
-        .await
-        .map_err(|e| e.to_string())?;
-    let chunks = stream::iter([Ok::<_, std::io::Error>(Bytes::from(csv.into_bytes()))]);
-    let blob = env
-        .cloud
-        .files
-        .blobs()
-        .store(chunks, None, ())
-        .await
-        .map_err(|e| e.to_string())?
-        .0;
-    let written = env
-        .cloud
-        .files
-        .put(env.account.user.id, Put::new(root.node.id, &filename, blob))
+    let written = save_at_home(env.cloud, by, &filename, build_csv(payload))
         .await
         .map_err(|e| e.to_string())?;
     Ok(AiBlockActionResponse {

@@ -1,15 +1,8 @@
 access = ["exposure_policies", "network_zones"]
 backup = ["backup_runs"]
 files = [
-    "file_activity",
-    "file_comments",
-    "node_previews",
-    "nodes",
-    "shares",
-    "stars",
     "team_folder_groups",
     "team_folders",
-    "versions",
 ]
 home = ["user_preferences"]
 iam = ["iam_rules"]

@@ -6,8 +6,9 @@ mod common;
 use std::io::Write;
 use std::time::Instant;
 
+use acloud_base::Ctx;
 use acloud_base::secret::unix_now;
-use acloud_core::search::{Mode, Patience, Request};
+use acloud_search::{Among, Mode, Patience, Query};
 use common::{World, world};
 use sqlx::PgPool;
 
@@ -103,10 +104,9 @@ async fn index_rows(w: &World) {
     run(w, "ANALYZE nodes").await;
 }
 
-fn request(user: i64, query: &str, mode: Mode) -> Request {
-    Request {
-        user,
-        query: query.to_owned(),
+fn asked(query: &str, mode: Mode) -> Query {
+    Query {
+        text: query.to_owned(),
         mode,
         patience: Patience::Usual,
         kinds: Vec::new(),
@@ -123,11 +123,10 @@ async fn measure(w: &World, user: i64, mode: Mode, queries: &[String]) -> (u128,
     let mut samples = Vec::new();
     for round in 0..RUNS + 20 {
         let started = Instant::now();
-        w.cloud
-            .search
-            .search(&request(user, &queries[round % queries.len()], mode))
-            .await
-            .unwrap();
+        let query = asked(&queries[round % queries.len()], mode);
+        let ctx = Ctx::person(user, &w.cloud.iam);
+        let search = &w.cloud.search;
+        search.find(&ctx, &Among::EVERYTHING, &query).await.unwrap();
         if round >= 20 {
             samples.push(started.elapsed().as_millis());
         }

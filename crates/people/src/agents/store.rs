@@ -61,9 +61,7 @@ fn validate(new: &NewAgentToken) -> Result<String> {
 impl Agents {
     pub async fn issue(&self, user_id: i64, new: NewAgentToken) -> Result<(AgentToken, String)> {
         let name = validate(&new)?;
-        for folder in &new.folder_ids {
-            self.homes.require_folder(user_id, *folder).await?;
-        }
+        self.homes.require_folders(user_id, &new.folder_ids).await?;
         let secret = format!("{SECRET_PREFIX}{}", random_token(40));
         let now = unix_now();
         let mut tx = self.db.begin().await?;

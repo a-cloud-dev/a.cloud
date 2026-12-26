@@ -1,7 +1,7 @@
-use acloud_core::files::Permissions;
 use acloud_core::shares::{NewGrantee, PasswordChange, ShareTerms};
 use acloud_core::testing::locks::unlock;
 use acloud_core::users::UserUpdate;
+use acloud_files::Permissions;
 use axum::http::StatusCode;
 use sqlx::PgPool;
 
@@ -26,7 +26,7 @@ pub(super) async fn team(pool: PgPool) -> Team {
     harness.put("team/doc.txt", "v1").await;
     let folder = harness
         .cloud
-        .files
+        .files()
         .resolve(harness.user.id, &["team".to_owned()])
         .await
         .unwrap()
@@ -34,7 +34,7 @@ pub(super) async fn team(pool: PgPool) -> Team {
         .id;
     let doc = harness
         .cloud
-        .files
+        .files()
         .resolve(harness.user.id, &["team".to_owned(), "doc.txt".to_owned()])
         .await
         .unwrap()
@@ -43,7 +43,7 @@ pub(super) async fn team(pool: PgPool) -> Team {
     let mut members = Vec::new();
     for (name, permissions) in [
         ("bob", Permissions::EDITOR),
-        ("carol", Permissions::VIEWER),
+        ("carol", Permissions::READ),
         ("dave", Permissions::ALL),
     ] {
         let (user, secret) = harness.second_user(name).await;

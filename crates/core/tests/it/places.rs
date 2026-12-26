@@ -1,6 +1,11 @@
 use crate::common::*;
-use acloud_core::files::{Permissions, Place, PlaceFilter};
+use acloud_files::{Crumb, Permissions, Within};
 use sqlx::PgPool;
+
+fn above(trail: &[Crumb]) -> Option<(i64, &str, bool)> {
+    let folder = trail.iter().rev().nth(1)?;
+    Some((folder.id, folder.name.as_str(), folder.is_team))
+}
 
 #[sqlx::test]
 async fn a_file_is_placed_in_its_folder_as_the_person_sees_it(db: PgPool) {
@@ -14,31 +19,19 @@ async fn a_file_is_placed_in_its_folder_as_the_person_sees_it(db: PgPool) {
     let in_folder = file(&w, ann, reports, "q1.txt", "x").await.node.id;
     let shared = dir(&w, bob, bob_root, "Plans").await.node.id;
     let inside = file(&w, bob, shared, "plan.txt", "x").await.node.id;
-    share_with(&w, bob, shared, ann, Permissions::VIEWER).await;
+    share_with(&w, bob, shared, ann, Permissions::READ).await;
 
     let found = w
         .cloud
-        .files
-        .places(ann, &[at_root, in_folder, shared, inside])
+        .files()
+        .paths(ann, &[at_root, in_folder, shared, inside])
         .await
         .unwrap();
 
-    assert_eq!(found[&at_root], Place::Root);
-    assert_eq!(
-        found[&in_folder],
-        Place::Folder {
-            id: reports,
-            name: "Reports".to_owned()
-        }
-    );
-    assert_eq!(found[&shared], Place::Shared);
-    assert_eq!(
-        found[&inside],
-        Place::Folder {
-            id: shared,
-            name: "Plans".to_owned()
-        }
-    );
+    assert_eq!(above(&found[&at_root]), Some((ann_root, "", false)));
+    assert_eq!(above(&found[&in_folder]), Some((reports, "Reports", false)));
+    assert_eq!(above(&found[&shared]), Some((ann_root, "", false)));
+    assert_eq!(above(&found[&inside]), Some((shared, "Plans", false)));
 }
 
 #[sqlx::test]
@@ -49,11 +42,12 @@ async fn a_folder_the_person_cannot_see_is_never_named(db: PgPool) {
     let bob_root = root_id(&w, bob).await;
     let secret = dir(&w, bob, bob_root, "Secret plans").await.node.id;
     let leaf = file(&w, bob, secret, "leaf.txt", "x").await.node.id;
-    share_with(&w, bob, leaf, ann, Permissions::VIEWER).await;
+    share_with(&w, bob, leaf, ann, Permissions::READ).await;
 
-    let found = w.cloud.files.places(ann, &[leaf]).await.unwrap();
+    let found = w.cloud.files().paths(ann, &[leaf]).await.unwrap();
 
-    assert_eq!(found[&leaf], Place::Shared);
+    let home = root_id(&w, ann).await;
+    assert_eq!(above(&found[&leaf]), Some((home, "", false)));
 }
 
 #[sqlx::test]
@@ -67,18 +61,12 @@ async fn files_in_a_team_folder_are_placed_under_its_name(db: PgPool) {
 
     let found = w
         .cloud
-        .files
-        .places(team.account_id, &[kept])
+        .files()
+        .paths(team.account_id, &[kept])
         .await
         .unwrap();
 
-    assert_eq!(
-        found[&kept],
-        Place::Team {
-            id: team.node_id,
-            name: "Archive".to_owned()
-        }
-    );
+    assert_eq!(above(&found[&kept]), Some((team.node_id, "Archive", true)));
 }
 
 #[sqlx::test]
@@ -102,11 +90,11 @@ async fn the_place_filter_applies_before_the_limit_of_the_search(db: PgPool) {
     .await
     .unwrap();
 
-    let everywhere = w.cloud.files.search(ann, "needle", 100).await.unwrap();
+    let everywhere = w.cloud.files().search(ann, "needle", 100).await.unwrap();
     let in_place = w
         .cloud
-        .files
-        .search_in(ann, "needle", 100, PlaceFilter::Folder(wanted))
+        .files()
+        .search_in(ann, "needle", 100, Within::Folder(wanted))
         .await
         .unwrap();
 
@@ -120,8 +108,8 @@ async fn the_place_filter_applies_before_the_limit_of_the_search(db: PgPool) {
     );
     let at_root = w
         .cloud
-        .files
-        .search_in(ann, "needle", 5, PlaceFilter::Root)
+        .files()
+        .search_in(ann, "needle", 5, Within::Own)
         .await
         .unwrap();
     assert_eq!(at_root.len(), 5);
@@ -138,20 +126,20 @@ async fn searching_a_shared_place_finds_only_what_others_shared_and_never_unseen
     let bob_root = root_id(&w, bob).await;
     file(&w, ann, ann_root, "mine-needle.txt", "x").await;
     let theirs = dir(&w, bob, bob_root, "needle folder").await.node.id;
-    share_with(&w, bob, theirs, ann, Permissions::VIEWER).await;
+    share_with(&w, bob, theirs, ann, Permissions::READ).await;
     let hidden = dir(&w, bob, bob_root, "Hidden").await.node.id;
     file(&w, bob, hidden, "needle-secret.txt", "x").await;
 
     let shared = w
         .cloud
-        .files
-        .search_in(ann, "needle", 50, PlaceFilter::Shared)
+        .files()
+        .search_in(ann, "needle", 50, Within::Shared)
         .await
         .unwrap();
     let inside_hidden = w
         .cloud
-        .files
-        .search_in(ann, "needle", 50, PlaceFilter::Folder(hidden))
+        .files()
+        .search_in(ann, "needle", 50, Within::Folder(hidden))
         .await
         .unwrap();
 

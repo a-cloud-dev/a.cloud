@@ -243,7 +243,7 @@ async fn accounts_are_created_without_a_password_and_only_when_allowed(db: PgPoo
             .await
             .is_err()
     );
-    w.cloud.files.root(user.id).await.unwrap();
+    w.cloud.files().root(user.id).await.unwrap();
 
     let clash = resolve(
         &w,

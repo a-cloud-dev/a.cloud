@@ -10,10 +10,10 @@ publish.workspace = true
 acloud-base.workspace = true
 acloud-files.workspace = true
 acloud-people.workspace = true
+acloud-search.workspace = true
 acloud-store.workspace = true
 async-trait = "0.1"
 arc-swap = "1"
-bcrypt.workspace = true
 blake3.workspace = true
 bytes.workspace = true
 futures-util.workspace = true
@@ -29,7 +29,6 @@ serde.workspace = true
 serde_json.workspace = true
 thiserror.workspace = true
 tokio.workspace = true
-unicode-normalization = "0.1"
 tracing.workspace = true
 jiff = { version = "1.1", default-features = false, features = ["std", "tzdb-bundle-always"] }
 base64.workspace = true
@@ -41,11 +40,12 @@ ipnet = "2"
 aws-lc-rs = "1.20"
 
 [features]
-testing = []
+testing = ["acloud-files/testing", "acloud-search/testing"]
 
 [dev-dependencies]
 acloud-core = { path = ".", features = ["testing"] }
 acloud-files = { workspace = true, features = ["testing"] }
+bcrypt.workspace = true
 tempfile.workspace = true
 tokio = { workspace = true, features = ["test-util"] }
 toml = "1"

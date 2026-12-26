@@ -1,3 +1,4 @@
+mod agents;
 mod apitypes;
 mod app_logic;
 mod boundaries;
@@ -49,6 +50,10 @@ pub const ALL: &[Check] = &[
     Check {
         name: "tables",
         run: tables::run,
+    },
+    Check {
+        name: "agents",
+        run: agents::run,
     },
     Check {
         name: "comments",

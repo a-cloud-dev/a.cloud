@@ -1,6 +1,7 @@
 use crate::common::*;
 use acloud_base::Error;
-use acloud_core::files::{Permissions, Target};
+use acloud_core::testing::filing::Target;
+use acloud_files::Permissions;
 use sqlx::PgPool;
 use std::time::{Duration, Instant};
 
@@ -24,13 +25,13 @@ async fn versions_count_towards_the_quota_and_the_oldest_go_first(db: PgPool) {
     let root = root_id(&w, a).await;
     for index in 0..8 {
         file(&w, a, root, "big.bin", &format!("{index:0>1000}")).await;
-        let usage = w.cloud.files.usage(a).await.unwrap();
+        let usage = w.cloud.files().usage(a).await.unwrap();
         assert!(
             usage.used + usage.trashed + usage.versions <= 2500,
             "{usage:?}"
         );
     }
-    let usage = w.cloud.files.usage(a).await.unwrap();
+    let usage = w.cloud.files().usage(a).await.unwrap();
     assert_eq!(usage.used, 1000);
     assert_eq!(usage.versions, 1000);
     let stored: i64 = sqlx::query_scalar("SELECT COALESCE(sum(size), 0)::bigint FROM versions")
@@ -42,7 +43,7 @@ async fn versions_count_towards_the_quota_and_the_oldest_go_first(db: PgPool) {
         try_file(&w, a, root, "huge.bin", &"x".repeat(2600)).await,
         Err(Error::QuotaExceeded)
     ));
-    let after = w.cloud.files.usage(a).await.unwrap();
+    let after = w.cloud.files().usage(a).await.unwrap();
     assert_eq!(after.versions, 1000);
 }
 
@@ -60,11 +61,11 @@ async fn node_limits_cap_creation_and_copies(db: PgPool) {
     for index in 0..40 {
         dir(&w, a, t, &format!("d{index}")).await;
     }
-    w.cloud.files.copy(a, t, target(root, "c0")).await.ok();
+    w.cloud.files().copy(a, t, target(root, "c0")).await.ok();
     for index in 1..6 {
         let _ = w
             .cloud
-            .files
+            .files()
             .copy(a, t, target(root, &format!("c{index}")))
             .await;
     }
@@ -74,14 +75,14 @@ async fn node_limits_cap_creation_and_copies(db: PgPool) {
         .await
         .unwrap();
     assert!(count <= 60, "{count}");
-    let counter: i64 = sqlx::query_scalar("SELECT node_count FROM users WHERE id = $1")
+    let counter: i64 = sqlx::query_scalar("SELECT nodes FROM file_counts WHERE owner_id = $1")
         .bind(a)
         .fetch_one(&w.db)
         .await
         .unwrap();
     assert_eq!(counter, count);
     assert!(matches!(
-        w.cloud.files.copy(a, t, target(root, "over")).await,
+        w.cloud.files().copy(a, t, target(root, "over")).await,
         Err(Error::QuotaExceeded)
     ));
 }
@@ -102,7 +103,7 @@ async fn one_copy_is_capped_at_fifty_thousand_nodes(db: PgPool) {
     .await
     .unwrap();
     assert!(matches!(
-        w.cloud.files.copy(a, big, target(root, "copy")).await,
+        w.cloud.files().copy(a, big, target(root, "copy")).await,
         Err(Error::Invalid { .. })
     ));
 }
@@ -117,30 +118,33 @@ async fn folders_nest_at_most_one_hundred_levels(db: PgPool) {
         parent = dir(&w, a, parent, "x").await.node.id;
     }
     assert!(matches!(
-        w.cloud.files.create_dir(a, parent, "y").await,
+        w.cloud.files().create_dir(a, parent, "y").await,
         Err(Error::Invalid { .. })
     ));
     let loose = dir(&w, a, root, "loose").await.node.id;
     dir(&w, a, loose, "inner").await;
     assert!(matches!(
         w.cloud
-            .files
+            .files()
             .relocate(a, loose, target(parent, "loose"))
             .await,
         Err(Error::Invalid { .. })
     ));
     assert!(matches!(
-        w.cloud.files.copy(a, loose, target(parent, "loose")).await,
+        w.cloud
+            .files()
+            .copy(a, loose, target(parent, "loose"))
+            .await,
         Err(Error::Invalid { .. })
     ));
     let shallow = dir(&w, a, root, "shallow").await.node.id;
     w.cloud
-        .files
+        .files()
         .relocate(a, loose, target(shallow, "loose"))
         .await
         .unwrap();
-    w.cloud.files.trash(a, loose).await.unwrap();
-    assert!(w.cloud.files.restore(a, loose).await.is_ok());
+    w.cloud.files().trash(a, loose).await.unwrap();
+    assert!(w.cloud.files().restore(a, loose).await.is_ok());
 }
 
 #[sqlx::test]
@@ -161,7 +165,7 @@ async fn search_over_a_planted_deep_chain_stays_fast_and_bounded(db: PgPool) {
     .await
     .unwrap();
     let started = Instant::now();
-    let hits = w.cloud.files.search(a, "x", 50).await.unwrap();
+    let hits = w.cloud.files().search(a, "x", 50).await.unwrap();
     assert!(
         started.elapsed() < Duration::from_secs(10),
         "{:?}",
@@ -190,9 +194,9 @@ async fn deep_trees_can_be_purged(db: PgPool) {
     .execute(&w.db)
     .await
     .unwrap();
-    w.cloud.files.trash(a, top).await.unwrap();
-    w.cloud.files.purge(a, top).await.unwrap();
-    let left: i64 = sqlx::query_scalar("SELECT node_count FROM users WHERE id = $1")
+    w.cloud.files().trash(a, top).await.unwrap();
+    w.cloud.files().purge(a, top).await.unwrap();
+    let left: i64 = sqlx::query_scalar("SELECT nodes FROM file_counts WHERE owner_id = $1")
         .bind(a)
         .fetch_one(&w.db)
         .await
@@ -207,10 +211,13 @@ async fn search_folds_case_beyond_ascii_and_names_are_normalised(db: PgPool) {
     let root = root_id(&w, a).await;
     file(&w, a, root, "ÜBER.txt", "x").await;
     file(&w, a, root, "Straße.txt", "x").await;
-    assert_eq!(w.cloud.files.search(a, "über", 10).await.unwrap().len(), 1);
-    assert_eq!(w.cloud.files.search(a, "ÜBE", 10).await.unwrap().len(), 1);
     assert_eq!(
-        w.cloud.files.search(a, "straße", 10).await.unwrap().len(),
+        w.cloud.files().search(a, "über", 10).await.unwrap().len(),
+        1
+    );
+    assert_eq!(w.cloud.files().search(a, "ÜBE", 10).await.unwrap().len(), 1);
+    assert_eq!(
+        w.cloud.files().search(a, "straße", 10).await.unwrap().len(),
         1
     );
 
@@ -223,21 +230,21 @@ async fn search_folds_case_beyond_ascii_and_names_are_normalised(db: PgPool) {
     assert_eq!(again.entry.node.name, "caf\u{e9}.txt");
     let found = w
         .cloud
-        .files
+        .files()
         .resolve(a, &path(&["cafe\u{301}.txt"]))
         .await
         .unwrap();
     assert_eq!(found.node.id, nfc.node.id);
     let folder = w
         .cloud
-        .files
+        .files()
         .create_dir(a, root, "re\u{301}sume\u{301}")
         .await
         .unwrap();
     assert_eq!(folder.node.name, "r\u{e9}sum\u{e9}");
     assert_eq!(
         w.cloud
-            .files
+            .files()
             .search(a, "cafe\u{301}", 10)
             .await
             .unwrap()
@@ -279,25 +286,25 @@ async fn moving_across_owners_leaves_trashed_children_with_the_old_owner(db: PgP
     let sub = dir(&w, a, f, "sub").await.node.id;
     let big = file(&w, a, sub, "big.bin", &"x".repeat(5000)).await.node.id;
     file(&w, a, sub, "small.txt", "ok").await;
-    w.cloud.files.trash(a, big).await.unwrap();
+    w.cloud.files().trash(a, big).await.unwrap();
     share_with(&w, a, f, b, Permissions::ALL).await;
     let moved = w
         .cloud
-        .files
+        .files()
         .relocate(b, sub, target(root_b, "sub"))
         .await
         .unwrap();
     assert_eq!(moved.entry.node.owner_id, b);
-    let usage = w.cloud.files.usage(b).await.unwrap();
+    let usage = w.cloud.files().usage(b).await.unwrap();
     assert_eq!((usage.used, usage.trashed), (2, 0));
-    assert!(w.cloud.files.trashed(b).await.unwrap().is_empty());
-    let theirs = w.cloud.files.trashed(a).await.unwrap();
+    assert!(w.cloud.files().trashed(b).await.unwrap().is_empty());
+    let theirs = w.cloud.files().trashed(a).await.unwrap();
     assert_eq!(theirs.len(), 1);
     assert_eq!(theirs[0].node.owner_id, a);
-    let restored = w.cloud.files.restore(a, big).await.unwrap();
+    let restored = w.cloud.files().restore(a, big).await.unwrap();
     assert_eq!(restored.node.parent_id, Some(root_a));
     let counts: Vec<(i64, i64)> = sqlx::query_as(
-        "SELECT u.node_count, (SELECT count(*) FROM nodes n WHERE n.owner_id = u.id) FROM users u ORDER BY u.id",
+        "SELECT f.nodes, (SELECT count(*) FROM nodes n WHERE n.owner_id = f.owner_id) FROM file_counts f ORDER BY f.owner_id",
     )
     .fetch_all(&w.db)
     .await
@@ -336,7 +343,7 @@ async fn listings_do_not_slow_down_with_the_global_number_of_shares(db: PgPool) 
     let mut fastest = Duration::MAX;
     for _ in 0..20 {
         let started = Instant::now();
-        assert_eq!(w.cloud.files.children(a, small).await.unwrap().len(), 1);
+        assert_eq!(w.cloud.files().children(a, small).await.unwrap().len(), 1);
         fastest = fastest.min(started.elapsed());
     }
     assert!(fastest < Duration::from_millis(25), "{fastest:?}");

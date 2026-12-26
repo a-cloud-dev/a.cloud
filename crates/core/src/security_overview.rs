@@ -1,8 +1,8 @@
+use acloud_base::passwords::{self, MAX_MINIMUM_LENGTH, MIN_FLOOR_LENGTH};
 use acloud_base::{Db, set_settings, settings};
 use sqlx::PgPool;
 
 use crate::Result;
-use acloud_people::passwords::{self, MAX_MINIMUM_LENGTH, MIN_FLOOR_LENGTH};
 pub use acloud_people::sessions::end_everyone_except;
 pub use acloud_people::tokens::{EndedAccess, revoke_tokens_of};
 

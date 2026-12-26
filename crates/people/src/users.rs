@@ -4,14 +4,12 @@ mod address;
 mod csv;
 pub mod deletion;
 pub mod expiry;
-mod files;
 mod filter;
 pub mod import;
 pub mod invitations;
 mod login;
 mod team_accounts;
 
-pub use files::move_file_counts;
 pub use filter::UserFilter;
 pub use team_accounts::{
     add_team_account, remove_team_account, rename_team_account, set_team_quota,
@@ -20,10 +18,10 @@ pub use team_accounts::{
 use std::sync::Arc;
 
 use crate::Homes;
-use crate::passwords::hash_password;
-pub use crate::passwords::{MIN_PASSWORD_LENGTH, minimum_length as minimum_password_length};
 use crate::sessions::{end_all, end_sign_ins};
 use crate::tokens::EndedAccess;
+use acloud_base::passwords::hash_password;
+pub use acloud_base::passwords::{MIN_PASSWORD_LENGTH, minimum_length as minimum_password_length};
 use acloud_base::rights::commit_rights;
 use acloud_base::secret::unix_now;
 use acloud_base::{Error, Result};

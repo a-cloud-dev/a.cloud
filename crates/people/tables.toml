@@ -1,4 +1,3 @@
-attempts = ["login_attempts"]
 identity = [
     "identities",
     "known_devices",

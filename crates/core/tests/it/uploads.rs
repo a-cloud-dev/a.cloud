@@ -51,7 +51,7 @@ async fn chunks_assemble_in_numeric_order_and_the_folder_disappears_when_finishe
     let blob = up.assemble(upload(1, "u-1"), Some(3), None).await.unwrap();
     assert_eq!(blob.size, 3);
     assert_eq!(
-        std::fs::read(w.cloud.files.blobs().local(&blob.hash).await.unwrap()).unwrap(),
+        std::fs::read(w.cloud.blobs.local(&blob.hash).await.unwrap()).unwrap(),
         b"abc"
     );
     up.abort(upload(1, "u-1")).await.unwrap();
