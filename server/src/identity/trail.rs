@@ -144,7 +144,7 @@ const SESSION_RULES: &[Rule] = &[
     rule("DELETE", "/account/sessions", "session.end_others", "user"),
 ];
 
-pub const RECORDED_BY_THE_CORE: [(&str, &str); 11] = [
+pub const RECORDED_BY_THE_CORE: [(&str, &str); 17] = [
     (
         "PUT /admin/plugins/{id}/component-servers",
         "component.server.approve",
@@ -165,6 +165,12 @@ pub const RECORDED_BY_THE_CORE: [(&str, &str); 11] = [
     ("POST /admin/iam/rules", "iam.rule.create"),
     ("PUT /admin/iam/rules/{id}", "iam.rule.update"),
     ("DELETE /admin/iam/rules/{id}", "iam.rule.delete"),
+    ("POST /admin/invitations", "admin.invitation.create"),
+    ("DELETE /admin/invitations/{id}", "admin.invitation.revoke"),
+    ("POST /admin/groups", "admin.group.create"),
+    ("DELETE /admin/groups/{id}", "admin.group.delete"),
+    ("PUT /admin/groups/{id}/members", "admin.group.members"),
+    ("PUT /admin/users/{id}/groups", "admin.user.groups"),
 ];
 
 pub struct Matched {
@@ -172,6 +178,7 @@ pub struct Matched {
     pub object: &'static str,
     pub id: String,
     pub stateless: bool,
+    pub core_records_success: bool,
 }
 
 fn is_stateless(path: &str) -> bool {
@@ -187,11 +194,15 @@ pub fn find(method: &str, path: &str) -> Option<Matched> {
     rules()
         .filter(|rule| rule.method == method)
         .find_map(|rule| {
+            let route = format!("{method} {}", rule.pattern);
             segments_match(rule.pattern, path).map(|id| Matched {
                 action: rule.action,
                 object: rule.object,
                 id,
                 stateless,
+                core_records_success: RECORDED_BY_THE_CORE
+                    .iter()
+                    .any(|(recorded, _)| *recorded == route),
             })
         })
 }

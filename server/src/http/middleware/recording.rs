@@ -1,5 +1,7 @@
+use crate::support::groups_of;
 use acloud_base::audit::Outcome;
 use acloud_core::Cloud;
+use acloud_people::groups::Which;
 use laravel::http::{Next, Request, Response, StatusCode, middleware};
 
 use crate::http::errors::{Noted, Refused};
@@ -40,6 +42,9 @@ async fn trace(mut request: Request, next: Next, stateless: bool) -> laravel::Re
     } else {
         Outcome::Ok
     };
+    if matched.core_records_success && matches!(outcome, Outcome::Ok) {
+        return Ok(response);
+    }
     let is_refused_login = account.is_none() && response.status() == StatusCode::UNAUTHORIZED;
     let claimed_login = basic_login.as_deref().filter(|_| is_refused_login);
     let proven_login = basic_login.as_deref().filter(|_| !is_refused_login);
@@ -68,9 +73,7 @@ async fn trace(mut request: Request, next: Next, stateless: bool) -> laravel::Re
 async fn label_of(cloud: &Cloud, matched: &Matched, request: &Request) -> String {
     let known = match (matched.object, matched.id.parse::<i64>()) {
         ("user", Ok(id)) => cloud.users.find(id).await.ok().map(|user| user.username),
-        ("group", Ok(id)) => cloud
-            .groups
-            .list()
+        ("group", Ok(id)) => groups_of(cloud, Which::All)
             .await
             .ok()
             .and_then(|groups| groups.into_iter().find(|group| group.id == id))

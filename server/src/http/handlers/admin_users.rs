@@ -1,3 +1,6 @@
+use crate::identity::login::Arrival;
+use crate::support::groups_of;
+use crate::support::{Account, by};
 use acloud_api::{
     AdminSessionView, AdminUser, ImportProblemView, ImportRowView, ImportUsersResult,
     InvitationView, UserDetailView, UserFactorsView,
@@ -7,12 +10,14 @@ use acloud_base::audit::Filter;
 use acloud_base::audit::search;
 use acloud_core::Cloud;
 use acloud_core::files::Usage;
-use acloud_core::groups::Group;
 use acloud_core::users::UserFilter;
 use acloud_core::users::import::{self, Outcome};
-use acloud_core::users::invitations::Invitation;
+use acloud_people::groups::Which;
+use acloud_people::groups::{self, Group};
+use acloud_people::invitations::Invitation;
 use laravel::inertia::{self, Page, props};
 use laravel::prelude::*;
+use laravel::validation::ValidRequest;
 
 use crate::http::{Failure, Result};
 use crate::support::props::{every_group, open_teams};
@@ -141,7 +146,7 @@ async fn detail(
     let id = found.id;
     let (usage, groups, sessions, factors, events) = tokio::try_join!(
         async { Ok::<_, crate::http::Failure>(cloud.files.usage(id).await?) },
-        async { Ok::<_, crate::http::Failure>(cloud.groups.of_user(id).await?) },
+        async { Ok::<_, crate::http::Failure>(groups_of(cloud, Which::Of(id)).await?) },
         sessions_of(cloud, id),
         factors_of(cloud, id),
         events_of(cloud, &found.username),
@@ -178,11 +183,15 @@ async fn others(cloud: &Cloud, id: i64) -> laravel::Result<Vec<AdminUser>> {
 }
 
 pub async fn set_groups(
+    Authenticated(account): Authenticated<Account>,
     Params(id): Params<i64>,
     cloud: Inject<Cloud>,
-    Valid(input): Valid<UserGroups>,
+    input: ValidRequest<UserGroups>,
 ) -> Result<Redirect> {
-    cloud.groups.set_for_user(id, &input.group_ids).await?;
+    let by = by(&cloud, account.user.id, Arrival::of(input.request()));
+    let mut tx = cloud.base.begin();
+    groups::set_memberships(&mut tx, &by, id, &input.group_ids).await?;
+    tx.commit().await?;
 
     Ok(Redirect::back())
 }

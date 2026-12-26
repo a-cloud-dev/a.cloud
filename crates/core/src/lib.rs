@@ -1,7 +1,6 @@
 pub mod access;
-pub mod agents;
-mod attempts;
-pub use attempts::address_key;
+pub use acloud_people::agents;
+pub use acloud_people::attempts::address_key;
 pub mod backup;
 mod batches;
 pub mod capabilities;
@@ -9,12 +8,11 @@ mod connection_room;
 pub mod events;
 pub mod files;
 mod gate;
-pub mod groups;
 pub mod health;
 pub mod hidden;
 pub mod home;
 pub mod iam;
-pub mod identity;
+pub use acloud_people::identity;
 pub mod instance;
 pub mod jobs;
 pub mod net;
@@ -22,9 +20,8 @@ pub mod news;
 pub mod notifications;
 mod old_app_data;
 pub mod outgoing;
-mod passwords;
 pub mod plugins;
-pub mod profile;
+pub use acloud_people::profile;
 pub mod search;
 pub mod security_overview;
 mod server_login;
@@ -33,12 +30,13 @@ pub mod storage_summary;
 pub mod teams;
 #[cfg(feature = "testing")]
 pub mod testing;
-pub mod throttle;
-pub mod tokens;
+pub use acloud_people::throttle;
+pub use acloud_people::tokens;
 pub mod transfers;
-pub mod users;
+pub use acloud_people::users;
 
 use std::path::{Path, PathBuf};
+use std::sync::Arc;
 use std::time::Duration;
 
 use acloud_base::{Db, Error, Result, error, secret};
@@ -56,7 +54,6 @@ pub use events::{CHANNEL_PLUGINS_CHANGED, CHANNEL_SUITE_EVENTS, EventBus, EventE
 use agents::Agents;
 use backup::Backups;
 use files::Files;
-use groups::Groups;
 use iam::Iam;
 use identity::Identity;
 use jobs::Jobs;
@@ -81,7 +78,6 @@ pub struct Cloud {
     pub blobs: Blobs,
     pub events: EventBus,
     pub files: Files,
-    pub groups: Groups,
     pub home: home::Home,
     pub iam: Iam,
     pub identity: Identity,
@@ -203,7 +199,7 @@ impl Cloud {
         let proof = acloud_base::rights::Proof::default();
         let iam = Iam::new(db.clone(), proof.clone());
         let files = Files::new(db.clone(), blobs.clone(), iam.clone());
-        let users = Users::new(db.clone(), files.gate().clone());
+        let users = Users::new(db.clone(), Arc::new(files.clone()));
         let identity = Identity::new(db.clone(), users.clone());
         let notifications = notifications::Notifications::new(db.clone());
         build_cloud(
@@ -268,7 +264,7 @@ fn build_cloud(base: CoreBase, data: &Path) -> Result<Cloud> {
     } = base;
     Ok(Cloud {
         access: access::Access::new(db.clone(), proof.clone()),
-        agents: Agents::new(db.clone(), files.clone()),
+        agents: Agents::new(db.clone(), Arc::new(files.clone())),
         backups: Backups::new(db.clone(), blobs.clone(), data.to_path_buf()),
         blobs: blobs.clone(),
         news: news::News::new(notices.clone()),
@@ -276,7 +272,6 @@ fn build_cloud(base: CoreBase, data: &Path) -> Result<Cloud> {
         live_rooms: capabilities::LiveRooms::new(db.clone(), notices),
         plugins: plugins::Plugins::new(db.clone(), proof),
         events,
-        groups: Groups::new(db.clone()),
         home: home_of(&db, &files, &identity),
         instance: instance::Instance::new(db.clone(), iam.clone()),
         iam: iam.clone(),

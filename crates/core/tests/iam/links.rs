@@ -25,10 +25,10 @@ async fn external_sharing_off_and_guests_may_not_share_outside(db: PgPool) {
         .expect("admin");
     let ann = user(&w, "ann").await;
     let guest = user(&w, "guest").await;
-    let guests = w.cloud.groups.create("guests").await.expect("group");
-    w.cloud
-        .groups
-        .set_members(guests.id, &[guest])
+    let guests = acloud_core::testing::groups::create(&w.cloud, "guests")
+        .await
+        .expect("group");
+    acloud_core::testing::groups::set_members(&w.cloud, guests.id, &[guest])
         .await
         .expect("members");
     let (ann_root, guest_root) = (root_id(&w, ann).await, root_id(&w, guest).await);

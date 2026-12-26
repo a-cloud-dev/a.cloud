@@ -187,10 +187,10 @@ async fn only_the_service_of_the_app_asks_without_a_person() {
 #[tokio::test(flavor = "multi_thread")]
 async fn leaving_a_group_counts_at_the_next_call() {
     let env = Env::new().await;
-    let group = env.cloud.groups.create("editors").await.unwrap();
-    env.cloud
-        .groups
-        .set_members(group.id, &[env.bob])
+    let group = acloud_core::testing::groups::create(&env.cloud, "editors")
+        .await
+        .unwrap();
+    acloud_core::testing::groups::set_members(&env.cloud, group.id, &[env.bob])
         .await
         .unwrap();
     let grantee = format!("group:{}", group.id);
@@ -203,7 +203,9 @@ async fn leaving_a_group_counts_at_the_next_call() {
     let ways = &env.capabilities.resources;
     assert!(ways.check(&theirs, &page("p"), "read").await.unwrap());
 
-    env.cloud.groups.set_members(group.id, &[]).await.unwrap();
+    acloud_core::testing::groups::set_members(&env.cloud, group.id, &[])
+        .await
+        .unwrap();
 
     assert!(!ways.check(&theirs, &page("p"), "read").await.unwrap());
     let list = ways.accessible(&theirs, "page", "read", None, 10).await;

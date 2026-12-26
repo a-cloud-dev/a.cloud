@@ -47,10 +47,10 @@ async fn the_list_filters_by_role_status_group_and_second_factor(app: Applicatio
     let ann = support::member(&app, "ann", false).await;
     support::member(&app, "bob", false).await;
     let cloud = app.resolve::<Cloud>().await;
-    let staff = cloud.groups.create("staff").await.expect("group");
-    cloud
-        .groups
-        .set_members(staff.id, &[ann.user.id])
+    let staff = acloud_core::testing::groups::create(&cloud, "staff")
+        .await
+        .expect("group");
+    acloud_core::testing::groups::set_members(&cloud, staff.id, &[ann.user.id])
         .await
         .expect("members");
 
@@ -86,7 +86,9 @@ async fn the_detail_page_edits_groups(app: Application) {
     let admin = support::member(&app, "root", true).await;
     let ann = support::member(&app, "ann", false).await;
     let cloud = app.resolve::<Cloud>().await;
-    let staff = cloud.groups.create("staff").await.expect("group");
+    let staff = acloud_core::testing::groups::create(&cloud, "staff")
+        .await
+        .expect("group");
     let id = ann.user.id;
 
     app.put(format!("/admin/users/{id}/groups"))
@@ -289,10 +291,10 @@ async fn the_group_page_lists_candidates_and_where_the_group_is_used(app: Applic
     let admin = support::member(&app, "root", true).await;
     let ann = support::member(&app, "ann", false).await;
     let cloud = app.resolve::<Cloud>().await;
-    let staff = cloud.groups.create("staff").await.expect("group");
-    cloud
-        .groups
-        .set_members(staff.id, &[admin.user.id])
+    let staff = acloud_core::testing::groups::create(&cloud, "staff")
+        .await
+        .expect("group");
+    acloud_core::testing::groups::set_members(&cloud, staff.id, &[admin.user.id])
         .await
         .expect("members");
     app.get(format!("/admin/groups/{}", staff.id))

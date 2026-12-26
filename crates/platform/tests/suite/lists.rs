@@ -74,10 +74,10 @@ impl World {
         let people = vec![env.ada, env.bob, carol, dave];
         let mut groups = Vec::new();
         for (label, members) in [("red", [env.bob, carol]), ("blue", [carol, dave])] {
-            let group = env.cloud.groups.create(label).await.unwrap();
-            env.cloud
-                .groups
-                .set_members(group.id, &members)
+            let group = acloud_core::testing::groups::create(&env.cloud, label)
+                .await
+                .unwrap();
+            acloud_core::testing::groups::set_members(&env.cloud, group.id, &members)
                 .await
                 .unwrap();
             groups.push(group.id);

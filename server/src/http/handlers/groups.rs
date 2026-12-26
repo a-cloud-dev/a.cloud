@@ -3,14 +3,17 @@ use acloud_base::Error;
 use acloud_core::Cloud;
 use acloud_core::iam::Principal;
 use acloud_core::users::UserFilter;
+use acloud_people::groups::{Group, GroupChange, Which, delete_groups, members, save_groups};
 use laravel::inertia::{self, Page};
 use laravel::prelude::*;
+use laravel::validation::ValidRequest;
 
 use serde_json::{Value, json};
 
 use crate::http::{Failure, Result};
+use crate::identity::login::Arrival;
 use crate::support::props::lazy_page;
-use crate::support::{Account, views};
+use crate::support::{Account, by, groups_of, views};
 
 const CANDIDATES: i64 = 1000;
 
@@ -60,9 +63,7 @@ pub async fn index(cloud: Inject<Cloud>) -> Result<Page> {
 }
 
 async fn group_list(cloud: Cloud) -> Result<Value> {
-    let groups: Vec<GroupView> = cloud
-        .groups
-        .list()
+    let groups: Vec<GroupView> = groups_of(&cloud, Which::All)
         .await?
         .iter()
         .map(views::group)
@@ -76,12 +77,10 @@ pub async fn show(
     Params(id): Params<i64>,
     cloud: Inject<Cloud>,
 ) -> Result<Page> {
-    let found = cloud
-        .groups
-        .list()
+    let only = [id];
+    let found = groups_of(&cloud, Which::Ids(&only))
         .await?
-        .into_iter()
-        .find(|group| group.id == id)
+        .pop()
         .ok_or(Error::NotFound)?;
     Ok(inertia::render(
         "admin/Group",
@@ -92,11 +91,9 @@ pub async fn show(
     ))
 }
 
-async fn group_data(cloud: Cloud, actor: i64, found: acloud_core::groups::Group) -> Result<Value> {
+async fn group_data(cloud: Cloud, actor: i64, found: Group) -> Result<Value> {
     let group = views::group(&found);
-    let members: Vec<Person> = cloud
-        .groups
-        .members(found.id)
+    let members: Vec<Person> = members(&mut *cloud.base.connection().await?, found.id)
         .await?
         .iter()
         .map(views::person)
@@ -116,18 +113,35 @@ async fn group_data(cloud: Cloud, actor: i64, found: acloud_core::groups::Group)
     Ok(json!({ "group": group, "members": members, "candidates": candidates, "usage": usage }))
 }
 
-pub async fn store(cloud: Inject<Cloud>, Valid(input): Valid<NewGroup>) -> Result<Redirect> {
-    cloud
-        .groups
-        .create(&input.name)
+pub async fn store(
+    Authenticated(account): Authenticated<Account>,
+    cloud: Inject<Cloud>,
+    input: ValidRequest<NewGroup>,
+) -> Result<Redirect> {
+    let new = GroupChange {
+        name: Some(&input.name),
+        ..GroupChange::default()
+    };
+    let by = by(&cloud, account.user.id, Arrival::of(input.request()));
+    let mut tx = cloud.base.begin();
+    save_groups(&mut tx, &by, &[new])
         .await
         .map_err(|error| Failure::on_field(error, "name"))?;
+    tx.commit().await?;
 
     Ok(Redirect::back())
 }
 
-pub async fn destroy(Params(id): Params<i64>, cloud: Inject<Cloud>) -> Result<Redirect> {
-    cloud.groups.delete(id).await?;
+pub async fn destroy(
+    Authenticated(account): Authenticated<Account>,
+    Params(id): Params<i64>,
+    cloud: Inject<Cloud>,
+    request: Request,
+) -> Result<Redirect> {
+    let by = by(&cloud, account.user.id, Arrival::of(&request));
+    let mut tx = cloud.base.begin();
+    delete_groups(&mut tx, &by, &[id]).await?;
+    tx.commit().await?;
 
     Ok(Redirect::to("/admin/groups"))
 }

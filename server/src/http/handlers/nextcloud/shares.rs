@@ -1,9 +1,11 @@
+use crate::support::groups_of;
 use acloud_base::Error;
 use acloud_core::Cloud;
 use acloud_core::files::{Entry, Permissions};
 use acloud_core::iam::Resource;
 use acloud_core::iam::catalogue::SHARE_FEDERATED;
 use acloud_core::shares::{Grantee, NewGrantee, PasswordChange, Share, ShareTerms};
+use acloud_people::groups::Which;
 use laravel::hash::Password;
 use laravel::prelude::*;
 use serde_json::{Value, json};
@@ -209,9 +211,7 @@ async fn grantee(
             Err(Error::NotFound) => Err("Sharee does not exist"),
             Err(error) => return Err(error.into()),
         },
-        GROUP_SHARE => cloud
-            .groups
-            .list()
+        GROUP_SHARE => groups_of(cloud, Which::All)
             .await?
             .iter()
             .find(|group| group.name.eq_ignore_ascii_case(target))

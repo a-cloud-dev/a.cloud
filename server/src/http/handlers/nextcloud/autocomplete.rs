@@ -1,4 +1,6 @@
+use crate::support::groups_of;
 use acloud_core::Cloud;
+use acloud_people::groups::Which;
 use laravel::prelude::*;
 use serde_json::{Value, json};
 
@@ -49,9 +51,7 @@ pub async fn show(
         }
     }
     if wanted.contains(&GROUP_TYPE) {
-        for group in cloud
-            .groups
-            .list()
+        for group in groups_of(&cloud, Which::All)
             .await?
             .iter()
             .filter(|group| group.name.to_lowercase().contains(&needle))

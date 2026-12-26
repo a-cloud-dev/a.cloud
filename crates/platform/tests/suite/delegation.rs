@@ -33,11 +33,10 @@ impl Shared {
     }
 
     async fn group(&self, members: &[i64]) -> String {
-        let group = self.env.cloud.groups.create("editors").await.unwrap();
-        self.env
-            .cloud
-            .groups
-            .set_members(group.id, members)
+        let group = acloud_core::testing::groups::create(&self.env.cloud, "editors")
+            .await
+            .unwrap();
+        acloud_core::testing::groups::set_members(&self.env.cloud, group.id, members)
             .await
             .unwrap();
         format!("group:{}", group.id)

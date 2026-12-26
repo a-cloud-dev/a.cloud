@@ -14,8 +14,10 @@ use sqlx::{Connection, PgConnection};
 
 pub mod aging;
 pub mod app_data;
+pub mod groups;
 pub mod holds;
 pub mod hooks;
+pub mod invitations;
 
 use crate::Result;
 use crate::secret::{random_token, unix_now};

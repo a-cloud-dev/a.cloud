@@ -3,6 +3,7 @@ use acloud_base::{Error, Result, Tx};
 use sqlx::PgConnection;
 
 use crate::By;
+use crate::users::User;
 
 const MAX_NAME: usize = 64;
 
@@ -63,11 +64,12 @@ pub async fn save_groups(
     for change in changes {
         let (id, added) = saved(tx.conn().await?, change).await?;
         if added {
-            events.push(event(by, "admin.group.create", id));
+            let name = change.name.unwrap_or_default().trim();
+            events.push(event(by, "admin.group.create", id, name));
         }
         if let Some(members) = change.members {
             replace_members(tx.conn().await?, id, members).await?;
-            events.push(event(by, "admin.group.members", id));
+            events.push(event(by, "admin.group.members", id, ""));
         }
         ids.push(id);
     }
@@ -135,7 +137,7 @@ pub async fn delete_groups(tx: &mut Tx, by: &By<'_>, ids: &[i64]) -> Result<()> 
     }
     let events: Vec<Event> = deleted
         .into_iter()
-        .map(|id| event(by, "admin.group.delete", id))
+        .map(|id| event(by, "admin.group.delete", id, ""))
         .collect();
     audit::record(tx, &events).await
 }
@@ -172,7 +174,17 @@ pub(crate) async fn join(tx: &mut Tx, person: i64, group_ids: &[i64]) -> Result<
     Ok(())
 }
 
-fn event(by: &By<'_>, action: &str, group: i64) -> Event {
+fn event(by: &By<'_>, action: &str, group: i64, name: &str) -> Event {
     by.event(action, Outcome::Ok)
-        .about("group", &group.to_string(), "")
+        .about("group", &group.to_string(), name)
+}
+
+pub async fn members(c: &mut PgConnection, id: i64) -> Result<Vec<User>> {
+    Ok(sqlx::query_as(
+        "SELECT u.* FROM users u JOIN group_members m ON m.user_id = u.id
+         WHERE m.group_id = $1 ORDER BY lower(u.display_name)",
+    )
+    .bind(id)
+    .fetch_all(c)
+    .await?)
 }

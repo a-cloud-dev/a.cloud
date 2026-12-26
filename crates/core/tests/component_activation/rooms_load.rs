@@ -120,7 +120,9 @@ async fn files(stage: &Stage, group: i64, count: i32) -> TestResult<i64> {
 async fn held(db: PgPool, count: i32) -> TestResult<(Capabilities, Vec<HeldStream>)> {
     let stage = staged(db.clone()).await?;
     page_with_live_kinds(&db).await?;
-    let group = stage.world.cloud.groups.create("everyone").await?.id;
+    let group = acloud_core::testing::groups::create(&stage.world.cloud, "everyone")
+        .await?
+        .id;
     let people = fill_people(&db, count * 2, group).await?;
     notes_and_lists(&db, group, count).await?;
     let first = files(&stage, group, count).await?;

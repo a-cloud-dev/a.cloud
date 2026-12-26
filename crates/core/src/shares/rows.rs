@@ -1,8 +1,8 @@
 use super::{Grantee, Share};
 use crate::files::Permissions;
-use crate::groups::Group;
 use crate::users::User;
 use crate::{Error, Result};
+use acloud_people::groups::Group;
 
 use std::sync::LazyLock;
 

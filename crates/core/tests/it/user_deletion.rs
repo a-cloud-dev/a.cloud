@@ -127,8 +127,13 @@ async fn transferring_to_a_team_folder_keeps_links_alive_and_members_in(db: PgPo
     admin(&w).await;
     let bob = user(&w, "bob").await;
     let ann = user(&w, "ann").await;
-    let staff = w.cloud.groups.create("staff").await.unwrap().id;
-    w.cloud.groups.set_members(staff, &[ann]).await.unwrap();
+    let staff = acloud_core::testing::groups::create(&w.cloud, "staff")
+        .await
+        .unwrap()
+        .id;
+    acloud_core::testing::groups::set_members(&w.cloud, staff, &[ann])
+        .await
+        .unwrap();
     let team = w.cloud.teams.create("Archive", None).await.unwrap();
     w.cloud
         .teams

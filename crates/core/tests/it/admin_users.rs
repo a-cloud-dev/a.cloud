@@ -1,7 +1,8 @@
 use acloud_base::Error;
+use acloud_core::testing::invitations;
 use acloud_core::users::UserFilter;
 use acloud_core::users::import::parse;
-use acloud_core::users::invitations::NewInvitation;
+use acloud_people::invitations::NewInvitation;
 use sqlx::PgPool;
 
 use crate::common::*;
@@ -12,10 +13,10 @@ async fn the_filters_narrow_the_list_by_role_status_group_and_second_factor(db: 
     let ann = user(&w, "ann").await;
     let bob = user(&w, "bob").await;
     let cid = user(&w, "cid").await;
-    let staff = w.cloud.groups.create("staff").await.unwrap();
-    w.cloud
-        .groups
-        .set_members(staff.id, &[ann, bob])
+    let staff = acloud_core::testing::groups::create(&w.cloud, "staff")
+        .await
+        .unwrap();
+    acloud_core::testing::groups::set_members(&w.cloud, staff.id, &[ann, bob])
         .await
         .unwrap();
     sqlx::query("UPDATE users SET is_admin = TRUE WHERE id = $1")
@@ -106,18 +107,19 @@ async fn the_filters_narrow_the_list_by_role_status_group_and_second_factor(db: 
 async fn a_person_moves_between_groups_in_one_step(db: PgPool) {
     let w = world(db);
     let ann = user(&w, "ann").await;
-    let a = w.cloud.groups.create("a").await.unwrap();
-    let b = w.cloud.groups.create("b").await.unwrap();
-    w.cloud.groups.set_for_user(ann, &[a.id]).await.unwrap();
-    w.cloud
-        .groups
-        .set_for_user(ann, &[b.id, 9999])
+    let a = acloud_core::testing::groups::create(&w.cloud, "a")
         .await
         .unwrap();
-    let now: Vec<_> = w
-        .cloud
-        .groups
-        .of_user(ann)
+    let b = acloud_core::testing::groups::create(&w.cloud, "b")
+        .await
+        .unwrap();
+    acloud_core::testing::groups::set_memberships(&w.cloud, ann, &[a.id])
+        .await
+        .unwrap();
+    acloud_core::testing::groups::set_memberships(&w.cloud, ann, &[b.id, 9999])
+        .await
+        .unwrap();
+    let now: Vec<_> = acloud_core::testing::groups::of_user(&w.cloud, ann)
         .await
         .unwrap()
         .into_iter()
@@ -130,7 +132,9 @@ async fn a_person_moves_between_groups_in_one_step(db: PgPool) {
 async fn the_import_previews_every_problem_before_it_creates_anything(db: PgPool) {
     let w = world(db);
     user(&w, "taken").await;
-    w.cloud.groups.create("Staff").await.unwrap();
+    acloud_core::testing::groups::create(&w.cloud, "Staff")
+        .await
+        .unwrap();
     let text = "username,displayName,email,groups,quotaGB,password\n\
                 ann,Ann A,ann@example.org,staff,2,a-long-enough-password\n\
                 taken,T,,,,\n\
@@ -182,7 +186,13 @@ async fn the_import_previews_every_problem_before_it_creates_anything(db: PgPool
     assert!(!done[1].created);
     assert_eq!(w.cloud.users.count().await.unwrap(), 2);
     let ann = w.cloud.users.find_by_username("ann").await.unwrap();
-    assert_eq!(w.cloud.groups.of_user(ann.id).await.unwrap().len(), 1);
+    assert_eq!(
+        acloud_core::testing::groups::of_user(&w.cloud, ann.id)
+            .await
+            .unwrap()
+            .len(),
+        1
+    );
     assert_eq!(ann.quota_bytes, Some(2_000_000_000));
 }
 
@@ -203,16 +213,19 @@ async fn imported_people_without_a_password_get_a_generated_one_that_works(db: P
 #[sqlx::test]
 async fn an_invitation_works_once_and_never_after_expiry_or_revocation(db: PgPool) {
     let w = world(db);
-    let admin = user(&w, "root").await;
-    let staff = w.cloud.groups.create("staff").await.unwrap();
+    let admin = administrator(&w, "root").await;
+    let staff = acloud_core::testing::groups::create(&w.cloud, "staff")
+        .await
+        .unwrap();
+    let only = [staff.id];
     let new = NewInvitation {
-        email: "eve@example.org".into(),
-        display_name: "Eve".into(),
-        group_ids: vec![staff.id],
+        email: "eve@example.org",
+        display_name: "Eve",
+        group_ids: &only,
         quota_bytes: Some(5),
         valid_days: 7,
     };
-    let (invitation, token) = w.cloud.users.invite(admin, &new).await.unwrap();
+    let (invitation, token) = invitations::invite(&w.cloud, admin, new).await.unwrap();
     let stored: Vec<u8> =
         sqlx::query_scalar("SELECT token_hash FROM user_invitations WHERE id = $1")
             .bind(invitation.id)
@@ -221,134 +234,121 @@ async fn an_invitation_works_once_and_never_after_expiry_or_revocation(db: PgPoo
             .unwrap();
     assert!(!String::from_utf8_lossy(&stored).contains(&token));
     assert_eq!(
-        w.cloud.users.open_invitation(&token).await.unwrap().email,
+        invitations::open(&w.cloud, &token).await.unwrap().email,
         "eve@example.org"
     );
     assert!(matches!(
-        w.cloud.users.open_invitation("nope").await,
+        invitations::open(&w.cloud, "nope").await,
         Err(Error::NotFound)
     ));
 
-    let user = w
-        .cloud
-        .users
-        .accept_invitation(&token, "eve", "a-long-enough-password")
+    let user = invitations::accept(&w.cloud, &token, "eve", "a-long-enough-password")
         .await
         .unwrap();
     assert_eq!(user.email.as_deref(), Some("eve@example.org"));
     assert_eq!(user.quota_bytes, Some(5));
-    assert_eq!(w.cloud.groups.of_user(user.id).await.unwrap().len(), 1);
-    assert!(matches!(
-        w.cloud
-            .users
-            .accept_invitation(&token, "eve2", "a-long-enough-password")
-            .await,
-        Err(Error::NotFound)
-    ));
-    assert!(
-        w.cloud
-            .users
-            .pending_invitations()
+    assert_eq!(
+        acloud_core::testing::groups::of_user(&w.cloud, user.id)
             .await
             .unwrap()
-            .is_empty()
+            .len(),
+        1
     );
-
-    let (second, other) = w
-        .cloud
-        .users
-        .invite(
-            admin,
-            &NewInvitation {
-                email: "fay@example.org".into(),
-                ..new.clone()
-            },
-        )
-        .await
-        .unwrap();
-    w.cloud.users.revoke_invitation(second.id).await.unwrap();
     assert!(matches!(
-        w.cloud
-            .users
-            .accept_invitation(&other, "fay", "a-long-enough-password")
-            .await,
+        invitations::accept(&w.cloud, &token, "eve2", "a-long-enough-password").await,
+        Err(Error::NotFound)
+    ));
+    assert!(invitations::pending(&w.cloud).await.unwrap().is_empty());
+
+    let (second, other) = invitations::invite(
+        &w.cloud,
+        admin,
+        NewInvitation {
+            email: "fay@example.org",
+            ..new
+        },
+    )
+    .await
+    .unwrap();
+    invitations::revoke(&w.cloud, second.id).await.unwrap();
+    assert!(matches!(
+        invitations::accept(&w.cloud, &other, "fay", "a-long-enough-password").await,
         Err(Error::NotFound)
     ));
 
-    let (third, late) = w
-        .cloud
-        .users
-        .invite(
-            admin,
-            &NewInvitation {
-                email: "gus@example.org".into(),
-                ..new.clone()
-            },
-        )
-        .await
-        .unwrap();
+    let (third, late) = invitations::invite(
+        &w.cloud,
+        admin,
+        NewInvitation {
+            email: "gus@example.org",
+            ..new
+        },
+    )
+    .await
+    .unwrap();
     sqlx::query("UPDATE user_invitations SET expires_at = 1 WHERE id = $1")
         .bind(third.id)
         .execute(&w.db)
         .await
         .unwrap();
     assert!(matches!(
-        w.cloud
-            .users
-            .accept_invitation(&late, "gus", "a-long-enough-password")
-            .await,
+        invitations::accept(&w.cloud, &late, "gus", "a-long-enough-password").await,
         Err(Error::NotFound)
     ));
     assert!(
-        w.cloud
-            .users
-            .invite(
-                admin,
-                &NewInvitation {
-                    valid_days: 31,
-                    ..new.clone()
-                }
-            )
-            .await
-            .is_err()
+        invitations::invite(
+            &w.cloud,
+            admin,
+            NewInvitation {
+                valid_days: 31,
+                ..new
+            }
+        )
+        .await
+        .is_err()
     );
     assert!(
-        w.cloud
-            .users
-            .invite(
-                admin,
-                &NewInvitation {
-                    email: "eve@example.org".into(),
-                    ..new
-                }
-            )
-            .await
-            .is_err()
+        invitations::invite(
+            &w.cloud,
+            admin,
+            NewInvitation {
+                email: "eve@example.org",
+                ..new
+            }
+        )
+        .await
+        .is_err()
     );
 }
 
 #[sqlx::test]
 async fn a_taken_username_keeps_the_invitation_usable(db: PgPool) {
     let w = world(db);
-    let admin = user(&w, "root").await;
+    let admin = administrator(&w, "root").await;
     let new = NewInvitation {
-        email: "hal@example.org".into(),
-        display_name: String::new(),
-        group_ids: vec![],
+        email: "hal@example.org",
+        display_name: "",
+        group_ids: &[],
         quota_bytes: None,
         valid_days: 1,
     };
-    let (_, token) = w.cloud.users.invite(admin, &new).await.unwrap();
+    let (_, token) = invitations::invite(&w.cloud, admin, new).await.unwrap();
     assert!(
-        w.cloud
-            .users
-            .accept_invitation(&token, "root", "a-long-enough-password")
+        invitations::accept(&w.cloud, &token, "root", "a-long-enough-password")
             .await
             .is_err()
     );
-    w.cloud
-        .users
-        .accept_invitation(&token, "hal", "a-long-enough-password")
+    invitations::accept(&w.cloud, &token, "hal", "a-long-enough-password")
         .await
         .unwrap();
+}
+
+async fn administrator(w: &World, name: &str) -> i64 {
+    let id = user(w, name).await;
+    sqlx::query("UPDATE users SET is_admin = TRUE WHERE id = $1")
+        .bind(id)
+        .execute(&w.db)
+        .await
+        .expect("admin");
+    id
 }

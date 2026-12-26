@@ -186,8 +186,12 @@ async fn group_shares_union_with_user_shares_and_groups_cannot_be_left(db: PgPoo
     let bob = user(&w, "bob").await;
     let ar = root_id(&w, ann).await;
     let docs = dir(&w, ann, ar, "docs").await.node.id;
-    let group = w.cloud.groups.create("team").await.unwrap();
-    w.cloud.groups.set_members(group.id, &[bob]).await.unwrap();
+    let group = acloud_core::testing::groups::create(&w.cloud, "team")
+        .await
+        .unwrap();
+    acloud_core::testing::groups::set_members(&w.cloud, group.id, &[bob])
+        .await
+        .unwrap();
     w.cloud
         .shares
         .create(

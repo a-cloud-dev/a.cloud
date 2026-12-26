@@ -44,8 +44,12 @@ async fn a_removed_group_member_loses_access_at_once(db: PgPool) {
     let w = world(db);
     let alice = user(&w, "alice").await;
     let bob = user(&w, "bob").await;
-    let group = w.cloud.groups.create("team").await.unwrap();
-    w.cloud.groups.set_members(group.id, &[bob]).await.unwrap();
+    let group = acloud_core::testing::groups::create(&w.cloud, "team")
+        .await
+        .unwrap();
+    acloud_core::testing::groups::set_members(&w.cloud, group.id, &[bob])
+        .await
+        .unwrap();
     let root = root_id(&w, alice).await;
     let docs = dir(&w, alice, root, "Team").await.node.id;
     file(&w, alice, docs, "protokoll.txt", "sitzungsprotokoll").await;
@@ -61,7 +65,9 @@ async fn a_removed_group_member_loses_access_at_once(db: PgPool) {
         .await
         .unwrap();
     assert_eq!(hits(&find(&w, bob, "protokoll").await).len(), 1);
-    w.cloud.groups.set_members(group.id, &[]).await.unwrap();
+    acloud_core::testing::groups::set_members(&w.cloud, group.id, &[])
+        .await
+        .unwrap();
     assert!(hits(&find(&w, bob, "protokoll").await).is_empty());
 }
 

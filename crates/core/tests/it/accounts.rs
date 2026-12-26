@@ -212,22 +212,31 @@ async fn login_flows_issue_tokens_once_and_never_for_disabled_users(db: PgPool) 
 async fn groups_validate_members_and_reject_unknown_ids(db: PgPool) {
     let w = world(db);
     let ann = user(&w, "ann").await;
-    let group = w.cloud.groups.create(" team ").await.unwrap();
-    assert!(matches!(
-        w.cloud.groups.create("TEAM").await,
-        Err(Error::AlreadyExists(_))
-    ));
-    w.cloud
-        .groups
-        .set_members(group.id, &[ann, ann, 999])
+    let group = acloud_core::testing::groups::create(&w.cloud, " team ")
         .await
         .unwrap();
-    assert_eq!(w.cloud.groups.members(group.id).await.unwrap().len(), 1);
     assert!(matches!(
-        w.cloud.groups.set_members(999, &[ann]).await,
+        acloud_core::testing::groups::create(&w.cloud, "TEAM").await,
+        Err(Error::AlreadyExists(_))
+    ));
+    acloud_core::testing::groups::set_members(&w.cloud, group.id, &[ann, ann, 999])
+        .await
+        .unwrap();
+    assert_eq!(
+        acloud_core::testing::groups::members(&w.cloud, group.id)
+            .await
+            .unwrap()
+            .len(),
+        1
+    );
+    assert!(matches!(
+        acloud_core::testing::groups::set_members(&w.cloud, 999, &[ann]).await,
         Err(Error::NotFound)
     ));
-    assert_eq!(w.cloud.groups.list().await.unwrap()[0].member_count, 1);
+    assert_eq!(
+        acloud_core::testing::groups::list(&w.cloud).await.unwrap()[0].member_count,
+        1
+    );
     store(&w.cloud.base, "k", "v").await.unwrap();
     assert_eq!(
         stored(&w.cloud.base, "k").await.unwrap().as_deref(),

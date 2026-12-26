@@ -10,9 +10,9 @@ use super::{
 use super::{NewGrantee, PasswordChange, Share, ShareTerms, Shares, validate_terms};
 use crate::files::Permissions;
 use crate::files::txn::Held;
-use crate::passwords::hash_password;
 use crate::secret::{random_token, unix_now};
 use crate::{Error, Result};
+use acloud_people::passwords::hash_password;
 
 const TOKEN_LENGTH: usize = 15;
 

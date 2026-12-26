@@ -108,8 +108,12 @@ async fn reshares_and_links_die_with_group_membership(db: PgPool) {
     );
     let root = root_id(&w, a).await;
     let f = dir(&w, a, root, "f").await.node.id;
-    let group = w.cloud.groups.create("g").await.unwrap();
-    w.cloud.groups.set_members(group.id, &[b]).await.unwrap();
+    let group = acloud_core::testing::groups::create(&w.cloud, "g")
+        .await
+        .unwrap();
+    acloud_core::testing::groups::set_members(&w.cloud, group.id, &[b])
+        .await
+        .unwrap();
     w.cloud
         .shares
         .create(a, f, NewGrantee::Group(group.id), terms(Permissions::ALL))
@@ -120,7 +124,9 @@ async fn reshares_and_links_die_with_group_membership(db: PgPool) {
     assert!(w.cloud.shares.open_link(&token).await.is_ok());
     assert!(w.cloud.files.find(c, f).await.is_ok());
 
-    w.cloud.groups.set_members(group.id, &[]).await.unwrap();
+    acloud_core::testing::groups::set_members(&w.cloud, group.id, &[])
+        .await
+        .unwrap();
     assert!(w.cloud.files.find(b, f).await.is_err());
     assert!(w.cloud.files.find(c, f).await.is_err());
     assert!(matches!(
@@ -132,9 +138,13 @@ async fn reshares_and_links_die_with_group_membership(db: PgPool) {
         Err(Error::NotFound)
     ));
 
-    w.cloud.groups.set_members(group.id, &[b]).await.unwrap();
+    acloud_core::testing::groups::set_members(&w.cloud, group.id, &[b])
+        .await
+        .unwrap();
     assert!(w.cloud.shares.open_link(&token).await.is_ok());
-    w.cloud.groups.delete(group.id).await.unwrap();
+    acloud_core::testing::groups::delete(&w.cloud, group.id)
+        .await
+        .unwrap();
     assert!(matches!(
         w.cloud.shares.open_link(&token).await,
         Err(Error::NotFound)

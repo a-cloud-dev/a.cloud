@@ -167,7 +167,9 @@ async fn a_shared_resource_keeps_someone_who_may_share_it() {
     let team = Team::new().await;
     let nobody = format!("{}=read", team.ada);
     let manager = format!("{}=share,read", team.ada);
-    let empty = team.env.cloud.groups.create("empty").await.unwrap();
+    let empty = acloud_core::testing::groups::create(&team.env.cloud, "empty")
+        .await
+        .unwrap();
     let empty = format!("group:{}", empty.id);
     let lines = team
         .env

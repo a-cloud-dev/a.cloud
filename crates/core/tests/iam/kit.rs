@@ -18,10 +18,10 @@ pub async fn site_admin(w: &World, username: &str) -> i64 {
 }
 
 pub async fn group(w: &World, name: &str, members: &[i64]) -> i64 {
-    let group = w.cloud.groups.create(name).await.expect("group");
-    w.cloud
-        .groups
-        .set_members(group.id, members)
+    let group = acloud_core::testing::groups::create(&w.cloud, name)
+        .await
+        .expect("group");
+    acloud_core::testing::groups::set_members(&w.cloud, group.id, members)
         .await
         .expect("members");
     group.id

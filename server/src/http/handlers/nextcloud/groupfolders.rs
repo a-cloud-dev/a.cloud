@@ -1,6 +1,8 @@
+use crate::support::groups_of;
 use acloud_base::Error;
 use acloud_core::Cloud;
 use acloud_core::teams::TeamFolder;
+use acloud_people::groups::Which;
 use laravel::prelude::*;
 use serde_json::{Map, Value, json};
 
@@ -68,9 +70,7 @@ fn failed(ocs: Ocs, error: Error) -> laravel::Result<Response> {
 }
 
 async fn group_id(cloud: &Cloud, name: &str) -> Result<i64, Error> {
-    cloud
-        .groups
-        .list()
+    groups_of(cloud, Which::All)
         .await?
         .into_iter()
         .find(|group| group.name.eq_ignore_ascii_case(name))
