@@ -33,6 +33,7 @@ async fn paged(
     let mut after: Option<String> = None;
     loop {
         let page = capabilities
+            .resources
             .people_of(
                 by,
                 PeopleAsked {
@@ -73,6 +74,7 @@ async fn the_people_of_a_thing_are_exactly_those_whose_own_check_allows_it() {
         let everyone = paged(capabilities, &job, asked(id, None)).await.unwrap();
         assert_eq!(everyone, expected, "{id}");
         let readers = capabilities
+            .resources
             .people_of(&job, asked(id, Some("read")))
             .await
             .unwrap();
@@ -81,7 +83,7 @@ async fn the_people_of_a_thing_are_exactly_those_whose_own_check_allows_it() {
         assert_eq!(readers.people, reading, "{id}");
         for (user, theirs) in &checked {
             let by = acting(&world.env, *user, "main");
-            let answer = capabilities.people_of(&by, asked(id, None)).await;
+            let answer = capabilities.resources.people_of(&by, asked(id, None)).await;
             if !sees(&theirs[id]) {
                 assert!(matches!(answer, Err(CapabilityError::NotFound)), "{id}");
             } else {
@@ -99,9 +101,14 @@ async fn a_thing_for_everyone_names_every_enabled_person_and_an_unknown_one_nobo
     let by = acting(&env, env.ada, "main");
     let job = in_a_job(&by);
     let capabilities = &env.capabilities;
-    capabilities.register(&by, "page", "open").await.unwrap();
+    capabilities
+        .resources
+        .register(&by, "page", "open")
+        .await
+        .unwrap();
     let read = ["read".to_owned()];
     capabilities
+        .resources
         .share(&by, "page", "open", Grantee::Everyone, &read)
         .await
         .unwrap();
@@ -110,23 +117,45 @@ async fn a_thing_for_everyone_names_every_enabled_person_and_an_unknown_one_nobo
     };
     let question = asked("open", Some("read"));
 
-    let all = names(capabilities.people_of(&job, question).await.unwrap());
+    let all = names(
+        capabilities
+            .resources
+            .people_of(&job, question)
+            .await
+            .unwrap(),
+    );
     set_disabled(&env, true).await;
-    let enabled = names(capabilities.people_of(&job, question).await.unwrap());
+    let enabled = names(
+        capabilities
+            .resources
+            .people_of(&job, question)
+            .await
+            .unwrap(),
+    );
 
     assert!(all.contains(&env.bob.to_string()), "{all:?}");
     assert!(!enabled.contains(&env.bob.to_string()), "{enabled:?}");
     assert!(enabled.contains(&env.ada.to_string()), "{enabled:?}");
     for by in [&by, &job] {
-        let unknown = capabilities.people_of(by, asked("nothing", None)).await;
+        let unknown = capabilities
+            .resources
+            .people_of(by, asked("nothing", None))
+            .await;
         assert!(matches!(unknown, Err(CapabilityError::NotFound)));
     }
     let too_many = PeopleAsked {
         limit: MAX_PEOPLE + 1,
         ..question
     };
-    assert!(capabilities.people_of(&job, too_many).await.is_err());
+    assert!(
+        capabilities
+            .resources
+            .people_of(&job, too_many)
+            .await
+            .is_err()
+    );
     let undeclared = capabilities
+        .resources
         .people_of(&job, asked("open", Some("fly")))
         .await;
     assert!(matches!(undeclared, Err(CapabilityError::Invalid(_))));

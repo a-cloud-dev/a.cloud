@@ -39,7 +39,7 @@ async fn a_rule_against_reading_hides_a_thing_from_everything_that_shows_it() {
 
     let told = env.notes(&[&["notify", "shared", "p", "", &bob]]).await;
     let theirs = acting(&env, env.bob, "main");
-    let ways = &env.capabilities;
+    let ways = &env.capabilities.resources;
     let written = ways.accessible(&theirs, "page", "write", None, 10).await;
     let by = acting(&env, env.ada, "main");
     let asked = PeopleAsked {
@@ -69,7 +69,7 @@ async fn a_rule_against_reading_hides_a_thing_from_everything_that_shows_it() {
 async fn every_action_but_seeing_shows_nothing() {
     let env = Env::new().await;
     let by = acting(&env, env.ada, "main");
-    let ways = &env.capabilities;
+    let ways = &env.capabilities.resources;
     ways.register(&by, "page", "p").await.unwrap();
     let actions = ["write", "delete"];
     store::old_share(&env.cloud.db, NOTES, ("page", "p"), Some(env.bob), &actions)
@@ -116,9 +116,14 @@ async fn what_shows_a_thing_is_what_the_app_of_its_own_scope_declares() {
         .unwrap();
     activate_elsewhere(&env, other).await;
     let by = acting(&env, env.ada, ELSEWHERE);
-    env.capabilities.register(&by, "page", "q").await.unwrap();
+    env.capabilities
+        .resources
+        .register(&by, "page", "q")
+        .await
+        .unwrap();
     let read = ["read".to_owned()];
     env.capabilities
+        .resources
         .share(&by, "page", "q", Grantee::User(env.bob), &read)
         .await
         .unwrap();
@@ -132,7 +137,11 @@ async fn what_shows_a_thing_is_what_the_app_of_its_own_scope_declares() {
         id: "q".to_owned(),
     };
 
-    let watches = env.capabilities.may_watch(watcher, &subject).await;
+    let watches = env
+        .capabilities
+        .resources
+        .may_watch(watcher, &subject)
+        .await;
 
     assert!(!watches.unwrap());
 }

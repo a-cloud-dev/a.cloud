@@ -171,7 +171,7 @@ impl Engine {
             Err(reason) => Err(reason),
         };
         match outcome {
-            Ok(()) => capabilities.work_done(delivery).await?,
+            Ok(()) => capabilities.work.done(delivery).await?,
             Err(reason) => {
                 tracing::warn!(
                     plugin = delivery.plugin,
@@ -180,7 +180,8 @@ impl Engine {
                     "work failed"
                 );
                 capabilities
-                    .work_failed(delivery, &reason, now_micros())
+                    .work
+                    .failed(delivery, &reason, now_micros())
                     .await?;
             }
         }
@@ -202,7 +203,8 @@ impl Engine {
         let found = self
             .services
             .capabilities
-            .claim_work(DEFAULT_COMPONENT_SCOPE, claim)
+            .work
+            .claim(DEFAULT_COMPONENT_SCOPE, claim)
             .await?
             .pop();
         if let Some(delivery) = &found {

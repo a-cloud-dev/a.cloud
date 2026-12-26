@@ -16,7 +16,7 @@ async fn until_waiting(doors: &Doors, wanted: i64) {
         user: doors.world.member.user.id,
     };
     let started = Instant::now();
-    while capabilities.waiting_uploads(by).await.expect("counted") != wanted {
+    while capabilities.uploads.waiting(by).await.expect("counted") != wanted {
         assert!(started.elapsed() < Duration::from_secs(20), "{wanted}");
         tokio::time::sleep(Duration::from_millis(2)).await;
     }

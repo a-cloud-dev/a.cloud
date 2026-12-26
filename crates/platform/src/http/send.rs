@@ -128,7 +128,10 @@ impl Gateway {
             Body::Blob(id) => id,
         };
         let (capabilities, invocation) = (exchange.capabilities, exchange.invocation);
-        let found = capabilities.blob(invocation, id, exchange.blobs).await?;
+        let found = capabilities
+            .blobs
+            .find(invocation, id, exchange.blobs)
+            .await?;
         if found.size > MAX_BODY as u64 {
             return Err(CapabilityError::Limit("a request is 32 MiB at most".into()));
         }
@@ -136,7 +139,8 @@ impl Gateway {
         while (content.len() as u64) < found.size {
             let range = (content.len() as u64, CHUNK);
             let part = capabilities
-                .read_blob(invocation, id, range, exchange.blobs)
+                .blobs
+                .read(invocation, id, range, exchange.blobs)
                 .await?;
             if part.is_empty() {
                 return Err(CapabilityError::Unavailable);

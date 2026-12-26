@@ -1,3 +1,4 @@
+use super::Resources;
 use serde_json::json;
 use sqlx::{PgConnection, Postgres, Transaction};
 
@@ -5,7 +6,7 @@ use super::delegation::require_manager_left;
 use super::members::{MAX_SHARES_PER_RESOURCE, NewShare};
 use super::{Member, Resource, audited, check_reference, lock_resource, owned};
 use crate::capabilities::identity::require_user;
-use crate::capabilities::{Capabilities, CapabilityError, CapabilityResult, Invocation};
+use crate::capabilities::{CapabilityError, CapabilityResult, Invocation};
 use crate::secret::unix_now;
 
 async fn insert_resource(
@@ -36,7 +37,7 @@ async fn insert_resource(
     Ok(())
 }
 
-impl Capabilities {
+impl Resources {
     pub async fn register(
         &self,
         invocation: &Invocation,

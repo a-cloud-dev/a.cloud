@@ -6,9 +6,10 @@ use base64::engine::general_purpose::STANDARD;
 use serde_json::{Value, json};
 use sqlx::PgConnection;
 
+use super::WorkQueue;
 use super::rest::NextWork;
 use super::schedule::next_run;
-use crate::capabilities::{Capabilities, CapabilityResult, audit};
+use crate::capabilities::{CapabilityResult, audit};
 
 const FAN_OUT: &str = include_str!("../../../sql/plugins/work_fan_out.sql");
 const CHANGED_SCHEDULES: &str = include_str!("../../../sql/plugins/work_schedules.sql");
@@ -197,17 +198,17 @@ async fn drop_schedule(
     Ok(())
 }
 
-impl Capabilities {
-    pub async fn prepare_work(&self, scope: &str, now: i64) -> CapabilityResult<()> {
+impl WorkQueue {
+    pub(in crate::capabilities) async fn fan_out(&self, scope: &str) -> CapabilityResult<()> {
         sqlx::query(FAN_OUT).bind(scope).execute(&self.db).await?;
-        self.index_waiting(scope).await?;
-        self.watch_files(scope, now).await;
-        self.drop_abandoned_blobs(now.div_euclid(MICROS)).await?;
-        self.drop_unused_openings(now.div_euclid(MICROS)).await?;
-        self.run_schedules(scope, now).await
+        Ok(())
     }
 
-    async fn run_schedules(&self, scope: &str, now: i64) -> CapabilityResult<()> {
+    pub(in crate::capabilities) async fn run_schedules(
+        &self,
+        scope: &str,
+        now: i64,
+    ) -> CapabilityResult<()> {
         let changed: Vec<(String, String, Option<String>)> = sqlx::query_as(CHANGED_SCHEDULES)
             .bind(scope)
             .bind(now)
@@ -229,7 +230,7 @@ impl Capabilities {
         Ok(())
     }
 
-    pub(super) async fn next_work(&self, scope: &str, now: i64) -> CapabilityResult<NextWork> {
+    pub(super) async fn next(&self, scope: &str, now: i64) -> CapabilityResult<NextWork> {
         Ok(sqlx::query_as(NEXT.as_str())
             .bind(scope)
             .bind(now)
@@ -237,11 +238,7 @@ impl Capabilities {
             .await?)
     }
 
-    pub async fn claim_work(
-        &self,
-        scope: &str,
-        claim: Claim<'_>,
-    ) -> CapabilityResult<Vec<Delivery>> {
+    pub async fn claim(&self, scope: &str, claim: Claim<'_>) -> CapabilityResult<Vec<Delivery>> {
         let (plugins, running): (Vec<&str>, Vec<i64>) = claim
             .running
             .iter()
@@ -260,7 +257,7 @@ impl Capabilities {
         Ok(rows.into_iter().map(|row| delivery(scope, row)).collect())
     }
 
-    pub async fn work_done(&self, delivery: &Delivery) -> CapabilityResult<()> {
+    pub async fn done(&self, delivery: &Delivery) -> CapabilityResult<()> {
         sqlx::query(DONE)
             .bind(delivery.id)
             .execute(&self.db)
@@ -268,7 +265,7 @@ impl Capabilities {
         Ok(())
     }
 
-    pub async fn work_failed(
+    pub async fn failed(
         &self,
         delivery: &Delivery,
         reason: &str,

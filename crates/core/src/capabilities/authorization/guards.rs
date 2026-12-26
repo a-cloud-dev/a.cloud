@@ -1,3 +1,4 @@
+use super::Resources;
 use std::collections::HashMap;
 
 use serde::{Deserialize, Serialize};
@@ -8,7 +9,7 @@ use sqlx::types::Json;
 use super::others::REGISTERED;
 use super::{audited, check_reference, lock_resource, owned};
 use crate::capabilities::identity::require_user;
-use crate::capabilities::{Capabilities, CapabilityError, CapabilityResult, Invocation};
+use crate::capabilities::{CapabilityError, CapabilityResult, Invocation};
 use crate::iam::plugin::{LiveRights, declared_kinds};
 
 const MAX_LISTS: usize = 10;
@@ -58,7 +59,7 @@ impl RoomGuard {
     }
 }
 
-impl Capabilities {
+impl Resources {
     async fn check_guard(
         &self,
         invocation: &Invocation,

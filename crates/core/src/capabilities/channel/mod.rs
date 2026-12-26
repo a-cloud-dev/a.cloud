@@ -10,6 +10,7 @@ use tokio::sync::{OnceCell, broadcast};
 
 pub use documents::{Appended, Backlog, LiveDocument, LiveOp};
 pub use members::{LiveMember, Membership};
+pub use plugin::LiveDocuments;
 
 use crate::access::Access;
 use crate::events::EventBus;

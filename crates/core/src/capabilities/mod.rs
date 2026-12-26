@@ -16,30 +16,29 @@ mod outgoing;
 pub mod peers;
 mod pending;
 mod recent;
-mod reservations;
 pub mod secrets;
 pub mod servers;
 pub mod settings;
 pub mod sql;
 pub(crate) use sql::{APP_DATA, lock_plugin};
-mod staged;
 mod transaction;
-mod uploads;
 mod webhooks;
 mod work;
 
 pub use authorization::{
     Accessible, AccessiblePage, Grantee, HeldRoom, HeldStream, MAX_PAGE, MAX_PEOPLE, Member,
-    PeopleAsked, PeoplePage, PersonActions, Resource, ResourceShare, RoomGuard, RoomRight,
-    RoomRights, RoomStanding, StreamStanding, Watcher,
+    PeopleAsked, PeoplePage, PersonActions, Resource, ResourceShare, Resources, RoomGuard,
+    RoomRight, RoomRights, RoomStanding, StreamStanding, Watcher,
 };
-pub use blobs::{CallBlobs, PluginBlob};
+pub use blobs::{
+    AppBlobs, BlobUpload, CallBlobs, MAX_UPLOAD_BYTES, PluginBlob, PluginFile, Uploader, Uploads,
+};
 pub use channel::{
-    Appended, Backlog, LIVE_ROOMS, LiveDocument, LiveMember, LiveOp, LiveRooms, MAX_BATCH_BYTES,
-    MAX_BATCH_OPS, MAX_PRESENCE_BYTES, MAX_SIGNAL_BYTES, MAX_SNAPSHOT_BYTES, Membership, Room,
-    RoomEvent, RoomNotice,
+    Appended, Backlog, LIVE_ROOMS, LiveDocument, LiveDocuments, LiveMember, LiveOp, LiveRooms,
+    MAX_BATCH_BYTES, MAX_BATCH_OPS, MAX_PRESENCE_BYTES, MAX_SIGNAL_BYTES, MAX_SNAPSHOT_BYTES,
+    Membership, Room, RoomEvent, RoomNotice,
 };
-pub use directory::{Party, PartyRef};
+pub use directory::{Directory, Party, PartyRef};
 pub use drive::{
     DefaultFor, FileGrant, FilePage, FolderGrant, GivenFile, Giving, Keep, LiveOpener, OpenDefault,
     PluginEntry,
@@ -54,19 +53,18 @@ pub use log::{Level, LogLine};
 pub use news::{HeardNews, NewsFeed, PluginNews};
 pub use notices::Notice;
 pub use outgoing::{
-    MailAddressee, MailAttachment, MailDraft, MailIdentity, SendRequest, Submitted,
+    MailAddressee, MailAttachment, MailDraft, MailIdentity, OutgoingMail, SendRequest, Submitted,
 };
 pub use secrets::{MadeKey, NewSecret, OwnKeys, Secret, Secrets};
 pub use servers::{ApprovedServer, Servers};
 pub use settings::{MAX_SETTING_TEXT, SettingChange, SettingValue, Settings, declared_settings};
-pub use staged::{BlobUpload, MAX_UPLOAD_BYTES};
 pub use transaction::PlatformTransaction;
-pub use uploads::{PluginFile, Uploader};
 pub use webhooks::{Hook, HookRefusal, OpenedHook, Report, Webhooks};
-pub use work::{Claim, Delivery, NewJob, Work, WorkRest};
+pub use work::{Claim, Delivery, NewJob, Work, WorkQueue, WorkRest};
 
 use std::sync::Arc;
 
+use acloud_files::blobs::Blobs;
 use sqlx::pool::PoolConnection;
 use sqlx::{PgPool, Postgres};
 
@@ -134,16 +132,23 @@ pub struct Invocation {
     pub principal: Principal,
 }
 
+const MICROS: i64 = 1_000_000;
+
 #[derive(Clone)]
 pub struct Capabilities {
+    pub resources: Resources,
+    pub directory: Directory,
+    pub work: WorkQueue,
+    pub blobs: AppBlobs,
+    pub uploads: Uploads,
+    pub outgoing: OutgoingMail,
+    pub live: LiveDocuments,
     pub settings: Settings,
     pub servers: Servers,
     pub secrets: Secrets,
     pub keys: OwnKeys,
     pub webhooks: Webhooks,
     db: PgPool,
-    reservations: reservations::Reservations,
-    blobs: Option<acloud_files::blobs::Blobs>,
     files: Option<crate::files::Files>,
     painter: Option<Arc<dyn crate::files::PreviewPainter>>,
     proof: Proof,
@@ -151,7 +156,15 @@ pub struct Capabilities {
 
 impl Capabilities {
     pub fn new(db: PgPool) -> Self {
+        let blobs = AppBlobs::new(db.clone(), None);
         Self {
+            resources: Resources::new(db.clone()),
+            directory: Directory::new(db.clone()),
+            work: WorkQueue::new(db.clone()),
+            uploads: Uploads::new(blobs.clone()),
+            outgoing: OutgoingMail::new(db.clone(), blobs.clone()),
+            blobs,
+            live: LiveDocuments::new(db.clone()),
             settings: Settings::new(db.clone()),
             servers: Servers::new(db.clone()),
             secrets: Secrets::new(db.clone(), Vault::default()),
@@ -162,12 +175,30 @@ impl Capabilities {
                 public_url: "".into(),
             },
             db,
-            reservations: reservations::Reservations::default(),
-            blobs: None,
             files: None,
             painter: None,
             proof: Proof::default(),
         }
+    }
+
+    pub fn with_blobs(self, blobs: Blobs) -> Self {
+        let blobs = AppBlobs::new(self.db.clone(), Some(blobs));
+        Self {
+            uploads: Uploads::new(blobs.clone()),
+            outgoing: OutgoingMail::new(self.db.clone(), blobs.clone()),
+            blobs,
+            ..self
+        }
+    }
+
+    pub async fn prepare_work(&self, scope: &str, now: i64) -> CapabilityResult<()> {
+        self.work.fan_out(scope).await?;
+        self.index_waiting(scope).await?;
+        self.watch_files(scope, now).await;
+        let seconds = now.div_euclid(MICROS);
+        self.blobs.drop_abandoned(seconds).await?;
+        self.drop_unused_openings(seconds).await?;
+        self.work.run_schedules(scope, now).await
     }
 
     pub fn with_proof(self, proof: Proof) -> Self {

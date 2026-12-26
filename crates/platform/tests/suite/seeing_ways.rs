@@ -8,7 +8,7 @@ use crate::rights_rules::{deny, page, watches};
 async fn may_anything(env: &Env, user: i64, share: i64) -> Vec<(&'static str, bool)> {
     let theirs = acting(env, user, "main");
     let by = acting(env, env.ada, "main");
-    let ways = &env.capabilities;
+    let ways = &env.capabilities.resources;
     let (id, resource) = (user.to_string(), page("p"));
     let asked = PeopleAsked {
         kind: "page",
@@ -64,7 +64,7 @@ async fn may_anything(env: &Env, user: i64, share: i64) -> Vec<(&'static str, bo
 
 async fn shared_page(env: &Env) -> i64 {
     let by = acting(env, env.ada, "main");
-    let ways = &env.capabilities;
+    let ways = &env.capabilities.resources;
     ways.register(&by, "page", "p").await.unwrap();
     let all = ["share", "read", "write", "delete"].map(str::to_owned);
     ways.share(&by, "page", "p", Grantee::User(env.bob), &all)

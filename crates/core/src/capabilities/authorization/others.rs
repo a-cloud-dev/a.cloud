@@ -1,3 +1,4 @@
+use super::Resources;
 use std::collections::BTreeSet;
 
 use sqlx::PgConnection;
@@ -9,7 +10,7 @@ use super::{Resource, check_reference, owned, unavailable};
 use crate::capabilities::identity::MAX_LOOKUP;
 use crate::capabilities::identity::asking;
 use crate::capabilities::live::LiveSubject;
-use crate::capabilities::{Capabilities, CapabilityError, CapabilityResult, Invocation};
+use crate::capabilities::{CapabilityError, CapabilityResult, Invocation};
 use crate::iam::plugin::{Granted, Key, PluginRules, Shows};
 
 const PEOPLE: &str = "SELECT a.place, u.id AS person,
@@ -164,7 +165,7 @@ fn require_a_right(
     }
 }
 
-impl Capabilities {
+impl Resources {
     pub async fn allowed(
         &self,
         invocation: &Invocation,

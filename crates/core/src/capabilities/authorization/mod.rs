@@ -14,13 +14,13 @@ mod standing;
 mod visible;
 
 use serde_json::{Value, json};
-use sqlx::{PgConnection, Postgres, Transaction};
+use sqlx::{PgConnection, PgPool, Postgres, Transaction};
 
 use self::delegation::{Change, require_manager_left, require_may_change};
 use self::members::NewShare;
 use self::standing::Standing;
 use super::audit::record;
-use super::{Capabilities, CapabilityError, CapabilityResult, Invocation};
+use super::{CapabilityError, CapabilityResult, Invocation};
 use crate::capabilities::identity::require_user;
 
 pub use guards::{RoomGuard, RoomRight};
@@ -134,7 +134,16 @@ async fn audited(
     Ok(())
 }
 
-impl Capabilities {
+#[derive(Clone)]
+pub struct Resources {
+    db: PgPool,
+}
+
+impl Resources {
+    pub const fn new(db: PgPool) -> Self {
+        Self { db }
+    }
+
     pub async fn check(
         &self,
         invocation: &Invocation,

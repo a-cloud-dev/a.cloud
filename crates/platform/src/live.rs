@@ -80,7 +80,8 @@ impl Call<'_> {
     async fn state(&self, id: &str) -> Result<String, Fault> {
         let found = self
             .capabilities
-            .blob(self.invocation, id, self.blobs)
+            .blobs
+            .find(self.invocation, id, self.blobs)
             .await
             .map_err(fault)?;
         if found.size > MAX_SNAPSHOT_BYTES as u64 {
@@ -92,7 +93,8 @@ impl Call<'_> {
             let range = (bytes.len() as u64, PIECE);
             let piece = self
                 .capabilities
-                .read_blob(self.invocation, id, range, self.blobs)
+                .blobs
+                .read(self.invocation, id, range, self.blobs)
                 .await
                 .map_err(fault)?;
             if piece.is_empty() {
@@ -111,12 +113,14 @@ async fn answered(held: Call<'_>, mut found: LiveDocument) -> Result<Val, Fault>
         Some(state) => {
             let mut upload = held
                 .capabilities
-                .start_upload("state", "text/plain")
+                .blobs
+                .start("state", "text/plain")
                 .map_err(fault)?;
             upload.write(state.as_bytes()).await.map_err(fault)?;
             let made = held
                 .capabilities
-                .finish_upload(held.invocation, upload, held.blobs)
+                .blobs
+                .finish(held.invocation, upload, held.blobs)
                 .await
                 .map_err(fault)?;
             Some(Box::new(shown(made)))

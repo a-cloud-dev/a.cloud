@@ -1,7 +1,8 @@
+use super::Resources;
 use super::others::{Person, one_sees};
 use super::{check_reference, owned, unavailable};
 use crate::capabilities::identity::asking;
-use crate::capabilities::{Capabilities, CapabilityError, CapabilityResult, Invocation};
+use crate::capabilities::{CapabilityError, CapabilityResult, Invocation};
 use crate::iam::plugin::PluginRules;
 
 pub const MAX_PEOPLE: usize = 200;
@@ -45,7 +46,7 @@ impl PeopleAsked<'_> {
     }
 }
 
-impl Capabilities {
+impl Resources {
     pub async fn people_of(
         &self,
         invocation: &Invocation,

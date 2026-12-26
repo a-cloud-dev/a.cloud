@@ -1,5 +1,5 @@
 use super::compose::{MailAddressee, MailDraft};
-use super::{Capabilities, CapabilityError, CapabilityResult, Invocation};
+use super::{CapabilityError, CapabilityResult, Invocation, OutgoingMail};
 use crate::capabilities::CallBlobs;
 use crate::capabilities::identity::require_user;
 use crate::outgoing::Outgoing;
@@ -72,7 +72,7 @@ fn too_many() -> CapabilityError {
     CapabilityError::Limit("100 messages to 500 recipients an hour".into())
 }
 
-impl Capabilities {
+impl OutgoingMail {
     async fn sender(&self) -> CapabilityResult<Option<String>> {
         let server = Outgoing::new(self.db.clone()).server().await?;
         Ok(server.map(|server| server.sender))
@@ -86,11 +86,8 @@ impl Capabilities {
         Ok(found.map(|(name, address)| MailAddressee { name, address }))
     }
 
-    pub async fn mail_identities(
-        &self,
-        invocation: &Invocation,
-    ) -> CapabilityResult<Vec<MailIdentity>> {
-        let user = require_user(&mut *self.db.acquire().await?, invocation).await?;
+    pub async fn identities(&self, by: &Invocation) -> CapabilityResult<Vec<MailIdentity>> {
+        let user = require_user(&mut *self.db.acquire().await?, by).await?;
         if self.sender().await?.is_none() {
             return Ok(Vec::new());
         }
@@ -118,12 +115,12 @@ impl Capabilities {
             .await?)
     }
 
-    pub async fn mail_submissions(
+    pub async fn submissions(
         &self,
-        invocation: &Invocation,
+        by: &Invocation,
         ids: &[String],
     ) -> CapabilityResult<Vec<Submitted>> {
-        let user = require_user(&mut *self.db.acquire().await?, invocation).await?;
+        let user = require_user(&mut *self.db.acquire().await?, by).await?;
         if ids.len() > MAX_ASKED {
             return Err(CapabilityError::Limit("at most 50 at once".into()));
         }
@@ -131,7 +128,7 @@ impl Capabilities {
             .iter()
             .map(|id| number(id))
             .collect::<CapabilityResult<_>>()?;
-        self.submitted(user, &invocation.plugin, ids).await
+        self.submitted(user, &by.plugin, ids).await
     }
 
     async fn check_rate(&self, user: i64, recipients: usize) -> CapabilityResult<()> {
@@ -156,7 +153,7 @@ impl Capabilities {
 
     async fn queue_letter(
         &self,
-        (invocation, call): (&Invocation, &CallBlobs),
+        (by, call): (&Invocation, &CallBlobs),
         user: i64,
         request: &SendRequest,
     ) -> CapabilityResult<()> {
@@ -173,7 +170,7 @@ impl Capabilities {
             return Err(CapabilityError::Limit("at most a year ahead".into()));
         }
         let letter = self
-            .letter((invocation, call), (sender, author), &request.draft)
+            .letter((by, call), (sender, author), &request.draft)
             .await?;
         let recipients = letter.recipients();
         if recipients.is_empty() {
@@ -182,7 +179,7 @@ impl Capabilities {
         self.check_rate(user, recipients.len()).await?;
         sqlx::query(INSERT)
             .bind(user)
-            .bind(&invocation.plugin)
+            .bind(&by.plugin)
             .bind(&request.key)
             .bind(&letter.subject)
             .bind(recipients)
@@ -203,19 +200,19 @@ impl Capabilities {
             .await?)
     }
 
-    pub async fn send_mail(
+    pub async fn send(
         &self,
-        invocation: &Invocation,
+        by: &Invocation,
         request: &SendRequest,
         call: &CallBlobs,
     ) -> CapabilityResult<Submitted> {
-        let user = require_user(&mut *self.db.acquire().await?, invocation).await?;
-        let (plugin, key) = (invocation.plugin.as_str(), request.key.as_str());
+        let user = require_user(&mut *self.db.acquire().await?, by).await?;
+        let (plugin, key) = (by.plugin.as_str(), request.key.as_str());
         if key.is_empty() || key.len() > MAX_KEY {
             return Err(CapabilityError::Invalid("a key has 1 to 128 bytes".into()));
         }
         if self.earlier(user, plugin, key).await?.is_none() {
-            self.queue_letter((invocation, call), user, request).await?;
+            self.queue_letter((by, call), user, request).await?;
         }
         let id = self
             .earlier(user, plugin, key)
@@ -227,12 +224,12 @@ impl Capabilities {
             .ok_or(CapabilityError::Unavailable)
     }
 
-    pub async fn cancel_mail(&self, invocation: &Invocation, id: &str) -> CapabilityResult<()> {
-        let user = require_user(&mut *self.db.acquire().await?, invocation).await?;
+    pub async fn cancel(&self, by: &Invocation, id: &str) -> CapabilityResult<()> {
+        let user = require_user(&mut *self.db.acquire().await?, by).await?;
         let id = number(id)?;
         let removed = sqlx::query(CANCEL)
             .bind(user)
-            .bind(&invocation.plugin)
+            .bind(&by.plugin)
             .bind(id)
             .execute(&self.db)
             .await?;
@@ -241,7 +238,7 @@ impl Capabilities {
         }
         let exists: bool = sqlx::query_scalar(EXISTS)
             .bind(user)
-            .bind(&invocation.plugin)
+            .bind(&by.plugin)
             .bind(id)
             .fetch_one(&self.db)
             .await?;

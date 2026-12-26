@@ -1,8 +1,9 @@
+use super::Resources;
 use std::collections::HashSet;
 
 use super::{check_reference, unavailable};
 use crate::capabilities::identity::require_user;
-use crate::capabilities::{Capabilities, CapabilityError, CapabilityResult, Invocation};
+use crate::capabilities::{CapabilityError, CapabilityResult, Invocation};
 use crate::iam::plugin::{Granted, PluginLens, Reach};
 
 pub const MAX_PAGE: usize = 1000;
@@ -106,7 +107,7 @@ fn denied_on<'a>(reaches: &'a [(&String, Reach)], action: &str) -> Option<&'a Ha
     }
 }
 
-impl Capabilities {
+impl Resources {
     pub async fn accessible(
         &self,
         invocation: &Invocation,

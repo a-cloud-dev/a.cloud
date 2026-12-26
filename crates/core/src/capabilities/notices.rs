@@ -143,7 +143,7 @@ impl Capabilities {
             plugin: &invocation.plugin,
             digest: Some(&invocation.digest),
         };
-        self.require_seen(invocation, about).await?;
+        self.resources.require_seen(invocation, about).await?;
         let seeing = audience
             .who_sees(&self.db, &rules, &mut Declarations::default(), about, asked)
             .await?;
