@@ -21,6 +21,7 @@ mod drafts;
 mod files_tree;
 mod files_tree_2;
 mod files_tree_3;
+mod group_doors;
 mod hardening;
 mod hidden_text;
 mod home;
