@@ -11,6 +11,7 @@ mod own_path;
 mod page;
 pub mod passwords;
 pub mod pool;
+pub mod refusals;
 pub mod rights;
 pub mod secret;
 mod settings;
@@ -19,7 +20,7 @@ mod turns;
 
 pub use attempts::{Attempts, address_key};
 pub use client_body::{BrokenBody, client_body, read_failure};
-pub use ctx::{ADMINISTER, Actor, Ctx, Gate, Keys, Lens};
+pub use ctx::{ADMINISTER, Actor, Ctx, Gate, Keys, Lens, Verdict};
 pub use db::{BACKUP_LOCK, Db, Tx};
 pub use error::{Error, Result};
 pub use like::escape_like;

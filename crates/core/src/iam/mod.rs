@@ -18,6 +18,9 @@ use sqlx::{PgConnection, PgExecutor, PgPool};
 use crate::{Error, Result};
 use acloud_base::rights::{Kept, Proof};
 
+use acloud_base::refusals::Refusals;
+use acloud_base::{Actor, Db};
+pub(crate) use audit::refusal;
 pub use choices::Choices;
 use evaluate::Subject;
 pub use evaluate::{Decision, Source, Step, Verdict};
@@ -32,6 +35,7 @@ pub use plugin::PluginKind;
 #[derive(Clone)]
 pub struct Iam {
     pub(crate) db: PgPool,
+    pub(crate) refusals: Refusals,
     rules: Kept<Vec<Rule>>,
     counters: Arc<Counters>,
 }
@@ -55,10 +59,15 @@ impl Counters {
 impl Iam {
     pub(crate) fn new(db: PgPool, proof: Proof) -> Self {
         Self {
+            refusals: Refusals::new(Db::new(db.clone())),
             db,
             rules: Kept::under(proof),
             counters: Arc::default(),
         }
+    }
+
+    pub async fn drain_refusals(&self) {
+        self.refusals.drain().await;
     }
 
     pub(crate) fn counters(&self) -> &Counters {
@@ -146,8 +155,8 @@ impl Iam {
         if decision.hidden {
             return Err(Error::NotFound);
         }
-        if decision.denying_rule().is_some() {
-            self.record_denial(user, action, resource, &decision).await;
+        if let Some(refusal) = refusal(Actor::Person(user), action, resource, &decision) {
+            self.refusals.note(refusal);
         }
         Err(Error::Forbidden)
     }

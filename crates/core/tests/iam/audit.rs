@@ -1,9 +1,10 @@
-use acloud_base::Ask;
 use acloud_base::audit::search;
 use acloud_base::audit::{Filter, Recorded};
+use acloud_base::{Ask, Error};
 use acloud_core::iam::Principal;
-use acloud_core::shares::NewGrantee;
+use acloud_core::shares::{Grantee, NewGrantee};
 use acloud_files::Permissions;
+use acloud_files::shares::link;
 use sqlx::PgPool;
 
 use crate::kit::*;
@@ -55,14 +56,15 @@ async fn rule_changes_and_rule_denials_are_audited(db: PgPool) {
     let mut no_links = crate::deny("Ben may not link", &["files.share.link"]);
     no_links.principal = Some(Principal::User(ben));
     crate::rule(&w.cloud, root, &no_links).await;
-    let link = || terms(Permissions::READ);
+    let reading = || terms(Permissions::READ);
     assert!(
         w.cloud
             .shares
-            .create(ben, his, NewGrantee::Link, link())
+            .create(ben, his, NewGrantee::Link, reading())
             .await
             .is_err()
     );
+    w.cloud.iam.drain_refusals().await;
     let denied = events(&w, "iam.decision.deny").await;
     assert_eq!(denied.len(), 1);
     assert_eq!(denied[0].actor_name, "ben");
@@ -72,8 +74,48 @@ async fn rule_changes_and_rule_denials_are_audited(db: PgPool) {
     );
     w.cloud
         .shares
-        .create(ann, hers, NewGrantee::Link, link())
+        .create(ann, hers, NewGrantee::Link, reading())
         .await
         .expect("others are unaffected");
+    w.cloud.iam.drain_refusals().await;
     assert_eq!(events(&w, "iam.decision.deny").await.len(), 1);
+}
+
+#[sqlx::test]
+async fn a_refusal_through_a_link_names_its_visitor_and_not_who_shared_it(db: PgPool) {
+    let w = world(db);
+    let root = site_admin(&w, "root").await;
+    let ben = user(&w, "ben").await;
+    let home = root_id(&w, ben).await;
+    let folder = dir(&w, ben, home, "d").await.node.id;
+    let shared = w
+        .cloud
+        .shares
+        .create(ben, folder, NewGrantee::Link, terms(Permissions::READ))
+        .await
+        .expect("a link");
+    let Grantee::Link { token, .. } = shared.grantee else {
+        panic!("a link");
+    };
+    crate::rule(
+        &w.cloud,
+        root,
+        &crate::deny("No links", &["files.share.link"]),
+    )
+    .await;
+
+    let mut c = w.cloud.base.connection().await.expect("connection");
+    let opened = link(&mut c, &w.cloud.iam, &token).await;
+    drop(c);
+    w.cloud.iam.drain_refusals().await;
+
+    assert!(matches!(opened, Err(Error::NotFound)));
+    let denied = events(&w, "iam.decision.deny").await;
+    assert_eq!(denied.len(), 1);
+    assert_eq!(
+        denied[0].actor_name,
+        format!("visitor of link {}", shared.id)
+    );
+    assert_eq!(denied[0].actor_id, None);
+    assert!(!format!("{denied:?}").contains(&token));
 }

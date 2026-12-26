@@ -1,14 +1,15 @@
 use std::collections::{BTreeSet, HashMap};
 
-use acloud_base::{ADMINISTER, Actor, Gate, Lens};
+use acloud_base::refusals::Refusal;
+use acloud_base::{ADMINISTER, Actor, Gate, Lens, Verdict};
 use acloud_files::Permissions;
 use async_trait::async_trait;
 use sqlx::PgConnection;
 
-use crate::Result;
 use crate::agents::WRITE;
-use crate::iam::{Iam, Resource, held_site};
+use crate::iam::{Iam, Resource, held_site, refusal};
 use crate::secret::unix_now;
+use crate::{Error, Result};
 
 const SCOPES: &str = "SELECT t.id, t.scopes
     FROM unnest($1::bigint[], $2::bigint[]) AS asked(token, person)
@@ -19,10 +20,10 @@ const SCOPES: &str = "SELECT t.id, t.scopes
 
 #[async_trait]
 impl Gate for Iam {
-    async fn allows(&self, c: &mut PgConnection, actor: Actor, action: &str) -> Result<bool> {
+    async fn allows(&self, c: &mut PgConnection, actor: Actor, action: &str) -> Result<Verdict> {
         match actor {
-            Actor::Person(id) if action == ADMINISTER => administers(c, id).await,
-            Actor::Person(id) => self.decides(c, id, action).await,
+            Actor::Person(id) if action == ADMINISTER => Ok(plainly(administers(c, id).await?)),
+            Actor::Person(_) => self.decides(c, actor, action).await,
             Actor::Agent { person, token } => {
                 let in_scope = match token {
                     Some(token) => scopes_of(c, &[(person, token)])
@@ -32,12 +33,16 @@ impl Gate for Iam {
                     None => true,
                 };
                 if action == ADMINISTER || !in_scope {
-                    return Ok(false);
+                    return Ok(Verdict::Refused(None));
                 }
-                self.decides(c, person, action).await
+                self.decides(c, actor, action).await
             }
-            Actor::Link(_) => Ok(false),
+            Actor::Link(_) => Ok(Verdict::Refused(None)),
         }
+    }
+
+    fn refused(&self, refusal: Refusal) {
+        self.refusals.note(refusal);
     }
 
     async fn lenses(&self, c: &mut PgConnection, actors: &[Actor]) -> Result<Vec<Lens>> {
@@ -60,12 +65,16 @@ impl Gate for Iam {
 }
 
 impl Iam {
-    async fn decides(&self, c: &mut PgConnection, id: i64, action: &str) -> Result<bool> {
+    async fn decides(&self, c: &mut PgConnection, actor: Actor, action: &str) -> Result<Verdict> {
+        let id = actor.account().ok_or(Error::Forbidden)?;
         let held = held_site(&mut *c, id).await?;
         let decisions = self
             .decide_held(c, id, &[action], Resource::SYSTEM, &held)
             .await?;
-        Ok(decisions.iter().all(|decision| decision.allowed))
+        let refused = decisions.iter().find(|decision| !decision.allowed);
+        Ok(refused.map_or(Verdict::Allowed, |decision| {
+            Verdict::Refused(refusal(actor, action, Resource::SYSTEM, decision))
+        }))
     }
 }
 
@@ -98,6 +107,14 @@ async fn scopes_of(c: &mut PgConnection, tokens: &[(i64, i64)]) -> Result<HashMa
         .fetch_all(c)
         .await?;
     Ok(rows.into_iter().collect())
+}
+
+const fn plainly(is_allowed: bool) -> Verdict {
+    if is_allowed {
+        Verdict::Allowed
+    } else {
+        Verdict::Refused(None)
+    }
 }
 
 async fn administers(c: &mut PgConnection, id: i64) -> Result<bool> {

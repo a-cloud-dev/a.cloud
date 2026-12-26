@@ -1,4 +1,4 @@
-use acloud_base::{Actor, Gate, Lens};
+use acloud_base::{Actor, Gate, Lens, Verdict};
 use acloud_core::agents::{READ, WRITE};
 use acloud_core::iam::Resource;
 use acloud_core::iam::catalogue::ACTIONS;
@@ -32,7 +32,7 @@ async fn allowed(w: &World, actor: Actor) -> Vec<&'static str> {
             continue;
         }
         let answer = w.cloud.iam.allows(&mut connection, actor, action.id).await;
-        if answer.expect("answer") {
+        if answer.expect("answer") == Verdict::Allowed {
             found.push(action.id);
         }
     }

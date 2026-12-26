@@ -3,35 +3,27 @@ use std::collections::BTreeMap;
 use super::Iam;
 use super::evaluate::Decision;
 use super::model::{Resource, Rule};
-use acloud_base::Db;
 use acloud_base::audit::{Event, Outcome, note};
+use acloud_base::refusals::Refusal;
+use acloud_base::{Actor, Db};
+
+pub(crate) fn refusal(
+    actor: Actor,
+    action: &str,
+    resource: Resource,
+    decision: &Decision,
+) -> Option<Refusal> {
+    Some(Refusal {
+        actor,
+        action: action.to_owned(),
+        kind: resource.kind.as_str(),
+        object: resource.id,
+        rule: Some(decision.denying_rule()?),
+        reason: decision.summary(),
+    })
+}
 
 impl Iam {
-    pub(crate) async fn record_denial(
-        &self,
-        user: i64,
-        action: &str,
-        resource: Resource,
-        decision: &Decision,
-    ) {
-        let mut details = BTreeMap::new();
-        details.insert("action".to_owned(), action.to_owned());
-        details.insert("reason".to_owned(), decision.summary());
-        if let Some(rule) = decision.denying_rule() {
-            details.insert("rule".to_owned(), rule.to_string());
-        }
-        let event = self
-            .event(
-                Some(user),
-                "iam.decision.deny",
-                Outcome::Fail,
-                (resource.kind.as_str(), &resource.id.to_string(), ""),
-                details,
-            )
-            .await;
-        self.write(event).await;
-    }
-
     pub(crate) async fn record_rule(&self, actor: i64, action: &str, rule: &Rule) {
         let mut details = BTreeMap::new();
         details.insert("effect".to_owned(), rule.effect.as_str().to_owned());
