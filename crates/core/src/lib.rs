@@ -273,7 +273,7 @@ fn build_cloud(base: CoreBase, data: &Path) -> Result<Cloud> {
         news: news::News::new(notices.clone()),
         plugin_changes: capabilities::PluginChanges::new(notices.clone()),
         live_rooms: capabilities::LiveRooms::new(db.clone(), notices),
-        plugins: plugins::Plugins::new(db.clone(), proof),
+        plugins: plugins::Plugins::new(db.clone(), proof.clone()),
         events,
         groups: Groups::new(db.clone()),
         home: home::Home::new(
@@ -282,7 +282,7 @@ fn build_cloud(base: CoreBase, data: &Path) -> Result<Cloud> {
             iam.clone(),
             identity.notices.clone(),
         ),
-        instance: instance::Instance::new(db.clone(), iam.clone()),
+        instance: instance::Instance::new(db.clone(), iam.clone(), proof),
         iam: iam.clone(),
         profiles: profile::Profiles::new(db.clone()),
         identity,

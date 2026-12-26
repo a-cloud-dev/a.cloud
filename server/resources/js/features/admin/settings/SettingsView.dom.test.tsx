@@ -5,7 +5,7 @@ import { answerErrors, answerWith, control, draw, field, press, startPage, type 
 import { later } from '@/ui/timers'
 import { SettingsView } from './SettingsView'
 
-const SETTINGS: InstanceSettingsView = { name: 'Acme Cloud', language: 'de', startPage: 'home', linksEnabled: true, linkExpiryDays: 14, linkPasswordRequired: true, logoVersion: null }
+const SETTINGS: InstanceSettingsView = { name: 'Acme Cloud', language: 'de', startPage: 'home', linksEnabled: true, linkExpiryDays: 14, linkPasswordRequired: true, nextcloudClients: true, logoVersion: null }
 
 const settle = () => act(() => new Promise<void>((done) => void later(done, 20)))
 const errorAt = (label: string) => field(label).getAttribute('aria-invalid')
@@ -20,7 +20,17 @@ test('only a changed setting can be saved, and all of them are sent', async () =
   await press('Save changes')
   await settle()
 
-  expect(seen[0]).toMatchObject({ method: 'put', url: expect.stringContaining('/admin/settings'), data: { name: 'Acme', language: 'de', startPage: 'home', linksEnabled: true, linkExpiryDays: 14, linkPasswordRequired: true } })
+  expect(seen[0]).toMatchObject({ method: 'put', url: expect.stringContaining('/admin/settings'), data: { name: 'Acme', language: 'de', startPage: 'home', linksEnabled: true, linkExpiryDays: 14, linkPasswordRequired: true, nextcloudClients: true } })
+})
+
+test('Nextcloud clients are switched off with the other settings', async () => {
+  const seen = answerWith(() => answerErrors({}))
+  await draw(<SettingsView settings={SETTINGS} />)
+  await press('Allow Nextcloud clients')
+  await press('Save changes')
+  await settle()
+
+  expect(seen[0]).toMatchObject({ method: 'put', data: { name: 'Acme Cloud', nextcloudClients: false } })
 })
 
 test('a refused name is marked until something is typed again', async () => {

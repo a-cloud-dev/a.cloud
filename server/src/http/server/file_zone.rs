@@ -1,5 +1,7 @@
+use std::sync::Arc;
+
 use acloud_core::Cloud;
-use acloud_core::access::{AccessDecision, FilesClosed, Origin, files_decision};
+use acloud_core::access::{AccessDecision, FilesClosed, Origin, ZoneSnapshot, files_decision};
 use acloud_dav::ClientAddress;
 use axum::extract::{Request, State};
 use axum::http::{StatusCode, header};
@@ -60,8 +62,9 @@ pub async fn keep_files_in_their_zone(
     let Some(door) = door(request.uri().path()) else {
         return next.run(request).await;
     };
-    let snapshot = match zone.cloud.access.snapshot().await {
-        Ok(snapshot) => snapshot,
+    let snapshot = match snapshot_unless_closed(&zone.cloud, request.uri().path()).await {
+        Ok(Some(snapshot)) => snapshot,
+        Ok(None) => return StatusCode::NOT_FOUND.into_response(),
         Err(error) => {
             tracing::error!(%error, "the network zones could not be read");
             let retry = [(header::RETRY_AFTER, BUSY_SECONDS)];
@@ -105,6 +108,16 @@ pub async fn keep_files_in_their_zone(
             zone_restricted_response(FILES, required_zone, zone_label).into_http()
         }
     }
+}
+
+async fn snapshot_unless_closed(
+    cloud: &Cloud,
+    path: &str,
+) -> acloud_base::Result<Option<Arc<ZoneSnapshot>>> {
+    if acloud_nextcloud::is_closed(cloud, path).await? {
+        return Ok(None);
+    }
+    cloud.access.snapshot().await.map(Some)
 }
 
 fn refused_from(decision: &AccessDecision) -> Option<(String, String)> {

@@ -18,7 +18,7 @@ fn main() -> Result<(), Box<dyn Error>> {
                 .map_or(Ok("None".to_owned()), |trail| words(key, trail))?;
             writeln!(
                 code,
-                "Route {{ method: {method:?}, path: {path:?}, trail: {trail} }},"
+                "Route {{ table: {table:?}, method: {method:?}, path: {path:?}, trail: {trail} }},"
             )?;
         }
     }

@@ -13,6 +13,7 @@ use super::fixtures::Fixture;
 use super::world::{World, package};
 use crate::support;
 
+mod alone;
 mod busy;
 mod leaving;
 mod own_password;

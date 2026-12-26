@@ -26,7 +26,8 @@ fn settings(overrides: serde_json::Value) -> serde_json::Value {
         "startPage": "home",
         "linksEnabled": true,
         "linkExpiryDays": 0,
-        "linkPasswordRequired": false
+        "linkPasswordRequired": false,
+        "nextcloudClients": true
     });
     base.as_object_mut()
         .expect("object")

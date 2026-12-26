@@ -16,7 +16,7 @@ services:
       traefik.http.routers.acloud.middlewares: acloud-security
       traefik.http.services.acloud.loadbalancer.server.port: "8080"
       traefik.http.services.acloud.loadbalancer.server.scheme: ${ACLOUD_BACKEND_SCHEME:-http}
-      traefik.http.services.acloud.loadbalancer.healthcheck.path: /status.php
+      traefik.http.services.acloud.loadbalancer.healthcheck.path: /up
       traefik.http.services.acloud.loadbalancer.healthcheck.hostname: ${ACLOUD_HOST:?set ACLOUD_HOST in deploy/.env}
       traefik.http.services.acloud.loadbalancer.healthcheck.interval: 10s
       traefik.http.services.acloud.loadbalancer.healthcheck.timeout: 3s
