@@ -1,13 +1,12 @@
 use std::collections::VecDeque;
 use std::path::Path;
 use std::pin::{Pin, pin};
-use std::sync::Arc;
 
 use acloud_base::{Error, Result};
 use bytes::Bytes;
 use futures_util::{Stream, StreamExt};
-use tokio::sync::OwnedSemaphorePermit;
 
+use super::room::Taken;
 use super::{Blobs, Name, Remote, Staged, StreamError, Tap};
 use crate::pipeline::write_file;
 
@@ -16,7 +15,7 @@ const SMALL_PART: u64 = 64;
 
 pub(super) struct Laid {
     staged: Staged,
-    _room: OwnedSemaphorePermit,
+    _room: Taken,
 }
 
 impl Laid {
@@ -117,10 +116,7 @@ where
 
 impl Blobs {
     async fn lay(&self, places: u32) -> Result<Laid> {
-        let room = Arc::clone(&self.laid)
-            .acquire_many_owned(places)
-            .await
-            .map_err(|_| Error::WorkerStopped)?;
+        let room = self.room.take(self.sender, places).await?;
         Ok(Laid {
             staged: self.stage(),
             _room: room,
@@ -151,7 +147,7 @@ impl Blobs {
         };
         let (mut size, mut number, mut parts) = (0, 0, None);
         let place = loop {
-            let places = (1 << (number / PARTS_OF_ONE_SIZE).min(3)).min(remote.parts_at_once);
+            let places = (1 << (number / PARTS_OF_ONE_SIZE).min(3)).min(self.room.share());
             let room = remote.part_bytes * u64::from(places);
             let laid = self.lay(if is_small { 0 } else { places }).await?;
             let left = limit.map(|limit| limit - size);

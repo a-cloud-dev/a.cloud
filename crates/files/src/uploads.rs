@@ -182,12 +182,16 @@ impl Uploads {
             Some(reservation) => {
                 let kept = self
                     .blobs
+                    .sent_by(place.0.person)
                     .keep_piece(reservation.counting(body), None)
                     .await;
                 reservation.refused()?;
                 kept?
             }
-            None => self.blobs.keep_piece(body, None).await?,
+            None => {
+                let blobs = self.blobs.sent_by(place.0.person);
+                blobs.keep_piece(body, None).await?
+            }
         };
         let (loose, named) = match self.name_piece(place, &piece, reservation).await {
             Ok(replaced) => (replaced, Ok(())),
@@ -276,7 +280,7 @@ impl Uploads {
                 "the chunks do not add up to the expected size",
             ));
         }
-        self.blobs.join(pieces, limit).await
+        self.blobs.sent_by(upload.person).join(pieces, limit).await
     }
 
     pub async fn delete_chunk(&self, upload: Upload<'_>, chunk: &str) -> Result<()> {

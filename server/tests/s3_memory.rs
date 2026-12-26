@@ -48,7 +48,7 @@ pub async fn started_with(
     Ok((server, basic("root", secret)))
 }
 
-async fn open(
+pub async fn open(
     server: &Running,
     line: &str,
     login: &str,

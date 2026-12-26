@@ -3,6 +3,8 @@ use std::sync::RwLock;
 use acloud_s3::S3Config;
 use laravel::config::Section;
 
+const SMALLEST_PART: u64 = 5 * 1024 * 1024;
+
 #[derive(Clone, Debug, Default)]
 struct RuntimeOverride {
     roles: Option<String>,
@@ -53,8 +55,10 @@ pub struct ClusterConfig {
     pub s3_force_path_style: bool,
     #[env("S3_COPY_BYTES", default = 10_737_418_240)]
     pub s3_copy_bytes: u64,
-    #[env("S3_PARTS_AT_ONCE", default = 16)]
-    pub s3_parts_at_once: u32,
+    #[env("S3_PART_BYTES", default = 67_108_864)]
+    pub s3_part_bytes: u64,
+    #[env("S3_PARTS_AT_ONCE")]
+    pub s3_parts_at_once: Option<u32>,
     #[env("EVENT_BUS_URL")]
     pub event_bus_url: Option<String>,
 }
@@ -128,6 +132,12 @@ impl ClusterConfig {
                 if value.as_deref().map(str::trim).unwrap_or("").is_empty() {
                     problems.push(format!("{name} is required when BLOB_BACKEND=s3"));
                 }
+            }
+            if self.s3_part_bytes < SMALLEST_PART {
+                problems.push(format!("S3_PART_BYTES must be at least {SMALLEST_PART}"));
+            }
+            if self.s3_parts_at_once == Some(0) {
+                problems.push("S3_PARTS_AT_ONCE must be at least 1".to_owned());
             }
         }
         if let Some(url) = self

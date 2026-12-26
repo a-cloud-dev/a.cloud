@@ -13,7 +13,6 @@ use bytes::Bytes;
 use futures_util::{Stream, StreamExt, TryStreamExt};
 use sqlx::PgConnection;
 use tokio::fs::{self, File};
-use tokio::sync::Semaphore;
 
 use crate::pipeline::{read_range, write_file};
 
@@ -21,15 +20,16 @@ mod arriving;
 mod copies;
 pub(crate) mod pieces;
 mod reading_on;
+mod room;
 mod sweep;
 
 use arriving::Place;
 use copies::Copies;
 pub use copies::LocalCopy;
 use pieces::{forget_older_uploads, loosen};
+use room::{Room, parts_that_fit};
 
 pub const PART_BYTES: u64 = 64 * 1024 * 1024;
-pub const PARTS_AT_ONCE: u32 = 16;
 const HASH_LENGTH: usize = 64;
 const CLAIM_EVERY: Duration = Duration::from_secs(10 * 60);
 const HOLD: &str = "SELECT count(pg_advisory_xact_lock(1, hashtext(blob))::text)
@@ -100,7 +100,7 @@ pub struct Remote {
     pub store: Arc<dyn RemoteBlobs>,
     pub copy_bytes: u64,
     pub part_bytes: u64,
-    pub parts_at_once: u32,
+    pub parts_at_once: Option<u32>,
 }
 
 pub async fn hold(c: &mut PgConnection, hashes: &[&str]) -> Result<()> {
@@ -123,7 +123,8 @@ pub struct Blobs {
     root: PathBuf,
     remote: Option<(Remote, Copies)>,
     claim_every: Duration,
-    laid: Arc<Semaphore>,
+    room: Room,
+    sender: Option<i64>,
 }
 
 pub(crate) struct Staged {
@@ -148,15 +149,12 @@ impl Blobs {
         std::fs::create_dir_all(root.join("blobs"))?;
         std::fs::create_dir_all(root.join("staging"))?;
         std::fs::create_dir_all(root.join("pieces"))?;
-        let at_once = remote
-            .as_ref()
-            .map_or(1, |remote| remote.parts_at_once.max(1));
+        let places = remote.as_ref().map_or(1, |remote| {
+            let fitting = || parts_that_fit(&root.join("staging"), remote.part_bytes);
+            remote.parts_at_once.unwrap_or_else(fitting)
+        });
         let remote = remote
             .map(|remote| {
-                let remote = Remote {
-                    parts_at_once: at_once,
-                    ..remote
-                };
                 let copies = Copies::open(root.join("copies"), remote.copy_bytes)?;
                 Ok::<_, Error>((remote, copies))
             })
@@ -166,7 +164,8 @@ impl Blobs {
             root: root.to_owned(),
             remote,
             claim_every: CLAIM_EVERY,
-            laid: Arc::new(Semaphore::new(at_once as usize)),
+            room: Room::new(places),
+            sender: None,
         })
     }
 
@@ -174,6 +173,13 @@ impl Blobs {
         Self {
             claim_every,
             ..self
+        }
+    }
+
+    pub fn sent_by(&self, person: i64) -> Self {
+        Self {
+            sender: Some(person),
+            ..self.clone()
         }
     }
 
@@ -239,12 +245,8 @@ impl Blobs {
         Ok((StoredBlob { hash, size }, arrived.tap))
     }
 
-    pub async fn adopt(&self, files: &[PathBuf], limit: Option<i64>) -> Result<StoredBlob> {
-        let content: BlobStream = futures_util::stream::iter(files.to_vec())
-            .then(|file| async move { opened(&file).await })
-            .try_flatten()
-            .boxed();
-        let (stored, ()) = self.store(content, limit, ()).await?;
+    pub async fn adopt(&self, file: &Path) -> Result<StoredBlob> {
+        let (stored, ()) = self.store(opened(file).await?, None, ()).await?;
         Ok(stored)
     }
 

@@ -10,7 +10,7 @@ use acloud_core::backup::AppKey;
 use acloud_core::testing::aging;
 use acloud_core::{Cloud, CloudConfig as CoreConfig};
 use acloud_files::blobs::{
-    Backend, BlobStream, BoxFuture, Name, PART_BYTES, PARTS_AT_ONCE, Parts, Remote, RemoteBlobs,
+    Backend, BlobStream, BoxFuture, Name, PART_BYTES, Parts, Remote, RemoteBlobs,
 };
 use acloud_files::testing::FolderStore;
 use app::support::archive;
@@ -65,7 +65,7 @@ async fn cloud_with(
             store: remote,
             copy_bytes: u64::MAX,
             part_bytes: PART_BYTES,
-            parts_at_once: PARTS_AT_ONCE,
+            parts_at_once: None,
         }),
         None,
     )

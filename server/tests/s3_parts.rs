@@ -11,16 +11,18 @@ use bytes::Bytes;
 use crate::s3_copies::{PART, Shelf, soon};
 
 const PATIENCE: Duration = Duration::from_millis(500);
-const HOLIDAY: Upload<'static> = Upload {
+pub const HOLIDAY: Upload<'static> = Upload {
     person: 1,
     name: "holiday",
 };
 
-fn patterned(length: usize) -> Vec<u8> {
+pub fn patterned(length: usize) -> Vec<u8> {
     (0_u32..).flat_map(u32::to_le_bytes).take(length).collect()
 }
 
-fn of(content: &[u8]) -> impl futures_util::Stream<Item = std::io::Result<Bytes>> + Send + use<> {
+pub fn of(
+    content: &[u8],
+) -> impl futures_util::Stream<Item = std::io::Result<Bytes>> + Send + use<> {
     let pieces: Vec<_> = content
         .chunks(7_000)
         .map(|piece| Ok(Bytes::copy_from_slice(piece)))
@@ -28,15 +30,19 @@ fn of(content: &[u8]) -> impl futures_util::Stream<Item = std::io::Result<Bytes>
     futures_util::stream::iter(pieces)
 }
 
-async fn store(blobs: &Blobs, content: &[u8]) -> acloud_base::Result<StoredBlob> {
+pub async fn store(blobs: &Blobs, content: &[u8]) -> acloud_base::Result<StoredBlob> {
     Ok(blobs.store(of(content), None, ()).await?.0)
 }
 
-async fn cloud(shelf: &Shelf, part_bytes: u64) -> anyhow::Result<Cloud> {
+pub async fn cloud(shelf: &Shelf, part_bytes: u64) -> anyhow::Result<Cloud> {
     cloud_with(shelf, part_bytes, 1).await
 }
 
-async fn cloud_with(shelf: &Shelf, part_bytes: u64, parts_at_once: u32) -> anyhow::Result<Cloud> {
+pub async fn cloud_with(
+    shelf: &Shelf,
+    part_bytes: u64,
+    parts_at_once: u32,
+) -> anyhow::Result<Cloud> {
     let config = CloudConfig {
         database_url: shelf.database.clone(),
         data: shelf.data.path().to_owned(),
@@ -47,7 +53,7 @@ async fn cloud_with(shelf: &Shelf, part_bytes: u64, parts_at_once: u32) -> anyho
         store: shelf.store.clone(),
         copy_bytes: 0,
         part_bytes,
-        parts_at_once,
+        parts_at_once: Some(parts_at_once),
     };
     Ok(Cloud::open_with(&config, Some(remote), None).await?)
 }
@@ -90,7 +96,7 @@ async fn a_file_of_exactly_one_part_is_not_sent_in_parts() -> anyhow::Result<()>
 #[tokio::test]
 async fn parts_grow_before_there_are_too_many() -> anyhow::Result<()> {
     let shelf = Shelf::new(Flaw::Nothing).await?;
-    let cloud = cloud_with(&shelf, 1, 8).await?;
+    let cloud = cloud_with(&shelf, 1, 32).await?;
 
     store(&cloud.blobs, &patterned(2_504)).await?;
 
@@ -265,50 +271,6 @@ async fn other_bytes_under_the_name_of_a_piece_are_no_file() -> anyhow::Result<(
 
     assert!(matches!(assembled, Err(Error::Storage { is_write: false })));
     assert_eq!(uploads.chunks(HOLIDAY).await?.len(), 2);
-    Ok(())
-}
-
-#[tokio::test]
-async fn parts_on_the_disk_wait_for_each_other_and_nobody_is_refused() -> anyhow::Result<()> {
-    let shelf = Shelf::new(Flaw::RestingReadsClose).await?;
-    let cloud = cloud(&shelf, PART).await?;
-    let staging = shelf.data.path().join("staging");
-    let (first, second) = (patterned(130_000), patterned(110_000));
-    let both = async { tokio::join!(store(&cloud.blobs, &first), store(&cloud.blobs, &second)) };
-    tokio::pin!(both);
-
-    let mut most = 0;
-    let (one, two) = loop {
-        tokio::select! {
-            stored = &mut both => break stored,
-            () = tokio::time::sleep(Duration::from_millis(10)) => {
-                most = most.max(std::fs::read_dir(&staging)?.count());
-            }
-        }
-    };
-
-    assert_eq!((one?.size, two?.size), (130_000, 110_000));
-    assert_eq!(most, 1);
-    Ok(())
-}
-
-#[tokio::test]
-async fn a_small_file_does_not_wait_for_a_slow_large_one() -> anyhow::Result<()> {
-    let shelf = Shelf::new(Flaw::Nothing).await?;
-    let cloud = cloud(&shelf, PART).await?;
-    let halted =
-        futures_util::StreamExt::chain(of(&patterned(20_000)), futures_util::stream::pending());
-    let slow = cloud.blobs.store(halted, None, ());
-    tokio::pin!(slow);
-    assert!(tokio::time::timeout(PATIENCE, &mut slow).await.is_err());
-
-    let small = patterned(700);
-    let stored = tokio::time::timeout(Duration::from_secs(20), store(&cloud.blobs, &small));
-
-    assert_eq!(stored.await??.size, 700);
-    let large = patterned(20_000);
-    let waits = tokio::time::timeout(PATIENCE, store(&cloud.blobs, &large));
-    assert!(waits.await.is_err());
     Ok(())
 }
 

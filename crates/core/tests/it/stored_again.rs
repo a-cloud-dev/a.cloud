@@ -6,8 +6,7 @@ use std::time::Duration;
 use acloud_base::{Db, Error, Result};
 use acloud_core::testing::aging;
 use acloud_files::blobs::{
-    Backend, BlobStream, Blobs, BoxFuture, Name, PART_BYTES, PARTS_AT_ONCE, Parts, Remote,
-    RemoteBlobs, StoredBlob,
+    Backend, BlobStream, Blobs, BoxFuture, Name, PART_BYTES, Parts, Remote, RemoteBlobs, StoredBlob,
 };
 use acloud_files::testing::FolderStore;
 use bytes::Bytes;
@@ -92,7 +91,7 @@ impl Shelf {
             store: Arc::new(store),
             copy_bytes: u64::MAX,
             part_bytes: PART_BYTES,
-            parts_at_once: PARTS_AT_ONCE,
+            parts_at_once: None,
         };
         Blobs::open(Db::new(self.db.clone()), &root, Some(remote))
     }
