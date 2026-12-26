@@ -177,6 +177,8 @@ export const deAudit = {
   'audit.sentence.admin.network.policies': '{actor} hat die Freigaberichtlinien geändert',
   'audit.action.admin.network.refused': 'Gesperrte Netze geändert',
   'audit.sentence.admin.network.refused': '{actor} hat die gesperrten Netze geändert',
+  'audit.action.admin.network.open': 'Netzbeschränkungen aufgehoben',
+  'audit.sentence.admin.network.open': '{actor} hat alle Beschränkungen nach Netzzone aufgehoben',
   'audit.action.admin.search.backfill': 'Suchindexierung gestartet',
   'audit.sentence.admin.search.backfill': '{actor} hat die Suchindexierung gestartet',
   'audit.action.admin.team_folder.create': 'Teamordner erstellt',
