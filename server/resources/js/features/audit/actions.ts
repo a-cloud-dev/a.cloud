@@ -46,6 +46,7 @@ export const AUDIT_ACTIONS = [
   'iam.rule.update',
   'iam.rule.delete',
   'iam.decision.deny',
+  'audit.overflow',
   'instance.settings.update',
   'instance.logo.set',
   'instance.logo.remove',
@@ -108,7 +109,7 @@ export const AUDIT_APPS = [
   { id: 'signin', prefixes: 'auth.,login.,session.,identity.,two_factor.,webauthn.,app_password.,account.,invitation.,plugin.connection.' },
   { id: 'files', prefixes: 'share.' },
   { id: 'agents', prefixes: 'agent.,ai.' },
-  { id: 'admin', prefixes: 'admin.,sso.,iam.,instance.,search.,component.open_default,component.server.' },
+  { id: 'admin', prefixes: 'admin.,audit.,sso.,iam.,instance.,search.,component.open_default,component.server.' },
 ] as const
 
 export const PERIODS = [

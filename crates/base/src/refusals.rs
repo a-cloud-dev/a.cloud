@@ -14,6 +14,8 @@ mod folding;
 use folding::{Folding, Taken};
 
 const DENIED: &str = "iam.decision.deny";
+const OVERFLOW: &str = "audit.overflow";
+const WRITTEN_BY: &str = "a.cloud";
 const QUEUED: usize = 1024;
 const FOLDED_FOR: Duration = Duration::from_secs(60);
 const DRAINED_WITHIN: Duration = Duration::from_secs(3);
@@ -50,6 +52,15 @@ impl Refusal {
             },
             Actor::Person(_) | Actor::Agent { .. } => event,
         }
+    }
+}
+
+fn overflow(missed: u64) -> Event {
+    let event =
+        Event::new(None, OVERFLOW, Outcome::Fail).about("refusals", "", &missed.to_string());
+    Event {
+        actor_name: WRITTEN_BY.to_owned(),
+        ..event
     }
 }
 
@@ -156,13 +167,19 @@ impl Writer {
             .map(|(refusal, times)| refusal.event(*times))
             .collect();
         self.write(&again).await;
+        self.report_missed().await;
+    }
+
+    async fn report_missed(&mut self) {
         let missed = self.missed.load(Ordering::Relaxed);
-        if missed > self.reported {
-            tracing::error!(
-                missed = missed - self.reported,
-                "refusals are missing in the audit trail"
-            );
-            self.reported = missed;
+        let since = missed.saturating_sub(self.reported);
+        if since == 0 {
+            return;
+        }
+        tracing::error!(missed = since, "refusals are missing in the audit trail");
+        match self.append(&[overflow(since)]).await {
+            Ok(()) => self.reported = missed,
+            Err(error) => tracing::error!(%error, "their number is told a minute later"),
         }
     }
 

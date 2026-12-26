@@ -22,7 +22,9 @@ const SCOPES: &str = "SELECT t.id, t.scopes
 impl Gate for Iam {
     async fn allows(&self, c: &mut PgConnection, actor: Actor, action: &str) -> Result<Verdict> {
         match actor {
-            Actor::Person(id) if action == ADMINISTER => Ok(plainly(administers(c, id).await?)),
+            Actor::Person(id) if action == ADMINISTER => {
+                Ok(administering(actor, administers(c, id).await?))
+            }
             Actor::Person(_) => self.decides(c, actor, action).await,
             Actor::Agent { person, token } => {
                 let in_scope = match token {
@@ -32,11 +34,15 @@ impl Gate for Iam {
                         .is_some_and(|scopes| scopes & WRITE != 0),
                     None => true,
                 };
-                if action == ADMINISTER || !in_scope {
+                if action == ADMINISTER {
+                    return Ok(administering(actor, false));
+                }
+                if !in_scope {
                     return Ok(Verdict::Refused(None));
                 }
                 self.decides(c, actor, action).await
             }
+            Actor::Link(_) if action == ADMINISTER => Ok(administering(actor, false)),
             Actor::Link(_) => Ok(Verdict::Refused(None)),
         }
     }
@@ -109,12 +115,18 @@ async fn scopes_of(c: &mut PgConnection, tokens: &[(i64, i64)]) -> Result<HashMa
     Ok(rows.into_iter().collect())
 }
 
-const fn plainly(is_allowed: bool) -> Verdict {
+fn administering(actor: Actor, is_allowed: bool) -> Verdict {
     if is_allowed {
-        Verdict::Allowed
-    } else {
-        Verdict::Refused(None)
+        return Verdict::Allowed;
     }
+    Verdict::Refused(Some(Refusal {
+        actor,
+        action: ADMINISTER.to_owned(),
+        kind: Resource::SYSTEM.kind.as_str(),
+        object: Resource::SYSTEM.id,
+        rule: None,
+        reason: "only administrators may do this".to_owned(),
+    }))
 }
 
 async fn administers(c: &mut PgConnection, id: i64) -> Result<bool> {

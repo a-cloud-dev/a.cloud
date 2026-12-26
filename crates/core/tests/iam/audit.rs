@@ -1,6 +1,6 @@
 use acloud_base::audit::search;
 use acloud_base::audit::{Filter, Recorded};
-use acloud_base::{Ask, Error};
+use acloud_base::{ADMINISTER, Ask, Ctx, Error, Gate, Verdict};
 use acloud_core::iam::Principal;
 use acloud_core::shares::{Grantee, NewGrantee};
 use acloud_files::Permissions;
@@ -118,4 +118,29 @@ async fn a_refusal_through_a_link_names_its_visitor_and_not_who_shared_it(db: Pg
     );
     assert_eq!(denied[0].actor_id, None);
     assert!(!format!("{denied:?}").contains(&token));
+}
+
+#[sqlx::test]
+async fn who_demands_to_administer_is_recorded_and_who_only_asks_is_not(db: PgPool) {
+    let w = world(db);
+    let ben = user(&w, "ben").await;
+    let mut c = w.cloud.base.connection().await.expect("connection");
+    let ctx = Ctx::person(ben, &w.cloud.iam);
+
+    let asked = w.cloud.iam.allows(&mut c, ctx.actor, ADMINISTER).await;
+    w.cloud.iam.drain_refusals().await;
+    let after_asking = events(&w, "iam.decision.deny").await;
+    let demanded = ctx.require(&mut c, ADMINISTER).await;
+    w.cloud.iam.drain_refusals().await;
+
+    assert!(matches!(asked, Ok(Verdict::Refused(Some(_)))));
+    assert!(after_asking.is_empty());
+    assert!(matches!(demanded, Err(Error::Forbidden)));
+    let denied = events(&w, "iam.decision.deny").await;
+    assert_eq!(denied.len(), 1);
+    assert_eq!(denied[0].actor_name, "ben");
+    assert_eq!(
+        denied[0].details.0.get("action").map(String::as_str),
+        Some(ADMINISTER)
+    );
 }

@@ -73,5 +73,15 @@ async fn a_flood_neither_waits_nor_goes_uncounted_and_a_stop_ends_in_time(
     let stopping = Instant::now();
     refusals.drain().await;
     assert!(stopping.elapsed() < Duration::from_secs(4));
+
     drop(held);
+    refusals.drain().await;
+    refusals.drain().await;
+    let rows = written(&db).await.expect("the audit trail");
+    let told: Vec<u64> = rows
+        .iter()
+        .filter(|row| row.action == "audit.overflow")
+        .map(|row| row.object_label.parse().expect("a number"))
+        .collect();
+    assert_eq!(told, [refusals.missed()]);
 }
