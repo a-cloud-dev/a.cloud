@@ -1,8 +1,8 @@
-use std::collections::BTreeSet;
+use std::collections::{BTreeMap, BTreeSet};
 
+use acloud_api::{ROUTES, Trail};
 use acloud_core::Cloud;
 use acloud_core::identity::{AuditEvent, AuditFilter};
-use app::identity::trail::RECORDED_BY_THE_CORE;
 use laravel::testing::prelude::*;
 use serde_json::{Value, json};
 
@@ -115,12 +115,22 @@ async fn newest(world: &World, count: i64) -> Vec<AuditEvent> {
     found.await.expect("audit events")
 }
 
-async fn is_recorded(world: &World, call: Call) -> &'static str {
-    let excused = RECORDED_BY_THE_CORE
-        .into_iter()
-        .find(|(route, _)| *route == call.route);
-    assert!(excused.is_some(), "{} is not excused", call.route);
-    let expected = excused.map(|(_, action)| action).unwrap_or_default();
+fn written_by_the_core() -> BTreeMap<String, &'static str> {
+    ROUTES
+        .iter()
+        .filter_map(|route| match route.trail {
+            Some(Trail::ByCore { action }) => {
+                Some((format!("{} {}", route.method, route.path), action))
+            }
+            _ => None,
+        })
+        .collect()
+}
+
+async fn is_recorded(world: &World, call: Call) -> String {
+    let written = written_by_the_core();
+    let expected = written.get(call.route).copied();
+    assert!(expected.is_some(), "{} is not excused", call.route);
     let before = newest(world, 1).await[0].id;
     let path = call.path.as_str();
     let request = match call.route.split_once(' ').map(|(method, _)| method) {
@@ -140,9 +150,9 @@ async fn is_recorded(world: &World, call: Call) -> &'static str {
     let written = newest(world, 5).await;
     let written: Vec<_> = written.iter().filter(|row| row.id > before).collect();
     let actions: Vec<&str> = written.iter().map(|row| row.action.as_str()).collect();
-    assert_eq!(actions, [expected], "{}", call.route);
+    assert_eq!(actions, expected.as_slice(), "{}", call.route);
     assert_eq!(written[0].actor_id, Some(world.admin.user.id));
-    call.route
+    call.route.to_owned()
 }
 
 #[tokio::test]
@@ -164,6 +174,6 @@ async fn every_excused_change_leaves_the_row_of_the_core() {
         called.insert(is_recorded(&world, one).await);
     }
 
-    let excused = RECORDED_BY_THE_CORE.into_iter().map(|(route, _)| route);
-    assert_eq!(called, excused.collect(), "an excused route was not called");
+    let excused: BTreeSet<String> = written_by_the_core().into_keys().collect();
+    assert_eq!(called, excused, "an excused route was not called");
 }

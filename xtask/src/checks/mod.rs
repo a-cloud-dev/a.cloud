@@ -28,6 +28,7 @@ mod size;
 mod tables;
 mod test_programs;
 mod tests_ref;
+mod trail;
 mod unsafe_code;
 mod vendored;
 mod web_hooks;
@@ -65,6 +66,10 @@ pub const ALL: &[Check] = &[
     Check {
         name: "contract",
         run: contract::run,
+    },
+    Check {
+        name: "trail",
+        run: trail::run,
     },
     Check {
         name: "core-roots",

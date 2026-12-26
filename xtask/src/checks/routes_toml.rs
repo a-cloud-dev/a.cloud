@@ -14,6 +14,13 @@ pub enum Table {
     Nextcloud,
 }
 
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Trail {
+    Missing,
+    Unreasoned,
+    Said,
+}
+
 #[derive(Clone, Debug)]
 pub struct Route {
     pub table: Table,
@@ -23,6 +30,7 @@ pub struct Route {
     pub page: Option<String>,
     pub caller: Option<String>,
     pub types: Vec<String>,
+    pub trail: Trail,
 }
 
 impl Route {
@@ -96,7 +104,16 @@ fn route(text: &str, table: Table, key: &str, value: &toml::Value) -> Result<Rou
         page: field("page").map(str::to_owned),
         caller: field("caller").map(str::to_owned),
         types,
+        trail: value.get("trail").map_or(Trail::Missing, trail),
     })
+}
+
+fn trail(value: &toml::Value) -> Trail {
+    let reason = value.get("none").and_then(toml::Value::as_str);
+    if reason.is_some_and(|why| why.trim().is_empty()) {
+        return Trail::Unreasoned;
+    }
+    Trail::Said
 }
 
 fn type_names(description: &str) -> Vec<String> {
