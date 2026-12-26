@@ -1,7 +1,7 @@
-import { useState } from 'react'
 import { router } from '@inertiajs/react'
 import type { Me, ProfileView } from '@/types/api'
 import { sendPicture } from '@/http/picture'
+import { useRequest } from '@/http/useRequest'
 import { useT } from '@/i18n'
 import { Avatar, avatarUrl } from '@/ui/Avatar'
 import { Button } from '@/ui/Button'
@@ -15,22 +15,18 @@ import { timeZones } from './timeZones'
 
 export function IdentityCard({ me, profile }: { me: Me; profile: ProfileView }) {
   const t = useT()
-  const [failed, setFailed] = useState(false)
+  const picture = useRequest()
   const { data, patch, save, errors, isDirty, processing } = useSettingsForm({
     start: { displayName: me.displayName, email: me.email ?? '', timeZone: profile.timeZone },
     address: '/account/profile',
     saved: t('account.identity.saved'),
     request: (typed) => ({ ...typed, email: typed.email.trim() === '' ? null : typed.email }),
   })
-  async function upload(file: File): Promise<void> {
-    setFailed(false)
-    try {
+  const upload = (file: File) =>
+    picture.run(async () => {
       await sendPicture('/account/avatar', file)
       router.reload({ only: ['me', 'profile'] })
-    } catch {
-      setFailed(true)
-    }
-  }
+    })
   const remove = () => router.delete('/account/avatar', { preserveScroll: true })
   const editable = profile.canEditIdentity
   const error = (field: 'displayName' | 'email') => (errors[field] ? t('account.identity.error') : undefined)
@@ -45,7 +41,7 @@ export function IdentityCard({ me, profile }: { me: Me; profile: ProfileView }) 
           </Button>
         )}
       </div>
-      {failed ? <Callout tone="warning">{t('account.avatar.failed')}</Callout> : null}
+      {picture.error ? <Callout tone="warning">{t('account.avatar.failed')}</Callout> : null}
       <div className="grid max-w-120 gap-3">
         <TextField label={t('account.identity.name')} value={data.displayName} disabled={!editable} error={error('displayName')} onChange={(event) => patch({ displayName: event.target.value })} />
         <TextField label={t('account.identity.email')} type="email" value={data.email} disabled={!editable} error={error('email')} onChange={(event) => patch({ email: event.target.value })} />
