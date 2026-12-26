@@ -134,7 +134,7 @@ Uses the existing append-only `audit_events` (migration 0102), same retention an
 | Action | When | Outcome |
 | --- | --- | --- |
 | `iam.rule.create`, `iam.rule.update`, `iam.rule.delete` | an administrator edits a rule (actor, rule, effect, actions, enabled) | ok |
-| `iam.decision.deny` | a rule denied something (actor, action, resource, rule id, reason). A plain "your role is too low" is not logged: it would flood the log | fail |
+| `iam.decision.deny` | a rule denied something (actor, action, resource, rule id, reason). Also who demands to administer without being an administrator; that the interface asks whether to show something is not logged. A plain "your role is too low" is not logged: it would flood the log. The first one is written at once; equal ones within a minute become one row with `times`. Who came through a public link is named as the visitor of that link, never as the person who shared it. The request does not wait for the row: at most 1,024 wait in a queue, what does not fit is counted and told as `audit.overflow`, one row per minute at most, and a stop of the server waits up to 3 seconds for them | fail |
 
 ## 7. Safeguards
 

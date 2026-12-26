@@ -107,6 +107,12 @@ pub struct Cloud {
     server_login: Option<ServerLogin>,
 }
 
+async fn update_vectors(database: &mut PgConnection) {
+    if let Err(error) = acloud_search::update_vectors(database).await {
+        tracing::warn!(%error, "the vector extension of the database keeps its old version");
+    }
+}
+
 #[derive(Clone)]
 pub struct CloudConfig {
     pub database_url: String,
@@ -133,9 +139,7 @@ impl Cloud {
         let mut migrating = PgConnection::connect(&config.database_url).await?;
         old_app_data::refuse_to_delete_unasked(&mut migrating).await?;
         sqlx::migrate!().run(&mut migrating).await?;
-        if let Err(error) = acloud_search::update_vectors(&mut migrating).await {
-            tracing::warn!(%error, "the vector extension of the database keeps its old version");
-        }
+        update_vectors(&mut migrating).await;
         let login = login.admit(&mut migrating).await?.then_some(login);
         if login.is_none() {
             tracing::warn!(NO_SERVER_LOGIN);
