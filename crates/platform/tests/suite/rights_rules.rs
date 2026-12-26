@@ -1,6 +1,6 @@
 use acloud_base::rights::noting_rights;
 use acloud_core::capabilities::{
-    CapabilityError, LiveSubject, PeopleAsked, Principal, Resource, Watcher,
+    CapabilityError, Grantee, LiveSubject, PeopleAsked, Principal, Resource, Watcher,
 };
 use acloud_core::iam::{Condition, Effect, RuleFields};
 use acloud_core::plugins::ComponentGrant;
@@ -108,6 +108,32 @@ async fn a_disabled_person_is_refused_or_left_out_by_every_way() {
     assert!(allowed.is_empty());
     assert!(people.iter().all(|one| one.person != bob), "{people:?}");
     assert!(!watches(&env, env.bob, "p").await);
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn a_disabled_owner_changes_nothing_about_what_they_own() {
+    let env = Env::new().await;
+    let by = acting(&env, env.bob, "main");
+    let ways = &env.capabilities.resources;
+    ways.register(&by, "page", "p").await.unwrap();
+    let read = ["read".to_owned()];
+    let given = ways
+        .share(&by, "page", "p", Grantee::User(env.ada), &read)
+        .await
+        .unwrap();
+    set_disabled(&env, true).await;
+
+    let share = ways.share(&by, "page", "p", Grantee::Everyone, &read).await;
+    let listed = ways.shares(&by, "page", "p").await;
+    let revoked = ways.revoke_share(&by, given.id).await;
+    let moved = ways.transfer(&by, "page", "p", env.ada).await;
+    let removed = ways.unregister(&by, "page", "p").await;
+
+    assert!(matches!(share, Err(CapabilityError::Denied)));
+    assert!(matches!(listed, Err(CapabilityError::Denied)));
+    assert!(matches!(revoked, Err(CapabilityError::Denied)));
+    assert!(matches!(moved, Err(CapabilityError::Denied)));
+    assert!(matches!(removed, Err(CapabilityError::Denied)));
 }
 
 #[tokio::test(flavor = "multi_thread")]
