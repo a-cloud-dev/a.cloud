@@ -1,3 +1,14 @@
+## New order, 26 December, 01:05 UTC
+
+Excellent, 7ac6fe5c is taken: review, then `main`. Next, for the Docker release 0.7, on a new branch `platform2/release-docs` cut from 7ac6fe5c, small commits:
+
+1. Firefox scrolls a long list a little worse than before (slowest 5 % of frames 18 to 34 ms with 10,000 entries). Find the cause; mend it if it is simple.
+2. The browser's own search finds only the rows drawn. Ctrl+F or Cmd+F in the list of files leads into the filter of the folder, pressed a second time it opens the browser's own; nothing in editors or dialogs changes. Look first at what the list has already.
+3. Somebody who has never seen a.cloud installs it from the published images with `deploy/setup.sh` and `deploy/compose.yml`, alone and behind Traefik. Read README, `docs/` on operating, and `deploy/` as that person: every command, file name, variable and version must be true for the code as it is; what is gone goes from the text; one page for installing, updating, saving and restoring, short and plain. Pictures only of the present interface.
+4. The words of the notes for 0.7, in `docs/releases/0.7.md`: what is new for people, what administrators must know, known limits. Only what is in the code. The lead completes it at the end.
+
+Status in `agents/status/web.md`, push after each.
+
 ## Note, 25 December, 22:50 UTC
 
 9ae90a4c mends the cause of the lost click on a file. `platform2/round-95` mended the same with a retry (92ef0b24, `http/clientVisit.ts`). One way stays: merge `platform2/round-95` once its status says green, run its tests in `clientVisit.dom.test.tsx` and `files.spec.ts:209` under load with your mend alone. Green: remove `clientVisit.ts` and keep the tests that still say something. Red: say in the status which case yours does not cover.
