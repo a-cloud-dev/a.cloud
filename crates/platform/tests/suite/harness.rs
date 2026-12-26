@@ -2,11 +2,12 @@ use acloud_core::testing::plugin_sql as stmt;
 use std::sync::{Arc, Mutex};
 use std::time::Duration;
 
-use acloud_core::capabilities::{Capabilities, FREE_INTERFACES};
+use acloud_core::capabilities::{FREE_INTERFACES, Host};
 use acloud_core::plugins::{
     Activation, ArtifactRef, ComponentGrant, ComponentSubscription, Cutover,
     DEFAULT_COMPONENT_SCOPE,
 };
+use acloud_core::testing::outside::without_painter;
 use acloud_core::testing::{TestDatabase, create_database};
 use acloud_core::users::NewUser;
 use acloud_core::{Cloud, CloudConfig};
@@ -89,7 +90,7 @@ impl AuditSink for Audit {
 pub struct Env {
     pub cloud: Cloud,
     pub sql: Stores,
-    pub capabilities: Capabilities,
+    pub capabilities: Host,
     pub runtime: Arc<Runtime>,
     pub audit: Arc<Audit>,
     pub generation: i64,
@@ -142,7 +143,8 @@ pub async fn install(cloud: &Cloud, plugin: &str) -> ArtifactRef {
     let artifact = stage(cloud, plugin, "1.0.0", &manifest()).await.unwrap();
     cloud
         .plugins
-        .set_component_desired_enabled(plugin, true, None)
+        .installer
+        .want(plugin, true, None)
         .await
         .unwrap();
     artifact
@@ -174,7 +176,8 @@ async fn grant_signing(cloud: &Cloud, artifact: &ArtifactRef, name: &str) {
     };
     cloud
         .plugins
-        .grant_component_capability(&signing, &artifact.digest, None)
+        .permissions
+        .grant(&signing, &artifact.digest, None)
         .await
         .unwrap();
 }
@@ -185,16 +188,18 @@ pub async fn activate(cloud: &Cloud, artifacts: &[ArtifactRef]) -> i64 {
         for (source, name) in SUBSCRIBED {
             let approved = subscription(artifact, source, name);
             plugins
-                .set_component_subscription(SCOPE, &approved, None)
+                .permissions
+                .subscribe(SCOPE, &approved, None)
                 .await
                 .unwrap();
         }
     }
     let generation = plugins
-        .activate_component_generation(&Activation {
+        .generations
+        .activate(&Activation {
             scope: SCOPE,
             artifacts,
-            expected_revision: plugins.component_revision(SCOPE).await.unwrap(),
+            expected_revision: plugins.generations.revision(SCOPE).await.unwrap(),
             cutover: Cutover::Drain,
             actor: None,
         })
@@ -213,7 +218,8 @@ pub async fn activate(cloud: &Cloud, artifacts: &[ArtifactRef]) -> i64 {
                 resource: None,
             };
             plugins
-                .grant_component_capability(&grant, &artifact.digest, None)
+                .permissions
+                .grant(&grant, &artifact.digest, None)
                 .await
                 .unwrap();
         }
@@ -228,7 +234,8 @@ pub async fn activate(cloud: &Cloud, artifacts: &[ArtifactRef]) -> i64 {
                 resource: Some(host),
             };
             plugins
-                .grant_component_capability(&grant, &artifact.digest, None)
+                .permissions
+                .grant(&grant, &artifact.digest, None)
                 .await
                 .unwrap();
         }
@@ -285,11 +292,7 @@ impl Env {
         let generation = activate(&cloud, &artifacts).await;
         let (db, owner) = (cloud.db.clone(), cloud.owner.clone());
         let sql = Stores::new(db, owner, Arc::new(TestVault), sql_limits);
-        let capabilities = Capabilities::new(cloud.db.clone())
-            .with_proof(cloud.plugins.proof())
-            .with_blobs(cloud.blobs.clone())
-            .with_files(cloud.iam.clone())
-            .with_vault(Arc::new(TestVault));
+        let capabilities = Host::new(&cloud, without_painter(Arc::new(TestVault)));
         let platform =
             Platform::with_outbound(capabilities.clone(), sql.clone(), outbound).unwrap();
         let audit = Arc::new(Audit::default());

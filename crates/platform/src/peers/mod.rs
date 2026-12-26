@@ -1,4 +1,4 @@
-use acloud_core::capabilities::{Capabilities, peers};
+use acloud_core::capabilities::{Host, peers};
 use acloud_runtime::Val;
 use async_trait::async_trait;
 
@@ -9,7 +9,7 @@ calls! { pub(crate) enum PeerCall {
 } }
 
 pub(crate) struct Peers {
-    pub(crate) host: Capabilities,
+    pub(crate) host: Host,
 }
 
 #[async_trait]

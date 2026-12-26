@@ -1,30 +1,21 @@
-use super::manifests::{self, Row};
+mod sql;
+
 use super::tables::SQL_OWNERS;
 use crate::error::Result;
-use crate::lex::{self, Token, matching_close};
-use crate::repo::{Repo, is_vendored, line_of};
-use crate::report::{Findings, Violation};
+use crate::lex::{self, Token};
+use crate::repo::{Repo, is_vendored};
+use crate::report::Findings;
+use crate::sources::crate_table::{self, Row};
+use crate::sources::manifests;
 use std::collections::BTreeMap;
 
-const SQL_FIX: &str = "move the query into the crate that owns the table as a function and call that function; SQL lives only in the crates AGENTS.md names for it.";
-const SQL_VERBS: &[&str] = &[
-    "SELECT ",
-    "INSERT INTO ",
-    "UPDATE ",
-    "DELETE FROM ",
-    "CREATE TABLE ",
-    "ALTER TABLE ",
-    "DROP TABLE ",
-];
 const BEFORE_A_ROOT_PATH: &[&str] = &[
     "as", "break", "dyn", "else", "for", "if", "impl", "in", "match", "mut", "pub", "return",
     "use", "where",
 ];
-const RAW_SQL_NAMES: &[&str] = &["raw_sql", "QueryBuilder"];
-
 pub fn run(repo: &Repo) -> Result<Findings> {
     let mut findings = Findings::default();
-    let Some(rows) = manifests::read_table(repo)? else {
+    let Some(rows) = crate_table::read_table(repo)? else {
         findings.skip("AGENTS.md does not exist or has no dependency table");
         return Ok(findings);
     };
@@ -68,12 +59,12 @@ fn check_manifest(
             continue;
         }
         let known = rows.iter().any(|r| r.dir == target);
-        findings.push(Violation::new(
+        findings.add(
             &rel,
             dep.line,
             forbidden(&row.dir, &dep.name, &target, known),
             dependency_fix(row),
-        ));
+        );
     }
     Ok(())
 }
@@ -120,12 +111,7 @@ fn check_sources(
         let tokens = match lex::tokens(&file.text) {
             Ok(tokens) => tokens,
             Err(message) => {
-                findings.push(Violation::new(
-                    &file.rel,
-                    1,
-                    format!("cannot lex: {message}"),
-                    "fix the syntax error first",
-                ));
+                findings.unreadable(&file.rel, &message, "what it uses is not known");
                 continue;
             }
         };
@@ -133,20 +119,20 @@ fn check_sources(
             if let Some((dir, _)) = forbidden.iter().find(|(_, ident)| token.is_ident(ident))
                 && !is_nested_segment(&tokens, index)
             {
-                findings.push(Violation::new(
-                    &file.rel,
-                    line_of(&file.text, token.start),
+                findings.at(
+                    &file,
+                    token.start,
                     format!(
                         "{} uses crate `{}` from {dir}, which the AGENTS.md table does not allow",
                         row.dir,
                         token.ident().unwrap_or("")
                     ),
                     dependency_fix(row),
-                ));
+                );
             }
         }
         if !SQL_OWNERS.contains(&row.dir.as_str()) {
-            check_sql(&file.rel, &file.text, &tokens, findings);
+            sql::check(&file, &tokens, findings);
         }
     }
     Ok(())
@@ -161,70 +147,18 @@ fn is_nested_segment(tokens: &[Token], index: usize) -> bool {
             .is_some_and(|name| !BEFORE_A_ROOT_PATH.contains(&name))
 }
 
-fn check_sql(rel: &str, text: &str, tokens: &[Token], findings: &mut Findings) {
-    for (index, token) in tokens.iter().enumerate() {
-        if let Some(name) = sqlx_query_use(tokens, index) {
-            findings.push(Violation::new(
-                rel,
-                line_of(text, token.start),
-                format!("`sqlx::{name}` outside the crates that own tables"),
-                SQL_FIX,
-            ));
-        }
-        if let Some(literal) = token.string_value()
-            && SQL_VERBS.iter().any(|verb| {
-                literal.trim_start().starts_with(verb) && literal.trim().len() > verb.len()
-            })
-        {
-            findings.push(Violation::new(
-                rel,
-                line_of(text, token.start),
-                "SQL statement in a string literal outside the crates that own tables",
-                SQL_FIX,
-            ));
-        }
-    }
-}
-
-fn sqlx_query_use(tokens: &[Token], index: usize) -> Option<String> {
-    if !tokens[index].is_ident("sqlx") {
-        return None;
-    }
-    let colons = tokens.get(index + 1)?.is_punct(':') && tokens.get(index + 2)?.is_punct(':');
-    if !colons {
-        return None;
-    }
-    let next = tokens.get(index + 3)?;
-    if let Some(name) = next.ident() {
-        return is_query_name(name).then(|| name.to_owned());
-    }
-    if next.is_open('{') {
-        let close = matching_close(tokens, index + 3)?;
-        return tokens[index + 3..close]
-            .iter()
-            .filter_map(Token::ident)
-            .find(|name| is_query_name(name))
-            .map(str::to_owned);
-    }
-    None
-}
-
-fn is_query_name(name: &str) -> bool {
-    name.starts_with("query") || RAW_SQL_NAMES.contains(&name)
-}
-
 fn check_unlisted(repo: &Repo, rows: &[Row], findings: &mut Findings) -> Result<()> {
     for manifest in repo.list("", &["toml"])? {
         let Some(dir) = manifest.strip_suffix("/Cargo.toml") else {
             continue;
         };
         if !dir.is_empty() && !is_vendored(&manifest) && rows.iter().all(|r| r.dir != dir) {
-            findings.push(Violation::new(
+            findings.add(
                 &manifest,
                 1,
                 format!("crate directory {dir} is not in the AGENTS.md table, so its dependencies are unchecked"),
                 "add a row for it to the AGENTS.md table with the crates it may depend on, or remove the crate.",
-            ));
+            );
         }
     }
     Ok(())

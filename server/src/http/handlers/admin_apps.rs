@@ -91,7 +91,8 @@ async fn app_data(
     let subscriptions = events::installed(&cloud, &id, &found.language).await?;
     let refused = cloud
         .plugins
-        .component_refusals(DEFAULT_COMPONENT_SCOPE)
+        .generations
+        .refusals(DEFAULT_COMPONENT_SCOPE)
         .await?;
     let mut permissions = views::described(permissions_of(entry, &record), &found.language);
     turned_off::mark(&refused, &id, &mut permissions);
@@ -122,7 +123,8 @@ async fn app_data(
         opens,
         revision: cloud
             .plugins
-            .component_revision(DEFAULT_COMPONENT_SCOPE)
+            .generations
+            .revision(DEFAULT_COMPONENT_SCOPE)
             .await?,
     };
     let installations = installing::shown(&runtime, user_id, &found);
@@ -155,14 +157,15 @@ fn permissions_of(entry: &App, record: &InstalledPlugin) -> Vec<StorePermission>
 async fn installed(cloud: &Cloud, id: &str) -> Result<InstalledPlugin> {
     cloud
         .plugins
-        .get_plugin(id)
+        .inventory
+        .plugin(id)
         .await?
         .ok_or_else(|| Failure::from(laravel::abort(404)))
 }
 
 async fn versions(cloud: &Cloud, id: &str, language: &str) -> Result<Vec<AdminAppVersionView>> {
     let current = current_members(cloud).await?;
-    let rows = cloud.plugins.component_inventory().await?;
+    let rows = cloud.plugins.inventory.components().await?;
     let mut versions = Vec::new();
     for row in rows.into_iter().filter(|row| row.plugin == id) {
         let connected = connected(cloud, &row, language).await?;
@@ -195,7 +198,8 @@ async fn connected(cloud: &Cloud, row: &InstalledComponent, language: &str) -> R
 async fn current_members(cloud: &Cloud) -> Result<Vec<ArtifactRef>> {
     Ok(cloud
         .plugins
-        .active_component_generation(DEFAULT_COMPONENT_SCOPE)
+        .generations
+        .active(DEFAULT_COMPONENT_SCOPE)
         .await?
         .map(|active| active.graph.order)
         .unwrap_or_default())
@@ -216,13 +220,15 @@ pub async fn set_enabled(
     if input.enabled {
         cloud
             .plugins
-            .turn_component_on(&id, Some(operator.user.id))
+            .installer
+            .turn_on(&id, Some(operator.user.id))
             .await
             .map_err(|error| component_views::runtime_failure(error.into()))?;
     } else {
         cloud
             .plugins
-            .set_component_desired_enabled(&id, false, Some(operator.user.id))
+            .installer
+            .want(&id, false, Some(operator.user.id))
             .await?;
     }
     Ok(Redirect::back())
@@ -242,7 +248,8 @@ pub(crate) async fn remove(
 ) -> Result<Redirect> {
     cloud
         .plugins
-        .uninstall_component(&id, Some(operator.user.id))
+        .installer
+        .uninstall(&id, Some(operator.user.id))
         .await
         .map_err(|error| match error {
             ComponentError::Core(acloud_base::Error::Invalid { reason, .. }) => {
@@ -268,7 +275,8 @@ pub(crate) async fn set_version(
     let record = installed(&cloud, &id).await?;
     let row = cloud
         .plugins
-        .component_inventory()
+        .inventory
+        .components()
         .await?
         .into_iter()
         .find(|row| row.plugin == id && row.digest == input.digest)
@@ -330,7 +338,8 @@ async fn earlier(
     }
     let blob = cloud
         .plugins
-        .component_blobs(&[ArtifactRef::new(row.plugin.clone(), row.digest.clone())])
+        .generations
+        .blobs(&[ArtifactRef::new(row.plugin.clone(), row.digest.clone())])
         .await?
         .into_iter()
         .next()

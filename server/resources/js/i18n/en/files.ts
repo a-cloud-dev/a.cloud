@@ -1,9 +1,7 @@
 export const enFiles = {
-  'files.new': 'New',
   'files.new.folder': 'New folder',
   'files.new.upload': 'File upload',
   'files.new.uploadFolder': 'Folder upload',
-  'files.new.hint': 'Open a folder in My files to add things',
   'files.newFolder.label': 'Name',
   'files.newFolder.default': 'Untitled folder',
   'files.newFolder.create': 'Create',
@@ -170,7 +168,6 @@ export const enFiles = {
   'files.home.col.reason': 'Why this is suggested',
   'files.home.col.owner': 'Owner',
   'files.home.empty': 'Upload or open files and they will show up here.',
-  'files.home.folderReason': 'Changed {when}',
   'files.home.when.today': 'today',
   'files.home.when.on': 'on {date}',
   'files.home.reason.modified_by_me': 'You edited this {when}',

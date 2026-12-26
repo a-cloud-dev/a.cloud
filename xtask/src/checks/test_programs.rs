@@ -1,6 +1,7 @@
 use crate::error::Result;
 use crate::repo::{Repo, SourceFile};
-use crate::report::{Findings, Violation};
+
+use crate::report::Findings;
 
 const FOLDER: &str = "server/tests";
 const MANIFEST: &str = "server/Cargo.toml";
@@ -21,12 +22,12 @@ pub fn run(repo: &Repo) -> Result<Findings> {
     for file in tests {
         findings.scanned += 1;
         if !is_reached(&file.rel, &files, &manifest) {
-            findings.push(Violation::new(
+            findings.add(
                 &file.rel,
                 1,
                 "no test program contains this file, so its tests never run",
                 FIX,
-            ));
+            );
         }
     }
     Ok(findings)

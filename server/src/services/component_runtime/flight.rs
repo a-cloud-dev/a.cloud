@@ -2,7 +2,7 @@ use std::collections::HashSet;
 use std::sync::Arc;
 
 use acloud_core::capabilities::{
-    ApprovedServer, Capabilities, CapabilityError, NewSecret, SettingChange, purge_app,
+    ApprovedServer, CapabilityError, Host, NewSecret, SettingChange, purge_app,
 };
 use acloud_core::plugins::{ArtifactRef, DEFAULT_COMPONENT_SCOPE};
 use laravel::task;
@@ -198,7 +198,7 @@ impl Flight {
             .await
     }
 
-    pub(crate) fn capabilities(&self) -> &Capabilities {
+    pub(crate) fn capabilities(&self) -> &Host {
         &self.engine.services.capabilities
     }
 

@@ -151,7 +151,7 @@ async fn without_a_free_connection_the_answer_comes_within_the_promised_time(
     let _taken = narrow.acquire().await?;
     let started = Instant::now();
 
-    let settled = cloud.plugins.settle_rights(raise).await;
+    let settled = acloud_base::rights::settle(&cloud.db, raise).await;
 
     let waited = started.elapsed();
     assert_eq!(settled, Settlement::RanOut);

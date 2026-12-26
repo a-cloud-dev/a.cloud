@@ -1,8 +1,8 @@
-use super::escapes::{cfg_test_ranges, is_test_path};
 use crate::error::Result;
 use crate::lex;
-use crate::repo::{Repo, is_vendored, line_of};
-use crate::report::{Findings, Violation};
+use crate::repo::Repo;
+use crate::report::Findings;
+use crate::sources::test_code::{cfg_test_ranges, is_test_path};
 
 const BUILDER: &str = "crates/base/src/pool.rs";
 const MAKERS: &[(&str, &str)] = &[
@@ -18,16 +18,15 @@ const FIX: &str =
 
 pub fn run(repo: &Repo) -> Result<Findings> {
     let mut findings = Findings::default();
-    for file in repo.files("", &["rs"])? {
+    for file in repo.own_files("", &["rs"])? {
         let rel = file.rel.as_str();
         let is_product = rel.starts_with("crates/") || rel.starts_with("server/");
-        if !is_product || rel == BUILDER || is_test_path(rel) || is_vendored(rel) {
+        if !is_product || rel == BUILDER || is_test_path(rel) {
             continue;
         }
         findings.scanned += 1;
         for offset in pools_built(&file.text) {
-            let line = line_of(&file.text, offset);
-            findings.push(Violation::new(rel, line, PROBLEM, FIX));
+            findings.at(&file, offset, PROBLEM, FIX);
         }
     }
     Ok(findings)

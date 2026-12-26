@@ -1,7 +1,7 @@
 use std::time::Duration;
 
 use acloud_core::Cloud;
-use acloud_core::capabilities::Capabilities;
+use acloud_core::capabilities::SearchIndex;
 use acloud_core::plugins::DEFAULT_COMPONENT_SCOPE;
 use acloud_search::{BATCH, Cursor, MAX_PENDING, backlog};
 use laravel::Application;
@@ -38,9 +38,8 @@ impl SearchBackfill {
             ));
             cursor = step.next;
         }
-        let capabilities = Capabilities::new(cloud.db.clone());
-        capabilities
-            .request_reindex(DEFAULT_COMPONENT_SCOPE, DEFAULT_COMPONENT_SCOPE)
+        SearchIndex::new(cloud.db.clone())
+            .ask_again(DEFAULT_COMPONENT_SCOPE, DEFAULT_COMPONENT_SCOPE)
             .await
             .map_err(|error| laravel::Error::new(500, error))?;
         console.info(format!(

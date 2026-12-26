@@ -1,7 +1,7 @@
 import type { FileEntry } from '@/types/api'
 import { useT } from '@/i18n'
 import { serverError } from '@/i18n/serverErrors'
-import { useStore } from '@/ui/store'
+import { useStore } from '@/store'
 import { InlineConfirm } from '@/ui/InlineConfirm'
 import { NameField } from '@/ui/NameField'
 import { closes } from '@/ui/closes'

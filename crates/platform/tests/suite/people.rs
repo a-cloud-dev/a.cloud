@@ -1,6 +1,6 @@
 use acloud_core::capabilities::{
-    Capabilities, CapabilityError, Grantee, Invocation, MAX_PEOPLE, PeopleAsked, PeoplePage,
-    PersonActions, Principal,
+    CapabilityError, Grantee, Host, Invocation, MAX_PEOPLE, PeopleAsked, PeoplePage, PersonActions,
+    Principal,
 };
 
 use crate::everyone::set_disabled;
@@ -25,7 +25,7 @@ fn in_a_job(by: &Invocation) -> Invocation {
 }
 
 async fn paged(
-    capabilities: &Capabilities,
+    capabilities: &Host,
     by: &Invocation,
     question: PeopleAsked<'_>,
 ) -> Result<Vec<PersonActions>, CapabilityError> {

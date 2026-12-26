@@ -1,11 +1,10 @@
 use std::collections::BTreeSet;
 
-use super::server_routes;
 use crate::error::Result;
 use crate::repo::Repo;
-use crate::report::{Findings, Violation};
+use crate::report::Findings;
+use crate::sources::server_routes;
 
-const ROUTES_DIR: &str = "server/src/routes";
 const LIST_FILE: &str = "crates/plugins/src/served.rs";
 const LIST: &str = "CORE_ROOTS";
 
@@ -15,19 +14,15 @@ pub fn run(repo: &Repo) -> Result<Findings> {
         return Ok(findings);
     };
     let listed = listed(&source);
-    for file in repo.files(ROUTES_DIR, &["rs"])? {
-        findings.scanned += 1;
-        let registered = server_routes::laravel(&file.rel, &file.text).unwrap_or_default();
-        for route in registered {
-            let root = route.path.split('/').nth(1).unwrap_or_default();
-            if is_root(root) && !listed.contains(root) {
-                findings.push(Violation::new(
-                    &route.file,
-                    route.line,
-                    format!("an app could take /{root}, which the core serves"),
-                    "add the root to CORE_ROOTS in crates/plugins/src/served.rs",
-                ));
-            }
+    for route in server_routes::registered(repo, &mut findings)? {
+        let root = route.path.split('/').nth(1).unwrap_or_default();
+        if is_root(root) && !listed.contains(root) {
+            findings.add(
+                &route.file,
+                route.line,
+                format!("an app could take /{root}, which the core serves"),
+                "add the root to CORE_ROOTS in crates/plugins/src/served.rs",
+            );
         }
     }
     Ok(findings)

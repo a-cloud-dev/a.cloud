@@ -119,7 +119,8 @@ impl World {
         let stored = self.store(content.into_bytes()).await?;
         let authority = authority_of(spec.plugin);
         self.plugins
-            .set_component_authority(&authority, true, None)
+            .installer
+            .trust_authority(&authority, true, None)
             .await?;
         let imports: Vec<_> = spec
             .imports
@@ -129,7 +130,8 @@ impl World {
         let exports: Vec<_> = spec.exports.iter().map(|id| (*id).to_owned()).collect();
         let staged = self
             .plugins
-            .stage_component_artifact(&ComponentStaging {
+            .installer
+            .stage(&ComponentStaging {
                 artifact: ComponentArtifact {
                     plugin_id: spec.plugin,
                     version: spec.version,
@@ -146,9 +148,7 @@ impl World {
             })
             .await?;
         assert!(staged);
-        self.plugins
-            .set_component_desired_enabled(spec.plugin, true, None)
-            .await?;
+        self.plugins.installer.want(spec.plugin, true, None).await?;
         Ok(ArtifactRef::new(spec.plugin, digest))
     }
 
@@ -177,14 +177,16 @@ impl World {
     ) -> TestResult<ComponentEdge> {
         let edge = edge(consumer, interface, provider);
         self.plugins
-            .set_component_approval(scope, &edge, true, None)
+            .permissions
+            .approve(scope, &edge, true, None)
             .await?;
         Ok(edge)
     }
 
     pub async fn revoke(&self, edge: &ComponentEdge) -> TestResult {
         self.plugins
-            .set_component_approval(SCOPE, edge, false, None)
+            .permissions
+            .approve(SCOPE, edge, false, None)
             .await?;
         Ok(())
     }
@@ -200,9 +202,10 @@ impl World {
         cutover: Cutover,
     ) -> Result<Generation, ComponentError> {
         let artifacts: Vec<ArtifactRef> = artifacts.iter().map(|a| (*a).clone()).collect();
-        let expected_revision = self.plugins.component_revision(scope).await?;
+        let expected_revision = self.plugins.generations.revision(scope).await?;
         self.plugins
-            .activate_component_generation(&Activation {
+            .generations
+            .activate(&Activation {
                 scope,
                 artifacts: &artifacts,
                 expected_revision,
@@ -271,7 +274,8 @@ impl World {
     pub async fn active_generation(&self, scope: &str) -> TestResult<Option<i64>> {
         Ok(self
             .plugins
-            .active_component_generation(scope)
+            .generations
+            .active(scope)
             .await?
             .map(|active| active.generation))
     }

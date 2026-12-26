@@ -123,11 +123,11 @@ impl CallBlobs {
 #[derive(Clone)]
 pub struct AppBlobs {
     db: PgPool,
-    store: Option<Blobs>,
+    pub(super) store: Blobs,
 }
 
 impl AppBlobs {
-    pub(in crate::capabilities) const fn new(db: PgPool, store: Option<Blobs>) -> Self {
+    pub const fn new(db: PgPool, store: Blobs) -> Self {
         Self { db, store }
     }
 
@@ -139,16 +139,12 @@ impl AppBlobs {
     ) -> CapabilityResult<Vec<u8>> {
         let found = self.row(by, id, call).await?;
         let stream = self
-            .store()?
+            .store
             .read(&found.blob, 0..u64::MAX)
             .await
             .map_err(broken)?;
         let chunks: Vec<_> = stream.try_collect().await.map_err(broken)?;
         Ok(chunks.concat())
-    }
-
-    pub(in crate::capabilities) fn store(&self) -> CapabilityResult<&Blobs> {
-        self.store.as_ref().ok_or(CapabilityError::Unavailable)
     }
 
     pub async fn finish(
@@ -204,7 +200,7 @@ impl AppBlobs {
         if length == 0 {
             return Ok(Vec::new());
         }
-        let blobs = self.store()?;
+        let blobs = &self.store;
         let stream = blobs
             .read(&found.blob, offset..offset.saturating_add(length))
             .await

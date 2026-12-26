@@ -81,7 +81,7 @@ async fn a_folder_that_has_the_name_already_is_not_opened() {
     let (status, made) = make(&world, &world.member, "Gallery", false).await;
 
     assert_eq!(status, 200);
-    assert_eq!(made["name"], "Gallery 2");
+    assert_eq!(made["name"], "Gallery (1)");
     let folder = made["id"].as_i64().expect("id");
     assert_ne!(folder, kept);
     assert_eq!(given(&world, &world.member).await, [(folder, true, false)]);
