@@ -350,7 +350,11 @@ async fn the_agent_of_an_administrator_never_installs_switches_or_permits_an_app
     install_app(&pool, "notes").await.unwrap();
     let before = state_of_apps(&pool).await.unwrap();
     assert!(before.starts_with("notestrue"), "{before}");
-    let agent = connect(&fixture, &token(&fixture, READ | WRITE, &[]).await).await;
+    let files = fixture.cloud.files();
+    let root = files.root(fixture.user).await.unwrap().node.id;
+    let docs = files.create_dir(fixture.user, root, "docs").await;
+    let docs = docs.unwrap().node.id;
+    let agent = connect(&fixture, &token(&fixture, READ | WRITE, &[docs]).await).await;
     let arguments = json!({"plugin": "notes", "app": "notes", "enabled": false,
         "capability": "acloud:platform/config", "granted": true});
 

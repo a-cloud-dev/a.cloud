@@ -53,6 +53,11 @@ async fn person(world: &World) -> TestResult<i64> {
     Ok(world.cloud.users.create(&By::System("test"), new).await?.id)
 }
 
+async fn removed(world: &World) -> TestResult {
+    world.turn("app", false).await?;
+    Ok(world.uninstall("app").await?)
+}
+
 #[sqlx::test]
 async fn what_came_due_while_an_app_was_removed_is_never_sent(db: PgPool) -> TestResult {
     let world = world(db)?;
@@ -61,7 +66,7 @@ async fn what_came_due_while_an_app_was_removed_is_never_sent(db: PgPool) -> Tes
         world.stage(spec("app")).await?;
         let due = queue(&world, ann, &format!("due {round}"), unix_now() - 1).await?;
         let later = queue(&world, ann, &format!("later {round}"), unix_now() + HOUR).await?;
-        world.uninstall("app").await?;
+        removed(&world).await?;
         assert_eq!(state(&world, due).await?.0, "waiting");
 
         let is_over = Arc::new(AtomicBool::new(false));
@@ -89,7 +94,7 @@ async fn what_came_due_while_an_app_was_removed_is_never_sent(db: PgPool) -> Tes
             state(&world, later).await?,
             ("waiting".to_owned(), String::new(), true)
         );
-        world.uninstall("app").await?;
+        removed(&world).await?;
     }
     Ok(())
 }
