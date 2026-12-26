@@ -138,7 +138,7 @@ pub async fn user(cloud: &Cloud, username: &str, display: &str, is_admin: bool) 
         .id
 }
 
-async fn install(cloud: &Cloud, plugin: &str) -> ArtifactRef {
+pub async fn install(cloud: &Cloud, plugin: &str) -> ArtifactRef {
     let artifact = stage(cloud, plugin, "1.0.0", &manifest()).await.unwrap();
     cloud
         .plugins

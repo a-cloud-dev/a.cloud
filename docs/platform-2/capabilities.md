@@ -49,7 +49,7 @@ Three other constructions were set aside. A custom setting that the host sets fo
 
 **Schema changes are part of the signed package.** Migrations are numbered files. The host applies them as a separate owner role of the plugin schema, in one transaction, before the activation switches the generation, and only creates or changes objects inside that schema. Migrations have to stay readable for the previous version, so that a rollback needs no reverse migration. A package that removes something does so one version later.
 
-**Removing a plugin keeps its data.** Deleting data is a separate, confirmed action. Backup and restore include plugin schemas and roles. Two limits hold in 0.7: a call that is still running on another server may write after its data was deleted, and if a server stops between removing an app and deleting its data, the app stays listed with "Delete data" until an administrator chooses it again.
+**Removing a plugin keeps its data.** Deleting data is a separate, confirmed action. A removed app sends nothing and its queued search work waits; installed again, mail that fell due meanwhile is not sent afterwards. Backup and restore include plugin schemas and roles. Two limits hold in 0.7: a call that is still running on another server may write after its data was deleted, and if a server stops between removing an app and deleting its data, the app stays listed with "Delete data" until an administrator chooses it again.
 
 ## State
 

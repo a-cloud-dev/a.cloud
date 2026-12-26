@@ -261,11 +261,23 @@ async fn claim_publisher(
     }
 }
 
+const DROP_OVERDUE_MAIL: &str = "UPDATE outgoing_messages
+    SET state = 'failed', statuses = array_replace(statuses, 'pending', 'failed'),
+        error = 'the app was removed when this was due', content = NULL
+    WHERE plugin_id = $1 AND state IN ('waiting', 'sending') AND send_at <= $2
+      AND EXISTS (SELECT 1 FROM plugin_data_owners d
+          WHERE d.plugin_id = $1 AND d.removed_at IS NOT NULL)";
+
 async fn claim_data(
     tx: &mut PgConnection,
     artifact: ComponentArtifact<'_>,
 ) -> std::result::Result<(), ComponentError> {
     lock_plugin(tx, artifact.plugin_id).await?;
+    sqlx::query(DROP_OVERDUE_MAIL)
+        .bind(artifact.plugin_id)
+        .bind(crate::secret::unix_now())
+        .execute(&mut *tx)
+        .await?;
     sqlx::query(
         "INSERT INTO plugin_data_owners AS kept (plugin_id, authority, name)
          SELECT id, $2, coalesce(manifest_json ->> 'name', id)
