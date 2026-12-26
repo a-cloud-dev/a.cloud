@@ -1,3 +1,16 @@
+## New order, 26 December, 11:50 UTC: the package `nextcloud`
+
+The audit words and `xtask` are merged with the search and the changed forms (8c96a912 on your branch, take it from there): very good, above all that the check found two real gaps at once. Please add the missing status: what is left of `web-inside.md` and `web-interfaces.md`, one line each.
+
+Now you build the next package alone. Everything that exists only for Nextcloud clients becomes one crate `crates/nextcloud`: `crates/dav`, `server/src/http/handlers/nextcloud*`, `server/src/routes/nextcloud.rs`, `status.php`, capabilities, OCS answers, login flow, sharee search, group folders. New branch `platform2/nextcloud`, cut from `platform2/core-split`.
+
+- **Rules:** no SQL. It calls only the public functions of `files`, `people` and `core`. Answers on the wire stay byte for byte: the conformance tests and those of `crates/dav` decide, `docs/nextcloud-compat.toml` moves with it.
+- **It can be switched off:** one setting of the administrator, on by default. Off means: none of its routes answers (404 before any sign-in is looked at), web and apps go on working, app passwords stay stored. One test runs over every route of the crate with the switch off, one over the web with the switch off.
+- **The framework first:** routes, limits, sign-in and CSRF exceptions the way Laravel Rust offers it to a crate; look in its source how a package brings its own routes. If it cannot, the smallest list of routes stays in `server`, with the reason in the allowlist.
+- **Order, because of others:** `crates/dav` and the handlers for shares and files are being changed on another branch at this moment and come into `platform2/core-split` today. Start with what does not touch files: status, capabilities, user and OCS envelope, login flow, app password, sharee search. When `platform2/core-split` holds `crates/files` in the dav code (a commit named `files-2b`, I write it here too), merge it and take `dav`, shares and group folders.
+- Sign-in, tokens and groups move into `crates/people` in these hours. Where you need one of them, use the door that stands now and keep the call in one place, so that the change is one line.
+- Only the tests you need, clippy for the crates concerned, one push per step. First push: the empty crate with its interface (`routes()`, the switch, what it needs from the server) and a list in the status file of which file goes where.
+
 ## New order, 26 December, 10:15 UTC: two parts of the server
 
 2d and 2e up to 116d328b are taken and in the shared branch: excellent. That the leaving is one already, and the field keeps its own list of commands, is right.
