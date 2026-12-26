@@ -104,7 +104,11 @@ async fn deny_reading(scene: &Scene, person: i64) {
         condition: Condition::Always,
         enabled: true,
     };
-    let made = scene.cloud.iam.create_rule(scene.admin, &rule).await;
+    let made = scene
+        .cloud
+        .iam
+        .create_rule(&scene.cloud.by(scene.admin), &rule)
+        .await;
     made.expect("rule");
 }
 

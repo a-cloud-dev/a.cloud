@@ -1,3 +1,4 @@
+use acloud_core::iam::By;
 use std::future::Future;
 use std::net::{IpAddr, Ipv4Addr};
 use std::time::{Duration, Instant};
@@ -82,11 +83,13 @@ async fn is_refused(cloud: &Cloud) -> Result<bool> {
 
 async fn a_refused_network(db: &PgPool, stage: &Stage, bus: Bus) -> TestResult {
     let access = &stage.world.cloud.access;
-    access.save_refused(&[]).await?;
+    access.save_refused(&By::System("test"), &[]).await?;
     let second = second(db, bus).await?;
     assert!(!is_refused(&second.cloud).await?);
 
-    access.save_refused(&[REFUSED.to_owned()]).await?;
+    access
+        .save_refused(&By::System("test"), &[REFUSED.to_owned()])
+        .await?;
 
     within_the_promise("a refused network", bus, || async {
         is_refused(&second.cloud).await.unwrap_or(false)
