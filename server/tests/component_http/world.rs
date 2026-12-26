@@ -114,7 +114,7 @@ async fn open_cloud(container: Container, url: String) -> laravel::Result<Cloud>
         database_url: url,
         data: config.data_dir.clone(),
         max_connections: config.db_max_connections,
-        app_key: "a key only of the tests".to_owned(),
+        app_key: SHARED_BY_EVERY_PROCESS.to_owned(),
     };
     app::services::open_with(core, None, cluster.event_bus_url.clone()).await
 }
