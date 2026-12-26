@@ -122,7 +122,7 @@ impl Harness {
             builder = builder.header("authorization", auth);
         }
         for (name, value) in headers {
-            builder = builder.header(*name, *value);
+            builder = builder.header(*name, value.as_bytes());
         }
         let response = self
             .app

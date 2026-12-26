@@ -91,8 +91,7 @@ async fn serve(dav: Arc<Dav>, request: Request) -> Result<Response, DavError> {
     let if_header = parts
         .headers
         .get("if")
-        .and_then(|value| value.to_str().ok())
-        .map(IfHeader::parse)
+        .map(|value| IfHeader::read(value.as_bytes()))
         .transpose()?;
     let call = Call {
         dav,

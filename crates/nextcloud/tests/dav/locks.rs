@@ -320,3 +320,22 @@ async fn bad_lock_requests_and_other_users_are_handled(pool: PgPool) {
     );
     assert_eq!(between(&harness.get_text(&url).await, "", "\n"), "x");
 }
+
+#[sqlx::test(migrations = "../core/migrations")]
+async fn a_token_counts_for_a_name_sent_as_it_is_written(pool: PgPool) {
+    let harness = Harness::new(pool).await;
+    harness.put("%C3%9Cbersicht.txt", "x").await;
+    let url = files("%C3%9Cbersicht.txt");
+    let lock = harness.send("LOCK", &url, &[], EXCLUSIVE).await;
+    let token = token_of(&lock);
+    let raw = "https://cloud.test/remote.php/dav/files/alice/Übersicht.txt";
+
+    let guard = format!("<{raw}> (<{token}>)");
+    let kept = harness.send("PUT", &url, &[("if", &guard)], "two").await;
+    assert_eq!(kept.status, StatusCode::NO_CONTENT, "{}", kept.text());
+
+    let stale = format!("<{raw}> ([\"stale\"])");
+    let refused = harness.send("PUT", &url, &[("if", &stale)], "no").await;
+    assert_eq!(refused.status, StatusCode::PRECONDITION_FAILED);
+    assert_eq!(harness.get_text(&url).await, "two");
+}
