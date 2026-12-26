@@ -1165,7 +1165,7 @@ area = "account"
 title = "Download a zip of your profile, settings and the list of your files, three times an hour"
 status = "done"
 endpoints = ["GET /account/export.zip"]
-tests = ["server/tests/account_profile.rs::the_data_export_is_a_zip_for_the_signed_in_person_and_is_rate_limited"]
+tests = ["server/tests/account_profile.rs::the_data_export_is_a_zip_for_the_signed_in_person_and_is_rate_limited", "server/tests/account_export.rs::an_export_names_every_file_once_and_only_those_of_its_person", "server/tests/account_export.rs::the_list_of_a_great_many_files_is_not_held_in_memory"]
 [feature.ui]
 route = "/account"
 control = "Download my data"

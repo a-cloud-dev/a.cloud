@@ -3,6 +3,7 @@ pub mod archive;
 pub mod avatar;
 pub mod bundle_encodings;
 pub mod content;
+pub mod data_export;
 pub mod dates;
 pub mod entry_scroll;
 pub mod fetch_turns;

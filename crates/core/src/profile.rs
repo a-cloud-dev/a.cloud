@@ -54,6 +54,7 @@ pub struct Profiles {
 }
 
 const EXPORTS_PER_HOUR: u32 = 3;
+const EXPORT_PAGE: i64 = 1000;
 
 #[derive(Clone, Debug, PartialEq, Eq, sqlx::FromRow)]
 pub struct ExportedFile {
@@ -86,12 +87,15 @@ impl Profiles {
         Ok(())
     }
 
-    pub async fn exported_files(&self, user: i64) -> Result<Vec<ExportedFile>> {
+    pub async fn exported_files(&self, user: i64, after: Option<i64>) -> Result<Vec<ExportedFile>> {
         Ok(sqlx::query_as(
             "SELECT id, parent_id, name, is_dir, size, mtime FROM nodes
-             WHERE owner_id = $1 AND parent_id IS NOT NULL AND trashed_at IS NULL ORDER BY id",
+             WHERE owner_id = $1 AND parent_id IS NOT NULL AND trashed_at IS NULL
+             AND id > $2 ORDER BY id LIMIT $3",
         )
         .bind(user)
+        .bind(after.unwrap_or(0))
+        .bind(EXPORT_PAGE)
         .fetch_all(&self.db)
         .await?)
     }

@@ -1,22 +1,25 @@
-use std::io::{Cursor, Write};
+use std::collections::BTreeMap;
 
 use acloud_base::Error;
 use acloud_core::Cloud;
+use acloud_core::transfers::guarded;
+use acloud_dav::ClientAddress;
+use axum::Extension;
 use axum::body::{Body, to_bytes};
 use axum::http::{HeaderValue, StatusCode, header};
 use axum::response::Response;
 use laravel::auth::Auth;
 use laravel::hash::Password;
+use laravel::http::Download;
 use laravel::prelude::*;
 use laravel::validation::ValidRequest;
-use zip::ZipWriter;
-use zip::write::SimpleFileOptions;
 
 use super::account_passwords::check_current;
+use super::file_content::client_of;
 use crate::http::{Failure, Result};
 use crate::identity::audit::{self, Actor, Object};
 use crate::identity::login::Arrival;
-use crate::support::{Account, pictures, retention};
+use crate::support::{Account, data_export, pictures, retention};
 
 const AVATAR_UPLOAD_LIMIT: usize = 1024 * 1024;
 
@@ -103,74 +106,43 @@ pub async fn avatar_show(
     Ok(response)
 }
 
-fn archive(
-    account: &Account,
-    zone: &str,
-    files: &[acloud_core::profile::ExportedFile],
-    preferences: &[(String, bool)],
-) -> std::result::Result<Vec<u8>, laravel::Error> {
-    let failed = |error: &dyn std::fmt::Display| laravel::Error::msg(error.to_string());
-    let mut zip = ZipWriter::new(Cursor::new(Vec::new()));
-    let options = SimpleFileOptions::default();
+pub async fn export(
+    Authenticated(account): Authenticated<Account>,
+    cloud: Inject<Cloud>,
+    address: Option<Extension<ClientAddress>>,
+    request: Request,
+) -> Result<Download> {
     let user = &account.user;
+    let transfer = cloud
+        .transfers
+        .acquire(Some(user.id), &client_of(address))?;
+    cloud.profiles.allow_export(user.id)?;
+    let preferences = cloud.notifications.enabled_apps(user.id).await?;
     let profile = serde_json::json!({
         "username": user.username,
         "displayName": user.display_name,
         "email": user.email,
-        "timeZone": zone,
+        "timeZone": cloud.profiles.time_zone(user.id).await?,
         "startPage": user.start_page,
         "createdAt": user.created_at,
-        "notifications": preferences.iter().cloned().collect::<std::collections::BTreeMap<_, _>>(),
+        "notifications": preferences.into_iter().collect::<BTreeMap<_, _>>(),
     });
-    zip.start_file("profile.json", options)
-        .map_err(|e| failed(&e))?;
-    zip.write_all(profile.to_string().as_bytes())
-        .map_err(|e| failed(&e))?;
-    let files: Vec<_> = files
-        .iter()
-        .map(|file| serde_json::json!({"id": file.id, "parentId": file.parent_id, "name": file.name, "isFolder": file.is_dir, "size": file.size, "modifiedAt": file.mtime}))
-        .collect();
-    zip.start_file("files.json", options)
-        .map_err(|e| failed(&e))?;
-    zip.write_all(serde_json::Value::Array(files).to_string().as_bytes())
-        .map_err(|e| failed(&e))?;
-    Ok(zip.finish().map_err(|e| failed(&e))?.into_inner())
-}
-
-pub async fn export(
-    Authenticated(account): Authenticated<Account>,
-    cloud: Inject<Cloud>,
-    request: Request,
-) -> Result<Response> {
-    cloud.profiles.allow_export(account.user.id)?;
-    let files = cloud.profiles.exported_files(account.user.id).await?;
-    let zone = cloud.profiles.time_zone(account.user.id).await?;
-    let preferences = cloud.notifications.enabled_apps(account.user.id).await?;
-    let data = archive(&account, &zone, &files, &preferences)?;
+    let parts = data_export::stream(&cloud, user.id, &profile).map_err(Error::from)?;
     audit::record(
         &cloud,
         &Arrival::of(&request),
-        Actor::known(account.user.id, &account.user.username),
+        Actor::known(user.id, &user.username),
         "account.export",
         acloud_core::identity::Outcome::Ok,
-        Object::user(account.user.id, &account.user.username),
+        Object::user(user.id, &user.username),
         &[],
     )
     .await;
-    let response = Response::builder()
-        .header(
-            header::CONTENT_TYPE,
-            HeaderValue::from_static("application/zip"),
-        )
-        .header(
-            header::CONTENT_DISPOSITION,
-            "attachment; filename=\"my-data.zip\"",
-        )
-        .header(header::CACHE_CONTROL, "no-store")
-        .body(Body::from(data))
-        .map_err(|error| laravel::Error::msg(error.to_string()))?;
 
-    Ok(response)
+    Ok(
+        Download::try_stream("my-data.zip", guarded(Box::pin(parts), transfer))
+            .with_header("cache-control", "no-store"),
+    )
 }
 
 pub async fn destroy(

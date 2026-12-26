@@ -50,6 +50,11 @@ impl Zipping {
         Ok(self.zip.start_file(path, options(size))?)
     }
 
+    pub fn text(&mut self, path: &str) -> Result<()> {
+        let options = options(0).compression_method(CompressionMethod::Deflated);
+        Ok(self.zip.start_file(path, options)?)
+    }
+
     pub fn content(&mut self, bytes: &[u8]) -> Result<()> {
         self.zip.write_all(bytes)
     }
