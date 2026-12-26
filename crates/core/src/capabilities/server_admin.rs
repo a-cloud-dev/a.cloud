@@ -24,7 +24,7 @@ const ALLOW: &str = "UPDATE plugin_servers SET in_network = true
     WHERE tenant = $1 AND plugin_id = $2 AND host = $3 AND port = $4
     RETURNING need, host, port, in_network, ca";
 const ONLY_ONE: &str = "DELETE FROM plugin_servers
-    WHERE tenant = $1 AND plugin_id = $2 AND need = $3";
+    WHERE tenant = $1 AND plugin_id = $2 AND need = $3 RETURNING host, port";
 const KEEP: &str = "INSERT INTO plugin_servers
     (tenant, plugin_id, need, host, port, in_network, ca, created_at)
     VALUES ($1, $2, $3, $4, $5, $6, $7, (extract(epoch FROM clock_timestamp()) * 1000000)::bigint)";
@@ -85,7 +85,7 @@ async fn make_room(
     tx: &mut PgConnection,
     (tenant, plugin): (&str, &str),
     need: &str,
-) -> CapabilityResult<()> {
+) -> CapabilityResult<Option<String>> {
     let declared: Option<Value> = sqlx::query_scalar(DECLARED)
         .bind(plugin)
         .bind(need)
@@ -93,15 +93,18 @@ async fn make_room(
         .await?;
     let declared = declared
         .ok_or_else(|| CapabilityError::Invalid("the app does not ask for such a server".into()))?;
-    if declared.get("many").and_then(Value::as_bool) != Some(true) {
-        sqlx::query(ONLY_ONE)
-            .bind(tenant)
-            .bind(plugin)
-            .bind(need)
-            .execute(tx)
-            .await?;
+    if declared.get("many").and_then(Value::as_bool) == Some(true) {
+        return Ok(None);
     }
-    Ok(())
+    let left: Vec<(String, i32)> = sqlx::query_as(ONLY_ONE)
+        .bind(tenant)
+        .bind(plugin)
+        .bind(need)
+        .fetch_all(tx)
+        .await?;
+    let names = left.iter().map(|(host, port)| format!("{host}:{port}"));
+    let names = names.collect::<Vec<_>>().join(", ");
+    Ok(Some(names).filter(|names| !names.is_empty()))
 }
 
 async fn refuse_entered(
@@ -128,7 +131,7 @@ async fn refuse_entered(
 async fn note_approval(
     tx: &mut sqlx::Transaction<'_, Postgres>,
     (tenant, plugin): (&str, &str),
-    server: &ApprovedServer,
+    (server, replaced): (&ApprovedServer, Option<String>),
     operator: i64,
 ) -> CapabilityResult<()> {
     let authority = server
@@ -136,7 +139,7 @@ async fn note_approval(
         .as_ref()
         .map(|ca| blake3::hash(ca.as_bytes()).to_hex().to_string());
     let details = json!({ "scope": tenant, "host": server.host, "port": server.port,
-        "need": server.need, "inNetwork": server.in_network, "authority": authority });
+        "need": server.need, "inNetwork": server.in_network, "authority": authority, "replaced": replaced });
     record(
         tx,
         Some(operator),
@@ -174,7 +177,9 @@ impl Capabilities {
         lock_plugin(&mut tx, plugin).await?;
         require_operator(&mut tx, operator).await?;
         refuse_entered(&mut tx, (tenant, plugin), server).await?;
-        make_room(&mut tx, (tenant, plugin), &server.need).await?;
+        let replaced = make_room(&mut tx, (tenant, plugin), &server.need).await?;
+        let own = format!("{}:{}", server.host, server.port);
+        let replaced = replaced.filter(|names| *names != own);
         sqlx::query(KEEP)
             .bind(tenant)
             .bind(plugin)
@@ -198,7 +203,7 @@ impl Capabilities {
         if kept.len() > MAX_ENTRIES {
             return Err(CapabilityError::Limit("64 servers at most".into()));
         }
-        note_approval(&mut tx, (tenant, plugin), server, operator).await?;
+        note_approval(&mut tx, (tenant, plugin), (server, replaced), operator).await?;
         commit_rights(tx).await?;
         Ok(())
     }
@@ -221,7 +226,7 @@ impl Capabilities {
             .await?;
         let server =
             allowed.ok_or_else(|| CapabilityError::Invalid("there is no such server".into()))?;
-        note_approval(&mut tx, (tenant, plugin), &server, operator).await?;
+        note_approval(&mut tx, (tenant, plugin), (&server, None), operator).await?;
         commit_rights(tx).await?;
         Ok(())
     }

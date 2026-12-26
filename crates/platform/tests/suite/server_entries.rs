@@ -233,3 +233,16 @@ async fn slow_answers_of_one_app_share_a_bound_of_memory() {
     assert_eq!(refused.count(), 1, "{lines:?}");
     assert!(after.starts_with("ok:200|blob"), "{after}");
 }
+
+#[tokio::test(flavor = "multi_thread")]
+async fn the_audit_names_the_server_another_one_took_the_place_of() {
+    let env = Env::new().await;
+    approve(&env, &server("mirror", OWN, 443)).await;
+    approve(&env, &server("mirror", SECOND, 443)).await;
+
+    let lines = audit_details(&env.cloud.db, "component.server.approve").await;
+    let naming = lines.unwrap().into_iter().filter(|line| {
+        line.contains("replaced") && line.contains(&format!("{OWN}:443")) && line.contains(SECOND)
+    });
+    assert_eq!(naming.count(), 1);
+}
