@@ -13,6 +13,7 @@ import { Toolbar, HOVER_ACTION, ROW_CLASS } from '@/ui/Toolbar'
 import { notify, notifyError } from '@/ui/dom/snackbar'
 import { openRow, useListKeys } from '@/ui/hooks/useListKeys'
 import { ActionCell, ActionHead, Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/ui/Table'
+import { closes } from '@/ui/closes'
 import type { IamRuleView } from '@/types/api'
 import type { RuleErrors } from './fieldErrors'
 import { draftOf, requestOf, type Data } from './model'
@@ -115,7 +116,7 @@ export function RulesPanel({ data, highlight }: { data: Data; highlight: number 
           </Table>
         </Card>
       )}
-      {dialog?.kind === 'edit' ? <RuleDialog key={dialog.rule?.id ?? 'new'} data={data} rule={dialog.rule} onClose={() => setDialog(null)} /> : null}
+      {dialog?.kind === 'edit' ? <RuleDialog key={dialog.rule?.id ?? 'new'} data={data} rule={dialog.rule} onClose={() => setDialog(closes(dialog))} /> : null}
     </>
   )
 }

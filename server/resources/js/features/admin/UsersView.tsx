@@ -10,6 +10,7 @@ import { Toolbar } from '@/ui/Toolbar'
 import { SearchField } from '@/ui/kit'
 import { useDebouncedCallback } from '@/ui/hooks/useDebouncedCallback'
 import { useListKeys } from '@/ui/hooks/useListKeys'
+import { closes } from '@/ui/closes'
 import { noUserDialog, reduceUserDialog } from './adminDialogState'
 import { DeletedAccounts } from './DeletedAccounts'
 import { UserDialogs } from './UserDialogs'
@@ -106,9 +107,9 @@ export function UsersView({ users, query, offset, hasMore = false, deleted = [],
         </Card>
       )}
       {tab === 'people' ? <DeletedAccounts accounts={deleted} /> : null}
-      <UserDialogs dialog={dialog} users={users} teams={teams} onClose={() => dispatch({ type: 'close' })} />
-      {overlay === 'import' ? <ImportDialog onClose={() => setOverlay(null)} /> : null}
-      {overlay === 'invite' ? <InviteDialog groups={groups} onClose={() => setOverlay(null)} /> : null}
+      <UserDialogs dialog={dialog} users={users} teams={teams} onClose={() => dispatch({ type: 'close', dialog })} />
+      {overlay === 'import' ? <ImportDialog onClose={() => setOverlay(closes(overlay))} /> : null}
+      {overlay === 'invite' ? <InviteDialog groups={groups} onClose={() => setOverlay(closes(overlay))} /> : null}
     </Page>
   )
 }

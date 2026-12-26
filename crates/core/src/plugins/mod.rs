@@ -26,7 +26,7 @@ pub use rights::{
     Actor, PROVIDER_OFF, Proof, Raise, Rights, Settlement, Standing, Verdict, WITHDRAWN_WITHIN,
     Who, noting_rights,
 };
-pub(crate) use rights::{Entries, Kept, commit_rights};
+pub(crate) use rights::{Entries, Kept, commit_rights, commit_rights_of};
 
 #[derive(Clone)]
 pub struct Plugins {

@@ -1,4 +1,4 @@
-import { router } from '@inertiajs/react'
+import { router, usePage } from '@inertiajs/react'
 import { isRefused, liveRooms } from '@/http/liveRooms'
 import { useCreated } from '@/ui/hooks/useCreated'
 import { CollabText, type CollabTextProps } from '@/ui/RichText/collab/CollabText'
@@ -27,7 +27,8 @@ export default function SharedText({ session, node: { id, props: text, events },
       )
     return { ...joined, snapshot }
   })
-  const place = `${session.plugin.id}/${room?.kind ?? ''}/${room?.id ?? ''}`
+  const { me } = usePage<{ me?: { id: number } | null }>().props
+  const place = `${session.plugin.id}/${room?.kind ?? ''}/${room?.id ?? ''}/${me?.id ?? ''}`
   const save = events.includes('save') ? 'save' : 'change'
   return <CollabText {...props} value={text.value} place={place} join={join} attach={(flush) => session.editor(id, flush)} newName={() => crypto.randomUUID()} onSave={(value) => void session.emit(id, save, value)} />
 }

@@ -73,7 +73,7 @@ export function FilesBrowser({ source }: { source: BrowserSource }) {
     return wanted !== null && ordered.includes(wanted) ? selectOnly(wanted) : emptySelection
   })
   const [dialog, dispatchDialog] = useReducer(reduceDialog, noDialog)
-  const closeDialog = () => dispatchDialog({ type: 'close' })
+  const closeDialog = () => dispatchDialog({ type: 'close', dialog })
   const selection = prune(rawSelection, new Set(ordered))
   const selected = entries.filter((entry) => selection.ids.has(entry.id))
   const detailsEntry = selected.length === 1 ? selected[0] : selected.length === 0 ? folder : null

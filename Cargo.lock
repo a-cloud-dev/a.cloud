@@ -10,7 +10,7 @@ checksum = "366ffbaa4442f4684d91e2cd7c5ea7c4ed8add41959a31447066e279e432b618"
 
 [[package]]
 name = "acloud"
-version = "0.6.0"
+version = "0.7.0"
 dependencies = [
  "acloud-api",
  "acloud-base",
@@ -85,7 +85,7 @@ dependencies = [
 
 [[package]]
 name = "acloud-api"
-version = "0.6.0"
+version = "0.7.0"
 dependencies = [
  "serde",
  "serde_json",
@@ -94,7 +94,7 @@ dependencies = [
 
 [[package]]
 name = "acloud-base"
-version = "0.6.0"
+version = "0.7.0"
 dependencies = [
  "async-trait",
  "bcrypt",
@@ -110,7 +110,7 @@ dependencies = [
 
 [[package]]
 name = "acloud-core"
-version = "0.6.0"
+version = "0.7.0"
 dependencies = [
  "acloud-base",
  "acloud-core",
@@ -149,7 +149,7 @@ dependencies = [
 
 [[package]]
 name = "acloud-dav"
-version = "0.6.0"
+version = "0.7.0"
 dependencies = [
  "acloud-base",
  "acloud-core",
@@ -173,7 +173,7 @@ dependencies = [
 
 [[package]]
 name = "acloud-embed"
-version = "0.6.0"
+version = "0.7.0"
 dependencies = [
  "acloud-base",
  "acloud-core",
@@ -189,7 +189,7 @@ dependencies = [
 
 [[package]]
 name = "acloud-extract"
-version = "0.6.0"
+version = "0.7.0"
 dependencies = [
  "acloud-sandbox",
  "hayro-interpret",
@@ -202,7 +202,7 @@ dependencies = [
 
 [[package]]
 name = "acloud-files"
-version = "0.6.0"
+version = "0.7.0"
 dependencies = [
  "acloud-base",
  "acloud-files",
@@ -227,11 +227,10 @@ dependencies = [
 
 [[package]]
 name = "acloud-mcp"
-version = "0.6.0"
+version = "0.7.0"
 dependencies = [
  "acloud-base",
  "acloud-core",
- "acloud-files",
  "async-trait",
  "axum",
  "bytes",
@@ -247,7 +246,7 @@ dependencies = [
 
 [[package]]
 name = "acloud-platform"
-version = "0.6.0"
+version = "0.7.0"
 dependencies = [
  "acloud-base",
  "acloud-core",
@@ -283,7 +282,7 @@ dependencies = [
 
 [[package]]
 name = "acloud-plugins"
-version = "0.6.0"
+version = "0.7.0"
 dependencies = [
  "acloud-api",
  "acloud-base",
@@ -316,7 +315,7 @@ dependencies = [
 
 [[package]]
 name = "acloud-render"
-version = "0.6.0"
+version = "0.7.0"
 dependencies = [
  "acloud-sandbox",
  "flate2",
@@ -328,7 +327,7 @@ dependencies = [
 
 [[package]]
 name = "acloud-runtime"
-version = "0.6.0"
+version = "0.7.0"
 dependencies = [
  "acloud-sandbox",
  "anyhow",
@@ -356,7 +355,7 @@ dependencies = [
 
 [[package]]
 name = "acloud-sandbox"
-version = "0.6.0"
+version = "0.7.0"
 dependencies = [
  "landlock",
  "rlimit",
@@ -10246,7 +10245,7 @@ dependencies = [
 
 [[package]]
 name = "xtask"
-version = "0.6.0"
+version = "0.7.0"
 dependencies = [
  "acloud-licences",
  "blake3",

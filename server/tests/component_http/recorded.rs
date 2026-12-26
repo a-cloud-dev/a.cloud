@@ -110,15 +110,17 @@ async fn calls_of_rules(world: &World) -> Vec<Call> {
 
 async fn newest(world: &World, count: i64) -> Vec<AuditEvent> {
     let cloud = world.app.resolve::<Cloud>().await;
-    let found = cloud.identity.audit.search(&AuditFilter::default(), count);
+    let filter = AuditFilter::default();
+    let found = cloud.identity.audit.search(&filter, count);
     found.await.expect("audit events")
 }
 
 async fn is_recorded(world: &World, call: Call) -> &'static str {
-    let (_, expected) = RECORDED_BY_THE_CORE
+    let excused = RECORDED_BY_THE_CORE
         .into_iter()
-        .find(|(route, _)| *route == call.route)
-        .unwrap_or_else(|| panic!("{} is not excused", call.route));
+        .find(|(route, _)| *route == call.route);
+    assert!(excused.is_some(), "{} is not excused", call.route);
+    let expected = excused.map(|(_, action)| action).unwrap_or_default();
     let before = newest(world, 1).await[0].id;
     let path = call.path.as_str();
     let request = match call.route.split_once(' ').map(|(method, _)| method) {

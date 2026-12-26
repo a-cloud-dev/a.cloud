@@ -9,6 +9,7 @@ import { Card } from '@/ui/Card'
 import { InlineConfirm } from '@/ui/InlineConfirm'
 import { Item, List } from '@/ui/List'
 import { StatusChip } from '@/ui/kit'
+import { closes } from '@/ui/closes'
 import { MonitorIcon, MonitorSmartphoneIcon, SmartphoneIcon } from 'lucide-react'
 
 type Ask = 'others' | 'apps' | null
@@ -36,7 +37,7 @@ export function SessionsView({ sessions, apps }: { sessions: SessionView[]; apps
             confirmLabel={t('sessions.endOthers')}
             cancelLabel={t('common.cancel')}
             onCancel={() => setAsk(null)}
-            onConfirm={() => router.delete('/account/sessions', { preserveScroll: true, onFinish: () => setAsk(null) })}
+            onConfirm={() => router.delete('/account/sessions', { preserveScroll: true, onFinish: () => setAsk(closes(ask)) })}
           />
         ) : null}
         <List plain label={t('sessions.browsers')}>
@@ -74,7 +75,7 @@ export function SessionsView({ sessions, apps }: { sessions: SessionView[]; apps
             confirmLabel={t('sessions.endAllApps')}
             cancelLabel={t('common.cancel')}
             onCancel={() => setAsk(null)}
-            onConfirm={() => router.delete('/account/apps', { preserveScroll: true, onFinish: () => setAsk(null) })}
+            onConfirm={() => router.delete('/account/apps', { preserveScroll: true, onFinish: () => setAsk(closes(ask)) })}
           />
         ) : null}
         {apps.length === 0 ? (

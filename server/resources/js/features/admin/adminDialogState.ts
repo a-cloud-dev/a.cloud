@@ -7,7 +7,7 @@ export type UserDialog =
   | { kind: 'reset'; user: AdminUser }
   | { kind: 'delete'; user: AdminUser }
 
-export type UserDialogEvent = { type: 'open'; dialog: Exclude<UserDialog, { kind: 'none' }> } | { type: 'close' }
+export type UserDialogEvent = { type: 'open'; dialog: Exclude<UserDialog, { kind: 'none' }> } | { type: 'close'; dialog: UserDialog }
 
 export const noUserDialog: UserDialog = { kind: 'none' }
 
@@ -16,7 +16,7 @@ export function reduceUserDialog(state: UserDialog, event: UserDialogEvent): Use
     case 'open':
       return event.dialog
     case 'close':
-      return state.kind === 'none' ? state : noUserDialog
+      return state === event.dialog ? noUserDialog : state
   }
 }
 

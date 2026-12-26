@@ -2517,6 +2517,22 @@ route = "/login"
 control = "Form fields"
 
 [[feature]]
+id = "shell.late-answers"
+area = "shell"
+title = "A dialog or question asked for while an earlier change is still being saved opens and stays open"
+status = "done"
+endpoints = []
+tests = [
+  "server/resources/e2e/late-answers.spec.ts::Move to… asked for while a rename is still being saved opens its dialog and keeps it",
+  "server/resources/e2e/late-answers.spec.ts::Share asked for while a rename is still being saved opens its dialog and keeps it",
+  "server/resources/e2e/late-answers.spec.ts::a question asked while the answer to another is on its way stays",
+  "server/resources/js/features/files/propsPatch.test.ts::an answer that comes late closes only the dialog it belongs to",
+]
+[feature.ui]
+route = "/files"
+control = "Dialogs of the file list"
+
+[[feature]]
 id = "store.fits"
 area = "plugins"
 title = "The store offers only apps this server can run, an installed app that no longer fits says so, and a store without apps says it in a friendly sentence"
@@ -2856,6 +2872,8 @@ tests = [
   "server/resources/js/ui/RichText/collab/updated.dom.test.tsx::whoever may no longer open the text is told at once",
   "server/resources/e2e-plugins/updates.spec.ts::whoever writes goes on at the same place without a click when the app is updated",
   "server/resources/e2e-plugins/updates.spec.ts::letters still on their way when the app is updated are in the text",
+  "server/resources/e2e-plugins/updates.spec.ts::letters still on their way are in the text when somebody reloads before the page hears of the update",
+  "server/resources/js/ui/RichText/collab/updated.dom.test.tsx::words that were not sent yet when the page is loaded again are in the text afterwards, once",
   "server/resources/e2e-plugins/updates.spec.ts::a text that cannot be opened again after an update says so",
   "server/resources/js/remote/host/collabRenewal.dom.test.tsx::a page whose shared texts are closed by an update loads itself again, once",
 ]

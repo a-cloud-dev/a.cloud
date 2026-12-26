@@ -13,6 +13,7 @@ import { FieldRow } from '@/ui/FieldRow'
 import { SelectField, TextField } from '@/ui/Fields'
 import { Item, List } from '@/ui/List'
 import { notify } from '@/ui/dom/snackbar'
+import { closes } from '@/ui/closes'
 import { AccountPage } from './AccountPage'
 import { appsReducer, initialApps } from './appsState'
 import { KeyRoundIcon, Trash2Icon } from 'lucide-react'
@@ -94,7 +95,7 @@ export function AppsView({ tokens, apps, chosen }: { tokens: AppTokenView[]; app
                       confirmLabel={t('account.apps.confirm.action')}
                       cancelLabel={t('common.cancel')}
                       onCancel={() => setRevoking(null)}
-                      onConfirm={() => router.delete(`/account/apps/${token.id}`, { preserveScroll: true, only: ['tokens'], onSuccess: () => notify(t('account.apps.revoked')), onFinish: () => setRevoking(null) })}
+                      onConfirm={() => router.delete(`/account/apps/${token.id}`, { preserveScroll: true, only: ['tokens'], onSuccess: () => notify(t('account.apps.revoked')), onFinish: () => setRevoking(closes(revoking)) })}
                     />
                   ) : null
                 }
