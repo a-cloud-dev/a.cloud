@@ -7,7 +7,7 @@ const TITLE: &str =
     r"^(feat|fix|perf|refactor|docs|style|test|build|ci|chore|revert)(\([a-z0-9._/-]+\))?!?: .+$";
 pub const TITLE_VARIABLE: &str = "PR_TITLE";
 const SERVER_ONLY: &[&str] = &["acloud-core", "acloud-api", "wasmtime", "sqlx", "reqwest"];
-const TREE: &[&str] = &[
+pub const PLUGIN_TREE: &[&str] = &[
     "tree",
     "--locked",
     "-p",
@@ -47,7 +47,7 @@ pub fn server_dependencies(tree: &str) -> Vec<&str> {
 }
 
 pub fn plugin_deps(env: &Env, out: &mut impl Write) -> Result<bool> {
-    let output = env.command("cargo").args(TREE).output()?;
+    let output = env.command("cargo").args(PLUGIN_TREE).output()?;
     if !output.status.success() {
         writeln!(out, "{}", String::from_utf8_lossy(&output.stderr))?;
         return Ok(false);
