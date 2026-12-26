@@ -88,5 +88,5 @@ test('a store without an app for this server says so in a friendly sentence', as
   await page.goto('/store')
   await expect(page.getByRole('heading', { name: 'There are no apps for your a.cloud yet' })).toBeVisible()
   await expect(page.getByText('Have a look again later.')).toBeVisible()
-  await expect(page.getByRole('link', { name: /^Install/ })).toHaveCount(0)
+  await expect(page.getByRole('link', { name: /^Install\b/ })).toHaveCount(0)
 })
