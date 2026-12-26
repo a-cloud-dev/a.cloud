@@ -9,6 +9,7 @@ use crate::servers::{approve, entry, get, inside};
 use crate::web::{OWN, Web};
 
 const PROMPT: Duration = Duration::from_secs(4);
+const PUBLIC: &str = "api.example.test";
 
 #[derive(Debug, Clone, Copy)]
 enum Withdrawal {
@@ -28,21 +29,23 @@ async fn elsewhere(env: &Env, dir: &tempfile::TempDir) -> Cloud {
     .unwrap()
 }
 
+async fn revoke(other: &Cloud, capability: &str, resource: Option<&str>) {
+    let grant = ComponentGrant {
+        scope: SCOPE,
+        plugin: NOTES,
+        capability,
+        resource,
+    };
+    other
+        .plugins
+        .revoke_component_capability(&grant, None)
+        .await
+        .unwrap();
+}
+
 async fn withdraw(env: &Env, other: &Cloud, what: Withdrawal, port: u16) {
     match what {
-        Withdrawal::Right => {
-            let grant = ComponentGrant {
-                scope: SCOPE,
-                plugin: NOTES,
-                capability: "acloud:platform/servers",
-                resource: None,
-            };
-            other
-                .plugins
-                .revoke_component_capability(&grant, None)
-                .await
-                .unwrap();
-        }
+        Withdrawal::Right => revoke(other, "acloud:platform/servers", None).await,
         Withdrawal::Entry => env
             .capabilities
             .remove_server((MAIN, NOTES), (OWN, i32::from(port)), env.ada)
@@ -97,6 +100,32 @@ async fn withdrawing_ends_an_answer_that_is_still_arriving() {
 
         assert_eq!(line, "err:denied:", "{what:?}");
         assert!(started.elapsed() < PROMPT, "{what:?}");
+    }
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn withdrawing_ends_an_answer_of_a_public_host_that_is_still_arriving() {
+    for is_app_off in [false, true] {
+        let web = Web::start().await;
+        let env = Env::with_outbound(web.outbound()).await;
+        let dir = tempfile::tempdir().unwrap();
+        let other = elsewhere(&env, &dir).await;
+        let url = web.url(PUBLIC, "/drip");
+        let started = Instant::now();
+
+        let (line, ()) = tokio::join!(get(&env, &url, &[]), async {
+            while web.seen().is_empty() {
+                tokio::time::sleep(Duration::from_millis(20)).await;
+            }
+            if is_app_off {
+                withdraw(&env, &other, Withdrawal::App, web.port).await;
+            } else {
+                revoke(&other, "http", Some(PUBLIC)).await;
+            }
+        });
+
+        assert_eq!(line, "err:denied:", "app off: {is_app_off}");
+        assert!(started.elapsed() < PROMPT, "app off: {is_app_off}");
     }
 }
 
