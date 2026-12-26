@@ -22,6 +22,7 @@ pub mod props;
 pub mod render;
 pub mod retention;
 pub mod search_views;
+pub mod sharing;
 pub mod surface_pass;
 pub mod thumbnails;
 pub mod views;

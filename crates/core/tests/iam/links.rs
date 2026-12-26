@@ -1,15 +1,15 @@
 use acloud_base::Error;
 use acloud_core::iam::{Principal, Resource};
-use acloud_core::shares::NewGrantee;
 use acloud_files::Permissions;
+use acloud_files::shares::Grantee;
 use sqlx::PgPool;
 
 use crate::common::*;
 
 async fn link(w: &World, user: i64, node: i64) -> Result<(), Error> {
     w.cloud
-        .shares
-        .create(user, node, NewGrantee::Link, terms(Permissions::READ))
+        .shares()
+        .create(user, node, Grantee::Link, terms(Permissions::READ))
         .await
         .map(|_| ())
 }
@@ -43,11 +43,12 @@ async fn external_sharing_off_and_guests_may_not_share_outside(db: PgPool) {
         link(&w, guest, guest_dir).await,
         Err(Error::Forbidden)
     ));
-    let given = w.cloud.shares.of_node(guest, guest_dir).await;
+    let shares = w.cloud.shares();
+    let given = shares.of_node(guest, guest_dir).await;
     let given = given.expect("shares").remove(0);
     let update = |user, share| {
         let editor = terms(Permissions::EDITOR);
-        w.cloud.shares.update(user, share, editor)
+        shares.update(user, share, editor)
     };
     assert!(matches!(
         update(guest, given.id).await,

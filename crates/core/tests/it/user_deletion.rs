@@ -1,10 +1,10 @@
 use acloud_base::Error;
-use acloud_core::shares::{Grantee, NewGrantee};
 use acloud_core::teams::EDITOR;
 use acloud_core::testing::history;
 use acloud_core::users::deletion::{Fate, Outcome};
 use acloud_core::users::expiry::expiry_cutoff;
 use acloud_files::Permissions;
+use acloud_files::shares::{Grantee, SharedWith};
 use sqlx::PgPool;
 
 use crate::common::*;
@@ -19,9 +19,9 @@ async fn admin(w: &World) -> i64 {
     id
 }
 
-fn token_of(grantee: &Grantee) -> String {
+fn token_of(grantee: &SharedWith) -> String {
     match grantee {
-        Grantee::Link { token, .. } => token.clone(),
+        SharedWith::Link { token, .. } => token.clone(),
         _ => String::new(),
     }
 }
@@ -44,15 +44,15 @@ async fn leaver_with_work(w: &World, bob: i64) -> Leaver {
     share_with(w, id, docs, bob, Permissions::EDITOR).await;
     let link = w
         .cloud
-        .shares
-        .create(id, docs, NewGrantee::Link, terms(Permissions::READ))
+        .shares()
+        .create(id, docs, Grantee::Link, terms(Permissions::READ))
         .await
         .unwrap();
     Leaver {
         id,
         docs,
         note,
-        token: token_of(&link.grantee),
+        token: token_of(&link.with),
     }
 }
 
@@ -112,11 +112,11 @@ async fn transferring_to_a_person_keeps_files_versions_shares_and_links_working(
     let usage = w.cloud.files().usage(cat).await.unwrap();
     assert_eq!(usage.versions, 5);
     assert_eq!(usage.trashed, 3);
-    assert!(w.cloud.shares.open_link(&leaver.token).await.is_ok());
+    assert!(w.cloud.shares().open_link(&leaver.token).await.is_ok());
     assert!(w.cloud.files().find(bob, leaver.note).await.is_ok());
-    let seen = w.cloud.shares.of_node(cat, leaver.docs).await.unwrap();
+    let seen = w.cloud.shares().of_node(cat, leaver.docs).await.unwrap();
     assert_eq!(seen.len(), 2);
-    assert!(seen.iter().all(|share| share.sharer_id == cat));
+    assert!(seen.iter().all(|share| share.sharer.id == cat));
     assert_eq!(w.cloud.files().trashed(cat).await.unwrap().len(), 1);
 }
 
@@ -149,7 +149,7 @@ async fn transferring_to_a_team_folder_keeps_links_alive_and_members_in(db: PgPo
 
     let moved = w.cloud.files().find(ann, leaver.note).await.unwrap();
     assert_eq!(moved.node.owner_id, team.account_id);
-    assert!(w.cloud.shares.open_link(&leaver.token).await.is_ok());
+    assert!(w.cloud.shares().open_link(&leaver.token).await.is_ok());
     assert_eq!(w.cloud.teams.find(team.id).await.unwrap().used, 12);
 }
 
@@ -199,7 +199,7 @@ async fn keeping_the_account_hides_it_and_restores_everything_within_the_period(
 
     assert!(matches!(outcome, Outcome::Kept { .. }));
     assert!(w.cloud.users.credentials(leaver.id).await.is_err());
-    assert!(w.cloud.shares.open_link(&leaver.token).await.is_err());
+    assert!(w.cloud.shares().open_link(&leaver.token).await.is_err());
     assert!(
         w.cloud
             .users
@@ -230,7 +230,7 @@ async fn keeping_the_account_hides_it_and_restores_everything_within_the_period(
     w.cloud.users.restore(leaver.id).await.unwrap();
 
     assert!(w.cloud.users.credentials(leaver.id).await.is_ok());
-    assert!(w.cloud.shares.open_link(&leaver.token).await.is_ok());
+    assert!(w.cloud.shares().open_link(&leaver.token).await.is_ok());
     assert!(w.cloud.files().find(leaver.id, leaver.note).await.is_ok());
     assert!(w.cloud.users.deleted().await.unwrap().is_empty());
 }

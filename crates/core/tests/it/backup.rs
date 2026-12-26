@@ -1,9 +1,9 @@
 use acloud_base::Error;
 use acloud_core::backup::{AppKey, Manifest};
-use acloud_core::shares::NewGrantee;
 use acloud_core::teams::EDITOR;
 use acloud_core::{Cloud, CloudConfig};
 use acloud_files::Permissions;
+use acloud_files::shares::Grantee;
 use acloud_store::TableEntry;
 use sqlx::{PgPool, Row};
 
@@ -42,8 +42,8 @@ async fn populate(w: &World) -> i64 {
     let docs = populate_files(w, ann).await;
     share_with(w, ann, docs, bob, Permissions::EDITOR).await;
     w.cloud
-        .shares
-        .create(ann, docs, NewGrantee::Link, terms(Permissions::READ))
+        .shares()
+        .create(ann, docs, Grantee::Link, terms(Permissions::READ))
         .await
         .unwrap();
     let staff = acloud_core::testing::groups::create(&w.cloud, "staff")

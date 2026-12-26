@@ -121,7 +121,7 @@ async fn chosen_entries_are_paged_past_those_a_person_may_not_see() {
     let (rest, last) = chosen(&env, &bob, next.as_deref()).await;
     assert_eq!((rest, last), (vec![ids[6]], None));
 
-    env.cloud.shares.delete(env.ada, for_bob).await.unwrap();
+    env.cloud.shares().delete(env.ada, for_bob).await.unwrap();
     assert_eq!(chosen(&env, &bob, None).await, (vec![ids[5], ids[6]], None));
 }
 

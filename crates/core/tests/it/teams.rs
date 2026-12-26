@@ -1,7 +1,7 @@
 use acloud_base::Error;
-use acloud_core::shares::{Grantee, NewGrantee};
 use acloud_core::teams::{EDITOR, MANAGER, VIEWER};
 use acloud_files::Permissions;
+use acloud_files::shares::{Grantee, SharedWith};
 use sqlx::PgPool;
 
 use crate::common::*;
@@ -16,9 +16,9 @@ pub(crate) async fn group_of(w: &World, name: &str, members: &[i64]) -> i64 {
     group.id
 }
 
-fn token_of(grantee: &Grantee) -> String {
+fn token_of(grantee: &SharedWith) -> String {
     match grantee {
-        Grantee::Link { token, .. } => token.clone(),
+        SharedWith::Link { token, .. } => token.clone(),
         _ => String::new(),
     }
 }
@@ -148,24 +148,19 @@ async fn roles_decide_what_a_member_may_do(db: PgPool) {
     assert_eq!(seen.permissions, Permissions::READ);
     let by_writer = w
         .cloud
-        .shares
+        .shares()
         .create(
             writer,
             team.node_id,
-            NewGrantee::Link,
+            Grantee::Link,
             terms(Permissions::READ),
         )
         .await;
     assert!(matches!(by_writer, Err(Error::Forbidden)));
     let by_lead = w
         .cloud
-        .shares
-        .create(
-            lead,
-            team.node_id,
-            NewGrantee::Link,
-            terms(Permissions::READ),
-        )
+        .shares()
+        .create(lead, team.node_id, Grantee::Link, terms(Permissions::READ))
         .await;
     assert!(by_lead.is_ok());
     w.cloud.files().trash(writer, seed.node.id).await.unwrap();
@@ -186,12 +181,12 @@ async fn a_removed_group_member_loses_access_and_their_links_stop_working(db: Pg
     let doc = file(&w, bob, team.node_id, "runbook.txt", "steps").await;
     let link = w
         .cloud
-        .shares
-        .create(bob, doc.node.id, NewGrantee::Link, terms(Permissions::READ))
+        .shares()
+        .create(bob, doc.node.id, Grantee::Link, terms(Permissions::READ))
         .await
         .unwrap();
-    let token = token_of(&link.grantee);
-    assert!(w.cloud.shares.open_link(&token).await.is_ok());
+    let token = token_of(&link.with);
+    assert!(w.cloud.shares().open_link(&token).await.is_ok());
     let bob_root = root_id(&w, bob).await;
     let before = etag(&w, bob, bob_root).await;
 
@@ -210,7 +205,7 @@ async fn a_removed_group_member_loses_access_and_their_links_stop_working(db: Pg
     assert!(names_at_root(&w, bob).await.is_empty());
     assert_ne!(etag(&w, bob, bob_root).await, before);
     assert!(w.cloud.files().find(ann, doc.node.id).await.is_ok());
-    assert!(w.cloud.shares.open_link(&token).await.is_err());
+    assert!(w.cloud.shares().open_link(&token).await.is_err());
 }
 
 #[sqlx::test]

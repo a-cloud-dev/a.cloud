@@ -2,9 +2,9 @@ mod support;
 
 use acloud_core::Cloud;
 use acloud_core::agents::{READ, WRITE};
-use acloud_core::files::Permissions;
-use acloud_core::shares::{NewGrantee, PasswordChange, ShareTerms};
 use acloud_core::users::NewUser;
+use acloud_files::Permissions;
+use acloud_files::shares::{Grantee, Terms};
 use serde_json::json;
 use sqlx::PgPool;
 
@@ -82,14 +82,14 @@ async fn shared_with(cloud: &Cloud, user: i64, name: &str) -> acloud_base::Resul
         .id;
     let root = cloud.files().root(ben).await?.node.id;
     let file = put(cloud, ben, root, name, "hidden words").await;
-    let terms = ShareTerms {
+    let terms = Terms {
         permissions: Permissions::READ,
         expires_at: None,
-        password: PasswordChange::Keep,
+        password: None,
     };
     cloud
-        .shares
-        .create(ben, file, NewGrantee::User(user), terms)
+        .shares()
+        .create(ben, file, Grantee::Person(user), terms)
         .await?;
     Ok(file)
 }

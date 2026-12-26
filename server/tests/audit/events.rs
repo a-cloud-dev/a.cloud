@@ -3,7 +3,8 @@ use acloud_base::audit::retention_days;
 use acloud_base::audit::search;
 use acloud_base::audit::{Filter, Recorded};
 use acloud_core::Cloud;
-use acloud_core::iam::{Condition, Effect, Principal, RuleFields};
+use acloud_core::iam::{Condition, Effect, RuleFields};
+use acloud_files::shares::SharedWith;
 use laravel::testing::prelude::*;
 use serde_json::json;
 
@@ -236,33 +237,58 @@ async fn a_refused_form_and_a_guest_led_to_the_sign_in_are_recorded_as_failed(ap
 }
 
 #[laravel::test(app = support::app)]
-async fn a_group_change_refused_by_a_rule_stands_once_in_the_trail(app: Application) {
-    let root = support::member(&app, "root", true).await;
-    let second = support::member(&app, "second", true).await;
+async fn a_visitor_whom_a_rule_turns_away_at_a_link_is_recorded_as_its_visitor(app: Application) {
+    let admin = support::member(&app, "root", true).await;
+    let alice = support::member(&app, "alice", false).await;
+    let folder = make_folder(&app, &alice).await;
+    let made = app
+        .post(format!("/files/{folder}/shares"))
+        .acting_as(&alice)
+        .json(json!({ "grantee": { "kind": "link" }, "role": "viewer" }))
+        .await;
+    made.assert_status(201);
     let cloud = app.resolve::<Cloud>().await;
+    let shared = cloud.shares().of_node(alice.user.id, folder).await;
+    let link = shared.expect("shares").remove(0);
+    let SharedWith::Link { token, .. } = link.with else {
+        panic!("a link");
+    };
     let rule = RuleFields {
-        name: "no managing".into(),
+        name: "No links".to_owned(),
         description: String::new(),
         effect: Effect::Deny,
-        actions: vec!["system.administer".into()],
-        principal: Some(Principal::User(second.user.id)),
+        actions: vec!["files.share.link".to_owned()],
+        principal: None,
         scope: None,
         condition: Condition::Always,
         enabled: true,
     };
-    cloud
-        .iam
-        .create_rule(&cloud.by(root.user.id), &rule)
-        .await
-        .expect("rule");
+    let made = cloud.iam.create_rule(&cloud.by(admin.user.id), &rule).await;
+    made.expect("rule");
+
+    app.get(format!("/s/{token}")).await.assert_not_found();
+    cloud.iam.drain_refusals().await;
+
+    let found = events(&app, "iam.decision.deny").await;
+    assert_eq!(found.len(), 1);
+    assert_eq!(found[0].actor_name, format!("visitor of link {}", link.id));
+    assert_eq!(found[0].actor_id, None);
+}
+
+#[laravel::test(app = support::app)]
+async fn a_group_change_refused_for_the_role_stands_once_in_the_trail(app: Application) {
+    let bob = support::member(&app, "bob", false).await;
+    let cloud = app.resolve::<Cloud>().await;
 
     app.post("/admin/groups")
-        .acting_as(&second)
+        .acting_as(&bob)
         .form([("name", "crew")])
         .await
         .assert_forbidden();
     cloud.iam.drain_refusals().await;
 
-    assert_eq!(events(&app, "iam.decision.deny").await.len(), 1);
-    assert_eq!(events(&app, "admin.group.create").await.len(), 0);
+    let changes = events(&app, "admin.group.create").await;
+    let outcomes: Vec<&str> = changes.iter().map(|event| event.outcome.as_str()).collect();
+    assert_eq!(outcomes, ["fail"]);
+    assert_eq!(events(&app, "iam.decision.deny").await.len(), 0);
 }

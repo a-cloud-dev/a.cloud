@@ -136,12 +136,13 @@ async fn only_people_who_may_open_a_file_are_told_about_it() {
 
     let shared = share(&env, node, Permissions::READ).await;
     assert_eq!(env.notes(&[send]).await, ["ok:2"]);
-    assert_eq!(bell(&env, env.bob).await.len(), 1);
+    let told = bell(&env, env.bob).await;
+    assert_eq!(told.iter().filter(|one| one.starts_with(NOTES)).count(), 1);
     set_disabled(&env, true).await;
     assert_eq!(env.notes(&[send]).await, ["ok:1"]);
     set_disabled(&env, false).await;
 
-    env.cloud.shares.delete(env.ada, shared).await.unwrap();
+    env.cloud.shares().delete(env.ada, shared).await.unwrap();
     assert_eq!(env.notes(&[send]).await, ["ok:1"]);
 }
 

@@ -2,9 +2,9 @@
 
 use crate::support;
 use acloud_core::Cloud;
-use acloud_core::shares::{NewGrantee, PasswordChange, ShareTerms};
 use acloud_core::testing::filing::{Put, Target};
 use acloud_files::Permissions;
+use acloud_files::shares::{Grantee, Terms};
 use laravel::testing::prelude::*;
 
 async fn store(cloud: &Cloud, text: &'static str) -> acloud_files::blobs::StoredBlob {
@@ -41,14 +41,14 @@ async fn put_file(cloud: &Cloud, user: i64, parent: i64, text: &'static str) -> 
 }
 
 async fn share_with(cloud: &Cloud, owner: i64, file: i64, with: i64) {
-    let terms = ShareTerms {
+    let terms = Terms {
         permissions: Permissions::READ,
         expires_at: None,
-        password: PasswordChange::Keep,
+        password: None,
     };
     cloud
-        .shares
-        .create(owner, file, NewGrantee::User(with), terms)
+        .shares()
+        .create(owner, file, Grantee::Person(with), terms)
         .await
         .expect("share");
 }

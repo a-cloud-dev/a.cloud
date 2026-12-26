@@ -3,8 +3,8 @@
 use crate::support;
 use acloud_core::Cloud;
 use acloud_core::iam::{Condition, Effect, RuleFields};
-use acloud_core::shares::{NewGrantee, PasswordChange, ShareTerms};
 use acloud_files::Permissions;
+use acloud_files::shares::{Grantee, Terms};
 use app::support::archive;
 use futures_util::StreamExt;
 use laravel::testing::prelude::*;
@@ -86,13 +86,14 @@ async fn a_zip_names_the_files_it_leaves_out_because_they_may_not_be_read(app: A
     let own = cloud.files().root(bob.user.id).await.expect("root");
     let secret = put(&cloud, alice.user.id, theirs.node.id, "a.txt", "private").await;
     let mine = put(&cloud, bob.user.id, own.node.id, "b.txt", "my words").await;
-    let terms = ShareTerms {
+    let terms = Terms {
         permissions: Permissions::READ,
         expires_at: None,
-        password: PasswordChange::Keep,
+        password: None,
     };
-    let to_bob = NewGrantee::User(bob.user.id);
-    let shared = cloud.shares.create(alice.user.id, secret, to_bob, terms);
+    let to_bob = Grantee::Person(bob.user.id);
+    let shares = cloud.shares();
+    let shared = shares.create(alice.user.id, secret, to_bob, terms);
     shared.await.expect("share");
     let rule = RuleFields {
         name: "Only managers read".to_owned(),
@@ -138,13 +139,16 @@ async fn a_right_taken_away_in_the_middle_ends_with_the_next_file(app: Applicati
     let mut shares = Vec::new();
     for (name, text) in [("a.txt", long), ("b.txt", "second words")] {
         let id = put(&cloud, alice.user.id, root, name, text).await;
-        let terms = ShareTerms {
+        let terms = Terms {
             permissions: Permissions::READ,
             expires_at: None,
-            password: PasswordChange::Keep,
+            password: None,
         };
-        let to_bob = NewGrantee::User(bob.user.id);
-        let shared = cloud.shares.create(alice.user.id, id, to_bob, terms).await;
+        let to_bob = Grantee::Person(bob.user.id);
+        let shared = cloud
+            .shares()
+            .create(alice.user.id, id, to_bob, terms)
+            .await;
         shares.push(shared.expect("share").id);
         ids.push(id);
     }
@@ -157,7 +161,7 @@ async fn a_right_taken_away_in_the_middle_ends_with_the_next_file(app: Applicati
         .expect("bytes")
         .to_vec();
 
-    let ended = cloud.shares.delete(alice.user.id, shares[1]).await;
+    let ended = cloud.shares().delete(alice.user.id, shares[1]).await;
     ended.expect("no share any more");
     while let Some(part) = parts.next().await {
         zip.extend(part.expect("bytes"));

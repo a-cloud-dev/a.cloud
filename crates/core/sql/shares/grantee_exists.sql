@@ -1,4 +1,0 @@
-SELECT CASE
-    WHEN $1 THEN EXISTS (SELECT 1 FROM users WHERE id = $2 AND NOT is_disabled)
-    ELSE EXISTS (SELECT 1 FROM groups WHERE id = $2)
-END

@@ -1,9 +1,9 @@
 use acloud_base::Error;
-use acloud_core::shares::{NewGrantee, PasswordChange, ShareTerms};
 use acloud_core::testing::filing::Put;
 use acloud_core::testing::locks::{lock, sweep};
 use acloud_files::Permissions;
 use acloud_files::locks::{self, NewLock};
+use acloud_files::shares::{Grantee, Terms};
 use axum::http::StatusCode;
 use bytes::Bytes;
 use futures_util::stream;
@@ -113,18 +113,18 @@ async fn the_web_respects_locks_taken_over_webdav_by_other_people(pool: PgPool) 
         .resolve(harness.user.id, &["team".to_owned()])
         .await
         .unwrap();
-    let terms = ShareTerms {
+    let terms = Terms {
         permissions: Permissions::EDITOR,
         expires_at: None,
-        password: PasswordChange::Keep,
+        password: None,
     };
     harness
         .cloud
-        .shares
+        .shares()
         .create(
             harness.user.id,
             team.node.id,
-            NewGrantee::User(bob.id),
+            Grantee::Person(bob.id),
             terms,
         )
         .await
@@ -202,18 +202,18 @@ async fn a_folder_lock_stops_other_people_from_adding_members(pool: PgPool) {
         .resolve(harness.user.id, &["team".to_owned()])
         .await
         .unwrap();
-    let terms = ShareTerms {
+    let terms = Terms {
         permissions: Permissions::EDITOR,
         expires_at: None,
-        password: PasswordChange::Keep,
+        password: None,
     };
     harness
         .cloud
-        .shares
+        .shares()
         .create(
             harness.user.id,
             team.node.id,
-            NewGrantee::User(bob.id),
+            Grantee::Person(bob.id),
             terms,
         )
         .await
