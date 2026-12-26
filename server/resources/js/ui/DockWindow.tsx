@@ -4,7 +4,7 @@ import { ChevronUpIcon, Maximize2Icon, Minimize2Icon, MinusIcon, XIcon } from 'l
 import { IconButton } from './Button'
 import { useBackCloses } from './hooks/useBackCloses'
 import { useDockFocus } from './useDockFocus'
-import { useIsSmall } from './hooks/useMediaQuery'
+import { useIsPhone } from './hooks/useMediaQuery'
 import { LINES_TOUCH } from './lineField'
 import { cn } from './shadcn/utils'
 
@@ -59,7 +59,7 @@ export function DockWindow(props: Props) {
   const body = useRef<HTMLDivElement>(null)
   const titleRef = useRef<HTMLButtonElement>(null)
   const small = size === 'small'
-  const phone = useIsSmall()
+  const phone = useIsPhone()
   const onFocus = useDockFocus({ frame, body, title: titleRef }, small, takesFocus)
   useBackCloses(!away && phone && !small, () => onSize('small'))
   const onKeyDown = (event: KeyboardEvent<HTMLElement>) => {

@@ -12,7 +12,7 @@ export function useMediaQuery(query: string): boolean {
   )
 }
 
-const PHONE_QUERY = '(max-width: 719px)'
+const PHONE_QUERY = '(max-width: 767px)'
 export const TABLET_QUERY = '(max-width: 1023px)'
 export const COARSE_QUERY = '(pointer: coarse)'
 const NARROW_TABLE_QUERY = '(max-width: 599px)'
@@ -23,10 +23,4 @@ export function useIsNarrowTable(): boolean {
 
 export function useIsPhone(): boolean {
   return useMediaQuery(PHONE_QUERY)
-}
-
-const SMALL_QUERY = '(max-width: 767px)'
-
-export function useIsSmall(): boolean {
-  return useMediaQuery(SMALL_QUERY)
 }
