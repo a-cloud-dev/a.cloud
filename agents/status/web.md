@@ -1,6 +1,45 @@
 # web: state of the work
 
-Branch `platform2/after-release-web`, 26 December, 20:34 UTC, cut from ee913b24, merged with 41ce283d. Newest on top. (The last status says 19:20 UTC: that clock was wrong, it was 17:00.)
+Branch `platform2/after-release-web`, 26 December, 22:25 UTC, cut from ee913b24, merged with 41ce283d. Newest on top.
+
+## S3, points 4 to 6: done, 80401589885f372ce64387e190bf01092240d82a
+
+A large file goes to the store part by part while it is hashed; pieces of an upload are objects (or files in `pieces/`) with rows in the database. Migration `0002_pieces_of_uploads.sql`: `loose_pieces`, `open_uploads`, `upload_pieces`, none part of a backup.
+
+Your conditions:
+1. **Crash.** The row comes before the first part, but it is in `loose_pieces`, not only in `open_uploads`: a large file sent without pieces has no row in `open_uploads`. The hourly sweep removes what is loose for an hour, now with its unfinished parts (seen red). `abort_leftovers` stays as second net after seven days, `Drop` is only the fast way.
+2. **Size and hash.** Every body is signed with its SHA-256, so the store refuses a changed one; after `finish` and `copy` the size of the object is asked. Seen red with a store that loses one byte: it was accepted before. The hash of the whole file is worked out while it arrives. **Not done: the stored object is not read back and hashed**, that would double the traffic.
+3. **Names** are random and never leave the server; every access asks for person and upload. New test, green from the start.
+4. **Two uploads at once at the limit**, over two servers: stays within the space. New test, green from the start.
+5. **Local disk, 200 MB in 20 pieces, median of 27 rounds, optimised build:** 195 ms before, 191 ms after; with `fsync` in PostgreSQL 193 and 195 ms. The spread is 180 to 230 ms, so: no difference.
+
+**To know before `main`:** uploads open while 0.7.0 is replaced are dropped at the first start (the folder `uploads` is removed), clients begin them again. HEAD needs `s3:GetObject`, which reading needs already. `Blobs::adopt` keeps its old signature because `capabilities` calls it, which is not mine now. `cargo xtask verify` 24 of 25, only `boundaries` for the missing row.
+
+| Whole suites, on 80401589 | Result |
+| --- | --- |
+| Server, without the tests that need IPv6 | 699 passed, 34 ignored |
+| `files`, `s3`, `core`, `nextcloud`, `render`, `platform` | 1,118 passed, 10 ignored |
+| Main interface, Chromium | 140 passed |
+| Main interface, Firefox | 139 passed, **1 red** (below); this one alone 20 times: 20 passed |
+| App pages, Chromium and Firefox | 143 passed; 142 passed, 1 skipped |
+| Surface specs, WebKit | 24 passed, 1 skipped |
+
+**Not run:** a real S3 service, a real phone, several servers for files at once as a whole, the images of `deploy`, the IPv6 tests, the web unit tests (nothing under `server/resources` changed).
+
+**The red one is a real fault, also in 0.7.0, not mended (`account.spec.ts:72`).** Somebody whose sign-in was ended elsewhere clicks a link, signs in again and lands on Files instead of the page they wanted. Cause: every request with the ended cookie gets a new session (`server/src/identity/guard.rs`, `every_sign_in_is_listed`). If a background request of the same page answers after the redirect to the sign-in, its cookie replaces the one that remembers the page. Shown with a trial test in the server (not committed): with the cookie of `/account/security` the sign-in leads there, with the one of `/news/stream` to `/files`. No data is lost and nobody gets in who should not. That code is unchanged since 41ce283d.
+
+**Question:** shall I mend it? Proposal: only a visit to a page gets the new session; any other request with an ended sign-in gets 401 without a session cookie. **If nobody replies I leave it,** because it is sign-in code and outside this order.
+
+## What is left in the table, by size
+
+| Where in `server/src` | Lines | What it decides | Belongs to |
+| --- | --- | --- | --- |
+| `ai/` | 1,818 | the assistant | somebody else's |
+| `services/opening.rs` 27-130, `file_opening.rs` 71-108 | 142 | which app opens what, the grant with it | `core` (apps), somebody else's |
+| `http/handlers/global_search.rs` 85-119 | 35 | people and files beside the index | `search` with its sources |
+| `support/retention.rs` | 12 | days a deleted account is kept | `people` |
+
+Out of the table since then: ranges and `If-None-Match`, thumbnails and pictures, S3. Larger folders that were never in it, counted and not read for this: `services/component_runtime` 5,523, `services/store` 2,322, `identity` 2,274 (sign-in, second factor, OIDC). I stop here, as ordered.
 
 ## The four mends: b74ab9b7ff77195c73753f5da071454dd642bc9b, for `main`
 
