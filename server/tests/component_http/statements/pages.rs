@@ -11,7 +11,7 @@ async fn opening_a_page_of_an_app_stays_within_its_statements() {
 
     visit.within(&bounds(&[
         ("grants", 1),
-        ("other", 12),
+        ("other", 11),
         ("person", 4),
         ("ping", 17),
         ("session", 1),
@@ -28,7 +28,7 @@ async fn a_page_with_many_platform_calls_stays_within_its_statements() {
 
     visit.within(&bounds(&[
         ("grants", 25),
-        ("other", 18),
+        ("other", 17),
         ("own", 16),
         ("person", 10),
         ("ping", 92),
@@ -48,9 +48,9 @@ async fn one_plugin_call_stays_within_its_statements() {
 
     call.within(&bounds(&[
         ("grants", 1),
-        ("other", 7),
+        ("other", 5),
         ("person", 2),
-        ("ping", 10),
+        ("ping", 9),
         ("session", 1),
     ]));
 }
@@ -77,9 +77,9 @@ async fn a_call_from_app_to_app_stays_within_its_statements() {
     let chain = counted.count(&path, &json, "front>middle>tail").await;
 
     chain.within(&bounds(&[
-        ("other", 3),
+        ("other", 1),
         ("person", 1),
-        ("ping", 4),
+        ("ping", 3),
         ("session", 1),
     ]));
 }
