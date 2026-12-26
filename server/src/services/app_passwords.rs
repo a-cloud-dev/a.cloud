@@ -22,9 +22,10 @@ pub(crate) async fn targets(
 ) -> Result<Vec<AppPasswordTarget>, Error> {
     let parts = cloud
         .plugins
+        .inventory
         .permanent_parts(DEFAULT_COMPONENT_SCOPE)
         .await?;
-    let served = cloud.plugins.served_table(DEFAULT_COMPONENT_SCOPE).await?;
+    let served = cloud.plugins.served.table(DEFAULT_COMPONENT_SCOPE).await?;
     let answering = served.paths.iter().filter(|path| path.redirect.is_none());
     let apps: BTreeSet<&str> = parts
         .iter()

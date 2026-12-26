@@ -1,6 +1,6 @@
 use std::time::{Duration, Instant};
 
-use acloud_core::capabilities::{Capabilities, Uploader};
+use acloud_core::capabilities::{AppBlobs, Uploader, Uploads};
 use futures_util::{StreamExt, stream};
 
 use super::*;
@@ -9,14 +9,14 @@ const BIG: usize = 5 * 1024 * 1024;
 
 async fn until_waiting(doors: &Doors, wanted: i64) {
     let cloud = doors.world.app.resolve::<Cloud>().await;
-    let capabilities = Capabilities::new(cloud.db.clone());
+    let uploads = Uploads::new(AppBlobs::new(cloud.db.clone(), cloud.blobs.clone()));
     let by = Uploader {
         tenant: "default",
         plugin: PLUGIN,
         user: doors.world.member.user.id,
     };
     let started = Instant::now();
-    while capabilities.uploads.waiting(by).await.expect("counted") != wanted {
+    while uploads.waiting(by).await.expect("counted") != wanted {
         assert!(started.elapsed() < Duration::from_secs(20), "{wanted}");
         tokio::time::sleep(Duration::from_millis(2)).await;
     }

@@ -1,7 +1,7 @@
 use acloud_api::{SearchBackfill, SearchBacklog, SearchEmbeddingSettings, SearchSettings};
 use acloud_base::Ctx;
 use acloud_core::Cloud;
-use acloud_core::capabilities::Capabilities;
+use acloud_core::capabilities::SearchIndex;
 use acloud_core::plugins::DEFAULT_COMPONENT_SCOPE;
 use acloud_search::{
     EmbeddingChange, EmbeddingSettings, Kind, Progress, backlog, configure, embeddings, progress,
@@ -123,8 +123,8 @@ pub async fn backfill(cloud: Inject<Cloud>) -> Result<Redirect> {
     let mut tx = cloud.base.begin();
     start_backfill(&mut tx, cloud.search.sources()).await?;
     tx.commit().await?;
-    Capabilities::new(cloud.db.clone())
-        .request_reindex(DEFAULT_COMPONENT_SCOPE, DEFAULT_COMPONENT_SCOPE)
+    SearchIndex::new(cloud.db.clone())
+        .ask_again(DEFAULT_COMPONENT_SCOPE, DEFAULT_COMPONENT_SCOPE)
         .await
         .map_err(|error| laravel::Error::new(500, error))?;
 

@@ -1,6 +1,6 @@
 use std::collections::HashMap;
 
-use super::super::Plugins;
+use super::super::Permissions;
 
 pub(super) const ANYWHERE: &str = "outbound-any";
 pub(super) const SOMEWHERE: &str = "outbound";
@@ -79,8 +79,8 @@ impl AllowedOutgoing {
     }
 }
 
-impl Plugins {
-    pub async fn allowed_outgoing(
+impl Permissions {
+    pub async fn outgoing(
         &self,
         scope: &str,
         plugins: &[&str],

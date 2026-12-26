@@ -2,7 +2,7 @@ use serde_json::json;
 
 use acloud_base::audit::{Event, Outcome, append, text_details};
 
-use super::super::Plugins;
+use super::super::Generations;
 use super::generations::{Generation, load_graph};
 use super::resolve::ArtifactRef;
 
@@ -24,19 +24,15 @@ pub struct ComponentFailure {
     pub reason: String,
 }
 
-impl Plugins {
-    pub async fn active_component_number(&self, scope: &str) -> crate::Result<Option<i64>> {
+impl Generations {
+    pub async fn active_number(&self, scope: &str) -> crate::Result<Option<i64>> {
         Ok(sqlx::query_scalar(ACTIVE)
             .bind(scope)
             .fetch_optional(&self.db)
             .await?)
     }
 
-    pub async fn component_generation(
-        &self,
-        scope: &str,
-        generation: i64,
-    ) -> crate::Result<Option<Generation>> {
+    pub async fn find(&self, scope: &str, generation: i64) -> crate::Result<Option<Generation>> {
         let mut tx = self
             .db
             .begin_with("BEGIN ISOLATION LEVEL REPEATABLE READ READ ONLY")
@@ -59,17 +55,14 @@ impl Plugins {
             }))
     }
 
-    pub async fn component_generation_numbers(&self, scope: &str) -> crate::Result<Vec<i64>> {
+    pub async fn numbers(&self, scope: &str) -> crate::Result<Vec<i64>> {
         Ok(sqlx::query_scalar(NUMBERS)
             .bind(scope)
             .fetch_all(&self.db)
             .await?)
     }
 
-    pub async fn component_blobs(
-        &self,
-        artifacts: &[ArtifactRef],
-    ) -> crate::Result<Vec<ComponentBlob>> {
+    pub async fn blobs(&self, artifacts: &[ArtifactRef]) -> crate::Result<Vec<ComponentBlob>> {
         let (plugins, digests): (Vec<&str>, Vec<&str>) = artifacts
             .iter()
             .map(|a| (a.plugin.as_str(), a.digest.as_str()))
@@ -88,7 +81,7 @@ impl Plugins {
             .collect())
     }
 
-    pub async fn record_component_failure(
+    pub async fn record_failure(
         &self,
         scope: &str,
         failure: &ComponentFailure,

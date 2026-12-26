@@ -41,7 +41,8 @@ impl Flight {
             .engine()
             .cloud
             .plugins
-            .live_component_pages(DEFAULT_COMPONENT_SCOPE)
+            .assets
+            .pages(DEFAULT_COMPONENT_SCOPE)
             .await?;
         let asked = pages.iter().filter(|page| {
             counting.contains(&page.plugin) && only.is_none_or(|plugin| plugin == page.plugin)

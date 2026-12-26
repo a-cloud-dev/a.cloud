@@ -1,7 +1,7 @@
 use std::time::Duration;
 
 use acloud_core::Cloud;
-use acloud_core::capabilities::{Capabilities, Invocation, NewJob, Principal, Resources};
+use acloud_core::capabilities::{Invocation, NewJob, Principal, Resources, WorkQueue};
 use acloud_core::testing::plugin_work::{waiting_work, work_errors};
 use serde_json::{Value, json};
 
@@ -71,7 +71,7 @@ async fn invocation(world: &World, plugin: &str, digest: &str, principal: Princi
 
 pub(super) async fn enqueue(world: &World, plugin: &str, digest: &str, input: &str, count: usize) {
     let cloud = world.app.resolve::<Cloud>().await;
-    let capabilities = Capabilities::new(cloud.db.clone());
+    let queue = WorkQueue::new(cloud.db.clone());
     let service = Principal::Service(plugin.to_owned());
     let invocation = invocation(world, plugin, digest, service).await;
     let mut effects = Vec::new();
@@ -82,13 +82,9 @@ pub(super) async fn enqueue(world: &World, plugin: &str, digest: &str, input: &s
             run_at: None,
             key: None,
         };
-        effects.push(capabilities.work.job(&invocation, job).await.expect("job"));
+        effects.push(queue.job(&invocation, job).await.expect("job"));
     }
-    capabilities
-        .work
-        .apply(&invocation, &effects)
-        .await
-        .expect("enqueue");
+    queue.apply(&invocation, &effects).await.expect("enqueue");
 }
 
 async fn tick(world: &World) {

@@ -1,7 +1,7 @@
 use serde_json::Value;
 use sqlx::PgConnection;
 
-use super::super::Plugins;
+use super::super::Inventory;
 use super::error::ComponentError;
 
 const OVERLAP: &str = include_str!("../../../sql/plugins/claim_overlap.sql");
@@ -78,8 +78,8 @@ pub(super) async fn add_claims(
     Ok(())
 }
 
-impl Plugins {
-    pub async fn principal_claims(&self, scope: &str) -> crate::Result<Vec<PrincipalClaim>> {
+impl Inventory {
+    pub async fn claims(&self, scope: &str) -> crate::Result<Vec<PrincipalClaim>> {
         Ok(sqlx::query_as(PROPERTIES)
             .bind(scope)
             .fetch_all(&self.db)

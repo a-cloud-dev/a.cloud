@@ -3,7 +3,7 @@ use std::future::Future;
 use std::sync::{Arc, Mutex, MutexGuard, PoisonError, Weak};
 
 use acloud_base::rights::{Proof, Standing};
-use acloud_core::capabilities::{ApprovedServer, Capabilities, CapabilityError, Invocation, grant};
+use acloud_core::capabilities::{ApprovedServer, CapabilityError, Host, Invocation, grant};
 use reqwest::Client;
 
 use super::outbound::Outbound;
@@ -55,7 +55,7 @@ pub(super) struct Allowed {
 }
 
 pub(super) struct Right<'a> {
-    pub(super) capabilities: &'a Capabilities,
+    pub(super) capabilities: &'a Host,
     pub(super) invocation: &'a Invocation,
     pub(super) allowed: &'a Allowed,
 }

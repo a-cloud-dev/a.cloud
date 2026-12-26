@@ -5,7 +5,7 @@ use std::time::{Duration, Instant};
 use sqlx::postgres::PgListener;
 
 use super::WorkQueue;
-use crate::capabilities::{Capabilities, CapabilityError};
+use crate::capabilities::{CapabilityError, FileGifts};
 
 const CHANNELS: [&str; 2] = ["acloud_plugin_work", "acloud_plugin_rights"];
 const LONGEST_REST: Duration = Duration::from_secs(30);
@@ -80,17 +80,17 @@ impl WorkRest {
 
     pub async fn turn<E: From<CapabilityError>>(
         &self,
-        capabilities: &Capabilities,
+        (work, gifts): (&WorkQueue, &FileGifts),
         (scope, now): (&str, i64),
         look: impl Future<Output = Result<(), E>>,
     ) -> Result<(), E> {
-        if self.is_resting(now) && !self.has_changed_files(capabilities, scope, now).await {
+        if self.is_resting(now) && !self.has_changed_files(gifts, scope, now).await {
             return Ok(());
         }
         self.set(None);
         self.is_woken.store(false, Ordering::SeqCst);
         look.await?;
-        let next = capabilities.work.next(scope, now).await?;
+        let next = work.next(scope, now).await?;
         self.set(Some(Rest {
             since: Instant::now(),
             next,
@@ -106,9 +106,9 @@ impl WorkRest {
             })
     }
 
-    async fn has_changed_files(&self, capabilities: &Capabilities, scope: &str, now: i64) -> bool {
+    async fn has_changed_files(&self, gifts: &FileGifts, scope: &str, now: i64) -> bool {
         let is_watching = self.current().is_some_and(|rest| rest.next.is_watching);
-        is_watching && capabilities.watch_files(scope, now).await
+        is_watching && gifts.watch(scope, now).await
     }
 
     fn current(&self) -> Option<Rest> {

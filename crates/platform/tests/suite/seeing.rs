@@ -90,15 +90,17 @@ async fn activate_elsewhere(env: &Env, artifact: ArtifactRef) {
     for (source, name) in SUBSCRIBED {
         let approved = subscription(&artifact, source, name);
         plugins
-            .set_component_subscription(ELSEWHERE, &approved, None)
+            .permissions
+            .subscribe(ELSEWHERE, &approved, None)
             .await
             .unwrap();
     }
     plugins
-        .activate_component_generation(&Activation {
+        .generations
+        .activate(&Activation {
             scope: ELSEWHERE,
             artifacts: &[artifact],
-            expected_revision: plugins.component_revision(ELSEWHERE).await.unwrap(),
+            expected_revision: plugins.generations.revision(ELSEWHERE).await.unwrap(),
             cutover: Cutover::Drain,
             actor: None,
         })

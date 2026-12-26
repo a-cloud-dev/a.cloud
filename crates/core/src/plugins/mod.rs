@@ -27,17 +27,73 @@ pub(crate) use rights::Entries;
 pub use rights::{Actor, PROVIDER_OFF, Rights, Verdict, Who};
 
 #[derive(Clone)]
-pub struct Plugins {
-    pub(crate) db: PgPool,
-    proof: Proof,
+pub struct Registries {
+    db: PgPool,
+}
+
+#[derive(Clone)]
+pub struct Artwork {
+    db: PgPool,
+}
+
+#[derive(Clone)]
+pub struct Installer {
+    db: PgPool,
+}
+
+#[derive(Clone)]
+pub struct Permissions {
+    db: PgPool,
+}
+
+#[derive(Clone)]
+pub struct Generations {
+    db: PgPool,
+}
+
+#[derive(Clone)]
+pub struct Inventory {
+    db: PgPool,
+}
+
+#[derive(Clone)]
+pub struct Assets {
+    db: PgPool,
+}
+
+#[derive(Clone)]
+pub struct Served {
+    db: PgPool,
     served: Kept<components::Loaded>,
+}
+
+#[derive(Clone)]
+pub struct Plugins {
+    pub registries: Registries,
+    pub artwork: Artwork,
+    pub installer: Installer,
+    pub permissions: Permissions,
+    pub generations: Generations,
+    pub inventory: Inventory,
+    pub assets: Assets,
+    pub served: Served,
+    proof: Proof,
 }
 
 impl Plugins {
     pub(crate) fn new(db: PgPool, proof: Proof) -> Self {
         Self {
-            db,
-            served: Kept::under(proof.clone()),
+            registries: Registries { db: db.clone() },
+            artwork: Artwork { db: db.clone() },
+            installer: Installer { db: db.clone() },
+            permissions: Permissions { db: db.clone() },
+            generations: Generations { db: db.clone() },
+            inventory: Inventory { db: db.clone() },
+            assets: Assets { db: db.clone() },
+            served: Served {
+                db,
+                served: Kept::under(proof.clone()),
+            },
             proof,
         }
     }

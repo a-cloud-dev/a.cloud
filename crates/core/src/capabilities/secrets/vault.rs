@@ -4,25 +4,21 @@ use acloud_store::SecretVault;
 
 use crate::capabilities::{CapabilityError, CapabilityResult};
 
-#[derive(Clone, Default)]
-pub(in crate::capabilities) struct Vault(Option<Arc<dyn SecretVault>>);
+#[derive(Clone)]
+pub(in crate::capabilities) struct Vault(Arc<dyn SecretVault>);
 
 impl Vault {
     pub fn new(vault: Arc<dyn SecretVault>) -> Self {
-        Self(Some(vault))
+        Self(vault)
     }
 
     pub fn seal(&self, text: &str) -> CapabilityResult<String> {
-        let sealed = self.inner()?.seal(text);
-        sealed.map_err(|_| CapabilityError::Unavailable)
+        self.0.seal(text).map_err(|_| CapabilityError::Unavailable)
     }
 
     pub fn open(&self, sealed: &str) -> CapabilityResult<String> {
-        let opened = self.inner()?.open(sealed);
-        opened.map_err(|_| CapabilityError::Unavailable)
-    }
-
-    fn inner(&self) -> CapabilityResult<&dyn SecretVault> {
-        self.0.as_deref().ok_or(CapabilityError::Unavailable)
+        self.0
+            .open(sealed)
+            .map_err(|_| CapabilityError::Unavailable)
     }
 }

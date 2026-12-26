@@ -34,11 +34,11 @@ pub(super) async fn build(
 ) -> Result<ComponentEngineView> {
     let plugins = &cloud.plugins;
     let (inventory, registries, grants, approvals, trusted) = tokio::try_join!(
-        plugins.component_inventory(),
-        plugins.list_registries(),
-        plugins.component_grants(DEFAULT_COMPONENT_SCOPE),
-        plugins.component_approvals(DEFAULT_COMPONENT_SCOPE),
-        plugins.trusted_component_authorities(),
+        plugins.inventory.components(),
+        plugins.registries.list(),
+        plugins.permissions.granted(DEFAULT_COMPONENT_SCOPE),
+        plugins.permissions.approved(DEFAULT_COMPONENT_SCOPE),
+        plugins.inventory.trusted_authorities(),
     )?;
     let review = match select.filter(|select| !select.is_empty()) {
         Some(select) => {
@@ -81,17 +81,14 @@ async fn status(runtime: &ComponentRuntime) -> Result<Option<ComponentRuntimeVie
 
 async fn history(cloud: &Cloud) -> Result<Vec<ComponentHistoryView>> {
     let plugins = &cloud.plugins;
-    let times = plugins
-        .component_generation_times(DEFAULT_COMPONENT_SCOPE)
-        .await?;
-    let mut numbers = plugins
-        .component_generation_numbers(DEFAULT_COMPONENT_SCOPE)
-        .await?;
+    let times = plugins.generations.times(DEFAULT_COMPONENT_SCOPE).await?;
+    let mut numbers = plugins.generations.numbers(DEFAULT_COMPONENT_SCOPE).await?;
     numbers.sort_unstable_by(|a, b| b.cmp(a));
     let mut history = Vec::with_capacity(numbers.len());
     for number in numbers {
         let found = plugins
-            .component_generation(DEFAULT_COMPONENT_SCOPE, number)
+            .generations
+            .find(DEFAULT_COMPONENT_SCOPE, number)
             .await?;
         let Some(found) = found else { continue };
         let created_at = times
@@ -148,7 +145,8 @@ async fn review(
         .collect();
     let planned = cloud
         .plugins
-        .plan_component_generation(DEFAULT_COMPONENT_SCOPE, &selected)
+        .generations
+        .plan(DEFAULT_COMPONENT_SCOPE, &selected)
         .await;
     let (plan, problem) = match planned {
         Ok(plan) => {

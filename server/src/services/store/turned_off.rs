@@ -76,7 +76,7 @@ async fn connections(
     let Some(current) = versions.iter().find(|version| version.is_current) else {
         return Ok(Vec::new());
     };
-    let rows = cloud.plugins.component_inventory().await?;
+    let rows = cloud.plugins.inventory.components().await?;
     let imported: BTreeSet<&str> = rows
         .iter()
         .filter(|row| row.plugin == plugin && row.digest == current.digest)
@@ -85,14 +85,15 @@ async fn connections(
         .collect();
     let refused = cloud
         .plugins
-        .component_refusals(DEFAULT_COMPONENT_SCOPE)
+        .generations
+        .refusals(DEFAULT_COMPONENT_SCOPE)
         .await?;
     let mut listed = Vec::new();
     for found in refused.of(plugin) {
         if found.kind != "connection" || !imported.contains(found.subject.as_str()) {
             continue;
         }
-        let provider = cloud.plugins.get_plugin(&found.object).await?;
+        let provider = cloud.plugins.inventory.plugin(&found.object).await?;
         let name = provider
             .as_ref()
             .and_then(manifest_of)

@@ -121,7 +121,8 @@ impl PartHost {
     async fn outgoing(&self) -> Result<AllowedOutgoing, Error> {
         let plugins = &self.cloud.plugins;
         let mut found = plugins
-            .allowed_outgoing(DEFAULT_COMPONENT_SCOPE, &[&self.plugin])
+            .permissions
+            .outgoing(DEFAULT_COMPONENT_SCOPE, &[&self.plugin])
             .await?;
         Ok(found.remove(&self.plugin).unwrap_or_default())
     }

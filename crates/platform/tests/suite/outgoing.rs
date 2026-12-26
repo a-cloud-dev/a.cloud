@@ -170,15 +170,9 @@ async fn mail_of_an_app_that_is_switched_off_waits_until_it_is_on_again() {
         .await;
     let plugins = &env.cloud.plugins;
 
-    plugins
-        .set_component_desired_enabled(NOTES, false, None)
-        .await
-        .unwrap();
+    plugins.installer.want(NOTES, false, None).await.unwrap();
     let while_off = env.cloud.outgoing.claim().await.unwrap();
-    plugins
-        .set_component_desired_enabled(NOTES, true, None)
-        .await
-        .unwrap();
+    plugins.installer.want(NOTES, true, None).await.unwrap();
     let on_again = env.cloud.outgoing.claim().await.unwrap();
 
     assert!(while_off.is_none());

@@ -65,7 +65,7 @@ async fn packed_with_apps(
     let zone = resolved_zone(request, cloud).await?;
     let reader = Some(caller(&account, &zone));
     let apps = installed_apps(cloud, reader, language_of(request)).await?;
-    let mut texts = cloud.plugins.list_artwork(INSTALLED_ARTWORK).await?;
+    let mut texts = cloud.plugins.artwork.list(INSTALLED_ARTWORK).await?;
     texts.retain(|file| file.path == package::LICENCES);
     Ok(apps
         .into_iter()

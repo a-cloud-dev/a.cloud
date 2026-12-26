@@ -38,7 +38,8 @@ async fn revoke(other: &Cloud, capability: &str, resource: Option<&str>) {
     };
     other
         .plugins
-        .revoke_component_capability(&grant, None)
+        .permissions
+        .revoke(&grant, None)
         .await
         .unwrap();
 }
@@ -54,7 +55,8 @@ async fn withdraw(env: &Env, other: &Cloud, what: Withdrawal, port: u16) {
             .unwrap(),
         Withdrawal::App => other
             .plugins
-            .set_component_desired_enabled(NOTES, false, None)
+            .installer
+            .want(NOTES, false, None)
             .await
             .unwrap(),
     }

@@ -4,14 +4,14 @@ mod snapshot;
 
 use std::sync::atomic::{AtomicU64, Ordering};
 
-use acloud_base::rights::{Lease, Load, Raise, Settlement, settle};
+use acloud_base::rights::{Lease, Load};
 use async_trait::async_trait;
 use sqlx::PgConnection;
 
 use crate::error::Result;
 
-use super::Plugins;
 use super::components::{ComponentHop, Unbound};
+use super::{Generations, Plugins};
 
 pub use decide::{Actor, PROVIDER_OFF, Verdict, Who};
 use decide::{Answer, NO_ACCOUNT, NO_BINDING, NOT_ACTIVE, Question};
@@ -31,28 +31,23 @@ impl Load for EveryAccount {
 }
 
 pub struct Rights {
-    plugins: Plugins,
+    generations: Generations,
     lease: Lease<Snapshot>,
     database_checks: AtomicU64,
 }
 
 impl Plugins {
     pub fn rights(&self) -> Rights {
-        let lease = Lease::follow(self.db.clone(), self.proof.clone(), EveryAccount);
+        let lease = Lease::follow(
+            self.generations.db.clone(),
+            self.proof.clone(),
+            EveryAccount,
+        );
         Rights {
-            plugins: self.clone(),
+            generations: self.generations.clone(),
             lease,
             database_checks: AtomicU64::new(0),
         }
-    }
-
-    pub async fn settle_rights(&self, raise: Raise) -> Settlement {
-        settle(&self.db, raise).await
-    }
-
-    #[cfg(feature = "testing")]
-    pub async fn settle_newest(&self) -> Result<Settlement> {
-        acloud_base::rights::settle_newest(&self.db).await
     }
 }
 
@@ -92,12 +87,12 @@ impl Rights {
         Ok(match self.ask(actor, question).await? {
             Verdict::Allowed(Some(hop)) => Verdict::Allowed(hop),
             Verdict::Allowed(None) | Verdict::Refused(NO_BINDING) => {
-                self.plugins
-                    .note_component_denial(actor.scope, actor.generation, consumer, interface)
+                self.generations
+                    .note_denial(actor.scope, actor.generation, consumer, interface)
                     .await?;
                 let why = self
-                    .plugins
-                    .why_component_is_unbound(actor.scope, actor.generation, consumer, interface)
+                    .generations
+                    .why_unbound(actor.scope, actor.generation, consumer, interface)
                     .await?;
                 match why {
                     Unbound::Off => Verdict::Unavailable(PROVIDER_OFF),
@@ -120,7 +115,7 @@ impl Rights {
         }
         self.database_checks.fetch_add(1, Ordering::Relaxed);
         let asking = Accounts::Of(actor.who.person().into_iter().collect());
-        let snapshot = Snapshot::load(&self.plugins.db, asking).await?;
+        let snapshot = Snapshot::load(&self.generations.db, asking).await?;
         Ok(match snapshot.answer(actor, question) {
             Answer::Decided(verdict) => verdict,
             Answer::Unknown

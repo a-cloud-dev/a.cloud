@@ -71,7 +71,8 @@ pub(crate) async fn offered(
     });
     let refused = cloud
         .plugins
-        .component_refusals(DEFAULT_COMPONENT_SCOPE)
+        .generations
+        .refusals(DEFAULT_COMPONENT_SCOPE)
         .await?;
     let mut views = Vec::new();
     for one in shown {
@@ -100,7 +101,8 @@ pub(crate) async fn installed(
     let members = members(cloud).await?;
     let found = cloud
         .plugins
-        .component_subscriptions(DEFAULT_COMPONENT_SCOPE, &members)
+        .permissions
+        .subscriptions(DEFAULT_COMPONENT_SCOPE, &members)
         .await?;
     let mut views = Vec::new();
     for one in found.into_iter().filter(|one| one.consumer == plugin) {
@@ -113,7 +115,7 @@ pub(crate) async fn installed(
 }
 
 async fn sent_by(cloud: &Cloud, plugin: &str) -> Result<BTreeSet<String>, acloud_base::Error> {
-    let found = cloud.plugins.get_plugin(plugin).await?;
+    let found = cloud.plugins.inventory.plugin(plugin).await?;
     let manifest = found.as_ref().and_then(manifest_of);
     Ok(manifest
         .into_iter()
@@ -125,7 +127,8 @@ async fn sent_by(cloud: &Cloud, plugin: &str) -> Result<BTreeSet<String>, acloud
 async fn members(cloud: &Cloud) -> Result<Vec<ArtifactRef>, acloud_base::Error> {
     let active = cloud
         .plugins
-        .active_component_generation(DEFAULT_COMPONENT_SCOPE)
+        .generations
+        .active(DEFAULT_COMPONENT_SCOPE)
         .await?;
     Ok(active.map(|found| found.graph.order).unwrap_or_default())
 }
@@ -134,7 +137,8 @@ async fn held(cloud: &Cloud) -> Result<BTreeSet<(String, String, String)>, aclou
     let members = members(cloud).await?;
     let found = cloud
         .plugins
-        .component_subscriptions(DEFAULT_COMPONENT_SCOPE, &members)
+        .permissions
+        .subscriptions(DEFAULT_COMPONENT_SCOPE, &members)
         .await?;
     Ok(found
         .into_iter()
@@ -172,7 +176,8 @@ async fn preview(
     };
     cloud
         .plugins
-        .preview_component_subscriptions(DEFAULT_COMPONENT_SCOPE, &staging)
+        .installer
+        .preview_subscriptions(DEFAULT_COMPONENT_SCOPE, &staging)
         .await
 }
 
@@ -238,7 +243,8 @@ pub(crate) async fn name_of(
         Some(manifest) => Some(manifest.clone()),
         None => cloud
             .plugins
-            .get_plugin(plugin)
+            .inventory
+            .plugin(plugin)
             .await?
             .as_ref()
             .and_then(manifest_of),

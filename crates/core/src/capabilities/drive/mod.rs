@@ -10,15 +10,19 @@ mod write;
 pub(super) use access::files_open_from;
 pub(super) use covering::{Asked, Cover, covers};
 
-use acloud_base::{Ask, Ctx, Cursor, Db, Place};
+use std::sync::Arc;
+
+use acloud_base::{Ask, Cursor, Place};
 use acloud_files::{Entry, Of, View, list};
 
-use super::{CallBlobs, Capabilities, CapabilityError, CapabilityResult, Invocation, PluginBlob};
-use crate::iam::Iam;
+use super::{
+    AppBlobs, CallBlobs, CapabilityError, CapabilityResult, Invocation, PluginBlob, Uploads,
+};
 use crate::{Error, secret::random_token, secret::unix_now};
 
-pub use consent::{FileGrant, GivenFile, Giving};
-pub use openers::{DefaultFor, LiveOpener, OpenDefault};
+pub use access::FileAccess;
+pub use consent::{FileGifts, FileGrant, GivenFile, Giving};
+pub use openers::{DefaultFor, FileOpeners, LiveOpener, OpenDefault};
 pub use preview::PreviewPainter;
 pub use write::Keep;
 
@@ -100,40 +104,45 @@ fn node_of(id: &str) -> CapabilityResult<i64> {
     id.parse().map_err(|_| CapabilityError::NotFound)
 }
 
-impl Capabilities {
-    pub fn with_files(self, iam: Iam) -> Self {
+#[derive(Clone)]
+pub struct Drive {
+    access: FileAccess,
+    blobs: AppBlobs,
+    uploads: Uploads,
+    painter: Arc<dyn PreviewPainter>,
+}
+
+impl Drive {
+    pub(super) fn new(
+        access: FileAccess,
+        uploads: Uploads,
+        painter: Arc<dyn PreviewPainter>,
+    ) -> Self {
         Self {
-            files: Some(iam),
-            ..self
+            blobs: uploads.blobs().clone(),
+            access,
+            uploads,
+            painter,
         }
     }
 
-    fn drive_of(&self, person: i64) -> CapabilityResult<(Db, Ctx<'_>)> {
-        let iam = self.files.as_ref().ok_or(CapabilityError::Unavailable)?;
-        Ok((Db::new(self.db.clone()), Ctx::person(person, iam)))
-    }
-
-    pub async fn file_entry(
-        &self,
-        invocation: &Invocation,
-        id: &str,
-    ) -> CapabilityResult<PluginEntry> {
-        let access = self.file_access(invocation, node_of(id)?).await?;
+    pub async fn entry(&self, by: &Invocation, id: &str) -> CapabilityResult<PluginEntry> {
+        let access = self.access.file_access(by, node_of(id)?).await?;
         Ok(PluginEntry::shown(&access.entry, access.is_writable()))
     }
 
-    pub async fn file_children(
+    pub async fn children(
         &self,
-        invocation: &Invocation,
+        by: &Invocation,
         folder: Option<&str>,
         (after, limit): (Option<&str>, u32),
     ) -> CapabilityResult<FilePage> {
         let limit = page_size(limit);
         let Some(folder) = folder else {
             let page = (after, usize::from(limit));
-            return self.given_entries(invocation, page).await;
+            return self.given_entries(by, page).await;
         };
-        let access = self.file_access(invocation, node_of(folder)?).await?;
+        let access = self.access.file_access(by, node_of(folder)?).await?;
         if !access.entry.node.is_dir {
             return Err(CapabilityError::Invalid("not a folder".into()));
         }
@@ -142,7 +151,7 @@ impl Capabilities {
             from: after.map_or(Place::Start, |after| Place::After(Cursor(after.to_owned()))),
             ..Ask::first(limit)
         };
-        let (db, ctx) = self.drive_of(access.viewer)?;
+        let (db, ctx) = self.access.as_person(access.viewer);
         let mut c = db.connection().await.map_err(refused)?;
         let of = Of::Folder(access.entry.node.id);
         let page = list(&mut c, &ctx, of, &View::default(), &ask)
@@ -160,27 +169,27 @@ impl Capabilities {
 
     async fn given_entries(
         &self,
-        invocation: &Invocation,
+        by: &Invocation,
         page: (Option<&str>, usize),
     ) -> CapabilityResult<FilePage> {
-        let (found, next) = self.given(invocation, page, false).await?;
+        let (found, next) = self.given(by, page, false).await?;
         let entries = found.into_iter().map(|given| given.folder).collect();
         Ok(FilePage { entries, next })
     }
 
-    pub async fn folder_grants(
+    pub async fn folders(
         &self,
-        invocation: &Invocation,
+        by: &Invocation,
         after: Option<&str>,
         limit: u32,
     ) -> CapabilityResult<(Vec<FolderGrant>, Option<String>)> {
         let limit = usize::from(page_size(limit));
-        self.given(invocation, (after, limit), true).await
+        self.given(by, (after, limit), true).await
     }
 
     async fn given(
         &self,
-        invocation: &Invocation,
+        by: &Invocation,
         (after, limit): (Option<&str>, usize),
         only_folders: bool,
     ) -> CapabilityResult<(Vec<FolderGrant>, Option<String>)> {
@@ -189,14 +198,14 @@ impl Capabilities {
         let mut found: Vec<FolderGrant> = Vec::new();
         loop {
             let nodes: Vec<i64> = sqlx::query_scalar(GIVEN)
-                .bind(&invocation.tenant)
-                .bind(&invocation.plugin)
+                .bind(&by.tenant)
+                .bind(&by.plugin)
                 .bind(after)
                 .bind(only_folders)
                 .bind(i64::try_from(limit + 1).unwrap_or(i64::MAX))
-                .fetch_all(&self.db)
+                .fetch_all(&self.access.db)
                 .await?;
-            let mut seen = self.file_access_each(invocation, &nodes).await?;
+            let mut seen = self.access.file_access_each(by, &nodes).await?;
             for access in nodes.iter().filter_map(|node| seen.remove(node)) {
                 if found.len() == limit {
                     let next = found.last().map(|last| last.folder.id.to_string());
@@ -215,13 +224,13 @@ impl Capabilities {
         }
     }
 
-    pub async fn open_file(
+    pub async fn open(
         &self,
-        invocation: &Invocation,
+        by: &Invocation,
         id: &str,
         call: &mut CallBlobs,
     ) -> CapabilityResult<PluginBlob> {
-        let access = self.file_access(invocation, node_of(id)?).await?;
+        let access = self.access.file_access(by, node_of(id)?).await?;
         let node = &access.entry.node;
         if node.is_dir {
             return Err(CapabilityError::Invalid("a folder has no content".into()));
@@ -237,14 +246,14 @@ impl Capabilities {
         let borrowed = random_token(32);
         sqlx::query(BORROW)
             .bind(&borrowed)
-            .bind(&invocation.tenant)
-            .bind(&invocation.plugin)
+            .bind(&by.tenant)
+            .bind(&by.plugin)
             .bind(blob)
             .bind(&access.entry.name)
             .bind(&node.mime)
             .bind(node.size)
             .bind(unix_now())
-            .execute(&self.db)
+            .execute(&self.access.db)
             .await?;
         call.borrow(&borrowed);
         Ok(PluginBlob {

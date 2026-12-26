@@ -3,7 +3,7 @@ use sqlx::PgConnection;
 
 use acloud_base::rights::commit_rights;
 
-use super::super::Plugins;
+use super::super::Installer;
 use super::activation::{Activation, Cutover, Switch, apply};
 use super::artifacts::set_desired_on;
 use super::audit::record;
@@ -19,12 +19,8 @@ struct Served {
     graph: Graph,
 }
 
-impl Plugins {
-    pub async fn turn_component_on(
-        &self,
-        plugin: &str,
-        actor: Option<i64>,
-    ) -> Result<(), ComponentError> {
+impl Installer {
+    pub async fn turn_on(&self, plugin: &str, actor: Option<i64>) -> Result<(), ComponentError> {
         let mut tx = self.db.begin().await?;
         let served = serving(&mut tx, plugin).await?;
         set_desired_on(&mut tx, plugin, true, actor).await?;
@@ -36,11 +32,7 @@ impl Plugins {
         Ok(())
     }
 
-    pub async fn uninstall_component(
-        &self,
-        plugin: &str,
-        actor: Option<i64>,
-    ) -> Result<(), ComponentError> {
+    pub async fn uninstall(&self, plugin: &str, actor: Option<i64>) -> Result<(), ComponentError> {
         let mut tx = self.db.begin().await?;
         let served = serving(&mut tx, plugin).await?;
         refuse_running(&mut tx, plugin).await?;

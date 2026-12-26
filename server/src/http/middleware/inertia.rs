@@ -215,7 +215,8 @@ async fn app_badges(
     let none = BTreeMap::new();
     let pages = cloud
         .plugins
-        .live_component_pages(DEFAULT_COMPONENT_SCOPE)
+        .assets
+        .pages(DEFAULT_COMPONENT_SCOPE)
         .await
         .map_err(|error| laravel::Error::new(500, error))?;
     if pages.is_empty() {
@@ -287,7 +288,8 @@ pub(crate) async fn installed_apps(
     };
     let pages = cloud
         .plugins
-        .live_component_pages(DEFAULT_COMPONENT_SCOPE)
+        .assets
+        .pages(DEFAULT_COMPONENT_SCOPE)
         .await
         .map_err(|error| laravel::Error::new(500, error))?;
     if pages.is_empty() {

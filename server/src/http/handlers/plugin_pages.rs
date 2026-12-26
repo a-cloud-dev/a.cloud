@@ -72,6 +72,7 @@ pub(crate) async fn logo(
 ) -> Result<axum::response::Response> {
     let file = cloud
         .plugins
+        .artwork
         .logo(&plugin)
         .await?
         .filter(|file| file.sha256 == sha256)

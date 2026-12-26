@@ -2,7 +2,7 @@ use sqlx::PgConnection;
 
 use acloud_base::rights::commit_rights;
 
-use super::super::Plugins;
+use super::super::Installer;
 use super::super::artwork::replace_app_artwork;
 use super::super::model::PluginArtwork;
 use super::activation::{
@@ -88,15 +88,13 @@ impl ComponentInstall<'_> {
     }
 }
 
-impl Plugins {
-    pub async fn plan_component_install(
+impl Installer {
+    pub async fn plan(
         &self,
         install: &ComponentInstall<'_>,
     ) -> Result<ComponentPlan, ComponentError> {
         install.check()?;
-        let is_trusted = self
-            .is_component_authority_trusted(install.staging.artifact.authority)
-            .await?;
+        let is_trusted = self.trusts(install.staging.artifact.authority).await?;
         let mut tx = acloud_base::transactions::begin(&self.db).await?;
         let state = lock_expected(&mut tx, install.scope, install.expected_revision).await?;
         let others = other_members(
@@ -133,7 +131,7 @@ impl Plugins {
         })
     }
 
-    pub async fn preview_component_subscriptions(
+    pub async fn preview_subscriptions(
         &self,
         scope: &str,
         staging: &ComponentStaging<'_>,
@@ -150,7 +148,7 @@ impl Plugins {
         Ok(found)
     }
 
-    pub async fn install_component(
+    pub async fn install(
         &self,
         install: &ComponentInstall<'_>,
         planned: &ComponentPlan,

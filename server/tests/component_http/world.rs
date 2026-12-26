@@ -269,7 +269,8 @@ impl World {
             .resolve::<Cloud>()
             .await
             .plugins
-            .upsert_registry(&registry)
+            .registries
+            .upsert(&registry)
             .await
             .expect("seed registry");
         let trust = format!("/admin/store/registries/{}/component-trust", registry.id);

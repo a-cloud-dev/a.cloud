@@ -8,7 +8,7 @@ use axum::http::HeaderMap;
 use laravel::prelude::*;
 
 use crate::http::handlers::plugin_api::{caller, refuse_other_sites};
-use crate::http::handlers::plugin_choices::{capabilities, refused};
+use crate::http::handlers::plugin_choices::{gifts, refused};
 use crate::http::middleware::zone::ResolvedZone;
 use crate::http::{Failure, Result};
 use crate::support::{Account, drive, views};
@@ -34,10 +34,7 @@ async fn given(
         plugin,
         person: account.user.id,
     };
-    capabilities(cloud)
-        .file_for_viewer(by, node)
-        .await
-        .map_err(refused)?;
+    gifts(cloud).for_viewer(by, node).await.map_err(refused)?;
     let entry = drive::entry(cloud, account.user.id, node).await?;
     if entry.node.trashed_at.is_some() {
         return Err(Failure::from(laravel::abort(404)));

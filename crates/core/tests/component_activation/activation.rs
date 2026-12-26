@@ -19,7 +19,7 @@ async fn a_three_level_graph_activates_and_answers_each_hop(db: PgPool) -> TestR
         .map(|a| a.plugin.as_str())
         .collect();
     assert_eq!(order, ["base", "middle", "app"]);
-    let active = world.plugins.active_component_generation(SCOPE).await?;
+    let active = world.plugins.generations.active(SCOPE).await?;
     assert_eq!(active.ok_or("no active generation")?, generation);
     let hop = world
         .hop(SCOPE, 1, "app", QUERY)
@@ -147,18 +147,16 @@ async fn a_stale_revision_or_unknown_artifact_changes_nothing(db: PgPool) -> Tes
     let world = world(db)?;
     let chain = chain(&world).await?;
     let artifacts = chain.all().map(Clone::clone);
-    let observed = world.plugins.component_revision(SCOPE).await?;
-    let plan = world
-        .plugins
-        .plan_component_generation(SCOPE, &artifacts)
-        .await?;
+    let observed = world.plugins.generations.revision(SCOPE).await?;
+    let plan = world.plugins.generations.plan(SCOPE, &artifacts).await?;
     assert_eq!(plan.revision, observed);
     assert_eq!(plan.graph.edges.len(), 2);
     world.revoke(&chain.store).await?;
     world.approve(&chain.middle, STORE, &chain.base).await?;
     let stale = world
         .plugins
-        .activate_component_generation(&Activation {
+        .generations
+        .activate(&Activation {
             scope: SCOPE,
             artifacts: &artifacts,
             expected_revision: observed,
@@ -212,7 +210,8 @@ async fn approvals_only_cover_declared_imports_of_staged_artifacts(db: PgPool) -
     let undeclared = crate::support::edge(&chain.app, STORE, &chain.base);
     let outcome = world
         .plugins
-        .set_component_approval(SCOPE, &undeclared, true, None)
+        .permissions
+        .approve(SCOPE, &undeclared, true, None)
         .await;
     assert!(matches!(outcome, Err(ComponentError::NotDeclared)));
     Ok(())
@@ -240,32 +239,21 @@ async fn staging_requires_a_trusted_authority_and_well_formed_interfaces(db: PgP
         registry_id: None,
         actor: None,
     };
-    assert!(!world.plugins.stage_component_artifact(&staging).await?);
-    assert!(world.plugins.get_plugin("app").await?.is_none());
+    assert!(!world.plugins.installer.stage(&staging).await?);
+    assert!(world.plugins.inventory.plugin("app").await?.is_none());
     assert_eq!(world.audited("component.stage").await?, 0);
     let malformed = vec!["store".to_owned()];
     staging.exports = &malformed;
-    assert!(
-        world
-            .plugins
-            .stage_component_artifact(&staging)
-            .await
-            .is_err()
-    );
+    assert!(world.plugins.installer.stage(&staging).await.is_err());
     staging.exports = &exports;
     world
         .plugins
-        .set_component_authority("unknown", true, None)
+        .installer
+        .trust_authority("unknown", true, None)
         .await?;
-    assert!(world.plugins.stage_component_artifact(&staging).await?);
-    assert!(
-        world
-            .plugins
-            .stage_component_artifact(&staging)
-            .await
-            .is_err()
-    );
-    let identity = world.plugins.get_plugin("app").await?;
+    assert!(world.plugins.installer.stage(&staging).await?);
+    assert!(world.plugins.installer.stage(&staging).await.is_err());
+    let identity = world.plugins.inventory.plugin("app").await?;
     assert!(identity.is_some_and(|plugin| !plugin.enabled));
     Ok(())
 }

@@ -3,11 +3,11 @@ use serde_json::Value;
 use crate::error::{Error, Result};
 use crate::secret::unix_now;
 
-use super::Plugins;
 use super::model::{InstalledPlugin, PluginRegistry, is_registry_key};
+use super::{Inventory, Registries};
 
-impl Plugins {
-    pub async fn list_registries(&self) -> Result<Vec<PluginRegistry>> {
+impl Registries {
+    pub async fn list(&self) -> Result<Vec<PluginRegistry>> {
         let rows = sqlx::query_as::<_, PluginRegistry>(
             "SELECT id, name, url, public_key_ed25519, enabled, etag, cached_index_json, synced_at, \
              sync_error FROM plugin_registries ORDER BY name ASC",
@@ -17,7 +17,7 @@ impl Plugins {
         Ok(rows)
     }
 
-    pub async fn upsert_registry(&self, registry: &PluginRegistry) -> Result<PluginRegistry> {
+    pub async fn upsert(&self, registry: &PluginRegistry) -> Result<PluginRegistry> {
         require_key(&registry.public_key_ed25519)?;
         let row = sqlx::query_as::<_, PluginRegistry>(
             "INSERT INTO plugin_registries \
@@ -55,7 +55,7 @@ impl Plugins {
         Ok(row)
     }
 
-    pub async fn record_registry_sync(&self, id: &str, error: &str) -> Result<()> {
+    pub async fn record_sync(&self, id: &str, error: &str) -> Result<()> {
         sqlx::query("UPDATE plugin_registries SET sync_error = $2 WHERE id = $1")
             .bind(id)
             .bind(error)
@@ -64,12 +64,7 @@ impl Plugins {
         Ok(())
     }
 
-    pub async fn update_registry_cache(
-        &self,
-        id: &str,
-        etag: &str,
-        index_json: &Value,
-    ) -> Result<()> {
+    pub async fn update_cache(&self, id: &str, etag: &str, index_json: &Value) -> Result<()> {
         let key: Option<String> =
             sqlx::query_scalar("SELECT public_key_ed25519 FROM plugin_registries WHERE id = $1")
                 .bind(id)
@@ -89,8 +84,10 @@ impl Plugins {
         .await?;
         Ok(())
     }
+}
 
-    pub async fn list_plugins(&self) -> Result<Vec<InstalledPlugin>> {
+impl Inventory {
+    pub async fn plugins(&self) -> Result<Vec<InstalledPlugin>> {
         let rows = sqlx::query_as::<_, InstalledPlugin>(
             "SELECT id, version, source_registry_id, runtime, manifest_json, \
                     package_blob_hash, package_sha256, enabled, status, last_error, \
@@ -102,7 +99,7 @@ impl Plugins {
         Ok(rows)
     }
 
-    pub async fn get_plugin(&self, id: &str) -> Result<Option<InstalledPlugin>> {
+    pub async fn plugin(&self, id: &str) -> Result<Option<InstalledPlugin>> {
         let row = sqlx::query_as::<_, InstalledPlugin>(
             "SELECT id, version, source_registry_id, runtime, manifest_json, \
                     package_blob_hash, package_sha256, enabled, status, last_error, \

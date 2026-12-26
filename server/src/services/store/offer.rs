@@ -38,7 +38,8 @@ pub(crate) async fn offer(
     explain(&mut permissions, &package.manifest, language);
     let refused = cloud
         .plugins
-        .component_refusals(DEFAULT_COMPONENT_SCOPE)
+        .generations
+        .refusals(DEFAULT_COMPONENT_SCOPE)
         .await?;
     turned_off::mark(&refused, &package.manifest.id, &mut permissions);
     permissions.sort_by_key(|view| !view.is_new);
@@ -72,7 +73,8 @@ pub(crate) async fn offer(
         sha256: offered.entry.sha256.clone(),
         revision: cloud
             .plugins
-            .component_revision(DEFAULT_COMPONENT_SCOPE)
+            .generations
+            .revision(DEFAULT_COMPONENT_SCOPE)
             .await?,
         permissions,
         connections,
@@ -103,7 +105,7 @@ async fn taken_port(
             };
             return Ok(Some(taken.to_string()));
         }
-        if let Some(holder) = cloud.plugins.component_port_holder(port, plugin).await? {
+        if let Some(holder) = cloud.plugins.permissions.port_holder(port, plugin).await? {
             let taken = ComponentError::PortTaken {
                 port: port.to_owned(),
                 app: events::name_of(cloud, &holder, None, language).await?,
@@ -166,11 +168,7 @@ async fn refusal(
     authority: &str,
     manifest: &PluginManifest,
 ) -> Result<Option<String>, acloud_base::Error> {
-    if !cloud
-        .plugins
-        .is_component_authority_trusted(authority)
-        .await?
-    {
+    if !cloud.plugins.installer.trusts(authority).await? {
         return Ok(Some("the publisher is not trusted yet".to_owned()));
     }
     Ok(declared(manifest)
