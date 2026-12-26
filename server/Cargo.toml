@@ -25,6 +25,7 @@ acloud-dav.workspace = true
 acloud-embed.workspace = true
 acloud-extract.workspace = true
 acloud-mcp.workspace = true
+acloud-nextcloud.workspace = true
 acloud-plugins.workspace = true
 acloud-render.workspace = true
 acloud-runtime.workspace = true

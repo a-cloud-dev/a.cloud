@@ -1,3 +1,4 @@
+use acloud_nextcloud::NextcloudServiceProvider;
 use laravel::Application;
 use laravel::cookie::EncryptCookies;
 use laravel::foundation::ApplicationBuilder;
@@ -22,6 +23,9 @@ const HOST_SESSION_COOKIE: &str = "__Host-acloud_session";
 pub fn configure() -> ApplicationBuilder {
     let builder = Application::configure()
         .with_envs(fixed_environment())
+        .with_providers(|providers| {
+            providers.add(NextcloudServiceProvider);
+        })
         .with_config(identity)
         .with_migrations(migrations())
         .with_services(services::register)

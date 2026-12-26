@@ -21,6 +21,7 @@ acloud-extract = { path = "crates/extract" }
 acloud-files = { path = "crates/files" }
 acloud-licences = { path = "vendor/acloud-licences" }
 acloud-mcp = { path = "crates/mcp" }
+acloud-nextcloud = { path = "crates/nextcloud" }
 acloud-plugins = { path = "crates/plugins" }
 acloud-render = { path = "crates/render" }
 acloud-runtime = { path = "crates/runtime" }

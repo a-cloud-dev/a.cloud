@@ -1116,6 +1116,17 @@ route = "/files"
 control = "Any dialog or toast"
 
 [[feature]]
+id = "admin.nextcloud-clients"
+area = "admin"
+title = "Switch Nextcloud clients off: none of their addresses answers, web and apps go on working, app passwords are kept"
+status = "done"
+endpoints = ["GET /admin/settings", "PUT /admin/settings"]
+tests = ["server/tests/nextcloud_off.rs::no_door_of_nextcloud_clients_opens_while_they_are_off", "server/tests/nextcloud_off.rs::the_same_app_password_opens_again_once_they_are_on", "server/tests/nextcloud_off.rs::the_web_goes_on_while_nextcloud_clients_are_off", "server/tests/component_http/served/alone.rs::an_app_keeps_its_own_path_while_nextcloud_clients_are_off", "crates/core/tests/it/instance.rs::nextcloud_clients_switched_off_on_one_server_are_off_on_the_other", "server/resources/js/features/admin/settings/SettingsView.dom.test.tsx::Nextcloud clients are switched off with the other settings"]
+[feature.ui]
+route = "/admin/settings"
+control = "Sync clients, Allow Nextcloud clients"
+
+[[feature]]
 id = "admin.settings"
 area = "admin"
 title = "Set the name and logo of the server, the default language and start page, which apps are on, and the sharing policy for public links (off, expiry, password), enforced through an IAM rule"

@@ -302,7 +302,7 @@ export type InstalledApp = { id: string, name: string, logo: string | null, apps
 
 export type InstanceInfo = { name: string, language: string, logoVersion: number | null, };
 
-export type InstanceSettingsView = { name: string, language: string, startPage: string, linksEnabled: boolean, linkExpiryDays: number, linkPasswordRequired: boolean, logoVersion: number | null, };
+export type InstanceSettingsView = { name: string, language: string, startPage: string, linksEnabled: boolean, linkExpiryDays: number, linkPasswordRequired: boolean, nextcloudClients: boolean, logoVersion: number | null, };
 
 export type InvitationView = { id: number, email: string, displayName: string, groups: Array<string>, quotaBytes: number | null, createdAt: number, expiresAt: number, };
 
@@ -558,7 +558,7 @@ export type TokenUsageView = { id: number, displayName: string, appPasswords: nu
 
 export type TotpSetup = { secret: string, otpauthUrl: string, qrDataUri: string, };
 
-export type UpdateInstanceSettings = { name: string, language: string, startPage: string, linksEnabled: boolean, linkExpiryDays: number, linkPasswordRequired: boolean, };
+export type UpdateInstanceSettings = { name: string, language: string, startPage: string, linksEnabled: boolean, linkExpiryDays: number, linkPasswordRequired: boolean, nextcloudClients: boolean, };
 
 export type UpdatePoliciesRequest = { policies: Array<ExposurePolicyView>, };
 

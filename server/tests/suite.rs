@@ -36,6 +36,7 @@ mod language_file;
 mod network_zones;
 mod news_stream;
 mod nextcloud;
+mod nextcloud_off;
 #[path = "overlap/main.rs"]
 mod overlap;
 mod pages;

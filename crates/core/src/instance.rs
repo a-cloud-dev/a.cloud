@@ -1,7 +1,9 @@
 use std::collections::BTreeMap;
+use std::sync::Arc;
 
 use acloud_base::audit::{Event, Outcome, note};
-use acloud_base::{Db, set_settings};
+use acloud_base::rights::{Kept, Proof, advance};
+use acloud_base::{Db, Tx, set_settings, settings};
 use sqlx::PgPool;
 
 use crate::iam::catalogue::SHARE_LINK;
@@ -21,6 +23,7 @@ const LINKS_OFF_RULE: &str = "External sharing is off";
 const NAME: &str = "instance.name";
 const LANGUAGE: &str = "instance.language";
 const START_PAGE: &str = "instance.start_page";
+const NEXTCLOUD_CLIENTS: &str = "instance.nextcloud_clients";
 const LOGO: &str = "logo.version";
 const READ: &str = "SELECT key, value FROM settings WHERE key = ANY($1)
     UNION ALL SELECT $2, updated_at::text FROM instance_logo WHERE id = 1";
@@ -29,6 +32,7 @@ const READ: &str = "SELECT key, value FROM settings WHERE key = ANY($1)
 pub struct Instance {
     db: PgPool,
     iam: Iam,
+    nextcloud_clients: Kept<bool>,
 }
 
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -39,6 +43,7 @@ pub struct InstanceSettings {
     pub links_enabled: bool,
     pub link_expiry_days: i64,
     pub link_password_required: bool,
+    pub nextcloud_clients: bool,
     pub logo_version: Option<i64>,
 }
 
@@ -50,6 +55,11 @@ pub struct InstanceChange {
     pub links_enabled: bool,
     pub link_expiry_days: i64,
     pub link_password_required: bool,
+    pub nextcloud_clients: bool,
+}
+
+fn serves_nextcloud(stored: Option<&str>) -> bool {
+    stored != Some("false")
 }
 
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -59,9 +69,20 @@ pub struct Logo {
     pub version: i64,
 }
 
+async fn stored_switch(tx: &mut Tx) -> Result<bool> {
+    let stored = settings(tx.conn().await?, &[NEXTCLOUD_CLIENTS]).await?;
+    Ok(serves_nextcloud(
+        stored.get(NEXTCLOUD_CLIENTS).map(String::as_str),
+    ))
+}
+
 impl Instance {
-    pub(crate) fn new(db: PgPool, iam: Iam) -> Self {
-        Self { db, iam }
+    pub(crate) fn new(db: PgPool, iam: Iam, proof: Proof) -> Self {
+        Self {
+            db,
+            iam,
+            nextcloud_clients: Kept::under(proof),
+        }
     }
 
     pub async fn read(&self) -> Result<InstanceSettings> {
@@ -72,6 +93,7 @@ impl Instance {
             LINKS_ON,
             LINK_EXPIRY,
             LINK_PASSWORD,
+            NEXTCLOUD_CLIENTS,
         ];
         let stored: Vec<(String, String)> = sqlx::query_as(READ)
             .bind(&keys[..])
@@ -92,6 +114,7 @@ impl Instance {
             links_enabled: links_are_enabled(kept(LINKS_ON)),
             link_expiry_days: link_expiry_days(kept(LINK_EXPIRY)),
             link_password_required: link_needs_password(kept(LINK_PASSWORD)),
+            nextcloud_clients: serves_nextcloud(kept(NEXTCLOUD_CLIENTS)),
             logo_version: kept(LOGO).and_then(|version| version.parse().ok()),
         })
     }
@@ -122,13 +145,29 @@ impl Instance {
             (LINKS_ON, flag(change.links_enabled)),
             (LINK_EXPIRY, Some(expiry.as_str())),
             (LINK_PASSWORD, flag(change.link_password_required)),
+            (NEXTCLOUD_CLIENTS, flag(change.nextcloud_clients)),
         ];
         let mut tx = Db::new(self.db.clone()).begin();
+        let was_serving = stored_switch(&mut tx).await?;
         set_settings(&mut tx, &writes).await?;
+        if was_serving != change.nextcloud_clients {
+            advance(tx.conn().await?).await?;
+        }
         tx.commit().await?;
+        self.nextcloud_clients.forget();
         self.apply_links_rule(actor, change.links_enabled).await?;
         self.record(actor, "instance.settings.update", name).await;
         self.read().await
+    }
+
+    pub async fn nextcloud_clients(&self) -> Result<bool> {
+        if let Some(kept) = self.nextcloud_clients.current() {
+            return Ok(*kept);
+        }
+        let asked = self.nextcloud_clients.moment();
+        let fresh = Arc::new(stored_switch(&mut Db::new(self.db.clone()).begin()).await?);
+        self.nextcloud_clients.keep(asked, &fresh);
+        Ok(*fresh)
     }
 
     async fn apply_links_rule(&self, actor: i64, links_enabled: bool) -> Result<()> {

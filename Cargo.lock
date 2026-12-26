@@ -20,6 +20,7 @@ dependencies = [
  "acloud-extract",
  "acloud-files",
  "acloud-mcp",
+ "acloud-nextcloud",
  "acloud-platform",
  "acloud-plugins",
  "acloud-render",
@@ -249,6 +250,17 @@ dependencies = [
  "sqlx",
  "tempfile",
  "tokio",
+ "tracing",
+]
+
+[[package]]
+name = "acloud-nextcloud"
+version = "0.7.0"
+dependencies = [
+ "acloud-base",
+ "acloud-core",
+ "axum",
+ "laravel-rust",
  "tracing",
 ]
 
