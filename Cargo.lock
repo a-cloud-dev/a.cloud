@@ -231,7 +231,6 @@ version = "0.6.0"
 dependencies = [
  "acloud-base",
  "acloud-core",
- "acloud-files",
  "async-trait",
  "axum",
  "bytes",

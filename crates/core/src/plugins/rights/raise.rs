@@ -1,7 +1,7 @@
 use std::sync::{Arc, Mutex, PoisonError};
 use std::time::Instant;
 
-use sqlx::PgTransaction;
+use sqlx::{PgConnection, PgTransaction};
 
 const RAISED: &str = "SELECT revision FROM plugin_rights_revision
     WHERE current_setting('acloud.rights_raised', true) = pg_current_xact_id()::text";
@@ -26,16 +26,31 @@ pub async fn noting_rights<T>(work: impl Future<Output = T>) -> (T, Option<Raise
 }
 
 pub(crate) async fn commit_rights(mut tx: PgTransaction<'_>) -> sqlx::Result<()> {
-    sqlx::query("SET CONSTRAINTS ALL IMMEDIATE")
-        .execute(&mut *tx)
-        .await?;
-    let raised: Option<i64> = sqlx::query_scalar(RAISED).fetch_optional(&mut *tx).await?;
+    let raised = raised_by(&mut tx).await?;
     tx.commit().await?;
+    note(raised);
+    Ok(())
+}
+
+pub(crate) async fn commit_rights_of(mut tx: acloud_base::Tx) -> crate::Result<()> {
+    let raised = raised_by(tx.conn().await?).await?;
+    tx.commit().await?;
+    note(raised);
+    Ok(())
+}
+
+async fn raised_by(connection: &mut PgConnection) -> sqlx::Result<Option<i64>> {
+    sqlx::query("SET CONSTRAINTS ALL IMMEDIATE")
+        .execute(&mut *connection)
+        .await?;
+    sqlx::query_scalar(RAISED).fetch_optional(connection).await
+}
+
+fn note(raised: Option<i64>) {
     if let Some(revision) = raised {
         let at = Instant::now();
         let _ = NOTED.try_with(|noted| {
             *noted.lock().unwrap_or_else(PoisonError::into_inner) = Some(Raise { revision, at });
         });
     }
-    Ok(())
 }

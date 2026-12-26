@@ -25,8 +25,8 @@ pub(crate) use entries::Entries;
 use lease::{Held, Keeper};
 pub(crate) use proof::Kept;
 pub use proof::{Proof, Standing, WITHDRAWN_WITHIN};
-pub(crate) use raise::commit_rights;
 pub use raise::{Raise, noting_rights};
+pub(crate) use raise::{commit_rights, commit_rights_of};
 pub use settle::Settlement;
 use snapshot::{Accounts, Snapshot};
 

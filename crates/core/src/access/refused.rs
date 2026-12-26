@@ -1,9 +1,10 @@
+use acloud_base::{Db, set_settings};
 use ipnet::IpNet;
 use sqlx::PgConnection;
 
 use super::{Access, parse_cidr};
 use crate::error::{Error, Result};
-use crate::plugins::commit_rights;
+use crate::plugins::commit_rights_of;
 
 const KEY: &str = "network.refused";
 const MOST: usize = 64;
@@ -32,16 +33,10 @@ impl Access {
                 .ok_or_else(|| Error::invalid("refused", "invalid CIDR or IP address"))?;
             parsed.push(found.trunc().to_string());
         }
-        let mut tx = self.db.begin().await?;
-        sqlx::query(
-            "INSERT INTO settings (key, value) VALUES ($1, $2) \
-             ON CONFLICT (key) DO UPDATE SET value = excluded.value",
-        )
-        .bind(KEY)
-        .bind(parsed.join(" "))
-        .execute(&mut *tx)
-        .await?;
-        commit_rights(tx).await?;
+        let value = parsed.join(" ");
+        let mut tx = Db::new(self.db.clone()).begin();
+        set_settings(&mut tx, &[(KEY, Some(&value))]).await?;
+        commit_rights_of(tx).await?;
         self.invalidate();
         Ok(())
     }
