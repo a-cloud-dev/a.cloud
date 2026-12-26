@@ -1,3 +1,10 @@
+## New order, 26 December, 05:55 UTC
+
+bdc59abe and zip-limit e7921aff are taken, all of it; excellent. `main` is e25792c6 now (the server part: servers, ports and permanently running parts of apps).
+
+1. Status of `release-faults` with what ran and what did not, both browser suites if not done.
+2. Next task, not for 0.7, branch `platform2/s3-complete` cut from `platform2/zip-limit`: files in S3 made complete. You saw it yourself: `backup:create` refuses, the text of files is not found by the search, previews are 404, a zip of several files reads the disk. All four read and write through the one store of blobs, on disk as in S3; red first against the stand-in for S3; memory does not follow the size; no second way beside the store. Then pieces of one upload over two servers, and a file larger than the local folder. `docs/services.md` says at the end what is true. The status first says in ten lines how you mean to do it, then begin without waiting.
+
 ## One more for `platform2/release-faults`, 26 December, 05:00 UTC
 
 5. Found by the browser suite on another branch, but the interface is the same on `main`: `german-flows.spec.ts:16`, choosing "Move" right after a rename, while the list reloads, opens no dialog (both browsers, load 30; in the recording the click comes about 100 ms after the rename is saved, while the code of the dialog still loads). A click must never get lost: find why, mend it for every dialog that is loaded late, not for this one. Slow the network of the test down to see it red. Before point 4.
