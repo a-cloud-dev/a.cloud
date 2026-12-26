@@ -181,6 +181,7 @@ async fn only_administrators_read_and_change_the_embedding_settings_and_remote_n
     };
     app.put("/admin/search/settings")
         .with_cookies_from(&admin)
+        .header("accept", "application/json")
         .json(remote(false))
         .await
         .assert_status(422);
@@ -189,15 +190,16 @@ async fn only_administrators_read_and_change_the_embedding_settings_and_remote_n
         .with_cookies_from(&admin)
         .json(remote(true))
         .await;
-    changed.assert_ok();
-    let changed = changed.json();
-    assert_eq!(changed["embeddings"]["remote"], true);
-    assert_eq!(changed["embeddings"]["model"], "text-embedding-3-small");
-    assert!(
-        !changed["embeddings"]["kinds"]
-            .to_string()
-            .contains("plugin")
-    );
+    changed.assert_redirect();
+    let page = app.get("/admin/search").with_cookies_from(&admin).await;
+    page.assert_inertia()
+        .equals("settings.embeddings.remote", true)
+        .equals("settings.embeddings.model", "text-embedding-3-small");
+    let kinds = page
+        .assert_inertia()
+        .prop("settings.embeddings.kinds")
+        .cloned();
+    assert!(!format!("{kinds:?}").contains("plugin"), "{kinds:?}");
 }
 
 #[laravel::test(app = support::app)]
@@ -215,8 +217,12 @@ async fn only_administrators_start_the_backfill_and_it_reports_running(app: Appl
         .post("/admin/search/backfill")
         .with_cookies_from(&admin)
         .await;
-    started.assert_ok();
-    assert_eq!(started.json()["backfill"]["running"], true);
+    started.assert_redirect();
+    app.get("/admin/search")
+        .with_cookies_from(&admin)
+        .await
+        .assert_inertia()
+        .equals("settings.backfill.running", true);
 }
 
 #[laravel::test(app = support::app)]

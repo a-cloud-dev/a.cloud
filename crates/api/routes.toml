@@ -36,8 +36,8 @@
 "GET /store" = { page = "store/Store", props = "view: StorePageView (query section, category, q; stored data only)", access = "admin" }
 "GET /store/apps/{id}" = { page = "store/App", props = "app: StoreAppView (query install adds the offer to confirm)", access = "admin" }
 "GET /admin/apps/{id}" = { page = "admin/App", props = "app: AdminAppView", access = "admin" }
-"POST /admin/store/registries" = { input = "CreateRegistryRequest", returns = "PluginRegistryView (added plugin registry)", access = "admin" }
-"POST /admin/store/registries/{id}/sync" = { returns = "PluginStoreView (synced plugin store snapshot)", access = "admin" }
+"POST /admin/store/registries" = { input = "CreateRegistryRequest", returns = "redirect back after adding a plugin registry; a refused value answers as a field error", access = "admin" }
+"POST /admin/store/registries/{id}/sync" = { returns = "redirect back after reading the registry again; what went wrong answers as a field error", access = "admin" }
 "PUT /admin/store/registries/{id}/component-trust" = { input = "{trusted: boolean}", returns = "redirect back after updating component registry trust", access = "admin" }
 "PUT /admin/plugins/{id}/component-desired" = { input = "{enabled: boolean}", returns = "redirect back after updating desired component state", access = "admin" }
 "PUT /admin/plugins/components/approvals" = { input = "{consumer, consumerDigest, interface, provider, providerDigest, approved: boolean}", returns = "redirect back after approving or revoking one binding", access = "admin" }
@@ -254,8 +254,8 @@ instance = "InstanceInfo"
 
 "POST /auth/sso/{slug}/backchannel-logout" = { input = "form logout_token", output = "{}; 400 {error}", access = "public", caller = "identity provider" }
 
-"PUT /admin/search/settings" = { input = "UpdateSearchEmbeddings", output = "SearchSettings; a remote endpoint is refused with 422 unless confirmRemote is true, the confirmation and its author are recorded and audited, what apps store (kind plugin) stays excluded unless listed in kinds; rerank switches the reranker", access = "admin" }
-"POST /admin/search/backfill" = { output = "SearchSettings; starts the backfill of all existing files unless one is running; the worker queues it in batches of 1,000 and waits while more than 5,000 jobs are pending; settings.backfill shows queued of total and the source in progress", access = "admin", caller = "admin search page, button Index everything" }
+"PUT /admin/search/settings" = { input = "UpdateSearchEmbeddings", returns = "redirect back; a remote endpoint is refused with a field error unless confirmRemote is true, the confirmation and its author are recorded and audited, what apps store (kind plugin) stays excluded unless listed in kinds; rerank switches the reranker", access = "admin" }
+"POST /admin/search/backfill" = { returns = "redirect back; starts the backfill of all existing files unless one is running; the worker queues it in batches of 1,000 and waits while more than 5,000 jobs are pending; settings.backfill shows queued of total and the source in progress", access = "admin", caller = "admin search page, button Index everything" }
 
 [streams]
 "GET /news/stream" = { returns = "server sent events that only say there is news for the signed-in person, so the page reads its notices again; ends with the session", access = "session", caller = "the shell of every page" }
