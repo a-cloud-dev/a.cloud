@@ -1,9 +1,7 @@
 mod activation;
-mod at_rest;
 mod backup;
 mod clock;
 mod concurrency;
-mod connections;
 mod earlier;
 mod grants;
 mod install;
@@ -16,8 +14,8 @@ mod rights;
 mod rights_bench;
 mod rollback;
 mod rooms_load;
-mod statements;
 mod storage;
-mod support;
 mod switched_off;
 mod who_may;
+
+use acloud_core::testing::{counted as statements, releases as support};

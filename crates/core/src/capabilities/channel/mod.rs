@@ -5,7 +5,7 @@ mod plugin;
 use std::sync::Arc;
 
 use serde::{Deserialize, Serialize};
-use sqlx::PgPool;
+use sqlx::{PgConnection, PgPool};
 use tokio::sync::{OnceCell, broadcast};
 
 pub use documents::{Appended, Backlog, LiveDocument, LiveOp};
@@ -166,4 +166,16 @@ impl LiveRooms {
             .map_err(|error| crate::Error::invalid("live", error.to_string()))?;
         self.events.publish(LIVE_ROOMS, &payload).await
     }
+}
+
+pub const FORGET: [&str; 2] = [
+    "DELETE FROM plugin_live_members WHERE plugin_id = $1",
+    "DELETE FROM plugin_live_documents WHERE plugin_id = $1",
+];
+
+pub async fn forget(c: &mut PgConnection, app: &str) -> crate::Result<()> {
+    for statement in FORGET {
+        sqlx::query(statement).bind(app).execute(&mut *c).await?;
+    }
+    Ok(())
 }

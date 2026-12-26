@@ -1,8 +1,8 @@
 use std::time::Duration;
 
 use acloud_core::Cloud;
-use acloud_core::capabilities::SearchIndex;
 use acloud_core::plugins::DEFAULT_COMPONENT_SCOPE;
+use acloud_platform::SearchIndex;
 use acloud_search::{BATCH, Cursor, MAX_PENDING, backlog};
 use laravel::Application;
 use laravel::console::{Console, clap, command};

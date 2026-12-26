@@ -1,6 +1,6 @@
 use acloud_core::Cloud;
-use acloud_core::capabilities::secrets;
 use acloud_core::plugins::DEFAULT_COMPONENT_SCOPE;
+use acloud_platform::secrets;
 use app::support::Account;
 use laravel::testing::prelude::*;
 use serde_json::{Value, json};

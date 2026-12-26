@@ -2,11 +2,12 @@ mod wire;
 
 use std::sync::Arc;
 
-use acloud_core::capabilities::{CapabilityResult, Invocation, PlatformTransaction};
+use crate::PlatformTransaction;
+use acloud_core::capabilities::{CapabilityResult, Invocation};
 use acloud_runtime::{Fault, FaultKind, Val};
 use async_trait::async_trait;
 
-use crate::blobs::OpenBlobs;
+use crate::blobs::wire::OpenBlobs;
 use crate::fault;
 
 pub(crate) use wire::{Shown, Wire, calls, is_reading_word};

@@ -1,8 +1,8 @@
 use std::collections::BTreeMap;
 use std::time::{SystemTime, UNIX_EPOCH};
 
-use acloud_core::capabilities::{Claim, Work};
 use acloud_core::testing::plugin_sql as stmt;
+use acloud_platform::{Claim, Work};
 
 use crate::harness::{Env, OTHER, SCOPE};
 

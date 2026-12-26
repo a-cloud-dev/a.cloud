@@ -29,7 +29,7 @@ pub use listing::{Accessible, AccessiblePage, MAX_PAGE};
 pub use others::Watcher;
 pub use people::{MAX_PEOPLE, PeopleAsked, PeoplePage, PersonActions};
 pub use rooms::RoomRights;
-pub(super) use visible::{Audience, Declarations, Entry, entries_seen};
+pub use visible::{Audience, Declarations, Entry, entries_seen};
 
 pub const SHARE_ACTION: &str = "share";
 
@@ -320,4 +320,11 @@ async fn lock_resource(
 fn unavailable(error: crate::Error) -> CapabilityError {
     tracing::error!(%error, "the access rules could not be read");
     CapabilityError::Unavailable
+}
+
+pub const FORGET: &str = "DELETE FROM plugin_resources WHERE plugin_id = $1";
+
+pub async fn forget(c: &mut PgConnection, app: &str) -> crate::Result<()> {
+    sqlx::query(FORGET).bind(app).execute(c).await?;
+    Ok(())
 }

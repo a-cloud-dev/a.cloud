@@ -1812,9 +1812,9 @@ tests = [
   "server/tests/component_http/store_fields.rs::a_provider_that_starts_to_change_things_is_asked_about_again",
   "server/tests/component_http/store_fields.rs::an_app_that_sees_personal_data_and_reaches_out_is_warned_about",
   "server/tests/component_http/store_fields.rs::an_event_of_a_field_is_offered_from_the_connected_app",
-  "crates/core/tests/component_activation/connections.rs::choosing_another_provider_replaces_the_earlier_one",
-  "crates/core/tests/component_activation/connections.rs::an_event_of_a_field_comes_only_from_the_connected_provider",
-  "crates/core/tests/component_activation/connections.rs::a_missing_provider_is_unavailable_and_a_revoked_one_refused",
+  "crates/platform/tests/waiting/connections.rs::choosing_another_provider_replaces_the_earlier_one",
+  "crates/platform/tests/waiting/connections.rs::an_event_of_a_field_comes_only_from_the_connected_provider",
+  "crates/platform/tests/waiting/connections.rs::a_missing_provider_is_unavailable_and_a_revoked_one_refused",
 ]
 [feature.ui]
 route = "/store"

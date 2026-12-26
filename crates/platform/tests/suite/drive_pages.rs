@@ -4,8 +4,8 @@ use acloud_core::Cloud;
 use acloud_core::capabilities::{Invocation, Principal};
 use acloud_core::iam::{Condition, Effect, Principal as Whom, RuleFields};
 use acloud_core::testing::filing::Target;
-use acloud_core::testing::outside::host;
 use acloud_files::Permissions;
+use acloud_platform::testing::outside::host;
 use sqlx::postgres::PgPoolOptions;
 
 use crate::drive::{background, file, folder, give, root, share};

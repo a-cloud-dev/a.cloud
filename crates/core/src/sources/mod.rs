@@ -1,4 +1,4 @@
-mod apps;
+pub mod apps;
 mod files;
 mod people;
 mod words;

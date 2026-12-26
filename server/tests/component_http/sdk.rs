@@ -1,7 +1,8 @@
 use acloud_core::Cloud;
-use acloud_core::capabilities::{SearchIndex, now_millis};
+use acloud_core::capabilities::now_millis;
 use acloud_core::plugins::DEFAULT_COMPONENT_SCOPE;
 use acloud_core::testing::notices::listed;
+use acloud_platform::SearchIndex;
 use app::support::Account;
 use laravel::testing::prelude::*;
 use serde_json::json;

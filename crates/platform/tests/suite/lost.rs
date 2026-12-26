@@ -1,9 +1,10 @@
 use std::time::Duration;
 
+use acloud_core::capabilities::CapabilityError;
 use acloud_core::capabilities::now_millis;
-use acloud_core::capabilities::{CapabilityError, PlatformTransaction};
 use acloud_core::testing::plugin_sql as stmt;
 use acloud_core::testing::plugin_store as store;
+use acloud_platform::PlatformTransaction;
 use acloud_runtime::Limits;
 use acloud_store::{Error, Limits as StoreLimits, Mode, Session, Value};
 

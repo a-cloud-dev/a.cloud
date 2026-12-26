@@ -1,4 +1,4 @@
-use acloud_core::capabilities::ApprovedServer;
+use acloud_platform::ApprovedServer;
 use laravel::prelude::*;
 use laravel::validation::Valid;
 

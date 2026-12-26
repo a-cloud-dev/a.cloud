@@ -1,8 +1,8 @@
 use acloud_api::{SearchBackfill, SearchBacklog, SearchEmbeddingSettings, SearchSettings};
 use acloud_base::Ctx;
 use acloud_core::Cloud;
-use acloud_core::capabilities::SearchIndex;
 use acloud_core::plugins::DEFAULT_COMPONENT_SCOPE;
+use acloud_platform::SearchIndex;
 use acloud_search::{
     EmbeddingChange, EmbeddingSettings, Kind, Progress, backlog, configure, embeddings, progress,
     start_backfill,

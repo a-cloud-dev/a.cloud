@@ -2,13 +2,9 @@ use std::sync::{Arc, Mutex, PoisonError};
 use std::time::{SystemTime, UNIX_EPOCH};
 
 use serde::{Deserialize, Serialize};
-use serde_json::json;
 use tokio::sync::{OnceCell, broadcast};
 
-use super::CapabilityResult;
-use super::notices::{check_subjects, subjects};
 use super::recent::Recent;
-use super::work::Effect;
 use crate::events::{EventBus, EventEnvelope};
 
 const CHANNEL: &str = "acloud_plugin_live";
@@ -115,11 +111,4 @@ fn pass_on(
     let mut recent = recent();
     recent.keep(now_millis(), Arc::clone(&change));
     let _ = changes.send(Some(change));
-}
-
-pub(super) fn changed_effect(kind: &str, id: &str) -> CapabilityResult<Effect> {
-    let about = [(kind.to_owned(), id.to_owned())];
-    check_subjects(&about)?;
-    let payload = json!({ "subject": subjects(&about)[0] });
-    Ok(Effect::new("live", "live", None, payload))
 }

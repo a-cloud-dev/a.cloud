@@ -30,7 +30,7 @@ pub struct LiveDocuments {
 }
 
 impl LiveDocuments {
-    pub(in crate::capabilities) fn new(db: PgPool) -> Self {
+    pub fn new(db: PgPool) -> Self {
         Self {
             resources: Resources::new(db.clone()),
             db,

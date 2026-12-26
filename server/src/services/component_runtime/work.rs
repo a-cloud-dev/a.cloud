@@ -2,8 +2,8 @@ use std::panic::AssertUnwindSafe;
 use std::sync::Arc;
 use std::time::{SystemTime, UNIX_EPOCH};
 
-use acloud_core::capabilities::{Claim, Delivery, Work};
 use acloud_core::plugins::DEFAULT_COMPONENT_SCOPE;
+use acloud_platform::{Claim, Delivery, Work};
 use acloud_runtime::{Budget, Call, Caller, Identity, PluginId, Scope, TenantId, Val, Zone};
 use futures_util::FutureExt;
 use tokio_util::sync::CancellationToken;

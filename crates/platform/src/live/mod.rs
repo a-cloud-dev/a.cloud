@@ -1,11 +1,14 @@
+pub(crate) mod changed;
+
+use crate::{AppBlobs, CallBlobs};
 use acloud_core::capabilities::{
-    AppBlobs, CallBlobs, CapabilityError, CapabilityResult, Invocation, LiveDocument,
-    MAX_SNAPSHOT_BYTES, RoomGuard, RoomRight,
+    CapabilityError, CapabilityResult, Invocation, LiveDocument, MAX_SNAPSHOT_BYTES, RoomGuard,
+    RoomRight,
 };
 use acloud_runtime::{Fault, Val};
 use async_trait::async_trait;
 
-use crate::blobs::shown;
+use crate::blobs::wire::shown;
 use crate::capability::{About, Answer, Capability, Turn, Wire, calls};
 use crate::convert::{field, list, subject, subjects, text};
 

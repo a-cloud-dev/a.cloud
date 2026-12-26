@@ -1,8 +1,9 @@
 use std::time::Duration;
 
 use acloud_core::Cloud;
-use acloud_core::capabilities::{Invocation, NewJob, Principal, Resources, WorkQueue};
+use acloud_core::capabilities::{Invocation, Principal, Resources};
 use acloud_core::testing::plugin_work::{waiting_work, work_errors};
+use acloud_platform::{NewJob, WorkQueue};
 use serde_json::{Value, json};
 
 use super::fixtures::Fixture;

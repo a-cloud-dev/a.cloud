@@ -1,7 +1,8 @@
 use acloud_core::capabilities::{
-    CapabilityError, Grantee, Host, Invocation, MAX_PEOPLE, PeopleAsked, PeoplePage, PersonActions,
+    CapabilityError, Grantee, Invocation, MAX_PEOPLE, PeopleAsked, PeoplePage, PersonActions,
     Principal,
 };
+use acloud_platform::Host;
 
 use crate::everyone::set_disabled;
 use crate::harness::{Env, NOTES};

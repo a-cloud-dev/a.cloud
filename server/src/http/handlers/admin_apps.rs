@@ -247,7 +247,7 @@ pub(crate) async fn remove(
         })?;
     tx.commit().await?;
     if query.data.as_deref() == Some("delete") {
-        app_data::delete(&runtime, &id, operator.id()).await?;
+        app_data::delete(&runtime, &id, &operator).await?;
     }
     Ok(Redirect::to("/store?section=installed"))
 }

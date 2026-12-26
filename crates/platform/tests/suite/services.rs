@@ -1,11 +1,11 @@
 use acloud_base::Ask;
 use acloud_base::audit::Filter;
 use acloud_base::audit::search;
-use acloud_core::capabilities::SettingValue;
 use acloud_core::iam::By;
 use acloud_core::plugins::{self, ComponentGrant};
 use acloud_core::testing::committed;
 use acloud_core::testing::plugin_store::redeclare_default;
+use acloud_platform::SettingValue;
 use acloud_runtime::{Error, FaultKind};
 
 use crate::harness::{Env, NOTES, OTHER, SCOPE};

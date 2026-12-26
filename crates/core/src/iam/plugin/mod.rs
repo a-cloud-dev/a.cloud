@@ -16,7 +16,8 @@ pub(crate) use declared::{
     KindsOf, LiveRights, Shown, active_kinds, declared_kinds, kind_of, kinds_of,
 };
 pub use explain::Targets;
-pub(crate) use reach::{PluginRules, Reach};
+pub use reach::PluginRules;
+pub(crate) use reach::Reach;
 pub use rights::AppRights;
 
 #[derive(Debug, Clone, Copy)]

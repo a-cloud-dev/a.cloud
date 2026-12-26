@@ -18,10 +18,8 @@ blake3.workspace = true
 bytes.workspace = true
 futures-util.workspace = true
 hex = "0.4"
-hmac = "0.12"
 sha2 = "0.10"
-tempfile.workspace = true
-mime_guess.workspace = true
+tempfile = { workspace = true, optional = true }
 rand.workspace = true
 rustix = { version = "1.1", features = ["fs"] }
 sqlx.workspace = true
@@ -32,15 +30,12 @@ tokio.workspace = true
 tracing.workspace = true
 jiff = { version = "1.1", default-features = false, features = ["std", "tzdb-bundle-always"] }
 base64.workspace = true
-mail-builder = "2.0"
-mailcraft-html = { git = "https://github.com/UCSLabs/mailcraft", rev = "b0ad4dc3dfa6f39e36bd27585b1b5822d6c6f761" }
 csv = "1.4.0"
 semver = "1.0"
 ipnet = "2"
-aws-lc-rs = "1.20"
 
 [features]
-testing = ["acloud-people/testing", "acloud-files/testing", "acloud-search/testing"]
+testing = ["dep:tempfile", "acloud-people/testing", "acloud-files/testing", "acloud-search/testing"]
 
 [dev-dependencies]
 acloud-core = { path = ".", features = ["testing"] }

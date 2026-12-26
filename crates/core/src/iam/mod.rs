@@ -8,4 +8,4 @@ pub use acloud_people::rules::{
     catalogue,
 };
 pub use acloud_people::{By, Client};
-pub use plugin::{AppRights, PluginKind, Targets};
+pub use plugin::{AppRights, PluginKind, PluginRules, Targets};

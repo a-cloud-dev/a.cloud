@@ -10,10 +10,10 @@ use acloud_people::rules::{
 
 const NO_RESOURCE: i64 = 0;
 
-pub(crate) struct PluginRules(Vec<Rule>);
+pub struct PluginRules(Vec<Rule>);
 
 impl PluginRules {
-    pub(crate) async fn load(db: impl PgExecutor<'_>) -> Result<Self> {
+    pub async fn load(db: impl PgExecutor<'_>) -> Result<Self> {
         let (_, mut rules) = read_rules(db).await?;
         rules.retain(|rule| rule.enabled && names_plugins(&rule.actions));
         Ok(Self(rules))

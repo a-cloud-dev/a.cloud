@@ -1,3 +1,6 @@
+use acloud_base::Tx;
+use acloud_people::By;
+
 use crate::Result;
 use sqlx::PgConnection;
 
@@ -23,4 +26,13 @@ pub struct LeftData {
 
 pub async fn left_behind(c: &mut PgConnection) -> Result<Vec<LeftData>> {
     Ok(sqlx::query_as(LEFT).fetch_all(c).await?)
+}
+
+pub const FORGET: &str = "DELETE FROM plugin_data_owners WHERE plugin_id = $1";
+
+pub async fn forget(tx: &mut Tx, app: &str, by: &By<'_>) -> Result<()> {
+    let c = tx.conn().await?;
+    by.administering(c).await?;
+    sqlx::query(FORGET).bind(app).execute(c).await?;
+    Ok(())
 }

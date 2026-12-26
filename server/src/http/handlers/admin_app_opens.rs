@@ -2,8 +2,8 @@ use std::collections::BTreeSet;
 
 use acloud_api::AdminOpenerView;
 use acloud_core::Cloud;
-use acloud_core::capabilities::{DefaultFor, FileOpeners};
 use acloud_core::plugins::{self, DEFAULT_COMPONENT_SCOPE, InstalledPlugin};
+use acloud_platform::{DefaultFor, FileOpeners};
 use laravel::prelude::*;
 
 use crate::http::handlers::plugin_choices::refused;

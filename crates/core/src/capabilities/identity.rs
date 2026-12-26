@@ -26,7 +26,7 @@ pub struct Person {
     pub display_name: String,
 }
 
-pub(super) async fn require_user(c: &mut PgConnection, by: &Invocation) -> CapabilityResult<i64> {
+pub async fn require_user(c: &mut PgConnection, by: &Invocation) -> CapabilityResult<i64> {
     let Principal::User(user) = by.principal else {
         return Err(CapabilityError::Denied);
     };
@@ -42,7 +42,7 @@ pub(super) async fn require_user(c: &mut PgConnection, by: &Invocation) -> Capab
     }
 }
 
-pub(super) async fn asking(c: &mut PgConnection, by: &Invocation) -> CapabilityResult<Option<i64>> {
+pub async fn asking(c: &mut PgConnection, by: &Invocation) -> CapabilityResult<Option<i64>> {
     match &by.principal {
         Principal::Service(plugin) if *plugin == by.plugin => Ok(None),
         _ => require_user(c, by).await.map(Some),

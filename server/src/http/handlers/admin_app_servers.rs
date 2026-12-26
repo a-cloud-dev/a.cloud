@@ -3,9 +3,9 @@ use std::time::Duration;
 
 use acloud_api::{AdminServerNeedView, AdminServerReach, AdminServerView};
 use acloud_core::Cloud;
-use acloud_core::capabilities::{ApprovedServer, servers};
 use acloud_core::net::{Reach, reach_of};
 use acloud_core::plugins::{DEFAULT_COMPONENT_SCOPE, InstalledPlugin};
+use acloud_platform::{ApprovedServer, servers};
 use futures_util::future::join_all;
 
 use crate::http::Result;

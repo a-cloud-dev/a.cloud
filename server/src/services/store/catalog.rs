@@ -1,11 +1,11 @@
 use std::collections::BTreeMap;
 
 use acloud_core::Cloud;
-use acloud_core::capabilities::settings;
 use acloud_core::plugins::{
     self, DEFAULT_COMPONENT_SCOPE, INSTALLED_ARTWORK, InstalledPlugin, PluginArtwork,
     PluginRegistry, artwork, is_known_capability, pages,
 };
+use acloud_platform::config as settings;
 use acloud_plugins::listing::Listing;
 use acloud_plugins::manifest::require_component_runtime;
 use acloud_plugins::{PluginManifest, RegistryIndex, RegistryPackageEntry};

@@ -9,7 +9,7 @@ use crate::iam::plugin::{Granted, Key, PluginKind, PluginRules, Shown, declared_
 
 const SEEN_BY: &str = include_str!("../../../sql/plugins/seen_by.sql");
 
-pub(crate) type Subject = (String, String);
+pub type Subject = (String, String);
 
 #[derive(Clone, PartialEq, Eq, Hash, sqlx::FromRow)]
 struct About {
@@ -29,7 +29,7 @@ struct Seen {
     granted: Granted,
 }
 
-pub(crate) struct Entry {
+pub struct Entry {
     pub id: i64,
     pub tenant: String,
     pub plugin: String,
@@ -63,7 +63,7 @@ async fn seen_by(
         .await
 }
 
-pub(crate) async fn entries_seen(
+pub async fn entries_seen(
     db: &mut PgConnection,
     rules: &PluginRules,
     entries: &[Entry],
@@ -98,7 +98,7 @@ pub(crate) async fn entries_seen(
     Ok(visible)
 }
 
-pub(crate) struct Audience<'a> {
+pub struct Audience<'a> {
     pub tenant: &'a str,
     pub plugin: &'a str,
     pub digest: Option<&'a str>,
@@ -107,7 +107,7 @@ pub(crate) struct Audience<'a> {
 type Question = (String, String, Option<String>, String);
 
 #[derive(Default)]
-pub(crate) struct Declarations(HashMap<Question, Option<PluginKind>>);
+pub struct Declarations(HashMap<Question, Option<PluginKind>>);
 
 impl Declarations {
     async fn of(
@@ -139,7 +139,7 @@ impl Declarations {
 }
 
 impl Resources {
-    pub(in crate::capabilities) async fn require_seen(
+    pub async fn require_seen(
         &self,
         invocation: &Invocation,
         about: &[Subject],
@@ -159,7 +159,7 @@ impl Resources {
 }
 
 impl Audience<'_> {
-    pub(crate) async fn who_sees(
+    pub async fn who_sees(
         &self,
         db: &mut PgConnection,
         rules: &PluginRules,

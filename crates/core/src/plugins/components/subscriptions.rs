@@ -66,9 +66,7 @@ const APPROVE: &str = "INSERT INTO plugin_component_subscriptions
 const REVOKE: &str = "DELETE FROM plugin_component_subscriptions
     WHERE (scope, consumer, consumer_digest, source, name) = ($1, $2, $3, $4, $5)";
 
-const DROP_WAITING: &str = "DELETE FROM plugin_work
-    WHERE scope = $1 AND plugin_id = $2 AND kind = 'event' AND payload ->> 'source' = $3
-      AND name = $4";
+const FORGET_WAITING: &str = "SELECT plugin_work_forget_event($1, $2, $3, $4)";
 
 const IS_APPROVED: &str = "SELECT EXISTS (SELECT 1 FROM plugin_component_subscriptions
     WHERE (scope, consumer, consumer_digest, source, name) = ($1, $2, $3, $4, $5))";
@@ -211,7 +209,7 @@ async fn write(
 ) -> Result<bool, ComponentError> {
     if !one.approved {
         let removed = run(tx, REVOKE, scope, one).await? != 0;
-        sqlx::query(DROP_WAITING)
+        sqlx::query(FORGET_WAITING)
             .bind(scope)
             .bind(&one.consumer)
             .bind(&one.source)

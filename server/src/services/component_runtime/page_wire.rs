@@ -1,6 +1,7 @@
 use std::collections::HashMap;
 
-use acloud_core::capabilities::{LiveSubject, PluginBlob};
+use acloud_core::capabilities::LiveSubject;
+use acloud_platform::PluginBlob;
 use acloud_runtime::Val;
 
 use crate::support::plugin_page::{

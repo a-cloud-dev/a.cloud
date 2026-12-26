@@ -1,11 +1,11 @@
 use acloud_core::Cloud;
-use acloud_core::capabilities::{DefaultFor, FileGrant, FileOpeners, Giving};
 use acloud_core::plugins::{
     AssetVariant,
     pages::{self, Edition},
 };
 use acloud_files::blobs::BlobStream;
 use acloud_files::{Clash, Entry, To};
+use acloud_platform::{DefaultFor, FileGrant, FileOpeners, Giving};
 use acloud_plugins::OpensSection;
 use acloud_runtime::Caller;
 use axum::Extension;

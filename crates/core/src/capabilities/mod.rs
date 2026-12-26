@@ -1,71 +1,27 @@
-mod allowance;
-mod audit;
-mod authorization;
-mod blobs;
-mod channel;
-mod directory;
-mod drive;
-mod finding;
+pub mod audit;
+pub mod authorization;
+pub mod channel;
+pub mod covering;
 pub mod grant;
-mod host;
 pub mod identity;
-mod indexing;
 mod live;
-mod log;
 mod news;
-mod notices;
-mod outgoing;
-pub mod peers;
-mod pending;
-mod purge;
 mod recent;
-pub mod secrets;
-pub mod servers;
-pub mod settings;
-#[cfg(feature = "testing")]
-pub(crate) use purge::APP_DATA;
-pub use purge::purge_app;
-mod transaction;
-mod webhooks;
-mod work;
 
 pub use authorization::{
     Accessible, AccessiblePage, Grantee, HeldRoom, HeldStream, MAX_PAGE, MAX_PEOPLE, Member,
     PeopleAsked, PeoplePage, PersonActions, Resource, ResourceShare, Resources, RoomGuard,
     RoomRight, RoomRights, RoomStanding, StreamStanding, Watcher,
 };
-pub use blobs::{
-    AppBlobs, BlobUpload, CallBlobs, MAX_UPLOAD_BYTES, PluginBlob, PluginFile, Uploader, Uploads,
-};
 pub use channel::{
     Appended, Backlog, LIVE_ROOMS, LiveDocument, LiveDocuments, LiveMember, LiveOp, LiveRooms,
     MAX_BATCH_BYTES, MAX_BATCH_OPS, MAX_PRESENCE_BYTES, MAX_SIGNAL_BYTES, MAX_SNAPSHOT_BYTES,
     Membership, Room, RoomEvent, RoomNotice,
 };
-pub use directory::{Directory, Party, PartyRef};
-pub use drive::{
-    DefaultFor, Drive, FileAccess, FileGifts, FileGrant, FileOpeners, FilePage, FolderGrant,
-    GivenFile, Giving, Keep, LiveOpener, OpenDefault, PluginEntry, PreviewPainter,
-};
-pub use finding::FoundEntry;
 pub use grant::FREE_INTERFACES;
-pub use host::{Host, Outside};
 pub use identity::{Actor, ActorKind, Person};
-pub use indexing::{SearchEntry, SearchIndex};
-pub(crate) use indexing::{readable_entries, visible_entries};
 pub use live::{Following, LiveChange, LiveSubject, PluginChanges, now_millis};
-pub use log::{Level, LogLine};
 pub use news::{HeardNews, NewsFeed, PluginNews};
-pub use notices::{Notice, Notices};
-pub use outgoing::{
-    MailAddressee, MailAttachment, MailDraft, MailIdentity, OutgoingMail, SendRequest, Submitted,
-};
-pub use secrets::{MadeKey, NewSecret, OwnKeys, Secret, Secrets};
-pub use servers::{ApprovedServer, Servers};
-pub use settings::{MAX_SETTING_TEXT, SettingChange, SettingValue, Settings, declared_settings};
-pub use transaction::PlatformTransaction;
-pub use webhooks::{Hook, HookRefusal, OpenedHook, Report, Webhooks};
-pub use work::{Claim, Delivery, NewJob, Work, WorkQueue, WorkRest};
 
 #[derive(Debug, Clone, PartialEq, Eq, thiserror::Error)]
 pub enum CapabilityError {

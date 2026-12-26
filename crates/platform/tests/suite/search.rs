@@ -5,7 +5,7 @@ use acloud_base::Ctx;
 use acloud_core::access::{
     ExposurePolicy, NetworkZone, OutsideUi, TargetKind, TrustContext, ZoneSnapshot,
 };
-use acloud_core::capabilities::{Claim, Delivery, Work};
+use acloud_platform::{Claim, Delivery, Work};
 use acloud_runtime::{Budget, Identity, Val};
 use acloud_search::{Among, Kind, Mode, Patience, Query};
 use tokio_util::sync::CancellationToken;

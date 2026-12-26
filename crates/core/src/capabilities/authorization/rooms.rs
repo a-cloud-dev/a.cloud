@@ -1,5 +1,4 @@
 use super::Resources;
-use crate::capabilities::drive::files_open_from;
 use std::collections::{BTreeSet, HashMap};
 
 use sqlx::PgConnection;
@@ -8,7 +7,7 @@ use super::guards::{RoomGuard, RoomKey, RoomRight, guards_of};
 use super::others::{Claim, Person, Watcher, people_claiming};
 use super::{Resource, unavailable};
 use crate::capabilities::CapabilityResult;
-use crate::capabilities::drive::{Asked, Cover, covers};
+use crate::capabilities::covering::{Asked, Cover, covers, files_open_from};
 use crate::iam::plugin::{KindsOf, LiveRights, PluginKind, PluginRules, kinds_of};
 
 pub(super) const FILE: &str = "file";

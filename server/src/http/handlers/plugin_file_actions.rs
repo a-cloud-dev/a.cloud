@@ -1,8 +1,8 @@
 use acloud_base::{Ctx, only};
 use acloud_core::Cloud;
-use acloud_core::capabilities::Giving;
 use acloud_files::Entry;
 use acloud_files::versions::{self, Of};
+use acloud_platform::Giving;
 use axum::Extension;
 use axum::http::HeaderMap;
 use laravel::prelude::*;

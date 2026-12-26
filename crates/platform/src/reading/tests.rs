@@ -4,23 +4,23 @@ use std::fs;
 use acloud_runtime::PlatformInterface;
 
 use super::READING;
-use crate::blobs::BlobCall;
-use crate::config::ConfigCall;
-use crate::directory::DirectoryCall;
+use crate::blobs::wire::BlobCall;
+use crate::config::wire::ConfigCall;
+use crate::directory::wire::DirectoryCall;
 use crate::events::EventCall;
 use crate::identity::IdentityCall;
 use crate::jobs::JobCall;
 use crate::live::LiveCall;
-use crate::log::LogCall;
-use crate::mail_submission::MailCall;
-use crate::notifications::NotificationCall;
-use crate::peers::PeerCall;
-use crate::search::SearchCall;
-use crate::secrets::SecretCall;
-use crate::servers::ServerCall;
+use crate::log::wire::LogCall;
+use crate::mail_submission::wire::MailCall;
+use crate::notifications::wire::NotificationCall;
+use crate::peers::wire::PeerCall;
+use crate::search::wire::SearchCall;
+use crate::secrets::wire::SecretCall;
+use crate::servers::wire::ServerCall;
 use crate::sql::SqlCall;
-use crate::transactions::TransactionCall;
-use crate::webhooks::WebhookCall;
+use crate::transactions::wire::TransactionCall;
+use crate::webhooks::wire::WebhookCall;
 
 const ROUTED: &[(&str, &[(&str, bool)])] = &[
     ("secrets", SecretCall::FUNCTIONS),

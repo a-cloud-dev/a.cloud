@@ -47,7 +47,7 @@ pub use inventory::{
     ComponentGrantRecord, InstalledComponent, approved, component_interface_offers, granted,
     releases, trusted,
 };
-pub use left::{LeftData, left_behind};
+pub use left::{FORGET, LeftData, forget, left_behind};
 pub use live::{ComponentHop, digest_of};
 pub(crate) use live::{Unbound, note_denial, why_unbound};
 pub use outgoing::{AllowedOutgoing, OutgoingRight, outgoing};
