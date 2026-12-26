@@ -1,0 +1,46 @@
+use async_trait::async_trait;
+
+use crate::capability::{About, Answer, Capability, Turn, Wire, calls};
+
+calls! { pub(crate) enum SecretCall {
+    "set" => Set { name: String, value: String, host: String },
+    reading "is-set" => IsSet { name: String },
+    "remove" => Remove { name: String },
+    reading "sign-jwt" => SignJwt { name: String, claims: String },
+    reading "sign" => Sign { name: String, content: Vec<u8> },
+    "public-key" => PublicKey { name: String },
+} }
+
+pub(crate) struct Secrets;
+
+#[async_trait]
+impl Capability for Secrets {
+    const ABOUT: About = About {
+        name: "secrets",
+        wit: include_str!("../../wit/secrets.wit"),
+    };
+    type Call = SecretCall;
+
+    async fn call(&self, turn: &mut Turn<'_>, call: SecretCall) -> Answer {
+        let (host, asking) = (turn.host, turn.call);
+        let said = match call {
+            SecretCall::Set { name, value, host } => {
+                turn.transaction.set_secret(&name, &value, &host).await?;
+                None
+            }
+            SecretCall::IsSet { name } => Some(turn.transaction.has_secret(&name).await?.show()),
+            SecretCall::Remove { name } => {
+                turn.transaction.remove_secret(&name).await?;
+                None
+            }
+            SecretCall::SignJwt { name, claims } => {
+                Some(host.sign_jwt(asking, &name, &claims).await?.show())
+            }
+            SecretCall::Sign { name, content } => {
+                Some(host.sign(asking, &name, content).await?.show())
+            }
+            SecretCall::PublicKey { name } => Some(host.public_key(asking, &name).await?.show()),
+        };
+        Ok(said)
+    }
+}

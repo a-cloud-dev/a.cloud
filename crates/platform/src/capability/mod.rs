@@ -1,0 +1,81 @@
+mod wire;
+
+use std::sync::Arc;
+
+use acloud_core::capabilities::{Capabilities, CapabilityResult, Invocation, PlatformTransaction};
+use acloud_runtime::{Fault, FaultKind, Val};
+use async_trait::async_trait;
+
+use crate::fault;
+
+pub(crate) use wire::{Wire, calls, is_reading_word};
+
+pub(crate) struct About {
+    pub(crate) name: &'static str,
+    pub(crate) wit: &'static str,
+}
+
+pub(crate) trait Call: Sized + Send {
+    fn read(function: &str, args: &[Val]) -> Result<Self, Fault>;
+
+    fn is_reading(&self) -> bool;
+
+    fn fits_a_transaction(&self) -> bool {
+        true
+    }
+}
+
+pub(crate) type Answer = CapabilityResult<Option<Val>>;
+
+pub(crate) struct Turn<'a> {
+    pub(crate) host: &'a Capabilities,
+    pub(crate) call: &'a Invocation,
+    pub(crate) transaction: &'a mut PlatformTransaction,
+}
+
+#[async_trait]
+pub(crate) trait Capability: Send + Sync {
+    const ABOUT: About;
+    type Call: Call;
+
+    async fn call(&self, turn: &mut Turn<'_>, call: Self::Call) -> Answer;
+}
+
+#[async_trait]
+pub(crate) trait Routed: Send + Sync {
+    fn about(&self) -> &'static About;
+
+    async fn run(
+        &self,
+        turn: &mut Turn<'_>,
+        is_read_only: bool,
+        function: &str,
+        args: &[Val],
+    ) -> Result<Option<Val>, Fault>;
+}
+
+#[async_trait]
+impl<C: Capability> Routed for C {
+    fn about(&self) -> &'static About {
+        &C::ABOUT
+    }
+
+    async fn run(
+        &self,
+        turn: &mut Turn<'_>,
+        is_read_only: bool,
+        function: &str,
+        args: &[Val],
+    ) -> Result<Option<Val>, Fault> {
+        let call = <C::Call as Call>::read(function, args)?;
+        if is_read_only && !call.is_reading() {
+            return Err(Fault::new(FaultKind::Denied, ""));
+        }
+        if turn.transaction.is_open() && !call.fits_a_transaction() {
+            return Err(Fault::new(FaultKind::Invalid, "not inside a transaction"));
+        }
+        self.call(turn, call).await.map_err(fault)
+    }
+}
+
+pub(crate) type Routes = Arc<[Box<dyn Routed>]>;
