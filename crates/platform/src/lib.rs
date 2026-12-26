@@ -79,7 +79,7 @@ pub const WIT: [(&str, &str); 21] = [
         <search::Search as capability::Capability>::ABOUT.wit,
     ),
     ("live", include_str!("../wit/live.wit")),
-    ("blobs", include_str!("../wit/blobs.wit")),
+    ("blobs", <blobs::Blobs as capability::Capability>::ABOUT.wit),
     (
         "mail-submission",
         <mail_submission::Mail as capability::Capability>::ABOUT.wit,
@@ -144,6 +144,9 @@ impl Platform {
             Box::new(sql::Sql),
             Box::new(transactions::Transactions),
             Box::new(log::Log),
+            Box::new(blobs::Blobs {
+                blobs: capabilities.blobs.clone(),
+            }),
             Box::new(mail_submission::Mail {
                 outgoing: capabilities.outgoing.clone(),
             }),

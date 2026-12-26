@@ -171,12 +171,6 @@ impl PlatformSession for Session {
             name @ ("identity" | "peers") => {
                 shared(name, capabilities, invocation, (function, args)).await
             }
-            "blobs" => {
-                let transaction = &mut ready.transaction;
-                self.blobs
-                    .call(capabilities, invocation, transaction, function, args)
-                    .await
-            }
             _ => Err(malformed()),
         }
     }
@@ -191,7 +185,7 @@ impl PlatformSession for Session {
         if let Ok(ready) = self.ready.as_mut() {
             ready.transaction.close().await;
         }
-        self.blobs.close(&self.capabilities).await;
+        self.blobs.close(&self.capabilities.blobs).await;
     }
 }
 

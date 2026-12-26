@@ -4,6 +4,7 @@ use std::fs;
 use acloud_runtime::PlatformInterface;
 
 use super::READING;
+use crate::blobs::BlobCall;
 use crate::config::ConfigCall;
 use crate::directory::DirectoryCall;
 use crate::events::EventCall;
@@ -20,6 +21,7 @@ use crate::webhooks::WebhookCall;
 
 const ROUTED: &[(&str, &[(&str, bool)])] = &[
     ("secrets", SecretCall::FUNCTIONS),
+    ("blobs", BlobCall::FUNCTIONS),
     ("mail-submission", MailCall::FUNCTIONS),
     ("directory", DirectoryCall::FUNCTIONS),
     ("config", ConfigCall::FUNCTIONS),
@@ -48,16 +50,6 @@ const CHANGING: &[(&str, &[&str])] = &[
             "revoke",
             "transfer",
             "unregister",
-        ],
-    ),
-    (
-        "blobs",
-        &[
-            "[method]upload.write",
-            "[static]upload.create",
-            "[static]upload.finish",
-            "keep",
-            "release",
         ],
     ),
     ("files", &["create", "replace", "set-preview"]),
