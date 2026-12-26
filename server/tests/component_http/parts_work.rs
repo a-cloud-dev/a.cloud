@@ -2,6 +2,7 @@ use std::time::Duration;
 
 use acloud_core::Cloud;
 use acloud_core::iam::By;
+use acloud_core::plugins::turn;
 use serde_json::json;
 
 use crate::component_http::clock::mute;
@@ -54,12 +55,11 @@ async fn a_node_that_hears_nothing_ends_the_work_of_a_switched_off_app_in_time()
     let mut client = site.connect(FIRST).await;
 
     let elsewhere = second.resolve::<Cloud>().await;
-    elsewhere
-        .plugins
-        .installer
-        .want(SCANNER, false, &By::System("test"))
+    let mut tx = elsewhere.base.begin();
+    turn(&mut tx, SCANNER, false, &By::System("test"))
         .await
         .expect("switched off");
+    tx.commit().await.expect("switched off");
 
     assert!(client.is_closed_within(WITHDRAWN).await);
     assert!(site.health().await["status"].is_null());

@@ -2,7 +2,7 @@ use acloud_people::{Administrator, By};
 use serde_json::json;
 use sqlx::PgConnection;
 
-use acloud_base::rights::commit_rights;
+use acloud_base::Tx;
 
 use super::super::Generations;
 use super::audit::record;
@@ -28,19 +28,15 @@ pub enum Cutover {
 }
 
 #[derive(Clone, Copy)]
-pub struct Activation<'a> {
-    pub scope: &'a str,
-    pub artifacts: &'a [ArtifactRef],
-    pub expected_revision: i64,
-    pub cutover: Cutover,
+pub enum To<'a> {
+    Releases(&'a [ArtifactRef]),
+    Generation(i64),
 }
 
 #[derive(Clone, Copy)]
-pub struct Rollback<'a> {
-    pub scope: &'a str,
-    pub generation: i64,
-    pub expected_revision: i64,
-    pub cutover: Cutover,
+pub enum Expected {
+    Revision(i64),
+    Current,
 }
 
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -51,10 +47,12 @@ pub struct ComponentPlan {
 }
 
 pub(super) struct Switch<'a> {
+    pub(super) scope: &'a str,
     pub(super) state: ScopeState,
-    pub(super) activation: Activation<'a>,
-    pub(super) by: Administrator,
+    pub(super) artifacts: &'a [ArtifactRef],
     pub(super) restored: Option<(i64, &'a Graph)>,
+    pub(super) cutover: Cutover,
+    pub(super) by: Administrator,
 }
 
 impl Generations {
@@ -79,72 +77,69 @@ impl Generations {
             subscriptions,
         })
     }
+}
 
-    pub async fn activate(
-        &self,
-        activation: &Activation<'_>,
-        by: &By<'_>,
-    ) -> Result<Generation, ComponentError> {
-        check_scope(activation.scope)?;
-        let mut tx = self.db.begin().await?;
-        let by = by.administering(&mut tx).await?;
-        let state = lock_expected(&mut tx, activation.scope, activation.expected_revision).await?;
-        let switch = Switch {
-            state,
-            activation: *activation,
-            by,
-            restored: None,
-        };
-        let generation = apply(&mut tx, switch).await?;
-        commit_rights(tx).await?;
-        Ok(generation)
-    }
+pub async fn switch(
+    tx: &mut Tx,
+    scope: &str,
+    to: To<'_>,
+    expected: Expected,
+    cutover: Cutover,
+    by: &By<'_>,
+) -> Result<Generation, ComponentError> {
+    check_scope(scope)?;
+    let connection = tx.conn().await?;
+    let by = by.administering(connection).await?;
+    let state = lock_expected(connection, scope, expected).await?;
+    let (artifacts, earlier);
+    let restored = match to {
+        To::Releases(chosen) => {
+            artifacts = chosen;
+            None
+        }
+        To::Generation(number) => {
+            earlier = found_earlier(connection, scope, number).await?;
+            artifacts = &earlier.order;
+            Some((number, &earlier))
+        }
+    };
+    let switch = Switch {
+        scope,
+        state,
+        artifacts,
+        restored,
+        cutover,
+        by,
+    };
+    apply(connection, switch).await
+}
 
-    pub async fn roll_back(
-        &self,
-        rollback: &Rollback<'_>,
-        by: &By<'_>,
-    ) -> Result<Generation, ComponentError> {
-        check_scope(rollback.scope)?;
-        let mut tx = self.db.begin().await?;
-        let by = by.administering(&mut tx).await?;
-        let state = lock_expected(&mut tx, rollback.scope, rollback.expected_revision).await?;
-        let (_, target) = load_graph(&mut tx, rollback.scope, rollback.generation)
-            .await?
-            .ok_or(ComponentError::UnknownGeneration {
-                generation: rollback.generation,
-            })?;
-        let activation = Activation {
-            scope: rollback.scope,
-            artifacts: &target.order,
-            expected_revision: rollback.expected_revision,
-            cutover: rollback.cutover,
-        };
-        let switch = Switch {
-            state,
-            activation,
-            by,
-            restored: Some((rollback.generation, &target)),
-        };
-        let generation = apply(&mut tx, switch).await?;
-        commit_rights(tx).await?;
-        Ok(generation)
-    }
+async fn found_earlier(
+    connection: &mut PgConnection,
+    scope: &str,
+    generation: i64,
+) -> Result<Graph, ComponentError> {
+    load_graph(connection, scope, generation)
+        .await?
+        .map(|(_, graph)| graph)
+        .ok_or(ComponentError::UnknownGeneration { generation })
 }
 
 pub(super) async fn lock_expected(
     tx: &mut PgConnection,
     scope: &str,
-    expected: i64,
+    expected: Expected,
 ) -> Result<ScopeState, ComponentError> {
     let state = lock_scope(tx, scope).await?;
-    if state.revision != expected {
-        return Err(ComponentError::Conflict {
-            expected,
-            actual: state.revision,
-        });
+    match expected {
+        Expected::Revision(expected) if expected != state.revision => {
+            Err(ComponentError::Conflict {
+                expected,
+                actual: state.revision,
+            })
+        }
+        Expected::Revision(_) | Expected::Current => Ok(state),
     }
-    Ok(state)
 }
 
 pub(super) async fn apply(
@@ -152,14 +147,16 @@ pub(super) async fn apply(
     switch: Switch<'_>,
 ) -> Result<Generation, ComponentError> {
     let Switch {
+        scope,
         state,
-        activation,
-        by,
+        artifacts,
         restored,
+        cutover,
+        by,
     } = switch;
-    let held = Held::load(tx, activation.scope, state.active_generation).await?;
-    lock_artifacts(tx, activation.artifacts).await?;
-    let found = load_candidates(tx, activation.scope, activation.artifacts).await?;
+    let held = Held::load(tx, scope, state.active_generation).await?;
+    lock_artifacts(tx, artifacts).await?;
+    let found = load_candidates(tx, scope, artifacts).await?;
     let approved: Vec<_> = found
         .approvals
         .iter()
@@ -169,20 +166,20 @@ pub(super) async fn apply(
         })
         .cloned()
         .collect();
-    let refused = refusals::load(tx, activation.scope).await?;
+    let refused = refusals::load(tx, scope).await?;
     let graph = resolve_keeping(&found.components, &approved, &held, &refused)?;
     if let Some((_, target)) = restored {
         require_every_edge(target, &graph)?;
     }
     let generation = Generation {
-        scope: activation.scope.to_owned(),
+        scope: scope.to_owned(),
         generation: state.active_generation + 1,
         revision: state.revision + 1,
         rollback_of: restored.map(|(number, _)| number),
         graph,
     };
     insert_generation(tx, &generation, &found, by).await?;
-    point_at(tx, &generation, activation, by).await?;
+    point_at(tx, &generation, cutover, by).await?;
     Ok(generation)
 }
 
@@ -200,12 +197,12 @@ fn require_every_edge(target: &Graph, resolved: &Graph) -> Result<(), ResolveErr
 async fn point_at(
     tx: &mut PgConnection,
     generation: &Generation,
-    activation: Activation<'_>,
+    cutover: Cutover,
     by: Administrator,
 ) -> crate::Result<()> {
     let scope = generation.scope.as_str();
     let number = generation.generation;
-    if activation.cutover == Cutover::Revoke {
+    if cutover == Cutover::Revoke {
         let revoked = sqlx::query(REVOKE_EDGES)
             .bind(scope)
             .bind(number)

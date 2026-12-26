@@ -6,7 +6,6 @@ use acloud_base::rights::commit_rights;
 use super::super::Installer;
 use super::super::artwork::replace_app_artwork;
 use super::super::model::PluginArtwork;
-use super::activation::{Activation, ComponentPlan, Cutover, Switch, apply, lock_expected};
 use super::approvals::approve_on;
 use super::artifacts::{ComponentStaging, set_desired_on, stage_on};
 use super::check_scope;
@@ -20,6 +19,7 @@ use super::resolve::{
     ArtifactRef, ComponentCandidate, ComponentEdge, ResolveError, resolve_keeping,
 };
 use super::subscriptions::{ComponentSubscription, declared_subscriptions, replace_on};
+use super::switch::{ComponentPlan, Cutover, Expected, Switch, apply, lock_expected};
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct RequestedCapability<'a> {
@@ -97,7 +97,12 @@ impl Installer {
         let is_trusted = self.trusts(install.staging.artifact.authority).await?;
         let mut tx = acloud_base::transactions::begin(&self.db).await?;
         let by = by.administering(&mut tx).await?;
-        let state = lock_expected(&mut tx, install.scope, install.expected_revision).await?;
+        let state = lock_expected(
+            &mut tx,
+            install.scope,
+            Expected::Revision(install.expected_revision),
+        )
+        .await?;
         let others = other_members(
             &mut tx,
             install.scope,
@@ -160,7 +165,12 @@ impl Installer {
         install.check()?;
         let mut tx = acloud_base::transactions::begin(&self.db).await?;
         let by = by.administering(&mut tx).await?;
-        let state = lock_expected(&mut tx, install.scope, install.expected_revision).await?;
+        let state = lock_expected(
+            &mut tx,
+            install.scope,
+            Expected::Revision(install.expected_revision),
+        )
+        .await?;
         let is_on = stays_on(&mut tx, install).await?;
         admit(&mut tx, &install.staging, by).await?;
         set_desired_on(&mut tx, install.staging.artifact.plugin_id, is_on, by).await?;
@@ -169,15 +179,12 @@ impl Installer {
         replace_approvals(&mut tx, install, &refused, by).await?;
         store_parts(&mut tx, install, &refused, by).await?;
         let switch = Switch {
+            scope: install.scope,
             state,
-            activation: Activation {
-                scope: install.scope,
-                artifacts: &planned.graph.order,
-                expected_revision: install.expected_revision,
-                cutover: install.cutover,
-            },
-            by,
+            artifacts: &planned.graph.order,
             restored: None,
+            cutover: install.cutover,
+            by,
         };
         let generation = apply(&mut tx, switch).await?;
         if generation.graph != planned.graph {

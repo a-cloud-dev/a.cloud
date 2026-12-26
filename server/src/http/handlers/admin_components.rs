@@ -1,7 +1,7 @@
 use acloud_core::Cloud;
 use acloud_core::plugins::{
     ArtifactRef, ComponentEdge, ComponentGrant, ComponentSubscription, Cutover,
-    DEFAULT_COMPONENT_SCOPE,
+    DEFAULT_COMPONENT_SCOPE, turn,
 };
 use laravel::prelude::*;
 use laravel::validation::ValidRequest;
@@ -111,11 +111,11 @@ pub(crate) async fn desired_state(
 ) -> Result<Redirect> {
     let (input, arrived) = input.into_parts();
     let operator = Operator::arrived(&account, &arrived);
-    cloud
-        .plugins
-        .installer
-        .want(&plugin, input.enabled, &operator.by(&cloud))
-        .await?;
+    let mut tx = cloud.base.begin();
+    turn(&mut tx, &plugin, input.enabled, &operator.by(&cloud))
+        .await
+        .map_err(views::component_failure)?;
+    tx.commit().await?;
     Ok(Redirect::back())
 }
 

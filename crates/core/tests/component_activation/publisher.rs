@@ -143,16 +143,8 @@ async fn what_a_removed_app_left_behind_stays_with_its_publisher(db: PgPool) -> 
         .installer
         .trust_authority("other", true, &By::System("test"))
         .await?;
-    world
-        .plugins
-        .installer
-        .want("app", false, &By::System("test"))
-        .await?;
-    world
-        .plugins
-        .installer
-        .uninstall("app", &By::System("test"))
-        .await?;
+    world.turn("app", false).await?;
+    world.uninstall("app").await?;
 
     let stranger = publish(&world, "app", "2.0.0", "other").await;
 

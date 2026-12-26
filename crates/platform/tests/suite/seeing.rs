@@ -1,9 +1,9 @@
 use acloud_core::capabilities::{Grantee, LiveSubject, PeopleAsked, Watcher};
 use acloud_core::iam::By;
-use acloud_core::plugins::{Activation, ArtifactRef, Cutover};
+use acloud_core::plugins::ArtifactRef;
 use acloud_core::testing::plugin_store as store;
 
-use crate::harness::{Env, NOTES, subscription};
+use crate::harness::{Env, NOTES, subscription, switched};
 use crate::lists::acting;
 use crate::manifest::{SUBSCRIBED, manifest};
 use crate::notifications::bell;
@@ -96,19 +96,7 @@ async fn activate_elsewhere(env: &Env, artifact: ArtifactRef) {
             .await
             .unwrap();
     }
-    plugins
-        .generations
-        .activate(
-            &Activation {
-                scope: ELSEWHERE,
-                artifacts: &[artifact],
-                expected_revision: plugins.generations.revision(ELSEWHERE).await.unwrap(),
-                cutover: Cutover::Drain,
-            },
-            &By::System("test"),
-        )
-        .await
-        .unwrap();
+    switched(&env.cloud, ELSEWHERE, &[artifact]).await;
 }
 
 #[tokio::test(flavor = "multi_thread")]

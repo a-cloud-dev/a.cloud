@@ -1,4 +1,3 @@
-use acloud_core::iam::By;
 use acloud_core::plugins::KEPT_EARLIER_GENERATIONS;
 use sqlx::PgPool;
 
@@ -33,24 +32,9 @@ async fn blobs_of_retained_generations_survive_the_sweep(db: PgPool) -> TestResu
     let used = world.live_blob(1, "base").await?.ok_or("base missing")?;
     let unused = world.stage(spec("spare")).await?;
     let spare = blake3::hash(b"spare@1.0.0").to_hex().to_string();
-    assert!(
-        world
-            .plugins
-            .installer
-            .uninstall("base", &By::System("test"))
-            .await
-            .is_err()
-    );
-    world
-        .plugins
-        .installer
-        .want(&unused.plugin, false, &By::System("test"))
-        .await?;
-    world
-        .plugins
-        .installer
-        .uninstall(&unused.plugin, &By::System("test"))
-        .await?;
+    assert!(world.uninstall("base").await.is_err());
+    world.turn(&unused.plugin, false).await?;
+    world.uninstall(&unused.plugin).await?;
     sweep(&world).await?;
     assert!(world.cloud.blobs.local(&used).await.is_ok());
     assert!(world.cloud.blobs.local(&spare).await.is_err());
@@ -107,16 +91,8 @@ async fn assets_leave_with_their_version_and_give_their_blobs_back(db: PgPool) -
     .execute(&world.db)
     .await?;
 
-    world
-        .plugins
-        .installer
-        .want(&staged.plugin, false, &By::System("test"))
-        .await?;
-    world
-        .plugins
-        .installer
-        .uninstall(&staged.plugin, &By::System("test"))
-        .await?;
+    world.turn(&staged.plugin, false).await?;
+    world.uninstall(&staged.plugin).await?;
 
     let released = pending_blobs(&world).await?;
     assert!(released.iter().any(|blob| blob == "plain"), "{released:?}");

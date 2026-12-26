@@ -120,11 +120,7 @@ async fn a_service_identity_needs_its_own_grant_and_ends_with_the_plugin(db: PgP
         )
         .await?;
     assert!(allowed(&world, 1, SERVICE_IDENTITY_CAPABILITY, None).await?);
-    world
-        .plugins
-        .installer
-        .want("app", false, &By::System("test"))
-        .await?;
+    world.turn("app", false).await?;
     assert!(!allowed(&world, 1, SERVICE_IDENTITY_CAPABILITY, None).await?);
     Ok(())
 }

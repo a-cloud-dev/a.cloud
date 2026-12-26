@@ -1,8 +1,9 @@
 use acloud_base::{Ctx, Error};
 use acloud_core::iam::{By, Client};
 use acloud_core::plugins::{
-    Activation, ArtifactRef, ComponentArtifact, ComponentError, ComponentGrant, ComponentInstall,
-    ComponentStaging, ComponentSubscription, Cutover, PluginRegistry, Rollback,
+    ArtifactRef, ComponentArtifact, ComponentError, ComponentGrant, ComponentInstall,
+    ComponentStaging, ComponentSubscription, Cutover, Expected, PluginRegistry, To, switch, turn,
+    uninstall,
 };
 use acloud_core::users::NewUser;
 use serde_json::json;
@@ -94,43 +95,30 @@ async fn trying_generations(world: &World, chain: &Chain, by: &By<'_>) -> TestRe
     let plugins = &world.plugins;
     let expected_revision = plugins.generations.revision(SCOPE).await?;
     let artifacts = chain.all().map(Clone::clone);
-    let activation = Activation {
-        scope: SCOPE,
-        artifacts: &artifacts,
-        expected_revision,
-        cutover: Cutover::Drain,
-    };
-    let rollback = Rollback {
-        scope: SCOPE,
-        generation: 1,
-        expected_revision,
-        cutover: Cutover::Drain,
-    };
-    Ok(vec![
-        (
-            "activate",
-            plugins
-                .generations
-                .activate(&activation, by)
-                .await
-                .map(drop),
-        ),
-        (
-            "roll_back",
-            plugins.generations.roll_back(&rollback, by).await.map(drop),
-        ),
-    ])
+    let mut tried = Vec::new();
+    for (name, to) in [
+        ("switch to releases", To::Releases(&artifacts)),
+        ("switch to a generation", To::Generation(1)),
+    ] {
+        let mut tx = world.cloud.base.begin();
+        let expected = Expected::Revision(expected_revision);
+        let outcome = switch(&mut tx, SCOPE, to, expected, Cutover::Drain, by).await;
+        tried.push((name, outcome.map(drop)));
+    }
+    Ok(tried)
 }
 
 async fn trying_switches(world: &World, by: &By<'_>) -> Tried {
     let installer = &world.plugins.installer;
     vec![
-        ("turn_on", installer.turn_on("base", by).await),
-        (
-            "want",
-            installer.want("other", true, by).await.map_err(Into::into),
-        ),
-        ("uninstall", installer.uninstall("other", by).await),
+        ("turn", {
+            let mut tx = world.cloud.base.begin();
+            turn(&mut tx, "app", false, by).await
+        }),
+        ("uninstall", {
+            let mut tx = world.cloud.base.begin();
+            uninstall(&mut tx, "other", by).await
+        }),
         (
             "trust_authority",
             installer
@@ -305,15 +293,14 @@ async fn two_administrators_and_a_withdrawn_role_do_not_block_each_other(db: PgP
         administrator(&world, "ben").await?,
     );
     for round in 0..20 {
-        let (by_ann, by_ben) = (world.cloud.by(ann), world.cloud.by(ben));
         let is_admin = round % 2 == 0;
         let withdrawn = sqlx::query("UPDATE users SET is_admin = $2 WHERE id = $1")
             .bind(ben)
             .bind(is_admin)
             .execute(&world.db);
         let (first, second, third) = tokio::join!(
-            world.plugins.installer.turn_on("base", &by_ann),
-            world.plugins.installer.turn_on("base", &by_ben),
+            turned(&world, is_admin, ann),
+            turned(&world, !is_admin, ben),
             withdrawn,
         );
         first?;
@@ -324,4 +311,10 @@ async fn two_administrators_and_a_withdrawn_role_do_not_block_each_other(db: PgP
         );
     }
     Ok(())
+}
+
+async fn turned(world: &World, is_on: bool, person: i64) -> Result<(), ComponentError> {
+    let mut tx = world.cloud.base.begin();
+    turn(&mut tx, "base", is_on, &world.cloud.by(person)).await?;
+    Ok(tx.commit().await?)
 }

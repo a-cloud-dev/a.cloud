@@ -1,23 +1,13 @@
 use acloud_core::iam::By;
-use acloud_core::plugins::{ComponentError, Cutover, Generation, ResolveError, Rollback};
+use acloud_core::plugins::{ComponentError, Cutover, Expected, Generation, ResolveError, To};
 use sqlx::PgPool;
 
 use crate::support::{Chain, SCOPE, STORE, TestResult, World, authority_of, chain, spec, world};
 
 pub async fn roll_back(world: &World, generation: i64) -> Result<Generation, ComponentError> {
-    let expected_revision = world.plugins.generations.revision(SCOPE).await?;
+    let expected = Expected::Revision(world.plugins.generations.revision(SCOPE).await?);
     world
-        .plugins
-        .generations
-        .roll_back(
-            &Rollback {
-                scope: SCOPE,
-                generation,
-                expected_revision,
-                cutover: Cutover::Drain,
-            },
-            &By::System("test"),
-        )
+        .switch(SCOPE, To::Generation(generation), expected, Cutover::Drain)
         .await
 }
 

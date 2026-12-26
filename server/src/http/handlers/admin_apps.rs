@@ -2,7 +2,7 @@ use acloud_api::{AdminAppVersionView, AdminAppView, StorePermission};
 use acloud_core::Cloud;
 use acloud_core::plugins::{
     ArtifactRef, ComponentEdge, ComponentError, DEFAULT_COMPONENT_SCOPE, InstalledComponent,
-    InstalledPlugin,
+    InstalledPlugin, turn, uninstall,
 };
 use acloud_plugins::PluginManifest;
 use axum::http::HeaderMap;
@@ -220,20 +220,11 @@ pub async fn set_enabled(
 ) -> Result<Redirect> {
     let (input, arrived) = input.into_parts();
     let operator = Operator::arrived(&account, &arrived);
-    if input.enabled {
-        cloud
-            .plugins
-            .installer
-            .turn_on(&id, &operator.by(&cloud))
-            .await
-            .map_err(|error| component_views::runtime_failure(error.into()))?;
-    } else {
-        cloud
-            .plugins
-            .installer
-            .want(&id, false, &operator.by(&cloud))
-            .await?;
-    }
+    let mut tx = cloud.base.begin();
+    turn(&mut tx, &id, input.enabled, &operator.by(&cloud))
+        .await
+        .map_err(|error| component_views::runtime_failure(error.into()))?;
+    tx.commit().await?;
     Ok(Redirect::back())
 }
 
@@ -251,10 +242,8 @@ pub(crate) async fn remove(
     arrived: Request,
 ) -> Result<Redirect> {
     let operator = Operator::arrived(&account, &arrived);
-    cloud
-        .plugins
-        .installer
-        .uninstall(&id, &operator.by(&cloud))
+    let mut tx = cloud.base.begin();
+    uninstall(&mut tx, &id, &operator.by(&cloud))
         .await
         .map_err(|error| match error {
             ComponentError::Core(acloud_base::Error::Invalid { reason, .. }) => {
@@ -263,6 +252,7 @@ pub(crate) async fn remove(
             ComponentError::Core(error) => error.into(),
             other => component_views::runtime_failure(other.into()),
         })?;
+    tx.commit().await?;
     if query.data.as_deref() == Some("delete") {
         app_data::delete(&runtime, &id, operator.id()).await?;
     }

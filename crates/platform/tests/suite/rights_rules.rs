@@ -8,7 +8,7 @@ use acloud_core::plugins::ComponentGrant;
 use acloud_core::testing::rights::raising_tables;
 
 use crate::everyone::set_disabled;
-use crate::harness::{Env, NOTES, SCOPE, user};
+use crate::harness::{Env, NOTES, SCOPE, turn, user};
 use crate::lists::acting;
 
 const RAISING_TABLES: [&str; 17] = [
@@ -287,8 +287,7 @@ async fn every_write_of_a_right_is_noted_for_the_answer_to_wait_for() {
     let (_, disabled) = noting_rights(set_disabled(&env, true)).await;
     let (_, ruled) = noting_rights(deny(&env, env.bob, "read")).await;
     let (_, revoked) = noting_rights(plugins.permissions.revoke(&grant, &By::System("test"))).await;
-    let (_, switched) =
-        noting_rights(plugins.installer.want(NOTES, false, &By::System("test"))).await;
+    let (_, switched) = noting_rights(turn(&env.cloud, NOTES, false)).await;
     let (_, password) = noting_rights(env.cloud.users.change_password(
         third,
         "another-test-password-8".to_owned(),

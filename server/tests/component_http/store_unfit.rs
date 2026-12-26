@@ -1,8 +1,8 @@
 use acloud_core::Cloud;
 use acloud_core::iam::By;
 use acloud_core::plugins::{
-    Activation, ArtifactRef, ComponentArtifact, ComponentInstall, ComponentPage, ComponentStaging,
-    Cutover, DEFAULT_COMPONENT_SCOPE,
+    ArtifactRef, ComponentArtifact, ComponentInstall, ComponentPage, ComponentStaging, Cutover,
+    DEFAULT_COMPONENT_SCOPE, Expected, To, switch,
 };
 use laravel::testing::prelude::*;
 use serde_json::{Value, json};
@@ -68,20 +68,20 @@ async fn activate_unchecked(world: &World, digest: &str) {
     let mut artifacts = served(world).await;
     artifacts.retain(|artifact| artifact.plugin != "diary");
     artifacts.push(ArtifactRef::new("diary", digest));
-    cloud
-        .plugins
-        .generations
-        .activate(
-            &Activation {
-                scope: DEFAULT_COMPONENT_SCOPE,
-                artifacts: &artifacts,
-                expected_revision: world.revision().await,
-                cutover: Cutover::default(),
-            },
-            &By::System("test"),
-        )
-        .await
-        .expect("an activation from before");
+    let mut tx = cloud.base.begin();
+    let by = By::System("test");
+    let to = To::Releases(&artifacts);
+    switch(
+        &mut tx,
+        DEFAULT_COMPONENT_SCOPE,
+        to,
+        Expected::Current,
+        Cutover::default(),
+        &by,
+    )
+    .await
+    .expect("an activation from before");
+    tx.commit().await.expect("kept");
 }
 
 async fn installed_with_a_page(world: &World, digest: &str) {

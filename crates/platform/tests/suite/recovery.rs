@@ -1,5 +1,4 @@
 use acloud_core::capabilities::{CapabilityError, FileOpeners, purge_app};
-use acloud_core::iam::By;
 use acloud_core::testing::holds::hold_written;
 use acloud_core::testing::plugin_sql as stmt;
 use acloud_core::testing::plugin_store as store;
@@ -10,7 +9,7 @@ use acloud_core::backup::AppKey;
 use acloud_core::capabilities::DefaultFor;
 use acloud_store::{Limits, Mode, Stores};
 
-use crate::harness::{Env, NOTES, TestVault, open_cloud};
+use crate::harness::{Env, NOTES, TestVault, open_cloud, turn};
 use acloud_core::testing::app_data::tables_that_outlive_deletion;
 
 const KEY: AppKey<'static> = AppKey {
@@ -168,11 +167,7 @@ async fn a_busy_app_can_still_be_switched_off() {
     let env = Env::new().await;
     let writing = hold_written(&env.cloud.db, NOTES).await.unwrap();
 
-    let switched = env
-        .cloud
-        .plugins
-        .installer
-        .want(NOTES, false, &By::System("test"));
+    let switched = turn(&env.cloud, NOTES, false);
     let done = tokio::time::timeout(Duration::from_secs(8), switched).await;
 
     writing.rollback().await.unwrap();

@@ -5,8 +5,8 @@ use std::time::Duration;
 
 use acloud_core::capabilities::{FREE_INTERFACES, Host};
 use acloud_core::plugins::{
-    Activation, ArtifactRef, ComponentGrant, ComponentSubscription, Cutover,
-    DEFAULT_COMPONENT_SCOPE,
+    self, ArtifactRef, ComponentError, ComponentGrant, ComponentSubscription, Cutover,
+    DEFAULT_COMPONENT_SCOPE, Expected, Generation, To, switch,
 };
 use acloud_core::testing::outside::without_painter;
 use acloud_core::testing::{TestDatabase, create_database};
@@ -142,12 +142,7 @@ pub async fn user(cloud: &Cloud, username: &str, display: &str, is_admin: bool) 
 
 pub async fn install(cloud: &Cloud, plugin: &str) -> ArtifactRef {
     let artifact = stage(cloud, plugin, "1.0.0", &manifest()).await.unwrap();
-    cloud
-        .plugins
-        .installer
-        .want(plugin, true, &By::System("test"))
-        .await
-        .unwrap();
+    turn(cloud, plugin, true).await.unwrap();
     artifact
 }
 
@@ -183,6 +178,29 @@ async fn grant_signing(cloud: &Cloud, artifact: &ArtifactRef, name: &str) {
         .unwrap();
 }
 
+pub async fn turn(cloud: &Cloud, plugin: &str, is_on: bool) -> Result<(), ComponentError> {
+    let mut tx = cloud.base.begin();
+    plugins::turn(&mut tx, plugin, is_on, &By::System("test")).await?;
+    Ok(tx.commit().await?)
+}
+
+pub async fn uninstall(cloud: &Cloud, plugin: &str) -> Result<(), ComponentError> {
+    let mut tx = cloud.base.begin();
+    plugins::uninstall(&mut tx, plugin, &By::System("test")).await?;
+    Ok(tx.commit().await?)
+}
+
+pub async fn switched(cloud: &Cloud, scope: &str, artifacts: &[ArtifactRef]) -> Generation {
+    let mut tx = cloud.base.begin();
+    let to = To::Releases(artifacts);
+    let by = By::System("test");
+    let generation = switch(&mut tx, scope, to, Expected::Current, Cutover::Drain, &by)
+        .await
+        .unwrap();
+    tx.commit().await.unwrap();
+    generation
+}
+
 pub async fn activate(cloud: &Cloud, artifacts: &[ArtifactRef]) -> i64 {
     let plugins = &cloud.plugins;
     for artifact in artifacts {
@@ -195,17 +213,7 @@ pub async fn activate(cloud: &Cloud, artifacts: &[ArtifactRef]) -> i64 {
                 .unwrap();
         }
     }
-    let activation = Activation {
-        scope: SCOPE,
-        artifacts,
-        expected_revision: plugins.generations.revision(SCOPE).await.unwrap(),
-        cutover: Cutover::Drain,
-    };
-    let generation = plugins
-        .generations
-        .activate(&activation, &By::System("test"))
-        .await
-        .unwrap();
+    let generation = switched(cloud, SCOPE, artifacts).await;
     for artifact in artifacts {
         for name in INTERFACES {
             let capability = format!("acloud:platform/{name}");

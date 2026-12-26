@@ -84,11 +84,7 @@ async fn populate(world: &World) -> TestResult<Chain> {
             .installer
             .trust_authority(&authority_of("base"), trusted, &By::System("test"))
             .await?;
-        world
-            .plugins
-            .installer
-            .want("base", trusted, &By::System("test"))
-            .await?;
+        world.turn("base", trusted).await?;
     }
     let holder = world
         .stage(spec("holder").manifest(json!({"capabilities": {"scopes": [BLOBS]}})))
@@ -170,11 +166,7 @@ async fn a_restored_graph_answers_as_before_and_keeps_its_bytes(db: PgPool) -> T
         .execute(&target.db)
         .await;
     assert!(rewrite.is_err());
-    target
-        .plugins
-        .installer
-        .want("middle", false, &By::System("test"))
-        .await?;
+    target.turn("middle", false).await?;
     assert_eq!(hops(&target).await?, [None, None, None, None]);
     Ok(())
 }

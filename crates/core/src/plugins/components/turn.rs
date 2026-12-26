@@ -2,15 +2,14 @@ use acloud_people::{Administrator, By};
 use serde_json::json;
 use sqlx::PgConnection;
 
-use acloud_base::rights::commit_rights;
+use acloud_base::Tx;
 
-use super::super::Installer;
-use super::activation::{Activation, Cutover, Switch, apply};
 use super::artifacts::set_desired_on;
 use super::audit::record;
 use super::error::ComponentError;
 use super::generations::{ScopeState, load_graph, lock_scope};
 use super::resolve::{ArtifactRef, Graph};
+use super::switch::{Cutover, Switch, apply};
 
 const SERVING: &str = include_str!("../../../sql/plugins/component_serving_scopes.sql");
 
@@ -20,41 +19,48 @@ struct Served {
     graph: Graph,
 }
 
-impl Installer {
-    pub async fn turn_on(&self, plugin: &str, by: &By<'_>) -> Result<(), ComponentError> {
-        let mut tx = self.db.begin().await?;
-        let by = by.administering(&mut tx).await?;
-        let served = serving(&mut tx, plugin).await?;
-        set_desired_on(&mut tx, plugin, true, by).await?;
-        for found in served {
-            let artifacts = found.graph.order.clone();
-            reactivate(&mut tx, found, &artifacts, by).await?;
-        }
-        commit_rights(tx).await?;
-        Ok(())
+pub async fn turn(
+    tx: &mut Tx,
+    plugin: &str,
+    is_on: bool,
+    by: &By<'_>,
+) -> Result<(), ComponentError> {
+    let connection = tx.conn().await?;
+    let by = by.administering(connection).await?;
+    if !is_on {
+        set_desired_on(connection, plugin, false, by).await?;
+        return Ok(());
     }
+    let served = serving(connection, plugin).await?;
+    if !set_desired_on(connection, plugin, true, by).await? {
+        return Ok(());
+    }
+    for found in served {
+        let artifacts = found.graph.order.clone();
+        reactivate(connection, found, &artifacts, by).await?;
+    }
+    Ok(())
+}
 
-    pub async fn uninstall(&self, plugin: &str, by: &By<'_>) -> Result<(), ComponentError> {
-        let mut tx = self.db.begin().await?;
-        let by = by.administering(&mut tx).await?;
-        let served = serving(&mut tx, plugin).await?;
-        refuse_running(&mut tx, plugin).await?;
-        for found in served {
-            refuse_needed(&found.graph, plugin)?;
-            let remaining: Vec<ArtifactRef> = found
-                .graph
-                .order
-                .iter()
-                .filter(|member| member.plugin != plugin)
-                .cloned()
-                .collect();
-            reactivate(&mut tx, found, &remaining, by).await?;
-        }
-        remove(&mut tx, plugin).await?;
-        record(&mut tx, by, "component.uninstall", plugin, json!({})).await?;
-        commit_rights(tx).await?;
-        Ok(())
+pub async fn uninstall(tx: &mut Tx, plugin: &str, by: &By<'_>) -> Result<(), ComponentError> {
+    let connection = tx.conn().await?;
+    let by = by.administering(connection).await?;
+    let served = serving(connection, plugin).await?;
+    refuse_running(connection, plugin).await?;
+    for found in served {
+        refuse_needed(&found.graph, plugin)?;
+        let remaining: Vec<ArtifactRef> = found
+            .graph
+            .order
+            .iter()
+            .filter(|member| member.plugin != plugin)
+            .cloned()
+            .collect();
+        reactivate(connection, found, &remaining, by).await?;
     }
+    remove(connection, plugin).await?;
+    record(connection, by, "component.uninstall", plugin, json!({})).await?;
+    Ok(())
 }
 
 async fn serving(tx: &mut PgConnection, plugin: &str) -> Result<Vec<Served>, ComponentError> {
@@ -84,17 +90,13 @@ async fn reactivate(
     by: Administrator,
 ) -> Result<(), ComponentError> {
     let Served { scope, state, .. } = served;
-    let activation = Activation {
-        scope: &scope,
-        artifacts,
-        expected_revision: state.revision,
-        cutover: Cutover::Drain,
-    };
     let switch = Switch {
+        scope: &scope,
         state,
-        activation,
-        by,
+        artifacts,
         restored: None,
+        cutover: Cutover::Drain,
+        by,
     };
     apply(tx, switch).await?;
     Ok(())

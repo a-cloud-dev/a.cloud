@@ -5,7 +5,7 @@ use acloud_core::plugins::{ComponentGrant, Rights};
 use acloud_core::{Cloud, CloudConfig};
 
 use crate::drive::MAIN;
-use crate::harness::{Env, NOTES, SCOPE};
+use crate::harness::{Env, NOTES, SCOPE, turn};
 use crate::servers::{approve, entry, get, inside};
 use crate::web::{OWN, Web};
 
@@ -54,12 +54,7 @@ async fn withdraw(env: &Env, other: &Cloud, what: Withdrawal, port: u16) {
             .remove((MAIN, NOTES), (OWN, i32::from(port)), env.ada)
             .await
             .unwrap(),
-        Withdrawal::App => other
-            .plugins
-            .installer
-            .want(NOTES, false, &By::System("test"))
-            .await
-            .unwrap(),
+        Withdrawal::App => turn(other, NOTES, false).await.unwrap(),
     }
 }
 

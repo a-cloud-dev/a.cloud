@@ -3,8 +3,8 @@ use std::sync::{Arc, PoisonError, atomic::Ordering};
 use std::time::{Duration, Instant};
 
 use acloud_core::plugins::{
-    Activation, ArtifactRef, ComponentError, Cutover, DEFAULT_COMPONENT_SCOPE, Generation, Graph,
-    Rollback,
+    self, ArtifactRef, ComponentError, Cutover, DEFAULT_COMPONENT_SCOPE, Expected, Generation,
+    Graph, To,
 };
 use acloud_runtime::{Edge, GenerationId, GenerationSpec, PART, PluginId, PreparedPlugin};
 use bytes::Bytes;
@@ -138,38 +138,24 @@ impl Engine {
     }
 
     async fn commit(&self, switch: &Switch) -> Result<Generation, ComponentError> {
-        let plugins = &self.cloud.plugins;
         let by = switch.operator.by(&self.cloud);
-        match &switch.target {
-            Target::Artifacts(artifacts) => {
-                plugins
-                    .generations
-                    .activate(
-                        &Activation {
-                            scope: DEFAULT_COMPONENT_SCOPE,
-                            artifacts,
-                            expected_revision: switch.expected_revision,
-                            cutover: switch.cutover,
-                        },
-                        &by,
-                    )
-                    .await
-            }
-            Target::Earlier(generation) => {
-                plugins
-                    .generations
-                    .roll_back(
-                        &Rollback {
-                            scope: DEFAULT_COMPONENT_SCOPE,
-                            generation: *generation,
-                            expected_revision: switch.expected_revision,
-                            cutover: switch.cutover,
-                        },
-                        &by,
-                    )
-                    .await
-            }
-        }
+        let to = match &switch.target {
+            Target::Artifacts(artifacts) => To::Releases(artifacts),
+            Target::Earlier(generation) => To::Generation(*generation),
+        };
+        let expected = Expected::Revision(switch.expected_revision);
+        let mut tx = self.cloud.base.begin();
+        let generation = plugins::switch(
+            &mut tx,
+            DEFAULT_COMPONENT_SCOPE,
+            to,
+            expected,
+            switch.cutover,
+            &by,
+        )
+        .await?;
+        tx.commit().await?;
+        Ok(generation)
     }
 
     async fn intended(&self, switch: &Switch) -> Result<Graph, RuntimeFailure> {

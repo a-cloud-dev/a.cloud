@@ -1,6 +1,6 @@
 use acloud_core::iam::By;
 use acloud_core::plugins::{
-    Activation, ComponentArtifact, ComponentError, ComponentStaging, Cutover, ResolveError,
+    ComponentArtifact, ComponentError, ComponentStaging, Cutover, Expected, ResolveError, To,
 };
 use sqlx::PgPool;
 
@@ -155,16 +155,11 @@ async fn a_stale_revision_or_unknown_artifact_changes_nothing(db: PgPool) -> Tes
     world.revoke(&chain.store).await?;
     world.approve(&chain.middle, STORE, &chain.base).await?;
     let stale = world
-        .plugins
-        .generations
-        .activate(
-            &Activation {
-                scope: SCOPE,
-                artifacts: &artifacts,
-                expected_revision: observed,
-                cutover: Cutover::Drain,
-            },
-            &By::System("test"),
+        .switch(
+            SCOPE,
+            To::Releases(&artifacts),
+            Expected::Revision(observed),
+            Cutover::Drain,
         )
         .await;
     assert!(matches!(stale, Err(ComponentError::Conflict { .. })));

@@ -66,14 +66,6 @@ impl Installer {
         Ok(())
     }
 
-    pub async fn want(&self, plugin: &str, desired: bool, by: &By<'_>) -> Result<()> {
-        let mut tx = self.db.begin().await?;
-        let by = by.administering(&mut tx).await?;
-        set_desired_on(&mut tx, plugin, desired, by).await?;
-        commit_rights(tx).await?;
-        Ok(())
-    }
-
     pub async fn trusts(&self, authority: &str) -> Result<bool> {
         Ok(sqlx::query_scalar(
             "SELECT EXISTS (SELECT 1 FROM plugin_component_authorities WHERE id = $1 AND trusted)",
@@ -132,7 +124,7 @@ pub(super) async fn set_desired_on(
     plugin: &str,
     desired: bool,
     by: Administrator,
-) -> Result<()> {
+) -> Result<bool> {
     let found: Option<bool> = sqlx::query_scalar(
         "SELECT enabled FROM plugins WHERE id = $1 AND runtime = 'component' FOR NO KEY UPDATE",
     )
@@ -155,7 +147,7 @@ pub(super) async fn set_desired_on(
         };
         record(tx, by, action, plugin, json!({})).await?;
     }
-    Ok(())
+    Ok(was_enabled != desired)
 }
 
 async fn change_trust(

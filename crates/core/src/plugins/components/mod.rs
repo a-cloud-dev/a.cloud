@@ -1,4 +1,3 @@
-mod activation;
 mod approvals;
 mod artifacts;
 mod assets;
@@ -27,10 +26,10 @@ mod served_table;
 mod serving;
 mod staging_checks;
 mod subscriptions;
-mod switches;
+mod switch;
 mod tools;
+mod turn;
 
-pub use activation::{Activation, ComponentPlan, Cutover, Rollback};
 pub use artifacts::{ComponentArtifact, ComponentStaging};
 pub use assets::{AssetVariant, LiveAsset, StoredAsset};
 pub use capabilities::SERVICE_IDENTITY_CAPABILITY;
@@ -60,7 +59,9 @@ pub use resolve::{
 };
 pub(crate) use served_table::Loaded;
 pub use served_table::ServedTable;
+pub use switch::{ComponentPlan, Cutover, Expected, To, switch};
 pub use tools::OfferingApp;
+pub use turn::{turn, uninstall};
 
 pub use serving::{ComponentBlob, ComponentFailure};
 pub use subscriptions::{ComponentSubscription, platform_event_sentence};

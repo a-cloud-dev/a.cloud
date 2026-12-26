@@ -5,8 +5,9 @@ use std::error::Error;
 use acloud_core::{
     Cloud, CloudConfig,
     plugins::{
-        Activation, ArtifactRef, ComponentArtifact, ComponentEdge, ComponentError, ComponentImport,
-        ComponentStaging, Cutover, DEFAULT_COMPONENT_SCOPE, Generation, Plugins,
+        ArtifactRef, ComponentArtifact, ComponentEdge, ComponentError, ComponentImport,
+        ComponentStaging, Cutover, DEFAULT_COMPONENT_SCOPE, Expected, Generation, Plugins, To,
+        switch, turn, uninstall,
     },
 };
 use acloud_files::blobs::BlobStream;
@@ -151,11 +152,34 @@ impl World {
             )
             .await?;
         assert!(staged);
-        self.plugins
-            .installer
-            .want(spec.plugin, true, &By::System("test"))
-            .await?;
+        self.turn(spec.plugin, true).await?;
         Ok(ArtifactRef::new(spec.plugin, digest))
+    }
+
+    pub async fn turn(&self, plugin: &str, is_on: bool) -> Result<(), ComponentError> {
+        let mut tx = self.cloud.base.begin();
+        turn(&mut tx, plugin, is_on, &By::System("test")).await?;
+        Ok(tx.commit().await?)
+    }
+
+    pub async fn uninstall(&self, plugin: &str) -> Result<(), ComponentError> {
+        let mut tx = self.cloud.base.begin();
+        uninstall(&mut tx, plugin, &By::System("test")).await?;
+        Ok(tx.commit().await?)
+    }
+
+    pub async fn switch(
+        &self,
+        scope: &str,
+        to: To<'_>,
+        expected: Expected,
+        cutover: Cutover,
+    ) -> Result<Generation, ComponentError> {
+        let mut tx = self.cloud.base.begin();
+        let by = By::System("test");
+        let generation = switch(&mut tx, scope, to, expected, cutover, &by).await?;
+        tx.commit().await?;
+        Ok(generation)
     }
 
     pub async fn store(&self, content: Vec<u8>) -> TestResult<String> {
@@ -209,18 +233,9 @@ impl World {
     ) -> Result<Generation, ComponentError> {
         let artifacts: Vec<ArtifactRef> = artifacts.iter().map(|a| (*a).clone()).collect();
         let expected_revision = self.plugins.generations.revision(scope).await?;
-        self.plugins
-            .generations
-            .activate(
-                &Activation {
-                    scope,
-                    artifacts: &artifacts,
-                    expected_revision,
-                    cutover,
-                },
-                &By::System("test"),
-            )
-            .await
+        let to = To::Releases(&artifacts);
+        let expected = Expected::Revision(expected_revision);
+        self.switch(scope, to, expected, cutover).await
     }
 
     pub async fn provider_of(
