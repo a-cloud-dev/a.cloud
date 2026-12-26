@@ -233,7 +233,7 @@ mod tests {
 
     #[test]
     fn what_matches_nothing_gets_the_lowest_zone_once_zones_are_told_apart() {
-        let stranger: IpAddr = "203.0.113.9".parse().expect("ip");
+        let stranger = IpAddr::from([203, 0, 113, 9]);
         let mut snapshot = sample_snapshot();
         let zone_of = |snapshot: &ZoneSnapshot, header: Option<&str>| {
             resolve_trust(snapshot, None, header, Some(stranger)).zone_id

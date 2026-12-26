@@ -4,7 +4,7 @@ use std::time::Duration;
 use sqlx::PgPool;
 
 use crate::attempts::{Attempts, address_key};
-use crate::identity::second_factor_applies;
+use crate::identity::{Policy, second_factor_applies};
 use crate::plugins::commit_rights;
 use crate::secret::{digest, random_token, unix_now};
 use crate::users::{User, Users};
@@ -249,7 +249,10 @@ impl Tokens {
 
     async fn password_user(&self, login: &str, secret: &str) -> Result<(User, By)> {
         let (user, hash) = self.users.verify_login(login, secret).await?;
-        if second_factor_applies(&self.db, user.id).await? {
+        let closed = Policy::new(self.db.clone());
+        if closed.refuses_password(user.is_admin).await?
+            || second_factor_applies(&self.db, user.id).await?
+        {
             return Err(Error::Unauthorized);
         }
         Ok((user, By::Password(hash)))
