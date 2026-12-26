@@ -18,7 +18,7 @@ pub type Result<T> = std::result::Result<T, Error>;
 
 impl From<sqlx::Error> for Error {
     fn from(error: sqlx::Error) -> Self {
-        tracing::error!(%error, "a rights statement failed in the database");
+        tracing::error!(%error, "a platform capability failed in the database");
         Self::Unavailable
     }
 }
@@ -36,7 +36,7 @@ impl From<acloud_base::Error> for Error {
             error @ (Base::Locked | Base::ParentMissing) => Self::Conflict(error.to_string()),
             error @ (Base::TeamFolderFull(_) | Base::Throttled) => Self::Limit(error.to_string()),
             other => {
-                tracing::error!(error = %other, "a rights call failed below");
+                tracing::error!(error = %other, "a platform capability failed in the core");
                 Self::Unavailable
             }
         }

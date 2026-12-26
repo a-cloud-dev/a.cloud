@@ -15,6 +15,8 @@ mod chains;
 #[cfg(test)]
 mod concurrency;
 #[cfg(test)]
+mod describe;
+#[cfg(test)]
 mod fixtures;
 #[cfg(test)]
 mod generations;

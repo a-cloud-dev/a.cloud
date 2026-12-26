@@ -4,3 +4,5 @@ mod connections;
 mod memory;
 #[cfg(test)]
 mod server_login;
+#[cfg(test)]
+mod together;

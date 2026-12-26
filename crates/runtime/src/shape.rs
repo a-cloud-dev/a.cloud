@@ -1,5 +1,6 @@
 use std::collections::BTreeMap;
 
+use serde::{Deserialize, Serialize};
 use wasmtime::{
     Engine,
     component::types::{ComponentFunc, ComponentInstance, ComponentItem, Type},
@@ -7,7 +8,7 @@ use wasmtime::{
 
 use crate::error::{Error, Result};
 
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
 pub enum InterfaceKind {
     Wasi,
     Platform,
