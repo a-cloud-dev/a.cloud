@@ -1,8 +1,8 @@
 # web: state of the work
 
-Branch `platform2/after-release-web`, 26 December, 17:22 UTC, cut from ee913b24. Newest on top. (The last status says 19:20 UTC: that clock was wrong, it was 17:00.)
+Branch `platform2/after-release-web`, 26 December, 17:32 UTC, cut from ee913b24. Newest on top. (The last status says 19:20 UTC: that clock was wrong, it was 17:00.)
 
-## After the release: four steps
+## After the release: six steps
 
 - **The search of the apps, e84d444a.** Desktop, Android and iOS ask `/ocs/v2.php/search/providers` and find files by name, page by page. My reading:
   - **Rights:** it goes through the same listing as every other list: own files, what is shared with the person, team folders. What is in the trash or no longer shared is not found (test). A rule against reading closes the content and not the name, as in every list today (read in the code, no test of its own).
@@ -13,9 +13,12 @@ Branch `platform2/after-release-web`, 26 December, 17:22 UTC, cut from ee913b24.
 - **The thinner server, first step:** what several chosen files at once need (rights of each action, what lies inside another chosen folder) lives in `acloud_files::chosen`; `file_actions.rs` translates, 206 lines before, 99 now. Answers are the same.
 - **Second, a6877e52:** what goes into a download of several files (limits, names, what is left out) lives in `acloud_files::archive`; the server keeps the ZIP format and the sending. `archive`, `read_denied`: 14 passed.
 - **Third:** where a file lies (`acloud_files::places`) and what the start page of Files suggests (`acloud_files::suggestions`). The start page had no test for three of its four reasons: new one in `pages.rs`, green on the old code and on the new. `pages`, `places`, `search`, `home`: 38 passed, 2 ignored. One difference: if the folders in use cannot be read, the page says so instead of leaving them out silently.
+- **Fourth, fe67968a:** shares over OCS live in `crates/nextcloud`, all routes for Nextcloud clients with them; `server/src/routes/nextcloud.rs` is gone. Whether a file has a preview is asked at the `Previews` interface. Dates are counted by `jiff` (already in the crate) instead of 60 lines of our own; a day a month does not have goes on into the next month, as before (test). `nextcloud`, `sharing`, `file_zone`, `read_denied`, `iam`, `audit`: 81 passed, 1 ignored; crate, unit tests: 107.
+- **Fifth:** `server/src/services/worker.rs` (245 lines) is gone: only its own tests called it.
 - Run for the first two: server `file_actions`, `files`, `nextcloud_search`, `file_zone`, `nextcloud_off` (32), core `chosen` (2 new), `clippy` of `files`, `nextcloud`, `acloud`, `verify`. **Not run:** the whole server suite, browser suites, a real phone against the search.
 - **Question:** the provider is called "Files" in every language, because these answers do not look at a language yet. Taken unless you say otherwise.
-- **Next:** `shares.rs` into `crates/nextcloud`, then the rest of the table below; `services/worker.rs` (used by nobody but its tests) goes.
+- **Running now:** the whole server suite on this branch, without the tests that need IPv6.
+- **Next:** the rest of the table below, as far as it belongs to `files`, `search` or `nextcloud`.
 
 ## The run that counts: ee913b24, everything green
 
