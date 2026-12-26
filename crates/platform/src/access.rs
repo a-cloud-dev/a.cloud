@@ -1,6 +1,6 @@
 use acloud_core::capabilities::{
-    AccessiblePage, ActorKind, Capabilities, Grantee, Invocation, Member, PeopleAsked, PeoplePage,
-    Resource, ResourceShare, identity, peers,
+    AccessiblePage, Capabilities, Grantee, Invocation, Member, PeopleAsked, PeoplePage, Resource,
+    ResourceShare, peers,
 };
 use acloud_runtime::{Fault, Val};
 
@@ -8,50 +8,6 @@ use crate::convert::{
     case, field, list, malformed, optional, optional_text, record, string, strings, text, texts,
 };
 use crate::fault;
-
-pub(crate) async fn identity(
-    capabilities: &Capabilities,
-    invocation: &Invocation,
-    function: &str,
-    args: &[Val],
-) -> Result<Option<Val>, Fault> {
-    match (function, args) {
-        ("current", []) => {
-            let mut c = capabilities.connection().await.map_err(fault)?;
-            let actor = identity::actor(&mut c, invocation).await.map_err(fault)?;
-            let kind = match actor.kind {
-                ActorKind::User => "user",
-                ActorKind::Service => "service",
-            };
-            Ok(Some(record(vec![
-                ("id", string(actor.id)),
-                ("account", optional(actor.account.map(string))),
-                ("display-name", string(actor.display_name)),
-                ("language", optional(actor.language.map(string))),
-                ("time-zone", optional(actor.time_zone.map(string))),
-                ("kind", Val::Enum(kind.into())),
-            ])))
-        }
-        ("lookup", [ids]) => {
-            let mut c = capabilities.connection().await.map_err(fault)?;
-            let people = identity::people(&mut c, invocation, &texts(ids)?)
-                .await
-                .map_err(fault)?;
-            Ok(Some(Val::List(
-                people
-                    .into_iter()
-                    .map(|person| {
-                        record(vec![
-                            ("id", string(person.id)),
-                            ("display-name", string(person.display_name)),
-                        ])
-                    })
-                    .collect(),
-            )))
-        }
-        _ => Err(malformed()),
-    }
-}
 
 fn grantee(value: &Val) -> Result<Grantee, Fault> {
     let Val::Variant(name, payload) = value else {

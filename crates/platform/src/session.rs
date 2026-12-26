@@ -79,7 +79,6 @@ async fn shared(
     (function, args): (&str, &[Val]),
 ) -> Result<Option<Val>, Fault> {
     match name {
-        "identity" => access::identity(capabilities, invocation, function, args).await,
         "peers" => access::peers(capabilities, invocation, function, args).await,
         _ => Err(malformed()),
     }
@@ -148,12 +147,7 @@ impl PlatformSession for Session {
                 };
                 call.run(function, args).await
             }
-            "identity" if function == "caller" => {
-                Ok(Some(optional(ready.caller.clone().map(string))))
-            }
-            name @ ("identity" | "peers") => {
-                shared(name, capabilities, invocation, (function, args)).await
-            }
+            name @ ("peers") => shared(name, capabilities, invocation, (function, args)).await,
             _ => Err(malformed()),
         }
     }

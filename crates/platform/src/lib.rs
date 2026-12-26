@@ -7,6 +7,7 @@ mod directory;
 mod events;
 mod files;
 mod http;
+mod identity;
 mod jobs;
 mod live;
 mod log;
@@ -52,7 +53,10 @@ pub const WIT: [(&str, &str); 21] = [
         "transactions",
         <transactions::Transactions as capability::Capability>::ABOUT.wit,
     ),
-    ("identity", include_str!("../wit/identity.wit")),
+    (
+        "identity",
+        <identity::Identity as capability::Capability>::ABOUT.wit,
+    ),
     ("authorization", include_str!("../wit/authorization.wit")),
     ("sql", <sql::Sql as capability::Capability>::ABOUT.wit),
     (
@@ -144,6 +148,9 @@ impl Platform {
             Box::new(sql::Sql),
             Box::new(transactions::Transactions),
             Box::new(log::Log),
+            Box::new(identity::Identity {
+                host: capabilities.clone(),
+            }),
             Box::new(live::Live {
                 blobs: capabilities.blobs.clone(),
             }),

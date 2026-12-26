@@ -8,6 +8,7 @@ use crate::blobs::BlobCall;
 use crate::config::ConfigCall;
 use crate::directory::DirectoryCall;
 use crate::events::EventCall;
+use crate::identity::IdentityCall;
 use crate::jobs::JobCall;
 use crate::live::LiveCall;
 use crate::log::LogCall;
@@ -22,6 +23,7 @@ use crate::webhooks::WebhookCall;
 
 const ROUTED: &[(&str, &[(&str, bool)])] = &[
     ("secrets", SecretCall::FUNCTIONS),
+    ("identity", IdentityCall::FUNCTIONS),
     ("live", LiveCall::FUNCTIONS),
     ("blobs", BlobCall::FUNCTIONS),
     ("mail-submission", MailCall::FUNCTIONS),
