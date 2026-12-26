@@ -21,7 +21,6 @@ const READING: &[(&str, &[&str])] = &[
     ("live", &["read"]),
     ("mail-submission", &["identities", "submissions"]),
     ("peers", &["is-installed"]),
-    ("servers", &["list"]),
 ];
 
 pub(crate) fn allows(interface: &str, function: &str) -> bool {

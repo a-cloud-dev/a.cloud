@@ -78,7 +78,10 @@ pub const WIT: [(&str, &str); 21] = [
         "secrets",
         <secrets::Secrets as capability::Capability>::ABOUT.wit,
     ),
-    ("servers", include_str!("../wit/servers.wit")),
+    (
+        "servers",
+        <servers::Servers as capability::Capability>::ABOUT.wit,
+    ),
     ("files", include_str!("../wit/files.wit")),
     (
         "http-client",
@@ -131,6 +134,9 @@ impl Platform {
             Box::new(sql::Sql),
             Box::new(transactions::Transactions),
             Box::new(log::Log),
+            Box::new(servers::Servers {
+                servers: capabilities.servers.clone(),
+            }),
             Box::new(http::Gateway::new(capabilities.clone(), outbound)?),
         ]);
         Ok(Arc::new(Self {

@@ -10,11 +10,13 @@ use crate::log::LogCall;
 use crate::notifications::NotificationCall;
 use crate::search::SearchCall;
 use crate::secrets::SecretCall;
+use crate::servers::ServerCall;
 use crate::sql::SqlCall;
 use crate::transactions::TransactionCall;
 
 const ROUTED: &[(&str, &[(&str, bool)])] = &[
     ("secrets", SecretCall::FUNCTIONS),
+    ("servers", ServerCall::FUNCTIONS),
     ("log", LogCall::FUNCTIONS),
     ("transactions", TransactionCall::FUNCTIONS),
     ("sql", SqlCall::FUNCTIONS),
