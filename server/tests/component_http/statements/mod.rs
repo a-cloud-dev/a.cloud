@@ -4,7 +4,7 @@ use std::time::Duration;
 
 use acloud_core::Cloud;
 use acloud_core::capabilities::Capabilities;
-use acloud_core::plugins::DEFAULT_COMPONENT_SCOPE;
+use acloud_core::plugins::{DEFAULT_COMPONENT_SCOPE, WITHDRAWN_WITHIN};
 use acloud_core::secret::unix_now;
 use app::support::Account;
 use laravel::testing::prelude::*;
@@ -26,6 +26,7 @@ use proxy::Proxy;
 const PLUGIN: &str = "measured";
 const ITEMS: &[u8] = include_bytes!("../../fixtures/components/sql/measured_items.sql");
 const LONGER_THAN_EVERY_CACHE: Duration = Duration::from_millis(5300);
+const UNTIL_THE_CLOCK_KNOWS_EVERY_CHANGE: Duration = WITHDRAWN_WITHIN;
 const PAGE: &str = r#"{"name":"Measured","icon":"folder","nav":[]}"#;
 const SCOPES: &str = r#""acloud:platform/identity", "acloud:platform/authorization",
     "acloud:platform/sql", "acloud:platform/config", "acloud:platform/search",
@@ -89,6 +90,7 @@ impl Counted {
 
     async fn count(&self, path: &str, headers: &[(&str, &str)], expected: &str) -> Counts {
         let account = &self.world.member;
+        tokio::time::sleep(UNTIL_THE_CLOCK_KNOWS_EVERY_CHANGE).await;
         self.get(account, path, headers).await;
         tokio::time::sleep(LONGER_THAN_EVERY_CACHE).await;
         self.proxy.quiet().await;

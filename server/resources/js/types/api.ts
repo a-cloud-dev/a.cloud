@@ -102,9 +102,9 @@ export type ApiError = { code: string, message: string, field: string | null, };
 
 export type AppEntry = { id: string, name: string, icon: string, href: string, };
 
-export type AppPasswordTarget = { id: string, name: string, };
-
 export type AppLicences = { name: string, href: string, };
+
+export type AppPasswordTarget = { id: string, name: string, };
 
 export type AppTokenView = { id: number, name: string, createdAt: number, lastUsedAt: number | null, lastIp: string | null, app: AppPasswordTarget | null, };
 
