@@ -35,17 +35,20 @@ async fn blobs_of_retained_generations_survive_the_sweep(db: PgPool) -> TestResu
     assert!(
         world
             .plugins
-            .uninstall_component("base", None)
+            .installer
+            .uninstall("base", None)
             .await
             .is_err()
     );
     world
         .plugins
-        .set_component_desired_enabled(&unused.plugin, false, None)
+        .installer
+        .want(&unused.plugin, false, None)
         .await?;
     world
         .plugins
-        .uninstall_component(&unused.plugin, None)
+        .installer
+        .uninstall(&unused.plugin, None)
         .await?;
     sweep(&world).await?;
     assert!(world.cloud.blobs.local(&used).await.is_ok());
@@ -105,11 +108,13 @@ async fn assets_leave_with_their_version_and_give_their_blobs_back(db: PgPool) -
 
     world
         .plugins
-        .set_component_desired_enabled(&staged.plugin, false, None)
+        .installer
+        .want(&staged.plugin, false, None)
         .await?;
     world
         .plugins
-        .uninstall_component(&staged.plugin, None)
+        .installer
+        .uninstall(&staged.plugin, None)
         .await?;
 
     let released = pending_blobs(&world).await?;

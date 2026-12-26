@@ -180,7 +180,8 @@ async fn choosing_a_file_again_never_takes_writing_away_and_taking_back_does() {
 
     assert!(again.can_write);
     env.capabilities
-        .take_back_file(by(env.ada), node)
+        .gifts
+        .take_back(by(env.ada), node)
         .await
         .unwrap();
     let id = node.to_string();

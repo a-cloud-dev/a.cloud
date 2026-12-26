@@ -3,7 +3,7 @@ use serde_json::Value;
 use sqlx::PgPool;
 
 use crate::capabilities::CapabilityResult;
-use crate::plugins::Plugins;
+use crate::plugins::Installer;
 
 const INTERFACE: &str = "acloud:platform/sql";
 
@@ -56,7 +56,7 @@ async fn release(db: &PgPool, app: &str, digest: &str) -> CapabilityResult<Relea
     })
 }
 
-impl Plugins {
+impl Installer {
     pub async fn planned_migrations(
         &self,
         stores: &Stores,

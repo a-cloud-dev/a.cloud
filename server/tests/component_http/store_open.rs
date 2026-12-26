@@ -193,7 +193,7 @@ async fn a_new_file_comes_from_the_template_and_only_into_a_folder_of_ones_own()
         names.push(entry.name);
     }
     names.sort();
-    assert_eq!(names, ["Document 2.docx", "Document.docx"]);
+    assert_eq!(names, ["Document (1).docx", "Document.docx"]);
 }
 
 #[tokio::test]

@@ -1,4 +1,4 @@
-use acloud_core::capabilities::{Capabilities, CapabilityError, Giving};
+use acloud_core::capabilities::{CapabilityError, FileGifts, Giving};
 use acloud_dav::ClientAddress;
 use acloud_runtime::Identity;
 use axum::Extension;
@@ -36,9 +36,8 @@ pub(crate) async fn show(
         plugin: &plugin,
         person: account.user.id,
     };
-    let entry = Capabilities::new(cloud.db.clone())
-        .with_files(cloud.iam.clone())
-        .file_for_viewer(by, node)
+    let entry = FileGifts::new(cloud.db.clone(), cloud.iam.clone())
+        .for_viewer(by, node)
         .await
         .map_err(|error| match error {
             CapabilityError::Unavailable => Failure::from(laravel::abort(503)),

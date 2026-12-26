@@ -54,7 +54,7 @@ async fn take(world: &World, shelf: &Shelf, version: &str) -> Edition {
     world.sync().await;
     world.take_offer(PLUGIN).await;
     let plugins = &world.app.resolve::<Cloud>().await.plugins;
-    let page = plugins.component_page(PLUGIN, &digest).await;
+    let page = plugins.assets.page(PLUGIN, &digest).await;
     let page = page.expect("read the page").expect("a page");
     Edition {
         bundle: page.bundle_digest,

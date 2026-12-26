@@ -2,11 +2,11 @@ use std::collections::BTreeSet;
 
 use acloud_api::AdminOpenerView;
 use acloud_core::Cloud;
-use acloud_core::capabilities::DefaultFor;
+use acloud_core::capabilities::{DefaultFor, FileOpeners};
 use acloud_core::plugins::{DEFAULT_COMPONENT_SCOPE, InstalledPlugin};
 use laravel::prelude::*;
 
-use crate::http::handlers::plugin_choices::{capabilities, refused};
+use crate::http::handlers::plugin_choices::refused;
 use crate::http::{Failure, Result};
 use crate::services::store::catalog;
 use crate::support::Account;
@@ -40,8 +40,8 @@ pub(crate) async fn listed(
     if extensions.is_empty() {
         return Ok(Vec::new());
     }
-    let chosen = capabilities(cloud)
-        .default_for_all_of(DEFAULT_COMPONENT_SCOPE, &record.id)
+    let chosen = FileOpeners::new(cloud.db.clone())
+        .for_all_of(DEFAULT_COMPONENT_SCOPE, &record.id)
         .await
         .map_err(refused)?;
     Ok(extensions
@@ -60,7 +60,12 @@ pub(crate) async fn set(
     Valid(input): Valid<DefaultForAllInput>,
 ) -> Result<Redirect> {
     let not_found = || Failure::from(laravel::abort(404));
-    let record = cloud.plugins.get_plugin(&id).await?.ok_or_else(not_found)?;
+    let record = cloud
+        .plugins
+        .inventory
+        .plugin(&id)
+        .await?
+        .ok_or_else(not_found)?;
     if !extensions(&record).contains(&input.extension) {
         return Err(not_found());
     }
@@ -70,10 +75,10 @@ pub(crate) async fn set(
         extension: &input.extension,
         by: operator.user.id,
     };
-    let capabilities = capabilities(&cloud);
+    let openers = FileOpeners::new(cloud.db.clone());
     match input.is_default {
-        true => capabilities.set_open_default(wanted, &id).await,
-        false => capabilities.unset_open_default(wanted, Some(&id)).await,
+        true => openers.set(wanted, &id).await,
+        false => openers.unset(wanted, Some(&id)).await,
     }
     .map_err(refused)?;
     Ok(Redirect::back())

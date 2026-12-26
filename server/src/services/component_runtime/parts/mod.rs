@@ -246,6 +246,7 @@ impl Engine {
     async fn settle_parts(self: &Arc<Self>) -> Result<(), acloud_base::Error> {
         let plugins = &self.cloud.plugins;
         let wanted: HashMap<String, PermanentPart> = plugins
+            .inventory
             .permanent_parts(DEFAULT_COMPONENT_SCOPE)
             .await?
             .into_iter()

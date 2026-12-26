@@ -3,7 +3,7 @@ use acloud_base::audit::{Event, Outcome, append};
 use crate::error::Result;
 use crate::secret::unix_now;
 
-use super::super::Plugins;
+use super::super::Generations;
 
 const UNBOUND: &str = include_str!("../../../sql/plugins/unbound_connection.sql");
 const NOTE_DENIAL: &str = include_str!("../../../sql/plugins/note_component_denial.sql");
@@ -25,8 +25,8 @@ pub(crate) enum Unbound {
     Missing,
 }
 
-impl Plugins {
-    pub(crate) async fn note_component_denial(
+impl Generations {
+    pub(crate) async fn note_denial(
         &self,
         scope: &str,
         generation: i64,
@@ -57,7 +57,7 @@ impl Plugins {
         Ok(())
     }
 
-    pub(crate) async fn why_component_is_unbound(
+    pub(crate) async fn why_unbound(
         &self,
         scope: &str,
         generation: i64,
@@ -73,7 +73,7 @@ impl Plugins {
             .await?)
     }
 
-    pub async fn live_component_digest(
+    pub async fn digest_of(
         &self,
         scope: &str,
         generation: i64,

@@ -139,7 +139,9 @@ async fn a_person_who_lost_the_app_neither_sees_nor_calls_its_tools() {
         .save_policies(&By::System("test"), &open)
         .await
         .expect("policies");
-    cloud.plugins.settle_newest().await.expect("settled");
+    acloud_base::rights::settle_newest(&cloud.db)
+        .await
+        .expect("settled");
     let (ok, text) = call(&writer, "tools_list", json!({})).await;
     assert!(ok && text.contains("titles:before"), "{text}");
     assert!(!text.contains("after"), "{text}");

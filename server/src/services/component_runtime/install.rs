@@ -66,26 +66,26 @@ fn described(app: &AppInstall) -> Option<Vec<PluginArtwork>> {
     Some(files.iter().map(|(file, _)| file.clone()).collect())
 }
 
+fn requested(app: &AppInstall) -> Vec<RequestedCapability<'_>> {
+    app.capabilities
+        .iter()
+        .map(|(capability, resource)| RequestedCapability {
+            capability,
+            resource: resource.as_deref(),
+        })
+        .collect()
+}
+
 impl Engine {
     pub(super) async fn install_app(&self, app: AppInstall) -> Result<Generation, RuntimeFailure> {
         let app = compressed(app).await?;
         let _switching = self.switching.lock().await;
         let blob_hash = app.code.hash();
-        let capabilities: Vec<_> = app
-            .capabilities
-            .iter()
-            .map(|(capability, resource)| RequestedCapability {
-                capability,
-                resource: resource.as_deref(),
-            })
-            .collect();
+        let capabilities = requested(&app);
         let artwork = described(&app);
         let plugins = &self.cloud.plugins;
-        let is_first = !plugins
-            .list_plugins()
-            .await?
-            .iter()
-            .any(|known| known.id == app.plugin);
+        let known = plugins.inventory.plugins().await?;
+        let is_first = !known.iter().any(|known| known.id == app.plugin);
         let install = ComponentInstall {
             scope: DEFAULT_COMPONENT_SCOPE,
             staging: staging(&app, &blob_hash),
@@ -98,9 +98,10 @@ impl Engine {
             cutover: Cutover::Drain,
             turn_on: app.turn_on || is_first,
         };
-        let planned = plugins.plan_component_install(&install).await?;
+        let planned = plugins.installer.plan(&install).await?;
         let number = plugins
-            .active_component_number(DEFAULT_COMPONENT_SCOPE)
+            .generations
+            .active_number(DEFAULT_COMPONENT_SCOPE)
             .await?
             .unwrap_or(0)
             + 1;
@@ -111,7 +112,8 @@ impl Engine {
         let ready = self.ready(&app, first).await;
         let outcome = match self.with_parts(ready, &prepared).await {
             Ok(()) => plugins
-                .install_component(&install, &planned)
+                .installer
+                .install(&install, &planned)
                 .await
                 .map_err(RuntimeFailure::from),
             Err(error) => Err(error),
@@ -153,6 +155,7 @@ impl Engine {
                 self.stage(staging).await?;
                 self.cloud
                     .plugins
+                    .installer
                     .prepare_release_store(sql, &app.plugin, &app.digest)
                     .await
                     .map_err(schema)?;
@@ -161,12 +164,14 @@ impl Engine {
             (Code::New(_), None) => {
                 self.cloud
                     .plugins
+                    .installer
                     .prepare_package_store(sql, &app.plugin, &app.manifest, &app.migrations)
                     .await
             }
             (Code::Stored(_), _) => {
                 self.cloud
                     .plugins
+                    .installer
                     .prepare_release_store(sql, &app.plugin, &app.digest)
                     .await
             }
@@ -176,7 +181,7 @@ impl Engine {
     }
 
     async fn stage(&self, staging: &ComponentStaging<'_>) -> Result<(), RuntimeFailure> {
-        match self.cloud.plugins.stage_component_artifact(staging).await {
+        match self.cloud.plugins.installer.stage(staging).await {
             Ok(true) => Ok(()),
             Ok(false) => Err(ComponentError::AdmissionRefused.into()),
             Err(ComponentError::Core(error)) if error.is_unique_violation() => Ok(()),

@@ -1,5 +1,6 @@
 use std::time::{Duration, Instant};
 
+use acloud_base::rights::settle_newest;
 use acloud_core::plugins::Verdict;
 use sqlx::PgPool;
 
@@ -44,7 +45,7 @@ async fn rights_benchmark(db: PgPool) -> TestResult {
             .execute(&stage.world.db)
             .await?;
         let started = Instant::now();
-        stage.world.plugins.settle_newest().await?;
+        settle_newest(&stage.world.db).await?;
         settles.push(started.elapsed());
     }
     report("one statement", statements);

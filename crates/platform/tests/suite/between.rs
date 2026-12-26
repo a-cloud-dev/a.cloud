@@ -54,10 +54,7 @@ async fn a_grant_revoked_between_two_calls_of_one_request_stops_the_second() {
 
     let revoke = async {
         let plugins = &env.cloud.plugins;
-        plugins
-            .revoke_component_capability(&grant, None)
-            .await
-            .unwrap();
+        plugins.permissions.revoke(&grant, None).await.unwrap();
     };
     let (before, after) = around_a_change(&env, env.ada, &["get", "label"], revoke).await;
 
