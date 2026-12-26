@@ -12,8 +12,15 @@ fn is_ocs(path: &str) -> bool {
 
 pub fn configure(errors: &mut Errors, _config: &laravel::config::Config) {
     errors.render(back_without_what_was_typed);
-    errors.respond(reshape);
+    errors.respond(|response, error, request| {
+        let mut answer = reshape(response, error, request);
+        answer.extensions_mut().insert(Refused);
+        answer
+    });
 }
+
+#[derive(Clone, Copy)]
+pub struct Refused;
 
 fn back_without_what_was_typed(
     invalid: &InvalidInput,
