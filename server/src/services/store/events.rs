@@ -71,7 +71,7 @@ pub(crate) async fn offered(
         one.consumer == plugin || is_newly_sent
     });
     let refused =
-        plugins::refusals(&mut *cloud.connection().await?, DEFAULT_COMPONENT_SCOPE).await?;
+        acloud_rights::refusals(&mut *cloud.connection().await?, DEFAULT_COMPONENT_SCOPE).await?;
     let mut views = Vec::new();
     for one in shown {
         let is_turned_off = refused.event(&one.consumer, &one.source, &one.name);

@@ -10,7 +10,7 @@ async fn one_server_listens_over_two_connections_however_much_it_hears(db: PgPoo
     let data = tempfile::tempdir().expect("tempdir");
     let cloud = Cloud::with_pool(db.clone(), data.path()).expect("cloud");
     let live = LiveFeeds::new(&cloud);
-    let rights = cloud.plugins.rights();
+    let rights = cloud.rights();
     while rights.leased_revision().is_none() {
         tokio::time::sleep(std::time::Duration::from_millis(5)).await;
     }

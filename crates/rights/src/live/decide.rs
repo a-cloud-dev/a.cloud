@@ -1,6 +1,6 @@
-use acloud_rights::zones::{TargetKind, TrustContext, decide};
+use crate::zones::{TargetKind, TrustContext, decide};
 
-use super::super::components::ComponentHop;
+use super::hop::Hop;
 use super::snapshot::{Generation, Snapshot};
 
 #[derive(Clone, Copy, Debug)]
@@ -52,7 +52,7 @@ pub(super) enum Question<'a> {
 
 pub(super) enum Answer {
     Unknown,
-    Decided(Verdict<Option<ComponentHop>>),
+    Decided(Verdict<Option<Hop>>),
 }
 
 impl Snapshot {
@@ -125,7 +125,7 @@ fn service_refusal(name: &str, question: Question<'_>) -> Option<&'static str> {
 fn bound<'a>(
     generation: &'a Generation,
     question: Question<'a>,
-) -> Result<(&'a str, Option<ComponentHop>), &'static str> {
+) -> Result<(&'a str, Option<Hop>), &'static str> {
     match question {
         Question::Enter { plugin, digest } => generation
             .members

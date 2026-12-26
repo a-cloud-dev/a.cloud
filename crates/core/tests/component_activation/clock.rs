@@ -5,9 +5,9 @@ use std::time::{Duration, Instant};
 
 use acloud_base::{Error, Result};
 use acloud_core::Cloud;
-use acloud_core::plugins::Rights;
 use acloud_core::testing::rights::mute_notifications;
 use acloud_core::users::UserUpdate;
+use acloud_rights::Rights;
 use sqlx::{PgPool, postgres::PgPoolOptions};
 use tempfile::TempDir;
 use tokio::io::{AsyncReadExt, copy, sink};
@@ -57,7 +57,7 @@ async fn second(db: &PgPool, bus: Bus) -> TestResult<Second> {
         .await?;
     let data = tempfile::tempdir()?;
     let cloud = Cloud::with_options(own.clone(), data.path(), None, url.as_deref())?;
-    let rights = cloud.plugins.rights();
+    let rights = cloud.rights();
     leased(&rights).await?;
     Ok(Second {
         cloud,

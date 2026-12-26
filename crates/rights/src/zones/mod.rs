@@ -19,9 +19,7 @@ pub use model::{
     ZoneSnapshot,
 };
 pub use origin::Origin;
-pub use policy::{
-    decide, files_decision, parse_cidr, resolve_trust, trust_in_zone,
-};
+pub use policy::{decide, files_decision, parse_cidr, resolve_trust, trust_in_zone};
 pub use saving::{SaveRefusal, refusal_to_save};
 
 #[derive(Clone, Copy, Debug)]

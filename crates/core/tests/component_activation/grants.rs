@@ -1,8 +1,7 @@
 use acloud_core::iam::By;
-use acloud_core::plugins::{
-    self, ComponentError, ComponentGrant, KNOWN_CAPABILITIES, SERVICE_IDENTITY_CAPABILITY,
-};
+use acloud_core::plugins::{self, ComponentError, ComponentGrant};
 use acloud_core::testing::committed;
+use acloud_rights::{KNOWN_CAPABILITIES, SERVICE_IDENTITY_CAPABILITY};
 use serde_json::json;
 use sqlx::PgPool;
 

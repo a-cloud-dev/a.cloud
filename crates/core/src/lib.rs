@@ -37,6 +37,7 @@ use std::time::Duration;
 use acloud_base::{Db, Error, Result, error, secret};
 use acloud_files::blobs::{Blobs, Remote};
 use acloud_files::uploads::Uploads;
+use acloud_rights::Rights;
 use acloud_rights::zones::Access;
 use acloud_search::Search;
 use sqlx::pool::PoolConnection;
@@ -120,6 +121,11 @@ impl Cloud {
     pub async fn all_groups(&self) -> Result<Vec<acloud_people::groups::Group>> {
         let mut connection = self.base.connection().await?;
         acloud_people::groups::groups(&mut connection, acloud_people::groups::Which::All).await
+    }
+
+    #[must_use]
+    pub fn rights(&self) -> Rights {
+        Rights::new(self.db.clone(), self.plugins.proof())
     }
 
     pub async fn connection(&self) -> Result<PoolConnection<Postgres>> {

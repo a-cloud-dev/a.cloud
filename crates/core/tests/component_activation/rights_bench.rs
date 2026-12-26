@@ -1,7 +1,7 @@
 use std::time::{Duration, Instant};
 
 use acloud_base::rights::settle_newest;
-use acloud_core::plugins::Verdict;
+use acloud_rights::Verdict;
 use sqlx::PgPool;
 
 use crate::rights::{leased, staged};
@@ -20,7 +20,7 @@ fn report(label: &str, mut samples: Vec<Duration>) {
 #[ignore = "benchmark"]
 async fn rights_benchmark(db: PgPool) -> TestResult {
     let stage = staged(db).await?;
-    let rights = stage.world.plugins.rights();
+    let rights = stage.world.cloud.rights();
     leased(&rights).await?;
     let mut after = Vec::with_capacity(CHECKS);
     for _ in 0..CHECKS {

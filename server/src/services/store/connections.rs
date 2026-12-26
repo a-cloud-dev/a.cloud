@@ -78,7 +78,7 @@ pub(crate) async fn connect(
             .find(|row| row.plugin == member.plugin && row.digest == member.digest)
     });
     let refused =
-        plugins::refusals(&mut *cloud.connection().await?, DEFAULT_COMPONENT_SCOPE).await?;
+        acloud_rights::refusals(&mut *cloud.connection().await?, DEFAULT_COMPONENT_SCOPE).await?;
     let mut connected = Connected {
         connections: Vec::new(),
         choices: Vec::new(),

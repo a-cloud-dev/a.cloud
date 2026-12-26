@@ -2,9 +2,9 @@ use acloud_core::iam::By;
 use std::time::{Duration, Instant};
 
 use acloud_core::Cloud;
-use acloud_rights::zones::{ExposurePolicy, OutsideUi, TargetKind};
 use acloud_core::testing::plugin_fill::installed_stub;
 use acloud_platform::{Appended, LiveFeeds, LiveRooms, Room, RoomEvent};
+use acloud_rights::zones::{ExposurePolicy, OutsideUi, TargetKind};
 use sqlx::PgPool;
 
 type TestResult<T = ()> = Result<T, Box<dyn std::error::Error>>;

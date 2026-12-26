@@ -9,9 +9,9 @@ use acloud_core::capabilities::FREE_INTERFACES;
 use acloud_core::plugins::{
     self, ArtifactRef, ComponentEdge, ComponentError, ComponentPlan, DEFAULT_COMPONENT_SCOPE,
     InstalledComponent, MAX_COMPONENT_NODES, PluginRegistry, Which, component_interface_offers,
-    is_known_capability, port_capability,
 };
 use acloud_plugins::LookupsSection;
+use acloud_rights::{is_known_capability, port_capability};
 use serde_json::Value;
 
 use crate::http::handlers::admin_component_views as views;

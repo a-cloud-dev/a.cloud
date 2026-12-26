@@ -325,7 +325,6 @@ version = "0.7.0"
 dependencies = [
  "acloud-api",
  "acloud-base",
- "acloud-core",
  "acloud-rights",
  "bytes",
  "ed25519-dalek",
@@ -371,6 +370,7 @@ version = "0.7.0"
 dependencies = [
  "acloud-base",
  "acloud-people",
+ "async-trait",
  "ipnet",
  "serde",
  "serde_json",

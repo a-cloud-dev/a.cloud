@@ -1,7 +1,8 @@
 use acloud_core::backup::AppKey;
 use acloud_core::iam::By;
-use acloud_core::plugins::{self, ComponentGrant, ComponentHop, Cutover};
+use acloud_core::plugins::{self, ComponentGrant, Cutover};
 use acloud_core::testing::committed;
+use acloud_rights::Hop;
 use serde_json::json;
 use sqlx::PgPool;
 
@@ -57,7 +58,7 @@ async fn rights_revision(world: &World) -> TestResult<i64> {
     )
 }
 
-async fn hops(world: &World) -> TestResult<Vec<Option<ComponentHop>>> {
+async fn hops(world: &World) -> TestResult<Vec<Option<Hop>>> {
     let mut answers = Vec::new();
     for generation in [1, 2] {
         for (consumer, interface) in [("app", QUERY), ("middle", STORE)] {

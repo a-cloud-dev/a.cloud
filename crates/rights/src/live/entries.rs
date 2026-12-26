@@ -1,19 +1,19 @@
 use std::collections::HashMap;
 
+use acloud_base::Result;
 use sqlx::PgConnection;
 
 use super::decide::{Actor, Answer, Question, Verdict, Who};
 use super::snapshot::{Accounts, Snapshot};
-use acloud_rights::zones::ZoneSnapshot;
-use crate::error::Result;
+use crate::zones::ZoneSnapshot;
 
-pub(crate) struct Entries {
+pub struct Entries {
     active: HashMap<String, i64>,
     snapshot: Snapshot,
 }
 
 impl Entries {
-    pub(crate) async fn load(state: &mut PgConnection, people: Vec<i64>) -> Result<Self> {
+    pub async fn load(state: &mut PgConnection, people: Vec<i64>) -> Result<Self> {
         let active: Vec<(String, i64)> = sqlx::query_as(
             "SELECT scope, active_generation FROM plugin_component_scopes
              WHERE active_generation IS NOT NULL",
@@ -26,16 +26,11 @@ impl Entries {
         })
     }
 
-    pub(crate) fn zones(&self) -> &ZoneSnapshot {
+    pub fn zones(&self) -> &ZoneSnapshot {
         &self.snapshot.zones
     }
 
-    pub(crate) fn enter(
-        &self,
-        scope: &str,
-        zone: &str,
-        (user, plugin): (i64, &str),
-    ) -> Option<&str> {
+    pub fn enter(&self, scope: &str, zone: &str, (user, plugin): (i64, &str)) -> Option<&str> {
         let generation = *self.active.get(scope)?;
         let members = &self.snapshot.scopes.get(scope)?.get(&generation)?.members;
         let digest = members.get(plugin)?;

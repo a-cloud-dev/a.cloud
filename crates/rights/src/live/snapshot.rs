@@ -2,13 +2,13 @@ use std::collections::HashMap;
 
 use sqlx::{FromRow, PgConnection, PgPool};
 
-use acloud_rights::zones::{ZoneSnapshot, load_zones};
-use crate::error::Result;
+use acloud_base::Result;
 use acloud_base::transactions::begin_snapshot;
 
-use super::super::components::ComponentHop;
+use super::hop::Hop;
+use crate::zones::{ZoneSnapshot, load_zones};
 
-const EDGES: &str = include_str!("../../../sql/plugins/rights/edges.sql");
+const EDGES: &str = include_str!("../../sql/live/edges.sql");
 
 pub(super) enum Accounts {
     All,
@@ -23,7 +23,7 @@ pub(super) struct Account {
 #[derive(Default)]
 pub(super) struct Generation {
     pub(super) members: HashMap<String, String>,
-    pub(super) edges: HashMap<String, HashMap<String, ComponentHop>>,
+    pub(super) edges: HashMap<String, HashMap<String, Hop>>,
 }
 
 pub(super) struct Snapshot {
@@ -40,7 +40,7 @@ struct EdgeRow {
     consumer: String,
     interface_id: String,
     #[sqlx(flatten)]
-    hop: ComponentHop,
+    hop: Hop,
 }
 
 #[derive(FromRow)]

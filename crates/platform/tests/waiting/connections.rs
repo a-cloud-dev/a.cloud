@@ -5,8 +5,9 @@ use acloud_core::testing::committed;
 use std::collections::BTreeMap;
 
 use acloud_base::audit::{Filter, Recorded};
-use acloud_core::plugins::{self, ArtifactRef, ComponentSubscription, Verdict};
+use acloud_core::plugins::{self, ArtifactRef, ComponentSubscription};
 use acloud_platform::{Claim, Work, WorkQueue};
+use acloud_rights::Verdict;
 use serde_json::{Value, json};
 use sqlx::PgPool;
 

@@ -1,6 +1,7 @@
 use crate::iam::By;
-use crate::plugins::{self, Actor, ComponentHop, Trust, Verdict, Which, Who};
+use crate::plugins::{self, Trust, Which};
 use crate::testing::committed;
+use acloud_rights::{Actor, Hop, Verdict, Who};
 use std::error::Error;
 
 use crate::{
@@ -272,7 +273,7 @@ impl World {
         generation: i64,
         consumer: &str,
         interface: &str,
-    ) -> TestResult<Option<ComponentHop>> {
+    ) -> TestResult<Option<Hop>> {
         Ok(
             match self.verdict(scope, generation, consumer, interface).await? {
                 Verdict::Allowed(hop) => Some(hop),
@@ -287,14 +288,14 @@ impl World {
         generation: i64,
         consumer: &str,
         interface: &str,
-    ) -> TestResult<Verdict<ComponentHop>> {
+    ) -> TestResult<Verdict<Hop>> {
         let actor = Actor {
             scope,
             generation,
             who: Who::Service(consumer),
             zone: "",
         };
-        let rights = self.plugins.rights();
+        let rights = self.cloud.rights();
         Ok(rights.hop(&actor, consumer, interface).await?)
     }
 

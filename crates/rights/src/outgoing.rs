@@ -1,10 +1,12 @@
-use sqlx::PgConnection;
 use std::collections::HashMap;
 
-pub(super) const ANYWHERE: &str = "outbound-any";
-pub(super) const SOMEWHERE: &str = "outbound";
-pub(super) const LOOKUPS: &str = "lookups";
-const ALLOWED: &str = include_str!("../../../sql/plugins/component_allowed_outgoing.sql");
+use acloud_base::Result;
+use sqlx::PgConnection;
+
+pub(crate) const ANYWHERE: &str = "outbound-any";
+pub(crate) const SOMEWHERE: &str = "outbound";
+pub(crate) const LOOKUPS: &str = "lookups";
+const ALLOWED: &str = include_str!("../sql/allowed_outgoing.sql");
 
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct OutgoingRight {
@@ -82,7 +84,7 @@ pub async fn outgoing(
     c: &mut PgConnection,
     scope: &str,
     plugins: &[&str],
-) -> crate::Result<HashMap<String, AllowedOutgoing>> {
+) -> Result<HashMap<String, AllowedOutgoing>> {
     let found: Vec<Allowed> = sqlx::query_as(ALLOWED)
         .bind(scope)
         .bind(plugins)

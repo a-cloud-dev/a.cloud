@@ -35,7 +35,7 @@ use std::sync::Arc;
 use acloud_core::capabilities::{
     CapabilityError, FREE_INTERFACES, Invocation as CoreInvocation, Principal, grant,
 };
-use acloud_core::plugins::is_known_capability;
+use acloud_rights::is_known_capability;
 use acloud_runtime::{
     Fault, FaultKind, Identity, Invocation, PlatformInterface, PlatformProvider, PlatformSession,
     WitError,

@@ -1,7 +1,7 @@
 use acloud_core::plugins::{
-    self, ArtifactRef, ComponentError, Cutover, Expected, PROVIDER_OFF, ResolveError, To, Verdict,
-    Which,
+    self, ArtifactRef, ComponentError, Cutover, Expected, ResolveError, To, Which,
 };
+use acloud_rights::{PROVIDER_OFF, Verdict};
 use sqlx::PgPool;
 
 use crate::support::{Chain, QUERY, SCOPE, STORE, TestResult, World, chain, spec, world};

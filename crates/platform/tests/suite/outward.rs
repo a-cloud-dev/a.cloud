@@ -2,11 +2,11 @@ use std::collections::BTreeSet;
 use std::io;
 use std::net::{IpAddr, SocketAddr};
 
-use acloud_rights::zones::{ZoneSnapshot, parse_cidr};
 use acloud_platform::testing::rdata::tlsa::{CertUsage, Matching, Selector};
 use acloud_platform::testing::rdata::{A, AAAA, MX, PTR, TLSA, TXT};
 use acloud_platform::testing::{Name, RData, RecordType, TTL, resolver_of};
 use acloud_platform::{Outward, Surroundings};
+use acloud_rights::zones::{ZoneSnapshot, parse_cidr};
 use acloud_runtime::{Failure, Finding, LookupKind, Records};
 
 fn name(text: &str) -> Name {

@@ -1,70 +1,13 @@
 use acloud_base::Tx;
 use acloud_people::By;
-use acloud_rights::{Grant, decide, give, take_back};
+use acloud_rights::{
+    Grant, Refusal, decide, give, is_known_capability, is_port_capability, reserve_port, take_back,
+};
 use sqlx::PgConnection;
 
-use super::capabilities::CAPABILITIES;
 use super::check_scope;
 use super::error::ComponentError;
 use super::generations::lock_scope;
-use super::outgoing::SOMEWHERE;
-use super::ports::require_free_port;
-use acloud_rights::Refusal as ComponentRefusal;
-
-pub const KNOWN_CAPABILITIES: [&str; CAPABILITIES.len()] = names();
-
-const fn names() -> [&'static str; CAPABILITIES.len()] {
-    let mut all = [""; CAPABILITIES.len()];
-    let mut index = 0;
-    while index < all.len() {
-        all[index] = CAPABILITIES[index].name;
-        index += 1;
-    }
-    all
-}
-
-#[derive(Clone, Debug, PartialEq, Eq)]
-pub struct CapabilitySentence {
-    pub title: String,
-    pub hint: String,
-}
-
-pub fn capability_sentence(
-    capability: &str,
-    resource: Option<&str>,
-    language: &str,
-) -> CapabilitySentence {
-    let is_german = language == "de";
-    let found = CAPABILITIES.iter().find(|known| known.name == capability);
-    let (title, hint) = match found {
-        Some(known) if is_german => known.german,
-        Some(known) => known.english,
-        None if is_german => (
-            "Eine weitere Berechtigung nutzen ({name})",
-            "Dieser Server hat dafür keine Beschreibung",
-        ),
-        None => (
-            "Use an extra permission ({name})",
-            "This server has no description for it",
-        ),
-    };
-    let whole = resource.unwrap_or_default();
-    let (host, port) = match whole.rsplit_once(':') {
-        Some(parts) if capability == SOMEWHERE => parts,
-        _ => (whole, whole),
-    };
-    CapabilitySentence {
-        title: title
-            .replace("{host}", host)
-            .replace("{port}", port)
-            .replace("{name}", capability),
-        hint: hint.to_owned(),
-    }
-}
-
-pub fn is_known_capability(capability: &str) -> bool {
-    KNOWN_CAPABILITIES.contains(&capability)
-}
 
 const DECLARES: &str = include_str!("../../../sql/plugins/component_declares_capability.sql");
 const ALLOWS: &str = include_str!("../../../sql/plugins/component_capability.sql");
@@ -127,7 +70,7 @@ pub async fn grant(
     by.administering(c).await?;
     lock_scope(c, grant.scope).await?;
     grant_on(c, grant, digest, by).await?;
-    let refusal = ComponentRefusal::permission(grant.plugin, grant.capability, grant.resource);
+    let refusal = Refusal::permission(grant.plugin, grant.capability, grant.resource);
     decide(c, grant.scope, &refusal, true, by).await?;
     Ok(())
 }
@@ -168,32 +111,20 @@ pub(super) async fn grant_on(
     if !is_declared {
         return Err(ComponentError::NotDeclared);
     }
-    require_free_port(tx, grant).await?;
+    require_free_port(tx, &stored).await?;
     give(tx, &stored, by).await?;
     Ok(())
 }
 
-#[cfg(test)]
-mod tests {
-    use super::{KNOWN_CAPABILITIES, capability_sentence};
-
-    #[test]
-    fn every_capability_is_said_in_words_in_both_languages() {
-        for capability in KNOWN_CAPABILITIES {
-            for language in ["en", "de"] {
-                let said = capability_sentence(capability, Some("api.example.org"), language);
-                assert!(!said.title.contains(capability), "{said:?}");
-                assert!(
-                    !said.title.contains('{') && !said.hint.is_empty(),
-                    "{said:?}"
-                );
-            }
-        }
-        let address = capability_sentence("http", Some("api.example.org"), "de");
-        assert!(address.title.contains("api.example.org"));
-        let port = capability_sentence("inbound", Some("7400"), "en");
-        assert!(port.title.ends_with("port 7400"));
-        let unknown = capability_sentence("clock:set", None, "de");
-        assert!(unknown.title.contains("(clock:set)"));
+async fn require_free_port(tx: &mut PgConnection, grant: &Grant<'_>) -> Result<(), ComponentError> {
+    if !is_port_capability(grant.capability) || grant.resource.is_empty() {
+        return Ok(());
+    }
+    match reserve_port(tx, grant.resource, grant.app).await? {
+        Some(holder) => Err(ComponentError::PortTaken {
+            port: grant.resource.to_owned(),
+            app: holder.name,
+        }),
+        None => Ok(()),
     }
 }

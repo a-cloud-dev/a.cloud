@@ -11,7 +11,7 @@ use super::check_scope;
 use super::error::ComponentError;
 use super::generations::{bump_revision, lock_scope};
 use super::resolve::ArtifactRef;
-use acloud_rights::{Refusal as ComponentRefusal, decide};
+use acloud_rights::{Refusal, decide};
 
 const PLATFORM_EVENTS: [(&str, &str, &str); 6] = [
     (
@@ -96,7 +96,7 @@ pub async fn subscribe(
     let c = tx.conn().await?;
     let administrator = by.administering(c).await?;
     lock_scope(c, scope).await?;
-    let refusal = ComponentRefusal::event(
+    let refusal = Refusal::event(
         &subscription.consumer,
         &subscription.source,
         &subscription.name,

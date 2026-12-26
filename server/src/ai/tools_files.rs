@@ -119,12 +119,12 @@ mod tests {
     use std::path::Path;
 
     use acloud_base::{ADMINISTER, Error};
-    use acloud_rights::zones::{TrustContext, ZoneSnapshot};
     use acloud_core::testing::filing::Put;
     use acloud_core::users::NewUser;
     use acloud_core::{Cloud, CloudConfig};
     use acloud_files::blobs::Remote;
     use acloud_files::testing::FolderStore;
+    use acloud_rights::zones::{TrustContext, ZoneSnapshot};
     use serde_json::json;
 
     use super::{ToolEnv, find_photos};

@@ -12,9 +12,9 @@ pub use documents::{Appended, Backlog, LiveDocument, LiveOp};
 pub use members::{LiveMember, Membership};
 pub use plugin::LiveDocuments;
 
-use acloud_rights::zones::Access;
 use acloud_core::events::EventBus;
 use acloud_core::iam::Iam;
+use acloud_rights::zones::Access;
 
 pub const LIVE_ROOMS: &str = "acloud_plugin_rooms";
 const RIGHTS_CHANNELS: [&str; 2] = ["acloud_plugin_room_rights", "acloud_plugin_rights"];

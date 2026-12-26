@@ -162,9 +162,9 @@ mod tests {
     use std::sync::atomic::{AtomicBool, Ordering};
 
     use acloud_base::rights::WITHDRAWN_WITHIN;
-    use acloud_rights::zones::Origin;
     use acloud_core::capabilities::RoomRights;
     use acloud_core::identity::SessionKey;
+    use acloud_rights::zones::Origin;
     use tokio::sync::Notify;
 
     use super::house::{Ending, Stay};

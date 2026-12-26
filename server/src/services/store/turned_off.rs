@@ -5,17 +5,14 @@ use acloud_api::{
     StoreSubscriptionView, StoreTurnedOff,
 };
 use acloud_core::Cloud;
-use acloud_core::plugins::{self, ComponentRefusals, DEFAULT_COMPONENT_SCOPE};
+use acloud_core::plugins::{self, DEFAULT_COMPONENT_SCOPE};
 use acloud_plugins::unversioned;
+use acloud_rights::Refusals;
 
 use super::catalog::manifest_of;
 use super::connections::Connected;
 
-pub(crate) fn mark(
-    refused: &ComponentRefusals,
-    plugin: &str,
-    permissions: &mut [StorePermissionView],
-) {
+pub(crate) fn mark(refused: &Refusals, plugin: &str, permissions: &mut [StorePermissionView]) {
     for view in permissions {
         let wanted = &view.permission;
         view.is_turned_off =
@@ -24,7 +21,7 @@ pub(crate) fn mark(
     }
 }
 
-pub(crate) fn mark_connections(refused: &ComponentRefusals, connected: &mut Connected) {
+pub(crate) fn mark_connections(refused: &Refusals, connected: &mut Connected) {
     let choices = connected
         .choices
         .iter_mut()
@@ -84,7 +81,7 @@ async fn connections(
         .map(|import| unversioned(&import.interface))
         .collect();
     let refused =
-        plugins::refusals(&mut *cloud.connection().await?, DEFAULT_COMPONENT_SCOPE).await?;
+        acloud_rights::refusals(&mut *cloud.connection().await?, DEFAULT_COMPONENT_SCOPE).await?;
     let mut listed = Vec::new();
     for found in refused.of(plugin) {
         if found.kind != "connection" || !imported.contains(found.subject.as_str()) {

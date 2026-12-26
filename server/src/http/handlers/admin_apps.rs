@@ -91,7 +91,7 @@ async fn app_data(
     let versions = versions(&cloud, &id, &found.language).await?;
     let subscriptions = events::installed(&cloud, &id, &found.language).await?;
     let refused =
-        plugins::refusals(&mut *cloud.connection().await?, DEFAULT_COMPONENT_SCOPE).await?;
+        acloud_rights::refusals(&mut *cloud.connection().await?, DEFAULT_COMPONENT_SCOPE).await?;
     let mut permissions = views::described(permissions_of(entry, &record), &found.language);
     turned_off::mark(&refused, &id, &mut permissions);
     if let Some(manifest) = catalog::manifest_of(&record) {

@@ -9,7 +9,6 @@ plugins = [
     "plugin_component_artifacts",
     "plugin_component_assets",
     "plugin_component_authorities",
-    "plugin_component_denials",
     "plugin_component_earlier_editions",
     "plugin_component_edges",
     "plugin_component_exports",

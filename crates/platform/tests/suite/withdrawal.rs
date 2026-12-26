@@ -2,8 +2,9 @@ use acloud_core::testing::committed;
 use std::time::{Duration, Instant};
 
 use acloud_core::iam::By;
-use acloud_core::plugins::{self, ComponentGrant, Rights};
+use acloud_core::plugins::{self, ComponentGrant};
 use acloud_core::{Cloud, CloudConfig};
+use acloud_rights::Rights;
 
 use crate::drive::MAIN;
 use crate::harness::{Env, NOTES, SCOPE};
@@ -151,7 +152,7 @@ async fn without_a_database_an_answer_that_is_still_arriving_ends() {
 }
 
 pub async fn leased(env: &Env) -> Rights {
-    let rights = env.cloud.plugins.rights();
+    let rights = env.cloud.rights();
     while rights.leased_revision().is_none() {
         tokio::time::sleep(Duration::from_millis(20)).await;
     }

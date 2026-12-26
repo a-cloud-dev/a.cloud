@@ -1,21 +1,20 @@
 mod decide;
 mod entries;
+mod hop;
 mod snapshot;
 
 use std::sync::atomic::{AtomicU64, Ordering};
 
-use acloud_base::rights::{Lease, Load};
+use acloud_base::Result;
+use acloud_base::rights::{Lease, Load, Proof};
 use async_trait::async_trait;
 use sqlx::{PgConnection, PgPool};
 
-use crate::error::Result;
-
-use super::Plugins;
-use super::components::{ComponentHop, Unbound, note_denial, why_unbound};
-
 pub use decide::{Actor, PROVIDER_OFF, Verdict, Who};
 use decide::{Answer, NO_ACCOUNT, NO_BINDING, NOT_ACTIVE, Question};
-pub(crate) use entries::Entries;
+pub use entries::Entries;
+pub use hop::Hop;
+use hop::{Unbound, note_denial, why_unbound};
 use snapshot::{Accounts, Snapshot};
 
 struct EveryAccount;
@@ -36,18 +35,16 @@ pub struct Rights {
     database_checks: AtomicU64,
 }
 
-impl Plugins {
-    pub fn rights(&self) -> Rights {
-        let lease = Lease::follow(self.db.clone(), self.proof.clone(), EveryAccount);
-        Rights {
-            db: self.db.clone(),
-            lease,
+impl Rights {
+    #[must_use]
+    pub fn new(db: PgPool, proof: Proof) -> Self {
+        Self {
+            lease: Lease::follow(db.clone(), proof, EveryAccount),
+            db,
             database_checks: AtomicU64::new(0),
         }
     }
-}
 
-impl Rights {
     pub fn leased_revision(&self) -> Option<i64> {
         self.lease.revision()
     }
@@ -75,7 +72,7 @@ impl Rights {
         actor: &Actor<'_>,
         consumer: &str,
         interface: &str,
-    ) -> Result<Verdict<ComponentHop>> {
+    ) -> Result<Verdict<Hop>> {
         let question = Question::Hop {
             consumer,
             interface,
@@ -98,11 +95,7 @@ impl Rights {
         })
     }
 
-    async fn ask(
-        &self,
-        actor: &Actor<'_>,
-        question: Question<'_>,
-    ) -> Result<Verdict<Option<ComponentHop>>> {
+    async fn ask(&self, actor: &Actor<'_>, question: Question<'_>) -> Result<Verdict<Option<Hop>>> {
         if let Some(verdict) = self.leased_answer(actor, question) {
             return Ok(verdict);
         }
@@ -130,7 +123,7 @@ impl Rights {
         &self,
         actor: &Actor<'_>,
         question: Question<'_>,
-    ) -> Option<Verdict<Option<ComponentHop>>> {
+    ) -> Option<Verdict<Option<Hop>>> {
         self.lease
             .answer(|snapshot| match snapshot.answer(actor, question) {
                 Answer::Decided(verdict) => Some(verdict),

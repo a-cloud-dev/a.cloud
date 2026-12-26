@@ -3,7 +3,7 @@ use std::collections::{BTreeMap, BTreeSet};
 use super::held::Held;
 use super::interface::Interface;
 use super::order::sort;
-use acloud_rights::Refusals as ComponentRefusals;
+use acloud_rights::Refusals;
 
 pub const MAX_COMPONENT_NODES: usize = 128;
 pub const MAX_COMPONENT_EDGES: usize = 1024;
@@ -128,7 +128,7 @@ pub fn resolve_components(
     candidates: &[ComponentCandidate],
     approved: &[ComponentEdge],
 ) -> Result<Graph, ResolveError> {
-    let none = ComponentRefusals::default();
+    let none = Refusals::default();
     resolve_keeping(candidates, approved, &Held::default(), &none)
 }
 
@@ -136,7 +136,7 @@ pub(super) fn resolve_keeping(
     candidates: &[ComponentCandidate],
     approved: &[ComponentEdge],
     held: &Held,
-    refused: &ComponentRefusals,
+    refused: &Refusals,
 ) -> Result<Graph, ResolveError> {
     let nodes = index(candidates, held)?;
     let mut edges = Vec::new();
@@ -235,7 +235,7 @@ fn admit<'a>(candidate: &'a ComponentCandidate, held: &Held) -> Result<Node<'a>,
 fn bind(
     nodes: &BTreeMap<&str, Node<'_>>,
     approved: &[ComponentEdge],
-    (held, refused): (&Held, &ComponentRefusals),
+    (held, refused): (&Held, &Refusals),
     consumer: &Node<'_>,
     import: &ComponentImport,
 ) -> Result<Option<BoundEdge>, ResolveError> {

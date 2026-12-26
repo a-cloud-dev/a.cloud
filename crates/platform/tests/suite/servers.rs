@@ -1,7 +1,7 @@
 use std::net::IpAddr;
 
-use acloud_core::capabilities::CapabilityError;
 use acloud_base::net::{is_public, is_reachable_inside};
+use acloud_core::capabilities::CapabilityError;
 use acloud_platform::ApprovedServer;
 use acloud_platform::Outbound;
 

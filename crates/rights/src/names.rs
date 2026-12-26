@@ -1,12 +1,12 @@
-use super::outgoing::{ANYWHERE, LOOKUPS, SOMEWHERE};
-use acloud_rights::PORT_CAPABILITIES;
+use crate::outgoing::{ANYWHERE, LOOKUPS, SOMEWHERE};
+use crate::ports::PORT_CAPABILITIES;
 
 pub const SERVICE_IDENTITY_CAPABILITY: &str = "service-identity";
 
-pub(super) struct Capability {
-    pub(super) name: &'static str,
-    pub(super) english: (&'static str, &'static str),
-    pub(super) german: (&'static str, &'static str),
+pub(crate) struct Capability {
+    pub(crate) name: &'static str,
+    pub(crate) english: (&'static str, &'static str),
+    pub(crate) german: (&'static str, &'static str),
 }
 
 const fn declared(
@@ -21,7 +21,7 @@ const fn declared(
     }
 }
 
-pub(super) const CAPABILITIES: [Capability; 29] = [
+pub(crate) const CAPABILITIES: [Capability; 29] = [
     declared(
         PORT_CAPABILITIES[0],
         (

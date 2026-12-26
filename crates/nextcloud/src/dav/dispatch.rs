@@ -1,5 +1,5 @@
-use acloud_rights::zones::FilesClosed;
 use acloud_core::plugins::DEFAULT_COMPONENT_SCOPE;
+use acloud_rights::zones::FilesClosed;
 use std::sync::Arc;
 
 use acloud_core::users::User;

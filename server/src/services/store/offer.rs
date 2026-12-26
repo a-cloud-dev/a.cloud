@@ -3,11 +3,9 @@ use std::collections::BTreeSet;
 use acloud_api::{StoreConnectionView, StoreOfferView, StorePermission, StorePermissionView};
 use acloud_core::Cloud;
 use acloud_core::iam::By;
-use acloud_core::plugins::{
-    self, ComponentError, DEFAULT_COMPONENT_SCOPE, InstalledPlugin, is_known_capability,
-    is_port_capability,
-};
+use acloud_core::plugins::{self, ComponentError, DEFAULT_COMPONENT_SCOPE, InstalledPlugin};
 use acloud_plugins::PluginManifest;
+use acloud_rights::{is_known_capability, is_port_capability};
 
 use crate::config::kept_ports;
 
@@ -38,7 +36,7 @@ pub(crate) async fn offer(
     mark_new(&mut permissions, before.as_ref());
     explain(&mut permissions, &package.manifest, language);
     let refused =
-        plugins::refusals(&mut *cloud.connection().await?, DEFAULT_COMPONENT_SCOPE).await?;
+        acloud_rights::refusals(&mut *cloud.connection().await?, DEFAULT_COMPONENT_SCOPE).await?;
     turned_off::mark(&refused, &package.manifest.id, &mut permissions);
     permissions.sort_by_key(|view| !view.is_new);
     let component = &package.component;
@@ -102,11 +100,12 @@ async fn taken_port(
             };
             return Ok(Some(taken.to_string()));
         }
-        let holder = plugins::port_holder(&mut *cloud.connection().await?, port, plugin).await?;
+        let holder =
+            acloud_rights::port_holder(&mut *cloud.connection().await?, port, plugin).await?;
         if let Some(holder) = holder {
             let taken = ComponentError::PortTaken {
                 port: port.to_owned(),
-                app: events::name_of(cloud, &holder, None, language).await?,
+                app: events::name_of(cloud, &holder.app, None, language).await?,
             };
             return Ok(Some(taken.to_string()));
         }

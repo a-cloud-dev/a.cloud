@@ -9,7 +9,7 @@ use super::artifacts::{ComponentStaging, set_desired_on, stage_on, trusts};
 use super::check_scope;
 use super::error::ComponentError;
 use super::generations::{Candidates, Generation, load_candidates, load_graph, lock_scope};
-use super::grants::{ComponentGrant, grant_on, is_known_capability};
+use super::grants::{ComponentGrant, grant_on};
 use super::held::Held;
 use super::pages::{ComponentPage, store_page};
 use super::resolve::{
@@ -17,7 +17,7 @@ use super::resolve::{
 };
 use super::subscriptions::{ComponentSubscription, replace_on, subscriptions};
 use super::switch::{ComponentPlan, Cutover, Expected, Switch, apply, lock_expected};
-use acloud_rights::{Refusals as ComponentRefusals, forget_of_app, refusals};
+use acloud_rights::{Refusals, forget_of_app, is_known_capability, refusals};
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct RequestedCapability<'a> {
@@ -273,7 +273,7 @@ async fn version_is_taken(
 async fn store_parts(
     tx: &mut PgConnection,
     install: &ComponentInstall<'_>,
-    refused: &ComponentRefusals,
+    refused: &Refusals,
     by: Administrator,
 ) -> Result<(), ComponentError> {
     let artifact = install.staging.artifact;
@@ -297,7 +297,7 @@ async fn store_parts(
 async fn replace_grants(
     tx: &mut PgConnection,
     install: &ComponentInstall<'_>,
-    refused: &ComponentRefusals,
+    refused: &Refusals,
     by: &By<'_>,
 ) -> Result<(), ComponentError> {
     let artifact = install.staging.artifact;
@@ -320,7 +320,7 @@ async fn replace_grants(
 async fn replace_approvals(
     tx: &mut PgConnection,
     install: &ComponentInstall<'_>,
-    refused: &ComponentRefusals,
+    refused: &Refusals,
     by: Administrator,
 ) -> Result<(), ComponentError> {
     let artifact = install.staging.artifact;

@@ -8,7 +8,7 @@ use super::check_scope;
 use super::error::ComponentError;
 use super::generations::{bump_revision, lock_scope};
 use super::resolve::ComponentEdge;
-use acloud_rights::{Refusal as ComponentRefusal, decide};
+use acloud_rights::{Refusal, decide};
 
 const EXISTS: &str = "SELECT EXISTS (SELECT 1 FROM plugin_component_approvals
     WHERE (scope, consumer, consumer_digest, interface_id, provider, provider_digest)
@@ -46,7 +46,7 @@ pub async fn approve(
         .bind(&edge.provider)
         .fetch_all(&mut *c)
         .await?;
-    let refusal = ComponentRefusal::connection(&edge.consumer, &edge.interface, &edge.provider);
+    let refusal = Refusal::connection(&edge.consumer, &edge.interface, &edge.provider);
     decide(c, scope, &refusal, approved, by).await?;
     let statement = if approved { INSERT } else { DELETE };
     let changed = run(c, statement, scope, edge).await? != 0;

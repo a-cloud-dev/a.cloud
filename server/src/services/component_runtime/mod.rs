@@ -32,7 +32,6 @@ mod work;
 
 pub(crate) use held_rooms::{Decided, Place, StreamPlace};
 
-pub(crate) use acloud_core::plugins::PROVIDER_OFF;
 pub(crate) use agenda::AgendaItem;
 use engine::Engine;
 pub(crate) use failure::RuntimeFailure;

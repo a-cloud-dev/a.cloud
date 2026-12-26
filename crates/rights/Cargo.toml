@@ -9,6 +9,7 @@ publish.workspace = true
 [dependencies]
 acloud-base.workspace = true
 acloud-people.workspace = true
+async-trait = "0.1"
 ipnet = "2"
 serde.workspace = true
 serde_json.workspace = true
