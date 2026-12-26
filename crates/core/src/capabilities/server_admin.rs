@@ -3,7 +3,6 @@ use sqlx::{PgConnection, Postgres};
 
 use super::audit::record;
 use super::settings::require_operator;
-use super::sql::lock_plugin;
 use super::{ApprovedServer, Capabilities, CapabilityError, CapabilityResult};
 use crate::plugins::Plugins;
 use acloud_base::rights::commit_rights;
@@ -174,7 +173,7 @@ impl Capabilities {
     ) -> CapabilityResult<()> {
         checked(server)?;
         let mut tx = self.db.begin().await?;
-        lock_plugin(&mut tx, plugin).await?;
+        acloud_store::lock_app(&mut tx, plugin).await?;
         require_operator(&mut tx, operator).await?;
         refuse_entered(&mut tx, (tenant, plugin), server).await?;
         let replaced = make_room(&mut tx, (tenant, plugin), &server.need).await?;
@@ -215,7 +214,7 @@ impl Capabilities {
         operator: i64,
     ) -> CapabilityResult<()> {
         let mut tx = self.db.begin().await?;
-        lock_plugin(&mut tx, plugin).await?;
+        acloud_store::lock_app(&mut tx, plugin).await?;
         require_operator(&mut tx, operator).await?;
         let allowed: Option<ApprovedServer> = sqlx::query_as(ALLOW)
             .bind(tenant)
@@ -238,7 +237,7 @@ impl Capabilities {
         operator: i64,
     ) -> CapabilityResult<()> {
         let mut tx = self.db.begin().await?;
-        lock_plugin(&mut tx, plugin).await?;
+        acloud_store::lock_app(&mut tx, plugin).await?;
         require_operator(&mut tx, operator).await?;
         sqlx::query(FORGET)
             .bind(tenant)

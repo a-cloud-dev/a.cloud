@@ -6,16 +6,16 @@ use std::time::{Duration, Instant};
 use sqlx::pool::PoolConnection;
 use sqlx::{Connection, Postgres};
 
-use super::session::Held;
-use super::turns::none_free;
-use super::{Login, SqlHost, errors, locked};
-use crate::capabilities::CapabilityResult;
+use crate::Result;
+use crate::session::Held;
+use crate::turns::none_free;
+use crate::{Login, Stores, error, locked};
 
 const LOOK: Duration = Duration::from_millis(1);
 const LOOKS_FOR_AN_OWN_ONE: usize = 5;
 
-impl SqlHost {
-    pub(super) async fn acquire(&self, plugin: &str, tenant: &str) -> CapabilityResult<Held> {
+impl Stores {
+    pub(crate) async fn acquire(&self, plugin: &str, tenant: &str) -> Result<Held> {
         let login = self.login(plugin, tenant).await?;
         let inner = &self.inner;
         let patience = inner.limits.acquire_timeout;
@@ -34,7 +34,7 @@ impl SqlHost {
         })
     }
 
-    async fn connect(&self, login: &Login) -> CapabilityResult<PoolConnection<Postgres>> {
+    async fn connect(&self, login: &Login) -> Result<PoolConnection<Postgres>> {
         let mut looks = 0;
         loop {
             if let Some(connection) = open_already(login).await {
@@ -46,10 +46,10 @@ impl SqlHost {
                 let mut opening = pin!(login.pool.acquire());
                 let begun = poll_fn(|context| Poll::Ready(opening.as_mut().poll(context))).await;
                 if let Poll::Ready(opened) = begun {
-                    return opened.map_err(errors::map);
+                    return opened.map_err(error::map);
                 }
                 let _until_counted = (login.pool.size() == counted).then_some(turn);
-                return opening.await.map_err(errors::map);
+                return opening.await.map_err(error::map);
             }
             let may_get_an_own_one = login.pool.size() > 0 && looks < LOOKS_FOR_AN_OWN_ONE;
             if may_get_an_own_one || !self.close_the_longest_unused().await {

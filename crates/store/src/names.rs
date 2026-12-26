@@ -4,29 +4,29 @@ use sqlx::Postgres;
 use sqlx::error::BoxDynError;
 use sqlx::postgres::{PgTypeInfo, PgValueRef};
 
-use crate::secret::random_token;
+use acloud_base::secret::random_token;
 
-pub(super) const SCHEMA: &str = "plg_";
-pub(super) const OWNER: &str = "acl_o_";
-pub(super) const MIGRATOR: &str = "acl_m_";
-pub(super) const LOGIN: &str = "acl_l_";
+pub(crate) const SCHEMA: &str = "plg_";
+pub(crate) const OWNER: &str = "acl_o_";
+pub(crate) const MIGRATOR: &str = "acl_m_";
+pub(crate) const LOGIN: &str = "acl_l_";
 
 const PREFIXES: [&str; 4] = [SCHEMA, OWNER, MIGRATOR, LOGIN];
 const LENGTH: usize = 20;
 
 #[derive(Debug, thiserror::Error)]
 #[error("a schema or role of an app has a name that a.cloud never gives")]
-pub(super) struct UnfitName;
+pub(crate) struct UnfitName;
 
 #[derive(Debug, Clone, PartialEq, Eq)]
-pub(super) struct StoreName(String);
+pub(crate) struct StoreName(String);
 
 impl StoreName {
-    pub(super) fn fresh(prefix: &str) -> Self {
+    pub(crate) fn fresh(prefix: &str) -> Self {
         Self(format!("{prefix}{}", random_token(LENGTH).to_lowercase()))
     }
 
-    pub(super) fn parse(name: &str) -> Result<Self, UnfitName> {
+    pub(crate) fn parse(name: &str) -> Result<Self, UnfitName> {
         let is_ours = PREFIXES
             .iter()
             .filter_map(|prefix| name.strip_prefix(prefix))
@@ -43,7 +43,7 @@ impl StoreName {
         }
     }
 
-    pub(super) fn as_str(&self) -> &str {
+    pub(crate) fn as_str(&self) -> &str {
         &self.0
     }
 }

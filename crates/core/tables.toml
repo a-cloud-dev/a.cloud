@@ -71,8 +71,6 @@ plugins = [
     "plugin_search_entries",
     "plugin_secrets",
     "plugin_servers",
-    "plugin_sql_logins",
-    "plugin_sql_schemas",
     "plugin_webhook_repeats",
     "plugin_webhooks",
     "plugin_work",

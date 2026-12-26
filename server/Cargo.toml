@@ -27,6 +27,7 @@ acloud-mcp.workspace = true
 acloud-plugins.workspace = true
 acloud-render.workspace = true
 acloud-runtime.workspace = true
+acloud-store.workspace = true
 arc-swap = "1"
 async-trait = "0.1"
 axum.workspace = true

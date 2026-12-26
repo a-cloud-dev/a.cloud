@@ -1,6 +1,5 @@
-use crate::capabilities::lock_plugin;
-use crate::capabilities::sql::Migration;
 use acloud_base::rights::commit_rights;
+use acloud_store::Migration;
 
 use serde_json::{Value, json};
 use sqlx::PgConnection;
@@ -269,7 +268,9 @@ async fn claim_data(
     tx: &mut PgConnection,
     artifact: ComponentArtifact<'_>,
 ) -> std::result::Result<(), ComponentError> {
-    lock_plugin(tx, artifact.plugin_id).await?;
+    acloud_store::lock_app(tx, artifact.plugin_id)
+        .await
+        .map_err(acloud_base::Error::from)?;
     sqlx::query(DROP_OVERDUE_MAIL)
         .bind(artifact.plugin_id)
         .bind(crate::secret::unix_now())

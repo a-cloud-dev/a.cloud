@@ -1,4 +1,4 @@
-use acloud_core::capabilities::CapabilityError;
+use acloud_core::capabilities::{CapabilityError, purge_app};
 use acloud_core::testing::holds::hold_written;
 use acloud_core::testing::plugin_sql as stmt;
 use acloud_core::testing::plugin_store as store;
@@ -6,8 +6,8 @@ use std::sync::Arc;
 use std::time::Duration;
 
 use acloud_core::backup::AppKey;
-use acloud_core::capabilities::sql::{SqlHost, SqlLimits};
-use acloud_core::capabilities::{DefaultFor, Invocation, Principal};
+use acloud_core::capabilities::DefaultFor;
+use acloud_store::{Limits, Mode, Stores};
 
 use crate::harness::{Env, NOTES, TestVault, open_cloud};
 use acloud_core::testing::app_data::tables_that_outlive_deletion;
@@ -34,17 +34,15 @@ async fn a_restore_brings_back_plugin_stores_and_their_walls() {
 
     let (cloud, database, _data) = open_cloud().await;
     cloud.backups.restore(dir.path(), KEY).await.unwrap();
-    let sql = SqlHost::new(&cloud, Arc::new(TestVault), SqlLimits::default());
+    let sql = Stores::new(
+        cloud.db.clone(),
+        cloud.owner.clone(),
+        Arc::new(TestVault),
+        Limits::default(),
+    );
     let mut titles = Vec::new();
     for tenant in ["main", "beta"] {
-        let mut session = sql.session(&Invocation {
-            scope: "workspace".into(),
-            generation: env.generation,
-            tenant: tenant.into(),
-            plugin: NOTES.into(),
-            digest: String::new(),
-            principal: Principal::User(env.ada),
-        });
+        let mut session = sql.session(NOTES, tenant, Mode::Write);
         session.query(stmt::ADD_NEW_NOTE, &[]).await.unwrap();
         let found = session.query(stmt::ALL_NOTES, &[]).await.unwrap();
         titles.push(found.rows.len());
@@ -85,7 +83,7 @@ async fn a_stored_name_that_carries_a_statement_is_never_run() {
         .await
         .unwrap();
 
-    let purged = env.sql.purge(NOTES, env.ada).await;
+    let purged = purge_app(&env.cloud, &env.sql, NOTES, env.ada).await;
 
     assert!(purged.is_err());
     let roles = store::plugin_role_count(&env.cloud.db).await.unwrap();
@@ -93,7 +91,9 @@ async fn a_stored_name_that_carries_a_statement_is_never_run() {
     store::rename_schema(&env.cloud.db, NOTES, &schema)
         .await
         .unwrap();
-    env.sql.purge(NOTES, env.ada).await.unwrap();
+    purge_app(&env.cloud, &env.sql, NOTES, env.ada)
+        .await
+        .unwrap();
 }
 
 #[tokio::test(flavor = "multi_thread")]
@@ -102,12 +102,22 @@ async fn data_stays_until_an_operator_purges_it() {
     env.notes(&[&["x", stmt::ADD_NOTE, "t:kept"]]).await;
     let before = store::plugin_role_count(&env.cloud.db).await.unwrap();
     assert_eq!(before, 2);
-    assert!(env.sql.purge(NOTES, env.ada).await.is_err());
+    assert!(
+        purge_app(&env.cloud, &env.sql, NOTES, env.ada)
+            .await
+            .is_err()
+    );
     assert_eq!(env.titles("main").await, "ok:kept");
     env.remove(NOTES).await;
-    assert!(env.sql.purge(NOTES, env.bob).await.is_err());
+    assert!(
+        purge_app(&env.cloud, &env.sql, NOTES, env.bob)
+            .await
+            .is_err()
+    );
 
-    env.sql.purge(NOTES, env.ada).await.unwrap();
+    purge_app(&env.cloud, &env.sql, NOTES, env.ada)
+        .await
+        .unwrap();
 
     let after = store::plugin_role_count(&env.cloud.db).await.unwrap();
     assert_eq!(after, 0);
@@ -120,7 +130,7 @@ async fn only_data_left_by_a_removed_app_can_be_deleted() {
     let env = Env::new().await;
 
     for id in ["files", "never-installed"] {
-        let refused = env.sql.purge(id, env.ada).await;
+        let refused = purge_app(&env.cloud, &env.sql, id, env.ada).await;
 
         assert!(
             matches!(refused, Err(CapabilityError::NotFound)),

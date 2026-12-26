@@ -1,15 +1,16 @@
 use std::collections::{HashMap, HashSet};
 use std::path::Path;
 
+use acloud_store::{Checked, TableEntry};
 use sqlx::{Connection, PgConnection, Postgres, Transaction};
 use tokio::io::AsyncReadExt;
 
 use super::dump::TABLES;
 use super::secure::write_private;
 use super::{
-    AppKey, Backups, FORMAT, Manifest, Restored, fingerprint, key_path, manifest_path, table_path,
+    AppKey, Backups, FORMAT, Manifest, Restored, TABLES_DIR, fingerprint, key_path, manifest_path,
+    table_path,
 };
-use crate::capabilities::sql::{check_plugin_tables, restore_plugin_tables};
 use crate::{Error, Result};
 
 const CHUNK: usize = 1 << 20;
@@ -68,14 +69,14 @@ fn load_order(tables: &[String], edges: &[(String, String)]) -> Vec<String> {
 
 async fn require_known(conn: &mut PgConnection, manifest: &Manifest) -> Result<()> {
     let known: Vec<String> = sqlx::query_scalar(TABLES).fetch_all(conn).await?;
-    let is_known = |table: &super::TableEntry| known.contains(&table.name);
+    let is_known = |table: &TableEntry| known.contains(&table.name);
     if !manifest.tables.iter().all(is_known) {
         return Err(Error::invalid(
             "backup",
             "it names a table that this version does not have",
         ));
     }
-    check_plugin_tables(&manifest.plugin_tables)
+    Ok(())
 }
 
 async fn require_empty(conn: &mut PgConnection, manifest: &Manifest) -> Result<()> {
@@ -99,7 +100,7 @@ async fn require_empty(conn: &mut PgConnection, manifest: &Manifest) -> Result<(
     Ok(())
 }
 
-async fn verify_file(dir: &Path, table: &super::TableEntry) -> Result<()> {
+async fn verify_file(dir: &Path, table: &TableEntry) -> Result<()> {
     let mut file = tokio::fs::File::open(table_path(dir, &table.name)).await?;
     let mut hasher = blake3::Hasher::new();
     let mut buffer = vec![0_u8; CHUNK];
@@ -147,7 +148,7 @@ async fn read_manifest(dir: &Path) -> Result<Manifest> {
     Ok(manifest)
 }
 
-async fn guard(conn: &mut PgConnection, dir: &Path, manifest: &Manifest) -> Result<()> {
+async fn guard(conn: &mut PgConnection, dir: &Path, manifest: &Manifest) -> Result<Checked> {
     let known: Vec<i64> =
         sqlx::query_scalar("SELECT version FROM _sqlx_migrations ORDER BY version")
             .fetch_all(&mut *conn)
@@ -160,10 +161,10 @@ async fn guard(conn: &mut PgConnection, dir: &Path, manifest: &Manifest) -> Resu
     }
     require_known(conn, manifest).await?;
     require_empty(conn, manifest).await?;
-    for table in manifest.tables.iter().chain(&manifest.plugin_tables) {
+    for table in &manifest.tables {
         verify_file(dir, table).await?;
     }
-    Ok(())
+    Ok(acloud_store::check(&dir.join(TABLES_DIR), &manifest.plugin_tables).await?)
 }
 
 async fn load_all(conn: &mut PgConnection, dir: &Path, manifest: &Manifest) -> Result<i64> {
@@ -276,10 +277,10 @@ impl Backups {
         let manifest = read_manifest(dir).await?;
         let install = key_to_install(dir, &manifest, key).await?;
         let mut conn = self.db.acquire().await?;
-        guard(&mut conn, dir, &manifest).await?;
+        let checked = guard(&mut conn, dir, &manifest).await?;
         self.restore_blobs(dir).await?;
         let rows = load_all(&mut conn, dir, &manifest).await?;
-        restore_plugin_tables(&self.db, dir, &manifest.plugin_tables).await?;
+        acloud_store::restore(&self.db, checked).await?;
         self.remember_restored_backup(&manifest).await;
         if let Some(value) = install {
             write_private(&self.data.join("app.key"), value.as_bytes())?;

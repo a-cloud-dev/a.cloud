@@ -4,9 +4,9 @@ use sqlparser::ast::{Expr, Statement, visit_expressions, visit_relations};
 use sqlparser::dialect::PostgreSqlDialect;
 use sqlparser::parser::Parser;
 
-use super::allow;
-use super::lexer::{Kind, Token, tokens};
-use crate::capabilities::CapabilityError;
+use crate::Error;
+use crate::allow;
+use crate::lexer::{Kind, Token, tokens};
 
 pub(crate) const MAX_STATEMENT_BYTES: usize = 32 * 1024;
 pub(crate) const MAX_MIGRATION_BYTES: usize = 256 * 1024;
@@ -23,18 +23,18 @@ pub(crate) struct Checked {
     pub(crate) writes: bool,
 }
 
-fn refused(what: impl std::fmt::Display) -> CapabilityError {
-    CapabilityError::Invalid(format!("statement refused: {what}"))
+fn refused(what: impl std::fmt::Display) -> Error {
+    Error::Invalid(format!("statement refused: {what}"))
 }
 
-fn lexed(text: &str, limit: usize) -> Result<Vec<Token>, CapabilityError> {
+fn lexed(text: &str, limit: usize) -> Result<Vec<Token>, Error> {
     if text.len() > limit {
-        return Err(CapabilityError::Limit("the statement is too long".into()));
+        return Err(Error::Limit("the statement is too long".into()));
     }
     tokens(text).map_err(refused)
 }
 
-fn check_names(tokens: &[Token]) -> Result<(), CapabilityError> {
+fn check_names(tokens: &[Token]) -> Result<(), Error> {
     for token in tokens {
         let Some(name) = token.name().map(str::to_ascii_lowercase) else {
             continue;
@@ -121,7 +121,7 @@ fn is_allowed_before_parenthesis(tokens: &[Token], name: usize, place: Place) ->
         || is_common_table(tokens, name)
 }
 
-fn check_calls(tokens: &[Token], place: Place) -> Result<(), CapabilityError> {
+fn check_calls(tokens: &[Token], place: Place) -> Result<(), Error> {
     for (index, pair) in tokens.windows(2).enumerate() {
         let is_call = pair[0].name().is_some() && pair[1].is("(");
         if is_call && !is_allowed_before_parenthesis(tokens, index, place) {
@@ -134,7 +134,7 @@ fn check_calls(tokens: &[Token], place: Place) -> Result<(), CapabilityError> {
     Ok(())
 }
 
-fn check_words(tokens: &[Token]) -> Result<(), CapabilityError> {
+fn check_words(tokens: &[Token]) -> Result<(), Error> {
     for (index, token) in tokens.iter().enumerate() {
         let before = index.checked_sub(1).and_then(|at| tokens[at].keyword());
         if token.keyword() == Some("into") && !matches!(before, Some("insert" | "merge")) {
@@ -150,11 +150,11 @@ fn check_words(tokens: &[Token]) -> Result<(), CapabilityError> {
     Ok(())
 }
 
-fn parsed(text: &str) -> Result<Vec<Statement>, CapabilityError> {
+fn parsed(text: &str) -> Result<Vec<Statement>, Error> {
     Parser::parse_sql(&PostgreSqlDialect {}, text).map_err(|_| refused("it cannot be parsed"))
 }
 
-fn check_tree(statement: &Statement) -> Result<(), CapabilityError> {
+fn check_tree(statement: &Statement) -> Result<(), Error> {
     let qualified = visit_relations(statement, |name| {
         if name.0.len() == 1 {
             ControlFlow::Continue(())
@@ -186,13 +186,13 @@ fn is_cast_type(written: &str) -> bool {
     allow::CAST_TYPES.contains(&first)
 }
 
-fn check_tokens(tokens: &[Token], place: Place) -> Result<(), CapabilityError> {
+fn check_tokens(tokens: &[Token], place: Place) -> Result<(), Error> {
     check_names(tokens)?;
     check_calls(tokens, place)?;
     check_words(tokens)
 }
 
-pub(crate) fn statement(text: &str) -> Result<Checked, CapabilityError> {
+pub(crate) fn statement(text: &str) -> Result<Checked, Error> {
     let tokens = lexed(text, MAX_STATEMENT_BYTES)?;
     let first = tokens.first().and_then(Token::keyword);
     if !matches!(
@@ -229,11 +229,11 @@ pub(crate) fn statement(text: &str) -> Result<Checked, CapabilityError> {
     Ok(Checked { writes })
 }
 
-pub(crate) fn expression(text: &str) -> Result<(), CapabilityError> {
+pub(crate) fn expression(text: &str) -> Result<(), Error> {
     check_tokens(&lexed(text, MAX_STATEMENT_BYTES)?, Place::Expression)
 }
 
-fn split(text: &str) -> Result<Vec<&str>, CapabilityError> {
+fn split(text: &str) -> Result<Vec<&str>, Error> {
     let tokens = lexed(text, MAX_MIGRATION_BYTES)?;
     Ok(tokens
         .split(|token| token.is(";"))
@@ -241,7 +241,7 @@ fn split(text: &str) -> Result<Vec<&str>, CapabilityError> {
         .collect())
 }
 
-fn check_ownership(tokens: &[Token]) -> Result<(), CapabilityError> {
+fn check_ownership(tokens: &[Token]) -> Result<(), Error> {
     let found = tokens
         .iter()
         .filter_map(Token::keyword)
@@ -252,7 +252,7 @@ fn check_ownership(tokens: &[Token]) -> Result<(), CapabilityError> {
     }
 }
 
-fn migration_statement(text: &str) -> Result<(), CapabilityError> {
+fn migration_statement(text: &str) -> Result<(), Error> {
     let tokens = lexed(text, MAX_MIGRATION_BYTES)?;
     let words: Vec<&str> = tokens.iter().filter_map(Token::keyword).take(3).collect();
     let place = match words.as_slice() {
@@ -274,7 +274,7 @@ fn migration_statement(text: &str) -> Result<(), CapabilityError> {
     check_tree(found)
 }
 
-pub(crate) fn migration_statements(text: &str) -> Result<Vec<Statement>, CapabilityError> {
+pub(crate) fn migration_statements(text: &str) -> Result<Vec<Statement>, Error> {
     let mut statements = Vec::new();
     for statement in migration(text)? {
         statements.extend(parsed(statement)?);
@@ -282,7 +282,7 @@ pub(crate) fn migration_statements(text: &str) -> Result<Vec<Statement>, Capabil
     Ok(statements)
 }
 
-pub(crate) fn migration(text: &str) -> Result<Vec<&str>, CapabilityError> {
+pub(crate) fn migration(text: &str) -> Result<Vec<&str>, Error> {
     let statements = split(text)?;
     statements
         .iter()

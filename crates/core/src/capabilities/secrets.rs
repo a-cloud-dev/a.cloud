@@ -1,10 +1,10 @@
 use std::fmt;
 use std::sync::Arc;
 
+use acloud_store::SecretVault;
 use serde_json::json;
 
 use super::signing::{long_enough, made_here, undeclared};
-use super::sql::SecretVault;
 use super::work::Effect;
 use super::{Capabilities, CapabilityError, CapabilityResult, Invocation};
 

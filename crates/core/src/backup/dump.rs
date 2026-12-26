@@ -4,11 +4,12 @@ use futures_util::StreamExt;
 use sqlx::{Connection, PgConnection};
 use tokio::io::AsyncWriteExt;
 
+use acloud_store::TableEntry;
+
 use super::secure::{lock_down, private_directory, write_private};
 use super::{
-    AppKey, Backups, FORMAT, Manifest, TableEntry, fingerprint, key_path, manifest_path, table_path,
+    AppKey, Backups, FORMAT, Manifest, TABLES_DIR, fingerprint, key_path, manifest_path, table_path,
 };
-use crate::capabilities::sql::dump_plugin_tables;
 use crate::secret::unix_now;
 use crate::{Error, Result};
 
@@ -89,7 +90,7 @@ impl Backups {
         for name in &names {
             tables.push(dump_table(&mut tx, dir, name).await?);
         }
-        let plugin_tables = dump_plugin_tables(&mut tx, dir).await?;
+        let plugin_tables = acloud_store::dump(&mut tx, &dir.join(TABLES_DIR)).await?;
         let hashes: Vec<String> = sqlx::query_scalar(BLOBS).fetch_all(&mut *tx).await?;
         tx.rollback().await?;
         Ok(Snapshot {
