@@ -3,11 +3,11 @@
 use crate::support;
 use acloud_base::secret::unix_now;
 use acloud_core::Cloud;
-use acloud_core::files::Permissions;
 use acloud_core::shares::{NewGrantee, PasswordChange, ShareTerms};
 use acloud_core::testing::aging;
 use acloud_core::testing::settings::store;
 use acloud_core::users::deletion::Fate;
+use acloud_files::Permissions;
 use acloud_files::locks::NewLock;
 use app::support::retention::DELETED_ACCOUNTS_KEY;
 use laravel::testing::prelude::*;
@@ -61,9 +61,9 @@ async fn deleted_for(cloud: &Cloud, id: i64, age: i64) {
 }
 
 async fn folder(cloud: &Cloud, owner: i64, name: &str) -> i64 {
-    let root = cloud.files.root(owner).await.expect("root").node.id;
+    let root = cloud.files().root(owner).await.expect("root").node.id;
     cloud
-        .files
+        .files()
         .create_dir(owner, root, name)
         .await
         .expect("folder")
@@ -81,9 +81,9 @@ async fn one_expired_and_reshared_share_and_one_running(cloud: &Cloud, users: [i
     let ended = folder(cloud, ann, "ended").await;
     let running = folder(cloud, ann, "running").await;
     let expired = share(cloud, ann, ended, ben, Permissions::ALL).await;
-    share(cloud, ben, ended, cat, Permissions::VIEWER).await;
+    share(cloud, ben, ended, cat, Permissions::READ).await;
     expire(cloud, expired).await;
-    share(cloud, ann, running, ben, Permissions::VIEWER).await
+    share(cloud, ann, running, ben, Permissions::READ).await
 }
 
 async fn given_by(cloud: &Cloud, user_id: i64) -> Vec<i64> {
@@ -177,7 +177,7 @@ async fn no_retention_setting_makes_the_sweep_erase_an_account_early(app: Applic
 
 async fn locked_folder_with_an_expired_share(cloud: &Cloud, owner: i64, other: i64) -> i64 {
     let shared = folder(cloud, owner, "shared").await;
-    let expired = share(cloud, owner, shared, other, Permissions::VIEWER).await;
+    let expired = share(cloud, owner, shared, other, Permissions::READ).await;
     expire(cloud, expired).await;
     let lock = NewLock {
         node_id: shared,

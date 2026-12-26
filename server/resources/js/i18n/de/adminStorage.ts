@@ -1,6 +1,5 @@
 export const deAdminStorage = {
   'admin.storage.disk': 'Festplatte',
-  'admin.storage.diskBody': '{free} frei von {total}. Uploads funktionieren nicht mehr, wenn die Platte voll ist; behalte das im Blick.',
   'admin.storage.used': 'Gespeicherte Dateien',
   'admin.storage.usedHint': 'Alle Dateien, die Personen behalten, ohne Papierkorb.',
   'admin.storage.trash': 'Im Papierkorb',
@@ -15,6 +14,5 @@ export const deAdminStorage = {
   'admin.storage.noUsage': 'Noch hat niemand Dateien gespeichert.',
   'admin.storage.of': '{used} von {quota}',
   'admin.storage.unlimited': '{used}, ohne Limit',
-  'admin.storage.manage': 'Benutzer verwalten',
   'admin.storage.teamsTitle': 'Team-Ordner',
 } as const

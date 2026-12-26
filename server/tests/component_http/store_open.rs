@@ -1,6 +1,7 @@
 use acloud_core::Cloud;
-use acloud_core::files::{Permissions, Put};
 use acloud_core::shares::{NewGrantee, PasswordChange, ShareTerms};
+use acloud_core::testing::filing::Put;
+use acloud_files::Permissions;
 use acloud_files::blobs::BlobStream;
 use app::support::Account;
 use bytes::Bytes;
@@ -39,7 +40,7 @@ async fn installed() -> (World, Shelf) {
 async fn root(world: &World, account: &Account) -> i64 {
     let cloud = world.app.resolve::<Cloud>().await;
     cloud
-        .files
+        .files()
         .root(account.user.id)
         .await
         .expect("root")
@@ -54,7 +55,7 @@ async fn save(world: &World, account: &Account, name: &str) -> i64 {
     )]));
     let blob = cloud.blobs.store(stream, None, ()).await.expect("blob").0;
     let put = Put::new(root(world, account).await, name, blob);
-    let written = cloud.files.put(account.user.id, put).await;
+    let written = cloud.files().put(account.user.id, put).await;
     written.expect("file").entry.node.id
 }
 
@@ -134,7 +135,7 @@ async fn opening_gives_the_app_that_one_file_and_only_to_who_may_see_it() {
 
     let cloud = world.app.resolve::<Cloud>().await;
     let terms = ShareTerms {
-        permissions: Permissions::VIEWER,
+        permissions: Permissions::READ,
         expires_at: None,
         password: PasswordChange::Keep,
     };
@@ -183,7 +184,7 @@ async fn a_new_file_comes_from_the_template_and_only_into_a_folder_of_ones_own()
     let mut names = Vec::new();
     for (node, can_write) in given {
         let entry = cloud
-            .files
+            .files()
             .find(world.member.user.id, node)
             .await
             .expect("file");

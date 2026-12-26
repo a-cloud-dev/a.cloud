@@ -1,7 +1,8 @@
 use crate::common::*;
 use acloud_base::Error;
-use acloud_core::files::{Permissions, Target};
 use acloud_core::shares::NewGrantee;
+use acloud_core::testing::filing::Target;
+use acloud_files::Permissions;
 use sqlx::PgPool;
 
 fn target(parent_id: i64, name: &str) -> Target {
@@ -21,26 +22,26 @@ async fn strangers_get_not_found_and_viewers_get_forbidden(db: PgPool) {
     let root = root_id(&w, ann).await;
     let docs = dir(&w, ann, root, "docs").await.node.id;
     let f = file(&w, ann, docs, "a.txt", "x").await.node.id;
-    share_with(&w, ann, docs, bob, Permissions::VIEWER).await;
+    share_with(&w, ann, docs, bob, Permissions::READ).await;
 
     assert!(matches!(
-        w.cloud.files.find(cat, f).await,
+        w.cloud.files().find(cat, f).await,
         Err(Error::NotFound)
     ));
     assert!(matches!(
-        w.cloud.files.children(cat, docs).await,
+        w.cloud.files().children(cat, docs).await,
         Err(Error::NotFound)
     ));
     assert!(matches!(
-        w.cloud.files.trash(cat, f).await,
+        w.cloud.files().trash(cat, f).await,
         Err(Error::NotFound)
     ));
     assert!(matches!(
-        w.cloud.files.set_starred(cat, f, true).await,
+        w.cloud.files().set_starred(cat, f, true).await,
         Err(Error::NotFound)
     ));
     assert!(matches!(
-        w.cloud.files.upload_limit(cat, docs).await,
+        w.cloud.files().upload_limit(cat, docs).await,
         Err(Error::NotFound)
     ));
     assert!(matches!(
@@ -48,10 +49,10 @@ async fn strangers_get_not_found_and_viewers_get_forbidden(db: PgPool) {
         Err(Error::NotFound)
     ));
 
-    let seen = w.cloud.files.find(bob, f).await.unwrap();
-    assert_eq!(seen.permissions, Permissions::VIEWER);
+    let seen = w.cloud.files().find(bob, f).await.unwrap();
+    assert_eq!(seen.permissions, Permissions::READ);
     assert!(matches!(
-        w.cloud.files.trash(bob, f).await,
+        w.cloud.files().trash(bob, f).await,
         Err(Error::Forbidden)
     ));
     assert!(matches!(
@@ -59,13 +60,13 @@ async fn strangers_get_not_found_and_viewers_get_forbidden(db: PgPool) {
         Err(Error::Forbidden)
     ));
     assert!(matches!(
-        w.cloud.files.create_dir(bob, docs, "d").await,
+        w.cloud.files().create_dir(bob, docs, "d").await,
         Err(Error::Forbidden)
     ));
     let bob_root = root_id(&w, bob).await;
     assert!(matches!(
         w.cloud
-            .files
+            .files()
             .relocate(bob, f, target(bob_root, "mine.txt"))
             .await,
         Err(Error::Forbidden)
@@ -88,20 +89,20 @@ async fn mounts_agree_between_root_listing_resolve_and_shared_with(db: PgPool) {
     let a_misc = dir(&w, ann, ar, "misc").await.node.id;
     dir(&w, bob, br, "docs").await;
     file(&w, ann, a_docs, "a.txt", "aaa").await;
-    share_with(&w, ann, a_docs, bob, Permissions::VIEWER).await;
+    share_with(&w, ann, a_docs, bob, Permissions::READ).await;
     share_with(&w, cat, c_docs, bob, Permissions::EDITOR).await;
-    share_with(&w, ann, a_misc, bob, Permissions::VIEWER).await;
+    share_with(&w, ann, a_misc, bob, Permissions::READ).await;
 
-    let listing = w.cloud.files.children(bob, br).await.unwrap();
+    let listing = w.cloud.files().children(bob, br).await.unwrap();
     let names: Vec<_> = listing.iter().map(|entry| entry.name.clone()).collect();
     assert_eq!(names, ["docs", "docs (ann)", "docs (cat)", "misc"]);
-    let shared = w.cloud.files.shared_with(bob).await.unwrap();
+    let shared = w.cloud.files().shared_with(bob).await.unwrap();
     let shared_names: Vec<_> = shared.iter().map(|entry| entry.name.clone()).collect();
     assert_eq!(shared_names, ["docs (ann)", "docs (cat)", "misc"]);
     for entry in &listing {
         let resolved = w
             .cloud
-            .files
+            .files()
             .resolve(bob, &path(&[&entry.name]))
             .await
             .unwrap();
@@ -111,21 +112,21 @@ async fn mounts_agree_between_root_listing_resolve_and_shared_with(db: PgPool) {
     }
     let deep = w
         .cloud
-        .files
+        .files()
         .resolve(bob, &path(&["docs (ann)", "a.txt"]))
         .await
         .unwrap();
-    assert_eq!(deep.permissions, Permissions::VIEWER);
+    assert_eq!(deep.permissions, Permissions::READ);
     assert_eq!(deep.name, "a.txt");
-    let mount = w.cloud.files.find(bob, a_docs).await.unwrap();
+    let mount = w.cloud.files().find(bob, a_docs).await.unwrap();
     assert!(mount.is_mount);
     assert_eq!(mount.name, "docs (ann)");
-    let crumbs = w.cloud.files.crumbs(bob, deep.node.id).await.unwrap();
+    let crumbs = w.cloud.files().crumbs(bob, deep.node.id).await.unwrap();
     let crumb_names: Vec<_> = crumbs.iter().map(|crumb| crumb.name.as_str()).collect();
     assert_eq!(crumb_names, ["", "docs (ann)", "a.txt"]);
     let editable = w
         .cloud
-        .files
+        .files()
         .resolve(bob, &path(&["docs (cat)"]))
         .await
         .unwrap();
@@ -141,40 +142,45 @@ async fn trashed_ancestors_expire_expired_shares_and_hide_everything(db: PgPool)
     let outer = dir(&w, ann, ar, "outer").await.node.id;
     let inner = dir(&w, ann, outer, "inner").await.node.id;
     let f = file(&w, ann, inner, "secret.txt", "x").await.node.id;
-    share_with(&w, ann, inner, bob, Permissions::VIEWER).await;
-    assert_eq!(w.cloud.files.shared_with(bob).await.unwrap().len(), 1);
+    share_with(&w, ann, inner, bob, Permissions::READ).await;
+    assert_eq!(w.cloud.files().shared_with(bob).await.unwrap().len(), 1);
     assert_eq!(
-        w.cloud.files.search(bob, "secret", 10).await.unwrap().len(),
+        w.cloud
+            .files()
+            .search(bob, "secret", 10)
+            .await
+            .unwrap()
+            .len(),
         1
     );
-    w.cloud.files.set_starred(bob, f, true).await.unwrap();
-    assert_eq!(w.cloud.files.starred(bob).await.unwrap().len(), 1);
+    w.cloud.files().set_starred(bob, f, true).await.unwrap();
+    assert_eq!(w.cloud.files().starred(bob).await.unwrap().len(), 1);
 
-    w.cloud.files.trash(ann, outer).await.unwrap();
-    assert!(w.cloud.files.shared_with(bob).await.unwrap().is_empty());
+    w.cloud.files().trash(ann, outer).await.unwrap();
+    assert!(w.cloud.files().shared_with(bob).await.unwrap().is_empty());
     assert!(
         w.cloud
-            .files
+            .files()
             .search(bob, "secret", 10)
             .await
             .unwrap()
             .is_empty()
     );
-    assert!(w.cloud.files.starred(bob).await.unwrap().is_empty());
+    assert!(w.cloud.files().starred(bob).await.unwrap().is_empty());
     assert!(matches!(
-        w.cloud.files.find(bob, f).await,
+        w.cloud.files().find(bob, f).await,
         Err(Error::NotFound)
     ));
-    w.cloud.files.restore(ann, outer).await.unwrap();
-    assert!(w.cloud.files.find(bob, f).await.is_ok());
+    w.cloud.files().restore(ann, outer).await.unwrap();
+    assert!(w.cloud.files().find(bob, f).await.is_ok());
 
     sqlx::query("UPDATE shares SET expires_at = 1")
         .execute(&w.db)
         .await
         .unwrap();
-    assert!(w.cloud.files.shared_with(bob).await.unwrap().is_empty());
+    assert!(w.cloud.files().shared_with(bob).await.unwrap().is_empty());
     assert!(matches!(
-        w.cloud.files.find(bob, f).await,
+        w.cloud.files().find(bob, f).await,
         Err(Error::NotFound)
     ));
 }
@@ -194,22 +200,22 @@ async fn group_shares_union_with_user_shares_and_groups_cannot_be_left(db: PgPoo
             ann,
             docs,
             NewGrantee::Group(group.id),
-            terms(Permissions::VIEWER),
+            terms(Permissions::READ),
         )
         .await
         .unwrap();
     assert_eq!(
-        w.cloud.files.find(bob, docs).await.unwrap().permissions,
-        Permissions::VIEWER
+        w.cloud.files().find(bob, docs).await.unwrap().permissions,
+        Permissions::READ
     );
     assert!(matches!(
-        w.cloud.files.trash(bob, docs).await,
+        w.cloud.files().trash(bob, docs).await,
         Err(Error::Forbidden)
     ));
     share_with(&w, ann, docs, bob, Permissions::from_bits(1 | 4)).await;
     assert_eq!(
         w.cloud
-            .files
+            .files()
             .find(bob, docs)
             .await
             .unwrap()
@@ -217,14 +223,14 @@ async fn group_shares_union_with_user_shares_and_groups_cannot_be_left(db: PgPoo
             .bits(),
         5
     );
-    w.cloud.files.trash(bob, docs).await.unwrap();
+    w.cloud.files().trash(bob, docs).await.unwrap();
     assert_eq!(
-        w.cloud.files.find(bob, docs).await.unwrap().permissions,
-        Permissions::VIEWER
+        w.cloud.files().find(bob, docs).await.unwrap().permissions,
+        Permissions::READ
     );
     assert!(
         w.cloud
-            .files
+            .files()
             .find(ann, docs)
             .await
             .unwrap()
@@ -251,7 +257,7 @@ async fn receivers_move_across_owners_and_quota_is_the_new_owners(db: PgPool) {
         .unwrap();
     let blocked = w
         .cloud
-        .files
+        .files()
         .relocate(bob, f, target(shared, "f.txt"))
         .await;
     assert!(matches!(blocked, Err(Error::QuotaExceeded)));
@@ -262,7 +268,7 @@ async fn receivers_move_across_owners_and_quota_is_the_new_owners(db: PgPool) {
 
     let moved = w
         .cloud
-        .files
+        .files()
         .relocate(bob, f, target(shared, "f.txt"))
         .await
         .unwrap();
@@ -273,14 +279,17 @@ async fn receivers_move_across_owners_and_quota_is_the_new_owners(db: PgPool) {
     assert_eq!(created.node.owner_id, ann);
     let back = w
         .cloud
-        .files
+        .files()
         .relocate(bob, f, target(mine, "back.txt"))
         .await
         .unwrap();
     assert_eq!(back.entry.node.owner_id, bob);
-    assert_eq!(w.cloud.files.usage(bob).await.unwrap().used, 5);
+    assert_eq!(w.cloud.files().usage(bob).await.unwrap().used, 5);
     assert!(matches!(
-        w.cloud.files.relocate(bob, shared, target(mine, "s")).await,
+        w.cloud
+            .files()
+            .relocate(bob, shared, target(mine, "s"))
+            .await,
         Err(Error::Forbidden)
     ));
 }

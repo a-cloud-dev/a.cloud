@@ -8,7 +8,7 @@ import { useStoredLocale } from '@/i18n/locale'
 import { PageTitle } from '@/ui/PageHead'
 import { Button } from '@/ui/Button'
 import { Empty } from '@/ui/Empty'
-import { useNowSeconds } from '@/ui/hooks/useNowSeconds'
+import { useNow } from '@/ui/hooks/useNow'
 import { matches, useHotkeys } from '@/ui/hotkeys'
 import { useStoredValue, writeStored } from '@/ui/hooks/useStoredValue'
 import { collectDropped, uploads } from '@/features/upload'
@@ -60,7 +60,7 @@ export function FilesBrowser({ source }: { source: BrowserSource }) {
   const params = parseParams(page.url)
   const sorting = sortingFrom(view, params)
   const layout = useStoredValue(LAYOUT_KEY, 'list') === 'grid' ? 'grid' : 'list'
-  const now = useNowSeconds()
+  const now = useNow() / 1000
   const cursor = nextCursor(page.scrollProps)
   const [rawFilters, setRawFilters] = useState(noFilters)
   const filters = parentId === null ? rawFilters : filtersFrom(params)

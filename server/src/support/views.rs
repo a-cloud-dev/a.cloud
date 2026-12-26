@@ -1,10 +1,10 @@
 use acloud_api as api;
-use acloud_core::files::{Entry, Permissions, Usage};
 use acloud_core::groups::Group;
 use acloud_core::shares::{Grantee, Share};
 use acloud_core::teams::{Role, TeamFolder};
 use acloud_core::tokens::AppToken;
 use acloud_core::users::User;
+use acloud_files::{Entry, Permissions, Person, Usage};
 
 use crate::support::thumbnails::can_thumbnail;
 
@@ -65,36 +65,26 @@ pub fn file_entry(entry: &Entry) -> api::FileEntry {
         modified_at: node.mtime,
         created_at: node.created_at,
         trashed_at: node.trashed_at,
-        owner: api::Person {
-            id: node.owner_id,
-            username: entry.owner_username.clone(),
-            display_name: entry.owner_name.clone(),
-        },
-        modified_by: modified_by(entry),
+        owner: known(&entry.owner),
+        modified_by: entry.modified_by.as_ref().map(known),
         can_edit: entry.permissions.allows(Permissions::UPDATE),
         can_delete: entry.permissions.allows(Permissions::DELETE),
         can_share: entry.permissions.allows(Permissions::SHARE),
         is_mount: entry.is_mount,
         is_starred: entry.is_starred,
         is_shared: entry.is_shared,
-        has_thumbnail: node.blob.is_some()
+        has_thumbnail: node.content().is_ok()
             && (entry.has_preview || can_thumbnail(&node.mime, node.size)),
         place: None,
     }
 }
 
-pub fn modified_by(entry: &Entry) -> Option<api::Person> {
-    let (id, username, display_name) = (
-        entry.node.modified_by?,
-        entry.modified_by_username.as_ref()?,
-        entry.modified_by_name.as_ref()?,
-    );
-
-    Some(api::Person {
-        id,
-        username: username.clone(),
-        display_name: display_name.clone(),
-    })
+pub fn known(person: &Person) -> api::Person {
+    api::Person {
+        id: person.id,
+        username: person.username.clone(),
+        display_name: person.name.clone(),
+    }
 }
 
 pub fn file_entries(entries: &[Entry]) -> Vec<api::FileEntry> {
@@ -131,7 +121,7 @@ pub fn role(permissions: Permissions) -> api::Role {
 pub fn permissions(role: &api::Role) -> Permissions {
     match role {
         api::Role::Editor => Permissions::EDITOR,
-        api::Role::Viewer => Permissions::VIEWER,
+        api::Role::Viewer => Permissions::READ,
     }
 }
 

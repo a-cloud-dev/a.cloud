@@ -1,6 +1,6 @@
 import { useEffect } from 'react'
 import type { MenuEntry } from './Menu'
-import { createStore, useStore } from './store'
+import { createStore, useStore } from '@/store'
 
 const contributions = createStore<ReadonlyMap<string, readonly MenuEntry[]>>(new Map())
 

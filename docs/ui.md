@@ -32,7 +32,7 @@ They live in `server/resources/css/tokens.css`, with light and dark mode via `.d
 - A plain function that touches the browser is not a hook and lives in `ui/dom/`.
 - One subject, its store and the hooks that read it stand in one file of `ui/`: `appBar.ts`, `hotkeys.ts`, `theme.ts`, `slot.ts`, `newEntries.ts`, `recentItems.ts`, `arrivals.ts`.
 - A feature that listens uses `useWhileMounted(start, heard)`. `heard` is always the one of the newest draw; what `start` reads itself stays as it was at the first.
-- State that distant parts share lives in a `createStore` of `ui/store.ts`, never in a listener set by hand. State of one component is `useState`, as many as it needs, never a copy of its props.
+- State that distant parts share lives in a `createStore` of `store.ts`, never in a listener set by hand. State of one component is `useState`, as many as it needs, never a copy of its props.
 - A part of `ui/` reads its own texts with `useT()` from `@/i18n`; what a page passes in is only the page's own words, such as a title or a label. `ui/` knows neither `features` nor `http`.
 
 `cargo xtask verify` checks the hooks and stores (`web-hooks`), ESLint the rest. What was there before stands in `docs/web-hooks.toml`; that list only gets shorter.

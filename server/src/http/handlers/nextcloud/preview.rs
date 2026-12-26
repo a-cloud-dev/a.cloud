@@ -6,7 +6,7 @@ use laravel::prelude::*;
 use crate::http::Result;
 use crate::http::handlers::file_thumbnails::{Rendition, thumbnail_response};
 use crate::services::{Thumbnails, Visitor};
-use crate::support::Account;
+use crate::support::{Account, drive};
 
 const SMALL: u32 = 256;
 const LARGE: u32 = 1024;
@@ -29,14 +29,14 @@ pub async fn show(
 ) -> Result<axum::response::Response> {
     let user_id = account.user.id;
     let entry = match (preview.file_id, preview.file.as_deref()) {
-        (Some(id), _) => cloud.files.find(user_id, id).await?,
+        (Some(id), _) => drive::entry(&cloud, user_id, id).await?,
         (None, Some(path)) => {
             let segments: Vec<String> = path
                 .split('/')
                 .filter(|part| !part.is_empty())
                 .map(str::to_owned)
                 .collect();
-            cloud.files.resolve(user_id, &segments).await?
+            drive::at_path(&cloud, user_id, &segments).await?
         }
         (None, None) => return Err(Error::NotFound.into()),
     };

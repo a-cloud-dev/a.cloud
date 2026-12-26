@@ -5,13 +5,13 @@ use acloud_core::users::{NewUser, UserFilter, UserUpdate};
 use laravel::hash::Password;
 use laravel::inertia::{self, Page};
 use laravel::prelude::*;
-use laravel::task;
 
 use serde_json::{Value, json};
 
 use crate::http::handlers::admin_users;
 use crate::http::handlers::user_deletions::deleted_view;
 use crate::http::{Failure, Result};
+use crate::support::drive;
 use crate::support::props::{every_group, lazy_page, open_teams};
 use crate::support::{Account, retention, views};
 
@@ -155,11 +155,12 @@ async fn user_data(cloud: Cloud, listing: Listing) -> Result<Value> {
         .await?;
     let has_more = fetched.len() > PAGE_SIZE;
     let page: Vec<_> = fetched.into_iter().take(PAGE_SIZE).collect();
-    let users: Vec<AdminUser> = task::map(page, 8, async |user| {
-        let usage = cloud.files.usage(user.id).await?;
-        Ok::<_, laravel::Error>(views::admin_user(&user, usage))
-    })
-    .await?;
+    let ids: Vec<i64> = page.iter().map(|user| user.id).collect();
+    let used = drive::used_by(&cloud, &ids).await?;
+    let users: Vec<AdminUser> = page
+        .iter()
+        .filter_map(|user| Some(views::admin_user(user, *used.get(&user.id)?)))
+        .collect();
 
     Ok(json!({ "users": users, "hasMore": has_more }))
 }

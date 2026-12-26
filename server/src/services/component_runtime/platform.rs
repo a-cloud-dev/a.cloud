@@ -54,7 +54,7 @@ impl Services {
             .with_blobs(cloud.blobs.clone())
             .with_vault(Arc::new(AppKeyVault))
             .with_public_url(&laravel::config().app.url)
-            .with_files(cloud.files.clone())
+            .with_files(cloud.iam.clone())
             .with_preview_painter(Arc::new(ChildPainter::default()));
         let sql = Stores::new(
             cloud.db.clone(),

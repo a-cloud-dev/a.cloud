@@ -44,7 +44,7 @@ pub use channel::{
 pub use directory::{Directory, Party, PartyRef};
 pub use drive::{
     DefaultFor, FileGrant, FilePage, FolderGrant, GivenFile, Giving, Keep, LiveOpener, OpenDefault,
-    PluginEntry,
+    PluginEntry, PreviewPainter,
 };
 pub use finding::FoundEntry;
 pub use grant::FREE_INTERFACES;
@@ -169,8 +169,8 @@ pub struct Capabilities {
     pub webhooks: Webhooks,
     allowance: Allowance,
     db: PgPool,
-    files: Option<crate::files::Files>,
-    painter: Option<Arc<dyn crate::files::PreviewPainter>>,
+    files: Option<crate::iam::Iam>,
+    painter: Option<Arc<dyn PreviewPainter>>,
     proof: Proof,
 }
 

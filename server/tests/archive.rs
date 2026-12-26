@@ -2,25 +2,22 @@
 
 use crate::support;
 use acloud_core::Cloud;
-use acloud_core::files::Permissions;
 use acloud_core::iam::{Condition, Effect, RuleFields};
 use acloud_core::shares::{NewGrantee, PasswordChange, ShareTerms};
+use acloud_files::Permissions;
 use app::support::archive;
 use futures_util::StreamExt;
 use laravel::testing::prelude::*;
 
 async fn put(cloud: &Cloud, user: i64, parent: i64, name: &str, text: &'static str) -> i64 {
     let stream = futures_util::stream::iter([Ok::<_, std::io::Error>(bytes::Bytes::from(text))]);
-    let blob = cloud
-        .files
-        .blobs()
-        .store(stream, None, ())
-        .await
-        .expect("blob")
-        .0;
+    let blob = cloud.blobs.store(stream, None, ()).await.expect("blob").0;
     cloud
-        .files
-        .put(user, acloud_core::files::Put::new(parent, name, blob))
+        .files()
+        .put(
+            user,
+            acloud_core::testing::filing::Put::new(parent, name, blob),
+        )
         .await
         .expect("file")
         .entry
@@ -32,9 +29,9 @@ async fn put(cloud: &Cloud, user: i64, parent: i64, name: &str, text: &'static s
 async fn files_and_folders_download_as_one_zip(app: Application) {
     let alice = support::member(&app, "alice", false).await;
     let cloud = app.resolve::<Cloud>().await;
-    let root = cloud.files.root(alice.user.id).await.expect("root");
+    let root = cloud.files().root(alice.user.id).await.expect("root");
     let folder = cloud
-        .files
+        .files()
         .create_dir(alice.user.id, root.node.id, "Docs")
         .await
         .expect("folder");
@@ -59,7 +56,7 @@ async fn nobody_downloads_another_persons_files_as_a_zip(app: Application) {
     let alice = support::member(&app, "alice", false).await;
     let bob = support::member(&app, "bob", false).await;
     let cloud = app.resolve::<Cloud>().await;
-    let root = cloud.files.root(alice.user.id).await.expect("root");
+    let root = cloud.files().root(alice.user.id).await.expect("root");
     let secret = put(&cloud, alice.user.id, root.node.id, "secret.txt", "private").await;
 
     app.request(
@@ -85,12 +82,12 @@ async fn a_zip_names_the_files_it_leaves_out_because_they_may_not_be_read(app: A
     let alice = support::member(&app, "alice", true).await;
     let bob = support::member(&app, "bob", false).await;
     let cloud = app.resolve::<Cloud>().await;
-    let theirs = cloud.files.root(alice.user.id).await.expect("root");
-    let own = cloud.files.root(bob.user.id).await.expect("root");
+    let theirs = cloud.files().root(alice.user.id).await.expect("root");
+    let own = cloud.files().root(bob.user.id).await.expect("root");
     let secret = put(&cloud, alice.user.id, theirs.node.id, "a.txt", "private").await;
     let mine = put(&cloud, bob.user.id, own.node.id, "b.txt", "my words").await;
     let terms = ShareTerms {
-        permissions: Permissions::VIEWER,
+        permissions: Permissions::READ,
         expires_at: None,
         password: PasswordChange::Keep,
     };
@@ -129,14 +126,20 @@ async fn a_right_taken_away_in_the_middle_ends_with_the_next_file(app: Applicati
     let alice = support::member(&app, "alice", true).await;
     let bob = support::member(&app, "bob", false).await;
     let cloud = app.resolve::<Cloud>().await;
-    let root = cloud.files.root(alice.user.id).await.expect("root").node.id;
+    let root = cloud
+        .files()
+        .root(alice.user.id)
+        .await
+        .expect("root")
+        .node
+        .id;
     let long: &'static str = "first".repeat(100_000).leak();
     let mut ids = Vec::new();
     let mut shares = Vec::new();
     for (name, text) in [("a.txt", long), ("b.txt", "second words")] {
         let id = put(&cloud, alice.user.id, root, name, text).await;
         let terms = ShareTerms {
-            permissions: Permissions::VIEWER,
+            permissions: Permissions::READ,
             expires_at: None,
             password: PasswordChange::Keep,
         };
@@ -173,10 +176,13 @@ async fn a_right_taken_away_in_the_middle_ends_with_the_next_file(app: Applicati
 }
 
 async fn deep_chain(cloud: &Cloud, user: i64, depth: usize) -> (i64, i64) {
-    let mut parent = cloud.files.root(user).await.expect("root").node.id;
+    let mut parent = cloud.files().root(user).await.expect("root").node.id;
     let mut top = parent;
     for level in 0..depth {
-        let made = cloud.files.create_dir(user, parent, &"d".repeat(250)).await;
+        let made = cloud
+            .files()
+            .create_dir(user, parent, &"d".repeat(250))
+            .await;
         parent = made.expect("folder").node.id;
         if level == 0 {
             top = parent;

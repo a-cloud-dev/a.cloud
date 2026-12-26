@@ -1,13 +1,13 @@
 use std::collections::{BTreeSet, HashMap};
 
 use acloud_base::{ADMINISTER, Actor, Gate, Lens};
+use acloud_files::Permissions;
 use async_trait::async_trait;
 use sqlx::PgConnection;
 
 use crate::Result;
 use crate::agents::WRITE;
-use crate::files::Permissions;
-use crate::iam::{Iam, Lenses, Resource};
+use crate::iam::{Iam, Resource, held_site};
 use crate::secret::unix_now;
 
 const SCOPES: &str = "SELECT t.id, t.scopes
@@ -22,7 +22,7 @@ impl Gate for Iam {
     async fn allows(&self, c: &mut PgConnection, actor: Actor, action: &str) -> Result<bool> {
         match actor {
             Actor::Person(id) if action == ADMINISTER => administers(c, id).await,
-            Actor::Person(id) => Ok(self.decide(id, action, Resource::SYSTEM).await?.allowed),
+            Actor::Person(id) => self.decides(c, id, action).await,
             Actor::Agent { person, token } => {
                 let in_scope = match token {
                     Some(token) => scopes_of(c, &[(person, token)])
@@ -34,7 +34,7 @@ impl Gate for Iam {
                 if action == ADMINISTER || !in_scope {
                     return Ok(false);
                 }
-                Ok(self.decide(person, action, Resource::SYSTEM).await?.allowed)
+                self.decides(c, person, action).await
             }
             Actor::Link(_) => Ok(false),
         }
@@ -47,7 +47,7 @@ impl Gate for Iam {
             .filter_map(|actor| token_held(*actor))
             .collect();
         let scopes = scopes_of(c, &tokens).await?;
-        let lenses = Lenses::load(c, &people).await?;
+        let lenses = self.file_lenses(c, &people).await?;
         Ok(actors
             .iter()
             .map(|actor| {
@@ -56,6 +56,16 @@ impl Gate for Iam {
                 Lens::new(|held| lens.map_or(held, |lens| lens.effective(held)) & kept)
             })
             .collect())
+    }
+}
+
+impl Iam {
+    async fn decides(&self, c: &mut PgConnection, id: i64, action: &str) -> Result<bool> {
+        let held = held_site(&mut *c, id).await?;
+        let decisions = self
+            .decide_held(c, id, &[action], Resource::SYSTEM, &held)
+            .await?;
+        Ok(decisions.iter().all(|decision| decision.allowed))
     }
 }
 

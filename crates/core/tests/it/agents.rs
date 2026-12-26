@@ -261,7 +261,7 @@ async fn the_granted_folder_is_not_below_itself_and_trashed_items_are_out_of_rea
     assert!(w.cloud.agents.allows(&session, docs).await.unwrap());
     assert!(!w.cloud.agents.allows_below(&session, docs).await.unwrap());
     assert!(w.cloud.agents.allows_below(&session, inner).await.unwrap());
-    w.cloud.files.trash(ann, inner).await.unwrap();
+    w.cloud.files().trash(ann, inner).await.unwrap();
     assert!(!w.cloud.agents.allows(&session, inner).await.unwrap());
     assert!(!w.cloud.agents.allows(&session, note).await.unwrap());
 }

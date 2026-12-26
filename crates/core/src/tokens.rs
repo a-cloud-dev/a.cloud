@@ -1,12 +1,11 @@
 use std::sync::Arc;
-use std::time::Duration;
 
+use acloud_base::{Attempts, Db, address_key};
 use sqlx::PgPool;
 
-use crate::attempts::{Attempts, address_key};
 use crate::identity::{Policy, second_factor_applies};
 use crate::secret::{digest, random_token, unix_now};
-use crate::users::{User, Users};
+use crate::users::{User, Users, person_named};
 use crate::{Error, Result};
 use acloud_base::rights::commit_rights;
 
@@ -22,12 +21,15 @@ const TOKEN_LENGTH: usize = 72;
 const FLOW_TOKEN_LENGTH: usize = 128;
 const MAX_NAME_LENGTH: usize = 120;
 const FLOW_LIFETIME: i64 = 20 * 60;
-const MAX_FAILURES: u32 = 10;
 const MAX_OPEN_FLOWS: i64 = 1000;
-const MAX_FLOWS_PER_ADDRESS: u32 = 20;
-const MAX_FAILURES_PER_ADDRESS: u32 = 40;
-const FLOW_WINDOW: Duration = Duration::from_secs(20 * 60);
-const FAILURE_WINDOW: Duration = Duration::from_secs(60);
+const LOGINS: Attempts = Attempts::new(10, 60);
+const LOGINS_PER_ADDRESS: Attempts = Attempts::new(40, 60);
+const FLOWS_PER_ADDRESS: Attempts = Attempts::new(20, FLOW_LIFETIME);
+const ATTEMPT_KEY: &str = concat!(
+    "SELECT $1 || '|' || COALESCE(",
+    person_named!("$2"),
+    "::text, 'x:' || lower($2))"
+);
 
 #[derive(Clone, Debug, PartialEq, Eq, sqlx::FromRow)]
 pub struct AppToken {
@@ -45,23 +47,24 @@ pub struct LoginFlow {
     pub login_token: String,
 }
 
+struct LoginAttempt {
+    address: String,
+    person: String,
+}
+
 #[derive(Clone)]
 pub struct Tokens {
     db: PgPool,
     users: Users,
     kept: Arc<SignIns>,
-    attempts: Attempts,
-    spray: Attempts,
-    flows: Attempts,
+    base: Db,
     inflight: Flights,
 }
 
 impl Tokens {
     pub(crate) fn new(db: PgPool, users: Users) -> Self {
         Self {
-            attempts: Attempts::new(db.clone(), MAX_FAILURES, FAILURE_WINDOW),
-            spray: Attempts::new(db.clone(), MAX_FAILURES_PER_ADDRESS, FAILURE_WINDOW),
-            flows: Attempts::new(db.clone(), MAX_FLOWS_PER_ADDRESS, FLOW_WINDOW),
+            base: Db::new(db.clone()),
             db,
             users,
             kept: Arc::default(),
@@ -85,9 +88,7 @@ impl Tokens {
     }
 
     async fn verify(&self, login: &str, secret: &str, client: &str, key: Key) -> Result<User> {
-        let place = format!("addr|{}", address_key(client));
-        let sprayed = self.spray.reserve(&place).await?;
-        let reservation = self.attempts.reserve_login(client, login).await?;
+        let attempt = self.count_login(login, client).await?;
         let found = match self
             .claim(app_only::Opens::Account, login, secret, client)
             .await?
@@ -96,16 +97,32 @@ impl Tokens {
             None => self.password_user(login, secret).await,
         };
         let (user, by) = found?;
-        self.attempts.refund(&reservation).await?;
-        self.spray.release(&sprayed).await?;
+        self.forgive(&attempt).await?;
         let person = user.id;
         self.kept.keep(key, SignIn { person, by });
         Ok(user)
     }
 
+    async fn count_login(&self, login: &str, client: &str) -> Result<LoginAttempt> {
+        let address = format!("addr|{}", address_key(client));
+        LOGINS_PER_ADDRESS.count(&self.base, &address).await?;
+        let person: String = sqlx::query_scalar(ATTEMPT_KEY)
+            .bind(client)
+            .bind(login)
+            .fetch_one(&self.db)
+            .await?;
+        LOGINS.count(&self.base, &person).await?;
+        Ok(LoginAttempt { address, person })
+    }
+
+    async fn forgive(&self, attempt: &LoginAttempt) -> Result<()> {
+        Attempts::forget(&self.base, &attempt.person).await?;
+        Attempts::take_back(&self.base, &attempt.address).await
+    }
+
     pub async fn count_agent_failure(&self, client: &str) -> Result<()> {
         let place = format!("agent|{}", address_key(client));
-        self.spray.reserve(&place).await.map(|_| ())
+        LOGINS_PER_ADDRESS.count(&self.base, &place).await
     }
 
     pub async fn issue(&self, user_id: i64, name: &str) -> Result<(AppToken, String)> {
@@ -169,9 +186,8 @@ impl Tokens {
     }
 
     pub async fn start_flow(&self, client_name: &str, address: &str) -> Result<LoginFlow> {
-        self.flows
-            .reserve(&format!("flow|{}", address_key(address)))
-            .await?;
+        let place = format!("flow|{}", address_key(address));
+        FLOWS_PER_ADDRESS.count(&self.base, &place).await?;
         let flow = LoginFlow {
             poll_token: random_token(FLOW_TOKEN_LENGTH),
             login_token: random_token(FLOW_TOKEN_LENGTH),

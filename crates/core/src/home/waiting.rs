@@ -1,6 +1,6 @@
 use super::{Home, Reader};
 use crate::Result;
-use crate::files::Usage;
+use acloud_files::{Usage, usage};
 
 const MAX_ITEMS: usize = 6;
 const NEW_SHARE_SECONDS: i64 = 14 * 86_400;
@@ -47,6 +47,11 @@ fn is_nearly_full(usage: &Usage) -> Option<Waiting> {
 }
 
 impl Home {
+    async fn used(&self, person: i64) -> Result<Option<Usage>> {
+        let mut c = self.base.connection().await?;
+        Ok(usage(&mut c, &[person]).await?.remove(&person))
+    }
+
     async fn new_shares(&self, user: i64, now: i64) -> Result<Vec<Waiting>> {
         let rows: Vec<(i64, i64, String, bool, String, i64)> = sqlx::query_as(NEW_SHARES)
             .bind(user)
@@ -88,11 +93,11 @@ impl Home {
         let (notices, shares, usage) = tokio::join!(
             self.unread_notices(reader.id),
             self.new_shares(reader.id, now),
-            self.files.usage(reader.id),
+            self.used(reader.id),
         );
         let mut all = notices.unwrap_or_default();
         all.extend(shares.unwrap_or_default());
-        all.extend(usage.ok().as_ref().and_then(is_nearly_full));
+        all.extend(usage.ok().flatten().as_ref().and_then(is_nearly_full));
         all.truncate(MAX_ITEMS);
 
         Ok(all)

@@ -1,14 +1,17 @@
-use std::collections::HashSet;
+use std::collections::{HashMap, HashSet};
 
 use acloud_api::FilesAction;
 use acloud_base::Error;
 use acloud_core::Cloud;
-use acloud_core::files::{Entry, Permissions, Target};
+use acloud_files::{
+    Entry, Of, Permissions, Relocation, Target, Which, paths, purge, relocate, restore,
+    set_my_stars, trash,
+};
 use laravel::prelude::*;
 use laravel::validation::InvalidInput;
 
 use crate::http::{Failure, Result};
-use crate::support::Account;
+use crate::support::{Account, drive};
 
 #[laravel::input]
 #[validate(authenticated)]
@@ -27,7 +30,7 @@ struct Request<'a> {
     user: i64,
     action: FilesAction,
     parent: Option<Entry>,
-    binned: HashSet<i64>,
+    found: HashMap<i64, Entry>,
 }
 
 struct Step {
@@ -45,14 +48,14 @@ pub async fn store(
     let mut refused = Vec::new();
     for (index, &id) in chosen.ids.iter().enumerate() {
         let name = chosen.names.as_ref().and_then(|names| names.get(index));
-        match request.checked(id, name).await {
+        match request.checked(id, name) {
             Ok(step) => steps.push(step),
             Err(error) => refused.push((id, code_of(error)?)),
         }
     }
     all_or_named(refused)?;
     if request.takes_what_is_inside() {
-        let inside = cloud.files.inside_chosen(&chosen.ids).await?;
+        let inside = inside_chosen(&cloud, account.user.id, &chosen.ids).await?;
         steps.retain(|step| !inside.contains(&step.id));
     }
     let mut failed = Vec::new();
@@ -72,46 +75,59 @@ async fn prepared<'a>(cloud: &'a Cloud, user: i64, chosen: &Chosen) -> Result<Re
         .map_err(|_| Failure::invalid("action", "invalid"))?;
     let parent = match (action, chosen.parent_id) {
         (FilesAction::Move | FilesAction::Copy, Some(id)) => {
-            Some(cloud.files.find(user, id).await?)
+            Some(drive::entry(cloud, user, id).await?)
         }
         (FilesAction::Move | FilesAction::Copy, None) => {
             return Err(Failure::invalid("parentId", "required"));
         }
         _ => None,
     };
-    let binned = match action {
-        FilesAction::Restore | FilesAction::Purge => {
-            let entries = cloud.files.trashed(user).await?;
-            entries.iter().map(|entry| entry.node.id).collect()
-        }
-        _ => HashSet::new(),
+    let found = match action {
+        FilesAction::Restore | FilesAction::Purge => drive::all(cloud, user, Of::Trashed).await?,
+        _ => drive::entries(cloud, user, Which::Ids(&chosen.ids)).await?,
     };
     Ok(Request {
         cloud,
         user,
         action,
         parent,
-        binned,
+        found: found
+            .into_iter()
+            .map(|entry| (entry.node.id, entry))
+            .collect(),
     })
 }
 
+async fn inside_chosen(
+    cloud: &Cloud,
+    user: i64,
+    chosen: &[i64],
+) -> acloud_base::Result<HashSet<i64>> {
+    let mut c = cloud.base.connection().await?;
+    let trails = paths(&mut c, &drive::person(cloud, user), chosen).await?;
+    let chosen: HashSet<i64> = chosen.iter().copied().collect();
+    Ok(trails
+        .into_iter()
+        .filter(|(id, trail)| {
+            let mut above = trail.iter().filter(|crumb| crumb.id != *id);
+            above.any(|crumb| chosen.contains(&crumb.id))
+        })
+        .map(|(id, _)| id)
+        .collect())
+}
+
 impl Request<'_> {
-    async fn checked(&self, id: i64, name: Option<&String>) -> acloud_base::Result<Step> {
-        if matches!(self.action, FilesAction::Restore | FilesAction::Purge) {
-            let name = String::new();
-            return match self.binned.contains(&id) {
-                true => Ok(Step { id, name }),
-                false => Err(Error::NotFound),
-            };
+    fn checked(&self, id: i64, name: Option<&String>) -> acloud_base::Result<Step> {
+        let entry = self.found.get(&id).ok_or(Error::NotFound)?;
+        if !matches!(self.action, FilesAction::Restore | FilesAction::Purge) {
+            if entry.node.trashed_at.is_some() {
+                return Err(Error::NotFound);
+            }
+            if !self.allows(entry) {
+                return Err(Error::Forbidden);
+            }
         }
-        let entry = self.cloud.files.find(self.user, id).await?;
-        if entry.node.trashed_at.is_some() {
-            return Err(Error::NotFound);
-        }
-        if !self.allows(&entry) {
-            return Err(Error::Forbidden);
-        }
-        let name = name.cloned().unwrap_or(entry.name);
+        let name = name.unwrap_or(&entry.name).clone();
         Ok(Step { id, name })
     }
 
@@ -140,21 +156,28 @@ impl Request<'_> {
     }
 
     async fn run(&self, step: Step) -> acloud_base::Result<()> {
-        let (files, user, id) = (&self.cloud.files, self.user, step.id);
-        let target = |name: String| Target {
-            parent_id: self.parent.as_ref().map_or(0, |parent| parent.node.id),
-            name,
+        let ctx = drive::person(self.cloud, self.user);
+        let ids = [step.id];
+        let target = Target {
+            folder: self.parent.as_ref().map_or(0, |parent| parent.node.id),
+            name: Some(&step.name),
             is_overwrite: false,
         };
+        let mut tx = self.cloud.base.begin();
         match self.action {
-            FilesAction::Star => files.set_starred(user, id, true).await,
-            FilesAction::Unstar => files.set_starred(user, id, false).await,
-            FilesAction::Trash => files.trash(user, id).await,
-            FilesAction::Restore => files.restore(user, id).await.map(drop),
-            FilesAction::Purge => files.purge(user, id).await,
-            FilesAction::Move => files.relocate(user, id, target(step.name)).await.map(drop),
-            FilesAction::Copy => files.copy(user, id, target(step.name)).await.map(drop),
+            FilesAction::Star => set_my_stars(&mut tx, &ctx, &ids, true).await?,
+            FilesAction::Unstar => set_my_stars(&mut tx, &ctx, &ids, false).await?,
+            FilesAction::Trash => trash(&mut tx, &ctx, &ids).await?,
+            FilesAction::Restore => drop(restore(&mut tx, &ctx, &ids).await?),
+            FilesAction::Purge => purge(&mut tx, &ctx, &ids).await?,
+            FilesAction::Move => {
+                drop(relocate(&mut tx, &ctx, &ids, &target, Relocation::Move).await?);
+            }
+            FilesAction::Copy => {
+                drop(relocate(&mut tx, &ctx, &ids, &target, Relocation::Copy).await?);
+            }
         }
+        tx.commit().await
     }
 }
 

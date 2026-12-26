@@ -30,7 +30,7 @@ pub struct NewFolderChoice {
 }
 
 pub(crate) fn capabilities(cloud: &Cloud) -> Capabilities {
-    Capabilities::new(cloud.db.clone()).with_files(cloud.files.clone())
+    Capabilities::new(cloud.db.clone()).with_files(cloud.iam.clone())
 }
 
 pub(crate) fn refused(error: CapabilityError) -> Failure {

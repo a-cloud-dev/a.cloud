@@ -1,5 +1,5 @@
 import type { Errors, Json } from '@a-cloud/ui/protocol'
-import { createStore } from '@/ui/store'
+import { createStore } from '@/store'
 import { later } from '@/ui/timers'
 
 const SETTLE_MS = 30

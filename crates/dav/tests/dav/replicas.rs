@@ -1,7 +1,8 @@
 use acloud_base::Error;
-use acloud_core::files::{Permissions, Put};
 use acloud_core::shares::{NewGrantee, PasswordChange, ShareTerms};
+use acloud_core::testing::filing::Put;
 use acloud_core::testing::locks::{lock, sweep};
+use acloud_files::Permissions;
 use acloud_files::locks::{self, NewLock};
 use axum::http::StatusCode;
 use bytes::Bytes;
@@ -21,14 +22,7 @@ fn token_of(reply: &crate::common::Reply) -> String {
 
 async fn blob(harness: &Harness, text: &'static str) -> acloud_files::blobs::StoredBlob {
     let chunks = stream::iter([Ok::<_, std::io::Error>(Bytes::from_static(text.as_bytes()))]);
-    harness
-        .cloud
-        .files
-        .blobs()
-        .store(chunks, None, ())
-        .await
-        .unwrap()
-        .0
+    harness.cloud.blobs.store(chunks, None, ()).await.unwrap().0
 }
 
 #[sqlx::test(migrations = "../core/migrations")]
@@ -115,7 +109,7 @@ async fn the_web_respects_locks_taken_over_webdav_by_other_people(pool: PgPool) 
     harness.put("team/doc.txt", "v1").await;
     let team = harness
         .cloud
-        .files
+        .files()
         .resolve(harness.user.id, &["team".to_owned()])
         .await
         .unwrap();
@@ -137,7 +131,7 @@ async fn the_web_respects_locks_taken_over_webdav_by_other_people(pool: PgPool) 
         .unwrap();
     let doc = harness
         .cloud
-        .files
+        .files()
         .resolve(harness.user.id, &["team".to_owned(), "doc.txt".to_owned()])
         .await
         .unwrap();
@@ -145,7 +139,7 @@ async fn the_web_respects_locks_taken_over_webdav_by_other_people(pool: PgPool) 
         .send("LOCK", &files("team/doc.txt"), &[], EXCLUSIVE)
         .await;
     let token = token_of(&lock);
-    let files_api = &harness.cloud.files;
+    let files_api = harness.cloud.files();
 
     let edit = Put::new(
         team.node.id,
@@ -160,7 +154,7 @@ async fn the_web_respects_locks_taken_over_webdav_by_other_people(pool: PgPool) 
         files_api.trash(bob.id, doc.node.id).await,
         Err(Error::Locked)
     ));
-    let rename = acloud_core::files::Target {
+    let rename = acloud_core::testing::filing::Target {
         parent_id: team.node.id,
         name: "renamed.txt".to_owned(),
         is_overwrite: false,
@@ -191,8 +185,7 @@ async fn the_web_respects_locks_taken_over_webdav_by_other_people(pool: PgPool) 
     );
     assert!(
         files_api
-            .holding(vec![token])
-            .put(bob.id, by_token)
+            .put_holding(bob.id, by_token, &[token])
             .await
             .is_ok()
     );
@@ -205,7 +198,7 @@ async fn a_folder_lock_stops_other_people_from_adding_members(pool: PgPool) {
     harness.send("MKCOL", &files("team"), &[], "").await;
     let team = harness
         .cloud
-        .files
+        .files()
         .resolve(harness.user.id, &["team".to_owned()])
         .await
         .unwrap();
@@ -230,13 +223,13 @@ async fn a_folder_lock_stops_other_people_from_adding_members(pool: PgPool) {
         .await;
     let add = Put::new(team.node.id, "new.txt", blob(&harness, "x").await);
     assert!(matches!(
-        harness.cloud.files.put(bob.id, add).await,
+        harness.cloud.files().put(bob.id, add).await,
         Err(Error::Locked)
     ));
     assert!(matches!(
         harness
             .cloud
-            .files
+            .files()
             .create_dir(bob.id, team.node.id, "sub")
             .await,
         Err(Error::Locked)
@@ -244,7 +237,7 @@ async fn a_folder_lock_stops_other_people_from_adding_members(pool: PgPool) {
     assert!(
         harness
             .cloud
-            .files
+            .files()
             .create_dir(harness.user.id, team.node.id, "sub")
             .await
             .is_ok()
@@ -257,7 +250,7 @@ async fn locks_are_limited_per_user_and_die_with_their_node(pool: PgPool) {
     harness.put("a.txt", "x").await;
     let node = harness
         .cloud
-        .files
+        .files()
         .resolve(harness.user.id, &["a.txt".to_owned()])
         .await
         .unwrap()
@@ -288,13 +281,13 @@ async fn locks_are_limited_per_user_and_die_with_their_node(pool: PgPool) {
     );
     harness
         .cloud
-        .files
+        .files()
         .trash(harness.user.id, node)
         .await
         .unwrap();
     harness
         .cloud
-        .files
+        .files()
         .purge(harness.user.id, node)
         .await
         .unwrap();

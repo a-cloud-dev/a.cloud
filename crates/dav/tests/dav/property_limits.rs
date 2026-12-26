@@ -85,7 +85,7 @@ fn full(value_bytes: usize) -> Vec<Change> {
 
 async fn node(harness: &Harness, name: &str) -> i64 {
     let path = [name.to_owned()];
-    let found = harness.cloud.files.resolve(harness.user.id, &path).await;
+    let found = harness.cloud.files().resolve(harness.user.id, &path).await;
     found.unwrap().node.id
 }
 

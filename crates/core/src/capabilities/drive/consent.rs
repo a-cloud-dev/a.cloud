@@ -6,8 +6,9 @@ use sqlx::PgConnection;
 use super::super::{Capabilities, CapabilityError, CapabilityResult, audit};
 use super::refused;
 use super::watch::CHOOSE;
-use crate::files::{Entry, Naming, Permissions};
 use crate::secret::unix_now;
+use acloud_base::only;
+use acloud_files::{Clash, Entry, Permissions, Which, create_folders, find};
 
 const HOLDS_FILES: &str = "SELECT EXISTS (SELECT 1 FROM plugin_component_live_members m
     JOIN plugin_component_grants g ON (g.scope, g.plugin_id) = (m.scope, m.plugin_id)
@@ -130,18 +131,21 @@ impl Capabilities {
         if !self.holds_files(by).await? {
             return Err(CapabilityError::Denied);
         }
-        let files = self.files()?;
-        let root = files.root(by.person).await.map_err(refused)?.node.id;
-        let (mut locked, folder) = files
-            .begin_dir(by.person, root, name, Naming::Free)
-            .await
-            .map_err(refused)?;
+        let (db, ctx) = self.drive_of(by.person)?;
+        let mut tx = db.begin();
+        let c = tx.conn().await.map_err(refused)?;
+        let home = find(c, &ctx, Which::Path(&[])).await.and_then(only);
+        let home = home.map_err(refused)?.node.id;
+        let paths = [vec![name.to_owned()]];
+        let made = create_folders(&mut tx, &ctx, home, &paths, Clash::Rename).await;
+        let folder = made.and_then(only).map_err(refused)?;
         let given = FileGrant {
             node: folder.node.id,
             can_write,
         };
-        record_gift(&mut locked.tx, by, given, false).await?;
-        locked.tx.commit().await?;
+        let c = tx.conn().await.map_err(refused)?;
+        record_gift(c, by, given, false).await?;
+        tx.commit().await.map_err(refused)?;
         Ok(folder)
     }
 
@@ -154,11 +158,11 @@ impl Capabilities {
         if !self.holds_files(by).await? {
             return Ok(None);
         }
-        let entry = self
-            .files()?
-            .find(by.person, wanted.node)
-            .await
-            .map_err(refused)?;
+        let (db, ctx) = self.drive_of(by.person)?;
+        let mut c = db.connection().await.map_err(refused)?;
+        let found = find(&mut c, &ctx, Which::Ids(&[wanted.node])).await;
+        drop(c);
+        let entry = found.and_then(only).map_err(refused)?;
         let is_folder_opened = by_opening && entry.node.is_dir;
         if entry.node.parent_id.is_none() || entry.node.trashed_at.is_some() || is_folder_opened {
             return Err(CapabilityError::Denied);

@@ -10,7 +10,7 @@ import { draggedOver, endListDrag, lifted, listsOf, movingWith, startListDrag } 
 import { moveTo, stepMove, withRange, type ListMove, type Step } from './listMove'
 import { ListRowsContext, type ListRows } from './listRows'
 import { QuickEntry } from './QuickEntry'
-import { useStore } from './store'
+import { useStore } from '@/store'
 
 type Props = {
   group: string

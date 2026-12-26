@@ -71,8 +71,6 @@ pub struct FolderView {
     pub entries: Vec<FileEntry>,
     #[ts(type = "number")]
     pub total: i64,
-    #[ts(type = "number")]
-    pub folders: i64,
     pub next: Option<String>,
 }
 

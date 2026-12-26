@@ -1,7 +1,9 @@
 use std::time::{Duration, Instant};
 
 use acloud_base::Error;
-use acloud_core::files::{Condition, Permissions, Put, Target};
+use acloud_core::testing::filing::{Condition, Put, Target};
+use acloud_core::testing::history;
+use acloud_files::Permissions;
 use rand::rngs::StdRng;
 use rand::{Rng, SeedableRng};
 use sqlx::PgPool;
@@ -30,7 +32,7 @@ async fn random_concurrent_operations_keep_every_counter_and_size_consistent(db:
     let deadline = Instant::now() + Duration::from_secs(6);
     let mut handles = Vec::new();
     for seed in 0..8_u64 {
-        let files = w.cloud.files.clone();
+        let (cloud, files) = (w.cloud.clone(), w.cloud.files());
         let (users, roots, shared, db) =
             (users.clone(), roots.clone(), shared.clone(), w.db.clone());
         handles.push(tokio::spawn(async move {
@@ -60,8 +62,8 @@ async fn random_concurrent_operations_keep_every_counter_and_size_consistent(db:
                     0 => files.create_dir(me, parent, &name).await.map(|_| ()),
                     1 | 2 => {
                         let text = "z".repeat(rng.random_range(0..50));
-                        let blob = files
-                            .blobs()
+                        let blob = cloud
+                            .blobs
                             .store(
                                 futures_util::stream::iter([Ok::<_, std::io::Error>(
                                     bytes::Bytes::from(text),
@@ -92,7 +94,7 @@ async fn random_concurrent_operations_keep_every_counter_and_size_consistent(db:
                     5 => files.relocate(me, pick(&mut rng), target).await.map(|_| ()),
                     6 => files.copy(me, pick(&mut rng), target).await.map(|_| ()),
                     7 => files.purge(me, pick(&mut rng)).await,
-                    _ => match files.versions(me, pick(&mut rng)).await {
+                    _ => match history::versions(&cloud, me, pick(&mut rng)).await {
                         Ok(found) if !found.is_empty() => {
                             files.restore_version(me, found[0].id).await.map(|_| ())
                         }
@@ -126,8 +128,8 @@ async fn random_concurrent_operations_keep_every_counter_and_size_consistent(db:
     .await
     .unwrap();
     let bad_counters: i64 = sqlx::query_scalar(
-        "SELECT count(*) FROM users u WHERE u.node_count <> (SELECT count(*) FROM nodes n WHERE n.owner_id = u.id) \
-         OR u.version_bytes <> (SELECT COALESCE(sum(v.size), 0) FROM versions v WHERE v.owner_id = u.id) \
+        "SELECT count(*) FROM users u JOIN file_counts f ON f.owner_id = u.id WHERE f.nodes <> (SELECT count(*) FROM nodes n WHERE n.owner_id = u.id) \
+         OR f.version_bytes <> (SELECT COALESCE(sum(v.size), 0) FROM versions v WHERE v.owner_id = u.id) \
          OR EXISTS (SELECT 1 FROM versions v JOIN nodes n ON n.id = v.node_id WHERE v.owner_id <> n.owner_id)",
     )
     .fetch_one(&w.db)

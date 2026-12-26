@@ -20,6 +20,7 @@ mod opening;
 mod outgoing;
 mod plugins;
 mod preferences;
+mod routes;
 mod search;
 mod security;
 mod sharing;
@@ -109,6 +110,7 @@ pub use plugins::{
     PluginRegistryView, PluginStoreView,
 };
 pub use preferences::{Preferences, ThemeRequest};
+pub use routes::{ROUTES, Route, Trail};
 pub use search::{
     SearchAnswer, SearchBackfill, SearchBacklog, SearchChip, SearchDateCount,
     SearchEmbeddingSettings, SearchFacets, SearchGroup, SearchHit, SearchKind, SearchKindCount,

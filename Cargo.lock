@@ -90,6 +90,7 @@ version = "0.7.0"
 dependencies = [
  "serde",
  "serde_json",
+ "toml",
  "ts-rs",
 ]
 
@@ -149,7 +150,6 @@ dependencies = [
  "tokio",
  "toml",
  "tracing",
- "unicode-normalization",
 ]
 
 [[package]]
@@ -215,10 +215,12 @@ dependencies = [
  "blake3",
  "bytes",
  "futures-util",
+ "mime_guess",
  "sqlx",
  "tempfile",
  "tokio",
  "tracing",
+ "unicode-normalization",
 ]
 
 [[package]]
@@ -237,6 +239,7 @@ version = "0.7.0"
 dependencies = [
  "acloud-base",
  "acloud-core",
+ "acloud-files",
  "acloud-search",
  "async-trait",
  "axum",

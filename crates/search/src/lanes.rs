@@ -1,6 +1,6 @@
 use std::time::Duration;
 
-use acloud_base::{Ctx, Result};
+use acloud_base::{Ctx, Result, escape_like};
 use tokio::time::Instant;
 
 use crate::fuse::{Fused, TITLE_WEIGHT, VECTOR_WEIGHT, WORD_WEIGHT, fuse};
@@ -8,7 +8,6 @@ use crate::index::has_vectors;
 use crate::late::Late;
 use crate::operators::Parsed;
 use crate::pick::{Candidate, Lane, Looking, Picked, Scope, within};
-use crate::text::escape_like;
 use crate::vectors::literal;
 use crate::{Mode, Query, Search, embeddings, matching};
 

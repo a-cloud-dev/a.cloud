@@ -1,42 +1,29 @@
-import { useSyncExternalStore } from 'react'
+import { createStore, useStore } from '@/store'
 
 type Pending = { retry: () => void; drop?: () => void } | null
 
-let pending: Pending = null
-const listeners = new Set<() => void>()
+const asked = createStore<Pending>(null)
 
-function emit(): void {
-  listeners.forEach((listener) => listener())
+function end(): Pending {
+  const pending = asked.get()
+  asked.set(null)
+  return pending
 }
 
 export function askConfirmation(retry: () => void, drop?: () => void): void {
-  pending = { retry, drop }
-  emit()
+  asked.set({ retry, drop })
 }
 
 export function finishConfirmation(): void {
-  const next = pending
-  pending = null
-  emit()
-  next?.retry()
+  end()?.retry()
 }
 
 export function cancelConfirmation(): void {
-  const next = pending
-  pending = null
-  emit()
-  next?.drop?.()
+  end()?.drop?.()
 }
 
 export function usePendingConfirmation(): boolean {
-  return useSyncExternalStore(
-    (listener) => {
-      listeners.add(listener)
-      return () => listeners.delete(listener)
-    },
-    () => pending !== null,
-    () => false,
-  )
+  return useStore(asked) !== null
 }
 
 export const CONFIRMATION_REQUIRED = 'confirmation_required'

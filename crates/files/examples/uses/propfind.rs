@@ -4,7 +4,7 @@ use acloud_base::{Ask, Ctx, Db, Error, Place, Result, only};
 use acloud_files::locks::{self, Lock};
 use acloud_files::properties::{self, Property};
 use acloud_files::{
-    By, Counts, Crumb, Entry, Of, Usage, View, Which, counts, find, list, paths, usage,
+    Counts, Crumb, Entry, Of, Usage, View, Which, counts, find, list, paths, usage,
 };
 use sqlx::PgConnection;
 use tokio::sync::mpsc::Sender;
@@ -62,14 +62,10 @@ async fn children(
     wanted: &Wanted,
     client: &Sender<Rows>,
 ) -> Result<()> {
-    let view = View {
-        sort: Some(By::Id),
-        ..View::default()
-    };
     let mut ask = Ask::first(PAGE);
     loop {
         let mut c = db.connection().await?;
-        let page = list(&mut c, ctx, Of::Folder(folder), &view, &ask).await?;
+        let page = list(&mut c, ctx, Of::Folder(folder), &View::default(), &ask).await?;
         let found = rows(&mut c, ctx, page.items, wanted).await?;
         drop(c);
         send(client, found).await?;

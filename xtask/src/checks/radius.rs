@@ -1,6 +1,6 @@
 use crate::error::Result;
 use crate::repo::Repo;
-use crate::report::{Findings, Violation};
+use crate::report::Findings;
 
 const ROOT: &str = "server/resources";
 const THEME: &str = "/ui/theme/";
@@ -28,28 +28,28 @@ fn below(repo: &Repo, root: &str) -> Result<Findings> {
         findings.scanned += 1;
         for (index, line) in file.text.lines().enumerate() {
             if let Some(class) = rounded_class(line) {
-                findings.push(Violation::new(
+                findings.add(
                     &file.rel,
                     index + 1,
                     format!("radius class `{class}` is not a theme value"),
                     ROUNDED_HINT,
-                ));
+                );
             } else if line.contains("style=") && line.contains("borderRadius") {
-                findings.push(Violation::new(
+                findings.add(
                     &file.rel,
                     index + 1,
                     "inline `borderRadius` in a style attribute".to_string(),
                     ROUNDED_HINT,
-                ));
+                );
             } else if let Some(value) = radius_value(line)
                 && too_round(value)
             {
-                findings.push(Violation::new(
+                findings.add(
                     &file.rel,
                     index + 1,
                     format!("border radius `{}` is not a theme value", value.trim()),
                     "use the radius steps 0, 1 or 2 in sx, `var(--radius-sm)`, `var(--radius-md)` or `var(--radius-lg)` in CSS, or a value from `tokens.radius`; radii above 8px are not part of the design.",
-                ));
+                );
             }
         }
     }

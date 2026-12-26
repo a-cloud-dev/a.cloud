@@ -1,9 +1,7 @@
 use super::run;
 use crate::repo::Repo;
 use crate::report::Findings;
-use crate::testkit::fixture;
-use std::path::Path;
-use std::process::Command;
+use crate::testkit::{commit, fixture, git};
 use tempfile::TempDir;
 
 const LIST: &str = "docs/app-logic.toml";
@@ -35,27 +33,6 @@ fn one_problem(dir: &TempDir, part: &str) {
 
 fn passes(dir: &TempDir) {
     assert_eq!(problems(&checked(dir)), Vec::<String>::new());
-}
-
-fn git(dir: &Path, arguments: &[&str]) {
-    let status = Command::new("git")
-        .arg("-C")
-        .arg(dir)
-        .args([
-            "-c",
-            "user.name=test",
-            "-c",
-            "user.email=test@example.invalid",
-        ])
-        .args(arguments)
-        .status()
-        .unwrap();
-    assert!(status.success());
-}
-
-fn commit(dir: &Path) {
-    git(dir, &["add", "-A"]);
-    git(dir, &["commit", "-qm", "step"]);
 }
 
 fn committed(mail: usize) -> TempDir {

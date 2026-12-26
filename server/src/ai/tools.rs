@@ -1,8 +1,8 @@
-use acloud_base::audit::note;
 use std::collections::BTreeMap;
 
 use acloud_api::{AiActionCard, AiBlock, AiImageAttachment, AiMetaPair};
-use acloud_base::audit::{Event, Outcome as AuditOutcome};
+use acloud_base::Ctx;
+use acloud_base::audit::{Event, Outcome as AuditOutcome, note};
 use acloud_core::Cloud;
 use acloud_core::access::{TargetKind, TrustContext, ZoneSnapshot, decide};
 use serde_json::Value;
@@ -17,6 +17,12 @@ pub struct ToolEnv<'a> {
     pub cloud: &'a Cloud,
     pub snapshot: &'a ZoneSnapshot,
     pub trust: &'a TrustContext,
+}
+
+impl ToolEnv<'_> {
+    pub fn acting(&self) -> Ctx<'_> {
+        Ctx::agent(self.account.user.id, None, &self.cloud.iam)
+    }
 }
 
 pub struct ToolOutcome {

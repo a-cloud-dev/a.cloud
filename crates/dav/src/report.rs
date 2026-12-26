@@ -1,13 +1,14 @@
-use acloud_core::files::Entry;
+use acloud_files::{Entry, Of};
 use axum::body::Body;
 use axum::response::Response;
+use sqlx::PgConnection;
 
 use crate::error::DavError;
 use crate::files_row::{FileRow, NO_DEAD};
 use crate::path::{Area, encode_path};
 use crate::props::{Prop, columns, file_defaults};
 use crate::render::{Ctx, Multistatus, wants_minimal};
-use crate::resolve::{entry_at, entry_path};
+use crate::resolve::{all, entry_at, entry_path, trails};
 use crate::state::Call;
 use crate::xml::request::{filter_files, read_xml};
 
@@ -30,12 +31,14 @@ pub(crate) async fn handle(call: Call, body: Body) -> Result<Response, DavError>
             "The report target is not a collection",
         ));
     }
+    let mut c = call.cloud().base.connection().await?;
     let found = if filter.favorite {
-        call.cloud().files.starred(call.user_id()).await?
+        all(&mut c, &call.ctx(), Of::Starred).await?
     } else {
         Vec::new()
     };
-    let matches = collect(&call, found, &call.route.segments).await?;
+    let matches = collect(&mut c, &call, found, &call.route.segments).await?;
+    drop(c);
     let base = call.route.base.clone();
     render(
         &call,
@@ -49,18 +52,20 @@ pub(crate) async fn handle(call: Call, body: Body) -> Result<Response, DavError>
 }
 
 pub(crate) async fn collect(
+    c: &mut PgConnection,
     call: &Call,
     found: Vec<Entry>,
     scope: &[String],
 ) -> Result<Vec<(Entry, Vec<String>)>, DavError> {
-    let mut matches = Vec::new();
-    for entry in found {
-        let path = entry_path(call, &entry).await?;
-        if path.starts_with(scope) {
-            matches.push((entry, path));
-        }
-    }
-    Ok(matches)
+    let trails = trails(c, &call.ctx(), &found).await?;
+    Ok(found
+        .into_iter()
+        .map(|entry| {
+            let path = entry_path(&trails, &entry);
+            (entry, path)
+        })
+        .filter(|(_, path)| path.starts_with(scope))
+        .collect())
 }
 
 pub(crate) async fn render(

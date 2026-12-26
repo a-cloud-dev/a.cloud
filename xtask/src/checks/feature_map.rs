@@ -1,16 +1,17 @@
-use super::paths::PROTOCOL_PREFIXES;
-use super::routes_toml::{self, Contract, Table, normalize};
-use super::tests_ref;
-use crate::error::{Error, Result};
-use crate::lex;
+mod protocol;
+
+use self::protocol::Protocol;
+use crate::error::Result;
 use crate::repo::Repo;
-use crate::report::{Findings, Violation};
+use crate::report::Findings;
+use crate::sources::paths::PROTOCOL_PREFIXES;
+use crate::sources::routes_toml::{self, Contract, Table, normalize};
+use crate::sources::tests_ref;
+use crate::text::line_with;
 use serde::Deserialize;
 use std::collections::BTreeSet;
 
 pub const PATH: &str = "docs/feature-map.toml";
-const STANDARD_METHODS: &[&str] = &["GET", "POST", "PUT", "PATCH", "DELETE", "HEAD", "OPTIONS"];
-
 #[derive(Deserialize)]
 #[serde(deny_unknown_fields)]
 struct Map {
@@ -53,25 +54,17 @@ struct Context<'a> {
 }
 
 impl Context<'_> {
-    fn line_of(&self, needle: &str) -> usize {
-        self.text
-            .lines()
-            .position(|l| l.contains(needle))
-            .map_or(1, |i| i + 1)
-    }
-
     fn fail(&self, findings: &mut Findings, needle: &str, problem: String, fix: &str) {
-        findings.push(Violation::new(PATH, self.line_of(needle), problem, fix));
+        findings.add(PATH, line_with(self.text, needle), problem, fix);
     }
 }
 
 pub fn run(repo: &Repo) -> Result<Findings> {
     let mut findings = Findings::default();
-    let Some(text) = repo.read(PATH)? else {
+    let Some((text, map)) = repo.toml::<Map>(PATH)? else {
         findings.skip(format!("{PATH} does not exist"));
         return Ok(findings);
     };
-    let map: Map = toml::from_str(&text).map_err(|e| Error::new(format!("{PATH}: {e}")))?;
     findings.scanned = 1;
     let contract = routes_toml::load(repo)?;
     if contract.is_none() {
@@ -177,15 +170,15 @@ fn check_ui(feature: &Feature, context: &Context, findings: &mut Findings) {
         .iter()
         .any(|r| r.table == Table::Pages && normalize(&r.path) == route);
     if !is_page {
-        findings.push(Violation::new(
-            PATH,
-            context.line_of(&feature.id),
+        context.fail(
+            findings,
+            &feature.id,
             format!(
                 "feature `{}`: ui.route `{}` is not a page in the [pages] table of routes.toml",
                 feature.id, feature.ui.route
             ),
             "name the page route where the user finds the feature.",
-        ));
+        );
     }
 }
 
@@ -196,43 +189,13 @@ fn report_uncovered(
 ) {
     for route in contract.iter().flat_map(|c| &c.routes) {
         if !covered.contains(&normalize_endpoint(&route.key())) {
-            findings.push(Violation::new(
+            findings.add(
                 routes_toml::PATH,
                 route.line,
                 format!("{} belongs to no feature in {PATH}", route.key()),
                 "add the endpoint to the feature it serves, or add a feature with its ui route, control and proving test.",
-            ));
+            );
         }
-    }
-}
-
-struct Protocol {
-    blob: Option<String>,
-}
-
-impl Protocol {
-    fn load(repo: &Repo, findings: &mut Findings) -> Result<Self> {
-        let mut blob = String::new();
-        let mut any = false;
-        for dir in ["server/src", "crates/dav/src"] {
-            for file in repo.files(dir, &["rs"])? {
-                any = true;
-                for token in lex::tokens(&file.text).unwrap_or_default() {
-                    match (token.string_value(), token.ident()) {
-                        (Some(value), _) => blob.push_str(&value),
-                        (_, Some(name)) => blob.push_str(name),
-                        _ => {}
-                    }
-                    blob.push('\n');
-                }
-            }
-        }
-        if !any {
-            findings.skip("server/src and crates/dav/src do not exist yet, so protocol endpoints are unchecked");
-        }
-        Ok(Self {
-            blob: any.then_some(blob),
-        })
     }
 }
 
@@ -245,7 +208,7 @@ fn endpoint_problem(
         return Some(format!("endpoint `{endpoint}` must look like `GET /path`"));
     };
     if PROTOCOL_PREFIXES.iter().any(|p| path.starts_with(p)) {
-        return protocol_problem(method, path, protocol);
+        return protocol.problem(method, path);
     }
     let contract = contract?;
     let known = contract
@@ -253,21 +216,6 @@ fn endpoint_problem(
         .iter()
         .any(|r| r.method == method && normalize(&r.path) == normalize(path));
     (!known).then(|| format!("endpoint `{endpoint}` is not in routes.toml"))
-}
-
-fn protocol_problem(method: &str, path: &str, protocol: &Protocol) -> Option<String> {
-    let blob = protocol.blob.as_ref()?;
-    let segments = path
-        .split('/')
-        .filter(|s| !s.is_empty() && !s.starts_with('{'));
-    let missing: Vec<&str> = segments.filter(|s| !blob.contains(*s)).collect();
-    if !missing.is_empty() {
-        return Some(format!(
-            "protocol endpoint `{method} {path}` has no implementation mentioning {missing:?}"
-        ));
-    }
-    (!STANDARD_METHODS.contains(&method) && !blob.contains(method))
-        .then(|| format!("no implementation mentions method {method}"))
 }
 
 #[cfg(test)]

@@ -45,7 +45,7 @@ pub fn run(repo: &Repo) -> Result<Findings> {
 
 fn missing(bases: Option<&[Base]>, findings: &mut Findings) {
     if bases.is_some_and(|found| !found.is_empty()) {
-        findings.push(Violation::new(LIST, 1, "the list was removed", WHERE));
+        findings.add(LIST, 1, "the list was removed", WHERE);
     } else {
         findings.skip(format!("{LIST} does not exist yet"));
     }
@@ -54,12 +54,12 @@ fn missing(bases: Option<&[Base]>, findings: &mut Findings) {
 fn general(rules: &Rules, findings: &mut Findings) {
     for path in rules.general.keys() {
         if path.ends_with('/') || path.contains('*') {
-            findings.push(Violation::new(
+            findings.add(
                 LIST,
                 1,
                 format!("`{path}`: a general entry names one file"),
                 "name each general file with its reason; folders and patterns belong to a field.",
-            ));
+            );
         }
     }
 }
@@ -128,19 +128,19 @@ fn allowed(rules: &Rules, counted: &Counted, findings: &mut Findings) {
             .map_or(0, |files| files.values().sum());
         let allowed = field.lines;
         if found > allowed {
-            findings.push(Violation::new(
+            findings.add(
                 LIST,
                 1,
                 format!("{name} has {found} lines, {allowed} are allowed"),
                 WHERE,
-            ));
+            );
         } else if found < allowed {
-            findings.push(Violation::new(
+            findings.add(
                 LIST,
                 1,
                 format!("{name} went down to {found} lines: lower `lines` of {name} to {found}"),
                 "a lower number keeps the lines that went away from coming back.",
-            ));
+            );
         }
     }
 }

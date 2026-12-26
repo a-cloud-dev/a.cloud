@@ -1,4 +1,6 @@
-use acloud_core::files::Entry;
+use std::collections::HashMap;
+
+use acloud_files::{Crumb, Entry, Of, empty_my_trash, purge, restore as restore_all};
 use axum::http::StatusCode;
 use axum::response::Response;
 
@@ -10,7 +12,7 @@ use crate::path::{Area, parse_destination};
 use crate::propfind::{Depth, Plan};
 use crate::props::Known;
 use crate::render::Ctx;
-use crate::resolve::entry_path;
+use crate::resolve::{all, entry_path, trails};
 use crate::rows::{Kind, TrashRow, VirtualRow};
 use crate::state::Call;
 
@@ -25,9 +27,14 @@ pub(crate) fn item_name(entry: &Entry) -> String {
     )
 }
 
+async fn listed(call: &Call, of: Of<'_>) -> Result<Vec<Entry>, DavError> {
+    let mut c = call.cloud().base.connection().await?;
+    Ok(all(&mut c, &call.ctx(), of).await?)
+}
+
 async fn find_item(call: &Call, name: &str) -> Result<Entry, DavError> {
-    let items = call.cloud().files.trashed(call.user_id()).await?;
-    items
+    listed(call, Of::Trashed)
+        .await?
         .into_iter()
         .find(|entry| item_name(entry) == name)
         .ok_or_else(DavError::not_found)
@@ -39,12 +46,8 @@ async fn walk(call: &Call, below_trash: &[String]) -> Result<Entry, DavError> {
     };
     let mut current = find_item(call, item).await?;
     for name in rest {
-        let children = call
-            .cloud()
-            .files
-            .children(call.user_id(), current.node.id)
-            .await?;
-        current = children
+        current = listed(call, Of::Folder(current.node.id))
+            .await?
             .into_iter()
             .find(|child| &child.node.name == name)
             .ok_or_else(DavError::not_found)?;
@@ -73,11 +76,22 @@ fn collection<'a>(href: &'a str, name: &'a str) -> VirtualRow<'a> {
     }
 }
 
-async fn location_of(call: &Call, plan: &Plan, entry: &Entry) -> Result<Option<String>, DavError> {
+type Trails = HashMap<i64, Vec<Crumb>>;
+
+async fn trails_of(
+    call: &Call,
+    plan: &Plan,
+    entries: &[Entry],
+) -> Result<Option<Trails>, DavError> {
     if !plan.wants(Known::TrashLocation) {
         return Ok(None);
     }
-    Ok(Some(entry_path(call, entry).await?.join("/")))
+    let mut c = call.cloud().base.connection().await?;
+    Ok(Some(trails(&mut c, &call.ctx(), entries).await?))
+}
+
+fn location_of(trails: Option<&Trails>, entry: &Entry) -> Option<String> {
+    trails.map(|trails| entry_path(trails, entry).join("/"))
 }
 
 async fn push_entries(
@@ -88,8 +102,9 @@ async fn push_entries(
     prefix: &str,
     is_top: bool,
 ) -> Result<(), DavError> {
+    let trails = trails_of(call, plan, entries).await?;
     for entry in entries {
-        let location = location_of(call, plan, entry).await?;
+        let location = location_of(trails.as_ref(), entry);
         let name = if is_top {
             item_name(entry)
         } else {
@@ -137,7 +152,7 @@ pub(crate) async fn propfind(call: &Call, depth: Depth, plan: &Plan) -> Result<R
         [only] if only == TRASH => {
             let own = call.route.href();
             let items = if depth == Depth::One {
-                call.cloud().files.trashed(call.user_id()).await?
+                listed(call, Of::Trashed).await?
             } else {
                 Vec::new()
             };
@@ -160,10 +175,7 @@ async fn item(
 ) -> Result<Response, DavError> {
     let entry = walk(call, rest).await?;
     let children = if depth == Depth::One && entry.node.is_dir {
-        call.cloud()
-            .files
-            .children(call.user_id(), entry.node.id)
-            .await?
+        listed(call, Of::Folder(entry.node.id)).await?
     } else {
         Vec::new()
     };
@@ -175,7 +187,8 @@ async fn item(
     } else {
         entry.node.name.clone()
     };
-    let location = location_of(call, plan, &entry).await?;
+    let trails = trails_of(call, plan, std::slice::from_ref(&entry)).await?;
+    let location = location_of(trails.as_ref(), &entry);
     multistatus.push(&TrashRow {
         file: FileRow {
             dead: NO_DEAD,
@@ -213,25 +226,25 @@ pub(crate) async fn restore(call: Call) -> Result<Response, DavError> {
         ));
     }
     let entry = find_item(&call, name).await?;
-    call.cloud()
-        .files
-        .restore(call.user_id(), entry.node.id)
-        .await?;
+    let mut tx = call.cloud().base.begin();
+    restore_all(&mut tx, &call.ctx(), &[entry.node.id]).await?;
+    tx.commit().await?;
     Ok(plain(StatusCode::CREATED))
 }
 
 pub(crate) async fn delete(call: Call) -> Result<Response, DavError> {
     match call.route.segments.as_slice() {
         [only] if only == TRASH => {
-            call.cloud().files.empty_trash(call.user_id()).await?;
+            let mut tx = call.cloud().base.begin();
+            empty_my_trash(&mut tx, &call.ctx()).await?;
+            tx.commit().await?;
             Ok(plain(StatusCode::NO_CONTENT))
         }
         [first, name] if first == TRASH => {
             let entry = find_item(&call, name).await?;
-            call.cloud()
-                .files
-                .purge(call.user_id(), entry.node.id)
-                .await?;
+            let mut tx = call.cloud().base.begin();
+            purge(&mut tx, &call.ctx(), &[entry.node.id]).await?;
+            tx.commit().await?;
             Ok(plain(StatusCode::NO_CONTENT))
         }
         _ => Err(DavError::forbidden(

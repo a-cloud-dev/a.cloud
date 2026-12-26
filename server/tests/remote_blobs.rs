@@ -142,12 +142,7 @@ async fn the_sweep_removes_an_unused_blob_and_its_copy_from_remote_storage(app: 
     let bytes = futures_util::stream::iter([Ok::<_, std::io::Error>(bytes::Bytes::from_static(
         b"nobody keeps this",
     ))]);
-    let (blob, ()) = cloud
-        .files
-        .blobs()
-        .store(bytes, None, ())
-        .await
-        .expect("a blob");
+    let (blob, ()) = cloud.blobs.store(bytes, None, ()).await.expect("a blob");
     drop(cloud.blobs.local(&blob.hash).await.expect("a copy"));
     aging::age_dead_blobs(&cloud.db).await.expect("long unused");
 

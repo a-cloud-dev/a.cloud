@@ -4,6 +4,7 @@ use acloud_api::{
 };
 use acloud_core::Cloud;
 use acloud_core::agents::{AgentApp, AgentCall, AgentToken, NewAgentToken, READ, WRITE};
+use acloud_files::Of;
 use axum::Extension;
 use laravel::inertia::{self, Page};
 use laravel::prelude::*;
@@ -16,8 +17,8 @@ use crate::http::{Failure, Result};
 use crate::identity::confirm;
 use crate::services::agent_tools::offering_apps;
 use crate::services::component_runtime::ComponentRuntime;
-use crate::support::Account;
 use crate::support::props::lazy_page;
+use crate::support::{Account, drive};
 
 const CALLS_SHOWN: i64 = 50;
 
@@ -153,8 +154,8 @@ async fn calls(cloud: &Cloud, user: i64) -> laravel::Result<Vec<AgentCallView>> 
 }
 
 async fn folders(cloud: &Cloud, user: i64) -> laravel::Result<Vec<AgentFolderOption>> {
-    let root = cloud.files.root(user).await?;
-    let children = cloud.files.children(user, root.node.id).await?;
+    let home = drive::at_path(cloud, user, &[]).await?;
+    let children = drive::all(cloud, user, Of::Folder(home.node.id)).await?;
     Ok(children
         .into_iter()
         .filter(|entry| entry.node.is_dir)

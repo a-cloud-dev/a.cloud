@@ -1,4 +1,4 @@
-import { createStore, useStore } from '@/ui/store'
+import { createStore, useStore } from '@/store'
 
 type Overlay = 'palette' | 'help' | 'notifications' | null
 

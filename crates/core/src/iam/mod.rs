@@ -23,6 +23,7 @@ use evaluate::Subject;
 pub use evaluate::{Decision, Source, Step, Verdict};
 pub use explain::{Explanation, Holding, Person, WhatCan, WhoCan};
 pub use held::Held;
+pub(crate) use held::held_site;
 pub use lens::FileLens;
 pub(crate) use lens::Lenses;
 pub use model::{Condition, Effect, Kind, Ladder, Principal, Resource, Rule, RuleFields};

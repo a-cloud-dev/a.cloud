@@ -1,5 +1,5 @@
 import { Suspense } from 'react'
-import { useStore } from '@/ui/store'
+import { useStore } from '@/store'
 import { lazyView } from '@/ui/lazyView'
 import { openWith } from './launch'
 

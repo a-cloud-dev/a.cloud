@@ -145,9 +145,9 @@ async fn federated_and_link_shares_over_ocs_follow_the_rules(app: Application) {
     let secret = support::app_password(&app, &alice).await;
     let authorization = support::basic("alice", &secret);
     let cloud = app.resolve::<Cloud>().await;
-    let root = cloud.files.root(alice.user.id).await.expect("root");
+    let root = cloud.files().root(alice.user.id).await.expect("root");
     cloud
-        .files
+        .files()
         .create_dir(alice.user.id, root.node.id, "Docs")
         .await
         .expect("folder");

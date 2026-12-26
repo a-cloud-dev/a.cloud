@@ -1,4 +1,7 @@
-use acloud_core::files::{Condition, Put, Target};
+use acloud_base::only;
+use acloud_files::{
+    Clash, Condition, Put, Relocation, Target, To, create_folders, put, relocate, trash as to_trash,
+};
 use futures_util::stream;
 use serde_json::json;
 
@@ -12,7 +15,11 @@ pub async fn create_folder(ctx: &Ctx<'_>, args: &Args<'_>) -> Outcome {
     let parent = args.int("parent_id")?;
     let name = args.text("name")?;
     ctx.allow(parent).await?;
-    let made = ctx.cloud.files.create_dir(ctx.user(), parent, name).await?;
+    let mut tx = ctx.cloud.base.begin();
+    let paths = [vec![name.to_owned()]];
+    let made = create_folders(&mut tx, &ctx.acting(), parent, &paths, Clash::Refuse).await?;
+    let made = only(made)?;
+    tx.commit().await?;
     Ok(Done {
         text: format!("Created folder {} with id {}.", made.name, made.node.id),
         data: describe(&made),
@@ -33,12 +40,26 @@ pub async fn upload_text(ctx: &Ctx<'_>, args: &Args<'_>) -> Outcome {
     let chunks = stream::iter([Ok::<_, std::io::Error>(bytes::Bytes::copy_from_slice(
         content.as_bytes(),
     ))]);
-    let (blob, ()) = ctx.cloud.files.blobs().store(chunks, None, ()).await?;
-    let mut put = Put::new(parent, name, blob);
-    if !args.flag("overwrite") {
-        put.condition = Condition::MustNotExist;
-    }
-    let written = ctx.cloud.files.put(ctx.user(), put).await?;
+    let (blob, ()) = ctx.cloud.blobs.store(chunks, None, ()).await?;
+    let text = Put {
+        to: To::Folder {
+            id: parent,
+            name,
+            clash: if args.flag("overwrite") {
+                Clash::Reuse
+            } else {
+                Clash::Refuse
+            },
+        },
+        blob: &blob,
+        mtime: None,
+        checksum: None,
+        condition: Condition::None,
+        draft: None,
+    };
+    let mut tx = ctx.cloud.base.begin();
+    let written = put(&mut tx, &ctx.acting(), &text).await?;
+    tx.commit().await?;
     let verb = if written.is_created {
         "Created"
     } else {
@@ -64,15 +85,16 @@ pub async fn move_file(ctx: &Ctx<'_>, args: &Args<'_>) -> Outcome {
     ctx.allow_below(id).await?;
     let current = ctx.entry(id).await?;
     ctx.allow(parent).await?;
-    let name = args
-        .opt_text("new_name")?
-        .map_or_else(|| current.name.clone(), str::to_owned);
+    let name = args.opt_text("new_name")?.unwrap_or(&current.name);
     let target = Target {
-        parent_id: parent,
-        name,
+        folder: parent,
+        name: Some(name),
         is_overwrite: false,
     };
-    let moved = ctx.cloud.files.relocate(ctx.user(), id, target).await?;
+    let mut tx = ctx.cloud.base.begin();
+    let moved = relocate(&mut tx, &ctx.acting(), &[id], &target, Relocation::Move).await?;
+    let moved = only(moved)?;
+    tx.commit().await?;
     Ok(Done {
         text: format!("Moved to {} in folder {parent}.", moved.entry.name),
         data: describe(&moved.entry),
@@ -84,7 +106,9 @@ pub async fn trash(ctx: &Ctx<'_>, args: &Args<'_>) -> Outcome {
     let id = args.int("file_id")?;
     ctx.allow_below(id).await?;
     let entry = ctx.entry(id).await?;
-    ctx.cloud.files.trash(ctx.user(), id).await?;
+    let mut tx = ctx.cloud.base.begin();
+    to_trash(&mut tx, &ctx.acting(), &[id]).await?;
+    tx.commit().await?;
     Ok(Done {
         text: format!(
             "Moved {} to the trash. It can be restored from there.",

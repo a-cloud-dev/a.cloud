@@ -13,7 +13,7 @@ use crate::ai::tools::ToolEnv;
 use crate::ai::{agent, block_actions, settings};
 use crate::http::middleware::zone::ResolvedZone;
 use crate::http::{Failure, Result};
-use crate::support::Account;
+use crate::support::{Account, drive};
 
 #[laravel::input]
 #[serde(rename_all = "camelCase")]
@@ -186,7 +186,8 @@ pub async fn block_action(
         block_kind: input.block_kind,
         payload: input.payload,
     };
-    let answer = block_actions::run(&env, &req)
+    let by = drive::person(&cloud, account.user.id);
+    let answer = block_actions::run(&env, &by, &req)
         .await
         .map_err(|error| laravel::abort_with(400, error))?;
     Ok(Json(answer))

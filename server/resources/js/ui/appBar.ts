@@ -2,7 +2,7 @@ import { useEffect, useLayoutEffect, useRef, type RefObject } from 'react'
 import type { IconName } from '@a-cloud/ui/marks'
 import type { OpenFile, OpenPage } from './fileBar/state'
 import type { LucideIcon } from './Icon'
-import { createStore, useStore } from './store'
+import { createStore, useStore } from '@/store'
 
 export type AppPrimary = { label: string; icon: LucideIcon; disabled?: boolean; run: () => void }
 

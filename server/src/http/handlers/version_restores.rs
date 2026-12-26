@@ -1,15 +1,18 @@
 use acloud_core::Cloud;
+use acloud_files::versions;
 use laravel::prelude::*;
 
 use crate::http::Result;
-use crate::support::Account;
+use crate::support::{Account, drive};
 
 pub async fn store(
     Authenticated(account): Authenticated<Account>,
     Params(id): Params<i64>,
     cloud: Inject<Cloud>,
 ) -> Result<Redirect> {
-    cloud.files.restore_version(account.user.id, id).await?;
+    let mut tx = cloud.base.begin();
+    versions::restore(&mut tx, &drive::person(&cloud, account.user.id), id).await?;
+    tx.commit().await?;
 
     Ok(Redirect::back())
 }

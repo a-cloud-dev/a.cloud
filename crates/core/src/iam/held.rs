@@ -1,3 +1,5 @@
+use sqlx::PgExecutor;
+
 use super::Iam;
 use super::catalogue::{self, RoleDef};
 use super::model::{Kind, Ladder, Resource};
@@ -41,7 +43,7 @@ impl Iam {
     pub async fn held(&self, user: i64, resource: Resource) -> Result<Held> {
         self.counters().lookup();
         match resource.kind {
-            Kind::System => self.held_site(user).await,
+            Kind::System => held_site(&self.db, user).await,
             Kind::Node => {
                 let bits: Option<i32> = sqlx::query_scalar(
                     "SELECT CASE WHEN owner_id = $1 THEN 31 ELSE share_bits($1, id, $2) END FROM nodes WHERE id = $3",
@@ -59,12 +61,12 @@ impl Iam {
             )),
         }
     }
+}
 
-    async fn held_site(&self, user: i64) -> Result<Held> {
-        let admin: Option<bool> = sqlx::query_scalar("SELECT is_admin FROM users WHERE id = $1")
-            .bind(user)
-            .fetch_optional(&self.db)
-            .await?;
-        Ok(admin.map_or(Held::NONE, Held::site))
-    }
+pub(crate) async fn held_site(db: impl PgExecutor<'_>, user: i64) -> Result<Held> {
+    let admin: Option<bool> = sqlx::query_scalar("SELECT is_admin FROM users WHERE id = $1")
+        .bind(user)
+        .fetch_optional(db)
+        .await?;
+    Ok(admin.map_or(Held::NONE, Held::site))
 }

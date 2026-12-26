@@ -1,4 +1,5 @@
 settings = ["settings"]
 audit = ["audit_events"]
 notices = ["suite_notifications", "notification_preferences"]
+attempts = ["login_attempts"]
 rights = ["plugin_rights_nodes", "plugin_rights_revision"]

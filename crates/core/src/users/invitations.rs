@@ -107,7 +107,7 @@ impl Users {
         password: &str,
     ) -> Result<User> {
         super::validate_username(username)?;
-        let hashed = crate::passwords::hash_password(password.to_owned()).await?;
+        let hashed = acloud_base::passwords::hash_password(password.to_owned()).await?;
         let mut tx = self.db.begin().await?;
         let invitation: Invitation = sqlx::query_as(
             "UPDATE user_invitations SET used_at = $2

@@ -1,5 +1,5 @@
 use acloud_core::Cloud;
-use acloud_core::files::Put;
+use acloud_core::testing::filing::Put;
 use acloud_files::blobs::BlobStream;
 use app::support::Account;
 use bytes::Bytes;
@@ -28,8 +28,8 @@ pub async fn save(world: &World, account: &Account, name: &str, content: &'stati
     )]));
     let blob = cloud.blobs.store(stream, None, ()).await.expect("blob").0;
     let person = account.user.id;
-    let root = cloud.files.root(person).await.expect("root").node.id;
-    let written = cloud.files.put(person, Put::new(root, name, blob)).await;
+    let root = cloud.files().root(person).await.expect("root").node.id;
+    let written = cloud.files().put(person, Put::new(root, name, blob)).await;
     written.expect("file").entry.node.id
 }
 

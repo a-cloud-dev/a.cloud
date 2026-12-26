@@ -6,9 +6,10 @@ mod store;
 pub(crate) use reach::{inside, roots};
 pub use store::NewAgentToken;
 
+use acloud_base::Db;
 use sqlx::PgPool;
 
-use crate::files::Files;
+use crate::iam::Iam;
 
 pub const READ: i32 = 1;
 pub const WRITE: i32 = 2;
@@ -69,11 +70,12 @@ pub struct AgentCall {
 #[derive(Clone)]
 pub struct Agents {
     db: PgPool,
-    files: Files,
+    base: Db,
+    iam: Iam,
 }
 
 impl Agents {
-    pub(crate) const fn new(db: PgPool, files: Files) -> Self {
-        Self { db, files }
+    pub(crate) const fn new(db: PgPool, base: Db, iam: Iam) -> Self {
+        Self { db, base, iam }
     }
 }

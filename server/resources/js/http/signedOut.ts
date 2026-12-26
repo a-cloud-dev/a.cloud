@@ -1,13 +1,10 @@
-type Listener = () => void
+import { createSignal } from '@/store'
 
 const UNAUTHORIZED = 401
-const listeners = new Set<Listener>()
+const signedOut = createSignal()
 
-export function onSignedOut(listener: Listener): () => void {
-  listeners.add(listener)
-  return () => listeners.delete(listener)
-}
+export const onSignedOut = signedOut.subscribe
 
 export function noticeSignOut(status: number): void {
-  if (status === UNAUTHORIZED) listeners.forEach((listener) => listener())
+  if (status === UNAUTHORIZED) signedOut.tell()
 }

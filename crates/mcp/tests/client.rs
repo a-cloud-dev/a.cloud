@@ -57,7 +57,7 @@ async fn a_real_client_sees_only_the_tools_its_scopes_allow(pool: PgPool) {
     let fixture = start(pool).await;
     let root = fixture
         .cloud
-        .files
+        .files()
         .root(fixture.user)
         .await
         .unwrap()
@@ -65,7 +65,7 @@ async fn a_real_client_sees_only_the_tools_its_scopes_allow(pool: PgPool) {
         .id;
     let docs = fixture
         .cloud
-        .files
+        .files()
         .create_dir(fixture.user, root, "docs")
         .await
         .unwrap()
@@ -112,16 +112,16 @@ async fn a_real_client_sees_only_the_tools_its_scopes_allow(pool: PgPool) {
 async fn reading_is_confined_and_file_text_is_marked_untrusted(pool: PgPool) {
     let fixture = start(pool).await;
     let (cloud, user) = (&fixture.cloud, fixture.user);
-    let root = cloud.files.root(user).await.unwrap().node.id;
+    let root = cloud.files().root(user).await.unwrap().node.id;
     let docs = cloud
-        .files
+        .files()
         .create_dir(user, root, "docs")
         .await
         .unwrap()
         .node
         .id;
     let other = cloud
-        .files
+        .files()
         .create_dir(user, root, "other")
         .await
         .unwrap()
@@ -168,16 +168,16 @@ async fn reading_is_confined_and_file_text_is_marked_untrusted(pool: PgPool) {
 async fn writes_keep_versions_and_deleting_only_reaches_the_trash(pool: PgPool) {
     let fixture = start(pool).await;
     let (cloud, user) = (&fixture.cloud, fixture.user);
-    let root = cloud.files.root(user).await.unwrap().node.id;
+    let root = cloud.files().root(user).await.unwrap().node.id;
     let docs = cloud
-        .files
+        .files()
         .create_dir(user, root, "docs")
         .await
         .unwrap()
         .node
         .id;
     let other = cloud
-        .files
+        .files()
         .create_dir(user, root, "other")
         .await
         .unwrap()
@@ -207,7 +207,13 @@ async fn writes_keep_versions_and_deleting_only_reaches_the_trash(pool: PgPool) 
         json!({"parent_id": docs, "name": "a.txt", "content": "two", "overwrite": true}),
     )
     .await;
-    assert_eq!(cloud.files.versions(user, id).await.unwrap().len(), 1);
+    assert_eq!(
+        acloud_core::testing::history::versions(cloud, user, id)
+            .await
+            .unwrap()
+            .len(),
+        1
+    );
     let outside = call(
         &client,
         "create_folder",
@@ -225,10 +231,10 @@ async fn writes_keep_versions_and_deleting_only_reaches_the_trash(pool: PgPool) 
     let trashed = call(&client, "trash_file", json!({"file_id": id})).await;
     assert_eq!(trashed.is_error, Some(false));
 
-    assert_eq!(cloud.files.trashed(user).await.unwrap().len(), 1);
+    assert_eq!(cloud.files().trashed(user).await.unwrap().len(), 1);
     assert!(
         cloud
-            .files
+            .files()
             .children(user, docs)
             .await
             .unwrap()
@@ -241,9 +247,9 @@ async fn writes_keep_versions_and_deleting_only_reaches_the_trash(pool: PgPool) 
 async fn every_call_is_audited_revocation_stops_access_and_calls_are_limited(pool: PgPool) {
     let fixture = start(pool).await;
     let (cloud, user) = (&fixture.cloud, fixture.user);
-    let root = cloud.files.root(user).await.unwrap().node.id;
+    let root = cloud.files().root(user).await.unwrap().node.id;
     let docs = cloud
-        .files
+        .files()
         .create_dir(user, root, "docs")
         .await
         .unwrap()
@@ -313,8 +319,8 @@ async fn every_call_is_audited_revocation_stops_access_and_calls_are_limited(poo
 async fn an_agent_reads_nothing_its_person_may_not_read(pool: PgPool) {
     let fixture = start(pool).await;
     let (cloud, user) = (&fixture.cloud, fixture.user);
-    let root = cloud.files.root(user).await.unwrap().node.id;
-    let docs = cloud.files.create_dir(user, root, "docs").await.unwrap();
+    let root = cloud.files().root(user).await.unwrap().node.id;
+    let docs = cloud.files().create_dir(user, root, "docs").await.unwrap();
     let docs = docs.node.id;
     let file = put(cloud, user, docs, "a.txt", "secret words").await;
     let client = connect(&fixture, &token(&fixture, READ, &[docs]).await).await;

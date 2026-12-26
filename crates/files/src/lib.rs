@@ -1,13 +1,18 @@
 pub mod blobs;
 mod entry;
+mod held;
 pub mod history;
 pub mod homes;
+mod limits;
 mod listing;
 pub mod locks;
+pub mod names;
 mod pipeline;
 pub mod previews;
 pub mod properties;
+mod seen;
 pub mod shares;
+mod sql;
 pub mod teams;
 #[cfg(feature = "testing")]
 pub mod testing;
@@ -17,14 +22,15 @@ pub mod versions;
 mod write;
 
 pub use entry::{Crumb, Entry, Node, Permissions, Person};
+pub use limits::no_room;
 pub use listing::{
     Age, By, Counts, Kind, Of, Search, Usage, View, Which, Within, counts, find, list, paths,
-    readers, room, usage,
+    readers, room, select, usage,
 };
-pub use trash::{Bin, purge, restore, trash};
+pub use trash::{empty_my_trash, purge, restore, trash};
 pub use write::{
     Clash, Condition, Draft, Put, Relocation, Target, To, Written, create_folders, put, relocate,
-    star, touch,
+    set_my_stars, touch,
 };
 
 fn unmoved<A, T>(_: A) -> acloud_base::Result<T> {

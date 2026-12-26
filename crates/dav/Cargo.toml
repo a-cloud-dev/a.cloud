@@ -19,11 +19,13 @@ percent-encoding.workspace = true
 quick-xml.workspace = true
 rand.workspace = true
 sha1 = "0.10"
+sqlx.workspace = true
 tokio.workspace = true
 tracing.workspace = true
 
 [dev-dependencies]
 acloud-core = { workspace = true, features = ["testing"] }
+acloud-files = { workspace = true, features = ["testing"] }
 bytes.workspace = true
 http-body-util.workspace = true
 sqlx.workspace = true

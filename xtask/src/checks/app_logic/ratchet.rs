@@ -4,7 +4,7 @@ use super::base::Base;
 use super::rules::{self, LIST, Rules};
 use super::{Counted, WHERE};
 use crate::repo::Repo;
-use crate::report::{Findings, Violation};
+use crate::report::Findings;
 
 pub fn compare(
     repo: &Repo,
@@ -30,7 +30,7 @@ pub fn compare(
         }
     }
     for problem in problems {
-        findings.push(Violation::new(LIST, 1, problem, WHERE));
+        findings.add(LIST, 1, problem, WHERE);
     }
 }
 

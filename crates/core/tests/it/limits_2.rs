@@ -23,7 +23,7 @@ async fn waiting_for_an_owner_lock_does_not_pin_the_pool(db: PgPool) {
         .unwrap();
     let mut writers = Vec::new();
     for index in 0..20 {
-        let files = w.cloud.files.clone();
+        let files = w.cloud.files();
         writers.push(tokio::spawn(async move {
             files
                 .create_dir(a, root_a, &format!("d{index}"))
@@ -33,8 +33,8 @@ async fn waiting_for_an_owner_lock_does_not_pin_the_pool(db: PgPool) {
     }
     tokio::time::sleep(Duration::from_millis(300)).await;
     let started = Instant::now();
-    assert!(w.cloud.files.find(b, root_b).await.is_ok());
-    assert!(w.cloud.files.create_dir(b, root_b, "mine").await.is_ok());
+    assert!(w.cloud.files().find(b, root_b).await.is_ok());
+    assert!(w.cloud.files().create_dir(b, root_b, "mine").await.is_ok());
     assert!(started.elapsed() < Duration::from_secs(10));
     holder.commit().await.unwrap();
     for writer in writers {

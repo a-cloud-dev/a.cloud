@@ -1,5 +1,6 @@
+use acloud_base::passwords::verify_hash;
+
 use super::{Credentials, User, Users};
-use crate::passwords::verify_hash;
 use crate::{Error, Result};
 
 const DECOY_HASH: &str = "$2b$12$EixZaYVK1fsbw1ZfbX3OXePaWxn96p36WQoeG6Lruj3vjPGga31lW";

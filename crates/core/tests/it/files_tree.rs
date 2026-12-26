@@ -1,6 +1,7 @@
 use crate::common::*;
 use acloud_base::Error;
-use acloud_core::files::{Condition, Put};
+use acloud_core::testing::filing::{Condition, Put};
+use acloud_core::testing::history;
 use bytes::Bytes;
 use sqlx::PgPool;
 
@@ -38,15 +39,15 @@ async fn every_change_gives_new_etags_and_sizes_up_to_the_root(db: PgPool) {
     assert_ne!(etag(&w, ann, root).await, mid);
     assert_eq!(size(&w, ann, root).await, 11);
 
-    w.cloud.files.trash(ann, f.node.id).await.unwrap();
+    w.cloud.files().trash(ann, f.node.id).await.unwrap();
     for id in [root, a, b] {
         assert_eq!(size(&w, ann, id).await, 0);
     }
-    let usage = w.cloud.files.usage(ann).await.unwrap();
+    let usage = w.cloud.files().usage(ann).await.unwrap();
     assert_eq!((usage.used, usage.trashed), (0, 11));
 
     let trashed_etag = etag(&w, ann, root).await;
-    w.cloud.files.restore(ann, f.node.id).await.unwrap();
+    w.cloud.files().restore(ann, f.node.id).await.unwrap();
     assert_ne!(etag(&w, ann, root).await, trashed_etag);
     assert_eq!(size(&w, ann, root).await, 11);
 }
@@ -60,19 +61,22 @@ async fn resolve_walks_nested_paths_and_ignores_trashed_nodes(db: PgPool) {
     let f = file(&w, ann, a, "f.txt", "x").await;
     let found = w
         .cloud
-        .files
+        .files()
         .resolve(ann, &path(&["a", "f.txt"]))
         .await
         .unwrap();
     assert_eq!(found.node.id, f.node.id);
-    assert_eq!(w.cloud.files.resolve(ann, &[]).await.unwrap().node.id, root);
+    assert_eq!(
+        w.cloud.files().resolve(ann, &[]).await.unwrap().node.id,
+        root
+    );
     assert!(matches!(
-        w.cloud.files.resolve(ann, &path(&["a", "nope"])).await,
+        w.cloud.files().resolve(ann, &path(&["a", "nope"])).await,
         Err(Error::NotFound)
     ));
-    w.cloud.files.trash(ann, a).await.unwrap();
+    w.cloud.files().trash(ann, a).await.unwrap();
     assert!(matches!(
-        w.cloud.files.resolve(ann, &path(&["a", "f.txt"])).await,
+        w.cloud.files().resolve(ann, &path(&["a", "f.txt"])).await,
         Err(Error::NotFound)
     ));
 }
@@ -85,22 +89,27 @@ async fn trashed_folder_hides_children_from_recent_starred_and_search(db: PgPool
     let a = dir(&w, ann, root, "reports").await.node.id;
     let f = file(&w, ann, a, "budget.txt", "x").await;
     w.cloud
-        .files
+        .files()
         .set_starred(ann, f.node.id, true)
         .await
         .unwrap();
-    assert_eq!(w.cloud.files.recent(ann, 10).await.unwrap().len(), 1);
-    assert_eq!(w.cloud.files.starred(ann).await.unwrap().len(), 1);
+    assert_eq!(w.cloud.files().recent(ann, 10).await.unwrap().len(), 1);
+    assert_eq!(w.cloud.files().starred(ann).await.unwrap().len(), 1);
     assert_eq!(
-        w.cloud.files.search(ann, "budget", 10).await.unwrap().len(),
+        w.cloud
+            .files()
+            .search(ann, "budget", 10)
+            .await
+            .unwrap()
+            .len(),
         1
     );
-    w.cloud.files.trash(ann, a).await.unwrap();
-    assert!(w.cloud.files.recent(ann, 10).await.unwrap().is_empty());
-    assert!(w.cloud.files.starred(ann).await.unwrap().is_empty());
+    w.cloud.files().trash(ann, a).await.unwrap();
+    assert!(w.cloud.files().recent(ann, 10).await.unwrap().is_empty());
+    assert!(w.cloud.files().starred(ann).await.unwrap().is_empty());
     assert!(
         w.cloud
-            .files
+            .files()
             .search(ann, "budget", 10)
             .await
             .unwrap()
@@ -118,17 +127,17 @@ async fn search_is_case_insensitive_substring_and_escapes_wildcards(db: PgPool) 
     file(&w, ann, root, "1000 done.txt", "x").await;
     assert_eq!(
         w.cloud
-            .files
+            .files()
             .search(ann, "liday pho", 10)
             .await
             .unwrap()
             .len(),
         1
     );
-    let literal = w.cloud.files.search(ann, "0%_d", 10).await.unwrap();
+    let literal = w.cloud.files().search(ann, "0%_d", 10).await.unwrap();
     assert_eq!(literal.len(), 1);
     assert_eq!(literal[0].name, "100%_done.txt");
-    assert!(w.cloud.files.search(ann, "%", 10).await.unwrap().len() == 1);
+    assert!(w.cloud.files().search(ann, "%", 10).await.unwrap().len() == 1);
 }
 
 #[sqlx::test]
@@ -141,8 +150,7 @@ async fn put_honours_conditions_versions_and_directory_targets(db: PgPool) {
         let w = &w;
         async move {
             w.cloud
-                .files
-                .blobs()
+                .blobs
                 .store(
                     futures_util::stream::iter([Ok::<_, std::io::Error>(Bytes::from(body))]),
                     None,
@@ -163,13 +171,13 @@ async fn put_honours_conditions_versions_and_directory_targets(db: PgPool) {
     };
     let exists = w
         .cloud
-        .files
+        .files()
         .put(ann, put(blob("two").await, Condition::MustNotExist))
         .await;
-    assert!(matches!(exists, Err(Error::Changed)));
+    assert!(matches!(exists, Err(Error::AlreadyExists(_))));
     let stale = w
         .cloud
-        .files
+        .files()
         .put(
             ann,
             put(blob("two").await, Condition::EtagIs("nope".into())),
@@ -178,7 +186,7 @@ async fn put_honours_conditions_versions_and_directory_targets(db: PgPool) {
     assert!(matches!(stale, Err(Error::Changed)));
     let ok = w
         .cloud
-        .files
+        .files()
         .put(
             ann,
             put(
@@ -192,9 +200,7 @@ async fn put_honours_conditions_versions_and_directory_targets(db: PgPool) {
     assert_eq!(ok.entry.node.id, first.node.id);
     assert_eq!(ok.entry.node.mtime, 5);
     assert_eq!(
-        w.cloud
-            .files
-            .versions(ann, first.node.id)
+        history::versions(&w.cloud, ann, first.node.id)
             .await
             .unwrap()
             .len(),
@@ -202,9 +208,7 @@ async fn put_honours_conditions_versions_and_directory_targets(db: PgPool) {
     );
     file(&w, ann, root, "f.txt", "two").await;
     assert_eq!(
-        w.cloud
-            .files
-            .versions(ann, first.node.id)
+        history::versions(&w.cloud, ann, first.node.id)
             .await
             .unwrap()
             .len(),
@@ -213,18 +217,17 @@ async fn put_honours_conditions_versions_and_directory_targets(db: PgPool) {
     for index in 0..25 {
         file(&w, ann, root, "f.txt", &format!("v{index}")).await;
     }
-    let versions = w.cloud.files.versions(ann, first.node.id).await.unwrap();
+    let versions = history::versions(&w.cloud, ann, first.node.id)
+        .await
+        .unwrap();
     assert_eq!(versions.len(), 20);
     let restored = w
         .cloud
-        .files
+        .files()
         .restore_version(ann, versions[3].id)
         .await
         .unwrap();
-    assert_eq!(
-        restored.node.blob.as_deref(),
-        Some(versions[3].blob.as_str())
-    );
+    assert_eq!(restored.node.content().unwrap(), versions[3].blob);
     let folder = dir(&w, ann, root, "folder").await;
     let on_dir = put(blob("x").await, Condition::None);
     let on_dir = Put {
@@ -232,7 +235,7 @@ async fn put_honours_conditions_versions_and_directory_targets(db: PgPool) {
         ..on_dir
     };
     assert!(matches!(
-        w.cloud.files.put(ann, on_dir).await,
+        w.cloud.files().put(ann, on_dir).await,
         Err(Error::Invalid { .. })
     ));
 }
@@ -243,7 +246,7 @@ async fn superseded_blobs_reach_dead_blobs_and_sweeping_respects_age_and_referen
     let ann = user(&w, "ann").await;
     let root = root_id(&w, ann).await;
     let f = file(&w, ann, root, "f.txt", "kept").await;
-    let kept = f.node.blob.clone().unwrap();
+    let kept = f.node.content().unwrap().to_owned();
     for index in 0..22 {
         file(&w, ann, root, "f.txt", &format!("rev{index}")).await;
     }
@@ -266,13 +269,13 @@ async fn superseded_blobs_reach_dead_blobs_and_sweeping_respects_age_and_referen
     for blob in &dead_blobs {
         let file = std::fs::File::options()
             .write(true)
-            .open(w.cloud.files.blobs().local(blob).await.unwrap())
+            .open(w.cloud.blobs.local(blob).await.unwrap())
             .unwrap();
         file.set_modified(old).unwrap();
     }
     let swept = w.cloud.blobs.sweep().await.unwrap();
     assert!(swept >= 2);
-    assert!(w.cloud.files.blobs().local(&kept).await.is_ok() || dead_blobs.contains(&kept));
+    assert!(w.cloud.blobs.local(&kept).await.is_ok() || dead_blobs.contains(&kept));
     let left: i64 = sqlx::query_scalar("SELECT count(*) FROM dead_blobs")
         .fetch_one(&w.db)
         .await
@@ -280,14 +283,15 @@ async fn superseded_blobs_reach_dead_blobs_and_sweeping_respects_age_and_referen
     assert_eq!(left, 0);
     let current = w
         .cloud
-        .files
+        .files()
         .find(ann, f.node.id)
         .await
         .unwrap()
         .node
-        .blob
-        .unwrap();
-    assert!(w.cloud.files.blobs().local(&current).await.is_ok());
+        .content()
+        .unwrap()
+        .to_owned();
+    assert!(w.cloud.blobs.local(&current).await.is_ok());
 }
 
 #[sqlx::test]
@@ -302,19 +306,19 @@ async fn quota_counts_used_plus_trash_and_blocks_oversized_writes(db: PgPool) {
     let root = root_id(&w, ann).await;
     let f = file(&w, ann, root, "a.txt", "123456").await;
     assert_eq!(
-        w.cloud.files.upload_limit(ann, root).await.unwrap(),
+        w.cloud.files().upload_limit(ann, root).await.unwrap(),
         Some(4)
     );
     assert!(matches!(
         try_file(&w, ann, root, "b.txt", "12345").await,
         Err(Error::QuotaExceeded)
     ));
-    w.cloud.files.trash(ann, f.node.id).await.unwrap();
+    w.cloud.files().trash(ann, f.node.id).await.unwrap();
     assert!(matches!(
         try_file(&w, ann, root, "b.txt", "12345").await,
         Err(Error::QuotaExceeded)
     ));
-    w.cloud.files.purge(ann, f.node.id).await.unwrap();
+    w.cloud.files().purge(ann, f.node.id).await.unwrap();
     try_file(&w, ann, root, "b.txt", "1234567890")
         .await
         .unwrap();
@@ -343,5 +347,5 @@ async fn concurrent_puts_into_one_parent_keep_sizes_exact(db: PgPool) {
         task.await.unwrap().unwrap();
     }
     assert_eq!(size(&w, ann, root).await, 64);
-    assert_eq!(w.cloud.files.children(ann, root).await.unwrap().len(), 16);
+    assert_eq!(w.cloud.files().children(ann, root).await.unwrap().len(), 16);
 }

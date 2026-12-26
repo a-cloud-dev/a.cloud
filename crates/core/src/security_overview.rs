@@ -1,9 +1,9 @@
+use acloud_base::passwords::{self, MAX_MINIMUM_LENGTH, MIN_FLOOR_LENGTH};
 use acloud_base::{Db, set_settings, settings};
 use sqlx::{PgConnection, PgPool};
 
 use crate::Result;
 use crate::identity::end_what_remembers;
-use crate::passwords::{self, MAX_MINIMUM_LENGTH, MIN_FLOOR_LENGTH};
 use acloud_base::rights::commit_rights;
 
 const TOP: i64 = 10;

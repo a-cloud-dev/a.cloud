@@ -3,10 +3,10 @@ use std::time::{Duration, Instant};
 
 use acloud_core::access::Origin;
 use acloud_core::capabilities::{Capabilities, HeldRoom, HeldStream};
-use acloud_core::files::Permissions;
 use acloud_core::identity::{NewLoginSession, SessionKey};
 use acloud_core::shares::{NewGrantee, PasswordChange, ShareTerms};
 use acloud_core::testing::plugin_fill::{analyze, fill_people};
+use acloud_files::Permissions;
 use serde_json::json;
 use sqlx::PgPool;
 use tokio::sync::Semaphore;
@@ -83,8 +83,8 @@ async fn notes_and_lists(db: &PgPool, group: i64, count: i32) -> TestResult {
 
 async fn files(stage: &Stage, group: i64, count: i32) -> TestResult<i64> {
     let cloud = &stage.world.cloud;
-    let root = cloud.files.root(stage.user).await?.node.id;
-    let folder = cloud.files.create_dir(stage.user, root, "shared").await?;
+    let root = cloud.files().root(stage.user).await?.node.id;
+    let folder = cloud.files().create_dir(stage.user, root, "shared").await?;
     let folder = folder.node.id;
     let terms = ShareTerms {
         permissions: Permissions::EDITOR,

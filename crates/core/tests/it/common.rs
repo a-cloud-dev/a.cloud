@@ -1,7 +1,12 @@
-use acloud_base::Error;
+use std::time::Duration;
+
+use acloud_base::{Db, Error};
 use acloud_core::Cloud;
-use acloud_core::files::{Condition, Entry, Permissions, Put, Written};
+use acloud_core::iam::Iam;
 use acloud_core::shares::{NewGrantee, PasswordChange, Share, ShareTerms};
+use acloud_core::testing::filing::{Condition, Put};
+use acloud_core::testing::gate_over;
+use acloud_files::{Entry, Permissions, Written};
 use bytes::Bytes;
 use sqlx::PgPool;
 use tempfile::TempDir;
@@ -15,7 +20,7 @@ pub struct World {
 pub fn world(db: PgPool) -> World {
     let dir = tempfile::tempdir().expect("tempdir");
     let mut cloud = Cloud::with_pool(db.clone(), dir.path()).expect("cloud");
-    cloud.home = cloud.home.with_patience(std::time::Duration::from_secs(20));
+    cloud.home = cloud.home.with_patience(Duration::from_secs(20));
     World {
         cloud,
         db,
@@ -54,13 +59,13 @@ pub async fn user(world: &World, username: &str) -> i64 {
 }
 
 pub async fn root_id(world: &World, user: i64) -> i64 {
-    world.cloud.files.root(user).await.expect("root").node.id
+    world.cloud.files().root(user).await.expect("root").node.id
 }
 
 pub async fn dir(world: &World, user: i64, parent: i64, name: &str) -> Entry {
     world
         .cloud
-        .files
+        .files()
         .create_dir(user, parent, name)
         .await
         .expect("dir")
@@ -75,10 +80,10 @@ pub async fn try_file(
 ) -> Result<Written, Error> {
     let stream =
         futures_util::stream::iter([Ok::<_, std::io::Error>(Bytes::from(body.to_owned()))]);
-    let blob = world.cloud.files.blobs().store(stream, None, ()).await?.0;
+    let blob = world.cloud.blobs.store(stream, None, ()).await?.0;
     world
         .cloud
-        .files
+        .files()
         .put(
             user,
             Put {
@@ -126,7 +131,7 @@ pub async fn share_with(
 pub async fn etag(world: &World, user: i64, node: i64) -> String {
     world
         .cloud
-        .files
+        .files()
         .find(user, node)
         .await
         .expect("find")
@@ -137,7 +142,7 @@ pub async fn etag(world: &World, user: i64, node: i64) -> String {
 pub async fn size(world: &World, user: i64, node: i64) -> i64 {
     world
         .cloud
-        .files
+        .files()
         .find(user, node)
         .await
         .expect("find")
@@ -147,4 +152,10 @@ pub async fn size(world: &World, user: i64, node: i64) -> i64 {
 
 pub fn path(parts: &[&str]) -> Vec<String> {
     parts.iter().map(|part| (*part).to_owned()).collect()
+}
+
+pub async fn one_connection_and_gate(pool: &PgPool) -> (Db, Iam) {
+    let single = one_connection(pool).await;
+    let gate = gate_over(&single);
+    (Db::new(single), gate)
 }

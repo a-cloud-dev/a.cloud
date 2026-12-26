@@ -52,9 +52,10 @@ async fn an_editors_lock_on_a_whole_tree_lasts_an_hour_and_never_stops_the_owner
         h.send("MKCOL", &files("team/new"), &[], "").await.status,
         StatusCode::CREATED
     );
-    let web = acloud_core::files::Put::new(team.folder, "from-web.txt", empty_blob(h).await);
+    let web =
+        acloud_core::testing::filing::Put::new(team.folder, "from-web.txt", empty_blob(h).await);
     assert!(
-        h.cloud.files.put(h.user.id, web).await.is_ok(),
+        h.cloud.files().put(h.user.id, web).await.is_ok(),
         "the owner writes through the web as well"
     );
     let own = h
@@ -74,7 +75,7 @@ async fn an_editors_lock_on_a_whole_tree_lasts_an_hour_and_never_stops_the_owner
     );
     let dave_write = h
         .cloud
-        .files
+        .files()
         .create_dir(team.dave.0, team.folder, "dave-dir")
         .await;
     assert!(
@@ -113,14 +114,7 @@ async fn an_editors_lock_on_a_whole_tree_lasts_an_hour_and_never_stops_the_owner
 async fn empty_blob(harness: &Harness) -> acloud_files::blobs::StoredBlob {
     let chunks =
         futures_util::stream::iter([Ok::<_, std::io::Error>(bytes::Bytes::from_static(b"x"))]);
-    harness
-        .cloud
-        .files
-        .blobs()
-        .store(chunks, None, ())
-        .await
-        .unwrap()
-        .0
+    harness.cloud.blobs.store(chunks, None, ()).await.unwrap().0
 }
 
 #[sqlx::test(migrations = "../core/migrations")]

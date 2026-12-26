@@ -1,9 +1,9 @@
 use acloud_base::Ask;
 use acloud_base::audit::search;
 use acloud_base::audit::{Filter, Recorded};
-use acloud_core::files::Permissions;
 use acloud_core::iam::Principal;
 use acloud_core::shares::NewGrantee;
+use acloud_files::Permissions;
 use sqlx::PgPool;
 
 use crate::kit::*;
@@ -55,7 +55,7 @@ async fn rule_changes_and_rule_denials_are_audited(db: PgPool) {
     let mut no_links = crate::deny("Ben may not link", &["files.share.link"]);
     no_links.principal = Some(Principal::User(ben));
     crate::rule(&w.cloud, root, &no_links).await;
-    let link = || terms(Permissions::VIEWER);
+    let link = || terms(Permissions::READ);
     assert!(
         w.cloud
             .shares
