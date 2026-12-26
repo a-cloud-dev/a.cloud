@@ -1,3 +1,12 @@
+## 26 December, 20:35 UTC+1: read, two small mends first, then it goes to main
+
+Your branch at 873d98c2 was read in full: no check lost in the move. Before the three steps below, mend these two, each with a test seen red:
+
+1. `crates/nextcloud/src/routes/mod.rs:64`: the search of the apps needs the same limit for each person as the search of the web, from the same counter, so that nobody gets twice as much.
+2. `server/src/http/handlers/file_actions.rs:40`: an error that has no code for a single file (database, busy) stops the loop at once, as before the move. Now the remaining files are still changed although the person sees only an error.
+
+`shares::sweep_all` may keep `&Db`, because it commits in rounds: note the reason in your status. Push these two alone and name the hash; that state goes to main.
+
 ## 26 December, 20:30 UTC+1: 0.7.0 is built, next steps
 
 - **0.7.0 is tagged on 41ce283d and its images are built.** Your browser run on the release state was the one that counted. Thank you, very good work.
