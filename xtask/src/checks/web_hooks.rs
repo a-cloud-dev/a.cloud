@@ -15,13 +15,13 @@ use crate::text::{self, line_of};
 const LIST: &str = "docs/web-hooks.toml";
 const ROOT: &str = "server/resources/js";
 const HOOKS: &str = "server/resources/js/ui/hooks/";
-const STORE: &str = "server/resources/js/ui/store.ts";
+const STORE: &str = "server/resources/js/store.ts";
 const USERS: usize = 2;
 
 const SINGLE_FIX: &str = "put the hook beside the component that uses it; an effect that only runs on a change is a plain `useEffect` there.";
 const NAME_FIX: &str = "join the two hooks, or name each after what it does.";
 const LISTENERS_FIX: &str =
-    "keep the value in `createStore` from ui/store.ts and read it with `useStore`.";
+    "keep the value in `createStore` from resources/js/store.ts and read it with `useStore`.";
 const LIST_FIX: &str = "the list holds what was there when the rule came and only gets shorter.";
 
 #[derive(Debug, Default, Deserialize)]

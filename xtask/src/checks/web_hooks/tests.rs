@@ -61,7 +61,7 @@ fn two_exported_hooks_with_one_name_fail() {
 
 #[test]
 fn a_listener_set_by_hand_is_only_allowed_in_the_store() {
-    let store = "server/resources/js/ui/store.ts";
+    let store = "server/resources/js/store.ts";
     assert_eq!(
         found(&[(store, LISTENERS), (FIRST, LISTENERS)]),
         [format!("{FIRST}:1: keeps a set of listeners by hand")]
