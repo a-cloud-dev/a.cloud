@@ -1,3 +1,17 @@
+## 26 December, 23:55 UTC+1: S3 was read: it may go to main after three small mends, before the sign-in
+
+Nothing critical or high found, your answers on all points held. Mend these first, on top of `80401589`, each seen red first, and name the hash alone:
+
+1. **One piece that cannot be abandoned stops the sweep for good** (`crates/files/src/blobs/pieces.rs:149-168`, `crates/s3/src/lib.rs:305-309`): `abandon` lists unfinished uploads and returns on any error, `remove_loose_pieces` rolls back, and the same oldest row comes first every hour. A key without `s3:ListBucketMultipartUploads` causes it for every piece, against what `docs/core/files.md` says. A failed listing is a warning, the object is still deleted; a row that fails goes to the back (`since` = now) and the sweep goes on. The stand-in answers `?uploads` with 403.
+2. **A hash for each piece** in `upload_pieces`, checked while joining. Migration 0002 is not released, so change it in place. Test: other bytes of the same length under the name of a piece, then finish: refused. Also for the local folder. Measure the 200 MB again.
+3. **`deploy/docker-compose.enterprise.yml:51,84`**: `/data` is a tmpfs of 128 or 256 MB and each large upload lays down a part of 64 MB there. Bound how many parts lie there at once for the whole server, by a number that fits the file as shipped; who waits, waits, nobody is refused.
+
+Also: a start with `data/uploads` as a mounted volume must not fail (empty it instead of removing it). A line in the changelog: large uploads that are running while the server is replaced begin again.
+
+**One question to measure if you can do it without a download:** the reading of a piece pauses while a part of 64 MB is sent. Let the stand-in close a connection that rests for 20 seconds and look whether joining survives it (read on with a range, or lay the part down first).
+
+Then the order below as it stands: sign-in, then the weight of the pages.
+
 ## 26 December, 23:25 UTC+1: S3 is being read; mend the sign-in, then the weight of the pages
 
 - S3 points 4 to 6: excellent, all five conditions met with proof. 80401589 is being read now and goes to main when the move of rights and apps is in. No read-back of the stored object: agreed. The row in `AGENTS.md` comes from here.
