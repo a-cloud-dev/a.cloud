@@ -1,30 +1,47 @@
 # web: state of the work
 
-Branch `platform2/nextcloud`, 26 December, 16:45 UTC. Merged with the trunk up to e7864152 (5efc0a1b). `shares` (eda79e36) came after that and is not merged here.
+Branch `platform2/nextcloud`, 26 December, 17:30 UTC. Merged with the trunk 21474dab (07b41d9e).
 
-## Done, each a commit of its own
+## Shares over OCS, for the release: two commits, both seen red
 
-- **A whole list costs one query** (1e48431c). Test with 4,001 entries: 6 statements for each of trash, starred, shared and folder before, 2 now (the list and the rights of the person). Seen red.
-- **Worse than I had written about fault 2: Android deletes pictures from the phone.** Its gallery takes an empty successful answer for "all deleted" and removes the downloaded copies (`GallerySearchTask.kt`, `parseMedia`); the files on the server stay. We gave exactly that answer. Since c92be603 a search that is not understood gets 400. **Please take at least this commit into the release.**
-- **Fault 2, photo views and "recently modified"** (35b808b5). New listing `Of::Timeline` in `crates/files`: own and shared, rights as everywhere, `share_bits` for each row. At most 1,000 files an answer; if a client asked for more and there are more it gets 507, because it would take a short answer for a complete one. 2 statements with 8 and with 20,000 files each, own and shared. Measured once with 200,000 own, 200,000 shared and 100,000 in the trash: 0.1 to 0.9 s, favorites slowest. Zones: the way is the same `SEARCH`, held by `file_zone`.
-- **Fault 3, file by number** (da9d0d03). Seen red: we also gave `4.png` for number 4.
-- **`badge_news`** (1572ce0e): 50 people from 50 addresses.
-- **`/.well-known/caldav` and `carddav`:** the calendar (`app/calendar` c2986750) and the contacts (`app/contacts` fa02e18c) claim them and lead to `/remote.php/dav/`. With the switch off the way still leads there, and there it is 404; without the apps nobody answers. So the sentence on the Settings page is true either way. Held by a test now (1572ce0e). An address of an app typed in by hand goes on working.
+- **41a7f6fe, the order:** a date that is none answers 400 and changes nothing. Two more of the same root:
+  - **An empty date did not clear the limit.** The framework makes "nothing sent" of an empty text, so the desktop client, Android and iOS got "ok" and the limit stayed. Now it goes.
+  - **Making** a link with a date that is none made one without a limit. Now 404 and no link, as upstream (`ShareAPIController.php`, createShare; nextcloud/server 49144f45).
+- **32ccf1dc, found beside it:**
+  - An empty password took no password away, for the same reason.
+  - **iOS could change nothing on a link with a password:** it sends the shown text back with every change, and we refused it as too short. Now that text keeps the password. On a link without one it is still refused.
+- Run: `nextcloud`, `nextcloud_shares`, `sharing`, `file_zone`, `read_denied`, `iam`, `audit` of the server 75, 1 ignored; after the last change `nextcloud_shares` 5; `clippy` of `acloud`; `verify`.
 
-The bodies of iOS are taken from the source, without its explanatory comments. Android builds its body in code; mine is written by hand after `NcSearchMethod.java`. Files and commits stand in `docs/nextcloud-compat.toml`. `crates/nextcloud` now names `jiff`, which `core`, `people` and `search` have already; nothing new in the lock file.
+## Before that
 
-## The whole suite on c0c50e16: red tests
+1e48431c (whole list, one query), c92be603 (a search not understood is 400: Android took an empty answer for "all deleted" and removed its downloaded copies), 35b808b5, da9d0d03, 1572ce0e (`badge_news` from 50 addresses; `.well-known` with the switch off is 404 at the end of the way).
 
-2,174 passed, 19 failed, all 19 because the second node listens on `::1` and this machine has no IPv6: `component_http::clock` (6), `parts` (4), `parts_changes` (5), `parts_news` (1), `parts_outgoing` (3). `badge_news` passed this time.
+Whole suite on c0c50e16: 2,174 passed, 19 failed, all because this machine has no IPv6: `component_http::clock` (6), `parts` (4), `parts_changes` (5), `parts_news` (1), `parts_outgoing` (3). Beside it `acloud-runtime ready::tests::a_folder_that_forbids_running_code_is_not_used`: it expects `/proc` to be `noexec`.
 
-To free disk space I deleted small test programs before their turn (`plugins`, `render`, `runtime`, `sandbox`, `search`, `store`, `xtask`, doc tests). Run again on 5efc0a1b: 570 passed, 1 failed, `acloud-runtime ready::tests::a_folder_that_forbids_running_code_is_not_used`: it expects `/proc` to be mounted `noexec`, here it is not. While that ran, the first lines of the new listing were already being written, so it is no clean run of one commit.
+## Running now, on 32ccf1dc
 
-## What ran on 1572ce0e
+Web unit tests, `tsc`, `eslint`, then main interface and app pages in Chromium and Firefox, surface specs in WebKit. **Not run:** the whole server suite on this state (I stopped it for this order), a real phone.
 
-`verify` 24 of 24, `acloud-nextcloud` 105 and 117, `timeline` and `whole_lists` 4, `file_zone` and `nextcloud` of the server 26, `badge_news` and `served::alone` 3 (twice). `clippy` of the workspace before the last two commits, of the crates concerned after them.
+## The server thinner: what still decides something (for after the release)
 
-**Did not run:** the whole suite on 1572ce0e (starts now), browser suites since 767 px, WebKit, a real phone.
+| Where in `server/src` | What it decides | Belongs to |
+| --- | --- | --- |
+| `http/handlers/file_actions.rs` 101-182 | which of the chosen lie inside others, what each action needs as rights, one transaction per file | `files` |
+| `support/archive.rs`, `archive/` (all) | plan of a ZIP, limits, names, what is left out | `files` |
+| `support/places.rs` 8-22 | where a file lies as seen by a person | `files` |
+| `http/handlers/files_home.rs` 51-114 | folders in use, suggestions and their reason | `files` |
+| `console/unreachable.rs` 36-48, `sweep.rs` 14-50 | rounds of ending shares, days kept | `files`, `core` |
+| `support/retention.rs` | days a deleted account is kept | `people` |
+| `support/content.rs` 104-190 | ranges, `If-None-Match`, what is safe to show inline; `crates/nextcloud` has its own | one place for both, your word |
+| `services/thumbnails.rs`, `support/thumbnails.rs`, `support/pictures.rs` | drawing, limits, cache of pictures | `render` |
+| `services/s3.rs`, `s3/` | the S3 store | a crate of its own, with S3 points 4 to 6 |
+| `http/handlers/global_search.rs` 96-125 | people and files beside the index | `search` with its sources |
+| `services/opening.rs` 27-130, `file_opening.rs` 71-108 | which app opens what, the grant with it | `core` (apps), somebody else's |
+| `ai/` | the assistant | somebody else's |
+| `services/worker.rs` (245 lines) | nothing: used by nobody but its own tests | delete |
+
+I would move `files` first, from top to bottom, on `platform2/after-release-web`.
 
 ## Next
 
-`platform2/after-release-web`: search of the apps, facts from the clients, the list for the thinner server. No questions open.
+The browser suites, then `platform2/after-release-web`: search of the apps, facts from the clients. No questions open.

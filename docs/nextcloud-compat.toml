@@ -375,6 +375,18 @@ test = "server/tests/nextcloud :: link_shares_can_be_created_listed_and_deleted_
 differs = "Shares received by the user are not listed by shared_with_me; core has no received-share listing"
 
 [[server]]
+behaviour = "A share with an expireDate that is no date is refused, 404 when it is made and 400 when it is changed, and nothing is changed; an empty one takes the limit away"
+upstream = "apps/files_sharing/lib/Controller/ShareAPIController.php (createShare, updateShare, parseDate)"
+test = "server/tests/nextcloud_shares :: a_date_that_is_none_changes_nothing_and_an_empty_one_ends_the_limit"
+differs = "Only YYYY-MM-DD, also in quotes or followed by a time, is a date; upstream also reads words such as tomorrow"
+
+[[server]]
+behaviour = "The password of a link is never shown, only that it has one; the shown text sent back by the iOS app with every change keeps the password, and an empty one takes it away"
+upstream = "apps/files_sharing/lib/Controller/ShareAPIController.php (updateShare, formatPasswordField); nextcloudkit bc191169 Sources/NextcloudKit/NextcloudKit+Share.swift (updateShare); ios cdaaaff6 iOSClient/Share/NCShareNetworking.swift"
+test = "server/tests/nextcloud_shares :: a_link_keeps_its_password_when_a_phone_sends_the_shown_one_back"
+differs = "The shown text is 1 instead of redacted; no password can be that short"
+
+[[server]]
 behaviour = "Unknown OCS apps such as terms_of_service answer 404 and webfinger answers 404"
 upstream = "lib/private/AppFramework/Middleware/OCSMiddleware.php"
 test = "server/tests/nextcloud :: the_terms_of_service_endpoint_does_not_exist"
