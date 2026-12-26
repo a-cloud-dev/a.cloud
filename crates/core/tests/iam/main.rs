@@ -15,6 +15,7 @@ mod files;
 mod guests;
 mod lens;
 mod links;
+mod naming;
 mod nodes;
 mod performance;
 mod restrict;
