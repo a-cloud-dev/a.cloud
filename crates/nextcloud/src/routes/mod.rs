@@ -5,7 +5,7 @@ use laravel::prelude::*;
 use crate::guard::AppPasswords;
 use crate::handlers::{
     app_password, autocomplete, avatar, capabilities, groupfolders, login_flow, notifications,
-    sharees, status, user, webfinger,
+    preview, sharees, status, user, webfinger,
 };
 
 const OCS_ROOTS: [&str; 4] = [
@@ -35,6 +35,12 @@ fn plain(route: &mut Router) {
         .post("/login/v2/poll", login_flow::poll)
         .middleware(Throttle::per_minute(120).bucket("login-flow-poll"));
     route.get("/avatar/{user}/{size}", avatar::show);
+    route
+        .middleware(Authenticate::via::<AppPasswords>())
+        .group(|route| {
+            route.get("/core/preview", preview::show);
+            route.get("/core/preview.png", preview::show);
+        });
 }
 
 fn ocs(route: &mut Router) {

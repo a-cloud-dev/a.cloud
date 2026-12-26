@@ -48,8 +48,7 @@ pub fn router(app: &Application, cloud: &Cloud) -> Router {
     let mut combined = Router::new();
     if cluster.has_any_role(&["dav", "files"]) {
         let discovery = served::Served::new(app, cloud);
-        let dav = acloud_dav::router_with(cloud.clone(), discovery);
-        combined = combined.merge(acloud_nextcloud::while_on(dav, cloud.clone()));
+        combined = combined.merge(acloud_nextcloud::dav::router_with(cloud.clone(), discovery));
     }
     if cluster.has_any_role(&["mcp", "ai"]) {
         combined = combined.merge(agent_routes(app, cloud, &app_url));

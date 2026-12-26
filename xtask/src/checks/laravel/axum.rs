@@ -9,7 +9,7 @@ use crate::sources::server_routes::Registered;
 
 const PROTOCOL_ROUTE_PREFIX: &str = "/remote.php";
 const OUTSIDE_ALLOWLIST: [(&str, &str); 1] = [(
-    "crates/nextcloud/src/switch.rs",
+    "crates/nextcloud/src/dav/mod.rs",
     "WebDAV answers methods such as PROPFIND and MKCOL. Laravel's router fails to start for any method besides the nine of HTTP (laravel-rust-http-0.3.0/src/routing/router.rs:166-168), so its routes are an axum router, and the switch of the administrator has to stand before them as well.",
 )];
 

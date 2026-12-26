@@ -21,7 +21,6 @@ acloud-api.workspace = true
 acloud-core.workspace = true
 acloud-files.workspace = true
 acloud-search.workspace = true
-acloud-dav.workspace = true
 acloud-embed.workspace = true
 acloud-extract.workspace = true
 acloud-mcp.workspace = true
@@ -84,7 +83,6 @@ tempfile.workspace = true
 p256 = { version = "0.14", features = ["pkcs8", "std", "getrandom"] }
 acloud-core = { workspace = true, features = ["testing"] }
 acloud-files = { workspace = true, features = ["testing"] }
-acloud-dav.workspace = true
 acloud-extract.workspace = true
 tower.workspace = true
 http-body-util.workspace = true

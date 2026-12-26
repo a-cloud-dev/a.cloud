@@ -2,7 +2,7 @@ use std::collections::HashMap;
 
 use acloud_core::plugins::{DEFAULT_COMPONENT_SCOPE, PrincipalClaim};
 use acloud_core::users::User;
-use acloud_dav::{Claimed, Discovery};
+use acloud_nextcloud::dav::{Claimed, Discovery};
 use axum::http::request::Parts;
 
 use super::Served;

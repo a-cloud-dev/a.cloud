@@ -4,6 +4,7 @@ use laravel::http::{Request, Response, StatusCode};
 
 use crate::ocs::Ocs;
 
+const BUSY_SECONDS: &str = "5";
 const NOT_LOGGED_IN: &str = "Current user is not logged in";
 
 pub fn is_ocs(path: &str) -> bool {
@@ -16,7 +17,11 @@ pub fn configure(errors: &mut Errors) {
 
 pub fn refused(error: CoreError) -> laravel::Error {
     match error {
+        CoreError::NotFound => laravel::abort(404),
+        CoreError::Forbidden => laravel::abort(403),
         CoreError::Throttled => laravel::abort_with(429, "too many attempts, retry later"),
+        CoreError::Busy => laravel::abort_with(503, "the server is busy, retry shortly")
+            .with_header("retry-after", BUSY_SECONDS),
         other => other.into(),
     }
 }

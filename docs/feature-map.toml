@@ -75,7 +75,7 @@ area = "account"
 title = "List, create and revoke app passwords, for everything that syncs or for one app, each showing when and from which address it was last used"
 status = "done"
 endpoints = ["GET /account/apps", "POST /account/apps", "DELETE /account/apps/{id}"]
-tests = ["server/tests/nextcloud.rs::app_passwords_are_revoked_by_the_client", "crates/dav/tests/dav/auth.rs::app_tokens_and_passwords_both_authenticate", "crates/core/tests/it/app_token_login.rs::using_a_token_records_only_the_address_and_only_its_owner_lists_it", "crates/core/tests/it/app_token_login.rs::a_password_for_one_app_opens_only_that_app", "crates/core/tests/it/app_token_login.rs::a_password_for_something_else_is_noticed_once_until_the_app_has_its_own", "server/tests/component_http/parts.rs::only_a_password_made_for_the_app_opens_its_port_and_it_opens_nothing_else", "server/tests/component_http/parts.rs::the_dialog_offers_the_apps_with_a_port_and_no_other"]
+tests = ["server/tests/nextcloud.rs::app_passwords_are_revoked_by_the_client", "crates/nextcloud/tests/dav/auth.rs::app_tokens_and_passwords_both_authenticate", "crates/core/tests/it/app_token_login.rs::using_a_token_records_only_the_address_and_only_its_owner_lists_it", "crates/core/tests/it/app_token_login.rs::a_password_for_one_app_opens_only_that_app", "crates/core/tests/it/app_token_login.rs::a_password_for_something_else_is_noticed_once_until_the_app_has_its_own", "server/tests/component_http/parts.rs::only_a_password_made_for_the_app_opens_its_port_and_it_opens_nothing_else", "server/tests/component_http/parts.rs::the_dialog_offers_the_apps_with_a_port_and_no_other"]
 [feature.ui]
 route = "/account/apps"
 control = "Connected apps list, New app password with For, Revoke; Security page, Notices, Create password"
@@ -97,7 +97,7 @@ area = "sync clients"
 title = "Sync files over WebDAV"
 status = "done"
 endpoints = ["PROPFIND /remote.php/dav/files/{user}", "PUT /remote.php/dav/files/{user}", "GET /remote.php/dav/files/{user}", "MKCOL /remote.php/dav/files/{user}", "MOVE /remote.php/dav/files/{user}", "DELETE /remote.php/dav/files/{user}"]
-tests = ["crates/dav/tests/dav/put_get.rs::put_creates_then_overwrites_with_etags", "crates/dav/tests/dav/propfind.rs::file_properties_have_the_nextcloud_shapes", "crates/dav/tests/dav/tree_ops.rs::move_renames_and_overwrites", "crates/dav/tests/dav/session.rs::desktop_client_session_changes_the_root_etag_every_time"]
+tests = ["crates/nextcloud/tests/dav/put_get.rs::put_creates_then_overwrites_with_etags", "crates/nextcloud/tests/dav/propfind.rs::file_properties_have_the_nextcloud_shapes", "crates/nextcloud/tests/dav/tree_ops.rs::move_renames_and_overwrites", "crates/nextcloud/tests/dav/session.rs::desktop_client_session_changes_the_root_etag_every_time"]
 [feature.ui]
 route = "/account/apps"
 control = "Connected apps list shows the client"
@@ -108,7 +108,7 @@ area = "sync clients"
 title = "Upload large files in chunks"
 status = "done"
 endpoints = ["MKCOL /remote.php/dav/uploads/{user}", "MOVE /remote.php/dav/uploads/{user}"]
-tests = ["crates/dav/tests/dav/chunking.rs::chunks_assemble_into_one_file", "crates/dav/tests/dav/chunking.rs::resume_lists_the_chunks_already_stored", "crates/dav/tests/dav/chunking.rs::a_chunk_counts_as_a_transfer_of_its_person", "crates/core/tests/it/upload_room.rs::pieces_sent_at_once_over_two_servers_stay_within_the_room", "crates/core/tests/it/upload_room.rs::a_broken_piece_gives_its_room_back", "crates/core/tests/it/upload_room.rs::the_sweep_gives_back_what_a_stopped_server_left"]
+tests = ["crates/nextcloud/tests/dav/chunking.rs::chunks_assemble_into_one_file", "crates/nextcloud/tests/dav/chunking.rs::resume_lists_the_chunks_already_stored", "crates/nextcloud/tests/dav/chunking.rs::a_chunk_counts_as_a_transfer_of_its_person", "crates/core/tests/it/upload_room.rs::pieces_sent_at_once_over_two_servers_stay_within_the_room", "crates/core/tests/it/upload_room.rs::a_broken_piece_gives_its_room_back", "crates/core/tests/it/upload_room.rs::the_sweep_gives_back_what_a_stopped_server_left"]
 [feature.ui]
 route = "/account/apps"
 control = "Connected apps list shows the client"
@@ -141,7 +141,7 @@ area = "files"
 title = "Create a folder"
 status = "done"
 endpoints = ["POST /files/folders"]
-tests = ["crates/dav/tests/dav/tree_ops.rs::mkcol_creates_and_refuses_duplicates"]
+tests = ["crates/nextcloud/tests/dav/tree_ops.rs::mkcol_creates_and_refuses_duplicates"]
 [feature.ui]
 route = "/files"
 control = "New folder button"
@@ -220,7 +220,7 @@ area = "files"
 title = "Rename, move and copy"
 status = "done"
 endpoints = ["POST /files/{id}/relocate", "POST /files/actions"]
-tests = ["server/resources/js/ui/VirtualLines.dom.test.tsx::scrolling draws the lines that come into view and leaves the others alone", "server/resources/e2e/paging.spec.ts::only the rows in view are drawn, and keyboard, select all and going back reach the others", "server/resources/e2e/paging.spec.ts::tiles draw the lines in view and the keyboard reaches the last tile", "server/resources/js/features/files/lines.test.ts::a box reaches every entry of the lines it covers, drawn or not", "server/resources/e2e/files.spec.ts::star, rename with undo, new folder and context menu", "crates/core/tests/it/files_tree_2.rs::relocate_renames_moves_overwrites_and_refuses_cycles_root_and_bad_names", "crates/dav/tests/dav/tree_ops.rs::copy_duplicates_content"]
+tests = ["server/resources/js/ui/VirtualLines.dom.test.tsx::scrolling draws the lines that come into view and leaves the others alone", "server/resources/e2e/paging.spec.ts::only the rows in view are drawn, and keyboard, select all and going back reach the others", "server/resources/e2e/paging.spec.ts::tiles draw the lines in view and the keyboard reaches the last tile", "server/resources/js/features/files/lines.test.ts::a box reaches every entry of the lines it covers, drawn or not", "server/resources/e2e/files.spec.ts::star, rename with undo, new folder and context menu", "crates/core/tests/it/files_tree_2.rs::relocate_renames_moves_overwrites_and_refuses_cycles_root_and_bad_names", "crates/nextcloud/tests/dav/tree_ops.rs::copy_duplicates_content"]
 [feature.ui]
 route = "/files"
 control = "Row menu, Move or copy"
@@ -253,7 +253,7 @@ area = "trash"
 title = "Trash, restore and purge"
 status = "done"
 endpoints = ["GET /files/trash", "POST /files/actions", "DELETE /files/trash"]
-tests = ["server/tests/file_actions.rs::one_request_trashes_restores_and_deletes_several_files", "server/tests/file_actions.rs::one_file_the_person_may_not_touch_stops_the_whole_request", "server/tests/file_actions.rs::several_files_are_copied_under_given_names_and_moved_and_a_taken_name_is_named", "server/tests/file_actions.rs::a_file_chosen_together_with_its_folder_goes_with_it", "server/tests/file_actions.rs::a_folder_and_a_file_inside_are_both_starred_and_trashed_as_one", "server/tests/file_actions.rs::a_file_deleted_for_good_together_with_its_folder_is_no_error", "server/resources/js/features/files/fileVisits.dom.test.tsx::several files are sent in one visit with the list of their ids", "server/resources/js/features/files/fileVisits.dom.test.tsx::a refusal names the files it happened to and why", "crates/core/tests/it/files_tree_2.rs::restore_goes_to_a_reachable_parent_or_root_and_avoids_name_clashes", "crates/dav/tests/dav/trash.rs::delete_purges_one_item_or_empties_the_bin"]
+tests = ["server/tests/file_actions.rs::one_request_trashes_restores_and_deletes_several_files", "server/tests/file_actions.rs::one_file_the_person_may_not_touch_stops_the_whole_request", "server/tests/file_actions.rs::several_files_are_copied_under_given_names_and_moved_and_a_taken_name_is_named", "server/tests/file_actions.rs::a_file_chosen_together_with_its_folder_goes_with_it", "server/tests/file_actions.rs::a_folder_and_a_file_inside_are_both_starred_and_trashed_as_one", "server/tests/file_actions.rs::a_file_deleted_for_good_together_with_its_folder_is_no_error", "server/resources/js/features/files/fileVisits.dom.test.tsx::several files are sent in one visit with the list of their ids", "server/resources/js/features/files/fileVisits.dom.test.tsx::a refusal names the files it happened to and why", "crates/core/tests/it/files_tree_2.rs::restore_goes_to_a_reachable_parent_or_root_and_avoids_name_clashes", "crates/nextcloud/tests/dav/trash.rs::delete_purges_one_item_or_empties_the_bin"]
 [feature.ui]
 route = "/files/trash"
 control = "Row menu, Delete; Trash page"
@@ -572,7 +572,7 @@ area = "sync clients"
 title = "Sync team folders as group folders and manage them over the groupfolders OCS API"
 status = "done"
 endpoints = ["PROPFIND /remote.php/dav/files/{user}", "GET /ocs/v1.php/apps/groupfolders/folders", "GET /ocs/v2.php/apps/groupfolders/folders", "GET /index.php/ocs/v1.php/apps/groupfolders/folders", "GET /index.php/ocs/v2.php/apps/groupfolders/folders", "POST /ocs/v1.php/apps/groupfolders/folders", "POST /ocs/v2.php/apps/groupfolders/folders", "POST /index.php/ocs/v1.php/apps/groupfolders/folders", "POST /index.php/ocs/v2.php/apps/groupfolders/folders", "GET /ocs/v1.php/apps/groupfolders/folders/{id}", "GET /ocs/v2.php/apps/groupfolders/folders/{id}", "GET /index.php/ocs/v1.php/apps/groupfolders/folders/{id}", "GET /index.php/ocs/v2.php/apps/groupfolders/folders/{id}", "DELETE /ocs/v1.php/apps/groupfolders/folders/{id}", "DELETE /ocs/v2.php/apps/groupfolders/folders/{id}", "DELETE /index.php/ocs/v1.php/apps/groupfolders/folders/{id}", "DELETE /index.php/ocs/v2.php/apps/groupfolders/folders/{id}", "POST /ocs/v1.php/apps/groupfolders/folders/{id}/mountpoint", "POST /ocs/v2.php/apps/groupfolders/folders/{id}/mountpoint", "POST /index.php/ocs/v1.php/apps/groupfolders/folders/{id}/mountpoint", "POST /index.php/ocs/v2.php/apps/groupfolders/folders/{id}/mountpoint", "POST /ocs/v1.php/apps/groupfolders/folders/{id}/quota", "POST /ocs/v2.php/apps/groupfolders/folders/{id}/quota", "POST /index.php/ocs/v1.php/apps/groupfolders/folders/{id}/quota", "POST /index.php/ocs/v2.php/apps/groupfolders/folders/{id}/quota", "POST /ocs/v1.php/apps/groupfolders/folders/{id}/groups", "POST /ocs/v2.php/apps/groupfolders/folders/{id}/groups", "POST /index.php/ocs/v1.php/apps/groupfolders/folders/{id}/groups", "POST /index.php/ocs/v2.php/apps/groupfolders/folders/{id}/groups", "POST /ocs/v1.php/apps/groupfolders/folders/{id}/groups/{group}", "POST /ocs/v2.php/apps/groupfolders/folders/{id}/groups/{group}", "POST /index.php/ocs/v1.php/apps/groupfolders/folders/{id}/groups/{group}", "POST /index.php/ocs/v2.php/apps/groupfolders/folders/{id}/groups/{group}", "DELETE /ocs/v1.php/apps/groupfolders/folders/{id}/groups/{group}", "DELETE /ocs/v2.php/apps/groupfolders/folders/{id}/groups/{group}", "DELETE /index.php/ocs/v1.php/apps/groupfolders/folders/{id}/groups/{group}", "DELETE /index.php/ocs/v2.php/apps/groupfolders/folders/{id}/groups/{group}"]
-tests = ["server/tests/team_folders.rs::the_groupfolders_ocs_api_creates_and_configures_folders", "crates/dav/tests/dav/teams.rs::members_see_the_team_folder_as_a_group_mount_and_can_work_in_it", "server/tests/audit/clients.rs::a_client_that_changes_team_folders_is_recorded_as_the_admin_page_is"]
+tests = ["server/tests/team_folders.rs::the_groupfolders_ocs_api_creates_and_configures_folders", "crates/nextcloud/tests/dav/teams.rs::members_see_the_team_folder_as_a_group_mount_and_can_work_in_it", "server/tests/audit/clients.rs::a_client_that_changes_team_folders_is_recorded_as_the_admin_page_is"]
 [feature.ui]
 route = "/account/apps"
 control = "Connected apps list shows the client"

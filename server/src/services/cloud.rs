@@ -5,6 +5,7 @@ use acloud_core::transfers::Transfers;
 use acloud_core::{Cloud, CloudConfig as CoreConfig, most_connections};
 use acloud_embed::{EndpointSource, HttpEmbedder};
 use acloud_files::blobs::Remote;
+use acloud_nextcloud::Previews;
 use acloud_plugins::RegistryClient;
 use acloud_runtime::ReadyApps;
 use acloud_search::embeddings;
@@ -13,6 +14,7 @@ use laravel::config::mail::{Mail, MailerConfig};
 use laravel::container::Registrar;
 use laravel::db::DatabaseManager;
 
+use super::client_previews::ClientPreviews;
 use super::extract::Extract;
 use super::s3::{S3BlobStore, S3Limits};
 use super::{Accounts, Relay, Thumbnails};
@@ -42,6 +44,13 @@ pub fn register(app: &mut Registrar) {
     app.singleton(async |app| {
         let config = app.config().section::<CloudConfig>();
         Ok(Thumbnails::new(config.data_dir.join("thumbnails")))
+    });
+    app.singleton_as(async |app| {
+        let previews: Arc<dyn Previews> = Arc::new(ClientPreviews {
+            cloud: app.resolve::<Cloud>().await?,
+            thumbnails: app.resolve::<Thumbnails>().await?,
+        });
+        Ok(previews)
     });
     app.singleton(async |app| ready_apps(&app));
     app.singleton(async |app| relay(&app).await);

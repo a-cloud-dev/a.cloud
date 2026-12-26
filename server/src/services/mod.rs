@@ -1,6 +1,7 @@
 mod accounts;
 pub mod agent_tools;
 pub(crate) mod app_passwords;
+mod client_previews;
 mod cloud;
 pub(crate) mod component_packages;
 mod component_provides;

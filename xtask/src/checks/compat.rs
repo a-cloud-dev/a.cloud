@@ -187,13 +187,13 @@ mod tests {
         format!("[source]\nrepository = \"nextcloud/server\"\ncommit = \"{commit}\"\n{entry}")
     }
 
-    const GOOD: &str = "[[dav]]\nbehaviour = \"PROPFIND lists children\"\nupstream = \"apps/dav/lib/Connector/Sabre/Directory.php\"\ntest = \"crates/dav/tests/a.rs::propfind_lists\"\n";
+    const GOOD: &str = "[[dav]]\nbehaviour = \"PROPFIND lists children\"\nupstream = \"apps/dav/lib/Connector/Sabre/Directory.php\"\ntest = \"crates/nextcloud/tests/a.rs::propfind_lists\"\n";
 
     fn run_with(text: &str) -> Findings {
         let dir = fixture(&[
             (PATH, text),
             (
-                "crates/dav/tests/a.rs",
+                "crates/nextcloud/tests/a.rs",
                 "#[tokio::test]\nasync fn propfind_lists() {}\n",
             ),
         ]);
@@ -208,7 +208,7 @@ mod tests {
 
     #[test]
     fn wrong_commit_missing_upstream_and_missing_test_fail() {
-        let entry = "[[server]]\nbehaviour = \"status.php\"\nupstream = []\ntest = \"crates/dav/tests/a.rs::gone\"\n";
+        let entry = "[[server]]\nbehaviour = \"status.php\"\nupstream = []\ntest = \"crates/nextcloud/tests/a.rs::gone\"\n";
         let findings = run_with(&file("4c37b91", entry));
         let problems: Vec<&str> = findings
             .violations
@@ -226,13 +226,13 @@ mod tests {
 
     #[test]
     fn upstream_lists_and_differs_are_accepted() {
-        let entry = "[[dav]]\nbehaviour = \"b\"\nupstream = [\"a.php\", \"b.php\"]\ntest = \"crates/dav/tests/a.rs::propfind_lists\"\ndiffers = \"we skip locking\"\n";
+        let entry = "[[dav]]\nbehaviour = \"b\"\nupstream = [\"a.php\", \"b.php\"]\ntest = \"crates/nextcloud/tests/a.rs::propfind_lists\"\ndiffers = \"we skip locking\"\n";
         assert!(!run_with(&file(PINNED_COMMIT, entry)).failed());
     }
 
     #[test]
     fn semicolon_lists_and_annotations_are_split_into_paths() {
-        let entry = "[[dav]]\nbehaviour = \"b\"\nupstream = \"a.php; build/x.feature (Unauthenticated call; renamed ... twice)\"\ntest = \"crates/dav/tests/a.rs::propfind_lists\"\n";
+        let entry = "[[dav]]\nbehaviour = \"b\"\nupstream = \"a.php; build/x.feature (Unauthenticated call; renamed ... twice)\"\ntest = \"crates/nextcloud/tests/a.rs::propfind_lists\"\n";
         assert!(!run_with(&file(PINNED_COMMIT, entry)).failed());
         let parsed = parse(&file(PINNED_COMMIT, entry)).unwrap();
         assert_eq!(parsed.dav[0].upstream.paths(), ["a.php", "build/x.feature"]);

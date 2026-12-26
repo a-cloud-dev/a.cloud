@@ -13,15 +13,21 @@ Order of 26 December, 11:50 UTC: the package `nextcloud`. Branch `platform2/next
 
 **2. `files-2b` merged** (8e9cd057). The new check `agents` was on the old form of `xtask` and is adapted.
 
-**3. Everything without files, and the group folders, lies in the crate:** done with this push.
-- Status, capabilities, user, login flow, app password, sharees, autocomplete, avatars, notifications, webfinger, group folders, their routes, the envelope of OCS and its errors. `guard.rs` is the one place that signs a client in. The product name is a section of the crate's own configuration.
-- **Byte for byte:** all routes of the table `nextcloud` and 12 near misses, four sign-ins (none, wrong, person, administrator), four bodies, JSON and XML, with headers and audit trail: 31,514 lines recorded before and after the move, no difference (only nonces, tokens, ids and times are masked).
+**3. Everything without files, and the group folders** (04432337): status, capabilities, user, login flow, app password, sharees, autocomplete, avatars, notifications, webfinger, their routes, the envelope of OCS and its errors. `guard.rs` is the one place that signs a client in.
 - **Found and mended:** a sign-in of a client through `/login/v2/poll` was missing in the audit trail, only `/index.php/login/v2/poll` was recorded. Seen red.
-- `xtask` checks routes, handlers and inputs of the crate by the same rules as those of `server`. One entry in the allowlist, with its reason: the router of WebDAV, as the framework refuses methods such as PROPFIND at the start.
-- **Still in `server`:** `shares.rs` until your word, `preview.rs` until the next step (it needs the painter of thumbnails), `http/handlers/login_flows.rs` for good: a page of the web.
-- **Ran:** clippy for `acloud`, `acloud-nextcloud`, `xtask`; `xtask verify` 24 of 24, its tests 219; `acloud-dav` 206 (after the merge); of the server suite `audit nextcloud flow file_zone hardening instance_settings served sso` 97 passed, 18 ignored (they need a package or a provider). **Did not run:** the rest of the server suite, browser suites, conformance against real clients.
+- `xtask` checks routes, handlers and inputs of the crate by the same rules as those of `server`.
 
-**Next:** `crates/dav` with its tests to `dav/` and `tests/dav`, previews, documents and the table in `AGENTS.md`.
+**4. WebDAV and previews:** done with this push. `crates/dav` is gone, its code is `src/dav`, its tests `tests/dav`; `AGENTS.md`, compat, parity and feature map follow.
+- The switch now stands inside the router of WebDAV, so nobody can mount it without. The painter of thumbnails stays in `server`; the crate asks for it through one trait (`Previews`).
+- `ClientAddress` moved to `acloud_core::access`, beside `FilesClosed`: many handlers of the web need it too.
+- One entry in the allowlist, with its reason: `src/dav/mod.rs` is an axum router, as the framework refuses methods such as PROPFIND at the start.
+- **Byte for byte:** 2,137 requests over the table `nextcloud` and 12 near misses (four sign-ins, up to four bodies, JSON and XML; status, headers, body) compared with 8e9cd057, nonces, tokens, ids and times masked. 2,129 are the same. **8 differ, and I correct 04432337:** its comparison ran before the mending of the audit trail, not after. `POST /login/v2/poll` with broken JSON now answers 404 `[]` like its twin under `/index.php`, before it was 400. No client sends that; it stays unless you object. WebDAV itself is not in this comparison, there its own tests decide.
+
+**Still in `server`:** `shares.rs` with its routes until your word; `http/handlers/login_flows.rs` for good, a page of the web; the network zone, which holds for web and clients alike.
+
+**Ran:** clippy for `acloud`, `acloud-core`, `acloud-nextcloud`, `xtask`; `xtask verify` 24 of 24, its tests 219; `acloud-nextcloud` 100 and 111 (those of WebDAV unchanged but for the name of the crate); of the server suite `nextcloud flow file_zone served preview thumb address wrong_keys plugin_files public audit instance_settings` 98 passed, 2 ignored. **Did not run:** the rest of the server suite, browser suites, conformance against real clients.
+
+**Next:** shares, on your word.
 
 **Questions**, each with what is taken until answered:
 - With the switch off an app answers at its own path, but `/remote.php/dav/` itself is closed, so a calendar program no longer finds the app by itself. Taken: closed, as you wrote "none of its routes".
