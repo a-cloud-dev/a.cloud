@@ -40,7 +40,7 @@ export function UserView({ detail, groups, users, teams }: Props) {
           <UserActivityCard username={user.username} events={detail.events} />
         </div>
       </div>
-      <UserDialogs dialog={dialog} users={users} teams={teams} onClose={() => dispatch({ type: 'close' })} />
+      <UserDialogs dialog={dialog} users={users} teams={teams} onClose={() => dispatch({ type: 'close', dialog })} />
     </Page>
   )
 }

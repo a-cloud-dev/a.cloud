@@ -7,6 +7,7 @@ import { Card } from '@/ui/Card'
 import { InlineConfirm } from '@/ui/InlineConfirm'
 import { Item, List } from '@/ui/List'
 import { notify } from '@/ui/dom/snackbar'
+import { closes } from '@/ui/closes'
 import { KeyRoundIcon } from 'lucide-react'
 
 export function TokensCard({ users }: { users: TokenUsageView[] }) {
@@ -16,7 +17,7 @@ export function TokensCard({ users }: { users: TokenUsageView[] }) {
     router.delete(`/admin/security/users/${user.id}/tokens`, {
       preserveScroll: true,
       onSuccess: () => {
-        setTarget(null)
+        setTarget(closes(target))
         notify(t('admin.security.revoked'))
       },
     })

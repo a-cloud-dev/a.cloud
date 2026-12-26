@@ -9,6 +9,7 @@ import { Empty } from '@/ui/Empty'
 import { Switch } from '@/ui/Fields'
 import { Page } from '@/ui/Page'
 import { SettingRow } from '@/ui/SettingRow'
+import { closes } from '@/ui/closes'
 import { PasswordPolicyCard } from './PasswordPolicyCard'
 import { SessionsCard } from './SessionsCard'
 import { TokensCard } from './TokensCard'
@@ -58,7 +59,7 @@ export function AdminSsoView({ providers, settings, enrolled, security }: Props)
         <TokensCard users={security.tokenUsers} />
         <Callout title={t('admin.security.rateTitle')}>{t('admin.security.rateBody')}</Callout>
       </div>
-      {editing ? <ProviderDialog key={editing.id ?? 'new'} id={editing.id} initial={editing.provider ? draftOf(editing.provider) : emptyDraft} callback={editing.provider?.callbackUrl ?? null} onClose={() => setEditing(null)} /> : null}
+      {editing ? <ProviderDialog key={editing.id ?? 'new'} id={editing.id} initial={editing.provider ? draftOf(editing.provider) : emptyDraft} callback={editing.provider?.callbackUrl ?? null} onClose={() => setEditing(closes(editing))} /> : null}
     </Page>
   )
 }
