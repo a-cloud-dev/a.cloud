@@ -584,7 +584,13 @@ differs = "Upstream stores the checksum header on the assembled file"
 behaviour = "SEARCH with d:basicsearch finds by display name literal or by favorite below the user's files"
 upstream = "apps/dav/lib/Connector/Sabre (search plugin lives in apps/dav/lib/Files/Search); conformance/CLIENT_ENDPOINTS.toml (search-dav)"
 test = "crates/nextcloud/tests/dav :: client_contract::dav_search_finds_by_name_and_favorite"
-differs = "Only one like-literal or a favorite condition is evaluated; other where clauses (mime type, dates) are ignored; the brief allowed 501"
+differs = "One condition on the display name or on favorite is evaluated; every other search is refused"
+
+[[dav]]
+behaviour = "A SEARCH whose conditions are not understood is 400 and never an empty 207: the Android gallery takes an empty answer for the deletion of every picture it knows and removes the copies on the phone"
+upstream = "Android GallerySearchTask.kt (parseMedia), NcSearchMethod.java (GALLERY_SEARCH)"
+test = "crates/nextcloud/tests/dav :: search::a_search_that_is_not_understood_is_refused_and_never_empty"
+differs = "Nextcloud evaluates conditions on the type, the date and the file id, a.cloud refuses them"
 
 [[dav]]
 behaviour = "A PUT of an empty file works and answers with ETag, OC-ETag and OC-FileId"

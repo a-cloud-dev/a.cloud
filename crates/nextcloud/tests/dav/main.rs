@@ -31,6 +31,7 @@ mod read_denied;
 #[cfg(test)]
 mod replicas;
 #[cfg(test)]
+mod search;
 mod security;
 #[cfg(test)]
 mod session;

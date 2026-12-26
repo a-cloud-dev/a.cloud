@@ -38,9 +38,14 @@ pub(crate) struct FilterFiles {
     pub offset: usize,
 }
 
+#[derive(Debug, PartialEq, Eq)]
+pub(crate) enum Sought {
+    Favorites,
+    Name(String),
+}
+
 pub(crate) struct SearchQuery {
-    pub favorite: bool,
-    pub term: Option<String>,
+    pub sought: Sought,
     pub props: Vec<Prop>,
     pub limit: usize,
 }
@@ -53,26 +58,17 @@ pub(crate) fn search(root: Option<&Element>) -> Result<SearchQuery, DavError> {
         .filter(|root| root.is(NS_DAV, "searchrequest"))
         .and_then(|root| root.child(NS_DAV, "basicsearch"))
         .ok_or_else(|| DavError::bad_request("Expected a DAV:basicsearch request"))?;
-    let mut conditions = Vec::new();
-    if let Some(filter) = basic.child(NS_DAV, "where") {
-        filter.find_all(NS_OC, "favorite", &mut conditions);
-    }
-    let mut literals = Vec::new();
-    if let Some(filter) = basic.child(NS_DAV, "where") {
-        filter.find_all(NS_DAV, "literal", &mut literals);
-    }
-    let term = literals
-        .first()
-        .map(|literal| literal.text.trim().trim_matches('%').to_owned())
-        .filter(|term| !term.is_empty());
+    let sought = basic
+        .child(NS_DAV, "where")
+        .and_then(sought)
+        .ok_or_else(|| DavError::bad_request("This search is not supported"))?;
     let limit = number_of(
         basic
             .child(NS_DAV, "limit")
             .and_then(|limit| limit.child(NS_DAV, "nresults")),
     );
     Ok(SearchQuery {
-        favorite: !conditions.is_empty(),
-        term,
+        sought,
         props: basic
             .child(NS_DAV, "select")
             .and_then(|select| select.child(NS_DAV, "prop"))
@@ -81,6 +77,22 @@ pub(crate) fn search(root: Option<&Element>) -> Result<SearchQuery, DavError> {
             .unwrap_or_default(),
         limit: limit.unwrap_or(DEFAULT_SEARCH_LIMIT).min(MAX_SEARCH_LIMIT),
     })
+}
+
+fn sought(filter: &Element) -> Option<Sought> {
+    let [condition] = filter.children.as_slice() else {
+        return None;
+    };
+    let [prop] = condition.child(NS_DAV, "prop")?.children.as_slice() else {
+        return None;
+    };
+    let literal = condition.child(NS_DAV, "literal")?.text.trim();
+    if condition.is(NS_DAV, "eq") && prop.is(NS_OC, "favorite") {
+        return matches!(literal, "yes" | "true" | "1").then_some(Sought::Favorites);
+    }
+    let is_name = condition.is(NS_DAV, "like") && prop.is(NS_DAV, "displayname");
+    let name = literal.trim_matches('%').trim();
+    (is_name && !name.is_empty()).then(|| Sought::Name(name.to_owned()))
 }
 
 const DRAIN_LIMIT: usize = 16 * 1024 * 1024;
@@ -339,11 +351,8 @@ mod tests {
             <d:limit><d:nresults>7</d:nresults></d:limit></d:basicsearch></d:searchrequest>"#,
         );
         let query = search(root.as_ref()).unwrap();
-        assert_eq!(query.term.as_deref(), Some("report"));
-        assert_eq!(
-            (query.favorite, query.limit, query.props.len()),
-            (false, 7, 1)
-        );
+        assert_eq!(query.sought, Sought::Name("report".to_owned()));
+        assert_eq!((query.limit, query.props.len()), (7, 1));
     }
 
     #[test]
@@ -351,7 +360,7 @@ mod tests {
         let root = parsed(
             r#"<d:searchrequest xmlns:d="DAV:" xmlns:oc="http://owncloud.org/ns"><d:basicsearch><d:where><d:eq><d:prop><oc:favorite/></d:prop><d:literal>yes</d:literal></d:eq></d:where></d:basicsearch></d:searchrequest>"#,
         );
-        assert!(search(root.as_ref()).unwrap().favorite);
+        assert_eq!(search(root.as_ref()).unwrap().sought, Sought::Favorites);
         assert!(search(parsed("<x/>").as_ref()).is_err());
     }
 

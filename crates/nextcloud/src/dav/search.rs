@@ -7,18 +7,17 @@ use crate::dav::error::DavError;
 use crate::dav::path::{Area, encode_segment};
 use crate::dav::report::{collect, render};
 use crate::dav::state::Call;
-use crate::dav::xml::request::{read_xml, search};
+use crate::dav::xml::request::{Sought, read_xml, search};
 
 pub(crate) async fn handle(call: Call, body: Body) -> Result<Response, DavError> {
     let xml = read_xml(call.headers(), body).await?;
     let query = search(xml.as_ref())?;
     let mut c = call.cloud().base.connection().await?;
-    let found = match (&query.term, query.favorite) {
-        (_, true) => whole(&mut c, &call.ctx(), Of::Starred).await?,
-        (Some(term), false) if term.trim().is_empty() => Vec::new(),
-        (Some(term), false) => {
+    let found = match &query.sought {
+        Sought::Favorites => whole(&mut c, &call.ctx(), Of::Starred).await?,
+        Sought::Name(name) => {
             let search = Search {
-                text: term,
+                text: name,
                 within: Within::Everything,
                 is_dir: None,
                 types: &[],
@@ -29,7 +28,6 @@ pub(crate) async fn handle(call: Call, body: Body) -> Result<Response, DavError>
                 .await?
                 .items
         }
-        (None, false) => return Err(DavError::bad_request("The search has no term to look for")),
     };
     let scope: &[String] = if call.route.area == Area::Files {
         &call.route.segments
