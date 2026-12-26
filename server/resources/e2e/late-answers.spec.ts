@@ -1,5 +1,5 @@
 import type { Page } from '@playwright/test'
-import { expect, test } from './fixtures'
+import { SIGNED_OUT, expect, test } from './fixtures'
 import { row, seedWorkspace, signIn } from './helpers'
 
 const SLOW_MS = 1500
@@ -43,19 +43,23 @@ test('Move to… asked for while a rename is still being saved opens its dialog 
 
 test('Share asked for while a rename is still being saved opens its dialog and keeps it', ({ page }) => opensWhileARenameIsSaved(page, 'Share', /Share/))
 
-test('a question asked while the answer to another is on its way stays', async ({ page }) => {
-  await signIn(page)
-  await page.goto('/account/apps')
-  for (const name of ['Phone', 'Tablet']) {
-    await page.getByLabel('App name').fill(name)
-    await page.getByRole('button', { name: 'Create' }).click()
-    await expect(page.getByRole('button', { name: `Revoke ${name}` })).toBeVisible()
-  }
-  await slowDown(page, /\/account\/apps\/\d+$/)
-  await page.getByRole('button', { name: 'Revoke Phone' }).click()
-  await page.getByRole('group', { name: /Phone/ }).getByRole('button', { name: 'Revoke' }).click()
-  await page.getByRole('button', { name: 'Revoke Tablet' }).click()
+test.describe('freshly signed in', () => {
+  test.use({ storageState: SIGNED_OUT })
 
-  await expect(page.getByRole('button', { name: 'Revoke Phone' })).toHaveCount(0)
-  await expect(page.getByRole('group', { name: /Tablet/ })).toBeVisible()
+  test('a question asked while the answer to another is on its way stays', async ({ page, person }) => {
+    await signIn(page, person.login, person.password)
+    await page.goto('/account/apps')
+    for (const name of ['Phone', 'Tablet']) {
+      await page.getByLabel('App name').fill(name)
+      await page.getByRole('button', { name: 'Create' }).click()
+      await expect(page.getByRole('button', { name: `Revoke ${name}` })).toBeVisible()
+    }
+    await slowDown(page, /\/account\/apps\/\d+$/)
+    await page.getByRole('button', { name: 'Revoke Phone' }).click()
+    await page.getByRole('group', { name: /Phone/ }).getByRole('button', { name: 'Revoke' }).click()
+    await page.getByRole('button', { name: 'Revoke Tablet' }).click()
+
+    await expect(page.getByRole('button', { name: 'Revoke Phone' })).toHaveCount(0)
+    await expect(page.getByRole('group', { name: /Tablet/ })).toBeVisible()
+  })
 })
