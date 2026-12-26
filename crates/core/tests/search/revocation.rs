@@ -14,7 +14,7 @@ async fn an_unshared_folder_disappears_in_the_next_request_without_a_worker(db: 
     index(&w).await;
     let share = share_with(&w, alice, docs, bob, Permissions::READ).await;
     assert_eq!(titles(&find(&w, bob, "budget").await), ["budget.txt"]);
-    w.cloud.shares.delete(alice, share.id).await.unwrap();
+    w.cloud.shares().delete(alice, share.id).await.unwrap();
     assert!(hits(&find(&w, bob, "budget").await).is_empty());
     assert!(hits(&instant(&w, bob, "budget").await).is_empty());
 }
@@ -51,11 +51,11 @@ async fn a_removed_group_member_loses_access_at_once(db: PgPool) {
     file(&w, alice, docs, "protokoll.txt", "sitzungsprotokoll").await;
     index(&w).await;
     w.cloud
-        .shares
+        .shares()
         .create(
             alice,
             docs,
-            acloud_core::shares::NewGrantee::Group(group.id),
+            acloud_files::shares::Grantee::Group(group.id),
             terms(Permissions::READ),
         )
         .await
