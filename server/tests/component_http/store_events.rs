@@ -45,7 +45,11 @@ async fn stocked(releases: &[Release]) -> (World, Shelf) {
 async fn assert_hears_a_removal(world: &World, name: &str, times: usize) {
     let account = support::member(&world.app, name, false).await;
     let cloud = world.app.resolve::<Cloud>().await;
-    cloud.users.delete(account.user.id).await.expect("delete");
+    cloud
+        .users
+        .delete(&acloud_core::iam::By::System("test"), account.user.id)
+        .await
+        .expect("delete");
     let heard = async {
         loop {
             world.app.tick("plugin-work").await.expect("the tick");
@@ -196,7 +200,11 @@ async fn allow(world: &World, shown: &Value, approved: bool) {
 async fn remove_somebody(world: &World, name: &str) {
     let account = support::member(&world.app, name, false).await;
     let cloud = world.app.resolve::<Cloud>().await;
-    cloud.users.delete(account.user.id).await.expect("delete");
+    cloud
+        .users
+        .delete(&acloud_core::iam::By::System("test"), account.user.id)
+        .await
+        .expect("delete");
 }
 
 async fn heard_after_ticks(world: &World) -> usize {

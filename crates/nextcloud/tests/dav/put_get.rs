@@ -121,7 +121,11 @@ async fn uploads_beyond_the_quota_get_507(pool: PgPool) {
     harness
         .cloud
         .users
-        .update(harness.user.id, &update)
+        .update(
+            &acloud_core::iam::By::System("test"),
+            harness.user.id,
+            &update,
+        )
         .await
         .unwrap();
     let reply = harness.put("big.txt", "0123456789").await;

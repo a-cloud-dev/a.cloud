@@ -57,7 +57,11 @@ impl CreateUser {
             is_admin: self.admin,
             quota_bytes: None,
         };
-        match cloud.users.create(new).await {
+        match cloud
+            .users
+            .create(&acloud_core::iam::By::System("console"), new)
+            .await
+        {
             Ok(user) => {
                 note(&cloud, &user).await;
                 console.success(format!("User `{}` created.", user.username));

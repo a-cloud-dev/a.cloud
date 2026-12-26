@@ -36,14 +36,17 @@ pub async fn staged(db: PgPool) -> TestResult<Stage> {
     let user = world
         .cloud
         .users
-        .create(NewUser {
-            username: "ada".into(),
-            display_name: "Ada".into(),
-            email: None,
-            password: "correct horse battery staple".into(),
-            is_admin: false,
-            quota_bytes: None,
-        })
+        .create(
+            &acloud_core::iam::By::System("test"),
+            NewUser {
+                username: "ada".into(),
+                display_name: "Ada".into(),
+                email: None,
+                password: "correct horse battery staple".into(),
+                is_admin: false,
+                quota_bytes: None,
+            },
+        )
         .await?
         .id;
     Ok(Stage { world, chain, user })

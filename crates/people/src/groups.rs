@@ -158,18 +158,18 @@ pub async fn set_memberships(
         .bind(group_ids)
         .execute(tx.conn().await?)
         .await?;
-    join(tx, person, group_ids).await?;
+    join(tx.conn().await?, person, group_ids).await?;
     let changed = by
         .event("admin.user.groups", Outcome::Ok)
         .about("user", &person.to_string(), "");
     audit::record(tx, &[changed]).await
 }
 
-pub(crate) async fn join(tx: &mut Tx, person: i64, group_ids: &[i64]) -> Result<()> {
+pub(crate) async fn join(c: &mut PgConnection, person: i64, group_ids: &[i64]) -> Result<()> {
     sqlx::query(ADD_MEMBERS)
         .bind(group_ids)
         .bind(&[person][..])
-        .execute(tx.conn().await?)
+        .execute(c)
         .await?;
     Ok(())
 }

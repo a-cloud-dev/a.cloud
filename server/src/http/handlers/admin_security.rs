@@ -1,3 +1,4 @@
+use crate::support::by::Operator;
 use acloud_api::{AdminSecurityOverview, SessionUsageView, TokenUsageView};
 use acloud_core::{Cloud, security_overview};
 use laravel::prelude::*;
@@ -54,14 +55,23 @@ pub async fn password_policy(
 pub async fn end_sessions(
     Authenticated(account): Authenticated<Account>,
     cloud: Inject<Cloud>,
+    request: Request,
 ) -> Result<Redirect> {
-    security_overview::end_everyone_except(&cloud.db, account.user.id).await?;
+    let operator = Operator::arrived(&account, &request);
+    security_overview::end_everyone_except(&cloud.db, &operator.by(&cloud), account.user.id)
+        .await?;
 
     Ok(Redirect::back())
 }
 
-pub async fn revoke_tokens(Params(id): Params<i64>, cloud: Inject<Cloud>) -> Result<Redirect> {
-    security_overview::revoke_tokens_of(&cloud.db, id).await?;
+pub async fn revoke_tokens(
+    Authenticated(account): Authenticated<Account>,
+    Params(id): Params<i64>,
+    cloud: Inject<Cloud>,
+    request: Request,
+) -> Result<Redirect> {
+    let operator = Operator::arrived(&account, &request);
+    security_overview::revoke_tokens_of(&cloud.db, &operator.by(&cloud), id).await?;
 
     Ok(Redirect::back())
 }

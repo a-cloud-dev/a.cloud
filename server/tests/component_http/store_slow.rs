@@ -92,7 +92,7 @@ async fn demote(world: &World, who: &Account) {
     };
     cloud
         .users
-        .update(who.user.id, &update)
+        .update(&acloud_core::iam::By::System("test"), who.user.id, &update)
         .await
         .expect("demote");
 }

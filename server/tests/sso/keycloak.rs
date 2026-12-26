@@ -243,7 +243,11 @@ pub async fn set_email(cloud: &Cloud, id: i64, email: &str) {
         is_disabled: false,
         quota_bytes: None,
     };
-    cloud.users.update(id, &update).await.expect("email");
+    cloud
+        .users
+        .update(&acloud_core::iam::By::System("test"), id, &update)
+        .await
+        .expect("email");
 }
 
 pub async fn authorize_url(

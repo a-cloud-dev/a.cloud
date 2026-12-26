@@ -1,6 +1,7 @@
 #![expect(clippy::expect_used, clippy::unwrap_used)]
 
 mod access_ends;
+mod account_doors;
 mod accounts;
 mod accounts_review;
 mod admin_users;
@@ -61,5 +62,7 @@ mod unreadable_settings;
 mod upload_room;
 mod uploads;
 mod user_deletion;
+mod user_expiry;
+mod waiting;
 mod whole_lists;
 mod zones;

@@ -160,6 +160,6 @@ pub async fn accept(
     let user = insert(homes, tx.conn().await?, &new, password_hash)
         .await
         .map_err(|error| error.or_exists(username))?;
-    groups::join(tx, user.id, &invitation.group_ids).await?;
+    groups::join(tx.conn().await?, user.id, &invitation.group_ids).await?;
     Ok(user)
 }

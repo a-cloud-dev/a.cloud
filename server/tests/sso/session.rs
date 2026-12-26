@@ -273,7 +273,11 @@ async fn make_admin(cloud: &Cloud, username: &str) {
         is_disabled: user.is_disabled,
         quota_bytes: user.quota_bytes,
     };
-    cloud.users.update(user.id, &update).await.expect("promote");
+    cloud
+        .users
+        .update(&acloud_core::iam::By::System("test"), user.id, &update)
+        .await
+        .expect("promote");
 }
 
 async fn is_admin(cloud: &Cloud, username: &str) -> bool {

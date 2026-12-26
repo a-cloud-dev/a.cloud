@@ -222,7 +222,7 @@ async fn a_passkey_taken_away_does_not_finish_a_sign_in_that_had_begun(app: Appl
     cloud
         .identity
         .factors
-        .reset_all(account.user.id)
+        .reset_all(&acloud_core::iam::By::System("test"), account.user.id)
         .await
         .expect("reset");
 

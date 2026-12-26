@@ -215,7 +215,11 @@ async fn a_schedule_runs_its_job_with_empty_input_once_it_is_due() {
 #[tokio::test(flavor = "multi_thread")]
 async fn a_removed_person_is_announced_to_subscribers() {
     let env = Env::new().await;
-    env.cloud.users.delete(env.bob).await.unwrap();
+    env.cloud
+        .users
+        .delete(&acloud_core::iam::By::System("test"), env.bob)
+        .await
+        .unwrap();
 
     let found = claimed(&env, now()).await;
 
@@ -293,7 +297,11 @@ async fn disable(env: &Env, person: i64) {
         is_disabled: true,
         quota_bytes: None,
     };
-    env.cloud.users.update(person, &update).await.unwrap();
+    env.cloud
+        .users
+        .update(&acloud_core::iam::By::System("test"), person, &update)
+        .await
+        .unwrap();
 }
 
 fn handling(env: &Env, input: &str) -> Call {

@@ -28,6 +28,7 @@ async fn the_filters_narrow_the_list_by_role_status_group_and_second_factor(db: 
     w.cloud
         .users
         .update(
+            &acloud_core::iam::By::System("test"),
             bob,
             &acloud_core::users::UserUpdate {
                 display_name: change.display_name,
@@ -145,7 +146,12 @@ async fn the_import_previews_every_problem_before_it_creates_anything(db: PgPool
     let preview = w
         .cloud
         .users
-        .import(rows.clone(), true, false)
+        .import(
+            &acloud_core::iam::By::System("test"),
+            rows.clone(),
+            true,
+            false,
+        )
         .await
         .unwrap();
     assert!(preview.iter().all(|outcome| !outcome.created));
@@ -175,13 +181,23 @@ async fn the_import_previews_every_problem_before_it_creates_anything(db: PgPool
     let all_or_nothing = w
         .cloud
         .users
-        .import(rows.clone(), false, true)
+        .import(
+            &acloud_core::iam::By::System("test"),
+            rows.clone(),
+            false,
+            true,
+        )
         .await
         .unwrap();
     assert!(all_or_nothing.iter().all(|outcome| !outcome.created));
     assert_eq!(w.cloud.users.count().await.unwrap(), 1);
 
-    let done = w.cloud.users.import(rows, false, false).await.unwrap();
+    let done = w
+        .cloud
+        .users
+        .import(&acloud_core::iam::By::System("test"), rows, false, false)
+        .await
+        .unwrap();
     assert!(done[0].created && done[0].generated_password.is_none());
     assert!(!done[1].created);
     assert_eq!(w.cloud.users.count().await.unwrap(), 2);
@@ -200,7 +216,12 @@ async fn the_import_previews_every_problem_before_it_creates_anything(db: PgPool
 async fn imported_people_without_a_password_get_a_generated_one_that_works(db: PgPool) {
     let w = world(db);
     let rows = parse("username\nnew.person\n").unwrap();
-    let done = w.cloud.users.import(rows, false, false).await.unwrap();
+    let done = w
+        .cloud
+        .users
+        .import(&acloud_core::iam::By::System("test"), rows, false, false)
+        .await
+        .unwrap();
     let password = done[0].generated_password.clone().unwrap();
     assert!(password.len() >= 16);
     w.cloud

@@ -144,10 +144,22 @@ async fn a_changed_account(second: &Cloud, stage: &Stage, bus: Bus) -> TestResul
     refused_in_time("a changed password", bus, (second, PASSWORD)).await;
 
     assert!(signs_in(second, next).await?);
-    users.update(stage.user, &account(true)).await?;
+    users
+        .update(
+            &acloud_core::iam::By::System("test"),
+            stage.user,
+            &account(true),
+        )
+        .await?;
     refused_in_time("a blocked account", bus, (second, next)).await;
 
-    users.update(stage.user, &account(false)).await?;
+    users
+        .update(
+            &acloud_core::iam::By::System("test"),
+            stage.user,
+            &account(false),
+        )
+        .await?;
     users
         .change_password(
             stage.user,
@@ -196,7 +208,12 @@ async fn a_server_that_hears_nothing_ends_kept_sign_ins_in_time(db: PgPool) -> T
         is_admin: true,
         quota_bytes: None,
     };
-    stage.world.cloud.users.create(admin).await?;
+    stage
+        .world
+        .cloud
+        .users
+        .create(&acloud_core::iam::By::System("test"), admin)
+        .await?;
     mute_notifications(&db).await?;
     for bus in [Bus::Postgres, Bus::Nats] {
         let second = second(&db, bus).await?;

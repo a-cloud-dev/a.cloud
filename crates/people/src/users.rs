@@ -3,6 +3,7 @@ use sqlx::{PgConnection, PgExecutor, PgPool};
 mod address;
 mod csv;
 pub mod deletion;
+mod doors;
 pub mod expiry;
 mod filter;
 pub mod import;
@@ -16,12 +17,9 @@ pub use team_accounts::{
 
 use std::sync::Arc;
 
-use crate::Homes;
-use crate::sessions::{end_all, end_sign_ins};
-use crate::tokens::EndedAccess;
+use crate::{By, Homes};
 use acloud_base::passwords::hash_password;
 pub use acloud_base::passwords::{MIN_PASSWORD_LENGTH, minimum_length as minimum_password_length};
-use acloud_base::rights::commit_rights;
 use acloud_base::secret::unix_now;
 use acloud_base::{Error, Result};
 
@@ -104,10 +102,10 @@ async fn has_users(db: impl PgExecutor<'_>) -> Result<bool> {
         .await?)
 }
 
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub enum PasswordBy {
+#[derive(Clone, Copy)]
+pub enum PasswordBy<'a> {
     Owner { keep_apps: bool },
-    Administrator,
+    Administrator(&'a By<'a>),
 }
 
 #[derive(Clone)]
@@ -123,15 +121,6 @@ impl Users {
 
     pub fn homes(&self) -> &dyn Homes {
         self.homes.as_ref()
-    }
-
-    pub async fn create(&self, new: NewUser) -> Result<User> {
-        validate_username(&new.username)?;
-        let password = hash_password(new.password.clone()).await?;
-        let mut tx = self.db.begin().await?;
-        let user = insert(self.homes.as_ref(), &mut tx, &new, &password).await?;
-        tx.commit().await?;
-        Ok(user)
     }
 
     pub async fn create_first_admin(&self, new: NewUser) -> Result<User> {
@@ -242,65 +231,6 @@ impl Users {
         .fetch_all(&self.db)
         .await?)
     }
-
-    pub async fn update(&self, id: i64, update: &UserUpdate) -> Result<User> {
-        let mut tx = self.db.begin().await?;
-        lock_admin_set(&mut tx).await?;
-        let email = update
-            .email
-            .as_deref()
-            .map(str::trim)
-            .filter(|email| !email.is_empty());
-        let user = sqlx::query_as(
-            "UPDATE users SET display_name = $2, email = $3, is_admin = $4, is_disabled = $5,
-             quota_bytes = $6, email_confirmed = $3::text IS NOT NULL
-             AND (email_confirmed OR lower(email) IS DISTINCT FROM lower($3)) WHERE id = $1 AND NOT is_team RETURNING *",
-        )
-        .bind(id)
-        .bind(&update.display_name)
-        .bind(email)
-        .bind(update.is_admin)
-        .bind(update.is_disabled)
-        .bind(update.quota_bytes)
-        .fetch_one(&mut *tx)
-        .await
-        .map_err(|error| Error::from(error).or_exists("email"))?;
-        require_an_admin(&mut tx).await?;
-        if update.is_disabled {
-            end_all(&mut tx, id).await?;
-        }
-        commit_rights(tx).await?;
-        Ok(user)
-    }
-
-    pub async fn change_password(
-        &self,
-        id: i64,
-        password: String,
-        change: PasswordBy,
-    ) -> Result<EndedAccess> {
-        let hash = hash_password(password).await?;
-        let mut tx = self.db.begin().await?;
-        let changed = sqlx::query("UPDATE users SET password = $2 WHERE id = $1 AND NOT is_team")
-            .bind(id)
-            .bind(hash)
-            .execute(&mut *tx)
-            .await?;
-        if changed.rows_affected() == 0 {
-            return Err(Error::NotFound);
-        }
-        let ended = match change {
-            PasswordBy::Owner { keep_apps: true } => {
-                end_sign_ins(&mut tx, id).await?;
-                EndedAccess::default()
-            }
-            PasswordBy::Owner { keep_apps: false } | PasswordBy::Administrator => {
-                end_all(&mut tx, id).await?
-            }
-        };
-        commit_rights(tx).await?;
-        Ok(ended)
-    }
 }
 
 pub async fn insert(
@@ -345,7 +275,7 @@ pub async fn insert(
     Ok(user)
 }
 
-async fn lock_admin_set(tx: &mut PgConnection) -> Result<()> {
+pub(crate) async fn lock_admin_set(tx: &mut PgConnection) -> Result<()> {
     sqlx::query("SELECT pg_advisory_xact_lock($1)::text")
         .bind(ADMIN_SET_LOCK)
         .fetch_one(tx)

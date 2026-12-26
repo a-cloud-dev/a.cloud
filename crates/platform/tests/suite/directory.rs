@@ -12,7 +12,11 @@ async fn change(env: &Env, person: i64, email: Option<&str>, is_disabled: bool) 
         is_disabled,
         quota_bytes: None,
     };
-    env.cloud.users.update(person, &update).await.unwrap();
+    env.cloud
+        .users
+        .update(&acloud_core::iam::By::System("test"), person, &update)
+        .await
+        .unwrap();
 }
 
 #[tokio::test(flavor = "multi_thread")]

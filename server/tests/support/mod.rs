@@ -47,14 +47,17 @@ pub async fn member(app: &Application, username: &str, is_admin: bool) -> Accoun
     let cloud = app.resolve::<Cloud>().await;
     let user = cloud
         .users
-        .create(NewUser {
-            username: username.to_owned(),
-            display_name: username.to_owned(),
-            email: None,
-            password: PASSWORD.to_owned(),
-            is_admin,
-            quota_bytes: None,
-        })
+        .create(
+            &acloud_core::iam::By::System("test"),
+            NewUser {
+                username: username.to_owned(),
+                display_name: username.to_owned(),
+                email: None,
+                password: PASSWORD.to_owned(),
+                is_admin,
+                quota_bytes: None,
+            },
+        )
         .await
         .expect("create the user");
 

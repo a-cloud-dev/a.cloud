@@ -2,8 +2,8 @@ use sqlx::PgConnection;
 
 use super::expiry::Only;
 use super::{User, Users, lock_admin_set, require_an_admin};
-use crate::Destination;
 use crate::sessions::end_all_and_forget_keys;
+use crate::{By, Destination};
 use acloud_base::rights::commit_rights;
 use acloud_base::secret::unix_now;
 use acloud_base::{Error, Result};
@@ -86,7 +86,18 @@ impl Users {
         Ok(sqlx::query_as(PLAN).bind(id).fetch_one(&self.db).await?)
     }
 
-    pub async fn remove(&self, id: i64, fate: Fate, retention_days: i64) -> Result<Outcome> {
+    pub async fn remove_own(&self, id: i64, retention_days: i64) -> Result<Outcome> {
+        let system = By::System("the person's own account");
+        self.remove(&system, id, Fate::Keep, retention_days).await
+    }
+
+    pub async fn remove(
+        &self,
+        by: &By<'_>,
+        id: i64,
+        fate: Fate,
+        retention_days: i64,
+    ) -> Result<Outcome> {
         let target_owner = match fate {
             Fate::ToUser(target) => Some(target),
             _ => None,
@@ -104,6 +115,7 @@ impl Users {
                 .await?;
         }
         lock_admin_set(&mut tx).await?;
+        by.administering(&mut tx).await?;
         require_plain_account(&mut tx, id).await?;
         let outcome = self.apply(&mut tx, id, fate, retention_days).await?;
         require_an_admin(&mut tx).await?;
@@ -176,9 +188,9 @@ impl Users {
         Ok(accounts)
     }
 
-    pub async fn restore(&self, id: i64) -> Result<User> {
+    pub async fn restore(&self, by: &By<'_>, id: i64) -> Result<User> {
         let _turn = self.homes.turn(&[id]).await;
-        let mut tx = self.db.begin().await?;
+        let (mut tx, _) = by.begin_administering(&self.db).await?;
         let restored = sqlx::query_as(
             "UPDATE users SET deleted_at = NULL, is_disabled = FALSE \
              WHERE id = $1 AND deleted_at IS NOT NULL AND NOT is_team RETURNING *",
@@ -192,7 +204,7 @@ impl Users {
 }
 
 impl Users {
-    pub async fn delete(&self, id: i64) -> Result<()> {
+    pub async fn delete(&self, by: &By<'_>, id: i64) -> Result<()> {
         let owns_files: bool = sqlx::query_scalar(
             "SELECT EXISTS (SELECT 1 FROM nodes n JOIN users u ON u.id = n.owner_id \
              WHERE n.owner_id = $1 AND n.parent_id IS NOT NULL AND NOT u.is_team)",
@@ -206,7 +218,7 @@ impl Users {
                 "the account still owns files; transfer them or keep the account",
             ));
         }
-        self.erase(id, Only::Any).await
+        self.erase(by, id, Only::Any).await
     }
 }
 

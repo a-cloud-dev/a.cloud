@@ -173,14 +173,17 @@ impl Harness {
 async fn new_user(cloud: &Cloud, name: &str) -> User {
     cloud
         .users
-        .create(NewUser {
-            username: name.to_owned(),
-            display_name: format!("{name} display"),
-            email: None,
-            password: PASSWORD.to_owned(),
-            is_admin: name == "alice",
-            quota_bytes: None,
-        })
+        .create(
+            &acloud_core::iam::By::System("test"),
+            NewUser {
+                username: name.to_owned(),
+                display_name: format!("{name} display"),
+                email: None,
+                password: PASSWORD.to_owned(),
+                is_admin: name == "alice",
+                quota_bytes: None,
+            },
+        )
         .await
         .unwrap()
 }

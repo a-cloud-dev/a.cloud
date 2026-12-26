@@ -1,3 +1,4 @@
+use crate::support::by::Operator;
 use acloud_api::{CreatedInvitation, InviteView};
 use acloud_base::passwords::hash_password;
 use acloud_core::Cloud;
@@ -13,7 +14,7 @@ use crate::http::handlers::admin_users::invitation;
 use crate::http::{Failure, Result};
 use crate::identity::audit::{Actor, Object, record};
 use crate::identity::login::Arrival;
-use crate::support::{Account, by, groups_of};
+use crate::support::{Account, groups_of};
 
 const ACCEPT_LIMIT: Limit = Limit::per_minute(10);
 
@@ -51,6 +52,7 @@ pub async fn store(
     cloud: Inject<Cloud>,
     input: ValidRequest<NewInvite>,
 ) -> Result<Json<CreatedInvitation>> {
+    let (input, arrived) = input.into_parts();
     let display_name = input.display_name.clone().unwrap_or_default();
     let new = NewInvitation {
         email: &input.email,
@@ -59,7 +61,7 @@ pub async fn store(
         quota_bytes: input.quota_bytes,
         valid_days: input.valid_days,
     };
-    let by = by::person(&cloud, account.user.id, by::client(input.request()));
+    let by = Operator::arrived(&account, &arrived).by(&cloud);
     let mut tx = cloud.base.begin();
     let (created, token) = invitations::invite(&mut tx, &by, new)
         .await
@@ -80,7 +82,7 @@ pub async fn destroy(
     cloud: Inject<Cloud>,
     request: Request,
 ) -> Result<Redirect> {
-    let by = by::person(&cloud, account.user.id, by::client(&request));
+    let by = Operator::arrived(&account, &request).by(&cloud);
     let mut tx = cloud.base.begin();
     invitations::revoke(&mut tx, &by, &[id]).await?;
     tx.commit().await?;

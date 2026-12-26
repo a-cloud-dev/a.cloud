@@ -3,6 +3,7 @@ use std::collections::HashSet;
 use acloud_base::passwords::minimum_length;
 
 use super::{NewUser, Users, csv, validate_username};
+use crate::By;
 use acloud_base::secret::random_token;
 use acloud_base::{Error, Result};
 
@@ -203,6 +204,7 @@ impl Users {
 
     pub async fn import(
         &self,
+        by: &By<'_>,
         mut rows: Vec<Row>,
         dry_run: bool,
         all_or_nothing: bool,
@@ -225,24 +227,18 @@ impl Users {
                 .password
                 .clone()
                 .unwrap_or_else(|| random_token(GENERATED_PASSWORD_LENGTH));
-            let created = self
-                .create(NewUser {
-                    username: row.username.clone(),
-                    display_name: row.display_name.clone(),
-                    email: row.email.clone(),
-                    password: password.clone(),
-                    is_admin: false,
-                    quota_bytes: row.quota_bytes,
-                })
-                .await;
+            let new = NewUser {
+                username: row.username.clone(),
+                display_name: row.display_name.clone(),
+                email: row.email.clone(),
+                password: password.clone(),
+                is_admin: false,
+                quota_bytes: row.quota_bytes,
+            };
+            let ids = group_ids(&known, &row.groups);
+            let created = self.create_in_groups(by, new, &ids).await;
             match created {
-                Ok(user) => {
-                    let ids = group_ids(&known, &row.groups);
-                    sqlx::query("INSERT INTO group_members (group_id, user_id) SELECT id, $1 FROM groups WHERE id = ANY($2) ON CONFLICT DO NOTHING")
-                        .bind(user.id)
-                        .bind(&ids)
-                        .execute(&self.db)
-                        .await?;
+                Ok(_) => {
                     outcome.created = true;
                     outcome.generated_password = row.password.is_none().then_some(password);
                 }

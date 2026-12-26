@@ -94,7 +94,11 @@ async fn a_managed_resource_is_never_taken_over() {
         is_disabled: true,
         quota_bytes: None,
     };
-    env.cloud.users.update(env.bob, &update).await.unwrap();
+    env.cloud
+        .users
+        .update(&acloud_core::iam::By::System("test"), env.bob, &update)
+        .await
+        .unwrap();
     let disabled = world.name(env.ada, number, carol).await;
 
     assert!(is_refused(managed) && is_refused(owned) && is_refused(disabled));
@@ -109,7 +113,11 @@ async fn a_deleted_managers_resource_gets_one_new_manager_from_an_administrator(
     let env = &world.env;
     let dave = user(&env.cloud, "dave", "Dave", false).await;
     let number = world.shared("lost", &dave.to_string()).await;
-    env.cloud.users.delete(dave).await.unwrap();
+    env.cloud
+        .users
+        .delete(&acloud_core::iam::By::System("test"), dave)
+        .await
+        .unwrap();
     let own = acloud_core::testing::groups::create(&env.cloud, "admins own")
         .await
         .unwrap();
@@ -165,7 +173,12 @@ async fn a_deleted_group_and_a_kept_account_leave_a_resource_unmanaged() {
     let by_account = world.shared("a", &env.bob.to_string()).await;
     env.cloud
         .users
-        .remove(env.bob, acloud_core::users::deletion::Fate::Keep, 30)
+        .remove(
+            &acloud_core::iam::By::System("test"),
+            env.bob,
+            acloud_core::users::deletion::Fate::Keep,
+            30,
+        )
         .await
         .unwrap();
     let carol = Principal::User(world.carol);

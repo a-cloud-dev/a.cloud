@@ -1,3 +1,4 @@
+use crate::support::by::Operator;
 use crate::support::groups_of;
 use crate::support::{Account, by};
 use acloud_api::{
@@ -197,28 +198,52 @@ pub async fn set_groups(
 }
 
 pub async fn end_session(
+    Authenticated(account): Authenticated<Account>,
+
     Params((id, session)): Params<(i64, i64)>,
     cloud: Inject<Cloud>,
+    request: Request,
 ) -> Result<Redirect> {
+    let operator = Operator::arrived(&account, &request);
     cloud.users.find(id).await?;
-    cloud.identity.sessions.end(id, session).await?;
+    cloud
+        .identity
+        .sessions
+        .end_of(&operator.by(&cloud), id, session)
+        .await?;
 
     Ok(Redirect::back())
 }
 
-pub async fn confirm_email(Params(id): Params<i64>, cloud: Inject<Cloud>) -> Result<Redirect> {
+pub async fn confirm_email(
+    Authenticated(account): Authenticated<Account>,
+    Params(id): Params<i64>,
+    cloud: Inject<Cloud>,
+    request: Request,
+) -> Result<Redirect> {
+    let operator = Operator::arrived(&account, &request);
     cloud
         .users
-        .confirm_email(id)
+        .confirm_email(&operator.by(&cloud), id)
         .await
         .map_err(|error| Failure::on_field(error, "email"))?;
 
     Ok(Redirect::back())
 }
 
-pub async fn end_sessions(Params(id): Params<i64>, cloud: Inject<Cloud>) -> Result<Redirect> {
+pub async fn end_sessions(
+    Authenticated(account): Authenticated<Account>,
+    Params(id): Params<i64>,
+    cloud: Inject<Cloud>,
+    request: Request,
+) -> Result<Redirect> {
+    let operator = Operator::arrived(&account, &request);
     cloud.users.find(id).await?;
-    cloud.identity.sessions.end_others(id, None).await?;
+    cloud
+        .identity
+        .sessions
+        .end_others_of(&operator.by(&cloud), id)
+        .await?;
 
     Ok(Redirect::back())
 }
@@ -247,13 +272,22 @@ fn row_view(outcome: Outcome) -> ImportRowView {
 }
 
 pub async fn import(
+    Authenticated(account): Authenticated<Account>,
+
     cloud: Inject<Cloud>,
-    Valid(input): Valid<Import>,
+    input: ValidRequest<Import>,
 ) -> Result<Json<ImportUsersResult>> {
+    let (input, arrived) = input.into_parts();
+    let operator = Operator::arrived(&account, &arrived);
     let rows = import::parse(&input.csv)?;
     let outcomes = cloud
         .users
-        .import(rows, input.dry_run, input.all_or_nothing)
+        .import(
+            &operator.by(&cloud),
+            rows,
+            input.dry_run,
+            input.all_or_nothing,
+        )
         .await?;
     let created =
         i64::try_from(outcomes.iter().filter(|outcome| outcome.created).count()).unwrap_or(0);
