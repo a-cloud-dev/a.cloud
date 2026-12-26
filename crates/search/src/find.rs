@@ -1,7 +1,7 @@
 use std::collections::{HashMap, HashSet};
 use std::time::Instant;
 
-use acloud_base::{Ctx, Result};
+use acloud_base::{Ctx, Result, escape_like};
 use sqlx::{FromRow, PgConnection};
 
 use crate::fuse::Fused;
@@ -11,7 +11,6 @@ use crate::late::Late;
 use crate::operators::{Parsed, parse};
 use crate::page::{Outcome, page};
 use crate::snippets::snippets;
-use crate::text::escape_like;
 use crate::{Among, Answer, Hit, Kind, Mode, Query, Search, Target};
 
 const MAX_QUERY_CHARS: usize = 200;

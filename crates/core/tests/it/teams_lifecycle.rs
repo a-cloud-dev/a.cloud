@@ -25,28 +25,28 @@ async fn the_team_has_its_own_trash_that_editors_share(db: PgPool) {
         .await
         .unwrap();
     let doc = file(&w, ann, team.node_id, "a.txt", "a").await;
-    w.cloud.files.trash(ann, doc.node.id).await.unwrap();
+    w.cloud.files().trash(ann, doc.node.id).await.unwrap();
 
     for member in [ann, cat] {
-        let bin = w.cloud.files.trashed(member).await.unwrap();
+        let bin = w.cloud.files().trashed(member).await.unwrap();
         assert!(bin.iter().any(|entry| entry.node.id == doc.node.id));
     }
-    assert!(w.cloud.files.trashed(reader).await.unwrap().is_empty());
+    assert!(w.cloud.files().trashed(reader).await.unwrap().is_empty());
     assert!(matches!(
-        w.cloud.files.restore(reader, doc.node.id).await,
+        w.cloud.files().restore(reader, doc.node.id).await,
         Err(Error::NotFound)
     ));
     assert!(matches!(
-        w.cloud.files.purge(reader, doc.node.id).await,
+        w.cloud.files().purge(reader, doc.node.id).await,
         Err(Error::NotFound)
     ));
-    let restored = w.cloud.files.restore(cat, doc.node.id).await.unwrap();
+    let restored = w.cloud.files().restore(cat, doc.node.id).await.unwrap();
     assert_eq!(restored.node.parent_id, Some(team.node_id));
-    assert!(w.cloud.files.trashed(ann).await.unwrap().is_empty());
-    w.cloud.files.trash(cat, doc.node.id).await.unwrap();
-    w.cloud.files.purge(ann, doc.node.id).await.unwrap();
+    assert!(w.cloud.files().trashed(ann).await.unwrap().is_empty());
+    w.cloud.files().trash(cat, doc.node.id).await.unwrap();
+    w.cloud.files().purge(ann, doc.node.id).await.unwrap();
     assert!(matches!(
-        w.cloud.files.find(ann, doc.node.id).await,
+        w.cloud.files().find(ann, doc.node.id).await,
         Err(Error::NotFound)
     ));
 }
@@ -70,7 +70,7 @@ async fn deleting_a_team_folder_keeps_the_files_until_it_is_purged(db: PgPool) {
     ));
     w.cloud.teams.delete(team.id).await.unwrap();
     assert!(matches!(
-        w.cloud.files.find(ann, doc.node.id).await,
+        w.cloud.files().find(ann, doc.node.id).await,
         Err(Error::NotFound)
     ));
     assert!(names_at_root(&w, ann).await.is_empty());
@@ -91,7 +91,7 @@ async fn deleting_a_team_folder_keeps_the_files_until_it_is_purged(db: PgPool) {
     ));
     w.cloud.teams.delete(successor.id).await.unwrap();
     w.cloud.teams.restore(team.id).await.unwrap();
-    assert!(w.cloud.files.find(ann, doc.node.id).await.is_ok());
+    assert!(w.cloud.files().find(ann, doc.node.id).await.is_ok());
 
     w.cloud.teams.delete(team.id).await.unwrap();
     assert_eq!(w.cloud.teams.purge_deleted(0).await.unwrap(), 0);

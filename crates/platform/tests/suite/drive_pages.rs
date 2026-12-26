@@ -2,9 +2,10 @@ use std::time::Duration;
 
 use acloud_core::Cloud;
 use acloud_core::capabilities::{Invocation, Principal};
-use acloud_core::files::{Permissions, Target};
 use acloud_core::iam::{Condition, Effect, Principal as Whom, RuleFields};
 use acloud_core::testing::outside::host;
+use acloud_core::testing::filing::Target;
+use acloud_files::Permissions;
 use sqlx::postgres::PgPoolOptions;
 
 use crate::drive::{background, file, folder, give, root, share};
@@ -63,14 +64,14 @@ async fn pages_of_a_folder_follow_the_bytes_of_the_names_while_files_change() {
 
     file(&env, env.ada, given, "A", "behind the cursor").await;
     file(&env, env.ada, given, "a0", "ahead of the cursor").await;
-    env.cloud.files.trash(env.ada, made[1]).await.unwrap();
+    env.cloud.files().trash(env.ada, made[1]).await.unwrap();
     let renamed = Target {
         parent_id: given,
         name: "c".into(),
         is_overwrite: false,
     };
     env.cloud
-        .files
+        .files()
         .relocate(env.ada, made[2], renamed)
         .await
         .unwrap();
@@ -97,11 +98,11 @@ async fn chosen_entries_are_paged_past_those_a_person_may_not_see() {
         give(&env, env.ada, made, true).await.unwrap();
         ids.push(made);
     }
-    let for_bob = share(&env, ids[1], Permissions::VIEWER).await;
+    let for_bob = share(&env, ids[1], Permissions::READ).await;
     share(&env, ids[5], Permissions::EDITOR).await;
-    share(&env, ids[6], Permissions::VIEWER).await;
+    share(&env, ids[6], Permissions::READ).await;
     for hidden in [ids[0], ids[2], ids[3]] {
-        env.cloud.files.trash(env.ada, hidden).await.unwrap();
+        env.cloud.files().trash(env.ada, hidden).await.unwrap();
     }
     let ada = person(&env, env.ada);
     let bob = person(&env, env.bob);
@@ -129,9 +130,9 @@ async fn a_chosen_entry_shows_what_the_person_asking_holds_and_calls_it() {
     let env = Env::new().await;
     let root = root(&env, env.ada).await;
     let shared = folder(&env, env.ada, root, "plans").await;
-    let bobs = env.cloud.files.root(env.bob).await.unwrap().node.id;
+    let bobs = env.cloud.files().root(env.bob).await.unwrap().node.id;
     folder(&env, env.bob, bobs, "plans").await;
-    share(&env, shared, Permissions::VIEWER).await;
+    share(&env, shared, Permissions::READ).await;
     give(&env, env.ada, shared, true).await.unwrap();
 
     let asked = person(&env, env.bob);

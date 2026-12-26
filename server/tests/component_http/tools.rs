@@ -125,9 +125,9 @@ impl Served {
     ) -> Client {
         let cloud = self.world.app.resolve::<Cloud>().await;
         let user = self.world.member.user.id;
-        let root = cloud.files.root(user).await.expect("root").node.id;
+        let root = cloud.files().root(user).await.expect("root").node.id;
         let name = format!("folder-{}", acloud_base::secret::random_token(8));
-        let folder = cloud.files.create_dir(user, root, &name).await;
+        let folder = cloud.files().create_dir(user, root, &name).await;
         let apps = may_write
             .map(|may_write| AgentApp {
                 plugin: app.to_owned(),
@@ -275,13 +275,13 @@ async fn the_agents_page_offers_each_app_and_keeps_the_choice() {
     let member = &served.world.member;
     let cloud = app.resolve::<Cloud>().await;
     let root = cloud
-        .files
+        .files()
         .root(member.user.id)
         .await
         .expect("root")
         .node
         .id;
-    let folder = cloud.files.create_dir(member.user.id, root, "docs").await;
+    let folder = cloud.files().create_dir(member.user.id, root, "docs").await;
     let folder = folder.expect("folder").node.id;
     let confirmed = json!({"identity": {"confirmed": acloud_base::secret::unix_now()}});
 

@@ -7,12 +7,11 @@ use sqlx::{PgPool, Postgres};
 
 use super::secrets::Vault;
 use super::{
-    AppBlobs, CapabilityResult, Directory, Drive, FileAccess, FileGifts, LiveDocuments, Notices,
+    AppBlobs, CapabilityResult, Directory, Drive, FileAccess, FileGifts, LiveDocuments, Notices, PreviewPainter,
     OutgoingMail, OwnKeys, Resources, SearchIndex, Secrets, Servers, Settings, Uploads, Webhooks,
     WorkQueue,
 };
 use crate::Cloud;
-use crate::files::PreviewPainter;
 
 const MICROS: i64 = 1_000_000;
 
@@ -51,7 +50,7 @@ impl Host {
         let vault = Vault::new(outside.vault);
         let blobs = AppBlobs::new(db.clone(), cloud.blobs.clone());
         let uploads = Uploads::new(blobs.clone());
-        let files = FileAccess::new(db.clone(), cloud.files.clone());
+        let files = FileAccess::new(db.clone(), cloud.iam.clone());
         Self {
             resources: Resources::new(db.clone()),
             directory: Directory::new(db.clone()),
@@ -61,7 +60,7 @@ impl Host {
             live: LiveDocuments::new(db.clone()),
             drive: Drive::new(files.clone(), uploads.clone(), outside.painter),
             uploads,
-            gifts: FileGifts::new(db.clone(), cloud.files.clone()),
+            gifts: FileGifts::new(db.clone(), cloud.iam.clone()),
             search: SearchIndex::new(db.clone()),
             notices: Notices::new(files.clone(), db.clone()),
             files,

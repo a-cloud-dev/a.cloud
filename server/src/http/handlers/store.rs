@@ -249,7 +249,7 @@ pub(crate) async fn serve_artwork(
     let body = if method == Method::HEAD || length == 0 {
         Body::empty()
     } else {
-        let blobs = cloud.files.blobs();
+        let blobs = &cloud.blobs;
         Body::from_stream(
             blobs
                 .read(&file.blob_hash, start..start.saturating_add(length))

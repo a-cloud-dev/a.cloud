@@ -1,11 +1,12 @@
+use acloud_files::previews::{Size, show};
 use std::future::Future;
 use std::path::Path;
 use std::pin::Pin;
 use std::sync::Arc;
 
-use acloud_core::capabilities::{CallBlobs, CapabilityError, Host, Invocation, Outside, Principal};
-use acloud_core::files::{PreviewPainter, Previews};
+use acloud_core::capabilities::{CallBlobs, CapabilityError, Host, Invocation, Outside, PreviewPainter, Principal};
 use acloud_core::testing::outside::without_painter;
+use acloud_files::previews::Previews;
 
 use crate::drive::{MAIN, give, own_file};
 use crate::harness::{Env, NOTES, SCOPE, TestVault};
@@ -51,7 +52,13 @@ async fn upload(capabilities: &Host, invocation: &Invocation, bytes: &[u8]) -> (
 }
 
 async fn version(env: &Env, node: i64) -> String {
-    env.cloud.files.find(env.ada, node).await.unwrap().node.etag
+    env.cloud
+        .files()
+        .find(env.ada, node)
+        .await
+        .unwrap()
+        .node
+        .etag
 }
 
 async fn set(
@@ -82,11 +89,8 @@ async fn set(
 
 async fn shown(env: &Env, node: i64) -> Option<Vec<u8>> {
     let version = version(env, node).await;
-    env.cloud
-        .files
-        .preview(node, &version, false)
-        .await
-        .unwrap()
+    let mut c = env.cloud.base.connection().await.unwrap();
+    show(&mut c, node, &version, Size::Small).await.unwrap()
 }
 
 #[tokio::test(flavor = "multi_thread")]

@@ -1,9 +1,22 @@
+use std::future::Future;
+use std::path::Path;
+use std::pin::Pin;
+
+use acloud_files::previews::{Previews, keep};
+
 use super::super::{CapabilityError, CapabilityResult, Invocation, Principal};
 use super::{Drive, node_of, refused};
 use crate::capabilities::{CallBlobs, Uploader};
-use crate::files::Permissions;
+use acloud_files::Permissions;
 
 const MAX_PICTURE: i64 = 1 << 20;
+
+pub trait PreviewPainter: Send + Sync {
+    fn paint<'a>(
+        &'a self,
+        picture: &'a Path,
+    ) -> Pin<Box<dyn Future<Output = Option<Previews>> + Send + 'a>>;
+}
 
 impl Drive {
     pub async fn set_preview(
@@ -40,11 +53,12 @@ impl Drive {
         let painted = self.painter.paint(&source).await.ok_or_else(|| {
             CapabilityError::Invalid("the preview is not a PNG or JPEG picture".into())
         })?;
-        self.access
-            .files
-            .keep_preview(access.entry.node.id, version, painted)
+        let (db, _) = self.access.as_person(access.viewer);
+        let mut tx = db.begin();
+        keep(&mut tx, access.entry.node.id, version, &painted)
             .await
             .map_err(refused)?;
+        tx.commit().await.map_err(refused)?;
         if let Principal::User(user) = by.principal {
             let by = Uploader {
                 tenant: &by.tenant,

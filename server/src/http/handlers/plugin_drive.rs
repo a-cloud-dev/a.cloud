@@ -36,7 +36,7 @@ pub(crate) async fn show(
         plugin: &plugin,
         person: account.user.id,
     };
-    let entry = FileGifts::new(cloud.db.clone(), cloud.files.clone())
+    let entry = FileGifts::new(cloud.db.clone(), cloud.iam.clone())
         .for_viewer(by, node)
         .await
         .map_err(|error| match error {
@@ -51,7 +51,7 @@ pub(crate) async fn show(
         let by = (&*thumbnails, Visitor::Person(account.user.id));
         return thumbnail_response(&cloud, by, &entry.node, &rendition, &headers).await;
     }
-    let blob = entry.node.blob.as_deref().ok_or_else(missing)?;
+    let blob = entry.node.content()?;
     let transfer = cloud
         .transfers
         .acquire(Some(account.user.id), &client_of(address))?;

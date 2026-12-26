@@ -45,7 +45,7 @@ pub use channel::{
 pub use directory::{Directory, Party, PartyRef};
 pub use drive::{
     DefaultFor, Drive, FileAccess, FileGifts, FileGrant, FileOpeners, FilePage, FolderGrant,
-    GivenFile, Giving, Keep, LiveOpener, OpenDefault, PluginEntry,
+    GivenFile, Giving, Keep, LiveOpener, OpenDefault, PluginEntry, PreviewPainter,
 };
 pub use finding::FoundEntry;
 pub use grant::FREE_INTERFACES;

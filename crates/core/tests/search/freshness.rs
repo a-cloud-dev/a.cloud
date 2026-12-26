@@ -1,4 +1,4 @@
-use acloud_core::files::Permissions;
+use acloud_files::Permissions;
 use acloud_search::{Cursor, Progress, progress, start_backfill};
 use sqlx::PgPool;
 
@@ -57,11 +57,11 @@ async fn renamed_moved_unshared_and_deleted_items_leave_the_old_results_within_o
     assert_eq!(hits(&find(&w, bob, "freshword").await).len(), 3);
 
     w.cloud
-        .files
+        .files()
         .relocate(
             alice,
             renamed,
-            acloud_core::files::Target {
+            acloud_core::testing::filing::Target {
                 parent_id: shared,
                 name: "newname.txt".to_owned(),
                 is_overwrite: false,
@@ -70,11 +70,11 @@ async fn renamed_moved_unshared_and_deleted_items_leave_the_old_results_within_o
         .await
         .unwrap();
     w.cloud
-        .files
+        .files()
         .relocate(
             alice,
             moved,
-            acloud_core::files::Target {
+            acloud_core::testing::filing::Target {
                 parent_id: other,
                 name: "movedfile.txt".to_owned(),
                 is_overwrite: false,
@@ -82,7 +82,7 @@ async fn renamed_moved_unshared_and_deleted_items_leave_the_old_results_within_o
         )
         .await
         .unwrap();
-    w.cloud.files.trash(alice, gone).await.unwrap();
+    w.cloud.files().trash(alice, gone).await.unwrap();
     index(&w).await;
     let bobs = find(&w, bob, "freshword").await;
     assert_eq!(titles(&bobs), ["newname.txt"]);
@@ -114,11 +114,11 @@ async fn file_edits_and_renames_follow_within_one_cycle(db: PgPool) {
     }
     let root = root_id(&w, alice).await;
     w.cloud
-        .files
+        .files()
         .relocate(
             alice,
             document,
-            acloud_core::files::Target {
+            acloud_core::testing::filing::Target {
                 parent_id: root,
                 name: "Mangotitel.md".to_owned(),
                 is_overwrite: false,

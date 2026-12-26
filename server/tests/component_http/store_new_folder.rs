@@ -45,7 +45,7 @@ async fn given(world: &World, account: &Account) -> Vec<(i64, bool, bool)> {
 
 async fn folders(world: &World, account: &Account, name: &str) -> Vec<i64> {
     let cloud = world.app.resolve::<Cloud>().await;
-    let found = cloud.files.search(account.user.id, name, 20).await;
+    let found = cloud.files().search(account.user.id, name, 20).await;
     found
         .expect("search")
         .into_iter()
@@ -74,8 +74,8 @@ async fn a_folder_that_has_the_name_already_is_not_opened() {
     let world = gallery_world().await;
     let cloud = world.app.resolve::<Cloud>().await;
     let person = world.member.user.id;
-    let root = cloud.files.root(person).await.expect("root").node.id;
-    let kept = cloud.files.create_dir(person, root, "Gallery").await;
+    let root = cloud.files().root(person).await.expect("root").node.id;
+    let kept = cloud.files().create_dir(person, root, "Gallery").await;
     let kept = kept.expect("folder").node.id;
 
     let (status, made) = make(&world, &world.member, "Gallery", false).await;

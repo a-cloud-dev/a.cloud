@@ -1,5 +1,6 @@
 use acloud_base::Ctx;
-use acloud_core::files::{Permissions, Target};
+use acloud_core::testing::filing::Target;
+use acloud_files::Permissions;
 use acloud_files::properties::{self, Change, Property};
 use sqlx::PgPool;
 
@@ -44,7 +45,7 @@ async fn a_copy_carries_only_the_properties_of_who_copies(db: PgPool) {
         name: "b.txt".to_owned(),
         is_overwrite: false,
     };
-    let copy = w.cloud.files.copy(ann, original, target).await.unwrap();
+    let copy = w.cloud.files().copy(ann, original, target).await.unwrap();
 
     let copy = copy.entry.node.id;
     assert_eq!(notes(&w, ann, copy).await, ["of ann"]);

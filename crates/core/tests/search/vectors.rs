@@ -1,7 +1,8 @@
 use std::sync::Arc;
 
 use acloud_base::Error;
-use acloud_core::files::{Permissions, Target};
+use acloud_core::testing::filing::Target;
+use acloud_files::Permissions;
 use acloud_search::{DIMENSIONS, EmbedKind, Embedder, EmbeddingChange};
 use async_trait::async_trait;
 use sqlx::PgPool;
@@ -133,7 +134,7 @@ async fn move_to(w: &World, user: i64, document: i64, parent_id: i64) {
         name: "Katzenfutter.md".to_owned(),
         is_overwrite: false,
     };
-    let moved = w.cloud.files.relocate(user, document, target).await;
+    let moved = w.cloud.files().relocate(user, document, target).await;
     moved.expect("a move");
 }
 
@@ -166,7 +167,7 @@ async fn a_stale_vector_row_of_a_moved_or_deleted_document_never_leaks(db: PgPoo
     w.cloud.shares.delete(alice, share.id).await.unwrap();
     assert!(hits(&find(&w, eve, "cat food").await).is_empty());
 
-    w.cloud.files.trash(alice, document).await.unwrap();
+    w.cloud.files().trash(alice, document).await.unwrap();
     assert!(hits(&find(&w, alice, "cat food").await).is_empty());
 }
 

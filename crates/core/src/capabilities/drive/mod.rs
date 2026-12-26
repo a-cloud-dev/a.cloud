@@ -12,15 +12,18 @@ pub(super) use covering::{Asked, Cover, covers};
 
 use std::sync::Arc;
 
+use acloud_base::{Ask, Cursor, Place};
+use acloud_files::{Entry, Of, View, list};
+
 use super::{
     AppBlobs, CallBlobs, CapabilityError, CapabilityResult, Invocation, PluginBlob, Uploads,
 };
-use crate::files::{Entry, PreviewPainter};
 use crate::{Error, secret::random_token, secret::unix_now};
 
 pub use access::FileAccess;
 pub use consent::{FileGifts, FileGrant, GivenFile, Giving};
 pub use openers::{DefaultFor, FileOpeners, LiveOpener, OpenDefault};
+pub use preview::PreviewPainter;
 pub use write::Keep;
 
 const BORROW: &str = "INSERT INTO plugin_blobs
@@ -31,7 +34,7 @@ const GIVEN: &str = "SELECT DISTINCT node_id FROM plugin_file_grants g
     WHERE g.tenant = $1 AND g.plugin_id = $2 AND g.node_id > $3 AND (n.is_dir OR NOT $4)
     ORDER BY node_id LIMIT $5";
 
-const MAX_PAGE: u32 = 200;
+const MAX_PAGE: u16 = 200;
 const MAX_BORROWED_PER_CALL: usize = 64;
 const MAX_OPEN_SIZE: u64 = 256 * 1024 * 1024;
 
@@ -93,6 +96,10 @@ pub(super) fn refused(error: Error) -> CapabilityError {
     }
 }
 
+fn page_size(asked: u32) -> u16 {
+    u16::try_from(asked).unwrap_or(MAX_PAGE).clamp(1, MAX_PAGE)
+}
+
 fn node_of(id: &str) -> CapabilityResult<i64> {
     id.parse().map_err(|_| CapabilityError::NotFound)
 }
@@ -130,9 +137,9 @@ impl Drive {
         folder: Option<&str>,
         (after, limit): (Option<&str>, u32),
     ) -> CapabilityResult<FilePage> {
-        let limit = limit.clamp(1, MAX_PAGE);
+        let limit = page_size(limit);
         let Some(folder) = folder else {
-            let page = (after, limit as usize);
+            let page = (after, usize::from(limit));
             return self.given_entries(by, page).await;
         };
         let access = self.access.file_access(by, node_of(folder)?).await?;
@@ -140,24 +147,24 @@ impl Drive {
             return Err(CapabilityError::Invalid("not a folder".into()));
         }
         let after = after.and_then(|after| after.split('\0').next());
-        let asked = (after.unwrap_or_default(), i64::from(limit) + 1);
-        let found = self
-            .access
-            .files
-            .children_page(access.viewer, access.entry.node.id, asked)
+        let ask = Ask {
+            from: after.map_or(Place::Start, |after| Place::After(Cursor(after.to_owned()))),
+            ..Ask::first(limit)
+        };
+        let (db, ctx) = self.access.as_person(access.viewer);
+        let mut c = db.connection().await.map_err(refused)?;
+        let of = Of::Folder(access.entry.node.id);
+        let page = list(&mut c, &ctx, of, &View::default(), &ask)
             .await
             .map_err(refused)?;
-        let mut entries: Vec<PluginEntry> = found
-            .iter()
-            .map(|entry| PluginEntry::shown(entry, access.writes(entry)))
-            .collect();
-        let has_more = entries.len() > limit as usize;
-        entries.truncate(limit as usize);
-        let next = entries
-            .last()
-            .filter(|_| has_more)
-            .map(|entry| entry.name.clone());
-        Ok(FilePage { entries, next })
+        Ok(FilePage {
+            entries: page
+                .items
+                .iter()
+                .map(|entry| PluginEntry::shown(entry, access.writes(entry)))
+                .collect(),
+            next: page.next.map(|Cursor(next)| next),
+        })
     }
 
     async fn given_entries(
@@ -176,7 +183,7 @@ impl Drive {
         after: Option<&str>,
         limit: u32,
     ) -> CapabilityResult<(Vec<FolderGrant>, Option<String>)> {
-        let limit = limit.clamp(1, MAX_PAGE) as usize;
+        let limit = usize::from(page_size(limit));
         self.given(by, (after, limit), true).await
     }
 
@@ -225,10 +232,10 @@ impl Drive {
     ) -> CapabilityResult<PluginBlob> {
         let access = self.access.file_access(by, node_of(id)?).await?;
         let node = &access.entry.node;
-        let blob = node
-            .blob
-            .as_deref()
-            .ok_or_else(|| CapabilityError::Invalid("a folder has no content".into()))?;
+        if node.is_dir {
+            return Err(CapabilityError::Invalid("a folder has no content".into()));
+        }
+        let blob = node.content().map_err(refused)?;
         let size = u64::try_from(node.size).unwrap_or_default();
         if size > MAX_OPEN_SIZE {
             return Err(CapabilityError::Limit("a file opens up to 256 MiB".into()));

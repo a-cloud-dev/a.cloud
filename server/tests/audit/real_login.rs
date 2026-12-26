@@ -8,9 +8,15 @@ use crate::support;
 async fn browser_actions_after_a_real_sign_in_name_the_actor_and_the_object(app: Application) {
     let admin = support::member(&app, "root", true).await;
     let cloud = app.resolve::<acloud_core::Cloud>().await;
-    let root = cloud.files.root(admin.user.id).await.expect("root").node.id;
+    let root = cloud
+        .files()
+        .root(admin.user.id)
+        .await
+        .expect("root")
+        .node
+        .id;
     let folder = cloud
-        .files
+        .files()
         .create_dir(admin.user.id, root, "docs")
         .await
         .expect("dir")
@@ -58,9 +64,15 @@ async fn a_stateless_ocs_share_is_recorded_once_with_the_basic_login_as_actor(ap
     let alice = support::member(&app, "alice", false).await;
     let secret = support::app_password(&app, &alice).await;
     let cloud = app.resolve::<acloud_core::Cloud>().await;
-    let root = cloud.files.root(alice.user.id).await.expect("root").node.id;
+    let root = cloud
+        .files()
+        .root(alice.user.id)
+        .await
+        .expect("root")
+        .node
+        .id;
     cloud
-        .files
+        .files()
         .create_dir(alice.user.id, root, "docs")
         .await
         .expect("dir");

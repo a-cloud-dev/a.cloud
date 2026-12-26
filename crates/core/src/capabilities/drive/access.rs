@@ -6,7 +6,9 @@ use super::super::{CapabilityError, CapabilityResult, Invocation, Principal};
 use super::covering::{Asked, Cover, covers, needed_to_write};
 use super::{node_of, refused};
 use crate::access::are_files_closed_in;
-use crate::files::{Entry, Files, Permissions};
+use crate::iam::Iam;
+use acloud_base::{Ctx, Db};
+use acloud_files::{Entry, Permissions, Which, find, readers};
 
 pub(super) struct Access {
     pub(super) grantor: i64,
@@ -39,12 +41,12 @@ const fn acting_of(by: &Invocation) -> Option<i64> {
 #[derive(Clone)]
 pub struct FileAccess {
     pub(super) db: PgPool,
-    pub(super) files: Files,
+    pub(super) iam: Iam,
 }
 
 impl FileAccess {
-    pub(in crate::capabilities) const fn new(db: PgPool, files: Files) -> Self {
-        Self { db, files }
+    pub(in crate::capabilities) const fn new(db: PgPool, iam: Iam) -> Self {
+        Self { db, iam }
     }
 
     pub async fn require_open_from(&self, by: &Invocation, zone: &str) -> CapabilityResult<()> {
@@ -54,8 +56,14 @@ impl FileAccess {
         Err(CapabilityError::Denied)
     }
 
+    pub(super) fn as_person(&self, person: i64) -> (Db, Ctx<'_>) {
+        (Db::new(self.db.clone()), Ctx::person(person, &self.iam))
+    }
+
     pub(super) async fn seen(&self, person: i64, nodes: &[i64]) -> CapabilityResult<Vec<Entry>> {
-        match self.files.find_each(person, nodes).await {
+        let (db, ctx) = self.as_person(person);
+        let mut c = db.connection().await.map_err(refused)?;
+        match find(&mut c, &ctx, Which::Ids(nodes)).await {
             Ok(found) => Ok(found
                 .into_iter()
                 .filter(|entry| entry.permissions.allows(Permissions::READ))
@@ -72,8 +80,10 @@ impl FileAccess {
         people: &[i64],
     ) -> CapabilityResult<Vec<i64>> {
         let node = node_of(file)?;
-        self.file_access(by, node).await?;
-        self.files.readers(node, people).await.map_err(refused)
+        let access = self.file_access(by, node).await?;
+        let (db, ctx) = self.as_person(access.viewer);
+        let mut c = db.connection().await.map_err(refused)?;
+        readers(&mut c, &ctx, node, people).await.map_err(refused)
     }
 
     pub(super) async fn file_access(&self, by: &Invocation, node: i64) -> CapabilityResult<Access> {

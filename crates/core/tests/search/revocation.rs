@@ -1,4 +1,4 @@
-use acloud_core::files::Permissions;
+use acloud_files::Permissions;
 use sqlx::PgPool;
 
 use crate::kit::*;
@@ -27,7 +27,7 @@ async fn a_trashed_file_is_hidden_before_the_index_catches_up(db: PgPool) {
     let note = file(&w, alice, root, "invoice.txt", "invoice 4711").await;
     index(&w).await;
     assert_eq!(titles(&find(&w, alice, "invoice").await).len(), 1);
-    w.cloud.files.trash(alice, note.node.id).await.unwrap();
+    w.cloud.files().trash(alice, note.node.id).await.unwrap();
     assert!(hits(&find(&w, alice, "invoice").await).is_empty());
     index(&w).await;
     let left: i64 = sqlx::query_scalar(

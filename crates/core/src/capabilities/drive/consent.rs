@@ -6,8 +6,10 @@ use sqlx::{PgConnection, PgPool};
 use super::super::{CapabilityError, CapabilityResult, audit};
 use super::watch::CHOOSE;
 use super::{FileAccess, refused};
-use crate::files::{Entry, Files, Naming, Permissions};
+use crate::iam::Iam;
 use crate::secret::unix_now;
+use acloud_base::only;
+use acloud_files::{Clash, Entry, Permissions, Which, create_folders, find};
 
 const DROP_UNUSED: &str = "DELETE FROM plugin_file_grants WHERE by_opening AND given_at < $1";
 const UNUSED_AFTER_SECONDS: i64 = 90 * 24 * 3600;
@@ -95,9 +97,9 @@ pub struct FileGifts {
 }
 
 impl FileGifts {
-    pub const fn new(db: PgPool, files: Files) -> Self {
+    pub const fn new(db: PgPool, iam: Iam) -> Self {
         Self {
-            access: FileAccess::new(db, files),
+            access: FileAccess::new(db, iam),
         }
     }
 
@@ -143,18 +145,21 @@ impl FileGifts {
         if !self.holds_files(by).await? {
             return Err(CapabilityError::Denied);
         }
-        let files = &self.access.files;
-        let root = files.root(by.person).await.map_err(refused)?.node.id;
-        let (mut locked, folder) = files
-            .begin_dir(by.person, root, name, Naming::Free)
-            .await
-            .map_err(refused)?;
+        let (db, ctx) = self.access.as_person(by.person);
+        let mut tx = db.begin();
+        let c = tx.conn().await.map_err(refused)?;
+        let home = find(c, &ctx, Which::Path(&[])).await.and_then(only);
+        let home = home.map_err(refused)?.node.id;
+        let paths = [vec![name.to_owned()]];
+        let made = create_folders(&mut tx, &ctx, home, &paths, Clash::Rename).await;
+        let folder = made.and_then(only).map_err(refused)?;
         let given = FileGrant {
             node: folder.node.id,
             can_write,
         };
-        record_gift(&mut locked.tx, by, given, false).await?;
-        locked.tx.commit().await?;
+        let c = tx.conn().await.map_err(refused)?;
+        record_gift(c, by, given, false).await?;
+        tx.commit().await.map_err(refused)?;
         Ok(folder)
     }
 
@@ -167,12 +172,11 @@ impl FileGifts {
         if !self.holds_files(by).await? {
             return Ok(None);
         }
-        let entry = self
-            .access
-            .files
-            .find(by.person, wanted.node)
-            .await
-            .map_err(refused)?;
+        let (db, ctx) = self.access.as_person(by.person);
+        let mut c = db.connection().await.map_err(refused)?;
+        let found = find(&mut c, &ctx, Which::Ids(&[wanted.node])).await;
+        drop(c);
+        let entry = found.and_then(only).map_err(refused)?;
         let is_folder_opened = by_opening && entry.node.is_dir;
         if entry.node.parent_id.is_none() || entry.node.trashed_at.is_some() || is_folder_opened {
             return Err(CapabilityError::Denied);

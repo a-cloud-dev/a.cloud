@@ -1,14 +1,14 @@
 use std::collections::{HashMap, HashSet};
 
-use acloud_base::{Ctx, Db};
+use acloud_base::{Ctx, Db, Lens, only};
 use acloud_files::blobs::Blobs;
+use acloud_files::{Permissions, Which, find};
 use acloud_search::{Body, Doc, Kind, Place, Ref, Source, Target, locate};
 use async_trait::async_trait;
 use sqlx::{FromRow, PgConnection};
 
 use super::extract::{Extractors, has_text};
 use crate::Result;
-use crate::files::unreadable;
 use crate::secret::unix_now;
 
 const MAX_DOCUMENT_BYTES: i64 = 64 * 1024 * 1024;
@@ -147,7 +147,16 @@ impl Source for FileSource {
         ctx: &Ctx<'_>,
         ids: &[i64],
     ) -> Result<HashSet<i64>> {
-        unreadable(c, ctx.gate, ctx.require_person()?, ids).await
+        let lens = only(ctx.gate.lenses(&mut *c, &[ctx.actor]).await?)?;
+        if ids.is_empty() || lens == Lens::new(|held| held) {
+            return Ok(HashSet::new());
+        }
+        let found = find(c, ctx, Which::Ids(ids)).await?;
+        Ok(found
+            .into_iter()
+            .filter(|entry| !entry.permissions.allows(Permissions::READ))
+            .map(|entry| entry.node.id)
+            .collect())
     }
 
     async fn targets(&self, c: &mut PgConnection, ids: &[i64]) -> Result<HashMap<i64, Target>> {

@@ -1,5 +1,5 @@
 use acloud_core::Cloud;
-use acloud_core::files::PlaceFilter;
+use acloud_files::{Of, Search as Matching, Within};
 use laravel::inertia::{self, Page};
 use laravel::prelude::*;
 
@@ -7,9 +7,9 @@ use serde_json::{Value, json};
 
 use crate::http::Result;
 use crate::support::props::lazy_page;
-use crate::support::{Account, places, views};
+use crate::support::{Account, drive, places, views};
 
-const LIMIT: i64 = 100;
+const LIMIT: u16 = 100;
 
 #[laravel::query]
 pub struct Search {
@@ -34,16 +34,17 @@ pub async fn index(
     ))
 }
 
-async fn found_data(
-    cloud: Cloud,
-    user_id: i64,
-    query: String,
-    place: PlaceFilter,
-) -> Result<Value> {
+async fn found_data(cloud: Cloud, user_id: i64, query: String, place: Within) -> Result<Value> {
     let found = if query.is_empty() {
         Vec::new()
     } else {
-        cloud.files.search_in(user_id, &query, LIMIT, place).await?
+        let search = Matching {
+            text: &query,
+            within: place,
+            is_dir: None,
+            types: &[],
+        };
+        drive::first(&cloud, user_id, Of::Matching(&search), LIMIT).await?
     };
     let mut entries = views::file_entries(&found);
     places::fill(&cloud, user_id, &mut entries).await;
@@ -51,12 +52,12 @@ async fn found_data(
     Ok(json!({ "collection": "search", "query": query, "entries": entries }))
 }
 
-fn place_filter(wanted: Option<&str>) -> Result<PlaceFilter> {
+fn place_filter(wanted: Option<&str>) -> Result<Within> {
     Ok(match wanted.filter(|wanted| !wanted.is_empty()) {
-        None => PlaceFilter::Any,
-        Some("root") => PlaceFilter::Root,
-        Some("shared") => PlaceFilter::Shared,
-        Some(id) => PlaceFilter::Folder(
+        None => Within::Everything,
+        Some("root") => Within::Own,
+        Some("shared") => Within::Shared,
+        Some(id) => Within::Folder(
             id.parse()
                 .map_err(|_| acloud_base::Error::invalid("place", "root, shared or a folder id"))?,
         ),

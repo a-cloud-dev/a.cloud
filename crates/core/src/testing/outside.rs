@@ -5,8 +5,9 @@ use std::sync::Arc;
 use acloud_store::{SecretVault, VaultError};
 
 use crate::Cloud;
-use crate::capabilities::{Host, Outside};
-use crate::files::{PreviewPainter, Previews};
+use acloud_files::previews::Previews;
+
+use crate::capabilities::{Host, Outside, PreviewPainter};
 
 struct Nothing;
 

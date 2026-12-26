@@ -1,3 +1,7 @@
+mod sample;
+
+pub use sample::sample;
+
 use std::ops::Range;
 use std::path::{Path, PathBuf};
 use std::sync::Arc;

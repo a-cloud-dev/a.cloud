@@ -1,6 +1,6 @@
 use std::time::Duration;
 
-use acloud_base::Result;
+use acloud_base::{Result, escape_like};
 use sqlx::postgres::PgArguments;
 use sqlx::query::QueryAs;
 use sqlx::{FromRow, Postgres};
@@ -8,7 +8,6 @@ use sqlx::{FromRow, Postgres};
 use crate::fuse::{Fused, TITLE_WEIGHT, VECTOR_WEIGHT, WORD_WEIGHT, fuse};
 use crate::index::has_vectors;
 use crate::operators::Parsed;
-use crate::text::escape_like;
 use crate::vectors::literal;
 use crate::{Mode, Query, Search, embeddings, matching};
 

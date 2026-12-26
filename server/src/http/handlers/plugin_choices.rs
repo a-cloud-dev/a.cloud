@@ -30,7 +30,7 @@ pub struct NewFolderChoice {
 }
 
 pub(crate) fn gifts(cloud: &Cloud) -> FileGifts {
-    FileGifts::new(cloud.db.clone(), cloud.files.clone())
+    FileGifts::new(cloud.db.clone(), cloud.iam.clone())
 }
 
 pub(crate) fn refused(error: CapabilityError) -> Failure {

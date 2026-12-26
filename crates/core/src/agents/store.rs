@@ -1,5 +1,8 @@
 use std::collections::HashMap;
 
+use acloud_base::Ctx;
+use acloud_files::{Entry, Which, find};
+
 use super::{
     AgentApp, AgentFolder, AgentToken, Agents, MAX_DAYS, READ, SECRET_PREFIX, WRITE, apps,
 };
@@ -59,14 +62,27 @@ fn validate(new: &NewAgentToken) -> Result<String> {
 }
 
 impl Agents {
+    async fn require_folders(&self, user_id: i64, ids: &[i64]) -> Result<()> {
+        let mut c = self.base.connection().await?;
+        let ctx = Ctx::person(user_id, &self.iam);
+        let found = find(&mut c, &ctx, Which::Ids(ids)).await?;
+        if ids
+            .iter()
+            .any(|id| found.iter().all(|one| one.node.id != *id))
+        {
+            return Err(Error::NotFound);
+        }
+        let is_open = |one: &Entry| one.node.is_dir && one.node.trashed_at.is_none();
+        if found.iter().all(is_open) {
+            Ok(())
+        } else {
+            Err(Error::invalid("folders", "only folders can be chosen"))
+        }
+    }
+
     pub async fn issue(&self, user_id: i64, new: NewAgentToken) -> Result<(AgentToken, String)> {
         let name = validate(&new)?;
-        for folder in &new.folder_ids {
-            let entry = self.files.find(user_id, *folder).await?;
-            if !entry.node.is_dir || entry.node.trashed_at.is_some() {
-                return Err(Error::invalid("folders", "only folders can be chosen"));
-            }
-        }
+        self.require_folders(user_id, &new.folder_ids).await?;
         let secret = format!("{SECRET_PREFIX}{}", random_token(40));
         let now = unix_now();
         let mut tx = self.db.begin().await?;
