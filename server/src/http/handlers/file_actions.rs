@@ -33,11 +33,14 @@ pub async fn store(
         names: input.names.as_deref().unwrap_or_default(),
     };
     let Plan { steps, refused } = planned(&cloud, person, &chosen).await?;
-    all_or_named(refused)?;
+    let refused = refused
+        .into_iter()
+        .map(|(id, error)| Ok((id, code_of(error)?)));
+    all_or_named(refused.collect::<Result<_>>()?)?;
     let mut failed = Vec::new();
     for step in steps {
         if let Err(error) = run(&cloud, person, &step).await {
-            failed.push((step.id, error));
+            failed.push((step.id, code_of(error)?));
         }
     }
     all_or_named(failed)?;
@@ -87,13 +90,13 @@ fn code_of(error: Error) -> Result<&'static str> {
     })
 }
 
-fn all_or_named(refused: Vec<(i64, Error)>) -> Result<()> {
+fn all_or_named(refused: Vec<(i64, &str)>) -> Result<()> {
     if refused.is_empty() {
         return Ok(());
     }
     let mut named = InvalidInput::new();
-    for (id, error) in refused {
-        named = named.with(format!("files.{id}"), code_of(error)?);
+    for (id, code) in refused {
+        named = named.with(format!("files.{id}"), code);
     }
     Err(Failure::from(laravel::Error::from(named)))
 }

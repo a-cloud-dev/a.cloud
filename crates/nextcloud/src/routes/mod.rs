@@ -7,6 +7,7 @@ use crate::handlers::{
     app_password, autocomplete, avatar, capabilities, groupfolders, login_flow, notifications,
     preview, sharees, shares, status, unified_search, user, webfinger,
 };
+use crate::search_limit::limit_searches;
 
 const OCS_ROOTS: [&str; 4] = [
     "/ocs/v1.php",
@@ -61,7 +62,9 @@ fn ocs(route: &mut Router) {
             route.put("/apps/files_sharing/api/v1/shares/{id}", shares::update);
             route.delete("/apps/files_sharing/api/v1/shares/{id}", shares::destroy);
             route.get("/search/providers", unified_search::providers);
-            route.get("/search/providers/{provider}/search", unified_search::show);
+            route
+                .get("/search/providers/{provider}/search", unified_search::show)
+                .middleware(limit_searches);
             route.get("/apps/groupfolders/folders", groupfolders::index);
             route.post("/apps/groupfolders/folders", groupfolders::store);
             route.get("/apps/groupfolders/folders/{id}", groupfolders::show);

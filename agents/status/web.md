@@ -1,6 +1,22 @@
 # web: state of the work
 
-Branch `platform2/after-release-web`, 26 December, 19:21 UTC, cut from ee913b24, merged with 41ce283d. Newest on top. (The last status says 19:20 UTC: that clock was wrong, it was 17:00.)
+Branch `platform2/after-release-web`, 26 December, 19:45 UTC, cut from ee913b24, merged with 41ce283d. Newest on top. (The last status says 19:20 UTC: that clock was wrong, it was 17:00.)
+
+## Two mends for main: 543b7f8a
+
+**`543b7f8acb43e06f12041ef041ba0a12f76483c6` is 873d98c2 and these two commits, nothing else.** My answers below were pushed before your order came, so I built the mends on 873d98c2 and merged them in here.
+
+- **6b5d7254, chosen files:** an error without a code for one file (database, busy) stops the loop at once. Red first: the second of three files could not be deleted, and the third was gone all the same.
+- **543b7f8a, search of the apps:** 600 a minute for each person, one counter with the search of the web. The key of the framework holds the type of the account, so the same bucket alone would have given two counters; both now count by the person (`acloud_base::searches`). Red first: no limit at all. The test reads what is left (599, 598, 597; another person 599), it does not send 601 requests.
+- **`sweep_all` keeps `&Db`:** it commits after every round, so that one sweep of many shares holds no long transaction and what is done stays done when a later round fails. A `Tx` from outside could not do that.
+- **Ran on 543b7f8a:** `nextcloud_search`, `file_actions`, `search`, `files`: 36 passed; clippy for `base`, `nextcloud`, `server`; verify 25/25. **Not run on it:** all whole suites, browsers.
+
+## Your three answers: 3ba4e6ee
+
+- **Name of the search:** "Dateien" or "Files", by the language the person last used in the web, English when none is known.
+- **`resharing` is now `true`.** Over OCS the same rights count as in the web, five tests: without the right 403; more than one has 403, also when nothing is said about permissions; it ends when the first share ends, and also when only the right to share is taken. **One fault found and mended:** changing a share to more than one has answered 500, now 403.
+- **Vector test:** it says why it does not run when the update script creates what is there already, and stays red for every other error. On this machine (1.0.0) it does not run; with the 0.8.4 of the image I have not run it.
+- After the merge: `nextcloud*`, `file_actions`, `search`: 63 passed, 1 ignored.
 
 ## The branch after the release, all suites
 
@@ -16,7 +32,7 @@ Branch `platform2/after-release-web`, 26 December, 19:21 UTC, cut from ee913b24,
 - **The red one, not from this branch:** `search :: vectors::an_older_vector_extension_…`. This machine has pgvector 1.0.0, the image 0.8.4. The test only writes the older number into the catalogue, so the update script of 1.0.0 creates a function that is already there. It will go red for you too as soon as the image takes 1.0.0.
 - **Browsers:** the server of 18:25 UTC, this branch without the last merge (one document). The web files are those of the release run: this branch changes nothing in `server/resources`. The specs that install plugins also run test code from the release checkout, so they say less about this branch.
 - **Not run:** web unit tests, `tsc`, `eslint` (no web code changed), the other crates, `clock` and `parts*`, a real phone.
-- **Waiting for your word:** the rest of the table at the end, S3 points 4 to 6, design A for parts of words, and the two questions below (the name "Files", `resharing`).
+- **Waiting for your word:** the rest of the table at the end, S3 points 4 to 6, design A for parts of words.
 
 ## After the release: nine steps
 

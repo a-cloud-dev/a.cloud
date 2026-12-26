@@ -184,3 +184,30 @@ async fn what_is_in_the_trash_or_no_longer_shared_is_not_found(app: Application)
     let none = phone.page("term=plan&limit=25").await;
     assert_eq!(titles(&none), Vec::<&str>::new());
 }
+
+fn left(answer: &TestResponse) -> Option<u32> {
+    let left = answer.headers().get("x-ratelimit-remaining")?;
+    left.to_str().ok()?.parse().ok()
+}
+
+#[laravel::test(app = support::app)]
+async fn one_counter_limits_the_search_of_a_person_in_the_web_and_in_the_apps(app: Application) {
+    let alice = support::member(&app, "alice", false).await;
+    let secret = support::app_password(&app, &alice).await;
+    let bob = support::member(&app, "bob", false).await;
+    let from_the_web =
+        async |account| left(&app.get("/search?query=plan").acting_as(account).await);
+    let from_an_app = async || {
+        let found = app
+            .get(format!("{PROVIDERS}/files/search?format=json&term=plan"))
+            .header("authorization", support::basic("alice", &secret))
+            .await;
+        found.assert_header("x-ratelimit-limit", "600");
+        left(&found)
+    };
+
+    assert_eq!(from_an_app().await, Some(599));
+    assert_eq!(from_the_web(&alice).await, Some(598));
+    assert_eq!(from_an_app().await, Some(597));
+    assert_eq!(from_the_web(&bob).await, Some(599));
+}

@@ -12,11 +12,11 @@ use crate::http::handlers::{
     search_results, security, sessions, setup, share_targets, shared_files, shares, starred_files,
     trashed_files, version_content, version_restores,
 };
+use crate::http::middleware::limit_searches;
 use crate::identity::guard::{enrolled, guests_only_visit_pages};
 use crate::routes::{admin, identity, plugins};
 
 const LINK_THUMBNAILS_PER_MINUTE: u32 = 1200;
-const SEARCHES_PER_MINUTE: u32 = 600;
 
 pub fn routes(route: &mut Router) {
     guests(route);
@@ -89,19 +89,18 @@ fn browsing(route: &mut Router) {
     route
         .post("/ai/block/action", ai::block_action)
         .middleware(Throttle::per_minute(30).bucket("ai-block"));
-    let searches = || Throttle::per_minute(SEARCHES_PER_MINUTE).bucket("search");
     route
         .get("/search", global_search::index)
-        .middleware(searches());
+        .middleware(limit_searches);
     route
         .get("/search/full", search_full::index)
-        .middleware(searches());
+        .middleware(limit_searches);
     route
         .get("/search/instant", search_full::instant)
-        .middleware(searches());
+        .middleware(limit_searches);
     route
         .get("/search/results", search_full::results)
-        .middleware(searches());
+        .middleware(limit_searches);
     route.get("/files", folders::index);
     route.get("/files/home", files_home::show);
     route.get("/files/folders/{id}", folders::show);

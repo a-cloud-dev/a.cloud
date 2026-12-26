@@ -429,6 +429,11 @@ upstream = "apps/files/lib/Search/FilesSearchProvider.php (getName)"
 test = "server/tests/nextcloud_search :: the_name_is_in_the_language_of_the_person_and_else_english"
 
 [[server]]
+behaviour = "The search of the apps counts on the same limit of 600 a minute for each person as the search of the web"
+upstream = "None: Nextcloud has no limit there"
+test = "server/tests/nextcloud_search :: one_counter_limits_the_search_of_a_person_in_the_web_and_in_the_apps"
+
+[[server]]
 behaviour = "The search for people and groups to share with gives every list the apps read, also the empty ones: the Android app gives up on an answer that lacks one"
 upstream = "apps/files_sharing/lib/Controller/ShareesAPIController.php (search); android-library 2abe2eba library/src/main/java/com/owncloud/android/lib/resources/shares/GetShareesRemoteOperation.java; nextcloudkit bc191169 Sources/NextcloudKit/NextcloudKit+Share.swift (searchSharees); desktop e03d390c src/gui/filedetails/shareemodel.cpp"
 test = "server/tests/nextcloud_sharees :: an_answer_has_every_list_the_apps_read"
