@@ -1,5 +1,7 @@
 use crate::common::*;
-use acloud_core::files::{Permissions, Put, Session};
+use acloud_core::testing::filing::Put;
+use acloud_core::testing::history;
+use acloud_files::{Draft, Permissions};
 use bytes::Bytes;
 use sqlx::PgPool;
 
@@ -16,29 +18,22 @@ async fn save(
 ) -> i64 {
     let stream =
         futures_util::stream::iter([Ok::<_, std::io::Error>(Bytes::from(body.to_owned()))]);
-    let blob = w
-        .cloud
-        .files
-        .blobs()
-        .store(stream, None, ())
-        .await
-        .unwrap()
-        .0;
-    let session = Session {
+    let blob = w.cloud.blobs.store(stream, None, ()).await.unwrap().0;
+    let draft = Draft {
         is_checkpoint,
         window_seconds: window,
     };
     let written = w
         .cloud
-        .files
-        .put_session(user, Put::new(parent, name, blob), session)
+        .files()
+        .put_draft(user, Put::new(parent, name, blob), draft)
         .await
         .unwrap();
     written.entry.node.id
 }
 
 async fn version_count(w: &World, user: i64, node: i64) -> usize {
-    w.cloud.files.versions(user, node).await.unwrap().len()
+    history::versions(&w.cloud, user, node).await.unwrap().len()
 }
 
 #[sqlx::test]
@@ -74,7 +69,7 @@ async fn autosaves_of_one_person_replace_their_running_version_and_checkpoints_s
         2,
         "a checkpoint starts a new version"
     );
-    let versions = w.cloud.files.versions(ann, id).await.unwrap();
+    let versions = history::versions(&w.cloud, ann, id).await.unwrap();
     let oldest = versions.last().unwrap();
     assert_eq!(
         oldest.size,
@@ -115,8 +110,8 @@ async fn a_running_version_is_never_replaced_by_somebody_else(db: PgPool) {
         3,
         "and ann does not replace bob's"
     );
-    let found = w.cloud.files.find(ann, id).await.unwrap();
-    assert_eq!(found.node.modified_by, Some(ann));
+    let found = w.cloud.files().find(ann, id).await.unwrap();
+    assert_eq!(found.modified_by.unwrap().id, ann);
 }
 
 #[sqlx::test]
@@ -160,23 +155,25 @@ async fn replaced_content_is_released_for_the_sweep_and_restoring_ends_the_runni
     save(&w, ann, root, "b.docx", "one", false, WINDOW).await;
     let replaced = w
         .cloud
-        .files
+        .files()
         .find(ann, id)
         .await
         .unwrap()
         .node
-        .blob
-        .unwrap();
+        .content()
+        .unwrap()
+        .to_owned();
     save(&w, ann, root, "b.docx", "two", false, WINDOW).await;
     let current = w
         .cloud
-        .files
+        .files()
         .find(ann, id)
         .await
         .unwrap()
         .node
-        .blob
-        .unwrap();
+        .content()
+        .unwrap()
+        .to_owned();
     sqlx::query("UPDATE dead_blobs SET dead_since = 0")
         .execute(&w.db)
         .await
@@ -185,20 +182,20 @@ async fn replaced_content_is_released_for_the_sweep_and_restoring_ends_the_runni
     for hash in [&replaced, &current] {
         let file = std::fs::File::options()
             .write(true)
-            .open(w.cloud.files.blobs().local(hash).await.unwrap())
+            .open(w.cloud.blobs.local(hash).await.unwrap())
             .unwrap();
         file.set_modified(old).unwrap();
     }
     w.cloud.blobs.sweep().await.unwrap();
     assert!(
-        w.cloud.files.blobs().local(&replaced).await.is_err(),
+        w.cloud.blobs.local(&replaced).await.is_err(),
         "the replaced content is swept"
     );
-    assert!(w.cloud.files.blobs().local(&current).await.is_ok());
+    assert!(w.cloud.blobs.local(&current).await.is_ok());
 
-    let versions = w.cloud.files.versions(ann, id).await.unwrap();
+    let versions = history::versions(&w.cloud, ann, id).await.unwrap();
     w.cloud
-        .files
+        .files()
         .restore_version(ann, versions[0].id)
         .await
         .unwrap();
@@ -230,22 +227,15 @@ async fn a_lock_held_by_somebody_else_blocks_session_saves(db: PgPool) {
         .await
         .unwrap();
     let stream = futures_util::stream::iter([Ok::<_, std::io::Error>(Bytes::from("y"))]);
-    let blob = w
-        .cloud
-        .files
-        .blobs()
-        .store(stream, None, ())
-        .await
-        .unwrap()
-        .0;
-    let session = Session {
+    let blob = w.cloud.blobs.store(stream, None, ()).await.unwrap().0;
+    let draft = Draft {
         is_checkpoint: false,
         window_seconds: WINDOW,
     };
     let refused = w
         .cloud
-        .files
-        .put_session(bob, Put::new(docs, "c.docx", blob), session)
+        .files()
+        .put_draft(bob, Put::new(docs, "c.docx", blob), draft)
         .await;
     assert!(matches!(refused, Err(acloud_base::Error::Locked)));
 }

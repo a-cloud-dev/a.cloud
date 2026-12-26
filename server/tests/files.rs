@@ -8,7 +8,7 @@ use laravel::testing::prelude::*;
 async fn root_of(app: &Application, user_id: i64) -> i64 {
     let cloud = app.resolve::<Cloud>().await;
 
-    cloud.files.root(user_id).await.expect("root").node.id
+    cloud.files().root(user_id).await.expect("root").node.id
 }
 
 pub(crate) async fn upload(
@@ -345,7 +345,7 @@ async fn pickable(app: &Application) -> app::support::Account {
     let parent = root_of(app, account.user.id).await;
     let cloud = app.resolve::<Cloud>().await;
     cloud
-        .files
+        .files()
         .create_dir(account.user.id, parent, "pick folder")
         .await
         .expect("folder");

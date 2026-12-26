@@ -5,7 +5,7 @@ use sqlx::PgPool;
 #[sqlx::test]
 async fn sweeping_while_the_same_content_is_stored_never_loses_the_file(db: PgPool) {
     let w = world(db);
-    let blobs = w.cloud.files.blobs();
+    let blobs = &w.cloud.blobs;
     let long_ago = std::time::SystemTime::now() - std::time::Duration::from_secs(7200);
     let seed = blobs
         .store(

@@ -1,8 +1,8 @@
 use acloud_base::{Error, Result};
-use acloud_core::files::Permissions;
 use acloud_core::iam::Principal;
 use acloud_core::shares::NewGrantee;
 use acloud_core::teams::MANAGER;
+use acloud_files::Permissions;
 use sqlx::PgPool;
 
 use crate::common::*;
@@ -36,7 +36,7 @@ async fn who_may_not_read_hands_the_file_to_nobody(db: PgPool) {
     let folder = joined.expect("member").node_id;
     let in_team = file(&w, bob, folder, "team.txt", "team").await.node.id;
     for (from, node) in [(ann, own), (bob, given), (bob, in_team)] {
-        let allowed = give(&w, from, node, cat, Permissions::VIEWER).await;
+        let allowed = give(&w, from, node, cat, Permissions::READ).await;
         allowed.expect("shared before the rule");
     }
 
@@ -44,9 +44,9 @@ async fn who_may_not_read_hands_the_file_to_nobody(db: PgPool) {
     forbid(&w, admin, bob, "files.node.read").await;
 
     for (from, node) in [(ann, own), (bob, given), (bob, in_team)] {
-        let refused = give(&w, from, node, dan, Permissions::VIEWER).await;
+        let refused = give(&w, from, node, dan, Permissions::READ).await;
         assert!(matches!(refused, Err(Error::Forbidden)), "{refused:?}");
-        let earlier = w.cloud.files.find(cat, node).await.expect("still shared");
+        let earlier = w.cloud.files().find(cat, node).await.expect("still shared");
         assert!(earlier.node.content().is_ok());
     }
 }
@@ -63,7 +63,7 @@ async fn nobody_hands_out_more_than_the_rules_leave_them(db: PgPool) {
     let above = give(&w, ann, note, bob, Permissions::EDITOR).await;
     assert!(matches!(above, Err(Error::Forbidden)), "{above:?}");
 
-    let within = give(&w, ann, note, bob, Permissions::VIEWER).await;
+    let within = give(&w, ann, note, bob, Permissions::READ).await;
     let share = within.expect("a share to read");
     let editor = terms(Permissions::EDITOR);
     let raised = w.cloud.shares.update(ann, share, editor).await;

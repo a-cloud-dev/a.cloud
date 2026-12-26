@@ -5,9 +5,9 @@ use laravel::testing::prelude::*;
 async fn the_start_page_has_every_part_and_none_for_other_people(app: Application) {
     let alice = support::member(&app, "alice", false).await;
     let cloud = app.resolve::<acloud_core::Cloud>().await;
-    let root = cloud.files.root(alice.user.id).await.expect("root");
+    let root = cloud.files().root(alice.user.id).await.expect("root");
     cloud
-        .files
+        .files()
         .create_dir(alice.user.id, root.node.id, "Work")
         .await
         .expect("folder");

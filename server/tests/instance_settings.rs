@@ -73,9 +73,9 @@ async fn only_administrators_change_the_instance_and_every_page_carries_it(app: 
 }
 
 async fn shared_folder_path(cloud: &Cloud, owner: i64) -> String {
-    let root = cloud.files.root(owner).await.expect("root");
+    let root = cloud.files().root(owner).await.expect("root");
     let folder = cloud
-        .files
+        .files()
         .create_dir(owner, root.node.id, "Pictures")
         .await
         .expect("folder");

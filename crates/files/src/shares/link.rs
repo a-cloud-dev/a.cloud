@@ -1,0 +1,68 @@
+use acloud_base::passwords::verify_hash;
+use acloud_base::secret::unix_now;
+use acloud_base::{Actor, Attempts, Db, Error, Gate, Result, only};
+use sqlx::PgConnection;
+
+use super::rows::ShareRow;
+use super::{SHARE_LINK, Share};
+use crate::Permissions;
+use crate::sql::query;
+
+query!(LINK, "shares/link.sql");
+
+const GUESSES: Attempts = Attempts::new(10, 60);
+const MAX_TOKEN_CHARS: usize = 64;
+
+#[derive(sqlx::FromRow)]
+struct LinkRow {
+    #[sqlx(flatten)]
+    share: ShareRow,
+    password: Option<String>,
+    held: i32,
+}
+
+pub async fn link(c: &mut PgConnection, gate: &dyn Gate, token: &str) -> Result<Share> {
+    Ok(open(c, gate, token).await?.0)
+}
+
+pub async fn unlock_link(
+    db: &Db,
+    gate: &dyn Gate,
+    token: &str,
+    password: &str,
+    client: &str,
+) -> Result<Share> {
+    let (share, hash) = open(&mut *db.connection().await?, gate, token).await?;
+    let Some(hash) = hash else {
+        return Ok(share);
+    };
+    let token: String = token.chars().take(MAX_TOKEN_CHARS).collect();
+    let key = format!("link|{client}|{token}");
+    GUESSES.count(db, &key).await?;
+    if !verify_hash(password.to_owned(), hash).await? {
+        return Err(Error::Unauthorized);
+    }
+    Attempts::forget(db, &key).await?;
+    Ok(share)
+}
+
+async fn open(
+    c: &mut PgConnection,
+    gate: &dyn Gate,
+    token: &str,
+) -> Result<(Share, Option<String>)> {
+    let row: LinkRow = sqlx::query_as(LINK.as_str())
+        .bind(token)
+        .bind(unix_now())
+        .fetch_one(&mut *c)
+        .await?;
+    let share = Share::try_from(row.share)?;
+    let sharer = Actor::Person(share.sharer.id);
+    let left = only(gate.lenses(c, &[sharer]).await?)?.left_of(row.held);
+    let may_read = Permissions::from_bits(left).allows(Permissions::READ);
+    if may_read && gate.allows(c, sharer, SHARE_LINK).await? {
+        Ok((share, row.password))
+    } else {
+        Err(Error::NotFound)
+    }
+}

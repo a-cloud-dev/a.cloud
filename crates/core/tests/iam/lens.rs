@@ -1,7 +1,7 @@
+use acloud_base::Ask;
 use acloud_base::secret::unix_now;
-use acloud_core::files::paging::PageQuery;
-use acloud_core::files::{Permissions, Picking, PlaceFilter};
 use acloud_core::iam::Principal;
+use acloud_files::{Permissions, View, Within};
 use sqlx::PgPool;
 
 use crate::common::*;
@@ -47,7 +47,7 @@ async fn listings_and_lookups_show_what_the_rules_leave_without_a_check_per_entr
     crate::rule(&w.cloud, root, &fields).await;
     let iam = &w.cloud.iam;
     let (checks, lookups) = (iam.checks_made(), iam.lookups_made());
-    let listed = w.cloud.files.children(ben, folder).await.expect("list");
+    let listed = w.cloud.files().children(ben, folder).await.expect("list");
     assert!(listed.len() >= 2000);
     assert_eq!(iam.checks_made() - checks, 0);
     assert!(iam.lookups_made() - lookups <= 2, "rules and groups, once");
@@ -57,12 +57,12 @@ async fn listings_and_lookups_show_what_the_rules_leave_without_a_check_per_entr
         assert!(!entry.permissions.allows(Permissions::SHARE));
         assert!(entry.permissions.allows(Permissions::UPDATE));
     }
-    let own = w.cloud.files.children(ann, ann_root).await.expect("own");
+    let own = w.cloud.files().children(ann, ann_root).await.expect("own");
     assert!(
         own.iter()
             .all(|e| e.permissions.allows(Permissions::DELETE))
     );
-    let found = w.cloud.files.find(ben, folder).await.expect("find");
+    let found = w.cloud.files().find(ben, folder).await.expect("find");
     assert!(!found.permissions.allows(Permissions::DELETE));
 }
 
@@ -78,16 +78,15 @@ async fn a_rule_for_a_group_is_read_without_a_second_connection(db: PgPool) {
     fields.principal = Some(Principal::Group(keepers));
     crate::rule(&w.cloud, root, &fields).await;
     let narrow = world(one_connection(&w.db).await);
-    let files = &narrow.cloud.files;
-    let page = PageQuery::default();
+    let files = narrow.cloud.files();
 
-    let listed = files.children_window(ann, home, &page).await;
-    let found = files.search_in(ann, "plans", 5, PlaceFilter::Any).await;
-    let suggested = files.suggest(ann, "plans", 5, &Picking::default()).await;
+    let listed = files
+        .window(ann, home, &View::default(), &Ask::first(5))
+        .await;
+    let found = files.search_in(ann, "plans", 5, Within::Everything).await;
 
-    assert_eq!(listed.expect("a listing").entries.len(), 1);
+    assert_eq!(listed.expect("a listing").items.len(), 1);
     assert_eq!(found.expect("a search").len(), 1);
-    assert_eq!(suggested.expect("suggestions").len(), 1);
 }
 
 #[sqlx::test]
@@ -102,10 +101,10 @@ async fn a_change_reads_the_rules_of_a_group_over_its_own_connection(db: PgPool)
     crate::rule(&w.cloud, root, &fields).await;
     let narrow = world(one_connection(&w.db).await);
 
-    let made = narrow.cloud.files.create_dir(ann, home, "plans").await;
+    let made = narrow.cloud.files().create_dir(ann, home, "plans").await;
     let sent = try_file(&narrow, ann, home, "letter.txt", "hello").await;
     let folder = made.expect("a folder").node.id;
-    let refused = narrow.cloud.files.trash(ann, folder).await;
+    let refused = narrow.cloud.files().trash(ann, folder).await;
 
     assert!(sent.is_ok(), "an upload");
     assert!(matches!(refused, Err(acloud_base::Error::Forbidden)));

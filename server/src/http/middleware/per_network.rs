@@ -7,7 +7,7 @@ pub struct PerNetwork(pub &'static str);
 
 impl Middleware for PerNetwork {
     async fn handle(&self, request: Request, next: Next) -> laravel::Result<Response> {
-        let network = acloud_core::address_key(&request.ip().to_string());
+        let network = acloud_base::address_key(&request.ip().to_string());
         Throttle::per_minute(PER_MINUTE)
             .bucket(self.0)
             .by(network)

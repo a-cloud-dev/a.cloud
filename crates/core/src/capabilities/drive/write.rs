@@ -1,9 +1,8 @@
 use super::super::{Capabilities, CapabilityError, CapabilityResult, Invocation, Principal};
 use super::{PluginEntry, node_of, refused};
-use crate::Error;
 use crate::capabilities::{CallBlobs, Uploader};
-use crate::files::{Condition, Permissions, Put, Session};
 use acloud_files::blobs::StoredBlob;
+use acloud_files::{Clash, Condition, Draft, Permissions, Put, To, Written, put};
 
 const AUTOSAVE_WINDOW_SECONDS: i64 = 15 * 60;
 
@@ -14,10 +13,10 @@ pub enum Keep {
 }
 
 impl Keep {
-    fn session(self) -> Option<Session> {
+    fn draft(self) -> Option<Draft> {
         match self {
             Self::Version => None,
-            Self::Running => Some(Session {
+            Self::Running => Some(Draft {
                 is_checkpoint: false,
                 window_seconds: AUTOSAVE_WINDOW_SECONDS,
             }),
@@ -41,6 +40,27 @@ fn acting(invocation: &Invocation) -> CapabilityResult<i64> {
 }
 
 impl Capabilities {
+    async fn write(
+        &self,
+        person: i64,
+        (to, blob): (To<'_>, &StoredBlob),
+        (condition, draft): (Condition<'_>, Option<Draft>),
+    ) -> CapabilityResult<Written> {
+        let (db, ctx) = self.drive_of(person)?;
+        let new = Put {
+            to,
+            blob,
+            mtime: None,
+            checksum: None,
+            condition,
+            draft,
+        };
+        let mut tx = db.begin();
+        let written = put(&mut tx, &ctx, &new).await.map_err(refused)?;
+        tx.commit().await.map_err(refused)?;
+        Ok(written)
+    }
+
     pub async fn create_file(
         &self,
         invocation: &Invocation,
@@ -59,18 +79,14 @@ impl Capabilities {
             .require(Permissions::CREATE)
             .map_err(refused)?;
         let blob = self.blobs.stored(invocation, content, call).await?;
-        let put = Put {
-            condition: Condition::MustNotExist,
-            ..Put::new(access.entry.node.id, name, blob)
+        let to = To::Folder {
+            id: access.entry.node.id,
+            name,
+            clash: Clash::Refuse,
         };
         let written = self
-            .files()?
-            .put(person, put)
-            .await
-            .map_err(|error| match error {
-                Error::Changed => CapabilityError::Conflict("the name is taken".into()),
-                other => refused(other),
-            })?;
+            .write(person, (to, &blob), (Condition::None, None))
+            .await?;
         self.uploads
             .used_up(taken_by(invocation, person), content)
             .await;
@@ -91,11 +107,8 @@ impl Capabilities {
         }
         let blob: StoredBlob = self.blobs.stored(invocation, content, call).await?;
         let node = access.entry.node.id;
-        let written = self
-            .files()?
-            .save_node(person, node, blob, expected, keep.session())
-            .await
-            .map_err(refused)?;
+        let terms = (Condition::EtagIs(expected), keep.draft());
+        let written = self.write(person, (To::File(node), &blob), terms).await?;
         self.uploads
             .used_up(taken_by(invocation, person), content)
             .await;

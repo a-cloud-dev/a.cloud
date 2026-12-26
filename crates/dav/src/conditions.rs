@@ -1,4 +1,4 @@
-use acloud_core::files::{Condition, Entry};
+use acloud_files::{Clash, Condition, Entry};
 use axum::http::HeaderMap;
 use axum::http::header::{IF_MATCH, IF_NONE_MATCH};
 
@@ -74,19 +74,42 @@ pub(crate) fn needs_lookup(headers: &HeaderMap) -> bool {
         || header_named(headers, IF).is_some_and(|value| value.contains('['))
 }
 
-pub(crate) fn write_condition(headers: &HeaderMap, is_overwrite_allowed: bool) -> Condition {
+#[derive(Debug, PartialEq, Eq)]
+pub(crate) enum Guard {
+    None,
+    MustNotExist,
+    EtagIs(String),
+}
+
+impl Guard {
+    pub(crate) const fn clash(&self) -> Clash {
+        match self {
+            Self::MustNotExist => Clash::Refuse,
+            Self::None | Self::EtagIs(_) => Clash::Reuse,
+        }
+    }
+
+    pub(crate) fn condition(&self) -> Condition<'_> {
+        match self {
+            Self::EtagIs(etag) => Condition::EtagIs(etag),
+            Self::None | Self::MustNotExist => Condition::None,
+        }
+    }
+}
+
+pub(crate) fn write_guard(headers: &HeaderMap, is_overwrite_allowed: bool) -> Guard {
     if !is_overwrite_allowed
         || header(headers, IF_NONE_MATCH).is_some_and(|value| value.trim() == "*")
     {
-        return Condition::MustNotExist;
+        return Guard::MustNotExist;
     }
     let wanted =
         wanted_etags(headers).or_else(|| header_named(headers, IF).and_then(if_header_etags));
     match wanted {
         Some(value) if value.trim() != "*" && !value.contains(',') => {
-            Condition::EtagIs(unquote(&value).to_owned())
+            Guard::EtagIs(unquote(&value).to_owned())
         }
-        _ => Condition::None,
+        _ => Guard::None,
     }
 }
 
@@ -121,17 +144,11 @@ mod tests {
     #[test]
     fn conditions_from_headers() {
         let star = headers(&[(IF_NONE_MATCH, "*")]);
-        assert_eq!(write_condition(&star, true), Condition::MustNotExist);
+        assert_eq!(write_guard(&star, true), Guard::MustNotExist);
         let tagged = headers(&[(IF_MATCH, "\"abc\"")]);
-        assert_eq!(
-            write_condition(&tagged, true),
-            Condition::EtagIs("abc".to_owned())
-        );
-        assert_eq!(write_condition(&HeaderMap::new(), true), Condition::None);
-        assert_eq!(
-            write_condition(&HeaderMap::new(), false),
-            Condition::MustNotExist
-        );
+        assert_eq!(write_guard(&tagged, true), Guard::EtagIs("abc".to_owned()));
+        assert_eq!(write_guard(&HeaderMap::new(), true), Guard::None);
+        assert_eq!(write_guard(&HeaderMap::new(), false), Guard::MustNotExist);
     }
 
     #[test]
@@ -140,20 +157,17 @@ mod tests {
             axum::http::HeaderName::from_static("if"),
             "<https://h/x> ([\"abc\"])",
         )]);
-        assert_eq!(
-            write_condition(&tagged, true),
-            Condition::EtagIs("abc".to_owned())
-        );
+        assert_eq!(write_guard(&tagged, true), Guard::EtagIs("abc".to_owned()));
         assert!(needs_lookup(&tagged));
         let lock = headers(&[(
             axum::http::HeaderName::from_static("if"),
             "(<opaquelocktoken:1234>)",
         )]);
         assert!(!needs_lookup(&lock));
-        assert_eq!(write_condition(&lock, true), Condition::None);
+        assert_eq!(write_guard(&lock, true), Guard::None);
         let negated = headers(&[(axum::http::HeaderName::from_static("if"), "(Not [\"abc\"])")]);
         assert!(needs_lookup(&negated));
-        assert_eq!(write_condition(&negated, true), Condition::None);
+        assert_eq!(write_guard(&negated, true), Guard::None);
     }
 
     #[test]

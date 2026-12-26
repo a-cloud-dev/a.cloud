@@ -6,16 +6,13 @@ use laravel::testing::prelude::*;
 
 async fn put(cloud: &Cloud, user: i64, parent: i64, text: &'static str) -> i64 {
     let stream = futures_util::stream::iter([Ok::<_, std::io::Error>(bytes::Bytes::from(text))]);
-    let blob = cloud
-        .files
-        .blobs()
-        .store(stream, None, ())
-        .await
-        .expect("blob")
-        .0;
+    let blob = cloud.blobs.store(stream, None, ()).await.expect("blob").0;
     cloud
-        .files
-        .put(user, acloud_core::files::Put::new(parent, "plan.txt", blob))
+        .files()
+        .put(
+            user,
+            acloud_core::testing::filing::Put::new(parent, "plan.txt", blob),
+        )
         .await
         .expect("file")
         .entry
@@ -28,12 +25,10 @@ async fn an_older_version_downloads_for_the_owner_and_nobody_else(app: Applicati
     let alice = support::member(&app, "alice", false).await;
     let bob = support::member(&app, "bob", false).await;
     let cloud = app.resolve::<Cloud>().await;
-    let root = cloud.files.root(alice.user.id).await.expect("root");
+    let root = cloud.files().root(alice.user.id).await.expect("root");
     let file = put(&cloud, alice.user.id, root.node.id, "first draft").await;
     put(&cloud, alice.user.id, root.node.id, "second draft").await;
-    let versions = cloud
-        .files
-        .versions(alice.user.id, file)
+    let versions = acloud_core::testing::history::versions(&cloud, alice.user.id, file)
         .await
         .expect("versions");
     let old = versions.first().expect("an older version").id;

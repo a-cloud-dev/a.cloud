@@ -18,16 +18,79 @@ const LIST: &str = "tables.toml";
 const WRITES: [&str; 3] = ["INSERT INTO ", "UPDATE ", "DELETE FROM "];
 const NOT_SHIPPED: [&str; 4] = ["/migrations/", "/tests/", "/tests.rs", "/src/testing"];
 
-const EXCEPTIONS: [Exception; 1] = [Exception {
-    file: "crates/core/sql/files/copy_tree.sql",
-    table: "node_properties",
-    reason: "a copied tree and its properties are one statement; it moves to crates/files with it",
-}];
+const SHARES: &str = "sharing still writes from the core; step 6 of files moves it to crates/files";
+const TEAMS: &str =
+    "team folders still write from the core; step 7 of files moves them to crates/files";
+const HOMES: &str = "making and handing over a home still writes from the core; step 8 of files moves it to crates/files";
+
+const EXCEPTIONS: [Exception; 19] = [
+    Exception::new(
+        "crates/core/sql/files/account_empty_root.sql",
+        "nodes",
+        HOMES,
+    ),
+    Exception::new(
+        "crates/core/sql/files/account_reown_nodes.sql",
+        "nodes",
+        HOMES,
+    ),
+    Exception::new(
+        "crates/core/sql/files/account_reown_shares.sql",
+        "shares",
+        HOMES,
+    ),
+    Exception::new(
+        "crates/core/sql/files/account_reown_versions.sql",
+        "versions",
+        HOMES,
+    ),
+    Exception::new("crates/core/sql/files/account_reparent.sql", "nodes", HOMES),
+    Exception::new("crates/core/sql/files/bump_chain.sql", "nodes", HOMES),
+    Exception::new(
+        "crates/core/sql/files/drop_oldest_versions.sql",
+        "versions",
+        HOMES,
+    ),
+    Exception::new("crates/core/sql/files/insert_dir.sql", "nodes", HOMES),
+    Exception::new(
+        "crates/core/sql/files/transfer_counts.sql",
+        "file_counts",
+        HOMES,
+    ),
+    Exception::new("crates/core/src/users.rs", "nodes", HOMES),
+    Exception::new("crates/core/sql/shares/delete.sql", "shares", SHARES),
+    Exception::new(
+        "crates/core/sql/shares/delete_user_share.sql",
+        "shares",
+        SHARES,
+    ),
+    Exception::new("crates/core/sql/shares/expire.sql", "shares", SHARES),
+    Exception::new("crates/core/sql/shares/insert.sql", "shares", SHARES),
+    Exception::new(
+        "crates/core/sql/shares/prune_resharers.sql",
+        "shares",
+        SHARES,
+    ),
+    Exception::new("crates/core/sql/shares/update.sql", "shares", SHARES),
+    Exception::new("crates/core/src/shares/write.rs", "shares", SHARES),
+    Exception::new("crates/core/src/teams/write.rs", "nodes", TEAMS),
+    Exception::new("crates/core/src/teams/write.rs", "shares", TEAMS),
+];
 
 struct Exception {
     file: &'static str,
     table: &'static str,
     reason: &'static str,
+}
+
+impl Exception {
+    const fn new(file: &'static str, table: &'static str, reason: &'static str) -> Self {
+        Self {
+            file,
+            table,
+            reason,
+        }
+    }
 }
 
 type Owners = BTreeMap<String, String>;

@@ -2,27 +2,21 @@
 
 use crate::support;
 use acloud_core::Cloud;
-use acloud_core::files::Permissions;
 use acloud_core::shares::{NewGrantee, PasswordChange, ShareTerms};
 use acloud_core::testing::notices::listed;
+use acloud_files::Permissions;
 use laravel::testing::prelude::*;
 
 async fn shared_file(app: &Application, owner: i64, with: i64) -> i64 {
     let cloud = app.resolve::<Cloud>().await;
-    let root = cloud.files.root(owner).await.expect("root");
+    let root = cloud.files().root(owner).await.expect("root");
     let stream = futures_util::stream::iter([Ok::<_, std::io::Error>(bytes::Bytes::from("x"))]);
-    let blob = cloud
-        .files
-        .blobs()
-        .store(stream, None, ())
-        .await
-        .expect("blob")
-        .0;
+    let blob = cloud.blobs.store(stream, None, ()).await.expect("blob").0;
     let file = cloud
-        .files
+        .files()
         .put(
             owner,
-            acloud_core::files::Put::new(root.node.id, "plan.txt", blob),
+            acloud_core::testing::filing::Put::new(root.node.id, "plan.txt", blob),
         )
         .await
         .expect("file")
@@ -36,7 +30,7 @@ async fn shared_file(app: &Application, owner: i64, with: i64) -> i64 {
             file,
             NewGrantee::User(with),
             ShareTerms {
-                permissions: Permissions::VIEWER,
+                permissions: Permissions::READ,
                 expires_at: None,
                 password: PasswordChange::Keep,
             },
