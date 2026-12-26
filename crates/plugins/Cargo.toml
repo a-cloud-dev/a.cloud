@@ -10,6 +10,7 @@ publish.workspace = true
 default = ["runtime"]
 runtime = [
     "dep:acloud-api",
+    "dep:acloud-base",
     "dep:acloud-core",
     "dep:bytes",
     "dep:futures-util",
@@ -20,7 +21,7 @@ runtime = [
 ]
 
 [dependencies]
-acloud-base.workspace = true
+acloud-base = { workspace = true, optional = true }
 acloud-api = { workspace = true, optional = true }
 acloud-core = { workspace = true, optional = true }
 bytes = { workspace = true, optional = true }
