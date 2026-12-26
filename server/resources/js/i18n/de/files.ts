@@ -1,11 +1,9 @@
 import type { enFiles } from '../en/files'
 
 export const deFiles: Record<keyof typeof enFiles, string> = {
-  'files.new': 'Neu',
   'files.new.folder': 'Neuer Ordner',
   'files.new.upload': 'Datei hochladen',
   'files.new.uploadFolder': 'Ordner hochladen',
-  'files.new.hint': 'Öffne einen Ordner in „Meine Dateien“, um etwas hinzuzufügen',
   'files.newFolder.label': 'Name',
   'files.newFolder.default': 'Unbenannter Ordner',
   'files.newFolder.create': 'Erstellen',
@@ -172,7 +170,6 @@ export const deFiles: Record<keyof typeof enFiles, string> = {
   'files.home.col.reason': 'Grund der Empfehlung',
   'files.home.col.owner': 'Eigentümer',
   'files.home.empty': 'Lade Dateien hoch oder öffne welche, dann erscheinen sie hier.',
-  'files.home.folderReason': 'Geändert {when}',
   'files.home.when.today': 'heute',
   'files.home.when.on': 'am {date}',
   'files.home.reason.modified_by_me': 'Du hast diese Datei {when} bearbeitet',

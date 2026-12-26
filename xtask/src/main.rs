@@ -4,14 +4,17 @@ mod ci;
 mod cli;
 mod drift;
 mod error;
+mod git;
 mod lex;
 mod licences;
 mod repo;
 mod report;
 mod search_bench;
 mod smoke;
+mod sources;
 #[cfg(test)]
 mod testkit;
+mod text;
 mod verify;
 
 use std::io::{self, Write};

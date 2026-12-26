@@ -1,4 +1,6 @@
 use crate::error::{Error, Result};
+use crate::{git, text};
+use serde::de::DeserializeOwned;
 use std::fs;
 use std::io::ErrorKind;
 use std::path::{Path, PathBuf};
@@ -88,23 +90,16 @@ impl Repo {
         }
     }
 
+    pub fn toml<T: DeserializeOwned>(&self, rel: &str) -> Result<Option<(String, T)>> {
+        let Some(text) = self.read(rel)? else {
+            return Ok(None);
+        };
+        let parsed = text::toml(rel, &text)?;
+        Ok(Some((text, parsed)))
+    }
+
     pub fn tracked(&self) -> Option<Vec<String>> {
-        let output = std::process::Command::new("git")
-            .arg("-C")
-            .arg(&self.root)
-            .args(["ls-files", "-z"])
-            .output()
-            .ok()?;
-        if !output.status.success() {
-            return None;
-        }
-        Some(
-            String::from_utf8_lossy(&output.stdout)
-                .split('\0')
-                .filter(|rel| !rel.is_empty())
-                .map(str::to_owned)
-                .collect(),
-        )
+        git::names(&self.root, &["ls-files", "-z"]).ok()
     }
 
     pub fn list(&self, dir: &str, extensions: &[&str]) -> Result<Vec<String>> {
@@ -142,6 +137,18 @@ impl Repo {
                 files.push(SourceFile { rel, text });
             }
         }
+        Ok(files)
+    }
+
+    pub fn own_files(&self, dir: &str, extensions: &[&str]) -> Result<Vec<SourceFile>> {
+        let mut files = self.files(dir, extensions)?;
+        files.retain(|file| !is_vendored(&file.rel));
+        Ok(files)
+    }
+
+    pub fn written_files(&self, dir: &str, extensions: &[&str]) -> Result<Vec<SourceFile>> {
+        let mut files = self.own_files(dir, extensions)?;
+        files.retain(|file| !is_generated(&file.rel, &file.text));
         Ok(files)
     }
 
@@ -215,15 +222,6 @@ pub fn is_lockfile(rel: &str) -> bool {
         || name == "yarn.lock"
 }
 
-pub fn line_of(text: &str, offset: usize) -> usize {
-    let end = offset.min(text.len());
-    text.as_bytes()[..end]
-        .iter()
-        .filter(|b| **b == b'\n')
-        .count()
-        + 1
-}
-
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -265,12 +263,6 @@ mod tests {
         assert!(is_lockfile("Cargo.lock"));
         assert!(is_lockfile("web/pnpm-lock.yaml"));
         assert!(!is_lockfile("web/package.json"));
-    }
-
-    #[test]
-    fn line_of_counts_newlines_before_offset() {
-        assert_eq!(line_of("a\nb\nc", 0), 1);
-        assert_eq!(line_of("a\nb\nc", 4), 3);
     }
 
     #[test]

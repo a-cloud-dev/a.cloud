@@ -2,7 +2,7 @@ import { Plugin, PluginKey, type EditorState } from 'prosemirror-state'
 import type { EditorView } from 'prosemirror-view'
 import { around, vertical } from '../../keys'
 import type { Rect } from '../../Popover'
-import { createStore } from '../../store'
+import { createStore } from '@/store'
 
 type TriggerKind = 'slash' | 'mention' | 'issue' | 'page'
 

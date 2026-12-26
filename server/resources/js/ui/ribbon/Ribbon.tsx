@@ -5,7 +5,7 @@ import { ChevronDownIcon, ChevronUpIcon } from 'lucide-react'
 import { IconButton } from '../Button'
 import { useFolded } from './useFolded'
 import { useKeyTips } from './useKeyTips'
-import { useMediaQuery } from '../hooks/useMediaQuery'
+import { useIsSmall } from '../hooks/useMediaQuery'
 import { useOutsideClick } from '../hooks/useOutsideClick'
 import { Panel } from './Panel'
 import { PhoneRibbon } from './PhoneRibbon'
@@ -55,6 +55,6 @@ function Wide({ wiring, label, tabs: all, file, onFile, onTab }: RibbonProps) {
 }
 
 export const Ribbon = memo(function Ribbon(props: RibbonProps) {
-  const phone = useMediaQuery('(max-width: 767px)')
+  const phone = useIsSmall()
   return <RibbonContext value={props.wiring}>{phone ? <PhoneRibbon {...props} /> : <Wide {...props} />}</RibbonContext>
 })

@@ -1,3 +1,4 @@
+use crate::git;
 use std::ffi::OsString;
 use std::path::{Path, PathBuf};
 use std::process::Command;
@@ -84,14 +85,10 @@ fn state_dir(root: &Path) -> PathBuf {
     if let Some(dir) = std::env::var_os("ACLOUD_CI_HOME") {
         return PathBuf::from(dir);
     }
-    let common = Command::new("git")
-        .arg("-C")
-        .arg(root)
-        .args(["rev-parse", "--path-format=absolute", "--git-common-dir"])
-        .output()
+    let question = ["rev-parse", "--path-format=absolute", "--git-common-dir"];
+    let common = git::run(root, &question)
         .ok()
-        .filter(|output| output.status.success())
-        .map(|output| PathBuf::from(String::from_utf8_lossy(&output.stdout).trim()));
+        .map(|answer| PathBuf::from(answer.trim()));
     common
         .as_deref()
         .and_then(Path::parent)
@@ -102,18 +99,7 @@ fn state_dir(root: &Path) -> PathBuf {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::testkit::fixture;
-
-    fn git(dir: &Path, args: &[&str]) {
-        let status = Command::new("git")
-            .arg("-C")
-            .arg(dir)
-            .args(["-c", "user.name=ci", "-c", "user.email=ci@example.invalid"])
-            .args(args)
-            .status()
-            .unwrap();
-        assert!(status.success());
-    }
+    use crate::testkit::{fixture, git};
 
     #[test]
     fn linked_worktrees_share_one_state_directory() {

@@ -2,7 +2,7 @@ import { useState } from 'react'
 import { useT } from '@/i18n'
 import { Page } from '@/ui/Page'
 import { Empty } from '@/ui/Empty'
-import { useNowSeconds } from '@/ui/hooks/useNowSeconds'
+import { useNow } from '@/ui/hooks/useNow'
 import { SegmentedControl } from '@/ui/SegmentedControl'
 import { Section } from '@/ui/kit'
 import { FilterChips } from '../FilterChips'
@@ -18,7 +18,7 @@ export function FilesHome({ home }: { home: Home }) {
   const t = useT()
   const [filters, setFilters] = useState<Filters>(noFilters)
   const [grid, setGrid] = useState(false)
-  const now = useNowSeconds()
+  const now = useNow() / 1000
   const entries = [...home.folders, ...home.files.map((file) => file.entry)]
   const { folders, files } = filterSuggestions(home, filters, now)
   return (

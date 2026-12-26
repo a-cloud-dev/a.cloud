@@ -1,9 +1,15 @@
+use super::paths::{COMPOSITION_FILE, ROUTES_DIR};
+use crate::error::Result;
 use crate::lex::{self, Token, matching_close};
-use crate::repo::line_of;
+use crate::repo::{Repo, SourceFile};
+use crate::report::Findings;
+use crate::text::line_of;
 
 const LARAVEL_VERBS: &[&str] = &["get", "post", "put", "patch", "delete", "options", "any"];
 const REDIRECTS: &[&str] = &["redirect", "permanent_redirect"];
 const AXUM_VERBS: &[&str] = &["get", "post", "put", "patch", "delete", "head", "options"];
+
+type Find = fn(&str, &str) -> std::result::Result<Vec<Registered>, String>;
 
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub enum Handler {
@@ -22,7 +28,31 @@ pub struct Registered {
     pub dynamic: bool,
 }
 
-pub fn laravel(rel: &str, text: &str) -> Result<Vec<Registered>, String> {
+pub fn registered(repo: &Repo, findings: &mut Findings) -> Result<Vec<Registered>> {
+    let mut all = Vec::new();
+    for file in repo.files(ROUTES_DIR, &["rs"])? {
+        all.extend(known(&file, laravel, findings));
+    }
+    Ok(all)
+}
+
+pub fn composed(repo: &Repo, findings: &mut Findings) -> Result<Vec<Registered>> {
+    let Some(text) = repo.read(COMPOSITION_FILE)? else {
+        return Ok(Vec::new());
+    };
+    let rel = COMPOSITION_FILE.to_owned();
+    Ok(known(&SourceFile { rel, text }, axum, findings))
+}
+
+fn known(file: &SourceFile, find: Find, findings: &mut Findings) -> Vec<Registered> {
+    findings.scanned += 1;
+    find(&file.rel, &file.text).unwrap_or_else(|message| {
+        findings.unreadable(&file.rel, &message, "its routes are not known");
+        Vec::new()
+    })
+}
+
+fn laravel(rel: &str, text: &str) -> std::result::Result<Vec<Registered>, String> {
     let tokens = lex::tokens(text)?;
     let prefixes = prefix_ranges(&tokens);
     let mut found = Vec::new();
@@ -202,7 +232,7 @@ fn group_range(tokens: &[Token], from: usize) -> Option<(usize, usize)> {
     None
 }
 
-pub fn axum(rel: &str, text: &str) -> Result<Vec<Registered>, String> {
+fn axum(rel: &str, text: &str) -> std::result::Result<Vec<Registered>, String> {
     let tokens = lex::tokens(text)?;
     let mut found = Vec::new();
     for (index, token) in tokens.iter().enumerate() {
@@ -246,8 +276,8 @@ fn axum_methods(tokens: &[Token]) -> Vec<String> {
 pub fn matches(registered: &Registered, method: &str, path: &str) -> bool {
     let same_method = registered.method == "ANY" || registered.method == method;
     same_method
-        && crate::checks::routes_toml::normalize(&registered.path)
-            == crate::checks::routes_toml::normalize(path)
+        && crate::sources::routes_toml::normalize(&registered.path)
+            == crate::sources::routes_toml::normalize(path)
 }
 
 #[cfg(test)]

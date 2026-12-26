@@ -1,7 +1,7 @@
 import { usePage } from '@inertiajs/react'
 import { useLocale, useT } from '@/i18n'
 import { Page } from '@/ui/Page'
-import { useMinuteClock } from '@/ui/hooks/useMinuteClock'
+import { useNow } from '@/ui/hooks/useNow'
 import { AdminNotes } from './AdminNotes'
 import { Agenda } from './Agenda'
 import { AppsRow } from './AppsRow'
@@ -17,7 +17,7 @@ export function HomePage({ home, agenda = [] }: { home: HomeView; agenda?: reado
   const t = useT()
   const locale = useLocale()
   const me = usePage().props.me
-  const now = useMinuteClock()
+  const now = useNow()
   useAgenda(now)
   const waiting = home.waiting ?? []
   const recent = home.recent ?? []

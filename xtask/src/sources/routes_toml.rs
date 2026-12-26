@@ -1,5 +1,6 @@
 use crate::error::{Error, Result};
 use crate::repo::Repo;
+use crate::text::line_where;
 use regex::Regex;
 
 pub const PATH: &str = "crates/api/routes.toml";
@@ -14,6 +15,13 @@ pub enum Table {
     Nextcloud,
 }
 
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Trail {
+    Missing,
+    Unreasoned,
+    Said,
+}
+
 #[derive(Clone, Debug)]
 pub struct Route {
     pub table: Table,
@@ -23,6 +31,7 @@ pub struct Route {
     pub page: Option<String>,
     pub caller: Option<String>,
     pub types: Vec<String>,
+    pub trail: Trail,
 }
 
 impl Route {
@@ -41,12 +50,9 @@ pub struct Contract {
 }
 
 pub fn load(repo: &Repo) -> Result<Option<Contract>> {
-    let Some(text) = repo.read(PATH)? else {
+    let Some((text, root)) = repo.toml::<toml::Table>(PATH)? else {
         return Ok(None);
     };
-    let root: toml::Table = text
-        .parse()
-        .map_err(|e| Error::new(format!("{PATH}: {e}")))?;
     let mut routes = Vec::new();
     for (name, table) in TABLES.iter().zip([
         Table::Pages,
@@ -89,14 +95,20 @@ fn route(text: &str, table: Table, key: &str, value: &toml::Value) -> Result<Rou
         table,
         method: method.to_owned(),
         path: path.to_owned(),
-        line: text
-            .lines()
-            .position(|l| l.starts_with(&format!("\"{key}\"")))
-            .map_or(1, |i| i + 1),
+        line: line_where(text, |line| line.starts_with(&format!("\"{key}\""))),
         page: field("page").map(str::to_owned),
         caller: field("caller").map(str::to_owned),
         types,
+        trail: value.get("trail").map_or(Trail::Missing, trail),
     })
+}
+
+fn trail(value: &toml::Value) -> Trail {
+    let reason = value.get("none").and_then(toml::Value::as_str);
+    if reason.is_some_and(|why| why.trim().is_empty()) {
+        return Trail::Unreasoned;
+    }
+    Trail::Said
 }
 
 fn type_names(description: &str) -> Vec<String> {
