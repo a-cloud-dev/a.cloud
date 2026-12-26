@@ -1,5 +1,6 @@
 import { useState } from 'react'
 import { httpApi } from '@/http/client'
+import { useRequest } from '@/http/useRequest'
 import { useT } from '@/i18n'
 import { Callout } from '@/ui/Callout'
 import { Card } from '@/ui/Card'
@@ -7,18 +8,17 @@ import { Tag } from '@/ui/kit'
 import type { IamWhatCanView } from '@/types/api'
 import type { Data } from './model'
 import { PersonPick } from './pickers'
-import { useAsk } from './useAsk'
 import { actionSummary } from './catalogueText'
 
 export function WhatCan({ data }: { data: Data }) {
   const t = useT()
   const [person, setPerson] = useState('')
-  const { result, error, busy, ask, reset } = useAsk<IamWhatCanView>()
+  const { result, error, busy, run, reset } = useRequest<IamWhatCanView>()
   const summary = (id: string) => actionSummary(t, id, data.catalogue.actions.find((action) => action.id === id)?.summary ?? id)
   function pick(value: string): void {
     setPerson(value)
     if (!value) return reset()
-    void ask(() => httpApi.accessOf(Number(value)))
+    void run(() => httpApi.accessOf(Number(value)))
   }
   return (
     <Card title={t('admin.permissions.what.title')} description={t('admin.permissions.what.body')}>

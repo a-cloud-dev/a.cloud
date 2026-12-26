@@ -1,9 +1,9 @@
-import { useReducer } from 'react'
+import { useState } from 'react'
 import { router } from '@inertiajs/react'
 import { httpApi } from '@/http/client'
+import { useRequest } from '@/http/useRequest'
 import type { ImportUsersResult } from '@/types/api'
 import { useT } from '@/i18n'
-import { failureText } from '@/i18n/serverErrors'
 import { Button } from '@/ui/Button'
 import { Callout } from '@/ui/Callout'
 import { Dialog, DialogActions } from '@/ui/Dialog'
@@ -18,62 +18,34 @@ import { DownloadIcon, FileUpIcon } from 'lucide-react'
 
 type Step = { kind: 'edit' } | { kind: 'preview'; result: ImportUsersResult } | { kind: 'done'; result: ImportUsersResult }
 
-type State = { csv: string; strict: boolean; step: Step; error: string | null; busy: boolean }
-
-type Event =
-  | { type: 'csv'; csv: string }
-  | { type: 'strict'; strict: boolean }
-  | { type: 'start' }
-  | { type: 'finished'; step: Step }
-  | { type: 'failed'; error: string }
-  | { type: 'edit' }
-
-const initial: State = { csv: '', strict: false, step: { kind: 'edit' }, error: null, busy: false }
-
-function reduce(state: State, event: Event): State {
-  switch (event.type) {
-    case 'csv':
-      return { ...state, csv: event.csv }
-    case 'strict':
-      return { ...state, strict: event.strict }
-    case 'start':
-      return { ...state, busy: true, error: null }
-    case 'finished':
-      return { ...state, busy: false, step: event.step }
-    case 'failed':
-      return { ...state, busy: false, error: event.error }
-    case 'edit':
-      return { ...state, step: { kind: 'edit' } }
-  }
-}
+const EDIT: Step = { kind: 'edit' }
 
 export function ImportDialog({ onClose }: { onClose: () => void }) {
   const t = useT()
-  const [{ csv, strict, step, error, busy }, dispatch] = useReducer(reduce, initial)
-  async function run(dryRun: boolean): Promise<void> {
-    dispatch({ type: 'start' })
-    try {
+  const [csv, setCsv] = useState('')
+  const [strict, setStrict] = useState(false)
+  const [step, setStep] = useState(EDIT)
+  const { error, busy, run } = useRequest()
+  const send = (dryRun: boolean) =>
+    run(async () => {
       const result = await httpApi.importUsers({ csv, dryRun, allOrNothing: strict })
       if (!dryRun) router.reload({ only: ['users', 'hasMore'] })
-      dispatch({ type: 'finished', step: { kind: dryRun ? 'preview' : 'done', result } })
-    } catch (failure) {
-      dispatch({ type: 'failed', error: failureText(t, failure) })
-    }
-  }
+      setStep({ kind: dryRun ? 'preview' : 'done', result })
+    })
   return (
-    <Dialog open onOpenChange={(open) => (open ? undefined : onClose())} title={t('admin.import.title')} description={t('admin.import.lead')} width={720}>
+    <Dialog onClose={onClose} title={t('admin.import.title')} description={t('admin.import.lead')} width={720}>
       {step.kind === 'edit' ? (
         <div className="grid gap-3">
           <p className="text-sm text-muted-foreground">{t('admin.import.columns')}</p>
-          <InlineInput variant="outlined" multiline label={t('admin.import.paste')} placeholder={t('admin.import.sample')} value={csv} onChange={(event) => dispatch({ type: 'csv', csv: event.target.value })} height={200} />
+          <InlineInput variant="outlined" multiline label={t('admin.import.paste')} placeholder={t('admin.import.sample')} value={csv} onChange={(event) => setCsv(event.target.value)} height={200} />
           <div className="flex flex-wrap items-center gap-3">
-            <FileButton icon={FileUpIcon} label={t('admin.import.file')} accept=".csv,text/csv,text/plain" onPick={(file) => void file.text().then((text) => dispatch({ type: 'csv', csv: text }))} />
-            <Checkbox label={t('admin.import.allOrNothing')} checked={strict} onChange={(event) => dispatch({ type: 'strict', strict: event.target.checked })} />
+            <FileButton icon={FileUpIcon} label={t('admin.import.file')} accept=".csv,text/csv,text/plain" onPick={(file) => void file.text().then(setCsv)} />
+            <Checkbox label={t('admin.import.allOrNothing')} checked={strict} onChange={(event) => setStrict(event.target.checked)} />
           </div>
           {error ? <Callout tone="warning">{error}</Callout> : null}
           <DialogActions>
             <Button onClick={onClose}>{t('common.cancel')}</Button>
-            <Button variant="filled" disabled={busy || csv.trim() === ''} onClick={() => void run(true)}>
+            <Button variant="filled" disabled={busy || csv.trim() === ''} onClick={() => void send(true)}>
               {t('admin.import.preview')}
             </Button>
           </DialogActions>
@@ -116,8 +88,8 @@ export function ImportDialog({ onClose }: { onClose: () => void }) {
           <DialogActions>
             {step.kind === 'preview' ? (
               <>
-                <Button onClick={() => dispatch({ type: 'edit' })}>{t('admin.import.back')}</Button>
-                <Button variant="filled" disabled={busy || readyCount(step.result.rows) === 0} onClick={() => void run(false)}>
+                <Button onClick={() => setStep(EDIT)}>{t('admin.import.back')}</Button>
+                <Button variant="filled" disabled={busy || readyCount(step.result.rows) === 0} onClick={() => void send(false)}>
                   {t('admin.import.create', { n: readyCount(step.result.rows) })}
                 </Button>
               </>

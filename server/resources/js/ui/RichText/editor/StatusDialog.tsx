@@ -1,6 +1,5 @@
 import { useState } from 'react'
 import { useT, type MessageKey } from '@/i18n'
-import { Button } from '../../Button'
 import { Dialog } from '../../Dialog'
 import { TextField } from '../../Fields'
 import { Select } from '../../kit'
@@ -18,20 +17,10 @@ export function StatusDialog({ onApply, onClose }: Props) {
   const options = STATUS_COLORS.map((value) => ({ value, label: t(COLOR_LABEL[value]) }))
   return (
     <Dialog
-      open
-      onOpenChange={(open) => (open ? undefined : onClose())}
+      onClose={onClose}
       title={t('rt.status.title')}
       width={420}
-      actions={
-        <>
-          <Button variant="text" onClick={onClose}>
-            {t('rt.cancel')}
-          </Button>
-          <Button variant="filled" disabled={text.trim().length === 0} onClick={() => onApply(text.trim(), color)}>
-            {t('rt.insert')}
-          </Button>
-        </>
-      }
+      confirm={{ label: t('rt.insert'), run: () => onApply(text.trim(), color), disabled: text.trim().length === 0 }}
     >
       <div className="grid gap-4 pt-1">
         <TextField label={t('rt.status.text')} value={text} autoFocus onChange={(event) => setText(event.target.value)} />

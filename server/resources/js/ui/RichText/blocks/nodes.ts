@@ -1,4 +1,5 @@
 import type { DOMOutputSpec, NodeSpec } from 'prosemirror-model'
+import { tNow } from '@/i18n'
 import type { RichContext } from './context'
 import { languagePicker } from '../code/picker'
 import { extraNodes } from './nodesExtra'
@@ -16,9 +17,9 @@ function readItems(value: unknown): Item[] {
   })
 }
 
-function tocDom(title: string, items: readonly Item[]): DOMOutputSpec {
+function tocDom(items: readonly Item[]): DOMOutputSpec {
   const rows: DOMOutputSpec[] = items.map((item) => ['a', { class: `${styles.tocItem} ${styles[`tocLevel${Math.min(item.level, 3)}`] ?? ''}`, 'data-target': item.id, href: `#${item.id}` }, item.text])
-  return ['div', { class: styles.toc, contenteditable: 'false' }, ['div', { class: styles.tocTitle }, title], ...rows]
+  return ['div', { class: styles.toc, contenteditable: 'false' }, ['div', { class: styles.tocTitle }, tNow('rt.toc')], ...rows]
 }
 
 export function richNodes(context: RichContext): Record<string, NodeSpec> {
@@ -61,7 +62,7 @@ export function richNodes(context: RichContext): Record<string, NodeSpec> {
       atom: true,
       selectable: true,
       attrs: { id: { default: null }, items: { default: [] } },
-      toDOM: (node) => tocDom(context.tocTitle, readItems(node.attrs.items)),
+      toDOM: (node) => tocDom(readItems(node.attrs.items)),
     },
     appBlock: {
       group: 'block',
@@ -76,10 +77,7 @@ export function richNodes(context: RichContext): Record<string, NodeSpec> {
       atom: true,
       selectable: true,
       attrs: { id: { default: null } },
-      toDOM: () => {
-        const rows: DOMOutputSpec[] = context.children().map((child) => ['a', { class: styles.childItem, href: child.href }, `${child.emoji ? `${child.emoji} ` : ''}${child.title || '…'}`])
-        return ['div', { class: styles.childList, contenteditable: 'false' }, ['div', { class: styles.tocTitle }, context.childrenTitle], ...rows]
-      },
+      toDOM: () => ['div', { class: styles.childList, contenteditable: 'false' }, ['div', { class: styles.tocTitle }]],
     },
     status: {
       group: 'inline',

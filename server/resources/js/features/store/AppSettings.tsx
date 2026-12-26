@@ -1,20 +1,13 @@
-import { router } from '@inertiajs/react'
-import { useState, type FormEvent } from 'react'
 import type { AdminSettingView } from '@/types/api'
 import { useT, type Translator } from '@/i18n'
 import { Button } from '@/ui/Button'
 import { Card } from '@/ui/Card'
 import { SelectField, Switch, TextField } from '@/ui/Fields'
 import { SettingRow } from '@/ui/SettingRow'
-import { notify } from '@/ui/dom/snackbar'
+import { useSettingsForm } from '@/ui/hooks/useSettingsForm'
 
 type Value = AdminSettingView['value']
 type Edits = Readonly<Record<string, Value>>
-type Editing = { step: 'editing'; faults: Readonly<Record<string, string>> }
-type Progress = Editing | { step: 'saving' }
-
-const EDITING: Editing = { step: 'editing', faults: {} }
-
 const FAULTS = ['required', 'number', 'choice', 'long'] as const
 
 function faultOf(t: Translator, code: string | undefined): string | undefined {
@@ -66,43 +59,33 @@ function Field({ setting, value, error, onChange }: FieldProps) {
 
 export function AppSettings({ id, settings }: { id: string; settings: readonly AdminSettingView[] }) {
   const t = useT()
-  const [edits, setEdits] = useState<Edits>({})
-  const [progress, setProgress] = useState<Progress>(EDITING)
-  const isSaving = progress.step === 'saving'
-  const { faults } = progress.step === 'saving' ? EDITING : progress
+  const { data: edits, patch, errors, processing, save } = useSettingsForm<Edits>({
+    start: {},
+    address: `/admin/plugins/${encodeURIComponent(id)}/component-settings`,
+    saved: t('store.settings.saved'),
+    request: (draft) => ({ values: Object.fromEntries(settings.filter((setting) => isPending(setting, draft)).map((setting) => [setting.name, valueOf(setting, draft)])) }),
+    settled: () => ({}),
+  })
   const pending = settings.filter((setting) => isPending(setting, edits))
-  const save = (event: FormEvent) => {
-    event.preventDefault()
-    const values = Object.fromEntries(pending.map((setting) => [setting.name, valueOf(setting, edits)]))
-    router.put(
-      `/admin/plugins/${encodeURIComponent(id)}/component-settings`,
-      { values },
-      {
-        preserveScroll: true,
-        onStart: () => setProgress({ step: 'saving' }),
-        onFinish: () => setProgress((now) => (now.step === 'saving' ? EDITING : now)),
-        onError: (found) => setProgress({ step: 'editing', faults: found }),
-        onSuccess: () => {
-          setEdits({})
-          setProgress(EDITING)
-          notify(t('store.settings.saved'))
-        },
-      },
-    )
-  }
   return (
-    <form onSubmit={save} noValidate>
+    <form
+      noValidate
+      onSubmit={(event) => {
+        event.preventDefault()
+        save()
+      }}
+    >
       <Card
         label={t('store.settings')}
         footer={
-          <Button type="submit" variant="filled" disabled={isSaving || pending.length === 0}>
+          <Button type="submit" variant="filled" disabled={processing || pending.length === 0}>
             {t('store.settings.save')}
           </Button>
         }
       >
         <div className="grid max-w-160 gap-5">
           {settings.map((setting) => (
-            <Field key={setting.name} setting={setting} value={valueOf(setting, edits)} error={faultOf(t, faults[setting.name])} onChange={(value) => setEdits({ ...edits, [setting.name]: value })} />
+            <Field key={setting.name} setting={setting} value={valueOf(setting, edits)} error={faultOf(t, errors[setting.name])} onChange={(value) => patch({ [setting.name]: value })} />
           ))}
         </div>
       </Card>

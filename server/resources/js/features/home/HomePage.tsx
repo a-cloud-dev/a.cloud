@@ -23,7 +23,7 @@ export function HomePage({ home, agenda = [] }: { home: HomeView; agenda?: reado
   const recent = home.recent ?? []
   const empty = waiting.length === 0 && recent.length === 0
   return (
-    <Page title={greetingOf(t, me?.displayName ?? '', now)} lead={longDate(now, locale)}>
+    <Page title={greetingOf(t, me?.displayName ?? '', now)} tab={t('home.title')} lead={longDate(now, locale)}>
       {home.notes && home.notes.length > 0 ? <AdminNotes notes={home.notes} /> : null}
       {agenda.length > 0 ? (
         <div className="mb-8">

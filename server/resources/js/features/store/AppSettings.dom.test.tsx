@@ -1,36 +1,11 @@
 import { act } from 'react'
-import { createRoot } from 'react-dom/client'
-import { afterEach, expect, test, vi } from 'vitest'
+import { beforeEach, expect, test } from 'vitest'
 import type { AdminSettingView, StoreCardView } from '@/types/api'
+import { answerErrors, answerWith, draw, startPage } from '@/test-page'
 import { AppSettings } from './AppSettings'
 import { AppTile } from './AppTile'
 
-const put = vi.hoisted(() => vi.fn())
-
-vi.mock('@inertiajs/react', async (original) => {
-  const real = await original<typeof import('@inertiajs/react')>()
-  return { ...real, router: { ...real.router, put } }
-})
-
-Object.assign(globalThis, { IS_REACT_ACT_ENVIRONMENT: true })
-
-const stops: (() => void)[] = []
-
-afterEach(() => {
-  stops.splice(0).forEach((stop) => stop())
-  put.mockReset()
-})
-
-async function draw(element: React.ReactElement) {
-  const holder = document.body.appendChild(document.createElement('div'))
-  const root = createRoot(holder)
-  await act(async () => root.render(element))
-  stops.push(() => {
-    act(() => root.unmount())
-    holder.remove()
-  })
-  return holder
-}
+beforeEach(startPage)
 
 const base = { hint: null, example: null, required: false, isMissing: false, choices: [] }
 
@@ -49,7 +24,11 @@ async function type(input: HTMLInputElement | null | undefined, value: string) {
   })
 }
 
-const submit = (holder: Element) => act(async () => void holder.querySelector('form')?.dispatchEvent(new Event('submit', { bubbles: true, cancelable: true })))
+const submit = (holder: Element) =>
+  act(async () => {
+    holder.querySelector('form')?.dispatchEvent(new Event('submit', { bubbles: true, cancelable: true }))
+    await new Promise<void>((done) => setTimeout(done, 20))
+  })
 
 test('every kind has its field with name, hint and example, and no name of the code', async () => {
   const holder = await draw(<AppSettings id="harbour" settings={settings} />)
@@ -62,18 +41,22 @@ test('every kind has its field with name, hint and example, and no name of the c
   expect(holder.textContent).not.toMatch(/\bunit\b/)
 })
 
-test('saving sends only what changed or is still needed', async () => {
+test('saving sends only what changed or is still needed, then nothing is left to save', async () => {
+  const seen = answerWith(() => answerErrors({}))
   const holder = await draw(<AppSettings id="harbour" settings={settings} />)
   const [place, days] = holder.querySelectorAll('input')
   await type(place, 'Bremen')
   await type(days, '14')
   await submit(holder)
 
-  expect(put.mock.calls[0]?.slice(0, 2)).toEqual(['/admin/plugins/harbour/component-settings', { values: { place: 'Bremen', days: '14' } }])
+  expect(seen).toHaveLength(1)
+  expect(seen[0]).toMatchObject({ method: 'put', url: expect.stringContaining('/admin/plugins/harbour/component-settings') })
+  expect(seen[0]?.data).toEqual({ values: { place: 'Bremen', days: '14' } })
+  expect(days?.value).toBe('7')
 })
 
 test('an error stands at its field', async () => {
-  put.mockImplementation((_url: string, _data: object, options: { onError: (errors: Record<string, string>) => void }) => options.onError({ days: 'number' }))
+  answerWith(() => answerErrors({ days: 'number' }))
   const holder = await draw(<AppSettings id="harbour" settings={settings} />)
   const days = holder.querySelectorAll('input')[1]
   await type(days, 'many')

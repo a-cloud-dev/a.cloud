@@ -100,6 +100,11 @@ export const httpApi = {
 export function confirmed<T>(run: () => Promise<T>): Promise<T> {
   return run().catch((cause: unknown) => {
     if (!(cause instanceof HttpFailure) || cause.code !== CONFIRMATION_REQUIRED) throw cause
-    return new Promise<T>((resolve, reject) => askConfirmation(() => void run().then(resolve, reject)))
+    return new Promise<T>((resolve, reject) =>
+      askConfirmation(
+        () => void run().then(resolve, reject),
+        () => reject(new DOMException('not confirmed', 'AbortError')),
+      ),
+    )
   })
 }

@@ -43,7 +43,6 @@ export type ScheduleGridProps = {
   entries: readonly ScheduleEntry[]
   timeZone: string
   secondTimeZone?: string | null
-  locale: string
   selectedKey?: string | null
   draft?: ScheduleDraft | null
   suggestion?: ScheduleSpan | null

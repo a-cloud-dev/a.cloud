@@ -77,5 +77,5 @@ export function SideCreate({ strip = false }: { strip?: boolean }) {
       />
     )
   }
-  return <SplitAction icon={primary.icon} label={primary.label} disabled={primary.disabled} onClick={primary.run} menuLabel={t('shell.new.more')} entries={entries} />
+  return <SplitAction icon={primary.icon} label={primary.label} disabled={primary.disabled} onClick={primary.run} entries={entries} />
 }

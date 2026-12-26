@@ -4,7 +4,7 @@ import { InviteForm } from './InviteForm'
 import { SetupForm } from './SetupForm'
 
 vi.mock('@inertiajs/react', async (original) => ({
-  ...(await original<typeof import('@inertiajs/react')>()),
+  ...(await original<typeof import('@inertiajs/react')>()), Head: () => null,
   usePage: () => ({ props: { product: 'a.cloud', passwordMinLength: 16 }, url: '/setup' }),
 }))
 

@@ -17,7 +17,7 @@ function Content(props: AccessDialogProps) {
     <div className="flex flex-col gap-4">
       <AddAccess {...props} />
       {loading ? <p className="py-4 text-sm text-muted-foreground">{t('common.loading')}</p> : <AccessEntries {...props} />}
-      {!loading && link && onLink ? <LinkAccess link={link} roles={props.roles} locale={props.locale} onChange={onLink} /> : null}
+      {!loading && link && onLink ? <LinkAccess link={link} roles={props.roles} onChange={onLink} /> : null}
     </div>
   )
 }
@@ -32,8 +32,7 @@ export function AccessDialog(props: AccessDialogProps) {
   )
   return (
     <Dialog
-      open
-      onOpenChange={(open) => (open ? undefined : onClose())}
+      onClose={onClose}
       title={props.title}
       description={props.description}
       width={props.link ? 560 : 520}

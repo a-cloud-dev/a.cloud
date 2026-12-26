@@ -125,8 +125,6 @@ function pagingFor({ session, node }: Props, t: ReturnType<typeof useT>) {
   const on = sends(session, node)
   return {
     range: t('plugin.table.range', { from: page.from, to: page.to, total: page.total }),
-    previousLabel: t('plugin.table.previous'),
-    nextLabel: t('plugin.table.next'),
     previous: page.from > 1 ? on('page', () => 'previous') : undefined,
     next: page.to < page.total ? on('page', () => 'next') : undefined,
   }
@@ -162,11 +160,10 @@ export function RemoteTable({ session, node }: Props) {
       href={(line) => (line.to === undefined ? undefined : (session.link(line.to) ?? undefined))}
       onPress={on('press', (line: Line) => line.id)}
       actions={acting ? (line, narrow) => rowButtons({ session, node }, t, line, narrow) : undefined}
-      actionsLabel={t('plugin.table.actions')}
       narrowActions={1 + Math.max(0, ...props.rows.map((line) => line.actions?.filter((action) => action.pressed).length ?? 0))}
       selection={
         props.selectable
-          ? { selected, onChange: select, allLabel: t('plugin.table.selectAll'), rowLabel: (line) => t('plugin.table.select', { name: words(line.cells[0]) }) }
+          ? { selected, onChange: select, nameOf: (line) => words(line.cells[0]) }
           : undefined
       }
       paging={pagingFor({ session, node }, t)}

@@ -283,12 +283,8 @@ impl Env {
         let bob = user(&cloud, "bob", "Bob", false).await;
         let artifacts = [install(&cloud, NOTES).await, install(&cloud, OTHER).await];
         let generation = activate(&cloud, &artifacts).await;
-        let sql = Stores::new(
-            cloud.db.clone(),
-            cloud.owner.clone(),
-            Arc::new(TestVault),
-            sql_limits,
-        );
+        let (db, owner) = (cloud.db.clone(), cloud.owner.clone());
+        let sql = Stores::new(db, owner, Arc::new(TestVault), sql_limits);
         let capabilities = Capabilities::new(cloud.db.clone())
             .with_proof(cloud.plugins.proof())
             .with_blobs(cloud.blobs.clone())

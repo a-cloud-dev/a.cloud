@@ -1,6 +1,5 @@
-import { Head, router, usePage } from '@inertiajs/react'
+import { router, usePage } from '@inertiajs/react'
 import type { InstallationView, StoreAppView, StorePictureView } from '@/types/api'
-import SuiteLayout from '@/layouts/SuiteLayout'
 import { AppMark, AppNeeds, appHref, CardAction, category, categoryHref, InstallDialog, Installations, isPreparing, PermissionList } from '@/features/store/light'
 import { useLocale, useT } from '@/i18n'
 import { PageTitle } from '@/ui/PageHead'
@@ -91,8 +90,7 @@ export default function App({ app, installations }: { app: StoreAppView; install
     { id: 'app', label: card.name },
   ]
   return (
-    <Page>
-      <Head title={card.name} />
+    <Page tab={card.name}>
       <div className="mx-auto flex w-full max-w-240 min-w-0 flex-col gap-6 md:py-4">
         <Crumbs items={trail} label={t('store.crumbs')} />
         <div className="flex min-w-0 flex-wrap items-center gap-4">
@@ -128,5 +126,3 @@ export default function App({ app, installations }: { app: StoreAppView; install
     </Page>
   )
 }
-
-App.layout = SuiteLayout

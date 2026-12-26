@@ -5,30 +5,32 @@ import { useT } from '@/i18n'
 import { serverError } from '@/i18n/serverErrors'
 import { Button } from './Button'
 import { Callout } from './Callout'
-import { Dialog, DialogActions } from './Dialog'
+import { Dialog, DialogActions, type DialogProps } from './Dialog'
 import { notify } from './dom/snackbar'
 
 export type FormFields = Record<string, FormDataEntryValue | undefined>
 
-type Props = Pick<FormComponentProps<FormFields>, 'action' | 'method' | 'transform'> & {
-  title: string
-  description?: string
+type Shell = Pick<DialogProps, 'title' | 'description' | 'width' | 'fullOnPhone' | 'onClose'>
+type Sent = Pick<FormComponentProps<FormFields>, 'action' | 'method' | 'transform'>
+
+type Props = Shell & Sent & {
   submit: string
+  ready?: boolean
   done?: string
-  width?: number
-  onClose: () => void
+  only?: string[]
+  secondary?: ReactNode
   children: (error: (field: string) => string | null) => ReactNode
 }
 
-export function FormDialog({ title, description, submit, done, width, onClose, children, ...form }: Props) {
+export function FormDialog({ action, method, transform, submit, ready = true, done, only, secondary, onClose, children, ...shell }: Props) {
   const t = useT()
   const finish = () => {
     onClose()
     if (done) notify(done)
   }
   return (
-    <Dialog open onOpenChange={(open) => (open ? undefined : onClose())} title={title} description={description} width={width}>
-      <Form<FormFields> {...form} className="grid gap-3" options={{ preserveScroll: true, preserveState: true }} onSuccess={finish}>
+    <Dialog {...shell} onClose={onClose}>
+      <Form<FormFields> action={action} method={method} transform={transform} className="grid gap-3" options={{ preserveScroll: true, preserveState: true, only }} onSuccess={finish}>
         {({ errors, processing }) => {
           const placed = new Set<string>()
           const fields = children((field) => {
@@ -44,9 +46,9 @@ export function FormDialog({ title, description, submit, done, width, onClose, c
                   {serverError(t, errors[field])}
                 </Callout>
               ))}
-              <DialogActions>
+              <DialogActions secondary={secondary}>
                 <Button onClick={onClose}>{t('common.cancel')}</Button>
-                <Button type="submit" variant="filled" disabled={processing}>
+                <Button type="submit" variant="filled" disabled={processing || !ready}>
                   {submit}
                 </Button>
               </DialogActions>

@@ -25,7 +25,7 @@ function Editor() {
   const [open, setOpen] = useState(true)
   const [value, setValue] = useState(13 * 60)
   return (
-    <Dialog open={open} onOpenChange={setOpen} title="Event">
+    <Dialog open={open} onClose={() => setOpen(false)} title="Event">
       <TimeField label="Time" value={value} onChange={setValue} />
       <output>{value}</output>
     </Dialog>

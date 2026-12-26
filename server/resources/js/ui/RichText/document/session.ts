@@ -55,7 +55,6 @@ export class RichTextSession {
       readOnly: input.readOnly,
       tickable: input.tickable,
       compact: true,
-      context: { tocTitle: tNow('rt.toc'), childrenTitle: '', plainCode: tNow('rt.code.plain') },
       media: embeddedOnly,
       plugins: [...(shared?.plugins ?? []), documentGuard({ measure: this.measure, refused: (problem) => this.handlers.refuse(problem), isFromOthers: shared?.isFromOthers, judged }), imageSources(() => this.images), appBlocks(() => this.blocks), headingAddresses],
       history: shared?.history,

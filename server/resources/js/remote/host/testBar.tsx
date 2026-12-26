@@ -15,7 +15,6 @@ export function TestBar() {
       start={page.start}
       end={page.end}
       content=""
-      more="More"
       phone={phone}
       keepsMain
       lead={page.back ? <IconButton icon={ArrowLeftIcon} label={page.back.label} onClick={page.back.go} /> : null}
