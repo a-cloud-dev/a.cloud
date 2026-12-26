@@ -1,33 +1,24 @@
-mod apitypes;
 mod app_logic;
 mod boundaries;
 mod comments;
 pub mod compat;
 mod contract;
-mod contract_types;
 mod core_roots;
 mod escapes;
 mod feature_map;
-mod history;
 mod hygiene;
 mod inertia;
 mod laravel;
-mod laravel_extractors;
-mod laravel_inputs;
 mod licences;
-mod manifests;
-mod paths;
 mod plugin_setup;
 mod pools;
 mod radius;
 mod release_version;
-mod routes_toml;
 mod secrets;
-mod server_routes;
 mod size;
 mod tables;
 mod test_programs;
-mod tests_ref;
+mod trail;
 mod unsafe_code;
 mod vendored;
 mod web_hooks;
@@ -65,6 +56,10 @@ pub const ALL: &[Check] = &[
     Check {
         name: "contract",
         run: contract::run,
+    },
+    Check {
+        name: "trail",
+        run: trail::run,
     },
     Check {
         name: "core-roots",

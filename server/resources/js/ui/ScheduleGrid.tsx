@@ -2,7 +2,7 @@ import { Suspense, use, useRef } from 'react'
 import { useLocale, useT } from '@/i18n'
 import { useFocusKeys } from './focus'
 import { useIsPhone } from './hooks/useMediaQuery'
-import { useMinuteClock } from './hooks/useMinuteClock'
+import { useNow } from './hooks/useNow'
 import { lazyView } from './lazyView'
 import { besideEntry } from './schedule/beside'
 import { DayPager } from './schedule/DayPager'
@@ -42,7 +42,7 @@ export function ScheduleGrid(props: ScheduleGridProps) {
 function Schedule(props: ScheduleGridProps) {
   if (!Temporal) use(ensureTemporal())
   const phone = useIsPhone()
-  const now = useMinuteClock()
+  const now = useNow()
   const grid = useRef<HTMLDivElement>(null)
   const keys = useFocusKeys(grid)
   const t = useT()

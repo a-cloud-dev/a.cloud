@@ -1,5 +1,5 @@
 import { useSyncExternalStore } from 'react'
-import { createSignal } from '@/ui/store'
+import { createSignal } from '@/store'
 import type { Session } from './session.ts'
 
 type Place = 'page' | 'window'

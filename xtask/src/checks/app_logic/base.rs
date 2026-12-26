@@ -1,6 +1,6 @@
 use super::rules::{LIST, Rules};
-use crate::checks::history::{self, git};
 use crate::error::Result;
+use crate::git;
 use crate::repo::Repo;
 
 pub struct Base {
@@ -11,12 +11,12 @@ pub struct Base {
 }
 
 pub fn bases(repo: &Repo) -> Result<Option<Vec<Base>>> {
-    let Some(revisions) = history::earlier(repo) else {
+    let Some(revisions) = git::earlier(repo) else {
         return Ok(None);
     };
     let mut bases = Vec::new();
     for revision in revisions {
-        if let Some(text) = history::text_at(repo, &revision, LIST) {
+        if let Some(text) = git::text_at(repo, &revision, LIST) {
             bases.push(Base {
                 name: revision.chars().take(8).collect(),
                 rules: Rules::parse(&text)?,
@@ -29,10 +29,8 @@ pub fn bases(repo: &Repo) -> Result<Option<Vec<Base>>> {
 }
 
 fn files(repo: &Repo, revision: &str) -> Vec<String> {
-    let listed = git(repo, &["ls-tree", "-r", "-z", "--name-only", revision]);
-    let listed = listed.unwrap_or_default();
-    let names = listed.split('\0').filter(|name| !name.is_empty());
-    names.map(str::to_owned).collect()
+    let arguments = ["ls-tree", "-r", "-z", "--name-only", revision];
+    git::names(repo.root(), &arguments).unwrap_or_default()
 }
 
 fn moved(repo: &Repo, revision: &str) -> Vec<(String, String)> {
@@ -44,12 +42,11 @@ fn moved(repo: &Repo, revision: &str) -> Vec<(String, String)> {
         "-z",
         revision,
     ];
-    let listed = git(repo, &arguments).unwrap_or_default();
-    let parts: Vec<&str> = listed.split('\0').collect();
-    parts
+    let listed = git::names(repo.root(), &arguments).unwrap_or_default();
+    listed
         .as_chunks::<3>()
         .0
         .iter()
-        .map(|[_, from, to]| ((*from).to_owned(), (*to).to_owned()))
+        .map(|[_, from, to]| (from.clone(), to.clone()))
         .collect()
 }

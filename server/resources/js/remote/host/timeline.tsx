@@ -1,7 +1,7 @@
 import * as v from 'valibot'
 import { contract, type PropsOf } from '@a-cloud/ui/contract'
 import { useLocale } from '@/i18n'
-import { useMinuteClock } from '@/ui/hooks/useMinuteClock'
+import { useNow } from '@/ui/hooks/useNow'
 import { reordered } from '@/ui/timeline/reorder'
 import { Timeline } from '@/ui/timeline/Timeline'
 import { dateOf, dayOf, isoOf, localDay } from '@/ui/timeline/time'
@@ -33,7 +33,7 @@ function formats(locale: string) {
 export default function RemoteTimeline({ session, node }: PartProps<'Timeline'>) {
   const { props } = node
   const locale = useLocale()
-  const now = useMinuteClock()
+  const now = useNow()
   const [rows, move] = useMoved<typeof node, Row>(session, node, {
     items: (held) => held.props.rows,
     order: ({ id, parent, start, end }) => [id, parent, start, end],

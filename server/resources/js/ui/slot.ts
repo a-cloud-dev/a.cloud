@@ -1,4 +1,4 @@
-import { createStore, useStore } from './store'
+import { createStore, useStore } from '@/store'
 
 export const NAV_SLOT = 'nav'
 export const BAR_SLOT = 'bar'

@@ -2,16 +2,16 @@
 "GET /apps/{plugin}" = { page = "plugins/View", props = "plugin: the id, name, navigation and bundle of the installed page, view: string, data: the props the plugin returns; only outdated: the id, when the app does not run until it is updated", access = "session" }
 "GET /apps/{plugin}/{*path}" = { page = "plugins/View", props = "plugin: the id, name, navigation and bundle of the installed page, view: string, data: the props the plugin returns; only outdated: the id, when the app does not run until it is updated", access = "session", caller = "the page of an installed app, at addresses it builds from the plugin" }
 "GET /apps/{plugin}/logo/{sha256}" = { returns = "the icon file of the installed package", access = "session", caller = "the logo of an installed app, at an address the server writes into its props" }
-"POST /apps/{plugin}/choices" = { input = "ChooseFileRequest", output = "204; records that the signed-in person gave the app this file or folder", access = "session", caller = "the file picker of the page of an installed app" }
-"POST /apps/{plugin}/choices/folders" = { input = "ChooseNewFolderRequest", returns = "FileEntry: a new folder in My files of the signed-in person, given to the app in the same step", access = "session", caller = "the file picker of the page of an installed app" }
+"POST /apps/{plugin}/choices" = { input = "ChooseFileRequest", output = "204; records that the signed-in person gave the app this file or folder", access = "session", caller = "the file picker of the page of an installed app", trail = { none = "a change inside an app: the trail says who may do what, not what an app holds" } }
+"POST /apps/{plugin}/choices/folders" = { input = "ChooseNewFolderRequest", returns = "FileEntry: a new folder in My files of the signed-in person, given to the app in the same step", access = "session", caller = "the file picker of the page of an installed app", trail = { none = "a change inside an app: the trail says who may do what, not what an app holds" } }
 "GET /apps/{plugin}/watch/{viewer}/{about}" = { returns = "server sent events: {only} names the props of the open page to load again after a change, checked for the viewer at each change; at a signed address that ends after an hour", access = "session", caller = "the watching prop of a plugin page" }
-"POST /apps/{plugin}/live/{kind}/{id}/join" = { input = "LiveJoinRequest", output = "{member}; the joined message follows on the page stream", access = "session", caller = "a live room of the page of an installed app" }
-"POST /apps/{plugin}/live/{kind}/{id}/ops" = { input = "LiveOpsRequest", output = "{outcome: stored|behind|full, version}", access = "session", caller = "a live room of the page of an installed app" }
-"POST /apps/{plugin}/live/{kind}/{id}/presence" = { input = "LivePresenceRequest; without a state it is only a sign of life, the answer to an ask message on the page stream", output = "204, or 410 when the seat is gone", access = "session", caller = "a live room of the page of an installed app" }
-"POST /apps/{plugin}/live/{kind}/{id}/signal" = { input = "LiveSignalRequest", output = "204", access = "session", caller = "a live room of the page of an installed app" }
-"POST /apps/{plugin}/live/{kind}/{id}/snapshot" = { input = "LiveSnapshotRequest", output = "204, or 409 when the version is not newer", access = "session", caller = "a live room of the page of an installed app" }
-"POST /apps/{plugin}/live/{kind}/{id}/leave" = { input = "LiveLeaveRequest", output = "204", access = "session", caller = "a live room of the page of an installed app" }
-"POST /apps/{plugin}/uploads" = { input = "the bytes of one file, ?name=", returns = "{id, name, size}: the upload a page visit names in X-Plugin-Files", access = "session", caller = "the file field of the page of an installed app" }
+"POST /apps/{plugin}/live/{kind}/{id}/join" = { input = "LiveJoinRequest", output = "{member}; the joined message follows on the page stream", access = "session", caller = "a live room of the page of an installed app", trail = { none = "a change inside an app: the trail says who may do what, not what an app holds" } }
+"POST /apps/{plugin}/live/{kind}/{id}/ops" = { input = "LiveOpsRequest", output = "{outcome: stored|behind|full, version}", access = "session", caller = "a live room of the page of an installed app", trail = { none = "a change inside an app: the trail says who may do what, not what an app holds" } }
+"POST /apps/{plugin}/live/{kind}/{id}/presence" = { input = "LivePresenceRequest; without a state it is only a sign of life, the answer to an ask message on the page stream", output = "204, or 410 when the seat is gone", access = "session", caller = "a live room of the page of an installed app", trail = { none = "a change inside an app: the trail says who may do what, not what an app holds" } }
+"POST /apps/{plugin}/live/{kind}/{id}/signal" = { input = "LiveSignalRequest", output = "204", access = "session", caller = "a live room of the page of an installed app", trail = { none = "a change inside an app: the trail says who may do what, not what an app holds" } }
+"POST /apps/{plugin}/live/{kind}/{id}/snapshot" = { input = "LiveSnapshotRequest", output = "204, or 409 when the version is not newer", access = "session", caller = "a live room of the page of an installed app", trail = { none = "a change inside an app: the trail says who may do what, not what an app holds" } }
+"POST /apps/{plugin}/live/{kind}/{id}/leave" = { input = "LiveLeaveRequest", output = "204", access = "session", caller = "a live room of the page of an installed app", trail = { none = "a change inside an app: the trail says who may do what, not what an app holds" } }
+"POST /apps/{plugin}/uploads" = { input = "the bytes of one file, ?name=", returns = "{id, name, size}: the upload a page visit names in X-Plugin-Files", access = "session", caller = "the file field of the page of an installed app", trail = { none = "a change inside an app: the trail says who may do what, not what an app holds" } }
 "GET /apps/{plugin}/files/{viewer}/{presentation}/{blob}" = { returns = "a file a page of this app shows to this viewer, at a signed address that ends after an hour", access = "session", caller = "addresses the server writes into the files prop" }
 "GET /apps/{plugin}/drive/{viewer}/{presentation}/{node}" = { returns = "a Drive file a page of this app shows to this viewer: chosen for the app, readable by the viewer, newest content, Range supported, at a signed address that ends after an hour", access = "session", caller = "addresses the server writes into the files prop" }
 "GET /about" = { page = "About", props = "about: AboutView", access = "public" }
@@ -23,34 +23,34 @@
 "GET /" = { redirect = "/home or /files by the personal choice", access = "session" }
 "GET /home" = { page = "home/Home", props = "home: HomeView, agenda: AgendaEntry[]", access = "session" }
 "GET /ai/status" = { returns = "AiPublicStatus (whether the built-in AI assistant is enabled and which apps are allowed)", access = "session" }
-"POST /ai/chat" = { input = "AiChatRequest", returns = "AiChatResponse (context-aware tool-calling reply with traces, previews, rich AiBlocks and optional confirmation cards)", access = "session" }
-"POST /ai/chat/stream" = { input = "AiChatRequest", returns = "text/event-stream of AiStreamEvent (deltas, tool traces, rich AiBlocks, pending actions and final response)", access = "session" }
-"POST /ai/confirm" = { input = "AiConfirmRequest", returns = "AiConfirmResponse (approve or cancel a pending write/external AI action)", access = "session" }
-"POST /ai/block/action" = { input = "AiBlockActionRequest", returns = "AiBlockActionResponse (execute an inline block action or export an AI visual block to Drive)", access = "session" }
+"POST /ai/chat" = { input = "AiChatRequest", returns = "AiChatResponse (context-aware tool-calling reply with traces, previews, rich AiBlocks and optional confirmation cards)", access = "session", trail = { action = "ai.tool", by = "handler" } }
+"POST /ai/chat/stream" = { input = "AiChatRequest", returns = "text/event-stream of AiStreamEvent (deltas, tool traces, rich AiBlocks, pending actions and final response)", access = "session", trail = { action = "ai.tool", by = "handler" } }
+"POST /ai/confirm" = { input = "AiConfirmRequest", returns = "AiConfirmResponse (approve or cancel a pending write/external AI action)", access = "session", trail = { action = "ai.tool", by = "handler" } }
+"POST /ai/block/action" = { input = "AiBlockActionRequest", returns = "AiBlockActionResponse (execute an inline block action or export an AI visual block to Drive)", access = "session", trail = { none = "a file the person has made for themselves" } }
 "GET /admin/ai" = { page = "admin/Ai", props = "settings: AiSettingsView", access = "admin" }
 "GET /admin/network" = { page = "admin/Network", props = "network: NetworkAdminView", access = "admin" }
-"PUT /admin/network/zones" = { input = "UpdateZonesRequest", returns = "redirect back after saving the network zones, CIDRs and proxy header mapping; errors.zones when refused", access = "admin" }
-"PUT /admin/network/policies" = { input = "UpdatePoliciesRequest", returns = "redirect back after saving the zone exposure policies of apps and plugins; errors.policies when refused", access = "admin" }
-"PUT /admin/network/refused" = { input = "UpdateRefusedNetworksRequest", returns = "redirect back after saving the networks apps never connect to; errors.refused when refused", access = "admin" }
+"PUT /admin/network/zones" = { input = "UpdateZonesRequest", returns = "redirect back after saving the network zones, CIDRs and proxy header mapping; errors.zones when refused", access = "admin", trail = { action = "admin.network.zones", object = "settings" } }
+"PUT /admin/network/policies" = { input = "UpdatePoliciesRequest", returns = "redirect back after saving the zone exposure policies of apps and plugins; errors.policies when refused", access = "admin", trail = { action = "admin.network.policies", object = "settings" } }
+"PUT /admin/network/refused" = { input = "UpdateRefusedNetworksRequest", returns = "redirect back after saving the networks apps never connect to; errors.refused when refused", access = "admin", trail = { action = "admin.network.refused", object = "settings" } }
 "GET /admin/store" = { page = "admin/Store", props = "store: PluginStoreView, engine: ComponentEngineView (query select = plugin:digest,… adds the review)", access = "admin" }
 "GET /store" = { page = "store/Store", props = "view: StorePageView (query section, category, q; stored data only)", access = "admin" }
 "GET /store/apps/{id}" = { page = "store/App", props = "app: StoreAppView (query install adds the offer to confirm)", access = "admin" }
 "GET /admin/apps/{id}" = { page = "admin/App", props = "app: AdminAppView", access = "admin" }
-"POST /admin/store/registries" = { input = "CreateRegistryRequest", returns = "redirect back after adding a plugin registry; a refused value answers as a field error", access = "admin" }
-"POST /admin/store/registries/{id}/sync" = { returns = "redirect back after reading the registry again; what went wrong answers as a field error", access = "admin" }
-"PUT /admin/store/registries/{id}/component-trust" = { input = "{trusted: boolean}", returns = "redirect back after updating component registry trust", access = "admin" }
-"PUT /admin/plugins/{id}/component-desired" = { input = "{enabled: boolean}", returns = "redirect back after updating desired component state", access = "admin" }
-"PUT /admin/plugins/components/approvals" = { input = "{consumer, consumerDigest, interface, provider, providerDigest, approved: boolean}", returns = "redirect back after approving or revoking one binding", access = "admin" }
-"PUT /admin/plugins/components/subscriptions" = { input = "{consumer, consumerDigest, source, name, approved: boolean}", returns = "redirect back after approving or revoking one event subscription", access = "admin" }
-"PUT /admin/plugins/components/grants" = { input = "{plugin, digest (to grant), capability, resource?: string, granted: boolean}", returns = "redirect back after granting or revoking a declared capability", access = "admin" }
-"PUT /admin/plugins/{id}/component-secrets" = { input = "{name: string, value: string | null, host: string | null}", returns = "redirect back after keeping or removing one key the app names; the value is never sent back", access = "admin" }
-"DELETE /admin/plugins/{id}/component-keys" = { input = "{tenant: string, name: string}", returns = "redirect back after deleting one key a.cloud made for the app", access = "admin" }
-"PUT /admin/plugins/{id}/component-servers" = { input = "{need: string, host: string, port: number, inNetwork: boolean, ca: string | null}", returns = "redirect back after an administrator enters one server the app asks for", access = "admin" }
-"PUT /admin/plugins/{id}/component-servers/network" = { input = "{host: string, port: number}", returns = "redirect back after an administrator allows an entered server inside their own network; its certificate authority stays", access = "admin" }
-"DELETE /admin/plugins/{id}/component-servers" = { input = "{host: string, port: number}", returns = "redirect back after removing one server and the keys bound to it", access = "admin" }
-"PUT /admin/plugins/{id}/component-settings" = { input = "{values: {[name: string]: string | number | boolean | null}}", returns = "redirect back after writing the given settings of an app together; errors.<name> is required, number, choice, long or unknown", access = "admin" }
-"POST /admin/plugins/components/activate" = { input = "{artifacts: {plugin, digest}[], expectedRevision: number, cutover?: drain | revoke}", returns = "redirect back; errors.revision on a conflict, errors.generation when refused", access = "admin" }
-"POST /admin/plugins/components/rollback" = { input = "{generation: number, expectedRevision: number, cutover?: drain | revoke}", returns = "redirect back; errors.revision on a conflict, errors.generation when refused", access = "admin" }
+"POST /admin/store/registries" = { input = "CreateRegistryRequest", returns = "redirect back after adding a plugin registry; a refused value answers as a field error", access = "admin", trail = { action = "admin.registry.add", object = "registry" } }
+"POST /admin/store/registries/{id}/sync" = { returns = "redirect back after reading the registry again; what went wrong answers as a field error", access = "admin", trail = { action = "admin.registry.sync", object = "registry" } }
+"PUT /admin/store/registries/{id}/component-trust" = { input = "{trusted: boolean}", returns = "redirect back after updating component registry trust", access = "admin", trail = { action = "admin.registry.trust", object = "registry" } }
+"PUT /admin/plugins/{id}/component-desired" = { input = "{enabled: boolean}", returns = "redirect back after updating desired component state", access = "admin", trail = { action = "admin.plugin.switch", object = "plugin" } }
+"PUT /admin/plugins/components/approvals" = { input = "{consumer, consumerDigest, interface, provider, providerDigest, approved: boolean}", returns = "redirect back after approving or revoking one binding", access = "admin", trail = { action = "admin.plugin.connection", object = "plugin" } }
+"PUT /admin/plugins/components/subscriptions" = { input = "{consumer, consumerDigest, source, name, approved: boolean}", returns = "redirect back after approving or revoking one event subscription", access = "admin", trail = { action = "admin.plugin.subscription", object = "plugin" } }
+"PUT /admin/plugins/components/grants" = { input = "{plugin, digest (to grant), capability, resource?: string, granted: boolean}", returns = "redirect back after granting or revoking a declared capability", access = "admin", trail = { action = "admin.plugin.permission", object = "plugin" } }
+"PUT /admin/plugins/{id}/component-secrets" = { input = "{name: string, value: string | null, host: string | null}", returns = "redirect back after keeping or removing one key the app names; the value is never sent back", access = "admin", trail = { action = "admin.plugin.secret", object = "plugin" } }
+"DELETE /admin/plugins/{id}/component-keys" = { input = "{tenant: string, name: string}", returns = "redirect back after deleting one key a.cloud made for the app", access = "admin", trail = { action = "admin.plugin.key_delete", object = "plugin" } }
+"PUT /admin/plugins/{id}/component-servers" = { input = "{need: string, host: string, port: number, inNetwork: boolean, ca: string | null}", returns = "redirect back after an administrator enters one server the app asks for", access = "admin", trail = { action = "component.server.approve", by = "core" } }
+"PUT /admin/plugins/{id}/component-servers/network" = { input = "{host: string, port: number}", returns = "redirect back after an administrator allows an entered server inside their own network; its certificate authority stays", access = "admin", trail = { action = "component.server.approve", by = "core" } }
+"DELETE /admin/plugins/{id}/component-servers" = { input = "{host: string, port: number}", returns = "redirect back after removing one server and the keys bound to it", access = "admin", trail = { action = "component.server.remove", by = "core" } }
+"PUT /admin/plugins/{id}/component-settings" = { input = "{values: {[name: string]: string | number | boolean | null}}", returns = "redirect back after writing the given settings of an app together; errors.<name> is required, number, choice, long or unknown", access = "admin", trail = { action = "admin.plugin.settings", object = "plugin" } }
+"POST /admin/plugins/components/activate" = { input = "{artifacts: {plugin, digest}[], expectedRevision: number, cutover?: drain | revoke}", returns = "redirect back; errors.revision on a conflict, errors.generation when refused", access = "admin", trail = { action = "admin.plugin.activate", object = "plugin" } }
+"POST /admin/plugins/components/rollback" = { input = "{generation: number, expectedRevision: number, cutover?: drain | revoke}", returns = "redirect back; errors.revision on a conflict, errors.generation when refused", access = "admin", trail = { action = "admin.plugin.rollback", object = "plugin" } }
 "GET /files" = { page = "files/Folder", props = "folder: FileEntry, crumbs: Crumb[], entries: EntryPage (the home folder); ?sort&dir&kind&people&modified&after&select", access = "session" }
 "GET /files/home" = { page = "files/Home", props = "home: FilesHome", access = "session" }
 "GET /files/folders/{id}" = { page = "files/Folder", props = "folder: FileEntry, crumbs: Crumb[], entries: EntryPage; ?sort&dir&kind&people&modified&after; ?select=<entry id> marks that entry selected in the list (the web reads it from the url)", access = "session" }
@@ -96,136 +96,136 @@ openers = "Openers"
 instance = "InstanceInfo"
 
 [visits]
-"POST /files/{id}/open" = { input = "OpenFileRequest", returns = "redirect to the page of the app, which was given this one file, writable only if the app writes and the person may", access = "session" }
-"POST /files/{id}/new" = { input = "NewFileRequest", returns = "redirect to the page of the app with the file just made from its template in this folder", access = "session" }
-"PUT /account/openers" = { input = "OpenerDefaultRequest", returns = "redirect back after choosing or clearing the app that opens this kind of file for the signed-in person", access = "session" }
-"PUT /admin/apps/{id}/opens" = { input = "AdminOpenerRequest", returns = "redirect back after making this app the default for a kind of file, or no longer", access = "admin" }
-"POST /store/apps/{id}/install" = { input = "InstallAppRequest", returns = "redirect back; 409 with the current StoreOfferView when the confirmation differs", access = "admin" }
-"PUT /admin/apps/{id}/enabled" = { input = "{enabled: boolean}", returns = "redirect back", access = "admin" }
-"DELETE /admin/apps/{id}" = { returns = "redirect back after removing a switched off app (query data=delete also deletes everything it stored); 409 while something needs it", access = "admin" }
-"DELETE /admin/apps/{id}/data" = { returns = "redirect back after deleting what a removed app left behind; 409 while it is installed", access = "admin" }
-"POST /admin/apps/{id}/allow" = { input = "StoreRefusal", returns = "redirect back after turning on again what an administrator had turned off", access = "admin" }
-"POST /admin/apps/{id}/version" = { input = "AppVersionRequest", returns = "redirect back", access = "admin" }
-"POST /setup" = { input = "SetupRequest", access = "guest" }
-"POST /login" = { input = "LoginRequest", access = "guest" }
-"POST /logout" = { access = "session" }
-"POST /login/flow/{token}" = { access = "session" }
-"POST /s/{token}/unlock" = { input = "PublicPasswordRequest", access = "public" }
-"PUT /account/start-page" = { input = "StartPageRequest", access = "session" }
-"PUT /account/profile" = { input = "UpdateProfileRequest", access = "session" }
-"PUT /account/notifications" = { input = "NotificationPreferenceRequest", access = "session" }
-"DELETE /account" = { input = "DeleteAccountRequest", access = "session" }
-"DELETE /account/avatar" = { access = "session" }
-"PUT /admin/settings" = { input = "UpdateInstanceSettings", access = "admin" }
-"DELETE /admin/settings/logo" = { access = "admin" }
-"PUT /admin/ai" = { input = "{enabled, provider, endpoint, model, apiKey, clearApiKey, confirmation, disabledApps, allowExternalMcp}; apiKey null keeps the stored one", access = "admin" }
-"POST /admin/ai/test" = { returns = "redirect back with flash.aiTest: AiTestResult", access = "admin" }
-"PUT /admin/sending" = { input = "SaveOutgoingServerRequest; password null keeps the stored one, an empty username means the server asks for no login", access = "admin" }
-"DELETE /admin/sending" = { returns = "redirect back; nothing is sent any more", access = "admin" }
-"POST /admin/sending/test" = { input = "TestOutgoingServerRequest", returns = "redirect back with flash.sendingTest: OutgoingTestView", access = "admin" }
-"POST /admin/iam/rules" = { input = "IamRuleRequest", access = "admin" }
-"PUT /admin/iam/rules/{id}" = { input = "IamRuleRequest; built-in rules only change enabled", access = "admin" }
-"DELETE /admin/iam/rules/{id}" = { access = "admin" }
-"PUT /account/theme" = { input = "ThemeRequest", access = "session" }
-"POST /notifications/read" = { input = "ReadNotificationsRequest", output = "204; id = account-N, project-N or suite-N for one notification, app for all of one app, neither for everything; only the signed-in person's own", access = "session" }
-"PUT /account/password" = { input = "ChangePasswordRequest", access = "session" }
-"DELETE /account/agents/{id}" = { access = "session" }
-"DELETE /account/app-files/{plugin}/{node}" = { access = "session" }
-"DELETE /account/apps/{id}" = { access = "session" }
+"POST /files/{id}/open" = { input = "OpenFileRequest", returns = "redirect to the page of the app, which was given this one file, writable only if the app writes and the person may", access = "session", trail = { none = "a change of files: the activity of the file tells it" } }
+"POST /files/{id}/new" = { input = "NewFileRequest", returns = "redirect to the page of the app with the file just made from its template in this folder", access = "session", trail = { none = "a change of files: the activity of the file tells it" } }
+"PUT /account/openers" = { input = "OpenerDefaultRequest", returns = "redirect back after choosing or clearing the app that opens this kind of file for the signed-in person", access = "session", trail = { none = "a choice of the person for themselves that gives nobody a right" } }
+"PUT /admin/apps/{id}/opens" = { input = "AdminOpenerRequest", returns = "redirect back after making this app the default for a kind of file, or no longer", access = "admin", trail = { action = "component.open_default", by = "core" } }
+"POST /store/apps/{id}/install" = { input = "InstallAppRequest", returns = "redirect back; 409 with the current StoreOfferView when the confirmation differs", access = "admin", trail = { action = "admin.app.install", object = "app" } }
+"PUT /admin/apps/{id}/enabled" = { input = "{enabled: boolean}", returns = "redirect back", access = "admin", trail = { action = "admin.app.switch", object = "app" } }
+"DELETE /admin/apps/{id}" = { returns = "redirect back after removing a switched off app (query data=delete also deletes everything it stored); 409 while something needs it", access = "admin", trail = { action = "admin.app.remove", object = "app" } }
+"DELETE /admin/apps/{id}/data" = { returns = "redirect back after deleting what a removed app left behind; 409 while it is installed", access = "admin", trail = { action = "admin.app.delete_data", object = "app" } }
+"POST /admin/apps/{id}/allow" = { input = "StoreRefusal", returns = "redirect back after turning on again what an administrator had turned off", access = "admin", trail = { action = "admin.app.allow", object = "app" } }
+"POST /admin/apps/{id}/version" = { input = "AppVersionRequest", returns = "redirect back", access = "admin", trail = { action = "admin.app.version", object = "app" } }
+"POST /setup" = { input = "SetupRequest", access = "guest", trail = { none = "the first start: there is no account yet that could be named" } }
+"POST /login" = { input = "LoginRequest", access = "guest", trail = { action = "auth.login", by = "handler" } }
+"POST /logout" = { access = "session", trail = { none = "a person ends their own session" } }
+"POST /login/flow/{token}" = { access = "session", trail = { action = "app_password.grant", object = "client" } }
+"POST /s/{token}/unlock" = { input = "PublicPasswordRequest", access = "public", trail = { none = "a guest opens a shared link, no account is touched" } }
+"PUT /account/start-page" = { input = "StartPageRequest", access = "session", trail = { none = "a choice of the person for themselves that gives nobody a right" } }
+"PUT /account/profile" = { input = "UpdateProfileRequest", access = "session", trail = { none = "a choice of the person for themselves that gives nobody a right" } }
+"PUT /account/notifications" = { input = "NotificationPreferenceRequest", access = "session", trail = { none = "a choice of the person for themselves that gives nobody a right" } }
+"DELETE /account" = { input = "DeleteAccountRequest", access = "session", trail = { action = "account.delete", by = "handler" } }
+"DELETE /account/avatar" = { access = "session", trail = { none = "a choice of the person for themselves that gives nobody a right" } }
+"PUT /admin/settings" = { input = "UpdateInstanceSettings", access = "admin", trail = { action = "instance.settings.update", by = "core" } }
+"DELETE /admin/settings/logo" = { access = "admin", trail = { action = "instance.logo.remove", by = "core" } }
+"PUT /admin/ai" = { input = "{enabled, provider, endpoint, model, apiKey, clearApiKey, confirmation, disabledApps, allowExternalMcp}; apiKey null keeps the stored one", access = "admin", trail = { action = "admin.ai.update", object = "settings" } }
+"POST /admin/ai/test" = { returns = "redirect back with flash.aiTest: AiTestResult", access = "admin", trail = { none = "changes nothing" } }
+"PUT /admin/sending" = { input = "SaveOutgoingServerRequest; password null keeps the stored one, an empty username means the server asks for no login", access = "admin", trail = { action = "admin.sending.set", object = "settings" } }
+"DELETE /admin/sending" = { returns = "redirect back; nothing is sent any more", access = "admin", trail = { action = "admin.sending.remove", object = "settings" } }
+"POST /admin/sending/test" = { input = "TestOutgoingServerRequest", returns = "redirect back with flash.sendingTest: OutgoingTestView", access = "admin", trail = { none = "changes nothing" } }
+"POST /admin/iam/rules" = { input = "IamRuleRequest", access = "admin", trail = { action = "iam.rule.create", by = "core" } }
+"PUT /admin/iam/rules/{id}" = { input = "IamRuleRequest; built-in rules only change enabled", access = "admin", trail = { action = "iam.rule.update", by = "core" } }
+"DELETE /admin/iam/rules/{id}" = { access = "admin", trail = { action = "iam.rule.delete", by = "core" } }
+"PUT /account/theme" = { input = "ThemeRequest", access = "session", trail = { none = "a choice of the person for themselves that gives nobody a right" } }
+"POST /notifications/read" = { input = "ReadNotificationsRequest", output = "204; id = account-N, project-N or suite-N for one notification, app for all of one app, neither for everything; only the signed-in person's own", access = "session", trail = { none = "a choice of the person for themselves that gives nobody a right" } }
+"PUT /account/password" = { input = "ChangePasswordRequest", access = "session", trail = { action = "account.password.change", object = "user" } }
+"DELETE /account/agents/{id}" = { access = "session", trail = { action = "agent.access.revoke", object = "agent" } }
+"DELETE /account/app-files/{plugin}/{node}" = { access = "session", trail = { none = "a change of files: the activity of the file tells it" } }
+"DELETE /account/apps/{id}" = { access = "session", trail = { action = "app_password.revoke", object = "app_password" } }
 "GET /auth/sso/{slug}/redirect" = { access = "guest" }
 "GET /auth/sso/{slug}/callback" = { access = "public", caller = "identity provider" }
-"POST /account/sso/{slug}/link" = { access = "session" }
-"POST /account/sso/confirm" = { access = "session" }
-"DELETE /account/sso/confirm" = { access = "session" }
-"DELETE /account/identities/{id}" = { access = "session" }
-"DELETE /account/sessions/{id}" = { access = "session" }
-"DELETE /account/sessions" = { access = "session" }
-"DELETE /account/apps" = { access = "session" }
-"POST /account/notices/read" = { access = "session" }
-"PUT /admin/audit/settings" = { input = "AuditSettings", access = "admin" }
-"POST /login/challenge" = { input = "CodeRequest", access = "guest" }
-"POST /login/challenge/passkey" = { input = "PasskeyAssertion", access = "guest" }
-"POST /login/passkey" = { input = "PasskeyAssertion", access = "guest" }
-"DELETE /account/security/totp" = { access = "session" }
-"POST /account/security/passkeys" = { input = "PasskeyRegistration", access = "session" }
-"DELETE /account/security/passkeys/{id}" = { access = "session" }
-"DELETE /admin/users/{id}/second-factor" = { access = "admin" }
-"PUT /admin/users/{id}/groups" = { input = "UserGroupsRequest", access = "admin" }
-"DELETE /admin/users/{id}/sessions" = { access = "admin" }
-"DELETE /admin/users/{id}/sessions/{session}" = { access = "admin" }
-"DELETE /admin/invitations/{id}" = { access = "admin" }
-"POST /invite/{token}" = { input = "username, password", access = "public" }
-"POST /admin/sso/providers" = { input = "ProviderRequest", access = "admin" }
-"PUT /admin/sso/providers/{id}" = { input = "ProviderRequest", access = "admin" }
-"DELETE /admin/sso/providers/{id}" = { access = "admin" }
-"PUT /admin/sso/settings" = { input = "SsoSettings", access = "admin" }
-"PUT /admin/security/password-policy" = { input = "PasswordPolicyRequest", access = "admin" }
-"DELETE /admin/security/sessions" = { access = "admin" }
-"DELETE /admin/security/users/{id}/tokens" = { access = "admin" }
-"POST /files/folders" = { input = "CreateFolderRequest", access = "session" }
-"POST /files/{id}/relocate" = { input = "RelocateRequest", access = "session" }
-"POST /files/actions" = { input = "FilesActionRequest", returns = "redirect back; every file is checked before any is changed, errors name the refused ones as files.<id>", access = "session" }
-"DELETE /files/trash" = { access = "session" }
-"POST /versions/{id}/restore" = { access = "session" }
+"POST /account/sso/{slug}/link" = { access = "session", trail = { none = "only prepares or asks, the step that follows is recorded" } }
+"POST /account/sso/confirm" = { access = "session", trail = { action = "sso.identity.link", object = "user" } }
+"DELETE /account/sso/confirm" = { access = "session", trail = { none = "only prepares or asks, the step that follows is recorded" } }
+"DELETE /account/identities/{id}" = { access = "session", trail = { action = "sso.identity.unlink", object = "identity" } }
+"DELETE /account/sessions/{id}" = { access = "session", trail = { action = "session.end", object = "session" } }
+"DELETE /account/sessions" = { access = "session", trail = { action = "session.end_others", object = "user" } }
+"DELETE /account/apps" = { access = "session", trail = { action = "app_password.revoke_all", object = "app_password" } }
+"POST /account/notices/read" = { access = "session", trail = { none = "a choice of the person for themselves that gives nobody a right" } }
+"PUT /admin/audit/settings" = { input = "AuditSettings", access = "admin", trail = { action = "admin.audit_settings.update", object = "settings" } }
+"POST /login/challenge" = { input = "CodeRequest", access = "guest", trail = { action = "auth.login", by = "handler" } }
+"POST /login/challenge/passkey" = { input = "PasskeyAssertion", access = "guest", trail = { action = "auth.login", by = "handler" } }
+"POST /login/passkey" = { input = "PasskeyAssertion", access = "guest", trail = { action = "auth.login", by = "handler" } }
+"DELETE /account/security/totp" = { access = "session", trail = { action = "two_factor.totp.disable", object = "user" } }
+"POST /account/security/passkeys" = { input = "PasskeyRegistration", access = "session", trail = { action = "two_factor.passkey.add", object = "user" } }
+"DELETE /account/security/passkeys/{id}" = { access = "session", trail = { action = "two_factor.passkey.remove", object = "passkey" } }
+"DELETE /admin/users/{id}/second-factor" = { access = "admin", trail = { action = "admin.user.second_factor_reset", object = "user" } }
+"PUT /admin/users/{id}/groups" = { input = "UserGroupsRequest", access = "admin", trail = { action = "admin.user.groups", object = "user" } }
+"DELETE /admin/users/{id}/sessions" = { access = "admin", trail = { action = "admin.user.sessions_end", object = "user" } }
+"DELETE /admin/users/{id}/sessions/{session}" = { access = "admin", trail = { action = "admin.user.session_end", object = "user" } }
+"DELETE /admin/invitations/{id}" = { access = "admin", trail = { action = "admin.invitation.revoke", object = "invitation" } }
+"POST /invite/{token}" = { input = "username, password", access = "public", trail = { action = "invitation.accept", by = "handler" } }
+"POST /admin/sso/providers" = { input = "ProviderRequest", access = "admin", trail = { action = "sso.provider.create", object = "provider" } }
+"PUT /admin/sso/providers/{id}" = { input = "ProviderRequest", access = "admin", trail = { action = "sso.provider.update", object = "provider" } }
+"DELETE /admin/sso/providers/{id}" = { access = "admin", trail = { action = "sso.provider.delete", object = "provider" } }
+"PUT /admin/sso/settings" = { input = "SsoSettings", access = "admin", trail = { action = "admin.identity_settings.update", object = "settings" } }
+"PUT /admin/security/password-policy" = { input = "PasswordPolicyRequest", access = "admin", trail = { action = "admin.password_policy.update", object = "settings" } }
+"DELETE /admin/security/sessions" = { access = "admin", trail = { action = "admin.sessions.end_all", object = "settings" } }
+"DELETE /admin/security/users/{id}/tokens" = { access = "admin", trail = { action = "admin.tokens.revoke", object = "user" } }
+"POST /files/folders" = { input = "CreateFolderRequest", access = "session", trail = { none = "a change of files: the activity of the file tells it" } }
+"POST /files/{id}/relocate" = { input = "RelocateRequest", access = "session", trail = { none = "a change of files: the activity of the file tells it" } }
+"POST /files/actions" = { input = "FilesActionRequest", returns = "redirect back; every file is checked before any is changed, errors name the refused ones as files.<id>", access = "session", trail = { none = "a change of files: the activity of the file tells it" } }
+"DELETE /files/trash" = { access = "session", trail = { none = "a change of files: the activity of the file tells it" } }
+"POST /versions/{id}/restore" = { access = "session", trail = { none = "a change of files: the activity of the file tells it" } }
 "GET /versions/{id}/content" = { output = "the bytes of an older version, as a download; 404 for versions of files the person cannot read", access = "session" }
-"POST /admin/users" = { input = "CreateUserRequest", access = "admin" }
-"PUT /admin/users/{id}" = { input = "UpdateUserRequest", access = "admin" }
-"PUT /admin/users/{id}/password" = { input = "ResetPasswordRequest", access = "admin" }
-"POST /admin/users/{id}/email-confirmation" = { access = "admin" }
-"DELETE /admin/users/{id}" = { input = "DeleteUserRequest", access = "admin" }
-"POST /admin/users/{id}/restore" = { access = "admin" }
-"DELETE /admin/users/{id}/purge" = { access = "admin" }
-"POST /admin/groups" = { input = "CreateGroupRequest", access = "admin" }
-"DELETE /admin/groups/{id}" = { access = "admin" }
-"PUT /admin/groups/{id}/members" = { input = "SetMembersRequest", access = "admin" }
-"POST /admin/team-folders" = { input = "CreateTeamFolderRequest", access = "admin" }
-"PUT /admin/team-folders/{id}" = { input = "UpdateTeamFolderRequest", access = "admin" }
-"DELETE /admin/team-folders/{id}" = { access = "admin" }
-"POST /admin/team-folders/{id}/restore" = { access = "admin" }
-"DELETE /admin/team-folders/{id}/purge" = { access = "admin" }
-"PUT /admin/team-folders/{id}/groups" = { input = "SetTeamGroupRequest", access = "admin" }
-"DELETE /admin/team-folders/{id}/groups/{group}" = { access = "admin" }
+"POST /admin/users" = { input = "CreateUserRequest", access = "admin", trail = { action = "admin.user.create", object = "user" } }
+"PUT /admin/users/{id}" = { input = "UpdateUserRequest", access = "admin", trail = { action = "admin.user.update", object = "user" } }
+"PUT /admin/users/{id}/password" = { input = "ResetPasswordRequest", access = "admin", trail = { action = "admin.user.password_reset", object = "user" } }
+"POST /admin/users/{id}/email-confirmation" = { access = "admin", trail = { action = "admin.user.email_confirm", object = "user" } }
+"DELETE /admin/users/{id}" = { input = "DeleteUserRequest", access = "admin", trail = { action = "admin.user.delete", object = "user" } }
+"POST /admin/users/{id}/restore" = { access = "admin", trail = { action = "admin.user.restore", object = "user" } }
+"DELETE /admin/users/{id}/purge" = { access = "admin", trail = { action = "admin.user.purge", object = "user" } }
+"POST /admin/groups" = { input = "CreateGroupRequest", access = "admin", trail = { action = "admin.group.create", object = "group" } }
+"DELETE /admin/groups/{id}" = { access = "admin", trail = { action = "admin.group.delete", object = "group" } }
+"PUT /admin/groups/{id}/members" = { input = "SetMembersRequest", access = "admin", trail = { action = "admin.group.members", object = "group" } }
+"POST /admin/team-folders" = { input = "CreateTeamFolderRequest", access = "admin", trail = { action = "admin.team_folder.create", object = "team_folder" } }
+"PUT /admin/team-folders/{id}" = { input = "UpdateTeamFolderRequest", access = "admin", trail = { action = "admin.team_folder.update", object = "team_folder" } }
+"DELETE /admin/team-folders/{id}" = { access = "admin", trail = { action = "admin.team_folder.delete", object = "team_folder" } }
+"POST /admin/team-folders/{id}/restore" = { access = "admin", trail = { action = "admin.team_folder.restore", object = "team_folder" } }
+"DELETE /admin/team-folders/{id}/purge" = { access = "admin", trail = { action = "admin.team_folder.purge", object = "team_folder" } }
+"PUT /admin/team-folders/{id}/groups" = { input = "SetTeamGroupRequest", access = "admin", trail = { action = "admin.team_folder.access", object = "team_folder" } }
+"DELETE /admin/team-folders/{id}/groups/{group}" = { access = "admin", trail = { action = "admin.team_folder.access_remove", object = "team_folder" } }
 
 
 [http]
-"POST /hooks/{plugin}/{key}" = { caller = "outside services an app gave the address to", behaviour = "no sign-in: an outside service reports to one plugin. 404 unless the key names a live webhook, 413 over 1 MiB, 408 for a body slower than 10 s, 429 over the limits, 401 for a missing or wrong signature, else 202 and the handler runs as background work" }
+"POST /hooks/{plugin}/{key}" = { caller = "outside services an app gave the address to", behaviour = "no sign-in: an outside service reports to one plugin. 404 unless the key names a live webhook, 413 over 1 MiB, 408 for a body slower than 10 s, 429 over the limits, 401 for a missing or wrong signature, else 202 and the handler runs as background work", trail = { none = "a change inside an app: the trail says who may do what, not what an app holds" } }
 "GET /plugins/{plugin}/api" = { output = "the plugin's answer under a sandboxing policy", access = "session", caller = "plugin user interfaces and API clients" }
-"POST /plugins/{plugin}/api" = { output = "the plugin's answer under a sandboxing policy", access = "session", caller = "plugin user interfaces and API clients" }
-"PUT /plugins/{plugin}/api" = { output = "the plugin's answer under a sandboxing policy", access = "session", caller = "plugin user interfaces and API clients" }
-"PATCH /plugins/{plugin}/api" = { output = "the plugin's answer under a sandboxing policy", access = "session", caller = "plugin user interfaces and API clients" }
-"DELETE /plugins/{plugin}/api" = { output = "the plugin's answer under a sandboxing policy", access = "session", caller = "plugin user interfaces and API clients" }
+"POST /plugins/{plugin}/api" = { output = "the plugin's answer under a sandboxing policy", access = "session", caller = "plugin user interfaces and API clients", trail = { none = "a change inside an app: the trail says who may do what, not what an app holds" } }
+"PUT /plugins/{plugin}/api" = { output = "the plugin's answer under a sandboxing policy", access = "session", caller = "plugin user interfaces and API clients", trail = { none = "a change inside an app: the trail says who may do what, not what an app holds" } }
+"PATCH /plugins/{plugin}/api" = { output = "the plugin's answer under a sandboxing policy", access = "session", caller = "plugin user interfaces and API clients", trail = { none = "a change inside an app: the trail says who may do what, not what an app holds" } }
+"DELETE /plugins/{plugin}/api" = { output = "the plugin's answer under a sandboxing policy", access = "session", caller = "plugin user interfaces and API clients", trail = { none = "a change inside an app: the trail says who may do what, not what an app holds" } }
 "GET /plugins/{plugin}/api/{*path}" = { output = "the plugin's answer under a sandboxing policy", access = "session", caller = "plugin user interfaces and API clients" }
-"POST /plugins/{plugin}/api/{*path}" = { output = "the plugin's answer under a sandboxing policy", access = "session", caller = "plugin user interfaces and API clients" }
-"PUT /plugins/{plugin}/api/{*path}" = { output = "the plugin's answer under a sandboxing policy", access = "session", caller = "plugin user interfaces and API clients" }
-"PATCH /plugins/{plugin}/api/{*path}" = { output = "the plugin's answer under a sandboxing policy", access = "session", caller = "plugin user interfaces and API clients" }
-"DELETE /plugins/{plugin}/api/{*path}" = { output = "the plugin's answer under a sandboxing policy", access = "session", caller = "plugin user interfaces and API clients" }
-"POST /apps/{plugin}" = { returns = "redirect after a change the plugin accepted, or its errors", access = "session", caller = "the page of an installed app, at addresses it builds from the plugin" }
-"PUT /apps/{plugin}" = { returns = "redirect after a change the plugin accepted, or its errors", access = "session", caller = "the page of an installed app, at addresses it builds from the plugin" }
-"PATCH /apps/{plugin}" = { returns = "redirect after a change the plugin accepted, or its errors", access = "session", caller = "the page of an installed app, at addresses it builds from the plugin" }
-"DELETE /apps/{plugin}" = { returns = "redirect after a change the plugin accepted, or its errors", access = "session", caller = "the page of an installed app, at addresses it builds from the plugin" }
-"POST /apps/{plugin}/{*path}" = { returns = "redirect after a change the plugin accepted, or its errors", access = "session", caller = "the page of an installed app, at addresses it builds from the plugin" }
-"PUT /apps/{plugin}/{*path}" = { returns = "redirect after a change the plugin accepted, or its errors", access = "session", caller = "the page of an installed app, at addresses it builds from the plugin" }
-"PATCH /apps/{plugin}/{*path}" = { returns = "redirect after a change the plugin accepted, or its errors", access = "session", caller = "the page of an installed app, at addresses it builds from the plugin" }
-"DELETE /apps/{plugin}/{*path}" = { returns = "redirect after a change the plugin accepted, or its errors", access = "session", caller = "the page of an installed app, at addresses it builds from the plugin" }
+"POST /plugins/{plugin}/api/{*path}" = { output = "the plugin's answer under a sandboxing policy", access = "session", caller = "plugin user interfaces and API clients", trail = { none = "a change inside an app: the trail says who may do what, not what an app holds" } }
+"PUT /plugins/{plugin}/api/{*path}" = { output = "the plugin's answer under a sandboxing policy", access = "session", caller = "plugin user interfaces and API clients", trail = { none = "a change inside an app: the trail says who may do what, not what an app holds" } }
+"PATCH /plugins/{plugin}/api/{*path}" = { output = "the plugin's answer under a sandboxing policy", access = "session", caller = "plugin user interfaces and API clients", trail = { none = "a change inside an app: the trail says who may do what, not what an app holds" } }
+"DELETE /plugins/{plugin}/api/{*path}" = { output = "the plugin's answer under a sandboxing policy", access = "session", caller = "plugin user interfaces and API clients", trail = { none = "a change inside an app: the trail says who may do what, not what an app holds" } }
+"POST /apps/{plugin}" = { returns = "redirect after a change the plugin accepted, or its errors", access = "session", caller = "the page of an installed app, at addresses it builds from the plugin", trail = { none = "a change inside an app: the trail says who may do what, not what an app holds" } }
+"PUT /apps/{plugin}" = { returns = "redirect after a change the plugin accepted, or its errors", access = "session", caller = "the page of an installed app, at addresses it builds from the plugin", trail = { none = "a change inside an app: the trail says who may do what, not what an app holds" } }
+"PATCH /apps/{plugin}" = { returns = "redirect after a change the plugin accepted, or its errors", access = "session", caller = "the page of an installed app, at addresses it builds from the plugin", trail = { none = "a change inside an app: the trail says who may do what, not what an app holds" } }
+"DELETE /apps/{plugin}" = { returns = "redirect after a change the plugin accepted, or its errors", access = "session", caller = "the page of an installed app, at addresses it builds from the plugin", trail = { none = "a change inside an app: the trail says who may do what, not what an app holds" } }
+"POST /apps/{plugin}/{*path}" = { returns = "redirect after a change the plugin accepted, or its errors", access = "session", caller = "the page of an installed app, at addresses it builds from the plugin", trail = { none = "a change inside an app: the trail says who may do what, not what an app holds" } }
+"PUT /apps/{plugin}/{*path}" = { returns = "redirect after a change the plugin accepted, or its errors", access = "session", caller = "the page of an installed app, at addresses it builds from the plugin", trail = { none = "a change inside an app: the trail says who may do what, not what an app holds" } }
+"PATCH /apps/{plugin}/{*path}" = { returns = "redirect after a change the plugin accepted, or its errors", access = "session", caller = "the page of an installed app, at addresses it builds from the plugin", trail = { none = "a change inside an app: the trail says who may do what, not what an app holds" } }
+"DELETE /apps/{plugin}/{*path}" = { returns = "redirect after a change the plugin accepted, or its errors", access = "session", caller = "the page of an installed app, at addresses it builds from the plugin", trail = { none = "a change inside an app: the trail says who may do what, not what an app holds" } }
 "GET /apps/{plugin}/bundle/{file}" = { returns = "the script of the installed page, named by its digest", access = "session", caller = "the page of an installed app, at addresses it builds from the plugin" }
 "GET /plugin-realm" = { returns = "the sandboxed document a plugin page runs in", access = "public" }
 "GET /plugin-surface/{plugin}/{digest}/{surface}" = { returns = "the sandboxed document a surface of a plugin draws in, with the policy that ties it to the assets of one version, also of an edition an update replaced a short while ago", access = "session", caller = "the frame of a Surface element" }
 "GET /plugin-surface/{plugin}/{digest}/files/{*path}" = { returns = "one file from the assets folder for the shell itself, such as the icon of a file bar", access = "session", caller = "the file bar of the page of an installed app" }
 "GET /plugin-assets/{plugin}/{digest}/{variant}/{*path}" = { returns = "one file from the assets folder of the active version, immutable; of an edition replaced a short while ago only with the pass of a person who may open the app", access = "public", caller = "the sandboxed frame of a surface, which sends no cookie" }
-"POST /admin/users/import" = { input = "ImportUsersRequest", output = "ImportUsersResult; dryRun previews every problem without creating anything. Not a visit, because generated passwords are shown once and must not lie in the session", access = "admin" }
-"POST /admin/invitations" = { input = "CreateInvitationRequest", output = "CreatedInvitation; the link is shown once, only its hash is stored. Not a visit, because the link must not lie in the session", access = "admin" }
-"POST /login/challenge/passkey/options" = { output = "PasskeyRequestOptions", access = "guest" }
-"POST /login/passkey/options" = { input = "PasskeyLoginRequest", output = "PasskeyRequestOptions", access = "guest" }
-"POST /account/security/totp" = { output = "TotpSetup", access = "session" }
-"PUT /account/security/totp" = { input = "CodeRequest", output = "RecoveryCodes", access = "session" }
-"POST /account/security/recovery-codes" = { output = "RecoveryCodes", access = "session" }
-"POST /account/security/confirm" = { input = "ConfirmationRequest", output = "204", access = "session" }
-"POST /account/security/confirm/passkey/options" = { output = "PasskeyRequestOptions", access = "session" }
-"POST /account/security/confirm/passkey" = { input = "PasskeyAssertion", output = "204", access = "session" }
-"POST /account/security/passkeys/options" = { output = "PasskeyCreationOptions", access = "session" }
-"POST /account/agents" = { input = "CreateAgentTokenRequest", output = "CreatedAgentToken; not a visit, because the secret is shown once and must not lie in the session", access = "session" }
-"POST /account/apps" = { input = "CreateAppTokenRequest", output = "CreatedAppToken; not a visit, because the secret is shown once and must not lie in the session", access = "session" }
-"POST /files/select" = { output = "SelectedIds; ?folderId&kind&people&modified", access = "session" }
+"POST /admin/users/import" = { input = "ImportUsersRequest", output = "ImportUsersResult; dryRun previews every problem without creating anything. Not a visit, because generated passwords are shown once and must not lie in the session", access = "admin", trail = { action = "admin.user.import", object = "user" } }
+"POST /admin/invitations" = { input = "CreateInvitationRequest", output = "CreatedInvitation; the link is shown once, only its hash is stored. Not a visit, because the link must not lie in the session", access = "admin", trail = { action = "admin.invitation.create", object = "invitation" } }
+"POST /login/challenge/passkey/options" = { output = "PasskeyRequestOptions", access = "guest", trail = { none = "only prepares or asks, the step that follows is recorded" } }
+"POST /login/passkey/options" = { input = "PasskeyLoginRequest", output = "PasskeyRequestOptions", access = "guest", trail = { none = "only prepares or asks, the step that follows is recorded" } }
+"POST /account/security/totp" = { output = "TotpSetup", access = "session", trail = { none = "only prepares or asks, the step that follows is recorded" } }
+"PUT /account/security/totp" = { input = "CodeRequest", output = "RecoveryCodes", access = "session", trail = { action = "two_factor.totp.enable", object = "user" } }
+"POST /account/security/recovery-codes" = { output = "RecoveryCodes", access = "session", trail = { action = "two_factor.recovery.regenerate", object = "user" } }
+"POST /account/security/confirm" = { input = "ConfirmationRequest", output = "204", access = "session", trail = { none = "only prepares or asks, the step that follows is recorded" } }
+"POST /account/security/confirm/passkey/options" = { output = "PasskeyRequestOptions", access = "session", trail = { none = "only prepares or asks, the step that follows is recorded" } }
+"POST /account/security/confirm/passkey" = { input = "PasskeyAssertion", output = "204", access = "session", trail = { none = "only prepares or asks, the step that follows is recorded" } }
+"POST /account/security/passkeys/options" = { output = "PasskeyCreationOptions", access = "session", trail = { none = "only prepares or asks, the step that follows is recorded" } }
+"POST /account/agents" = { input = "CreateAgentTokenRequest", output = "CreatedAgentToken; not a visit, because the secret is shown once and must not lie in the session", access = "session", trail = { action = "agent.access.create", object = "agent" } }
+"POST /account/apps" = { input = "CreateAppTokenRequest", output = "CreatedAppToken; not a visit, because the secret is shown once and must not lie in the session", access = "session", trail = { action = "app_password.create", object = "app_password" } }
+"POST /files/select" = { output = "SelectedIds; ?folderId&kind&people&modified", access = "session", trail = { none = "changes nothing" } }
 "GET /files/archive" = { output = "application/zip; ?ids=1,2,3 (at most 5000 files and folders with up to 100000 entries and 8 MiB of paths in them, 422 above; HEAD tells before the download; sent while it is made; a source that fails breaks the connection)", access = "session" }
 "GET /search" = { output = "SearchAnswer; ?q=&mode=instant|full&kinds=file,person,plugin&limit=&cursor=&from=&to=&in=&longer=true; late names what was not searched in time, so an answer with late is incomplete; longer=true gives every part 5 s instead of 200 or 400 ms; without mode the start page parts (files, people, events, pages) are filled as before and a part that is slow or fails is empty and named in late; always groups of the instant mode: titles only, at most 3 per type, typos tolerated, operators von: typ: in: vor: nach: am: and date words in German and English parsed into parsed; a browser navigation (Accept: text/html first) is redirected to /search/results with the same query", access = "session", caller = "header search box, start page" }
 "GET /search/full" = { output = "SearchAnswer; ?q=&kinds=&limit= (at most 50 per page)&cursor=&from=&to=&in=&longer=true; words in German and English by stem, titles, meaning when the embedding service is on (semantic tells), fused by reciprocal rank, snippets with marks, facets of types, people and dates counted from the permission pre-filtered set and approximate; every hit and every snippet is verified by the owning domain for the signed-in person before it is read", access = "session", caller = "full search page (features/search)" }
@@ -235,38 +235,38 @@ instance = "InstanceInfo"
 "GET /files/folders/{id}/children" = { output = "FolderView; folder browser of the move dialog", access = "session" }
 "GET /files/{id}/activity" = { output = "FileActivity[]; newest first, at most 100; 404 for people who cannot read the file", access = "session" }
 "GET /files/{id}/comments" = { output = "FileComment[]", access = "session" }
-"POST /files/{id}/comments" = { input = "NewFileComment", output = "FileComment; notifies the owner and everyone the file is shared with", access = "session" }
-"DELETE /files/{id}/comments/{comment}" = { output = "204; the author or the owner of the file", access = "session" }
+"POST /files/{id}/comments" = { input = "NewFileComment", output = "FileComment; notifies the owner and everyone the file is shared with", access = "session", trail = { none = "a change of files: the activity of the file tells it" } }
+"DELETE /files/{id}/comments/{comment}" = { output = "204; the author or the owner of the file", access = "session", trail = { none = "a change of files: the activity of the file tells it" } }
 "GET /account/app-files/{plugin}/{node}" = { output = "FileEntry", access = "session" }
-"POST /account/app-files/{plugin}/{node}/name" = { access = "session" }
-"POST /account/app-files/{plugin}/{node}/versions/{version}" = { access = "session" }
+"POST /account/app-files/{plugin}/{node}/name" = { access = "session", trail = { none = "a change of files: the activity of the file tells it" } }
+"POST /account/app-files/{plugin}/{node}/versions/{version}" = { access = "session", trail = { none = "a change of files: the activity of the file tells it" } }
 "GET /files/{id}/versions" = { output = "FileVersion[]", access = "session" }
 "GET /files/{id}/shares" = { output = "ShareView[]", access = "session" }
-"POST /files/{id}/shares" = { input = "CreateShareRequest", output = "ShareView", access = "session" }
-"PUT /shares/{id}" = { input = "UpdateShareRequest", output = "ShareView", access = "session" }
-"DELETE /shares/{id}" = { output = "204", access = "session" }
-"PUT /admin/iam/plugin-resources/{id}/manager" = { input = "IamPrincipalView", access = "admin", caller = "an administrator's API client; no page offers this yet" }
-"POST /admin/iam/check" = { input = "IamAccessCheckRequest", output = "IamAccessCheckView; the same decision the app takes, with every step", access = "admin" }
-"POST /admin/iam/who-can" = { input = "IamWhoCanRequest", output = "IamWhoCanEntry[]; everyone the action is allowed for, at most 1000 accounts", access = "admin" }
+"POST /files/{id}/shares" = { input = "CreateShareRequest", output = "ShareView", access = "session", trail = { action = "share.create", object = "file" } }
+"PUT /shares/{id}" = { input = "UpdateShareRequest", output = "ShareView", access = "session", trail = { action = "share.update", object = "share" } }
+"DELETE /shares/{id}" = { output = "204", access = "session", trail = { action = "share.delete", object = "share" } }
+"PUT /admin/iam/plugin-resources/{id}/manager" = { input = "IamPrincipalView", access = "admin", caller = "an administrator's API client; no page offers this yet", trail = { action = "admin.plugin_resource.manager", object = "plugin_resource" } }
+"POST /admin/iam/check" = { input = "IamAccessCheckRequest", output = "IamAccessCheckView; the same decision the app takes, with every step", access = "admin", trail = { none = "changes nothing" } }
+"POST /admin/iam/who-can" = { input = "IamWhoCanRequest", output = "IamWhoCanEntry[]; everyone the action is allowed for, at most 1000 accounts", access = "admin", trail = { none = "changes nothing" } }
 "GET /admin/iam/users/{id}/access" = { output = "IamWhatCanView; the roles a person holds and what each allows or denies", access = "admin" }
 "GET /admin/users/{id}/deletion" = { output = "DeletionPlanView", access = "admin" }
 "GET /share-targets" = { output = "ShareTargets; ?q=", access = "session" }
 
-"POST /auth/sso/{slug}/backchannel-logout" = { input = "form logout_token", output = "{}; 400 {error}", access = "public", caller = "identity provider" }
+"POST /auth/sso/{slug}/backchannel-logout" = { input = "form logout_token", output = "{}; 400 {error}", access = "public", caller = "identity provider", trail = { none = "the identity provider ends a session, nobody here does" } }
 
-"PUT /admin/search/settings" = { input = "UpdateSearchEmbeddings", returns = "redirect back; a remote endpoint is refused with a field error unless confirmRemote is true, the confirmation and its author are recorded and audited, what apps store (kind plugin) stays excluded unless listed in kinds; rerank switches the reranker", access = "admin" }
-"POST /admin/search/backfill" = { returns = "redirect back; starts the backfill of all existing files unless one is running; the worker queues it in batches of 1,000 and waits while more than 5,000 jobs are pending; settings.backfill shows queued of total and the source in progress", access = "admin", caller = "admin search page, button Index everything" }
+"PUT /admin/search/settings" = { input = "UpdateSearchEmbeddings", returns = "redirect back; a remote endpoint is refused with a field error unless confirmRemote is true, the confirmation and its author are recorded and audited, what apps store (kind plugin) stays excluded unless listed in kinds; rerank switches the reranker", access = "admin", trail = { action = "search.embeddings.configure", by = "core" } }
+"POST /admin/search/backfill" = { returns = "redirect back; starts the backfill of all existing files unless one is running; the worker queues it in batches of 1,000 and waits while more than 5,000 jobs are pending; settings.backfill shows queued of total and the source in progress", access = "admin", caller = "admin search page, button Index everything", trail = { action = "admin.search.backfill", object = "settings" } }
 
 [streams]
 "GET /news/stream" = { returns = "server sent events that only say there is news for the signed-in person, so the page reads its notices again; ends with the session", access = "session", caller = "the shell of every page" }
 "GET /store/artwork/{sha256}" = { returns = "a stored picture or video of an app under a sandboxing policy, with byte ranges", access = "admin", caller = "images and video of the store pages" }
-"POST /account/avatar" = { input = "raw body, at most 512 kilobytes; png, jpeg or webp", output = "204; the picture is cropped square and stored as a 256 pixel png; only the signed-in person", access = "session" }
+"POST /account/avatar" = { input = "raw body, at most 512 kilobytes; png, jpeg or webp", output = "204; the picture is cropped square and stored as a 256 pixel png; only the signed-in person", access = "session", trail = { none = "a choice of the person for themselves that gives nobody a right" } }
 "GET /avatars/{id}" = { output = "image/png; any signed-in person; private, revalidated; 404 when the person has no picture", access = "session" }
 "GET /account/export.zip" = { output = "a zip download of the profile, settings and the list of files; the signed-in person only; three per hour", access = "session" }
 "GET /admin/audit/export" = { output = "a csv file of the audit events that match the filters, at most 100000 rows; admin only and audited as admin.audit.export; ?actor=&action=&object=&outcome=&q=&from=&to=", access = "admin" }
-"POST /admin/settings/logo" = { input = "raw body, at most 256 kilobytes; png, jpeg or webp (never svg)", output = "204; re-encoded as png", access = "admin" }
+"POST /admin/settings/logo" = { input = "raw body, at most 256 kilobytes; png, jpeg or webp (never svg)", output = "204; re-encoded as png", access = "admin", trail = { action = "instance.logo.set", by = "core" } }
 "GET /instance/logo" = { output = "image/png; public, so the login page can show it; 404 without a logo", access = "public" }
-"PUT /files" = { input = "raw body; ?parentId=&name=&modifiedAt=&onConflict=rename|replace", output = "FileEntry", access = "session" }
+"PUT /files" = { input = "raw body; ?parentId=&name=&modifiedAt=&onConflict=rename|replace", output = "FileEntry", access = "session", trail = { none = "a change of files: the activity of the file tells it" } }
 "GET /files/{id}/content" = { output = "bytes; Range; ETag; ?download=1", access = "session" }
 "GET /files/{id}/thumbnail" = { output = "image; ?size=256|1024&v=etag", access = "session" }
 "GET /s/{token}/files/{id}/content" = { output = "bytes; Range; ?download=1", access = "public" }
@@ -275,10 +275,10 @@ instance = "InstanceInfo"
 [nextcloud]
 "GET /status.php" = { behaviour = "installation state" }
 "GET /index.php/status.php" = { behaviour = "installation state" }
-"POST /login/v2" = { behaviour = "login flow v2 start" }
-"POST /index.php/login/v2" = { behaviour = "login flow v2 start" }
-"POST /login/v2/poll" = { behaviour = "login flow v2 poll" }
-"POST /index.php/login/v2/poll" = { behaviour = "login flow v2 poll" }
+"POST /login/v2" = { behaviour = "login flow v2 start", trail = { none = "only prepares or asks, the step that follows is recorded" } }
+"POST /index.php/login/v2" = { behaviour = "login flow v2 start", trail = { none = "only prepares or asks, the step that follows is recorded" } }
+"POST /login/v2/poll" = { behaviour = "login flow v2 poll", trail = { action = "app_password.create", object = "client" } }
+"POST /index.php/login/v2/poll" = { behaviour = "login flow v2 poll", trail = { action = "app_password.create", object = "client" } }
 "GET /avatar/{user}/{size}" = { behaviour = "generated initials avatar" }
 "GET /index.php/avatar/{user}/{size}" = { behaviour = "generated initials avatar" }
 "GET /core/preview" = { behaviour = "preview by file id or path" }
@@ -297,14 +297,14 @@ instance = "InstanceInfo"
 "GET /ocs/v2.php/cloud/users/{login}" = { behaviour = "user data" }
 "GET /index.php/ocs/v1.php/cloud/users/{login}" = { behaviour = "user data" }
 "GET /index.php/ocs/v2.php/cloud/users/{login}" = { behaviour = "user data" }
-"GET /ocs/v1.php/core/getapppassword" = { behaviour = "app password from the real password" }
-"GET /ocs/v2.php/core/getapppassword" = { behaviour = "app password from the real password" }
-"GET /index.php/ocs/v1.php/core/getapppassword" = { behaviour = "app password from the real password" }
-"GET /index.php/ocs/v2.php/core/getapppassword" = { behaviour = "app password from the real password" }
-"DELETE /ocs/v1.php/core/apppassword" = { behaviour = "revoke the calling app password" }
-"DELETE /ocs/v2.php/core/apppassword" = { behaviour = "revoke the calling app password" }
-"DELETE /index.php/ocs/v1.php/core/apppassword" = { behaviour = "revoke the calling app password" }
-"DELETE /index.php/ocs/v2.php/core/apppassword" = { behaviour = "revoke the calling app password" }
+"GET /ocs/v1.php/core/getapppassword" = { behaviour = "app password from the real password", trail = { action = "app_password.create", object = "app_password" } }
+"GET /ocs/v2.php/core/getapppassword" = { behaviour = "app password from the real password", trail = { action = "app_password.create", object = "app_password" } }
+"GET /index.php/ocs/v1.php/core/getapppassword" = { behaviour = "app password from the real password", trail = { action = "app_password.create", object = "app_password" } }
+"GET /index.php/ocs/v2.php/core/getapppassword" = { behaviour = "app password from the real password", trail = { action = "app_password.create", object = "app_password" } }
+"DELETE /ocs/v1.php/core/apppassword" = { behaviour = "revoke the calling app password", trail = { action = "app_password.revoke", object = "app_password" } }
+"DELETE /ocs/v2.php/core/apppassword" = { behaviour = "revoke the calling app password", trail = { action = "app_password.revoke", object = "app_password" } }
+"DELETE /index.php/ocs/v1.php/core/apppassword" = { behaviour = "revoke the calling app password", trail = { action = "app_password.revoke", object = "app_password" } }
+"DELETE /index.php/ocs/v2.php/core/apppassword" = { behaviour = "revoke the calling app password", trail = { action = "app_password.revoke", object = "app_password" } }
 "GET /ocs/v1.php/core/autocomplete/get" = { behaviour = "sharee autocomplete" }
 "GET /ocs/v2.php/core/autocomplete/get" = { behaviour = "sharee autocomplete" }
 "GET /index.php/ocs/v1.php/core/autocomplete/get" = { behaviour = "sharee autocomplete" }
@@ -317,22 +317,22 @@ instance = "InstanceInfo"
 "GET /ocs/v2.php/apps/files_sharing/api/v1/shares" = { behaviour = "list shares" }
 "GET /index.php/ocs/v1.php/apps/files_sharing/api/v1/shares" = { behaviour = "list shares" }
 "GET /index.php/ocs/v2.php/apps/files_sharing/api/v1/shares" = { behaviour = "list shares" }
-"POST /ocs/v1.php/apps/files_sharing/api/v1/shares" = { behaviour = "create a share" }
-"POST /ocs/v2.php/apps/files_sharing/api/v1/shares" = { behaviour = "create a share" }
-"POST /index.php/ocs/v1.php/apps/files_sharing/api/v1/shares" = { behaviour = "create a share" }
-"POST /index.php/ocs/v2.php/apps/files_sharing/api/v1/shares" = { behaviour = "create a share" }
+"POST /ocs/v1.php/apps/files_sharing/api/v1/shares" = { behaviour = "create a share", trail = { action = "share.create", object = "file" } }
+"POST /ocs/v2.php/apps/files_sharing/api/v1/shares" = { behaviour = "create a share", trail = { action = "share.create", object = "file" } }
+"POST /index.php/ocs/v1.php/apps/files_sharing/api/v1/shares" = { behaviour = "create a share", trail = { action = "share.create", object = "file" } }
+"POST /index.php/ocs/v2.php/apps/files_sharing/api/v1/shares" = { behaviour = "create a share", trail = { action = "share.create", object = "file" } }
 "GET /ocs/v1.php/apps/files_sharing/api/v1/shares/{id}" = { behaviour = "one share" }
 "GET /ocs/v2.php/apps/files_sharing/api/v1/shares/{id}" = { behaviour = "one share" }
 "GET /index.php/ocs/v1.php/apps/files_sharing/api/v1/shares/{id}" = { behaviour = "one share" }
 "GET /index.php/ocs/v2.php/apps/files_sharing/api/v1/shares/{id}" = { behaviour = "one share" }
-"PUT /ocs/v1.php/apps/files_sharing/api/v1/shares/{id}" = { behaviour = "update a share" }
-"PUT /ocs/v2.php/apps/files_sharing/api/v1/shares/{id}" = { behaviour = "update a share" }
-"PUT /index.php/ocs/v1.php/apps/files_sharing/api/v1/shares/{id}" = { behaviour = "update a share" }
-"PUT /index.php/ocs/v2.php/apps/files_sharing/api/v1/shares/{id}" = { behaviour = "update a share" }
-"DELETE /ocs/v1.php/apps/files_sharing/api/v1/shares/{id}" = { behaviour = "delete a share" }
-"DELETE /ocs/v2.php/apps/files_sharing/api/v1/shares/{id}" = { behaviour = "delete a share" }
-"DELETE /index.php/ocs/v1.php/apps/files_sharing/api/v1/shares/{id}" = { behaviour = "delete a share" }
-"DELETE /index.php/ocs/v2.php/apps/files_sharing/api/v1/shares/{id}" = { behaviour = "delete a share" }
+"PUT /ocs/v1.php/apps/files_sharing/api/v1/shares/{id}" = { behaviour = "update a share", trail = { action = "share.update", object = "share" } }
+"PUT /ocs/v2.php/apps/files_sharing/api/v1/shares/{id}" = { behaviour = "update a share", trail = { action = "share.update", object = "share" } }
+"PUT /index.php/ocs/v1.php/apps/files_sharing/api/v1/shares/{id}" = { behaviour = "update a share", trail = { action = "share.update", object = "share" } }
+"PUT /index.php/ocs/v2.php/apps/files_sharing/api/v1/shares/{id}" = { behaviour = "update a share", trail = { action = "share.update", object = "share" } }
+"DELETE /ocs/v1.php/apps/files_sharing/api/v1/shares/{id}" = { behaviour = "delete a share", trail = { action = "share.delete", object = "share" } }
+"DELETE /ocs/v2.php/apps/files_sharing/api/v1/shares/{id}" = { behaviour = "delete a share", trail = { action = "share.delete", object = "share" } }
+"DELETE /index.php/ocs/v1.php/apps/files_sharing/api/v1/shares/{id}" = { behaviour = "delete a share", trail = { action = "share.delete", object = "share" } }
+"DELETE /index.php/ocs/v2.php/apps/files_sharing/api/v1/shares/{id}" = { behaviour = "delete a share", trail = { action = "share.delete", object = "share" } }
 "GET /ocs/v1.php/apps/notifications/api/v2/notifications" = { behaviour = "always empty" }
 "GET /ocs/v2.php/apps/notifications/api/v2/notifications" = { behaviour = "always empty" }
 "GET /index.php/ocs/v1.php/apps/notifications/api/v2/notifications" = { behaviour = "always empty" }
@@ -346,35 +346,35 @@ instance = "InstanceInfo"
 "GET /ocs/v2.php/apps/groupfolders/folders" = { behaviour = "list team folders" }
 "GET /index.php/ocs/v1.php/apps/groupfolders/folders" = { behaviour = "list team folders" }
 "GET /index.php/ocs/v2.php/apps/groupfolders/folders" = { behaviour = "list team folders" }
-"POST /ocs/v1.php/apps/groupfolders/folders" = { behaviour = "create a team folder" }
-"POST /ocs/v2.php/apps/groupfolders/folders" = { behaviour = "create a team folder" }
-"POST /index.php/ocs/v1.php/apps/groupfolders/folders" = { behaviour = "create a team folder" }
-"POST /index.php/ocs/v2.php/apps/groupfolders/folders" = { behaviour = "create a team folder" }
+"POST /ocs/v1.php/apps/groupfolders/folders" = { behaviour = "create a team folder", trail = { action = "admin.team_folder.create", object = "team_folder" } }
+"POST /ocs/v2.php/apps/groupfolders/folders" = { behaviour = "create a team folder", trail = { action = "admin.team_folder.create", object = "team_folder" } }
+"POST /index.php/ocs/v1.php/apps/groupfolders/folders" = { behaviour = "create a team folder", trail = { action = "admin.team_folder.create", object = "team_folder" } }
+"POST /index.php/ocs/v2.php/apps/groupfolders/folders" = { behaviour = "create a team folder", trail = { action = "admin.team_folder.create", object = "team_folder" } }
 "GET /ocs/v1.php/apps/groupfolders/folders/{id}" = { behaviour = "one team folder" }
 "GET /ocs/v2.php/apps/groupfolders/folders/{id}" = { behaviour = "one team folder" }
 "GET /index.php/ocs/v1.php/apps/groupfolders/folders/{id}" = { behaviour = "one team folder" }
 "GET /index.php/ocs/v2.php/apps/groupfolders/folders/{id}" = { behaviour = "one team folder" }
-"DELETE /ocs/v1.php/apps/groupfolders/folders/{id}" = { behaviour = "delete a team folder" }
-"DELETE /ocs/v2.php/apps/groupfolders/folders/{id}" = { behaviour = "delete a team folder" }
-"DELETE /index.php/ocs/v1.php/apps/groupfolders/folders/{id}" = { behaviour = "delete a team folder" }
-"DELETE /index.php/ocs/v2.php/apps/groupfolders/folders/{id}" = { behaviour = "delete a team folder" }
-"POST /ocs/v1.php/apps/groupfolders/folders/{id}/mountpoint" = { behaviour = "rename a team folder" }
-"POST /ocs/v2.php/apps/groupfolders/folders/{id}/mountpoint" = { behaviour = "rename a team folder" }
-"POST /index.php/ocs/v1.php/apps/groupfolders/folders/{id}/mountpoint" = { behaviour = "rename a team folder" }
-"POST /index.php/ocs/v2.php/apps/groupfolders/folders/{id}/mountpoint" = { behaviour = "rename a team folder" }
-"POST /ocs/v1.php/apps/groupfolders/folders/{id}/quota" = { behaviour = "set the quota of a team folder" }
-"POST /ocs/v2.php/apps/groupfolders/folders/{id}/quota" = { behaviour = "set the quota of a team folder" }
-"POST /index.php/ocs/v1.php/apps/groupfolders/folders/{id}/quota" = { behaviour = "set the quota of a team folder" }
-"POST /index.php/ocs/v2.php/apps/groupfolders/folders/{id}/quota" = { behaviour = "set the quota of a team folder" }
-"POST /ocs/v1.php/apps/groupfolders/folders/{id}/groups" = { behaviour = "give a group access to a team folder" }
-"POST /ocs/v2.php/apps/groupfolders/folders/{id}/groups" = { behaviour = "give a group access to a team folder" }
-"POST /index.php/ocs/v1.php/apps/groupfolders/folders/{id}/groups" = { behaviour = "give a group access to a team folder" }
-"POST /index.php/ocs/v2.php/apps/groupfolders/folders/{id}/groups" = { behaviour = "give a group access to a team folder" }
-"POST /ocs/v1.php/apps/groupfolders/folders/{id}/groups/{group}" = { behaviour = "set the permissions of a group" }
-"POST /ocs/v2.php/apps/groupfolders/folders/{id}/groups/{group}" = { behaviour = "set the permissions of a group" }
-"POST /index.php/ocs/v1.php/apps/groupfolders/folders/{id}/groups/{group}" = { behaviour = "set the permissions of a group" }
-"POST /index.php/ocs/v2.php/apps/groupfolders/folders/{id}/groups/{group}" = { behaviour = "set the permissions of a group" }
-"DELETE /ocs/v1.php/apps/groupfolders/folders/{id}/groups/{group}" = { behaviour = "remove a group from a team folder" }
-"DELETE /ocs/v2.php/apps/groupfolders/folders/{id}/groups/{group}" = { behaviour = "remove a group from a team folder" }
-"DELETE /index.php/ocs/v1.php/apps/groupfolders/folders/{id}/groups/{group}" = { behaviour = "remove a group from a team folder" }
-"DELETE /index.php/ocs/v2.php/apps/groupfolders/folders/{id}/groups/{group}" = { behaviour = "remove a group from a team folder" }
+"DELETE /ocs/v1.php/apps/groupfolders/folders/{id}" = { behaviour = "delete a team folder", trail = { action = "admin.team_folder.delete", object = "team_folder" } }
+"DELETE /ocs/v2.php/apps/groupfolders/folders/{id}" = { behaviour = "delete a team folder", trail = { action = "admin.team_folder.delete", object = "team_folder" } }
+"DELETE /index.php/ocs/v1.php/apps/groupfolders/folders/{id}" = { behaviour = "delete a team folder", trail = { action = "admin.team_folder.delete", object = "team_folder" } }
+"DELETE /index.php/ocs/v2.php/apps/groupfolders/folders/{id}" = { behaviour = "delete a team folder", trail = { action = "admin.team_folder.delete", object = "team_folder" } }
+"POST /ocs/v1.php/apps/groupfolders/folders/{id}/mountpoint" = { behaviour = "rename a team folder", trail = { action = "admin.team_folder.update", object = "team_folder" } }
+"POST /ocs/v2.php/apps/groupfolders/folders/{id}/mountpoint" = { behaviour = "rename a team folder", trail = { action = "admin.team_folder.update", object = "team_folder" } }
+"POST /index.php/ocs/v1.php/apps/groupfolders/folders/{id}/mountpoint" = { behaviour = "rename a team folder", trail = { action = "admin.team_folder.update", object = "team_folder" } }
+"POST /index.php/ocs/v2.php/apps/groupfolders/folders/{id}/mountpoint" = { behaviour = "rename a team folder", trail = { action = "admin.team_folder.update", object = "team_folder" } }
+"POST /ocs/v1.php/apps/groupfolders/folders/{id}/quota" = { behaviour = "set the quota of a team folder", trail = { action = "admin.team_folder.update", object = "team_folder" } }
+"POST /ocs/v2.php/apps/groupfolders/folders/{id}/quota" = { behaviour = "set the quota of a team folder", trail = { action = "admin.team_folder.update", object = "team_folder" } }
+"POST /index.php/ocs/v1.php/apps/groupfolders/folders/{id}/quota" = { behaviour = "set the quota of a team folder", trail = { action = "admin.team_folder.update", object = "team_folder" } }
+"POST /index.php/ocs/v2.php/apps/groupfolders/folders/{id}/quota" = { behaviour = "set the quota of a team folder", trail = { action = "admin.team_folder.update", object = "team_folder" } }
+"POST /ocs/v1.php/apps/groupfolders/folders/{id}/groups" = { behaviour = "give a group access to a team folder", trail = { action = "admin.team_folder.access", object = "team_folder" } }
+"POST /ocs/v2.php/apps/groupfolders/folders/{id}/groups" = { behaviour = "give a group access to a team folder", trail = { action = "admin.team_folder.access", object = "team_folder" } }
+"POST /index.php/ocs/v1.php/apps/groupfolders/folders/{id}/groups" = { behaviour = "give a group access to a team folder", trail = { action = "admin.team_folder.access", object = "team_folder" } }
+"POST /index.php/ocs/v2.php/apps/groupfolders/folders/{id}/groups" = { behaviour = "give a group access to a team folder", trail = { action = "admin.team_folder.access", object = "team_folder" } }
+"POST /ocs/v1.php/apps/groupfolders/folders/{id}/groups/{group}" = { behaviour = "set the permissions of a group", trail = { action = "admin.team_folder.access", object = "team_folder" } }
+"POST /ocs/v2.php/apps/groupfolders/folders/{id}/groups/{group}" = { behaviour = "set the permissions of a group", trail = { action = "admin.team_folder.access", object = "team_folder" } }
+"POST /index.php/ocs/v1.php/apps/groupfolders/folders/{id}/groups/{group}" = { behaviour = "set the permissions of a group", trail = { action = "admin.team_folder.access", object = "team_folder" } }
+"POST /index.php/ocs/v2.php/apps/groupfolders/folders/{id}/groups/{group}" = { behaviour = "set the permissions of a group", trail = { action = "admin.team_folder.access", object = "team_folder" } }
+"DELETE /ocs/v1.php/apps/groupfolders/folders/{id}/groups/{group}" = { behaviour = "remove a group from a team folder", trail = { action = "admin.team_folder.access_remove", object = "team_folder" } }
+"DELETE /ocs/v2.php/apps/groupfolders/folders/{id}/groups/{group}" = { behaviour = "remove a group from a team folder", trail = { action = "admin.team_folder.access_remove", object = "team_folder" } }
+"DELETE /index.php/ocs/v1.php/apps/groupfolders/folders/{id}/groups/{group}" = { behaviour = "remove a group from a team folder", trail = { action = "admin.team_folder.access_remove", object = "team_folder" } }
+"DELETE /index.php/ocs/v2.php/apps/groupfolders/folders/{id}/groups/{group}" = { behaviour = "remove a group from a team folder", trail = { action = "admin.team_folder.access_remove", object = "team_folder" } }
