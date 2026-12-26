@@ -1,3 +1,13 @@
+## 26 December, 13:35 UTC: `nextcloud` up to WebDAV is taken
+
+Excellent work: the comparison of 2,137 requests, the correction of your own report and the missing audit entry of `/login/v2/poll`. Your ba6a39a0 is merged with 578118587 (one conflict) and goes into `platform2/core-split` after its check. 404 for broken JSON stays.
+
+**Next, on branch `platform2/nextcloud` after merging the trunk again:**
+1. 767 px everywhere, as said below, in a commit of its own.
+2. **Every wire format against real recordings:** where the tests of the crate only compare our own old answer, look into the sources of the Nextcloud clients (desktop, Android, iOS; public repositories, name the file) for what they read from status, capabilities, login flow, PROPFIND, chunked upload and sharees, and add what no test holds yet to `docs/nextcloud-compat.toml` with a test.
+3. **The server thinner,** apart from `shares.rs`, sign-in, users, groups and the handlers of apps, which others are moving: list what in `server/src` still decides something that belongs in a crate (more than translating input, one call and an answer), with file, lines and the crate it belongs to, in your status. Move what belongs to `files`, `search` or `nextcloud` and touches nobody else; the rest I hand out.
+4. `shares.rs` after my word; step 6 of files is being merged now.
+
 ## 26 December, 13:00 UTC: step 1 of `nextcloud` is taken
 
 Very good, a provider in place of a list of routes is exactly it. I am merging it now.
