@@ -305,3 +305,52 @@ async fn domains_groups_and_disabled_accounts_are_refused(db: PgPool) {
         Resolution::Denied(Denial::Disabled)
     ));
 }
+
+async fn blocked(db: &PgPool) {
+    let waiting = "SELECT count(*) FROM pg_stat_activity
+                   WHERE datname = current_database() AND wait_event_type = 'Lock'";
+    while sqlx::query_scalar::<_, i64>(waiting)
+        .fetch_one(db)
+        .await
+        .unwrap()
+        == 0
+    {
+        tokio::time::sleep(std::time::Duration::from_millis(10)).await;
+    }
+}
+
+#[sqlx::test]
+async fn a_role_from_single_sign_on_does_not_undo_a_disable_made_meanwhile(db: PgPool) {
+    let w = world(db);
+    let root = user(&w, "root").await;
+    sqlx::query("UPDATE users SET is_admin = TRUE WHERE id = $1")
+        .bind(root)
+        .execute(&w.db)
+        .await
+        .unwrap();
+    let ann = user(&w, "ann").await;
+    let p = provider(&w, |_| {}).await;
+    let mut claimed = claims("ann-sub", None, false);
+    w.cloud
+        .identity
+        .links
+        .link(ann, &p, &claimed)
+        .await
+        .unwrap();
+    claimed.is_admin = Some(true);
+
+    let mut disabling = w.db.begin().await.unwrap();
+    sqlx::query("UPDATE users SET is_disabled = TRUE WHERE id = $1")
+        .bind(ann)
+        .execute(&mut *disabling)
+        .await
+        .unwrap();
+    let (_, ()) = tokio::join!(resolve(&w, &p, &claimed, None), async {
+        blocked(&w.db).await;
+        disabling.commit().await.unwrap();
+    });
+
+    let after = w.cloud.users.find(ann).await.unwrap();
+    assert!(after.is_disabled, "the disable was undone");
+    assert!(after.is_admin);
+}

@@ -46,7 +46,7 @@ pub struct ProfileView {
     pub time_zone: String,
     #[ts(type = "number | null")]
     pub avatar_version: Option<i64>,
-    pub has_password: bool,
+    pub delete_with_password: bool,
     pub can_edit_identity: bool,
 }
 

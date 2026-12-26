@@ -8,6 +8,7 @@ mod filter;
 pub mod import;
 pub mod invitations;
 mod login;
+mod role;
 mod team_accounts;
 
 pub use filter::UserFilter;
