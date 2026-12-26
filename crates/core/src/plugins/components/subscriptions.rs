@@ -1,3 +1,4 @@
+use acloud_people::{Administrator, By};
 use std::collections::BTreeMap;
 
 use serde_json::json;
@@ -118,10 +119,11 @@ impl Permissions {
         &self,
         scope: &str,
         subscription: &ComponentSubscription,
-        actor: Option<i64>,
+        by: &By<'_>,
     ) -> Result<(), ComponentError> {
         check_scope(scope)?;
         let mut tx = acloud_base::transactions::begin(&self.db).await?;
+        let by = by.administering(&mut tx).await?;
         lock_scope(&mut tx, scope).await?;
         let refusal = ComponentRefusal::event(
             &subscription.consumer,
@@ -129,7 +131,7 @@ impl Permissions {
             &subscription.name,
         );
         decide(&mut tx, scope, &refusal, subscription.approved).await?;
-        if change_on(&mut tx, scope, subscription, actor).await? {
+        if change_on(&mut tx, scope, subscription, by).await? {
             bump_revision(&mut tx, scope).await?;
         }
         tx.commit().await?;
@@ -141,7 +143,7 @@ pub(super) async fn change_on(
     tx: &mut PgConnection,
     scope: &str,
     subscription: &ComponentSubscription,
-    actor: Option<i64>,
+    by: Administrator,
 ) -> Result<bool, ComponentError> {
     if !write(tx, scope, subscription).await? {
         return Ok(false);
@@ -155,7 +157,7 @@ pub(super) async fn change_on(
         "scope": scope, "source": subscription.source, "name": subscription.name,
         "consumer_digest": subscription.consumer_digest,
     });
-    record(tx, actor, action, &subscription.consumer, details).await?;
+    record(tx, by, action, &subscription.consumer, details).await?;
     Ok(true)
 }
 
@@ -164,7 +166,7 @@ pub(super) async fn replace_on(
     scope: &str,
     installed: &ArtifactRef,
     wanted: &[ComponentSubscription],
-    actor: Option<i64>,
+    by: Administrator,
 ) -> Result<(), ComponentError> {
     let held = declared_subscriptions(tx, scope, std::slice::from_ref(installed)).await?;
     let is_wanted = |one: &ComponentSubscription| {
@@ -185,14 +187,14 @@ pub(super) async fn replace_on(
             approved: false,
             ..gone
         };
-        change_on(tx, scope, &revoked, actor).await?;
+        change_on(tx, scope, &revoked, by).await?;
     }
     for one in wanted {
         let approved = ComponentSubscription {
             approved: true,
             ..one.clone()
         };
-        change_on(tx, scope, &approved, actor).await?;
+        change_on(tx, scope, &approved, by).await?;
     }
     Ok(())
 }

@@ -1,3 +1,4 @@
+use acloud_people::Administrator;
 use std::collections::BTreeMap;
 
 use sqlx::PgConnection;
@@ -234,7 +235,7 @@ pub(super) async fn insert_generation(
     tx: &mut PgConnection,
     generation: &Generation,
     candidates: &Candidates,
-    actor: Option<i64>,
+    by: Administrator,
 ) -> crate::Result<()> {
     sqlx::query(
         "INSERT INTO plugin_component_generations
@@ -244,7 +245,7 @@ pub(super) async fn insert_generation(
     .bind(generation.generation)
     .bind(generation.rollback_of)
     .bind(unix_now())
-    .bind(actor)
+    .bind(by.id())
     .execute(&mut *tx)
     .await?;
     for (position, member) in (0_i32..).zip(&generation.graph.order) {

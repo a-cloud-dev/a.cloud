@@ -15,6 +15,7 @@ use super::failure::RuntimeFailure;
 use super::generations::Serving;
 use super::platform::SchemaFailure;
 use crate::services::store::precompressed;
+use crate::support::by::Operator;
 
 pub(crate) struct AppInstall {
     pub(crate) plugin: String,
@@ -25,7 +26,7 @@ pub(crate) struct AppInstall {
     pub(crate) imports: Vec<ComponentImport>,
     pub(crate) exports: Vec<String>,
     pub(crate) registry_id: Option<String>,
-    pub(crate) actor: i64,
+    pub(crate) operator: Operator,
     pub(crate) capabilities: Vec<(String, Option<String>)>,
     pub(crate) connections: Vec<ComponentEdge>,
     pub(crate) artwork: Option<Vec<(PluginArtwork, Bytes)>>,
@@ -84,6 +85,7 @@ impl Engine {
         let capabilities = requested(&app);
         let artwork = described(&app);
         let plugins = &self.cloud.plugins;
+        let by = app.operator.by(&self.cloud);
         let known = plugins.inventory.plugins().await?;
         let is_first = !known.iter().any(|known| known.id == app.plugin);
         let install = ComponentInstall {
@@ -98,7 +100,7 @@ impl Engine {
             cutover: Cutover::Drain,
             turn_on: app.turn_on || is_first,
         };
-        let planned = plugins.installer.plan(&install).await?;
+        let planned = plugins.installer.plan(&install, &by).await?;
         let number = plugins
             .generations
             .active_number(DEFAULT_COMPONENT_SCOPE)
@@ -113,7 +115,7 @@ impl Engine {
         let outcome = match self.with_parts(ready, &prepared).await {
             Ok(()) => plugins
                 .installer
-                .install(&install, &planned)
+                .install(&install, &planned, &by)
                 .await
                 .map_err(RuntimeFailure::from),
             Err(error) => Err(error),
@@ -152,7 +154,7 @@ impl Engine {
         match (&app.code, first) {
             (Code::New(_), Some(staging)) => {
                 self.keep(app).await?;
-                self.stage(staging).await?;
+                self.stage(staging, &app.operator).await?;
                 self.cloud
                     .plugins
                     .installer
@@ -180,8 +182,13 @@ impl Engine {
         self.keep(app).await
     }
 
-    async fn stage(&self, staging: &ComponentStaging<'_>) -> Result<(), RuntimeFailure> {
-        match self.cloud.plugins.installer.stage(staging).await {
+    async fn stage(
+        &self,
+        staging: &ComponentStaging<'_>,
+        operator: &Operator,
+    ) -> Result<(), RuntimeFailure> {
+        let by = operator.by(&self.cloud);
+        match self.cloud.plugins.installer.stage(staging, &by).await {
             Ok(true) => Ok(()),
             Ok(false) => Err(ComponentError::AdmissionRefused.into()),
             Err(ComponentError::Core(error)) if error.is_unique_violation() => Ok(()),
@@ -232,6 +239,5 @@ fn staging<'a>(app: &'a AppInstall, blob_hash: &'a str) -> ComponentStaging<'a> 
         exports: &app.exports,
         migrations: &app.migrations,
         registry_id: app.registry_id.as_deref(),
-        actor: Some(app.actor),
     }
 }
