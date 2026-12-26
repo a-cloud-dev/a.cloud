@@ -2,12 +2,11 @@ use std::sync::Arc;
 use std::sync::atomic::{AtomicBool, AtomicUsize, Ordering};
 use std::time::{Duration, Instant};
 
-use acloud_core::capabilities::sql::{SqlHost, SqlLimits};
-use acloud_core::capabilities::{CapabilityError, Invocation};
 use acloud_core::testing::plugin_store::drop_roles;
+use acloud_store::{Error, Limits, Mode, Stores};
 use sqlx::{Connection, PgConnection, PgPool};
 
-use crate::memory::{PlainVault, invocation, roles_of};
+use crate::memory::{PlainVault, roles_of};
 
 const MOST: usize = 2;
 const LEAVING: usize = 1;
@@ -22,11 +21,8 @@ async fn open(db: &PgPool) -> usize {
     usize::try_from(found).unwrap()
 }
 
-fn of(tenant: usize) -> Invocation {
-    Invocation {
-        tenant: format!("tenant{tenant}"),
-        ..invocation()
-    }
+fn of(tenant: usize) -> String {
+    format!("tenant{tenant}")
 }
 
 async fn sessions_so_far(db: &PgPool) -> i64 {
@@ -37,12 +33,12 @@ async fn sessions_so_far(db: &PgPool) -> i64 {
         .unwrap()
 }
 
-async fn write(host: SqlHost, tenant: usize) -> Duration {
+async fn write(host: Stores, tenant: usize) -> Duration {
     write_slowly(host, tenant, Duration::ZERO).await
 }
 
-async fn write_slowly(host: SqlHost, tenant: usize, pause: Duration) -> Duration {
-    let mut session = host.session(&of(tenant));
+async fn write_slowly(host: Stores, tenant: usize, pause: Duration) -> Duration {
+    let mut session = host.session("notes", &of(tenant), Mode::Write);
     let asked = Instant::now();
     session.begin().await.unwrap();
     let waited = asked.elapsed();
@@ -57,14 +53,19 @@ async fn write_slowly(host: SqlHost, tenant: usize, pause: Duration) -> Duration
 
 struct Place {
     instance: crate::server_login::Instance,
-    host: SqlHost,
+    host: Stores,
 }
 
 impl Place {
-    async fn with(limits: SqlLimits) -> Self {
+    async fn with(limits: Limits) -> Self {
         let instance = crate::server_login::instance().await;
         drop(crate::memory::host(&instance.cloud).await);
-        let host = SqlHost::new(&instance.cloud, Arc::new(PlainVault), limits);
+        let host = Stores::new(
+            instance.cloud.db.clone(),
+            instance.cloud.owner.clone(),
+            Arc::new(PlainVault),
+            limits,
+        );
         Self { instance, host }
     }
 
@@ -78,10 +79,10 @@ impl Place {
 
 #[tokio::test(flavor = "multi_thread")]
 async fn all_plugins_together_keep_only_so_many_connections_and_give_them_back() {
-    let place = Place::with(SqlLimits {
+    let place = Place::with(Limits {
         max_open: MOST,
         idle_timeout: Duration::from_secs(1),
-        ..SqlLimits::default()
+        ..Limits::default()
     })
     .await;
     let db = place.instance.cloud.db.clone();
@@ -112,10 +113,10 @@ async fn all_plugins_together_keep_only_so_many_connections_and_give_them_back()
 #[tokio::test(flavor = "multi_thread")]
 async fn nobody_is_refused_while_places_turn_over() {
     let patience = Duration::from_secs(1);
-    let place = Place::with(SqlLimits {
+    let place = Place::with(Limits {
         max_open: 1,
         acquire_timeout: patience,
-        ..SqlLimits::default()
+        ..Limits::default()
     })
     .await;
     let pause = Duration::from_millis(150);
@@ -134,22 +135,19 @@ async fn nobody_is_refused_while_places_turn_over() {
 
 #[tokio::test(flavor = "multi_thread")]
 async fn who_waits_for_a_place_that_never_comes_is_told_so() {
-    let place = Place::with(SqlLimits {
+    let place = Place::with(Limits {
         max_open: 1,
         acquire_timeout: Duration::from_millis(500),
-        ..SqlLimits::default()
+        ..Limits::default()
     })
     .await;
-    let mut holding = place.host.session(&of(0));
+    let mut holding = place.host.session("notes", &of(0), Mode::Write);
     holding.begin().await.unwrap();
 
-    let mut waiting = place.host.session(&of(1));
+    let mut waiting = place.host.session("notes", &of(1), Mode::Write);
     let refused = waiting.begin().await;
 
-    assert!(
-        matches!(refused, Err(CapabilityError::Limit(_))),
-        "{refused:?}"
-    );
+    assert!(matches!(refused, Err(Error::Limit(_))), "{refused:?}");
     holding.commit().await.unwrap();
     waiting.begin().await.unwrap();
     waiting.commit().await.unwrap();
@@ -159,9 +157,9 @@ async fn who_waits_for_a_place_that_never_comes_is_told_so() {
 
 #[tokio::test(flavor = "multi_thread")]
 async fn a_plugin_that_comes_again_and_again_overtakes_nobody() {
-    let limits = SqlLimits {
+    let limits = Limits {
         max_open: 1,
-        ..SqlLimits::default()
+        ..Limits::default()
     };
     let turns = limits.connections_per_login as usize;
     let place = Place::with(limits).await;
@@ -199,9 +197,9 @@ async fn a_plugin_that_comes_again_and_again_overtakes_nobody() {
 #[ignore = "measures how long writers wait for a place"]
 async fn how_long_writers_wait() {
     for (places, writers) in [(2, 40), (8, 40), (8, 400)] {
-        let place = Place::with(SqlLimits {
+        let place = Place::with(Limits {
             max_open: places,
-            ..SqlLimits::default()
+            ..Limits::default()
         })
         .await;
         for plugin in 0..8 {

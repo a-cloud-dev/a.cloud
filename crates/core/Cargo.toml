@@ -9,6 +9,7 @@ publish.workspace = true
 [dependencies]
 acloud-base.workspace = true
 acloud-files.workspace = true
+acloud-store.workspace = true
 async-trait = "0.1"
 arc-swap = "1"
 blake3.workspace = true
@@ -34,7 +35,6 @@ mailcraft-html = { git = "https://github.com/UCSLabs/mailcraft", rev = "b0ad4dc3
 csv = "1.4.0"
 semver = "1.0"
 ipnet = "2"
-sqlparser = { version = "0.64.0", features = ["visitor"] }
 aws-lc-rs = "1.20"
 
 [features]

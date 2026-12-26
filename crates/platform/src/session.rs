@@ -1,7 +1,9 @@
 use std::sync::Arc;
+use std::time::{Duration, Instant};
 
-use acloud_core::capabilities::{Capabilities, Invocation, PlatformTransaction, sql::SqlHost};
+use acloud_core::capabilities::{Capabilities, Invocation, PlatformTransaction};
 use acloud_runtime::{Fault, FaultKind, PlatformRequest, PlatformSession, PluginId, Val};
+use acloud_store::{Mode, Stores};
 use async_trait::async_trait;
 
 use crate::{
@@ -14,7 +16,10 @@ use crate::{
     work,
 };
 
+const FILES_LOOKED_AT_AGAIN_AFTER: Duration = Duration::from_secs(3);
+
 struct Ready {
+    files_seen_open: Option<Instant>,
     invocation: Invocation,
     transaction: PlatformTransaction,
     read_only: bool,
@@ -33,16 +38,22 @@ pub(crate) struct Session {
 impl Session {
     pub(crate) fn new(
         capabilities: Capabilities,
-        host: &SqlHost,
+        host: &Stores,
         invocation: Result<Invocation, Fault>,
         (files, read_only, zone, chain): (Vec<String>, bool, &str, &[PluginId]),
         gateway: Arc<Gateway>,
     ) -> Self {
+        let mode = if read_only {
+            Mode::ReadOnly
+        } else {
+            Mode::Write
+        };
         let ready = invocation.map(|invocation| Ready {
+            files_seen_open: None,
             transaction: PlatformTransaction::new(
                 capabilities.clone(),
                 invocation.clone(),
-                host.session(&invocation).reading_only(read_only),
+                host.session(&invocation.plugin, &invocation.tenant, mode),
             ),
             invocation,
             read_only,
@@ -102,15 +113,19 @@ async fn content(
 async fn admit(
     capabilities: &Capabilities,
     invocation: &Invocation,
-    (read_only, zone): (bool, &str),
+    (read_only, zone, files_seen_open): (bool, &str, &mut Option<Instant>),
     (interface, function, args): (&str, &str, &[Val]),
 ) -> Result<(), Fault> {
     if read_only && !reading::allows(interface, function, args) {
         return Err(Fault::new(FaultKind::Denied, ""));
     }
-    if interface == "files" || (interface == "live" && opens_a_file(function, args)) {
+    let needs_files = interface == "files" || (interface == "live" && opens_a_file(function, args));
+    let is_known = files_seen_open.is_some_and(|at| at.elapsed() < FILES_LOOKED_AT_AGAIN_AFTER);
+    if needs_files && !is_known {
+        let looked = Instant::now();
         let asked = capabilities.require_files_from(invocation, zone);
         asked.await.map_err(fault)?;
+        *files_seen_open = Some(looked);
     }
     Ok(())
 }
@@ -122,7 +137,8 @@ impl PlatformSession for Session {
         let (capabilities, invocation) = (&self.capabilities, &ready.invocation);
         let PlatformRequest { function, args, .. } = request;
         let interface = name_of(request.interface);
-        let place = (ready.read_only, ready.zone.as_str());
+        let seen = &mut ready.files_seen_open;
+        let place = (ready.read_only, ready.zone.as_str(), seen);
         admit(capabilities, invocation, place, (interface, function, args)).await?;
         match interface {
             "authorization" => {

@@ -2,6 +2,7 @@ use acloud_core::capabilities::{
     CapabilityError, CapabilityResult, Invocation, NewJob, PlatformTransaction, Principal,
 };
 use acloud_core::testing::plugin_work::{fill_work, waiting_work};
+use acloud_store::Mode;
 
 use crate::drive::background;
 use crate::harness::{Env, NOTES};
@@ -14,7 +15,9 @@ fn transaction(env: &Env) -> PlatformTransaction {
         principal: Principal::User(env.ada),
         ..background(env)
     };
-    let sql = env.sql.session(&invocation);
+    let sql = env
+        .sql
+        .session(&invocation.plugin, &invocation.tenant, Mode::Write);
     PlatformTransaction::new(env.capabilities.clone(), invocation, sql)
 }
 

@@ -64,9 +64,9 @@ async fn listing_a_large_folder_stays_within_its_statements() {
     ]));
     platform.within(&bounds(&[
         ("grants", 6),
-        ("other", 5),
+        ("other", 6),
         ("person", 19),
-        ("ping", 31),
+        ("ping", 32),
         ("rules", 6),
         ("session", 1),
     ]));
@@ -89,9 +89,9 @@ async fn listing_the_chosen_folders_stays_within_its_statements() {
 
     platform.within(&bounds(&[
         ("grants", 1),
-        ("other", 6),
+        ("other", 7),
         ("person", 3),
-        ("ping", 11),
+        ("ping", 12),
         ("rules", 1),
         ("session", 1),
     ]));

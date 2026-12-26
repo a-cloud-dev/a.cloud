@@ -1,5 +1,6 @@
 use acloud_core::Cloud;
 use acloud_core::jobs::Job;
+use acloud_render::Protection;
 use laravel::Application;
 use laravel::console::{Console, clap, command};
 use laravel::testing::MakesConsoleRequests;
@@ -25,6 +26,9 @@ pub(super) struct Serve {
 impl Serve {
     async fn handle(self, app: &Application, console: &mut Console) -> laravel::Result<u8> {
         set_runtime_override(self.roles, self.zone);
+        if let Some(lack) = Protection::of_this_kernel().lack() {
+            tracing::warn!("{lack}");
+        }
         let cloud = laravel::resolve::<Cloud>().await?;
         if migrate(app, &cloud, console).await? != 0 {
             return Ok(1);

@@ -3,7 +3,7 @@ use std::collections::{BTreeMap, HashMap};
 use super::super::{Capabilities, CapabilityError, CapabilityResult, Invocation, Principal};
 use super::covering::{Asked, Cover, covers, needed_to_write};
 use super::{node_of, refused};
-use crate::access::{files_decision, load_zones, trust_in_zone};
+use crate::access::are_files_closed_in;
 use acloud_files::{Entry, Permissions, Which, find, readers};
 
 pub(super) struct Access {
@@ -51,9 +51,8 @@ impl Capabilities {
         zone: &str,
     ) -> CapabilityResult<bool> {
         let mut connection = self.db.acquire().await?;
-        let zones = load_zones(&mut connection).await.map_err(refused)?;
-        let decision = files_decision(&zones, &trust_in_zone(&zones, zone));
-        Ok(decision.restriction().is_none())
+        let closed = are_files_closed_in(&mut connection, zone).await;
+        Ok(!closed.map_err(refused)?)
     }
 
     pub(super) async fn seen(&self, person: i64, nodes: &[i64]) -> CapabilityResult<Vec<Entry>> {

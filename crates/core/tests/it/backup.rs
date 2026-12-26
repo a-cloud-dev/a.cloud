@@ -1,9 +1,10 @@
 use acloud_base::Error;
-use acloud_core::backup::{AppKey, Manifest, TableEntry};
+use acloud_core::backup::{AppKey, Manifest};
 use acloud_core::shares::NewGrantee;
 use acloud_core::teams::EDITOR;
 use acloud_core::{Cloud, CloudConfig};
 use acloud_files::Permissions;
+use acloud_store::TableEntry;
 use sqlx::{PgPool, Row};
 
 use crate::common::*;

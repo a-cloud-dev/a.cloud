@@ -8,6 +8,7 @@ pub mod notices;
 mod own_path;
 mod page;
 pub mod passwords;
+pub mod pool;
 pub mod secret;
 mod settings;
 mod turns;

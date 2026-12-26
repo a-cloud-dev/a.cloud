@@ -1,19 +1,19 @@
 use std::time::Duration;
 
 use acloud_core::capabilities::now_millis;
-use acloud_core::capabilities::sql::{SqlLimits, SqlSession, SqlValue};
 use acloud_core::capabilities::{CapabilityError, PlatformTransaction};
 use acloud_core::testing::plugin_sql as stmt;
 use acloud_core::testing::plugin_store as store;
 use acloud_runtime::Limits;
+use acloud_store::{Error, Limits as StoreLimits, Mode, Session, Value};
 
 use crate::harness::{Env, NOTES};
 use crate::lists::acting;
 
-fn small_results() -> SqlLimits {
-    SqlLimits {
+fn small_results() -> StoreLimits {
+    StoreLimits {
         max_result_bytes: 1000,
-        ..SqlLimits::default()
+        ..StoreLimits::default()
     }
 }
 
@@ -89,8 +89,11 @@ async fn a_left_open_lost_transaction_ends_with_the_call() {
     assert_eq!(env.titles("main").await, "ok:");
 }
 
-fn is_conflict<T>(outcome: Result<T, CapabilityError>) -> bool {
-    matches!(outcome, Err(CapabilityError::Conflict(_)))
+fn is_conflict<T>(outcome: Result<T, impl Into<CapabilityError>>) -> bool {
+    matches!(
+        outcome.map_err(Into::into),
+        Err(CapabilityError::Conflict(_))
+    )
 }
 
 #[tokio::test(flavor = "multi_thread")]
@@ -103,7 +106,8 @@ async fn a_lost_transaction_sends_none_of_its_effects() {
     let mut transaction = PlatformTransaction::new(
         env.capabilities.clone(),
         invocation.clone(),
-        env.sql.session(&invocation),
+        env.sql
+            .session(&invocation.plugin, &invocation.tenant, Mode::Write),
     );
 
     transaction.begin().await.unwrap();
@@ -126,8 +130,8 @@ async fn a_lost_transaction_sends_none_of_its_effects() {
     assert_eq!(told.subject.id, "kept");
 }
 
-async fn add(session: &mut SqlSession, title: &str) -> Result<(), CapabilityError> {
-    let title = [SqlValue::Text(title.to_owned())];
+async fn add(session: &mut Session, title: &str) -> Result<(), Error> {
+    let title = [Value::Text(title.to_owned())];
     session.query(stmt::ADD_NOTE, &title).await.map(drop)
 }
 
@@ -136,8 +140,12 @@ async fn a_statement_given_up_on_loses_the_transaction() {
     let env = Env::migrated().await;
     env.notes(&[&["x", stmt::ADD_NOTE, "t:held"]]).await;
     let invocation = acting(&env, env.ada, "main");
-    let mut holder = env.sql.session(&invocation);
-    let mut waiter = env.sql.session(&invocation);
+    let mut holder = env
+        .sql
+        .session(&invocation.plugin, &invocation.tenant, Mode::Write);
+    let mut waiter = env
+        .sql
+        .session(&invocation.plugin, &invocation.tenant, Mode::Write);
     holder.begin().await.unwrap();
     holder.query(stmt::TAKE_TITLES, &[]).await.unwrap();
     waiter.begin().await.unwrap();
