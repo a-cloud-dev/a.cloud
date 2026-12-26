@@ -10,7 +10,7 @@ use crate::{
     blobs::OpenBlobs,
     capability::{Routed, Routes, Turn},
     convert::{malformed, optional, string, subject},
-    fault, files, live, reading, unavailable,
+    fault, files, reading, unavailable,
 };
 
 const FILES_LOOKED_AT_AGAIN_AFTER: Duration = Duration::from_secs(3);
@@ -85,24 +85,6 @@ async fn shared(
     }
 }
 
-async fn content(
-    name: &str,
-    transaction: &mut PlatformTransaction,
-    held: live::Call<'_>,
-    (function, args): (&str, &[Val]),
-) -> Result<Option<Val>, Fault> {
-    if name == "live" {
-        return live::call(transaction, held, function, args).await;
-    }
-    let call = files::Call {
-        capabilities: held.capabilities,
-        invocation: held.invocation,
-        in_transaction: transaction.is_open(),
-        blobs: held.blobs,
-    };
-    call.run(function, args).await
-}
-
 async fn run(
     routed: &dyn Routed,
     ready: &mut Ready,
@@ -122,12 +104,9 @@ async fn run(
 async fn admit(
     capabilities: &Capabilities,
     invocation: &Invocation,
-    (read_only, zone, files_seen_open): (bool, &str, &mut Option<Instant>),
+    (zone, files_seen_open): (&str, &mut Option<Instant>),
     (interface, function, args): (&str, &str, &[Val]),
 ) -> Result<(), Fault> {
-    if read_only && !reading::allows(interface, function) {
-        return Err(Fault::new(FaultKind::Denied, ""));
-    }
     let needs_files = interface == "files" || (interface == "live" && opens_a_file(function, args));
     let is_known = files_seen_open.is_some_and(|at| at.elapsed() < FILES_LOOKED_AT_AGAIN_AFTER);
     if needs_files && !is_known {
@@ -146,24 +125,28 @@ impl PlatformSession for Session {
         let (capabilities, invocation) = (&self.capabilities, &ready.invocation);
         let PlatformRequest { function, args, .. } = request;
         let interface = name_of(request.interface);
+        let seen = &mut ready.files_seen_open;
+        let place = (ready.zone.as_str(), seen);
+        admit(capabilities, invocation, place, (interface, function, args)).await?;
         if let Some(routed) = self.routes.iter().find(|one| one.about().name == interface) {
             let shared = (&mut self.blobs, &mut self.requests);
             return run(routed.as_ref(), ready, shared, (function, args)).await;
         }
-        let seen = &mut ready.files_seen_open;
-        let place = (ready.read_only, ready.zone.as_str(), seen);
-        admit(capabilities, invocation, place, (interface, function, args)).await?;
+        if ready.read_only && !reading::allows(interface, function) {
+            return Err(Fault::new(FaultKind::Denied, ""));
+        }
         match interface {
             "authorization" => {
                 access::authorization(capabilities, invocation, function, args).await
             }
-            name @ ("files" | "live") => {
-                let held = live::Call {
+            "files" => {
+                let call = files::Call {
                     capabilities,
                     invocation,
+                    in_transaction: ready.transaction.is_open(),
                     blobs: self.blobs.of_call(),
                 };
-                content(name, &mut ready.transaction, held, (function, args)).await
+                call.run(function, args).await
             }
             "identity" if function == "caller" => {
                 Ok(Some(optional(ready.caller.clone().map(string))))

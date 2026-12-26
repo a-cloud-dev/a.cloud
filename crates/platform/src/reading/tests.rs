@@ -9,6 +9,7 @@ use crate::config::ConfigCall;
 use crate::directory::DirectoryCall;
 use crate::events::EventCall;
 use crate::jobs::JobCall;
+use crate::live::LiveCall;
 use crate::log::LogCall;
 use crate::mail_submission::MailCall;
 use crate::notifications::NotificationCall;
@@ -21,6 +22,7 @@ use crate::webhooks::WebhookCall;
 
 const ROUTED: &[(&str, &[(&str, bool)])] = &[
     ("secrets", SecretCall::FUNCTIONS),
+    ("live", LiveCall::FUNCTIONS),
     ("blobs", BlobCall::FUNCTIONS),
     ("mail-submission", MailCall::FUNCTIONS),
     ("directory", DirectoryCall::FUNCTIONS),
@@ -53,18 +55,6 @@ const CHANGING: &[(&str, &[&str])] = &[
         ],
     ),
     ("files", &["create", "replace", "set-preview"]),
-    (
-        "live",
-        &[
-            "changed",
-            "changed-all",
-            "clear",
-            "guard",
-            "revert",
-            "seed",
-            "tell",
-        ],
-    ),
 ];
 
 fn every_function() -> BTreeSet<(String, String)> {

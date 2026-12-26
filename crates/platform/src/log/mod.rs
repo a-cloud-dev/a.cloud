@@ -30,14 +30,20 @@ fn pair(value: &Val) -> Result<(String, String), Fault> {
     }
 }
 
-impl Wire for Vec<(String, String)> {
+pub(crate) struct Fields(Vec<(String, String)>);
+
+impl Wire for Fields {
     fn read(value: &Val) -> Result<Self, Fault> {
-        list(value)?.iter().map(pair).collect()
+        list(value)?
+            .iter()
+            .map(pair)
+            .collect::<Result<_, _>>()
+            .map(Self)
     }
 }
 
 calls! { pub(crate) enum LogCall {
-    reading "write" => Write { severity: Level, message: String, fields: Vec<(String, String)> },
+    reading "write" => Write { severity: Level, message: String, fields: Fields },
 } }
 
 pub(crate) struct Log;
@@ -56,7 +62,7 @@ impl Capability for Log {
             message,
             fields,
         } = call;
-        LogLine::new(&message, &fields).write(turn.call, severity);
+        LogLine::new(&message, &fields.0).write(turn.call, severity);
         Ok(None)
     }
 }
