@@ -609,7 +609,7 @@ area = "admin"
 title = "Append-only audit log of sign-ins, security changes, app passwords, shares and administrator actions, searchable, with retention"
 status = "done"
 endpoints = ["GET /admin/audit", "PUT /admin/audit/settings"]
-tests = ["server/tests/audit/events.rs::sign_ins_and_failures_are_recorded_with_address_time_and_actor", "server/tests/audit/events.rs::shares_links_app_passwords_and_admin_actions_are_recorded", "server/tests/audit/events.rs::only_administrators_search_the_log_and_set_the_retention", "crates/core/tests/it/audit.rs::the_log_is_append_only_even_for_the_application_connection", "crates/core/tests/it/audit.rs::secrets_never_reach_the_log_and_long_values_are_cut"]
+tests = ["server/tests/component_http/recorded.rs::every_excused_change_leaves_the_row_of_the_core", "crates/platform/tests/suite/server_entries.rs::the_audit_names_the_server_another_one_took_the_place_of", "server/tests/audit/events.rs::sign_ins_and_failures_are_recorded_with_address_time_and_actor", "server/tests/audit/events.rs::shares_links_app_passwords_and_admin_actions_are_recorded", "server/tests/audit/events.rs::only_administrators_search_the_log_and_set_the_retention", "crates/core/tests/it/audit.rs::the_log_is_append_only_even_for_the_application_connection", "crates/core/tests/it/audit.rs::secrets_never_reach_the_log_and_long_values_are_cut"]
 [feature.ui]
 route = "/admin/audit"
 control = "Audit log table"

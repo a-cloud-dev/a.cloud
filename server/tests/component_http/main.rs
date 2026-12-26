@@ -40,6 +40,7 @@ mod parts_outgoing;
 mod parts_unfit;
 mod parts_work;
 mod platform;
+mod recorded;
 mod rules;
 mod sdk;
 mod sdk_part;
