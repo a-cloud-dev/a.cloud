@@ -103,8 +103,8 @@ impl Tokens {
         Ok(user)
     }
 
-    pub async fn count_failure(&self, client: &str) -> Result<()> {
-        let place = format!("addr|{}", address_key(client));
+    pub async fn count_agent_failure(&self, client: &str) -> Result<()> {
+        let place = format!("agent|{}", address_key(client));
         self.spray.reserve(&place).await.map(|_| ())
     }
 

@@ -40,15 +40,20 @@ impl Capabilities {
         invocation: &Invocation,
         zone: &str,
     ) -> CapabilityResult<()> {
-        if acting_of(invocation).is_none() {
+        if acting_of(invocation).is_none() || self.files_open_from(zone).await? {
             return Ok(());
         }
+        Err(CapabilityError::Denied)
+    }
+
+    pub(in crate::capabilities) async fn files_open_from(
+        &self,
+        zone: &str,
+    ) -> CapabilityResult<bool> {
         let mut connection = self.db.acquire().await?;
         let zones = load_zones(&mut connection).await.map_err(refused)?;
-        match files_decision(&zones, &trust_in_zone(&zones, zone)).restriction() {
-            Some(_) => Err(CapabilityError::Denied),
-            None => Ok(()),
-        }
+        let decision = files_decision(&zones, &trust_in_zone(&zones, zone));
+        Ok(decision.restriction().is_none())
     }
 
     pub(super) async fn seen(&self, person: i64, nodes: &[i64]) -> CapabilityResult<Vec<Entry>> {

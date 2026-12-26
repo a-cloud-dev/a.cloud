@@ -196,3 +196,34 @@ async fn a_page_that_reads_nothing_leaves_a_room_that_was_withdrawn() {
 async fn a_page_that_reads_nothing_after_a_gap_leaves_a_room_that_was_withdrawn() {
     a_page_that_reads_nothing(missed_a_lot, withdraw_the_file).await;
 }
+
+#[tokio::test(flavor = "multi_thread")]
+async fn a_room_of_a_file_ends_where_files_may_not_be_opened() {
+    let mut editing = editing().await;
+    editing.zone = "vpn";
+    let router = editing.world.database.process().await.into_router();
+    let mut page = editing.open(&router).await;
+    editing.join(&mut page).await;
+
+    let policy = json!({"policies": [{
+        "targetKind": "app", "targetId": "files", "minZoneId": "admin", "outsideUi": "lock",
+        "maskMetadata": false, "allowCrossZoneWriteOnly": false,
+    }]});
+    editing.administer("/admin/network/policies", policy).await;
+
+    let closed = page.message("closed").await;
+    assert_eq!(closed["reason"], "revoked");
+    let room = &editing.room;
+    let body = json!({ "stream": page.name, "digest": editing.digest, "after": null });
+    let outside = editing
+        .world
+        .app
+        .post(format!("/apps/{PLUGIN}/live/{room}/join"))
+        .acting_as(&editing.world.member)
+        .header("x-acloud-zone", "public")
+        .header("content-type", "application/json")
+        .header("accept", "application/json")
+        .json(body)
+        .await;
+    assert_eq!(outside.status().as_u16(), 403);
+}

@@ -7,7 +7,7 @@ use async_trait::async_trait;
 use crate::{
     access,
     blobs::Blobs,
-    convert::{malformed, optional, string},
+    convert::{malformed, optional, string, subject},
     directory, fault, files,
     http::{Exchange, Gateway},
     live, notifications, outgoing, reading, search, secrets, servers, sql, unavailable, webhooks,
@@ -109,7 +109,7 @@ impl PlatformSession for Session {
         if ready.read_only && !reading::allows(interface, function, args) {
             return Err(Fault::new(FaultKind::Denied, ""));
         }
-        if interface == "files" {
+        if interface == "files" || (interface == "live" && opens_a_file(function, args)) {
             let asked = capabilities.require_files_from(invocation, &ready.zone);
             asked.await.map_err(fault)?;
         }
@@ -180,6 +180,13 @@ impl PlatformSession for Session {
         }
         self.blobs.close(&self.capabilities).await;
     }
+}
+
+fn opens_a_file(function: &str, args: &[Val]) -> bool {
+    matches!(function, "read" | "seed" | "revert" | "clear")
+        && args
+            .first()
+            .is_some_and(|about| subject(about).is_ok_and(|(kind, _)| kind == "file"))
 }
 
 fn calling(chain: &[PluginId]) -> Option<String> {

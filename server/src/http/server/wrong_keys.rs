@@ -16,7 +16,7 @@ pub async fn count_them(State(cloud): State<Cloud>, request: Request, next: Next
     if !brought_a_key || response.status() != StatusCode::UNAUTHORIZED {
         return response;
     }
-    match cloud.tokens.count_failure(&client.0).await {
+    match cloud.tokens.count_agent_failure(&client.0).await {
         Ok(()) => response,
         Err(Error::Throttled) => StatusCode::TOO_MANY_REQUESTS.into_response(),
         Err(error) => {

@@ -9,7 +9,7 @@ use crate::capabilities::drive::{Asked, Cover, covers};
 use crate::capabilities::{Capabilities, CapabilityResult};
 use crate::iam::plugin::{KindsOf, LiveRights, PluginKind, PluginRules, kinds_of};
 
-const FILE: &str = "file";
+pub(super) const FILE: &str = "file";
 
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
 pub struct RoomRights {
@@ -246,6 +246,19 @@ pub(super) async fn rights_in(
 }
 
 impl Capabilities {
+    pub async fn room_rights_from(
+        &self,
+        zone: &str,
+        watcher: Watcher<'_>,
+        digest: &str,
+        (kind, id): (&str, &str),
+    ) -> CapabilityResult<RoomRights> {
+        if kind == FILE && !self.files_open_from(zone).await? {
+            return Ok(RoomRights::default());
+        }
+        self.room_rights(watcher, digest, (kind, id)).await
+    }
+
     pub async fn room_rights(
         &self,
         watcher: Watcher<'_>,
