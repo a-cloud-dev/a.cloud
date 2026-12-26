@@ -132,7 +132,12 @@ async fn erasing_an_account_now_is_recorded_with_the_administrator(app: Applicat
     let cloud = app.resolve::<Cloud>().await;
     cloud
         .users
-        .remove(leaver, Fate::Keep, 30)
+        .remove(
+            &acloud_core::iam::By::System("test"),
+            leaver,
+            Fate::Keep,
+            30,
+        )
         .await
         .expect("delete");
 

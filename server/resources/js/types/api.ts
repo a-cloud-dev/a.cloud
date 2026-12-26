@@ -408,7 +408,7 @@ export type PluginStoreView = { registries: Array<PluginRegistryView>, };
 
 export type Preferences = { theme: string, };
 
-export type ProfileView = { timeZone: string, avatarVersion: number | null, hasPassword: boolean, canEditIdentity: boolean, };
+export type ProfileView = { timeZone: string, avatarVersion: number | null, deleteWithPassword: boolean, canEditIdentity: boolean, };
 
 export type ProviderRequest = { slug: string, label: string, issuer: string, clientId: string, clientSecret: string | null, clearSecret: boolean, scopes: string, isEnabled: boolean, autoCreate: boolean, linkByVerifiedEmail: boolean, allowedDomains: Array<string>, allowedGroups: Array<string>, claimUsername: string, claimDisplayName: string, claimEmail: string, claimQuota: string | null, claimGroups: string | null, claimAdmin: string | null, adminValues: Array<string>, syncGroups: boolean, providerHandlesSecondFactor: boolean, };
 

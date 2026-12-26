@@ -74,10 +74,10 @@ impl World {
         let people = vec![env.ada, env.bob, carol, dave];
         let mut groups = Vec::new();
         for (label, members) in [("red", [env.bob, carol]), ("blue", [carol, dave])] {
-            let group = env.cloud.groups.create(label).await.unwrap();
-            env.cloud
-                .groups
-                .set_members(group.id, &members)
+            let group = acloud_core::testing::groups::create(&env.cloud, label)
+                .await
+                .unwrap();
+            acloud_core::testing::groups::set_members(&env.cloud, group.id, &members)
                 .await
                 .unwrap();
             groups.push(group.id);
@@ -329,7 +329,11 @@ async fn lists_and_questions_stay_inside_their_limits() {
         is_disabled: true,
         quota_bytes: None,
     };
-    env.cloud.users.update(env.bob, &update).await.unwrap();
+    env.cloud
+        .users
+        .update(&acloud_core::iam::By::System("test"), env.bob, &update)
+        .await
+        .unwrap();
     env.notes(&[&["grant", "page", "mine", &ada, "read"]]).await;
     let answer = capabilities
         .resources

@@ -1334,7 +1334,7 @@ endpoints = [
   "POST /ai/block/action",
 ]
 tests = [
-  "server/tests/m3_extensions_ai.rs::ai_block_export_creates_real_drive_csv_and_respects_zone_policy",
+  "server/tests/ai_export.rs::ai_block_export_creates_real_drive_csv_and_respects_zone_policy",
   "server/resources/js/features/ai/AiBlockView.test.tsx::renders entity card with metadata and open button",
 ]
 [feature.ui]
@@ -1380,10 +1380,10 @@ tests = [
   "server/tests/sweep.rs::the_storage_sweep_erases_deleted_accounts_when_the_shown_period_ended",
   "server/tests/sweep.rs::no_retention_setting_makes_the_sweep_erase_an_account_early",
   "server/tests/sweep.rs::one_failing_cleanup_does_not_stop_the_others_and_is_reported",
-  "crates/core/tests/it/user_deletion.rs::an_account_restored_after_it_was_selected_is_not_erased",
-  "crates/core/tests/it/user_deletion.rs::an_account_deleted_again_after_it_was_selected_waits_for_a_new_period",
-  "crates/core/tests/it/user_deletion.rs::no_retention_value_shortens_the_period_below_one_day",
-  "crates/core/tests/it/user_deletion.rs::each_account_erased_at_the_end_of_the_period_is_recorded",
+  "crates/core/tests/it/user_expiry.rs::an_account_restored_after_it_was_selected_is_not_erased",
+  "crates/core/tests/it/user_expiry.rs::an_account_deleted_again_after_it_was_selected_waits_for_a_new_period",
+  "crates/core/tests/it/user_expiry.rs::no_retention_value_shortens_the_period_below_one_day",
+  "crates/core/tests/it/user_expiry.rs::each_account_erased_at_the_end_of_the_period_is_recorded",
   "server/tests/user_deletion.rs::erasing_an_account_now_is_recorded_with_the_administrator",
 ]
 [feature.ui]

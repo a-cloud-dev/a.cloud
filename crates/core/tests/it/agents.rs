@@ -229,10 +229,20 @@ async fn whatever_ends_app_passwords_also_ends_agent_tokens(db: PgPool) {
     }
 
     w.cloud.identity.sessions.end_all_apps(ann).await.unwrap();
-    w.cloud.identity.factors.reset_all(bob).await.unwrap();
+    w.cloud
+        .identity
+        .factors
+        .reset_all(&acloud_core::iam::By::System("test"), bob)
+        .await
+        .unwrap();
     w.cloud
         .users
-        .remove(cat, acloud_core::users::deletion::Fate::Keep, 30)
+        .remove(
+            &acloud_core::iam::By::System("test"),
+            cat,
+            acloud_core::users::deletion::Fate::Keep,
+            30,
+        )
         .await
         .unwrap();
 

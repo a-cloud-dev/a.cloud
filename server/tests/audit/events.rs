@@ -274,3 +274,21 @@ async fn a_visitor_whom_a_rule_turns_away_at_a_link_is_recorded_as_its_visitor(a
     assert_eq!(found[0].actor_name, format!("visitor of link {}", link.id));
     assert_eq!(found[0].actor_id, None);
 }
+
+#[laravel::test(app = support::app)]
+async fn a_group_change_refused_for_the_role_stands_once_in_the_trail(app: Application) {
+    let bob = support::member(&app, "bob", false).await;
+    let cloud = app.resolve::<Cloud>().await;
+
+    app.post("/admin/groups")
+        .acting_as(&bob)
+        .form([("name", "crew")])
+        .await
+        .assert_forbidden();
+    cloud.iam.drain_refusals().await;
+
+    let changes = events(&app, "admin.group.create").await;
+    let outcomes: Vec<&str> = changes.iter().map(|event| event.outcome.as_str()).collect();
+    assert_eq!(outcomes, ["fail"]);
+    assert_eq!(events(&app, "iam.decision.deny").await.len(), 0);
+}

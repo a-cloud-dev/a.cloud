@@ -72,6 +72,19 @@ async fn people_and_limits(app: &Application, session: &TestResponse) {
         .assert_status(401);
 }
 
+#[laravel::test(app = support::app)]
+async fn every_way_to_search_is_limited_far_above_typing(app: Application) {
+    support::member(&app, "alice", false).await;
+    let alice = sign_in(&app, "alice").await;
+    for way in ["", "/full", "/instant", "/results"] {
+        let answer = app
+            .get(format!("/search{way}?q=a"))
+            .with_cookies_from(&alice)
+            .await;
+        answer.assert_header("x-ratelimit-limit", "600");
+    }
+}
+
 async fn index_everything(app: &Application) {
     let cloud = app.resolve::<Cloud>().await;
     cloud.search.index_now().await.expect("worker");

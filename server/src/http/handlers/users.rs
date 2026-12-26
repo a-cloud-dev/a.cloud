@@ -1,10 +1,14 @@
+use crate::support::by::Operator;
+use crate::support::groups_of;
 use acloud_api::{AdminUser, DeletedAccountView, InvitationView, UserFilterView};
 use acloud_core::Cloud;
 use acloud_core::users::deletion::Fate;
 use acloud_core::users::{NewUser, UserFilter, UserUpdate};
+use acloud_people::groups::Which;
 use laravel::hash::Password;
 use laravel::inertia::{self, Page};
 use laravel::prelude::*;
+use laravel::validation::ValidRequest;
 
 use serde_json::{Value, json};
 
@@ -175,15 +179,21 @@ async fn deleted_accounts(cloud: &Cloud) -> laravel::Result<Vec<DeletedAccountVi
 }
 
 async fn invitations(cloud: &Cloud) -> laravel::Result<Vec<InvitationView>> {
-    let groups = cloud.groups.list().await?;
-    let pending = cloud.users.pending_invitations().await?;
+    let groups = groups_of(cloud, Which::All).await?;
+    let pending = acloud_people::invitations::pending(&mut *cloud.base.connection().await?).await?;
     Ok(pending
         .iter()
         .map(|invitation| admin_users::invitation(invitation, &groups))
         .collect())
 }
 
-pub async fn store(cloud: Inject<Cloud>, Valid(input): Valid<NewAccount>) -> Result<Redirect> {
+pub async fn store(
+    Authenticated(account): Authenticated<Account>,
+    cloud: Inject<Cloud>,
+    input: ValidRequest<NewAccount>,
+) -> Result<Redirect> {
+    let (input, arrived) = input.into_parts();
+    let operator = Operator::arrived(&account, &arrived);
     let new = NewUser {
         username: input.username,
         display_name: input.display_name.unwrap_or_default(),
@@ -194,7 +204,7 @@ pub async fn store(cloud: Inject<Cloud>, Valid(input): Valid<NewAccount>) -> Res
     };
     cloud
         .users
-        .create(new)
+        .create(&operator.by(&cloud), new)
         .await
         .map_err(|error| Failure::on_field(error, "username"))?;
 
@@ -202,10 +212,14 @@ pub async fn store(cloud: Inject<Cloud>, Valid(input): Valid<NewAccount>) -> Res
 }
 
 pub async fn update(
+    Authenticated(account): Authenticated<Account>,
+
     Params(id): Params<i64>,
     cloud: Inject<Cloud>,
-    Valid(input): Valid<AccountChanges>,
+    input: ValidRequest<AccountChanges>,
 ) -> Result<Redirect> {
+    let (input, arrived) = input.into_parts();
+    let operator = Operator::arrived(&account, &arrived);
     let update = UserUpdate {
         display_name: input.display_name,
         email: input.email,
@@ -215,7 +229,7 @@ pub async fn update(
     };
     cloud
         .users
-        .update(id, &update)
+        .update(&operator.by(&cloud), id, &update)
         .await
         .map_err(|error| Failure::on_field(error, "email"))?;
 
@@ -226,8 +240,10 @@ pub async fn destroy(
     Authenticated(account): Authenticated<Account>,
     Params(id): Params<i64>,
     cloud: Inject<Cloud>,
-    Valid(input): Valid<Departure>,
+    input: ValidRequest<Departure>,
 ) -> Result<Redirect> {
+    let (input, arrived) = input.into_parts();
+    let operator = Operator::arrived(&account, &arrived);
     if account.user.id == id {
         return Err(Failure::invalid("user", "cannot_delete_self"));
     }
@@ -240,7 +256,7 @@ pub async fn destroy(
     let days = retention::deleted_account_days(&cloud).await?;
     cloud
         .users
-        .remove(id, fate, days)
+        .remove(&operator.by(&cloud), id, fate, days)
         .await
         .map_err(|error| Failure::on_field(error, "targetId"))?;
 

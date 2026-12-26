@@ -6,7 +6,6 @@ pub mod capabilities;
 mod connection_room;
 pub mod events;
 pub mod files;
-pub use acloud_people::groups;
 pub mod health;
 pub mod hidden;
 pub mod home;
@@ -53,7 +52,6 @@ pub use events::{CHANNEL_PLUGINS_CHANGED, CHANNEL_SUITE_EVENTS, EventBus, EventE
 use agents::Agents;
 use backup::Backups;
 use files::Files;
-use groups::Groups;
 use iam::{AppRights, Iam, Targets};
 use identity::Identity;
 use jobs::Jobs;
@@ -76,7 +74,6 @@ pub struct Cloud {
     pub backups: Backups,
     pub blobs: Blobs,
     pub events: EventBus,
-    pub groups: Groups,
     pub home: home::Home,
     pub iam: Iam,
     pub app_rights: AppRights,
@@ -122,6 +119,11 @@ pub struct CloudConfig {
 }
 
 impl Cloud {
+    pub async fn all_groups(&self) -> Result<Vec<acloud_people::groups::Group>> {
+        let mut connection = self.base.connection().await?;
+        acloud_people::groups::groups(&mut connection, acloud_people::groups::Which::All).await
+    }
+
     pub async fn connection(&self) -> Result<PoolConnection<Postgres>> {
         Ok(self.db.acquire().await?)
     }
@@ -281,7 +283,6 @@ fn build_cloud(base: CoreBase, data: &Path) -> Result<Cloud> {
         live_rooms: capabilities::LiveRooms::new(db.clone(), notices),
         plugins: plugins::Plugins::new(db.clone(), proof.clone()),
         events,
-        groups: Groups::new(db.clone()),
         home: home::Home::new(
             db.clone(),
             base.clone(),

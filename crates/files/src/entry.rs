@@ -51,6 +51,7 @@ pub struct Entry {
 pub struct Crumb {
     pub id: i64,
     pub name: String,
+    pub is_dir: bool,
     pub is_team: bool,
 }
 

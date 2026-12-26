@@ -53,7 +53,7 @@ fn every_action_the_server_records_has_a_sentence_in_the_audit_page() {
         .iter()
         .filter_map(|route| match route.trail? {
             Trail::ByRoute { action, .. }
-            | Trail::ByCore { action }
+            | Trail::ByCore { action, .. }
             | Trail::ByHandler { action } => Some(action.to_owned()),
             Trail::Nothing { .. } => None,
         })

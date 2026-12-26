@@ -19,6 +19,7 @@ async fn claims_map_to_name_quota_admin_and_groups_including_removal(db: PgPool)
     w.cloud
         .users
         .update(
+            &acloud_core::iam::By::System("test"),
             root,
             &UserUpdate {
                 display_name: "Root".to_owned(),
@@ -30,7 +31,9 @@ async fn claims_map_to_name_quota_admin_and_groups_including_removal(db: PgPool)
         )
         .await
         .unwrap();
-    let manual = w.cloud.groups.create("manual").await.unwrap();
+    let manual = acloud_core::testing::groups::create(&w.cloud, "manual")
+        .await
+        .unwrap();
     let p = provider(&w, |f| {
         f.auto_create = true;
         f.sync_groups = true;
@@ -49,9 +52,7 @@ async fn claims_map_to_name_quota_admin_and_groups_including_removal(db: PgPool)
     assert!(user.is_admin);
     assert_eq!(user.quota_bytes, Some(5000));
     assert_eq!(user.display_name, "Name g1");
-    w.cloud
-        .groups
-        .set_members(manual.id, &[user.id])
+    acloud_core::testing::groups::set_members(&w.cloud, manual.id, &[user.id])
         .await
         .unwrap();
     let names = |w: &World| {
@@ -134,7 +135,11 @@ async fn an_sso_account_with_the_name_of_a_deleted_account_gets_none_of_its_shar
     let docs = crate::common::dir(&w, owner, root, "docs").await.node.id;
     crate::common::share_with(&w, owner, docs, old, acloud_files::Permissions::EDITOR).await;
     assert!(w.cloud.files().find(old, docs).await.is_ok());
-    w.cloud.users.delete(old).await.unwrap();
+    w.cloud
+        .users
+        .delete(&acloud_core::iam::By::System("test"), old)
+        .await
+        .unwrap();
     let p = provider(&w, |f| f.auto_create = true).await;
 
     let mut c = claims("ann-sub", Some("ann@example.test"), true);

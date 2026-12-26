@@ -201,7 +201,11 @@ async fn a_deactivated_account_closes_its_stream_at_once() {
         is_admin: false,
         quota_bytes: None,
     };
-    let user = writer.users.create(grace).await.expect("grace");
+    let user = writer
+        .users
+        .create(&acloud_core::iam::By::System("test"), grace)
+        .await
+        .expect("grace");
     signed_in(&mut first, "grace").await;
     second.cookies.clone_from(&first.cookies);
     let mut listening = Listening::open(&second).await;
@@ -215,7 +219,7 @@ async fn a_deactivated_account_closes_its_stream_at_once() {
     };
     writer
         .users
-        .update(user.id, &update)
+        .update(&acloud_core::iam::By::System("test"), user.id, &update)
         .await
         .expect("deactivated");
 

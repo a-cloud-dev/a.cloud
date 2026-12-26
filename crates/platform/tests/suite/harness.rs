@@ -127,14 +127,17 @@ pub async fn open_cloud() -> (Cloud, TestDatabase, tempfile::TempDir) {
 pub async fn user(cloud: &Cloud, username: &str, display: &str, is_admin: bool) -> i64 {
     cloud
         .users
-        .create(NewUser {
-            username: username.into(),
-            display_name: display.into(),
-            email: None,
-            password: format!("{username}-test-password-7"),
-            is_admin,
-            quota_bytes: None,
-        })
+        .create(
+            &acloud_core::iam::By::System("test"),
+            NewUser {
+                username: username.into(),
+                display_name: display.into(),
+                email: None,
+                password: format!("{username}-test-password-7"),
+                is_admin,
+                quota_bytes: None,
+            },
+        )
         .await
         .unwrap()
         .id

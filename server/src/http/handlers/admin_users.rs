@@ -1,3 +1,6 @@
+use crate::support::by::Operator;
+use crate::support::groups_of;
+use crate::support::{Account, by};
 use acloud_api::{
     AdminSessionView, AdminUser, ImportProblemView, ImportRowView, ImportUsersResult,
     InvitationView, UserDetailView, UserFactorsView,
@@ -6,13 +9,15 @@ use acloud_base::Ask;
 use acloud_base::audit::Filter;
 use acloud_base::audit::search;
 use acloud_core::Cloud;
-use acloud_core::groups::Group;
 use acloud_core::users::UserFilter;
 use acloud_core::users::import::{self, Outcome};
-use acloud_core::users::invitations::Invitation;
 use acloud_files::Usage;
+use acloud_people::groups::Which;
+use acloud_people::groups::{self, Group};
+use acloud_people::invitations::Invitation;
 use laravel::inertia::{self, Page, props};
 use laravel::prelude::*;
+use laravel::validation::ValidRequest;
 
 use crate::http::{Failure, Result};
 use crate::support::drive;
@@ -142,7 +147,7 @@ async fn detail(
     let id = found.id;
     let (usage, groups, sessions, factors, events) = tokio::try_join!(
         async { Ok::<_, crate::http::Failure>(drive::usage_of(cloud, id).await?) },
-        async { Ok::<_, crate::http::Failure>(cloud.groups.of_user(id).await?) },
+        async { Ok::<_, crate::http::Failure>(groups_of(cloud, Which::Of(id)).await?) },
         sessions_of(cloud, id),
         factors_of(cloud, id),
         events_of(cloud, &found.username),
@@ -179,38 +184,66 @@ async fn others(cloud: &Cloud, id: i64) -> laravel::Result<Vec<AdminUser>> {
 }
 
 pub async fn set_groups(
+    Authenticated(account): Authenticated<Account>,
     Params(id): Params<i64>,
     cloud: Inject<Cloud>,
-    Valid(input): Valid<UserGroups>,
+    input: ValidRequest<UserGroups>,
 ) -> Result<Redirect> {
-    cloud.groups.set_for_user(id, &input.group_ids).await?;
+    let by = by::person(&cloud, account.user.id, by::client(input.request()));
+    let mut tx = cloud.base.begin();
+    groups::set_memberships(&mut tx, &by, id, &input.group_ids).await?;
+    tx.commit().await?;
 
     Ok(Redirect::back())
 }
 
 pub async fn end_session(
+    Authenticated(account): Authenticated<Account>,
+
     Params((id, session)): Params<(i64, i64)>,
     cloud: Inject<Cloud>,
+    request: Request,
 ) -> Result<Redirect> {
+    let operator = Operator::arrived(&account, &request);
     cloud.users.find(id).await?;
-    cloud.identity.sessions.end(id, session).await?;
+    cloud
+        .identity
+        .sessions
+        .end_of(&operator.by(&cloud), id, session)
+        .await?;
 
     Ok(Redirect::back())
 }
 
-pub async fn confirm_email(Params(id): Params<i64>, cloud: Inject<Cloud>) -> Result<Redirect> {
+pub async fn confirm_email(
+    Authenticated(account): Authenticated<Account>,
+    Params(id): Params<i64>,
+    cloud: Inject<Cloud>,
+    request: Request,
+) -> Result<Redirect> {
+    let operator = Operator::arrived(&account, &request);
     cloud
         .users
-        .confirm_email(id)
+        .confirm_email(&operator.by(&cloud), id)
         .await
         .map_err(|error| Failure::on_field(error, "email"))?;
 
     Ok(Redirect::back())
 }
 
-pub async fn end_sessions(Params(id): Params<i64>, cloud: Inject<Cloud>) -> Result<Redirect> {
+pub async fn end_sessions(
+    Authenticated(account): Authenticated<Account>,
+    Params(id): Params<i64>,
+    cloud: Inject<Cloud>,
+    request: Request,
+) -> Result<Redirect> {
+    let operator = Operator::arrived(&account, &request);
     cloud.users.find(id).await?;
-    cloud.identity.sessions.end_others(id, None).await?;
+    cloud
+        .identity
+        .sessions
+        .end_others_of(&operator.by(&cloud), id)
+        .await?;
 
     Ok(Redirect::back())
 }
@@ -239,13 +272,22 @@ fn row_view(outcome: Outcome) -> ImportRowView {
 }
 
 pub async fn import(
+    Authenticated(account): Authenticated<Account>,
+
     cloud: Inject<Cloud>,
-    Valid(input): Valid<Import>,
+    input: ValidRequest<Import>,
 ) -> Result<Json<ImportUsersResult>> {
+    let (input, arrived) = input.into_parts();
+    let operator = Operator::arrived(&account, &arrived);
     let rows = import::parse(&input.csv)?;
     let outcomes = cloud
         .users
-        .import(rows, input.dry_run, input.all_or_nothing)
+        .import(
+            &operator.by(&cloud),
+            rows,
+            input.dry_run,
+            input.all_or_nothing,
+        )
         .await?;
     let created =
         i64::try_from(outcomes.iter().filter(|outcome| outcome.created).count()).unwrap_or(0);

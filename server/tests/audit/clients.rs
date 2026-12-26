@@ -25,7 +25,9 @@ async fn a_client_that_changes_team_folders_is_recorded_as_the_admin_page_is(app
     let secret = support::app_password(&app, &admin).await;
     let authorization = support::basic("root", &secret);
     let cloud = app.resolve::<Cloud>().await;
-    cloud.groups.create("Staff").await.expect("group");
+    acloud_core::testing::groups::create(&cloud, "Staff")
+        .await
+        .expect("group");
 
     let id = change(&app, &authorization, "", ["mountpoint", "Shared"]).await;
     for (path, field) in [

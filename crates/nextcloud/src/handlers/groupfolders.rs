@@ -70,8 +70,7 @@ fn failed(ocs: Ocs, error: Error) -> laravel::Result<Response> {
 
 async fn group_id(cloud: &Cloud, name: &str) -> Result<i64, Error> {
     cloud
-        .groups
-        .list()
+        .all_groups()
         .await?
         .into_iter()
         .find(|group| group.name.eq_ignore_ascii_case(name))

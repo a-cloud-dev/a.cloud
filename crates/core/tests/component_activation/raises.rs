@@ -68,7 +68,11 @@ async fn admin(cloud: &Cloud) -> Result<i64> {
         is_admin: true,
         quota_bytes: None,
     };
-    Ok(cloud.users.create(root).await?.id)
+    Ok(cloud
+        .users
+        .create(&acloud_core::iam::By::System("test"), root)
+        .await?
+        .id)
 }
 
 #[sqlx::test]
@@ -95,7 +99,12 @@ async fn every_change_of_rights_is_noted_for_its_request(db: PgPool) -> TestResu
     let (_, secret) = tokens.issue(ada, "phone").await?;
     noted(&stage, "its secret", tokens.revoke_secret(ada, &secret)).await?;
     tokens.issue(ada, "phone").await?;
-    noted(&stage, "all of them", revoke_tokens_of(&db, ada)).await?;
+    noted(
+        &stage,
+        "all of them",
+        revoke_tokens_of(&db, &acloud_core::iam::By::System("test"), ada),
+    )
+    .await?;
     tokens.issue(ada, "phone").await?;
     let sessions = &cloud.identity.sessions;
     noted(&stage, "one's own", sessions.end_all_apps(ada)).await?;
@@ -125,8 +134,22 @@ async fn every_change_of_rights_is_noted_for_its_request(db: PgPool) -> TestResu
         ),
     )
     .await?;
-    noted(&stage, "a block", users.update(ada, &account("Ada", true))).await?;
-    noted(&stage, "a removed account", users.delete(ada)).await?;
+    noted(
+        &stage,
+        "a block",
+        users.update(
+            &acloud_core::iam::By::System("test"),
+            ada,
+            &account("Ada", true),
+        ),
+    )
+    .await?;
+    noted(
+        &stage,
+        "a removed account",
+        users.delete(&acloud_core::iam::By::System("test"), ada),
+    )
+    .await?;
     Ok(())
 }
 
@@ -136,8 +159,12 @@ async fn a_change_that_touches_no_right_is_not_noted(db: PgPool) -> TestResult {
     let users = &stage.world.cloud.users;
     admin(&stage.world.cloud).await?;
 
-    let (renamed, raise) =
-        noting_rights(users.update(stage.user, &account("Ada Byron", false))).await;
+    let (renamed, raise) = noting_rights(users.update(
+        &acloud_core::iam::By::System("test"),
+        stage.user,
+        &account("Ada Byron", false),
+    ))
+    .await;
 
     renamed?;
     assert!(raise.is_none());
@@ -158,7 +185,12 @@ async fn without_a_free_connection_the_answer_comes_within_the_promised_time(
     let cloud = Cloud::with_pool(narrow.clone(), dir.path())?;
     admin(&cloud).await?;
     let blocked = account("Ada", true);
-    let (stored, raise) = noting_rights(cloud.users.update(stage.user, &blocked)).await;
+    let (stored, raise) = noting_rights(cloud.users.update(
+        &acloud_core::iam::By::System("test"),
+        stage.user,
+        &blocked,
+    ))
+    .await;
     stored?;
     let raise: Raise = raise.expect("a raise");
     let _taken = narrow.acquire().await?;

@@ -139,7 +139,12 @@ async fn disabled_users_are_locked_out(pool: PgPool) {
         is_disabled: true,
         quota_bytes: None,
     };
-    harness.cloud.users.update(bob.id, &update).await.unwrap();
+    harness
+        .cloud
+        .users
+        .update(&acloud_core::iam::By::System("test"), bob.id, &update)
+        .await
+        .unwrap();
     let reply = harness
         .send_with(
             Some(&basic("bob", &secret)),
@@ -180,7 +185,14 @@ async fn an_address_opens_the_files_of_its_owner_only(pool: PgPool) {
         quota_bytes: None,
     };
     let (_, eves) = harness.second_user(address).await;
-    users.update(harness.user.id, &update).await.unwrap();
+    users
+        .update(
+            &acloud_core::iam::By::System("test"),
+            harness.user.id,
+            &update,
+        )
+        .await
+        .unwrap();
     harness.put("mine.txt", "of alice").await;
 
     let owner = harness

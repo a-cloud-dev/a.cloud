@@ -23,10 +23,18 @@ const FILTER: &str = "d.kind = ANY($3)
     AND ($4::bigint[] IS NULL OR d.author_id = ANY($4))
     AND ($5::bigint IS NULL OR d.modified_at >= $5)
     AND ($6::bigint IS NULL OR d.modified_at < $6)
-    AND ($7::text IS NULL OR lower(d.path || '/' || d.title) LIKE $7)
+    AND ($7::text IS NULL OR lower({shown_path}) LIKE $7)
     AND NOT EXISTS (SELECT 1 FROM unnest($8::smallint[], $9::text[]) AS closed (kind, path)
                     WHERE d.kind = closed.kind AND d.path ^@ closed.path)
     AND NOT EXISTS (SELECT 1 FROM unnest($10::bigint[]) AS passed (id) WHERE passed.id = d.id)";
+const SHOWN_PATH: &str = "CASE
+    WHEN d.locators[1] >> 56 <> 2 OR d.locators[cardinality(d.locators)] = ANY($1)
+        THEN d.path || '/' || d.title
+    ELSE (SELECT '/' || array_to_string(folders[cardinality(folders) + 2 - nearest:] || d.title, '/')
+        FROM string_to_array(d.path, '/') AS folders,
+             (SELECT min(above) AS nearest FROM unnest(d.locators) WITH ORDINALITY AS up (place, above)
+              WHERE place = ANY($1)) seen)
+    END";
 const TITLES: &str = "SELECT d.id AS doc_id, d.kind, d.ref_id, NULL::bigint AS chunk_id
     FROM search_doc d
     WHERE d.locators && $1 AND {filter}
@@ -101,7 +109,9 @@ fn lane(name: &'static str, sql: &str, words: Vec<String>) -> Lane {
     Lane {
         name,
         setup: None,
-        sql: sql.replace("{filter}", FILTER),
+        sql: sql
+            .replace("{filter}", FILTER)
+            .replace("{shown_path}", SHOWN_PATH),
         limit: LANE_LIMIT,
         is_by_text: false,
         words,

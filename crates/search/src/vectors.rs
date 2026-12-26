@@ -10,7 +10,7 @@ use crate::{DIMENSIONS, EmbedKind, Embedder, Kind, Search, embeddings};
 
 const QUERY_BUDGET: Duration = Duration::from_millis(100);
 const BATCH: usize = 16;
-const PENDING: &str = "SELECT c.id, c.body, d.title, d.path, c.locators FROM search_chunk c
+const PENDING: &str = "SELECT c.id, c.body, d.title, c.locators FROM search_chunk c
     JOIN search_doc d ON d.id = c.doc_id
     WHERE c.kind = ANY($1) AND NOT EXISTS (SELECT 1 FROM search_chunk_vec v WHERE v.chunk_id = c.id AND v.model = $3)
     ORDER BY c.id LIMIT $2";
@@ -29,7 +29,6 @@ struct Pending {
     id: i64,
     body: String,
     title: String,
-    path: String,
     locators: Vec<i64>,
 }
 
@@ -103,7 +102,7 @@ impl Search {
     ) -> Result<usize> {
         let texts: Vec<String> = batch
             .iter()
-            .map(|row| format!("Titel: {} / Pfad: {}\n{}", row.title, row.path, row.body))
+            .map(|row| format!("Titel: {}\n{}", row.title, row.body))
             .collect();
         let hashes: Vec<String> = texts.iter().map(|text| digest(text)).collect();
         let mut vectors = kept(&mut *self.db.connection().await?, model, &hashes).await?;
