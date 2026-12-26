@@ -105,7 +105,10 @@ async fn only_who_may_share_gives_to_everyone_and_everyone_can_manage() {
 #[tokio::test(flavor = "multi_thread")]
 async fn a_notice_to_everyone_stops_at_five_thousand_people() {
     let env = Env::new().await;
-    let group = env.cloud.groups.create("fillers").await.unwrap().id;
+    let group = acloud_core::testing::groups::create(&env.cloud, "fillers")
+        .await
+        .unwrap()
+        .id;
     plugin_fill::fill_people(&env.cloud.db, 5000, group)
         .await
         .unwrap();
@@ -121,7 +124,10 @@ async fn a_notice_to_everyone_stops_at_five_thousand_people() {
 #[tokio::test(flavor = "multi_thread")]
 async fn an_app_tells_fifty_thousand_people_an_hour_at_most() {
     let env = Env::new().await;
-    let group = env.cloud.groups.create("fillers").await.unwrap().id;
+    let group = acloud_core::testing::groups::create(&env.cloud, "fillers")
+        .await
+        .unwrap()
+        .id;
     plugin_fill::fill_people(&env.cloud.db, 4000, group)
         .await
         .unwrap();

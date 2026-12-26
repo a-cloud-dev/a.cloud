@@ -7,7 +7,6 @@ mod doors;
 pub mod expiry;
 mod filter;
 pub mod import;
-pub mod invitations;
 mod login;
 mod team_accounts;
 

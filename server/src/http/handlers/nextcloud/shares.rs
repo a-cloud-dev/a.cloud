@@ -1,5 +1,6 @@
 use std::collections::HashMap;
 
+use crate::support::groups_of;
 use acloud_base::Error;
 use acloud_core::Cloud;
 use acloud_core::iam::Resource;
@@ -7,6 +8,7 @@ use acloud_core::iam::catalogue::SHARE_FEDERATED;
 use acloud_files::shares::{Change, Changes, Grantee, Of, Share, SharedWith, Terms};
 use acloud_files::{Crumb, Entry, Permissions, Which, find, paths};
 use acloud_nextcloud::{Client, Ocs};
+use acloud_people::groups::Which as Groups;
 use laravel::hash::Password;
 use laravel::prelude::*;
 use laravel::validation::Sometimes;
@@ -231,9 +233,7 @@ async fn grantee(
             Err(Error::NotFound) => Err("Sharee does not exist"),
             Err(error) => return Err(error.into()),
         },
-        GROUP_SHARE => cloud
-            .groups
-            .list()
+        GROUP_SHARE => groups_of(cloud, Groups::All)
             .await?
             .iter()
             .find(|group| group.name.eq_ignore_ascii_case(target))

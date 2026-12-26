@@ -50,8 +50,7 @@ pub async fn show(
     }
     if wanted.contains(&GROUP_TYPE) {
         for group in cloud
-            .groups
-            .list()
+            .all_groups()
             .await?
             .iter()
             .filter(|group| group.name.to_lowercase().contains(&needle))

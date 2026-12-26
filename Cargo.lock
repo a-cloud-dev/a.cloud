@@ -20,6 +20,7 @@ dependencies = [
  "acloud-files",
  "acloud-mcp",
  "acloud-nextcloud",
+ "acloud-people",
  "acloud-platform",
  "acloud-plugins",
  "acloud-render",

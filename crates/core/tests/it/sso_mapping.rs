@@ -31,7 +31,9 @@ async fn claims_map_to_name_quota_admin_and_groups_including_removal(db: PgPool)
         )
         .await
         .unwrap();
-    let manual = w.cloud.groups.create("manual").await.unwrap();
+    let manual = acloud_core::testing::groups::create(&w.cloud, "manual")
+        .await
+        .unwrap();
     let p = provider(&w, |f| {
         f.auto_create = true;
         f.sync_groups = true;
@@ -50,9 +52,7 @@ async fn claims_map_to_name_quota_admin_and_groups_including_removal(db: PgPool)
     assert!(user.is_admin);
     assert_eq!(user.quota_bytes, Some(5000));
     assert_eq!(user.display_name, "Name g1");
-    w.cloud
-        .groups
-        .set_members(manual.id, &[user.id])
+    acloud_core::testing::groups::set_members(&w.cloud, manual.id, &[user.id])
         .await
         .unwrap();
     let names = |w: &World| {

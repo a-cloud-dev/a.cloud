@@ -17,10 +17,10 @@ async fn a_rule_can_remove_one_file_permission_from_a_group_even_for_the_owner(d
         .expect("admin");
     let ann = user(&w, "ann").await;
     let ben = user(&w, "ben").await;
-    let keepers = w.cloud.groups.create("keepers").await.expect("group");
-    w.cloud
-        .groups
-        .set_members(keepers.id, &[ann, ben])
+    let keepers = acloud_core::testing::groups::create(&w.cloud, "keepers")
+        .await
+        .expect("group");
+    acloud_core::testing::groups::set_members(&w.cloud, keepers.id, &[ann, ben])
         .await
         .expect("members");
     let ann_root = root_id(&w, ann).await;

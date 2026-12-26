@@ -1,8 +1,10 @@
 use crate::support::by::Operator;
+use crate::support::groups_of;
 use acloud_api::{AdminUser, DeletedAccountView, InvitationView, UserFilterView};
 use acloud_core::Cloud;
 use acloud_core::users::deletion::Fate;
 use acloud_core::users::{NewUser, UserFilter, UserUpdate};
+use acloud_people::groups::Which;
 use laravel::hash::Password;
 use laravel::inertia::{self, Page};
 use laravel::prelude::*;
@@ -177,8 +179,8 @@ async fn deleted_accounts(cloud: &Cloud) -> laravel::Result<Vec<DeletedAccountVi
 }
 
 async fn invitations(cloud: &Cloud) -> laravel::Result<Vec<InvitationView>> {
-    let groups = cloud.groups.list().await?;
-    let pending = cloud.users.pending_invitations().await?;
+    let groups = groups_of(cloud, Which::All).await?;
+    let pending = acloud_people::invitations::pending(&mut *cloud.base.connection().await?).await?;
     Ok(pending
         .iter()
         .map(|invitation| admin_users::invitation(invitation, &groups))

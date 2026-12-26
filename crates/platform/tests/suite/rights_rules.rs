@@ -1,6 +1,6 @@
 use acloud_base::rights::noting_rights;
 use acloud_core::capabilities::{
-    CapabilityError, LiveSubject, PeopleAsked, Principal, Resource, Watcher,
+    CapabilityError, Grantee, LiveSubject, PeopleAsked, Principal, Resource, Watcher,
 };
 use acloud_core::iam::By;
 use acloud_core::iam::{Condition, Effect, RuleFields};
@@ -116,6 +116,32 @@ async fn a_disabled_person_is_refused_or_left_out_by_every_way() {
 }
 
 #[tokio::test(flavor = "multi_thread")]
+async fn a_disabled_owner_changes_nothing_about_what_they_own() {
+    let env = Env::new().await;
+    let by = acting(&env, env.bob, "main");
+    let ways = &env.capabilities.resources;
+    ways.register(&by, "page", "p").await.unwrap();
+    let read = ["read".to_owned()];
+    let given = ways
+        .share(&by, "page", "p", Grantee::User(env.ada), &read)
+        .await
+        .unwrap();
+    set_disabled(&env, true).await;
+
+    let share = ways.share(&by, "page", "p", Grantee::Everyone, &read).await;
+    let listed = ways.shares(&by, "page", "p").await;
+    let revoked = ways.revoke_share(&by, given.id).await;
+    let moved = ways.transfer(&by, "page", "p", env.ada).await;
+    let removed = ways.unregister(&by, "page", "p").await;
+
+    assert!(matches!(share, Err(CapabilityError::Denied)));
+    assert!(matches!(listed, Err(CapabilityError::Denied)));
+    assert!(matches!(revoked, Err(CapabilityError::Denied)));
+    assert!(matches!(moved, Err(CapabilityError::Denied)));
+    assert!(matches!(removed, Err(CapabilityError::Denied)));
+}
+
+#[tokio::test(flavor = "multi_thread")]
 async fn a_subject_nobody_registered_passes_the_watching_and_nothing_else() {
     let env = Env::new().await;
     let ada = env.ada.to_string();
@@ -192,10 +218,10 @@ async fn only_the_service_of_the_app_asks_without_a_person() {
 #[tokio::test(flavor = "multi_thread")]
 async fn leaving_a_group_counts_at_the_next_call() {
     let env = Env::new().await;
-    let group = env.cloud.groups.create("editors").await.unwrap();
-    env.cloud
-        .groups
-        .set_members(group.id, &[env.bob])
+    let group = acloud_core::testing::groups::create(&env.cloud, "editors")
+        .await
+        .unwrap();
+    acloud_core::testing::groups::set_members(&env.cloud, group.id, &[env.bob])
         .await
         .unwrap();
     let grantee = format!("group:{}", group.id);
@@ -208,7 +234,9 @@ async fn leaving_a_group_counts_at_the_next_call() {
     let ways = &env.capabilities.resources;
     assert!(ways.check(&theirs, &page("p"), "read").await.unwrap());
 
-    env.cloud.groups.set_members(group.id, &[]).await.unwrap();
+    acloud_core::testing::groups::set_members(&env.cloud, group.id, &[])
+        .await
+        .unwrap();
 
     assert!(!ways.check(&theirs, &page("p"), "read").await.unwrap());
     let list = ways.accessible(&theirs, "page", "read", None, 10).await;

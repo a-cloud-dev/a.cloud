@@ -3,8 +3,8 @@ use acloud_core::iam::{By, Client};
 use acloud_core::security_overview::{end_everyone_except, revoke_tokens_of};
 use acloud_core::users::deletion::Fate;
 use acloud_core::users::import::parse;
-use acloud_core::users::invitations::NewInvitation;
 use acloud_core::users::{NewUser, PasswordBy, UserUpdate};
+use acloud_people::invitations::{self, NewInvitation};
 use sqlx::PgPool;
 
 use crate::common::{World, user, world};
@@ -109,13 +109,12 @@ async fn trying_departures(w: &World, by: &By<'_>, victim: i64) -> Tried {
 async fn trying_sessions(w: &World, by: &By<'_>, victim: i64) -> Tried {
     let sessions = &w.cloud.identity.sessions;
     let invitation = NewInvitation {
-        email: "new@example.test".to_owned(),
-        display_name: "New".to_owned(),
-        group_ids: Vec::new(),
+        email: "new@example.test",
+        display_name: "New",
+        group_ids: &[],
         quota_bytes: None,
         valid_days: 7,
     };
-    let users = &w.cloud.users;
     vec![
         ("end_session", sessions.end_of(by, victim, 1).await),
         (
@@ -130,11 +129,15 @@ async fn trying_sessions(w: &World, by: &By<'_>, victim: i64) -> Tried {
             "revoke_tokens",
             revoke_tokens_of(&w.db, by, victim).await.map(drop),
         ),
-        (
-            "invite",
-            users.invite(by, victim, &invitation).await.map(drop),
-        ),
-        ("revoke_invitation", users.revoke_invitation(by, 1).await),
+        ("invite", {
+            let mut tx = w.cloud.base.begin();
+            let made = invitations::invite(&mut tx, by, invitation).await;
+            made.map(drop)
+        }),
+        ("revoke_invitation", {
+            let mut tx = w.cloud.base.begin();
+            invitations::revoke(&mut tx, by, &[1]).await
+        }),
     ]
 }
 

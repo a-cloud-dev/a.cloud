@@ -118,13 +118,15 @@ async fn a_deleted_managers_resource_gets_one_new_manager_from_an_administrator(
         .delete(&acloud_core::iam::By::System("test"), dave)
         .await
         .unwrap();
-    let own = env.cloud.groups.create("admins own").await.unwrap();
-    env.cloud
-        .groups
-        .set_members(own.id, &[env.ada, world.carol])
+    let own = acloud_core::testing::groups::create(&env.cloud, "admins own")
         .await
         .unwrap();
-    let empty = env.cloud.groups.create("empty").await.unwrap();
+    acloud_core::testing::groups::set_members(&env.cloud, own.id, &[env.ada, world.carol])
+        .await
+        .unwrap();
+    let empty = acloud_core::testing::groups::create(&env.cloud, "empty")
+        .await
+        .unwrap();
     let carol = Principal::User(world.carol);
 
     let by_stranger = world.name(env.bob, number, carol).await;
@@ -158,14 +160,16 @@ async fn a_deleted_managers_resource_gets_one_new_manager_from_an_administrator(
 async fn a_deleted_group_and_a_kept_account_leave_a_resource_unmanaged() {
     let world = Orphan::new().await;
     let env = &world.env;
-    let team = env.cloud.groups.create("team").await.unwrap();
-    env.cloud
-        .groups
-        .set_members(team.id, &[env.bob])
+    let team = acloud_core::testing::groups::create(&env.cloud, "team")
+        .await
+        .unwrap();
+    acloud_core::testing::groups::set_members(&env.cloud, team.id, &[env.bob])
         .await
         .unwrap();
     let by_group = world.shared("g", &format!("group:{}", team.id)).await;
-    env.cloud.groups.delete(team.id).await.unwrap();
+    acloud_core::testing::groups::delete(&env.cloud, team.id)
+        .await
+        .unwrap();
     let by_account = world.shared("a", &env.bob.to_string()).await;
     env.cloud
         .users

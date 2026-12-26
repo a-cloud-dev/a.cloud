@@ -1,5 +1,3 @@
-use sqlx::PgConnection;
-
 use super::{
     NewUser, PasswordBy, User, UserUpdate, Users, insert, require_an_admin, validate_username,
 };
@@ -26,7 +24,7 @@ impl Users {
         let (mut tx, _) = by.begin_administering(&self.db).await?;
         let user = insert(self.homes.as_ref(), &mut tx, &new, &password).await?;
         if !groups.is_empty() {
-            join(&mut tx, user.id, groups).await?;
+            crate::groups::join(&mut tx, user.id, groups).await?;
         }
         commit_rights(tx).await?;
         Ok(user)
@@ -107,15 +105,4 @@ impl Users {
         commit_rights(tx).await?;
         Ok(ended)
     }
-}
-
-async fn join(conn: &mut PgConnection, person: i64, groups: &[i64]) -> Result<()> {
-    sqlx::query(
-        "INSERT INTO group_members (group_id, user_id) SELECT id, $1 FROM groups WHERE id = ANY($2) ON CONFLICT DO NOTHING",
-    )
-    .bind(person)
-    .bind(groups)
-    .execute(conn)
-    .await?;
-    Ok(())
 }

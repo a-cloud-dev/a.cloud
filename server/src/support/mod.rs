@@ -8,6 +8,7 @@ pub mod drive;
 pub mod entry_scroll;
 pub mod fetch_turns;
 pub mod folder_view;
+mod groups;
 pub mod health;
 pub mod home_views;
 pub mod iam_views;
@@ -27,3 +28,4 @@ pub mod thumbnails;
 pub mod views;
 
 pub use account::Account;
+pub use groups::groups_of;

@@ -41,8 +41,12 @@ async fn deep(w: &World) -> Deep {
 }
 
 async fn group_of(w: &World, name: &str, members: &[i64]) -> i64 {
-    let group = w.cloud.groups.create(name).await.unwrap();
-    w.cloud.groups.set_members(group.id, members).await.unwrap();
+    let group = acloud_core::testing::groups::create(&w.cloud, name)
+        .await
+        .unwrap();
+    acloud_core::testing::groups::set_members(&w.cloud, group.id, members)
+        .await
+        .unwrap();
     group.id
 }
 

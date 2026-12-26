@@ -1,3 +1,4 @@
+use acloud_base::audit::{Event, Outcome};
 use acloud_base::{ADMINISTER, Ctx, Error, Result};
 use sqlx::{PgConnection, PgPool, Postgres, Transaction};
 
@@ -48,5 +49,28 @@ impl By<'_> {
             .await?;
         ctx.require(tx, ADMINISTER).await?;
         Ok(Administrator(Some(person)))
+    }
+
+    pub(crate) const fn account(&self) -> Option<i64> {
+        match self {
+            Self::Person(ctx, _) => ctx.actor.account(),
+            Self::SigningIn(_) | Self::System(_) => None,
+        }
+    }
+
+    pub(crate) fn event(&self, action: &str, outcome: Outcome) -> Event {
+        let client = match self {
+            Self::Person(_, client) | Self::SigningIn(client) => Some(client),
+            Self::System(_) => None,
+        };
+        let mut event = Event::new(self.account(), action, outcome);
+        if let Some(client) = client {
+            event.ip.clone_from(&client.address);
+            event.user_agent.clone_from(&client.agent);
+        }
+        if let Self::System(why) = self {
+            event.actor_name = (*why).to_owned();
+        }
+        event
     }
 }

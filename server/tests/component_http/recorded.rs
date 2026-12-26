@@ -123,7 +123,7 @@ fn written_by_the_core() -> BTreeMap<String, &'static str> {
     ROUTES
         .iter()
         .filter_map(|route| match route.trail {
-            Some(Trail::ByCore { action }) => {
+            Some(Trail::ByCore { action, .. }) => {
                 Some((format!("{} {}", route.method, route.path), action))
             }
             _ => None,
