@@ -78,7 +78,7 @@ async fn the_past_of_a_file_stays_within_its_statements(pool: PgPool) {
     file(&w, ann, docs, "a.txt", "second").await;
     share_with(&w, ann, docs, bob, Permissions::VIEWER).await;
     let kept = past::versions(&w.cloud, bob, node).await.unwrap();
-    let db = one_connection(&pool).await;
+    let (db, _) = one_connection(&pool).await;
     let ctx = Ctx::person(bob, &Open);
     let mut tx = db.begin();
     let c = tx.conn().await.unwrap();

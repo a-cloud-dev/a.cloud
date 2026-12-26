@@ -31,6 +31,7 @@ mod node_history;
 mod node_locks;
 mod node_statements;
 mod notifications;
+mod one_connection;
 mod outgoing;
 mod paging;
 mod pipeline_fairness;

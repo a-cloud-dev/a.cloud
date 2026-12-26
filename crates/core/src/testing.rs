@@ -11,13 +11,15 @@ pub mod settings;
 pub mod stalling;
 pub mod statements;
 
-use sqlx::{Connection, PgConnection};
+use sqlx::{Connection, PgConnection, PgPool};
 
 pub mod aging;
 pub mod holds;
 pub mod hooks;
 
 use crate::Result;
+use crate::iam::Iam;
+use crate::identity::Audit;
 use crate::secret::{random_token, unix_now};
 
 const PREFIX: &str = "acloud_t_";
@@ -28,6 +30,10 @@ pub struct TestDatabase {
     pub url: String,
     admin_url: String,
     name: String,
+}
+
+pub fn gate_over(db: &PgPool) -> Iam {
+    Iam::new(db.clone(), Audit::new(db.clone()))
 }
 
 impl Drop for TestDatabase {

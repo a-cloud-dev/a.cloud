@@ -29,8 +29,8 @@ async fn a_lock_and_a_property_are_written_over_one_connection(pool: PgPool) {
     let ann = user(&w, "ann").await;
     let root = root_id(&w, ann).await;
     let node = file(&w, ann, root, "a.txt", "x").await.node.id;
-    let db = one_connection(&pool).await;
-    let ctx = Ctx::person(ann, &w.cloud.iam);
+    let (db, gate) = one_connection(&pool).await;
+    let ctx = Ctx::person(ann, &gate);
 
     let mut tx = db.begin();
     let held = locks::lock(&mut tx, &ctx, &exclusive(node)).await.unwrap();

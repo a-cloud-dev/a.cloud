@@ -1,4 +1,6 @@
-use std::collections::BTreeMap;
+use std::collections::{BTreeSet, HashMap};
+
+use sqlx::PgConnection;
 
 use super::Iam;
 use super::catalogue::{self, ActionDef};
@@ -40,40 +42,92 @@ impl FileLens {
     }
 }
 
-impl Iam {
-    pub async fn file_lens(&self, user: i64) -> Result<FileLens> {
-        Ok(self
-            .file_lenses(&[user])
-            .await?
-            .remove(&user)
-            .unwrap_or_default())
+fn about_nodes(rules: &[Rule]) -> impl Iterator<Item = &Rule> {
+    rules.iter().filter(|rule| {
+        rule.enabled
+            && rule.scope.is_none()
+            && rule
+                .actions
+                .iter()
+                .any(|action| action.starts_with(NODE_PREFIX))
+    })
+}
+
+fn seen_by(rules: &[&Rule], user: i64, groups: &[i64]) -> FileLens {
+    FileLens {
+        rules: rules
+            .iter()
+            .filter(|rule| matches_subject(rule, user, groups))
+            .map(|rule| (*rule).clone())
+            .collect(),
+    }
+}
+
+#[derive(Default)]
+pub(crate) struct Lenses {
+    plain: FileLens,
+    of: HashMap<i64, FileLens>,
+}
+
+impl Lenses {
+    async fn under(
+        conn: &mut PgConnection,
+        rules: &[Rule],
+        people: &BTreeSet<i64>,
+    ) -> Result<Self> {
+        let relevant: Vec<&Rule> = about_nodes(rules).collect();
+        if relevant.is_empty() {
+            return Ok(Self::default());
+        }
+        let groups = groups_of(conn, people).await?;
+        let lens = |person: &i64| {
+            let groups = groups.get(person).map_or(&[][..], Vec::as_slice);
+            (*person, seen_by(&relevant, *person, groups))
+        };
+        Ok(Self {
+            plain: FileLens::default(),
+            of: people.iter().map(lens).collect(),
+        })
     }
 
-    pub(crate) async fn file_lenses(&self, users: &[i64]) -> Result<BTreeMap<i64, FileLens>> {
-        let snapshot = self.rules_snapshot().await?;
-        let relevant: Vec<&Rule> = snapshot
-            .iter()
-            .filter(|rule| {
-                rule.enabled
-                    && rule.scope.is_none()
-                    && rule
-                        .actions
-                        .iter()
-                        .any(|action| action.starts_with(NODE_PREFIX))
-            })
-            .collect();
-        let groups = self.groups_of(users, &relevant).await?;
-        Ok(users
-            .iter()
-            .map(|user| {
-                let own = groups.get(user).map_or(&[][..], Vec::as_slice);
-                let rules = relevant
-                    .iter()
-                    .filter(|rule| matches_subject(rule, *user, own))
-                    .map(|rule| (*rule).clone())
-                    .collect();
-                (*user, FileLens { rules })
-            })
-            .collect())
+    pub(crate) fn of(&self, person: i64) -> &FileLens {
+        self.of.get(&person).unwrap_or(&self.plain)
+    }
+}
+
+async fn groups_of(
+    conn: &mut PgConnection,
+    people: &BTreeSet<i64>,
+) -> Result<HashMap<i64, Vec<i64>>> {
+    let rows: Vec<(i64, i64)> =
+        sqlx::query_as("SELECT user_id, group_id FROM group_members WHERE user_id = ANY($1)")
+            .bind(people.iter().copied().collect::<Vec<_>>())
+            .fetch_all(conn)
+            .await?;
+    let mut groups: HashMap<i64, Vec<i64>> = HashMap::new();
+    for (person, group) in rows {
+        groups.entry(person).or_default().push(group);
+    }
+    Ok(groups)
+}
+
+impl Iam {
+    pub(crate) async fn file_lenses(
+        &self,
+        conn: &mut PgConnection,
+        people: &BTreeSet<i64>,
+    ) -> Result<Lenses> {
+        let rules = self.rules_snapshot(&mut *conn).await?;
+        Lenses::under(conn, &rules, people).await
+    }
+
+    pub async fn file_lens(&self, user: i64) -> Result<FileLens> {
+        let snapshot = self.rules_snapshot(&self.db).await?;
+        let relevant: Vec<&Rule> = about_nodes(&snapshot).collect();
+        if relevant.is_empty() {
+            return Ok(FileLens::default());
+        }
+        let groups = self.groups_for(&self.db, user, &relevant).await?;
+        Ok(seen_by(&relevant, user, &groups))
     }
 }

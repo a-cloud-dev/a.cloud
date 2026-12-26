@@ -3,7 +3,9 @@ use std::time::Duration;
 use acloud_base::{Db, Error};
 use acloud_core::Cloud;
 use acloud_core::files::{Condition, Entry, Permissions, Put, Written};
+use acloud_core::iam::Iam;
 use acloud_core::shares::{NewGrantee, PasswordChange, Share, ShareTerms};
+use acloud_core::testing::gate_over;
 use bytes::Bytes;
 use sqlx::PgPool;
 use sqlx::postgres::PgPoolOptions;
@@ -143,7 +145,7 @@ pub fn path(parts: &[&str]) -> Vec<String> {
     parts.iter().map(|part| (*part).to_owned()).collect()
 }
 
-pub async fn one_connection(pool: &PgPool) -> Db {
+pub async fn one_connection(pool: &PgPool) -> (Db, Iam) {
     let options = pool.connect_options().as_ref().clone();
     let single = PgPoolOptions::new()
         .max_connections(1)
@@ -151,5 +153,6 @@ pub async fn one_connection(pool: &PgPool) -> Db {
         .connect_with(options)
         .await
         .expect("one connection");
-    Db::new(single)
+    let gate = gate_over(&single);
+    (Db::new(single), gate)
 }

@@ -14,16 +14,18 @@ use std::sync::Arc;
 use std::sync::atomic::{AtomicU64, Ordering};
 use std::time::Duration;
 
-use sqlx::PgPool;
+use sqlx::{PgConnection, PgExecutor, PgPool};
 
 use crate::identity::Audit;
 use crate::latest::{Found, Latest};
 use crate::{Error, Result};
 
 pub use choices::Choices;
+use evaluate::Subject;
 pub use evaluate::{Decision, Source, Step, Verdict};
 pub use explain::{Explanation, Holding, Person, WhatCan, WhoCan};
 pub use held::Held;
+pub(crate) use held::held_site;
 pub use lens::FileLens;
 pub use model::{Condition, Effect, Kind, Ladder, Principal, Resource, Rule, RuleFields};
 pub use plugin::PluginKind;
@@ -78,13 +80,13 @@ impl Iam {
         self.counters.lookups.load(Ordering::Relaxed)
     }
 
-    pub(crate) async fn rules_snapshot(&self) -> Result<Arc<Vec<Rule>>> {
+    pub(crate) async fn rules_snapshot(&self, db: impl PgExecutor<'_>) -> Result<Arc<Vec<Rule>>> {
         let change = match self.cache.find() {
             Found::Fresh(rules) => return Ok(rules),
             Found::Missing { change } => change,
         };
         self.counters.lookup();
-        let rules = Arc::new(self.load_rules().await?);
+        let rules = Arc::new(store::read_rules(db).await?);
         self.cache.keep(change, &rules);
         Ok(rules)
     }
@@ -103,16 +105,30 @@ impl Iam {
 
     pub(crate) async fn decide_held(
         &self,
+        conn: &mut PgConnection,
         user: i64,
         actions: &[&str],
         resource: Resource,
         held: &Held,
     ) -> Result<Vec<Decision>> {
-        let mut decisions = Vec::with_capacity(actions.len());
-        for action in actions {
-            decisions.push(self.authorize(user, action, resource, held).await?);
-        }
-        Ok(decisions)
+        let rules = self.rules_snapshot(&mut *conn).await?;
+        let relevant: Vec<&Rule> = rules
+            .iter()
+            .filter(|rule| {
+                actions
+                    .iter()
+                    .any(|action| evaluate::applies_to(rule, action, resource))
+            })
+            .collect();
+        let groups = self.groups_for(conn, user, &relevant).await?;
+        let subject = Subject {
+            user,
+            groups: &groups,
+        };
+        actions
+            .iter()
+            .map(|action| self.judge(&relevant, subject, action, resource, held))
+            .collect()
     }
 
     pub async fn require(&self, user: i64, action: &str, resource: Resource) -> Result<()> {

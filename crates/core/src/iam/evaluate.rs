@@ -1,4 +1,4 @@
-use std::collections::BTreeMap;
+use sqlx::PgExecutor;
 
 use super::Iam;
 use super::catalogue::{self, ActionDef, RoleDef};
@@ -88,7 +88,8 @@ pub(super) fn step(source: Source, verdict: Verdict, detail: String, rule: Optio
 }
 
 pub(super) fn applies_to(rule: &Rule, action: &str, resource: Resource) -> bool {
-    rule.actions.iter().any(|candidate| candidate == action)
+    rule.enabled
+        && rule.actions.iter().any(|candidate| candidate == action)
         && rule.scope.is_none_or(|scope| scope == resource)
 }
 
@@ -111,10 +112,41 @@ fn describe(rule: &Rule) -> String {
     format!("the rule \"{}\"", rule.name)
 }
 
+#[derive(Clone, Copy)]
+pub(super) struct Subject<'a> {
+    pub user: i64,
+    pub groups: &'a [i64],
+}
+
 impl Iam {
     pub(crate) async fn authorize(
         &self,
         user: i64,
+        action: &str,
+        resource: Resource,
+        held: &Held,
+    ) -> Result<Decision> {
+        if held.role.is_none() {
+            let nobody = Subject { user, groups: &[] };
+            return self.judge(&[], nobody, action, resource, held);
+        }
+        let rules = self.rules_snapshot(&self.db).await?;
+        let relevant: Vec<&Rule> = rules
+            .iter()
+            .filter(|rule| applies_to(rule, action, resource))
+            .collect();
+        let groups = self.groups_for(&self.db, user, &relevant).await?;
+        let subject = Subject {
+            user,
+            groups: &groups,
+        };
+        self.judge(&relevant, subject, action, resource, held)
+    }
+
+    pub(super) fn judge(
+        &self,
+        rules: &[&Rule],
+        subject: Subject<'_>,
         action: &str,
         resource: Resource,
         held: &Held,
@@ -126,27 +158,13 @@ impl Iam {
                 Error::invalid("action", "this action does not apply to the resource")
             })?;
         let Some(role) = held.role else {
-            return Ok(Decision {
-                allowed: false,
-                hidden: true,
-                role: None,
-                steps: vec![step(
-                    Source::Grant,
-                    Verdict::Deny,
-                    "no grant gives this account access".to_owned(),
-                    None,
-                )],
-            });
+            return Ok(no_grant());
         };
-        let rules = self.rules_snapshot().await?;
-        let candidates: Vec<&Rule> = rules
+        let matching: Vec<&Rule> = rules
             .iter()
-            .filter(|rule| rule.enabled && applies_to(rule, definition.id, resource))
-            .collect();
-        let groups = self.groups_for(user, &candidates).await?;
-        let matching: Vec<&Rule> = candidates
-            .into_iter()
-            .filter(|rule| matches_subject(rule, user, &groups))
+            .copied()
+            .filter(|rule| applies_to(rule, definition.id, resource))
+            .filter(|rule| matches_subject(rule, subject.user, subject.groups))
             .collect();
         let (allowed, steps) = resolve(&matching, definition, role, held.bits);
         Ok(Decision {
@@ -157,31 +175,39 @@ impl Iam {
         })
     }
 
-    pub(super) async fn groups_for(&self, user: i64, candidates: &[&Rule]) -> Result<Vec<i64>> {
-        let mut groups = self.groups_of(&[user], candidates).await?;
-        Ok(groups.remove(&user).unwrap_or_default())
-    }
-
-    pub(super) async fn groups_of(
+    pub(super) async fn groups_for(
         &self,
-        users: &[i64],
+        db: impl PgExecutor<'_>,
+        user: i64,
         candidates: &[&Rule],
-    ) -> Result<BTreeMap<i64, Vec<i64>>> {
+    ) -> Result<Vec<i64>> {
         let needs_groups = candidates
             .iter()
             .any(|rule| matches!(rule.principal, Some(Principal::Group(_))));
         if !needs_groups {
-            return Ok(BTreeMap::new());
+            return Ok(Vec::new());
         }
         self.counters().lookup();
-        let rows: Vec<(i64, Vec<i64>)> = sqlx::query_as(
-            "SELECT user_id, array_agg(group_id) FROM group_members
-             WHERE user_id = ANY($1) GROUP BY user_id",
+        Ok(
+            sqlx::query_scalar("SELECT group_id FROM group_members WHERE user_id = $1")
+                .bind(user)
+                .fetch_all(db)
+                .await?,
         )
-        .bind(users)
-        .fetch_all(&self.db)
-        .await?;
-        Ok(rows.into_iter().collect())
+    }
+}
+
+fn no_grant() -> Decision {
+    Decision {
+        allowed: false,
+        hidden: true,
+        role: None,
+        steps: vec![step(
+            Source::Grant,
+            Verdict::Deny,
+            "no grant gives this account access".to_owned(),
+            None,
+        )],
     }
 }
 
