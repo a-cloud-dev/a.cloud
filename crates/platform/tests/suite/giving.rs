@@ -16,18 +16,14 @@ fn member(grantee: Grantee, actions: &[&str]) -> Member {
     }
 }
 
-async fn team_page(env: &Env, members: &[Member]) {
+async fn team_page(env: &Env, members: &[Member]) -> Result<(), CapabilityError> {
     let by = acting(env, env.ada, "main");
     let ways = &env.capabilities;
-    ways.register_shared(&by, "page", "p", members)
-        .await
-        .unwrap();
+    ways.register_shared(&by, "page", "p", members).await
 }
 
-async fn old_share(env: &Env, user: Option<i64>, actions: &[&str]) {
-    store::old_share(&env.cloud.db, NOTES, PAGE, user, actions)
-        .await
-        .unwrap();
+async fn old_share(env: &Env, user: Option<i64>, actions: &[&str]) -> acloud_core::Result<()> {
+    store::old_share(&env.cloud.db, NOTES, PAGE, user, actions).await
 }
 
 #[tokio::test(flavor = "multi_thread")]
@@ -56,8 +52,10 @@ async fn a_share_that_gives_nothing_is_refused_with_what_is_missing() {
 async fn the_last_manager_who_sees_a_thing_cannot_leave_it() {
     let env = Env::new().await;
     let bob = Grantee::User(env.bob);
-    team_page(&env, &[member(bob, &["read", "share"])]).await;
-    old_share(&env, Some(env.ada), &["share"]).await;
+    team_page(&env, &[member(bob, &["read", "share"])])
+        .await
+        .unwrap();
+    old_share(&env, Some(env.ada), &["share"]).await.unwrap();
     let theirs = acting(&env, env.bob, "main");
     let ways = &env.capabilities;
     let own = ways.shares(&theirs, "page", "p").await.unwrap();
@@ -79,8 +77,8 @@ async fn a_manager_does_not_take_away_what_lets_the_last_one_see() {
         member(bob, &["read", "share"]),
         member(Grantee::Everyone, &["read"]),
     ];
-    team_page(&env, &both).await;
-    old_share(&env, Some(env.bob), &["share"]).await;
+    team_page(&env, &both).await.unwrap();
+    old_share(&env, Some(env.bob), &["share"]).await.unwrap();
     let theirs = acting(&env, env.bob, "main");
     let ways = &env.capabilities;
     let all = ways.shares(&theirs, "page", "p").await.unwrap();
@@ -99,8 +97,10 @@ async fn a_thing_whose_only_sharer_never_saw_it_gets_a_new_manager() {
     let env = Env::new().await;
     let carol = user(&env.cloud, "carol", "Carol", false).await;
     let bob = Grantee::User(env.bob);
-    team_page(&env, &[member(bob, &["read", "share"])]).await;
-    old_share(&env, Some(env.bob), &["share"]).await;
+    team_page(&env, &[member(bob, &["read", "share"])])
+        .await
+        .unwrap();
+    old_share(&env, Some(env.bob), &["share"]).await.unwrap();
     let number = store::resource_number(&env.cloud.db, "main", NOTES, "p")
         .await
         .unwrap();
