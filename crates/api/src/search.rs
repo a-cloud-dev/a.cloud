@@ -1,11 +1,11 @@
 use serde::{Deserialize, Serialize};
-use ts_rs::{Config, ExportError, TS};
+use ts_rs::TS;
 
 use crate::account::Person;
 use crate::files::FileEntry;
 
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize, TS)]
-#[ts(export_to = "api.ts")]
+#[ts(export, export_to = "api.ts")]
 #[serde(rename_all = "camelCase")]
 pub struct SearchAnswer {
     pub files: Vec<FileEntry>,
@@ -22,7 +22,7 @@ pub struct SearchAnswer {
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize, TS)]
-#[ts(export_to = "api.ts")]
+#[ts(export, export_to = "api.ts")]
 #[serde(rename_all = "camelCase")]
 pub enum SearchKind {
     File,
@@ -31,7 +31,7 @@ pub enum SearchKind {
 }
 
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize, TS)]
-#[ts(export_to = "api.ts")]
+#[ts(export, export_to = "api.ts")]
 #[serde(rename_all = "camelCase")]
 pub struct SearchSnippet {
     pub text: String,
@@ -39,7 +39,7 @@ pub struct SearchSnippet {
 }
 
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize, TS)]
-#[ts(export_to = "api.ts")]
+#[ts(export, export_to = "api.ts")]
 #[serde(rename_all = "camelCase")]
 pub struct SearchHit {
     pub kind: SearchKind,
@@ -58,7 +58,7 @@ pub struct SearchHit {
 }
 
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize, TS)]
-#[ts(export_to = "api.ts")]
+#[ts(export, export_to = "api.ts")]
 #[serde(rename_all = "camelCase")]
 pub struct SearchGroup {
     pub kind: SearchKind,
@@ -68,7 +68,7 @@ pub struct SearchGroup {
 }
 
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize, TS)]
-#[ts(export_to = "api.ts")]
+#[ts(export, export_to = "api.ts")]
 #[serde(rename_all = "camelCase")]
 pub struct SearchKindCount {
     pub kind: SearchKind,
@@ -76,7 +76,7 @@ pub struct SearchKindCount {
 }
 
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize, TS)]
-#[ts(export_to = "api.ts")]
+#[ts(export, export_to = "api.ts")]
 #[serde(rename_all = "camelCase")]
 pub struct SearchPersonCount {
     #[ts(type = "number")]
@@ -86,7 +86,7 @@ pub struct SearchPersonCount {
 }
 
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize, TS)]
-#[ts(export_to = "api.ts")]
+#[ts(export, export_to = "api.ts")]
 #[serde(rename_all = "camelCase")]
 pub struct SearchDateCount {
     pub label: String,
@@ -94,7 +94,7 @@ pub struct SearchDateCount {
 }
 
 #[derive(Clone, Debug, Default, PartialEq, Eq, Serialize, Deserialize, TS)]
-#[ts(export_to = "api.ts")]
+#[ts(export, export_to = "api.ts")]
 #[serde(rename_all = "camelCase")]
 pub struct SearchFacets {
     pub kinds: Vec<SearchKindCount>,
@@ -103,7 +103,7 @@ pub struct SearchFacets {
 }
 
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize, TS)]
-#[ts(export_to = "api.ts")]
+#[ts(export, export_to = "api.ts")]
 #[serde(rename_all = "camelCase")]
 pub struct SearchChip {
     pub operator: String,
@@ -111,7 +111,7 @@ pub struct SearchChip {
 }
 
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize, TS)]
-#[ts(export_to = "api.ts")]
+#[ts(export, export_to = "api.ts")]
 #[serde(rename_all = "camelCase")]
 pub struct SearchEmbeddingSettings {
     pub enabled: bool,
@@ -125,7 +125,7 @@ pub struct SearchEmbeddingSettings {
 }
 
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize, TS)]
-#[ts(export_to = "api.ts")]
+#[ts(export, export_to = "api.ts")]
 #[serde(rename_all = "camelCase")]
 pub struct SearchBacklog {
     #[ts(type = "number")]
@@ -137,7 +137,7 @@ pub struct SearchBacklog {
 }
 
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize, TS)]
-#[ts(export_to = "api.ts")]
+#[ts(export, export_to = "api.ts")]
 #[serde(rename_all = "camelCase")]
 pub struct SearchBackfill {
     pub running: bool,
@@ -153,7 +153,7 @@ pub struct SearchBackfill {
 }
 
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize, TS)]
-#[ts(export_to = "api.ts")]
+#[ts(export, export_to = "api.ts")]
 #[serde(rename_all = "camelCase")]
 pub struct SearchSettings {
     pub embeddings: SearchEmbeddingSettings,
@@ -164,7 +164,7 @@ pub struct SearchSettings {
 }
 
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize, TS)]
-#[ts(export_to = "api.ts")]
+#[ts(export, export_to = "api.ts")]
 #[serde(rename_all = "camelCase")]
 pub struct UpdateSearchEmbeddings {
     pub enabled: bool,
@@ -174,23 +174,4 @@ pub struct UpdateSearchEmbeddings {
     pub rerank: bool,
     pub confirm_remote: bool,
     pub kinds: Option<Vec<SearchKind>>,
-}
-
-pub fn export_search_types(config: &Config) -> Result<(), ExportError> {
-    SearchAnswer::export_all(config)?;
-    SearchKind::export_all(config)?;
-    SearchSnippet::export_all(config)?;
-    SearchHit::export_all(config)?;
-    SearchGroup::export_all(config)?;
-    SearchKindCount::export_all(config)?;
-    SearchPersonCount::export_all(config)?;
-    SearchDateCount::export_all(config)?;
-    SearchFacets::export_all(config)?;
-    SearchChip::export_all(config)?;
-    SearchEmbeddingSettings::export_all(config)?;
-    SearchBacklog::export_all(config)?;
-    SearchBackfill::export_all(config)?;
-    SearchSettings::export_all(config)?;
-    UpdateSearchEmbeddings::export_all(config)?;
-    Ok(())
 }

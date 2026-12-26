@@ -1,9 +1,9 @@
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
-use ts_rs::{Config, ExportError, TS};
+use ts_rs::TS;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize, TS)]
-#[ts(export_to = "api.ts")]
+#[ts(export, export_to = "api.ts")]
 #[serde(rename_all = "snake_case")]
 pub enum AiProviderKind {
     Ollama,
@@ -14,7 +14,7 @@ pub enum AiProviderKind {
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize, TS)]
-#[ts(export_to = "api.ts")]
+#[ts(export, export_to = "api.ts")]
 #[serde(rename_all = "snake_case")]
 pub enum AiConfirmationPolicy {
     WriteOnly,
@@ -23,7 +23,7 @@ pub enum AiConfirmationPolicy {
 }
 
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize, TS)]
-#[ts(export_to = "api.ts")]
+#[ts(export, export_to = "api.ts")]
 #[serde(rename_all = "camelCase")]
 pub struct AiSettingsView {
     pub enabled: bool,
@@ -38,7 +38,7 @@ pub struct AiSettingsView {
 }
 
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize, TS)]
-#[ts(export_to = "api.ts")]
+#[ts(export, export_to = "api.ts")]
 #[serde(rename_all = "camelCase")]
 pub struct AiPublicStatus {
     pub enabled: bool,
@@ -49,7 +49,7 @@ pub struct AiPublicStatus {
 }
 
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize, TS)]
-#[ts(export_to = "api.ts")]
+#[ts(export, export_to = "api.ts")]
 #[serde(rename_all = "camelCase")]
 pub struct AiContext {
     pub app: String,
@@ -65,7 +65,7 @@ pub struct AiContext {
 }
 
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize, TS)]
-#[ts(export_to = "api.ts")]
+#[ts(export, export_to = "api.ts")]
 #[serde(rename_all = "camelCase")]
 pub struct AiHistoryItem {
     pub role: String,
@@ -73,7 +73,7 @@ pub struct AiHistoryItem {
 }
 
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize, TS)]
-#[ts(export_to = "api.ts")]
+#[ts(export, export_to = "api.ts")]
 #[serde(rename_all = "camelCase")]
 pub struct AiChatRequest {
     pub messages: Vec<AiHistoryItem>,
@@ -81,7 +81,7 @@ pub struct AiChatRequest {
 }
 
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize, TS)]
-#[ts(export_to = "api.ts")]
+#[ts(export, export_to = "api.ts")]
 #[serde(rename_all = "camelCase")]
 pub struct AiToolTrace {
     pub id: String,
@@ -92,7 +92,7 @@ pub struct AiToolTrace {
 }
 
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize, TS)]
-#[ts(export_to = "api.ts")]
+#[ts(export, export_to = "api.ts")]
 #[serde(rename_all = "camelCase")]
 pub struct AiMetaPair {
     pub label: String,
@@ -100,7 +100,7 @@ pub struct AiMetaPair {
 }
 
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize, TS)]
-#[ts(export_to = "api.ts")]
+#[ts(export, export_to = "api.ts")]
 #[serde(rename_all = "camelCase")]
 pub struct AiBlockAction {
     pub id: String,
@@ -112,7 +112,7 @@ pub struct AiBlockAction {
 }
 
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize, TS)]
-#[ts(export_to = "api.ts")]
+#[ts(export, export_to = "api.ts")]
 #[serde(rename_all = "camelCase")]
 pub struct AiEntityCard {
     pub entity_kind: String,
@@ -127,7 +127,7 @@ pub struct AiEntityCard {
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize, TS)]
-#[ts(export_to = "api.ts")]
+#[ts(export, export_to = "api.ts")]
 #[serde(rename_all = "snake_case")]
 pub enum AiVisualKind {
     Chart,
@@ -137,7 +137,7 @@ pub enum AiVisualKind {
 }
 
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize, TS)]
-#[ts(export_to = "api.ts")]
+#[ts(export, export_to = "api.ts")]
 #[serde(rename_all = "camelCase")]
 pub struct AiChartSeries {
     pub name: String,
@@ -146,7 +146,7 @@ pub struct AiChartSeries {
 }
 
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize, TS)]
-#[ts(export_to = "api.ts")]
+#[ts(export, export_to = "api.ts")]
 #[serde(rename_all = "camelCase")]
 pub struct AiVisualBlock {
     pub visual_kind: AiVisualKind,
@@ -161,7 +161,7 @@ pub struct AiVisualBlock {
 }
 
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize, TS)]
-#[ts(export_to = "api.ts")]
+#[ts(export, export_to = "api.ts")]
 #[serde(rename_all = "camelCase")]
 pub struct AiActionCard {
     pub token: String,
@@ -173,7 +173,7 @@ pub struct AiActionCard {
 }
 
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize, TS)]
-#[ts(export_to = "api.ts")]
+#[ts(export, export_to = "api.ts")]
 #[serde(tag = "kind", rename_all = "snake_case")]
 pub enum AiBlock {
     Entity(AiEntityCard),
@@ -182,7 +182,7 @@ pub enum AiBlock {
 }
 
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize, TS)]
-#[ts(export_to = "api.ts")]
+#[ts(export, export_to = "api.ts")]
 #[serde(rename_all = "camelCase")]
 pub struct AiPendingAction {
     pub token: String,
@@ -195,7 +195,7 @@ pub struct AiPendingAction {
 }
 
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize, TS)]
-#[ts(export_to = "api.ts")]
+#[ts(export, export_to = "api.ts")]
 #[serde(rename_all = "camelCase")]
 pub struct AiImageAttachment {
     pub label: String,
@@ -203,7 +203,7 @@ pub struct AiImageAttachment {
 }
 
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize, TS)]
-#[ts(export_to = "api.ts")]
+#[ts(export, export_to = "api.ts")]
 #[serde(rename_all = "camelCase")]
 pub struct AiChatResponse {
     pub reply: String,
@@ -215,7 +215,7 @@ pub struct AiChatResponse {
 }
 
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize, TS)]
-#[ts(export_to = "api.ts")]
+#[ts(export, export_to = "api.ts")]
 #[serde(rename_all = "camelCase")]
 pub struct AiConfirmRequest {
     pub token: String,
@@ -223,7 +223,7 @@ pub struct AiConfirmRequest {
 }
 
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize, TS)]
-#[ts(export_to = "api.ts")]
+#[ts(export, export_to = "api.ts")]
 #[serde(rename_all = "camelCase")]
 pub struct AiConfirmResponse {
     pub ok: bool,
@@ -235,7 +235,7 @@ pub struct AiConfirmResponse {
 }
 
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize, TS)]
-#[ts(export_to = "api.ts")]
+#[ts(export, export_to = "api.ts")]
 #[serde(rename_all = "camelCase")]
 pub struct AiBlockActionRequest {
     pub action: String,
@@ -245,7 +245,7 @@ pub struct AiBlockActionRequest {
 }
 
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize, TS)]
-#[ts(export_to = "api.ts")]
+#[ts(export, export_to = "api.ts")]
 #[serde(rename_all = "camelCase")]
 pub struct AiBlockActionResponse {
     pub ok: bool,
@@ -256,7 +256,7 @@ pub struct AiBlockActionResponse {
 }
 
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize, TS)]
-#[ts(export_to = "api.ts")]
+#[ts(export, export_to = "api.ts")]
 #[serde(tag = "event", rename_all = "snake_case")]
 pub enum AiStreamEvent {
     Delta { text: String },
@@ -269,39 +269,10 @@ pub enum AiStreamEvent {
 }
 
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize, TS)]
-#[ts(export_to = "api.ts")]
+#[ts(export, export_to = "api.ts")]
 #[serde(rename_all = "camelCase")]
 pub struct AiTestResult {
     pub ok: bool,
     pub message: String,
     pub models: Vec<String>,
-}
-
-pub fn export_ai_types(config: &Config) -> Result<(), ExportError> {
-    AiProviderKind::export_all(config)?;
-    AiConfirmationPolicy::export_all(config)?;
-    AiSettingsView::export_all(config)?;
-    AiPublicStatus::export_all(config)?;
-    AiContext::export_all(config)?;
-    AiHistoryItem::export_all(config)?;
-    AiChatRequest::export_all(config)?;
-    AiToolTrace::export_all(config)?;
-    AiMetaPair::export_all(config)?;
-    AiBlockAction::export_all(config)?;
-    AiEntityCard::export_all(config)?;
-    AiVisualKind::export_all(config)?;
-    AiChartSeries::export_all(config)?;
-    AiVisualBlock::export_all(config)?;
-    AiActionCard::export_all(config)?;
-    AiBlock::export_all(config)?;
-    AiPendingAction::export_all(config)?;
-    AiImageAttachment::export_all(config)?;
-    AiChatResponse::export_all(config)?;
-    AiConfirmRequest::export_all(config)?;
-    AiConfirmResponse::export_all(config)?;
-    AiBlockActionRequest::export_all(config)?;
-    AiBlockActionResponse::export_all(config)?;
-    AiStreamEvent::export_all(config)?;
-    AiTestResult::export_all(config)?;
-    Ok(())
 }

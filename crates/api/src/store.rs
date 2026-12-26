@@ -1,10 +1,10 @@
 use serde::{Deserialize, Serialize};
-use ts_rs::{Config, ExportError, TS};
+use ts_rs::TS;
 
-use crate::{ComponentEdgeView, InstallationView, StorePreparingView};
+use crate::ComponentEdgeView;
 
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize, TS)]
-#[ts(export_to = "api.ts")]
+#[ts(export, export_to = "api.ts")]
 #[serde(rename_all = "lowercase")]
 pub enum StoreSection {
     #[default]
@@ -14,7 +14,7 @@ pub enum StoreSection {
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize, TS)]
-#[ts(export_to = "api.ts")]
+#[ts(export, export_to = "api.ts")]
 #[serde(rename_all = "lowercase")]
 pub enum StoreAppState {
     Available,
@@ -23,7 +23,7 @@ pub enum StoreAppState {
 }
 
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize, TS)]
-#[ts(export_to = "api.ts")]
+#[ts(export, export_to = "api.ts")]
 #[serde(rename_all = "camelCase")]
 pub struct StorePictureView {
     pub url: String,
@@ -31,7 +31,7 @@ pub struct StorePictureView {
 }
 
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize, TS)]
-#[ts(export_to = "api.ts")]
+#[ts(export, export_to = "api.ts")]
 #[serde(rename_all = "camelCase")]
 pub struct StoreCardView {
     pub id: String,
@@ -49,7 +49,7 @@ pub struct StoreCardView {
 }
 
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize, TS)]
-#[ts(export_to = "api.ts")]
+#[ts(export, export_to = "api.ts")]
 #[serde(rename_all = "camelCase")]
 pub struct StorePageView {
     pub section: StoreSection,
@@ -64,7 +64,7 @@ pub struct StorePageView {
 }
 
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize, TS)]
-#[ts(export_to = "api.ts")]
+#[ts(export, export_to = "api.ts")]
 #[serde(rename_all = "camelCase")]
 pub struct AdminRemovedAppView {
     pub id: String,
@@ -76,7 +76,7 @@ pub struct AdminRemovedAppView {
 }
 
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize, TS)]
-#[ts(export_to = "api.ts")]
+#[ts(export, export_to = "api.ts")]
 #[serde(rename_all = "camelCase")]
 pub struct StoreReleaseView {
     pub version: String,
@@ -85,7 +85,7 @@ pub struct StoreReleaseView {
 }
 
 #[derive(Clone, Debug, PartialEq, Eq, PartialOrd, Ord, Serialize, Deserialize, TS)]
-#[ts(export_to = "api.ts")]
+#[ts(export, export_to = "api.ts")]
 #[serde(rename_all = "camelCase", deny_unknown_fields)]
 pub struct StorePermission {
     pub capability: String,
@@ -93,7 +93,7 @@ pub struct StorePermission {
 }
 
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize, TS)]
-#[ts(export_to = "api.ts")]
+#[ts(export, export_to = "api.ts")]
 #[serde(rename_all = "camelCase")]
 pub struct StoreConnectionView {
     pub name: String,
@@ -107,7 +107,7 @@ pub struct StoreConnectionView {
 }
 
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize, TS)]
-#[ts(export_to = "api.ts")]
+#[ts(export, export_to = "api.ts")]
 #[serde(rename_all = "camelCase")]
 pub struct StoreChoiceView {
     pub interface: String,
@@ -116,7 +116,7 @@ pub struct StoreChoiceView {
 }
 
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize, TS)]
-#[ts(export_to = "api.ts")]
+#[ts(export, export_to = "api.ts")]
 #[serde(rename_all = "camelCase", deny_unknown_fields)]
 pub struct StoreChoice {
     pub interface: String,
@@ -124,7 +124,7 @@ pub struct StoreChoice {
 }
 
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize, TS)]
-#[ts(export_to = "api.ts")]
+#[ts(export, export_to = "api.ts")]
 #[serde(rename_all = "camelCase", deny_unknown_fields)]
 pub struct StoreSubscription {
     pub consumer: String,
@@ -134,7 +134,7 @@ pub struct StoreSubscription {
 }
 
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize, TS)]
-#[ts(export_to = "api.ts")]
+#[ts(export, export_to = "api.ts")]
 #[serde(rename_all = "camelCase")]
 pub struct StoreSubscriptionView {
     pub subscription: StoreSubscription,
@@ -146,7 +146,7 @@ pub struct StoreSubscriptionView {
 }
 
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize, TS)]
-#[ts(export_to = "api.ts")]
+#[ts(export, export_to = "api.ts")]
 #[serde(rename_all = "camelCase")]
 pub struct StorePermissionView {
     pub permission: StorePermission,
@@ -157,7 +157,7 @@ pub struct StorePermissionView {
 }
 
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize, TS)]
-#[ts(export_to = "api.ts")]
+#[ts(export, export_to = "api.ts")]
 #[serde(rename_all = "camelCase")]
 pub struct StoreOfferView {
     pub registry_id: String,
@@ -175,7 +175,7 @@ pub struct StoreOfferView {
 }
 
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize, TS)]
-#[ts(export_to = "api.ts")]
+#[ts(export, export_to = "api.ts")]
 #[serde(rename_all = "camelCase")]
 pub struct StoreAppView {
     pub card: StoreCardView,
@@ -193,7 +193,7 @@ pub struct StoreAppView {
 }
 
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize, TS)]
-#[ts(export_to = "api.ts")]
+#[ts(export, export_to = "api.ts")]
 #[serde(rename_all = "camelCase", deny_unknown_fields)]
 pub struct InstallAppRequest {
     pub registry_id: String,
@@ -210,7 +210,7 @@ pub struct InstallAppRequest {
 }
 
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize, TS)]
-#[ts(export_to = "api.ts")]
+#[ts(export, export_to = "api.ts")]
 #[serde(rename_all = "camelCase", deny_unknown_fields)]
 pub struct AppVersionRequest {
     pub digest: String,
@@ -223,7 +223,7 @@ pub struct AppVersionRequest {
 }
 
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize, TS)]
-#[ts(export_to = "api.ts")]
+#[ts(export, export_to = "api.ts")]
 #[serde(rename_all = "camelCase")]
 pub struct AdminAppVersionView {
     pub digest: String,
@@ -234,7 +234,7 @@ pub struct AdminAppVersionView {
 }
 
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize, TS)]
-#[ts(export_to = "api.ts")]
+#[ts(export, export_to = "api.ts")]
 #[serde(rename_all = "camelCase", deny_unknown_fields)]
 pub struct StoreRefusal {
     pub kind: StoreRefusalKind,
@@ -243,7 +243,7 @@ pub struct StoreRefusal {
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize, TS)]
-#[ts(export_to = "api.ts")]
+#[ts(export, export_to = "api.ts")]
 #[serde(rename_all = "camelCase")]
 pub enum StoreRefusalKind {
     Permission,
@@ -252,7 +252,7 @@ pub enum StoreRefusalKind {
 }
 
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize, TS)]
-#[ts(export_to = "api.ts")]
+#[ts(export, export_to = "api.ts")]
 #[serde(rename_all = "camelCase")]
 pub struct StoreTurnedOff {
     pub refusal: StoreRefusal,
@@ -260,7 +260,7 @@ pub struct StoreTurnedOff {
 }
 
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize, TS)]
-#[ts(export_to = "api.ts")]
+#[ts(export, export_to = "api.ts")]
 #[serde(rename_all = "camelCase")]
 pub struct StoreOutdatedRefusal {
     pub needs_update: String,
@@ -268,7 +268,7 @@ pub struct StoreOutdatedRefusal {
 }
 
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize, TS)]
-#[ts(export_to = "api.ts")]
+#[ts(export, export_to = "api.ts")]
 #[serde(rename_all = "camelCase")]
 pub struct AdminSecretView {
     pub name: String,
@@ -278,7 +278,7 @@ pub struct AdminSecretView {
 }
 
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize, TS)]
-#[ts(export_to = "api.ts")]
+#[ts(export, export_to = "api.ts")]
 #[serde(rename_all = "camelCase")]
 pub struct AdminKeyView {
     pub tenant: String,
@@ -290,7 +290,7 @@ pub struct AdminKeyView {
 }
 
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize, TS)]
-#[ts(export_to = "api.ts")]
+#[ts(export, export_to = "api.ts")]
 #[serde(rename_all = "camelCase")]
 pub struct AdminServerView {
     pub host: String,
@@ -302,7 +302,7 @@ pub struct AdminServerView {
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize, TS)]
-#[ts(export_to = "api.ts")]
+#[ts(export, export_to = "api.ts")]
 #[serde(rename_all = "kebab-case")]
 pub enum AdminServerReach {
     Internet,
@@ -312,7 +312,7 @@ pub enum AdminServerReach {
 }
 
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize, TS)]
-#[ts(export_to = "api.ts")]
+#[ts(export, export_to = "api.ts")]
 #[serde(rename_all = "camelCase")]
 pub struct AdminServerNeedView {
     pub name: String,
@@ -322,7 +322,7 @@ pub struct AdminServerNeedView {
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize, TS)]
-#[ts(export_to = "api.ts")]
+#[ts(export, export_to = "api.ts")]
 #[serde(rename_all = "lowercase")]
 pub enum AdminSettingKind {
     Text,
@@ -332,7 +332,7 @@ pub enum AdminSettingKind {
 }
 
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize, TS)]
-#[ts(export_to = "api.ts")]
+#[ts(export, export_to = "api.ts")]
 #[serde(rename_all = "camelCase")]
 pub struct AdminSettingChoiceView {
     pub value: String,
@@ -340,7 +340,7 @@ pub struct AdminSettingChoiceView {
 }
 
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize, TS)]
-#[ts(export_to = "api.ts")]
+#[ts(export, export_to = "api.ts")]
 #[serde(rename_all = "camelCase")]
 pub struct AdminSettingView {
     pub name: String,
@@ -356,7 +356,7 @@ pub struct AdminSettingView {
 }
 
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize, TS)]
-#[ts(export_to = "api.ts")]
+#[ts(export, export_to = "api.ts")]
 #[serde(rename_all = "camelCase")]
 pub struct AdminAppView {
     pub card: StoreCardView,
@@ -375,16 +375,4 @@ pub struct AdminAppView {
     pub opens: Vec<crate::AdminOpenerView>,
     #[ts(type = "number")]
     pub revision: i64,
-}
-
-pub fn export_store_types(config: &Config) -> Result<(), ExportError> {
-    StorePageView::export_all(config)?;
-    InstallationView::export_all(config)?;
-    StorePreparingView::export_all(config)?;
-    StoreAppView::export_all(config)?;
-    InstallAppRequest::export_all(config)?;
-    AppVersionRequest::export_all(config)?;
-    StoreRefusal::export_all(config)?;
-    StoreOutdatedRefusal::export_all(config)?;
-    AdminAppView::export_all(config)
 }
