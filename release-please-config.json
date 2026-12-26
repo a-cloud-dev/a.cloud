@@ -29,7 +29,9 @@
           "type": "json",
           "path": "server/package.json",
           "jsonpath": "$.version"
-        }
+        },
+        { "type": "generic", "path": "deploy/compose.yml" },
+        { "type": "generic", "path": "deploy/docker-compose.enterprise.yml" }
       ]
     }
   }

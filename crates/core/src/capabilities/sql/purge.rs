@@ -3,6 +3,7 @@ use serde_json::json;
 use sqlx::PgConnection;
 
 use super::SqlHost;
+use super::names::StoreName;
 use super::roles::{Store, find_store, lock_plugin, run};
 use crate::capabilities::{CapabilityError, CapabilityResult};
 use crate::plugins::commit_rights;
@@ -13,7 +14,7 @@ const RECORD: &str = include_str!("../../../sql/plugins/record_component_audit.s
 async fn login_roles(
     connection: &mut PgConnection,
     plugin: &str,
-) -> Result<Vec<String>, sqlx::Error> {
+) -> Result<Vec<StoreName>, sqlx::Error> {
     sqlx::query_scalar("SELECT role_name FROM plugin_sql_logins WHERE plugin_id = $1")
         .bind(plugin)
         .fetch_all(connection)

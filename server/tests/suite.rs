@@ -10,6 +10,7 @@ mod assistant;
 #[path = "audit/main.rs"]
 mod audit;
 mod backup_cli;
+mod backup_of_older;
 mod binary;
 #[path = "binary_http/client.rs"]
 mod client;

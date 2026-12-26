@@ -1,3 +1,5 @@
+name: acloud-enterprise
+
 x-hardening: &hardening
   cap_drop: [ALL]
   security_opt:
@@ -27,7 +29,7 @@ x-acloud-env: &acloud-env
 services:
   web-public:
     <<: *hardening
-    image: ${ACLOUD_IMAGE:-ghcr.io/a-cloud-dev/a.cloud:${ACLOUD_VERSION:-latest}}
+    image: ${ACLOUD_IMAGE:-ghcr.io/a-cloud-dev/a.cloud:${ACLOUD_VERSION:-0.7.0}} # x-release-please-version
     command: ["serve", "--roles=plugins", "--zone=public"]
     depends_on:
       db:
@@ -41,7 +43,7 @@ services:
       ACLOUD_ROLES: plugins
       ACLOUD_ZONE: public
     ports:
-      - "${PUBLIC_HTTP_BIND:-0.0.0.0}:8080:8080"
+      - "${PUBLIC_HTTP_BIND:-127.0.0.1}:8080:8080"
     volumes:
       - ready_public:/data/ready-apps
     tmpfs:
@@ -60,7 +62,7 @@ services:
 
   web-vpn:
     <<: *hardening
-    image: ${ACLOUD_IMAGE:-ghcr.io/a-cloud-dev/a.cloud:${ACLOUD_VERSION:-latest}}
+    image: ${ACLOUD_IMAGE:-ghcr.io/a-cloud-dev/a.cloud:${ACLOUD_VERSION:-0.7.0}} # x-release-please-version
     command: ["serve", "--roles=files,admin,plugins", "--zone=vpn"]
     depends_on:
       db:
@@ -93,7 +95,7 @@ services:
 
   worker-search:
     <<: *hardening
-    image: ${ACLOUD_IMAGE:-ghcr.io/a-cloud-dev/a.cloud:${ACLOUD_VERSION:-latest}}
+    image: ${ACLOUD_IMAGE:-ghcr.io/a-cloud-dev/a.cloud:${ACLOUD_VERSION:-0.7.0}} # x-release-please-version
     command: ["serve", "--roles=worker-search", "--zone=vpn"]
     depends_on:
       db:
@@ -133,7 +135,7 @@ services:
       - backend
 
   db:
-    image: ${ACLOUD_DB_IMAGE:-ghcr.io/a-cloud-dev/a.cloud-db:${ACLOUD_VERSION:-latest}}
+    image: ${ACLOUD_DB_IMAGE:-ghcr.io/a-cloud-dev/a.cloud-db:${ACLOUD_VERSION:-0.7.0}} # x-release-please-version
     restart: unless-stopped
     environment:
       POSTGRES_USER: acloud

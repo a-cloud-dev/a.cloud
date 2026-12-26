@@ -12,7 +12,7 @@ use crate::capabilities::sql::dump_plugin_tables;
 use crate::secret::unix_now;
 use crate::{Error, Result};
 
-const TABLES: &str = "SELECT c.relname::text FROM pg_class c JOIN pg_namespace n ON n.oid = c.relnamespace \
+pub(super) const TABLES: &str = "SELECT c.relname::text FROM pg_class c JOIN pg_namespace n ON n.oid = c.relnamespace \
      WHERE n.nspname = 'public' AND c.relkind = 'r' AND c.relpersistence = 'p' \
      AND c.relname NOT IN ('_sqlx_migrations', 'plugin_rights_revision', 'plugin_rights_nodes') \
      ORDER BY c.relname";

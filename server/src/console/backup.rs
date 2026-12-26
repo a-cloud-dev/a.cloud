@@ -6,6 +6,10 @@ use laravel::Application;
 use laravel::console::{Console, clap, command};
 use laravel::prelude::Inject;
 
+use crate::config::CloudConfig;
+
+const OLDER_DATABASE: &str = "The database belongs to an older version of a.cloud, and this version would change it. Make the backup with the version that is running.";
+
 fn current_key() -> (String, bool) {
     let key = laravel::config().app.key.clone().unwrap_or_default();
     let is_environment = std::env::var("APP_KEY").is_ok_and(|value| !value.is_empty());
@@ -24,7 +28,13 @@ pub(super) struct BackupCreate {
 
 #[command]
 impl BackupCreate {
-    async fn handle(self, cloud: Inject<Cloud>, console: &mut Console) -> laravel::Result<u8> {
+    async fn handle(self, app: &Application, console: &mut Console) -> laravel::Result<u8> {
+        let config = app.config().section::<CloudConfig>();
+        if Cloud::has_outstanding_migrations(&config.database_url).await? {
+            console.error(OLDER_DATABASE);
+            return Ok(1);
+        }
+        let cloud = laravel::resolve::<Cloud>().await?;
         let (key, from_environment) = current_key();
         let key = AppKey {
             value: &key,

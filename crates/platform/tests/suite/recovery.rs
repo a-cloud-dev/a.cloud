@@ -59,6 +59,44 @@ async fn a_restore_brings_back_plugin_stores_and_their_walls() {
 }
 
 #[tokio::test(flavor = "multi_thread")]
+async fn a_damaged_table_of_an_app_is_refused_before_anything_is_kept() {
+    let env = Env::migrated().await;
+    env.notes(&[&["x", stmt::ADD_NOTE, "t:main row"]]).await;
+    let dir = tempfile::tempdir().unwrap();
+    let manifest = env.cloud.backups.create(dir.path(), KEY).await.unwrap();
+    let table = &manifest.plugin_tables[0].name;
+    let file = dir.path().join("tables").join(format!("{table}.copy"));
+    std::fs::write(file, "damaged").unwrap();
+    let (cloud, _database, _data) = open_cloud().await;
+
+    let refused = cloud.backups.restore(dir.path(), KEY).await;
+
+    assert!(refused.is_err());
+    assert_eq!(cloud.users.count().await.unwrap(), 0);
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn a_stored_name_that_carries_a_statement_is_never_run() {
+    let env = Env::migrated().await;
+    env.remove(NOTES).await;
+    let schema = store::schema_name(&env.cloud.db, NOTES).await.unwrap();
+    let hostile = format!("{schema}\" CASCADE; CREATE TABLE stolen (); --");
+    store::rename_schema(&env.cloud.db, NOTES, &hostile)
+        .await
+        .unwrap();
+
+    let purged = env.sql.purge(NOTES, env.ada).await;
+
+    assert!(purged.is_err());
+    let roles = store::plugin_role_count(&env.cloud.db).await.unwrap();
+    assert!(roles > 0);
+    store::rename_schema(&env.cloud.db, NOTES, &schema)
+        .await
+        .unwrap();
+    env.sql.purge(NOTES, env.ada).await.unwrap();
+}
+
+#[tokio::test(flavor = "multi_thread")]
 async fn data_stays_until_an_operator_purges_it() {
     let env = Env::migrated().await;
     env.notes(&[&["x", stmt::ADD_NOTE, "t:kept"]]).await;

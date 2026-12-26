@@ -1,4 +1,4 @@
-use sqlx::PgPool;
+use sqlx::{Connection, PgConnection, PgPool};
 
 use crate::Result;
 
@@ -90,6 +90,27 @@ pub async fn lock_count(db: &PgPool) -> Result<i64> {
     Ok(sqlx::query_scalar("SELECT count(*) FROM node_locks")
         .fetch_one(db)
         .await?)
+}
+
+pub async fn forget_newest_migration(database_url: &str) -> Result<i64> {
+    let mut database = PgConnection::connect(database_url).await?;
+    let version = sqlx::query_scalar(
+        "DELETE FROM _sqlx_migrations
+         WHERE version = (SELECT max(version) FROM _sqlx_migrations) RETURNING version",
+    )
+    .fetch_one(&mut database)
+    .await?;
+    database.close().await?;
+    Ok(version)
+}
+
+pub async fn newest_migration(database_url: &str) -> Result<i64> {
+    let mut database = PgConnection::connect(database_url).await?;
+    let version = sqlx::query_scalar("SELECT max(version) FROM _sqlx_migrations")
+        .fetch_one(&mut database)
+        .await?;
+    database.close().await?;
+    Ok(version)
 }
 
 pub async fn age_dead_blobs(db: &PgPool) -> Result<()> {

@@ -5,6 +5,7 @@ use sqlx::postgres::PgConnectOptions;
 use sqlx::{Executor, PgPool};
 
 use super::bounded::Bounded;
+use super::names::StoreName;
 use super::turns::Queue;
 use super::{Login, SqlHost, locked};
 use crate::capabilities::{CapabilityError, CapabilityResult};
@@ -23,8 +24,8 @@ const STORE: &str = "SELECT s.schema_name, s.authority IS NOT DISTINCT FROM p.au
     WHERE s.plugin_id = $1";
 
 impl SqlHost {
-    pub(super) async fn schema_of(&self, plugin: &str) -> CapabilityResult<String> {
-        let found: Option<(String, bool)> = sqlx::query_as(STORE)
+    pub(super) async fn schema_of(&self, plugin: &str) -> CapabilityResult<StoreName> {
+        let found: Option<(StoreName, bool)> = sqlx::query_as(STORE)
             .bind(plugin)
             .fetch_optional(&self.inner.db)
             .await?;
@@ -43,7 +44,7 @@ impl SqlHost {
         }
         let (role, password) = self.ensure_login(plugin, tenant).await?;
         let options = PgConnectOptions::clone(&self.inner.db.connect_options())
-            .username(&role)
+            .username(role.as_str())
             .password(&password);
         let (bounded, options) = self.bounded(options)?;
         let login = Login {
@@ -68,7 +69,7 @@ impl SqlHost {
         })
     }
 
-    fn open_pool(&self, options: PgConnectOptions, schema: String) -> PgPool {
+    fn open_pool(&self, options: PgConnectOptions, schema: StoreName) -> PgPool {
         let limits = &self.inner.limits;
         let millis = |duration: std::time::Duration| duration.as_millis().to_string();
         let settings: Vec<(&str, String)> = vec![

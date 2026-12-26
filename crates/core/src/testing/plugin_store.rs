@@ -57,6 +57,15 @@ pub async fn schema_name<'e>(db: impl PgExecutor<'e>, plugin: &str) -> Result<St
     Ok(name)
 }
 
+pub async fn rename_schema<'e>(db: impl PgExecutor<'e>, plugin: &str, name: &str) -> Result<()> {
+    sqlx::query("UPDATE plugin_sql_schemas SET schema_name = $2 WHERE plugin_id = $1")
+        .bind(plugin)
+        .bind(name)
+        .execute(db)
+        .await?;
+    Ok(())
+}
+
 pub async fn owner_role<'e>(db: impl PgExecutor<'e>, plugin: &str) -> Result<String> {
     let role = sqlx::query_scalar("SELECT owner_role FROM plugin_sql_schemas WHERE plugin_id = $1")
         .bind(plugin)
