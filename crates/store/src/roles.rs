@@ -1,27 +1,27 @@
 use sqlx::{Executor, PgConnection, Postgres, Transaction};
 
-use super::names::{LOGIN, MIGRATOR, OWNER, SCHEMA, StoreName};
-use super::{SqlHost, errors};
-use crate::capabilities::{CapabilityError, CapabilityResult};
-use crate::secret::{random_token, unix_now};
+use crate::names::{LOGIN, MIGRATOR, OWNER, SCHEMA, StoreName};
+use crate::{Error, Result};
+use crate::{Stores, error};
+use acloud_base::secret::{random_token, unix_now};
 
-pub(super) const PLUGIN_LOCK: i32 = 0x6163_7371;
+pub(crate) const PLUGIN_LOCK: i32 = 0x6163_7371;
 const NODES: u32 = 8;
 const PASSWORD_LENGTH: usize = 40;
 
 #[derive(Debug, Clone, sqlx::FromRow)]
-pub(super) struct Store {
-    pub(super) authority: String,
-    pub(super) schema_name: StoreName,
-    pub(super) owner_role: StoreName,
-    pub(super) migrator_role: StoreName,
+pub(crate) struct Store {
+    pub(crate) authority: String,
+    pub(crate) schema_name: StoreName,
+    pub(crate) owner_role: StoreName,
+    pub(crate) migrator_role: StoreName,
 }
 
-pub(super) fn password() -> String {
+pub(crate) fn password() -> String {
     random_token(PASSWORD_LENGTH)
 }
 
-pub(super) async fn run(
+pub(crate) async fn run(
     connection: &mut PgConnection,
     statements: &[String],
 ) -> Result<(), sqlx::Error> {
@@ -31,7 +31,7 @@ pub(super) async fn run(
     Ok(())
 }
 
-pub(super) async fn keep_secrets_out_of_logs(
+pub(crate) async fn keep_secrets_out_of_logs(
     connection: &mut PgConnection,
 ) -> Result<(), sqlx::Error> {
     sqlx::query(
@@ -44,7 +44,7 @@ pub(super) async fn keep_secrets_out_of_logs(
     Ok(())
 }
 
-pub(super) fn owner_statements(store: &Store) -> Vec<String> {
+pub(crate) fn owner_statements(store: &Store) -> Vec<String> {
     let Store {
         schema_name: schema,
         owner_role: owner,
@@ -66,7 +66,7 @@ pub(super) fn owner_statements(store: &Store) -> Vec<String> {
     ]
 }
 
-pub(super) fn grant_statements(schema: &StoreName, role: &StoreName) -> Vec<String> {
+pub(crate) fn grant_statements(schema: &StoreName, role: &StoreName) -> Vec<String> {
     vec![
         format!(
             "GRANT SELECT, INSERT, UPDATE, DELETE ON ALL TABLES IN SCHEMA \"{schema}\" TO \"{role}\""
@@ -92,19 +92,16 @@ const RESTRICTED: &str = "SELECT
         SELECT 1 FROM pg_auth_members m JOIN pg_roles r ON r.oid = m.member
         WHERE r.rolname = $1)";
 
-pub(crate) async fn lock_plugin(
-    connection: &mut PgConnection,
-    plugin: &str,
-) -> Result<(), sqlx::Error> {
+pub async fn lock_app(connection: &mut PgConnection, app: &str) -> Result<()> {
     sqlx::query("SELECT pg_advisory_xact_lock($1, hashtext($2))")
         .bind(PLUGIN_LOCK)
-        .bind(plugin)
+        .bind(app)
         .execute(connection)
         .await?;
     Ok(())
 }
 
-pub(super) async fn find_store(
+pub(crate) async fn find_store(
     connection: &mut PgConnection,
     plugin: &str,
 ) -> Result<Option<Store>, sqlx::Error> {
@@ -117,22 +114,22 @@ pub(super) async fn find_store(
     .await
 }
 
-impl SqlHost {
-    pub(super) async fn ensure_store(&self, plugin: &str) -> CapabilityResult<Store> {
+impl Stores {
+    pub(crate) async fn ensure_store(&self, plugin: &str) -> Result<Store> {
         let mut tx = self.inner.owner.begin().await?;
-        lock_plugin(&mut tx, plugin).await?;
+        lock_app(&mut tx, plugin).await?;
         let authority: Option<String> = sqlx::query_scalar(
             "SELECT authority FROM plugin_component_publishers WHERE plugin_id = $1",
         )
         .bind(plugin)
         .fetch_optional(&mut *tx)
         .await?;
-        let authority = authority.ok_or(CapabilityError::Denied)?;
+        let authority = authority.ok_or(Error::Denied)?;
         if let Some(store) = find_store(&mut tx, plugin).await? {
             return if store.authority == authority {
                 Ok(store)
             } else {
-                Err(CapabilityError::Denied)
+                Err(Error::Denied)
             };
         }
         let store = Store {
@@ -147,16 +144,16 @@ impl SqlHost {
         Ok(store)
     }
 
-    pub(super) async fn ensure_login(
+    pub(crate) async fn ensure_login(
         &self,
         plugin: &str,
         tenant: &str,
-    ) -> CapabilityResult<(StoreName, String)> {
+    ) -> Result<(StoreName, String)> {
         let mut tx = self.inner.owner.begin().await?;
-        lock_plugin(&mut tx, plugin).await?;
+        lock_app(&mut tx, plugin).await?;
         let store = find_store(&mut tx, plugin)
             .await?
-            .ok_or_else(|| CapabilityError::Invalid("the plugin has no store".into()))?;
+            .ok_or_else(|| Error::Invalid("the plugin has no store".into()))?;
         let found: Option<(StoreName, String)> = sqlx::query_as(
             "SELECT role_name, sealed_password FROM plugin_sql_logins
              WHERE plugin_id = $1 AND tenant = $2",
@@ -168,7 +165,7 @@ impl SqlHost {
         if let Some((role, sealed)) = found {
             let password = self.inner.vault.open(&sealed).map_err(|error| {
                 tracing::error!(%error, plugin, "a plugin database password cannot be read");
-                CapabilityError::Unavailable
+                Error::Unavailable
             })?;
             return Ok((role, password));
         }
@@ -183,13 +180,13 @@ impl SqlHost {
         store: &Store,
         plugin: &str,
         tenant: &str,
-    ) -> CapabilityResult<(StoreName, String)> {
+    ) -> Result<(StoreName, String)> {
         let (role, password) = (StoreName::fresh(LOGIN), password());
         let sealed = self
             .inner
             .vault
             .seal(&password)
-            .map_err(|_| CapabilityError::Unavailable)?;
+            .map_err(|_| Error::Unavailable)?;
         let limits = &self.inner.limits;
         let schema = &store.schema_name;
         keep_secrets_out_of_logs(tx).await?;
@@ -224,7 +221,7 @@ impl SqlHost {
         .bind(unix_now())
         .execute(&mut **tx)
         .await
-        .map_err(errors::map)?;
+        .map_err(error::map)?;
         Ok((role, password))
     }
 }
@@ -271,7 +268,7 @@ async fn require_restricted(
     connection: &mut PgConnection,
     role: &StoreName,
     schema: &StoreName,
-) -> CapabilityResult<()> {
+) -> Result<()> {
     let is_too_wide: bool = sqlx::query_scalar(RESTRICTED)
         .bind(role.as_str())
         .bind(schema.as_str())
@@ -282,7 +279,7 @@ async fn require_restricted(
             "a plugin database role would hold rights outside its schema; \
              apply migration 1022 as a database superuser"
         );
-        return Err(CapabilityError::Unavailable);
+        return Err(Error::Unavailable);
     }
     Ok(())
 }

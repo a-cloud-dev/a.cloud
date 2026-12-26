@@ -1,6 +1,6 @@
-use acloud_core::capabilities::sql::SecretVault;
 use acloud_core::testing::plugin_sql as stmt;
 use acloud_core::testing::plugin_store as store;
+use acloud_store::SecretVault;
 use sqlx::postgres::PgConnectOptions;
 use sqlx::{Connection, Executor, PgConnection};
 

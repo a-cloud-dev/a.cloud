@@ -2,15 +2,15 @@ mod allow;
 mod backup;
 mod bounded;
 mod connect;
-mod errors;
+mod error;
+mod forget;
 mod gate;
 mod lexer;
 mod migrate;
 mod names;
+mod plan;
 mod pool;
 mod previous;
-mod purge;
-mod release;
 mod roles;
 mod run;
 mod session;
@@ -18,12 +18,13 @@ mod turns;
 mod values;
 mod verify;
 
-pub use backup::{check_plugin_tables, dump_plugin_tables, restore_plugin_tables};
-pub use migrate::{Migration, check_migrations};
-pub(crate) use purge::APP_DATA;
-pub(crate) use roles::lock_plugin;
-pub use session::SqlSession;
-pub use values::{Column, ColumnType, Rows, SqlValue};
+pub use backup::{Checked, TableEntry, check, dump, restore};
+pub use error::{Error, Result};
+pub use forget::forget;
+pub use plan::{Migration, Plan};
+pub use roles::lock_app;
+pub use session::{Mode, Session};
+pub use values::{Column, ColumnType, Rows, Value};
 
 use std::collections::HashMap;
 use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
@@ -31,7 +32,7 @@ use std::time::{Duration, Instant};
 
 use sqlx::PgPool;
 
-use crate::Cloud;
+const HAS_STORE: &str = "SELECT EXISTS (SELECT 1 FROM plugin_sql_schemas WHERE plugin_id = $1)";
 
 #[derive(Debug, thiserror::Error)]
 #[error("the stored secret cannot be sealed or opened")]
@@ -43,7 +44,7 @@ pub trait SecretVault: Send + Sync + 'static {
 }
 
 #[derive(Debug, Clone)]
-pub struct SqlLimits {
+pub struct Limits {
     pub connections_per_login: u32,
     pub max_open: usize,
     pub statement_timeout: Duration,
@@ -60,7 +61,7 @@ pub struct SqlLimits {
     pub size_check_interval: Duration,
 }
 
-impl Default for SqlLimits {
+impl Default for Limits {
     fn default() -> Self {
         Self {
             connections_per_login: 4,
@@ -85,7 +86,7 @@ struct Inner {
     db: PgPool,
     owner: PgPool,
     vault: Arc<dyn SecretVault>,
-    limits: SqlLimits,
+    limits: Limits,
     pools: Mutex<HashMap<(String, String), Login>>,
     active: turns::Queue,
     opening: tokio::sync::Mutex<()>,
@@ -93,7 +94,7 @@ struct Inner {
 }
 
 #[derive(Clone)]
-pub struct SqlHost {
+pub struct Stores {
     inner: Arc<Inner>,
 }
 
@@ -105,7 +106,7 @@ struct Login {
     used: Arc<Mutex<Instant>>,
 }
 
-impl SqlLimits {
+impl Limits {
     fn exchange_bytes(&self) -> usize {
         self.max_result_bytes.saturating_mul(8) + 1024 * 1024
     }
@@ -115,14 +116,14 @@ fn locked<T>(mutex: &Mutex<T>) -> MutexGuard<'_, T> {
     mutex.lock().unwrap_or_else(PoisonError::into_inner)
 }
 
-impl SqlHost {
-    pub fn new(cloud: &Cloud, vault: Arc<dyn SecretVault>, limits: SqlLimits) -> Self {
+impl Stores {
+    pub fn new(db: PgPool, owner: PgPool, vault: Arc<dyn SecretVault>, limits: Limits) -> Self {
         Self {
             inner: Arc::new(Inner {
                 active: turns::Queue::of(limits.max_open),
                 opening: tokio::sync::Mutex::default(),
-                db: cloud.db.clone(),
-                owner: cloud.owner.clone(),
+                db,
+                owner,
                 vault,
                 limits,
                 pools: Mutex::default(),
@@ -131,18 +132,26 @@ impl SqlHost {
         }
     }
 
+    #[cfg(feature = "testing")]
     pub fn open_connections(&self, plugin: &str, tenant: &str) -> (u32, usize) {
         locked(&self.inner.pools)
             .get(&(plugin.to_owned(), tenant.to_owned()))
             .map_or((0, 0), |login| (login.pool.size(), login.pool.num_idle()))
     }
 
-    async fn forget(&self, plugin: &str) {
+    pub async fn exists(&self, app: &str) -> Result<bool> {
+        Ok(sqlx::query_scalar(HAS_STORE)
+            .bind(app)
+            .fetch_one(&self.inner.db)
+            .await?)
+    }
+
+    pub async fn close(&self, app: &str) {
         let dropped: Vec<Login> = {
             let mut pools = locked(&self.inner.pools);
             let keys: Vec<_> = pools
                 .keys()
-                .filter(|(owner, _)| owner == plugin)
+                .filter(|(owner, _)| owner == app)
                 .cloned()
                 .collect();
             keys.iter().filter_map(|key| pools.remove(key)).collect()
@@ -150,6 +159,6 @@ impl SqlHost {
         for login in dropped {
             login.pool.close().await;
         }
-        locked(&self.inner.sizes).remove(plugin);
+        locked(&self.inner.sizes).remove(app);
     }
 }

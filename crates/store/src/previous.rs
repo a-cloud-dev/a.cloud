@@ -5,9 +5,9 @@ use sqlparser::ast::{
 };
 use sqlx::PgConnection;
 
-use super::gate;
-use super::migrate::Migration;
-use crate::capabilities::{CapabilityError, CapabilityResult};
+use crate::gate;
+use crate::plan::Migration;
+use crate::{Error, Result};
 
 const IN_USE: &str = "SELECT EXISTS (
     SELECT 1 FROM plugin_component_scopes s
@@ -15,12 +15,12 @@ const IN_USE: &str = "SELECT EXISTS (
         ON m.scope = s.scope AND m.generation = s.active_generation
     WHERE m.plugin_id = $1)";
 
-pub(super) async fn leave_running_version_working(
+pub(crate) async fn leave_running_version_working(
     connection: &mut PgConnection,
     plugin: &str,
     waiting: &[&Migration],
     compatible_from: Option<i64>,
-) -> CapabilityResult<()> {
+) -> Result<()> {
     let Some(number) = first_breaking(waiting)? else {
         return Ok(());
     };
@@ -34,21 +34,21 @@ pub(super) async fn leave_running_version_working(
     if is_declared || !is_in_use(connection, plugin).await? {
         return Ok(());
     }
-    Err(CapabilityError::Conflict(format!(
+    Err(Error::Conflict(format!(
         "migration {number} changes tables the running version still uses. Release a version that \
          no longer uses them first and declare database.compatible_from = {applied}, or switch the \
          plugin off for this update"
     )))
 }
 
-async fn is_in_use(connection: &mut PgConnection, plugin: &str) -> CapabilityResult<bool> {
+async fn is_in_use(connection: &mut PgConnection, plugin: &str) -> Result<bool> {
     Ok(sqlx::query_scalar(IN_USE)
         .bind(plugin)
         .fetch_one(connection)
         .await?)
 }
 
-fn first_breaking(waiting: &[&Migration]) -> CapabilityResult<Option<i64>> {
+fn first_breaking(waiting: &[&Migration]) -> Result<Option<i64>> {
     let mut created = HashSet::new();
     for migration in waiting {
         for statement in gate::migration_statements(&migration.statements)? {

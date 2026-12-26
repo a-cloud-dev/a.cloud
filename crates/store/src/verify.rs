@@ -1,14 +1,14 @@
 use sqlx::{Executor, PgConnection};
 
-use super::gate;
-use crate::capabilities::{CapabilityError, CapabilityResult};
+use crate::gate;
+use crate::{Error, Result};
 
 const TABLES: &str = "SELECT c.relname::text FROM pg_class c
     JOIN pg_namespace n ON n.oid = c.relnamespace
     WHERE n.nspname = $1 AND c.relkind = 'r' ORDER BY c.relname";
 
-const FOREIGN_OBJECTS: &str = include_str!("../../../sql/plugins/store_refused_objects.sql");
-const EXPRESSIONS: &str = include_str!("../../../sql/plugins/store_expressions.sql");
+const FOREIGN_OBJECTS: &str = include_str!("../sql/store_refused_objects.sql");
+const EXPRESSIONS: &str = include_str!("../sql/store_expressions.sql");
 
 const POLICY: &str = "(tenant = (SELECT acloud_plugin_host.tenant()))";
 
@@ -19,10 +19,7 @@ async fn tables(connection: &mut PgConnection, schema: &str) -> Result<Vec<Strin
         .await
 }
 
-pub(super) async fn open_tables(
-    connection: &mut PgConnection,
-    schema: &str,
-) -> CapabilityResult<()> {
+pub(crate) async fn open_tables(connection: &mut PgConnection, schema: &str) -> Result<()> {
     for table in tables(connection, schema).await? {
         let statement = format!("ALTER TABLE \"{table}\" NO FORCE ROW LEVEL SECURITY");
         connection.execute(statement.as_str()).await?;
@@ -30,20 +27,18 @@ pub(super) async fn open_tables(
     Ok(())
 }
 
-async fn refuse_objects(connection: &mut PgConnection, schema: &str) -> CapabilityResult<()> {
+async fn refuse_objects(connection: &mut PgConnection, schema: &str) -> Result<()> {
     let found: Vec<String> = sqlx::query_scalar(FOREIGN_OBJECTS)
         .bind(schema)
         .fetch_all(connection)
         .await?;
     match found.first() {
-        Some(reason) => Err(CapabilityError::Invalid(format!(
-            "the schema is refused: {reason}"
-        ))),
+        Some(reason) => Err(Error::Invalid(format!("the schema is refused: {reason}"))),
         None => Ok(()),
     }
 }
 
-async fn check_expressions(connection: &mut PgConnection, schema: &str) -> CapabilityResult<()> {
+async fn check_expressions(connection: &mut PgConnection, schema: &str) -> Result<()> {
     let expressions: Vec<String> = sqlx::query_scalar(EXPRESSIONS)
         .bind(schema)
         .fetch_all(connection)
@@ -68,10 +63,7 @@ async fn has_policy(
     .await
 }
 
-pub(super) async fn seal_tables(
-    connection: &mut PgConnection,
-    schema: &str,
-) -> CapabilityResult<()> {
+pub(crate) async fn seal_tables(connection: &mut PgConnection, schema: &str) -> Result<()> {
     refuse_objects(connection, schema).await?;
     check_expressions(connection, schema).await?;
     for table in tables(connection, schema).await? {

@@ -21,6 +21,7 @@ mod page;
 mod permanent;
 mod ports;
 mod refusals;
+mod releases;
 mod resolve;
 mod served_table;
 mod serving;

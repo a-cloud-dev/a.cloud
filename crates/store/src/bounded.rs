@@ -9,7 +9,7 @@ use tokio::io::{AsyncRead, AsyncReadExt, AsyncWrite, AsyncWriteExt};
 use tokio::net::{TcpStream, UnixListener, UnixStream};
 use tokio::task::{JoinHandle, JoinSet};
 
-use crate::secret::random_token;
+use acloud_base::secret::random_token;
 
 const CHUNK: usize = 16 * 1024;
 const NAME_LENGTH: usize = 12;
@@ -35,14 +35,14 @@ impl Upstream {
 }
 
 #[derive(Debug)]
-pub(super) struct Bounded {
+pub(crate) struct Bounded {
     directory: PathBuf,
     trips: Arc<AtomicUsize>,
     accepting: JoinHandle<()>,
 }
 
 impl Bounded {
-    pub(super) fn start(
+    pub(crate) fn start(
         options: PgConnectOptions,
         limit: usize,
     ) -> std::io::Result<(Self, PgConnectOptions)> {
@@ -69,7 +69,7 @@ impl Bounded {
         ))
     }
 
-    pub(super) fn trips(&self) -> usize {
+    pub(crate) fn trips(&self) -> usize {
         self.trips.load(Ordering::SeqCst)
     }
 }

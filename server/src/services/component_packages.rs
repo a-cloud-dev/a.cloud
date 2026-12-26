@@ -1,9 +1,9 @@
 use acloud_core::capabilities::FREE_INTERFACES;
-use acloud_core::capabilities::sql::{Migration, check_migrations};
 use acloud_core::plugins::{ComponentError, ComponentImport};
 use acloud_plugins::package::ComponentAdmission;
 use acloud_plugins::{PluginError, PluginManifest, unversioned};
 use acloud_runtime::{ComponentShape, InterfaceKind, Limits};
+use acloud_store::{Migration, Plan};
 
 use super::component_provides::require_described;
 
@@ -211,6 +211,6 @@ pub(crate) fn migrations(
             "migrations need acloud:platform/sql in the manifest".to_owned(),
         ));
     }
-    check_migrations(&migrations).map_err(|error| StagingError::Refused(error.to_string()))?;
+    Plan::new(&migrations, None).map_err(|error| StagingError::Refused(error.to_string()))?;
     Ok(migrations)
 }

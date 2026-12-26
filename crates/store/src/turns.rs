@@ -4,16 +4,16 @@ use std::time::Duration;
 use tokio::sync::{OwnedSemaphorePermit, Semaphore};
 use tokio::time::Instant;
 
-use super::locked;
-use crate::capabilities::{CapabilityError, CapabilityResult};
+use crate::locked;
+use crate::{Error, Result};
 
 #[derive(Clone)]
-pub(super) struct Queue {
+pub(crate) struct Queue {
     places: Arc<Semaphore>,
     moved: Arc<Mutex<Instant>>,
 }
 
-pub(super) struct Place {
+pub(crate) struct Place {
     _permit: OwnedSemaphorePermit,
     moved: Arc<Mutex<Instant>>,
 }
@@ -25,18 +25,18 @@ impl Drop for Place {
 }
 
 impl Queue {
-    pub(super) fn of(places: usize) -> Self {
+    pub(crate) fn of(places: usize) -> Self {
         Self {
             places: Arc::new(Semaphore::new(places)),
             moved: Arc::new(Mutex::new(Instant::now())),
         }
     }
 
-    pub(super) async fn enter(&self, patience: Duration) -> CapabilityResult<Place> {
+    pub(crate) async fn enter(&self, patience: Duration) -> Result<Place> {
         tokio::select! {
             biased;
             entered = self.places.clone().acquire_owned() => Ok(Place {
-                _permit: entered.map_err(|_| CapabilityError::Unavailable)?,
+                _permit: entered.map_err(|_| Error::Unavailable)?,
                 moved: self.moved.clone(),
             }),
             () = self.stands_still_for(patience) => Err(none_free()),
@@ -55,6 +55,6 @@ impl Queue {
     }
 }
 
-pub(super) fn none_free() -> CapabilityError {
-    CapabilityError::Limit("no database connection is free".into())
+pub(crate) fn none_free() -> Error {
+    Error::Limit("no database connection is free".into())
 }

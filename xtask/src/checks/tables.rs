@@ -5,7 +5,7 @@ use crate::lex;
 use crate::repo::{Repo, line_of};
 use crate::report::{Findings, Violation};
 
-pub const SQL_OWNERS: [&str; 3] = ["crates/base", "crates/files", "crates/core"];
+pub const SQL_OWNERS: [&str; 4] = ["crates/base", "crates/files", "crates/store", "crates/core"];
 const LIST: &str = "tables.toml";
 const WRITES: [&str; 3] = ["INSERT INTO ", "UPDATE ", "DELETE FROM "];
 const NOT_SHIPPED: [&str; 4] = ["/migrations/", "/tests/", "/tests.rs", "/src/testing"];

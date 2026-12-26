@@ -1,6 +1,6 @@
-use acloud_core::capabilities::sql::SqlLimits;
 use acloud_core::testing::plugin_sql as stmt;
 use acloud_runtime::Limits;
+use acloud_store::Limits as StoreLimits;
 
 use crate::harness::{Env, NOTES, OTHER};
 
@@ -101,11 +101,11 @@ async fn refusals_and_errors_name_nothing_of_the_host() {
 
 #[tokio::test(flavor = "multi_thread")]
 async fn results_and_storage_are_limited() {
-    let limits = SqlLimits {
+    let limits = StoreLimits {
         max_rows: 3,
         max_result_bytes: 1000,
         max_stored_bytes: 1,
-        ..SqlLimits::default()
+        ..StoreLimits::default()
     };
     let env = Env::with(limits, Limits::default()).await;
     env.migrate(NOTES).await;
@@ -132,9 +132,9 @@ async fn results_and_storage_are_limited() {
 
 #[tokio::test(flavor = "multi_thread")]
 async fn a_statement_that_runs_too_long_is_stopped() {
-    let limits = SqlLimits {
+    let limits = StoreLimits {
         statement_timeout: std::time::Duration::from_millis(200),
-        ..SqlLimits::default()
+        ..StoreLimits::default()
     };
     let env = Env::with(limits, Limits::default()).await;
     env.migrate(NOTES).await;
