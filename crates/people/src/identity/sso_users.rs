@@ -1,11 +1,9 @@
-use sqlx::PgPool;
-
 use super::sso::SsoClaims;
 use crate::Homes;
 use crate::identity::Provider;
 use crate::users::{NO_PASSWORD, NewUser, User, insert, validate_username};
 use acloud_base::secret::unix_now;
-use acloud_base::{Error, Result};
+use acloud_base::{Db, Error, Result};
 
 const MAX_USERNAME: usize = 64;
 const SUFFIX_TRIES: u32 = 50;
@@ -13,21 +11,21 @@ const FALLBACK_NAME: &str = "user";
 
 pub(super) async fn create(
     homes: &dyn Homes,
-    db: &PgPool,
+    base: &Db,
     provider: &Provider,
     claims: &SsoClaims,
 ) -> Result<User> {
-    let base = base_name(claims);
+    let wanted = base_name(claims);
     let mut last = Error::invalid("username", "no free login name");
     for attempt in 0..SUFFIX_TRIES {
         let username = if attempt == 0 {
-            base.clone()
+            wanted.clone()
         } else {
             let suffix = attempt.to_string();
             let keep = MAX_USERNAME - suffix.len();
-            format!("{}{suffix}", base.chars().take(keep).collect::<String>())
+            format!("{}{suffix}", wanted.chars().take(keep).collect::<String>())
         };
-        match try_create(homes, db, provider, claims, &username).await {
+        match try_create(homes, base, provider, claims, &username).await {
             Ok(user) => return Ok(user),
             Err(Error::AlreadyExists(name)) if name == username => {
                 last = Error::AlreadyExists(name);
@@ -40,7 +38,7 @@ pub(super) async fn create(
 
 async fn try_create(
     homes: &dyn Homes,
-    db: &PgPool,
+    base: &Db,
     provider: &Provider,
     claims: &SsoClaims,
     username: &str,
@@ -54,7 +52,7 @@ async fn try_create(
         is_admin: false,
         quota_bytes: None,
     };
-    let mut tx = db.begin().await?;
+    let mut tx = base.begin();
     let user = insert(homes, &mut tx, &new, NO_PASSWORD).await?;
     sqlx::query(
         "INSERT INTO identities (user_id, provider_id, issuer, subject, email, created_at, last_login_at)
@@ -66,7 +64,7 @@ async fn try_create(
     .bind(&claims.subject)
     .bind(&new.email)
     .bind(unix_now())
-    .execute(&mut *tx)
+    .execute(tx.conn().await?)
     .await
     .map_err(|error| match &error {
         sqlx::Error::Database(failure) if failure.is_unique_violation() => Error::Changed,

@@ -1,9 +1,9 @@
 use acloud_api as api;
 use acloud_core::groups::Group;
-use acloud_core::teams::{Role, TeamFolder};
 use acloud_core::tokens::AppToken;
 use acloud_core::users::User;
 use acloud_files::shares::{Share, SharedWith};
+use acloud_files::teams::TeamFolder;
 use acloud_files::{Entry, Permissions, Person, Usage};
 
 use crate::support::thumbnails::can_thumbnail;
@@ -151,12 +151,12 @@ pub fn share(share: &Share, app_url: &str) -> api::ShareView {
     }
 }
 
-pub const fn team_role(role: Role) -> api::TeamRole {
-    match role {
-        Role::Viewer => api::TeamRole::Viewer,
-        Role::Editor => api::TeamRole::Editor,
-        Role::Manager => api::TeamRole::Manager,
-        Role::Custom => api::TeamRole::Custom,
+pub const fn team_role(permissions: Permissions) -> api::TeamRole {
+    match permissions {
+        Permissions::READ => api::TeamRole::Viewer,
+        Permissions::EDITOR => api::TeamRole::Editor,
+        Permissions::ALL => api::TeamRole::Manager,
+        _ => api::TeamRole::Custom,
     }
 }
 
@@ -165,9 +165,9 @@ pub fn team_folder(folder: &TeamFolder) -> api::TeamFolderView {
         id: folder.id,
         name: folder.name.clone(),
         node_id: folder.node_id,
-        quota_bytes: folder.quota_bytes,
-        used: folder.used,
-        trashed: folder.trashed,
+        quota_bytes: folder.usage.quota,
+        used: folder.usage.used,
+        trashed: folder.usage.trashed,
         deleted_at: folder.deleted_at,
         groups: folder
             .groups
@@ -175,8 +175,8 @@ pub fn team_folder(folder: &TeamFolder) -> api::TeamFolderView {
             .map(|group| api::TeamGroupView {
                 group_id: group.group_id,
                 name: group.name.clone(),
-                role: team_role(Role::of(group.permissions)),
-                permissions: group.permissions,
+                role: team_role(group.permissions),
+                permissions: group.permissions.bits(),
             })
             .collect(),
     }

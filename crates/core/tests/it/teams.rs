@@ -1,5 +1,4 @@
 use acloud_base::Error;
-use acloud_core::teams::{EDITOR, MANAGER, VIEWER};
 use acloud_files::Permissions;
 use acloud_files::shares::{Grantee, SharedWith};
 use sqlx::PgPool;
@@ -40,7 +39,7 @@ async fn members_of_a_group_see_the_folder_at_their_root_and_strangers_do_not(db
     let team = w.cloud.teams.create("Marketing", None).await.unwrap();
     w.cloud
         .teams
-        .set_group(team.id, staff, EDITOR)
+        .set_group(team.id, staff, Permissions::EDITOR)
         .await
         .unwrap();
 
@@ -53,7 +52,7 @@ async fn members_of_a_group_see_the_folder_at_their_root_and_strangers_do_not(db
     assert!(mount.is_mount);
     assert_eq!(mount.team_id, Some(team.id));
     assert_eq!(mount.node.id, team.node_id);
-    assert_eq!(mount.permissions.bits(), EDITOR);
+    assert_eq!(mount.permissions, Permissions::EDITOR);
 
     let note = file(&w, ann, team.node_id, "plan.txt", "launch").await;
     assert_ne!(note.node.owner_id, ann);
@@ -117,17 +116,17 @@ async fn roles_decide_what_a_member_may_do(db: PgPool) {
     let team = w.cloud.teams.create("Sales", None).await.unwrap();
     w.cloud
         .teams
-        .set_group(team.id, readers, VIEWER)
+        .set_group(team.id, readers, Permissions::READ)
         .await
         .unwrap();
     w.cloud
         .teams
-        .set_group(team.id, writers, EDITOR)
+        .set_group(team.id, writers, Permissions::EDITOR)
         .await
         .unwrap();
     w.cloud
         .teams
-        .set_group(team.id, leads, MANAGER)
+        .set_group(team.id, leads, Permissions::ALL)
         .await
         .unwrap();
     let seed = file(&w, writer, team.node_id, "price.txt", "10").await;
@@ -171,7 +170,7 @@ async fn a_removed_group_member_loses_access_and_their_links_stop_working(db: Pg
     let team = w.cloud.teams.create("Ops", None).await.unwrap();
     w.cloud
         .teams
-        .set_group(team.id, staff, MANAGER)
+        .set_group(team.id, staff, Permissions::ALL)
         .await
         .unwrap();
     let doc = file(&w, bob, team.node_id, "runbook.txt", "steps").await;
@@ -210,7 +209,7 @@ async fn quota_belongs_to_the_folder_and_not_to_the_uploader(db: PgPool) {
     let team = w.cloud.teams.create("Small", Some(10)).await.unwrap();
     w.cloud
         .teams
-        .set_group(team.id, staff, EDITOR)
+        .set_group(team.id, staff, Permissions::EDITOR)
         .await
         .unwrap();
 
@@ -227,7 +226,7 @@ async fn quota_belongs_to_the_folder_and_not_to_the_uploader(db: PgPool) {
         Err(Error::TeamFolderFull(name)) if name == "Small"
     ));
     file(&w, ann, team.node_id, "ok.bin", "123456").await;
-    assert_eq!(w.cloud.teams.find(team.id).await.unwrap().used, 6);
+    assert_eq!(w.cloud.teams.find(team.id).await.unwrap().usage.used, 6);
     assert_eq!(w.cloud.files().usage(ann).await.unwrap().used, 0);
     assert_eq!(
         w.cloud
@@ -260,7 +259,7 @@ async fn names_are_unique_and_renaming_moves_the_mount(db: PgPool) {
     let team = w.cloud.teams.create("Alpha", None).await.unwrap();
     w.cloud
         .teams
-        .set_group(team.id, staff, VIEWER)
+        .set_group(team.id, staff, Permissions::READ)
         .await
         .unwrap();
     assert!(matches!(
@@ -286,7 +285,7 @@ async fn a_home_folder_with_the_same_name_does_not_hide_the_team_folder(db: PgPo
     let team = w.cloud.teams.create("Shared", None).await.unwrap();
     w.cloud
         .teams
-        .set_group(team.id, staff, VIEWER)
+        .set_group(team.id, staff, Permissions::READ)
         .await
         .unwrap();
 
@@ -298,19 +297,31 @@ async fn unknown_groups_and_bad_permissions_are_refused(db: PgPool) {
     let w = world(db);
     let team = w.cloud.teams.create("Edge", None).await.unwrap();
     assert!(matches!(
-        w.cloud.teams.set_group(team.id, 999, VIEWER).await,
+        w.cloud
+            .teams
+            .set_group(team.id, 999, Permissions::READ)
+            .await,
         Err(Error::NotFound)
     ));
     let group = group_of(&w, "g", &[]).await;
     for bad in [0, 2, 32] {
         assert!(matches!(
-            w.cloud.teams.set_group(team.id, group, bad).await,
+            w.cloud
+                .teams
+                .set_group(team.id, group, Permissions::from_bits(bad))
+                .await,
             Err(Error::Invalid { .. })
         ));
     }
-    w.cloud.teams.set_group(team.id, group, 5).await.unwrap();
+    w.cloud
+        .teams
+        .set_group(team.id, group, Permissions::from_bits(5))
+        .await
+        .unwrap();
     assert_eq!(
-        w.cloud.teams.find(team.id).await.unwrap().groups[0].permissions,
+        w.cloud.teams.find(team.id).await.unwrap().groups[0]
+            .permissions
+            .bits(),
         5
     );
     w.cloud.teams.remove_group(team.id, group).await.unwrap();

@@ -5,11 +5,11 @@ pub mod backup;
 pub mod capabilities;
 mod connection_room;
 pub mod events;
-pub mod files;
 pub use acloud_people::groups;
 pub mod health;
 pub mod hidden;
 pub mod home;
+mod homes;
 pub mod iam;
 pub use acloud_people::identity;
 pub mod instance;
@@ -52,8 +52,8 @@ pub use events::{CHANNEL_PLUGINS_CHANGED, CHANNEL_SUITE_EVENTS, EventBus, EventE
 
 use agents::Agents;
 use backup::Backups;
-use files::Files;
 use groups::Groups;
+use homes::Homes;
 use iam::{AppRights, Iam, Targets};
 use identity::Identity;
 use jobs::Jobs;
@@ -206,8 +206,8 @@ impl Cloud {
         let events = EventBus::from_url(&notices, event_bus_url)?;
         let proof = acloud_base::rights::Proof::default();
         let iam = Iam::new(base.clone(), proof.clone(), Arc::new(Targets));
-        let files = Files::new(db.clone(), iam.clone());
-        let users = Users::new(db.clone(), Arc::new(files.clone()));
+        let homes = Homes::new(base.clone(), iam.clone());
+        let users = Users::new(db.clone(), base.clone(), Arc::new(homes.clone()));
         let identity = Identity::new(db.clone(), users.clone());
         let notifications = notifications::Notifications::new(db.clone());
         build_cloud(
@@ -218,7 +218,7 @@ impl Cloud {
                 notices,
                 events,
                 iam,
-                files,
+                homes,
                 users,
                 identity,
                 notifications,
@@ -249,7 +249,7 @@ struct CoreBase {
     notices: EventBus,
     events: EventBus,
     iam: Iam,
-    files: Files,
+    homes: Homes,
     users: Users,
     identity: Identity,
     notifications: notifications::Notifications,
@@ -264,7 +264,7 @@ fn build_cloud(base: CoreBase, data: &Path) -> Result<Cloud> {
         notices,
         events,
         iam,
-        files,
+        homes,
         users,
         identity,
         notifications,
@@ -273,7 +273,7 @@ fn build_cloud(base: CoreBase, data: &Path) -> Result<Cloud> {
     let readers = sources::Readers::default();
     Ok(Cloud {
         access: access::Access::new(db.clone(), proof.clone()),
-        agents: Agents::new(db.clone(), Arc::new(files.clone())),
+        agents: Agents::new(db.clone(), Arc::new(homes)),
         backups: Backups::new(db.clone(), blobs.clone(), data.to_path_buf()),
         blobs: blobs.clone(),
         news: news::News::new(notices.clone()),
@@ -298,7 +298,7 @@ fn build_cloud(base: CoreBase, data: &Path) -> Result<Cloud> {
         outgoing: outgoing::Outgoing::new(db.clone()),
         search: sources::search(&base, blobs.clone(), readers.clone()),
         readers,
-        teams: Teams::new(db.clone(), files),
+        teams: Teams::new(base.clone()),
         transfers: transfers::Transfers::default(),
         tokens: Tokens::new(db.clone(), users.clone()),
         uploads: Uploads::open(&data.join("uploads"), blobs)?,

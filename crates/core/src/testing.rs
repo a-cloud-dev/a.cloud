@@ -13,6 +13,7 @@ pub mod settings;
 pub mod sharing;
 pub mod stalling;
 pub mod statements;
+pub mod teams;
 
 use sqlx::{Connection, PgConnection, PgPool};
 

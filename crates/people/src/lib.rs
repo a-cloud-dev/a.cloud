@@ -14,7 +14,7 @@ pub mod tokens;
 pub mod users;
 
 pub use by::{Administrator, By, Client};
-pub use homes::{Destination, Handed, Homes, Turn};
+pub use homes::{Destination, Handed, Homes};
 pub use person::Person;
 
 pub const NO_PASSWORD: &str = "!";

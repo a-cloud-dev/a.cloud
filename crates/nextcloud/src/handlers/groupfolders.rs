@@ -1,6 +1,6 @@
 use acloud_base::Error;
 use acloud_core::Cloud;
-use acloud_core::teams::TeamFolder;
+use acloud_files::teams::{Change, TeamFolder};
 use laravel::prelude::*;
 use serde_json::{Map, Value, json};
 
@@ -40,15 +40,15 @@ pub fn format(folder: &TeamFolder) -> Value {
     let groups: Map<String, Value> = folder
         .groups
         .iter()
-        .map(|group| (group.name.clone(), json!(group.permissions)))
+        .map(|group| (group.name.clone(), json!(group.permissions.bits())))
         .collect();
     json!({
         "id": folder.id,
         "mount_point": folder.name,
-        "quota": folder.quota_bytes.unwrap_or(SPACE_UNLIMITED),
+        "quota": folder.usage.quota.unwrap_or(SPACE_UNLIMITED),
         "acl": false,
         "acl_default_no_permission": false,
-        "size": folder.used,
+        "size": folder.usage.used,
         "groups": groups,
         "manage": [],
         "managed_by": [],
@@ -139,8 +139,8 @@ pub async fn destroy(
     if let Some(response) = denied(ocs, &client) {
         return Ok(response);
     }
-    match cloud.teams.delete(id).await {
-        Ok(()) => Ok(ocs.ok(json!({"success": true}))),
+    match cloud.teams.change(id, Change::Deleted(true)).await {
+        Ok(_) => Ok(ocs.ok(json!({"success": true}))),
         Err(error) => failed(ocs, error),
     }
 }
@@ -155,7 +155,11 @@ pub async fn rename(
     if let Some(response) = denied(ocs, &client) {
         return Ok(response);
     }
-    match cloud.teams.rename(id, &input.mountpoint).await {
+    match cloud
+        .teams
+        .change(id, Change::Name(&input.mountpoint))
+        .await
+    {
         Ok(_) => Ok(ocs.ok(json!({"success": true}))),
         Err(error) => failed(ocs, error),
     }
@@ -172,7 +176,7 @@ pub async fn quota(
         return Ok(response);
     }
     let bytes = (input.quota >= 0).then_some(input.quota);
-    match cloud.teams.set_quota(id, bytes).await {
+    match cloud.teams.update(id, None, bytes).await {
         Ok(folder) => Ok(ocs.ok(json!({"success": true, "folder": format(&folder)}))),
         Err(error) => failed(ocs, error),
     }
@@ -190,10 +194,8 @@ pub async fn add_group(
     }
     let result = match group_id(&cloud, &input.group).await {
         Ok(group) => {
-            cloud
-                .teams
-                .set_group(id, group, acloud_core::teams::EDITOR)
-                .await
+            let change = Change::Group(group, Some(acloud_files::Permissions::EDITOR));
+            cloud.teams.change(id, change).await
         }
         Err(error) => Err(error),
     };
@@ -213,8 +215,15 @@ pub async fn set_permissions(
     if let Some(response) = denied(ocs, &client) {
         return Ok(response);
     }
+    let permissions = acloud_files::Permissions::from_bits(input.permissions);
+    if permissions.bits() != input.permissions {
+        return Ok(ocs.failure(400, "unknown permissions"));
+    }
     let result = match group_id(&cloud, &group).await {
-        Ok(found) => cloud.teams.set_group(id, found, input.permissions).await,
+        Ok(found) => {
+            let change = Change::Group(found, Some(permissions));
+            cloud.teams.change(id, change).await
+        }
         Err(error) => Err(error),
     };
     match result {
@@ -233,7 +242,7 @@ pub async fn remove_group(
         return Ok(response);
     }
     let result = match group_id(&cloud, &group).await {
-        Ok(found) => cloud.teams.remove_group(id, found).await,
+        Ok(found) => cloud.teams.change(id, Change::Group(found, None)).await,
         Err(error) => Err(error),
     };
     match result {

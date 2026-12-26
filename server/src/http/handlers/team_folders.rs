@@ -1,5 +1,6 @@
 use acloud_api::{GroupView, StorageSummaryView, StorageUserView, TeamFolderView};
 use acloud_core::Cloud;
+use acloud_files::teams::Change;
 use laravel::config::Section;
 use laravel::inertia::{self, Page};
 use laravel::prelude::*;
@@ -101,21 +102,17 @@ pub async fn update(
     cloud: Inject<Cloud>,
     Valid(input): Valid<TeamFolderChanges>,
 ) -> Result<Redirect> {
-    let current = cloud.teams.find(id).await?;
-    if current.name != input.name {
-        cloud
-            .teams
-            .rename(id, &input.name)
-            .await
-            .map_err(|error| Failure::on_field(error, "name"))?;
-    }
-    cloud.teams.set_quota(id, input.quota_bytes).await?;
+    cloud
+        .teams
+        .update(id, Some(&input.name), input.quota_bytes)
+        .await
+        .map_err(|error| Failure::on_field(error, "name"))?;
 
     Ok(Redirect::back())
 }
 
 pub async fn destroy(Params(id): Params<i64>, cloud: Inject<Cloud>) -> Result<Redirect> {
-    cloud.teams.delete(id).await?;
+    cloud.teams.change(id, Change::Deleted(true)).await?;
 
     Ok(Redirect::back())
 }
@@ -123,7 +120,7 @@ pub async fn destroy(Params(id): Params<i64>, cloud: Inject<Cloud>) -> Result<Re
 pub async fn restore(Params(id): Params<i64>, cloud: Inject<Cloud>) -> Result<Redirect> {
     cloud
         .teams
-        .restore(id)
+        .change(id, Change::Deleted(false))
         .await
         .map_err(|error| Failure::on_field(error, "name"))?;
 

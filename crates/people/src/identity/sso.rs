@@ -258,7 +258,8 @@ impl Links {
         provider: &Provider,
         claims: &SsoClaims,
     ) -> Result<Resolution> {
-        let user = sso_users::create(self.users.homes(), &self.db, provider, claims).await?;
+        let user =
+            sso_users::create(self.users.homes(), self.users.base(), provider, claims).await?;
         let user = self.synchronized(provider, claims, user).await?;
         Ok(Resolution::SignedIn {
             user,

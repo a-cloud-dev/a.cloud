@@ -4,7 +4,7 @@ use acloud_base::secret::unix_now;
 use acloud_base::{Ctx, Error, Result, Tx};
 use sqlx::PgConnection;
 
-use super::{Relocation, Target, Written, child, mime_for};
+use super::{Relocation, TRANSFER_COUNTS, Target, Written, child, mime_for};
 use crate::held::{Held, bump, load, owners};
 use crate::history::record;
 use crate::limits::{depth_of, require_bytes, require_nodes, require_tree_depth, tree_size};
@@ -16,7 +16,6 @@ use crate::{Entry, Node, Permissions, Which, find};
 
 const IS_WITHIN: &str = include_str!("../../sql/write/is_within.sql");
 const CHANGE_OWNER: &str = include_str!("../../sql/write/change_owner.sql");
-const TRANSFER_COUNTS: &str = include_str!("../../sql/write/transfer_counts.sql");
 const MOVE_NODE: &str = include_str!("../../sql/write/move_node.sql");
 const COPY_TREE: &str = include_str!("../../sql/write/copy_tree.sql");
 const MAX_COPIED: i64 = 50_000;

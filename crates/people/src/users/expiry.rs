@@ -4,7 +4,6 @@ use sqlx::PgConnection;
 
 use super::{Users, lock_admin_set, require_an_admin};
 use acloud_base::audit::{Event, Outcome, append};
-use acloud_base::rights::commit_rights;
 use acloud_base::secret::unix_now;
 use acloud_base::{Error, Result};
 
@@ -62,12 +61,9 @@ impl Users {
     }
 
     pub(super) async fn erase(&self, id: i64, only: Only) -> Result<()> {
-        let _turn = self.homes.turn(&[id]).await;
-        let mut tx = self.db.begin().await?;
-        sqlx::query("SELECT pg_advisory_xact_lock($1)::text")
-            .bind(id)
-            .fetch_one(&mut *tx)
-            .await?;
+        let mut tx = self.base.begin();
+        tx.hold(&[id]).await?;
+        let c = tx.conn().await?;
         let cutoff = match only {
             Only::DeletedBefore(cutoff) => Some(cutoff),
             Only::Any | Only::Deleted => None,
@@ -76,16 +72,15 @@ impl Users {
             .bind(id)
             .bind(!matches!(only, Only::Any))
             .bind(cutoff)
-            .fetch_optional(&mut *tx)
+            .fetch_optional(&mut *c)
             .await?;
         let username = username.ok_or(Error::NotFound)?;
-        lock_admin_set(&mut tx).await?;
-        require_an_admin(&mut tx).await?;
+        lock_admin_set(c).await?;
+        require_an_admin(c).await?;
         if cutoff.is_some() {
-            record_period_end(&mut tx, id, username).await?;
+            record_period_end(c, id, username).await?;
         }
-        commit_rights(tx).await?;
-        Ok(())
+        tx.commit().await
     }
 }
 
