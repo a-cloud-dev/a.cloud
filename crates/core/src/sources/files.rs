@@ -16,10 +16,14 @@ const MAX_DOCUMENT_BYTES: i64 = 64 * 1024 * 1024;
 const SHARED: &str = "SELECT s.node_id FROM shares s
     WHERE (s.user_id = $1 OR s.group_id IN (SELECT group_id FROM group_members WHERE user_id = $1))
       AND (s.expires_at IS NULL OR s.expires_at > $2)";
-const VISIBLE: &str = "SELECT n.id FROM nodes n
-    WHERE n.id = ANY($2) AND n.parent_id IS NOT NULL AND n.trashed_at IS NULL
-      AND node_is_reachable(n.id)
-      AND (n.owner_id = $1 OR share_bits($1, n.id, $3) > 0)";
+const VISIBLE: &str = "WITH asked AS MATERIALIZED (
+        SELECT id, parent_id, owner_id FROM nodes
+        WHERE id = ANY($2) AND parent_id IS NOT NULL AND trashed_at IS NULL),
+    reachable AS MATERIALIZED (
+        SELECT parent_id FROM (SELECT DISTINCT parent_id FROM asked) folder
+        WHERE node_is_reachable(parent_id))
+    SELECT asked.id FROM asked JOIN reachable USING (parent_id)
+    WHERE asked.owner_id = $1 OR share_bits($1, asked.id, $3) > 0";
 const TARGETS: &str = "SELECT id, parent_id, is_dir FROM nodes WHERE id = ANY($1)";
 const NODE: &str = "SELECT owner_id, name, is_dir, mime, blob, mtime, size
     FROM nodes WHERE id = $1 AND parent_id IS NOT NULL AND node_is_reachable(id)";
