@@ -1,6 +1,7 @@
 mod admission;
 mod audit;
 mod auth;
+mod bare;
 mod broker;
 mod describe;
 mod engine;

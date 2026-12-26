@@ -6,9 +6,10 @@ Loading compiled code needs the only `unsafe` call of the workspace, `Component:
 
 ## Before an app may run
 
-Installing an app and its page in the store examine it first: which interfaces it uses and offers, and whether it is allowed at all. `acloud-compile describe` does this in the same confined child, because it has to compile the app for it. Only names come back, no code, and the memory ends with the child.
+Installing an app and its page in the store examine it first: which interfaces it uses and offers, and whether it is allowed at all. `acloud-compile describe` does this in the same confined child. Only names come back, no code, and the memory ends with the child. Nothing is compiled for it: every module of the app is validated as it is, then wasmtime reads the interfaces from a copy in which each function only traps. An app is compiled once, when it first runs.
 
 - The child runs the same `inspect` as the server and refuses for the same reasons.
+- Components nested more than 32 deep are refused.
 - An app that crashes the child or takes longer than a minute is refused. It is not tried again inside the server.
 - When the child is missing or cannot confine itself, the server examines the app itself, with a warning in the log.
 - When the app is loaded, the server checks the interfaces of the code itself once more.
