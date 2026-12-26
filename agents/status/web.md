@@ -1,6 +1,19 @@
 # web: state of the work
 
-Branch `platform2/nextcloud`, 26 December, 19:20 UTC. Newest on top.
+Branch `platform2/after-release-web`, 26 December, 17:20 UTC, cut from ee913b24. Newest on top. (The last status says 19:20 UTC: that clock was wrong, it was 17:00.)
+
+## After the release: two steps
+
+- **The search of the apps, e84d444a.** Desktop, Android and iOS ask `/ocs/v2.php/search/providers` and find files by name, page by page. My reading:
+  - **Rights:** it goes through the same listing as every other list: own files, what is shared with the person, team folders. What is in the trash or no longer shared is not found (test). A rule against reading closes the content and not the name, as in every list today (read in the code, no test of its own).
+  - **Zones:** closed outside the zone of files. The test was seen red without its door: the names came out.
+  - **Switch:** off means 404, as for every route of the crate.
+  - **Bound:** at most 25 a page, 1,000 in all.
+  - Only files. People and entries of apps stay in the web.
+- **The thinner server, first step:** what several chosen files at once need (rights of each action, what lies inside another chosen folder) lives in `acloud_files::chosen`; `file_actions.rs` translates, 206 lines before, 99 now. Answers are the same.
+- Run: server `file_actions`, `files`, `nextcloud_search`, `file_zone`, `nextcloud_off` (32), core `chosen` (2 new), `clippy` of `files`, `nextcloud`, `acloud`, `verify`. **Not run:** the whole server suite, browser suites, a real phone against the search.
+- **Question:** the provider is called "Files" in every language, because these answers do not look at a language yet. Taken unless you say otherwise.
+- **Next:** `support/archive.rs`, `support/places.rs`, `files_home.rs`, then `shares.rs`.
 
 ## The run that counts: ee913b24, everything green
 
@@ -19,8 +32,6 @@ aa0af2d0 is ee913b24 with my status file as the only difference. Every test proc
 Nothing was red, and nothing was run a second time. The skipped one is `surface-writing.spec.ts:88`: only Chromium lets a test compose letters. The limit of time in WebKit held (41 ms, 50 allowed).
 
 **Not run by me on this state:** the server suite and the other crates (yours, as ordered), the rest of the app pages in WebKit, a real phone. My run on 2e8bdcc4 was stopped as ordered: 1,672 web unit tests had passed there, the browser suites were not finished.
-
-**After the release, on `platform2/after-release-web`:** the search of the phone and desktop apps is built (files only, tests written, zone test seen red without its door); of the thinner server the first step in `files` is written and not compiled yet. Both are pushed there when they are green.
 
 ## Shares over OCS, for the release: two commits, both seen red
 

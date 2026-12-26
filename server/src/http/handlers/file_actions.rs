@@ -1,12 +1,8 @@
-use std::collections::{HashMap, HashSet};
-
 use acloud_api::FilesAction;
 use acloud_base::Error;
 use acloud_core::Cloud;
-use acloud_files::{
-    Entry, Of, Permissions, Relocation, Target, Which, paths, purge, relocate, restore,
-    set_my_stars, trash,
-};
+use acloud_files::Relocation;
+use acloud_files::chosen::{Act, Chosen, Plan, Step, plan};
 use laravel::prelude::*;
 use laravel::validation::InvalidInput;
 
@@ -16,7 +12,7 @@ use crate::support::{Account, drive};
 #[laravel::input]
 #[validate(authenticated)]
 #[serde(rename_all = "camelCase")]
-pub struct Chosen {
+pub struct ActionInput {
     #[validate(required.message("required"))]
     action: serde_json::Value,
     #[validate(required.message("required"), max_items(5000))]
@@ -25,44 +21,23 @@ pub struct Chosen {
     names: Option<Vec<String>>,
 }
 
-struct Request<'a> {
-    cloud: &'a Cloud,
-    user: i64,
-    action: FilesAction,
-    parent: Option<Entry>,
-    found: HashMap<i64, Entry>,
-}
-
-struct Step {
-    id: i64,
-    name: String,
-}
-
 pub async fn store(
     Authenticated(account): Authenticated<Account>,
     cloud: Inject<Cloud>,
-    Valid(chosen): Valid<Chosen>,
+    Valid(input): Valid<ActionInput>,
 ) -> Result<Redirect> {
-    let request = prepared(&cloud, account.user.id, &chosen).await?;
-    let mut steps = Vec::with_capacity(chosen.ids.len());
-    let mut refused = Vec::new();
-    for (index, &id) in chosen.ids.iter().enumerate() {
-        let name = chosen.names.as_ref().and_then(|names| names.get(index));
-        match request.checked(id, name) {
-            Ok(step) => steps.push(step),
-            Err(error) => refused.push((id, code_of(error)?)),
-        }
-    }
+    let person = account.user.id;
+    let chosen = Chosen {
+        act: asked(&input)?,
+        ids: &input.ids,
+        names: input.names.as_deref().unwrap_or_default(),
+    };
+    let Plan { steps, refused } = planned(&cloud, person, &chosen).await?;
     all_or_named(refused)?;
-    if request.takes_what_is_inside() {
-        let inside = inside_chosen(&cloud, account.user.id, &chosen.ids).await?;
-        steps.retain(|step| !inside.contains(&step.id));
-    }
     let mut failed = Vec::new();
     for step in steps {
-        let id = step.id;
-        if let Err(error) = request.run(step).await {
-            failed.push((id, code_of(error)?));
+        if let Err(error) = run(&cloud, person, &step).await {
+            failed.push((step.id, error));
         }
     }
     all_or_named(failed)?;
@@ -70,115 +45,34 @@ pub async fn store(
     Ok(Redirect::back())
 }
 
-async fn prepared<'a>(cloud: &'a Cloud, user: i64, chosen: &Chosen) -> Result<Request<'a>> {
-    let action: FilesAction = serde_json::from_value(chosen.action.clone())
+fn asked(input: &ActionInput) -> Result<Act> {
+    let action: FilesAction = serde_json::from_value(input.action.clone())
         .map_err(|_| Failure::invalid("action", "invalid"))?;
-    let parent = match (action, chosen.parent_id) {
-        (FilesAction::Move | FilesAction::Copy, Some(id)) => {
-            Some(drive::entry(cloud, user, id).await?)
-        }
-        (FilesAction::Move | FilesAction::Copy, None) => {
-            return Err(Failure::invalid("parentId", "required"));
-        }
-        _ => None,
+    let to = |how| {
+        let folder = input.parent_id;
+        let folder = folder.ok_or_else(|| Failure::invalid("parentId", "required"))?;
+        Ok(Act::Relocate { folder, how })
     };
-    let found = match action {
-        FilesAction::Restore | FilesAction::Purge => drive::all(cloud, user, Of::Trashed).await?,
-        _ => drive::entries(cloud, user, Which::Ids(&chosen.ids)).await?,
-    };
-    Ok(Request {
-        cloud,
-        user,
-        action,
-        parent,
-        found: found
-            .into_iter()
-            .map(|entry| (entry.node.id, entry))
-            .collect(),
-    })
+    match action {
+        FilesAction::Star => Ok(Act::Star(true)),
+        FilesAction::Unstar => Ok(Act::Star(false)),
+        FilesAction::Trash => Ok(Act::Trash),
+        FilesAction::Restore => Ok(Act::Restore),
+        FilesAction::Purge => Ok(Act::Purge),
+        FilesAction::Move => to(Relocation::Move),
+        FilesAction::Copy => to(Relocation::Copy),
+    }
 }
 
-async fn inside_chosen(
-    cloud: &Cloud,
-    user: i64,
-    chosen: &[i64],
-) -> acloud_base::Result<HashSet<i64>> {
+async fn planned(cloud: &Cloud, person: i64, chosen: &Chosen<'_>) -> acloud_base::Result<Plan> {
     let mut c = cloud.base.connection().await?;
-    let trails = paths(&mut c, &drive::person(cloud, user), chosen).await?;
-    let chosen: HashSet<i64> = chosen.iter().copied().collect();
-    Ok(trails
-        .into_iter()
-        .filter(|(id, trail)| {
-            let mut above = trail.iter().filter(|crumb| crumb.id != *id);
-            above.any(|crumb| chosen.contains(&crumb.id))
-        })
-        .map(|(id, _)| id)
-        .collect())
+    plan(&mut c, &drive::person(cloud, person), chosen).await
 }
 
-impl Request<'_> {
-    fn checked(&self, id: i64, name: Option<&String>) -> acloud_base::Result<Step> {
-        let entry = self.found.get(&id).ok_or(Error::NotFound)?;
-        if !matches!(self.action, FilesAction::Restore | FilesAction::Purge) {
-            if entry.node.trashed_at.is_some() {
-                return Err(Error::NotFound);
-            }
-            if !self.allows(entry) {
-                return Err(Error::Forbidden);
-            }
-        }
-        let name = name.unwrap_or(&entry.name).clone();
-        Ok(Step { id, name })
-    }
-
-    fn takes_what_is_inside(&self) -> bool {
-        matches!(
-            self.action,
-            FilesAction::Trash | FilesAction::Purge | FilesAction::Move | FilesAction::Copy
-        )
-    }
-
-    fn allows(&self, entry: &Entry) -> bool {
-        let takes_new = self
-            .parent
-            .as_ref()
-            .is_none_or(|parent| parent.permissions.allows(Permissions::CREATE));
-        let may_delete = entry.permissions.allows(Permissions::DELETE);
-        match self.action {
-            FilesAction::Trash => entry.is_mount || may_delete,
-            FilesAction::Move => {
-                let stays = entry.node.parent_id == self.parent.as_ref().map(|to| to.node.id);
-                !entry.is_mount && (stays || may_delete && takes_new)
-            }
-            FilesAction::Copy => takes_new,
-            _ => true,
-        }
-    }
-
-    async fn run(&self, step: Step) -> acloud_base::Result<()> {
-        let ctx = drive::person(self.cloud, self.user);
-        let ids = [step.id];
-        let target = Target {
-            folder: self.parent.as_ref().map_or(0, |parent| parent.node.id),
-            name: Some(&step.name),
-            is_overwrite: false,
-        };
-        let mut tx = self.cloud.base.begin();
-        match self.action {
-            FilesAction::Star => set_my_stars(&mut tx, &ctx, &ids, true).await?,
-            FilesAction::Unstar => set_my_stars(&mut tx, &ctx, &ids, false).await?,
-            FilesAction::Trash => trash(&mut tx, &ctx, &ids).await?,
-            FilesAction::Restore => drop(restore(&mut tx, &ctx, &ids).await?),
-            FilesAction::Purge => purge(&mut tx, &ctx, &ids).await?,
-            FilesAction::Move => {
-                drop(relocate(&mut tx, &ctx, &ids, &target, Relocation::Move).await?);
-            }
-            FilesAction::Copy => {
-                drop(relocate(&mut tx, &ctx, &ids, &target, Relocation::Copy).await?);
-            }
-        }
-        tx.commit().await
-    }
+async fn run(cloud: &Cloud, person: i64, step: &Step) -> acloud_base::Result<()> {
+    let mut tx = cloud.base.begin();
+    step.run(&mut tx, &drive::person(cloud, person)).await?;
+    tx.commit().await
 }
 
 fn code_of(error: Error) -> Result<&'static str> {
@@ -193,14 +87,13 @@ fn code_of(error: Error) -> Result<&'static str> {
     })
 }
 
-fn all_or_named(refused: Vec<(i64, &'static str)>) -> Result<()> {
+fn all_or_named(refused: Vec<(i64, Error)>) -> Result<()> {
     if refused.is_empty() {
         return Ok(());
     }
-    let named = refused
-        .into_iter()
-        .fold(InvalidInput::new(), |input, (id, code)| {
-            input.with(format!("files.{id}"), code)
-        });
+    let mut named = InvalidInput::new();
+    for (id, error) in refused {
+        named = named.with(format!("files.{id}"), code_of(error)?);
+    }
     Err(Failure::from(laravel::Error::from(named)))
 }

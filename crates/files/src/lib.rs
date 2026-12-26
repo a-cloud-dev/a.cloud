@@ -1,4 +1,5 @@
 pub mod blobs;
+pub mod chosen;
 mod entry;
 mod held;
 pub mod history;
