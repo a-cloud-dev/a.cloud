@@ -1,5 +1,6 @@
 use acloud_api::{AgendaEntry, HomeView};
 use acloud_core::Cloud;
+use acloud_core::access::{TargetKind, decide};
 use acloud_core::home::Reader;
 use acloud_core::profile::Day;
 use acloud_runtime::Caller;
@@ -43,7 +44,8 @@ pub(crate) async fn show(
         Ok(agenda_of(&runtime, &reader, day).await)
     });
     let cloud = Cloud::clone(&cloud);
-    let home = inertia::lazy(async move || home_of(&cloud, &account).await);
+    let shows_files = decide(&zone.snapshot, &zone.trust, TargetKind::App, "files").is_allowed();
+    let home = inertia::lazy(async move || home_of(&cloud, &account, shows_files).await);
 
     Ok(inertia::render(
         "home/Home",
@@ -65,7 +67,7 @@ async fn agenda_of(runtime: &ComponentRuntime, reader: &Caller, day: Day) -> Vec
     }
 }
 
-async fn home_of(cloud: &Cloud, account: &Account) -> laravel::Result<HomeView> {
+async fn home_of(cloud: &Cloud, account: &Account, shows_files: bool) -> laravel::Result<HomeView> {
     let user = &account.user;
     let parts = cloud
         .home
@@ -75,6 +77,9 @@ async fn home_of(cloud: &Cloud, account: &Account) -> laravel::Result<HomeView> 
         })
         .await;
     let mut home = home_views::home(parts, user.start_page.clone());
+    if !shows_files {
+        home.recent = None;
+    }
     if let Some(recent) = home.recent.as_mut() {
         places::fill(cloud, user.id, recent).await;
     }

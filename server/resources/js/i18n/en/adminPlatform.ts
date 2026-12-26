@@ -11,7 +11,7 @@ export const enAdminPlatform = {
   'admin.network.blobs': 'Blob backend',
   'admin.network.eventBus': 'Event bus',
   'admin.network.zones': 'Network zones',
-  'admin.network.zonesBody': 'Higher rank grants more trust. Requests from matching CIDRs or trusted proxy headers receive that zone unless pinned by --zone.',
+  'admin.network.zonesBody': 'Higher rank grants more trust. A request gets a zone by its address range or by a header from a trusted proxy (TRUSTED_PROXIES), and one that matches nothing gets the lowest zone, unless the server is pinned with --zone.',
   'admin.network.zoneLabel': 'Label',
   'admin.network.zoneRank': 'Rank',
   'admin.network.zoneCidrs': 'CIDRs (comma separated)',

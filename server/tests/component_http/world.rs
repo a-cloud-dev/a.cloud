@@ -71,12 +71,13 @@ impl Database {
         application(self.url.clone(), self.data.path(), &[])
     }
 
-    pub fn environment(&self) -> [(&'static str, String); 4] {
+    pub fn environment(&self) -> [(&'static str, String); 5] {
         [
             ("DATABASE_URL", self.url.clone()),
             ("DATA_DIR", self.data.path().to_string_lossy().into_owned()),
             ("APP_KEY", SHARED_BY_EVERY_PROCESS.to_owned()),
             ("ACLOUD_TRUST_ZONE_HEADER", "true".to_owned()),
+            ("TRUSTED_PROXIES", "127.0.0.1".to_owned()),
         ]
     }
 
@@ -96,6 +97,7 @@ fn application(url: String, data: &Path, extra: &[(&str, &str)]) -> Application 
     app::testing::configure_with_component_runtime()
         .with_envs([
             ("ACLOUD_TRUST_ZONE_HEADER", "true"),
+            ("TRUSTED_PROXIES", "127.0.0.1"),
             ("DATA_DIR", data.as_str()),
             ("APP_KEY", SHARED_BY_EVERY_PROCESS),
         ])

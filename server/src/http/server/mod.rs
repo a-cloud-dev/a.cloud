@@ -1,4 +1,5 @@
 mod address;
+pub mod file_zone;
 mod idle;
 mod listener;
 mod served;
@@ -21,16 +22,28 @@ use tokio::net::TcpListener;
 use tokio::sync::Semaphore;
 use tower::Service;
 
+use address::Edge;
 pub use address::{TrustedProxies, client_address};
+use file_zone::FileZone;
 pub use listener::ServeOptions;
 
 use crate::config::{CloudConfig, ClusterConfig};
 use crate::services::agent_tools;
 
 pub fn router(app: &Application, cloud: &Cloud) -> Router {
-    let proxies = TrustedProxies(app.config().section::<CloudConfig>().trusted_networks());
     let app_url = app.config().app.url.clone();
     let cluster = app.config().section::<ClusterConfig>();
+    let files = FileZone {
+        cloud: cloud.clone(),
+        fixed_zone: cluster.effective_zone(),
+        zone_header: cluster
+            .trust_zone_header
+            .then(|| cluster.zone_header.clone()),
+    };
+    let edge = Edge {
+        proxies: TrustedProxies(app.config().section::<CloudConfig>().trusted_networks()),
+        zone_header: cluster.zone_header.clone(),
+    };
     let mut combined = Router::new();
     if cluster.has_any_role(&["dav", "files"]) {
         let discovery = served::Served::new(app, cloud);
@@ -45,7 +58,11 @@ pub fn router(app: &Application, cloud: &Cloud) -> Router {
         combined = combined.layer(from_fn_with_state(doors, served::answer));
     }
     combined
-        .layer(from_fn_with_state(proxies, address::stamp_client_address))
+        .layer(from_fn_with_state(
+            files,
+            file_zone::keep_files_in_their_zone,
+        ))
+        .layer(from_fn_with_state(edge, address::stamp_client_address))
         .layer(axum::middleware::from_fn(fill_host_header))
 }
 

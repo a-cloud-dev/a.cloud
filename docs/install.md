@@ -82,7 +82,7 @@ If your Traefik uses other names, set these in `deploy/.env` before the first st
 
 **From a first look to a public address:** change both `APP_URL` and `ACLOUD_HOST` in `deploy/.env` by hand, `setup.sh` does not change them, and start with both files as above. Sync apps connected before have to sign in again.
 
-**Another reverse proxy:** use `deploy/compose.yml` alone. It listens on `127.0.0.1:8080` only (`HTTP_PORT` changes the port). Set `TRUSTED_PROXIES` to the address a.cloud sees your proxy come from, never to a whole private range, and pass on the host name and `X-Forwarded-For`.
+**Another reverse proxy:** use `deploy/compose.yml` alone. It listens on `127.0.0.1:8080` only (`HTTP_PORT` changes the port). Set `TRUSTED_PROXIES` to the address a.cloud sees your proxy come from, never to a whole private range, and pass on the host name and `X-Forwarded-For`. A header that names a network zone (`ACLOUD_TRUST_ZONE_HEADER`, `x-acloud-zone`) counts only when it comes from `TRUSTED_PROXIES`, and your proxy has to set or remove it itself.
 
 ### If it does not start
 

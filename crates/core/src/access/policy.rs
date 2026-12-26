@@ -53,11 +53,11 @@ pub fn resolve_trust(
     {
         return trust_of(found, false);
     }
-    let has_cidr_rules = snapshot
+    let are_told_apart = snapshot
         .zones
         .iter()
-        .any(|zone| zone.rank > 0 && !zone.cidrs.is_empty());
-    let fallback = if has_cidr_rules {
+        .any(|zone| !zone.cidrs.is_empty() || !zone.proxy_header_value.is_empty());
+    let fallback = if are_told_apart {
         snapshot.zones.iter().min_by_key(|zone| zone.rank)
     } else {
         snapshot.zones.iter().max_by_key(|zone| zone.rank)
@@ -229,5 +229,27 @@ mod tests {
         assert!(decide(&snapshot, &vpn_trust, TargetKind::App, "files").is_allowed());
         assert_eq!(pub_trust.zone_id, "public");
         assert!(!decide(&snapshot, &pub_trust, TargetKind::App, "files").is_allowed());
+    }
+
+    #[test]
+    fn what_matches_nothing_gets_the_lowest_zone_once_zones_are_told_apart() {
+        let stranger: IpAddr = "203.0.113.9".parse().expect("ip");
+        let mut snapshot = sample_snapshot();
+        let zone_of = |snapshot: &ZoneSnapshot, header: Option<&str>| {
+            resolve_trust(snapshot, None, header, Some(stranger)).zone_id
+        };
+
+        assert_eq!(zone_of(&snapshot, None), "public", "a range that misses");
+        for zone in &mut snapshot.zones {
+            zone.cidrs.clear();
+        }
+        assert_eq!(zone_of(&snapshot, None), "public", "a header left out");
+        assert_eq!(zone_of(&snapshot, Some("nonsense")), "public");
+        for zone in &mut snapshot.zones {
+            zone.proxy_header_value.clear();
+        }
+        assert_eq!(zone_of(&snapshot, None), "vpn", "nothing tells zones apart");
+        snapshot.zones.clear();
+        assert_eq!(zone_of(&snapshot, None), "public");
     }
 }

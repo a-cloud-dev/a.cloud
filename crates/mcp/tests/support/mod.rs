@@ -19,6 +19,10 @@ pub struct Fixture {
 }
 
 pub async fn start(pool: PgPool) -> Fixture {
+    start_behind(pool, |router| router).await
+}
+
+pub async fn start_behind(pool: PgPool, layered: fn(axum::Router) -> axum::Router) -> Fixture {
     let data = tempfile::tempdir().unwrap();
     let cloud = Cloud::with_pool(pool, data.path()).unwrap();
     let user = cloud
@@ -36,7 +40,7 @@ pub async fn start(pool: PgPool) -> Fixture {
         .id;
     let listener = TcpListener::bind("127.0.0.1:0").await.unwrap();
     let base = format!("http://{}", listener.local_addr().unwrap());
-    let router = acloud_mcp::router(cloud.clone(), &base, None);
+    let router = layered(acloud_mcp::router(cloud.clone(), &base, None));
     tokio::spawn(async move {
         let _ = axum::serve(listener, router).await;
     });
