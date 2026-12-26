@@ -1,11 +1,14 @@
-use acloud_core::capabilities::PeopleAsked;
+use acloud_core::capabilities::{Grantee, LiveSubject, PeopleAsked, Watcher};
+use acloud_core::plugins::{Activation, ArtifactRef, Cutover};
 use acloud_core::testing::plugin_store as store;
 
-use crate::harness::{Env, NOTES};
+use crate::harness::{Env, NOTES, subscription};
 use crate::lists::acting;
+use crate::manifest::{SUBSCRIBED, manifest};
 use crate::notifications::bell;
 use crate::rights_rules::{deny, watches};
 use crate::search::index;
+use crate::staging::stage;
 
 async fn written_and_shared() -> Env {
     let env = Env::new().await;
@@ -78,4 +81,58 @@ async fn every_action_but_seeing_shows_nothing() {
 
     assert!(!watches(&env, env.bob, "p").await);
     assert!(listed.unwrap().resources.is_empty());
+}
+
+const ELSEWHERE: &str = "zzz";
+
+async fn activate_elsewhere(env: &Env, artifact: ArtifactRef) {
+    let plugins = &env.cloud.plugins;
+    for (source, name) in SUBSCRIBED {
+        let approved = subscription(&artifact, source, name);
+        plugins
+            .set_component_subscription(ELSEWHERE, &approved, None)
+            .await
+            .unwrap();
+    }
+    plugins
+        .activate_component_generation(&Activation {
+            scope: ELSEWHERE,
+            artifacts: &[artifact],
+            expected_revision: plugins.component_revision(ELSEWHERE).await.unwrap(),
+            cutover: Cutover::Drain,
+            actor: None,
+        })
+        .await
+        .unwrap();
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn what_shows_a_thing_is_what_the_app_of_its_own_scope_declares() {
+    let env = Env::new().await;
+    let mut shown_by_writing = manifest();
+    shown_by_writing["resources"][0]["to_see"] = "write".into();
+    let other = stage(&env.cloud, NOTES, "2.0.0", &shown_by_writing)
+        .await
+        .unwrap();
+    activate_elsewhere(&env, other).await;
+    let by = acting(&env, env.ada, ELSEWHERE);
+    env.capabilities.register(&by, "page", "q").await.unwrap();
+    let read = ["read".to_owned()];
+    env.capabilities
+        .share(&by, "page", "q", Grantee::User(env.bob), &read)
+        .await
+        .unwrap();
+    let watcher = Watcher {
+        tenant: ELSEWHERE,
+        plugin: NOTES,
+        user: env.bob,
+    };
+    let subject = LiveSubject {
+        kind: "page".to_owned(),
+        id: "q".to_owned(),
+    };
+
+    let watches = env.capabilities.may_watch(watcher, &subject).await;
+
+    assert!(!watches.unwrap());
 }
