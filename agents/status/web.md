@@ -1,8 +1,8 @@
 # web: state of the work
 
-Branch `platform2/after-release-web`, 26 December, 17:20 UTC, cut from ee913b24. Newest on top. (The last status says 19:20 UTC: that clock was wrong, it was 17:00.)
+Branch `platform2/after-release-web`, 26 December, 17:22 UTC, cut from ee913b24. Newest on top. (The last status says 19:20 UTC: that clock was wrong, it was 17:00.)
 
-## After the release: two steps
+## After the release: four steps
 
 - **The search of the apps, e84d444a.** Desktop, Android and iOS ask `/ocs/v2.php/search/providers` and find files by name, page by page. My reading:
   - **Rights:** it goes through the same listing as every other list: own files, what is shared with the person, team folders. What is in the trash or no longer shared is not found (test). A rule against reading closes the content and not the name, as in every list today (read in the code, no test of its own).
@@ -11,9 +11,11 @@ Branch `platform2/after-release-web`, 26 December, 17:20 UTC, cut from ee913b24.
   - **Bound:** at most 25 a page, 1,000 in all.
   - Only files. People and entries of apps stay in the web.
 - **The thinner server, first step:** what several chosen files at once need (rights of each action, what lies inside another chosen folder) lives in `acloud_files::chosen`; `file_actions.rs` translates, 206 lines before, 99 now. Answers are the same.
-- Run: server `file_actions`, `files`, `nextcloud_search`, `file_zone`, `nextcloud_off` (32), core `chosen` (2 new), `clippy` of `files`, `nextcloud`, `acloud`, `verify`. **Not run:** the whole server suite, browser suites, a real phone against the search.
+- **Second, a6877e52:** what goes into a download of several files (limits, names, what is left out) lives in `acloud_files::archive`; the server keeps the ZIP format and the sending. `archive`, `read_denied`: 14 passed.
+- **Third:** where a file lies (`acloud_files::places`) and what the start page of Files suggests (`acloud_files::suggestions`). The start page had no test for three of its four reasons: new one in `pages.rs`, green on the old code and on the new. `pages`, `places`, `search`, `home`: 38 passed, 2 ignored. One difference: if the folders in use cannot be read, the page says so instead of leaving them out silently.
+- Run for the first two: server `file_actions`, `files`, `nextcloud_search`, `file_zone`, `nextcloud_off` (32), core `chosen` (2 new), `clippy` of `files`, `nextcloud`, `acloud`, `verify`. **Not run:** the whole server suite, browser suites, a real phone against the search.
 - **Question:** the provider is called "Files" in every language, because these answers do not look at a language yet. Taken unless you say otherwise.
-- **Next:** `support/archive.rs`, `support/places.rs`, `files_home.rs`, then `shares.rs`.
+- **Next:** `shares.rs` into `crates/nextcloud`, then the rest of the table below; `services/worker.rs` (used by nobody but its tests) goes.
 
 ## The run that counts: ee913b24, everything green
 

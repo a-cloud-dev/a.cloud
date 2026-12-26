@@ -10,11 +10,13 @@ mod listing;
 pub mod locks;
 pub mod names;
 mod pipeline;
+pub mod places;
 pub mod previews;
 pub mod properties;
 mod seen;
 pub mod shares;
 mod sql;
+pub mod suggestions;
 pub mod teams;
 #[cfg(feature = "testing")]
 pub mod testing;
