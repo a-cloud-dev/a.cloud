@@ -1,4 +1,5 @@
 use acloud_api::{AiBlock, AiEntityCard, AiImageAttachment};
+use acloud_base::Ctx;
 use acloud_search::{Kind, Mode, Patience, Query};
 use base64::Engine as _;
 use base64::engine::general_purpose::STANDARD;
@@ -27,9 +28,10 @@ pub async fn search_suite(env: &ToolEnv<'_>, args: &Value) -> Result<ToolOutcome
         within: None,
         now: acloud_base::secret::unix_now(),
     };
+    let ctx = Ctx::agent(env.account.user.id, None, &env.cloud.iam);
     let answer = env
         .cloud
-        .find_in_trust(env.account.user.id, &asked, (env.snapshot, env.trust))
+        .find_in_trust(&ctx, &asked, (env.snapshot, env.trust))
         .await
         .map_err(|e| e.to_string())?;
     let mut hits = Vec::new();

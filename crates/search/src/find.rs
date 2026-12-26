@@ -6,10 +6,11 @@ use sqlx::{FromRow, PgConnection};
 
 use crate::fuse::Fused;
 use crate::judge::Judge;
-use crate::lanes::{Candidate, Found, Scope};
+use crate::lanes::Found;
 use crate::late::Late;
 use crate::operators::{Parsed, parse};
 use crate::page::{Outcome, page};
+use crate::pick::Scope;
 use crate::snippets::snippets;
 use crate::text::escape_like;
 use crate::{Among, Answer, Hit, Kind, Mode, Query, Search, Target};
@@ -59,7 +60,7 @@ impl Search {
                 parsed: &parsed,
             };
             let scope = self.scope(&asking, &kinds, &mut late).await?;
-            let found = self.lanes(&scope, &parsed, query).await;
+            let found = self.lanes(ctx, &scope, &parsed, query, &mut late).await;
             outcome.is_semantic = found.is_semantic;
             if found.is_late {
                 kinds
@@ -92,11 +93,14 @@ impl Search {
             ),
         };
         let within = query.within.as_ref().or(parsed.within.as_ref());
+        let closed = asking.among.closed;
         let mut scope = Scope {
             authors,
             after: query.after.max(parsed.after),
             before: [query.before, parsed.before].into_iter().flatten().min(),
             within: within.map(|text| format!("%{}%", escape_like(&text.to_lowercase()))),
+            closed_kinds: closed.iter().map(|(kind, _)| kind.code()).collect(),
+            closed_paths: closed.iter().map(|(_, path)| path.clone()).collect(),
             ..Scope::default()
         };
         let mut judge = self.judge(&mut c, asking.ctx, late);
@@ -111,7 +115,7 @@ impl Search {
         Ok(scope)
     }
 
-    const fn judge<'a>(
+    pub(crate) const fn judge<'a>(
         &'a self,
         c: &'a mut PgConnection,
         ctx: &'a Ctx<'a>,
@@ -129,18 +133,17 @@ impl Search {
         &self,
         asking: &Asking<'_>,
         scope: &Scope,
-        found: Found,
+        mut found: Found,
         late: &mut Late,
     ) -> Result<Vec<Hit>> {
         let mut c = self.db.connection().await?;
         let mut judge = self.judge(&mut c, asking.ctx, late);
-        let mut found = unsealed(&mut judge, found).await;
         let mut rows = rows(judge.c, &found).await?;
         found.retain(|one| {
             let row = rows.get(&one.doc_id);
             let kind = Kind::from_code(one.kind);
             row.zip(kind)
-                .is_some_and(|(row, kind)| (asking.among.is_reachable)(kind, &row.path))
+                .is_some_and(|(row, kind)| asking.among.is_open(kind, &row.path))
         });
         let (kept, mut targets) = seen(&mut judge, &found.fused()).await;
         found.retain(|one| kept.contains(&(one.kind, one.ref_id)));
@@ -182,34 +185,10 @@ async fn named(judge: &mut Judge<'_>, asking: &Asking<'_>, scope: &Scope) -> Vec
     let words = asking.parsed.words();
     for kind in scope.kinds.iter().filter_map(|code| Kind::from_code(*code)) {
         let named = judge.named(kind, &words).await;
-        let is_reachable = |hit: &Hit| (asking.among.is_reachable)(kind, &hit.path);
-        hits.extend(named.into_iter().filter(is_reachable));
+        let is_open = |hit: &Hit| asking.among.is_open(kind, &hit.path);
+        hits.extend(named.into_iter().filter(is_open));
     }
     hits
-}
-
-fn ids_of(found: &[Candidate], kind: Kind) -> impl Iterator<Item = i64> {
-    found
-        .iter()
-        .filter(move |one| one.kind == kind.code())
-        .map(|one| one.ref_id)
-}
-
-async fn unsealed(judge: &mut Judge<'_>, mut found: Found) -> Found {
-    for kind in Kind::ALL {
-        let ids: HashSet<i64> = ids_of(&found.words, kind)
-            .chain(ids_of(&found.vectors, kind))
-            .collect();
-        if ids.is_empty() {
-            continue;
-        }
-        let ids: Vec<i64> = ids.into_iter().collect();
-        let sealed = judge.sealed(kind, &ids).await;
-        for lane in [&mut found.words, &mut found.vectors] {
-            lane.retain(|one| one.kind != kind.code() || !sealed.contains(&one.ref_id));
-        }
-    }
-    found
 }
 
 async fn rows(c: &mut PgConnection, found: &Found) -> Result<HashMap<i64, Row>> {

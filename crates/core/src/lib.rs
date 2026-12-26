@@ -95,7 +95,7 @@ pub struct Cloud {
     pub plugin_changes: capabilities::PluginChanges,
     pub live_rooms: capabilities::LiveRooms,
     pub plugins: plugins::Plugins,
-    pub extractors: sources::Extractors,
+    pub readers: sources::Readers,
     pub search: Search,
     pub shares: Shares,
     pub teams: Teams,
@@ -268,7 +268,7 @@ fn build_cloud(base: CoreBase, data: &Path) -> Result<Cloud> {
         notifications,
         proof,
     } = base;
-    let extractors = sources::Extractors::default();
+    let readers = sources::Readers::default();
     Ok(Cloud {
         access: access::Access::new(db.clone(), proof.clone()),
         agents: Agents::new(db.clone(), files.clone()),
@@ -288,8 +288,8 @@ fn build_cloud(base: CoreBase, data: &Path) -> Result<Cloud> {
         jobs: Jobs::new(db.clone()),
         notifications,
         outgoing: outgoing::Outgoing::new(db.clone()),
-        search: sources::search(&base, blobs.clone(), extractors.clone()),
-        extractors,
+        search: sources::search(&base, blobs.clone(), readers.clone()),
+        readers,
         shares: Shares::new(db.clone(), files.clone(), iam.clone()),
         teams: Teams::new(db.clone(), files.clone()),
         transfers: transfers::Transfers::default(),

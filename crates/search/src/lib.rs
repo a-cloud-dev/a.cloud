@@ -12,6 +12,7 @@ mod models;
 mod operators;
 mod outbox;
 mod page;
+mod pick;
 mod place;
 mod query;
 mod rerank;

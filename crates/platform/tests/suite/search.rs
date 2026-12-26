@@ -114,7 +114,8 @@ async fn told(env: &Env, snapshot: &ZoneSnapshot, rank: i32, query: &str) -> ser
         bound_by_container: false,
     };
     let place = (snapshot, &trust);
-    let answer = env.cloud.find_in_trust(env.ada, &asked(query), place).await;
+    let ctx = Ctx::person(env.ada, &env.cloud.iam);
+    let answer = env.cloud.find_in_trust(&ctx, &asked(query), place).await;
     let mut told = serde_json::to_value(answer.unwrap()).unwrap();
     told["tookMs"] = 0.into();
     told

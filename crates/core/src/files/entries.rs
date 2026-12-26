@@ -76,7 +76,7 @@ impl Files {
 
     pub(crate) async fn unreadable(&self, user_id: i64, nodes: &[i64]) -> Result<HashSet<i64>> {
         let connection = &mut *self.db.acquire().await?;
-        unreadable(connection, &self.iam, user_id, nodes).await
+        unreadable(connection, &self.iam, Actor::Person(user_id), nodes).await
     }
 
     pub(crate) async fn readers(&self, node_id: i64, people: &[i64]) -> Result<Vec<i64>> {
@@ -199,15 +199,13 @@ impl Files {
 pub(crate) async fn unreadable(
     connection: &mut PgConnection,
     gate: &dyn Gate,
-    user_id: i64,
+    actor: Actor,
     nodes: &[i64],
 ) -> Result<HashSet<i64>> {
     if nodes.is_empty() {
         return Ok(HashSet::new());
     }
-    let lenses = gate
-        .lenses(&mut *connection, &[Actor::Person(user_id)])
-        .await?;
+    let lenses = gate.lenses(&mut *connection, &[actor]).await?;
     let left_of = |held: i32| {
         let left = lenses.first().and_then(|lens| {
             let slot = usize::try_from(held).ok()?;
@@ -220,7 +218,7 @@ pub(crate) async fn unreadable(
         return Ok(HashSet::new());
     }
     let held: Vec<(i64, i32)> = sqlx::query_as(HELD)
-        .bind(user_id)
+        .bind(actor.account())
         .bind(nodes)
         .bind(unix_now())
         .fetch_all(connection)

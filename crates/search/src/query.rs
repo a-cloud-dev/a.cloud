@@ -29,7 +29,7 @@ impl Patience {
 #[derive(Clone, Copy)]
 pub struct Among<'a> {
     pub kinds: &'a [Kind],
-    pub is_reachable: &'a (dyn Fn(Kind, &str) -> bool + Sync),
+    pub closed: &'a [(Kind, String)],
 }
 
 impl Among<'static> {
@@ -38,10 +38,12 @@ impl Among<'static> {
 
 impl<'a> Among<'a> {
     pub const fn of(kinds: &'a [Kind]) -> Self {
-        Self {
-            kinds,
-            is_reachable: &|_, _| true,
-        }
+        Self { kinds, closed: &[] }
+    }
+
+    pub(crate) fn is_open(&self, kind: Kind, path: &str) -> bool {
+        let is_below = |(of, closed): &(Kind, String)| *of == kind && path.starts_with(closed);
+        !self.closed.iter().any(is_below)
     }
 }
 

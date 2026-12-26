@@ -143,6 +143,42 @@ async fn the_fence_around_file_content_cannot_be_imitated(pool: PgPool) {
     assert!(first.contains(hostile));
 }
 
+#[sqlx::test(migrations = "../core/migrations")]
+async fn the_search_of_an_agent_stays_inside_its_folder(pool: PgPool) {
+    let fixture = start(pool).await;
+    let (cloud, user) = (&fixture.cloud, fixture.user);
+    let root = cloud.files.root(user).await.unwrap().node.id;
+    let docs = cloud.files.create_dir(user, root, "docs").await.unwrap();
+    let docs = docs.node.id;
+    let inside = put(
+        cloud,
+        user,
+        docs,
+        "our minutes.txt",
+        "long words around minutes",
+    )
+    .await;
+    for number in 0..40 {
+        let name = format!("minutes {number}.txt");
+        put(cloud, user, root, &name, "minutes minutes minutes").await;
+    }
+    while cloud.search.index_now().await.unwrap().done > 0 {}
+    let secret = token(&fixture, READ, &[docs]).await;
+    let client = connect(&fixture, &secret).await;
+
+    let answer = call(
+        &client,
+        "search_suite",
+        json!({"query": "minutes", "limit": 5}),
+    )
+    .await;
+
+    let found = answer.structured_content.unwrap();
+    let ids: Vec<_> = found["items"].as_array().unwrap().iter().collect();
+    assert_eq!(ids.len(), 1, "{found}");
+    assert_eq!(ids[0]["id"], inside);
+}
+
 const UNREADABLE: &[&str] = &[
     "not json",
     "[]",

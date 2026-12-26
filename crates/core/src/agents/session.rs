@@ -1,3 +1,4 @@
+use super::reach::{inside, roots};
 use super::{AgentCall, AgentSession, Agents, CALLS_PER_MINUTE};
 use crate::secret::{digest, unix_now};
 use crate::{Error, Result};
@@ -36,18 +37,9 @@ impl Agents {
     }
 
     pub async fn allows(&self, session: &AgentSession, node_id: i64) -> Result<bool> {
-        Ok(sqlx::query_scalar(
-            "SELECT EXISTS (SELECT 1 FROM agent_token_folders f WHERE f.token_id = $1 \
-             AND (f.node_id = $2 OR node_has_ancestor($2, f.node_id))) \
-             AND NOT EXISTS (WITH RECURSIVE up AS ( \
-               SELECT id, parent_id, trashed_at FROM nodes WHERE id = $2 \
-               UNION ALL SELECT n.id, n.parent_id, n.trashed_at FROM nodes n JOIN up ON n.id = up.parent_id) \
-               SELECT 1 FROM up WHERE trashed_at IS NOT NULL)",
-        )
-        .bind(session.token_id)
-        .bind(node_id)
-        .fetch_one(&self.db)
-        .await?)
+        let mut c = self.db.acquire().await?;
+        let inside = inside(&mut c, session.token_id, &[node_id]).await?;
+        Ok(inside.contains(&node_id))
     }
 
     pub async fn allows_below(&self, session: &AgentSession, node_id: i64) -> Result<bool> {
@@ -70,12 +62,7 @@ impl Agents {
     }
 
     pub async fn roots(&self, session: &AgentSession) -> Result<Vec<i64>> {
-        Ok(sqlx::query_scalar(
-            "SELECT node_id FROM agent_token_folders WHERE token_id = $1 ORDER BY node_id",
-        )
-        .bind(session.token_id)
-        .fetch_all(&self.db)
-        .await?)
+        roots(&mut *self.db.acquire().await?, session.token_id).await
     }
 
     pub async fn is_over_limit(&self, session: &AgentSession) -> Result<bool> {

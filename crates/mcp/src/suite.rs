@@ -23,24 +23,18 @@ pub async fn search_suite(ctx: &Ctx<'_>, args: &Args<'_>) -> Outcome {
         kinds,
         mode: Mode::Full,
         patience: Patience::Longer,
-        limit: limit.saturating_mul(2),
+        limit,
         offset: 0,
         after: None,
         before: None,
         within: None,
         now: acloud_base::secret::unix_now(),
     };
-    let person = acloud_base::Ctx::person(ctx.user(), &ctx.cloud.iam);
+    let agent = acloud_base::Ctx::agent(ctx.user(), Some(ctx.session.token_id), &ctx.cloud.iam);
     let search = &ctx.cloud.search;
-    let answer = search.find(&person, &Among::of(&SEARCHED), &asked).await?;
+    let answer = search.find(&agent, &Among::of(&SEARCHED), &asked).await?;
     let mut hits = Vec::with_capacity(limit);
-    for hit in answer.groups.into_iter().flat_map(|g| g.hits) {
-        if hits.len() >= limit {
-            break;
-        }
-        if hit.kind == Kind::File && !ctx.cloud.agents.allows(ctx.session, hit.id).await? {
-            continue;
-        }
+    for hit in answer.groups.into_iter().flat_map(|g| g.hits).take(limit) {
         let snippet = hit
             .snippet
             .map(|s| untrusted::wrap(&hit.title, hit.id, false, &s.text));

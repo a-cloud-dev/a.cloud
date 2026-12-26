@@ -20,6 +20,14 @@ impl Actor {
             Self::Link(_) => None,
         }
     }
+
+    #[must_use]
+    pub const fn token(self) -> Option<i64> {
+        match self {
+            Self::Agent { token, .. } => token,
+            Self::Person(_) | Self::Link(_) => None,
+        }
+    }
 }
 
 #[derive(Clone, Copy, Debug)]
