@@ -57,3 +57,17 @@ fn the_demo_never_mounts_the_docker_socket_into_traefik() {
     assert!(!traefik.contains("docker.sock"));
     assert!(demo.contains("not for production") || demo.contains("Not for production"));
 }
+
+#[test]
+fn every_server_with_its_data_in_memory_keeps_ready_apps_on_a_volume_of_its_own() {
+    let compose = deploy_file("docker-compose.enterprise.yml");
+    let mounts: Vec<&str> = compose
+        .lines()
+        .filter_map(|line| line.trim().strip_suffix(":/data/ready-apps"))
+        .collect();
+    let distinct: std::collections::BTreeSet<&str> = mounts.iter().copied().collect();
+
+    assert_eq!(mounts.len(), compose.matches("- /data:size=").count());
+    assert_eq!(distinct.len(), mounts.len());
+    assert!(deploy_file("Dockerfile").contains("/layout/data/ready-apps"));
+}

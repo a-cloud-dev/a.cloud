@@ -37,8 +37,9 @@ RUN --mount=type=cache,id=acloud-cargo-registry,target=/usr/local/cargo/registry
     && cp target/${PROFILE}/acloud target/${PROFILE}/acloud-render target/${PROFILE}/acloud-extract target/${PROFILE}/acloud-compile /out/
 
 FROM debian:bookworm-slim@sha256:e67eeead736ff7bbe258ef088bff683635c561b1fcfefad0806c1df4ab49ce0e AS layout
-RUN mkdir -p /layout/app/storage /layout/data \
-    && chown -R 65532:65532 /layout/app/storage /layout/data
+RUN mkdir -p /layout/app/storage /layout/data/ready-apps \
+    && chown -R 65532:65532 /layout/app/storage /layout/data \
+    && chmod 0700 /layout/data/ready-apps
 
 FROM gcr.io/distroless/cc-debian12:nonroot@sha256:9dac0a79194e45a7da0158a9c6da57b217585af0786db3845d1f0ec1a0dd182f AS runtime
 ARG VERSION=dev

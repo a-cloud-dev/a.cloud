@@ -41,6 +41,8 @@ services:
       ACLOUD_ZONE: public
     ports:
       - "${PUBLIC_HTTP_BIND:-0.0.0.0}:8080:8080"
+    volumes:
+      - ready_public:/data/ready-apps
     tmpfs:
       - /tmp:size=256m,mode=1777
       - /data:size=128m,uid=65532,gid=65532,mode=0700
@@ -73,6 +75,8 @@ services:
       ACLOUD_ZONE: vpn
     ports:
       - "${VPN_HTTP_BIND:-127.0.0.1}:8443:8080"
+    volumes:
+      - ready_vpn:/data/ready-apps
     tmpfs:
       - /tmp:size=512m,mode=1777
       - /data:size=256m,uid=65532,gid=65532,mode=0700
@@ -101,6 +105,8 @@ services:
       <<: *acloud-env
       ACLOUD_ROLES: worker-search
       ACLOUD_ZONE: vpn
+    volumes:
+      - ready_search:/data/ready-apps
     tmpfs:
       - /tmp:size=256m,mode=1777
       - /data:size=128m,uid=65532,gid=65532,mode=0700
@@ -147,6 +153,9 @@ services:
 volumes:
   pg_data:
   minio_data:
+  ready_public:
+  ready_vpn:
+  ready_search:
 
 networks:
   dmz:
