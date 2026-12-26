@@ -10,6 +10,7 @@ publish.workspace = true
 acloud-base.workspace = true
 acloud-files.workspace = true
 acloud-people.workspace = true
+acloud-rights.workspace = true
 acloud-search.workspace = true
 acloud-store.workspace = true
 async-trait = "0.1"
@@ -28,7 +29,6 @@ tracing.workspace = true
 jiff = { version = "1.1", default-features = false, features = ["std", "tzdb-bundle-always"] }
 csv = "1.4.0"
 semver = "1.0"
-ipnet = "2"
 
 [features]
 testing = ["dep:tempfile", "acloud-people/testing", "acloud-files/testing", "acloud-search/testing"]

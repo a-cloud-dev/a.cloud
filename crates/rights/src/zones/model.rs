@@ -4,7 +4,7 @@ use std::net::IpAddr;
 use ipnet::IpNet;
 use serde::{Deserialize, Serialize};
 
-use crate::net::innermost;
+use acloud_base::net::innermost;
 
 pub const SUITE_APPS: [&str; 4] = ["files", "people", "ai", "admin"];
 

@@ -54,7 +54,7 @@ mod tests {
     use std::collections::BTreeMap;
 
     use super::*;
-    use crate::access::{ExposurePolicy, NetworkZone, OutsideUi};
+    use crate::zones::{ExposurePolicy, NetworkZone, OutsideUi};
 
     fn zones(office: &[&str], asked: &[(&str, &str)]) -> ZoneSnapshot {
         let zone = |id: &str, rank, cidrs: &[&str]| NetworkZone {

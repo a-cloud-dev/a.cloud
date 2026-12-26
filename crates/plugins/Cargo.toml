@@ -12,6 +12,7 @@ runtime = [
     "dep:acloud-api",
     "dep:acloud-base",
     "dep:acloud-core",
+    "dep:acloud-rights",
     "dep:bytes",
     "dep:futures-util",
     "dep:reqwest",
@@ -24,6 +25,7 @@ runtime = [
 acloud-base = { workspace = true, optional = true }
 acloud-api = { workspace = true, optional = true }
 acloud-core = { workspace = true, optional = true }
+acloud-rights = { workspace = true, optional = true }
 bytes = { workspace = true, optional = true }
 ed25519-dalek = { version = "3.0.0", default-features = false, features = ["zeroize"] }
 futures-util = { workspace = true, optional = true }

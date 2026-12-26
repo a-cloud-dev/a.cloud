@@ -1,6 +1,6 @@
 use acloud_api::{ExposurePolicyView, NetworkAdminView, NetworkZoneView, ZoneSummary};
 use acloud_core::Cloud;
-use acloud_core::access::{
+use acloud_rights::zones::{
     ExposurePolicy, NetworkZone, OutsideUi, TargetKind, TrustContext, ZoneSnapshot, refusal_to_save,
 };
 use acloud_files::blobs::Backend;

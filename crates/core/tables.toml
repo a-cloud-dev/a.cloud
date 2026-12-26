@@ -1,4 +1,3 @@
-access = ["exposure_policies", "network_zones"]
 backup = ["backup_runs"]
 home = ["user_preferences"]
 instance = ["instance_logo"]

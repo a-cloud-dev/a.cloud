@@ -1,6 +1,6 @@
 use std::time::Duration;
 
-use acloud_core::net::is_public;
+use acloud_base::net::is_public;
 use acloud_platform::Outbound;
 
 use crate::capture::Captured;

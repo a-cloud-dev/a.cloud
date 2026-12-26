@@ -1,7 +1,7 @@
 use std::sync::Arc;
 
 use acloud_core::Cloud;
-use acloud_core::access::{
+use acloud_rights::zones::{
     AccessDecision, ClientAddress, FilesClosed, Origin, TrustContext, ZoneSnapshot, files_decision,
 };
 use acloud_nextcloud::Ocs;

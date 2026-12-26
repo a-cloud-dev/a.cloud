@@ -119,7 +119,7 @@ mod tests {
     use std::path::Path;
 
     use acloud_base::{ADMINISTER, Error};
-    use acloud_core::access::{TrustContext, ZoneSnapshot};
+    use acloud_rights::zones::{TrustContext, ZoneSnapshot};
     use acloud_core::testing::filing::Put;
     use acloud_core::users::NewUser;
     use acloud_core::{Cloud, CloudConfig};

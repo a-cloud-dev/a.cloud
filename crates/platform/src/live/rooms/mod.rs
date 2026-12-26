@@ -12,7 +12,7 @@ pub use documents::{Appended, Backlog, LiveDocument, LiveOp};
 pub use members::{LiveMember, Membership};
 pub use plugin::LiveDocuments;
 
-use acloud_core::access::Access;
+use acloud_rights::zones::Access;
 use acloud_core::events::EventBus;
 use acloud_core::iam::Iam;
 

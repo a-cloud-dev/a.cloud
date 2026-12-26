@@ -1,5 +1,5 @@
 use acloud_base::Ctx;
-use acloud_core::access::{TrustContext, ZoneSnapshot};
+use acloud_rights::zones::{TrustContext, ZoneSnapshot};
 use acloud_core::agents::{NewAgentToken, READ};
 use acloud_search::Mode;
 use sqlx::PgPool;

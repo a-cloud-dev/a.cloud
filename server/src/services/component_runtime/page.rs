@@ -1,4 +1,4 @@
-use acloud_core::access::Origin;
+use acloud_rights::zones::Origin;
 use acloud_core::capabilities::{
     HeldRoom, HeldStream, LiveSubject, RoomRights, RoomStanding, Watcher,
 };

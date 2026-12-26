@@ -4,7 +4,7 @@ use sqlx::PgConnection;
 
 use super::decide::{Actor, Answer, Question, Verdict, Who};
 use super::snapshot::{Accounts, Snapshot};
-use crate::access::ZoneSnapshot;
+use acloud_rights::zones::ZoneSnapshot;
 use crate::error::Result;
 
 pub(crate) struct Entries {

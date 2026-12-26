@@ -8,7 +8,7 @@ use acloud_core::iam::By;
 use std::time::Duration;
 
 use acloud_base::audit::Filter;
-use acloud_core::access::{
+use acloud_rights::zones::{
     AccessDecision, ExposurePolicy, NetworkZone, OutsideUi, TargetKind, files_decision,
     trust_in_zone,
 };

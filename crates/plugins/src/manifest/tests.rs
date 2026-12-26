@@ -79,7 +79,7 @@ fn an_id_that_a_cloud_uses_itself_is_refused_in_plain_words() {
 #[cfg(feature = "runtime")]
 #[test]
 fn the_id_of_every_built_in_app_is_reserved() {
-    for id in acloud_core::access::SUITE_APPS {
+    for id in acloud_rights::zones::SUITE_APPS {
         assert!(named(id).is_err(), "{id}");
     }
 }

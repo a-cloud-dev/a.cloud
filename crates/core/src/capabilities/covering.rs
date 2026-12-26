@@ -2,7 +2,7 @@ use std::collections::BTreeSet;
 
 use sqlx::PgConnection;
 
-use crate::access::are_files_closed_in;
+use acloud_rights::zones::are_files_closed_in;
 use crate::iam::Lenses;
 use crate::secret::unix_now;
 use acloud_files::Permissions;

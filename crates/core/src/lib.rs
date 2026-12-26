@@ -1,4 +1,3 @@
-pub mod access;
 pub use acloud_base::address_key;
 pub use acloud_people::agents;
 pub mod backup;
@@ -13,7 +12,6 @@ pub mod iam;
 pub use acloud_people::identity;
 pub mod instance;
 pub mod jobs;
-pub mod net;
 pub mod news;
 pub mod notifications;
 mod old_app_data;
@@ -39,6 +37,7 @@ use std::time::Duration;
 use acloud_base::{Db, Error, Result, error, secret};
 use acloud_files::blobs::{Blobs, Remote};
 use acloud_files::uploads::Uploads;
+use acloud_rights::zones::Access;
 use acloud_search::Search;
 use sqlx::pool::PoolConnection;
 use sqlx::postgres::PgPoolOptions;
@@ -69,7 +68,7 @@ const SESSION_LIMITS: &str = "SELECT set_config('statement_timeout', '30s', fals
 
 #[derive(Clone)]
 pub struct Cloud {
-    pub access: access::Access,
+    pub access: Access,
     pub agents: Agents,
     pub backups: Backups,
     pub blobs: Blobs,
@@ -273,7 +272,7 @@ fn build_cloud(base: CoreBase, data: &Path) -> Result<Cloud> {
     } = base;
     let readers = sources::Readers::default();
     Ok(Cloud {
-        access: access::Access::new(db.clone(), proof.clone()),
+        access: Access::new(base.clone(), proof.clone()),
         agents: Agents::new(db.clone(), Arc::new(homes)),
         backups: Backups::new(db.clone(), blobs.clone(), data.to_path_buf()),
         blobs: blobs.clone(),

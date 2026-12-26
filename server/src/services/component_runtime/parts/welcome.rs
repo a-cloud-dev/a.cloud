@@ -4,7 +4,7 @@ use std::sync::Arc;
 
 use acloud_base::Error;
 use acloud_core::Cloud;
-use acloud_core::access::{TargetKind, TrustContext, ZoneSnapshot, decide, resolve_trust};
+use acloud_rights::zones::{TargetKind, TrustContext, ZoneSnapshot, decide, resolve_trust};
 use acloud_core::plugins::{self, AllowedOutgoing, DEFAULT_COMPONENT_SCOPE};
 use acloud_runtime::Guest;
 

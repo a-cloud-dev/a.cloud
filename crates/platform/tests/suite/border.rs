@@ -1,7 +1,7 @@
 use acloud_core::iam::By;
 use std::io;
 
-use acloud_core::access::parse_cidr;
+use acloud_rights::zones::parse_cidr;
 use acloud_platform::testing::RData;
 use acloud_platform::testing::rdata::A;
 use acloud_platform::testing::{RecordType, resolver_of};
@@ -36,7 +36,7 @@ fn answers(asked: &str, kind: RecordType) -> Option<Vec<RData>> {
 async fn beside(surroundings: Surroundings, in_network: bool) -> (Web, Env) {
     let web = Web::start().await;
     let resolver = resolver_of(answers).await;
-    let outward = Outward::new(resolver, acloud_core::net::is_public).beside(surroundings);
+    let outward = Outward::new(resolver, acloud_base::net::is_public).beside(surroundings);
     let env = Env::behind(web.outbound(), outward).await;
     approve(&env, &entry(&web, OWN, in_network)).await;
     (web, env)

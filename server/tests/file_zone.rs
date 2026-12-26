@@ -5,7 +5,7 @@ use std::net::SocketAddr;
 
 use crate::support;
 use acloud_core::Cloud;
-use acloud_core::access::{ExposurePolicy, OutsideUi, TargetKind};
+use acloud_rights::zones::{ExposurePolicy, OutsideUi, TargetKind};
 use app::http::server::file_zone::gives_files;
 use axum::Router;
 use axum::body::Body;

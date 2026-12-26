@@ -3,7 +3,7 @@ use std::collections::BTreeSet;
 
 use super::others::Watcher;
 use super::rooms::{AskedRoom, FILE, RoomRights, rights_in};
-use crate::access::{Origin, files_decision};
+use acloud_rights::zones::{Origin, files_decision};
 use crate::capabilities::CapabilityResult;
 use crate::identity::{SessionKey, sessions_standing};
 use crate::plugins::{Entries, page_versions};

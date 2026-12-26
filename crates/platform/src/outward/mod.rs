@@ -6,8 +6,8 @@ mod surroundings;
 use std::net::{IpAddr, SocketAddr};
 use std::sync::{Arc, OnceLock};
 
-use acloud_core::access::ZoneSnapshot;
-use acloud_core::net::{innermost, is_public};
+use acloud_rights::zones::ZoneSnapshot;
+use acloud_base::net::{innermost, is_public};
 use acloud_runtime::{Exchange, Failure, Finding, LookupKind, Records, Route};
 use hickory_resolver::TokioResolver;
 use hickory_resolver::net::runtime::TokioRuntimeProvider;

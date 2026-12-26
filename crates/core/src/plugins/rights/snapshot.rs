@@ -2,7 +2,7 @@ use std::collections::HashMap;
 
 use sqlx::{FromRow, PgConnection, PgPool};
 
-use crate::access::{ZoneSnapshot, load_zones};
+use acloud_rights::zones::{ZoneSnapshot, load_zones};
 use crate::error::Result;
 use acloud_base::transactions::begin_snapshot;
 

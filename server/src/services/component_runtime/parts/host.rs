@@ -8,7 +8,7 @@ use std::time::Duration;
 use acloud_base::Error;
 use acloud_base::audit::{Event, Outcome};
 use acloud_core::Cloud;
-use acloud_core::access::ZoneSnapshot;
+use acloud_rights::zones::ZoneSnapshot;
 use acloud_core::plugins::{self, AllowedOutgoing, DEFAULT_COMPONENT_SCOPE};
 use acloud_core::users::User;
 use acloud_platform::{ClientConfig, Outward};

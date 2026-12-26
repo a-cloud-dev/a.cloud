@@ -1,6 +1,6 @@
 use acloud_api::{AgendaEntry, HomeView};
 use acloud_core::Cloud;
-use acloud_core::access::{TargetKind, decide};
+use acloud_rights::zones::{TargetKind, decide};
 use acloud_core::home::Reader;
 use acloud_core::profile::Day;
 use acloud_runtime::Caller;

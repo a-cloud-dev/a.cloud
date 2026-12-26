@@ -2,7 +2,7 @@ use acloud_base::{Error as CoreError, client_body};
 use std::collections::HashSet;
 
 use acloud_core::Cloud;
-use acloud_core::access::ClientAddress;
+use acloud_rights::zones::ClientAddress;
 use acloud_core::capabilities::CapabilityError;
 use acloud_platform::PluginBlob;
 use acloud_runtime::{Caller, Identity};

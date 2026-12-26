@@ -1,7 +1,7 @@
 use acloud_api::{AiBlockActionRequest, AiBlockActionResponse};
 use acloud_base::{Ctx, only};
 use acloud_core::Cloud;
-use acloud_core::access::{TargetKind, decide};
+use acloud_rights::zones::{TargetKind, decide};
 use acloud_files::{Clash, Condition, Put, To, Which, Written, find, put};
 use bytes::Bytes;
 use futures_util::stream;

@@ -1,4 +1,4 @@
-use crate::access::{TargetKind, TrustContext, decide};
+use acloud_rights::zones::{TargetKind, TrustContext, decide};
 
 use super::super::components::ComponentHop;
 use super::snapshot::{Generation, Snapshot};

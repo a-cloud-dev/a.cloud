@@ -4,7 +4,7 @@ use axum::http::request::Parts;
 use laravel::http::{HeaderMap, StatusCode};
 use laravel::prelude::*;
 
-use acloud_core::access::TrustContext;
+use acloud_rights::zones::TrustContext;
 use acloud_runtime::{Caller, Identity, Scope, TenantId, Zone};
 
 use crate::http::handlers::admin_component_views::runtime_failure;

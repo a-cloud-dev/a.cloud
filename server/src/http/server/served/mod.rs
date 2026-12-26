@@ -9,8 +9,8 @@ use std::sync::Arc;
 use std::time::Duration;
 
 use acloud_core::Cloud;
-use acloud_core::access::ClientAddress;
-use acloud_core::access::resolve_trust;
+use acloud_rights::zones::ClientAddress;
+use acloud_rights::zones::resolve_trust;
 use acloud_core::plugins::{DEFAULT_COMPONENT_SCOPE, ServedPath};
 use acloud_plugins::served::{DAV_ROOT, could_be_claimed, normalise};
 use acloud_runtime::{Caller, Identity, Scope, TenantId, Zone};

@@ -6,6 +6,7 @@ mod db;
 pub mod error;
 mod like;
 pub mod listener;
+pub mod net;
 pub mod notices;
 mod own_path;
 mod page;

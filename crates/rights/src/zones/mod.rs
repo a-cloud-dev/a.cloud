@@ -1,4 +1,3 @@
-mod administer;
 mod model;
 mod origin;
 mod policy;
@@ -8,12 +7,12 @@ mod saving;
 use std::collections::BTreeMap;
 use std::sync::Arc;
 
-use sqlx::{FromRow, PgConnection, PgPool};
+use sqlx::{FromRow, PgConnection};
 
-use crate::error::{Error, Result};
-use crate::iam::By;
-use crate::secret::unix_now;
-use acloud_base::rights::{Kept, Proof, commit_rights};
+use acloud_base::rights::{Kept, Proof};
+use acloud_base::secret::unix_now;
+use acloud_base::{Db, Error, Result, set_settings};
+use acloud_people::By;
 
 pub use model::{
     AccessDecision, ExposurePolicy, NetworkZone, OutsideUi, SUITE_APPS, TargetKind, TrustContext,
@@ -21,8 +20,7 @@ pub use model::{
 };
 pub use origin::Origin;
 pub use policy::{
-    allowed_search_kinds, app_for_search_kind, decide, files_decision, parse_cidr, resolve_trust,
-    trust_in_zone,
+    decide, files_decision, parse_cidr, resolve_trust, trust_in_zone,
 };
 pub use saving::{SaveRefusal, refusal_to_save};
 
@@ -53,12 +51,12 @@ struct PolicyRow {
 
 #[derive(Clone)]
 pub struct Access {
-    db: PgPool,
+    db: Db,
     kept: Kept<ZoneSnapshot>,
 }
 
 impl Access {
-    pub(crate) fn new(db: PgPool, proof: Proof) -> Self {
+    pub fn new(db: Db, proof: Proof) -> Self {
         Self {
             db,
             kept: Kept::under(proof),
@@ -84,10 +82,11 @@ impl Access {
     }
 
     pub async fn save_zones(&self, by: &By<'_>, zones: &[NetworkZone]) -> Result<()> {
-        self.require_administrator(by).await?;
+        let mut tx = self.db.begin();
+        let c = tx.conn().await?;
+        by.administering(c).await?;
         validate_zones(zones)?;
         let now = unix_now();
-        let mut tx = self.db.begin().await?;
         for zone in zones {
             sqlx::query(
                 "INSERT INTO network_zones (id, label, rank, cidrs, proxy_header_value, created_at) \
@@ -104,20 +103,21 @@ impl Access {
             .bind(&zone.cidrs)
             .bind(zone.proxy_header_value.trim())
             .bind(now)
-            .execute(&mut *tx)
+            .execute(&mut *c)
             .await?;
         }
-        commit_rights(tx).await?;
+        tx.commit().await?;
         self.invalidate();
         Ok(())
     }
 
     pub async fn save_policies(&self, by: &By<'_>, policies: &[ExposurePolicy]) -> Result<()> {
-        self.require_administrator(by).await?;
+        let mut tx = self.db.begin();
+        let c = tx.conn().await?;
+        by.administering(c).await?;
         validate_policies(policies)?;
-        let mut tx = self.db.begin().await?;
         sqlx::query("DELETE FROM exposure_policies")
-            .execute(&mut *tx)
+            .execute(&mut *c)
             .await?;
         for policy in policies {
             sqlx::query(
@@ -131,17 +131,26 @@ impl Access {
             .bind(policy.outside_ui.as_str())
             .bind(policy.mask_metadata)
             .bind(policy.allow_cross_zone_write_only)
-            .execute(&mut *tx)
+            .execute(&mut *c)
             .await?;
         }
-        commit_rights(tx).await?;
+        tx.commit().await?;
+        self.invalidate();
+        Ok(())
+    }
+
+    pub async fn save_refused(&self, by: &By<'_>, ranges: &[String]) -> Result<()> {
+        let mut tx = self.db.begin();
+        by.administering(tx.conn().await?).await?;
+        let value = refused::stored(ranges)?;
+        set_settings(&mut tx, &[(refused::KEY, Some(&value))]).await?;
+        tx.commit().await?;
         self.invalidate();
         Ok(())
     }
 
     async fn load_snapshot(&self) -> Result<ZoneSnapshot> {
-        let mut connection = self.db.acquire().await?;
-        load_zones(&mut connection).await
+        load_zones(&mut *self.db.connection().await?).await
     }
 }
 
@@ -151,7 +160,7 @@ const FILES_CLOSED_IN: &str = "SELECT EXISTS (SELECT FROM exposure_policies p \
      WHERE p.target_kind = 'app' AND p.target_id = 'files' \
      AND COALESCE(held.rank, -2147483648) < COALESCE(required.rank, 2147483647))";
 
-pub(crate) async fn are_files_closed_in(connection: &mut PgConnection, zone: &str) -> Result<bool> {
+pub async fn are_files_closed_in(connection: &mut PgConnection, zone: &str) -> Result<bool> {
     Ok(sqlx::query_scalar(FILES_CLOSED_IN)
         .bind(zone)
         .fetch_one(connection)

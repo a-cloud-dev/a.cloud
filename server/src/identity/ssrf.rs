@@ -2,7 +2,7 @@ use std::net::{IpAddr, SocketAddr};
 use std::sync::Arc;
 use std::time::Duration;
 
-use acloud_core::net::is_public as public;
+use acloud_base::net::is_public as public;
 use laravel::http::client::reqwest::dns::{Addrs, Name, Resolve, Resolving};
 use laravel::http::client::{Client, reqwest};
 use laravel::prelude::ToSpan;

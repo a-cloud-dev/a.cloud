@@ -2,7 +2,7 @@ use std::collections::BTreeMap;
 use std::time::{Duration, SystemTime, UNIX_EPOCH};
 
 use acloud_base::Ctx;
-use acloud_core::access::{
+use acloud_rights::zones::{
     ExposurePolicy, NetworkZone, OutsideUi, TargetKind, TrustContext, ZoneSnapshot,
 };
 use acloud_platform::{Claim, Delivery, Work};

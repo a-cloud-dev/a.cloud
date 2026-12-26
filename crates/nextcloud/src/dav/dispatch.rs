@@ -1,4 +1,4 @@
-use acloud_core::access::FilesClosed;
+use acloud_rights::zones::FilesClosed;
 use acloud_core::plugins::DEFAULT_COMPONENT_SCOPE;
 use std::sync::Arc;
 

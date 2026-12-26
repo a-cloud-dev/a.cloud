@@ -10,6 +10,7 @@ publish.workspace = true
 acloud-base.workspace = true
 acloud-core.workspace = true
 acloud-files.workspace = true
+acloud-rights.workspace = true
 axum.workspace = true
 base64.workspace = true
 bytes.workspace = true

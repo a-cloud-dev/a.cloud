@@ -2,8 +2,6 @@ use std::net::IpAddr;
 
 use ipnet::IpNet;
 
-use acloud_search::Kind;
-
 use super::model::{
     AccessDecision, ExposurePolicy, NetworkZone, OutsideUi, TargetKind, TrustContext, ZoneSnapshot,
 };
@@ -161,24 +159,6 @@ fn find_policy<'a>(
     None
 }
 
-pub const fn app_for_search_kind(kind: Kind) -> &'static str {
-    match kind {
-        Kind::File => "files",
-        Kind::Person => "people",
-        Kind::Plugin => "plugins",
-    }
-}
-
-pub fn allowed_search_kinds(snapshot: &ZoneSnapshot, trust: &TrustContext) -> Vec<Kind> {
-    Kind::ALL
-        .into_iter()
-        .filter(|kind| {
-            *kind == Kind::Plugin
-                || decide(snapshot, trust, TargetKind::App, app_for_search_kind(*kind)).is_allowed()
-        })
-        .collect()
-}
-
 #[cfg(test)]
 mod tests {
     use std::collections::BTreeMap;
@@ -229,7 +209,6 @@ mod tests {
         assert!(trust.bound_by_container);
         assert!(!decide(&snapshot, &trust, TargetKind::App, "files").is_allowed());
         assert!(decide(&snapshot, &trust, TargetKind::App, "people").is_allowed());
-        assert!(!allowed_search_kinds(&snapshot, &trust).contains(&Kind::File));
     }
 
     #[test]
