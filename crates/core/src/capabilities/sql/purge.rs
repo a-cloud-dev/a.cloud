@@ -68,6 +68,7 @@ impl SqlHost {
         }
         lock_plugin(&mut tx, plugin).await?;
         refuse_installed(&mut tx, plugin).await?;
+        refuse_unless_removed(&mut tx, plugin).await?;
         forget_services(&mut tx, plugin).await?;
         if let Some(store) = find_store(&mut tx, plugin).await? {
             drop_store(&mut tx, plugin, store).await?;
@@ -88,6 +89,21 @@ async fn refuse_installed(tx: &mut PgConnection, plugin: &str) -> CapabilityResu
         Err(CapabilityError::Conflict("remove the app first".into()))
     } else {
         Ok(())
+    }
+}
+
+async fn refuse_unless_removed(tx: &mut PgConnection, plugin: &str) -> CapabilityResult<()> {
+    let is_left: bool = sqlx::query_scalar(
+        "SELECT EXISTS (SELECT 1 FROM plugin_data_owners
+             WHERE plugin_id = $1 AND removed_at IS NOT NULL)",
+    )
+    .bind(plugin)
+    .fetch_one(tx)
+    .await?;
+    if is_left {
+        Ok(())
+    } else {
+        Err(CapabilityError::NotFound)
     }
 }
 

@@ -1,3 +1,4 @@
+use acloud_core::capabilities::CapabilityError;
 use acloud_core::testing::plugin_sql as stmt;
 use acloud_core::testing::plugin_store as store;
 use std::sync::Arc;
@@ -72,4 +73,18 @@ async fn data_stays_until_an_operator_purges_it() {
     assert_eq!(after, 0);
     let left = tables_that_outlive_deletion(&env.cloud.db).await.unwrap();
     assert_eq!(left, Vec::<String>::new());
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn only_data_left_by_a_removed_app_can_be_deleted() {
+    let env = Env::new().await;
+
+    for id in ["files", "never-installed"] {
+        let refused = env.sql.purge(id, env.ada).await;
+
+        assert!(
+            matches!(refused, Err(CapabilityError::NotFound)),
+            "{id}: {refused:?}"
+        );
+    }
 }
