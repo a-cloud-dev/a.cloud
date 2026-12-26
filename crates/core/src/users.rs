@@ -10,19 +10,20 @@ pub mod invitations;
 mod login;
 
 pub use filter::UserFilter;
-pub(crate) use login::person_named;
 
 use crate::files::txn::Gate;
-use crate::passwords::hash_password;
-pub use crate::passwords::{MIN_PASSWORD_LENGTH, minimum_length as minimum_password_length};
 use crate::secret::{fresh_etag, unix_now};
 use crate::security_overview::{EndedAccess, end_access_of};
 use crate::{Error, Result};
 use acloud_base::rights::commit_rights;
+use acloud_people::passwords::hash_password;
+pub use acloud_people::passwords::{
+    MIN_PASSWORD_LENGTH, minimum_length as minimum_password_length,
+};
 
 const FIRST_ADMIN_LOCK: i64 = -1;
 const ADMIN_SET_LOCK: i64 = -2;
-pub const NO_PASSWORD: &str = "!";
+pub use acloud_people::NO_PASSWORD;
 
 #[derive(Clone, Debug, PartialEq, Eq, sqlx::FromRow)]
 pub struct User {

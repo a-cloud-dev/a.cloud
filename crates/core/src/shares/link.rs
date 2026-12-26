@@ -5,9 +5,9 @@ use super::{Share, Shares};
 use crate::files::rows::EntryRow;
 use crate::files::sql::assemble;
 use crate::files::{Crumb, Entry};
-use crate::passwords::verify_hash;
 use crate::secret::unix_now;
 use crate::{Error, Result};
+use acloud_people::passwords::verify_hash;
 
 static WALK: LazyLock<String> =
     LazyLock::new(|| assemble(include_str!("../../sql/shares/link_walk.sql")));

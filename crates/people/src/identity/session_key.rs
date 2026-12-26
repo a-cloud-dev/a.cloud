@@ -2,8 +2,8 @@ use std::collections::HashSet;
 
 use sqlx::PgConnection;
 
-use crate::Result;
-use crate::secret::digest;
+use acloud_base::Result;
+use acloud_base::secret::digest;
 
 #[derive(Clone, Copy, PartialEq, Eq, Hash)]
 pub struct SessionKey([u8; 32]);
@@ -21,7 +21,7 @@ impl std::fmt::Debug for SessionKey {
     }
 }
 
-pub(crate) async fn sessions_standing(
+pub async fn sessions_standing(
     state: &mut PgConnection,
     keys: &[&SessionKey],
 ) -> Result<HashSet<(i64, SessionKey)>> {

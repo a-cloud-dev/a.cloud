@@ -1,8 +1,8 @@
 use rand::Rng;
 use sqlx::PgPool;
 
-use crate::secret::{digest, unix_now};
-use crate::{Error, Result};
+use acloud_base::secret::{digest, unix_now};
+use acloud_base::{Error, Result};
 
 pub const RECOVERY_CODE_COUNT: usize = 10;
 const CODE_LENGTH: usize = 16;

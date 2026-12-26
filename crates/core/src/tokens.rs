@@ -3,12 +3,12 @@ use std::time::Duration;
 
 use sqlx::PgPool;
 
-use crate::attempts::{Attempts, address_key};
 use crate::identity::{Policy, second_factor_applies};
 use crate::secret::{digest, random_token, unix_now};
 use crate::users::{User, Users};
 use crate::{Error, Result};
 use acloud_base::rights::commit_rights;
+use acloud_people::attempts::{Attempts, address_key};
 
 mod app_only;
 mod flights;

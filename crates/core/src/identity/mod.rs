@@ -1,37 +1,21 @@
-mod devices;
-mod factors;
-mod notices;
-mod passkeys;
-mod policy;
-mod providers;
-mod recovery;
-mod session_key;
-mod sessions;
 mod sso;
 mod sso_groups;
 mod sso_sync;
 mod sso_users;
-mod steps;
 
 use sqlx::PgPool;
 
-pub use devices::Devices;
-pub use factors::{Factors, Guess, TotpState};
-pub use notices::{Notice, Notices};
-pub use passkeys::{PasskeyRow, Passkeys};
-pub use policy::{Policy, TwoFactorPolicy};
-pub use providers::{Provider, ProviderForm, Providers, SecretChange};
-pub use recovery::RECOVERY_CODE_COUNT;
-pub use session_key::SessionKey;
-pub(crate) use session_key::sessions_standing;
-pub(crate) use sessions::end_what_remembers;
-pub use sessions::{
+pub use acloud_people::identity::{
+    Devices, Factors, Guess, Notice, Notices, PasskeyRow, Passkeys, Policy, Provider, ProviderForm,
+    Providers, RECOVERY_CODE_COUNT, SecretChange, SessionKey, Step, Steps, TotpState,
+    TwoFactorPolicy,
+};
+pub(crate) use acloud_people::identity::{second_factor_applies, sessions_standing};
+pub(crate) use acloud_people::sessions::end_what_remembers;
+pub use acloud_people::sessions::{
     ConnectedApp, Listed, LoginSession, LoginSessions, NewLoginSession, SessionEnd, SsoSession,
 };
 pub use sso::{Denial, LinkedIdentity, Links, Resolution, SsoClaims};
-pub use steps::{Step, Steps};
-
-pub(crate) use policy::second_factor_applies;
 
 #[derive(Clone)]
 pub struct Identity {

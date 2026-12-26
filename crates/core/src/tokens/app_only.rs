@@ -1,8 +1,8 @@
 use super::{TOKEN_LENGTH, Tokens};
-use crate::attempts::address_key;
 use crate::secret::{digest, unix_now};
 use crate::users::User;
 use crate::{Error, Result};
+use acloud_people::attempts::address_key;
 
 const CLAIM: &str = include_str!("../../sql/tokens/claim.sql");
 const NEEDS_OWN: &str = include_str!("../../sql/tokens/needs_own_password.sql");

@@ -8,6 +8,12 @@ publish.workspace = true
 
 [dependencies]
 acloud-base.workspace = true
+bcrypt.workspace = true
+blake3.workspace = true
+rand.workspace = true
+serde.workspace = true
+serde_json.workspace = true
+tokio.workspace = true
 sqlx.workspace = true
 
 [lints]

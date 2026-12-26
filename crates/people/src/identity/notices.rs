@@ -1,7 +1,7 @@
 use sqlx::PgPool;
 
-use crate::secret::unix_now;
-use crate::{Error, Result};
+use acloud_base::secret::unix_now;
+use acloud_base::{Error, Result};
 
 const MAX_MESSAGE: usize = 400;
 
@@ -20,7 +20,7 @@ pub struct Notices {
 }
 
 impl Notices {
-    pub(crate) const fn new(db: PgPool) -> Self {
+    pub const fn new(db: PgPool) -> Self {
         Self { db }
     }
 

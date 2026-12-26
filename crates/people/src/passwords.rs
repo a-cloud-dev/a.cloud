@@ -2,7 +2,7 @@ use std::sync::atomic::{AtomicUsize, Ordering};
 
 use bcrypt::Version;
 
-use crate::{Error, Result};
+use acloud_base::{Error, Result};
 
 const BCRYPT_COST: u32 = 12;
 const FRAMEWORK_VERSION: Version = Version::TwoY;
@@ -15,7 +15,7 @@ pub fn minimum_length() -> usize {
     MINIMUM.load(Ordering::Relaxed)
 }
 
-pub(crate) fn set_minimum_length(length: usize) {
+pub fn set_minimum_length(length: usize) {
     MINIMUM.store(
         length.clamp(MIN_FLOOR_LENGTH, MAX_MINIMUM_LENGTH),
         Ordering::Relaxed,
@@ -23,7 +23,7 @@ pub(crate) fn set_minimum_length(length: usize) {
 }
 const MAX_BCRYPT_BYTES: usize = 72;
 
-pub(crate) async fn verify_hash(password: String, hash: String) -> Result<bool> {
+pub async fn verify_hash(password: String, hash: String) -> Result<bool> {
     if !hash.starts_with("$2") {
         return Ok(false);
     }
@@ -34,7 +34,7 @@ pub(crate) async fn verify_hash(password: String, hash: String) -> Result<bool> 
     )
 }
 
-pub(crate) async fn hash_password(password: String) -> Result<String> {
+pub async fn hash_password(password: String) -> Result<String> {
     let minimum = minimum_length();
     if password.chars().count() < minimum {
         return Err(Error::invalid(

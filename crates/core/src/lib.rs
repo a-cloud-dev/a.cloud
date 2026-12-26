@@ -1,7 +1,6 @@
 pub mod access;
 pub mod agents;
-mod attempts;
-pub use attempts::address_key;
+pub use acloud_people::attempts::address_key;
 pub mod backup;
 mod batches;
 pub mod capabilities;
@@ -22,7 +21,6 @@ pub mod news;
 pub mod notifications;
 mod old_app_data;
 pub mod outgoing;
-mod passwords;
 pub mod plugins;
 pub mod profile;
 pub mod search;
@@ -33,7 +31,7 @@ pub mod storage_summary;
 pub mod teams;
 #[cfg(feature = "testing")]
 pub mod testing;
-pub mod throttle;
+pub use acloud_people::throttle;
 pub mod tokens;
 pub mod transfers;
 pub mod users;

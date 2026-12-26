@@ -3,11 +3,11 @@ use std::time::Duration;
 use sqlx::PgPool;
 
 use super::recovery;
-use super::sessions::end_what_remembers;
 use crate::attempts::{Attempts, Reservation, address_key};
-use crate::secret::unix_now;
-use crate::{Error, Result};
+use crate::sessions::end_what_remembers;
 use acloud_base::rights::commit_rights;
+use acloud_base::secret::unix_now;
+use acloud_base::{Error, Result};
 
 const MAX_FAILURES: u32 = 5;
 const MAX_FAILURES_PER_USER: u32 = 30;
@@ -35,7 +35,7 @@ pub struct Guess {
 }
 
 impl Factors {
-    pub(crate) fn new(db: PgPool) -> Self {
+    pub fn new(db: PgPool) -> Self {
         Self {
             attempts: Attempts::new(db.clone(), MAX_FAILURES, FAILURE_WINDOW),
             per_user: Attempts::new(db.clone(), MAX_FAILURES_PER_USER, FAILURE_WINDOW),

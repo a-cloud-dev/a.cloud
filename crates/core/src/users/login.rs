@@ -1,23 +1,9 @@
 use super::{Credentials, User, Users};
-use crate::passwords::verify_hash;
 use crate::{Error, Result};
+use acloud_people::passwords::verify_hash;
+use acloud_people::person_named;
 
 const DECOY_HASH: &str = "$2b$12$EixZaYVK1fsbw1ZfbX3OXePaWxn96p36WQoeG6Lruj3vjPGga31lW";
-
-macro_rules! person_named {
-    ($text:literal) => {
-        concat!(
-            "(SELECT id FROM users WHERE (email_confirmed AND lower(email) = lower(",
-            $text,
-            ")) OR lower(username) = lower(",
-            $text,
-            ") ORDER BY (email_confirmed AND lower(email) = lower(",
-            $text,
-            ")) DESC NULLS LAST LIMIT 1)"
-        )
-    };
-}
-pub(crate) use person_named;
 
 #[derive(sqlx::FromRow)]
 struct Login {

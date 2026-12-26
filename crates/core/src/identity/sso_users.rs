@@ -1,6 +1,6 @@
 use sqlx::PgPool;
 
-use super::providers::Provider;
+use acloud_people::identity::Provider;
 use super::sso::SsoClaims;
 use crate::secret::unix_now;
 use crate::users::{NO_PASSWORD, NewUser, User, insert, validate_username};

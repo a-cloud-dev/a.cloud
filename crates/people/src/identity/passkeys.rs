@@ -1,7 +1,7 @@
 use sqlx::PgPool;
 
-use crate::secret::unix_now;
-use crate::{Error, Result};
+use acloud_base::secret::unix_now;
+use acloud_base::{Error, Result};
 
 const MAX_NAME: usize = 60;
 const MAX_PER_USER: i64 = 20;
@@ -22,7 +22,7 @@ pub struct Passkeys {
 }
 
 impl Passkeys {
-    pub(crate) const fn new(db: PgPool) -> Self {
+    pub const fn new(db: PgPool) -> Self {
         Self { db }
     }
 

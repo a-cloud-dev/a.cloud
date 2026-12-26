@@ -1,7 +1,7 @@
 use sqlx::PgPool;
 
-use crate::Result;
-use crate::secret::unix_now;
+use acloud_base::Result;
+use acloud_base::secret::unix_now;
 
 #[derive(Clone)]
 pub struct Devices {
@@ -9,7 +9,7 @@ pub struct Devices {
 }
 
 impl Devices {
-    pub(crate) const fn new(db: PgPool) -> Self {
+    pub const fn new(db: PgPool) -> Self {
         Self { db }
     }
 

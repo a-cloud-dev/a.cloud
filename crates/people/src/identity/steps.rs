@@ -3,8 +3,8 @@ use serde::de::DeserializeOwned;
 use sqlx::PgPool;
 use sqlx::types::Json;
 
-use crate::Result;
-use crate::secret::{digest, random_token, unix_now};
+use acloud_base::Result;
+use acloud_base::secret::{digest, random_token, unix_now};
 
 const TOKEN_LENGTH: usize = 40;
 const FIVE_MINUTES: i64 = 300;
@@ -51,7 +51,7 @@ pub struct Steps {
 }
 
 impl Steps {
-    pub(crate) const fn new(db: PgPool) -> Self {
+    pub const fn new(db: PgPool) -> Self {
         Self { db }
     }
 

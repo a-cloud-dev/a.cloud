@@ -1,6 +1,6 @@
 use sqlx::PgPool;
 
-use super::providers::Provider;
+use acloud_people::identity::Provider;
 use super::{sso_groups, sso_sync, sso_users};
 use crate::secret::unix_now;
 use crate::users::{User, Users};

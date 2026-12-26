@@ -1,9 +1,9 @@
 use std::collections::HashSet;
 
 use super::{NewUser, Users, csv, validate_username};
-use crate::passwords::minimum_length;
 use crate::secret::random_token;
 use crate::{Error, Result};
+use acloud_people::passwords::minimum_length;
 
 pub const MAX_ROWS: usize = 1000;
 const GENERATED_PASSWORD_LENGTH: usize = 20;

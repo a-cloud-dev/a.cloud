@@ -1,7 +1,7 @@
 use acloud_base::{Db, set_settings, settings};
 use sqlx::PgPool;
 
-use crate::Result;
+use acloud_base::Result;
 
 const SSO_ONLY_KEY: &str = "sso_only";
 const POLICY_KEY: &str = "two_factor_policy";
@@ -12,7 +12,7 @@ pub struct Policy {
 }
 
 impl Policy {
-    pub(crate) const fn new(db: PgPool) -> Self {
+    pub const fn new(db: PgPool) -> Self {
         Self { db }
     }
 
@@ -22,7 +22,7 @@ impl Policy {
 
     pub async fn set_sso_only(&self, enabled: bool) -> Result<()> {
         if enabled && !self.has_emergency_admin().await? {
-            return Err(crate::Error::invalid(
+            return Err(acloud_base::Error::invalid(
                 "ssoOnly",
                 "keep at least one active administrator with a password for emergency sign-in",
             ));
@@ -50,7 +50,7 @@ impl Policy {
         Ok(sqlx::query_scalar(
             "SELECT EXISTS (SELECT FROM users WHERE is_admin AND NOT is_disabled AND password <> $1)",
         )
-        .bind(crate::users::NO_PASSWORD)
+        .bind(crate::NO_PASSWORD)
         .fetch_one(&self.db)
         .await?)
     }
@@ -104,7 +104,7 @@ impl Policy {
     pub async fn set_two_factor_by(&self, policy: TwoFactorPolicy, actor_id: i64) -> Result<()> {
         let covers_actor = matches!(policy, TwoFactorPolicy::All | TwoFactorPolicy::Admins);
         if covers_actor && !second_factor_applies_by_enrollment(&self.db, actor_id).await? {
-            return Err(crate::Error::invalid(
+            return Err(acloud_base::Error::invalid(
                 "twoFactorPolicy",
                 "set up a second factor for your own account first, or you would lock yourself out",
             ));
@@ -127,7 +127,7 @@ impl Policy {
     }
 }
 
-pub(crate) async fn second_factor_applies(db: &PgPool, user_id: i64) -> Result<bool> {
+pub async fn second_factor_applies(db: &PgPool, user_id: i64) -> Result<bool> {
     Ok(sqlx::query_scalar(
         "SELECT EXISTS (SELECT FROM user_security WHERE user_id = $1 AND totp_confirmed_at IS NOT NULL)
              OR EXISTS (SELECT FROM passkeys WHERE user_id = $1)
@@ -141,7 +141,7 @@ pub(crate) async fn second_factor_applies(db: &PgPool, user_id: i64) -> Result<b
     .await?)
 }
 
-pub(crate) async fn second_factor_applies_by_enrollment(db: &PgPool, user_id: i64) -> Result<bool> {
+pub async fn second_factor_applies_by_enrollment(db: &PgPool, user_id: i64) -> Result<bool> {
     Ok(sqlx::query_scalar(
         "SELECT EXISTS (SELECT FROM user_security WHERE user_id = $1 AND totp_confirmed_at IS NOT NULL)
              OR EXISTS (SELECT FROM passkeys WHERE user_id = $1)",

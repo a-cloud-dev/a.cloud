@@ -12,12 +12,12 @@ pub(crate) use policy::{
 };
 pub(crate) use prune::leave_in;
 
-use crate::attempts::Attempts;
 use crate::files::{Files, Permissions};
 use crate::groups::Group;
 use crate::secret::unix_now;
 use crate::users::User;
 use crate::{Error, Result};
+use acloud_people::attempts::Attempts;
 
 use rows::ShareRow;
 

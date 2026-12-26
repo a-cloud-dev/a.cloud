@@ -2,8 +2,8 @@ use std::fmt;
 
 use sqlx::PgPool;
 
-use crate::secret::unix_now;
-use crate::{Error, Result};
+use acloud_base::secret::unix_now;
+use acloud_base::{Error, Result};
 
 const MAX_SLUG: usize = 40;
 const MAX_LABEL: usize = 60;
@@ -84,7 +84,7 @@ pub struct Providers {
 }
 
 impl Providers {
-    pub(crate) const fn new(db: PgPool) -> Self {
+    pub const fn new(db: PgPool) -> Self {
         Self { db }
     }
 
