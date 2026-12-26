@@ -22,7 +22,8 @@ use std::sync::Arc;
 use crate::Homes;
 use crate::passwords::hash_password;
 pub use crate::passwords::{MIN_PASSWORD_LENGTH, minimum_length as minimum_password_length};
-use crate::tokens::{EndedAccess, end_access_of};
+use crate::sessions::{end_all, end_sign_ins};
+use crate::tokens::EndedAccess;
 use acloud_base::rights::commit_rights;
 use acloud_base::secret::unix_now;
 use acloud_base::{Error, Result};
@@ -104,6 +105,12 @@ async fn has_users(db: impl PgExecutor<'_>) -> Result<bool> {
     Ok(sqlx::query_scalar("SELECT EXISTS (SELECT FROM users)")
         .fetch_one(db)
         .await?)
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum PasswordBy {
+    Owner { keep_apps: bool },
+    Administrator,
 }
 
 #[derive(Clone)]
@@ -262,44 +269,37 @@ impl Users {
         .await
         .map_err(|error| Error::from(error).or_exists("email"))?;
         require_an_admin(&mut tx).await?;
+        if update.is_disabled {
+            end_all(&mut tx, id).await?;
+        }
         commit_rights(tx).await?;
         Ok(user)
     }
 
-    pub async fn set_password(&self, id: i64, password: String) -> Result<()> {
-        self.write_password(id, password, false).await.map(|_| ())
-    }
-
-    pub async fn set_password_ending_access(
+    pub async fn change_password(
         &self,
         id: i64,
         password: String,
-    ) -> Result<EndedAccess> {
-        self.write_password(id, password, true).await
-    }
-
-    async fn write_password(
-        &self,
-        id: i64,
-        password: String,
-        ends_access: bool,
+        change: PasswordBy,
     ) -> Result<EndedAccess> {
         let hash = hash_password(password).await?;
         let mut tx = self.db.begin().await?;
-        let changed = sqlx::query(
-            "UPDATE users SET password = $2, remember_token = NULL WHERE id = $1 AND NOT is_team",
-        )
-        .bind(id)
-        .bind(hash)
-        .execute(&mut *tx)
-        .await?;
+        let changed = sqlx::query("UPDATE users SET password = $2 WHERE id = $1 AND NOT is_team")
+            .bind(id)
+            .bind(hash)
+            .execute(&mut *tx)
+            .await?;
         if changed.rows_affected() == 0 {
             return Err(Error::NotFound);
         }
-        let ended = if ends_access {
-            end_access_of(&mut tx, id).await?
-        } else {
-            EndedAccess::default()
+        let ended = match change {
+            PasswordBy::Owner { keep_apps: true } => {
+                end_sign_ins(&mut tx, id).await?;
+                EndedAccess::default()
+            }
+            PasswordBy::Owner { keep_apps: false } | PasswordBy::Administrator => {
+                end_all(&mut tx, id).await?
+            }
         };
         commit_rights(tx).await?;
         Ok(ended)

@@ -94,7 +94,11 @@ async fn team_accounts_are_not_people(db: PgPool) {
     assert!(matches!(
         w.cloud
             .users
-            .set_password(team.account_id, "long enough password".to_owned())
+            .change_password(
+                team.account_id,
+                "long enough password".to_owned(),
+                acloud_core::users::PasswordBy::Owner { keep_apps: true }
+            )
             .await,
         Err(Error::NotFound)
     ));

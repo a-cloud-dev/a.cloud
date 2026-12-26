@@ -4,7 +4,7 @@ use sqlx::PgPool;
 
 use super::recovery;
 use crate::attempts::{Attempts, Reservation, address_key};
-use crate::sessions::end_what_remembers;
+use crate::sessions::end_all_and_forget_keys;
 use acloud_base::rights::commit_rights;
 use acloud_base::secret::unix_now;
 use acloud_base::{Error, Result};
@@ -185,7 +185,7 @@ impl Factors {
 
     pub async fn reset_all(&self, user_id: i64) -> Result<()> {
         let mut tx = self.db.begin().await?;
-        end_what_remembers(&mut tx, &[user_id]).await?;
+        end_all_and_forget_keys(&mut tx, user_id).await?;
         sqlx::query("DELETE FROM recovery_codes WHERE user_id = $1")
             .bind(user_id)
             .execute(&mut *tx)
@@ -201,18 +201,6 @@ impl Factors {
         .bind(user_id)
         .execute(&mut *tx)
         .await?;
-        sqlx::query("DELETE FROM login_sessions WHERE user_id = $1")
-            .bind(user_id)
-            .execute(&mut *tx)
-            .await?;
-        sqlx::query("DELETE FROM app_tokens WHERE user_id = $1")
-            .bind(user_id)
-            .execute(&mut *tx)
-            .await?;
-        sqlx::query("DELETE FROM agent_tokens WHERE user_id = $1")
-            .bind(user_id)
-            .execute(&mut *tx)
-            .await?;
         commit_rights(tx).await?;
         Ok(())
     }

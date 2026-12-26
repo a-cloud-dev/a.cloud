@@ -102,7 +102,16 @@ async fn every_change_of_rights_is_noted_for_its_request(db: PgPool) -> TestResu
     let refused = ["198.51.100.0/24".to_owned()];
     noted(&stage, "a refused network", access.save_refused(&refused)).await?;
     let next = "another horse battery staple".to_owned();
-    noted(&stage, "a new password", users.set_password(ada, next)).await?;
+    noted(
+        &stage,
+        "a new password",
+        users.change_password(
+            ada,
+            next,
+            acloud_core::users::PasswordBy::Owner { keep_apps: true },
+        ),
+    )
+    .await?;
     noted(&stage, "a block", users.update(ada, &account("Ada", true))).await?;
     noted(&stage, "a removed account", users.delete(ada)).await?;
     Ok(())

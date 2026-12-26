@@ -1,4 +1,5 @@
 use super::{Credentials, User, Users};
+use crate::identity::Policy;
 use crate::passwords::verify_hash;
 use crate::person_named;
 use acloud_base::{Error, Result};
@@ -48,7 +49,7 @@ impl Users {
         .bind(login)
         .fetch_optional(&self.db)
         .await?;
-        proven(found, password).await
+        self.proven(found, password).await
     }
 
     pub async fn verify_password_of(&self, id: i64, password: &str) -> Result<User> {
@@ -57,17 +58,24 @@ impl Users {
                 .bind(id)
                 .fetch_optional(&self.db)
                 .await?;
-        Ok(proven(found, password).await?.0)
+        Ok(self.proven(found, password).await?.0)
     }
-}
 
-async fn proven(found: Option<Login>, password: &str) -> Result<(User, String)> {
-    let hash = found
-        .as_ref()
-        .map_or_else(|| DECOY_HASH.to_owned(), |login| login.password.clone());
-    let is_valid = verify_hash(password.to_owned(), hash).await?;
-    found
-        .filter(|_| is_valid)
-        .map(|login| (login.user, login.password))
-        .ok_or(Error::Unauthorized)
+    async fn proven(&self, found: Option<Login>, password: &str) -> Result<(User, String)> {
+        let usable = found
+            .as_ref()
+            .map(|login| login.password.as_str())
+            .filter(|hash| hash.starts_with("$2"));
+        let is_usable = usable.is_some();
+        let hash = usable.unwrap_or(DECOY_HASH).to_owned();
+        let is_valid = verify_hash(password.to_owned(), hash).await?;
+        let login = found
+            .filter(|_| is_valid && is_usable)
+            .ok_or(Error::Unauthorized)?;
+        let policy = Policy::new(self.db.clone());
+        if policy.refuses_password(login.user.is_admin).await? {
+            return Err(Error::Unauthorized);
+        }
+        Ok((login.user, login.password))
+    }
 }
