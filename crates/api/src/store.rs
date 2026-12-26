@@ -45,6 +45,7 @@ pub struct StoreCardView {
     pub is_off: bool,
     pub open_url: Option<String>,
     pub needs: Vec<String>,
+    pub needs_update: bool,
 }
 
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize, TS)]
@@ -340,7 +341,6 @@ pub struct AdminAppView {
     pub subscriptions: Vec<StoreSubscriptionView>,
     pub turned_off: Vec<StoreTurnedOff>,
     pub works_without: Vec<String>,
-    pub needs_update: bool,
     pub versions: Vec<AdminAppVersionView>,
     pub secrets: Vec<AdminSecretView>,
     pub secret_hosts: Vec<String>,

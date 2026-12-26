@@ -49,7 +49,11 @@ function visitStep(step: Step, onSuccess: () => void, onFailure: (problem: strin
     optimistic: update ? (props) => patchEntries(props, ids, update) : undefined,
     onSuccess,
     onError: (errors) => fail(problemOf(errors, step.entries ?? [])),
-    onHttpException: () => {
+    onHttpException: ({ status }) => {
+      if (status === 401) {
+        onFailure(tNow('error.signedOut'))
+        return true
+      }
       fail(tNow('error.generic'))
       return false
     },

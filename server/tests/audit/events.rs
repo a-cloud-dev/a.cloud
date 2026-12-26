@@ -197,3 +197,26 @@ async fn only_administrators_search_the_log_and_set_the_retention(app: Applicati
     );
     assert_eq!(events(&app, "admin.audit_settings").await.len(), 1);
 }
+
+#[laravel::test(app = support::app)]
+async fn a_refused_form_and_a_guest_led_to_the_sign_in_are_recorded_as_failed(app: Application) {
+    let admin = support::member(&app, "root", true).await;
+    let form = [("name", "")];
+    let page = app.post("/admin/groups").from("/admin/groups");
+    let refused = page.acting_as(&admin).form(form).await;
+    refused.assert_redirect_back_with_errors(&["name"]);
+    app.post("/admin/groups")
+        .form([("name", "guests")])
+        .await
+        .assert_redirect_to("/login");
+    app.post("/admin/groups")
+        .acting_as(&admin)
+        .form([("name", "crew")])
+        .await
+        .assert_valid(&[]);
+
+    let found = events(&app, "admin.group.create").await;
+
+    let outcomes: Vec<&str> = found.iter().map(|event| event.outcome.as_str()).collect();
+    assert_eq!(outcomes, ["ok", "fail", "fail"]);
+}

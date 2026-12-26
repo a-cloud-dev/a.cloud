@@ -1,12 +1,11 @@
 import { useState } from 'react'
 import { useT } from '@/i18n'
-import { failureText } from '@/i18n/serverErrors'
 import { httpApi } from '@/http/client'
 import { Button } from '@/ui/Button'
 import { Dialog } from '@/ui/Dialog'
 import { FileNodePicker, type PickableFile } from '@/ui/FileNodePicker'
 import { Checkbox } from '@/ui/Fields'
-import { notify } from '@/ui/dom/snackbar'
+import { notifyFailure } from '@/ui/dom/signedOutNotice'
 import type { PartProps } from './part.ts'
 
 export function RemoteFilePicker({ session, node: { id, props, events } }: PartProps<'FilePicker'>) {
@@ -30,10 +29,9 @@ export function RemoteFilePicker({ session, node: { id, props, events } }: PartP
     emit('choose', props.write === 'needed' ? { id: node, write: allowed } : { id: node })
     close()
   }
-  const failed = (failure: unknown) => notify(failureText(t, failure))
-  const choose = (entry: PickableFile, allowed: boolean) => httpApi.chooseFile(session.plugin.id, { node: entry.id, write: allowed }).then(() => chosen(entry.id, allowed), failed)
+  const choose = (entry: PickableFile, allowed: boolean) => httpApi.chooseFile(session.plugin.id, { node: entry.id, write: allowed }).then(() => chosen(entry.id, allowed), notifyFailure)
   const writes = props.write === 'needed' || (write && props.write === true)
-  const create = (name: string) => httpApi.chooseNewFolder(session.plugin.id, { name, write: writes }).then((folder) => chosen(folder.id, writes), failed)
+  const create = (name: string) => httpApi.chooseNewFolder(session.plugin.id, { name, write: writes }).then((folder) => chosen(folder.id, writes), notifyFailure)
   if (needing) {
     return (
       <Dialog

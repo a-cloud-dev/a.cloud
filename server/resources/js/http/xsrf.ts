@@ -1,3 +1,4 @@
+import { noticeSignOut } from './signedOut'
 import { UploadFailure } from './upload'
 
 export function readXsrfToken(): string | null {
@@ -30,6 +31,7 @@ function postRaw(url: string, file: File, onProgress?: (percent: number) => void
         resolve(request.responseText)
         return
       }
+      noticeSignOut(request.status)
       const body = parseErrorBody(request.responseText)
       reject(new UploadFailure(request.status, body.code ?? 'http_error', body.message ?? (request.statusText || `HTTP ${request.status}`)))
     }
@@ -59,6 +61,7 @@ export function putBinary<T>(url: string, data: Blob | ArrayBuffer | string, con
         resolve(JSON.parse(request.responseText))
         return
       }
+      noticeSignOut(request.status)
       const body = parseErrorBody(request.responseText)
       reject(new UploadFailure(request.status, body.code ?? 'http_error', body.message ?? (request.statusText || `HTTP ${request.status}`)))
     }

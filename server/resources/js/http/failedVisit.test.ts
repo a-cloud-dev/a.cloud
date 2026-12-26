@@ -6,8 +6,8 @@ describe('a visit that was refused', () => {
     expect(failedVisit(404, { 'x-inertia': 'true' })).toBe('page')
   })
 
-  test('says that the sign-in ended', () => {
-    expect(failedVisit(401, {})).toBe('signedOut')
+  test('leads to the sign-in when it has ended', () => {
+    expect(failedVisit(401, { 'x-inertia': 'true' })).toBe('signedOut')
   })
 
   test('keeps the page and says why when the server sent no page or something else went wrong', () => {

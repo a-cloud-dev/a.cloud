@@ -78,7 +78,7 @@ async fn app_data(
     id: String,
     headers: HeaderMap,
 ) -> Result<Value> {
-    let found = catalog::load_for(&cloud, &headers).await?;
+    let found = catalog::load_for(&cloud, &runtime, &headers).await?;
     let entry = found
         .apps
         .iter()
@@ -102,10 +102,9 @@ async fn app_data(
     let (secrets, secret_hosts) = keys::listed(&cloud, &record, &found.language).await?;
     let servers = servers::listed(&cloud, &record, &found.language).await?;
     let opens = opens::listed(&cloud, &record).await?;
-    let (works_without, needs_update) = fit(&runtime, &found, &id).await;
+    let works_without = works_without(&runtime, &found, &id).await;
     let app = AdminAppView {
         works_without,
-        needs_update,
         is_enabled: !card.is_off,
         installed_version: record.version.clone(),
         card,
@@ -127,21 +126,20 @@ async fn app_data(
     Ok(json!({ "app": app, "installations": installations }))
 }
 
-async fn fit(
+async fn works_without(
     runtime: &ComponentRuntime,
     found: &catalog::Catalog,
     id: &str,
-) -> (Vec<String>, bool) {
+) -> Vec<String> {
     let Ok(flight) = runtime.flight().await else {
-        return (Vec::new(), false);
+        return Vec::new();
     };
     let missed = flight.works_without(id).await;
-    let works_without = missed
+    missed
         .iter()
         .filter_map(|peer| found.apps.iter().find(|app| &app.id == peer))
         .map(|app| views::card(app, &found.language).name)
-        .collect();
-    (works_without, flight.needs_update(id).await)
+        .collect()
 }
 
 fn permissions_of(entry: &App, record: &InstalledPlugin) -> Vec<StorePermission> {

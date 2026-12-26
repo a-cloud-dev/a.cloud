@@ -6,7 +6,7 @@ export type AccessContextView = { zone: ZoneSummary, apps: { [key in string]: Ta
 
 export type AdminAppVersionView = { digest: string, version: string, isCurrent: boolean, permissions: Array<StorePermissionView>, connections: Array<StoreConnectionView>, };
 
-export type AdminAppView = { card: StoreCardView, installedVersion: string, isEnabled: boolean, permissions: Array<StorePermissionView>, subscriptions: Array<StoreSubscriptionView>, turnedOff: Array<StoreTurnedOff>, worksWithout: Array<string>, needsUpdate: boolean, versions: Array<AdminAppVersionView>, secrets: Array<AdminSecretView>, secretHosts: Array<string>, servers: Array<AdminServerNeedView>, settings: Array<AdminSettingView>, opens: Array<AdminOpenerView>, revision: number, };
+export type AdminAppView = { card: StoreCardView, installedVersion: string, isEnabled: boolean, permissions: Array<StorePermissionView>, subscriptions: Array<StoreSubscriptionView>, turnedOff: Array<StoreTurnedOff>, worksWithout: Array<string>, versions: Array<AdminAppVersionView>, secrets: Array<AdminSecretView>, secretHosts: Array<string>, servers: Array<AdminServerNeedView>, settings: Array<AdminSettingView>, opens: Array<AdminOpenerView>, revision: number, };
 
 export type AdminNote = { kind: string, details: { [key in string]: string }, };
 
@@ -494,7 +494,7 @@ export type StoreAppState = "available" | "installed" | "update";
 
 export type StoreAppView = { card: StoreCardView, description: string, publisher: string, screenshots: Array<StorePictureView>, videoUrl: string | null, releases: Array<StoreReleaseView>, permissions: Array<StorePermissionView>, languages: Array<string>, licencesUrl: string | null, categories: Array<string>, updates: number, offer: StoreOfferView | null, };
 
-export type StoreCardView = { id: string, name: string, summary: string, category: string, version: string, iconUrl: string | null, screenshot: StorePictureView | null, state: StoreAppState, isOff: boolean, openUrl: string | null, needs: Array<string>, };
+export type StoreCardView = { id: string, name: string, summary: string, category: string, version: string, iconUrl: string | null, screenshot: StorePictureView | null, state: StoreAppState, isOff: boolean, openUrl: string | null, needs: Array<string>, needsUpdate: boolean, };
 
 export type StoreChoice = { interface: string, provider: string, };
 

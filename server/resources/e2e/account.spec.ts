@@ -1,5 +1,6 @@
+import type { Page } from '@playwright/test'
 import { SIGNED_OUT, expect, test } from './fixtures'
-import { signIn, unique } from './helpers'
+import { signIn, unique, type Person } from './helpers'
 
 test.use({ storageState: SIGNED_OUT })
 
@@ -58,6 +59,16 @@ test('theme and language switches persist', async ({ page }) => {
   await page.getByRole('menuitem', { name: 'English' }).click()
 })
 
+async function signInOnANewTab(page: Page, person: Person) {
+  const notice = page.locator('[data-sonner-toast]').filter({ hasText: 'You are signed out' })
+  const [opened] = await Promise.all([page.context().waitForEvent('page'), notice.getByRole('button', { name: 'Sign in' }).click()])
+  await opened.getByLabel('Username or email').fill(person.login)
+  await opened.getByLabel('Password', { exact: true }).fill(person.password)
+  await opened.getByRole('button', { name: 'Sign in', exact: true }).click()
+  await expect(opened).toHaveURL(new RegExp(new URL(page.url()).pathname))
+  await opened.close()
+}
+
 test('a page whose sign-in was ended on another device leads to the sign-in and back, and keeps what was typed', async ({ page, person, browser, cloud }) => {
   const other = await browser.newContext({ baseURL: cloud.url, storageState: SIGNED_OUT, locale: 'en-US' })
   const there = await other.newPage()
@@ -84,7 +95,28 @@ test('a page whose sign-in was ended on another device leads to the sign-in and 
   await page.getByLabel('Device').fill('Laptop')
   await endAllOthers()
   await page.getByRole('button', { name: 'Create' }).click()
-  await expect(page.getByRole('alert')).toBeVisible()
+  await expect(page.getByRole('alert').filter({ hasText: 'You are signed out.' })).toBeVisible()
   await expect(page.getByLabel('Device')).toHaveValue('Laptop')
+  await signInOnANewTab(page, person)
+  await page.getByRole('button', { name: 'Create' }).click()
+  await expect(page.getByText('Something went wrong')).toHaveCount(0)
+  await expect(page.getByText('Your new app password').first()).toBeVisible()
   await other.close()
+})
+
+test('a form sent after the sign-in ended says so, keeps what was typed and is saved after a new sign-in', async ({ page, person }) => {
+  await page.context().clearCookies()
+  await signIn(page, person.login, person.password)
+  await page.goto('/account')
+  await page.getByLabel('Full name').fill('Pia Newname')
+  await page.context().clearCookies()
+
+  await page.getByRole('button', { name: 'Save' }).click()
+  await signInOnANewTab(page, person)
+  await expect(page).toHaveURL(/\/account$/)
+  await expect(page.getByText('Something went wrong')).toHaveCount(0)
+  await expect(page.getByLabel('Full name')).toHaveValue('Pia Newname')
+
+  await page.getByRole('button', { name: 'Save' }).click()
+  await expect(page.locator('[data-sonner-toast]').filter({ hasText: 'saved' })).toBeVisible()
 })

@@ -4,9 +4,9 @@ import { httpApi } from '@/http/client'
 import { urls, withQuery } from '@/http/url'
 import { useLocale, useT } from '@/i18n'
 import { toApiTime } from '@/i18n/format'
-import { failureText } from '@/i18n/serverErrors'
 import { AccessDialog, type AccessEntry, type AccessLinkChange } from '@/ui/AccessDialog'
 import { copyLink } from '@/ui/dom/clipboard'
+import { notifyFailure } from '@/ui/dom/signedOutNotice'
 import { notify, notifyError } from '@/ui/dom/snackbar'
 import { useDebounced } from '@/ui/hooks/useDebounced'
 import { dateInputValue, expiryFromInput } from './expiry'
@@ -41,7 +41,6 @@ export default function ShareDialog({ entry, onClose }: Props) {
   const [role, setRole] = useState<Role>('viewer')
   const settled = useDebounced(query.trim(), 160)
   const targets = useShareTargets(settled)
-  const fail = (failure: unknown) => notifyError(failureText(t, failure))
   const group = t('share.group')
   const entries = list.shares.map((share) => entryOf(share, group)).filter((item) => item !== null)
   const shareOf = (key: string) => list.shares.find((share) => entryOf(share, group)?.key === key)
@@ -53,15 +52,15 @@ export default function ShareDialog({ entry, onClose }: Props) {
         expiresAt: changes.expiresAt === undefined ? share.expiresAt : changes.expiresAt,
         password: changes.password ?? { kind: 'keep' },
       })
-      .then(list.replace, fail)
+      .then(list.replace, notifyFailure)
   }
   const remove = (share: ShareView) => {
-    httpApi.deleteShare(share.id).then(() => list.remove(share.id), fail)
+    httpApi.deleteShare(share.id).then(() => list.remove(share.id), notifyFailure)
   }
   const changeLink = (change: AccessLinkChange) => {
     if (change.kind !== 'open') {
       if (link) save(link, changesOf(change))
-    } else if (change.isOpen) httpApi.createShare(entry.id, { grantee: { kind: 'link' }, role: 'viewer', expiresAt: null, password: null }).then(list.add, fail)
+    } else if (change.isOpen) httpApi.createShare(entry.id, { grantee: { kind: 'link' }, role: 'viewer', expiresAt: null, password: null }).then(list.add, notifyFailure)
     else if (link) remove(link)
   }
   const add = (key: string) => {
@@ -70,7 +69,7 @@ export default function ShareDialog({ entry, onClose }: Props) {
     httpApi.createShare(entry.id, { grantee, role, expiresAt: null, password: null }).then((share) => {
       list.add(share)
       setQuery('')
-    }, fail)
+    }, notifyFailure)
   }
   const address = link?.grantee.kind === 'link' ? link.grantee.url : entry.isDir ? urls.folder(entry.id) : withQuery('/files/search', { q: entry.name, open: entry.id })
   const taken = new Set([keyOf({ kind: 'user', id: entry.owner.id }), ...entries.map((item) => item.key)])

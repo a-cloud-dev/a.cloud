@@ -115,7 +115,7 @@ pub(crate) async fn install(
     runtime: Inject<ComponentRuntime>,
     Valid(input): Valid<InstallAppInput>,
 ) -> Result<Response> {
-    let found = catalog::load_for(&cloud, &headers).await?;
+    let found = catalog::load_for(&cloud, &runtime, &headers).await?;
     let app = found
         .apps
         .into_iter()

@@ -2,6 +2,7 @@ import { http } from '@inertiajs/react'
 import { HttpCancelledError, HttpResponseError } from '@inertiajs/core'
 import type { SearchSettings, UpdateSearchEmbeddings, CreateAgentTokenRequest, CreatedAgentToken, DeletionPlanView, ApiError, FileEntry, FileList, FileVersion, FolderView, ShareTargets, ShareView, CreateShareRequest, UpdateShareRequest, CreatedAppToken, CreateAppTokenRequest, IamAccessCheckRequest, IamAccessCheckView, IamWhoCanRequest, IamWhoCanEntry, IamWhatCanView, ImportUsersRequest, ImportUsersResult, CreateInvitationRequest, CreatedInvitation, ChooseFileRequest, ChooseNewFolderRequest } from '@/types/api'
 import { withQuery } from './url'
+import { noticeSignOut } from './signedOut'
 import { CONFIRMATION_REQUIRED, askConfirmation } from './confirmation'
 
 export class HttpFailure extends Error {
@@ -21,6 +22,7 @@ type Method = 'get' | 'post' | 'put' | 'patch' | 'delete'
 
 function failureOf(cause: unknown): HttpFailure {
   if (cause instanceof HttpResponseError) {
+    noticeSignOut(cause.response.status)
     const body = typeof cause.response.data === 'string' ? safeParse(cause.response.data) : {}
     return new HttpFailure(cause.response.status, body.code ?? 'http_error', body.message ?? `HTTP ${cause.response.status}`, body.field ?? null)
   }

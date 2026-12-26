@@ -6,7 +6,7 @@ import { useInstalledApps } from '@/apps/installed'
 import { call } from '@/http/client'
 import { useFormat, useLocale, useT } from '@/i18n'
 import { Button, IconButton } from '@/ui/Button'
-import { notifyError } from '@/ui/dom/snackbar'
+import { notifyFailure } from '@/ui/dom/signedOutNotice'
 import { Popover } from '@/ui/Popover'
 import { cn } from '@/ui/cn'
 import { BellIcon, SettingsIcon } from 'lucide-react'
@@ -48,8 +48,8 @@ export function NotificationList({ close }: { close: () => void }) {
     try {
       await call<null>('post', '/notifications/read', body)
       router.reload({ only: ['notifications'] })
-    } catch {
-      notifyError(t('error.generic'))
+    } catch (failure) {
+      notifyFailure(failure)
     }
   }
   return (

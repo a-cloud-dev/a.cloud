@@ -44,6 +44,7 @@ pub(crate) fn card(app: &App, language: &str) -> StoreCardView {
         is_off,
         open_url: app.has_page.then(|| format!("/apps/{}", app.id)),
         needs: settings::missing(app, language),
+        needs_update: app.needs_update,
     }
 }
 
@@ -132,7 +133,7 @@ fn reason<'a>(
     outgoing::reason(&manifest.connects, manifest.lookups.as_ref(), permission)
 }
 
-fn permissions_of(
+pub(super) fn permissions_of(
     scopes: &[String],
     hosts: &[String],
     ports: &[PortSection],

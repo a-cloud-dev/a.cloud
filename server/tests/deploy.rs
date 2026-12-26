@@ -19,7 +19,12 @@ fn the_default_compose_file_trusts_no_proxy_and_the_traefik_file_only_its_own_su
     assert!(base.contains("TRUSTED_PROXIES: ${TRUSTED_PROXIES:-}"));
     assert!(traefik.contains("TRUSTED_PROXIES: ${ACLOUD_EDGE_SUBNET:-172.31.250.0/24}"));
     for private in ["172.16.0.0/12", "10.0.0.0/8", "192.168.0.0/16"] {
-        for file in [&base, &traefik, &deploy_file("demo.env")] {
+        for file in [
+            &base,
+            &traefik,
+            &deploy_file("demo.env"),
+            &deploy_file("docker-compose.enterprise.yml"),
+        ] {
             assert!(!file.contains(private), "{private} is trusted somewhere");
         }
     }
@@ -56,4 +61,58 @@ fn the_demo_never_mounts_the_docker_socket_into_traefik() {
 
     assert!(!traefik.contains("docker.sock"));
     assert!(demo.contains("not for production") || demo.contains("Not for production"));
+}
+
+#[test]
+fn a_service_with_a_published_port_starts_once() {
+    let cluster = deploy_file("docker-compose.enterprise.yml");
+
+    for service in ["web-public", "web-vpn"] {
+        let text = cluster
+            .split(&format!("\n  {service}:\n"))
+            .nth(1)
+            .and_then(|rest| rest.split("\n\n").next())
+            .expect("service");
+        assert!(text.contains(":8080\""), "{service} publishes no port");
+        assert!(!text.contains("replicas:"), "{service} may start several");
+    }
+}
+
+fn operating_page() -> String {
+    deploy_file("../docs/install.md")
+}
+
+#[test]
+fn the_operating_page_names_only_files_and_settings_that_exist() {
+    let page = operating_page();
+    let known: String = [
+        "setup.sh",
+        "compose.yml",
+        "compose.traefik.yml",
+        "compose.demo.yml",
+        "demo.env",
+    ]
+    .map(deploy_file)
+    .concat();
+
+    let words = || page.split(|c: char| !(c.is_ascii_alphanumeric() || "/._-".contains(c)));
+    for file in words().filter(|word| word.starts_with("deploy/")) {
+        let file = file.trim_end_matches('.').trim_start_matches("deploy/");
+        assert!(
+            file == ".env" || !deploy_file(file).is_empty(),
+            "{file} is named but empty"
+        );
+    }
+    let settings = words().map(|word| word.trim_matches('.')).filter(|word| {
+        word.contains('_') && word.chars().all(|c| c.is_ascii_uppercase() || c == '_')
+    });
+    let mut seen = 0;
+    for setting in settings {
+        seen += 1;
+        assert!(
+            known.contains(setting),
+            "{setting} is in no deployment file"
+        );
+    }
+    assert!(seen > 10);
 }

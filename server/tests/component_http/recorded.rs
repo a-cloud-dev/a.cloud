@@ -108,10 +108,10 @@ async fn calls_of_rules(world: &World) -> Vec<Call> {
     ]
 }
 
-async fn newest(world: &World) -> AuditEvent {
+async fn newest(world: &World, count: i64) -> Vec<AuditEvent> {
     let cloud = world.app.resolve::<Cloud>().await;
-    let found = cloud.identity.audit.search(&AuditFilter::default(), 1);
-    found.await.expect("audit events").remove(0)
+    let found = cloud.identity.audit.search(&AuditFilter::default(), count);
+    found.await.expect("audit events")
 }
 
 async fn is_recorded(world: &World, call: Call) -> &'static str {
@@ -119,7 +119,7 @@ async fn is_recorded(world: &World, call: Call) -> &'static str {
         .into_iter()
         .find(|(route, _)| *route == call.route)
         .unwrap_or_else(|| panic!("{} is not excused", call.route));
-    let before = newest(world).await.id;
+    let before = newest(world, 1).await[0].id;
     let path = call.path.as_str();
     let request = match call.route.split_once(' ').map(|(method, _)| method) {
         Some("PUT") => world.app.put(path),
@@ -135,15 +135,11 @@ async fn is_recorded(world: &World, call: Call) -> &'static str {
         .await;
     let status = response.status().as_u16();
     assert!(status < 400, "{} {status} {}", call.route, response.text());
-    let written = newest(world).await;
-    assert!(written.id > before, "{} left no row", call.route);
-    assert_eq!(written.action, expected, "{}", call.route);
-    assert_eq!(
-        written.actor_id,
-        Some(world.admin.user.id),
-        "{}",
-        call.route
-    );
+    let written = newest(world, 5).await;
+    let written: Vec<_> = written.iter().filter(|row| row.id > before).collect();
+    let actions: Vec<&str> = written.iter().map(|row| row.action.as_str()).collect();
+    assert_eq!(actions, [expected], "{}", call.route);
+    assert_eq!(written[0].actor_id, Some(world.admin.user.id));
     call.route
 }
 

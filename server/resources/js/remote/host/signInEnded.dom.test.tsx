@@ -1,9 +1,11 @@
 import { afterEach, beforeEach, expect, test, vi } from 'vitest'
 import { asksBeforeUnload, beforeUnload } from '@/ui/dom/beforeUnload'
-import { signInEnded, watchSignIn } from './signInEnded.ts'
+import { noticeSignOut } from '@/http/signedOut'
+import { watchSignIn } from './signInEnded.ts'
 
 type Visit = { async: boolean; method: string; headers: Record<string, string> }
-type Heard = (event: { detail: { visit: Visit } }) => void
+type Shown = { component: string; props: { me: object | null } }
+type Heard = (event: { detail: { visit?: Visit; page?: Shown } }) => void
 
 const { visit, heard, notify, dismiss } = vi.hoisted(() => ({ visit: vi.fn(), heard: new Map<string, Heard>(), notify: vi.fn(), dismiss: vi.fn() }))
 
@@ -17,11 +19,17 @@ vi.mock('@inertiajs/react', async (original) => ({
     },
   },
 }))
-vi.mock('@/ui/dom/snackbar', () => ({ notify, dismissSnackbar: dismiss }))
+vi.mock('@/ui/dom/snackbar', () => ({ notify, notifyError: vi.fn(), dismissSnackbar: dismiss }))
 
 let stop = () => {}
 
-beforeEach(() => (stop = watchSignIn()))
+const open = (component: string, me: object | null = {}) => heard.get('navigate')?.({ detail: { page: { component, props: { me } } } })
+const signInEnded = () => noticeSignOut(401)
+
+beforeEach(() => {
+  stop = watchSignIn()
+  open('files/Folder')
+})
 afterEach(() => {
   stop()
   document.body.replaceChildren()
@@ -45,19 +53,31 @@ const starts = (method: string, async: boolean): Visit => {
 test('a page that holds nothing leads to the sign-in', () => {
   signInEnded()
 
-  expect(visit).toHaveBeenCalledWith(location.href, { replace: true })
+  expect(visit).toHaveBeenCalledWith(location.href, { replace: true, preserveState: true, preserveScroll: true })
   expect(notify).not.toHaveBeenCalled()
 })
 
-test('a page with typed words stays however long ago they were typed, and says so once', () => {
+test('a page with typed words stays however long ago they were typed, and says so in one notice', () => {
   type('fog at the pier').blur()
 
   signInEnded()
   signInEnded()
 
   expect(visit).not.toHaveBeenCalled()
-  expect(notify).toHaveBeenCalledTimes(1)
-  expect(notify.mock.calls[0]?.[0]).toBe('You are signed out')
+  expect(notify.mock.calls[0]?.[0]).toBe('You are signed out. Sign in on a new tab and try again. What you wrote here stays.')
+  expect(notify.mock.calls.map(([, options]) => options.id)).toEqual(['signed-out', 'signed-out'])
+})
+
+test('a refusal for another reason, a page of the sign-in and a guest hear nothing', () => {
+  type('fog')
+  noticeSignOut(403)
+  open('auth/Login')
+  signInEnded()
+  open('public/Share', null)
+  signInEnded()
+
+  expect(visit).not.toHaveBeenCalled()
+  expect(notify).not.toHaveBeenCalled()
 })
 
 test('a field that was emptied or left the page holds nothing', () => {
@@ -82,7 +102,7 @@ test('the notice goes after the next answer of a signed-in server', () => {
   type('fog')
   signInEnded()
 
-  heard.get('success')?.({ detail: { visit: starts('get', true) } })
+  heard.get('success')?.({ detail: {} })
 
   expect(dismiss).toHaveBeenCalledWith('signed-out')
 })

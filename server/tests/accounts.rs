@@ -202,7 +202,6 @@ async fn what_a_page_loads_by_itself_is_refused_to_a_guest_and_not_led_to_the_si
 
     let reload = app.get("/files").header("x-page-reload", "on").await;
     assert_eq!(reload.status().as_u16(), 401);
-    assert_eq!(reload.text(), "");
 
     app.get("/files").await.assert_redirect_to("/login");
 }

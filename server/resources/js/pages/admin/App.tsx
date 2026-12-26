@@ -98,7 +98,7 @@ export default function App({ app, installations }: { app: AdminAppView; install
         <Header app={app} />
         <Installations list={installations} about={id} />
         {active?.id === 'settings' || isPreparing(installations, id) ? null : <AppNeeds id={id} name={app.card.name} needs={app.card.needs} />}
-        {app.needsUpdate ? <Callout>{t('store.needsUpdate')}</Callout> : null}
+        {app.card.needsUpdate ? <Callout>{t('store.needsUpdate')}</Callout> : null}
         {app.worksWithout.map((name) => (
           <Callout key={name}>{t('store.worksWithout', { name })}</Callout>
         ))}

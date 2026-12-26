@@ -8,8 +8,6 @@ use serde_json::Value;
 use crate::http::failure::{BUSY_SECONDS, Failure};
 use crate::support::ocs::Ocs;
 
-const RELOAD_HEADER: &str = "x-page-reload";
-
 fn is_ocs(path: &str) -> bool {
     path.starts_with("/ocs/") || path.starts_with("/index.php/ocs/")
 }
@@ -17,8 +15,11 @@ fn is_ocs(path: &str) -> bool {
 pub fn configure(errors: &mut Errors, _config: &laravel::config::Config) {
     errors.render(|error: &CoreError, _, _| is_busy(error).then(|| Failure::from(CoreError::Busy)));
     errors.render(back_without_what_was_typed);
-    errors.respond(keep_the_page_of_a_guest);
-    errors.respond(reshape);
+    errors.respond(|response, error, request| {
+        let mut answer = reshape(response, error, request);
+        answer.extensions_mut().insert(Refused);
+        answer
+    });
     errors.respond(ask_to_try_again);
 }
 
@@ -34,19 +35,8 @@ fn ask_to_try_again(response: Response, error: &laravel::Error, _request: &Reque
     }
 }
 
-fn keep_the_page_of_a_guest(
-    response: Response,
-    error: &laravel::Error,
-    request: &Request,
-) -> Response {
-    let leads_to_sign_in =
-        error.status() == StatusCode::UNAUTHORIZED && response.status().is_redirection();
-    if leads_to_sign_in && request.header(RELOAD_HEADER).is_some() {
-        Response::new(StatusCode::UNAUTHORIZED)
-    } else {
-        response
-    }
-}
+#[derive(Clone, Copy)]
+pub struct Refused;
 
 fn back_without_what_was_typed(
     invalid: &InvalidInput,

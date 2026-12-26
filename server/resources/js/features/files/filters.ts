@@ -9,9 +9,10 @@ export type Filters = {
   owner: number | null
   modified: ModifiedFilter | null
   place: string | null
+  name: string
 }
 
-export const noFilters: Filters = { kind: null, owner: null, modified: null, place: null }
+export const noFilters: Filters = { kind: null, owner: null, modified: null, place: null, name: '' }
 
 export const KIND_OPTIONS: readonly KindFilter[] = ['folder', 'doc', 'sheet', 'slides', 'pdf', 'image', 'video', 'audio', 'archive']
 export const MODIFIED_OPTIONS: readonly ModifiedFilter[] = ['today', 'week', 'month', 'year']
@@ -20,7 +21,7 @@ const DAY = 86_400
 const WINDOW: Record<ModifiedFilter, number> = { today: DAY, week: 7 * DAY, month: 30 * DAY, year: 365 * DAY }
 
 export function isFiltering(filters: Filters): boolean {
-  return filters.kind !== null || filters.owner !== null || filters.modified !== null || filters.place !== null
+  return filters.kind !== null || filters.owner !== null || filters.modified !== null || filters.place !== null || filters.name !== ''
 }
 
 function matchesKind(entry: FileEntry, kind: KindFilter): boolean {
@@ -30,7 +31,9 @@ function matchesKind(entry: FileEntry, kind: KindFilter): boolean {
 
 export function applyFilters(entries: readonly FileEntry[], filters: Filters, now: number): FileEntry[] {
   if (!isFiltering(filters)) return [...entries]
+  const wanted = filters.name.toLowerCase()
   return entries.filter((entry) => {
+    if (!entry.name.toLowerCase().includes(wanted)) return false
     if (filters.kind !== null && !matchesKind(entry, filters.kind)) return false
     if (filters.owner !== null && entry.owner.id !== filters.owner) return false
     if (filters.place !== null && placeKey(entry) !== filters.place) return false
