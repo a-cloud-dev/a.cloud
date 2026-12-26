@@ -22,6 +22,7 @@ mod secrets;
 mod size;
 mod tables;
 mod test_programs;
+mod test_tables;
 mod trail;
 mod unsafe_code;
 mod vendored;
@@ -120,6 +121,10 @@ pub const ALL: &[Check] = &[
     Check {
         name: "test-programs",
         run: test_programs::run,
+    },
+    Check {
+        name: "test-tables",
+        run: test_tables::run,
     },
     Check {
         name: "vendored",

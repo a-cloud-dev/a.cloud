@@ -74,7 +74,9 @@ pub async fn prepare(
     if !release.needs_store && !stores.exists(app).await? {
         return Ok(());
     }
-    stores.migrate(app, &release.plan()?).await
+    let plan = release.plan()?;
+    by.administering(&mut *db.connection().await?).await?;
+    stores.migrate(app, &plan).await
 }
 
 fn declares_sql(manifest: &Value) -> bool {
