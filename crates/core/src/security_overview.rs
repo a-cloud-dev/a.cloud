@@ -1,10 +1,10 @@
 use acloud_base::passwords::{self, MAX_MINIMUM_LENGTH, MIN_FLOOR_LENGTH};
 use acloud_base::{Db, set_settings, settings};
-use sqlx::{PgConnection, PgPool};
+use sqlx::PgPool;
 
 use crate::Result;
-use crate::identity::end_what_remembers;
-use acloud_base::rights::commit_rights;
+pub use acloud_people::sessions::end_everyone_except;
+pub use acloud_people::tokens::{EndedAccess, revoke_tokens_of};
 
 const TOP: i64 = 10;
 const LENGTH_KEY: &str = "password_min_length";
@@ -89,48 +89,5 @@ pub async fn overview(db: &PgPool) -> Result<Overview> {
         total_sessions,
         session_users,
         token_users,
-    })
-}
-
-pub async fn end_everyone_except(db: &PgPool, keep_user: i64) -> Result<u64> {
-    let mut tx = db.begin().await?;
-    let people: Vec<i64> = sqlx::query_scalar("SELECT id FROM users WHERE id <> $1 ORDER BY id")
-        .bind(keep_user)
-        .fetch_all(&mut *tx)
-        .await?;
-    end_what_remembers(&mut tx, &people).await?;
-    let removed = sqlx::query("DELETE FROM login_sessions WHERE user_id <> $1")
-        .bind(keep_user)
-        .execute(&mut *tx)
-        .await?;
-    tx.commit().await?;
-    Ok(removed.rows_affected())
-}
-
-pub async fn revoke_tokens_of(db: &PgPool, user_id: i64) -> Result<u64> {
-    let mut tx = db.begin().await?;
-    let ended = end_access_of(&mut tx, user_id).await?;
-    commit_rights(tx).await?;
-    Ok(ended.app_passwords + ended.agent_tokens)
-}
-
-#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
-pub struct EndedAccess {
-    pub app_passwords: u64,
-    pub agent_tokens: u64,
-}
-
-pub(crate) async fn end_access_of(tx: &mut PgConnection, user_id: i64) -> Result<EndedAccess> {
-    let apps = sqlx::query("DELETE FROM app_tokens WHERE user_id = $1")
-        .bind(user_id)
-        .execute(&mut *tx)
-        .await?;
-    let agents = sqlx::query("UPDATE agent_tokens SET revoked_at = extract(epoch FROM now())::bigint WHERE user_id = $1 AND revoked_at IS NULL")
-        .bind(user_id)
-        .execute(&mut *tx)
-        .await?;
-    Ok(EndedAccess {
-        app_passwords: apps.rows_affected(),
-        agent_tokens: agents.rows_affected(),
     })
 }

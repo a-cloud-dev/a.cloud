@@ -1,4 +1,5 @@
 use acloud_core::Cloud;
+use acloud_core::users::PasswordBy;
 use laravel::hash::Password;
 use laravel::prelude::*;
 
@@ -19,7 +20,11 @@ pub async fn update(
 ) -> Result<Response> {
     let ended = cloud
         .users
-        .set_password_ending_access(id, input.password.as_str().to_owned())
+        .change_password(
+            id,
+            input.password.as_str().to_owned(),
+            PasswordBy::Administrator,
+        )
         .await
         .map_err(|error| Failure::on_field(error, "password"))?;
 

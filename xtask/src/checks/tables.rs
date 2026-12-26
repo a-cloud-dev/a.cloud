@@ -57,7 +57,7 @@ const EXCEPTIONS: [Exception; 19] = [
         "file_counts",
         HOMES,
     ),
-    Exception::new("crates/core/src/users.rs", "nodes", HOMES),
+    Exception::new("crates/core/src/files/homes.rs", "nodes", HOMES),
     Exception::new("crates/core/sql/shares/delete.sql", "shares", SHARES),
     Exception::new(
         "crates/core/sql/shares/delete_user_share.sql",
