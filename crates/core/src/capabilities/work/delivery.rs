@@ -199,7 +199,7 @@ async fn drop_schedule(
 }
 
 impl WorkQueue {
-    pub(in crate::capabilities) async fn fan_out(&self, scope: &str) -> CapabilityResult<()> {
+    pub async fn fan_out(&self, scope: &str) -> CapabilityResult<()> {
         sqlx::query(FAN_OUT).bind(scope).execute(&self.db).await?;
         Ok(())
     }

@@ -32,17 +32,11 @@ async fn disabling_and_reenabling_a_plugin_requires_a_new_activation(db: PgPool)
     world.activate(&chain.all()).await?;
     let mut live = 1;
     for plugin in ["base", "middle"] {
-        world
-            .plugins
-            .set_component_desired_enabled(plugin, false, None)
-            .await?;
+        world.plugins.installer.want(plugin, false, None).await?;
         assert_eq!(world.provider_of(live, "middle", STORE).await?, None);
         let kept = world.activate(&chain.all()).await?.generation;
         assert_eq!(world.provider_of(kept, "middle", STORE).await?, None);
-        world
-            .plugins
-            .set_component_desired_enabled(plugin, true, None)
-            .await?;
+        world.plugins.installer.want(plugin, true, None).await?;
         assert!(world.live_blob(kept, plugin).await?.is_none());
         live = world.activate(&chain.all()).await?.generation;
         assert!(world.provider_of(live, "middle", STORE).await?.is_some());
@@ -61,7 +55,8 @@ async fn distrusting_and_retrusting_an_authority_requires_a_new_activation(
     let authority = authority_of("base");
     world
         .plugins
-        .set_component_authority(&authority, false, None)
+        .installer
+        .trust_authority(&authority, false, None)
         .await?;
     assert_eq!(world.provider_of(1, "middle", STORE).await?, None);
     assert!(world.provider_of(1, "app", QUERY).await?.is_some());
@@ -73,7 +68,8 @@ async fn distrusting_and_retrusting_an_authority_requires_a_new_activation(
     ));
     world
         .plugins
-        .set_component_authority(&authority, true, None)
+        .installer
+        .trust_authority(&authority, true, None)
         .await?;
     assert_eq!(world.provider_of(1, "middle", STORE).await?, None);
     world.activate(&chain.all()).await?;

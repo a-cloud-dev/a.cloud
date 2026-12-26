@@ -2,7 +2,7 @@ use std::collections::{BTreeMap, BTreeSet};
 
 use acloud_api::{InstalledApp, OpenerApp, OpenerCreate, Openers};
 use acloud_core::Cloud;
-use acloud_core::capabilities::{Capabilities, CapabilityError, LiveOpener, OpenDefault};
+use acloud_core::capabilities::{CapabilityError, FileOpeners, LiveOpener, OpenDefault};
 use acloud_plugins::{CreatesSection, OpensSection};
 use acloud_runtime::Caller;
 use serde::de::DeserializeOwned;
@@ -75,8 +75,8 @@ pub(crate) async fn openings(
     listed: &AppList,
     language: &'static str,
 ) -> laravel::Result<Vec<Opening>> {
-    let live = Capabilities::new(cloud.db.clone())
-        .file_openers(caller.scope.as_str())
+    let live = FileOpeners::new(cloud.db.clone())
+        .of_apps(caller.scope.as_str())
         .await
         .map_err(failed)?;
     if live.is_empty() {
@@ -158,8 +158,8 @@ pub(crate) async fn shared(
     let chosen = if found.is_empty() {
         Vec::new()
     } else {
-        Capabilities::new(cloud.db.clone())
-            .open_defaults(&tenant, person)
+        FileOpeners::new(cloud.db.clone())
+            .defaults(&tenant, person)
             .await
             .map_err(failed)?
     };

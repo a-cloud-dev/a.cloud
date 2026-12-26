@@ -45,12 +45,14 @@ fn port_of<'a>(offer: &'a Value, port: &str) -> &'a Value {
 async fn may_listen(world: &World, plugin: &str, port: &str) -> bool {
     let plugins = &world.app.resolve::<Cloud>().await.plugins;
     let active = plugins
-        .active_component_generation("default")
+        .generations
+        .active("default")
         .await
         .expect("generation")
         .expect("active");
     plugins
-        .component_capability("default", active.generation, plugin, "inbound", Some(port))
+        .permissions
+        .holds("default", active.generation, plugin, "inbound", Some(port))
         .await
         .expect("capability")
 }
@@ -171,7 +173,7 @@ async fn no_port_is_allowed_without_its_number() {
     let (world, _shelf) = stocked(&[part(SCANNER, "1.0.0", ONE)]).await;
     world.take_offer(SCANNER).await;
     let plugins = &world.app.resolve::<Cloud>().await.plugins;
-    let inventory = plugins.component_inventory().await.expect("inventory");
+    let inventory = plugins.inventory.components().await.expect("inventory");
 
     for resource in [None, Some("7401"), Some("07400")] {
         let grant = ComponentGrant {
@@ -181,7 +183,8 @@ async fn no_port_is_allowed_without_its_number() {
             resource,
         };
         let refused = plugins
-            .grant_component_capability(&grant, &inventory[0].digest, None)
+            .permissions
+            .grant(&grant, &inventory[0].digest, None)
             .await;
         assert!(
             matches!(refused, Err(ComponentError::NotDeclared)),
@@ -232,11 +235,19 @@ async fn a_port_turned_off_stays_off_when_an_update_changes_its_encryption() {
     world.take_offer(SCANNER).await;
 
     let plugins = &world.app.resolve::<Cloud>().await.plugins;
-    let open = plugins.permanent_parts("default").await.expect("parts");
+    let open = plugins
+        .inventory
+        .permanent_parts("default")
+        .await
+        .expect("parts");
     assert!(open.is_empty(), "{open:?}");
 
     let (status, body) = allow_again(&world, SCANNER, "inbound-plain").await;
     assert_eq!(status, 302, "{body}");
-    let open = plugins.permanent_parts("default").await.expect("parts");
+    let open = plugins
+        .inventory
+        .permanent_parts("default")
+        .await
+        .expect("parts");
     assert_eq!(open.len(), 1);
 }

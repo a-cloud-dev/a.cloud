@@ -1,6 +1,6 @@
 use std::sync::Arc;
 
-use super::super::Plugins;
+use super::super::Served;
 use super::claims::ServedPath;
 
 const PATHS: &str = include_str!("../../../sql/plugins/served_paths.sql");
@@ -31,8 +31,8 @@ impl ServedTable {
     }
 }
 
-impl Plugins {
-    pub async fn served_table(&self, scope: &str) -> crate::Result<Arc<ServedTable>> {
+impl Served {
+    pub async fn table(&self, scope: &str) -> crate::Result<Arc<ServedTable>> {
         let held = self
             .served
             .current()
@@ -40,11 +40,11 @@ impl Plugins {
             .map(|held| held.table.clone());
         match held {
             Some(table) => Ok(table),
-            None => self.fresh_served_table(scope).await,
+            None => self.fresh(scope).await,
         }
     }
 
-    pub async fn fresh_served_table(&self, scope: &str) -> crate::Result<Arc<ServedTable>> {
+    pub async fn fresh(&self, scope: &str) -> crate::Result<Arc<ServedTable>> {
         let asked = self.served.moment();
         let table = Arc::new(ServedTable {
             paths: sqlx::query_as(PATHS)

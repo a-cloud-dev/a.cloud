@@ -7,6 +7,7 @@ mod directory;
 mod drive;
 mod finding;
 pub mod grant;
+mod host;
 pub mod identity;
 mod indexing;
 mod live;
@@ -43,18 +44,19 @@ pub use channel::{
 };
 pub use directory::{Directory, Party, PartyRef};
 pub use drive::{
-    DefaultFor, FileGrant, FilePage, FolderGrant, GivenFile, Giving, Keep, LiveOpener, OpenDefault,
-    PluginEntry, PreviewPainter,
+    DefaultFor, Drive, FileAccess, FileGifts, FileGrant, FileOpeners, FilePage, FolderGrant,
+    GivenFile, Giving, Keep, LiveOpener, OpenDefault, PluginEntry, PreviewPainter,
 };
 pub use finding::FoundEntry;
 pub use grant::FREE_INTERFACES;
+pub use host::{Host, Outside};
 pub use identity::{Actor, ActorKind, Person};
-pub use indexing::SearchEntry;
+pub use indexing::{SearchEntry, SearchIndex};
 pub(crate) use indexing::{readable_entries, visible_entries};
 pub use live::{Following, LiveChange, LiveSubject, PluginChanges, now_millis};
 pub use log::{Level, LogLine};
 pub use news::{HeardNews, NewsFeed, PluginNews};
-pub use notices::Notice;
+pub use notices::{Notice, Notices};
 pub use outgoing::{
     MailAddressee, MailAttachment, MailDraft, MailIdentity, OutgoingMail, SendRequest, Submitted,
 };
@@ -64,16 +66,6 @@ pub use settings::{MAX_SETTING_TEXT, SettingChange, SettingValue, Settings, decl
 pub use transaction::PlatformTransaction;
 pub use webhooks::{Hook, HookRefusal, OpenedHook, Report, Webhooks};
 pub use work::{Claim, Delivery, NewJob, Work, WorkQueue, WorkRest};
-
-use std::sync::Arc;
-
-use acloud_base::rights::Proof;
-use acloud_files::blobs::Blobs;
-use sqlx::pool::PoolConnection;
-use sqlx::{PgPool, Postgres};
-
-use self::allowance::Allowance;
-use self::secrets::Vault;
 
 #[derive(Debug, Clone, PartialEq, Eq, thiserror::Error)]
 pub enum CapabilityError {
@@ -149,111 +141,4 @@ pub struct Invocation {
     pub plugin: String,
     pub digest: String,
     pub principal: Principal,
-}
-
-const MICROS: i64 = 1_000_000;
-
-#[derive(Clone)]
-pub struct Capabilities {
-    pub resources: Resources,
-    pub directory: Directory,
-    pub work: WorkQueue,
-    pub blobs: AppBlobs,
-    pub uploads: Uploads,
-    pub outgoing: OutgoingMail,
-    pub live: LiveDocuments,
-    pub settings: Settings,
-    pub servers: Servers,
-    pub secrets: Secrets,
-    pub keys: OwnKeys,
-    pub webhooks: Webhooks,
-    allowance: Allowance,
-    db: PgPool,
-    files: Option<crate::iam::Iam>,
-    painter: Option<Arc<dyn PreviewPainter>>,
-    proof: Proof,
-}
-
-impl Capabilities {
-    pub fn new(db: PgPool) -> Self {
-        let blobs = AppBlobs::new(db.clone(), None);
-        Self {
-            resources: Resources::new(db.clone()),
-            directory: Directory::new(db.clone()),
-            work: WorkQueue::new(db.clone()),
-            uploads: Uploads::new(blobs.clone()),
-            outgoing: OutgoingMail::new(db.clone(), blobs.clone()),
-            blobs,
-            live: LiveDocuments::new(db.clone()),
-            settings: Settings::new(db.clone()),
-            servers: Servers::new(db.clone()),
-            secrets: Secrets::new(db.clone(), Vault::default()),
-            keys: OwnKeys::new(db.clone(), Vault::default()),
-            webhooks: Webhooks {
-                db: db.clone(),
-                vault: Vault::default(),
-                public_url: "".into(),
-            },
-            allowance: Allowance::default(),
-            db,
-            files: None,
-            painter: None,
-            proof: Proof::default(),
-        }
-    }
-
-    pub fn with_blobs(self, blobs: Blobs) -> Self {
-        let blobs = AppBlobs::new(self.db.clone(), Some(blobs));
-        Self {
-            uploads: Uploads::new(blobs.clone()),
-            outgoing: OutgoingMail::new(self.db.clone(), blobs.clone()),
-            blobs,
-            ..self
-        }
-    }
-
-    pub async fn prepare_work(&self, scope: &str, now: i64) -> CapabilityResult<()> {
-        self.work.fan_out(scope).await?;
-        self.index_waiting(scope).await?;
-        self.watch_files(scope, now).await;
-        let seconds = now.div_euclid(MICROS);
-        self.blobs.drop_abandoned(seconds).await?;
-        self.drop_unused_openings(seconds).await?;
-        self.work.run_schedules(scope, now).await
-    }
-
-    pub fn with_proof(self, proof: Proof) -> Self {
-        Self { proof, ..self }
-    }
-
-    pub async fn connection(&self) -> CapabilityResult<PoolConnection<Postgres>> {
-        Ok(self.db.acquire().await?)
-    }
-
-    pub const fn proof(&self) -> &Proof {
-        &self.proof
-    }
-
-    pub fn with_vault(self, vault: Arc<dyn acloud_store::SecretVault>) -> Self {
-        let vault = Vault::new(vault);
-        Self {
-            secrets: Secrets::new(self.db.clone(), vault.clone()),
-            keys: OwnKeys::new(self.db.clone(), vault.clone()),
-            webhooks: Webhooks {
-                vault,
-                ..self.webhooks
-            },
-            ..self
-        }
-    }
-
-    pub fn with_public_url(self, url: &str) -> Self {
-        Self {
-            webhooks: Webhooks {
-                public_url: url.trim_end_matches('/').into(),
-                ..self.webhooks
-            },
-            ..self
-        }
-    }
 }

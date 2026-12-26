@@ -50,7 +50,8 @@ pub(crate) async fn sync(
     if !matches!(outcome, Ok(None)) || !registry.sync_error.is_empty() {
         cloud
             .plugins
-            .record_registry_sync(&registry.id, &report)
+            .registries
+            .record_sync(&registry.id, &report)
             .await?;
     }
     outcome.map(drop)
@@ -81,12 +82,14 @@ async fn refresh(
     let (files, problems) = fetch_artwork(cloud, client, registry, &index, &mut budget).await?;
     cloud
         .plugins
-        .replace_artwork(&owner(&registry.id), &files)
+        .artwork
+        .replace(&owner(&registry.id), &files)
         .await?;
     let etag = if problems.is_empty() { &etag } else { "" };
     cloud
         .plugins
-        .update_registry_cache(&registry.id, etag, &serde_json::to_value(&index)?)
+        .registries
+        .update_cache(&registry.id, etag, &serde_json::to_value(&index)?)
         .await?;
     Ok((!problems.is_empty()).then_some(problems))
 }
@@ -98,7 +101,7 @@ async fn fetch_artwork(
     index: &RegistryIndex,
     budget: &mut Budget,
 ) -> Result<(Vec<PluginArtwork>, Vec<String>), SyncError> {
-    let known = cloud.plugins.list_artwork(&owner(&registry.id)).await?;
+    let known = cloud.plugins.artwork.list(&owner(&registry.id)).await?;
     let mut files = Vec::new();
     let mut problems = Vec::new();
     for entry in &index.packages {

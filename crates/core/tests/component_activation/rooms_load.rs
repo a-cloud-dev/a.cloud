@@ -2,7 +2,7 @@ use std::sync::Arc;
 use std::time::{Duration, Instant};
 
 use acloud_core::access::Origin;
-use acloud_core::capabilities::{Capabilities, HeldRoom, HeldStream};
+use acloud_core::capabilities::{HeldRoom, HeldStream, Resources};
 use acloud_core::identity::{NewLoginSession, SessionKey};
 use acloud_core::shares::{NewGrantee, PasswordChange, ShareTerms};
 use acloud_core::testing::plugin_fill::{analyze, fill_people};
@@ -117,7 +117,7 @@ async fn files(stage: &Stage, group: i64, count: i32) -> TestResult<i64> {
     first.first().copied().ok_or_else(|| "no file".into())
 }
 
-async fn held(db: PgPool, count: i32) -> TestResult<(Capabilities, Vec<HeldStream>)> {
+async fn held(db: PgPool, count: i32) -> TestResult<(Resources, Vec<HeldStream>)> {
     let stage = staged(db.clone()).await?;
     page_with_live_kinds(&db).await?;
     let group = stage.world.cloud.groups.create("everyone").await?.id;
@@ -164,13 +164,13 @@ async fn held(db: PgPool, count: i32) -> TestResult<(Capabilities, Vec<HeldStrea
             rooms: vec![room],
         });
     }
-    Ok((Capabilities::new(db), streams))
+    Ok((Resources::new(db), streams))
 }
 
-async fn statements(capabilities: &Capabilities, streams: &[HeldStream]) -> TestResult<u64> {
+async fn statements(resources: &Resources, streams: &[HeldStream]) -> TestResult<u64> {
     count_statements();
     let before = statements_so_far();
-    let standing = capabilities.resources.streams_standing(streams).await?;
+    let standing = resources.streams_standing(streams).await?;
     let is_open = |found: &Option<Vec<Option<_>>>| {
         let rooms = found.as_deref().unwrap_or_default();
         !rooms.is_empty() && rooms.iter().all(Option::is_some)
@@ -181,10 +181,10 @@ async fn statements(capabilities: &Capabilities, streams: &[HeldStream]) -> Test
 
 #[sqlx::test]
 async fn a_hundred_rooms_cost_as_many_statements_as_three(db: PgPool) -> TestResult {
-    let (capabilities, rooms) = held(db, 100).await?;
+    let (resources, rooms) = held(db, 100).await?;
 
-    let few = statements(&capabilities, &rooms[..3]).await?;
-    let many = statements(&capabilities, &rooms).await?;
+    let few = statements(&resources, &rooms[..3]).await?;
+    let many = statements(&resources, &rooms).await?;
 
     assert!(few > 0, "statements are not counted");
     assert_eq!(few, many);
@@ -194,14 +194,14 @@ async fn a_hundred_rooms_cost_as_many_statements_as_three(db: PgPool) -> TestRes
 #[sqlx::test]
 #[ignore = "a measurement"]
 async fn measure_many_rooms(db: PgPool) -> TestResult {
-    let (capabilities, rooms) = held(db, 8_000).await?;
+    let (resources, rooms) = held(db, 8_000).await?;
     for count in [1, 3, 100, 1_000, 8_000] {
         let asked = &rooms[..count];
-        let statements = statements(&capabilities, asked).await?;
+        let statements = statements(&resources, asked).await?;
         let mut took = Vec::with_capacity(ROUNDS);
         for _ in 0..ROUNDS {
             let started = Instant::now();
-            capabilities.resources.streams_standing(asked).await?;
+            resources.streams_standing(asked).await?;
             took.push(started.elapsed());
         }
         took.sort();
@@ -215,18 +215,18 @@ async fn measure_many_rooms(db: PgPool) -> TestResult {
 }
 
 async fn a_round(
-    capabilities: &Capabilities,
+    resources: &Resources,
     parts: &[Vec<HeldStream>],
 ) -> TestResult<(Duration, Duration)> {
     let turns = Arc::new(Semaphore::new(QUESTIONS_AT_ONCE));
     let begun = Instant::now();
     let asked = parts.iter().map(|part| {
-        let (capabilities, turns) = (capabilities.clone(), Arc::clone(&turns));
+        let (resources, turns) = (resources.clone(), Arc::clone(&turns));
         let part = part.clone();
         tokio::spawn(async move {
             let _turn = turns.acquire().await;
             let since = Instant::now();
-            let found = capabilities.resources.streams_standing(&part).await;
+            let found = resources.streams_standing(&part).await;
             found.map(|_| (since.elapsed(), begun.elapsed()))
         })
     });
@@ -257,14 +257,14 @@ fn as_a_server_asks(singles: &[HeldStream]) -> Vec<Vec<HeldStream>> {
 #[sqlx::test]
 #[ignore = "a measurement"]
 async fn measure_a_full_server_in_parts(db: PgPool) -> TestResult {
-    let (capabilities, singles) = held(db, 8_000).await?;
+    let (resources, singles) = held(db, 8_000).await?;
     let parts = as_a_server_asks(&singles);
     for part in &parts {
-        statements(&capabilities, part).await?;
+        statements(&resources, part).await?;
     }
     let mut rounds = Vec::with_capacity(ROUNDS);
     for _ in 0..ROUNDS {
-        rounds.push(a_round(&capabilities, &parts).await?);
+        rounds.push(a_round(&resources, &parts).await?);
     }
     rounds.sort_by_key(|(_, last)| *last);
     let slowest_question = rounds.iter().map(|(longest, _)| *longest).max();

@@ -102,7 +102,8 @@ pub async fn stage_component(
     };
     let is_admitted = cloud
         .plugins
-        .stage_component_artifact(&staging)
+        .installer
+        .stage(&staging)
         .await
         .map_err(|error| error.to_string())?;
     is_admitted

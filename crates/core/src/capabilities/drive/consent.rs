@@ -1,15 +1,18 @@
 use std::collections::HashMap;
 
 use serde_json::{Value, json};
-use sqlx::PgConnection;
+use sqlx::{PgConnection, PgPool};
 
-use super::super::{Capabilities, CapabilityError, CapabilityResult, audit};
-use super::refused;
+use super::super::{CapabilityError, CapabilityResult, audit};
 use super::watch::CHOOSE;
+use super::{FileAccess, refused};
+use crate::iam::Iam;
 use crate::secret::unix_now;
 use acloud_base::only;
 use acloud_files::{Clash, Entry, Permissions, Which, create_folders, find};
 
+const DROP_UNUSED: &str = "DELETE FROM plugin_file_grants WHERE by_opening AND given_at < $1";
+const UNUSED_AFTER_SECONDS: i64 = 90 * 24 * 3600;
 const HOLDS_FILES: &str = "SELECT EXISTS (SELECT 1 FROM plugin_component_live_members m
     JOIN plugin_component_grants g ON (g.scope, g.plugin_id) = (m.scope, m.plugin_id)
     WHERE m.scope = $1 AND m.plugin_id = $2 AND g.capability = 'acloud:platform/files'
@@ -88,25 +91,36 @@ pub struct GivenFile {
     pub given_at: i64,
 }
 
-impl Capabilities {
+#[derive(Clone)]
+pub struct FileGifts {
+    pub(super) access: FileAccess,
+}
+
+impl FileGifts {
+    pub const fn new(db: PgPool, iam: Iam) -> Self {
+        Self {
+            access: FileAccess::new(db, iam),
+        }
+    }
+
     async fn holds_files(&self, by: Giving<'_>) -> CapabilityResult<bool> {
         Ok(sqlx::query_scalar(HOLDS_FILES)
             .bind(by.scope)
             .bind(by.plugin)
-            .fetch_one(&self.db)
+            .fetch_one(&self.access.db)
             .await?)
     }
 
-    pub async fn file_for_viewer(&self, by: Giving<'_>, node: i64) -> CapabilityResult<Entry> {
+    pub async fn for_viewer(&self, by: Giving<'_>, node: i64) -> CapabilityResult<Entry> {
         if !self.holds_files(by).await? {
             return Err(CapabilityError::NotFound);
         }
         let holder = (by.tenant, by.plugin);
-        let access = self.access_of(holder, Some(by.person), node).await?;
+        let access = self.access.access_of(holder, Some(by.person), node).await?;
         Ok(access.entry)
     }
 
-    pub async fn give_file(
+    pub async fn give_chosen(
         &self,
         by: Giving<'_>,
         wanted: FileGrant,
@@ -114,7 +128,7 @@ impl Capabilities {
         self.give(by, wanted, false).await
     }
 
-    pub async fn give_opened_file(
+    pub async fn give_opened(
         &self,
         by: Giving<'_>,
         wanted: FileGrant,
@@ -131,7 +145,7 @@ impl Capabilities {
         if !self.holds_files(by).await? {
             return Err(CapabilityError::Denied);
         }
-        let (db, ctx) = self.drive_of(by.person)?;
+        let (db, ctx) = self.access.as_person(by.person);
         let mut tx = db.begin();
         let c = tx.conn().await.map_err(refused)?;
         let home = find(c, &ctx, Which::Path(&[])).await.and_then(only);
@@ -158,7 +172,7 @@ impl Capabilities {
         if !self.holds_files(by).await? {
             return Ok(None);
         }
-        let (db, ctx) = self.drive_of(by.person)?;
+        let (db, ctx) = self.access.as_person(by.person);
         let mut c = db.connection().await.map_err(refused)?;
         let found = find(&mut c, &ctx, Which::Ids(&[wanted.node])).await;
         drop(c);
@@ -173,14 +187,14 @@ impl Capabilities {
             node: wanted.node,
             can_write: wanted.can_write && can_change,
         };
-        let mut tx = self.db.begin().await?;
+        let mut tx = self.access.db.begin().await?;
         let given = record_gift(&mut tx, by, given, by_opening).await?;
         tx.commit().await?;
         Ok(Some(given))
     }
 
-    pub async fn take_back_file(&self, by: Giving<'_>, node: i64) -> CapabilityResult<()> {
-        let mut tx = self.db.begin().await?;
+    pub async fn take_back(&self, by: Giving<'_>, node: i64) -> CapabilityResult<()> {
+        let mut tx = self.access.db.begin().await?;
         let removed = sqlx::query(TAKE_BACK)
             .bind(by.tenant)
             .bind(by.plugin)
@@ -199,18 +213,15 @@ impl Capabilities {
         Ok(())
     }
 
-    pub async fn files_given_by(
-        &self,
-        tenant: &str,
-        person: i64,
-    ) -> CapabilityResult<Vec<GivenFile>> {
+    pub async fn given_by(&self, tenant: &str, person: i64) -> CapabilityResult<Vec<GivenFile>> {
         let mut given: Vec<GivenFile> = sqlx::query_as(MINE)
             .bind(tenant)
             .bind(person)
-            .fetch_all(&self.db)
+            .fetch_all(&self.access.db)
             .await?;
         let nodes: Vec<i64> = given.iter().map(|one| one.node_id).collect();
         let names: HashMap<i64, String> = self
+            .access
             .seen(person, &nodes)
             .await?
             .into_iter()
@@ -220,5 +231,16 @@ impl Capabilities {
             one.name = names.get(&one.node_id).cloned();
         }
         Ok(given)
+    }
+
+    pub(in crate::capabilities) async fn drop_unused(
+        &self,
+        now_seconds: i64,
+    ) -> CapabilityResult<()> {
+        sqlx::query(DROP_UNUSED)
+            .bind(now_seconds - UNUSED_AFTER_SECONDS)
+            .execute(&self.access.db)
+            .await?;
+        Ok(())
     }
 }

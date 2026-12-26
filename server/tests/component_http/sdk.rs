@@ -1,6 +1,5 @@
-use acloud_base::secret::unix_now;
 use acloud_core::Cloud;
-use acloud_core::capabilities::{Capabilities, now_millis};
+use acloud_core::capabilities::{SearchIndex, now_millis};
 use acloud_core::plugins::DEFAULT_COMPONENT_SCOPE;
 use acloud_core::testing::notices::listed;
 use app::support::Account;
@@ -131,8 +130,8 @@ async fn bell(world: &World) -> Vec<String> {
 
 async fn found(world: &World, account: &Account, word: &str) -> String {
     let cloud = world.app.resolve::<Cloud>().await;
-    Capabilities::new(cloud.db.clone())
-        .prepare_work(DEFAULT_COMPONENT_SCOPE, unix_now() * 1_000_000)
+    SearchIndex::new(cloud.db.clone())
+        .take_in(DEFAULT_COMPONENT_SCOPE)
         .await
         .expect("the plugin's entries");
     cloud.search.index_now().await.expect("the index");

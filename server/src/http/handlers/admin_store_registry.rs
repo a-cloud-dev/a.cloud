@@ -55,7 +55,8 @@ pub async fn add_registry(
     require_registry_key(&pub_key)?;
     let created = cloud
         .plugins
-        .upsert_registry(&PluginRegistry {
+        .registries
+        .upsert(&PluginRegistry {
             id,
             name: input.name.trim().to_owned(),
             url: input.url.trim().to_owned(),
@@ -79,7 +80,8 @@ pub async fn sync_registry(
 ) -> Result<Redirect> {
     let reg = cloud
         .plugins
-        .list_registries()
+        .registries
+        .list()
         .await?
         .into_iter()
         .find(|row| row.id == id)
@@ -96,7 +98,7 @@ pub async fn sync_registry(
 }
 
 pub(crate) async fn store_view(cloud: &Cloud) -> Result<PluginStoreView> {
-    let registries = cloud.plugins.list_registries().await?;
+    let registries = cloud.plugins.registries.list().await?;
     Ok(PluginStoreView {
         registries: registries.iter().map(registry_view).collect(),
     })

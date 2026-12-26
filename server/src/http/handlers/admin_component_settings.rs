@@ -30,7 +30,8 @@ pub(crate) async fn write(
 ) -> Result<Redirect> {
     let manifest = cloud
         .plugins
-        .get_plugin(&plugin)
+        .inventory
+        .plugin(&plugin)
         .await?
         .as_ref()
         .and_then(manifest_of)
