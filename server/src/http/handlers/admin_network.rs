@@ -10,7 +10,7 @@ use laravel::inertia::{self, Page, props};
 use laravel::prelude::*;
 use laravel::validation::Valid;
 
-use crate::config::{CloudConfig, ClusterConfig};
+use crate::config::ClusterConfig;
 use crate::http::middleware::zone::ResolvedZone;
 use crate::http::{Failure, Result};
 use crate::support::Account;
@@ -128,14 +128,8 @@ pub async fn show(
     Ok(inertia::render("admin/Network", props! { network }))
 }
 
-fn keep_reachable(
-    after: &ZoneSnapshot,
-    resolved: &ResolvedZone,
-    (cluster, config): (&ClusterConfig, &CloudConfig),
-    field: &str,
-) -> Result<()> {
-    let is_header_heard = cluster.trust_zone_header
-        && (!config.trusted_networks().is_empty() || resolved.origin.proxy_header.is_some());
+fn keep_reachable(after: &ZoneSnapshot, resolved: &ResolvedZone, field: &str) -> Result<()> {
+    let is_header_heard = resolved.origin.proxy_header.is_some();
     match refusal_to_save(after, &resolved.origin, is_header_heard) {
         Some(refusal) => Err(Failure::invalid(field, refusal.code())),
         None => Ok(()),
@@ -145,8 +139,6 @@ fn keep_reachable(
 pub async fn update_zones(
     Authenticated(_account): Authenticated<Account>,
     cloud: Inject<Cloud>,
-    cluster: Section<ClusterConfig>,
-    config: Section<CloudConfig>,
     Extension(resolved): Extension<ResolvedZone>,
     Valid(input): Valid<ZonesInput>,
 ) -> Result<Redirect> {
@@ -176,7 +168,7 @@ pub async fn update_zones(
         .zones
         .retain(|kept| zones.iter().all(|zone| zone.id != kept.id));
     after.zones.extend(zones.iter().cloned());
-    keep_reachable(&after, &resolved, (&cluster, &config), "zones")?;
+    keep_reachable(&after, &resolved, "zones")?;
     cloud.access.save_zones(&zones).await?;
     Ok(Redirect::back())
 }
@@ -184,8 +176,6 @@ pub async fn update_zones(
 pub async fn update_policies(
     Authenticated(_account): Authenticated<Account>,
     cloud: Inject<Cloud>,
-    cluster: Section<ClusterConfig>,
-    config: Section<CloudConfig>,
     Extension(resolved): Extension<ResolvedZone>,
     Valid(input): Valid<PoliciesInput>,
 ) -> Result<Redirect> {
@@ -212,7 +202,7 @@ pub async fn update_policies(
             (key, policy.clone())
         })
         .collect();
-    keep_reachable(&after, &resolved, (&cluster, &config), "policies")?;
+    keep_reachable(&after, &resolved, "policies")?;
     cloud.access.save_policies(&policies).await?;
     Ok(Redirect::back())
 }
