@@ -1,6 +1,6 @@
 export type PersonEntry = { id: string; title: string; description?: string; file?: string; typed?: boolean; invalid?: boolean }
 
-export const MOST_ENTRIES = 100
+const MOST_ENTRIES = 100
 const LONGEST = 500
 const SEPARATORS = new Set([',', ';', '\n', '\r', '\t'])
 const CLOSERS: Partial<Record<string, string>> = { '"': '"', '<': '>' }

@@ -1,6 +1,6 @@
 import type { Json } from '@a-cloud/ui/protocol'
 
-export type Remembered = Record<string, Json>
+type Remembered = Record<string, Json>
 
 export function readRemembered(key: string): Remembered {
   try {

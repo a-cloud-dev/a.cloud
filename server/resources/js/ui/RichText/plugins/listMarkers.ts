@@ -7,7 +7,7 @@ import { computeMarkers, type ListEntry } from '../schema/listMarkers'
 
 const TEXT_BLOCKS = new Set(['paragraph', 'heading'])
 
-export type Reading = { mayTick: () => boolean; toggle: (pos: number) => void }
+type Reading = { mayTick: () => boolean; toggle: (pos: number) => void }
 
 function checkbox(reading: Reading, node: PmNode, done: boolean, getPos: () => number | undefined): HTMLElement {
   return tickBox(done, !reading.mayTick(), node.textContent, () => {

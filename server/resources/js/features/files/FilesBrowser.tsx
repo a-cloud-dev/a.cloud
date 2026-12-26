@@ -35,7 +35,7 @@ import { selectEverything as selectEverythingIn, nextCursor } from './selectEver
 import { filterParams, filtersFrom, nextSorting, parseParams, sortingFrom, withParams, type SortKey, type ViewKind, type ViewParams } from './viewState'
 import { SearchIcon } from 'lucide-react'
 
-export type BrowserSource = {
+type BrowserSource = {
   view: ViewKind
   entries: readonly FileEntry[]
   total?: number

@@ -6,7 +6,7 @@ import { gridKeys } from '../keys'
 import { grouped } from './entries'
 import { useRibbon } from './values'
 
-export type Palette = Omit<Extract<RibbonSmall, { kind: 'colour' }>, 'kind' | 'icon' | 'id' | 'label'>
+type Palette = Omit<Extract<RibbonSmall, { kind: 'colour' }>, 'kind' | 'icon' | 'id' | 'label'>
 
 const HEX = /^#?([0-9a-f]{6})$/i
 const COLUMNS = 8

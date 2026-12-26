@@ -1,8 +1,6 @@
 import type { Interval } from './machine'
 import type { Config } from './machine'
 
-export const GUTTER_PX = 56
-export const PHONE_GUTTER_PX = 40
 export const MIN_BLOCK_PX = 18
 export const LANE_PX = 7
 export const MINUTES_PER_DAY = 1440
@@ -12,7 +10,7 @@ export function machineConfig(hourHeight: number): Config {
   return { snap, thresholdPx: 4, minLength: snap, defaultLength: 60, dayMinutes: MINUTES_PER_DAY }
 }
 
-export type PreviewSegment = { dayIndex: number; startMinute: number; endMinute: number; continuesBefore: boolean; continuesAfter: boolean }
+type PreviewSegment = { dayIndex: number; startMinute: number; endMinute: number; continuesBefore: boolean; continuesAfter: boolean }
 
 export function previewSegments(interval: Interval, days: readonly number[]): PreviewSegment[] {
   const out: PreviewSegment[] = []

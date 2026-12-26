@@ -18,7 +18,7 @@ export type UploadDeps = {
   isAbort: (failure: unknown) => boolean
 }
 
-export const MAX_PARALLEL = 4
+const MAX_PARALLEL = 4
 
 export class UploadRunner {
   private readonly queue = createStore<QueueState>(emptyQueue)

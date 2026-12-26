@@ -9,7 +9,7 @@ const TABLE_PAD = 366 * MS_DAY
 const FIRST_KNOWN = Date.UTC(1900, 0, 1)
 const LAST_KNOWN = Date.UTC(2201, 0, 1)
 
-export type ZoneId = string
+type ZoneId = string
 
 export class ZoneTable {
   readonly zone: ZoneId
@@ -101,35 +101,22 @@ export function zoneTable(zone: ZoneId): ZoneTable {
   return created
 }
 
-export function isValidZone(zone: string): boolean {
-  try {
-    new Intl.DateTimeFormat('en', { timeZone: zone })
-    return true
-  } catch {
-    return false
-  }
-}
-
 export function dayNumberOf(local: number): number {
   return Math.floor(local / MS_DAY)
-}
-
-export function localOfDay(day: number): number {
-  return day * MS_DAY
 }
 
 export function isoWeekday(day: number): number {
   return (((day + 3) % 7) + 7) % 7 + 1
 }
 
-export type YearMonthDay = { year: number; month: number; day: number }
+type YearMonthDay = { year: number; month: number; day: number }
 
 export function ymdOfDay(day: number): YearMonthDay {
   const date = new Date(day * MS_DAY)
   return { year: date.getUTCFullYear(), month: date.getUTCMonth() + 1, day: date.getUTCDate() }
 }
 
-export function dayOfYmd(year: number, month: number, day: number): number {
+function dayOfYmd(year: number, month: number, day: number): number {
   return Math.floor(Date.UTC(year, month - 1, day) / MS_DAY)
 }
 
@@ -145,11 +132,6 @@ export function monthStartDay(day: number): number {
   return dayOfYmd(year, month, 1)
 }
 
-export function daysInMonthOf(day: number): number {
-  const { year, month } = ymdOfDay(day)
-  return dayOfYmd(year, month + 1, 1) - dayOfYmd(year, month, 1)
-}
-
 export function startOfWeekDay(day: number, weekStart: number): number {
   const offset = (isoWeekday(day) - weekStart + 7) % 7
   return day - offset
@@ -163,10 +145,6 @@ export function isoWeekNumber(day: number): number {
 
 export function formatLocalDate(day: number): string {
   return new Date(day * MS_DAY).toISOString().slice(0, 10)
-}
-
-export function minutesOfLocal(local: number): number {
-  return (local - dayNumberOf(local) * MS_DAY) / MS_MINUTE
 }
 
 export function dayOfIso(text: string): number {

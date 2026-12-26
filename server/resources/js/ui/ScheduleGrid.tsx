@@ -18,7 +18,7 @@ import { dayNumberOf, dayOfIso, formatLocalDate, zoneTable } from './schedule/ti
 import { TimeGrid } from './schedule/TimeGrid'
 import type { ScheduleAnchor, ScheduleGridProps, ScheduleLane, ScheduleWorkHours } from './schedule/types'
 
-export type { ScheduleAction, ScheduleAnchor, ScheduleChange, ScheduleDraft, ScheduleEntry, ScheduleGridProps, ScheduleLane, ScheduleSpan, ScheduleView, ScheduleWorkHours } from './schedule/types'
+export type { ScheduleAnchor, ScheduleEntry, ScheduleGridProps, ScheduleSpan, ScheduleView } from './schedule/types'
 
 const MonthGrid = lazyView(() => import('./schedule/MonthGrid').then((module) => module.MonthGrid), null)
 const EntryList = lazyView(() => import('./schedule/EntryList').then((module) => module.EntryList), null)

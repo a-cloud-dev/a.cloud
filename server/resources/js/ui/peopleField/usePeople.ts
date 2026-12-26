@@ -15,7 +15,7 @@ export type PeopleState = {
   suggestedOnly?: boolean
 }
 
-export type PeopleRefs = { input: RefObject<HTMLInputElement | null>; chips: RefObject<(HTMLElement | null)[]> }
+type PeopleRefs = { input: RefObject<HTMLInputElement | null>; chips: RefObject<(HTMLElement | null)[]> }
 
 export function usePeople({ value, onChange, found, onSearch, suggestedOnly = false }: PeopleState, refs: PeopleRefs) {
   const t = useT()

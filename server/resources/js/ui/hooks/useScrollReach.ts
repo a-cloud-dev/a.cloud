@@ -3,7 +3,7 @@ import { sideways } from '../keys'
 import { frame } from '../timers'
 import { useMediaQuery } from './useMediaQuery'
 
-export type Reach = { back: boolean; forward: boolean }
+type Reach = { back: boolean; forward: boolean }
 
 const PAGE = 0.8
 

@@ -18,11 +18,11 @@ export function parsePaneWidth(raw: string, fallback: number, minWidth: number, 
   return Math.min(maxWidth, Math.max(minWidth, parsed))
 }
 
-export function paneStorageKey(storageKey: string): string {
+function paneStorageKey(storageKey: string): string {
   return `${STORAGE_PREFIX}${storageKey}`
 }
 
-export function usePaneWidth(storageKey: string, defaultWidth: number, minWidth: number, maxWidth: number): number {
+function usePaneWidth(storageKey: string, defaultWidth: number, minWidth: number, maxWidth: number): number {
   const stored = useStoredValue(paneStorageKey(storageKey), '')
   return parsePaneWidth(stored, defaultWidth, minWidth, maxWidth)
 }
