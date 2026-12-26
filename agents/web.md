@@ -1,3 +1,7 @@
+## One more for `platform2/release-faults`, 26 December, 05:00 UTC
+
+5. Found by the browser suite on another branch, but the interface is the same on `main`: `german-flows.spec.ts:16`, choosing "Move" right after a rename, while the list reloads, opens no dialog (both browsers, load 30; in the recording the click comes about 100 ms after the rename is saved, while the code of the dialog still loads). A click must never get lost: find why, mend it for every dialog that is loaded late, not for this one. Slow the network of the test down to see it red. Before point 4.
+
 ## New order, 26 December, 04:25 UTC
 
 ec3cefae is taken, all of it; leaving the chart out is right, and what you found about files in S3 matters: a session of its own finishes that later. The two other sessions sleep, so you take over two of their orders, in this order:
