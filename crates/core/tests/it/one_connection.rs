@@ -241,6 +241,10 @@ async fn files_are_written_over_one_connection(pool: PgPool) {
             is_starred
         ));
     }
+    let mut tx = s.db.begin();
+    let live = acloud_files::purge(&mut tx, &ctx, &[made]).await;
+    assert!(matches!(live, Err(Error::NotFound)));
+    drop(tx);
     commit!(s, |tx| acloud_files::trash(tx, &ctx, &[made, beside]));
     commit!(s, |tx| acloud_files::restore(tx, &ctx, &[made]));
     commit!(s, |tx| acloud_files::purge(tx, &ctx, &[beside]));

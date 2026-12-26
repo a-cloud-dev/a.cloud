@@ -112,11 +112,11 @@ pub async fn purge(tx: &mut Tx, ctx: &Ctx<'_>, ids: &[i64]) -> Result<()> {
     let mut allowed: HashSet<i64> = HashSet::new();
     for id in ids {
         let [held] = load(c, ctx, &owners, [*id]).await?;
+        if held.node.trashed_at.is_none() {
+            return Err(Error::NotFound);
+        }
         if allowed.insert(held.node.owner_id) {
             require_bin(c, ctx, held.node.owner_id).await?;
-        }
-        if held.node.trashed_at.is_none() {
-            return Err(Error::Forbidden);
         }
         sqlx::query(PURGE_TREE).bind(id).execute(&mut *c).await?;
     }
