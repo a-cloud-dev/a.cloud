@@ -1,6 +1,6 @@
 use super::Resources;
-use std::collections::hash_map::Entry;
-use std::collections::{BTreeSet, HashMap};
+use std::collections::hash_map;
+use std::collections::{BTreeSet, HashMap, HashSet};
 
 use sqlx::{PgConnection, PgPool};
 
@@ -11,12 +11,91 @@ const SEEN_BY: &str = include_str!("../../../sql/plugins/seen_by.sql");
 
 pub(crate) type Subject = (String, String);
 
+#[derive(Clone, PartialEq, Eq, Hash, sqlx::FromRow)]
+struct About {
+    tenant: String,
+    plugin: String,
+    kind: String,
+    id: String,
+}
+
 #[derive(sqlx::FromRow)]
 struct Seen {
+    #[sqlx(flatten)]
+    about: About,
     person: i64,
     groups: Vec<i64>,
     #[sqlx(flatten)]
     granted: Granted,
+}
+
+pub(crate) struct Entry {
+    pub id: i64,
+    pub tenant: String,
+    pub plugin: String,
+    pub subjects: Vec<Subject>,
+}
+
+impl Entry {
+    fn about(&self, (kind, id): &Subject) -> About {
+        About {
+            tenant: self.tenant.clone(),
+            plugin: self.plugin.clone(),
+            kind: kind.clone(),
+            id: id.clone(),
+        }
+    }
+}
+
+async fn seen_by(
+    db: &mut PgConnection,
+    asked: &[About],
+    people: &[i64],
+) -> Result<Vec<Seen>, sqlx::Error> {
+    let each = |part: fn(&About) -> &str| asked.iter().map(part).collect::<Vec<_>>();
+    sqlx::query_as(SEEN_BY)
+        .bind(each(|one| &one.tenant))
+        .bind(each(|one| &one.plugin))
+        .bind(each(|one| &one.kind))
+        .bind(each(|one| &one.id))
+        .bind(people)
+        .fetch_all(db)
+        .await
+}
+
+pub(crate) async fn entries_seen(
+    db: &mut PgConnection,
+    rules: &PluginRules,
+    entries: &[Entry],
+    person: i64,
+) -> Result<HashSet<i64>, sqlx::Error> {
+    let asked: Vec<About> = entries
+        .iter()
+        .flat_map(|entry| entry.subjects.iter().map(|subject| entry.about(subject)))
+        .collect();
+    let found = seen_by(&mut *db, &asked, &[person]).await?;
+    let held: HashMap<&About, &Seen> = found.iter().map(|seen| (&seen.about, seen)).collect();
+    let mut declarations = Declarations::default();
+    let mut visible = HashSet::new();
+    for entry in entries {
+        let audience = Audience {
+            tenant: &entry.tenant,
+            plugin: &entry.plugin,
+            digest: None,
+        };
+        let mut is_seen = !entry.subjects.is_empty();
+        for subject in &entry.subjects {
+            let declared = declarations.of(&mut *db, &audience, &subject.0).await?;
+            let seen = held.get(&entry.about(subject));
+            is_seen &= declared
+                .zip(seen)
+                .is_some_and(|(declared, seen)| audience.sees(rules, declared, seen));
+        }
+        if is_seen {
+            visible.insert(entry.id);
+        }
+    }
+    Ok(visible)
 }
 
 pub(crate) struct Audience<'a> {
@@ -44,8 +123,8 @@ impl Declarations {
             kind.to_owned(),
         );
         let known = match self.0.entry(question) {
-            Entry::Occupied(known) => known.into_mut(),
-            Entry::Vacant(open) => {
+            hash_map::Entry::Occupied(known) => known.into_mut(),
+            hash_map::Entry::Vacant(open) => {
                 let shown = Shown {
                     tenant: audience.tenant,
                     plugin: audience.plugin,
@@ -123,15 +202,14 @@ impl Audience<'_> {
         (declared, id): (&PluginKind, &str),
         people: &[i64],
     ) -> Result<BTreeSet<i64>, sqlx::Error> {
-        let found: Vec<Seen> = sqlx::query_as(SEEN_BY)
-            .bind(self.tenant)
-            .bind(self.plugin)
-            .bind(&declared.kind)
-            .bind(id)
-            .bind(people)
-            .fetch_all(db)
-            .await?;
-        Ok(found
+        let about = About {
+            tenant: self.tenant.to_owned(),
+            plugin: self.plugin.to_owned(),
+            kind: declared.kind.clone(),
+            id: id.to_owned(),
+        };
+        Ok(seen_by(db, &[about], people)
+            .await?
             .iter()
             .filter(|seen| self.sees(rules, declared, seen))
             .map(|seen| seen.person)

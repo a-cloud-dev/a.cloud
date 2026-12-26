@@ -3,6 +3,8 @@
 #[path = "../it/common.rs"]
 mod common;
 
+mod agents;
+mod crowding;
 mod embeddings;
 mod freshness;
 mod kit;

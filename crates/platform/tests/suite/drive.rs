@@ -1,7 +1,6 @@
 use acloud_core::capabilities::{
     CallBlobs, CapabilityError, FileGrant, Giving, Invocation, Keep, Principal,
 };
-use acloud_core::shares::{NewGrantee, PasswordChange, ShareTerms};
 use acloud_core::testing::filing::Put;
 use acloud_core::testing::history::versions;
 use acloud_core::testing::locks::lock as take_lock;
@@ -9,6 +8,7 @@ use acloud_core::testing::plugin_store as store;
 use acloud_files::Permissions;
 use acloud_files::blobs::BlobStream;
 use acloud_files::locks::NewLock;
+use acloud_files::shares::{Grantee, Terms};
 use bytes::Bytes;
 
 use crate::harness::{Env, NOTES, OTHER, SCOPE};
@@ -68,14 +68,14 @@ pub(crate) async fn give(env: &Env, person: i64, node: i64, can_write: bool) -> 
 }
 
 pub(crate) async fn share(env: &Env, node: i64, permissions: Permissions) -> i64 {
-    let terms = ShareTerms {
+    let terms = Terms {
         permissions,
         expires_at: None,
-        password: PasswordChange::Keep,
+        password: None,
     };
     env.cloud
-        .shares
-        .create(env.ada, node, NewGrantee::User(env.bob), terms)
+        .shares()
+        .create(env.ada, node, Grantee::Person(env.bob), terms)
         .await
         .unwrap()
         .id
@@ -171,7 +171,7 @@ async fn a_share_taken_away_or_a_choice_taken_back_works_on_the_very_next_call()
 
     give(&env, env.bob, node, false).await.unwrap();
     assert!(get(&env, env.bob, node).await.starts_with("ok:file:"));
-    env.cloud.shares.delete(env.ada, share_id).await.unwrap();
+    env.cloud.shares().delete(env.ada, share_id).await.unwrap();
     assert_eq!(get(&env, env.bob, node).await, "err:not-found:");
     assert_eq!(get(&env, env.ada, node).await, "err:not-found:");
 

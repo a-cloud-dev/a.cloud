@@ -1,6 +1,7 @@
 use std::time::Duration;
 
 use acloud_api::{Person, SearchAnswer};
+use acloud_base::Ctx;
 use acloud_base::secret::unix_now;
 use acloud_core::Cloud;
 use acloud_core::access::{TargetKind, decide};
@@ -172,6 +173,7 @@ async fn answer(
     let limit =
         usize::try_from(term.limit.unwrap_or(DEFAULT_LIMIT).clamp(1, MAX_LIMIT)).unwrap_or(5);
     let me = account.user.id;
+    let ctx = Ctx::person(me, &cloud.iam);
     let mode = match term.mode.as_deref() {
         Some("full") => Mode::Full,
         _ => Mode::Instant,
@@ -179,7 +181,7 @@ async fn answer(
     let (snapshot, trust) = zone::resolve_request_trust(http_request, &cloud, cluster).await?;
     let req = request(&term, mode, limit);
     if query.is_empty() || term.mode.is_some() {
-        let found = cloud.find_in_trust(me, &req, (&snapshot, &trust)).await?;
+        let found = cloud.find_in_trust(&ctx, &req, (&snapshot, &trust)).await?;
         return Ok(Json(search_views::answer(&found, |offset| {
             offset.to_string()
         })));
@@ -187,7 +189,7 @@ async fn answer(
     let budget = term.patience().or_longer(PART_TIMEOUT);
     let can = |app| decide(&snapshot, &trust, TargetKind::App, app).is_allowed();
     let (found, files, people) = tokio::join!(
-        cloud.find_in_trust(me, &req, (&snapshot, &trust)),
+        cloud.find_in_trust(&ctx, &req, (&snapshot, &trust)),
         gated_part(
             can("files"),
             ("files", budget),

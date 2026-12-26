@@ -1,4 +1,4 @@
-use acloud_files::{Entry, Of};
+use acloud_files::{Entry, Of, whole};
 use axum::body::Body;
 use axum::response::Response;
 use sqlx::PgConnection;
@@ -8,7 +8,7 @@ use crate::dav::files_row::{FileRow, NO_DEAD};
 use crate::dav::path::{Area, encode_path};
 use crate::dav::props::{Prop, columns, file_defaults};
 use crate::dav::render::{Ctx, Multistatus, wants_minimal};
-use crate::dav::resolve::{all, entry_at, entry_path, trails};
+use crate::dav::resolve::{entry_at, entry_path, trails};
 use crate::dav::state::Call;
 use crate::dav::xml::request::{filter_files, read_xml};
 
@@ -33,7 +33,7 @@ pub(crate) async fn handle(call: Call, body: Body) -> Result<Response, DavError>
     }
     let mut c = call.cloud().base.connection().await?;
     let found = if filter.favorite {
-        all(&mut c, &call.ctx(), Of::Starred).await?
+        whole(&mut c, &call.ctx(), Of::Starred).await?
     } else {
         Vec::new()
     };

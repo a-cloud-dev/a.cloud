@@ -1,6 +1,6 @@
 # Database image
 
-`ghcr.io/a-cloud-dev/a.cloud-db` is PostgreSQL 17 (Alpine) with pgvector 0.8.1, built from `deploy/Dockerfile.db` by `.github/workflows/db-image.yml` for amd64 and arm64. The workflow starts the image with 1 GB, checks the tuning and the `vector` extension, and publishes `17-pgvector0.8.1`. For a release it also publishes the version, before the image of a.cloud with the same version, and `latest`; a preview such as `v0.8.0-rc.1` does not become `latest`. It runs only while GitHub Actions is switched on (`docs/ci.md`), and `cargo xtask ci` does not replace it.
+`ghcr.io/a-cloud-dev/a.cloud-db` is PostgreSQL 17 (Alpine) with pgvector 0.8.4, built from `deploy/Dockerfile.db` by `.github/workflows/db-image.yml` for amd64 and arm64. The workflow starts the image with 1 GB, checks the tuning and the `vector` extension, and publishes `17-pgvector0.8.4`. For a release it also publishes the version, before the image of a.cloud with the same version, and `latest`; a preview such as `v0.8.0-rc.1` does not become `latest`. It runs only while GitHub Actions is switched on (`docs/ci.md`), and `cargo xtask ci` does not replace it.
 
 The image is built from the root of the repository (`docker build --file deploy/Dockerfile.db .`), because it carries `LICENSE`, `NOTICE` and `THIRD-PARTY-LICENCES.txt` in `/usr/local/share/licenses/a.cloud`, beside the licence of pgvector out of the archive it is built from.
 
@@ -22,6 +22,8 @@ At start `deploy/db-tune.sh` reads the container's memory limit (cgroup, else th
 | `log_min_duration_statement` | 1000 ms | `PG_LOG_MIN_DURATION_STATEMENT` |
 
 `PG_MEMORY_MB` replaces the measured memory. Any other setting goes after the command, as with the plain PostgreSQL image: `command: ["postgres", "-c", "log_statement=ddl"]`. In `deploy/compose.yml` the memory comes from `DB_MEMORY` (1g by default); raise it and the settings follow.
+
+At start the server brings the `vector` extension of its database to the version in the image (`ALTER EXTENSION vector UPDATE`). It does not rebuild an index. Whoever keeps a database that ran pgvector older than 0.8.3 runs `REINDEX INDEX search_chunk_vec_hnsw` once, because those versions could damage such an index while vacuuming.
 
 ## Connections per app process
 

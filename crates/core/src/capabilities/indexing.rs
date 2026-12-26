@@ -5,7 +5,7 @@ use acloud_search::{Body, Doc, Kind, Ref, document, put};
 use serde_json::{Value, json};
 use sqlx::{PgConnection, PgPool};
 
-use super::authorization::{Audience, Declarations};
+use super::authorization::{Entry, entries_seen};
 use super::notices::{app_path, check_subjects, subjects};
 use super::work::{Delivery, Effect, WorkQueue, check_id};
 use super::{CapabilityError, CapabilityResult};
@@ -120,29 +120,17 @@ pub(crate) async fn visible_entries(
         .bind(ids)
         .fetch_all(&mut *connection)
         .await?;
-    let rules = PluginRules::load(&mut *connection).await?;
-    let mut declarations = Declarations::default();
-    let mut visible = HashSet::new();
-    for (id, tenant, plugin, about) in &rows {
-        let audience = Audience {
+    let entries: Vec<Entry> = rows
+        .into_iter()
+        .map(|(id, tenant, plugin, about)| Entry {
+            id,
             tenant,
             plugin,
-            digest: None,
-        };
-        let seeing = audience
-            .who_sees(
-                &mut *connection,
-                &rules,
-                &mut declarations,
-                &subject_pairs(about),
-                &[user],
-            )
-            .await?;
-        if seeing.contains(&user) {
-            visible.insert(*id);
-        }
-    }
-    Ok(visible)
+            subjects: subject_pairs(&about),
+        })
+        .collect();
+    let rules = PluginRules::load(&mut *connection).await?;
+    Ok(entries_seen(connection, &rules, &entries, user).await?)
 }
 
 pub(crate) async fn readable_entries(

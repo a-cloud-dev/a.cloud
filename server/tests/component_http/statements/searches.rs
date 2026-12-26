@@ -16,23 +16,23 @@ async fn a_search_in_one_app_and_over_everything_stays_within_its_statements() {
     one.within(&bounds(&[
         ("grants", 1),
         ("other", 9),
-        ("person", 22),
+        ("person", 3),
         ("ping", 35),
         ("rules", 2),
         ("session", 1),
     ]));
     full.within(&bounds(&[
-        ("other", 7),
-        ("person", 24),
+        ("other", 11),
+        ("person", 6),
         ("ping", 34),
-        ("rules", 2),
+        ("rules", 4),
         ("session", 1),
     ]));
     instant.within(&bounds(&[
-        ("other", 5),
-        ("person", 24),
+        ("other", 7),
+        ("person", 5),
         ("ping", 32),
-        ("rules", 2),
+        ("rules", 3),
         ("session", 1),
     ]));
 }

@@ -1,9 +1,9 @@
 use crate::common::*;
 use acloud_base::Error;
-use acloud_core::shares::{NewGrantee, PasswordChange, ShareTerms};
 use acloud_core::testing::filing::Target;
 use acloud_core::testing::history;
 use acloud_files::Permissions;
+use acloud_files::shares::{Grantee, Terms};
 use sqlx::PgPool;
 
 fn target(parent_id: i64, name: &str) -> Target {
@@ -22,28 +22,25 @@ async fn share_creation_rules_are_enforced(db: PgPool) {
     let cat = user(&w, "cat").await;
     let ar = root_id(&w, ann).await;
     let docs = dir(&w, ann, ar, "docs").await.node.id;
-    let new = |grantee, permissions| {
-        w.cloud
-            .shares
-            .create(ann, docs, grantee, terms(permissions))
-    };
+    let shares = w.cloud.shares();
+    let new = |grantee, permissions| shares.create(ann, docs, grantee, terms(permissions));
     assert!(matches!(
-        new(NewGrantee::User(ann), Permissions::READ).await,
+        new(Grantee::Person(ann), Permissions::READ).await,
         Err(Error::Invalid { .. })
     ));
-    let past = ShareTerms {
+    let past = Terms {
         permissions: Permissions::READ,
         expires_at: Some(1),
-        password: PasswordChange::Keep,
+        password: None,
     };
     let expired = w
         .cloud
-        .shares
-        .create(ann, docs, NewGrantee::Link, past)
+        .shares()
+        .create(ann, docs, Grantee::Link, past)
         .await;
     assert!(matches!(expired, Err(Error::Invalid { .. })));
-    let link = new(NewGrantee::Link, Permissions::READ).await.unwrap();
-    let acloud_core::shares::Grantee::Link { token, .. } = &link.grantee else {
+    let link = new(Grantee::Link, Permissions::READ).await.unwrap();
+    let acloud_files::shares::SharedWith::Link { token, .. } = &link.with else {
         panic!("not a link")
     };
     assert_eq!(token.len(), 15);
@@ -51,53 +48,54 @@ async fn share_creation_rules_are_enforced(db: PgPool) {
     share_with(&w, ann, docs, bob, reshare).await;
     let above = w
         .cloud
-        .shares
-        .create(bob, docs, NewGrantee::User(cat), terms(Permissions::EDITOR))
+        .shares()
+        .create(bob, docs, Grantee::Person(cat), terms(Permissions::EDITOR))
         .await;
     assert!(matches!(above, Err(Error::Forbidden)));
     let inside = w
         .cloud
-        .shares
-        .create(bob, docs, NewGrantee::User(cat), terms(Permissions::READ))
+        .shares()
+        .create(bob, docs, Grantee::Person(cat), terms(Permissions::READ))
         .await
         .unwrap();
     assert_eq!(
         w.cloud
-            .shares
+            .shares()
             .find(cat, inside.id)
             .await
             .err()
             .map(|e| matches!(e, Error::NotFound)),
         Some(true)
     );
-    assert!(w.cloud.shares.find(ann, inside.id).await.is_ok());
-    assert!(w.cloud.shares.find(bob, inside.id).await.is_ok());
+    assert!(w.cloud.shares().find(ann, inside.id).await.is_ok());
+    assert!(w.cloud.shares().find(bob, inside.id).await.is_ok());
     let viewer_only = w
         .cloud
-        .shares
-        .create(cat, docs, NewGrantee::User(ann), terms(Permissions::READ))
+        .shares()
+        .create(cat, docs, Grantee::Person(ann), terms(Permissions::READ))
         .await;
     assert!(matches!(viewer_only, Err(Error::Forbidden)));
     w.cloud
-        .shares
+        .shares()
         .delete(
             ann,
             w.cloud
-                .shares
+                .shares()
                 .of_node(ann, docs)
                 .await
                 .unwrap()
                 .iter()
                 .find(|s| {
-                    s.sharer_id == ann && matches!(s.grantee, acloud_core::shares::Grantee::User(_))
+                    s.sharer.id == ann
+                        && matches!(s.with, acloud_files::shares::SharedWith::Person { .. })
                 })
                 .unwrap()
                 .id,
         )
         .await
         .unwrap();
-    assert!(w.cloud.shares.find(ann, inside.id).await.is_err());
-    assert_eq!(w.cloud.shares.given_by(ann).await.unwrap().len(), 1);
+    assert!(w.cloud.shares().find(ann, inside.id).await.is_err());
+    assert_eq!(w.cloud.shares().given_by(ann).await.unwrap().len(), 1);
 }
 
 #[sqlx::test]
@@ -112,23 +110,23 @@ async fn links_are_confined_to_their_subtree_and_respect_expiry_and_sharer(db: P
     let sibling = dir(&w, ann, ar, "sibling").await.node.id;
     let link = w
         .cloud
-        .shares
+        .shares()
         .create(
             ann,
             shared,
-            NewGrantee::Link,
-            ShareTerms {
+            Grantee::Link,
+            Terms {
                 permissions: Permissions::READ,
                 expires_at: None,
-                password: PasswordChange::Set("link-password-1".into()),
+                password: Some("link-password-1"),
             },
         )
         .await
         .unwrap();
-    let acloud_core::shares::Grantee::Link {
+    let acloud_files::shares::SharedWith::Link {
         token,
         has_password,
-    } = link.grantee
+    } = link.with
     else {
         panic!("not a link")
     };
@@ -140,7 +138,7 @@ async fn links_are_confined_to_their_subtree_and_respect_expiry_and_sharer(db: P
         .await
         .unwrap();
     let files = w.cloud.files();
-    let shares = &w.cloud.shares;
+    let shares = w.cloud.shares();
     assert_eq!(
         shares.link_entry(&token, &[]).await.unwrap().node.id,
         shared

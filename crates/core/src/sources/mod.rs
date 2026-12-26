@@ -1,7 +1,7 @@
 mod apps;
-mod extract;
 mod files;
 mod people;
+mod words;
 mod zones;
 
 use std::sync::Arc;
@@ -10,10 +10,10 @@ use acloud_base::Db;
 use acloud_files::blobs::Blobs;
 use acloud_search::{Search, Sources};
 
-pub use extract::{Extractor, Extractors};
+pub use words::{Reader, Readers};
 
-pub(crate) fn search(base: &Db, blobs: Blobs, extractors: Extractors) -> Search {
-    let files = files::FileSource::new(base.clone(), blobs, extractors);
+pub(crate) fn search(base: &Db, blobs: Blobs, readers: Readers) -> Search {
+    let files = files::FileSource::new(base.clone(), blobs, readers);
     let sources = Sources::new(vec![
         Arc::new(files),
         Arc::new(people::PeopleSource),

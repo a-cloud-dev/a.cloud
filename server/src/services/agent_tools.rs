@@ -1,8 +1,7 @@
 use std::sync::Arc;
 
 use acloud_api::AgentAppOption;
-use acloud_core::Cloud;
-use acloud_core::access::resolve_trust;
+use acloud_core::access::TrustContext;
 use acloud_core::plugins::{DEFAULT_COMPONENT_SCOPE, OfferingApp};
 use acloud_mcp::{AppRefusal, AppReply, AppTool, AppTools};
 use acloud_plugins::{ToolAccess, ToolSection, package::check_tool_input};
@@ -11,15 +10,12 @@ use async_trait::async_trait;
 use axum::http::request::Parts;
 use laravel::Application;
 
-use crate::config::ClusterConfig;
 use crate::services::component_runtime::{ComponentRuntime, ToolFailure};
 
 const MAX_ANSWER: usize = 64 * 1024;
 
 struct InstalledTools {
     app: Application,
-    cloud: Cloud,
-    cluster: ClusterConfig,
 }
 
 fn about_of(tool: &ToolSection) -> String {
@@ -48,28 +44,15 @@ fn tools_of(app: &OfferingApp) -> Vec<AppTool> {
         .collect()
 }
 
-impl InstalledTools {
-    async fn caller(&self, user: i64, from: &Parts, read_only: bool) -> Option<Caller> {
-        let snapshot = self.cloud.access.snapshot().await.ok()?;
-        let header = self
-            .cluster
-            .trust_zone_header
-            .then(|| from.headers.get(&self.cluster.zone_header)?.to_str().ok())
-            .flatten();
-        let address = from
-            .extensions
-            .get::<acloud_core::access::ClientAddress>()
-            .and_then(|stamped| stamped.0.parse().ok());
-        let fixed = self.cluster.effective_zone();
-        let trust = resolve_trust(&snapshot, fixed.as_deref(), header, address);
-        Some(Caller {
-            scope: Scope::new(DEFAULT_COMPONENT_SCOPE),
-            tenant: TenantId::new(DEFAULT_COMPONENT_SCOPE),
-            zone: Zone::new(trust.zone_id.as_str()),
-            identity: Identity::User(user.to_string().into()),
-            read_only,
-        })
-    }
+fn caller(user: i64, from: &Parts, read_only: bool) -> Option<Caller> {
+    let trust = from.extensions.get::<TrustContext>()?;
+    Some(Caller {
+        scope: Scope::new(DEFAULT_COMPONENT_SCOPE),
+        tenant: TenantId::new(DEFAULT_COMPONENT_SCOPE),
+        zone: Zone::new(trust.zone_id.as_str()),
+        identity: Identity::User(user.to_string().into()),
+        read_only,
+    })
 }
 
 fn refusal(failure: ToolFailure) -> AppRefusal {
@@ -88,7 +71,7 @@ fn unavailable() -> AppRefusal {
 #[async_trait]
 impl AppTools for InstalledTools {
     async fn list(&self, user: i64, from: &Parts) -> Vec<AppTool> {
-        let Some(caller) = self.caller(user, from, true).await else {
+        let Some(caller) = caller(user, from, true) else {
             return Vec::new();
         };
         let runtime = self.app.resolve::<ComponentRuntime>().await;
@@ -110,8 +93,7 @@ impl AppTools for InstalledTools {
         input: String,
     ) -> Result<AppReply, AppRefusal> {
         check_tool_input(&tool.schema, &input).map_err(AppRefusal::Invalid)?;
-        let caller = self.caller(user, from, !tool.writes).await;
-        let caller = caller.ok_or_else(unavailable)?;
+        let caller = caller(user, from, !tool.writes).ok_or_else(unavailable)?;
         let runtime = self.app.resolve::<ComponentRuntime>().await;
         let flight = runtime.flight().await.map_err(|_| unavailable())?;
         let call = (tool.tool.clone(), input);
@@ -161,10 +143,6 @@ pub(crate) async fn offering_apps(
     options
 }
 
-pub(crate) fn installed(app: &Application, cloud: &Cloud) -> Arc<dyn AppTools> {
-    Arc::new(InstalledTools {
-        app: app.clone(),
-        cloud: cloud.clone(),
-        cluster: app.config().section::<ClusterConfig>().clone(),
-    })
+pub(crate) fn installed(app: &Application) -> Arc<dyn AppTools> {
+    Arc::new(InstalledTools { app: app.clone() })
 }
