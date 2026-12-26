@@ -1,5 +1,6 @@
 mod answer;
 mod dates;
+mod refusal;
 
 use acloud_base::{Ctx, Error, only};
 use acloud_core::Cloud;
@@ -25,8 +26,6 @@ const GROUP_SHARE: i64 = 1;
 const LINK_SHARE: i64 = 3;
 const REMOTE_SHARE: i64 = 6;
 const REMOTE_GROUP_SHARE: i64 = 9;
-const READ_ONLY: i32 = 1;
-const EVERYTHING: i32 = 31;
 const HIDDEN_PASSWORD: &str = "1";
 const WRONG_DATE: &str = "Invalid date. Format must be YYYY-MM-DD";
 
@@ -138,19 +137,23 @@ pub async fn store(
     let Ok(expires_at) = asked_date(input.expire_date.as_deref()) else {
         return Ok(ocs.failure(404, WRONG_DATE));
     };
-    let default_bits = if input.share_type == LINK_SHARE {
-        READ_ONLY
+    let default = if grantee == Grantee::Link {
+        Permissions::READ
     } else {
-        EVERYTHING
+        entry.permissions
     };
     let terms = Terms {
-        permissions: Permissions::from_bits(input.permissions.unwrap_or(default_bits)),
+        permissions: input.permissions.map_or(default, Permissions::from_bits),
         expires_at,
         password: input.password.as_ref().map(Password::as_str),
     };
     match given(&cloud, user_id, entry.node.id, grantee, &terms).await {
         Ok(share) => Ok(ocs.ok(Teller::new(&cloud, &*previews, user_id).one(&share).await?)),
-        Err(Error::Forbidden) => Ok(ocs.failure(403, "You are not allowed to share this item")),
+        Err(Error::Forbidden) => {
+            let is_link = grantee == Grantee::Link;
+            let reason = refusal::reason(&cloud, user_id, entry.node.id, is_link).await?;
+            Ok(ocs.failure(403, reason))
+        }
         Err(Error::AlreadyExists(_)) => {
             Ok(ocs.failure(403, "Sharing is already enabled for this recipient"))
         }
@@ -195,7 +198,12 @@ pub async fn update(
     };
     match changed(&cloud, user_id, id, &changes).await {
         Err(Error::NotFound) => Ok(ocs.failure(404, "Wrong share ID, share does not exist")),
-        Err(Error::Forbidden) => Ok(ocs.failure(403, "You cannot give more than you have")),
+        Err(Error::Forbidden) => {
+            let share = found(&cloud, user_id, id).await?;
+            let is_link = matches!(share.with, SharedWith::Link { .. });
+            let reason = refusal::reason(&cloud, user_id, share.node_id, is_link).await?;
+            Ok(ocs.failure(403, reason))
+        }
         Ok(share) => Ok(ocs.ok(Teller::new(&cloud, &*previews, user_id).one(&share).await?)),
         Err(Error::Invalid { reason, .. }) => Ok(ocs.failure(400, &reason)),
         Err(error) => Err(error.into()),
