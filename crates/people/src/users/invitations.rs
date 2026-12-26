@@ -108,7 +108,7 @@ impl Users {
     ) -> Result<User> {
         super::validate_username(username)?;
         let hashed = acloud_base::passwords::hash_password(password.to_owned()).await?;
-        let mut tx = self.db.begin().await?;
+        let mut tx = self.base.begin();
         let invitation: Invitation = sqlx::query_as(
             "UPDATE user_invitations SET used_at = $2
              WHERE token_hash = $1 AND used_at IS NULL AND revoked_at IS NULL AND expires_at > $2
@@ -116,7 +116,7 @@ impl Users {
         )
         .bind(digest(token).as_slice())
         .bind(unix_now())
-        .fetch_optional(&mut *tx)
+        .fetch_optional(tx.conn().await?)
         .await?
         .ok_or(Error::NotFound)?;
         let new = NewUser {
@@ -139,7 +139,7 @@ impl Users {
         sqlx::query("INSERT INTO group_members (group_id, user_id) SELECT id, $1 FROM groups WHERE id = ANY($2)")
             .bind(user.id)
             .bind(&invitation.group_ids)
-            .execute(&mut *tx)
+            .execute(tx.conn().await?)
             .await?;
         tx.commit().await?;
         Ok(user)

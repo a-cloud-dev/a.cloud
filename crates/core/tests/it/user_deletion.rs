@@ -1,5 +1,4 @@
 use acloud_base::Error;
-use acloud_core::teams::EDITOR;
 use acloud_core::testing::history;
 use acloud_core::users::deletion::{Fate, Outcome};
 use acloud_core::users::expiry::expiry_cutoff;
@@ -131,7 +130,7 @@ async fn transferring_to_a_team_folder_keeps_links_alive_and_members_in(db: PgPo
     let team = w.cloud.teams.create("Archive", None).await.unwrap();
     w.cloud
         .teams
-        .set_group(team.id, staff, EDITOR)
+        .set_group(team.id, staff, Permissions::EDITOR)
         .await
         .unwrap();
     let leaver = leaver_with_work(&w, bob).await;
@@ -145,7 +144,7 @@ async fn transferring_to_a_team_folder_keeps_links_alive_and_members_in(db: PgPo
     let moved = w.cloud.files().find(ann, leaver.note).await.unwrap();
     assert_eq!(moved.node.owner_id, team.account_id);
     assert!(w.cloud.shares().open_link(&leaver.token).await.is_ok());
-    assert_eq!(w.cloud.teams.find(team.id).await.unwrap().used, 12);
+    assert_eq!(w.cloud.teams.find(team.id).await.unwrap().usage.used, 12);
 }
 
 #[sqlx::test]

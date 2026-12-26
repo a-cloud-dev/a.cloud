@@ -1,5 +1,6 @@
 use acloud_core::Cloud;
-use acloud_core::teams::Role;
+use acloud_files::Permissions;
+use acloud_files::teams::Change;
 use laravel::prelude::*;
 
 use crate::http::{Failure, Result};
@@ -19,13 +20,14 @@ pub async fn update(
     cloud: Inject<Cloud>,
     Valid(input): Valid<GroupRole>,
 ) -> Result<Redirect> {
-    let permissions = Role::parse(&input.role)
-        .and_then(Role::permissions)
-        .ok_or_else(|| Failure::invalid("role", "use viewer, editor or manager"))?;
-    cloud
-        .teams
-        .set_group(id, input.group_id, permissions)
-        .await?;
+    let permissions = match input.role.as_str() {
+        "viewer" => Permissions::READ,
+        "editor" => Permissions::EDITOR,
+        "manager" => Permissions::ALL,
+        _ => return Err(Failure::invalid("role", "use viewer, editor or manager")),
+    };
+    let change = Change::Group(input.group_id, Some(permissions));
+    cloud.teams.change(id, change).await?;
 
     Ok(Redirect::back())
 }
@@ -34,7 +36,7 @@ pub async fn destroy(
     Params((id, group)): Params<(i64, i64)>,
     cloud: Inject<Cloud>,
 ) -> Result<Redirect> {
-    cloud.teams.remove_group(id, group).await?;
+    cloud.teams.change(id, Change::Group(group, None)).await?;
 
     Ok(Redirect::back())
 }

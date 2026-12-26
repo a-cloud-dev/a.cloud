@@ -22,6 +22,10 @@ The cursor holds the values the last entry was sorted by, and its id. The next p
 
 Over WebDAV a single folder with far more than 100,000 entries is refused with 507, because an answer is made in memory and bounded to 128 MiB.
 
+## Homes and team folders
+
+Every account that owns files has a home, its topmost folder. `homes::open` makes it, `homes::hand_over` gives everything of one account to another, into a new folder there. A team folder is a folder of an account that belongs to no person. `teams` makes, changes and purges it, but does not write accounts: `crates/people` does. `acloud_core::teams` calls both in one `Tx`, so there is never an account without its folder. The people crate knows no files and asks for homes through the trait `Homes`, which `crates/core/src/homes.rs` answers with the functions here.
+
 ## Who writes which table
 
 `tables.toml` in each crate is the list. Only the owner writes; others may read.

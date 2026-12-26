@@ -27,7 +27,11 @@ async fn staffed_with(harness: &Harness, role: i32, quota: Option<i64>) -> (i64,
     harness
         .cloud
         .teams
-        .set_group(team.id, group.id, role)
+        .set_group(
+            team.id,
+            group.id,
+            acloud_files::Permissions::from_bits(role),
+        )
         .await
         .unwrap();
     (team.id, basic("bob", &secret))

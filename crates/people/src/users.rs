@@ -24,7 +24,7 @@ use acloud_base::passwords::hash_password;
 pub use acloud_base::passwords::{MIN_PASSWORD_LENGTH, minimum_length as minimum_password_length};
 use acloud_base::rights::commit_rights;
 use acloud_base::secret::unix_now;
-use acloud_base::{Error, Result};
+use acloud_base::{Db, Error, Result, Tx};
 
 const FIRST_ADMIN_LOCK: i64 = -1;
 const ADMIN_SET_LOCK: i64 = -2;
@@ -114,22 +114,27 @@ pub enum PasswordBy {
 #[derive(Clone)]
 pub struct Users {
     db: PgPool,
+    base: Db,
     homes: Arc<dyn Homes>,
 }
 
 impl Users {
-    pub fn new(db: PgPool, homes: Arc<dyn Homes>) -> Self {
-        Self { db, homes }
+    pub fn new(db: PgPool, base: Db, homes: Arc<dyn Homes>) -> Self {
+        Self { db, base, homes }
     }
 
     pub fn homes(&self) -> &dyn Homes {
         self.homes.as_ref()
     }
 
+    pub(crate) const fn base(&self) -> &Db {
+        &self.base
+    }
+
     pub async fn create(&self, new: NewUser) -> Result<User> {
         validate_username(&new.username)?;
         let password = hash_password(new.password.clone()).await?;
-        let mut tx = self.db.begin().await?;
+        let mut tx = self.base.begin();
         let user = insert(self.homes.as_ref(), &mut tx, &new, &password).await?;
         tx.commit().await?;
         Ok(user)
@@ -141,12 +146,13 @@ impl Users {
             return Err(Error::Forbidden);
         }
         let password = hash_password(new.password.clone()).await?;
-        let mut tx = self.db.begin().await?;
+        let mut tx = self.base.begin();
+        let c = tx.conn().await?;
         sqlx::query("SELECT pg_advisory_xact_lock($1)")
             .bind(FIRST_ADMIN_LOCK)
-            .execute(&mut *tx)
+            .execute(&mut *c)
             .await?;
-        if has_users(&mut *tx).await? {
+        if has_users(c).await? {
             return Err(Error::Forbidden);
         }
         let admin = NewUser {
@@ -304,21 +310,17 @@ impl Users {
     }
 }
 
-pub async fn insert(
-    homes: &dyn Homes,
-    tx: &mut PgConnection,
-    new: &NewUser,
-    password: &str,
-) -> Result<User> {
+pub async fn insert(homes: &dyn Homes, tx: &mut Tx, new: &NewUser, password: &str) -> Result<User> {
     let display_name = match new.display_name.trim() {
         "" => &new.username,
         name => name,
     };
+    let c = tx.conn().await?;
     let is_held: bool = sqlx::query_scalar(
         "SELECT EXISTS (SELECT FROM users WHERE email_confirmed AND lower(email) = lower($1))",
     )
     .bind(&new.username)
-    .fetch_one(&mut *tx)
+    .fetch_one(&mut *c)
     .await?;
     if is_held {
         return Err(Error::AlreadyExists(new.username.clone()));
@@ -334,7 +336,7 @@ pub async fn insert(
     .bind(new.is_admin)
     .bind(new.quota_bytes)
     .bind(unix_now())
-    .fetch_one(&mut *tx)
+    .fetch_one(c)
     .await
     .map_err(|error| {
         let is_email = matches!(&error, sqlx::Error::Database(db) if db.constraint() == Some("users_email"));
@@ -342,7 +344,7 @@ pub async fn insert(
         Error::from(error).or_exists(&culprit)
     })?;
 
-    homes.open(tx, user.id, user.created_at).await?;
+    homes.open(tx, user.id).await?;
     Ok(user)
 }
 

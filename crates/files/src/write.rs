@@ -18,6 +18,9 @@ pub use relocate::relocate;
 
 query!(CHILD, "write/child.sql");
 
+pub(crate) const DIR_MIME: &str = "httpd/unix-directory";
+pub(crate) const INSERT_DIR: &str = include_str!("../sql/write/insert_dir.sql");
+pub(crate) const TRANSFER_COUNTS: &str = include_str!("../sql/write/transfer_counts.sql");
 const TAKEN_NAMES: &str = include_str!("../sql/write/taken_names.sql");
 const STAR: &str = include_str!("../sql/write/star.sql");
 const UNSTAR: &str = "DELETE FROM stars WHERE user_id = $1 AND node_id = ANY($2)";

@@ -1,9 +1,5 @@
 access = ["exposure_policies", "network_zones"]
 backup = ["backup_runs"]
-files = [
-    "team_folder_groups",
-    "team_folders",
-]
 home = ["user_preferences"]
 instance = ["instance_logo"]
 outgoing = ["outgoing_messages"]
