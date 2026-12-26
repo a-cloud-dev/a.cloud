@@ -1,6 +1,6 @@
 import { useSyncExternalStore } from 'react'
 
-type Pending = { retry: () => void } | null
+type Pending = { retry: () => void; drop?: () => void } | null
 
 let pending: Pending = null
 const listeners = new Set<() => void>()
@@ -9,8 +9,8 @@ function emit(): void {
   listeners.forEach((listener) => listener())
 }
 
-export function askConfirmation(retry: () => void): void {
-  pending = { retry }
+export function askConfirmation(retry: () => void, drop?: () => void): void {
+  pending = { retry, drop }
   emit()
 }
 
@@ -22,8 +22,10 @@ export function finishConfirmation(): void {
 }
 
 export function cancelConfirmation(): void {
+  const next = pending
   pending = null
   emit()
+  next?.drop?.()
 }
 
 export function usePendingConfirmation(): boolean {

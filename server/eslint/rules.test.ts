@@ -285,3 +285,8 @@ describe('dialogs', () => {
     expect(await lint(asks, 'resources/js/features/admin/users/InviteDialog.tsx')).toEqual([])
   })
 })
+
+test('a feature does not keep the error of a call by hand', async () => {
+  const code = "import { failureText } from '@/i18n/serverErrors'\nexport const a = failureText\n"
+  expect(await lint(code, feature)).toEqual([expect.stringContaining('useRequest')])
+})

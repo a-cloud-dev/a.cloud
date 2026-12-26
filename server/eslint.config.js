@@ -27,6 +27,7 @@ import {
   domGlobals,
   domSelectors,
   effectSelectors,
+  failureSelectors,
   httpCallSelectors,
   httpGlobals,
   memoSelectors,
@@ -109,7 +110,7 @@ export default tseslint.config(
   },
   {
     files: ['resources/js/features/**/*.tsx', 'resources/js/pages/**/*.tsx', 'resources/js/layouts/**/*.tsx', 'resources/js/apps/**/*.tsx'],
-    rules: { 'no-restricted-syntax': ['error', ...appSyntax, ...rawSelectors, ...arbitrarySelectors, ...surfaceSelectors, ...controlSelectors, ...dialogSelectors] },
+    rules: { 'no-restricted-syntax': ['error', ...appSyntax, ...rawSelectors, ...arbitrarySelectors, ...surfaceSelectors, ...controlSelectors, ...dialogSelectors, ...failureSelectors] },
   },
   {
     files: ANSWERED_DIALOGS,

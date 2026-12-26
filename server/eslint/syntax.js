@@ -84,6 +84,13 @@ export const dialogSelectors = [
   },
 ]
 
+export const failureSelectors = [
+  {
+    selector: "ImportSpecifier[imported.name='failureText']",
+    message: 'A call that shows its error in place is useRequest from @/http/useRequest (result, error, busy, run, reset). An error that only passes by is notifyFailure.',
+  },
+]
+
 const CONTROLS = '/^(Button|IconButton|IconLink|ToolbarButton|SplitAction)$/'
 
 export const controlSelectors = [

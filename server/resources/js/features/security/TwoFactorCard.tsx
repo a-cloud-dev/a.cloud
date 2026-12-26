@@ -10,6 +10,7 @@ import { Dialog } from '@/ui/Dialog'
 import { TextField } from '@/ui/Fields'
 import { Item, List } from '@/ui/List'
 import { StatusChip } from '@/ui/kit'
+import { notifyFailure } from '@/ui/dom/signedOutNotice'
 import { PasskeysCard } from './PasskeysCard'
 import { RecoveryCodes } from './RecoveryCodes'
 import { TotpSetup } from './TotpSetup'
@@ -57,7 +58,7 @@ export function TwoFactorCard({ security }: { security: SecurityOverview }) {
                     {t('twofactor.totp.remove')}
                   </Button>
                 ) : (
-                  <Button variant="tonal" compact onClick={() => void identityApi.beginTotp().then((next) => patch({ setup: next }))}>
+                  <Button variant="tonal" compact onClick={() => void identityApi.beginTotp().then((next) => patch({ setup: next }), notifyFailure)}>
                     {t('twofactor.totp.start')}
                   </Button>
                 )}

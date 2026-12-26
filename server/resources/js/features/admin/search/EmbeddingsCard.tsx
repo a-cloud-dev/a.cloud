@@ -1,9 +1,9 @@
-import { useReducer } from 'react'
+import { useState } from 'react'
 import { router } from '@inertiajs/react'
 import { httpApi } from '@/http/client'
+import { useRequest } from '@/http/useRequest'
 import type { SearchKind, SearchSettings } from '@/types/api'
 import { useT } from '@/i18n'
-import { failureText } from '@/i18n/serverErrors'
 import { Button } from '@/ui/Button'
 import { Callout } from '@/ui/Callout'
 import { Card } from '@/ui/Card'
@@ -15,35 +15,29 @@ import { notify } from '@/ui/dom/snackbar'
 import { ConfirmRemoteDialog } from './ConfirmRemoteDialog'
 import { draftOf, isReady, needsConfirmation, requestOf, startingKinds, type Draft } from './model'
 
-type State = { draft: Draft; error: string | null; busy: boolean; confirming: boolean }
-type Action = { type: 'draft'; patch: Partial<Draft> } | { type: 'error'; message: string } | { type: 'busy'; on: boolean } | { type: 'confirming'; on: boolean }
-
-function reduce(state: State, action: Action): State {
-  if (action.type === 'draft') return { ...state, draft: { ...state.draft, ...action.patch }, error: null }
-  if (action.type === 'error') return { ...state, error: action.message, busy: false }
-  if (action.type === 'busy') return { ...state, busy: action.on }
-  return { ...state, confirming: action.on }
-}
-
 export function EmbeddingsCard({ settings }: { settings: SearchSettings }) {
   const t = useT()
   const saved = settings.embeddings
-  const [state, dispatch] = useReducer(reduce, saved, (start): State => ({ draft: draftOf(start), error: null, busy: false, confirming: false }))
-  const { draft, busy } = state
+  const [typed, setTyped] = useState<Partial<Draft>>({})
+  const [confirming, setConfirming] = useState(false)
+  const { busy, error, run, reset } = useRequest()
+  const draft: Draft = { ...draftOf(saved), ...typed }
   const dirty = JSON.stringify(draft) !== JSON.stringify(draftOf(saved))
-  async function save(confirmRemote: boolean, kinds: SearchKind[] | null): Promise<void> {
-    dispatch({ type: 'busy', on: true })
-    try {
-      await httpApi.updateSearchSettings(requestOf(draft, confirmRemote, kinds))
+  const save = (confirmRemote: boolean, kinds: SearchKind[] | null) =>
+    run(async () => {
+      try {
+        await httpApi.updateSearchSettings(requestOf(draft, confirmRemote, kinds))
+      } finally {
+        setConfirming(false)
+      }
       router.reload({ only: ['settings'] })
       notify(t('admin.search.saved'))
-    } catch (failure) {
-      dispatch({ type: 'confirming', on: false })
-      dispatch({ type: 'error', message: failureText(t, failure) })
-    }
+    })
+  const submit = () => (needsConfirmation(saved, draft) ? setConfirming(true) : void save(false, null))
+  const patch = (next: Partial<Draft>) => {
+    setTyped({ ...typed, ...next })
+    if (error) reset()
   }
-  const submit = () => (needsConfirmation(saved, draft) ? dispatch({ type: 'confirming', on: true }) : save(false, null))
-  const patch = (next: Partial<Draft>) => dispatch({ type: 'draft', patch: next })
   return (
     <Card title={t('admin.search.title')} description={t('admin.search.cardBody')}>
       {settings.vectorsAvailable ? null : <Callout tone="warning" title={t('admin.search.noVectors')}>{t('admin.search.noVectorsBody')}</Callout>}
@@ -81,13 +75,13 @@ export function EmbeddingsCard({ settings }: { settings: SearchSettings }) {
         </div>
       ) : null}
       {saved.remote && saved.confirmedBy !== null ? <StatusChip label={t('admin.search.confirmedBy', { id: saved.confirmedBy })} signal="blue" /> : null}
-      {state.error ? <Callout tone="warning" title={t('admin.search.failed')}>{state.error}</Callout> : null}
+      {error ? <Callout tone="warning" title={t('admin.search.failed')}>{error}</Callout> : null}
       <div>
         <Button variant="filled" disabled={!dirty || !isReady(draft) || busy} onClick={submit}>
           {t('common.save')}
         </Button>
       </div>
-      {state.confirming ? <ConfirmRemoteDialog endpoint={draft.endpoint.trim()} initial={startingKinds(saved)} busy={busy} onConfirm={(kinds) => save(true, kinds)} onCancel={() => dispatch({ type: 'confirming', on: false })} /> : null}
+      {confirming ? <ConfirmRemoteDialog endpoint={draft.endpoint.trim()} initial={startingKinds(saved)} busy={busy} onConfirm={(kinds) => void save(true, kinds)} onCancel={() => setConfirming(false)} /> : null}
     </Card>
   )
 }

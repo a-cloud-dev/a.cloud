@@ -134,6 +134,8 @@ The theme folder `ui/theme` holds only `tokens.ts` (sizes in pixels for the few 
 | A level or a share | `ProgressBar tone="meter"` |
 | Asking before something final | `InlineConfirm`; `ConfirmDialog` only when the question concerns the whole page |
 | Naming or renaming | `NameField` |
+| Asking for fields and saving them in a dialog | `FormDialog` |
+| A request whose answer or error is shown in place | `useRequest` from `@/http/useRequest` (`result`, `error`, `busy`, `run`, `reset`; only the newest counts). It is for what no visit can answer, such as a secret shown once. An error that only passes by is `notifyFailure` |
 | A bordered surface with a table, a list or text | `Card` (`flush` without padding, `footer` for paging) |
 | A titled part of a page | `Section` (`framed`, `collapsible`, `divided`) |
 | A removable, clickable or counted label | `TagChip`; `Tag` and `StatusChip` only show something. All three share one shape in `ui/kit/chip.ts` |

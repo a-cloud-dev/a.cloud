@@ -1,9 +1,9 @@
-import { useReducer, useState } from 'react'
+import { useState } from 'react'
 import { router } from '@inertiajs/react'
-import type { AppPasswordTarget, AppTokenView } from '@/types/api'
+import type { AppPasswordTarget, AppTokenView, CreatedAppToken } from '@/types/api'
 import { httpApi } from '@/http/client'
+import { useRequest } from '@/http/useRequest'
 import { useFormat, useT } from '@/i18n'
-import { failureText } from '@/i18n/serverErrors'
 import { Button, IconButton } from '@/ui/Button'
 import { Callout } from '@/ui/Callout'
 import { Card } from '@/ui/Card'
@@ -15,25 +15,26 @@ import { Item, List } from '@/ui/List'
 import { notify } from '@/ui/dom/snackbar'
 import { closes } from '@/ui/closes'
 import { AccountPage } from './AccountPage'
-import { appsReducer, initialApps } from './appsState'
 import { KeyRoundIcon, Trash2Icon } from 'lucide-react'
 
 export function AppsView({ tokens, apps, chosen }: { tokens: AppTokenView[]; apps: AppPasswordTarget[]; chosen: string | null }) {
   const t = useT()
   const format = useFormat()
   const [revoking, setRevoking] = useState<AppTokenView | null>(null)
-  const [state, dispatch] = useReducer(appsReducer, { ...initialApps, app: chosen ?? '' })
+  const [name, setName] = useState('')
+  const [picked, setPicked] = useState<string | null>(null)
+  const [created, setCreated] = useState<CreatedAppToken | null>(null)
+  const { error, busy, run, reset } = useRequest()
+  const app = picked ?? chosen ?? ''
   const create = () => {
-    if (state.creating || state.name.trim() === '') return
-    dispatch({ type: 'submit' })
-    httpApi.createToken({ name: state.name.trim(), app: state.app || null }).then(
-      (created) => {
-        dispatch({ type: 'created', token: created })
-        router.reload({ only: ['tokens'] })
-      },
-      (failure) => dispatch({ type: 'failed', message: failureText(t, failure) }),
-    )
+    if (busy || name.trim() === '') return
+    void run(async () => {
+      setCreated(await httpApi.createToken({ name: name.trim(), app: app || null }))
+      setName('')
+      router.reload({ only: ['tokens'] })
+    })
   }
+  const typed = () => (error ? reset() : undefined)
   return (
     <AccountPage title={t('account.apps.title')} lead={t('account.apps.lead')}>
       <Card title={t('account.apps.new')} description={t('account.apps.newBody')}>
@@ -45,27 +46,27 @@ export function AppsView({ tokens, apps, chosen }: { tokens: AppTokenView[]; app
         >
           {apps.length > 0 ? (
             <div className="mb-3 max-w-md">
-              <SelectField label={t('account.apps.for')} value={state.app} onChange={(event) => dispatch({ type: 'app', value: event.target.value })}>
+              <SelectField label={t('account.apps.for')} value={app} onChange={(event) => { setPicked(event.target.value); typed() }}>
                 <option value="">{t('account.apps.forSync')}</option>
-                {apps.map((app) => (
-                  <option key={app.id} value={app.id}>
-                    {app.name}
+                {apps.map((one) => (
+                  <option key={one.id} value={one.id}>
+                    {one.name}
                   </option>
                 ))}
               </SelectField>
-              <p className="mt-1 text-xs text-muted-foreground">{t(state.app ? 'account.apps.forAppHint' : 'account.apps.forSyncHint')}</p>
+              <p className="mt-1 text-xs text-muted-foreground">{t(app ? 'account.apps.forAppHint' : 'account.apps.forSyncHint')}</p>
             </div>
           ) : null}
-          <FieldRow action={<Button type="submit" variant="filled" disabled={state.creating || state.name.trim() === ''}>
+          <FieldRow action={<Button type="submit" variant="filled" disabled={busy || name.trim() === ''}>
             {t('account.apps.create')}
           </Button>}>
-<TextField label={t('account.apps.name')} value={state.name} onChange={(event) => dispatch({ type: 'name', value: event.target.value })} error={state.error} helper={t('account.apps.nameHint')} />
+<TextField label={t('account.apps.name')} value={name} onChange={(event) => { setName(event.target.value); typed() }} error={error} helper={t('account.apps.nameHint')} />
 </FieldRow>
         </form>
-        {state.created ? (
-          <Callout title={t('account.apps.secret.title')} action={<Button compact onClick={() => dispatch({ type: 'dismiss' })}>{t('share.done')}</Button>}>
+        {created ? (
+          <Callout title={t('account.apps.secret.title')} action={<Button compact onClick={() => setCreated(null)}>{t('share.done')}</Button>}>
             <p className="mb-2">{t('account.apps.secret.body')}</p>
-            <CopyField label={t('account.apps.secret.title')} value={state.created.secret} copiedLabel={t('account.apps.secret.copied')} />
+            <CopyField label={t('account.apps.secret.title')} value={created.secret} copiedLabel={t('account.apps.secret.copied')} />
           </Callout>
         ) : null}
       </Card>

@@ -2,8 +2,8 @@ import { useReducer, type FormEvent } from 'react'
 import { router } from '@inertiajs/react'
 import type { AgentAppInput, AgentAppOption, AgentCallView, AgentFolderOption, AgentTokenView, CreatedAgentToken } from '@/types/api'
 import { httpApi } from '@/http/client'
+import { useRequest } from '@/http/useRequest'
 import { useFormat, useT } from '@/i18n'
-import { failureText } from '@/i18n/serverErrors'
 import { Button } from '@/ui/Button'
 import { Callout } from '@/ui/Callout'
 import { Card } from '@/ui/Card'
@@ -15,31 +15,28 @@ import { AgentLists } from './AgentLists'
 
 type Props = { tokens: AgentTokenView[]; calls: AgentCallView[]; folders: AgentFolderOption[]; apps: AgentAppOption[]; endpoint: string }
 
-type State = { created: CreatedAgentToken | null; error: string | null; chosen: number[]; write: boolean; used: AgentAppInput[] }
-const initial: State = { created: null, error: null, chosen: [], write: false, used: [] }
+type State = { created: CreatedAgentToken | null; chosen: number[]; write: boolean; used: AgentAppInput[] }
+const initial: State = { created: null, chosen: [], write: false, used: [] }
 const merge = (state: State, change: Partial<State>): State => ({ ...state, ...change })
 
 export function AgentsView({ tokens, calls, folders, apps, endpoint }: Props) {
   const t = useT()
   const format = useFormat()
   const [state, patch] = useReducer(merge, initial)
-  const { created, error, chosen, write, used } = state
+  const { error, run } = useRequest()
+  const { created, chosen, write, used } = state
   const toggle = (id: number) => patch({ chosen: chosen.includes(id) ? chosen.filter((other) => other !== id) : [...chosen, id] })
 
   function create(event: FormEvent<HTMLFormElement>): void {
     event.preventDefault()
     const form = event.currentTarget
     const data = new FormData(form)
-    httpApi
-      .createAgentToken({ name: String(data.get('name') ?? '').trim(), write, folderIds: chosen, apps: used.map((app) => ({ ...app, mayWrite: write && app.mayWrite })), days: Number(data.get('days') ?? 30) })
-      .then(
-        (result) => {
-          patch({ created: result, error: null, chosen: [], write: false, used: [] })
-          form.reset()
-          router.reload({ only: ['tokens'] })
-        },
-        (failure) => patch({ error: failureText(t, failure) }),
-      )
+    void run(async () => {
+      const made = await httpApi.createAgentToken({ name: String(data.get('name') ?? '').trim(), write, folderIds: chosen, apps: used.map((app) => ({ ...app, mayWrite: write && app.mayWrite })), days: Number(data.get('days') ?? 30) })
+      patch({ created: made, chosen: [], write: false, used: [] })
+      form.reset()
+      router.reload({ only: ['tokens'] })
+    })
   }
 
   return (

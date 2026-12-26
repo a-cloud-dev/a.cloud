@@ -3,6 +3,7 @@ import { router } from '@inertiajs/react'
 import type { SecurityOverview } from '@/types/api'
 import { identityApi } from '@/http/identity'
 import { useT } from '@/i18n'
+import { wasDropped } from '@/i18n/serverErrors'
 import { Button, IconButton } from '@/ui/Button'
 import { Card } from '@/ui/Card'
 import { FieldRow } from '@/ui/FieldRow'
@@ -19,8 +20,8 @@ export function PasskeysCard({ security }: { security: SecurityOverview }) {
     try {
       const credential = await createPasskey(await identityApi.registrationOptions())
       router.post('/account/security/passkeys', { name, credential }, { preserveScroll: true, onSuccess: () => setName('') })
-    } catch {
-      setFailed(true)
+    } catch (failure) {
+      setFailed(!wasDropped(failure))
     }
   }
   return (
