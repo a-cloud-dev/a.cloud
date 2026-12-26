@@ -48,7 +48,7 @@ Tantivy would be a second source of truth per replica, with the permissions copi
 
 ### 4.1 Principles
 
-1. **Never reveal a title or snippet one may not see.** Title, path, snippet and sender are read only for hits the owning domain has confirmed.
+1. **Never reveal a title or snippet one may not see.** Title, path, snippet and sender are read only for hits the owning domain has confirmed. The path begins at what the person can see, as the breadcrumbs do: the own home, the shared folder, the team folder, or the folder of an agent's key. `in:` looks at that same part and nothing above it, and the text given to the embedding model holds the title and the words, never the path.
 2. **The index is a filter for speed; the domain is the authority.** Pre-filter in the database by locators (4.2), then call the domain's own check for the surviving top candidates. If the two disagree, the hit is dropped. Stale index data therefore costs recall, never safety.
 3. **Fail closed on revocation.** Deleting, unsharing, removing a group member must hide results at once: verification covers this immediately (reads the live rights), the outbox then fixes the index within seconds.
 4. **Counts and facets come only from hits that were confirmed** and that are reachable from the place of the person (`Among`). A hit that was taken out leaves no trace: not in a count, not in "more", not in a suggestion. At most 50 hits of a kind are checked, so counts are labelled approximate.
