@@ -1,11 +1,8 @@
-use std::net::SocketAddr;
-
 use acloud_core::Cloud;
 use acloud_plugins::sha256_hex;
 use app::support::Account;
 use axum::Router;
 use axum::body::Body;
-use axum::extract::ConnectInfo;
 use axum::http::{HeaderMap, Request};
 use base64::Engine;
 use base64::engine::general_purpose::STANDARD;
@@ -141,10 +138,7 @@ impl Doors {
         for (name, value) in headers {
             request = request.header(*name, *value);
         }
-        let request = request
-            .extension(ConnectInfo(SocketAddr::from(([127, 0, 0, 1], 50_000))))
-            .body(Body::from(body))
-            .expect("a request");
+        let request = request.body(Body::from(body)).expect("a request");
         let response = self.router.clone().oneshot(request).await.expect("answer");
         let status = response.status().as_u16();
         let headers = response.headers().clone();
