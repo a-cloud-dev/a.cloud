@@ -203,11 +203,11 @@ fn a_folder_that_forbids_running_code_is_not_used() {
     let folder = tempfile::tempdir_in(memory).unwrap();
     let apps = ReadyApps::new(folder.path().to_owned(), "secret", PathBuf::new());
 
-    assert!(forbids_code(Path::new("/proc")).unwrap());
-    assert!(!forbids_code(&std::env::temp_dir()).unwrap());
+    assert!(tidy::forbids_code(Path::new("/proc")).unwrap());
+    assert!(!tidy::forbids_code(&std::env::temp_dir()).unwrap());
     let problem = apps.prepare_folder().err().map(|error| error.to_string());
     assert_eq!(
         problem.is_some_and(|problem| problem.contains("noexec")),
-        forbids_code(memory).unwrap()
+        tidy::forbids_code(memory).unwrap()
     );
 }

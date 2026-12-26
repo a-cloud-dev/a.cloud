@@ -45,16 +45,18 @@ pub struct PreparedPlugin {
     pub shape: Arc<ComponentShape>,
     pub works_without: Vec<PluginId>,
     pub is_left_out: bool,
+    pub is_preparing: bool,
 }
 
 impl PreparedPlugin {
-    pub(crate) fn left_out(plugin: PluginId, digest: Digest) -> Self {
+    pub(crate) fn left_out(plugin: PluginId, digest: Digest, is_preparing: bool) -> Self {
         Self {
             plugin,
             digest,
             shape: Arc::default(),
             works_without: Vec::new(),
             is_left_out: true,
+            is_preparing,
         }
     }
 }

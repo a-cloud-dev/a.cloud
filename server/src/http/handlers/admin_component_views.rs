@@ -134,6 +134,9 @@ pub(super) fn runtime_failure(error: RuntimeFailure) -> Failure {
         RuntimeFailure::Prepare(Engine::NeedsUpdate { plugin, reason }) => {
             return needs_update(plugin, &reason);
         }
+        RuntimeFailure::Prepare(Engine::NotNow(reason)) => {
+            return Failure::invalid("generation", reason);
+        }
         RuntimeFailure::Prepare(error) => {
             tracing::error!(%error, "cannot prepare a component generation");
             return Failure::invalid("generation", "cannot be prepared");
@@ -142,7 +145,11 @@ pub(super) fn runtime_failure(error: RuntimeFailure) -> Failure {
         RuntimeFailure::Call(Engine::Denied(_)) => 403,
         RuntimeFailure::Call(Engine::Deadline) => 504,
         RuntimeFailure::Call(
-            Engine::Overloaded(_) | Engine::Unavailable(_) | Engine::Absent | Engine::Cancelled,
+            Engine::Overloaded(_)
+            | Engine::Unavailable(_)
+            | Engine::Absent
+            | Engine::Cancelled
+            | Engine::NotNow(_),
         )
         | RuntimeFailure::NoApps
         | RuntimeFailure::NotServing

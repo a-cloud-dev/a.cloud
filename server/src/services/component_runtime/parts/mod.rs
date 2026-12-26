@@ -217,6 +217,11 @@ async fn follow(engine: Weak<Engine>, mut standing: Standing, stop: Cancellation
         let Some(engine) = engine.upgrade() else {
             return;
         };
+        tokio::select! {
+            biased;
+            () = stop.cancelled() => return,
+            () = engine.take_in_newly_ready() => {}
+        }
         if engine.parts.is_settled() && !is_in_doubt {
             continue;
         }

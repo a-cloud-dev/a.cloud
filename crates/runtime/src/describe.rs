@@ -1,22 +1,24 @@
-use std::{path::Path, process::ExitStatus, time::Duration};
+use std::{path::Path, time::Duration};
 
-use acloud_sandbox::{Budget, Completed, Failure, Job};
+use acloud_sandbox::{Budget, Failure};
 use serde::{Deserialize, Serialize};
 
 use crate::{
     error::{Error, Result},
+    helper::{self, Ended, REFUSED},
     inspect::inspect,
     limits::Limits,
     shape::{ComponentShape, InterfaceKind, InterfaceShape, incompatible},
 };
 
 pub const DESCRIBE: &str = "describe";
-const REFUSED: &str = "refused";
-const TOO_LARGE: &str = "component exceeds the byte limit";
-const NOT_FINISHED: &str = "the app could not be examined to the end";
+const EXCEEDS: &str = "component exceeds the byte limit";
+const BUSY: &str =
+    "the app could not be examined in time because the server is busy, try again later";
+const STOPPED: &str = "the examination of the app stopped";
 
 const BUDGET: Budget = Budget {
-    timeout: Duration::from_mins(1),
+    timeout: Duration::from_mins(2),
     max_output_bytes: 4 * 1024 * 1024,
 };
 
@@ -58,62 +60,25 @@ impl From<&ComponentShape> for Description {
     }
 }
 
-enum Answer {
-    Described(Description),
-    Refused(String),
-    Unusable(String),
-}
-
 pub async fn describe(program: &Path, component: &[u8]) -> Result<Description> {
-    match asked(program, component).await {
-        Answer::Described(description) => Ok(description),
-        Answer::Refused(reason) => Err(incompatible(reason)),
-        Answer::Unusable(reason) => {
-            tracing::warn!(%reason, "an app is examined inside the server");
-            described_here(component.to_vec()).await
-        }
-    }
-}
-
-async fn asked(program: &Path, component: &[u8]) -> Answer {
-    let job = Job {
-        arguments: vec![DESCRIBE.to_owned()],
-        prefix: component.to_vec(),
-        input: None,
+    let asked = helper::run(program, vec![DESCRIBE.to_owned()], component, &BUDGET).await;
+    let unable = match asked {
+        Ended::Refused(reason) => return Err(incompatible(reason)),
+        Ended::NotNow => return Err(Error::NotNow(BUSY.to_owned())),
+        Ended::Unable(reason) => reason,
+        Ended::Done(answer) => match serde_json::from_slice(&answer) {
+            Ok(description) => return Ok(description),
+            Err(error) => error.to_string(),
+        },
     };
-    match acloud_sandbox::run(program, job, &BUDGET).await {
-        Ok(done) => answer(&done),
-        Err(acloud_sandbox::Error::TimedOut) => Answer::Refused(NOT_FINISHED.to_owned()),
-        Err(error) => Answer::Unusable(error.to_string()),
-    }
-}
-
-fn answer(done: &Completed) -> Answer {
-    if done.status.success() {
-        return serde_json::from_slice(&done.stdout).map_or_else(
-            |error| Answer::Unusable(error.to_string()),
-            Answer::Described,
-        );
-    }
-    let errors = String::from_utf8_lossy(&done.stderr);
-    match acloud_sandbox::parse_failure(&errors) {
-        Some((REFUSED, reason)) => Answer::Refused(reason.to_owned()),
-        _ if was_ended(done.status) => Answer::Refused(NOT_FINISHED.to_owned()),
-        _ => {
-            let line = acloud_sandbox::first_line(&errors);
-            Answer::Unusable(format!("{}: {line}", done.status))
-        }
-    }
-}
-
-fn was_ended(status: ExitStatus) -> bool {
-    status.code().is_none()
+    tracing::warn!(reason = %unable, "an app is examined inside the server");
+    described_here(component.to_vec()).await
 }
 
 async fn described_here(component: Vec<u8>) -> Result<Description> {
     tokio::task::spawn_blocking(move || inspect(&component, &Limits::default()))
         .await
-        .map_err(|_| incompatible(NOT_FINISHED))?
+        .map_err(|_| incompatible(STOPPED))?
         .map(|shape| Description::from(&shape))
 }
 
@@ -121,7 +86,7 @@ pub fn describe_package(limits: &Limits) -> Result<Vec<u8>, Failure> {
     let failure = |code, message: String| Failure { code, message };
     let package = acloud_sandbox::read_limited(limits.max_component_bytes as u64)
         .map_err(|error| failure("io", error.to_string()))?
-        .ok_or_else(|| failure(REFUSED, TOO_LARGE.to_owned()))?;
+        .ok_or_else(|| failure(REFUSED, EXCEEDS.to_owned()))?;
     let shape = inspect(&package, limits).map_err(|error| failure(REFUSED, reason(&error)))?;
     serde_json::to_vec(&Description::from(&shape)).map_err(|error| failure("io", error.to_string()))
 }

@@ -50,6 +50,8 @@ pub(super) struct Serving {
     pub(super) serve_plugins: HashSet<String>,
     pub(super) shell_plugins: HashSet<String>,
     pub(super) left_out: HashSet<String>,
+    pub(super) preparing: HashSet<String>,
+    pub(super) preparations_ended: u64,
     users: TaskTracker,
 }
 
@@ -81,7 +83,9 @@ impl Engine {
     pub(super) async fn synchronize(&self) -> Result<Lease, RuntimeFailure> {
         let _switch = self.switching.lock().await;
         let active = self.active_number().await?;
-        if let Some(lease) = self.leased(active) {
+        if let Some(lease) = self.leased(active)
+            && !self.has_newly_ready(&lease.serving)
+        {
             return Ok(lease);
         }
         if self
@@ -224,6 +228,7 @@ impl Engine {
         unstored: Option<(&ArtifactRef, &Bytes)>,
     ) -> Result<Serving, RuntimeFailure> {
         let kept = self.serving_already(graph).await?;
+        let preparations_ended = self.runtime.preparations_ended();
         let sequence = self.sequence.fetch_add(1, Ordering::Relaxed);
         let id = GenerationId::numbered(number, sequence);
         let prepared = self
@@ -238,11 +243,15 @@ impl Engine {
             })
             .await
             .map_err(RuntimeFailure::Prepare)?;
-        let left_out = prepared
-            .iter()
-            .filter(|plugin| plugin.is_left_out)
-            .map(|plugin| plugin.plugin.as_str().to_owned())
-            .collect();
+        let named = |is_meant: fn(&PreparedPlugin) -> bool| {
+            prepared
+                .iter()
+                .filter(|plugin| is_meant(plugin))
+                .map(|plugin| plugin.plugin.as_str().to_owned())
+                .collect()
+        };
+        let left_out = named(|plugin| plugin.is_left_out);
+        let preparing = named(|plugin| plugin.is_preparing);
         let exporting = |interface: &str| {
             prepared
                 .iter()
@@ -271,6 +280,8 @@ impl Engine {
             serve_plugins,
             shell_plugins,
             left_out,
+            preparing,
+            preparations_ended,
             users: TaskTracker::new(),
         })
     }

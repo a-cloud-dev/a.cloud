@@ -5,6 +5,7 @@ use acloud_runtime::*;
 use crate::fixtures;
 
 const COMPILER: &str = env!("CARGO_BIN_EXE_acloud-compile");
+const SOON: std::time::Duration = std::time::Duration::from_secs(20);
 const NO_COMPILER: &str = "/nonexistent/acloud-compile";
 const REFUSED: &[&str] = &[
     r#"(component (import "wasi:sockets/network@0.2.0" (instance)))"#,
@@ -74,12 +75,16 @@ fn on_one_line(error: &Error) -> String {
 #[tokio::test]
 async fn an_app_that_ends_the_helper_is_refused_and_never_reaches_the_server() {
     let folder = tempfile::tempdir().unwrap();
-    let helper = helper(folder.path(), "cat >/dev/null; kill -9 $$");
     let app = fixtures::relay("front", &["back"]);
 
-    let found = described(&helper, &app).await;
-
-    assert!(matches!(found, Err(Error::Incompatible(_))), "{found:?}");
+    for end in ["kill -9 $$", "exit 101", "head -c 9000000 /dev/zero"] {
+        let helper = helper(folder.path(), &format!("cat >/dev/null; {end}"));
+        let found = tokio::time::timeout(SOON, described(&helper, &app)).await;
+        assert!(
+            matches!(found, Ok(Err(Error::Incompatible(_)))),
+            "{end}: {found:?}"
+        );
+    }
 }
 
 #[tokio::test]

@@ -23,6 +23,11 @@ pub(crate) struct Flight {
     _guard: Arc<OwnedRwLockReadGuard<()>>,
 }
 
+pub(crate) enum Absence {
+    Preparing,
+    NeedsUpdate,
+}
+
 impl ComponentRuntime {
     pub(crate) async fn flight(&self) -> Result<Flight, RuntimeFailure> {
         let guard = self.1.clone().read_owned().await;
@@ -60,15 +65,26 @@ impl Flight {
         found.cloned().unwrap_or_default()
     }
 
-    pub(crate) async fn needs_update(&self, plugin: &str) -> bool {
-        let lease = self.lease().await;
-        lease.is_ok_and(|lease| lease.serving.left_out.contains(plugin))
+    pub(crate) async fn absence(&self, plugin: &str) -> Option<Absence> {
+        let serving = self.lease().await.ok()?.serving;
+        if serving.preparing.contains(plugin) {
+            return Some(Absence::Preparing);
+        }
+        let is_outdated = serving.left_out.contains(plugin);
+        is_outdated.then_some(Absence::NeedsUpdate)
     }
 
     pub(crate) async fn left_out(&self) -> HashSet<String> {
         let lease = self.lease().await;
         lease
-            .map(|lease| lease.serving.left_out.clone())
+            .map(|lease| &lease.serving.left_out - &lease.serving.preparing)
+            .unwrap_or_default()
+    }
+
+    pub(crate) async fn preparing(&self) -> HashSet<String> {
+        let lease = self.lease().await;
+        lease
+            .map(|lease| lease.serving.preparing.clone())
             .unwrap_or_default()
     }
 

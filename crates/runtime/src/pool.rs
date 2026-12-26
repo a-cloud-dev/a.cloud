@@ -7,7 +7,7 @@ use std::{
 };
 
 use bytes::Bytes;
-use tokio::sync::OnceCell;
+use tokio::{sync::OnceCell, time::Instant};
 
 use crate::{
     error::{Error, Result},
@@ -68,12 +68,17 @@ impl Pool {
         self.slots().get(digest)?.cell.get()?.probe()
     }
 
-    pub(crate) async fn acquire(self: &Arc<Self>, digest: &Digest, bytes: Bytes) -> Result<Lease> {
+    pub(crate) async fn acquire(
+        self: &Arc<Self>,
+        digest: &Digest,
+        bytes: Bytes,
+        until: Option<Instant>,
+    ) -> Result<Lease> {
         let claim = self.claim(digest);
         let content = blake3::hash(&bytes);
         let loaded = claim
             .cell
-            .get_or_try_init(|| self.compile(digest, bytes))
+            .get_or_try_init(|| self.compile(digest, bytes, until))
             .await?
             .clone();
         if loaded.content != content {
@@ -84,14 +89,19 @@ impl Pool {
         Ok(Lease { claim, loaded })
     }
 
-    async fn compile(&self, digest: &Digest, bytes: Bytes) -> Result<Arc<Loaded>> {
+    async fn compile(
+        &self,
+        digest: &Digest,
+        bytes: Bytes,
+        until: Option<Instant>,
+    ) -> Result<Arc<Loaded>> {
         let sequence = self.sequence.fetch_add(1, Ordering::Relaxed);
         let workload_id = format!("{digest}.{sequence}");
         let loader = self.loader.clone();
         let compilations = self.compilations.clone();
         tokio::spawn(async move {
             compilations.fetch_add(1, Ordering::Relaxed);
-            loader.load(workload_id, bytes).await.map(Arc::new)
+            loader.load(workload_id, bytes, until).await.map(Arc::new)
         })
         .await
         .map_err(|error| Error::Unavailable(format!("component load failed: {error}")))?
@@ -129,6 +139,10 @@ impl Drop for Claim {
 }
 
 impl Lease {
+    pub(crate) fn digest(&self) -> &Digest {
+        &self.claim.digest
+    }
+
     pub(crate) async fn release(self) {
         let Self { claim, loaded } = self;
         let cell = claim.cell.clone();

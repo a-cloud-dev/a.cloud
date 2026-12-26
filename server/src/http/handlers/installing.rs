@@ -1,3 +1,4 @@
+use std::collections::HashSet;
 use std::future::Future;
 use std::time::Duration;
 
@@ -41,15 +42,29 @@ pub(crate) async fn prepared(
     })
 }
 
-pub(crate) fn shown(
+pub(crate) async fn shown(
     runtime: &ComponentRuntime,
     actor: i64,
     found: &Catalog,
 ) -> Vec<InstallationView> {
-    runtime
-        .installations()
-        .show_to(actor)
+    let asked = runtime.installations().show_to(actor);
+    let unasked = match runtime.flight().await {
+        Ok(flight) => flight.preparing().await,
+        Err(_) => HashSet::new(),
+    };
+    let started = found
+        .apps
+        .iter()
+        .filter(|app| unasked.contains(&app.id) && asked.iter().all(|known| known.app != app.id))
+        .map(|app| Installation {
+            app: app.id.clone(),
+            name: app.name.clone(),
+            verdict: None,
+        })
+        .collect::<Vec<_>>();
+    asked
         .into_iter()
+        .chain(started)
         .map(|installation| view(installation, found))
         .collect()
 }

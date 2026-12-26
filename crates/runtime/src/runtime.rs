@@ -18,7 +18,7 @@ use crate::{
     error::{Error, Result},
     execute::Target,
     frame::{Chain, Frame},
-    generation::{GenerationData, GenerationSpec, Member, PreparedPlugin},
+    generation::{Artifact, GenerationData, GenerationSpec, Member, PreparedPlugin},
     limits::Limits,
     pool::{Lease, Pool, Probe},
     ready::{Handed, Shelf},
@@ -92,32 +92,24 @@ impl Runtime {
         let mut leases = Vec::new();
         let mut prepared = Vec::new();
         let mut left_out = HashSet::new();
+        let start = self.ready.as_ref().map(|shelf| shelf.start());
         for artifact in spec.artifacts {
-            let lease = match self.pool.acquire(&artifact.digest, artifact.bytes).await {
-                Ok(lease) => lease,
-                Err(Error::Incompatible(_) | Error::Outdated(_))
-                    if spec.kept.contains(&artifact.plugin) =>
-                {
-                    left_out.insert(artifact.plugin.clone());
-                    prepared.push(PreparedPlugin::left_out(artifact.plugin, artifact.digest));
-                    continue;
-                }
-                Err(error) => return Err(refused(&artifact.plugin, error)),
+            let plugin = artifact.plugin.clone();
+            let is_kept = spec.kept.contains(&plugin);
+            let until = start.filter(|_| is_kept);
+            let (shown, lease) = self.taken(artifact, is_kept, until).await?;
+            prepared.push(shown);
+            let Some(lease) = lease else {
+                left_out.insert(plugin);
+                continue;
             };
-            prepared.push(PreparedPlugin {
-                plugin: artifact.plugin.clone(),
-                digest: artifact.digest.clone(),
-                shape: lease.loaded.shape.clone(),
-                works_without: Vec::new(),
-                is_left_out: false,
-            });
             let member = Member {
-                digest: artifact.digest,
+                digest: lease.digest().clone(),
                 loaded: lease.loaded.clone(),
             };
             leases.push(lease);
-            if members.insert(artifact.plugin.clone(), member).is_some() {
-                return Err(incompatible(format!("{} appears twice", artifact.plugin)));
+            if members.insert(plugin.clone(), member).is_some() {
+                return Err(incompatible(format!("{plugin} appears twice")));
             }
         }
         let data = Arc::new(GenerationData::link(
@@ -289,6 +281,39 @@ impl Runtime {
             running_calls: self.core.gate.running(),
             queued_calls: self.core.gate.queued(),
             live_stores: self.core.live_stores(),
+        }
+    }
+
+    async fn taken(
+        &self,
+        artifact: Artifact,
+        is_kept: bool,
+        until: Option<Instant>,
+    ) -> Result<(PreparedPlugin, Option<Lease>)> {
+        let Artifact {
+            plugin,
+            digest,
+            bytes,
+        } = artifact;
+        match self.pool.acquire(&digest, bytes, until).await {
+            Ok(lease) => {
+                let shown = PreparedPlugin {
+                    plugin,
+                    digest,
+                    shape: lease.loaded.shape.clone(),
+                    works_without: Vec::new(),
+                    is_left_out: false,
+                    is_preparing: false,
+                };
+                Ok((shown, Some(lease)))
+            }
+            Err(error @ (Error::Incompatible(_) | Error::Outdated(_) | Error::NotNow(_)))
+                if is_kept =>
+            {
+                let is_preparing = matches!(error, Error::NotNow(_));
+                Ok((PreparedPlugin::left_out(plugin, digest, is_preparing), None))
+            }
+            Err(error) => Err(refused(&plugin, error)),
         }
     }
 

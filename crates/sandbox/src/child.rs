@@ -75,7 +75,7 @@ pub async fn run(program: &Path, job: Job<'_>, budget: &Budget) -> Result<Comple
         let collect = async {
             let mut out = Vec::new();
             let mut errors = Vec::new();
-            if let Some(stream) = stdout.as_mut() {
+            if let Some(stream) = stdout.take() {
                 stream
                     .take(budget.max_output_bytes)
                     .read_to_end(&mut out)

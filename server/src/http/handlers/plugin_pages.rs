@@ -18,7 +18,9 @@ use crate::http::handlers::plugin_watch::{self, Watching};
 use crate::http::handlers::store::serve_artwork;
 use crate::http::middleware::zone::ResolvedZone;
 use crate::http::{Failure, Result};
-use crate::services::component_runtime::{ComponentRuntime, Flight, PageVisit, RuntimeFailure};
+use crate::services::component_runtime::{
+    Absence, ComponentRuntime, Flight, PageVisit, RuntimeFailure,
+};
 use crate::support::Account;
 use crate::support::plugin_page::{self, Asked, PageAnswer, PluginRef, ShownPage, address};
 
@@ -102,8 +104,11 @@ async fn visit(
     if is_visit && !is_new && is_for_the_shell(&headers) {
         return Ok(inertia::render(VIEW, props! {}).into_response());
     }
-    if is_visit && flight.needs_update(plugin).await {
-        return Ok(outdated(plugin));
+    if is_visit && let Some(absence) = flight.absence(plugin).await {
+        return Ok(match absence {
+            Absence::Preparing => preparing(plugin),
+            Absence::NeedsUpdate => outdated(plugin),
+        });
     }
     if request.method != "get" {
         request.files = attached(&flight, plugin, &caller, &headers).await?;

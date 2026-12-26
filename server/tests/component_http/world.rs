@@ -12,6 +12,7 @@ use app::support::Account;
 use ed25519_dalek::SigningKey;
 use laravel::Application;
 use laravel::container::Container;
+use laravel::foundation::ApplicationBuilder;
 use laravel::testing::prelude::*;
 use serde_json::Value;
 use tempfile::TempDir;
@@ -56,7 +57,7 @@ impl Database {
     }
 
     pub async fn node(&self, envs: &[(&str, &str)]) -> Application {
-        let app = application(self.url.clone(), self.data.path(), envs);
+        let app = self.builder(envs).create();
         app.boot().await.expect("boot");
         app
     }
@@ -69,7 +70,11 @@ impl Database {
     }
 
     pub fn unbooted(&self) -> Application {
-        application(self.url.clone(), self.data.path(), &[])
+        self.builder(&[]).create()
+    }
+
+    pub fn builder(&self, envs: &[(&str, &str)]) -> ApplicationBuilder {
+        builder(self.url.clone(), self.data.path(), envs)
     }
 
     pub fn environment(&self) -> [(&'static str, String); 4] {
@@ -92,7 +97,7 @@ impl Database {
     }
 }
 
-fn application(url: String, data: &Path, extra: &[(&str, &str)]) -> Application {
+fn builder(url: String, data: &Path, extra: &[(&str, &str)]) -> ApplicationBuilder {
     let data = data.to_string_lossy().into_owned();
     app::testing::configure_with_component_runtime()
         .with_envs([
@@ -105,7 +110,6 @@ fn application(url: String, data: &Path, extra: &[(&str, &str)]) -> Application 
             services.singleton(move |container| open_cloud(container, url.clone()));
             services.singleton(async |_| Ok(outward().await));
         })
-        .create()
 }
 
 async fn open_cloud(container: Container, url: String) -> laravel::Result<Cloud> {
@@ -130,7 +134,7 @@ impl World {
     }
 
     pub async fn on(database: Database, envs: &[(&str, &str)]) -> Self {
-        let app = application(database.url.clone(), database.data.path(), envs);
+        let app = database.builder(envs).create();
         app.boot().await.expect("boot");
         let admin = support::member(&app, "component-admin", true).await;
         let member = support::member(&app, "component-member", false).await;

@@ -3520,7 +3520,7 @@ control = "Sharing with a group and telling its people"
 [[feature]]
 id = "plugins.slow-install"
 area = "plugins"
-title = "A long installation goes on when the browser or the connection is gone, the same request joins it, the store says that it is prepared and how it ended, and the page of an app that is not loaded yet says Getting ready and opens by itself"
+title = "A long installation goes on when the browser or the connection is gone, the same request joins it, the store says that it is prepared and how it ended, and the page of an app that is not loaded yet says Getting ready and opens by itself; on a busy start the other apps run and an app that takes longer is shown as being prepared and joins by itself"
 status = "done"
 endpoints = []
 tests = [
@@ -3532,6 +3532,7 @@ tests = [
   "server/tests/component_http/store_slow.rs::an_admin_who_loses_the_right_meanwhile_installs_nothing",
   "server/tests/component_http/store_slow.rs::two_nodes_end_in_one_generation_and_the_other_admin_is_told",
   "server/tests/component_http/store_slow.rs::a_node_that_still_has_to_load_an_app_says_that_it_gets_ready",
+  "server/tests/component_http/store_waiting.rs::a_busy_start_shows_apps_as_being_prepared_and_takes_them_in_by_itself",
   "server/tests/idle.rs::a_request_that_is_still_being_answered_is_not_cut",
   "server/tests/idle.rs::a_silent_client_is_cut",
   "server/tests/idle.rs::an_http2_client_that_accepts_no_answer_is_cut",

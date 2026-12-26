@@ -128,7 +128,7 @@ async fn app_data(
             .revision(DEFAULT_COMPONENT_SCOPE)
             .await?,
     };
-    let installations = installing::shown(&runtime, user_id, &found);
+    let installations = installing::shown(&runtime, user_id, &found).await;
     Ok(json!({ "app": app, "installations": installations }))
 }
 
