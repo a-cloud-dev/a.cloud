@@ -1,6 +1,6 @@
 use async_trait::async_trait;
 
-use crate::capability::{About, Answer, Capability, Turn, Wire, calls};
+use crate::capability::{About, Answer, Capability, Shown, Turn, calls};
 
 calls! { pub(crate) enum SecretCall {
     "set" => Set { name: String, value: String, host: String },

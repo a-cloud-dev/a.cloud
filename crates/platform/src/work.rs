@@ -4,23 +4,6 @@ use acloud_runtime::{Fault, Val};
 use crate::convert::{field, malformed, optional_text, text};
 use crate::fault;
 
-pub(crate) async fn events(
-    transaction: &mut PlatformTransaction,
-    function: &str,
-    args: &[Val],
-) -> Result<Option<Val>, Fault> {
-    let ("publish", [name, subject]) = (function, args) else {
-        return Err(malformed());
-    };
-    let kind = text(field(subject, "kind")?)?;
-    let id = text(field(subject, "id")?)?;
-    transaction
-        .publish(text(name)?, kind, id)
-        .await
-        .map(|()| None)
-        .map_err(fault)
-}
-
 fn job(value: &Val) -> Result<NewJob, Fault> {
     let run_at = match field(value, "run-at")? {
         Val::Option(None) => None,

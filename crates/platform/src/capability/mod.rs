@@ -10,7 +10,7 @@ use async_trait::async_trait;
 
 use crate::fault;
 
-pub(crate) use wire::{Wire, calls, is_reading_word};
+pub(crate) use wire::{Shown, Wire, calls, is_reading_word};
 
 pub(crate) struct About {
     pub(crate) name: &'static str,

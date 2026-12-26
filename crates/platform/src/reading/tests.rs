@@ -4,9 +4,13 @@ use std::fs;
 use acloud_runtime::PlatformInterface;
 
 use super::READING;
+use crate::events::EventCall;
 use crate::secrets::SecretCall;
 
-const ROUTED: &[(&str, &[(&str, bool)])] = &[("secrets", SecretCall::FUNCTIONS)];
+const ROUTED: &[(&str, &[(&str, bool)])] = &[
+    ("secrets", SecretCall::FUNCTIONS),
+    ("events", EventCall::FUNCTIONS),
+];
 
 const PROVIDED_BY_PLUGINS: &str = "assistant-tools.wit";
 
@@ -34,7 +38,6 @@ const CHANGING: &[(&str, &[&str])] = &[
             "release",
         ],
     ),
-    ("events", &["publish"]),
     ("files", &["create", "replace", "set-preview"]),
     ("jobs", &["cancel", "enqueue"]),
     (

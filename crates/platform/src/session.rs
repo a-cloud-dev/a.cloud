@@ -173,7 +173,6 @@ impl PlatformSession for Session {
             "log" => access::log(invocation, function, args),
             "sql" => sql::call(&mut ready.transaction, function, args).await,
             "transactions" => sql::transaction(&mut ready.transaction, function, args).await,
-            "events" => work::events(&mut ready.transaction, function, args).await,
             "jobs" => work::jobs(&mut ready.transaction, function, args).await,
             "notifications" => notifications::call(&mut ready.transaction, function, args).await,
             "search" => search::call(&mut ready.transaction, function, args).await,

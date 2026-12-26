@@ -3,6 +3,7 @@ mod blobs;
 mod capability;
 mod convert;
 mod directory;
+mod events;
 mod files;
 mod http;
 mod live;
@@ -48,7 +49,10 @@ pub const WIT: [(&str, &str); 21] = [
     ("config", include_str!("../wit/config.wit")),
     ("log", include_str!("../wit/log.wit")),
     ("peers", include_str!("../wit/peers.wit")),
-    ("events", include_str!("../wit/events.wit")),
+    (
+        "events",
+        <events::Events as capability::Capability>::ABOUT.wit,
+    ),
     ("jobs", include_str!("../wit/jobs.wit")),
     ("notifications", include_str!("../wit/notifications.wit")),
     ("directory", include_str!("../wit/directory.wit")),
@@ -110,6 +114,7 @@ impl Platform {
             interfaces: PlatformInterface::parse_package(&WIT)?,
             routes: Arc::new([
                 Box::new(secrets::Secrets),
+                Box::new(events::Events),
                 Box::new(http::Gateway::new(outbound)?),
             ]),
         }))
