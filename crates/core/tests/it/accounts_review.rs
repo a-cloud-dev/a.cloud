@@ -236,7 +236,11 @@ async fn a_late_rehash_cannot_resurrect_an_old_password(db: PgPool) {
         .unwrap();
     w.cloud
         .users
-        .set_password(a, "a brand new password".into())
+        .change_password(
+            a,
+            "a brand new password".into(),
+            acloud_core::users::PasswordBy::Owner { keep_apps: true },
+        )
         .await
         .unwrap();
     let applied = w

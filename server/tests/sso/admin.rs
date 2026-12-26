@@ -1,3 +1,5 @@
+use acloud_core::Cloud;
+use acloud_core::users::UserUpdate;
 use laravel::testing::prelude::*;
 use serde_json::json;
 
@@ -101,6 +103,32 @@ async fn sso_only_turns_password_sign_in_off_but_leaves_the_emergency_administra
         .await
         .assert_redirect_to("/files")
         .assert_authenticated();
+}
+
+#[laravel::test(app = support::app)]
+async fn the_web_form_refuses_the_password_of_a_disabled_account(app: Application) {
+    support::member(&app, "root", true).await;
+    let alice = support::member(&app, "alice", false).await;
+    let cloud = app.resolve::<Cloud>().await;
+    let disabled = UserUpdate {
+        display_name: "Alice".to_owned(),
+        email: None,
+        is_admin: false,
+        is_disabled: true,
+        quota_bytes: None,
+    };
+    cloud
+        .users
+        .update(alice.user.id, &disabled)
+        .await
+        .expect("disable");
+
+    app.post("/login")
+        .from("/login")
+        .form([("login", "alice"), ("password", support::PASSWORD)])
+        .await
+        .assert_invalid_messages(&[("login", "credentials_invalid")])
+        .assert_guest();
 }
 
 #[laravel::test(app = support::app)]

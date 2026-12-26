@@ -1,6 +1,7 @@
 use sqlx::PgPool;
 
 mod entries;
+mod homes;
 mod limits;
 pub(crate) mod rows;
 pub(crate) mod sql;

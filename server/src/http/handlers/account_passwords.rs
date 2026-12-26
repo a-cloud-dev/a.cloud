@@ -1,6 +1,7 @@
 use acloud_base::Error;
 use acloud_core::Cloud;
 use acloud_core::security_overview::EndedAccess;
+use acloud_core::users::PasswordBy;
 use laravel::auth::Auth;
 use laravel::hash::Password;
 use laravel::prelude::*;
@@ -38,20 +39,14 @@ pub async fn update(
     )
     .await?;
     let password = input.new_password.as_str().to_owned();
-    let ended = if input.end_app_access {
-        cloud
-            .users
-            .set_password_ending_access(account.user.id, password)
-            .await
-            .map(Some)
-    } else {
-        cloud
-            .users
-            .set_password(account.user.id, password)
-            .await
-            .map(|()| None)
-    }
-    .map_err(|error| Failure::on_field(error, "newPassword"))?;
+    let change = PasswordBy::Owner {
+        keep_apps: !input.end_app_access,
+    };
+    let ended = cloud
+        .users
+        .change_password(account.user.id, password, change)
+        .await
+        .map_err(|error| Failure::on_field(error, "newPassword"))?;
     let renewed = cloud.users.credentials(account.user.id).await?;
     auth.login(&Account::from(renewed)).await?;
     crate::identity::login::bind(
@@ -68,7 +63,7 @@ pub async fn update(
     let mut response = Redirect::back()
         .with("status", "password-updated")
         .into_response();
-    if let Some(ended) = ended {
+    if input.end_app_access {
         response.extensions_mut().insert(noted(ended));
     }
     Ok(response)
