@@ -1,3 +1,7 @@
+## `main` has moved, 26 December, 09:40 UTC
+
+`main` is d4ea27f6 now, with everything of 0.7. Merge it into `platform2/web-parts` before the next step. 6e4a29f5 (happy-dom 21) is taken.
+
 ## New order, 26 December, 09:15 UTC: the interface in clean parts
 
 5122db75 is taken, thank you. Design A (`pg_trgm`, only when whole words give fewer than ten hits) is right and waits: no new features until this is done.
