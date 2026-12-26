@@ -97,7 +97,7 @@ area = "sync clients"
 title = "Sync files over WebDAV"
 status = "done"
 endpoints = ["PROPFIND /remote.php/dav/files/{user}", "PUT /remote.php/dav/files/{user}", "GET /remote.php/dav/files/{user}", "MKCOL /remote.php/dav/files/{user}", "MOVE /remote.php/dav/files/{user}", "DELETE /remote.php/dav/files/{user}"]
-tests = ["crates/dav/tests/dav/put_get.rs::put_creates_then_overwrites_with_etags", "crates/dav/tests/dav/propfind.rs::file_properties_have_the_nextcloud_shapes", "crates/dav/tests/dav/tree_ops.rs::move_renames_and_overwrites", "crates/dav/tests/dav/session.rs::desktop_client_session_changes_the_root_etag_every_time"]
+tests = ["crates/dav/tests/dav/put_get.rs::put_creates_then_overwrites_with_etags", "crates/dav/tests/dav/read_shares.rs::many_slow_downloads_of_one_person_leave_room_for_others", "crates/dav/tests/dav/read_shares.rs::a_person_with_many_paused_downloads_still_gets_the_next", "server/tests/idle.rs::signs_of_life_do_not_keep_an_answer_that_nobody_takes", "crates/dav/tests/dav/propfind.rs::file_properties_have_the_nextcloud_shapes", "crates/dav/tests/dav/tree_ops.rs::move_renames_and_overwrites", "crates/dav/tests/dav/session.rs::desktop_client_session_changes_the_root_etag_every_time"]
 [feature.ui]
 route = "/account/apps"
 control = "Connected apps list shows the client"

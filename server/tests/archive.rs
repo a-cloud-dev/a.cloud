@@ -146,7 +146,12 @@ async fn a_right_taken_away_in_the_middle_ends_with_the_next_file(app: Applicati
         ids.push(id);
     }
     let plan = archive::plan(&cloud, bob.user.id, &ids).await;
-    let mut parts = Box::pin(archive::stream(&cloud, bob.user.id, plan.expect("a plan")));
+    let mut parts = Box::pin(archive::stream(
+        &cloud,
+        bob.user.id,
+        cloud.transfers.share(Some(bob.user.id), ""),
+        plan.expect("a plan"),
+    ));
     let mut zip = parts
         .next()
         .await

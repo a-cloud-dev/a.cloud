@@ -7,9 +7,10 @@ use std::time::{Duration, Instant};
 
 use bytes::Bytes;
 use futures_util::StreamExt;
-use tokio::sync::{Notify, OwnedSemaphorePermit};
+use tokio::sync::Notify;
 
-use super::{BUDGET, CHUNK_BYTES, UNIT_BYTES, units};
+use super::share::{Permits, ReadShare, permits};
+use super::{CHUNK_BYTES, UNIT_BYTES};
 use crate::blobs::BlobStream;
 
 const CHUNKS_AHEAD: usize = 2;
@@ -22,7 +23,7 @@ static SPARE: Mutex<Vec<Vec<u8>>> = Mutex::new(Vec::new());
 struct Block {
     buffer: Vec<u8>,
     filled: usize,
-    _permit: OwnedSemaphorePermit,
+    _permits: Permits,
 }
 
 impl AsRef<[u8]> for Block {
@@ -83,6 +84,7 @@ struct Source {
     file: Arc<std::fs::File>,
     start: u64,
     end: u64,
+    share: Option<ReadShare>,
 }
 
 struct Reader {
@@ -105,7 +107,11 @@ impl Drop for Reader {
     }
 }
 
-pub(crate) fn read_range(file: std::fs::File, range: Range<u64>) -> BlobStream {
+pub(crate) fn read_range(
+    file: std::fs::File,
+    range: Range<u64>,
+    share: Option<ReadShare>,
+) -> BlobStream {
     let reader = Reader {
         link: Arc::new(Link {
             queue: Mutex::new(Queue::default()),
@@ -117,6 +123,7 @@ pub(crate) fn read_range(file: std::fs::File, range: Range<u64>) -> BlobStream {
             file: Arc::new(file),
             start: range.start,
             end: range.end,
+            share,
         }),
     };
 
@@ -154,24 +161,30 @@ async fn next_chunk(link: &Link) -> Option<std::io::Result<Bytes>> {
 }
 
 enum Turn {
-    Read(OwnedSemaphorePermit),
+    Read(Permits),
     Stop,
 }
 
 async fn produce(source: Source, link: Arc<Link>) {
-    let Source { file, start, end } = source;
+    let Source {
+        file,
+        start,
+        end,
+        share,
+    } = source;
     let mut offset = start;
     let mut size = FIRST_CHUNK_BYTES;
     while offset < end {
-        let permit = match await_turn(&link, &mut offset, size).await {
-            Turn::Read(permit) => permit,
+        let now = share.as_ref().map_or(size, |share| share.fitting(size));
+        let permits = match await_turn(&link, &mut offset, now, share.as_ref()).await {
+            Turn::Read(permits) => permits,
             Turn::Stop => return,
         };
-        let wanted = usize::try_from(end - offset).map_or(size, |left| left.min(size));
+        let wanted = usize::try_from(end - offset).map_or(now, |left| left.min(now));
         let (source, at) = (Arc::clone(&file), offset);
         let buffer = take_buffer(wanted);
         let read =
-            tokio::task::spawn_blocking(move || read_block(&source, at, buffer, wanted, permit))
+            tokio::task::spawn_blocking(move || read_block(&source, at, buffer, wanted, permits))
                 .await;
         let mut queue = link.queue();
         match read {
@@ -196,7 +209,7 @@ async fn produce(source: Source, link: Arc<Link>) {
     link.consumer.notify_one();
 }
 
-async fn await_turn(link: &Link, offset: &mut u64, size: usize) -> Turn {
+async fn await_turn(link: &Link, offset: &mut u64, size: usize, share: Option<&ReadShare>) -> Turn {
     loop {
         if link.is_closed.load(Ordering::Acquire) {
             return Turn::Stop;
@@ -211,10 +224,9 @@ async fn await_turn(link: &Link, offset: &mut u64, size: usize) -> Turn {
             }
             continue;
         }
-        let acquire = Arc::clone(&BUDGET).acquire_many_owned(units(size));
-        match tokio::time::timeout(STALL_RELEASE, acquire).await {
-            Ok(Ok(permit)) => return Turn::Read(permit),
-            Ok(Err(_)) => return Turn::Stop,
+        match tokio::time::timeout(STALL_RELEASE, permits(share, size)).await {
+            Ok(Some(permits)) => return Turn::Read(permits),
+            Ok(None) => return Turn::Stop,
             Err(_) => release_if_stalled(link, offset),
         }
     }
@@ -239,7 +251,7 @@ fn read_block(
     offset: u64,
     mut buffer: Vec<u8>,
     wanted: usize,
-    permit: OwnedSemaphorePermit,
+    permits: Permits,
 ) -> std::io::Result<Block> {
     let mut filled = 0;
     while filled < wanted {
@@ -252,7 +264,7 @@ fn read_block(
     Ok(Block {
         buffer,
         filled,
-        _permit: permit,
+        _permits: permits,
     })
 }
 
@@ -269,7 +281,7 @@ mod tests {
         let mut temp = tempfile::NamedTempFile::new().expect("temp file");
         temp.write_all(b"hello world").expect("write");
         let file = temp.reopen().expect("reopen");
-        let mut stream = read_range(file, 0..11);
+        let mut stream = read_range(file, 0..11, None);
         let mut collected = Vec::new();
         while let Some(chunk) = stream.next().await {
             collected.extend_from_slice(&chunk.expect("chunk"));

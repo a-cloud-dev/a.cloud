@@ -6,7 +6,7 @@ use std::io::{self, ErrorKind};
 use acloud_base::{Error, Result};
 use acloud_core::Cloud;
 use acloud_core::files::Entry;
-use acloud_files::blobs::BlobStream;
+use acloud_files::blobs::{BlobStream, ReadShare};
 use bytes::Bytes;
 use futures_util::{Stream, StreamExt};
 
@@ -114,11 +114,13 @@ async fn collect(
 pub fn stream(
     cloud: &Cloud,
     user_id: i64,
+    share: ReadShare,
     plan: Plan,
 ) -> impl Stream<Item = io::Result<Bytes>> + Send + use<> {
     let sending = Sending {
         cloud: cloud.clone(),
         user_id,
+        share,
         members: plan.members.into_iter(),
         left_out: plan.left_out,
         note: plan.note,
@@ -141,6 +143,7 @@ struct Source {
 struct Sending {
     cloud: Cloud,
     user_id: i64,
+    share: ReadShare,
     members: std::vec::IntoIter<Member>,
     left_out: Vec<String>,
     note: String,
@@ -183,7 +186,8 @@ impl Sending {
         };
         let left = u64::try_from(entry.node.size).unwrap_or(0);
         let blobs = self.cloud.files.blobs();
-        let parts = blobs.read(blob, 0..left).await.map_err(io::Error::other)?;
+        let parts = blobs.read_for(self.share.clone(), blob, 0..left).await;
+        let parts = parts.map_err(io::Error::other)?;
         self.source = Some(Source { parts, left });
         self.zipping.file(&member.path, left)
     }

@@ -1,5 +1,6 @@
 use acloud_core::Cloud;
 use acloud_dav::ClientAddress;
+use acloud_files::blobs::ReadShare;
 use axum::Extension;
 use axum::http::{HeaderMap, Method};
 use axum::response::Response;
@@ -38,6 +39,10 @@ pub async fn show(
     };
 
     Ok(respond(&cloud, stored, &method, &headers, transfer).await?)
+}
+
+pub fn share_of(cloud: &Cloud, address: Option<Extension<ClientAddress>>) -> ReadShare {
+    cloud.transfers.share(None, &client_of(address))
 }
 
 pub fn client_of(address: Option<Extension<ClientAddress>>) -> String {

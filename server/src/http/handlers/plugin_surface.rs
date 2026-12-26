@@ -2,6 +2,7 @@ use std::sync::LazyLock;
 
 use acloud_core::Cloud;
 use acloud_core::plugins::{AssetVariant, DEFAULT_COMPONENT_SCOPE, LiveAsset};
+use acloud_dav::ClientAddress;
 use acloud_runtime::{Caller, Error as RuntimeError};
 use axum::Extension;
 use axum::body::Body;
@@ -13,6 +14,7 @@ use sha2::{Digest, Sha256};
 
 use crate::config::ClusterConfig;
 use crate::http::handlers::admin_component_views::runtime_failure;
+use crate::http::handlers::file_content::share_of;
 use crate::http::handlers::plugin_api::{caller, caller_of};
 use crate::http::middleware::precompressed::accepted;
 use crate::http::middleware::zone::{ResolvedZone, resolve_request_trust};
@@ -200,7 +202,9 @@ async fn serve(
         None => (asset.blob_hash, asset.size, "identity"),
     };
     let size = u64::try_from(size).unwrap_or(0);
-    let bytes = cloud.blobs.read(&blob, 0..size).await?;
+    let address = request.extension::<ClientAddress>().cloned();
+    let share = share_of(cloud, address.map(Extension));
+    let bytes = cloud.blobs.read_for(share, &blob, 0..size).await?;
     let mut response = answer(
         Body::from_stream(bytes),
         &[

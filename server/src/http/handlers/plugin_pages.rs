@@ -1,6 +1,7 @@
 use acloud_core::Cloud;
 use acloud_core::capabilities::now_millis;
 use acloud_core::plugins::ComponentPageRef;
+use acloud_dav::ClientAddress;
 use axum::Extension;
 use axum::body::Bytes;
 use axum::http::Method;
@@ -12,6 +13,7 @@ use laravel::validation::InvalidInput;
 use serde_json::Value;
 
 use crate::http::handlers::admin_component_views::runtime_failure;
+use crate::http::handlers::file_content::share_of;
 use crate::http::handlers::plugin_api::{caller, refuse_other_sites};
 use crate::http::handlers::plugin_files::{attached, links};
 use crate::http::handlers::plugin_watch::{self, Watching};
@@ -69,6 +71,7 @@ pub(crate) async fn logo(
     method: Method,
     headers: HeaderMap,
     cloud: Inject<Cloud>,
+    address: Option<Extension<ClientAddress>>,
 ) -> Result<axum::response::Response> {
     let file = cloud
         .plugins
@@ -76,7 +79,7 @@ pub(crate) async fn logo(
         .await?
         .filter(|file| file.sha256 == sha256)
         .ok_or_else(|| Failure::from(laravel::abort(404)))?;
-    serve_artwork(file, method, headers, &cloud).await
+    serve_artwork(file, method, headers, &cloud, share_of(&cloud, address)).await
 }
 
 const LOAD_PATIENCE: std::time::Duration = std::time::Duration::from_secs(1);

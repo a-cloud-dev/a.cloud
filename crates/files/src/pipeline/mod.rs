@@ -1,4 +1,5 @@
 mod read;
+mod share;
 mod write;
 
 use std::sync::{Arc, LazyLock};
@@ -8,6 +9,7 @@ use tokio::sync::{OwnedSemaphorePermit, Semaphore};
 use acloud_base::{Error, Result};
 
 pub(crate) use read::read_range;
+pub use share::{ReadShare, ReadShares};
 pub(crate) use write::{write_file, write_into};
 
 const CHUNK_BYTES: usize = 512 * 1024;

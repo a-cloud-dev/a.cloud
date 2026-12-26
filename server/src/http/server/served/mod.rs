@@ -156,7 +156,8 @@ impl Served {
         let answered = relay(&flight, &claim.plugin, caller.clone(), asked, body).await?;
         let location = self.own_location(&claim.plugin, &answered.headers).await?;
         let by = (&flight, &caller);
-        let body = reply::body(&self.cloud, by, &claim.plugin, answered.body).await?;
+        let share = self.cloud.transfers.share(Some(person), "");
+        let body = reply::body(&self.cloud, by, share, &claim.plugin, answered.body).await?;
         Ok(reply::built(
             answered.status,
             answered.headers,

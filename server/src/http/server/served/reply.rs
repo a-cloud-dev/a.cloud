@@ -1,4 +1,5 @@
 use acloud_core::Cloud;
+use acloud_files::blobs::ReadShare;
 use acloud_runtime::{Caller, Error as Engine};
 use axum::body::Body;
 use axum::http::{HeaderMap, HeaderName, HeaderValue, StatusCode, header};
@@ -126,6 +127,7 @@ pub(super) fn built(
 pub(super) async fn body(
     cloud: &Cloud,
     (flight, caller): (&Flight, &Caller),
+    share: ReadShare,
     plugin: &str,
     answer: Answer,
 ) -> Result<(Body, Option<String>), StatusCode> {
@@ -141,7 +143,7 @@ pub(super) async fn body(
     let size = u64::try_from(file.size).unwrap_or_default();
     let stream = cloud
         .blobs
-        .read(&file.blob, 0..size)
+        .read_for(share, &file.blob, 0..size)
         .await
         .map_err(|error| unexpected(&error))?;
     Ok((Body::from_stream(stream), Some(file.media_type)))

@@ -178,3 +178,46 @@ async fn a_client_that_takes_its_time_to_read_gets_everything() {
 
     assert!(received > BIG, "{received} of {BIG}");
 }
+
+const GET_BIG: &[u8] = &[
+    0, 0, 11, 1, 5, 0, 0, 0, 1, 0x82, 0x86, 0x04, 4, b'/', b'b', b'i', b'g', 0x01, 1, b'a',
+];
+const PING: &[u8] = &[0, 0, 8, 6, 0, 0, 0, 0, 0, 1, 2, 3, 4, 5, 6, 7, 8];
+const ONE_BYTE_MORE: &[u8] = &[
+    0, 0, 4, 8, 0, 0, 0, 0, 0, 0, 0, 0, 1, 0, 0, 4, 8, 0, 0, 0, 0, 1, 0, 0, 0, 1,
+];
+
+async fn is_cut_although_it_sends(settings: &[u8], request: &[u8], alive: &[u8]) -> bool {
+    let mut stream = TcpStream::connect(started().await).await.expect("connect");
+    for part in [PREFACE, settings, request] {
+        stream.write_all(part).await.expect("send");
+    }
+    let (mut reading, mut writing) = stream.into_split();
+    let drained = tokio::spawn(async move {
+        let mut received = Vec::new();
+        let _ = reading.read_to_end(&mut received).await;
+    });
+    let started = Instant::now();
+    while started.elapsed() < PATIENCE && !drained.is_finished() {
+        let _ = writing.write_all(alive).await;
+        tokio::time::sleep(IDLE / 4).await;
+    }
+    drained.is_finished()
+}
+
+#[tokio::test]
+async fn signs_of_life_do_not_keep_an_answer_that_nobody_takes() {
+    let cases = [
+        (NO_WINDOW, PING),
+        (DEFAULT_SETTINGS, PING),
+        (DEFAULT_SETTINGS, ONE_BYTE_MORE),
+    ];
+    let cut = cases.map(|(settings, alive)| is_cut_although_it_sends(settings, GET_BIG, alive));
+
+    assert_eq!(futures_util::future::join_all(cut).await, [true; 3]);
+}
+
+#[tokio::test]
+async fn signs_of_life_keep_a_connection_without_a_waiting_answer() {
+    assert!(!is_cut_although_it_sends(DEFAULT_SETTINGS, GET_SLOW, PING).await);
+}

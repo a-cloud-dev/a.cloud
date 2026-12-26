@@ -236,6 +236,7 @@ async fn an_archive_that_nobody_reads_any_more_holds_no_copy(app: Application) {
     let mut parts = Box::pin(archive::stream(
         &cloud,
         account.user.id,
+        cloud.transfers.share(Some(account.user.id), ""),
         plan.expect("a plan"),
     ));
     parts.next().await.expect("a start").expect("bytes");

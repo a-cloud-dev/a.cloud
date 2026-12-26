@@ -38,7 +38,8 @@ pub async fn show(
     let user = account.user.id;
     let transfer = cloud.transfers.acquire(Some(user), &client_of(address))?;
     let plan = archive::plan(&cloud, user, &parse(&selection.ids)?).await?;
-    let parts = guarded(Box::pin(archive::stream(&cloud, user, plan)), transfer);
+    let parts = archive::stream(&cloud, user, transfer.share(), plan);
+    let parts = guarded(Box::pin(parts), transfer);
 
     Ok(Download::try_stream("files.zip", parts).with_header("x-content-type-options", "nosniff"))
 }

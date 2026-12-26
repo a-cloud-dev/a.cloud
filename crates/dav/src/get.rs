@@ -62,18 +62,19 @@ fn base_headers(entry: &Entry, instance: &str) -> HeaderMap {
 }
 
 async fn open_at(call: &Call, hash: &str, start: u64, length: u64) -> Result<Body, DavError> {
+    let transfer = call.transfer()?;
     let stream = call
         .cloud()
         .files
         .blobs()
-        .read(hash, start..start.saturating_add(length))
+        .read_for(transfer.share(), hash, start..start.saturating_add(length))
         .await
         .map_err(|error| {
             tracing::error!(%hash, %error, "a stored blob could not be opened");
             DavError::internal(&error)
         })?;
 
-    Ok(Body::from_stream(guarded(stream, call.transfer()?)))
+    Ok(Body::from_stream(guarded(stream, transfer)))
 }
 
 pub(crate) async fn serve(call: &Call, entry: Entry, is_head: bool) -> Result<Response, DavError> {

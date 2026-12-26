@@ -29,6 +29,8 @@ mod put_get;
 #[cfg(test)]
 mod read_denied;
 #[cfg(test)]
+mod read_shares;
+#[cfg(test)]
 mod replicas;
 #[cfg(test)]
 mod security;
