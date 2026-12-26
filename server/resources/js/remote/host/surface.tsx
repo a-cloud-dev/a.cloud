@@ -7,9 +7,8 @@ import { uploadForPlugin } from '@/http/pluginCall'
 import { Button } from '@/ui/Button'
 import { Empty } from '@/ui/Empty'
 import { beforeUnload } from '@/ui/dom/beforeUnload'
-import { openInTab, shownAddress } from '@/ui/dom/openTab'
+import { shownAddress } from '@/ui/dom/openTab'
 import { reloadPage } from '@/ui/dom/reloadPage'
-import { notify } from '@/ui/dom/snackbar'
 import { globalKeys, runGlobalKey } from '@/ui/hotkeys'
 import { watchFrameWriting, type FrameWriting } from '@/ui/dom/frameWriting'
 import { surfaceTheme, watchSurfaceTheme } from '@/ui/dom/surfaceEnvironment'
@@ -20,7 +19,7 @@ import { surfaceRooms } from '../surface/rooms.ts'
 import { openSurface, type SurfaceHandlers, type SurfaceHost } from '../surface/host.ts'
 import { Filled } from './named.ts'
 import { holdsWork } from './renewal.ts'
-import { leadToSignIn } from './signedOut.ts'
+import { leadToSignIn, signInEnded } from './signInEnded.ts'
 import { awaitAnswer } from './surfaceAnswer.ts'
 import { surfaceReach } from './surfaceReach.ts'
 import type { PartProps } from './part.ts'
@@ -98,10 +97,6 @@ function LiveSurface({ session, node: { id, props }, fail, signedOut, gone }: Pr
   const filled = use(Filled)
   const address = `/plugin-surface/${session.plugin.id}/${session.plugin.assets}/${props.name}`
 
-  const tellSignedOut = () => {
-    if (!leadToSignIn(session)) notify(t('plugin.signedOut.title'), { id: 'signed-out', action: { label: t('auth.login.submit'), run: () => openInTab(shownAddress()) } })
-  }
-
   const open = (frame: Window, element: HTMLIFrameElement) => {
     shown.current = element
     const reach = surfaceReach({ frame: () => shown.current, focused: () => host.current?.focus(), fileUrl: (name) => fileOf(session, id, name) })
@@ -116,7 +111,7 @@ function LiveSurface({ session, node: { id, props }, fail, signedOut, gone }: Pr
       release.current.push(rooms.leaveAll, writing.stop)
       const answered = awaitAnswer(() => statusOf(address), { signedOut, gone, fail })
       release.current.push(answered)
-      const opened = openSurface(frame, { data, files, fonts, theme: surfaceTheme(), shortcuts: globalKeys() }, handlers({ session, id, fail, started, rooms, reach, writing, answered, painted: () => setReady(true), signedOut: tellSignedOut }))
+      const opened = openSurface(frame, { data, files, fonts, theme: surfaceTheme(), shortcuts: globalKeys() }, handlers({ session, id, fail, started, rooms, reach, writing, answered, painted: () => setReady(true), signedOut: signInEnded }))
       host.current = opened
       release.current.push(session.surface(id, opened.message, reach.focus), watchSurfaceTheme(opened.theme), opened.close)
     })
@@ -181,7 +176,7 @@ export function RemoteSurface({ session, node }: Props) {
       gone={() => setTrouble('older')}
       signedOut={() => {
         setTrouble('signedOut')
-        leadToSignIn(session)
+        leadToSignIn()
       }}
       fail={(reason) => {
         console.warn(`plugin ${session.plugin.id}: ${reason}`)

@@ -2712,6 +2712,10 @@ endpoints = ["GET /plugin-surface/{plugin}/{digest}/{surface}"]
 tests = [
   "server/resources/e2e/surface-sign-in.spec.ts::a surface opened after the sign-in ended leads to the sign-in and back to the page",
   "server/resources/e2e/surface-sign-in.spec.ts::a page with unsaved words stays, says that the sign-in ended and shows the surface after a new one",
+  "server/resources/e2e/surface-sign-in.spec.ts::a page with unsaved words never loads itself after the sign-in ended",
+  "server/resources/js/remote/host/signInEnded.dom.test.tsx::a page that holds nothing leads to the sign-in",
+  "server/resources/js/remote/host/signInEnded.dom.test.tsx::a page with typed words stays however long ago they were typed, and says so once",
+  "server/tests/accounts.rs::what_a_page_loads_by_itself_is_refused_to_a_guest_and_not_led_to_the_sign_in",
   "server/resources/e2e/surface-sign-in.spec.ts::a surface gets a font, a worker and an engine it asks for later, also after the sign-in ended",
   "server/resources/e2e/surface-sign-in.spec.ts::a surface whose files are gone offers to reload the page and asks before words are lost",
   "server/resources/e2e-plugins/surface-signed-out.spec.ts::whoever writes in a surface keeps the words when a file is asked for after the sign-in ended",

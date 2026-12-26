@@ -9,7 +9,7 @@ let field: Node | null = null
 
 const PRESSED = new Set(['button', 'checkbox', 'color', 'file', 'image', 'radio', 'range', 'reset', 'submit'])
 
-const isField = (target: EventTarget | null): target is HTMLElement =>
+export const isField = (target: EventTarget | null): target is HTMLElement =>
   target instanceof HTMLElement && target.closest(KEEPS_ITS_WORDS) === null && (target instanceof HTMLTextAreaElement || (target instanceof HTMLInputElement && !PRESSED.has(target.type)) || target.isContentEditable)
 
 export const isWriting = (): boolean => field?.isConnected === true && performance.now() < until
