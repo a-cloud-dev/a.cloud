@@ -7,6 +7,7 @@ use acloud_apps::{
     prepare,
 };
 use acloud_core::iam::By;
+use acloud_core::outgoing::fail_overdue;
 use acloud_store::Migration;
 use bytes::Bytes;
 use futures_util::stream;
@@ -138,7 +139,8 @@ impl Engine {
         by: &By<'_>,
     ) -> Result<Generation, RuntimeFailure> {
         let mut tx = self.cloud.base.begin();
-        let generation = acloud_apps::install(&mut tx, install, planned, by).await?;
+        let (generation, returned) = acloud_apps::install(&mut tx, install, planned, by).await?;
+        fail_overdue(tx.conn().await?, returned).await?;
         tx.commit().await?;
         Ok(generation)
     }
@@ -193,7 +195,10 @@ impl Engine {
         let by = operator.by(&self.cloud);
         let mut tx = self.cloud.base.begin();
         match acloud_apps::stage(&mut tx, staging, &by).await {
-            Ok(()) => Ok(tx.commit().await?),
+            Ok(returned) => {
+                fail_overdue(tx.conn().await?, returned).await?;
+                Ok(tx.commit().await?)
+            }
             Err(ComponentError::Core(error)) if error.is_unique_violation() => Ok(()),
             Err(error) => Err(error.into()),
         }

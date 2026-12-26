@@ -18,7 +18,7 @@ async fn publish(
     let digest = blake3::hash(format!("{plugin}@{version}@{authority}").as_bytes()).to_hex();
     let manifest = json!({"capabilities": {"scopes": [BLOBS]}});
     committed(&world.cloud, async |tx| {
-        acloud_apps::stage(
+        acloud_core::testing::releases::staged(
             tx,
             &ComponentStaging {
                 artifact: ComponentArtifact {

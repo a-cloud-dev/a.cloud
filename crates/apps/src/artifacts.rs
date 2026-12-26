@@ -78,35 +78,46 @@ async fn key_of(c: &mut PgConnection, registry: &str, trusted: bool) -> Result<S
     Ok(key)
 }
 
+#[derive(Debug, Default, PartialEq, Eq)]
+#[must_use = "what came due for the app while it was removed is not settled yet"]
+pub struct Returned(Option<String>);
+
+impl Returned {
+    pub fn app(&self) -> Option<&str> {
+        self.0.as_deref()
+    }
+}
+
 pub async fn stage(
     tx: &mut Tx,
     staging: &ComponentStaging<'_>,
     by: &By<'_>,
-) -> std::result::Result<(), ComponentError> {
+) -> std::result::Result<Returned, ComponentError> {
     let c = tx.conn().await?;
     let by = by.administering(c).await?;
-    if stage_on(c, staging, by).await? {
-        Ok(())
-    } else {
-        Err(ComponentError::AdmissionRefused)
-    }
+    stage_on(c, staging, by)
+        .await?
+        .ok_or(ComponentError::AdmissionRefused)
 }
 
 pub(super) async fn stage_on(
     tx: &mut PgConnection,
     staging: &ComponentStaging<'_>,
     by: Administrator,
-) -> std::result::Result<bool, ComponentError> {
+) -> std::result::Result<Option<Returned>, ComponentError> {
     check_interfaces(staging)?;
     check_webhooks(staging)?;
     check_servers(staging)?;
     let artifact = staging.artifact;
     hold(&mut *tx, &[artifact.blob_hash]).await?;
-    if !insert_identity(tx, staging, by).await?
-        || !claim_publisher(tx, artifact).await?
-        || !insert_artifact(tx, staging).await?
-    {
-        return Ok(false);
+    if !insert_identity(tx, staging, by).await? {
+        return Ok(None);
+    }
+    let Some(returned) = claim_publisher(tx, artifact).await? else {
+        return Ok(None);
+    };
+    if !insert_artifact(tx, staging).await? {
+        return Ok(None);
     }
     insert_interfaces(tx, staging).await?;
     insert_migrations(tx, staging).await?;
@@ -117,7 +128,7 @@ pub(super) async fn stage_on(
         "authority": artifact.authority,
     });
     record(tx, by, "component.stage", artifact.plugin_id, details).await?;
-    Ok(true)
+    Ok(Some(returned))
 }
 
 pub(super) async fn set_desired_on(
@@ -213,8 +224,8 @@ async fn insert_identity(
 async fn claim_publisher(
     tx: &mut PgConnection,
     artifact: ComponentArtifact<'_>,
-) -> std::result::Result<bool, ComponentError> {
-    claim_data(tx, artifact).await?;
+) -> std::result::Result<Option<Returned>, ComponentError> {
+    let returned = claim_data(tx, artifact).await?;
     sqlx::query(
         "INSERT INTO plugin_component_publishers (plugin_id, authority)
          SELECT id, $2 FROM plugins WHERE id = $1 AND runtime = 'component'
@@ -234,28 +245,23 @@ async fn claim_publisher(
         Some(owner) if owner != artifact.authority => Err(ComponentError::ForeignPublisher {
             plugin: artifact.plugin_id.to_owned(),
         }),
-        owner => Ok(owner.is_some()),
+        owner => Ok(owner.map(|_| returned)),
     }
 }
 
-const DROP_OVERDUE_MAIL: &str = "UPDATE outgoing_messages
-    SET state = 'failed', statuses = array_replace(statuses, 'pending', 'failed'),
-        error = 'the app was removed when this was due', content = NULL
-    WHERE plugin_id = $1 AND state IN ('waiting', 'sending') AND send_at <= $2
-      AND EXISTS (SELECT 1 FROM plugin_data_owners d
-          WHERE d.plugin_id = $1 AND d.removed_at IS NOT NULL)";
+const REMOVED: &str = "SELECT EXISTS (SELECT 1 FROM plugin_data_owners
+    WHERE plugin_id = $1 AND removed_at IS NOT NULL)";
 
 async fn claim_data(
     tx: &mut PgConnection,
     artifact: ComponentArtifact<'_>,
-) -> std::result::Result<(), ComponentError> {
+) -> std::result::Result<Returned, ComponentError> {
     acloud_store::lock_app(tx, artifact.plugin_id)
         .await
         .map_err(acloud_base::Error::from)?;
-    sqlx::query(DROP_OVERDUE_MAIL)
+    let was_removed: bool = sqlx::query_scalar(REMOVED)
         .bind(artifact.plugin_id)
-        .bind(acloud_base::secret::unix_now())
-        .execute(&mut *tx)
+        .fetch_one(&mut *tx)
         .await?;
     sqlx::query(
         "INSERT INTO plugin_data_owners AS kept (plugin_id, authority, name)
@@ -283,7 +289,7 @@ async fn claim_data(
             plugin: artifact.plugin_id.to_owned(),
         });
     }
-    Ok(())
+    Ok(Returned(was_removed.then(|| artifact.plugin_id.to_owned())))
 }
 
 async fn insert_artifact(tx: &mut PgConnection, staging: &ComponentStaging<'_>) -> Result<bool> {

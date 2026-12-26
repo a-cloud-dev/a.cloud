@@ -124,7 +124,7 @@ async fn install_stores_grants_connections_and_the_generation_at_once(db: PgPool
     let install = package.install(&capabilities, &connections, revision(&world).await?);
     let planned = acloud_apps::plan(&world.cloud.base, &install, &By::System("test")).await?;
     assert_eq!(traces(&world).await?, 0);
-    let generation = committed(&world.cloud, async |tx| {
+    let (generation, _) = committed(&world.cloud, async |tx| {
         acloud_apps::install(tx, &install, &planned, &By::System("test")).await
     })
     .await?;
@@ -142,7 +142,7 @@ async fn install_stores_grants_connections_and_the_generation_at_once(db: PgPool
     let capabilities = [READ];
     let install = update.install(&capabilities, &connections, revision(&world).await?);
     let planned = acloud_apps::plan(&world.cloud.base, &install, &By::System("test")).await?;
-    let generation = committed(&world.cloud, async |tx| {
+    let (generation, _) = committed(&world.cloud, async |tx| {
         acloud_apps::install(tx, &install, &planned, &By::System("test")).await
     })
     .await?;
@@ -222,7 +222,7 @@ async fn distrust_between_plan_and_commit_refuses_the_commit(db: PgPool) -> Test
     assert_eq!(traces(&world).await?, 0);
 
     world.trust("publisher", true).await?;
-    committed(&world.cloud, async |tx| {
+    let _ = committed(&world.cloud, async |tx| {
         acloud_apps::install(tx, &install, &planned, &By::System("test")).await
     })
     .await?;

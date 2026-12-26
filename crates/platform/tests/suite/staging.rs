@@ -24,7 +24,7 @@ pub async fn stage(
     )]));
     let blob = cloud.blobs.store(stream, None, ()).await.unwrap().0.hash;
     let authority = format!("authority-{plugin}");
-    committed(&cloud, async |tx| {
+    committed(cloud, async |tx| {
         acloud_apps::trust(
             tx,
             acloud_apps::Trust::Authority(&authority),
@@ -35,8 +35,8 @@ pub async fn stage(
     })
     .await
     .unwrap();
-    committed(&cloud, async |tx| {
-        acloud_apps::stage(
+    committed(cloud, async |tx| {
+        acloud_core::testing::releases::staged(
             tx,
             &ComponentStaging {
                 artifact: ComponentArtifact {

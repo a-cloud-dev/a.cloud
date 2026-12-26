@@ -56,7 +56,7 @@ async fn installed_before_the_server_was_updated(world: &World) -> String {
 async fn served(world: &World) -> Vec<ArtifactRef> {
     let cloud = world.app.resolve::<Cloud>().await;
     let found = acloud_apps::generation(
-        &mut *cloud.connection().await.expect("read"),
+        &mut cloud.connection().await.expect("read"),
         DEFAULT_COMPONENT_SCOPE,
         Which::Active,
     )
@@ -88,7 +88,7 @@ async fn activate_unchecked(world: &World, digest: &str) {
 
 async fn installed_with_a_page(world: &World, digest: &str) {
     let cloud = world.app.resolve::<Cloud>().await;
-    let inventory = acloud_apps::releases(&mut *cloud.connection().await.expect("read"))
+    let inventory = acloud_apps::releases(&mut cloud.connection().await.expect("read"))
         .await
         .expect("read");
     let stored = inventory
@@ -133,7 +133,7 @@ async fn installed_with_a_page(world: &World, digest: &str) {
         acloud_apps::install(tx, &install, &plan, &By::System("test")).await
     })
     .await;
-    installed.expect("an installation from before");
+    let _ = installed.expect("an installation from before");
 }
 
 async fn app_page(world: &World, id: &str) -> Value {

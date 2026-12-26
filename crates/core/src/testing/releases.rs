@@ -10,6 +10,7 @@ use acloud_apps::{
     ComponentStaging, Cutover, DEFAULT_COMPONENT_SCOPE, Expected, Generation, To, switch, turn,
     uninstall,
 };
+use acloud_base::Tx;
 use acloud_files::blobs::BlobStream;
 use bytes::Bytes;
 use serde_json::{Value, json};
@@ -107,6 +108,16 @@ pub async fn empty_world(base: &PgPool) -> TestResult<World> {
     })
 }
 
+pub async fn staged(
+    tx: &mut Tx,
+    staging: &ComponentStaging<'_>,
+    by: &By<'_>,
+) -> Result<(), ComponentError> {
+    let returned = acloud_apps::stage(tx, staging, by).await?;
+    crate::outgoing::fail_overdue(tx.conn().await?, returned).await?;
+    Ok(())
+}
+
 pub fn authority_of(plugin: &str) -> String {
     format!("authority-{plugin}")
 }
@@ -114,10 +125,7 @@ pub fn authority_of(plugin: &str) -> String {
 impl World {
     pub async fn admit(&self, staging: &ComponentStaging<'_>) -> Result<(), ComponentError> {
         let by = By::System("test");
-        committed(&self.cloud, async |tx| {
-            acloud_apps::stage(tx, staging, &by).await
-        })
-        .await
+        committed(&self.cloud, async |tx| staged(tx, staging, &by).await).await
     }
 
     pub async fn trust(&self, authority: &str, is_trusted: bool) -> Result<(), ComponentError> {
@@ -141,7 +149,7 @@ impl World {
             .collect();
         let exports: Vec<_> = spec.exports.iter().map(|id| (*id).to_owned()).collect();
         committed(&self.cloud, async |tx| {
-            acloud_apps::stage(
+            staged(
                 tx,
                 &ComponentStaging {
                     artifact: ComponentArtifact {

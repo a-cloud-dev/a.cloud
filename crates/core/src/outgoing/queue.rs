@@ -1,3 +1,4 @@
+use acloud_apps::Returned;
 use sqlx::PgConnection;
 
 use super::Outgoing;
@@ -17,6 +18,10 @@ const SETTLE: &str = "UPDATE outgoing_messages SET state = $2, statuses = $3, de
     WHERE id = $1";
 const FORGET: &str = "DELETE FROM outgoing_messages
     WHERE state IN ('sent', 'failed') AND send_at < $1";
+const FAIL_OVERDUE: &str = "UPDATE outgoing_messages
+    SET state = 'failed', statuses = array_replace(statuses, 'pending', 'failed'),
+        error = 'the app was removed when this was due', content = NULL
+    WHERE plugin_id = $1 AND state IN ('waiting', 'sending') AND send_at <= $2";
 const CLAIM_SECONDS: i64 = 300;
 const RETRY_SECONDS: [i64; 5] = [60, 300, 1800, 7200, 21_600];
 pub const MAX_ATTEMPTS: usize = RETRY_SECONDS.len() + 1;
@@ -58,6 +63,18 @@ pub async fn cancel(c: &mut PgConnection, (user, app): (i64, &str), id: i64) -> 
         .execute(c)
         .await?;
     Ok(removed.rows_affected() > 0)
+}
+
+pub async fn fail_overdue(c: &mut PgConnection, returned: Returned) -> Result<()> {
+    let Some(app) = returned.app() else {
+        return Ok(());
+    };
+    sqlx::query(FAIL_OVERDUE)
+        .bind(app)
+        .bind(unix_now())
+        .execute(c)
+        .await?;
+    Ok(())
 }
 
 #[derive(Clone, Debug, PartialEq, Eq, sqlx::FromRow)]

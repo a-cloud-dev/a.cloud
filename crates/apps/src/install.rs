@@ -2,7 +2,7 @@ use acloud_base::{Db, Tx};
 use acloud_people::{Administrator, By};
 use sqlx::PgConnection;
 
-use super::artifacts::{ComponentStaging, set_desired_on, stage_on, trusts};
+use super::artifacts::{ComponentStaging, Returned, set_desired_on, stage_on, trusts};
 use super::artwork::replace_app_artwork;
 use super::check_scope;
 use super::error::ComponentError;
@@ -125,7 +125,7 @@ pub async fn plan(
     approved.extend_from_slice(install.connections);
     let refused = refusals(c, install.scope).await?;
     let graph = resolve_keeping(&components, &approved, &held, &refused)?;
-    admit(c, &install.staging, by).await?;
+    drop(admit(c, &install.staging, by).await?);
     let subscriptions = subscriptions(c, install.scope, &graph.order).await?;
     Ok(ComponentPlan {
         revision: state.revision,
@@ -148,7 +148,7 @@ pub async fn preview(
     let plugin = staging.artifact.plugin_id;
     let mut members = other_members(c, scope, active, plugin).await?;
     members.push(ArtifactRef::new(plugin, staging.artifact.digest));
-    admit(c, staging, by).await?;
+    drop(admit(c, staging, by).await?);
     Ok(subscriptions(c, scope, &members).await?)
 }
 
@@ -157,7 +157,7 @@ pub async fn install(
     install: &ComponentInstall<'_>,
     planned: &ComponentPlan,
     by: &By<'_>,
-) -> Result<Generation, ComponentError> {
+) -> Result<(Generation, Returned), ComponentError> {
     install.check()?;
     let c = tx.conn().await?;
     let administrator = by.administering(c).await?;
@@ -168,7 +168,7 @@ pub async fn install(
     )
     .await?;
     let is_on = stays_on(c, install).await?;
-    admit(c, &install.staging, administrator).await?;
+    let returned = admit(c, &install.staging, administrator).await?;
     set_desired_on(c, install.staging.artifact.plugin_id, is_on, administrator).await?;
     let refused = refusals(c, install.scope).await?;
     replace_grants(c, install, &refused, by).await?;
@@ -189,7 +189,7 @@ pub async fn install(
             actual: generation.revision,
         });
     }
-    Ok(generation)
+    Ok((generation, returned))
 }
 
 async fn other_members(
@@ -225,7 +225,7 @@ async fn admit(
     tx: &mut PgConnection,
     staging: &ComponentStaging<'_>,
     by: Administrator,
-) -> Result<(), ComponentError> {
+) -> Result<Returned, ComponentError> {
     let artifact = staging.artifact;
     let staged_by: Option<String> = sqlx::query_scalar(
         "SELECT authority FROM plugin_component_artifacts WHERE plugin_id = $1 AND digest = $2",
@@ -234,14 +234,12 @@ async fn admit(
     .bind(artifact.digest)
     .fetch_optional(&mut *tx)
     .await?;
-    let is_admitted = match staged_by {
-        Some(authority) => authority == artifact.authority,
-        None if version_is_taken(tx, staging).await? => false,
+    let admitted = match staged_by {
+        Some(authority) => (authority == artifact.authority).then(Returned::default),
+        None if version_is_taken(tx, staging).await? => None,
         None => stage_on(tx, staging, by).await?,
     };
-    if !is_admitted {
-        return Err(ComponentError::AdmissionRefused);
-    }
+    let returned = admitted.ok_or(ComponentError::AdmissionRefused)?;
     sqlx::query(
         "UPDATE plugins SET version = $2, manifest_json = $3, source_registry_id = $4
          WHERE id = $1 AND runtime = 'component'",
@@ -252,7 +250,7 @@ async fn admit(
     .bind(staging.registry_id)
     .execute(&mut *tx)
     .await?;
-    Ok(())
+    Ok(returned)
 }
 
 async fn version_is_taken(

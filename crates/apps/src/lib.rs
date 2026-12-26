@@ -29,7 +29,7 @@ mod switch;
 mod tools;
 mod turn;
 
-pub use artifacts::{ComponentArtifact, ComponentStaging, Trust, stage, trust, trusts};
+pub use artifacts::{ComponentArtifact, ComponentStaging, Returned, Trust, stage, trust, trusts};
 pub use artwork::{INSTALLED_ARTWORK, release_day};
 pub use assets::{AssetVariant, LiveAsset, StoredAsset};
 pub use claims::{PrincipalClaim, ServedPath, principal_claims};
