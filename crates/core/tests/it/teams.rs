@@ -1,7 +1,7 @@
 use acloud_base::Error;
-use acloud_core::files::Permissions;
 use acloud_core::shares::{Grantee, NewGrantee};
 use acloud_core::teams::{EDITOR, MANAGER, VIEWER};
+use acloud_files::Permissions;
 use sqlx::PgPool;
 
 use crate::common::*;
@@ -26,7 +26,7 @@ fn token_of(grantee: &Grantee) -> String {
 pub(crate) async fn names_at_root(w: &World, user: i64) -> Vec<String> {
     let root = root_id(w, user).await;
     w.cloud
-        .files
+        .files()
         .children(user, root)
         .await
         .unwrap()
@@ -49,7 +49,7 @@ async fn members_of_a_group_see_the_folder_at_their_root_and_strangers_do_not(db
         .unwrap();
 
     let root = root_id(&w, ann).await;
-    let listed = w.cloud.files.children(ann, root).await.unwrap();
+    let listed = w.cloud.files().children(ann, root).await.unwrap();
     let mount = listed
         .iter()
         .find(|entry| entry.name == "Marketing")
@@ -65,11 +65,11 @@ async fn members_of_a_group_see_the_folder_at_their_root_and_strangers_do_not(db
 
     assert!(names_at_root(&w, bob).await.is_empty());
     assert!(matches!(
-        w.cloud.files.find(bob, note.node.id).await,
+        w.cloud.files().find(bob, note.node.id).await,
         Err(Error::NotFound)
     ));
     assert!(matches!(
-        w.cloud.files.children(bob, team.node_id).await,
+        w.cloud.files().children(bob, team.node_id).await,
         Err(Error::NotFound)
     ));
 }
@@ -98,7 +98,11 @@ async fn team_accounts_are_not_people(db: PgPool) {
     assert!(matches!(
         w.cloud
             .users
-            .set_password(team.account_id, "long enough password".to_owned())
+            .change_password(
+                team.account_id,
+                "long enough password".to_owned(),
+                acloud_core::users::PasswordBy::Owner { keep_apps: true }
+            )
             .await,
         Err(Error::NotFound)
     ));
@@ -137,11 +141,11 @@ async fn roles_decide_what_a_member_may_do(db: PgPool) {
         Err(Error::Forbidden)
     ));
     assert!(matches!(
-        w.cloud.files.trash(reader, seed.node.id).await,
+        w.cloud.files().trash(reader, seed.node.id).await,
         Err(Error::Forbidden)
     ));
-    let seen = w.cloud.files.find(reader, seed.node.id).await.unwrap();
-    assert_eq!(seen.permissions, Permissions::VIEWER);
+    let seen = w.cloud.files().find(reader, seed.node.id).await.unwrap();
+    assert_eq!(seen.permissions, Permissions::READ);
     let by_writer = w
         .cloud
         .shares
@@ -149,7 +153,7 @@ async fn roles_decide_what_a_member_may_do(db: PgPool) {
             writer,
             team.node_id,
             NewGrantee::Link,
-            terms(Permissions::VIEWER),
+            terms(Permissions::READ),
         )
         .await;
     assert!(matches!(by_writer, Err(Error::Forbidden)));
@@ -160,11 +164,11 @@ async fn roles_decide_what_a_member_may_do(db: PgPool) {
             lead,
             team.node_id,
             NewGrantee::Link,
-            terms(Permissions::VIEWER),
+            terms(Permissions::READ),
         )
         .await;
     assert!(by_lead.is_ok());
-    w.cloud.files.trash(writer, seed.node.id).await.unwrap();
+    w.cloud.files().trash(writer, seed.node.id).await.unwrap();
 }
 
 #[sqlx::test]
@@ -183,12 +187,7 @@ async fn a_removed_group_member_loses_access_and_their_links_stop_working(db: Pg
     let link = w
         .cloud
         .shares
-        .create(
-            bob,
-            doc.node.id,
-            NewGrantee::Link,
-            terms(Permissions::VIEWER),
-        )
+        .create(bob, doc.node.id, NewGrantee::Link, terms(Permissions::READ))
         .await
         .unwrap();
     let token = token_of(&link.grantee);
@@ -201,7 +200,7 @@ async fn a_removed_group_member_loses_access_and_their_links_stop_working(db: Pg
         .unwrap();
 
     assert!(matches!(
-        w.cloud.files.find(bob, doc.node.id).await,
+        w.cloud.files().find(bob, doc.node.id).await,
         Err(Error::NotFound)
     ));
     assert!(matches!(
@@ -210,7 +209,7 @@ async fn a_removed_group_member_loses_access_and_their_links_stop_working(db: Pg
     ));
     assert!(names_at_root(&w, bob).await.is_empty());
     assert_ne!(etag(&w, bob, bob_root).await, before);
-    assert!(w.cloud.files.find(ann, doc.node.id).await.is_ok());
+    assert!(w.cloud.files().find(ann, doc.node.id).await.is_ok());
     assert!(w.cloud.shares.open_link(&token).await.is_err());
 }
 
@@ -227,7 +226,11 @@ async fn quota_belongs_to_the_folder_and_not_to_the_uploader(db: PgPool) {
         .unwrap();
 
     assert_eq!(
-        w.cloud.files.upload_limit(ann, team.node_id).await.unwrap(),
+        w.cloud
+            .files()
+            .upload_limit(ann, team.node_id)
+            .await
+            .unwrap(),
         Some(10)
     );
     assert!(matches!(
@@ -236,14 +239,22 @@ async fn quota_belongs_to_the_folder_and_not_to_the_uploader(db: PgPool) {
     ));
     file(&w, ann, team.node_id, "ok.bin", "123456").await;
     assert_eq!(w.cloud.teams.find(team.id).await.unwrap().used, 6);
-    assert_eq!(w.cloud.files.usage(ann).await.unwrap().used, 0);
+    assert_eq!(w.cloud.files().usage(ann).await.unwrap().used, 0);
     assert_eq!(
-        w.cloud.files.upload_limit(ann, team.node_id).await.unwrap(),
+        w.cloud
+            .files()
+            .upload_limit(ann, team.node_id)
+            .await
+            .unwrap(),
         Some(4)
     );
     w.cloud.teams.set_quota(team.id, None).await.unwrap();
     assert_eq!(
-        w.cloud.files.upload_limit(ann, team.node_id).await.unwrap(),
+        w.cloud
+            .files()
+            .upload_limit(ann, team.node_id)
+            .await
+            .unwrap(),
         None
     );
     assert!(matches!(

@@ -189,7 +189,7 @@ async fn properties_follow_moves_copies_and_die_with_the_node(pool: PgPool) {
         ids.push(
             harness
                 .cloud
-                .files
+                .files()
                 .resolve(harness.user.id, &segments)
                 .await
                 .unwrap()
@@ -207,7 +207,7 @@ async fn properties_follow_moves_copies_and_die_with_the_node(pool: PgPool) {
     harness.send("DELETE", &files("moved"), &[], "").await;
     harness
         .cloud
-        .files
+        .files()
         .purge(harness.user.id, ids[0])
         .await
         .unwrap();
@@ -221,7 +221,7 @@ async fn properties_are_private_to_each_user(pool: PgPool) {
     set(&harness, "a.txt", r#"<p xmlns="urn:x">mine</p>"#).await;
     let id = harness
         .cloud
-        .files
+        .files()
         .resolve(harness.user.id, &["a.txt".to_owned()])
         .await
         .unwrap()

@@ -1,9 +1,8 @@
 use std::path::Path;
-use std::process::Command;
 
 use super::run;
 use crate::repo::Repo;
-use crate::testkit::fixture;
+use crate::testkit::{fixture, git};
 
 const LIST: &str = "docs/web-hooks.toml";
 const HOOK: &str = "server/resources/js/ui/hooks/useWidth.ts";
@@ -21,22 +20,6 @@ fn problems(root: &Path) -> Vec<String> {
 
 fn found(files: &[(&str, &str)]) -> Vec<String> {
     problems(fixture(files).path())
-}
-
-fn git(dir: &Path, arguments: &[&str]) {
-    let who = [
-        "-c",
-        "user.name=test",
-        "-c",
-        "user.email=test@example.invalid",
-    ];
-    let command = Command::new("git")
-        .arg("-C")
-        .arg(dir)
-        .args(who)
-        .args(arguments)
-        .status();
-    assert!(command.unwrap().success());
 }
 
 #[test]
@@ -78,7 +61,7 @@ fn two_exported_hooks_with_one_name_fail() {
 
 #[test]
 fn a_listener_set_by_hand_is_only_allowed_in_the_store() {
-    let store = "server/resources/js/ui/store.ts";
+    let store = "server/resources/js/store.ts";
     assert_eq!(
         found(&[(store, LISTENERS), (FIRST, LISTENERS)]),
         [format!("{FIRST}:1: keeps a set of listeners by hand")]

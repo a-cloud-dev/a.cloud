@@ -4,7 +4,6 @@ use laravel::prelude::*;
 use laravel::validation::ValidRequest;
 
 use crate::http::Result;
-use crate::identity::login::Arrival;
 use crate::support::{Account, by};
 
 #[laravel::input]
@@ -25,7 +24,7 @@ pub async fn update(
         name: None,
         members: Some(&input.user_ids),
     };
-    let by = by(&cloud, account.user.id, Arrival::of(input.request()));
+    let by = by::person(&cloud, account.user.id, by::client(input.request()));
     let mut tx = cloud.base.begin();
     save_groups(&mut tx, &by, &[change]).await?;
     tx.commit().await?;

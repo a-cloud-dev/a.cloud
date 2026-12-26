@@ -4,7 +4,7 @@ use serde_json::json;
 use sqlx::PgConnection;
 use sqlx::types::Json;
 
-use super::super::Plugins;
+use super::super::Permissions;
 use super::audit::record;
 use super::check_scope;
 use super::error::ComponentError;
@@ -104,8 +104,8 @@ pub(super) async fn declared_subscriptions(
         .await?)
 }
 
-impl Plugins {
-    pub async fn component_subscriptions(
+impl Permissions {
+    pub async fn subscriptions(
         &self,
         scope: &str,
         artifacts: &[ArtifactRef],
@@ -114,7 +114,7 @@ impl Plugins {
         declared_subscriptions(&mut connection, scope, artifacts).await
     }
 
-    pub async fn set_component_subscription(
+    pub async fn subscribe(
         &self,
         scope: &str,
         subscription: &ComponentSubscription,

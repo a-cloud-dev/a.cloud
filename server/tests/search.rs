@@ -17,18 +17,15 @@ async fn sign_in(app: &Application, login: &str) -> TestResponse {
 
 async fn search_file(app: &Application, user: i64, name: &str) {
     let cloud = app.resolve::<Cloud>().await;
-    let root = cloud.files.root(user).await.expect("root");
+    let root = cloud.files().root(user).await.expect("root");
     let stream = futures_util::stream::iter([Ok::<_, std::io::Error>(bytes::Bytes::from("x"))]);
-    let blob = cloud
-        .files
-        .blobs()
-        .store(stream, None, ())
-        .await
-        .expect("blob")
-        .0;
+    let blob = cloud.blobs.store(stream, None, ()).await.expect("blob").0;
     cloud
-        .files
-        .put(user, acloud_core::files::Put::new(root.node.id, name, blob))
+        .files()
+        .put(
+            user,
+            acloud_core::testing::filing::Put::new(root.node.id, name, blob),
+        )
         .await
         .expect("file");
 }

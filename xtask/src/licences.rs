@@ -1,5 +1,6 @@
 use crate::error::{Error, Result};
 use crate::repo::Repo;
+use crate::text;
 use acloud_licences::{List, Open, Program, Shipped, collect, render, unfit};
 use std::fmt::Write as _;
 use std::io::Write;
@@ -87,8 +88,8 @@ pub fn fingerprint(repo: &Repo) -> Result<String> {
     };
     add("Cargo.lock", &foreign(&read(repo, "Cargo.lock")?));
     add("pnpm-lock.yaml", &read(repo, "server/pnpm-lock.yaml")?);
-    let page: serde_json::Value = serde_json::from_str(&read(repo, "server/package.json")?)
-        .map_err(|error| Error::new(format!("server/package.json: {error}")))?;
+    let manifest = "server/package.json";
+    let page: serde_json::Value = text::json(manifest, &read(repo, manifest)?)?;
     add("package.json", &page["dependencies"].to_string());
     for manifest in manifests(repo)? {
         add(&manifest, &wanted(&manifest, &read(repo, &manifest)?)?);
@@ -133,9 +134,7 @@ fn foreign(lock: &str) -> String {
 }
 
 fn wanted(name: &str, manifest: &str) -> Result<String> {
-    let table: toml::Table = manifest
-        .parse()
-        .map_err(|error| Error::new(format!("{name}: {error}")))?;
+    let table: toml::Table = text::toml(name, manifest)?;
     let workspace = table
         .get("workspace")
         .and_then(|all| all.get("dependencies"));

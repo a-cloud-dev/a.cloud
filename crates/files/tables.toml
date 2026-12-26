@@ -2,6 +2,12 @@
 # plugin_component_artifacts, plugin_component_assets, plugin_blobs and plugin_artwork, which
 # belong to apps, to keep every blob they still name. Apps must then answer that themselves.
 blobs = ["dead_blobs"]
+counts = ["file_counts"]
+history = ["file_activity", "file_comments"]
 locks = ["node_locks"]
+nodes = ["nodes", "stars"]
+previews = ["node_previews"]
 properties = ["node_properties"]
+shares = ["shares"]
 uploads = ["upload_reservations"]
+versions = ["versions"]

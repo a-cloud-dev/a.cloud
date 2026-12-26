@@ -10,12 +10,20 @@ mod write;
 pub(super) use access::files_open_from;
 pub(super) use covering::{Asked, Cover, covers};
 
-use super::{CallBlobs, Capabilities, CapabilityError, CapabilityResult, Invocation, PluginBlob};
-use crate::files::{Entry, Files};
+use std::sync::Arc;
+
+use acloud_base::{Ask, Cursor, Place};
+use acloud_files::{Entry, Of, View, list};
+
+use super::{
+    AppBlobs, CallBlobs, CapabilityError, CapabilityResult, Invocation, PluginBlob, Uploads,
+};
 use crate::{Error, secret::random_token, secret::unix_now};
 
-pub use consent::{FileGrant, GivenFile, Giving};
-pub use openers::{DefaultFor, LiveOpener, OpenDefault};
+pub use access::FileAccess;
+pub use consent::{FileGifts, FileGrant, GivenFile, Giving};
+pub use openers::{DefaultFor, FileOpeners, LiveOpener, OpenDefault};
+pub use preview::PreviewPainter;
 pub use write::Keep;
 
 const BORROW: &str = "INSERT INTO plugin_blobs
@@ -26,7 +34,7 @@ const GIVEN: &str = "SELECT DISTINCT node_id FROM plugin_file_grants g
     WHERE g.tenant = $1 AND g.plugin_id = $2 AND g.node_id > $3 AND (n.is_dir OR NOT $4)
     ORDER BY node_id LIMIT $5";
 
-const MAX_PAGE: u32 = 200;
+const MAX_PAGE: u16 = 200;
 const MAX_BORROWED_PER_CALL: usize = 64;
 const MAX_OPEN_SIZE: u64 = 256 * 1024 * 1024;
 
@@ -88,89 +96,100 @@ pub(super) fn refused(error: Error) -> CapabilityError {
     }
 }
 
+fn page_size(asked: u32) -> u16 {
+    u16::try_from(asked).unwrap_or(MAX_PAGE).clamp(1, MAX_PAGE)
+}
+
 fn node_of(id: &str) -> CapabilityResult<i64> {
     id.parse().map_err(|_| CapabilityError::NotFound)
 }
 
-impl Capabilities {
-    pub fn with_files(self, files: Files) -> Self {
+#[derive(Clone)]
+pub struct Drive {
+    access: FileAccess,
+    blobs: AppBlobs,
+    uploads: Uploads,
+    painter: Arc<dyn PreviewPainter>,
+}
+
+impl Drive {
+    pub(super) fn new(
+        access: FileAccess,
+        uploads: Uploads,
+        painter: Arc<dyn PreviewPainter>,
+    ) -> Self {
         Self {
-            files: Some(files),
-            ..self
+            blobs: uploads.blobs().clone(),
+            access,
+            uploads,
+            painter,
         }
     }
 
-    fn files(&self) -> CapabilityResult<&Files> {
-        self.files.as_ref().ok_or(CapabilityError::Unavailable)
-    }
-
-    pub async fn file_entry(
-        &self,
-        invocation: &Invocation,
-        id: &str,
-    ) -> CapabilityResult<PluginEntry> {
-        let access = self.file_access(invocation, node_of(id)?).await?;
+    pub async fn entry(&self, by: &Invocation, id: &str) -> CapabilityResult<PluginEntry> {
+        let access = self.access.file_access(by, node_of(id)?).await?;
         Ok(PluginEntry::shown(&access.entry, access.is_writable()))
     }
 
-    pub async fn file_children(
+    pub async fn children(
         &self,
-        invocation: &Invocation,
+        by: &Invocation,
         folder: Option<&str>,
         (after, limit): (Option<&str>, u32),
     ) -> CapabilityResult<FilePage> {
-        let limit = limit.clamp(1, MAX_PAGE);
+        let limit = page_size(limit);
         let Some(folder) = folder else {
-            let page = (after, limit as usize);
-            return self.given_entries(invocation, page).await;
+            let page = (after, usize::from(limit));
+            return self.given_entries(by, page).await;
         };
-        let access = self.file_access(invocation, node_of(folder)?).await?;
+        let access = self.access.file_access(by, node_of(folder)?).await?;
         if !access.entry.node.is_dir {
             return Err(CapabilityError::Invalid("not a folder".into()));
         }
         let after = after.and_then(|after| after.split('\0').next());
-        let asked = (after.unwrap_or_default(), i64::from(limit) + 1);
-        let found = self
-            .files()?
-            .children_page(access.viewer, access.entry.node.id, asked)
+        let ask = Ask {
+            from: after.map_or(Place::Start, |after| Place::After(Cursor(after.to_owned()))),
+            ..Ask::first(limit)
+        };
+        let (db, ctx) = self.access.as_person(access.viewer);
+        let mut c = db.connection().await.map_err(refused)?;
+        let of = Of::Folder(access.entry.node.id);
+        let page = list(&mut c, &ctx, of, &View::default(), &ask)
             .await
             .map_err(refused)?;
-        let mut entries: Vec<PluginEntry> = found
-            .iter()
-            .map(|entry| PluginEntry::shown(entry, access.writes(entry)))
-            .collect();
-        let has_more = entries.len() > limit as usize;
-        entries.truncate(limit as usize);
-        let next = entries
-            .last()
-            .filter(|_| has_more)
-            .map(|entry| entry.name.clone());
-        Ok(FilePage { entries, next })
+        Ok(FilePage {
+            entries: page
+                .items
+                .iter()
+                .map(|entry| PluginEntry::shown(entry, access.writes(entry)))
+                .collect(),
+            next: page.next.map(|Cursor(next)| next),
+        })
     }
 
     async fn given_entries(
         &self,
-        invocation: &Invocation,
+        by: &Invocation,
         page: (Option<&str>, usize),
     ) -> CapabilityResult<FilePage> {
-        let (found, next) = self.given(invocation, page, false).await?;
+        let (found, next) = self.given(by, page, false).await?;
         let entries = found.into_iter().map(|given| given.folder).collect();
         Ok(FilePage { entries, next })
     }
 
-    pub async fn folder_grants(
+    pub async fn folders(
         &self,
-        invocation: &Invocation,
+        by: &Invocation,
         after: Option<&str>,
         limit: u32,
     ) -> CapabilityResult<(Vec<FolderGrant>, Option<String>)> {
-        let limit = limit.clamp(1, MAX_PAGE) as usize;
-        self.given(invocation, (after, limit), true).await
+        let limit = usize::from(page_size(limit));
+        self.given(by, (after, limit), true).await
     }
 
     async fn given(
         &self,
-        invocation: &Invocation,
+        by: &Invocation,
         (after, limit): (Option<&str>, usize),
         only_folders: bool,
     ) -> CapabilityResult<(Vec<FolderGrant>, Option<String>)> {
@@ -179,14 +198,14 @@ impl Capabilities {
         let mut found: Vec<FolderGrant> = Vec::new();
         loop {
             let nodes: Vec<i64> = sqlx::query_scalar(GIVEN)
-                .bind(&invocation.tenant)
-                .bind(&invocation.plugin)
+                .bind(&by.tenant)
+                .bind(&by.plugin)
                 .bind(after)
                 .bind(only_folders)
                 .bind(i64::try_from(limit + 1).unwrap_or(i64::MAX))
-                .fetch_all(&self.db)
+                .fetch_all(&self.access.db)
                 .await?;
-            let mut seen = self.file_access_each(invocation, &nodes).await?;
+            let mut seen = self.access.file_access_each(by, &nodes).await?;
             for access in nodes.iter().filter_map(|node| seen.remove(node)) {
                 if found.len() == limit {
                     let next = found.last().map(|last| last.folder.id.to_string());
@@ -205,18 +224,18 @@ impl Capabilities {
         }
     }
 
-    pub async fn open_file(
+    pub async fn open(
         &self,
-        invocation: &Invocation,
+        by: &Invocation,
         id: &str,
         call: &mut CallBlobs,
     ) -> CapabilityResult<PluginBlob> {
-        let access = self.file_access(invocation, node_of(id)?).await?;
+        let access = self.access.file_access(by, node_of(id)?).await?;
         let node = &access.entry.node;
-        let blob = node
-            .blob
-            .as_deref()
-            .ok_or_else(|| CapabilityError::Invalid("a folder has no content".into()))?;
+        if node.is_dir {
+            return Err(CapabilityError::Invalid("a folder has no content".into()));
+        }
+        let blob = node.content().map_err(refused)?;
         let size = u64::try_from(node.size).unwrap_or_default();
         if size > MAX_OPEN_SIZE {
             return Err(CapabilityError::Limit("a file opens up to 256 MiB".into()));
@@ -227,14 +246,14 @@ impl Capabilities {
         let borrowed = random_token(32);
         sqlx::query(BORROW)
             .bind(&borrowed)
-            .bind(&invocation.tenant)
-            .bind(&invocation.plugin)
+            .bind(&by.tenant)
+            .bind(&by.plugin)
             .bind(blob)
             .bind(&access.entry.name)
             .bind(&node.mime)
             .bind(node.size)
             .bind(unix_now())
-            .execute(&self.db)
+            .execute(&self.access.db)
             .await?;
         call.borrow(&borrowed);
         Ok(PluginBlob {

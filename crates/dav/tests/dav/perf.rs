@@ -1,6 +1,6 @@
 use std::time::{Duration, Instant};
 
-use acloud_core::files::Put;
+use acloud_core::testing::filing::Put;
 use axum::http::StatusCode;
 use futures_util::stream;
 use sqlx::PgPool;
@@ -34,12 +34,12 @@ async fn median(harness: &Harness, body: &str) -> Duration {
 #[sqlx::test(migrations = "../core/migrations")]
 async fn propfind_of_a_thousand_entries_is_fast(pool: PgPool) {
     let harness = Harness::new(pool).await;
-    let files = &harness.cloud.files;
+    let files = harness.cloud.files();
     let root = files.root(harness.user.id).await.unwrap();
     let chunks = stream::iter([Ok::<_, std::io::Error>(bytes::Bytes::from_static(
         b"payload",
     ))]);
-    let blob = files.blobs().store(chunks, None, ()).await.unwrap().0;
+    let blob = harness.cloud.blobs.store(chunks, None, ()).await.unwrap().0;
     for index in 0..ENTRIES {
         let name = format!("file number {index:04}.txt");
         files

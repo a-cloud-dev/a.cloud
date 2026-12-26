@@ -86,8 +86,7 @@ pub async fn respond(
     }
     let stream = guarded(
         cloud
-            .files
-            .blobs()
+            .blobs
             .read(stored.blob, start..start.saturating_add(length))
             .await?,
         transfer,

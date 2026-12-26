@@ -1,4 +1,4 @@
-import { createStore } from '@/ui/store'
+import { createStore } from '@/store'
 
 export function createUploads() {
   const { get, set, subscribe } = createStore(0)

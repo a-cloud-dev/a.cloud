@@ -15,7 +15,8 @@ async fn revoke(env: &Env, interface: &str) {
     };
     env.cloud
         .plugins
-        .revoke_component_capability(&grant, None)
+        .permissions
+        .revoke(&grant, None)
         .await
         .unwrap();
 }

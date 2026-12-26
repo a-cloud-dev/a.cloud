@@ -26,7 +26,12 @@ async fn a_plugin_built_with_the_sdk_installs_with_every_text_it_shows() {
     assert_eq!(status, 302, "{body}");
 
     let cloud = world.app.resolve::<Cloud>().await;
-    let held = cloud.plugins.get_plugin(PLUGIN).await.expect("the plugins");
+    let held = cloud
+        .plugins
+        .inventory
+        .plugin(PLUGIN)
+        .await
+        .expect("the plugins");
     let shown = held.expect("the plugin").manifest_json.to_string();
     for text in [
         "News was told.",

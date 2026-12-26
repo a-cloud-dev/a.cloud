@@ -223,7 +223,7 @@ impl Resources {
         let subject = [(subject.kind.clone(), subject.id.clone())];
         let seeing = audience
             .who_sees(
-                &self.db,
+                &mut *self.db.acquire().await?,
                 &rules,
                 &mut Declarations::default(),
                 &subject,

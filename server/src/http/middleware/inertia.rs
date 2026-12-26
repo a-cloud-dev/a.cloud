@@ -14,7 +14,7 @@ use crate::http::middleware::zone::{self, ResolvedZone};
 use crate::services::component_runtime::ComponentRuntime;
 use crate::services::opening;
 use crate::support::props::kept;
-use crate::support::{Account, notification_feed, plugin_page, views};
+use crate::support::{Account, drive, notification_feed, plugin_page, views};
 
 const ONE_BADGE: &str = "x-acloud-badge";
 
@@ -38,7 +38,7 @@ impl inertia::Middleware for HandleInertiaRequests {
         let access = zone::access_context_view(&zone.snapshot, &zone.trust);
         let caller = account.as_ref().map(|account| caller(account, &zone));
         let ai_enabled = crate::ai::settings::load(&cloud).await.enabled;
-        let password_min_length = acloud_core::users::minimum_password_length();
+        let password_min_length = acloud_base::passwords::minimum_length();
         let me = me_prop(&cloud, account);
 
         let mut shared = props! { product, aiEnabled => ai_enabled, access => access, passwordMinLength => password_min_length, me => me };
@@ -85,7 +85,7 @@ fn me_prop(cloud: &Cloud, account: Option<Account>) -> inertia::Prop {
         };
         let user_id = account.user.id;
         let (usage, zone, avatar) = tokio::try_join!(
-            cloud.files.usage(user_id),
+            drive::usage_of(&cloud, user_id),
             cloud.profiles.time_zone(user_id),
             cloud.profiles.avatar_version(user_id),
         )?;
@@ -215,7 +215,8 @@ async fn app_badges(
     let none = BTreeMap::new();
     let pages = cloud
         .plugins
-        .live_component_pages(DEFAULT_COMPONENT_SCOPE)
+        .assets
+        .pages(DEFAULT_COMPONENT_SCOPE)
         .await
         .map_err(|error| laravel::Error::new(500, error))?;
     if pages.is_empty() {
@@ -287,7 +288,8 @@ pub(crate) async fn installed_apps(
     };
     let pages = cloud
         .plugins
-        .live_component_pages(DEFAULT_COMPONENT_SCOPE)
+        .assets
+        .pages(DEFAULT_COMPONENT_SCOPE)
         .await
         .map_err(|error| laravel::Error::new(500, error))?;
     if pages.is_empty() {

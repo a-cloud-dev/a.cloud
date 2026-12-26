@@ -2,8 +2,8 @@ use std::time::{Duration, Instant};
 
 use acloud_core::Cloud;
 use acloud_core::capabilities::{
-    Capabilities, CapabilityError, Grantee, Invocation, Principal, RoomGuard, RoomRight,
-    RoomRights, Watcher,
+    CapabilityError, Grantee, Invocation, Principal, Resources, RoomGuard, RoomRight, RoomRights,
+    Watcher,
 };
 use acloud_core::iam::{Condition, Effect, RuleFields};
 use serde_json::json;
@@ -28,7 +28,7 @@ const WRITING: RoomRights = RoomRights {
 };
 
 struct Wiki {
-    capabilities: Capabilities,
+    resources: Resources,
     plugin: &'static str,
     digest: String,
     owner: i64,
@@ -64,18 +64,14 @@ impl Wiki {
     async fn new(world: &World, plugin: &'static str, digest: String) -> Self {
         let cloud = world.app.resolve::<Cloud>().await;
         let wiki = Self {
-            capabilities: Capabilities::new(cloud.db.clone()),
+            resources: Resources::new(cloud.db.clone()),
             plugin,
             digest,
             owner: world.admin.user.id,
             member: world.member.user.id,
         };
         for (kind, id) in [("note", "space"), ("note", "lock"), ("draft", "page")] {
-            let registered = wiki
-                .capabilities
-                .resources
-                .register(&wiki.owns(), kind, id)
-                .await;
+            let registered = wiki.resources.register(&wiki.owns(), kind, id).await;
             registered.expect("registered");
         }
         wiki
@@ -88,7 +84,7 @@ impl Wiki {
 
     async fn of_an_open_app(editing: &mut Editing) -> Self {
         let cloud = editing.world.app.resolve::<Cloud>().await;
-        let installed = cloud.plugins.component_inventory().await;
+        let installed = cloud.plugins.inventory.components().await;
         let gallery = installed
             .expect("installed")
             .into_iter()
@@ -118,7 +114,6 @@ impl Wiki {
         let grantee = Grantee::User(self.member);
         let actions: Vec<String> = actions.iter().map(|one| (*one).to_owned()).collect();
         let shared = self
-            .capabilities
             .resources
             .share(&self.owns(), kind, id, grantee, &actions)
             .await;
@@ -126,17 +121,12 @@ impl Wiki {
     }
 
     async fn revoke(&self, share: i64) {
-        let revoked = self
-            .capabilities
-            .resources
-            .revoke_share(&self.owns(), share)
-            .await;
+        let revoked = self.resources.revoke_share(&self.owns(), share).await;
         revoked.expect("revoked");
     }
 
     async fn say(&self, by: &Invocation, guard: &RoomGuard) -> Result<(), CapabilityError> {
-        self.capabilities
-            .resources
+        self.resources
             .guard_live_room(by, "draft", "page", guard)
             .await
     }
@@ -148,7 +138,6 @@ impl Wiki {
             user: self.member,
         };
         let rights = self
-            .capabilities
             .resources
             .room_rights(watcher, &self.digest, ("draft", "page"))
             .await;
@@ -198,7 +187,7 @@ async fn a_rule_against_the_thing_itself_closes_a_guarded_room() {
     };
     cloud
         .iam
-        .create_rule(wiki.owner, &fields)
+        .create_rule(&cloud.by(wiki.owner), &fields)
         .await
         .expect("a rule");
 
@@ -241,7 +230,6 @@ async fn a_guard_names_only_what_is_there_for_a_kind_that_takes_one() {
     let unregistered = wiki.say(&owner, &naming("nowhere", "edit")).await;
     assert!(matches!(unregistered, Err(CapabilityError::NotFound)));
     let without_live = wiki
-        .capabilities
         .resources
         .guard_live_room(&owner, "note", "space", &of_the_space())
         .await;
@@ -297,7 +285,6 @@ async fn a_thing_a_guard_names_and_that_is_deleted_closes_the_room() {
 
     let since = Instant::now();
     let removed = wiki
-        .capabilities
         .resources
         .unregister(&wiki.owns(), "note", "lock")
         .await;

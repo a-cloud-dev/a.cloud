@@ -1,4 +1,4 @@
-import { createSignal } from '../store'
+import { createSignal } from '@/store'
 import { LEFT_MS, PAUSE_MS } from './writing'
 
 const HEARD_PER_SECOND = 10

@@ -1,5 +1,5 @@
 import { useEffect, useState, type ComponentType } from 'react'
-import { createStore, useStore } from './store'
+import { createStore, useStore } from '@/store'
 
 type ReadyView<P> = { View: ComponentType<P>; prepare: () => Promise<void> }
 

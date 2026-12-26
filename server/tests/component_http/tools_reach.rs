@@ -1,5 +1,6 @@
 use acloud_core::Cloud;
 use acloud_core::agents::{READ, WRITE};
+use acloud_core::iam::By;
 use laravel::testing::prelude::*;
 
 use crate::component_http::chain::restrict;
@@ -133,8 +134,14 @@ async fn a_person_who_lost_the_app_neither_sees_nor_calls_its_tools() {
     let (ok, text) = call(&writer, "tools_add", json!({"title": "after"})).await;
     assert!(!ok, "{text}");
 
-    cloud.access.save_policies(&open).await.expect("policies");
-    cloud.plugins.settle_newest().await.expect("settled");
+    cloud
+        .access
+        .save_policies(&By::System("test"), &open)
+        .await
+        .expect("policies");
+    acloud_base::rights::settle_newest(&cloud.db)
+        .await
+        .expect("settled");
     let (ok, text) = call(&writer, "tools_list", json!({})).await;
     assert!(ok && text.contains("titles:before"), "{text}");
     assert!(!text.contains("after"), "{text}");

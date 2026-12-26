@@ -12,16 +12,16 @@ use support::{Fixture, call, connect, put, start, start_behind, text, token};
 async fn the_granted_folder_itself_can_be_neither_moved_nor_trashed(pool: PgPool) {
     let fixture = start(pool).await;
     let (cloud, user) = (&fixture.cloud, fixture.user);
-    let root = cloud.files.root(user).await.unwrap().node.id;
+    let root = cloud.files().root(user).await.unwrap().node.id;
     let docs = cloud
-        .files
+        .files()
         .create_dir(user, root, "docs")
         .await
         .unwrap()
         .node
         .id;
     let inner = cloud
-        .files
+        .files()
         .create_dir(user, docs, "inner")
         .await
         .unwrap()
@@ -49,7 +49,7 @@ async fn the_granted_folder_itself_can_be_neither_moved_nor_trashed(pool: PgPool
     assert_eq!(below.is_error, Some(false));
     assert!(
         cloud
-            .files
+            .files()
             .find(user, docs)
             .await
             .unwrap()
@@ -65,16 +65,16 @@ async fn a_trashed_file_or_a_file_in_a_trashed_folder_cannot_be_read_and_listing
 ) {
     let fixture = start(pool).await;
     let (cloud, user) = (&fixture.cloud, fixture.user);
-    let root = cloud.files.root(user).await.unwrap().node.id;
+    let root = cloud.files().root(user).await.unwrap().node.id;
     let docs = cloud
-        .files
+        .files()
         .create_dir(user, root, "docs")
         .await
         .unwrap()
         .node
         .id;
     let gone = cloud
-        .files
+        .files()
         .create_dir(user, root, "gone")
         .await
         .unwrap()
@@ -91,8 +91,8 @@ async fn a_trashed_file_or_a_file_in_a_trashed_folder_cannot_be_read_and_listing
         Some(false)
     );
 
-    cloud.files.trash(user, single).await.unwrap();
-    cloud.files.trash(user, gone).await.unwrap();
+    cloud.files().trash(user, single).await.unwrap();
+    cloud.files().trash(user, gone).await.unwrap();
 
     assert_eq!(
         call(&client, "read_text_file", json!({"file_id": kept}))
@@ -116,9 +116,9 @@ async fn a_trashed_file_or_a_file_in_a_trashed_folder_cannot_be_read_and_listing
 async fn the_fence_around_file_content_cannot_be_imitated(pool: PgPool) {
     let fixture = start(pool).await;
     let (cloud, user) = (&fixture.cloud, fixture.user);
-    let root = cloud.files.root(user).await.unwrap().node.id;
+    let root = cloud.files().root(user).await.unwrap().node.id;
     let docs = cloud
-        .files
+        .files()
         .create_dir(user, root, "docs")
         .await
         .unwrap()
@@ -168,7 +168,7 @@ async fn is_closed(fixture: &Fixture, secret: &str, stored: &str) {
 #[sqlx::test(migrations = "../core/migrations")]
 async fn a_policy_that_cannot_be_read_closes_external_access_and_is_not_kept(pool: PgPool) {
     let fixture = start(pool.clone()).await;
-    let root = fixture.cloud.files.root(fixture.user).await;
+    let root = fixture.cloud.files().root(fixture.user).await;
     assert!(root.is_ok());
     let folder = root.map(|entry| entry.node.id).unwrap_or_default();
     let secret = token(&fixture, READ, &[folder]).await;
@@ -192,7 +192,7 @@ async fn a_policy_that_cannot_be_read_closes_external_access_and_is_not_kept(poo
 #[sqlx::test(migrations = "../core/migrations")]
 async fn agents_switched_off_by_an_administrator_are_out_with_the_next_call(pool: PgPool) {
     let fixture = start(pool).await;
-    let root = fixture.cloud.files.root(fixture.user).await;
+    let root = fixture.cloud.files().root(fixture.user).await;
     let folder = root.map(|entry| entry.node.id).unwrap_or_default();
     let client = connect(&fixture, &token(&fixture, READ, &[folder]).await).await;
     let before = call(&client, "list_folder", json!({})).await;
@@ -215,9 +215,9 @@ async fn agents_switched_off_by_an_administrator_are_out_with_the_next_call(pool
 async fn a_network_that_may_not_reach_files_gets_no_file_tools(pool: PgPool) {
     let fixture = start_behind(pool, |router| router.layer(axum::Extension(FilesClosed))).await;
     let (cloud, user) = (&fixture.cloud, fixture.user);
-    let root = cloud.files.root(user).await.unwrap().node.id;
+    let root = cloud.files().root(user).await.unwrap().node.id;
     let docs = cloud
-        .files
+        .files()
         .create_dir(user, root, "docs")
         .await
         .unwrap()

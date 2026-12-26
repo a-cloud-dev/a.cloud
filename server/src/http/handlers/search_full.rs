@@ -1,6 +1,6 @@
 use acloud_api::SearchAnswer;
 use acloud_core::Cloud;
-use acloud_core::search::Mode;
+use acloud_search::Mode;
 use laravel::config::Section;
 use laravel::inertia::{self, Page, props};
 use laravel::prelude::*;
@@ -26,11 +26,10 @@ pub async fn index(
         usize::try_from(term.limit.unwrap_or(DEFAULT_LIMIT).clamp(1, MAX_LIMIT)).unwrap_or(20);
     let (snapshot, trust) = zone::resolve_request_trust(&http_request, &cloud, &cluster).await?;
     let found = cloud
-        .search
-        .search_in_trust(
-            &request(account.user.id, &term, Mode::Full, limit),
-            &snapshot,
-            &trust,
+        .find_in_trust(
+            account.user.id,
+            &request(&term, Mode::Full, limit),
+            (&snapshot, &trust),
         )
         .await?;
 
@@ -47,16 +46,14 @@ pub async fn results(
     http_request: Request,
 ) -> Result<Page> {
     let asked = request(
-        account.user.id,
         &term,
         Mode::Full,
         usize::try_from(DEFAULT_LIMIT).unwrap_or(20),
     );
-    let query = asked.query.clone();
+    let query = asked.text.clone();
     let (snapshot, trust) = zone::resolve_request_trust(&http_request, &cloud, &cluster).await?;
     let found = cloud
-        .search
-        .search_in_trust(&asked, &snapshot, &trust)
+        .find_in_trust(account.user.id, &asked, (&snapshot, &trust))
         .await?;
     let answer: SearchAnswer = search_views::answer(&found, |offset| offset.to_string());
 
@@ -74,11 +71,10 @@ pub async fn instant(
         usize::try_from(term.limit.unwrap_or(INSTANT_LIMIT).clamp(1, INSTANT_LIMIT)).unwrap_or(3);
     let (snapshot, trust) = zone::resolve_request_trust(&http_request, &cloud, &cluster).await?;
     let found = cloud
-        .search
-        .search_in_trust(
-            &request(account.user.id, &term, Mode::Instant, limit),
-            &snapshot,
-            &trust,
+        .find_in_trust(
+            account.user.id,
+            &request(&term, Mode::Instant, limit),
+            (&snapshot, &trust),
         )
         .await?;
 

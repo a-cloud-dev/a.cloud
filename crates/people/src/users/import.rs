@@ -1,7 +1,8 @@
 use std::collections::HashSet;
 
+use acloud_base::passwords::minimum_length;
+
 use super::{NewUser, Users, csv, validate_username};
-use crate::passwords::minimum_length;
 use acloud_base::secret::random_token;
 use acloud_base::{Error, Result};
 

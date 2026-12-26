@@ -2,8 +2,8 @@
 
 use std::sync::{Arc, Mutex};
 
-use acloud_core::search::{EmbedKind, Embedder, EmbeddingSettings, Kind, Reranker};
 use acloud_embed::{DIMENSIONS, EndpointSource, HttpEmbedder};
+use acloud_search::{EmbedKind, Embedder, EmbeddingSettings, Kind, Reranker};
 use axum::extract::State;
 use axum::http::HeaderMap;
 use axum::routing::post;

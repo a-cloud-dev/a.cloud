@@ -27,7 +27,8 @@ impl AuditQueue {
             while let Some(record) = records.recv().await {
                 let written = cloud
                     .plugins
-                    .record_component_failure(DEFAULT_COMPONENT_SCOPE, &record)
+                    .generations
+                    .record_failure(DEFAULT_COMPONENT_SCOPE, &record)
                     .await;
                 if let Err(error) = written {
                     tracing::error!(%error, plugin = %record.plugin, "cannot audit a component failure");

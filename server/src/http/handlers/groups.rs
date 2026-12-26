@@ -1,7 +1,7 @@
 use acloud_api::{GroupRuleRef, GroupUsageView, GroupView, Person};
 use acloud_base::Error;
 use acloud_core::Cloud;
-use acloud_core::iam::Principal;
+use acloud_core::iam::{By, Client, Principal};
 use acloud_core::users::UserFilter;
 use acloud_people::groups::{Group, GroupChange, Which, delete_groups, members, save_groups};
 use laravel::inertia::{self, Page};
@@ -11,13 +11,12 @@ use laravel::validation::ValidRequest;
 use serde_json::{Value, json};
 
 use crate::http::{Failure, Result};
-use crate::identity::login::Arrival;
 use crate::support::props::lazy_page;
 use crate::support::{Account, by, groups_of, views};
 
 const CANDIDATES: i64 = 1000;
 
-async fn usage_of(cloud: &Cloud, actor: i64, group: i64) -> Result<GroupUsageView> {
+async fn usage_of(cloud: &Cloud, by: &By<'_>, group: i64) -> Result<GroupUsageView> {
     let team_folders = cloud
         .teams
         .list()
@@ -30,7 +29,7 @@ async fn usage_of(cloud: &Cloud, actor: i64, group: i64) -> Result<GroupUsageVie
         .collect();
     let rules = cloud
         .iam
-        .list_rules(actor)
+        .list_rules(by)
         .await?
         .into_iter()
         .filter(|rule| rule.principal == Some(Principal::Group(group)))
@@ -76,7 +75,9 @@ pub async fn show(
     Authenticated(account): Authenticated<Account>,
     Params(id): Params<i64>,
     cloud: Inject<Cloud>,
+    request: Request,
 ) -> Result<Page> {
+    let client = by::client(&request);
     let only = [id];
     let found = groups_of(&cloud, Which::Ids(&only))
         .await?
@@ -86,12 +87,12 @@ pub async fn show(
         "admin/Group",
         lazy_page(
             &["group", "members", "candidates", "usage"],
-            group_data(Cloud::clone(&cloud), account.user.id, found),
+            group_data(Cloud::clone(&cloud), account.user.id, client, found),
         ),
     ))
 }
 
-async fn group_data(cloud: Cloud, actor: i64, found: Group) -> Result<Value> {
+async fn group_data(cloud: Cloud, actor: i64, client: Client, found: Group) -> Result<Value> {
     let group = views::group(&found);
     let members: Vec<Person> = members(&mut *cloud.base.connection().await?, found.id)
         .await?
@@ -99,7 +100,7 @@ async fn group_data(cloud: Cloud, actor: i64, found: Group) -> Result<Value> {
         .map(views::person)
         .collect();
 
-    let usage = usage_of(&cloud, actor, found.id).await?;
+    let usage = usage_of(&cloud, &by::person(&cloud, actor, client), found.id).await?;
     let member_ids: Vec<i64> = members.iter().map(|person| person.id).collect();
     let candidates: Vec<Person> = cloud
         .users
@@ -122,7 +123,7 @@ pub async fn store(
         name: Some(&input.name),
         ..GroupChange::default()
     };
-    let by = by(&cloud, account.user.id, Arrival::of(input.request()));
+    let by = by::person(&cloud, account.user.id, by::client(input.request()));
     let mut tx = cloud.base.begin();
     save_groups(&mut tx, &by, &[new])
         .await
@@ -138,7 +139,7 @@ pub async fn destroy(
     cloud: Inject<Cloud>,
     request: Request,
 ) -> Result<Redirect> {
-    let by = by(&cloud, account.user.id, Arrival::of(&request));
+    let by = by::person(&cloud, account.user.id, by::client(&request));
     let mut tx = cloud.base.begin();
     delete_groups(&mut tx, &by, &[id]).await?;
     tx.commit().await?;

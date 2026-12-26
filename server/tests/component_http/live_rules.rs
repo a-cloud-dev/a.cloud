@@ -16,7 +16,11 @@ async fn a_rule_against_reading_closes_the_room_of_an_open_file() {
     let cloud = editing.world.app.resolve::<Cloud>().await;
     let admin = editing.world.admin.user.id;
     let rule = no_reading();
-    cloud.iam.create_rule(admin, &rule).await.expect("a rule");
+    cloud
+        .iam
+        .create_rule(&cloud.by(admin), &rule)
+        .await
+        .expect("a rule");
 
     let since = Instant::now();
     assert_eq!(page.message("closed").await["reason"], "revoked");
@@ -36,8 +40,9 @@ async fn a_rule_closes_the_room_even_before_the_other_server_has_its_new_lease()
     let held = hold_servers(&cloud.db).await.expect("held leases");
 
     let since = Instant::now();
-    let iam = cloud.iam.clone();
-    let adding = tokio::spawn(async move { iam.create_rule(admin, &no_reading()).await });
+    let cloud = cloud.clone();
+    let adding =
+        tokio::spawn(async move { cloud.iam.create_rule(&cloud.by(admin), &no_reading()).await });
 
     assert_eq!(page.message("closed").await["reason"], "revoked");
     assert!(since.elapsed() < PROMISED, "{:?}", since.elapsed());

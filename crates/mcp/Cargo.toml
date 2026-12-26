@@ -9,6 +9,8 @@ publish.workspace = true
 [dependencies]
 acloud-base.workspace = true
 acloud-core.workspace = true
+acloud-files.workspace = true
+acloud-search.workspace = true
 async-trait = "0.1"
 axum.workspace = true
 bytes.workspace = true
@@ -19,6 +21,7 @@ tracing.workspace = true
 
 [dev-dependencies]
 acloud-core = { workspace = true, features = ["testing"] }
+acloud-files = { workspace = true, features = ["testing"] }
 rmcp = { version = "3.15", default-features = false, features = ["server", "client", "transport-streamable-http-server", "transport-streamable-http-client-reqwest", "reqwest"] }
 axum.workspace = true
 bytes.workspace = true

@@ -1,8 +1,10 @@
 use std::sync::Arc;
 
-use acloud_core::files::{Permissions, Target};
-use acloud_core::search::embed::Embedding;
-use acloud_core::search::{DIMENSIONS, EmbedKind, Embedder, EmbeddingChange};
+use acloud_base::Error;
+use acloud_core::testing::filing::Target;
+use acloud_files::Permissions;
+use acloud_search::{DIMENSIONS, EmbedKind, Embedder, EmbeddingChange};
+use async_trait::async_trait;
 use sqlx::PgPool;
 
 use crate::kit::*;
@@ -41,31 +43,21 @@ fn vector(text: &str) -> Vec<f32> {
     out.iter().map(|v| v / norm).collect()
 }
 
+#[async_trait]
 impl Embedder for Concepts {
-    fn embed<'a>(
-        &'a self,
-        _model: &'a str,
-        _kind: EmbedKind,
-        texts: &'a [String],
-    ) -> Embedding<'a> {
-        Box::pin(async move { Ok(texts.iter().map(|text| vector(text)).collect()) })
+    async fn embed(&self, _: &str, _: EmbedKind, texts: &[String]) -> Result<Vec<Vec<f32>>, Error> {
+        Ok(texts.iter().map(|text| vector(text)).collect())
     }
 }
 
 async fn enabled(w: &World, admin: i64) {
-    w.cloud.search.set_embedder(Arc::new(Concepts));
-    w.cloud
-        .search
-        .configure_embeddings(
-            admin,
-            &EmbeddingChange {
-                enabled: true,
-                model: "concepts-1".to_owned(),
-                ..EmbeddingChange::default()
-            },
-        )
-        .await
-        .unwrap();
+    w.cloud.search.use_embedder(Arc::new(Concepts));
+    let change = EmbeddingChange {
+        enabled: true,
+        model: "concepts-1".to_owned(),
+        ..EmbeddingChange::default()
+    };
+    configure(w, admin, &change).await.unwrap();
 }
 
 #[sqlx::test]
@@ -74,7 +66,7 @@ async fn meaning_search_finds_what_words_do_not_and_respects_permissions(db: PgP
     if !has_vectors(&w).await {
         return;
     }
-    let alice = user(&w, "alice").await;
+    let alice = admin(&w, "alice").await;
     let eve = user(&w, "eve").await;
     enabled(&w, alice).await;
     page(
@@ -108,7 +100,7 @@ async fn embeddings_are_cached_by_content_and_model_and_switched_off_means_no_se
     if !has_vectors(&w).await {
         return;
     }
-    let alice = user(&w, "alice").await;
+    let alice = admin(&w, "alice").await;
     enabled(&w, alice).await;
     page(&w, alice, "Hunde", "Hundefutter").await;
     index(&w).await;
@@ -123,7 +115,7 @@ async fn embeddings_are_cached_by_content_and_model_and_switched_off_means_no_se
         .execute(&w.db)
         .await
         .unwrap();
-    w.cloud.search.embed_pending(100).await.unwrap();
+    index(&w).await;
     let after: i64 = sqlx::query_scalar(
         "SELECT count(*) FROM search_embedding_cache WHERE model = 'concepts-1'",
     )
@@ -131,11 +123,8 @@ async fn embeddings_are_cached_by_content_and_model_and_switched_off_means_no_se
     .await
     .unwrap();
     assert_eq!(cached, after);
-    w.cloud
-        .search
-        .configure_embeddings(alice, &EmbeddingChange::default())
-        .await
-        .unwrap();
+    let off = EmbeddingChange::default();
+    configure(&w, alice, &off).await.unwrap();
     assert!(!find(&w, alice, "hunde").await.semantic);
 }
 
@@ -145,7 +134,7 @@ async fn move_to(w: &World, user: i64, document: i64, parent_id: i64) {
         name: "Katzenfutter.md".to_owned(),
         is_overwrite: false,
     };
-    let moved = w.cloud.files.relocate(user, document, target).await;
+    let moved = w.cloud.files().relocate(user, document, target).await;
     moved.expect("a move");
 }
 
@@ -155,7 +144,7 @@ async fn a_stale_vector_row_of_a_moved_or_deleted_document_never_leaks(db: PgPoo
     if !has_vectors(&w).await {
         return;
     }
-    let alice = user(&w, "alice").await;
+    let alice = admin(&w, "alice").await;
     let eve = user(&w, "eve").await;
     enabled(&w, alice).await;
     let root = root_id(&w, alice).await;
@@ -178,23 +167,17 @@ async fn a_stale_vector_row_of_a_moved_or_deleted_document_never_leaks(db: PgPoo
     w.cloud.shares.delete(alice, share.id).await.unwrap();
     assert!(hits(&find(&w, eve, "cat food").await).is_empty());
 
-    w.cloud.files.trash(alice, document).await.unwrap();
+    w.cloud.files().trash(alice, document).await.unwrap();
     assert!(hits(&find(&w, alice, "cat food").await).is_empty());
 }
 
 struct Asking(PgPool);
 
+#[async_trait]
 impl Embedder for Asking {
-    fn embed<'a>(
-        &'a self,
-        _model: &'a str,
-        _kind: EmbedKind,
-        texts: &'a [String],
-    ) -> Embedding<'a> {
-        Box::pin(async move {
-            sqlx::query("SELECT 1").execute(&self.0).await?;
-            Ok(texts.iter().map(|text| vector(text)).collect())
-        })
+    async fn embed(&self, _: &str, _: EmbedKind, texts: &[String]) -> Result<Vec<Vec<f32>>, Error> {
+        sqlx::query("SELECT 1").execute(&self.0).await?;
+        Ok(texts.iter().map(|text| vector(text)).collect())
     }
 }
 
@@ -204,13 +187,13 @@ async fn no_connection_is_held_while_another_service_works_out_the_meaning(db: P
     if !has_vectors(&w).await {
         return;
     }
-    let alice = user(&w, "alice").await;
+    let alice = admin(&w, "alice").await;
     enabled(&w, alice).await;
     page(&w, alice, "Tierbedarf", "Hundefutter bestellen").await;
     index(&w).await;
     let narrow = world(one_connection(&w.db).await);
     let asking = Asking(narrow.db.clone());
-    narrow.cloud.search.set_embedder(Arc::new(asking));
+    narrow.cloud.search.use_embedder(Arc::new(asking));
 
     let found = find(&narrow, alice, "dog food order").await;
 

@@ -1,6 +1,6 @@
 use serde_json::Value;
 
-use super::super::Plugins;
+use super::super::{Generations, Inventory, Permissions};
 use super::interface::Interface;
 use super::resolve::{ComponentEdge, ComponentImport};
 
@@ -53,36 +53,40 @@ pub fn component_interface_offers(import: &str, export: &str) -> bool {
         .is_some_and(|(wanted, offered)| wanted.is_satisfied_by(&offered))
 }
 
-impl Plugins {
-    pub async fn component_inventory(&self) -> crate::Result<Vec<InstalledComponent>> {
+impl Inventory {
+    pub async fn components(&self) -> crate::Result<Vec<InstalledComponent>> {
         let rows: Vec<InventoryRow> = sqlx::query_as(ARTIFACTS).fetch_all(&self.db).await?;
         Ok(rows.into_iter().map(installed).collect())
     }
 
-    pub async fn component_grants(&self, scope: &str) -> crate::Result<Vec<ComponentGrantRecord>> {
+    pub async fn trusted_authorities(&self) -> crate::Result<Vec<String>> {
+        Ok(sqlx::query_scalar(TRUSTED).fetch_all(&self.db).await?)
+    }
+}
+
+impl Permissions {
+    pub async fn granted(&self, scope: &str) -> crate::Result<Vec<ComponentGrantRecord>> {
         Ok(sqlx::query_as(GRANTS)
             .bind(scope)
             .fetch_all(&self.db)
             .await?)
     }
 
-    pub async fn component_approvals(&self, scope: &str) -> crate::Result<Vec<ComponentEdge>> {
+    pub async fn approved(&self, scope: &str) -> crate::Result<Vec<ComponentEdge>> {
         let rows: Vec<(String, String, String, String, String)> = sqlx::query_as(APPROVALS)
             .bind(scope)
             .fetch_all(&self.db)
             .await?;
         Ok(rows.into_iter().map(edge).collect())
     }
+}
 
-    pub async fn component_generation_times(&self, scope: &str) -> crate::Result<Vec<(i64, i64)>> {
+impl Generations {
+    pub async fn times(&self, scope: &str) -> crate::Result<Vec<(i64, i64)>> {
         Ok(sqlx::query_as(TIMES)
             .bind(scope)
             .fetch_all(&self.db)
             .await?)
-    }
-
-    pub async fn trusted_component_authorities(&self) -> crate::Result<Vec<String>> {
-        Ok(sqlx::query_scalar(TRUSTED).fetch_all(&self.db).await?)
     }
 }
 

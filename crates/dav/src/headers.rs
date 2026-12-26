@@ -1,4 +1,4 @@
-use acloud_core::files::Entry;
+use acloud_files::Entry;
 use axum::body::Body;
 use axum::http::{HeaderMap, HeaderName, HeaderValue, StatusCode};
 use axum::response::Response;

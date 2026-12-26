@@ -8,7 +8,7 @@ import { AccessDialog, type AccessEntry, type AccessLinkChange } from '@/ui/Acce
 import { copyLink } from '@/ui/dom/clipboard'
 import { notifyFailure } from '@/ui/dom/signedOutNotice'
 import { notify, notifyError } from '@/ui/dom/snackbar'
-import { useDebounced } from '@/ui/hooks/useDebounced'
+import { useDebounced } from '@/ui/hooks/debounce'
 import { dateInputValue, expiryFromInput } from './expiry'
 import { roleOptions } from './roles'
 import { granteeOf, groupTargets, keyOf, personTargets } from './targets'

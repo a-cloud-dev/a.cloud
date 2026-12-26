@@ -72,9 +72,9 @@ async fn only_administrators_change_the_instance_and_every_page_carries_it(app: 
 }
 
 async fn shared_folder_path(cloud: &Cloud, owner: i64) -> String {
-    let root = cloud.files.root(owner).await.expect("root");
+    let root = cloud.files().root(owner).await.expect("root");
     let folder = cloud
-        .files
+        .files()
         .create_dir(owner, root.node.id, "Pictures")
         .await
         .expect("folder");
@@ -82,7 +82,7 @@ async fn shared_folder_path(cloud: &Cloud, owner: i64) -> String {
 }
 
 async fn has_sharing_rule(cloud: &Cloud, admin: i64) -> bool {
-    let rules = cloud.iam.list_rules(admin).await.expect("rules");
+    let rules = cloud.iam.list_rules(&cloud.by(admin)).await.expect("rules");
     rules
         .iter()
         .any(|rule| rule.name == "External sharing is off")

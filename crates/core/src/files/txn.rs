@@ -25,7 +25,6 @@ pub(crate) struct Held {
     pub node: Node,
     pub bits: i32,
     pub is_reachable: bool,
-    pub is_mount: bool,
     #[sqlx(skip)]
     pub granted: i32,
 }

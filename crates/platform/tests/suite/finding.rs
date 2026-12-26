@@ -118,7 +118,11 @@ async fn hits_a_rule_hides_do_not_use_up_the_page() {
         condition: Condition::Always,
         enabled: true,
     };
-    env.cloud.iam.create_rule(env.ada, &fields).await.unwrap();
+    env.cloud
+        .iam
+        .create_rule(&env.cloud.by(env.ada), &fields)
+        .await
+        .unwrap();
 
     let hits = find(&env, env.bob, &["seek", "hangar", "1"]).await;
 

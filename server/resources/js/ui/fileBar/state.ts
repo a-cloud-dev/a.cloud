@@ -1,6 +1,6 @@
 import { useSyncExternalStore } from 'react'
 import type { FileBarPlainAction, FileBarPlainCommand, FileBarStatus, FileBarValue, FileType } from '@a-cloud/ui/filebar'
-import { createStore, useStore } from '../store'
+import { createStore, useStore } from '@/store'
 
 type Told = { title: string; status?: FileBarStatus; values?: Record<string, FileBarValue> }
 type Heading = { title: string; status?: FileBarStatus }

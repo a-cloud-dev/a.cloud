@@ -1,3 +1,4 @@
+use acloud_core::iam::By;
 use std::future::Future;
 use std::net::{IpAddr, Ipv4Addr};
 use std::time::{Duration, Instant};
@@ -82,11 +83,13 @@ async fn is_refused(cloud: &Cloud) -> Result<bool> {
 
 async fn a_refused_network(db: &PgPool, stage: &Stage, bus: Bus) -> TestResult {
     let access = &stage.world.cloud.access;
-    access.save_refused(&[]).await?;
+    access.save_refused(&By::System("test"), &[]).await?;
     let second = second(db, bus).await?;
     assert!(!is_refused(&second.cloud).await?);
 
-    access.save_refused(&[REFUSED.to_owned()]).await?;
+    access
+        .save_refused(&By::System("test"), &[REFUSED.to_owned()])
+        .await?;
 
     within_the_promise("a refused network", bus, || async {
         is_refused(&second.cloud).await.unwrap_or(false)
@@ -131,7 +134,13 @@ async fn a_changed_account(second: &Cloud, stage: &Stage, bus: Bus) -> TestResul
     let users = &stage.world.cloud.users;
     assert!(signs_in(second, PASSWORD).await?);
     let next = "another horse battery staple";
-    users.set_password(stage.user, next.to_owned()).await?;
+    users
+        .change_password(
+            stage.user,
+            next.to_owned(),
+            acloud_core::users::PasswordBy::Owner { keep_apps: true },
+        )
+        .await?;
     refused_in_time("a changed password", bus, (second, PASSWORD)).await;
 
     assert!(signs_in(second, next).await?);
@@ -139,7 +148,13 @@ async fn a_changed_account(second: &Cloud, stage: &Stage, bus: Bus) -> TestResul
     refused_in_time("a blocked account", bus, (second, next)).await;
 
     users.update(stage.user, &account(false)).await?;
-    users.set_password(stage.user, PASSWORD.to_owned()).await?;
+    users
+        .change_password(
+            stage.user,
+            PASSWORD.to_owned(),
+            acloud_core::users::PasswordBy::Owner { keep_apps: true },
+        )
+        .await?;
     Ok(())
 }
 

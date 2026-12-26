@@ -198,9 +198,9 @@ async fn link_shares_can_be_created_listed_and_deleted_over_ocs(app: Application
     let authorization = support::basic(&login, &secret);
     let cloud = app.resolve::<acloud_core::Cloud>().await;
     let user = cloud.users.find_by_username("alice").await.expect("alice");
-    let root = cloud.files.root(user.id).await.expect("root");
+    let root = cloud.files().root(user.id).await.expect("root");
     cloud
-        .files
+        .files()
         .create_dir(user.id, root.node.id, "Docs")
         .await
         .expect("folder");
@@ -310,7 +310,7 @@ async fn previews_resolve_by_file_id_or_path(app: Application) {
     let authorization = support::basic(&login, &secret);
     let cloud = app.resolve::<acloud_core::Cloud>().await;
     let user = cloud.users.find_by_username("alice").await.expect("alice");
-    let root = cloud.files.root(user.id).await.expect("root");
+    let root = cloud.files().root(user.id).await.expect("root");
     let mut png = Vec::new();
     image::DynamicImage::ImageRgb8(image::RgbImage::from_pixel(
         80,
@@ -320,8 +320,7 @@ async fn previews_resolve_by_file_id_or_path(app: Application) {
     .write_to(&mut std::io::Cursor::new(&mut png), image::ImageFormat::Png)
     .expect("encode");
     let blob = cloud
-        .files
-        .blobs()
+        .blobs
         .store(
             futures_util::stream::iter([Ok::<_, std::io::Error>(bytes::Bytes::from(png))]),
             None,
@@ -331,10 +330,10 @@ async fn previews_resolve_by_file_id_or_path(app: Application) {
         .expect("store")
         .0;
     let entry = cloud
-        .files
+        .files()
         .put(
             user.id,
-            acloud_core::files::Put::new(root.node.id, "photo.png", blob),
+            acloud_core::testing::filing::Put::new(root.node.id, "photo.png", blob),
         )
         .await
         .expect("put")

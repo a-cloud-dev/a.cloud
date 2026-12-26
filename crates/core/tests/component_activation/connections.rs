@@ -3,7 +3,7 @@ use acloud_base::audit::search;
 use std::collections::BTreeMap;
 
 use acloud_base::audit::{Filter, Recorded};
-use acloud_core::capabilities::{Capabilities, Claim, Work, WorkQueue};
+use acloud_core::capabilities::{Claim, Work, WorkQueue};
 use acloud_core::plugins::{ArtifactRef, ComponentSubscription, Verdict};
 use serde_json::{Value, json};
 use sqlx::PgPool;
@@ -99,9 +99,7 @@ async fn claimed(world: &World) -> TestResult<Vec<(String, String)>> {
 }
 
 async fn heard(world: &World) -> TestResult<Vec<(String, String)>> {
-    Capabilities::new(world.db.clone())
-        .prepare_work(SCOPE, SOON)
-        .await?;
+    WorkQueue::new(world.db.clone()).fan_out(SCOPE).await?;
     claimed(world).await
 }
 
@@ -158,18 +156,21 @@ async fn an_event_of_a_field_comes_only_from_the_connected_provider(db: PgPool) 
     let edge = world.approve(&stock.shop, GOODS, &stock.first).await?;
     world
         .plugins
-        .set_component_subscription(SCOPE, &listening(&stock.shop), None)
+        .permissions
+        .subscribe(SCOPE, &listening(&stock.shop), None)
         .await?;
     world.activate(&members).await?;
     let shown = world
         .plugins
-        .component_subscriptions(SCOPE, std::slice::from_ref(&stock.shop))
+        .permissions
+        .subscriptions(SCOPE, std::slice::from_ref(&stock.shop))
         .await?;
     assert!(shown[0].undeclared);
     let everybody = members.map(Clone::clone);
     let shown = world
         .plugins
-        .component_subscriptions(SCOPE, &everybody)
+        .permissions
+        .subscriptions(SCOPE, &everybody)
         .await?;
     assert_eq!(shown[0].sender.as_deref(), Some("first"));
     let text = shown[0].text.as_ref().ok_or("no sentence")?;
@@ -183,9 +184,7 @@ async fn an_event_of_a_field_comes_only_from_the_connected_provider(db: PgPool) 
     );
 
     publish(&world, "first").await?;
-    Capabilities::new(world.db.clone())
-        .prepare_work(SCOPE, SOON)
-        .await?;
+    WorkQueue::new(world.db.clone()).fan_out(SCOPE).await?;
     world.revoke(&edge).await?;
     assert!(claimed(&world).await?.is_empty());
     publish(&world, "first").await?;

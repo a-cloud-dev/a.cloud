@@ -19,7 +19,7 @@ async fn explained(env: &Env, user: i64, id: &str, action: &str) -> bool {
     let action = format!("plugin:{NOTES}:page:{action}");
     env.cloud
         .iam
-        .explain(env.ada, user, &action, resource)
+        .explain(&env.cloud.by(env.ada), user, &action, resource)
         .await
         .unwrap()
         .decision

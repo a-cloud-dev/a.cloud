@@ -4,4 +4,4 @@ pub mod service;
 
 pub use client::{EndpointSource, HttpEmbedder};
 
-pub const DIMENSIONS: usize = acloud_core::search::DIMENSIONS;
+pub const DIMENSIONS: usize = acloud_search::DIMENSIONS;

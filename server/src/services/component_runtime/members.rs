@@ -12,13 +12,15 @@ impl Engine {
     ) -> Result<Vec<PluginId>, RuntimeFailure> {
         let plugins = &self.cloud.plugins;
         let number = plugins
-            .active_component_number(DEFAULT_COMPONENT_SCOPE)
+            .generations
+            .active_number(DEFAULT_COMPONENT_SCOPE)
             .await?;
         let Some(number) = number else {
             return Ok(Vec::new());
         };
         let active = plugins
-            .component_generation(DEFAULT_COMPONENT_SCOPE, number)
+            .generations
+            .find(DEFAULT_COMPONENT_SCOPE, number)
             .await?;
         let held = active.map(|found| found.graph.order).unwrap_or_default();
         Ok(graph
@@ -39,7 +41,7 @@ impl Engine {
             .filter(|member| unstored.is_none_or(|(new, _)| new != *member))
             .cloned()
             .collect();
-        let blobs = self.cloud.plugins.component_blobs(&stored).await?;
+        let blobs = self.cloud.plugins.generations.blobs(&stored).await?;
         let mut artifacts = Vec::with_capacity(order.len());
         if let Some((new, bytes)) = unstored {
             artifacts.push(Artifact {

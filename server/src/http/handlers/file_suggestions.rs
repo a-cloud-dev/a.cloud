@@ -1,12 +1,12 @@
 use acloud_api::FileList;
 use acloud_core::Cloud;
-use acloud_core::files::Picking;
+use acloud_files::{Of, Search, Within};
 use laravel::prelude::*;
 
 use crate::http::Result;
-use crate::support::{Account, views};
+use crate::support::{Account, drive, picking, views};
 
-const LIMIT: i64 = 8;
+const LIMIT: u16 = 8;
 
 #[laravel::query]
 pub struct Suggest {
@@ -24,12 +24,17 @@ pub async fn index(
     cloud: Inject<Cloud>,
 ) -> Result<Json<FileList>> {
     let query = suggest.q.trim();
-    let picking = Picking::parse(&suggest.kind, &suggest.accept)?;
+    let search = Search {
+        text: query,
+        within: Within::Everything,
+        is_dir: picking::wanted_kind(&suggest.kind)?,
+        types: &picking::accepted_types(&suggest.accept)?,
+    };
     let entries = if query.is_empty() && suggest.kind.is_empty() {
         Vec::new()
     } else {
-        let found = cloud.files.suggest(account.user.id, query, LIMIT, &picking);
-        views::file_entries(&found.await?)
+        let of = Of::Matching(&search);
+        views::file_entries(&drive::first(&cloud, account.user.id, of, LIMIT).await?)
     };
 
     Ok(Json(FileList {

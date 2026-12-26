@@ -38,7 +38,7 @@ async fn scene(db: PgPool) -> Scene {
     }
 }
 
-fn assert_blind(answer: &acloud_core::search::Answer) {
+fn assert_blind(answer: &acloud_search::Answer) {
     let json = serde_json::to_string(answer).unwrap().to_lowercase();
     assert!(!json.contains("kanarie"), "leaked: {json}");
     assert!(hits(answer).is_empty());
@@ -77,7 +77,7 @@ async fn a_shared_folder_shows_its_files_and_nothing_else(db: PgPool) {
         s.alice,
         s.docs,
         s.bob,
-        acloud_core::files::Permissions::READ,
+        acloud_files::Permissions::READ,
     )
     .await;
     let answer = find(&s.w, s.bob, CANARY).await;
@@ -94,7 +94,7 @@ async fn who_may_not_read_finds_a_file_by_its_name_and_not_by_its_text(db: PgPoo
         s.alice,
         s.docs,
         s.bob,
-        acloud_core::files::Permissions::READ,
+        acloud_files::Permissions::READ,
     )
     .await;
     let rule = RuleFields {
@@ -114,7 +114,11 @@ async fn who_may_not_read_finds_a_file_by_its_name_and_not_by_its_text(db: PgPoo
         .execute(&s.w.db)
         .await
         .unwrap();
-    s.w.cloud.iam.create_rule(s.alice, &rule).await.unwrap();
+    s.w.cloud
+        .iam
+        .create_rule(&s.w.cloud.by(s.alice), &rule)
+        .await
+        .unwrap();
 
     assert_blind(&find(&s.w, s.bob, by_text).await);
     let named = find(&s.w, s.bob, CANARY).await;

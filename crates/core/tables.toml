@@ -1,18 +1,10 @@
 access = ["exposure_policies", "network_zones"]
 backup = ["backup_runs"]
 files = [
-    "file_activity",
-    "file_comments",
-    "node_previews",
-    "nodes",
-    "shares",
-    "stars",
     "team_folder_groups",
     "team_folders",
-    "versions",
 ]
 home = ["user_preferences"]
-iam = ["iam_rules"]
 instance = ["instance_logo"]
 outgoing = ["outgoing_messages"]
 plugins = [
@@ -59,12 +51,4 @@ plugins = [
     "plugin_webhooks",
     "plugin_work",
     "plugins",
-]
-search = [
-    "search_chunk",
-    "search_chunk_vec",
-    "search_doc",
-    "search_embedding_cache",
-    "search_extract_cache",
-    "search_outbox",
 ]

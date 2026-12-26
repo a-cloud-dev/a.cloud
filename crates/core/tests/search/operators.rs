@@ -1,57 +1,11 @@
-use acloud_core::files::Permissions;
-use acloud_core::search::operators::parse;
-use acloud_core::search::{Kind, Mode};
+use acloud_files::Permissions;
+use acloud_search::testing::plain_text;
+use acloud_search::{Kind, Mode};
 use sqlx::PgPool;
 
 use crate::kit::*;
 
 const NOW: i64 = 1_781_000_000;
-
-#[test]
-fn recognised_operators_become_chips_and_leave_the_text() {
-    let parsed = parse("von:anna typ:person \"exakte phrase\" -spam rechnung", NOW);
-    assert_eq!(parsed.people, ["anna"]);
-    assert_eq!(parsed.kinds, [Kind::Person]);
-    assert_eq!(parsed.text, "\"exakte phrase\" -spam rechnung");
-    assert_eq!(parsed.chips.len(), 2);
-}
-
-#[test]
-fn unknown_operators_and_bad_values_stay_plain_text() {
-    let parsed = parse(
-        "foo:bar typ:unsinn vor:gestern-nicht https://example.org",
-        NOW,
-    );
-    assert!(parsed.chips.is_empty());
-    assert!(parsed.text.contains("foo:bar") && parsed.text.contains("https://example.org"));
-}
-
-#[test]
-fn german_and_english_date_words_give_the_same_range() {
-    for (german, english) in [
-        ("heute", "today"),
-        ("gestern", "yesterday"),
-        ("diese woche", "this week"),
-        ("letzte woche", "last week"),
-        ("letzten monat", "last month"),
-    ] {
-        let a = parse(&format!("bericht {german}"), NOW);
-        let b = parse(&format!("bericht {english}"), NOW);
-        assert_eq!((a.after, a.before), (b.after, b.before), "{german}");
-        assert!(a.after.is_some() && a.before.is_some());
-        assert_eq!(a.text, "bericht");
-    }
-    let week = parse("letzte woche", NOW);
-    assert_eq!(week.before.unwrap() - week.after.unwrap(), 7 * 86_400);
-}
-
-#[test]
-fn explicit_dates_give_day_boundaries() {
-    let on = parse("am:2026-03-10", NOW);
-    assert_eq!(on.before.unwrap() - on.after.unwrap(), 86_400);
-    let range = parse("nach:2026-03-01 vor:2026-03-20", NOW);
-    assert!(range.after.unwrap() < range.before.unwrap());
-}
 
 fn noise(seed: u64) -> String {
     let parts = [
@@ -102,7 +56,7 @@ async fn operators_only_narrow_never_widen(db: PgPool) {
     for seed in 0..60 {
         let extra = noise(seed);
         let widened = titles(&find(&w, alice, &format!("bericht {extra}")).await);
-        let plain_text = parse(&format!("bericht {extra}"), NOW).text;
+        let plain_text = plain_text(&format!("bericht {extra}"), NOW);
         let baseline = titles(&find(&w, alice, &plain_text).await);
         assert!(
             widened.iter().all(|title| baseline.contains(title)),
@@ -145,9 +99,9 @@ async fn von_and_typ_select_by_author_and_kind(db: PgPool) {
     );
     assert!(hits(&find(&w, bob, "plan typ:person").await).is_empty());
     assert!(hits(&find(&w, bob, "plan von:niemand").await).is_empty());
-    let mut ask = request(bob, "plan", Mode::Full);
+    let mut ask = asked("plan", Mode::Full);
     ask.kinds = vec![Kind::Person];
-    assert!(hits(&w.cloud.search.search(&ask).await.unwrap()).is_empty());
+    assert!(hits(&answered(&w, bob, &ask).await).is_empty());
 }
 
 #[sqlx::test]

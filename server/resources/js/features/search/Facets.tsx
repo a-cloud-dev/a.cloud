@@ -1,7 +1,7 @@
 import { Link } from '@inertiajs/react'
 import type { SearchFacets, SearchKind } from '@/types/api'
 import { useT } from '@/i18n'
-import { useMinuteClock } from '@/ui/hooks/useMinuteClock'
+import { useNow } from '@/ui/hooks/useNow'
 import { KIND_LABEL } from './kinds'
 import { resultsHref, sinceSeconds, withPerson, withoutPerson } from './route'
 
@@ -15,7 +15,7 @@ function Heading({ children }: { children: string }) {
 
 export function Facets({ facets, kinds, query, from }: Props) {
   const t = useT()
-  const now = useMinuteClock()
+  const now = useNow()
   const dateLabel = (label: string) => (label === 'day' || label === 'week' || label === 'month' || label === 'year' ? t(`search.page.date.${label}`) : label)
   return (
     <aside aria-label={t('search.page.filters')} className="flex w-full shrink-0 flex-col gap-4 md:w-56">

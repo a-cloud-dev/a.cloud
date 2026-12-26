@@ -143,7 +143,8 @@ impl Engine {
             acloud_platform::entry_page(&page).map_err(|_| "the search source is malformed")?;
         self.services
             .capabilities
-            .index_page(delivery, &entries, next.as_deref())
+            .search
+            .page(delivery, &entries, next.as_deref())
             .await
             .map_err(|error| error.to_string())
     }
@@ -253,10 +254,11 @@ impl Engine {
 impl Flight {
     pub(crate) async fn deliver_work(&self) -> Result<(), RuntimeFailure> {
         let now = now_micros();
+        let host = self.capabilities();
         self.engine
             .rest
             .turn(
-                self.capabilities(),
+                (&host.work, &host.gifts),
                 (DEFAULT_COMPONENT_SCOPE, now),
                 self.look_for_work(now),
             )

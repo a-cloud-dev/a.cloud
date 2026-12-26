@@ -53,10 +53,11 @@ pub(crate) async fn connect(
     cloud: &Cloud,
     wiring: &Wiring<'_>,
 ) -> Result<Connected, acloud_base::Error> {
-    let inventory = cloud.plugins.component_inventory().await?;
+    let inventory = cloud.plugins.inventory.components().await?;
     let graph = cloud
         .plugins
-        .active_component_generation(DEFAULT_COMPONENT_SCOPE)
+        .generations
+        .active(DEFAULT_COMPONENT_SCOPE)
         .await?
         .map(|active| active.graph);
     let (order, edges) = graph.map_or_else(Default::default, |g| (g.order, g.edges));
@@ -77,7 +78,8 @@ pub(crate) async fn connect(
     });
     let refused = cloud
         .plugins
-        .component_refusals(DEFAULT_COMPONENT_SCOPE)
+        .generations
+        .refusals(DEFAULT_COMPONENT_SCOPE)
         .await?;
     let mut connected = Connected {
         connections: Vec::new(),

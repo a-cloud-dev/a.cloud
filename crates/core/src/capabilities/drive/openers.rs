@@ -1,7 +1,7 @@
 use serde_json::{Value, json};
-use sqlx::PgConnection;
+use sqlx::{PgConnection, PgPool};
 
-use super::super::{Capabilities, CapabilityResult, audit};
+use super::super::{CapabilityResult, audit};
 
 const OPENERS: &str = include_str!("../../../sql/plugins/file_openers.sql");
 const DEFAULTS: &str = "SELECT extension, plugin_id, person_id IS NULL AS is_for_all
@@ -14,9 +14,6 @@ const SET: &str = "INSERT INTO plugin_open_defaults (tenant, person_id, extensio
 const UNSET: &str = "DELETE FROM plugin_open_defaults
     WHERE tenant = $1 AND person_id IS NOT DISTINCT FROM $2 AND extension = $3
         AND ($4::text IS NULL OR plugin_id = $4)";
-const DROP_UNUSED: &str = "DELETE FROM plugin_file_grants WHERE by_opening AND given_at < $1";
-
-const UNUSED_AFTER_SECONDS: i64 = 90 * 24 * 3600;
 
 #[derive(Debug, Clone, sqlx::FromRow)]
 pub struct LiveOpener {
@@ -41,19 +38,24 @@ pub struct DefaultFor<'a> {
     pub by: i64,
 }
 
-impl Capabilities {
-    pub async fn file_openers(&self, scope: &str) -> CapabilityResult<Vec<LiveOpener>> {
+#[derive(Clone)]
+pub struct FileOpeners {
+    db: PgPool,
+}
+
+impl FileOpeners {
+    pub const fn new(db: PgPool) -> Self {
+        Self { db }
+    }
+
+    pub async fn of_apps(&self, scope: &str) -> CapabilityResult<Vec<LiveOpener>> {
         Ok(sqlx::query_as(OPENERS)
             .bind(scope)
             .fetch_all(&self.db)
             .await?)
     }
 
-    pub async fn open_defaults(
-        &self,
-        tenant: &str,
-        person: i64,
-    ) -> CapabilityResult<Vec<OpenDefault>> {
+    pub async fn defaults(&self, tenant: &str, person: i64) -> CapabilityResult<Vec<OpenDefault>> {
         Ok(sqlx::query_as(DEFAULTS)
             .bind(tenant)
             .bind(person)
@@ -61,11 +63,7 @@ impl Capabilities {
             .await?)
     }
 
-    pub async fn default_for_all_of(
-        &self,
-        tenant: &str,
-        plugin: &str,
-    ) -> CapabilityResult<Vec<String>> {
+    pub async fn for_all_of(&self, tenant: &str, plugin: &str) -> CapabilityResult<Vec<String>> {
         Ok(sqlx::query_scalar(DEFAULTS_FOR_ALL)
             .bind(tenant)
             .bind(plugin)
@@ -73,11 +71,7 @@ impl Capabilities {
             .await?)
     }
 
-    pub async fn set_open_default(
-        &self,
-        wanted: DefaultFor<'_>,
-        plugin: &str,
-    ) -> CapabilityResult<()> {
+    pub async fn set(&self, wanted: DefaultFor<'_>, plugin: &str) -> CapabilityResult<()> {
         let mut tx = self.db.begin().await?;
         sqlx::query(SET)
             .bind(wanted.tenant)
@@ -91,7 +85,7 @@ impl Capabilities {
         Ok(())
     }
 
-    pub async fn unset_open_default(
+    pub async fn unset(
         &self,
         wanted: DefaultFor<'_>,
         only_of: Option<&str>,
@@ -106,14 +100,6 @@ impl Capabilities {
             .await?;
         record(&mut tx, wanted, only_of.unwrap_or_default(), false).await?;
         tx.commit().await?;
-        Ok(())
-    }
-
-    pub(crate) async fn drop_unused_openings(&self, now_seconds: i64) -> CapabilityResult<()> {
-        sqlx::query(DROP_UNUSED)
-            .bind(now_seconds - UNUSED_AFTER_SECONDS)
-            .execute(&self.db)
-            .await?;
         Ok(())
     }
 }

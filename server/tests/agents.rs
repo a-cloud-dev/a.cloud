@@ -12,9 +12,9 @@ fn fresh() -> serde_json::Value {
 async fn the_agents_page_lists_access_and_the_endpoint(app: Application) {
     let alice = support::member(&app, "alice", false).await;
     let cloud = app.resolve::<Cloud>().await;
-    let root = cloud.files.root(alice.user.id).await.expect("root");
+    let root = cloud.files().root(alice.user.id).await.expect("root");
     cloud
-        .files
+        .files()
         .create_dir(alice.user.id, root.node.id, "Reports")
         .await
         .expect("folder");
@@ -32,9 +32,9 @@ async fn the_agents_page_lists_access_and_the_endpoint(app: Application) {
 }
 
 async fn reports_folder(cloud: &Cloud, user: i64) -> i64 {
-    let root = cloud.files.root(user).await.expect("root");
+    let root = cloud.files().root(user).await.expect("root");
     cloud
-        .files
+        .files()
         .create_dir(user, root.node.id, "Reports")
         .await
         .expect("folder")

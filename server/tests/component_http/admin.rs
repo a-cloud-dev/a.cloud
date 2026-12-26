@@ -306,7 +306,8 @@ async fn only_administrators_reach_the_page_and_every_action() {
     let cloud = world.app.resolve::<Cloud>().await;
     let active = cloud
         .plugins
-        .active_component_number("default")
+        .generations
+        .active_number("default")
         .await
         .expect("active");
     assert_eq!(active, None);

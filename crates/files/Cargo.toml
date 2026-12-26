@@ -11,9 +11,11 @@ acloud-base.workspace = true
 blake3.workspace = true
 bytes.workspace = true
 futures-util.workspace = true
+mime_guess.workspace = true
 sqlx.workspace = true
 tokio.workspace = true
 tracing.workspace = true
+unicode-normalization = "0.1"
 
 [features]
 testing = []

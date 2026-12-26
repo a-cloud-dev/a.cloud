@@ -1,4 +1,4 @@
-use acloud_base::rights::noting_rights;
+use acloud_base::rights::{noting_rights, settle};
 use acloud_core::Cloud;
 use laravel::http::{Next, Request, Response, middleware};
 
@@ -7,7 +7,7 @@ pub async fn settle_rights(request: Request, next: Next) -> laravel::Result<Resp
     let (response, raised) = noting_rights(next.run(request)).await;
     if let Some(raise) = raised {
         let cloud = laravel::resolve::<Cloud>().await?;
-        cloud.plugins.settle_rights(raise).await;
+        settle(&cloud.db, raise).await;
     }
     Ok(response)
 }

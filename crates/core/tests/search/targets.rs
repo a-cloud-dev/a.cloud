@@ -1,4 +1,4 @@
-use acloud_core::search::Target;
+use acloud_search::Target;
 use sqlx::PgPool;
 
 use crate::kit::*;

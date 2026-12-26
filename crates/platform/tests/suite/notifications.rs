@@ -1,6 +1,6 @@
-use acloud_core::files::Permissions;
 use acloud_core::iam::{Condition, Effect, Principal, RuleFields};
 use acloud_core::testing::notices::listed;
+use acloud_files::Permissions;
 
 use crate::drive::{give, own_file, share};
 use crate::everyone::set_disabled;
@@ -196,13 +196,13 @@ async fn a_rule_that_keeps_a_group_from_files_keeps_its_people_from_hearing_of_o
     };
     env.cloud
         .iam
-        .create_rule(env.ada, &keeps_out)
+        .create_rule(&env.cloud.by(env.ada), &keeps_out)
         .await
         .unwrap();
 
     assert!(
         env.cloud
-            .files
+            .files()
             .find(env.bob, node)
             .await
             .is_ok_and(|entry| !entry.permissions.allows(Permissions::READ))

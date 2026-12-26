@@ -1,6 +1,5 @@
 export const enAdminStorage = {
   'admin.storage.disk': 'Disk',
-  'admin.storage.diskBody': '{free} free of {total}. Uploads stop working when the disk is full, so keep an eye on this.',
   'admin.storage.used': 'Stored files',
   'admin.storage.usedHint': 'All files people keep, without the trash.',
   'admin.storage.trash': 'In trash',
@@ -15,6 +14,5 @@ export const enAdminStorage = {
   'admin.storage.noUsage': 'Nobody has stored files yet.',
   'admin.storage.of': '{used} of {quota}',
   'admin.storage.unlimited': '{used}, no limit',
-  'admin.storage.manage': 'Manage users',
   'admin.storage.teamsTitle': 'Team folders',
 } as const

@@ -27,5 +27,5 @@ pub trait Homes: Send + Sync {
         to: Destination,
         label: &str,
     ) -> Result<Handed>;
-    async fn require_folder(&self, user: i64, folder: i64) -> Result<()>;
+    async fn require_folders(&self, user: i64, folders: &[i64]) -> Result<()>;
 }

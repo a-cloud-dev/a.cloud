@@ -1,5 +1,5 @@
 import { useSyncExternalStore } from 'react'
-import { createSignal } from '../store'
+import { createSignal } from '@/store'
 
 const written = createSignal()
 

@@ -2,8 +2,8 @@ use std::time::{Duration, Instant};
 
 use crate::common::*;
 use acloud_base::secret::unix_now;
-use acloud_core::files::Permissions;
-use acloud_core::files::paging::PageQuery;
+use acloud_base::{Ask, Place};
+use acloud_files::{By, Kind, Permissions, View};
 use sqlx::PgPool;
 
 const ENTRIES: i64 = 8_000;
@@ -24,10 +24,17 @@ async fn seed(w: &World, user: i64, parent: i64, count: i64) {
     .unwrap();
 }
 
-fn query(limit: usize) -> PageQuery {
-    PageQuery {
-        limit: Some(limit),
-        ..PageQuery::default()
+fn by_name() -> View {
+    View {
+        sort: Some(By::Name),
+        ..View::default()
+    }
+}
+
+fn counted(limit: u16) -> Ask {
+    Ask {
+        has_total: true,
+        ..Ask::first(limit)
     }
 }
 
@@ -45,14 +52,14 @@ async fn the_first_page_of_a_folder_with_eight_thousand_entries_beats_loading_ev
         let started = Instant::now();
         let window = w
             .cloud
-            .files
-            .children_window(ann, root, &query(200))
+            .files()
+            .window(ann, root, &by_name(), &counted(200))
             .await
             .unwrap();
         pages.push(started.elapsed());
-        assert_eq!((window.entries.len(), window.total), (200, ENTRIES));
+        assert_eq!((window.items.len(), window.total), (200, Some(ENTRIES)));
         let started = Instant::now();
-        let all = w.cloud.files.children(ann, root).await.unwrap();
+        let all = w.cloud.files().children(ann, root).await.unwrap();
         all_loads.push(started.elapsed());
         assert_eq!(all.len(), 8_000);
     }
@@ -79,18 +86,17 @@ async fn walking_the_cursor_visits_every_entry_once_even_while_files_arrive(db: 
     let mut after = None;
     let mut inserted = false;
     loop {
-        let page = PageQuery {
-            limit: Some(500),
-            after: after.clone(),
-            ..PageQuery::default()
+        let page = Ask {
+            from: after.map_or(Place::Start, Place::After),
+            ..counted(500)
         };
         let window = w
             .cloud
-            .files
-            .children_window(ann, root, &page)
+            .files()
+            .window(ann, root, &by_name(), &page)
             .await
             .unwrap();
-        seen.extend(window.entries.iter().map(|entry| entry.node.id));
+        seen.extend(window.items.iter().map(|entry| entry.node.id));
         if !inserted {
             file(&w, ann, root, "aaa-arrived-late.txt", "x").await;
             inserted = true;
@@ -116,46 +122,44 @@ async fn sorting_filters_totals_and_the_selection_follow_the_query(db: PgPool) {
     dir(&w, ann, root, "alpha").await;
     seed(&w, ann, root, 40).await;
 
-    let by_size = PageQuery {
-        sort: Some("size".into()),
-        dir: Some("desc".into()),
-        limit: Some(5),
-        ..PageQuery::default()
+    let by_size = View {
+        sort: Some(By::Size),
+        is_descending: true,
+        ..View::default()
     };
     let window = w
         .cloud
-        .files
-        .children_window(ann, root, &by_size)
+        .files()
+        .window(ann, root, &by_size, &counted(5))
         .await
         .unwrap();
     let names: Vec<&str> = window
-        .entries
+        .items
         .iter()
         .map(|entry| entry.name.as_str())
         .collect();
     assert_eq!(&names[..2], ["alpha", "zeta"]);
-    assert_eq!(window.folders, 2);
-    assert!(window.entries[2].node.size > window.entries[3].node.size);
+    assert!(window.items[2].node.size > window.items[3].node.size);
 
-    let images = PageQuery {
-        kind: Some("image".into()),
-        ..PageQuery::default()
+    let images = View {
+        kind: Some(Kind::Image),
+        ..View::default()
     };
     let window = w
         .cloud
-        .files
-        .children_window(ann, root, &images)
+        .files()
+        .window(ann, root, &images, &counted(200))
         .await
         .unwrap();
-    assert_eq!((window.total, window.entries.len()), (10, 10));
-    let only_folders = PageQuery {
-        kind: Some("folder".into()),
-        ..PageQuery::default()
+    assert_eq!((window.total, window.items.len()), (Some(10), 10));
+    let only_folders = View {
+        kind: Some(Kind::Folder),
+        ..View::default()
     };
     assert_eq!(
         w.cloud
-            .files
-            .select_children(ann, root, &only_folders)
+            .files()
+            .select(ann, root, &only_folders)
             .await
             .unwrap()
             .len(),
@@ -164,28 +168,17 @@ async fn sorting_filters_totals_and_the_selection_follow_the_query(db: PgPool) {
 
     let natural = w
         .cloud
-        .files
-        .children_window(ann, root, &query(12))
+        .files()
+        .window(ann, root, &by_name(), &counted(12))
         .await
         .unwrap();
     let files: Vec<&str> = natural
-        .entries
+        .items
         .iter()
         .skip(2)
         .map(|entry| entry.name.as_str())
         .collect();
     assert_eq!(&files[..3], ["file-1.txt", "file-2.txt", "file-3.txt"]);
-    let weight = PageQuery {
-        sort: Some("weight".into()),
-        ..PageQuery::default()
-    };
-    assert!(
-        w.cloud
-            .files
-            .children_window(ann, root, &weight)
-            .await
-            .is_err()
-    );
 }
 
 #[sqlx::test]
@@ -196,26 +189,26 @@ async fn shared_folders_appear_in_the_root_page_and_nothing_else_leaks(db: PgPoo
     let bob_root = root_id(&w, bob).await;
     let shared = dir(&w, bob, bob_root, "shared with ann").await.node.id;
     dir(&w, bob, bob_root, "private").await;
-    share_with(&w, bob, shared, ann, Permissions::VIEWER).await;
+    share_with(&w, bob, shared, ann, Permissions::READ).await;
     let ann_root = root_id(&w, ann).await;
 
     let window = w
         .cloud
-        .files
-        .children_window(ann, ann_root, &query(50))
+        .files()
+        .window(ann, ann_root, &by_name(), &counted(50))
         .await
         .unwrap();
     let names: Vec<&str> = window
-        .entries
+        .items
         .iter()
         .map(|entry| entry.name.as_str())
         .collect();
     assert_eq!(names, ["shared with ann"]);
-    assert!(window.entries[0].is_mount);
+    assert!(window.items[0].is_mount);
     assert!(
         w.cloud
-            .files
-            .children_window(ann, bob_root, &query(50))
+            .files()
+            .window(ann, bob_root, &by_name(), &counted(50))
             .await
             .is_err()
     );
@@ -229,53 +222,53 @@ async fn a_page_can_start_at_a_chosen_entry_when_it_is_not_on_the_first_page(db:
     seed(&w, ann, root, 30).await;
     let all = w
         .cloud
-        .files
-        .children_window(ann, root, &query(30))
+        .files()
+        .window(ann, root, &by_name(), &counted(30))
         .await
         .unwrap();
     let names: Vec<&str> = all
-        .entries
+        .items
         .iter()
         .map(|entry| entry.node.name.as_str())
         .collect();
-    let far = all.entries[22].node.id;
-    let near = all.entries[3].node.id;
+    let far = all.items[22].node.id;
+    let near = all.items[3].node.id;
 
-    let from_far = PageQuery {
-        start_at: Some(far),
-        ..query(10)
+    let from_far = Ask {
+        from: Place::Showing(far),
+        ..counted(10)
     };
     let window = w
         .cloud
-        .files
-        .children_window(ann, root, &from_far)
+        .files()
+        .window(ann, root, &by_name(), &from_far)
         .await
         .unwrap();
-    assert_eq!(window.entries[0].node.id, far);
-    assert_eq!(window.entries[0].node.name, names[22]);
-    assert_eq!(window.total, 30);
+    assert_eq!(window.items[0].node.id, far);
+    assert_eq!(window.items[0].node.name, names[22]);
+    assert_eq!(window.total, Some(30));
 
-    let from_near = PageQuery {
-        start_at: Some(near),
-        ..query(10)
+    let from_near = Ask {
+        from: Place::Showing(near),
+        ..counted(10)
     };
     let window = w
         .cloud
-        .files
-        .children_window(ann, root, &from_near)
+        .files()
+        .window(ann, root, &by_name(), &from_near)
         .await
         .unwrap();
-    assert_eq!(window.entries[0].node.name, names[0]);
+    assert_eq!(window.items[0].node.name, names[0]);
 
-    let missing = PageQuery {
-        start_at: Some(i64::MAX),
-        ..query(10)
+    let missing = Ask {
+        from: Place::Showing(i64::MAX),
+        ..counted(10)
     };
     let window = w
         .cloud
-        .files
-        .children_window(ann, root, &missing)
+        .files()
+        .window(ann, root, &by_name(), &missing)
         .await
         .unwrap();
-    assert_eq!(window.entries[0].node.name, names[0]);
+    assert_eq!(window.items[0].node.name, names[0]);
 }

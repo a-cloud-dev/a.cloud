@@ -1,23 +1,9 @@
-use std::time::Duration;
-
 use crate::common::*;
-use acloud_base::{Actor, Ctx, Db, Error, Keys};
-use acloud_core::files::Permissions;
+use acloud_base::{Actor, Ctx, Error, Keys};
+use acloud_files::Permissions;
 use acloud_files::locks::{self, MAX_TIMEOUT, NewLock, Spot};
 use acloud_files::properties::{self, Change, Property};
 use sqlx::PgPool;
-use sqlx::postgres::PgPoolOptions;
-
-async fn one_connection(pool: &PgPool) -> Db {
-    let options = pool.connect_options().as_ref().clone();
-    let single = PgPoolOptions::new()
-        .max_connections(1)
-        .acquire_timeout(Duration::from_secs(2))
-        .connect_with(options)
-        .await
-        .unwrap();
-    Db::new(single)
-}
 
 const fn exclusive(node_id: i64) -> NewLock<'static> {
     NewLock {
@@ -43,8 +29,8 @@ async fn a_lock_and_a_property_are_written_over_one_connection(pool: PgPool) {
     let ann = user(&w, "ann").await;
     let root = root_id(&w, ann).await;
     let node = file(&w, ann, root, "a.txt", "x").await.node.id;
-    let db = one_connection(&pool).await;
-    let ctx = Ctx::person(ann, &w.cloud.iam);
+    let (db, gate) = one_connection_and_gate(&pool).await;
+    let ctx = Ctx::person(ann, &gate);
 
     let mut tx = db.begin();
     let held = locks::lock(&mut tx, &ctx, &exclusive(node)).await.unwrap();

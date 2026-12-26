@@ -1,6 +1,7 @@
 use crate::error::Result;
-use crate::repo::{Repo, line_of};
-use crate::report::{Findings, Violation};
+use crate::repo::Repo;
+use crate::report::Findings;
+use crate::text::line_of;
 
 const LEFTOVER_SUFFIXES: &[&str] = &[".orig", ".rej"];
 const LEFTOVER_FIX: &str =
@@ -12,12 +13,7 @@ pub fn run(repo: &Repo) -> Result<Findings> {
     match repo.tracked() {
         Some(tracked) => {
             for rel in tracked.iter().filter(|rel| is_leftover(rel)) {
-                findings.push(Violation::new(
-                    rel,
-                    1,
-                    "a merge or patch leftover is tracked",
-                    LEFTOVER_FIX,
-                ));
+                findings.add(rel, 1, "a merge or patch leftover is tracked", LEFTOVER_FIX);
             }
         }
         None => findings.skip("git is not available or this is no git checkout"),
@@ -32,12 +28,12 @@ pub fn run(repo: &Repo) -> Result<Findings> {
         };
         findings.scanned += 1;
         if let Some(offset) = text.find(&marker) {
-            findings.push(Violation::new(
+            findings.add(
                 &rel,
                 line_of(&text, offset),
                 format!("the file mentions the licence `{marker}`"),
                 FORBIDDEN_LICENSE_FIX,
-            ));
+            );
         }
     }
     Ok(findings)

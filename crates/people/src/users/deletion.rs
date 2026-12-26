@@ -3,6 +3,7 @@ use sqlx::PgConnection;
 use super::expiry::Only;
 use super::{User, Users, lock_admin_set, require_an_admin};
 use crate::Destination;
+use crate::sessions::end_all_and_forget_keys;
 use acloud_base::rights::commit_rights;
 use acloud_base::secret::unix_now;
 use acloud_base::{Error, Result};
@@ -210,20 +211,10 @@ impl Users {
 }
 
 async fn keep(conn: &mut PgConnection, id: i64, now: i64) -> Result<()> {
-    sqlx::query(
-        "UPDATE users SET is_disabled = TRUE, deleted_at = $2, remember_token = NULL WHERE id = $1",
-    )
-    .bind(id)
-    .bind(now)
-    .execute(&mut *conn)
-    .await?;
-    sqlx::query("DELETE FROM app_tokens WHERE user_id = $1")
+    sqlx::query("UPDATE users SET is_disabled = TRUE, deleted_at = $2 WHERE id = $1")
         .bind(id)
+        .bind(now)
         .execute(&mut *conn)
         .await?;
-    sqlx::query("DELETE FROM agent_tokens WHERE user_id = $1")
-        .bind(id)
-        .execute(&mut *conn)
-        .await?;
-    Ok(())
+    end_all_and_forget_keys(conn, id).await
 }

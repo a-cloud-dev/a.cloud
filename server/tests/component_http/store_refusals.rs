@@ -52,13 +52,15 @@ async fn holds(world: &World, plugin: &str, capability: &str) -> bool {
     let cloud = world.app.resolve::<Cloud>().await;
     let generation = cloud
         .plugins
-        .active_component_generation("default")
+        .generations
+        .active("default")
         .await
         .expect("generation")
         .expect("active");
     cloud
         .plugins
-        .component_capability("default", generation.generation, plugin, capability, None)
+        .permissions
+        .holds("default", generation.generation, plugin, capability, None)
         .await
         .expect("capability")
 }

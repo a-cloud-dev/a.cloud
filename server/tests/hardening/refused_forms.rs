@@ -33,12 +33,13 @@ const TAKE_SECRETS: [&str; 10] = [
 ];
 
 fn writing_routes() -> Vec<(Method, String)> {
-    include_str!("../../../crates/api/routes.toml")
-        .lines()
-        .filter_map(|line| line.strip_prefix('"')?.split_once('"'))
-        .filter_map(|(key, _)| key.split_once(' '))
-        .filter(|(method, _)| *method != "GET")
-        .map(|(method, path)| (method.parse().expect("a method"), with_numbers(path)))
+    acloud_api::ROUTES
+        .iter()
+        .filter(|route| route.method != "GET")
+        .map(|route| {
+            let method = route.method.parse().expect("a method");
+            (method, with_numbers(route.path))
+        })
         .collect()
 }
 

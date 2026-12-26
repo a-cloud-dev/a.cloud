@@ -1,6 +1,6 @@
 import type { KeyboardEvent, Ref } from 'react'
 import { useT } from '@/i18n'
-import { useDebouncedCallback } from '@/ui/hooks/useDebouncedCallback'
+import { useDebouncedCallback } from '@/ui/hooks/debounce'
 import { focusFirst } from '@/ui/focus'
 import { SearchField } from '@/ui/kit'
 

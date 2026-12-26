@@ -33,7 +33,11 @@ async fn a_stored_change_of_rights_is_a_success_without_the_other_servers(app: A
 
     answer.assert_redirect_back_without_errors();
     assert!(started.elapsed() >= PROMISED, "{:?}", started.elapsed());
-    let rules = cloud.iam.list_rules(admin.user.id).await.expect("rules");
+    let rules = cloud
+        .iam
+        .list_rules(&cloud.by(admin.user.id))
+        .await
+        .expect("rules");
     assert!(rules.iter().any(|rule| rule.name == "External sharing off"));
 }
 
@@ -41,7 +45,13 @@ async fn a_stored_change_of_rights_is_a_success_without_the_other_servers(app: A
 async fn a_change_that_touches_no_right_waits_for_no_server(app: Application) {
     let mia = support::member(&app, "mia", false).await;
     let cloud = app.resolve::<Cloud>().await;
-    let home = cloud.files.root(mia.user.id).await.expect("a home").node.id;
+    let home = cloud
+        .files()
+        .root(mia.user.id)
+        .await
+        .expect("a home")
+        .node
+        .id;
     let _silent = hold_servers(&cloud.db).await.expect("a lock");
     let started = Instant::now();
 

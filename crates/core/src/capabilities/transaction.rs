@@ -8,7 +8,7 @@ use super::live::changed_effect;
 use super::news::told_effect;
 use super::pending::Pending;
 use super::work::{self, Effect, NewJob, require_queue_room};
-use super::{Capabilities, CapabilityError, CapabilityResult, Invocation};
+use super::{CapabilityError, CapabilityResult, Host, Invocation};
 use super::{Notice, RoomGuard, SearchEntry};
 
 const MAX_EFFECTS: usize = 1000;
@@ -16,7 +16,7 @@ const MAX_EFFECT_BYTES: usize = 1024 * 1024;
 const MAX_SAVEPOINTS: usize = 16;
 
 pub struct PlatformTransaction {
-    capabilities: Capabilities,
+    capabilities: Host,
     invocation: Invocation,
     sql: Session,
     pending: Pending,
@@ -26,7 +26,7 @@ pub struct PlatformTransaction {
 }
 
 impl PlatformTransaction {
-    pub fn new(capabilities: Capabilities, invocation: Invocation, sql: Session) -> Self {
+    pub fn new(capabilities: Host, invocation: Invocation, sql: Session) -> Self {
         Self {
             capabilities,
             invocation,
@@ -216,6 +216,7 @@ impl PlatformTransaction {
     ) -> CapabilityResult<u32> {
         let (count, effect) = self
             .capabilities
+            .notices
             .noticed(&self.invocation, recipients, notice)
             .await?;
         self.emit(effect).await?;
@@ -363,7 +364,8 @@ impl PlatformTransaction {
         limit: usize,
     ) -> CapabilityResult<Vec<FoundEntry>> {
         self.capabilities
-            .find_entries(&self.invocation, query, about, limit)
+            .search
+            .find(&self.invocation, query, about, limit)
             .await
     }
 

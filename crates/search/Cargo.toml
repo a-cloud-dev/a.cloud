@@ -1,0 +1,32 @@
+[package]
+name = "acloud-search"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+publish.workspace = true
+
+[dependencies]
+acloud-base.workspace = true
+async-trait = "0.1"
+blake3.workspace = true
+jiff = { version = "1.1", default-features = false, features = ["std"] }
+serde.workspace = true
+serde_json.workspace = true
+sqlx.workspace = true
+tokio.workspace = true
+tracing.workspace = true
+
+[features]
+testing = []
+
+[dev-dependencies]
+acloud-search = { path = ".", features = ["testing"] }
+
+[[example]]
+name = "uses"
+path = "examples/uses/lib.rs"
+crate-type = ["lib"]
+
+[lints]
+workspace = true

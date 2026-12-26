@@ -1,12 +1,12 @@
 use acloud_base::client_body;
-use acloud_core::files::{Put, Written};
 use axum::body::Body;
 use axum::http::StatusCode;
 use axum::response::Response;
 
 use acloud_files::locks::{Spot, require_free};
+use acloud_files::{Put, To, Written, no_room, room};
 
-use crate::conditions::{check_write, needs_lookup, write_condition};
+use crate::conditions::{check_write, needs_lookup, write_guard};
 use crate::error::DavError;
 use crate::headers::{OC_MTIME, add_entry_headers, plain, value};
 use crate::locks::{Subject, check_if};
@@ -92,15 +92,23 @@ async fn prepare(call: &Call) -> Result<(i64, Option<i64>), DavError> {
 }
 
 async fn named_quota(call: &Call, parent_id: i64, error: DavError) -> DavError {
-    match call
-        .cloud()
-        .files
-        .name_quota(parent_id, acloud_base::Error::QuotaExceeded)
-        .await
-    {
-        acloud_base::Error::TeamFolderFull(name) => DavError::insufficient_storage_for(&name),
-        _ => error,
-    }
+    let named = async {
+        let mut c = call.cloud().base.connection().await?;
+        no_room(&mut c, &call.ctx(), parent_id).await
+    };
+    named.await.map_or(error, DavError::from)
+}
+
+pub(crate) async fn room_in(call: &Call, folder: i64) -> Result<Option<i64>, DavError> {
+    let mut c = call.cloud().base.connection().await?;
+    Ok(room(&mut c, &call.ctx(), folder).await?)
+}
+
+pub(crate) async fn placed(call: &Call, put: &Put<'_>) -> Result<Written, DavError> {
+    let mut tx = call.cloud().base.begin();
+    let written = acloud_files::put(&mut tx, &call.ctx(), put).await?;
+    tx.commit().await?;
+    Ok(written)
 }
 
 async fn store_and_put(
@@ -111,14 +119,14 @@ async fn store_and_put(
     mtime: Option<i64>,
 ) -> Result<Response, DavError> {
     let headers = call.headers();
-    let files = call.files();
-    let limit = files.upload_limit(call.user_id(), parent_id).await?;
+    let limit = room_in(call, parent_id).await?;
     if let Err(error) = check_declared_size(limit, headers) {
         return Err(refuse(body, error).await);
     }
     let _transfer = call.transfer()?;
-    let (stored, digest) = files
-        .blobs()
+    let (stored, digest) = call
+        .cloud()
+        .blobs
         .store(
             client_body(body.into_data_stream()),
             limit,
@@ -135,13 +143,21 @@ async fn store_and_put(
             stored.size
         )));
     }
+    let guard = write_guard(headers, true);
+    let checksum = checksum_header(headers);
     let put = Put {
+        to: To::Folder {
+            id: parent_id,
+            name,
+            clash: guard.clash(),
+        },
+        blob: &stored,
         mtime,
-        condition: write_condition(headers, true),
-        checksum: checksum_header(headers),
-        ..Put::new(parent_id, name, stored)
+        checksum: checksum.as_deref(),
+        condition: guard.condition(),
+        draft: None,
     };
-    let written = files.put(call.user_id(), put).await?;
+    let written = placed(call, &put).await?;
     let instance = call.dav.instance().await?;
     Ok(written_response(&written, instance, mtime.is_some()))
 }

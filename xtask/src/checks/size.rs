@@ -1,6 +1,7 @@
 use crate::error::Result;
-use crate::repo::{Repo, is_generated, is_lockfile, is_vendored};
-use crate::report::{Findings, Violation};
+use crate::repo::{Repo, is_lockfile};
+
+use crate::report::Findings;
 
 const RUST_LIMIT: usize = 400;
 const WEB_LIMIT: usize = 300;
@@ -8,7 +9,7 @@ const WEB_EXTENSIONS: &[&str] = &["ts", "tsx", "mts", "cts", "js", "mjs", "css",
 
 pub fn run(repo: &Repo) -> Result<Findings> {
     let mut findings = Findings::default();
-    for file in repo.files("", &["rs"])? {
+    for file in repo.written_files("", &["rs"])? {
         inspect(&file.rel, &file.text, RUST_LIMIT, &mut findings);
     }
     if web(repo, "server", &mut findings)? == 0 {
@@ -19,7 +20,7 @@ pub fn run(repo: &Repo) -> Result<Findings> {
 
 pub fn run_plugin(repo: &Repo) -> Result<Findings> {
     let mut findings = Findings::default();
-    for file in repo.files("", &["rs"])? {
+    for file in repo.written_files("", &["rs"])? {
         inspect(&file.rel, &file.text, RUST_LIMIT, &mut findings);
     }
     web(repo, "", &mut findings)?;
@@ -27,7 +28,7 @@ pub fn run_plugin(repo: &Repo) -> Result<Findings> {
 }
 
 fn web(repo: &Repo, dir: &str, findings: &mut Findings) -> Result<usize> {
-    let files = repo.files(dir, WEB_EXTENSIONS)?;
+    let files = repo.written_files(dir, WEB_EXTENSIONS)?;
     for file in &files {
         inspect(&file.rel, &file.text, WEB_LIMIT, findings);
     }
@@ -35,18 +36,18 @@ fn web(repo: &Repo, dir: &str, findings: &mut Findings) -> Result<usize> {
 }
 
 fn inspect(rel: &str, text: &str, limit: usize, findings: &mut Findings) {
-    if is_generated(rel, text) || is_lockfile(rel) || is_vendored(rel) {
+    if is_lockfile(rel) {
         return;
     }
     findings.scanned += 1;
     let lines = text.lines().count();
     if lines > limit {
-        findings.push(Violation::new(
+        findings.add(
             rel,
             limit + 1,
             format!("file has {lines} lines, the limit is {limit}"),
             "split it by responsibility into smaller modules or components, moving whole items so each file reads on its own; do not shrink it by deleting tests or joining lines.",
-        ));
+        );
     }
 }
 

@@ -1,5 +1,6 @@
 use acloud_base::Error;
 use acloud_files::locks::{self, Lock, MAX_TIMEOUT, NewLock};
+use acloud_files::{Clash, Condition, Put, To};
 use axum::body::Body;
 use axum::http::{HeaderName, HeaderValue, StatusCode, header};
 use axum::response::Response;
@@ -10,6 +11,7 @@ use crate::error::DavError;
 use crate::headers::{plain, value};
 use crate::locks::write_active;
 use crate::props::NS_DAV;
+use crate::put::placed;
 use crate::resolve::{find, parent_dir, split_name};
 use crate::state::Call;
 use crate::xml::request::read_xml;
@@ -99,14 +101,21 @@ async fn node_for_lock(call: &Call) -> Result<(i64, bool), DavError> {
     }
     let (parent_segments, name) = split_name(&call.route.segments)?;
     let parent = parent_dir(call, parent_segments).await?;
-    let files = call.files();
     let empty = stream::empty::<Result<Bytes, std::io::Error>>();
-    let (blob, ()) = files.blobs().store(empty, None, ()).await?;
-    let put = acloud_core::files::Put {
-        condition: acloud_core::files::Condition::MustNotExist,
-        ..acloud_core::files::Put::new(parent.node.id, name, blob)
+    let (blob, ()) = call.cloud().blobs.store(empty, None, ()).await?;
+    let put = Put {
+        to: To::Folder {
+            id: parent.node.id,
+            name,
+            clash: Clash::Refuse,
+        },
+        blob: &blob,
+        mtime: None,
+        checksum: None,
+        condition: Condition::None,
+        draft: None,
     };
-    let written = files.put(call.user_id(), put).await?;
+    let written = placed(call, &put).await?;
     Ok((written.entry.node.id, true))
 }
 

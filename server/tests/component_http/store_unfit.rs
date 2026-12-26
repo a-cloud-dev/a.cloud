@@ -55,7 +55,8 @@ async fn served(world: &World) -> Vec<ArtifactRef> {
     let cloud = world.app.resolve::<Cloud>().await;
     let found = cloud
         .plugins
-        .active_component_generation(DEFAULT_COMPONENT_SCOPE)
+        .generations
+        .active(DEFAULT_COMPONENT_SCOPE)
         .await
         .expect("read");
     found.expect("a generation").graph.order
@@ -68,7 +69,8 @@ async fn activate_unchecked(world: &World, digest: &str) {
     artifacts.push(ArtifactRef::new("diary", digest));
     cloud
         .plugins
-        .activate_component_generation(&Activation {
+        .generations
+        .activate(&Activation {
             scope: DEFAULT_COMPONENT_SCOPE,
             artifacts: &artifacts,
             expected_revision: world.revision().await,
@@ -81,7 +83,7 @@ async fn activate_unchecked(world: &World, digest: &str) {
 
 async fn installed_with_a_page(world: &World, digest: &str) {
     let cloud = world.app.resolve::<Cloud>().await;
-    let inventory = cloud.plugins.component_inventory().await.expect("read");
+    let inventory = cloud.plugins.inventory.components().await.expect("read");
     let stored = inventory
         .iter()
         .find(|one| one.digest == digest)
@@ -119,9 +121,9 @@ async fn installed_with_a_page(world: &World, digest: &str) {
         cutover: Cutover::default(),
         turn_on: true,
     };
-    let plan = cloud.plugins.plan_component_install(&install).await;
+    let plan = cloud.plugins.installer.plan(&install).await;
     let plan = plan.expect("a plan from before");
-    let installed = cloud.plugins.install_component(&install, &plan).await;
+    let installed = cloud.plugins.installer.install(&install, &plan).await;
     installed.expect("an installation from before");
 }
 

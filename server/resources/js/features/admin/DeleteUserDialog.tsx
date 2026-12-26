@@ -1,4 +1,4 @@
-import { Suspense, useState } from 'react'
+import { useState } from 'react'
 import { router } from '@inertiajs/react'
 import type { AdminUser, DeletionMode, TeamFolderView } from '@/types/api'
 import { useT } from '@/i18n'
@@ -33,9 +33,7 @@ export function DeleteUserDialog({ user, users, teams, onClose }: Props) {
       confirm={{ label: t('admin.users.delete'), run: remove, disabled: !ready, danger: true }}
     >
       <div className="grid gap-4">
-        <Suspense fallback={<p className="text-sm text-muted-foreground">{t('common.loading')}</p>}>
-          <DeletionPlan id={user.id} />
-        </Suspense>
+        <DeletionPlan id={user.id} />
         <div className="grid gap-1">
           <p className="text-sm font-medium">{t('admin.users.fate.title')}</p>
           <RadioList

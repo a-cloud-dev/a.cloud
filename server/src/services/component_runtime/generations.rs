@@ -104,7 +104,8 @@ impl Engine {
         let _switching = self.switching.lock().await;
         let plugins = &self.cloud.plugins;
         let number = plugins
-            .active_component_number(DEFAULT_COMPONENT_SCOPE)
+            .generations
+            .active_number(DEFAULT_COMPONENT_SCOPE)
             .await?
             .unwrap_or(0)
             + 1;
@@ -140,7 +141,8 @@ impl Engine {
         match &switch.target {
             Target::Artifacts(artifacts) => {
                 plugins
-                    .activate_component_generation(&Activation {
+                    .generations
+                    .activate(&Activation {
                         scope: DEFAULT_COMPONENT_SCOPE,
                         artifacts,
                         expected_revision: switch.expected_revision,
@@ -151,7 +153,8 @@ impl Engine {
             }
             Target::Earlier(generation) => {
                 plugins
-                    .rollback_component_generation(&Rollback {
+                    .generations
+                    .roll_back(&Rollback {
                         scope: DEFAULT_COMPONENT_SCOPE,
                         generation: *generation,
                         expected_revision: switch.expected_revision,
@@ -174,13 +177,15 @@ impl Engine {
         let (revision, graph) = match &switch.target {
             Target::Artifacts(artifacts) => {
                 let plan = plugins
-                    .plan_component_generation(DEFAULT_COMPONENT_SCOPE, artifacts)
+                    .generations
+                    .plan(DEFAULT_COMPONENT_SCOPE, artifacts)
                     .await?;
                 (plan.revision, plan.graph)
             }
             Target::Earlier(generation) => {
                 let earlier = plugins
-                    .component_generation(DEFAULT_COMPONENT_SCOPE, *generation)
+                    .generations
+                    .find(DEFAULT_COMPONENT_SCOPE, *generation)
                     .await?
                     .ok_or(acloud_core::plugins::ComponentError::UnknownGeneration {
                         generation: *generation,
@@ -199,7 +204,8 @@ impl Engine {
         let generation = self
             .cloud
             .plugins
-            .component_generation(DEFAULT_COMPONENT_SCOPE, number)
+            .generations
+            .find(DEFAULT_COMPONENT_SCOPE, number)
             .await?
             .ok_or(RuntimeFailure::NotServing)?;
         self.prepare(number, &generation.graph, None).await
@@ -303,9 +309,7 @@ impl Engine {
 
     pub(super) async fn status(&self) -> Result<Status, RuntimeFailure> {
         let plugins = &self.cloud.plugins;
-        let active = plugins
-            .active_component_generation(DEFAULT_COMPONENT_SCOPE)
-            .await?;
+        let active = plugins.generations.active(DEFAULT_COMPONENT_SCOPE).await?;
         let number = active.as_ref().map(|generation| generation.generation);
         let serving = self
             .serving
@@ -314,14 +318,15 @@ impl Engine {
             .as_ref()
             .map(|serving| serving.number);
         Ok(Status {
-            revision: plugins.component_revision(DEFAULT_COMPONENT_SCOPE).await?,
+            revision: plugins
+                .generations
+                .revision(DEFAULT_COMPONENT_SCOPE)
+                .await?,
             failure: self
                 .refusal()
                 .filter(|refusal| Some(refusal.number) == number)
                 .map(|refusal| refusal.reason),
-            retained: plugins
-                .component_generation_numbers(DEFAULT_COMPONENT_SCOPE)
-                .await?,
+            retained: plugins.generations.numbers(DEFAULT_COMPONENT_SCOPE).await?,
             active,
             serving,
             stats: self.runtime.stats(),

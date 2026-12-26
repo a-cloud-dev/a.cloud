@@ -1,5 +1,5 @@
 import { useSyncExternalStore } from 'react'
-import { createStore, useStore } from '@/ui/store'
+import { createStore, useStore } from '@/store'
 import type { MessageKey, PluralKey } from './messages'
 import { formatterFor, type Formatter } from './format'
 import { getLocale, setLocale as storeLocale, useStoredLocale, type Locale } from './locale'

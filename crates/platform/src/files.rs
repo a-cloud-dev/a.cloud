@@ -1,6 +1,4 @@
-use acloud_core::capabilities::{
-    CallBlobs, Capabilities, FolderGrant, Invocation, Keep, PluginEntry,
-};
+use acloud_core::capabilities::{CallBlobs, FolderGrant, Host, Invocation, Keep, PluginEntry};
 use acloud_runtime::{Fault, FaultKind, Val};
 
 use crate::blobs::shown;
@@ -8,7 +6,7 @@ use crate::convert::{malformed, optional, optional_text, record, string, text};
 use crate::fault;
 
 pub(crate) struct Call<'a> {
-    pub(crate) capabilities: &'a Capabilities,
+    pub(crate) capabilities: &'a Host,
     pub(crate) invocation: &'a Invocation,
     pub(crate) blobs: &'a mut CallBlobs,
     pub(crate) in_transaction: bool,
@@ -63,14 +61,16 @@ impl Call<'_> {
         let answer = match (function, args) {
             ("get", [id]) => entry(
                 capabilities
-                    .file_entry(invocation, text(id)?)
+                    .drive
+                    .entry(invocation, text(id)?)
                     .await
                     .map_err(fault)?,
             ),
             ("children", [folder, after, Val::U32(limit)]) => {
                 let page = (optional_text(after)?, *limit);
                 let found = capabilities
-                    .file_children(invocation, optional_text(folder)?, page)
+                    .drive
+                    .children(invocation, optional_text(folder)?, page)
                     .await
                     .map_err(fault)?;
                 record(vec![
@@ -83,14 +83,16 @@ impl Call<'_> {
             }
             ("granted", [after, Val::U32(limit)]) => {
                 let (found, next) = capabilities
-                    .folder_grants(invocation, optional_text(after)?, *limit)
+                    .drive
+                    .folders(invocation, optional_text(after)?, *limit)
                     .await
                     .map_err(fault)?;
                 grants(found, next)
             }
             ("open", [id]) => shown(
                 capabilities
-                    .open_file(invocation, text(id)?, self.blobs)
+                    .drive
+                    .open(invocation, text(id)?, self.blobs)
                     .await
                     .map_err(fault)?,
             ),
@@ -107,6 +109,7 @@ impl Call<'_> {
         if let ("set-preview", [id, picture, version]) = (function, args) {
             let change = (text(picture)?, text(version)?);
             capabilities
+                .drive
                 .set_preview(invocation, text(id)?, change, self.blobs)
                 .await
                 .map_err(fault)?;
@@ -116,13 +119,15 @@ impl Call<'_> {
             ("create", [folder, name, content]) => {
                 let place = (text(folder)?, text(name)?);
                 capabilities
-                    .create_file(invocation, place, text(content)?, self.blobs)
+                    .drive
+                    .create(invocation, place, text(content)?, self.blobs)
                     .await
             }
             ("replace", [id, content, expected, Val::Enum(keep)]) => {
                 let change = (text(content)?, text(expected)?, kept(keep)?);
                 capabilities
-                    .replace_file(invocation, text(id)?, change, self.blobs)
+                    .drive
+                    .replace(invocation, text(id)?, change, self.blobs)
                     .await
             }
             _ => return Err(malformed()),

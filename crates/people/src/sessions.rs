@@ -1,6 +1,7 @@
 use sqlx::{PgConnection, PgPool};
 
 use crate::identity::Step;
+use crate::tokens::{EndedAccess, end_access_of};
 use acloud_base::rights::commit_rights;
 use acloud_base::secret::{random_token, unix_now};
 use acloud_base::{Error, Result};
@@ -305,6 +306,33 @@ pub async fn end_everyone_except(db: &PgPool, keep_user: i64) -> Result<u64> {
         .await?;
     tx.commit().await?;
     Ok(removed.rows_affected())
+}
+
+pub async fn end_all(c: &mut PgConnection, person: i64) -> Result<EndedAccess> {
+    end_sign_ins(c, person).await?;
+    end_access_of(c, person).await
+}
+
+pub async fn end_sign_ins(c: &mut PgConnection, person: i64) -> Result<()> {
+    end_what_remembers(c, &[person]).await?;
+    sqlx::query("DELETE FROM login_sessions WHERE user_id = $1")
+        .bind(person)
+        .execute(&mut *c)
+        .await?;
+    sqlx::query("DELETE FROM login_flows WHERE user_id = $1")
+        .bind(person)
+        .execute(c)
+        .await?;
+    Ok(())
+}
+
+pub async fn end_all_and_forget_keys(c: &mut PgConnection, person: i64) -> Result<()> {
+    end_all(c, person).await?;
+    sqlx::query("DELETE FROM agent_tokens WHERE user_id = $1")
+        .bind(person)
+        .execute(c)
+        .await?;
+    Ok(())
 }
 
 pub async fn end_what_remembers(conn: &mut PgConnection, people: &[i64]) -> Result<()> {

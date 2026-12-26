@@ -4,9 +4,8 @@ use std::sync::Arc;
 use std::time::Duration;
 
 use acloud_base::{Error, Result};
-use acloud_core::search::embed::Embedding;
-use acloud_core::search::rerank::Reranking;
-use acloud_core::search::{EmbedKind, Embedder, EmbeddingSettings, Reranker};
+use acloud_search::{EmbedKind, Embedder, EmbeddingSettings, Reranker};
+use async_trait::async_trait;
 use serde::Deserialize;
 use serde_json::json;
 
@@ -103,26 +102,24 @@ fn request(url: &str, key: Option<&str>, model: &str, texts: &[String]) -> Resul
     Ok(vectors)
 }
 
+#[async_trait]
 impl Embedder for HttpEmbedder {
-    fn embed<'a>(&'a self, model: &'a str, _kind: EmbedKind, texts: &'a [String]) -> Embedding<'a> {
-        Box::pin(async move {
-            let settings = (self.settings)().await?;
-            let url = self.base_url(&settings)?;
-            let key = self.api_key.clone();
-            let model = model.to_owned();
-            let mut vectors = Vec::with_capacity(texts.len());
-            for batch in texts.chunks(MAX_INPUTS) {
-                let (url, key, model, batch) =
-                    (url.clone(), key.clone(), model.clone(), batch.to_vec());
-                let found = tokio::task::spawn_blocking(move || {
-                    request(&url, key.as_deref(), &model, &batch)
-                })
-                .await
-                .map_err(|_| Error::WorkerStopped)??;
-                vectors.extend(found);
-            }
-            Ok(vectors)
-        })
+    async fn embed(&self, model: &str, _: EmbedKind, texts: &[String]) -> Result<Vec<Vec<f32>>> {
+        let settings = (self.settings)().await?;
+        let url = self.base_url(&settings)?;
+        let key = self.api_key.clone();
+        let model = model.to_owned();
+        let mut vectors = Vec::with_capacity(texts.len());
+        for batch in texts.chunks(MAX_INPUTS) {
+            let (url, key, model, batch) =
+                (url.clone(), key.clone(), model.clone(), batch.to_vec());
+            let found =
+                tokio::task::spawn_blocking(move || request(&url, key.as_deref(), &model, &batch))
+                    .await
+                    .map_err(|_| Error::WorkerStopped)??;
+            vectors.extend(found);
+        }
+        Ok(vectors)
     }
 }
 
@@ -170,27 +167,21 @@ fn ranking(
     Ok(scores)
 }
 
+#[async_trait]
 impl Reranker for HttpEmbedder {
-    fn rerank<'a>(
-        &'a self,
-        model: &'a str,
-        query: &'a str,
-        documents: &'a [String],
-    ) -> Reranking<'a> {
-        Box::pin(async move {
-            let settings = (self.settings)().await?;
-            let url = format!("{}/rerank", self.base(&settings)?);
-            let (key, model, query, documents) = (
-                self.api_key.clone(),
-                model.to_owned(),
-                query.to_owned(),
-                documents.to_vec(),
-            );
-            tokio::task::spawn_blocking(move || {
-                ranking(&url, key.as_deref(), &model, &query, &documents)
-            })
-            .await
-            .map_err(|_| Error::WorkerStopped)?
+    async fn rerank(&self, model: &str, query: &str, documents: &[String]) -> Result<Vec<f32>> {
+        let settings = (self.settings)().await?;
+        let url = format!("{}/rerank", self.base(&settings)?);
+        let (key, model, query, documents) = (
+            self.api_key.clone(),
+            model.to_owned(),
+            query.to_owned(),
+            documents.to_vec(),
+        );
+        tokio::task::spawn_blocking(move || {
+            ranking(&url, key.as_deref(), &model, &query, &documents)
         })
+        .await
+        .map_err(|_| Error::WorkerStopped)?
     }
 }

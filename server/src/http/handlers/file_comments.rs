@@ -1,6 +1,7 @@
 use acloud_api::FileComment;
+use acloud_base::Ctx;
 use acloud_core::Cloud;
-use acloud_core::files::Comment;
+use acloud_files::history::{self, Comment};
 use laravel::prelude::*;
 
 use crate::http::Result;
@@ -14,15 +15,14 @@ pub struct NewComment {
     body: String,
 }
 
-fn view(comment: Comment, me: &Account, owner: i64) -> FileComment {
-    let can_delete = comment.author_id == Some(me.user.id) || owner == me.user.id;
+fn view(comment: Comment) -> FileComment {
     FileComment {
         id: comment.id,
         author_id: comment.author_id,
         author: comment.author,
         body: comment.body,
         created_at: comment.created_at,
-        can_delete,
+        can_delete: comment.can_delete,
     }
 }
 
@@ -31,15 +31,11 @@ pub async fn index(
     Params(id): Params<i64>,
     cloud: Inject<Cloud>,
 ) -> Result<Json<Vec<FileComment>>> {
-    let owner = cloud.files.find(account.user.id, id).await?.node.owner_id;
-    let comments = cloud.files.comments(account.user.id, id).await?;
+    let mut c = cloud.base.connection().await?;
+    let ctx = Ctx::person(account.user.id, &cloud.iam);
+    let comments = history::comments(&mut c, &ctx, id).await?;
 
-    Ok(Json(
-        comments
-            .into_iter()
-            .map(|comment| view(comment, &account, owner))
-            .collect(),
-    ))
+    Ok(Json(comments.into_iter().map(view).collect()))
 }
 
 pub async fn store(
@@ -48,13 +44,12 @@ pub async fn store(
     cloud: Inject<Cloud>,
     Valid(input): Valid<NewComment>,
 ) -> Result<Json<FileComment>> {
-    let owner = cloud.files.find(account.user.id, id).await?.node.owner_id;
-    let comment = cloud
-        .files
-        .add_comment(account.user.id, id, &input.body)
-        .await?;
+    let mut tx = cloud.base.begin();
+    let ctx = Ctx::person(account.user.id, &cloud.iam);
+    let comment = history::comment(&mut tx, &ctx, id, &input.body).await?;
+    tx.commit().await?;
 
-    Ok(Json(view(comment, &account, owner)))
+    Ok(Json(view(comment)))
 }
 
 pub async fn destroy(
@@ -62,10 +57,10 @@ pub async fn destroy(
     Params((id, comment)): Params<(i64, i64)>,
     cloud: Inject<Cloud>,
 ) -> Result<Json<()>> {
-    cloud
-        .files
-        .delete_comment(account.user.id, id, comment)
-        .await?;
+    let mut tx = cloud.base.begin();
+    let ctx = Ctx::person(account.user.id, &cloud.iam);
+    history::delete_comment(&mut tx, &ctx, id, comment).await?;
+    tx.commit().await?;
 
     Ok(Json(()))
 }

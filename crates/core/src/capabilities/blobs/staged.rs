@@ -114,7 +114,7 @@ impl Joined {
 
 impl AppBlobs {
     pub fn start(&self, name: &str, media_type: &str) -> CapabilityResult<BlobUpload> {
-        BlobUpload::start_in(&self.store()?.staging_directory(), name, media_type)
+        BlobUpload::start_in(&self.store.staging_directory(), name, media_type)
     }
 
     pub(super) async fn keep_upload(
@@ -129,7 +129,7 @@ impl AppBlobs {
     pub(super) async fn join(&self, mut upload: BlobUpload) -> CapabilityResult<Joined> {
         upload.file.flush().await.map_err(broken)?;
         let part = upload.staged.path().to_path_buf();
-        let stored = self.store()?.adopt(&[part], None).await.map_err(broken)?;
+        let stored = self.store.adopt(&[part], None).await.map_err(broken)?;
         Ok(Joined {
             stored,
             name: upload.name,

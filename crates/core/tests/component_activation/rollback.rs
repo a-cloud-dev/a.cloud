@@ -4,10 +4,11 @@ use sqlx::PgPool;
 use crate::support::{Chain, SCOPE, STORE, TestResult, World, authority_of, chain, spec, world};
 
 pub async fn roll_back(world: &World, generation: i64) -> Result<Generation, ComponentError> {
-    let expected_revision = world.plugins.component_revision(SCOPE).await?;
+    let expected_revision = world.plugins.generations.revision(SCOPE).await?;
     world
         .plugins
-        .rollback_component_generation(&Rollback {
+        .generations
+        .roll_back(&Rollback {
             scope: SCOPE,
             generation,
             expected_revision,
@@ -55,7 +56,8 @@ async fn rollback_fails_when_an_approval_or_trust_is_gone(db: PgPool) -> TestRes
     let authority = authority_of("base");
     world
         .plugins
-        .set_component_authority(&authority, false, None)
+        .installer
+        .trust_authority(&authority, false, None)
         .await?;
     assert!(matches!(
         roll_back(&world, 1).await,

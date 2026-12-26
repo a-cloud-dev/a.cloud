@@ -4,6 +4,7 @@ use crate::backup_cli;
 use crate::support;
 use acloud_base::Ask;
 use acloud_base::audit::search;
+use acloud_core::iam::By;
 use std::time::Duration;
 
 use acloud_base::audit::Filter;
@@ -11,7 +12,7 @@ use acloud_core::access::{
     AccessDecision, ExposurePolicy, NetworkZone, OutsideUi, TargetKind, files_decision,
     trust_in_zone,
 };
-use acloud_core::files::{Condition, Put};
+use acloud_core::testing::filing::{Condition, Put};
 use acloud_core::{CHANNEL_PLUGINS_CHANGED, Cloud};
 use app::support::Account;
 use bytes::Bytes;
@@ -32,7 +33,7 @@ fn zone_app() -> Application {
 async fn seed_secret_file(app: &Application, owner: &Account) -> i64 {
     let cloud = app.resolve::<Cloud>().await;
     let home = cloud
-        .files
+        .files()
         .root(owner.user.id)
         .await
         .expect("alice root folder");
@@ -50,7 +51,7 @@ async fn seed_secret_file(app: &Application, owner: &Account) -> i64 {
     let mut put = Put::new(home.node.id, "SecretContract.txt".to_owned(), stored);
     put.condition = Condition::MustNotExist;
     cloud
-        .files
+        .files()
         .put(owner.user.id, put)
         .await
         .expect("create file")
@@ -310,7 +311,10 @@ async fn the_console_opens_an_app_that_a_zone_closed_and_the_audit_says_so() {
     let cloud = backup_cli::open(&database, data.path()).await;
     cloud
         .access
-        .save_zones(&[network("public", 0), network("vpn", 10)])
+        .save_zones(
+            &By::System("test"),
+            &[network("public", 0), network("vpn", 10)],
+        )
         .await
         .expect("zones");
     let files_in_the_vpn = ExposurePolicy {
@@ -323,7 +327,7 @@ async fn the_console_opens_an_app_that_a_zone_closed_and_the_audit_says_so() {
     };
     cloud
         .access
-        .save_policies(&[files_in_the_vpn])
+        .save_policies(&By::System("test"), &[files_in_the_vpn])
         .await
         .expect("policy");
     assert!(!is_open_to_the_public(&cloud).await);

@@ -74,6 +74,11 @@ pub fn matching_close(tokens: &[Token], open_index: usize) -> Option<usize> {
     None
 }
 
+pub fn after_colons(tokens: &[Token], index: usize) -> Option<usize> {
+    let are_colons = tokens.get(index + 1)?.is_punct(':') && tokens.get(index + 2)?.is_punct(':');
+    (are_colons && index + 3 < tokens.len()).then_some(index + 3)
+}
+
 fn flatten(stream: TokenStream, out: &mut Vec<Token>) {
     for tree in stream {
         match tree {

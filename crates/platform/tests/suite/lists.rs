@@ -1,6 +1,6 @@
 use std::collections::BTreeMap;
 
-use acloud_core::capabilities::{Capabilities, Grantee, Invocation, Member, Principal, Resource};
+use acloud_core::capabilities::{Grantee, Host, Invocation, Member, Principal, Resource};
 use acloud_core::iam::{Condition, Effect, Principal as Subject, RuleFields};
 use acloud_core::testing::plugin_store as store;
 use acloud_core::users::UserUpdate;
@@ -89,7 +89,7 @@ impl World {
         }
     }
 
-    pub(crate) fn capabilities(&self) -> &Capabilities {
+    pub(crate) fn capabilities(&self) -> &Host {
         &self.env.capabilities
     }
 
@@ -159,7 +159,9 @@ impl World {
             enabled: true,
         };
         let iam = &self.env.cloud.iam;
-        iam.create_rule(self.env.ada, &fields).await.unwrap();
+        iam.create_rule(&self.env.cloud.by(self.env.ada), &fields)
+            .await
+            .unwrap();
     }
 
     async fn number(&self, id: &str) -> acloud_core::iam::Resource {

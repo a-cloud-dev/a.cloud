@@ -1,6 +1,8 @@
 use std::path::Path;
 use std::time::{Duration, Instant};
 
+use acloud_search::{Backlog, backlog};
+
 use crate::Cloud;
 use crate::secret::unix_now;
 
@@ -170,8 +172,12 @@ fn probe_directory(directory: &Path) -> std::io::Result<(u64, u64)> {
     disk_space(directory)
 }
 
+async fn waiting(cloud: &Cloud) -> crate::Result<Backlog> {
+    backlog(&mut *cloud.base.connection().await?).await
+}
+
 async fn search_outbox(cloud: &Cloud) -> Check {
-    match cloud.search.backlog().await {
+    match waiting(cloud).await {
         Ok(backlog) => {
             let status = if backlog.dead > 0 || backlog.pending > OUTBOX_LONG {
                 Status::Warning

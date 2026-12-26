@@ -1,6 +1,6 @@
 use std::time::{Duration, Instant};
 
-use acloud_base::rights::Settlement;
+use acloud_base::rights::{Settlement, settle_newest};
 use acloud_core::{
     Cloud,
     plugins::{Actor, Rights, Verdict, Who},
@@ -82,7 +82,7 @@ async fn a_revoked_edge_is_refused_as_soon_as_the_revocation_returned(db: PgPool
     assert!(stage.allowed(&rights).await?);
 
     stage.world.revoke(&stage.chain.store).await?;
-    stage.world.plugins.settle_newest().await?;
+    settle_newest(&stage.world.db).await?;
 
     assert!(!stage.allowed(&rights).await?);
     assert_eq!(rights.database_checks(), 0);
@@ -104,7 +104,7 @@ async fn every_node_has_the_revocation_when_the_request_returns(db: PgPool) -> T
     }
 
     stage.world.revoke(&stage.chain.store).await?;
-    stage.world.plugins.settle_newest().await?;
+    settle_newest(&stage.world.db).await?;
 
     for node in &nodes {
         assert!(!stage.allowed(node).await?);
@@ -123,7 +123,7 @@ async fn a_change_made_in_plain_sql_counts_too(db: PgPool) -> TestResult {
         .bind(stage.user)
         .execute(&db)
         .await?;
-    stage.world.plugins.settle_newest().await?;
+    settle_newest(&stage.world.db).await?;
 
     assert!(!stage.allowed(&rights).await?);
     assert_eq!(rights.database_checks(), 0);
@@ -144,7 +144,7 @@ async fn a_cut_notification_channel_keeps_no_revoked_right(db: PgPool) -> TestRe
     assert!(cut >= 1);
 
     stage.world.revoke(&stage.chain.store).await?;
-    stage.world.plugins.settle_newest().await?;
+    settle_newest(&stage.world.db).await?;
 
     assert!(!stage.allowed(&rights).await?);
     Ok(())
@@ -225,8 +225,8 @@ async fn changes_held_up_by_a_lock_leave_nothing_waiting(db: PgPool) -> TestResu
 
     let changes: Vec<_> = (0..POOL)
         .map(|_| {
-            let plugins = cloud.plugins.clone();
-            tokio::spawn(async move { plugins.settle_newest().await })
+            let db = cloud.db.clone();
+            tokio::spawn(async move { settle_newest(&db).await })
         })
         .collect();
     for change in changes {
@@ -268,7 +268,7 @@ async fn a_dead_node_delays_the_request_for_one_lease_only(db: PgPool) -> TestRe
     stage.world.revoke(&stage.chain.store).await?;
 
     let started = Instant::now();
-    let settled = stage.world.plugins.settle_newest().await?;
+    let settled = settle_newest(&stage.world.db).await?;
 
     assert!(started.elapsed() >= PAST_THE_LEASE);
     assert_eq!(settled, Settlement::RanOut);
@@ -304,8 +304,8 @@ async fn a_node_that_cannot_confirm_is_reported_and_denies_without_its_lease(
     }
     stage.world.revoke(&stage.chain.store).await?;
 
-    let plugins = stage.world.plugins.clone();
-    let request = tokio::spawn(async move { plugins.settle_newest().await });
+    let db = stage.world.db.clone();
+    let request = tokio::spawn(async move { settle_newest(&db).await });
     tokio::time::sleep(Duration::from_secs(3)).await;
     assert!(!request.is_finished());
     let settled = request.await??;
@@ -331,7 +331,7 @@ async fn a_node_stopped_inside_a_transaction_holds_no_request_up(db: PgPool) -> 
         .await?;
     stage.world.revoke(&stage.chain.store).await?;
 
-    let settling = stage.world.plugins.settle_newest();
+    let settling = settle_newest(&stage.world.db);
     let settled = tokio::time::timeout(PAST_THE_LEASE * 2, settling).await??;
 
     assert_eq!(settled, Settlement::RanOut);
@@ -347,7 +347,7 @@ async fn a_settlement_that_fails_answers_only_after_the_lease(db: PgPool) -> Tes
         .await?;
     let started = Instant::now();
 
-    let settled = stage.world.plugins.settle_newest().await?;
+    let settled = settle_newest(&stage.world.db).await?;
 
     assert_eq!(settled, Settlement::RanOut);
     assert!(started.elapsed() >= Duration::from_secs(4));

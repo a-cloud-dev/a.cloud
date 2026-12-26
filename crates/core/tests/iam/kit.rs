@@ -1,9 +1,9 @@
 use std::time::Duration;
 
 use acloud_core::Cloud;
-use acloud_core::files::Permissions;
 use acloud_core::iam::{Kind as IamKind, Resource};
 use acloud_core::plugins::Rights;
+use acloud_files::Permissions;
 
 pub use crate::common::*;
 
@@ -40,7 +40,7 @@ pub async fn share(w: &World, owner: i64, note: Resource, with: i64, rights: Per
 }
 
 pub async fn rights(w: &World, user: i64, note: Resource) -> [bool; 3] {
-    let found = w.cloud.files.find(user, note.id).await;
+    let found = w.cloud.files().find(user, note.id).await;
     found.map_or([false; 3], |entry| {
         [Permissions::READ, Permissions::UPDATE, Permissions::SHARE]
             .map(|right| entry.permissions.allows(right))

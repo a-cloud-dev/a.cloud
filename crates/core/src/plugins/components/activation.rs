@@ -3,7 +3,7 @@ use sqlx::PgConnection;
 
 use acloud_base::rights::commit_rights;
 
-use super::super::Plugins;
+use super::super::Generations;
 use super::audit::record;
 use super::check_scope;
 use super::earlier::keep_replaced;
@@ -57,15 +57,15 @@ pub(super) struct Switch<'a> {
     pub(super) restored: Option<(i64, &'a Graph)>,
 }
 
-impl Plugins {
-    pub async fn plan_component_generation(
+impl Generations {
+    pub async fn plan(
         &self,
         scope: &str,
         artifacts: &[ArtifactRef],
     ) -> Result<ComponentPlan, ComponentError> {
         check_scope(scope)?;
-        let revision = self.component_revision(scope).await?;
-        let active = self.active_component_number(scope).await?.unwrap_or(0);
+        let revision = self.revision(scope).await?;
+        let active = self.active_number(scope).await?.unwrap_or(0);
         let mut connection = self.db.acquire().await?;
         let held = Held::load(&mut connection, scope, active).await?;
         let found = load_candidates(&mut connection, scope, artifacts).await?;
@@ -80,7 +80,7 @@ impl Plugins {
         })
     }
 
-    pub async fn activate_component_generation(
+    pub async fn activate(
         &self,
         activation: &Activation<'_>,
     ) -> Result<Generation, ComponentError> {
@@ -98,10 +98,7 @@ impl Plugins {
         Ok(generation)
     }
 
-    pub async fn rollback_component_generation(
-        &self,
-        rollback: &Rollback<'_>,
-    ) -> Result<Generation, ComponentError> {
+    pub async fn roll_back(&self, rollback: &Rollback<'_>) -> Result<Generation, ComponentError> {
         check_scope(rollback.scope)?;
         let mut tx = self.db.begin().await?;
         let state = lock_expected(&mut tx, rollback.scope, rollback.expected_revision).await?;

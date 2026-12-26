@@ -1,5 +1,6 @@
 use acloud_core::Cloud;
 use acloud_core::access::{ExposurePolicy, OutsideUi, TargetKind};
+use acloud_core::iam::By;
 use laravel::testing::prelude::*;
 use serde_json::{Value, json};
 use tokio::io::{AsyncReadExt, AsyncWriteExt};
@@ -44,7 +45,7 @@ async fn restrict_administration(world: &World) {
     });
     cloud
         .access
-        .save_policies(&policies)
+        .save_policies(&By::System("test"), &policies)
         .await
         .expect("policies");
 }

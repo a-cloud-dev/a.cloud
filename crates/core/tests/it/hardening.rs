@@ -1,5 +1,4 @@
-use acloud_base::Error;
-use acloud_core::address_key;
+use acloud_base::{Error, address_key};
 use acloud_core::identity::{NewLoginSession, TwoFactorPolicy};
 use futures_util::future::join_all;
 use sqlx::PgPool;

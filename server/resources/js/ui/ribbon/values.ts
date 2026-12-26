@@ -1,6 +1,6 @@
 import { createContext, use, useSyncExternalStore } from 'react'
 import type { RibbonValue } from '@a-cloud/ui/ribbon'
-import { createSignal } from '../store'
+import { createSignal } from '@/store'
 
 type Fed = { values?: Record<string, RibbonValue>; shown?: readonly string[]; tab?: string }
 

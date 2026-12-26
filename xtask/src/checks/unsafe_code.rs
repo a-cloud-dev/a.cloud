@@ -1,7 +1,8 @@
 use crate::error::Result;
 use crate::lex::{self, Token, matching_close};
-use crate::repo::{Repo, is_vendored, line_of};
-use crate::report::{Findings, Violation};
+use crate::repo::Repo;
+use crate::report::Findings;
+use crate::text;
 
 struct Allowed {
     krate: &'static str,
@@ -24,18 +25,13 @@ const LINTS_FIX: &str = "keep `unsafe_code = \"forbid\"` in the workspace and `[
 
 pub fn run(repo: &Repo) -> Result<Findings> {
     let mut findings = Findings::default();
-    for file in repo.files("", &["rs"])? {
-        if is_vendored(&file.rel) {
-            continue;
-        }
+    for file in repo.own_files("", &["rs"])? {
         findings.scanned += 1;
         for offset in code_from_elsewhere(&file.rel, &file.text) {
-            let line = line_of(&file.text, offset);
-            findings.push(Violation::new(&file.rel, line, ELSEWHERE, FIX));
+            findings.at(&file, offset, ELSEWHERE, FIX);
         }
         for (offset, problem) in unsafe_places(&file.rel, &file.text) {
-            let line = line_of(&file.text, offset);
-            findings.push(Violation::new(&file.rel, line, problem, FIX));
+            findings.at(&file, offset, problem, FIX);
         }
     }
     check_lints(repo, &mut findings)?;
@@ -106,43 +102,36 @@ fn is_in_attribute(tokens: &[Token], index: usize) -> bool {
 }
 
 fn check_lints(repo: &Repo, findings: &mut Findings) -> Result<()> {
-    let Some(text) = repo.read("Cargo.toml")? else {
+    let Some((_, root)) = repo.toml::<toml::Table>("Cargo.toml")? else {
         return Ok(());
     };
-    let Some(workspace) = lints_of(&text, true) else {
-        return Ok(());
-    };
+    let shared = root.get("workspace").and_then(lints_of);
+    let workspace = shared.unwrap_or_default();
     if level(&workspace) != Some("forbid") {
         let problem = "the workspace does not forbid `unsafe`";
-        findings.push(Violation::new("Cargo.toml", 1, problem, LINTS_FIX));
+        findings.add("Cargo.toml", 1, problem, LINTS_FIX);
     }
-    for manifest in repo.files("", &["toml"])? {
+    for manifest in repo.own_files("", &["toml"])? {
         let Some(dir) = manifest.rel.strip_suffix("/Cargo.toml") else {
             continue;
         };
-        if is_vendored(&manifest.rel) || dir.contains(TEST_GUESTS) {
+        if dir.contains(TEST_GUESTS) {
             continue;
         }
-        let lints = lints_of(&manifest.text, false);
+        let parsed: toml::Value = text::toml(&manifest.rel, &manifest.text)?;
         let expected = match ALLOWLIST.iter().find(|allowed| allowed.krate == dir) {
             Some(_) => with_deny(&workspace),
             None => toml::toml! { workspace = true },
         };
-        if lints != Some(expected) {
+        if lints_of(&parsed) != Some(expected) {
             let problem = "the lints of the crate differ from those of the workspace";
-            findings.push(Violation::new(&manifest.rel, 1, problem, LINTS_FIX));
+            findings.add(&manifest.rel, 1, problem, LINTS_FIX);
         }
     }
     Ok(())
 }
 
-fn lints_of(text: &str, is_workspace: bool) -> Option<toml::Table> {
-    let manifest: toml::Table = text.parse().ok()?;
-    let holder = if is_workspace {
-        manifest.get("workspace")?.as_table()?
-    } else {
-        &manifest
-    };
+fn lints_of(holder: &toml::Value) -> Option<toml::Table> {
     holder.get("lints")?.as_table().cloned()
 }
 
@@ -239,6 +228,18 @@ mod tests {
             failures(&workspace.replace("forbid", "deny"), deny, shared),
             1
         );
+    }
+
+    #[test]
+    fn a_workspace_without_lints_does_not_pass_in_silence() {
+        let shared = "[package]\nname = \"acloud-core\"\n[lints]\nworkspace = true\n";
+        let dir = fixture(&[
+            ("Cargo.toml", "[workspace]\nmembers = [\"crates/*\"]\n"),
+            ("crates/core/Cargo.toml", shared),
+        ]);
+        let found = run(&Repo::new(dir.path())).unwrap().violations;
+        assert_eq!(found.len(), 1);
+        assert!(found[0].problem.contains("does not forbid"));
     }
 
     #[test]

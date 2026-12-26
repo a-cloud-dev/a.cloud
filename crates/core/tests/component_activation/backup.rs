@@ -80,12 +80,10 @@ async fn populate(world: &World) -> TestResult<Chain> {
     for trusted in [false, true] {
         world
             .plugins
-            .set_component_authority(&authority_of("base"), trusted, None)
+            .installer
+            .trust_authority(&authority_of("base"), trusted, None)
             .await?;
-        world
-            .plugins
-            .set_component_desired_enabled("base", trusted, None)
-            .await?;
+        world.plugins.installer.want("base", trusted, None).await?;
     }
     let holder = world
         .stage(spec("holder").manifest(json!({"capabilities": {"scopes": [BLOBS]}})))
@@ -98,7 +96,8 @@ async fn populate(world: &World) -> TestResult<Chain> {
     };
     world
         .plugins
-        .grant_component_capability(&grant, &holder.digest, None)
+        .permissions
+        .grant(&grant, &holder.digest, None)
         .await?;
     world
         .activate(&[&chain.app, &chain.middle, &chain.base, &holder])
@@ -149,7 +148,8 @@ async fn a_restored_graph_answers_as_before_and_keeps_its_bytes(db: PgPool) -> T
     assert!(
         target
             .plugins
-            .component_capability(SCOPE, 2, "holder", BLOBS, Some("folder:7"))
+            .permissions
+            .holds(SCOPE, 2, "holder", BLOBS, Some("folder:7"))
             .await?
     );
     let highest = highest_serial(&target).await?;
@@ -165,10 +165,7 @@ async fn a_restored_graph_answers_as_before_and_keeps_its_bytes(db: PgPool) -> T
         .execute(&target.db)
         .await;
     assert!(rewrite.is_err());
-    target
-        .plugins
-        .set_component_desired_enabled("middle", false, None)
-        .await?;
+    target.plugins.installer.want("middle", false, None).await?;
     assert_eq!(hops(&target).await?, [None, None, None, None]);
     Ok(())
 }

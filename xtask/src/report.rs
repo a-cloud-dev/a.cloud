@@ -1,3 +1,5 @@
+use crate::repo::SourceFile;
+use crate::text::line_of;
 use std::io::{self, Write};
 
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -35,6 +37,31 @@ pub struct Findings {
 impl Findings {
     pub fn push(&mut self, violation: Violation) {
         self.violations.push(violation);
+    }
+
+    pub fn add(
+        &mut self,
+        file: impl Into<String>,
+        line: usize,
+        problem: impl Into<String>,
+        fix: impl Into<String>,
+    ) {
+        self.push(Violation::new(file, line, problem, fix));
+    }
+
+    pub fn at(
+        &mut self,
+        file: &SourceFile,
+        offset: usize,
+        problem: impl Into<String>,
+        fix: impl Into<String>,
+    ) {
+        self.add(&file.rel, line_of(&file.text, offset), problem, fix);
+    }
+
+    pub fn unreadable(&mut self, file: &str, message: &str, unknown: &str) {
+        let problem = format!("{message}, so {unknown}");
+        self.add(file, 1, problem, "fix the syntax error first");
     }
 
     pub fn skip(&mut self, reason: impl Into<String>) {

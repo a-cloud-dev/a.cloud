@@ -5,7 +5,7 @@ use std::os::unix::fs::PermissionsExt;
 use std::path::{Path, PathBuf};
 use std::process::{Command, Stdio};
 
-use acloud_core::files::Put;
+use acloud_core::testing::filing::Put;
 use acloud_core::users::NewUser;
 use acloud_core::{Cloud, CloudConfig};
 
@@ -58,15 +58,9 @@ pub(crate) async fn open(database: &str, data: &Path) -> Cloud {
 async fn store(cloud: &Cloud, user: i64, parent: i64, name: &str, body: &[u8]) -> i64 {
     let chunks =
         futures_util::stream::iter([Ok::<_, std::io::Error>(bytes::Bytes::copy_from_slice(body))]);
-    let blob = cloud
-        .files
-        .blobs()
-        .store(chunks, None, ())
-        .await
-        .expect("blob")
-        .0;
+    let blob = cloud.blobs.store(chunks, None, ()).await.expect("blob").0;
     cloud
-        .files
+        .files()
         .put(user, Put::new(parent, name, blob))
         .await
         .expect("put")
@@ -92,9 +86,9 @@ async fn fill(source: &Cloud) -> (i64, Vec<(i64, Vec<u8>)>) {
         })
         .await
         .expect("user");
-    let root = source.files.root(user.id).await.expect("root").node.id;
+    let root = source.files().root(user.id).await.expect("root").node.id;
     let folder = source
-        .files
+        .files()
         .create_dir(user.id, root, "docs")
         .await
         .expect("folder")
@@ -115,17 +109,17 @@ async fn fill(source: &Cloud) -> (i64, Vec<(i64, Vec<u8>)>) {
 }
 
 async fn compare(source: &Cloud, target: &Cloud, user: i64, expected: &[(i64, Vec<u8>)]) {
-    let restored_root = target.files.root(user).await.expect("restored root");
+    let restored_root = target.files().root(user).await.expect("restored root");
     assert_eq!(
         restored_root.node.etag,
-        source.files.root(user).await.expect("root").node.etag
+        source.files().root(user).await.expect("root").node.etag
     );
     for (id, body) in expected {
-        let theirs = source.files.find(user, *id).await.expect("original");
-        let ours = target.files.find(user, *id).await.expect("restored");
+        let theirs = source.files().find(user, *id).await.expect("original");
+        let ours = target.files().find(user, *id).await.expect("restored");
         assert_eq!(ours.node, theirs.node);
-        let blob = ours.node.blob.expect("content");
-        let path = target.files.blobs().local(&blob).await.expect("path");
+        let blob = ours.node.content().expect("content");
+        let path = target.blobs.local(blob).await.expect("path");
         let on_disk = std::fs::read(path).expect("read the restored file");
         if ours.node.name == "file-3.bin" {
             assert_eq!(on_disk, b"a newer revision");
@@ -133,9 +127,7 @@ async fn compare(source: &Cloud, target: &Cloud, user: i64, expected: &[(i64, Ve
             assert_eq!(&on_disk, body);
         }
     }
-    let versions = target
-        .files
-        .versions(user, expected[3].0)
+    let versions = acloud_core::testing::history::versions(target, user, expected[3].0)
         .await
         .expect("versions");
     assert_eq!(versions.len(), 1);

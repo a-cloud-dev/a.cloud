@@ -1,6 +1,6 @@
-use crate::error::{Error, Result};
+use crate::error::Result;
 use crate::repo::Repo;
-use crate::report::{Findings, Violation};
+use crate::report::Findings;
 use toml::Table;
 
 const DENIED_LINTS: &[&str] = &[
@@ -37,7 +37,7 @@ pub fn run(repo: &Repo) -> Result<Findings> {
     for &(file, fix) in REQUIRED_FILES {
         findings.scanned += 1;
         if !repo.file_exists(file) {
-            findings.push(Violation::new(file, 1, "the file is missing", fix));
+            findings.add(file, 1, "the file is missing", fix);
         }
     }
     let manifest = table(repo, "Cargo.toml")?;
@@ -50,24 +50,24 @@ pub fn run(repo: &Repo) -> Result<Findings> {
             .and_then(|lints| lints.get(*lint))
             .and_then(toml::Value::as_str);
         if level != Some("deny") {
-            findings.push(Violation::new(
+            findings.add(
                 "Cargo.toml",
                 1,
                 format!("the lint `{lint}` is not denied"),
                 LINTS_FIX,
-            ));
+            );
         }
     }
     let settings = table(repo, "clippy.toml")?;
     for (name, most) in THRESHOLDS {
         let set = settings.get(*name).and_then(toml::Value::as_integer);
         if set.is_none_or(|set| set > *most) {
-            findings.push(Violation::new(
+            findings.add(
                 "clippy.toml",
                 1,
                 format!("`{name}` has to be {most} at most"),
                 THRESHOLD_FIX,
-            ));
+            );
         }
     }
     findings.scanned += 2;
@@ -75,16 +75,14 @@ pub fn run(repo: &Repo) -> Result<Findings> {
 }
 
 fn table(repo: &Repo, rel: &str) -> Result<Table> {
-    repo.read(rel)?
-        .unwrap_or_default()
-        .parse()
-        .map_err(|error| Error::new(format!("{rel}: {error}")))
+    let found = repo.toml(rel)?;
+    Ok(found.map(|(_, table)| table).unwrap_or_default())
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::testkit::fixture;
+    use crate::testkit::found;
 
     const CLIPPY: &str = "too-many-lines-threshold = 60\ncognitive-complexity-threshold = 15\n";
 
@@ -97,9 +95,7 @@ mod tests {
     }
 
     fn problems(files: &[(&str, &str)]) -> Vec<String> {
-        let dir = fixture(files);
-        run(&Repo::new(dir.path()))
-            .unwrap()
+        found(run, files)
             .violations
             .into_iter()
             .map(|violation| format!("{}: {}", violation.file, violation.problem))

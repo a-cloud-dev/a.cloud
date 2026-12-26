@@ -1,13 +1,14 @@
 use acloud_base::Error;
 use acloud_core::Cloud;
+use acloud_files::previews::{self, Size};
 use axum::http::{HeaderMap, HeaderValue, header};
 use axum::response::Response;
 use laravel::prelude::*;
 
 use crate::http::{Failure, Result};
 use crate::services::{ThumbnailError, Thumbnails, Visitor};
-use crate::support::Account;
 use crate::support::thumbnails::can_thumbnail;
+use crate::support::{Account, drive};
 
 #[laravel::query]
 pub struct Rendition {
@@ -23,7 +24,7 @@ pub async fn show(
     thumbnails: Inject<Thumbnails>,
     headers: HeaderMap,
 ) -> Result<Response> {
-    let entry = cloud.files.find(account.user.id, id).await?;
+    let entry = drive::entry(&cloud, account.user.id, id).await?;
 
     let by = (&*thumbnails, Visitor::Person(account.user.id));
     thumbnail_response(&cloud, by, &entry.node, &rendition, &headers).await
@@ -32,7 +33,7 @@ pub async fn show(
 pub async fn thumbnail_response(
     cloud: &Cloud,
     (thumbnails, visitor): (&Thumbnails, Visitor),
-    node: &acloud_core::files::Node,
+    node: &acloud_files::Node,
     rendition: &Rendition,
     headers: &HeaderMap,
 ) -> Result<Response> {
@@ -66,7 +67,7 @@ pub async fn thumbnail_response(
             .map_err(into_failure)?);
     }
     let bytes = thumbnails
-        .get(visitor, (cloud.files.blobs(), blob), size, &node.mime)
+        .get(visitor, (&cloud.blobs, blob), size, &node.mime)
         .await
         .map_err(|error| match error {
             ThumbnailError::Source(error) => error.into(),
@@ -81,15 +82,20 @@ pub async fn thumbnail_response(
 
 async fn preview_response(
     cloud: &Cloud,
-    node: &acloud_core::files::Node,
+    node: &acloud_files::Node,
     size: u32,
     headers: &HeaderMap,
 ) -> Result<Response> {
-    let bytes = cloud
-        .files
-        .preview(node.id, &node.etag, size == 1024)
+    let size = if size == 1024 {
+        Size::Large
+    } else {
+        Size::Small
+    };
+    let mut c = cloud.base.connection().await?;
+    let bytes = previews::show(&mut c, node.id, &node.etag, size)
         .await?
         .ok_or(Error::NotFound)?;
+    drop(c);
     let tag = format!("\"{}\"", blake3::hash(&bytes).to_hex());
     let base = Response::builder()
         .header(header::ETAG, &tag)

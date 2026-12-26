@@ -26,17 +26,12 @@ async fn model_that_wants_photos() -> String {
 }
 
 async fn put_photo(cloud: &Cloud, person: i64) {
-    let root = cloud.files.root(person).await.expect("root").node.id;
+    let root = cloud.files().root(person).await.expect("root").node.id;
     let bytes = bytes::Bytes::from_static(b"picture");
     let stream = futures_util::stream::iter([Ok::<_, std::io::Error>(bytes)]);
-    let (blob, _) = cloud
-        .files
-        .blobs()
-        .store(stream, None, ())
-        .await
-        .expect("blob");
-    let photo = acloud_core::files::Put::new(root, "photo.png", blob);
-    cloud.files.put(person, photo).await.expect("photo");
+    let (blob, _) = cloud.blobs.store(stream, None, ()).await.expect("blob");
+    let photo = acloud_core::testing::filing::Put::new(root, "photo.png", blob);
+    cloud.files().put(person, photo).await.expect("photo");
 }
 
 async fn pictures_shown(app: &Application, person: &Account) -> usize {
@@ -81,7 +76,7 @@ async fn the_assistant_shows_no_picture_its_person_may_not_read(app: Application
         condition: Condition::Always,
         enabled: true,
     };
-    let made = cloud.iam.create_rule(admin.user.id, &rule).await;
+    let made = cloud.iam.create_rule(&cloud.by(admin.user.id), &rule).await;
     made.expect("rule");
     assert_eq!(pictures_shown(&app, &person).await, 0);
 }

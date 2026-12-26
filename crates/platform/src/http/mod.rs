@@ -9,7 +9,7 @@ use std::collections::HashMap;
 use std::sync::{Mutex, PoisonError};
 use std::time::{Duration, Instant};
 
-use acloud_core::capabilities::{CallBlobs, Capabilities, CapabilityError, Invocation};
+use acloud_core::capabilities::{CallBlobs, CapabilityError, Host, Invocation};
 use acloud_runtime::{Fault, Val};
 use async_trait::async_trait;
 
@@ -24,7 +24,7 @@ const WINDOW: Duration = Duration::from_secs(60);
 type Windows = HashMap<(String, String), (Instant, u32)>;
 
 pub(crate) struct Gateway {
-    host: Capabilities,
+    host: Host,
     outbound: Outbound,
     windows: Mutex<Windows>,
     servers: servers::Servers,
@@ -32,7 +32,7 @@ pub(crate) struct Gateway {
 }
 
 impl Gateway {
-    pub(crate) fn new(host: Capabilities, outbound: Outbound) -> Result<Self, reqwest::Error> {
+    pub(crate) fn new(host: Host, outbound: Outbound) -> Result<Self, reqwest::Error> {
         outbound.client()?;
         Ok(Self {
             host,
@@ -65,7 +65,7 @@ impl Gateway {
 }
 
 pub(crate) struct Exchange<'a> {
-    pub(crate) capabilities: &'a Capabilities,
+    pub(crate) capabilities: &'a Host,
     pub(crate) invocation: &'a Invocation,
     pub(crate) blobs: &'a mut CallBlobs,
     pub(crate) used: &'a mut u32,

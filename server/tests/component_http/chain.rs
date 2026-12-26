@@ -1,5 +1,6 @@
 use acloud_core::Cloud;
 use acloud_core::access::{ExposurePolicy, OutsideUi, TargetKind};
+use acloud_core::iam::By;
 use laravel::testing::prelude::*;
 
 use crate::component_http::world::{FRONT, MIDDLE, MIDDLE_INTERFACE, TAIL, TAIL_INTERFACE, World};
@@ -20,10 +21,12 @@ pub(crate) async fn restrict(world: &World, plugin: &str) {
     });
     cloud
         .access
-        .save_policies(&policies)
+        .save_policies(&By::System("test"), &policies)
         .await
         .expect("policies");
-    cloud.plugins.settle_newest().await.expect("settled");
+    acloud_base::rights::settle_newest(&cloud.db)
+        .await
+        .expect("settled");
 }
 
 async fn call_from(world: &World, zone: &str) -> u16 {

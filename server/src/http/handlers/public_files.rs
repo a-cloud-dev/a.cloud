@@ -1,5 +1,6 @@
-use acloud_base::Error;
+use acloud_base::{Ctx, Error, only};
 use acloud_core::Cloud;
+use acloud_files::{Entry, Which, find};
 use axum::http::{HeaderMap, Method};
 use axum::response::Response;
 use laravel::prelude::*;
@@ -9,10 +10,20 @@ use axum::Extension;
 
 use super::file_content::{Delivery, client_of};
 use super::file_thumbnails::{Rendition, thumbnail_response};
-use super::public_shares::is_open;
+use super::public_shares::opened;
 use crate::http::Result;
 use crate::services::{Thumbnails, Visitor};
 use crate::support::content::{Stored, respond};
+
+async fn shown(cloud: &Cloud, session: &Session, token: &str, id: i64) -> Result<Entry> {
+    let opened = opened(cloud, session, token).await?;
+    if !opened.is_open {
+        return Err(Error::Forbidden.into());
+    }
+    let mut c = cloud.base.connection().await?;
+    let ctx = Ctx::link(opened.id, &cloud.iam);
+    Ok(only(find(&mut c, &ctx, Which::Ids(&[id])).await?)?)
+}
 
 pub async fn content(
     Params((token, id)): Params<(String, i64)>,
@@ -24,14 +35,11 @@ pub async fn content(
     address: Option<Extension<ClientAddress>>,
 ) -> Result<Response> {
     let transfer = cloud.transfers.acquire(None, &client_of(address))?;
-    if !is_open(&cloud, &session, &token).await? {
-        return Err(Error::Forbidden.into());
-    }
-    let found = cloud.shares.link_find(&token, id).await?;
-    let node = &found.entry.node;
+    let entry = shown(&cloud, &session, &token, id).await?;
+    let node = &entry.node;
     let blob = node.content()?;
     let stored = Stored {
-        name: &found.entry.name,
+        name: &entry.name,
         mime: &node.mime,
         etag: &node.etag,
         size: node.size,
@@ -51,11 +59,8 @@ pub async fn thumbnail(
     address: Option<Extension<ClientAddress>>,
     headers: HeaderMap,
 ) -> Result<Response> {
-    if !is_open(&cloud, &session, &token).await? {
-        return Err(Error::Forbidden.into());
-    }
-    let found = cloud.shares.link_find(&token, id).await?;
+    let entry = shown(&cloud, &session, &token, id).await?;
 
     let by = (&*thumbnails, Visitor::Address(client_of(address)));
-    thumbnail_response(&cloud, by, &found.entry.node, &rendition, &headers).await
+    thumbnail_response(&cloud, by, &entry.node, &rendition, &headers).await
 }

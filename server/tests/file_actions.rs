@@ -24,7 +24,7 @@ async fn act(app: &Application, account: &Account, request: Value) -> TestRespon
 }
 
 async fn names(app: &Application, account: &Account) -> Vec<String> {
-    let files = app.resolve::<Cloud>().await.files.clone();
+    let files = app.resolve::<Cloud>().await.files();
     let root = files.root(account.user.id).await.expect("root").node.id;
     let children = files
         .children(account.user.id, root)
@@ -57,7 +57,7 @@ async fn one_request_trashes_restores_and_deletes_several_files(app: Application
     act(&app, &alice, json!({ "action": "purge", "ids": ids }))
         .await
         .assert_valid(&[]);
-    let files = app.resolve::<Cloud>().await.files.clone();
+    let files = app.resolve::<Cloud>().await.files();
     let left = files.trashed(alice.user.id).await.expect("trash");
     assert!(left.is_empty());
 }
@@ -90,7 +90,7 @@ async fn several_files_are_copied_under_given_names_and_moved_and_a_taken_name_i
         made(&app, &alice, "a.txt").await,
         made(&app, &alice, "b.txt").await,
     ];
-    let files = app.resolve::<Cloud>().await.files.clone();
+    let files = app.resolve::<Cloud>().await.files();
     let root = files.root(alice.user.id).await.expect("root").node.id;
     let folder = files.create_dir(alice.user.id, root, "kept").await;
     let folder = folder.expect("folder").node.id;
@@ -118,13 +118,13 @@ async fn several_files_are_copied_under_given_names_and_moved_and_a_taken_name_i
 }
 
 async fn folder_with_a_file(app: &Application, account: &Account) -> (i64, i64) {
-    let files = app.resolve::<Cloud>().await.files.clone();
+    let files = app.resolve::<Cloud>().await.files();
     let root = files.root(account.user.id).await.expect("root").node.id;
     let folder = files.create_dir(account.user.id, root, "folder").await;
     let folder = folder.expect("folder").node.id;
     let deeper = files.create_dir(account.user.id, folder, "deeper").await;
     let file = made(app, account, "inside.txt").await;
-    let target = acloud_core::files::Target {
+    let target = acloud_core::testing::filing::Target {
         parent_id: deeper.expect("deeper").node.id,
         name: "inside.txt".to_owned(),
         is_overwrite: false,
@@ -137,7 +137,7 @@ async fn folder_with_a_file(app: &Application, account: &Account) -> (i64, i64) 
 #[laravel::test(app = support::app)]
 async fn a_file_chosen_together_with_its_folder_goes_with_it(app: Application) {
     let alice = support::member(&app, "alice", false).await;
-    let files = app.resolve::<Cloud>().await.files.clone();
+    let files = app.resolve::<Cloud>().await.files();
     let root = files.root(alice.user.id).await.expect("root").node.id;
     let (folder, file) = folder_with_a_file(&app, &alice).await;
     let place = files.create_dir(alice.user.id, root, "place").await;
@@ -159,7 +159,7 @@ async fn a_file_chosen_together_with_its_folder_goes_with_it(app: Application) {
 #[laravel::test(app = support::app)]
 async fn a_folder_and_a_file_inside_are_both_starred_and_trashed_as_one(app: Application) {
     let alice = support::member(&app, "alice", false).await;
-    let files = app.resolve::<Cloud>().await.files.clone();
+    let files = app.resolve::<Cloud>().await.files();
     let (folder, file) = folder_with_a_file(&app, &alice).await;
     let both = json!([folder, file]);
 
@@ -184,7 +184,7 @@ async fn a_file_deleted_for_good_together_with_its_folder_is_no_error(app: Appli
     let both = json!({ "action": "purge", "ids": [folder, file] });
     act(&app, &alice, both).await.assert_valid(&[]);
 
-    let files = app.resolve::<Cloud>().await.files.clone();
+    let files = app.resolve::<Cloud>().await.files();
     let left = files.trashed(alice.user.id).await.expect("trash");
     assert!(left.is_empty());
 }

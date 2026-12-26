@@ -1,4 +1,3 @@
-use crate::support::groups_of;
 use acloud_base::audit::Outcome;
 use acloud_core::Cloud;
 use acloud_people::groups::Which;
@@ -9,9 +8,16 @@ use crate::http::guards::basic_credentials;
 use crate::identity::audit::{Actor, Object, record};
 use crate::identity::login::Arrival;
 use crate::identity::trail::{self, Matched};
-use crate::support::Account;
+use crate::support::{Account, groups_of};
 
-const LABEL_FIELDS: [&str; 5] = ["username", "name", "label", "slug", "displayName"];
+const LABEL_FIELDS: [&str; 6] = [
+    "username",
+    "name",
+    "label",
+    "slug",
+    "displayName",
+    "mountpoint",
+];
 
 #[middleware]
 pub async fn audit_trail(request: Request, next: Next) -> laravel::Result<Response> {
@@ -42,7 +48,7 @@ async fn trace(mut request: Request, next: Next, stateless: bool) -> laravel::Re
     } else {
         Outcome::Ok
     };
-    if matched.core_records_success && matches!(outcome, Outcome::Ok) {
+    if matched.refusals_only && matches!(outcome, Outcome::Ok) {
         return Ok(response);
     }
     let is_refused_login = account.is_none() && response.status() == StatusCode::UNAUTHORIZED;

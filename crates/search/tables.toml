@@ -1,0 +1,8 @@
+index = [
+    "search_chunk",
+    "search_chunk_vec",
+    "search_doc",
+    "search_embedding_cache",
+    "search_extract_cache",
+]
+outbox = ["search_outbox"]

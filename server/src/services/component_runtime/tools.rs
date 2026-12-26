@@ -78,7 +78,8 @@ impl Flight {
         let apps = engine
             .cloud
             .plugins
-            .offering_apps(caller.scope.as_str(), lease.serving.number, TOOLS_SCOPE)
+            .inventory
+            .offering(caller.scope.as_str(), lease.serving.number, TOOLS_SCOPE)
             .await?;
         let mut open = Vec::with_capacity(apps.len());
         for app in apps {

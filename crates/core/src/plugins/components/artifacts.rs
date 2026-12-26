@@ -8,7 +8,7 @@ use crate::error::Result;
 use crate::secret::unix_now;
 use acloud_files::blobs::hold;
 
-use super::super::Plugins;
+use super::super::Installer;
 use super::audit::record;
 use super::claims::add_claims;
 use super::error::ComponentError;
@@ -35,8 +35,8 @@ pub struct ComponentStaging<'a> {
     pub actor: Option<i64>,
 }
 
-impl Plugins {
-    pub async fn set_component_authority(
+impl Installer {
+    pub async fn trust_authority(
         &self,
         authority: &str,
         trusted: bool,
@@ -48,7 +48,7 @@ impl Plugins {
         Ok(())
     }
 
-    pub async fn set_component_registry_trust(
+    pub async fn trust_registry(
         &self,
         registry: &str,
         trusted: bool,
@@ -74,19 +74,14 @@ impl Plugins {
         Ok(())
     }
 
-    pub async fn set_component_desired_enabled(
-        &self,
-        plugin: &str,
-        desired: bool,
-        actor: Option<i64>,
-    ) -> Result<()> {
+    pub async fn want(&self, plugin: &str, desired: bool, actor: Option<i64>) -> Result<()> {
         let mut tx = self.db.begin().await?;
         set_desired_on(&mut tx, plugin, desired, actor).await?;
         commit_rights(tx).await?;
         Ok(())
     }
 
-    pub async fn is_component_authority_trusted(&self, authority: &str) -> Result<bool> {
+    pub async fn trusts(&self, authority: &str) -> Result<bool> {
         Ok(sqlx::query_scalar(
             "SELECT EXISTS (SELECT 1 FROM plugin_component_authorities WHERE id = $1 AND trusted)",
         )
@@ -95,7 +90,7 @@ impl Plugins {
         .await?)
     }
 
-    pub async fn stage_component_artifact(
+    pub async fn stage(
         &self,
         staging: &ComponentStaging<'_>,
     ) -> std::result::Result<bool, ComponentError> {

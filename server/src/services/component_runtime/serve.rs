@@ -139,7 +139,7 @@ impl Flight {
         let scope = caller.scope.as_str();
         let number = lease.serving.number;
         let plugins = &self.engine().cloud.plugins;
-        let Ok(Some(digest)) = plugins.live_component_digest(scope, number, plugin).await else {
+        let Ok(Some(digest)) = plugins.generations.digest_of(scope, number, plugin).await else {
             return false;
         };
         let entry = EntryRequest {

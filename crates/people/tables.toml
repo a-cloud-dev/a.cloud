@@ -1,4 +1,4 @@
-attempts = ["login_attempts"]
+iam = ["iam_rules"]
 identity = [
     "identities",
     "known_devices",

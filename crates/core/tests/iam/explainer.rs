@@ -1,5 +1,5 @@
-use acloud_core::files::Permissions;
 use acloud_core::iam::Principal;
+use acloud_files::Permissions;
 use sqlx::PgPool;
 
 use crate::kit::*;
@@ -14,7 +14,7 @@ async fn the_explanation_matches_what_each_person_really_gets(db: PgPool) {
     let resource = note(&w, ann).await;
     let mut people = Vec::new();
     for (name, permissions) in [
-        ("vic", Permissions::VIEWER),
+        ("vic", Permissions::READ),
         ("ed", Permissions::EDITOR),
         ("ada", Permissions::ALL),
     ] {
@@ -32,7 +32,7 @@ async fn the_explanation_matches_what_each_person_really_gets(db: PgPool) {
             let explained = w
                 .cloud
                 .iam
-                .explain(root, id, action, resource)
+                .explain(&w.cloud.by(root), id, action, resource)
                 .await
                 .expect("explain");
             assert_eq!(explained.decision.allowed, done, "{name} {action}");
@@ -54,7 +54,7 @@ async fn who_can_lists_exactly_the_people_the_real_checks_let_through(db: PgPool
     let cy = user(&w, "cy").await;
     let resource = note(&w, ann).await;
     share(&w, ann, resource, ben, Permissions::EDITOR).await;
-    share(&w, ann, resource, cy, Permissions::VIEWER).await;
+    share(&w, ann, resource, cy, Permissions::READ).await;
     let team = group(&w, "core", &[cy]).await;
     let write = "files.node.update";
     let allow = crate::allow("core edits", &[write], Principal::Group(team));
@@ -62,7 +62,7 @@ async fn who_can_lists_exactly_the_people_the_real_checks_let_through(db: PgPool
     let found = w
         .cloud
         .iam
-        .who_can(root, write, resource)
+        .who_can(&w.cloud.by(root), write, resource)
         .await
         .expect("who");
     let mut names: Vec<&str> = found.iter().map(|f| f.person.username.as_str()).collect();

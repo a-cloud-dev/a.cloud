@@ -1,8 +1,8 @@
 use acloud_api::{CreatedInvitation, InviteView};
+use acloud_base::passwords::hash_password;
 use acloud_core::Cloud;
 use acloud_people::groups::Which;
 use acloud_people::invitations::{self, NewInvitation};
-use acloud_people::passwords::hash_password;
 use laravel::hash::Password;
 use laravel::inertia::{self, Page, props};
 use laravel::prelude::*;
@@ -59,7 +59,7 @@ pub async fn store(
         quota_bytes: input.quota_bytes,
         valid_days: input.valid_days,
     };
-    let by = by(&cloud, account.user.id, Arrival::of(input.request()));
+    let by = by::person(&cloud, account.user.id, by::client(input.request()));
     let mut tx = cloud.base.begin();
     let (created, token) = invitations::invite(&mut tx, &by, new)
         .await
@@ -80,7 +80,7 @@ pub async fn destroy(
     cloud: Inject<Cloud>,
     request: Request,
 ) -> Result<Redirect> {
-    let by = by(&cloud, account.user.id, Arrival::of(&request));
+    let by = by::person(&cloud, account.user.id, by::client(&request));
     let mut tx = cloud.base.begin();
     invitations::revoke(&mut tx, &by, &[id]).await?;
     tx.commit().await?;

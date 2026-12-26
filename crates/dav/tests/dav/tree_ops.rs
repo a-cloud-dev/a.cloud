@@ -49,7 +49,7 @@ async fn delete_moves_to_the_trash(pool: PgPool) {
     assert_eq!(
         harness
             .cloud
-            .files
+            .files()
             .trashed(harness.user.id)
             .await
             .unwrap()
@@ -304,7 +304,7 @@ async fn a_fragment_in_the_request_target_is_dropped_and_the_delete_stays_recove
     assert_eq!(
         harness
             .cloud
-            .files
+            .files()
             .trashed(harness.user.id)
             .await
             .unwrap()

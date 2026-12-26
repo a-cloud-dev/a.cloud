@@ -1,7 +1,7 @@
-use crate::error::{Error, Result};
+use crate::error::Result;
+use crate::git;
 use crate::repo::Repo;
-use crate::report::{Findings, Violation};
-use std::process::Command;
+use crate::report::Findings;
 
 const VENDOR: &str = "server/vendor";
 const LOCK: &str = "server/pnpm-lock.yaml";
@@ -16,23 +16,23 @@ pub fn run(repo: &Repo) -> Result<Findings> {
     for path in &packages {
         findings.scanned += 1;
         if earlier_contents(repo, path)? {
-            findings.push(Violation::new(
+            findings.add(
                 path,
                 1,
-                "this version was committed before with other content".to_owned(),
+                "this version was committed before with other content",
                 "give the package a new version number, pack it again and remove the old file.",
-            ));
+            );
         }
     }
     if let Some(lock) = repo.read(LOCK)? {
         findings.scanned += 1;
         for line in misnamed(&lock) {
-            findings.push(Violation::new(
+            findings.add(
                 LOCK,
                 line,
-                "the version is not the one in the name of the package".to_owned(),
+                "the version is not the one in the name of the package",
                 "write the version of the file name here, otherwise a fresh install stops.",
-            ));
+            );
         }
     }
     Ok(findings)
@@ -57,9 +57,9 @@ fn misnamed(lock: &str) -> Vec<usize> {
 }
 
 fn earlier_contents(repo: &Repo, path: &str) -> Result<bool> {
-    let now = git(repo, &["hash-object", "--", path])?;
-    let history = git(
-        repo,
+    let now = git::run(repo.root(), &["hash-object", "--", path])?;
+    let history = git::run(
+        repo.root(),
         &[
             "log",
             "--all",
@@ -76,62 +76,19 @@ fn earlier_contents(repo: &Repo, path: &str) -> Result<bool> {
         .any(|blob| blob != now.trim() && blob.bytes().any(|digit| digit != b'0')))
 }
 
-fn git(repo: &Repo, arguments: &[&str]) -> Result<String> {
-    let output = Command::new("git")
-        .arg("-C")
-        .arg(repo.root())
-        .args(arguments)
-        .output()
-        .map_err(|error| Error::new(format!("git could not be run: {error}")))?;
-    if !output.status.success() {
-        return Err(Error::new(
-            String::from_utf8_lossy(&output.stderr).into_owned(),
-        ));
-    }
-    Ok(String::from_utf8_lossy(&output.stdout).into_owned())
-}
-
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::testkit::fixture;
-    use std::path::Path;
+    use crate::testkit::{commit, fixture, git};
 
     const PACKAGE: &str = "server/vendor/a-cloud-ui-1.0.0.tgz";
 
-    fn commit(root: &Path, content: &str) {
-        std::fs::write(root.join(PACKAGE), content).unwrap();
-        let identity = [
-            "-c",
-            "user.name=test",
-            "-c",
-            "user.email=test@example.invalid",
-        ];
-        for arguments in [&["add", "."][..], &["commit", "-qm", "package"][..]] {
-            let status = Command::new("git")
-                .arg("-C")
-                .arg(root)
-                .args(identity)
-                .args(arguments)
-                .status()
-                .unwrap();
-            assert!(status.success());
-        }
-    }
-
     fn repository(contents: &[&str]) -> (tempfile::TempDir, Findings) {
         let dir = fixture(&[(PACKAGE, "")]);
-        assert!(
-            Command::new("git")
-                .arg("-C")
-                .arg(dir.path())
-                .args(["init", "-q"])
-                .status()
-                .unwrap()
-                .success()
-        );
+        git(dir.path(), &["init", "-q"]);
         for content in contents {
-            commit(dir.path(), content);
+            std::fs::write(dir.path().join(PACKAGE), content).unwrap();
+            commit(dir.path());
         }
         let findings = run(&Repo::new(dir.path())).unwrap();
         (dir, findings)

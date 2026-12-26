@@ -10,7 +10,7 @@ async fn concurrent_activations_have_exactly_one_winner(db: PgPool) -> TestResul
     let world = world(db)?;
     let chain = chain(&world).await?;
     let artifacts = chain.all().map(Clone::clone).to_vec();
-    let expected_revision = world.plugins.component_revision(SCOPE).await?;
+    let expected_revision = world.plugins.generations.revision(SCOPE).await?;
     let mut tasks = tokio::task::JoinSet::new();
     for index in 0..CONTENDERS {
         let plugins = world.plugins.clone();
@@ -18,7 +18,8 @@ async fn concurrent_activations_have_exactly_one_winner(db: PgPool) -> TestResul
         artifacts.rotate_left(index % 3);
         tasks.spawn(async move {
             plugins
-                .activate_component_generation(&Activation {
+                .generations
+                .activate(&Activation {
                     scope: SCOPE,
                     artifacts: &artifacts,
                     expected_revision,
@@ -89,14 +90,12 @@ async fn activations_racing_trust_and_enablement_neither_deadlock_nor_stay_live(
     for round in 0..12 {
         let change = async {
             if round % 2 == 0 {
-                world
-                    .plugins
-                    .set_component_desired_enabled("base", false, None)
-                    .await
+                world.plugins.installer.want("base", false, None).await
             } else {
                 world
                     .plugins
-                    .set_component_authority(&authority, false, None)
+                    .installer
+                    .trust_authority(&authority, false, None)
                     .await
             }
         };
@@ -111,13 +110,11 @@ async fn activations_racing_trust_and_enablement_neither_deadlock_nor_stay_live(
             }
         }
         assert_eq!(world.provider_of(previous, "middle", STORE).await?, None);
+        world.plugins.installer.want("base", true, None).await?;
         world
             .plugins
-            .set_component_desired_enabled("base", true, None)
-            .await?;
-        world
-            .plugins
-            .set_component_authority(&authority, true, None)
+            .installer
+            .trust_authority(&authority, true, None)
             .await?;
     }
     Ok(())

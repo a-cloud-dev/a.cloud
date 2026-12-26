@@ -1,6 +1,6 @@
 use std::time::Duration;
 
-use acloud_core::search::{Kind, Mode, Patience};
+use acloud_search::{Kind, Mode, Patience};
 use sqlx::PgPool;
 
 use crate::kit::*;
@@ -105,10 +105,10 @@ async fn a_slow_search_says_it_is_incomplete_and_a_longer_one_finds_the_rest(db:
         .execute(&mut *busy)
         .await
         .unwrap();
-    let mut usual = request(alice, "budget", Mode::Full);
+    let mut usual = asked("budget", Mode::Full);
     usual.patience = Patience::Usual;
 
-    let hurried = w.cloud.search.search(&usual).await.unwrap();
+    let hurried = answered(&w, alice, &usual).await;
     let release = tokio::spawn(async move {
         tokio::time::sleep(Duration::from_secs(1)).await;
         busy.commit().await
@@ -163,10 +163,10 @@ async fn paging_returns_every_hit_exactly_once(db: PgPool) {
     let mut seen = Vec::new();
     let mut offset = 0;
     loop {
-        let mut request = request(alice, "Die", Mode::Full);
-        request.limit = 2;
-        request.offset = offset;
-        let answer = w.cloud.search.search(&request).await.unwrap();
+        let mut query = asked("Die", Mode::Full);
+        query.limit = 2;
+        query.offset = offset;
+        let answer = answered(&w, alice, &query).await;
         seen.extend(titles(&answer));
         match answer.next_offset {
             Some(next) => offset = next,

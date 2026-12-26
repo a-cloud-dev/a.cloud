@@ -1,8 +1,8 @@
 use std::collections::HashSet;
 
-use acloud_api::{FilesHome, Person, Suggestion, SuggestionReason};
+use acloud_api::{FilesHome, Suggestion, SuggestionReason};
 use acloud_core::Cloud;
-use acloud_core::files::Entry;
+use acloud_files::{Entry, Of, Which};
 use laravel::inertia::{self, Page};
 use laravel::prelude::*;
 use laravel::task;
@@ -11,12 +11,11 @@ use serde_json::{Value, json};
 
 use crate::http::Result;
 use crate::support::props::lazy_page;
-use crate::support::{Account, places, views};
+use crate::support::{Account, drive, places, views};
 
-const RECENT_FETCH: i64 = 40;
+const RECENT_FETCH: u16 = 40;
 const FILE_LIMIT: usize = 12;
 const FOLDER_LIMIT: usize = 8;
-const FOLDER_CONCURRENCY: usize = 4;
 
 pub async fn show(
     Authenticated(account): Authenticated<Account>,
@@ -30,8 +29,8 @@ pub async fn show(
 
 async fn home_data(cloud: Cloud, me: i64) -> Result<Value> {
     let (recent, shared) = task::join!(
-        cloud.files.recent(me, RECENT_FETCH),
-        cloud.files.shared_with(me)
+        drive::first(&cloud, me, Of::Recent, RECENT_FETCH),
+        drive::all(&cloud, me, Of::Shared)
     );
     let (recent, shared) = (recent?, shared?);
     let mut files = suggestions(me, &recent, &shared);
@@ -57,15 +56,11 @@ async fn folders_in_use(cloud: &Cloud, me: i64, recent: &[Entry]) -> Vec<acloud_
         .filter(|id| seen.insert(*id))
         .take(FOLDER_LIMIT + 1)
         .collect();
-    let found = task::map(parents, FOLDER_CONCURRENCY, async |id| {
-        Ok::<_, laravel::Error>(cloud.files.find(me, id).await.ok())
-    })
-    .await
-    .unwrap_or_default();
+    let found = drive::entries(cloud, me, Which::Ids(&parents)).await;
 
     found
+        .unwrap_or_default()
         .into_iter()
-        .flatten()
         .filter(|folder| folder.node.parent_id.is_some() && folder.node.is_dir)
         .take(FOLDER_LIMIT)
         .map(|folder| views::file_entry(&folder))
@@ -93,7 +88,7 @@ fn suggestions(me: i64, recent: &[Entry], shared: &[Entry]) -> Vec<Suggestion> {
 
 fn from_recent(me: i64, entry: &Entry) -> Suggestion {
     let node = &entry.node;
-    let editor = views::modified_by(entry);
+    let editor = entry.modified_by.as_ref().map(views::known);
     let (reason, by) = match editor {
         Some(person) if person.id != me => (SuggestionReason::ModifiedByOther, Some(person)),
         _ if node.owner_id != me => (SuggestionReason::ModifiedByOther, None),
@@ -110,16 +105,10 @@ fn from_recent(me: i64, entry: &Entry) -> Suggestion {
 }
 
 fn from_shared(entry: &Entry) -> Suggestion {
-    let owner = Person {
-        id: entry.node.owner_id,
-        username: entry.owner_username.clone(),
-        display_name: entry.owner_name.clone(),
-    };
-
     Suggestion {
         entry: views::file_entry(entry),
         reason: SuggestionReason::SharedWithMe,
         at: entry.node.mtime,
-        by: Some(owner),
+        by: Some(views::known(&entry.owner)),
     }
 }

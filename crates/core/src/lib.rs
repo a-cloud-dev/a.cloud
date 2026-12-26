@@ -1,13 +1,12 @@
 pub mod access;
+pub use acloud_base::address_key;
 pub use acloud_people::agents;
-pub use acloud_people::attempts::address_key;
 pub mod backup;
 mod batches;
 pub mod capabilities;
 mod connection_room;
 pub mod events;
 pub mod files;
-mod gate;
 pub mod health;
 pub mod hidden;
 pub mod home;
@@ -22,10 +21,10 @@ mod old_app_data;
 pub mod outgoing;
 pub mod plugins;
 pub use acloud_people::profile;
-pub mod search;
 pub mod security_overview;
 mod server_login;
 pub mod shares;
+pub mod sources;
 pub mod storage_summary;
 pub mod teams;
 #[cfg(feature = "testing")]
@@ -42,6 +41,7 @@ use std::time::Duration;
 use acloud_base::{Db, Error, Result, error, secret};
 use acloud_files::blobs::{Blobs, Remote};
 use acloud_files::uploads::Uploads;
+use acloud_search::Search;
 use sqlx::pool::PoolConnection;
 use sqlx::postgres::PgPoolOptions;
 use sqlx::{Connection, PgConnection, PgPool, Postgres};
@@ -54,7 +54,7 @@ pub use events::{CHANNEL_PLUGINS_CHANGED, CHANNEL_SUITE_EVENTS, EventBus, EventE
 use agents::Agents;
 use backup::Backups;
 use files::Files;
-use iam::Iam;
+use iam::{AppRights, Iam, Targets};
 use identity::Identity;
 use jobs::Jobs;
 use shares::Shares;
@@ -77,9 +77,9 @@ pub struct Cloud {
     pub backups: Backups,
     pub blobs: Blobs,
     pub events: EventBus,
-    pub files: Files,
     pub home: home::Home,
     pub iam: Iam,
+    pub app_rights: AppRights,
     pub identity: Identity,
     pub instance: instance::Instance,
     pub profiles: profile::Profiles,
@@ -90,7 +90,8 @@ pub struct Cloud {
     pub plugin_changes: capabilities::PluginChanges,
     pub live_rooms: capabilities::LiveRooms,
     pub plugins: plugins::Plugins,
-    pub search: search::Search,
+    pub extractors: sources::Extractors,
+    pub search: Search,
     pub shares: Shares,
     pub teams: Teams,
     pub tokens: Tokens,
@@ -197,8 +198,8 @@ impl Cloud {
         let notices = EventBus::postgres(db.clone());
         let events = EventBus::from_url(&notices, event_bus_url)?;
         let proof = acloud_base::rights::Proof::default();
-        let iam = Iam::new(db.clone(), proof.clone());
-        let files = Files::new(db.clone(), blobs.clone(), iam.clone());
+        let iam = Iam::new(base.clone(), proof.clone(), Arc::new(Targets));
+        let files = Files::new(db.clone(), iam.clone());
         let users = Users::new(db.clone(), Arc::new(files.clone()));
         let identity = Identity::new(db.clone(), users.clone());
         let notifications = notifications::Notifications::new(db.clone());
@@ -262,6 +263,7 @@ fn build_cloud(base: CoreBase, data: &Path) -> Result<Cloud> {
         notifications,
         proof,
     } = base;
+    let extractors = sources::Extractors::default();
     Ok(Cloud {
         access: access::Access::new(db.clone(), proof.clone()),
         agents: Agents::new(db.clone(), Arc::new(files.clone())),
@@ -272,29 +274,31 @@ fn build_cloud(base: CoreBase, data: &Path) -> Result<Cloud> {
         live_rooms: capabilities::LiveRooms::new(db.clone(), notices),
         plugins: plugins::Plugins::new(db.clone(), proof),
         events,
-        home: home_of(&db, &files, &identity),
+        home: home::Home::new(
+            db.clone(),
+            base.clone(),
+            iam.clone(),
+            identity.notices.clone(),
+        ),
         instance: instance::Instance::new(db.clone(), iam.clone()),
         iam: iam.clone(),
+        app_rights: AppRights::new(db.clone(), iam.clone()),
         profiles: profile::Profiles::new(db.clone()),
         identity,
         jobs: Jobs::new(db.clone()),
         notifications,
         outgoing: outgoing::Outgoing::new(db.clone()),
-        search: search::Search::new(db.clone(), files.clone()),
+        search: sources::search(&base, blobs.clone(), extractors.clone()),
+        extractors,
         shares: Shares::new(db.clone(), files.clone(), iam.clone()),
-        teams: Teams::new(db.clone(), files.clone()),
+        teams: Teams::new(db.clone(), files),
         transfers: transfers::Transfers::default(),
         tokens: Tokens::new(db.clone(), users.clone()),
         uploads: Uploads::open(&data.join("uploads"), blobs)?,
-        files,
         users,
         base,
         owner: db.clone(),
         server_login: None,
         db,
     })
-}
-
-fn home_of(db: &PgPool, files: &Files, identity: &Identity) -> home::Home {
-    home::Home::new(db.clone(), files.clone(), identity.notices.clone())
 }

@@ -1,5 +1,5 @@
 use acloud_core::capabilities::{
-    AccessiblePage, Capabilities, Grantee, Invocation, Member, PeopleAsked, PeoplePage, Resource,
+    AccessiblePage, Grantee, Host, Invocation, Member, PeopleAsked, PeoplePage, Resource,
     ResourceShare,
 };
 use acloud_runtime::{Fault, Val};
@@ -48,7 +48,7 @@ fn entry(share: ResourceShare) -> Val {
 }
 
 pub(crate) async fn authorization(
-    capabilities: &Capabilities,
+    capabilities: &Host,
     invocation: &Invocation,
     function: &str,
     args: &[Val],
@@ -73,7 +73,7 @@ fn resource(target: &Val) -> Result<Resource, Fault> {
 }
 
 async fn ownership(
-    capabilities: &Capabilities,
+    capabilities: &Host,
     invocation: &Invocation,
     function: &str,
     args: &[Val],
@@ -115,7 +115,7 @@ async fn ownership(
 }
 
 async fn sharing(
-    capabilities: &Capabilities,
+    capabilities: &Host,
     invocation: &Invocation,
     function: &str,
     args: &[Val],
@@ -200,7 +200,7 @@ fn people_page(page: PeoplePage) -> Val {
 }
 
 async fn listing(
-    capabilities: &Capabilities,
+    capabilities: &Host,
     invocation: &Invocation,
     function: &str,
     args: &[Val],

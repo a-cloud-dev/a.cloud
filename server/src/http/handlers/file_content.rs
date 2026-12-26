@@ -6,8 +6,8 @@ use axum::response::Response;
 use laravel::prelude::*;
 
 use crate::http::Result;
-use crate::support::Account;
 use crate::support::content::{Stored, respond};
+use crate::support::{Account, drive};
 
 #[laravel::query]
 pub struct Delivery {
@@ -26,7 +26,7 @@ pub async fn show(
     let transfer = cloud
         .transfers
         .acquire(Some(account.user.id), &client_of(address))?;
-    let entry = cloud.files.find(account.user.id, id).await?;
+    let entry = drive::entry(&cloud, account.user.id, id).await?;
     let blob = entry.node.content()?;
     let stored = Stored {
         name: &entry.name,

@@ -75,9 +75,7 @@ export const enShell = {
   'shell.ai.context': 'Context: {label}',
   'shell.ai.suggest.files': 'Show my latest files',
   'shell.ai.exportDrive': 'Save to Drive (.csv)',
-  'shell.ai.exported': 'Saved',
   'shell.ai.openItem': 'Open',
-  'shell.plugins.loading': 'Loading plugin…',
   'shell.hotkeys.ai': 'Open AI Assistant',
   'zone.onlyVia': 'Available only via {zone}',
 } as const

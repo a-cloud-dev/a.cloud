@@ -1,21 +1,34 @@
+use acloud_base::Ask;
+use acloud_files::{Of, Search, View, Within, list};
 use axum::body::Body;
 use axum::response::Response;
 
 use crate::error::DavError;
 use crate::path::{Area, encode_segment};
 use crate::report::{collect, render};
+use crate::resolve::all;
 use crate::state::Call;
 use crate::xml::request::{read_xml, search};
 
 pub(crate) async fn handle(call: Call, body: Body) -> Result<Response, DavError> {
     let xml = read_xml(call.headers(), body).await?;
     let query = search(xml.as_ref())?;
-    let files = &call.cloud().files;
+    let mut c = call.cloud().base.connection().await?;
     let found = match (&query.term, query.favorite) {
-        (_, true) => files.starred(call.user_id()).await?,
+        (_, true) => all(&mut c, &call.ctx(), Of::Starred).await?,
+        (Some(term), false) if term.trim().is_empty() => Vec::new(),
         (Some(term), false) => {
-            let limit = i64::try_from(query.limit).unwrap_or(i64::MAX);
-            files.search(call.user_id(), term, limit).await?
+            let search = Search {
+                text: term,
+                within: Within::Everything,
+                is_dir: None,
+                types: &[],
+            };
+            let ask = Ask::first(u16::try_from(query.limit).unwrap_or(u16::MAX));
+            let of = Of::Matching(&search);
+            list(&mut c, &call.ctx(), of, &View::default(), &ask)
+                .await?
+                .items
         }
         (None, false) => return Err(DavError::bad_request("The search has no term to look for")),
     };
@@ -24,7 +37,8 @@ pub(crate) async fn handle(call: Call, body: Body) -> Result<Response, DavError>
     } else {
         &[]
     };
-    let matches = collect(&call, found, scope).await?;
+    let matches = collect(&mut c, &call, found, scope).await?;
+    drop(c);
     render(
         &call,
         &files_base(&call),

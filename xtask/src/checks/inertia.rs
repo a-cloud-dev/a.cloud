@@ -1,7 +1,9 @@
-use crate::error::{Error, Result};
+use crate::error::Result;
 use crate::repo::Repo;
-use crate::report::{Findings, Violation};
+use crate::report::Findings;
+use crate::text::{self, line_with};
 
+const PACKAGE: &str = "server/package.json";
 const ROUTERS: &[&str] = &[
     "react-router",
     "react-router-dom",
@@ -28,12 +30,12 @@ const CACHE_FIX: &str = "read data from the page props the handler passes; after
 pub fn run(repo: &Repo) -> Result<Findings> {
     let mut findings = Findings::default();
     if repo.dir_exists("web") {
-        findings.push(Violation::new(
+        findings.add(
             "web",
             1,
             "web/ exists, but the frontend is part of the Laravel app now",
             "move what is still needed into server/resources/js and server/resources/css as Inertia pages and delete web/ yourself; this check only reports.",
-        ));
+        );
     }
     check_package(repo, &mut findings)?;
     Ok(findings)
@@ -46,36 +48,32 @@ fn matches_module(import: &str, banned: &[&str]) -> bool {
 }
 
 fn check_package(repo: &Repo, findings: &mut Findings) -> Result<()> {
-    let Some(text) = repo.read("server/package.json")? else {
+    let Some(text) = repo.read(PACKAGE)? else {
         return Ok(());
     };
-    let json: serde_json::Value =
-        serde_json::from_str(&text).map_err(|e| Error::new(format!("server/package.json: {e}")))?;
+    let json: serde_json::Value = text::json(PACKAGE, &text)?;
     findings.scanned += 1;
     for section in ["dependencies", "devDependencies"] {
         let Some(map) = json.get(section).and_then(serde_json::Value::as_object) else {
             continue;
         };
         for name in map.keys() {
-            let line = text
-                .lines()
-                .position(|l| l.contains(&format!("\"{name}\"")))
-                .map_or(1, |i| i + 1);
+            let line = line_with(&text, &format!("\"{name}\""));
             if matches_module(name, ROUTERS) {
-                findings.push(Violation::new(
-                    "server/package.json",
+                findings.add(
+                    PACKAGE,
                     line,
                     format!("client router `{name}` is a dependency"),
                     ROUTER_FIX,
-                ));
+                );
             }
             if matches_module(name, CACHES) {
-                findings.push(Violation::new(
-                    "server/package.json",
+                findings.add(
+                    PACKAGE,
                     line,
                     format!("server-state cache `{name}` is a dependency"),
                     CACHE_FIX,
-                ));
+                );
             }
         }
     }
@@ -85,12 +83,10 @@ fn check_package(repo: &Repo, findings: &mut Findings) -> Result<()> {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::testkit::fixture;
+    use crate::testkit::{fixture, found};
 
     fn problems(files: &[(&str, &str)]) -> Vec<String> {
-        let dir = fixture(files);
-        run(&Repo::new(dir.path()))
-            .unwrap()
+        found(run, files)
             .violations
             .into_iter()
             .map(|v| v.problem)
@@ -100,7 +96,7 @@ mod tests {
     #[test]
     fn inertia_dependencies_pass() {
         let found = problems(&[(
-            "server/package.json",
+            PACKAGE,
             "{\"dependencies\":{\"react\":\"1\",\"@inertiajs/react\":\"2\"}}",
         )]);
         assert!(found.is_empty(), "{found:?}");
@@ -109,7 +105,7 @@ mod tests {
     #[test]
     fn router_and_cache_dependencies_fail() {
         let found = problems(&[(
-            "server/package.json",
+            PACKAGE,
             "{\"dependencies\":{\"@tanstack/react-query\":\"5\"},\"devDependencies\":{\"wouter\":\"1\"}}",
         )]);
         assert_eq!(found.len(), 2, "{found:?}");

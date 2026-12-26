@@ -71,11 +71,13 @@ pub(crate) async fn document(
     require_right(&runtime, &plugin, &caller(&account, &zone)).await?;
     let plugins = &cloud.plugins;
     let live = plugins
-        .live_surface(DEFAULT_COMPONENT_SCOPE, &plugin, &digest, &surface)
+        .assets
+        .surface(DEFAULT_COMPONENT_SCOPE, &plugin, &digest, &surface)
         .await?;
     let script = match live {
         Some(script) => script,
         None => plugins
+            .assets
             .earlier_surface(DEFAULT_COMPONENT_SCOPE, &plugin, &digest, &surface)
             .await?
             .ok_or_else(missing)?,
@@ -174,7 +176,8 @@ impl Wanted<'_> {
         let scope = DEFAULT_COMPONENT_SCOPE;
         Ok(cloud
             .plugins
-            .live_asset(scope, self.plugin, self.digest, self.variant, self.path)
+            .assets
+            .find(scope, self.plugin, self.digest, self.variant, self.path)
             .await?)
     }
 
@@ -182,7 +185,8 @@ impl Wanted<'_> {
         let scope = DEFAULT_COMPONENT_SCOPE;
         Ok(cloud
             .plugins
-            .earlier_asset(scope, self.plugin, self.digest, self.variant, self.path)
+            .assets
+            .earlier(scope, self.plugin, self.digest, self.variant, self.path)
             .await?)
     }
 }

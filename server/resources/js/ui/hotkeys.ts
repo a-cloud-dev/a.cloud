@@ -1,5 +1,5 @@
 import { useEffect, useEffectEvent } from 'react'
-import { createStore, useStore } from './store'
+import { createStore, useStore } from '@/store'
 import { later } from './timers'
 
 export type Hotkey = { id: string; keys: string; label: string; group: string; run: () => void; global?: boolean }

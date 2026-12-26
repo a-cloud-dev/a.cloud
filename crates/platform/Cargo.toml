@@ -28,6 +28,7 @@ url = "2"
 
 [dev-dependencies]
 acloud-files.workspace = true
+acloud-search.workspace = true
 acloud-platform = { path = ".", features = ["testing"] }
 acloud-store = { workspace = true, features = ["testing"] }
 acloud-core = { workspace = true, features = ["testing"] }

@@ -6,25 +6,19 @@ use laravel::testing::prelude::*;
 
 async fn report_in_docs(app: &Application, user: i64) -> i64 {
     let cloud = app.resolve::<Cloud>().await;
-    let root = cloud.files.root(user).await.expect("root");
+    let root = cloud.files().root(user).await.expect("root");
     let docs = cloud
-        .files
+        .files()
         .create_dir(user, root.node.id, "Docs")
         .await
         .expect("folder");
     let stream = futures_util::stream::iter([Ok::<_, std::io::Error>(bytes::Bytes::from("x"))]);
-    let blob = cloud
-        .files
-        .blobs()
-        .store(stream, None, ())
-        .await
-        .expect("blob")
-        .0;
+    let blob = cloud.blobs.store(stream, None, ()).await.expect("blob").0;
     cloud
-        .files
+        .files()
         .put(
             user,
-            acloud_core::files::Put::new(docs.node.id, "annual report.txt", blob),
+            acloud_core::testing::filing::Put::new(docs.node.id, "annual report.txt", blob),
         )
         .await
         .expect("file");

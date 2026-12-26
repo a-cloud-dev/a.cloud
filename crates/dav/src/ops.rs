@@ -1,5 +1,5 @@
-use acloud_base::Error;
-use acloud_core::files::{Entry, Target, Written};
+use acloud_base::{Ctx, Error, Tx, only};
+use acloud_files::{Clash, Entry, Relocation, Target, Written, create_folders, relocate, trash};
 use axum::body::Body;
 use axum::http::StatusCode;
 use axum::http::header::{CONTENT_LENGTH, HOST, TRANSFER_ENCODING};
@@ -42,12 +42,11 @@ pub(crate) async fn mkcol(call: Call, body: Body) -> Result<Response, DavError> 
     })?;
     let parent = parent_dir(&call, parent_segments).await?;
     check_if(&call, &[Subject::new(&call.route.segments, None)]).await?;
-    let created = match call
-        .files()
-        .create_dir(call.user_id(), parent.node.id, name)
-        .await
-    {
-        Ok(entry) => entry,
+    let mut tx = call.cloud().base.begin();
+    let paths = [vec![name.to_owned()]];
+    let below = parent.node.id;
+    let created = match create_folders(&mut tx, &call.ctx(), below, &paths, Clash::Refuse).await {
+        Ok(made) => only(made)?,
         Err(Error::AlreadyExists(_)) => {
             return Err(DavError::method_not_allowed(
                 "The resource you tried to create already exists",
@@ -55,6 +54,7 @@ pub(crate) async fn mkcol(call: Call, body: Body) -> Result<Response, DavError> 
         }
         Err(error) => return Err(error.into()),
     };
+    tx.commit().await?;
     let instance = call.dav.instance().await?;
     Ok(with_entry(StatusCode::CREATED, &created, instance))
 }
@@ -66,7 +66,9 @@ pub(crate) async fn delete(call: Call) -> Result<Response, DavError> {
         check_write(call.headers(), Some(&entry))?;
     }
     check_if_entry(&call, &entry.node.etag).await?;
-    call.files().trash(call.user_id(), entry.node.id).await?;
+    let mut tx = call.cloud().base.begin();
+    trash(&mut tx, &call.ctx(), &[entry.node.id]).await?;
+    tx.commit().await?;
     Ok(plain(StatusCode::NO_CONTENT))
 }
 
@@ -98,18 +100,18 @@ fn copy_depth(call: &Call) -> Result<Depth, DavError> {
 }
 
 async fn copy_shallow(
-    call: &Call,
-    parent_id: i64,
-    name: &str,
+    tx: &mut Tx,
+    ctx: &Ctx<'_>,
+    (folder, name): (i64, &str),
     existing: Option<&Entry>,
-) -> Result<Written, DavError> {
-    let files = call.files();
+) -> acloud_base::Result<Written> {
     if let Some(existing) = existing {
-        files.trash(call.user_id(), existing.node.id).await?;
+        trash(tx, ctx, &[existing.node.id]).await?;
     }
-    let entry = files.create_dir(call.user_id(), parent_id, name).await?;
+    let paths = [vec![name.to_owned()]];
+    let made = create_folders(tx, ctx, folder, &paths, Clash::Refuse).await?;
     Ok(Written {
-        entry,
+        entry: only(made)?,
         is_created: existing.is_none(),
     })
 }
@@ -143,23 +145,24 @@ pub(crate) async fn move_or_copy(call: Call, is_move: bool) -> Result<Response, 
         ),
     ];
     check_if(&call, &subjects).await?;
-    let target = Target {
-        parent_id: parent.node.id,
-        name: name.to_owned(),
-        is_overwrite,
+    let folder = parent.node.id;
+    let mut tx = call.cloud().base.begin();
+    let written = if matches!(depth, Depth::Shallow) && source.node.is_dir {
+        copy_shallow(&mut tx, &call.ctx(), (folder, name), existing.as_ref()).await?
+    } else {
+        let target = Target {
+            folder,
+            name: Some(name),
+            is_overwrite,
+        };
+        let how = if is_move {
+            Relocation::Move
+        } else {
+            Relocation::Copy
+        };
+        only(relocate(&mut tx, &call.ctx(), &[source.node.id], &target, how).await?)?
     };
-    let files = call.files();
-    let written = match (is_move, depth, source.node.is_dir) {
-        (true, _, _) => {
-            files
-                .relocate(call.user_id(), source.node.id, target)
-                .await?
-        }
-        (false, Depth::Shallow, true) => {
-            copy_shallow(&call, parent.node.id, name, existing.as_ref()).await?
-        }
-        (false, _, _) => files.copy(call.user_id(), source.node.id, target).await?,
-    };
+    tx.commit().await?;
     let instance = call.dav.instance().await?;
     Ok(written_response(&written, instance, false))
 }

@@ -1,6 +1,6 @@
 use acloud_base::Ctx;
+use acloud_base::passwords::hash_password;
 use acloud_people::invitations::{self, Invitation, NewInvitation};
-use acloud_people::passwords::hash_password;
 use acloud_people::users::User;
 use acloud_people::{By, Client};
 

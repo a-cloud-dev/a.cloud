@@ -1,3 +1,4 @@
+use crate::iam::By;
 use acloud_base::{Db, set_settings};
 use ipnet::IpNet;
 use sqlx::PgConnection;
@@ -22,7 +23,8 @@ pub(super) async fn load(connection: &mut PgConnection) -> Result<Vec<IpNet>> {
 }
 
 impl Access {
-    pub async fn save_refused(&self, ranges: &[String]) -> Result<()> {
+    pub async fn save_refused(&self, by: &By<'_>, ranges: &[String]) -> Result<()> {
+        self.require_administrator(by).await?;
         if ranges.len() > MOST {
             return Err(Error::invalid("refused", "too many networks"));
         }

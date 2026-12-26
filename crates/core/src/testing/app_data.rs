@@ -26,11 +26,7 @@ const GONE_OTHERWISE: [&str; 4] = [
 ];
 const NOT_THE_APPS: [&str; 1] = ["plugin_artwork"];
 
-const TAKEN_WHILE_ABSENT: [&str; 3] = [
-    "plugin_data_owners",
-    "notification_preferences",
-    "search_doc",
-];
+const TAKEN_WHILE_ABSENT: [&str; 2] = ["plugin_data_owners", "notification_preferences"];
 const UNGUARDED: &str = "SELECT name FROM unnest($1::text[]) AS name
     WHERE NOT EXISTS (SELECT 1 FROM pg_trigger t
         WHERE t.tgrelid = name::regclass AND t.tgname = 'only_installed_apps_write')

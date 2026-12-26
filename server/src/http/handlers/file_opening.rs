@@ -1,8 +1,8 @@
 use acloud_core::Cloud;
-use acloud_core::capabilities::{DefaultFor, FileGrant, Giving};
-use acloud_core::files::{Condition, Entry, Put};
+use acloud_core::capabilities::{DefaultFor, FileGrant, FileOpeners, Giving};
 use acloud_core::plugins::AssetVariant;
 use acloud_files::blobs::BlobStream;
+use acloud_files::{Clash, Entry, To};
 use acloud_plugins::OpensSection;
 use acloud_runtime::Caller;
 use axum::Extension;
@@ -10,12 +10,12 @@ use axum::http::HeaderMap;
 use laravel::prelude::*;
 
 use crate::http::handlers::plugin_api::{caller, refuse_other_sites};
-use crate::http::handlers::plugin_choices::{capabilities, refused};
+use crate::http::handlers::plugin_choices::{gifts, refused};
 use crate::http::middleware::zone::ResolvedZone;
 use crate::http::{Failure, Result};
 use crate::services::opening::{AppList, Opening, extension_of, openings};
-use crate::support::Account;
 use crate::support::plugin_page::address;
+use crate::support::{Account, drive};
 
 #[laravel::input]
 #[validate(authenticated)]
@@ -91,8 +91,8 @@ impl Person<'_> {
             node,
             can_write: sections.iter().any(|one| one.write),
         };
-        capabilities(cloud)
-            .give_opened_file(by, wanted)
+        gifts(cloud)
+            .give_opened(by, wanted)
             .await
             .map_err(refused)?
             .ok_or_else(not_found)?;
@@ -116,12 +116,12 @@ pub(crate) async fn open(
         account: &account,
     };
     let opening = person.opening(&cloud, &input.app).await?;
-    let entry = cloud.files.find(account.user.id, id).await?;
+    let entry = drive::entry(&cloud, account.user.id, id).await?;
     let opened = person.open(&cloud, &opening, &entry).await?;
     let extension = extension_of(&entry.name);
     if input.always && !extension.is_empty() {
-        capabilities(&cloud)
-            .set_open_default(person.default_for(&extension), &input.app)
+        FileOpeners::new(cloud.db.clone())
+            .set(person.default_for(&extension), &input.app)
             .await
             .map_err(refused)?;
     }
@@ -132,7 +132,8 @@ async fn template(cloud: &Cloud, scope: &str, opening: &Opening, path: &str) -> 
     let digest = opening.assets_digest.as_deref().ok_or_else(not_found)?;
     let asset = cloud
         .plugins
-        .live_asset(scope, &opening.app.id, digest, AssetVariant::Sealed, path)
+        .assets
+        .find(scope, &opening.app.id, digest, AssetVariant::Sealed, path)
         .await?
         .ok_or_else(not_found)?;
     let size = u64::try_from(asset.size).map_err(|_| not_found())?;
@@ -170,14 +171,13 @@ pub(crate) async fn create(
         true => input.name.clone(),
         false => format!("{}{suffix}", input.name),
     };
-    let name = cloud
-        .files
-        .unused_name(account.user.id, folder, &label)
-        .await?;
-    let (blob, ()) = cloud.files.blobs().store(stream, None, ()).await?;
-    let mut put = Put::new(folder, name, blob);
-    put.condition = Condition::MustNotExist;
-    let written = cloud.files.put(account.user.id, put).await?;
+    let (blob, ()) = cloud.blobs.store(stream, None, ()).await?;
+    let to = To::Folder {
+        id: folder,
+        name: &label,
+        clash: Clash::Rename,
+    };
+    let written = drive::put_at(&cloud, account.user.id, to, &blob, None).await?;
     person.open(&cloud, &opening, &written.entry).await
 }
 
@@ -194,16 +194,16 @@ pub(crate) async fn choose_default(
         account: &account,
     };
     let wanted = person.default_for(&input.extension);
-    let capabilities = capabilities(&cloud);
+    let openers = FileOpeners::new(cloud.db.clone());
     match &input.app {
         Some(app) => {
             let opening = person.opening(&cloud, app).await?;
             if opening.sections_for(&input.extension, "").next().is_none() {
                 return Err(not_found());
             }
-            capabilities.set_open_default(wanted, app).await
+            openers.set(wanted, app).await
         }
-        None => capabilities.unset_open_default(wanted, None).await,
+        None => openers.unset(wanted, None).await,
     }
     .map_err(refused)?;
     Ok(Redirect::back())

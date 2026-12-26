@@ -1,11 +1,9 @@
 pub mod agents;
-pub mod attempts;
 mod by;
 pub mod groups;
 mod homes;
 pub mod identity;
 pub mod invitations;
-pub mod passwords;
 mod person;
 mod person_named;
 pub mod profile;

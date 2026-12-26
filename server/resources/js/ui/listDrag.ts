@@ -1,6 +1,6 @@
 import type { DragEvent } from 'react'
 import type { ListShape } from './listMove'
-import { createStore } from './store'
+import { createStore } from '@/store'
 import { later } from './timers'
 import { showDragLabel } from './hooks/dnd'
 

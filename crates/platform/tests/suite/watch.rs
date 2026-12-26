@@ -2,7 +2,7 @@ use std::sync::Arc;
 use std::time::{Duration, SystemTime, UNIX_EPOCH};
 
 use acloud_core::capabilities::{CapabilityError, Claim, FileGrant, Work, WorkRest};
-use acloud_core::files::Target;
+use acloud_core::testing::filing::Target;
 use acloud_core::testing::plugin_store as store;
 use sqlx::{Connection, PgConnection};
 
@@ -78,9 +78,9 @@ async fn a_chosen_file_is_heard_once_however_often_it_changed() {
 
     assert_eq!(heard(&env).await, [format!("file.changed file:{chosen}")]);
     assert!(heard(&env).await.is_empty());
-    env.cloud.files.trash(ada, chosen).await.unwrap();
+    env.cloud.files().trash(ada, chosen).await.unwrap();
     assert_eq!(heard(&env).await, [format!("file.removed file:{chosen}")]);
-    env.cloud.files.restore(ada, chosen).await.unwrap();
+    env.cloud.files().restore(ada, chosen).await.unwrap();
     let back = heard_at(&env, now() + LATER).await;
     assert_eq!(back, [format!("file.changed file:{chosen}")]);
 }
@@ -101,7 +101,7 @@ async fn a_given_folder_names_the_files_that_changed_inside_it() {
     let added = file(&env, ada, deep, "added.txt", "new").await;
     rewrite(&env, ada, deep, "inner.txt", "two").await;
     env.cloud
-        .files
+        .files()
         .relocate(ada, moving, onto(given, "moved.txt"))
         .await
         .unwrap();
@@ -110,16 +110,16 @@ async fn a_given_folder_names_the_files_that_changed_inside_it() {
     assert_eq!(heard(&env).await, wanted);
 
     env.cloud
-        .files
+        .files()
         .relocate(ada, still, onto(top, "still.txt"))
         .await
         .unwrap();
-    env.cloud.files.trash(ada, deep).await.unwrap();
+    env.cloud.files().trash(ada, deep).await.unwrap();
     let mut gone = [still, inner, added].map(|id| format!("file.removed file:{id}"));
     gone.sort();
     assert_eq!(heard(&env).await, gone);
 
-    env.cloud.files.trash(ada, given).await.unwrap();
+    env.cloud.files().trash(ada, given).await.unwrap();
     assert_eq!(
         heard(&env).await,
         [format!("folder.withdrawn folder:{given}")]
@@ -133,13 +133,14 @@ async fn taking_back_the_choice_or_the_right_withdraws_and_says_nothing_after() 
     let top = root(&env, ada).await;
     let mine = folder(&env, ada, top, "mine").await;
     let shared = folder(&env, ada, top, "shared").await;
-    let grant = share(&env, shared, acloud_core::files::Permissions::READ).await;
+    let grant = share(&env, shared, acloud_files::Permissions::READ).await;
     give(&env, ada, mine, false).await.unwrap();
     give(&env, bob, shared, false).await.unwrap();
     assert!(heard(&env).await.is_empty());
 
     env.capabilities
-        .take_back_file(by(ada), mine)
+        .gifts
+        .take_back(by(ada), mine)
         .await
         .unwrap();
     assert_eq!(
@@ -217,7 +218,7 @@ async fn a_change_between_the_choice_and_the_first_walk_is_told() {
 
     file(&env, ada, given, "new.txt", "x").await;
     rewrite(&env, ada, top, "single.txt", "two").await;
-    env.cloud.files.trash(ada, gone).await.unwrap();
+    env.cloud.files().trash(ada, gone).await.unwrap();
 
     let mut wanted = [
         format!("file.changed file:{single}"),
@@ -278,14 +279,14 @@ async fn a_file_given_by_opening_is_dropped_after_90_days_and_a_chosen_one_stays
             node,
             can_write: false,
         };
-        let given = env.capabilities.give_opened_file(by(ada), wanted).await;
+        let given = env.capabilities.gifts.give_opened(by(ada), wanted).await;
         assert!(given.unwrap().is_some());
     }
 
     for (days, left) in [(89, 2), (91, 1)] {
         let later = now() + days * 24 * HOUR;
         env.capabilities.prepare_work(SCOPE, later).await.unwrap();
-        let given = env.capabilities.files_given_by(MAIN, ada).await.unwrap();
+        let given = env.capabilities.gifts.given_by(MAIN, ada).await.unwrap();
         assert_eq!(given.len(), left, "after {days} days");
         assert!(
             given
@@ -301,9 +302,8 @@ async fn heard_while_resting(env: &Env, rest: &WorkRest) -> Vec<String> {
         found = heard(env).await;
         Ok::<_, CapabilityError>(())
     };
-    rest.turn(&env.capabilities, (SCOPE, now()), look)
-        .await
-        .unwrap();
+    let watched = (&env.capabilities.work, &env.capabilities.gifts);
+    rest.turn(watched, (SCOPE, now()), look).await.unwrap();
     found
 }
 

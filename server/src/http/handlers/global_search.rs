@@ -4,15 +4,15 @@ use acloud_api::{Person, SearchAnswer};
 use acloud_base::secret::unix_now;
 use acloud_core::Cloud;
 use acloud_core::access::{TargetKind, decide};
-use acloud_core::files::PlaceFilter;
-use acloud_core::search::{Kind, Mode, Patience, Request};
+use acloud_files::{Of, Search, Within};
+use acloud_search::{Kind, Mode, Patience, Query as Asked};
 use laravel::config::Section;
 use laravel::prelude::*;
 
 use crate::config::ClusterConfig;
 use crate::http::Result;
 use crate::http::middleware::zone;
-use crate::support::{Account, places, search_views, views};
+use crate::support::{Account, drive, places, search_views, views};
 
 const PART_TIMEOUT: Duration = Duration::from_millis(400);
 const DEFAULT_LIMIT: u32 = 5;
@@ -44,10 +44,9 @@ impl Term {
     }
 }
 
-pub fn request(me: i64, term: &Term, mode: Mode, limit: usize) -> Request {
-    Request {
-        user: me,
-        query: term.q.trim().to_owned(),
+pub fn request(term: &Term, mode: Mode, limit: usize) -> Asked {
+    Asked {
+        text: term.q.trim().to_owned(),
         mode,
         patience: term.patience(),
         kinds: term
@@ -106,15 +105,14 @@ async fn files(
     query: &str,
     limit: usize,
 ) -> Result<Vec<acloud_api::FileEntry>> {
-    let found = cloud
-        .files
-        .search_in(
-            me,
-            query,
-            i64::try_from(limit).unwrap_or(5),
-            PlaceFilter::Any,
-        )
-        .await?;
+    let search = Search {
+        text: query,
+        within: Within::Everything,
+        is_dir: None,
+        types: &[],
+    };
+    let most = u16::try_from(limit).unwrap_or(5);
+    let found = drive::first(cloud, me, Of::Matching(&search), most).await?;
     let mut entries = views::file_entries(&found);
     places::fill(cloud, me, &mut entries).await;
     Ok(entries)
@@ -179,12 +177,9 @@ async fn answer(
         _ => Mode::Instant,
     };
     let (snapshot, trust) = zone::resolve_request_trust(http_request, &cloud, cluster).await?;
-    let req = request(me, &term, mode, limit);
+    let req = request(&term, mode, limit);
     if query.is_empty() || term.mode.is_some() {
-        let found = cloud
-            .search
-            .search_in_trust(&req, &snapshot, &trust)
-            .await?;
+        let found = cloud.find_in_trust(me, &req, (&snapshot, &trust)).await?;
         return Ok(Json(search_views::answer(&found, |offset| {
             offset.to_string()
         })));
@@ -192,7 +187,7 @@ async fn answer(
     let budget = term.patience().or_longer(PART_TIMEOUT);
     let can = |app| decide(&snapshot, &trust, TargetKind::App, app).is_allowed();
     let (found, files, people) = tokio::join!(
-        cloud.search.search_in_trust(&req, &snapshot, &trust),
+        cloud.find_in_trust(me, &req, (&snapshot, &trust)),
         gated_part(
             can("files"),
             ("files", budget),

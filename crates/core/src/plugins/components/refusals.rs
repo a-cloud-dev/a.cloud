@@ -2,7 +2,7 @@ use std::collections::BTreeSet;
 
 use sqlx::PgConnection;
 
-use super::super::Plugins;
+use super::super::Generations;
 use super::interface::Interface;
 use super::ports::{is_port_capability, port_capability};
 
@@ -105,8 +105,8 @@ pub(super) async fn decide(
     Ok(())
 }
 
-impl Plugins {
-    pub async fn component_refusals(&self, scope: &str) -> crate::Result<ComponentRefusals> {
+impl Generations {
+    pub async fn refusals(&self, scope: &str) -> crate::Result<ComponentRefusals> {
         let mut connection = self.db.acquire().await?;
         load(&mut connection, scope).await
     }

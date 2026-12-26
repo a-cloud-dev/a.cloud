@@ -2,8 +2,9 @@ use std::sync::LazyLock;
 
 use sqlx::PgConnection;
 
+use super::FileGifts;
 use super::changes::{Change, Seen, Watch, first_walk, follow, publish};
-use crate::capabilities::{Capabilities, CapabilityResult};
+use crate::capabilities::CapabilityResult;
 
 const LISTENING: &str = include_str!("../../../sql/plugins/file_watch_listening.sql");
 const DUE: &str = include_str!("../../../sql/plugins/file_watch_due.sql");
@@ -45,11 +46,8 @@ enum Holding {
     Reachable { is_dir: bool },
 }
 
-impl Capabilities {
-    pub(crate) async fn watch_files(&self, scope: &str, now: i64) -> bool {
-        if self.files.is_none() {
-            return false;
-        }
+impl FileGifts {
+    pub(in crate::capabilities) async fn watch(&self, scope: &str, now: i64) -> bool {
         let due = self.due_roots(scope, now).await;
         let is_anything_due = !due.is_empty();
         for (tenant, plugin, root) in due {
@@ -72,7 +70,7 @@ impl Capabilities {
             .bind(scope)
             .bind(now - RECHECK)
             .bind(now)
-            .fetch_all(&self.db)
+            .fetch_all(&self.access.db)
             .await
             .unwrap_or_else(|error| {
                 tracing::warn!(%error, "the given folders could not be listed");
@@ -87,7 +85,7 @@ impl Capabilities {
             .bind(watch.plugin)
             .bind(watch.root)
             .bind(until)
-            .execute(&self.db)
+            .execute(&self.access.db)
             .await;
         if let Err(error) = postponed {
             tracing::warn!(%error, plugin = watch.plugin, root = watch.root, "a given folder could not be put off");
@@ -96,7 +94,7 @@ impl Capabilities {
 
     async fn watch_root(&self, watch: Watch<'_>, now: i64) -> CapabilityResult<()> {
         let holding = self.holding(watch).await?;
-        let mut tx = self.db.begin().await?;
+        let mut tx = self.access.db.begin().await?;
         let name = format!(
             "file-watch:{}:{}:{}",
             watch.tenant, watch.plugin, watch.root
@@ -119,7 +117,7 @@ impl Capabilities {
             .bind(watch.tenant)
             .bind(watch.plugin)
             .bind(watch.root)
-            .fetch_all(&self.db)
+            .fetch_all(&self.access.db)
             .await?;
         if givers.is_empty() {
             return Ok(Holding::Nothing);
@@ -128,7 +126,7 @@ impl Capabilities {
             return Ok(Holding::Unheard);
         }
         for person in givers {
-            if let Some(entry) = self.seen(person, &[watch.root]).await?.first()
+            if let Some(entry) = self.access.seen(person, &[watch.root]).await?.first()
                 && entry.node.trashed_at.is_none()
             {
                 let is_dir = entry.node.is_dir;
@@ -144,7 +142,7 @@ impl Capabilities {
             .bind(watch.tenant)
             .bind(watch.plugin)
             .bind(watch.root)
-            .fetch_one(&self.db)
+            .fetch_one(&self.access.db)
             .await?)
     }
 }

@@ -1,17 +1,14 @@
 use crate::error::Result;
 use crate::lex::{self, Kind, Token};
-use crate::repo::{Repo, SourceFile, is_generated, is_vendored, line_of};
-use crate::report::{Findings, Violation};
+use crate::repo::{Repo, SourceFile};
+use crate::report::Findings;
 
 const PROBLEM: &str = "comment";
 const FIX: &str = "delete it; if the code needs explaining, rename the item or extract a function so the code says it. Project knowledge belongs in AGENTS.md or docs/.";
 
 pub fn run(repo: &Repo) -> Result<Findings> {
     let mut findings = Findings::default();
-    for file in repo.files("", &["rs"])? {
-        if is_generated(&file.rel, &file.text) || is_vendored(&file.rel) {
-            continue;
-        }
+    for file in repo.written_files("", &["rs"])? {
         findings.scanned += 1;
         inspect(&file, &mut findings);
     }
@@ -25,16 +22,10 @@ fn inspect(file: &SourceFile, findings: &mut Findings) {
     match rust_comment_offsets(&file.text) {
         Ok(offsets) => {
             for offset in offsets {
-                let line = line_of(&file.text, offset);
-                findings.push(Violation::new(&file.rel, line, PROBLEM, FIX));
+                findings.at(file, offset, PROBLEM, FIX);
             }
         }
-        Err(message) => findings.push(Violation::new(
-            &file.rel,
-            1,
-            format!("cannot parse, so comments cannot be ruled out: {message}"),
-            "fix the syntax error first",
-        )),
+        Err(message) => findings.unreadable(&file.rel, &message, "comments cannot be ruled out"),
     }
 }
 
@@ -103,6 +94,7 @@ fn block_comment_len(rest: &str) -> usize {
 mod tests {
     use super::*;
     use crate::testkit::fixture;
+    use crate::text::line_of;
 
     fn lines(text: &str) -> Vec<usize> {
         rust_comment_offsets(text)

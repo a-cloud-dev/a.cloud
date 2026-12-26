@@ -1,4 +1,4 @@
-use super::super::Plugins;
+use super::super::Inventory;
 
 const PARTS: &str = include_str!("../../../sql/plugins/component_permanent_parts.sql");
 
@@ -45,7 +45,7 @@ impl Row {
     }
 }
 
-impl Plugins {
+impl Inventory {
     pub async fn permanent_parts(&self, scope: &str) -> crate::Result<Vec<PermanentPart>> {
         let rows: Vec<Row> = sqlx::query_as(PARTS)
             .bind(scope)

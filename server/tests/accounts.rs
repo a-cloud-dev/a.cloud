@@ -276,7 +276,14 @@ async fn an_address_signs_its_owner_in_even_if_somebody_is_called_like_it(app: A
         quota_bytes: None,
     };
     cloud.users.update(ben.user.id, &update).await.expect("ben");
-    let changed = cloud.users.set_password(eve.user.id, EVES.to_owned()).await;
+    let changed = cloud
+        .users
+        .change_password(
+            eve.user.id,
+            EVES.to_owned(),
+            acloud_core::users::PasswordBy::Owner { keep_apps: true },
+        )
+        .await;
     changed.expect("eve");
 
     app.post("/login")

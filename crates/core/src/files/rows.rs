@@ -17,15 +17,6 @@ pub(crate) struct EntryRow {
     pub team_id: Option<i64>,
 }
 
-#[derive(sqlx::FromRow)]
-pub(crate) struct ChildRow {
-    #[sqlx(flatten)]
-    pub row: EntryRow,
-    pub kind: i16,
-    pub sharer_username: Option<String>,
-    pub clashes: Option<Vec<String>>,
-}
-
 impl EntryRow {
     pub(crate) fn into_entry(self) -> Entry {
         Entry {
@@ -42,11 +33,5 @@ impl EntryRow {
             has_preview: self.has_preview,
             team_id: self.team_id,
         }
-    }
-}
-
-impl ChildRow {
-    pub(crate) const fn is_mount(&self) -> bool {
-        self.kind == 1
     }
 }

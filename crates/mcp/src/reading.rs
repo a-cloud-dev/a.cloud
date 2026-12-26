@@ -1,3 +1,4 @@
+use acloud_files::Of;
 use serde_json::{Value, json};
 
 use crate::args::Args;
@@ -7,7 +8,9 @@ use crate::untrusted;
 
 const DEFAULT_READ: i64 = 16 * 1024;
 const MAX_READ: i64 = 64 * 1024;
-const MAX_ITEMS: i64 = 200;
+const MAX_ITEMS: u16 = 200;
+const MOST_FOUND: u16 = 200;
+const MOST_RECENT: u16 = 500;
 const MAX_SEARCH: i64 = 50;
 
 fn is_text(mime: &str, name: &str) -> bool {
@@ -35,7 +38,7 @@ fn listing(entries: &[Value], note: &str) -> Value {
 pub async fn search(ctx: &Ctx<'_>, args: &Args<'_>) -> Outcome {
     let query = args.text("query")?;
     let limit = args.opt_int("limit")?.unwrap_or(20).clamp(1, MAX_SEARCH);
-    let found = ctx.cloud.files.search(ctx.user(), query, 200).await?;
+    let found = ctx.found(query, MOST_FOUND).await?;
     let mut items = Vec::new();
     for entry in found {
         if items.len() >= usize::try_from(limit).unwrap_or(0) {
@@ -59,7 +62,7 @@ pub async fn list_folder(ctx: &Ctx<'_>, args: &Args<'_>) -> Outcome {
             if !folder.node.is_dir {
                 return Err(Refused::Invalid("that is a file, not a folder".to_owned()));
             }
-            ctx.cloud.files.children(ctx.user(), id).await?
+            ctx.listed(Of::Folder(id), MAX_ITEMS).await?
         }
         None => {
             let mut roots = Vec::new();
@@ -73,7 +76,7 @@ pub async fn list_folder(ctx: &Ctx<'_>, args: &Args<'_>) -> Outcome {
     };
     let items: Vec<Value> = entries
         .iter()
-        .take(usize::try_from(MAX_ITEMS).unwrap_or(200))
+        .take(usize::from(MAX_ITEMS))
         .map(describe)
         .collect();
     Ok(Done {
@@ -98,7 +101,7 @@ pub async fn read_text(ctx: &Ctx<'_>, args: &Args<'_>) -> Outcome {
         return Err(Refused::Invalid("only text files can be read".to_owned()));
     }
     let most = u64::try_from(limit).unwrap_or(0) + 1;
-    let mut bytes = ctx.cloud.files.blobs().start(blob, most).await?;
+    let mut bytes = ctx.cloud.blobs.start(blob, most).await?;
     let is_truncated = i64::try_from(bytes.len()).unwrap_or(i64::MAX) > limit;
     bytes.truncate(usize::try_from(limit).unwrap_or(0));
     let content = String::from_utf8_lossy(&bytes).into_owned();
@@ -111,7 +114,7 @@ pub async fn read_text(ctx: &Ctx<'_>, args: &Args<'_>) -> Outcome {
 
 pub async fn activity(ctx: &Ctx<'_>, args: &Args<'_>) -> Outcome {
     let limit = args.opt_int("limit")?.unwrap_or(20).clamp(1, MAX_SEARCH);
-    let recent = ctx.cloud.files.recent(ctx.user(), 500).await?;
+    let recent = ctx.listed(Of::Recent, MOST_RECENT).await?;
     let mut items = Vec::new();
     for entry in recent {
         if items.len() >= usize::try_from(limit).unwrap_or(0) {
