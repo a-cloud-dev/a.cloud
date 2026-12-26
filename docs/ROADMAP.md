@@ -15,6 +15,7 @@ The built-in web pages for wiki, projects, calendar, contacts, chat, meetings an
 ## Later
 
 - Confirming an address by a mailed link. The server can send messages, the link is not built; until then an administrator confirms it in the user list.
+- Notices for groups and team folders: when a group is given a file or a team folder, each member is told once, not the one who shares and not who has it already. Today only a person who is given a file directly is told.
 - Apps give the words of a file, so that `crates/extract` can go:
   1. An app names in its manifest the kinds of files it reads (PDF: the PDF app, DOCX, XLSX and PPTX: Office), open to every author.
   2. The host calls it with the file and gets the words back, with limits for time, memory and length. It runs once per content, and the words are kept as today.
