@@ -7,6 +7,7 @@ use crate::users::person_named;
 use crate::{Error, Result};
 
 const CLEANUP_ONE_IN: u8 = 128;
+const KEPT_SECONDS: i64 = 24 * 60 * 60;
 
 const RESERVE_LOGIN: &str = concat!(
     "INSERT INTO login_attempts (key, attempts, started)
@@ -76,15 +77,20 @@ impl Attempts {
 
     async fn settle(&self, key: String, attempts: i32) -> Result<Reservation> {
         if rand::random::<u8>() < u8::MAX / CLEANUP_ONE_IN {
-            sqlx::query("DELETE FROM login_attempts WHERE started <= $1")
-                .bind(unix_now() - self.window)
-                .execute(&self.db)
-                .await?;
+            self.forget_old().await?;
         }
         if attempts > self.limit {
             return Err(Error::Throttled);
         }
         Ok(Reservation { key })
+    }
+
+    async fn forget_old(&self) -> Result<()> {
+        sqlx::query("DELETE FROM login_attempts WHERE started <= $1")
+            .bind(unix_now() - KEPT_SECONDS)
+            .execute(&self.db)
+            .await?;
+        Ok(())
     }
 
     pub(crate) async fn release(&self, reservation: &Reservation) -> Result<()> {
@@ -114,5 +120,53 @@ pub fn address_key(address: &str) -> String {
         }
         Ok(std::net::IpAddr::V4(v4)) => v4.to_string(),
         Err(_) => address.to_owned(),
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    const SHORT: Duration = Duration::from_secs(60);
+    const LONG: Duration = Duration::from_secs(15 * 60);
+
+    async fn age(db: &PgPool, seconds: i64) -> Result<()> {
+        sqlx::query("UPDATE login_attempts SET started = started - $1")
+            .bind(seconds)
+            .execute(db)
+            .await?;
+        Ok(())
+    }
+
+    async fn kept(db: &PgPool) -> Result<i64> {
+        Ok(sqlx::query_scalar("SELECT count(*) FROM login_attempts")
+            .fetch_one(db)
+            .await?)
+    }
+
+    #[sqlx::test]
+    async fn cleaning_for_a_short_window_keeps_what_a_longer_one_still_counts(db: PgPool) {
+        let codes = Attempts::new(db.clone(), 1, LONG);
+        let links = Attempts::new(db.clone(), 1, SHORT);
+        codes.reserve("2fa|1").await.unwrap();
+        age(&db, 10 * 60).await.unwrap();
+
+        links.forget_old().await.unwrap();
+
+        assert!(matches!(
+            codes.reserve("2fa|1").await,
+            Err(Error::Throttled)
+        ));
+    }
+
+    #[sqlx::test]
+    async fn attempts_of_the_day_before_are_forgotten(db: PgPool) {
+        let links = Attempts::new(db.clone(), 1, SHORT);
+        links.reserve("link|1").await.unwrap();
+        age(&db, 24 * 60 * 60).await.unwrap();
+
+        links.forget_old().await.unwrap();
+
+        assert_eq!(kept(&db).await.unwrap(), 0);
     }
 }
