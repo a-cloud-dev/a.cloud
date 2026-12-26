@@ -286,7 +286,7 @@ area = "links"
 title = "Public share links with password and expiry"
 status = "done"
 endpoints = ["GET /s/{token}", "GET /s/{token}/folders/{id}", "POST /s/{token}/unlock", "GET /s/{token}/files/{id}/content", "GET /s/{token}/files/{id}/thumbnail"]
-tests = ["server/tests/sharing.rs::password_protected_links_open_only_after_unlocking", "server/tests/sharing.rs::a_link_stops_working_when_the_expiry_set_later_has_passed", "crates/core/tests/it/sharing_2.rs::links_are_confined_to_their_subtree_and_respect_expiry_and_sharer"]
+tests = ["server/tests/sharing.rs::password_protected_links_open_only_after_unlocking", "server/tests/sharing.rs::a_link_stops_working_when_the_expiry_set_later_has_passed", "crates/core/tests/it/sharing_2.rs::links_are_confined_to_their_subtree_and_respect_expiry_and_sharer", "crates/core/tests/it/link_tree.rs::a_link_finds_only_what_it_shows", "crates/core/tests/it/link_tree.rs::a_guest_finds_a_file_of_a_link_without_a_walk_through_the_tree", "server/tests/sharing.rs::thumbnails_of_a_link_count_as_transfers"]
 [feature.ui]
 route = "/s/{token}"
 control = "Public share page, Unlock form"
@@ -1121,7 +1121,7 @@ area = "admin"
 title = "Set the name and logo of the server, the default language and start page, which apps are on, and the sharing policy for public links (off, expiry, password), enforced through an IAM rule"
 status = "done"
 endpoints = ["GET /admin/settings", "PUT /admin/settings", "POST /admin/settings/logo", "DELETE /admin/settings/logo", "GET /instance/logo"]
-tests = ["server/tests/instance_settings.rs::only_administrators_change_the_instance_and_every_page_carries_it", "server/tests/instance_settings.rs::switching_links_off_blocks_them_through_an_iam_rule", "server/tests/instance_settings.rs::the_sharing_policy_fills_in_the_terms_of_new_links", "server/tests/instance_settings.rs::the_logo_is_validated_reencoded_and_served_publicly"]
+tests = ["server/tests/instance_settings.rs::only_administrators_change_the_instance_and_every_page_carries_it", "server/tests/instance_settings.rs::switching_links_off_blocks_them_through_an_iam_rule", "server/tests/instance_settings.rs::the_sharing_policy_fills_in_the_terms_of_new_links", "crates/core/tests/it/link_rules.rs::a_changed_link_keeps_the_password_the_server_asks_for", "crates/core/tests/it/link_rules.rs::a_changed_link_keeps_an_end_when_the_server_asks_for_one", "crates/core/tests/it/link_rules.rs::no_link_is_changed_while_links_are_off", "server/tests/instance_settings.rs::the_logo_is_validated_reencoded_and_served_publicly"]
 [feature.ui]
 route = "/admin/settings"
 control = "Name, logo, apps and sharing policy"

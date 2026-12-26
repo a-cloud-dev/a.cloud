@@ -20,7 +20,6 @@ pub mod pictures;
 pub mod places;
 pub mod plugin_page;
 pub mod props;
-pub mod public_tree;
 pub mod render;
 pub mod retention;
 pub mod search_views;
