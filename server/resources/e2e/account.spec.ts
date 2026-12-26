@@ -81,10 +81,10 @@ test('a page whose sign-in was ended on another device leads to the sign-in and 
   await expect(page).toHaveURL(/\/account\/security$/)
 
   await page.goto('/account/apps')
-  await page.getByLabel('App name').fill('Laptop')
+  await page.getByLabel('Device').fill('Laptop')
   await endAllOthers()
   await page.getByRole('button', { name: 'Create' }).click()
   await expect(page.getByRole('alert')).toBeVisible()
-  await expect(page.getByLabel('App name')).toHaveValue('Laptop')
+  await expect(page.getByLabel('Device')).toHaveValue('Laptop')
   await other.close()
 })
