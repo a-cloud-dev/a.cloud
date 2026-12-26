@@ -164,6 +164,12 @@ Run `gh workflow enable` once per workflow that should run again. Then update th
 
 While the other workflows are off, a version is published in this order, here with v0.7.0. The version is already in `Cargo.toml`, `.release-please-manifest.json` and the Compose files; `cargo xtask verify` compares them.
 
+Before the tag, run the comparison of the SDK with this checkout, in the SDK that goes with the release. Nothing else runs it, and it has to pass:
+
+```sh
+ACLOUD_SOURCE=<this checkout> cargo test -p acloud --all-features --test wit_copies --test reading -- --ignored
+```
+
 1. Switch Actions on as above and look at `gh workflow list --all`: only `db-image` may be active. `ci` and `image` would start with the tag too, so switch off what is on with `gh workflow disable <workflow>`.
 
    ```sh
