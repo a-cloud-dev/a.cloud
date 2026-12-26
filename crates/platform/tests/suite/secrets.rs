@@ -1,6 +1,6 @@
-use acloud_core::capabilities::sql::SecretVault;
 use acloud_core::capabilities::{CapabilityError, Invocation, Principal};
 use acloud_core::testing::plugin_store as store;
+use acloud_store::SecretVault;
 
 use crate::capture::Captured;
 use crate::harness::{Env, NOTES, OTHER, SCOPE, TestVault};

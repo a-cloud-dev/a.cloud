@@ -24,7 +24,6 @@ mod old_app_data;
 pub mod outgoing;
 mod passwords;
 pub mod plugins;
-mod pools;
 pub mod profile;
 pub mod search;
 pub mod security_overview;
@@ -230,7 +229,7 @@ impl Cloud {
 }
 
 fn pool(max_connections: u32) -> PgPoolOptions {
-    pools::options()
+    acloud_base::pool::options()
         .max_connections(max_connections)
         .acquire_timeout(ACQUIRE_TIMEOUT)
         .idle_timeout(IDLE)

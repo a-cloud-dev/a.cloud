@@ -4,7 +4,6 @@ use sqlx::{PgConnection, Postgres};
 use super::{ApprovedServer, Servers};
 use crate::capabilities::audit::record;
 use crate::capabilities::settings::require_operator;
-use crate::capabilities::sql::lock_plugin;
 use crate::capabilities::{CapabilityError, CapabilityResult};
 use crate::plugins::commit_rights;
 
@@ -171,7 +170,7 @@ impl Servers {
     ) -> CapabilityResult<()> {
         checked(server)?;
         let mut tx = self.db.begin().await?;
-        lock_plugin(&mut tx, plugin).await?;
+        acloud_store::lock_app(&mut tx, plugin).await?;
         require_operator(&mut tx, operator).await?;
         refuse_entered(&mut tx, (tenant, plugin), server).await?;
         let replaced = make_room(&mut tx, (tenant, plugin), &server.need).await?;
@@ -212,7 +211,7 @@ impl Servers {
         operator: i64,
     ) -> CapabilityResult<()> {
         let mut tx = self.db.begin().await?;
-        lock_plugin(&mut tx, plugin).await?;
+        acloud_store::lock_app(&mut tx, plugin).await?;
         require_operator(&mut tx, operator).await?;
         let allowed: Option<ApprovedServer> = sqlx::query_as(ALLOW)
             .bind(tenant)
@@ -235,7 +234,7 @@ impl Servers {
         operator: i64,
     ) -> CapabilityResult<()> {
         let mut tx = self.db.begin().await?;
-        lock_plugin(&mut tx, plugin).await?;
+        acloud_store::lock_app(&mut tx, plugin).await?;
         require_operator(&mut tx, operator).await?;
         sqlx::query(FORGET)
             .bind(tenant)

@@ -12,6 +12,7 @@ testing = []
 [dependencies]
 acloud-core.workspace = true
 acloud-runtime = { path = "../runtime" }
+acloud-store.workspace = true
 async-trait = "0.1"
 ipnet = "2"
 nix = { version = "0.32", default-features = false, features = ["net"] }
@@ -28,6 +29,7 @@ url = "2"
 acloud-files.workspace = true
 acloud-base.workspace = true
 acloud-platform = { path = ".", features = ["testing"] }
+acloud-store = { workspace = true, features = ["testing"] }
 acloud-core = { workspace = true, features = ["testing"] }
 base64.workspace = true
 blake3.workspace = true

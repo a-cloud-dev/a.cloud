@@ -1,6 +1,6 @@
 use std::time::Duration;
 
-use acloud_core::capabilities::{ApprovedServer, CapabilityError, servers};
+use acloud_core::capabilities::{ApprovedServer, CapabilityError, purge_app, servers};
 use acloud_core::plugins::ArtifactRef;
 use acloud_core::testing::holds::{audit_details, drop_server, hold_audit, hold_server};
 use acloud_platform::Outbound;
@@ -89,10 +89,16 @@ async fn two_entries_at_once_leave_one_for_a_single_need() {
 async fn deleting_the_data_of_a_removed_app_leaves_no_entry() {
     let env = Env::new().await;
     approve(&env, &server("requests", OWN, 443)).await;
-    assert!(env.sql.purge(NOTES, env.ada).await.is_err());
+    assert!(
+        purge_app(&env.cloud, &env.sql, NOTES, env.ada)
+            .await
+            .is_err()
+    );
     env.remove(NOTES).await;
 
-    env.sql.purge(NOTES, env.ada).await.unwrap();
+    purge_app(&env.cloud, &env.sql, NOTES, env.ada)
+        .await
+        .unwrap();
 
     assert!(hosts(&env).await.is_empty());
 }

@@ -4,11 +4,11 @@ use std::time::Instant;
 use sqlx::postgres::PgConnectOptions;
 use sqlx::{Executor, PgPool};
 
-use super::bounded::Bounded;
-use super::names::StoreName;
-use super::turns::Queue;
-use super::{Login, SqlHost, locked};
-use crate::capabilities::{CapabilityError, CapabilityResult};
+use crate::bounded::Bounded;
+use crate::names::StoreName;
+use crate::turns::Queue;
+use crate::{Error, Result};
+use crate::{Login, Stores, locked};
 
 const SESSION: &str = "SELECT set_config(name, value, false) FROM unnest($1::text[], $2::text[])
     AS wanted (name, value)";
@@ -23,20 +23,20 @@ const STORE: &str = "SELECT s.schema_name, s.authority IS NOT DISTINCT FROM p.au
     LEFT JOIN plugin_component_publishers p ON p.plugin_id = s.plugin_id
     WHERE s.plugin_id = $1";
 
-impl SqlHost {
-    pub(super) async fn schema_of(&self, plugin: &str) -> CapabilityResult<StoreName> {
+impl Stores {
+    pub(crate) async fn schema_of(&self, plugin: &str) -> Result<StoreName> {
         let found: Option<(StoreName, bool)> = sqlx::query_as(STORE)
             .bind(plugin)
             .fetch_optional(&self.inner.db)
             .await?;
         match found {
             Some((schema, true)) => Ok(schema),
-            Some((_, false)) => Err(CapabilityError::Denied),
-            None => Err(CapabilityError::Invalid("the plugin has no store".into())),
+            Some((_, false)) => Err(Error::Denied),
+            None => Err(Error::Invalid("the plugin has no store".into())),
         }
     }
 
-    pub(super) async fn login(&self, plugin: &str, tenant: &str) -> CapabilityResult<Login> {
+    pub(crate) async fn login(&self, plugin: &str, tenant: &str) -> Result<Login> {
         let schema = self.schema_of(plugin).await?;
         let key = (plugin.to_owned(), tenant.to_owned());
         if let Some(login) = locked(&self.inner.pools).get(&key) {
@@ -59,13 +59,10 @@ impl SqlHost {
             .clone())
     }
 
-    pub(super) fn bounded(
-        &self,
-        options: PgConnectOptions,
-    ) -> CapabilityResult<(Bounded, PgConnectOptions)> {
+    pub(crate) fn bounded(&self, options: PgConnectOptions) -> Result<(Bounded, PgConnectOptions)> {
         Bounded::start(options, self.inner.limits.exchange_bytes()).map_err(|error| {
             tracing::error!(%error, "the database relay cannot start");
-            CapabilityError::Unavailable
+            Error::Unavailable
         })
     }
 
@@ -89,7 +86,7 @@ impl SqlHost {
             .into_iter()
             .map(|(name, value)| (name.to_owned(), value))
             .unzip();
-        crate::pools::options()
+        acloud_base::pool::options()
             .max_connections(limits.connections_per_login)
             .min_connections(0)
             .idle_timeout(limits.idle_timeout)
@@ -105,11 +102,7 @@ impl SqlHost {
             .connect_lazy_with(options)
     }
 
-    pub(super) async fn require_space(
-        &self,
-        plugin: &str,
-        statement: &str,
-    ) -> CapabilityResult<()> {
+    pub(crate) async fn require_space(&self, plugin: &str, statement: &str) -> Result<()> {
         let grows = statement
             .split(|c: char| !c.is_ascii_alphabetic())
             .any(|word| {
@@ -137,7 +130,7 @@ impl SqlHost {
             }
         };
         if bytes > limits.max_stored_bytes {
-            return Err(CapabilityError::Limit("the plugin store is full".into()));
+            return Err(Error::Limit("the plugin store is full".into()));
         }
         Ok(())
     }

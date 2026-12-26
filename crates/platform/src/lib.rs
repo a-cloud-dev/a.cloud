@@ -22,12 +22,13 @@ mod work;
 use std::sync::Arc;
 
 use acloud_core::capabilities::{
-    Capabilities, CapabilityError, Invocation as CoreInvocation, Principal, grant, sql::SqlHost,
+    Capabilities, CapabilityError, Invocation as CoreInvocation, Principal, grant,
 };
 use acloud_runtime::{
     Fault, FaultKind, Identity, Invocation, PlatformInterface, PlatformProvider, PlatformSession,
     WitError,
 };
+use acloud_store::Stores;
 use async_trait::async_trait;
 
 pub use http::{Lookup, Outbound};
@@ -72,7 +73,7 @@ pub enum PlatformError {
 
 pub struct Platform {
     capabilities: Capabilities,
-    sql: SqlHost,
+    sql: Stores,
     interfaces: Vec<PlatformInterface>,
     gateway: Arc<http::Gateway>,
 }
@@ -80,7 +81,7 @@ pub struct Platform {
 impl Platform {
     pub fn new(
         capabilities: Capabilities,
-        sql: SqlHost,
+        sql: Stores,
         border: Border,
     ) -> Result<Arc<Self>, PlatformError> {
         let outbound = Outbound {
@@ -92,7 +93,7 @@ impl Platform {
 
     pub fn with_outbound(
         capabilities: Capabilities,
-        sql: SqlHost,
+        sql: Stores,
         outbound: Outbound,
     ) -> Result<Arc<Self>, PlatformError> {
         Ok(Arc::new(Self {

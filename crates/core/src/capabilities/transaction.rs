@@ -1,4 +1,4 @@
-use serde_json::Value;
+use acloud_store::{Rows, Session, Value};
 
 use super::FoundEntry;
 use super::blobs::CallBlobs;
@@ -7,7 +7,6 @@ use super::indexing::{entry_effect, removal_effect};
 use super::live::changed_effect;
 use super::news::told_effect;
 use super::pending::Pending;
-use super::sql::{Rows, SqlSession, SqlValue};
 use super::work::{self, Effect, NewJob, require_queue_room};
 use super::{Capabilities, CapabilityError, CapabilityResult, Invocation};
 use super::{Notice, RoomGuard, SearchEntry};
@@ -19,7 +18,7 @@ const MAX_SAVEPOINTS: usize = 16;
 pub struct PlatformTransaction {
     capabilities: Capabilities,
     invocation: Invocation,
-    sql: SqlSession,
+    sql: Session,
     pending: Pending,
     marks: Vec<Pending>,
     waiting: Option<usize>,
@@ -27,7 +26,7 @@ pub struct PlatformTransaction {
 }
 
 impl PlatformTransaction {
-    pub fn new(capabilities: Capabilities, invocation: Invocation, sql: SqlSession) -> Self {
+    pub fn new(capabilities: Capabilities, invocation: Invocation, sql: Session) -> Self {
         Self {
             capabilities,
             invocation,
@@ -43,12 +42,8 @@ impl PlatformTransaction {
         self.is_open_without_store || self.sql.holds_transaction()
     }
 
-    pub async fn query(
-        &mut self,
-        statement: &str,
-        parameters: &[SqlValue],
-    ) -> CapabilityResult<Rows> {
-        self.sql.query(statement, parameters).await
+    pub async fn query(&mut self, statement: &str, parameters: &[Value]) -> CapabilityResult<Rows> {
+        Ok(self.sql.query(statement, parameters).await?)
     }
 
     pub async fn begin(&mut self) -> CapabilityResult<()> {
@@ -59,7 +54,7 @@ impl PlatformTransaction {
         }
         self.forget();
         if self.sql.has_store().await? {
-            self.sql.begin().await
+            Ok(self.sql.begin().await?)
         } else {
             self.is_open_without_store = true;
             Ok(())
@@ -77,10 +72,10 @@ impl PlatformTransaction {
                 .await;
         }
         if effects.is_empty() {
-            return self.sql.commit().await;
+            return Ok(self.sql.commit().await?);
         }
-        let effects = serde_json::to_value(&effects).unwrap_or(Value::Null);
-        self.sql.commit_with(&self.invocation.scope, &effects).await
+        let scope = &self.invocation.scope;
+        Ok(self.sql.commit_emitting(scope, &effects).await?)
     }
 
     fn forget(&mut self) {
@@ -94,7 +89,7 @@ impl PlatformTransaction {
         if std::mem::take(&mut self.is_open_without_store) {
             return Ok(());
         }
-        self.sql.rollback().await
+        Ok(self.sql.rollback().await?)
     }
 
     pub async fn savepoint(&mut self) -> CapabilityResult<()> {
@@ -128,7 +123,7 @@ impl PlatformTransaction {
         if outcome.is_err() {
             self.pending = before;
         }
-        outcome
+        Ok(outcome?)
     }
 
     pub async fn rollback_to_savepoint(&mut self) -> CapabilityResult<()> {
@@ -136,7 +131,7 @@ impl PlatformTransaction {
         if self.is_open_without_store {
             return Ok(());
         }
-        self.sql.rollback_to_savepoint().await
+        Ok(self.sql.rollback_to_savepoint().await?)
     }
 
     pub async fn close(&mut self) {

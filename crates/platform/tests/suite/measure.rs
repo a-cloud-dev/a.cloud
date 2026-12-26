@@ -6,6 +6,7 @@ use std::time::{Duration, Instant};
 use acloud_core::iam::{Condition, Effect, Kind, Principal, Resource, RuleFields};
 use acloud_core::testing::plugin_fill as fill;
 use acloud_core::testing::plugin_store as store;
+use acloud_store::Plan;
 use tracing::{Event, Metadata, Subscriber, span};
 
 use crate::harness::{Env, NOTES, migration};
@@ -184,7 +185,10 @@ impl World {
 
 async fn add_issues(env: &Env) {
     env.sql
-        .migrate(NOTES, &[migration(1, fill::ISSUES_SCHEMA)])
+        .migrate(
+            NOTES,
+            &Plan::new(&[migration(1, fill::ISSUES_SCHEMA)], None).unwrap(),
+        )
         .await
         .unwrap();
     let schema = store::schema_name(&env.cloud.db, NOTES).await.unwrap();

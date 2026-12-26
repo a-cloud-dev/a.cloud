@@ -16,14 +16,14 @@ mod notices;
 mod outgoing;
 pub mod peers;
 mod pending;
+mod purge;
 mod recent;
 pub mod secrets;
 pub mod servers;
 pub mod settings;
-pub mod sql;
 #[cfg(feature = "testing")]
-pub(crate) use sql::APP_DATA;
-pub(crate) use sql::lock_plugin;
+pub(crate) use purge::APP_DATA;
+pub use purge::purge_app;
 mod transaction;
 mod webhooks;
 mod work;
@@ -97,6 +97,21 @@ impl From<sqlx::Error> for CapabilityError {
     fn from(error: sqlx::Error) -> Self {
         tracing::error!(%error, "a platform capability failed in the database");
         Self::Unavailable
+    }
+}
+
+impl From<acloud_store::Error> for CapabilityError {
+    fn from(error: acloud_store::Error) -> Self {
+        use acloud_store::Error;
+        match error {
+            Error::Denied => Self::Denied,
+            Error::NotFound => Self::NotFound,
+            Error::Invalid(reason) => Self::Invalid(reason),
+            Error::Conflict(reason) => Self::Conflict(reason),
+            Error::Limit(reason) => Self::Limit(reason),
+            Error::Unavailable => Self::Unavailable,
+            Error::Base(error) => error.into(),
+        }
     }
 }
 
@@ -219,7 +234,7 @@ impl Capabilities {
         &self.proof
     }
 
-    pub fn with_vault(self, vault: Arc<dyn sql::SecretVault>) -> Self {
+    pub fn with_vault(self, vault: Arc<dyn acloud_store::SecretVault>) -> Self {
         let vault = Vault::new(vault);
         Self {
             secrets: Secrets::new(self.db.clone(), vault.clone()),

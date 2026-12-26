@@ -1,6 +1,7 @@
 use std::sync::Arc;
 
-use crate::capabilities::sql::SecretVault;
+use acloud_store::SecretVault;
+
 use crate::capabilities::{CapabilityError, CapabilityResult};
 
 #[derive(Clone, Default)]

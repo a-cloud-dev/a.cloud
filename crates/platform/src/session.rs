@@ -1,8 +1,9 @@
 use std::sync::Arc;
 use std::time::{Duration, Instant};
 
-use acloud_core::capabilities::{Capabilities, Invocation, PlatformTransaction, sql::SqlHost};
+use acloud_core::capabilities::{Capabilities, Invocation, PlatformTransaction};
 use acloud_runtime::{Fault, FaultKind, PlatformRequest, PlatformSession, PluginId, Val};
+use acloud_store::{Mode, Stores};
 use async_trait::async_trait;
 
 use crate::{
@@ -37,17 +38,22 @@ pub(crate) struct Session {
 impl Session {
     pub(crate) fn new(
         capabilities: Capabilities,
-        host: &SqlHost,
+        host: &Stores,
         invocation: Result<Invocation, Fault>,
         (files, read_only, zone, chain): (Vec<String>, bool, &str, &[PluginId]),
         gateway: Arc<Gateway>,
     ) -> Self {
+        let mode = if read_only {
+            Mode::ReadOnly
+        } else {
+            Mode::Write
+        };
         let ready = invocation.map(|invocation| Ready {
             files_seen_open: None,
             transaction: PlatformTransaction::new(
                 capabilities.clone(),
                 invocation.clone(),
-                host.session(&invocation).reading_only(read_only),
+                host.session(&invocation.plugin, &invocation.tenant, mode),
             ),
             invocation,
             read_only,

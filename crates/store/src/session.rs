@@ -1,30 +1,30 @@
 use std::sync::Arc;
 
-use serde_json::Value;
+use serde::Serialize;
 use sqlx::pool::PoolConnection;
 use sqlx::postgres::PgArguments;
 use sqlx::{Executor, Postgres};
 
-use super::bounded::Bounded;
-use super::errors;
-use super::gate;
-use super::run::{Failure, fetch};
-use super::turns::Place;
-use super::values::{Rows, SqlValue, arguments};
-use super::{SqlHost, SqlLimits};
-use crate::capabilities::{CapabilityError, CapabilityResult, Invocation};
+use crate::bounded::Bounded;
+use crate::error;
+use crate::gate;
+use crate::run::{Failure, fetch};
+use crate::turns::Place;
+use crate::values::{Rows, Value, arguments};
+use crate::{Error, Result};
+use crate::{Limits, Stores};
 
 const MARK: &str = "SAVEPOINT acloud_mark";
 const KEEP_MARK: &str = "RELEASE SAVEPOINT acloud_mark";
 const UNDO_TO_MARK: &str = "ROLLBACK TO SAVEPOINT acloud_mark";
 const EMIT: &str = "SELECT acloud_plugin_host.emit($1, $2)";
 
-pub(super) struct Held {
-    pub(super) connection: PoolConnection<Postgres>,
-    pub(super) is_settled: bool,
-    pub(super) bounded: Arc<Bounded>,
-    pub(super) trips_before: usize,
-    pub(super) _places: [Place; 2],
+pub(crate) struct Held {
+    pub(crate) connection: PoolConnection<Postgres>,
+    pub(crate) is_settled: bool,
+    pub(crate) bounded: Arc<Bounded>,
+    pub(crate) trips_before: usize,
+    pub(crate) _places: [Place; 2],
 }
 
 impl Drop for Held {
@@ -44,15 +44,15 @@ impl Held {
         self.connection.execute(command).await.map(drop)
     }
 
-    async fn finish(mut self, command: &'static str) -> CapabilityResult<()> {
+    async fn finish(mut self, command: &'static str) -> Result<()> {
         let outcome = self.command(command).await;
         self.is_settled = outcome.is_ok() || errors_leave_it_usable(&outcome);
-        outcome.map_err(errors::map)
+        outcome.map_err(error::map)
     }
 }
 
-fn too_large() -> CapabilityError {
-    CapabilityError::Limit("the result has too many bytes".into())
+fn too_large() -> Error {
+    Error::Limit("the result has too many bytes".into())
 }
 
 fn errors_leave_it_usable(outcome: &Result<(), sqlx::Error>) -> bool {
@@ -70,40 +70,41 @@ enum Transaction {
     Lost,
 }
 
-pub struct SqlSession {
-    host: SqlHost,
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Mode {
+    Write,
+    ReadOnly,
+}
+
+pub struct Session {
+    host: Stores,
     plugin: String,
     tenant: String,
     transaction: Transaction,
     read_only: bool,
 }
 
-impl SqlHost {
-    pub fn session(&self, invocation: &Invocation) -> SqlSession {
-        SqlSession {
+impl Stores {
+    pub fn session(&self, app: &str, tenant: &str, mode: Mode) -> Session {
+        Session {
             host: self.clone(),
-            plugin: invocation.plugin.clone(),
-            tenant: invocation.tenant.clone(),
+            plugin: app.to_owned(),
+            tenant: tenant.to_owned(),
             transaction: Transaction::None,
-            read_only: false,
+            read_only: mode == Mode::ReadOnly,
         }
     }
 }
 
-fn no_transaction() -> CapabilityError {
-    CapabilityError::Invalid("no transaction is open".into())
+fn no_transaction() -> Error {
+    Error::Invalid("no transaction is open".into())
 }
 
-fn failed_transaction() -> CapabilityError {
-    CapabilityError::Conflict("the transaction failed, roll it back".into())
+fn failed_transaction() -> Error {
+    Error::Conflict("the transaction failed, roll it back".into())
 }
 
-impl SqlSession {
-    #[must_use]
-    pub fn reading_only(self, read_only: bool) -> Self {
-        Self { read_only, ..self }
-    }
-
+impl Session {
     fn opening(&self) -> &'static str {
         if self.read_only {
             "BEGIN READ ONLY"
@@ -116,14 +117,12 @@ impl SqlSession {
         !matches!(self.transaction, Transaction::None)
     }
 
-    pub async fn begin(&mut self) -> CapabilityResult<()> {
+    pub async fn begin(&mut self) -> Result<()> {
         if self.holds_transaction() {
-            return Err(CapabilityError::Invalid(
-                "a transaction is already open".into(),
-            ));
+            return Err(Error::Invalid("a transaction is already open".into()));
         }
         let mut held = self.host.acquire(&self.plugin, &self.tenant).await?;
-        held.command(self.opening()).await.map_err(errors::map)?;
+        held.command(self.opening()).await.map_err(error::map)?;
         self.transaction = Transaction::Open(Box::new(Open {
             held,
             has_failed: false,
@@ -131,7 +130,7 @@ impl SqlSession {
         Ok(())
     }
 
-    fn take(&mut self) -> CapabilityResult<Box<Open>> {
+    fn take(&mut self) -> Result<Box<Open>> {
         match std::mem::replace(&mut self.transaction, Transaction::Lost) {
             Transaction::Open(open) => Ok(open),
             Transaction::Lost => Err(failed_transaction()),
@@ -142,71 +141,72 @@ impl SqlSession {
         }
     }
 
-    async fn end(&mut self, open: Box<Open>, command: &'static str) -> CapabilityResult<()> {
+    async fn end(&mut self, open: Box<Open>, command: &'static str) -> Result<()> {
         let outcome = open.held.finish(command).await;
         self.transaction = Transaction::None;
         outcome
     }
 
-    pub async fn commit(&mut self) -> CapabilityResult<()> {
+    pub async fn commit(&mut self) -> Result<()> {
         let open = self.take()?;
         if open.has_failed {
             self.end(open, "ROLLBACK").await?;
-            return Err(CapabilityError::Conflict(
+            return Err(Error::Conflict(
                 "a statement failed, the transaction was rolled back".into(),
             ));
         }
         self.end(open, "COMMIT").await
     }
 
-    pub(crate) async fn savepoint(&mut self) -> CapabilityResult<()> {
+    pub async fn savepoint(&mut self) -> Result<()> {
         let mut open = self.take()?;
         if open.has_failed {
             self.transaction = Transaction::Open(open);
             return Err(failed_transaction());
         }
-        open.held.command(MARK).await.map_err(errors::map)?;
+        open.held.command(MARK).await.map_err(error::map)?;
         self.transaction = Transaction::Open(open);
         Ok(())
     }
 
-    pub(crate) async fn release_savepoint(&mut self) -> CapabilityResult<()> {
+    pub async fn release_savepoint(&mut self) -> Result<()> {
         let mut open = self.take()?;
         if open.has_failed {
             self.transaction = Transaction::Open(open);
             self.rollback_to_savepoint().await?;
-            return Err(CapabilityError::Conflict(
+            return Err(Error::Conflict(
                 "a statement failed, the part was rolled back".into(),
             ));
         }
-        open.held.command(KEEP_MARK).await.map_err(errors::map)?;
+        open.held.command(KEEP_MARK).await.map_err(error::map)?;
         self.transaction = Transaction::Open(open);
         Ok(())
     }
 
-    pub(crate) async fn rollback_to_savepoint(&mut self) -> CapabilityResult<()> {
+    pub async fn rollback_to_savepoint(&mut self) -> Result<()> {
         let mut open = self.take()?;
         for command in [UNDO_TO_MARK, KEEP_MARK] {
-            open.held.command(command).await.map_err(errors::map)?;
+            open.held.command(command).await.map_err(error::map)?;
         }
         open.has_failed = false;
         self.transaction = Transaction::Open(open);
         Ok(())
     }
 
-    pub async fn has_store(&self) -> CapabilityResult<bool> {
+    pub async fn has_store(&self) -> Result<bool> {
         match self.host.schema_of(&self.plugin).await {
             Ok(_) => Ok(true),
-            Err(CapabilityError::Invalid(_)) => Ok(false),
+            Err(Error::Invalid(_)) => Ok(false),
             Err(error) => Err(error),
         }
     }
 
-    pub(crate) async fn commit_with(
+    pub async fn commit_emitting<E: Serialize + Sync>(
         &mut self,
         scope: &str,
-        effects: &Value,
-    ) -> CapabilityResult<()> {
+        effects: &[E],
+    ) -> Result<()> {
+        let effects = serde_json::to_value(effects).unwrap_or(serde_json::Value::Null);
         let mut open = self.take()?;
         if !open.has_failed {
             let emitted = sqlx::query(EMIT)
@@ -223,7 +223,7 @@ impl SqlSession {
         self.commit().await
     }
 
-    pub async fn rollback(&mut self) -> CapabilityResult<()> {
+    pub async fn rollback(&mut self) -> Result<()> {
         match std::mem::replace(&mut self.transaction, Transaction::Lost) {
             Transaction::Open(open) => self.end(open, "ROLLBACK").await,
             Transaction::Lost => {
@@ -245,11 +245,7 @@ impl SqlSession {
         }
     }
 
-    pub async fn query(
-        &mut self,
-        statement: &str,
-        parameters: &[SqlValue],
-    ) -> CapabilityResult<Rows> {
+    pub async fn query(&mut self, statement: &str, parameters: &[Value]) -> Result<Rows> {
         let checked = gate::statement(statement)?;
         let arguments = arguments(parameters)?;
         if checked.writes {
@@ -268,12 +264,12 @@ impl SqlSession {
         statement: &str,
         arguments: PgArguments,
         writes: bool,
-        limits: &SqlLimits,
-    ) -> CapabilityResult<Rows> {
+        limits: &Limits,
+    ) -> Result<Rows> {
         let mut held = self.host.acquire(&self.plugin, &self.tenant).await?;
         let is_framed = writes || self.read_only;
         if is_framed {
-            held.command(self.opening()).await.map_err(errors::map)?;
+            held.command(self.opening()).await.map_err(error::map)?;
         }
         match fetch(&mut held.connection, statement, arguments, limits).await {
             Ok(rows) => {
@@ -292,7 +288,7 @@ impl SqlSession {
                 } else {
                     held.is_settled = matches!(error, sqlx::Error::Database(_));
                 }
-                Err(errors::map(error))
+                Err(error::map(error))
             }
         }
     }
@@ -301,8 +297,8 @@ impl SqlSession {
         &mut self,
         statement: &str,
         arguments: PgArguments,
-        limits: &SqlLimits,
-    ) -> CapabilityResult<Rows> {
+        limits: &Limits,
+    ) -> Result<Rows> {
         let mut open = self.take()?;
         if open.has_failed {
             self.transaction = Transaction::Open(open);
@@ -318,7 +314,7 @@ impl SqlSession {
             Err(Failure::Database(error)) => {
                 open.has_failed = true;
                 self.transaction = Transaction::Open(open);
-                Err(errors::map(error))
+                Err(error::map(error))
             }
         }
     }
