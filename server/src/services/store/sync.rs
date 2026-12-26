@@ -1,6 +1,7 @@
 use std::time::Duration;
 
 use acloud_core::Cloud;
+use acloud_core::iam::By;
 use acloud_core::plugins::{PluginArtwork, PluginRegistry};
 use acloud_plugins::artwork::{self, Artwork, Role};
 use acloud_plugins::{
@@ -39,8 +40,9 @@ pub(crate) async fn sync(
     cloud: &Cloud,
     client: &RegistryClient,
     registry: &PluginRegistry,
+    by: &By<'_>,
 ) -> Result<(), SyncError> {
-    let outcome = refresh(cloud, client, registry).await;
+    let outcome = refresh(cloud, client, registry, by).await;
     let report = match &outcome {
         Ok(Some(problems)) => problems.join("; "),
         Ok(None) => String::new(),
@@ -51,7 +53,7 @@ pub(crate) async fn sync(
         cloud
             .plugins
             .registries
-            .record_sync(&registry.id, &report)
+            .record_sync(&registry.id, &report, by)
             .await?;
     }
     outcome.map(drop)
@@ -61,6 +63,7 @@ async fn refresh(
     cloud: &Cloud,
     client: &RegistryClient,
     registry: &PluginRegistry,
+    by: &By<'_>,
 ) -> Result<Option<Vec<String>>, SyncError> {
     let mut budget = Budget {
         deadline: Instant::now() + TIME_LIMIT,
@@ -83,13 +86,13 @@ async fn refresh(
     cloud
         .plugins
         .artwork
-        .replace(&owner(&registry.id), &files)
+        .replace(&owner(&registry.id), &files, by)
         .await?;
     let etag = if problems.is_empty() { &etag } else { "" };
     cloud
         .plugins
         .registries
-        .update_cache(&registry.id, etag, &serde_json::to_value(&index)?)
+        .update_cache(&registry.id, etag, &serde_json::to_value(&index)?, by)
         .await?;
     Ok((!problems.is_empty()).then_some(problems))
 }

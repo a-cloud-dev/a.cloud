@@ -1,4 +1,5 @@
 use acloud_core::Cloud;
+use acloud_core::iam::By;
 use acloud_core::plugins::{Activation, ArtifactRef, Cutover, DEFAULT_COMPONENT_SCOPE};
 use serde_json::{Value, json};
 use tokio::net::TcpStream;
@@ -30,13 +31,15 @@ async fn served_since_before_the_update(world: &World, port: u16) {
     cloud
         .plugins
         .generations
-        .activate(&Activation {
-            scope: DEFAULT_COMPONENT_SCOPE,
-            artifacts: &[ArtifactRef::new(SCANNER, &digest)],
-            expected_revision: world.revision().await,
-            cutover: Cutover::default(),
-            actor: Some(world.admin.user.id),
-        })
+        .activate(
+            &Activation {
+                scope: DEFAULT_COMPONENT_SCOPE,
+                artifacts: &[ArtifactRef::new(SCANNER, &digest)],
+                expected_revision: world.revision().await,
+                cutover: Cutover::default(),
+            },
+            &By::System("test"),
+        )
         .await
         .expect("an activation from before");
 }

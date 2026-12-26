@@ -15,6 +15,7 @@ use serde_json::{Value, json};
 use crate::http::handlers::installing;
 use crate::services::component_runtime::ComponentRuntime;
 use crate::support::Account;
+use crate::support::by::Operator;
 use crate::support::props::lazy_page;
 
 use crate::http::{Failure, Result};
@@ -102,10 +103,11 @@ pub(crate) async fn show(
     runtime: Inject<ComponentRuntime>,
     Params(id): Params<String>,
     Query(query): Query<AppQuery>,
-    headers: HeaderMap,
     cloud: Inject<Cloud>,
     client: Inject<RegistryClient>,
+    arrived: Request,
 ) -> Result<Page> {
+    let operator = Operator::arrived(&person, &arrived);
     Ok(inertia::render(
         "store/App",
         lazy_page(
@@ -114,8 +116,8 @@ pub(crate) async fn show(
                 Cloud::clone(&cloud),
                 ComponentRuntime::clone(&runtime),
                 RegistryClient::clone(&client),
-                (person.user.id, id, query),
-                headers,
+                (operator, id, query),
+                arrived.headers().clone(),
             ),
         ),
     ))
@@ -125,7 +127,7 @@ async fn app_data(
     cloud: Cloud,
     runtime: ComponentRuntime,
     client: RegistryClient,
-    (user_id, id, query): (i64, String, AppQuery),
+    (operator, id, query): (Operator, String, AppQuery),
     headers: HeaderMap,
 ) -> Result<Value> {
     let found = catalog::load_for(&cloud, &runtime, &headers).await?;
@@ -142,11 +144,11 @@ async fn app_data(
         .ok_or_else(|| Failure::from(laravel::abort(404)))?;
     let language = &found.language;
     let card = views::card(app, language);
-    let installations = installing::shown(&runtime, user_id, &found);
+    let installations = installing::shown(&runtime, operator.id(), &found);
     let is_wanted = query.install.is_some() && !runtime.installations().is_preparing(&id);
     let wants_offer = is_wanted && card.state != StoreAppState::Installed;
     let offer = if wants_offer {
-        offer_for(&cloud, &client, app, language).await?
+        offer_for(&cloud, &client, app, language, &operator).await?
     } else {
         None
     };
@@ -177,13 +179,21 @@ async fn offer_for(
     client: &RegistryClient,
     app: &App,
     language: &str,
+    operator: &Operator,
 ) -> Result<Option<StoreOfferView>> {
     let Some(offered) = &app.offered else {
         return Ok(None);
     };
     match package::fetch(client, &offered.registry, &offered.entry).await {
         Ok(found) => Ok(Some(
-            offer::offer(cloud, offered, &found, app.installed.as_ref(), language).await?,
+            offer::offer(
+                &operator.by(cloud),
+                cloud,
+                offered,
+                &found,
+                (app.installed.as_ref(), language),
+            )
+            .await?,
         )),
         Err(error) => Ok(Some(StoreOfferView {
             registry_id: offered.registry.id.clone(),

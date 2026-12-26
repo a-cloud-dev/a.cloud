@@ -1,3 +1,4 @@
+use acloud_core::iam::By;
 use acloud_core::outgoing::{Due, OutgoingServer, Reply};
 use acloud_core::testing::set_email;
 
@@ -170,9 +171,17 @@ async fn mail_of_an_app_that_is_switched_off_waits_until_it_is_on_again() {
         .await;
     let plugins = &env.cloud.plugins;
 
-    plugins.installer.want(NOTES, false, None).await.unwrap();
+    plugins
+        .installer
+        .want(NOTES, false, &By::System("test"))
+        .await
+        .unwrap();
     let while_off = env.cloud.outgoing.claim().await.unwrap();
-    plugins.installer.want(NOTES, true, None).await.unwrap();
+    plugins
+        .installer
+        .want(NOTES, true, &By::System("test"))
+        .await
+        .unwrap();
     let on_again = env.cloud.outgoing.claim().await.unwrap();
 
     assert!(while_off.is_none());

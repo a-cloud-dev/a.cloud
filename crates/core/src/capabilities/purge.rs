@@ -6,6 +6,7 @@ use sqlx::PgConnection;
 
 use super::audit::record;
 use super::indexing::forget_entries;
+use super::settings::require_operator;
 use super::{CapabilityError, CapabilityResult};
 use crate::Cloud;
 
@@ -53,15 +54,7 @@ pub async fn purge_app(
     stores.close(app).await;
     let mut tx = Db::new(cloud.owner.clone()).begin();
     let connection = tx.conn().await?;
-    let is_operator: bool = sqlx::query_scalar(
-        "SELECT EXISTS (SELECT 1 FROM users WHERE id = $1 AND is_admin AND NOT is_disabled)",
-    )
-    .bind(operator)
-    .fetch_one(&mut *connection)
-    .await?;
-    if !is_operator {
-        return Err(CapabilityError::Denied);
-    }
+    require_operator(connection, operator).await?;
     acloud_store::lock_app(connection, app).await?;
     refuse_installed(connection, app).await?;
     refuse_unless_removed(connection, app).await?;

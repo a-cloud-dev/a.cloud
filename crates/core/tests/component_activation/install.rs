@@ -1,3 +1,4 @@
+use acloud_core::iam::By;
 use acloud_core::plugins::{
     ArtifactRef, ComponentArtifact, ComponentEdge, ComponentError, ComponentImport,
     ComponentInstall, ComponentStaging, Cutover, RequestedCapability,
@@ -62,7 +63,6 @@ impl Package {
                 exports: &[],
                 migrations: &[],
                 registry_id: None,
-                actor: None,
             },
             capabilities,
             connections,
@@ -79,7 +79,7 @@ async fn base(world: &World) -> TestResult<ArtifactRef> {
     world
         .plugins
         .installer
-        .trust_authority("publisher", true, None)
+        .trust_authority("publisher", true, &By::System("test"))
         .await?;
     let base = world.stage(spec("base").offers(QUERY)).await?;
     world.activate(&[&base]).await?;
@@ -117,9 +117,17 @@ async fn install_stores_grants_connections_and_the_generation_at_once(db: PgPool
     let connections = [edge(&package.reference(), QUERY, &base)];
     let capabilities = [READ, USERS];
     let install = package.install(&capabilities, &connections, revision(&world).await?);
-    let planned = world.plugins.installer.plan(&install).await?;
+    let planned = world
+        .plugins
+        .installer
+        .plan(&install, &By::System("test"))
+        .await?;
     assert_eq!(traces(&world).await?, 0);
-    let generation = world.plugins.installer.install(&install, &planned).await?;
+    let generation = world
+        .plugins
+        .installer
+        .install(&install, &planned, &By::System("test"))
+        .await?;
     assert_eq!(generation.graph, planned.graph);
     assert!(granted(&world, generation.generation, "acloud:platform/identity").await?);
     assert_eq!(
@@ -133,8 +141,16 @@ async fn install_stores_grants_connections_and_the_generation_at_once(db: PgPool
     let connections = [edge(&update.reference(), QUERY, &base)];
     let capabilities = [READ];
     let install = update.install(&capabilities, &connections, revision(&world).await?);
-    let planned = world.plugins.installer.plan(&install).await?;
-    let generation = world.plugins.installer.install(&install, &planned).await?;
+    let planned = world
+        .plugins
+        .installer
+        .plan(&install, &By::System("test"))
+        .await?;
+    let generation = world
+        .plugins
+        .installer
+        .install(&install, &planned, &By::System("test"))
+        .await?;
     assert!(granted(&world, generation.generation, "acloud:platform/config").await?);
     assert!(!granted(&world, generation.generation, "acloud:platform/identity").await?);
     let version: String = sqlx::query_scalar("SELECT version FROM plugins WHERE id = 'app'")
@@ -157,8 +173,16 @@ async fn a_refused_install_leaves_nothing_behind(db: PgPool) -> TestResult {
         resource: None,
     }];
     let install = package.install(&undeclared, &connections, before);
-    let planned = world.plugins.installer.plan(&install).await?;
-    let refused = world.plugins.installer.install(&install, &planned).await;
+    let planned = world
+        .plugins
+        .installer
+        .plan(&install, &By::System("test"))
+        .await?;
+    let refused = world
+        .plugins
+        .installer
+        .install(&install, &planned, &By::System("test"))
+        .await;
     assert!(matches!(refused, Err(ComponentError::NotDeclared)));
 
     let unknown = [RequestedCapability {
@@ -166,20 +190,36 @@ async fn a_refused_install_leaves_nothing_behind(db: PgPool) -> TestResult {
         resource: None,
     }];
     let install = package.install(&unknown, &connections, before);
-    let refused = world.plugins.installer.plan(&install).await;
+    let refused = world
+        .plugins
+        .installer
+        .plan(&install, &By::System("test"))
+        .await;
     assert!(matches!(
         refused,
         Err(ComponentError::UnsupportedCapability { .. })
     ));
 
     let install = package.install(&[], &[], before);
-    let unconnected = world.plugins.installer.plan(&install).await;
+    let unconnected = world
+        .plugins
+        .installer
+        .plan(&install, &By::System("test"))
+        .await;
     assert!(matches!(unconnected, Err(ComponentError::Resolve(_))));
 
     let install = package.install(&[], &connections, before - 1);
-    let stale = world.plugins.installer.plan(&install).await;
+    let stale = world
+        .plugins
+        .installer
+        .plan(&install, &By::System("test"))
+        .await;
     assert!(matches!(stale, Err(ComponentError::Conflict { .. })));
-    let stale = world.plugins.installer.install(&install, &planned).await;
+    let stale = world
+        .plugins
+        .installer
+        .install(&install, &planned, &By::System("test"))
+        .await;
     assert!(matches!(stale, Err(ComponentError::Conflict { .. })));
 
     assert_eq!(traces(&world).await?, 0);
@@ -195,32 +235,52 @@ async fn distrust_between_plan_and_commit_refuses_the_commit(db: PgPool) -> Test
     let connections = [edge(&package.reference(), QUERY, &base)];
     let capabilities = [READ];
     let install = package.install(&capabilities, &connections, revision(&world).await?);
-    let planned = world.plugins.installer.plan(&install).await?;
+    let planned = world
+        .plugins
+        .installer
+        .plan(&install, &By::System("test"))
+        .await?;
     world
         .plugins
         .installer
-        .trust_authority("publisher", false, None)
+        .trust_authority("publisher", false, &By::System("test"))
         .await?;
-    let refused = world.plugins.installer.install(&install, &planned).await;
+    let refused = world
+        .plugins
+        .installer
+        .install(&install, &planned, &By::System("test"))
+        .await;
     assert!(matches!(refused, Err(ComponentError::AdmissionRefused)));
     assert_eq!(traces(&world).await?, 0);
 
     world
         .plugins
         .installer
-        .trust_authority("publisher", true, None)
+        .trust_authority("publisher", true, &By::System("test"))
         .await?;
-    world.plugins.installer.install(&install, &planned).await?;
-    let update = Package::build(&world, "1.1.0").await?;
-    let connections = [edge(&update.reference(), QUERY, &base)];
-    let install = update.install(&capabilities, &connections, revision(&world).await?);
-    let planned = world.plugins.installer.plan(&install).await?;
     world
         .plugins
         .installer
-        .trust_authority(&authority_of("base"), false, None)
+        .install(&install, &planned, &By::System("test"))
         .await?;
-    let refused = world.plugins.installer.install(&install, &planned).await;
+    let update = Package::build(&world, "1.1.0").await?;
+    let connections = [edge(&update.reference(), QUERY, &base)];
+    let install = update.install(&capabilities, &connections, revision(&world).await?);
+    let planned = world
+        .plugins
+        .installer
+        .plan(&install, &By::System("test"))
+        .await?;
+    world
+        .plugins
+        .installer
+        .trust_authority(&authority_of("base"), false, &By::System("test"))
+        .await?;
+    let refused = world
+        .plugins
+        .installer
+        .install(&install, &planned, &By::System("test"))
+        .await;
     assert!(matches!(refused, Err(ComponentError::Resolve(_))));
     Ok(())
 }
@@ -237,7 +297,11 @@ async fn an_install_refuses_an_interface_named_twice(db: PgPool) -> TestResult {
     let connections = [edge(&package.reference(), QUERY, &base)];
     let install = package.install(&[READ, USERS], &connections, revision(&world).await?);
 
-    let refused = world.plugins.installer.plan(&install).await;
+    let refused = world
+        .plugins
+        .installer
+        .plan(&install, &By::System("test"))
+        .await;
 
     assert!(
         matches!(

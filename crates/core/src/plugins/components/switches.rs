@@ -1,3 +1,4 @@
+use acloud_people::{Administrator, By};
 use serde_json::json;
 use sqlx::PgConnection;
 
@@ -20,20 +21,22 @@ struct Served {
 }
 
 impl Installer {
-    pub async fn turn_on(&self, plugin: &str, actor: Option<i64>) -> Result<(), ComponentError> {
+    pub async fn turn_on(&self, plugin: &str, by: &By<'_>) -> Result<(), ComponentError> {
         let mut tx = self.db.begin().await?;
+        let by = by.administering(&mut tx).await?;
         let served = serving(&mut tx, plugin).await?;
-        set_desired_on(&mut tx, plugin, true, actor).await?;
+        set_desired_on(&mut tx, plugin, true, by).await?;
         for found in served {
             let artifacts = found.graph.order.clone();
-            reactivate(&mut tx, found, &artifacts, actor).await?;
+            reactivate(&mut tx, found, &artifacts, by).await?;
         }
         commit_rights(tx).await?;
         Ok(())
     }
 
-    pub async fn uninstall(&self, plugin: &str, actor: Option<i64>) -> Result<(), ComponentError> {
+    pub async fn uninstall(&self, plugin: &str, by: &By<'_>) -> Result<(), ComponentError> {
         let mut tx = self.db.begin().await?;
+        let by = by.administering(&mut tx).await?;
         let served = serving(&mut tx, plugin).await?;
         refuse_running(&mut tx, plugin).await?;
         for found in served {
@@ -45,10 +48,10 @@ impl Installer {
                 .filter(|member| member.plugin != plugin)
                 .cloned()
                 .collect();
-            reactivate(&mut tx, found, &remaining, actor).await?;
+            reactivate(&mut tx, found, &remaining, by).await?;
         }
         remove(&mut tx, plugin).await?;
-        record(&mut tx, actor, "component.uninstall", plugin, json!({})).await?;
+        record(&mut tx, by, "component.uninstall", plugin, json!({})).await?;
         commit_rights(tx).await?;
         Ok(())
     }
@@ -78,7 +81,7 @@ async fn reactivate(
     tx: &mut PgConnection,
     served: Served,
     artifacts: &[ArtifactRef],
-    actor: Option<i64>,
+    by: Administrator,
 ) -> Result<(), ComponentError> {
     let Served { scope, state, .. } = served;
     let activation = Activation {
@@ -86,11 +89,11 @@ async fn reactivate(
         artifacts,
         expected_revision: state.revision,
         cutover: Cutover::Drain,
-        actor,
     };
     let switch = Switch {
         state,
         activation,
+        by,
         restored: None,
     };
     apply(tx, switch).await?;

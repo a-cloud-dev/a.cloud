@@ -1,4 +1,5 @@
 use acloud_core::Cloud;
+use acloud_core::iam::By;
 use acloud_core::plugins::{
     Activation, ArtifactRef, ComponentArtifact, ComponentInstall, ComponentPage, ComponentStaging,
     Cutover, DEFAULT_COMPONENT_SCOPE,
@@ -70,13 +71,15 @@ async fn activate_unchecked(world: &World, digest: &str) {
     cloud
         .plugins
         .generations
-        .activate(&Activation {
-            scope: DEFAULT_COMPONENT_SCOPE,
-            artifacts: &artifacts,
-            expected_revision: world.revision().await,
-            cutover: Cutover::default(),
-            actor: Some(world.admin.user.id),
-        })
+        .activate(
+            &Activation {
+                scope: DEFAULT_COMPONENT_SCOPE,
+                artifacts: &artifacts,
+                expected_revision: world.revision().await,
+                cutover: Cutover::default(),
+            },
+            &By::System("test"),
+        )
         .await
         .expect("an activation from before");
 }
@@ -110,7 +113,6 @@ async fn installed_with_a_page(world: &World, digest: &str) {
             exports: &stored.exports,
             migrations: &[],
             registry_id: None,
-            actor: Some(world.admin.user.id),
         },
         capabilities: &[],
         connections: &[],
@@ -121,9 +123,17 @@ async fn installed_with_a_page(world: &World, digest: &str) {
         cutover: Cutover::default(),
         turn_on: true,
     };
-    let plan = cloud.plugins.installer.plan(&install).await;
+    let plan = cloud
+        .plugins
+        .installer
+        .plan(&install, &By::System("test"))
+        .await;
     let plan = plan.expect("a plan from before");
-    let installed = cloud.plugins.installer.install(&install, &plan).await;
+    let installed = cloud
+        .plugins
+        .installer
+        .install(&install, &plan, &By::System("test"))
+        .await;
     installed.expect("an installation from before");
 }
 

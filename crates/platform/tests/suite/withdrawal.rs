@@ -1,5 +1,6 @@
 use std::time::{Duration, Instant};
 
+use acloud_core::iam::By;
 use acloud_core::plugins::{ComponentGrant, Rights};
 use acloud_core::{Cloud, CloudConfig};
 
@@ -39,7 +40,7 @@ async fn revoke(other: &Cloud, capability: &str, resource: Option<&str>) {
     other
         .plugins
         .permissions
-        .revoke(&grant, None)
+        .revoke(&grant, &By::System("test"))
         .await
         .unwrap();
 }
@@ -56,7 +57,7 @@ async fn withdraw(env: &Env, other: &Cloud, what: Withdrawal, port: u16) {
         Withdrawal::App => other
             .plugins
             .installer
-            .want(NOTES, false, None)
+            .want(NOTES, false, &By::System("test"))
             .await
             .unwrap(),
     }

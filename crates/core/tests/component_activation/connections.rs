@@ -1,5 +1,6 @@
 use acloud_base::Ask;
 use acloud_base::audit::search;
+use acloud_core::iam::By;
 use std::collections::BTreeMap;
 
 use acloud_base::audit::{Filter, Recorded};
@@ -157,7 +158,7 @@ async fn an_event_of_a_field_comes_only_from_the_connected_provider(db: PgPool) 
     world
         .plugins
         .permissions
-        .subscribe(SCOPE, &listening(&stock.shop), None)
+        .subscribe(SCOPE, &listening(&stock.shop), &By::System("test"))
         .await?;
     world.activate(&members).await?;
     let shown = world

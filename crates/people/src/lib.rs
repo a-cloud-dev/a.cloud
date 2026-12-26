@@ -13,7 +13,7 @@ pub mod throttle;
 pub mod tokens;
 pub mod users;
 
-pub use by::{By, Client};
+pub use by::{Administrator, By, Client};
 pub use homes::{Destination, Handed, Homes, Turn};
 pub use person::Person;
 

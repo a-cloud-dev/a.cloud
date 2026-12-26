@@ -13,6 +13,7 @@ use tokio_util::task::{TaskTracker, task_tracker::TaskTrackerToken};
 use super::agenda::SHELL_INTERFACE;
 use super::engine::{Engine, HANDLER_INTERFACE, PAGE_INTERFACE, SERVE_INTERFACE};
 use super::failure::RuntimeFailure;
+use crate::support::by::Operator;
 
 const RETRY_REFUSED_AFTER: Duration = Duration::from_secs(30);
 
@@ -20,7 +21,7 @@ pub(crate) struct Switch {
     pub(crate) target: Target,
     pub(crate) expected_revision: i64,
     pub(crate) cutover: Cutover,
-    pub(crate) actor: i64,
+    pub(crate) operator: Operator,
 }
 
 pub(crate) enum Target {
@@ -138,29 +139,34 @@ impl Engine {
 
     async fn commit(&self, switch: &Switch) -> Result<Generation, ComponentError> {
         let plugins = &self.cloud.plugins;
+        let by = switch.operator.by(&self.cloud);
         match &switch.target {
             Target::Artifacts(artifacts) => {
                 plugins
                     .generations
-                    .activate(&Activation {
-                        scope: DEFAULT_COMPONENT_SCOPE,
-                        artifacts,
-                        expected_revision: switch.expected_revision,
-                        cutover: switch.cutover,
-                        actor: Some(switch.actor),
-                    })
+                    .activate(
+                        &Activation {
+                            scope: DEFAULT_COMPONENT_SCOPE,
+                            artifacts,
+                            expected_revision: switch.expected_revision,
+                            cutover: switch.cutover,
+                        },
+                        &by,
+                    )
                     .await
             }
             Target::Earlier(generation) => {
                 plugins
                     .generations
-                    .roll_back(&Rollback {
-                        scope: DEFAULT_COMPONENT_SCOPE,
-                        generation: *generation,
-                        expected_revision: switch.expected_revision,
-                        cutover: switch.cutover,
-                        actor: Some(switch.actor),
-                    })
+                    .roll_back(
+                        &Rollback {
+                            scope: DEFAULT_COMPONENT_SCOPE,
+                            generation: *generation,
+                            expected_revision: switch.expected_revision,
+                            cutover: switch.cutover,
+                        },
+                        &by,
+                    )
                     .await
             }
         }

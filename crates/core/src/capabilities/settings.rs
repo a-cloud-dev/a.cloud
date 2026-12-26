@@ -240,17 +240,13 @@ pub(super) async fn require_operator(
     connection: &mut PgConnection,
     user: i64,
 ) -> CapabilityResult<()> {
-    let is_operator: bool = sqlx::query_scalar(
-        "SELECT EXISTS (SELECT 1 FROM users WHERE id = $1 AND is_admin AND NOT is_disabled)",
+    let operator: Option<i64> = sqlx::query_scalar(
+        "SELECT id FROM users WHERE id = $1 AND is_admin AND NOT is_disabled FOR SHARE",
     )
     .bind(user)
-    .fetch_one(connection)
+    .fetch_optional(connection)
     .await?;
-    if is_operator {
-        Ok(())
-    } else {
-        Err(CapabilityError::Denied)
-    }
+    operator.map(drop).ok_or(CapabilityError::Denied)
 }
 
 async fn declared_kinds(
