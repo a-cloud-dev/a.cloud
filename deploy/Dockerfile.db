@@ -1,8 +1,8 @@
 ARG POSTGRES_IMAGE=postgres:17-alpine@sha256:f2febad71654f3a3a0585a140ec675e31956eb6503418d72f81e5b9a59350ef8
 
 FROM ${POSTGRES_IMAGE} AS build
-ARG PGVECTOR_VERSION=0.8.1
-ARG PGVECTOR_SHA256=a9094dfb85ccdde3cbb295f1086d4c71a20db1d26bf1d6c39f07a7d164033eb4
+ARG PGVECTOR_VERSION=0.8.4
+ARG PGVECTOR_SHA256=08575cd4a9d612d36dca821aa53e82c014aba8ef34c4c12d6ef6bff9f1093ef2
 RUN apk add --no-cache --virtual .build-deps build-base curl \
     && curl -fsSL -o /tmp/pgvector.tar.gz "https://github.com/pgvector/pgvector/archive/refs/tags/v${PGVECTOR_VERSION}.tar.gz" \
     && echo "${PGVECTOR_SHA256}  /tmp/pgvector.tar.gz" | sha256sum -c - \
@@ -13,7 +13,7 @@ RUN apk add --no-cache --virtual .build-deps build-base curl \
     && install -D -m 0644 /tmp/pgvector/LICENSE /out/usr/local/share/licenses/a.cloud/PGVECTOR-LICENSE
 
 FROM ${POSTGRES_IMAGE}
-ARG PGVECTOR_VERSION=0.8.1
+ARG PGVECTOR_VERSION=0.8.4
 LABEL org.opencontainers.image.title="a.cloud database" \
       org.opencontainers.image.description="PostgreSQL 17 with pgvector, tuned at start to the container's memory" \
       org.opencontainers.image.licenses="PostgreSQL" \

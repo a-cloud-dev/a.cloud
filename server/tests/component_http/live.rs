@@ -1,10 +1,10 @@
 use acloud_core::iam::By;
+use acloud_files::shares::{Grantee, Terms};
 use std::time::{Duration, Instant};
 
 use acloud_core::Cloud;
 use acloud_core::access::{ExposurePolicy, OutsideUi, TargetKind};
 use acloud_core::capabilities::Room;
-use acloud_core::shares::{NewGrantee, PasswordChange, ShareTerms};
 use acloud_core::testing::filing::Put;
 use acloud_core::users::UserUpdate;
 use acloud_files::Permissions;
@@ -301,11 +301,11 @@ async fn a_disabled_person_stops_receiving_at_once() {
     assert_ne!(editing.post("ops", body).await.0, 200);
 }
 
-fn terms(permissions: Permissions) -> ShareTerms {
-    ShareTerms {
+fn terms(permissions: Permissions) -> Terms<'static> {
+    Terms {
         permissions,
         expires_at: None,
-        password: PasswordChange::Keep,
+        password: None,
     }
 }
 
@@ -315,9 +315,9 @@ async fn a_share_turned_to_viewing_makes_the_room_read_only_and_back() {
     let owner = world.admin.user.id;
     let node = save(&world, &world.admin).await;
     let cloud = world.app.resolve::<Cloud>().await;
-    let with = NewGrantee::User(world.member.user.id);
+    let with = Grantee::Person(world.member.user.id);
     let share = cloud
-        .shares
+        .shares()
         .create(owner, node, with, terms(Permissions::EDITOR))
         .await
         .expect("a share");
@@ -328,7 +328,7 @@ async fn a_share_turned_to_viewing_makes_the_room_read_only_and_back() {
 
     for (permissions, write) in [(Permissions::READ, false), (Permissions::EDITOR, true)] {
         let changed = cloud
-            .shares
+            .shares()
             .update(owner, share.id, terms(permissions))
             .await;
         changed.expect("a changed share");

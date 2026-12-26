@@ -7,18 +7,23 @@ use acloud_search::{Body, Doc, Kind, Place, Ref, Source, Target, locate};
 use async_trait::async_trait;
 use sqlx::{FromRow, PgConnection};
 
-use super::extract::{Extractors, has_text};
+use super::words::Readers;
 use crate::Result;
+use crate::agents::{inside, roots};
 use crate::secret::unix_now;
 
 const MAX_DOCUMENT_BYTES: i64 = 64 * 1024 * 1024;
 const SHARED: &str = "SELECT s.node_id FROM shares s
     WHERE (s.user_id = $1 OR s.group_id IN (SELECT group_id FROM group_members WHERE user_id = $1))
       AND (s.expires_at IS NULL OR s.expires_at > $2)";
-const VISIBLE: &str = "SELECT n.id FROM nodes n
-    WHERE n.id = ANY($2) AND n.parent_id IS NOT NULL AND n.trashed_at IS NULL
-      AND node_is_reachable(n.id)
-      AND (n.owner_id = $1 OR share_bits($1, n.id, $3) > 0)";
+const VISIBLE: &str = "WITH asked AS MATERIALIZED (
+        SELECT id, parent_id, owner_id FROM nodes
+        WHERE id = ANY($2) AND parent_id IS NOT NULL AND trashed_at IS NULL),
+    reachable AS MATERIALIZED (
+        SELECT parent_id FROM (SELECT DISTINCT parent_id FROM asked) folder
+        WHERE node_is_reachable(parent_id))
+    SELECT asked.id FROM asked JOIN reachable USING (parent_id)
+    WHERE asked.owner_id = $1 OR share_bits($1, asked.id, $3) > 0";
 const TARGETS: &str = "SELECT id, parent_id, is_dir FROM nodes WHERE id = ANY($1)";
 const NODE: &str = "SELECT owner_id, name, is_dir, mime, blob, mtime, size
     FROM nodes WHERE id = $1 AND parent_id IS NOT NULL AND node_is_reachable(id)";
@@ -57,16 +62,17 @@ struct Ancestor {
 }
 
 impl NodeRow {
-    fn body(&self) -> Body {
-        let is_read =
-            !self.is_dir && self.size <= MAX_DOCUMENT_BYTES && has_text(&self.name, &self.mime);
+    fn body(&self, readers: &Readers) -> Body {
+        let is_read = !self.is_dir
+            && self.size <= MAX_DOCUMENT_BYTES
+            && readers.of(&self.name, &self.mime).is_some();
         match &self.blob {
             Some(blob) if is_read => Body::Later { key: blob.clone() },
             _ => Body::Unchanged,
         }
     }
 
-    fn into_doc(self, id: i64, up: &[Ancestor]) -> Doc {
+    fn into_doc(self, id: i64, up: &[Ancestor], readers: &Readers) -> Doc {
         let nodes = up.iter().map(|one| locate(Place::Node, one.id));
         let home = locate(Place::Home, self.owner_id);
         Doc {
@@ -78,7 +84,7 @@ impl NodeRow {
             author: Some(self.owner_id),
             modified_at: self.mtime,
             places: nodes.chain([home]).collect(),
-            body: self.body(),
+            body: self.body(readers),
             title: self.name,
         }
     }
@@ -92,16 +98,12 @@ fn path_of(up: &[Ancestor]) -> String {
 pub(super) struct FileSource {
     db: Db,
     blobs: Blobs,
-    extractors: Extractors,
+    readers: Readers,
 }
 
 impl FileSource {
-    pub(super) const fn new(db: Db, blobs: Blobs, extractors: Extractors) -> Self {
-        Self {
-            db,
-            blobs,
-            extractors,
-        }
+    pub(super) const fn new(db: Db, blobs: Blobs, readers: Readers) -> Self {
+        Self { db, blobs, readers }
     }
 }
 
@@ -117,6 +119,10 @@ impl Source for FileSource {
 
     async fn places(&self, c: &mut PgConnection, ctx: &Ctx<'_>) -> Result<Vec<i64>> {
         let me = ctx.require_person()?;
+        if let Some(token) = ctx.actor.token() {
+            let granted = roots(c, token).await?.into_iter();
+            return Ok(granted.map(|node| locate(Place::Node, node)).collect());
+        }
         let shared: Vec<i64> = sqlx::query_scalar(SHARED)
             .bind(me)
             .bind(unix_now())
@@ -132,12 +138,16 @@ impl Source for FileSource {
         ctx: &Ctx<'_>,
         ids: &[i64],
     ) -> Result<HashSet<i64>> {
-        let visible = sqlx::query_scalar(VISIBLE)
+        let mut visible: Vec<i64> = sqlx::query_scalar(VISIBLE)
             .bind(ctx.require_person()?)
             .bind(ids)
             .bind(unix_now())
-            .fetch_all(c)
+            .fetch_all(&mut *c)
             .await?;
+        if let Some(token) = ctx.actor.token() {
+            let inside = inside(c, token, &visible).await?;
+            visible.retain(|id| inside.contains(id));
+        }
         Ok(visible.into_iter().collect())
     }
 
@@ -179,7 +189,7 @@ impl Source for FileSource {
                 continue;
             };
             let up: Vec<Ancestor> = sqlx::query_as(ANCESTRY).bind(id).fetch_all(&mut *c).await?;
-            docs.push(row.into_doc(*id, &up));
+            docs.push(row.into_doc(*id, &up, &self.readers));
         }
         Ok(docs)
     }
@@ -196,8 +206,11 @@ impl Source for FileSource {
         let Some((name, mime)) = named else {
             return Ok(None);
         };
+        let Some(reader) = self.readers.of(&name, &mime) else {
+            return Ok(None);
+        };
         let path = self.blobs.local(key).await?;
-        self.extractors.text(&path, &name, &mime).await
+        reader.words(&path, &name, &mime).await
     }
 
     async fn count(&self, c: &mut PgConnection) -> Result<i64> {

@@ -5,7 +5,7 @@ use acloud_base::{Actor, Ask, Ctx, Cursor, Error, Page, Place, Result, escape_li
 use sqlx::PgConnection;
 
 use super::find::link_rows;
-use super::folder::by_name;
+use super::folder::children;
 use super::order::{Cut, Light, broken_cursor, cut};
 use super::rows::{EntryRow, mounts, with_mount_names};
 use super::{Of, Search, View, Within};
@@ -82,10 +82,7 @@ pub(super) async fn entries(
         _ => actor.account().ok_or(Error::Forbidden)?,
     };
     let rows: Vec<EntryRow> = match of {
-        Of::Folder(id) => {
-            let ask = Ask::first(u16::MAX);
-            return Ok(by_name(c, me, id, &ask).await?.items);
-        }
+        Of::Folder(id) => return children(c, me, id, "", None).await,
         Of::Shared => return mounts(c, me).await,
         Of::Matching(search) => matching(c, me, search, reach).await?,
         Of::Recent => {

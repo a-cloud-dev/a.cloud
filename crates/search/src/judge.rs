@@ -4,6 +4,7 @@ use acloud_base::Ctx;
 use sqlx::PgConnection;
 
 use crate::late::Late;
+use crate::pick::Candidate;
 use crate::{Hit, Kind, Sources, Target};
 
 pub struct Judge<'a> {
@@ -23,6 +24,30 @@ impl Judge<'_> {
                 None
             }
         }
+    }
+
+    pub async fn seen(&mut self, found: &[Candidate], by_text: bool) -> HashSet<(i16, i64)> {
+        let mut seen = HashSet::new();
+        for kind in Kind::ALL {
+            let code = kind.code();
+            let ids: HashSet<i64> = found
+                .iter()
+                .filter(|one| one.kind == code)
+                .map(|one| one.ref_id)
+                .collect();
+            if ids.is_empty() {
+                continue;
+            }
+            let ids: Vec<i64> = ids.into_iter().collect();
+            let mut visible = self.visible(kind, &ids).await;
+            if by_text && !visible.is_empty() {
+                let ids: Vec<i64> = visible.iter().copied().collect();
+                let sealed = self.sealed(kind, &ids).await;
+                visible.retain(|id| !sealed.contains(id));
+            }
+            seen.extend(visible.into_iter().map(|id| (code, id)));
+        }
+        seen
     }
 
     pub async fn sealed(&mut self, kind: Kind, ids: &[i64]) -> HashSet<i64> {

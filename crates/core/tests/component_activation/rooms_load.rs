@@ -1,10 +1,10 @@
+use acloud_files::shares::{Grantee, Terms};
 use std::sync::Arc;
 use std::time::{Duration, Instant};
 
 use acloud_core::access::Origin;
 use acloud_core::capabilities::{HeldRoom, HeldStream, Resources};
 use acloud_core::identity::{NewLoginSession, SessionKey};
-use acloud_core::shares::{NewGrantee, PasswordChange, ShareTerms};
 use acloud_core::testing::plugin_fill::{analyze, fill_people};
 use acloud_files::Permissions;
 use serde_json::json;
@@ -86,13 +86,16 @@ async fn files(stage: &Stage, group: i64, count: i32) -> TestResult<i64> {
     let root = cloud.files().root(stage.user).await?.node.id;
     let folder = cloud.files().create_dir(stage.user, root, "shared").await?;
     let folder = folder.node.id;
-    let terms = ShareTerms {
+    let terms = Terms {
         permissions: Permissions::EDITOR,
         expires_at: None,
-        password: PasswordChange::Keep,
+        password: None,
     };
-    let with = NewGrantee::Group(group);
-    cloud.shares.create(stage.user, folder, with, terms).await?;
+    let with = Grantee::Group(group);
+    cloud
+        .shares()
+        .create(stage.user, folder, with, terms)
+        .await?;
     let first: Vec<i64> = sqlx::query_scalar(
         "INSERT INTO nodes
              (owner_id, parent_id, name, is_dir, mime, blob, etag, mtime, created_at)

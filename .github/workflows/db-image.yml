@@ -92,7 +92,7 @@ jobs:
           tags: |
             type=semver,pattern={{version}},value=${{ env.RELEASE }},enable=${{ env.RELEASE != '' }}
             type=semver,pattern={{major}}.{{minor}},value=${{ env.RELEASE }},enable=${{ env.RELEASE != '' }}
-            type=raw,value=17-pgvector0.8.1
+            type=raw,value=17-pgvector0.8.4
             type=raw,value=latest,enable=${{ env.RELEASE != '' && !contains(env.RELEASE, '-') }}
       - uses: useblacksmith/build-push-action@9b0579bbec7a6cad2f171596c57e7ac1e7658850 # v2
         with:

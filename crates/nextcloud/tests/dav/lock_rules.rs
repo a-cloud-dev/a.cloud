@@ -1,7 +1,7 @@
-use acloud_core::shares::{NewGrantee, PasswordChange, ShareTerms};
 use acloud_core::testing::locks::unlock;
 use acloud_core::users::UserUpdate;
 use acloud_files::Permissions;
+use acloud_files::shares::{Grantee, Terms};
 use axum::http::StatusCode;
 use sqlx::PgPool;
 
@@ -47,15 +47,15 @@ pub(super) async fn team(pool: PgPool) -> Team {
         ("dave", Permissions::ALL),
     ] {
         let (user, secret) = harness.second_user(name).await;
-        let terms = ShareTerms {
+        let terms = Terms {
             permissions,
             expires_at: None,
-            password: PasswordChange::Keep,
+            password: None,
         };
         harness
             .cloud
-            .shares
-            .create(harness.user.id, folder, NewGrantee::User(user.id), terms)
+            .shares()
+            .create(harness.user.id, folder, Grantee::Person(user.id), terms)
             .await
             .unwrap();
         members.push((user.id, secret));

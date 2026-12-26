@@ -179,12 +179,6 @@ pub fn allowed_search_kinds(snapshot: &ZoneSnapshot, trust: &TrustContext) -> Ve
         .collect()
 }
 
-pub fn plugin_id_from_path(path: &str) -> Option<&str> {
-    let rest = path.strip_prefix("/apps/")?;
-    let id = rest.split('/').next()?;
-    (!id.is_empty()).then_some(id)
-}
-
 #[cfg(test)]
 mod tests {
     use std::collections::BTreeMap;

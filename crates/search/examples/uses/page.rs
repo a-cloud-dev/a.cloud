@@ -6,12 +6,12 @@ pub async fn results(
     gate: &dyn Gate,
     me: i64,
     allowed: &[Kind],
-    is_open: impl Fn(&str) -> bool + Sync,
+    closed: &[(Kind, String)],
     query: &Query,
 ) -> Result<Answer> {
     let among = Among {
         kinds: allowed,
-        is_reachable: &|kind, path| kind != Kind::Plugin || is_open(path),
+        closed,
     };
     search.find(&Ctx::person(me, gate), &among, query).await
 }

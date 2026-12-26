@@ -1,4 +1,5 @@
-use acloud_search::{Among, Kind, Mode, Patience, Query};
+use acloud_core::access::Origin;
+use acloud_search::{Kind, Mode, Patience, Query};
 use serde_json::json;
 
 use crate::args::Args;
@@ -18,31 +19,28 @@ pub async fn search_suite(ctx: &Ctx<'_>, args: &Args<'_>) -> Outcome {
     let kinds = args
         .opt_text("kind")?
         .and_then(Kind::parse)
-        .map_or_else(Vec::new, |k| vec![k]);
+        .map_or_else(|| SEARCHED.to_vec(), |k| vec![k]);
     let asked = Query {
         text: query.to_owned(),
         kinds,
         mode: Mode::Full,
         patience: Patience::Longer,
-        limit: limit.saturating_mul(2),
+        limit,
         offset: 0,
         after: None,
         before: None,
         within: None,
         now: acloud_base::secret::unix_now(),
     };
-    let search = &ctx.cloud.search;
-    let answer = search
-        .find(&ctx.acting(), &Among::of(&SEARCHED), &asked)
+    let zones = ctx.cloud.access.snapshot().await?;
+    let lowest = Origin::default().trust(&zones);
+    let place = (&*zones, ctx.trust.unwrap_or(&lowest));
+    let answer = ctx
+        .cloud
+        .find_in_trust(&ctx.acting(), &asked, place)
         .await?;
     let mut hits = Vec::with_capacity(limit);
-    for hit in answer.groups.into_iter().flat_map(|g| g.hits) {
-        if hits.len() >= limit {
-            break;
-        }
-        if hit.kind == Kind::File && !ctx.cloud.agents.allows(ctx.session, hit.id).await? {
-            continue;
-        }
+    for hit in answer.groups.into_iter().flat_map(|g| g.hits).take(limit) {
         let snippet = hit
             .snippet
             .map(|s| untrusted::wrap(&hit.title, hit.id, false, &s.text));

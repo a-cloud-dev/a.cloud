@@ -4,6 +4,7 @@ use crate::{Error, Result};
 
 const DEFAULT_MAX_NODES: i64 = 5_000_000;
 
+const USAGE: &str = include_str!("../../sql/files/usage.sql");
 const NODE_ROOM: &str = include_str!("../../sql/files/node_room.sql");
 
 struct Usage {
@@ -31,10 +32,7 @@ pub(crate) async fn require_node_room(
 
 async fn usage(conn: &mut PgConnection, user_id: i64) -> Result<Usage> {
     let (used, trashed, versions, quota): (i64, i64, i64, Option<i64>) =
-        sqlx::query_as(super::sql::USAGE.as_str())
-            .bind(user_id)
-            .fetch_one(conn)
-            .await?;
+        sqlx::query_as(USAGE).bind(user_id).fetch_one(conn).await?;
     Ok(Usage {
         used,
         trashed,
