@@ -1,6 +1,6 @@
 # web: state of the work
 
-Branch `platform2/nextcloud`, 26 December, 17:30 UTC. Merged with the trunk 21474dab (07b41d9e).
+Branch `platform2/nextcloud`, 26 December. Merged with the trunk 31054606 (2e8bdcc4, no conflict); `verify` 25 of 25 and `clippy` of the whole workspace are clean on it.
 
 ## Shares over OCS, for the release: two commits, both seen red
 
@@ -18,9 +18,26 @@ Branch `platform2/nextcloud`, 26 December, 17:30 UTC. Merged with the trunk 2147
 
 Whole suite on c0c50e16: 2,174 passed, 19 failed, all because this machine has no IPv6: `component_http::clock` (6), `parts` (4), `parts_changes` (5), `parts_news` (1), `parts_outgoing` (3). Beside it `acloud-runtime ready::tests::a_folder_that_forbids_running_code_is_not_used`: it expects `/proc` to be `noexec`.
 
-## Running now, on 32ccf1dc
+## Browser suites and web tests, on 32ccf1dc (trunk 21474dab)
 
-Web unit tests, `tsc`, `eslint`, then main interface and app pages in Chromium and Firefox, surface specs in WebKit. **Not run:** the whole server suite on this state (I stopped it for this order), a real phone.
+| Suite | Result |
+| --- | --- |
+| `tsc`, `eslint` | clean |
+| Web unit tests | 1,669 passed, 1 file red; after the mend 1,671 passed |
+| Main interface, Chromium | 128 passed, 8 red, 4 not reached; after the mend all 12 pass (rerun alone) |
+| Main interface, Firefox, helper mended | 139 passed, 1 red; after the mend it passes (rerun alone) |
+| App pages, Chromium | 143 passed |
+| App pages, Firefox | 142 passed, 1 skipped |
+| Surface specs, WebKit | first run (`surface.spec.ts` only) 6 passed, 1 red; second run (all three files) 24 passed, 1 skipped |
+
+**No red one was a fault of the product.** The causes:
+- **8 red and the 4 behind them, one cause, b04d4b84:** since dbac6526 a registry is added in a dialog and its sync answers with a redirect. The browser tests still looked for the open form and for a 200: `about`, `app-settings`, `earlier-edition`, `plugin-engine`, `plugin-page`, `plugin-together`, `store-gallery`, `surface-sign-in`. The one of Firefox (`plugin-engine`) is the same.
+- **`catalogueText.test.ts`:** read the catalogue of rights where it lay before the split. You had mended it too (14b19c64).
+- **My own miss:** after merging 21474dab `crates/nextcloud/tests/dav/search.rs` did not compile; I had run `clippy` for `acloud` only. Mended in 8fd63eec, by you in 64d89d0b. `acloud-nextcloud` then: 222 passed.
+- **WebKit `surface.spec.ts:31`:** a limit of time, 56 ms for a key where 50 are allowed; 45 ms in the second run. Known on this machine.
+- The first start of Firefox failed because the preview server of the run before had not ended yet: my script, not the tests.
+
+**Running now, on 2e8bdcc4:** all of the above once more, then the whole server suite. **Not run:** the whole server suite on this state so far, a real phone.
 
 ## The server thinner: what still decides something (for after the release)
 
