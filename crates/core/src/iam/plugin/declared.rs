@@ -52,6 +52,8 @@ const ARTIFACTS: &str = "SELECT a.plugin_id, a.digest, a.manifest_json -> 'resou
     FROM unnest($1::text[], $2::text[]) AS asked (plugin_id, digest)
     JOIN plugin_component_artifacts a USING (plugin_id, digest)";
 
+const DECLARED: &str = include_str!("../../../sql/plugins/declared_kind.sql");
+
 pub(crate) type KindsOf = HashMap<(String, String), Vec<PluginKind>>;
 
 fn declarations(plugin: &str, declared: Option<serde_json::Value>) -> Vec<Declaration> {
@@ -92,6 +94,29 @@ pub(crate) fn kind_of(
 impl PluginKind {
     pub(crate) fn shows(&self) -> Shows<'_> {
         (&self.actions, self.sees.as_deref())
+    }
+}
+
+pub(crate) struct Shown<'a> {
+    pub tenant: &'a str,
+    pub plugin: &'a str,
+    pub kind: &'a str,
+    pub digest: Option<&'a str>,
+}
+
+impl Shown<'_> {
+    pub(crate) async fn declared(
+        &self,
+        db: impl sqlx::PgExecutor<'_>,
+    ) -> std::result::Result<Option<PluginKind>, sqlx::Error> {
+        let found: Option<sqlx::types::Json<serde_json::Value>> = sqlx::query_scalar(DECLARED)
+            .bind(self.tenant)
+            .bind(self.plugin)
+            .bind(self.kind)
+            .bind(self.digest)
+            .fetch_optional(db)
+            .await?;
+        Ok(kind_of(self.plugin, found.as_ref()))
     }
 }
 

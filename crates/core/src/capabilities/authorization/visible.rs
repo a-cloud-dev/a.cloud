@@ -3,7 +3,7 @@ use std::collections::BTreeSet;
 use sqlx::PgPool;
 
 use crate::capabilities::{Capabilities, CapabilityError, CapabilityResult, Invocation};
-use crate::iam::plugin::{Granted, Key, PluginRules, declared_kinds, kind_of};
+use crate::iam::plugin::{Granted, Key, PluginKind, PluginRules, Shown, declared_kinds};
 
 const SEEN_BY: &str = include_str!("../../../sql/plugins/seen_by.sql");
 
@@ -81,32 +81,38 @@ impl Audience<'_> {
         (kind, id): (&str, &str),
         people: &[i64],
     ) -> Result<BTreeSet<i64>, sqlx::Error> {
+        let shown = Shown {
+            tenant: self.tenant,
+            plugin: self.plugin,
+            kind,
+            digest: self.digest,
+        };
+        let Some(declared) = shown.declared(db).await? else {
+            return Ok(BTreeSet::new());
+        };
         let found: Vec<Seen> = sqlx::query_as(SEEN_BY)
             .bind(self.tenant)
             .bind(self.plugin)
             .bind(kind)
             .bind(id)
             .bind(people)
-            .bind(self.digest)
             .fetch_all(db)
             .await?;
         Ok(found
             .iter()
-            .filter(|seen| self.sees(rules, kind, seen))
+            .filter(|seen| self.sees(rules, &declared, seen))
             .map(|seen| seen.person)
             .collect())
     }
 
-    fn sees(&self, rules: &PluginRules, kind: &str, seen: &Seen) -> bool {
+    fn sees(&self, rules: &PluginRules, declared: &PluginKind, seen: &Seen) -> bool {
         let key = Key {
             number: seen.granted.number,
             plugin: self.plugin,
-            kind,
+            kind: &declared.kind,
         };
         let lens = rules.lens(seen.person, &seen.groups);
-        kind_of(self.plugin, seen.granted.declared.as_ref()).is_some_and(|declared| {
-            let sees = declared.sees.as_deref();
-            sees.is_some_and(|action| lens.holds(key, declared.shows(), &seen.granted, action))
-        })
+        let sees = declared.sees.as_deref();
+        sees.is_some_and(|action| lens.holds(key, declared.shows(), &seen.granted, action))
     }
 }

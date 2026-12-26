@@ -11,7 +11,9 @@ use super::model::{Kind, Resource, Rule};
 use crate::Result;
 
 pub use declared::PluginKind;
-pub(crate) use declared::{KindsOf, LiveRights, active_kinds, declared_kinds, kind_of, kinds_of};
+pub(crate) use declared::{
+    KindsOf, LiveRights, Shown, active_kinds, declared_kinds, kind_of, kinds_of,
+};
 pub(crate) use reach::{PluginRules, Reach};
 
 const PREFIX: &str = "plugin:";
