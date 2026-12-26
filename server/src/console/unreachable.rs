@@ -1,11 +1,10 @@
 use acloud_base::secret::unix_now;
 use acloud_core::Cloud;
-use acloud_files::shares::sweep;
+use acloud_files::shares::sweep_all;
 
 use crate::support::retention;
 
 const SENT_MESSAGE_DAYS: i64 = 30;
-const MOST_ROUNDS: usize = 100;
 const SECONDS_PER_DAY: i64 = 86_400;
 
 #[derive(Default)]
@@ -23,27 +22,13 @@ impl Failed {
 
 pub async fn purge_unreachable(cloud: &Cloud) -> Vec<&'static str> {
     let mut failed = Failed::default();
-    let shares = failed.check("expired shares", end_expired(cloud).await);
+    let shares = failed.check("expired shares", sweep_all(&cloud.base).await);
     let finished = unix_now() - SENT_MESSAGE_DAYS * SECONDS_PER_DAY;
     let sent = failed.check("sent messages", cloud.outgoing.forget(finished).await);
     let extracts = failed.check("text extracts", cloud.search.sweep().await);
     let accounts = failed.check("deleted accounts", erase_accounts(cloud).await);
     tracing::info!(shares, sent, extracts, accounts, "unreachable data purged");
     failed.0
-}
-
-async fn end_expired(cloud: &Cloud) -> acloud_base::Result<u64> {
-    let mut total = 0;
-    for _ in 0..MOST_ROUNDS {
-        let mut tx = cloud.base.begin();
-        let ended = sweep(&mut tx).await?;
-        tx.commit().await?;
-        if ended == 0 {
-            break;
-        }
-        total += ended;
-    }
-    Ok(total)
 }
 
 async fn erase_accounts(cloud: &Cloud) -> acloud_base::Result<u64> {
