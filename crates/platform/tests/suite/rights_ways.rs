@@ -33,7 +33,7 @@ async fn with_things_for_everyone() -> World {
     let by = acting(env, erin, "main");
     for (id, action) in [("all-read", "read"), ("all-write", "write")] {
         env.capabilities.register(&by, "page", id).await.unwrap();
-        let actions = [action.to_owned()];
+        let actions = ["read", action].map(str::to_owned);
         env.capabilities
             .share(&by, "page", id, Grantee::Everyone, &actions)
             .await

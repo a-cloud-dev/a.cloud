@@ -1,4 +1,5 @@
-use acloud_core::capabilities::{Grantee, PeopleAsked};
+use acloud_core::capabilities::PeopleAsked;
+use acloud_core::testing::plugin_store as store;
 
 use crate::harness::{Env, NOTES};
 use crate::lists::acting;
@@ -67,8 +68,8 @@ async fn every_action_but_seeing_shows_nothing() {
     let by = acting(&env, env.ada, "main");
     let ways = &env.capabilities;
     ways.register(&by, "page", "p").await.unwrap();
-    let actions = ["write".to_owned(), "delete".to_owned()];
-    ways.share(&by, "page", "p", Grantee::User(env.bob), &actions)
+    let actions = ["write", "delete"];
+    store::old_share(&env.cloud.db, NOTES, ("page", "p"), Some(env.bob), &actions)
         .await
         .unwrap();
 

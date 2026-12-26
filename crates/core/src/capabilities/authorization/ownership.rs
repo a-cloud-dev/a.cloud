@@ -67,13 +67,13 @@ impl Capabilities {
             return Err(CapabilityError::Limit("too many shares".into()));
         }
         for member in members {
-            declared.require(&member.actions)?;
+            declared.require(kind, &member.actions)?;
         }
         let resource = owned(invocation, kind, id);
         let mut tx = self.db.begin().await?;
         insert_resource(&mut tx, &invocation.tenant, &resource, None).await?;
         add_members(&mut tx, invocation, &resource, members, user).await?;
-        require_manager_left(&mut tx, &invocation.tenant, &resource).await?;
+        require_manager_left(&mut tx, invocation, &resource).await?;
         let details = json!({"kind": kind, "id": id, "members": members.len()});
         audited(tx, invocation, user, "component.register", details).await
     }

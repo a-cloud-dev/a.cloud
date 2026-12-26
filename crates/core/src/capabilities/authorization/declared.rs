@@ -31,14 +31,21 @@ impl Declared {
         }
     }
 
-    pub(super) fn require(&self, actions: &[String]) -> CapabilityResult<()> {
+    pub(super) fn require(&self, kind: &str, actions: &[String]) -> CapabilityResult<()> {
         let is_known = |action: &String| self.actions.contains(action);
-        if (1..=MAX_ACTIONS).contains(&actions.len()) && actions.iter().all(is_known) {
-            Ok(())
-        } else {
-            Err(CapabilityError::Invalid(
+        if !(1..=MAX_ACTIONS).contains(&actions.len()) || !actions.iter().all(is_known) {
+            return Err(CapabilityError::Invalid(
                 "1 to 16 actions that the plugin declares for this kind".into(),
-            ))
+            ));
+        }
+        match self.sees() {
+            Some(sees) if !actions.iter().any(|action| action == sees) => {
+                Err(CapabilityError::Invalid(format!(
+                    "`{}` without `{sees}` on kind `{kind}` gives nothing: share `{sees}` too",
+                    actions.join("`, `")
+                )))
+            }
+            _ => Ok(()),
         }
     }
 }

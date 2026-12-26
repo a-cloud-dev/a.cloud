@@ -27,7 +27,7 @@ impl Dice {
         ACTIONS
             .iter()
             .enumerate()
-            .filter(|(bit, _)| mask & (1 << bit) != 0)
+            .filter(|(bit, action)| **action == "read" || mask & (1 << bit) != 0)
             .map(|(_, action)| (*action).to_owned())
             .collect()
     }
@@ -120,7 +120,7 @@ impl World {
         }
         let manager = Member {
             grantee: Grantee::User(creator),
-            actions: vec!["share".to_owned()],
+            actions: vec!["share".to_owned(), "read".to_owned()],
         };
         let other = Member {
             grantee: Grantee::Group(self.groups[dice.roll(2) as usize]),

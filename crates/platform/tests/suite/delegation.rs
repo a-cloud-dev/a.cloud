@@ -90,11 +90,11 @@ async fn a_delegate_cannot_raise_their_own_actions() {
 async fn a_delegate_cannot_raise_their_actions_through_a_group() {
     let shared = Shared::new("read").await;
     let group = shared.group(&[shared.env.bob]).await;
-    shared.owner_grants(&group, "share").await;
+    shared.owner_grants(&group, "share,read").await;
 
     let lines = shared
         .as_bob(&[
-            &["grant", "page", "p", &group, "share,write"],
+            &["grant", "page", "p", &group, "share,read,write"],
             &["grant", "page", "p", &shared.bob, "read,write"],
         ])
         .await;
@@ -135,7 +135,7 @@ async fn a_delegate_cannot_weaken_or_remove_a_stronger_share() {
 async fn a_delegate_passes_on_what_they_hold_directly_and_through_a_group() {
     let shared = Shared::new("share,read").await;
     let group = shared.group(&[shared.env.bob]).await;
-    shared.owner_grants(&group, "write").await;
+    shared.owner_grants(&group, "read,write").await;
 
     let granted = shared
         .as_bob(&[&["grant", "page", "p", &shared.carol, "read,write"]])

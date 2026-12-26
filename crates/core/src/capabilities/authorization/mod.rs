@@ -177,7 +177,9 @@ impl Capabilities {
     ) -> CapabilityResult<ResourceShare> {
         check_reference(kind, id)?;
         let user = self.require_user(invocation).await?;
-        self.declared(invocation, kind).await?.require(actions)?;
+        self.declared(invocation, kind)
+            .await?
+            .require(kind, actions)?;
         let resource = owned(invocation, kind, id);
         let standing = self.standing(invocation, &resource, user).await?;
         let mut tx = self.db.begin().await?;
@@ -196,7 +198,7 @@ impl Capabilities {
         };
         let share = new.write(&mut tx).await?;
         if shared {
-            require_manager_left(&mut tx, &invocation.tenant, &resource).await?;
+            require_manager_left(&mut tx, invocation, &resource).await?;
         }
         let details = json!({"kind": kind, "id": id, "share": share.id, "actions": actions});
         audited(tx, invocation, user, "component.share", details).await?;
@@ -249,7 +251,7 @@ impl Capabilities {
             .execute(&mut *tx)
             .await?;
         if shared {
-            require_manager_left(&mut tx, &invocation.tenant, &resource).await?;
+            require_manager_left(&mut tx, invocation, &resource).await?;
         }
         let details = json!({"kind": resource.kind, "id": resource.id, "share": share});
         audited(tx, invocation, user, "component.unshare", details).await?;

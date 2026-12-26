@@ -162,7 +162,7 @@ async fn a_shared_resource_keeps_someone_who_may_share_it() {
         .notes(&[
             &["shared", "page", "k1", &nobody],
             &["shared", "page", "k1", &manager],
-            &["grant", "page", "k1", &empty, "share"],
+            &["grant", "page", "k1", &empty, "share,read"],
             &["grant", "page", "k1", &team.ada, "read"],
             &["grants", "page", "k1"],
         ])
@@ -222,7 +222,7 @@ async fn a_deny_rule_wins_over_ownership() {
     let refused = team
         .env
         .notes(&[
-            &["grant", "page", "mine", &team.bob, "write"],
+            &["grant", "page", "mine", &team.bob, "read,write"],
             &["transfer", "page", "mine", &team.bob],
             &["unregister", "page", "mine"],
         ])

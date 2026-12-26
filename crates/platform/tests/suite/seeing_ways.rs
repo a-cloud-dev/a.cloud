@@ -32,7 +32,7 @@ async fn may_anything(env: &Env, user: i64, share: i64) -> Vec<(&'static str, bo
     let asked_about = std::slice::from_ref(&id);
     let allowed = ways.allowed(&by, "page", "p", "write", asked_about).await;
     let people = ways.people_of(&by, asked).await.unwrap_or_default().people;
-    let actions = ["write".to_owned()];
+    let actions = ["read", "write"].map(str::to_owned);
     vec![
         (
             "check",
@@ -70,7 +70,7 @@ async fn shared_page(env: &Env) -> i64 {
     ways.share(&by, "page", "p", Grantee::User(env.bob), &all)
         .await
         .unwrap();
-    let other = ["write".to_owned()];
+    let other = ["read", "write"].map(str::to_owned);
     ways.share(&by, "page", "p", Grantee::Everyone, &other)
         .await
         .unwrap()
