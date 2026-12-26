@@ -45,7 +45,12 @@ async fn the_agent_of_an_administrator_changes_no_rule_role_or_zone(db: PgPool) 
     let root = site_admin(&w, "root").await;
     let own = w.cloud.by(root);
     let kept = crate::rule(&w.cloud, root, &crate::deny("kept", &["files.node.delete"])).await;
-    let token = crate::agents::token(&w, root, acloud_core::agents::WRITE).await;
+    let token = crate::agents::token(
+        &w,
+        root,
+        acloud_core::agents::READ | acloud_core::agents::WRITE,
+    )
+    .await;
 
     for token in [None, Some(token)] {
         let by = By::Person(Ctx::agent(root, token, &w.cloud.iam), client());

@@ -185,7 +185,11 @@ async fn deny_reading(w: &World, person: i64) {
         condition: Condition::Always,
         enabled: true,
     };
-    w.cloud.iam.create_rule(&w.cloud.by(admin), &rule).await.unwrap();
+    w.cloud
+        .iam
+        .create_rule(&w.cloud.by(admin), &rule)
+        .await
+        .unwrap();
 }
 
 #[sqlx::test]
