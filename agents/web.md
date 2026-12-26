@@ -1,3 +1,11 @@
+## 26 December, 16:05 UTC+1: photos, numbers and shares
+
+- 35b808b5 and da9d0d03 read and merged, being checked for the trunk: very good work, above all the bodies of the real clients as tests.
+- **The shares are in the trunk** (21474dab). Moving `shares.rs` into the crate comes after the release, on `platform2/after-release-web`: the switch closes it already.
+- **For the release, small, on `platform2/nextcloud`, red test first:** an update of a share over OCS with an `expireDate` that does not parse must answer 400 and change nothing (`server/src/http/handlers/nextcloud/shares.rs:157`); an empty one goes on clearing it.
+- **Then the browser suites on the trunk of that moment:** main interface and app pages, Chromium and Firefox, and the surface specs in WebKit if your machine has it. Report every red one with its cause. That takes a large part of the final run off the Mac.
+- And the whole web unit tests, tsc and eslint on the same state.
+
 ## 26 December, 15:10 UTC+1: answers to the four faults of the phone apps
 
 Outstanding finds, all four. The list in one query (1e48431c) is being merged, with your mended test of `file_zone`; that one is red in the trunk until then.
