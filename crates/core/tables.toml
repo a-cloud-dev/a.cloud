@@ -75,13 +75,5 @@ plugins = [
     "plugin_work",
     "plugins",
 ]
-search = [
-    "search_chunk",
-    "search_chunk_vec",
-    "search_doc",
-    "search_embedding_cache",
-    "search_extract_cache",
-    "search_outbox",
-]
 tokens = ["app_tokens", "login_flows"]
 users = ["user_avatars", "user_invitations", "users"]

@@ -1,7 +1,6 @@
 import { useReducer, useState } from 'react'
 import { router, usePage } from '@inertiajs/react'
 import type { ComponentEngineView, PluginStoreView } from '@/types/api'
-import { call } from '@/http/client'
 import { useT } from '@/i18n'
 import { Page } from '@/ui/Page'
 import { Tabs } from '@/ui/Tabs'
@@ -25,19 +24,14 @@ export function ShopPage({ store, engine }: { store: PluginStoreView; engine: Co
   )
   const [syncingId, setSyncingId] = useState<string | null>(null)
 
-  const refresh = () => router.reload({ only: ['store', 'engine'] })
-
-  const syncRegistry = async (registryId: string) => {
-    setSyncingId(registryId)
-    try {
-      await call<PluginStoreView>('post', `/admin/store/registries/${encodeURIComponent(registryId)}/sync`)
-      refresh()
-      notify(t('admin.store.synced'))
-    } catch {
-      notifyError(t('admin.store.syncFailed'))
-    }
-    setSyncingId(null)
-  }
+  const syncRegistry = (registryId: string) =>
+    router.post(`/admin/store/registries/${encodeURIComponent(registryId)}/sync`, {}, {
+      preserveScroll: true,
+      onStart: () => setSyncingId(registryId),
+      onSuccess: () => notify(t('admin.store.synced')),
+      onError: () => notifyError(t('admin.store.syncFailed')),
+      onFinish: () => setSyncingId(null),
+    })
 
   return (
     <Page title={t('admin.store.title')} tab={t('admin.nav.store')} lead={t('admin.store.lead')}>
@@ -54,7 +48,7 @@ export function ShopPage({ store, engine }: { store: PluginStoreView; engine: Co
         {tab === 'engine' ? (
           <EnginePanel engine={engine} />
         ) : (
-          <RegistriesPanel registries={store.registries} syncingId={syncingId} onAdded={refresh} onSync={(id) => void syncRegistry(id)} />
+          <RegistriesPanel registries={store.registries} syncingId={syncingId} onSync={syncRegistry} />
         )}
       </div>
     </Page>

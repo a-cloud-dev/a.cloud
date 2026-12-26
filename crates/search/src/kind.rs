@@ -31,6 +31,14 @@ impl Kind {
         }
     }
 
+    pub const fn plural(self) -> &'static str {
+        match self {
+            Self::File => "files",
+            Self::Person => "people",
+            Self::Plugin => "apps",
+        }
+    }
+
     pub fn parse(word: &str) -> Option<Self> {
         match word.trim().to_lowercase().as_str() {
             "file" | "files" | "datei" | "dateien" | "dokument" | "document" => Some(Self::File),
@@ -43,4 +51,10 @@ impl Kind {
     pub const fn is_indexed(self) -> bool {
         !matches!(self, Self::Person)
     }
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
+pub struct Ref {
+    pub kind: Kind,
+    pub id: i64,
 }

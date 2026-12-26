@@ -1,14 +1,15 @@
 use std::collections::HashSet;
 
+use acloud_base::{Db, Tx};
+use acloud_search::{Body, Doc, Kind, Ref, document, put};
 use serde_json::{Value, json};
-use sqlx::{PgConnection, PgPool};
+use sqlx::PgConnection;
 
 use super::authorization::{Audience, Declarations};
 use super::notices::{app_path, check_subjects, subjects};
 use super::work::{Delivery, Effect, WorkQueue, check_id};
 use super::{CapabilityError, CapabilityResult};
 use crate::iam::plugin::{PluginLens, PluginRules};
-use crate::search::store::{PluginDoc, store_plugin_doc};
 
 const DUE: &str = "SELECT id, tenant, plugin_id, job_key, payload FROM plugin_work
     WHERE scope = $1 AND kind = 'search'
@@ -19,11 +20,8 @@ const UPSERT: &str = "INSERT INTO plugin_search_entries (tenant, plugin_id, entr
     VALUES ($1, $2, $3, $4)
     ON CONFLICT (tenant, plugin_id, entry_id) DO UPDATE SET about = excluded.about
     RETURNING id";
-const FORGET: &str = "DELETE FROM search_doc WHERE kind = 9 AND ref_id IN (
-        SELECT id FROM plugin_search_entries
-        WHERE tenant = $1 AND plugin_id = $2 AND entry_id = $3)";
-const FORGET_ENTRY: &str = "DELETE FROM plugin_search_entries
-    WHERE tenant = $1 AND plugin_id = $2 AND entry_id = $3";
+const FORGET: &str = "DELETE FROM plugin_search_entries
+    WHERE tenant = $1 AND plugin_id = $2 AND entry_id = $3 RETURNING id";
 const ENTRIES: &str = "SELECT e.id, e.tenant, e.plugin_id, e.about FROM plugin_search_entries e
     WHERE e.id = ANY($1) AND EXISTS (SELECT 1 FROM plugin_component_live_members m
         JOIN plugin_component_scopes s
@@ -101,14 +99,28 @@ pub(super) fn subject_pairs(about: &Value) -> Vec<(String, String)> {
         .collect()
 }
 
+const fn entry_ref(id: i64) -> Ref {
+    Ref {
+        kind: Kind::Plugin,
+        id,
+    }
+}
+
+pub(super) async fn forget_entries(tx: &mut Tx, numbers: &[i64]) -> crate::Result<()> {
+    let refs: Vec<Ref> = numbers.iter().copied().map(entry_ref).collect();
+    acloud_search::forget(tx, &refs).await
+}
+
 pub(crate) async fn visible_entries(
-    db: &PgPool,
+    connection: &mut PgConnection,
     user: i64,
     ids: &[i64],
 ) -> crate::Result<HashSet<i64>> {
-    let rows: Vec<(i64, String, String, Value)> =
-        sqlx::query_as(ENTRIES).bind(ids).fetch_all(db).await?;
-    let rules = PluginRules::load(db).await?;
+    let rows: Vec<(i64, String, String, Value)> = sqlx::query_as(ENTRIES)
+        .bind(ids)
+        .fetch_all(&mut *connection)
+        .await?;
+    let rules = PluginRules::load(&mut *connection).await?;
     let mut declarations = Declarations::default();
     let mut visible = HashSet::new();
     for (id, tenant, plugin, about) in &rows {
@@ -119,7 +131,7 @@ pub(crate) async fn visible_entries(
         };
         let seeing = audience
             .who_sees(
-                db,
+                &mut *connection,
                 &rules,
                 &mut declarations,
                 &subject_pairs(about),
@@ -133,58 +145,58 @@ pub(crate) async fn visible_entries(
     Ok(visible)
 }
 
-pub(crate) async fn readable_entries(db: &PgPool, user: i64) -> crate::Result<Vec<i64>> {
-    readable_of(db, user, None).await
+pub(crate) async fn readable_entries(
+    connection: &mut PgConnection,
+    user: i64,
+) -> crate::Result<Vec<i64>> {
+    readable_of(connection, user, None).await
 }
 
 pub(super) async fn readable_of(
-    db: &PgPool,
+    connection: &mut PgConnection,
     user: i64,
     app: Option<(&str, &str)>,
 ) -> crate::Result<Vec<i64>> {
-    let opened = PluginLens::load(db, user).await?.opened();
+    let opened = PluginLens::load(&mut *connection, user).await?.opened();
     Ok(sqlx::query_scalar(READABLE)
         .bind(user)
         .bind(opened.plugins)
         .bind(opened.numbers)
         .bind(app.map(|(tenant, _)| tenant))
         .bind(app.map(|(_, plugin)| plugin))
-        .fetch_all(db)
+        .fetch_all(connection)
         .await?)
 }
 
-async fn forget(tx: &mut PgConnection, due: &Due) -> CapabilityResult<()> {
-    for statement in [FORGET, FORGET_ENTRY] {
-        sqlx::query(statement)
+async fn index_one(tx: &mut Tx, due: &Due) -> CapabilityResult<()> {
+    if due.payload["removed"] == true {
+        let numbers: Vec<i64> = sqlx::query_scalar(FORGET)
             .bind(&due.tenant)
             .bind(&due.plugin_id)
             .bind(&due.job_key)
-            .execute(&mut *tx)
+            .fetch_all(tx.conn().await?)
             .await?;
-    }
-    Ok(())
-}
-
-async fn index_one(tx: &mut PgConnection, due: &Due) -> CapabilityResult<()> {
-    if due.payload["removed"] == true {
-        return forget(tx, due).await;
+        return Ok(forget_entries(tx, &numbers).await?);
     }
     let number: i64 = sqlx::query_scalar(UPSERT)
         .bind(&due.tenant)
         .bind(&due.plugin_id)
         .bind(&due.job_key)
         .bind(&due.payload["about"])
-        .fetch_one(&mut *tx)
+        .fetch_one(tx.conn().await?)
         .await?;
-    let field = |name: &str| due.payload[name].as_str().unwrap_or_default();
-    let doc = PluginDoc {
-        number,
+    let field = |name: &str| due.payload[name].as_str().unwrap_or_default().to_owned();
+    let of = entry_ref(number);
+    let doc = Doc {
+        of,
         title: field("title"),
         path: field("path"),
-        body: field("text"),
+        author: None,
         modified_at: due.payload["changed_at"].as_i64().unwrap_or_default(),
+        places: vec![document(of)],
+        body: Body::Given(field("text")),
     };
-    store_plugin_doc(tx, doc)
+    put(tx, &[doc])
         .await
         .map_err(|_| CapabilityError::Unavailable)
 }
@@ -213,11 +225,17 @@ impl SearchIndex {
     }
 
     pub async fn take_in(&self, scope: &str) -> CapabilityResult<()> {
-        let mut tx = self.db.begin().await?;
-        let due: Vec<Due> = sqlx::query_as(DUE).bind(scope).fetch_all(&mut *tx).await?;
+        let mut tx = Db::new(self.db.clone()).begin();
+        let due: Vec<Due> = sqlx::query_as(DUE)
+            .bind(scope)
+            .fetch_all(tx.conn().await?)
+            .await?;
         for one in &due {
             index_one(&mut tx, one).await?;
-            sqlx::query(DONE).bind(one.id).execute(&mut *tx).await?;
+            sqlx::query(DONE)
+                .bind(one.id)
+                .execute(tx.conn().await?)
+                .await?;
         }
         tx.commit().await?;
         Ok(())

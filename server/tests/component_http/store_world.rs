@@ -245,7 +245,7 @@ impl World {
                 }),
             )
             .await;
-        assert_eq!(status, 200, "{body}");
+        assert_eq!(status, 302, "{body}");
         let trust = format!("/admin/store/registries/{REGISTRY}/component-trust");
         let (status, body) = self
             .admin_send("PUT", &trust, json!({ "trusted": true }))
@@ -256,8 +256,8 @@ impl World {
     pub async fn sync(&self) -> Value {
         let path = format!("/admin/store/registries/{REGISTRY}/sync");
         let (status, body) = self.admin_send("POST", &path, json!({})).await;
-        assert_eq!(status, 200, "{body}");
-        serde_json::from_str(&body).expect("store view")
+        assert_eq!(status, 302, "{body}");
+        self.page("/admin/store", "admin/Store", "store").await
     }
 
     pub async fn page(&self, path: &str, component: &str, prop: &str) -> Value {

@@ -1,49 +1,6 @@
-use std::time::Duration;
-
 use serde::Serialize;
 
-use super::Kind;
-use super::operators::Chip;
-use super::targets::Target;
-
-const LONGER_BUDGET: Duration = Duration::from_secs(5);
-
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub enum Mode {
-    Instant,
-    Full,
-}
-
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub enum Patience {
-    Usual,
-    Longer,
-}
-
-impl Patience {
-    #[must_use]
-    pub const fn or_longer(self, usual: Duration) -> Duration {
-        match self {
-            Self::Usual => usual,
-            Self::Longer => LONGER_BUDGET,
-        }
-    }
-}
-
-#[derive(Clone, Debug)]
-pub struct Request {
-    pub user: i64,
-    pub query: String,
-    pub mode: Mode,
-    pub patience: Patience,
-    pub kinds: Vec<Kind>,
-    pub limit: usize,
-    pub offset: usize,
-    pub after: Option<i64>,
-    pub before: Option<i64>,
-    pub within: Option<String>,
-    pub now: i64,
-}
+use crate::Kind;
 
 #[derive(Clone, Debug, PartialEq, Eq, Serialize)]
 #[serde(rename_all = "camelCase")]
@@ -117,4 +74,18 @@ pub struct Answer {
     pub late: Vec<Kind>,
     pub took_ms: u64,
     pub next_offset: Option<usize>,
+}
+
+#[derive(Clone, Debug, PartialEq, Eq, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct Chip {
+    pub operator: String,
+    pub value: String,
+}
+
+#[derive(Clone, Debug, PartialEq, Eq, Serialize)]
+#[serde(rename_all = "camelCase", tag = "type")]
+pub enum Target {
+    None,
+    File { parent: Option<i64>, folder: bool },
 }

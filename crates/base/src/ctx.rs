@@ -8,7 +8,7 @@ pub const ADMINISTER: &str = "system.administer";
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
 pub enum Actor {
     Person(i64),
-    Agent(i64),
+    Agent { person: i64, token: Option<i64> },
     Link(i64),
 }
 
@@ -16,7 +16,7 @@ impl Actor {
     #[must_use]
     pub const fn account(self) -> Option<i64> {
         match self {
-            Self::Person(id) | Self::Agent(id) => Some(id),
+            Self::Person(id) | Self::Agent { person: id, .. } => Some(id),
             Self::Link(_) => None,
         }
     }
@@ -44,10 +44,10 @@ impl<'a> Ctx<'a> {
         }
     }
 
-    pub fn agent(id: i64, gate: &'a dyn Gate) -> Self {
+    pub fn agent(person: i64, token: Option<i64>, gate: &'a dyn Gate) -> Self {
         Self {
-            actor: Actor::Agent(id),
-            ..Self::person(id, gate)
+            actor: Actor::Agent { person, token },
+            ..Self::person(person, gate)
         }
     }
 

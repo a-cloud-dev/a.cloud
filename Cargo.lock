@@ -24,6 +24,7 @@ dependencies = [
  "acloud-plugins",
  "acloud-render",
  "acloud-runtime",
+ "acloud-search",
  "acloud-store",
  "anyhow",
  "arc-swap",
@@ -118,6 +119,7 @@ dependencies = [
  "acloud-base",
  "acloud-core",
  "acloud-files",
+ "acloud-search",
  "acloud-store",
  "arc-swap",
  "async-trait",
@@ -179,7 +181,8 @@ name = "acloud-embed"
 version = "0.7.0"
 dependencies = [
  "acloud-base",
- "acloud-core",
+ "acloud-search",
+ "async-trait",
  "axum",
  "fastembed",
  "serde",
@@ -234,6 +237,7 @@ version = "0.7.0"
 dependencies = [
  "acloud-base",
  "acloud-core",
+ "acloud-search",
  "async-trait",
  "axum",
  "bytes",
@@ -264,6 +268,7 @@ dependencies = [
  "acloud-files",
  "acloud-platform",
  "acloud-runtime",
+ "acloud-search",
  "acloud-store",
  "async-trait",
  "base64 0.23.1",
@@ -372,6 +377,22 @@ dependencies = [
  "landlock",
  "rlimit",
  "thiserror 2.0.21",
+ "tokio",
+ "tracing",
+]
+
+[[package]]
+name = "acloud-search"
+version = "0.7.0"
+dependencies = [
+ "acloud-base",
+ "acloud-search",
+ "async-trait",
+ "blake3",
+ "jiff 1.1.1",
+ "serde",
+ "serde_json",
+ "sqlx",
  "tokio",
  "tracing",
 ]

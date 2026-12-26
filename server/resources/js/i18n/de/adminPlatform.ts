@@ -55,5 +55,4 @@ export const deAdminPlatform = {
   'admin.store.addRegistry': 'Registry hinzufügen',
   'admin.store.registryAdded': 'Registry hinzugefügt',
   'admin.store.registryUnreachable': '{name} wurde hinzugefügt, aber der Katalog konnte nicht geladen werden. Zum erneuten Versuch synchronisieren.',
-  'admin.store.saveFailed': 'Plugin-Einstellungen konnten nicht gespeichert werden.',
 } as const

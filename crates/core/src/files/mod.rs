@@ -22,6 +22,7 @@ pub(crate) mod names;
 pub mod paging;
 pub use names::{FORBIDDEN_CHARACTERS, FORBIDDEN_EXTENSIONS, FORBIDDEN_NAMES};
 mod entries;
+pub(crate) use entries::unreadable;
 mod folders;
 mod read;
 mod relocate;
