@@ -1,8 +1,8 @@
 use acloud_core::Cloud;
 use acloud_core::capabilities::{DefaultFor, FileGrant, Giving};
-use acloud_core::files::{Condition, Entry, Put};
 use acloud_core::plugins::AssetVariant;
 use acloud_files::blobs::BlobStream;
+use acloud_files::{Clash, Entry, To};
 use acloud_plugins::OpensSection;
 use acloud_runtime::Caller;
 use axum::Extension;
@@ -14,8 +14,8 @@ use crate::http::handlers::plugin_choices::{capabilities, refused};
 use crate::http::middleware::zone::ResolvedZone;
 use crate::http::{Failure, Result};
 use crate::services::opening::{AppList, Opening, extension_of, openings};
-use crate::support::Account;
 use crate::support::plugin_page::address;
+use crate::support::{Account, drive};
 
 #[laravel::input]
 #[validate(authenticated)]
@@ -116,7 +116,7 @@ pub(crate) async fn open(
         account: &account,
     };
     let opening = person.opening(&cloud, &input.app).await?;
-    let entry = cloud.files.find(account.user.id, id).await?;
+    let entry = drive::entry(&cloud, account.user.id, id).await?;
     let opened = person.open(&cloud, &opening, &entry).await?;
     let extension = extension_of(&entry.name);
     if input.always && !extension.is_empty() {
@@ -170,14 +170,13 @@ pub(crate) async fn create(
         true => input.name.clone(),
         false => format!("{}{suffix}", input.name),
     };
-    let name = cloud
-        .files
-        .unused_name(account.user.id, folder, &label)
-        .await?;
-    let (blob, ()) = cloud.files.blobs().store(stream, None, ()).await?;
-    let mut put = Put::new(folder, name, blob);
-    put.condition = Condition::MustNotExist;
-    let written = cloud.files.put(account.user.id, put).await?;
+    let (blob, ()) = cloud.blobs.store(stream, None, ()).await?;
+    let to = To::Folder {
+        id: folder,
+        name: &label,
+        clash: Clash::Rename,
+    };
+    let written = drive::put_at(&cloud, account.user.id, to, &blob, None).await?;
     person.open(&cloud, &opening, &written.entry).await
 }
 

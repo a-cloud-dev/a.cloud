@@ -1,4 +1,4 @@
-use acloud_core::files::Permissions;
+use acloud_files::Permissions;
 use acloud_search::testing::plain_text;
 use acloud_search::{Kind, Mode};
 use sqlx::PgPool;

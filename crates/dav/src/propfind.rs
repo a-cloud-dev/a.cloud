@@ -1,11 +1,13 @@
 use std::collections::HashMap;
 
-use acloud_core::files::{Crumb, Entry};
+use acloud_base::only;
 use acloud_files::locks::{self, Lock};
 use acloud_files::properties::{self, Property};
+use acloud_files::{Counts, Crumb, Entry, Of, Usage, Which, counts, find, paths, usage};
 use axum::body::Body;
 use axum::http::header::HeaderName;
 use axum::response::Response;
+use sqlx::PgConnection;
 
 use crate::chunking;
 use crate::error::DavError;
@@ -14,7 +16,7 @@ use crate::locks::{LockView, root_href, view};
 use crate::path::{Area, encode_path};
 use crate::props::{Column, Known, Prop, all_known, columns, file_defaults, virtual_defaults};
 use crate::render::{Ctx, Multistatus, wants_minimal};
-use crate::resolve::entry_at;
+use crate::resolve::all;
 use crate::rows::{Kind, VirtualRow};
 use crate::state::Call;
 use crate::trash;
@@ -119,53 +121,23 @@ pub(crate) async fn handle(call: Call, body: Body) -> Result<Response, DavError>
 }
 
 async fn files(call: &Call, depth: Depth, plan: &Plan) -> Result<Response, DavError> {
-    let segments = &call.route.segments;
-    let entry = entry_at(call, segments).await?;
     let instance = call.dav.instance().await?;
-    let usage = if plan.wants(Known::QuotaAvailable) && entry.node.is_dir {
-        Some(call.cloud().files.usage(call.user_id()).await?)
-    } else {
-        None
-    };
-    let needs_children = entry.node.is_dir && (depth == Depth::One || plan.wants_counts());
-    let children = if needs_children {
-        call.cloud()
-            .files
-            .children(call.user_id(), entry.node.id)
-            .await?
-    } else {
-        Vec::new()
-    };
-    let counts = needs_children.then(|| {
-        let folders = children.iter().filter(|child| child.node.is_dir).count();
-        (folders, children.len() - folders)
-    });
-    let shown: Vec<&Entry> = if depth == Depth::One {
-        children.iter().collect()
-    } else {
-        Vec::new()
-    };
-    let dead = dead_properties(call, plan, &entry, &shown).await?;
-    let locks = if plan.wants(Known::LockDiscovery) {
-        lock_views(call, &entry, &shown).await?
-    } else {
-        Vec::new()
-    };
-    let ctx = Ctx::new(instance, usage).with_locks(&locks);
-    let mut multistatus = plan.multistatus(ctx, shown.len() + 1);
+    let found = gather(call, depth, plan).await?;
+    let ctx = Ctx::new(instance, found.usage).with_locks(&found.locks);
+    let mut multistatus = plan.multistatus(ctx, found.children.len() + 1);
     let prefix = call.route.parent_prefix();
     let name = call.route.segments.last().map_or("", String::as_str);
     multistatus.push(&FileRow {
-        dead: dead_of(&dead, entry.node.id),
-        entry: &entry,
+        dead: dead_of(&found.dead, found.entry.node.id),
+        entry: &found.entry,
         prefix: &prefix,
         name,
-        counts,
+        counts: found.counts,
     });
     let own_href = call.route.href();
-    for child in shown {
+    for child in &found.children {
         multistatus.push(&FileRow {
-            dead: dead_of(&dead, child.node.id),
+            dead: dead_of(&found.dead, child.node.id),
             entry: child,
             prefix: &own_href,
             name: &child.name,
@@ -175,47 +147,81 @@ async fn files(call: &Call, depth: Depth, plan: &Plan) -> Result<Response, DavEr
     multistatus.finish()
 }
 
-async fn locks_on(call: &Call, nodes: &[i64]) -> Result<Vec<Lock>, DavError> {
+struct Found {
+    entry: Entry,
+    children: Vec<Entry>,
+    usage: Option<Usage>,
+    counts: Option<Counts>,
+    dead: HashMap<i64, Vec<Property>>,
+    locks: Vec<LockView>,
+}
+
+async fn gather(call: &Call, depth: Depth, plan: &Plan) -> Result<Found, DavError> {
+    let me = call.user_id();
+    let ctx = call.ctx();
     let mut c = call.cloud().base.connection().await?;
-    Ok(locks::list(&mut c, nodes).await?)
+    let entry = only(find(&mut c, &ctx, Which::Path(&call.route.segments)).await?)?;
+    let id = entry.node.id;
+    let is_dir = entry.node.is_dir;
+    let mut found = Found {
+        entry,
+        children: Vec::new(),
+        usage: None,
+        counts: None,
+        dead: HashMap::new(),
+        locks: Vec::new(),
+    };
+    if is_dir && plan.wants(Known::QuotaAvailable) {
+        found.usage = usage(&mut c, &[me]).await?.remove(&me);
+    }
+    if is_dir && plan.wants_counts() {
+        found.counts = counts(&mut c, &ctx, &[id]).await?.remove(&id);
+    }
+    if is_dir && depth == Depth::One {
+        found.children = all(&mut c, &ctx, Of::Folder(id)).await?;
+    }
+    let ids: Vec<i64> = std::iter::once(id)
+        .chain(found.children.iter().map(|child| child.node.id))
+        .collect();
+    if plan.needs_dead() {
+        found.dead = properties::list(&mut c, &ctx, &ids).await?;
+    }
+    if plan.wants(Known::LockDiscovery) {
+        found.locks = lock_views(&mut c, call, &found, &ids).await?;
+    }
+    Ok(found)
 }
 
 async fn lock_views(
+    c: &mut PgConnection,
     call: &Call,
-    entry: &Entry,
-    shown: &[&Entry],
+    found: &Found,
+    ids: &[i64],
 ) -> Result<Vec<LockView>, DavError> {
-    let ids: Vec<i64> = std::iter::once(entry.node.id)
-        .chain(shown.iter().map(|child| child.node.id))
-        .collect();
-    let covering = locks_on(call, &ids).await?;
+    let covering = locks::list(c, ids).await?;
     if covering.is_empty() {
         return Ok(Vec::new());
     }
-    let crumbs = call
-        .cloud()
-        .files
-        .crumbs(call.user_id(), entry.node.id)
-        .await?;
-    let mut views = Vec::with_capacity(covering.len());
-    for lock in &covering {
-        let segments = lock_root_segments(call, entry, shown, &crumbs, lock.node_id);
-        views.push(view(lock, root_href(call, &segments), call.user_id()));
-    }
-    Ok(views)
+    let id = found.entry.node.id;
+    let crumbs = paths(c, &call.ctx(), &[id])
+        .await?
+        .remove(&id)
+        .unwrap_or_default();
+    Ok(covering
+        .iter()
+        .map(|lock| {
+            let segments = lock_root_segments(call, found, &crumbs, lock);
+            view(lock, root_href(call, &segments), call.user_id())
+        })
+        .collect())
 }
 
-fn lock_root_segments(
-    call: &Call,
-    entry: &Entry,
-    shown: &[&Entry],
-    crumbs: &[Crumb],
-    node_id: i64,
-) -> Vec<String> {
-    if node_id == entry.node.id {
+fn lock_root_segments(call: &Call, found: &Found, crumbs: &[Crumb], lock: &Lock) -> Vec<String> {
+    let node_id = lock.node_id;
+    if node_id == found.entry.node.id {
         return call.route.segments.clone();
     }
-    if let Some(child) = shown.iter().find(|child| child.node.id == node_id) {
+    if let Some(child) = found.children.iter().find(|child| child.node.id == node_id) {
         let mut segments = call.route.segments.clone();
         segments.push(child.name.clone());
         return segments;
@@ -227,22 +233,6 @@ fn lock_root_segments(
         .filter(|crumb| !crumb.name.is_empty())
         .map(|crumb| crumb.name.clone())
         .collect()
-}
-
-async fn dead_properties(
-    call: &Call,
-    plan: &Plan,
-    entry: &Entry,
-    children: &[&Entry],
-) -> Result<HashMap<i64, Vec<Property>>, DavError> {
-    if !plan.needs_dead() {
-        return Ok(HashMap::new());
-    }
-    let ids: Vec<i64> = std::iter::once(entry.node.id)
-        .chain(children.iter().map(|child| child.node.id))
-        .collect();
-    let mut c = call.cloud().base.connection().await?;
-    Ok(properties::list(&mut c, &call.ctx(), &ids).await?)
 }
 
 fn dead_of(dead: &HashMap<i64, Vec<Property>>, id: i64) -> &[Property] {

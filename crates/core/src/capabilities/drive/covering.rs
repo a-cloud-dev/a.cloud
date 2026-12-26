@@ -2,9 +2,9 @@ use std::collections::BTreeSet;
 
 use sqlx::PgConnection;
 
-use crate::files::Permissions;
 use crate::iam::Lenses;
 use crate::secret::unix_now;
+use acloud_files::Permissions;
 
 const COVERING: &str = include_str!("../../../sql/plugins/covering_file_grants.sql");
 

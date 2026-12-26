@@ -44,6 +44,14 @@ impl<'a> Ctx<'a> {
         }
     }
 
+    pub fn link(id: i64, gate: &'a dyn Gate) -> Self {
+        Self {
+            actor: Actor::Link(id),
+            gate,
+            keys: Keys::OfPerson,
+        }
+    }
+
     pub fn agent(person: i64, token: Option<i64>, gate: &'a dyn Gate) -> Self {
         Self {
             actor: Actor::Agent { person, token },
@@ -84,6 +92,14 @@ impl Lens {
             *slot = left_of(held);
         }
         Self(left)
+    }
+
+    pub fn left_of(&self, held: i32) -> i32 {
+        usize::try_from(held)
+            .ok()
+            .and_then(|held| self.0.get(held))
+            .copied()
+            .unwrap_or_default()
     }
 
     pub const fn table(&self) -> &[i32] {

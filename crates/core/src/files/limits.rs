@@ -2,56 +2,15 @@ use sqlx::PgConnection;
 
 use crate::{Error, Result};
 
-pub(crate) const MAX_DEPTH: i64 = 100;
-pub(crate) const MAX_COPY_NODES: i64 = 50_000;
-pub(crate) const DEFAULT_MAX_NODES: i64 = 5_000_000;
-
-const DEPTH: &str = include_str!("../../sql/files/depth_of.sql");
-
-const HEIGHT: &str = include_str!("../../sql/files/height_of.sql");
-
-const TREE_SIZE: &str = include_str!("../../sql/files/tree_size.sql");
+const DEFAULT_MAX_NODES: i64 = 5_000_000;
 
 const NODE_ROOM: &str = include_str!("../../sql/files/node_room.sql");
 
-pub(crate) async fn depth_of(conn: &mut PgConnection, node_id: i64) -> Result<i64> {
-    Ok(sqlx::query_scalar(DEPTH)
-        .bind(node_id)
-        .fetch_one(conn)
-        .await?)
-}
-
-pub(crate) async fn require_depth(
-    conn: &mut PgConnection,
-    parent_id: i64,
-    height: i64,
-) -> Result<()> {
-    let depth = depth_of(conn, parent_id).await?;
-    if depth + 1 + height > MAX_DEPTH {
-        return Err(Error::invalid("name", "folders are nested too deeply"));
-    }
-    Ok(())
-}
-
-pub(crate) async fn require_subtree_depth(
-    conn: &mut PgConnection,
-    parent_id: i64,
-    source_id: i64,
-) -> Result<()> {
-    let height: i64 = sqlx::query_scalar(HEIGHT)
-        .bind(source_id)
-        .bind(MAX_DEPTH)
-        .fetch_one(&mut *conn)
-        .await?;
-    require_depth(conn, parent_id, height).await
-}
-
-pub(crate) async fn tree_size(conn: &mut PgConnection, node_id: i64, cap: i64) -> Result<i64> {
-    Ok(sqlx::query_scalar(TREE_SIZE)
-        .bind(node_id)
-        .bind(cap + 1)
-        .fetch_one(conn)
-        .await?)
+struct Usage {
+    used: i64,
+    trashed: i64,
+    versions: i64,
+    quota: Option<i64>,
 }
 
 pub(crate) async fn require_node_room(
@@ -66,6 +25,61 @@ pub(crate) async fn require_node_room(
         .await?;
     if count.saturating_add(extra) > max {
         return Err(Error::QuotaExceeded);
+    }
+    Ok(())
+}
+
+async fn usage(conn: &mut PgConnection, user_id: i64) -> Result<Usage> {
+    let (used, trashed, versions, quota): (i64, i64, i64, Option<i64>) =
+        sqlx::query_as(super::sql::USAGE.as_str())
+            .bind(user_id)
+            .fetch_one(conn)
+            .await?;
+    Ok(Usage {
+        used,
+        trashed,
+        versions,
+        quota,
+    })
+}
+
+const DROP_OLDEST_VERSIONS: &str = include_str!("../../sql/files/drop_oldest_versions.sql");
+
+async fn quota_error(conn: &mut PgConnection, owner_id: i64) -> Error {
+    let name: Result<Option<String>> =
+        sqlx::query_scalar("SELECT name FROM team_folders WHERE account_id = $1")
+            .bind(owner_id)
+            .fetch_optional(conn)
+            .await
+            .map_err(Error::from);
+    match name {
+        Ok(Some(name)) => Error::TeamFolderFull(name),
+        _ => Error::QuotaExceeded,
+    }
+}
+
+pub(crate) async fn check_quota(conn: &mut PgConnection, owner_id: i64, extra: i64) -> Result<()> {
+    if extra <= 0 {
+        return Ok(());
+    }
+    let usage = usage(conn, owner_id).await?;
+    let Some(quota) = usage.quota else {
+        return Ok(());
+    };
+    let committed = usage
+        .used
+        .saturating_add(usage.trashed)
+        .saturating_add(extra);
+    if committed > quota {
+        return Err(quota_error(conn, owner_id).await);
+    }
+    let overshoot = committed.saturating_add(usage.versions) - quota;
+    if overshoot > 0 {
+        sqlx::query(DROP_OLDEST_VERSIONS)
+            .bind(owner_id)
+            .bind(overshoot)
+            .execute(conn)
+            .await?;
     }
     Ok(())
 }

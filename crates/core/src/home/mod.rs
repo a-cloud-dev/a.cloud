@@ -5,16 +5,18 @@ mod waiting;
 use std::collections::BTreeMap;
 use std::time::Duration;
 
+use acloud_base::{Ask, Ctx, Db};
+use acloud_files::{Entry, Of, View, list};
 use sqlx::PgPool;
 
-use crate::files::{Entry, Files};
+use crate::iam::Iam;
 use crate::identity::Notices;
 use crate::secret::unix_now;
 
 pub use waiting::Waiting;
 
 const PART_TIMEOUT: Duration = Duration::from_millis(200);
-const RECENT_FILES: i64 = 8;
+const RECENT_FILES: u16 = 8;
 
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct AdminNote {
@@ -38,7 +40,8 @@ pub struct HomeParts {
 #[derive(Clone)]
 pub struct Home {
     db: PgPool,
-    files: Files,
+    base: Db,
+    iam: Iam,
     notices: Notices,
     patience: Duration,
 }
@@ -58,10 +61,11 @@ async fn within<T>(patience: Duration, part: impl Future<Output = crate::Result<
 }
 
 impl Home {
-    pub(crate) const fn new(db: PgPool, files: Files, notices: Notices) -> Self {
+    pub(crate) const fn new(db: PgPool, base: Db, iam: Iam, notices: Notices) -> Self {
         Self {
             db,
-            files,
+            base,
+            iam,
             notices,
             patience: PART_TIMEOUT,
         }
@@ -79,7 +83,7 @@ impl Home {
     pub async fn read_at(&self, reader: Reader, now: i64) -> HomeParts {
         let (waiting, recent, notes) = tokio::join!(
             within(self.patience, self.waiting(reader, now)),
-            within(self.patience, self.files.recent(reader.id, RECENT_FILES)),
+            within(self.patience, self.recent(reader.id)),
             self.admin_notes(reader, now),
         );
 
@@ -88,6 +92,13 @@ impl Home {
             recent,
             notes,
         }
+    }
+
+    async fn recent(&self, person: i64) -> crate::Result<Vec<Entry>> {
+        let mut c = self.base.connection().await?;
+        let ctx = Ctx::person(person, &self.iam);
+        let (view, ask) = (View::default(), Ask::first(RECENT_FILES));
+        Ok(list(&mut c, &ctx, Of::Recent, &view, &ask).await?.items)
     }
 
     async fn admin_notes(&self, reader: Reader, now: i64) -> Option<Vec<AdminNote>> {

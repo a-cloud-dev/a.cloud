@@ -3,9 +3,10 @@ use std::time::{Duration, Instant};
 use acloud_core::Cloud;
 use acloud_core::access::{ExposurePolicy, OutsideUi, TargetKind};
 use acloud_core::capabilities::Room;
-use acloud_core::files::{Permissions, Put};
 use acloud_core::shares::{NewGrantee, PasswordChange, ShareTerms};
+use acloud_core::testing::filing::Put;
 use acloud_core::users::UserUpdate;
+use acloud_files::Permissions;
 use acloud_files::blobs::BlobStream;
 use app::support::Account;
 use axum::body::{Body, BodyDataStream};
@@ -57,9 +58,9 @@ async fn save(world: &World, account: &Account) -> i64 {
     )]));
     let blob = cloud.blobs.store(stream, None, ()).await.expect("blob").0;
     let person = account.user.id;
-    let root = cloud.files.root(person).await.expect("root").node.id;
+    let root = cloud.files().root(person).await.expect("root").node.id;
     let written = cloud
-        .files
+        .files()
         .put(person, Put::new(root, "letter", blob))
         .await;
     written.expect("file").entry.node.id
@@ -324,7 +325,7 @@ async fn a_share_turned_to_viewing_makes_the_room_read_only_and_back() {
     let mut page = editing.open(&other).await;
     editing.join(&mut page).await;
 
-    for (permissions, write) in [(Permissions::VIEWER, false), (Permissions::EDITOR, true)] {
+    for (permissions, write) in [(Permissions::READ, false), (Permissions::EDITOR, true)] {
         let changed = cloud
             .shares
             .update(owner, share.id, terms(permissions))

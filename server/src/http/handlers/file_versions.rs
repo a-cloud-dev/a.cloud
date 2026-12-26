@@ -1,5 +1,7 @@
 use acloud_api::FileVersion;
+use acloud_base::Ctx;
 use acloud_core::Cloud;
+use acloud_files::versions::{self, Of};
 use laravel::prelude::*;
 
 use crate::http::Result;
@@ -10,7 +12,9 @@ pub async fn index(
     Params(id): Params<i64>,
     cloud: Inject<Cloud>,
 ) -> Result<Json<Vec<FileVersion>>> {
-    let versions = cloud.files.versions(account.user.id, id).await?;
+    let mut c = cloud.base.connection().await?;
+    let ctx = Ctx::person(account.user.id, &cloud.iam);
+    let versions = versions::list(&mut c, &ctx, Of::Node(id)).await?;
     let versions = versions
         .into_iter()
         .map(|version| FileVersion {

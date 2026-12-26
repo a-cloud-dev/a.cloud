@@ -1,5 +1,7 @@
 use acloud_api::FileActivity;
+use acloud_base::Ctx;
 use acloud_core::Cloud;
+use acloud_files::history;
 use laravel::prelude::*;
 
 use crate::http::Result;
@@ -10,7 +12,9 @@ pub async fn index(
     Params(id): Params<i64>,
     cloud: Inject<Cloud>,
 ) -> Result<Json<Vec<FileActivity>>> {
-    let events = cloud.files.activity(account.user.id, id).await?;
+    let mut c = cloud.base.connection().await?;
+    let ctx = Ctx::person(account.user.id, &cloud.iam);
+    let events = history::activity(&mut c, &ctx, id).await?;
 
     Ok(Json(
         events

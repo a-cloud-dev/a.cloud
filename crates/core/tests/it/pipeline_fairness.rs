@@ -18,8 +18,7 @@ async fn stored_blob(w: &World) -> String {
     let stream = futures_util::stream::iter([Ok::<_, std::io::Error>(body)]);
 
     w.cloud
-        .files
-        .blobs()
+        .blobs
         .store(stream, None, ())
         .await
         .expect("store")
@@ -31,8 +30,7 @@ async fn first_chunk_after(w: &World, hash: &str) -> Duration {
     let started = Instant::now();
     let mut stream = w
         .cloud
-        .files
-        .blobs()
+        .blobs
         .read(hash, 0..BLOB_BYTES as u64)
         .await
         .expect("read");
@@ -52,8 +50,7 @@ async fn slow_readers_that_keep_moving_do_not_starve_a_newcomer(db: PgPool) {
         let (cloud, hash, consumed) = (w.cloud.clone(), hash.clone(), Arc::clone(&consumed));
         readers.spawn(async move {
             let mut stream = cloud
-                .files
-                .blobs()
+                .blobs
                 .read(&hash, 0..BLOB_BYTES as u64)
                 .await
                 .expect("read");
@@ -85,8 +82,7 @@ async fn readers_that_stop_reading_give_their_budget_back_within_seconds(db: PgP
     for _ in 0..(READERS * 2) {
         let mut stream = w
             .cloud
-            .files
-            .blobs()
+            .blobs
             .read(&hash, 0..BLOB_BYTES as u64)
             .await
             .expect("read");

@@ -100,7 +100,7 @@ async fn throttle(input: &ValidRequest<Login>) -> Result<String> {
     let key = format!("login:{name}|{ip}");
     let spraying = format!(
         "login-address:{}",
-        acloud_core::address_key(&ip.to_string())
+        acloud_base::address_key(&ip.to_string())
     );
     let guessing = format!("login-name:{name}");
     if rate_limit::attempt(&spraying, ADDRESS_LIMIT)

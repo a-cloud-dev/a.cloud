@@ -58,10 +58,6 @@ impl Call {
         &self.dav.cloud
     }
 
-    pub(crate) fn files(&self) -> acloud_core::files::Files {
-        self.dav.cloud.files.holding(self.tokens.clone())
-    }
-
     pub(crate) fn transfer(&self) -> Result<acloud_core::transfers::TransferGuard, DavError> {
         let address = self
             .parts
