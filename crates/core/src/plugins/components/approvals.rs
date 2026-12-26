@@ -7,8 +7,8 @@ use super::audit::record;
 use super::check_scope;
 use super::error::ComponentError;
 use super::generations::{bump_revision, lock_scope};
-use super::refusals::{ComponentRefusal, decide};
 use super::resolve::ComponentEdge;
+use acloud_rights::{Refusal as ComponentRefusal, decide};
 
 const EXISTS: &str = "SELECT EXISTS (SELECT 1 FROM plugin_component_approvals
     WHERE (scope, consumer, consumer_digest, interface_id, provider, provider_digest)
@@ -39,7 +39,7 @@ pub async fn approve(
 ) -> Result<(), ComponentError> {
     check_scope(scope)?;
     let c = tx.conn().await?;
-    let by = by.administering(c).await?;
+    let administrator = by.administering(c).await?;
     lock_scope(c, scope).await?;
     sqlx::query("SELECT id FROM plugins WHERE id IN ($1, $2) ORDER BY id FOR SHARE")
         .bind(&edge.consumer)
@@ -47,7 +47,7 @@ pub async fn approve(
         .fetch_all(&mut *c)
         .await?;
     let refusal = ComponentRefusal::connection(&edge.consumer, &edge.interface, &edge.provider);
-    decide(c, scope, &refusal, approved).await?;
+    decide(c, scope, &refusal, approved, by).await?;
     let statement = if approved { INSERT } else { DELETE };
     let changed = run(c, statement, scope, edge).await? != 0;
     if !changed {
@@ -58,9 +58,9 @@ pub async fn approve(
     }
     bump_revision(c, scope).await?;
     if approved {
-        record_approval(c, scope, edge, by).await?;
+        record_approval(c, scope, edge, administrator).await?;
     } else {
-        record_revocation(c, scope, edge, by).await?;
+        record_revocation(c, scope, edge, administrator).await?;
     }
     Ok(())
 }

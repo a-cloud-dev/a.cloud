@@ -122,6 +122,7 @@ dependencies = [
  "acloud-core",
  "acloud-files",
  "acloud-people",
+ "acloud-rights",
  "acloud-search",
  "acloud-store",
  "arc-swap",
@@ -368,6 +369,8 @@ name = "acloud-rights"
 version = "0.7.0"
 dependencies = [
  "acloud-base",
+ "acloud-people",
+ "serde_json",
  "sqlx",
  "thiserror 2.0.21",
  "tracing",

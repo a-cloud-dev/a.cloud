@@ -3,7 +3,7 @@ use std::collections::{BTreeMap, BTreeSet};
 use super::held::Held;
 use super::interface::Interface;
 use super::order::sort;
-use super::refusals::ComponentRefusals;
+use acloud_rights::Refusals as ComponentRefusals;
 
 pub const MAX_COMPONENT_NODES: usize = 128;
 pub const MAX_COMPONENT_EDGES: usize = 1024;

@@ -19,7 +19,6 @@ mod outgoing;
 pub mod pages;
 mod permanent;
 mod ports;
-mod refusals;
 mod resolve;
 mod schema;
 mod served_table;
@@ -30,6 +29,8 @@ mod switch;
 mod tools;
 mod turn;
 
+pub use acloud_rights::{Refusal as ComponentRefusal, Refusals as ComponentRefusals, refusals};
+pub use acloud_rights::{is_port_capability, port_capability};
 pub use approvals::approve;
 pub use artifacts::{ComponentArtifact, ComponentStaging, Trust, stage, trust, trusts};
 pub use assets::{AssetVariant, LiveAsset, StoredAsset};
@@ -54,8 +55,7 @@ pub use outgoing::{AllowedOutgoing, OutgoingRight, outgoing};
 pub(crate) use pages::page_versions;
 pub use pages::{ComponentPage, ComponentPageRef, LivePage};
 pub use permanent::{OpenPort, PermanentPart, permanent_parts};
-pub use ports::{is_port_capability, port_capability, port_holder};
-pub use refusals::{ComponentRefusal, ComponentRefusals, refusals};
+pub use ports::port_holder;
 pub use resolve::{
     ArtifactRef, BoundEdge, ComponentCandidate, ComponentEdge, ComponentImport, Graph,
     MAX_COMPONENT_DEPTH, MAX_COMPONENT_EDGES, MAX_COMPONENT_INTERFACES, MAX_COMPONENT_NODES,

@@ -13,10 +13,10 @@ use super::generations::{
     load_graph, lock_artifacts, lock_scope,
 };
 use super::held::Held;
-use super::refusals;
 use super::resolve::{ArtifactRef, Graph, ResolveError, resolve_keeping};
 use super::serving::{Standing, standing};
 use super::subscriptions::{ComponentSubscription, subscriptions};
+use acloud_rights::refusals;
 
 const REVOKE_EDGES: &str = include_str!("../../../sql/plugins/revoke_component_edges.sql");
 
@@ -70,7 +70,7 @@ pub async fn plan_switch(
     let held = Held::load(c, scope, active).await?;
     let found = load_candidates(c, scope, artifacts).await?;
     let approved: Vec<_> = found.approvals.into_iter().map(|(edge, _)| edge).collect();
-    let refused = refusals::refusals(c, scope).await?;
+    let refused = refusals(c, scope).await?;
     let graph = resolve_keeping(&found.components, &approved, &held, &refused)?;
     let subscriptions = subscriptions(c, scope, artifacts).await?;
     Ok(ComponentPlan {
@@ -167,7 +167,7 @@ pub(super) async fn apply(
         })
         .cloned()
         .collect();
-    let refused = refusals::refusals(tx, scope).await?;
+    let refused = refusals(tx, scope).await?;
     let graph = resolve_keeping(&found.components, &approved, &held, &refused)?;
     if let Some((_, target)) = restored {
         require_every_edge(target, &graph)?;

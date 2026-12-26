@@ -6,7 +6,7 @@ use crate::repo::{Repo, SourceFile};
 use crate::report::Findings;
 use crate::text;
 
-pub const SQL_OWNERS: [&str; 7] = [
+pub const SQL_OWNERS: [&str; 8] = [
     "crates/base",
     "crates/files",
     "crates/people",
@@ -14,6 +14,7 @@ pub const SQL_OWNERS: [&str; 7] = [
     "crates/search",
     "crates/core",
     "crates/platform",
+    "crates/rights",
 ];
 const LIST: &str = "tables.toml";
 const WRITES: [&str; 3] = ["INSERT INTO ", "UPDATE ", "DELETE FROM "];

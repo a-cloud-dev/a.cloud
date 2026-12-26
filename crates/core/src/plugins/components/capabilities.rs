@@ -1,5 +1,5 @@
 use super::outgoing::{ANYWHERE, LOOKUPS, SOMEWHERE};
-use super::ports::PORT_CAPABILITIES;
+use acloud_rights::PORT_CAPABILITIES;
 
 pub const SERVICE_IDENTITY_CAPABILITY: &str = "service-identity";
 

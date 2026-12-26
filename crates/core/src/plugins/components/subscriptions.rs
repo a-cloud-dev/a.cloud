@@ -10,8 +10,8 @@ use super::audit::record;
 use super::check_scope;
 use super::error::ComponentError;
 use super::generations::{bump_revision, lock_scope};
-use super::refusals::{ComponentRefusal, decide};
 use super::resolve::ArtifactRef;
+use acloud_rights::{Refusal as ComponentRefusal, decide};
 
 const PLATFORM_EVENTS: [(&str, &str, &str); 6] = [
     (
@@ -94,15 +94,15 @@ pub async fn subscribe(
 ) -> Result<(), ComponentError> {
     check_scope(scope)?;
     let c = tx.conn().await?;
-    let by = by.administering(c).await?;
+    let administrator = by.administering(c).await?;
     lock_scope(c, scope).await?;
     let refusal = ComponentRefusal::event(
         &subscription.consumer,
         &subscription.source,
         &subscription.name,
     );
-    decide(c, scope, &refusal, subscription.approved).await?;
-    if change_on(c, scope, subscription, by).await? {
+    decide(c, scope, &refusal, subscription.approved, by).await?;
+    if change_on(c, scope, subscription, administrator).await? {
         bump_revision(c, scope).await?;
     }
     Ok(())
