@@ -6,6 +6,7 @@ mod kit;
 
 mod administer;
 mod audit;
+mod compare;
 mod coverage;
 mod escalation;
 mod explainer;

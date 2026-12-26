@@ -1,0 +1,177 @@
+use super::Iam;
+use super::catalogue::{self, ActionDef};
+use super::evaluate::Decision;
+use super::held::Held;
+use super::model::{Kind, Resource};
+use acloud_base::{Error, Result};
+
+const MAX_PEOPLE: i64 = 1000;
+
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct Explanation {
+    pub user: Person,
+    pub resource: Resource,
+    pub label: String,
+    pub action: String,
+    pub decision: Decision,
+}
+
+#[derive(Clone, Debug, PartialEq, Eq, sqlx::FromRow)]
+pub struct Person {
+    pub id: i64,
+    pub username: String,
+    pub display_name: String,
+}
+
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct WhoCan {
+    pub person: Person,
+    pub decision: Decision,
+}
+
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct Holding {
+    pub resource: Resource,
+    pub label: String,
+    pub role: String,
+    pub allowed: Vec<String>,
+    pub denied: Vec<String>,
+}
+
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct WhatCan {
+    pub user: Person,
+    pub holdings: Vec<Holding>,
+}
+
+impl Iam {
+    pub async fn explain(
+        &self,
+        actor: i64,
+        user: i64,
+        action: &str,
+        resource: Resource,
+    ) -> Result<Explanation> {
+        self.require(actor, catalogue::MANAGE, Resource::SYSTEM)
+            .await?;
+        let person = self.person(user).await?;
+        let decision = self.decide(user, action, resource).await?;
+        Ok(Explanation {
+            user: person,
+            resource,
+            label: self.label(resource).await?,
+            action: action.to_owned(),
+            decision,
+        })
+    }
+
+    pub async fn who_can(
+        &self,
+        actor: i64,
+        action: &str,
+        resource: Resource,
+    ) -> Result<Vec<WhoCan>> {
+        self.require(actor, catalogue::MANAGE, Resource::SYSTEM)
+            .await?;
+        let people: Vec<Person> = sqlx::query_as(
+            "SELECT id, username, display_name FROM users ORDER BY lower(display_name), id LIMIT $1",
+        )
+        .bind(MAX_PEOPLE)
+        .fetch_all(&mut *self.db.connection().await?)
+        .await?;
+        let mut found = Vec::new();
+        for person in people {
+            let decision = self.decide(person.id, action, resource).await?;
+            if decision.allowed {
+                found.push(WhoCan { person, decision });
+            }
+        }
+        Ok(found)
+    }
+
+    pub async fn what_can(&self, actor: i64, user: i64) -> Result<WhatCan> {
+        self.require(actor, catalogue::MANAGE, Resource::SYSTEM)
+            .await?;
+        let person = self.person(user).await?;
+        let mut holdings = Vec::new();
+        for resource in self.resources_of(user).await? {
+            let holding = if resource.kind == Kind::Plugin {
+                let mut c = self.db.connection().await?;
+                self.targets.holding(&mut c, user, resource).await?
+            } else {
+                let held = self.held(user, resource).await?;
+                self.holding(user, resource, &held).await?
+            };
+            holdings.extend(holding);
+        }
+        Ok(WhatCan {
+            user: person,
+            holdings,
+        })
+    }
+
+    async fn holding(&self, user: i64, resource: Resource, held: &Held) -> Result<Option<Holding>> {
+        let Some(role) = held.role else {
+            return Ok(None);
+        };
+        let mut allowed = Vec::new();
+        let mut denied = Vec::new();
+        let applicable = catalogue::ACTIONS
+            .iter()
+            .filter(|definition| definition.ladder == resource.kind.ladder());
+        for definition in applicable {
+            let decision = self.authorize(user, definition.id, resource, held).await?;
+            sort_into(
+                definition,
+                decision.allowed,
+                &mut allowed,
+                &mut denied,
+                role.actions,
+            );
+        }
+        Ok(Some(Holding {
+            label: self.label(resource).await?,
+            resource,
+            role: role.name.to_owned(),
+            allowed,
+            denied,
+        }))
+    }
+
+    async fn resources_of(&self, user: i64) -> Result<Vec<Resource>> {
+        let mut all = vec![Resource::SYSTEM];
+        let mut c = self.db.connection().await?;
+        all.extend(self.targets.resources_of(&mut c, user).await?);
+        Ok(all)
+    }
+
+    async fn person(&self, id: i64) -> Result<Person> {
+        sqlx::query_as("SELECT id, username, display_name FROM users WHERE id = $1")
+            .bind(id)
+            .fetch_optional(&mut *self.db.connection().await?)
+            .await?
+            .ok_or(Error::NotFound)
+    }
+
+    pub async fn label(&self, resource: Resource) -> Result<String> {
+        if resource.kind == Kind::System {
+            return Ok("The whole cloud".to_owned());
+        }
+        let mut c = self.db.connection().await?;
+        self.targets.label(&mut c, resource).await
+    }
+}
+
+fn sort_into(
+    definition: &ActionDef,
+    allowed: bool,
+    yes: &mut Vec<String>,
+    no: &mut Vec<String>,
+    role_actions: &[&str],
+) {
+    if allowed {
+        yes.push(definition.id.to_owned());
+    } else if role_actions.contains(&definition.id) {
+        no.push(definition.id.to_owned());
+    }
+}

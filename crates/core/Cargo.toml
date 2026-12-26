@@ -43,6 +43,7 @@ aws-lc-rs = "1.20"
 testing = []
 
 [dev-dependencies]
+acloud-people = { path = "../people" }
 acloud-core = { path = ".", features = ["testing"] }
 acloud-files = { workspace = true, features = ["testing"] }
 tempfile.workspace = true
