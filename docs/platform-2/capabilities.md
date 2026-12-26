@@ -23,9 +23,9 @@ This page fixes the design of the interfaces a plugin may import from the platfo
 | `secrets` | Named secrets of the plugin, readable by the host for outbound requests, not returned to the guest |
 | `events` | Publish and subscribe to namespaced events with durable delivery |
 | `jobs` | Durable and scheduled calls of exports of the same plugin, as a service identity with explicit grants |
-| `notifications` | Notices for people who may see the referenced resource |
+| `notifications` | Notices for people who may see the referenced resource. A notice names at least one. An app tells at most 50,000 people an hour, each notice to each person counts, on each server |
 | `search` | Index entries with a resource reference. Results are filtered by live rights |
-| `http` | Outbound requests to hosts named in the grant. Private addresses are refused after name resolution |
+| `http` | Outbound requests to hosts named in the grant. Private addresses are refused after name resolution. A request on its way ends when the right to its host is withdrawn |
 | `config` | Settings the plugin declares and an operator edits |
 | `log` | Bounded, structured log lines |
 

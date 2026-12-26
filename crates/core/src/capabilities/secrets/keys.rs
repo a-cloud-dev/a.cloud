@@ -10,9 +10,9 @@ use serde_json::json;
 use sqlx::{PgConnection, PgPool};
 use tokio::sync::{OwnedSemaphorePermit, Semaphore};
 
-use super::allowance::{Allowance, Spent};
 use super::signing::declared_key;
 use super::{Vault, checked};
+use crate::capabilities::allowance::{Allowance, Spent};
 use crate::capabilities::audit::record;
 use crate::capabilities::settings::require_operator;
 use crate::capabilities::{CapabilityError, CapabilityResult, Invocation};

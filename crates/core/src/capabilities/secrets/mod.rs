@@ -1,5 +1,4 @@
 mod admin;
-mod allowance;
 mod keys;
 mod signing;
 mod vault;

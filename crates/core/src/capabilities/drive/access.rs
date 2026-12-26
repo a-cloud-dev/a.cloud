@@ -5,7 +5,7 @@ use sqlx::PgConnection;
 use super::super::{Capabilities, CapabilityError, CapabilityResult, Invocation, Principal};
 use super::covering::{Asked, Cover, covers, needed_to_write};
 use super::{node_of, refused};
-use crate::access::{files_decision, load_zones, trust_in_zone};
+use crate::access::are_files_closed_in;
 use crate::files::{Entry, Permissions};
 
 pub(super) struct Access {
@@ -143,9 +143,7 @@ pub(in crate::capabilities) async fn files_open_from(
     c: &mut PgConnection,
     zone: &str,
 ) -> CapabilityResult<bool> {
-    let zones = load_zones(c).await.map_err(refused)?;
-    let decision = files_decision(&zones, &trust_in_zone(&zones, zone));
-    Ok(decision.restriction().is_none())
+    Ok(!are_files_closed_in(c, zone).await.map_err(refused)?)
 }
 
 const fn shown(cover: &Cover, acting: Option<i64>, entry: Entry) -> Access {

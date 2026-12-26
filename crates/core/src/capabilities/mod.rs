@@ -1,3 +1,4 @@
+mod allowance;
 mod audit;
 mod authorization;
 mod blobs;
@@ -20,7 +21,9 @@ pub mod secrets;
 pub mod servers;
 pub mod settings;
 pub mod sql;
-pub(crate) use sql::{APP_DATA, lock_plugin};
+#[cfg(feature = "testing")]
+pub(crate) use sql::APP_DATA;
+pub(crate) use sql::lock_plugin;
 mod transaction;
 mod webhooks;
 mod work;
@@ -68,6 +71,7 @@ use acloud_files::blobs::Blobs;
 use sqlx::pool::PoolConnection;
 use sqlx::{PgPool, Postgres};
 
+use self::allowance::Allowance;
 use self::secrets::Vault;
 use crate::plugins::Proof;
 
@@ -148,6 +152,7 @@ pub struct Capabilities {
     pub secrets: Secrets,
     pub keys: OwnKeys,
     pub webhooks: Webhooks,
+    allowance: Allowance,
     db: PgPool,
     files: Option<crate::files::Files>,
     painter: Option<Arc<dyn crate::files::PreviewPainter>>,
@@ -174,6 +179,7 @@ impl Capabilities {
                 vault: Vault::default(),
                 public_url: "".into(),
             },
+            allowance: Allowance::default(),
             db,
             files: None,
             painter: None,

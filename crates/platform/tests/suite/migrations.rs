@@ -3,10 +3,13 @@ use acloud_core::testing::plugin_store as store;
 use std::time::Duration;
 
 use acloud_core::capabilities::CapabilityError;
+use acloud_core::testing::holds::hold_plugin_table;
+use sqlx::PgPool;
 
 use crate::harness::{Env, NOTES, migration};
 
 const MIGRATION_PATIENCE: Duration = Duration::from_secs(120);
+const MIGRATION_HELD: Duration = Duration::from_secs(3);
 
 #[tokio::test(flavor = "multi_thread")]
 async fn a_malicious_migration_cannot_leave_its_schema() {
@@ -87,11 +90,20 @@ fn upgrade(
 #[tokio::test(flavor = "multi_thread")]
 async fn a_login_created_during_a_migration_reaches_the_new_tables() {
     let env = Env::migrated().await;
-    let migrating = upgrade(&env, stmt::THREE_SECONDS_MIGRATION);
+    let administrator = PgPool::connect(&env.database).await.unwrap();
+    let held = hold_plugin_table(&administrator, NOTES, "notes")
+        .await
+        .unwrap();
+    let migrating = upgrade(&env, stmt::MIGRATION_THAT_WAITS_FOR_NOTES);
     tokio::time::sleep(Duration::from_millis(300)).await;
 
     let asking = env.invocation(NOTES, env.ada, "gamma", &[&["q", stmt::ONE]]);
-    let first = env.call(asking, MIGRATION_PATIENCE).await.unwrap();
+    let release = async {
+        tokio::time::sleep(MIGRATION_HELD).await;
+        held.rollback().await.unwrap();
+    };
+    let (first, ()) = tokio::join!(env.call(asking, MIGRATION_PATIENCE), release);
+    let first = first.unwrap();
     migrating.await.unwrap().unwrap();
     let after = env
         .run(NOTES, env.ada, "gamma", &[&["q", stmt::COUNT_EXTRA]])

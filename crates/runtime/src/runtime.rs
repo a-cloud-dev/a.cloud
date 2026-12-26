@@ -234,9 +234,9 @@ impl Runtime {
             .members
             .get(&entry.plugin)
             .ok_or_else(|| Error::Unavailable(format!("{} is not active", entry.plugin)))?;
-        let chain = Arc::new(
-            Chain::new(call.caller, admitted.data.clone(), deadline).with_files(call.files),
-        );
+        let memory = self.core.shares.of(&call.plugin);
+        let chain = Chain::new(call.caller, admitted.data.clone(), deadline, memory);
+        let chain = Arc::new(chain.with_files(call.files));
         let frame = Frame::root(chain, call.plugin, member.digest.clone());
         let target = Target {
             loaded: &member.loaded,

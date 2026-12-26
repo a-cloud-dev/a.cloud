@@ -20,6 +20,7 @@ mod verify;
 
 pub use backup::{check_plugin_tables, dump_plugin_tables, restore_plugin_tables};
 pub use migrate::{Migration, check_migrations};
+#[cfg(feature = "testing")]
 pub(crate) use purge::APP_DATA;
 pub(crate) use roles::lock_plugin;
 pub use session::SqlSession;

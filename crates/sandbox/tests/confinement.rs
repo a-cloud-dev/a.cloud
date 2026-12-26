@@ -2,9 +2,10 @@
 #![expect(clippy::expect_used)]
 
 use std::io::Write;
-use std::net::{TcpListener, TcpStream};
+use std::net::{TcpListener, TcpStream, UdpSocket};
+use std::os::unix::net::UnixStream;
 
-use acloud_sandbox::{Confinement, confine};
+use acloud_sandbox::{ALLOW_UNCONFINED, Confinement, Limits, confine, enter};
 
 const CHILD_MARKER: &str = "ACLOUD_CONFINED_CHILD";
 const UNSUPPORTED_EXIT: i32 = 3;
@@ -111,4 +112,45 @@ fn scratch_child(folder: &std::path::Path) -> ! {
     let outside = std::fs::write(folder.with_extension("other"), b"x").is_ok()
         || std::fs::File::open("/etc/hostname").is_ok();
     std::process::exit(if inside && !outside { 0 } else { OPENED_EXIT });
+}
+
+const CLOSED_MARKER: &str = "ACLOUD_CLOSED_CHILD";
+
+#[test]
+fn a_child_opens_no_socket_and_no_file_on_any_kernel() {
+    if std::env::var_os(CLOSED_MARKER).is_some() {
+        closed_child();
+    }
+    let status = std::process::Command::new(std::env::current_exe().expect("test binary"))
+        .args([
+            "--exact",
+            "a_child_opens_no_socket_and_no_file_on_any_kernel",
+            "--nocapture",
+        ])
+        .env(CLOSED_MARKER, "1")
+        .env(ALLOW_UNCONFINED, "1")
+        .status()
+        .expect("child");
+
+    assert_eq!(status.code(), Some(0));
+}
+
+fn closed_child() -> ! {
+    let place_to_reuse = UdpSocket::bind("127.0.0.1:0").expect("a socket before");
+    enter(Limits {
+        cpu_seconds: 10,
+        address_space_bytes: 1024 * 1024 * 1024,
+    })
+    .expect("entered");
+    drop(place_to_reuse);
+
+    let connected = UdpSocket::bind("127.0.0.1:0").is_ok()
+        || UnixStream::pair().is_ok()
+        || TcpListener::bind("127.0.0.1:0").is_ok();
+    let opened = std::fs::File::open("/etc/hostname").is_ok();
+    std::process::exit(match (connected, opened) {
+        (true, _) => CONNECTED_EXIT,
+        (_, true) => OPENED_EXIT,
+        _ => 0,
+    });
 }
