@@ -1,9 +1,9 @@
+use acloud_files::shares::{Grantee, Share, Terms};
 use std::time::Duration;
 
 use acloud_base::{Db, Error};
 use acloud_core::Cloud;
 use acloud_core::iam::Iam;
-use acloud_core::shares::{NewGrantee, PasswordChange, Share, ShareTerms};
 use acloud_core::testing::filing::{Condition, Put};
 use acloud_core::testing::gate_over;
 use acloud_files::{Entry, Permissions, Written};
@@ -105,11 +105,11 @@ pub async fn file(world: &World, user: i64, parent: i64, name: &str, body: &str)
         .entry
 }
 
-pub fn terms(permissions: Permissions) -> ShareTerms {
-    ShareTerms {
+pub fn terms(permissions: Permissions) -> Terms<'static> {
+    Terms {
         permissions,
         expires_at: None,
-        password: PasswordChange::Keep,
+        password: None,
     }
 }
 
@@ -122,8 +122,8 @@ pub async fn share_with(
 ) -> Share {
     world
         .cloud
-        .shares
-        .create(from, node, NewGrantee::User(to), terms(permissions))
+        .shares()
+        .create(from, node, Grantee::Person(to), terms(permissions))
         .await
         .expect("share")
 }

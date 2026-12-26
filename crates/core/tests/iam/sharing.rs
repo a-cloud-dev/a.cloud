@@ -1,16 +1,17 @@
 use acloud_base::{Error, Result};
 use acloud_core::iam::Principal;
-use acloud_core::shares::NewGrantee;
 use acloud_core::teams::MANAGER;
 use acloud_files::Permissions;
+use acloud_files::shares::Grantee;
 use sqlx::PgPool;
 
 use crate::common::*;
 use crate::kit::{group, site_admin};
 
 async fn give(w: &World, from: i64, node: i64, to: i64, permissions: Permissions) -> Result<i64> {
-    let with = NewGrantee::User(to);
-    let made = w.cloud.shares.create(from, node, with, terms(permissions));
+    let with = Grantee::Person(to);
+    let shares = w.cloud.shares();
+    let made = shares.create(from, node, with, terms(permissions));
     made.await.map(|share| share.id)
 }
 
@@ -66,6 +67,6 @@ async fn nobody_hands_out_more_than_the_rules_leave_them(db: PgPool) {
     let within = give(&w, ann, note, bob, Permissions::READ).await;
     let share = within.expect("a share to read");
     let editor = terms(Permissions::EDITOR);
-    let raised = w.cloud.shares.update(ann, share, editor).await;
+    let raised = w.cloud.shares().update(ann, share, editor).await;
     assert!(matches!(raised, Err(Error::Forbidden)), "{raised:?}");
 }

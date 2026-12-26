@@ -1,8 +1,8 @@
 use crate::common::*;
 use acloud_base::Error;
-use acloud_core::shares::NewGrantee;
 use acloud_core::testing::filing::Target;
 use acloud_files::Permissions;
+use acloud_files::shares::Grantee;
 use sqlx::PgPool;
 
 fn target(parent_id: i64, name: &str) -> Target {
@@ -195,11 +195,11 @@ async fn group_shares_union_with_user_shares_and_groups_cannot_be_left(db: PgPoo
     let group = w.cloud.groups.create("team").await.unwrap();
     w.cloud.groups.set_members(group.id, &[bob]).await.unwrap();
     w.cloud
-        .shares
+        .shares()
         .create(
             ann,
             docs,
-            NewGrantee::Group(group.id),
+            Grantee::Group(group.id),
             terms(Permissions::READ),
         )
         .await

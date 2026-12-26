@@ -21,6 +21,13 @@ impl Late {
         self.add(kind);
     }
 
+    pub fn join(&mut self, other: Self) {
+        self.failed.extend(other.failed);
+        for kind in other.kinds {
+            self.add(kind);
+        }
+    }
+
     pub fn has_failed(&self, kind: Kind) -> bool {
         self.failed.contains(&kind)
     }

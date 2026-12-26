@@ -1,3 +1,4 @@
+use acloud_people::By;
 use sqlx::PgConnection;
 
 use crate::error::Result;
@@ -28,8 +29,9 @@ impl Artwork {
             .await?)
     }
 
-    pub async fn replace(&self, owner: &str, files: &[PluginArtwork]) -> Result<()> {
+    pub async fn replace(&self, owner: &str, files: &[PluginArtwork], by: &By<'_>) -> Result<()> {
         let mut tx = self.db.begin().await?;
+        by.administering(&mut tx).await?;
         sqlx::query("DELETE FROM plugin_artwork WHERE owner = $1")
             .bind(owner)
             .execute(&mut *tx)

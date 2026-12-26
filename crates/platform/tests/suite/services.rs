@@ -2,6 +2,7 @@ use acloud_base::Ask;
 use acloud_base::audit::Filter;
 use acloud_base::audit::search;
 use acloud_core::capabilities::SettingValue;
+use acloud_core::iam::By;
 use acloud_core::plugins::ComponentGrant;
 use acloud_core::testing::plugin_store::redeclare_default;
 use acloud_runtime::{Error, FaultKind};
@@ -158,7 +159,7 @@ async fn a_revoked_grant_holds_on_the_next_call_and_is_audited() {
     env.cloud
         .plugins
         .permissions
-        .revoke(&grant, None)
+        .revoke(&grant, &By::System("test"))
         .await
         .unwrap();
 

@@ -105,7 +105,7 @@ async fn answers(w: &World, search: &Search, user: i64, word: &str) -> [Answer; 
     let ctx = Ctx::person(user, &w.cloud.iam);
     let among = Among {
         kinds: &Kind::ALL,
-        is_reachable: &|_, path| path.starts_with("/apps/open/"),
+        closed: &[(Kind::Plugin, "/apps/closed/".to_owned())],
     };
     let mut found = Vec::new();
     for mode in [Mode::Instant, Mode::Full] {

@@ -3,7 +3,7 @@ use std::sync::Arc;
 use acloud_base::Error;
 use acloud_core::testing::filing::Target;
 use acloud_files::Permissions;
-use acloud_search::{DIMENSIONS, EmbedKind, Embedder, EmbeddingChange};
+use acloud_search::{DIMENSIONS, EmbedKind, Embedder, EmbeddingChange, update_vectors};
 use async_trait::async_trait;
 use sqlx::PgPool;
 
@@ -164,7 +164,7 @@ async fn a_stale_vector_row_of_a_moved_or_deleted_document_never_leaks(db: PgPoo
     move_to(&w, alice, document, shared).await;
     index(&w).await;
     assert_eq!(titles(&find(&w, eve, "cat food").await), seen);
-    w.cloud.shares.delete(alice, share.id).await.unwrap();
+    w.cloud.shares().delete(alice, share.id).await.unwrap();
     assert!(hits(&find(&w, eve, "cat food").await).is_empty());
 
     w.cloud.files().trash(alice, document).await.unwrap();
@@ -198,4 +198,31 @@ async fn no_connection_is_held_while_another_service_works_out_the_meaning(db: P
     let found = find(&narrow, alice, "dog food order").await;
 
     assert!(found.semantic);
+}
+
+#[sqlx::test]
+async fn an_older_vector_extension_is_brought_to_the_version_of_the_image(db: PgPool) {
+    let w = world(db);
+    if !has_vectors(&w).await {
+        return;
+    }
+    const VERSION: &str = "SELECT extversion FROM pg_extension WHERE extname = 'vector'";
+    let mut c = w.db.acquire().await.unwrap();
+    let shipped: String = sqlx::query_scalar(VERSION)
+        .fetch_one(&mut *c)
+        .await
+        .unwrap();
+    assert_ne!(shipped, "0.8.0");
+    sqlx::query("UPDATE pg_extension SET extversion = '0.8.0' WHERE extname = 'vector'")
+        .execute(&mut *c)
+        .await
+        .unwrap();
+
+    update_vectors(&mut c).await.unwrap();
+
+    let now: String = sqlx::query_scalar(VERSION)
+        .fetch_one(&mut *c)
+        .await
+        .unwrap();
+    assert_eq!(now, shipped);
 }

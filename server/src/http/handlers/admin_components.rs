@@ -4,12 +4,13 @@ use acloud_core::plugins::{
     DEFAULT_COMPONENT_SCOPE,
 };
 use laravel::prelude::*;
-use laravel::validation::Valid;
+use laravel::validation::ValidRequest;
 
 use crate::http::handlers::admin_component_views as views;
 use crate::http::{Failure, Result};
 use crate::services::component_runtime::{ComponentRuntime, Switch, Target};
 use crate::support::Account;
+use crate::support::by::Operator;
 
 #[laravel::input]
 #[validate(authenticated)]
@@ -87,29 +88,33 @@ pub struct RollbackInput {
 }
 
 pub(crate) async fn registry_trust(
-    Authenticated(operator): Authenticated<Account>,
+    Authenticated(account): Authenticated<Account>,
     Params(registry): Params<String>,
     cloud: Inject<Cloud>,
-    Valid(input): Valid<RegistryTrustInput>,
+    input: ValidRequest<RegistryTrustInput>,
 ) -> Result<Redirect> {
+    let (input, arrived) = input.into_parts();
+    let operator = Operator::arrived(&account, &arrived);
     cloud
         .plugins
         .installer
-        .trust_registry(&registry, input.trusted, Some(operator.user.id))
+        .trust_registry(&registry, input.trusted, &operator.by(&cloud))
         .await?;
     Ok(Redirect::back())
 }
 
 pub(crate) async fn desired_state(
-    Authenticated(operator): Authenticated<Account>,
+    Authenticated(account): Authenticated<Account>,
     Params(plugin): Params<String>,
     cloud: Inject<Cloud>,
-    Valid(input): Valid<DesiredInput>,
+    input: ValidRequest<DesiredInput>,
 ) -> Result<Redirect> {
+    let (input, arrived) = input.into_parts();
+    let operator = Operator::arrived(&account, &arrived);
     cloud
         .plugins
         .installer
-        .want(&plugin, input.enabled, Some(operator.user.id))
+        .want(&plugin, input.enabled, &operator.by(&cloud))
         .await?;
     Ok(Redirect::back())
 }
@@ -130,10 +135,12 @@ pub struct SubscriptionInput {
 }
 
 pub(crate) async fn subscription(
-    Authenticated(operator): Authenticated<Account>,
+    Authenticated(account): Authenticated<Account>,
     cloud: Inject<Cloud>,
-    Valid(input): Valid<SubscriptionInput>,
+    input: ValidRequest<SubscriptionInput>,
 ) -> Result<Redirect> {
+    let (input, arrived) = input.into_parts();
+    let operator = Operator::arrived(&account, &arrived);
     let subscription = ComponentSubscription {
         consumer: input.consumer,
         consumer_digest: input.consumer_digest,
@@ -147,21 +154,19 @@ pub(crate) async fn subscription(
     cloud
         .plugins
         .permissions
-        .subscribe(
-            DEFAULT_COMPONENT_SCOPE,
-            &subscription,
-            Some(operator.user.id),
-        )
+        .subscribe(DEFAULT_COMPONENT_SCOPE, &subscription, &operator.by(&cloud))
         .await
         .map_err(views::component_failure)?;
     Ok(Redirect::back())
 }
 
 pub(crate) async fn approval(
-    Authenticated(operator): Authenticated<Account>,
+    Authenticated(account): Authenticated<Account>,
     cloud: Inject<Cloud>,
-    Valid(input): Valid<ApprovalInput>,
+    input: ValidRequest<ApprovalInput>,
 ) -> Result<Redirect> {
+    let (input, arrived) = input.into_parts();
+    let operator = Operator::arrived(&account, &arrived);
     let edge = ComponentEdge {
         consumer: input.consumer,
         consumer_digest: input.consumer_digest,
@@ -176,7 +181,7 @@ pub(crate) async fn approval(
             DEFAULT_COMPONENT_SCOPE,
             &edge,
             input.approved,
-            Some(operator.user.id),
+            &operator.by(&cloud),
         )
         .await
         .map_err(views::component_failure)?;
@@ -184,54 +189,60 @@ pub(crate) async fn approval(
 }
 
 pub(crate) async fn grant(
-    Authenticated(operator): Authenticated<Account>,
+    Authenticated(account): Authenticated<Account>,
     cloud: Inject<Cloud>,
-    Valid(input): Valid<GrantInput>,
+    input: ValidRequest<GrantInput>,
 ) -> Result<Redirect> {
+    let (input, arrived) = input.into_parts();
+    let operator = Operator::arrived(&account, &arrived);
     let grant = ComponentGrant {
         scope: DEFAULT_COMPONENT_SCOPE,
         plugin: &input.plugin,
         capability: &input.capability,
         resource: input.resource.as_deref(),
     };
-    let actor = Some(operator.user.id);
+    let by = operator.by(&cloud);
     if input.granted {
         let digest = input
             .digest
             .as_deref()
             .ok_or_else(|| Failure::invalid("digest", "required to grant"))?;
-        cloud.plugins.permissions.grant(&grant, digest, actor).await
+        cloud.plugins.permissions.grant(&grant, digest, &by).await
     } else {
-        cloud.plugins.permissions.revoke(&grant, actor).await
+        cloud.plugins.permissions.revoke(&grant, &by).await
     }
     .map_err(views::component_failure)?;
     Ok(Redirect::back())
 }
 
 pub(crate) async fn activate(
-    Authenticated(operator): Authenticated<Account>,
+    Authenticated(account): Authenticated<Account>,
     runtime: Inject<ComponentRuntime>,
-    Valid(input): Valid<ActivateInput>,
+    input: ValidRequest<ActivateInput>,
 ) -> Result<Redirect> {
+    let (input, arrived) = input.into_parts();
+    let operator = Operator::arrived(&account, &arrived);
     let switch = Switch {
         target: Target::Artifacts(artifacts(input.artifacts)),
         expected_revision: input.expected_revision,
         cutover: cutover(input.cutover.as_deref())?,
-        actor: operator.user.id,
+        operator,
     };
     apply(&runtime, switch).await
 }
 
 pub(crate) async fn rollback(
-    Authenticated(operator): Authenticated<Account>,
+    Authenticated(account): Authenticated<Account>,
     runtime: Inject<ComponentRuntime>,
-    Valid(input): Valid<RollbackInput>,
+    input: ValidRequest<RollbackInput>,
 ) -> Result<Redirect> {
+    let (input, arrived) = input.into_parts();
+    let operator = Operator::arrived(&account, &arrived);
     let switch = Switch {
         target: Target::Earlier(input.generation),
         expected_revision: input.expected_revision,
         cutover: cutover(input.cutover.as_deref())?,
-        actor: operator.user.id,
+        operator,
     };
     apply(&runtime, switch).await
 }

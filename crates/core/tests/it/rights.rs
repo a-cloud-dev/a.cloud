@@ -1,7 +1,7 @@
 use acloud_base::Error;
-use acloud_core::shares::{Grantee, NewGrantee};
 use acloud_core::testing::filing::Target;
 use acloud_files::Permissions;
+use acloud_files::shares::{Grantee, SharedWith};
 use sqlx::PgPool;
 
 use crate::common::*;
@@ -17,12 +17,12 @@ fn target(parent_id: i64, name: &str) -> Target {
 async fn token_of(w: &World, user: i64, node: i64) -> String {
     let link = w
         .cloud
-        .shares
-        .create(user, node, NewGrantee::Link, terms(Permissions::READ))
+        .shares()
+        .create(user, node, Grantee::Link, terms(Permissions::READ))
         .await
         .unwrap();
-    match link.grantee {
-        Grantee::Link { token, .. } => token,
+    match link.with {
+        SharedWith::Link { token, .. } => token,
         _ => unreachable!(),
     }
 }
@@ -79,7 +79,7 @@ async fn a_reshare_is_masked_by_the_sharers_current_rights(db: PgPool) {
     share_with(&w, b, f, c, Permissions::EDITOR).await;
     assert!(w.cloud.files().create_dir(c, f, "ok").await.is_ok());
     w.cloud
-        .shares
+        .shares()
         .update(a, share.id, terms(Permissions::from_bits(17)))
         .await
         .unwrap();
@@ -112,32 +112,32 @@ async fn reshares_and_links_die_with_group_membership(db: PgPool) {
     let group = w.cloud.groups.create("g").await.unwrap();
     w.cloud.groups.set_members(group.id, &[b]).await.unwrap();
     w.cloud
-        .shares
-        .create(a, f, NewGrantee::Group(group.id), terms(Permissions::ALL))
+        .shares()
+        .create(a, f, Grantee::Group(group.id), terms(Permissions::ALL))
         .await
         .unwrap();
     share_with(&w, b, f, c, Permissions::READ).await;
     let token = token_of(&w, b, f).await;
-    assert!(w.cloud.shares.open_link(&token).await.is_ok());
+    assert!(w.cloud.shares().open_link(&token).await.is_ok());
     assert!(w.cloud.files().find(c, f).await.is_ok());
 
     w.cloud.groups.set_members(group.id, &[]).await.unwrap();
     assert!(w.cloud.files().find(b, f).await.is_err());
     assert!(w.cloud.files().find(c, f).await.is_err());
     assert!(matches!(
-        w.cloud.shares.open_link(&token).await,
+        w.cloud.shares().open_link(&token).await,
         Err(Error::NotFound)
     ));
     assert!(matches!(
-        w.cloud.shares.link_entry(&token, &[]).await,
+        w.cloud.shares().link_entry(&token, &[]).await,
         Err(Error::NotFound)
     ));
 
     w.cloud.groups.set_members(group.id, &[b]).await.unwrap();
-    assert!(w.cloud.shares.open_link(&token).await.is_ok());
+    assert!(w.cloud.shares().open_link(&token).await.is_ok());
     w.cloud.groups.delete(group.id).await.unwrap();
     assert!(matches!(
-        w.cloud.shares.open_link(&token).await,
+        w.cloud.shares().open_link(&token).await,
         Err(Error::NotFound)
     ));
 }

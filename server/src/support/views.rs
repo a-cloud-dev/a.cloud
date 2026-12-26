@@ -1,9 +1,9 @@
 use acloud_api as api;
 use acloud_core::groups::Group;
-use acloud_core::shares::{Grantee, Share};
 use acloud_core::teams::{Role, TeamFolder};
 use acloud_core::tokens::AppToken;
 use acloud_core::users::User;
+use acloud_files::shares::{Share, SharedWith};
 use acloud_files::{Entry, Permissions, Person, Usage};
 
 use crate::support::thumbnails::can_thumbnail;
@@ -126,15 +126,15 @@ pub fn permissions(role: &api::Role) -> Permissions {
 }
 
 pub fn share(share: &Share, app_url: &str) -> api::ShareView {
-    let grantee = match &share.grantee {
-        Grantee::User(user) => api::ShareGrantee::User {
-            person: person(user),
+    let grantee = match &share.with {
+        SharedWith::Person { person, .. } => api::ShareGrantee::User {
+            person: known(person),
         },
-        Grantee::Group(group) => api::ShareGrantee::Group {
-            id: group.id,
-            name: group.name.clone(),
+        SharedWith::Group { id, name, .. } => api::ShareGrantee::Group {
+            id: *id,
+            name: name.clone(),
         },
-        Grantee::Link {
+        SharedWith::Link {
             token,
             has_password,
         } => api::ShareGrantee::Link {

@@ -1,3 +1,4 @@
+use acloud_core::iam::By;
 use acloud_core::plugins::{ComponentError, Cutover, Generation, ResolveError, Rollback};
 use sqlx::PgPool;
 
@@ -8,13 +9,15 @@ pub async fn roll_back(world: &World, generation: i64) -> Result<Generation, Com
     world
         .plugins
         .generations
-        .roll_back(&Rollback {
-            scope: SCOPE,
-            generation,
-            expected_revision,
-            cutover: Cutover::Drain,
-            actor: None,
-        })
+        .roll_back(
+            &Rollback {
+                scope: SCOPE,
+                generation,
+                expected_revision,
+                cutover: Cutover::Drain,
+            },
+            &By::System("test"),
+        )
         .await
 }
 
@@ -57,7 +60,7 @@ async fn rollback_fails_when_an_approval_or_trust_is_gone(db: PgPool) -> TestRes
     world
         .plugins
         .installer
-        .trust_authority(&authority, false, None)
+        .trust_authority(&authority, false, &By::System("test"))
         .await?;
     assert!(matches!(
         roll_back(&world, 1).await,

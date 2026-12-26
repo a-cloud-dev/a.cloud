@@ -1,14 +1,18 @@
 use std::path::Path;
 
-use acloud_core::sources::Extractor;
+use acloud_core::sources::Reader;
 use acloud_extract::{Kind, extract_in_child};
 use async_trait::async_trait;
 
-pub struct Extract;
+pub struct Documents;
 
 #[async_trait]
-impl Extractor for Extract {
-    async fn extract(
+impl Reader for Documents {
+    fn reads(&self, name: &str, mime: &str) -> bool {
+        Kind::of(name, mime).is_some()
+    }
+
+    async fn words(
         &self,
         path: &Path,
         name: &str,
