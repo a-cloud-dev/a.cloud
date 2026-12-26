@@ -3,6 +3,7 @@ use std::collections::{BTreeMap, HashMap};
 use super::super::{Capabilities, CapabilityError, CapabilityResult, Invocation, Principal};
 use super::covering::{Asked, Cover, covers, needed_to_write};
 use super::{node_of, refused};
+use crate::access::{files_decision, load_zones, trust_in_zone};
 use crate::files::{Entry, Permissions};
 
 pub(super) struct Access {
@@ -34,6 +35,22 @@ const fn acting_of(invocation: &Invocation) -> Option<i64> {
 }
 
 impl Capabilities {
+    pub async fn require_files_from(
+        &self,
+        invocation: &Invocation,
+        zone: &str,
+    ) -> CapabilityResult<()> {
+        if acting_of(invocation).is_none() {
+            return Ok(());
+        }
+        let mut connection = self.db.acquire().await?;
+        let zones = load_zones(&mut connection).await.map_err(refused)?;
+        match files_decision(&zones, &trust_in_zone(&zones, zone)).restriction() {
+            Some(_) => Err(CapabilityError::Denied),
+            None => Ok(()),
+        }
+    }
+
     pub(super) async fn seen(&self, person: i64, nodes: &[i64]) -> CapabilityResult<Vec<Entry>> {
         match self.files()?.find_each(person, nodes).await {
             Ok(found) => Ok(found

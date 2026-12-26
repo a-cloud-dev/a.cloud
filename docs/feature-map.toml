@@ -2119,6 +2119,7 @@ tests = [
   "crates/platform/tests/suite/drive.rs::a_number_nobody_chose_is_refused_whoever_owns_the_file",
   "crates/platform/tests/suite/uploads.rs::choosing_a_file_again_never_takes_writing_away_and_taking_back_does",
   "crates/platform/tests/suite/drive.rs::an_opened_file_is_read_in_this_call_and_cannot_be_kept",
+  "crates/platform/tests/suite/drive_zones.rs::a_person_reads_files_through_an_app_only_where_files_may_be_opened",
   "crates/platform/tests/suite/drive.rs::a_share_taken_away_or_a_choice_taken_back_works_on_the_very_next_call",
   "crates/platform/tests/suite/drive.rs::one_persons_choice_widens_nobody_elses_rights",
   "crates/platform/tests/suite/drive.rs::writing_needs_the_write_choice_the_expected_version_and_no_foreign_lock",

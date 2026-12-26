@@ -8,7 +8,7 @@ use crate::{
     access,
     blobs::Blobs,
     convert::{malformed, optional, string},
-    directory, files,
+    directory, fault, files,
     http::{Exchange, Gateway},
     live, notifications, outgoing, reading, search, secrets, servers, sql, unavailable, webhooks,
     work,
@@ -18,6 +18,7 @@ struct Ready {
     invocation: Invocation,
     transaction: PlatformTransaction,
     read_only: bool,
+    zone: String,
     caller: Option<String>,
 }
 
@@ -34,7 +35,7 @@ impl Session {
         capabilities: Capabilities,
         host: &SqlHost,
         invocation: Result<Invocation, Fault>,
-        (files, read_only, chain): (Vec<String>, bool, &[PluginId]),
+        (files, read_only, zone, chain): (Vec<String>, bool, &str, &[PluginId]),
         gateway: Arc<Gateway>,
     ) -> Self {
         let ready = invocation.map(|invocation| Ready {
@@ -45,6 +46,7 @@ impl Session {
             ),
             invocation,
             read_only,
+            zone: zone.to_owned(),
             caller: calling(chain),
         });
         Self {
@@ -106,6 +108,10 @@ impl PlatformSession for Session {
         let interface = name_of(request.interface);
         if ready.read_only && !reading::allows(interface, function, args) {
             return Err(Fault::new(FaultKind::Denied, ""));
+        }
+        if interface == "files" {
+            let asked = capabilities.require_files_from(invocation, &ready.zone);
+            asked.await.map_err(fault)?;
         }
         match interface {
             "authorization" => {

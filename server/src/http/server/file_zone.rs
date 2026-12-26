@@ -1,5 +1,5 @@
 use acloud_core::Cloud;
-use acloud_core::access::{AccessDecision, FilesClosed, Origin, TargetKind, decide};
+use acloud_core::access::{AccessDecision, FilesClosed, Origin, files_decision};
 use acloud_dav::ClientAddress;
 use axum::extract::{Request, State};
 use axum::http::StatusCode;
@@ -77,7 +77,7 @@ pub async fn keep_files_in_their_zone(
             .get::<ClientAddress>()
             .and_then(|client| client.0.parse().ok()),
     };
-    let decision = decide(&snapshot, &origin.trust(&snapshot), TargetKind::App, FILES);
+    let decision = files_decision(&snapshot, &origin.trust(&snapshot));
     let Some((required_zone, zone_label)) = refused_from(&decision) else {
         return next.run(request).await;
     };
