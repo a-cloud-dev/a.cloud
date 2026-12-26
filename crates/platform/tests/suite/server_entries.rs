@@ -45,7 +45,7 @@ async fn a_moment() {
 }
 
 async fn hosts(env: &Env) -> Vec<String> {
-    let found = servers::approved(&mut *env.cloud.db.acquire().await.unwrap(), (MAIN, NOTES)).await;
+    let found = servers::approved(&mut env.cloud.db.acquire().await.unwrap(), (MAIN, NOTES)).await;
     found.unwrap().into_iter().map(|entry| entry.host).collect()
 }
 
@@ -119,7 +119,7 @@ async fn a_server_entered_again_is_refused_and_keeps_its_authority() {
         matches!(&again, Err(CapabilityError::Invalid(said)) if said.contains("already entered")),
         "{again:?}"
     );
-    let kept = servers::approved(&mut *env.cloud.db.acquire().await.unwrap(), (MAIN, NOTES)).await;
+    let kept = servers::approved(&mut env.cloud.db.acquire().await.unwrap(), (MAIN, NOTES)).await;
     assert_eq!(kept.unwrap(), [entered]);
 }
 
