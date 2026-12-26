@@ -15,9 +15,9 @@ async fn a_search_in_one_app_and_over_everything_stays_within_its_statements() {
 
     one.within(&bounds(&[
         ("grants", 1),
-        ("other", 8),
+        ("other", 9),
         ("person", 22),
-        ("ping", 34),
+        ("ping", 35),
         ("rules", 2),
         ("session", 1),
     ]));

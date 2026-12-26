@@ -29,7 +29,9 @@ mod servers;
 mod settings;
 mod signing;
 pub mod sql;
-pub(crate) use sql::{APP_DATA, lock_plugin};
+#[cfg(feature = "testing")]
+pub(crate) use sql::APP_DATA;
+pub(crate) use sql::lock_plugin;
 mod staged;
 mod transaction;
 mod uploads;

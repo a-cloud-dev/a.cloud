@@ -138,6 +138,19 @@ impl Access {
     }
 }
 
+const FILES_CLOSED_IN: &str = "SELECT EXISTS (SELECT FROM exposure_policies p \
+     LEFT JOIN network_zones required ON required.id = p.min_zone_id \
+     LEFT JOIN network_zones held ON held.id = $1 \
+     WHERE p.target_kind = 'app' AND p.target_id = 'files' \
+     AND COALESCE(held.rank, -2147483648) < COALESCE(required.rank, 2147483647))";
+
+pub(crate) async fn are_files_closed_in(connection: &mut PgConnection, zone: &str) -> Result<bool> {
+    Ok(sqlx::query_scalar(FILES_CLOSED_IN)
+        .bind(zone)
+        .fetch_one(connection)
+        .await?)
+}
+
 pub(crate) async fn load_zones(connection: &mut PgConnection) -> Result<ZoneSnapshot> {
     let zone_rows = sqlx::query_as::<_, ZoneRow>(
         "SELECT id, label, rank, cidrs, proxy_header_value \

@@ -2,11 +2,12 @@ use acloud_core::Cloud;
 use acloud_core::access::{AccessDecision, FilesClosed, Origin, files_decision};
 use acloud_dav::ClientAddress;
 use axum::extract::{Request, State};
-use axum::http::StatusCode;
+use axum::http::{StatusCode, header};
 use axum::middleware::Next;
 use axum::response::{IntoResponse, Response};
 use percent_encoding::percent_decode_str;
 
+use crate::http::failure::BUSY_SECONDS;
 use crate::http::middleware::zone::zone_restricted_response;
 use crate::support::ocs::Ocs;
 
@@ -63,7 +64,8 @@ pub async fn keep_files_in_their_zone(
         Ok(snapshot) => snapshot,
         Err(error) => {
             tracing::error!(%error, "the network zones could not be read");
-            return StatusCode::SERVICE_UNAVAILABLE.into_response();
+            let retry = [(header::RETRY_AFTER, BUSY_SECONDS)];
+            return (StatusCode::SERVICE_UNAVAILABLE, retry).into_response();
         }
     };
     let origin = Origin {
@@ -90,7 +92,7 @@ pub async fn keep_files_in_their_zone(
         Door::Page { is_ocs: true } => {
             let accept = request
                 .headers()
-                .get(axum::http::header::ACCEPT)
+                .get(header::ACCEPT)
                 .and_then(|value| value.to_str().ok());
             Ocs::from_request(request.uri().path(), request.uri().query(), accept)
                 .failure(
