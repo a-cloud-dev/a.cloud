@@ -15,5 +15,6 @@ pub struct Wanted<'a> {
 }
 
 pub trait Previews: Send + Sync {
+    fn can_paint(&self, node: &Node) -> bool;
     fn paint<'a>(&'a self, wanted: Wanted<'a>) -> Painted<'a>;
 }

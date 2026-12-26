@@ -12,6 +12,7 @@ mod audit;
 mod autosave;
 mod backup;
 mod borrowed_address;
+mod chosen;
 mod common;
 mod confirmed_address;
 mod connections;

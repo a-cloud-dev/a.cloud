@@ -1,20 +1,24 @@
-use std::collections::HashMap;
+mod answer;
+mod dates;
 
-use crate::support::groups_of;
-use acloud_base::Error;
+use acloud_base::{Ctx, Error, only};
 use acloud_core::Cloud;
 use acloud_core::iam::Resource;
 use acloud_core::iam::catalogue::SHARE_FEDERATED;
-use acloud_files::shares::{Change, Changes, Grantee, Of, Share, SharedWith, Terms};
-use acloud_files::{Crumb, Entry, Permissions, Which, find, paths};
-use acloud_nextcloud::{Client, Ocs};
-use acloud_people::groups::Which as Groups;
+use acloud_files::shares::{
+    Change, Changes, Grantee, Of, Share, SharedWith, Terms, change, list, share, unshare,
+};
+use acloud_files::{Entry, Permissions, Which, find};
 use laravel::hash::Password;
 use laravel::prelude::*;
 use laravel::validation::Sometimes;
-use serde_json::{Value, json};
+use serde_json::Value;
 
-use crate::support::{dates, drive, sharing, thumbnails};
+use self::answer::Teller;
+use super::segments;
+use crate::guard::Client;
+use crate::ocs::Ocs;
+use crate::previews::Previews;
 
 const USER_SHARE: i64 = 0;
 const GROUP_SHARE: i64 = 1;
@@ -61,23 +65,26 @@ pub async fn index(
     Authenticated(client): Authenticated<Client>,
     Query(listing): Query<Listing>,
     cloud: Inject<Cloud>,
+    previews: Inject<dyn Previews>,
 ) -> laravel::Result<Response> {
     if listing.shared_with_me == Some(true) {
         return Ok(ocs.ok(Vec::<Value>::new()));
     }
     let user_id = client.user.id;
     let shares = match listing.path.as_deref() {
-        Some(path) => match drive::at_path(&cloud, user_id, &segments(path)).await {
-            Ok(entry) => sharing::listed(&cloud, user_id, Of::Nodes(&[entry.node.id])).await?,
+        Some(path) => match at_path(&cloud, user_id, path).await {
+            Ok(entry) => listed(&cloud, user_id, Of::Nodes(&[entry.node.id])).await?,
             Err(Error::NotFound) => {
                 return Ok(ocs.failure(404, "Wrong path, file/folder does not exist"));
             }
             Err(error) => return Err(error.into()),
         },
-        None => sharing::listed(&cloud, user_id, Of::Given).await?,
+        None => listed(&cloud, user_id, Of::Given).await?,
     };
 
-    Ok(ocs.ok(format_shares(&cloud, user_id, &shares).await?))
+    Ok(ocs.ok(Teller::new(&cloud, &*previews, user_id)
+        .all(&shares)
+        .await?))
 }
 
 pub async fn show(
@@ -85,9 +92,12 @@ pub async fn show(
     Authenticated(client): Authenticated<Client>,
     Params(id): Params<i64>,
     cloud: Inject<Cloud>,
+    previews: Inject<dyn Previews>,
 ) -> laravel::Result<Response> {
-    match sharing::found(&cloud, client.user.id, id).await {
-        Ok(share) => Ok(ocs.ok(format_shares(&cloud, client.user.id, &[share]).await?)),
+    match found(&cloud, client.user.id, id).await {
+        Ok(share) => Ok(ocs.ok(Teller::new(&cloud, &*previews, client.user.id)
+            .all(&[share])
+            .await?)),
         Err(Error::NotFound) => Ok(ocs.failure(404, "Wrong share ID, share does not exist")),
         Err(error) => Err(error.into()),
     }
@@ -97,10 +107,11 @@ pub async fn store(
     ocs: Ocs,
     Authenticated(client): Authenticated<Client>,
     cloud: Inject<Cloud>,
+    previews: Inject<dyn Previews>,
     Valid(input): Valid<NewShare>,
 ) -> laravel::Result<Response> {
     let user_id = client.user.id;
-    let entry = match drive::at_path(&cloud, user_id, &segments(&input.path)).await {
+    let entry = match at_path(&cloud, user_id, &input.path).await {
         Ok(entry) => entry,
         Err(Error::NotFound) => {
             return Ok(ocs.failure(404, "Wrong path, file/folder does not exist"));
@@ -137,8 +148,8 @@ pub async fn store(
         expires_at,
         password: input.password.as_ref().map(Password::as_str),
     };
-    match sharing::given(&cloud, user_id, entry.node.id, grantee, &terms).await {
-        Ok(share) => Ok(ocs.ok(format_share(&cloud, user_id, &share).await?)),
+    match given(&cloud, user_id, entry.node.id, grantee, &terms).await {
+        Ok(share) => Ok(ocs.ok(Teller::new(&cloud, &*previews, user_id).one(&share).await?)),
         Err(Error::Forbidden) => Ok(ocs.failure(403, "You are not allowed to share this item")),
         Err(Error::AlreadyExists(_)) => {
             Ok(ocs.failure(403, "Sharing is already enabled for this recipient"))
@@ -153,6 +164,7 @@ pub async fn update(
     Authenticated(client): Authenticated<Client>,
     Params(id): Params<i64>,
     cloud: Inject<Cloud>,
+    previews: Inject<dyn Previews>,
     Valid(changes): Valid<ShareChanges>,
 ) -> laravel::Result<Response> {
     let user_id = client.user.id;
@@ -181,9 +193,10 @@ pub async fn update(
         expires_at,
         password,
     };
-    match sharing::changed(&cloud, user_id, id, &changes).await {
+    match changed(&cloud, user_id, id, &changes).await {
         Err(Error::NotFound) => Ok(ocs.failure(404, "Wrong share ID, share does not exist")),
-        Ok(share) => Ok(ocs.ok(format_share(&cloud, user_id, &share).await?)),
+        Err(Error::Forbidden) => Ok(ocs.failure(403, "You cannot give more than you have")),
+        Ok(share) => Ok(ocs.ok(Teller::new(&cloud, &*previews, user_id).one(&share).await?)),
         Err(Error::Invalid { reason, .. }) => Ok(ocs.failure(400, &reason)),
         Err(error) => Err(error.into()),
     }
@@ -195,7 +208,7 @@ pub async fn destroy(
     Params(id): Params<i64>,
     cloud: Inject<Cloud>,
 ) -> laravel::Result<Response> {
-    match sharing::ended(&cloud, client.user.id, id).await {
+    match ended(&cloud, client.user.id, id).await {
         Ok(()) => Ok(ocs.ok(Vec::<Value>::new())),
         Err(Error::NotFound) => Ok(ocs.failure(404, "Wrong share ID, share does not exist")),
         Err(error) => Err(error.into()),
@@ -203,7 +216,7 @@ pub async fn destroy(
 }
 
 async fn has_password(cloud: &Cloud, user_id: i64, id: i64) -> acloud_base::Result<bool> {
-    let share = sharing::found(cloud, user_id, id).await?;
+    let share = found(cloud, user_id, id).await?;
     Ok(matches!(
         share.with,
         SharedWith::Link {
@@ -218,7 +231,7 @@ struct WrongDate;
 fn asked_date(text: Option<&str>) -> Result<Option<i64>, WrongDate> {
     match text.map(|text| text.trim_matches('"')) {
         None | Some("") => Ok(None),
-        Some(text) => dates::parse_date(text).map(Some).ok_or(WrongDate),
+        Some(text) => dates::parse(text).map(Some).ok_or(WrongDate),
     }
 }
 
@@ -233,7 +246,8 @@ async fn grantee(
             Err(Error::NotFound) => Err("Sharee does not exist"),
             Err(error) => return Err(error.into()),
         },
-        GROUP_SHARE => groups_of(cloud, Groups::All)
+        GROUP_SHARE => cloud
+            .all_groups()
             .await?
             .iter()
             .find(|group| group.name.eq_ignore_ascii_case(target))
@@ -244,113 +258,50 @@ async fn grantee(
     })
 }
 
-fn segments(path: &str) -> Vec<String> {
-    path.split('/')
-        .filter(|part| !part.is_empty())
-        .map(str::to_owned)
-        .collect()
+async fn at_path(cloud: &Cloud, user_id: i64, path: &str) -> acloud_base::Result<Entry> {
+    let mut c = cloud.base.connection().await?;
+    let ctx = Ctx::person(user_id, &cloud.iam);
+    only(find(&mut c, &ctx, Which::Path(&segments(path))).await?)
 }
 
-async fn format_share(cloud: &Cloud, user_id: i64, share: &Share) -> laravel::Result<Value> {
-    let mut formatted = format_shares(cloud, user_id, std::slice::from_ref(share)).await?;
-
-    Ok(formatted.remove(0))
+async fn listed(cloud: &Cloud, user_id: i64, of: Of<'_>) -> acloud_base::Result<Vec<Share>> {
+    let mut c = cloud.base.connection().await?;
+    list(&mut c, &Ctx::person(user_id, &cloud.iam), of).await
 }
 
-async fn format_shares(
+async fn found(cloud: &Cloud, user_id: i64, id: i64) -> acloud_base::Result<Share> {
+    only(listed(cloud, user_id, Of::Ids(&[id])).await?)
+}
+
+async fn given(
     cloud: &Cloud,
     user_id: i64,
-    shares: &[Share],
-) -> laravel::Result<Vec<Value>> {
-    let mut nodes: Vec<i64> = shares.iter().map(|share| share.node_id).collect();
-    nodes.sort_unstable();
-    nodes.dedup();
-    let mut c = cloud.base.connection().await?;
-    let ctx = drive::person(cloud, user_id);
-    let entries = find(&mut c, &ctx, Which::Ids(&nodes)).await?;
-    let trails = paths(&mut c, &ctx, &nodes).await?;
-    let known: HashMap<i64, Entry> = entries
-        .into_iter()
-        .map(|entry| (entry.node.id, entry))
-        .collect();
-
-    shares
-        .iter()
-        .map(|share| {
-            let entry = known.get(&share.node_id).ok_or(Error::NotFound)?;
-            let trail = trails.get(&share.node_id).map_or(&[][..], Vec::as_slice);
-            Ok(described(share, entry, trail))
-        })
-        .collect()
+    node: i64,
+    with: Grantee,
+    terms: &Terms<'_>,
+) -> acloud_base::Result<Share> {
+    let mut tx = cloud.base.begin();
+    let ctx = Ctx::person(user_id, &cloud.iam);
+    let made = only(share(&mut tx, &ctx, &[node], &[with], terms).await?)?;
+    tx.commit().await?;
+    Ok(made)
 }
 
-fn described(share: &Share, entry: &Entry, trail: &[Crumb]) -> Value {
-    let names: Vec<&str> = trail.iter().skip(1).map(|crumb| &*crumb.name).collect();
-    let path = format!("/{}", names.join("/"));
-    let owner = &share.sharer;
-    let node = &entry.node;
-    let mut data = json!({
-        "id": share.id.to_string(),
-        "uid_owner": owner.username,
-        "displayname_owner": owner.name,
-        "permissions": share.permissions.bits(),
-        "can_edit": true,
-        "can_delete": true,
-        "stime": share.created_at,
-        "parent": null,
-        "expiration": share.expires_at.map(dates::format_date),
-        "token": null,
-        "uid_file_owner": entry.owner.username,
-        "note": "",
-        "label": "",
-        "displayname_file_owner": entry.owner.name,
-        "path": path,
-        "item_type": if node.is_dir { "folder" } else { "file" },
-        "item_permissions": entry.permissions.bits(),
-        "mimetype": node.mime,
-        "has_preview": node.content().is_ok() && thumbnails::can_thumbnail(&node.mime, node.size),
-        "storage_id": format!("home::{}", entry.owner.username),
-        "storage": 1,
-        "item_source": node.id,
-        "file_source": node.id,
-        "file_parent": node.parent_id,
-        "file_target": format!("/{}", entry.name),
-        "item_size": node.size,
-        "item_mtime": node.mtime,
-        "hide_download": 0,
-        "mail_send": 0,
-    });
-    let extra = grantee_fields(&share.with);
-    if let (Value::Object(base), Value::Object(more)) = (&mut data, extra) {
-        base.extend(more);
-    }
-    data
+async fn changed(
+    cloud: &Cloud,
+    user_id: i64,
+    id: i64,
+    changes: &Changes<'_>,
+) -> acloud_base::Result<Share> {
+    let mut tx = cloud.base.begin();
+    let ctx = Ctx::person(user_id, &cloud.iam);
+    let share = only(change(&mut tx, &ctx, &[id], changes).await?)?;
+    tx.commit().await?;
+    Ok(share)
 }
 
-fn grantee_fields(with: &SharedWith) -> Value {
-    match with {
-        SharedWith::Person { person, email } => json!({
-            "share_type": USER_SHARE,
-            "share_with": person.username,
-            "share_with_displayname": person.name,
-            "share_with_displayname_unique": email.as_ref().unwrap_or(&person.username),
-        }),
-        SharedWith::Group { name, .. } => json!({
-            "share_type": GROUP_SHARE,
-            "share_with": name,
-            "share_with_displayname": name,
-        }),
-        SharedWith::Link {
-            token,
-            has_password,
-        } => json!({
-            "share_type": LINK_SHARE,
-            "token": token,
-            "url": format!("{}/s/{token}", laravel::config().app.url),
-            "share_with": if *has_password { Value::String(HIDDEN_PASSWORD.to_owned()) } else { Value::Null },
-            "password": if *has_password { Value::String(HIDDEN_PASSWORD.to_owned()) } else { Value::Null },
-            "share_with_displayname": "(Shared link)",
-            "send_password_by_talk": false,
-        }),
-    }
+async fn ended(cloud: &Cloud, user_id: i64, id: i64) -> acloud_base::Result<()> {
+    let mut tx = cloud.base.begin();
+    unshare(&mut tx, &Ctx::person(user_id, &cloud.iam), &[id]).await?;
+    tx.commit().await
 }

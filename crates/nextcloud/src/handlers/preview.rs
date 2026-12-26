@@ -4,6 +4,7 @@ use acloud_files::{Entry, Which, find};
 use axum::http::HeaderMap;
 use laravel::prelude::*;
 
+use super::segments;
 use crate::errors::refused;
 use crate::guard::Client;
 use crate::previews::{Previews, Wanted};
@@ -47,14 +48,7 @@ async fn wanted_entry(cloud: &Cloud, person: i64, preview: &Preview) -> acloud_b
     let ctx = Ctx::person(person, &cloud.iam);
     let found = match (preview.file_id, preview.file.as_deref()) {
         (Some(id), _) => find(&mut c, &ctx, Which::Ids(&[id])).await?,
-        (None, Some(path)) => {
-            let segments: Vec<String> = path
-                .split('/')
-                .filter(|part| !part.is_empty())
-                .map(str::to_owned)
-                .collect();
-            find(&mut c, &ctx, Which::Path(&segments)).await?
-        }
+        (None, Some(path)) => find(&mut c, &ctx, Which::Path(&segments(path))).await?,
         (None, None) => return Err(Error::NotFound),
     };
     only(found)

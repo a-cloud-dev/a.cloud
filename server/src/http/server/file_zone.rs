@@ -106,6 +106,7 @@ fn door(path: &str) -> Option<Door> {
         | ["apps", _, "files" | "drive" | "uploads" | "choices", ..]
         | ["apps", _, "live", "file", ..]
         | ["core", "preview" | "preview.png"] => Some(Door::Page { is_ocs }),
+        ["search", "providers", ..] if is_ocs => Some(Door::Page { is_ocs }),
         _ => None,
     }
 }

@@ -188,6 +188,8 @@ async fn files_stay_in_their_zone_on_every_way_to_them(app: Application) {
         ("PROPFIND", home.as_str()),
         ("SEARCH", "/remote.php/dav/"),
         ("GET", "/ocs/v2.php/apps/files_sharing/api/v1/shares"),
+        ("GET", "/ocs/v2.php/search/providers"),
+        ("GET", "/ocs/v2.php/search/providers/files/search?term=a"),
         ("GET", "/index.php/core/preview.png?fileId=1"),
         ("GET", "/s/nothing"),
         ("GET", "/files/1/content"),

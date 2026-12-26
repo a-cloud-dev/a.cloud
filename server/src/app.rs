@@ -35,7 +35,6 @@ pub fn configure() -> ApplicationBuilder {
         .with_routing(|routing, _| {
             routing
                 .web(routes::web::routes)
-                .routes(routes::nextcloud::routes)
                 .routes(routes::hooks::routes)
                 .routes(routes::identity::stateless)
                 .routes(routes::plugins::stateless)

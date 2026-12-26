@@ -243,3 +243,19 @@ async fn large_bodies_stream_to_storage(pool: PgPool) {
         big.len()
     )));
 }
+
+#[sqlx::test(migrations = "../core/migrations")]
+async fn the_times_of_a_phone_have_a_fraction(pool: PgPool) {
+    let harness = Harness::new(pool).await;
+    let headers = [
+        ("x-oc-mtime", "1136214245.987654"),
+        ("x-oc-ctime", "1136214240.5"),
+    ];
+
+    let reply = harness.send("PUT", &files("p.jpg"), &headers, "x").await;
+
+    assert_eq!(reply.status, StatusCode::CREATED, "{}", reply.text());
+    assert_eq!(reply.header("x-oc-mtime"), "accepted");
+    let listing = harness.propfind(&files("p.jpg"), "0", "").await;
+    assert!(listing.text().contains("Mon, 02 Jan 2006 15:04:05 GMT"));
+}

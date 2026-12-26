@@ -1,6 +1,78 @@
 # web: state of the work
 
-Branch `platform2/nextcloud`, 26 December, 17:30 UTC. Merged with the trunk 21474dab (07b41d9e).
+Branch `platform2/after-release-web`, 26 December, 19:45 UTC, cut from ee913b24, merged with 41ce283d. Newest on top. (The last status says 19:20 UTC: that clock was wrong, it was 17:00.)
+
+## Two mends for main: 543b7f8a
+
+**`543b7f8acb43e06f12041ef041ba0a12f76483c6` is 873d98c2 and these two commits, nothing else.** My answers below were pushed before your order came, so I built the mends on 873d98c2 and merged them in here.
+
+- **6b5d7254, chosen files:** an error without a code for one file (database, busy) stops the loop at once. Red first: the second of three files could not be deleted, and the third was gone all the same.
+- **543b7f8a, search of the apps:** 600 a minute for each person, one counter with the search of the web. The key of the framework holds the type of the account, so the same bucket alone would have given two counters; both now count by the person (`acloud_base::searches`). Red first: no limit at all. The test reads what is left (599, 598, 597; another person 599), it does not send 601 requests.
+- **`sweep_all` keeps `&Db`:** it commits after every round, so that one sweep of many shares holds no long transaction and what is done stays done when a later round fails. A `Tx` from outside could not do that.
+- **Ran on 543b7f8a:** `nextcloud_search`, `file_actions`, `search`, `files`: 36 passed; clippy for `base`, `nextcloud`, `server`; verify 25/25. **Not run on it:** all whole suites, browsers.
+
+## Your three answers: 3ba4e6ee
+
+- **Name of the search:** "Dateien" or "Files", by the language the person last used in the web, English when none is known.
+- **`resharing` is now `true`.** Over OCS the same rights count as in the web, five tests: without the right 403; more than one has 403, also when nothing is said about permissions; it ends when the first share ends, and also when only the right to share is taken. **One fault found and mended:** changing a share to more than one has answered 500, now 403.
+- **Vector test:** it says why it does not run when the update script creates what is there already, and stays red for every other error. On this machine (1.0.0) it does not run; with the 0.8.4 of the image I have not run it.
+- After the merge: `nextcloud*`, `file_actions`, `search`: 63 passed, 1 ignored.
+
+## The branch after the release, all suites
+
+| Suite | Result |
+| --- | --- |
+| Server, on the newest code, without the tests that need IPv6 | 589 and 104 passed, 34 ignored, nothing red |
+| `acloud-nextcloud` | 229 passed |
+| `acloud-files`, `acloud-core` | 569 passed, 6 ignored, **1 red** (below) |
+| Main interface, Chromium and Firefox | 140 and 140 passed |
+| App pages, Chromium and Firefox | 143 passed; 142 passed, 1 skipped (only Chromium composes) |
+| Surface specs, WebKit | 24 passed, 1 skipped |
+
+- **The red one, not from this branch:** `search :: vectors::an_older_vector_extension_…`. This machine has pgvector 1.0.0, the image 0.8.4. The test only writes the older number into the catalogue, so the update script of 1.0.0 creates a function that is already there. It will go red for you too as soon as the image takes 1.0.0.
+- **Browsers:** the server of 18:25 UTC, this branch without the last merge (one document). The web files are those of the release run: this branch changes nothing in `server/resources`. The specs that install plugins also run test code from the release checkout, so they say less about this branch.
+- **Not run:** web unit tests, `tsc`, `eslint` (no web code changed), the other crates, `clock` and `parts*`, a real phone.
+- **Waiting for your word:** the rest of the table at the end, S3 points 4 to 6, design A for parts of words.
+
+## After the release: nine steps
+
+- **The search of the apps, e84d444a.** Desktop, Android and iOS ask `/ocs/v2.php/search/providers` and find files by name, page by page. My reading:
+  - **Rights:** it goes through the same listing as every other list: own files, what is shared with the person, team folders. What is in the trash or no longer shared is not found (test). A rule against reading closes the content and not the name, as in every list today (read in the code, no test of its own).
+  - **Zones:** closed outside the zone of files. The test was seen red without its door: the names came out.
+  - **Switch:** off means 404, as for every route of the crate.
+  - **Bound:** at most 25 a page, 1,000 in all.
+  - Only files. People and entries of apps stay in the web.
+- **The thinner server, first step:** what several chosen files at once need (rights of each action, what lies inside another chosen folder) lives in `acloud_files::chosen`; `file_actions.rs` translates, 206 lines before, 99 now. Answers are the same.
+- **Second, a6877e52:** what goes into a download of several files (limits, names, what is left out) lives in `acloud_files::archive`; the server keeps the ZIP format and the sending. `archive`, `read_denied`: 14 passed.
+- **Third:** where a file lies (`acloud_files::places`) and what the start page of Files suggests (`acloud_files::suggestions`). The start page had no test for three of its four reasons: new one in `pages.rs`, green on the old code and on the new. `pages`, `places`, `search`, `home`: 38 passed, 2 ignored. One difference: if the folders in use cannot be read, the page says so instead of leaving them out silently.
+- **Fourth, fe67968a:** shares over OCS live in `crates/nextcloud`, all routes for Nextcloud clients with them; `server/src/routes/nextcloud.rs` is gone. Whether a file has a preview is asked at the `Previews` interface. Dates are counted by `jiff` (already in the crate) instead of 60 lines of our own; a day a month does not have goes on into the next month, as before (test). `nextcloud`, `sharing`, `file_zone`, `read_denied`, `iam`, `audit`: 81 passed, 1 ignored; crate, unit tests: 107.
+- **Fifth:** `server/src/services/worker.rs` (245 lines) is gone: only its own tests called it.
+- **Sixth, 972087b8, seen red:** an `If` header with a name as it is written (raw umlauts) was passed over whole: who held the lock got 423, and a condition in it was not looked at. Now it counts, and a header that is no text is 400. **No fault for the release:** the desktop sends such names only with a lock token it reads from a property we do not offer; its other `If` is encoded. `acloud-nextcloud`: 225 passed.
+- **Seventh:** ending all expired shares, round by round, lives in `acloud_files::shares`; `sweep` tests: 6 passed, seen green before and after.
+- **Eighth, both seen red, no fault for the release:** the search for people to share with (`sharees`). Somebody whose login was typed exactly was cut off when 50 others came before them by name; now they always stand in `exact`. `page` was not looked at: every page was the first. The apps only ask for the first today. Server `nextcloud*` and `sweep`: 43 passed, 1 ignored.
+- **Ninth, facts from the clients:** I read what desktop, Android and iOS take from capabilities, status, login flow, sharees and the headers of an upload. **Nothing found that breaks one of them.** New in `docs/nextcloud-compat.toml`, each with a test, all green on the old code: the 20 fields of the capabilities without which Android drops the answer or iOS cannot read it; times with a fraction from iOS; a deletion "without the trash" (desktop, only for encrypted folders) still goes to the trash; a chunked upload of Android that breaks off and goes on, and one of iOS that replaces a version.
+- **Question:** the capabilities say `resharing: false`, so the desktop offers nobody to pass a share on, though our web can. I leave it `false` unless you say otherwise.
+- Run for the first two: server `file_actions`, `files`, `nextcloud_search`, `file_zone`, `nextcloud_off` (32), core `chosen` (2 new), `clippy` of `files`, `nextcloud`, `acloud`, `verify`.
+- **Question:** the provider is called "Files" in every language, because these answers do not look at a language yet. Taken unless you say otherwise.
+- The first server run on 3d77134c had 3 red: `recorded::every_excused_change…`, mended by you in 6ccbdcad, and two of `language_file` that need the built web files.
+
+## The run that counts: ee913b24, everything green
+
+aa0af2d0 is ee913b24 with my status file as the only difference. Every test process made its own new database.
+
+| Suite | Result |
+| --- | --- |
+| `tsc`, `eslint` | clean |
+| Web unit tests | 1,672 passed |
+| Main interface, Chromium | 140 passed |
+| Main interface, Firefox | 140 passed |
+| App pages, Chromium | 143 passed |
+| App pages, Firefox | 142 passed, 1 skipped |
+| Surface specs, WebKit (`surface*.spec.ts`) | 24 passed, 1 skipped |
+
+Nothing was red, and nothing was run a second time. The skipped one is `surface-writing.spec.ts:88`: only Chromium lets a test compose letters. The limit of time in WebKit held (41 ms, 50 allowed).
+
+**Not run by me on this state:** the server suite and the other crates (yours, as ordered), the rest of the app pages in WebKit, a real phone. My run on 2e8bdcc4 was stopped as ordered: 1,672 web unit tests had passed there, the browser suites were not finished.
 
 ## Shares over OCS, for the release: two commits, both seen red
 
@@ -18,19 +90,29 @@ Branch `platform2/nextcloud`, 26 December, 17:30 UTC. Merged with the trunk 2147
 
 Whole suite on c0c50e16: 2,174 passed, 19 failed, all because this machine has no IPv6: `component_http::clock` (6), `parts` (4), `parts_changes` (5), `parts_news` (1), `parts_outgoing` (3). Beside it `acloud-runtime ready::tests::a_folder_that_forbids_running_code_is_not_used`: it expects `/proc` to be `noexec`.
 
-## Running now, on 32ccf1dc
+## Browser suites and web tests, on 32ccf1dc (trunk 21474dab)
 
-Web unit tests, `tsc`, `eslint`, then main interface and app pages in Chromium and Firefox, surface specs in WebKit. **Not run:** the whole server suite on this state (I stopped it for this order), a real phone.
+| Suite | Result |
+| --- | --- |
+| `tsc`, `eslint` | clean |
+| Web unit tests | 1,669 passed, 1 file red; after the mend 1,671 passed |
+| Main interface, Chromium | 128 passed, 8 red, 4 not reached; after the mend all 12 pass (rerun alone) |
+| Main interface, Firefox, helper mended | 139 passed, 1 red; after the mend it passes (rerun alone) |
+| App pages, Chromium | 143 passed |
+| App pages, Firefox | 142 passed, 1 skipped |
+| Surface specs, WebKit | first run (`surface.spec.ts` only) 6 passed, 1 red; second run (all three files) 24 passed, 1 skipped |
+
+**No red one was a fault of the product.** The causes:
+- **8 red and the 4 behind them, one cause, b04d4b84:** since dbac6526 a registry is added in a dialog and its sync answers with a redirect. The browser tests still looked for the open form and for a 200: `about`, `app-settings`, `earlier-edition`, `plugin-engine`, `plugin-page`, `plugin-together`, `store-gallery`, `surface-sign-in`. The one of Firefox (`plugin-engine`) is the same.
+- **`catalogueText.test.ts`:** read the catalogue of rights where it lay before the split. You had mended it too (14b19c64).
+- **My own miss:** after merging 21474dab `crates/nextcloud/tests/dav/search.rs` did not compile; I had run `clippy` for `acloud` only. Mended in 8fd63eec, by you in 64d89d0b. `acloud-nextcloud` then: 222 passed.
+- **WebKit `surface.spec.ts:31`:** a limit of time, 56 ms for a key where 50 are allowed; 45 ms in the second run. Known on this machine.
+- The first start of Firefox failed because the preview server of the run before had not ended yet: my script, not the tests.
 
 ## The server thinner: what still decides something (for after the release)
 
 | Where in `server/src` | What it decides | Belongs to |
 | --- | --- | --- |
-| `http/handlers/file_actions.rs` 101-182 | which of the chosen lie inside others, what each action needs as rights, one transaction per file | `files` |
-| `support/archive.rs`, `archive/` (all) | plan of a ZIP, limits, names, what is left out | `files` |
-| `support/places.rs` 8-22 | where a file lies as seen by a person | `files` |
-| `http/handlers/files_home.rs` 51-114 | folders in use, suggestions and their reason | `files` |
-| `console/unreachable.rs` 36-48, `sweep.rs` 14-50 | rounds of ending shares, days kept | `files`, `core` |
 | `support/retention.rs` | days a deleted account is kept | `people` |
 | `support/content.rs` 104-190 | ranges, `If-None-Match`, what is safe to show inline; `crates/nextcloud` has its own | one place for both, your word |
 | `services/thumbnails.rs`, `support/thumbnails.rs`, `support/pictures.rs` | drawing, limits, cache of pictures | `render` |
@@ -38,10 +120,5 @@ Web unit tests, `tsc`, `eslint`, then main interface and app pages in Chromium a
 | `http/handlers/global_search.rs` 96-125 | people and files beside the index | `search` with its sources |
 | `services/opening.rs` 27-130, `file_opening.rs` 71-108 | which app opens what, the grant with it | `core` (apps), somebody else's |
 | `ai/` | the assistant | somebody else's |
-| `services/worker.rs` (245 lines) | nothing: used by nobody but its own tests | delete |
 
-I would move `files` first, from top to bottom, on `platform2/after-release-web`.
-
-## Next
-
-The browser suites, then `platform2/after-release-web`: search of the apps, facts from the clients. No questions open.
+Done and out of the table: the five of `files` and `services/worker.rs`. What is left belongs to somebody else or waits for your word.
