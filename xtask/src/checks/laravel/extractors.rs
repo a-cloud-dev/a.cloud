@@ -1,12 +1,12 @@
-use super::laravel::{DOCS, HANDLERS_DIR};
 use crate::error::Result;
-use crate::lex::{self, Token, matching_close};
-use crate::repo::{Repo, line_of};
-use crate::report::{Findings, Violation};
+use crate::lex::{self, Token, after_colons, matching_close};
+use crate::repo::Repo;
+use crate::report::Findings;
+use crate::sources::paths::{DOCS, HANDLERS_DIR};
 
 const BYPASS_EXTRACTORS: &[&str] = &["Bytes", "Json", "Form", "Query"];
 
-pub const EXTRACTOR_ALLOWLIST: &[(&str, &str, &str)] = &[
+const EXTRACTOR_ALLOWLIST: &[(&str, &str, &str)] = &[
     (
         "server/src/http/handlers/plugin_pages.rs",
         "Bytes",
@@ -28,23 +28,19 @@ fn is_allowed(file: &str, extractor: &str) -> bool {
 fn hits(tokens: &[Token]) -> Vec<(usize, &'static str)> {
     let mut found = Vec::new();
     for (index, token) in tokens.iter().enumerate() {
-        let colons = tokens.get(index + 1).is_some_and(|t| t.is_punct(':'))
-            && tokens.get(index + 2).is_some_and(|t| t.is_punct(':'));
-        if !token.is_ident("axum") || !colons {
+        let Some(next) = after_colons(tokens, index).filter(|_| token.is_ident("axum")) else {
             continue;
-        }
-        let end = match tokens.get(index + 3) {
-            Some(t) if t.is_open('{') => matching_close(tokens, index + 3).unwrap_or(index + 4),
-            _ => tokens[index + 3..]
+        };
+        let end = if tokens[next].is_open('{') {
+            matching_close(tokens, next).unwrap_or(next + 1)
+        } else {
+            tokens[next..]
                 .iter()
                 .position(|t| t.is_punct(';') || t.is_open('('))
-                .map_or(tokens.len(), |p| index + 3 + p),
+                .map_or(tokens.len(), |p| next + p)
         };
         for name in BYPASS_EXTRACTORS {
-            if tokens[index + 3..end.max(index + 3)]
-                .iter()
-                .any(|t| t.is_ident(name))
-            {
+            if tokens[next..end].iter().any(|t| t.is_ident(name)) {
                 found.push((index, *name));
             }
         }
@@ -61,12 +57,10 @@ pub fn check(repo: &Repo, findings: &mut Findings) -> Result<()> {
             if is_allowed(&file.rel, extractor) {
                 continue;
             }
-            findings.push(Violation::new(
-                &file.rel,
-                line_of(&file.text, tokens[index].start),
+            findings.at(&file, tokens[index].start,
                 format!("the axum extractor {extractor} reads input around the framework's validation"),
-                format!("use Valid<T>, Query<T> or Request::parse. A bypass needs evidence from the framework docs or source that it cannot do it, plus an entry with the reason in EXTRACTOR_ALLOWLIST in xtask/src/checks/laravel_extractors.rs. Framework docs: {DOCS}"),
-            ));
+                format!("use Valid<T>, Query<T> or Request::parse. A bypass needs evidence from the framework docs or source that it cannot do it, plus an entry with the reason in EXTRACTOR_ALLOWLIST in xtask/src/checks/laravel/extractors.rs. Framework docs: {DOCS}"),
+            );
         }
     }
     Ok(())

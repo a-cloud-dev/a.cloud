@@ -1,6 +1,6 @@
 use crate::error::Result;
 use crate::repo::Repo;
-use crate::report::{Findings, Violation};
+use crate::report::Findings;
 
 const SERVER: &str = "server/src";
 const INPUT_ATTRIBUTE: &str = "#[laravel::input]";
@@ -9,12 +9,12 @@ const FIX: &str = "the framework turns an empty text field into null before dese
 pub fn check(repo: &Repo, findings: &mut Findings) -> Result<()> {
     for file in repo.files(SERVER, &["rs"])? {
         for (line, field) in optional_text_fields(&file.text) {
-            findings.push(Violation::new(
+            findings.add(
                 &file.rel,
                 line,
                 format!("input field `{field}` is a `String` without `required`, so an empty value is refused"),
                 FIX,
-            ));
+            );
         }
     }
     Ok(())

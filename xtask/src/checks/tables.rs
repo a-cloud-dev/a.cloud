@@ -2,8 +2,9 @@ use std::collections::{BTreeMap, BTreeSet};
 
 use crate::error::Result;
 use crate::lex;
-use crate::repo::{Repo, line_of};
-use crate::report::{Findings, Violation};
+use crate::repo::{Repo, SourceFile};
+use crate::report::Findings;
+use crate::text;
 
 pub const SQL_OWNERS: [&str; 6] = [
     "crates/base",
@@ -119,28 +120,27 @@ fn check(repo: &Repo, exceptions: &[Exception]) -> Result<Findings> {
                     unused.retain(|one| !excepted(one));
                     continue;
                 }
-                let line = line_of(&file.text, offset);
-                judge(dir, &table, &owners, (&file.rel, line), &mut findings);
+                judge(dir, &table, &owners, (&file, offset), &mut findings);
                 written.insert(table);
             }
         }
     }
     for one in unused {
-        findings.push(Violation::new(
+        findings.add(
             one.file,
             1,
             format!("does not write the table {} any more", one.table),
             format!("remove its exception from this check: {}.", one.reason),
-        ));
+        );
     }
     for (table, dir) in &owners {
         if !written.contains(table) {
-            findings.push(Violation::new(
+            findings.add(
                 format!("{dir}/{LIST}"),
                 1,
                 format!("nothing writes the table {table}"),
                 "remove it from the list, or name the crate that writes it.",
-            ));
+            );
         }
     }
     Ok(findings)
@@ -150,29 +150,29 @@ fn owners(repo: &Repo, findings: &mut Findings) -> Result<Owners> {
     let mut owners = Owners::new();
     for dir in SQL_OWNERS {
         let rel = format!("{dir}/{LIST}");
-        let Some(text) = repo.read(&rel)? else {
+        let Some(listed) = repo.read(&rel)? else {
             continue;
         };
-        let modules: BTreeMap<String, Vec<String>> = match toml::from_str(&text) {
+        let modules: BTreeMap<String, Vec<String>> = match text::toml(&rel, &listed) {
             Ok(modules) => modules,
             Err(error) => {
-                findings.push(Violation::new(
+                findings.add(
                     &rel,
                     1,
                     format!("cannot be read: {error}"),
                     "list the tables of each module as module = [\"table\"].",
-                ));
+                );
                 continue;
             }
         };
         for table in modules.into_values().flatten() {
             if let Some(other) = owners.insert(table.clone(), dir.to_owned()) {
-                findings.push(Violation::new(
+                findings.add(
                     &rel,
                     1,
                     format!("the table {table} is listed twice, also in {other}"),
                     "a table has one owner: remove it from one list.",
-                ));
+                );
             }
         }
     }
@@ -183,23 +183,23 @@ fn judge(
     dir: &str,
     table: &str,
     owners: &Owners,
-    (rel, line): (&str, usize),
+    (file, offset): (&SourceFile, usize),
     findings: &mut Findings,
 ) {
     match owners.get(table) {
         Some(owner) if owner == dir => {}
-        Some(owner) => findings.push(Violation::new(
-            rel,
-            line,
+        Some(owner) => findings.at(
+            file,
+            offset,
             format!("{dir} writes the table {table}, which belongs to {owner}"),
             "call a function of the owner that writes it; reading is allowed.",
-        )),
-        None => findings.push(Violation::new(
-            rel,
-            line,
+        ),
+        None => findings.at(
+            file,
+            offset,
             format!("no tables.toml names an owner of the table {table}"),
             "add it to the tables.toml of the crate that writes it.",
-        )),
+        ),
     }
 }
 

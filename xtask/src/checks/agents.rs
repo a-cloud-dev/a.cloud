@@ -1,8 +1,9 @@
-use super::escapes::is_test_path;
 use crate::error::Result;
 use crate::lex;
-use crate::repo::{Repo, line_of};
+use crate::repo::Repo;
 use crate::report::{Findings, Violation};
+use crate::sources::test_code::is_test_path;
+use crate::text::line_of;
 
 const DOORS: [&str; 2] = ["crates/mcp/src/", "server/src/ai/"];
 const AS_PERSON: [(&str, &str); 3] = [("Ctx", "person"), ("Actor", "Person"), ("drive", "person")];

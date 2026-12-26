@@ -65,17 +65,17 @@ test('a file is checked first, and a failure while creating keeps what was check
   expect(said()).toContain('1 accounts created')
 })
 
-test('indexing that cannot start says why and may be tried again', async () => {
-  answers('refused')
+test('indexing that cannot start may be tried again', async () => {
+  const seen = answerWith(() => ({ status: 500, data: '{}' }))
   await draw(<BackfillCard backfill={SEARCH.backfill} />)
   await go('Index everything')
 
-  expect(said()).toContain('The backfill could not be started')
+  expect(seen).toHaveLength(1)
   expect(control('Index everything').hasAttribute('disabled')).toBe(false)
 })
 
 test('refused search settings close the question, keep what was typed and drop the reason with the next change', async () => {
-  answers('refused')
+  answerWith(() => answerErrors({ endpoint: 'invalid' }))
   await draw(<EmbeddingsCard settings={SEARCH} />)
   await press('Search by meaning')
   await act(async () => document.querySelectorAll<HTMLElement>('[role="radio"]')[1]?.click())

@@ -1,5 +1,5 @@
 import type { Tree } from '@a-cloud/ui/check'
-import { createStore, useStore } from '@/ui/store'
+import { createStore, useStore } from '@/store'
 import type { Session } from './session.ts'
 
 export type Held = { session: Session; owner: number | undefined; isHere: boolean }

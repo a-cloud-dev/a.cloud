@@ -94,15 +94,21 @@ export const AUDIT_ACTIONS = [
   'admin.team_folder.access_remove',
   'admin.sending.set',
   'admin.sending.remove',
+  'invitation.accept',
+  'component.open_default',
+  'component.server.approve',
+  'component.server.remove',
+  'agent.access.create',
+  'agent.access.revoke',
 ] as const
 
 type AuditAction = (typeof AUDIT_ACTIONS)[number]
 
 export const AUDIT_APPS = [
-  { id: 'signin', prefixes: 'auth.,login.,session.,identity.,two_factor.,webauthn.,app_password.,account.,plugin.connection.' },
+  { id: 'signin', prefixes: 'auth.,login.,session.,identity.,two_factor.,webauthn.,app_password.,account.,invitation.,plugin.connection.' },
   { id: 'files', prefixes: 'share.' },
   { id: 'agents', prefixes: 'agent.,ai.' },
-  { id: 'admin', prefixes: 'admin.,sso.,iam.,instance.,search.' },
+  { id: 'admin', prefixes: 'admin.,sso.,iam.,instance.,search.,component.open_default,component.server.' },
 ] as const
 
 export const PERIODS = [
