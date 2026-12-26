@@ -1,6 +1,22 @@
 # web: state of the work
 
-Branch `platform2/after-release-web`, 26 December, 18:22 UTC, cut from ee913b24, merged with 6ccbdcad. Newest on top. (The last status says 19:20 UTC: that clock was wrong, it was 17:00.)
+Branch `platform2/after-release-web`, 26 December, 19:21 UTC, cut from ee913b24, merged with 41ce283d. Newest on top. (The last status says 19:20 UTC: that clock was wrong, it was 17:00.)
+
+## The branch after the release, all suites
+
+| Suite | Result |
+| --- | --- |
+| Server, on the newest code, without the tests that need IPv6 | 589 and 104 passed, 34 ignored, nothing red |
+| `acloud-nextcloud` | 229 passed |
+| `acloud-files`, `acloud-core` | 569 passed, 6 ignored, **1 red** (below) |
+| Main interface, Chromium and Firefox | 140 and 140 passed |
+| App pages, Chromium and Firefox | 143 passed; 142 passed, 1 skipped (only Chromium composes) |
+| Surface specs, WebKit | 24 passed, 1 skipped |
+
+- **The red one, not from this branch:** `search :: vectors::an_older_vector_extension_…`. This machine has pgvector 1.0.0, the image 0.8.4. The test only writes the older number into the catalogue, so the update script of 1.0.0 creates a function that is already there. It will go red for you too as soon as the image takes 1.0.0.
+- **Browsers:** the server of 18:25 UTC, this branch without the last merge (one document). The web files are those of the release run: this branch changes nothing in `server/resources`. The specs that install plugins also run test code from the release checkout, so they say less about this branch.
+- **Not run:** web unit tests, `tsc`, `eslint` (no web code changed), the other crates, `clock` and `parts*`, a real phone.
+- **Waiting for your word:** the rest of the table at the end, S3 points 4 to 6, design A for parts of words, and the two questions below (the name "Files", `resharing`).
 
 ## After the release: nine steps
 
@@ -20,10 +36,9 @@ Branch `platform2/after-release-web`, 26 December, 18:22 UTC, cut from ee913b24,
 - **Eighth, both seen red, no fault for the release:** the search for people to share with (`sharees`). Somebody whose login was typed exactly was cut off when 50 others came before them by name; now they always stand in `exact`. `page` was not looked at: every page was the first. The apps only ask for the first today. Server `nextcloud*` and `sweep`: 43 passed, 1 ignored.
 - **Ninth, facts from the clients:** I read what desktop, Android and iOS take from capabilities, status, login flow, sharees and the headers of an upload. **Nothing found that breaks one of them.** New in `docs/nextcloud-compat.toml`, each with a test, all green on the old code: the 20 fields of the capabilities without which Android drops the answer or iOS cannot read it; times with a fraction from iOS; a deletion "without the trash" (desktop, only for encrypted folders) still goes to the trash; a chunked upload of Android that breaks off and goes on, and one of iOS that replaces a version.
 - **Question:** the capabilities say `resharing: false`, so the desktop offers nobody to pass a share on, though our web can. I leave it `false` unless you say otherwise.
-- Run for the first two: server `file_actions`, `files`, `nextcloud_search`, `file_zone`, `nextcloud_off` (32), core `chosen` (2 new), `clippy` of `files`, `nextcloud`, `acloud`, `verify`. **Not run on this branch:** browser suites, the other crates (`core` only `chosen`), the server suite again after 972087b8, a real phone against the search.
+- Run for the first two: server `file_actions`, `files`, `nextcloud_search`, `file_zone`, `nextcloud_off` (32), core `chosen` (2 new), `clippy` of `files`, `nextcloud`, `acloud`, `verify`.
 - **Question:** the provider is called "Files" in every language, because these answers do not look at a language yet. Taken unless you say otherwise.
-- **Whole server suite**, on 3d77134c without `clock` and `parts*` (IPv6, as you said): 582 passed in the large suite and 104 in the others, 34 ignored, 3 red. `recorded::every_excused_change…` is the one you mended in 6ccbdcad, green after merging it. The two of `language_file` need the built web files, which my new working copy did not have; green with them. A first run ended early because my disk was full; it says nothing.
-- **Next:** the browser suites on this branch.
+- The first server run on 3d77134c had 3 red: `recorded::every_excused_change…`, mended by you in 6ccbdcad, and two of `language_file` that need the built web files.
 
 ## The run that counts: ee913b24, everything green
 
