@@ -167,7 +167,8 @@ impl Flight {
         self.engine()
             .services
             .capabilities
-            .discard_upload(by, id)
+            .uploads
+            .discard(by, id)
             .await
     }
 }

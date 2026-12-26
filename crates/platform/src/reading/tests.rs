@@ -4,9 +4,43 @@ use std::fs;
 use acloud_runtime::PlatformInterface;
 
 use super::READING;
+use crate::blobs::BlobCall;
+use crate::config::ConfigCall;
+use crate::directory::DirectoryCall;
+use crate::events::EventCall;
+use crate::identity::IdentityCall;
+use crate::jobs::JobCall;
+use crate::live::LiveCall;
+use crate::log::LogCall;
+use crate::mail_submission::MailCall;
+use crate::notifications::NotificationCall;
+use crate::peers::PeerCall;
+use crate::search::SearchCall;
 use crate::secrets::SecretCall;
+use crate::servers::ServerCall;
+use crate::sql::SqlCall;
+use crate::transactions::TransactionCall;
+use crate::webhooks::WebhookCall;
 
-const ROUTED: &[(&str, &[(&str, bool)])] = &[("secrets", SecretCall::FUNCTIONS)];
+const ROUTED: &[(&str, &[(&str, bool)])] = &[
+    ("secrets", SecretCall::FUNCTIONS),
+    ("peers", PeerCall::FUNCTIONS),
+    ("identity", IdentityCall::FUNCTIONS),
+    ("live", LiveCall::FUNCTIONS),
+    ("blobs", BlobCall::FUNCTIONS),
+    ("mail-submission", MailCall::FUNCTIONS),
+    ("directory", DirectoryCall::FUNCTIONS),
+    ("config", ConfigCall::FUNCTIONS),
+    ("webhooks", WebhookCall::FUNCTIONS),
+    ("servers", ServerCall::FUNCTIONS),
+    ("log", LogCall::FUNCTIONS),
+    ("transactions", TransactionCall::FUNCTIONS),
+    ("sql", SqlCall::FUNCTIONS),
+    ("search", SearchCall::FUNCTIONS),
+    ("notifications", NotificationCall::FUNCTIONS),
+    ("jobs", JobCall::FUNCTIONS),
+    ("events", EventCall::FUNCTIONS),
+];
 
 const PROVIDED_BY_PLUGINS: &str = "assistant-tools.wit";
 
@@ -24,36 +58,7 @@ const CHANGING: &[(&str, &[&str])] = &[
             "unregister",
         ],
     ),
-    (
-        "blobs",
-        &[
-            "[method]upload.write",
-            "[static]upload.create",
-            "[static]upload.finish",
-            "keep",
-            "release",
-        ],
-    ),
-    ("events", &["publish"]),
     ("files", &["create", "replace", "set-preview"]),
-    ("jobs", &["cancel", "enqueue"]),
-    (
-        "live",
-        &[
-            "changed",
-            "changed-all",
-            "clear",
-            "guard",
-            "revert",
-            "seed",
-            "tell",
-        ],
-    ),
-    ("mail-submission", &["cancel", "send"]),
-    ("notifications", &["send", "withdraw"]),
-    ("search", &["put", "remove"]),
-    ("sql", &["execute"]),
-    ("webhooks", &["close", "open", "set-secret"]),
 ];
 
 fn every_function() -> BTreeSet<(String, String)> {

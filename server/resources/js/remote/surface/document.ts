@@ -1,7 +1,7 @@
 import { createHash } from 'node:crypto'
 import { readFileSync } from 'node:fs'
 
-export type SurfaceDocument = { body: string; headers: Record<string, string> }
+type SurfaceDocument = { body: string; headers: Record<string, string> }
 
 const read = (name: string): string => readFileSync(new URL(`./${name}`, import.meta.url), 'utf8')
 

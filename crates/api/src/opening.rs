@@ -1,10 +1,10 @@
 use std::collections::BTreeMap;
 
 use serde::{Deserialize, Serialize};
-use ts_rs::{Config, ExportError, TS};
+use ts_rs::TS;
 
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize, TS)]
-#[ts(export_to = "api.ts")]
+#[ts(export, export_to = "api.ts")]
 #[serde(rename_all = "camelCase")]
 pub struct Openers {
     pub apps: Vec<OpenerApp>,
@@ -12,7 +12,7 @@ pub struct Openers {
 }
 
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize, TS)]
-#[ts(export_to = "api.ts")]
+#[ts(export, export_to = "api.ts")]
 #[serde(rename_all = "camelCase")]
 pub struct OpenerApp {
     pub id: String,
@@ -24,7 +24,7 @@ pub struct OpenerApp {
 }
 
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize, TS)]
-#[ts(export_to = "api.ts")]
+#[ts(export, export_to = "api.ts")]
 #[serde(rename_all = "camelCase")]
 pub struct OpenerCreate {
     pub extension: String,
@@ -33,7 +33,7 @@ pub struct OpenerCreate {
 }
 
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize, TS)]
-#[ts(export_to = "api.ts")]
+#[ts(export, export_to = "api.ts")]
 #[serde(rename_all = "camelCase")]
 pub struct OpenFileRequest {
     pub app: String,
@@ -41,7 +41,7 @@ pub struct OpenFileRequest {
 }
 
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize, TS)]
-#[ts(export_to = "api.ts")]
+#[ts(export, export_to = "api.ts")]
 #[serde(rename_all = "camelCase")]
 pub struct NewFileRequest {
     pub app: String,
@@ -50,7 +50,7 @@ pub struct NewFileRequest {
 }
 
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize, TS)]
-#[ts(export_to = "api.ts")]
+#[ts(export, export_to = "api.ts")]
 #[serde(rename_all = "camelCase")]
 pub struct OpenerDefaultRequest {
     pub extension: String,
@@ -58,7 +58,7 @@ pub struct OpenerDefaultRequest {
 }
 
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize, TS)]
-#[ts(export_to = "api.ts")]
+#[ts(export, export_to = "api.ts")]
 #[serde(rename_all = "camelCase")]
 pub struct AdminOpenerRequest {
     pub extension: String,
@@ -66,18 +66,9 @@ pub struct AdminOpenerRequest {
 }
 
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize, TS)]
-#[ts(export_to = "api.ts")]
+#[ts(export, export_to = "api.ts")]
 #[serde(rename_all = "camelCase")]
 pub struct AdminOpenerView {
     pub extension: String,
     pub is_default: bool,
-}
-
-pub fn export_opening_types(config: &Config) -> Result<(), ExportError> {
-    Openers::export_all(config)?;
-    OpenFileRequest::export_all(config)?;
-    NewFileRequest::export_all(config)?;
-    OpenerDefaultRequest::export_all(config)?;
-    AdminOpenerRequest::export_all(config)?;
-    AdminOpenerView::export_all(config)
 }

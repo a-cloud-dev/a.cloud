@@ -2,14 +2,14 @@ import type { FileEntry } from '@/types/api'
 import { noticeSignOut } from './signedOut'
 import { withQuery } from './url'
 
-export type UploadTarget = {
+type UploadTarget = {
   parentId: number
   name: string
   modifiedAt: number
   onConflict: 'rename' | 'replace' | undefined
 }
 
-export type UploadHooks = {
+type UploadHooks = {
   signal: AbortSignal
   onProgress: (loaded: number) => void
 }

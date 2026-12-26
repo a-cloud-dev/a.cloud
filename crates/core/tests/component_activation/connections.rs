@@ -1,6 +1,6 @@
 use std::collections::BTreeMap;
 
-use acloud_core::capabilities::{Capabilities, Claim, Work};
+use acloud_core::capabilities::{Capabilities, Claim, Work, WorkQueue};
 use acloud_core::identity::{AuditEvent, AuditFilter};
 use acloud_core::plugins::{ArtifactRef, ComponentSubscription, Verdict};
 use serde_json::{Value, json};
@@ -84,9 +84,7 @@ async fn claimed(world: &World) -> TestResult<Vec<(String, String)>> {
         per_plugin: 10,
         limit: 10,
     };
-    let found = Capabilities::new(world.db.clone())
-        .claim_work(SCOPE, claim)
-        .await?;
+    let found = WorkQueue::new(world.db.clone()).claim(SCOPE, claim).await?;
     Ok(found
         .into_iter()
         .filter_map(|delivery| match delivery.work {

@@ -1,7 +1,7 @@
 import { isBar, type Item } from './items'
 import { MS_DAY, MS_MINUTE, zoneTable, type ZoneTable } from './time'
 
-export type DayShape = {
+type DayShape = {
   day: number
   startMs: number
   endMs: number

@@ -2,7 +2,7 @@ import { useEffect, useState, type RefObject } from 'react'
 import { frame } from '../timers'
 import { tipCodes } from './tipCodes'
 
-export type KeyTip = { code: string; left: number; top: number }
+type KeyTip = { code: string; left: number; top: number }
 type Found = KeyTip & { target: HTMLElement }
 type Level = 'tabs' | 'panel'
 

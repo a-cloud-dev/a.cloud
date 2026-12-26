@@ -2,7 +2,7 @@ import { createContext, use, useSyncExternalStore } from 'react'
 import type { RibbonValue } from '@a-cloud/ui/ribbon'
 import { createSignal } from '../store'
 
-export type Fed = { values?: Record<string, RibbonValue>; shown?: readonly string[]; tab?: string }
+type Fed = { values?: Record<string, RibbonValue>; shown?: readonly string[]; tab?: string }
 
 const NONE: RibbonValue = {}
 const NOTHING_SHOWN: readonly string[] = []

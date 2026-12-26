@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import { gridKeys } from '../dom/gridKeys'
+import { gridKeys } from '../keys'
 import { cn } from '../shadcn/utils'
 
 type Props = { rows?: number; columns?: number; caption: (rows: number, columns: number) => string; onPick: (rows: number, columns: number) => void; onHighlight?: (size: { rows: number; columns: number } | null) => void }

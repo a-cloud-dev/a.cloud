@@ -1,5 +1,6 @@
 use acloud_api::{AdminKeyView, AdminSecretView};
 use acloud_core::Cloud;
+use acloud_core::capabilities::{secrets, servers};
 use acloud_core::plugins::{DEFAULT_COMPONENT_SCOPE, InstalledPlugin};
 use laravel::prelude::*;
 use laravel::validation::Valid;
@@ -41,7 +42,7 @@ pub(crate) async fn made(
     language: &str,
 ) -> Result<Vec<AdminKeyView>> {
     let manifest = catalog::manifest_of(record);
-    let keys = cloud.plugins.component_keys(&record.id).await?;
+    let keys = secrets::made_by(&mut *cloud.connection().await?, &record.id).await?;
     Ok(keys
         .into_iter()
         .map(|key| {
@@ -68,10 +69,8 @@ pub(crate) async fn listed(
     let Some(manifest) = catalog::manifest_of(record) else {
         return Ok((Vec::new(), Vec::new()));
     };
-    let sent_to = cloud
-        .plugins
-        .component_secret_hosts(DEFAULT_COMPONENT_SCOPE, &record.id)
-        .await?;
+    let mut c = cloud.connection().await?;
+    let sent_to = secrets::hosts_of(&mut c, (DEFAULT_COMPONENT_SCOPE, &record.id)).await?;
     let typed = manifest
         .secrets
         .into_iter()
@@ -93,11 +92,8 @@ pub(crate) async fn listed(
         })
         .collect();
     let mut hosts = manifest.capabilities.http;
-    for server in cloud
-        .plugins
-        .component_servers(DEFAULT_COMPONENT_SCOPE, &record.id)
-        .await?
-    {
+    let entered = servers::approved(&mut c, (DEFAULT_COMPONENT_SCOPE, &record.id)).await?;
+    for server in entered {
         let address = server.authority();
         if !hosts.contains(&address) {
             hosts.push(address);

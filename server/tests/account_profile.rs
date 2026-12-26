@@ -6,7 +6,7 @@ use std::io::Cursor;
 
 use acloud_base::notices::Notice;
 use acloud_core::Cloud;
-use acloud_core::capabilities::{Capabilities, Invocation, Principal};
+use acloud_core::capabilities::{Invocation, Principal, identity};
 use acloud_core::testing::notices::tell;
 use laravel::testing::prelude::*;
 
@@ -245,7 +245,8 @@ async fn language_of(cloud: &Cloud, user: i64) -> Option<String> {
         digest: "0".repeat(64),
         principal: Principal::User(user),
     };
-    let actor = Capabilities::new(cloud.db.clone()).actor(&invocation).await;
+    let mut c = cloud.db.acquire().await.expect("a connection");
+    let actor = identity::actor(&mut c, &invocation).await;
     actor.expect("the actor").language
 }
 

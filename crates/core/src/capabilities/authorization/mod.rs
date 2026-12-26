@@ -14,13 +14,14 @@ mod standing;
 mod visible;
 
 use serde_json::{Value, json};
-use sqlx::{PgConnection, Postgres, Transaction};
+use sqlx::{PgConnection, PgPool, Postgres, Transaction};
 
 use self::delegation::{Change, require_manager_left, require_may_change};
 use self::members::NewShare;
 use self::standing::Standing;
 use super::audit::record;
-use super::{Capabilities, CapabilityError, CapabilityResult, Invocation};
+use super::{CapabilityError, CapabilityResult, Invocation};
+use crate::capabilities::identity::require_user;
 
 pub use guards::{RoomGuard, RoomRight};
 pub use held_rooms::{HeldRoom, HeldStream, RoomStanding, StreamStanding};
@@ -133,7 +134,16 @@ async fn audited(
     Ok(())
 }
 
-impl Capabilities {
+#[derive(Clone)]
+pub struct Resources {
+    db: PgPool,
+}
+
+impl Resources {
+    pub const fn new(db: PgPool) -> Self {
+        Self { db }
+    }
+
     pub async fn check(
         &self,
         invocation: &Invocation,
@@ -141,7 +151,7 @@ impl Capabilities {
         action: &str,
     ) -> CapabilityResult<bool> {
         check_reference(&resource.kind, &resource.id)?;
-        let user = self.require_user(invocation).await?;
+        let user = require_user(&mut *self.db.acquire().await?, invocation).await?;
         let standing = self.standing(invocation, resource, user).await?;
         let mut connection = self.db.acquire().await?;
         Ok(standing.held(&mut connection, user).await?.may(action))
@@ -153,7 +163,7 @@ impl Capabilities {
         resource: &Resource,
     ) -> CapabilityResult<Vec<String>> {
         check_reference(&resource.kind, &resource.id)?;
-        let user = self.require_user(invocation).await?;
+        let user = require_user(&mut *self.db.acquire().await?, invocation).await?;
         let declared = self
             .declared_by(invocation, &resource.owner, &resource.kind)
             .await?;
@@ -177,7 +187,7 @@ impl Capabilities {
         actions: &[String],
     ) -> CapabilityResult<ResourceShare> {
         check_reference(kind, id)?;
-        let user = self.require_user(invocation).await?;
+        let user = require_user(&mut *self.db.acquire().await?, invocation).await?;
         self.declared(invocation, kind)
             .await?
             .require(kind, actions)?;
@@ -213,7 +223,7 @@ impl Capabilities {
         id: &str,
     ) -> CapabilityResult<Vec<ResourceShare>> {
         check_reference(kind, id)?;
-        let user = self.require_user(invocation).await?;
+        let user = require_user(&mut *self.db.acquire().await?, invocation).await?;
         let resource = owned(invocation, kind, id);
         let standing = self.standing(invocation, &resource, user).await?;
         let mut connection = self.db.acquire().await?;
@@ -235,7 +245,7 @@ impl Capabilities {
     }
 
     pub async fn revoke_share(&self, invocation: &Invocation, share: i64) -> CapabilityResult<()> {
-        let user = self.require_user(invocation).await?;
+        let user = require_user(&mut *self.db.acquire().await?, invocation).await?;
         let mut connection = self.db.acquire().await?;
         let (resource, grantee) = find_share(&mut connection, invocation, share).await?;
         drop(connection);

@@ -1,10 +1,9 @@
 import { KIND_OPTIONS, MODIFIED_OPTIONS, type Filters, type KindFilter, type ModifiedFilter } from './filters'
 
-export const COLLECTIONS = ['recent', 'starred', 'shared', 'trash', 'search'] as const
-export type Collection = (typeof COLLECTIONS)[number]
+type Collection = 'recent' | 'starred' | 'shared' | 'trash' | 'search'
 export type ViewKind = 'my' | Collection
 export type SortKey = 'name' | 'modified' | 'size'
-export type SortDir = 'asc' | 'desc'
+type SortDir = 'asc' | 'desc'
 export type Panel = 'details' | 'versions' | 'comments' | 'activity' | 'access'
 
 export function isPanel(value: string): value is Panel {

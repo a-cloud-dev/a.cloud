@@ -4,7 +4,7 @@ import { Tip } from './Button'
 import { ToggleGroup, ToggleGroupItem } from './shadcn/toggle-group'
 import { cn } from './shadcn/utils'
 
-export type SegmentedItem = { id: string; label: string; icon?: LucideIcon | ReactElement; shortcut?: string }
+type SegmentedItem = { id: string; label: string; icon?: LucideIcon | ReactElement; shortcut?: string }
 
 type Props<T extends string> = { items: readonly (SegmentedItem & { id: T })[]; value: T; onChange: (id: T) => void; label: string; block?: boolean; iconOnly?: boolean; className?: string }
 

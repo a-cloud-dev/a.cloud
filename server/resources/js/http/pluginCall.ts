@@ -4,9 +4,9 @@ import { noticeSignOut } from './signedOut'
 import { withQuery } from './url'
 import { sendBinary } from './xsrf'
 
-export type CallAnswer = { value: Json | undefined; errors: Errors }
+type CallAnswer = { value: Json | undefined; errors: Errors }
 
-export type CallRequest = { method: Method; url: string; data: Record<string, Json> | undefined; headers: Record<string, string> }
+type CallRequest = { method: Method; url: string; data: Record<string, Json> | undefined; headers: Record<string, string> }
 
 const UNPROCESSABLE = 422
 

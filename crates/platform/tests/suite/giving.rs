@@ -18,7 +18,7 @@ fn member(grantee: Grantee, actions: &[&str]) -> Member {
 
 async fn team_page(env: &Env, members: &[Member]) -> Result<(), CapabilityError> {
     let by = acting(env, env.ada, "main");
-    let ways = &env.capabilities;
+    let ways = &env.capabilities.resources;
     ways.register_shared(&by, "page", "p", members).await
 }
 
@@ -30,7 +30,7 @@ async fn old_share(env: &Env, user: Option<i64>, actions: &[&str]) -> acloud_bas
 async fn a_share_that_gives_nothing_is_refused_with_what_is_missing() {
     let env = Env::new().await;
     let by = acting(&env, env.ada, "main");
-    let ways = &env.capabilities;
+    let ways = &env.capabilities.resources;
     ways.register(&by, "page", "own").await.unwrap();
     let bob = Grantee::User(env.bob);
     let write = ["write".to_owned()];
@@ -57,7 +57,7 @@ async fn the_last_manager_who_sees_a_thing_cannot_leave_it() {
         .unwrap();
     old_share(&env, Some(env.ada), &["share"]).await.unwrap();
     let theirs = acting(&env, env.bob, "main");
-    let ways = &env.capabilities;
+    let ways = &env.capabilities.resources;
     let own = ways.shares(&theirs, "page", "p").await.unwrap();
     let own = own.iter().find(|share| share.grantee == bob).unwrap().id;
 
@@ -80,7 +80,7 @@ async fn a_manager_does_not_take_away_what_lets_the_last_one_see() {
     team_page(&env, &both).await.unwrap();
     old_share(&env, Some(env.bob), &["share"]).await.unwrap();
     let theirs = acting(&env, env.bob, "main");
-    let ways = &env.capabilities;
+    let ways = &env.capabilities.resources;
     let all = ways.shares(&theirs, "page", "p").await.unwrap();
     let open = all.iter().find(|share| share.grantee == Grantee::Everyone);
 

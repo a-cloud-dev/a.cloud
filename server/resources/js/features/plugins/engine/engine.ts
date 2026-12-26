@@ -95,7 +95,7 @@ export function changes(active: readonly ComponentArtifactView[], next: readonly
   ]
 }
 
-export const coveringGrant = (grants: readonly ComponentGrantView[], plugin: string, request: ComponentRequestView): ComponentGrantView | undefined =>
+const coveringGrant = (grants: readonly ComponentGrantView[], plugin: string, request: ComponentRequestView): ComponentGrantView | undefined =>
   grants.find((grant) => grant.plugin === plugin && grant.capability === request.capability && grant.resource === request.resource) ??
   grants.find((grant) => grant.plugin === plugin && grant.capability === request.capability && grant.resource === null)
 

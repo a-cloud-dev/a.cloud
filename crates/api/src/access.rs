@@ -1,10 +1,10 @@
 use std::collections::BTreeMap;
 
 use serde::{Deserialize, Serialize};
-use ts_rs::{Config, ExportError, TS};
+use ts_rs::TS;
 
 #[derive(Clone, Debug, Default, PartialEq, Eq, Serialize, Deserialize, TS)]
-#[ts(export_to = "api.ts")]
+#[ts(export, export_to = "api.ts")]
 #[serde(tag = "state", rename_all = "camelCase")]
 pub enum ResourceAccess {
     #[default]
@@ -17,7 +17,7 @@ pub enum ResourceAccess {
 }
 
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize, TS)]
-#[ts(export_to = "api.ts")]
+#[ts(export, export_to = "api.ts")]
 #[serde(rename_all = "camelCase")]
 pub struct ZoneSummary {
     pub id: String,
@@ -26,7 +26,7 @@ pub struct ZoneSummary {
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize, TS)]
-#[ts(export_to = "api.ts")]
+#[ts(export, export_to = "api.ts")]
 #[serde(rename_all = "camelCase")]
 pub enum TargetAccessState {
     Allowed,
@@ -35,7 +35,7 @@ pub enum TargetAccessState {
 }
 
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize, TS)]
-#[ts(export_to = "api.ts")]
+#[ts(export, export_to = "api.ts")]
 #[serde(rename_all = "camelCase")]
 pub struct TargetAccessView {
     pub state: TargetAccessState,
@@ -44,7 +44,7 @@ pub struct TargetAccessView {
 }
 
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize, TS)]
-#[ts(export_to = "api.ts")]
+#[ts(export, export_to = "api.ts")]
 #[serde(rename_all = "camelCase")]
 pub struct AccessContextView {
     pub zone: ZoneSummary,
@@ -53,7 +53,7 @@ pub struct AccessContextView {
 }
 
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize, TS)]
-#[ts(export_to = "api.ts")]
+#[ts(export, export_to = "api.ts")]
 #[serde(rename_all = "camelCase")]
 pub struct NetworkZoneView {
     pub id: String,
@@ -64,7 +64,7 @@ pub struct NetworkZoneView {
 }
 
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize, TS)]
-#[ts(export_to = "api.ts")]
+#[ts(export, export_to = "api.ts")]
 #[serde(rename_all = "camelCase")]
 pub struct ExposurePolicyView {
     pub target_kind: String,
@@ -76,7 +76,7 @@ pub struct ExposurePolicyView {
 }
 
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize, TS)]
-#[ts(export_to = "api.ts")]
+#[ts(export, export_to = "api.ts")]
 #[serde(rename_all = "camelCase")]
 pub struct NetworkAdminView {
     pub current_zone: ZoneSummary,
@@ -90,49 +90,32 @@ pub struct NetworkAdminView {
 }
 
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize, TS)]
-#[ts(export_to = "api.ts")]
+#[ts(export, export_to = "api.ts")]
 #[serde(rename_all = "camelCase")]
 pub struct UpdateZonesRequest {
     pub zones: Vec<NetworkZoneView>,
 }
 
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize, TS)]
-#[ts(export_to = "api.ts")]
+#[ts(export, export_to = "api.ts")]
 #[serde(rename_all = "camelCase")]
 pub struct UpdatePoliciesRequest {
     pub policies: Vec<ExposurePolicyView>,
 }
 
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize, TS)]
-#[ts(export_to = "api.ts")]
+#[ts(export, export_to = "api.ts")]
 #[serde(rename_all = "camelCase")]
 pub struct UpdateRefusedNetworksRequest {
     pub refused: Vec<String>,
 }
 
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize, TS)]
-#[ts(export_to = "api.ts")]
+#[ts(export, export_to = "api.ts")]
 #[serde(rename_all = "camelCase")]
 pub struct ZoneRestrictedError {
     pub code: String,
     pub target: String,
     pub required_zone: String,
     pub zone_label: String,
-}
-
-pub fn export_access_types(config: &Config) -> Result<(), ExportError> {
-    ResourceAccess::export_all(config)?;
-    ZoneSummary::export_all(config)?;
-    TargetAccessState::export_all(config)?;
-    TargetAccessView::export_all(config)?;
-    AccessContextView::export_all(config)?;
-    NetworkZoneView::export_all(config)?;
-    ExposurePolicyView::export_all(config)?;
-    NetworkAdminView::export_all(config)?;
-    UpdateZonesRequest::export_all(config)?;
-    UpdatePoliciesRequest::export_all(config)?;
-    UpdateRefusedNetworksRequest::export_all(config)?;
-    ZoneRestrictedError::export_all(config)?;
-
-    Ok(())
 }

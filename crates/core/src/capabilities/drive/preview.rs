@@ -39,7 +39,7 @@ impl Capabilities {
         if access.entry.node.etag != version {
             return Err(CapabilityError::Conflict("the version changed".into()));
         }
-        let picture = self.stored(invocation, source_id, call).await?;
+        let picture = self.blobs.stored(invocation, source_id, call).await?;
         if picture.size > MAX_PICTURE {
             return Err(CapabilityError::Limit(
                 "a preview picture has at most 1 MiB".into(),
@@ -49,7 +49,12 @@ impl Capabilities {
             .painter
             .as_deref()
             .ok_or(CapabilityError::Unavailable)?;
-        let source = self.blobs()?.local(&picture.hash).await.map_err(refused)?;
+        let source = self
+            .blobs
+            .store()?
+            .local(&picture.hash)
+            .await
+            .map_err(refused)?;
         let painted = painter.paint(&source).await.ok_or_else(|| {
             CapabilityError::Invalid("the preview is not a PNG or JPEG picture".into())
         })?;
@@ -64,7 +69,7 @@ impl Capabilities {
                 plugin: &invocation.plugin,
                 user,
             };
-            self.used_up(by, source_id).await;
+            self.uploads.used_up(by, source_id).await;
         }
         Ok(())
     }

@@ -1,10 +1,12 @@
+use super::Resources;
 use serde_json::json;
 use sqlx::{PgConnection, Postgres, Transaction};
 
 use super::delegation::require_manager_left;
 use super::members::{MAX_SHARES_PER_RESOURCE, NewShare};
 use super::{Member, Resource, audited, check_reference, lock_resource, owned};
-use crate::capabilities::{Capabilities, CapabilityError, CapabilityResult, Invocation};
+use crate::capabilities::identity::require_user;
+use crate::capabilities::{CapabilityError, CapabilityResult, Invocation};
 use crate::secret::unix_now;
 
 async fn insert_resource(
@@ -35,7 +37,7 @@ async fn insert_resource(
     Ok(())
 }
 
-impl Capabilities {
+impl Resources {
     pub async fn register(
         &self,
         invocation: &Invocation,
@@ -43,7 +45,7 @@ impl Capabilities {
         id: &str,
     ) -> CapabilityResult<()> {
         check_reference(kind, id)?;
-        let user = self.require_user(invocation).await?;
+        let user = require_user(&mut *self.db.acquire().await?, invocation).await?;
         self.declared(invocation, kind).await?;
         let resource = owned(invocation, kind, id);
         let mut tx = self.db.begin().await?;
@@ -60,7 +62,7 @@ impl Capabilities {
         members: &[Member],
     ) -> CapabilityResult<()> {
         check_reference(kind, id)?;
-        let user = self.require_user(invocation).await?;
+        let user = require_user(&mut *self.db.acquire().await?, invocation).await?;
         let declared = self.declared(invocation, kind).await?;
         let limit = usize::try_from(MAX_SHARES_PER_RESOURCE).unwrap_or(usize::MAX);
         if members.len() > limit {
@@ -86,7 +88,7 @@ impl Capabilities {
         new_owner: i64,
     ) -> CapabilityResult<()> {
         check_reference(kind, id)?;
-        let user = self.require_user(invocation).await?;
+        let user = require_user(&mut *self.db.acquire().await?, invocation).await?;
         let resource = owned(invocation, kind, id);
         let standing = self.standing(invocation, &resource, user).await?;
         let mut tx = self.db.begin().await?;
@@ -107,7 +109,7 @@ impl Capabilities {
         id: &str,
     ) -> CapabilityResult<()> {
         check_reference(kind, id)?;
-        let user = self.require_user(invocation).await?;
+        let user = require_user(&mut *self.db.acquire().await?, invocation).await?;
         let resource = owned(invocation, kind, id);
         let standing = self.standing(invocation, &resource, user).await?;
         let mut tx = self.db.begin().await?;

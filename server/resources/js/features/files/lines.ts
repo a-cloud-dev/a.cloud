@@ -2,8 +2,8 @@ import type { Rect } from './marquee'
 
 export type Line = { key: string | number; section: 'folders' | 'files' | null; from: number; count: number }
 
-export const TILE_GAP = 12
-export const GRID_PADDING = 16
+const TILE_GAP = 12
+const GRID_PADDING = 16
 
 const ROW_HEIGHT = 36
 const HEADING_HEIGHT = 32

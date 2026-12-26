@@ -1,7 +1,7 @@
 import type { ReactNode } from 'react'
 import { cn } from '../shadcn/utils'
 
-export type GalleryItem = { id: string; preview: ReactNode; label: string }
+type GalleryItem = { id: string; preview: ReactNode; label: string }
 
 type Props = { items: readonly GalleryItem[]; columns?: number; selected?: string | null; onPick: (id: string) => void; onHighlight?: (id: string | null) => void }
 

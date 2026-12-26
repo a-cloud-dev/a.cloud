@@ -11,7 +11,7 @@ export type Entry = {
   resolved: Readonly<Record<string, { ok: boolean; text: string }>>
 }
 
-export type State = {
+type State = {
   draft: string
   busy: boolean
   confirming: string | null
@@ -19,7 +19,7 @@ export type State = {
   entries: readonly Entry[]
 }
 
-export type Action =
+type Action =
   | { type: 'draft'; text: string }
   | { type: 'send'; userEntry: Entry; assistantEntry: Entry }
   | { type: 'streamEvent'; entryId: string; event: AiStreamEvent }

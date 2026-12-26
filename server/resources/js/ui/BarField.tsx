@@ -2,6 +2,7 @@ import { useId, useState, type FocusEvent, type KeyboardEvent, type Ref } from '
 import { useT } from '@/i18n'
 import { ListFilterIcon } from 'lucide-react'
 import { IconButton } from './Button'
+import { vertical } from './keys'
 import { Icon, type LucideIcon } from './Icon'
 import { InputSuggestions } from './kit/InputSuggestions'
 import { SearchField } from './kit/SearchField'
@@ -63,7 +64,7 @@ export function BarField({ placeholder, value, onChange, onEnter, onEverywhere, 
       setList(CLOSED)
       return onEverywhere(words)
     }
-    const step = event.key === 'ArrowDown' ? 1 : event.key === 'ArrowUp' ? -1 : 0
+    const step = vertical(event.key)
     if (step === 0) return
     event.preventDefault()
     setList({ open: true, active: Math.min(entries.length - 1, Math.max(-1, list.active + step)) })

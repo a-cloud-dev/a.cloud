@@ -56,7 +56,11 @@ async fn a_change_reaches_only_who_still_holds_a_right_on_the_thing() {
             kind: "page".to_owned(),
             id: id.to_owned(),
         };
-        env.capabilities.may_watch(watcher, &subject).await.unwrap()
+        env.capabilities
+            .resources
+            .may_watch(watcher, &subject)
+            .await
+            .unwrap()
     };
 
     assert!(may(env.ada, "mine").await);

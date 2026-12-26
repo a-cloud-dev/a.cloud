@@ -1,7 +1,7 @@
 import { packBars } from './bars'
 import { isBar, type Item } from './items'
 
-export type MonthBar = {
+type MonthBar = {
   item: Item
   fromColumn: number
   toColumn: number
@@ -10,9 +10,9 @@ export type MonthBar = {
   continuesAfter: boolean
 }
 
-export type MonthLine = { item: Item; column: number; lane: number; continuesBefore: boolean; continuesAfter: boolean }
+type MonthLine = { item: Item; column: number; lane: number; continuesBefore: boolean; continuesAfter: boolean }
 
-export type MonthWeek = { weekStart: number; bars: MonthBar[]; lines: MonthLine[]; more: number[]; totals: number[] }
+type MonthWeek = { weekStart: number; bars: MonthBar[]; lines: MonthLine[]; more: number[]; totals: number[] }
 
 function placeDay(
   barEntries: readonly { item: Item; lane: number }[],

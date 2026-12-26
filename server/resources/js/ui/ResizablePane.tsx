@@ -1,10 +1,10 @@
 import type { KeyboardEventHandler, ReactNode } from 'react'
-import { usePaneResize, usePaneWidth } from './usePaneResize'
+import { usePaneResize } from './usePaneResize'
 import { cn } from './shadcn/utils'
 
 type ElementTag = 'aside' | 'nav' | 'section'
 
-export type ResizablePaneProps = {
+type ResizablePaneProps = {
   as?: ElementTag
   storageKey: string
   side: 'left' | 'right'
@@ -21,8 +21,6 @@ export type ResizablePaneProps = {
   onKeyDown?: KeyboardEventHandler<HTMLElement>
   children: ReactNode
 }
-
-export { usePaneWidth }
 
 export function ResizablePane({
   as = 'aside',

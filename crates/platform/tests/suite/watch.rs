@@ -35,7 +35,7 @@ async fn heard_at(env: &Env, at: i64) -> Vec<String> {
         limit: 100,
     };
     let mut heard = Vec::new();
-    for one in env.capabilities.claim_work(SCOPE, claim).await.unwrap() {
+    for one in env.capabilities.work.claim(SCOPE, claim).await.unwrap() {
         if let Work::Event {
             source,
             subject_kind,
@@ -47,7 +47,7 @@ async fn heard_at(env: &Env, at: i64) -> Vec<String> {
             assert_eq!(one.plugin, NOTES);
             heard.push(format!("{} {subject_kind}:{subject_id}", one.name));
         }
-        env.capabilities.work_done(&one).await.unwrap();
+        env.capabilities.work.done(&one).await.unwrap();
     }
     heard.sort();
     heard
@@ -165,13 +165,13 @@ async fn hourly_jobs(env: &Env, at: i64) -> Vec<String> {
         per_plugin: 100,
         limit: 100,
     };
-    let claimed = env.capabilities.claim_work(SCOPE, claim).await.unwrap();
+    let claimed = env.capabilities.work.claim(SCOPE, claim).await.unwrap();
     let mut jobs = Vec::new();
     for one in claimed {
         if matches!(one.work, Work::Job { .. }) {
             jobs.push(one.plugin.clone());
         }
-        env.capabilities.work_done(&one).await.unwrap();
+        env.capabilities.work.done(&one).await.unwrap();
     }
     jobs.sort();
     jobs
@@ -316,7 +316,7 @@ async fn a_server_at_rest_hears_a_change_in_a_given_folder_at_once() {
     let rest = Arc::new(WorkRest::default());
     let following = tokio::spawn({
         let (rest, capabilities) = (rest.clone(), env.capabilities.clone());
-        async move { rest.follow(&capabilities).await }
+        async move { rest.follow(&capabilities.work).await }
     });
     give(&env, ada, given, false).await.unwrap();
     while !rest.is_listening() {

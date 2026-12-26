@@ -1,8 +1,8 @@
 use serde::{Deserialize, Serialize};
-use ts_rs::{Config, ExportError, TS};
+use ts_rs::TS;
 
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize, TS)]
-#[ts(export_to = "api.ts")]
+#[ts(export, export_to = "api.ts")]
 #[serde(rename_all = "camelCase")]
 pub struct PluginRegistryView {
     pub id: String,
@@ -18,14 +18,14 @@ pub struct PluginRegistryView {
 }
 
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize, TS)]
-#[ts(export_to = "api.ts")]
+#[ts(export, export_to = "api.ts")]
 #[serde(rename_all = "camelCase")]
 pub struct PluginStoreView {
     pub registries: Vec<PluginRegistryView>,
 }
 
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize, TS)]
-#[ts(export_to = "api.ts")]
+#[ts(export, export_to = "api.ts")]
 #[serde(rename_all = "camelCase")]
 pub struct CreateRegistryRequest {
     pub name: String,
@@ -33,19 +33,8 @@ pub struct CreateRegistryRequest {
     pub public_key_ed25519: String,
 }
 
-pub fn export_plugin_types(config: &Config) -> Result<(), ExportError> {
-    PluginRegistryView::export_all(config)?;
-    PluginStoreView::export_all(config)?;
-    CreateRegistryRequest::export_all(config)?;
-    ChooseFileRequest::export_all(config)?;
-    ChooseNewFolderRequest::export_all(config)?;
-    GivenFileView::export_all(config)?;
-
-    Ok(())
-}
-
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize, TS)]
-#[ts(export_to = "api.ts")]
+#[ts(export, export_to = "api.ts")]
 #[serde(rename_all = "camelCase")]
 pub struct ChooseFileRequest {
     #[ts(type = "number")]
@@ -54,7 +43,7 @@ pub struct ChooseFileRequest {
 }
 
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize, TS)]
-#[ts(export_to = "api.ts")]
+#[ts(export, export_to = "api.ts")]
 #[serde(rename_all = "camelCase")]
 pub struct ChooseNewFolderRequest {
     pub name: String,
@@ -62,7 +51,7 @@ pub struct ChooseNewFolderRequest {
 }
 
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize, TS)]
-#[ts(export_to = "api.ts")]
+#[ts(export, export_to = "api.ts")]
 #[serde(rename_all = "camelCase")]
 pub struct GivenFileView {
     pub plugin: String,

@@ -1,6 +1,6 @@
 import { useEffect, useState, type RefObject } from 'react'
 
-export type Size = { width: number; height: number }
+type Size = { width: number; height: number }
 
 export function useElementSize(ref: RefObject<HTMLElement | null>): Size {
   const [size, setSize] = useState<Size>({ width: 0, height: 0 })

@@ -11,7 +11,7 @@ import { StatusChip, Tag } from '@/ui/kit'
 import { ActionCell, ActionHead, Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/ui/Table'
 import { EllipsisVerticalIcon, ExternalLinkIcon, PencilIcon, RotateCcwKeyIcon, Trash2Icon } from 'lucide-react'
 
-export type RowAction = 'edit' | 'reset' | 'delete'
+type RowAction = 'edit' | 'reset' | 'delete'
 
 const confirmAddress = (user: AdminUser) => router.post(`/admin/users/${user.id}/email-confirmation`, {}, { preserveScroll: true })
 

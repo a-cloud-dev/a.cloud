@@ -1,8 +1,8 @@
 use serde::{Deserialize, Serialize};
-use ts_rs::{Config, ExportError, TS};
+use ts_rs::TS;
 
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize, TS)]
-#[ts(export_to = "api.ts")]
+#[ts(export, export_to = "api.ts")]
 #[serde(rename_all = "camelCase")]
 pub struct IamResourceRef {
     pub kind: String,
@@ -11,7 +11,7 @@ pub struct IamResourceRef {
 }
 
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize, TS)]
-#[ts(export_to = "api.ts")]
+#[ts(export, export_to = "api.ts")]
 #[serde(rename_all = "camelCase")]
 pub struct IamResourceOption {
     pub kind: String,
@@ -21,7 +21,7 @@ pub struct IamResourceOption {
 }
 
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize, TS)]
-#[ts(export_to = "api.ts")]
+#[ts(export, export_to = "api.ts")]
 #[serde(rename_all = "camelCase")]
 pub struct IamActionView {
     pub id: String,
@@ -32,7 +32,7 @@ pub struct IamActionView {
 }
 
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize, TS)]
-#[ts(export_to = "api.ts")]
+#[ts(export, export_to = "api.ts")]
 #[serde(rename_all = "camelCase")]
 pub struct IamRoleView {
     pub name: String,
@@ -42,7 +42,7 @@ pub struct IamRoleView {
 }
 
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize, TS)]
-#[ts(export_to = "api.ts")]
+#[ts(export, export_to = "api.ts")]
 #[serde(rename_all = "camelCase")]
 pub struct IamAppView {
     pub app: String,
@@ -52,7 +52,7 @@ pub struct IamAppView {
 }
 
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize, TS)]
-#[ts(export_to = "api.ts")]
+#[ts(export, export_to = "api.ts")]
 #[serde(rename_all = "camelCase")]
 pub struct IamCatalogueView {
     pub apps: Vec<IamAppView>,
@@ -60,7 +60,7 @@ pub struct IamCatalogueView {
 }
 
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize, TS)]
-#[ts(export_to = "api.ts")]
+#[ts(export, export_to = "api.ts")]
 #[serde(rename_all = "camelCase")]
 pub struct IamPrincipalView {
     pub kind: String,
@@ -69,7 +69,7 @@ pub struct IamPrincipalView {
 }
 
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize, TS)]
-#[ts(export_to = "api.ts")]
+#[ts(export, export_to = "api.ts")]
 #[serde(rename_all = "camelCase")]
 pub struct IamRuleView {
     #[ts(type = "number")]
@@ -92,7 +92,7 @@ pub struct IamRuleView {
 }
 
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize, TS)]
-#[ts(export_to = "api.ts")]
+#[ts(export, export_to = "api.ts")]
 #[serde(rename_all = "camelCase")]
 pub struct IamRuleRequest {
     pub name: String,
@@ -107,7 +107,7 @@ pub struct IamRuleRequest {
 }
 
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize, TS)]
-#[ts(export_to = "api.ts")]
+#[ts(export, export_to = "api.ts")]
 #[serde(rename_all = "camelCase")]
 pub struct IamStepView {
     pub source: String,
@@ -118,7 +118,7 @@ pub struct IamStepView {
 }
 
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize, TS)]
-#[ts(export_to = "api.ts")]
+#[ts(export, export_to = "api.ts")]
 #[serde(rename_all = "camelCase")]
 pub struct IamDecisionView {
     pub allowed: bool,
@@ -129,7 +129,7 @@ pub struct IamDecisionView {
 }
 
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize, TS)]
-#[ts(export_to = "api.ts")]
+#[ts(export, export_to = "api.ts")]
 #[serde(rename_all = "camelCase")]
 pub struct IamAccessCheckRequest {
     #[ts(type = "number")]
@@ -139,7 +139,7 @@ pub struct IamAccessCheckRequest {
 }
 
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize, TS)]
-#[ts(export_to = "api.ts")]
+#[ts(export, export_to = "api.ts")]
 #[serde(rename_all = "camelCase")]
 pub struct IamAccessCheckView {
     pub user: crate::Person,
@@ -150,7 +150,7 @@ pub struct IamAccessCheckView {
 }
 
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize, TS)]
-#[ts(export_to = "api.ts")]
+#[ts(export, export_to = "api.ts")]
 #[serde(rename_all = "camelCase")]
 pub struct IamWhoCanRequest {
     pub action: String,
@@ -158,7 +158,7 @@ pub struct IamWhoCanRequest {
 }
 
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize, TS)]
-#[ts(export_to = "api.ts")]
+#[ts(export, export_to = "api.ts")]
 #[serde(rename_all = "camelCase")]
 pub struct IamWhoCanEntry {
     pub user: crate::Person,
@@ -166,7 +166,7 @@ pub struct IamWhoCanEntry {
 }
 
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize, TS)]
-#[ts(export_to = "api.ts")]
+#[ts(export, export_to = "api.ts")]
 #[serde(rename_all = "camelCase")]
 pub struct IamHoldingView {
     pub resource: IamResourceRef,
@@ -177,22 +177,9 @@ pub struct IamHoldingView {
 }
 
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize, TS)]
-#[ts(export_to = "api.ts")]
+#[ts(export, export_to = "api.ts")]
 #[serde(rename_all = "camelCase")]
 pub struct IamWhatCanView {
     pub user: crate::Person,
     pub holdings: Vec<IamHoldingView>,
-}
-
-pub fn export_iam_types(config: &Config) -> Result<(), ExportError> {
-    IamResourceOption::export_all(config)?;
-    IamCatalogueView::export_all(config)?;
-    IamRuleView::export_all(config)?;
-    IamRuleRequest::export_all(config)?;
-    IamAccessCheckRequest::export_all(config)?;
-    IamAccessCheckView::export_all(config)?;
-    IamWhoCanRequest::export_all(config)?;
-    IamWhoCanEntry::export_all(config)?;
-    IamWhatCanView::export_all(config)?;
-    Ok(())
 }

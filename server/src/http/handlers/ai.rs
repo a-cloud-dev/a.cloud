@@ -8,6 +8,7 @@ use laravel::http::sse::EventStream;
 use laravel::prelude::*;
 use serde_json::Value;
 
+use crate::ai::settings::StoredAiSettings;
 use crate::ai::tools::ToolEnv;
 use crate::ai::{agent, block_actions, settings};
 use crate::http::middleware::zone::ResolvedZone;
@@ -94,6 +95,23 @@ fn to_chat_request(input: ChatInput) -> AiChatRequest {
     }
 }
 
+async fn enabled(cloud: &Cloud) -> Result<StoredAiSettings> {
+    let loaded = settings::load(cloud).await;
+    if !loaded.enabled {
+        return Err(Failure::invalid("ai", "disabled"));
+    }
+    Ok(loaded)
+}
+
+fn tool_env<'a>(account: &'a Account, cloud: &'a Cloud, resolved: &'a ResolvedZone) -> ToolEnv<'a> {
+    ToolEnv {
+        account,
+        cloud,
+        snapshot: &resolved.snapshot,
+        trust: &resolved.trust,
+    }
+}
+
 pub async fn status(cloud: Inject<Cloud>) -> Result<Json<AiPublicStatus>> {
     let loaded = settings::load(&cloud).await;
     Ok(Json(loaded.public_status()))
@@ -105,16 +123,8 @@ pub async fn chat(
     Extension(resolved): Extension<ResolvedZone>,
     Valid(input): Valid<ChatInput>,
 ) -> Result<Json<AiChatResponse>> {
-    let loaded = settings::load(&cloud).await;
-    if !loaded.enabled {
-        return Err(Failure::invalid("ai", "disabled"));
-    }
-    let env = ToolEnv {
-        account: &account,
-        cloud: &cloud,
-        snapshot: &resolved.snapshot,
-        trust: &resolved.trust,
-    };
+    let loaded = enabled(&cloud).await?;
+    let env = tool_env(&account, &cloud, &resolved);
     let req = to_chat_request(input);
     let answer = agent::run_chat(&env, &loaded, &req)
         .await
@@ -128,21 +138,13 @@ pub async fn chat_stream(
     Extension(resolved): Extension<ResolvedZone>,
     Valid(input): Valid<ChatInput>,
 ) -> Result<EventStream> {
-    let loaded = settings::load(&cloud).await;
-    if !loaded.enabled {
-        return Err(Failure::invalid("ai", "disabled"));
-    }
+    let loaded = enabled(&cloud).await?;
     let req = to_chat_request(input);
     let cloud = Cloud::clone(&cloud);
     Ok(EventStream::channel(async move |sender| {
         let (tx, mut rx) = tokio::sync::mpsc::unbounded_channel();
         let runner = async move {
-            let env = ToolEnv {
-                account: &account,
-                cloud: &cloud,
-                snapshot: &resolved.snapshot,
-                trust: &resolved.trust,
-            };
+            let env = tool_env(&account, &cloud, &resolved);
             agent::run_chat_stream(&env, &loaded, &req, tx).await;
         };
         let forward = async move {
@@ -163,16 +165,8 @@ pub async fn confirm(
     Extension(resolved): Extension<ResolvedZone>,
     Valid(input): Valid<ConfirmInput>,
 ) -> Result<Json<AiConfirmResponse>> {
-    let loaded = settings::load(&cloud).await;
-    if !loaded.enabled {
-        return Err(Failure::invalid("ai", "disabled"));
-    }
-    let env = ToolEnv {
-        account: &account,
-        cloud: &cloud,
-        snapshot: &resolved.snapshot,
-        trust: &resolved.trust,
-    };
+    let loaded = enabled(&cloud).await?;
+    let env = tool_env(&account, &cloud, &resolved);
     let answer = agent::confirm(&env, &loaded, &input.token, input.approve)
         .await
         .map_err(|error| laravel::abort_with(400, error))?;
@@ -185,16 +179,8 @@ pub async fn block_action(
     Extension(resolved): Extension<ResolvedZone>,
     Valid(input): Valid<BlockActionInput>,
 ) -> Result<Json<AiBlockActionResponse>> {
-    let loaded = settings::load(&cloud).await;
-    if !loaded.enabled {
-        return Err(Failure::invalid("ai", "disabled"));
-    }
-    let env = ToolEnv {
-        account: &account,
-        cloud: &cloud,
-        snapshot: &resolved.snapshot,
-        trust: &resolved.trust,
-    };
+    enabled(&cloud).await?;
+    let env = tool_env(&account, &cloud, &resolved);
     let req = AiBlockActionRequest {
         action: input.action,
         block_kind: input.block_kind,

@@ -3,7 +3,7 @@ import { useEffect } from 'react'
 import { createStore, useStore } from './store'
 
 export type ThemePreference = 'system' | 'light' | 'dark'
-export type ResolvedTheme = 'light' | 'dark'
+type ResolvedTheme = 'light' | 'dark'
 
 const STORAGE_KEY = 'acloud.theme'
 const DARK_QUERY = '(prefers-color-scheme: dark)'

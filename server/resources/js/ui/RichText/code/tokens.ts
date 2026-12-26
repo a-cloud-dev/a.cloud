@@ -10,7 +10,7 @@ type TokenKind =
   | "type"
   | "meta";
 
-export type Token = { from: number; to: number; kind: TokenKind };
+type Token = { from: number; to: number; kind: TokenKind };
 
 const KINDS: readonly [RegExp, TokenKind][] = [
   [/comment|quote/, "comment"],

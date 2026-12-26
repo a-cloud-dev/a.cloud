@@ -78,7 +78,7 @@ impl Capabilities {
             .permissions
             .require(Permissions::CREATE)
             .map_err(refused)?;
-        let blob = self.stored(invocation, content, call).await?;
+        let blob = self.blobs.stored(invocation, content, call).await?;
         let to = To::Folder {
             id: access.entry.node.id,
             name,
@@ -87,7 +87,9 @@ impl Capabilities {
         let written = self
             .write(person, (to, &blob), (Condition::None, None))
             .await?;
-        self.used_up(taken_by(invocation, person), content).await;
+        self.uploads
+            .used_up(taken_by(invocation, person), content)
+            .await;
         Ok(PluginEntry::shown(&written.entry, true))
     }
 
@@ -103,11 +105,13 @@ impl Capabilities {
         if access.entry.node.is_dir || !access.is_writable() {
             return Err(CapabilityError::Denied);
         }
-        let blob: StoredBlob = self.stored(invocation, content, call).await?;
+        let blob: StoredBlob = self.blobs.stored(invocation, content, call).await?;
         let node = access.entry.node.id;
         let terms = (Condition::EtagIs(expected), keep.draft());
         let written = self.write(person, (To::File(node), &blob), terms).await?;
-        self.used_up(taken_by(invocation, person), content).await;
+        self.uploads
+            .used_up(taken_by(invocation, person), content)
+            .await;
         Ok(PluginEntry::shown(&written.entry, true))
     }
 }

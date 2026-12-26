@@ -7,9 +7,10 @@ pub use rest::WorkRest;
 
 use serde::Serialize;
 use serde_json::{Value, json};
+use sqlx::PgPool;
 use sqlx::types::Json;
 
-use super::{Capabilities, CapabilityError, CapabilityResult, Invocation};
+use super::{CapabilityError, CapabilityResult, Invocation};
 
 const PUT: &str = "SELECT acloud_plugin_host.put($1, $2, $3, $4)";
 const DECLARED_JOB: &str = "SELECT EXISTS (
@@ -151,8 +152,17 @@ pub(super) fn require_queue_room(waiting: usize, adding: usize) -> CapabilityRes
     Ok(())
 }
 
-impl Capabilities {
-    pub async fn queued(&self, invocation: &Invocation, job: NewJob) -> CapabilityResult<Effect> {
+#[derive(Clone)]
+pub struct WorkQueue {
+    db: PgPool,
+}
+
+impl WorkQueue {
+    pub const fn new(db: PgPool) -> Self {
+        Self { db }
+    }
+
+    pub async fn job(&self, by: &Invocation, job: NewJob) -> CapabilityResult<Effect> {
         check_name(&job.name)?;
         job.key.as_deref().map(check_id).transpose()?;
         if job.input.len() > MAX_INPUT {
@@ -163,7 +173,7 @@ impl Capabilities {
         if serde_json::from_str::<Value>(&job.input).is_err() {
             return Err(invalid("the input of a job is JSON"));
         }
-        if !self.declares(DECLARED_JOB, invocation, &job.name).await? {
+        if !self.declares(DECLARED_JOB, by, &job.name).await? {
             return Err(invalid("the manifest does not declare this job"));
         }
         Ok(Effect {
@@ -175,14 +185,14 @@ impl Capabilities {
         })
     }
 
-    pub async fn publishable(
+    pub async fn event(
         &self,
-        invocation: &Invocation,
+        by: &Invocation,
         name: &str,
         subject: (&str, &str),
     ) -> CapabilityResult<Effect> {
         let effect = published(name, subject.0, subject.1)?;
-        if !self.declares(DECLARED_EVENT, invocation, name).await? {
+        if !self.declares(DECLARED_EVENT, by, name).await? {
             return Err(invalid("the manifest does not declare this event"));
         }
         Ok(effect)
@@ -191,20 +201,20 @@ impl Capabilities {
     async fn declares(
         &self,
         statement: &'static str,
-        invocation: &Invocation,
+        by: &Invocation,
         name: &str,
     ) -> CapabilityResult<bool> {
         Ok(sqlx::query_scalar(statement)
-            .bind(&invocation.scope)
-            .bind(invocation.generation)
-            .bind(&invocation.plugin)
-            .bind(&invocation.digest)
+            .bind(&by.scope)
+            .bind(by.generation)
+            .bind(&by.plugin)
+            .bind(&by.digest)
             .bind(name)
             .fetch_one(&self.db)
             .await?)
     }
 
-    pub(super) async fn waiting_work(&self, plugin: &str) -> CapabilityResult<usize> {
+    pub(super) async fn waiting(&self, plugin: &str) -> CapabilityResult<usize> {
         let waiting: i64 = sqlx::query_scalar(WAITING)
             .bind(plugin)
             .fetch_one(&self.db)
@@ -214,23 +224,23 @@ impl Capabilities {
 
     pub async fn is_waiting(
         &self,
-        invocation: &Invocation,
+        by: &Invocation,
         name: &str,
         key: &str,
     ) -> CapabilityResult<bool> {
         Ok(sqlx::query_scalar(HAS_WAITING_KEY)
-            .bind(&invocation.scope)
-            .bind(&invocation.tenant)
-            .bind(&invocation.plugin)
+            .bind(&by.scope)
+            .bind(&by.tenant)
+            .bind(&by.plugin)
             .bind(name)
             .bind(key)
             .fetch_one(&self.db)
             .await?)
     }
 
-    pub async fn apply(&self, invocation: &Invocation, effects: &[Effect]) -> CapabilityResult<()> {
-        let (tenant, scope) = (&invocation.tenant, &invocation.scope);
-        self.put(&invocation.plugin, tenant, scope, effects).await
+    pub async fn apply(&self, by: &Invocation, effects: &[Effect]) -> CapabilityResult<()> {
+        let (tenant, scope) = (&by.tenant, &by.scope);
+        self.put(&by.plugin, tenant, scope, effects).await
     }
 
     pub(super) async fn put(

@@ -110,9 +110,14 @@ impl World {
         let id = name(number);
         let capabilities = self.capabilities();
         if dice.roll(2) == 0 {
-            capabilities.register(&by, "page", &id).await.unwrap();
+            capabilities
+                .resources
+                .register(&by, "page", &id)
+                .await
+                .unwrap();
             let (to, actions) = (self.grantee(dice), dice.actions());
             capabilities
+                .resources
                 .share(&by, "page", &id, to, &actions)
                 .await
                 .unwrap();
@@ -127,6 +132,7 @@ impl World {
             actions: dice.actions(),
         };
         capabilities
+            .resources
             .register_shared(&by, "page", &id, &[manager, other])
             .await
             .unwrap();
@@ -174,7 +180,11 @@ impl World {
             let resource = page_resource(&id);
             let mut may = Vec::new();
             for action in ACTIONS {
-                let holds = self.capabilities().check(&by, &resource, action).await;
+                let holds = self
+                    .capabilities()
+                    .resources
+                    .check(&by, &resource, action)
+                    .await;
                 if holds.unwrap() {
                     may.push(action.to_owned());
                 }
@@ -191,6 +201,7 @@ impl World {
         loop {
             let page = self
                 .capabilities()
+                .resources
                 .accessible(&by, "page", action, after.as_deref(), 7)
                 .await
                 .unwrap();
@@ -256,6 +267,7 @@ async fn a_question_about_others_answers_like_their_own_check() {
         for (id, may) in own {
             let answer = world
                 .capabilities()
+                .resources
                 .allowed(&by, "page", id, "read", &people)
                 .await;
             if !sees(may) {
@@ -283,18 +295,27 @@ async fn lists_and_questions_stay_inside_their_limits() {
     let by = acting(&env, env.ada, "main");
     let capabilities = &env.capabilities;
 
-    let empty = capabilities.accessible(&by, "page", "read", None, 0).await;
+    let empty = capabilities
+        .resources
+        .accessible(&by, "page", "read", None, 0)
+        .await;
     let huge = capabilities
+        .resources
         .accessible(&by, "page", "read", None, 1001)
         .await;
-    let undeclared = capabilities.accessible(&by, "page", "erase", None, 1).await;
+    let undeclared = capabilities
+        .resources
+        .accessible(&by, "page", "erase", None, 1)
+        .await;
     let crowd = capabilities
+        .resources
         .allowed(&by, "page", "mine", "read", &many)
         .await;
 
     assert!(empty.is_err() && huge.is_err() && undeclared.is_err() && crowd.is_err());
     let elsewhere = acting(&env, env.ada, "beta");
     let other = capabilities
+        .resources
         .accessible(&elsewhere, "page", "read", None, 10)
         .await
         .unwrap();
@@ -309,6 +330,7 @@ async fn lists_and_questions_stay_inside_their_limits() {
     env.cloud.users.update(env.bob, &update).await.unwrap();
     env.notes(&[&["grant", "page", "mine", &ada, "read"]]).await;
     let answer = capabilities
+        .resources
         .allowed(&by, "page", "mine", "read", &[bob, ada.clone(), "x".into()])
         .await
         .unwrap();

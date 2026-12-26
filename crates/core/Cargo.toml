@@ -42,6 +42,7 @@ testing = ["acloud-files/testing"]
 
 [dev-dependencies]
 acloud-core = { path = ".", features = ["testing"] }
+acloud-files = { workspace = true, features = ["testing"] }
 bcrypt.workspace = true
 tempfile.workspace = true
 tokio = { workspace = true, features = ["test-util"] }

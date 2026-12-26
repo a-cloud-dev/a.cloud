@@ -1,7 +1,7 @@
 export type PackItem = { id: string; start: number; end: number }
 export type Placement = { id: string; column: number; columns: number; span: number }
 
-export function comparePackItems(a: PackItem, b: PackItem): number {
+function comparePackItems(a: PackItem, b: PackItem): number {
   if (a.start !== b.start) return a.start - b.start
   const lengthA = a.end - a.start
   const lengthB = b.end - b.start

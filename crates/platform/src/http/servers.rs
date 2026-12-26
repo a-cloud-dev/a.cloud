@@ -2,7 +2,7 @@ use std::collections::HashMap;
 use std::future::Future;
 use std::sync::{Arc, Mutex, MutexGuard, PoisonError, Weak};
 
-use acloud_core::capabilities::{ApprovedServer, Capabilities, CapabilityError, Invocation};
+use acloud_core::capabilities::{ApprovedServer, Capabilities, CapabilityError, Invocation, grant};
 use acloud_core::plugins::{Proof, Standing};
 use reqwest::Client;
 
@@ -65,7 +65,8 @@ impl Right<'_> {
         let server = match &self.allowed.reached {
             Reached::Entered(server) => server,
             Reached::Public(host) => {
-                return match self.capabilities.require_host(self.invocation, host).await {
+                let mut c = self.capabilities.connection().await?;
+                return match grant::require_host(&mut c, self.invocation, host).await {
                     Ok(()) => Ok(true),
                     Err(CapabilityError::Denied) => Ok(false),
                     Err(error) => Err(error),
@@ -75,7 +76,8 @@ impl Right<'_> {
         let port = u16::try_from(server.port).unwrap_or_default();
         let found = self
             .capabilities
-            .server_at(self.invocation, &server.host, port)
+            .servers
+            .at(self.invocation, &server.host, port)
             .await?;
         Ok(found.is_some_and(|found| found == *server))
     }

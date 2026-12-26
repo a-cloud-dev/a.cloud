@@ -1,7 +1,7 @@
 import type { HealthCheckView, HealthStatus } from '@/types/api'
 import type { MessageKey, Translator } from '@/i18n'
 
-export type CheckId = 'database' | 'blobs' | 'renderer' | 'extractor' | 'compiler' | 'search' | 'outgoing' | 'connections' | 'appCertificate' | 'appPorts' | 'pluginStorage' | 'sandbox' | 'version'
+type CheckId = 'database' | 'blobs' | 'renderer' | 'extractor' | 'compiler' | 'search' | 'outgoing' | 'connections' | 'appCertificate' | 'appPorts' | 'pluginStorage' | 'sandbox' | 'version'
 type Part = 'title' | 'ok' | 'warning' | 'error' | 'fix'
 
 const IDS: readonly CheckId[] = ['database', 'blobs', 'renderer', 'extractor', 'compiler', 'search', 'outgoing', 'connections', 'appCertificate', 'appPorts', 'pluginStorage', 'sandbox', 'version']
@@ -14,7 +14,7 @@ export function messageOf(id: CheckId, part: Part): MessageKey {
   return `admin.health.${id}.${part}`
 }
 
-export function factOf(check: HealthCheckView, key: string): string {
+function factOf(check: HealthCheckView, key: string): string {
   return check.facts.find((fact) => fact.key === key)?.value ?? ''
 }
 

@@ -1,7 +1,7 @@
 use std::time::Duration;
 
 use acloud_core::Cloud;
-use acloud_core::capabilities::{Capabilities, Delivery, Work};
+use acloud_core::capabilities::{Delivery, Work, WorkQueue};
 use acloud_core::testing::hooks::{age_repeats, hook_rows, queued_hooks};
 use hmac::{Hmac, Mac};
 use laravel::testing::prelude::*;
@@ -273,8 +273,8 @@ async fn a_report_that_is_given_up_on_is_not_kept() {
         },
     };
 
-    Capabilities::new(cloud.db.clone())
-        .work_failed(&delivery, "it failed", 1)
+    WorkQueue::new(cloud.db.clone())
+        .failed(&delivery, "it failed", 1)
         .await
         .expect("given up");
 

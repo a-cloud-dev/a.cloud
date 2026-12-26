@@ -1,6 +1,7 @@
+use acloud_core::capabilities::{self as core, OwnKeys};
 use async_trait::async_trait;
 
-use crate::capability::{About, Answer, Capability, Turn, Wire, calls};
+use crate::capability::{About, Answer, Capability, Shown, Turn, calls};
 
 calls! { pub(crate) enum SecretCall {
     "set" => Set { name: String, value: String, host: String },
@@ -11,7 +12,10 @@ calls! { pub(crate) enum SecretCall {
     "public-key" => PublicKey { name: String },
 } }
 
-pub(crate) struct Secrets;
+pub(crate) struct Secrets {
+    pub(crate) secrets: core::Secrets,
+    pub(crate) keys: OwnKeys,
+}
 
 #[async_trait]
 impl Capability for Secrets {
@@ -22,7 +26,7 @@ impl Capability for Secrets {
     type Call = SecretCall;
 
     async fn call(&self, turn: &mut Turn<'_>, call: SecretCall) -> Answer {
-        let (host, asking) = (turn.host, turn.call);
+        let asking = turn.call;
         let said = match call {
             SecretCall::Set { name, value, host } => {
                 turn.transaction.set_secret(&name, &value, &host).await?;
@@ -34,12 +38,12 @@ impl Capability for Secrets {
                 None
             }
             SecretCall::SignJwt { name, claims } => {
-                Some(host.sign_jwt(asking, &name, &claims).await?.show())
+                Some(self.secrets.sign_jwt(asking, &name, &claims).await?.show())
             }
             SecretCall::Sign { name, content } => {
-                Some(host.sign(asking, &name, content).await?.show())
+                Some(self.keys.sign(asking, &name, content).await?.show())
             }
-            SecretCall::PublicKey { name } => Some(host.public_key(asking, &name).await?.show()),
+            SecretCall::PublicKey { name } => Some(self.keys.public(asking, &name).await?.show()),
         };
         Ok(said)
     }
