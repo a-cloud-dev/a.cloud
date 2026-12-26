@@ -158,9 +158,11 @@ Every night with cron (`sudo crontab -e`, with the path of your a.cloud folder):
 
 Read the [release notes](releases) first and make a backup. An update changes the database when it starts, and there is no way back except the backup.
 
+Put the version you want in the place of `<new version>`, for example the newest one in the release notes with a `v` before it:
+
 ```sh
-git fetch --depth 1 origin tag v0.7.1
-git checkout v0.7.1
+git fetch --depth 1 origin tag <new version>
+git checkout <new version>
 ```
 
 If `deploy/.env` has a line `ACLOUD_VERSION`, delete it: it would hold you at the old version. Then:
@@ -174,13 +176,13 @@ docker compose -f deploy/compose.yml ps
 With Traefik add `-f deploy/compose.traefik.yml` after `deploy/compose.yml` in all three.
 
 > [!WARNING]
-> Coming from 0.6 or older: 0.7 deletes calendars, contacts, mail and chat for good. Read the [notes for 0.7](releases/0.7.md) before you update.
+> Coming from 0.6 or older: 0.7 deletes calendars, contacts, mail and chat for good. While there are any, it does not start and changes nothing until `deploy/.env` says `ACLOUD_DELETE_OLD_APP_DATA=yes`. Read the [notes for 0.7](releases/0.7.md) before you update.
 
 ## Restore
 
 A backup can only be restored into an empty a.cloud **of the version that made it**, with the old `APP_KEY`.
 
-1. On the new machine clone that version as under Install, but put the saved `deploy/.env` in its place instead of running `setup.sh`.
+1. On the new machine clone that version as under Install, but put the saved `deploy/.env` in its place instead of running `setup.sh`. For 0.6 see [going back to 0.6](#going-back-to-06).
 2. Copy the backup to `/srv/acloud-backups`, readable for the user 65532: `sudo chown -R 65532:65532 /srv/acloud-backups`.
 3. Restore before a.cloud starts for the first time:
 
@@ -201,3 +203,7 @@ docker compose -f deploy/compose.yml down --volumes
 ```
 
 Then check out the old version, delete a line `ACLOUD_VERSION` in `deploy/.env` and go on with step 3.
+
+### Going back to 0.6
+
+Check out `v0.6.0` and write `ACLOUD_VERSION=0.6.0` into `deploy/.env`: its Compose file takes the newest images otherwise, which are not 0.6. If the database image `a.cloud-db:0.6.0` cannot be found, add `ACLOUD_DB_IMAGE=ghcr.io/a-cloud-dev/a.cloud-db:17-pgvector0.8.1`. Delete both lines again when you update.
