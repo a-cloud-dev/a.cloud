@@ -389,6 +389,7 @@ version = "0.7.0"
 dependencies = [
  "acloud-base",
  "acloud-people",
+ "acloud-store",
  "async-trait",
  "ipnet",
  "serde",

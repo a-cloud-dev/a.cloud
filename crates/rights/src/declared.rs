@@ -3,7 +3,7 @@ use std::collections::{BTreeMap, HashMap};
 use serde::Deserialize;
 use sqlx::{PgConnection, PgPool};
 
-use super::Shows;
+use crate::lens::Shows;
 
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct PluginKind {
@@ -50,9 +50,9 @@ const ARTIFACTS: &str = "SELECT a.plugin_id, a.digest, a.manifest_json -> 'resou
     FROM unnest($1::text[], $2::text[]) AS asked (plugin_id, digest)
     JOIN plugin_component_artifacts a USING (plugin_id, digest)";
 
-const DECLARED: &str = include_str!("../../../sql/plugins/declared_kind.sql");
+const DECLARED: &str = include_str!("../sql/declared_kind.sql");
 
-pub(crate) type KindsOf = HashMap<(String, String), Vec<PluginKind>>;
+pub type KindsOf = HashMap<(String, String), Vec<PluginKind>>;
 
 fn declarations(plugin: &str, declared: Option<serde_json::Value>) -> Vec<Declaration> {
     let Some(value) = declared else {
@@ -81,7 +81,7 @@ fn kinds(plugin: &str, declared: Option<serde_json::Value>) -> Vec<PluginKind> {
         .collect()
 }
 
-pub(crate) fn kind_of(
+pub fn kind_of(
     plugin: &str,
     declared: Option<&sqlx::types::Json<serde_json::Value>>,
 ) -> Option<PluginKind> {
@@ -90,12 +90,12 @@ pub(crate) fn kind_of(
 }
 
 impl PluginKind {
-    pub(crate) fn shows(&self) -> Shows<'_> {
+    pub fn shows(&self) -> Shows<'_> {
         (&self.actions, self.sees.as_deref())
     }
 }
 
-pub(crate) struct Shown<'a> {
+pub struct Shown<'a> {
     pub tenant: &'a str,
     pub plugin: &'a str,
     pub kind: &'a str,
@@ -103,7 +103,7 @@ pub(crate) struct Shown<'a> {
 }
 
 impl Shown<'_> {
-    pub(crate) async fn declared(
+    pub async fn declared(
         &self,
         db: impl sqlx::PgExecutor<'_>,
     ) -> std::result::Result<Option<PluginKind>, sqlx::Error> {
@@ -118,7 +118,7 @@ impl Shown<'_> {
     }
 }
 
-pub(crate) async fn declared_kinds(
+pub async fn declared_kinds(
     db: &PgPool,
     plugin: &str,
     digest: &str,
@@ -129,7 +129,7 @@ pub(crate) async fn declared_kinds(
         .unwrap_or_default())
 }
 
-pub(crate) async fn kinds_of(
+pub async fn kinds_of(
     conn: &mut PgConnection,
     asked: &[(&str, &str)],
 ) -> std::result::Result<KindsOf, sqlx::Error> {
@@ -148,7 +148,7 @@ pub(crate) async fn kinds_of(
         .collect())
 }
 
-pub(crate) async fn active_kinds(
+pub async fn active_kinds(
     db: impl sqlx::PgExecutor<'_>,
 ) -> std::result::Result<Vec<PluginKind>, sqlx::Error> {
     let rows: Vec<(String, Option<serde_json::Value>)> =

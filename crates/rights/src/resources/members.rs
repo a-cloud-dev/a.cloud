@@ -1,8 +1,8 @@
 use sqlx::PgConnection;
 
 use super::{Grantee, Resource, ResourceShare};
-use crate::capabilities::{CapabilityError, CapabilityResult};
-use crate::secret::unix_now;
+use crate::{Error, Result};
+use acloud_base::secret::unix_now;
 
 pub const MAX_SHARES_PER_RESOURCE: i64 = 200;
 
@@ -11,7 +11,7 @@ async fn require_room(
     tenant: &str,
     resource: &Resource,
     grantee: Grantee,
-) -> CapabilityResult<()> {
+) -> Result<()> {
     let (to_user, to_group, to_everyone) = grantee.columns();
     let exists: bool = sqlx::query_scalar(
         "SELECT EXISTS (SELECT 1 FROM users WHERE id = $1 AND NOT is_disabled)
@@ -23,7 +23,7 @@ async fn require_room(
     .fetch_one(&mut *connection)
     .await?;
     if !exists {
-        return Err(CapabilityError::Invalid("unknown grantee".into()));
+        return Err(Error::Invalid("unknown grantee".into()));
     }
     let (count, is_change): (i64, bool) = sqlx::query_as(
         "SELECT count(*), coalesce(bool_or(user_id IS NOT DISTINCT FROM $5
@@ -42,7 +42,7 @@ async fn require_room(
     .fetch_one(&mut *connection)
     .await?;
     if !is_change && count >= MAX_SHARES_PER_RESOURCE {
-        return Err(CapabilityError::Limit("too many shares".into()));
+        return Err(Error::Limit("too many shares".into()));
     }
     Ok(())
 }
@@ -56,10 +56,7 @@ pub(super) struct NewShare<'a> {
 }
 
 impl NewShare<'_> {
-    pub(super) async fn write(
-        &self,
-        connection: &mut PgConnection,
-    ) -> CapabilityResult<ResourceShare> {
+    pub(super) async fn write(&self, connection: &mut PgConnection) -> Result<ResourceShare> {
         require_room(connection, self.tenant, self.resource, self.grantee).await?;
         let id = self.upsert(connection).await?;
         Ok(ResourceShare {
@@ -69,7 +66,10 @@ impl NewShare<'_> {
         })
     }
 
-    pub(super) async fn upsert(&self, connection: &mut PgConnection) -> Result<i64, sqlx::Error> {
+    pub(super) async fn upsert(
+        &self,
+        connection: &mut PgConnection,
+    ) -> std::result::Result<i64, sqlx::Error> {
         let (to_user, to_group, to_everyone) = self.grantee.columns();
         sqlx::query_scalar(
             "INSERT INTO plugin_resource_shares

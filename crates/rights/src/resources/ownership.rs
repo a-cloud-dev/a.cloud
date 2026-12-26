@@ -5,16 +5,16 @@ use sqlx::{PgConnection, Postgres, Transaction};
 use super::delegation::require_manager_left;
 use super::members::{MAX_SHARES_PER_RESOURCE, NewShare};
 use super::{Member, Resource, audited, check_reference, lock_resource, owned};
-use crate::capabilities::identity::require_user;
-use crate::capabilities::{CapabilityError, CapabilityResult, Invocation};
-use crate::secret::unix_now;
+use crate::identity::require_user;
+use crate::{Call, Error, Result};
+use acloud_base::secret::unix_now;
 
 async fn insert_resource(
     connection: &mut PgConnection,
     tenant: &str,
     resource: &Resource,
     owner: Option<i64>,
-) -> CapabilityResult<()> {
+) -> Result<()> {
     let added = sqlx::query(
         "INSERT INTO plugin_resources
          (tenant, plugin_id, kind, resource_id, owner_id, shared, created_at)
@@ -30,20 +30,13 @@ async fn insert_resource(
     .execute(connection)
     .await?;
     if added.rows_affected() == 0 {
-        return Err(CapabilityError::Conflict(
-            "the resource is already registered".into(),
-        ));
+        return Err(Error::Conflict("the resource is already registered".into()));
     }
     Ok(())
 }
 
 impl Resources {
-    pub async fn register(
-        &self,
-        invocation: &Invocation,
-        kind: &str,
-        id: &str,
-    ) -> CapabilityResult<()> {
+    pub async fn register(&self, invocation: &Call, kind: &str, id: &str) -> Result<()> {
         check_reference(kind, id)?;
         let user = require_user(&mut *self.db.acquire().await?, invocation).await?;
         self.declared(invocation, kind).await?;
@@ -56,17 +49,17 @@ impl Resources {
 
     pub async fn register_shared(
         &self,
-        invocation: &Invocation,
+        invocation: &Call,
         kind: &str,
         id: &str,
         members: &[Member],
-    ) -> CapabilityResult<()> {
+    ) -> Result<()> {
         check_reference(kind, id)?;
         let user = require_user(&mut *self.db.acquire().await?, invocation).await?;
         let declared = self.declared(invocation, kind).await?;
         let limit = usize::try_from(MAX_SHARES_PER_RESOURCE).unwrap_or(usize::MAX);
         if members.len() > limit {
-            return Err(CapabilityError::Limit("too many shares".into()));
+            return Err(Error::Limit("too many shares".into()));
         }
         for member in members {
             declared.require(kind, &member.actions)?;
@@ -82,11 +75,11 @@ impl Resources {
 
     pub async fn transfer(
         &self,
-        invocation: &Invocation,
+        invocation: &Call,
         kind: &str,
         id: &str,
         new_owner: i64,
-    ) -> CapabilityResult<()> {
+    ) -> Result<()> {
         check_reference(kind, id)?;
         let user = require_user(&mut *self.db.acquire().await?, invocation).await?;
         let resource = owned(invocation, kind, id);
@@ -95,19 +88,14 @@ impl Resources {
         lock_resource(&mut tx, &invocation.tenant, &resource).await?;
         let held = standing.held(&mut tx, user).await?;
         if !(held.is_owner() && held.may_manage()) {
-            return Err(CapabilityError::Denied);
+            return Err(Error::Denied);
         }
         move_owner(&mut tx, &invocation.tenant, &resource, new_owner).await?;
         let details = json!({"kind": kind, "id": id, "owner": new_owner});
         audited(tx, invocation, user, "component.transfer", details).await
     }
 
-    pub async fn unregister(
-        &self,
-        invocation: &Invocation,
-        kind: &str,
-        id: &str,
-    ) -> CapabilityResult<()> {
+    pub async fn unregister(&self, invocation: &Call, kind: &str, id: &str) -> Result<()> {
         check_reference(kind, id)?;
         let user = require_user(&mut *self.db.acquire().await?, invocation).await?;
         let resource = owned(invocation, kind, id);
@@ -117,7 +105,7 @@ impl Resources {
         let shared_out = shared_actions(&mut tx, &invocation.tenant, &resource).await?;
         let held = standing.held(&mut tx, user).await?;
         if !((shared || held.is_owner()) && held.may_manage() && held.may_all(&shared_out)) {
-            return Err(CapabilityError::Denied);
+            return Err(Error::Denied);
         }
         remove(tx, invocation, &resource, user).await
     }
@@ -125,11 +113,11 @@ impl Resources {
 
 async fn add_members(
     connection: &mut PgConnection,
-    invocation: &Invocation,
+    invocation: &Call,
     resource: &Resource,
     members: &[Member],
     user: i64,
-) -> CapabilityResult<()> {
+) -> Result<()> {
     for member in members {
         let share = NewShare {
             tenant: &invocation.tenant,
@@ -148,7 +136,7 @@ async fn move_owner(
     tenant: &str,
     resource: &Resource,
     new_owner: i64,
-) -> CapabilityResult<()> {
+) -> Result<()> {
     let moved = sqlx::query(
         "UPDATE plugin_resources SET owner_id = $5
          WHERE tenant = $1 AND plugin_id = $2 AND kind = $3 AND resource_id = $4
@@ -162,7 +150,7 @@ async fn move_owner(
     .execute(connection)
     .await?;
     if moved.rows_affected() == 0 {
-        return Err(CapabilityError::Invalid("unknown new owner".into()));
+        return Err(Error::Invalid("unknown new owner".into()));
     }
     Ok(())
 }
@@ -171,7 +159,7 @@ async fn shared_actions(
     connection: &mut PgConnection,
     tenant: &str,
     resource: &Resource,
-) -> Result<Vec<String>, sqlx::Error> {
+) -> std::result::Result<Vec<String>, sqlx::Error> {
     sqlx::query_scalar(
         "SELECT DISTINCT unnest(actions) FROM plugin_resource_shares
          WHERE tenant = $1 AND plugin_id = $2 AND kind = $3 AND resource_id = $4",
@@ -186,10 +174,10 @@ async fn shared_actions(
 
 async fn remove(
     mut tx: Transaction<'_, Postgres>,
-    invocation: &Invocation,
+    invocation: &Call,
     resource: &Resource,
     user: i64,
-) -> CapabilityResult<()> {
+) -> Result<()> {
     sqlx::query(
         "DELETE FROM plugin_resources
          WHERE tenant = $1 AND plugin_id = $2 AND kind = $3 AND resource_id = $4",

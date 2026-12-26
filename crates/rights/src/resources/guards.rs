@@ -8,9 +8,9 @@ use sqlx::types::Json;
 
 use super::others::REGISTERED;
 use super::{audited, check_reference, lock_resource, owned};
-use crate::capabilities::identity::require_user;
-use crate::capabilities::{CapabilityError, CapabilityResult, Invocation};
-use crate::iam::plugin::{LiveRights, declared_kinds};
+use crate::identity::require_user;
+use crate::lens::{LiveRights, declared_kinds};
+use crate::{Call, Error, Result};
 
 const MAX_LISTS: usize = 10;
 const MAX_CHOICES: usize = 5;
@@ -39,7 +39,7 @@ pub struct RoomGuard {
 }
 
 impl RoomGuard {
-    fn check_shape(&self) -> CapabilityResult<()> {
+    fn check_shape(&self) -> Result<()> {
         let sound = |lists: &[Vec<RoomRight>], at_least: usize| {
             (at_least..=MAX_LISTS).contains(&lists.len())
                 && lists
@@ -49,29 +49,24 @@ impl RoomGuard {
         if sound(&self.read, 1) && sound(&self.write, 0) {
             return Ok(());
         }
-        Err(CapabilityError::Invalid(format!(
+        Err(Error::Invalid(format!(
             "a guard requires 1 to {MAX_LISTS} lists, at most {MAX_LISTS} more to write, each of 1 to {MAX_CHOICES} rights"
         )))
     }
 
-    pub(super) fn rights(&self) -> impl Iterator<Item = &RoomRight> {
+    pub fn rights(&self) -> impl Iterator<Item = &RoomRight> {
         self.read.iter().chain(&self.write).flatten()
     }
 }
 
 impl Resources {
-    async fn check_guard(
-        &self,
-        invocation: &Invocation,
-        kind: &str,
-        guard: &RoomGuard,
-    ) -> CapabilityResult<()> {
+    async fn check_guard(&self, invocation: &Call, kind: &str, guard: &RoomGuard) -> Result<()> {
         let kinds = declared_kinds(&self.db, &invocation.plugin, &invocation.digest).await?;
         let guarded = kinds
             .iter()
             .any(|found| found.kind == kind && matches!(found.live, Some(LiveRights::Word(_))));
         if !guarded {
-            return Err(CapabilityError::Invalid(
+            return Err(Error::Invalid(
                 "only a kind that declares live(guarded) takes a guard".into(),
             ));
         }
@@ -86,11 +81,11 @@ impl Resources {
 
     pub async fn guard_live_room(
         &self,
-        invocation: &Invocation,
+        invocation: &Call,
         kind: &str,
         id: &str,
         guard: &RoomGuard,
-    ) -> CapabilityResult<()> {
+    ) -> Result<()> {
         check_reference(kind, id)?;
         let user = require_user(&mut *self.db.acquire().await?, invocation).await?;
         self.check_guard(invocation, kind, guard).await?;
@@ -99,7 +94,7 @@ impl Resources {
         let mut tx = self.db.begin().await?;
         lock_resource(&mut tx, &invocation.tenant, &resource).await?;
         if !standing.held(&mut tx, user).await?.may_manage() {
-            return Err(CapabilityError::Denied);
+            return Err(Error::Denied);
         }
         for right in guard.rights() {
             let registered: bool = sqlx::query_scalar(REGISTERED)
@@ -110,7 +105,7 @@ impl Resources {
                 .fetch_one(&mut *tx)
                 .await?;
             if !registered {
-                return Err(CapabilityError::NotFound);
+                return Err(Error::NotFound);
             }
         }
         sqlx::query(STORE)
@@ -126,12 +121,12 @@ impl Resources {
     }
 }
 
-pub(super) type RoomKey<'a> = (&'a str, &'a str, &'a str, &'a str);
+pub type RoomKey<'a> = (&'a str, &'a str, &'a str, &'a str);
 
-pub(super) async fn guards_of<'a>(
+pub async fn guards_of<'a>(
     conn: &mut PgConnection,
     rooms: &[RoomKey<'a>],
-) -> Result<HashMap<RoomKey<'a>, RoomGuard>, sqlx::Error> {
+) -> std::result::Result<HashMap<RoomKey<'a>, RoomGuard>, sqlx::Error> {
     if rooms.is_empty() {
         return Ok(HashMap::new());
     }

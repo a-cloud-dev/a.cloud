@@ -28,7 +28,7 @@ Status: **iam** goes through `Iam`. **mapped** is described in section 3 and kee
 | files | Share with another server (OCS share types 6 and 9) | `server/src/http/handlers/nextcloud/shares.rs` | iam (`files.share.federated`). No federation transport exists yet, so the rule only decides between 403 and the unknown-type answer |
 | files | Team folders: access is shares to groups, so it is the file bits above; purge needs the account to be deleted | `crates/files/src/teams.rs` | iam through the file bits; the purge condition is a lifecycle rule, not a permission |
 | files | Locks held by someone else | `crates/core/src/locks.rs` | open, not a permission |
-| plugins | Resources of a plugin: owner, shares, rules | `crates/core/src/iam/plugin/` | iam, see `docs/platform-2/access.md` |
+| plugins | Resources of a plugin: owner, shares, rules | `crates/rights/src/` | iam, see `docs/platform-2/access.md` |
 
 ## 2. Model
 

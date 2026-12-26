@@ -2,8 +2,8 @@ use std::collections::HashSet;
 
 use sqlx::PgExecutor;
 
-use super::{Key, PluginLens};
-use crate::Result;
+use crate::lens::{Key, PluginLens};
+use acloud_base::Result;
 use acloud_people::rules::{
     Effect, Rule, matches_subject, names_plugins, parse_action, read_rules,
 };
@@ -23,7 +23,7 @@ impl PluginRules {
         self.0.is_empty()
     }
 
-    pub(crate) fn lens(&self, user: i64, groups: &[i64]) -> PluginLens {
+    pub fn lens(&self, user: i64, groups: &[i64]) -> PluginLens {
         PluginLens {
             rules: self
                 .0
@@ -35,13 +35,13 @@ impl PluginRules {
     }
 }
 
-pub(crate) enum Reach {
+pub enum Reach {
     Nowhere,
     Except(HashSet<i64>),
 }
 
 impl Reach {
-    pub(crate) fn allows(&self, number: i64) -> bool {
+    pub fn allows(&self, number: i64) -> bool {
         match self {
             Self::Nowhere => false,
             Self::Except(denied) => !denied.contains(&number),
@@ -50,13 +50,13 @@ impl Reach {
 }
 
 #[derive(Default)]
-pub(crate) struct Opened {
+pub struct Opened {
     pub plugins: Vec<String>,
     pub numbers: Vec<i64>,
 }
 
 impl PluginLens {
-    pub(crate) fn opened(&self) -> Opened {
+    pub fn opened(&self) -> Opened {
         let mut opened = Opened::default();
         for rule in self
             .rules
@@ -76,7 +76,7 @@ impl PluginLens {
         opened
     }
 
-    pub(crate) fn reach(&self, plugin: &str, kind: &str, action: &str) -> Reach {
+    pub fn reach(&self, plugin: &str, kind: &str, action: &str) -> Reach {
         let permits = |number| {
             let key = Key {
                 number,

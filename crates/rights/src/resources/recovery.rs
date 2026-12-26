@@ -4,9 +4,11 @@ use sqlx::{PgConnection, Postgres, Transaction};
 use super::managed::Managed;
 use super::members::NewShare;
 use super::{Grantee, Resource};
-use crate::capabilities::audit::record;
-use crate::iam::{AppRights, By, Principal};
-use crate::{Error, Result};
+use crate::AppRights;
+use crate::audit::record;
+use acloud_base::{Error, Result};
+use acloud_people::By;
+use acloud_people::rules::Principal;
 
 const LOCK: &str = "SELECT tenant, plugin_id, kind, resource_id, shared
     FROM plugin_resources WHERE number = $1 FOR UPDATE";
@@ -115,7 +117,7 @@ impl AppRights {
             Principal::Group(id) => Grantee::Group(id),
         };
         let kinds = self.plugin_kinds().await?;
-        let mut tx = self.db.begin().await?;
+        let (mut tx, _) = by.begin_administering(&self.db).await?;
         let found = lock_unmanaged(&mut tx, number).await?;
         require_somebody_else(&mut tx, actor, grantee).await?;
         let actions = kinds

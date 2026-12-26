@@ -8,10 +8,10 @@ use super::declared::Declared;
 use super::people::PersonActions;
 use super::visible::{Audience, Declarations};
 use super::{Resource, check_reference, owned, unavailable};
-use crate::capabilities::identity::MAX_LOOKUP;
-use crate::capabilities::identity::asking;
-use crate::capabilities::{CapabilityError, CapabilityResult, Invocation};
-use crate::iam::plugin::{Granted, Key, PluginRules, Shows};
+use crate::identity::MAX_LOOKUP;
+use crate::identity::asking;
+use crate::lens::{Granted, Key, PluginRules, Shows};
+use crate::{Call, Error, Result};
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct LiveSubject {
@@ -35,18 +35,18 @@ JOIN users u ON u.id = a.person AND NOT u.is_disabled
 ORDER BY u.id";
 
 #[derive(Debug, Clone, PartialEq, Eq, Hash)]
-pub(super) struct Claim<'a> {
-    pub(super) tenant: &'a str,
-    pub(super) plugin: &'a str,
-    pub(super) kind: &'a str,
-    pub(super) id: &'a str,
-    pub(super) person: i64,
+pub struct Claim<'a> {
+    pub tenant: &'a str,
+    pub plugin: &'a str,
+    pub kind: &'a str,
+    pub id: &'a str,
+    pub person: i64,
 }
 
-pub(super) async fn people_claiming(
+pub async fn people_claiming(
     conn: &mut PgConnection,
     claims: &[Claim<'_>],
-) -> Result<Vec<Person>, sqlx::Error> {
+) -> std::result::Result<Vec<Person>, sqlx::Error> {
     if claims.is_empty() {
         return Ok(Vec::new());
     }
@@ -76,8 +76,8 @@ pub struct Watcher<'a> {
 }
 
 #[derive(sqlx::FromRow)]
-pub(super) struct Person {
-    pub(super) place: i64,
+pub struct Person {
+    pub place: i64,
     person: i64,
     groups: Vec<i64>,
     #[sqlx(flatten)]
@@ -85,7 +85,7 @@ pub(super) struct Person {
 }
 
 impl Person {
-    pub(super) fn may(
+    pub fn may(
         &self,
         rules: &PluginRules,
         resource: &Resource,
@@ -102,12 +102,7 @@ impl Person {
             .holds(key, kind, &self.granted, action)
     }
 
-    pub(super) fn is_kept_out(
-        &self,
-        rules: &PluginRules,
-        resource: &Resource,
-        action: &str,
-    ) -> bool {
+    pub fn is_kept_out(&self, rules: &PluginRules, resource: &Resource, action: &str) -> bool {
         let key = Key {
             number: self.granted.number,
             plugin: &resource.owner,
@@ -159,7 +154,7 @@ fn require_a_right(
     rules: &PluginRules,
     resource: &Resource,
     asked: (Option<i64>, &Declared),
-) -> CapabilityResult<()> {
+) -> Result<()> {
     let (Some(caller), declared) = asked else {
         return Ok(());
     };
@@ -167,22 +162,22 @@ fn require_a_right(
     if one_sees(of_caller, rules, resource, declared) {
         Ok(())
     } else {
-        Err(CapabilityError::NotFound)
+        Err(Error::NotFound)
     }
 }
 
 impl Resources {
     pub async fn allowed(
         &self,
-        invocation: &Invocation,
+        invocation: &Call,
         kind: &str,
         id: &str,
         action: &str,
         people: &[String],
-    ) -> CapabilityResult<Vec<String>> {
+    ) -> Result<Vec<String>> {
         check_reference(kind, id)?;
         if people.len() > MAX_LOOKUP {
-            return Err(CapabilityError::Limit(format!(
+            return Err(Error::Limit(format!(
                 "at most {MAX_LOOKUP} people in one question"
             )));
         }
@@ -204,11 +199,7 @@ impl Resources {
             .collect())
     }
 
-    pub async fn may_watch(
-        &self,
-        watcher: Watcher<'_>,
-        subject: &LiveSubject,
-    ) -> CapabilityResult<bool> {
+    pub async fn may_watch(&self, watcher: Watcher<'_>, subject: &LiveSubject) -> Result<bool> {
         let audience = Audience {
             tenant: watcher.tenant,
             plugin: watcher.plugin,
@@ -245,7 +236,7 @@ impl Resources {
         resource: &Resource,
         asked: &[i64],
         caller: Option<i64>,
-    ) -> Result<Vec<Person>, sqlx::Error> {
+    ) -> std::result::Result<Vec<Person>, sqlx::Error> {
         let wanted: BTreeSet<i64> = asked.iter().copied().chain(caller).collect();
         let claims: Vec<Claim<'_>> = wanted
             .into_iter()

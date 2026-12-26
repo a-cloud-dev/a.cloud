@@ -1,3 +1,4 @@
+use acloud_core::capabilities::authorization::streams_standing;
 use acloud_files::shares::{Grantee, Terms};
 use std::sync::Arc;
 use std::time::{Duration, Instant};
@@ -175,7 +176,7 @@ async fn held(db: PgPool, count: i32) -> TestResult<(Resources, Vec<HeldStream>)
 async fn statements(resources: &Resources, streams: &[HeldStream]) -> TestResult<u64> {
     count_statements();
     let before = statements_so_far();
-    let standing = resources.streams_standing(streams).await?;
+    let standing = streams_standing(resources, streams).await?;
     let is_open = |found: &Option<Vec<Option<_>>>| {
         let rooms = found.as_deref().unwrap_or_default();
         !rooms.is_empty() && rooms.iter().all(Option::is_some)
@@ -206,7 +207,7 @@ async fn measure_many_rooms(db: PgPool) -> TestResult {
         let mut took = Vec::with_capacity(ROUNDS);
         for _ in 0..ROUNDS {
             let started = Instant::now();
-            resources.streams_standing(asked).await?;
+            streams_standing(resources, asked).await?;
             took.push(started.elapsed());
         }
         took.sort();
@@ -231,7 +232,7 @@ async fn a_round(
         tokio::spawn(async move {
             let _turn = turns.acquire().await;
             let since = Instant::now();
-            let found = resources.streams_standing(&part).await;
+            let found = streams_standing(&resources, &part).await;
             found.map(|_| (since.elapsed(), begun.elapsed()))
         })
     });

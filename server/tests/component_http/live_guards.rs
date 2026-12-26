@@ -1,3 +1,4 @@
+use acloud_core::capabilities::authorization::room_rights;
 use std::time::{Duration, Instant};
 
 use acloud_core::Cloud;
@@ -138,10 +139,7 @@ impl Wiki {
             plugin: self.plugin,
             user: self.member,
         };
-        let rights = self
-            .resources
-            .room_rights(watcher, &self.digest, ("draft", "page"))
-            .await;
+        let rights = room_rights(&self.resources, watcher, &self.digest, ("draft", "page")).await;
         rights.expect("rights")
     }
 }

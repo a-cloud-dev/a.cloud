@@ -1,9 +1,9 @@
 use sqlx::PgConnection;
 
-use super::{CapabilityError, CapabilityResult, Invocation};
+use crate::{Call, Error, Result};
 
-const ALLOWS: &str = include_str!("../../sql/plugins/platform_grant.sql");
-const SERVES: &str = include_str!("../../sql/plugins/platform_member.sql");
+const ALLOWS: &str = include_str!("../sql/platform_grant.sql");
+const SERVES: &str = include_str!("../sql/platform_member.sql");
 const HOST_ALLOWED: &str = "SELECT EXISTS (SELECT 1 FROM plugin_component_live_members m
     JOIN plugin_component_grants g ON (g.scope, g.plugin_id) = (m.scope, m.plugin_id)
     WHERE m.scope = $1 AND m.generation = $2 AND m.plugin_id = $3 AND m.digest = $4
@@ -17,11 +17,7 @@ pub const FREE_INTERFACES: [&str; 4] = [
     "acloud:platform/peers",
 ];
 
-pub async fn require(
-    c: &mut PgConnection,
-    by: &Invocation,
-    interface: &str,
-) -> CapabilityResult<()> {
+pub async fn require(c: &mut PgConnection, by: &Call, interface: &str) -> Result<()> {
     let capability = interface.split('@').next().unwrap_or(interface);
     let is_free = FREE_INTERFACES.contains(&capability);
     let statement = if is_free { SERVES } else { ALLOWS };
@@ -34,18 +30,10 @@ pub async fn require(
         query = query.bind(capability);
     }
     let allowed: bool = query.fetch_one(c).await?;
-    if allowed {
-        Ok(())
-    } else {
-        Err(CapabilityError::Denied)
-    }
+    if allowed { Ok(()) } else { Err(Error::Denied) }
 }
 
-pub async fn require_host(
-    c: &mut PgConnection,
-    by: &Invocation,
-    host: &str,
-) -> CapabilityResult<()> {
+pub async fn require_host(c: &mut PgConnection, by: &Call, host: &str) -> Result<()> {
     let is_approved: bool = sqlx::query_scalar(HOST_ALLOWED)
         .bind(&by.scope)
         .bind(by.generation)
@@ -57,6 +45,6 @@ pub async fn require_host(
     if is_approved {
         Ok(())
     } else {
-        Err(CapabilityError::Denied)
+        Err(Error::Denied)
     }
 }

@@ -32,10 +32,28 @@ impl From<acloud_base::Error> for Error {
             Base::Changed => Self::Conflict("changed".into()),
             Base::AlreadyExists(name) => Self::Conflict(format!("{name} already exists")),
             Base::Invalid { field, reason } => Self::Invalid(format!("{field}: {reason}")),
+            Base::QuotaExceeded => Self::Limit("the quota is used up".into()),
+            error @ (Base::Locked | Base::ParentMissing) => Self::Conflict(error.to_string()),
+            error @ (Base::TeamFolderFull(_) | Base::Throttled) => Self::Limit(error.to_string()),
             other => {
                 tracing::error!(error = %other, "a rights call failed below");
                 Self::Unavailable
             }
+        }
+    }
+}
+
+impl From<acloud_store::Error> for Error {
+    fn from(error: acloud_store::Error) -> Self {
+        use acloud_store::Error as Store;
+        match error {
+            Store::Denied => Self::Denied,
+            Store::NotFound => Self::NotFound,
+            Store::Invalid(reason) => Self::Invalid(reason),
+            Store::Conflict(reason) => Self::Conflict(reason),
+            Store::Limit(reason) => Self::Limit(reason),
+            Store::Unavailable => Self::Unavailable,
+            Store::Base(error) => error.into(),
         }
     }
 }

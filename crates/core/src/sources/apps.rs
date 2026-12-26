@@ -7,7 +7,7 @@ use serde_json::Value;
 use sqlx::PgConnection;
 
 use crate::capabilities::authorization::{Entry, entries_seen};
-use crate::iam::plugin::{PluginLens, PluginRules};
+use acloud_rights::lens::{PluginLens, PluginRules};
 
 const ENTRIES: &str = "SELECT e.id, e.tenant, e.plugin_id, e.about FROM plugin_search_entries e
     WHERE e.id = ANY($1) AND EXISTS (SELECT 1 FROM plugin_component_live_members m

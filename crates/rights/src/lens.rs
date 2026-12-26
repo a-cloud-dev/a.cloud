@@ -1,24 +1,14 @@
-mod declared;
-mod explain;
-mod reach;
-mod rights;
-
 use sqlx::PgConnection;
 use sqlx::types::Json;
 
-use crate::Result;
+pub use crate::declared::{
+    KindsOf, LiveRights, PluginKind, Shown, active_kinds, declared_kinds, kind_of, kinds_of,
+};
+pub use crate::reach::{PluginRules, Reach};
+use acloud_base::Result;
 use acloud_people::rules::{
     Kind, Resource, Rule, Source, Step, Target, Verdict, action_id, applies_to, apply_rules, step,
 };
-
-pub use declared::PluginKind;
-pub(crate) use declared::{
-    KindsOf, LiveRights, Shown, active_kinds, declared_kinds, kind_of, kinds_of,
-};
-pub use explain::Targets;
-pub use reach::PluginRules;
-pub(crate) use reach::Reach;
-pub use rights::AppRights;
 
 #[derive(Debug, Clone, Copy)]
 pub(crate) struct Key<'a> {
@@ -89,14 +79,14 @@ pub(crate) async fn granted(
         .await
 }
 
-pub(crate) type Shows<'a> = (&'a [String], Option<&'a str>);
+pub type Shows<'a> = (&'a [String], Option<&'a str>);
 
-pub(crate) struct PluginLens {
-    rules: Vec<Rule>,
+pub struct PluginLens {
+    pub(crate) rules: Vec<Rule>,
 }
 
 impl PluginLens {
-    pub(crate) async fn load(connection: &mut PgConnection, user: i64) -> Result<Self> {
+    pub async fn load(connection: &mut PgConnection, user: i64) -> Result<Self> {
         let rules = PluginRules::load(&mut *connection).await?;
         if rules.is_empty() {
             return Ok(rules.lens(user, &[]));
