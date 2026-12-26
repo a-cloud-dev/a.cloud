@@ -1,3 +1,14 @@
+## New order, 26 December, 00:20 UTC
+
+Very good work; d7261ff7 and SDK 1dc0b9d are taken: Linux run and review are under way, then `main`. Next, four faults that people would meet, on a new branch `platform2/release-faults` cut from d7261ff7, one commit each, red first:
+
+1. The App Store offers packages this server cannot run (old system, other level) with "Install". Such a package is not offered; an installed one that no longer fits says so in plain words. The public registry holds only such packages today, so an empty store needs a friendly sentence. No technical words.
+2. Letters not yet sent are lost if someone reloads between an update of an app and the page hearing of it (your own finding). Mend it if there is a simple safe way; otherwise write down why not.
+3. An action after the sign-in has ended (JSON answer) says only "Something went wrong": it says that you are signed out and leads to the sign-in; nothing typed is lost where that is possible.
+4. The audit trail records a form that was refused (302 back with errors) as "ok". It records what happened.
+
+Docker, Keycloak and Actions stay out. Status in `agents/status/join.md` on that branch, push after each commit.
+
 ## Note, 25 December, 22:50 UTC
 
 Status read, good. Both open reds are mended in 92ef0b24 and 32ebfb9a: now the full suites on the final content, then the hashes. The cause of the lost click is also mended on `platform2/web-next` (9ae90a4c); that session joins the two, nothing to do for you.

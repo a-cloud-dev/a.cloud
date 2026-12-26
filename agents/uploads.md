@@ -1,3 +1,13 @@
+## New order, 26 December, 00:20 UTC
+
+All taken, bc59d33d is being reviewed again; mends from that come here and go first. I join your branch into `platform2/files-crate`; work on from `platform2/uploads`, small commits. Next, three older findings, red first:
+
+1. Several uploads of one person at once may each stage up to the whole quota. What is on its way counts against the quota, also over two servers; a broken upload gives its share back.
+2. Many slow readers can hold all 128 MB of read buffers, so others wait. One person or address gets only a part; a reader who takes nothing for long is let go.
+3. The account export is built in memory: send it while it is made, like the zip.
+
+`no_hop_is_a_fifth_slower_than_its_reference`: run it once on `main` 344266da on your machine and write both numbers down. Status, push.
+
 ## First of all, 25 December, 23:00 UTC: mends from the review of 1a60129f
 
 Released for joining; nothing critical. These come before the zip, each red first:
