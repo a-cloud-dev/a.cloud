@@ -29,6 +29,9 @@ pub use saving::{SaveRefusal, refusal_to_save};
 #[derive(Clone, Copy, Debug)]
 pub struct FilesClosed;
 
+#[derive(Clone, Debug)]
+pub struct ClientAddress(pub String);
+
 #[derive(FromRow)]
 struct ZoneRow {
     id: String,

@@ -171,6 +171,28 @@ mod tests {
     }
 
     #[test]
+    fn the_crate_for_nextcloud_clients_follows_the_same_rules() {
+        let routes = "use axum::routing::get;\npub fn routes(route: &mut Router) {\n    route.get(\"/status.php\", async || 1);\n}\n";
+        let findings = run_with(&[
+            ("server/src/routes/web.rs", ROUTES),
+            ("crates/nextcloud/src/routes/mod.rs", routes),
+            (COMPOSITION_FILE, COMPOSITION),
+        ]);
+        let problems: Vec<&str> = findings
+            .violations
+            .iter()
+            .filter(|v| v.file == "crates/nextcloud/src/routes/mod.rs")
+            .map(|v| v.problem.as_str())
+            .collect();
+        assert!(problems.iter().any(|p| p.contains("closure")));
+        assert!(
+            problems
+                .iter()
+                .any(|p| p.contains("outside the composition file"))
+        );
+    }
+
+    #[test]
     fn axum_route_outside_remote_php_fails() {
         let composition = "fn mount() { Router::new().route(\"/files/folders\", post(x)); }\n";
         let findings = run_with(&[

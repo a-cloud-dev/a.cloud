@@ -1,4 +1,5 @@
 use acloud_base::Error as CoreError;
+use acloud_nextcloud::is_ocs;
 use laravel::errors::Errors;
 use laravel::http::header;
 use laravel::http::{Json, Redirect, Request, Response, StatusCode};
@@ -6,11 +7,6 @@ use laravel::validation::InvalidInput;
 use serde_json::Value;
 
 use crate::http::failure::{BUSY_SECONDS, Failure};
-use crate::support::ocs::Ocs;
-
-fn is_ocs(path: &str) -> bool {
-    path.starts_with("/ocs/") || path.starts_with("/index.php/ocs/")
-}
 
 pub fn configure(errors: &mut Errors, _config: &laravel::config::Config) {
     errors.render(|error: &CoreError, _, _| is_busy(error).then(|| Failure::from(CoreError::Busy)));
@@ -56,25 +52,8 @@ fn back_without_what_was_typed(
 }
 
 fn reshape(response: Response, error: &laravel::Error, request: &Request) -> Response {
-    let mut status = response.status();
-    if is_ocs(request.path()) {
-        if status.is_redirection() {
-            status = StatusCode::UNAUTHORIZED;
-        }
-        let ocs = Ocs::from_request(
-            request.path(),
-            request.uri().query(),
-            request.header("accept"),
-        );
-        let message = if status.as_u16() == 401 {
-            "Current user is not logged in".to_owned()
-        } else {
-            public_message(status, error)
-        };
-
-        return ocs.failure(status.as_u16(), &message);
-    }
-    if !request.expects_json() {
+    let status = response.status();
+    if is_ocs(request.path()) || !request.expects_json() {
         return response;
     }
     let (field, message) = match error.downcast_ref::<InvalidInput>() {

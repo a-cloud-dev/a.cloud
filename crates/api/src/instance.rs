@@ -22,6 +22,7 @@ pub struct InstanceSettingsView {
     #[ts(type = "number")]
     pub link_expiry_days: i64,
     pub link_password_required: bool,
+    pub nextcloud_clients: bool,
     #[ts(type = "number | null")]
     pub logo_version: Option<i64>,
 }
@@ -37,6 +38,7 @@ pub struct UpdateInstanceSettings {
     #[ts(type = "number")]
     pub link_expiry_days: i64,
     pub link_password_required: bool,
+    pub nextcloud_clients: bool,
 }
 
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize, TS)]

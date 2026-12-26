@@ -100,3 +100,15 @@ async fn creating_and_revoking_the_access_of_an_agent_is_recorded(app: Applicati
     let ended = events(&app, "agent.access.revoke").await;
     assert_eq!((ended.len(), &ended[0].object_id), (1, &id.to_string()));
 }
+
+#[laravel::test(app = support::app)]
+async fn both_addresses_of_the_login_of_a_client_are_recorded(app: Application) {
+    support::member(&app, "root", true).await;
+    for path in ["/index.php/login/v2/poll", "/login/v2/poll"] {
+        app.post(format!("{path}?token=unknown"))
+            .await
+            .assert_not_found();
+    }
+
+    assert_eq!(events(&app, "app_password.create").await.len(), 2);
+}

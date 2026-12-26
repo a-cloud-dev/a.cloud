@@ -1,13 +1,20 @@
 use crate::error::Result;
 use crate::repo::Repo;
 use crate::report::Findings;
+use crate::sources::paths::FRAMEWORK_DIRS;
 
-const SERVER: &str = "server/src";
 const INPUT_ATTRIBUTE: &str = "#[laravel::input]";
 const FIX: &str = "the framework turns an empty text field into null before deserializing, so a plain `String` refuses \"\" as missing: mark it `#[validate(required...)]` if it must not be empty, otherwise make it `Option<String>` and use `.as_deref().unwrap_or_default()`.";
 
 pub fn check(repo: &Repo, findings: &mut Findings) -> Result<()> {
-    for file in repo.files(SERVER, &["rs"])? {
+    for dir in FRAMEWORK_DIRS {
+        check_dir(repo, dir, findings)?;
+    }
+    Ok(())
+}
+
+fn check_dir(repo: &Repo, dir: &str, findings: &mut Findings) -> Result<()> {
+    for file in repo.files(dir, &["rs"])? {
         for (line, field) in optional_text_fields(&file.text) {
             findings.add(
                 &file.rel,

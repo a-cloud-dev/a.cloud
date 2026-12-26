@@ -5,6 +5,7 @@ use acloud_core::transfers::Transfers;
 use acloud_core::{Cloud, CloudConfig as CoreConfig, most_connections};
 use acloud_embed::{EndpointSource, HttpEmbedder};
 use acloud_files::blobs::Remote;
+use acloud_nextcloud::Previews;
 use acloud_plugins::RegistryClient;
 use acloud_runtime::ReadyApps;
 use acloud_search::embeddings;
@@ -13,12 +14,12 @@ use laravel::config::mail::{Mail, MailerConfig};
 use laravel::container::Registrar;
 use laravel::db::DatabaseManager;
 
+use super::client_previews::ClientPreviews;
 use super::extract::Extract;
 use super::s3::{S3BlobStore, S3Limits};
-use super::{Accounts, Avatars, Relay, Thumbnails};
+use super::{Accounts, Relay, Thumbnails};
 
 use crate::config::{CloudConfig, ClusterConfig};
-use crate::http::guards::AppPasswords;
 use crate::identity::ssrf::NetworkPolicy;
 
 pub const OWNER_CONNECTION: &str = "owner";
@@ -29,7 +30,6 @@ const RELAY: &str = "relay";
 pub fn register(app: &mut Registrar) {
     crate::identity::register(app);
     app.singleton(async |app| build_cloud(&app).await);
-    app.singleton(async |_| Ok(Avatars::new()));
     app.singleton(async |app| {
         let url = url::Url::parse(&app.config().app.url).ok();
         let public_name = url.as_ref().and_then(url::Url::host_str);
@@ -45,12 +45,18 @@ pub fn register(app: &mut Registrar) {
         let config = app.config().section::<CloudConfig>();
         Ok(Thumbnails::new(config.data_dir.join("thumbnails")))
     });
+    app.singleton_as(async |app| {
+        let previews: Arc<dyn Previews> = Arc::new(ClientPreviews {
+            cloud: app.resolve::<Cloud>().await?,
+            thumbnails: app.resolve::<Thumbnails>().await?,
+        });
+        Ok(previews)
+    });
     app.singleton(async |app| ready_apps(&app));
     app.singleton(async |app| relay(&app).await);
     app.mail()
         .extend(RELAY, async |app, _mailer| relay(&app).await);
     app.singleton(async |app| Ok(Accounts::new(app.resolve::<Cloud>().await?)));
-    app.singleton(async |app| Ok(AppPasswords::new(app.resolve::<Cloud>().await?)));
     app.singleton(async |_| {
         registry_client().map_err(|error| laravel::Error::new(500, std::io::Error::other(error)))
     });

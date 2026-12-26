@@ -66,7 +66,7 @@ pub async fn stamp_client_address(
         let address = client_address(peer, request.headers(), &edge.proxies);
         request
             .extensions_mut()
-            .insert(acloud_dav::ClientAddress(address.to_string()));
+            .insert(acloud_core::access::ClientAddress(address.to_string()));
     }
     next.run(request).await
 }

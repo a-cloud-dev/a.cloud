@@ -2,7 +2,7 @@ use crate::error::Result;
 use crate::lex::{self, Token, after_colons, matching_close};
 use crate::repo::Repo;
 use crate::report::Findings;
-use crate::sources::paths::{DOCS, HANDLERS_DIR};
+use crate::sources::paths::{DOCS, HANDLER_DIRS};
 
 const BYPASS_EXTRACTORS: &[&str] = &["Bytes", "Json", "Form", "Query"];
 
@@ -49,7 +49,14 @@ fn hits(tokens: &[Token]) -> Vec<(usize, &'static str)> {
 }
 
 pub fn check(repo: &Repo, findings: &mut Findings) -> Result<()> {
-    for file in repo.files(HANDLERS_DIR, &["rs"])? {
+    for dir in HANDLER_DIRS {
+        check_dir(repo, dir, findings)?;
+    }
+    Ok(())
+}
+
+fn check_dir(repo: &Repo, dir: &str, findings: &mut Findings) -> Result<()> {
+    for file in repo.files(dir, &["rs"])? {
         let Ok(tokens) = lex::tokens(&file.text) else {
             continue;
         };
