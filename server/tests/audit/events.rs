@@ -3,6 +3,7 @@ use acloud_base::audit::retention_days;
 use acloud_base::audit::search;
 use acloud_base::audit::{Filter, Recorded};
 use acloud_core::Cloud;
+use acloud_core::iam::{Condition, Effect, Principal, RuleFields};
 use laravel::testing::prelude::*;
 use serde_json::json;
 
@@ -232,4 +233,36 @@ async fn a_refused_form_and_a_guest_led_to_the_sign_in_are_recorded_as_failed(ap
 
     let outcomes: Vec<&str> = found.iter().map(|event| event.outcome.as_str()).collect();
     assert_eq!(outcomes, ["ok", "fail", "fail"]);
+}
+
+#[laravel::test(app = support::app)]
+async fn a_group_change_refused_by_a_rule_stands_once_in_the_trail(app: Application) {
+    let root = support::member(&app, "root", true).await;
+    let second = support::member(&app, "second", true).await;
+    let cloud = app.resolve::<Cloud>().await;
+    let rule = RuleFields {
+        name: "no managing".into(),
+        description: String::new(),
+        effect: Effect::Deny,
+        actions: vec!["iam.manage".into()],
+        principal: Some(Principal::User(second.user.id)),
+        scope: None,
+        condition: Condition::Always,
+        enabled: true,
+    };
+    cloud
+        .iam
+        .create_rule(&cloud.by(root.user.id), &rule)
+        .await
+        .expect("rule");
+
+    app.post("/admin/groups")
+        .acting_as(&second)
+        .form([("name", "crew")])
+        .await
+        .assert_forbidden();
+    cloud.iam.drain_refusals().await;
+
+    assert_eq!(events(&app, "iam.decision.deny").await.len(), 1);
+    assert_eq!(events(&app, "admin.group.create").await.len(), 0);
 }

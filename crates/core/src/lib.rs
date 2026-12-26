@@ -115,10 +115,7 @@ pub struct CloudConfig {
 impl Cloud {
     pub async fn all_groups(&self) -> Result<Vec<acloud_people::groups::Group>> {
         let mut connection = self.base.connection().await?;
-        Ok(
-            acloud_people::groups::groups(&mut connection, acloud_people::groups::Which::All)
-                .await?,
-        )
+        acloud_people::groups::groups(&mut connection, acloud_people::groups::Which::All).await
     }
 
     pub async fn connection(&self) -> Result<PoolConnection<Postgres>> {

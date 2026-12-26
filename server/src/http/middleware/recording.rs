@@ -48,7 +48,7 @@ async fn trace(mut request: Request, next: Next, stateless: bool) -> laravel::Re
     } else {
         Outcome::Ok
     };
-    if matched.refusals_only && matches!(outcome, Outcome::Ok) {
+    if matched.refusals_only && is_recorded_by_the_core(outcome, &response, account.as_ref()) {
         return Ok(response);
     }
     let is_refused_login = account.is_none() && response.status() == StatusCode::UNAUTHORIZED;
@@ -74,6 +74,15 @@ async fn trace(mut request: Request, next: Next, stateless: bool) -> laravel::Re
     .await;
 
     Ok(response)
+}
+
+fn is_recorded_by_the_core(
+    outcome: Outcome,
+    response: &Response,
+    account: Option<&Account>,
+) -> bool {
+    let is_admin = account.is_some_and(|account| account.user.is_admin);
+    matches!(outcome, Outcome::Ok) || (is_admin && response.status() == StatusCode::FORBIDDEN)
 }
 
 async fn label_of(cloud: &Cloud, matched: &Matched, request: &Request) -> String {
