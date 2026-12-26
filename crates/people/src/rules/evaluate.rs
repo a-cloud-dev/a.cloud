@@ -1,10 +1,10 @@
-use sqlx::PgExecutor;
+use sqlx::PgConnection;
 
 use super::Iam;
 use super::catalogue::{self, ActionDef, RoleDef};
 use super::held::Held;
 use super::model::{Condition, Effect, Principal, Resource, Rule};
-use crate::{Error, Result};
+use acloud_base::{Error, Result};
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Source {
@@ -78,7 +78,7 @@ impl Decision {
     }
 }
 
-pub(super) fn step(source: Source, verdict: Verdict, detail: String, rule: Option<i64>) -> Step {
+pub fn step(source: Source, verdict: Verdict, detail: String, rule: Option<i64>) -> Step {
     Step {
         source,
         verdict,
@@ -87,7 +87,7 @@ pub(super) fn step(source: Source, verdict: Verdict, detail: String, rule: Optio
     }
 }
 
-pub(super) fn applies_to(rule: &Rule, action: &str, resource: Resource) -> bool {
+pub fn applies_to(rule: &Rule, action: &str, resource: Resource) -> bool {
     rule.enabled
         && rule.actions.iter().any(|candidate| candidate == action)
         && rule.scope.is_none_or(|scope| scope == resource)
@@ -102,7 +102,7 @@ fn condition_met(condition: &Condition, role: Option<&RoleDef>) -> bool {
     }
 }
 
-pub(super) struct Target<'a> {
+pub struct Target<'a> {
     pub action: &'a str,
     pub grantable: bool,
     pub role: Option<&'a RoleDef>,
@@ -119,7 +119,7 @@ pub(super) struct Subject<'a> {
 }
 
 impl Iam {
-    pub(crate) async fn authorize(
+    pub(super) async fn authorize(
         &self,
         user: i64,
         action: &str,
@@ -130,12 +130,12 @@ impl Iam {
             let nobody = Subject { user, groups: &[] };
             return self.judge(&[], nobody, action, resource, held);
         }
-        let rules = self.rules_snapshot(&self.db).await?;
+        let rules = self.rules_snapshot().await?;
         let relevant: Vec<&Rule> = rules
             .iter()
             .filter(|rule| applies_to(rule, action, resource))
             .collect();
-        let groups = self.groups_for(&self.db, user, &relevant).await?;
+        let groups = self.groups_for(user, &relevant).await?;
         let subject = Subject {
             user,
             groups: &groups,
@@ -175,26 +175,37 @@ impl Iam {
         })
     }
 
-    pub(super) async fn groups_for(
+    pub(super) async fn groups_for(&self, user: i64, candidates: &[&Rule]) -> Result<Vec<i64>> {
+        if !names_a_group(candidates) {
+            return Ok(Vec::new());
+        }
+        let mut c = self.db.connection().await?;
+        self.groups_on(&mut c, user, candidates).await
+    }
+
+    pub(super) async fn groups_on(
         &self,
-        db: impl PgExecutor<'_>,
+        c: &mut PgConnection,
         user: i64,
         candidates: &[&Rule],
     ) -> Result<Vec<i64>> {
-        let needs_groups = candidates
-            .iter()
-            .any(|rule| matches!(rule.principal, Some(Principal::Group(_))));
-        if !needs_groups {
+        if !names_a_group(candidates) {
             return Ok(Vec::new());
         }
         self.counters().lookup();
         Ok(
             sqlx::query_scalar("SELECT group_id FROM group_members WHERE user_id = $1")
                 .bind(user)
-                .fetch_all(db)
+                .fetch_all(c)
                 .await?,
         )
     }
+}
+
+fn names_a_group(candidates: &[&Rule]) -> bool {
+    candidates
+        .iter()
+        .any(|rule| matches!(rule.principal, Some(Principal::Group(_))))
 }
 
 fn no_grant() -> Decision {
@@ -211,7 +222,7 @@ fn no_grant() -> Decision {
     }
 }
 
-pub(super) fn matches_subject(rule: &Rule, user: i64, groups: &[i64]) -> bool {
+pub fn matches_subject(rule: &Rule, user: i64, groups: &[i64]) -> bool {
     match rule.principal {
         None => true,
         Some(Principal::User(id)) => id == user,
@@ -233,7 +244,7 @@ pub(super) fn resolve(
     apply_rules(matching, &target, base_step(role, definition, bits))
 }
 
-pub(super) fn apply_rules(
+pub fn apply_rules(
     matching: &[&Rule],
     target: &Target<'_>,
     base: (bool, Step),

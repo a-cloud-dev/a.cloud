@@ -5,7 +5,6 @@ files = [
     "team_folders",
 ]
 home = ["user_preferences"]
-iam = ["iam_rules"]
 instance = ["instance_logo"]
 outgoing = ["outgoing_messages"]
 plugins = [

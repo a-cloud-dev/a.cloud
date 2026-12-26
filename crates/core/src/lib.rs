@@ -7,7 +7,6 @@ pub mod capabilities;
 mod connection_room;
 pub mod events;
 pub mod files;
-mod gate;
 pub use acloud_people::groups;
 pub mod health;
 pub mod hidden;
@@ -57,7 +56,7 @@ use agents::Agents;
 use backup::Backups;
 use files::Files;
 use groups::Groups;
-use iam::Iam;
+use iam::{AppRights, Iam, Targets};
 use identity::Identity;
 use jobs::Jobs;
 use shares::Shares;
@@ -83,6 +82,7 @@ pub struct Cloud {
     pub groups: Groups,
     pub home: home::Home,
     pub iam: Iam,
+    pub app_rights: AppRights,
     pub identity: Identity,
     pub instance: instance::Instance,
     pub profiles: profile::Profiles,
@@ -201,7 +201,7 @@ impl Cloud {
         let notices = EventBus::postgres(db.clone());
         let events = EventBus::from_url(&notices, event_bus_url)?;
         let proof = acloud_base::rights::Proof::default();
-        let iam = Iam::new(db.clone(), proof.clone());
+        let iam = Iam::new(base.clone(), proof.clone(), Arc::new(Targets));
         let files = Files::new(db.clone(), iam.clone());
         let users = Users::new(db.clone(), Arc::new(files.clone()));
         let identity = Identity::new(db.clone(), users.clone());
@@ -286,6 +286,7 @@ fn build_cloud(base: CoreBase, data: &Path) -> Result<Cloud> {
         ),
         instance: instance::Instance::new(db.clone(), iam.clone()),
         iam: iam.clone(),
+        app_rights: AppRights::new(db.clone(), iam.clone()),
         profiles: profile::Profiles::new(db.clone()),
         identity,
         jobs: Jobs::new(db.clone()),

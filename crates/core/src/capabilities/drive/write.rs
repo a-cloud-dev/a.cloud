@@ -87,9 +87,7 @@ impl Drive {
         let written = self
             .write(person, (to, &blob), (Condition::None, None))
             .await?;
-        self.uploads
-            .used_up(taken_by(by, person), content)
-            .await;
+        self.uploads.used_up(taken_by(by, person), content).await;
         Ok(PluginEntry::shown(&written.entry, true))
     }
 
@@ -109,9 +107,7 @@ impl Drive {
         let node = access.entry.node.id;
         let terms = (Condition::EtagIs(expected), keep.draft());
         let written = self.write(person, (To::File(node), &blob), terms).await?;
-        self.uploads
-            .used_up(taken_by(by, person), content)
-            .await;
+        self.uploads.used_up(taken_by(by, person), content).await;
         Ok(PluginEntry::shown(&written.entry, true))
     }
 }

@@ -1,3 +1,4 @@
+iam = ["iam_rules"]
 identity = [
     "identities",
     "known_devices",
