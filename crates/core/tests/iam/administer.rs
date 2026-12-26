@@ -1,8 +1,10 @@
 use acloud_base::{ADMINISTER, Ctx, Error};
+use acloud_core::agents::{READ, WRITE};
 use acloud_core::iam::catalogue::{ACTIONS, roles_of};
 use acloud_core::iam::{Principal, Resource};
 use sqlx::PgPool;
 
+use crate::agents::token;
 use crate::kit::*;
 
 async fn administers(w: &World, ctx: Ctx<'_>) -> bool {
@@ -87,6 +89,8 @@ async fn an_agent_and_a_link_never_have_it(db: PgPool) {
         ..Ctx::person(root, iam)
     };
 
-    assert!(!administers(&w, Ctx::agent(root, iam)).await);
+    let token = token(&w, root, READ | WRITE).await;
+    assert!(!administers(&w, Ctx::agent(root, Some(token), iam)).await);
+    assert!(!administers(&w, Ctx::agent(root, None, iam)).await);
     assert!(!administers(&w, link).await);
 }
