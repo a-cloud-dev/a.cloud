@@ -3,7 +3,7 @@ use std::sync::Arc;
 use acloud_core::plugins::{
     self, ArtifactRef, ComponentArtifact, ComponentEdge, ComponentError, ComponentImport,
     ComponentInstall, ComponentPage, ComponentStaging, ComponentSubscription, Cutover,
-    DEFAULT_COMPONENT_SCOPE, Generation, PluginArtwork, RequestedCapability,
+    DEFAULT_COMPONENT_SCOPE, Generation, PluginArtwork, RequestedCapability, Schema, prepare,
 };
 use acloud_store::Migration;
 use bytes::Bytes;
@@ -147,39 +147,29 @@ impl Engine {
         app: &AppInstall,
         first: Option<&ComponentStaging<'_>>,
     ) -> Result<(), RuntimeFailure> {
-        let sql = &self.services.sql;
-        let schema = |error| SchemaFailure {
-            plugin: app.plugin.clone(),
-            error,
+        let schema = match (&app.code, first) {
+            (Code::New(_), None) => Schema::Package {
+                manifest: &app.manifest,
+                migrations: &app.migrations,
+            },
+            _ => Schema::Staged {
+                digest: &app.digest,
+            },
         };
-        match (&app.code, first) {
-            (Code::New(_), Some(staging)) => {
-                self.keep(app).await?;
-                self.stage(staging, &app.operator).await?;
-                self.cloud
-                    .plugins
-                    .installer
-                    .prepare_release_store(sql, &app.plugin, &app.digest)
-                    .await
-                    .map_err(schema)?;
-                return Ok(());
-            }
-            (Code::New(_), None) => {
-                self.cloud
-                    .plugins
-                    .installer
-                    .prepare_package_store(sql, &app.plugin, &app.manifest, &app.migrations)
-                    .await
-            }
-            (Code::Stored(_), _) => {
-                self.cloud
-                    .plugins
-                    .installer
-                    .prepare_release_store(sql, &app.plugin, &app.digest)
-                    .await
-            }
+        let staging = first.filter(|_| matches!(app.code, Code::New(_)));
+        if let Some(staging) = staging {
+            self.keep(app).await?;
+            self.stage(staging, &app.operator).await?;
         }
-        .map_err(schema)?;
+        prepare(&self.services.sql, &self.cloud.base, &app.plugin, schema)
+            .await
+            .map_err(|error| SchemaFailure {
+                plugin: app.plugin.clone(),
+                error,
+            })?;
+        if staging.is_some() {
+            return Ok(());
+        }
         self.keep(app).await
     }
 

@@ -3,7 +3,7 @@ use acloud_core::capabilities::{
     HeldRoom, HeldStream, LiveSubject, Room, RoomRights, RoomStanding, Watcher,
 };
 use acloud_core::identity::SessionKey;
-use acloud_core::plugins::{self, ComponentPageRef, LivePage};
+use acloud_core::plugins::{self, ArtifactRef, ComponentPageRef, LivePage};
 use acloud_runtime::{
     Authorizer, Caller, Denial, Digest, EntryRequest, GenerationId, Identity, PluginId,
 };
@@ -135,20 +135,10 @@ impl Flight {
         let lease = self.lease().await?;
         let engine = self.engine();
         let (digest, _) = engine.open_page(&lease, plugin, caller).await?;
-        let active = plugins::pages::bundle(
+        let running = ArtifactRef::new(plugin, digest);
+        plugins::pages::bundle(
             &mut *engine.cloud.connection().await?,
-            plugin,
-            &digest,
-            bundle_digest,
-        )
-        .await?;
-        if let Some(bundle) = active {
-            return Ok(bundle);
-        }
-        plugins::pages::earlier_bundle(
-            &mut *engine.cloud.connection().await?,
-            caller.scope.as_str(),
-            plugin,
+            (caller.scope.as_str(), &running),
             bundle_digest,
         )
         .await?

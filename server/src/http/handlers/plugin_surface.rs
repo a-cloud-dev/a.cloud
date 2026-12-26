@@ -1,7 +1,10 @@
 use std::sync::LazyLock;
 
 use acloud_core::Cloud;
-use acloud_core::plugins::{self, AssetVariant, DEFAULT_COMPONENT_SCOPE, LiveAsset};
+use acloud_core::plugins::{
+    AssetVariant, DEFAULT_COMPONENT_SCOPE, LiveAsset,
+    pages::{self, Edition},
+};
 use acloud_runtime::{Caller, Error as RuntimeError};
 use axum::Extension;
 use axum::body::Body;
@@ -69,29 +72,16 @@ pub(crate) async fn document(
     request: Request,
 ) -> Result<Response> {
     require_right(&runtime, &plugin, &caller(&account, &zone)).await?;
-    let live = plugins::pages::surface(
+    let script = pages::surface(
         &mut *cloud.connection().await?,
-        DEFAULT_COMPONENT_SCOPE,
-        &plugin,
-        &digest,
+        edition(&plugin, &digest),
         &surface,
     )
-    .await?;
-    let script = match live {
-        Some(script) => script,
-        None => plugins::pages::earlier_surface(
-            &mut *cloud.connection().await?,
-            DEFAULT_COMPONENT_SCOPE,
-            &plugin,
-            &digest,
-            &surface,
-        )
-        .await?
-        .ok_or_else(missing)?,
-    };
+    .await?
+    .ok_or_else(missing)?;
     let sealed = AssetVariant::Sealed.name();
-    let edition = (plugin.as_str(), digest.as_str());
-    let folder = surface_pass::add(sealed, &app_key()?, edition, account.user.id);
+    let holder = (plugin.as_str(), digest.as_str());
+    let folder = surface_pass::add(sealed, &app_key()?, holder, account.user.id);
     let assets = format!(
         "{}/plugin-assets/{plugin}/{digest}/{folder}/",
         request.origin()
@@ -178,31 +168,25 @@ struct Wanted<'a> {
     path: &'a str,
 }
 
+fn edition<'a>(plugin: &'a str, assets_digest: &'a str) -> Edition<'a> {
+    Edition {
+        scope: DEFAULT_COMPONENT_SCOPE,
+        plugin,
+        assets_digest,
+    }
+}
+
 impl Wanted<'_> {
     async fn live(&self, cloud: &Cloud) -> Result<Option<LiveAsset>> {
-        let scope = DEFAULT_COMPONENT_SCOPE;
-        Ok(plugins::pages::asset(
-            &mut *cloud.connection().await?,
-            scope,
-            self.plugin,
-            self.digest,
-            self.variant,
-            self.path,
-        )
-        .await?)
+        let mut c = cloud.connection().await?;
+        let edition = edition(self.plugin, self.digest);
+        Ok(pages::live_asset(&mut c, edition, self.variant, self.path).await?)
     }
 
     async fn earlier(&self, cloud: &Cloud) -> Result<Option<LiveAsset>> {
-        let scope = DEFAULT_COMPONENT_SCOPE;
-        Ok(plugins::pages::earlier_asset(
-            &mut *cloud.connection().await?,
-            scope,
-            self.plugin,
-            self.digest,
-            self.variant,
-            self.path,
-        )
-        .await?)
+        let mut c = cloud.connection().await?;
+        let edition = edition(self.plugin, self.digest);
+        Ok(pages::earlier_asset(&mut c, edition, self.variant, self.path).await?)
     }
 }
 

@@ -19,12 +19,12 @@ pub use components::{
     KEPT_EARLIER_GENERATIONS, KNOWN_CAPABILITIES, KeptGeneration, LeftData, LiveAsset, LivePage,
     MAX_COMPONENT_DEPTH, MAX_COMPONENT_EDGES, MAX_COMPONENT_INTERFACES, MAX_COMPONENT_NODES,
     OfferingApp, OpenPort, OutgoingRight, PermanentPart, PrincipalClaim, RequestedCapability,
-    ResolveError, SERVICE_IDENTITY_CAPABILITY, ServedPath, ServedTable, Standing, StoredAsset, To,
-    Which, approved, blobs, capability_sentence, component_interface_offers, digest_of, generation,
-    granted, is_known_capability, is_port_capability, kept, left_behind, offering_apps, outgoing,
-    pages, permanent_parts, platform_event_sentence, port_capability, port_holder,
-    principal_claims, refusals, releases, resolve_components, standing, subscriptions, switch,
-    trusted, trusts, turn, uninstall,
+    ResolveError, SERVICE_IDENTITY_CAPABILITY, Schema, ServedPath, ServedTable, Standing,
+    StoredAsset, To, Which, approved, blobs, capability_sentence, component_interface_offers,
+    digest_of, generation, granted, is_known_capability, is_port_capability, kept, left_behind,
+    offering_apps, outgoing, pages, permanent_parts, planned, platform_event_sentence,
+    port_capability, port_holder, prepare, principal_claims, refusals, releases,
+    resolve_components, standing, subscriptions, switch, trusted, trusts, turn, uninstall,
 };
 pub use installed::{installed, installed_app};
 pub use model::{InstalledPlugin, PluginArtwork, PluginRegistry, is_registry_key};
