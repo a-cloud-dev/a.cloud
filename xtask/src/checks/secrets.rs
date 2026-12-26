@@ -1,6 +1,6 @@
 use crate::error::{Error, Result};
-use crate::repo::{Repo, line_of};
-use crate::report::{Findings, Violation};
+use crate::repo::{Repo, SourceFile};
+use crate::report::Findings;
 use regex::Regex;
 
 const MAX_BYTES: usize = 1_048_576;
@@ -35,21 +35,22 @@ pub fn run(repo: &Repo) -> Result<Findings> {
     let mut findings = Findings::default();
     for rel in repo.list("", &[])? {
         if is_secret_file(&rel) && !is_ignored(&ignored, &rel) {
-            findings.push(Violation::new(
+            findings.add(
                 &rel,
                 1,
                 "file that normally holds a secret is not git-ignored",
                 "add it to .gitignore and delete it from the working tree; use deploy/setup.sh to generate .env locally.",
-            ));
+            );
         }
         let Some(text) = repo.read_text_or_skip(&rel)? else {
             continue;
         };
-        if text.len() > MAX_BYTES {
+        let file = SourceFile { rel, text };
+        if file.text.len() > MAX_BYTES {
             continue;
         }
         findings.scanned += 1;
-        scan(&rel, &text, &patterns, &mut findings);
+        scan(&file, &patterns, &mut findings);
     }
     Ok(findings)
 }
@@ -65,15 +66,15 @@ fn compile() -> Result<Vec<(&'static str, Regex)>> {
         .collect()
 }
 
-fn scan(rel: &str, text: &str, patterns: &[(&'static str, Regex)], findings: &mut Findings) {
+fn scan(file: &SourceFile, patterns: &[(&'static str, Regex)], findings: &mut Findings) {
     for (name, regex) in patterns {
-        for found in regex.find_iter(text) {
-            findings.push(Violation::new(
-                rel,
-                line_of(text, found.start()),
+        for found in regex.find_iter(&file.text) {
+            findings.at(
+                file,
+                found.start(),
                 format!("looks like a committed secret: {name}"),
                 FIX,
-            ));
+            );
         }
     }
 }

@@ -76,9 +76,7 @@ export const deShell: Record<keyof typeof enShell, string> = {
   'shell.ai.context': 'Kontext: {label}',
   'shell.ai.suggest.files': 'Zeige meine neuesten Dateien',
   'shell.ai.exportDrive': 'In Drive speichern (.csv)',
-  'shell.ai.exported': 'Gespeichert',
   'shell.ai.openItem': 'Öffnen',
-  'shell.plugins.loading': 'Plugin wird geladen…',
   'shell.hotkeys.ai': 'KI-Assistent öffnen',
   'zone.onlyVia': 'Nur über {zone} verfügbar',
 }

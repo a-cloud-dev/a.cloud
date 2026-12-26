@@ -1,7 +1,7 @@
 import { useState, type ClipboardEvent, type KeyboardEvent, type RefObject } from 'react'
 import { useT } from '@/i18n'
 import { vertical } from '../keys'
-import { useDebouncedCallback } from '../hooks/useDebouncedCallback'
+import { useDebouncedCallback } from '../hooks/debounce'
 import { added, allEntries, exactEntry, splitEntries, typedEntry, type PersonEntry } from './entries'
 import { useSuggestions, type Found } from './useSuggestions'
 

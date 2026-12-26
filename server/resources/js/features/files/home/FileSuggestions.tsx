@@ -8,7 +8,7 @@ import { Icon } from '@/ui/Icon'
 import { TileGrid } from '@/ui/kit'
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/ui/Table'
 import { Tile } from '@/ui/Tile'
-import { useNowSeconds } from '@/ui/hooks/useNowSeconds'
+import { useNow } from '@/ui/hooks/useNow'
 import { entryHref, openEntry } from '../openEntry'
 import { reasonText } from './reason'
 import type { Suggestion } from './types'
@@ -18,7 +18,7 @@ export function FileSuggestions({ files, grid = false }: { files: readonly Sugge
   const locale = useStoredLocale()
   const { props } = usePage()
   const me = props.me
-  const now = new Date(useNowSeconds() * 1000)
+  const now = new Date(useNow())
   if (grid) {
     return (
       <TileGrid>

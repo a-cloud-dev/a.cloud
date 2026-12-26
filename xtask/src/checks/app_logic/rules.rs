@@ -2,7 +2,8 @@ use std::collections::BTreeMap;
 
 use serde::Deserialize;
 
-use crate::error::{Error, Result};
+use crate::error::Result;
+use crate::text;
 
 pub const LIST: &str = "docs/app-logic.toml";
 
@@ -42,7 +43,7 @@ pub struct Rules {
 
 impl Rules {
     pub fn parse(text: &str) -> Result<Self> {
-        toml::from_str(text).map_err(|error| Error::new(format!("{LIST}: {error}")))
+        text::toml(LIST, text)
     }
 
     pub fn field_of(&self, rel: &str) -> Option<&str> {
