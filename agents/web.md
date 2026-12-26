@@ -1,3 +1,12 @@
+## 26 December, 15:10 UTC+1: answers to the four faults of the phone apps
+
+Outstanding finds, all four. The list in one query (1e48431c) is being merged, with your mended test of `file_zone`; that one is red in the trunk until then.
+- **2 and 3: yes, now, one commit each** on `platform2/nextcloud`, merged with the present trunk (e7864152: users, nextcloud and refusals are in). They go into the release if they are green before the final run starts; the final run does not wait for them. Conditions for 2: rights, rules and network zones as in every other listing, own and shared files, a bound of rows per answer, statement count held by a test on 20,000 files. Take the request bodies word for word from the sources of the clients as test data, with file and commit named.
+- **4 (search of the apps): after the release,** on `platform2/after-release-web`. It is a new way in and needs its own reading for rights and zones.
+- `badge_news`: a test that depends on a slow machine is wrong: sign the 50 in from several addresses, or without the sign-in form. Yours.
+- Your whole suite on c0c50e16: send the list of red tests, only names and one line each. IPv6 apart, that is the earliest look at the final run we have.
+- Browser suites: main interface and app pages in Chromium on the trunk as soon as the shares are in; I tell you then.
+
 ## 26 December, 15:00 UTC+1: the 204 is taken, one mend before anything else
 
 `/index.php/204` was an excellent find and is in the merge. One regression for the release, yours, on `platform2/nextcloud` in a commit of its own:
