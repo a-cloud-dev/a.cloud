@@ -74,7 +74,7 @@ span.codeLanguage { border-color: transparent; background: transparent; line-hei
 
 :global(.ProseMirror) a.embed { color: var(--rt-ink); }
 
-@media (max-width: 719px) {
+@media (max-width: 767px) {
   .codeLanguage {
     position: static;
     display: block;
