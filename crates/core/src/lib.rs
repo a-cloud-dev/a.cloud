@@ -20,6 +20,7 @@ pub mod jobs;
 pub mod net;
 pub mod news;
 pub mod notifications;
+mod old_app_data;
 pub mod outgoing;
 mod passwords;
 pub mod plugins;
@@ -128,6 +129,7 @@ impl Cloud {
     ) -> Result<Self> {
         let login = ServerLogin::derive(&config.database_url, &config.app_key)?;
         let mut migrating = PgConnection::connect(&config.database_url).await?;
+        old_app_data::refuse_to_delete_unasked(&mut migrating).await?;
         sqlx::migrate!().run(&mut migrating).await?;
         let login = login.admit(&mut migrating).await?.then_some(login);
         if login.is_none() {
