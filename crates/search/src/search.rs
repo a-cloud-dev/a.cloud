@@ -3,24 +3,22 @@ use std::time::Instant;
 
 use acloud_base::{Db, Result};
 
-use crate::{Embedder, Reranker, Sources, Trail, index};
+use crate::{Embedder, Reranker, Sources, index};
 
 #[derive(Clone)]
 pub struct Search {
     pub(crate) db: Db,
     pub(crate) sources: Sources,
-    pub(crate) trail: Arc<dyn Trail>,
     pub(crate) embedder: Arc<OnceLock<Arc<dyn Embedder>>>,
     pub(crate) reranker: Arc<OnceLock<Arc<dyn Reranker>>>,
     pub(crate) looked_at: Arc<Mutex<Option<Instant>>>,
 }
 
 impl Search {
-    pub fn new(db: Db, sources: Sources, trail: Arc<dyn Trail>) -> Self {
+    pub fn new(db: Db, sources: Sources) -> Self {
         Self {
             db,
             sources,
-            trail,
             embedder: Arc::default(),
             reranker: Arc::default(),
             looked_at: Arc::default(),

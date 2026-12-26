@@ -1,13 +1,12 @@
 use std::collections::BTreeMap;
 
+use acloud_base::audit::{Event, Outcome, record};
 use acloud_base::secret::unix_now;
-use acloud_base::{Ctx, Error, Result, Tx, set_settings, settings};
-use async_trait::async_trait;
+use acloud_base::{ADMINISTER, Ctx, Error, Result, Tx, set_settings, settings};
 use sqlx::PgConnection;
 
-use crate::{Kind, Search};
+use crate::Kind;
 
-const ADMINISTER: &str = "iam.manage";
 const KEY_ENABLED: &str = "search.embeddings.enabled";
 const KEY_REMOTE: &str = "search.embeddings.remote";
 const KEY_ENDPOINT: &str = "search.embeddings.endpoint";
@@ -26,16 +25,6 @@ const KEYS: [&str; 7] = [
 ];
 const PRIVATE_KINDS: [Kind; 1] = [Kind::Plugin];
 pub const DEFAULT_MODEL: &str = "granite-embedding-97m-multilingual-r2";
-
-#[async_trait]
-pub trait Trail: Send + Sync {
-    async fn configured(
-        &self,
-        tx: &mut Tx,
-        admin: i64,
-        details: BTreeMap<String, String>,
-    ) -> Result<()>;
-}
 
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct EmbeddingSettings {
@@ -149,31 +138,31 @@ pub async fn embeddings(c: &mut PgConnection) -> Result<EmbeddingSettings> {
     })
 }
 
-impl Search {
-    pub async fn configure(
-        &self,
-        tx: &mut Tx,
-        ctx: &Ctx<'_>,
-        change: &EmbeddingChange,
-    ) -> Result<EmbeddingSettings> {
-        let admin = ctx.require_person()?;
-        ctx.require(tx.conn().await?, ADMINISTER).await?;
-        change.check()?;
-        let kinds = change.kind_names();
-        let confirmed = format!("{admin}:{}", unix_now());
-        let mut writes = vec![
-            (KEY_ENABLED, flag(change.enabled)),
-            (KEY_REMOTE, flag(change.remote)),
-            (KEY_ENDPOINT, Some(change.endpoint.trim())),
-            (KEY_MODEL, Some(change.model.trim())),
-            (KEY_RERANK, flag(change.rerank)),
-            (KEY_KINDS, Some(&kinds)),
-        ];
-        if change.is_sent_out() {
-            writes.push((KEY_CONFIRMED, Some(&confirmed)));
-        }
-        set_settings(tx, &writes).await?;
-        self.trail.configured(tx, admin, change.details()).await?;
-        embeddings(tx.conn().await?).await
+pub async fn configure(
+    tx: &mut Tx,
+    ctx: &Ctx<'_>,
+    change: &EmbeddingChange,
+) -> Result<EmbeddingSettings> {
+    let admin = ctx.require_person()?;
+    ctx.require(tx.conn().await?, ADMINISTER).await?;
+    change.check()?;
+    let kinds = change.kind_names();
+    let confirmed = format!("{admin}:{}", unix_now());
+    let mut writes = vec![
+        (KEY_ENABLED, flag(change.enabled)),
+        (KEY_REMOTE, flag(change.remote)),
+        (KEY_ENDPOINT, Some(change.endpoint.trim())),
+        (KEY_MODEL, Some(change.model.trim())),
+        (KEY_RERANK, flag(change.rerank)),
+        (KEY_KINDS, Some(&kinds)),
+    ];
+    if change.is_sent_out() {
+        writes.push((KEY_CONFIRMED, Some(&confirmed)));
     }
+    set_settings(tx, &writes).await?;
+    let event = Event::new(Some(admin), "search.embeddings.configure", Outcome::Ok)
+        .about("search", "embeddings", "")
+        .with(change.details());
+    record(tx, &[event]).await?;
+    embeddings(tx.conn().await?).await
 }

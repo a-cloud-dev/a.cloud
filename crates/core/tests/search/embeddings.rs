@@ -86,8 +86,7 @@ async fn a_change_and_its_entry_in_the_log_are_kept_or_undone_together(db: PgPoo
     let ada = admin(&w, "ada").await;
     let ctx = acloud_base::Ctx::person(ada, &w.cloud.iam);
     let mut tx = w.cloud.base.begin();
-    let search = &w.cloud.search;
-    let changed = search.configure(&mut tx, &ctx, &remote(true)).await;
+    let changed = acloud_search::configure(&mut tx, &ctx, &remote(true)).await;
     assert!(changed.unwrap().enabled);
 
     drop(tx);

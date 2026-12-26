@@ -25,15 +25,8 @@ pub async fn noting_rights<T>(work: impl Future<Output = T>) -> (T, Option<Raise
     (outcome, raise)
 }
 
-pub(crate) async fn commit_rights(mut tx: PgTransaction<'_>) -> sqlx::Result<()> {
+pub async fn commit_rights(mut tx: PgTransaction<'_>) -> sqlx::Result<()> {
     let raised = raised_by(&mut tx).await?;
-    tx.commit().await?;
-    note(raised);
-    Ok(())
-}
-
-pub(crate) async fn commit_rights_of(mut tx: acloud_base::Tx) -> crate::Result<()> {
-    let raised = raised_by(tx.conn().await?).await?;
     tx.commit().await?;
     note(raised);
     Ok(())

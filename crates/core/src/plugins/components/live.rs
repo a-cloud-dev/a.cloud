@@ -1,3 +1,5 @@
+use acloud_base::audit::{Event, Outcome, append};
+
 use crate::error::Result;
 use crate::secret::unix_now;
 
@@ -31,15 +33,27 @@ impl Plugins {
         consumer: &str,
         interface: &str,
     ) -> Result<()> {
-        sqlx::query(NOTE_DENIAL)
+        let mut tx = self.db.begin().await?;
+        let noted: i64 = sqlx::query_scalar(NOTE_DENIAL)
             .bind(scope)
             .bind(consumer)
             .bind(interface)
             .bind(unix_now())
             .bind(DENIAL_AUDIT_WINDOW_SECONDS)
-            .bind(generation.to_string())
-            .execute(&self.db)
+            .fetch_one(&mut *tx)
             .await?;
+        if noted > 0 {
+            let details = [
+                ("scope", scope.to_owned()),
+                ("interface", interface.to_owned()),
+                ("generation", generation.to_string()),
+            ];
+            let event = Event::new(None, "component.deny_hop", Outcome::Fail)
+                .about("component", consumer, consumer)
+                .with(details.map(|(key, value)| (key.to_owned(), value)).into());
+            append(&mut tx, &[event]).await?;
+        }
+        tx.commit().await?;
         Ok(())
     }
 

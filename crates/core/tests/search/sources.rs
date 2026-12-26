@@ -1,10 +1,9 @@
-use std::collections::{BTreeMap, HashMap, HashSet};
+use std::collections::{HashMap, HashSet};
 use std::sync::Arc;
 
-use acloud_base::{Ctx, Error, Tx};
+use acloud_base::{Ctx, Error};
 use acloud_search::{
-    Among, Answer, Body, Doc, Kind, Mode, Place, Ref, Search, Source, Sources, Target, Trail,
-    locate, put,
+    Among, Answer, Body, Doc, Kind, Mode, Place, Ref, Search, Source, Sources, Target, locate, put,
 };
 use async_trait::async_trait;
 use sqlx::{PgConnection, PgPool};
@@ -77,26 +76,8 @@ impl Source for Shelf {
     }
 }
 
-struct Untold;
-
-#[async_trait]
-impl Trail for Untold {
-    async fn configured(
-        &self,
-        _: &mut Tx,
-        _: i64,
-        _: BTreeMap<String, String>,
-    ) -> Result<(), Error> {
-        Ok(())
-    }
-}
-
 fn search_with(w: &World, sources: Vec<Arc<dyn Source>>) -> Search {
-    Search::new(
-        w.cloud.base.clone(),
-        Sources::new(sources),
-        Arc::new(Untold),
-    )
+    Search::new(w.cloud.base.clone(), Sources::new(sources))
 }
 
 fn entry(owner: i64, id: i64, app: &str, words: &str) -> Doc {

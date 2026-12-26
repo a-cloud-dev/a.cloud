@@ -2,7 +2,6 @@ mod apps;
 mod extract;
 mod files;
 mod people;
-mod trail;
 mod zones;
 
 use std::sync::Arc;
@@ -20,5 +19,5 @@ pub(crate) fn search(base: &Db, blobs: Blobs, extractors: Extractors) -> Search 
         Arc::new(people::PeopleSource),
         Arc::new(apps::AppSource),
     ]);
-    Search::new(base.clone(), sources, Arc::new(trail::AuditTrail))
+    Search::new(base.clone(), sources)
 }

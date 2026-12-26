@@ -2,6 +2,7 @@ use sqlx::pool::PoolConnection;
 use sqlx::{PgConnection, PgPool, PgTransaction, Postgres};
 
 use crate::Result;
+use crate::rights::commit_rights;
 use crate::turns::{Turn, Turns};
 
 pub const BACKUP_LOCK: (i32, i32) = (0x6163_6c64, 3);
@@ -67,7 +68,7 @@ impl Tx {
 
     pub async fn commit(self) -> Result<()> {
         match self.open {
-            Some(open) => Ok(open.commit().await?),
+            Some(open) => Ok(commit_rights(open).await?),
             None => Ok(()),
         }
     }

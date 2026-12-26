@@ -1,5 +1,7 @@
+use acloud_base::Ask;
+use acloud_base::audit::Filter;
+use acloud_base::audit::search;
 use acloud_core::Cloud;
-use acloud_core::identity::AuditFilter;
 use laravel::testing::TestResponse;
 use laravel::testing::prelude::*;
 use serde_json::json;
@@ -194,10 +196,12 @@ async fn connected_apps_show_where_they_were_last_used_and_all_can_be_ended(app:
 }
 
 async fn ended_access(cloud: &Cloud) -> Vec<String> {
-    let everything = AuditFilter::default();
-    let events = cloud.identity.audit.search(&everything, 20).await;
+    let everything = Filter::default();
+    let mut connection = cloud.base.connection().await.expect("connection");
+    let events = search(&mut connection, &everything, &Ask::first(20)).await;
     events
         .expect("audit events")
+        .items
         .into_iter()
         .filter_map(|event| event.details.get("endedAccess").cloned())
         .collect()

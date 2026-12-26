@@ -31,7 +31,7 @@ pub use answer::{
 pub use backfill::{BATCH, Cursor, MAX_PENDING, Progress, Step, progress, start_backfill};
 pub use index::{Body, Doc, forget, matching, put};
 pub use kind::{Kind, Ref};
-pub use meaning::{DEFAULT_MODEL, EmbeddingChange, EmbeddingSettings, Trail, embeddings};
+pub use meaning::{DEFAULT_MODEL, EmbeddingChange, EmbeddingSettings, configure, embeddings};
 pub use models::{DIMENSIONS, EmbedKind, Embedder, Reranker};
 pub use outbox::{Backlog, Op, backlog, touch};
 pub use place::{Place, document, locate};

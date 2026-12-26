@@ -1,7 +1,7 @@
 use serde_json::{Value, json};
 use sqlx::PgConnection;
 
-use crate::plugins::commit_rights;
+use acloud_base::rights::commit_rights;
 
 use super::super::Plugins;
 use super::audit::record;
@@ -40,7 +40,7 @@ impl Plugins {
         actor: Option<i64>,
     ) -> Result<(), ComponentError> {
         check_scope(scope)?;
-        let mut tx = crate::transactions::begin(&self.db).await?;
+        let mut tx = acloud_base::transactions::begin(&self.db).await?;
         lock_scope(&mut tx, scope).await?;
         sqlx::query("SELECT id FROM plugins WHERE id IN ($1, $2) ORDER BY id FOR SHARE")
             .bind(&edge.consumer)

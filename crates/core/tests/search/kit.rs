@@ -46,7 +46,7 @@ pub async fn configure(
 ) -> Result<EmbeddingSettings, Error> {
     let mut tx = w.cloud.base.begin();
     let ctx = Ctx::person(who, &w.cloud.iam);
-    let settings = w.cloud.search.configure(&mut tx, &ctx, change).await?;
+    let settings = acloud_search::configure(&mut tx, &ctx, change).await?;
     tx.commit().await?;
     Ok(settings)
 }

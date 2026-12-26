@@ -3,9 +3,9 @@ use sqlx::PgConnection;
 use super::expiry::Only;
 use super::{User, Users, lock_admin_set, require_an_admin};
 use crate::files::transfer::move_account_tree;
-use crate::plugins::commit_rights;
 use crate::secret::unix_now;
 use crate::{Error, Result};
+use acloud_base::rights::commit_rights;
 
 const SECONDS_PER_DAY: i64 = 86_400;
 

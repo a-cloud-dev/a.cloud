@@ -4,7 +4,7 @@ use acloud_core::Cloud;
 use acloud_core::capabilities::Capabilities;
 use acloud_core::plugins::DEFAULT_COMPONENT_SCOPE;
 use acloud_search::{
-    EmbeddingChange, EmbeddingSettings, Kind, Progress, backlog, embeddings, progress,
+    EmbeddingChange, EmbeddingSettings, Kind, Progress, backlog, configure, embeddings, progress,
     start_backfill,
 };
 use laravel::inertia::{self, Page};
@@ -113,7 +113,7 @@ pub async fn update(
     };
     let ctx = Ctx::person(account.user.id, &cloud.iam);
     let mut tx = cloud.base.begin();
-    cloud.search.configure(&mut tx, &ctx, &change).await?;
+    configure(&mut tx, &ctx, &change).await?;
     tx.commit().await?;
 
     Ok(Json(view(&cloud).await?))
