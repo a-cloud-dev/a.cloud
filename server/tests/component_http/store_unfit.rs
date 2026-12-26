@@ -1,9 +1,9 @@
+use acloud_apps::{
+    ArtifactRef, ComponentArtifact, ComponentInstall, ComponentPage, ComponentStaging, Cutover,
+    DEFAULT_COMPONENT_SCOPE, Expected, To, Which, switch,
+};
 use acloud_core::Cloud;
 use acloud_core::iam::By;
-use acloud_core::plugins::{
-    self, ArtifactRef, ComponentArtifact, ComponentInstall, ComponentPage, ComponentStaging,
-    Cutover, DEFAULT_COMPONENT_SCOPE, Expected, To, Which, switch,
-};
 use acloud_core::testing::committed;
 use laravel::testing::prelude::*;
 use serde_json::{Value, json};
@@ -55,7 +55,7 @@ async fn installed_before_the_server_was_updated(world: &World) -> String {
 
 async fn served(world: &World) -> Vec<ArtifactRef> {
     let cloud = world.app.resolve::<Cloud>().await;
-    let found = plugins::generation(
+    let found = acloud_apps::generation(
         &mut *cloud.connection().await.expect("read"),
         DEFAULT_COMPONENT_SCOPE,
         Which::Active,
@@ -88,7 +88,7 @@ async fn activate_unchecked(world: &World, digest: &str) {
 
 async fn installed_with_a_page(world: &World, digest: &str) {
     let cloud = world.app.resolve::<Cloud>().await;
-    let inventory = plugins::releases(&mut *cloud.connection().await.expect("read"))
+    let inventory = acloud_apps::releases(&mut *cloud.connection().await.expect("read"))
         .await
         .expect("read");
     let stored = inventory
@@ -127,10 +127,10 @@ async fn installed_with_a_page(world: &World, digest: &str) {
         cutover: Cutover::default(),
         turn_on: true,
     };
-    let plan = plugins::plan(&cloud.base, &install, &By::System("test")).await;
+    let plan = acloud_apps::plan(&cloud.base, &install, &By::System("test")).await;
     let plan = plan.expect("a plan from before");
     let installed = committed(&cloud, async |tx| {
-        plugins::install(tx, &install, &plan, &By::System("test")).await
+        acloud_apps::install(tx, &install, &plan, &By::System("test")).await
     })
     .await;
     installed.expect("an installation from before");

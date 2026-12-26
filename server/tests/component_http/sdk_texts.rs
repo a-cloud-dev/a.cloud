@@ -1,5 +1,4 @@
 use acloud_core::Cloud;
-use acloud_core::plugins;
 use serde_json::json;
 
 use super::world::World;
@@ -27,9 +26,10 @@ async fn a_plugin_built_with_the_sdk_installs_with_every_text_it_shows() {
     assert_eq!(status, 302, "{body}");
 
     let cloud = world.app.resolve::<Cloud>().await;
-    let held = plugins::installed_app(&mut *cloud.connection().await.expect("the plugins"), PLUGIN)
-        .await
-        .expect("the plugins");
+    let held =
+        acloud_apps::installed_app(&mut *cloud.connection().await.expect("the plugins"), PLUGIN)
+            .await
+            .expect("the plugins");
     let shown = held.expect("the plugin").manifest_json.to_string();
     for text in [
         "News was told.",

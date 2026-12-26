@@ -3,10 +3,8 @@ use std::sync::{
     atomic::{AtomicU64, Ordering},
 };
 
-use acloud_core::{
-    Cloud,
-    plugins::{ComponentFailure, DEFAULT_COMPONENT_SCOPE, record_failure},
-};
+use acloud_apps::{ComponentFailure, DEFAULT_COMPONENT_SCOPE, record_failure};
+use acloud_core::Cloud;
 use acloud_runtime::{AuditSink, Caller, EntryRecord, Error, HopRecord};
 use tokio::{sync::mpsc, task::JoinHandle};
 

@@ -4,8 +4,8 @@ use acloud_core::iam::By;
 use acloud_core::testing::committed;
 use std::collections::BTreeMap;
 
+use acloud_apps::{ArtifactRef, ComponentSubscription};
 use acloud_base::audit::{Filter, Recorded};
-use acloud_core::plugins::{self, ArtifactRef, ComponentSubscription};
 use acloud_platform::{Claim, Work, WorkQueue};
 use acloud_rights::Verdict;
 use serde_json::{Value, json};
@@ -158,11 +158,11 @@ async fn an_event_of_a_field_comes_only_from_the_connected_provider(db: PgPool) 
     let members = [&stock.shop, &stock.first, &stock.second];
     let edge = world.approve(&stock.shop, GOODS, &stock.first).await?;
     committed(&world.cloud, async |tx| {
-        plugins::subscribe(tx, SCOPE, &listening(&stock.shop), &By::System("test")).await
+        acloud_apps::subscribe(tx, SCOPE, &listening(&stock.shop), &By::System("test")).await
     })
     .await?;
     world.activate(&members).await?;
-    let shown = plugins::subscriptions(
+    let shown = acloud_apps::subscriptions(
         &mut *world.cloud.connection().await?,
         SCOPE,
         std::slice::from_ref(&stock.shop),
@@ -171,7 +171,8 @@ async fn an_event_of_a_field_comes_only_from_the_connected_provider(db: PgPool) 
     assert!(shown[0].undeclared);
     let everybody = members.map(Clone::clone);
     let shown =
-        plugins::subscriptions(&mut *world.cloud.connection().await?, SCOPE, &everybody).await?;
+        acloud_apps::subscriptions(&mut *world.cloud.connection().await?, SCOPE, &everybody)
+            .await?;
     assert_eq!(shown[0].sender.as_deref(), Some("first"));
     let text = shown[0].text.as_ref().ok_or("no sentence")?;
     assert_eq!(text["de"], "Erfahren, wenn etwas fehlt");

@@ -1,9 +1,9 @@
 use serde_json::Value;
 use sqlx::PgConnection;
 
-use crate::Result;
+use acloud_base::Result;
 
-const OFFERED: &str = include_str!("../../../sql/plugins/offered_tools.sql");
+const OFFERED: &str = include_str!("../sql/offered_tools.sql");
 
 #[derive(Clone, Debug, PartialEq, Eq, sqlx::FromRow)]
 pub struct OfferingApp {

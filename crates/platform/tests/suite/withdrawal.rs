@@ -1,8 +1,8 @@
 use acloud_core::testing::committed;
 use std::time::{Duration, Instant};
 
+use acloud_apps::ComponentGrant;
 use acloud_core::iam::By;
-use acloud_core::plugins::{self, ComponentGrant};
 use acloud_core::{Cloud, CloudConfig};
 use acloud_rights::Rights;
 
@@ -41,7 +41,7 @@ async fn revoke(other: &Cloud, capability: &str, resource: Option<&str>) {
         resource,
     };
     committed(&other, async |tx| {
-        plugins::revoke(tx, &grant, &By::System("test")).await
+        acloud_apps::revoke(tx, &grant, &By::System("test")).await
     })
     .await
     .unwrap();

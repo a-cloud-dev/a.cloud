@@ -6,10 +6,10 @@ use acloud_base::audit::{Event, Outcome, append, text_details};
 use super::generations::{Generation, load_graph};
 use super::resolve::ArtifactRef;
 
-const STANDING: &str = include_str!("../../../sql/plugins/component_standing.sql");
-const KEPT: &str = include_str!("../../../sql/plugins/kept_component_generations.sql");
+const STANDING: &str = include_str!("../sql/component_standing.sql");
+const KEPT: &str = include_str!("../sql/kept_component_generations.sql");
 const ONE_MOMENT: &str = "BEGIN ISOLATION LEVEL REPEATABLE READ READ ONLY";
-const BLOBS: &str = include_str!("../../../sql/plugins/load_component_blobs.sql");
+const BLOBS: &str = include_str!("../sql/load_component_blobs.sql");
 
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct ComponentBlob {
@@ -47,7 +47,7 @@ pub async fn record_failure(
     c: &mut PgConnection,
     scope: &str,
     failure: &ComponentFailure,
-) -> crate::Result<()> {
+) -> acloud_base::Result<()> {
     let action = if failure.denied {
         "component.deny"
     } else {
@@ -65,7 +65,7 @@ pub async fn record_failure(
 pub async fn blobs(
     c: &mut PgConnection,
     artifacts: &[ArtifactRef],
-) -> crate::Result<Vec<ComponentBlob>> {
+) -> acloud_base::Result<Vec<ComponentBlob>> {
     let (plugins, digests): (Vec<&str>, Vec<&str>) = artifacts
         .iter()
         .map(|a| (a.plugin.as_str(), a.digest.as_str()))
@@ -84,7 +84,7 @@ pub async fn blobs(
         .collect())
 }
 
-pub async fn standing(c: &mut PgConnection, scope: &str) -> crate::Result<Standing> {
+pub async fn standing(c: &mut PgConnection, scope: &str) -> acloud_base::Result<Standing> {
     let found = sqlx::query_as(STANDING)
         .bind(scope)
         .fetch_optional(c)
@@ -92,7 +92,7 @@ pub async fn standing(c: &mut PgConnection, scope: &str) -> crate::Result<Standi
     Ok(found.unwrap_or_default())
 }
 
-pub async fn kept(c: &mut PgConnection, scope: &str) -> crate::Result<Vec<KeptGeneration>> {
+pub async fn kept(c: &mut PgConnection, scope: &str) -> acloud_base::Result<Vec<KeptGeneration>> {
     Ok(sqlx::query_as(KEPT).bind(scope).fetch_all(c).await?)
 }
 
@@ -100,7 +100,7 @@ pub async fn generation(
     c: &mut PgConnection,
     scope: &str,
     which: Which,
-) -> crate::Result<Option<Generation>> {
+) -> acloud_base::Result<Option<Generation>> {
     let mut tx = c.begin_with(ONE_MOMENT).await?;
     let state = standing(&mut tx, scope).await?;
     let number = match which {

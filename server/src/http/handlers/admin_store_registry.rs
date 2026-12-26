@@ -1,6 +1,6 @@
 use acloud_api::{PluginRegistryView, PluginStoreView};
+use acloud_apps::PluginRegistry;
 use acloud_core::Cloud;
-use acloud_core::plugins::{self, PluginRegistry};
 use acloud_plugins::{
     PluginError, RegistryClient, RegistryIndex, RegistryPackageEntry, require_public_key,
 };
@@ -69,7 +69,7 @@ pub async fn add_registry(
         sync_error: String::new(),
     };
     let mut tx = cloud.base.begin();
-    let created = plugins::registries::upsert(&mut tx, &wanted, &by).await?;
+    let created = acloud_apps::registries::upsert(&mut tx, &wanted, &by).await?;
     tx.commit().await?;
     let _ = sync::sync(&cloud, &client, &created, &by).await;
     Ok(Redirect::back())
@@ -83,7 +83,7 @@ pub async fn sync_registry(
     arrived: Request,
 ) -> Result<Redirect> {
     let operator = Operator::arrived(&account, &arrived);
-    let reg = plugins::registries::list(&mut *cloud.connection().await?)
+    let reg = acloud_apps::registries::list(&mut *cloud.connection().await?)
         .await?
         .into_iter()
         .find(|row| row.id == id)
@@ -100,7 +100,7 @@ pub async fn sync_registry(
 }
 
 pub(crate) async fn store_view(cloud: &Cloud) -> Result<PluginStoreView> {
-    let registries = plugins::registries::list(&mut *cloud.connection().await?).await?;
+    let registries = acloud_apps::registries::list(&mut *cloud.connection().await?).await?;
     Ok(PluginStoreView {
         registries: registries.iter().map(registry_view).collect(),
     })

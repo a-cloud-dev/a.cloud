@@ -3,8 +3,8 @@ use sqlx::PgConnection;
 
 use super::error::ComponentError;
 
-const OVERLAP: &str = include_str!("../../../sql/plugins/claim_overlap.sql");
-const PROPERTIES: &str = include_str!("../../../sql/plugins/principal_properties.sql");
+const OVERLAP: &str = include_str!("../sql/claim_overlap.sql");
+const PROPERTIES: &str = include_str!("../sql/principal_properties.sql");
 const ONE_AT_A_TIME: &str = "LOCK TABLE plugin_claims IN SHARE ROW EXCLUSIVE MODE";
 const CLAIM: &str = "INSERT INTO plugin_claims (plugin_id, kind, value) VALUES ($1, $2, $3)
     ON CONFLICT (kind, value) DO NOTHING";
@@ -80,6 +80,6 @@ pub(super) async fn add_claims(
 pub async fn principal_claims(
     c: &mut PgConnection,
     scope: &str,
-) -> crate::Result<Vec<PrincipalClaim>> {
+) -> acloud_base::Result<Vec<PrincipalClaim>> {
     Ok(sqlx::query_as(PROPERTIES).bind(scope).fetch_all(c).await?)
 }

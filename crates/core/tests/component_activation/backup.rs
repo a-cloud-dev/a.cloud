@@ -1,6 +1,6 @@
+use acloud_apps::{ComponentGrant, Cutover};
 use acloud_core::backup::AppKey;
 use acloud_core::iam::By;
-use acloud_core::plugins::{self, ComponentGrant, Cutover};
 use acloud_core::testing::committed;
 use acloud_rights::Hop;
 use serde_json::json;
@@ -82,9 +82,9 @@ async fn populate(world: &World) -> TestResult<Chain> {
     let chain = chain(world).await?;
     for trusted in [false, true] {
         committed(&world.cloud, async |tx| {
-            plugins::trust(
+            acloud_apps::trust(
                 tx,
-                plugins::Trust::Authority(&authority_of("base")),
+                acloud_apps::Trust::Authority(&authority_of("base")),
                 trusted,
                 &By::System("test"),
             )
@@ -103,7 +103,7 @@ async fn populate(world: &World) -> TestResult<Chain> {
         resource: Some("folder:7"),
     };
     committed(&world.cloud, async |tx| {
-        plugins::grant(tx, &grant, &holder.digest, &By::System("test")).await
+        acloud_apps::grant(tx, &grant, &holder.digest, &By::System("test")).await
     })
     .await?;
     world
@@ -153,7 +153,7 @@ async fn a_restored_graph_answers_as_before_and_keeps_its_bytes(db: PgPool) -> T
         );
     }
     assert!(
-        plugins::holds(
+        acloud_apps::holds(
             &mut *target.cloud.connection().await?,
             SCOPE,
             2,

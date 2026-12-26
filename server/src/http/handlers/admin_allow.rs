@@ -1,10 +1,10 @@
 use acloud_api::{StoreRefusal, StoreRefusalKind};
-use acloud_base::Error;
-use acloud_core::Cloud;
-use acloud_core::plugins::{
-    self, ComponentEdge, ComponentGrant, ComponentSubscription, Cutover, DEFAULT_COMPONENT_SCOPE,
+use acloud_apps::{
+    ComponentEdge, ComponentGrant, ComponentSubscription, Cutover, DEFAULT_COMPONENT_SCOPE,
     Generation, InstalledComponent, Which,
 };
+use acloud_base::Error;
+use acloud_core::Cloud;
 use acloud_plugins::unversioned;
 use laravel::prelude::*;
 use laravel::validation::ValidRequest;
@@ -37,14 +37,14 @@ pub(crate) async fn allow(
     let (input, arrived) = input.into_parts();
     let operator = Operator::arrived(&account, &arrived);
     let refusal = refusal(input)?;
-    let active = plugins::generation(
+    let active = acloud_apps::generation(
         &mut *cloud.connection().await?,
         DEFAULT_COMPONENT_SCOPE,
         Which::Active,
     )
     .await?
     .ok_or(Error::NotFound)?;
-    let rows = plugins::releases(&mut *cloud.connection().await?).await?;
+    let rows = acloud_apps::releases(&mut *cloud.connection().await?).await?;
     let current = member(&active, &rows, &id)?;
     match refusal.kind {
         StoreRefusalKind::Permission => permission(&cloud, current, &refusal, &operator).await?,
@@ -98,7 +98,7 @@ async fn permission(
         resource: Some(refusal.object.as_str()).filter(|found| !found.is_empty()),
     };
     let mut tx = cloud.base.begin();
-    plugins::grant(&mut tx, &grant, &current.digest, &operator.by(cloud))
+    acloud_apps::grant(&mut tx, &grant, &current.digest, &operator.by(cloud))
         .await
         .map_err(views::component_failure)?;
     Ok(tx.commit().await?)
@@ -121,7 +121,7 @@ async fn event(
         undeclared: false,
     };
     let mut tx = cloud.base.begin();
-    plugins::subscribe(
+    acloud_apps::subscribe(
         &mut tx,
         DEFAULT_COMPONENT_SCOPE,
         &subscription,
@@ -152,7 +152,7 @@ async fn connection(
         provider_digest: provider.digest.clone(),
     };
     let mut tx = cloud.base.begin();
-    plugins::approve(
+    acloud_apps::approve(
         &mut tx,
         DEFAULT_COMPONENT_SCOPE,
         &edge,
@@ -167,12 +167,12 @@ async fn connection(
 async fn reactivate(
     cloud: &Cloud,
     runtime: &ComponentRuntime,
-    members: Vec<acloud_core::plugins::ArtifactRef>,
+    members: Vec<acloud_apps::ArtifactRef>,
     operator: Operator,
 ) -> Result<()> {
     let switch = Switch {
         target: Target::Artifacts(members),
-        expected_revision: plugins::standing(
+        expected_revision: acloud_apps::standing(
             &mut *cloud.connection().await?,
             DEFAULT_COMPONENT_SCOPE,
         )

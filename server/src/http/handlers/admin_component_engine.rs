@@ -4,12 +4,12 @@ use acloud_api::{
     ComponentRequestView, ComponentReviewView, ComponentRuntimeView, ComponentSourceView,
     ComponentVersionView,
 };
-use acloud_core::Cloud;
-use acloud_core::capabilities::FREE_INTERFACES;
-use acloud_core::plugins::{
-    self, ArtifactRef, ComponentEdge, ComponentError, ComponentPlan, DEFAULT_COMPONENT_SCOPE,
+use acloud_apps::{
+    ArtifactRef, ComponentEdge, ComponentError, ComponentPlan, DEFAULT_COMPONENT_SCOPE,
     InstalledComponent, MAX_COMPONENT_NODES, PluginRegistry, Which, component_interface_offers,
 };
+use acloud_core::Cloud;
+use acloud_core::capabilities::FREE_INTERFACES;
 use acloud_plugins::LookupsSection;
 use acloud_rights::{is_known_capability, port_capability};
 use serde_json::Value;
@@ -35,11 +35,11 @@ pub(super) async fn build(
     select: Option<&str>,
 ) -> Result<ComponentEngineView> {
     let mut c = cloud.connection().await?;
-    let inventory = plugins::releases(&mut c).await?;
-    let registries = plugins::registries::list(&mut c).await?;
-    let grants = plugins::granted(&mut c, DEFAULT_COMPONENT_SCOPE).await?;
-    let approvals = plugins::approved(&mut c, DEFAULT_COMPONENT_SCOPE).await?;
-    let trusted = plugins::trusted(&mut c).await?;
+    let inventory = acloud_apps::releases(&mut c).await?;
+    let registries = acloud_apps::registries::list(&mut c).await?;
+    let grants = acloud_apps::granted(&mut c, DEFAULT_COMPONENT_SCOPE).await?;
+    let approvals = acloud_apps::approved(&mut c, DEFAULT_COMPONENT_SCOPE).await?;
+    let trusted = acloud_apps::trusted(&mut c).await?;
     drop(c);
     let history = history(cloud).await?;
     let review = match select.filter(|select| !select.is_empty()) {
@@ -47,7 +47,7 @@ pub(super) async fn build(
             let chosen = selection(select)?;
             let by = operator.by(cloud);
             let planned =
-                plugins::plan_switch(&cloud.base, DEFAULT_COMPONENT_SCOPE, &chosen, &by).await;
+                acloud_apps::plan_switch(&cloud.base, DEFAULT_COMPONENT_SCOPE, &chosen, &by).await;
             Some(review(runtime, &inventory, &approvals, chosen, planned).await?)
         }
         None => None,
@@ -86,11 +86,11 @@ async fn status(runtime: &ComponentRuntime) -> Result<Option<ComponentRuntimeVie
 
 async fn history(cloud: &Cloud) -> Result<Vec<ComponentHistoryView>> {
     let mut c = cloud.connection().await?;
-    let kept = plugins::kept(&mut c, DEFAULT_COMPONENT_SCOPE).await?;
+    let kept = acloud_apps::kept(&mut c, DEFAULT_COMPONENT_SCOPE).await?;
     let mut history = Vec::with_capacity(kept.len());
     for one in kept {
         let number = Which::Number(one.generation);
-        let found = plugins::generation(&mut c, DEFAULT_COMPONENT_SCOPE, number).await?;
+        let found = acloud_apps::generation(&mut c, DEFAULT_COMPONENT_SCOPE, number).await?;
         let Some(found) = found else { continue };
         let view = views::generation(found);
         history.push(ComponentHistoryView {

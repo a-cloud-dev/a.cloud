@@ -1,6 +1,6 @@
 use acloud_api::{AdminKeyView, AdminSecretView};
+use acloud_apps::{DEFAULT_COMPONENT_SCOPE, InstalledPlugin};
 use acloud_core::Cloud;
-use acloud_core::plugins::{DEFAULT_COMPONENT_SCOPE, InstalledPlugin};
 use acloud_platform::{secrets, servers};
 use laravel::prelude::*;
 use laravel::validation::Valid;

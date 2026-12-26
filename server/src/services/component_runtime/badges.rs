@@ -1,7 +1,7 @@
 use std::collections::BTreeMap;
 use std::time::Duration;
 
-use acloud_core::plugins::{self, DEFAULT_COMPONENT_SCOPE, LivePage};
+use acloud_apps::{DEFAULT_COMPONENT_SCOPE, LivePage};
 use acloud_runtime::{Caller, Val};
 use futures_util::future::join_all;
 use tokio::time::timeout;
@@ -37,7 +37,7 @@ impl Flight {
         only: Option<&str>,
     ) -> Result<BTreeMap<String, u32>, RuntimeFailure> {
         let counting = self.counting().await?;
-        let pages = plugins::pages::list(
+        let pages = acloud_apps::pages::list(
             &mut *self.engine().cloud.connection().await?,
             DEFAULT_COMPONENT_SCOPE,
         )

@@ -5,14 +5,14 @@ use acloud_store::Migration;
 use serde_json::{Value, json};
 use sqlx::PgConnection;
 
-use crate::error::Result;
-use crate::secret::unix_now;
+use acloud_base::Result;
+use acloud_base::secret::unix_now;
 use acloud_files::blobs::hold;
 
-use super::super::model::is_registry_key;
 use super::audit::record;
 use super::claims::add_claims;
 use super::error::ComponentError;
+use super::model::is_registry_key;
 use super::resolve::ComponentImport;
 use super::staging_checks::{check_interfaces, check_servers, check_webhooks};
 
@@ -67,10 +67,10 @@ async fn key_of(c: &mut PgConnection, registry: &str, trusted: bool) -> Result<S
     .bind(registry)
     .fetch_optional(c)
     .await?;
-    let (key, enabled) = source.ok_or(crate::Error::NotFound)?;
+    let (key, enabled) = source.ok_or(acloud_base::Error::NotFound)?;
     let key = key.trim().to_ascii_lowercase();
     if (trusted && !enabled) || !is_registry_key(&key) {
-        return Err(crate::Error::invalid(
+        return Err(acloud_base::Error::invalid(
             "registry",
             "an enabled source with an Ed25519 key is required",
         ));
@@ -132,7 +132,7 @@ pub(super) async fn set_desired_on(
     .bind(plugin)
     .fetch_optional(&mut *tx)
     .await?;
-    let was_enabled = found.ok_or(crate::Error::NotFound)?;
+    let was_enabled = found.ok_or(acloud_base::Error::NotFound)?;
     sqlx::query("UPDATE plugins SET enabled = $2, status = $3, updated_at = $4 WHERE id = $1")
         .bind(plugin)
         .bind(desired)
@@ -254,7 +254,7 @@ async fn claim_data(
         .map_err(acloud_base::Error::from)?;
     sqlx::query(DROP_OVERDUE_MAIL)
         .bind(artifact.plugin_id)
-        .bind(crate::secret::unix_now())
+        .bind(acloud_base::secret::unix_now())
         .execute(&mut *tx)
         .await?;
     sqlx::query(

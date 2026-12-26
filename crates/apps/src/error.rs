@@ -27,7 +27,7 @@ pub enum ComponentError {
     #[error("port {port} is already used by {app}")]
     PortTaken { port: String, app: String },
     #[error(transparent)]
-    Core(#[from] crate::Error),
+    Core(#[from] acloud_base::Error),
 }
 
 impl From<sqlx::Error> for ComponentError {

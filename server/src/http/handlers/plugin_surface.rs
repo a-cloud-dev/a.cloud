@@ -1,10 +1,7 @@
 use std::sync::LazyLock;
 
+use acloud_apps::{AssetVariant, DEFAULT_COMPONENT_SCOPE, LiveAsset, pages::Edition};
 use acloud_core::Cloud;
-use acloud_core::plugins::{
-    AssetVariant, DEFAULT_COMPONENT_SCOPE, LiveAsset,
-    pages::{self, Edition},
-};
 use acloud_runtime::{Caller, Error as RuntimeError};
 use axum::Extension;
 use axum::body::Body;
@@ -259,7 +256,7 @@ mod tests {
             .unwrap_or(i64::MAX);
 
         assert!(wait >= 60_000);
-        assert!(wait + 60_000 < acloud_core::plugins::EARLIER_EDITION_SECONDS * 1000);
+        assert!(wait + 60_000 < acloud_apps::EARLIER_EDITION_SECONDS * 1000);
     }
 
     #[test]

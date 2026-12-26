@@ -1,10 +1,10 @@
 use std::collections::BTreeMap;
 
-use acloud_core::Cloud;
-use acloud_core::plugins::{
-    self, DEFAULT_COMPONENT_SCOPE, INSTALLED_ARTWORK, InstalledPlugin, PluginArtwork,
-    PluginRegistry, artwork, pages,
+use acloud_apps::{
+    DEFAULT_COMPONENT_SCOPE, INSTALLED_ARTWORK, InstalledPlugin, PluginArtwork, PluginRegistry,
+    artwork, pages,
 };
+use acloud_core::Cloud;
 use acloud_platform::config as settings;
 use acloud_plugins::listing::Listing;
 use acloud_plugins::manifest::require_component_runtime;
@@ -74,8 +74,8 @@ pub(crate) async fn load_for(
 
 pub(crate) async fn load(cloud: &Cloud) -> Result<Catalog, acloud_base::Error> {
     let (records, mut registries, instance, kept, pages, mut entered) = tokio::try_join!(
-        async { plugins::installed(&mut *cloud.connection().await?).await },
-        async { plugins::registries::list(&mut *cloud.connection().await?).await },
+        async { acloud_apps::installed(&mut *cloud.connection().await?).await },
+        async { acloud_apps::registries::list(&mut *cloud.connection().await?).await },
         cloud.instance.read(),
         async { artwork::list(&mut *cloud.connection().await?, INSTALLED_ARTWORK).await },
         async { pages::list(&mut *cloud.connection().await?, DEFAULT_COMPONENT_SCOPE).await },
@@ -99,7 +99,8 @@ pub(crate) async fn load(cloud: &Cloud) -> Result<Catalog, acloud_base::Error> {
             serde_json::from_value(registry.cached_index_json.clone()).unwrap_or_default();
         highlighted = highlighted.or(index.highlighted);
         let stored =
-            plugins::artwork::list(&mut *cloud.connection().await?, &owner(&registry.id)).await?;
+            acloud_apps::artwork::list(&mut *cloud.connection().await?, &owner(&registry.id))
+                .await?;
         for entry in index.packages.into_iter().filter(runs_here) {
             offer_entry(&mut apps, registry, entry, &stored);
         }

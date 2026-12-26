@@ -5,7 +5,7 @@ use super::others::Watcher;
 use super::rooms::{AskedRoom, FILE, RoomRights, rights_in};
 use crate::capabilities::CapabilityResult;
 use crate::identity::{SessionKey, sessions_standing};
-use crate::plugins::page_versions;
+use acloud_apps::page_versions;
 use acloud_base::transactions::begin_snapshot;
 use acloud_rights::Entries;
 use acloud_rights::zones::{Origin, files_decision};

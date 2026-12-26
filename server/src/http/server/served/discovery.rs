@@ -1,6 +1,6 @@
 use std::collections::HashMap;
 
-use acloud_core::plugins::{self, DEFAULT_COMPONENT_SCOPE, PrincipalClaim};
+use acloud_apps::{DEFAULT_COMPONENT_SCOPE, PrincipalClaim};
 use acloud_core::users::User;
 use acloud_nextcloud::dav::{Claimed, Discovery};
 use axum::http::request::Parts;
@@ -17,7 +17,7 @@ impl Discovery for Served {
 impl Served {
     async fn claims(&self) -> Result<Vec<PrincipalClaim>, acloud_base::Error> {
         let mut c = self.cloud.connection().await?;
-        plugins::principal_claims(&mut c, DEFAULT_COMPONENT_SCOPE).await
+        acloud_apps::principal_claims(&mut c, DEFAULT_COMPONENT_SCOPE).await
     }
 
     async fn open_claims(&self, user: &User, parts: &Parts) -> Vec<PrincipalClaim> {

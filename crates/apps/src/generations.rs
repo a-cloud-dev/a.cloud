@@ -3,7 +3,7 @@ use std::collections::BTreeMap;
 
 use sqlx::PgConnection;
 
-use crate::secret::unix_now;
+use acloud_base::secret::unix_now;
 
 use super::resolve::{
     ArtifactRef, BoundEdge, ComponentCandidate, ComponentEdge, ComponentImport, Graph,
@@ -11,9 +11,9 @@ use super::resolve::{
 
 pub const KEPT_EARLIER_GENERATIONS: usize = 5;
 
-const LOCK_SCOPE: &str = include_str!("../../../sql/plugins/lock_component_scope.sql");
-const LOAD_ARTIFACTS: &str = include_str!("../../../sql/plugins/load_component_artifacts.sql");
-const LOAD_APPROVALS: &str = include_str!("../../../sql/plugins/load_component_approvals.sql");
+const LOCK_SCOPE: &str = include_str!("../sql/lock_component_scope.sql");
+const LOAD_ARTIFACTS: &str = include_str!("../sql/load_component_artifacts.sql");
+const LOAD_APPROVALS: &str = include_str!("../sql/load_component_approvals.sql");
 const LOAD_UNBOUND: &str = "SELECT m.plugin_id, i.interface_id
     FROM plugin_component_members m
     JOIN plugin_component_imports i ON (i.plugin_id, i.digest) = (m.plugin_id, m.digest)
@@ -26,7 +26,7 @@ const LOAD_OPTIONAL: &str = "SELECT m.plugin_id, i.interface_id
     FROM plugin_component_members m
     JOIN plugin_component_imports i ON (i.plugin_id, i.digest) = (m.plugin_id, m.digest)
     WHERE m.scope = $1 AND m.generation = $2 AND NOT i.required";
-const LOAD_EDGES: &str = include_str!("../../../sql/plugins/load_component_edges.sql");
+const LOAD_EDGES: &str = include_str!("../sql/load_component_edges.sql");
 
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Generation {
@@ -72,11 +72,14 @@ pub(super) struct Candidates {
     pub(super) approvals: Vec<(ComponentEdge, i64)>,
 }
 
-pub(super) async fn lock_scope(tx: &mut PgConnection, scope: &str) -> crate::Result<ScopeState> {
+pub(super) async fn lock_scope(
+    tx: &mut PgConnection,
+    scope: &str,
+) -> acloud_base::Result<ScopeState> {
     Ok(sqlx::query_as(LOCK_SCOPE).bind(scope).fetch_one(tx).await?)
 }
 
-pub(super) async fn bump_revision(tx: &mut PgConnection, scope: &str) -> crate::Result<()> {
+pub(super) async fn bump_revision(tx: &mut PgConnection, scope: &str) -> acloud_base::Result<()> {
     sqlx::query("UPDATE plugin_component_scopes SET revision = revision + 1 WHERE scope = $1")
         .bind(scope)
         .execute(tx)
@@ -87,7 +90,7 @@ pub(super) async fn bump_revision(tx: &mut PgConnection, scope: &str) -> crate::
 pub(super) async fn lock_artifacts(
     tx: &mut PgConnection,
     artifacts: &[ArtifactRef],
-) -> crate::Result<()> {
+) -> acloud_base::Result<()> {
     let (plugins, digests) = columns(artifacts);
     sqlx::query("SELECT id FROM plugins WHERE id = ANY($1) ORDER BY id FOR SHARE")
         .bind(&plugins)
@@ -182,7 +185,7 @@ pub(super) async fn load_graph(
     tx: &mut PgConnection,
     scope: &str,
     generation: i64,
-) -> crate::Result<Option<(Option<i64>, Graph)>> {
+) -> acloud_base::Result<Option<(Option<i64>, Graph)>> {
     let header: Option<Option<i64>> = sqlx::query_scalar(
         "SELECT rollback_of FROM plugin_component_generations
          WHERE scope = $1 AND generation = $2",
@@ -235,7 +238,7 @@ pub(super) async fn insert_generation(
     generation: &Generation,
     candidates: &Candidates,
     by: Administrator,
-) -> crate::Result<()> {
+) -> acloud_base::Result<()> {
     sqlx::query(
         "INSERT INTO plugin_component_generations
          (scope, generation, rollback_of, created_at, created_by) VALUES ($1, $2, $3, $4, $5)",
@@ -252,7 +255,7 @@ pub(super) async fn insert_generation(
             .epochs
             .get(&member.plugin)
             .copied()
-            .ok_or(crate::Error::NotFound)?;
+            .ok_or(acloud_base::Error::NotFound)?;
         sqlx::query(
             "INSERT INTO plugin_component_members
              (scope, generation, plugin_id, digest, position, plugin_epoch, authority_epoch)
@@ -275,14 +278,14 @@ async fn insert_edges(
     tx: &mut PgConnection,
     generation: &Generation,
     candidates: &Candidates,
-) -> crate::Result<()> {
+) -> acloud_base::Result<()> {
     for edge in &generation.graph.edges {
         let serial = candidates
             .approvals
             .iter()
             .find(|(approved, _)| is_same(approved, edge))
             .map(|(_, serial)| *serial)
-            .ok_or(crate::Error::NotFound)?;
+            .ok_or(acloud_base::Error::NotFound)?;
         sqlx::query(
             "INSERT INTO plugin_component_edges
              (scope, generation, consumer, interface_id, provider, provider_export, required,

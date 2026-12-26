@@ -1,6 +1,6 @@
+use acloud_apps::ArtifactRef;
 use acloud_core::capabilities::{Grantee, LiveSubject, PeopleAsked, Watcher};
 use acloud_core::iam::By;
-use acloud_core::plugins::{self, ArtifactRef};
 use acloud_core::testing::committed;
 use acloud_core::testing::plugin_store as store;
 
@@ -92,7 +92,7 @@ async fn activate_elsewhere(env: &Env, artifact: ArtifactRef) {
     for (source, name) in SUBSCRIBED {
         let approved = subscription(&artifact, source, name);
         committed(&env.cloud, async |tx| {
-            plugins::subscribe(tx, ELSEWHERE, &approved, &By::System("test")).await
+            acloud_apps::subscribe(tx, ELSEWHERE, &approved, &By::System("test")).await
         })
         .await
         .unwrap();

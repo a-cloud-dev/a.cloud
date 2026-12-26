@@ -4,8 +4,8 @@ use acloud_api::{
     AdminAppVersionView, StorePermissionView, StoreRefusal, StoreRefusalKind,
     StoreSubscriptionView, StoreTurnedOff,
 };
+use acloud_apps::DEFAULT_COMPONENT_SCOPE;
 use acloud_core::Cloud;
-use acloud_core::plugins::{self, DEFAULT_COMPONENT_SCOPE};
 use acloud_plugins::unversioned;
 use acloud_rights::Refusals;
 
@@ -73,7 +73,7 @@ async fn connections(
     let Some(current) = versions.iter().find(|version| version.is_current) else {
         return Ok(Vec::new());
     };
-    let rows = plugins::releases(&mut *cloud.connection().await?).await?;
+    let rows = acloud_apps::releases(&mut *cloud.connection().await?).await?;
     let imported: BTreeSet<&str> = rows
         .iter()
         .filter(|row| row.plugin == plugin && row.digest == current.digest)
@@ -88,7 +88,7 @@ async fn connections(
             continue;
         }
         let provider =
-            plugins::installed_app(&mut *cloud.connection().await?, &found.object).await?;
+            acloud_apps::installed_app(&mut *cloud.connection().await?, &found.object).await?;
         let name = provider
             .as_ref()
             .and_then(manifest_of)

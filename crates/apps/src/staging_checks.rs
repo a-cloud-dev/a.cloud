@@ -1,6 +1,6 @@
 use std::collections::BTreeSet;
 
-use crate::error::Result;
+use acloud_base::Result;
 
 use super::artifacts::ComponentStaging;
 use super::interface::Interface;
@@ -16,7 +16,7 @@ pub(super) fn check_webhooks(staging: &ComponentStaging<'_>) -> Result<()> {
     if is_named == is_exported {
         return Ok(());
     }
-    Err(crate::Error::invalid(
+    Err(acloud_base::Error::invalid(
         "webhooks",
         "[webhooks] and the export acloud:platform/webhook-handler@1.0.0 need each other",
     ))
@@ -34,7 +34,7 @@ pub(super) fn check_servers(staging: &ComponentStaging<'_>) -> Result<()> {
     if !is_named || is_asked {
         return Ok(());
     }
-    Err(crate::Error::invalid(
+    Err(acloud_base::Error::invalid(
         "servers",
         "[servers] needs the right: add acloud:platform/servers to capabilities.scopes",
     ))
@@ -53,7 +53,7 @@ pub(super) fn check_interfaces(staging: &ComponentStaging<'_>) -> Result<()> {
             || unique.len() != list.len()
             || list.iter().any(|id| Interface::parse(id).is_none())
         {
-            return Err(crate::Error::invalid(
+            return Err(acloud_base::Error::invalid(
                 "interfaces",
                 "expected at most 64 distinct versioned WIT interfaces",
             ));

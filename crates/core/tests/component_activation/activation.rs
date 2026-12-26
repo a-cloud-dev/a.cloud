@@ -1,8 +1,7 @@
-use acloud_core::iam::By;
-use acloud_core::plugins::{
-    self, ComponentArtifact, ComponentError, ComponentStaging, Cutover, Expected, ResolveError, To,
-    Which,
+use acloud_apps::{
+    ComponentArtifact, ComponentError, ComponentStaging, Cutover, Expected, ResolveError, To, Which,
 };
+use acloud_core::iam::By;
 use acloud_core::testing::committed;
 use sqlx::PgPool;
 
@@ -23,7 +22,8 @@ async fn a_three_level_graph_activates_and_answers_each_hop(db: PgPool) -> TestR
         .collect();
     assert_eq!(order, ["base", "middle", "app"]);
     let active =
-        plugins::generation(&mut *world.cloud.connection().await?, SCOPE, Which::Active).await?;
+        acloud_apps::generation(&mut *world.cloud.connection().await?, SCOPE, Which::Active)
+            .await?;
     assert_eq!(active.ok_or("no active generation")?, generation);
     let hop = world
         .hop(SCOPE, 1, "app", QUERY)
@@ -151,11 +151,11 @@ async fn a_stale_revision_or_unknown_artifact_changes_nothing(db: PgPool) -> Tes
     let world = world(db)?;
     let chain = chain(&world).await?;
     let artifacts = chain.all().map(Clone::clone);
-    let observed = plugins::standing(&mut *world.cloud.connection().await?, SCOPE)
+    let observed = acloud_apps::standing(&mut *world.cloud.connection().await?, SCOPE)
         .await?
         .revision;
     let plan =
-        plugins::plan_switch(&world.cloud.base, SCOPE, &artifacts, &By::System("test")).await?;
+        acloud_apps::plan_switch(&world.cloud.base, SCOPE, &artifacts, &By::System("test")).await?;
     assert_eq!(plan.revision, observed);
     assert_eq!(plan.graph.edges.len(), 2);
     world.revoke(&chain.store).await?;
@@ -213,7 +213,7 @@ async fn approvals_only_cover_declared_imports_of_staged_artifacts(db: PgPool) -
     let chain = chain(&world).await?;
     let undeclared = crate::support::edge(&chain.app, STORE, &chain.base);
     let outcome = committed(&world.cloud, async |tx| {
-        plugins::approve(tx, SCOPE, &undeclared, true, &By::System("test")).await
+        acloud_apps::approve(tx, SCOPE, &undeclared, true, &By::System("test")).await
     })
     .await;
     assert!(matches!(outcome, Err(ComponentError::NotDeclared)));
@@ -247,7 +247,7 @@ async fn staging_requires_a_trusted_authority_and_well_formed_interfaces(db: PgP
         "{refused:?}"
     );
     assert!(
-        plugins::installed_app(&mut *world.cloud.connection().await?, "app")
+        acloud_apps::installed_app(&mut *world.cloud.connection().await?, "app")
             .await?
             .is_none()
     );
@@ -259,7 +259,7 @@ async fn staging_requires_a_trusted_authority_and_well_formed_interfaces(db: PgP
     world.trust("unknown", true).await?;
     world.admit(&staging).await?;
     assert!(world.admit(&staging).await.is_err());
-    let identity = plugins::installed_app(&mut *world.cloud.connection().await?, "app").await?;
+    let identity = acloud_apps::installed_app(&mut *world.cloud.connection().await?, "app").await?;
     assert!(identity.is_some_and(|plugin| !plugin.enabled));
     Ok(())
 }

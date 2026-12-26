@@ -13,9 +13,9 @@ use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
 use std::sync::{Arc, Mutex, MutexGuard, PoisonError, Weak};
 use std::time::{Duration, Instant};
 
+use acloud_apps::{DEFAULT_COMPONENT_SCOPE, PermanentPart};
 use acloud_base::rights::Standing;
 use acloud_core::Cloud;
-use acloud_core::plugins::{self, DEFAULT_COMPONENT_SCOPE, PermanentPart};
 use acloud_platform::Outward;
 use acloud_rights::zones::ZoneSnapshot;
 use acloud_runtime::{Audience, Error, Guest, PluginId, Service, ServiceLimits};
@@ -113,7 +113,7 @@ impl Parts {
             let app = app.clone();
             self.reach.store(Some(Arc::new(Reach { app, outward })));
             let held = Held(Arc::downgrade(engine));
-            let standing = engine.cloud.plugins.proof().standing();
+            let standing = engine.cloud.proof.standing();
             let following = follow(Arc::downgrade(engine), standing, self.stop.clone());
             let hearing = news::pass_on(Arc::downgrade(engine), self.stop.clone());
             *keeper = Some(tokio::spawn(async move {
@@ -244,7 +244,7 @@ impl Engine {
     }
 
     async fn settle_parts(self: &Arc<Self>) -> Result<(), acloud_base::Error> {
-        let wanted: HashMap<String, PermanentPart> = plugins::permanent_parts(
+        let wanted: HashMap<String, PermanentPart> = acloud_apps::permanent_parts(
             &mut *self.cloud.connection().await?,
             DEFAULT_COMPONENT_SCOPE,
         )

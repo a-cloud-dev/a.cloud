@@ -1,8 +1,5 @@
+use acloud_apps::{AssetVariant, pages::Edition};
 use acloud_core::Cloud;
-use acloud_core::plugins::{
-    AssetVariant,
-    pages::{self, Edition},
-};
 use acloud_files::blobs::BlobStream;
 use acloud_files::{Clash, Entry, To};
 use acloud_platform::{DefaultFor, FileGrant, FileOpeners, Giving};

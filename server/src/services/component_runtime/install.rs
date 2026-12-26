@@ -1,12 +1,12 @@
 use std::sync::Arc;
 
-use acloud_core::iam::By;
-use acloud_core::plugins::{
-    self, ArtifactRef, ComponentArtifact, ComponentEdge, ComponentError, ComponentImport,
+use acloud_apps::{
+    ArtifactRef, ComponentArtifact, ComponentEdge, ComponentError, ComponentImport,
     ComponentInstall, ComponentPage, ComponentPlan, ComponentStaging, ComponentSubscription,
     Cutover, DEFAULT_COMPONENT_SCOPE, Generation, PluginArtwork, RequestedCapability, Schema,
     prepare,
 };
+use acloud_core::iam::By;
 use acloud_store::Migration;
 use bytes::Bytes;
 use futures_util::stream;
@@ -87,7 +87,7 @@ impl Engine {
         let capabilities = requested(&app);
         let artwork = described(&app);
         let by = app.operator.by(&self.cloud);
-        let known = plugins::installed(&mut *self.cloud.connection().await?).await?;
+        let known = acloud_apps::installed(&mut *self.cloud.connection().await?).await?;
         let is_first = !known.iter().any(|known| known.id == app.plugin);
         let install = ComponentInstall {
             scope: DEFAULT_COMPONENT_SCOPE,
@@ -101,8 +101,8 @@ impl Engine {
             cutover: Cutover::Drain,
             turn_on: app.turn_on || is_first,
         };
-        let planned = plugins::plan(&self.cloud.base, &install, &by).await?;
-        let number = plugins::standing(
+        let planned = acloud_apps::plan(&self.cloud.base, &install, &by).await?;
+        let number = acloud_apps::standing(
             &mut *self.cloud.connection().await?,
             DEFAULT_COMPONENT_SCOPE,
         )
@@ -138,7 +138,7 @@ impl Engine {
         by: &By<'_>,
     ) -> Result<Generation, RuntimeFailure> {
         let mut tx = self.cloud.base.begin();
-        let generation = plugins::install(&mut tx, install, planned, by).await?;
+        let generation = acloud_apps::install(&mut tx, install, planned, by).await?;
         tx.commit().await?;
         Ok(generation)
     }
@@ -190,7 +190,7 @@ impl Engine {
     ) -> Result<(), RuntimeFailure> {
         let by = operator.by(&self.cloud);
         let mut tx = self.cloud.base.begin();
-        match plugins::stage(&mut tx, staging, &by).await {
+        match acloud_apps::stage(&mut tx, staging, &by).await {
             Ok(()) => Ok(tx.commit().await?),
             Err(ComponentError::Core(error)) if error.is_unique_violation() => Ok(()),
             Err(error) => Err(error.into()),

@@ -1,7 +1,7 @@
 use acloud_api::{AdminRemovedAppView, StoreAppState, StoreAppView, StoreOfferView, StoreSection};
+use acloud_apps::{DEFAULT_COMPONENT_SCOPE, PluginArtwork, release_day};
 use acloud_base::secret::unix_now;
 use acloud_core::Cloud;
-use acloud_core::plugins::{self, DEFAULT_COMPONENT_SCOPE, PluginArtwork, release_day};
 use acloud_plugins::RegistryClient;
 use acloud_plugins::listing::localized;
 use axum::body::Body;
@@ -86,7 +86,7 @@ async fn store_data(
 }
 
 async fn removed_apps(cloud: &Cloud) -> Result<Vec<AdminRemovedAppView>> {
-    let left = plugins::left_behind(&mut *cloud.connection().await?).await?;
+    let left = acloud_apps::left_behind(&mut *cloud.connection().await?).await?;
     Ok(left
         .into_iter()
         .map(|app| AdminRemovedAppView {
@@ -217,7 +217,7 @@ pub async fn artwork(
     headers: HeaderMap,
     cloud: Inject<Cloud>,
 ) -> Result<Response> {
-    let file = plugins::artwork::find(&mut *cloud.connection().await?, &sha256)
+    let file = acloud_apps::artwork::find(&mut *cloud.connection().await?, &sha256)
         .await?
         .ok_or_else(|| Failure::from(laravel::abort(404)))?;
     serve_artwork(file, method, headers, &cloud).await
@@ -267,7 +267,7 @@ pub(crate) async fn serve_artwork(
 
 async fn revision(cloud: &Cloud) -> Result<i64> {
     let mut c = cloud.connection().await?;
-    Ok(plugins::standing(&mut c, DEFAULT_COMPONENT_SCOPE)
+    Ok(acloud_apps::standing(&mut c, DEFAULT_COMPONENT_SCOPE)
         .await?
         .revision)
 }

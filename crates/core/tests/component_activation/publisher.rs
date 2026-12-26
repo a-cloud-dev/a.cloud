@@ -1,7 +1,5 @@
+use acloud_apps::{ComponentArtifact, ComponentError, ComponentGrant, ComponentStaging};
 use acloud_core::iam::By;
-use acloud_core::plugins::{
-    self, ComponentArtifact, ComponentError, ComponentGrant, ComponentStaging,
-};
 use acloud_core::testing::committed;
 use serde_json::json;
 use sqlx::PgPool;
@@ -20,7 +18,7 @@ async fn publish(
     let digest = blake3::hash(format!("{plugin}@{version}@{authority}").as_bytes()).to_hex();
     let manifest = json!({"capabilities": {"scopes": [BLOBS]}});
     committed(&world.cloud, async |tx| {
-        plugins::stage(
+        acloud_apps::stage(
             tx,
             &ComponentStaging {
                 artifact: ComponentArtifact {
@@ -66,7 +64,7 @@ async fn another_trusted_authority_cannot_take_over_a_plugin_and_its_grants(
         resource: None,
     };
     committed(&world.cloud, async |tx| {
-        plugins::grant(tx, &grant, &app.digest, &By::System("test")).await
+        acloud_apps::grant(tx, &grant, &app.digest, &By::System("test")).await
     })
     .await?;
     world.trust("other", true).await?;

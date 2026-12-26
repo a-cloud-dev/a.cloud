@@ -1,9 +1,9 @@
 use std::collections::BTreeSet;
 
 use acloud_api::{StoreConnectionView, StoreOfferView, StorePermission, StorePermissionView};
+use acloud_apps::{ComponentError, DEFAULT_COMPONENT_SCOPE, InstalledPlugin};
 use acloud_core::Cloud;
 use acloud_core::iam::By;
-use acloud_core::plugins::{self, ComponentError, DEFAULT_COMPONENT_SCOPE, InstalledPlugin};
 use acloud_plugins::PluginManifest;
 use acloud_rights::{is_known_capability, is_port_capability};
 
@@ -66,7 +66,7 @@ pub(crate) async fn offer(
             .chain(choices.iter().flat_map(|choice| &choice.candidates))
             .any(|view| sees_personal_data(&package.manifest.id, view));
     let standing =
-        plugins::standing(&mut *cloud.connection().await?, DEFAULT_COMPONENT_SCOPE).await?;
+        acloud_apps::standing(&mut *cloud.connection().await?, DEFAULT_COMPONENT_SCOPE).await?;
     Ok(StoreOfferView {
         registry_id: offered.registry.id.clone(),
         sha256: offered.entry.sha256.clone(),
@@ -165,7 +165,7 @@ async fn refusal(
     authority: &str,
     manifest: &PluginManifest,
 ) -> Result<Option<String>, acloud_base::Error> {
-    if !plugins::trusts(&mut *cloud.connection().await?, authority).await? {
+    if !acloud_apps::trusts(&mut *cloud.connection().await?, authority).await? {
         return Ok(Some("the publisher is not trusted yet".to_owned()));
     }
     Ok(declared(manifest)

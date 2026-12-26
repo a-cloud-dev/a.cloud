@@ -16,7 +16,6 @@ pub mod news;
 pub mod notifications;
 mod old_app_data;
 pub mod outgoing;
-pub mod plugins;
 pub use acloud_people::profile;
 pub mod security_overview;
 mod server_login;
@@ -34,6 +33,8 @@ use std::path::{Path, PathBuf};
 use std::sync::Arc;
 use std::time::Duration;
 
+use acloud_apps::Served;
+use acloud_base::rights::Proof;
 use acloud_base::{Db, Error, Result, error, secret};
 use acloud_files::blobs::{Blobs, Remote};
 use acloud_files::uploads::Uploads;
@@ -85,7 +86,8 @@ pub struct Cloud {
     pub notifications: notifications::Notifications,
     pub outgoing: outgoing::Outgoing,
     pub notices: EventBus,
-    pub plugins: plugins::Plugins,
+    pub served: Served,
+    pub proof: Proof,
     pub readers: sources::Readers,
     pub search: Search,
     pub teams: Teams,
@@ -125,7 +127,7 @@ impl Cloud {
 
     #[must_use]
     pub fn rights(&self) -> Rights {
-        Rights::new(self.db.clone(), self.plugins.proof())
+        Rights::new(self.db.clone(), self.proof.clone())
     }
 
     pub async fn connection(&self) -> Result<PoolConnection<Postgres>> {
@@ -210,7 +212,7 @@ impl Cloud {
         let blobs = Blobs::open(base.clone(), data, remote_blobs)?;
         let notices = EventBus::postgres(db.clone());
         let events = EventBus::from_url(&notices, event_bus_url)?;
-        let proof = acloud_base::rights::Proof::default();
+        let proof = Proof::default();
         let iam = Iam::new(base.clone(), proof.clone(), Arc::new(Targets));
         let homes = Homes::new(base.clone(), iam.clone());
         let users = Users::new(db.clone(), base.clone(), Arc::new(homes.clone()));
@@ -259,7 +261,7 @@ struct CoreBase {
     users: Users,
     identity: Identity,
     notifications: notifications::Notifications,
-    proof: acloud_base::rights::Proof,
+    proof: Proof,
 }
 
 fn build_cloud(base: CoreBase, data: &Path) -> Result<Cloud> {
@@ -284,7 +286,8 @@ fn build_cloud(base: CoreBase, data: &Path) -> Result<Cloud> {
         blobs: blobs.clone(),
         news: news::News::new(notices.clone()),
         notices,
-        plugins: plugins::Plugins::new(db.clone(), proof.clone()),
+        served: Served::new(db.clone(), proof.clone()),
+        proof: proof.clone(),
         events,
         home: home::Home::new(
             db.clone(),

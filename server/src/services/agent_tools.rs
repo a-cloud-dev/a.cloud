@@ -1,7 +1,7 @@
 use std::sync::Arc;
 
 use acloud_api::AgentAppOption;
-use acloud_core::plugins::{DEFAULT_COMPONENT_SCOPE, OfferingApp};
+use acloud_apps::{DEFAULT_COMPONENT_SCOPE, OfferingApp};
 use acloud_mcp::{AppRefusal, AppReply, AppTool, AppTools};
 use acloud_plugins::{ToolAccess, ToolSection, package::check_tool_input};
 use acloud_rights::zones::TrustContext;

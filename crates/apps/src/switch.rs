@@ -18,7 +18,7 @@ use super::serving::{Standing, standing};
 use super::subscriptions::{ComponentSubscription, subscriptions};
 use acloud_rights::refusals;
 
-const REVOKE_EDGES: &str = include_str!("../../../sql/plugins/revoke_component_edges.sql");
+const REVOKE_EDGES: &str = include_str!("../sql/revoke_component_edges.sql");
 
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 pub enum Cutover {
@@ -200,7 +200,7 @@ async fn point_at(
     generation: &Generation,
     cutover: Cutover,
     by: Administrator,
-) -> crate::Result<()> {
+) -> acloud_base::Result<()> {
     let scope = generation.scope.as_str();
     let number = generation.generation;
     if cutover == Cutover::Revoke {

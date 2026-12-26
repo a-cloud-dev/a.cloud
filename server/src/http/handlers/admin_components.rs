@@ -1,8 +1,8 @@
-use acloud_core::Cloud;
-use acloud_core::plugins::{
-    self, ArtifactRef, ComponentEdge, ComponentGrant, ComponentSubscription, Cutover,
+use acloud_apps::{
+    ArtifactRef, ComponentEdge, ComponentGrant, ComponentSubscription, Cutover,
     DEFAULT_COMPONENT_SCOPE, Trust, turn,
 };
+use acloud_core::Cloud;
 use laravel::prelude::*;
 use laravel::validation::ValidRequest;
 
@@ -97,7 +97,7 @@ pub(crate) async fn registry_trust(
     let operator = Operator::arrived(&account, &arrived);
     let mut tx = cloud.base.begin();
     let whom = Trust::Registry(&registry);
-    plugins::trust(&mut tx, whom, input.trusted, &operator.by(&cloud))
+    acloud_apps::trust(&mut tx, whom, input.trusted, &operator.by(&cloud))
         .await
         .map_err(views::component_failure)?;
     tx.commit().await?;
@@ -153,7 +153,7 @@ pub(crate) async fn subscription(
         undeclared: false,
     };
     let mut tx = cloud.base.begin();
-    plugins::subscribe(
+    acloud_apps::subscribe(
         &mut tx,
         DEFAULT_COMPONENT_SCOPE,
         &subscription,
@@ -180,7 +180,7 @@ pub(crate) async fn approval(
         provider_digest: input.provider_digest,
     };
     let mut tx = cloud.base.begin();
-    plugins::approve(
+    acloud_apps::approve(
         &mut tx,
         DEFAULT_COMPONENT_SCOPE,
         &edge,
@@ -213,9 +213,9 @@ pub(crate) async fn grant(
             .digest
             .as_deref()
             .ok_or_else(|| Failure::invalid("digest", "required to grant"))?;
-        plugins::grant(&mut tx, &grant, digest, &by).await
+        acloud_apps::grant(&mut tx, &grant, digest, &by).await
     } else {
-        plugins::revoke(&mut tx, &grant, &by).await
+        acloud_apps::revoke(&mut tx, &grant, &by).await
     }
     .map_err(views::component_failure)?;
     tx.commit().await?;

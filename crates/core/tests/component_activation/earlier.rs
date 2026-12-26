@@ -1,5 +1,5 @@
+use acloud_apps::{ArtifactRef, EARLIER_EDITION_SECONDS, EARLIER_EDITIONS};
 use acloud_core::iam::By;
-use acloud_core::plugins::{self, ArtifactRef, EARLIER_EDITION_SECONDS, EARLIER_EDITIONS};
 use acloud_core::testing::committed;
 use sqlx::PgPool;
 
@@ -38,7 +38,7 @@ async fn updated(world: &World, versions: &[&'static str]) -> TestResult<Vec<Art
 
 async fn is_reachable(world: &World, edition: &ArtifactRef) -> TestResult<bool> {
     let other = ArtifactRef::new(APP, "of-no-release");
-    let found = plugins::pages::bundle(
+    let found = acloud_apps::pages::bundle(
         &mut *world.cloud.connection().await?,
         (SCOPE, &other),
         &edition.digest,
@@ -145,9 +145,9 @@ async fn an_app_whose_maker_is_no_longer_trusted_has_no_earlier_editions(db: PgP
     let editions = updated(&world, &VERSIONS[..2]).await?;
     for trusted in [false, true] {
         committed(&world.cloud, async |tx| {
-            plugins::trust(
+            acloud_apps::trust(
                 tx,
-                plugins::Trust::Authority(&authority_of(APP)),
+                acloud_apps::Trust::Authority(&authority_of(APP)),
                 trusted,
                 &By::System("test"),
             )

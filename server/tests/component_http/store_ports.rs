@@ -1,6 +1,6 @@
+use acloud_apps::{ComponentError, ComponentGrant, Which};
 use acloud_core::Cloud;
 use acloud_core::iam::By;
-use acloud_core::plugins::{self, ComponentError, ComponentGrant, Which};
 use acloud_core::testing::committed;
 use serde_json::{Value, json};
 
@@ -46,7 +46,7 @@ fn port_of<'a>(offer: &'a Value, port: &str) -> &'a Value {
 
 async fn may_listen(world: &World, plugin: &str, port: &str) -> bool {
     let cloud = world.app.resolve::<Cloud>().await;
-    let active = plugins::generation(
+    let active = acloud_apps::generation(
         &mut *cloud.connection().await.expect("generation"),
         "default",
         Which::Active,
@@ -54,7 +54,7 @@ async fn may_listen(world: &World, plugin: &str, port: &str) -> bool {
     .await
     .expect("generation")
     .expect("active");
-    plugins::holds(
+    acloud_apps::holds(
         &mut *cloud.connection().await.expect("capability"),
         "default",
         active.generation,
@@ -182,7 +182,7 @@ async fn no_port_is_allowed_without_its_number() {
     let (world, _shelf) = stocked(&[part(SCANNER, "1.0.0", ONE)]).await;
     world.take_offer(SCANNER).await;
     let cloud = world.app.resolve::<Cloud>().await;
-    let inventory = plugins::releases(&mut *cloud.connection().await.expect("inventory"))
+    let inventory = acloud_apps::releases(&mut *cloud.connection().await.expect("inventory"))
         .await
         .expect("inventory");
 
@@ -194,7 +194,7 @@ async fn no_port_is_allowed_without_its_number() {
             resource,
         };
         let refused = committed(&cloud, async |tx| {
-            plugins::grant(tx, &grant, &inventory[0].digest, &By::System("test")).await
+            acloud_apps::grant(tx, &grant, &inventory[0].digest, &By::System("test")).await
         })
         .await;
         assert!(
@@ -246,15 +246,17 @@ async fn a_port_turned_off_stays_off_when_an_update_changes_its_encryption() {
     world.take_offer(SCANNER).await;
 
     let cloud = world.app.resolve::<Cloud>().await;
-    let open = plugins::permanent_parts(&mut *cloud.connection().await.expect("parts"), "default")
-        .await
-        .expect("parts");
+    let open =
+        acloud_apps::permanent_parts(&mut *cloud.connection().await.expect("parts"), "default")
+            .await
+            .expect("parts");
     assert!(open.is_empty(), "{open:?}");
 
     let (status, body) = allow_again(&world, SCANNER, "inbound-plain").await;
     assert_eq!(status, 302, "{body}");
-    let open = plugins::permanent_parts(&mut *cloud.connection().await.expect("parts"), "default")
-        .await
-        .expect("parts");
+    let open =
+        acloud_apps::permanent_parts(&mut *cloud.connection().await.expect("parts"), "default")
+            .await
+            .expect("parts");
     assert_eq!(open.len(), 1);
 }

@@ -1,8 +1,8 @@
 use std::collections::BTreeMap;
 use std::sync::Arc;
 
+use acloud_apps::DEFAULT_COMPONENT_SCOPE;
 use acloud_core::Cloud;
-use acloud_core::plugins::{self, DEFAULT_COMPONENT_SCOPE};
 use acloud_runtime::Caller;
 use laravel::http::Method;
 use laravel::inertia::{self, Props, props};
@@ -213,7 +213,7 @@ async fn app_badges(
     only: Option<String>,
 ) -> laravel::Result<BTreeMap<String, u32>> {
     let none = BTreeMap::new();
-    let pages = plugins::pages::list(&mut *cloud.connection().await?, DEFAULT_COMPONENT_SCOPE)
+    let pages = acloud_apps::pages::list(&mut *cloud.connection().await?, DEFAULT_COMPONENT_SCOPE)
         .await
         .map_err(|error| laravel::Error::new(500, error))?;
     if pages.is_empty() {
@@ -283,7 +283,7 @@ pub(crate) async fn installed_apps(
     let Some(caller) = caller else {
         return Ok(Vec::new());
     };
-    let pages = plugins::pages::list(&mut *cloud.connection().await?, DEFAULT_COMPONENT_SCOPE)
+    let pages = acloud_apps::pages::list(&mut *cloud.connection().await?, DEFAULT_COMPONENT_SCOPE)
         .await
         .map_err(|error| laravel::Error::new(500, error))?;
     if pages.is_empty() {

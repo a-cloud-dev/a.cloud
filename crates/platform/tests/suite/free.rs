@@ -1,6 +1,6 @@
+use acloud_apps::ComponentGrant;
 use acloud_core::capabilities::{CapabilityError, grant};
 use acloud_core::iam::By;
-use acloud_core::plugins::{self, ComponentGrant};
 use acloud_core::testing::committed;
 use acloud_core::testing::plugin_sql as stmt;
 
@@ -16,7 +16,7 @@ async fn revoke(env: &Env, interface: &str) {
         resource: None,
     };
     committed(&env.cloud, async |tx| {
-        plugins::revoke(tx, &grant, &By::System("test")).await
+        acloud_apps::revoke(tx, &grant, &By::System("test")).await
     })
     .await
     .unwrap();

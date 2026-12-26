@@ -1,8 +1,8 @@
+use acloud_apps::{ArtifactRef, ComponentPageRef, LivePage};
 use acloud_core::capabilities::{
     HeldRoom, HeldStream, LiveSubject, RoomRights, RoomStanding, Watcher,
 };
 use acloud_core::identity::SessionKey;
-use acloud_core::plugins::{self, ArtifactRef, ComponentPageRef, LivePage};
 use acloud_platform::Room;
 use acloud_rights::zones::Origin;
 use acloud_runtime::{
@@ -29,7 +29,7 @@ impl Engine {
         caller: &Caller,
     ) -> Result<String, RuntimeFailure> {
         let mut c = self.cloud.connection().await?;
-        plugins::digest_of(&mut c, caller.scope.as_str(), lease.serving.number, plugin)
+        acloud_apps::digest_of(&mut c, caller.scope.as_str(), lease.serving.number, plugin)
             .await?
             .ok_or(RuntimeFailure::NoEndpoint)
     }
@@ -53,7 +53,7 @@ impl Engine {
             .authorize_entry(&entry)
             .await
             .map_err(denied)?;
-        let page = plugins::pages::page(&mut *self.cloud.connection().await?, plugin, &digest)
+        let page = acloud_apps::pages::page(&mut *self.cloud.connection().await?, plugin, &digest)
             .await?
             .ok_or(RuntimeFailure::NoEndpoint)?;
         Ok((digest, page))
@@ -104,7 +104,8 @@ impl ComponentRuntime {
 impl Flight {
     pub(crate) async fn logo_of(&self, plugin: &str) -> Result<Option<String>, RuntimeFailure> {
         let found =
-            plugins::artwork::logo(&mut *self.engine().cloud.connection().await?, plugin).await?;
+            acloud_apps::artwork::logo(&mut *self.engine().cloud.connection().await?, plugin)
+                .await?;
         Ok(found.map(|file| logo_address(plugin, &file.sha256)))
     }
 
@@ -137,7 +138,7 @@ impl Flight {
         let engine = self.engine();
         let (digest, _) = engine.open_page(&lease, plugin, caller).await?;
         let running = ArtifactRef::new(plugin, digest);
-        plugins::pages::bundle(
+        acloud_apps::pages::bundle(
             &mut *engine.cloud.connection().await?,
             (caller.scope.as_str(), &running),
             bundle_digest,

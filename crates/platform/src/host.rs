@@ -75,7 +75,7 @@ impl Host {
                 public_url: outside.public_url.trim_end_matches('/').into(),
             },
             db,
-            proof: cloud.plugins.proof(),
+            proof: cloud.proof.clone(),
         }
     }
 

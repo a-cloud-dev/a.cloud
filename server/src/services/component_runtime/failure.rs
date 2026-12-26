@@ -1,4 +1,4 @@
-use acloud_core::plugins::ComponentError;
+use acloud_apps::ComponentError;
 
 use super::platform::SchemaFailure;
 

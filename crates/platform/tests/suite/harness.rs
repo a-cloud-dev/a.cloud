@@ -4,10 +4,8 @@ use acloud_core::testing::plugin_sql as stmt;
 use std::sync::{Arc, Mutex};
 use std::time::Duration;
 
+use acloud_apps::{ArtifactRef, ComponentGrant, ComponentSubscription, DEFAULT_COMPONENT_SCOPE};
 use acloud_core::capabilities::FREE_INTERFACES;
-use acloud_core::plugins::{
-    self, ArtifactRef, ComponentGrant, ComponentSubscription, DEFAULT_COMPONENT_SCOPE,
-};
 use acloud_core::testing::{TestDatabase, create_database};
 use acloud_core::users::NewUser;
 use acloud_core::{Cloud, CloudConfig};
@@ -176,7 +174,7 @@ async fn grant_signing(cloud: &Cloud, artifact: &ArtifactRef, name: &str) {
         resource: Some(name),
     };
     committed(&cloud, async |tx| {
-        plugins::grant(tx, &signing, &artifact.digest, &By::System("test")).await
+        acloud_apps::grant(tx, &signing, &artifact.digest, &By::System("test")).await
     })
     .await
     .unwrap();
@@ -187,7 +185,7 @@ pub async fn activate(cloud: &Cloud, artifacts: &[ArtifactRef]) -> i64 {
         for (source, name) in SUBSCRIBED {
             let approved = subscription(artifact, source, name);
             committed(&cloud, async |tx| {
-                plugins::subscribe(tx, SCOPE, &approved, &By::System("test")).await
+                acloud_apps::subscribe(tx, SCOPE, &approved, &By::System("test")).await
             })
             .await
             .unwrap();
@@ -207,7 +205,7 @@ pub async fn activate(cloud: &Cloud, artifacts: &[ArtifactRef]) -> i64 {
                 resource: None,
             };
             committed(&cloud, async |tx| {
-                plugins::grant(tx, &grant, &artifact.digest, &By::System("test")).await
+                acloud_apps::grant(tx, &grant, &artifact.digest, &By::System("test")).await
             })
             .await
             .unwrap();
@@ -223,7 +221,7 @@ pub async fn activate(cloud: &Cloud, artifacts: &[ArtifactRef]) -> i64 {
                 resource: Some(host),
             };
             committed(&cloud, async |tx| {
-                plugins::grant(tx, &grant, &artifact.digest, &By::System("test")).await
+                acloud_apps::grant(tx, &grant, &artifact.digest, &By::System("test")).await
             })
             .await
             .unwrap();

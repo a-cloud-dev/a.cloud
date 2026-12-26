@@ -1,5 +1,5 @@
+use acloud_apps::ComponentPageRef;
 use acloud_core::Cloud;
-use acloud_core::plugins::{self, ComponentPageRef};
 use acloud_platform::now_millis;
 use axum::Extension;
 use axum::body::Bytes;
@@ -70,7 +70,7 @@ pub(crate) async fn logo(
     headers: HeaderMap,
     cloud: Inject<Cloud>,
 ) -> Result<axum::response::Response> {
-    let file = plugins::artwork::logo(&mut *cloud.connection().await?, &plugin)
+    let file = acloud_apps::artwork::logo(&mut *cloud.connection().await?, &plugin)
         .await?
         .filter(|file| file.sha256 == sha256)
         .ok_or_else(|| Failure::from(laravel::abort(404)))?;

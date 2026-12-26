@@ -1,10 +1,12 @@
 use std::sync::Arc;
 
-use super::super::Served;
+use acloud_base::rights::{Kept, Proof};
+use sqlx::PgPool;
+
 use super::claims::ServedPath;
 
-const PATHS: &str = include_str!("../../../sql/plugins/served_paths.sql");
-const COMPLIANCE: &str = include_str!("../../../sql/plugins/compliance_words.sql");
+const PATHS: &str = include_str!("../sql/served_paths.sql");
+const COMPLIANCE: &str = include_str!("../sql/compliance_words.sql");
 
 #[derive(Debug, Default)]
 pub struct ServedTable {
@@ -13,7 +15,7 @@ pub struct ServedTable {
 }
 
 #[derive(Debug)]
-pub(crate) struct Loaded {
+struct Loaded {
     scope: String,
     table: Arc<ServedTable>,
 }
@@ -31,8 +33,22 @@ impl ServedTable {
     }
 }
 
+#[derive(Clone)]
+pub struct Served {
+    db: PgPool,
+    served: Kept<Loaded>,
+}
+
 impl Served {
-    pub async fn table(&self, scope: &str) -> crate::Result<Arc<ServedTable>> {
+    #[must_use]
+    pub fn new(db: PgPool, proof: Proof) -> Self {
+        Self {
+            db,
+            served: Kept::under(proof),
+        }
+    }
+
+    pub async fn table(&self, scope: &str) -> acloud_base::Result<Arc<ServedTable>> {
         let held = self
             .served
             .current()
@@ -44,7 +60,7 @@ impl Served {
         }
     }
 
-    pub async fn fresh(&self, scope: &str) -> crate::Result<Arc<ServedTable>> {
+    pub async fn fresh(&self, scope: &str) -> acloud_base::Result<Arc<ServedTable>> {
         let asked = self.served.moment();
         let table = Arc::new(ServedTable {
             paths: sqlx::query_as(PATHS)

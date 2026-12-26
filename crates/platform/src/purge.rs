@@ -3,7 +3,7 @@ use acloud_base::{Db, Tx};
 use acloud_core::capabilities::audit::record;
 use acloud_core::capabilities::{CapabilityError, CapabilityResult, authorization};
 use acloud_core::iam::By;
-use acloud_core::{Cloud, outgoing, plugins};
+use acloud_core::{Cloud, outgoing};
 use acloud_store::Stores;
 use serde_json::json;
 
@@ -52,10 +52,10 @@ pub async fn purge_app(
     let c = tx.conn().await?;
     let operator = by.administering(c).await?;
     acloud_store::lock_app(c, app).await?;
-    if plugins::installed_app(c, app).await?.is_some() {
+    if acloud_apps::installed_app(c, app).await?.is_some() {
         return Err(CapabilityError::Conflict("remove the app first".into()));
     }
-    if !plugins::left_behind(c)
+    if !acloud_apps::left_behind(c)
         .await?
         .iter()
         .any(|left| left.id == app)
@@ -67,7 +67,7 @@ pub async fn purge_app(
     authorization::forget(c, app).await?;
     outgoing::forget(c, app).await?;
     forget_app(c, app).await?;
-    plugins::forget(&mut tx, app, by).await?;
+    acloud_apps::forget(&mut tx, app, by).await?;
     acloud_store::forget(&mut tx, app).await?;
     let c = tx.conn().await?;
     record(c, operator.id(), "component.purge_data", app, json!({})).await?;

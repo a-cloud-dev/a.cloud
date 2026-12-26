@@ -1,11 +1,11 @@
-use acloud_core::plugins::{self, ComponentError, Cutover, Expected, Generation, ResolveError, To};
+use acloud_apps::{ComponentError, Cutover, Expected, Generation, ResolveError, To};
 use sqlx::PgPool;
 
 use crate::support::{Chain, SCOPE, STORE, TestResult, World, authority_of, chain, spec, world};
 
 pub async fn roll_back(world: &World, generation: i64) -> Result<Generation, ComponentError> {
     let expected = Expected::Revision(
-        plugins::standing(&mut *world.cloud.connection().await?, SCOPE)
+        acloud_apps::standing(&mut *world.cloud.connection().await?, SCOPE)
             .await?
             .revision,
     );

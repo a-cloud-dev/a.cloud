@@ -31,7 +31,7 @@ impl Held {
         tx: &mut PgConnection,
         scope: &str,
         active: i64,
-    ) -> crate::Result<Self> {
+    ) -> acloud_base::Result<Self> {
         let graph = load_graph(tx, scope, active).await?;
         Ok(graph.map_or_else(Self::default, |(_, graph)| Self::of(graph)))
     }

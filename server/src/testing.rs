@@ -1,9 +1,9 @@
 use acloud_core::testing::committed;
 use std::future::Future;
 
+use acloud_apps::{ComponentArtifact, ComponentStaging, PluginRegistry};
 use acloud_core::Cloud;
 use acloud_core::iam::By;
-use acloud_core::plugins::{self, ComponentArtifact, ComponentStaging, PluginRegistry};
 use acloud_plugins::RegistryPackageEntry;
 use laravel::Application;
 use laravel::foundation::ApplicationBuilder;
@@ -108,7 +108,7 @@ pub async fn stage_component(
         registry_id: Some(&registry.id),
     };
     committed(&cloud, async |tx| {
-        plugins::stage(tx, &staging, &By::System("test")).await
+        acloud_apps::stage(tx, &staging, &By::System("test")).await
     })
     .await
     .map_err(|error| error.to_string())

@@ -1,4 +1,4 @@
-use acloud_core::plugins::KEPT_EARLIER_GENERATIONS;
+use acloud_apps::KEPT_EARLIER_GENERATIONS;
 use sqlx::PgPool;
 
 use crate::support::{STORE, TestResult, World, chain, spec, world};

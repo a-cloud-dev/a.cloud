@@ -9,8 +9,8 @@ use super::check_scope;
 use super::error::ComponentError;
 use super::generations::lock_scope;
 
-const DECLARES: &str = include_str!("../../../sql/plugins/component_declares_capability.sql");
-const ALLOWS: &str = include_str!("../../../sql/plugins/component_capability.sql");
+const DECLARES: &str = include_str!("../sql/component_declares_capability.sql");
+const ALLOWS: &str = include_str!("../sql/component_capability.sql");
 
 #[derive(Clone, Copy)]
 pub struct ComponentGrant<'a> {
@@ -21,14 +21,17 @@ pub struct ComponentGrant<'a> {
 }
 
 impl ComponentGrant<'_> {
-    fn stored_resource(&self) -> crate::Result<&str> {
+    fn stored_resource(&self) -> acloud_base::Result<&str> {
         match self.resource {
-            Some("") => Err(crate::Error::invalid("resource", "use none, not empty")),
+            Some("") => Err(acloud_base::Error::invalid(
+                "resource",
+                "use none, not empty",
+            )),
             resource => Ok(resource.unwrap_or_default()),
         }
     }
 
-    fn stored(&self) -> crate::Result<Grant<'_>> {
+    fn stored(&self) -> acloud_base::Result<Grant<'_>> {
         Ok(Grant {
             scope: self.scope,
             app: self.plugin,
@@ -45,7 +48,7 @@ pub async fn holds(
     plugin: &str,
     capability: &str,
     resource: Option<&str>,
-) -> crate::Result<bool> {
+) -> acloud_base::Result<bool> {
     if !is_known_capability(capability) {
         return Ok(false);
     }

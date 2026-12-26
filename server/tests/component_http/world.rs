@@ -4,8 +4,8 @@ use acloud_core::testing::committed;
 use std::path::Path;
 use std::time::Duration;
 
+use acloud_apps::PluginRegistry;
 use acloud_core::Cloud;
-use acloud_core::plugins::{self, PluginRegistry};
 use acloud_plugins::{
     RegistryPackageEntry, artwork, build_acpkg, sha256_hex, sign_bytes, verify_component_package,
 };
@@ -269,7 +269,7 @@ impl World {
         };
         let cloud = self.app.resolve::<Cloud>().await;
         committed(&cloud, async |tx| {
-            plugins::registries::upsert(tx, &registry, &By::System("test")).await
+            acloud_apps::registries::upsert(tx, &registry, &By::System("test")).await
         })
         .await
         .expect("seed registry");

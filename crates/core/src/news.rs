@@ -7,7 +7,7 @@ use tokio::sync::{OnceCell, mpsc, watch};
 
 use crate::error::Result;
 use crate::events::{EventBus, EventEnvelope};
-use crate::plugins::DEFAULT_COMPONENT_SCOPE;
+use acloud_apps::DEFAULT_COMPONENT_SCOPE;
 
 const CHANNEL: &str = "acloud_news";
 const LIVE: &str = "acloud_plugin_live";

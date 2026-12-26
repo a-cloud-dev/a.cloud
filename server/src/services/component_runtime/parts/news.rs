@@ -1,7 +1,7 @@
 use std::sync::{Arc, Weak};
 use std::time::Duration;
 
-use acloud_core::plugins::DEFAULT_COMPONENT_SCOPE;
+use acloud_apps::DEFAULT_COMPONENT_SCOPE;
 use acloud_platform::{HeardNews, NewsFeed, PluginNews};
 use tokio_util::sync::CancellationToken;
 

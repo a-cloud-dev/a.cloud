@@ -1,5 +1,5 @@
+use acloud_apps::DEFAULT_COMPONENT_SCOPE;
 use acloud_core::Cloud;
-use acloud_core::plugins::DEFAULT_COMPONENT_SCOPE;
 use acloud_platform::secrets;
 use app::support::Account;
 use laravel::testing::prelude::*;

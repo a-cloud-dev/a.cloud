@@ -3,18 +3,18 @@ use std::collections::HashMap;
 use serde_json::Value;
 use sqlx::PgConnection;
 
-use crate::error::Result;
+use acloud_base::Result;
 
-use super::super::artwork::INSTALLED_ARTWORK;
+use super::artwork::INSTALLED_ARTWORK;
 use super::assets::{AssetVariant, LiveAsset, StoredAsset, store_assets};
 use super::earlier::oldest;
 use super::resolve::ArtifactRef;
 
-const SURFACE: &str = include_str!("../../../sql/plugins/component_surface.sql");
-const ASSET: &str = include_str!("../../../sql/plugins/component_asset.sql");
-const EARLIER_SURFACE: &str = include_str!("../../../sql/plugins/earlier_surface.sql");
-const EARLIER_ASSET: &str = include_str!("../../../sql/plugins/earlier_asset.sql");
-const EARLIER_BUNDLE: &str = include_str!("../../../sql/plugins/earlier_bundle.sql");
+const SURFACE: &str = include_str!("../sql/component_surface.sql");
+const ASSET: &str = include_str!("../sql/component_asset.sql");
+const EARLIER_SURFACE: &str = include_str!("../sql/earlier_surface.sql");
+const EARLIER_ASSET: &str = include_str!("../sql/earlier_asset.sql");
+const EARLIER_BUNDLE: &str = include_str!("../sql/earlier_bundle.sql");
 
 #[derive(Clone, Copy, Debug)]
 pub struct Edition<'a> {
@@ -85,7 +85,7 @@ impl ComponentPageRef {
     }
 }
 
-pub(crate) async fn page_versions(
+pub async fn page_versions(
     conn: &mut PgConnection,
     pages: &[(&str, &str)],
 ) -> Result<HashMap<(String, String), String>> {

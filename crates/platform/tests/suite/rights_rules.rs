@@ -1,10 +1,10 @@
+use acloud_apps::ComponentGrant;
 use acloud_base::rights::noting_rights;
 use acloud_core::capabilities::{
     CapabilityError, Grantee, LiveSubject, PeopleAsked, Principal, Resource, Watcher,
 };
 use acloud_core::iam::By;
 use acloud_core::iam::{Condition, Effect, RuleFields};
-use acloud_core::plugins::{self, ComponentGrant};
 use acloud_core::testing::committed;
 use acloud_core::testing::rights::raising_tables;
 
@@ -316,7 +316,7 @@ async fn every_write_of_a_right_is_noted_for_the_answer_to_wait_for() {
     let (_, disabled) = noting_rights(set_disabled(&env, true)).await;
     let (_, ruled) = noting_rights(deny(&env, env.bob, "read")).await;
     let (_, revoked) = noting_rights(committed(&env.cloud, async |tx| {
-        plugins::revoke(tx, &grant, &By::System("test")).await
+        acloud_apps::revoke(tx, &grant, &By::System("test")).await
     }))
     .await;
     let (_, switched) = noting_rights(turn(&env.cloud, NOTES, false)).await;

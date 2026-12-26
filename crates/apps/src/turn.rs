@@ -11,7 +11,7 @@ use super::generations::{ScopeState, load_graph, lock_scope};
 use super::resolve::{ArtifactRef, Graph};
 use super::switch::{Cutover, Switch, apply};
 
-const SERVING: &str = include_str!("../../../sql/plugins/component_serving_scopes.sql");
+const SERVING: &str = include_str!("../sql/component_serving_scopes.sql");
 
 struct Served {
     scope: String,
@@ -109,9 +109,11 @@ async fn refuse_running(tx: &mut PgConnection, plugin: &str) -> Result<(), Compo
     .bind(plugin)
     .fetch_optional(tx)
     .await?
-    .ok_or(crate::Error::NotFound)?;
+    .ok_or(acloud_base::Error::NotFound)?;
     if is_on {
-        return Err(crate::Error::invalid("plugin", "switch it off before removing it").into());
+        return Err(
+            acloud_base::Error::invalid("plugin", "switch it off before removing it").into(),
+        );
     }
     Ok(())
 }
@@ -122,9 +124,11 @@ fn refuse_needed(graph: &Graph, plugin: &str) -> Result<(), ComponentError> {
         .iter()
         .find(|edge| edge.provider == plugin && edge.required)
     {
-        Some(edge) => {
-            Err(crate::Error::invalid("plugin", format!("{} still needs it", edge.consumer)).into())
-        }
+        Some(edge) => Err(acloud_base::Error::invalid(
+            "plugin",
+            format!("{} still needs it", edge.consumer),
+        )
+        .into()),
         None => Ok(()),
     }
 }
@@ -140,7 +144,7 @@ async fn remove(tx: &mut PgConnection, plugin: &str) -> Result<(), ComponentErro
     .await?;
     sqlx::query("UPDATE plugin_data_owners SET removed_at = $2 WHERE plugin_id = $1")
         .bind(plugin)
-        .bind(crate::secret::unix_now())
+        .bind(acloud_base::secret::unix_now())
         .execute(&mut *tx)
         .await?;
     sqlx::query("DELETE FROM plugins WHERE id = $1")

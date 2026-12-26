@@ -3,8 +3,8 @@ use acloud_people::By;
 use serde_json::Value;
 use sqlx::PgConnection;
 
-use crate::error::{Error, Result};
-use crate::secret::unix_now;
+use acloud_base::secret::unix_now;
+use acloud_base::{Error, Result};
 
 use super::model::{PluginRegistry, is_registry_key};
 

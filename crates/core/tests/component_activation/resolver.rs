@@ -1,4 +1,4 @@
-use acloud_core::plugins::{
+use acloud_apps::{
     ArtifactRef, ComponentCandidate, ComponentEdge, ComponentImport, MAX_COMPONENT_DEPTH,
     MAX_COMPONENT_NODES, ResolveError, resolve_components,
 };

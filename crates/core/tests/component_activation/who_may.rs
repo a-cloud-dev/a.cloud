@@ -1,10 +1,10 @@
-use acloud_base::{Ctx, Error};
-use acloud_core::iam::{By, Client};
-use acloud_core::plugins::{
-    self, ArtifactRef, ComponentArtifact, ComponentError, ComponentGrant, ComponentInstall,
+use acloud_apps::{
+    ArtifactRef, ComponentArtifact, ComponentError, ComponentGrant, ComponentInstall,
     ComponentStaging, ComponentSubscription, Cutover, Expected, PluginRegistry, To, switch, turn,
     uninstall,
 };
+use acloud_base::{Ctx, Error};
+use acloud_core::iam::{By, Client};
 use acloud_core::testing::committed;
 use acloud_core::users::NewUser;
 use serde_json::json;
@@ -49,7 +49,7 @@ fn staging<'a>(app: &'a ArtifactRef, manifest: &'a serde_json::Value) -> Compone
 }
 
 async fn trying_installs(world: &World, chain: &Chain, by: &By<'_>) -> TestResult<Tried> {
-    let expected_revision = plugins::standing(&mut *world.cloud.connection().await?, SCOPE)
+    let expected_revision = acloud_apps::standing(&mut *world.cloud.connection().await?, SCOPE)
         .await?
         .revision;
     let artifacts = chain.all().map(Clone::clone);
@@ -67,30 +67,30 @@ async fn trying_installs(world: &World, chain: &Chain, by: &By<'_>) -> TestResul
         turn_on: false,
     };
     let planned =
-        plugins::plan_switch(&world.cloud.base, SCOPE, &artifacts, &By::System("test")).await?;
+        acloud_apps::plan_switch(&world.cloud.base, SCOPE, &artifacts, &By::System("test")).await?;
     Ok(vec![
         (
             "plan_switch",
-            plugins::plan_switch(&world.cloud.base, SCOPE, &artifacts, by)
+            acloud_apps::plan_switch(&world.cloud.base, SCOPE, &artifacts, by)
                 .await
                 .map(drop),
         ),
         (
             "plan",
-            plugins::plan(&world.cloud.base, &install, by)
+            acloud_apps::plan(&world.cloud.base, &install, by)
                 .await
                 .map(drop),
         ),
         (
             "preview",
-            plugins::preview(&world.cloud.base, SCOPE, &install.staging, by)
+            acloud_apps::preview(&world.cloud.base, SCOPE, &install.staging, by)
                 .await
                 .map(drop),
         ),
         (
             "stage",
             committed(&world.cloud, async |tx| {
-                plugins::stage(tx, &install.staging, by).await
+                acloud_apps::stage(tx, &install.staging, by).await
             })
             .await
             .map(drop),
@@ -98,7 +98,7 @@ async fn trying_installs(world: &World, chain: &Chain, by: &By<'_>) -> TestResul
         (
             "install",
             committed(&world.cloud, async |tx| {
-                plugins::install(tx, &install, &planned, by).await
+                acloud_apps::install(tx, &install, &planned, by).await
             })
             .await
             .map(drop),
@@ -107,7 +107,7 @@ async fn trying_installs(world: &World, chain: &Chain, by: &By<'_>) -> TestResul
 }
 
 async fn trying_generations(world: &World, chain: &Chain, by: &By<'_>) -> TestResult<Tried> {
-    let expected_revision = plugins::standing(&mut *world.cloud.connection().await?, SCOPE)
+    let expected_revision = acloud_apps::standing(&mut *world.cloud.connection().await?, SCOPE)
         .await?
         .revision;
     let artifacts = chain.all().map(Clone::clone);
@@ -137,7 +137,7 @@ async fn trying_switches(world: &World, by: &By<'_>) -> Tried {
         (
             "trust_authority",
             committed(&world.cloud, async |tx| {
-                plugins::trust(tx, plugins::Trust::Authority("stranger"), true, by).await
+                acloud_apps::trust(tx, acloud_apps::Trust::Authority("stranger"), true, by).await
             })
             .await
             .map_err(Into::into),
@@ -166,28 +166,28 @@ async fn trying_permissions(world: &World, chain: &Chain, by: &By<'_>) -> Tried 
         (
             "grant",
             committed(&world.cloud, async |tx| {
-                plugins::grant(tx, &grant, &chain.app.digest, by).await
+                acloud_apps::grant(tx, &grant, &chain.app.digest, by).await
             })
             .await,
         ),
         (
             "revoke",
             committed(&world.cloud, async |tx| {
-                plugins::revoke(tx, &grant, by).await
+                acloud_apps::revoke(tx, &grant, by).await
             })
             .await,
         ),
         (
             "approve",
             committed(&world.cloud, async |tx| {
-                plugins::approve(tx, SCOPE, &chain.query, false, by).await
+                acloud_apps::approve(tx, SCOPE, &chain.query, false, by).await
             })
             .await,
         ),
         (
             "subscribe",
             committed(&world.cloud, async |tx| {
-                plugins::subscribe(tx, SCOPE, &heard, by).await
+                acloud_apps::subscribe(tx, SCOPE, &heard, by).await
             })
             .await,
         ),
@@ -210,7 +210,7 @@ async fn trying_sources(world: &World, by: &By<'_>) -> Tried {
         (
             "upsert",
             committed(&world.cloud, async |tx| {
-                plugins::registries::upsert(tx, &source, by).await
+                acloud_apps::registries::upsert(tx, &source, by).await
             })
             .await
             .map(drop),
@@ -218,28 +218,28 @@ async fn trying_sources(world: &World, by: &By<'_>) -> Tried {
         (
             "record_sync",
             committed(&world.cloud, async |tx| {
-                plugins::registries::record_sync(tx, "source", "", by).await
+                acloud_apps::registries::record_sync(tx, "source", "", by).await
             })
             .await,
         ),
         (
             "keep_index",
             committed(&world.cloud, async |tx| {
-                plugins::registries::keep_index(tx, "source", "", &json!({}), by).await
+                acloud_apps::registries::keep_index(tx, "source", "", &json!({}), by).await
             })
             .await,
         ),
         (
             "replace",
             committed(&world.cloud, async |tx| {
-                plugins::artwork::replace(tx, "registry:source", &[], by).await
+                acloud_apps::artwork::replace(tx, "registry:source", &[], by).await
             })
             .await,
         ),
         (
             "trust_registry",
             committed(&world.cloud, async |tx| {
-                plugins::trust(tx, plugins::Trust::Registry("source"), true, by).await
+                acloud_apps::trust(tx, acloud_apps::Trust::Registry("source"), true, by).await
             })
             .await
             .map_err(|error| match error {

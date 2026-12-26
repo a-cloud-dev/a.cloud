@@ -2,8 +2,8 @@ use std::collections::HashSet;
 use std::sync::Arc;
 
 use crate::support::by::Operator;
+use acloud_apps::{ArtifactRef, DEFAULT_COMPONENT_SCOPE};
 use acloud_core::capabilities::CapabilityError;
-use acloud_core::plugins::{ArtifactRef, DEFAULT_COMPONENT_SCOPE};
 use acloud_platform::{ApprovedServer, Host, NewSecret, SettingChange, purge_app};
 use laravel::task;
 use tokio::sync::OwnedRwLockReadGuard;
@@ -75,7 +75,7 @@ impl Flight {
     pub(crate) async fn switch(
         &self,
         switch: Switch,
-    ) -> Result<acloud_core::plugins::Generation, RuntimeFailure> {
+    ) -> Result<acloud_apps::Generation, RuntimeFailure> {
         let flight = self.clone();
         task::spawn(async move { flight.engine.switch(switch).await })
             .await
@@ -85,7 +85,7 @@ impl Flight {
     pub(crate) async fn install(
         &self,
         install: AppInstall,
-    ) -> Result<acloud_core::plugins::Generation, RuntimeFailure> {
+    ) -> Result<acloud_apps::Generation, RuntimeFailure> {
         let flight = self.clone();
         task::spawn(async move { flight.engine.install_app(install).await })
             .await

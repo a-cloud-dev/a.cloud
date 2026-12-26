@@ -5,10 +5,10 @@ use std::slice;
 use std::sync::{Arc, Weak};
 use std::time::Duration;
 
+use acloud_apps::DEFAULT_COMPONENT_SCOPE;
 use acloud_base::Error;
 use acloud_base::audit::{Event, Outcome};
 use acloud_core::Cloud;
-use acloud_core::plugins::DEFAULT_COMPONENT_SCOPE;
 use acloud_core::users::User;
 use acloud_platform::{ClientConfig, Outward};
 use acloud_rights::AllowedOutgoing;

@@ -1,7 +1,7 @@
 use acloud_base::Tx;
 use acloud_people::By;
 
-use crate::Result;
+use acloud_base::Result;
 use sqlx::PgConnection;
 
 const LEFT: &str = "SELECT d.plugin_id AS id, d.name, d.removed_at,

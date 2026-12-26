@@ -1,5 +1,5 @@
+use acloud_apps::{ComponentError, ComponentGrant};
 use acloud_core::iam::By;
-use acloud_core::plugins::{self, ComponentError, ComponentGrant};
 use acloud_core::testing::committed;
 use acloud_rights::{KNOWN_CAPABILITIES, SERVICE_IDENTITY_CAPABILITY};
 use serde_json::json;
@@ -24,7 +24,7 @@ async fn allowed(
     capability: &str,
     resource: Option<&str>,
 ) -> TestResult<bool> {
-    Ok(plugins::holds(
+    Ok(acloud_apps::holds(
         &mut *world.cloud.connection().await?,
         SCOPE,
         generation,
@@ -43,7 +43,7 @@ async fn capabilities_are_denied_by_default_and_bound_to_the_declaration(db: PgP
     world.activate(&[&app]).await?;
     assert!(!allowed(&world, 1, BLOBS, None).await?);
     let undeclared = committed(&world.cloud, async |tx| {
-        plugins::grant(
+        acloud_apps::grant(
             tx,
             &grant("acloud:platform/identity", None),
             &app.digest,
@@ -54,7 +54,7 @@ async fn capabilities_are_denied_by_default_and_bound_to_the_declaration(db: PgP
     .await;
     assert!(matches!(undeclared, Err(ComponentError::NotDeclared)));
     committed(&world.cloud, async |tx| {
-        plugins::grant(
+        acloud_apps::grant(
             tx,
             &grant(BLOBS, Some("folder:7")),
             &app.digest,
@@ -67,12 +67,12 @@ async fn capabilities_are_denied_by_default_and_bound_to_the_declaration(db: PgP
     assert!(!allowed(&world, 1, BLOBS, Some("folder:8")).await?);
     assert!(!allowed(&world, 1, BLOBS, None).await?);
     committed(&world.cloud, async |tx| {
-        plugins::grant(tx, &grant(BLOBS, None), &app.digest, &By::System("test")).await
+        acloud_apps::grant(tx, &grant(BLOBS, None), &app.digest, &By::System("test")).await
     })
     .await?;
     assert!(allowed(&world, 1, BLOBS, Some("folder:8")).await?);
     assert!(
-        !plugins::holds(
+        !acloud_apps::holds(
             &mut *world.cloud.connection().await?,
             "other",
             1,
@@ -83,7 +83,7 @@ async fn capabilities_are_denied_by_default_and_bound_to_the_declaration(db: PgP
         .await?
     );
     committed(&world.cloud, async |tx| {
-        plugins::grant(tx, &grant("http", None), &app.digest, &By::System("test")).await
+        acloud_apps::grant(tx, &grant("http", None), &app.digest, &By::System("test")).await
     })
     .await?;
     assert!(allowed(&world, 1, "http", Some("api.example.test")).await?);
@@ -95,7 +95,7 @@ async fn capabilities_are_denied_by_default_and_bound_to_the_declaration(db: PgP
     assert!(!allowed(&world, 2, BLOBS, None).await?);
     assert!(allowed(&world, 1, BLOBS, None).await?);
     committed(&world.cloud, async |tx| {
-        plugins::revoke(tx, &grant(BLOBS, None), &By::System("test")).await
+        acloud_apps::revoke(tx, &grant(BLOBS, None), &By::System("test")).await
     })
     .await?;
     assert!(!allowed(&world, 1, BLOBS, Some("folder:8")).await?);
@@ -112,12 +112,12 @@ async fn a_service_identity_needs_its_own_grant_and_ends_with_the_plugin(db: PgP
     let app = world.stage(spec("app").manifest(manifest)).await?;
     world.activate(&[&app]).await?;
     committed(&world.cloud, async |tx| {
-        plugins::grant(tx, &grant(BLOBS, None), &app.digest, &By::System("test")).await
+        acloud_apps::grant(tx, &grant(BLOBS, None), &app.digest, &By::System("test")).await
     })
     .await?;
     assert!(!allowed(&world, 1, SERVICE_IDENTITY_CAPABILITY, None).await?);
     committed(&world.cloud, async |tx| {
-        plugins::grant(
+        acloud_apps::grant(
             tx,
             &grant(SERVICE_IDENTITY_CAPABILITY, None),
             &app.digest,
@@ -154,7 +154,7 @@ async fn only_known_capabilities_can_be_granted_or_count(db: PgPool) -> TestResu
             other => named(other),
         };
         committed(&world.cloud, async |tx| {
-            plugins::grant(
+            acloud_apps::grant(
                 tx,
                 &grant(capability, resource),
                 &app.digest,
@@ -165,7 +165,7 @@ async fn only_known_capabilities_can_be_granted_or_count(db: PgPool) -> TestResu
         .await?;
     }
     let unknown = committed(&world.cloud, async |tx| {
-        plugins::grant(
+        acloud_apps::grant(
             tx,
             &grant("vendor:unheard", None),
             &app.digest,
@@ -204,16 +204,16 @@ async fn turning_a_port_off_takes_it_back_for_every_version(db: PgPool) -> TestR
         grant("inbound", Some("7400")),
     );
     committed(&world.cloud, async |tx| {
-        plugins::grant(tx, &plain, &old.digest, &By::System("test")).await
+        acloud_apps::grant(tx, &plain, &old.digest, &By::System("test")).await
     })
     .await?;
     committed(&world.cloud, async |tx| {
-        plugins::grant(tx, &encrypted, &new.digest, &By::System("test")).await
+        acloud_apps::grant(tx, &encrypted, &new.digest, &By::System("test")).await
     })
     .await?;
 
     committed(&world.cloud, async |tx| {
-        plugins::revoke(tx, &encrypted, &By::System("test")).await
+        acloud_apps::revoke(tx, &encrypted, &By::System("test")).await
     })
     .await?;
 

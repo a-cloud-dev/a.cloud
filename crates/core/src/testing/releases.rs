@@ -1,16 +1,14 @@
 use crate::iam::By;
-use crate::plugins::{self, Trust, Which};
 use crate::testing::committed;
+use acloud_apps::{Trust, Which};
 use acloud_rights::{Actor, Hop, Verdict, Who};
 use std::error::Error;
 
-use crate::{
-    Cloud, CloudConfig,
-    plugins::{
-        ArtifactRef, ComponentArtifact, ComponentEdge, ComponentError, ComponentImport,
-        ComponentStaging, Cutover, DEFAULT_COMPONENT_SCOPE, Expected, Generation, Plugins, To,
-        switch, turn, uninstall,
-    },
+use crate::{Cloud, CloudConfig};
+use acloud_apps::{
+    ArtifactRef, ComponentArtifact, ComponentEdge, ComponentError, ComponentImport,
+    ComponentStaging, Cutover, DEFAULT_COMPONENT_SCOPE, Expected, Generation, To, switch, turn,
+    uninstall,
 };
 use acloud_files::blobs::BlobStream;
 use bytes::Bytes;
@@ -23,7 +21,6 @@ pub const SCOPE: &str = DEFAULT_COMPONENT_SCOPE;
 
 pub struct World {
     pub cloud: Cloud,
-    pub plugins: Plugins,
     pub db: PgPool,
     _dir: tempfile::TempDir,
 }
@@ -32,7 +29,6 @@ pub fn world(db: PgPool) -> TestResult<World> {
     let dir = tempfile::tempdir()?;
     let cloud = Cloud::with_pool(db.clone(), dir.path())?;
     Ok(World {
-        plugins: cloud.plugins.clone(),
         cloud,
         db,
         _dir: dir,
@@ -105,7 +101,6 @@ pub async fn empty_world(base: &PgPool) -> TestResult<World> {
     })
     .await?;
     Ok(World {
-        plugins: cloud.plugins.clone(),
         db: cloud.db.clone(),
         cloud,
         _dir: dir,
@@ -120,7 +115,7 @@ impl World {
     pub async fn admit(&self, staging: &ComponentStaging<'_>) -> Result<(), ComponentError> {
         let by = By::System("test");
         committed(&self.cloud, async |tx| {
-            plugins::stage(tx, staging, &by).await
+            acloud_apps::stage(tx, staging, &by).await
         })
         .await
     }
@@ -128,7 +123,7 @@ impl World {
     pub async fn trust(&self, authority: &str, is_trusted: bool) -> Result<(), ComponentError> {
         let (whom, by) = (Trust::Authority(authority), By::System("test"));
         committed(&self.cloud, async |tx| {
-            plugins::trust(tx, whom, is_trusted, &by).await
+            acloud_apps::trust(tx, whom, is_trusted, &by).await
         })
         .await
     }
@@ -146,7 +141,7 @@ impl World {
             .collect();
         let exports: Vec<_> = spec.exports.iter().map(|id| (*id).to_owned()).collect();
         committed(&self.cloud, async |tx| {
-            plugins::stage(
+            acloud_apps::stage(
                 tx,
                 &ComponentStaging {
                     artifact: ComponentArtifact {
@@ -222,7 +217,7 @@ impl World {
     ) -> TestResult<ComponentEdge> {
         let edge = edge(consumer, interface, provider);
         committed(&self.cloud, async |tx| {
-            plugins::approve(tx, scope, &edge, true, &By::System("test")).await
+            acloud_apps::approve(tx, scope, &edge, true, &By::System("test")).await
         })
         .await?;
         Ok(edge)
@@ -230,7 +225,7 @@ impl World {
 
     pub async fn revoke(&self, edge: &ComponentEdge) -> TestResult {
         committed(&self.cloud, async |tx| {
-            plugins::approve(tx, SCOPE, edge, false, &By::System("test")).await
+            acloud_apps::approve(tx, SCOPE, edge, false, &By::System("test")).await
         })
         .await?;
         Ok(())
@@ -247,7 +242,7 @@ impl World {
         cutover: Cutover,
     ) -> Result<Generation, ComponentError> {
         let artifacts: Vec<ArtifactRef> = artifacts.iter().map(|a| (*a).clone()).collect();
-        let expected_revision = plugins::standing(&mut *self.cloud.connection().await?, scope)
+        let expected_revision = acloud_apps::standing(&mut *self.cloud.connection().await?, scope)
             .await?
             .revision;
         let to = To::Releases(&artifacts);
@@ -313,7 +308,7 @@ impl World {
 
     pub async fn active_generation(&self, scope: &str) -> TestResult<Option<i64>> {
         Ok(
-            plugins::generation(&mut *self.cloud.connection().await?, scope, Which::Active)
+            acloud_apps::generation(&mut *self.cloud.connection().await?, scope, Which::Active)
                 .await?
                 .map(|active| active.generation),
         )

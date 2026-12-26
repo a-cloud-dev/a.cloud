@@ -1,17 +1,17 @@
 use semver::Version;
 use sqlx::PgConnection;
 
-use crate::error::Result;
-use crate::secret::unix_now;
+use acloud_base::Result;
+use acloud_base::secret::unix_now;
 
 use super::generations::Generation;
 
 pub const EARLIER_EDITIONS: i64 = 5;
 pub const EARLIER_EDITION_SECONDS: i64 = 15 * 60;
 
-const REPLACED: &str = include_str!("../../../sql/plugins/replaced_editions.sql");
-const KEEP: &str = include_str!("../../../sql/plugins/keep_editions.sql");
-const FORGET: &str = include_str!("../../../sql/plugins/forget_editions.sql");
+const REPLACED: &str = include_str!("../sql/replaced_editions.sql");
+const KEEP: &str = include_str!("../sql/keep_editions.sql");
+const FORGET: &str = include_str!("../sql/forget_editions.sql");
 
 #[derive(sqlx::FromRow)]
 struct Replaced {

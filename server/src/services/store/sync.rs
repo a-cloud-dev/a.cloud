@@ -1,8 +1,8 @@
 use std::time::Duration;
 
+use acloud_apps::{PluginArtwork, PluginRegistry};
 use acloud_core::Cloud;
 use acloud_core::iam::By;
-use acloud_core::plugins::{self, PluginArtwork, PluginRegistry};
 use acloud_plugins::artwork::{self, Artwork, Role};
 use acloud_plugins::{
     FetchIndexResult, PluginError, RegistryClient, RegistryIndex, RegistryPackageEntry,
@@ -51,7 +51,7 @@ pub(crate) async fn sync(
     let report: String = report.chars().take(MAX_REPORT).collect();
     if !matches!(outcome, Ok(None)) || !registry.sync_error.is_empty() {
         let mut tx = cloud.base.begin();
-        plugins::registries::record_sync(&mut tx, &registry.id, &report, by).await?;
+        acloud_apps::registries::record_sync(&mut tx, &registry.id, &report, by).await?;
         tx.commit().await?;
     }
     outcome.map(drop)
@@ -84,8 +84,8 @@ async fn refresh(
     let etag = if problems.is_empty() { &etag } else { "" };
     let index = serde_json::to_value(&index)?;
     let mut tx = cloud.base.begin();
-    plugins::artwork::replace(&mut tx, &owner(&registry.id), &files, by).await?;
-    plugins::registries::keep_index(&mut tx, &registry.id, etag, &index, by).await?;
+    acloud_apps::artwork::replace(&mut tx, &owner(&registry.id), &files, by).await?;
+    acloud_apps::registries::keep_index(&mut tx, &registry.id, etag, &index, by).await?;
     tx.commit().await?;
     Ok((!problems.is_empty()).then_some(problems))
 }
@@ -98,7 +98,7 @@ async fn fetch_artwork(
     budget: &mut Budget,
 ) -> Result<(Vec<PluginArtwork>, Vec<String>), SyncError> {
     let known =
-        plugins::artwork::list(&mut *cloud.connection().await?, &owner(&registry.id)).await?;
+        acloud_apps::artwork::list(&mut *cloud.connection().await?, &owner(&registry.id)).await?;
     let mut files = Vec::new();
     let mut problems = Vec::new();
     for entry in &index.packages {

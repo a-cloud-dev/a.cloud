@@ -9,7 +9,7 @@ pub(super) async fn record(
     action: &str,
     object: &str,
     details: Value,
-) -> crate::Result<()> {
+) -> acloud_base::Result<()> {
     let event = Event::new(by.id(), action, Outcome::Ok)
         .about("component", object, object)
         .with(text_details(details));

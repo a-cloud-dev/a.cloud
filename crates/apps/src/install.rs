@@ -2,15 +2,15 @@ use acloud_base::{Db, Tx};
 use acloud_people::{Administrator, By};
 use sqlx::PgConnection;
 
-use super::super::artwork::replace_app_artwork;
-use super::super::model::PluginArtwork;
 use super::approvals::approve_on;
 use super::artifacts::{ComponentStaging, set_desired_on, stage_on, trusts};
+use super::artwork::replace_app_artwork;
 use super::check_scope;
 use super::error::ComponentError;
 use super::generations::{Candidates, Generation, load_candidates, load_graph, lock_scope};
 use super::grants::{ComponentGrant, grant_on};
 use super::held::Held;
+use super::model::PluginArtwork;
 use super::pages::{ComponentPage, store_page};
 use super::resolve::{
     ArtifactRef, ComponentCandidate, ComponentEdge, ResolveError, resolve_keeping,

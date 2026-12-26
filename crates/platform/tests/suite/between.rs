@@ -2,8 +2,8 @@ use acloud_core::iam::By;
 use acloud_core::testing::committed;
 use std::time::Duration;
 
+use acloud_apps::ComponentGrant;
 use acloud_core::iam::{Condition, Effect, RuleFields};
-use acloud_core::plugins::{self, ComponentGrant};
 use acloud_core::testing::holds::{hold_plugin_table, waiting_plugin_statements};
 use acloud_core::testing::statements::READ_OF_THE_NOTES;
 use acloud_core::users::UserUpdate;
@@ -56,7 +56,7 @@ async fn a_grant_revoked_between_two_calls_of_one_request_stops_the_second() {
 
     let revoke = async {
         committed(&env.cloud, async |tx| {
-            plugins::revoke(tx, &grant, &By::System("test")).await
+            acloud_apps::revoke(tx, &grant, &By::System("test")).await
         })
         .await
         .unwrap();

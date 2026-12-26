@@ -1,10 +1,7 @@
+use acloud_apps::{INSTALLED_ARTWORK, PluginArtwork, PluginRegistry};
+use acloud_core::Cloud;
 use acloud_core::iam::By;
-use acloud_core::plugins;
 use acloud_core::testing::committed;
-use acloud_core::{
-    Cloud,
-    plugins::{INSTALLED_ARTWORK, PluginArtwork, PluginRegistry},
-};
 use serde_json::json;
 use sqlx::PgPool;
 
@@ -30,7 +27,7 @@ async fn a_registry_needs_a_key_to_be_added_and_to_be_synced(db: PgPool) -> Test
     let cloud = Cloud::with_pool(db.clone(), dir.path())?;
     for key in ["", "abc", &"g".repeat(64)] {
         assert!(
-            committed(&cloud, async |tx| plugins::registries::upsert(
+            committed(&cloud, async |tx| acloud_apps::registries::upsert(
                 tx,
                 &registry(key),
                 &By::System("test")
@@ -41,7 +38,7 @@ async fn a_registry_needs_a_key_to_be_added_and_to_be_synced(db: PgPool) -> Test
         );
     }
     let added = committed(&cloud, async |tx| {
-        plugins::registries::upsert(tx, &registry(&"a".repeat(64)), &By::System("test")).await
+        acloud_apps::registries::upsert(tx, &registry(&"a".repeat(64)), &By::System("test")).await
     })
     .await?;
     assert!(!added.needs_key());
@@ -49,12 +46,12 @@ async fn a_registry_needs_a_key_to_be_added_and_to_be_synced(db: PgPool) -> Test
         .execute(&db)
         .await?;
     let synced = committed(&cloud, async |tx| {
-        plugins::registries::keep_index(tx, "fixtures", "etag", &json!({}), &By::System("test"))
+        acloud_apps::registries::keep_index(tx, "fixtures", "etag", &json!({}), &By::System("test"))
             .await
     })
     .await;
     assert!(synced.is_err());
-    let listed = plugins::registries::list(&mut *cloud.connection().await?).await?;
+    let listed = acloud_apps::registries::list(&mut *cloud.connection().await?).await?;
     assert!(
         listed
             .iter()
@@ -77,23 +74,24 @@ async fn artwork_is_released_with_its_entry_its_registry_and_its_plugin(db: PgPo
     };
     let owner = "registry:fixtures";
     committed(&cloud, async |tx| {
-        plugins::registries::upsert(tx, &registry(&"a".repeat(64)), &By::System("test")).await
+        acloud_apps::registries::upsert(tx, &registry(&"a".repeat(64)), &By::System("test")).await
     })
     .await?;
     committed(&cloud, async |tx| {
-        plugins::artwork::replace(tx, owner, std::slice::from_ref(&file), &By::System("test")).await
+        acloud_apps::artwork::replace(tx, owner, std::slice::from_ref(&file), &By::System("test"))
+            .await
     })
     .await?;
     assert_eq!(
-        plugins::artwork::find(&mut *cloud.connection().await?, &file.sha256).await?,
+        acloud_apps::artwork::find(&mut *cloud.connection().await?, &file.sha256).await?,
         Some(file.clone())
     );
     committed(&cloud, async |tx| {
-        plugins::artwork::replace(tx, owner, &[], &By::System("test")).await
+        acloud_apps::artwork::replace(tx, owner, &[], &By::System("test")).await
     })
     .await?;
     assert_eq!(
-        plugins::artwork::find(&mut *cloud.connection().await?, &file.sha256).await?,
+        acloud_apps::artwork::find(&mut *cloud.connection().await?, &file.sha256).await?,
         None
     );
     let dead: i64 = sqlx::query_scalar("SELECT count(*) FROM dead_blobs WHERE blob = $1")
@@ -103,11 +101,12 @@ async fn artwork_is_released_with_its_entry_its_registry_and_its_plugin(db: PgPo
     assert_eq!(dead, 1);
 
     committed(&cloud, async |tx| {
-        plugins::artwork::replace(tx, owner, std::slice::from_ref(&file), &By::System("test")).await
+        acloud_apps::artwork::replace(tx, owner, std::slice::from_ref(&file), &By::System("test"))
+            .await
     })
     .await?;
     committed(&cloud, async |tx| {
-        plugins::artwork::replace(
+        acloud_apps::artwork::replace(
             tx,
             INSTALLED_ARTWORK,
             std::slice::from_ref(&file),
@@ -120,11 +119,11 @@ async fn artwork_is_released_with_its_entry_its_registry_and_its_plugin(db: PgPo
         .execute(&db)
         .await?;
     assert_eq!(
-        plugins::artwork::list(&mut *cloud.connection().await?, owner).await?,
+        acloud_apps::artwork::list(&mut *cloud.connection().await?, owner).await?,
         []
     );
     assert_eq!(
-        plugins::artwork::list(&mut *cloud.connection().await?, INSTALLED_ARTWORK)
+        acloud_apps::artwork::list(&mut *cloud.connection().await?, INSTALLED_ARTWORK)
             .await?
             .len(),
         1
@@ -140,7 +139,7 @@ async fn artwork_is_released_with_its_entry_its_registry_and_its_plugin(db: PgPo
         .execute(&db)
         .await?;
     assert_eq!(
-        plugins::artwork::list(&mut *cloud.connection().await?, INSTALLED_ARTWORK).await?,
+        acloud_apps::artwork::list(&mut *cloud.connection().await?, INSTALLED_ARTWORK).await?,
         []
     );
     Ok(())
@@ -159,17 +158,23 @@ async fn a_changed_address_or_key_forgets_what_was_cached(db: PgPool) -> TestRes
     ] {
         let first = registry(&"a".repeat(64));
         committed(&cloud, async |tx| {
-            plugins::registries::upsert(tx, &first, &By::System("test")).await
+            acloud_apps::registries::upsert(tx, &first, &By::System("test")).await
         })
         .await?;
         let cached = serde_json::json!({ "packages": [] });
         committed(&cloud, async |tx| {
-            plugins::registries::keep_index(tx, &first.id, "\"1\"", &cached, &By::System("test"))
-                .await
+            acloud_apps::registries::keep_index(
+                tx,
+                &first.id,
+                "\"1\"",
+                &cached,
+                &By::System("test"),
+            )
+            .await
         })
         .await?;
         let kept = committed(&cloud, async |tx| {
-            plugins::registries::upsert(tx, &first, &By::System("test")).await
+            acloud_apps::registries::upsert(tx, &first, &By::System("test")).await
         })
         .await?;
         assert_eq!(
@@ -177,7 +182,7 @@ async fn a_changed_address_or_key_forgets_what_was_cached(db: PgPool) -> TestRes
             ("\"1\"", &cached)
         );
         let moved = committed(&cloud, async |tx| {
-            plugins::registries::upsert(tx, &changed, &By::System("test")).await
+            acloud_apps::registries::upsert(tx, &changed, &By::System("test")).await
         })
         .await?;
         assert_eq!(moved.etag, "");

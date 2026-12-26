@@ -2,7 +2,7 @@ use acloud_api::{
     ComponentArtifactView, ComponentEdgeView, ComponentGenerationView, ComponentMigrationView,
     ComponentPlanView, ComponentRuntimeView, ComponentSubscriptionView, StoreOutdatedRefusal,
 };
-use acloud_core::plugins::{
+use acloud_apps::{
     ArtifactRef, BoundEdge, ComponentError, ComponentPlan, ComponentSubscription, Generation,
 };
 use acloud_plugins::listing::localized;

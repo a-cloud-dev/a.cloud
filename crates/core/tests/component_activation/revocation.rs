@@ -1,4 +1,4 @@
-use acloud_core::plugins::{ComponentError, Cutover, ResolveError};
+use acloud_apps::{ComponentError, Cutover, ResolveError};
 use sqlx::PgPool;
 
 use crate::support::{QUERY, SCOPE, STORE, TestResult, authority_of, chain, spec, world};

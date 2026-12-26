@@ -2,7 +2,7 @@ use acloud_core::iam::By;
 use acloud_core::testing::committed;
 use std::time::Duration;
 
-use acloud_core::plugins::{self, ComponentGrant};
+use acloud_apps::ComponentGrant;
 
 use crate::harness::{Env, NOTES, SCOPE};
 use crate::servers::{approve, entry, inside};
@@ -25,7 +25,7 @@ async fn withdraw(env: &Env, what: Withdrawn) {
                 resource: None,
             };
             committed(&env.cloud, async |tx| {
-                plugins::revoke(tx, &grant, &By::System("test")).await
+                acloud_apps::revoke(tx, &grant, &By::System("test")).await
             })
             .await
             .unwrap();

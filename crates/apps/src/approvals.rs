@@ -14,7 +14,7 @@ const EXISTS: &str = "SELECT EXISTS (SELECT 1 FROM plugin_component_approvals
     WHERE (scope, consumer, consumer_digest, interface_id, provider, provider_digest)
         = ($1, $2, $3, $4, $5, $6))";
 
-const INSERT: &str = include_str!("../../../sql/plugins/insert_component_approval.sql");
+const INSERT: &str = include_str!("../sql/insert_component_approval.sql");
 
 const DELETE: &str = "DELETE FROM plugin_component_approvals
     WHERE (scope, consumer, consumer_digest, interface_id, provider, provider_digest)
@@ -70,7 +70,7 @@ async fn run(
     statement: &'static str,
     scope: &str,
     edge: &ComponentEdge,
-) -> crate::Result<u64> {
+) -> acloud_base::Result<u64> {
     let done = sqlx::query(statement)
         .bind(scope)
         .bind(&edge.consumer)
@@ -83,7 +83,11 @@ async fn run(
     Ok(done.rows_affected())
 }
 
-async fn exists(tx: &mut PgConnection, scope: &str, edge: &ComponentEdge) -> crate::Result<bool> {
+async fn exists(
+    tx: &mut PgConnection,
+    scope: &str,
+    edge: &ComponentEdge,
+) -> acloud_base::Result<bool> {
     Ok(sqlx::query_scalar(EXISTS)
         .bind(scope)
         .bind(&edge.consumer)
@@ -138,13 +142,17 @@ async fn record_revocation(
     scope: &str,
     edge: &ComponentEdge,
     by: Administrator,
-) -> crate::Result<()> {
+) -> acloud_base::Result<()> {
     let details = details(tx, scope, edge).await?;
     let action = "component.revoke_approval";
     record(tx, by, action, &edge.consumer, details).await
 }
 
-async fn details(tx: &mut PgConnection, scope: &str, edge: &ComponentEdge) -> crate::Result<Value> {
+async fn details(
+    tx: &mut PgConnection,
+    scope: &str,
+    edge: &ComponentEdge,
+) -> acloud_base::Result<Value> {
     let provided: Option<Value> = sqlx::query_scalar(PROVIDED)
         .bind(&edge.provider)
         .bind(&edge.provider_digest)

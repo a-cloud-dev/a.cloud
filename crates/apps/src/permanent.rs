@@ -1,6 +1,6 @@
 use sqlx::PgConnection;
 
-const PARTS: &str = include_str!("../../../sql/plugins/component_permanent_parts.sql");
+const PARTS: &str = include_str!("../sql/component_permanent_parts.sql");
 
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct OpenPort {
@@ -48,7 +48,7 @@ impl Row {
 pub async fn permanent_parts(
     c: &mut PgConnection,
     scope: &str,
-) -> crate::Result<Vec<PermanentPart>> {
+) -> acloud_base::Result<Vec<PermanentPart>> {
     let rows: Vec<Row> = sqlx::query_as(PARTS).bind(scope).fetch_all(c).await?;
     let mut parts: Vec<PermanentPart> = Vec::new();
     for (part, port) in rows.into_iter().map(Row::split) {

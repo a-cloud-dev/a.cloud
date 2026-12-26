@@ -2,7 +2,7 @@ use acloud_base::Tx;
 use acloud_people::By;
 use sqlx::PgConnection;
 
-use crate::error::Result;
+use acloud_base::Result;
 use acloud_files::blobs::hold;
 
 use super::model::PluginArtwork;

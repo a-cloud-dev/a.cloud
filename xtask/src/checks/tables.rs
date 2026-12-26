@@ -6,7 +6,8 @@ use crate::repo::{Repo, SourceFile};
 use crate::report::Findings;
 use crate::text;
 
-pub const SQL_OWNERS: [&str; 8] = [
+pub const SQL_OWNERS: [&str; 9] = [
+    "crates/apps",
     "crates/base",
     "crates/files",
     "crates/people",

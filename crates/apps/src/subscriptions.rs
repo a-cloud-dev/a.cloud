@@ -53,7 +53,7 @@ pub fn platform_event_sentence(name: &str, language: &str) -> Option<&'static st
         .map(|(_, english, german)| if language == "de" { *german } else { *english })
 }
 
-const DECLARED: &str = include_str!("../../../sql/plugins/component_subscriptions.sql");
+const DECLARED: &str = include_str!("../sql/component_subscriptions.sql");
 
 const APPROVE: &str = "INSERT INTO plugin_component_subscriptions
     (scope, consumer, consumer_digest, source, name)
@@ -112,7 +112,7 @@ pub async fn subscriptions(
     tx: &mut PgConnection,
     scope: &str,
     artifacts: &[ArtifactRef],
-) -> crate::Result<Vec<ComponentSubscription>> {
+) -> acloud_base::Result<Vec<ComponentSubscription>> {
     let (plugins, digests): (Vec<&str>, Vec<&str>) = artifacts
         .iter()
         .map(|one| (one.plugin.as_str(), one.digest.as_str()))
@@ -190,7 +190,7 @@ async fn run(
     statement: &'static str,
     scope: &str,
     one: &ComponentSubscription,
-) -> crate::Result<u64> {
+) -> acloud_base::Result<u64> {
     let done = sqlx::query(statement)
         .bind(scope)
         .bind(&one.consumer)

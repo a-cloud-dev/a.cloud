@@ -1,6 +1,6 @@
 use sqlx::PgConnection;
 
-use crate::error::Result;
+use acloud_base::Result;
 
 use super::model::InstalledPlugin;
 

@@ -53,7 +53,7 @@ pub(crate) fn caller(account: &Account, zone: &ResolvedZone) -> Caller {
 }
 
 pub(super) fn caller_of(user: i64, trust: &TrustContext) -> Caller {
-    let scope = acloud_core::plugins::DEFAULT_COMPONENT_SCOPE;
+    let scope = acloud_apps::DEFAULT_COMPONENT_SCOPE;
     Caller {
         scope: Scope::new(scope),
         tenant: TenantId::new(scope),

@@ -1,4 +1,4 @@
-use acloud_core::plugins::{self, OfferingApp};
+use acloud_apps::OfferingApp;
 use acloud_plugins::package::TOOLS_SCOPE;
 use acloud_runtime::{Authorizer, Caller, Digest, EntryRequest, PluginId, Val};
 use tokio_util::sync::CancellationToken;
@@ -75,7 +75,7 @@ impl Flight {
     ) -> Result<Vec<OfferingApp>, RuntimeFailure> {
         let lease = self.lease().await?;
         let engine = self.engine();
-        let apps = plugins::offering_apps(
+        let apps = acloud_apps::offering_apps(
             &mut *engine.cloud.connection().await?,
             caller.scope.as_str(),
             lease.serving.number,

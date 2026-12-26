@@ -1,9 +1,9 @@
 use acloud_api::{AdminAppVersionView, AdminAppView, StorePermission};
-use acloud_core::Cloud;
-use acloud_core::plugins::{
-    self, ArtifactRef, ComponentEdge, ComponentError, DEFAULT_COMPONENT_SCOPE, InstalledComponent,
+use acloud_apps::{
+    ArtifactRef, ComponentEdge, ComponentError, DEFAULT_COMPONENT_SCOPE, InstalledComponent,
     InstalledPlugin, Which, turn, uninstall,
 };
+use acloud_core::Cloud;
 use acloud_plugins::PluginManifest;
 use axum::http::HeaderMap;
 use laravel::http::Response;
@@ -105,7 +105,7 @@ async fn app_data(
     let opens = opens::listed(&cloud, &record).await?;
     let works_without = works_without(&runtime, &found, &id).await;
     let standing =
-        plugins::standing(&mut *cloud.connection().await?, DEFAULT_COMPONENT_SCOPE).await?;
+        acloud_apps::standing(&mut *cloud.connection().await?, DEFAULT_COMPONENT_SCOPE).await?;
     let app = AdminAppView {
         works_without,
         is_enabled: !card.is_off,
@@ -151,14 +151,14 @@ fn permissions_of(entry: &App, record: &InstalledPlugin) -> Vec<StorePermission>
 }
 
 async fn installed(cloud: &Cloud, id: &str) -> Result<InstalledPlugin> {
-    plugins::installed_app(&mut *cloud.connection().await?, id)
+    acloud_apps::installed_app(&mut *cloud.connection().await?, id)
         .await?
         .ok_or_else(|| Failure::from(laravel::abort(404)))
 }
 
 async fn versions(cloud: &Cloud, id: &str, language: &str) -> Result<Vec<AdminAppVersionView>> {
     let current = current_members(cloud).await?;
-    let rows = plugins::releases(&mut *cloud.connection().await?).await?;
+    let rows = acloud_apps::releases(&mut *cloud.connection().await?).await?;
     let mut versions = Vec::new();
     for row in rows.into_iter().filter(|row| row.plugin == id) {
         let connected = connected(cloud, &row, language).await?;
@@ -189,7 +189,7 @@ async fn connected(cloud: &Cloud, row: &InstalledComponent, language: &str) -> R
 }
 
 async fn current_members(cloud: &Cloud) -> Result<Vec<ArtifactRef>> {
-    Ok(plugins::generation(
+    Ok(acloud_apps::generation(
         &mut *cloud.connection().await?,
         DEFAULT_COMPONENT_SCOPE,
         Which::Active,
@@ -263,7 +263,7 @@ pub(crate) async fn set_version(
     let (input, arrived) = input.into_parts();
     let operator = Operator::arrived(&account, &arrived);
     let record = installed(&cloud, &id).await?;
-    let row = plugins::releases(&mut *cloud.connection().await?)
+    let row = acloud_apps::releases(&mut *cloud.connection().await?)
         .await?
         .into_iter()
         .find(|row| row.plugin == id && row.digest == input.digest)
@@ -323,7 +323,7 @@ async fn earlier(
     if let Some(missing) = connected.unresolved() {
         return Err(Failure::invalid("plugin", missing));
     }
-    let blob = plugins::blobs(
+    let blob = acloud_apps::blobs(
         &mut *cloud.connection().await?,
         &[ArtifactRef::new(row.plugin.clone(), row.digest.clone())],
     )

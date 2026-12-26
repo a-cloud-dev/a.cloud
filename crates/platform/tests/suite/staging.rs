@@ -1,8 +1,6 @@
+use acloud_apps::{ArtifactRef, ComponentArtifact, ComponentError, ComponentStaging};
 use acloud_core::Cloud;
 use acloud_core::iam::By;
-use acloud_core::plugins::{
-    self, ArtifactRef, ComponentArtifact, ComponentError, ComponentStaging,
-};
 use acloud_core::testing::committed;
 use acloud_files::blobs::BlobStream;
 use bytes::Bytes;
@@ -27,9 +25,9 @@ pub async fn stage(
     let blob = cloud.blobs.store(stream, None, ()).await.unwrap().0.hash;
     let authority = format!("authority-{plugin}");
     committed(&cloud, async |tx| {
-        plugins::trust(
+        acloud_apps::trust(
             tx,
-            plugins::Trust::Authority(&authority),
+            acloud_apps::Trust::Authority(&authority),
             true,
             &By::System("test"),
         )
@@ -38,7 +36,7 @@ pub async fn stage(
     .await
     .unwrap();
     committed(&cloud, async |tx| {
-        plugins::stage(
+        acloud_apps::stage(
             tx,
             &ComponentStaging {
                 artifact: ComponentArtifact {
