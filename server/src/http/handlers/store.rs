@@ -2,6 +2,7 @@ use acloud_api::{AdminRemovedAppView, StoreAppState, StoreAppView, StoreOfferVie
 use acloud_base::secret::unix_now;
 use acloud_core::Cloud;
 use acloud_core::plugins::{DEFAULT_COMPONENT_SCOPE, PluginArtwork, release_day};
+use acloud_files::delivery::Span;
 use acloud_plugins::RegistryClient;
 use acloud_plugins::listing::localized;
 use axum::body::Body;
@@ -21,7 +22,7 @@ use crate::support::props::lazy_page;
 use crate::http::{Failure, Result};
 use crate::services::store::catalog::{self, App};
 use crate::services::store::{offer, package, views};
-use crate::support::content::{Span, choose_span};
+use crate::support::content::choose_span;
 
 const ARTWORK_POLICY: &str = "default-src 'none'; style-src 'unsafe-inline'; sandbox";
 
@@ -245,7 +246,7 @@ pub(crate) async fn serve_artwork(
         .header(header::CACHE_CONTROL, "private, max-age=86400, immutable")
         .header(header::ACCEPT_RANGES, "bytes")
         .header(header::ETAG, &quoted);
-    let (builder, start, length) = match choose_span(&headers, &quoted, size) {
+    let (builder, start, length) = match choose_span(&headers, &file.sha256, size) {
         Span::Whole => (builder, 0, size),
         Span::Part { start, end } => (
             builder

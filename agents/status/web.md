@@ -1,6 +1,18 @@
 # web: state of the work
 
-Branch `platform2/after-release-web`, 26 December, 19:45 UTC, cut from ee913b24, merged with 41ce283d. Newest on top. (The last status says 19:20 UTC: that clock was wrong, it was 17:00.)
+Branch `platform2/after-release-web`, 26 December, 19:56 UTC, cut from ee913b24, merged with 41ce283d. Newest on top. (The last status says 19:20 UTC: that clock was wrong, it was 17:00.)
+
+## Step 1, ranges, known versions, what is safe inline: `acloud_files::delivery`
+
+One module without HTTP types (`span`, `matches_any`, `unquote`, `shown`), used by the web, the pictures of apps in the store, thumbnails and WebDAV. The server keeps the headers: `content.rs` 248 lines before, 130 now.
+
+- **Green before and after:** `file_ranges` (three of four, new), `files`, `file_previews`, all of `acloud-nextcloud` (223). After it also `store`, `public`, `sharing`, `version`: 157 passed, 2 ignored. Clippy, verify 25/25.
+- **WebDAV answers as before. The web changes in small things,** where the two differed:
+  - `bytes=-0` is now 416 and `bytes=5-2` the whole file, as RFC 9110 has it (this test was red before).
+  - `If-Range` and `If-None-Match` also accept a tag marked weak by a proxy, or without quotes.
+  - Thumbnails answer 304 also for a list of tags. They knew one exact tag only.
+- **Left apart:** the name of the file in `Content-Disposition`. The apps rely on the form of Nextcloud, the web has its own.
+- **Not run:** whole suites, browsers.
 
 ## Two mends for main: 543b7f8a
 

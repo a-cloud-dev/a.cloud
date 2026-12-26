@@ -1,7 +1,7 @@
-use crate::dav::conditions::unquote;
 use crate::dav::error::DavError;
 use crate::dav::locks::Subject;
 use crate::dav::path::{Area, parse_destination};
+use acloud_files::delivery::unquote;
 
 enum Condition {
     Token(String),
