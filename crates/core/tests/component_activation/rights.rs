@@ -18,6 +18,9 @@ const PROMPTLY: Duration = Duration::from_secs(2);
 const WAITING: &str = "SELECT count(*) FROM pg_stat_activity
     WHERE datname = current_database() AND wait_event_type = 'Lock'
       AND query LIKE 'WITH current AS%'";
+const WAITING_FOR_NODES: &str = "SELECT count(*) FROM pg_stat_activity
+    WHERE datname = current_database() AND wait_event_type = 'Lock'
+      AND query LIKE '%FROM plugin_rights_nodes%'";
 
 pub struct Stage {
     pub world: World,
@@ -202,6 +205,38 @@ async fn renewals_held_up_by_a_lock_keep_no_connections(db: PgPool) -> TestResul
     assert!(answered);
     stalled.rollback().await?;
     leased(&rights).await?;
+    Ok(())
+}
+
+#[sqlx::test]
+async fn changes_held_up_by_a_lock_leave_nothing_waiting(db: PgPool) -> TestResult {
+    let stage = staged(db.clone()).await?;
+    let own = PgPoolOptions::new()
+        .max_connections(POOL)
+        .connect_with((*db.connect_options()).clone())
+        .await?;
+    let dir = tempfile::tempdir()?;
+    let cloud = Cloud::with_pool(own.clone(), dir.path())?;
+    let mut stalled = db.begin().await?;
+    sqlx::query("LOCK TABLE plugin_rights_nodes IN ACCESS EXCLUSIVE MODE")
+        .execute(&mut *stalled)
+        .await?;
+
+    let changes: Vec<_> = (0..POOL)
+        .map(|_| {
+            let plugins = cloud.plugins.clone();
+            tokio::spawn(async move { plugins.settle_newest().await })
+        })
+        .collect();
+    for change in changes {
+        assert_eq!(change.await??, Settlement::RanOut);
+    }
+    tokio::time::sleep(PAST_THE_LEASE).await;
+
+    let waiting: i64 = sqlx::query_scalar(WAITING_FOR_NODES).fetch_one(&db).await?;
+    assert_eq!(waiting, 0);
+    assert_eq!(own.size() as usize - own.num_idle(), 0);
+    stalled.rollback().await?;
     Ok(())
 }
 
