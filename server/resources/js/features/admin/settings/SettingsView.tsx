@@ -62,6 +62,11 @@ function Form({ settings }: { settings: InstanceSettingsView }) {
             </>
           ) : null}
         </Card>
+        <Card title={t('admin.settings.clients')} description={t('admin.settings.clientsBody')}>
+          <SettingRow title={t('admin.settings.nextcloud')} description={t('admin.settings.nextcloudBody')}>
+            <Switch label={t('admin.settings.nextcloud')} checked={data.nextcloudClients} onChange={(nextcloudClients) => patch({ nextcloudClients })} />
+          </SettingRow>
+        </Card>
       </div>
     </Page>
   )

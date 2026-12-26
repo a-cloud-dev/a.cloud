@@ -7,7 +7,7 @@ import { useKeyboardOpen } from '@/ui/hooks/useKeyboardOpen'
 import { timesNavClosed } from '@/ui/slot'
 import { useStore } from '@/store'
 import { useNavigating } from '@/ui/hooks/useNavigating'
-import { TABLET_QUERY, useIsPhone, useIsSmall, useMediaQuery } from '@/ui/hooks/useMediaQuery'
+import { TABLET_QUERY, useIsPhone, useMediaQuery } from '@/ui/hooks/useMediaQuery'
 import { Drawer } from '@/ui/Drawer'
 import { NavSection } from '@/ui/kit/NavSection'
 import { NavItem } from '@/ui/NavItem'
@@ -52,12 +52,11 @@ export function Shell({ canCreate = true, app, apps, nav, contribute, search, bo
   const drawerOpen = openAt === here
   const navigating = useNavigating()
   const { settings, file, searching } = useAppBar()
-  const small = useIsSmall()
   const typing = useKeyboardOpen()
   const canStart = useHasCreate()
   const me = props.me
   const bar = useSideBar({ declared: side, planned, suite: bottomItems, wide, phone, collapsed })
-  const round = small && Boolean(me) && canCreate && canStart && !file && (!bar.column || collapsed)
+  const round = phone && Boolean(me) && canCreate && canStart && !file && (!bar.column || collapsed)
   const sidebar = (
     <>
       {me && canCreate ? <SideCreate /> : null}
@@ -70,7 +69,7 @@ export function Shell({ canCreate = true, app, apps, nav, contribute, search, bo
       <TopBar busy={navigating}>
         {file ? (
           <FileBar file={file} app={app} apps={apps} me={me} phone={phone} settings={settings} />
-        ) : small && searching ? (
+        ) : phone && searching ? (
           <>
             <IconButton icon={ArrowLeftIcon} label={t('common.back')} onClick={endSearching} tipAlign="start" />
             <BarSearch open>{search}</BarSearch>

@@ -65,7 +65,8 @@ async fn a_renamed_instance_shows_on_the_next_visit() {
     let (client, _) = first_visit(&world, &world.member).await;
     let settings = json!({
         "name": "Harbour Cloud", "language": "en", "startPage": "home",
-        "linksEnabled": true, "linkExpiryDays": 0, "linkPasswordRequired": false
+        "linksEnabled": true, "linkExpiryDays": 0, "linkPasswordRequired": false,
+            "nextcloudClients": true
     });
     let (status, body) = world.admin_send("PUT", "/admin/settings", settings).await;
     assert_eq!(status, 302, "{body}");

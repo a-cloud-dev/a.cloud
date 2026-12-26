@@ -13,7 +13,7 @@ impl Protocol {
     pub fn load(repo: &Repo, findings: &mut Findings) -> Result<Self> {
         let mut blob = String::new();
         let mut any = false;
-        for dir in ["server/src", "crates/dav/src"] {
+        for dir in ["server/src", "crates/nextcloud/src"] {
             for file in repo.files(dir, &["rs"])? {
                 any = true;
                 for token in lex::tokens(&file.text).unwrap_or_default() {
@@ -27,7 +27,7 @@ impl Protocol {
             }
         }
         if !any {
-            findings.skip("server/src and crates/dav/src do not exist yet, so protocol endpoints are unchecked");
+            findings.skip("server/src and crates/nextcloud/src do not exist yet, so protocol endpoints are unchecked");
         }
         Ok(Self {
             blob: any.then_some(blob),

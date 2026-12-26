@@ -1,6 +1,7 @@
 use acloud_base::passwords::verify_hash;
+use acloud_base::refusals::Refusal;
 use acloud_base::secret::unix_now;
-use acloud_base::{Actor, Attempts, Db, Error, Gate, Result, only};
+use acloud_base::{Actor, Attempts, Db, Error, Gate, Result, Verdict, only};
 use sqlx::PgConnection;
 
 use super::rows::ShareRow;
@@ -60,9 +61,16 @@ async fn open(
     let sharer = Actor::Person(share.sharer.id);
     let left = only(gate.lenses(c, &[sharer]).await?)?.left_of(row.held);
     let may_read = Permissions::from_bits(left).allows(Permissions::READ);
-    if may_read && gate.allows(c, sharer, SHARE_LINK).await? {
-        Ok((share, row.password))
-    } else {
-        Err(Error::NotFound)
+    if !may_read {
+        return Err(Error::NotFound);
     }
+    match gate.allows(c, sharer, SHARE_LINK).await? {
+        Verdict::Allowed => return Ok((share, row.password)),
+        Verdict::Refused(Some(refusal)) => gate.refused(Refusal {
+            actor: Actor::Link(share.id),
+            ..refusal
+        }),
+        Verdict::Refused(None) => {}
+    }
+    Err(Error::NotFound)
 }

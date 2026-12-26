@@ -17,6 +17,7 @@ pub enum Trail {
 
 #[derive(Clone, Copy, Debug)]
 pub struct Route {
+    pub table: &'static str,
     pub method: &'static str,
     pub path: &'static str,
     pub trail: Option<Trail>,

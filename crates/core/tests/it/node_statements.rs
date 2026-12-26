@@ -1,6 +1,7 @@
 use crate::common::*;
 use crate::statements::{count, taken};
-use acloud_base::{Actor, Ctx, Gate, Lens, Result};
+use acloud_base::refusals::Refusal;
+use acloud_base::{Actor, Ctx, Gate, Lens, Result, Verdict};
 use acloud_core::testing::history as past;
 use acloud_files::Permissions;
 use acloud_files::history::{self, activity, comments};
@@ -12,9 +13,11 @@ struct Open;
 
 #[async_trait]
 impl Gate for Open {
-    async fn allows(&self, _: &mut PgConnection, _: Actor, _: &str) -> Result<bool> {
-        Ok(true)
+    async fn allows(&self, _: &mut PgConnection, _: Actor, _: &str) -> Result<Verdict> {
+        Ok(Verdict::Allowed)
     }
+
+    fn refused(&self, _: Refusal) {}
 
     async fn lenses(&self, _: &mut PgConnection, actors: &[Actor]) -> Result<Vec<Lens>> {
         Ok(vec![Lens::new(|held| held); actors.len()])

@@ -5,317 +5,317 @@ commit = "4c37b91eea15cd91536d590997502ed0ae1fbad2"
 [[dav]]
 behaviour = "Unauthenticated requests get 401 with a Basic challenge and a Sabre NotAuthenticated body"
 upstream = "apps/dav/lib/Connector/Sabre/Auth.php; build/integration/dav_features/webdav-related.feature (Unauthenticated call)"
-test = "crates/dav/tests/dav :: auth::requests_without_credentials_are_challenged"
+test = "crates/nextcloud/tests/dav :: auth::requests_without_credentials_are_challenged"
 
 [[dav]]
 behaviour = "Bearer credentials are refused with 401 and the Basic challenge"
 upstream = "apps/dav/lib/Connector/Sabre/BearerAuth.php"
-test = "crates/dav/tests/dav :: auth::bearer_tokens_are_refused"
+test = "crates/nextcloud/tests/dav :: auth::bearer_tokens_are_refused"
 differs = "Upstream accepts Bearer tokens; a.cloud deliberately only accepts Basic with an app token or password"
 
 [[dav]]
 behaviour = "App tokens and passwords both authenticate through Basic"
 upstream = "apps/dav/lib/Connector/Sabre/Auth.php"
-test = "crates/dav/tests/dav :: auth::app_tokens_and_passwords_both_authenticate"
+test = "crates/nextcloud/tests/dav :: auth::app_tokens_and_passwords_both_authenticate"
 
 [[dav]]
 behaviour = "Repeated failed logins from one client are throttled with 429"
 upstream = "apps/dav/lib/Connector/Sabre/Auth.php"
-test = "crates/dav/tests/dav :: auth::repeated_failures_are_throttled"
+test = "crates/nextcloud/tests/dav :: auth::repeated_failures_are_throttled"
 differs = "Upstream uses the bruteforce throttler with growing delays; core uses a fixed 10 failures per minute window"
 
 [[dav]]
 behaviour = "A disabled user cannot use WebDAV"
 upstream = "build/integration/dav_features/webdav-related.feature (A disabled user cannot use webdav)"
-test = "crates/dav/tests/dav :: auth::disabled_users_are_locked_out"
+test = "crates/nextcloud/tests/dav :: auth::disabled_users_are_locked_out"
 differs = "Upstream answers 503 for a disabled user; core refuses disabled users as wrong credentials so the answer is 401"
 
 [[dav]]
 behaviour = "Another user's files, principal and trashbin paths answer 404"
 upstream = "apps/dav/lib/Connector/Sabre/DavAclPlugin.php"
-test = "crates/dav/tests/dav :: auth::another_users_paths_are_hidden"
+test = "crates/nextcloud/tests/dav :: auth::another_users_paths_are_hidden"
 differs = "Upstream answers 403 from the ACL plugin; the brief for a.cloud asks for 404 so existence is not revealed"
 
 [[dav]]
 behaviour = "Another user's uploads folder answers 403"
 upstream = "build/integration/dav_features/webdav-related.feature (Cannot create a chunked upload in another user's uploads folder)"
-test = "crates/dav/tests/dav :: auth::another_users_uploads_folder_is_forbidden"
+test = "crates/nextcloud/tests/dav :: auth::another_users_uploads_folder_is_forbidden"
 
 [[dav]]
 behaviour = "OPTIONS answers DAV: 1, 2, 3 (locking class) and the Allow list"
 upstream = "apps/dav/lib/Connector/Sabre/AnonymousOptionsPlugin.php"
-test = "crates/dav/tests/dav :: auth::options_advertises_dav_without_credentials"
+test = "crates/nextcloud/tests/dav :: auth::options_advertises_dav_without_credentials"
 differs = "Upstream answers unauthenticated OPTIONS only for Office user agents; a.cloud answers it for everyone because it exposes nothing, and does not advertise extended-mkcol"
 
 [[dav]]
 behaviour = "Unsupported methods answer 405 with an Allow header"
 upstream = "apps/dav/lib/Connector/Sabre/Server.php"
-test = "crates/dav/tests/dav :: auth::unknown_methods_get_405_with_allow"
+test = "crates/nextcloud/tests/dav :: auth::unknown_methods_get_405_with_allow"
 differs = "Only unknown methods answer 405; LOCK and UNLOCK are handled, see their own entries"
 
 [[dav]]
 behaviour = "PROPFIND lists requested properties for the folder and its children with percent-encoded hrefs, directories ending in a slash"
 upstream = "apps/dav/lib/Connector/Sabre/FilesPlugin.php"
-test = "crates/dav/tests/dav :: propfind::root_listing_reports_requested_properties"
+test = "crates/nextcloud/tests/dav :: propfind::root_listing_reports_requested_properties"
 
 [[dav]]
 behaviour = "Unknown properties go into a 404 propstat"
 upstream = "apps/dav/lib/Connector/Sabre/FilesPlugin.php"
-test = "crates/dav/tests/dav :: propfind::root_listing_reports_requested_properties"
+test = "crates/nextcloud/tests/dav :: propfind::root_listing_reports_requested_properties"
 
 [[dav]]
 behaviour = "File ids are the zero padded 8 digit id followed by the instance id; permissions follow DavUtil; getetag is quoted; dates are RFC 1123 and ISO 8601"
 upstream = "lib/public/Files/DavUtil.php; apps/dav/lib/Connector/Sabre/FilesPlugin.php"
-test = "crates/dav/tests/dav :: propfind::file_properties_have_the_nextcloud_shapes"
+test = "crates/nextcloud/tests/dav :: propfind::file_properties_have_the_nextcloud_shapes"
 differs = "DavUtil adds N from the parent's update right and M for mounts; a.cloud derives N and V from the node's own update right and has no M"
 
 [[dav]]
 behaviour = "Directory permission strings, S for received shares, NV/W/CK rules"
 upstream = "lib/public/Files/DavUtil.php"
-test = "crates/dav/src/permissions.rs::permission_strings_follow_davutil"
-differs = "Unit test inside crates/dav/src/files_row.rs"
+test = "crates/nextcloud/src/dav/permissions.rs::permission_strings_follow_davutil"
+differs = "Unit test inside crates/nextcloud/src/dav/files_row.rs"
 
 [[dav]]
 behaviour = "Depth infinity and a missing Depth header are refused with 403 and DAV:propfind-finite-depth"
 upstream = "apps/dav/lib/Connector/Sabre/Server.php (Sabre PropFind depth handling)"
-test = "crates/dav/tests/dav :: propfind::missing_depth_and_infinity_are_refused"
+test = "crates/nextcloud/tests/dav :: propfind::missing_depth_and_infinity_are_refused"
 
 [[dav]]
 behaviour = "An empty PROPFIND body means allprop and shows no 404 section"
 upstream = "apps/dav/lib/Connector/Sabre/FilesPlugin.php"
-test = "crates/dav/tests/dav :: propfind::empty_body_returns_the_default_set"
+test = "crates/nextcloud/tests/dav :: propfind::empty_body_returns_the_default_set"
 differs = "Upstream allprop returns every registered property; a.cloud returns a fixed default set"
 
 [[dav]]
 behaviour = "Prefer: return=minimal drops the 404 propstat"
 upstream = "apps/dav/lib/Connector/Sabre/PropFindMonitorPlugin.php"
-test = "crates/dav/tests/dav :: propfind::prefer_minimal_drops_the_404_section"
+test = "crates/nextcloud/tests/dav :: propfind::prefer_minimal_drops_the_404_section"
 
 [[dav]]
 behaviour = "propname lists property names without values"
 upstream = "apps/dav/lib/Connector/Sabre/FilesPlugin.php"
-test = "crates/dav/tests/dav :: propfind::propname_lists_names_without_values"
+test = "crates/nextcloud/tests/dav :: propfind::propname_lists_names_without_values"
 
 [[dav]]
 behaviour = "Malformed XML, DTDs and wrong root elements are 400; bodies over 1 MiB are 413"
 upstream = "apps/dav/lib/Connector/Sabre/Server.php"
-test = "crates/dav/tests/dav :: propfind::malformed_and_hostile_bodies_are_rejected"
+test = "crates/nextcloud/tests/dav :: propfind::malformed_and_hostile_bodies_are_rejected"
 differs = "Upstream has no body cap or DTD refusal of its own"
 
 [[dav]]
 behaviour = "Missing paths answer 404 with a Sabre exception body"
 upstream = "apps/dav/lib/Connector/Sabre/Exception"
-test = "crates/dav/tests/dav :: propfind::missing_paths_answer_404_with_a_sabre_body"
+test = "crates/nextcloud/tests/dav :: propfind::missing_paths_answer_404_with_a_sabre_body"
 
 [[dav]]
 behaviour = "/remote.php/webdav is an alias for the signed in user's files with its own hrefs"
 upstream = "apps/dav/lib/Connector/Sabre/ServerFactory.php"
-test = "crates/dav/tests/dav :: propfind::legacy_endpoint_uses_its_own_hrefs"
+test = "crates/nextcloud/tests/dav :: propfind::legacy_endpoint_uses_its_own_hrefs"
 
 [[dav]]
 behaviour = "/remote.php/dav/ and the principal answer minimal PROPFINDs including current-user-principal"
 upstream = "apps/dav/lib/Connector/Sabre/Principal.php"
-test = "crates/dav/tests/dav :: propfind::dav_root_and_principal_answer_minimally"
+test = "crates/nextcloud/tests/dav :: propfind::dav_root_and_principal_answer_minimally"
 differs = "Only resourcetype, displayname, principal URLs and what installed apps declare for calendars and address books"
 
 [[dav]]
 behaviour = "oc:favorite is read and set by PROPPATCH (200 on set, 204 on remove) and filtered by REPORT oc:filter-files below the report target"
 upstream = "apps/dav/lib/Connector/Sabre/TagsPlugin.php; apps/dav/lib/Connector/Sabre/FilesReportPlugin.php"
-test = "crates/dav/tests/dav :: propfind::favorites_are_listed_by_report_and_set_by_proppatch"
+test = "crates/nextcloud/tests/dav :: propfind::favorites_are_listed_by_report_and_set_by_proppatch"
 differs = "Only the favorite rule is supported; system tag and circle rules return nothing"
 
 [[dav]]
 behaviour = "A filter-files report without rules is 400; other PROPPATCH properties are 403 and void the rest with 424; a SEARCH without a basicsearch is 400"
 upstream = "apps/dav/lib/Connector/Sabre/FilesReportPlugin.php; apps/dav/lib/Connector/Sabre/FilesPlugin.php"
-test = "crates/dav/tests/dav :: propfind::report_without_rules_and_unknown_proppatch_are_refused"
+test = "crates/nextcloud/tests/dav :: propfind::report_without_rules_and_unknown_proppatch_are_refused"
 differs = "d:getetag, d:displayname and creation time PROPPATCH are 403"
 
 [[dav]]
 behaviour = "oc:checksums and the OC-Checksum GET header report the stored checksum and are absent (404) when none is stored"
 upstream = "apps/dav/lib/Connector/Sabre/FilesPlugin.php"
-test = "crates/dav/tests/dav :: client_contract::checksums_are_stored_served_and_unknown_ones_ignored"
+test = "crates/nextcloud/tests/dav :: client_contract::checksums_are_stored_served_and_unknown_ones_ignored"
 differs = "Checksums in algorithms other than SHA1 and ADLER32 (for example MD5, which a.cloud cannot verify), or in a malformed form, are dropped instead of failing the upload"
 
 [[dav]]
 behaviour = "PUT answers 201 or 204 with ETag, OC-ETag and OC-FileId"
 upstream = "apps/dav/lib/Connector/Sabre/File.php; apps/dav/lib/Connector/Sabre/CopyEtagHeaderPlugin.php; apps/dav/lib/Connector/Sabre/FilesPlugin.php (sendFileIdHeader)"
-test = "crates/dav/tests/dav :: put_get::put_creates_then_overwrites_with_etags"
+test = "crates/nextcloud/tests/dav :: put_get::put_creates_then_overwrites_with_etags"
 
 [[dav]]
 behaviour = "If-Match and If-None-Match: * are enforced on PUT with 412"
 upstream = "apps/dav/lib/Connector/Sabre/File.php"
-test = "crates/dav/tests/dav :: put_get::conditional_puts_are_enforced"
+test = "crates/nextcloud/tests/dav :: put_get::conditional_puts_are_enforced"
 
 [[dav]]
 behaviour = "A missing parent is 409; X-NC-WebDAV-Auto-Mkcol: 1 creates missing folders"
 upstream = "apps/dav/lib/Upload/UploadAutoMkcolPlugin.php"
-test = "crates/dav/tests/dav :: put_get::missing_parents_conflict_unless_auto_mkcol_is_set"
+test = "crates/nextcloud/tests/dav :: put_get::missing_parents_conflict_unless_auto_mkcol_is_set"
 differs = "The header spelling X-NC-WebDAV-AutoMkcol from the brief is accepted as well"
 
 [[dav]]
 behaviour = "X-OC-Mtime is applied and answered with X-OC-MTime: accepted; invalid values and values up to one day are 400"
 upstream = "apps/dav/lib/Connector/Sabre/MtimeSanitizer.php; apps/dav/lib/Connector/Sabre/File.php"
-test = "crates/dav/tests/dav :: put_get::client_mtime_is_honoured_and_validated"
+test = "crates/nextcloud/tests/dav :: put_get::client_mtime_is_honoured_and_validated"
 differs = "X-OC-CTime is ignored because core stores no separate creation time"
 
 [[dav]]
 behaviour = "OC-Checksum is verified for SHA1 and ADLER32 and OC-Total-Length must match the received size"
 upstream = "apps/dav/lib/Connector/Sabre/File.php; apps/dav/lib/Connector/Sabre/ChecksumUpdatePlugin.php"
-test = "crates/dav/tests/dav :: put_get::checksums_and_total_length_are_verified"
+test = "crates/nextcloud/tests/dav :: put_get::checksums_and_total_length_are_verified"
 differs = "Upstream only stores the checksum and leaves verification to the client; a.cloud rejects a SHA1 or ADLER32 mismatch on PUT with 400. Checksum types other than SHA1 and ADLER32, and any checksum sent with the final MOVE of a chunked upload, are dropped instead of stored unverified, so nobody can plant a checksum for others. X-HASH response headers are not supported"
 
 [[dav]]
 behaviour = "Quota exhaustion is 507, also from the declared length (max of OC-Total-Length, X-Expected-Entity-Length, Content-Length)"
 upstream = "apps/dav/lib/Connector/Sabre/QuotaPlugin.php; build/integration/dav_features/webdav-related.feature (Upload forbidden if quota is 0)"
-test = "crates/dav/tests/dav :: put_get::uploads_beyond_the_quota_get_507"
+test = "crates/nextcloud/tests/dav :: put_get::uploads_beyond_the_quota_get_507"
 
 [[dav]]
 behaviour = "GET serves ranges, 416 with Content-Range */size, Content-Disposition attachment and the security headers"
 upstream = "build/integration/dav_features/webdav-related.feature (Downloading a file on the old endpoint should serve security headers); apps/dav/lib/Connector/Sabre/FilesPlugin.php (httpGet)"
-test = "crates/dav/tests/dav :: put_get::get_serves_content_ranges_and_security_headers"
+test = "crates/nextcloud/tests/dav :: put_get::get_serves_content_ranges_and_security_headers"
 differs = "Upstream sends OC-Checksum on GET; a.cloud does not"
 
 [[dav]]
 behaviour = "If-None-Match and If-Modified-Since give 304; HEAD has headers only"
 upstream = "apps/dav/lib/Connector/Sabre/File.php"
-test = "crates/dav/tests/dav :: put_get::conditional_gets_and_head"
+test = "crates/nextcloud/tests/dav :: put_get::conditional_gets_and_head"
 
 [[dav]]
 behaviour = "Large bodies are streamed to storage without buffering"
 upstream = "apps/dav/lib/Connector/Sabre/File.php"
-test = "crates/dav/tests/dav :: put_get::large_bodies_stream_to_storage"
+test = "crates/nextcloud/tests/dav :: put_get::large_bodies_stream_to_storage"
 
 [[dav]]
 behaviour = "MKCOL answers 201, 405 for an existing folder, 409 for a missing parent, 415 with a body, 400 for control characters"
 upstream = "apps/dav/lib/Connector/Sabre/Directory.php; build/integration/dav_features/webdav-related.feature (Creating a folder with invalid characters)"
-test = "crates/dav/tests/dav :: tree_ops::mkcol_creates_and_refuses_duplicates"
+test = "crates/nextcloud/tests/dav :: tree_ops::mkcol_creates_and_refuses_duplicates"
 differs = "Upstream accepts an MKCOL body (extended MKCOL); a.cloud answers 415"
 
 [[dav]]
 behaviour = "DELETE moves to the trash and answers 204; the root cannot be deleted"
 upstream = "apps/dav/lib/Connector/Sabre/Directory.php; apps/dav/lib/Connector/Sabre/Node.php"
-test = "crates/dav/tests/dav :: tree_ops::delete_moves_to_the_trash"
+test = "crates/nextcloud/tests/dav :: tree_ops::delete_moves_to_the_trash"
 
 [[dav]]
 behaviour = "MOVE renames and overwrites with 201 or 204 and keeps the file id"
 upstream = "build/integration/dav_features/webdav-related.feature (Moving a file; Checking file id after a move)"
-test = "crates/dav/tests/dav :: tree_ops::move_renames_and_overwrites"
+test = "crates/nextcloud/tests/dav :: tree_ops::move_renames_and_overwrites"
 
 [[dav]]
 behaviour = "Overwrite: F gives 412; moving onto the parent, into itself or onto itself is 403; backslashes are 400"
 upstream = "build/integration/dav_features/webdav-related.feature (Moving and overwriting it's parent; Renaming a folder ... backslash); apps/dav/lib/Connector/Sabre/FilesPlugin.php (checkMove)"
-test = "crates/dav/tests/dav :: tree_ops::overwrite_false_and_cycles_are_refused"
+test = "crates/nextcloud/tests/dav :: tree_ops::overwrite_false_and_cycles_are_refused"
 
 [[dav]]
 behaviour = "COPY duplicates with 201 or 204"
 upstream = "build/integration/dav_features/webdav-related.feature (Copying a file; Copying and overwriting a file)"
-test = "crates/dav/tests/dav :: tree_ops::copy_duplicates_content"
+test = "crates/nextcloud/tests/dav :: tree_ops::copy_duplicates_content"
 
 [[dav]]
 behaviour = "Destination must be on the same host and the same user's files"
 upstream = "apps/dav/lib/Connector/Sabre/Server.php (Sabre calculateUri)"
-test = "crates/dav/tests/dav :: tree_ops::destinations_must_stay_on_this_server_and_user"
+test = "crates/nextcloud/tests/dav :: tree_ops::destinations_must_stay_on_this_server_and_user"
 differs = "Another user's destination is 403 and another host 502"
 
 [[dav]]
 behaviour = "Chunking v2: MKCOL, numbered chunk PUT (201), MOVE of .file with OC-Total-Length and X-OC-Mtime assembles into the destination"
 upstream = "apps/dav/lib/Upload/ChunkingV2Plugin.php; build/integration/dav_features/webdav-related.feature (Upload chunked file asc with new chunking v2)"
-test = "crates/dav/tests/dav :: chunking::chunks_assemble_into_one_file"
+test = "crates/nextcloud/tests/dav :: chunking::chunks_assemble_into_one_file"
 differs = "Upstream needs a distributed cache and the Destination header on MKCOL; a.cloud keeps upload state on disk and reads Destination only for quota"
 
 [[dav]]
 behaviour = "PROPFIND on an upload folder lists .file and the stored chunks for resuming"
 upstream = "apps/dav/lib/Upload/UploadFolder.php"
-test = "crates/dav/tests/dav :: chunking::resume_lists_the_chunks_already_stored"
+test = "crates/nextcloud/tests/dav :: chunking::resume_lists_the_chunks_already_stored"
 differs = "Chunk rows carry only name and size"
 
 [[dav]]
 behaviour = "A chunk that would pass the quota together with the chunks stored and on their way is 507"
 upstream = "apps/dav/lib/Connector/Sabre/QuotaPlugin.php (beforeCreateFile of an upload)"
-test = "crates/dav/tests/dav :: chunking::a_chunk_beyond_the_quota_gets_507_and_leaves_the_others; chunking::a_chunk_counts_as_a_transfer_of_its_person"
+test = "crates/nextcloud/tests/dav :: chunking::a_chunk_beyond_the_quota_gets_507_and_leaves_the_others; chunking::a_chunk_counts_as_a_transfer_of_its_person"
 differs = "Upstream checks each chunk alone; a.cloud reserves the bytes on their way per person over all servers. More than 32 transfers of a person at once are 429"
 
 [[dav]]
 behaviour = "A wrong OC-Total-Length on the final MOVE is 400 and the chunks are kept"
 upstream = "build/integration/dav_features/webdav-related.feature (Upload file via new chunking endpoint with wrong size header)"
-test = "crates/dav/tests/dav :: chunking::a_wrong_total_length_is_a_bad_request_and_keeps_the_chunks"
+test = "crates/nextcloud/tests/dav :: chunking::a_wrong_total_length_is_a_bad_request_and_keeps_the_chunks"
 
 [[dav]]
 behaviour = "DELETE of an upload folder aborts it; DELETE of a single chunk removes just that chunk"
 upstream = "apps/dav/lib/Upload/ChunkingV2Plugin.php"
-test = "crates/dav/tests/dav :: chunking::delete_aborts_an_upload; chunking::delete_removes_a_single_chunk"
+test = "crates/nextcloud/tests/dav :: chunking::delete_aborts_an_upload; chunking::delete_removes_a_single_chunk"
 
 [[dav]]
 behaviour = "Upload folders refuse nested folders, loose files, GET and COPY of .file and listing of the home; chunk names must be 1 to 10000"
 upstream = "apps/dav/lib/Upload/UploadFolder.php; apps/dav/lib/Upload/UploadHome.php; apps/dav/lib/Upload/ChunkingV2Plugin.php"
-test = "crates/dav/tests/dav :: chunking::upload_folders_follow_upstream_restrictions"
+test = "crates/nextcloud/tests/dav :: chunking::upload_folders_follow_upstream_restrictions"
 
 [[dav]]
 behaviour = "The final MOVE honours Overwrite and missing parents before consuming the chunks"
 upstream = "apps/dav/lib/Upload/ChunkingV2Plugin.php"
-test = "crates/dav/tests/dav :: client_contract::a_failed_final_move_keeps_the_chunks_for_a_retry"
+test = "crates/nextcloud/tests/dav :: client_contract::a_failed_final_move_keeps_the_chunks_for_a_retry"
 differs = "Chunks are removed with Uploads::finish only after the final put succeeded, so a failed MOVE (quota, changed target) can be retried"
 
 [[dav]]
 behaviour = "Trashbin: listing with trashbin-filename, original location, deletion time and GD permissions; items are named name.dTIMESTAMP"
 upstream = "apps/files_trashbin/lib/Sabre/TrashbinPlugin.php; apps/files_trashbin/lib/Sabre/TrashRoot.php"
-test = "crates/dav/tests/dav :: trash::deleted_files_are_listed_with_trash_properties"
+test = "crates/nextcloud/tests/dav :: trash::deleted_files_are_listed_with_trash_properties"
 differs = "trashbin-title, deleted-by-id, deleted-by-display-name and backend are not reported; the etag is the node etag"
 
 [[dav]]
 behaviour = "Trashbin restore by MOVE to restore/"
 upstream = "apps/files_trashbin/lib/Sabre/RestoreFolder.php"
-test = "crates/dav/tests/dav :: trash::restore_moves_the_item_back"
+test = "crates/nextcloud/tests/dav :: trash::restore_moves_the_item_back"
 
 [[dav]]
 behaviour = "Only the restore folder is a valid MOVE destination from the trash"
 upstream = "apps/files_trashbin/lib/Sabre/TrashbinPlugin.php"
-test = "crates/dav/tests/dav :: trash::restore_refuses_other_destinations"
+test = "crates/nextcloud/tests/dav :: trash::restore_refuses_other_destinations"
 
 [[dav]]
 behaviour = "DELETE purges one trash item or empties the bin"
 upstream = "apps/files_trashbin/lib/Sabre/TrashRoot.php; apps/files_trashbin/lib/Sabre/AbstractTrash.php"
-test = "crates/dav/tests/dav :: trash::delete_purges_one_item_or_empties_the_bin"
+test = "crates/nextcloud/tests/dav :: trash::delete_purges_one_item_or_empties_the_bin"
 
 [[dav]]
 behaviour = "The trashbin is read only, lists restore and trash, and is private to its user"
 upstream = "apps/files_trashbin/lib/Sabre/TrashHome.php"
-test = "crates/dav/tests/dav :: trash::the_bin_is_read_only_and_private"
+test = "crates/nextcloud/tests/dav :: trash::the_bin_is_read_only_and_private"
 
 [[dav]]
 behaviour = "A desktop client session (PROPFIND, MKCOL, PUT, chunked upload, MOVE, DELETE) changes the root etag on every write and never on reads"
 upstream = "build/integration/dav_features/dav-v2.feature"
-test = "crates/dav/tests/dav :: session::desktop_client_session_changes_the_root_etag_every_time"
+test = "crates/nextcloud/tests/dav :: session::desktop_client_session_changes_the_root_etag_every_time"
 
 [[dav]]
 behaviour = "Path segments are decoded once; dot segments, empty segments, encoded slashes, backslashes, NUL and control characters are 400"
 upstream = "apps/dav/lib/Connector/Sabre/ObjectTree.php; build/integration/dav_features/webdav-related.feature (backslash scenarios)"
-test = "crates/dav/tests/dav :: security::hostile_paths_are_rejected_before_touching_storage"
+test = "crates/nextcloud/tests/dav :: security::hostile_paths_are_rejected_before_touching_storage"
 
 [[dav]]
 behaviour = "Double encoded names are decoded exactly once"
 upstream = "apps/dav/lib/Connector/Sabre/ObjectTree.php"
-test = "crates/dav/tests/dav :: security::double_encoded_names_are_decoded_once"
+test = "crates/nextcloud/tests/dav :: security::double_encoded_names_are_decoded_once"
 
 [[dav]]
 behaviour = "Downloads are attachments with nosniff and a restrictive CSP"
 upstream = "build/integration/dav_features/webdav-related.feature (should serve security headers)"
-test = "crates/dav/tests/dav :: security::user_content_is_never_sniffed_or_rendered"
+test = "crates/nextcloud/tests/dav :: security::user_content_is_never_sniffed_or_rendered"
 
 [[dav]]
 behaviour = "Internal failures are logged and answered with a generic message"
 upstream = "apps/dav/lib/Connector/Sabre/ExceptionLoggerPlugin.php"
-test = "crates/dav/tests/dav :: security::internal_failures_hide_their_details"
+test = "crates/nextcloud/tests/dav :: security::internal_failures_hide_their_details"
 
 [[dav]]
 behaviour = "Names are XML escaped in multistatus bodies"
 upstream = "apps/dav/lib/Connector/Sabre/FilesPlugin.php"
-test = "crates/dav/tests/dav :: security::names_are_escaped_in_xml_bodies"
+test = "crates/nextcloud/tests/dav :: security::names_are_escaped_in_xml_bodies"
 
 [[dav]]
 behaviour = "A folder of 1000 entries lists in single digit milliseconds in release mode"
 upstream = "none (a.cloud requirement)"
-test = "crates/dav/tests/dav :: perf::propfind_of_a_thousand_entries_is_fast"
+test = "crates/nextcloud/tests/dav :: perf::propfind_of_a_thousand_entries_is_fast"
 differs = "Measured 7.0 ms median in a release build without LTO"
 
 
@@ -324,6 +324,11 @@ behaviour = "status.php answers 200 JSON with installed, maintenance, needsDbUpg
 upstream = "status.php"
 test = "server/tests/nextcloud :: status_php_reports_the_installation"
 differs = "The version is 35.0.4.1 to match the current client generation; upstream checkout is 36 dev"
+
+[[server]]
+behaviour = "/index.php/204 and /204 answer 204 without a body. The Android app asks before every upload and every opening of a file outside a metered network, and takes any other answer for a missing connection; the desktop client asks to learn that a lost server is back"
+upstream = "core/Controller/WalledGardenController.php; nextcloud/android ConnectivityServiceImpl.kt (isInternetWalled); nextcloud/desktop src/gui/accountstate.cpp (slotCheckServerAvailibility)"
+test = "server/tests/nextcloud_reads :: a_client_that_asks_whether_it_reaches_the_server_gets_204"
 
 [[server]]
 behaviour = "cloud/capabilities answers on /ocs/v1.php (statuscode 100) and /ocs/v2.php (200) and advertises only dav chunking 1.0, undelete, link and user/group sharing"
@@ -377,229 +382,229 @@ test = "server/tests/nextcloud :: the_terms_of_service_endpoint_does_not_exist"
 [[dav]]
 behaviour = "PROPPATCH of {DAV:}lastmodified (epoch or HTTP date) sets the mtime"
 upstream = "apps/dav/lib/Connector/Sabre/FilesPlugin.php (handleUpdateProperties)"
-test = "crates/dav/tests/dav :: client_contract::proppatch_lastmodified_sets_the_mtime"
+test = "crates/nextcloud/tests/dav :: client_contract::proppatch_lastmodified_sets_the_mtime"
 differs = "d:getlastmodified is accepted as an alias; values up to one day after the epoch are refused"
 
 [[dav]]
 behaviour = "LOCK answers 200 (201 for an unmapped URL, which gets an empty file as Sabre does) with the lock in lockdiscovery and a Lock-Token header; UNLOCK answers 204; shared and exclusive locks, depth 0 and infinity, refresh through an If header, Timeout capped at 1800 s"
 upstream = "apps/dav/lib/Connector/Sabre/FakeLockerPlugin.php; conformance/CLIENT_ENDPOINTS.toml"
-test = "crates/dav/tests/dav :: locks::lock_answers_with_a_token_header_and_lockdiscovery"
+test = "crates/nextcloud/tests/dav :: locks::lock_answers_with_a_token_header_and_lockdiscovery"
 differs = "Upstream's FakeLockerPlugin sends no Lock-Token header and never stores or enforces anything; a.cloud stores the locks in PostgreSQL (table node_locks, so every replica sees them and a restart keeps them) because Finder and Windows need the header and litmus checks enforcement"
 
 [[dav]]
 behaviour = "Writes (PUT, DELETE, MOVE, COPY target, MKCOL, PROPPATCH) on a locked resource or below a depth-infinity lock without one of its tokens in an If header answer 423"
 upstream = "litmus locks suite (notowner_modify, owner_modify); apps/dav/lib/Connector/Sabre/LockPlugin.php (file locking is separate)"
-test = "crates/dav/tests/dav :: locks::writes_without_the_token_are_locked_out"
+test = "crates/nextcloud/tests/dav :: locks::writes_without_the_token_are_locked_out"
 differs = "Not in upstream: its fake locks never refuse a write"
 
 [[dav]]
 behaviour = "Lock tokens in an If header must belong to a live lock on the resource, otherwise the request fails with 412; Not conditions and tagged resource lists are evaluated"
 upstream = "apps/dav/lib/Connector/Sabre/FakeLockerPlugin.php (validateTokens); litmus fail_cond_put_unlocked and cond_put_corrupt_token"
-test = "crates/dav/tests/dav :: locks::unlock_releases_and_old_tokens_stop_working"
+test = "crates/nextcloud/tests/dav :: locks::unlock_releases_and_old_tokens_stop_working"
 differs = "Upstream marks every opaquelocktoken: token valid, so a conditional PUT with an unlocked token succeeds there"
 
 [[dav]]
 behaviour = "Shared locks coexist, an exclusive lock conflicts with any lock, and a request needs the token of at least one covering lock"
 upstream = "litmus locks suite (lock_shared, double_sharedlock)"
-test = "crates/dav/tests/dav :: locks::shared_locks_coexist_and_conflict_with_exclusive_ones"
+test = "crates/nextcloud/tests/dav :: locks::shared_locks_coexist_and_conflict_with_exclusive_ones"
 differs = "Not in upstream (fake locks)"
 
 [[dav]]
 behaviour = "A depth-infinity lock covers members and new members, shows in their lockdiscovery and is refreshed with an If header"
 upstream = "litmus locks suite (lock_collection, indirect_refresh)"
-test = "crates/dav/tests/dav :: locks::collection_locks_cover_their_members_and_refresh"
+test = "crates/nextcloud/tests/dav :: locks::collection_locks_cover_their_members_and_refresh"
 differs = "Not in upstream (fake locks)"
 
 [[dav]]
 behaviour = "Locking a URL below a missing parent is 409, a LOCK without scope or with a bad Depth is 400, and a malformed If header is 400"
 upstream = "apps/dav/lib/Connector/Sabre/FakeLockerPlugin.php"
-test = "crates/dav/tests/dav :: locks::bad_lock_requests_and_other_users_are_handled"
+test = "crates/nextcloud/tests/dav :: locks::bad_lock_requests_and_other_users_are_handled"
 
 [[dav]]
 behaviour = "An If header with entity tags works like If-Match on PUT, MOVE and DELETE; the desktop client's If: <destination> ([etag]) on the chunked MOVE keeps working"
 upstream = "conformance/CLIENT_ENDPOINTS.toml (chunked-upload-ng)"
-test = "crates/dav/tests/dav :: client_contract::if_header_etags_guard_writes_like_if_match"
+test = "crates/nextcloud/tests/dav :: client_contract::if_header_etags_guard_writes_like_if_match"
 differs = "Only the entity tags and lock tokens of the lists are evaluated, resource tags only for the request target and the destination"
 
 [[dav]]
 behaviour = "COPY with Depth: 0 of a collection copies only the collection itself; Depth 1 is 400"
 upstream = "RFC 4918 section 9.8.3; litmus copymove copy_shallow; apps/dav/lib/Connector/Sabre/Directory.php (copyInto)"
-test = "crates/dav/tests/dav :: tree_ops::shallow_copy_of_a_collection_leaves_its_members_behind"
+test = "crates/nextcloud/tests/dav :: tree_ops::shallow_copy_of_a_collection_leaves_its_members_behind"
 differs = "The copy gets no stored properties and no favourite state"
 
 [[dav]]
 behaviour = "PROPPATCH stores arbitrary properties per user and node (values keep their XML, names and namespaces round trip including the empty namespace and code points above U+FFFF) and PROPFIND returns them, also for allprop and propname"
 upstream = "apps/dav/lib/DAV/CustomPropertiesBackend.php"
-test = "crates/dav/tests/dav :: dead_props::arbitrary_properties_are_stored_replaced_and_removed"
+test = "crates/nextcloud/tests/dav :: dead_props::arbitrary_properties_are_stored_replaced_and_removed"
 differs = "Upstream ignores properties in the DAV:, oc and nc namespaces except an allow list; a.cloud answers 403 for them. Element attributes inside a value are not kept"
 
 [[dav]]
 behaviour = "Stored property names, namespaces and values with unusual content round trip, and many namespaces work in one request"
 upstream = "litmus props suite (propnullns, prophighunicode, propvalnspace, propmanyns)"
-test = "crates/dav/tests/dav :: dead_props::unusual_names_namespaces_and_values_round_trip"
+test = "crates/nextcloud/tests/dav :: dead_props::unusual_names_namespaces_and_values_round_trip"
 
 [[dav]]
 behaviour = "Stored properties follow the node on MOVE, are copied by COPY (also inside a folder, only those of the user who copies) and are removed with the node"
 upstream = "apps/dav/lib/DAV/CustomPropertiesBackend.php (move, delete)"
-test = "crates/dav/tests/dav :: dead_props::properties_follow_moves_copies_and_die_with_the_node; crates/core/tests/it :: copied_properties::a_copy_carries_only_the_properties_of_who_copies"
+test = "crates/nextcloud/tests/dav :: dead_props::properties_follow_moves_copies_and_die_with_the_node; crates/core/tests/it :: copied_properties::a_copy_carries_only_the_properties_of_who_copies"
 
 [[dav]]
 behaviour = "Stored properties are private to the user who set them"
 upstream = "apps/dav/lib/DAV/CustomPropertiesBackend.php (rows are keyed by user)"
-test = "crates/dav/tests/dav :: dead_props::properties_are_private_to_each_user"
+test = "crates/nextcloud/tests/dav :: dead_props::properties_are_private_to_each_user"
 
 [[dav]]
 behaviour = "At most 100 stored properties per user and node and 64 KiB per value; a PROPPATCH over the limit changes nothing and answers 507 for the stored properties"
 upstream = "none (a.cloud limit, upstream has none)"
-test = "crates/dav/tests/dav :: dead_props::limits_on_count_and_size_answer_507"
+test = "crates/nextcloud/tests/dav :: dead_props::limits_on_count_and_size_answer_507"
 differs = "a.cloud limit"
 
 [[dav]]
 behaviour = "At most 32 MiB of stored properties per user and 16 MiB in one answer, both 507; a COPY that would pass the bound leaves the properties out"
 upstream = "none (a.cloud limit, upstream has none)"
-test = "crates/dav/tests/dav :: property_limits::the_properties_of_a_person_and_of_an_answer_are_bounded_in_bytes"
+test = "crates/nextcloud/tests/dav :: property_limits::the_properties_of_a_person_and_of_an_answer_are_bounded_in_bytes"
 differs = "a.cloud limit; 32 MiB hold the four properties Windows sets for about 75,000 files"
 
 [[dav]]
 behaviour = "XML bodies with a namespace above 1,024 bytes, a name above 255 bytes, more than 10,000 elements or more than 200 different properties are 400; an answer above 128 MiB is 507"
 upstream = "none (a.cloud limit, upstream has none)"
-test = "crates/dav/tests/dav :: property_limits::long_namespaces_and_a_thousand_properties_are_refused"
+test = "crates/nextcloud/tests/dav :: property_limits::long_namespaces_and_a_thousand_properties_are_refused"
 differs = "a.cloud limit; a.cloud itself knows fewer than 200 properties, the desktop client asks for about 20"
 
 [[dav]]
 behaviour = "Properties in the reserved DAV:, oc, nc and ocs namespaces are refused with 403 and void the whole PROPPATCH with 424"
 upstream = "apps/dav/lib/DAV/CustomPropertiesBackend.php; apps/dav/lib/Connector/Sabre/FilesPlugin.php"
-test = "crates/dav/tests/dav :: dead_props::reserved_namespaces_stay_closed_and_a_refusal_voids_the_batch"
+test = "crates/nextcloud/tests/dav :: dead_props::reserved_namespaces_stay_closed_and_a_refusal_voids_the_batch"
 
 [[dav]]
 behaviour = "allprop and propname include the stored properties"
 upstream = "RFC 4918 section 9.1"
-test = "crates/dav/tests/dav :: dead_props::allprop_and_propname_include_stored_properties"
+test = "crates/nextcloud/tests/dav :: dead_props::allprop_and_propname_include_stored_properties"
 
 [[dav]]
 behaviour = "A fragment in the request target of a DELETE is dropped by the HTTP stack before the handler sees it, so the collection named by the path is deleted into the trash, where it can be restored; a name containing # must be percent-encoded"
 upstream = "apps/dav/lib/Connector/Sabre/ObjectTree.php"
-test = "crates/dav/tests/dav :: tree_ops::a_fragment_in_the_request_target_is_dropped_and_the_delete_stays_recoverable"
+test = "crates/nextcloud/tests/dav :: tree_ops::a_fragment_in_the_request_target_is_dropped_and_the_delete_stays_recoverable"
 differs = "RFC 4918 section 9.6.1 and litmus call such a delete unsafe and warn (basic delete_fragment passes with one warning). Nothing in upstream's apps/dav handles fragments, so it was not changed there either. a.cloud cannot refuse it because the HTTP stack never exposes the dropped fragment; the trash makes the delete recoverable"
 
 [[dav]]
 behaviour = "A lock taken through one replica is honoured by every other replica on the same database: writes without the token are 423, writes with it succeed, lockdiscovery and UNLOCK work from any replica"
 upstream = "apps/dav/lib/Connector/Sabre/FakeLockerPlugin.php"
-test = "crates/dav/tests/dav :: replicas::a_lock_taken_on_one_replica_binds_the_other"
+test = "crates/nextcloud/tests/dav :: replicas::a_lock_taken_on_one_replica_binds_the_other"
 differs = "Upstream's fake locks hold no state at all, so this is a deliberate difference"
 
 [[dav]]
 behaviour = "A restart keeps the locks"
 upstream = "none (a.cloud requirement for several replicas)"
-test = "crates/dav/tests/dav :: replicas::a_restart_keeps_the_locks"
+test = "crates/nextcloud/tests/dav :: replicas::a_restart_keeps_the_locks"
 differs = "a.cloud requirement"
 
 [[dav]]
 behaviour = "Expired locks stop counting at once (checked against the clock in every query) and the hourly storage sweep deletes them"
 upstream = "none (a.cloud requirement)"
-test = "crates/dav/tests/dav :: replicas::expired_locks_stop_counting_at_once_and_are_swept"
+test = "crates/nextcloud/tests/dav :: replicas::expired_locks_stop_counting_at_once_and_are_swept"
 differs = "a.cloud requirement"
 
 [[dav]]
 behaviour = "A lock taken over WebDAV also binds other people's writes through the web (code locked, HTTP 423): put, create, move, rename, trash; the person who holds the lock may still write through the web, siblings of a locked file stay writable"
 upstream = "none (upstream's file locking app is separate and its locks are enforced by the storage layer)"
-test = "crates/dav/tests/dav :: replicas::the_web_respects_locks_taken_over_webdav_by_other_people"
+test = "crates/nextcloud/tests/dav :: replicas::the_web_respects_locks_taken_over_webdav_by_other_people"
 differs = "Decided deliberately: a lock that only WebDAV clients respect would protect nothing on shared files"
 
 [[dav]]
 behaviour = "A depth-infinity lock on a shared folder stops other people from adding members through the web"
 upstream = "litmus locks suite (lock_collection)"
-test = "crates/dav/tests/dav :: replicas::a_folder_lock_stops_other_people_from_adding_members"
+test = "crates/nextcloud/tests/dav :: replicas::a_folder_lock_stops_other_people_from_adding_members"
 differs = "Not in upstream (fake locks)"
 
 [[dav]]
 behaviour = "At most 1000 live locks per user (507 beyond that); locks disappear with their node"
 upstream = "none (a.cloud limit)"
-test = "crates/dav/tests/dav :: replicas::locks_are_limited_per_user_and_die_with_their_node"
+test = "crates/nextcloud/tests/dav :: replicas::locks_are_limited_per_user_and_die_with_their_node"
 differs = "a.cloud limit"
 
 [[dav]]
 behaviour = "PROPFIND lockdiscovery shows the lock token only to the person who took the lock; everybody else sees the lock, its scope, depth, timeout and owner without the token"
 upstream = "apps/dav/lib/Connector/Sabre/FakeLockerPlugin.php"
-test = "crates/dav/tests/dav :: lock_rules::only_the_holder_sees_the_token_everybody_else_sees_the_lock"
+test = "crates/nextcloud/tests/dav :: lock_rules::only_the_holder_sees_the_token_everybody_else_sees_the_lock"
 differs = "Upstream's fake locks are not stored, so nothing is listed; a.cloud hides the token so a reader cannot unlock someone else's lock"
 
 [[dav]]
 behaviour = "UNLOCK is allowed to the person who took the lock, the owner of the file, a manager (share right) of the folder and an administrator; with its token. A token that names no lock answers 409 for everybody and releases nothing. The last three can break a lock without its token through the core (Locks::unlock with None), not over WebDAV; anybody else gets 403 with a valid token"
 upstream = "none (a.cloud rule for shared files)"
-test = "crates/dav/tests/dav :: lock_rules::unlocking_needs_the_holder_the_file_owner_a_manager_or_an_administrator"
+test = "crates/nextcloud/tests/dav :: lock_rules::unlocking_needs_the_holder_the_file_owner_a_manager_or_an_administrator"
 differs = "a.cloud rule"
 
 [[dav]]
 behaviour = "An administrator can break any lock through the core, and somebody without a right gets nothing"
 upstream = "none (a.cloud rule)"
-test = "crates/dav/tests/dav :: lock_rules::an_administrator_breaks_locks_through_the_core"
+test = "crates/nextcloud/tests/dav :: lock_rules::an_administrator_breaks_locks_through_the_core"
 differs = "a.cloud rule"
 
 [[dav]]
 behaviour = "A lock taken by somebody else never stops the owner of the file from writing, over WebDAV or the web; the person who took the lock still needs the token over WebDAV; people who are not the owner get at most one hour per lock, renewable"
 upstream = "none (a.cloud rule for shared files)"
-test = "crates/dav/tests/dav :: lock_rules_tree::an_editors_lock_on_a_whole_tree_lasts_an_hour_and_never_stops_the_owner"
+test = "crates/nextcloud/tests/dav :: lock_rules_tree::an_editors_lock_on_a_whole_tree_lasts_an_hour_and_never_stops_the_owner"
 differs = "a.cloud rule"
 
 [[dav]]
 behaviour = "A request body over the limit is read to its end (bounded) before the 413 is sent, so the client is not reset while it is still sending; the same for uploads and folder creations that are refused before the body is read"
 upstream = "apps/dav/lib/Connector/Sabre/Server.php (Sabre reads the request before answering)"
-test = "crates/dav/tests/dav :: body_limits::an_oversized_xml_body_is_read_to_the_end_and_answered_with_413"
+test = "crates/nextcloud/tests/dav :: body_limits::an_oversized_xml_body_is_read_to_the_end_and_answered_with_413"
 differs = "The drain stops after 16 MiB or 5 seconds and then closes the connection"
 
 [[dav]]
 behaviour = "A body declared too large by Content-Length is drained before the 413"
 upstream = "apps/dav/lib/Connector/Sabre/Server.php"
-test = "crates/dav/tests/dav :: body_limits::a_declared_oversized_body_is_drained_before_the_413"
+test = "crates/nextcloud/tests/dav :: body_limits::a_declared_oversized_body_is_drained_before_the_413"
 
 [[dav]]
 behaviour = "Uploads refused early (409, 415, 507, 423) still drain the body"
 upstream = "apps/dav/lib/Connector/Sabre/File.php"
-test = "crates/dav/tests/dav :: body_limits::uploads_refused_before_the_body_is_read_still_drain_it"
+test = "crates/nextcloud/tests/dav :: body_limits::uploads_refused_before_the_body_is_read_still_drain_it"
 
 [[dav]]
 behaviour = "A body just under the limit is accepted"
 upstream = "apps/dav/lib/Connector/Sabre/Server.php"
-test = "crates/dav/tests/dav :: body_limits::a_body_just_under_the_limit_is_still_accepted"
+test = "crates/nextcloud/tests/dav :: body_limits::a_body_just_under_the_limit_is_still_accepted"
 
 [[dav]]
 behaviour = "OC-Checksum is stored only when it was verified (SHA1, ADLER32 on PUT); other types, and checksums sent with a chunked MOVE, are dropped"
 upstream = "apps/dav/lib/Connector/Sabre/File.php"
-test = "crates/dav/tests/dav :: checksum_trust::checksums_that_cannot_be_verified_are_not_stored"
+test = "crates/nextcloud/tests/dav :: checksum_trust::checksums_that_cannot_be_verified_are_not_stored"
 differs = "Upstream stores whatever the client sends"
 
 [[dav]]
 behaviour = "The final MOVE of a chunked upload never stores a client supplied checksum"
 upstream = "apps/dav/lib/Upload/ChunkingV2Plugin.php"
-test = "crates/dav/tests/dav :: checksum_trust::an_assembled_upload_never_carries_a_client_supplied_checksum"
+test = "crates/nextcloud/tests/dav :: checksum_trust::an_assembled_upload_never_carries_a_client_supplied_checksum"
 differs = "Upstream stores the checksum header on the assembled file"
 
 [[dav]]
 behaviour = "SEARCH with d:basicsearch finds by display name literal or by favorite below the user's files"
 upstream = "apps/dav/lib/Connector/Sabre (search plugin lives in apps/dav/lib/Files/Search); conformance/CLIENT_ENDPOINTS.toml (search-dav)"
-test = "crates/dav/tests/dav :: client_contract::dav_search_finds_by_name_and_favorite"
+test = "crates/nextcloud/tests/dav :: client_contract::dav_search_finds_by_name_and_favorite"
 differs = "Only one like-literal or a favorite condition is evaluated; other where clauses (mime type, dates) are ignored; the brief allowed 501"
 
 [[dav]]
 behaviour = "A PUT of an empty file works and answers with ETag, OC-ETag and OC-FileId"
 upstream = "apps/dav/lib/Connector/Sabre/File.php; conformance/CLIENT_ENDPOINTS.toml (put-simple)"
-test = "crates/dav/tests/dav :: client_contract::empty_files_upload_with_etag_and_ids"
+test = "crates/nextcloud/tests/dav :: client_contract::empty_files_upload_with_etag_and_ids"
 
 [[dav]]
 behaviour = "Every PROPFIND entry carries oc:id, oc:permissions, getetag, oc:size, oc:fileid, hrefs below the requested path and an application/xml; charset=utf-8 body"
 upstream = "conformance/CLIENT_ENDPOINTS.toml (propfind-folder)"
-test = "crates/dav/tests/dav :: client_contract::every_entry_has_the_properties_the_desktop_client_requires"
+test = "crates/nextcloud/tests/dav :: client_contract::every_entry_has_the_properties_the_desktop_client_requires"
 
 [[dav]]
 behaviour = "Anonymous HEAD of /remote.php/dav is 401 with a Basic challenge"
 upstream = "conformance/CLIENT_ENDPOINTS.toml (auth-method-probe)"
-test = "crates/dav/tests/dav :: auth::anonymous_head_of_the_dav_root_is_challenged_for_basic"
+test = "crates/nextcloud/tests/dav :: auth::anonymous_head_of_the_dav_root_is_challenged_for_basic"
 
 [[dav]]
 behaviour = "MKCOL of an upload folder checks the declared OC-Total-Length against the quota"
 upstream = "apps/dav/lib/Connector/Sabre/QuotaPlugin.php (onCreateCollection, getLength)"
-test = "crates/dav/tests/dav :: client_contract::mkcol_of_an_upload_checks_the_declared_size_against_the_quota"
+test = "crates/nextcloud/tests/dav :: client_contract::mkcol_of_an_upload_checks_the_declared_size_against_the_quota"
 
 
 [[server]]
@@ -628,18 +633,18 @@ test = "server/tests/flow :: webdav_refuses_the_names_nextcloud_forbids"
 [[dav]]
 behaviour = "A team folder is listed at the root of every member with nc:mount-type group and nc:group-folder-id"
 upstream = "groupfolders:lib/DAV/PropFindPlugin.php"
-test = "crates/dav/tests/dav/teams.rs::members_see_the_team_folder_as_a_group_mount_and_can_work_in_it"
+test = "crates/nextcloud/tests/dav/teams.rs::members_see_the_team_folder_as_a_group_mount_and_can_work_in_it"
 differs = "The group folder id is reported only on the mount root, not on the files below it; the owner of the files is the folder account, so oc:owner-id is internal"
 
 [[dav]]
 behaviour = "Viewers cannot write into a team folder and outsiders do not see it"
 upstream = "groupfolders:lib/Mount/MountProvider.php"
-test = "crates/dav/tests/dav/teams.rs::viewers_cannot_write_and_outsiders_see_nothing"
+test = "crates/nextcloud/tests/dav/teams.rs::viewers_cannot_write_and_outsiders_see_nothing"
 
 [[dav]]
 behaviour = "The trashbin lists deleted items of the team folders where the user may delete, and restores them by MOVE"
 upstream = "groupfolders:lib/Trash/TrashBackend.php"
-test = "crates/dav/tests/dav/teams.rs::the_team_trash_is_listed_for_editors_and_restores_over_dav"
+test = "crates/nextcloud/tests/dav/teams.rs::the_team_trash_is_listed_for_editors_and_restores_over_dav"
 differs = "Only the top level of a trashed team folder item can be listed; browsing into a trashed team folder is not offered, and the original location is the path inside the team folder"
 
 [[server]]
@@ -658,5 +663,5 @@ differs = "hasGroupFolders is always true instead of depending on the user"
 [[dav]]
 behaviour = "A file a rule forbids to read stays listed with its etag and G in oc:permissions, without a checksum, and GET, HEAD and COPY answer 403"
 upstream = "files_accesscontrol:lib/CacheWrapper.php (listed, READ taken from the permissions); apps/dav/lib/Connector/Sabre/File.php (get answers 404 when not readable); desktop:src/libsync/discovery.cpp and propagatedownload.cpp"
-test = "crates/dav/tests/dav :: read_denied::a_file_nobody_may_read_stays_listed_and_answers_403"
+test = "crates/nextcloud/tests/dav :: read_denied::a_file_nobody_may_read_stays_listed_and_answers_403"
 differs = "Upstream leaves out G and answers 404; the desktop client then removes the local copy (CSYNC_INSTRUCTION_REMOVE without CanRead, 404 taken as deleted). A rule may hold for a while only, so a.cloud keeps G and answers 403, which the client reports as an error of that file"
