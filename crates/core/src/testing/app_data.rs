@@ -24,12 +24,35 @@ const GONE_OTHERWISE: [&str; 4] = [
 ];
 const NOT_THE_APPS: [&str; 1] = ["plugin_artwork"];
 
-pub async fn tables_that_outlive_deletion(db: &PgPool) -> Result<Vec<String>> {
-    let deleted = APP_DATA.iter().filter_map(|statement| {
+const TAKEN_WHILE_ABSENT: [&str; 3] = [
+    "plugin_data_owners",
+    "notification_preferences",
+    "search_doc",
+];
+const UNGUARDED: &str = "SELECT name FROM unnest($1::text[]) AS name
+    WHERE NOT EXISTS (SELECT 1 FROM pg_trigger t
+        WHERE t.tgrelid = name::regclass AND t.tgname = 'only_installed_apps_write')
+    ORDER BY 1";
+
+pub async fn tables_that_take_rows_of_absent_apps(db: &PgPool) -> Result<Vec<String>> {
+    let guarded: Vec<&str> = deleted_from()
+        .filter(|table| !TAKEN_WHILE_ABSENT.contains(table))
+        .collect();
+    Ok(sqlx::query_scalar(UNGUARDED)
+        .bind(guarded)
+        .fetch_all(db)
+        .await?)
+}
+
+fn deleted_from() -> impl Iterator<Item = &'static str> {
+    APP_DATA.iter().filter_map(|statement| {
         let table = statement.strip_prefix("DELETE FROM ")?;
         table.split_whitespace().next()
-    });
-    let gone: Vec<&str> = deleted.chain(GONE_OTHERWISE).collect();
+    })
+}
+
+pub async fn tables_that_outlive_deletion(db: &PgPool) -> Result<Vec<String>> {
+    let gone: Vec<&str> = deleted_from().chain(GONE_OTHERWISE).collect();
     let left: Vec<String> = sqlx::query_scalar(OUTLIVES_REMOVAL)
         .bind(gone)
         .fetch_all(db)

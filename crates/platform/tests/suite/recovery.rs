@@ -5,7 +5,7 @@ use std::sync::Arc;
 
 use acloud_core::backup::AppKey;
 use acloud_core::capabilities::sql::{SqlHost, SqlLimits};
-use acloud_core::capabilities::{Invocation, Principal};
+use acloud_core::capabilities::{DefaultFor, Invocation, Principal};
 
 use crate::harness::{Env, NOTES, TestVault, open_cloud};
 use acloud_core::testing::app_data::tables_that_outlive_deletion;
@@ -87,4 +87,26 @@ async fn only_data_left_by_a_removed_app_can_be_deleted() {
             "{id}: {refused:?}"
         );
     }
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn a_write_that_arrives_after_the_removal_is_refused() {
+    let env = Env::new().await;
+    env.remove(NOTES).await;
+    let late = DefaultFor {
+        tenant: "main",
+        person: Some(env.ada),
+        extension: "txt",
+        by: env.ada,
+    };
+
+    let written = env.capabilities.set_open_default(late, NOTES).await;
+    let kept = env
+        .capabilities
+        .open_defaults("main", env.ada)
+        .await
+        .unwrap();
+
+    assert!(written.is_err());
+    assert!(kept.is_empty());
 }
