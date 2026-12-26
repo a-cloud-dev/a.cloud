@@ -51,6 +51,7 @@ mod stress;
 mod teams;
 mod teams_lifecycle;
 mod unreadable_settings;
+mod upload_room;
 mod uploads;
 mod user_deletion;
 mod zones;

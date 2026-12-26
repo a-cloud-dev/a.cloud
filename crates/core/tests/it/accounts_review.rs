@@ -1,4 +1,4 @@
-use acloud_files::uploads::Upload;
+use acloud_files::uploads::{Space, Upload};
 use std::time::Duration;
 
 use acloud_base::Error;
@@ -343,11 +343,15 @@ async fn chunk_bytes_count_across_all_uploads_of_a_user_and_open_uploads_are_cap
     let w = world(db);
     let up = &w.cloud.uploads;
     let mut accepted = 0;
+    let within_100 = Space {
+        limit: Some(100),
+        declared: None,
+    };
     for index in 0..10 {
         let name = format!("u{index}");
         up.begin(upload(7, &name)).await.unwrap();
         if up
-            .put_chunk(upload(7, &name), "1", body(100), Some(100))
+            .put_chunk(upload(7, &name), "1", body(100), within_100)
             .await
             .is_ok()
         {

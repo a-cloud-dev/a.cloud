@@ -1,7 +1,7 @@
 use acloud_base::Error;
 use acloud_base::client_body;
 use acloud_core::files::Put;
-use acloud_files::uploads::Upload;
+use acloud_files::uploads::{Space, Upload};
 use axum::body::Body;
 use axum::http::StatusCode;
 use axum::response::Response;
@@ -118,10 +118,17 @@ pub(crate) async fn put(call: Call, body: Body) -> Result<Response, DavError> {
     if let Err(error) = check_declared_size(limit, call.headers()) {
         return Err(refuse(body, error).await);
     }
+    let _transfer = call.transfer()?;
+    let space = Space {
+        limit,
+        declared: call
+            .header("content-length")
+            .and_then(|length| length.trim().parse().ok()),
+    };
     let stream = client_body(body.into_data_stream());
     call.cloud()
         .uploads
-        .put_chunk(upload(&call, id), chunk, stream, limit)
+        .put_chunk(upload(&call, id), chunk, stream, space)
         .await?;
     Ok(plain(StatusCode::CREATED))
 }

@@ -230,6 +230,12 @@ test = "crates/dav/tests/dav :: chunking::resume_lists_the_chunks_already_stored
 differs = "Chunk rows carry only name and size"
 
 [[dav]]
+behaviour = "A chunk that would pass the quota together with the chunks stored and on their way is 507"
+upstream = "apps/dav/lib/Connector/Sabre/QuotaPlugin.php (beforeCreateFile of an upload)"
+test = "crates/dav/tests/dav :: chunking::a_chunk_beyond_the_quota_gets_507_and_leaves_the_others; chunking::a_chunk_counts_as_a_transfer_of_its_person"
+differs = "Upstream checks each chunk alone; a.cloud reserves the bytes on their way per person over all servers. More than 32 transfers of a person at once are 429"
+
+[[dav]]
 behaviour = "A wrong OC-Total-Length on the final MOVE is 400 and the chunks are kept"
 upstream = "build/integration/dav_features/webdav-related.feature (Upload file via new chunking endpoint with wrong size header)"
 test = "crates/dav/tests/dav :: chunking::a_wrong_total_length_is_a_bad_request_and_keeps_the_chunks"

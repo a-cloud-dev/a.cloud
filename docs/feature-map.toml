@@ -108,7 +108,7 @@ area = "sync clients"
 title = "Upload large files in chunks"
 status = "done"
 endpoints = ["MKCOL /remote.php/dav/uploads/{user}", "MOVE /remote.php/dav/uploads/{user}"]
-tests = ["crates/dav/tests/dav/chunking.rs::chunks_assemble_into_one_file", "crates/dav/tests/dav/chunking.rs::resume_lists_the_chunks_already_stored"]
+tests = ["crates/dav/tests/dav/chunking.rs::chunks_assemble_into_one_file", "crates/dav/tests/dav/chunking.rs::resume_lists_the_chunks_already_stored", "crates/dav/tests/dav/chunking.rs::a_chunk_counts_as_a_transfer_of_its_person", "crates/core/tests/it/upload_room.rs::pieces_sent_at_once_over_two_servers_stay_within_the_room", "crates/core/tests/it/upload_room.rs::a_broken_piece_gives_its_room_back", "crates/core/tests/it/upload_room.rs::the_sweep_gives_back_what_a_stopped_server_left"]
 [feature.ui]
 route = "/account/apps"
 control = "Connected apps list shows the client"

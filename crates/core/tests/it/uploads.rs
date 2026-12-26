@@ -1,5 +1,5 @@
 use acloud_base::Error;
-use acloud_files::uploads::Upload;
+use acloud_files::uploads::{Space, Upload};
 use bytes::Bytes;
 use sqlx::PgPool;
 
@@ -15,6 +15,13 @@ fn upload(person: i64, name: &str) -> Upload<'_> {
     Upload { person, name }
 }
 
+fn within(limit: i64) -> Space {
+    Space {
+        limit: Some(limit),
+        declared: None,
+    }
+}
+
 #[sqlx::test]
 async fn chunks_assemble_in_numeric_order_and_the_folder_disappears_when_finished(db: PgPool) {
     let w = world(db);
@@ -25,7 +32,7 @@ async fn chunks_assemble_in_numeric_order_and_the_folder_disappears_when_finishe
         Err(Error::AlreadyExists(_))
     ));
     for (name, text) in [("10", "c"), ("2", "b"), ("1", "a")] {
-        up.put_chunk(upload(1, "u-1"), name, body(text), None)
+        up.put_chunk(upload(1, "u-1"), name, body(text), Space::default())
             .await
             .unwrap();
     }
@@ -60,7 +67,7 @@ async fn lexical_order_applies_when_names_are_not_all_numeric(db: PgPool) {
     let up = &w.cloud.uploads;
     up.begin(upload(1, "u")).await.unwrap();
     for name in ["b", "10", "a"] {
-        up.put_chunk(upload(1, "u"), name, body("x"), None)
+        up.put_chunk(upload(1, "u"), name, body("x"), Space::default())
             .await
             .unwrap();
     }
@@ -102,13 +109,14 @@ async fn traversal_and_odd_names_are_rejected_before_touching_disk(db: PgPool) {
             Err(Error::Invalid { .. })
         ));
         assert!(matches!(
-            up.put_chunk(upload(1, "ok"), bad, body("x"), None).await,
+            up.put_chunk(upload(1, "ok"), bad, body("x"), Space::default())
+                .await,
             Err(Error::Invalid { .. })
         ));
     }
     up.begin(upload(1, "ok")).await.unwrap();
     assert!(matches!(
-        up.put_chunk(upload(1, "ok"), "../../escape", body("x"), None)
+        up.put_chunk(upload(1, "ok"), "../../escape", body("x"), Space::default())
             .await,
         Err(Error::Invalid { .. })
     ));
@@ -120,14 +128,14 @@ async fn chunk_limits_cover_all_chunks_and_leave_no_partial_files(db: PgPool) {
     let w = world(db);
     let up = &w.cloud.uploads;
     up.begin(upload(1, "u")).await.unwrap();
-    up.put_chunk(upload(1, "u"), "1", body("abcd"), Some(6))
+    up.put_chunk(upload(1, "u"), "1", body("abcd"), within(6))
         .await
         .unwrap();
     let over = up
-        .put_chunk(upload(1, "u"), "2", body("abc"), Some(6))
+        .put_chunk(upload(1, "u"), "2", body("abc"), within(6))
         .await;
     assert!(matches!(over, Err(Error::QuotaExceeded)));
-    up.put_chunk(upload(1, "u"), "1", body("abcdef"), Some(6))
+    up.put_chunk(upload(1, "u"), "1", body("abcdef"), within(6))
         .await
         .unwrap();
     let listing: Vec<_> = std::fs::read_dir(w._dir.path().join("uploads/1/u"))
@@ -163,7 +171,7 @@ async fn assemble_keeps_the_chunks_until_the_caller_finishes(db: PgPool) {
     let w = world(db);
     let up = &w.cloud.uploads;
     up.begin(upload(1, "u")).await.unwrap();
-    up.put_chunk(upload(1, "u"), "1", body("abc"), None)
+    up.put_chunk(upload(1, "u"), "1", body("abc"), Space::default())
         .await
         .unwrap();
     let first = up.assemble(upload(1, "u"), Some(3), None).await.unwrap();
@@ -186,10 +194,10 @@ async fn delete_chunk_removes_one_chunk_validates_names_and_reports_missing(db: 
     let w = world(db);
     let up = &w.cloud.uploads;
     up.begin(upload(1, "u")).await.unwrap();
-    up.put_chunk(upload(1, "u"), "1", body("a"), None)
+    up.put_chunk(upload(1, "u"), "1", body("a"), Space::default())
         .await
         .unwrap();
-    up.put_chunk(upload(1, "u"), "2", body("b"), None)
+    up.put_chunk(upload(1, "u"), "2", body("b"), Space::default())
         .await
         .unwrap();
     up.delete_chunk(upload(1, "u"), "1").await.unwrap();
