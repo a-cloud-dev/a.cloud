@@ -1,3 +1,4 @@
+use acloud_base::{Attempts, Db};
 use sqlx::PgPool;
 
 mod link;
@@ -11,7 +12,6 @@ pub(crate) use policy::{
 };
 pub(crate) use prune::leave_in;
 
-use crate::attempts::Attempts;
 use crate::files::{Files, Permissions};
 use crate::groups::Group;
 use crate::secret::unix_now;
@@ -20,8 +20,7 @@ use crate::{Error, Result};
 
 use rows::ShareRow;
 
-const MAX_LINK_FAILURES: u32 = 10;
-const LINK_FAILURE_WINDOW: std::time::Duration = std::time::Duration::from_secs(60);
+const GUESSES: Attempts = Attempts::new(10, 60);
 
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub enum Grantee {
@@ -66,7 +65,7 @@ pub enum PasswordChange {
 pub struct Shares {
     db: PgPool,
     files: Files,
-    attempts: Attempts,
+    base: Db,
     iam: crate::iam::Iam,
 }
 
@@ -74,7 +73,7 @@ impl Shares {
     pub(crate) fn new(db: PgPool, files: Files, iam: crate::iam::Iam) -> Self {
         Self {
             iam,
-            attempts: Attempts::new(db.clone(), MAX_LINK_FAILURES, LINK_FAILURE_WINDOW),
+            base: Db::new(db.clone()),
             db,
             files,
         }

@@ -7,9 +7,9 @@ use acloud_base::{Ctx, Error, Result, Tx};
 use sqlx::PgConnection;
 
 use super::ending::{Receiver, end_reshares};
-use super::policy::link_expiry;
+use super::policy::require_link;
 use super::rows::by_ids;
-use super::{Change, Changes, Grantee, SHARE_LINK, Share, SharedWith, Terms};
+use super::{Change, Changes, Grantee, Share, SharedWith, Terms};
 use crate::held::{Held, load, owners};
 use crate::history::record;
 use crate::{Node, Permissions};
@@ -79,11 +79,11 @@ pub async fn share(
     let password = hashed(terms.password).await?;
     let owners = owners(tx, nodes).await?;
     let c = tx.conn().await?;
-    let mut link_expires_at = None;
-    if has_link {
-        link_expires_at = link_expiry(c, terms.expires_at, password.is_some()).await?;
-        ctx.require(c, SHARE_LINK).await?;
-    }
+    let link_ends_at = if has_link {
+        require_link(c, ctx, password.is_some()).await?
+    } else {
+        None
+    };
     let mut shared = Vec::with_capacity(nodes.len());
     for id in nodes {
         let [held] = load(c, ctx, &owners, [*id]).await?;
@@ -106,7 +106,7 @@ pub async fn share(
         .bind(password)
         .bind(terms.permissions.bits())
         .bind(terms.expires_at)
-        .bind(link_expires_at)
+        .bind(link_ends_at)
         .bind(unix_now())
         .fetch_all(&mut *c)
         .await
@@ -131,9 +131,16 @@ pub async fn change(
     let owners = tx.hold_found(OWNERS, ids).await?;
     let c = tx.conn().await?;
     let current = all_mine(c, me, ids).await?;
+    let mut link_ends_at = None;
     for share in &current {
-        let is_link = matches!(share.with, SharedWith::Link { .. });
-        require_link_for(password, is_link)?;
+        require_link_for(password, matches!(share.with, SharedWith::Link { .. }))?;
+        if let SharedWith::Link {
+            has_password: had, ..
+        } = share.with
+        {
+            let keeps_one = if has_password { hash.is_some() } else { had };
+            link_ends_at = require_link(c, ctx, keeps_one).await?;
+        }
         let [held] = load(c, ctx, &owners, [share.node_id]).await?;
         held.require_giving(changes.permissions.unwrap_or(share.permissions))?;
     }
@@ -144,6 +151,7 @@ pub async fn change(
         .bind(expires_at)
         .bind(has_password)
         .bind(hash)
+        .bind(link_ends_at)
         .execute(&mut *c)
         .await?;
     end_reshares(c, current.iter().map(receiver).collect()).await?;

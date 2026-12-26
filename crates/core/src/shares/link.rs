@@ -1,9 +1,10 @@
 use std::sync::LazyLock;
 
+use acloud_base::Attempts;
 use acloud_base::passwords::verify_hash;
 
 use super::rows::{self, ShareRow};
-use super::{Share, Shares};
+use super::{GUESSES, Share, Shares};
 use crate::files::Entry;
 use crate::files::rows::EntryRow;
 use crate::files::sql::assemble;
@@ -66,13 +67,11 @@ impl Shares {
         client: &str,
     ) -> Result<()> {
         self.require_link_allowed(token).await?;
-        let reservation = self
-            .attempts
-            .reserve(&format!(
-                "link|{client}|{}",
-                token.chars().take(64).collect::<String>()
-            ))
-            .await?;
+        let key = format!(
+            "link|{client}|{}",
+            token.chars().take(64).collect::<String>()
+        );
+        GUESSES.count(&self.base, &key).await?;
         let hash: Option<String> = sqlx::query_scalar(PASSWORD)
             .bind(token)
             .bind(unix_now())
@@ -85,7 +84,7 @@ impl Shares {
         if !is_valid {
             return Err(Error::Unauthorized);
         }
-        self.attempts.refund(&reservation).await
+        Attempts::forget(&self.base, &key).await
     }
 
     pub async fn link_entry(&self, token: &str, path: &[String]) -> Result<Entry> {

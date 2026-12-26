@@ -1,5 +1,4 @@
 use super::{TOKEN_LENGTH, Tokens};
-use crate::attempts::address_key;
 use crate::secret::{digest, unix_now};
 use crate::users::{User, person_named};
 use crate::{Error, Result};
@@ -11,16 +10,13 @@ impl Tokens {
         secret: &str,
         client: &str,
     ) -> Result<(User, i64)> {
-        let place = format!("addr|{}", address_key(client));
-        let sprayed = self.spray.reserve(&place).await?;
-        let reservation = self.attempts.reserve_login(client, login).await?;
+        let attempt = self.count_login(login, client).await?;
         let (user_id, token_id) = self
             .claim_token(login, secret, client)
             .await?
             .ok_or(Error::Unauthorized)?;
         let user = self.users.find(user_id).await?;
-        self.attempts.refund(&reservation).await?;
-        self.spray.release(&sprayed).await?;
+        self.forgive(&attempt).await?;
         Ok((user, token_id))
     }
 

@@ -10,6 +10,8 @@ const COUNT: &str = "INSERT INTO login_attempts AS kept (key, attempts, started)
         started = CASE WHEN kept.started <= $2 - $3 THEN $2 ELSE kept.started END
     RETURNING attempts";
 const FORGET: &str = "DELETE FROM login_attempts WHERE key = $1";
+const TAKE_BACK: &str =
+    "UPDATE login_attempts SET attempts = GREATEST(attempts - 1, 0) WHERE key = $1";
 const CLEAN_UP: &str = "DELETE FROM login_attempts WHERE started <= $1";
 
 #[derive(Clone, Copy, Debug)]
@@ -45,11 +47,30 @@ impl Attempts {
         Ok(())
     }
 
+    pub async fn take_back(db: &Db, key: &str) -> Result<()> {
+        change(db, TAKE_BACK, key).await
+    }
+
     pub async fn forget(db: &Db, key: &str) -> Result<()> {
-        sqlx::query(FORGET)
-            .bind(key)
-            .execute(&mut *db.connection().await?)
-            .await?;
-        Ok(())
+        change(db, FORGET, key).await
+    }
+}
+
+async fn change(db: &Db, statement: &'static str, key: &str) -> Result<()> {
+    sqlx::query(statement)
+        .bind(key)
+        .execute(&mut *db.connection().await?)
+        .await?;
+    Ok(())
+}
+
+pub fn address_key(address: &str) -> String {
+    match address.parse::<std::net::IpAddr>() {
+        Ok(std::net::IpAddr::V6(v6)) => {
+            let [a, b, c, d, ..] = v6.segments();
+            format!("{a:x}:{b:x}:{c:x}:{d:x}::/64")
+        }
+        Ok(std::net::IpAddr::V4(v4)) => v4.to_string(),
+        Err(_) => address.to_owned(),
     }
 }

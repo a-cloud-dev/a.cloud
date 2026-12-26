@@ -1,17 +1,15 @@
-use std::time::Duration;
-
+use acloud_base::{Attempts, Db, address_key};
 use sqlx::PgPool;
 
 use super::recovery;
 use super::sessions::end_what_remembers;
-use crate::attempts::{Attempts, Reservation, address_key};
 use crate::secret::unix_now;
 use crate::{Error, Result};
 
-const MAX_FAILURES: u32 = 5;
-const MAX_FAILURES_PER_USER: u32 = 30;
-const MAX_PASSWORD_FAILURES: u32 = 10;
-const FAILURE_WINDOW: Duration = Duration::from_secs(15 * 60);
+const FAILURE_WINDOW: i64 = 15 * 60;
+const CODES_FROM_ONE_PLACE: Attempts = Attempts::new(5, FAILURE_WINDOW);
+const CODES: Attempts = Attempts::new(30, FAILURE_WINDOW);
+const PASSWORDS: Attempts = Attempts::new(10, FAILURE_WINDOW);
 
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct TotpState {
@@ -22,58 +20,52 @@ pub struct TotpState {
 #[derive(Clone)]
 pub struct Factors {
     db: PgPool,
-    attempts: Attempts,
-    per_user: Attempts,
-    passwords: Attempts,
+    base: Db,
 }
 
-pub struct Guess {
-    pair: Option<Reservation>,
-    user: Reservation,
-    password: bool,
+pub enum Guess {
+    Code { from_one_place: String, all: String },
+    Password(String),
 }
 
 impl Factors {
     pub(crate) fn new(db: PgPool) -> Self {
         Self {
-            attempts: Attempts::new(db.clone(), MAX_FAILURES, FAILURE_WINDOW),
-            per_user: Attempts::new(db.clone(), MAX_FAILURES_PER_USER, FAILURE_WINDOW),
-            passwords: Attempts::new(db.clone(), MAX_PASSWORD_FAILURES, FAILURE_WINDOW),
+            base: Db::new(db.clone()),
             db,
         }
     }
 
     pub async fn guess(&self, user_id: i64, address: &str) -> Result<Guess> {
-        let place = address_key(address);
-        let pair = self
-            .attempts
-            .reserve(&format!("2fa|{user_id}|{place}"))
+        let all = format!("2fa|{user_id}");
+        let from_one_place = format!("{all}|{}", address_key(address));
+        CODES_FROM_ONE_PLACE
+            .count(&self.base, &from_one_place)
             .await?;
-        let user = self.per_user.reserve(&format!("2fa|{user_id}")).await?;
-        Ok(Guess {
-            pair: Some(pair),
-            user,
-            password: false,
+        CODES.count(&self.base, &all).await?;
+        Ok(Guess::Code {
+            from_one_place,
+            all,
         })
     }
 
     pub async fn guess_password(&self, user_id: i64) -> Result<Guess> {
-        let user = self.passwords.reserve(&format!("pw|{user_id}")).await?;
-        Ok(Guess {
-            pair: None,
-            user,
-            password: true,
-        })
+        let key = format!("pw|{user_id}");
+        PASSWORDS.count(&self.base, &key).await?;
+        Ok(Guess::Password(key))
     }
 
     pub async fn forgive(&self, guess: &Guess) -> Result<()> {
-        if let Some(pair) = &guess.pair {
-            self.attempts.refund(pair).await?;
+        match guess {
+            Guess::Password(key) => Attempts::forget(&self.base, key).await,
+            Guess::Code {
+                from_one_place,
+                all,
+            } => {
+                Attempts::forget(&self.base, from_one_place).await?;
+                Attempts::take_back(&self.base, all).await
+            }
         }
-        if guess.password {
-            return self.passwords.refund(&guess.user).await;
-        }
-        self.per_user.release(&guess.user).await
     }
 
     pub async fn totp(&self, user_id: i64) -> Result<Option<TotpState>> {

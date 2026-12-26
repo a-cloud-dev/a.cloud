@@ -1,8 +1,10 @@
 use std::collections::HashMap;
 
 use acloud_base::secret::unix_now;
-use acloud_base::{Error, Result, settings};
+use acloud_base::{Ctx, Error, Result, settings};
 use sqlx::PgConnection;
+
+use super::SHARE_LINK;
 
 const MAX_DAYS: i64 = 3650;
 const SECONDS_PER_DAY: i64 = 86_400;
@@ -35,9 +37,9 @@ impl LinkPolicy {
     }
 }
 
-pub(super) async fn link_expiry(
+pub(super) async fn require_link(
     c: &mut PgConnection,
-    asked: Option<i64>,
+    ctx: &Ctx<'_>,
     has_password: bool,
 ) -> Result<Option<i64>> {
     let keys = [LinkPolicy::ON, LinkPolicy::DAYS, LinkPolicy::PASSWORD];
@@ -51,5 +53,6 @@ pub(super) async fn link_expiry(
             "links need a password on this server",
         ));
     }
-    Ok(asked.or_else(|| policy.days.map(|days| unix_now() + days * SECONDS_PER_DAY)))
+    ctx.require(c, SHARE_LINK).await?;
+    Ok(policy.days.map(|days| unix_now() + days * SECONDS_PER_DAY))
 }

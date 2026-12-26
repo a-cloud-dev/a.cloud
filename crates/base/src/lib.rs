@@ -12,7 +12,7 @@ pub mod secret;
 mod settings;
 mod turns;
 
-pub use attempts::Attempts;
+pub use attempts::{Attempts, address_key};
 pub use client_body::{BrokenBody, client_body, read_failure};
 pub use ctx::{Actor, Ctx, Gate, Keys, Lens};
 pub use db::{BACKUP_LOCK, Db, Tx};

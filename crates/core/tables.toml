@@ -1,6 +1,5 @@
 access = ["exposure_policies", "network_zones"]
 agents = ["agent_calls", "agent_token_apps", "agent_token_folders", "agent_tokens"]
-attempts = ["login_attempts"]
 backup = ["backup_runs"]
 files = [
     "nodes",
