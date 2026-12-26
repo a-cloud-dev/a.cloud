@@ -14,7 +14,7 @@ Loading compiled code needs the only `unsafe` call of the workspace, `Component:
 | Case | What happens |
 | --- | --- |
 | File missing | Compiled and stored |
-| File changed, cut off, or made for another app or engine under this name | Deleted, compiled anew, a warning in the log |
+| File changed, cut off, unreadable, not a plain file, or made for another app or engine under this name | Deleted, compiled anew, a warning in the log. If it cannot be deleted, only this app is compiled in the server |
 | Another app key | All apps are compiled anew under other names; the old files go when unused |
 | The engine refuses the code although the MAC is right | The file is deleted and this app is compiled in the server, a warning in the log, "Attention" on the health page; other apps are not affected, and the next start tries again |
 | No room within the limit | This app is compiled in the server, a warning in the log, "Attention" on the health page |
@@ -39,10 +39,11 @@ On macOS nothing is stored and no child runs: apps are compiled in the server at
 
 ## What is trusted
 
-- **The app key.** Whoever has it and can write to the folder can run code in the server. The key file `app.key` lies in the same `DATA_DIR`; with `APP_KEY` in the environment it does not. Whoever can write to `DATA_DIR` and read the key can already open the two-factor and sign-in secrets of the database; the folder raises this to running code in the server.
-- **The compiler.** An app that takes over `acloud-compile` through a fault in it can hand back any code, and the server will sign and run it. The sandbox does not protect against this. Compiling inside the server, as before, had the same risk.
+- **The app key.** Whoever has it and can write to the folder can run code in the server. Without `APP_KEY` in the environment the key file `app.key` lies in the same `DATA_DIR`, right beside the folder: one MAC key and the code it protects in one place. Set `APP_KEY`, as `deploy/setup.sh` does, to keep them apart. Whoever can write to `DATA_DIR` and read the key can already open the two-factor and sign-in secrets of the database; the folder raises this to running code in the server.
+- **The compiler.** The child limits what compiling may cost: its memory, its time, and a crash that would otherwise take the server down. It does not limit what the finished code may do. An app that takes over `acloud-compile` through a fault in it can hand back any code, and the server will sign it and run it with its own rights. Compiling inside the server, as before, had the same risk.
+- **Confinement of the child.** Without Landlock in the kernel the child refuses to work and apps are compiled in the server. `ACLOUD_ALLOW_UNCONFINED=1` lets it run without confinement of files and network, only with the limits on processor time and memory. A child that is taken over then reaches the files of the server, `app.key` among them.
 - **Processes of the same user.** They can reach the nameless copy through `/proc`, as they can reach the memory of the server.
 - **The disk after loading.** Mapped code is read from the nameless copy when needed. Someone who writes to the raw disk below the file system is not kept out.
 - **The kernel**, for nameless files, permissions and the sandbox.
 
-Backups hold tables, blobs and the app key, never this folder. Uploads, WebDAV and apps reach blobs by hash and have no way to name a path in it.
+`ready-apps` does not belong in a backup. `backup:create` writes tables, blobs and the key one by one and never copies `DATA_DIR`, so the folder is not in it. Whoever copies the volume by other means leaves `ready-apps` out: the server makes it anew, and after a break-in a restored folder could bring back code of the attacker with a valid MAC. Uploads, WebDAV and apps reach blobs by hash and have no way to name a path in it.

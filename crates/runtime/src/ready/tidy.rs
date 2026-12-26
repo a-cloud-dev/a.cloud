@@ -1,12 +1,11 @@
 use std::{
     collections::HashMap,
-    fs::File,
     io,
     path::{Path, PathBuf},
     time::{Duration, SystemTime},
 };
 
-use super::sealed::UNFINISHED;
+use super::sealed::{UNFINISHED, open_stored};
 
 const UNUSED_AFTER: Duration = Duration::from_hours(30 * 24);
 const UNFINISHED_AFTER: Duration = Duration::from_hours(1);
@@ -45,7 +44,7 @@ pub(super) fn budget(folder: &Path) -> io::Result<u64> {
 }
 
 pub(super) fn touch(path: &Path) -> io::Result<()> {
-    File::open(path)?.set_modified(SystemTime::now())
+    open_stored(path)?.set_modified(SystemTime::now())
 }
 
 pub(super) fn make_room(
@@ -114,6 +113,8 @@ fn stored(folder: &Path) -> io::Result<Vec<Stored>> {
 
 #[cfg(test)]
 mod tests {
+    use std::fs::File;
+
     use super::*;
 
     const FILE_BYTES: u64 = 100;

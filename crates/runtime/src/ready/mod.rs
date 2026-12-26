@@ -288,7 +288,7 @@ impl Shelf {
         };
         tracing::warn!(file = %name, reason = %refusal, "ready-made code of an app is thrown away");
         tidy::remove(&self.apps.folder.join(name))
-            .map_err(|error| self.switch_off(error.to_string()))
+            .map_err(|error| self.note(error.to_string()))
             .ok()
             .filter(|()| is_tried_again)
     }

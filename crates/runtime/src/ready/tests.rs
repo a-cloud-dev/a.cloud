@@ -2,6 +2,7 @@ use std::{
     fs,
     io::{Read, Seek},
     path::PathBuf,
+    process::Command,
 };
 
 use super::{
@@ -135,6 +136,17 @@ fn a_link_or_a_folder_in_place_of_the_file_is_refused() {
 }
 
 #[test]
+fn a_named_pipe_in_place_of_the_file_is_refused_without_waiting() {
+    let saved = Saved::new();
+    fs::remove_file(saved.path()).unwrap();
+    let made = Command::new("mkfifo").arg(saved.path()).status().unwrap();
+    assert!(made.success());
+
+    assert!(is_damaged(&saved.open()));
+    tidy::touch(&saved.path()).unwrap();
+}
+
+#[test]
 fn checked_code_cannot_be_swapped_afterwards() {
     let saved = Saved::new();
     let checked = sealed::open(saved.folder.path(), &KEY, &saved.subject).unwrap();
@@ -182,4 +194,20 @@ fn the_folder_is_closed_to_others_and_a_link_is_not_used() {
     let link = around.path().join("link");
     std::os::unix::fs::symlink(&folder, &link).unwrap();
     assert!(apps(link).prepare_folder().is_err());
+}
+
+#[test]
+#[cfg(target_os = "linux")]
+fn a_folder_that_forbids_running_code_is_not_used() {
+    let memory = Path::new("/dev/shm");
+    let folder = tempfile::tempdir_in(memory).unwrap();
+    let apps = ReadyApps::new(folder.path().to_owned(), "secret", PathBuf::new());
+
+    assert!(forbids_code(Path::new("/proc")).unwrap());
+    assert!(!forbids_code(&std::env::temp_dir()).unwrap());
+    let problem = apps.prepare_folder().err().map(|error| error.to_string());
+    assert_eq!(
+        problem.is_some_and(|problem| problem.contains("noexec")),
+        forbids_code(memory).unwrap()
+    );
 }

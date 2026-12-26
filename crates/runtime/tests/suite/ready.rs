@@ -163,6 +163,44 @@ async fn code_the_engine_refuses_is_thrown_away_and_other_apps_are_still_stored(
 }
 
 #[tokio::test(flavor = "multi_thread")]
+async fn a_file_that_cannot_be_opened_is_made_anew_and_switches_nothing_off() {
+    let folder = tempfile::tempdir().unwrap();
+    start(folder.path(), "secret", COMPILER).await;
+    let file = only(folder.path());
+    let without_permission = |file: &Path| {
+        fs::set_permissions(file, fs::Permissions::from_mode(0)).unwrap();
+    };
+    let link_to_itself = |file: &Path| {
+        fs::remove_file(file).unwrap();
+        std::os::unix::fs::symlink(file, file).unwrap();
+    };
+
+    for spoil in [&without_permission as &dyn Fn(&Path), &link_to_itself] {
+        spoil(&file);
+        let started = start_apps(2, folder.path(), "secret", COMPILER).await;
+
+        assert_eq!((started.answer, started.problem()), (42, None));
+        assert_eq!(started.compiled_in_server, 0);
+        assert_eq!(files(folder.path()).len(), 2);
+    }
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn a_file_that_cannot_be_deleted_leaves_only_its_app_to_the_server() {
+    let folder = tempfile::tempdir().unwrap();
+    start(folder.path(), "secret", COMPILER).await;
+    let file = only(folder.path());
+    fs::remove_file(&file).unwrap();
+    fs::create_dir(&file).unwrap();
+
+    let started = start_apps(2, folder.path(), "secret", COMPILER).await;
+
+    assert_eq!((started.answer, started.compiled_in_server), (42, 1));
+    assert!(started.problem().is_some());
+    assert_eq!(files(folder.path()).len(), 2);
+}
+
+#[tokio::test(flavor = "multi_thread")]
 async fn without_a_usable_folder_or_compiler_apps_run_and_the_reason_is_known() {
     let around = tempfile::tempdir().unwrap();
     let file = around.path().join("file");
@@ -234,6 +272,8 @@ async fn on_a_full_disk_the_app_runs_and_nothing_half_written_stays() {
         .output()
         .unwrap();
 
+    let printed = String::from_utf8_lossy(&full.stdout);
     assert!(full.status.success(), "{full:?}");
+    assert!(printed.contains("1 passed"), "{printed}");
     assert_eq!(files(folder.path()), Vec::<PathBuf>::new());
 }
