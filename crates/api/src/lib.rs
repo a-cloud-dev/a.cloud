@@ -12,6 +12,7 @@ mod health;
 mod home;
 mod iam;
 mod identity;
+mod installing;
 mod instance;
 mod live;
 mod notifications;
@@ -89,6 +90,7 @@ pub use identity::{
     SecurityOverview, SessionView, SsoButton, SsoConfirmView, SsoSettings, TotpSetup,
     export_identity_types,
 };
+pub use installing::{InstallationState, InstallationView, StorePreparingView};
 pub use instance::{
     AboutView, AppEntry, AppLicences, DeleteAccountRequest, InstalledApp, InstanceInfo,
     InstanceSettingsView, NotificationPreferenceRequest, ProfileView, UpdateInstanceSettings,
@@ -130,13 +132,13 @@ pub use start::{
     AdminNote, AgendaEntry, HomeView, StartPageRequest, WaitingItem, export_start_types,
 };
 pub use store::{
-    AdminAppVersionView, AdminAppView, AdminSecretView, AdminServerNeedView, AdminServerReach,
-    AdminServerView, AdminSettingChoiceView, AdminSettingKind, AdminSettingView, AppVersionRequest,
-    InstallAppRequest, InstallationState, InstallationView, StoreAppState, StoreAppView,
-    StoreCardView, StoreChoice, StoreChoiceView, StoreConnectionView, StoreOfferView,
+    AdminAppVersionView, AdminAppView, AdminKeyView, AdminRemovedAppView, AdminSecretView,
+    AdminServerNeedView, AdminServerReach, AdminServerView, AdminSettingChoiceView,
+    AdminSettingKind, AdminSettingView, AppVersionRequest, InstallAppRequest, StoreAppState,
+    StoreAppView, StoreCardView, StoreChoice, StoreChoiceView, StoreConnectionView, StoreOfferView,
     StoreOutdatedRefusal, StorePageView, StorePermission, StorePermissionView, StorePictureView,
-    StorePreparingView, StoreRefusal, StoreRefusalKind, StoreReleaseView, StoreSection,
-    StoreSubscription, StoreSubscriptionView, StoreTurnedOff, export_store_types,
+    StoreRefusal, StoreRefusalKind, StoreReleaseView, StoreSection, StoreSubscription,
+    StoreSubscriptionView, StoreTurnedOff, export_store_types,
 };
 pub use teams::{
     CreateTeamFolderRequest, SetTeamGroupRequest, TeamFolderView, TeamGroupView, TeamRole,

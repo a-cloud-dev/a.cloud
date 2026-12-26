@@ -177,6 +177,12 @@ pub const RULES: &[Rule] = &[
     ),
     rule("PUT", "/admin/apps/{id}/enabled", "admin.app.switch", "app"),
     rule("DELETE", "/admin/apps/{id}", "admin.app.remove", "app"),
+    rule(
+        "DELETE",
+        "/admin/apps/{id}/data",
+        "admin.app.delete_data",
+        "app",
+    ),
     rule("POST", "/admin/apps/{id}/allow", "admin.app.allow", "app"),
     rule(
         "POST",
@@ -194,6 +200,12 @@ pub const RULES: &[Rule] = &[
         "PUT",
         "/admin/plugins/{id}/component-settings",
         "admin.plugin.settings",
+        "plugin",
+    ),
+    rule(
+        "DELETE",
+        "/admin/plugins/{id}/component-keys",
+        "admin.plugin.key_delete",
         "plugin",
     ),
     rule(

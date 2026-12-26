@@ -11,6 +11,7 @@ pub mod statements;
 use sqlx::{Connection, PgConnection};
 
 pub mod aging;
+pub mod app_data;
 pub mod holds;
 pub mod hooks;
 

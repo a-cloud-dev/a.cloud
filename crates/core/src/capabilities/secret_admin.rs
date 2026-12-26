@@ -13,7 +13,8 @@ use crate::plugins::Plugins;
 const SENT_TO: &str = "SELECT name, host FROM plugin_secrets
     WHERE tenant = $1 AND plugin_id = $2";
 const IS_SIGNING: &str = "SELECT EXISTS (SELECT 1 FROM plugin_component_artifacts
-    WHERE plugin_id = $1 AND coalesce(manifest_json -> 'signing' ? $2, false))";
+    WHERE plugin_id = $1 AND coalesce(manifest_json -> 'signing' ? $2, false)
+      AND NOT coalesce(manifest_json -> 'signing' -> $2 ? 'kind', false))";
 const IS_DECLARED: &str = "SELECT EXISTS (SELECT 1 FROM plugin_component_artifacts
     WHERE plugin_id = $1 AND coalesce(manifest_json -> 'secrets' ? $2, false)
       AND (coalesce(manifest_json -> 'capabilities' -> 'http' ? $3, false)

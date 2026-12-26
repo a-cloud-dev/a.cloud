@@ -141,6 +141,11 @@ async fn remove(tx: &mut PgConnection, plugin: &str) -> Result<(), ComponentErro
     .bind(plugin)
     .execute(&mut *tx)
     .await?;
+    sqlx::query("UPDATE plugin_data_owners SET removed_at = $2 WHERE plugin_id = $1")
+        .bind(plugin)
+        .bind(crate::secret::unix_now())
+        .execute(&mut *tx)
+        .await?;
     sqlx::query("DELETE FROM plugins WHERE id = $1")
         .bind(plugin)
         .execute(tx)

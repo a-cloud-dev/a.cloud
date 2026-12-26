@@ -6,13 +6,17 @@ export type AccessContextView = { zone: ZoneSummary, apps: { [key in string]: Ta
 
 export type AdminAppVersionView = { digest: string, version: string, isCurrent: boolean, permissions: Array<StorePermissionView>, connections: Array<StoreConnectionView>, };
 
-export type AdminAppView = { card: StoreCardView, installedVersion: string, isEnabled: boolean, permissions: Array<StorePermissionView>, subscriptions: Array<StoreSubscriptionView>, turnedOff: Array<StoreTurnedOff>, worksWithout: Array<string>, needsUpdate: boolean, versions: Array<AdminAppVersionView>, secrets: Array<AdminSecretView>, secretHosts: Array<string>, servers: Array<AdminServerNeedView>, settings: Array<AdminSettingView>, opens: Array<AdminOpenerView>, revision: number, };
+export type AdminAppView = { card: StoreCardView, installedVersion: string, isEnabled: boolean, permissions: Array<StorePermissionView>, subscriptions: Array<StoreSubscriptionView>, turnedOff: Array<StoreTurnedOff>, worksWithout: Array<string>, needsUpdate: boolean, versions: Array<AdminAppVersionView>, secrets: Array<AdminSecretView>, secretHosts: Array<string>, keys: Array<AdminKeyView>, servers: Array<AdminServerNeedView>, settings: Array<AdminSettingView>, opens: Array<AdminOpenerView>, revision: number, };
+
+export type AdminKeyView = { tenant: string, name: string, label: string, public: string, createdAt: number, };
 
 export type AdminNote = { kind: string, details: { [key in string]: string }, };
 
 export type AdminOpenerRequest = { extension: string, isDefault: boolean, };
 
 export type AdminOpenerView = { extension: string, isDefault: boolean, };
+
+export type AdminRemovedAppView = { id: string, name: string, removedAt: number, size: number, };
 
 export type AdminSecretView = { name: string, label: string, sentTo: string | null, isSigning: boolean, };
 
@@ -506,7 +510,7 @@ export type StoreOfferView = { registryId: string, sha256: string, revision: num
 
 export type StoreOutdatedRefusal = { needsUpdate: string, generation: string, };
 
-export type StorePageView = { section: StoreSection, category: string | null, query: string, categories: Array<string>, highlight: StoreCardView | null, apps: Array<StoreCardView>, updates: number, unreachable: Array<string>, };
+export type StorePageView = { section: StoreSection, category: string | null, query: string, categories: Array<string>, highlight: StoreCardView | null, apps: Array<StoreCardView>, updates: number, unreachable: Array<string>, removed: Array<AdminRemovedAppView>, };
 
 export type StorePermission = { capability: string, resource: string | null, };
 

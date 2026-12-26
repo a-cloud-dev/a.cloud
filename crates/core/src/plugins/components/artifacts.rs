@@ -1,3 +1,4 @@
+use crate::capabilities::lock_plugin;
 use crate::capabilities::sql::Migration;
 use crate::plugins::commit_rights;
 
@@ -153,7 +154,7 @@ pub(super) async fn set_desired_on(
     actor: Option<i64>,
 ) -> Result<()> {
     let found: Option<bool> = sqlx::query_scalar(
-        "SELECT enabled FROM plugins WHERE id = $1 AND runtime = 'component' FOR UPDATE",
+        "SELECT enabled FROM plugins WHERE id = $1 AND runtime = 'component' FOR NO KEY UPDATE",
     )
     .bind(plugin)
     .fetch_optional(&mut *tx)
@@ -236,6 +237,7 @@ async fn claim_publisher(
     tx: &mut PgConnection,
     artifact: ComponentArtifact<'_>,
 ) -> std::result::Result<bool, ComponentError> {
+    claim_data(tx, artifact).await?;
     sqlx::query(
         "INSERT INTO plugin_component_publishers (plugin_id, authority)
          SELECT id, $2 FROM plugins WHERE id = $1 AND runtime = 'component'
@@ -257,6 +259,52 @@ async fn claim_publisher(
         }),
         owner => Ok(owner.is_some()),
     }
+}
+
+const DROP_OVERDUE_MAIL: &str = "UPDATE outgoing_messages
+    SET state = 'failed', statuses = array_replace(statuses, 'pending', 'failed'),
+        error = 'the app was removed when this was due', content = NULL
+    WHERE plugin_id = $1 AND state IN ('waiting', 'sending') AND send_at <= $2
+      AND EXISTS (SELECT 1 FROM plugin_data_owners d
+          WHERE d.plugin_id = $1 AND d.removed_at IS NOT NULL)";
+
+async fn claim_data(
+    tx: &mut PgConnection,
+    artifact: ComponentArtifact<'_>,
+) -> std::result::Result<(), ComponentError> {
+    lock_plugin(tx, artifact.plugin_id).await?;
+    sqlx::query(DROP_OVERDUE_MAIL)
+        .bind(artifact.plugin_id)
+        .bind(crate::secret::unix_now())
+        .execute(&mut *tx)
+        .await?;
+    sqlx::query(
+        "INSERT INTO plugin_data_owners AS kept (plugin_id, authority, name)
+         SELECT id, $2, coalesce(manifest_json ->> 'name', id)
+         FROM plugins WHERE id = $1 AND runtime = 'component'
+         ON CONFLICT (plugin_id) DO UPDATE SET name = excluded.name, removed_at = NULL
+         WHERE kept.authority = excluded.authority",
+    )
+    .bind(artifact.plugin_id)
+    .bind(artifact.authority)
+    .execute(&mut *tx)
+    .await?;
+    let is_left_by_another: bool = sqlx::query_scalar(
+        "SELECT EXISTS (SELECT 1 FROM plugin_data_owners d
+             WHERE d.plugin_id = $1 AND d.authority <> $2
+               AND NOT EXISTS (SELECT 1 FROM plugin_component_publishers p
+                   WHERE p.plugin_id = d.plugin_id))",
+    )
+    .bind(artifact.plugin_id)
+    .bind(artifact.authority)
+    .fetch_one(&mut *tx)
+    .await?;
+    if is_left_by_another {
+        return Err(ComponentError::LeftData {
+            plugin: artifact.plugin_id.to_owned(),
+        });
+    }
+    Ok(())
 }
 
 async fn insert_artifact(tx: &mut PgConnection, staging: &ComponentStaging<'_>) -> Result<bool> {

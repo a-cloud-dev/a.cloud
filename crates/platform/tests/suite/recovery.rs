@@ -1,12 +1,16 @@
+use acloud_core::capabilities::CapabilityError;
+use acloud_core::testing::holds::hold_written;
 use acloud_core::testing::plugin_sql as stmt;
 use acloud_core::testing::plugin_store as store;
 use std::sync::Arc;
+use std::time::Duration;
 
 use acloud_core::backup::AppKey;
 use acloud_core::capabilities::sql::{SqlHost, SqlLimits};
-use acloud_core::capabilities::{Invocation, Principal};
+use acloud_core::capabilities::{DefaultFor, Invocation, Principal};
 
 use crate::harness::{Env, NOTES, TestVault, open_cloud};
+use acloud_core::testing::app_data::tables_that_outlive_deletion;
 
 const KEY: AppKey<'static> = AppKey {
     value: "a test key that only this test knows",
@@ -60,12 +64,66 @@ async fn data_stays_until_an_operator_purges_it() {
     env.notes(&[&["x", stmt::ADD_NOTE, "t:kept"]]).await;
     let before = store::plugin_role_count(&env.cloud.db).await.unwrap();
     assert_eq!(before, 2);
-    assert!(env.sql.purge(NOTES, env.bob).await.is_err());
+    assert!(env.sql.purge(NOTES, env.ada).await.is_err());
     assert_eq!(env.titles("main").await, "ok:kept");
+    env.remove(NOTES).await;
+    assert!(env.sql.purge(NOTES, env.bob).await.is_err());
 
     env.sql.purge(NOTES, env.ada).await.unwrap();
 
     let after = store::plugin_role_count(&env.cloud.db).await.unwrap();
     assert_eq!(after, 0);
-    assert!(env.titles("main").await.starts_with("err:invalid:"));
+    let left = tables_that_outlive_deletion(&env.cloud.db).await.unwrap();
+    assert_eq!(left, Vec::<String>::new());
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn only_data_left_by_a_removed_app_can_be_deleted() {
+    let env = Env::new().await;
+
+    for id in ["files", "never-installed"] {
+        let refused = env.sql.purge(id, env.ada).await;
+
+        assert!(
+            matches!(refused, Err(CapabilityError::NotFound)),
+            "{id}: {refused:?}"
+        );
+    }
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn a_write_that_arrives_after_the_removal_is_refused() {
+    let env = Env::new().await;
+    env.remove(NOTES).await;
+    let late = DefaultFor {
+        tenant: "main",
+        person: Some(env.ada),
+        extension: "txt",
+        by: env.ada,
+    };
+
+    let written = env.capabilities.set_open_default(late, NOTES).await;
+    let kept = env
+        .capabilities
+        .open_defaults("main", env.ada)
+        .await
+        .unwrap();
+
+    assert!(written.is_err());
+    assert!(kept.is_empty());
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn a_busy_app_can_still_be_switched_off() {
+    let env = Env::new().await;
+    let writing = hold_written(&env.cloud.db, NOTES).await.unwrap();
+
+    let switched = env
+        .cloud
+        .plugins
+        .set_component_desired_enabled(NOTES, false, None);
+    let done = tokio::time::timeout(Duration::from_secs(8), switched).await;
+
+    writing.rollback().await.unwrap();
+    assert!(matches!(done, Ok(Ok(_))), "{done:?}");
 }

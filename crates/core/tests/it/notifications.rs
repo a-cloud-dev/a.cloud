@@ -147,10 +147,21 @@ async fn a_muted_app_pushes_nothing_to_that_person_only(db: PgPool) {
     );
 }
 
+async fn install_chat(w: &World) {
+    sqlx::query(
+        "INSERT INTO plugins (id, version, runtime, manifest_json, installed_at, updated_at)
+         VALUES ('chat', '1.0.0', 'component', '{}', 0, 0)",
+    )
+    .execute(&w.db)
+    .await
+    .unwrap();
+}
+
 #[sqlx::test]
 async fn a_badge_signal_that_fails_keeps_the_notice(db: PgPool) {
     let w = world(db);
     let ann = user(&w, "ann").await;
+    install_chat(&w).await;
     sqlx::query("ALTER TABLE suite_notifications RENAME COLUMN plugin_tenant TO moved")
         .execute(&w.db)
         .await
@@ -172,6 +183,7 @@ async fn a_badge_signal_that_fails_keeps_the_notice(db: PgPool) {
 async fn a_notice_of_an_app_tells_its_person_to_count_again(db: PgPool) {
     let w = world(db);
     let ann = user(&w, "ann").await;
+    install_chat(&w).await;
     let mut heard = w.cloud.news.follow(ann).await.unwrap();
 
     sqlx::query(

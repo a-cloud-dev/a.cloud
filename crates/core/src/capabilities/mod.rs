@@ -1,3 +1,4 @@
+mod allowance;
 mod audit;
 mod authorization;
 mod blobs;
@@ -10,11 +11,13 @@ mod hooks;
 mod hosts;
 mod identity;
 mod indexing;
+mod key_admin;
 mod live;
 mod log;
 mod news;
 mod notices;
 mod outgoing;
+mod own_keys;
 mod peers;
 mod pending;
 mod recent;
@@ -26,6 +29,7 @@ mod servers;
 mod settings;
 mod signing;
 pub mod sql;
+pub(crate) use sql::{APP_DATA, lock_plugin};
 mod staged;
 mod transaction;
 mod uploads;
@@ -53,6 +57,7 @@ pub use hooks::{Hook, HookRefusal, OpenedHook, Report};
 pub use identity::{Actor, ActorKind, Person};
 pub use indexing::SearchEntry;
 pub(crate) use indexing::{readable_entries, visible_entries};
+pub use key_admin::MadeKey;
 pub use live::{Following, LiveChange, LiveSubject, PluginChanges, now_millis};
 pub use log::{Level, LogLine};
 pub use news::{HeardNews, NewsFeed, PluginNews};
@@ -136,6 +141,7 @@ pub struct Invocation {
 
 #[derive(Clone)]
 pub struct Capabilities {
+    allowance: allowance::Allowance,
     db: PgPool,
     reservations: reservations::Reservations,
     declarations: settings::Declarations,
@@ -151,6 +157,7 @@ impl Capabilities {
     pub fn new(db: PgPool) -> Self {
         Self {
             db,
+            allowance: allowance::Allowance::default(),
             reservations: reservations::Reservations::default(),
             declarations: settings::Declarations::default(),
             blobs: None,

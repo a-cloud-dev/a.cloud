@@ -1390,6 +1390,25 @@ route = "/store"
 control = "Store, app page, Install or Update"
 
 [[feature]]
+id = "admin.app-data"
+area = "admin"
+title = "An administrator removes an app and keeps its data or deletes everything it stored, and can delete what a removed app left behind later"
+status = "done"
+endpoints = [
+  "DELETE /admin/apps/{id}/data",
+  "DELETE /admin/plugins/{id}/component-keys",
+]
+tests = [
+  "server/tests/component_http/store_remove.rs::a_removed_app_is_listed_with_its_data_until_that_is_deleted",
+  "server/tests/component_http/store_remove.rs::removing_with_the_second_choice_leaves_nothing_behind",
+  "server/resources/js/features/store/RemoveAppDialog.dom.test.tsx::keeps the data unless the second choice is made",
+  "server/resources/js/features/store/RemoveAppDialog.dom.test.tsx::deletes only after choosing it, with the name of the app on the button",
+]
+[feature.ui]
+route = "/admin/apps/{id}"
+control = "Uninstall"
+
+[[feature]]
 id = "plugins.pages"
 area = "plugins"
 title = "A person opens the page of an installed app, drawn with the components of a.cloud from its own data, changes it with a form and is kept out without the right"
@@ -2092,6 +2111,23 @@ route = "/account/app-files"
 control = "Files in apps"
 
 [[feature]]
+id = "plugins.secrets.own-keys"
+area = "plugins"
+title = "An app signs with a key the server makes and never shows, so that mail it sends passes DKIM"
+status = "done"
+endpoints = []
+tests = [
+  "crates/platform/tests/suite/own_keys.rs::a_dkim_signature_passes_an_independent_verifier",
+  "crates/platform/tests/suite/own_keys.rs::signing_never_makes_a_key",
+  "server/tests/component_http/store_signing.rs::a_key_the_server_makes_is_not_asked_of_the_administrator",
+  "server/tests/component_http/store_signing.rs::an_administrator_sees_a_made_key_and_deletes_it",
+  "server/resources/js/features/store/OwnKeys.test.tsx::shows the public half, the date and a way to delete",
+]
+[feature.ui]
+route = "/admin/apps/{id}"
+control = "Keys"
+
+[[feature]]
 id = "plugins.settings.admin"
 area = "plugins"
 title = "An administrator enters the settings an app declares, with name, hint and example in the own language; an app names what it still needs after its installation and in the list of apps"
@@ -2237,7 +2273,7 @@ tests = [
   "server/tests/component_http/live.rs::two_instances_share_a_room_and_lost_access_closes_it",
   "server/tests/component_http/live.rs::a_disabled_person_stops_receiving_at_once",
   "server/tests/component_http/live.rs::losing_access_to_the_app_closes_its_rooms",
-  "server/tests/component_http/live.rs::a_rule_against_reading_closes_the_room_of_an_open_file",
+  "server/tests/component_http/live_rules.rs::a_rule_against_reading_closes_the_room_of_an_open_file",
   "server/tests/component_http/live.rs::a_share_turned_to_viewing_makes_the_room_read_only_and_back",
   "server/tests/component_http/live_sessions.rs::a_stream_ends_with_its_session",
   "server/tests/component_http/live_seats.rs::who_leaves_a_room_hears_nothing_more_and_makes_room",

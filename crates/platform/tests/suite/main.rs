@@ -13,6 +13,8 @@ mod delegation;
 #[cfg(test)]
 mod directory;
 #[cfg(test)]
+mod dkim;
+#[cfg(test)]
 mod drive;
 #[cfg(test)]
 mod drive_pages;
@@ -59,6 +61,8 @@ mod outgoing;
 #[cfg(test)]
 mod outward;
 #[cfg(test)]
+mod own_keys;
+#[cfg(test)]
 mod peers;
 #[cfg(test)]
 mod people;
@@ -68,6 +72,8 @@ mod previews;
 mod reading;
 #[cfg(test)]
 mod recovery;
+#[cfg(test)]
+mod removal;
 #[cfg(test)]
 mod rights_requests;
 #[cfg(test)]

@@ -23,6 +23,7 @@ const CAPABILITIES: ReadonlyMap<string, MessageKey> = new Map<string, MessageKey
   ['serve', 'admin.engine.cap.serve'],
   ['service-identity', 'admin.engine.cap.serviceIdentity'],
   ['signing', 'admin.engine.cap.signing'],
+  ['own-signing', 'admin.engine.cap.ownSigning'],
   ['acloud:platform/webhooks', 'admin.engine.cap.platformWebhooks'],
   ['acloud:platform/servers', 'admin.engine.cap.platformServers'],
   ['acloud:platform/identity', 'admin.engine.cap.platformIdentity'],

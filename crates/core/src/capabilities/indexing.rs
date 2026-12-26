@@ -11,7 +11,9 @@ use crate::iam::plugin::{PluginLens, PluginRules};
 use crate::search::store::{PluginDoc, store_plugin_doc};
 
 const DUE: &str = "SELECT id, tenant, plugin_id, job_key, payload FROM plugin_work
-    WHERE scope = $1 AND kind = 'search' ORDER BY id LIMIT 100 FOR UPDATE SKIP LOCKED";
+    WHERE scope = $1 AND kind = 'search'
+      AND EXISTS (SELECT 1 FROM plugins p WHERE p.id = plugin_work.plugin_id)
+    ORDER BY id LIMIT 100 FOR UPDATE SKIP LOCKED";
 const DONE: &str = "DELETE FROM plugin_work WHERE id = $1";
 const UPSERT: &str = "INSERT INTO plugin_search_entries (tenant, plugin_id, entry_id, about)
     VALUES ($1, $2, $3, $4)

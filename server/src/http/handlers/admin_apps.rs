@@ -13,6 +13,7 @@ use laravel::validation::Valid;
 
 use serde_json::{Value, json};
 
+use crate::http::handlers::admin_app_data as app_data;
 use crate::http::handlers::admin_app_keys as keys;
 use crate::http::handlers::admin_app_opens as opens;
 use crate::http::handlers::admin_app_servers as servers;
@@ -100,6 +101,7 @@ async fn app_data(
     let turned_off =
         turned_off::listed(&cloud, &id, &permissions, &subscriptions, &versions).await?;
     let (secrets, secret_hosts) = keys::listed(&cloud, &record, &found.language).await?;
+    let made_keys = keys::made(&cloud, &record, &found.language).await?;
     let servers = servers::listed(&cloud, &record, &found.language).await?;
     let opens = opens::listed(&cloud, &record).await?;
     let (works_without, needs_update) = fit(&runtime, &found, &id).await;
@@ -115,6 +117,7 @@ async fn app_data(
         versions,
         secrets,
         secret_hosts,
+        keys: made_keys,
         servers,
         settings: settings::listed(entry, &found.language),
         opens,
@@ -227,9 +230,16 @@ pub async fn set_enabled(
     Ok(Redirect::back())
 }
 
-pub async fn remove(
+#[laravel::query]
+pub(crate) struct RemoveQuery {
+    data: Option<String>,
+}
+
+pub(crate) async fn remove(
     Authenticated(operator): Authenticated<Account>,
     Params(id): Params<String>,
+    Query(query): Query<RemoveQuery>,
+    runtime: Inject<ComponentRuntime>,
     cloud: Inject<Cloud>,
 ) -> Result<Redirect> {
     cloud
@@ -243,6 +253,9 @@ pub async fn remove(
             ComponentError::Core(error) => error.into(),
             other => component_views::runtime_failure(other.into()),
         })?;
+    if query.data.as_deref() == Some("delete") {
+        app_data::delete(&runtime, &id, operator.user.id).await?;
+    }
     Ok(Redirect::to("/store?section=installed"))
 }
 

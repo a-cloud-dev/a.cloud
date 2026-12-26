@@ -3,6 +3,7 @@ use std::time::Duration;
 use tokio::time::Instant;
 
 use crate::error::Result;
+use crate::transactions::begin_brief;
 
 use super::super::Plugins;
 use super::proof::WITHDRAWN_WITHIN;
@@ -55,10 +56,13 @@ impl Plugins {
     }
 
     async fn behind(&self, revision: i64) -> Result<Vec<String>> {
-        Ok(sqlx::query_scalar(BEHIND)
+        let mut tx = begin_brief(&self.db).await?;
+        let behind = sqlx::query_scalar(BEHIND)
             .bind(revision)
-            .fetch_all(&self.db)
-            .await?)
+            .fetch_all(&mut *tx)
+            .await?;
+        tx.commit().await?;
+        Ok(behind)
     }
 
     async fn drop_silent(&self, revision: i64) {
@@ -68,10 +72,12 @@ impl Plugins {
     }
 
     async fn forget_behind(&self, revision: i64) -> Result<()> {
+        let mut tx = begin_brief(&self.db).await?;
         sqlx::query(FORGET_BEHIND)
             .bind(revision)
-            .execute(&self.db)
+            .execute(&mut *tx)
             .await?;
+        tx.commit().await?;
         Ok(())
     }
 }

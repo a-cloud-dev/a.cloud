@@ -242,6 +242,41 @@ pub async fn mend_file_walks(db: &mut PgConnection) -> Result<()> {
     Ok(())
 }
 
+pub async fn kept_key<'e>(db: impl PgExecutor<'e>, plugin: &str, name: &str) -> Result<String> {
+    Ok(
+        sqlx::query_scalar("SELECT sealed FROM plugin_keys WHERE plugin_id = $1 AND name = $2")
+            .bind(plugin)
+            .bind(name)
+            .fetch_one(db)
+            .await?,
+    )
+}
+
+pub async fn copy_key<'e>(db: impl PgExecutor<'e>, from: &str, to: &str) -> Result<()> {
+    sqlx::query(
+        "INSERT INTO plugin_keys (tenant, plugin_id, name, sealed, public, created_at)
+         SELECT tenant, plugin_id, $2, sealed, public, created_at
+         FROM plugin_keys WHERE name = $1",
+    )
+    .bind(from)
+    .bind(to)
+    .execute(db)
+    .await?;
+    Ok(())
+}
+
+pub async fn put_key<'e>(db: impl PgExecutor<'e>, plugin: &str, name: &str) -> Result<()> {
+    sqlx::query(
+        "INSERT INTO plugin_keys (tenant, plugin_id, name, sealed, public, created_at)
+         VALUES ('default', $1, $2, 'sealed', 'PUBLICHALF', 1700000000000000)",
+    )
+    .bind(plugin)
+    .bind(name)
+    .execute(db)
+    .await?;
+    Ok(())
+}
+
 pub async fn redeclare_default(db: &sqlx::PgPool, name: &str, default: &str) -> Result<()> {
     sqlx::query(
         "UPDATE plugin_component_artifacts SET manifest_json =

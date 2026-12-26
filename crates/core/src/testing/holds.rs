@@ -97,3 +97,15 @@ pub async fn end_sign_ins(mut held: Transaction<'static, Postgres>, person: i64)
     held.commit().await?;
     Ok(())
 }
+
+pub async fn hold_written(db: &PgPool, plugin: &str) -> Result<Transaction<'static, Postgres>> {
+    let mut held = db.begin().await?;
+    sqlx::query(
+        "INSERT INTO plugin_secrets (tenant, plugin_id, name, sealed, host, updated_at)
+         VALUES ('main', $1, 'held', '', '', 0)",
+    )
+    .bind(plugin)
+    .execute(&mut *held)
+    .await?;
+    Ok(held)
+}

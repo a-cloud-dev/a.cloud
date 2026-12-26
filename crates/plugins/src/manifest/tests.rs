@@ -54,3 +54,32 @@ fn a_package_in_the_old_format_is_refused_by_name() {
         );
     }
 }
+
+fn named(id: &str) -> crate::Result<PluginManifest> {
+    PluginManifest::parse_component_toml(&manifest("[]").replace("'forms'", &format!("'{id}'")))
+}
+
+#[test]
+fn an_id_that_a_cloud_uses_itself_is_refused_in_plain_words() {
+    for id in [
+        "platform", "acloud", "core", "system", "files", "people", "ai", "admin", "account", "home",
+    ] {
+        let refused = named(id).err().map(|error| error.to_string());
+
+        assert!(
+            refused.as_ref().is_some_and(|said| said.contains(&format!(
+                "the id `{id}` belongs to a.cloud itself: choose another one"
+            ))),
+            "{id}: {refused:?}"
+        );
+    }
+    assert!(named("files-archive").is_ok());
+}
+
+#[cfg(feature = "runtime")]
+#[test]
+fn the_id_of_every_built_in_app_is_reserved() {
+    for id in acloud_core::access::SUITE_APPS {
+        assert!(named(id).is_err(), "{id}");
+    }
+}

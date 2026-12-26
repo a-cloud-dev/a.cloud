@@ -236,12 +236,7 @@ impl PluginManifest {
     }
 
     fn validate(&self) -> Result<()> {
-        if !valid_plugin_id(&self.id) {
-            return Err(PluginError::InvalidManifest(format!(
-                "invalid plugin id `{}`",
-                self.id
-            )));
-        }
+        require_own_id(&self.id)?;
         if self.name.trim().is_empty() || self.name.len() > 80 {
             return Err(PluginError::InvalidManifest(
                 "plugin name must be 1..=80 characters".to_owned(),
@@ -334,6 +329,21 @@ pub fn require_component_runtime(runtime: Option<&str>) -> Result<()> {
         "this package uses the old plugin format (runtime `{}`), which a.cloud no longer runs; it needs a component version",
         runtime.unwrap_or("wasm")
     )))
+}
+
+const RESERVED_IDS: [&str; 10] = [
+    "platform", "acloud", "core", "system", "files", "people", "ai", "admin", "account", "home",
+];
+
+fn require_own_id(id: &str) -> Result<()> {
+    let refusal = if !valid_plugin_id(id) {
+        format!("invalid plugin id `{id}`")
+    } else if RESERVED_IDS.contains(&id) {
+        format!("the id `{id}` belongs to a.cloud itself: choose another one")
+    } else {
+        return Ok(());
+    };
+    Err(PluginError::InvalidManifest(refusal))
 }
 
 pub fn unversioned(interface: &str) -> &str {

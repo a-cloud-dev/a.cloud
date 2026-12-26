@@ -3,6 +3,7 @@ use std::time::{Duration, Instant};
 use acloud_core::Cloud;
 use acloud_core::access::{ExposurePolicy, OutsideUi, TargetKind};
 use acloud_core::capabilities::{Appended, LiveRooms, Room, RoomEvent};
+use acloud_core::testing::plugin_fill::installed_stub;
 use sqlx::PgPool;
 
 type TestResult<T = ()> = Result<T, Box<dyn std::error::Error>>;
@@ -16,7 +17,8 @@ fn room(id: &str) -> Room {
     }
 }
 
-fn rooms(db: &PgPool, dir: &tempfile::TempDir) -> Result<LiveRooms, acloud_core::Error> {
+async fn rooms(db: &PgPool, dir: &tempfile::TempDir) -> Result<LiveRooms, acloud_core::Error> {
+    installed_stub(db, "notes").await?;
     Ok(Cloud::with_pool(db.clone(), dir.path())?.live_rooms)
 }
 
@@ -36,7 +38,7 @@ async fn texts(
 #[sqlx::test]
 async fn operations_are_ordered_and_a_late_writer_is_told_so(db: PgPool) -> TestResult {
     let dir = tempfile::tempdir()?;
-    let (rooms, at) = (rooms(&db, &dir)?, room("1"));
+    let (rooms, at) = (rooms(&db, &dir).await?, room("1"));
 
     let first = rooms.append(&at, 1, "a", 0, &ops(&["x", "y"])).await?;
     let late = rooms.append(&at, 2, "b", 0, &ops(&["z"])).await?;
@@ -55,7 +57,7 @@ async fn operations_are_ordered_and_a_late_writer_is_told_so(db: PgPool) -> Test
 #[sqlx::test]
 async fn a_faulty_snapshot_can_be_taken_back(db: PgPool) -> TestResult {
     let dir = tempfile::tempdir()?;
-    let (rooms, at) = (rooms(&db, &dir)?, room("1"));
+    let (rooms, at) = (rooms(&db, &dir).await?, room("1"));
     assert!(rooms.seed(&at, 1, "start").await?);
     assert!(!rooms.seed(&at, 2, "other").await?);
     rooms.append(&at, 1, "a", 1, &ops(&["x", "y"])).await?;
@@ -80,7 +82,7 @@ async fn a_faulty_snapshot_can_be_taken_back(db: PgPool) -> TestResult {
 #[sqlx::test]
 async fn who_typed_on_the_empty_state_is_behind_a_seed(db: PgPool) -> TestResult {
     let dir = tempfile::tempdir()?;
-    let (rooms, at) = (rooms(&db, &dir)?, room("1"));
+    let (rooms, at) = (rooms(&db, &dir).await?, room("1"));
     assert!(rooms.seed(&at, 1, "start").await?);
 
     let typed = rooms.append(&at, 2, "a", 0, &ops(&["x"])).await?;
@@ -94,7 +96,7 @@ async fn who_typed_on_the_empty_state_is_behind_a_seed(db: PgPool) -> TestResult
 #[sqlx::test]
 async fn a_return_after_clearing_gets_the_whole_state(db: PgPool) -> TestResult {
     let dir = tempfile::tempdir()?;
-    let (rooms, at) = (rooms(&db, &dir)?, room("1"));
+    let (rooms, at) = (rooms(&db, &dir).await?, room("1"));
     rooms.append(&at, 1, "a", 0, &ops(&["x", "y", "z"])).await?;
     rooms.clear(&at).await?;
 
@@ -142,7 +144,7 @@ const FILL_BLOBS: &str = "INSERT INTO plugin_blobs
 #[sqlx::test]
 async fn typing_costs_the_same_in_a_full_store(db: PgPool) -> TestResult {
     let dir = tempfile::tempdir()?;
-    let rooms = rooms(&db, &dir)?;
+    let rooms = rooms(&db, &dir).await?;
     let empty = median_append(&rooms, &room("empty")).await?;
     sqlx::query(
         "INSERT INTO plugin_live_documents
@@ -171,7 +173,7 @@ async fn typing_costs_the_same_in_a_full_store(db: PgPool) -> TestResult {
 #[sqlx::test]
 async fn joining_late_gets_only_what_is_missing(db: PgPool) -> TestResult {
     let dir = tempfile::tempdir()?;
-    let (rooms, at) = (rooms(&db, &dir)?, room("1"));
+    let (rooms, at) = (rooms(&db, &dir).await?, room("1"));
     rooms.append(&at, 1, "a", 0, &ops(&["x", "y", "z"])).await?;
     rooms.snapshot(&at, 1, 2, "xy").await?;
 
@@ -187,7 +189,7 @@ async fn joining_late_gets_only_what_is_missing(db: PgPool) -> TestResult {
 #[sqlx::test]
 async fn members_are_named_and_leave_with_their_stream(db: PgPool) -> TestResult {
     let dir = tempfile::tempdir()?;
-    let (rooms, at) = (rooms(&db, &dir)?, room("1"));
+    let (rooms, at) = (rooms(&db, &dir).await?, room("1"));
     let person: i64 = sqlx::query_scalar(
         "INSERT INTO users (username, display_name, password, created_at)
          VALUES ('pia', 'Pia Nord', 'x', 0) RETURNING id",
@@ -212,7 +214,7 @@ async fn members_are_named_and_leave_with_their_stream(db: PgPool) -> TestResult
 #[sqlx::test]
 async fn a_member_nobody_keeps_is_dropped_and_the_others_hear_of_it(db: PgPool) -> TestResult {
     let dir = tempfile::tempdir()?;
-    let (rooms, at) = (rooms(&db, &dir)?, room("1"));
+    let (rooms, at) = (rooms(&db, &dir).await?, room("1"));
     let person: i64 = sqlx::query_scalar(
         "INSERT INTO users (username, display_name, password, created_at)
          VALUES ('pia', 'Pia Nord', 'x', 0) RETURNING id",
@@ -269,7 +271,7 @@ async fn a_person_gets_no_more_seats_than_allowed_over_two_servers_at_once(
     db: PgPool,
 ) -> TestResult {
     let dir = tempfile::tempdir()?;
-    let (one, other) = (rooms(&db, &dir)?, rooms(&db, &dir)?);
+    let (one, other) = (rooms(&db, &dir).await?, rooms(&db, &dir).await?);
 
     let many = seats([&one, &other], 1, 300, |number| format!("s{}", number % 30)).await?;
     let another = seats([&one, &other], 2, 1, |_| "t".to_owned()).await?;
@@ -282,7 +284,7 @@ async fn a_person_gets_no_more_seats_than_allowed_over_two_servers_at_once(
 #[sqlx::test]
 async fn a_stream_gets_no_more_seats_than_allowed_at_once(db: PgPool) -> TestResult {
     let dir = tempfile::tempdir()?;
-    let (one, other) = (rooms(&db, &dir)?, rooms(&db, &dir)?);
+    let (one, other) = (rooms(&db, &dir).await?, rooms(&db, &dir).await?);
 
     let many = seats([&one, &other], 1, 40, |_| "tab".to_owned()).await?;
 
@@ -293,7 +295,7 @@ async fn a_stream_gets_no_more_seats_than_allowed_at_once(db: PgPool) -> TestRes
 #[sqlx::test]
 async fn a_room_gets_no_more_members_than_allowed_at_once(db: PgPool) -> TestResult {
     let dir = tempfile::tempdir()?;
-    let rooms = rooms(&db, &dir)?;
+    let rooms = rooms(&db, &dir).await?;
     let asked = (0..110).map(|person| {
         let rooms = rooms.clone();
         let stream = format!("tab {person}");
@@ -311,7 +313,7 @@ async fn a_room_gets_no_more_members_than_allowed_at_once(db: PgPool) -> TestRes
 #[sqlx::test]
 async fn the_seats_of_a_server_that_died_stop_counting(db: PgPool) -> TestResult {
     let dir = tempfile::tempdir()?;
-    let rooms = rooms(&db, &dir)?;
+    let rooms = rooms(&db, &dir).await?;
     let full = seats([&rooms, &rooms], 1, 256, |number| {
         format!("s{}", number % 30)
     })
@@ -331,7 +333,7 @@ async fn the_seats_of_a_server_that_died_stop_counting(db: PgPool) -> TestResult
 #[sqlx::test]
 async fn one_person_cannot_fill_a_room_and_a_seat_left_is_free_again(db: PgPool) -> TestResult {
     let dir = tempfile::tempdir()?;
-    let (rooms, at) = (rooms(&db, &dir)?, room("1"));
+    let (rooms, at) = (rooms(&db, &dir).await?, room("1"));
     let mut seated = Vec::new();
     for number in 0..8 {
         let stream = format!("tab {number}");
@@ -370,5 +372,22 @@ async fn who_hears_of_changed_rights_no_longer_goes_by_the_old_zones(db: PgPool)
     tokio::time::timeout(Duration::from_secs(20), rights.recv()).await??;
 
     assert_eq!(here.access.snapshot().await?.policies.len(), 1);
+    Ok(())
+}
+
+#[sqlx::test]
+async fn typing_into_an_existing_document_does_not_ask_whether_the_app_is_installed(
+    db: PgPool,
+) -> TestResult {
+    let dir = tempfile::tempdir()?;
+    let (rooms, at) = (rooms(&db, &dir).await?, room("1"));
+    rooms.append(&at, 1, "a", 0, &ops(&["x"])).await?;
+    sqlx::query("DELETE FROM plugins WHERE id = 'notes'")
+        .execute(&db)
+        .await?;
+
+    let typed = rooms.append(&at, 1, "b", 1, &ops(&["y"])).await;
+
+    assert!(typed.is_ok(), "{:?}", typed.err());
     Ok(())
 }

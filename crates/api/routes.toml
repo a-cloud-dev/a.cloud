@@ -44,6 +44,7 @@
 "PUT /admin/plugins/components/subscriptions" = { input = "{consumer, consumerDigest, source, name, approved: boolean}", returns = "redirect back after approving or revoking one event subscription", access = "admin" }
 "PUT /admin/plugins/components/grants" = { input = "{plugin, digest (to grant), capability, resource?: string, granted: boolean}", returns = "redirect back after granting or revoking a declared capability", access = "admin" }
 "PUT /admin/plugins/{id}/component-secrets" = { input = "{name: string, value: string | null, host: string | null}", returns = "redirect back after keeping or removing one key the app names; the value is never sent back", access = "admin" }
+"DELETE /admin/plugins/{id}/component-keys" = { input = "{tenant: string, name: string}", returns = "redirect back after deleting one key a.cloud made for the app", access = "admin" }
 "PUT /admin/plugins/{id}/component-servers" = { input = "{need: string, host: string, port: number, inNetwork: boolean, ca: string | null}", returns = "redirect back after an administrator enters one server the app asks for", access = "admin" }
 "PUT /admin/plugins/{id}/component-servers/network" = { input = "{host: string, port: number}", returns = "redirect back after an administrator allows an entered server inside their own network; its certificate authority stays", access = "admin" }
 "DELETE /admin/plugins/{id}/component-servers" = { input = "{host: string, port: number}", returns = "redirect back after removing one server and the keys bound to it", access = "admin" }
@@ -101,7 +102,8 @@ instance = "InstanceInfo"
 "PUT /admin/apps/{id}/opens" = { input = "AdminOpenerRequest", returns = "redirect back after making this app the default for a kind of file, or no longer", access = "admin" }
 "POST /store/apps/{id}/install" = { input = "InstallAppRequest", returns = "redirect back; 409 with the current StoreOfferView when the confirmation differs", access = "admin" }
 "PUT /admin/apps/{id}/enabled" = { input = "{enabled: boolean}", returns = "redirect back", access = "admin" }
-"DELETE /admin/apps/{id}" = { returns = "redirect back after removing a switched off app; 409 while something needs it", access = "admin" }
+"DELETE /admin/apps/{id}" = { returns = "redirect back after removing a switched off app (query data=delete also deletes everything it stored); 409 while something needs it", access = "admin" }
+"DELETE /admin/apps/{id}/data" = { returns = "redirect back after deleting what a removed app left behind; 409 while it is installed", access = "admin" }
 "POST /admin/apps/{id}/allow" = { input = "StoreRefusal", returns = "redirect back after turning on again what an administrator had turned off", access = "admin" }
 "POST /admin/apps/{id}/version" = { input = "AppVersionRequest", returns = "redirect back", access = "admin" }
 "POST /setup" = { input = "SetupRequest", access = "guest" }

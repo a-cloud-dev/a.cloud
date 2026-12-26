@@ -138,7 +138,7 @@ pub async fn user(cloud: &Cloud, username: &str, display: &str, is_admin: bool) 
         .id
 }
 
-async fn install(cloud: &Cloud, plugin: &str) -> ArtifactRef {
+pub async fn install(cloud: &Cloud, plugin: &str) -> ArtifactRef {
     let artifact = stage(cloud, plugin, "1.0.0", &manifest()).await.unwrap();
     cloud
         .plugins
@@ -161,12 +161,16 @@ pub fn subscription(artifact: &ArtifactRef, source: &str, name: &str) -> Compone
     }
 }
 
-async fn grant_signing(cloud: &Cloud, artifact: &ArtifactRef) {
+async fn grant_signing(cloud: &Cloud, artifact: &ArtifactRef, name: &str) {
     let signing = ComponentGrant {
         scope: SCOPE,
         plugin: &artifact.plugin,
-        capability: "signing",
-        resource: Some("ticket_key"),
+        capability: if name == "ticket_key" {
+            "signing"
+        } else {
+            "own-signing"
+        },
+        resource: Some(name),
     };
     cloud
         .plugins
@@ -213,7 +217,9 @@ pub async fn activate(cloud: &Cloud, artifacts: &[ArtifactRef]) -> i64 {
                 .await
                 .unwrap();
         }
-        grant_signing(cloud, artifact).await;
+        for name in ["ticket_key", "mail-a", "mail-b"] {
+            grant_signing(cloud, artifact, name).await;
+        }
         for host in HOSTS.iter().filter(|host| !host.starts_with("ungranted")) {
             let grant = ComponentGrant {
                 scope: SCOPE,

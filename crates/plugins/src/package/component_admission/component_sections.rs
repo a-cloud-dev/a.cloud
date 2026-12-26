@@ -17,7 +17,6 @@ pub const KEPT_PORTS: [u16; 4] = [22, 80, 443, 5432];
 const MAX_TEXT: usize = 500;
 
 pub(super) fn require_sound(manifest: &PluginManifest) -> Result<()> {
-    require(manifest.id != PLATFORM, "the id `platform` is the server's")?;
     let hosts = &manifest.capabilities.http;
     require(
         hosts.len() <= MAX_HOSTS && hosts.iter().all(|host| is_host(host)),

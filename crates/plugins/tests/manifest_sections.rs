@@ -126,6 +126,19 @@ fn servers_an_app_connects_to_are_read() -> Result<(), Box<dyn Error>> {
 }
 
 #[test]
+fn a_key_the_server_makes_is_told_apart_from_a_typed_one() -> Result<(), Box<dyn Error>> {
+    let admitted = admit(&with(
+        "[signing.mail]\nkind = \"rsa-sha256\"\nwhy = { en = \"Signs mail\" }\n\
+         [signing.ticket]\nwhy = { en = \"Signs tickets\" }\n",
+    ))??;
+    let written = serde_json::to_value(admitted.manifest())?;
+
+    assert_eq!(written["signing"]["mail"]["kind"], "rsa-sha256");
+    assert!(written["signing"]["ticket"].get("kind").is_none());
+    Ok(())
+}
+
+#[test]
 fn unknown_sections_and_keys_are_refused() -> Result<(), Box<dyn Error>> {
     for extra in [
         "[webhooks]\nurl = \"x\"\n",
@@ -188,6 +201,7 @@ fn unsound_sections_are_refused() -> Result<(), Box<dyn Error>> {
         "[signing.\"Only a colour\"]\nwhy = { en = \"Signs\" }\n",
         "[signing.key]\nwhy = { de = \"Signiert\" }\n",
         "[signing.key]\nwhy = { en = \" \" }\n",
+        "[signing.key]\nkind = \"ed25519\"\nwhy = { en = \"Signs\" }\n",
         "[notifications.done]\nde = \"Fertig\"\n",
         "[notifications.done]\nen = \"{title} is done\"\nde = \"Fertig\"\n",
     ] {

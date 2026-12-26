@@ -18,6 +18,7 @@ use crate::http::handlers::admin_component_views as views;
 use crate::http::{Failure, Result};
 use crate::services::component_runtime::{ComponentRuntime, PendingMigration, RuntimeFailure};
 use crate::services::store::outgoing::permissions;
+use crate::services::store::views::signing_capability;
 
 const KEY_HEX_LENGTH: usize = 64;
 
@@ -322,13 +323,14 @@ fn outgoing(manifest: &Value) -> impl Iterator<Item = ComponentRequestView> {
 
 fn signing(manifest: &Value) -> impl Iterator<Item = ComponentRequestView> {
     let keys = manifest.get("signing").and_then(Value::as_object);
-    keys.into_iter()
-        .flatten()
-        .map(|(name, _)| ComponentRequestView {
-            supported: is_known_capability("signing"),
-            capability: "signing".to_owned(),
+    keys.into_iter().flatten().map(|(name, key)| {
+        let capability = signing_capability(key.get("kind").is_some());
+        ComponentRequestView {
+            supported: is_known_capability(capability),
+            capability: capability.to_owned(),
             resource: Some(name.clone()),
-        })
+        }
+    })
 }
 
 fn served(manifest: &Value) -> impl Iterator<Item = ComponentRequestView> {

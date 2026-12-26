@@ -11,6 +11,12 @@ pub async fn expire_share(db: &PgPool, share_id: i64) -> Result<()> {
 }
 
 pub async fn queue_message(db: &PgPool, user_id: i64, recipients: &[&str]) -> Result<i64> {
+    sqlx::query(
+        "INSERT INTO plugins (id, version, runtime, manifest_json, installed_at, updated_at)
+         VALUES ('testing', '1.0.0', 'component', '{}', 0, 0) ON CONFLICT (id) DO NOTHING",
+    )
+    .execute(db)
+    .await?;
     Ok(sqlx::query_scalar(
         "INSERT INTO outgoing_messages (user_id, plugin_id, key, subject, recipients, statuses,
             details, content, send_at, created_at)

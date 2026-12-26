@@ -13,6 +13,7 @@ mod held;
 mod install;
 mod interface;
 mod inventory;
+mod left;
 mod live;
 mod order;
 mod outgoing;
@@ -42,6 +43,7 @@ pub use grants::{
 };
 pub use install::{ComponentInstall, RequestedCapability};
 pub use inventory::{ComponentGrantRecord, InstalledComponent, component_interface_offers};
+pub use left::LeftData;
 pub use live::ComponentHop;
 pub(crate) use live::Unbound;
 pub use outgoing::{AllowedOutgoing, OutgoingRight};
