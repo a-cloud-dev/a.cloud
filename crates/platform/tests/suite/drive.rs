@@ -59,7 +59,8 @@ pub(crate) fn by(person: i64) -> Giving<'static> {
 pub(crate) async fn give(env: &Env, person: i64, node: i64, can_write: bool) -> Option<FileGrant> {
     let wanted = FileGrant { node, can_write };
     env.capabilities
-        .give_file(by(person), wanted)
+        .gifts
+        .give_chosen(by(person), wanted)
         .await
         .unwrap()
 }
@@ -108,7 +109,7 @@ async fn a_number_nobody_chose_is_refused_whoever_owns_the_file() {
         let opened = ask(&env, env.ada, &["file-open", &node.to_string()]).await;
         assert_eq!(opened, "err:not-found:");
     }
-    let chosen = env.capabilities.give_file(
+    let chosen = env.capabilities.gifts.give_chosen(
         by(env.ada),
         FileGrant {
             node: theirs,
@@ -134,7 +135,8 @@ async fn a_number_nobody_chose_is_refused_whoever_owns_the_file() {
     };
     let refused = env
         .capabilities
-        .file_entry(&other_tenant, &mine.to_string())
+        .drive
+        .entry(&other_tenant, &mine.to_string())
         .await;
     assert!(matches!(refused, Err(CapabilityError::NotFound)));
 }
@@ -174,7 +176,8 @@ async fn a_share_taken_away_or_a_choice_taken_back_works_on_the_very_next_call()
     give(&env, env.ada, node, false).await.unwrap();
     assert!(get(&env, env.ada, node).await.starts_with("ok:file:"));
     env.capabilities
-        .take_back_file(by(env.ada), node)
+        .gifts
+        .take_back(by(env.ada), node)
         .await
         .unwrap();
     assert_eq!(get(&env, env.ada, node).await, "err:not-found:");
@@ -321,16 +324,17 @@ async fn without_a_person_only_given_folders_are_read() {
     let job = background(&env);
     let capabilities = &env.capabilities;
 
-    let found = capabilities.file_entry(&job, &inside.to_string()).await;
+    let found = capabilities.drive.entry(&job, &inside.to_string()).await;
     assert!(!found.unwrap().writable);
-    let refused = capabilities.file_entry(&job, &single.to_string()).await;
+    let refused = capabilities.drive.entry(&job, &single.to_string()).await;
     assert!(matches!(refused, Err(CapabilityError::NotFound)));
-    let listed = capabilities.file_children(&job, None, (None, 10)).await;
+    let listed = capabilities.drive.children(&job, None, (None, 10)).await;
     assert_eq!(listed.unwrap().entries.len(), 1);
-    let (grants, _) = capabilities.folder_grants(&job, None, 10).await.unwrap();
+    let (grants, _) = capabilities.drive.folders(&job, None, 10).await.unwrap();
     assert_eq!((grants.len(), grants[0].person), (1, env.ada));
     let changed = capabilities
-        .replace_file(
+        .drive
+        .replace(
             &job,
             &inside.to_string(),
             ("x", "y", Keep::Version),
@@ -340,7 +344,7 @@ async fn without_a_person_only_given_folders_are_read() {
     assert!(matches!(changed, Err(CapabilityError::Denied)));
 
     env.cloud.files.trash(env.ada, given).await.unwrap();
-    let gone = capabilities.file_entry(&job, &inside.to_string()).await;
+    let gone = capabilities.drive.entry(&job, &inside.to_string()).await;
     assert!(matches!(gone, Err(CapabilityError::NotFound)));
     assert_eq!(get(&env, env.ada, inside).await, "err:not-found:");
 }
@@ -353,7 +357,7 @@ async fn a_given_folder_is_listed_in_pages_and_never_the_whole_home() {
     for name in ["c", "a", "b"] {
         file(&env, env.ada, given, name, name).await;
     }
-    let home = env.capabilities.give_file(
+    let home = env.capabilities.gifts.give_chosen(
         by(env.ada),
         FileGrant {
             node: root,

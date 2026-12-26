@@ -1,7 +1,7 @@
 use std::collections::HashMap;
 
 use acloud_core::capabilities::{
-    BlobUpload, CallBlobs, Capabilities, Invocation, PlatformTransaction, PluginBlob,
+    BlobUpload, CallBlobs, Host, Invocation, PlatformTransaction, PluginBlob,
 };
 use acloud_runtime::{Fault, FaultKind, Val};
 
@@ -42,12 +42,7 @@ impl Blobs {
         &mut self.call
     }
 
-    fn create(
-        &mut self,
-        capabilities: &Capabilities,
-        name: &str,
-        media_type: &str,
-    ) -> Result<Val, Fault> {
+    fn create(&mut self, capabilities: &Host, name: &str, media_type: &str) -> Result<Val, Fault> {
         if self.open.len() >= MAX_OPEN {
             return Err(Fault::new(FaultKind::Limit, "16 uploads are open"));
         }
@@ -65,7 +60,7 @@ impl Blobs {
 
     async fn upload(
         &mut self,
-        capabilities: &Capabilities,
+        capabilities: &Host,
         invocation: &Invocation,
         function: &str,
         args: &[Val],
@@ -92,7 +87,7 @@ impl Blobs {
 
     pub(crate) async fn call(
         &mut self,
-        capabilities: &Capabilities,
+        capabilities: &Host,
         invocation: &Invocation,
         transaction: &mut PlatformTransaction,
         function: &str,
@@ -128,7 +123,7 @@ impl Blobs {
         }
     }
 
-    pub(crate) async fn close(&mut self, capabilities: &Capabilities) {
+    pub(crate) async fn close(&mut self, capabilities: &Host) {
         self.open.clear();
         if let Err(error) = capabilities.blobs.close(&self.call).await {
             tracing::warn!(%error, "temporary blobs stay until they are swept");

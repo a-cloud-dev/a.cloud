@@ -9,7 +9,7 @@ use std::collections::HashMap;
 use std::sync::{Mutex, PoisonError};
 use std::time::{Duration, Instant};
 
-use acloud_core::capabilities::{CallBlobs, Capabilities, CapabilityError, Invocation};
+use acloud_core::capabilities::{CallBlobs, CapabilityError, Host, Invocation};
 use acloud_runtime::{Fault, Val};
 
 pub use outbound::{Lookup, Outbound};
@@ -62,7 +62,7 @@ impl Gateway {
 }
 
 pub(crate) struct Exchange<'a> {
-    pub(crate) capabilities: &'a Capabilities,
+    pub(crate) capabilities: &'a Host,
     pub(crate) invocation: &'a Invocation,
     pub(crate) blobs: &'a mut CallBlobs,
     pub(crate) used: &'a mut u32,

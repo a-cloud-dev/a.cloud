@@ -6,7 +6,7 @@ use std::sync::Arc;
 use std::time::Duration;
 
 use acloud_core::Cloud;
-use acloud_core::capabilities::{Capabilities, HeldRoom, HeldStream, RoomStanding, StreamStanding};
+use acloud_core::capabilities::{HeldRoom, HeldStream, Resources, RoomStanding, StreamStanding};
 use acloud_core::plugins::{Proof, Standing};
 use tokio::sync::broadcast::error::RecvError;
 use tokio::sync::{OwnedSemaphorePermit, Semaphore, mpsc};
@@ -43,12 +43,12 @@ impl Drop for HeldRooms {
 }
 
 impl HeldRooms {
-    pub(super) fn new(capabilities: &Capabilities, cloud: &Cloud) -> Self {
+    pub(super) fn new(resources: &Resources, cloud: &Cloud) -> Self {
         let street = Street::default();
         let turns = Arc::new(Semaphore::new(QUESTIONS_AT_ONCE));
         let watching = street.houses().map(|house| {
-            let (capabilities, turns) = (capabilities.clone(), Arc::clone(&turns));
-            let question = move |held| standing_of(capabilities.clone(), Arc::clone(&turns), held);
+            let (resources, turns) = (resources.clone(), Arc::clone(&turns));
+            let question = move |held| standing_of(resources.clone(), Arc::clone(&turns), held);
             tokio::spawn(watch(Arc::clone(house), question))
         });
         let mut tasks: Vec<_> = watching.collect();
@@ -90,13 +90,9 @@ impl HeldRooms {
     }
 }
 
-async fn standing_of(
-    capabilities: Capabilities,
-    turns: Arc<Semaphore>,
-    held: Vec<HeldStream>,
-) -> Found {
+async fn standing_of(resources: Resources, turns: Arc<Semaphore>, held: Vec<HeldStream>) -> Found {
     let _turn = turns.acquire().await.map_err(|error| error.to_string())?;
-    contained(capabilities.resources.streams_standing(&held))
+    contained(resources.streams_standing(&held))
         .await?
         .map_err(|error| error.to_string())
 }

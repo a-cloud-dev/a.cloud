@@ -2,11 +2,12 @@ use acloud_core::testing::plugin_sql as stmt;
 use std::sync::{Arc, Mutex};
 use std::time::Duration;
 
-use acloud_core::capabilities::{Capabilities, FREE_INTERFACES};
+use acloud_core::capabilities::{FREE_INTERFACES, Host};
 use acloud_core::plugins::{
     Activation, ArtifactRef, ComponentGrant, ComponentSubscription, Cutover,
     DEFAULT_COMPONENT_SCOPE,
 };
+use acloud_core::testing::outside::without_painter;
 use acloud_core::testing::{TestDatabase, create_database};
 use acloud_core::users::NewUser;
 use acloud_core::{Cloud, CloudConfig};
@@ -89,7 +90,7 @@ impl AuditSink for Audit {
 pub struct Env {
     pub cloud: Cloud,
     pub sql: Stores,
-    pub capabilities: Capabilities,
+    pub capabilities: Host,
     pub runtime: Arc<Runtime>,
     pub audit: Arc<Audit>,
     pub generation: i64,
@@ -285,11 +286,7 @@ impl Env {
         let generation = activate(&cloud, &artifacts).await;
         let (db, owner) = (cloud.db.clone(), cloud.owner.clone());
         let sql = Stores::new(db, owner, Arc::new(TestVault), sql_limits);
-        let capabilities = Capabilities::new(cloud.db.clone())
-            .with_proof(cloud.plugins.proof())
-            .with_blobs(cloud.blobs.clone())
-            .with_files(cloud.files.clone())
-            .with_vault(Arc::new(TestVault));
+        let capabilities = Host::new(&cloud, without_painter(Arc::new(TestVault)));
         let platform =
             Platform::with_outbound(capabilities.clone(), sql.clone(), outbound).unwrap();
         let audit = Arc::new(Audit::default());

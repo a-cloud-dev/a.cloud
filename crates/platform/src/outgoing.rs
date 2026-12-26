@@ -1,5 +1,5 @@
 use acloud_core::capabilities::{
-    CallBlobs, Capabilities, Invocation, MailAddressee, MailAttachment, MailDraft, MailIdentity,
+    CallBlobs, Host, Invocation, MailAddressee, MailAttachment, MailDraft, MailIdentity,
     SendRequest, Submitted,
 };
 use acloud_runtime::{Fault, Val};
@@ -87,7 +87,7 @@ fn submitted(found: Submitted) -> Val {
 }
 
 pub(crate) async fn call(
-    capabilities: &Capabilities,
+    capabilities: &Host,
     invocation: &Invocation,
     blobs: &CallBlobs,
     function: &str,

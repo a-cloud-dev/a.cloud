@@ -1,6 +1,6 @@
 use acloud_api::{SearchBackfill, SearchBacklog, SearchEmbeddingSettings, SearchSettings};
 use acloud_core::Cloud;
-use acloud_core::capabilities::Capabilities;
+use acloud_core::capabilities::SearchIndex;
 use acloud_core::plugins::DEFAULT_COMPONENT_SCOPE;
 use acloud_core::search::{EmbeddingChange, EmbeddingSettings, Kind};
 use laravel::inertia::{self, Page};
@@ -117,8 +117,8 @@ pub async fn update(
 
 pub async fn backfill(cloud: Inject<Cloud>) -> Result<Json<SearchSettings>> {
     cloud.search.backfill_start().await?;
-    Capabilities::new(cloud.db.clone())
-        .request_reindex(DEFAULT_COMPONENT_SCOPE, DEFAULT_COMPONENT_SCOPE)
+    SearchIndex::new(cloud.db.clone())
+        .ask_again(DEFAULT_COMPONENT_SCOPE, DEFAULT_COMPONENT_SCOPE)
         .await
         .map_err(|error| laravel::Error::new(500, error))?;
 

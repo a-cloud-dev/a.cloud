@@ -23,7 +23,7 @@ mod work;
 use std::sync::Arc;
 
 use acloud_core::capabilities::{
-    Capabilities, CapabilityError, FREE_INTERFACES, Invocation as CoreInvocation, Principal, grant,
+    CapabilityError, FREE_INTERFACES, Host, Invocation as CoreInvocation, Principal, grant,
 };
 use acloud_core::plugins::is_known_capability;
 use acloud_runtime::{
@@ -77,7 +77,7 @@ pub enum PlatformError {
 }
 
 pub struct Platform {
-    capabilities: Capabilities,
+    capabilities: Host,
     sql: Stores,
     interfaces: Vec<PlatformInterface>,
     gateway: Arc<http::Gateway>,
@@ -86,7 +86,7 @@ pub struct Platform {
 
 impl Platform {
     pub fn new(
-        capabilities: Capabilities,
+        capabilities: Host,
         sql: Stores,
         border: Border,
     ) -> Result<Arc<Self>, PlatformError> {
@@ -98,7 +98,7 @@ impl Platform {
     }
 
     pub fn with_outbound(
-        capabilities: Capabilities,
+        capabilities: Host,
         sql: Stores,
         outbound: Outbound,
     ) -> Result<Arc<Self>, PlatformError> {

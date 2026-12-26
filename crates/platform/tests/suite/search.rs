@@ -145,7 +145,8 @@ async fn read_source(env: &Env, delivery: &Delivery) {
     };
     let (entries, next) = acloud_platform::entry_page(page).unwrap();
     env.capabilities
-        .index_page(delivery, &entries, next.as_deref())
+        .search
+        .page(delivery, &entries, next.as_deref())
         .await
         .unwrap();
     env.capabilities.work.done(delivery).await.unwrap();
@@ -156,7 +157,8 @@ async fn a_lost_index_is_read_again_page_by_page_from_every_search_source() {
     let env = Env::new().await;
     env.notes(&[&["register", "page", "p1"]]).await;
     env.capabilities
-        .request_reindex(SCOPE, "main")
+        .search
+        .ask_again(SCOPE, "main")
         .await
         .unwrap();
 

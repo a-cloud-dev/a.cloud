@@ -2,7 +2,8 @@ use std::collections::BTreeMap;
 use std::sync::Arc;
 use std::time::{Duration, SystemTime, UNIX_EPOCH};
 
-use acloud_core::capabilities::{Capabilities, CapabilityError, Claim, WorkRest};
+use acloud_core::capabilities::{CapabilityError, Claim, Host, WorkRest};
+use acloud_core::testing::outside::host;
 use serde_json::json;
 use sqlx::PgPool;
 use tokio::task::JoinHandle;
@@ -17,7 +18,7 @@ const NAMES: [&str; 7] = ["one", "two", "three", "four", "five", "six", "seven"]
 const PATIENCE: Duration = Duration::from_secs(10);
 
 struct Server {
-    capabilities: Capabilities,
+    capabilities: Host,
     rest: Arc<WorkRest>,
     following: JoinHandle<()>,
 }
@@ -36,8 +37,8 @@ fn now() -> i64 {
 }
 
 impl Server {
-    async fn started(db: &PgPool, rest: WorkRest) -> Self {
-        let capabilities = Capabilities::new(db.clone());
+    async fn started(world: &World, rest: WorkRest) -> Self {
+        let capabilities = host(&world.cloud);
         let rest = Arc::new(rest);
         let following = tokio::spawn({
             let (rest, capabilities) = (rest.clone(), capabilities.clone());
@@ -68,7 +69,8 @@ impl Server {
     async fn tick(&self, at: i64) -> Vec<String> {
         let mut taken = Vec::new();
         let look = self.look(at, &mut taken);
-        let turned = self.rest.turn(&self.capabilities, (SCOPE, at), look).await;
+        let watched = (&self.capabilities.work, &self.capabilities.gifts);
+        let turned = self.rest.turn(watched, (SCOPE, at), look).await;
         assert!(turned.is_ok(), "{turned:?}");
         taken
     }
@@ -138,8 +140,8 @@ async fn queue(db: &PgPool, plugin: &str, run_at: i64) -> TestResult {
 
 async fn statements_of_a_minute_at_rest(db: &PgPool, apps: usize) -> TestResult<u64> {
     count_statements();
-    let _world = with_apps(db, apps).await?;
-    let server = Server::started(db, WorkRest::default()).await;
+    let world = with_apps(db, apps).await?;
+    let server = Server::started(&world, WorkRest::default()).await;
     let start = now();
     server.settled(start).await;
     assert_statements_are_counted(db).await?;
@@ -166,9 +168,9 @@ async fn seven_apps_at_rest_ask_no_more_than_one(db: PgPool) -> TestResult {
 
 #[sqlx::test]
 async fn a_schedule_runs_when_it_is_due_and_on_one_server_only(db: PgPool) -> TestResult {
-    let _world = with_apps(&db, 1).await?;
-    let first = Server::started(&db, WorkRest::default()).await;
-    let second = Server::started(&db, WorkRest::default()).await;
+    let world = with_apps(&db, 1).await?;
+    let first = Server::started(&world, WorkRest::default()).await;
+    let second = Server::started(&world, WorkRest::default()).await;
     let start = now();
     first.settled(start).await;
     second.settled(start).await;
@@ -187,8 +189,8 @@ async fn a_schedule_runs_when_it_is_due_and_on_one_server_only(db: PgPool) -> Te
 
 #[sqlx::test]
 async fn new_work_wakes_every_server(db: PgPool) -> TestResult {
-    let _world = with_apps(&db, 1).await?;
-    let server = Server::started(&db, WorkRest::default()).await;
+    let world = with_apps(&db, 1).await?;
+    let server = Server::started(&world, WorkRest::default()).await;
     server.settled(now()).await;
 
     queue(&db, "one", now()).await?;
@@ -205,7 +207,7 @@ async fn new_work_wakes_every_server(db: PgPool) -> TestResult {
 #[sqlx::test]
 async fn an_app_that_comes_wakes_the_server(db: PgPool) -> TestResult {
     let world = world(db.clone())?;
-    let server = Server::started(&db, WorkRest::default()).await;
+    let server = Server::started(&world, WorkRest::default()).await;
     server.settled(now()).await;
 
     let app = world.stage(scheduled("one")).await?;
@@ -225,14 +227,14 @@ async fn an_app_that_comes_wakes_the_server(db: PgPool) -> TestResult {
 
 #[sqlx::test]
 async fn work_of_a_server_that_died_goes_to_another(db: PgPool) -> TestResult {
-    let _world = with_apps(&db, 1).await?;
-    let dying = Server::started(&db, WorkRest::default()).await;
+    let world = with_apps(&db, 1).await?;
+    let dying = Server::started(&world, WorkRest::default()).await;
     queue(&db, "one", now()).await?;
     let start = now();
     assert_eq!(taken_soon(&dying, start).await, ["one"]);
     drop(dying);
 
-    let other = Server::started(&db, WorkRest::default()).await;
+    let other = Server::started(&world, WorkRest::default()).await;
     other.settled(start).await;
     assert!(other.tick(start + 119 * SECOND).await.is_empty());
     assert_eq!(other.tick(start + 121 * SECOND).await, ["one"]);
@@ -241,9 +243,9 @@ async fn work_of_a_server_that_died_goes_to_another(db: PgPool) -> TestResult {
 
 #[sqlx::test]
 async fn a_lost_notice_costs_one_rest_and_not_the_work(db: PgPool) -> TestResult {
-    let _world = with_apps(&db, 1).await?;
+    let world = with_apps(&db, 1).await?;
     let rest = WorkRest::at_most(Duration::from_secs(2));
-    let server = Server::started(&db, rest).await;
+    let server = Server::started(&world, rest).await;
     server.settled(now()).await;
     sqlx::query("ALTER TABLE plugin_work DISABLE TRIGGER plugin_work_wakes_the_servers")
         .execute(&db)
@@ -257,9 +259,9 @@ async fn a_lost_notice_costs_one_rest_and_not_the_work(db: PgPool) -> TestResult
 
 #[sqlx::test]
 async fn a_server_that_cannot_hear_keeps_looking(db: PgPool) -> TestResult {
-    let _world = with_apps(&db, 1).await?;
+    let world = with_apps(&db, 1).await?;
     let deaf = Server {
-        capabilities: Capabilities::new(db.clone()),
+        capabilities: host(&world.cloud),
         rest: Arc::default(),
         following: tokio::spawn(async {}),
     };

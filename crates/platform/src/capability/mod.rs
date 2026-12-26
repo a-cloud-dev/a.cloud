@@ -2,7 +2,7 @@ mod wire;
 
 use std::sync::Arc;
 
-use acloud_core::capabilities::{Capabilities, CapabilityResult, Invocation, PlatformTransaction};
+use acloud_core::capabilities::{CapabilityResult, Host, Invocation, PlatformTransaction};
 use acloud_runtime::{Fault, FaultKind, Val};
 use async_trait::async_trait;
 
@@ -28,7 +28,7 @@ pub(crate) trait Call: Sized + Send {
 pub(crate) type Answer = CapabilityResult<Option<Val>>;
 
 pub(crate) struct Turn<'a> {
-    pub(crate) host: &'a Capabilities,
+    pub(crate) host: &'a Host,
     pub(crate) call: &'a Invocation,
     pub(crate) transaction: &'a mut PlatformTransaction,
 }

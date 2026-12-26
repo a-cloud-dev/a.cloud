@@ -1,4 +1,4 @@
-use acloud_core::capabilities::{Capabilities, Invocation, Party, PartyRef};
+use acloud_core::capabilities::{Host, Invocation, Party, PartyRef};
 use acloud_runtime::{Fault, Val};
 
 use crate::convert::{field, list, malformed, optional, record, string, text, texts};
@@ -38,7 +38,7 @@ fn wanted(value: &Val) -> Result<PartyRef, Fault> {
 }
 
 pub(crate) async fn call(
-    capabilities: &Capabilities,
+    capabilities: &Host,
     invocation: &Invocation,
     function: &str,
     args: &[Val],

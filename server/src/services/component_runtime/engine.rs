@@ -81,7 +81,7 @@ impl Engine {
         .await
         .map_err(|error| laravel::Error::new(500, error))?;
         let parts = Parts::new(&cloud).await?;
-        let held_rooms = HeldRooms::new(&services.capabilities, &cloud);
+        let held_rooms = HeldRooms::new(&services.capabilities.resources, &cloud);
         Ok(Self {
             runtime: Arc::new(runtime),
             cloud,

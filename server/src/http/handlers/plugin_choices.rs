@@ -1,6 +1,6 @@
 use acloud_api::{FileEntry, GivenFileView};
 use acloud_core::Cloud;
-use acloud_core::capabilities::{Capabilities, CapabilityError, FileGrant, Giving};
+use acloud_core::capabilities::{CapabilityError, FileGifts, FileGrant, Giving};
 use axum::Extension;
 use axum::http::HeaderMap;
 use laravel::inertia::{self, Page};
@@ -29,8 +29,8 @@ pub struct NewFolderChoice {
     write: bool,
 }
 
-pub(crate) fn capabilities(cloud: &Cloud) -> Capabilities {
-    Capabilities::new(cloud.db.clone()).with_files(cloud.files.clone())
+pub(crate) fn gifts(cloud: &Cloud) -> FileGifts {
+    FileGifts::new(cloud.db.clone(), cloud.files.clone())
 }
 
 pub(crate) fn refused(error: CapabilityError) -> Failure {
@@ -64,8 +64,8 @@ pub(crate) async fn store(
         node: input.node,
         can_write: input.write,
     };
-    capabilities(&cloud)
-        .give_file(by, wanted)
+    gifts(&cloud)
+        .give_chosen(by, wanted)
         .await
         .map_err(refused)?;
     Ok(StatusCode::NO_CONTENT)
@@ -87,7 +87,7 @@ pub(crate) async fn store_folder(
         plugin: &plugin,
         person: account.user.id,
     };
-    let folder = capabilities(&cloud)
+    let folder = gifts(&cloud)
         .give_new_folder(by, &input.name, input.write)
         .await
         .map_err(refused)?;
@@ -113,8 +113,8 @@ pub(crate) async fn index(
 }
 
 async fn given_data(cloud: Cloud, caller: acloud_runtime::Caller, user_id: i64) -> Result<Value> {
-    let given: Vec<GivenFileView> = capabilities(&cloud)
-        .files_given_by(caller.tenant.as_str(), user_id)
+    let given: Vec<GivenFileView> = gifts(&cloud)
+        .given_by(caller.tenant.as_str(), user_id)
         .await
         .map_err(refused)?
         .into_iter()
@@ -144,9 +144,6 @@ pub(crate) async fn destroy(
         plugin: &plugin,
         person: account.user.id,
     };
-    capabilities(&cloud)
-        .take_back_file(by, node)
-        .await
-        .map_err(refused)?;
+    gifts(&cloud).take_back(by, node).await.map_err(refused)?;
     Ok(Redirect::back())
 }

@@ -5,8 +5,8 @@ use sqlx::{PgConnection, PgPool};
 
 use super::authorization::{Audience, Declarations};
 use super::notices::{app_path, check_subjects, subjects};
-use super::work::{Delivery, Effect, check_id};
-use super::{Capabilities, CapabilityError, CapabilityResult};
+use super::work::{Delivery, Effect, WorkQueue, check_id};
+use super::{CapabilityError, CapabilityResult};
 use crate::iam::plugin::{PluginLens, PluginRules};
 use crate::search::store::{PluginDoc, store_plugin_doc};
 
@@ -189,8 +189,21 @@ async fn index_one(tx: &mut PgConnection, due: &Due) -> CapabilityResult<()> {
         .map_err(|_| CapabilityError::Unavailable)
 }
 
-impl Capabilities {
-    pub async fn request_reindex(&self, scope: &str, tenant: &str) -> CapabilityResult<()> {
+#[derive(Clone)]
+pub struct SearchIndex {
+    pub(super) db: PgPool,
+    work: WorkQueue,
+}
+
+impl SearchIndex {
+    pub fn new(db: PgPool) -> Self {
+        Self {
+            work: WorkQueue::new(db.clone()),
+            db,
+        }
+    }
+
+    pub async fn ask_again(&self, scope: &str, tenant: &str) -> CapabilityResult<()> {
         sqlx::query(REINDEX)
             .bind(scope)
             .bind(tenant)
@@ -199,7 +212,7 @@ impl Capabilities {
         Ok(())
     }
 
-    pub(super) async fn index_waiting(&self, scope: &str) -> CapabilityResult<()> {
+    pub async fn take_in(&self, scope: &str) -> CapabilityResult<()> {
         let mut tx = self.db.begin().await?;
         let due: Vec<Due> = sqlx::query_as(DUE).bind(scope).fetch_all(&mut *tx).await?;
         for one in &due {
@@ -210,7 +223,7 @@ impl Capabilities {
         Ok(())
     }
 
-    pub async fn index_page(
+    pub async fn page(
         &self,
         delivery: &Delivery,
         entries: &[SearchEntry],

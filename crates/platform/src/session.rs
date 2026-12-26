@@ -1,7 +1,7 @@
 use std::sync::Arc;
 use std::time::{Duration, Instant};
 
-use acloud_core::capabilities::{Capabilities, Invocation, PlatformTransaction};
+use acloud_core::capabilities::{Host, Invocation, PlatformTransaction};
 use acloud_runtime::{Fault, FaultKind, PlatformRequest, PlatformSession, PluginId, Val};
 use acloud_store::{Mode, Stores};
 use async_trait::async_trait;
@@ -28,7 +28,7 @@ struct Ready {
 }
 
 pub(crate) struct Session {
-    capabilities: Capabilities,
+    capabilities: Host,
     ready: Result<Ready, Fault>,
     blobs: Blobs,
     gateway: Arc<Gateway>,
@@ -38,7 +38,7 @@ pub(crate) struct Session {
 
 impl Session {
     pub(crate) fn new(
-        capabilities: Capabilities,
+        capabilities: Host,
         host: &Stores,
         invocation: Result<Invocation, Fault>,
         (files, read_only, zone, chain): (Vec<String>, bool, &str, &[PluginId]),
@@ -79,7 +79,7 @@ pub(crate) fn name_of(interface: &str) -> &str {
 
 async fn shared(
     name: &str,
-    capabilities: &Capabilities,
+    capabilities: &Host,
     invocation: &Invocation,
     (function, args): (&str, &[Val]),
 ) -> Result<Option<Val>, Fault> {
@@ -114,7 +114,7 @@ async fn content(
 
 async fn run(
     routed: &dyn Routed,
-    capabilities: &Capabilities,
+    capabilities: &Host,
     ready: &mut Ready,
     (function, args): (&str, &[Val]),
 ) -> Result<Option<Val>, Fault> {
@@ -127,7 +127,7 @@ async fn run(
 }
 
 async fn admit(
-    capabilities: &Capabilities,
+    capabilities: &Host,
     invocation: &Invocation,
     (read_only, zone, files_seen_open): (bool, &str, &mut Option<Instant>),
     (interface, function, args): (&str, &str, &[Val]),
@@ -139,7 +139,7 @@ async fn admit(
     let is_known = files_seen_open.is_some_and(|at| at.elapsed() < FILES_LOOKED_AT_AGAIN_AFTER);
     if needs_files && !is_known {
         let looked = Instant::now();
-        let asked = capabilities.require_files_from(invocation, zone);
+        let asked = capabilities.files.require_open_from(invocation, zone);
         asked.await.map_err(fault)?;
         *files_seen_open = Some(looked);
     }

@@ -1,6 +1,6 @@
 use std::collections::BTreeMap;
 
-use acloud_core::capabilities::{Capabilities, Claim, Work, WorkQueue};
+use acloud_core::capabilities::{Claim, Work, WorkQueue};
 use acloud_core::identity::{AuditEvent, AuditFilter};
 use acloud_core::plugins::{ArtifactRef, ComponentSubscription, Verdict};
 use serde_json::{Value, json};
@@ -97,9 +97,7 @@ async fn claimed(world: &World) -> TestResult<Vec<(String, String)>> {
 }
 
 async fn heard(world: &World) -> TestResult<Vec<(String, String)>> {
-    Capabilities::new(world.db.clone())
-        .prepare_work(SCOPE, SOON)
-        .await?;
+    WorkQueue::new(world.db.clone()).fan_out(SCOPE).await?;
     claimed(world).await
 }
 
@@ -180,9 +178,7 @@ async fn an_event_of_a_field_comes_only_from_the_connected_provider(db: PgPool) 
     );
 
     publish(&world, "first").await?;
-    Capabilities::new(world.db.clone())
-        .prepare_work(SCOPE, SOON)
-        .await?;
+    WorkQueue::new(world.db.clone()).fan_out(SCOPE).await?;
     world.revoke(&edge).await?;
     assert!(claimed(&world).await?.is_empty());
     publish(&world, "first").await?;

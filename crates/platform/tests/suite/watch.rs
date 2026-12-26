@@ -139,7 +139,8 @@ async fn taking_back_the_choice_or_the_right_withdraws_and_says_nothing_after() 
     assert!(heard(&env).await.is_empty());
 
     env.capabilities
-        .take_back_file(by(ada), mine)
+        .gifts
+        .take_back(by(ada), mine)
         .await
         .unwrap();
     assert_eq!(
@@ -278,14 +279,14 @@ async fn a_file_given_by_opening_is_dropped_after_90_days_and_a_chosen_one_stays
             node,
             can_write: false,
         };
-        let given = env.capabilities.give_opened_file(by(ada), wanted).await;
+        let given = env.capabilities.gifts.give_opened(by(ada), wanted).await;
         assert!(given.unwrap().is_some());
     }
 
     for (days, left) in [(89, 2), (91, 1)] {
         let later = now() + days * 24 * HOUR;
         env.capabilities.prepare_work(SCOPE, later).await.unwrap();
-        let given = env.capabilities.files_given_by(MAIN, ada).await.unwrap();
+        let given = env.capabilities.gifts.given_by(MAIN, ada).await.unwrap();
         assert_eq!(given.len(), left, "after {days} days");
         assert!(
             given
@@ -301,9 +302,8 @@ async fn heard_while_resting(env: &Env, rest: &WorkRest) -> Vec<String> {
         found = heard(env).await;
         Ok::<_, CapabilityError>(())
     };
-    rest.turn(&env.capabilities, (SCOPE, now()), look)
-        .await
-        .unwrap();
+    let watched = (&env.capabilities.work, &env.capabilities.gifts);
+    rest.turn(watched, (SCOPE, now()), look).await.unwrap();
     found
 }
 

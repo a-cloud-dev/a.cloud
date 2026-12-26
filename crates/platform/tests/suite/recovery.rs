@@ -1,4 +1,4 @@
-use acloud_core::capabilities::{CapabilityError, purge_app};
+use acloud_core::capabilities::{CapabilityError, FileOpeners, purge_app};
 use acloud_core::testing::holds::hold_written;
 use acloud_core::testing::plugin_sql as stmt;
 use acloud_core::testing::plugin_store as store;
@@ -150,10 +150,11 @@ async fn a_write_that_arrives_after_the_removal_is_refused() {
         by: env.ada,
     };
 
-    let written = env.capabilities.set_open_default(late, NOTES).await;
-    let kept = env
-        .capabilities
-        .open_defaults("main", env.ada)
+    let written = FileOpeners::new(env.cloud.db.clone())
+        .set(late, NOTES)
+        .await;
+    let kept = FileOpeners::new(env.cloud.db.clone())
+        .defaults("main", env.ada)
         .await
         .unwrap();
 

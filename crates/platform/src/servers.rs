@@ -1,11 +1,11 @@
-use acloud_core::capabilities::{Capabilities, Invocation};
+use acloud_core::capabilities::{Host, Invocation};
 use acloud_runtime::{Fault, Val};
 
 use crate::convert::{malformed, record, text};
 use crate::fault;
 
 pub(crate) async fn call(
-    capabilities: &Capabilities,
+    capabilities: &Host,
     invocation: &Invocation,
     function: &str,
     args: &[Val],

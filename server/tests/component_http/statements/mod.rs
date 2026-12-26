@@ -2,9 +2,8 @@ use std::collections::BTreeMap;
 use std::io::Write;
 use std::time::Duration;
 
-use acloud_base::secret::unix_now;
 use acloud_core::Cloud;
-use acloud_core::capabilities::Capabilities;
+use acloud_core::capabilities::SearchIndex;
 use acloud_core::plugins::{DEFAULT_COMPONENT_SCOPE, WITHDRAWN_WITHIN};
 use app::support::Account;
 use laravel::testing::prelude::*;
@@ -123,8 +122,8 @@ impl Counted {
             .await;
         response.assert_ok();
         let cloud = self.world.app.resolve::<Cloud>().await;
-        Capabilities::new(cloud.db.clone())
-            .prepare_work(DEFAULT_COMPONENT_SCOPE, unix_now() * 1_000_000)
+        SearchIndex::new(cloud.db.clone())
+            .take_in(DEFAULT_COMPONENT_SCOPE)
             .await
             .expect("the entries of the app");
         cloud.search.index_now().await.expect("the index");

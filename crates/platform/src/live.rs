@@ -1,6 +1,6 @@
 use acloud_core::capabilities::{
-    CallBlobs, Capabilities, Invocation, LiveDocument, MAX_SNAPSHOT_BYTES, PlatformTransaction,
-    RoomGuard, RoomRight,
+    CallBlobs, Host, Invocation, LiveDocument, MAX_SNAPSHOT_BYTES, PlatformTransaction, RoomGuard,
+    RoomRight,
 };
 use acloud_runtime::{Fault, FaultKind, Val};
 
@@ -12,7 +12,7 @@ const INLINE_STATE: usize = 512 * 1024;
 const PIECE: u32 = 1024 * 1024;
 
 pub(crate) struct Call<'a> {
-    pub(crate) capabilities: &'a Capabilities,
+    pub(crate) capabilities: &'a Host,
     pub(crate) invocation: &'a Invocation,
     pub(crate) blobs: &'a mut CallBlobs,
 }

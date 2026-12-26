@@ -1,7 +1,7 @@
 use std::sync::Arc;
 
 use acloud_core::Cloud;
-use acloud_core::capabilities::{Capabilities, CapabilityError};
+use acloud_core::capabilities::{CapabilityError, Host, Outside};
 use acloud_core::plugins::{ArtifactRef, Plugins};
 use acloud_platform::{Border, Platform};
 use acloud_store::{Limits, SecretVault, Stores, VaultError};
@@ -28,7 +28,7 @@ impl SecretVault for AppKeyVault {
 }
 
 pub(super) struct Services {
-    pub(super) capabilities: Capabilities,
+    pub(super) capabilities: Host,
     pub(super) sql: Stores,
     plugins: Plugins,
     pub(super) platform: Arc<Platform>,
@@ -49,13 +49,14 @@ pub(crate) struct SchemaFailure {
 
 impl Services {
     pub(super) async fn start(cloud: &Cloud, border: Border) -> Result<Self, String> {
-        let capabilities = Capabilities::new(cloud.db.clone())
-            .with_proof(cloud.plugins.proof())
-            .with_blobs(cloud.blobs.clone())
-            .with_vault(Arc::new(AppKeyVault))
-            .with_public_url(&laravel::config().app.url)
-            .with_files(cloud.files.clone())
-            .with_preview_painter(Arc::new(ChildPainter::default()));
+        let capabilities = Host::new(
+            cloud,
+            Outside {
+                vault: Arc::new(AppKeyVault),
+                painter: Arc::new(ChildPainter::default()),
+                public_url: laravel::config().app.url.clone(),
+            },
+        );
         let sql = Stores::new(
             cloud.db.clone(),
             cloud.owner.clone(),

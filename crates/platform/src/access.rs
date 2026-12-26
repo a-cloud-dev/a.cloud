@@ -1,6 +1,6 @@
 use acloud_core::capabilities::{
-    AccessiblePage, ActorKind, Capabilities, Grantee, Invocation, Level, LogLine, Member,
-    PeopleAsked, PeoplePage, Resource, ResourceShare, SettingValue, identity, peers,
+    AccessiblePage, ActorKind, Grantee, Host, Invocation, Level, LogLine, Member, PeopleAsked,
+    PeoplePage, Resource, ResourceShare, SettingValue, identity, peers,
 };
 use acloud_runtime::{Fault, Val};
 
@@ -10,7 +10,7 @@ use crate::convert::{
 use crate::fault;
 
 pub(crate) async fn identity(
-    capabilities: &Capabilities,
+    capabilities: &Host,
     invocation: &Invocation,
     function: &str,
     args: &[Val],
@@ -92,7 +92,7 @@ fn entry(share: ResourceShare) -> Val {
 }
 
 pub(crate) async fn authorization(
-    capabilities: &Capabilities,
+    capabilities: &Host,
     invocation: &Invocation,
     function: &str,
     args: &[Val],
@@ -117,7 +117,7 @@ fn resource(target: &Val) -> Result<Resource, Fault> {
 }
 
 async fn ownership(
-    capabilities: &Capabilities,
+    capabilities: &Host,
     invocation: &Invocation,
     function: &str,
     args: &[Val],
@@ -159,7 +159,7 @@ async fn ownership(
 }
 
 async fn sharing(
-    capabilities: &Capabilities,
+    capabilities: &Host,
     invocation: &Invocation,
     function: &str,
     args: &[Val],
@@ -244,7 +244,7 @@ fn people_page(page: PeoplePage) -> Val {
 }
 
 async fn listing(
-    capabilities: &Capabilities,
+    capabilities: &Host,
     invocation: &Invocation,
     function: &str,
     args: &[Val],
@@ -285,7 +285,7 @@ async fn listing(
 }
 
 pub(crate) async fn config(
-    capabilities: &Capabilities,
+    capabilities: &Host,
     invocation: &Invocation,
     function: &str,
     args: &[Val],
@@ -306,7 +306,7 @@ pub(crate) async fn config(
 }
 
 pub(crate) async fn peers(
-    capabilities: &Capabilities,
+    capabilities: &Host,
     invocation: &Invocation,
     function: &str,
     args: &[Val],
