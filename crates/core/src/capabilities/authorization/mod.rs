@@ -28,7 +28,7 @@ pub use listing::{Accessible, AccessiblePage, MAX_PAGE};
 pub use others::Watcher;
 pub use people::{MAX_PEOPLE, PeopleAsked, PeoplePage, PersonActions};
 pub use rooms::RoomRights;
-pub(super) use visible::Audience;
+pub(super) use visible::{Audience, Declarations};
 
 pub const SHARE_ACTION: &str = "share";
 
