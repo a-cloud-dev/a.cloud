@@ -17,6 +17,7 @@ export const deFiles: Record<keyof typeof enFiles, string> = {
   'files.openWith.apps': 'Apps',
   'files.openWith.always': 'Diese App immer für .{extension}-Dateien verwenden',
   'files.action.download': 'Herunterladen',
+  'files.archive.tooMuch': 'Das ist zu viel, um es auf einmal herunterzuladen. Wähle weniger aus.',
   'files.action.share': 'Freigeben',
   'files.action.star': 'Zu Markiert hinzufügen',
   'files.action.unstar': 'Markierung entfernen',

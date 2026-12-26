@@ -14,6 +14,7 @@ pub use zipping::Zipping;
 
 pub const MAX_CHOSEN: usize = 5_000;
 const MAX_ENTRIES: usize = 100_000;
+const MAX_PATH_BYTES: usize = 8 * 1024 * 1024;
 const PIECE: usize = 64 * 1024;
 
 const LEFT_OUT: &str = "Not included.txt";
@@ -29,6 +30,21 @@ pub struct Plan {
     members: Vec<Member>,
     left_out: Vec<String>,
     note: String,
+    path_bytes: usize,
+}
+
+impl Plan {
+    fn makes_room_for(&mut self, path: &str) -> Result<()> {
+        self.path_bytes += path.len();
+        if self.path_bytes > MAX_PATH_BYTES {
+            return Err(too_much());
+        }
+        Ok(())
+    }
+}
+
+fn too_much() -> Error {
+    Error::invalid("ids", "too much to download at once")
 }
 
 pub async fn plan(cloud: &Cloud, user_id: i64, ids: &[i64]) -> Result<Plan> {
@@ -66,12 +82,13 @@ async fn collect(
     path: String,
     plan: &mut Plan,
 ) -> Result<()> {
+    plan.makes_room_for(&path)?;
     let mut pending = vec![(root, path)];
     while let Some((entry, path)) = pending.pop() {
         let is_left_out = !entry.node.is_dir && entry.node.blob.is_none();
         let visited = plan.members.len() + plan.left_out.len();
         if visited >= MAX_ENTRIES {
-            return Err(Error::invalid("ids", "too much to download at once"));
+            return Err(too_much());
         }
         if is_left_out {
             plan.left_out.push(path);
@@ -85,6 +102,7 @@ async fn collect(
         if entry.node.is_dir {
             for child in cloud.files.children(user_id, entry.node.id).await? {
                 let child_path = format!("{path}/{}", child.name);
+                plan.makes_room_for(&child_path)?;
                 pending.push((child, child_path));
             }
         }

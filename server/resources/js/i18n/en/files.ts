@@ -15,6 +15,7 @@ export const enFiles = {
   'files.openWith.apps': 'Apps',
   'files.openWith.always': 'Always use this app for .{extension} files',
   'files.action.download': 'Download',
+  'files.archive.tooMuch': 'That is too much to download at once. Choose less.',
   'files.action.share': 'Share',
   'files.action.star': 'Add to starred',
   'files.action.unstar': 'Remove from starred',
