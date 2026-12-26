@@ -1,11 +1,11 @@
 use std::sync::Arc;
 
-use acloud_core::capabilities::sql::Migration;
 use acloud_core::plugins::{
     ArtifactRef, ComponentArtifact, ComponentEdge, ComponentError, ComponentImport,
     ComponentInstall, ComponentPage, ComponentStaging, ComponentSubscription, Cutover,
     DEFAULT_COMPONENT_SCOPE, Generation, PluginArtwork, RequestedCapability,
 };
+use acloud_store::Migration;
 use bytes::Bytes;
 use futures_util::stream;
 use serde_json::Value;
@@ -151,16 +151,25 @@ impl Engine {
             (Code::New(_), Some(staging)) => {
                 self.keep(app).await?;
                 self.stage(staging).await?;
-                sql.prepare_release(&app.plugin, &app.digest)
+                self.cloud
+                    .plugins
+                    .prepare_release_store(sql, &app.plugin, &app.digest)
                     .await
                     .map_err(schema)?;
                 return Ok(());
             }
             (Code::New(_), None) => {
-                sql.prepare_package(&app.plugin, &app.manifest, &app.migrations)
+                self.cloud
+                    .plugins
+                    .prepare_package_store(sql, &app.plugin, &app.manifest, &app.migrations)
                     .await
             }
-            (Code::Stored(_), _) => sql.prepare_release(&app.plugin, &app.digest).await,
+            (Code::Stored(_), _) => {
+                self.cloud
+                    .plugins
+                    .prepare_release_store(sql, &app.plugin, &app.digest)
+                    .await
+            }
         }
         .map_err(schema)?;
         self.keep(app).await

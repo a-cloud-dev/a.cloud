@@ -5,6 +5,7 @@ pub mod error;
 pub mod notices;
 mod own_path;
 mod page;
+pub mod pool;
 pub mod secret;
 mod settings;
 mod turns;

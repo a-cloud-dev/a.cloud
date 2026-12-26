@@ -5,6 +5,7 @@ mod secure;
 
 use std::path::{Path, PathBuf};
 
+use acloud_store::TableEntry;
 use serde::{Deserialize, Serialize};
 use sqlx::PgPool;
 
@@ -17,14 +18,6 @@ const TABLES_DIR: &str = "tables";
 const BLOBS_DIR: &str = "blobs";
 const BLOB_LIST: &str = "blobs.txt";
 const KEY_FILE: &str = "app.key";
-
-#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
-pub struct TableEntry {
-    pub name: String,
-    pub rows: i64,
-    pub bytes: u64,
-    pub blake3: String,
-}
 
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 pub struct Manifest {

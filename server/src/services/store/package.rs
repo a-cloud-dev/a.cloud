@@ -1,8 +1,8 @@
-use acloud_core::capabilities::sql::Migration;
 use acloud_core::plugins::{ComponentImport, ComponentPage, PluginRegistry};
 use acloud_plugins::artwork::{self, Artwork};
 use acloud_plugins::package::verify_component_package;
 use acloud_plugins::{PluginError, PluginManifest, RegistryClient, RegistryPackageEntry};
+use acloud_store::Migration;
 use bytes::Bytes;
 
 use super::page::{StoredPage, stored_page};

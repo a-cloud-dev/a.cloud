@@ -2,8 +2,8 @@ use acloud_core::testing::plugin_sql as stmt;
 use acloud_core::testing::plugin_store as store;
 use std::time::Duration;
 
-use acloud_core::capabilities::CapabilityError;
 use acloud_core::testing::holds::hold_plugin_table;
+use acloud_store::{Error, Migration, Plan, Stores};
 use sqlx::PgPool;
 
 use crate::harness::{Env, NOTES, migration};
@@ -15,13 +15,8 @@ const MIGRATION_HELD: Duration = Duration::from_secs(3);
 async fn a_malicious_migration_cannot_leave_its_schema() {
     let env = Env::migrated().await;
     for statements in stmt::HOSTILE_MIGRATIONS {
-        let outcome = env
-            .sql
-            .migrate(
-                NOTES,
-                &[migration(1, stmt::NOTES_SCHEMA), migration(2, statements)],
-            )
-            .await;
+        let both = [migration(1, stmt::NOTES_SCHEMA), migration(2, statements)];
+        let outcome = migrate(&env.sql, &both).await;
         assert!(outcome.is_err(), "accepted: {statements}");
     }
 
@@ -37,13 +32,8 @@ async fn a_failed_migration_leaves_everything_as_before() {
     env.notes(&[&["x", stmt::ADD_NOTE, "t:old"]]).await;
     let second = stmt::MIGRATION_WITHOUT_TENANT;
 
-    let outcome = env
-        .sql
-        .migrate(
-            NOTES,
-            &[migration(1, stmt::NOTES_SCHEMA), migration(2, second)],
-        )
-        .await;
+    let both = [migration(1, stmt::NOTES_SCHEMA), migration(2, second)];
+    let outcome = migrate(&env.sql, &both).await;
 
     assert!(outcome.is_err(), "{outcome:?}");
     assert_eq!(env.titles("main").await, "ok:old");
@@ -56,34 +46,35 @@ async fn migrations_run_once_also_when_started_twice() {
     let env = Env::new().await;
     let second = stmt::MIGRATION_UPPERCASE;
     let first = [migration(1, stmt::NOTES_SCHEMA)];
-    env.sql.migrate(NOTES, &first).await.unwrap();
+    migrate(&env.sql, &first).await.unwrap();
     env.notes(&[&["x", stmt::ADD_NOTE, "t:a"]]).await;
     env.run(NOTES, env.ada, "beta", &[&["x", stmt::ADD_NOTE, "t:b"]])
         .await;
     let both = [migration(1, stmt::NOTES_SCHEMA), migration(2, second)];
 
-    let (left, right) = tokio::join!(env.sql.migrate(NOTES, &both), env.sql.migrate(NOTES, &both));
+    let (left, right) = tokio::join!(migrate(&env.sql, &both), migrate(&env.sql, &both));
 
     left.unwrap();
     right.unwrap();
-    env.sql.migrate(NOTES, &both).await.unwrap();
+    migrate(&env.sql, &both).await.unwrap();
     assert_eq!(env.titles("main").await, "ok:A");
     assert_eq!(env.titles("beta").await, "ok:B");
     let changed = [migration(1, stmt::OTHER_SCHEMA)];
     assert!(matches!(
-        env.sql.migrate(NOTES, &changed).await,
-        Err(CapabilityError::Conflict(_))
+        migrate(&env.sql, &changed).await,
+        Err(Error::Conflict(_))
     ));
 }
 
-fn upgrade(
-    env: &Env,
-    second: &'static str,
-) -> tokio::task::JoinHandle<Result<(), CapabilityError>> {
+async fn migrate(sql: &Stores, migrations: &[Migration]) -> Result<(), Error> {
+    sql.migrate(NOTES, &Plan::new(migrations, None)?).await
+}
+
+fn upgrade(env: &Env, second: &'static str) -> tokio::task::JoinHandle<Result<(), Error>> {
     let sql = env.sql.clone();
     tokio::spawn(async move {
         let both = [migration(1, stmt::NOTES_SCHEMA), migration(2, second)];
-        sql.migrate(NOTES, &both).await
+        migrate(&sql, &both).await
     })
 }
 

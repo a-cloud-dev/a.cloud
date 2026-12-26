@@ -1,10 +1,10 @@
 use std::sync::Arc;
 
 use acloud_core::Cloud;
-use acloud_core::capabilities::sql::{SecretVault, SqlHost, SqlLimits, VaultError};
 use acloud_core::capabilities::{Capabilities, CapabilityError};
-use acloud_core::plugins::ArtifactRef;
+use acloud_core::plugins::{ArtifactRef, Plugins};
 use acloud_platform::{Border, Platform};
+use acloud_store::{Limits, SecretVault, Stores, VaultError};
 
 use crate::identity::vault;
 use crate::services::ChildPainter;
@@ -29,7 +29,8 @@ impl SecretVault for AppKeyVault {
 
 pub(super) struct Services {
     pub(super) capabilities: Capabilities,
-    pub(super) sql: SqlHost,
+    pub(super) sql: Stores,
+    plugins: Plugins,
     pub(super) platform: Arc<Platform>,
 }
 
@@ -55,13 +56,19 @@ impl Services {
             .with_public_url(&laravel::config().app.url)
             .with_files(cloud.files.clone())
             .with_preview_painter(Arc::new(ChildPainter::default()));
-        let sql = SqlHost::new(cloud, Arc::new(AppKeyVault), SqlLimits::default());
+        let sql = Stores::new(
+            cloud.db.clone(),
+            cloud.owner.clone(),
+            Arc::new(AppKeyVault),
+            Limits::default(),
+        );
         sql.recover().await.map_err(|error| error.to_string())?;
         let platform = Platform::new(capabilities.clone(), sql.clone(), border)
             .map_err(|error| error.to_string())?;
         Ok(Self {
             capabilities,
             sql,
+            plugins: cloud.plugins.clone(),
             platform,
         })
     }
@@ -73,8 +80,8 @@ impl Services {
         let mut pending = Vec::new();
         for artifact in order {
             let waiting = self
-                .sql
-                .planned(&artifact.plugin, &artifact.digest)
+                .plugins
+                .planned_migrations(&self.sql, &artifact.plugin, &artifact.digest)
                 .await
                 .map_err(failed(artifact))?;
             pending.extend(waiting.into_iter().map(|migration| PendingMigration {
@@ -89,8 +96,8 @@ impl Services {
     pub(super) async fn upgrade(&self, order: &[ArtifactRef]) -> Result<(), SchemaFailure> {
         self.pending(order).await?;
         for artifact in order {
-            self.sql
-                .prepare_release(&artifact.plugin, &artifact.digest)
+            self.plugins
+                .prepare_release_store(&self.sql, &artifact.plugin, &artifact.digest)
                 .await
                 .map_err(failed(artifact))?;
         }

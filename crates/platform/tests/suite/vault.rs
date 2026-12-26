@@ -1,4 +1,4 @@
-use acloud_core::capabilities::sql::{SecretVault, VaultError};
+use acloud_store::{SecretVault, VaultError};
 
 pub struct TestVault;
 

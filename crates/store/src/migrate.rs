@@ -1,52 +1,19 @@
 use sqlx::postgres::PgConnectOptions;
 use sqlx::{Connection, Executor, PgConnection};
 
-use super::names::StoreName;
-use super::previous::leave_running_version_working;
-use super::roles::{
-    PLUGIN_LOCK, Store, grant_statements, keep_secrets_out_of_logs, lock_plugin, password, run,
+use crate::names::StoreName;
+use crate::plan::{Migration, Plan};
+use crate::previous::leave_running_version_working;
+use crate::roles::{
+    PLUGIN_LOCK, Store, grant_statements, keep_secrets_out_of_logs, lock_app, password, run,
 };
-use super::{SqlHost, errors, gate, verify};
-use crate::capabilities::{CapabilityError, CapabilityResult};
-use crate::secret::unix_now;
+use crate::{Error, Result};
+use crate::{Stores, error, gate, verify};
+use acloud_base::secret::unix_now;
 
-const MAX_MIGRATIONS: usize = 1000;
 const MAX_REASON_CHARS: usize = 500;
 
-#[derive(Debug, Clone, PartialEq, Eq)]
-pub struct Migration {
-    pub number: i64,
-    pub name: String,
-    pub statements: String,
-}
-
-impl Migration {
-    fn checksum(&self) -> String {
-        blake3::hash(self.statements.as_bytes())
-            .to_hex()
-            .to_string()
-    }
-}
-
-pub fn check_migrations(migrations: &[Migration]) -> CapabilityResult<()> {
-    let is_ordered = migrations
-        .windows(2)
-        .all(|two| two[0].number < two[1].number);
-    if migrations.len() > MAX_MIGRATIONS
-        || !is_ordered
-        || migrations.iter().any(|migration| migration.number < 1)
-    {
-        return Err(CapabilityError::Invalid(
-            "migrations are numbered upwards from 1".into(),
-        ));
-    }
-    for migration in migrations {
-        gate::migration(&migration.statements)?;
-    }
-    Ok(())
-}
-
-fn refused(migration: &Migration, error: sqlx::Error) -> CapabilityError {
+fn refused(migration: &Migration, error: sqlx::Error) -> Error {
     let reason = error.as_database_error().map(|found| {
         found
             .message()
@@ -55,10 +22,8 @@ fn refused(migration: &Migration, error: sqlx::Error) -> CapabilityError {
             .collect::<String>()
     });
     match reason {
-        Some(reason) => {
-            CapabilityError::Invalid(format!("migration {} failed: {reason}", migration.number))
-        }
-        None => errors::map(error),
+        Some(reason) => Error::Invalid(format!("migration {} failed: {reason}", migration.number)),
+        None => error::map(error),
     }
 }
 
@@ -66,11 +31,11 @@ fn newest_of(migrations: &[Migration]) -> i64 {
     migrations.last().map_or(0, |migration| migration.number)
 }
 
-pub(super) async fn pending<'a>(
+async fn pending<'a>(
     connection: &mut PgConnection,
     plugin: &str,
     migrations: &'a [Migration],
-) -> CapabilityResult<Vec<&'a Migration>> {
+) -> Result<Vec<&'a Migration>> {
     let applied: Vec<(i64, String, i64)> = sqlx::query_as(
         "SELECT number, checksum, compatible_from FROM plugin_sql_migrations
          WHERE plugin_id = $1 ORDER BY number",
@@ -83,7 +48,7 @@ pub(super) async fn pending<'a>(
         .map_or((0, 0), |(number, _, floor)| (*number, *floor));
     let known = newest_of(migrations);
     if known < newest && known < floor {
-        return Err(CapabilityError::Conflict(format!(
+        return Err(Error::Conflict(format!(
             "the database is at migration {newest} and supports versions from migration {floor}, \
              this version ends at {known}"
         )));
@@ -97,7 +62,7 @@ pub(super) async fn pending<'a>(
             Some((_, checksum, _)) if *checksum == migration.checksum() => {}
             None if migration.number > newest => waiting.push(migration),
             _ => {
-                return Err(CapabilityError::Conflict(format!(
+                return Err(Error::Conflict(format!(
                     "migration {} differs from what was applied",
                     migration.number
                 )));
@@ -148,12 +113,12 @@ fn as_migrator(admin: &sqlx::PgPool, store: &Store, secret: &str) -> PgConnectOp
         .password(secret)
 }
 
-pub(super) async fn replay(
+pub(crate) async fn replay(
     admin: &sqlx::PgPool,
     store: &Store,
     migrations: &[Migration],
     timeout_millis: u128,
-) -> CapabilityResult<()> {
+) -> Result<()> {
     let secret = password();
     set_login(admin, &store.migrator_role, Some(&secret)).await?;
     let options = as_migrator(admin, store, &secret);
@@ -167,7 +132,7 @@ async fn replay_as(
     store: &Store,
     migrations: &[Migration],
     timeout_millis: u128,
-) -> CapabilityResult<()> {
+) -> Result<()> {
     let mut connection = PgConnection::connect_with(options).await?;
     let mut tx = connection.begin().await?;
     enter_schema(&mut tx, store, timeout_millis).await?;
@@ -180,7 +145,7 @@ async fn replay_as(
     Ok(())
 }
 
-async fn execute(connection: &mut PgConnection, migration: &Migration) -> CapabilityResult<()> {
+async fn execute(connection: &mut PgConnection, migration: &Migration) -> Result<()> {
     for statement in gate::migration(&migration.statements)? {
         sqlx::query(statement)
             .persistent(false)
@@ -196,7 +161,7 @@ async fn apply(
     store: &Store,
     migration: &Migration,
     floor: i64,
-) -> CapabilityResult<()> {
+) -> Result<()> {
     execute(connection, migration).await?;
     connection.execute("RESET ROLE").await?;
     sqlx::query("SELECT acloud_plugin_host.record_migration($1, $2, $3, $4, $5, $6)")
@@ -219,24 +184,26 @@ struct Change<'a> {
     floor: i64,
 }
 
-impl SqlHost {
-    pub async fn migrate(&self, plugin: &str, migrations: &[Migration]) -> CapabilityResult<()> {
-        self.upgrade(plugin, migrations, None).await
-    }
-
-    pub async fn upgrade(
-        &self,
-        plugin: &str,
-        migrations: &[Migration],
-        compatible_from: Option<i64>,
-    ) -> CapabilityResult<()> {
-        check_migrations(migrations)?;
-        let (host, plugin, migrations) = (self.clone(), plugin.to_owned(), migrations.to_vec());
+impl Stores {
+    pub async fn migrate(&self, app: &str, plan: &Plan<'_>) -> Result<()> {
+        let (stores, app) = (self.clone(), app.to_owned());
+        let (migrations, compatible_from) = (plan.migrations.to_vec(), plan.compatible_from);
         uninterrupted(async move {
-            host.migrate_locked(&plugin, &migrations, compatible_from)
+            stores
+                .migrate_locked(&app, &migrations, compatible_from)
                 .await
         })
         .await
+    }
+
+    pub async fn check(&self, app: &str, plan: &Plan<'_>) -> Result<Vec<Migration>> {
+        if !self.exists(app).await? {
+            return Ok(plan.migrations.to_vec());
+        }
+        let mut connection = self.inner.db.acquire().await?;
+        let waiting = pending(&mut connection, app, plan.migrations).await?;
+        leave_running_version_working(&mut connection, app, &waiting, plan.compatible_from).await?;
+        Ok(waiting.into_iter().cloned().collect())
     }
 
     async fn migrate_locked(
@@ -244,7 +211,7 @@ impl SqlHost {
         plugin: &str,
         migrations: &[Migration],
         compatible_from: Option<i64>,
-    ) -> CapabilityResult<()> {
+    ) -> Result<()> {
         let store = self.ensure_store(plugin).await?;
         let mut lock = self.inner.owner.acquire().await?.detach();
         sqlx::query("SELECT pg_advisory_lock($1, hashtext($2))")
@@ -266,21 +233,16 @@ impl SqlHost {
         };
         let outcome = self.migrate_as(&store, &secret, &change).await;
         let closed = set_login(&self.inner.owner, &store.migrator_role, None).await;
-        self.forget(plugin).await;
+        self.close(plugin).await;
         lock.close().await?;
         outcome?;
         Ok(closed?)
     }
 
-    async fn migrate_as(
-        &self,
-        store: &Store,
-        secret: &str,
-        change: &Change<'_>,
-    ) -> CapabilityResult<()> {
+    async fn migrate_as(&self, store: &Store, secret: &str, change: &Change<'_>) -> Result<()> {
         let plugin = change.plugin;
         let mut logins_held = self.inner.owner.begin().await?;
-        lock_plugin(&mut logins_held, plugin).await?;
+        lock_app(&mut logins_held, plugin).await?;
         let logins: Vec<StoreName> =
             sqlx::query_scalar("SELECT role_name FROM plugin_sql_logins WHERE plugin_id = $1")
                 .bind(plugin)
@@ -297,7 +259,7 @@ impl SqlHost {
         secret: &str,
         change: &Change<'_>,
         logins: &[StoreName],
-    ) -> CapabilityResult<()> {
+    ) -> Result<()> {
         let (_bounded, options) = self.bounded(self.migrator(store, secret))?;
         let mut connection = PgConnection::connect_with(&options).await?;
         let mut tx = connection.begin().await?;
@@ -320,7 +282,7 @@ impl SqlHost {
         as_migrator(&self.inner.owner, store, secret)
     }
 
-    pub async fn recover(&self) -> CapabilityResult<()> {
+    pub async fn recover(&self) -> Result<()> {
         let stores: Vec<(String, StoreName)> = sqlx::query_as(
             "SELECT s.plugin_id, s.migrator_role FROM plugin_sql_schemas s
              JOIN pg_roles r ON r.rolname = s.migrator_role WHERE r.rolcanlogin",
@@ -343,10 +305,6 @@ impl SqlHost {
     }
 }
 
-async fn uninterrupted(
-    work: impl Future<Output = CapabilityResult<()>> + Send + 'static,
-) -> CapabilityResult<()> {
-    tokio::spawn(work)
-        .await
-        .map_err(|_| CapabilityError::Unavailable)?
+async fn uninterrupted(work: impl Future<Output = Result<()>> + Send + 'static) -> Result<()> {
+    tokio::spawn(work).await.map_err(|_| Error::Unavailable)?
 }

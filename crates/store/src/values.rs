@@ -4,7 +4,7 @@ use sqlx::postgres::types::Oid;
 use sqlx::postgres::{PgArgumentBuffer, PgArguments, PgRow, PgTypeInfo};
 use sqlx::{Arguments, Column as _, Encode, Postgres, Row, Type, TypeInfo as _, ValueRef};
 
-use crate::capabilities::{CapabilityError, CapabilityResult};
+use crate::{Error, Result};
 
 const UNIX_TO_POSTGRES_DAYS: i32 = 10_957;
 const UNIX_TO_POSTGRES_MICROS: i64 = 946_684_800_000_000;
@@ -25,7 +25,7 @@ pub enum ColumnType {
 }
 
 #[derive(Debug, Clone, PartialEq)]
-pub enum SqlValue {
+pub enum Value {
     Null(ColumnType),
     Boolean(bool),
     Int32(i32),
@@ -49,7 +49,7 @@ pub struct Column {
 #[derive(Debug, Clone, Default, PartialEq)]
 pub struct Rows {
     pub columns: Vec<Column>,
-    pub rows: Vec<Vec<SqlValue>>,
+    pub rows: Vec<Vec<Value>>,
     pub affected: u64,
 }
 
@@ -100,11 +100,11 @@ impl Encode<'_, Postgres> for Parameter {
     }
 }
 
-fn invalid(what: &str) -> CapabilityError {
-    CapabilityError::Invalid(format!("invalid {what} parameter"))
+fn invalid(what: &str) -> Error {
+    Error::Invalid(format!("invalid {what} parameter"))
 }
 
-fn uuid_bytes(text: &str) -> CapabilityResult<Vec<u8>> {
+fn uuid_bytes(text: &str) -> Result<Vec<u8>> {
     let hex: Vec<u8> = text.bytes().filter(|b| *b != b'-').collect();
     if hex.len() != 32 || !hex.iter().all(u8::is_ascii_hexdigit) {
         return Err(invalid("uuid"));
@@ -119,45 +119,45 @@ fn uuid_bytes(text: &str) -> CapabilityResult<Vec<u8>> {
         .collect()
 }
 
-fn text_bytes(text: &str) -> CapabilityResult<Vec<u8>> {
+fn text_bytes(text: &str) -> Result<Vec<u8>> {
     if text.contains('\0') {
         return Err(invalid("text"));
     }
     Ok(text.as_bytes().to_vec())
 }
 
-fn json_bytes(text: &str) -> CapabilityResult<Vec<u8>> {
+fn json_bytes(text: &str) -> Result<Vec<u8>> {
     serde_json::from_str::<serde_json::Value>(text).map_err(|_| invalid("json"))?;
     let mut bytes = vec![1];
     bytes.extend(text_bytes(text)?);
     Ok(bytes)
 }
 
-fn parameter(value: &SqlValue) -> CapabilityResult<Parameter> {
+fn parameter(value: &Value) -> Result<Parameter> {
     let (kind, bytes) = match value {
-        SqlValue::Null(kind) => (*kind, None),
-        SqlValue::Boolean(flag) => (ColumnType::Boolean, Some(vec![u8::from(*flag)])),
-        SqlValue::Int32(n) => (ColumnType::Int32, Some(n.to_be_bytes().to_vec())),
-        SqlValue::Int64(n) => (ColumnType::Int64, Some(n.to_be_bytes().to_vec())),
-        SqlValue::Float64(n) => (ColumnType::Float64, Some(n.to_be_bytes().to_vec())),
-        SqlValue::Text(text) => (ColumnType::Text, Some(text_bytes(text)?)),
-        SqlValue::Bytes(bytes) => (ColumnType::Bytes, Some(bytes.clone())),
-        SqlValue::Uuid(text) => (ColumnType::Uuid, Some(uuid_bytes(text)?)),
-        SqlValue::Json(text) => (ColumnType::Json, Some(json_bytes(text)?)),
-        SqlValue::Timestamp(micros) => {
+        Value::Null(kind) => (*kind, None),
+        Value::Boolean(flag) => (ColumnType::Boolean, Some(vec![u8::from(*flag)])),
+        Value::Int32(n) => (ColumnType::Int32, Some(n.to_be_bytes().to_vec())),
+        Value::Int64(n) => (ColumnType::Int64, Some(n.to_be_bytes().to_vec())),
+        Value::Float64(n) => (ColumnType::Float64, Some(n.to_be_bytes().to_vec())),
+        Value::Text(text) => (ColumnType::Text, Some(text_bytes(text)?)),
+        Value::Bytes(bytes) => (ColumnType::Bytes, Some(bytes.clone())),
+        Value::Uuid(text) => (ColumnType::Uuid, Some(uuid_bytes(text)?)),
+        Value::Json(text) => (ColumnType::Json, Some(json_bytes(text)?)),
+        Value::Timestamp(micros) => {
             let since = micros
                 .checked_sub(UNIX_TO_POSTGRES_MICROS)
                 .ok_or_else(|| invalid("timestamp"))?;
             (ColumnType::Timestamp, Some(since.to_be_bytes().to_vec()))
         }
-        SqlValue::Date(days) => {
+        Value::Date(days) => {
             let since = days
                 .checked_sub(UNIX_TO_POSTGRES_DAYS)
                 .ok_or_else(|| invalid("date"))?;
             (ColumnType::Date, Some(since.to_be_bytes().to_vec()))
         }
-        SqlValue::Numeric(_) => {
-            return Err(CapabilityError::Invalid(
+        Value::Numeric(_) => {
+            return Err(Error::Invalid(
                 "numeric parameters are not supported".into(),
             ));
         }
@@ -165,7 +165,7 @@ fn parameter(value: &SqlValue) -> CapabilityResult<Parameter> {
     Ok(Parameter { kind, bytes })
 }
 
-pub(super) fn arguments(values: &[SqlValue]) -> CapabilityResult<PgArguments> {
+pub(crate) fn arguments(values: &[Value]) -> Result<PgArguments> {
     let mut arguments = PgArguments::default();
     for value in values {
         arguments
@@ -192,33 +192,33 @@ fn column_type(name: &str) -> Option<ColumnType> {
     })
 }
 
-fn unsupported(name: &str) -> CapabilityError {
-    CapabilityError::Invalid(format!("the result type {name} is not supported, cast it"))
+fn unsupported(name: &str) -> Error {
+    Error::Invalid(format!("the result type {name} is not supported, cast it"))
 }
 
-fn fixed<const N: usize>(bytes: &[u8]) -> CapabilityResult<[u8; N]> {
-    bytes.try_into().map_err(|_| CapabilityError::Unavailable)
+fn fixed<const N: usize>(bytes: &[u8]) -> Result<[u8; N]> {
+    bytes.try_into().map_err(|_| Error::Unavailable)
 }
 
-fn text(bytes: &[u8]) -> CapabilityResult<String> {
-    String::from_utf8(bytes.to_vec()).map_err(|_| CapabilityError::Unavailable)
+fn text(bytes: &[u8]) -> Result<String> {
+    String::from_utf8(bytes.to_vec()).map_err(|_| Error::Unavailable)
 }
 
-fn integer(bytes: &[u8]) -> CapabilityResult<i32> {
+fn integer(bytes: &[u8]) -> Result<i32> {
     match bytes.len() {
         2 => Ok(i16::from_be_bytes(fixed(bytes)?).into()),
         _ => Ok(i32::from_be_bytes(fixed(bytes)?)),
     }
 }
 
-fn float(bytes: &[u8]) -> CapabilityResult<f64> {
+fn float(bytes: &[u8]) -> Result<f64> {
     match bytes.len() {
         4 => Ok(f32::from_be_bytes(fixed(bytes)?).into()),
         _ => Ok(f64::from_be_bytes(fixed(bytes)?)),
     }
 }
 
-fn uuid_text(bytes: &[u8]) -> CapabilityResult<String> {
+fn uuid_text(bytes: &[u8]) -> Result<String> {
     let value = u128::from_be_bytes(fixed(bytes)?);
     let hex = format!("{value:032x}");
     Ok(format!(
@@ -231,7 +231,7 @@ fn uuid_text(bytes: &[u8]) -> CapabilityResult<String> {
     ))
 }
 
-fn numeric(bytes: &[u8]) -> CapabilityResult<String> {
+fn numeric(bytes: &[u8]) -> Result<String> {
     let words: Vec<u16> = bytes
         .as_chunks::<2>()
         .0
@@ -239,7 +239,7 @@ fn numeric(bytes: &[u8]) -> CapabilityResult<String> {
         .map(|pair| u16::from_be_bytes(*pair))
         .collect();
     let [count, weight, sign, scale, digits @ ..] = words.as_slice() else {
-        return Err(CapabilityError::Unavailable);
+        return Err(Error::Unavailable);
     };
     match *sign {
         0xC000 => return Ok("NaN".into()),
@@ -250,7 +250,7 @@ fn numeric(bytes: &[u8]) -> CapabilityResult<String> {
     let weight = i32::from(weight.cast_signed());
     let scale = usize::from(*scale);
     if digits.len() != usize::from(*count) || weight > 1000 || scale > 1000 {
-        return Err(CapabilityError::Limit("the number is too large".into()));
+        return Err(Error::Limit("the number is too large".into()));
     }
     let digit = |group: i32| {
         usize::try_from(group)
@@ -277,30 +277,30 @@ fn numeric(bytes: &[u8]) -> CapabilityResult<String> {
     Ok(out)
 }
 
-fn decoded(kind: ColumnType, name: &str, bytes: &[u8]) -> CapabilityResult<SqlValue> {
+fn decoded(kind: ColumnType, name: &str, bytes: &[u8]) -> Result<Value> {
     Ok(match kind {
-        ColumnType::Boolean => SqlValue::Boolean(bytes != [0]),
-        ColumnType::Int32 => SqlValue::Int32(integer(bytes)?),
-        ColumnType::Int64 => SqlValue::Int64(i64::from_be_bytes(fixed(bytes)?)),
-        ColumnType::Float64 => SqlValue::Float64(float(bytes)?),
-        ColumnType::Text => SqlValue::Text(text(bytes)?),
-        ColumnType::Bytes => SqlValue::Bytes(bytes.to_vec()),
-        ColumnType::Uuid => SqlValue::Uuid(uuid_text(bytes)?),
+        ColumnType::Boolean => Value::Boolean(bytes != [0]),
+        ColumnType::Int32 => Value::Int32(integer(bytes)?),
+        ColumnType::Int64 => Value::Int64(i64::from_be_bytes(fixed(bytes)?)),
+        ColumnType::Float64 => Value::Float64(float(bytes)?),
+        ColumnType::Text => Value::Text(text(bytes)?),
+        ColumnType::Bytes => Value::Bytes(bytes.to_vec()),
+        ColumnType::Uuid => Value::Uuid(uuid_text(bytes)?),
         ColumnType::Json if name == "JSONB" => {
-            SqlValue::Json(text(bytes.get(1..).unwrap_or_default())?)
+            Value::Json(text(bytes.get(1..).unwrap_or_default())?)
         }
-        ColumnType::Json => SqlValue::Json(text(bytes)?),
-        ColumnType::Timestamp => SqlValue::Timestamp(
+        ColumnType::Json => Value::Json(text(bytes)?),
+        ColumnType::Timestamp => Value::Timestamp(
             i64::from_be_bytes(fixed(bytes)?).saturating_add(UNIX_TO_POSTGRES_MICROS),
         ),
         ColumnType::Date => {
-            SqlValue::Date(i32::from_be_bytes(fixed(bytes)?).saturating_add(UNIX_TO_POSTGRES_DAYS))
+            Value::Date(i32::from_be_bytes(fixed(bytes)?).saturating_add(UNIX_TO_POSTGRES_DAYS))
         }
-        ColumnType::Numeric => SqlValue::Numeric(numeric(bytes)?),
+        ColumnType::Numeric => Value::Numeric(numeric(bytes)?),
     })
 }
 
-pub(super) fn columns(row: &PgRow) -> CapabilityResult<Vec<Column>> {
+pub(crate) fn columns(row: &PgRow) -> Result<Vec<Column>> {
     row.columns()
         .iter()
         .map(|column| {
@@ -313,12 +313,8 @@ pub(super) fn columns(row: &PgRow) -> CapabilityResult<Vec<Column>> {
         .collect()
 }
 
-pub(super) fn row(
-    row: &PgRow,
-    columns: &[Column],
-    budget: &mut usize,
-) -> CapabilityResult<Vec<SqlValue>> {
-    let too_large = || CapabilityError::Limit("the result has too many bytes".into());
+pub(crate) fn row(row: &PgRow, columns: &[Column], budget: &mut usize) -> Result<Vec<Value>> {
+    let too_large = || Error::Limit("the result has too many bytes".into());
     columns
         .iter()
         .enumerate()
@@ -326,10 +322,10 @@ pub(super) fn row(
             let value = row.try_get_raw(index)?;
             if value.is_null() {
                 *budget = budget.checked_sub(8).ok_or_else(too_large)?;
-                return Ok(SqlValue::Null(column.kind));
+                return Ok(Value::Null(column.kind));
             }
             let name = value.type_info().name().to_owned();
-            let bytes = value.as_bytes().map_err(|_| CapabilityError::Unavailable)?;
+            let bytes = value.as_bytes().map_err(|_| Error::Unavailable)?;
             *budget = budget.checked_sub(bytes.len() + 8).ok_or_else(too_large)?;
             decoded(column.kind, &name, bytes)
         })

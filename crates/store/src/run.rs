@@ -2,13 +2,13 @@ use futures_util::TryStreamExt;
 use sqlx::postgres::PgArguments;
 use sqlx::{Either, Executor, PgConnection};
 
-use super::SqlLimits;
-use super::values::{Rows, columns, row};
-use crate::capabilities::CapabilityError;
+use crate::Error;
+use crate::Limits;
+use crate::values::{Rows, columns, row};
 
-pub(super) enum Failure {
+pub(crate) enum Failure {
     Database(sqlx::Error),
-    Overflow(CapabilityError),
+    Overflow(Error),
 }
 
 impl From<sqlx::Error> for Failure {
@@ -17,11 +17,11 @@ impl From<sqlx::Error> for Failure {
     }
 }
 
-pub(super) async fn fetch(
+pub(crate) async fn fetch(
     connection: &mut PgConnection,
     statement: &str,
     arguments: PgArguments,
-    limits: &SqlLimits,
+    limits: &Limits,
 ) -> Result<Rows, Failure> {
     let query = sqlx::query_with(statement, arguments).persistent(false);
     let mut stream = connection.fetch_many(query);
@@ -32,7 +32,7 @@ pub(super) async fn fetch(
             Either::Left(done) => found.affected += done.rows_affected(),
             Either::Right(next) => {
                 if found.rows.len() >= limits.max_rows {
-                    return Err(Failure::Overflow(CapabilityError::Limit(format!(
+                    return Err(Failure::Overflow(Error::Limit(format!(
                         "the result has more than {} rows",
                         limits.max_rows
                     ))));
