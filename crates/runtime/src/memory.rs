@@ -1,6 +1,9 @@
-use std::sync::{
-    Arc,
-    atomic::{AtomicBool, Ordering},
+use std::{
+    collections::HashMap,
+    sync::{
+        Arc, Mutex, PoisonError, Weak,
+        atomic::{AtomicBool, Ordering},
+    },
 };
 
 use wash_runtime::engine::{
@@ -9,11 +12,39 @@ use wash_runtime::engine::{
 };
 use wasmtime::{ResourceLimiter, Store, component::Resource};
 
-use crate::error::{Error, Result};
+use crate::{
+    error::{Error, Result},
+    types::PluginId,
+};
+
+pub(crate) struct Shares {
+    most: u64,
+    of: Mutex<HashMap<PluginId, Weak<GuestMemoryBudget>>>,
+}
+
+impl Shares {
+    pub(crate) fn new(most: usize) -> Self {
+        Self {
+            most: most as u64,
+            of: Mutex::default(),
+        }
+    }
+
+    pub(crate) fn of(&self, plugin: &PluginId) -> Arc<GuestMemoryBudget> {
+        let mut shares = self.of.lock().unwrap_or_else(PoisonError::into_inner);
+        if let Some(share) = shares.get(plugin).and_then(Weak::upgrade) {
+            return share;
+        }
+        shares.retain(|_, share| share.strong_count() > 0);
+        let share = Arc::new(GuestMemoryBudget::new(self.most, GuestMemoryMode::Enforce));
+        shares.insert(plugin.clone(), Arc::downgrade(&share));
+        share
+    }
+}
 
 struct AllBudgets {
     store: StoreMemoryLimiter,
-    group: Option<StoreMemoryLimiter>,
+    group: StoreMemoryLimiter,
     process: StoreMemoryLimiter,
     refused: Arc<AtomicBool>,
     is_crowded: Arc<AtomicBool>,
@@ -36,9 +67,7 @@ impl ResourceLimiter for AllBudgets {
         maximum: Option<usize>,
     ) -> wasmtime::Result<bool> {
         let mut granted = self.store.memory_growing(current, desired, maximum)?;
-        if let Some(group) = self.group.as_mut().filter(|_| granted)
-            && !group.memory_growing(current, desired, maximum)?
-        {
+        if granted && !self.group.memory_growing(current, desired, maximum)? {
             self.is_crowded.store(true, Ordering::Relaxed);
             return Ok(false);
         }
@@ -64,6 +93,7 @@ pub(crate) struct MemoryRefusal {
 impl MemoryRefusal {
     pub(crate) fn reset(&self) {
         self.refused.store(false, Ordering::Relaxed);
+        self.is_crowded.store(false, Ordering::Relaxed);
     }
 
     pub(crate) fn happened(&self) -> bool {
@@ -78,7 +108,7 @@ impl MemoryRefusal {
 pub(crate) fn limit(
     store: &mut Store<SharedCtx>,
     max_bytes: usize,
-    group: Option<&Arc<GuestMemoryBudget>>,
+    group: &Arc<GuestMemoryBudget>,
 ) -> Result<MemoryRefusal> {
     let own = Arc::new(GuestMemoryBudget::new(
         max_bytes as u64,
@@ -92,7 +122,7 @@ pub(crate) fn limit(
         .table
         .push(AllBudgets {
             store: own.limiter(),
-            group: group.map(GuestMemoryBudget::limiter),
+            group: group.limiter(),
             process,
             refused: refused.clone(),
             is_crowded: is_crowded.clone(),

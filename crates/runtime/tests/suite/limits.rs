@@ -262,3 +262,38 @@ async fn a_hop_draws_on_the_same_total_memory_budget() {
     assert_eq!(fits, Ok(PAGES_PER_MIB));
     assert_eq!(refused, Err(Error::Budget(Resource::Memory)));
 }
+
+#[tokio::test(flavor = "multi_thread")]
+async fn an_app_at_its_share_of_the_memory_leaves_the_rest_to_others() {
+    let world = World::new(Limits {
+        max_total_memory_bytes: 16 * 1024 * 1024,
+        max_plugin_memory_bytes: 8 * 1024 * 1024,
+        ..shared_memory()
+    })
+    .await;
+    let a = fixtures::grow_then_relay("front", "back", 5 * PAGES_PER_MIB);
+    let b = fixtures::plus("back", 1);
+    let c = fixtures::grow("front");
+    world
+        .prepare("g", &[("a", &a), ("b", &b)], &[("a", "back", "b")])
+        .await
+        .unwrap();
+    world.prepare("h", &[("c", &c)], &[]).await.unwrap();
+    let hold = world.authorizer.hold_consumer("a");
+    let holder = tokio::spawn({
+        let world = world.clone();
+        async move { world.number(call("g", "a", "front", 1)).await }
+    });
+    hold.reached.acquire().await.unwrap().forget();
+
+    let same_app = world.number(call("g", "a", "front", 1)).await;
+    let other = world
+        .number(call("h", "c", "front", 5 * PAGES_PER_MIB))
+        .await;
+    hold.release.add_permits(2);
+
+    assert_eq!(same_app, Err(Error::Overloaded(Limit::PluginMemory)));
+    assert_eq!(other, Ok(5 * PAGES_PER_MIB));
+    assert_eq!(holder.await.unwrap(), Ok(2));
+    assert_eq!(world.number(call("g", "a", "front", 1)).await, Ok(2));
+}
