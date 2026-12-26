@@ -387,6 +387,12 @@ test = "server/tests/nextcloud_shares :: a_link_keeps_its_password_when_a_phone_
 differs = "The shown text is 1 instead of redacted; no password can be that short"
 
 [[server]]
+behaviour = "The search of the apps names one provider, files, which finds own and shared files by name, newest first; the number in cursor is how many were given, and it is null after the last page"
+upstream = "core/Controller/UnifiedSearchController.php; apps/files/lib/Search/FilesSearchProvider.php; read by android-library 2abe2eba UnifiedSearchRemoteOperation.kt, nextcloudkit bc191169 NextcloudKit+Search.swift and desktop e03d390c src/gui/search/unifiedsearchresultslistmodel.cpp"
+test = "server/tests/nextcloud_search :: the_apps_find_own_and_shared_files_page_by_page"
+differs = "Only the filter term exists and is named; the line below a name is the folder without a word before it, as the answer has no language; resourceUrl is the page of a.cloud, the phone apps open the file by the attributes fileId and path"
+
+[[server]]
 behaviour = "Unknown OCS apps such as terms_of_service answer 404 and webfinger answers 404"
 upstream = "lib/private/AppFramework/Middleware/OCSMiddleware.php"
 test = "server/tests/nextcloud :: the_terms_of_service_endpoint_does_not_exist"

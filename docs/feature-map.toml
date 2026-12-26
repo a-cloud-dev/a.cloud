@@ -457,6 +457,17 @@ route = "/account/apps"
 control = "Connected apps list shows the client"
 
 [[feature]]
+id = "sync.search"
+area = "sync clients"
+title = "Search files by name in the Nextcloud apps"
+status = "done"
+endpoints = ["GET /ocs/v1.php/search/providers", "GET /ocs/v1.php/search/providers/{provider}/search", "GET /ocs/v2.php/search/providers", "GET /ocs/v2.php/search/providers/{provider}/search", "GET /index.php/ocs/v1.php/search/providers", "GET /index.php/ocs/v1.php/search/providers/{provider}/search", "GET /index.php/ocs/v2.php/search/providers", "GET /index.php/ocs/v2.php/search/providers/{provider}/search"]
+tests = ["server/tests/nextcloud_search.rs::the_apps_find_own_and_shared_files_page_by_page", "server/tests/nextcloud_search.rs::an_answer_has_all_that_the_apps_read", "server/tests/nextcloud_search.rs::what_is_not_asked_well_is_refused", "server/tests/nextcloud_search.rs::what_is_in_the_trash_or_no_longer_shared_is_not_found", "server/tests/file_zone.rs::files_stay_in_their_zone_on_every_way_to_them"]
+[feature.ui]
+route = "/account/apps"
+control = "Connected apps list shows the client"
+
+[[feature]]
 id = "sync.previews-avatars"
 area = "sync clients"
 title = "Previews and avatars for Nextcloud clients"

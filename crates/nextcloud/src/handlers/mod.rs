@@ -8,5 +8,6 @@ pub mod notifications;
 pub mod preview;
 pub mod sharees;
 pub mod status;
+pub mod unified_search;
 pub mod user;
 pub mod webfinger;

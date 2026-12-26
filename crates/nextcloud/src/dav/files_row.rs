@@ -49,7 +49,7 @@ fn mount_type(entry: &Entry) -> &'static str {
     }
 }
 
-fn has_preview(entry: &Entry) -> bool {
+pub(crate) fn has_preview(entry: &Entry) -> bool {
     entry.node.content().is_ok() && PREVIEW_MIMES.contains(&entry.node.mime.as_str())
 }
 
