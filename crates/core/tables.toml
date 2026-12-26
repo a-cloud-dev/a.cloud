@@ -1,24 +1,10 @@
 access = ["exposure_policies", "network_zones"]
-agents = ["agent_calls", "agent_token_apps", "agent_token_folders", "agent_tokens"]
 backup = ["backup_runs"]
 files = [
     "team_folder_groups",
     "team_folders",
 ]
-groups = ["group_members", "groups"]
 home = ["user_preferences"]
-identity = [
-    "identities",
-    "known_devices",
-    "login_sessions",
-    "sign_in_steps",
-    "notices",
-    "oidc_providers",
-    "passkeys",
-    "recovery_codes",
-    "sso_memberships",
-    "user_security",
-]
 instance = ["instance_logo"]
 outgoing = ["outgoing_messages"]
 plugins = [
@@ -66,5 +52,3 @@ plugins = [
     "plugin_work",
     "plugins",
 ]
-tokens = ["app_tokens", "login_flows"]
-users = ["user_avatars", "user_invitations", "users"]

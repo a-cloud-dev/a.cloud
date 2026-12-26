@@ -177,7 +177,11 @@ async fn disabling_losing_admin_rights_or_a_new_password_ends_every_session(db: 
         .unwrap();
     w.cloud
         .users
-        .set_password(id, "another long password".to_owned())
+        .change_password(
+            id,
+            "another long password".to_owned(),
+            acloud_core::users::PasswordBy::Owner { keep_apps: true },
+        )
         .await
         .unwrap();
     assert!(
