@@ -10,6 +10,17 @@ const TOKEN_LENGTH: usize = 40;
 const MAX_VALID_DAYS: i64 = 30;
 const SECONDS_PER_DAY: i64 = 86_400;
 
+macro_rules! its_maker_still_administers {
+    ($lock:literal) => {
+        concat!(
+            " AND EXISTS (SELECT FROM users m WHERE m.id = i.created_by
+                AND m.is_admin AND NOT m.is_disabled AND m.deleted_at IS NULL",
+            $lock,
+            ")"
+        )
+    };
+}
+
 const TAKEN: &str = "SELECT EXISTS (SELECT FROM users
     WHERE email_confirmed AND lower(email) = lower($1) AND deleted_at IS NULL)";
 
@@ -18,21 +29,29 @@ const INSERT: &str = "INSERT INTO user_invitations
     VALUES ($1, $2, $3, $4, $5, $6, $7, $8)
     RETURNING id, email, display_name, group_ids, quota_bytes, created_at, expires_at";
 
-const PENDING: &str =
+const PENDING: &str = concat!(
     "SELECT id, email, display_name, group_ids, quota_bytes, created_at, expires_at
-    FROM user_invitations WHERE used_at IS NULL AND revoked_at IS NULL AND expires_at > $1
-    ORDER BY created_at DESC, id DESC";
+    FROM user_invitations i WHERE used_at IS NULL AND revoked_at IS NULL AND expires_at > $1",
+    its_maker_still_administers!(""),
+    " ORDER BY created_at DESC, id DESC"
+);
 
-const OPEN: &str = "SELECT id, email, display_name, group_ids, quota_bytes, created_at, expires_at
-    FROM user_invitations
-    WHERE token_hash = $1 AND used_at IS NULL AND revoked_at IS NULL AND expires_at > $2";
+const OPEN: &str = concat!(
+    "SELECT id, email, display_name, group_ids, quota_bytes, created_at, expires_at
+    FROM user_invitations i
+    WHERE token_hash = $1 AND used_at IS NULL AND revoked_at IS NULL AND expires_at > $2",
+    its_maker_still_administers!("")
+);
 
-const CLAIM: &str = "UPDATE user_invitations SET used_at = $2
-    WHERE token_hash = $1 AND used_at IS NULL AND revoked_at IS NULL AND expires_at > $2
-    RETURNING id, email, display_name, group_ids, quota_bytes, created_at, expires_at";
+const CLAIM: &str = concat!(
+    "UPDATE user_invitations i SET used_at = $2
+    WHERE token_hash = $1 AND used_at IS NULL AND revoked_at IS NULL AND expires_at > $2",
+    its_maker_still_administers!(" FOR SHARE"),
+    " RETURNING id, email, display_name, group_ids, quota_bytes, created_at, expires_at"
+);
 
 const REVOKE: &str = "UPDATE user_invitations SET revoked_at = $2
-    WHERE id = ANY($1) AND used_at IS NULL AND revoked_at IS NULL RETURNING id";
+    WHERE id = ANY($1) AND used_at IS NULL AND revoked_at IS NULL RETURNING id, email";
 
 #[derive(Clone, Copy, Debug)]
 pub struct NewInvitation<'a> {
@@ -59,7 +78,8 @@ pub async fn invite(
     by: &By<'_>,
     new: NewInvitation<'_>,
 ) -> Result<(Invitation, String)> {
-    by.administering(tx.conn().await?).await?;
+    by.administering_first(tx.conn().await?).await?;
+    let maker = by.account().ok_or(Error::Forbidden)?;
     let email = new.email.trim();
     if email.is_empty() || !email.contains('@') || email.len() > 254 {
         return Err(Error::invalid("email", "enter an email address"));
@@ -82,7 +102,7 @@ pub async fn invite(
         .bind(new.display_name.trim())
         .bind(new.group_ids)
         .bind(new.quota_bytes)
-        .bind(by.account())
+        .bind(maker)
         .bind(now)
         .bind(now + new.valid_days * SECONDS_PER_DAY)
         .fetch_one(tx.conn().await?)
@@ -104,8 +124,8 @@ pub async fn pending(c: &mut PgConnection) -> Result<Vec<Invitation>> {
 }
 
 pub async fn revoke(tx: &mut Tx, by: &By<'_>, ids: &[i64]) -> Result<()> {
-    by.administering(tx.conn().await?).await?;
-    let revoked: Vec<i64> = sqlx::query_scalar(REVOKE)
+    by.administering_first(tx.conn().await?).await?;
+    let revoked: Vec<(i64, String)> = sqlx::query_as(REVOKE)
         .bind(ids)
         .bind(unix_now())
         .fetch_all(tx.conn().await?)
@@ -115,11 +135,11 @@ pub async fn revoke(tx: &mut Tx, by: &By<'_>, ids: &[i64]) -> Result<()> {
     }
     let events: Vec<_> = revoked
         .into_iter()
-        .map(|id| {
+        .map(|(id, email)| {
             by.event("admin.invitation.revoke", Outcome::Ok).about(
                 "invitation",
                 &id.to_string(),
-                "",
+                &email,
             )
         })
         .collect();
