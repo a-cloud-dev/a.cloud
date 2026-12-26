@@ -2,7 +2,7 @@ use mail_builder::MessageBuilder;
 use mail_builder::headers::address::Address;
 
 use super::written::html_of_document;
-use super::{Capabilities, CapabilityError, CapabilityResult, Invocation};
+use super::{CapabilityError, CapabilityResult, Invocation, OutgoingMail};
 use crate::capabilities::CallBlobs;
 use crate::outgoing::parse_address;
 use crate::secret::{random_token, unix_now};
@@ -153,10 +153,10 @@ impl Letter {
     }
 }
 
-impl Capabilities {
+impl OutgoingMail {
     async fn loaded(
         &self,
-        invocation: &Invocation,
+        by: &Invocation,
         call: &CallBlobs,
         wanted: &[MailAttachment],
     ) -> CapabilityResult<Vec<Loaded>> {
@@ -166,13 +166,13 @@ impl Capabilities {
         let mut loaded = Vec::with_capacity(wanted.len());
         let mut size = 0;
         for one in wanted {
-            let found = self.blob(invocation, &one.blob, call).await?;
+            let found = self.blobs.find(by, &one.blob, call).await?;
             size += usize::try_from(found.size).unwrap_or(usize::MAX);
             if size > MAX_ATTACHED {
                 return Err(too_large());
             }
             loaded.push(Loaded {
-                data: self.blob_bytes(invocation, &one.blob, call).await?,
+                data: self.blobs.whole(by, &one.blob, call).await?,
                 name: found.name,
                 media_type: found.media_type,
                 content_id: one.content_id.clone(),
@@ -183,7 +183,7 @@ impl Capabilities {
 
     pub(super) async fn letter(
         &self,
-        (invocation, call): (&Invocation, &CallBlobs),
+        (by, call): (&Invocation, &CallBlobs),
         (sender, author): (String, MailAddressee),
         draft: &MailDraft,
     ) -> CapabilityResult<Letter> {
@@ -203,7 +203,7 @@ impl Capabilities {
             subject: draft.subject.clone(),
             text,
             html,
-            attachments: self.loaded(invocation, call, &draft.attachments).await?,
+            attachments: self.loaded(by, call, &draft.attachments).await?,
         })
     }
 }

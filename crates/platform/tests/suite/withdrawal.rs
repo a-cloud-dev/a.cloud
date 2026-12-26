@@ -48,7 +48,8 @@ async fn withdraw(env: &Env, other: &Cloud, what: Withdrawal, port: u16) {
         Withdrawal::Right => revoke(other, "acloud:platform/servers", None).await,
         Withdrawal::Entry => env
             .capabilities
-            .remove_server((MAIN, NOTES), (OWN, i32::from(port)), env.ada)
+            .servers
+            .remove((MAIN, NOTES), (OWN, i32::from(port)), env.ada)
             .await
             .unwrap(),
         Withdrawal::App => other

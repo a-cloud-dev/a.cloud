@@ -34,12 +34,12 @@ impl Capability for Secrets {
                 None
             }
             SecretCall::SignJwt { name, claims } => {
-                Some(host.sign_jwt(asking, &name, &claims).await?.show())
+                Some(host.secrets.sign_jwt(asking, &name, &claims).await?.show())
             }
             SecretCall::Sign { name, content } => {
-                Some(host.sign(asking, &name, content).await?.show())
+                Some(host.keys.sign(asking, &name, content).await?.show())
             }
-            SecretCall::PublicKey { name } => Some(host.public_key(asking, &name).await?.show()),
+            SecretCall::PublicKey { name } => Some(host.keys.public(asking, &name).await?.show()),
         };
         Ok(said)
     }

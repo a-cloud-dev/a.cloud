@@ -4,6 +4,7 @@ use std::time::{Duration, Instant};
 
 use sqlx::postgres::PgListener;
 
+use super::WorkQueue;
 use crate::capabilities::{Capabilities, CapabilityError};
 
 const CHANNELS: [&str; 2] = ["acloud_plugin_work", "acloud_plugin_rights"];
@@ -54,9 +55,9 @@ impl WorkRest {
         self.is_listening.load(Ordering::SeqCst)
     }
 
-    pub async fn follow(&self, capabilities: &Capabilities) {
-        while !capabilities.db.is_closed() {
-            let lost = self.listen(capabilities).await;
+    pub async fn follow(&self, queue: &WorkQueue) {
+        while !queue.db.is_closed() {
+            let lost = self.listen(queue).await;
             self.is_listening.store(false, Ordering::SeqCst);
             match lost {
                 Ok(()) => tracing::warn!("the channel that announces work was lost"),
@@ -66,8 +67,8 @@ impl WorkRest {
         }
     }
 
-    async fn listen(&self, capabilities: &Capabilities) -> Result<(), sqlx::Error> {
-        let mut listener = PgListener::connect_with(&capabilities.db).await?;
+    async fn listen(&self, queue: &WorkQueue) -> Result<(), sqlx::Error> {
+        let mut listener = PgListener::connect_with(&queue.db).await?;
         listener.listen_all(CHANNELS).await?;
         self.wake();
         self.is_listening.store(true, Ordering::SeqCst);
@@ -89,7 +90,7 @@ impl WorkRest {
         self.set(None);
         self.is_woken.store(false, Ordering::SeqCst);
         look.await?;
-        let next = capabilities.next_work(scope, now).await?;
+        let next = capabilities.work.next(scope, now).await?;
         self.set(Some(Rest {
             since: Instant::now(),
             next,

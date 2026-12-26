@@ -172,9 +172,9 @@ async fn a_service_without_a_person_asks_the_directory_nothing() {
     let bob = [env.bob.to_string()];
     let name = ["bob".to_owned()];
 
-    let found = env.capabilities.find_parties(&service, "bob", 5).await;
-    let accounts = env.capabilities.accounts(&service, &bob).await;
-    let people = env.capabilities.parties_by_address(&service, &name).await;
+    let found = env.capabilities.directory.find(&service, "bob", 5).await;
+    let accounts = env.capabilities.directory.accounts(&service, &bob).await;
+    let people = env.capabilities.directory.by_address(&service, &name).await;
 
     assert!(matches!(found, Err(CapabilityError::Denied)));
     assert!(matches!(accounts, Err(CapabilityError::Denied)));
@@ -282,7 +282,10 @@ async fn a_service_reads_only_groups_that_were_given_something_of_its_plugin() {
     };
     let ask = async |who: &Invocation, group: i64| {
         let group = group.to_string();
-        env.capabilities.group_members(who, &group, None, 10).await
+        env.capabilities
+            .directory
+            .members(who, &group, None, 10)
+            .await
     };
 
     let found = ask(&service(NOTES), given).await.unwrap();

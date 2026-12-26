@@ -155,19 +155,28 @@ impl World {
             id: "r000002".to_owned(),
         };
         let listed = timed(async || {
-            let found = capabilities.accessible(&by, "page", "read", None, 100);
+            let found = capabilities
+                .resources
+                .accessible(&by, "page", "read", None, 100);
             assert!(!found.await.unwrap().resources.is_empty());
         })
         .await;
         show(&format!("{label}, accessible 100"), &listed);
         let asked = timed(async || {
-            let found = capabilities.allowed(&by, "page", &page.id, "share", &self.people);
+            let found =
+                capabilities
+                    .resources
+                    .allowed(&by, "page", &page.id, "share", &self.people);
             found.await.unwrap();
         })
         .await;
         show(&format!("{label}, allowed 100 people"), &asked);
         let checked = timed(async || {
-            capabilities.check(&by, &page, "write").await.unwrap();
+            capabilities
+                .resources
+                .check(&by, &page, "write")
+                .await
+                .unwrap();
         })
         .await;
         show(&format!("{label}, check"), &checked);
@@ -191,6 +200,7 @@ async fn every_project(env: &Env) -> String {
     let by = acting(env, env.bob, "main");
     let found = env
         .capabilities
+        .resources
         .accessible(&by, "page", "read", None, 1_000)
         .await
         .unwrap();
@@ -231,6 +241,7 @@ async fn a_page_of_issues_across_a_thousand_projects() {
     let listed = timed(async || {
         let found = env
             .capabilities
+            .resources
             .accessible(&by, "page", "read", None, 1_000);
         found.await.unwrap();
     })

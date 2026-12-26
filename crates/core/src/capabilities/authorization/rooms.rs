@@ -1,3 +1,5 @@
+use super::Resources;
+use crate::capabilities::drive::files_open_from;
 use std::collections::{BTreeSet, HashMap};
 
 use sqlx::PgConnection;
@@ -5,8 +7,8 @@ use sqlx::PgConnection;
 use super::guards::{RoomGuard, RoomKey, RoomRight, guards_of};
 use super::others::{Claim, Person, Watcher, people_claiming};
 use super::{Resource, unavailable};
+use crate::capabilities::CapabilityResult;
 use crate::capabilities::drive::{Asked, Cover, covers};
-use crate::capabilities::{Capabilities, CapabilityResult};
 use crate::iam::plugin::{KindsOf, LiveRights, PluginKind, PluginRules, kinds_of};
 
 pub(super) const FILE: &str = "file";
@@ -245,7 +247,7 @@ pub(super) async fn rights_in(
     Ok(asked.iter().zip(&ways).enumerate().map(rights).collect())
 }
 
-impl Capabilities {
+impl Resources {
     pub async fn room_rights_from(
         &self,
         zone: &str,
@@ -253,7 +255,7 @@ impl Capabilities {
         digest: &str,
         (kind, id): (&str, &str),
     ) -> CapabilityResult<RoomRights> {
-        if kind == FILE && !self.files_open_from(zone).await? {
+        if kind == FILE && !files_open_from(&mut *self.db.acquire().await?, zone).await? {
             return Ok(RoomRights::default());
         }
         self.room_rights(watcher, digest, (kind, id)).await

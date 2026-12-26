@@ -5,9 +5,10 @@ use base64::engine::general_purpose::URL_SAFE_NO_PAD;
 use hmac::{Hmac, Mac};
 use serde_json::Value;
 use sha2::Sha256;
+use sqlx::PgConnection;
 
-use super::secrets::{Secret, checked};
-use super::{Capabilities, CapabilityError, CapabilityResult, Invocation};
+use super::{Secret, Secrets, checked};
+use crate::capabilities::{CapabilityError, CapabilityResult, Invocation};
 use crate::secret::unix_now;
 
 const DECLARED_KEY: &str = "SELECT EXISTS (SELECT 1 FROM plugin_component_grants g
@@ -85,50 +86,54 @@ fn signed(key: &str, claims: &str) -> CapabilityResult<String> {
     Ok(format!("{content}.{signature}"))
 }
 
-impl Capabilities {
-    pub(super) async fn signing_key(
+pub(super) async fn declared_key(
+    c: &mut PgConnection,
+    by: &Invocation,
+    name: &str,
+) -> CapabilityResult<Option<DeclaredKey>> {
+    let declared: Option<(bool, bool)> = sqlx::query_as(DECLARED_KEY)
+        .bind(&by.scope)
+        .bind(by.generation)
+        .bind(&by.plugin)
+        .bind(&by.digest)
+        .bind(checked(name)?)
+        .fetch_optional(c)
+        .await?;
+    Ok(declared.map(|(is_granted, is_own)| DeclaredKey { is_granted, is_own }))
+}
+
+impl Secrets {
+    pub(super) async fn declared(
         &self,
-        invocation: &Invocation,
+        by: &Invocation,
         name: &str,
     ) -> CapabilityResult<Option<DeclaredKey>> {
-        let declared: Option<(bool, bool)> = sqlx::query_as(DECLARED_KEY)
-            .bind(&invocation.scope)
-            .bind(invocation.generation)
-            .bind(&invocation.plugin)
-            .bind(&invocation.digest)
-            .bind(checked(name)?)
-            .fetch_optional(&self.db)
-            .await?;
-        Ok(declared.map(|(is_granted, is_own)| DeclaredKey { is_granted, is_own }))
+        declared_key(&mut *self.db.acquire().await?, by, name).await
     }
 
-    async fn granted_signing_key(
-        &self,
-        invocation: &Invocation,
-        name: &str,
-    ) -> CapabilityResult<String> {
-        let declared = self.signing_key(invocation, name).await?;
+    async fn granted_key(&self, by: &Invocation, name: &str) -> CapabilityResult<String> {
+        let declared = self.declared(by, name).await?;
         if declared.as_ref().is_some_and(|key| key.is_own) {
             return Err(made_here(name));
         }
         if !declared.is_some_and(|key| key.is_granted) {
             return Err(CapabilityError::Denied);
         }
-        let key = self.secret_for_host(invocation, name, "").await?;
+        let key = self.open(by, name, "").await?;
         Ok(key.reveal().to_owned())
     }
 
     pub async fn signed_for(
         &self,
-        invocation: &Invocation,
+        by: &Invocation,
         (name, claims): (&str, &str),
         (host, is_entered): (&str, bool),
     ) -> CapabilityResult<Secret> {
-        let key = if self.signing_key(invocation, name).await?.is_none() {
-            let key = self.secret_for_host(invocation, name, host).await?;
+        let key = if self.declared(by, name).await?.is_none() {
+            let key = self.open(by, name, host).await?;
             key.reveal().to_owned()
         } else if is_entered {
-            self.granted_signing_key(invocation, name).await?
+            self.granted_key(by, name).await?
         } else {
             return Err(CapabilityError::Denied);
         };
@@ -137,14 +142,14 @@ impl Capabilities {
 
     pub async fn sign_jwt(
         &self,
-        invocation: &Invocation,
+        by: &Invocation,
         name: &str,
         claims: &str,
     ) -> CapabilityResult<String> {
-        if self.signing_key(invocation, name).await?.is_none() {
+        if self.declared(by, name).await?.is_none() {
             return Err(undeclared(name));
         }
-        let key = self.granted_signing_key(invocation, name).await?;
+        let key = self.granted_key(by, name).await?;
         signed(&key, claims)
     }
 }

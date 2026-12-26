@@ -43,10 +43,11 @@ async fn upload(
     bytes: &[u8],
 ) -> (String, CallBlobs) {
     let mut call = CallBlobs::default();
-    let mut upload = capabilities.start_upload("p.png", "image/png").unwrap();
+    let mut upload = capabilities.blobs.start("p.png", "image/png").unwrap();
     upload.write(bytes).await.unwrap();
     let blob = capabilities
-        .finish_upload(invocation, upload, &mut call)
+        .blobs
+        .finish(invocation, upload, &mut call)
         .await
         .unwrap();
     (blob.id, call)

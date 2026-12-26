@@ -1,9 +1,11 @@
 use std::collections::HashMap;
 
-use super::blobs::PluginBlob;
-use super::reservations::{Held, MAX_PENDING_BYTES, MAX_PENDING_FILES, waiting_is_full};
+use super::reservations::{
+    Held, MAX_PENDING_BYTES, MAX_PENDING_FILES, Reservations, waiting_is_full,
+};
 use super::staged::BlobUpload;
-use super::{Capabilities, CapabilityError, CapabilityResult};
+use super::{AppBlobs, PluginBlob};
+use crate::capabilities::{CapabilityError, CapabilityResult};
 
 const PENDING: &str = "SELECT count(*), coalesce(sum(size), 0)::bigint FROM plugin_blobs
     WHERE tenant = $1 AND plugin_id = $2 AND uploaded_by = $3
@@ -19,9 +21,6 @@ const FORGET_OLD_USED: &str = "DELETE FROM plugin_blobs WHERE id IN (
         WHERE tenant = $1 AND plugin_id = $2 AND uploaded_by = $3 AND NOT is_kept AND is_used
         WINDOW newest AS (ORDER BY created_at DESC, id)) used
     WHERE place > $4 OR (total > $5 AND place > 1))";
-const KEPT_FILE: &str = "SELECT blob, name, media_type, size FROM plugin_blobs
-    WHERE tenant = $1 AND plugin_id = $2 AND id = $3 AND is_kept";
-
 const DISCARD: &str = "DELETE FROM plugin_blobs
     WHERE tenant = $1 AND plugin_id = $2 AND uploaded_by = $3 AND id = $4 AND NOT is_kept";
 
@@ -30,14 +29,6 @@ pub struct Uploader<'a> {
     pub tenant: &'a str,
     pub plugin: &'a str,
     pub user: i64,
-}
-
-#[derive(Clone, Debug, PartialEq, Eq, sqlx::FromRow)]
-pub struct PluginFile {
-    pub blob: String,
-    pub name: String,
-    pub media_type: String,
-    pub size: i64,
 }
 
 #[derive(sqlx::FromRow)]
@@ -58,28 +49,41 @@ async fn pending<'e>(db: impl sqlx::PgExecutor<'e>, by: Uploader<'_>) -> Capabil
     Ok(Held { files, bytes })
 }
 
-impl Capabilities {
-    pub async fn start_reserved_upload(
+#[derive(Clone)]
+pub struct Uploads {
+    blobs: AppBlobs,
+    reservations: Reservations,
+}
+
+impl Uploads {
+    pub(in crate::capabilities) fn new(blobs: AppBlobs) -> Self {
+        Self {
+            blobs,
+            reservations: Reservations::default(),
+        }
+    }
+
+    pub async fn start(
         &self,
         by: Uploader<'_>,
         name: &str,
         media_type: &str,
     ) -> CapabilityResult<BlobUpload> {
-        let stored = pending(&self.db, by).await?;
+        let stored = pending(&self.blobs.db, by).await?;
         let owner = (by.tenant.to_owned(), by.plugin.to_owned(), by.user);
         let reservation = self.reservations.take(owner, stored)?;
-        let upload = self.start_upload(name, media_type)?;
+        let upload = self.blobs.start(name, media_type)?;
         Ok(upload.reserving(reservation))
     }
 
-    pub async fn accept_upload(
+    pub async fn accept(
         &self,
         by: Uploader<'_>,
         upload: BlobUpload,
     ) -> CapabilityResult<PluginBlob> {
         let size = i64::try_from(upload.size()).unwrap_or(i64::MAX);
-        let joined = self.join_upload(upload).await?;
-        let mut tx = self.db.begin().await?;
+        let joined = self.blobs.join(upload).await?;
+        let mut tx = self.blobs.db.begin().await?;
         sqlx::query(ONE_AT_A_TIME)
             .bind(format!("uploads|{}|{}|{}", by.tenant, by.plugin, by.user))
             .execute(&mut *tx)
@@ -97,11 +101,12 @@ impl Capabilities {
         Ok(stored)
     }
 
-    pub async fn waiting_uploads(&self, by: Uploader<'_>) -> CapabilityResult<i64> {
-        Ok(pending(&self.db, by).await?.files)
+    #[cfg(feature = "testing")]
+    pub async fn waiting(&self, by: Uploader<'_>) -> CapabilityResult<i64> {
+        Ok(pending(&self.blobs.db, by).await?.files)
     }
 
-    pub async fn unclaimed_uploads(
+    pub async fn unclaimed(
         &self,
         by: Uploader<'_>,
         ids: &[String],
@@ -111,7 +116,7 @@ impl Capabilities {
             .bind(by.plugin)
             .bind(by.user)
             .bind(ids)
-            .fetch_all(&self.db)
+            .fetch_all(&self.blobs.db)
             .await?;
         let mut found: HashMap<String, Unclaimed> =
             rows.into_iter().map(|row| (row.id.clone(), row)).collect();
@@ -128,7 +133,7 @@ impl Capabilities {
             .collect()
     }
 
-    pub(super) async fn used_up(&self, by: Uploader<'_>, id: &str) {
+    pub(in crate::capabilities) async fn used_up(&self, by: Uploader<'_>, id: &str) {
         if let Err(error) = self.mark_used(by, id).await {
             tracing::warn!(%error, "a used upload counts as waiting until it is swept");
         }
@@ -140,7 +145,7 @@ impl Capabilities {
             .bind(by.plugin)
             .bind(by.user)
             .bind(id)
-            .execute(&self.db)
+            .execute(&self.blobs.db)
             .await?;
         sqlx::query(FORGET_OLD_USED)
             .bind(by.tenant)
@@ -148,32 +153,18 @@ impl Capabilities {
             .bind(by.user)
             .bind(MAX_PENDING_FILES)
             .bind(MAX_PENDING_BYTES)
-            .execute(&self.db)
+            .execute(&self.blobs.db)
             .await?;
         Ok(())
     }
 
-    pub async fn kept_file(
-        &self,
-        tenant: &str,
-        plugin: &str,
-        id: &str,
-    ) -> CapabilityResult<Option<PluginFile>> {
-        Ok(sqlx::query_as(KEPT_FILE)
-            .bind(tenant)
-            .bind(plugin)
-            .bind(id)
-            .fetch_optional(&self.db)
-            .await?)
-    }
-
-    pub async fn discard_upload(&self, by: Uploader<'_>, id: &str) -> CapabilityResult<()> {
+    pub async fn discard(&self, by: Uploader<'_>, id: &str) -> CapabilityResult<()> {
         sqlx::query(DISCARD)
             .bind(by.tenant)
             .bind(by.plugin)
             .bind(by.user)
             .bind(id)
-            .execute(&self.db)
+            .execute(&self.blobs.db)
             .await?;
         Ok(())
     }

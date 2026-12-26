@@ -47,7 +47,11 @@ pub(crate) async fn watches(env: &Env, user: i64, id: &str) -> bool {
         kind: "page".to_owned(),
         id: id.to_owned(),
     };
-    env.capabilities.may_watch(watcher, &subject).await.unwrap()
+    env.capabilities
+        .resources
+        .may_watch(watcher, &subject)
+        .await
+        .unwrap()
 }
 
 pub(crate) async fn deny(env: &Env, user: i64, action: &str) {
@@ -85,7 +89,7 @@ async fn a_disabled_person_is_refused_or_left_out_by_every_way() {
     .await;
     set_disabled(&env, true).await;
     let theirs = acting(&env, env.bob, "main");
-    let ways = &env.capabilities;
+    let ways = &env.capabilities.resources;
 
     let check = ways.check(&theirs, &page("p"), "read").await;
     let mine = ways.my_actions(&theirs, &page("p")).await;
@@ -155,7 +159,7 @@ async fn several_subjects_need_a_right_on_each_and_none_names_nobody() {
 async fn only_the_service_of_the_app_asks_without_a_person() {
     let env = Env::new().await;
     env.notes(&[&["register", "page", "p"]]).await;
-    let ways = &env.capabilities;
+    let ways = &env.capabilities.resources;
     let mut job = acting(&env, env.ada, "main");
     job.principal = Principal::Service(NOTES.to_owned());
     let mut stranger = job.clone();
@@ -195,7 +199,7 @@ async fn leaving_a_group_counts_at_the_next_call() {
     ])
     .await;
     let theirs = acting(&env, env.bob, "main");
-    let ways = &env.capabilities;
+    let ways = &env.capabilities.resources;
     assert!(ways.check(&theirs, &page("p"), "read").await.unwrap());
 
     env.cloud.groups.set_members(group.id, &[]).await.unwrap();
@@ -210,7 +214,7 @@ async fn leaving_a_group_counts_at_the_next_call() {
 async fn pages_stay_full_and_in_order_when_a_rule_hides_entries() {
     let env = Env::new().await;
     let by = acting(&env, env.ada, "main");
-    let ways = &env.capabilities;
+    let ways = &env.capabilities.resources;
     let ids: Vec<String> = (0..12).map(|number| format!("p{number:02}")).collect();
     for id in &ids {
         ways.register(&by, "page", id).await.unwrap();

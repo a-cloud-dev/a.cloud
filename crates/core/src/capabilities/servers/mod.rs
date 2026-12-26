@@ -1,4 +1,10 @@
-use super::{Capabilities, CapabilityResult, Invocation};
+mod admin;
+
+pub use admin::approved;
+
+use sqlx::PgPool;
+
+use super::{CapabilityResult, Invocation};
 
 const ENTRIES: &str = "SELECT v.need, v.host, v.port, v.in_network, v.ca FROM plugin_servers v
     JOIN plugin_component_live_members m ON m.plugin_id = v.plugin_id
@@ -26,25 +32,34 @@ impl ApprovedServer {
     }
 }
 
-impl Capabilities {
-    pub async fn servers(&self, invocation: &Invocation) -> CapabilityResult<Vec<ApprovedServer>> {
+#[derive(Clone)]
+pub struct Servers {
+    db: PgPool,
+}
+
+impl Servers {
+    pub const fn new(db: PgPool) -> Self {
+        Self { db }
+    }
+
+    pub async fn of(&self, by: &Invocation) -> CapabilityResult<Vec<ApprovedServer>> {
         Ok(sqlx::query_as(ENTRIES)
-            .bind(&invocation.scope)
-            .bind(invocation.generation)
-            .bind(&invocation.plugin)
-            .bind(&invocation.digest)
-            .bind(&invocation.tenant)
+            .bind(&by.scope)
+            .bind(by.generation)
+            .bind(&by.plugin)
+            .bind(&by.digest)
+            .bind(&by.tenant)
             .fetch_all(&self.db)
             .await?)
     }
 
-    pub async fn server_at(
+    pub async fn at(
         &self,
-        invocation: &Invocation,
+        by: &Invocation,
         host: &str,
         port: u16,
     ) -> CapabilityResult<Option<ApprovedServer>> {
-        let entries = self.servers(invocation).await?;
+        let entries = self.of(by).await?;
         Ok(entries
             .into_iter()
             .find(|entry| entry.host == host && entry.port == i32::from(port)))

@@ -1,4 +1,5 @@
-use crate::capabilities::{Capabilities, CapabilityError, CapabilityResult, Invocation};
+use super::Resources;
+use crate::capabilities::{CapabilityError, CapabilityResult, Invocation};
 use crate::iam::plugin::{Shows, active_kinds, declared_kinds};
 
 const MAX_ACTIONS: usize = 16;
@@ -50,7 +51,7 @@ impl Declared {
     }
 }
 
-impl Capabilities {
+impl Resources {
     pub(super) async fn declared_by(
         &self,
         invocation: &Invocation,

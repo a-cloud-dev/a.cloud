@@ -12,6 +12,7 @@ async fn room(env: &Env) -> RoomRights {
     };
     let digest = blake3::hash(guest()).to_hex().to_string();
     env.capabilities
+        .resources
         .room_rights(watcher, &digest, ("page", "p"))
         .await
         .unwrap()
