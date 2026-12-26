@@ -1,8 +1,8 @@
 # web: state of the work
 
-Branch `platform2/after-release-web`, 26 December, 17:32 UTC, cut from ee913b24. Newest on top. (The last status says 19:20 UTC: that clock was wrong, it was 17:00.)
+Branch `platform2/after-release-web`, 26 December, 18:09 UTC, cut from ee913b24, merged with 6ccbdcad. Newest on top. (The last status says 19:20 UTC: that clock was wrong, it was 17:00.)
 
-## After the release: six steps
+## After the release: seven steps
 
 - **The search of the apps, e84d444a.** Desktop, Android and iOS ask `/ocs/v2.php/search/providers` and find files by name, page by page. My reading:
   - **Rights:** it goes through the same listing as every other list: own files, what is shared with the person, team folders. What is in the trash or no longer shared is not found (test). A rule against reading closes the content and not the name, as in every list today (read in the code, no test of its own).
@@ -15,9 +15,10 @@ Branch `platform2/after-release-web`, 26 December, 17:32 UTC, cut from ee913b24.
 - **Third:** where a file lies (`acloud_files::places`) and what the start page of Files suggests (`acloud_files::suggestions`). The start page had no test for three of its four reasons: new one in `pages.rs`, green on the old code and on the new. `pages`, `places`, `search`, `home`: 38 passed, 2 ignored. One difference: if the folders in use cannot be read, the page says so instead of leaving them out silently.
 - **Fourth, fe67968a:** shares over OCS live in `crates/nextcloud`, all routes for Nextcloud clients with them; `server/src/routes/nextcloud.rs` is gone. Whether a file has a preview is asked at the `Previews` interface. Dates are counted by `jiff` (already in the crate) instead of 60 lines of our own; a day a month does not have goes on into the next month, as before (test). `nextcloud`, `sharing`, `file_zone`, `read_denied`, `iam`, `audit`: 81 passed, 1 ignored; crate, unit tests: 107.
 - **Fifth:** `server/src/services/worker.rs` (245 lines) is gone: only its own tests called it.
-- Run for the first two: server `file_actions`, `files`, `nextcloud_search`, `file_zone`, `nextcloud_off` (32), core `chosen` (2 new), `clippy` of `files`, `nextcloud`, `acloud`, `verify`. **Not run:** the whole server suite, browser suites, a real phone against the search.
+- **Sixth, 972087b8, seen red:** an `If` header with a name as it is written (raw umlauts) was passed over whole: who held the lock got 423, and a condition in it was not looked at. Now it counts, and a header that is no text is 400. **No fault for the release:** the desktop sends such names only with a lock token it reads from a property we do not offer; its other `If` is encoded. `acloud-nextcloud`: 225 passed.
+- Run for the first two: server `file_actions`, `files`, `nextcloud_search`, `file_zone`, `nextcloud_off` (32), core `chosen` (2 new), `clippy` of `files`, `nextcloud`, `acloud`, `verify`. **Not run on this branch:** browser suites, the other crates (`core` only `chosen`), the server suite again after 972087b8, a real phone against the search.
 - **Question:** the provider is called "Files" in every language, because these answers do not look at a language yet. Taken unless you say otherwise.
-- **Running now:** the whole server suite on this branch, without the tests that need IPv6.
+- **Whole server suite**, on 3d77134c without `clock` and `parts*` (IPv6, as you said): 582 passed in the large suite and 104 in the others, 34 ignored, 3 red. `recorded::every_excused_change…` is the one you mended in 6ccbdcad, green after merging it. The two of `language_file` need the built web files, which my new working copy did not have; green with them. A first run ended early because my disk was full; it says nothing.
 - **Next:** the rest of the table below, as far as it belongs to `files`, `search` or `nextcloud`.
 
 ## The run that counts: ee913b24, everything green
@@ -77,10 +78,6 @@ Whole suite on c0c50e16: 2,174 passed, 19 failed, all because this machine has n
 
 | Where in `server/src` | What it decides | Belongs to |
 | --- | --- | --- |
-| `http/handlers/file_actions.rs` 101-182 | which of the chosen lie inside others, what each action needs as rights, one transaction per file | `files` |
-| `support/archive.rs`, `archive/` (all) | plan of a ZIP, limits, names, what is left out | `files` |
-| `support/places.rs` 8-22 | where a file lies as seen by a person | `files` |
-| `http/handlers/files_home.rs` 51-114 | folders in use, suggestions and their reason | `files` |
 | `console/unreachable.rs` 36-48, `sweep.rs` 14-50 | rounds of ending shares, days kept | `files`, `core` |
 | `support/retention.rs` | days a deleted account is kept | `people` |
 | `support/content.rs` 104-190 | ranges, `If-None-Match`, what is safe to show inline; `crates/nextcloud` has its own | one place for both, your word |
@@ -89,10 +86,5 @@ Whole suite on c0c50e16: 2,174 passed, 19 failed, all because this machine has n
 | `http/handlers/global_search.rs` 96-125 | people and files beside the index | `search` with its sources |
 | `services/opening.rs` 27-130, `file_opening.rs` 71-108 | which app opens what, the grant with it | `core` (apps), somebody else's |
 | `ai/` | the assistant | somebody else's |
-| `services/worker.rs` (245 lines) | nothing: used by nobody but its own tests | delete |
 
-I would move `files` first, from top to bottom, on `platform2/after-release-web`.
-
-## Next
-
-The browser suites, then `platform2/after-release-web`: search of the apps, facts from the clients. No questions open.
+Done and out of the table: the four of `files` and `services/worker.rs`. The first row is next; the others belong to somebody else or wait for your word.
