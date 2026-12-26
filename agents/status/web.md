@@ -1,6 +1,20 @@
 # web: state of the work
 
-Branch `platform2/after-release-web`, 26 December, 20:13 UTC, cut from ee913b24, merged with 41ce283d. Newest on top. (The last status says 19:20 UTC: that clock was wrong, it was 17:00.)
+Branch `platform2/after-release-web`, 26 December, 20:34 UTC, cut from ee913b24, merged with 41ce283d. Newest on top. (The last status says 19:20 UTC: that clock was wrong, it was 17:00.)
+
+## The four mends: b74ab9b7ff77195c73753f5da071454dd642bc9b, for `main`
+
+It lies directly on f3aba90c, without anything of step 3; verify 25 of 25 there. Merged into this branch. Each seen red first.
+1. `shown()`: only a well formed `type/subtype` is shown inline, the rest is a download as `application/octet-stream`.
+2. A share of a file the sharer can no longer read is listed without name, path, owner and size, and can be ended. Upstream leaves it out. The other answers keep their fields and their order.
+3. No permissions named: the sharer gives what they have. **Upstream does it differently:** it then asks for everything and answers 403 when the sharer has less. Noted in the compat file as decided deliberately. Named and too many stays 403.
+4. A refusal says: links turned off, no right to share with a link, no right to share the item, or more than one has. When a share is made and when it is changed. "No right to share with a link" has no test of its own.
+
+Ran: `acloud-files` 26, `acloud-nextcloud` 223, server `nextcloud*`, `file_ranges`, `files`, `shares` 69 passed and 1 ignored, clippy. Not run: whole suites, browsers, a real phone.
+
+## Points 1 to 3 of S3 brought in (0eb00b2e2)
+
+A backup and the index read straight from the store. Red first with a whole server: 1 MB and 8 MB stayed behind in `copies/`, now nothing. 50 server tests (`s3_`, search, extract, backup) passed; clippy.
 
 ## Step 3, `crates/s3`: moved, interface for points 4 to 6
 
@@ -14,7 +28,7 @@ Branch `platform2/after-release-web`, 26 December, 20:13 UTC, cut from ee913b24,
 - New: `begin(name) -> Parts`, with `Parts::send(file)` and `finish()`; dropped without `finish` it aborts. New: `copy(from, to, size)` inside the store, in parts.
 - Tables as in the design you approved (`loose_pieces`, `open_uploads`, `upload_pieces`), in a new migration. The reservations of space (`upload_reservations`) came after that design and stay.
 
-**Found: points 1 to 3 are not in 0.7.0 and not on main.** `platform2/s3-complete` (d5054b86) was marked "not for 0.7" and never merged. For installations with S3 that means: a backup leaves every file a second time in `copies/`, and the index fetches a whole long text to read its beginning. Nothing is lost or wrong. I bring it in here as a step of its own.
+**Found: points 1 to 3 are not in 0.7.0 and not on main.** `platform2/s3-complete` (d5054b86) was marked "not for 0.7" and never merged. For installations with S3 that means: a backup leaves every file a second time in `copies/`, and the index fetches a whole long text to read its beginning. Nothing is lost or wrong. It is in now, see above.
 
 ## Step 2, thumbnails and pictures: `acloud_render`
 
