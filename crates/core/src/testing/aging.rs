@@ -104,7 +104,7 @@ pub async fn forget_newest_migration(database_url: &str) -> Result<i64> {
     Ok(version)
 }
 
-pub async fn newest_migration(database_url: &str) -> Result<i64> {
+pub async fn newest_migration(database_url: &str) -> Result<Option<i64>> {
     let mut database = PgConnection::connect(database_url).await?;
     let version = sqlx::query_scalar("SELECT max(version) FROM _sqlx_migrations")
         .fetch_one(&mut database)
