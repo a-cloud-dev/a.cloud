@@ -13,12 +13,14 @@ use crate::component_http::badges::installed;
 use crate::component_http::world::World;
 use crate::support;
 
-const PEOPLE: usize = 50;
+const PEOPLE: u8 = 50;
 const QUIET: Duration = Duration::from_secs(3);
 
-async fn listening(server: &Application, router: &Router, account: &str) -> BodyDataStream {
+async fn listening(server: &Application, router: &Router, number: u8) -> BodyDataStream {
+    let account = format!("person-{number}");
     let signed_in = server
         .post("/login")
+        .with_ip([198, 51, 100, number])
         .header("content-type", "application/json")
         .json(json!({ "login": account, "password": support::PASSWORD }))
         .await;
@@ -75,7 +77,7 @@ async fn only_the_people_an_app_names_are_asked_for_its_number_again() {
     let router = server.clone().into_router();
     let mut streams = Vec::new();
     for number in 0..PEOPLE {
-        streams.push(listening(&server, &router, &format!("person-{number}")).await);
+        streams.push(listening(&server, &router, number).await);
     }
     asked(&mut streams).await;
     let ids: Vec<String> = people.iter().map(|one| one.user.id.to_string()).collect();
@@ -95,7 +97,7 @@ async fn only_the_people_an_app_names_are_asked_for_its_number_again() {
         for_one_person,
         for_everyone_named,
     ];
-    assert_eq!(calls, [0, 1, 1, PEOPLE], "calls per message");
+    assert_eq!(calls, [0, 1, 1, usize::from(PEOPLE)], "calls per message");
 }
 
 #[tokio::test(flavor = "multi_thread", worker_threads = 8)]
@@ -106,8 +108,8 @@ async fn after_a_lost_connection_every_page_asks_for_its_numbers() {
     let server = world.database.process().await;
     let router = server.clone().into_router();
     let mut streams = vec![
-        listening(&server, &router, "person-0").await,
-        listening(&server, &router, "person-1").await,
+        listening(&server, &router, 0).await,
+        listening(&server, &router, 1).await,
     ];
     asked(&mut streams).await;
 

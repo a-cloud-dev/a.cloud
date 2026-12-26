@@ -8,15 +8,16 @@ use super::find::link_rows;
 use super::folder::children;
 use super::order::{Cut, Light, broken_cursor, cut};
 use super::rows::{EntryRow, mounts, with_mount_names};
-use super::{Of, Search, View, Within};
-use crate::Entry;
+use super::{Of, Search, Timeline, View, Within};
 use crate::names::normalize;
 use crate::sql::query;
+use crate::{Entry, seen};
 
 query!(RECENT, "listing/recent.sql");
 query!(STARRED, "listing/starred.sql");
 query!(TRASHED, "listing/trashed.sql");
 query!(MATCHING, "listing/matching.sql");
+query!(TIMELINE, "listing/timeline.sql");
 query!(LINK_CHILDREN, "listing/link_children.sql");
 
 pub(super) const MAX_FOUND: usize = 1000;
@@ -39,8 +40,16 @@ pub(super) async fn page(
         Place::After(Cursor(count)) => count.parse::<usize>().map_err(|_| broken_cursor())?,
         Place::Showing(_) => return Err(broken_cursor()),
     };
-    let end = start.saturating_add(usize::from(ask.limit.max(1)));
-    let reach = if ask.has_total {
+    let is_timeline = matches!(of, Of::Timeline(_));
+    let limit = usize::from(ask.limit.max(1));
+    let end = start.saturating_add(if is_timeline {
+        limit.min(MAX_FOUND)
+    } else {
+        limit
+    });
+    let reach = if is_timeline {
+        end.saturating_add(1)
+    } else if ask.has_total {
         MAX_FOUND
     } else {
         MAX_FOUND.min(end.saturating_add(1))
@@ -84,6 +93,7 @@ pub(super) async fn entries(
     let rows: Vec<EntryRow> = match of {
         Of::Folder(id) => return children(c, me, id, "", None).await,
         Of::Shared => return mounts(c, me).await,
+        Of::Timeline(timeline) => in_time(c, me, timeline, reach).await?,
         Of::Matching(search) => matching(c, me, search, reach).await?,
         Of::Recent => {
             let query = sqlx::query_as(RECENT.as_str()).bind(me).bind(reach);
@@ -129,6 +139,34 @@ async fn matching(
         .persistent(false)
         .fetch_all(c)
         .await?)
+}
+
+async fn in_time(
+    c: &mut PgConnection,
+    me: i64,
+    timeline: &Timeline<'_>,
+    reach: i64,
+) -> Result<Vec<EntryRow>> {
+    let (firsts, lasts): (Vec<i64>, Vec<i64>) = timeline.spans.iter().copied().unzip();
+    let types: Vec<String> = timeline.types.iter().map(|one| like_type(one)).collect();
+    let rows: Vec<EntryRow> = sqlx::query_as(TIMELINE.as_str())
+        .bind(me)
+        .bind(unix_now())
+        .bind(timeline.below)
+        .bind(firsts.iter().min())
+        .bind(lasts.iter().max())
+        .bind(&firsts)
+        .bind(&lasts)
+        .bind(types)
+        .bind(reach)
+        .bind(timeline.is_starred)
+        .persistent(false)
+        .fetch_all(&mut *c)
+        .await?;
+    if let Some(folder) = timeline.below.filter(|_| rows.is_empty()) {
+        seen::reachable(c, me, folder).await?;
+    }
+    Ok(rows)
 }
 
 fn like_type(media_type: &str) -> String {

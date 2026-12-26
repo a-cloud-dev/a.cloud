@@ -1,5 +1,6 @@
 pub mod filing;
 pub mod history;
+pub mod library;
 pub mod live;
 pub mod locks;
 pub mod notices;

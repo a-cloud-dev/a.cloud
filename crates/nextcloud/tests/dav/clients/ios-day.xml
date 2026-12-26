@@ -1,0 +1,10 @@
+    <d:and>
+        <d:gte>
+            <d:prop><{date}/></d:prop>
+            <d:literal>{start}</d:literal>
+        </d:gte>
+        <d:lt>
+            <d:prop><{date}/></d:prop>
+            <d:literal>{end}</d:literal>
+        </d:lt>
+    </d:and>

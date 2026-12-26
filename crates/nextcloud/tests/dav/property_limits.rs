@@ -33,7 +33,7 @@ fn hostile_bodies() -> Vec<(&'static str, String)> {
             (
                 "SEARCH",
                 format!(
-                    r#"<d:searchrequest xmlns:d="DAV:"><d:basicsearch><d:select><d:prop>{props}</d:prop></d:select><d:where><d:literal>x</d:literal></d:where></d:basicsearch></d:searchrequest>"#
+                    r#"<d:searchrequest xmlns:d="DAV:"><d:basicsearch><d:select><d:prop>{props}</d:prop></d:select><d:where><d:like><d:prop><d:displayname/></d:prop><d:literal>x</d:literal></d:like></d:where></d:basicsearch></d:searchrequest>"#
                 ),
             ),
         ]

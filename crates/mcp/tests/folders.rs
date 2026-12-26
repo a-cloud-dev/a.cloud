@@ -70,14 +70,17 @@ async fn a_key_bound_to_a_folder_gets_nothing_outside_it(pool: PgPool) {
 async fn shared_with(cloud: &Cloud, user: i64, name: &str) -> acloud_base::Result<i64> {
     let ben = cloud
         .users
-        .create(NewUser {
-            username: "ben".to_owned(),
-            display_name: "Ben".to_owned(),
-            email: None,
-            password: "correct horse battery".to_owned(),
-            is_admin: false,
-            quota_bytes: None,
-        })
+        .create(
+            &acloud_core::iam::By::System("test"),
+            NewUser {
+                username: "ben".to_owned(),
+                display_name: "Ben".to_owned(),
+                email: None,
+                password: "correct horse battery".to_owned(),
+                is_admin: false,
+                quota_bytes: None,
+            },
+        )
         .await?
         .id;
     let root = cloud.files().root(ben).await?.node.id;
