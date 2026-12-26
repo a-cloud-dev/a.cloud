@@ -1,1 +1,0 @@
-ALTER TABLE notification_preferences DROP CONSTRAINT notification_preferences_app_check;

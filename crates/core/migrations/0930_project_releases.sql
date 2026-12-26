@@ -1,4 +1,0 @@
-ALTER TABLE fix_versions
-    ADD COLUMN start_date TEXT,
-    ADD COLUMN description TEXT NOT NULL DEFAULT '',
-    ADD COLUMN archived BOOLEAN NOT NULL DEFAULT FALSE;

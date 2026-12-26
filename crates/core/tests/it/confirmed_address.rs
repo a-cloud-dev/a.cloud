@@ -1,7 +1,6 @@
 use acloud_core::identity::Resolution;
 use acloud_core::users::{NewUser, UserUpdate};
 use sqlx::PgPool;
-use sqlx::migrate::Migrator;
 
 use crate::common::{World, user, world};
 use crate::sso::{claims, provider, resolve};
@@ -171,44 +170,4 @@ async fn a_verified_sign_in_confirms_the_address_it_vouches_for(db: PgPool) {
     )
     .await;
     assert!(is_confirmed(&world, mallory).await);
-}
-
-#[sqlx::test(migrations = false)]
-async fn older_addresses_count_only_where_an_administrator_or_a_sign_in_can_be_shown(db: PgPool) {
-    let all = sqlx::migrate!();
-    let earlier = all
-        .migrations
-        .iter()
-        .filter(|one| one.version < 1112)
-        .cloned()
-        .collect();
-    Migrator {
-        migrations: earlier,
-        ..Migrator::DEFAULT
-    }
-    .run(&db)
-    .await
-    .unwrap();
-    sqlx::raw_sql(
-        "INSERT INTO users (username, display_name, password, email, created_at) VALUES
-           ('own', 'Own', 'x', 'own@example.org', 100),
-           ('invited', 'Invited', 'x', 'invited@example.org', 200),
-           ('signed', 'Signed', 'x', 'signed@example.org', 300);
-         INSERT INTO user_invitations (token_hash, email, created_at, expires_at, used_at)
-           VALUES ('\\x01', 'Invited@example.org', 0, 999, 200);
-         INSERT INTO identities (user_id, issuer, subject, email, created_at, last_login_at)
-           SELECT id, 'https://idp.example.test', 's', 'signed@example.org', 0, 0 FROM users WHERE username = 'signed';",
-    )
-    .execute(&db)
-    .await
-    .unwrap();
-
-    sqlx::migrate!().run(&db).await.unwrap();
-
-    let confirmed: Vec<String> =
-        sqlx::query_scalar("SELECT username FROM users WHERE email_confirmed ORDER BY username")
-            .fetch_all(&db)
-            .await
-            .unwrap();
-    assert_eq!(confirmed, ["invited", "signed"]);
 }

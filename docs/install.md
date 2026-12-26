@@ -176,7 +176,7 @@ docker compose -f deploy/compose.yml ps
 With Traefik add `-f deploy/compose.traefik.yml` after `deploy/compose.yml` in all three.
 
 > [!WARNING]
-> Coming from 0.6 or older: 0.7 deletes calendars, contacts, mail and chat for good. While there are any, it does not start and changes nothing until `deploy/.env` says `ACLOUD_DELETE_OLD_APP_DATA=yes`. Read the [notes for 0.7](releases/0.7.md) before you update.
+> There is no update from 0.6 or older: 0.7 starts with an empty database and does not start on an older one. Read the [notes for 0.7](releases/0.7.md) first.
 
 ## Restore
 
