@@ -103,6 +103,11 @@ impl Tokens {
         Ok(user)
     }
 
+    pub async fn count_failure(&self, client: &str) -> Result<()> {
+        let place = format!("addr|{}", address_key(client));
+        self.spray.reserve(&place).await.map(|_| ())
+    }
+
     pub async fn issue(&self, user_id: i64, name: &str) -> Result<(AppToken, String)> {
         self.issue_for(user_id, name, None).await
     }

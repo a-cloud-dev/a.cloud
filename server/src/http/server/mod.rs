@@ -3,6 +3,7 @@ pub mod file_zone;
 mod idle;
 mod listener;
 mod served;
+mod wrong_keys;
 
 use acloud_core::Cloud;
 use axum::Router;
@@ -69,6 +70,7 @@ pub fn router(app: &Application, cloud: &Cloud) -> Router {
 fn agent_routes(app: &Application, cloud: &Cloud, url: &str) -> Router {
     let tools = agent_tools::installed(app, cloud);
     acloud_mcp::router(cloud.clone(), url, Some(tools))
+        .layer(from_fn_with_state(cloud.clone(), wrong_keys::count_them))
 }
 
 pub async fn agent_router(app: &Application, url: &str) -> Router {

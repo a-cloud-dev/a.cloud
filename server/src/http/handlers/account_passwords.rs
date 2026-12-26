@@ -30,22 +30,13 @@ pub async fn update(
     cloud: Inject<Cloud>,
     input: ValidRequest<PasswordChange>,
 ) -> Result<Response> {
-    let guess = match cloud.identity.factors.guess_password(account.user.id).await {
-        Ok(guess) => guess,
-        Err(Error::Throttled) => return Err(Failure::invalid("currentPassword", "throttled")),
-        Err(error) => return Err(error.into()),
-    };
-    match cloud
-        .users
-        .verify_password_of(account.user.id, input.current_password.as_str())
-        .await
-    {
-        Ok(_) => cloud.identity.factors.forgive(&guess).await?,
-        Err(Error::Unauthorized) => {
-            return Err(Failure::invalid("currentPassword", "password_incorrect"));
-        }
-        Err(error) => return Err(error.into()),
-    }
+    check_current(
+        &cloud,
+        account.user.id,
+        input.current_password.as_str(),
+        "currentPassword",
+    )
+    .await?;
     let password = input.new_password.as_str().to_owned();
     let ended = if input.end_app_access {
         cloud
@@ -81,6 +72,24 @@ pub async fn update(
         response.extensions_mut().insert(noted(ended));
     }
     Ok(response)
+}
+
+pub(crate) async fn check_current(
+    cloud: &Cloud,
+    user_id: i64,
+    password: &str,
+    field: &'static str,
+) -> Result<()> {
+    let guess = match cloud.identity.factors.guess_password(user_id).await {
+        Ok(guess) => guess,
+        Err(Error::Throttled) => return Err(Failure::invalid(field, "throttled")),
+        Err(error) => return Err(error.into()),
+    };
+    match cloud.users.verify_password_of(user_id, password).await {
+        Ok(_) => Ok(cloud.identity.factors.forgive(&guess).await?),
+        Err(Error::Unauthorized) => Err(Failure::invalid(field, "password_incorrect")),
+        Err(error) => Err(error.into()),
+    }
 }
 
 pub(crate) fn noted(ended: EndedAccess) -> Noted {
