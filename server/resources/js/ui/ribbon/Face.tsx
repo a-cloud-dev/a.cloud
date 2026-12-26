@@ -4,7 +4,7 @@ import { ToolbarButton } from '../kit/ToolbarButton'
 import { PLUGIN_ICON_GLYPHS } from '../pluginIcons'
 import { cn } from '../shadcn/utils'
 
-export type FaceControl = { label: string; icon: keyof typeof PLUGIN_ICON_GLYPHS; size?: 'large' | 'small'; text?: boolean; hint?: string; shortcut?: string; tip?: string }
+type FaceControl = { label: string; icon: keyof typeof PLUGIN_ICON_GLYPHS; size?: 'large' | 'small'; text?: boolean; hint?: string; shortcut?: string; tip?: string }
 
 type Props = ButtonHTMLAttributes<HTMLButtonElement> & { control: FaceControl; state: RibbonValue; menu?: boolean; pressed?: boolean; tooltip?: boolean }
 

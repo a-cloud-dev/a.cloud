@@ -2,7 +2,7 @@ import type { ReactNode } from 'react'
 import { LINES_TOUCH } from './lineField'
 import { cn } from './shadcn/utils'
 
-export type Gap = 0 | 1 | 2 | 3 | 4 | 6
+type Gap = 0 | 1 | 2 | 3 | 4 | 6
 
 const GAP: Record<Gap, string> = { 0: 'gap-0', 1: 'gap-1', 2: 'gap-2', 3: 'gap-3', 4: 'gap-4', 6: 'gap-6' }
 

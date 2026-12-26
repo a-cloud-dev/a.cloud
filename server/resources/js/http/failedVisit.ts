@@ -1,4 +1,4 @@
-export type FailedVisit = 'page' | 'signedOut' | 'forbidden' | 'failed'
+type FailedVisit = 'page' | 'signedOut' | 'forbidden' | 'failed'
 
 export function failedVisit(status: number, headers: Record<string, unknown>): FailedVisit {
   if (status === 404 && headers['x-inertia'] !== undefined) return 'page'

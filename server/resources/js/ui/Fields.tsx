@@ -5,7 +5,7 @@ import { useFieldCheck } from './useFieldCheck'
 import { Icon } from './Icon'
 import { Menu } from './Menu'
 import { lineClass, lineLabelClass } from './lineField'
-import { Input as PlainInput, Textarea as PlainTextarea, inputClass } from './shadcn/input'
+import { Textarea as PlainTextarea, inputClass } from './shadcn/input'
 import { Switch as SwitchBase } from './shadcn/switch'
 import { cn } from './shadcn/utils'
 import { CheckIcon, ChevronDownIcon, EyeIcon, EyeOffIcon } from 'lucide-react'
@@ -202,6 +202,3 @@ export function TextareaField({ label, error, helper, className, id, ...rest }: 
     </div>
   )
 }
-
-export { PlainInput, PlainTextarea }
-

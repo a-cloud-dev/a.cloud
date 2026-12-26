@@ -1,7 +1,7 @@
 import { useState, type PointerEvent } from 'react'
 
-export type Point = { x: number; y: number }
-export type MarqueeBox = { from: Point; to: Point }
+type Point = { x: number; y: number }
+type MarqueeBox = { from: Point; to: Point }
 
 const MIN_DRAG = 4
 

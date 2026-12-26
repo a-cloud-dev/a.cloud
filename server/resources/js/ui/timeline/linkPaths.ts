@@ -6,9 +6,9 @@ const AIR = 6
 const FARTHEST = 320
 const REACH = 5
 
-export type Point = readonly [number, number]
+type Point = readonly [number, number]
 
-export type Bar = { row: number; from: number; to: number }
+type Bar = { row: number; from: number; to: number }
 
 export function route([x1, y1]: Point, [x2, y2]: Point, bars: readonly Bar[]): Point[] {
   const exit = x1 + STUB

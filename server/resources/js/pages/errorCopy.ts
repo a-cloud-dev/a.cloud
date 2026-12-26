@@ -1,6 +1,6 @@
 import type { MessageKey } from '@/i18n'
 
-export type ErrorCopy = { title: MessageKey; body: MessageKey; home: boolean }
+type ErrorCopy = { title: MessageKey; body: MessageKey; home: boolean }
 
 export function errorCopy(status: number, signedIn: boolean, path: string): ErrorCopy {
   if (status === 404 && !signedIn && path.startsWith('/s/')) return { title: 'public.gone.title', body: 'public.gone.body', home: false }

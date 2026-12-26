@@ -1,8 +1,8 @@
 export type Interval = { start: number; end: number; allDay: boolean }
 export type Cell = { minute: number; allDay: boolean }
 export type Point = { x: number; y: number; cell: Cell }
-export type Modifiers = { copy: boolean }
-export type PointerKind = 'mouse' | 'touch' | 'pen'
+type Modifiers = { copy: boolean }
+type PointerKind = 'mouse' | 'touch' | 'pen'
 
 export type Target =
   | { kind: 'slot' }
@@ -39,13 +39,13 @@ export type Emit =
   | { kind: 'resize'; id: string; interval: Interval }
   | { kind: 'cancelled' }
 
-export type Step = { state: MachineState; emit: Emit | null }
+type Step = { state: MachineState; emit: Emit | null }
 
 export const IDLE: MachineState = { kind: 'idle' }
 
 const stay = (state: MachineState): Step => ({ state, emit: null })
 
-export function snapTo(value: number, step: number): number {
+function snapTo(value: number, step: number): number {
   return Math.round(value / step) * step
 }
 

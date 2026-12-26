@@ -1,7 +1,6 @@
-import { http } from '@inertiajs/react'
 import { noticeSignOut } from './signedOut'
 
-export class BytesFailure extends Error {
+class BytesFailure extends Error {
   constructor(readonly status: number) {
     super(`HTTP ${status}`)
   }
@@ -24,15 +23,4 @@ export async function getBytes(url: string): Promise<Uint8Array> {
   noticeSignOut(response.status)
   if (!response.ok) throw new BytesFailure(response.status)
   return new Uint8Array(await response.arrayBuffer())
-}
-
-export async function putBytes(url: string, body: Blob): Promise<string> {
-  try {
-    const response = await http.getClient().request({ method: 'put', url, data: body, headers: { Accept: 'application/json', 'Content-Type': 'application/octet-stream' } })
-    return response.data
-  } catch (cause) {
-    const status = typeof cause === 'object' && cause !== null && 'response' in cause && typeof cause.response === 'object' && cause.response !== null && 'status' in cause.response && typeof cause.response.status === 'number' ? cause.response.status : 0
-    noticeSignOut(status)
-    throw new BytesFailure(status)
-  }
 }

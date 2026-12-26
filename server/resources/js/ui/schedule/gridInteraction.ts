@@ -3,8 +3,8 @@ import { createMachineStore, type MachineStore } from './machineStore'
 import { isDragging, type Cell, type Emit, type MachineState, type Point, type Target } from './machine'
 import { intervalOfSpan, type Item } from './items'
 import { useAutoScroll } from '../hooks/useAutoScroll'
-import { useHotkeys } from '../hooks/useHotkeys'
-import { useTouchLock } from '../hooks/useTouchLock'
+import { useHotkeys } from '../hotkeys'
+import { useTouchLock } from './useTouchLock'
 import { later } from '../timers'
 import { machineConfig } from './geometry'
 
@@ -23,7 +23,7 @@ type Params = {
   onEmit: (emit: Emit, at: { x: number; y: number }) => void
 }
 
-export type GridInteraction = {
+type GridInteraction = {
   store: MachineStore
   handlers: {
     onPointerDown: (event: ReactPointerEvent<HTMLElement>) => void

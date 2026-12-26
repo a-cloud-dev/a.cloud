@@ -4,7 +4,7 @@ import type { Session } from './session.ts'
 
 type Rich = PropsOf<'RichText'>
 type Found = NonNullable<Rich['found']>
-export type Kind = Found['kind']
+type Kind = Found['kind']
 type Hits = Found['hits']
 
 const QUERY_LENGTH = 500

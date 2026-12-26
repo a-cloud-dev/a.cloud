@@ -5,7 +5,6 @@ import { Button } from './Button'
 import { UploadRows } from './UploadRows'
 import { isPending, uploadedOf, useFieldUploads, type Upload, type UploadItem, type Uploaded } from './useFieldUploads'
 
-export type { Uploaded }
 
 type Props = {
   label: string

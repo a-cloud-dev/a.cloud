@@ -2,13 +2,14 @@ mod wire;
 
 use std::sync::Arc;
 
-use acloud_core::capabilities::{Capabilities, CapabilityResult, Invocation, PlatformTransaction};
+use acloud_core::capabilities::{CapabilityResult, Invocation, PlatformTransaction};
 use acloud_runtime::{Fault, FaultKind, Val};
 use async_trait::async_trait;
 
+use crate::blobs::OpenBlobs;
 use crate::fault;
 
-pub(crate) use wire::{Wire, calls, is_reading_word};
+pub(crate) use wire::{Shown, Wire, calls, is_reading_word};
 
 pub(crate) struct About {
     pub(crate) name: &'static str,
@@ -28,9 +29,11 @@ pub(crate) trait Call: Sized + Send {
 pub(crate) type Answer = CapabilityResult<Option<Val>>;
 
 pub(crate) struct Turn<'a> {
-    pub(crate) host: &'a Capabilities,
     pub(crate) call: &'a Invocation,
+    pub(crate) caller: Option<&'a str>,
     pub(crate) transaction: &'a mut PlatformTransaction,
+    pub(crate) blobs: &'a mut OpenBlobs,
+    pub(crate) requests: &'a mut u32,
 }
 
 #[async_trait]

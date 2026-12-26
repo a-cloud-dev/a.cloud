@@ -1,7 +1,7 @@
 import { router } from '@inertiajs/react'
 import type { UserFilterView } from '@/types/api'
 
-export type UsersQuery = { q: string; offset: number; filters: UserFilterView }
+type UsersQuery = { q: string; offset: number; filters: UserFilterView }
 
 const ROLES = ['admin', 'member'] as const
 const STATUSES = ['active', 'disabled'] as const

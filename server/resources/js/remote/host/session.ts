@@ -27,7 +27,7 @@ type Told = Omit<PageManifest, 'name' | 'nav'> & { name: string; nav: (Omit<Page
 
 export type PluginRef = Told & { id: string; bundle: string; digest: string; logo?: string | null; assets?: string | null }
 export type Shown = { view: string; data: Json; errors: Errors; locale: string; files?: Record<string, string> }
-export type State = { tree: Tree; ack: number; failure: string | null; visiting: boolean; standing: boolean }
+type State = { tree: Tree; ack: number; failure: string | null; visiting: boolean; standing: boolean }
 
 const WRITING: ReadonlySet<string> = new Set(['change', 'commit'])
 

@@ -1,6 +1,7 @@
 import { act } from 'react'
 import { createRoot } from 'react-dom/client'
 import { afterEach, expect, test, vi } from 'vitest'
+import { touch } from '@/test-page'
 import { SortableTree, type TreeMove } from './SortableTree'
 
 Object.assign(globalThis, { IS_REACT_ACT_ENVIRONMENT: true })
@@ -28,19 +29,12 @@ async function tree() {
     if (!found) throw new Error(`no row ${key}`)
     return found
   }
-  const touch = async (target: Element, type: string, x = 0, y = 0) => {
-    const event = new Event(type, { bubbles: true, cancelable: true })
-    const at = [{ clientX: x, clientY: y }]
-    Object.assign(event, { touches: type === 'touchend' ? [] : at, changedTouches: at })
-    await act(async () => void target.dispatchEvent(event))
-    return { scrolls: !event.defaultPrevented }
-  }
-  return { moves, row, touch }
+  return { moves, row }
 }
 
 test('a row held by a finger moves to where the finger lets go', async () => {
   vi.useFakeTimers()
-  const { moves, row, touch } = await tree()
+  const { moves, row } = await tree()
   document.elementFromPoint = () => row('one')
 
   await touch(row('two'), 'touchstart', 10, 40)
@@ -53,7 +47,7 @@ test('a row held by a finger moves to where the finger lets go', async () => {
 
 test('a finger that moves on at once scrolls and takes nothing along', async () => {
   vi.useFakeTimers()
-  const { moves, row, touch } = await tree()
+  const { moves, row } = await tree()
   document.elementFromPoint = () => row('one')
 
   await touch(row('two'), 'touchstart', 10, 40)

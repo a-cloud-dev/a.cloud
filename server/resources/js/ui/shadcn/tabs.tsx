@@ -16,7 +16,3 @@ export const tabClass =
 export function TabsTrigger({ className, ...props }: ComponentProps<typeof TabsPrimitive.Trigger>) {
   return <TabsPrimitive.Trigger data-slot="tabs-trigger" className={cn(tabClass, 'h-row', className)} {...props} />
 }
-
-export function TabsContent({ className, ...props }: ComponentProps<typeof TabsPrimitive.Content>) {
-  return <TabsPrimitive.Content data-slot="tabs-content" className={cn('outline-none', className)} {...props} />
-}

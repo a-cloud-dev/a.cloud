@@ -5,6 +5,7 @@ import { IconButton } from './Button'
 import { RowCheck } from './RowCheck'
 import { Menu, type MenuEntry } from './Menu'
 import { cn } from './shadcn/utils'
+import { HELD_BY_FINGER, useFingerDrag } from './drag'
 import { draggedOver, endListDrag, lifted, listsOf, movingWith, startListDrag } from './listDrag'
 import { moveTo, stepMove, withRange, type ListMove, type Step } from './listMove'
 import { ListRowsContext, type ListRows } from './listRows'
@@ -58,6 +59,8 @@ export function DragList({ group, listKey, label, add, items, selection, onMove,
   const t = useT()
   const [over, setOver] = useState<{ before: string | null } | null>(null)
   const carried = useStore(lifted)
+  const holder = useRef<HTMLDivElement>(null)
+  useFingerDrag(holder)
   const anchor = useRef<string | null>(null)
   const ranged = useRef(false)
   const send = (find: (moving: string[]) => ListMove | null, item: string) => {
@@ -109,6 +112,7 @@ export function DragList({ group, listKey, label, add, items, selection, onMove,
         onKeyDown: (event) => press(event, item),
       },
       className: cn(
+        onMove && HELD_BY_FINGER,
         carried?.group === group && carried.items.includes(item) && 'opacity-40',
         over?.before === item && 'shadow-[inset_0_2px_0_var(--color-primary)]',
         over !== null && over.before === null && next === null && 'shadow-[inset_0_-2px_0_var(--color-primary)]',
@@ -136,6 +140,7 @@ export function DragList({ group, listKey, label, add, items, selection, onMove,
   }
   return (
     <div
+      ref={holder}
       data-list-group={group}
       data-list={listKey}
       data-label={label}

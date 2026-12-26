@@ -7,7 +7,7 @@ export type UserDialog =
   | { kind: 'reset'; user: AdminUser }
   | { kind: 'delete'; user: AdminUser }
 
-export type UserDialogEvent = { type: 'open'; dialog: Exclude<UserDialog, { kind: 'none' }> } | { type: 'close'; dialog: UserDialog }
+type UserDialogEvent = { type: 'open'; dialog: Exclude<UserDialog, { kind: 'none' }> } | { type: 'close'; dialog: UserDialog }
 
 export const noUserDialog: UserDialog = { kind: 'none' }
 

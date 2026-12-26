@@ -10,7 +10,7 @@ import type { MediaUrl } from '../schema/nodes'
 import type { History } from './keymap'
 import { TextEngine } from './TextEngine'
 
-export type RichOptions = {
+type RichOptions = {
   model: JsonValue | DocumentModel
   label: string
   lang: string

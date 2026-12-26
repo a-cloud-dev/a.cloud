@@ -3,7 +3,7 @@ import { CellSelection, mergeCells } from 'prosemirror-tables'
 import { describe, expect, test } from 'vitest'
 import { loadDocument } from '../model/load'
 import type { DocumentModel } from '../model/wire'
-import { insertColumnAt, insertRowAt, moveColumn, moveRow, setCellBackground, tableAt, toggleHeaderRow } from './tableOps'
+import { insertColumnAt, insertRowAt, moveColumn, moveRow, selectColumn, selectRow, selectedCells, setCells, setRowHeight, setWidths, tableAt, toggleHeaderRow } from './tableOps'
 
 const cell = (id: string, text: string) => ({ type: 'tableCell', attrs: { id, colspan: 1, rowspan: 1 }, content: [{ type: 'paragraph', attrs: { id: `p-${id}` }, content: [{ type: 'text', text }] }] })
 const row = (id: string, texts: string[]) => ({ type: 'tableRow', attrs: { id }, content: texts.map((text, index) => cell(`${id}-${index}`, text)) })
@@ -64,10 +64,25 @@ describe('table operations', () => {
   })
 
   test('colours the cell with the cursor and marks the first row as header', () => {
-    let state = run(start(), setCellBackground('#d2e3fc'))
+    let state = run(start(), setCells({ background: '#d2e3fc' }))
     expect(tableAt(state)?.node.child(0).child(0).attrs.background).toBe('#d2e3fc')
     state = run(state, toggleHeaderRow())
     expect(tableAt(state)?.node.child(0).attrs.header).toBe(true)
+  })
+
+  test('selects a whole column or row, and nothing outside the table', () => {
+    const marked = (state: EditorState) => selectedCells(state).map(({ node }) => node.textContent)
+    expect(marked(run(start(), selectColumn(1)))).toEqual(['b', 'e'])
+    expect(marked(run(start(), selectRow(1)))).toEqual(['d', 'e', 'f'])
+    expect(selectColumn(3)(start())).toBe(false)
+    expect(selectRow(-1)(start())).toBe(false)
+  })
+
+  test('sets the widths and the height of one row, never below the least', () => {
+    const state = run(run(start(), setWidths([50, 60, 70])), setRowHeight(1, 3))
+    expect(tableAt(state)?.node.attrs.widths).toEqual([50, 60, 70])
+    expect(tableAt(state)?.node.child(1).attrs.height).toBe(12)
+    expect(setRowHeight(2, 20)(state)).toBe(false)
   })
 
   test('merges two selected cells into one with a column span', () => {

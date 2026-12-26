@@ -1,6 +1,6 @@
-export type Fitted = { grow?: boolean; figures?: boolean; hideOnNarrow?: boolean }
+type Fitted = { grow?: boolean; figures?: boolean; hideOnNarrow?: boolean }
 
-export const COLUMN_WIDTH = { fixed: 144, figures: 96, grow: 256 }
+const COLUMN_WIDTH = { fixed: 144, figures: 96, grow: 256 }
 
 function widthOf(column: Fitted): number {
   if (column.grow) return COLUMN_WIDTH.grow

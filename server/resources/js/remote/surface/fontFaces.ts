@@ -1,4 +1,4 @@
-export type FontStyle = "normal" | "italic";
+type FontStyle = "normal" | "italic";
 
 export type FontFaceFile = {
   family: string;

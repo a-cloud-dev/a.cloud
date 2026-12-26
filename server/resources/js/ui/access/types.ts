@@ -1,5 +1,5 @@
 
-export type AccessPicture = 'person' | 'group' | 'none'
+type AccessPicture = 'person' | 'group' | 'none'
 
 export type AccessTarget = { key: string; name: string; note?: string; picture: AccessPicture }
 

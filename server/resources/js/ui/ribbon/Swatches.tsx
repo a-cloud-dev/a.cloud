@@ -2,11 +2,11 @@ import { useState } from 'react'
 import type { RibbonSmall } from '@a-cloud/ui/ribbon'
 import { Button } from '../Button'
 import { TextField } from '../Fields'
-import { gridKeys } from '../dom/gridKeys'
+import { gridKeys } from '../keys'
 import { grouped } from './entries'
 import { useRibbon } from './values'
 
-export type Palette = Omit<Extract<RibbonSmall, { kind: 'colour' }>, 'kind' | 'icon' | 'id' | 'label'>
+type Palette = Omit<Extract<RibbonSmall, { kind: 'colour' }>, 'kind' | 'icon' | 'id' | 'label'>
 
 const HEX = /^#?([0-9a-f]{6})$/i
 const COLUMNS = 8

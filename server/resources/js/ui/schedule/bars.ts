@@ -9,7 +9,7 @@ export type BarSegment = {
   continuesAfter: boolean
 }
 
-export function compareBars(a: Item, b: Item): number {
+function compareBars(a: Item, b: Item): number {
   if (a.startDay !== b.startDay) return a.startDay - b.startDay
   const lengthA = a.endDay - a.startDay
   const lengthB = b.endDay - b.startDay
@@ -31,8 +31,4 @@ export function packBars(items: readonly Item[], from: number, to: number): BarS
     } else laneEnds[lane] = endDay
     return { item, startDay, endDay, lane, continuesBefore: item.startDay < from, continuesAfter: item.endDay > to }
   })
-}
-
-export function barLaneCount(segments: readonly BarSegment[]): number {
-  return segments.reduce((max, segment) => Math.max(max, segment.lane + 1), 0)
 }

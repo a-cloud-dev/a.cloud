@@ -8,7 +8,7 @@ import { Sheet, SheetContent, SheetTitle } from './shadcn/sheet'
 
 const CONTENT_MIN = 480
 
-export type PaneWidths = { default: number; min: number; max: number }
+type PaneWidths = { default: number; min: number; max: number }
 
 export function useSidePane(widths: PaneWidths, closable: boolean) {
   const ref = useRef<HTMLSpanElement>(null)

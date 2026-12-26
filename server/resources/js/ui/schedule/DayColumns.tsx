@@ -1,5 +1,4 @@
 import { memo } from 'react'
-import type { FocusRegistry } from '../hooks/useFocusRegistry'
 import { useT } from '@/i18n'
 import { useScheduleText } from './context'
 import { isoWeekday, zoneTable } from './time'
@@ -22,7 +21,6 @@ type Props = {
   store: MachineStore
   lanes: readonly ScheduleLane[]
   workHours: ScheduleWorkHours
-  register: FocusRegistry['register']
 }
 
 type LaneSegments = { open: Array<[number, number]>; busy: Array<{ from: number; to: number; tentative: boolean }> }
@@ -109,7 +107,6 @@ export const DayColumns = memo(function DayColumns(props: Props) {
                   tabbable={props.tabbableId === block.item.key && !block.continuesBefore}
                   selected={props.selectedId === block.item.key}
                   store={props.store}
-                  register={props.register}
                 />
               ))}
             </div>

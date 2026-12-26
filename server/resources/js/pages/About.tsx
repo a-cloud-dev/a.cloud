@@ -6,7 +6,7 @@ import { useT } from '@/i18n'
 import { Button } from '@/ui/Button'
 import { Properties, Property } from '@/ui/kit/Properties'
 
-export const LICENCES = '/about/licences'
+const LICENCES = '/about/licences'
 
 function Texts({ href, children }: { href: string; children: ReactNode }) {
   return (

@@ -17,7 +17,7 @@ const FLUSH_MS = 10_000
 const STEP_MS = 50
 const RENEWED_MS = 3000
 
-export const REMOTE = 'remote'
+const REMOTE = 'remote'
 
 type Joined = Extract<CollabMessage, { t: 'joined' }>
 

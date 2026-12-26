@@ -1,7 +1,7 @@
 import type { Locale } from './detect'
 import { formatDate, formatDateTime } from './format'
 
-export type MomentShown = 'date' | 'time' | 'datetime' | 'relative'
+type MomentShown = 'date' | 'time' | 'datetime' | 'relative'
 
 const DAY_MS = 86_400_000
 const HOUR_MS = 3_600_000
