@@ -364,6 +364,16 @@ dependencies = [
 ]
 
 [[package]]
+name = "acloud-rights"
+version = "0.7.0"
+dependencies = [
+ "acloud-base",
+ "sqlx",
+ "thiserror 2.0.21",
+ "tracing",
+]
+
+[[package]]
 name = "acloud-runtime"
 version = "0.7.0"
 dependencies = [
