@@ -1,8 +1,8 @@
 use std::collections::BTreeSet;
 
 use super::others::Watcher;
-use super::rooms::{AskedRoom, RoomRights, rights_in};
-use crate::access::Origin;
+use super::rooms::{AskedRoom, FILE, RoomRights, rights_in};
+use crate::access::{Origin, files_decision};
 use crate::capabilities::{Capabilities, CapabilityResult};
 use crate::identity::{SessionKey, sessions_standing};
 use crate::plugins::{Entries, page_versions};
@@ -91,8 +91,17 @@ impl Capabilities {
         for one in &open {
             let page = (one.stream.plugin.clone(), one.digest.to_owned());
             let version = versions.get(&page);
+            let trust = one.stream.origin.trust(entries.zones());
+            let are_files_closed = files_decision(entries.zones(), &trust)
+                .restriction()
+                .is_some();
             let rooms = rights.by_ref().take(one.stream.rooms.len());
-            let rooms = rooms.map(|rights| {
+            let rooms = rooms.zip(&one.stream.rooms).map(|(rights, room)| {
+                let rights = if are_files_closed && room.kind == FILE {
+                    RoomRights::default()
+                } else {
+                    rights
+                };
                 let version = version.filter(|_| rights.read)?.clone();
                 Some(RoomStanding { version, rights })
             });

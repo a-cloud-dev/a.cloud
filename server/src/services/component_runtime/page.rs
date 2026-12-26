@@ -225,7 +225,7 @@ impl Flight {
         let rights = engine
             .services
             .capabilities
-            .room_rights(watcher, &digest, (kind, id))
+            .room_rights_from(caller.zone.as_str(), watcher, &digest, (kind, id))
             .await
             .map_err(|_| RuntimeFailure::Stopped)?;
         Ok((version, rights))

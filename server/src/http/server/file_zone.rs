@@ -45,6 +45,7 @@ fn door(path: &str) -> Option<Door> {
         | ["account", "export.zip" | "app-files", ..]
         | ["apps", "files_sharing" | "groupfolders", ..]
         | ["apps", _, "files" | "drive" | "uploads" | "choices", ..]
+        | ["apps", _, "live", "file", ..]
         | ["core", "preview" | "preview.png"] => Some(Door::Page { is_ocs }),
         _ => None,
     }
@@ -123,6 +124,8 @@ mod tests {
             "/index.php/core/preview.png",
             "/s/token/files/1/content",
             "/apps/notes/files/a/b/c",
+            "/apps/notes/live/file/7/join",
+            "/apps/notes/live/%66ile/7/ops",
         ] {
             assert!(gives_files(path), "{path}");
         }
@@ -133,6 +136,7 @@ mod tests {
         assert_eq!(door("/remote.php/dav/files/ada/"), Some(Door::Protocol));
         assert_eq!(door("/mcp"), Some(Door::Protocol));
         assert_eq!(door("/filesystem"), None);
+        assert_eq!(door("/apps/notes/live/page/7/join"), None);
         assert_eq!(door("/ocs/v2.php/cloud/user"), None);
     }
 }
