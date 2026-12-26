@@ -160,6 +160,45 @@ gh workflow enable <workflow> --repo a-cloud-dev/<repo>
 
 Run `gh workflow enable` once per workflow that should run again. Then update this document and `README.md`.
 
+## A release by hand
+
+While the other workflows are off, a version is published in this order, here with v0.7.0. The version is already in `Cargo.toml`, `.release-please-manifest.json` and the Compose files; `cargo xtask verify` compares them.
+
+1. Switch Actions on as above and look at `gh workflow list --all`: only `db-image` may be active. `ci` and `image` would start with the tag too, so switch off what is on with `gh workflow disable <workflow>`.
+
+   ```sh
+   gh workflow enable db-image.yml
+   ```
+
+2. Push the tag and wait until the run is green. The Compose file needs the database image under the same version, that is why it comes first.
+
+   ```sh
+   git push origin v0.7.0
+   gh run list --workflow db-image.yml --limit 1
+   gh run watch <run> --exit-status
+   ```
+
+3. Build the image of a.cloud from the same tag and wait again.
+
+   ```sh
+   gh workflow enable image.yml
+   gh workflow run image.yml --ref v0.7.0 -f tag=v0.7.0
+   ```
+
+4. Make both packages public, once: on GitHub under the packages of the organisation, `a.cloud` and `a.cloud-db`, Package settings, Change visibility. New packages are private.
+5. Check as a stranger, with an empty Docker configuration and therefore without a login. Each command must list `linux/amd64` and `linux/arm64`:
+
+   ```sh
+   export DOCKER_CONFIG="$(mktemp -d)"
+   docker manifest inspect ghcr.io/a-cloud-dev/a.cloud-db:0.7.0
+   docker manifest inspect ghcr.io/a-cloud-dev/a.cloud:0.7.0
+   docker manifest inspect ghcr.io/a-cloud-dev/a.cloud:latest
+   unset DOCKER_CONFIG
+   ```
+
+   Then install once as in [install.md](install.md) on a machine that never had a.cloud.
+6. Only now publish the release on GitHub with the text of `docs/releases/0.7.md`, and switch the workflows off again.
+
 ## Release profile
 
 Thin LTO. Fat LTO with one codegen unit was measured on 2026-12-16: `cargo xtask bench` stayed within noise (upload 1240 against 1273 MB/s, download 3200 against 3735 MB/s) and the build took twice as long.
