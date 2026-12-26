@@ -1,3 +1,14 @@
+## 26 December, 21:20 UTC+1: steps 1 and 2 read, four small mends, then step 3
+
+40e94442 and f3aba90c were read in full, very clean. Both go to main with these mends, each seen red first:
+
+1. `crates/files/src/delivery.rs`, `shown()`: only a well formed `type/subtype` may be shown inline, everything else is a download with `application/octet-stream`, also when an app stated the type.
+2. `crates/nextcloud/src/handlers/shares/answer.rs:48`: one share whose file the person can no longer read makes the whole list fail. List it without details of the file, so that it can still be ended, and answer with all the others.
+3. `shares.rs:147`: a share made without `permissions` by somebody who holds less gets what they have, not 403. Look at what upstream does and note it in `docs/nextcloud-compat.toml`. If permissions are named and are too many, it stays 403.
+4. `shares.rs:198`: the message of a refusal says the true reason (links switched off is not "more than you have").
+
+The row of `crates/render` in `AGENTS.md`: noted, comes from here. Then step 3, S3 as a crate of its own.
+
 ## 26 December, 20:35 UTC+1: read, two small mends first, then it goes to main
 
 Your branch at 873d98c2 was read in full: no check lost in the move. Before the three steps below, mend these two, each with a test seen red:
