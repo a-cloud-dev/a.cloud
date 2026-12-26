@@ -227,8 +227,7 @@ impl Source for FileSource {
         let Some(reader) = self.readers.of(&name, &mime) else {
             return Ok(None);
         };
-        let path = self.blobs.local(key).await?;
-        reader.words(&path, &name, &mime).await
+        reader.words(&self.blobs, key, (&name, &mime)).await
     }
 
     async fn count(&self, c: &mut PgConnection) -> Result<i64> {
