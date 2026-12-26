@@ -195,6 +195,7 @@ pub async fn update(
     };
     match changed(&cloud, user_id, id, &changes).await {
         Err(Error::NotFound) => Ok(ocs.failure(404, "Wrong share ID, share does not exist")),
+        Err(Error::Forbidden) => Ok(ocs.failure(403, "You cannot give more than you have")),
         Ok(share) => Ok(ocs.ok(Teller::new(&cloud, &*previews, user_id).one(&share).await?)),
         Err(Error::Invalid { reason, .. }) => Ok(ocs.failure(400, &reason)),
         Err(error) => Err(error.into()),

@@ -131,6 +131,23 @@ async fn an_answer_has_all_that_the_apps_read(app: Application) {
 }
 
 #[laravel::test(app = support::app)]
+async fn the_name_is_in_the_language_of_the_person_and_else_english(
+    app: Application,
+) -> acloud_base::Result<()> {
+    let phone = two_people(&app).await;
+    let cloud = app.resolve::<Cloud>().await;
+    for (language, name) in [("", "Files"), ("de", "Dateien"), ("en", "Files")] {
+        let profiles = &cloud.profiles;
+        profiles.remember_language(phone.alice, language).await?;
+
+        let providers = phone.get("?format=json").await.json();
+        assert_eq!(providers["ocs"]["data"][0]["name"], name, "{language:?}");
+        assert_eq!(phone.page("term=plan").await["name"], name, "{language:?}");
+    }
+    Ok(())
+}
+
+#[laravel::test(app = support::app)]
 async fn what_is_not_asked_well_is_refused(app: Application) {
     let phone = two_people(&app).await;
     for below in [

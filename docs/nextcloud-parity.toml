@@ -364,8 +364,8 @@ id = "sharing.resharing"
 area = "sharing"
 capability = "Resharing by recipients with the share bit"
 upstream = "apps/files_sharing capability resharing"
-status = "partial"
-evidence = "Share bit 16 and grant_bits in migration 0004 exist; capabilities.rs reports resharing false"
+status = "done"
+evidence = "server/tests/nextcloud_resharing.rs: refused without the right to share, never more than one has, ends with the first share; the capability says true"
 importance = "could"
 effort = "S"
 clients = true
@@ -1283,5 +1283,5 @@ why = "Editing and finding content turn storage into daily work. Team folder per
 [[group]]
 order = 5
 title = "Scale, operations and the suite"
-ids = ["storage.s3", "ops.metrics", "ops.maintenance-mode", "admin.overview", "admin.webhooks", "admin.antivirus", "activity.email-digest", "sharing.mail", "push.mobile", "admin.import", "admin.password-policy", "suite.chat", "suite.tasks", "suite.today", "identity.guests", "sharing.resharing", "sharing.accept-decline", "search.unified", "search.dav-filters", "dav.properties-extra", "ops.direct-download", "ops.avatar-upload", "admin.theming"]
+ids = ["storage.s3", "ops.metrics", "ops.maintenance-mode", "admin.overview", "admin.webhooks", "admin.antivirus", "activity.email-digest", "sharing.mail", "push.mobile", "admin.import", "admin.password-policy", "suite.chat", "suite.tasks", "suite.today", "identity.guests", "sharing.accept-decline", "search.unified", "search.dav-filters", "dav.properties-extra", "ops.direct-download", "ops.avatar-upload", "admin.theming"]
 why = "Metrics, mail based notices, the apps that come back as plugins and optional niceties."

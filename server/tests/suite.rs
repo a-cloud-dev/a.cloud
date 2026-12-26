@@ -39,6 +39,7 @@ mod news_stream;
 mod nextcloud;
 mod nextcloud_off;
 mod nextcloud_reads;
+mod nextcloud_resharing;
 mod nextcloud_search;
 mod nextcloud_sharees;
 mod nextcloud_shares;

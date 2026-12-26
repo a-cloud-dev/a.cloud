@@ -414,6 +414,21 @@ upstream = "android-library 2abe2eba library/src/main/java/com/owncloud/android/
 test = "server/tests/nextcloud_reads :: capabilities_have_what_the_apps_cannot_do_without"
 
 [[server]]
+behaviour = "Shares can be passed on by whoever has the right to share, and the capabilities say so: without the right, or for more than one has, the answer is 403, also when a share is changed"
+upstream = "apps/files_sharing/lib/Controller/ShareAPIController.php (createShare, updateShare); desktop e03d390c src/gui/filedetails/sharemodel.cpp (serverAllowsResharing)"
+test = "server/tests/nextcloud_resharing :: nobody_passes_on_more_than_they_have"
+
+[[server]]
+behaviour = "What was passed on ends when the first share ends or loses the right to share"
+upstream = "apps/files_sharing/lib/Controller/ShareAPIController.php (deleteShare)"
+test = "server/tests/nextcloud_resharing :: what_was_passed_on_ends_with_the_first_share"
+
+[[server]]
+behaviour = "The search of the apps is named in the language the person last used in the web, English when none is known"
+upstream = "apps/files/lib/Search/FilesSearchProvider.php (getName)"
+test = "server/tests/nextcloud_search :: the_name_is_in_the_language_of_the_person_and_else_english"
+
+[[server]]
 behaviour = "The search for people and groups to share with gives every list the apps read, also the empty ones: the Android app gives up on an answer that lacks one"
 upstream = "apps/files_sharing/lib/Controller/ShareesAPIController.php (search); android-library 2abe2eba library/src/main/java/com/owncloud/android/lib/resources/shares/GetShareesRemoteOperation.java; nextcloudkit bc191169 Sources/NextcloudKit/NextcloudKit+Share.swift (searchSharees); desktop e03d390c src/gui/filedetails/shareemodel.cpp"
 test = "server/tests/nextcloud_sharees :: an_answer_has_every_list_the_apps_read"

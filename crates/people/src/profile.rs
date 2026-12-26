@@ -128,6 +128,16 @@ impl Profiles {
         Ok(())
     }
 
+    pub async fn language(&self, user: i64) -> Result<String> {
+        Ok(
+            sqlx::query_scalar("SELECT language FROM users WHERE id = $1")
+                .bind(user)
+                .fetch_optional(&self.db)
+                .await?
+                .unwrap_or_default(),
+        )
+    }
+
     pub async fn remember_language(&self, user: i64, language: &str) -> Result<()> {
         sqlx::query("UPDATE users SET language = $2 WHERE id = $1 AND language <> $2")
             .bind(user)

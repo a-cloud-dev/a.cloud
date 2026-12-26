@@ -10,7 +10,6 @@ use crate::guard::Client;
 use crate::ocs::Ocs;
 
 const FILES: &str = "files";
-const NAME: &str = "Files";
 const FEW: i64 = 5;
 const MOST: i64 = 25;
 const PREVIEW_SIDE: u32 = 256;
@@ -23,18 +22,29 @@ pub struct Sought {
     cursor: Option<String>,
 }
 
-pub async fn providers(ocs: Ocs, Authenticated(_client): Authenticated<Client>) -> Response {
-    ocs.ok(json!([{
+async fn name(cloud: &Cloud, person: i64) -> acloud_base::Result<&'static str> {
+    Ok(match cloud.profiles.language(person).await?.as_str() {
+        "de" => "Dateien",
+        _ => "Files",
+    })
+}
+
+pub async fn providers(
+    ocs: Ocs,
+    Authenticated(client): Authenticated<Client>,
+    cloud: Inject<Cloud>,
+) -> laravel::Result<Response> {
+    Ok(ocs.ok(json!([{
         "id": FILES,
         "appId": FILES,
-        "name": NAME,
+        "name": name(&cloud, client.user.id).await?,
         "icon": "",
         "order": 5,
         "isExternalProvider": false,
         "triggers": [FILES],
         "filters": {"term": "string"},
         "inAppSearch": false,
-    }]))
+    }])))
 }
 
 pub async fn show(
@@ -61,7 +71,7 @@ pub async fn show(
         .map_err(refused)?;
 
     Ok(ocs.ok(json!({
-        "name": NAME,
+        "name": name(&cloud, client.user.id).await?,
         "isPaginated": next.is_some(),
         "entries": entries,
         "cursor": next,
