@@ -157,7 +157,8 @@ async fn a_revoked_grant_holds_on_the_next_call_and_is_audited() {
     };
     env.cloud
         .plugins
-        .revoke_component_capability(&grant, None)
+        .permissions
+        .revoke(&grant, None)
         .await
         .unwrap();
 

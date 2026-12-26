@@ -29,7 +29,8 @@ async fn served_since_before_the_update(world: &World, port: u16) {
     let cloud = world.app.resolve::<Cloud>().await;
     cloud
         .plugins
-        .activate_component_generation(&Activation {
+        .generations
+        .activate(&Activation {
             scope: DEFAULT_COMPONENT_SCOPE,
             artifacts: &[ArtifactRef::new(SCANNER, &digest)],
             expected_revision: world.revision().await,

@@ -2,7 +2,7 @@ use serde_json::Value;
 
 use crate::Result;
 
-use super::super::Plugins;
+use super::super::Inventory;
 
 const OFFERED: &str = include_str!("../../../sql/plugins/offered_tools.sql");
 
@@ -15,8 +15,8 @@ pub struct OfferingApp {
     pub manifest: Value,
 }
 
-impl Plugins {
-    pub async fn offering_apps(
+impl Inventory {
+    pub async fn offering(
         &self,
         scope: &str,
         generation: i64,

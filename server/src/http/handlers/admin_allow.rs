@@ -37,10 +37,11 @@ pub(crate) async fn allow(
     let actor = operator.user.id;
     let active = cloud
         .plugins
-        .active_component_generation(DEFAULT_COMPONENT_SCOPE)
+        .generations
+        .active(DEFAULT_COMPONENT_SCOPE)
         .await?
         .ok_or(Error::NotFound)?;
-    let rows = cloud.plugins.component_inventory().await?;
+    let rows = cloud.plugins.inventory.components().await?;
     let current = member(&active, &rows, &id)?;
     match refusal.kind {
         StoreRefusalKind::Permission => permission(&cloud, current, &refusal, actor).await?,
@@ -95,7 +96,8 @@ async fn permission(
     };
     cloud
         .plugins
-        .grant_component_capability(&grant, &current.digest, Some(actor))
+        .permissions
+        .grant(&grant, &current.digest, Some(actor))
         .await
         .map_err(views::component_failure)
 }
@@ -118,7 +120,8 @@ async fn event(
     };
     cloud
         .plugins
-        .set_component_subscription(DEFAULT_COMPONENT_SCOPE, &subscription, Some(actor))
+        .permissions
+        .subscribe(DEFAULT_COMPONENT_SCOPE, &subscription, Some(actor))
         .await
         .map_err(views::component_failure)
 }
@@ -144,7 +147,8 @@ async fn connection(
     };
     cloud
         .plugins
-        .set_component_approval(DEFAULT_COMPONENT_SCOPE, &edge, true, Some(actor))
+        .permissions
+        .approve(DEFAULT_COMPONENT_SCOPE, &edge, true, Some(actor))
         .await
         .map_err(views::component_failure)
 }
@@ -159,7 +163,8 @@ async fn reactivate(
         target: Target::Artifacts(members),
         expected_revision: cloud
             .plugins
-            .component_revision(DEFAULT_COMPONENT_SCOPE)
+            .generations
+            .revision(DEFAULT_COMPONENT_SCOPE)
             .await?,
         cutover: Cutover::Drain,
         actor,

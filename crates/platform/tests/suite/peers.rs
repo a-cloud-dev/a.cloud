@@ -18,7 +18,8 @@ async fn an_app_that_is_switched_off_does_not_count_as_installed() {
 
     env.cloud
         .plugins
-        .set_component_desired_enabled(OTHER, false, None)
+        .installer
+        .want(OTHER, false, None)
         .await
         .unwrap();
 

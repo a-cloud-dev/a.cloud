@@ -1,4 +1,4 @@
-use acloud_core::capabilities::{Actor, ActorKind, Capabilities, Person, identity};
+use acloud_core::capabilities::{Actor, ActorKind, Host, Person, identity};
 use acloud_runtime::Val;
 use async_trait::async_trait;
 
@@ -34,7 +34,7 @@ fn person(person: Person) -> Val {
 }
 
 pub(crate) struct Identity {
-    pub(crate) host: Capabilities,
+    pub(crate) host: Host,
 }
 
 #[async_trait]

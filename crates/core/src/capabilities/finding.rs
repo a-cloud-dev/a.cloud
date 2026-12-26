@@ -4,7 +4,7 @@ use sqlx::PgPool;
 
 use super::indexing::{MICROS, readable_of, subject_pairs, visible_entries};
 use super::notices::subjects;
-use super::{Capabilities, CapabilityError, CapabilityResult, Invocation};
+use super::{CapabilityError, CapabilityResult, Invocation, SearchIndex};
 use crate::capabilities::identity::require_user;
 
 const FIND: &str = include_str!("../../sql/plugins/find_entries.sql");
@@ -53,7 +53,7 @@ fn unavailable<E>(_: E) -> CapabilityError {
 }
 
 struct Sought<'a> {
-    invocation: &'a Invocation,
+    by: &'a Invocation,
     user: i64,
     query: String,
     prefix: String,
@@ -66,8 +66,8 @@ impl Sought<'_> {
     async fn rows(&self, db: &PgPool, passed: usize) -> CapabilityResult<Vec<Row>> {
         let count = |number: usize| i64::try_from(number).unwrap_or(i64::MAX);
         Ok(sqlx::query_as(FIND)
-            .bind(&self.invocation.tenant)
-            .bind(&self.invocation.plugin)
+            .bind(&self.by.tenant)
+            .bind(&self.by.plugin)
             .bind(&self.readable)
             .bind(&self.query)
             .bind(&self.prefix)
@@ -98,27 +98,27 @@ impl Sought<'_> {
     }
 }
 
-impl Capabilities {
-    pub async fn find_entries(
+impl SearchIndex {
+    pub(super) async fn find(
         &self,
-        invocation: &Invocation,
+        by: &Invocation,
         query: &str,
         about: Option<(String, String)>,
         limit: usize,
     ) -> CapabilityResult<Vec<FoundEntry>> {
-        let user = require_user(&mut *self.db.acquire().await?, invocation).await?;
+        let user = require_user(&mut *self.db.acquire().await?, by).await?;
         let query: String = query.chars().take(MAX_QUERY_CHARS).collect();
         let prefix = matching(&query);
         if prefix.is_empty() {
             return Ok(Vec::new());
         }
         let limit = limit.clamp(1, MAX_HITS);
-        let app = (invocation.tenant.as_str(), invocation.plugin.as_str());
+        let app = (by.tenant.as_str(), by.plugin.as_str());
         let readable = readable_of(&mut *self.db.acquire().await?, user, Some(app))
             .await
             .map_err(unavailable)?;
         let sought = Sought {
-            invocation,
+            by,
             user,
             query,
             prefix,

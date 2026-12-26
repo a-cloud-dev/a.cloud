@@ -24,11 +24,13 @@ pub async fn stage(
     let authority = format!("authority-{plugin}");
     let plugins = &cloud.plugins;
     plugins
-        .set_component_authority(&authority, true, None)
+        .installer
+        .trust_authority(&authority, true, None)
         .await
         .unwrap();
     plugins
-        .stage_component_artifact(&ComponentStaging {
+        .installer
+        .stage(&ComponentStaging {
             artifact: ComponentArtifact {
                 plugin_id: plugin,
                 version,

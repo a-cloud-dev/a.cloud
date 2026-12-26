@@ -3,7 +3,7 @@ use sqlx::PgConnection;
 use crate::error::Result;
 use acloud_files::blobs::hold;
 
-use super::Plugins;
+use super::Artwork;
 use super::model::PluginArtwork;
 
 pub const INSTALLED_ARTWORK: &str = "plugin";
@@ -19,7 +19,7 @@ const LOGO: &str = "SELECT a.app, a.path, a.sha256, a.blob_hash, a.media_type, a
     JOIN plugin_artwork a ON a.owner = $1 AND a.app = p.id AND a.path = p.manifest_json->>'icon'
     WHERE p.id = $2";
 
-impl Plugins {
+impl Artwork {
     pub async fn logo(&self, plugin: &str) -> Result<Option<PluginArtwork>> {
         Ok(sqlx::query_as(LOGO)
             .bind(INSTALLED_ARTWORK)
@@ -28,7 +28,7 @@ impl Plugins {
             .await?)
     }
 
-    pub async fn replace_artwork(&self, owner: &str, files: &[PluginArtwork]) -> Result<()> {
+    pub async fn replace(&self, owner: &str, files: &[PluginArtwork]) -> Result<()> {
         let mut tx = self.db.begin().await?;
         sqlx::query("DELETE FROM plugin_artwork WHERE owner = $1")
             .bind(owner)
@@ -41,7 +41,7 @@ impl Plugins {
         Ok(())
     }
 
-    pub async fn list_artwork(&self, owner: &str) -> Result<Vec<PluginArtwork>> {
+    pub async fn list(&self, owner: &str) -> Result<Vec<PluginArtwork>> {
         Ok(sqlx::query_as(
             "SELECT app, path, sha256, blob_hash, media_type, size FROM plugin_artwork
              WHERE owner = $1 ORDER BY app, path",
@@ -51,7 +51,7 @@ impl Plugins {
         .await?)
     }
 
-    pub async fn artwork(&self, sha256: &str) -> Result<Option<PluginArtwork>> {
+    pub async fn find(&self, sha256: &str) -> Result<Option<PluginArtwork>> {
         Ok(sqlx::query_as(
             "SELECT app, path, sha256, blob_hash, media_type, size FROM plugin_artwork
              WHERE sha256 = $1 LIMIT 1",

@@ -3,7 +3,7 @@ use sqlx::PgConnection;
 
 use acloud_base::rights::commit_rights;
 
-use super::super::Plugins;
+use super::super::Permissions;
 use super::audit::record;
 use super::check_scope;
 use super::error::ComponentError;
@@ -31,8 +31,8 @@ const PROVIDED: &str = "SELECT provided
     WHERE (a.plugin_id, a.digest) = ($1, $2)
       AND provided ->> 'interface' = split_part($3, '@', 1)";
 
-impl Plugins {
-    pub async fn set_component_approval(
+impl Permissions {
+    pub async fn approve(
         &self,
         scope: &str,
         edge: &ComponentEdge,

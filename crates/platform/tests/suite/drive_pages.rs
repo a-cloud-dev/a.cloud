@@ -1,8 +1,9 @@
 use std::time::Duration;
 
 use acloud_core::Cloud;
-use acloud_core::capabilities::{Capabilities, Invocation, Principal};
+use acloud_core::capabilities::{Invocation, Principal};
 use acloud_core::iam::{Condition, Effect, Principal as Whom, RuleFields};
+use acloud_core::testing::outside::host;
 use acloud_core::testing::filing::Target;
 use acloud_files::Permissions;
 use sqlx::postgres::PgPoolOptions;
@@ -21,7 +22,8 @@ async fn names(env: &Env, asked: &Invocation, folder: i64, after: Option<&str>) 
     let folder = folder.to_string();
     let page = env
         .capabilities
-        .file_children(asked, Some(&folder), (after, 3))
+        .drive
+        .children(asked, Some(&folder), (after, 3))
         .await
         .unwrap();
     assert_eq!(
@@ -37,7 +39,8 @@ async fn names(env: &Env, asked: &Invocation, folder: i64, after: Option<&str>) 
 async fn chosen(env: &Env, asked: &Invocation, after: Option<&str>) -> (Vec<i64>, Option<String>) {
     let (grants, next) = env
         .capabilities
-        .folder_grants(asked, after, 2)
+        .drive
+        .folders(asked, after, 2)
         .await
         .unwrap();
     let found = grants.into_iter().map(|grant| grant.folder.id).collect();
@@ -133,7 +136,7 @@ async fn a_chosen_entry_shows_what_the_person_asking_holds_and_calls_it() {
     give(&env, env.ada, shared, true).await.unwrap();
 
     let asked = person(&env, env.bob);
-    let ask = env.capabilities.folder_grants(&asked, None, 10);
+    let ask = env.capabilities.drive.folders(&asked, None, 10);
     let (grants, _) = ask.await.unwrap();
     let found = &grants[0].folder;
     assert_eq!((grants.len(), grants[0].person), (1, env.ada));
@@ -143,7 +146,7 @@ async fn a_chosen_entry_shows_what_the_person_asking_holds_and_calls_it() {
     );
 
     let asked = person(&env, env.ada);
-    let ask = env.capabilities.folder_grants(&asked, None, 10);
+    let ask = env.capabilities.drive.folders(&asked, None, 10);
     let (grants, _) = ask.await.unwrap();
     let found = &grants[0].folder;
     assert_eq!((found.name.as_str(), found.writable), ("plans", true));
@@ -185,13 +188,15 @@ async fn files_are_listed_over_a_single_connection() {
         .await
         .unwrap();
     let dir = tempfile::tempdir().unwrap();
-    let iam = Cloud::with_pool(narrow.clone(), dir.path()).unwrap().iam;
-    let capabilities = Capabilities::new(narrow).with_files(iam);
+    let capabilities = host(&Cloud::with_pool(narrow, dir.path()).unwrap());
     let id = given.to_string();
 
-    let chosen = capabilities.file_children(&ada, None, (None, 3)).await;
-    let inside = capabilities.file_children(&ada, Some(&id), (None, 3)).await;
-    let grants = capabilities.folder_grants(&ada, None, 3).await;
+    let chosen = capabilities.drive.children(&ada, None, (None, 3)).await;
+    let inside = capabilities
+        .drive
+        .children(&ada, Some(&id), (None, 3))
+        .await;
+    let grants = capabilities.drive.folders(&ada, None, 3).await;
 
     assert_eq!(chosen.unwrap().entries[0].name, "given");
     assert_eq!(inside.unwrap().entries[0].name, "letter");

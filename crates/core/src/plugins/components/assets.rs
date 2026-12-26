@@ -2,7 +2,7 @@ use sqlx::PgConnection;
 
 use crate::error::Result;
 
-use super::super::Plugins;
+use super::super::Assets;
 
 const SURFACE: &str = include_str!("../../../sql/plugins/component_surface.sql");
 const ASSET: &str = include_str!("../../../sql/plugins/component_asset.sql");
@@ -68,8 +68,8 @@ pub(super) async fn store_assets(
     Ok(())
 }
 
-impl Plugins {
-    pub async fn live_surface(
+impl Assets {
+    pub async fn surface(
         &self,
         scope: &str,
         plugin: &str,
@@ -85,7 +85,7 @@ impl Plugins {
             .await?)
     }
 
-    pub async fn live_asset(
+    pub async fn find(
         &self,
         scope: &str,
         plugin: &str,
