@@ -4,19 +4,21 @@ A fast, self-hosted cloud that Nextcloud clients can sync with.
 
 | Path | Owns | May depend on |
 | --- | --- | --- |
-| `crates/core` | Domain, PostgreSQL, blobs, the search index and its outbox worker. No HTTP. | nothing of ours |
+| `crates/base` | What every part of the core shares: errors, transactions, who acts, the question for a right, pages, settings, notices | nothing of ours |
+| `crates/files` | Files, shares, team folders, locks, uploads, blobs, properties. No HTTP, no apps. | `base` |
+| `crates/core` | Domain, PostgreSQL, blobs, the search index and its outbox worker. No HTTP. | `base`, `files` |
 | `crates/api` | JSON types and `routes.toml`, the contract between server and web | nothing of ours |
-| `crates/dav` | WebDAV under `/remote.php` | `core` |
+| `crates/dav` | WebDAV under `/remote.php` | `base`, `core`, `files` |
 | `crates/render` | Thumbnails of PDF and text in a sandboxed child process: the renderer binary and the code that runs it | `sandbox` |
 | `crates/runtime` | Plugin engine on embedded wasmCloud: one workload per component digest, the broker that binds business imports, limits and leases. No HTTP ingress, no database | `sandbox` |
-| `crates/platform` | The host capabilities plugins may import | `core`, `runtime` |
+| `crates/platform` | The host capabilities plugins may import | `base`, `core`, `files`, `runtime` |
 | `crates/platform/tests/guest` | Test guest of the platform tests | nothing of ours |
 | `crates/sandbox` | Landlock confinement, resource limits and running a child process with a timeout and an output cap, shared by `render` and `extract`. No HTTP, no database. | nothing of ours |
 | `crates/extract` | Plain text from PDF, DOCX, XLSX and PPTX for the search index: the extractor binary that runs on untrusted files in a sandboxed child process and the code that runs it. No HTTP, no database. | `sandbox` |
-| `crates/embed` | Text embeddings for the search index: the client for an `embed` service or any OpenAI-compatible endpoint, and with the feature `onnx` the `acloud-embed` service binary that runs a local ONNX model. Speaks HTTP to a configured endpoint only. No SQL. | `core` |
-| `crates/mcp` | Model Context Protocol server for agents at `/mcp` | `core` |
-| `crates/plugins` | Signed `.acpkg` component packages, Ed25519 verification, artwork and registry index | `core`, `api` |
-| `server` | The Laravel Rust app: routes, handlers, sessions, OCS | `core`, `api`, `dav`, `embed`, `extract`, `mcp`, `plugins`, `render`, `platform`, `runtime` |
+| `crates/embed` | Text embeddings for the search index: the client for an `embed` service or any OpenAI-compatible endpoint, and with the feature `onnx` the `acloud-embed` service binary that runs a local ONNX model. Speaks HTTP to a configured endpoint only. No SQL. | `base`, `core` |
+| `crates/mcp` | Model Context Protocol server for agents at `/mcp` | `base`, `core` |
+| `crates/plugins` | Signed `.acpkg` component packages, Ed25519 verification, artwork and registry index | `base`, `core`, `api` |
+| `server` | The Laravel Rust app: routes, handlers, sessions, OCS | `base`, `core`, `files`, `api`, `dav`, `embed`, `extract`, `mcp`, `plugins`, `render`, `platform`, `runtime` |
 | `server/resources` | Its frontend: Inertia pages in React, built with Vite | generated types from `api` |
 | `vendor/acloud-licences` | Collects the licence texts, the same copy the packer of the SDK uses | nothing of ours |
 | `xtask` | `cargo xtask verify`: every rule below as a check | `acloud-licences` |
@@ -26,7 +28,7 @@ A fast, self-hosted cloud that Nextcloud clients can sync with.
 Rules are enforced by `cargo xtask verify`, not by this file. If a correction is needed twice, add a check to `xtask`.
 
 - No code comments. Make the code say it, or fix the cause.
-- SQL lives only in `crates/core`.
+- SQL lives only in `crates/base`, `crates/files` and `crates/core`. Each table is written by exactly one of them, named in its `tables.toml`.
 - Application logic in a.cloud only shrinks: code of an app such as mail, chat or contacts belongs in a provider or plugin, and the line numbers in `docs/app-logic.toml` only go down.
 - The frontend is part of the Laravel app. Pages get their data as Inertia props, changes are Inertia visits. No separate single page app, client router or server-state cache.
 - The interface is a strict, dense professional tool: 32 px controls, 36 px rows, 14 px base text (13 secondary, 12 labels, titles at most 20/600), a 4 px grid, radii 4 (chips), 6 (controls, cards) and 8 px (menus, dialogs) instead of pills, neutral white and grey surfaces with 1 px dividers instead of tinted fills, colour only as a signal on status, type, priority, labels, avatars and app icons, one accent for actions, focus and selection, no illustrations. Every control is a shadcn/Radix primitive from `ui/` (`ui/shadcn` and the components built on it). Styling only through Tailwind classes on the theme tokens in `server/resources/css/tokens.css`: no arbitrary values (`h-[13px]`, `bg-[#hex]`, `rounded-[…]`) in features, no inline `borderRadius` (ESLint and `cargo xtask verify` check it). Material UI is being phased out: new code does not import it. Page header, padding and width come from `ui/Page`.
