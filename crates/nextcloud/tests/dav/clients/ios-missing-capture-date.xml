@@ -1,0 +1,9 @@
+<d:or>
+    <d:not>
+        <d:is-defined><d:prop><nc:metadata-photos-original_date_time/></d:prop></d:is-defined>
+    </d:not>
+    <d:lte>
+        <d:prop><nc:metadata-photos-original_date_time/></d:prop>
+        <d:literal>0</d:literal>
+    </d:lte>
+</d:or>

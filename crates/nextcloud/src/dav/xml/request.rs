@@ -10,6 +10,7 @@ use futures_util::{Stream, StreamExt};
 
 use crate::dav::error::DavError;
 use crate::dav::props::{NS_DAV, NS_NC, NS_OC, Prop};
+use crate::dav::xml::condition::{Sought, sought};
 use crate::dav::xml::tree::{Element, parse};
 
 pub(crate) const MAX_BODY: usize = 1024 * 1024;
@@ -38,20 +39,12 @@ pub(crate) struct FilterFiles {
     pub offset: usize,
 }
 
-#[derive(Debug, PartialEq, Eq)]
-pub(crate) enum Sought {
-    Favorites,
-    Name(String),
-}
-
 pub(crate) struct SearchQuery {
     pub sought: Sought,
+    pub scope: Option<String>,
     pub props: Vec<Prop>,
-    pub limit: usize,
+    pub limit: Option<usize>,
 }
-
-const DEFAULT_SEARCH_LIMIT: usize = 100;
-const MAX_SEARCH_LIMIT: usize = 1000;
 
 pub(crate) fn search(root: Option<&Element>) -> Result<SearchQuery, DavError> {
     let basic = root
@@ -62,6 +55,10 @@ pub(crate) fn search(root: Option<&Element>) -> Result<SearchQuery, DavError> {
         .child(NS_DAV, "where")
         .and_then(sought)
         .ok_or_else(|| DavError::bad_request("This search is not supported"))?;
+    let scope = basic
+        .child(NS_DAV, "from")
+        .map(|from| scope_of(from).ok_or_else(|| DavError::bad_request("One scope is supported")))
+        .transpose()?;
     let limit = number_of(
         basic
             .child(NS_DAV, "limit")
@@ -69,30 +66,25 @@ pub(crate) fn search(root: Option<&Element>) -> Result<SearchQuery, DavError> {
     );
     Ok(SearchQuery {
         sought,
+        scope,
         props: basic
             .child(NS_DAV, "select")
             .and_then(|select| select.child(NS_DAV, "prop"))
             .map(props_of)
             .transpose()?
             .unwrap_or_default(),
-        limit: limit.unwrap_or(DEFAULT_SEARCH_LIMIT).min(MAX_SEARCH_LIMIT),
+        limit,
     })
 }
 
-fn sought(filter: &Element) -> Option<Sought> {
-    let [condition] = filter.children.as_slice() else {
+fn scope_of(from: &Element) -> Option<String> {
+    let [scope] = from.children.as_slice() else {
         return None;
     };
-    let [prop] = condition.child(NS_DAV, "prop")?.children.as_slice() else {
-        return None;
-    };
-    let literal = condition.child(NS_DAV, "literal")?.text.trim();
-    if condition.is(NS_DAV, "eq") && prop.is(NS_OC, "favorite") {
-        return matches!(literal, "yes" | "true" | "1").then_some(Sought::Favorites);
-    }
-    let is_name = condition.is(NS_DAV, "like") && prop.is(NS_DAV, "displayname");
-    let name = literal.trim_matches('%').trim();
-    (is_name && !name.is_empty()).then(|| Sought::Name(name.to_owned()))
+    let depth = scope.child(NS_DAV, "depth");
+    let is_deep = depth.is_none_or(|depth| depth.text.trim().eq_ignore_ascii_case("infinity"));
+    let href = scope.child(NS_DAV, "href").filter(|_| is_deep)?;
+    Some(href.text.trim().to_owned())
 }
 
 const DRAIN_LIMIT: usize = 16 * 1024 * 1024;
@@ -351,8 +343,9 @@ mod tests {
             <d:limit><d:nresults>7</d:nresults></d:limit></d:basicsearch></d:searchrequest>"#,
         );
         let query = search(root.as_ref()).unwrap();
-        assert_eq!(query.sought, Sought::Name("report".to_owned()));
-        assert_eq!((query.limit, query.props.len()), (7, 1));
+        assert_eq!(query.sought.name.as_deref(), Some("report"));
+        assert_eq!(query.scope.as_deref(), Some("/files/alice"));
+        assert_eq!((query.limit, query.props.len()), (Some(7), 1));
     }
 
     #[test]
@@ -360,7 +353,7 @@ mod tests {
         let root = parsed(
             r#"<d:searchrequest xmlns:d="DAV:" xmlns:oc="http://owncloud.org/ns"><d:basicsearch><d:where><d:eq><d:prop><oc:favorite/></d:prop><d:literal>yes</d:literal></d:eq></d:where></d:basicsearch></d:searchrequest>"#,
         );
-        assert_eq!(search(root.as_ref()).unwrap().sought, Sought::Favorites);
+        assert!(search(root.as_ref()).unwrap().sought.is_favorite);
         assert!(search(parsed("<x/>").as_ref()).is_err());
     }
 
