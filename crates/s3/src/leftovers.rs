@@ -1,14 +1,14 @@
 use std::time::Duration;
 
 use acloud_base::Result;
-use laravel::http::client::reqwest::Method;
-use laravel::time::Timestamp;
+use jiff::Timestamp;
+use reqwest::Method;
 
-use super::multipart::{between, plain};
-use super::{S3BlobStore, not_stored, sign};
+use crate::multipart::{between, plain};
+use crate::{S3BlobStore, not_stored, sign};
 
 impl S3BlobStore {
-    pub(super) async fn sweep_parts(&self, older_than: Duration) -> Result<u64> {
+    pub(crate) async fn sweep_parts(&self, older_than: Duration) -> Result<u64> {
         let before = Timestamp::now()
             .checked_sub(older_than)
             .map_err(|error| not_stored(&error.to_string()))?;

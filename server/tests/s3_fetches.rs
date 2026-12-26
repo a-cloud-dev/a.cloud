@@ -5,9 +5,9 @@ use std::time::Duration;
 use acloud_base::Error;
 use acloud_files::blobs::RemoteBlobs;
 use acloud_render::{Thumbnails, Visitor, Wanted};
+use acloud_s3::testing::{Bucket, Flaw};
 
 use crate::client::Request;
-use crate::s3_bucket::{Bucket, Flaw};
 use crate::s3_copies::{LIMIT, SIZE, Shelf, files_in, soon, total};
 use crate::s3_memory::started_with;
 

@@ -11,6 +11,7 @@ use futures_util::StreamExt;
 
 mod signing;
 
+use crate::S3Config;
 use signing::is_signed;
 
 pub const NAME: &str = "test";
@@ -345,6 +346,18 @@ impl Bucket {
             Some(part) => (StatusCode::PARTIAL_CONTENT, part.to_vec()).into_response(),
             None => StatusCode::RANGE_NOT_SATISFIABLE.into_response(),
         }
+    }
+}
+
+pub fn config(endpoint: String) -> S3Config {
+    S3Config {
+        endpoint,
+        bucket: NAME.to_owned(),
+        region: REGION.to_owned(),
+        prefix: "cloud one".to_owned(),
+        access_key: ACCESS_KEY.to_owned(),
+        secret_key: SECRET_KEY.to_owned(),
+        force_path_style: true,
     }
 }
 

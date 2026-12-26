@@ -1,5 +1,6 @@
 use std::time::Duration;
 
+use acloud_s3::testing::{self as s3_bucket, Bucket, Flaw};
 use anyhow::Context;
 use serde_json::{Value, json};
 use tokio::io::{AsyncReadExt, AsyncWriteExt};
@@ -7,7 +8,6 @@ use tokio::net::TcpStream;
 
 use crate::client::Request;
 use crate::running::{HOST, PASSWORD, Running, basic};
-use crate::s3_bucket::{self, Bucket, Flaw};
 
 pub const SMALL: usize = 1024 * 1024;
 pub const LARGE: usize = 256 * 1024 * 1024;

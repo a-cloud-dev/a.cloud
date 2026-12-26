@@ -3,15 +3,14 @@ use std::time::Duration;
 
 use acloud_base::Error;
 use acloud_files::blobs::RemoteBlobs;
-use app::services::s3::{S3BlobStore, S3Config, S3Limits};
+use acloud_s3::testing::{self, Bucket, Flaw, config};
+use acloud_s3::{S3BlobStore, S3Limits};
 use axum::Router;
 use axum::body::{Body, Bytes};
 use axum::extract::Request;
 use axum::http::{Method, StatusCode};
 use axum::response::{IntoResponse, Response};
 use futures_util::{StreamExt, TryStreamExt};
-
-use crate::s3_bucket::{self, Bucket, Flaw};
 
 const HASH: &str = "0123456789012345678901234567890123456789012345678901234567890123";
 const IDLE: Duration = Duration::from_secs(2);
@@ -69,19 +68,7 @@ async fn take(manner: Manner, request: Request) -> Response {
 
 async fn serve(manner: Manner) -> anyhow::Result<S3BlobStore> {
     let router = Router::new().fallback(move |request| take(manner, request));
-    store_at(s3_bucket::serve(router).await?, u64::MAX)
-}
-
-pub fn config(endpoint: String) -> S3Config {
-    S3Config {
-        endpoint,
-        bucket: s3_bucket::NAME.to_owned(),
-        region: s3_bucket::REGION.to_owned(),
-        prefix: "cloud one".to_owned(),
-        access_key: s3_bucket::ACCESS_KEY.to_owned(),
-        secret_key: s3_bucket::SECRET_KEY.to_owned(),
-        force_path_style: true,
-    }
+    store_at(testing::serve(router).await?, u64::MAX)
 }
 
 fn object_key() -> String {
@@ -290,5 +277,5 @@ fn the_settings_of_the_store_show_no_secret() {
     let shown = format!("{:?}", config("http://store.test".to_owned()));
 
     assert!(shown.contains("http://store.test"));
-    assert!(!shown.contains(s3_bucket::SECRET_KEY));
+    assert!(!shown.contains(testing::SECRET_KEY));
 }

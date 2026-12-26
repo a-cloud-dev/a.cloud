@@ -2,9 +2,9 @@ use std::path::Path;
 
 use acloud_base::Result;
 use futures_util::StreamExt;
-use laravel::http::client::reqwest::{Method, RequestBuilder};
+use reqwest::{Method, RequestBuilder};
 
-use super::{S3BlobStore, not_stored, stall};
+use crate::{S3BlobStore, not_stored, stall};
 
 const MAX_PARTS: u64 = 10_000;
 const MAX_ANSWER_BYTES: usize = 1024 * 1024;
@@ -17,7 +17,7 @@ struct Parts {
 }
 
 impl S3BlobStore {
-    pub(super) async fn upload_in_parts(&self, key: &str, file: &Path, length: u64) -> Result<()> {
+    pub(crate) async fn upload_in_parts(&self, key: &str, file: &Path, length: u64) -> Result<()> {
         let mut parts = self.begin_parts(key).await?;
         let sent = parts.send(file, length).await;
         if sent.is_err() {
@@ -40,11 +40,11 @@ impl S3BlobStore {
         })
     }
 
-    pub(super) async fn abort_parts(&self, key: &str, id: &str) -> Result<()> {
+    pub(crate) async fn abort_parts(&self, key: &str, id: &str) -> Result<()> {
         self.remove((key, &[("uploadId", id)])).await
     }
 
-    pub(super) async fn text_of(&self, request: RequestBuilder) -> Result<String> {
+    pub(crate) async fn text_of(&self, request: RequestBuilder) -> Result<String> {
         let response = stall::answer(request.send(), self.idle)
             .await
             .map_err(|reason| not_stored(&reason))?;
@@ -127,12 +127,12 @@ impl Drop for Parts {
     }
 }
 
-pub(super) fn between<'a>(text: &'a str, open: &str, close: &str) -> Option<&'a str> {
+pub(crate) fn between<'a>(text: &'a str, open: &str, close: &str) -> Option<&'a str> {
     let (_, rest) = text.split_once(open)?;
     rest.split_once(close).map(|(inside, _)| inside)
 }
 
-pub(super) fn plain(text: &str) -> String {
+pub(crate) fn plain(text: &str) -> String {
     text.replace("&lt;", "<")
         .replace("&gt;", ">")
         .replace("&quot;", "\"")

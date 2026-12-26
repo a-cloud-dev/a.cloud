@@ -1,6 +1,20 @@
 # web: state of the work
 
-Branch `platform2/after-release-web`, 26 December, 20:05 UTC, cut from ee913b24, merged with 41ce283d. Newest on top. (The last status says 19:20 UTC: that clock was wrong, it was 17:00.)
+Branch `platform2/after-release-web`, 26 December, 20:13 UTC, cut from ee913b24, merged with 41ce283d. Newest on top. (The last status says 19:20 UTC: that clock was wrong, it was 17:00.)
+
+## Step 3, `crates/s3`: moved, interface for points 4 to 6
+
+**`cargo xtask verify` is red here, 24 of 25,** only because `AGENTS.md` has no row for the new crate (`boundaries`, 3 findings). The file is yours; the row: ``| `crates/s3` | Files in S3: signing, reading, sending in parts, copying inside the store, and the stand-in for tests. Speaks HTTP to the configured store only. No SQL. | `base`, `files` |``, and `s3` in the row of `server`.
+
+**Done, the move alone:** `S3BlobStore`, `S3Config`, `S3Limits`, and `acloud_s3::testing` (the stand-in). The server keeps the settings and passes the store to `files`. No new package in the lock file. S3 tests: 31 green before; after, 16 in the crate and 29 in the server with `remote_blobs` and `archive_stream`.
+
+**Interface for points 4 to 6** (trait in `acloud_files::blobs`, `S3BlobStore` implements it). I go on with it now:
+- `Name { Blob(hash), Piece(name) }` instead of the bare hash; pieces lie below `pieces/`.
+- `put(name, file)`, `read(name, range)`, `fetch(name)`, `delete(name)`, `abort_leftovers(older_than)` as today.
+- New: `begin(name) -> Parts`, with `Parts::send(file)` and `finish()`; dropped without `finish` it aborts. New: `copy(from, to, size)` inside the store, in parts.
+- Tables as in the design you approved (`loose_pieces`, `open_uploads`, `upload_pieces`), in a new migration. The reservations of space (`upload_reservations`) came after that design and stay.
+
+**Found: points 1 to 3 are not in 0.7.0 and not on main.** `platform2/s3-complete` (d5054b86) was marked "not for 0.7" and never merged. For installations with S3 that means: a backup leaves every file a second time in `copies/`, and the index fetches a whole long text to read its beginning. Nothing is lost or wrong. I bring it in here as a step of its own.
 
 ## Step 2, thumbnails and pictures: `acloud_render`
 

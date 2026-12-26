@@ -1,19 +1,19 @@
 use acloud_base::{Error, Result};
 use hmac::{Hmac, Mac};
-use laravel::http::client::reqwest::Method;
-use laravel::time::Timestamp;
+use jiff::Timestamp;
+use reqwest::Method;
 use sha2::{Digest, Sha256};
 use url::{Position, Url};
 
-use super::S3Config;
+use crate::S3Config;
 
 const SIGNED: &str = "host;x-amz-content-sha256;x-amz-date";
 
-pub(super) fn stamp(at: Timestamp) -> String {
+pub(crate) fn stamp(at: Timestamp) -> String {
     at.strftime("%Y%m%dT%H%M%SZ").to_string()
 }
 
-pub(super) fn authorization(
+pub(crate) fn authorization(
     config: &S3Config,
     (method, url): (&Method, &Url),
     payload: &str,
@@ -63,7 +63,7 @@ mod tests {
     }
 
     #[test]
-    fn a_stamp_matches_known_days() -> std::result::Result<(), laravel::time::Error> {
+    fn a_stamp_matches_known_days() -> std::result::Result<(), jiff::Error> {
         assert_eq!(stamp(Timestamp::UNIX_EPOCH), "19700101T000000Z");
         let day = Timestamp::from_second(20_454 * 86_400 + 3_661)?;
         assert_eq!(stamp(day), "20260101T010101Z");

@@ -9,6 +9,7 @@ use acloud_nextcloud::Previews;
 use acloud_plugins::RegistryClient;
 use acloud_render::Thumbnails;
 use acloud_runtime::ReadyApps;
+use acloud_s3::{S3BlobStore, S3Limits};
 use acloud_search::embeddings;
 use laravel::config::database::Source;
 use laravel::config::mail::{Mail, MailerConfig};
@@ -17,7 +18,6 @@ use laravel::db::DatabaseManager;
 
 use super::client_previews::ClientPreviews;
 use super::extract::Documents;
-use super::s3::{S3BlobStore, S3Limits};
 use super::{Accounts, Relay};
 
 use crate::config::{CloudConfig, ClusterConfig};

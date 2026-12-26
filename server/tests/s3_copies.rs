@@ -4,14 +4,13 @@ use std::time::{Duration, Instant};
 
 use acloud_core::{Cloud, CloudConfig};
 use acloud_files::blobs::{Blobs, Remote, RemoteBlobs};
+use acloud_s3::testing::{Bucket, Flaw, config};
+use acloud_s3::{S3BlobStore, S3Limits};
 use anyhow::Context;
-use app::services::s3::{S3BlobStore, S3Limits};
 
 use crate::client::Request;
 use crate::running::Running;
-use crate::s3_bucket::{Bucket, Flaw};
 use crate::s3_memory::started_with;
-use crate::s3_store::config;
 
 pub const SIZE: usize = 40_000;
 pub const LIMIT: u64 = 100_000;

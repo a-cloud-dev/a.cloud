@@ -2,6 +2,8 @@ mod leftovers;
 mod multipart;
 mod sign;
 mod stall;
+#[cfg(feature = "testing")]
+pub mod testing;
 
 use std::fmt::{Debug, Formatter};
 use std::ops::Range;
@@ -17,10 +19,10 @@ use tokio::fs::File;
 use tokio::sync::watch;
 use tokio_util::io::ReaderStream;
 
-use laravel::http::client::reqwest::redirect::Policy;
-use laravel::http::client::reqwest::{Body, Client, Method, RequestBuilder, Response, StatusCode};
-use laravel::time::Timestamp;
+use jiff::Timestamp;
 use percent_encoding::{AsciiSet, NON_ALPHANUMERIC, utf8_percent_encode};
+use reqwest::redirect::Policy;
+use reqwest::{Body, Client, Method, RequestBuilder, Response, StatusCode};
 use tokio::io::{AsyncReadExt, AsyncSeekExt, SeekFrom};
 use url::Url;
 
