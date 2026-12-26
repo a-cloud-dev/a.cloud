@@ -80,7 +80,6 @@ async fn shared(
 ) -> Result<Option<Val>, Fault> {
     match name {
         "identity" => access::identity(capabilities, invocation, function, args).await,
-        "config" => access::config(capabilities, invocation, function, args).await,
         "peers" => access::peers(capabilities, invocation, function, args).await,
         "directory" => directory::call(capabilities, invocation, function, args).await,
         _ => Err(malformed()),
@@ -170,7 +169,7 @@ impl PlatformSession for Session {
             "identity" if function == "caller" => {
                 Ok(Some(optional(ready.caller.clone().map(string))))
             }
-            name @ ("identity" | "config" | "peers" | "directory") => {
+            name @ ("identity" | "peers" | "directory") => {
                 shared(name, capabilities, invocation, (function, args)).await
             }
             "mail-submission" => {

@@ -1,6 +1,7 @@
 mod access;
 mod blobs;
 mod capability;
+mod config;
 mod convert;
 mod directory;
 mod events;
@@ -54,7 +55,10 @@ pub const WIT: [(&str, &str); 21] = [
     ("identity", include_str!("../wit/identity.wit")),
     ("authorization", include_str!("../wit/authorization.wit")),
     ("sql", <sql::Sql as capability::Capability>::ABOUT.wit),
-    ("config", include_str!("../wit/config.wit")),
+    (
+        "config",
+        <config::Config as capability::Capability>::ABOUT.wit,
+    ),
     ("log", <log::Log as capability::Capability>::ABOUT.wit),
     ("peers", include_str!("../wit/peers.wit")),
     (
@@ -137,6 +141,9 @@ impl Platform {
             Box::new(sql::Sql),
             Box::new(transactions::Transactions),
             Box::new(log::Log),
+            Box::new(config::Config {
+                settings: capabilities.settings.clone(),
+            }),
             Box::new(webhooks::Webhooks {
                 webhooks: capabilities.webhooks.clone(),
             }),

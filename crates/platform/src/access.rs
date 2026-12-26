@@ -1,6 +1,6 @@
 use acloud_core::capabilities::{
     AccessiblePage, ActorKind, Capabilities, Grantee, Invocation, Member, PeopleAsked, PeoplePage,
-    Resource, ResourceShare, SettingValue, identity, peers,
+    Resource, ResourceShare, identity, peers,
 };
 use acloud_runtime::{Fault, Val};
 
@@ -282,27 +282,6 @@ async fn listing(
         }
         _ => Err(malformed()),
     }
-}
-
-pub(crate) async fn config(
-    capabilities: &Capabilities,
-    invocation: &Invocation,
-    function: &str,
-    args: &[Val],
-) -> Result<Option<Val>, Fault> {
-    let ("get", [name]) = (function, args) else {
-        return Err(malformed());
-    };
-    let found = capabilities
-        .settings
-        .get(invocation, text(name)?)
-        .await
-        .map_err(fault)?;
-    Ok(Some(optional(found.map(|value| match value {
-        SettingValue::Text(text) => case("text", string(text)),
-        SettingValue::Integer(number) => case("integer", Val::S64(number)),
-        SettingValue::Boolean(flag) => case("boolean", Val::Bool(flag)),
-    }))))
 }
 
 pub(crate) async fn peers(
