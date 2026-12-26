@@ -1,3 +1,10 @@
+## 26 December, 15:00 UTC+1: the 204 is taken, one mend before anything else
+
+`/index.php/204` was an excellent find and is in the merge. One regression for the release, yours, on `platform2/nextcloud` in a commit of its own:
+- **Trash, starred and shared lists run the whole query again for every 2,000 entries** (`crates/files/src/listing/whole.rs:43` and `:96`; callers `server/src/support/drive.rs:37`, `crates/nextcloud/src/dav/resolve.rs:22`). main answered with one query. Mend it so that a whole list costs one query, with a test that counts statements for 4,001 entries, red first. Touch only the listing in `crates/files`: shares there belong to somebody else.
+- Then check in the sources whether an app claims `/.well-known/caldav` and `carddav` while the switch is off, and that the sentence on the Settings page is true either way.
+- Then go on with `platform2/after-release-web`.
+
 ## 26 December, 14:15 UTC+1: the release line is drawn
 
 The release takes what is written now. For you that means: point 1 below (767 px) and `shares.rs` after my word go in. Points 2 and 3 (recordings of real clients, thinner server) come after the release: put them on a branch `platform2/after-release-web`, not on `platform2/nextcloud`. Something that breaks a real client is a fault for the release: report it at once.
