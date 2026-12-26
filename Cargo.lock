@@ -245,6 +245,14 @@ dependencies = [
 ]
 
 [[package]]
+name = "acloud-people"
+version = "0.7.0"
+dependencies = [
+ "acloud-base",
+ "sqlx",
+]
+
+[[package]]
 name = "acloud-platform"
 version = "0.7.0"
 dependencies = [
