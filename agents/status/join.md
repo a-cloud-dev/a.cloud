@@ -19,4 +19,5 @@ Rust, vitest and the pages of apps ran on 32ebfb9a; after it only four files of 
 **Faults of tests, mended, each seen red first:** the counting proxy (bfa6fc77), statement counts after `main` (c6afe55c, with one query too many in the product), `updates` (23f16e11), `plugin-engine` (32ebfb9a), dropped folder, theme and old session (d7261ff7).
 **Known, not mended:** letters not yet sent are lost if someone reloads in the instant between an update of an app and the page hearing of it.
 **Did not run:** Keycloak and container tests (no Docker), measurements and benchmarks, `hop_regression`, cargo-deny, WebKit, SDK tests that need a server binary. Ignored server tests with the probe package: 2 run by hand, green. Chromium was the preinstalled build 159, not the pinned 161.
-**Questions:** none.
+**26 December, 11:00 UTC: awake and free.** Both later orders were done by the web session (`release-faults` f966e68f, `s3-complete` 93025054, `s3-pieces` e847105a), so I began neither.
+**Question:** what next? Without an answer I start nothing, so that no work is done twice, and watch `lead/briefs`.
