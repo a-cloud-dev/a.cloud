@@ -2,9 +2,9 @@ use sqlx::FromRow;
 
 use super::embed::literal;
 use super::store::vectors_present;
-use super::text::escape_like;
 use super::{Kind, Search};
 use crate::Result;
+use acloud_base::escape_like;
 
 pub const LANE_LIMIT: i64 = 100;
 pub const WORD_CANDIDATES: i64 = 2000;

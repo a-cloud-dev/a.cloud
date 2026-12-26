@@ -1,5 +1,4 @@
 use super::limits::{require_depth, require_node_room};
-use super::names::validate_name;
 use super::transfer::free_name;
 use super::txn::{Locked, bump};
 use super::write::require_live_dir;
@@ -8,6 +7,7 @@ use crate::secret::unix_now;
 use crate::{Error, Result};
 use acloud_files::history::record;
 use acloud_files::locks::Spot;
+use acloud_files::names::validate_name;
 
 #[derive(Clone, Copy)]
 pub(crate) enum Naming {

@@ -1,5 +1,7 @@
 use std::collections::HashSet;
 
+use acloud_base::escape_like;
+use acloud_files::names::normalize;
 use sqlx::PgConnection;
 
 use super::Picking;
@@ -279,7 +281,7 @@ pub(crate) async fn search(
     let rows = sqlx::query_as(sql::SEARCH.as_str())
         .bind(user_id)
         .bind(unix_now())
-        .bind(like_pattern(&super::names::normalize(query.trim())))
+        .bind(format!("%{}%", escape_like(&normalize(query.trim()))))
         .bind(limit.clamp(0, MAX_LIMIT))
         .bind(SEARCH_CANDIDATES)
         .bind(place.parts().0)
@@ -290,27 +292,4 @@ pub(crate) async fn search(
         .fetch_all(&mut *conn)
         .await?;
     entries_of(conn, user_id, rows).await
-}
-
-fn like_pattern(query: &str) -> String {
-    let mut pattern = String::with_capacity(query.len() + 2);
-    pattern.push('%');
-    for character in query.chars() {
-        if matches!(character, '\\' | '%' | '_') {
-            pattern.push('\\');
-        }
-        pattern.push(character);
-    }
-    pattern.push('%');
-    pattern
-}
-
-#[cfg(test)]
-mod tests {
-    use super::like_pattern;
-
-    #[test]
-    fn like_pattern_escapes_wildcards() {
-        assert_eq!(like_pattern("50%_off\\"), "%50\\%\\_off\\\\%");
-    }
 }

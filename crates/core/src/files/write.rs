@@ -4,13 +4,13 @@ use std::sync::LazyLock;
 use sqlx::PgConnection;
 
 use super::limits::require_node_room;
-use super::names::{validate_checksum, validate_name};
 use super::sql::assemble;
 use super::txn::{Held, bump};
 use super::{Condition, Entry, Files, Node, Permissions, Put, Written, read};
 use crate::secret::unix_now;
 use crate::{Error, Result};
 use acloud_files::blobs::{StoredBlob, release};
+use acloud_files::names::{validate_checksum, validate_name};
 
 const MAX_VERSIONS: i64 = 20;
 

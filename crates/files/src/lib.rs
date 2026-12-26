@@ -4,11 +4,13 @@ pub mod history;
 pub mod homes;
 mod listing;
 pub mod locks;
+pub mod names;
 mod pipeline;
 pub mod previews;
 pub mod properties;
 mod seen;
 pub mod shares;
+mod sql;
 pub mod teams;
 #[cfg(feature = "testing")]
 pub mod testing;
@@ -20,7 +22,7 @@ mod write;
 pub use entry::{Crumb, Entry, Node, Permissions, Person};
 pub use listing::{
     Age, By, Counts, Kind, Of, Search, Usage, View, Which, Within, counts, find, list, paths,
-    readers, room, usage,
+    readers, room, select, usage,
 };
 pub use trash::{Bin, purge, restore, trash};
 pub use write::{

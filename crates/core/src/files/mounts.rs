@@ -1,5 +1,6 @@
 use std::collections::{HashMap, HashSet};
 
+use acloud_files::names::with_suffix;
 use sqlx::PgConnection;
 
 use super::Entry;
@@ -59,12 +60,12 @@ fn free_name(base: &str, sharer: &str, taken: &HashSet<String>) -> String {
     if !taken.contains(base) {
         return base.to_owned();
     }
-    let with_sharer = super::names::with_suffix(base, &format!(" ({sharer})"));
+    let with_sharer = with_suffix(base, &format!(" ({sharer})"));
     if !taken.contains(&with_sharer) {
         return with_sharer;
     }
     (2_u64..)
-        .map(|number| super::names::with_suffix(&with_sharer, &format!(" {number}")))
+        .map(|number| with_suffix(&with_sharer, &format!(" {number}")))
         .find(|candidate| !taken.contains(candidate))
         .unwrap_or(with_sharer)
 }

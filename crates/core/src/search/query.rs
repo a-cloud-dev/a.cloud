@@ -9,12 +9,12 @@ use super::lanes::{Candidate, Filter, kind_codes};
 use super::model::{Answer, Facets, Group, Hit, Mode, Request};
 use super::operators::{self, Parsed};
 use super::targets::Target;
-use super::text::escape_like;
 use super::{Kind, Search};
 use crate::Result;
 use crate::access::{
     TargetKind, TrustContext, ZoneSnapshot, allowed_search_kinds, decide, plugin_id_from_path,
 };
+use acloud_base::escape_like;
 
 const LANE_BUDGET: Duration = Duration::from_millis(400);
 const INSTANT_BUDGET: Duration = Duration::from_millis(200);

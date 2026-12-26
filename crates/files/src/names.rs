@@ -1,22 +1,22 @@
 use unicode_normalization::UnicodeNormalization;
 
-use crate::{Error, Result};
+use acloud_base::{Error, Result};
 
 const MAX_NAME_BYTES: usize = 250;
-pub(crate) const MAX_SUFFIX_ATTEMPTS: usize = 50;
+pub const MAX_SUFFIX_ATTEMPTS: usize = 50;
 pub const FORBIDDEN_NAMES: [&str; 1] = [".htaccess"];
 pub const FORBIDDEN_EXTENSIONS: [&str; 2] = [".filepart", ".part"];
 pub const FORBIDDEN_CHARACTERS: [&str; 2] = ["/", "\\"];
 
-pub(crate) fn normalize(name: &str) -> String {
+pub fn normalize(name: &str) -> String {
     name.nfc().collect()
 }
 
-pub(crate) fn normalize_all(path: &[String]) -> Vec<String> {
+pub fn normalize_all(path: &[String]) -> Vec<String> {
     path.iter().map(|segment| normalize(segment)).collect()
 }
 
-pub(crate) fn validate_name(name: &str) -> Result<String> {
+pub fn validate_name(name: &str) -> Result<String> {
     let name = normalize(name);
     if name.trim().is_empty() || name.len() > MAX_NAME_BYTES {
         return Err(Error::invalid("name", "use 1 to 250 bytes"));
@@ -44,7 +44,7 @@ fn is_forbidden(name: &str) -> bool {
             .any(|extension| lower.ends_with(extension))
 }
 
-pub(crate) fn validate_checksum(checksum: Option<&str>) -> Result<()> {
+pub fn validate_checksum(checksum: Option<&str>) -> Result<()> {
     let Some(checksum) = checksum else {
         return Ok(());
     };
@@ -63,7 +63,7 @@ pub(crate) fn validate_checksum(checksum: Option<&str>) -> Result<()> {
     }
 }
 
-pub(crate) fn with_suffix(base: &str, suffix: &str) -> String {
+pub fn with_suffix(base: &str, suffix: &str) -> String {
     let room = MAX_NAME_BYTES.saturating_sub(suffix.len());
     let mut end = base.len().min(room);
     while !base.is_char_boundary(end) {
@@ -72,7 +72,7 @@ pub(crate) fn with_suffix(base: &str, suffix: &str) -> String {
     format!("{}{suffix}", &base[..end])
 }
 
-pub(crate) fn restored_candidates(base: &str) -> Vec<String> {
+pub fn restored_candidates(base: &str) -> Vec<String> {
     let mut candidates = vec![base.to_owned(), with_suffix(base, " (restored)")];
     candidates.extend(
         (2..=MAX_SUFFIX_ATTEMPTS).map(|number| with_suffix(base, &format!(" (restored) {number}"))),

@@ -140,7 +140,6 @@ dependencies = [
  "tokio",
  "toml",
  "tracing",
- "unicode-normalization",
 ]
 
 [[package]]
@@ -209,6 +208,7 @@ dependencies = [
  "tempfile",
  "tokio",
  "tracing",
+ "unicode-normalization",
 ]
 
 [[package]]

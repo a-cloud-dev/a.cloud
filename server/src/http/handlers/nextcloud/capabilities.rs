@@ -1,4 +1,4 @@
-use acloud_core::files::{FORBIDDEN_CHARACTERS, FORBIDDEN_EXTENSIONS, FORBIDDEN_NAMES};
+use acloud_files::names::{FORBIDDEN_CHARACTERS, FORBIDDEN_EXTENSIONS, FORBIDDEN_NAMES};
 use laravel::config::Section;
 use laravel::prelude::*;
 use serde_json::{Value, json};

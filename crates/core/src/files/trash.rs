@@ -5,11 +5,11 @@ use std::collections::HashSet;
 use sqlx::PgConnection;
 
 use super::limits::require_subtree_depth;
-use super::names::restored_candidates;
 use super::txn::bump;
 use super::{Entry, Files, Permissions, read};
 use crate::secret::unix_now;
 use crate::{Error, Result, shares};
+use acloud_files::names::restored_candidates;
 
 const DESTINATION: &str = include_str!("../../sql/files/restore_destination.sql");
 

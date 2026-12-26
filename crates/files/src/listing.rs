@@ -1,15 +1,29 @@
 use std::collections::HashMap;
 
-use acloud_base::{Ask, Ctx, Page, Result};
-use sqlx::PgConnection;
+use acloud_base::secret::unix_now;
+use acloud_base::{Actor, Ask, Ctx, Error, Page, Result};
+use sqlx::postgres::PgRow;
+use sqlx::{FromRow, PgConnection, Row};
 
-use crate::{Crumb, Entry, unmoved};
+use crate::sql::query;
+use crate::{Entry, seen};
 
-#[derive(Clone, Copy, Debug)]
-pub enum Which<'a> {
-    Ids(&'a [i64]),
-    Path(&'a [String]),
-}
+mod find;
+mod folder;
+mod order;
+mod paths;
+mod rows;
+mod whole;
+
+pub use find::{Which, find};
+pub use paths::paths;
+
+query!(COUNTS, "counts.sql");
+query!(READERS, "readers.sql");
+query!(ROOM, "room.sql");
+query!(USAGE, "usage.sql");
+
+const MAX_SELECTED: usize = 10_000;
 
 #[derive(Clone, Copy, Debug)]
 pub enum Of<'a> {
@@ -48,13 +62,12 @@ pub struct View {
 
 #[derive(Clone, Copy, Debug)]
 pub enum By {
-    Id,
     Name,
     Modified,
     Size,
 }
 
-#[derive(Clone, Copy, Debug)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Kind {
     Folder,
     Document,
@@ -75,22 +88,33 @@ pub enum Age {
     Year,
 }
 
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+impl View {
+    const fn is_plain(&self) -> bool {
+        matches!(
+            self,
+            Self {
+                sort: None,
+                is_descending: false,
+                kind: None,
+                owner: None,
+                modified: None,
+            }
+        )
+    }
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq, sqlx::FromRow)]
 pub struct Counts {
     pub folders: i64,
     pub files: i64,
 }
 
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, sqlx::FromRow)]
 pub struct Usage {
     pub used: i64,
     pub trashed: i64,
     pub versions: i64,
     pub quota: Option<i64>,
-}
-
-pub async fn find(c: &mut PgConnection, ctx: &Ctx<'_>, which: Which<'_>) -> Result<Vec<Entry>> {
-    unmoved((c, ctx, which))
 }
 
 pub async fn list(
@@ -100,15 +124,41 @@ pub async fn list(
     view: &View,
     ask: &Ask,
 ) -> Result<Page<Entry>> {
-    unmoved((c, ctx, of, view, ask))
+    let page = match (ctx.actor, of) {
+        (Actor::Person(me), Of::Folder(id)) if view.is_plain() => {
+            folder::by_name(c, me, id, ask).await?
+        }
+        (Actor::Person(me), Of::Folder(id)) => folder::ordered(c, me, id, view, ask).await?,
+        _ => whole::page(c, ctx, of, view, ask).await?,
+    };
+    Ok(Page {
+        items: seen::lensed(c, ctx, page.items).await?,
+        ..page
+    })
 }
 
-pub async fn paths(
+pub async fn select(
     c: &mut PgConnection,
     ctx: &Ctx<'_>,
-    ids: &[i64],
-) -> Result<HashMap<i64, Vec<Crumb>>> {
-    unmoved((c, ctx, ids))
+    of: Of<'_>,
+    view: &View,
+) -> Result<Vec<i64>> {
+    let items = match (ctx.actor, of) {
+        (Actor::Person(me), Of::Folder(id)) => folder::index(c, me, id).await?.0,
+        _ => whole::entries(c, ctx.actor, of, whole::MAX_FOUND)
+            .await?
+            .iter()
+            .map(order::Light::from)
+            .collect(),
+    };
+    let kept = order::sorted(items, view);
+    if kept.len() > MAX_SELECTED {
+        return Err(Error::invalid(
+            "query",
+            "too many entries to select at once",
+        ));
+    }
+    Ok(kept.into_iter().map(|item| item.id).collect())
 }
 
 pub async fn counts(
@@ -116,7 +166,17 @@ pub async fn counts(
     ctx: &Ctx<'_>,
     folders: &[i64],
 ) -> Result<HashMap<i64, Counts>> {
-    unmoved((c, ctx, folders))
+    counts_of(c, ctx.require_person()?, folders).await
+}
+
+async fn counts_of(c: &mut PgConnection, me: i64, folders: &[i64]) -> Result<HashMap<i64, Counts>> {
+    let rows = sqlx::query(COUNTS.as_str())
+        .bind(me)
+        .bind(unix_now())
+        .bind(folders)
+        .fetch_all(c)
+        .await?;
+    by_id(&rows)
 }
 
 pub async fn readers(
@@ -125,13 +185,38 @@ pub async fn readers(
     id: i64,
     among: &[i64],
 ) -> Result<Vec<i64>> {
-    unmoved((c, ctx, id, among))
+    let near: Vec<(i64, i32)> = sqlx::query_as(READERS.as_str())
+        .bind(among)
+        .bind(unix_now())
+        .bind(id)
+        .fetch_all(&mut *c)
+        .await?;
+    seen::readers(c, ctx, &near).await
 }
 
 pub async fn room(c: &mut PgConnection, ctx: &Ctx<'_>, folder: i64) -> Result<Option<i64>> {
-    unmoved((c, ctx, folder))
+    let (held, used, trashed, quota): (i32, i64, i64, Option<i64>) = sqlx::query_as(ROOM.as_str())
+        .bind(ctx.require_person()?)
+        .bind(unix_now())
+        .bind(folder)
+        .fetch_one(c)
+        .await?;
+    if held == 0 {
+        return Err(Error::NotFound);
+    }
+    Ok(quota.map(|quota| (quota - used - trashed).max(0)))
 }
 
 pub async fn usage(c: &mut PgConnection, people: &[i64]) -> Result<HashMap<i64, Usage>> {
-    unmoved((c, people))
+    let rows = sqlx::query(USAGE.as_str())
+        .bind(people)
+        .fetch_all(c)
+        .await?;
+    by_id(&rows)
+}
+
+fn by_id<'r, T: FromRow<'r, PgRow>>(rows: &'r [PgRow]) -> Result<HashMap<i64, T>> {
+    rows.iter()
+        .map(|row| Ok((row.try_get("id")?, T::from_row(row)?)))
+        .collect()
 }

@@ -2,11 +2,11 @@ use sqlx::PgConnection;
 
 use super::Files;
 use super::limits::require_node_room;
-use super::names::{validate_name, with_suffix};
 use super::txn::bump;
 use super::write::check_quota;
 use crate::secret::unix_now;
 use crate::{Error, Result};
+use acloud_files::names::{validate_name, with_suffix};
 
 const DIR_MIME: &str = "httpd/unix-directory";
 const MAX_SUFFIX: usize = 50;

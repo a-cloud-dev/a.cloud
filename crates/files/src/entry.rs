@@ -1,6 +1,6 @@
 use acloud_base::{Error, Result};
 
-#[derive(Clone, Debug, PartialEq, Eq)]
+#[derive(Clone, Debug, PartialEq, Eq, sqlx::FromRow)]
 pub struct Node {
     pub id: i64,
     pub owner_id: i64,

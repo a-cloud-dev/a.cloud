@@ -1,11 +1,11 @@
 use sqlx::PgConnection;
 
-use super::names::normalize_all;
 use super::read::with_root_etag;
 use super::rows::EntryRow;
 use super::{Entry, Files, mounts, sql};
 use crate::secret::unix_now;
 use crate::{Error, Result};
+use acloud_files::names::normalize_all;
 
 pub(crate) async fn resolve(
     conn: &mut PgConnection,

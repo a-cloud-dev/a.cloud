@@ -1,8 +1,8 @@
 use acloud_base::secret::unix_now;
-use acloud_base::{Actor, Ctx, Error, Result};
+use acloud_base::{Actor, Ctx, Error, Lens, Result, only};
 use sqlx::PgConnection;
 
-use crate::Permissions;
+use crate::{Entry, Node, Permissions};
 
 const SEEN: &str = "SELECT owner_id, name,
         CASE WHEN owner_id = $1 THEN 31 ELSE share_bits($1, id, $3) END AS held
@@ -15,9 +15,9 @@ pub(crate) struct Seen {
     held: i32,
 }
 
-pub(crate) async fn readable(c: &mut PgConnection, ctx: &Ctx<'_>, node: i64) -> Result<Seen> {
+pub(crate) async fn reachable(c: &mut PgConnection, me: i64, node: i64) -> Result<Seen> {
     let seen: Seen = sqlx::query_as(SEEN)
-        .bind(ctx.require_person()?)
+        .bind(me)
         .bind(node)
         .bind(unix_now())
         .fetch_one(&mut *c)
@@ -25,6 +25,11 @@ pub(crate) async fn readable(c: &mut PgConnection, ctx: &Ctx<'_>, node: i64) -> 
     if seen.held == 0 {
         return Err(Error::NotFound);
     }
+    Ok(seen)
+}
+
+pub(crate) async fn readable(c: &mut PgConnection, ctx: &Ctx<'_>, node: i64) -> Result<Seen> {
+    let seen = reachable(c, ctx.require_person()?, node).await?;
     require_reading(c, ctx, &[seen.held]).await?;
     Ok(seen)
 }
@@ -57,4 +62,39 @@ pub(crate) async fn readers(
         })
         .map(|((person, _), _)| *person)
         .collect())
+}
+
+pub(crate) async fn lensed(
+    c: &mut PgConnection,
+    ctx: &Ctx<'_>,
+    entries: Vec<Entry>,
+) -> Result<Vec<Entry>> {
+    if entries.is_empty() {
+        return Ok(entries);
+    }
+    let lens = only(ctx.gate.lenses(c, &[ctx.actor]).await?)?;
+    Ok(entries
+        .into_iter()
+        .map(|entry| through(&lens, entry))
+        .collect())
+}
+
+fn through(lens: &Lens, entry: Entry) -> Entry {
+    let permissions = Permissions::from_bits(lens.left_of(entry.permissions.bits()));
+    if permissions.allows(Permissions::READ) {
+        return Entry {
+            permissions,
+            ..entry
+        };
+    }
+    Entry {
+        node: Node {
+            blob: None,
+            checksum: None,
+            ..entry.node
+        },
+        permissions,
+        has_preview: false,
+        ..entry
+    }
 }

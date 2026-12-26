@@ -5,12 +5,12 @@ use sqlx::PgConnection;
 use super::limits::{
     MAX_COPY_NODES, depth_of, require_node_room, require_subtree_depth, tree_size,
 };
-use super::names::validate_name;
 use super::txn::{Held, Locked, bump};
 use super::write::{EXISTING, check_quota, mime_for, require_live_dir};
 use super::{Files, Node, Permissions, Target, Written, read};
 use crate::secret::unix_now;
 use crate::{Error, Result};
+use acloud_files::names::validate_name;
 
 const IS_WITHIN: &str = include_str!("../../sql/files/is_within.sql");
 
