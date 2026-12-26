@@ -3,6 +3,7 @@ mod by;
 pub mod groups;
 mod homes;
 pub mod identity;
+pub mod invitations;
 mod person;
 mod person_named;
 pub mod profile;

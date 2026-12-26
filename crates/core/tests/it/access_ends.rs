@@ -85,8 +85,16 @@ async fn disabling_ends_everything_and_enabling_brings_nothing_back(db: PgPool) 
     let held = held(&w, ann).await;
     assert_eq!(standing(&w, ann, &held).await, (true, true, true));
 
-    w.cloud.users.update(ann, &disabled(true)).await.unwrap();
-    w.cloud.users.update(ann, &disabled(false)).await.unwrap();
+    w.cloud
+        .users
+        .update(&acloud_core::iam::By::System("test"), ann, &disabled(true))
+        .await
+        .unwrap();
+    w.cloud
+        .users
+        .update(&acloud_core::iam::By::System("test"), ann, &disabled(false))
+        .await
+        .unwrap();
 
     assert_eq!(standing(&w, ann, &held).await, (false, false, false));
 }
@@ -106,7 +114,11 @@ async fn a_new_password_ends_the_sessions_and_a_reset_ends_everything(db: PgPool
     assert_eq!(standing(&w, ann, &held).await, (false, true, true));
 
     users
-        .change_password(ann, PASSWORD.to_owned(), PasswordBy::Administrator)
+        .change_password(
+            ann,
+            PASSWORD.to_owned(),
+            PasswordBy::Administrator(&acloud_core::iam::By::System("test")),
+        )
         .await
         .unwrap();
     assert_eq!(standing(&w, ann, &held).await, (false, false, false));
@@ -119,8 +131,16 @@ async fn a_removed_account_keeps_no_way_in(db: PgPool) {
     let ann = user(&w, "ann").await;
     let held = held(&w, ann).await;
 
-    w.cloud.users.remove(ann, Fate::Keep, 30).await.unwrap();
-    w.cloud.users.restore(ann).await.unwrap();
+    w.cloud
+        .users
+        .remove(&acloud_core::iam::By::System("test"), ann, Fate::Keep, 30)
+        .await
+        .unwrap();
+    w.cloud
+        .users
+        .restore(&acloud_core::iam::By::System("test"), ann)
+        .await
+        .unwrap();
 
     assert_eq!(standing(&w, ann, &held).await, (false, false, false));
 }

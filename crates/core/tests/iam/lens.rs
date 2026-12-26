@@ -18,10 +18,10 @@ async fn listings_and_lookups_show_what_the_rules_leave_without_a_check_per_entr
         .expect("admin");
     let ann = user(&w, "ann").await;
     let ben = user(&w, "ben").await;
-    let keepers = w.cloud.groups.create("keepers").await.expect("group");
-    w.cloud
-        .groups
-        .set_members(keepers.id, &[ben])
+    let keepers = acloud_core::testing::groups::create(&w.cloud, "keepers")
+        .await
+        .expect("group");
+    acloud_core::testing::groups::set_members(&w.cloud, keepers.id, &[ben])
         .await
         .expect("members");
     let ann_root = root_id(&w, ann).await;

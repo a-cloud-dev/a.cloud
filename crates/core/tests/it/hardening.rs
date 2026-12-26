@@ -215,7 +215,12 @@ async fn an_administrator_reset_revokes_app_passwords_too(db: PgPool) {
     enrolled(&w, id).await;
     let (_, secret) = w.cloud.tokens.issue(id, "phone").await.unwrap();
 
-    w.cloud.identity.factors.reset_all(id).await.unwrap();
+    w.cloud
+        .identity
+        .factors
+        .reset_all(&acloud_core::iam::By::System("test"), id)
+        .await
+        .unwrap();
 
     assert!(
         w.cloud

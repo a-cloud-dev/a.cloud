@@ -4,6 +4,7 @@ mod accounts;
 mod admin_health;
 mod admin_users;
 mod agents;
+mod ai_export;
 mod archive;
 mod archive_stream;
 mod assistant;
@@ -38,6 +39,7 @@ mod news_stream;
 mod nextcloud;
 mod nextcloud_off;
 mod nextcloud_reads;
+mod nextcloud_shares;
 #[path = "overlap/main.rs"]
 mod overlap;
 mod pages;

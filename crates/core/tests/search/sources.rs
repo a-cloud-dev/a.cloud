@@ -3,7 +3,7 @@ use std::sync::Arc;
 
 use acloud_base::{Ctx, Error};
 use acloud_search::{
-    Among, Answer, Body, Doc, Kind, Mode, Place, Ref, Search, Source, Sources, Target, locate, put,
+    Among, Answer, Body, Doc, Kind, Mode, Place, Ref, Search, Source, Sources, Spot, locate, put,
 };
 use async_trait::async_trait;
 use sqlx::{PgConnection, PgPool};
@@ -20,7 +20,7 @@ enum Fault {
     Places,
     Sealed,
     Visible,
-    Targets,
+    Spots,
 }
 
 struct Shelf(Fault);
@@ -66,12 +66,14 @@ impl Source for Shelf {
         Ok(HashSet::new())
     }
 
-    async fn targets(
+    async fn spots(
         &self,
         _: &mut PgConnection,
+        _: &Ctx<'_>,
         _: &[i64],
-    ) -> Result<HashMap<i64, Target>, Error> {
-        self.check(Fault::Targets)?;
+        _: &[i64],
+    ) -> Result<HashMap<i64, Spot>, Error> {
+        self.check(Fault::Spots)?;
         Ok(HashMap::new())
     }
 }
@@ -169,7 +171,7 @@ async fn a_source_that_fails_gives_no_hits_and_is_named(db: PgPool) {
     let alice = user(&w, "alice").await;
     store(&w, &[entry(alice, 1, "open", "offen")]).await;
 
-    for fault in [Fault::Places, Fault::Sealed, Fault::Visible, Fault::Targets] {
+    for fault in [Fault::Places, Fault::Sealed, Fault::Visible, Fault::Spots] {
         let search = search_with(&w, vec![Arc::new(Shelf(fault))]);
         let [_, answer] = answers(&w, &search, alice, "offen").await;
         assert!(answer.groups.is_empty() && answer.facets.kinds.is_empty());

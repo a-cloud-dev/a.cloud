@@ -1,3 +1,5 @@
+use crate::support::groups_of;
+use acloud_people::groups::Which;
 use std::future::Future;
 use std::pin::Pin;
 use std::sync::{Arc, Mutex, PoisonError};
@@ -62,9 +64,7 @@ async fn loaded(data: &Data) -> laravel::Result<Value> {
 }
 
 pub(crate) async fn every_group(cloud: &Cloud) -> laravel::Result<Vec<GroupView>> {
-    Ok(cloud
-        .groups
-        .list()
+    Ok(groups_of(cloud, Which::All)
         .await?
         .iter()
         .map(views::group)

@@ -64,10 +64,10 @@ async fn group_roles_decide_who_gets_the_folder(app: Application) {
     let ann = support::member(&app, "ann", false).await;
     let bob = support::member(&app, "bob", false).await;
     let cloud = app.resolve::<Cloud>().await;
-    let group = cloud.groups.create("staff").await.expect("group");
-    cloud
-        .groups
-        .set_members(group.id, &[ann.user.id])
+    let group = acloud_core::testing::groups::create(&cloud, "staff")
+        .await
+        .expect("group");
+    acloud_core::testing::groups::set_members(&cloud, group.id, &[ann.user.id])
         .await
         .expect("members");
     let team = cloud.teams.create("Marketing", None).await.expect("team");
@@ -87,10 +87,10 @@ async fn unknown_roles_are_refused_and_removed_groups_lose_the_folder(app: Appli
     let admin = support::member(&app, "root", true).await;
     let ann = support::member(&app, "ann", false).await;
     let cloud = app.resolve::<Cloud>().await;
-    let group = cloud.groups.create("staff").await.expect("group");
-    cloud
-        .groups
-        .set_members(group.id, &[ann.user.id])
+    let group = acloud_core::testing::groups::create(&cloud, "staff")
+        .await
+        .expect("group");
+    acloud_core::testing::groups::set_members(&cloud, group.id, &[ann.user.id])
         .await
         .expect("members");
     let team = cloud.teams.create("Marketing", None).await.expect("team");
@@ -167,7 +167,9 @@ async fn the_groupfolders_ocs_api_creates_and_configures_folders(app: Applicatio
     let secret = support::app_password(&app, &admin).await;
     let authorization = support::basic("root", &secret);
     let cloud = app.resolve::<Cloud>().await;
-    cloud.groups.create("Staff").await.expect("group");
+    acloud_core::testing::groups::create(&cloud, "Staff")
+        .await
+        .expect("group");
     let base = "/ocs/v2.php/apps/groupfolders/folders";
 
     let created = app
@@ -207,7 +209,9 @@ async fn the_groupfolders_ocs_api_removes_groups_and_folders(app: Application) {
     let secret = support::app_password(&app, &admin).await;
     let authorization = support::basic("root", &secret);
     let cloud = app.resolve::<Cloud>().await;
-    let group = cloud.groups.create("Staff").await.expect("group");
+    let group = acloud_core::testing::groups::create(&cloud, "Staff")
+        .await
+        .expect("group");
     let team = cloud.teams.create("Shared", None).await.expect("team");
     cloud
         .teams

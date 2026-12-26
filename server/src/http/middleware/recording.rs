@@ -1,13 +1,14 @@
 use acloud_base::audit::Outcome;
 use acloud_core::Cloud;
 use acloud_nextcloud::basic_credentials;
+use acloud_people::groups::Which;
 use laravel::http::{Next, Request, Response, StatusCode, middleware};
 
 use crate::http::errors::{Noted, Refused};
 use crate::identity::audit::{Actor, Object, record};
 use crate::identity::login::Arrival;
 use crate::identity::trail::{self, Matched};
-use crate::support::Account;
+use crate::support::{Account, groups_of};
 
 const LABEL_FIELDS: [&str; 6] = [
     "username",
@@ -47,6 +48,9 @@ async fn trace(mut request: Request, next: Next, stateless: bool) -> laravel::Re
     } else {
         Outcome::Ok
     };
+    if matched.refusals_only && is_recorded_by_the_core(outcome, &response, account.as_ref()) {
+        return Ok(response);
+    }
     let is_refused_login = account.is_none() && response.status() == StatusCode::UNAUTHORIZED;
     let claimed_login = basic_login.as_deref().filter(|_| is_refused_login);
     let proven_login = basic_login.as_deref().filter(|_| !is_refused_login);
@@ -72,12 +76,19 @@ async fn trace(mut request: Request, next: Next, stateless: bool) -> laravel::Re
     Ok(response)
 }
 
+fn is_recorded_by_the_core(
+    outcome: Outcome,
+    response: &Response,
+    account: Option<&Account>,
+) -> bool {
+    let is_admin = account.is_some_and(|account| account.user.is_admin);
+    matches!(outcome, Outcome::Ok) || (is_admin && response.status() == StatusCode::FORBIDDEN)
+}
+
 async fn label_of(cloud: &Cloud, matched: &Matched, request: &Request) -> String {
     let known = match (matched.object, matched.id.parse::<i64>()) {
         ("user", Ok(id)) => cloud.users.find(id).await.ok().map(|user| user.username),
-        ("group", Ok(id)) => cloud
-            .groups
-            .list()
+        ("group", Ok(id)) => groups_of(cloud, Which::All)
             .await
             .ok()
             .and_then(|groups| groups.into_iter().find(|group| group.id == id))

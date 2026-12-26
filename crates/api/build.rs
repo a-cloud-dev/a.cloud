@@ -35,7 +35,9 @@ fn words(key: &str, trail: &toml::Value) -> Result<String, String> {
         (Some(action), Some(object), None, None) => {
             format!("ByRoute {{ action: {action:?}, object: {object:?} }}")
         }
-        (Some(action), None, Some("core"), None) => format!("ByCore {{ action: {action:?} }}"),
+        (Some(action), object, Some("core"), None) => {
+            format!("ByCore {{ action: {action:?}, refused_on: {object:?} }}")
+        }
         (Some(action), None, Some("handler"), None) => {
             format!("ByHandler {{ action: {action:?} }}")
         }

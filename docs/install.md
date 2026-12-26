@@ -206,4 +206,4 @@ Then check out the old version, delete a line `ACLOUD_VERSION` in `deploy/.env` 
 
 ### Going back to 0.6
 
-Check out `v0.6.0` and write `ACLOUD_VERSION=0.6.0` into `deploy/.env`: its Compose file takes the newest images otherwise, which are not 0.6. If the database image `a.cloud-db:0.6.0` cannot be found, add `ACLOUD_DB_IMAGE=ghcr.io/a-cloud-dev/a.cloud-db:17-pgvector0.8.1`. Delete both lines again when you update.
+Check out `v0.6.0` and write `ACLOUD_VERSION=0.6.0` into `deploy/.env`: its Compose file takes the newest images otherwise, which are not 0.6. If the database image `a.cloud-db:0.6.0` cannot be found, add `ACLOUD_DB_IMAGE=ghcr.io/a-cloud-dev/a.cloud-db:17-pgvector0.8.1`. Delete both lines again when you move on to 0.7.

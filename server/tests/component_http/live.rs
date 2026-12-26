@@ -290,7 +290,7 @@ async fn a_disabled_person_stops_receiving_at_once() {
     };
     cloud
         .users
-        .update(user.id, &update)
+        .update(&acloud_core::iam::By::System("test"), user.id, &update)
         .await
         .expect("disabled");
 

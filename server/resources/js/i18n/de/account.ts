@@ -236,6 +236,7 @@ export const deAccount = {
   'account.delete.password': 'Dein Passwort',
   'account.delete.typeName': 'Gib zur Bestätigung deinen Benutzernamen ({name}) ein',
   'account.delete.confirm': 'Mein Konto löschen',
+  'account.delete.confirmHint': 'Danach bitten wir dich zu bestätigen, dass du es bist, mit einem Passkey oder einem Code. Hast du beides nicht, melde dich ab, wieder an und lösche dein Konto innerhalb von fünf Minuten.',
   'account.delete.wrongPassword': 'Das Passwort stimmt nicht, oder du bist der letzte Administrator, der nicht gehen darf.',
   'account.delete.wrongName': 'Der Benutzername stimmt nicht, oder du bist der letzte Administrator, der nicht gehen darf.',
 } as const

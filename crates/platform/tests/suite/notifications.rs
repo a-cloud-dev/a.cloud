@@ -174,10 +174,11 @@ async fn a_rule_that_keeps_a_group_from_files_keeps_its_people_from_hearing_of_o
     let node = own_file(&env, env.ada, "plan.pdf").await;
     give(&env, env.ada, node, false).await.unwrap();
     share(&env, node, Permissions::READ).await;
-    let group = env.cloud.groups.create("Outside").await.unwrap().id;
-    env.cloud
-        .groups
-        .set_members(group, &[env.bob])
+    let group = acloud_core::testing::groups::create(&env.cloud, "Outside")
+        .await
+        .unwrap()
+        .id;
+    acloud_core::testing::groups::set_members(&env.cloud, group, &[env.bob])
         .await
         .unwrap();
     let about = format!("files.entry/{node}");

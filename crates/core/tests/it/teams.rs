@@ -7,8 +7,12 @@ use sqlx::PgPool;
 use crate::common::*;
 
 pub(crate) async fn group_of(w: &World, name: &str, members: &[i64]) -> i64 {
-    let group = w.cloud.groups.create(name).await.unwrap();
-    w.cloud.groups.set_members(group.id, members).await.unwrap();
+    let group = acloud_core::testing::groups::create(&w.cloud, name)
+        .await
+        .unwrap();
+    acloud_core::testing::groups::set_members(&w.cloud, group.id, members)
+        .await
+        .unwrap();
     group.id
 }
 
@@ -88,7 +92,10 @@ async fn team_accounts_are_not_people(db: PgPool) {
             .is_none()
     );
     assert!(matches!(
-        w.cloud.users.delete(team.account_id).await,
+        w.cloud
+            .users
+            .delete(&acloud_core::iam::By::System("test"), team.account_id)
+            .await,
         Err(Error::NotFound)
     ));
     assert!(matches!(
@@ -186,7 +193,9 @@ async fn a_removed_group_member_loses_access_and_their_links_stop_working(db: Pg
     let bob_root = root_id(&w, bob).await;
     let before = etag(&w, bob, bob_root).await;
 
-    w.cloud.groups.set_members(staff, &[ann]).await.unwrap();
+    acloud_core::testing::groups::set_members(&w.cloud, staff, &[ann])
+        .await
+        .unwrap();
 
     assert!(matches!(
         w.cloud.files().find(bob, doc.node.id).await,

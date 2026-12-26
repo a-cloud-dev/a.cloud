@@ -1,5 +1,6 @@
 use std::sync::Arc;
 
+use crate::By as Actor;
 use acloud_base::{Attempts, Db, address_key};
 use sqlx::{PgConnection, PgPool};
 
@@ -278,8 +279,8 @@ impl Tokens {
     }
 }
 
-pub async fn revoke_tokens_of(db: &PgPool, user_id: i64) -> Result<u64> {
-    let mut tx = db.begin().await?;
+pub async fn revoke_tokens_of(db: &PgPool, by: &Actor<'_>, user_id: i64) -> Result<u64> {
+    let (mut tx, _) = by.begin_administering(db).await?;
     let ended = end_access_of(&mut tx, user_id).await?;
     commit_rights(tx).await?;
     Ok(ended.app_passwords + ended.agent_tokens)

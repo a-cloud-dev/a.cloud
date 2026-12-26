@@ -125,6 +125,17 @@ route = "/account/apps"
 control = "Connected apps list shows the client"
 
 [[feature]]
+id = "sync.photos"
+area = "sync clients"
+title = "The photo views of the Nextcloud apps for Android and iOS show own and shared pictures and films by date, folder, favorite and day"
+status = "done"
+endpoints = ["SEARCH /remote.php/dav"]
+tests = ["crates/nextcloud/tests/dav/search.rs::the_gallery_of_android_finds_pictures_and_films_newest_first", "crates/nextcloud/tests/dav/search.rs::the_photos_of_ios_are_found_by_date_folder_favorite_and_day", "crates/core/tests/it/timeline.rs::a_timeline_holds_what_a_person_sees_newest_first_and_nothing_else"]
+[feature.ui]
+route = "/account/apps"
+control = "Connected apps list shows the client"
+
+[[feature]]
 id = "files.browse"
 area = "files"
 title = "Browse folders, select files with checkboxes and use row or tile actions"
@@ -440,7 +451,7 @@ area = "sync clients"
 title = "Share files from a Nextcloud client"
 status = "done"
 endpoints = ["DELETE /index.php/ocs/v1.php/apps/files_sharing/api/v1/shares/{id}", "DELETE /index.php/ocs/v2.php/apps/files_sharing/api/v1/shares/{id}", "DELETE /ocs/v1.php/apps/files_sharing/api/v1/shares/{id}", "DELETE /ocs/v2.php/apps/files_sharing/api/v1/shares/{id}", "GET /index.php/ocs/v1.php/apps/files_sharing/api/v1/sharees", "GET /index.php/ocs/v1.php/apps/files_sharing/api/v1/shares", "GET /index.php/ocs/v1.php/apps/files_sharing/api/v1/shares/{id}", "GET /index.php/ocs/v1.php/cloud/users/{login}", "GET /index.php/ocs/v1.php/core/autocomplete/get", "GET /index.php/ocs/v2.php/apps/files_sharing/api/v1/sharees", "GET /index.php/ocs/v2.php/apps/files_sharing/api/v1/shares", "GET /index.php/ocs/v2.php/apps/files_sharing/api/v1/shares/{id}", "GET /index.php/ocs/v2.php/cloud/users/{login}", "GET /index.php/ocs/v2.php/core/autocomplete/get", "GET /ocs/v1.php/apps/files_sharing/api/v1/sharees", "GET /ocs/v1.php/apps/files_sharing/api/v1/shares", "GET /ocs/v1.php/apps/files_sharing/api/v1/shares/{id}", "GET /ocs/v1.php/cloud/users/{login}", "GET /ocs/v1.php/core/autocomplete/get", "GET /ocs/v2.php/apps/files_sharing/api/v1/sharees", "GET /ocs/v2.php/apps/files_sharing/api/v1/shares", "GET /ocs/v2.php/apps/files_sharing/api/v1/shares/{id}", "GET /ocs/v2.php/cloud/users/{login}", "GET /ocs/v2.php/core/autocomplete/get", "POST /index.php/ocs/v1.php/apps/files_sharing/api/v1/shares", "POST /index.php/ocs/v2.php/apps/files_sharing/api/v1/shares", "POST /ocs/v1.php/apps/files_sharing/api/v1/shares", "POST /ocs/v2.php/apps/files_sharing/api/v1/shares", "PUT /index.php/ocs/v1.php/apps/files_sharing/api/v1/shares/{id}", "PUT /index.php/ocs/v2.php/apps/files_sharing/api/v1/shares/{id}", "PUT /ocs/v1.php/apps/files_sharing/api/v1/shares/{id}", "PUT /ocs/v2.php/apps/files_sharing/api/v1/shares/{id}"]
-tests = ["server/tests/nextcloud.rs::link_shares_can_be_created_listed_and_deleted_over_ocs", "server/tests/nextcloud.rs::sharee_search_and_autocomplete_find_users_and_groups", "server/tests/nextcloud.rs::cloud_user_answers_in_json_and_xml_on_both_versions"]
+tests = ["server/tests/nextcloud.rs::link_shares_can_be_created_listed_and_deleted_over_ocs", "server/tests/nextcloud_shares.rs::a_link_with_a_date_that_is_none_is_not_made", "server/tests/nextcloud_shares.rs::a_link_keeps_its_password_when_a_phone_sends_the_shown_one_back", "server/tests/nextcloud_shares.rs::the_password_of_a_link_is_changed_and_an_empty_one_takes_it_away", "server/tests/nextcloud_shares.rs::a_date_that_is_none_changes_nothing_and_an_empty_one_ends_the_limit", "server/tests/nextcloud.rs::sharee_search_and_autocomplete_find_users_and_groups", "server/tests/nextcloud.rs::cloud_user_answers_in_json_and_xml_on_both_versions"]
 [feature.ui]
 route = "/account/apps"
 control = "Connected apps list shows the client"
@@ -1323,7 +1334,7 @@ endpoints = [
   "POST /ai/block/action",
 ]
 tests = [
-  "server/tests/m3_extensions_ai.rs::ai_block_export_creates_real_drive_csv_and_respects_zone_policy",
+  "server/tests/ai_export.rs::ai_block_export_creates_real_drive_csv_and_respects_zone_policy",
   "server/resources/js/features/ai/AiBlockView.test.tsx::renders entity card with metadata and open button",
 ]
 [feature.ui]
@@ -1369,10 +1380,10 @@ tests = [
   "server/tests/sweep.rs::the_storage_sweep_erases_deleted_accounts_when_the_shown_period_ended",
   "server/tests/sweep.rs::no_retention_setting_makes_the_sweep_erase_an_account_early",
   "server/tests/sweep.rs::one_failing_cleanup_does_not_stop_the_others_and_is_reported",
-  "crates/core/tests/it/user_deletion.rs::an_account_restored_after_it_was_selected_is_not_erased",
-  "crates/core/tests/it/user_deletion.rs::an_account_deleted_again_after_it_was_selected_waits_for_a_new_period",
-  "crates/core/tests/it/user_deletion.rs::no_retention_value_shortens_the_period_below_one_day",
-  "crates/core/tests/it/user_deletion.rs::each_account_erased_at_the_end_of_the_period_is_recorded",
+  "crates/core/tests/it/user_expiry.rs::an_account_restored_after_it_was_selected_is_not_erased",
+  "crates/core/tests/it/user_expiry.rs::an_account_deleted_again_after_it_was_selected_waits_for_a_new_period",
+  "crates/core/tests/it/user_expiry.rs::no_retention_value_shortens_the_period_below_one_day",
+  "crates/core/tests/it/user_expiry.rs::each_account_erased_at_the_end_of_the_period_is_recorded",
   "server/tests/user_deletion.rs::erasing_an_account_now_is_recorded_with_the_administrator",
 ]
 [feature.ui]

@@ -118,7 +118,7 @@ async fn a_disabled_account_loses_its_connections_on_every_node() {
     };
     cloud
         .users
-        .update(member.id, &update)
+        .update(&acloud_core::iam::By::System("test"), member.id, &update)
         .await
         .expect("disabled");
 
