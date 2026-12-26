@@ -63,6 +63,7 @@ pub enum Asked {
 }
 
 #[derive(Serialize)]
+#[serde(rename_all = "camelCase")]
 pub struct PluginRef {
     pub id: String,
     #[serde(flatten)]
@@ -71,6 +72,7 @@ pub struct PluginRef {
     bundle: String,
     logo: Option<String>,
     assets: Option<String>,
+    development: Option<String>,
 }
 
 pub fn logo_address(plugin: &str, sha256: &str) -> String {
@@ -94,13 +96,23 @@ impl PluginRef {
             digest: page.bundle_digest,
             logo,
             assets: page.assets_digest,
+            development: is_in_development(&page.release).then_some(page.release),
         })
     }
 }
 
+pub fn is_in_development(version: &str) -> bool {
+    version.starts_with("dev.") || version.contains("-dev.")
+}
+
 pub fn edition(page: &ComponentPageRef) -> String {
     let assets = page.assets_digest.as_deref().unwrap_or_default();
-    format!("{}.{assets}", page.bundle_digest)
+    let of_the_files = format!("{}.{assets}", page.bundle_digest);
+    if is_in_development(&page.release) {
+        format!("{of_the_files}.{}", page.release)
+    } else {
+        of_the_files
+    }
 }
 
 pub fn language(cookies: Option<&str>, accepted: Option<&str>) -> &'static str {
@@ -194,6 +206,29 @@ mod tests {
         ] {
             assert_eq!(language(cookies, accepted), expected);
         }
+    }
+
+    #[test]
+    fn only_what_the_development_command_makes_is_in_development() {
+        for version in ["1.0.0-dev.1766786400000", "dev.1766786400000"] {
+            assert!(is_in_development(version), "{version}");
+        }
+        for version in ["1.0.0", "1.0.0-beta.2", "1.0.0-develop"] {
+            assert!(!is_in_development(version), "{version}");
+        }
+    }
+
+    #[test]
+    fn only_in_development_a_version_alone_makes_an_edition() {
+        let page = |release: &str| ComponentPageRef {
+            manifest: serde_json::Value::Null,
+            bundle_digest: "a".to_owned(),
+            assets_digest: Some("b".to_owned()),
+            release: release.to_owned(),
+        };
+
+        assert_eq!(edition(&page("1.0.0")), "a.b");
+        assert_eq!(edition(&page("1.0.0-dev.7")), "a.b.1.0.0-dev.7");
     }
 
     #[test]

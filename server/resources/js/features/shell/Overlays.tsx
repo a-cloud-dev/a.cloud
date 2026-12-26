@@ -12,7 +12,7 @@ import { setAssistantOpen, useAssistantOpen } from './assistantState'
 import { openSearch } from './openSearch'
 import { openOverlay, useOverlay } from './overlayState'
 import { useNews } from './useNews'
-import { reloadForNews } from './reloadForNews'
+import { type OpenApp, reloadForNews } from './reloadForNews'
 import { Arrivals } from './Arrivals'
 import { useRecordRecent } from '@/ui/recentItems'
 import { useWhileMounted } from '@/ui/hooks/useWhileMounted'
@@ -33,13 +33,13 @@ function Polling() {
 
 export function Overlays() {
   const t = useT()
-  const { props } = usePage()
+  const { props } = usePage<{ plugin?: OpenApp }>()
   const overlay = useOverlay()
   const assistantOpen = useAssistantOpen()
   const isAdmin = props.me?.isAdmin === true
   useRecordRecent()
   useWhileMounted(() => whenIdle(() => void palette.prepare().catch(() => undefined), READY_MS))
-  const isLive = useNews(String(props.me?.id ?? ''), (app) => reloadForNews(app, Object.keys(props.badges ?? {}).length > 0))
+  const isLive = useNews(String(props.me?.id ?? ''), (app) => reloadForNews(app, Object.keys(props.badges ?? {}).length > 0, props.plugin))
   useAfterHistoryStep(() => router.reload({ only: ['notifications'] }))
   useAccountTheme(props.preferences?.theme)
   useHotkeyDispatcher()

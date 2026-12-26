@@ -23,6 +23,7 @@ use crate::services::store::package::{self, Component};
 use crate::services::store::{events, offer, sync, views};
 use crate::support::Account;
 use crate::support::by::Operator;
+use crate::support::plugin_page;
 
 #[laravel::input]
 #[serde(rename_all = "camelCase", deny_unknown_fields)]
@@ -192,6 +193,7 @@ impl Order {
         };
         current.connections.extend(picked);
         let component = package.component;
+        let person = self.operator.id();
         let mut request = app_install(
             offered,
             package.manifest,
@@ -207,7 +209,16 @@ impl Order {
             .install(request)
             .await
             .map_err(refused)?;
+        if plugin_page::is_in_development(&self.app.version) {
+            tell_open_pages(&self.cloud, person, &self.app.id).await;
+        }
         Ok(Outcome::Installed)
+    }
+}
+
+async fn tell_open_pages(cloud: &Cloud, person: i64, app: &str) {
+    if let Err(error) = cloud.news.tell_edition(person, app).await {
+        tracing::warn!(%error, "open pages were not told of a new edition");
     }
 }
 

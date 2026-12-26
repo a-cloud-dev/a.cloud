@@ -46,6 +46,7 @@ pub struct ComponentPageRef {
     pub manifest: Value,
     pub bundle_digest: String,
     pub assets_digest: Option<String>,
+    pub release: String,
 }
 
 #[derive(Clone, Debug, PartialEq, sqlx::FromRow)]
@@ -115,8 +116,10 @@ impl Assets {
 
     pub async fn page(&self, plugin: &str, digest: &str) -> Result<Option<ComponentPageRef>> {
         Ok(sqlx::query_as(
-            "SELECT manifest_json, bundle_digest, assets_digest FROM plugin_component_pages
-             WHERE plugin_id = $1 AND digest = $2",
+            "SELECT p.manifest_json, p.bundle_digest, p.assets_digest, a.version AS release
+             FROM plugin_component_pages p
+             JOIN plugin_component_artifacts a USING (plugin_id, digest)
+             WHERE p.plugin_id = $1 AND p.digest = $2",
         )
         .bind(plugin)
         .bind(digest)

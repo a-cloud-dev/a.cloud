@@ -76,6 +76,13 @@ test('every request says which edition of the app the page shows', async () => {
   expect(headers).toEqual({ 'X-Plugin-Edition': 'a.b' })
 })
 
+test('while an app is developed each of its versions is an edition of its own', async () => {
+  const headers: Record<string, string> = {}
+  await draw({ plugin: { ...notes, development: '1.0.0-dev.1' }, view: 'one', data: {} })
+  document.dispatchEvent(new CustomEvent('inertia:before', { cancelable: true, detail: { visit: { headers } } }))
+  expect(headers).toEqual({ 'X-Plugin-Edition': 'a.b.1.0.0-dev.1' })
+})
+
 test('an administrator reads that an app needs an update and gets to it in the App Store', async () => {
   installed.apps = [{ id: 'notes', name: 'Notes' }]
   installed.isAdmin = true

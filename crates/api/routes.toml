@@ -258,7 +258,7 @@ instance = "InstanceInfo"
 "POST /admin/search/backfill" = { returns = "redirect back; starts the backfill of all existing files unless one is running; the worker queues it in batches of 1,000 and waits while more than 5,000 jobs are pending; settings.backfill shows queued of total and the source in progress", access = "admin", caller = "admin search page, button Index everything", trail = { action = "admin.search.backfill", object = "settings" } }
 
 [streams]
-"GET /news/stream" = { returns = "server sent events that only say there is news for the signed-in person, so the page reads its notices again; ends with the session", access = "session", caller = "the shell of every page" }
+"GET /news/stream" = { returns = "server sent events that only say there is news for the signed-in person, so the page reads its notices again, and to whoever installed a development edition of an app that its open page is out of date; ends with the session", access = "session", caller = "the shell of every page" }
 "GET /store/artwork/{sha256}" = { returns = "a stored picture or video of an app under a sandboxing policy, with byte ranges", access = "admin", caller = "images and video of the store pages" }
 "POST /account/avatar" = { input = "raw body, at most 512 kilobytes; png, jpeg or webp", output = "204; the picture is cropped square and stored as a 256 pixel png; only the signed-in person", access = "session", trail = { none = "a choice of the person for themselves that gives nobody a right" } }
 "GET /avatars/{id}" = { output = "image/png; any signed-in person; private, revalidated; 404 when the person has no picture", access = "session" }
