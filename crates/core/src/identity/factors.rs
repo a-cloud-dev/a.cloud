@@ -5,9 +5,9 @@ use sqlx::PgPool;
 use super::recovery;
 use super::sessions::end_what_remembers;
 use crate::attempts::{Attempts, Reservation, address_key};
-use crate::plugins::commit_rights;
 use crate::secret::unix_now;
 use crate::{Error, Result};
+use acloud_base::rights::commit_rights;
 
 const MAX_FAILURES: u32 = 5;
 const MAX_FAILURES_PER_USER: u32 = 30;

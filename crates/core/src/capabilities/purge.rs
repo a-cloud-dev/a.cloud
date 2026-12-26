@@ -4,12 +4,9 @@ use acloud_store::Stores;
 use serde_json::json;
 use sqlx::PgConnection;
 
+use super::audit::record;
 use super::{CapabilityError, CapabilityResult};
 use crate::Cloud;
-use crate::plugins::commit_rights_of;
-use crate::secret::unix_now;
-
-const RECORD: &str = include_str!("../../sql/plugins/record_component_audit.sql");
 
 pub(crate) const APP_DATA: [&str; 18] = [
     "DELETE FROM plugin_work WHERE plugin_id = $1",
@@ -67,7 +64,7 @@ pub async fn purge_app(
     forget_services(connection, app).await?;
     acloud_store::forget(&mut tx, app).await?;
     record_purge(tx.conn().await?, app, operator).await?;
-    commit_rights_of(tx).await?;
+    tx.commit().await?;
     Ok(())
 }
 
@@ -100,14 +97,13 @@ async fn refuse_unless_removed(tx: &mut PgConnection, plugin: &str) -> Capabilit
 }
 
 async fn record_purge(tx: &mut PgConnection, plugin: &str, operator: i64) -> CapabilityResult<()> {
-    sqlx::query(RECORD)
-        .bind(unix_now())
-        .bind(operator)
-        .bind("component.purge_data")
-        .bind("ok")
-        .bind(plugin)
-        .bind(json!({}))
-        .execute(tx)
-        .await?;
+    record(
+        tx,
+        Some(operator),
+        "component.purge_data",
+        plugin,
+        json!({}),
+    )
+    .await?;
     Ok(())
 }

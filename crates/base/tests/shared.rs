@@ -103,7 +103,7 @@ async fn a_dropped_transaction_leaves_no_notice(pool: PgPool) {
     assert_eq!(unread(&mut c, ann).await.unwrap(), 0);
 }
 
-#[sqlx::test(migrations = false)]
+#[sqlx::test(migrations = "../core/migrations")]
 async fn waiting_for_a_turn_takes_no_connection(_: PgPoolOptions, options: PgConnectOptions) {
     let db = single(options).await.unwrap();
     let mut first = db.begin();

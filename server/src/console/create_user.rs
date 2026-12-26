@@ -1,7 +1,7 @@
 use std::collections::BTreeMap;
 
+use acloud_base::audit::{Event, Outcome};
 use acloud_core::Cloud;
-use acloud_core::identity::{NewAuditEvent, Outcome};
 use acloud_core::users::{NewUser, User};
 use laravel::console::{Console, clap, command};
 use laravel::prelude::Inject;
@@ -25,7 +25,7 @@ pub(super) struct CreateUser {
 }
 
 async fn note(cloud: &Cloud, user: &User) {
-    let event = NewAuditEvent {
+    let event = Event {
         actor_id: None,
         actor_name: "console".to_owned(),
         action: "admin.user.create".to_owned(),
@@ -37,7 +37,7 @@ async fn note(cloud: &Cloud, user: &User) {
         user_agent: String::new(),
         details: BTreeMap::from([("isAdmin".to_owned(), user.is_admin.to_string())]),
     };
-    if let Err(error) = cloud.identity.audit.record(event).await {
+    if let Err(error) = acloud_base::audit::note(&cloud.base, event).await {
         tracing::error!(%error, "a user was created, but the audit does not say so");
     }
 }

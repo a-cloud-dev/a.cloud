@@ -1,7 +1,8 @@
+use acloud_base::audit::note;
 use std::collections::BTreeMap;
 
+use acloud_base::audit::{Event, Outcome};
 use acloud_core::Cloud;
-use acloud_core::identity::{NewAuditEvent, Outcome};
 
 use super::login::Arrival;
 
@@ -59,7 +60,7 @@ pub async fn record(
     object: Object,
     details: &[(&str, &str)],
 ) {
-    let event = NewAuditEvent {
+    let event = Event {
         actor_id: actor.id,
         actor_name: actor.name,
         action: action.to_owned(),
@@ -74,7 +75,7 @@ pub async fn record(
             .map(|(key, value)| ((*key).to_owned(), (*value).to_owned()))
             .collect::<BTreeMap<_, _>>(),
     };
-    if let Err(error) = cloud.identity.audit.record(event).await {
+    if let Err(error) = note(&cloud.base, event).await {
         tracing::error!(%error, action, "the audit log could not be written");
     }
 }

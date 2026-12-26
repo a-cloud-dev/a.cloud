@@ -4,8 +4,9 @@ use std::time::Duration;
 use sqlx::PgPool;
 use tokio::sync::{broadcast, mpsc, oneshot};
 
-use super::{CHANNEL_CAPACITY, EventEnvelope, NodeListener, decode_envelope};
+use super::{CHANNEL_CAPACITY, EventEnvelope, decode_envelope};
 use crate::error::Result;
+use acloud_base::listener::NodeListener;
 
 const RETRY: Duration = Duration::from_secs(1);
 

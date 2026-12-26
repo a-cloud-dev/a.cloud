@@ -25,7 +25,6 @@ use std::time::Instant;
 use sqlx::PgPool;
 
 use crate::files::Files;
-use crate::identity::Audit;
 
 pub use embed::{DIMENSIONS, EmbedKind, Embedder, EmbeddingChange, EmbeddingSettings};
 pub use extract::Extractor;
@@ -41,7 +40,6 @@ pub use worker::WorkReport;
 pub struct Search {
     pub(crate) db: PgPool,
     files: Files,
-    audit: Audit,
     extractor: Arc<OnceLock<Arc<dyn Extractor>>>,
     embedder: Arc<OnceLock<Arc<dyn Embedder>>>,
     reranker: Arc<OnceLock<Arc<dyn Reranker>>>,
@@ -49,11 +47,10 @@ pub struct Search {
 }
 
 impl Search {
-    pub(crate) fn new(db: PgPool, files: Files, audit: Audit) -> Self {
+    pub(crate) fn new(db: PgPool, files: Files) -> Self {
         Self {
             db,
             files,
-            audit,
             extractor: Arc::new(OnceLock::new()),
             embedder: Arc::new(OnceLock::new()),
             reranker: Arc::new(OnceLock::new()),

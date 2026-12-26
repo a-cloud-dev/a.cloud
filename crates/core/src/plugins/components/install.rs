@@ -1,6 +1,6 @@
 use sqlx::PgConnection;
 
-use crate::plugins::commit_rights;
+use acloud_base::rights::commit_rights;
 
 use super::super::Plugins;
 use super::super::artwork::replace_app_artwork;
@@ -97,7 +97,7 @@ impl Plugins {
         let is_trusted = self
             .is_component_authority_trusted(install.staging.artifact.authority)
             .await?;
-        let mut tx = crate::transactions::begin(&self.db).await?;
+        let mut tx = acloud_base::transactions::begin(&self.db).await?;
         let state = lock_expected(&mut tx, install.scope, install.expected_revision).await?;
         let others = other_members(
             &mut tx,
@@ -139,7 +139,7 @@ impl Plugins {
         staging: &ComponentStaging<'_>,
     ) -> Result<Vec<ComponentSubscription>, ComponentError> {
         check_scope(scope)?;
-        let mut tx = crate::transactions::begin(&self.db).await?;
+        let mut tx = acloud_base::transactions::begin(&self.db).await?;
         let active = lock_scope(&mut tx, scope).await?.active_generation;
         let plugin = staging.artifact.plugin_id;
         let mut members = other_members(&mut tx, scope, active, plugin).await?;
@@ -157,7 +157,7 @@ impl Plugins {
     ) -> Result<Generation, ComponentError> {
         install.check()?;
         let actor = install.staging.actor;
-        let mut tx = crate::transactions::begin(&self.db).await?;
+        let mut tx = acloud_base::transactions::begin(&self.db).await?;
         let state = lock_expected(&mut tx, install.scope, install.expected_revision).await?;
         require_still_admin(&mut tx, actor).await?;
         let is_on = stays_on(&mut tx, install).await?;

@@ -1,4 +1,4 @@
-use crate::plugins::commit_rights;
+use acloud_base::rights::commit_rights;
 use acloud_store::Migration;
 
 use serde_json::{Value, json};
