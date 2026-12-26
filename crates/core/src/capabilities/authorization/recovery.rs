@@ -5,7 +5,7 @@ use super::managed::Managed;
 use super::members::NewShare;
 use super::{Grantee, Resource};
 use crate::capabilities::audit::record;
-use crate::iam::{Iam, Principal, Resource as IamResource, catalogue};
+use crate::iam::{AppRights, Principal, Resource as IamResource, catalogue};
 use crate::{Error, Result};
 
 const LOCK: &str = "SELECT tenant, plugin_id, kind, resource_id, shared
@@ -102,14 +102,15 @@ async fn appoint(
     Ok(())
 }
 
-impl Iam {
+impl AppRights {
     pub async fn name_plugin_manager(
         &self,
         actor: i64,
         number: i64,
         manager: Principal,
     ) -> Result<()> {
-        self.require(actor, catalogue::MANAGE, IamResource::SYSTEM)
+        self.iam
+            .require(actor, catalogue::MANAGE, IamResource::SYSTEM)
             .await?;
         let grantee = match manager {
             Principal::User(id) => Grantee::User(id),

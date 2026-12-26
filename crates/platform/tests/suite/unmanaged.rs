@@ -34,8 +34,8 @@ impl Orphan {
     }
 
     async fn name(&self, actor: i64, number: i64, manager: Principal) -> Result<(), Error> {
-        let iam = &self.env.cloud.iam;
-        iam.name_plugin_manager(actor, number, manager).await
+        let rights = &self.env.cloud.app_rights;
+        rights.name_plugin_manager(actor, number, manager).await
     }
 
     async fn holds(&self, user: i64, id: &str, action: &str) -> bool {

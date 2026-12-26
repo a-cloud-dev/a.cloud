@@ -1,36 +1,23 @@
 mod declared;
 mod explain;
 mod reach;
+mod rights;
 
 use sqlx::types::Json;
 use sqlx::{PgConnection, PgPool};
 
-use super::evaluate::step;
-use super::evaluate::{Source, Step, Target, Verdict, applies_to, apply_rules};
-use super::model::{Kind, Resource, Rule};
 use crate::Result;
+use acloud_people::rules::{
+    Kind, Resource, Rule, Source, Step, Target, Verdict, action_id, applies_to, apply_rules, step,
+};
 
 pub use declared::PluginKind;
 pub(crate) use declared::{
     KindsOf, LiveRights, Shown, active_kinds, declared_kinds, kind_of, kinds_of,
 };
+pub use explain::Targets;
 pub(crate) use reach::{PluginRules, Reach};
-
-const PREFIX: &str = "plugin:";
-
-pub(super) fn action_id(plugin: &str, kind: &str, action: &str) -> String {
-    format!("{PREFIX}{plugin}:{kind}:{action}")
-}
-
-pub(super) fn parse_action(id: &str) -> Option<(&str, &str, &str)> {
-    let mut parts = id.strip_prefix(PREFIX)?.split(':');
-    let found = (parts.next()?, parts.next()?, parts.next()?);
-    parts.next().is_none().then_some(found)
-}
-
-pub(super) fn names_plugins(actions: &[String]) -> bool {
-    actions.iter().any(|action| action.starts_with(PREFIX))
-}
+pub use rights::AppRights;
 
 #[derive(Debug, Clone, Copy)]
 pub(crate) struct Key<'a> {
@@ -109,14 +96,18 @@ pub(crate) struct PluginLens {
 
 impl PluginLens {
     pub(crate) async fn load(db: &PgPool, user: i64) -> Result<Self> {
-        let rules = PluginRules::load(db).await?;
+        Self::load_on(&mut *db.acquire().await?, user).await
+    }
+
+    pub(crate) async fn load_on(c: &mut PgConnection, user: i64) -> Result<Self> {
+        let rules = PluginRules::load(&mut *c).await?;
         if rules.is_empty() {
             return Ok(rules.lens(user, &[]));
         }
         let groups: Vec<i64> =
             sqlx::query_scalar("SELECT group_id FROM group_members WHERE user_id = $1")
                 .bind(user)
-                .fetch_all(db)
+                .fetch_all(c)
                 .await?;
         Ok(rules.lens(user, &groups))
     }

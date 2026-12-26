@@ -249,7 +249,7 @@ async fn explorer_and_simulator_know_plugin_resources() {
     let resource = team.resource("e1").await;
     let iam = &team.env.cloud.iam;
     let read = format!("plugin:{NOTES}:page:read");
-    let kinds = iam.plugin_kinds().await.unwrap();
+    let kinds = team.env.cloud.app_rights.plugin_kinds().await.unwrap();
     assert!(
         kinds
             .iter()

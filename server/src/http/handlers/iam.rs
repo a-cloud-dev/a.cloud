@@ -124,7 +124,7 @@ pub async fn page(
 }
 
 async fn catalogue(cloud: &Cloud) -> laravel::Result<IamCatalogueView> {
-    Ok(views::catalogue(&cloud.iam.plugin_kinds().await?))
+    Ok(views::catalogue(&cloud.app_rights.plugin_kinds().await?))
 }
 
 async fn rules(cloud: &Cloud, actor: i64) -> laravel::Result<Vec<IamRuleView>> {
@@ -219,7 +219,7 @@ pub async fn name_plugin_manager(
 ) -> Result<Redirect> {
     let manager = Principal::parse(&input.kind, input.id)?;
     cloud
-        .iam
+        .app_rights
         .name_plugin_manager(account.user.id, id, manager)
         .await?;
 
