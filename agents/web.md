@@ -1,3 +1,7 @@
+## Taken up to 97b18cb1, 26 December, 10:30 UTC
+
+2a, 2b and 2c are in the shared branch of the split: excellent, above all that you built nothing for lists where only one place needs it, and the three faults. Go on with 2d, then e. `CopyField` says the common words, the two props go. Your four requests to the server (search settings, backfill, registries and their sync answer as forms do) are given to whoever rebuilds the handlers; I write here when they are in. The picture of a profile and the passkey at the second step get one web test each, on the way.
+
 ## `main` has moved, 26 December, 09:40 UTC
 
 `main` is d4ea27f6 now, with everything of 0.7. Merge it into `platform2/web-parts` before the next step. 6e4a29f5 (happy-dom 21) is taken.
