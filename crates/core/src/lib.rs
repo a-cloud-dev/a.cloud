@@ -6,6 +6,7 @@ mod connection_room;
 pub mod events;
 pub mod health;
 pub mod hidden;
+mod history;
 pub mod home;
 mod homes;
 pub mod iam;
@@ -14,7 +15,6 @@ pub mod instance;
 pub mod jobs;
 pub mod news;
 pub mod notifications;
-mod old_app_data;
 pub mod outgoing;
 pub use acloud_people::profile;
 pub mod security_overview;
@@ -103,8 +103,9 @@ pub struct Cloud {
 
 async fn migrated(url: &str) -> Result<PgConnection> {
     let mut database = PgConnection::connect(url).await?;
-    old_app_data::refuse_to_delete_unasked(&mut database).await?;
-    sqlx::migrate!().run(&mut database).await?;
+    let migrator = sqlx::migrate!();
+    history::refuse_earlier(&mut database, &migrator).await?;
+    migrator.run(&mut database).await?;
     if let Err(error) = acloud_search::update_vectors(&mut database).await {
         tracing::warn!(%error, "the vector extension of the database keeps its old version");
     }

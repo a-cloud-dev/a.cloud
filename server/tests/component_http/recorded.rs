@@ -110,6 +110,79 @@ async fn calls_of_rules(world: &World) -> Vec<Call> {
     ]
 }
 
+struct Person {
+    call: Call,
+    object: (&'static str, String),
+}
+
+fn on(route: &'static str, id: &str, body: &Value) -> Call {
+    let at = call(route, body);
+    Call {
+        path: route
+            .split_once(' ')
+            .map_or(route, |(_, path)| path)
+            .replace("{id}", id),
+        ..at
+    }
+}
+
+async fn recorded_on(world: &World, person: Person) -> (String, String) {
+    let route = person.call.route;
+    let (row, called) = is_recorded(world, person.call).await;
+    let found = (row.object_type.as_str(), &row.object_label);
+    assert_eq!(found, (person.object.0, &person.object.1), "{route}");
+    (row.object_id, called)
+}
+
+async fn calls_of_groups(world: &World) -> BTreeSet<String> {
+    let member = &world.member.user;
+    let group = || ("group", "Editors".to_owned());
+    let made = Person {
+        call: call("POST /admin/groups", &json!({ "name": "Editors" })),
+        object: group(),
+    };
+    let (id, first) = recorded_on(world, made).await;
+    let number: i64 = id.parse().expect("a group");
+    let members = json!({ "userIds": [member.id] });
+    let groups = json!({ "groupIds": [number] });
+    let person = member.id.to_string();
+    let later = [
+        Person {
+            call: on("PUT /admin/groups/{id}/members", &id, &members),
+            object: group(),
+        },
+        Person {
+            call: on("PUT /admin/users/{id}/groups", &person, &groups),
+            object: ("user", member.username.clone()),
+        },
+        Person {
+            call: on("DELETE /admin/groups/{id}", &id, &Value::Null),
+            object: group(),
+        },
+    ];
+    let mut called = BTreeSet::from([first]);
+    for one in later {
+        called.insert(recorded_on(world, one).await.1);
+    }
+    called
+}
+
+async fn calls_of_invitations(world: &World) -> BTreeSet<String> {
+    let invited = || ("invitation", "new@example.org".to_owned());
+    let body = json!({ "email": "new@example.org", "displayName": "New", "groupIds": [],
+        "quotaBytes": null, "validDays": 7 });
+    let made = Person {
+        call: call("POST /admin/invitations", &body),
+        object: invited(),
+    };
+    let (id, first) = recorded_on(world, made).await;
+    let revoked = Person {
+        call: on("DELETE /admin/invitations/{id}", &id, &Value::Null),
+        object: invited(),
+    };
+    BTreeSet::from([first, recorded_on(world, revoked).await.1])
+}
+
 pub async fn newest(world: &World, count: u16) -> Vec<Recorded> {
     let cloud = world.app.resolve::<Cloud>().await;
     let filter = Filter::default();
@@ -131,7 +204,7 @@ fn written_by_the_core() -> BTreeMap<String, &'static str> {
         .collect()
 }
 
-async fn is_recorded(world: &World, call: Call) -> String {
+async fn is_recorded(world: &World, call: Call) -> (Recorded, String) {
     let written = written_by_the_core();
     let expected = written.get(call.route).copied();
     assert!(expected.is_some(), "{} is not excused", call.route);
@@ -151,12 +224,13 @@ async fn is_recorded(world: &World, call: Call) -> String {
         .await;
     let status = response.status().as_u16();
     assert!(status < 400, "{} {status} {}", call.route, response.text());
-    let written = newest(world, 5).await;
-    let written: Vec<_> = written.iter().filter(|row| row.id > before).collect();
+    let written = newest(world, 5).await.into_iter();
+    let mut written: Vec<_> = written.filter(|row| row.id > before).collect();
     let actions: Vec<&str> = written.iter().map(|row| row.action.as_str()).collect();
     assert_eq!(actions, expected.as_slice(), "{}", call.route);
-    assert_eq!(written[0].actor_id, Some(world.admin.user.id));
-    call.route.to_owned()
+    let row = written.remove(0);
+    assert_eq!(row.actor_id, Some(world.admin.user.id));
+    (row, call.route.to_owned())
 }
 
 #[tokio::test]
@@ -172,11 +246,13 @@ async fn every_excused_change_leaves_the_row_of_the_core() {
     first.push(call("POST /admin/iam/rules", &rule("No links")));
 
     for one in first {
-        called.insert(is_recorded(&world, one).await);
+        called.insert(is_recorded(&world, one).await.1);
     }
     for one in calls_of_rules(&world).await {
-        called.insert(is_recorded(&world, one).await);
+        called.insert(is_recorded(&world, one).await.1);
     }
+    called.extend(calls_of_groups(&world).await);
+    called.extend(calls_of_invitations(&world).await);
 
     let excused: BTreeSet<String> = written_by_the_core().into_keys().collect();
     assert_eq!(called, excused, "an excused route was not called");

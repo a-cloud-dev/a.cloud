@@ -38,7 +38,11 @@ async fn a_backup_never_changes_the_database_of_an_older_version() -> laravel::R
     let said = String::from_utf8_lossy(&said);
     assert_eq!(refused.status.code(), Some(1), "{said}");
     assert!(said.contains("older version"), "{said}");
-    assert!(newest_migration(&database).await? < missing);
+    assert!(
+        newest_migration(&database)
+            .await?
+            .is_none_or(|newest| newest < missing)
+    );
     assert!(!backup.exists());
     Ok(())
 }

@@ -7,6 +7,16 @@ import { expect, type Page } from '@playwright/test'
 
 export type Shelf = { name: string; add: (page: Page) => Promise<void>; trust: (page: Page) => Promise<void>; turnTo: (edition: string) => void; close: () => void }
 
+export async function addRegistry(page: Page, name: string, url: string, key: string): Promise<void> {
+  await page.getByRole('button', { name: 'Add registry' }).click()
+  const dialog = page.getByRole('dialog', { name: 'Add registry' })
+  await dialog.getByLabel('Registry name').fill(name)
+  await dialog.getByLabel('Index URL').fill(url)
+  await dialog.getByLabel('Ed25519 public key (hex)').fill(key)
+  await dialog.getByRole('button', { name: 'Add registry' }).click()
+  await expect(dialog).toBeHidden()
+}
+
 export async function openShelf(title: string, writer: string, given: Record<string, string> = {}): Promise<Shelf> {
   const name = `${title} ${Date.now().toString(36)}`
   const directory = mkdtempSync(join(tmpdir(), 'acloud-shelf-'))
@@ -31,10 +41,7 @@ export async function openShelf(title: string, writer: string, given: Record<str
     add: async (page) => {
       await page.goto('/admin/store')
       await page.getByRole('tab', { name: /^Registries/ }).click()
-      await page.getByLabel('Registry name').fill(name)
-      await page.getByLabel('Index URL').fill(`${base}/index.json`)
-      await page.getByLabel('Ed25519 public key (hex)').fill(readFileSync(join(directory, 'public.key'), 'utf8'))
-      await page.getByRole('button', { name: 'Add registry' }).click()
+      await addRegistry(page, name, `${base}/index.json`, readFileSync(join(directory, 'public.key'), 'utf8'))
       await expect(page.getByText(name, { exact: true })).toBeVisible()
     },
     trust: async (page) => {
