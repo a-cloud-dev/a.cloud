@@ -1,4 +1,4 @@
-use sqlx::{PgConnection, PgPool};
+use sqlx::{PgConnection, PgExecutor, PgPool};
 
 mod address;
 mod csv;
@@ -92,6 +92,12 @@ impl std::fmt::Debug for Credentials {
     }
 }
 
+async fn has_users(db: impl PgExecutor<'_>) -> Result<bool> {
+    Ok(sqlx::query_scalar("SELECT EXISTS (SELECT FROM users)")
+        .fetch_one(db)
+        .await?)
+}
+
 #[derive(Clone)]
 pub struct Users {
     db: PgPool,
@@ -114,16 +120,16 @@ impl Users {
 
     pub async fn create_first_admin(&self, new: NewUser) -> Result<User> {
         validate_username(&new.username)?;
+        if has_users(&self.db).await? {
+            return Err(Error::Forbidden);
+        }
         let password = hash_password(new.password.clone()).await?;
         let mut tx = self.db.begin().await?;
         sqlx::query("SELECT pg_advisory_xact_lock($1)")
             .bind(FIRST_ADMIN_LOCK)
             .execute(&mut *tx)
             .await?;
-        let is_taken: bool = sqlx::query_scalar("SELECT EXISTS (SELECT FROM users)")
-            .fetch_one(&mut *tx)
-            .await?;
-        if is_taken {
+        if has_users(&mut *tx).await? {
             return Err(Error::Forbidden);
         }
         let admin = NewUser {
