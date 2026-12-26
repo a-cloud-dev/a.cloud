@@ -238,9 +238,9 @@ async fn a_new_password_ends_app_passwords_when_asked_and_always_on_a_reset(app:
     let answer = cloud.tokens.authenticate("alice", &again, "198.51.100.7");
     assert!(answer.await.is_err());
 
-    let events = cloud.identity.audit.search(&AuditFilter::default(), 20);
+    let everything = AuditFilter::default();
+    let events = cloud.identity.audit.search(&everything, 20).await;
     let noted: Vec<String> = events
-        .await
         .expect("audit events")
         .into_iter()
         .filter_map(|event| event.details.get("endedAccess").cloned())

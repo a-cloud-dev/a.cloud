@@ -6,7 +6,7 @@ use sqlx::{Connection, PgConnection};
 
 const LAST_OF_0_6: i64 = 1060;
 
-async fn open(database_url: &str) -> acloud_core::Result<Cloud> {
+async fn open(database_url: &str) -> Result<Cloud, acloud_base::Error> {
     let data = tempfile::tempdir().unwrap();
     Cloud::open(&CloudConfig {
         database_url: database_url.to_owned(),
