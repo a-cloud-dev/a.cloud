@@ -2,7 +2,7 @@ use crate::common::*;
 use acloud_base::{Ctx, Error};
 use acloud_core::iam::{Condition, Effect, Principal, RuleFields};
 use acloud_core::testing::history as past;
-use acloud_core::testing::notices::unread;
+use acloud_core::testing::notices::listed;
 use acloud_files::Permissions;
 use acloud_files::history::{self, activity, comments};
 use acloud_files::previews::{self, Previews, Size};
@@ -36,6 +36,13 @@ async fn shared(pool: PgPool) -> Shared {
     }
 }
 
+async fn comments_told(w: &World, person: i64) -> usize {
+    let told = listed(&w.cloud.base, person, None).await.unwrap();
+    told.iter()
+        .filter(|notice| notice.kind == "comment")
+        .count()
+}
+
 #[sqlx::test]
 async fn a_comment_its_activity_and_its_notice_come_and_go_together(pool: PgPool) {
     let s = shared(pool.clone()).await;
@@ -55,7 +62,7 @@ async fn a_comment_its_activity_and_its_notice_come_and_go_together(pool: PgPool
     assert!(comments(&mut c, &ctx, s.node).await.unwrap().is_empty());
     assert_eq!(activity(&mut c, &ctx, s.node).await.unwrap().len(), before);
     drop(c);
-    assert_eq!(unread(&s.w.cloud.base, s.ann).await.unwrap(), 0);
+    assert_eq!(comments_told(&s.w, s.ann).await, 0);
 
     let mut tx = db.begin();
     let said = history::comment(&mut tx, &ctx, s.node, " nice ")
@@ -71,7 +78,7 @@ async fn a_comment_its_activity_and_its_notice_come_and_go_together(pool: PgPool
         ("commented", Some(s.bob))
     );
     for (person, notices) in [(s.ann, 1), (s.bob, 0), (s.carl, 0)] {
-        assert_eq!(unread(&s.w.cloud.base, person).await.unwrap(), notices);
+        assert_eq!(comments_told(&s.w, person).await, notices);
     }
 }
 
@@ -203,7 +210,7 @@ async fn the_past_of_a_file_a_rule_forbids_to_read_is_refused_and_not_told(pool:
         .await
         .unwrap();
 
-    assert_eq!(unread(&s.w.cloud.base, s.bob).await.unwrap(), 0);
+    assert_eq!(comments_told(&s.w, s.bob).await, 0);
     let ctx = Ctx::person(s.bob, &s.w.cloud.iam);
     let mut tx = s.w.cloud.base.begin();
     let c = tx.conn().await.unwrap();
