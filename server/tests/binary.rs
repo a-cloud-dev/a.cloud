@@ -118,6 +118,21 @@ async fn created_users_can_log_in(server: &mut Running) {
     assert_eq!(server.send(Request::get("/files")).await.0, 200);
 }
 
+#[tokio::test(flavor = "multi_thread")]
+async fn the_roles_of_the_command_choose_the_background_jobs() {
+    let roles = |named: &str| [("ACLOUD_ROLES", named.to_owned())];
+    let (mcp, files) = (roles("mcp"), roles("files"));
+    let sweeping = Running::start_as(&["serve", "--roles=files"], &mcp);
+    let other = Running::start_as(&["serve", "--roles=mcp"], &files);
+    let (sweeping, other) = tokio::join!(sweeping, other);
+
+    the_sweep_runs_inside_the_server(&sweeping);
+    tokio::time::sleep(Duration::from_secs(3)).await;
+
+    let log = std::fs::read_to_string(&other.log).expect("log");
+    assert!(!log.contains("storage swept"), "{log}");
+}
+
 fn the_sweep_runs_inside_the_server(server: &Running) {
     let deadline = Instant::now() + Duration::from_secs(30);
     while Instant::now() < deadline {

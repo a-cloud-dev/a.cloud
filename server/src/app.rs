@@ -67,24 +67,25 @@ fn register_ticks(ticks: &mut laravel::task::Ticks, config: &laravel::config::Co
         .name("plugin-work")
         .when(|host| matches!(host, Host::Command(_)));
     let interval = config.section::<CloudConfig>().sweep_interval;
-    let cluster = config.section::<ClusterConfig>();
-    if cluster.has_any_role(&["worker-storage", "files"]) {
-        ticks
-            .every(interval, crate::console::sweep)
-            .name("sweep-storage")
-            .when(|host| matches!(host, Host::Command(_)));
-    }
-    if cluster.has_any_role(&["plugins"]) {
-        ticks
-            .every(seconds(2), crate::console::outgoing_messages)
-            .name("outgoing-messages")
-            .when(|host| matches!(host, Host::Command(_)));
-    }
-    if cluster.has_role("worker-search") {
-        ticks
-            .every(seconds(SEARCH_TICK_SECONDS), crate::console::search_work)
-            .name("search-work")
-            .when(|host| matches!(host, Host::Command(_)));
+    ticks
+        .every(interval, crate::console::sweep)
+        .name("sweep-storage")
+        .when(serves(&["worker-storage", "files"]));
+    ticks
+        .every(seconds(2), crate::console::outgoing_messages)
+        .name("outgoing-messages")
+        .when(serves(&["plugins"]));
+    ticks
+        .every(seconds(SEARCH_TICK_SECONDS), crate::console::search_work)
+        .name("search-work")
+        .when(serves(&["worker-search"]));
+}
+
+fn serves(roles: &'static [&'static str]) -> impl Fn(&Host) -> bool + Send + Sync + 'static {
+    move |host| {
+        let config = laravel::config();
+        let cluster = config.section::<ClusterConfig>();
+        matches!(host, Host::Command(_)) && cluster.has_any_role(roles)
     }
 }
 
