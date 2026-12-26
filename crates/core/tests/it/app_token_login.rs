@@ -192,3 +192,32 @@ async fn a_password_for_something_else_is_noticed_once_until_the_app_has_its_own
     tokens.issue_for(ann, "phone", Some("mail")).await.unwrap();
     assert!(notices.list(ann, 10).await.unwrap().is_empty());
 }
+
+#[sqlx::test]
+async fn single_sign_on_only_closes_the_password_to_clients_but_not_app_passwords(db: PgPool) {
+    let w = world(db);
+    let (ann, root) = (user(&w, "ann").await, user(&w, "root").await);
+    sqlx::query("UPDATE users SET is_admin = TRUE WHERE id = $1")
+        .bind(root)
+        .execute(&w.db)
+        .await
+        .unwrap();
+    let (_, app_password) = w.cloud.tokens.issue(ann, "phone").await.unwrap();
+    let password = "correct horse battery";
+    let signs_in = async |login: &str, secret: &str| {
+        let answer = w.cloud.tokens.authenticate(login, secret, "10.0.0.1").await;
+        answer.map(|_| ())
+    };
+    assert!(signs_in("ann", password).await.is_ok());
+
+    w.cloud.identity.policy.set_sso_only(true).await.unwrap();
+
+    for _ in 0..2 {
+        assert!(matches!(
+            signs_in("ann", password).await,
+            Err(Error::Unauthorized)
+        ));
+    }
+    assert!(signs_in("ann", &app_password).await.is_ok());
+    assert!(signs_in("root", password).await.is_ok());
+}

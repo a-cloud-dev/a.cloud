@@ -22,6 +22,9 @@ pub use policy::{
     resolve_trust,
 };
 
+#[derive(Clone, Copy, Debug)]
+pub struct FilesClosed;
+
 #[derive(FromRow)]
 struct ZoneRow {
     id: String,

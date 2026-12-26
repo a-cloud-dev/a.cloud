@@ -4,8 +4,8 @@ import { useT } from '@/i18n'
 import { Button } from '@/ui/Button'
 import { Card } from '@/ui/Card'
 import { Item, List } from '@/ui/List'
-import { leaveTo } from '@/ui/dom/leave'
 import { LinkIcon } from 'lucide-react'
+import { postConfirmed } from './postConfirmed'
 
 export function IdentitiesCard({ security }: { security: SecurityOverview }) {
   const t = useT()
@@ -34,7 +34,7 @@ export function IdentitiesCard({ security }: { security: SecurityOverview }) {
       {security.linkable.length > 0 ? (
         <div className="flex flex-wrap gap-2">
           {security.linkable.map((provider) => (
-            <Button key={provider.slug} variant="outlined" onClick={() => leaveTo(`/account/sso/${provider.slug}/link`)}>
+            <Button key={provider.slug} variant="outlined" onClick={() => postConfirmed(`/account/sso/${provider.slug}/link`)}>
               {t('sso.identities.link', { name: provider.label })}
             </Button>
           ))}

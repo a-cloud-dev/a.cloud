@@ -1,5 +1,5 @@
 use acloud_base::{Db, set_settings, settings};
-use sqlx::PgPool;
+use sqlx::{PgConnection, PgPool};
 
 use crate::Result;
 use crate::identity::end_what_remembers;
@@ -109,6 +109,18 @@ pub async fn end_everyone_except(db: &PgPool, keep_user: i64) -> Result<u64> {
 
 pub async fn revoke_tokens_of(db: &PgPool, user_id: i64) -> Result<u64> {
     let mut tx = db.begin().await?;
+    let ended = end_access_of(&mut tx, user_id).await?;
+    commit_rights(tx).await?;
+    Ok(ended.app_passwords + ended.agent_tokens)
+}
+
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub struct EndedAccess {
+    pub app_passwords: u64,
+    pub agent_tokens: u64,
+}
+
+pub(crate) async fn end_access_of(tx: &mut PgConnection, user_id: i64) -> Result<EndedAccess> {
     let apps = sqlx::query("DELETE FROM app_tokens WHERE user_id = $1")
         .bind(user_id)
         .execute(&mut *tx)
@@ -117,6 +129,8 @@ pub async fn revoke_tokens_of(db: &PgPool, user_id: i64) -> Result<u64> {
         .bind(user_id)
         .execute(&mut *tx)
         .await?;
-    commit_rights(tx).await?;
-    Ok(apps.rows_affected() + agents.rows_affected())
+    Ok(EndedAccess {
+        app_passwords: apps.rows_affected(),
+        agent_tokens: agents.rows_affected(),
+    })
 }

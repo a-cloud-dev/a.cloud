@@ -31,6 +31,10 @@ impl Policy {
             .await
     }
 
+    pub async fn refuses_password(&self, is_admin: bool) -> Result<bool> {
+        Ok(!is_admin && self.is_sso_only().await?)
+    }
+
     async fn stored(&self, key: &str) -> Result<Option<String>> {
         let mut conn = self.db.acquire().await?;
         Ok(settings(&mut conn, &[key]).await?.remove(key))

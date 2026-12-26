@@ -6,7 +6,7 @@ use tokio::time::{Instant, sleep_until};
 
 use super::Tokens;
 use crate::Result;
-use crate::identity::second_factor_applies;
+use crate::identity::{Policy, second_factor_applies};
 use crate::users::User;
 
 const STILL_SIGNED_IN: &str = include_str!("../../sql/tokens/still_signed_in.sql");
@@ -133,9 +133,14 @@ impl Tokens {
             .bind(password)
             .fetch_optional(&self.db)
             .await?;
-        let needs_more = found.is_some()
-            && password.is_some()
-            && second_factor_applies(&self.db, sign_in.person).await?;
+        let needs_more = match &found {
+            Some(user) if password.is_some() => {
+                let closed = Policy::new(self.db.clone());
+                closed.refuses_password(user.is_admin).await?
+                    || second_factor_applies(&self.db, user.id).await?
+            }
+            _ => false,
+        };
         if found.is_none() || needs_more {
             self.kept.forget(key);
             return Ok(None);

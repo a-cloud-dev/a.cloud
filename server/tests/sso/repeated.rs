@@ -90,7 +90,7 @@ async fn an_ended_sign_in_finishes_no_link_to_a_provider(app: Application) {
         .form([("login", "ann"), ("password", support::PASSWORD)])
         .await;
     let begun = app
-        .get("/account/sso/keycloak/link")
+        .post("/account/sso/keycloak/link")
         .with_cookies_from(&signed_in)
         .await;
     let device = signed_in.session("device").expect("a listed sign-in");

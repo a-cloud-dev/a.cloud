@@ -11,7 +11,7 @@ export const deAdminPlatform = {
   'admin.network.blobs': 'Blob-Backend',
   'admin.network.eventBus': 'Event-Bus',
   'admin.network.zones': 'Netzwerkzonen',
-  'admin.network.zonesBody': 'Ein höherer Rang bedeutet höheres Vertrauen. Anfragen aus passenden CIDRs oder vertrauenswürdigen Proxy-Headern erhalten diese Zone, sofern nicht per --zone fixiert.',
+  'admin.network.zonesBody': 'Ein höherer Rang bedeutet höheres Vertrauen. Eine Anfrage erhält ihre Zone durch ihren Adressbereich oder durch einen Header eines vertrauenswürdigen Proxys (TRUSTED_PROXIES), und wenn nichts passt die niedrigste Zone, sofern der Server nicht per --zone fixiert ist.',
   'admin.network.zoneLabel': 'Bezeichnung',
   'admin.network.zoneRank': 'Rang',
   'admin.network.zoneCidrs': 'CIDRs (kommagetrennt)',

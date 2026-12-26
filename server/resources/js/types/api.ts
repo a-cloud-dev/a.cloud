@@ -122,7 +122,7 @@ export type AuditSettings = { retentionDays: number, };
 
 export type ChallengeView = { hasTotp: boolean, hasPasskey: boolean, };
 
-export type ChangePasswordRequest = { currentPassword: string, newPassword: string, };
+export type ChangePasswordRequest = { currentPassword: string, newPassword: string, endAppAccess: boolean, };
 
 export type ChooseFileRequest = { node: number, write: boolean, };
 
