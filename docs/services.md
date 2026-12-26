@@ -10,7 +10,7 @@ One repository, one version, one release. A service that faces hostile input or 
 | embed | embeddings and reranker for search | no | `deploy/compose.embed.yml`, `deploy/embed.md` |
 | db | PostgreSQL | yes | `deploy/compose.yml` |
 
-`COMPOSE_PROFILES` chooses the optional services. `deploy/docker-compose.enterprise.yml` and `deploy/helm` run the cloud image several times with different roles (`ACLOUD_ROLES`, `ACLOUD_ZONE`).
+`deploy/docker-compose.enterprise.yml` and `deploy/helm` run the cloud image several times with different roles (`ACLOUD_ROLES`, `ACLOUD_ZONE`). Both need an S3 bucket that exists already: a.cloud does not create it. The Compose file publishes one port for each of its two web services, so each runs once; set `TRUSTED_PROXIES` to the address of the reverse proxy in front of them.
 
 The private network is not the protection. Only the reverse proxy is published.
 
