@@ -1,21 +1,19 @@
-use acloud_base::Db;
 use acloud_base::notices::forget_app;
+use acloud_base::{Db, Tx};
 use acloud_store::Stores;
 use serde_json::json;
 use sqlx::PgConnection;
 
+use super::audit::record;
+use super::indexing::forget_entries;
 use super::{CapabilityError, CapabilityResult};
 use crate::Cloud;
-use crate::plugins::commit_rights_of;
-use crate::secret::unix_now;
 
-const RECORD: &str = include_str!("../../sql/plugins/record_component_audit.sql");
+const ENTRIES: &str = "SELECT id FROM plugin_search_entries WHERE plugin_id = $1";
 
-pub(crate) const APP_DATA: [&str; 18] = [
+pub(crate) const APP_DATA: [&str; 17] = [
     "DELETE FROM plugin_work WHERE plugin_id = $1",
     "DELETE FROM plugin_job_schedules WHERE plugin_id = $1",
-    "DELETE FROM search_doc WHERE kind = 9
-        AND ref_id IN (SELECT id FROM plugin_search_entries WHERE plugin_id = $1)",
     "DELETE FROM plugin_search_entries WHERE plugin_id = $1",
     "DELETE FROM plugin_blobs WHERE plugin_id = $1",
     "DELETE FROM plugin_file_grants WHERE plugin_id = $1",
@@ -33,14 +31,17 @@ pub(crate) const APP_DATA: [&str; 18] = [
     "DELETE FROM plugin_data_owners WHERE plugin_id = $1",
 ];
 
-async fn forget_services(tx: &mut PgConnection, plugin: &str) -> crate::Result<()> {
+async fn forget_services(tx: &mut Tx, plugin: &str) -> crate::Result<()> {
+    let entries: Vec<i64> = sqlx::query_scalar(ENTRIES)
+        .bind(plugin)
+        .fetch_all(tx.conn().await?)
+        .await?;
+    forget_entries(tx, &entries).await?;
+    let c = tx.conn().await?;
     for statement in APP_DATA {
-        sqlx::query(statement)
-            .bind(plugin)
-            .execute(&mut *tx)
-            .await?;
+        sqlx::query(statement).bind(plugin).execute(&mut *c).await?;
     }
-    forget_app(tx, plugin).await
+    forget_app(c, plugin).await
 }
 
 pub async fn purge_app(
@@ -64,10 +65,10 @@ pub async fn purge_app(
     acloud_store::lock_app(connection, app).await?;
     refuse_installed(connection, app).await?;
     refuse_unless_removed(connection, app).await?;
-    forget_services(connection, app).await?;
+    forget_services(&mut tx, app).await?;
     acloud_store::forget(&mut tx, app).await?;
     record_purge(tx.conn().await?, app, operator).await?;
-    commit_rights_of(tx).await?;
+    tx.commit().await?;
     Ok(())
 }
 
@@ -100,14 +101,13 @@ async fn refuse_unless_removed(tx: &mut PgConnection, plugin: &str) -> Capabilit
 }
 
 async fn record_purge(tx: &mut PgConnection, plugin: &str, operator: i64) -> CapabilityResult<()> {
-    sqlx::query(RECORD)
-        .bind(unix_now())
-        .bind(operator)
-        .bind("component.purge_data")
-        .bind("ok")
-        .bind(plugin)
-        .bind(json!({}))
-        .execute(tx)
-        .await?;
+    record(
+        tx,
+        Some(operator),
+        "component.purge_data",
+        plugin,
+        json!({}),
+    )
+    .await?;
     Ok(())
 }

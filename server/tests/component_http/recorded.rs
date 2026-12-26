@@ -1,8 +1,9 @@
 use std::collections::{BTreeMap, BTreeSet};
 
 use acloud_api::{ROUTES, Trail};
+use acloud_base::Ask;
+use acloud_base::audit::{Filter, Recorded, search};
 use acloud_core::Cloud;
-use acloud_core::identity::{AuditEvent, AuditFilter};
 use laravel::testing::prelude::*;
 use serde_json::{Value, json};
 
@@ -108,11 +109,13 @@ async fn calls_of_rules(world: &World) -> Vec<Call> {
     ]
 }
 
-async fn newest(world: &World, count: i64) -> Vec<AuditEvent> {
+pub async fn newest(world: &World, count: u16) -> Vec<Recorded> {
     let cloud = world.app.resolve::<Cloud>().await;
-    let filter = AuditFilter::default();
-    let found = cloud.identity.audit.search(&filter, count);
-    found.await.expect("audit events")
+    let filter = Filter::default();
+    let mut connection = cloud.base.connection().await.expect("connection");
+    let ask = Ask::first(count);
+    let found = search(&mut connection, &filter, &ask);
+    found.await.expect("audit events").items
 }
 
 fn written_by_the_core() -> BTreeMap<String, &'static str> {

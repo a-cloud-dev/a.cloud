@@ -17,7 +17,6 @@ groups = ["group_members", "groups"]
 home = ["user_preferences"]
 iam = ["iam_rules"]
 identity = [
-    "audit_events",
     "identities",
     "known_devices",
     "login_sessions",
@@ -68,8 +67,6 @@ plugins = [
     "plugin_registries",
     "plugin_resource_shares",
     "plugin_resources",
-    "plugin_rights_nodes",
-    "plugin_rights_revision",
     "plugin_search_entries",
     "plugin_secrets",
     "plugin_servers",
@@ -77,14 +74,6 @@ plugins = [
     "plugin_webhooks",
     "plugin_work",
     "plugins",
-]
-search = [
-    "search_chunk",
-    "search_chunk_vec",
-    "search_doc",
-    "search_embedding_cache",
-    "search_extract_cache",
-    "search_outbox",
 ]
 tokens = ["app_tokens", "login_flows"]
 users = ["user_avatars", "user_invitations", "users"]

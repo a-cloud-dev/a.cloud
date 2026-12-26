@@ -38,7 +38,7 @@ pub async fn sweep(cloud: Inject<Cloud>) -> laravel::Result<()> {
 }
 
 async fn prune_records(cloud: &Cloud) -> acloud_base::Result<()> {
-    let purged = cloud.identity.audit.purge_expired().await?;
+    let purged = acloud_base::audit::purge_expired(&cloud.base).await?;
     let idle = cloud.identity.sessions.prune_idle().await?;
     tracing::info!(purged, idle, "identity records pruned");
     prune_agent_calls(cloud).await

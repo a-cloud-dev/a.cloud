@@ -1,9 +1,7 @@
-import { useState } from 'react'
-import { router } from '@inertiajs/react'
-import { httpApi } from '@/http/client'
-import { useRequest } from '@/http/useRequest'
+import { useRef, useState } from 'react'
 import type { SearchKind, SearchSettings } from '@/types/api'
 import { useT } from '@/i18n'
+import { serverError } from '@/i18n/serverErrors'
 import { Button } from '@/ui/Button'
 import { Callout } from '@/ui/Callout'
 import { Card } from '@/ui/Card'
@@ -11,32 +9,39 @@ import { TextField, Switch } from '@/ui/Fields'
 import { SettingRow } from '@/ui/SettingRow'
 import { RadioList } from '@/ui/RadioList'
 import { StatusChip } from '@/ui/kit'
-import { notify } from '@/ui/dom/snackbar'
+import { useSettingsForm } from '@/ui/hooks/useSettingsForm'
 import { ConfirmRemoteDialog } from './ConfirmRemoteDialog'
 import { draftOf, isReady, needsConfirmation, requestOf, startingKinds, type Draft } from './model'
 
 export function EmbeddingsCard({ settings }: { settings: SearchSettings }) {
   const t = useT()
   const saved = settings.embeddings
-  const [typed, setTyped] = useState<Partial<Draft>>({})
   const [confirming, setConfirming] = useState(false)
-  const { busy, error, run, reset } = useRequest()
-  const draft: Draft = { ...draftOf(saved), ...typed }
-  const dirty = JSON.stringify(draft) !== JSON.stringify(draftOf(saved))
-  const save = (confirmRemote: boolean, kinds: SearchKind[] | null) =>
-    run(async () => {
-      try {
-        await httpApi.updateSearchSettings(requestOf(draft, confirmRemote, kinds))
-      } finally {
-        setConfirming(false)
-      }
-      router.reload({ only: ['settings'] })
-      notify(t('admin.search.saved'))
-    })
-  const submit = () => (needsConfirmation(saved, draft) ? setConfirming(true) : void save(false, null))
+  const consent = useRef<{ confirmRemote: boolean; kinds: SearchKind[] | null }>({ confirmRemote: false, kinds: null })
+  const form = useSettingsForm<Draft>({
+    start: draftOf(saved),
+    address: '/admin/search/settings',
+    saved: t('admin.search.saved'),
+    request: (typed) => requestOf(typed, consent.current.confirmRemote, consent.current.kinds),
+    settled: (typed) => {
+      setConfirming(false)
+      return typed
+    },
+    refused: () => {
+      setConfirming(false)
+      return t('admin.search.failed')
+    },
+  })
+  const draft = form.data
+  const error = serverError(t, Object.values(form.errors)[0])
+  const save = (confirmRemote: boolean, kinds: SearchKind[] | null) => {
+    consent.current = { confirmRemote, kinds }
+    form.save()
+  }
+  const submit = () => (needsConfirmation(saved, draft) ? setConfirming(true) : save(false, null))
   const patch = (next: Partial<Draft>) => {
-    setTyped({ ...typed, ...next })
-    if (error) reset()
+    form.patch(next)
+    form.clearErrors()
   }
   return (
     <Card title={t('admin.search.title')} description={t('admin.search.cardBody')}>
@@ -77,11 +82,11 @@ export function EmbeddingsCard({ settings }: { settings: SearchSettings }) {
       {saved.remote && saved.confirmedBy !== null ? <StatusChip label={t('admin.search.confirmedBy', { id: saved.confirmedBy })} signal="blue" /> : null}
       {error ? <Callout tone="warning" title={t('admin.search.failed')}>{error}</Callout> : null}
       <div>
-        <Button variant="filled" disabled={!dirty || !isReady(draft) || busy} onClick={submit}>
+        <Button variant="filled" disabled={!form.isDirty || !isReady(draft) || form.processing} onClick={submit}>
           {t('common.save')}
         </Button>
       </div>
-      {confirming ? <ConfirmRemoteDialog endpoint={draft.endpoint.trim()} initial={startingKinds(saved)} busy={busy} onConfirm={(kinds) => void save(true, kinds)} onCancel={() => setConfirming(false)} /> : null}
+      {confirming ? <ConfirmRemoteDialog endpoint={draft.endpoint.trim()} initial={startingKinds(saved)} busy={form.processing} onConfirm={(kinds) => save(true, kinds)} onCancel={() => setConfirming(false)} /> : null}
     </Card>
   )
 }

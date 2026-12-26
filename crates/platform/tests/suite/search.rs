@@ -1,9 +1,13 @@
 use std::collections::BTreeMap;
 use std::time::{Duration, SystemTime, UNIX_EPOCH};
 
+use acloud_base::Ctx;
+use acloud_core::access::{
+    ExposurePolicy, NetworkZone, OutsideUi, TargetKind, TrustContext, ZoneSnapshot,
+};
 use acloud_core::capabilities::{Claim, Delivery, Work};
-use acloud_core::search::{Kind, Mode, Patience, Request};
 use acloud_runtime::{Budget, Identity, Val};
+use acloud_search::{Among, Kind, Mode, Patience, Query};
 use tokio_util::sync::CancellationToken;
 
 use crate::harness::{Env, NOTES, OTHER, SCOPE};
@@ -20,10 +24,9 @@ pub(crate) async fn index(env: &Env) {
         .unwrap();
 }
 
-pub(crate) async fn found(env: &Env, user: i64, query: &str) -> Vec<String> {
-    let request = Request {
-        user,
-        query: query.to_owned(),
+fn asked(query: &str) -> Query {
+    Query {
+        text: query.to_owned(),
         mode: Mode::Full,
         patience: Patience::Longer,
         kinds: vec![Kind::Plugin],
@@ -33,13 +36,14 @@ pub(crate) async fn found(env: &Env, user: i64, query: &str) -> Vec<String> {
         before: None,
         within: None,
         now: 1_800_000_000,
-    };
-    let answer = env
-        .cloud
-        .search
-        .search_in_zone(&request, &[Kind::Plugin])
-        .await
-        .unwrap();
+    }
+}
+
+pub(crate) async fn found(env: &Env, user: i64, query: &str) -> Vec<String> {
+    let asked = asked(query);
+    let ctx = Ctx::person(user, &env.cloud.iam);
+    let search = &env.cloud.search;
+    let answer = search.find(&ctx, &Among::EVERYTHING, &asked).await.unwrap();
     assert!(answer.late.is_empty(), "{:?}", answer.late);
     let mut titles: Vec<String> = answer
         .groups
@@ -77,6 +81,59 @@ async fn an_entry_is_found_only_by_who_may_see_what_it_is_about() {
     env.notes(&[&["unindex", "e1"]]).await;
     index(&env).await;
     assert!(found(&env, env.ada, "zeppelin").await.is_empty());
+}
+
+fn closed_outside_the_office(app: &str) -> ZoneSnapshot {
+    let zone = |id: &str, rank| NetworkZone {
+        id: id.to_owned(),
+        label: id.to_owned(),
+        rank,
+        cidrs: Vec::new(),
+        proxy_header_value: String::new(),
+    };
+    let policy = ExposurePolicy {
+        target_kind: TargetKind::Plugin,
+        target_id: app.to_owned(),
+        min_zone_id: "office".to_owned(),
+        outside_ui: OutsideUi::Hide,
+        mask_metadata: true,
+        allow_cross_zone_write_only: false,
+    };
+    ZoneSnapshot {
+        zones: vec![zone("public", 0), zone("office", 10)],
+        policies: BTreeMap::from([((TargetKind::Plugin, app.to_owned()), policy)]),
+        refused: Vec::new(),
+    }
+}
+
+async fn told(env: &Env, snapshot: &ZoneSnapshot, rank: i32, query: &str) -> serde_json::Value {
+    let trust = TrustContext {
+        zone_id: String::new(),
+        zone_label: String::new(),
+        rank,
+        bound_by_container: false,
+    };
+    let place = (snapshot, &trust);
+    let answer = env.cloud.find_in_trust(env.ada, &asked(query), place).await;
+    let mut told = serde_json::to_value(answer.unwrap()).unwrap();
+    told["tookMs"] = 0.into();
+    told
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn an_app_closed_at_this_place_leaves_no_trace_in_the_search() {
+    let env = Env::new().await;
+    let put: &[&str] = &["index", "e1", "p1", "Quarterly zeppelin"];
+    env.notes(&[&["register", "page", "p1"], put]).await;
+    index(&env).await;
+    let snapshot = closed_outside_the_office(NOTES);
+
+    let outside = told(&env, &snapshot, 0, "zeppelin").await;
+    let unknown = told(&env, &snapshot, 0, "nowhereword").await;
+    let inside = told(&env, &snapshot, 10, "zeppelin").await;
+
+    assert_eq!(outside, unknown);
+    assert_eq!(inside["groups"][0]["total"], 1);
 }
 
 #[tokio::test(flavor = "multi_thread")]

@@ -1,8 +1,12 @@
 use acloud_api::{SearchBackfill, SearchBacklog, SearchEmbeddingSettings, SearchSettings};
+use acloud_base::Ctx;
 use acloud_core::Cloud;
 use acloud_core::capabilities::Capabilities;
 use acloud_core::plugins::DEFAULT_COMPONENT_SCOPE;
-use acloud_core::search::{EmbeddingChange, EmbeddingSettings, Kind};
+use acloud_search::{
+    EmbeddingChange, EmbeddingSettings, Kind, Progress, backlog, configure, embeddings, progress,
+    start_backfill,
+};
 use laravel::inertia::{self, Page};
 use laravel::prelude::*;
 
@@ -46,7 +50,7 @@ fn settings_view(found: &EmbeddingSettings) -> SearchEmbeddingSettings {
     }
 }
 
-fn backfill_view(found: &acloud_core::search::backfill::Progress) -> SearchBackfill {
+fn backfill_view(found: &Progress) -> SearchBackfill {
     SearchBackfill {
         running: found.running,
         queued: found.queued,
@@ -58,16 +62,18 @@ fn backfill_view(found: &acloud_core::search::backfill::Progress) -> SearchBackf
 }
 
 async fn view(cloud: &Cloud) -> Result<SearchSettings> {
-    let backlog = cloud.search.backlog().await?;
+    let has_vectors = cloud.search.has_vectors().await?;
+    let mut connection = cloud.base.connection().await?;
+    let backlog = backlog(&mut connection).await?;
     Ok(SearchSettings {
-        embeddings: settings_view(&cloud.search.embedding_settings().await?),
-        backfill: backfill_view(&cloud.search.backfill_progress().await?),
+        embeddings: settings_view(&embeddings(&mut connection).await?),
+        backfill: backfill_view(&progress(&mut connection).await?),
         backlog: SearchBacklog {
             pending: backlog.pending,
             claimed: backlog.claimed,
             dead: backlog.dead,
         },
-        vectors_available: cloud.search.vectors_ready().await?,
+        vectors_available: has_vectors,
         embedder_available: cloud.search.has_embedder(),
     })
 }
@@ -89,38 +95,38 @@ pub async fn update(
     Authenticated(account): Authenticated<Account>,
     cloud: Inject<Cloud>,
     Valid(input): Valid<Embeddings>,
-) -> Result<Json<SearchSettings>> {
+) -> Result<Redirect> {
     let kinds = input.kinds.map(|names| {
         names
             .iter()
             .filter_map(|name| Kind::parse(name))
             .collect::<Vec<_>>()
     });
-    cloud
-        .search
-        .configure_embeddings(
-            account.user.id,
-            &EmbeddingChange {
-                enabled: input.enabled,
-                remote: input.remote,
-                endpoint: input.endpoint.unwrap_or_default(),
-                model: input.model.unwrap_or_default(),
-                rerank: input.rerank,
-                confirm_remote: input.confirm_remote,
-                kinds,
-            },
-        )
-        .await?;
+    let change = EmbeddingChange {
+        enabled: input.enabled,
+        remote: input.remote,
+        endpoint: input.endpoint.unwrap_or_default(),
+        model: input.model.unwrap_or_default(),
+        rerank: input.rerank,
+        confirm_remote: input.confirm_remote,
+        kinds,
+    };
+    let ctx = Ctx::person(account.user.id, &cloud.iam);
+    let mut tx = cloud.base.begin();
+    configure(&mut tx, &ctx, &change).await?;
+    tx.commit().await?;
 
-    Ok(Json(view(&cloud).await?))
+    Ok(Redirect::back())
 }
 
-pub async fn backfill(cloud: Inject<Cloud>) -> Result<Json<SearchSettings>> {
-    cloud.search.backfill_start().await?;
+pub async fn backfill(cloud: Inject<Cloud>) -> Result<Redirect> {
+    let mut tx = cloud.base.begin();
+    start_backfill(&mut tx, cloud.search.sources()).await?;
+    tx.commit().await?;
     Capabilities::new(cloud.db.clone())
         .request_reindex(DEFAULT_COMPONENT_SCOPE, DEFAULT_COMPONENT_SCOPE)
         .await
         .map_err(|error| laravel::Error::new(500, error))?;
 
-    Ok(Json(view(&cloud).await?))
+    Ok(Redirect::back())
 }

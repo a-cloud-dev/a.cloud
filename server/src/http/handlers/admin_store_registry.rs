@@ -31,17 +31,12 @@ fn map_error(error: PluginError) -> Failure {
         | PluginError::InvalidSignature(msg) => Failure::invalid("registry", msg),
         PluginError::NotFound(_) => Failure::from(laravel::abort(404)),
         PluginError::Core(err) => Failure::from(err),
-        other => Failure::from(laravel::Error::new(502, other)),
+        other => Failure::invalid("registry", other.to_string()),
     }
 }
 
 fn require_registry_key(key: &str) -> Result<()> {
-    require_public_key(key).map_err(|_| {
-        Failure::invalid(
-            "publicKeyEd25519",
-            "a registry needs its Ed25519 public key (64 hex characters) so that its packages can be verified",
-        )
-    })
+    require_public_key(key).map_err(|_| Failure::invalid("publicKeyEd25519", "invalid"))
 }
 
 pub async fn add_registry(
@@ -49,9 +44,8 @@ pub async fn add_registry(
     cloud: Inject<Cloud>,
     client: Inject<RegistryClient>,
     Valid(input): Valid<RegistryInput>,
-) -> Result<Json<PluginRegistryView>> {
+) -> Result<Redirect> {
     let id = slugify(&input.name);
-    let url = input.url.trim().to_owned();
     let pub_key = input
         .public_key_ed25519
         .as_deref()
@@ -62,10 +56,10 @@ pub async fn add_registry(
     let created = cloud
         .plugins
         .upsert_registry(&PluginRegistry {
-            id: id.clone(),
+            id,
             name: input.name.trim().to_owned(),
-            url: url.clone(),
-            public_key_ed25519: pub_key.clone(),
+            url: input.url.trim().to_owned(),
+            public_key_ed25519: pub_key,
             enabled: true,
             etag: String::new(),
             cached_index_json: json!({}),
@@ -74,14 +68,7 @@ pub async fn add_registry(
         })
         .await?;
     let _ = sync::sync(&cloud, &client, &created).await;
-    let fresh = cloud
-        .plugins
-        .list_registries()
-        .await?
-        .into_iter()
-        .find(|row| row.id == id)
-        .unwrap_or(created);
-    Ok(Json(registry_view(&fresh)))
+    Ok(Redirect::back())
 }
 
 pub async fn sync_registry(
@@ -89,7 +76,7 @@ pub async fn sync_registry(
     Params(id): Params<String>,
     cloud: Inject<Cloud>,
     client: Inject<RegistryClient>,
-) -> Result<Json<PluginStoreView>> {
+) -> Result<Redirect> {
     let reg = cloud
         .plugins
         .list_registries()
@@ -105,7 +92,7 @@ pub async fn sync_registry(
             SyncError::Core(error) => error.into(),
             other => Failure::invalid("registry", other.to_string()),
         })?;
-    Ok(Json(store_view(&cloud).await?))
+    Ok(Redirect::back())
 }
 
 pub(crate) async fn store_view(cloud: &Cloud) -> Result<PluginStoreView> {

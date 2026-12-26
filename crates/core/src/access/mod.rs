@@ -10,8 +10,8 @@ use std::sync::Arc;
 use sqlx::{FromRow, PgConnection, PgPool};
 
 use crate::error::{Error, Result};
-use crate::plugins::{Kept, Proof, commit_rights};
 use crate::secret::unix_now;
+use acloud_base::rights::{Kept, Proof, commit_rights};
 
 pub use model::{
     AccessDecision, ExposurePolicy, NetworkZone, OutsideUi, SUITE_APPS, TargetKind, TrustContext,

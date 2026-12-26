@@ -1,7 +1,6 @@
 use serde_json::json;
 
-use crate::identity::Outcome;
-use crate::secret::unix_now;
+use acloud_base::audit::{Event, Outcome, append, text_details};
 
 use super::super::Plugins;
 use super::generations::{Generation, load_graph};
@@ -10,7 +9,6 @@ use super::resolve::ArtifactRef;
 const ACTIVE: &str = include_str!("../../../sql/plugins/active_component_number.sql");
 const BLOBS: &str = include_str!("../../../sql/plugins/load_component_blobs.sql");
 const NUMBERS: &str = include_str!("../../../sql/plugins/component_generation_numbers.sql");
-const RECORD: &str = include_str!("../../../sql/plugins/record_component_audit.sql");
 
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct ComponentBlob {
@@ -95,19 +93,17 @@ impl Plugins {
         scope: &str,
         failure: &ComponentFailure,
     ) -> crate::Result<()> {
-        sqlx::query(RECORD)
-            .bind(unix_now())
-            .bind(failure.actor)
-            .bind(if failure.denied {
-                "component.deny"
-            } else {
-                "component.fail"
-            })
-            .bind(Outcome::Fail.as_str())
-            .bind(&failure.plugin)
-            .bind(json!({"scope": scope, "reason": failure.reason}))
-            .execute(&self.db)
-            .await?;
+        let action = if failure.denied {
+            "component.deny"
+        } else {
+            "component.fail"
+        };
+        let details = json!({"scope": scope, "reason": failure.reason});
+        let plugin = &failure.plugin;
+        let event = Event::new(failure.actor, action, Outcome::Fail)
+            .about("component", plugin, plugin)
+            .with(text_details(details));
+        append(&mut *self.db.acquire().await?, &[event]).await?;
         Ok(())
     }
 }

@@ -2,7 +2,7 @@ use super::Resources;
 use std::collections::hash_map::Entry;
 use std::collections::{BTreeSet, HashMap};
 
-use sqlx::PgPool;
+use sqlx::{PgConnection, PgPool};
 
 use crate::capabilities::{CapabilityError, CapabilityResult, Invocation};
 use crate::iam::plugin::{Granted, Key, PluginKind, PluginRules, Shown, declared_kinds};
@@ -33,7 +33,7 @@ pub(crate) struct Declarations(HashMap<Question, Option<PluginKind>>);
 impl Declarations {
     async fn of(
         &mut self,
-        db: &PgPool,
+        db: &mut PgConnection,
         audience: &Audience<'_>,
         kind: &str,
     ) -> Result<Option<&PluginKind>, sqlx::Error> {
@@ -82,7 +82,7 @@ impl Resources {
 impl Audience<'_> {
     pub(crate) async fn who_sees(
         &self,
-        db: &PgPool,
+        db: &mut PgConnection,
         rules: &PluginRules,
         declarations: &mut Declarations,
         subjects: &[Subject],
@@ -93,11 +93,13 @@ impl Audience<'_> {
             return Ok(BTreeSet::new());
         }
         for (kind, id) in subjects {
-            let Some(declared) = declarations.of(db, self, kind).await? else {
+            let Some(declared) = declarations.of(&mut *db, self, kind).await? else {
                 return Ok(BTreeSet::new());
             };
             let asked: Vec<i64> = remaining.iter().copied().collect();
-            remaining = self.holders(db, rules, (declared, id), &asked).await?;
+            remaining = self
+                .holders(&mut *db, rules, (declared, id), &asked)
+                .await?;
         }
         Ok(remaining)
     }
@@ -116,7 +118,7 @@ impl Audience<'_> {
 
     async fn holders(
         &self,
-        db: &PgPool,
+        db: &mut PgConnection,
         rules: &PluginRules,
         (declared, id): (&PluginKind, &str),
         people: &[i64],

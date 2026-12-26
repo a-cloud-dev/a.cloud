@@ -1,8 +1,9 @@
+use acloud_base::rights::noting_rights;
 use acloud_core::capabilities::{
     CapabilityError, LiveSubject, PeopleAsked, Principal, Resource, Watcher,
 };
 use acloud_core::iam::{Condition, Effect, RuleFields};
-use acloud_core::plugins::{ComponentGrant, noting_rights};
+use acloud_core::plugins::ComponentGrant;
 use acloud_core::testing::rights::raising_tables;
 
 use crate::everyone::set_disabled;

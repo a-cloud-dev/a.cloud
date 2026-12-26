@@ -1,14 +1,20 @@
 mod access;
 mod blobs;
 mod capability;
+mod config;
 mod convert;
 mod directory;
+mod events;
 mod files;
 mod http;
+mod identity;
+mod jobs;
 mod live;
+mod log;
+mod mail_submission;
 mod notifications;
-mod outgoing;
 mod outward;
+mod peers;
 mod reading;
 mod search;
 mod secrets;
@@ -17,8 +23,8 @@ mod session;
 mod sql;
 #[cfg(feature = "testing")]
 pub mod testing;
+mod transactions;
 mod webhooks;
-mod work;
 
 use std::sync::Arc;
 
@@ -40,32 +46,62 @@ pub use search::entry_page;
 
 pub const WIT: [(&str, &str); 21] = [
     ("types", include_str!("../wit/types.wit")),
-    ("webhooks", include_str!("../wit/webhooks.wit")),
-    ("transactions", include_str!("../wit/transactions.wit")),
-    ("identity", include_str!("../wit/identity.wit")),
+    (
+        "webhooks",
+        <webhooks::Webhooks as capability::Capability>::ABOUT.wit,
+    ),
+    (
+        "transactions",
+        <transactions::Transactions as capability::Capability>::ABOUT.wit,
+    ),
+    (
+        "identity",
+        <identity::Identity as capability::Capability>::ABOUT.wit,
+    ),
     ("authorization", include_str!("../wit/authorization.wit")),
-    ("sql", include_str!("../wit/sql.wit")),
-    ("config", include_str!("../wit/config.wit")),
-    ("log", include_str!("../wit/log.wit")),
-    ("peers", include_str!("../wit/peers.wit")),
-    ("events", include_str!("../wit/events.wit")),
-    ("jobs", include_str!("../wit/jobs.wit")),
-    ("notifications", include_str!("../wit/notifications.wit")),
-    ("directory", include_str!("../wit/directory.wit")),
-    ("search", include_str!("../wit/search.wit")),
-    ("live", include_str!("../wit/live.wit")),
-    ("blobs", include_str!("../wit/blobs.wit")),
+    ("sql", <sql::Sql as capability::Capability>::ABOUT.wit),
+    (
+        "config",
+        <config::Config as capability::Capability>::ABOUT.wit,
+    ),
+    ("log", <log::Log as capability::Capability>::ABOUT.wit),
+    ("peers", <peers::Peers as capability::Capability>::ABOUT.wit),
+    (
+        "events",
+        <events::Events as capability::Capability>::ABOUT.wit,
+    ),
+    ("jobs", <jobs::Jobs as capability::Capability>::ABOUT.wit),
+    (
+        "notifications",
+        <notifications::Notifications as capability::Capability>::ABOUT.wit,
+    ),
+    (
+        "directory",
+        <directory::Directory as capability::Capability>::ABOUT.wit,
+    ),
+    (
+        "search",
+        <search::Search as capability::Capability>::ABOUT.wit,
+    ),
+    ("live", <live::Live as capability::Capability>::ABOUT.wit),
+    ("blobs", <blobs::Blobs as capability::Capability>::ABOUT.wit),
     (
         "mail-submission",
-        include_str!("../wit/mail-submission.wit"),
+        <mail_submission::Mail as capability::Capability>::ABOUT.wit,
     ),
     (
         "secrets",
         <secrets::Secrets as capability::Capability>::ABOUT.wit,
     ),
-    ("servers", include_str!("../wit/servers.wit")),
+    (
+        "servers",
+        <servers::Servers as capability::Capability>::ABOUT.wit,
+    ),
     ("files", include_str!("../wit/files.wit")),
-    ("http-client", include_str!("../wit/http-client.wit")),
+    (
+        "http-client",
+        <http::Gateway as capability::Capability>::ABOUT.wit,
+    ),
 ];
 
 #[derive(Debug, thiserror::Error)]
@@ -80,7 +116,6 @@ pub struct Platform {
     capabilities: Capabilities,
     sql: Stores,
     interfaces: Vec<PlatformInterface>,
-    gateway: Arc<http::Gateway>,
     routes: capability::Routes,
 }
 
@@ -102,12 +137,52 @@ impl Platform {
         sql: Stores,
         outbound: Outbound,
     ) -> Result<Arc<Self>, PlatformError> {
+        let routes: capability::Routes = Arc::new([
+            Box::new(secrets::Secrets {
+                secrets: capabilities.secrets.clone(),
+                keys: capabilities.keys.clone(),
+            }),
+            Box::new(events::Events),
+            Box::new(jobs::Jobs),
+            Box::new(notifications::Notifications),
+            Box::new(search::Search),
+            Box::new(sql::Sql),
+            Box::new(transactions::Transactions),
+            Box::new(log::Log),
+            Box::new(peers::Peers {
+                host: capabilities.clone(),
+            }),
+            Box::new(identity::Identity {
+                host: capabilities.clone(),
+            }),
+            Box::new(live::Live {
+                blobs: capabilities.blobs.clone(),
+            }),
+            Box::new(blobs::Blobs {
+                blobs: capabilities.blobs.clone(),
+            }),
+            Box::new(mail_submission::Mail {
+                outgoing: capabilities.outgoing.clone(),
+            }),
+            Box::new(directory::Directory {
+                directory: capabilities.directory.clone(),
+            }),
+            Box::new(config::Config {
+                settings: capabilities.settings.clone(),
+            }),
+            Box::new(webhooks::Webhooks {
+                webhooks: capabilities.webhooks.clone(),
+            }),
+            Box::new(servers::Servers {
+                servers: capabilities.servers.clone(),
+            }),
+            Box::new(http::Gateway::new(capabilities.clone(), outbound)?),
+        ]);
         Ok(Arc::new(Self {
+            interfaces: PlatformInterface::parse_package(&WIT)?,
             capabilities,
             sql,
-            interfaces: PlatformInterface::parse_package(&WIT)?,
-            gateway: Arc::new(http::Gateway::new(outbound)?),
-            routes: Arc::new([Box::new(secrets::Secrets)]),
+            routes,
         }))
     }
 }
@@ -173,14 +248,13 @@ impl PlatformProvider for Platform {
                 invocation.caller.zone.as_str(),
                 &invocation.chain,
             ),
-            (self.gateway.clone(), self.routes.clone()),
+            self.routes.clone(),
         ))
     }
 }
 
 #[cfg(test)]
 mod tests {
-    use super::capability::Routed;
     use super::*;
 
     #[test]
@@ -192,8 +266,5 @@ mod tests {
                 "{name}"
             );
         }
-        let routed: &dyn Routed = &secrets::Secrets;
-        let name = routed.about().name;
-        assert!(is_listed(&format!("acloud:platform/{name}")), "{name}");
     }
 }

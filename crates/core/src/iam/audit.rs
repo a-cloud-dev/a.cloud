@@ -3,7 +3,8 @@ use std::collections::BTreeMap;
 use super::Iam;
 use super::evaluate::Decision;
 use super::model::{Resource, Rule};
-use crate::identity::{NewAuditEvent, Outcome};
+use acloud_base::Db;
+use acloud_base::audit::{Event, Outcome, note};
 
 impl Iam {
     pub(crate) async fn record_denial(
@@ -55,7 +56,7 @@ impl Iam {
         outcome: Outcome,
         object: (&str, &str, &str),
         details: BTreeMap<String, String>,
-    ) -> NewAuditEvent {
+    ) -> Event {
         let actor_name = match actor {
             Some(id) => sqlx::query_scalar("SELECT username FROM users WHERE id = $1")
                 .bind(id)
@@ -66,7 +67,7 @@ impl Iam {
                 .unwrap_or_default(),
             None => String::new(),
         };
-        NewAuditEvent {
+        Event {
             actor_id: actor,
             actor_name,
             action: action.to_owned(),
@@ -80,8 +81,8 @@ impl Iam {
         }
     }
 
-    async fn write(&self, event: NewAuditEvent) {
-        if let Err(error) = self.audit.record(event).await {
+    async fn write(&self, event: Event) {
+        if let Err(error) = note(&Db::new(self.db.clone()), event).await {
             tracing::warn!(%error, "the access audit entry could not be written");
         }
     }

@@ -167,10 +167,6 @@ async fn guard(conn: &mut PgConnection, dir: &Path, manifest: &Manifest) -> Resu
     Ok(acloud_store::check(&dir.join(TABLES_DIR), &manifest.plugin_tables).await?)
 }
 
-const RAISE_RIGHTS: &str = "WITH raised AS (
-        UPDATE plugin_rights_revision SET revision = revision + 1 RETURNING revision
-    ) SELECT pg_notify('acloud_plugin_rights', revision::text) FROM raised";
-
 async fn load_all(conn: &mut PgConnection, dir: &Path, manifest: &Manifest) -> Result<i64> {
     let mut tx = conn.begin().await?;
     sqlx::query("SET LOCAL statement_timeout = 0")
@@ -222,7 +218,7 @@ async fn load_all(conn: &mut PgConnection, dir: &Path, manifest: &Manifest) -> R
 
 async fn finish(mut tx: Transaction<'_, Postgres>, names: &[String]) -> Result<()> {
     switch_user_triggers(&mut tx, names, "ENABLE").await?;
-    sqlx::query(RAISE_RIGHTS).execute(&mut *tx).await?;
+    acloud_base::rights::advance(&mut tx).await?;
     tx.commit().await?;
     Ok(())
 }

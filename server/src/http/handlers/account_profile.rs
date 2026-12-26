@@ -152,7 +152,7 @@ pub async fn export(
         &Arrival::of(&request),
         Actor::known(account.user.id, &account.user.username),
         "account.export",
-        acloud_core::identity::Outcome::Ok,
+        acloud_base::audit::Outcome::Ok,
         Object::user(account.user.id, &account.user.username),
         &[],
     )
@@ -199,7 +199,7 @@ pub async fn destroy(
         &Arrival::of(input.request()),
         Actor::known(user.id, &user.username),
         "account.delete",
-        acloud_core::identity::Outcome::Ok,
+        acloud_base::audit::Outcome::Ok,
         Object::user(user.id, &user.username),
         &[],
     )

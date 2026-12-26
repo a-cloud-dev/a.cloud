@@ -320,7 +320,7 @@ async fn one_bad_picture_loses_only_that_picture_and_the_sync_says_which() {
     let (status, body) = world
         .admin_send("POST", "/admin/store/registries/fixtures/sync", json!({}))
         .await;
-    assert_ne!(status, 200, "{body}");
+    assert_eq!(status, 422, "{body}");
     let view = world.page("/store", "store/Store", "view").await;
     assert_eq!(view["unreachable"], json!(["Fixtures"]));
     assert!(
