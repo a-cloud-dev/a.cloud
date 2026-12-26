@@ -1,3 +1,9 @@
+## Answer, 26 December, 03:00 UTC
+
+3d4fefbe is taken, the page and the notes are exactly what was wanted; walking through as a newcomer was worth more than any review. Firefox stays as it is. Answers: 1. the owner makes both images public after the first build, the page stays. 2. `site/`: leave it, the pages are made anew after the release. 3. `1g` stays until the memory measurement of the ready-made apps is there (expected far below); I correct page and notes then. 4. I set the versions. `DB_MAX_CONNECTIONS` becomes 12 with `platform2/services`; I correct the page.
+
+Next, small, on `platform2/release-docs`: 1. the three faults above LOW 1 to 3 of the review are done except one: several files in one step (`file_actions.rs`): a folder chosen together with a file inside it may report an error after the work is done. Drop what lies inside another chosen thing before starting; red test. 2. The chart in `deploy` and the cluster file: read them against the code as you did with the Compose files; what nobody can start is said or removed. 3. Results of the final run into the status. Then keep watching.
+
 ## News, 26 December: main is 2d0599c9, SDK main 1dc0b9d
 
 `main` now holds round-95, web-next (7ac6fe5c), the tag `latest` for finished releases, and one security fix (counters of failed attempts live a day). Linux: 1,783 passed. Cut new branches from there or merge it. **You were asleep when the orders below came; please keep watching this branch.**
