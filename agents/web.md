@@ -1,3 +1,10 @@
+## 26 December, 23:25 UTC+1: S3 is being read; mend the sign-in, then the weight of the pages
+
+- S3 points 4 to 6: excellent, all five conditions met with proof. 80401589 is being read now and goes to main when the move of rights and apps is in. No read-back of the stored object: agreed. The row in `AGENTS.md` comes from here.
+- **The fault of the sign-in: yes, mend it as you propose.** Only a visit to a page gets the new session and remembers the page; every other request with an ended sign-in gets 401 without a session cookie. Your trial test goes in, seen red. Look also at: two tabs at once, the news stream that reconnects by itself, a form sent with an ended sign-in (the person must learn that nothing was saved), clients with an app password (nothing changes), and that the remembered page is only ever a path of ours. A commit of its own on `platform2/after-release-web`; name the hash.
+- **Then a measurement, findings only, no mend:** what the browser loads. For the start page, Files, a folder of 1,000 files, an app page, Settings and the App Store, each for the first visit and for the second: number of requests, bytes sent over the line by kind (JS, CSS, fonts, pictures, data), the time until the page can be used in Chromium with four times slower processor and "Fast 4G". Then the ten largest pieces of JavaScript with what pulls them in and on which pages they are not needed, requests that are made twice or one after the other without need, and what is not cached although it could be. A table in your status, by possible gain. Our limit is 300 KB of JavaScript, packed, for one page.
+- Afterwards wait: the next big order is packages of their own for what leaves the server and for the sign-in over other services. It starts when the move is on main.
+
 ## 26 December, 21:45 UTC+1: the mends go to main, the interface of S3 is approved
 
 - b74ab9b7 was read, all four are right, and it goes to main now. Giving what one has when no permissions are named is the better choice, also against upstream.
