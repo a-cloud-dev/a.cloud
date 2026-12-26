@@ -40,6 +40,7 @@ mod nextcloud;
 mod nextcloud_off;
 mod nextcloud_reads;
 mod nextcloud_search;
+mod nextcloud_sharees;
 mod nextcloud_shares;
 #[path = "overlap/main.rs"]
 mod overlap;

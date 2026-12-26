@@ -387,6 +387,21 @@ test = "server/tests/nextcloud_shares :: a_link_keeps_its_password_when_a_phone_
 differs = "The shown text is 1 instead of redacted; no password can be that short"
 
 [[server]]
+behaviour = "The search for people and groups to share with gives every list the apps read, also the empty ones: the Android app gives up on an answer that lacks one"
+upstream = "apps/files_sharing/lib/Controller/ShareesAPIController.php (search); android-library 2abe2eba library/src/main/java/com/owncloud/android/lib/resources/shares/GetShareesRemoteOperation.java; nextcloudkit bc191169 Sources/NextcloudKit/NextcloudKit+Share.swift (searchSharees); desktop e03d390c src/gui/filedetails/shareemodel.cpp"
+test = "server/tests/nextcloud_sharees :: an_answer_has_every_list_the_apps_read"
+
+[[server]]
+behaviour = "Whose login was typed exactly stands in exact on the first page, however many others match: desktop and Android ask for the first 50 only"
+upstream = "apps/files_sharing/lib/Controller/ShareesAPIController.php (search); android 14d0a9fd app/src/main/java/com/owncloud/android/providers/UsersAndGroupsSearchProvider.java (REQUESTED_PAGE, RESULTS_PER_PAGE)"
+test = "server/tests/nextcloud_sharees :: who_is_typed_exactly_is_found_however_many_come_before"
+
+[[server]]
+behaviour = "page and perPage page through people and groups, at most 200 at once; 0 is refused with 400"
+upstream = "apps/files_sharing/lib/Controller/ShareesAPIController.php (search)"
+test = "server/tests/nextcloud_sharees :: the_next_page_goes_on_where_the_last_ended"
+
+[[server]]
 behaviour = "The search of the apps names one provider, files, which finds own and shared files by name, newest first; the number in cursor is how many were given, and it is null after the last page"
 upstream = "core/Controller/UnifiedSearchController.php; apps/files/lib/Search/FilesSearchProvider.php; read by android-library 2abe2eba UnifiedSearchRemoteOperation.kt, nextcloudkit bc191169 NextcloudKit+Search.swift and desktop e03d390c src/gui/search/unifiedsearchresultslistmodel.cpp"
 test = "server/tests/nextcloud_search :: the_apps_find_own_and_shared_files_page_by_page"
@@ -437,6 +452,11 @@ differs = "Not in upstream (fake locks)"
 behaviour = "Locking a URL below a missing parent is 409, a LOCK without scope or with a bad Depth is 400, and a malformed If header is 400"
 upstream = "apps/dav/lib/Connector/Sabre/FakeLockerPlugin.php"
 test = "crates/nextcloud/tests/dav :: locks::bad_lock_requests_and_other_users_are_handled"
+
+[[dav]]
+behaviour = "An If header counts when it names the file as it is written, not percent-encoded: the desktop client sends its lock token this way"
+upstream = "desktop e03d390c src/libsync/propagateuploadv1.cpp, propagateuploadng.cpp and propagateremotedelete.cpp (If with the lock token)"
+test = "crates/nextcloud/tests/dav :: locks::a_token_counts_for_a_name_sent_as_it_is_written"
 
 [[dav]]
 behaviour = "An If header with entity tags works like If-Match on PUT, MOVE and DELETE; the desktop client's If: <destination> ([etag]) on the chunked MOVE keeps working"
