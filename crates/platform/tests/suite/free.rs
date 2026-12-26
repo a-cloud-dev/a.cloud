@@ -1,6 +1,7 @@
 use acloud_core::capabilities::{CapabilityError, grant};
 use acloud_core::iam::By;
-use acloud_core::plugins::ComponentGrant;
+use acloud_core::plugins::{self, ComponentGrant};
+use acloud_core::testing::committed;
 use acloud_core::testing::plugin_sql as stmt;
 
 use crate::harness::{Env, INTERFACES, NOTES, OTHER, SCOPE};
@@ -14,12 +15,11 @@ async fn revoke(env: &Env, interface: &str) {
         capability: &capability,
         resource: None,
     };
-    env.cloud
-        .plugins
-        .permissions
-        .revoke(&grant, &By::System("test"))
-        .await
-        .unwrap();
+    committed(&env.cloud, async |tx| {
+        plugins::revoke(tx, &grant, &By::System("test")).await
+    })
+    .await
+    .unwrap();
 }
 
 #[tokio::test(flavor = "multi_thread")]

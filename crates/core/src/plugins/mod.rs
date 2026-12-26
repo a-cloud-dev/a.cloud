@@ -20,41 +20,18 @@ pub use components::{
     MAX_COMPONENT_DEPTH, MAX_COMPONENT_EDGES, MAX_COMPONENT_INTERFACES, MAX_COMPONENT_NODES,
     OfferingApp, OpenPort, OutgoingRight, PermanentPart, PrincipalClaim, RequestedCapability,
     ResolveError, SERVICE_IDENTITY_CAPABILITY, Schema, ServedPath, ServedTable, Standing,
-    StoredAsset, To, Which, approved, blobs, capability_sentence, component_interface_offers,
-    digest_of, generation, granted, is_known_capability, is_port_capability, kept, left_behind,
-    offering_apps, outgoing, pages, permanent_parts, planned, platform_event_sentence,
-    port_capability, port_holder, prepare, principal_claims, refusals, releases,
-    resolve_components, standing, subscriptions, switch, trusted, trusts, turn, uninstall,
+    StoredAsset, To, Trust, Which, approve, approved, blobs, capability_sentence,
+    component_interface_offers, digest_of, generation, grant, granted, holds, install,
+    is_known_capability, is_port_capability, kept, left_behind, offering_apps, outgoing, pages,
+    permanent_parts, plan, plan_switch, planned, platform_event_sentence, port_capability,
+    port_holder, prepare, preview, principal_claims, record_failure, refusals, releases,
+    resolve_components, revoke, stage, standing, subscribe, subscriptions, switch, trust, trusted,
+    trusts, turn, uninstall,
 };
 pub use installed::{installed, installed_app};
 pub use model::{InstalledPlugin, PluginArtwork, PluginRegistry, is_registry_key};
 pub(crate) use rights::Entries;
 pub use rights::{Actor, PROVIDER_OFF, Rights, Verdict, Who};
-
-#[derive(Clone)]
-pub struct Registries {
-    db: PgPool,
-}
-
-#[derive(Clone)]
-pub struct Artwork {
-    db: PgPool,
-}
-
-#[derive(Clone)]
-pub struct Installer {
-    db: PgPool,
-}
-
-#[derive(Clone)]
-pub struct Permissions {
-    db: PgPool,
-}
-
-#[derive(Clone)]
-pub struct Generations {
-    db: PgPool,
-}
 
 #[derive(Clone)]
 pub struct Served {
@@ -64,27 +41,19 @@ pub struct Served {
 
 #[derive(Clone)]
 pub struct Plugins {
-    pub registries: Registries,
-    pub artwork: Artwork,
-    pub installer: Installer,
-    pub permissions: Permissions,
-    pub generations: Generations,
     pub served: Served,
+    db: PgPool,
     proof: Proof,
 }
 
 impl Plugins {
     pub(crate) fn new(db: PgPool, proof: Proof) -> Self {
         Self {
-            registries: Registries { db: db.clone() },
-            artwork: Artwork { db: db.clone() },
-            installer: Installer { db: db.clone() },
-            permissions: Permissions { db: db.clone() },
-            generations: Generations { db: db.clone() },
             served: Served {
-                db,
+                db: db.clone(),
                 served: Kept::under(proof.clone()),
             },
+            db,
             proof,
         }
     }

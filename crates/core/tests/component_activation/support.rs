@@ -1,5 +1,6 @@
 use acloud_core::iam::By;
-use acloud_core::plugins::{self, Actor, ComponentHop, Verdict, Which, Who};
+use acloud_core::plugins::{self, Actor, ComponentHop, Trust, Verdict, Which, Who};
+use acloud_core::testing::committed;
 use std::error::Error;
 
 use acloud_core::{
@@ -115,25 +116,37 @@ pub fn authority_of(plugin: &str) -> String {
 }
 
 impl World {
+    pub async fn admit(&self, staging: &ComponentStaging<'_>) -> Result<(), ComponentError> {
+        let by = By::System("test");
+        committed(&self.cloud, async |tx| {
+            plugins::stage(tx, staging, &by).await
+        })
+        .await
+    }
+
+    pub async fn trust(&self, authority: &str, is_trusted: bool) -> Result<(), ComponentError> {
+        let (whom, by) = (Trust::Authority(authority), By::System("test"));
+        committed(&self.cloud, async |tx| {
+            plugins::trust(tx, whom, is_trusted, &by).await
+        })
+        .await
+    }
+
     pub async fn stage(&self, spec: Spec) -> TestResult<ArtifactRef> {
         let content = format!("{}@{}", spec.plugin, spec.version);
         let digest = blake3::hash(content.as_bytes()).to_hex().to_string();
         let stored = self.store(content.into_bytes()).await?;
         let authority = authority_of(spec.plugin);
-        self.plugins
-            .installer
-            .trust_authority(&authority, true, &By::System("test"))
-            .await?;
+        self.trust(&authority, true).await?;
         let imports: Vec<_> = spec
             .imports
             .iter()
             .map(|(interface, required)| ComponentImport::new(*interface, *required))
             .collect();
         let exports: Vec<_> = spec.exports.iter().map(|id| (*id).to_owned()).collect();
-        let staged = self
-            .plugins
-            .installer
-            .stage(
+        committed(&self.cloud, async |tx| {
+            plugins::stage(
+                tx,
                 &ComponentStaging {
                     artifact: ComponentArtifact {
                         plugin_id: spec.plugin,
@@ -150,8 +163,9 @@ impl World {
                 },
                 &By::System("test"),
             )
-            .await?;
-        assert!(staged);
+            .await
+        })
+        .await?;
         self.turn(spec.plugin, true).await?;
         Ok(ArtifactRef::new(spec.plugin, digest))
     }
@@ -206,18 +220,18 @@ impl World {
         provider: &ArtifactRef,
     ) -> TestResult<ComponentEdge> {
         let edge = edge(consumer, interface, provider);
-        self.plugins
-            .permissions
-            .approve(scope, &edge, true, &By::System("test"))
-            .await?;
+        committed(&self.cloud, async |tx| {
+            plugins::approve(tx, scope, &edge, true, &By::System("test")).await
+        })
+        .await?;
         Ok(edge)
     }
 
     pub async fn revoke(&self, edge: &ComponentEdge) -> TestResult {
-        self.plugins
-            .permissions
-            .approve(SCOPE, edge, false, &By::System("test"))
-            .await?;
+        committed(&self.cloud, async |tx| {
+            plugins::approve(tx, SCOPE, edge, false, &By::System("test")).await
+        })
+        .await?;
         Ok(())
     }
 

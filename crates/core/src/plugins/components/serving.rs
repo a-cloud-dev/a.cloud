@@ -3,7 +3,6 @@ use sqlx::{Connection, PgConnection};
 
 use acloud_base::audit::{Event, Outcome, append, text_details};
 
-use super::super::Generations;
 use super::generations::{Generation, load_graph};
 use super::resolve::ArtifactRef;
 
@@ -44,25 +43,23 @@ pub enum Which {
     Number(i64),
 }
 
-impl Generations {
-    pub async fn record_failure(
-        &self,
-        scope: &str,
-        failure: &ComponentFailure,
-    ) -> crate::Result<()> {
-        let action = if failure.denied {
-            "component.deny"
-        } else {
-            "component.fail"
-        };
-        let details = json!({"scope": scope, "reason": failure.reason});
-        let plugin = &failure.plugin;
-        let event = Event::new(failure.actor, action, Outcome::Fail)
-            .about("component", plugin, plugin)
-            .with(text_details(details));
-        append(&mut *self.db.acquire().await?, &[event]).await?;
-        Ok(())
-    }
+pub async fn record_failure(
+    c: &mut PgConnection,
+    scope: &str,
+    failure: &ComponentFailure,
+) -> crate::Result<()> {
+    let action = if failure.denied {
+        "component.deny"
+    } else {
+        "component.fail"
+    };
+    let details = json!({"scope": scope, "reason": failure.reason});
+    let plugin = &failure.plugin;
+    let event = Event::new(failure.actor, action, Outcome::Fail)
+        .about("component", plugin, plugin)
+        .with(text_details(details));
+    append(c, &[event]).await?;
+    Ok(())
 }
 
 pub async fn blobs(

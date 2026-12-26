@@ -175,11 +175,7 @@ async fn preview(
         migrations: &component.migrations,
         registry_id: Some(registry),
     };
-    cloud
-        .plugins
-        .installer
-        .preview_subscriptions(DEFAULT_COMPONENT_SCOPE, &staging, by)
-        .await
+    plugins::preview(&cloud.base, DEFAULT_COMPONENT_SCOPE, &staging, by).await
 }
 
 async fn view(

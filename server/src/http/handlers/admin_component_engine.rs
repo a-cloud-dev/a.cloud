@@ -7,9 +7,9 @@ use acloud_api::{
 use acloud_core::Cloud;
 use acloud_core::capabilities::FREE_INTERFACES;
 use acloud_core::plugins::{
-    self, ArtifactRef, ComponentEdge, ComponentError, DEFAULT_COMPONENT_SCOPE, InstalledComponent,
-    MAX_COMPONENT_NODES, PluginRegistry, Which, component_interface_offers, is_known_capability,
-    port_capability,
+    self, ArtifactRef, ComponentEdge, ComponentError, ComponentPlan, DEFAULT_COMPONENT_SCOPE,
+    InstalledComponent, MAX_COMPONENT_NODES, PluginRegistry, Which, component_interface_offers,
+    is_known_capability, port_capability,
 };
 use acloud_plugins::LookupsSection;
 use serde_json::Value;
@@ -19,6 +19,7 @@ use crate::http::{Failure, Result};
 use crate::services::component_runtime::{ComponentRuntime, PendingMigration, RuntimeFailure};
 use crate::services::store::outgoing::permissions;
 use crate::services::store::views::signing_capability;
+use crate::support::by::Operator;
 
 const KEY_HEX_LENGTH: usize = 64;
 
@@ -30,6 +31,7 @@ pub(crate) struct StoreQuery {
 pub(super) async fn build(
     cloud: &Cloud,
     runtime: &ComponentRuntime,
+    operator: &Operator,
     select: Option<&str>,
 ) -> Result<ComponentEngineView> {
     let mut c = cloud.connection().await?;
@@ -43,7 +45,10 @@ pub(super) async fn build(
     let review = match select.filter(|select| !select.is_empty()) {
         Some(select) => {
             let chosen = selection(select)?;
-            Some(review(cloud, runtime, &inventory, &approvals, chosen).await?)
+            let by = operator.by(cloud);
+            let planned =
+                plugins::plan_switch(&cloud.base, DEFAULT_COMPONENT_SCOPE, &chosen, &by).await;
+            Some(review(runtime, &inventory, &approvals, chosen, planned).await?)
         }
         None => None,
     };
@@ -125,21 +130,16 @@ fn selection(select: &str) -> Result<Vec<ArtifactRef>> {
 }
 
 async fn review(
-    cloud: &Cloud,
     runtime: &ComponentRuntime,
     inventory: &[InstalledComponent],
     approvals: &[ComponentEdge],
     selected: Vec<ArtifactRef>,
+    planned: std::result::Result<ComponentPlan, ComponentError>,
 ) -> Result<ComponentReviewView> {
     let chosen: Vec<&InstalledComponent> = inventory
         .iter()
         .filter(|component| selected.iter().any(|wanted| is_artifact(component, wanted)))
         .collect();
-    let planned = cloud
-        .plugins
-        .generations
-        .plan(DEFAULT_COMPONENT_SCOPE, &selected)
-        .await;
     let (plan, problem) = match planned {
         Ok(plan) => {
             let pending = pending_migrations(runtime, &plan.graph.order).await?;

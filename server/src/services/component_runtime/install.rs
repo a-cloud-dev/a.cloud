@@ -1,9 +1,11 @@
 use std::sync::Arc;
 
+use acloud_core::iam::By;
 use acloud_core::plugins::{
     self, ArtifactRef, ComponentArtifact, ComponentEdge, ComponentError, ComponentImport,
-    ComponentInstall, ComponentPage, ComponentStaging, ComponentSubscription, Cutover,
-    DEFAULT_COMPONENT_SCOPE, Generation, PluginArtwork, RequestedCapability, Schema, prepare,
+    ComponentInstall, ComponentPage, ComponentPlan, ComponentStaging, ComponentSubscription,
+    Cutover, DEFAULT_COMPONENT_SCOPE, Generation, PluginArtwork, RequestedCapability, Schema,
+    prepare,
 };
 use acloud_store::Migration;
 use bytes::Bytes;
@@ -84,7 +86,6 @@ impl Engine {
         let blob_hash = app.code.hash();
         let capabilities = requested(&app);
         let artwork = described(&app);
-        let installer = &self.cloud.plugins.installer;
         let by = app.operator.by(&self.cloud);
         let known = plugins::installed(&mut *self.cloud.connection().await?).await?;
         let is_first = !known.iter().any(|known| known.id == app.plugin);
@@ -100,7 +101,7 @@ impl Engine {
             cutover: Cutover::Drain,
             turn_on: app.turn_on || is_first,
         };
-        let planned = installer.plan(&install, &by).await?;
+        let planned = plugins::plan(&self.cloud.base, &install, &by).await?;
         let number = plugins::standing(
             &mut *self.cloud.connection().await?,
             DEFAULT_COMPONENT_SCOPE,
@@ -115,10 +116,7 @@ impl Engine {
         let first = is_first.then_some(&install.staging);
         let ready = self.ready(&app, first).await;
         let outcome = match self.with_parts(ready, &prepared).await {
-            Ok(()) => installer
-                .install(&install, &planned, &by)
-                .await
-                .map_err(RuntimeFailure::from),
+            Ok(()) => self.stored(&install, &planned, &by).await,
             Err(error) => Err(error),
         };
         match outcome {
@@ -131,6 +129,18 @@ impl Engine {
                 other
             }
         }
+    }
+
+    async fn stored(
+        &self,
+        install: &ComponentInstall<'_>,
+        planned: &ComponentPlan,
+        by: &By<'_>,
+    ) -> Result<Generation, RuntimeFailure> {
+        let mut tx = self.cloud.base.begin();
+        let generation = plugins::install(&mut tx, install, planned, by).await?;
+        tx.commit().await?;
+        Ok(generation)
     }
 
     async fn with_parts(
@@ -179,9 +189,9 @@ impl Engine {
         operator: &Operator,
     ) -> Result<(), RuntimeFailure> {
         let by = operator.by(&self.cloud);
-        match self.cloud.plugins.installer.stage(staging, &by).await {
-            Ok(true) => Ok(()),
-            Ok(false) => Err(ComponentError::AdmissionRefused.into()),
+        let mut tx = self.cloud.base.begin();
+        match plugins::stage(&mut tx, staging, &by).await {
+            Ok(()) => Ok(tx.commit().await?),
             Err(ComponentError::Core(error)) if error.is_unique_violation() => Ok(()),
             Err(error) => Err(error.into()),
         }

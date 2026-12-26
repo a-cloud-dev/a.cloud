@@ -25,8 +25,8 @@ use crate::iam::{By, Client, Iam, Targets};
 use crate::secret::{random_token, unix_now};
 use crate::server_login::role_of;
 use crate::{Cloud, Result};
-use acloud_base::Db;
 use acloud_base::rights::Proof;
+use acloud_base::{Db, Error, Tx};
 
 const PREFIX: &str = "acloud_t_";
 const STALE_AFTER_SECONDS: i64 = 3600;
@@ -218,6 +218,16 @@ pub async fn hold_table(url: &str, table: &'static str) -> Result<PgConnection> 
         .execute(&mut connection)
         .await?;
     Ok(connection)
+}
+
+pub async fn committed<T, E: From<Error>>(
+    cloud: &Cloud,
+    work: impl AsyncFnOnce(&mut Tx) -> std::result::Result<T, E>,
+) -> std::result::Result<T, E> {
+    let mut tx = cloud.base.begin();
+    let done = work(&mut tx).await?;
+    tx.commit().await?;
+    Ok(done)
 }
 
 #[cfg(test)]

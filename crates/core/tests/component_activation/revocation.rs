@@ -1,4 +1,3 @@
-use acloud_core::iam::By;
 use acloud_core::plugins::{ComponentError, Cutover, ResolveError};
 use sqlx::PgPool;
 
@@ -54,11 +53,7 @@ async fn distrusting_and_retrusting_an_authority_requires_a_new_activation(
     let chain = chain(&world).await?;
     world.activate(&chain.all()).await?;
     let authority = authority_of("base");
-    world
-        .plugins
-        .installer
-        .trust_authority(&authority, false, &By::System("test"))
-        .await?;
+    world.trust(&authority, false).await?;
     assert_eq!(world.provider_of(1, "middle", STORE).await?, None);
     assert!(world.provider_of(1, "app", QUERY).await?.is_some());
     assert!(matches!(
@@ -67,11 +62,7 @@ async fn distrusting_and_retrusting_an_authority_requires_a_new_activation(
             ResolveError::UntrustedArtifact { .. }
         ))
     ));
-    world
-        .plugins
-        .installer
-        .trust_authority(&authority, true, &By::System("test"))
-        .await?;
+    world.trust(&authority, true).await?;
     assert_eq!(world.provider_of(1, "middle", STORE).await?, None);
     world.activate(&chain.all()).await?;
     assert!(world.provider_of(2, "middle", STORE).await?.is_some());

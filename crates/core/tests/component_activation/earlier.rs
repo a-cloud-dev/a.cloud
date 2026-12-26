@@ -1,5 +1,6 @@
 use acloud_core::iam::By;
 use acloud_core::plugins::{self, ArtifactRef, EARLIER_EDITION_SECONDS, EARLIER_EDITIONS};
+use acloud_core::testing::committed;
 use sqlx::PgPool;
 
 use crate::rollback::roll_back;
@@ -143,11 +144,16 @@ async fn an_app_whose_maker_is_no_longer_trusted_has_no_earlier_editions(db: PgP
     let world = world(db)?;
     let editions = updated(&world, &VERSIONS[..2]).await?;
     for trusted in [false, true] {
-        world
-            .plugins
-            .installer
-            .trust_authority(&authority_of(APP), trusted, &By::System("test"))
-            .await?;
+        committed(&world.cloud, async |tx| {
+            plugins::trust(
+                tx,
+                plugins::Trust::Authority(&authority_of(APP)),
+                trusted,
+                &By::System("test"),
+            )
+            .await
+        })
+        .await?;
         assert_eq!(reachable(&world, &editions).await?, [false; 2]);
     }
     Ok(())

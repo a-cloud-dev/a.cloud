@@ -1,10 +1,11 @@
 use super::recorded::newest;
 use acloud_core::iam::By;
+use acloud_core::testing::committed;
 use std::path::Path;
 use std::time::Duration;
 
 use acloud_core::Cloud;
-use acloud_core::plugins::PluginRegistry;
+use acloud_core::plugins::{self, PluginRegistry};
 use acloud_plugins::{
     RegistryPackageEntry, artwork, build_acpkg, sha256_hex, sign_bytes, verify_component_package,
 };
@@ -266,14 +267,12 @@ impl World {
             synced_at: None,
             sync_error: String::new(),
         };
-        self.app
-            .resolve::<Cloud>()
-            .await
-            .plugins
-            .registries
-            .upsert(&registry, &By::System("test"))
-            .await
-            .expect("seed registry");
+        let cloud = self.app.resolve::<Cloud>().await;
+        committed(&cloud, async |tx| {
+            plugins::registries::upsert(tx, &registry, &By::System("test")).await
+        })
+        .await
+        .expect("seed registry");
         let trust = format!("/admin/store/registries/{}/component-trust", registry.id);
         let (status, body) = self
             .admin_send("PUT", &trust, json!({ "trusted": true }))

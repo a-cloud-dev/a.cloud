@@ -1,10 +1,8 @@
+use acloud_base::Tx;
 use acloud_people::{Administrator, By};
 use serde_json::{Value, json};
 use sqlx::PgConnection;
 
-use acloud_base::rights::commit_rights;
-
-use super::super::Permissions;
 use super::audit::record;
 use super::check_scope;
 use super::error::ComponentError;
@@ -32,43 +30,39 @@ const PROVIDED: &str = "SELECT provided
     WHERE (a.plugin_id, a.digest) = ($1, $2)
       AND provided ->> 'interface' = split_part($3, '@', 1)";
 
-impl Permissions {
-    pub async fn approve(
-        &self,
-        scope: &str,
-        edge: &ComponentEdge,
-        approved: bool,
-        by: &By<'_>,
-    ) -> Result<(), ComponentError> {
-        check_scope(scope)?;
-        let mut tx = acloud_base::transactions::begin(&self.db).await?;
-        let by = by.administering(&mut tx).await?;
-        lock_scope(&mut tx, scope).await?;
-        sqlx::query("SELECT id FROM plugins WHERE id IN ($1, $2) ORDER BY id FOR SHARE")
-            .bind(&edge.consumer)
-            .bind(&edge.provider)
-            .fetch_all(&mut *tx)
-            .await?;
-        let refusal = ComponentRefusal::connection(&edge.consumer, &edge.interface, &edge.provider);
-        decide(&mut tx, scope, &refusal, approved).await?;
-        let statement = if approved { INSERT } else { DELETE };
-        let changed = run(&mut tx, statement, scope, edge).await? != 0;
-        if !changed {
-            if approved && !exists(&mut tx, scope, edge).await? {
-                return Err(ComponentError::NotDeclared);
-            }
-            tx.commit().await?;
-            return Ok(());
+pub async fn approve(
+    tx: &mut Tx,
+    scope: &str,
+    edge: &ComponentEdge,
+    approved: bool,
+    by: &By<'_>,
+) -> Result<(), ComponentError> {
+    check_scope(scope)?;
+    let c = tx.conn().await?;
+    let by = by.administering(c).await?;
+    lock_scope(c, scope).await?;
+    sqlx::query("SELECT id FROM plugins WHERE id IN ($1, $2) ORDER BY id FOR SHARE")
+        .bind(&edge.consumer)
+        .bind(&edge.provider)
+        .fetch_all(&mut *c)
+        .await?;
+    let refusal = ComponentRefusal::connection(&edge.consumer, &edge.interface, &edge.provider);
+    decide(c, scope, &refusal, approved).await?;
+    let statement = if approved { INSERT } else { DELETE };
+    let changed = run(c, statement, scope, edge).await? != 0;
+    if !changed {
+        if approved && !exists(c, scope, edge).await? {
+            return Err(ComponentError::NotDeclared);
         }
-        bump_revision(&mut tx, scope).await?;
-        if approved {
-            record_approval(&mut tx, scope, edge, by).await?;
-        } else {
-            record_revocation(&mut tx, scope, edge, by).await?;
-        }
-        commit_rights(tx).await?;
-        Ok(())
+        return Ok(());
     }
+    bump_revision(c, scope).await?;
+    if approved {
+        record_approval(c, scope, edge, by).await?;
+    } else {
+        record_revocation(c, scope, edge, by).await?;
+    }
+    Ok(())
 }
 
 async fn run(

@@ -59,12 +59,16 @@ async fn holds(world: &World, plugin: &str, capability: &str) -> bool {
     .await
     .expect("generation")
     .expect("active");
-    cloud
-        .plugins
-        .permissions
-        .holds("default", generation.generation, plugin, capability, None)
-        .await
-        .expect("capability")
+    plugins::holds(
+        &mut *cloud.connection().await.expect("capability"),
+        "default",
+        generation.generation,
+        plugin,
+        capability,
+        None,
+    )
+    .await
+    .expect("capability")
 }
 
 fn turned_off(page: &Value, kind: &str) -> Value {

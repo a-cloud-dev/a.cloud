@@ -1,4 +1,3 @@
-use acloud_core::iam::By;
 use acloud_core::plugins::{self, ComponentError, Cutover, Expected, Generation, ResolveError, To};
 use sqlx::PgPool;
 
@@ -51,11 +50,7 @@ async fn rollback_fails_when_an_approval_or_trust_is_gone(db: PgPool) -> TestRes
     ));
     world.approve(&chain.middle, STORE, &chain.base).await?;
     let authority = authority_of("base");
-    world
-        .plugins
-        .installer
-        .trust_authority(&authority, false, &By::System("test"))
-        .await?;
+    world.trust(&authority, false).await?;
     assert!(matches!(
         roll_back(&world, 1).await,
         Err(ComponentError::Resolve(

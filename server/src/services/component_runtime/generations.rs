@@ -168,12 +168,10 @@ impl Engine {
         };
         let (revision, graph) = match &switch.target {
             Target::Artifacts(artifacts) => {
-                let plan = self
-                    .cloud
-                    .plugins
-                    .generations
-                    .plan(DEFAULT_COMPONENT_SCOPE, artifacts)
-                    .await?;
+                let by = switch.operator.by(&self.cloud);
+                let base = &self.cloud.base;
+                let plan =
+                    plugins::plan_switch(base, DEFAULT_COMPONENT_SCOPE, artifacts, &by).await?;
                 (plan.revision, plan.graph)
             }
             Target::Earlier(generation) => {

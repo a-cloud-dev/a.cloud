@@ -93,9 +93,7 @@ async fn activations_racing_trust_and_enablement_neither_deadlock_nor_stay_live(
                 world.turn("base", false).await
             } else {
                 world
-                    .plugins
-                    .installer
-                    .trust_authority(&authority, false, &By::System("test"))
+                    .trust(&authority, false)
                     .await
                     .map_err(ComponentError::from)
             }
@@ -112,11 +110,7 @@ async fn activations_racing_trust_and_enablement_neither_deadlock_nor_stay_live(
         }
         assert_eq!(world.provider_of(previous, "middle", STORE).await?, None);
         world.turn("base", true).await?;
-        world
-            .plugins
-            .installer
-            .trust_authority(&authority, true, &By::System("test"))
-            .await?;
+        world.trust(&authority, true).await?;
     }
     Ok(())
 }

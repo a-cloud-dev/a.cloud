@@ -1,3 +1,4 @@
+use acloud_base::Tx;
 use acloud_people::{Administrator, By};
 use std::collections::BTreeMap;
 
@@ -5,7 +6,6 @@ use serde_json::json;
 use sqlx::PgConnection;
 use sqlx::types::Json;
 
-use super::super::Permissions;
 use super::audit::record;
 use super::check_scope;
 use super::error::ComponentError;
@@ -88,6 +88,28 @@ pub struct ComponentSubscription {
     pub undeclared: bool,
 }
 
+pub async fn subscribe(
+    tx: &mut Tx,
+    scope: &str,
+    subscription: &ComponentSubscription,
+    by: &By<'_>,
+) -> Result<(), ComponentError> {
+    check_scope(scope)?;
+    let c = tx.conn().await?;
+    let by = by.administering(c).await?;
+    lock_scope(c, scope).await?;
+    let refusal = ComponentRefusal::event(
+        &subscription.consumer,
+        &subscription.source,
+        &subscription.name,
+    );
+    decide(c, scope, &refusal, subscription.approved).await?;
+    if change_on(c, scope, subscription, by).await? {
+        bump_revision(c, scope).await?;
+    }
+    Ok(())
+}
+
 pub async fn subscriptions(
     tx: &mut PgConnection,
     scope: &str,
@@ -103,31 +125,6 @@ pub async fn subscriptions(
         .bind(digests)
         .fetch_all(tx)
         .await?)
-}
-
-impl Permissions {
-    pub async fn subscribe(
-        &self,
-        scope: &str,
-        subscription: &ComponentSubscription,
-        by: &By<'_>,
-    ) -> Result<(), ComponentError> {
-        check_scope(scope)?;
-        let mut tx = acloud_base::transactions::begin(&self.db).await?;
-        let by = by.administering(&mut tx).await?;
-        lock_scope(&mut tx, scope).await?;
-        let refusal = ComponentRefusal::event(
-            &subscription.consumer,
-            &subscription.source,
-            &subscription.name,
-        );
-        decide(&mut tx, scope, &refusal, subscription.approved).await?;
-        if change_on(&mut tx, scope, subscription, by).await? {
-            bump_revision(&mut tx, scope).await?;
-        }
-        tx.commit().await?;
-        Ok(())
-    }
 }
 
 pub(super) async fn change_on(

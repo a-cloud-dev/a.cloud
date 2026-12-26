@@ -3,6 +3,7 @@ use acloud_core::plugins::{
     self, ComponentArtifact, ComponentError, ComponentStaging, Cutover, Expected, ResolveError, To,
     Which,
 };
+use acloud_core::testing::committed;
 use sqlx::PgPool;
 
 use crate::support::{QUERY, SCOPE, STORE, TestResult, chain, spec, world};
@@ -153,7 +154,8 @@ async fn a_stale_revision_or_unknown_artifact_changes_nothing(db: PgPool) -> Tes
     let observed = plugins::standing(&mut *world.cloud.connection().await?, SCOPE)
         .await?
         .revision;
-    let plan = world.plugins.generations.plan(SCOPE, &artifacts).await?;
+    let plan =
+        plugins::plan_switch(&world.cloud.base, SCOPE, &artifacts, &By::System("test")).await?;
     assert_eq!(plan.revision, observed);
     assert_eq!(plan.graph.edges.len(), 2);
     world.revoke(&chain.store).await?;
@@ -210,11 +212,10 @@ async fn approvals_only_cover_declared_imports_of_staged_artifacts(db: PgPool) -
     let world = world(db)?;
     let chain = chain(&world).await?;
     let undeclared = crate::support::edge(&chain.app, STORE, &chain.base);
-    let outcome = world
-        .plugins
-        .permissions
-        .approve(SCOPE, &undeclared, true, &By::System("test"))
-        .await;
+    let outcome = committed(&world.cloud, async |tx| {
+        plugins::approve(tx, SCOPE, &undeclared, true, &By::System("test")).await
+    })
+    .await;
     assert!(matches!(outcome, Err(ComponentError::NotDeclared)));
     Ok(())
 }
@@ -240,12 +241,10 @@ async fn staging_requires_a_trusted_authority_and_well_formed_interfaces(db: PgP
         migrations: &[],
         registry_id: None,
     };
+    let refused = world.admit(&staging).await;
     assert!(
-        !world
-            .plugins
-            .installer
-            .stage(&staging, &By::System("test"))
-            .await?
+        matches!(refused, Err(ComponentError::AdmissionRefused)),
+        "{refused:?}"
     );
     assert!(
         plugins::installed_app(&mut *world.cloud.connection().await?, "app")
@@ -255,35 +254,11 @@ async fn staging_requires_a_trusted_authority_and_well_formed_interfaces(db: PgP
     assert_eq!(world.audited("component.stage").await?, 0);
     let malformed = vec!["store".to_owned()];
     staging.exports = &malformed;
-    assert!(
-        world
-            .plugins
-            .installer
-            .stage(&staging, &By::System("test"))
-            .await
-            .is_err()
-    );
+    assert!(world.admit(&staging).await.is_err());
     staging.exports = &exports;
-    world
-        .plugins
-        .installer
-        .trust_authority("unknown", true, &By::System("test"))
-        .await?;
-    assert!(
-        world
-            .plugins
-            .installer
-            .stage(&staging, &By::System("test"))
-            .await?
-    );
-    assert!(
-        world
-            .plugins
-            .installer
-            .stage(&staging, &By::System("test"))
-            .await
-            .is_err()
-    );
+    world.trust("unknown", true).await?;
+    world.admit(&staging).await?;
+    assert!(world.admit(&staging).await.is_err());
     let identity = plugins::installed_app(&mut *world.cloud.connection().await?, "app").await?;
     assert!(identity.is_some_and(|plugin| !plugin.enabled));
     Ok(())

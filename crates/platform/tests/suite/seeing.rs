@@ -1,6 +1,7 @@
 use acloud_core::capabilities::{Grantee, LiveSubject, PeopleAsked, Watcher};
 use acloud_core::iam::By;
-use acloud_core::plugins::ArtifactRef;
+use acloud_core::plugins::{self, ArtifactRef};
+use acloud_core::testing::committed;
 use acloud_core::testing::plugin_store as store;
 
 use crate::harness::{Env, NOTES, subscription};
@@ -88,14 +89,13 @@ async fn every_action_but_seeing_shows_nothing() {
 const ELSEWHERE: &str = "zzz";
 
 async fn activate_elsewhere(env: &Env, artifact: ArtifactRef) {
-    let plugins = &env.cloud.plugins;
     for (source, name) in SUBSCRIBED {
         let approved = subscription(&artifact, source, name);
-        plugins
-            .permissions
-            .subscribe(ELSEWHERE, &approved, &By::System("test"))
-            .await
-            .unwrap();
+        committed(&env.cloud, async |tx| {
+            plugins::subscribe(tx, ELSEWHERE, &approved, &By::System("test")).await
+        })
+        .await
+        .unwrap();
     }
     switched(&env.cloud, ELSEWHERE, &[artifact]).await;
 }

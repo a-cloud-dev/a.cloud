@@ -1,8 +1,9 @@
+use acloud_core::testing::committed;
 use std::future::Future;
 
 use acloud_core::Cloud;
 use acloud_core::iam::By;
-use acloud_core::plugins::{ComponentArtifact, ComponentStaging, PluginRegistry};
+use acloud_core::plugins::{self, ComponentArtifact, ComponentStaging, PluginRegistry};
 use acloud_plugins::RegistryPackageEntry;
 use laravel::Application;
 use laravel::foundation::ApplicationBuilder;
@@ -100,15 +101,11 @@ pub async fn stage_component(
         migrations: &component.migrations,
         registry_id: Some(&registry.id),
     };
-    let is_admitted = cloud
-        .plugins
-        .installer
-        .stage(&staging, &By::System("test"))
-        .await
-        .map_err(|error| error.to_string())?;
-    is_admitted
-        .then_some(())
-        .ok_or_else(|| "the artifact was not admitted".to_owned())
+    committed(&cloud, async |tx| {
+        plugins::stage(tx, &staging, &By::System("test")).await
+    })
+    .await
+    .map_err(|error| error.to_string())
 }
 
 pub use crate::http::server::agent_router;

@@ -1,6 +1,7 @@
 use acloud_base::Ask;
 use acloud_base::audit::search;
 use acloud_core::iam::By;
+use acloud_core::testing::committed;
 use std::collections::BTreeMap;
 
 use acloud_base::audit::{Filter, Recorded};
@@ -155,11 +156,10 @@ async fn an_event_of_a_field_comes_only_from_the_connected_provider(db: PgPool) 
     let stock = stocked(&world).await?;
     let members = [&stock.shop, &stock.first, &stock.second];
     let edge = world.approve(&stock.shop, GOODS, &stock.first).await?;
-    world
-        .plugins
-        .permissions
-        .subscribe(SCOPE, &listening(&stock.shop), &By::System("test"))
-        .await?;
+    committed(&world.cloud, async |tx| {
+        plugins::subscribe(tx, SCOPE, &listening(&stock.shop), &By::System("test")).await
+    })
+    .await?;
     world.activate(&members).await?;
     let shown = plugins::subscriptions(
         &mut *world.cloud.connection().await?,

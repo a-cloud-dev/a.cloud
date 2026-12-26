@@ -1,6 +1,7 @@
 use acloud_core::Cloud;
 use acloud_core::iam::By;
 use acloud_core::plugins::{self, ComponentError, ComponentGrant, Which};
+use acloud_core::testing::committed;
 use serde_json::{Value, json};
 
 use crate::component_http::fixtures::Fixture;
@@ -53,12 +54,16 @@ async fn may_listen(world: &World, plugin: &str, port: &str) -> bool {
     .await
     .expect("generation")
     .expect("active");
-    cloud
-        .plugins
-        .permissions
-        .holds("default", active.generation, plugin, "inbound", Some(port))
-        .await
-        .expect("capability")
+    plugins::holds(
+        &mut *cloud.connection().await.expect("capability"),
+        "default",
+        active.generation,
+        plugin,
+        "inbound",
+        Some(port),
+    )
+    .await
+    .expect("capability")
 }
 
 async fn give_up(world: &World, plugin: &str) {
@@ -188,11 +193,10 @@ async fn no_port_is_allowed_without_its_number() {
             capability: "inbound",
             resource,
         };
-        let refused = cloud
-            .plugins
-            .permissions
-            .grant(&grant, &inventory[0].digest, &By::System("test"))
-            .await;
+        let refused = committed(&cloud, async |tx| {
+            plugins::grant(tx, &grant, &inventory[0].digest, &By::System("test")).await
+        })
+        .await;
         assert!(
             matches!(refused, Err(ComponentError::NotDeclared)),
             "{resource:?}: {refused:?}"

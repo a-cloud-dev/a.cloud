@@ -1,4 +1,4 @@
-use acloud_base::rights::commit_rights;
+use acloud_base::Tx;
 use acloud_people::{Administrator, By};
 use acloud_store::Migration;
 
@@ -9,7 +9,7 @@ use crate::error::Result;
 use crate::secret::unix_now;
 use acloud_files::blobs::hold;
 
-use super::super::Installer;
+use super::super::model::is_registry_key;
 use super::audit::record;
 use super::claims::add_claims;
 use super::error::ComponentError;
@@ -35,50 +35,60 @@ pub struct ComponentStaging<'a> {
     pub registry_id: Option<&'a str>,
 }
 
-impl Installer {
-    pub async fn trust_authority(&self, authority: &str, trusted: bool, by: &By<'_>) -> Result<()> {
-        let mut tx = self.db.begin().await?;
-        let by = by.administering(&mut tx).await?;
-        change_trust(&mut tx, authority, trusted, by).await?;
-        commit_rights(tx).await?;
-        Ok(())
-    }
+#[derive(Clone, Copy)]
+pub enum Trust<'a> {
+    Authority(&'a str),
+    Registry(&'a str),
+}
 
-    pub async fn trust_registry(&self, registry: &str, trusted: bool, by: &By<'_>) -> Result<()> {
-        let mut tx = self.db.begin().await?;
-        let by = by.administering(&mut tx).await?;
-        let source: Option<(String, bool)> = sqlx::query_as(
-            "SELECT public_key_ed25519, enabled FROM plugin_registries WHERE id = $1 FOR SHARE",
-        )
-        .bind(registry)
-        .fetch_optional(&mut *tx)
-        .await?;
-        let (key, enabled) = source.ok_or(crate::Error::NotFound)?;
-        let key = key.trim().to_ascii_lowercase();
-        if (trusted && !enabled) || key.len() != 64 || !key.bytes().all(|b| b.is_ascii_hexdigit()) {
-            return Err(crate::Error::invalid(
-                "registry",
-                "an enabled source with an Ed25519 key is required",
-            ));
+pub async fn trust(
+    tx: &mut Tx,
+    whom: Trust<'_>,
+    trusted: bool,
+    by: &By<'_>,
+) -> std::result::Result<(), ComponentError> {
+    let c = tx.conn().await?;
+    let by = by.administering(c).await?;
+    let key;
+    let authority = match whom {
+        Trust::Authority(authority) => authority,
+        Trust::Registry(registry) => {
+            key = key_of(c, registry, trusted).await?;
+            &key
         }
-        change_trust(&mut tx, &key, trusted, by).await?;
-        commit_rights(tx).await?;
-        Ok(())
-    }
+    };
+    Ok(change_trust(c, authority, trusted, by).await?)
+}
 
-    pub async fn stage(
-        &self,
-        staging: &ComponentStaging<'_>,
-        by: &By<'_>,
-    ) -> std::result::Result<bool, ComponentError> {
-        let mut tx = self.db.begin().await?;
-        let by = by.administering(&mut tx).await?;
-        if !stage_on(&mut tx, staging, by).await? {
-            tx.rollback().await?;
-            return Ok(false);
-        }
-        commit_rights(tx).await?;
-        Ok(true)
+async fn key_of(c: &mut PgConnection, registry: &str, trusted: bool) -> Result<String> {
+    let source: Option<(String, bool)> = sqlx::query_as(
+        "SELECT public_key_ed25519, enabled FROM plugin_registries WHERE id = $1 FOR SHARE",
+    )
+    .bind(registry)
+    .fetch_optional(c)
+    .await?;
+    let (key, enabled) = source.ok_or(crate::Error::NotFound)?;
+    let key = key.trim().to_ascii_lowercase();
+    if (trusted && !enabled) || !is_registry_key(&key) {
+        return Err(crate::Error::invalid(
+            "registry",
+            "an enabled source with an Ed25519 key is required",
+        ));
+    }
+    Ok(key)
+}
+
+pub async fn stage(
+    tx: &mut Tx,
+    staging: &ComponentStaging<'_>,
+    by: &By<'_>,
+) -> std::result::Result<(), ComponentError> {
+    let c = tx.conn().await?;
+    let by = by.administering(c).await?;
+    if stage_on(c, staging, by).await? {
+        Ok(())
+    } else {
+        Err(ComponentError::AdmissionRefused)
     }
 }
 

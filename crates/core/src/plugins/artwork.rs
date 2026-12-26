@@ -1,10 +1,10 @@
+use acloud_base::Tx;
 use acloud_people::By;
 use sqlx::PgConnection;
 
 use crate::error::Result;
 use acloud_files::blobs::hold;
 
-use super::Artwork;
 use super::model::PluginArtwork;
 
 pub const INSTALLED_ARTWORK: &str = "plugin";
@@ -20,20 +20,17 @@ const LOGO: &str = "SELECT a.app, a.path, a.sha256, a.blob_hash, a.media_type, a
     JOIN plugin_artwork a ON a.owner = $1 AND a.app = p.id AND a.path = p.manifest_json->>'icon'
     WHERE p.id = $2";
 
-impl Artwork {
-    pub async fn replace(&self, owner: &str, files: &[PluginArtwork], by: &By<'_>) -> Result<()> {
-        let mut tx = self.db.begin().await?;
-        by.administering(&mut tx).await?;
-        sqlx::query("DELETE FROM plugin_artwork WHERE owner = $1")
-            .bind(owner)
-            .execute(&mut *tx)
-            .await?;
-        for file in files {
-            insert_artwork(&mut tx, owner, file).await?;
-        }
-        tx.commit().await?;
-        Ok(())
+pub async fn replace(tx: &mut Tx, owner: &str, files: &[PluginArtwork], by: &By<'_>) -> Result<()> {
+    let c = tx.conn().await?;
+    by.administering(c).await?;
+    sqlx::query("DELETE FROM plugin_artwork WHERE owner = $1")
+        .bind(owner)
+        .execute(&mut *c)
+        .await?;
+    for file in files {
+        insert_artwork(c, owner, file).await?;
     }
+    Ok(())
 }
 
 pub(super) async fn replace_app_artwork(

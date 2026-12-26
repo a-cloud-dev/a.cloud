@@ -30,7 +30,8 @@ mod switch;
 mod tools;
 mod turn;
 
-pub use artifacts::{ComponentArtifact, ComponentStaging, trusts};
+pub use approvals::approve;
+pub use artifacts::{ComponentArtifact, ComponentStaging, Trust, stage, trust, trusts};
 pub use assets::{AssetVariant, LiveAsset, StoredAsset};
 pub use capabilities::SERVICE_IDENTITY_CAPABILITY;
 pub use claims::{PrincipalClaim, ServedPath, principal_claims};
@@ -38,17 +39,17 @@ pub use earlier::{EARLIER_EDITION_SECONDS, EARLIER_EDITIONS};
 pub use error::ComponentError;
 pub use generations::{Generation, KEPT_EARLIER_GENERATIONS};
 pub use grants::{
-    CapabilitySentence, ComponentGrant, KNOWN_CAPABILITIES, capability_sentence,
-    is_known_capability,
+    CapabilitySentence, ComponentGrant, KNOWN_CAPABILITIES, capability_sentence, grant, holds,
+    is_known_capability, revoke,
 };
-pub use install::{ComponentInstall, RequestedCapability};
+pub use install::{ComponentInstall, RequestedCapability, install, plan, preview};
 pub use inventory::{
     ComponentGrantRecord, InstalledComponent, approved, component_interface_offers, granted,
     releases, trusted,
 };
 pub use left::{LeftData, left_behind};
-pub(crate) use live::Unbound;
 pub use live::{ComponentHop, digest_of};
+pub(crate) use live::{Unbound, note_denial, why_unbound};
 pub use outgoing::{AllowedOutgoing, OutgoingRight, outgoing};
 pub(crate) use pages::page_versions;
 pub use pages::{ComponentPage, ComponentPageRef, LivePage};
@@ -63,15 +64,15 @@ pub use resolve::{
 pub use schema::{Schema, planned, prepare};
 pub(crate) use served_table::Loaded;
 pub use served_table::ServedTable;
-pub use switch::{ComponentPlan, Cutover, Expected, To, switch};
+pub use switch::{ComponentPlan, Cutover, Expected, To, plan_switch, switch};
 pub use tools::{OfferingApp, offering_apps};
 pub use turn::{turn, uninstall};
 
 pub use serving::{
     ComponentBlob, ComponentFailure, KeptGeneration, Standing, Which, blobs, generation, kept,
-    standing,
+    record_failure, standing,
 };
-pub use subscriptions::{ComponentSubscription, platform_event_sentence, subscriptions};
+pub use subscriptions::{ComponentSubscription, platform_event_sentence, subscribe, subscriptions};
 
 pub const DEFAULT_COMPONENT_SCOPE: &str = "default";
 const MAX_SCOPE: usize = 64;

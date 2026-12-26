@@ -4,6 +4,7 @@ use acloud_core::plugins::{
     self, ArtifactRef, ComponentArtifact, ComponentInstall, ComponentPage, ComponentStaging,
     Cutover, DEFAULT_COMPONENT_SCOPE, Expected, To, Which, switch,
 };
+use acloud_core::testing::committed;
 use laravel::testing::prelude::*;
 use serde_json::{Value, json};
 
@@ -126,17 +127,12 @@ async fn installed_with_a_page(world: &World, digest: &str) {
         cutover: Cutover::default(),
         turn_on: true,
     };
-    let plan = cloud
-        .plugins
-        .installer
-        .plan(&install, &By::System("test"))
-        .await;
+    let plan = plugins::plan(&cloud.base, &install, &By::System("test")).await;
     let plan = plan.expect("a plan from before");
-    let installed = cloud
-        .plugins
-        .installer
-        .install(&install, &plan, &By::System("test"))
-        .await;
+    let installed = committed(&cloud, async |tx| {
+        plugins::install(tx, &install, &plan, &By::System("test")).await
+    })
+    .await;
     installed.expect("an installation from before");
 }
 

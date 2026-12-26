@@ -1,7 +1,8 @@
 use acloud_core::iam::By;
 use acloud_core::plugins::{
-    ComponentError, ComponentGrant, KNOWN_CAPABILITIES, SERVICE_IDENTITY_CAPABILITY,
+    self, ComponentError, ComponentGrant, KNOWN_CAPABILITIES, SERVICE_IDENTITY_CAPABILITY,
 };
+use acloud_core::testing::committed;
 use serde_json::json;
 use sqlx::PgPool;
 
@@ -24,11 +25,15 @@ async fn allowed(
     capability: &str,
     resource: Option<&str>,
 ) -> TestResult<bool> {
-    Ok(world
-        .plugins
-        .permissions
-        .holds(SCOPE, generation, "app", capability, resource)
-        .await?)
+    Ok(plugins::holds(
+        &mut *world.cloud.connection().await?,
+        SCOPE,
+        generation,
+        "app",
+        capability,
+        resource,
+    )
+    .await?)
 }
 
 #[sqlx::test]
@@ -38,46 +43,50 @@ async fn capabilities_are_denied_by_default_and_bound_to_the_declaration(db: PgP
     let app = world.stage(spec("app").manifest(manifest)).await?;
     world.activate(&[&app]).await?;
     assert!(!allowed(&world, 1, BLOBS, None).await?);
-    let undeclared = world
-        .plugins
-        .permissions
-        .grant(
+    let undeclared = committed(&world.cloud, async |tx| {
+        plugins::grant(
+            tx,
             &grant("acloud:platform/identity", None),
             &app.digest,
             &By::System("test"),
         )
-        .await;
+        .await
+    })
+    .await;
     assert!(matches!(undeclared, Err(ComponentError::NotDeclared)));
-    world
-        .plugins
-        .permissions
-        .grant(
+    committed(&world.cloud, async |tx| {
+        plugins::grant(
+            tx,
             &grant(BLOBS, Some("folder:7")),
             &app.digest,
             &By::System("test"),
         )
-        .await?;
+        .await
+    })
+    .await?;
     assert!(allowed(&world, 1, BLOBS, Some("folder:7")).await?);
     assert!(!allowed(&world, 1, BLOBS, Some("folder:8")).await?);
     assert!(!allowed(&world, 1, BLOBS, None).await?);
-    world
-        .plugins
-        .permissions
-        .grant(&grant(BLOBS, None), &app.digest, &By::System("test"))
-        .await?;
+    committed(&world.cloud, async |tx| {
+        plugins::grant(tx, &grant(BLOBS, None), &app.digest, &By::System("test")).await
+    })
+    .await?;
     assert!(allowed(&world, 1, BLOBS, Some("folder:8")).await?);
     assert!(
-        !world
-            .plugins
-            .permissions
-            .holds("other", 1, "app", BLOBS, None)
-            .await?
+        !plugins::holds(
+            &mut *world.cloud.connection().await?,
+            "other",
+            1,
+            "app",
+            BLOBS,
+            None
+        )
+        .await?
     );
-    world
-        .plugins
-        .permissions
-        .grant(&grant("http", None), &app.digest, &By::System("test"))
-        .await?;
+    committed(&world.cloud, async |tx| {
+        plugins::grant(tx, &grant("http", None), &app.digest, &By::System("test")).await
+    })
+    .await?;
     assert!(allowed(&world, 1, "http", Some("api.example.test")).await?);
     assert!(!allowed(&world, 1, "http", Some("evil.example.test")).await?);
     let next = world
@@ -86,11 +95,10 @@ async fn capabilities_are_denied_by_default_and_bound_to_the_declaration(db: PgP
     world.activate(&[&next]).await?;
     assert!(!allowed(&world, 2, BLOBS, None).await?);
     assert!(allowed(&world, 1, BLOBS, None).await?);
-    world
-        .plugins
-        .permissions
-        .revoke(&grant(BLOBS, None), &By::System("test"))
-        .await?;
+    committed(&world.cloud, async |tx| {
+        plugins::revoke(tx, &grant(BLOBS, None), &By::System("test")).await
+    })
+    .await?;
     assert!(!allowed(&world, 1, BLOBS, Some("folder:8")).await?);
     assert!(allowed(&world, 1, BLOBS, Some("folder:7")).await?);
     assert_eq!(world.audited("component.grant").await?, 3);
@@ -104,21 +112,21 @@ async fn a_service_identity_needs_its_own_grant_and_ends_with_the_plugin(db: PgP
     let manifest = json!({"capabilities": {"scopes": [SERVICE_IDENTITY_CAPABILITY, BLOBS]}});
     let app = world.stage(spec("app").manifest(manifest)).await?;
     world.activate(&[&app]).await?;
-    world
-        .plugins
-        .permissions
-        .grant(&grant(BLOBS, None), &app.digest, &By::System("test"))
-        .await?;
+    committed(&world.cloud, async |tx| {
+        plugins::grant(tx, &grant(BLOBS, None), &app.digest, &By::System("test")).await
+    })
+    .await?;
     assert!(!allowed(&world, 1, SERVICE_IDENTITY_CAPABILITY, None).await?);
-    world
-        .plugins
-        .permissions
-        .grant(
+    committed(&world.cloud, async |tx| {
+        plugins::grant(
+            tx,
             &grant(SERVICE_IDENTITY_CAPABILITY, None),
             &app.digest,
             &By::System("test"),
         )
-        .await?;
+        .await
+    })
+    .await?;
     assert!(allowed(&world, 1, SERVICE_IDENTITY_CAPABILITY, None).await?);
     world.turn("app", false).await?;
     assert!(!allowed(&world, 1, SERVICE_IDENTITY_CAPABILITY, None).await?);
@@ -146,25 +154,27 @@ async fn only_known_capabilities_can_be_granted_or_count(db: PgPool) -> TestResu
             "inbound-plain" => Some("7401"),
             other => named(other),
         };
-        world
-            .plugins
-            .permissions
-            .grant(
+        committed(&world.cloud, async |tx| {
+            plugins::grant(
+                tx,
                 &grant(capability, resource),
                 &app.digest,
                 &By::System("test"),
             )
-            .await?;
+            .await
+        })
+        .await?;
     }
-    let unknown = world
-        .plugins
-        .permissions
-        .grant(
+    let unknown = committed(&world.cloud, async |tx| {
+        plugins::grant(
+            tx,
             &grant("vendor:unheard", None),
             &app.digest,
             &By::System("test"),
         )
-        .await;
+        .await
+    })
+    .await;
     assert!(matches!(
         unknown,
         Err(ComponentError::UnsupportedCapability { .. })
@@ -190,24 +200,23 @@ async fn turning_a_port_off_takes_it_back_for_every_version(db: PgPool) -> TestR
     let new = world
         .stage(spec("app").version("2.0.0").manifest(version("always")))
         .await?;
-    let plugins = &world.plugins;
     let (plain, encrypted) = (
         grant("inbound-plain", Some("7400")),
         grant("inbound", Some("7400")),
     );
-    plugins
-        .permissions
-        .grant(&plain, &old.digest, &By::System("test"))
-        .await?;
-    plugins
-        .permissions
-        .grant(&encrypted, &new.digest, &By::System("test"))
-        .await?;
+    committed(&world.cloud, async |tx| {
+        plugins::grant(tx, &plain, &old.digest, &By::System("test")).await
+    })
+    .await?;
+    committed(&world.cloud, async |tx| {
+        plugins::grant(tx, &encrypted, &new.digest, &By::System("test")).await
+    })
+    .await?;
 
-    plugins
-        .permissions
-        .revoke(&encrypted, &By::System("test"))
-        .await?;
+    committed(&world.cloud, async |tx| {
+        plugins::revoke(tx, &encrypted, &By::System("test")).await
+    })
+    .await?;
 
     let left: i64 = sqlx::query_scalar("SELECT count(*) FROM plugin_component_grants")
         .fetch_one(&world.db)

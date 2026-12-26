@@ -1,11 +1,10 @@
+use acloud_base::Tx;
 use acloud_people::{Administrator, By};
 use serde_json::json;
 use sqlx::PgConnection;
 
 use crate::secret::unix_now;
-use acloud_base::rights::commit_rights;
 
-use super::super::Permissions;
 use super::audit::record;
 use super::capabilities::CAPABILITIES;
 use super::check_scope;
@@ -98,80 +97,76 @@ impl ComponentGrant<'_> {
     }
 }
 
-impl Permissions {
-    pub async fn grant(
-        &self,
-        grant: &ComponentGrant<'_>,
-        digest: &str,
-        by: &By<'_>,
-    ) -> Result<(), ComponentError> {
-        check_scope(grant.scope)?;
-        let mut tx = acloud_base::transactions::begin(&self.db).await?;
-        let by = by.administering(&mut tx).await?;
-        lock_scope(&mut tx, grant.scope).await?;
-        grant_on(&mut tx, grant, digest, by).await?;
-        decide(&mut tx, grant.scope, &grant.refusal(), true).await?;
-        commit_rights(tx).await?;
-        Ok(())
+pub async fn holds(
+    c: &mut PgConnection,
+    scope: &str,
+    generation: i64,
+    plugin: &str,
+    capability: &str,
+    resource: Option<&str>,
+) -> crate::Result<bool> {
+    if !is_known_capability(capability) {
+        return Ok(false);
     }
+    Ok(sqlx::query_scalar(ALLOWS)
+        .bind(scope)
+        .bind(generation)
+        .bind(plugin)
+        .bind(capability)
+        .bind(resource.unwrap_or_default())
+        .fetch_one(c)
+        .await?)
+}
 
-    pub async fn revoke(
-        &self,
-        grant: &ComponentGrant<'_>,
-        by: &By<'_>,
-    ) -> Result<(), ComponentError> {
-        check_scope(grant.scope)?;
-        let resource = grant.stored_resource()?;
-        let mut tx = acloud_base::transactions::begin(&self.db).await?;
-        let by = by.administering(&mut tx).await?;
-        lock_scope(&mut tx, grant.scope).await?;
-        decide(&mut tx, grant.scope, &grant.refusal(), false).await?;
-        let removed: Vec<String> = sqlx::query_scalar(
-            "DELETE FROM plugin_component_grants
-             WHERE (scope, plugin_id, resource) = ($1, $2, $4) AND capability = ANY($3)
-             RETURNING capability",
-        )
-        .bind(grant.scope)
-        .bind(grant.plugin)
-        .bind(taken_back_with(&grant.capability))
-        .bind(resource)
-        .fetch_all(&mut *tx)
-        .await?;
-        if !removed.is_empty() {
-            let others: Vec<String> = removed
-                .into_iter()
-                .filter(|capability| capability != grant.capability)
-                .collect();
-            let mut details = grant.details();
-            if !others.is_empty() {
-                details["alsoTakenBack"] = others.join(", ").into();
-            }
-            record(&mut tx, by, "component.revoke_grant", grant.plugin, details).await?;
-        }
-        commit_rights(tx).await?;
-        Ok(())
-    }
+pub async fn grant(
+    tx: &mut Tx,
+    grant: &ComponentGrant<'_>,
+    digest: &str,
+    by: &By<'_>,
+) -> Result<(), ComponentError> {
+    check_scope(grant.scope)?;
+    let c = tx.conn().await?;
+    let by = by.administering(c).await?;
+    lock_scope(c, grant.scope).await?;
+    grant_on(c, grant, digest, by).await?;
+    decide(c, grant.scope, &grant.refusal(), true).await?;
+    Ok(())
+}
 
-    pub async fn holds(
-        &self,
-        scope: &str,
-        generation: i64,
-        plugin: &str,
-        capability: &str,
-        resource: Option<&str>,
-    ) -> crate::Result<bool> {
-        if !is_known_capability(capability) {
-            return Ok(false);
+pub async fn revoke(
+    tx: &mut Tx,
+    grant: &ComponentGrant<'_>,
+    by: &By<'_>,
+) -> Result<(), ComponentError> {
+    check_scope(grant.scope)?;
+    let resource = grant.stored_resource()?;
+    let c = tx.conn().await?;
+    let by = by.administering(c).await?;
+    lock_scope(c, grant.scope).await?;
+    decide(c, grant.scope, &grant.refusal(), false).await?;
+    let removed: Vec<String> = sqlx::query_scalar(
+        "DELETE FROM plugin_component_grants
+         WHERE (scope, plugin_id, resource) = ($1, $2, $4) AND capability = ANY($3)
+         RETURNING capability",
+    )
+    .bind(grant.scope)
+    .bind(grant.plugin)
+    .bind(taken_back_with(&grant.capability))
+    .bind(resource)
+    .fetch_all(&mut *c)
+    .await?;
+    if !removed.is_empty() {
+        let others: Vec<String> = removed
+            .into_iter()
+            .filter(|capability| capability != grant.capability)
+            .collect();
+        let mut details = grant.details();
+        if !others.is_empty() {
+            details["alsoTakenBack"] = others.join(", ").into();
         }
-        Ok(sqlx::query_scalar(ALLOWS)
-            .bind(scope)
-            .bind(generation)
-            .bind(plugin)
-            .bind(capability)
-            .bind(resource.unwrap_or_default())
-            .fetch_one(&self.db)
-            .await?)
+        record(c, by, "component.revoke_grant", grant.plugin, details).await?;
     }
+    Ok(())
 }
 
 pub(super) async fn grant_on(

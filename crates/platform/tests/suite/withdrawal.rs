@@ -1,7 +1,8 @@
+use acloud_core::testing::committed;
 use std::time::{Duration, Instant};
 
 use acloud_core::iam::By;
-use acloud_core::plugins::{ComponentGrant, Rights};
+use acloud_core::plugins::{self, ComponentGrant, Rights};
 use acloud_core::{Cloud, CloudConfig};
 
 use crate::drive::MAIN;
@@ -38,12 +39,11 @@ async fn revoke(other: &Cloud, capability: &str, resource: Option<&str>) {
         capability,
         resource,
     };
-    other
-        .plugins
-        .permissions
-        .revoke(&grant, &By::System("test"))
-        .await
-        .unwrap();
+    committed(&other, async |tx| {
+        plugins::revoke(tx, &grant, &By::System("test")).await
+    })
+    .await
+    .unwrap();
 }
 
 async fn withdraw(env: &Env, other: &Cloud, what: Withdrawal, port: u16) {

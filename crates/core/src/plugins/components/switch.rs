@@ -2,9 +2,8 @@ use acloud_people::{Administrator, By};
 use serde_json::json;
 use sqlx::PgConnection;
 
-use acloud_base::Tx;
+use acloud_base::{Db, Tx};
 
-use super::super::Generations;
 use super::audit::record;
 use super::check_scope;
 use super::earlier::keep_replaced;
@@ -56,28 +55,29 @@ pub(super) struct Switch<'a> {
     pub(super) by: Administrator,
 }
 
-impl Generations {
-    pub async fn plan(
-        &self,
-        scope: &str,
-        artifacts: &[ArtifactRef],
-    ) -> Result<ComponentPlan, ComponentError> {
-        check_scope(scope)?;
-        let mut connection = self.db.acquire().await?;
-        let Standing { revision, active } = standing(&mut connection, scope).await?;
-        let active = active.unwrap_or(0);
-        let held = Held::load(&mut connection, scope, active).await?;
-        let found = load_candidates(&mut connection, scope, artifacts).await?;
-        let approved: Vec<_> = found.approvals.into_iter().map(|(edge, _)| edge).collect();
-        let refused = refusals::refusals(&mut connection, scope).await?;
-        let graph = resolve_keeping(&found.components, &approved, &held, &refused)?;
-        let subscriptions = subscriptions(&mut connection, scope, artifacts).await?;
-        Ok(ComponentPlan {
-            revision,
-            graph,
-            subscriptions,
-        })
-    }
+pub async fn plan_switch(
+    db: &Db,
+    scope: &str,
+    artifacts: &[ArtifactRef],
+    by: &By<'_>,
+) -> Result<ComponentPlan, ComponentError> {
+    check_scope(scope)?;
+    let mut tx = db.begin();
+    let c = tx.conn().await?;
+    by.administering(c).await?;
+    let Standing { revision, active } = standing(c, scope).await?;
+    let active = active.unwrap_or(0);
+    let held = Held::load(c, scope, active).await?;
+    let found = load_candidates(c, scope, artifacts).await?;
+    let approved: Vec<_> = found.approvals.into_iter().map(|(edge, _)| edge).collect();
+    let refused = refusals::refusals(c, scope).await?;
+    let graph = resolve_keeping(&found.components, &approved, &held, &refused)?;
+    let subscriptions = subscriptions(c, scope, artifacts).await?;
+    Ok(ComponentPlan {
+        revision,
+        graph,
+        subscriptions,
+    })
 }
 
 pub async fn switch(

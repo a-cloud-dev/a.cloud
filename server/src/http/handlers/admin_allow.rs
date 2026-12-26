@@ -97,12 +97,11 @@ async fn permission(
         capability: &refusal.subject,
         resource: Some(refusal.object.as_str()).filter(|found| !found.is_empty()),
     };
-    cloud
-        .plugins
-        .permissions
-        .grant(&grant, &current.digest, &operator.by(cloud))
+    let mut tx = cloud.base.begin();
+    plugins::grant(&mut tx, &grant, &current.digest, &operator.by(cloud))
         .await
-        .map_err(views::component_failure)
+        .map_err(views::component_failure)?;
+    Ok(tx.commit().await?)
 }
 
 async fn event(
@@ -121,12 +120,16 @@ async fn event(
         sender: None,
         undeclared: false,
     };
-    cloud
-        .plugins
-        .permissions
-        .subscribe(DEFAULT_COMPONENT_SCOPE, &subscription, &operator.by(cloud))
-        .await
-        .map_err(views::component_failure)
+    let mut tx = cloud.base.begin();
+    plugins::subscribe(
+        &mut tx,
+        DEFAULT_COMPONENT_SCOPE,
+        &subscription,
+        &operator.by(cloud),
+    )
+    .await
+    .map_err(views::component_failure)?;
+    Ok(tx.commit().await?)
 }
 
 async fn connection(
@@ -148,12 +151,17 @@ async fn connection(
         provider: provider.plugin.clone(),
         provider_digest: provider.digest.clone(),
     };
-    cloud
-        .plugins
-        .permissions
-        .approve(DEFAULT_COMPONENT_SCOPE, &edge, true, &operator.by(cloud))
-        .await
-        .map_err(views::component_failure)
+    let mut tx = cloud.base.begin();
+    plugins::approve(
+        &mut tx,
+        DEFAULT_COMPONENT_SCOPE,
+        &edge,
+        true,
+        &operator.by(cloud),
+    )
+    .await
+    .map_err(views::component_failure)?;
+    Ok(tx.commit().await?)
 }
 
 async fn reactivate(

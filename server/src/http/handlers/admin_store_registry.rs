@@ -57,24 +57,20 @@ pub async fn add_registry(
         .trim()
         .to_owned();
     require_registry_key(&pub_key)?;
-    let created = cloud
-        .plugins
-        .registries
-        .upsert(
-            &PluginRegistry {
-                id,
-                name: input.name.trim().to_owned(),
-                url: input.url.trim().to_owned(),
-                public_key_ed25519: pub_key,
-                enabled: true,
-                etag: String::new(),
-                cached_index_json: json!({}),
-                synced_at: None,
-                sync_error: String::new(),
-            },
-            &by,
-        )
-        .await?;
+    let wanted = PluginRegistry {
+        id,
+        name: input.name.trim().to_owned(),
+        url: input.url.trim().to_owned(),
+        public_key_ed25519: pub_key,
+        enabled: true,
+        etag: String::new(),
+        cached_index_json: json!({}),
+        synced_at: None,
+        sync_error: String::new(),
+    };
+    let mut tx = cloud.base.begin();
+    let created = plugins::registries::upsert(&mut tx, &wanted, &by).await?;
+    tx.commit().await?;
     let _ = sync::sync(&cloud, &client, &created, &by).await;
     Ok(Redirect::back())
 }

@@ -1,6 +1,7 @@
 use acloud_core::backup::AppKey;
 use acloud_core::iam::By;
-use acloud_core::plugins::{ComponentGrant, ComponentHop, Cutover};
+use acloud_core::plugins::{self, ComponentGrant, ComponentHop, Cutover};
+use acloud_core::testing::committed;
 use serde_json::json;
 use sqlx::PgPool;
 
@@ -79,11 +80,16 @@ async fn highest_serial(world: &World) -> TestResult<i64> {
 async fn populate(world: &World) -> TestResult<Chain> {
     let chain = chain(world).await?;
     for trusted in [false, true] {
-        world
-            .plugins
-            .installer
-            .trust_authority(&authority_of("base"), trusted, &By::System("test"))
-            .await?;
+        committed(&world.cloud, async |tx| {
+            plugins::trust(
+                tx,
+                plugins::Trust::Authority(&authority_of("base")),
+                trusted,
+                &By::System("test"),
+            )
+            .await
+        })
+        .await?;
         world.turn("base", trusted).await?;
     }
     let holder = world
@@ -95,11 +101,10 @@ async fn populate(world: &World) -> TestResult<Chain> {
         capability: BLOBS,
         resource: Some("folder:7"),
     };
-    world
-        .plugins
-        .permissions
-        .grant(&grant, &holder.digest, &By::System("test"))
-        .await?;
+    committed(&world.cloud, async |tx| {
+        plugins::grant(tx, &grant, &holder.digest, &By::System("test")).await
+    })
+    .await?;
     world
         .activate(&[&chain.app, &chain.middle, &chain.base, &holder])
         .await?;
@@ -147,11 +152,15 @@ async fn a_restored_graph_answers_as_before_and_keeps_its_bytes(db: PgPool) -> T
         );
     }
     assert!(
-        target
-            .plugins
-            .permissions
-            .holds(SCOPE, 2, "holder", BLOBS, Some("folder:7"))
-            .await?
+        plugins::holds(
+            &mut *target.cloud.connection().await?,
+            SCOPE,
+            2,
+            "holder",
+            BLOBS,
+            Some("folder:7")
+        )
+        .await?
     );
     let highest = highest_serial(&target).await?;
     let extra = target.stage(spec("extra").needs(STORE)).await?;

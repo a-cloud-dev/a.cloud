@@ -1,11 +1,12 @@
 use acloud_core::iam::By;
+use acloud_core::testing::committed;
 use acloud_core::testing::plugin_sql as stmt;
 use std::sync::{Arc, Mutex};
 use std::time::Duration;
 
 use acloud_core::capabilities::{FREE_INTERFACES, Host};
 use acloud_core::plugins::{
-    ArtifactRef, ComponentGrant, ComponentSubscription, DEFAULT_COMPONENT_SCOPE,
+    self, ArtifactRef, ComponentGrant, ComponentSubscription, DEFAULT_COMPONENT_SCOPE,
 };
 use acloud_core::testing::outside::without_painter;
 use acloud_core::testing::{TestDatabase, create_database};
@@ -170,24 +171,22 @@ async fn grant_signing(cloud: &Cloud, artifact: &ArtifactRef, name: &str) {
         },
         resource: Some(name),
     };
-    cloud
-        .plugins
-        .permissions
-        .grant(&signing, &artifact.digest, &By::System("test"))
-        .await
-        .unwrap();
+    committed(&cloud, async |tx| {
+        plugins::grant(tx, &signing, &artifact.digest, &By::System("test")).await
+    })
+    .await
+    .unwrap();
 }
 
 pub async fn activate(cloud: &Cloud, artifacts: &[ArtifactRef]) -> i64 {
-    let plugins = &cloud.plugins;
     for artifact in artifacts {
         for (source, name) in SUBSCRIBED {
             let approved = subscription(artifact, source, name);
-            plugins
-                .permissions
-                .subscribe(SCOPE, &approved, &By::System("test"))
-                .await
-                .unwrap();
+            committed(&cloud, async |tx| {
+                plugins::subscribe(tx, SCOPE, &approved, &By::System("test")).await
+            })
+            .await
+            .unwrap();
         }
     }
     let generation = switched(cloud, SCOPE, artifacts).await;
@@ -203,11 +202,11 @@ pub async fn activate(cloud: &Cloud, artifacts: &[ArtifactRef]) -> i64 {
                 capability: &capability,
                 resource: None,
             };
-            plugins
-                .permissions
-                .grant(&grant, &artifact.digest, &By::System("test"))
-                .await
-                .unwrap();
+            committed(&cloud, async |tx| {
+                plugins::grant(tx, &grant, &artifact.digest, &By::System("test")).await
+            })
+            .await
+            .unwrap();
         }
         for name in ["ticket_key", "mail-a", "mail-b"] {
             grant_signing(cloud, artifact, name).await;
@@ -219,11 +218,11 @@ pub async fn activate(cloud: &Cloud, artifacts: &[ArtifactRef]) -> i64 {
                 capability: "http",
                 resource: Some(host),
             };
-            plugins
-                .permissions
-                .grant(&grant, &artifact.digest, &By::System("test"))
-                .await
-                .unwrap();
+            committed(&cloud, async |tx| {
+                plugins::grant(tx, &grant, &artifact.digest, &By::System("test")).await
+            })
+            .await
+            .unwrap();
         }
     }
     generation.generation

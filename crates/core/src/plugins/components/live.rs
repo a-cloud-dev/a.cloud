@@ -1,10 +1,8 @@
 use acloud_base::audit::{Event, Outcome, append};
-use sqlx::PgConnection;
+use sqlx::{Connection, PgConnection};
 
 use crate::error::Result;
 use crate::secret::unix_now;
-
-use super::super::Generations;
 
 const UNBOUND: &str = include_str!("../../../sql/plugins/unbound_connection.sql");
 const NOTE_DENIAL: &str = include_str!("../../../sql/plugins/note_component_denial.sql");
@@ -26,53 +24,51 @@ pub(crate) enum Unbound {
     Missing,
 }
 
-impl Generations {
-    pub(crate) async fn note_denial(
-        &self,
-        scope: &str,
-        generation: i64,
-        consumer: &str,
-        interface: &str,
-    ) -> Result<()> {
-        let mut tx = self.db.begin().await?;
-        let noted: i64 = sqlx::query_scalar(NOTE_DENIAL)
-            .bind(scope)
-            .bind(consumer)
-            .bind(interface)
-            .bind(unix_now())
-            .bind(DENIAL_AUDIT_WINDOW_SECONDS)
-            .fetch_one(&mut *tx)
-            .await?;
-        if noted > 0 {
-            let details = [
-                ("scope", scope.to_owned()),
-                ("interface", interface.to_owned()),
-                ("generation", generation.to_string()),
-            ];
-            let event = Event::new(None, "component.deny_hop", Outcome::Fail)
-                .about("component", consumer, consumer)
-                .with(details.map(|(key, value)| (key.to_owned(), value)).into());
-            append(&mut tx, &[event]).await?;
-        }
-        tx.commit().await?;
-        Ok(())
+pub(crate) async fn note_denial(
+    c: &mut PgConnection,
+    scope: &str,
+    generation: i64,
+    consumer: &str,
+    interface: &str,
+) -> Result<()> {
+    let mut tx = c.begin().await?;
+    let noted: i64 = sqlx::query_scalar(NOTE_DENIAL)
+        .bind(scope)
+        .bind(consumer)
+        .bind(interface)
+        .bind(unix_now())
+        .bind(DENIAL_AUDIT_WINDOW_SECONDS)
+        .fetch_one(&mut *tx)
+        .await?;
+    if noted > 0 {
+        let details = [
+            ("scope", scope.to_owned()),
+            ("interface", interface.to_owned()),
+            ("generation", generation.to_string()),
+        ];
+        let event = Event::new(None, "component.deny_hop", Outcome::Fail)
+            .about("component", consumer, consumer)
+            .with(details.map(|(key, value)| (key.to_owned(), value)).into());
+        append(&mut tx, &[event]).await?;
     }
+    tx.commit().await?;
+    Ok(())
+}
 
-    pub(crate) async fn why_unbound(
-        &self,
-        scope: &str,
-        generation: i64,
-        consumer: &str,
-        interface: &str,
-    ) -> Result<Unbound> {
-        Ok(sqlx::query_scalar(UNBOUND)
-            .bind(scope)
-            .bind(generation)
-            .bind(consumer)
-            .bind(interface)
-            .fetch_one(&self.db)
-            .await?)
-    }
+pub(crate) async fn why_unbound(
+    c: &mut PgConnection,
+    scope: &str,
+    generation: i64,
+    consumer: &str,
+    interface: &str,
+) -> Result<Unbound> {
+    Ok(sqlx::query_scalar(UNBOUND)
+        .bind(scope)
+        .bind(generation)
+        .bind(consumer)
+        .bind(interface)
+        .fetch_one(c)
+        .await?)
 }
 
 pub async fn digest_of(

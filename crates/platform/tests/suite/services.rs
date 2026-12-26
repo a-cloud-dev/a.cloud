@@ -3,7 +3,8 @@ use acloud_base::audit::Filter;
 use acloud_base::audit::search;
 use acloud_core::capabilities::SettingValue;
 use acloud_core::iam::By;
-use acloud_core::plugins::ComponentGrant;
+use acloud_core::plugins::{self, ComponentGrant};
+use acloud_core::testing::committed;
 use acloud_core::testing::plugin_store::redeclare_default;
 use acloud_runtime::{Error, FaultKind};
 
@@ -156,12 +157,11 @@ async fn a_revoked_grant_holds_on_the_next_call_and_is_audited() {
         capability: "acloud:platform/config",
         resource: None,
     };
-    env.cloud
-        .plugins
-        .permissions
-        .revoke(&grant, &By::System("test"))
-        .await
-        .unwrap();
+    committed(&env.cloud, async |tx| {
+        plugins::revoke(tx, &grant, &By::System("test")).await
+    })
+    .await
+    .unwrap();
 
     let lines = env.notes(&[&["get", "label"], &["whoami"]]).await;
 

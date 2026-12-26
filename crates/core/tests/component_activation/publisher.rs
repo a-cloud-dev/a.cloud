@@ -1,5 +1,8 @@
 use acloud_core::iam::By;
-use acloud_core::plugins::{ComponentArtifact, ComponentError, ComponentGrant, ComponentStaging};
+use acloud_core::plugins::{
+    self, ComponentArtifact, ComponentError, ComponentGrant, ComponentStaging,
+};
+use acloud_core::testing::committed;
 use serde_json::json;
 use sqlx::PgPool;
 
@@ -13,13 +16,12 @@ async fn publish(
     plugin: &str,
     version: &str,
     authority: &str,
-) -> Result<bool, ComponentError> {
+) -> Result<(), ComponentError> {
     let digest = blake3::hash(format!("{plugin}@{version}@{authority}").as_bytes()).to_hex();
     let manifest = json!({"capabilities": {"scopes": [BLOBS]}});
-    world
-        .plugins
-        .installer
-        .stage(
+    committed(&world.cloud, async |tx| {
+        plugins::stage(
+            tx,
             &ComponentStaging {
                 artifact: ComponentArtifact {
                     plugin_id: plugin,
@@ -37,6 +39,8 @@ async fn publish(
             &By::System("test"),
         )
         .await
+    })
+    .await
 }
 
 async fn owners(world: &World, plugin: &str) -> TestResult<Vec<String>> {
@@ -61,23 +65,18 @@ async fn another_trusted_authority_cannot_take_over_a_plugin_and_its_grants(
         capability: BLOBS,
         resource: None,
     };
-    world
-        .plugins
-        .permissions
-        .grant(&grant, &app.digest, &By::System("test"))
-        .await?;
-    world
-        .plugins
-        .installer
-        .trust_authority("other", true, &By::System("test"))
-        .await?;
+    committed(&world.cloud, async |tx| {
+        plugins::grant(tx, &grant, &app.digest, &By::System("test")).await
+    })
+    .await?;
+    world.trust("other", true).await?;
     let takeover = publish(&world, "app", "2.0.0", "other").await;
     assert!(
         matches!(takeover, Err(ComponentError::ForeignPublisher { ref plugin }) if plugin == "app"),
         "{takeover:?}"
     );
     assert_eq!(owners(&world, "app").await?, [authority_of("app")]);
-    assert!(publish(&world, "app", "2.0.0", &authority_of("app")).await?);
+    publish(&world, "app", "2.0.0", &authority_of("app")).await?;
     Ok(())
 }
 
@@ -85,11 +84,7 @@ async fn another_trusted_authority_cannot_take_over_a_plugin_and_its_grants(
 async fn the_database_refuses_a_foreign_artifact_and_a_new_owner(db: PgPool) -> TestResult {
     let world = world(db)?;
     world.stage(spec("app")).await?;
-    world
-        .plugins
-        .installer
-        .trust_authority("other", true, &By::System("test"))
-        .await?;
+    world.trust("other", true).await?;
     let insert = sqlx::query(
         "INSERT INTO plugin_component_artifacts
          (plugin_id, digest, version, blob_hash, authority, manifest_json)
@@ -112,11 +107,7 @@ async fn the_database_refuses_a_foreign_artifact_and_a_new_owner(db: PgPool) -> 
 async fn two_authorities_racing_for_a_new_plugin_leave_one_owner(db: PgPool) -> TestResult {
     let world = world(db)?;
     for authority in ["left", "right"] {
-        world
-            .plugins
-            .installer
-            .trust_authority(authority, true, &By::System("test"))
-            .await?;
+        world.trust(authority, true).await?;
     }
     for round in 0..ROUNDS {
         let plugin = format!("plugin{round}");
@@ -125,8 +116,8 @@ async fn two_authorities_racing_for_a_new_plugin_leave_one_owner(db: PgPool) -> 
             publish(&world, &plugin, "1.0.1", "right")
         );
         let winner = match (&left, &right) {
-            (Ok(true), Err(ComponentError::ForeignPublisher { .. })) => "left",
-            (Err(ComponentError::ForeignPublisher { .. }), Ok(true)) => "right",
+            (Ok(()), Err(ComponentError::ForeignPublisher { .. })) => "left",
+            (Err(ComponentError::ForeignPublisher { .. }), Ok(())) => "right",
             _ => return Err(format!("round {round}: {left:?} {right:?}").into()),
         };
         assert_eq!(owners(&world, &plugin).await?, [winner]);
@@ -138,11 +129,7 @@ async fn two_authorities_racing_for_a_new_plugin_leave_one_owner(db: PgPool) -> 
 async fn what_a_removed_app_left_behind_stays_with_its_publisher(db: PgPool) -> TestResult {
     let world = world(db)?;
     world.stage(spec("app")).await?;
-    world
-        .plugins
-        .installer
-        .trust_authority("other", true, &By::System("test"))
-        .await?;
+    world.trust("other", true).await?;
     world.turn("app", false).await?;
     world.uninstall("app").await?;
 
@@ -152,6 +139,6 @@ async fn what_a_removed_app_left_behind_stays_with_its_publisher(db: PgPool) -> 
         matches!(stranger, Err(ComponentError::LeftData { ref plugin }) if plugin == "app"),
         "{stranger:?}"
     );
-    assert!(publish(&world, "app", "2.0.0", &authority_of("app")).await?);
+    publish(&world, "app", "2.0.0", &authority_of("app")).await?;
     Ok(())
 }

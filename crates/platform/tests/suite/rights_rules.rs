@@ -4,7 +4,8 @@ use acloud_core::capabilities::{
 };
 use acloud_core::iam::By;
 use acloud_core::iam::{Condition, Effect, RuleFields};
-use acloud_core::plugins::ComponentGrant;
+use acloud_core::plugins::{self, ComponentGrant};
+use acloud_core::testing::committed;
 use acloud_core::testing::rights::raising_tables;
 
 use crate::everyone::set_disabled;
@@ -283,11 +284,13 @@ async fn every_write_of_a_right_is_noted_for_the_answer_to_wait_for() {
         capability: "acloud:platform/config",
         resource: None,
     };
-    let plugins = &env.cloud.plugins;
 
     let (_, disabled) = noting_rights(set_disabled(&env, true)).await;
     let (_, ruled) = noting_rights(deny(&env, env.bob, "read")).await;
-    let (_, revoked) = noting_rights(plugins.permissions.revoke(&grant, &By::System("test"))).await;
+    let (_, revoked) = noting_rights(committed(&env.cloud, async |tx| {
+        plugins::revoke(tx, &grant, &By::System("test")).await
+    }))
+    .await;
     let (_, switched) = noting_rights(turn(&env.cloud, NOTES, false)).await;
     let (_, password) = noting_rights(env.cloud.users.change_password(
         third,

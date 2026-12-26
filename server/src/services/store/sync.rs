@@ -50,11 +50,9 @@ pub(crate) async fn sync(
     };
     let report: String = report.chars().take(MAX_REPORT).collect();
     if !matches!(outcome, Ok(None)) || !registry.sync_error.is_empty() {
-        cloud
-            .plugins
-            .registries
-            .record_sync(&registry.id, &report, by)
-            .await?;
+        let mut tx = cloud.base.begin();
+        plugins::registries::record_sync(&mut tx, &registry.id, &report, by).await?;
+        tx.commit().await?;
     }
     outcome.map(drop)
 }
@@ -83,17 +81,12 @@ async fn refresh(
         return Ok(None);
     };
     let (files, problems) = fetch_artwork(cloud, client, registry, &index, &mut budget).await?;
-    cloud
-        .plugins
-        .artwork
-        .replace(&owner(&registry.id), &files, by)
-        .await?;
     let etag = if problems.is_empty() { &etag } else { "" };
-    cloud
-        .plugins
-        .registries
-        .update_cache(&registry.id, etag, &serde_json::to_value(&index)?, by)
-        .await?;
+    let index = serde_json::to_value(&index)?;
+    let mut tx = cloud.base.begin();
+    plugins::artwork::replace(&mut tx, &owner(&registry.id), &files, by).await?;
+    plugins::registries::keep_index(&mut tx, &registry.id, etag, &index, by).await?;
+    tx.commit().await?;
     Ok((!problems.is_empty()).then_some(problems))
 }
 

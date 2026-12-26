@@ -5,7 +5,7 @@ use std::sync::{
 
 use acloud_core::{
     Cloud,
-    plugins::{ComponentFailure, DEFAULT_COMPONENT_SCOPE},
+    plugins::{ComponentFailure, DEFAULT_COMPONENT_SCOPE, record_failure},
 };
 use acloud_runtime::{AuditSink, Caller, EntryRecord, Error, HopRecord};
 use tokio::{sync::mpsc, task::JoinHandle};
@@ -25,12 +25,7 @@ impl AuditQueue {
         let (queue, mut records) = mpsc::channel::<ComponentFailure>(QUEUED_RECORDS);
         let writer = tokio::spawn(async move {
             while let Some(record) = records.recv().await {
-                let written = cloud
-                    .plugins
-                    .generations
-                    .record_failure(DEFAULT_COMPONENT_SCOPE, &record)
-                    .await;
-                if let Err(error) = written {
+                if let Err(error) = keep(&cloud, &record).await {
                     tracing::error!(%error, plugin = %record.plugin, "cannot audit a component failure");
                 }
             }
@@ -61,6 +56,11 @@ impl AuditQueue {
     pub(super) fn dropped(&self) -> u64 {
         self.dropped.load(Ordering::Relaxed)
     }
+}
+
+async fn keep(cloud: &Cloud, record: &ComponentFailure) -> Result<(), acloud_base::Error> {
+    let mut c = cloud.connection().await?;
+    record_failure(&mut c, DEFAULT_COMPONENT_SCOPE, record).await
 }
 
 impl AuditSink for AuditQueue {
