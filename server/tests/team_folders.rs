@@ -2,6 +2,7 @@
 
 use crate::support;
 use acloud_core::Cloud;
+use acloud_files::Permissions;
 use laravel::testing::prelude::*;
 
 async fn names_at_root(cloud: &Cloud, user_id: i64) -> Vec<String> {
@@ -96,7 +97,7 @@ async fn unknown_roles_are_refused_and_removed_groups_lose_the_folder(app: Appli
     let team = cloud.teams.create("Marketing", None).await.expect("team");
     cloud
         .teams
-        .set_group(team.id, group.id, 15)
+        .set_group(team.id, group.id, Permissions::EDITOR)
         .await
         .expect("role");
 
@@ -215,7 +216,7 @@ async fn the_groupfolders_ocs_api_removes_groups_and_folders(app: Application) {
     let team = cloud.teams.create("Shared", None).await.expect("team");
     cloud
         .teams
-        .set_group(team.id, group.id, 15)
+        .set_group(team.id, group.id, Permissions::EDITOR)
         .await
         .expect("role");
     let url = format!("/ocs/v2.php/apps/groupfolders/folders/{}", team.id);

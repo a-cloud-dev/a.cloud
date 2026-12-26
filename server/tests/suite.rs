@@ -24,6 +24,7 @@ mod file_actions;
 mod file_activity;
 mod file_comments;
 mod file_previews;
+mod file_ranges;
 mod file_zone;
 mod files;
 mod flow;
@@ -39,6 +40,9 @@ mod news_stream;
 mod nextcloud;
 mod nextcloud_off;
 mod nextcloud_reads;
+mod nextcloud_resharing;
+mod nextcloud_search;
+mod nextcloud_sharees;
 mod nextcloud_shares;
 #[path = "overlap/main.rs"]
 mod overlap;

@@ -1,11 +1,11 @@
 use std::collections::BTreeSet;
 
 use acloud_api::{ComponentEdgeView, StoreChoiceView, StoreConnectionView};
-use acloud_core::Cloud;
-use acloud_core::plugins::{
-    BoundEdge, ComponentImport, DEFAULT_COMPONENT_SCOPE, InstalledComponent,
+use acloud_apps::{
+    BoundEdge, ComponentImport, DEFAULT_COMPONENT_SCOPE, InstalledComponent, Which,
     component_interface_offers,
 };
+use acloud_core::Cloud;
 use serde_json::Value;
 
 use super::meaning::{Meaning, Partner, asks_for_more, meaning, provided};
@@ -53,13 +53,14 @@ pub(crate) async fn connect(
     cloud: &Cloud,
     wiring: &Wiring<'_>,
 ) -> Result<Connected, acloud_base::Error> {
-    let inventory = cloud.plugins.inventory.components().await?;
-    let graph = cloud
-        .plugins
-        .generations
-        .active(DEFAULT_COMPONENT_SCOPE)
-        .await?
-        .map(|active| active.graph);
+    let inventory = acloud_apps::releases(&mut *cloud.connection().await?).await?;
+    let graph = acloud_apps::generation(
+        &mut *cloud.connection().await?,
+        DEFAULT_COMPONENT_SCOPE,
+        Which::Active,
+    )
+    .await?
+    .map(|active| active.graph);
     let (order, edges) = graph.map_or_else(Default::default, |g| (g.order, g.edges));
     let members: Vec<&InstalledComponent> = order
         .iter()
@@ -76,11 +77,8 @@ pub(crate) async fn connect(
             .iter()
             .find(|row| row.plugin == member.plugin && row.digest == member.digest)
     });
-    let refused = cloud
-        .plugins
-        .generations
-        .refusals(DEFAULT_COMPONENT_SCOPE)
-        .await?;
+    let refused =
+        acloud_rights::refusals(&mut *cloud.connection().await?, DEFAULT_COMPONENT_SCOPE).await?;
     let mut connected = Connected {
         connections: Vec::new(),
         choices: Vec::new(),

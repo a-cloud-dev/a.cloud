@@ -1,29 +1,28 @@
-use acloud_core::capabilities::{Host, peers};
-use acloud_runtime::Val;
-use async_trait::async_trait;
+pub(crate) mod wire;
+use sqlx::PgConnection;
 
-use crate::capability::{About, Answer, Capability, Turn, calls};
+use acloud_core::capabilities::{CapabilityError, CapabilityResult, Invocation};
 
-calls! { pub(crate) enum PeerCall {
-    reading "is-installed" => IsInstalled { plugin: String },
-} }
+const INSTALLED: &str = include_str!("../../sql/peer_installed.sql");
 
-pub(crate) struct Peers {
-    pub(crate) host: Host,
-}
-
-#[async_trait]
-impl Capability for Peers {
-    const ABOUT: About = About {
-        name: "peers",
-        wit: include_str!("../../wit/peers.wit"),
-    };
-    type Call = PeerCall;
-
-    async fn call(&self, turn: &mut Turn<'_>, call: PeerCall) -> Answer {
-        let PeerCall::IsInstalled { plugin } = call;
-        let mut c = self.host.connection().await?;
-        let found = peers::is_installed(&mut c, turn.call, &plugin).await?;
-        Ok(Some(Val::Bool(found)))
+pub async fn is_installed(
+    c: &mut PgConnection,
+    by: &Invocation,
+    peer: &str,
+) -> CapabilityResult<bool> {
+    let found: Option<(bool, bool)> = sqlx::query_as(INSTALLED)
+        .bind(&by.scope)
+        .bind(by.generation)
+        .bind(&by.plugin)
+        .bind(&by.digest)
+        .bind(peer)
+        .fetch_optional(c)
+        .await?;
+    match found {
+        None => Err(CapabilityError::Denied),
+        Some((false, _)) => Err(CapabilityError::Invalid(
+            "the plugin does not name this app under peers".into(),
+        )),
+        Some((true, is_installed)) => Ok(is_installed),
     }
 }

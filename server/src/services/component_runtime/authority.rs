@@ -1,5 +1,5 @@
 use acloud_core::Cloud;
-use acloud_core::plugins::{Actor, PROVIDER_OFF, Rights, Verdict, Who};
+use acloud_rights::{Actor, PROVIDER_OFF, Rights, Verdict, Who};
 use acloud_runtime::{
     Authorizer, Caller, Denial, Digest, EntryRequest, GenerationId, HopRequest, Identity, PluginId,
     Provider,
@@ -15,7 +15,7 @@ pub(super) struct CoreAuthority {
 impl CoreAuthority {
     pub(super) fn new(cloud: Cloud) -> Self {
         Self {
-            rights: cloud.plugins.rights(),
+            rights: cloud.rights(),
         }
     }
 }

@@ -8,7 +8,7 @@ use base64::Engine;
 use base64::engine::general_purpose::STANDARD;
 
 use crate::dav::error::DavError;
-use acloud_core::access::ClientAddress;
+use acloud_rights::zones::ClientAddress;
 
 const UNKNOWN_CLIENT: &str = "unknown";
 

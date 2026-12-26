@@ -78,7 +78,7 @@ pub async fn invite(
     by: &By<'_>,
     new: NewInvitation<'_>,
 ) -> Result<(Invitation, String)> {
-    by.administering_first(tx.conn().await?).await?;
+    by.administer(tx).await?;
     let maker = by.account().ok_or(Error::Forbidden)?;
     let email = new.email.trim();
     if email.is_empty() || !email.contains('@') || email.len() > 254 {
@@ -124,7 +124,7 @@ pub async fn pending(c: &mut PgConnection) -> Result<Vec<Invitation>> {
 }
 
 pub async fn revoke(tx: &mut Tx, by: &By<'_>, ids: &[i64]) -> Result<()> {
-    by.administering_first(tx.conn().await?).await?;
+    by.administer(tx).await?;
     let revoked: Vec<(i64, String)> = sqlx::query_as(REVOKE)
         .bind(ids)
         .bind(unix_now())
@@ -177,7 +177,7 @@ pub async fn accept(
         is_admin: false,
         quota_bytes: invitation.quota_bytes,
     };
-    let user = insert(homes, tx.conn().await?, &new, password_hash)
+    let user = insert(homes, tx, &new, password_hash)
         .await
         .map_err(|error| error.or_exists(username))?;
     groups::join(tx.conn().await?, user.id, &invitation.group_ids).await?;

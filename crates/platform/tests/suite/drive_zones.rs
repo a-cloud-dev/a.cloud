@@ -3,7 +3,7 @@
 use acloud_core::iam::By;
 use std::time::Duration;
 
-use acloud_core::access::{ExposurePolicy, OutsideUi, TargetKind};
+use acloud_rights::zones::{ExposurePolicy, OutsideUi, TargetKind};
 use acloud_runtime::Zone;
 
 use crate::drive::{MAIN, give, own_file};

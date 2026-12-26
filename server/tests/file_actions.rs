@@ -3,6 +3,7 @@
 use crate::files::upload;
 use crate::support;
 use acloud_core::Cloud;
+use acloud_core::testing::aging::refuse_deleting;
 use app::support::Account;
 use laravel::testing::TestResponse;
 use laravel::testing::prelude::*;
@@ -187,4 +188,26 @@ async fn a_file_deleted_for_good_together_with_its_folder_is_no_error(app: Appli
     let files = app.resolve::<Cloud>().await.files();
     let left = files.trashed(alice.user.id).await.expect("trash");
     assert!(left.is_empty());
+}
+
+#[laravel::test(app = support::app)]
+async fn an_error_of_the_database_leaves_the_files_after_it_alone(app: Application) {
+    let alice = support::member(&app, "alice", false).await;
+    let mut ids = Vec::new();
+    for name in ["a.txt", "b.txt", "c.txt"] {
+        ids.push(made(&app, &alice, name).await);
+    }
+    act(&app, &alice, json!({ "action": "trash", "ids": ids })).await;
+    let cloud = app.resolve::<Cloud>().await;
+    let refusing = refuse_deleting(&cloud.owner, "nodes", ids[1]).await;
+    refusing.expect("the trigger");
+
+    act(&app, &alice, json!({ "action": "purge", "ids": ids }))
+        .await
+        .assert_status(500);
+
+    let left = cloud.files().trashed(alice.user.id).await.expect("trash");
+    let mut left: Vec<i64> = left.into_iter().map(|entry| entry.node.id).collect();
+    left.sort_unstable();
+    assert_eq!(left, ids[1..]);
 }

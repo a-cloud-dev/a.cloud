@@ -1,7 +1,7 @@
 use acloud_core::Cloud;
-use acloud_core::access::{ExposurePolicy, OutsideUi, TargetKind};
 use acloud_core::agents::{READ, WRITE};
 use acloud_core::iam::By;
+use acloud_rights::zones::{ExposurePolicy, OutsideUi, TargetKind};
 use laravel::testing::prelude::*;
 
 use crate::component_http::chain::restrict;

@@ -2,18 +2,17 @@ use acloud_api::{
     ComponentArtifactView, ComponentEdgeView, ComponentGenerationView, ComponentMigrationView,
     ComponentPlanView, ComponentRuntimeView, ComponentSubscriptionView, StoreOutdatedRefusal,
 };
-use acloud_core::capabilities::CapabilityError;
-use acloud_core::plugins::{
+use acloud_apps::{
     ArtifactRef, BoundEdge, ComponentError, ComponentPlan, ComponentSubscription, Generation,
 };
 use acloud_plugins::listing::localized;
+use acloud_rights::PROVIDER_OFF;
+use acloud_store::Error as StoreError;
 
 use laravel::validation::InvalidInput;
 
 use crate::http::Failure;
-use crate::services::component_runtime::{
-    PROVIDER_OFF, PendingMigration, RuntimeFailure, SchemaFailure, Status,
-};
+use crate::services::component_runtime::{PendingMigration, RuntimeFailure, SchemaFailure, Status};
 
 pub(super) fn plan(plan: ComponentPlan, pending: Vec<PendingMigration>) -> ComponentPlanView {
     ComponentPlanView {
@@ -175,16 +174,16 @@ pub(super) fn runtime_failure(error: RuntimeFailure) -> Failure {
 
 fn schema_failure(failure: SchemaFailure) -> Failure {
     match failure.error {
-        CapabilityError::Invalid(_) | CapabilityError::Limit(_) => {
+        StoreError::Invalid(_) | StoreError::Limit(_) => {
             Failure::invalid("migrations", failure.to_string())
         }
-        CapabilityError::Conflict(_) => {
-            Failure::from(laravel::abort_with(409, failure.to_string()))
+        StoreError::Conflict(_) => Failure::from(laravel::abort_with(409, failure.to_string())),
+        StoreError::Denied | StoreError::Base(acloud_base::Error::Forbidden) => {
+            Failure::from(laravel::abort(403))
         }
-        CapabilityError::Denied => Failure::from(laravel::abort(403)),
-        CapabilityError::NotFound => Failure::from(laravel::abort(404)),
-        CapabilityError::Unavailable => {
-            tracing::warn!(plugin = failure.plugin, "a plugin database is unavailable");
+        StoreError::NotFound => Failure::from(laravel::abort(404)),
+        StoreError::Unavailable | StoreError::Base(_) => {
+            tracing::error!(%failure, "a plugin database is unavailable");
             Failure::from(laravel::abort(503))
         }
     }

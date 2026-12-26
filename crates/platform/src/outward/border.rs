@@ -1,7 +1,7 @@
 use std::net::IpAddr;
 use std::sync::Arc;
 
-use acloud_core::access::Access;
+use acloud_rights::zones::Access;
 
 use super::Outward;
 

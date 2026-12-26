@@ -59,7 +59,7 @@ async fn a_seat_that_expired_unheard_is_given_up_and_the_page_is_asked() {
     let writer = editing.join(&mut stays).await;
     let cloud = editing.world.app.resolve::<Cloud>().await;
 
-    let gone = acloud_core::testing::live::forget_member(&cloud.owner, &member).await;
+    let gone = acloud_platform::testing::live::forget_member(&cloud.owner, &member).await;
 
     gone.expect("a lost seat");
     assert!(
@@ -78,10 +78,14 @@ async fn a_room_seeded_again_keeps_the_seat_it_has() {
     let router = node.into_router();
     let mut page = editing.open(&router).await;
     let member = editing.join(&mut page).await;
-    let cloud = editing.world.app.resolve::<Cloud>().await;
+    let live = editing
+        .world
+        .app
+        .resolve::<acloud_platform::LiveFeeds>()
+        .await;
     let person = editing.world.member.user.id;
 
-    let seeded = cloud.live_rooms.seed(&editing.at(), person, "start").await;
+    let seeded = live.rooms.seed(&editing.at(), person, "start").await;
 
     assert!(seeded.expect("seeded"));
     assert_eq!(page.message("joined").await["member"], member);
@@ -99,10 +103,14 @@ async fn a_room_seeded_again_keeps_its_seat_on_a_full_server() {
     let member = editing.join(&mut page).await;
     assert_eq!(seats().await, 1);
     let _taken = take_the_rest().await;
-    let cloud = editing.world.app.resolve::<Cloud>().await;
+    let live = editing
+        .world
+        .app
+        .resolve::<acloud_platform::LiveFeeds>()
+        .await;
     let person = editing.world.member.user.id;
 
-    let seeded = cloud.live_rooms.seed(&editing.at(), person, "start").await;
+    let seeded = live.rooms.seed(&editing.at(), person, "start").await;
 
     assert!(seeded.expect("seeded"));
     let told = page.any(&["joined", "closed"]).await;

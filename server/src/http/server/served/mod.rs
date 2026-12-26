@@ -8,11 +8,11 @@ mod upload;
 use std::sync::Arc;
 use std::time::Duration;
 
+use acloud_apps::{DEFAULT_COMPONENT_SCOPE, ServedPath};
 use acloud_core::Cloud;
-use acloud_core::access::ClientAddress;
-use acloud_core::access::resolve_trust;
-use acloud_core::plugins::{DEFAULT_COMPONENT_SCOPE, ServedPath};
 use acloud_plugins::served::{DAV_ROOT, could_be_claimed, normalise};
+use acloud_rights::zones::ClientAddress;
+use acloud_rights::zones::resolve_trust;
 use acloud_runtime::{Caller, Identity, Scope, TenantId, Zone};
 use axum::body::Body;
 use axum::extract::{Request, State};
@@ -61,7 +61,7 @@ pub(super) async fn answer(
     let Some(path) = normalise(&raw).filter(|path| could_be_claimed(path)) else {
         return next.run(request).await;
     };
-    let table = served.cloud.plugins.served.table(DEFAULT_COMPONENT_SCOPE);
+    let table = served.cloud.served.table(DEFAULT_COMPONENT_SCOPE);
     let claim = match table.await.map(|table| table.find(&path).cloned()) {
         Ok(Some(claim)) => claim,
         Ok(None) => return next.run(request).await,
@@ -115,7 +115,7 @@ impl Served {
             return self.options(claim).await.map(Gate::Answered);
         }
         let (person, caller) = self.sign_in(&claim.plugin, parts).await?;
-        let fresh = self.cloud.plugins.served.fresh(DEFAULT_COMPONENT_SCOPE);
+        let fresh = self.cloud.served.fresh(DEFAULT_COMPONENT_SCOPE);
         let now = fresh.await.map_err(reply::core_status)?;
         Ok(match now.find(path) {
             Some(claim) => Gate::App(Box::new(Visit {
@@ -213,7 +213,6 @@ impl Served {
     async fn options(&self, claim: &ServedPath) -> Result<Response, StatusCode> {
         let table = self
             .cloud
-            .plugins
             .served
             .table(DEFAULT_COMPONENT_SCOPE)
             .await
@@ -247,7 +246,6 @@ impl Served {
         };
         let table = self
             .cloud
-            .plugins
             .served
             .table(DEFAULT_COMPONENT_SCOPE)
             .await

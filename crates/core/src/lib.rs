@@ -1,24 +1,21 @@
-pub mod access;
 pub use acloud_base::address_key;
 pub use acloud_people::agents;
 pub mod backup;
 pub mod capabilities;
 mod connection_room;
 pub mod events;
-pub mod files;
 pub mod health;
 pub mod hidden;
 mod history;
 pub mod home;
+mod homes;
 pub mod iam;
 pub use acloud_people::identity;
 pub mod instance;
 pub mod jobs;
-pub mod net;
 pub mod news;
 pub mod notifications;
 pub mod outgoing;
-pub mod plugins;
 pub use acloud_people::profile;
 pub mod security_overview;
 mod server_login;
@@ -36,9 +33,13 @@ use std::path::{Path, PathBuf};
 use std::sync::Arc;
 use std::time::Duration;
 
+use acloud_apps::Served;
+use acloud_base::rights::Proof;
 use acloud_base::{Db, Error, Result, error, secret};
 use acloud_files::blobs::{Blobs, Remote};
 use acloud_files::uploads::Uploads;
+use acloud_rights::Rights;
+use acloud_rights::zones::Access;
 use acloud_search::Search;
 use sqlx::pool::PoolConnection;
 use sqlx::postgres::PgPoolOptions;
@@ -51,7 +52,7 @@ pub use events::{CHANNEL_PLUGINS_CHANGED, CHANNEL_SUITE_EVENTS, EventBus, EventE
 
 use agents::Agents;
 use backup::Backups;
-use files::Files;
+use homes::Homes;
 use iam::{AppRights, Iam, Targets};
 use identity::Identity;
 use jobs::Jobs;
@@ -69,7 +70,7 @@ const SESSION_LIMITS: &str = "SELECT set_config('statement_timeout', '30s', fals
 
 #[derive(Clone)]
 pub struct Cloud {
-    pub access: access::Access,
+    pub access: Access,
     pub agents: Agents,
     pub backups: Backups,
     pub blobs: Blobs,
@@ -84,9 +85,9 @@ pub struct Cloud {
     pub news: news::News,
     pub notifications: notifications::Notifications,
     pub outgoing: outgoing::Outgoing,
-    pub plugin_changes: capabilities::PluginChanges,
-    pub live_rooms: capabilities::LiveRooms,
-    pub plugins: plugins::Plugins,
+    pub notices: EventBus,
+    pub served: Served,
+    pub proof: Proof,
     pub readers: sources::Readers,
     pub search: Search,
     pub teams: Teams,
@@ -123,6 +124,11 @@ impl Cloud {
     pub async fn all_groups(&self) -> Result<Vec<acloud_people::groups::Group>> {
         let mut connection = self.base.connection().await?;
         acloud_people::groups::groups(&mut connection, acloud_people::groups::Which::All).await
+    }
+
+    #[must_use]
+    pub fn rights(&self) -> Rights {
+        Rights::new(self.db.clone(), self.proof.clone())
     }
 
     pub async fn connection(&self) -> Result<PoolConnection<Postgres>> {
@@ -207,10 +213,10 @@ impl Cloud {
         let blobs = Blobs::open(base.clone(), data, remote_blobs)?;
         let notices = EventBus::postgres(db.clone());
         let events = EventBus::from_url(&notices, event_bus_url)?;
-        let proof = acloud_base::rights::Proof::default();
+        let proof = Proof::default();
         let iam = Iam::new(base.clone(), proof.clone(), Arc::new(Targets));
-        let files = Files::new(db.clone(), iam.clone());
-        let users = Users::new(db.clone(), Arc::new(files.clone()));
+        let homes = Homes::new(base.clone(), iam.clone());
+        let users = Users::new(db.clone(), base.clone(), Arc::new(homes.clone()));
         let identity = Identity::new(db.clone(), users.clone());
         let notifications = notifications::Notifications::new(db.clone());
         build_cloud(
@@ -221,7 +227,7 @@ impl Cloud {
                 notices,
                 events,
                 iam,
-                files,
+                homes,
                 users,
                 identity,
                 notifications,
@@ -252,11 +258,11 @@ struct CoreBase {
     notices: EventBus,
     events: EventBus,
     iam: Iam,
-    files: Files,
+    homes: Homes,
     users: Users,
     identity: Identity,
     notifications: notifications::Notifications,
-    proof: acloud_base::rights::Proof,
+    proof: Proof,
 }
 
 fn build_cloud(base: CoreBase, data: &Path) -> Result<Cloud> {
@@ -267,7 +273,7 @@ fn build_cloud(base: CoreBase, data: &Path) -> Result<Cloud> {
         notices,
         events,
         iam,
-        files,
+        homes,
         users,
         identity,
         notifications,
@@ -275,14 +281,14 @@ fn build_cloud(base: CoreBase, data: &Path) -> Result<Cloud> {
     } = base;
     let readers = sources::Readers::default();
     Ok(Cloud {
-        access: access::Access::new(db.clone(), proof.clone()),
-        agents: Agents::new(db.clone(), Arc::new(files.clone())),
+        access: Access::new(base.clone(), proof.clone()),
+        agents: Agents::new(db.clone(), Arc::new(homes)),
         backups: Backups::new(db.clone(), blobs.clone(), data.to_path_buf()),
         blobs: blobs.clone(),
         news: news::News::new(notices.clone()),
-        plugin_changes: capabilities::PluginChanges::new(notices.clone()),
-        live_rooms: capabilities::LiveRooms::new(db.clone(), notices),
-        plugins: plugins::Plugins::new(db.clone(), proof.clone()),
+        notices,
+        served: Served::new(db.clone(), proof.clone()),
+        proof: proof.clone(),
         events,
         home: home::Home::new(
             db.clone(),
@@ -300,7 +306,7 @@ fn build_cloud(base: CoreBase, data: &Path) -> Result<Cloud> {
         outgoing: outgoing::Outgoing::new(db.clone()),
         search: sources::search(&base, blobs.clone(), readers.clone()),
         readers,
-        teams: Teams::new(db.clone(), files),
+        teams: Teams::new(base.clone()),
         transfers: transfers::Transfers::default(),
         tokens: Tokens::new(db.clone(), users.clone()),
         uploads: Uploads::open(&data.join("uploads"), blobs)?,

@@ -1,6 +1,6 @@
 use acloud_core::Cloud;
-use acloud_core::capabilities::secrets;
 use acloud_core::testing::plugin_store::put_key;
+use acloud_platform::secrets;
 use serde_json::{Value, json};
 
 use crate::component_http::fixtures::Fixture;

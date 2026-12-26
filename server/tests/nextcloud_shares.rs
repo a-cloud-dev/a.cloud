@@ -169,3 +169,30 @@ async fn the_shown_text_is_no_password_for_a_link_without_one(app: Application) 
     let answer = alice.change(text(&link, "id"), &[("password", "1")]).await;
     answer.assert_status(400);
 }
+
+#[laravel::test(app = support::app)]
+async fn a_refusal_says_that_links_are_turned_off(app: Application) {
+    let admin = support::member(&app, "root", true).await;
+    let alice = Owner::with_docs(&app).await.expect("a folder");
+    alice.link(&[]).await.assert_ok();
+    let link = alice.all().await[0].clone();
+    app.put("/admin/settings")
+        .acting_as(&admin)
+        .json(json!({
+            "name": "a.cloud", "language": "en", "startPage": "home", "linksEnabled": false,
+            "linkExpiryDays": 0, "linkPasswordRequired": false, "nextcloudClients": true
+        }))
+        .await
+        .assert_redirect();
+
+    let made = alice.link(&[]).await;
+    let changed = alice
+        .change(text(&link, "id"), &[("permissions", "1")])
+        .await;
+
+    for refused in [made, changed] {
+        refused.assert_status(403);
+        let said = &refused.json()["ocs"]["meta"]["message"];
+        assert_eq!(said, "Links are turned off on this server");
+    }
+}

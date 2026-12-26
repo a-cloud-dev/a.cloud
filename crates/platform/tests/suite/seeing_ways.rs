@@ -1,3 +1,4 @@
+use acloud_core::capabilities::authorization::room_rights;
 use acloud_core::capabilities::{Grantee, PeopleAsked, Watcher};
 
 use crate::guest::guest;
@@ -23,8 +24,7 @@ async fn may_anything(env: &Env, user: i64, share: i64) -> Vec<(&'static str, bo
         user,
     };
     let digest = blake3::hash(guest()).to_hex().to_string();
-    let room = ways
-        .room_rights(watcher, &digest, ("page", "p"))
+    let room = room_rights(ways, watcher, &digest, ("page", "p"))
         .await
         .unwrap();
     let mine = ways.my_actions(&theirs, &resource).await.unwrap();

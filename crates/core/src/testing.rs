@@ -1,10 +1,8 @@
 pub mod filing;
 pub mod history;
 pub mod library;
-pub mod live;
 pub mod locks;
 pub mod notices;
-pub mod outside;
 pub mod plugin_fill;
 pub mod plugin_sql;
 pub mod plugin_store;
@@ -14,22 +12,24 @@ pub mod settings;
 pub mod sharing;
 pub mod stalling;
 pub mod statements;
+pub mod teams;
 
 use sqlx::{Connection, PgConnection, PgPool};
 
 pub mod aging;
-pub mod app_data;
+pub mod counted;
 pub mod groups;
 pub mod holds;
 pub mod hooks;
 pub mod invitations;
+pub mod releases;
 
 use crate::iam::{By, Client, Iam, Targets};
 use crate::secret::{random_token, unix_now};
 use crate::server_login::role_of;
 use crate::{Cloud, Result};
-use acloud_base::Db;
 use acloud_base::rights::Proof;
+use acloud_base::{Db, Error, Tx};
 
 const PREFIX: &str = "acloud_t_";
 const STALE_AFTER_SECONDS: i64 = 3600;
@@ -221,6 +221,16 @@ pub async fn hold_table(url: &str, table: &'static str) -> Result<PgConnection> 
         .execute(&mut connection)
         .await?;
     Ok(connection)
+}
+
+pub async fn committed<T, E: From<Error>>(
+    cloud: &Cloud,
+    work: impl AsyncFnOnce(&mut Tx) -> std::result::Result<T, E>,
+) -> std::result::Result<T, E> {
+    let mut tx = cloud.base.begin();
+    let done = work(&mut tx).await?;
+    tx.commit().await?;
+    Ok(done)
 }
 
 #[cfg(test)]

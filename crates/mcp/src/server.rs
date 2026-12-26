@@ -5,8 +5,8 @@ use std::sync::Arc;
 use acloud_core::Cloud;
 
 use acloud_base::audit::{Event, Outcome as AuditOutcome};
-use acloud_core::access::{FilesClosed, TrustContext};
 use acloud_core::agents::AgentSession;
+use acloud_rights::zones::{FilesClosed, TrustContext};
 use axum::http::request::Parts;
 use rmcp::ServerHandler;
 use rmcp::model::{

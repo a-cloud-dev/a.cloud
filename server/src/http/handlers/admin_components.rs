@@ -1,8 +1,8 @@
-use acloud_core::Cloud;
-use acloud_core::plugins::{
-    ArtifactRef, ComponentEdge, ComponentGrant, ComponentSubscription, Cutover,
-    DEFAULT_COMPONENT_SCOPE,
+use acloud_apps::{
+    ArtifactRef, Change, ComponentEdge, ComponentGrant, ComponentSubscription, Cutover,
+    DEFAULT_COMPONENT_SCOPE, Trust, turn,
 };
+use acloud_core::Cloud;
 use laravel::prelude::*;
 use laravel::validation::ValidRequest;
 
@@ -95,11 +95,12 @@ pub(crate) async fn registry_trust(
 ) -> Result<Redirect> {
     let (input, arrived) = input.into_parts();
     let operator = Operator::arrived(&account, &arrived);
-    cloud
-        .plugins
-        .installer
-        .trust_registry(&registry, input.trusted, &operator.by(&cloud))
-        .await?;
+    let mut tx = cloud.base.begin();
+    let whom = Trust::Registry(&registry);
+    acloud_apps::trust(&mut tx, whom, input.trusted, &operator.by(&cloud))
+        .await
+        .map_err(views::component_failure)?;
+    tx.commit().await?;
     Ok(Redirect::back())
 }
 
@@ -111,11 +112,11 @@ pub(crate) async fn desired_state(
 ) -> Result<Redirect> {
     let (input, arrived) = input.into_parts();
     let operator = Operator::arrived(&account, &arrived);
-    cloud
-        .plugins
-        .installer
-        .want(&plugin, input.enabled, &operator.by(&cloud))
-        .await?;
+    let mut tx = cloud.base.begin();
+    turn(&mut tx, &plugin, input.enabled, &operator.by(&cloud))
+        .await
+        .map_err(views::component_failure)?;
+    tx.commit().await?;
     Ok(Redirect::back())
 }
 
@@ -151,12 +152,16 @@ pub(crate) async fn subscription(
         sender: None,
         undeclared: false,
     };
-    cloud
-        .plugins
-        .permissions
-        .subscribe(DEFAULT_COMPONENT_SCOPE, &subscription, &operator.by(&cloud))
-        .await
-        .map_err(views::component_failure)?;
+    let mut tx = cloud.base.begin();
+    acloud_apps::hear(
+        &mut tx,
+        DEFAULT_COMPONENT_SCOPE,
+        &subscription,
+        &operator.by(&cloud),
+    )
+    .await
+    .map_err(views::component_failure)?;
+    tx.commit().await?;
     Ok(Redirect::back())
 }
 
@@ -174,17 +179,21 @@ pub(crate) async fn approval(
         provider: input.provider,
         provider_digest: input.provider_digest,
     };
-    cloud
-        .plugins
-        .permissions
-        .approve(
-            DEFAULT_COMPONENT_SCOPE,
-            &edge,
-            input.approved,
-            &operator.by(&cloud),
-        )
-        .await
-        .map_err(views::component_failure)?;
+    let change = if input.approved {
+        Change::Connect(&edge)
+    } else {
+        Change::Disconnect(&edge)
+    };
+    let mut tx = cloud.base.begin();
+    acloud_apps::permit(
+        &mut tx,
+        DEFAULT_COMPONENT_SCOPE,
+        change,
+        &operator.by(&cloud),
+    )
+    .await
+    .map_err(views::component_failure)?;
+    tx.commit().await?;
     Ok(Redirect::back())
 }
 
@@ -196,22 +205,25 @@ pub(crate) async fn grant(
     let (input, arrived) = input.into_parts();
     let operator = Operator::arrived(&account, &arrived);
     let grant = ComponentGrant {
-        scope: DEFAULT_COMPONENT_SCOPE,
         plugin: &input.plugin,
         capability: &input.capability,
         resource: input.resource.as_deref(),
     };
     let by = operator.by(&cloud);
-    if input.granted {
+    let change = if input.granted {
         let digest = input
             .digest
             .as_deref()
             .ok_or_else(|| Failure::invalid("digest", "required to grant"))?;
-        cloud.plugins.permissions.grant(&grant, digest, &by).await
+        Change::Grant(grant, digest)
     } else {
-        cloud.plugins.permissions.revoke(&grant, &by).await
-    }
-    .map_err(views::component_failure)?;
+        Change::Revoke(grant)
+    };
+    let mut tx = cloud.base.begin();
+    acloud_apps::permit(&mut tx, DEFAULT_COMPONENT_SCOPE, change, &by)
+        .await
+        .map_err(views::component_failure)?;
+    tx.commit().await?;
     Ok(Redirect::back())
 }
 

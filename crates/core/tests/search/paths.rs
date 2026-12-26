@@ -2,7 +2,6 @@ use std::sync::{Arc, Mutex};
 
 use acloud_base::{Ctx, Error};
 use acloud_core::agents::{NewAgentToken, READ};
-use acloud_core::teams::VIEWER;
 use acloud_files::Permissions;
 use acloud_files::shares::Grantee;
 use acloud_search::{Among, DIMENSIONS, EmbedKind, Embedder, EmbeddingChange, Mode, Target};
@@ -142,7 +141,11 @@ async fn in_a_team_folder_the_path_begins_with_its_name(db: PgPool) {
     let ann = user(&w, "ann").await;
     let team = w.cloud.teams.create("Archiv", None).await.unwrap();
     let staff = group_of(&w, "staff", &[ann]).await;
-    let member = w.cloud.teams.set_group(team.id, staff, VIEWER).await;
+    let member = w
+        .cloud
+        .teams
+        .set_group(team.id, staff, Permissions::READ)
+        .await;
     member.unwrap();
     let year = dir(&w, team.account_id, team.node_id, "Jahrgang").await;
     file(&w, team.account_id, year.node.id, "muster.txt", "muster").await;

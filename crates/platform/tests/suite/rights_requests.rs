@@ -1,10 +1,12 @@
 use acloud_core::iam::By;
+use acloud_core::testing::committed;
 use std::time::Duration;
 
-use acloud_core::plugins::ComponentGrant;
+use acloud_apps::ComponentGrant;
 
 use crate::harness::{Env, NOTES, SCOPE};
 use crate::servers::{approve, entry, inside};
+use crate::switching::turn;
 use crate::web::{OWN, Web};
 
 #[derive(Debug, Clone, Copy)]
@@ -14,26 +16,26 @@ enum Withdrawn {
 }
 
 async fn withdraw(env: &Env, what: Withdrawn) {
-    let plugins = &env.cloud.plugins;
     match what {
         Withdrawn::Grant => {
             let grant = ComponentGrant {
-                scope: SCOPE,
                 plugin: NOTES,
                 capability: "acloud:platform/authorization",
                 resource: None,
             };
-            plugins
-                .permissions
-                .revoke(&grant, &By::System("test"))
+            committed(&env.cloud, async |tx| {
+                acloud_apps::permit(
+                    tx,
+                    SCOPE,
+                    acloud_apps::Change::Revoke(grant),
+                    &By::System("test"),
+                )
                 .await
-                .unwrap();
-        }
-        Withdrawn::App => plugins
-            .installer
-            .want(NOTES, false, &By::System("test"))
+            })
             .await
-            .unwrap(),
+            .unwrap();
+        }
+        Withdrawn::App => turn(&env.cloud, NOTES, false).await.unwrap(),
     }
 }
 

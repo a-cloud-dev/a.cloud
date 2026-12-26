@@ -189,7 +189,7 @@ async fn a_role_from_the_sign_in_provider_is_in_force_on_a_second_server_in_time
     mute_notifications(&db).await.unwrap();
     let data = tempfile::tempdir().unwrap();
     let second = Cloud::with_options(db.clone(), data.path(), None, None).unwrap();
-    let rights = second.plugins.rights();
+    let rights = second.rights();
     while rights.leased_revision().is_none() {
         tokio::time::sleep(LOOK).await;
     }

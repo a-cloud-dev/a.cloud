@@ -315,6 +315,14 @@ instance = "InstanceInfo"
 "GET /ocs/v2.php/apps/files_sharing/api/v1/sharees" = { behaviour = "sharee search" }
 "GET /index.php/ocs/v1.php/apps/files_sharing/api/v1/sharees" = { behaviour = "sharee search" }
 "GET /index.php/ocs/v2.php/apps/files_sharing/api/v1/sharees" = { behaviour = "sharee search" }
+"GET /ocs/v1.php/search/providers" = { behaviour = "search providers" }
+"GET /ocs/v1.php/search/providers/{provider}/search" = { behaviour = "unified search" }
+"GET /ocs/v2.php/search/providers" = { behaviour = "search providers" }
+"GET /ocs/v2.php/search/providers/{provider}/search" = { behaviour = "unified search" }
+"GET /index.php/ocs/v1.php/search/providers" = { behaviour = "search providers" }
+"GET /index.php/ocs/v1.php/search/providers/{provider}/search" = { behaviour = "unified search" }
+"GET /index.php/ocs/v2.php/search/providers" = { behaviour = "search providers" }
+"GET /index.php/ocs/v2.php/search/providers/{provider}/search" = { behaviour = "unified search" }
 "GET /ocs/v1.php/apps/files_sharing/api/v1/shares" = { behaviour = "list shares" }
 "GET /ocs/v2.php/apps/files_sharing/api/v1/shares" = { behaviour = "list shares" }
 "GET /index.php/ocs/v1.php/apps/files_sharing/api/v1/shares" = { behaviour = "list shares" }

@@ -1,5 +1,5 @@
+use acloud_apps::{ComponentError, ComponentImport};
 use acloud_core::capabilities::FREE_INTERFACES;
-use acloud_core::plugins::{ComponentError, ComponentImport};
 use acloud_plugins::package::ComponentAdmission;
 use acloud_plugins::{PluginError, PluginManifest, unversioned};
 use acloud_runtime::{Description, InterfaceKind};

@@ -306,24 +306,23 @@ impl World {
 
     pub async fn traces(&self) -> (Value, usize) {
         let cloud = self.app.resolve::<acloud_core::Cloud>().await;
-        let plugins = &cloud.plugins;
-        let inventory = plugins.inventory.components().await.expect("inventory");
-        let grants = plugins
-            .permissions
-            .granted("default")
+        let inventory = acloud_apps::releases(&mut cloud.connection().await.expect("inventory"))
             .await
-            .expect("grants");
-        let approvals = plugins
-            .permissions
-            .approved("default")
-            .await
-            .expect("approvals");
+            .expect("inventory");
+        let grants =
+            acloud_apps::granted(&mut cloud.connection().await.expect("grants"), "default")
+                .await
+                .expect("grants");
+        let approvals =
+            acloud_apps::approved(&mut cloud.connection().await.expect("approvals"), "default")
+                .await
+                .expect("approvals");
         let rows = json!({
-            "plugins": plugins.inventory.plugins().await.expect("plugins").len(),
+            "plugins": acloud_apps::installed(&mut cloud.connection().await.expect("plugins")).await.expect("plugins").len(),
             "artifacts": inventory.len(),
             "grants": grants.len(),
             "approvals": approvals.len(),
-            "revision": plugins.generations.revision("default").await.expect("revision"),
+            "revision": acloud_apps::standing(&mut cloud.connection().await.expect("revision"), "default").await.expect("revision").revision,
         });
         (rows, count_files(&self.database.blob_directory()))
     }

@@ -12,11 +12,8 @@ mod preview_painter;
 mod relay;
 pub mod s3;
 pub(crate) mod store;
-pub mod thumbnails;
-pub mod worker;
 
 pub use accounts::Accounts;
 pub use cloud::{OWNER_CONNECTION, open, open_with, register, send_through_relay};
 pub(crate) use preview_painter::ChildPainter;
 pub use relay::Relay;
-pub use thumbnails::{ThumbnailError, Thumbnails, Visitor};

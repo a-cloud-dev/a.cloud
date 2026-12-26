@@ -9,10 +9,6 @@ pub async fn listed(cloud: &Cloud, user_id: i64, of: Of<'_>) -> Result<Vec<Share
     list(&mut c, &person(cloud, user_id), of).await
 }
 
-pub async fn found(cloud: &Cloud, user_id: i64, id: i64) -> Result<Share> {
-    only(listed(cloud, user_id, Of::Ids(&[id])).await?)
-}
-
 pub async fn given(
     cloud: &Cloud,
     user_id: i64,

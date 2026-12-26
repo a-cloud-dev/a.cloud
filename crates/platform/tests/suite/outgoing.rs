@@ -1,8 +1,8 @@
-use acloud_core::iam::By;
 use acloud_core::outgoing::{Due, OutgoingServer, Reply};
 use acloud_core::testing::set_email;
 
 use crate::harness::{Env, NOTES, OTHER, install};
+use crate::switching::turn;
 
 const ADA: &str = "ada@example.test";
 const DOCUMENT: &str = r#"{"type":"doc","content":[{"type":"paragraph","content":[{"type":"text","text":"Agreed","marks":[{"type":"bold"}]}]}]}"#;
@@ -169,19 +169,11 @@ async fn mail_of_an_app_that_is_switched_off_waits_until_it_is_on_again() {
     let env = sending_env().await;
     env.notes(&[&["send-now", ADA, "x@example.net", "Hi", "due"]])
         .await;
-    let plugins = &env.cloud.plugins;
+    let cloud = &env.cloud;
 
-    plugins
-        .installer
-        .want(NOTES, false, &By::System("test"))
-        .await
-        .unwrap();
+    turn(cloud, NOTES, false).await.unwrap();
     let while_off = env.cloud.outgoing.claim().await.unwrap();
-    plugins
-        .installer
-        .want(NOTES, true, &By::System("test"))
-        .await
-        .unwrap();
+    turn(cloud, NOTES, true).await.unwrap();
     let on_again = env.cloud.outgoing.claim().await.unwrap();
 
     assert!(while_off.is_none());

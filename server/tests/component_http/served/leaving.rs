@@ -1,6 +1,6 @@
 use std::time::{Duration, Instant};
 
-use acloud_core::capabilities::{AppBlobs, Uploader, Uploads};
+use acloud_platform::{AppBlobs, Uploader, Uploads};
 use futures_util::{StreamExt, stream};
 
 use super::*;

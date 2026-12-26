@@ -5,7 +5,7 @@ use acloud_api::{
     AccessContextView, TargetAccessState, TargetAccessView, ZoneRestrictedError, ZoneSummary,
 };
 use acloud_core::Cloud;
-use acloud_core::access::{
+use acloud_rights::zones::{
     AccessDecision, Origin, SUITE_APPS, TargetKind, TrustContext, ZoneSnapshot, decide,
 };
 use laravel::http::{Json, Next, Request, Response, StatusCode, middleware};

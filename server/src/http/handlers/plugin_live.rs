@@ -1,6 +1,6 @@
 use acloud_api::{LiveJoinAnswer, LiveOpsAnswer, LiveOutcome};
-use acloud_core::Cloud;
-use acloud_core::capabilities::{Appended, Membership, Room, RoomRights};
+use acloud_core::capabilities::RoomRights;
+use acloud_platform::{Appended, LiveFeeds, Membership, Room};
 use acloud_runtime::{Caller, Identity};
 use axum::Extension;
 use axum::http::HeaderMap;
@@ -135,13 +135,13 @@ impl Place {
 
     async fn member(
         &self,
-        (cloud, runtime): (&Cloud, &ComponentRuntime),
+        (live, runtime): (&LiveFeeds, &ComponentRuntime),
         member: &str,
         needs: Needs,
     ) -> Result<Allowed> {
         let (digest, _) = self.access(runtime, needs).await?;
-        let membership = cloud
-            .live_rooms
+        let membership = live
+            .rooms
             .member(member)
             .await?
             .filter(|held| held.person == self.person && held.room == self.room)
@@ -149,11 +149,11 @@ impl Place {
         Ok(Allowed { digest, membership })
     }
 
-    async fn require_one_version(&self, cloud: &Cloud, allowed: &Allowed) -> Result<()> {
+    async fn require_one_version(&self, live: &LiveFeeds, allowed: &Allowed) -> Result<()> {
         if allowed.membership.digest == allowed.digest {
             return Ok(());
         }
-        let roster = cloud.live_rooms.roster(&self.room).await?;
+        let roster = live.rooms.roster(&self.room).await?;
         if roster.iter().any(|member| member.digest == allowed.digest) {
             return Err(status(410));
         }
@@ -166,7 +166,7 @@ pub(crate) async fn join(
     Extension(zone): Extension<ResolvedZone>,
     Params(path): Params<(String, String, String)>,
     headers: HeaderMap,
-    cloud: Inject<Cloud>,
+    live: Inject<LiveFeeds>,
     runtime: Inject<ComponentRuntime>,
     Valid(input): Valid<Join>,
 ) -> Result<Json<LiveJoinAnswer>> {
@@ -176,12 +176,11 @@ pub(crate) async fn join(
     if digest != input.digest {
         return Err(status(409));
     }
-    let member = cloud
-        .live_rooms
+    let member = live
+        .rooms
         .join(&place.room, &input.stream, place.person, &digest)
         .await?;
-    cloud
-        .live_rooms
+    live.rooms
         .welcome(&place.room, &member, &input.stream, input.after)
         .await?;
     Ok(Json(LiveJoinAnswer { member }))
@@ -192,18 +191,18 @@ pub(crate) async fn ops(
     Extension(zone): Extension<ResolvedZone>,
     Params(path): Params<(String, String, String)>,
     headers: HeaderMap,
-    cloud: Inject<Cloud>,
+    live: Inject<LiveFeeds>,
     runtime: Inject<ComponentRuntime>,
     Valid(input): Valid<Ops>,
 ) -> Result<Json<LiveOpsAnswer>> {
     refuse_other_sites(&headers)?;
     let place = place(&account, &zone, path);
     let allowed = place
-        .member((&cloud, &runtime), &input.member, Needs::Write)
+        .member((&live, &runtime), &input.member, Needs::Write)
         .await?;
-    place.require_one_version(&cloud, &allowed).await?;
-    let appended = cloud
-        .live_rooms
+    place.require_one_version(&live, &allowed).await?;
+    let appended = live
+        .rooms
         .append(
             &place.room,
             place.person,
@@ -225,16 +224,16 @@ pub(crate) async fn presence(
     Extension(zone): Extension<ResolvedZone>,
     Params(path): Params<(String, String, String)>,
     headers: HeaderMap,
-    cloud: Inject<Cloud>,
+    live: Inject<LiveFeeds>,
     runtime: Inject<ComponentRuntime>,
     Valid(input): Valid<Presence>,
 ) -> Result<StatusCode> {
     refuse_other_sites(&headers)?;
     let place = place(&account, &zone, path);
     place
-        .member((&cloud, &runtime), &input.member, Needs::Read)
+        .member((&live, &runtime), &input.member, Needs::Read)
         .await?;
-    let rooms = &cloud.live_rooms;
+    let rooms = &live.rooms;
     let is_seated = match &input.state {
         Some(state) => rooms.presence(&place.room, &input.member, state).await?,
         None => rooms.seen(&input.member).await?,
@@ -251,17 +250,16 @@ pub(crate) async fn signal(
     Extension(zone): Extension<ResolvedZone>,
     Params(path): Params<(String, String, String)>,
     headers: HeaderMap,
-    cloud: Inject<Cloud>,
+    live: Inject<LiveFeeds>,
     runtime: Inject<ComponentRuntime>,
     Valid(input): Valid<Signal>,
 ) -> Result<StatusCode> {
     refuse_other_sites(&headers)?;
     let place = place(&account, &zone, path);
     place
-        .member((&cloud, &runtime), &input.member, Needs::Read)
+        .member((&live, &runtime), &input.member, Needs::Read)
         .await?;
-    cloud
-        .live_rooms
+    live.rooms
         .signal(&place.room, &input.member, &input.data)
         .await?;
     Ok(StatusCode::NO_CONTENT)
@@ -272,18 +270,18 @@ pub(crate) async fn snapshot(
     Extension(zone): Extension<ResolvedZone>,
     Params(path): Params<(String, String, String)>,
     headers: HeaderMap,
-    cloud: Inject<Cloud>,
+    live: Inject<LiveFeeds>,
     runtime: Inject<ComponentRuntime>,
     Valid(input): Valid<Snapshot>,
 ) -> Result<StatusCode> {
     refuse_other_sites(&headers)?;
     let place = place(&account, &zone, path);
     let allowed = place
-        .member((&cloud, &runtime), &input.member, Needs::Write)
+        .member((&live, &runtime), &input.member, Needs::Write)
         .await?;
-    place.require_one_version(&cloud, &allowed).await?;
-    let taken = cloud
-        .live_rooms
+    place.require_one_version(&live, &allowed).await?;
+    let taken = live
+        .rooms
         .snapshot(
             &place.room,
             place.person,
@@ -301,13 +299,10 @@ pub(crate) async fn snapshot(
 pub(crate) async fn leave(
     Authenticated(account): Authenticated<Account>,
     headers: HeaderMap,
-    cloud: Inject<Cloud>,
+    live: Inject<LiveFeeds>,
     Valid(input): Valid<Leave>,
 ) -> Result<StatusCode> {
     refuse_other_sites(&headers)?;
-    cloud
-        .live_rooms
-        .leave(&input.member, account.user.id)
-        .await?;
+    live.rooms.leave(&input.member, account.user.id).await?;
     Ok(StatusCode::NO_CONTENT)
 }

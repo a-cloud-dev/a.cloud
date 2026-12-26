@@ -6,6 +6,7 @@ use crate::{Stores, error};
 use acloud_base::secret::{random_token, unix_now};
 
 pub(crate) const PLUGIN_LOCK: i32 = 0x6163_7371;
+const SHARED_RIGHTS_LOCK: i32 = PLUGIN_LOCK + 2;
 const NODES: u32 = 8;
 const PASSWORD_LENGTH: usize = 40;
 
@@ -101,6 +102,14 @@ pub async fn lock_app(connection: &mut PgConnection, app: &str) -> Result<()> {
     Ok(())
 }
 
+pub(crate) async fn lock_shared_rights(connection: &mut PgConnection) -> Result<(), sqlx::Error> {
+    sqlx::query("SELECT pg_advisory_xact_lock($1, 0)")
+        .bind(SHARED_RIGHTS_LOCK)
+        .execute(connection)
+        .await?;
+    Ok(())
+}
+
 pub(crate) async fn find_store(
     connection: &mut PgConnection,
     plugin: &str,
@@ -138,6 +147,7 @@ impl Stores {
             owner_role: StoreName::fresh(OWNER),
             migrator_role: StoreName::fresh(MIGRATOR),
         };
+        lock_shared_rights(&mut tx).await?;
         run(&mut tx, &owner_statements(&store)).await?;
         insert_store(&mut tx, plugin, &store).await?;
         tx.commit().await?;
@@ -206,6 +216,7 @@ impl Stores {
         statements.push(format!(
             "GRANT EXECUTE ON FUNCTION acloud_plugin_host.emit(text, jsonb) TO \"{role}\""
         ));
+        lock_shared_rights(tx).await?;
         run(tx, &statements).await?;
         limit_temporary_files(tx, &role, limits.temp_file_kib).await?;
         require_restricted(tx, &role, schema).await?;

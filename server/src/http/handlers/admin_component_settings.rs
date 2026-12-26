@@ -1,7 +1,8 @@
 use std::collections::BTreeMap;
 
 use acloud_core::Cloud;
-use acloud_core::capabilities::{CapabilityError, NewSecret, SettingChange};
+use acloud_core::capabilities::CapabilityError;
+use acloud_platform::{NewSecret, SettingChange};
 use acloud_plugins::PluginManifest;
 use laravel::prelude::*;
 use laravel::validation::{InvalidInput, Valid};
@@ -28,10 +29,7 @@ pub(crate) async fn write(
     cloud: Inject<Cloud>,
     Valid(input): Valid<SettingsInput>,
 ) -> Result<Redirect> {
-    let manifest = cloud
-        .plugins
-        .inventory
-        .plugin(&plugin)
+    let manifest = acloud_apps::installed_app(&mut *cloud.connection().await?, &plugin)
         .await?
         .as_ref()
         .and_then(manifest_of)

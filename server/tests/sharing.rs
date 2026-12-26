@@ -2,6 +2,7 @@
 
 use crate::support;
 use acloud_core::Cloud;
+use acloud_core::testing::aging::expire_share;
 use acloud_core::testing::notices::{listed, unread};
 use laravel::testing::prelude::*;
 use serde_json::Value;
@@ -175,16 +176,17 @@ async fn a_link_stops_working_when_the_expiry_set_later_has_passed(app: Applicat
         .to_owned();
     app.get(format!("/s/{token}")).await.assert_ok();
 
-    let soon = acloud_base::secret::unix_now() + 2;
+    let later = acloud_base::secret::unix_now() + 3600;
     app.put(format!("/shares/{id}"))
         .acting_as(&alice)
-        .json(json!({"role": "viewer", "expiresAt": soon, "password": {"kind": "keep"}}))
+        .json(json!({"role": "viewer", "expiresAt": later, "password": {"kind": "keep"}}))
         .header("accept", "application/json")
         .await
         .assert_ok();
     app.get(format!("/s/{token}")).await.assert_ok();
 
-    tokio::time::sleep(std::time::Duration::from_secs(3)).await;
+    let cloud = app.resolve::<Cloud>().await;
+    expire_share(&cloud.db, id).await.expect("expired");
     app.get(format!("/s/{token}")).await.assert_not_found();
 }
 

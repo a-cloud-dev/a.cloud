@@ -1,6 +1,5 @@
 use acloud_base::Error;
 use acloud_core::backup::{AppKey, Manifest};
-use acloud_core::teams::EDITOR;
 use acloud_core::{Cloud, CloudConfig};
 use acloud_files::Permissions;
 use acloud_files::shares::Grantee;
@@ -56,7 +55,7 @@ async fn populate(w: &World) -> i64 {
     let team = w.cloud.teams.create("Archive", Some(10_000)).await.unwrap();
     w.cloud
         .teams
-        .set_group(team.id, staff, EDITOR)
+        .set_group(team.id, staff, Permissions::EDITOR)
         .await
         .unwrap();
     file(w, bob, team.node_id, "shared.txt", "team content").await;

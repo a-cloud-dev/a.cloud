@@ -4,8 +4,8 @@ use std::collections::BTreeMap;
 use std::time::{Duration, SystemTime, UNIX_EPOCH};
 
 use acloud_base::audit::Filter;
-use acloud_core::capabilities::{Claim, Delivery, Work};
 use acloud_core::users::UserUpdate;
+use acloud_platform::{Claim, Delivery, Work};
 use acloud_runtime::{Call, Identity, Val};
 
 use crate::harness::{Env, NOTES, OTHER, SCOPE};

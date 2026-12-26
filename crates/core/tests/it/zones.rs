@@ -21,7 +21,7 @@ async fn until_a_reader_waits(db: &PgPool) {
 #[sqlx::test]
 async fn zones_loaded_before_a_change_are_not_kept_after_it(db: PgPool) {
     let cloud = world(db.clone()).cloud;
-    let rights = cloud.plugins.rights();
+    let rights = cloud.rights();
     let leased = async {
         while rights.leased_revision().is_none() {
             tokio::time::sleep(Duration::from_millis(5)).await;

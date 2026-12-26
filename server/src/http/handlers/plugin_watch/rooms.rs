@@ -2,8 +2,8 @@ use std::sync::Arc;
 use std::time::Duration;
 
 use acloud_api::{LiveClosed, LiveMessage, LiveSnapshot};
-use acloud_core::Cloud;
-use acloud_core::capabilities::{Room, RoomEvent, RoomNotice, RoomStanding};
+use acloud_core::capabilities::RoomStanding;
+use acloud_platform::{LiveRooms, Room, RoomEvent, RoomNotice};
 use laravel::http::sse::{Event, Sender};
 use laravel::prelude::*;
 use tokio::sync::broadcast::error::RecvError;
@@ -252,8 +252,8 @@ impl Rooms {
         }
     }
 
-    pub(super) async fn end(&self, cloud: &Cloud) {
-        if let Err(error) = cloud.live_rooms.drop_stream(&self.stream).await {
+    pub(super) async fn end(&self, rooms: &LiveRooms) {
+        if let Err(error) = rooms.drop_stream(&self.stream).await {
             tracing::warn!(%error, "the members of a closed stream stay until they expire");
         }
     }

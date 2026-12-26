@@ -3,23 +3,12 @@ use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
 use std::time::Duration;
 
 use acloud_core::testing::create_database;
+use acloud_core::testing::plugin_store::PlainVault;
 use acloud_core::{Cloud, CloudConfig};
-use acloud_store::{Error, Limits, Migration, Mode, Plan, SecretVault, Stores, VaultError};
+use acloud_store::{Error, Limits, Migration, Mode, Plan, Stores};
 
 const MIB: u64 = 1024 * 1024;
 const ALLOWED_GROWTH: u64 = 80 * MIB;
-
-pub(crate) struct PlainVault;
-
-impl SecretVault for PlainVault {
-    fn seal(&self, plain: &str) -> Result<String, VaultError> {
-        Ok(plain.to_owned())
-    }
-
-    fn open(&self, sealed: &str) -> Result<String, VaultError> {
-        Ok(sealed.to_owned())
-    }
-}
 
 fn resident() -> u64 {
     let output = std::process::Command::new("ps")

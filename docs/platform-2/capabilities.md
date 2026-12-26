@@ -55,7 +55,7 @@ Three other constructions were set aside. A custom setting that the host sets fo
 
 ## State
 
-Step 1 is implemented and served by the server: `identity`, `authorization`, `sql`, `config` and `log`. The runtime serves them through `PlatformProvider` (`crates/runtime/src/platform`), the logic is in `crates/core/src/capabilities`, the WIT files and the adapter are in `crates/platform`, the wiring is in `server/src/services/component_runtime`.
+Step 1 is implemented and served by the server: `identity`, `authorization`, `sql`, `config` and `log`. The runtime serves them through `PlatformProvider` (`crates/runtime/src/platform`), the logic, the WIT files and the adapter are in `crates/platform`, the wiring is in `server/src/services/component_runtime`.
 
 How to use it:
 

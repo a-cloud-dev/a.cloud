@@ -129,3 +129,16 @@ async fn the_bin_is_read_only_and_private(pool: PgPool) {
         .await;
     assert_eq!(count(&home.text(), "<d:response>"), 3);
 }
+
+#[sqlx::test(migrations = "../core/migrations")]
+async fn a_client_that_wants_no_trash_still_leaves_the_file_there(pool: PgPool) {
+    let harness = Harness::new(pool).await;
+    harness.put("a.txt", "hello").await;
+
+    let headers = [("x-nc-skip-trashbin", "true")];
+    let deleted = harness.send("DELETE", &files("a.txt"), &headers, "").await;
+
+    assert_eq!(deleted.status, StatusCode::NO_CONTENT);
+    let href = trashed_href(&harness).await;
+    assert_eq!(harness.get_text(&href).await, "hello");
+}

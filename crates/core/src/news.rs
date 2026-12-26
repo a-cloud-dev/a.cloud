@@ -5,10 +5,9 @@ use std::time::Duration;
 use serde::Deserialize;
 use tokio::sync::{OnceCell, mpsc, watch};
 
-use crate::capabilities::LiveSubject;
 use crate::error::Result;
 use crate::events::{EventBus, EventEnvelope};
-use crate::plugins::DEFAULT_COMPONENT_SCOPE;
+use acloud_apps::DEFAULT_COMPONENT_SCOPE;
 
 const CHANNEL: &str = "acloud_news";
 const LIVE: &str = "acloud_plugin_live";
@@ -38,10 +37,16 @@ enum Signal {
 }
 
 #[derive(Deserialize)]
+struct About {
+    kind: String,
+    id: String,
+}
+
+#[derive(Deserialize)]
 struct Changed {
     tenant: String,
     plugin: String,
-    subject: LiveSubject,
+    subject: About,
 }
 
 fn badge(user: &str, app: &str) -> Option<Signal> {

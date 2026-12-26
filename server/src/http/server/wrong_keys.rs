@@ -1,6 +1,6 @@
 use acloud_base::Error;
 use acloud_core::Cloud;
-use acloud_core::access::ClientAddress;
+use acloud_rights::zones::ClientAddress;
 use axum::extract::{Request, State};
 use axum::http::{StatusCode, header};
 use axum::middleware::Next;

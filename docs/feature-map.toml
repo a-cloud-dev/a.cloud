@@ -297,7 +297,7 @@ area = "links"
 title = "Public share links with password and expiry"
 status = "done"
 endpoints = ["GET /s/{token}", "GET /s/{token}/folders/{id}", "POST /s/{token}/unlock", "GET /s/{token}/files/{id}/content", "GET /s/{token}/files/{id}/thumbnail"]
-tests = ["server/tests/sharing.rs::password_protected_links_open_only_after_unlocking", "server/tests/sharing.rs::a_link_stops_working_when_the_expiry_set_later_has_passed", "crates/core/tests/it/sharing_2.rs::links_are_confined_to_their_subtree_and_respect_expiry_and_sharer", "crates/core/tests/it/link_tree.rs::a_link_finds_only_what_it_shows", "crates/core/tests/it/link_tree.rs::a_guest_finds_a_file_of_a_link_without_a_walk_through_the_tree", "server/tests/sharing.rs::thumbnails_of_a_link_do_not_wait_for_transfers", "server/src/services/thumbnails.rs::a_picture_keeps_its_place_when_the_visitor_leaves", "server/tests/file_zone.rs::files_stay_in_their_zone_on_every_way_to_them"]
+tests = ["server/tests/sharing.rs::password_protected_links_open_only_after_unlocking", "server/tests/sharing.rs::a_link_stops_working_when_the_expiry_set_later_has_passed", "crates/core/tests/it/sharing_2.rs::links_are_confined_to_their_subtree_and_respect_expiry_and_sharer", "crates/core/tests/it/link_tree.rs::a_link_finds_only_what_it_shows", "crates/core/tests/it/link_tree.rs::a_guest_finds_a_file_of_a_link_without_a_walk_through_the_tree", "server/tests/sharing.rs::thumbnails_of_a_link_do_not_wait_for_transfers", "crates/render/src/thumbnails.rs::a_picture_keeps_its_place_when_the_visitor_leaves", "server/tests/file_zone.rs::files_stay_in_their_zone_on_every_way_to_them"]
 [feature.ui]
 route = "/s/{token}"
 control = "Public share page, Unlock form"
@@ -451,7 +451,18 @@ area = "sync clients"
 title = "Share files from a Nextcloud client"
 status = "done"
 endpoints = ["DELETE /index.php/ocs/v1.php/apps/files_sharing/api/v1/shares/{id}", "DELETE /index.php/ocs/v2.php/apps/files_sharing/api/v1/shares/{id}", "DELETE /ocs/v1.php/apps/files_sharing/api/v1/shares/{id}", "DELETE /ocs/v2.php/apps/files_sharing/api/v1/shares/{id}", "GET /index.php/ocs/v1.php/apps/files_sharing/api/v1/sharees", "GET /index.php/ocs/v1.php/apps/files_sharing/api/v1/shares", "GET /index.php/ocs/v1.php/apps/files_sharing/api/v1/shares/{id}", "GET /index.php/ocs/v1.php/cloud/users/{login}", "GET /index.php/ocs/v1.php/core/autocomplete/get", "GET /index.php/ocs/v2.php/apps/files_sharing/api/v1/sharees", "GET /index.php/ocs/v2.php/apps/files_sharing/api/v1/shares", "GET /index.php/ocs/v2.php/apps/files_sharing/api/v1/shares/{id}", "GET /index.php/ocs/v2.php/cloud/users/{login}", "GET /index.php/ocs/v2.php/core/autocomplete/get", "GET /ocs/v1.php/apps/files_sharing/api/v1/sharees", "GET /ocs/v1.php/apps/files_sharing/api/v1/shares", "GET /ocs/v1.php/apps/files_sharing/api/v1/shares/{id}", "GET /ocs/v1.php/cloud/users/{login}", "GET /ocs/v1.php/core/autocomplete/get", "GET /ocs/v2.php/apps/files_sharing/api/v1/sharees", "GET /ocs/v2.php/apps/files_sharing/api/v1/shares", "GET /ocs/v2.php/apps/files_sharing/api/v1/shares/{id}", "GET /ocs/v2.php/cloud/users/{login}", "GET /ocs/v2.php/core/autocomplete/get", "POST /index.php/ocs/v1.php/apps/files_sharing/api/v1/shares", "POST /index.php/ocs/v2.php/apps/files_sharing/api/v1/shares", "POST /ocs/v1.php/apps/files_sharing/api/v1/shares", "POST /ocs/v2.php/apps/files_sharing/api/v1/shares", "PUT /index.php/ocs/v1.php/apps/files_sharing/api/v1/shares/{id}", "PUT /index.php/ocs/v2.php/apps/files_sharing/api/v1/shares/{id}", "PUT /ocs/v1.php/apps/files_sharing/api/v1/shares/{id}", "PUT /ocs/v2.php/apps/files_sharing/api/v1/shares/{id}"]
-tests = ["server/tests/nextcloud.rs::link_shares_can_be_created_listed_and_deleted_over_ocs", "server/tests/nextcloud_shares.rs::a_link_with_a_date_that_is_none_is_not_made", "server/tests/nextcloud_shares.rs::a_link_keeps_its_password_when_a_phone_sends_the_shown_one_back", "server/tests/nextcloud_shares.rs::the_password_of_a_link_is_changed_and_an_empty_one_takes_it_away", "server/tests/nextcloud_shares.rs::a_date_that_is_none_changes_nothing_and_an_empty_one_ends_the_limit", "server/tests/nextcloud.rs::sharee_search_and_autocomplete_find_users_and_groups", "server/tests/nextcloud.rs::cloud_user_answers_in_json_and_xml_on_both_versions"]
+tests = ["server/tests/nextcloud.rs::link_shares_can_be_created_listed_and_deleted_over_ocs", "server/tests/nextcloud_shares.rs::a_link_with_a_date_that_is_none_is_not_made", "server/tests/nextcloud_shares.rs::a_link_keeps_its_password_when_a_phone_sends_the_shown_one_back", "server/tests/nextcloud_shares.rs::the_password_of_a_link_is_changed_and_an_empty_one_takes_it_away", "server/tests/nextcloud_shares.rs::a_date_that_is_none_changes_nothing_and_an_empty_one_ends_the_limit", "server/tests/nextcloud.rs::sharee_search_and_autocomplete_find_users_and_groups", "server/tests/nextcloud_sharees.rs::who_is_typed_exactly_is_found_however_many_come_before", "server/tests/nextcloud_resharing.rs::nobody_passes_on_more_than_they_have", "server/tests/nextcloud_resharing.rs::what_was_passed_on_ends_with_the_first_share", "server/tests/nextcloud_resharing.rs::who_names_no_permissions_gives_what_they_have", "server/tests/nextcloud_resharing.rs::a_share_of_a_file_one_can_no_longer_read_is_listed_and_can_be_ended", "server/tests/nextcloud_shares.rs::a_refusal_says_that_links_are_turned_off", "server/tests/nextcloud.rs::cloud_user_answers_in_json_and_xml_on_both_versions"]
+[feature.ui]
+route = "/account/apps"
+control = "Connected apps list shows the client"
+
+[[feature]]
+id = "sync.search"
+area = "sync clients"
+title = "Search files by name in the Nextcloud apps"
+status = "done"
+endpoints = ["GET /ocs/v1.php/search/providers", "GET /ocs/v1.php/search/providers/{provider}/search", "GET /ocs/v2.php/search/providers", "GET /ocs/v2.php/search/providers/{provider}/search", "GET /index.php/ocs/v1.php/search/providers", "GET /index.php/ocs/v1.php/search/providers/{provider}/search", "GET /index.php/ocs/v2.php/search/providers", "GET /index.php/ocs/v2.php/search/providers/{provider}/search"]
+tests = ["server/tests/nextcloud_search.rs::the_apps_find_own_and_shared_files_page_by_page", "server/tests/nextcloud_search.rs::an_answer_has_all_that_the_apps_read", "server/tests/nextcloud_search.rs::what_is_not_asked_well_is_refused", "server/tests/nextcloud_search.rs::what_is_in_the_trash_or_no_longer_shared_is_not_found", "server/tests/file_zone.rs::files_stay_in_their_zone_on_every_way_to_them"]
 [feature.ui]
 route = "/account/apps"
 control = "Connected apps list shows the client"
@@ -1319,7 +1330,7 @@ area = "admin"
 title = "Zero-trust network zones (clearweb vs. VPN), per-app exposure policies, zone-filtered global search, and scalable multi-container roles, S3 blobs and EventBus"
 status = "done"
 endpoints = ["GET /admin/network", "PUT /admin/network/zones", "PUT /admin/network/policies", "PUT /admin/network/refused"]
-tests = ["crates/core/tests/live_rooms.rs::who_hears_of_changed_rights_no_longer_goes_by_the_old_zones", "crates/core/tests/it/zones.rs::zones_loaded_before_a_change_are_not_kept_after_it", "server/tests/network_zones.rs::admin_network_page_enforces_rbac_and_exposes_topology", "server/tests/network_zones.rs::saving_that_would_shut_the_administrator_out_is_refused", "server/tests/network_zones.rs::a_header_counts_only_when_the_saving_request_carries_it", "server/tests/component_http/live_sessions.rs::a_room_of_a_file_ends_where_files_may_not_be_opened", "server/tests/network_zones.rs::clearweb_gets_403_zone_restricted_on_drive_download_thumbnail_and_zero_search_hits", "server/tests/network_zones.rs::an_administrator_names_networks_apps_never_connect_to", "server/tests/network_zones.rs::event_bus_pg_listen_notify_delivers_live_events", "server/resources/js/features/admin/network/NetworkView.dom.test.tsx::zones are sent as numbers and lists, and the page then shows what the server stored", "server/resources/js/features/admin/network/NetworkView.dom.test.tsx::only apps that differ from open to everyone are sent as policies", "server/resources/js/features/admin/network/NetworkView.dom.test.tsx::refused networks are sent as a list, and the page then shows what the server stored", "server/resources/js/features/admin/network/NetworkView.dom.test.tsx::what was typed never enters the history of the browser"]
+tests = ["crates/platform/tests/waiting/live_rooms.rs::who_hears_of_changed_rights_no_longer_goes_by_the_old_zones", "crates/core/tests/it/zones.rs::zones_loaded_before_a_change_are_not_kept_after_it", "server/tests/network_zones.rs::admin_network_page_enforces_rbac_and_exposes_topology", "server/tests/network_zones.rs::saving_that_would_shut_the_administrator_out_is_refused", "server/tests/network_zones.rs::a_header_counts_only_when_the_saving_request_carries_it", "server/tests/component_http/live_sessions.rs::a_room_of_a_file_ends_where_files_may_not_be_opened", "server/tests/network_zones.rs::clearweb_gets_403_zone_restricted_on_drive_download_thumbnail_and_zero_search_hits", "server/tests/network_zones.rs::an_administrator_names_networks_apps_never_connect_to", "server/tests/network_zones.rs::event_bus_pg_listen_notify_delivers_live_events", "server/resources/js/features/admin/network/NetworkView.dom.test.tsx::zones are sent as numbers and lists, and the page then shows what the server stored", "server/resources/js/features/admin/network/NetworkView.dom.test.tsx::only apps that differ from open to everyone are sent as policies", "server/resources/js/features/admin/network/NetworkView.dom.test.tsx::refused networks are sent as a list, and the page then shows what the server stored", "server/resources/js/features/admin/network/NetworkView.dom.test.tsx::what was typed never enters the history of the browser"]
 [feature.ui]
 route = "/admin/network"
 control = "Network & zones page: node topology chips, zone CIDR/header editor, and per-app exposure policy rules"
@@ -1468,7 +1479,7 @@ endpoints = [
   "DELETE /admin/apps/{id}",
   "POST /admin/apps/{id}/version",
 ]
-tests = ["server/tests/component_http/store.rs::an_app_is_found_installed_and_shown_with_its_own_artwork", "server/tests/component_http/store.rs::anything_else_than_what_was_shown_is_refused_and_stores_nothing", "server/tests/component_http/store.rs::an_update_names_what_is_new_turns_on_openly_and_can_go_back", "server/tests/component_http/store.rs::one_bad_picture_loses_only_that_picture_and_the_sync_says_which", "server/tests/component_http/store_switched_off.rs::a_switched_off_app_blocks_nothing_and_is_never_called", "server/tests/component_http/store_switched_off.rs::the_administrator_picks_one_of_several_providers", "server/tests/component_http/store_switched_off.rs::a_switched_off_app_is_updated_taken_back_and_removed", "crates/core/tests/component_activation/switched_off.rs::a_member_stays_while_off_and_gets_nothing_new", "server/tests/component_http/store_front.rs::names_follow_the_language_of_the_person_looking", "crates/core/src/plugins/components/grants.rs::every_capability_is_said_in_words_in_both_languages", "crates/core/tests/component_activation/install.rs::distrust_between_plan_and_commit_refuses_the_commit"]
+tests = ["server/tests/component_http/store.rs::an_app_is_found_installed_and_shown_with_its_own_artwork", "server/tests/component_http/store.rs::anything_else_than_what_was_shown_is_refused_and_stores_nothing", "server/tests/component_http/store.rs::an_update_names_what_is_new_turns_on_openly_and_can_go_back", "server/tests/component_http/store.rs::one_bad_picture_loses_only_that_picture_and_the_sync_says_which", "server/tests/component_http/store_switched_off.rs::a_switched_off_app_blocks_nothing_and_is_never_called", "server/tests/component_http/store_switched_off.rs::the_administrator_picks_one_of_several_providers", "server/tests/component_http/store_switched_off.rs::a_switched_off_app_is_updated_taken_back_and_removed", "crates/core/tests/component_activation/switched_off.rs::a_member_stays_while_off_and_gets_nothing_new", "server/tests/component_http/store_front.rs::names_follow_the_language_of_the_person_looking", "crates/rights/src/sentences.rs::every_capability_is_said_in_words_in_both_languages", "crates/core/tests/component_activation/install.rs::distrust_between_plan_and_commit_refuses_the_commit"]
 [feature.ui]
 route = "/store"
 control = "Store, app page, Install or Update"
@@ -1823,9 +1834,9 @@ tests = [
   "server/tests/component_http/store_fields.rs::a_provider_that_starts_to_change_things_is_asked_about_again",
   "server/tests/component_http/store_fields.rs::an_app_that_sees_personal_data_and_reaches_out_is_warned_about",
   "server/tests/component_http/store_fields.rs::an_event_of_a_field_is_offered_from_the_connected_app",
-  "crates/core/tests/component_activation/connections.rs::choosing_another_provider_replaces_the_earlier_one",
-  "crates/core/tests/component_activation/connections.rs::an_event_of_a_field_comes_only_from_the_connected_provider",
-  "crates/core/tests/component_activation/connections.rs::a_missing_provider_is_unavailable_and_a_revoked_one_refused",
+  "crates/platform/tests/waiting/connections.rs::choosing_another_provider_replaces_the_earlier_one",
+  "crates/platform/tests/waiting/connections.rs::an_event_of_a_field_comes_only_from_the_connected_provider",
+  "crates/platform/tests/waiting/connections.rs::a_missing_provider_is_unavailable_and_a_revoked_one_refused",
 ]
 [feature.ui]
 route = "/store"
@@ -2365,19 +2376,19 @@ tests = [
   "server/tests/component_http/live_sessions.rs::a_stream_ends_with_its_session",
   "server/tests/component_http/live_seats.rs::who_leaves_a_room_hears_nothing_more_and_makes_room",
   "server/tests/component_http/live_seats.rs::a_seat_that_expired_unheard_is_given_up_and_the_page_is_asked",
-  "crates/core/tests/live_rooms.rs::one_person_cannot_fill_a_room_and_a_seat_left_is_free_again",
+  "crates/platform/tests/waiting/live_rooms.rs::one_person_cannot_fill_a_room_and_a_seat_left_is_free_again",
   "server/tests/component_http/live_sessions.rs::a_server_that_hears_nothing_ends_a_stream_outside_the_network",
   "server/tests/component_http/live_sessions.rs::a_page_that_reads_nothing_leaves_a_room_that_was_withdrawn",
-  "crates/core/tests/live_rooms.rs::a_person_gets_no_more_seats_than_allowed_over_two_servers_at_once",
+  "crates/platform/tests/waiting/live_rooms.rs::a_person_gets_no_more_seats_than_allowed_over_two_servers_at_once",
   "server/resources/js/http/liveRooms.test.ts::a room without a free seat is tried once more when lost seats are free again, then the app is told",
   "server/resources/js/http/comingBack.dom.test.tsx::a page that is asked to come later does so at the address it was given and loads nothing",
   "server/resources/js/http/comingBack.dom.test.tsx::one window too many waits a minute and loads nothing",
   "server/resources/js/http/changes.dom.test.tsx::a hundred pages whose streams end at once come back spread over seconds",
-  "crates/core/tests/live_rooms.rs::who_typed_on_the_empty_state_is_behind_a_seed",
-  "crates/core/tests/live_rooms.rs::a_return_after_clearing_gets_the_whole_state",
-  "crates/core/tests/live_rooms.rs::typing_costs_the_same_in_a_full_store",
+  "crates/platform/tests/waiting/live_rooms.rs::who_typed_on_the_empty_state_is_behind_a_seed",
+  "crates/platform/tests/waiting/live_rooms.rs::a_return_after_clearing_gets_the_whole_state",
+  "crates/platform/tests/waiting/live_rooms.rs::typing_costs_the_same_in_a_full_store",
   "crates/platform/tests/suite/live.rs::a_plugin_reaches_a_live_document_with_the_rights_of_the_person",
-  "crates/core/tests/live_rooms.rs::a_faulty_snapshot_can_be_taken_back",
+  "crates/platform/tests/waiting/live_rooms.rs::a_faulty_snapshot_can_be_taken_back",
   "server/resources/js/http/changes.dom.test.tsx::six hidden tabs hold no connection, and one that is seen again catches up",
 ]
 [feature.ui]

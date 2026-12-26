@@ -1,10 +1,13 @@
 use std::sync::Arc;
 
-use acloud_core::plugins::{
+use acloud_apps::{
     ArtifactRef, ComponentArtifact, ComponentEdge, ComponentError, ComponentImport,
-    ComponentInstall, ComponentPage, ComponentStaging, ComponentSubscription, Cutover,
-    DEFAULT_COMPONENT_SCOPE, Generation, PluginArtwork, RequestedCapability,
+    ComponentInstall, ComponentPage, ComponentPlan, ComponentStaging, ComponentSubscription,
+    Cutover, DEFAULT_COMPONENT_SCOPE, Generation, PluginArtwork, RequestedCapability, Schema,
+    prepare,
 };
+use acloud_core::iam::By;
+use acloud_core::outgoing::fail_overdue;
 use acloud_store::Migration;
 use bytes::Bytes;
 use futures_util::stream;
@@ -84,9 +87,8 @@ impl Engine {
         let blob_hash = app.code.hash();
         let capabilities = requested(&app);
         let artwork = described(&app);
-        let plugins = &self.cloud.plugins;
         let by = app.operator.by(&self.cloud);
-        let known = plugins.inventory.plugins().await?;
+        let known = acloud_apps::installed(&mut *self.cloud.connection().await?).await?;
         let is_first = !known.iter().any(|known| known.id == app.plugin);
         let install = ComponentInstall {
             scope: DEFAULT_COMPONENT_SCOPE,
@@ -100,12 +102,14 @@ impl Engine {
             cutover: Cutover::Drain,
             turn_on: app.turn_on || is_first,
         };
-        let planned = plugins.installer.plan(&install, &by).await?;
-        let number = plugins
-            .generations
-            .active_number(DEFAULT_COMPONENT_SCOPE)
-            .await?
-            .unwrap_or(0)
+        let planned = acloud_apps::plan(&self.cloud.base, &install, &by).await?;
+        let number = acloud_apps::standing(
+            &mut *self.cloud.connection().await?,
+            DEFAULT_COMPONENT_SCOPE,
+        )
+        .await?
+        .active
+        .unwrap_or(0)
             + 1;
         let new = ArtifactRef::new(app.plugin.clone(), app.digest.clone());
         let unstored = app.unstored().map(|bytes| (&new, bytes));
@@ -113,11 +117,7 @@ impl Engine {
         let first = is_first.then_some(&install.staging);
         let ready = self.ready(&app, first).await;
         let outcome = match self.with_parts(ready, &prepared).await {
-            Ok(()) => plugins
-                .installer
-                .install(&install, &planned, &by)
-                .await
-                .map_err(RuntimeFailure::from),
+            Ok(()) => self.stored(&install, &planned, &by).await,
             Err(error) => Err(error),
         };
         match outcome {
@@ -130,6 +130,19 @@ impl Engine {
                 other
             }
         }
+    }
+
+    async fn stored(
+        &self,
+        install: &ComponentInstall<'_>,
+        planned: &ComponentPlan,
+        by: &By<'_>,
+    ) -> Result<Generation, RuntimeFailure> {
+        let mut tx = self.cloud.base.begin();
+        let (generation, returned) = acloud_apps::install(&mut tx, install, planned, by).await?;
+        fail_overdue(tx.conn().await?, returned).await?;
+        tx.commit().await?;
+        Ok(generation)
     }
 
     async fn with_parts(
@@ -146,39 +159,31 @@ impl Engine {
         app: &AppInstall,
         first: Option<&ComponentStaging<'_>>,
     ) -> Result<(), RuntimeFailure> {
-        let sql = &self.services.sql;
-        let schema = |error| SchemaFailure {
-            plugin: app.plugin.clone(),
-            error,
+        let schema = match (&app.code, first) {
+            (Code::New(_), None) => Schema::Package {
+                manifest: &app.manifest,
+                migrations: &app.migrations,
+            },
+            _ => Schema::Staged {
+                digest: &app.digest,
+            },
         };
-        match (&app.code, first) {
-            (Code::New(_), Some(staging)) => {
-                self.keep(app).await?;
-                self.stage(staging, &app.operator).await?;
-                self.cloud
-                    .plugins
-                    .installer
-                    .prepare_release_store(sql, &app.plugin, &app.digest)
-                    .await
-                    .map_err(schema)?;
-                return Ok(());
-            }
-            (Code::New(_), None) => {
-                self.cloud
-                    .plugins
-                    .installer
-                    .prepare_package_store(sql, &app.plugin, &app.manifest, &app.migrations)
-                    .await
-            }
-            (Code::Stored(_), _) => {
-                self.cloud
-                    .plugins
-                    .installer
-                    .prepare_release_store(sql, &app.plugin, &app.digest)
-                    .await
-            }
+        let staging = first.filter(|_| matches!(app.code, Code::New(_)));
+        if let Some(staging) = staging {
+            self.keep(app).await?;
+            self.stage(staging, &app.operator).await?;
         }
-        .map_err(schema)?;
+        let by = app.operator.by(&self.cloud);
+        let wanted = (app.plugin.as_str(), schema);
+        prepare(&self.services.sql, &self.cloud.base, wanted, &by)
+            .await
+            .map_err(|error| SchemaFailure {
+                plugin: app.plugin.clone(),
+                error,
+            })?;
+        if staging.is_some() {
+            return Ok(());
+        }
         self.keep(app).await
     }
 
@@ -188,9 +193,12 @@ impl Engine {
         operator: &Operator,
     ) -> Result<(), RuntimeFailure> {
         let by = operator.by(&self.cloud);
-        match self.cloud.plugins.installer.stage(staging, &by).await {
-            Ok(true) => Ok(()),
-            Ok(false) => Err(ComponentError::AdmissionRefused.into()),
+        let mut tx = self.cloud.base.begin();
+        match acloud_apps::stage(&mut tx, staging, &by).await {
+            Ok(returned) => {
+                fail_overdue(tx.conn().await?, returned).await?;
+                Ok(tx.commit().await?)
+            }
             Err(ComponentError::Core(error)) if error.is_unique_violation() => Ok(()),
             Err(error) => Err(error.into()),
         }

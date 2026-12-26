@@ -2,11 +2,11 @@ use std::sync::Arc;
 use std::sync::atomic::{AtomicBool, AtomicUsize, Ordering};
 use std::time::{Duration, Instant};
 
-use acloud_core::testing::plugin_store::drop_roles;
+use acloud_core::testing::plugin_store::{PlainVault, drop_roles};
 use acloud_store::{Error, Limits, Mode, Stores};
 use sqlx::{Connection, PgConnection, PgPool};
 
-use crate::memory::{PlainVault, roles_of};
+use crate::memory::roles_of;
 
 const MOST: usize = 2;
 const LEAVING: usize = 1;

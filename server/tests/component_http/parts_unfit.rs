@@ -1,6 +1,6 @@
+use acloud_apps::{ArtifactRef, Cutover, DEFAULT_COMPONENT_SCOPE, Expected, To, switch};
 use acloud_core::Cloud;
 use acloud_core::iam::By;
-use acloud_core::plugins::{Activation, ArtifactRef, Cutover, DEFAULT_COMPONENT_SCOPE};
 use serde_json::{Value, json};
 use tokio::net::TcpStream;
 
@@ -28,20 +28,21 @@ async fn served_since_before_the_update(world: &World, port: u16) {
     assert_eq!(world.admin_send("PUT", &desired, on).await.0, 302);
     allow_port(world, &digest, port).await;
     let cloud = world.app.resolve::<Cloud>().await;
-    cloud
-        .plugins
-        .generations
-        .activate(
-            &Activation {
-                scope: DEFAULT_COMPONENT_SCOPE,
-                artifacts: &[ArtifactRef::new(SCANNER, &digest)],
-                expected_revision: world.revision().await,
-                cutover: Cutover::default(),
-            },
-            &By::System("test"),
-        )
-        .await
-        .expect("an activation from before");
+    let artifacts = [ArtifactRef::new(SCANNER, &digest)];
+    let mut tx = cloud.base.begin();
+    let by = By::System("test");
+    let to = To::Releases(&artifacts);
+    switch(
+        &mut tx,
+        DEFAULT_COMPONENT_SCOPE,
+        to,
+        Expected::Current,
+        Cutover::default(),
+        &by,
+    )
+    .await
+    .expect("an activation from before");
+    tx.commit().await.expect("kept");
 }
 
 async fn allow_port(world: &World, digest: &str, port: u16) {

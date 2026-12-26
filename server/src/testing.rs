@@ -1,8 +1,9 @@
+use acloud_core::testing::committed;
 use std::future::Future;
 
+use acloud_apps::{ComponentArtifact, ComponentStaging, PluginRegistry};
 use acloud_core::Cloud;
 use acloud_core::iam::By;
-use acloud_core::plugins::{ComponentArtifact, ComponentStaging, PluginRegistry};
 use acloud_plugins::RegistryPackageEntry;
 use laravel::Application;
 use laravel::foundation::ApplicationBuilder;
@@ -31,11 +32,17 @@ pub fn configure_with_component_runtime() -> ApplicationBuilder {
     configure().booted(|container| async move {
         let cloud = container.resolve::<acloud_core::Cloud>().await?;
         let border = container.resolve::<acloud_platform::Border>().await?;
+        let live = container.resolve::<acloud_platform::LiveFeeds>().await?;
         let ready = container.resolve::<acloud_runtime::ReadyApps>().await?;
         container
             .resolve::<crate::services::component_runtime::ComponentRuntime>()
             .await?
-            .start((*cloud).clone(), (*border).clone(), (*ready).clone())
+            .start(
+                (*cloud).clone(),
+                (*live).clone(),
+                (*border).clone(),
+                (*ready).clone(),
+            )
             .await
     })
 }
@@ -100,15 +107,11 @@ pub async fn stage_component(
         migrations: &component.migrations,
         registry_id: Some(&registry.id),
     };
-    let is_admitted = cloud
-        .plugins
-        .installer
-        .stage(&staging, &By::System("test"))
-        .await
-        .map_err(|error| error.to_string())?;
-    is_admitted
-        .then_some(())
-        .ok_or_else(|| "the artifact was not admitted".to_owned())
+    committed(&cloud, async |tx| {
+        acloud_core::testing::releases::staged(tx, &staging, &By::System("test")).await
+    })
+    .await
+    .map_err(|error| error.to_string())
 }
 
 pub use crate::http::server::agent_router;

@@ -1,8 +1,8 @@
 use std::time::Duration;
 
+use acloud_apps::{PluginArtwork, PluginRegistry};
 use acloud_core::Cloud;
 use acloud_core::iam::By;
-use acloud_core::plugins::{PluginArtwork, PluginRegistry};
 use acloud_plugins::artwork::{self, Artwork, Role};
 use acloud_plugins::{
     FetchIndexResult, PluginError, RegistryClient, RegistryIndex, RegistryPackageEntry,
@@ -50,11 +50,9 @@ pub(crate) async fn sync(
     };
     let report: String = report.chars().take(MAX_REPORT).collect();
     if !matches!(outcome, Ok(None)) || !registry.sync_error.is_empty() {
-        cloud
-            .plugins
-            .registries
-            .record_sync(&registry.id, &report, by)
-            .await?;
+        let mut tx = cloud.base.begin();
+        acloud_apps::registries::record_sync(&mut tx, &registry.id, &report, by).await?;
+        tx.commit().await?;
     }
     outcome.map(drop)
 }
@@ -83,17 +81,12 @@ async fn refresh(
         return Ok(None);
     };
     let (files, problems) = fetch_artwork(cloud, client, registry, &index, &mut budget).await?;
-    cloud
-        .plugins
-        .artwork
-        .replace(&owner(&registry.id), &files, by)
-        .await?;
     let etag = if problems.is_empty() { &etag } else { "" };
-    cloud
-        .plugins
-        .registries
-        .update_cache(&registry.id, etag, &serde_json::to_value(&index)?, by)
-        .await?;
+    let index = serde_json::to_value(&index)?;
+    let mut tx = cloud.base.begin();
+    acloud_apps::artwork::replace(&mut tx, &owner(&registry.id), &files, by).await?;
+    acloud_apps::registries::keep_index(&mut tx, &registry.id, etag, &index, by).await?;
+    tx.commit().await?;
     Ok((!problems.is_empty()).then_some(problems))
 }
 
@@ -104,7 +97,8 @@ async fn fetch_artwork(
     index: &RegistryIndex,
     budget: &mut Budget,
 ) -> Result<(Vec<PluginArtwork>, Vec<String>), SyncError> {
-    let known = cloud.plugins.artwork.list(&owner(&registry.id)).await?;
+    let known =
+        acloud_apps::artwork::list(&mut *cloud.connection().await?, &owner(&registry.id)).await?;
     let mut files = Vec::new();
     let mut problems = Vec::new();
     for entry in &index.packages {

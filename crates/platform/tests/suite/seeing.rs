@@ -1,6 +1,7 @@
+use acloud_apps::ArtifactRef;
 use acloud_core::capabilities::{Grantee, LiveSubject, PeopleAsked, Watcher};
 use acloud_core::iam::By;
-use acloud_core::plugins::{Activation, ArtifactRef, Cutover};
+use acloud_core::testing::committed;
 use acloud_core::testing::plugin_store as store;
 
 use crate::harness::{Env, NOTES, subscription};
@@ -10,6 +11,7 @@ use crate::notifications::bell;
 use crate::rights_rules::{deny, watches};
 use crate::search::index;
 use crate::staging::stage;
+use crate::switching::switched;
 
 async fn written_and_shared() -> Env {
     let env = Env::new().await;
@@ -87,28 +89,15 @@ async fn every_action_but_seeing_shows_nothing() {
 const ELSEWHERE: &str = "zzz";
 
 async fn activate_elsewhere(env: &Env, artifact: ArtifactRef) {
-    let plugins = &env.cloud.plugins;
     for (source, name) in SUBSCRIBED {
         let approved = subscription(&artifact, source, name);
-        plugins
-            .permissions
-            .subscribe(ELSEWHERE, &approved, &By::System("test"))
-            .await
-            .unwrap();
-    }
-    plugins
-        .generations
-        .activate(
-            &Activation {
-                scope: ELSEWHERE,
-                artifacts: &[artifact],
-                expected_revision: plugins.generations.revision(ELSEWHERE).await.unwrap(),
-                cutover: Cutover::Drain,
-            },
-            &By::System("test"),
-        )
+        committed(&env.cloud, async |tx| {
+            acloud_apps::hear(tx, ELSEWHERE, &approved, &By::System("test")).await
+        })
         .await
         .unwrap();
+    }
+    switched(&env.cloud, ELSEWHERE, &[artifact]).await;
 }
 
 #[tokio::test(flavor = "multi_thread")]

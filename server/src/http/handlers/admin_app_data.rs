@@ -5,8 +5,13 @@ use crate::http::handlers::admin_component_settings::refused;
 use crate::http::handlers::admin_component_views::runtime_failure;
 use crate::services::component_runtime::ComponentRuntime;
 use crate::support::Account;
+use crate::support::by::Operator;
 
-pub(crate) async fn delete(runtime: &ComponentRuntime, plugin: &str, operator: i64) -> Result<()> {
+pub(crate) async fn delete(
+    runtime: &ComponentRuntime,
+    plugin: &str,
+    operator: &Operator,
+) -> Result<()> {
     let flight = runtime.flight().await.map_err(runtime_failure)?;
     flight
         .delete_app_data(plugin, operator)
@@ -15,10 +20,11 @@ pub(crate) async fn delete(runtime: &ComponentRuntime, plugin: &str, operator: i
 }
 
 pub(crate) async fn delete_left(
-    Authenticated(operator): Authenticated<Account>,
+    Authenticated(account): Authenticated<Account>,
     Params(plugin): Params<String>,
     runtime: Inject<ComponentRuntime>,
+    arrived: Request,
 ) -> Result<Redirect> {
-    delete(&runtime, &plugin, operator.user.id).await?;
+    delete(&runtime, &plugin, &Operator::arrived(&account, &arrived)).await?;
     Ok(Redirect::back())
 }

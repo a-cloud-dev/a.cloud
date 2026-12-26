@@ -4,18 +4,15 @@ use acloud_api::{
     AdminAppVersionView, StorePermissionView, StoreRefusal, StoreRefusalKind,
     StoreSubscriptionView, StoreTurnedOff,
 };
+use acloud_apps::DEFAULT_COMPONENT_SCOPE;
 use acloud_core::Cloud;
-use acloud_core::plugins::{ComponentRefusals, DEFAULT_COMPONENT_SCOPE};
 use acloud_plugins::unversioned;
+use acloud_rights::Refusals;
 
 use super::catalog::manifest_of;
 use super::connections::Connected;
 
-pub(crate) fn mark(
-    refused: &ComponentRefusals,
-    plugin: &str,
-    permissions: &mut [StorePermissionView],
-) {
+pub(crate) fn mark(refused: &Refusals, plugin: &str, permissions: &mut [StorePermissionView]) {
     for view in permissions {
         let wanted = &view.permission;
         view.is_turned_off =
@@ -24,7 +21,7 @@ pub(crate) fn mark(
     }
 }
 
-pub(crate) fn mark_connections(refused: &ComponentRefusals, connected: &mut Connected) {
+pub(crate) fn mark_connections(refused: &Refusals, connected: &mut Connected) {
     let choices = connected
         .choices
         .iter_mut()
@@ -76,24 +73,22 @@ async fn connections(
     let Some(current) = versions.iter().find(|version| version.is_current) else {
         return Ok(Vec::new());
     };
-    let rows = cloud.plugins.inventory.components().await?;
+    let rows = acloud_apps::releases(&mut *cloud.connection().await?).await?;
     let imported: BTreeSet<&str> = rows
         .iter()
         .filter(|row| row.plugin == plugin && row.digest == current.digest)
         .flat_map(|row| row.imports.iter())
         .map(|import| unversioned(&import.interface))
         .collect();
-    let refused = cloud
-        .plugins
-        .generations
-        .refusals(DEFAULT_COMPONENT_SCOPE)
-        .await?;
+    let refused =
+        acloud_rights::refusals(&mut *cloud.connection().await?, DEFAULT_COMPONENT_SCOPE).await?;
     let mut listed = Vec::new();
     for found in refused.of(plugin) {
         if found.kind != "connection" || !imported.contains(found.subject.as_str()) {
             continue;
         }
-        let provider = cloud.plugins.inventory.plugin(&found.object).await?;
+        let provider =
+            acloud_apps::installed_app(&mut *cloud.connection().await?, &found.object).await?;
         let name = provider
             .as_ref()
             .and_then(manifest_of)

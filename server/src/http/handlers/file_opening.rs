@@ -1,8 +1,11 @@
+use acloud_apps::{
+    AssetVariant,
+    pages::{self, Edition},
+};
 use acloud_core::Cloud;
-use acloud_core::capabilities::{DefaultFor, FileGrant, FileOpeners, Giving};
-use acloud_core::plugins::AssetVariant;
 use acloud_files::blobs::BlobStream;
 use acloud_files::{Clash, Entry, To};
+use acloud_platform::{DefaultFor, FileGrant, FileOpeners, Giving};
 use acloud_plugins::OpensSection;
 use acloud_runtime::Caller;
 use axum::Extension;
@@ -130,12 +133,16 @@ pub(crate) async fn open(
 
 async fn template(cloud: &Cloud, scope: &str, opening: &Opening, path: &str) -> Result<BlobStream> {
     let digest = opening.assets_digest.as_deref().ok_or_else(not_found)?;
-    let asset = cloud
-        .plugins
-        .assets
-        .find(scope, &opening.app.id, digest, AssetVariant::Sealed, path)
+    let edition = Edition {
+        scope,
+        plugin: &opening.app.id,
+        assets_digest: digest,
+    };
+    let mut c = cloud.connection().await?;
+    let asset = pages::live_asset(&mut c, edition, AssetVariant::Sealed, path)
         .await?
         .ok_or_else(not_found)?;
+    drop(c);
     let size = u64::try_from(asset.size).map_err(|_| not_found())?;
     Ok(cloud.blobs.read(&asset.blob_hash, 0..size).await?)
 }

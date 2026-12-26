@@ -1,7 +1,7 @@
-use crate::dav::conditions::unquote;
 use crate::dav::error::DavError;
 use crate::dav::locks::Subject;
 use crate::dav::path::{Area, parse_destination};
+use acloud_files::delivery::unquote;
 
 enum Condition {
     Token(String),
@@ -87,7 +87,11 @@ fn parse_list(cursor: &mut Cursor<'_>, tag: Option<String>) -> Result<List, DavE
 }
 
 impl IfHeader {
-    pub(crate) fn parse(value: &str) -> Result<Self, DavError> {
+    pub(crate) fn read(value: &[u8]) -> Result<Self, DavError> {
+        Self::parse(std::str::from_utf8(value).map_err(|_| malformed())?)
+    }
+
+    fn parse(value: &str) -> Result<Self, DavError> {
         let mut cursor = Cursor { rest: value };
         let mut lists = Vec::new();
         let mut tag: Option<String> = None;
