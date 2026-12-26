@@ -5,7 +5,7 @@ use std::sync::Arc;
 use acloud_core::Cloud;
 
 use acloud_base::audit::{Event, Outcome as AuditOutcome};
-use acloud_core::access::FilesClosed;
+use acloud_core::access::{FilesClosed, TrustContext};
 use acloud_core::agents::AgentSession;
 use axum::http::request::Parts;
 use rmcp::ServerHandler;
@@ -140,6 +140,7 @@ impl AgentServer {
         let ctx = Ctx {
             cloud: &self.cloud,
             session,
+            trust: from.extensions.get::<TrustContext>(),
         };
         match dispatch(&ctx, name, arguments).await {
             Ok(done) => {

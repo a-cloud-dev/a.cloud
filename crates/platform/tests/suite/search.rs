@@ -83,7 +83,7 @@ async fn an_entry_is_found_only_by_who_may_see_what_it_is_about() {
     assert!(found(&env, env.ada, "zeppelin").await.is_empty());
 }
 
-fn closed_outside_the_office(app: &str) -> ZoneSnapshot {
+fn closed_outside_the_office(kind: TargetKind, app: &str) -> ZoneSnapshot {
     let zone = |id: &str, rank| NetworkZone {
         id: id.to_owned(),
         label: id.to_owned(),
@@ -92,7 +92,7 @@ fn closed_outside_the_office(app: &str) -> ZoneSnapshot {
         proxy_header_value: String::new(),
     };
     let policy = ExposurePolicy {
-        target_kind: TargetKind::Plugin,
+        target_kind: kind,
         target_id: app.to_owned(),
         min_zone_id: "office".to_owned(),
         outside_ui: OutsideUi::Hide,
@@ -101,7 +101,7 @@ fn closed_outside_the_office(app: &str) -> ZoneSnapshot {
     };
     ZoneSnapshot {
         zones: vec![zone("public", 0), zone("office", 10)],
-        policies: BTreeMap::from([((TargetKind::Plugin, app.to_owned()), policy)]),
+        policies: BTreeMap::from([((kind, app.to_owned()), policy)]),
         refused: Vec::new(),
     }
 }
@@ -114,7 +114,8 @@ async fn told(env: &Env, snapshot: &ZoneSnapshot, rank: i32, query: &str) -> ser
         bound_by_container: false,
     };
     let place = (snapshot, &trust);
-    let answer = env.cloud.find_in_trust(env.ada, &asked(query), place).await;
+    let ctx = Ctx::person(env.ada, &env.cloud.iam);
+    let answer = env.cloud.find_in_trust(&ctx, &asked(query), place).await;
     let mut told = serde_json::to_value(answer.unwrap()).unwrap();
     told["tookMs"] = 0.into();
     told
@@ -126,14 +127,17 @@ async fn an_app_closed_at_this_place_leaves_no_trace_in_the_search() {
     let put: &[&str] = &["index", "e1", "p1", "Quarterly zeppelin"];
     env.notes(&[&["register", "page", "p1"], put]).await;
     index(&env).await;
-    let snapshot = closed_outside_the_office(NOTES);
 
-    let outside = told(&env, &snapshot, 0, "zeppelin").await;
-    let unknown = told(&env, &snapshot, 0, "nowhereword").await;
-    let inside = told(&env, &snapshot, 10, "zeppelin").await;
+    for kind in [TargetKind::App, TargetKind::Plugin] {
+        let snapshot = closed_outside_the_office(kind, NOTES);
 
-    assert_eq!(outside, unknown);
-    assert_eq!(inside["groups"][0]["total"], 1);
+        let outside = told(&env, &snapshot, 0, "zeppelin").await;
+        let unknown = told(&env, &snapshot, 0, "nowhereword").await;
+        let inside = told(&env, &snapshot, 10, "zeppelin").await;
+
+        assert_eq!(outside, unknown, "{kind:?}");
+        assert_eq!(inside["groups"][0]["total"], 1, "{kind:?}");
+    }
 }
 
 #[tokio::test(flavor = "multi_thread")]

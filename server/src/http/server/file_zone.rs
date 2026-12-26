@@ -1,15 +1,18 @@
 use std::sync::Arc;
 
 use acloud_core::Cloud;
-use acloud_core::access::ClientAddress;
-use acloud_core::access::{AccessDecision, FilesClosed, Origin, ZoneSnapshot, files_decision};
+use acloud_core::access::{
+    AccessDecision, ClientAddress, FilesClosed, Origin, TrustContext, ZoneSnapshot, files_decision,
+};
 use acloud_nextcloud::Ocs;
 use axum::extract::{Request, State};
 use axum::http::{StatusCode, header};
 use axum::middleware::Next;
 use axum::response::{IntoResponse, Response};
+use laravel::Application;
 use percent_encoding::percent_decode_str;
 
+use crate::config::ClusterConfig;
 use crate::http::failure::BUSY_SECONDS;
 use crate::http::middleware::zone::zone_restricted_response;
 
@@ -17,9 +20,62 @@ const FILES: &str = "files";
 
 #[derive(Clone)]
 pub struct FileZone {
-    pub cloud: Cloud,
-    pub fixed_zone: Option<String>,
-    pub zone_header: Option<String>,
+    cloud: Cloud,
+    fixed_zone: Option<String>,
+    zone_header: Option<String>,
+}
+
+impl FileZone {
+    pub fn of(app: &Application, cloud: &Cloud) -> Self {
+        let cluster = app.config().section::<ClusterConfig>();
+        Self {
+            cloud: cloud.clone(),
+            fixed_zone: cluster.effective_zone(),
+            zone_header: cluster
+                .trust_zone_header
+                .then(|| cluster.zone_header.clone()),
+        }
+    }
+
+    fn origin(&self, request: &Request) -> Origin {
+        Origin {
+            fixed_zone: self.fixed_zone.clone(),
+            proxy_header: self
+                .zone_header
+                .as_deref()
+                .and_then(|name| request.headers().get(name)?.to_str().ok())
+                .map(str::to_owned),
+            address: request
+                .extensions()
+                .get::<ClientAddress>()
+                .and_then(|client| client.0.parse().ok()),
+        }
+    }
+
+    async fn trust(&self, origin: &Origin) -> Result<(Arc<ZoneSnapshot>, TrustContext), Response> {
+        match self.cloud.access.snapshot().await {
+            Ok(snapshot) => {
+                let trust = origin.trust(&snapshot);
+                Ok((snapshot, trust))
+            }
+            Err(error) => Err(busy(&error)),
+        }
+    }
+}
+
+pub async fn tell_the_zone(
+    State(zone): State<FileZone>,
+    mut request: Request,
+    next: Next,
+) -> Response {
+    let origin = zone.origin(&request);
+    match zone.trust(&origin).await {
+        Ok((_, trust)) => {
+            request.extensions_mut().insert(trust);
+            next.run(request).await
+        }
+        Err(busy) => busy,
+    }
 }
 
 #[derive(Debug, PartialEq, Eq)]
@@ -62,28 +118,17 @@ pub async fn keep_files_in_their_zone(
     let Some(door) = door(request.uri().path()) else {
         return next.run(request).await;
     };
-    let snapshot = match snapshot_unless_closed(&zone.cloud, request.uri().path()).await {
-        Ok(Some(snapshot)) => snapshot,
-        Ok(None) => return StatusCode::NOT_FOUND.into_response(),
-        Err(error) => {
-            tracing::error!(%error, "the network zones could not be read");
-            let retry = [(header::RETRY_AFTER, BUSY_SECONDS)];
-            return (StatusCode::SERVICE_UNAVAILABLE, retry).into_response();
-        }
+    match acloud_nextcloud::is_closed(&zone.cloud, request.uri().path()).await {
+        Ok(false) => {}
+        Ok(true) => return StatusCode::NOT_FOUND.into_response(),
+        Err(error) => return busy(&error),
+    }
+    let origin = zone.origin(&request);
+    let (snapshot, trust) = match zone.trust(&origin).await {
+        Ok(found) => found,
+        Err(busy) => return busy,
     };
-    let origin = Origin {
-        fixed_zone: zone.fixed_zone.clone(),
-        proxy_header: zone
-            .zone_header
-            .as_deref()
-            .and_then(|name| request.headers().get(name)?.to_str().ok())
-            .map(str::to_owned),
-        address: request
-            .extensions()
-            .get::<ClientAddress>()
-            .and_then(|client| client.0.parse().ok()),
-    };
-    let decision = files_decision(&snapshot, &origin.trust(&snapshot));
+    let decision = files_decision(&snapshot, &trust);
     let Some((required_zone, zone_label)) = refused_from(&decision) else {
         return next.run(request).await;
     };
@@ -110,14 +155,10 @@ pub async fn keep_files_in_their_zone(
     }
 }
 
-async fn snapshot_unless_closed(
-    cloud: &Cloud,
-    path: &str,
-) -> acloud_base::Result<Option<Arc<ZoneSnapshot>>> {
-    if acloud_nextcloud::is_closed(cloud, path).await? {
-        return Ok(None);
-    }
-    cloud.access.snapshot().await.map(Some)
+fn busy(error: &acloud_base::Error) -> Response {
+    tracing::error!(%error, "the network zones could not be read");
+    let retry = [(header::RETRY_AFTER, BUSY_SECONDS)];
+    (StatusCode::SERVICE_UNAVAILABLE, retry).into_response()
 }
 
 fn refused_from(decision: &AccessDecision) -> Option<(String, String)> {

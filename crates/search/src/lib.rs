@@ -12,6 +12,7 @@ mod models;
 mod operators;
 mod outbox;
 mod page;
+mod pick;
 mod place;
 mod query;
 mod rerank;
@@ -29,7 +30,7 @@ pub use answer::{
     Answer, Chip, DateCount, Facets, Group, Hit, KindCount, PersonCount, Snippet, Target,
 };
 pub use backfill::{BATCH, Cursor, MAX_PENDING, Progress, Step, progress, start_backfill};
-pub use index::{Body, Doc, forget, matching, put};
+pub use index::{Body, Doc, forget, matching, put, update_vectors};
 pub use kind::{Kind, Ref};
 pub use meaning::{DEFAULT_MODEL, EmbeddingChange, EmbeddingSettings, configure, embeddings};
 pub use models::{DIMENSIONS, EmbedKind, Embedder, Reranker};
