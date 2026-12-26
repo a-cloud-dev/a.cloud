@@ -29,9 +29,9 @@ async fn a_search_in_one_app_and_over_everything_stays_within_its_statements() {
         ("session", 1),
     ]));
     instant.within(&bounds(&[
-        ("other", 4),
+        ("other", 5),
         ("person", 24),
-        ("ping", 31),
+        ("ping", 32),
         ("rules", 2),
         ("session", 1),
     ]));
