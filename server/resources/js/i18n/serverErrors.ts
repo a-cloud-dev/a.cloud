@@ -23,6 +23,7 @@ const CODES: Record<string, MessageKey> = {
   too_large: 'error.code.too_large',
   not_found: 'error.code.not_found',
   forbidden: 'error.forbidden',
+  unauthorized: 'error.signedOut',
   invalid: 'error.code.invalid',
   confirmation_required: 'error.code.confirmation_required',
   confirmation_invalid: 'error.code.confirmation_invalid',
@@ -63,6 +64,10 @@ export function serverError(t: Translator, raw: string | null | undefined): stri
 function codeOf(failure: unknown): string | null {
   if (typeof failure !== 'object' || failure === null || !('code' in failure)) return null
   return typeof failure.code === 'string' ? failure.code : null
+}
+
+export function saysSignedOut(failure: unknown): boolean {
+  return codeOf(failure) === 'unauthorized'
 }
 
 export function failureText(t: Translator, failure: unknown): string {

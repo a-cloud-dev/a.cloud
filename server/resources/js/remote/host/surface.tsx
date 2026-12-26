@@ -7,9 +7,9 @@ import { uploadForPlugin } from '@/http/pluginCall'
 import { Button } from '@/ui/Button'
 import { Empty } from '@/ui/Empty'
 import { beforeUnload } from '@/ui/dom/beforeUnload'
-import { openInTab, shownAddress } from '@/ui/dom/openTab'
+import { shownAddress } from '@/ui/dom/openTab'
 import { reloadPage } from '@/ui/dom/reloadPage'
-import { notify } from '@/ui/dom/snackbar'
+import { notifySignedOut } from '@/ui/dom/signedOutNotice'
 import { globalKeys, runGlobalKey } from '@/ui/hotkeys'
 import { watchFrameWriting, type FrameWriting } from '@/ui/dom/frameWriting'
 import { surfaceTheme, watchSurfaceTheme } from '@/ui/dom/surfaceEnvironment'
@@ -99,7 +99,7 @@ function LiveSurface({ session, node: { id, props }, fail, signedOut, gone }: Pr
   const address = `/plugin-surface/${session.plugin.id}/${session.plugin.assets}/${props.name}`
 
   const tellSignedOut = () => {
-    if (!leadToSignIn(session)) notify(t('plugin.signedOut.title'), { id: 'signed-out', action: { label: t('auth.login.submit'), run: () => openInTab(shownAddress()) } })
+    if (!leadToSignIn(session)) notifySignedOut()
   }
 
   const open = (frame: Window, element: HTMLIFrameElement) => {

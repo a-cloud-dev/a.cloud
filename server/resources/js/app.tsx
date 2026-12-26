@@ -9,7 +9,9 @@ import { SnackbarHost } from '@/ui/Snackbar'
 import { ConfirmHost } from '@/confirmHost'
 import { WindowHost } from '@/remote/host/WindowHost'
 import { notifyError } from '@/ui/dom/snackbar'
+import { notifySignedOut } from '@/ui/dom/signedOutNotice'
 import { failedVisit } from '@/http/failedVisit'
+import { onSignedOut } from '@/http/signedOut'
 import { isAddressUnder } from '@/ui/dom/address'
 import { keepFocus } from '@/ui/dom/keptFocus'
 import { sayPages } from '@/ui/dom/pageSaid'
@@ -36,6 +38,7 @@ router.on('httpException', (event) => {
   if (failed === 'page') return
   event.preventDefault()
   if (current === 'Error') return
+  if (failed === 'signedOut') return notifySignedOut()
   notifyError(tNow(failed === 'forbidden' ? 'error.forbidden' : 'error.generic'))
 })
 
@@ -47,6 +50,10 @@ router.on('before', (event) => {
 watchLoadedPages()
 router.on('finish', (event) => {
   if (event.detail.visit.method !== 'get') router.flushAll()
+})
+
+onSignedOut(() => {
+  if (!current.startsWith('auth/')) notifySignedOut()
 })
 
 router.on('networkError', () => notifyError(tNow('error.network')))

@@ -76,3 +76,14 @@ async fn a_guest_gets_a_refusal_for_what_the_browser_asks_for_on_its_own(app: Ap
 
     assert_eq!(stream.status().as_u16(), 401);
 }
+
+#[laravel::test(app = support::app)]
+async fn a_guest_who_sends_a_form_of_a_page_is_refused_instead_of_led_away(app: Application) {
+    let form = [("displayName", "Pia")];
+    let visit = app.put("/account/profile").header("x-inertia", "true");
+
+    assert_eq!(visit.form(form).await.status().as_u16(), 401);
+
+    let without_script = app.put("/account/profile").form(form).await;
+    without_script.assert_redirect_to("/login");
+}

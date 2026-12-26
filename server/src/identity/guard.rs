@@ -21,9 +21,12 @@ pub async fn guests_only_visit_pages(
     request: Request,
     next: Next,
 ) -> laravel::Result<Response> {
-    let is_behind_a_page =
-        request.method() == laravel::http::Method::GET && !is_page_visit(&request);
-    if is_behind_a_page && auth.user().await?.is_none() {
+    let is_sent_or_behind_a_page = if request.method() == laravel::http::Method::GET {
+        !is_page_visit(&request)
+    } else {
+        request.header("x-inertia").is_some()
+    };
+    if is_sent_or_behind_a_page && auth.user().await?.is_none() {
         return Err(laravel::abort(401));
     }
     Ok(next.run(request).await)

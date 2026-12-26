@@ -21,6 +21,22 @@ route = "/login"
 control = "Sign-in form"
 
 [[feature]]
+id = "auth.signed-out-notice"
+area = "auth"
+title = "An action or a form sent after the sign-in has ended says so and leads to the sign-in on a new tab; what was typed stays and can be sent again"
+status = "done"
+endpoints = []
+tests = [
+  "server/tests/sign_in_return.rs::a_guest_who_sends_a_form_of_a_page_is_refused_instead_of_led_away",
+  "server/resources/js/http/signedOut.dom.test.tsx::an action sent after the sign-in ended tells the page, any other refusal does not",
+  "server/resources/e2e/account.spec.ts::a page whose sign-in was ended on another device leads to the sign-in and back, and keeps what was typed",
+  "server/resources/e2e/account.spec.ts::a form sent after the sign-in ended says so, keeps what was typed and is saved after a new sign-in",
+]
+[feature.ui]
+route = "/account"
+control = "Notice at the lower left"
+
+[[feature]]
 id = "auth.logout"
 area = "account"
 title = "Sign out"
