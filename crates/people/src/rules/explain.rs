@@ -3,6 +3,7 @@ use super::catalogue::{self, ActionDef};
 use super::evaluate::Decision;
 use super::held::Held;
 use super::model::{Kind, Resource};
+use crate::By;
 use acloud_base::{Error, Result};
 
 const MAX_PEOPLE: i64 = 1000;
@@ -47,17 +48,16 @@ pub struct WhatCan {
 impl Iam {
     pub async fn explain(
         &self,
-        actor: i64,
-        user: i64,
+        by: &By<'_>,
+        person: i64,
         action: &str,
         resource: Resource,
     ) -> Result<Explanation> {
-        self.require(actor, catalogue::MANAGE, Resource::SYSTEM)
-            .await?;
-        let person = self.person(user).await?;
-        let decision = self.decide(user, action, resource).await?;
+        self.manager(by).await?;
+        let found = self.person(person).await?;
+        let decision = self.decide(person, action, resource).await?;
         Ok(Explanation {
-            user: person,
+            user: found,
             resource,
             label: self.label(resource).await?,
             action: action.to_owned(),
@@ -67,12 +67,11 @@ impl Iam {
 
     pub async fn who_can(
         &self,
-        actor: i64,
+        by: &By<'_>,
         action: &str,
         resource: Resource,
     ) -> Result<Vec<WhoCan>> {
-        self.require(actor, catalogue::MANAGE, Resource::SYSTEM)
-            .await?;
+        self.manager(by).await?;
         let people: Vec<Person> = sqlx::query_as(
             "SELECT id, username, display_name FROM users ORDER BY lower(display_name), id LIMIT $1",
         )
@@ -89,23 +88,22 @@ impl Iam {
         Ok(found)
     }
 
-    pub async fn what_can(&self, actor: i64, user: i64) -> Result<WhatCan> {
-        self.require(actor, catalogue::MANAGE, Resource::SYSTEM)
-            .await?;
-        let person = self.person(user).await?;
+    pub async fn what_can(&self, by: &By<'_>, person: i64) -> Result<WhatCan> {
+        self.manager(by).await?;
+        let found = self.person(person).await?;
         let mut holdings = Vec::new();
-        for resource in self.resources_of(user).await? {
+        for resource in self.resources_of(person).await? {
             let holding = if resource.kind == Kind::Plugin {
                 let mut c = self.db.connection().await?;
-                self.targets.holding(&mut c, user, resource).await?
+                self.targets.holding(&mut c, person, resource).await?
             } else {
-                let held = self.held(user, resource).await?;
-                self.holding(user, resource, &held).await?
+                let held = self.held(person, resource).await?;
+                self.holding(person, resource, &held).await?
             };
             holdings.extend(holding);
         }
         Ok(WhatCan {
-            user: person,
+            user: found,
             holdings,
         })
     }

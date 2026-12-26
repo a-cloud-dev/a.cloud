@@ -43,7 +43,7 @@ async fn a_rule_can_remove_one_file_permission_from_a_group_even_for_the_owner(d
     ));
     w.cloud
         .iam
-        .delete_rule(root, made.id)
+        .delete_rule(&w.cloud.by(root), made.id)
         .await
         .expect("delete rule");
     w.cloud.files.trash(ben, note).await.expect("allowed again");

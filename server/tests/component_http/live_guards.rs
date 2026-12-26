@@ -198,7 +198,7 @@ async fn a_rule_against_the_thing_itself_closes_a_guarded_room() {
     };
     cloud
         .iam
-        .create_rule(wiki.owner, &fields)
+        .create_rule(&cloud.by(wiki.owner), &fields)
         .await
         .expect("a rule");
 

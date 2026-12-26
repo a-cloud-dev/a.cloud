@@ -3,6 +3,7 @@ use std::collections::BTreeMap;
 use super::Iam;
 use super::evaluate::Decision;
 use super::model::{Resource, Rule};
+use crate::Client;
 use acloud_base::audit::{Event, Outcome, note};
 
 impl Iam {
@@ -31,20 +32,27 @@ impl Iam {
         self.write(event).await;
     }
 
-    pub(super) async fn record_rule(&self, actor: i64, action: &str, rule: &Rule) {
+    pub(super) async fn record_rule(
+        &self,
+        (person, client): (i64, &Client),
+        action: &str,
+        rule: &Rule,
+    ) {
         let mut details = BTreeMap::new();
         details.insert("effect".to_owned(), rule.effect.as_str().to_owned());
         details.insert("actions".to_owned(), rule.actions.join(","));
         details.insert("enabled".to_owned(), rule.enabled.to_string());
-        let event = self
+        let mut event = self
             .event(
-                Some(actor),
+                Some(person),
                 action,
                 Outcome::Ok,
                 ("iam_rule", &rule.id.to_string(), &rule.name),
                 details,
             )
             .await;
+        event.ip.clone_from(&client.address);
+        event.user_agent.clone_from(&client.agent);
         self.write(event).await;
     }
 

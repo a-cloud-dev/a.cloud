@@ -1,3 +1,4 @@
+use acloud_core::iam::By;
 use std::time::{Duration, Instant};
 
 use acloud_core::Cloud;
@@ -368,7 +369,10 @@ async fn who_hears_of_changed_rights_no_longer_goes_by_the_old_zones(db: PgPool)
         mask_metadata: false,
         allow_cross_zone_write_only: false,
     };
-    elsewhere.access.save_policies(&[only_admins]).await?;
+    elsewhere
+        .access
+        .save_policies(&By::System("test"), &[only_admins])
+        .await?;
     tokio::time::timeout(Duration::from_secs(20), rights.recv()).await??;
 
     assert_eq!(here.access.snapshot().await?.policies.len(), 1);

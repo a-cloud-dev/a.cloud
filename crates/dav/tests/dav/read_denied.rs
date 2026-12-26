@@ -59,7 +59,9 @@ impl Denied {
             enabled: true,
         };
         let iam = &self.harness.cloud.iam;
-        iam.create_rule(self.harness.user.id, &rule).await.unwrap();
+        iam.create_rule(&self.harness.cloud.by(self.harness.user.id), &rule)
+            .await
+            .unwrap();
     }
 
     async fn send(&self, method: &str, headers: &[(&str, &str)], body: &str) -> StatusCode {

@@ -16,35 +16,41 @@ async fn only_site_administrators_edit_rules_and_read_the_explainer(db: PgPool) 
     let made = crate::rule(&w.cloud, root, &crate::deny("x", &[WRITE])).await;
     let iam = &w.cloud.iam;
     assert!(
-        matches!(iam.list_rules(ann).await, Err(Error::Forbidden)),
+        matches!(
+            iam.list_rules(&w.cloud.by(ann)).await,
+            Err(Error::Forbidden)
+        ),
         "even the owner of a file may not read rules"
     );
     let fields = crate::deny("mine", &[WRITE]);
     assert!(matches!(
-        iam.create_rule(ann, &fields).await,
+        iam.create_rule(&w.cloud.by(ann), &fields).await,
         Err(Error::Forbidden)
     ));
     assert!(matches!(
-        iam.update_rule(ann, made.id, &fields).await,
+        iam.update_rule(&w.cloud.by(ann), made.id, &fields).await,
         Err(Error::Forbidden)
     ));
     assert!(matches!(
-        iam.delete_rule(ann, made.id).await,
+        iam.delete_rule(&w.cloud.by(ann), made.id).await,
         Err(Error::Forbidden)
     ));
     assert!(matches!(
-        iam.who_can(ann, WRITE, resource).await,
+        iam.who_can(&w.cloud.by(ann), WRITE, resource).await,
         Err(Error::Forbidden)
     ));
     assert!(matches!(
-        iam.what_can(ann, root).await,
+        iam.what_can(&w.cloud.by(ann), root).await,
         Err(Error::Forbidden)
     ));
     assert!(matches!(
-        iam.explain(ann, root, WRITE, resource).await,
+        iam.explain(&w.cloud.by(ann), root, WRITE, resource).await,
         Err(Error::Forbidden)
     ));
-    assert!(matches!(iam.choices(ann).await, Err(Error::Forbidden)));
+    assert!(matches!(
+        iam.choices(&w.cloud.by(ann)).await,
+        Err(Error::Forbidden)
+    ));
 }
 
 #[sqlx::test]
@@ -52,7 +58,12 @@ async fn the_choices_name_the_whole_cloud_and_the_people(db: PgPool) {
     let w = world(db);
     let root = site_admin(&w, "root").await;
     user(&w, "ann").await;
-    let choices = w.cloud.iam.choices(root).await.expect("choices");
+    let choices = w
+        .cloud
+        .iam
+        .choices(&w.cloud.by(root))
+        .await
+        .expect("choices");
     assert!(
         choices
             .resources
@@ -71,11 +82,11 @@ async fn a_rule_cannot_grant_the_power_to_edit_rules(db: PgPool) {
     let ann = user(&w, "ann").await;
     let fields = crate::allow("sneaky", &["iam.manage"], Principal::User(ann));
     assert!(matches!(
-        w.cloud.iam.create_rule(root, &fields).await,
+        w.cloud.iam.create_rule(&w.cloud.by(root), &fields).await,
         Err(Error::Invalid { .. })
     ));
     assert!(matches!(
-        w.cloud.iam.list_rules(ann).await,
+        w.cloud.iam.list_rules(&w.cloud.by(ann)).await,
         Err(Error::Forbidden)
     ));
 }
@@ -146,13 +157,21 @@ async fn built_in_rules_cannot_be_deleted_or_rewritten(db: PgPool) {
     .execute(&w.db)
     .await
     .expect("seed");
-    let rules = w.cloud.iam.list_rules(root).await.expect("rules");
+    let rules = w
+        .cloud
+        .iam
+        .list_rules(&w.cloud.by(root))
+        .await
+        .expect("rules");
     let built_in = rules
         .iter()
         .find(|rule| rule.builtin.is_some())
         .expect("built in");
     assert!(matches!(
-        w.cloud.iam.delete_rule(root, built_in.id).await,
+        w.cloud
+            .iam
+            .delete_rule(&w.cloud.by(root), built_in.id)
+            .await,
         Err(Error::Forbidden)
     ));
     let mut fields = crate::deny("renamed", &["files.node.delete"]);
@@ -160,7 +179,7 @@ async fn built_in_rules_cannot_be_deleted_or_rewritten(db: PgPool) {
     let kept = w
         .cloud
         .iam
-        .update_rule(root, built_in.id, &fields)
+        .update_rule(&w.cloud.by(root), built_in.id, &fields)
         .await
         .expect("update");
     assert_eq!(kept.name, built_in.name);

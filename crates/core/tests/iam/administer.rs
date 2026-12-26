@@ -57,7 +57,7 @@ async fn no_rule_or_role_can_name_it(db: PgPool) {
     let refusal = crate::deny("lockout", &[ADMINISTER]);
 
     for fields in [grant, refusal] {
-        let saved = w.cloud.iam.create_rule(root, &fields).await;
+        let saved = w.cloud.iam.create_rule(&w.cloud.by(root), &fields).await;
         assert!(matches!(saved, Err(Error::Invalid { .. })));
     }
     assert!(ACTIONS.iter().all(|action| action.id != ADMINISTER));

@@ -66,7 +66,11 @@ pub(crate) async fn deny(env: &Env, user: i64, action: &str) {
         condition: Condition::Always,
         enabled: true,
     };
-    env.cloud.iam.create_rule(env.ada, &fields).await.unwrap();
+    env.cloud
+        .iam
+        .create_rule(&env.cloud.by(env.ada), &fields)
+        .await
+        .unwrap();
 }
 
 fn asked<'a>(id: &'a str) -> PeopleAsked<'a> {
@@ -242,7 +246,11 @@ async fn pages_stay_full_and_in_order_when_a_rule_hides_entries() {
             condition: Condition::Always,
             enabled: true,
         };
-        env.cloud.iam.create_rule(env.ada, &fields).await.unwrap();
+        env.cloud
+            .iam
+            .create_rule(&env.cloud.by(env.ada), &fields)
+            .await
+            .unwrap();
     }
 
     let mut pages = Vec::new();

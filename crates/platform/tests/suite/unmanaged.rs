@@ -35,7 +35,9 @@ impl Orphan {
 
     async fn name(&self, actor: i64, number: i64, manager: Principal) -> Result<(), Error> {
         let rights = &self.env.cloud.app_rights;
-        rights.name_plugin_manager(actor, number, manager).await
+        rights
+            .name_plugin_manager(&self.env.cloud.by(actor), number, manager)
+            .await
     }
 
     async fn holds(&self, user: i64, id: &str, action: &str) -> bool {
@@ -175,7 +177,7 @@ async fn a_deleted_group_and_a_kept_account_leave_a_resource_unmanaged() {
     let explained = env
         .cloud
         .iam
-        .explain(env.ada, world.carol, &action, number)
+        .explain(&env.cloud.by(env.ada), world.carol, &action, number)
         .await
         .unwrap();
     assert!(explained.decision.allowed);

@@ -41,7 +41,7 @@ async fn a_rule_changed_on_one_node_counts_on_the_other_at_once(db: PgPool) {
     tokio::time::sleep(HEARD_WITHIN).await;
     assert!(!may(&other, ann, note).await);
 
-    let deleted = w.cloud.iam.delete_rule(root, rule.id).await;
+    let deleted = w.cloud.iam.delete_rule(&w.cloud.by(root), rule.id).await;
     deleted.expect("delete");
     tokio::time::sleep(HEARD_WITHIN).await;
     assert!(may(&other, ann, note).await);

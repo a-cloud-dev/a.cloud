@@ -114,7 +114,11 @@ async fn who_may_not_read_finds_a_file_by_its_name_and_not_by_its_text(db: PgPoo
         .execute(&s.w.db)
         .await
         .unwrap();
-    s.w.cloud.iam.create_rule(s.alice, &rule).await.unwrap();
+    s.w.cloud
+        .iam
+        .create_rule(&s.w.cloud.by(s.alice), &rule)
+        .await
+        .unwrap();
 
     assert_blind(&find(&s.w, s.bob, by_text).await);
     let named = find(&s.w, s.bob, CANARY).await;

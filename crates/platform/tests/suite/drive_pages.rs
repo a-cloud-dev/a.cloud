@@ -165,7 +165,11 @@ async fn a_rule_for_a_group_of(env: &Env, person: i64) {
         condition: Condition::Always,
         enabled: true,
     };
-    env.cloud.iam.create_rule(env.ada, &fields).await.unwrap();
+    env.cloud
+        .iam
+        .create_rule(&env.cloud.by(env.ada), &fields)
+        .await
+        .unwrap();
 }
 
 #[tokio::test(flavor = "multi_thread")]

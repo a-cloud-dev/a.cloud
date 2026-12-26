@@ -17,13 +17,25 @@ pub mod app_data;
 pub mod holds;
 pub mod hooks;
 
-use crate::Result;
+use crate::iam::{By, Client};
 use crate::secret::{random_token, unix_now};
 use crate::server_login::role_of;
+use crate::{Cloud, Result};
 
 const PREFIX: &str = "acloud_t_";
 const STALE_AFTER_SECONDS: i64 = 3600;
 const IDLE_AFTER_SECONDS: i64 = 900;
+
+impl Cloud {
+    #[must_use]
+    pub fn by(&self, person: i64) -> By<'_> {
+        let client = Client {
+            address: String::new(),
+            agent: String::new(),
+        };
+        By::Person(acloud_base::Ctx::person(person, &self.iam), client)
+    }
+}
 
 pub struct TestDatabase {
     pub url: String,

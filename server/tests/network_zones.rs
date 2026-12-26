@@ -4,6 +4,7 @@ use crate::backup_cli;
 use crate::support;
 use acloud_base::Ask;
 use acloud_base::audit::search;
+use acloud_core::iam::By;
 use std::time::Duration;
 
 use acloud_base::audit::Filter;
@@ -310,7 +311,10 @@ async fn the_console_opens_an_app_that_a_zone_closed_and_the_audit_says_so() {
     let cloud = backup_cli::open(&database, data.path()).await;
     cloud
         .access
-        .save_zones(&[network("public", 0), network("vpn", 10)])
+        .save_zones(
+            &By::System("test"),
+            &[network("public", 0), network("vpn", 10)],
+        )
         .await
         .expect("zones");
     let files_in_the_vpn = ExposurePolicy {
@@ -323,7 +327,7 @@ async fn the_console_opens_an_app_that_a_zone_closed_and_the_audit_says_so() {
     };
     cloud
         .access
-        .save_policies(&[files_in_the_vpn])
+        .save_policies(&By::System("test"), &[files_in_the_vpn])
         .await
         .expect("policy");
     assert!(!is_open_to_the_public(&cloud).await);

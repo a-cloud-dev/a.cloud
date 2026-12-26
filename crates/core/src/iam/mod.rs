@@ -7,4 +7,5 @@ pub use acloud_people::rules::{
     Person, Principal, Resource, Rule, RuleFields, Source, Step, Verdict, WhatCan, WhoCan,
     catalogue,
 };
+pub use acloud_people::{By, Client};
 pub use plugin::{AppRights, PluginKind, Targets};

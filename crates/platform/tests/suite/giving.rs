@@ -107,7 +107,7 @@ async fn a_thing_whose_only_sharer_never_saw_it_gets_a_new_manager() {
 
     let rights = &env.cloud.app_rights;
     let named = rights
-        .name_plugin_manager(env.ada, number, Principal::User(carol))
+        .name_plugin_manager(&env.cloud.by(env.ada), number, Principal::User(carol))
         .await;
 
     assert!(named.is_ok(), "{named:?}");
