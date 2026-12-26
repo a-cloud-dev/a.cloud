@@ -7,6 +7,7 @@ use acloud_embed::{EndpointSource, HttpEmbedder};
 use acloud_files::blobs::Remote;
 use acloud_nextcloud::Previews;
 use acloud_plugins::RegistryClient;
+use acloud_render::Thumbnails;
 use acloud_runtime::ReadyApps;
 use acloud_search::embeddings;
 use laravel::config::database::Source;
@@ -17,7 +18,7 @@ use laravel::db::DatabaseManager;
 use super::client_previews::ClientPreviews;
 use super::extract::Documents;
 use super::s3::{S3BlobStore, S3Limits};
-use super::{Accounts, Relay, Thumbnails};
+use super::{Accounts, Relay};
 
 use crate::config::{CloudConfig, ClusterConfig};
 use crate::identity::ssrf::NetworkPolicy;

@@ -1,6 +1,16 @@
 # web: state of the work
 
-Branch `platform2/after-release-web`, 26 December, 19:56 UTC, cut from ee913b24, merged with 41ce283d. Newest on top. (The last status says 19:20 UTC: that clock was wrong, it was 17:00.)
+Branch `platform2/after-release-web`, 26 December, 20:05 UTC, cut from ee913b24, merged with 41ce283d. Newest on top. (The last status says 19:20 UTC: that clock was wrong, it was 17:00.)
+
+## Step 2, thumbnails and pictures: `acloud_render`
+
+`Thumbnails` (limits, cache, turns for each visitor), `can_thumbnail`, and the avatar and the logo are in `crates/render`. In the server: 318 lines in three files before, none now; the handlers keep headers and answers.
+
+- **`render` still depends on `sandbox` only.** It gets the source as a future and waits for it only when the picture is not in the cache, so it knows nothing of blobs or S3.
+- **Same limits, same messages, same answers.** Green before: 79 tests of the server for avatars, logo, previews, files, sharing. After: these with `s3_fetches` and `remote_blobs`, 93 passed; `acloud-render` 12 passed (two new, for avatar and logo). Clippy, verify 25/25.
+- `image` is now only a crate for the tests of the server. No new crate in the lock file.
+- **Wish for `AGENTS.md`:** the row of `crates/render` says "Thumbnails of PDF and text"; it is now also the cache of thumbnails and the pictures people upload.
+- **Not run:** whole suites, browsers, the image of `deploy`.
 
 ## Step 1, ranges, known versions, what is safe inline: `acloud_files::delivery`
 

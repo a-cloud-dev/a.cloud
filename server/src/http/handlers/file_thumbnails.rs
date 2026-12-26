@@ -1,14 +1,14 @@
 use acloud_base::Error;
 use acloud_core::Cloud;
+use acloud_files::blobs::Backend;
 use acloud_files::previews::{self, Size};
+use acloud_render::{NoThumbnail, Thumbnails, Visitor, Wanted, can_thumbnail};
 use axum::http::{HeaderMap, HeaderValue, header};
 use axum::response::Response;
 use laravel::prelude::*;
 
 use crate::http::{Failure, Result};
-use crate::services::{ThumbnailError, Thumbnails, Visitor};
 use crate::support::content::is_known;
-use crate::support::thumbnails::can_thumbnail;
 use crate::support::{Account, drive};
 
 #[laravel::query]
@@ -64,12 +64,19 @@ pub async fn thumbnail_response(
             .body(axum::body::Body::empty())
             .map_err(into_failure)?);
     }
+    let wanted = Wanted {
+        visitor,
+        content: blob,
+        mime: &node.mime,
+        size,
+        is_remote: cloud.blobs.backend() == Backend::S3,
+    };
     let bytes = thumbnails
-        .get(visitor, (&cloud.blobs, blob), size, &node.mime)
+        .get(wanted, cloud.blobs.local(blob))
         .await
         .map_err(|error| match error {
-            ThumbnailError::Source(error) => error.into(),
-            _ => Failure::from(laravel::abort(404)),
+            NoThumbnail::Source(error) => error.into(),
+            NoThumbnail::Drawing(_) => Failure::from(laravel::abort(404)),
         })?;
 
     Ok(base

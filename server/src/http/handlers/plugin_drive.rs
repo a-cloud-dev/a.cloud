@@ -1,5 +1,6 @@
 use acloud_core::access::ClientAddress;
 use acloud_core::capabilities::{CapabilityError, FileGifts, Giving};
+use acloud_render::{Thumbnails, Visitor};
 use acloud_runtime::Identity;
 use axum::Extension;
 use axum::http::{HeaderMap, Method};
@@ -12,7 +13,6 @@ use crate::http::handlers::plugin_api::caller;
 use crate::http::handlers::plugin_files::{missing, opened};
 use crate::http::middleware::zone::ResolvedZone;
 use crate::http::{Failure, Result};
-use crate::services::{Thumbnails, Visitor};
 use crate::support::Account;
 use crate::support::content::{self, Stored};
 

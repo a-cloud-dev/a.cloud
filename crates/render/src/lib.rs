@@ -1,15 +1,19 @@
+mod own;
 mod pdf;
 mod picture;
 mod sandbox;
 mod text;
+mod thumbnails;
 
 use std::io::Read;
 
 pub use acloud_sandbox::Protection;
+pub use own::{PictureError, logo, square_avatar};
 pub use pdf::render_pdf;
 pub use picture::{MAX_PICTURE_BYTES, render_picture};
 pub use sandbox::{available, child_program, render_in_child, render_with};
 pub use text::pdf_from_text;
+pub use thumbnails::{NoThumbnail, ThumbnailError, Thumbnails, Visitor, Wanted, can_thumbnail};
 
 pub const MAX_SOURCE_BYTES: u64 = 64 * 1024 * 1024;
 pub const CHILD_BINARY: &str = "acloud-render";

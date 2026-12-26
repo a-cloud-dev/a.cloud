@@ -18,7 +18,7 @@ use crate::http::{Failure, Result};
 use crate::identity::audit::{self, Actor, Object};
 use crate::identity::confirm;
 use crate::identity::login::Arrival;
-use crate::support::{Account, pictures, retention};
+use crate::support::{Account, retention};
 
 const AVATAR_UPLOAD_LIMIT: usize = 1024 * 1024;
 
@@ -71,9 +71,10 @@ pub async fn avatar_store(
     let bytes = to_bytes(body, AVATAR_UPLOAD_LIMIT)
         .await
         .map_err(|_| Failure::invalid("avatar", "too_large"))?;
-    let png = tokio::task::spawn_blocking(move || pictures::square_avatar(&bytes))
+    let png = tokio::task::spawn_blocking(move || acloud_render::square_avatar(&bytes))
         .await
-        .map_err(|error| laravel::Error::msg(error.to_string()))??;
+        .map_err(|error| laravel::Error::msg(error.to_string()))?
+        .map_err(|error| Error::invalid("avatar", error.to_string()))?;
     cloud.profiles.set_avatar(account.user.id, &png).await?;
 
     Ok(StatusCode::NO_CONTENT)

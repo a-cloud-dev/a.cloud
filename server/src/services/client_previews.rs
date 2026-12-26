@@ -3,10 +3,9 @@ use std::sync::Arc;
 use acloud_core::Cloud;
 use acloud_files::Node;
 use acloud_nextcloud::{Painted, Previews, Wanted};
+use acloud_render::{Thumbnails, Visitor, can_thumbnail};
 
-use super::{Thumbnails, Visitor};
 use crate::http::handlers::file_thumbnails::{Rendition, thumbnail_response};
-use crate::support::thumbnails::can_thumbnail;
 
 pub struct ClientPreviews {
     pub cloud: Arc<Cloud>,

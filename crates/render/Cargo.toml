@@ -17,11 +17,12 @@ path = "src/main.rs"
 acloud-sandbox.workspace = true
 hayro = "0.10"
 image.workspace = true
+rand.workspace = true
 thiserror.workspace = true
+tokio.workspace = true
 
 [dev-dependencies]
 flate2 = "1"
-tokio.workspace = true
 
 [lints]
 workspace = true
