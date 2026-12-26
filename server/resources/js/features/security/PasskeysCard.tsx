@@ -2,6 +2,7 @@ import { useState } from 'react'
 import { router } from '@inertiajs/react'
 import type { SecurityOverview } from '@/types/api'
 import { identityApi } from '@/http/identity'
+import { useRequest } from '@/http/useRequest'
 import { useT } from '@/i18n'
 import { Button, IconButton } from '@/ui/Button'
 import { Card } from '@/ui/Card'
@@ -14,15 +15,12 @@ import { KeyRoundIcon, Trash2Icon } from 'lucide-react'
 export function PasskeysCard({ security }: { security: SecurityOverview }) {
   const t = useT()
   const [name, setName] = useState('')
-  const [failed, setFailed] = useState(false)
-  const add = async () => {
-    try {
+  const { error, run } = useRequest()
+  const add = () =>
+    run(async () => {
       const credential = await createPasskey(await identityApi.registrationOptions())
       router.post('/account/security/passkeys', { name, credential }, { preserveScroll: true, onSuccess: () => setName('') })
-    } catch {
-      setFailed(true)
-    }
-  }
+    })
   return (
     <Card title={t('passkeys.title')} description={t('passkeys.body')}>
       {security.passkeys.length === 0 ? (
@@ -42,7 +40,7 @@ export function PasskeysCard({ security }: { security: SecurityOverview }) {
       <FieldRow action={<Button variant="tonal" onClick={() => void add()}>
           {t('passkeys.add')}
         </Button>}>
-<TextField label={t('passkeys.name')} value={name} onChange={(event) => setName(event.target.value)} error={failed ? t('passkeys.failed') : null} />
+<TextField label={t('passkeys.name')} value={name} onChange={(event) => setName(event.target.value)} error={error ? t('passkeys.failed') : null} />
 </FieldRow>
     </Card>
   )

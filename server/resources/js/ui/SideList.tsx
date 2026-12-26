@@ -17,7 +17,6 @@ export type SideEntry = {
   active?: boolean
   count?: number | null
   menu?: readonly MenuEntry[]
-  menuLabel?: string
   editor?: ReactNode
   below?: ReactNode
   check?: { checked: boolean; onChange: (checked: boolean) => void }
@@ -45,7 +44,7 @@ function CheckRow({ entry }: { entry: SideEntry }) {
 
 function trailing(entry: SideEntry): ReactNode {
   if (!entry.menu || entry.menu.length === 0) return undefined
-  return <Menu align="end" trigger={<IconButton small icon={EllipsisVerticalIcon} label={entry.menuLabel ?? entry.label} />} entries={entry.menu} />
+  return <Menu align="end" trigger={<IconButton small icon={EllipsisVerticalIcon} label={entry.label} />} entries={entry.menu} />
 }
 
 function Line({ entry }: { entry: SideEntry }) {

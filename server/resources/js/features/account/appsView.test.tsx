@@ -3,7 +3,7 @@ import { expect, test, vi } from 'vitest'
 import { NoticesCard } from '@/features/security'
 import { AppsView } from './AppsView'
 
-vi.mock('@inertiajs/react', () => ({ usePage: () => ({ props: {}, url: '/account/apps' }), router: {}, Link: 'a' }))
+vi.mock('@inertiajs/react', () => ({ Head: () => null, usePage: () => ({ props: {}, url: '/account/apps' }), router: {}, Link: 'a' }))
 
 const mail = { id: 'mail', name: 'Mail' }
 const token = { id: 1, name: 'Phone', createdAt: 1, lastUsedAt: null, lastIp: null, app: mail }

@@ -16,7 +16,7 @@ test('an empty column takes a card anywhere in it, not only at its top', async (
   const host = document.body.appendChild(document.createElement('div'))
   const root = createRoot(host)
   const moves: BoardMove[] = []
-  await act(async () => root.render(<Board label="Work" help="Help" announce={() => ''} columns={columns} cards={[{ id: 'one', column: 'a', title: 'One' }]} onMove={(move) => moves.push(move)} />))
+  await act(async () => root.render(<Board label="Work" columns={columns} cards={[{ id: 'one', column: 'a', title: 'One' }]} onMove={(move) => moves.push(move)} />))
   const drag = (type: string, on: Element | null | undefined) =>
     act(async () => {
       const event = new MouseEvent(type, { bubbles: true, cancelable: true })

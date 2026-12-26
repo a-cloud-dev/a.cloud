@@ -107,7 +107,7 @@ export function SendingView({ server }: { server: OutgoingServerView | null }) {
   return (
     <Page title={t('admin.sending.title')} lead={t('admin.sending.lead')}>
       <Card title={t('admin.sending.card')} description={server ? t('admin.sending.on', { host: server.host }) : t('admin.sending.off')} actions={server ? <Button onClick={() => setRemoving(true)}>{t('admin.sending.remove')}</Button> : null}>
-        {isRemoving ? <InlineConfirm title={t('admin.sending.removeTitle')} description={t('admin.sending.removeBody')} confirmLabel={t('admin.sending.remove')} cancelLabel={t('common.cancel')} onConfirm={remove} onCancel={() => setRemoving(false)} /> : null}
+        {isRemoving ? <InlineConfirm title={t('admin.sending.removeTitle')} description={t('admin.sending.removeBody')} confirmLabel={t('admin.sending.remove')} onConfirm={remove} onCancel={() => setRemoving(false)} /> : null}
         <ServerForm key={`form ${stored}`} server={server} />
         {server ? <ServerTest key={`test ${stored}`} /> : null}
       </Card>

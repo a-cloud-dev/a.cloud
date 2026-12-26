@@ -1,6 +1,3 @@
-export { AdminSecurityCard } from './AdminSecurityCard'
-export { AdminSsoView } from './AdminSsoView'
-export { ConfirmSsoView } from './ConfirmSsoView'
 export { IdentitiesCard } from './IdentitiesCard'
 export { PasskeyLogin } from './PasskeyLogin'
 export { SsoButtons } from './SsoButtons'

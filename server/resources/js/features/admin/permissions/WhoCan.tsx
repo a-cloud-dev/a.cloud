@@ -1,5 +1,6 @@
 import { useState } from 'react'
 import { httpApi } from '@/http/client'
+import { useRequest } from '@/http/useRequest'
 import { useT } from '@/i18n'
 import { Button } from '@/ui/Button'
 import { Callout } from '@/ui/Callout'
@@ -9,7 +10,6 @@ import type { IamWhoCanEntry } from '@/types/api'
 import { DecisionSteps, VerdictChip } from './DecisionSteps'
 import { parseKey, type Data } from './model'
 import { ActionPick, ResourcePick, firstResource } from './pickers'
-import { useAsk } from './useAsk'
 
 type Choice = { action: string; resource: string }
 
@@ -17,7 +17,7 @@ export function WhoCan({ data, onRule }: { data: Data; onRule: (id: number) => v
   const t = useT()
   const [choice, setChoice] = useState<Choice>({ action: '', resource: '' })
   const [open, setOpen] = useState<number | null>(null)
-  const { result, error, busy, ask, reset } = useAsk<IamWhoCanEntry[]>()
+  const { result, error, busy, run, reset } = useRequest<IamWhoCanEntry[]>()
   function pick(patch: Partial<Choice>): void {
     const next = { ...choice, ...patch }
     if (patch.action !== undefined) next.resource = firstResource(data, patch.action)
@@ -25,7 +25,7 @@ export function WhoCan({ data, onRule }: { data: Data; onRule: (id: number) => v
     setOpen(null)
     const resource = parseKey(next.resource)
     if (!next.action || !resource) return reset()
-    void ask(() => httpApi.whoCan({ action: next.action, resource }))
+    void run(() => httpApi.whoCan({ action: next.action, resource }))
   }
   return (
     <Card title={t('admin.permissions.who.title')} description={t('admin.permissions.who.body')}>

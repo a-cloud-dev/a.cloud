@@ -45,7 +45,7 @@ export function HealthView({ checks }: { checks: HealthCheckView[] }) {
     </Button>
   )
   return (
-    <Page title={t('admin.health.title')} lead={t('admin.health.lead')}>
+    <Page title={t('admin.health.title')} tab={t('admin.nav.health')} lead={t('admin.health.lead')}>
       <Toolbar label={t('admin.health.title')} end={recheck}>
         <span className="text-sm text-muted-foreground">{attention === 0 ? t('admin.health.allOk') : t.plural('admin.health.attention', attention)}</span>
       </Toolbar>

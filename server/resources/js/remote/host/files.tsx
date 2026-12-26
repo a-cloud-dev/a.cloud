@@ -35,8 +35,7 @@ export function RemoteFilePicker({ session, node: { id, props, events } }: PartP
   if (needing) {
     return (
       <Dialog
-        open
-        onOpenChange={(next) => (next ? undefined : setNeeding(null))}
+        onClose={() => setNeeding(null)}
         title={needing.name}
         description={t('plugin.file.consent', { name: session.plugin.name })}
         actions={

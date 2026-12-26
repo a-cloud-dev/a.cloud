@@ -72,6 +72,10 @@ export function saysSignedOut(failure: unknown): boolean {
   return codeOf(failure) === 'unauthorized'
 }
 
+export function wasDropped(failure: unknown): boolean {
+  return failure instanceof DOMException && failure.name === 'AbortError'
+}
+
 export function failureText(t: Translator, failure: unknown): string {
   return serverError(t, codeOf(failure)) ?? t('error.generic')
 }

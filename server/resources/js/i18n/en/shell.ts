@@ -80,5 +80,4 @@ export const enShell = {
   'shell.plugins.loading': 'Loading plugin…',
   'shell.hotkeys.ai': 'Open AI Assistant',
   'zone.onlyVia': 'Available only via {zone}',
-  'zone.lockedBadge': '{zone} required',
 } as const

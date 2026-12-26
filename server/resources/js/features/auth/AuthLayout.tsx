@@ -1,5 +1,5 @@
 import type { ReactNode } from 'react'
-import { Link, usePage } from '@inertiajs/react'
+import { Head, Link, usePage } from '@inertiajs/react'
 import { LocaleSelect } from '@/i18n/LocaleSelect'
 import { useT } from '@/i18n'
 import { PageTitle } from '@/ui/PageHead'
@@ -18,6 +18,7 @@ export function AuthLayout({ title, subtitle, children, hero, isAbout = false }:
   const instance = usePage().props.instance
   return (
     <div className="flex min-h-dvh flex-col items-center justify-center gap-4 bg-background px-4 py-6 text-foreground">
+      <Head title={isAbout ? title : 'a.cloud'} />
       <main className="w-full max-w-sm">
         <Card className="rounded-lg p-2">
           <div className="grid gap-5">

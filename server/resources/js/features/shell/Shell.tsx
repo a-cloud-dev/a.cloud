@@ -95,7 +95,7 @@ export function Shell({ canCreate = true, app, apps, nav, contribute, search, bo
       <div className="group/body relative flex min-h-0 flex-1">
         {bar.column && !collapsed ? <SideColumn strip={bar.strip} create={Boolean(me) && canCreate} nav={nav} /> : null}
         {bar.column ? null : (
-          <Drawer open={drawerOpen} onOpenChange={(open) => setOpenAt(open ? here : null)} title={app.label}>
+          <Drawer open={drawerOpen} onClose={() => setOpenAt(null)} title={app.label}>
             {sidebar}
             {bar.moved.length > 0 ? (
               <NavSection>

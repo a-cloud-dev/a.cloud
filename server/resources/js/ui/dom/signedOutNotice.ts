@@ -1,5 +1,5 @@
 import { currentTranslator, tNow } from '@/i18n'
-import { failureText, saysSignedOut } from '@/i18n/serverErrors'
+import { failureText, saysSignedOut, wasDropped } from '@/i18n/serverErrors'
 import { openInTab, shownAddress } from './openTab'
 import { dismissSnackbar, notify, notifyError } from './snackbar'
 
@@ -12,5 +12,5 @@ export function notifySignedOut(): void {
 export const dismissSignedOut = (): void => dismissSnackbar(NOTICE)
 
 export function notifyFailure(failure: unknown): void {
-  if (!saysSignedOut(failure)) notifyError(failureText(currentTranslator(), failure))
+  if (!saysSignedOut(failure) && !wasDropped(failure)) notifyError(failureText(currentTranslator(), failure))
 }

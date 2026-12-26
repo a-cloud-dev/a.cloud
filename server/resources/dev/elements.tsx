@@ -23,7 +23,7 @@ const session: Session = { ...real, state: () => state, moves: createMoves({ emi
 
 const drawn = shown.children.map((id) => <RemoteNode key={id} session={session} id={id} />)
 
-const calling = <Notice label="Incoming call" title="Mira Holt" text="is calling" actions={[{ id: 'accept', label: 'Accept', tone: 'primary' }]} onAction={() => undefined} closeLabel="Close" />
+const calling = <Notice label="Incoming call" title="Mira Holt" text="is calling" actions={[{ id: 'accept', label: 'Accept', tone: 'primary' }]} onAction={() => undefined} />
 
 const root = document.getElementById('app')
 if (root)

@@ -1,5 +1,6 @@
 import type { ReactNode } from 'react'
 import { createPortal } from 'react-dom'
+import { useT } from '@/i18n'
 import { XIcon } from 'lucide-react'
 import { Button, IconButton } from './Button'
 import { noticeHost } from './dom/noticeHost'
@@ -7,11 +8,12 @@ import type { LucideIcon } from './Icon'
 
 export type NoticeAction = { id: string; label: string; icon?: LucideIcon; tone?: 'primary' | 'danger' }
 
-type Props = { label: string; title: string; text?: string; leading?: ReactNode; actions: readonly NoticeAction[]; onAction: (id: string) => void; closeLabel: string; onClose?: () => void; polite?: boolean }
+type Props = { label: string; title: string; text?: string; leading?: ReactNode; actions: readonly NoticeAction[]; onAction: (id: string) => void; onClose?: () => void; polite?: boolean }
 
 const VARIANTS = { primary: 'filled', danger: 'danger' } as const
 
-export function Notice({ label, title, text, leading, actions, onAction, closeLabel, onClose, polite }: Props) {
+export function Notice({ label, title, text, leading, actions, onAction, onClose, polite }: Props) {
+  const t = useT()
   return createPortal(
     <div role="group" aria-label={label} data-slot="notice" className="pointer-events-auto flex w-full flex-col gap-3 rounded-lg border border-border bg-popover p-4 text-popover-foreground shadow-md">
       <div className="flex items-start gap-3">
@@ -20,7 +22,7 @@ export function Notice({ label, title, text, leading, actions, onAction, closeLa
           <p className="text-sm font-semibold break-words">{title}</p>
           {text ? <p className="text-sm break-words whitespace-pre-line text-muted-foreground">{text}</p> : null}
         </div>
-        {onClose ? <IconButton small icon={XIcon} label={closeLabel} tip={false} onClick={onClose} /> : null}
+        {onClose ? <IconButton small icon={XIcon} label={t('common.close')} tip={false} onClick={onClose} /> : null}
       </div>
       {actions.length > 0 ? (
         <div className="flex flex-wrap justify-end gap-2">

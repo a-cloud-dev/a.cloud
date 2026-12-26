@@ -1,19 +1,23 @@
 # web: state of the work
 
-Orders of 26 December, 04:25 and 05:00 UTC, all of it done. Branch `platform2/release-faults`, cut from ec3cefae. The state before it is in this file at ec3cefae.
+Order of 26 December, 09:15 UTC: the interface in clean parts. Branch `platform2/web-parts`, cut from f966e68f. The state before it is in this file at f966e68f.
 
-**A. Zip, `platform2/zip-limit` e7921aff.** Red seen. Its 10 archive tests, clippy and 1,518 web tests pass; verify 17 of 18: `boundaries` fails the same on 5464d838. Not run there: whole server suite, browser suites.
-**B1. Store: 4a29fdfa.** What this server cannot run is not offered; an installed app that no longer fits says that it needs an update; an empty store says "There are no apps for your a.cloud yet". Three server tests seen red. Limit: the index does not name the lowest version of a.cloud or the interfaces a package needs. Such a package is still offered and refused only when installing, with a technical sentence.
-**B2. Signed out: 11e5bb4f.** A notice says so, "Sign in" opens a new tab, page and typed text stay. Server test seen red; its browser tests were not run against the old code.
-**B3. Audit: eef9513d.** Refused forms are recorded as failed. Red seen. Old entries stay as they are.
-**5. Lost click: ecf71342.** The cause was not the late code: the answer to the rename closed whatever dialog was open by then. An answer now closes only its own dialog, everywhere. Three browser tests seen red. Limit: a refused rename whose field another dialog has replaced goes back to the old name without a word.
-**B4. Letters on their way: d3987961.** Mended: when a page ends they are also kept in the tab, five minutes, for the same person and the same text, and taken back once. Red seen in browser and unit test. If the tab is closed instead of loaded again, they are still lost in this gap.
-**`serve --roles`: bdc59abe.** It was one place. Red seen.
-**Notes for 0.7:** three lines added (store, signed out, audit). The sentences about `2g` are untouched.
+**1, 2a, 2b:** done (6e4a29f5, 98585cd4, 7b9642b8), told in this file at 7b9642b8. `main` d4ea27f6 merged (d14b5ab8): tsc, eslint, verify, all 1,615 web tests (two failed in a mock, mended, that folder run again).
 
-**Final run at bdc59abe:** server 1,795 passed, 0 failed, 41 ignored; web 1,567; tsc, eslint, fmt, clippy clean; verify 19 of 19.
-Main suite: 138 passed, 1 failed in each browser. Both were faults of my new tests: one took "Installed" for "Install", one did not expect the question for the password after a long run. Corrected; the three files concerned pass in both browsers (9 and 9). The whole main suite was not run again after that.
-Plugin suite: Chromium 143 passed; Firefox 141 passed, 1 skipped, **1 failed**, see the finding.
+**2c. Form, dialog, list, request with an error:** done, four commits (8af10bb2, 76b22074, 743f0ded and the one with this text).
+- **Dialogs, one now:** `Dialog` and `Drawer` take `onClose`; Cancel and the one button come from `confirm`. Fields in a dialog are `FormDialog`: the rule, the app server and the team folder had their own forms.
+- **Requests, one now:** `useRequest` (answer, error, busy; the newest counts) in place of `useAsk` and a state by hand in each: invitation, import, search settings, backfill, app passwords, agents, permission questions, pictures, passkeys.
+- **Settings, one now:** `useSettingsForm` for server settings, AI, profile, three network cards, settings of an app. Password, first setup, app keys and the sign-in provider keep `useForm`: they hold a secret or have steps.
+- **Lists with paging: nothing built.** Only the users list pages back and forth; audit, search and files go on by cursor. A shared piece would have one caller.
+- **Three faults mended:** a refused name of a team folder said nothing (test seen red); who closed "Confirm it is you" left the button dead (seen red); and starting the second factor told no error (no test of its own).
+- **What a person can notice besides:** in the dialog for a rule, an error without a field stands above the buttons, as in every dialog, no longer at the top. The note of a failed passkey goes away while it is tried again.
+- **Held by ESLint:** no form in a `Dialog`, no `failureText` and no `useForm` in a feature; the exceptions are named in `eslint.config.js`.
+- **Lines, tests and checks included:** 794 out, 929 in; most of what came in is tests.
+- **Ran:** tsc, eslint, verify (22 passed, one with skipped parts), the web tests of the folders concerned after each commit; new tests ran on the old code too, where it was not a fault they pass on both.
+- **Did not run:** browser suites, server suite, all web tests together since the merge. They come once at the end. The passkey at the second step of sign-in and the picture of a profile have no web test of their own.
 
-**Finding, not mended:** in Firefox an app that floods its page with messages sometimes crashes the tab instead of ending in the error card (`pages.spec.ts:78`). Alone, repeated: 4 of 30 here, 1 of 40 at ec3cefae, so it is older than this branch; whether it became more frequent these numbers do not say. Cause not found.
-**Question:** 1. Shall I look for the cause of that crash? If nobody answers: no, `platform2/s3-complete` comes first.
+**Next:** 2d, one suggestion menu and the commands of RichText, then focus, keys and leaving.
+
+**Requests to the server** (each answers JSON today, as a form it would be a plain visit): `PUT /admin/search/settings`, `POST /admin/search/backfill`, `POST /admin/store/registries` and its `/sync`. Invitations, import, agents and app passwords stay as they are: their secret must not lie in the session.
+
+**Question:** the card for own app keys of `main` says "Copy public half" and "Copying did not work" where everything else says the common words, so `CopyField` has two props for one caller. May it say the common words? Without an answer it stays.

@@ -1,4 +1,5 @@
 import { useRef, type ReactNode } from 'react'
+import { useT } from '@/i18n'
 import { Link } from '@inertiajs/react'
 import { useVirtualizer } from '@tanstack/react-virtual'
 import { ChevronLeftIcon, ChevronRightIcon } from 'lucide-react'
@@ -25,9 +26,9 @@ export type DataColumn<R> = {
   figures?: boolean
 }
 
-type Selection<R> = { selected: readonly string[]; onChange: (ids: string[]) => void; allLabel: string; rowLabel: (row: R) => string }
+type Selection<R> = { selected: readonly string[]; onChange: (ids: string[]) => void; nameOf: (row: R) => string }
 type Choose = (id: string, checked: boolean, ranged: boolean) => void
-type Paging = { range: string; previousLabel: string; nextLabel: string; previous?: () => void; next?: () => void }
+type Paging = { range: string; previous?: () => void; next?: () => void }
 
 type Props<R extends { id: string }> = {
   label: string
@@ -39,7 +40,6 @@ type Props<R extends { id: string }> = {
   onPress?: (row: R) => void
   actions?: (row: R, narrow: boolean) => ReactNode
   narrowActions?: number
-  actionsLabel?: string
   selection?: Selection<R>
   paging?: Paging
   entry?: ReactNode
@@ -54,7 +54,8 @@ const WIDTH = { choose: 40, actions: 112 }
 const HELD = 'sticky z-[1] bg-card group-hover:bg-sidebar group-data-[state=selected]:bg-selected'
 const PRESS = 'inline-block max-w-full cursor-pointer align-middle truncate rounded-sm text-left text-foreground no-underline outline-none hover:underline focus-visible:ring-2 focus-visible:ring-ring/40'
 
-function Head<R extends { id: string }>({ columns, rows, actions, actionsLabel, selection, narrow, actionsWidth }: Props<R> & { narrow: boolean; actionsWidth: number }) {
+function Head<R extends { id: string }>({ columns, rows, actions, selection, narrow, actionsWidth }: Props<R> & { narrow: boolean; actionsWidth: number }) {
+  const t = useT()
   const chosen = new Set(selection?.selected)
   const all = rows.length > 0 && rows.every((row) => chosen.has(row.id))
   return (
@@ -62,7 +63,7 @@ function Head<R extends { id: string }>({ columns, rows, actions, actionsLabel, 
       <tr aria-rowindex={1}>
         {selection ? (
           <TableHead className="sticky left-0 z-[1] w-10 bg-background">
-            <RowCheck label={selection.allLabel} checked={all || (chosen.size > 0 && 'indeterminate')} onChange={(checked) => selection.onChange(checked ? rows.map((row) => row.id) : [])} />
+            <RowCheck label={t('plugin.table.selectAll')} checked={all || (chosen.size > 0 && 'indeterminate')} onChange={(checked) => selection.onChange(checked ? rows.map((row) => row.id) : [])} />
           </TableHead>
         ) : null}
         {columns.map((column, at) => (
@@ -74,13 +75,14 @@ function Head<R extends { id: string }>({ columns, rows, actions, actionsLabel, 
             {column.sort ? <SortButton end={column.end} label={column.title} direction={column.sort.direction} onClick={column.sort.toggle} /> : column.title}
           </TableHead>
         ))}
-        {actions ? <ActionHead width={actionsWidth} narrow={narrow} label={actionsLabel} /> : null}
+        {actions ? <ActionHead width={actionsWidth} narrow={narrow} label={t('plugin.table.actions')} /> : null}
       </tr>
     </TableHeader>
   )
 }
 
 function Line<R extends { id: string }>({ row, at, columns, struck, href, current, onPress, actions, selection, choose, narrow }: Props<R> & { row: R; at: number; choose: Choose; narrow: boolean }) {
+  const t = useT()
   const link = href?.(row)
   const pressable = link !== undefined || onPress !== undefined
   const checked = selection?.selected.includes(row.id) ?? false
@@ -106,7 +108,7 @@ function Line<R extends { id: string }>({ row, at, columns, struck, href, curren
       {selection ? (
         <TableCell className={cn(HELD, 'left-0')}>
           <span className="contents" onClickCapture={(event) => (ranged.current = event.shiftKey)}>
-            <RowCheck label={selection.rowLabel(row)} checked={checked} onChange={(next) => choose(row.id, next, ranged.current)} />
+            <RowCheck label={t('plugin.table.select', { name: selection.nameOf(row) })} checked={checked} onChange={(next) => choose(row.id, next, ranged.current)} />
           </span>
         </TableCell>
       ) : null}
@@ -126,12 +128,13 @@ function Line<R extends { id: string }>({ row, at, columns, struck, href, curren
   )
 }
 
-function Pages({ range, previousLabel, nextLabel, previous, next }: Paging) {
+function Pages({ range, previous, next }: Paging) {
+  const t = useT()
   return (
     <div data-slot="table-paging" className="flex h-row shrink-0 items-center justify-end gap-1 border-t border-border px-2 text-xs text-muted-foreground tabular-nums">
       <span className="mr-2">{range}</span>
-      <IconButton small icon={ChevronLeftIcon} label={previousLabel} disabled={!previous} onClick={() => previous?.()} />
-      <IconButton small icon={ChevronRightIcon} label={nextLabel} disabled={!next} onClick={() => next?.()} />
+      <IconButton small icon={ChevronLeftIcon} label={t('plugin.table.previous')} disabled={!previous} onClick={() => previous?.()} />
+      <IconButton small icon={ChevronRightIcon} label={t('plugin.table.next')} disabled={!next} onClick={() => next?.()} />
     </div>
   )
 }
