@@ -21,7 +21,7 @@ Order of 26 December, 10:15 UTC: two parts of the server. Branch `platform2/web-
 - Open, a decision: the 12,364 lines only an app wants, the engine view, the built-in AI.
 
 **`web-inside.md`**
-- Done: steps 1 to 6, 8, 9, 10. Step 7 but for the four handlers that will answer as forms (search settings, backfill, registries, sync).
+- Done: steps 1 to 10. The last of step 7, the four pages of search and registries, came with 8c96a912.
 - Wrong in the plan: `useEvenLeads` as subgrid (rows ask for their own width, and such a row cannot take part in a subgrid); `useRoomBeside` as container query (it chooses between two components and limits the dragging, CSS does neither); outside press by Radix (its three users are no Radix parts); `ScheduleTextContext` holds no words; leaving is one already; one `ui/index.ts` (it would pull everything into each page).
 - Open, a decision: "phone" ends at 719 px in some places and at 767 in others. One number moves the layout between them, so I left it.
 
@@ -29,6 +29,7 @@ Order of 26 December, 10:15 UTC: two parts of the server. Branch `platform2/web-
 Browser suites on 89aa6faf: main 140 in Chromium and 140 in Firefox, plugins 143 in Chromium, 142 in Firefox with 1 skipped; none failed. The first start in Firefox failed on the preview server still closing, started again.
 Server: clippy with `-D warnings` for `api`, `server` and `xtask`; 296 tests of `api`, 42 of the server (trail, security, team folders, agents), 216 of `xtask`.
 The measuring test of going back, red on `main` d4ea27f6 in both browsers, was a fault of the test; 4bd481e5 has mended it, green here.
+**Joined with 8c96a912:** tsc, eslint, verify 23 of 23, clippy, all web tests: 1,666 passed and 2 failed, red in 8c96a912 already. They still answered JSON where the pages send forms now; mended, that folder is green. The browser suites and server tests above ran before this merge.
 **Did not run:** the whole server suite and the crates since d0c249bd, WebKit.
 
 **Requests to the server:** the two open lines above. **Questions:** 719 or 767 px? Taken until answered: both stay.
