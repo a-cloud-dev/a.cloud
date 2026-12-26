@@ -5,8 +5,7 @@ use acloud_core::testing::aging::{forget_newest_migration, newest_migration};
 use laravel::crypt::{Cipher, Encrypter};
 
 #[tokio::test(flavor = "multi_thread")]
-async fn a_backup_never_changes_the_database_of_an_older_version()
--> laravel::Result<()> {
+async fn a_backup_never_changes_the_database_of_an_older_version() -> laravel::Result<()> {
     let base = std::env::var("DATABASE_URL")?;
     let database = support::empty_database(&base).await?;
     let data = tempfile::tempdir()?;
