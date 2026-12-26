@@ -1,5 +1,6 @@
 use std::sync::Arc;
 
+use acloud_base::rights::Proof;
 use acloud_store::SecretVault;
 use sqlx::pool::PoolConnection;
 use sqlx::{PgPool, Postgres};
@@ -12,7 +13,6 @@ use super::{
 };
 use crate::Cloud;
 use crate::files::PreviewPainter;
-use crate::plugins::Proof;
 
 const MICROS: i64 = 1_000_000;
 

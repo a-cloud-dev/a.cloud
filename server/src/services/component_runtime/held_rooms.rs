@@ -5,9 +5,9 @@ mod street;
 use std::sync::Arc;
 use std::time::Duration;
 
+use acloud_base::rights::{Proof, Standing};
 use acloud_core::Cloud;
 use acloud_core::capabilities::{HeldRoom, HeldStream, Resources, RoomStanding, StreamStanding};
-use acloud_core::plugins::{Proof, Standing};
 use tokio::sync::broadcast::error::RecvError;
 use tokio::sync::{OwnedSemaphorePermit, Semaphore, mpsc};
 use tokio::task::JoinHandle;
@@ -156,10 +156,10 @@ where
 mod tests {
     use std::sync::atomic::{AtomicBool, Ordering};
 
+    use acloud_base::rights::WITHDRAWN_WITHIN;
     use acloud_core::access::Origin;
     use acloud_core::capabilities::RoomRights;
     use acloud_core::identity::SessionKey;
-    use acloud_core::plugins::WITHDRAWN_WITHIN;
     use tokio::sync::Notify;
 
     use super::house::{Ending, Stay};

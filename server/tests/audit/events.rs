@@ -1,5 +1,8 @@
+use acloud_base::Ask;
+use acloud_base::audit::retention_days;
+use acloud_base::audit::search;
+use acloud_base::audit::{Filter, Recorded};
 use acloud_core::Cloud;
-use acloud_core::identity::{AuditEvent, AuditFilter};
 use laravel::testing::prelude::*;
 use serde_json::json;
 
@@ -9,19 +12,21 @@ fn fresh() -> serde_json::Value {
     serde_json::json!({ "identity": { "confirmed": acloud_base::secret::unix_now() } })
 }
 
-pub async fn events(app: &Application, action: &str) -> Vec<AuditEvent> {
+pub async fn events(app: &Application, action: &str) -> Vec<Recorded> {
     let cloud = app.resolve::<Cloud>().await;
-    let filter = AuditFilter {
+    let filter = Filter {
         action: Some(action.to_owned()),
-        ..AuditFilter::default()
+        ..Filter::default()
     };
 
-    cloud
-        .identity
-        .audit
-        .search(&filter, 50)
-        .await
-        .expect("search")
+    search(
+        &mut cloud.base.connection().await.expect("connection"),
+        &filter,
+        &Ask::first(50),
+    )
+    .await
+    .expect("search")
+    .items
 }
 
 #[laravel::test(app = support::app)]
@@ -143,7 +148,7 @@ async fn shares_links_app_passwords_and_admin_actions_are_recorded(app: Applicat
     assert_no_secrets(&events(&app, "").await, &secret);
 }
 
-fn assert_no_secrets(found: &[AuditEvent], secret: &str) {
+fn assert_no_secrets(found: &[Recorded], secret: &str) {
     let dump = serde_json::to_string(
         &found
             .iter()
@@ -192,7 +197,9 @@ async fn only_administrators_search_the_log_and_set_the_retention(app: Applicati
         .assert_redirect();
     let cloud = app.resolve::<Cloud>().await;
     assert_eq!(
-        cloud.identity.audit.retention_days().await.expect("days"),
+        retention_days(&mut cloud.base.connection().await.expect("connection"))
+            .await
+            .expect("days"),
         30
     );
     assert_eq!(events(&app, "admin.audit_settings").await.len(), 1);

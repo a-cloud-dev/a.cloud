@@ -1,6 +1,8 @@
+use acloud_base::Ask;
 use acloud_base::Error;
+use acloud_base::audit::Filter;
+use acloud_base::audit::search;
 use acloud_core::iam::{Principal, Resource};
-use acloud_core::identity::AuditFilter;
 use acloud_core::testing::plugin_store as store;
 
 use crate::harness::{Env, NOTES, user};
@@ -130,12 +132,14 @@ async fn a_deleted_managers_resource_gets_one_new_manager_from_an_administrator(
     assert!(world.holds(world.carol, "lost", "share").await);
     assert!(!world.holds(env.ada, "lost", "read").await);
     assert!(is_refused(world.name(env.ada, number, carol).await));
-    let filter = AuditFilter {
+    let filter = Filter {
         action: Some("iam.plugin_resource.manager".into()),
-        ..AuditFilter::default()
+        ..Filter::default()
     };
-    let audit = &env.cloud.identity.audit;
-    let written = audit.search(&filter, 10).await.unwrap();
+    let mut connection = env.cloud.base.connection().await.expect("connection");
+    let ask = Ask::first(10);
+    let found = search(&mut connection, &filter, &ask);
+    let written = found.await.unwrap().items;
     assert_eq!(written.len(), 1);
     assert_eq!(written[0].actor_id, Some(env.ada));
 }

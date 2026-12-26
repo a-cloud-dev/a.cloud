@@ -96,12 +96,15 @@ dependencies = [
 name = "acloud-base"
 version = "0.7.0"
 dependencies = [
+ "arc-swap",
  "async-trait",
  "bcrypt",
  "blake3",
  "bytes",
+ "csv",
  "futures-util",
  "rand 0.9.5",
+ "serde_json",
  "sqlx",
  "thiserror 2.0.21",
  "tokio",
@@ -242,6 +245,14 @@ dependencies = [
  "tempfile",
  "tokio",
  "tracing",
+]
+
+[[package]]
+name = "acloud-people"
+version = "0.7.0"
+dependencies = [
+ "acloud-base",
+ "sqlx",
 ]
 
 [[package]]

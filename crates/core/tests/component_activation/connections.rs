@@ -1,7 +1,9 @@
+use acloud_base::Ask;
+use acloud_base::audit::search;
 use std::collections::BTreeMap;
 
+use acloud_base::audit::{Filter, Recorded};
 use acloud_core::capabilities::{Claim, Work, WorkQueue};
-use acloud_core::identity::{AuditEvent, AuditFilter};
 use acloud_core::plugins::{ArtifactRef, ComponentSubscription, Verdict};
 use serde_json::{Value, json};
 use sqlx::PgPool;
@@ -101,13 +103,14 @@ async fn heard(world: &World) -> TestResult<Vec<(String, String)>> {
     claimed(world).await
 }
 
-async fn approvals(world: &World) -> TestResult<Vec<AuditEvent>> {
-    let found = world
-        .cloud
-        .identity
-        .audit
-        .search(&AuditFilter::default(), 100)
-        .await?;
+async fn approvals(world: &World) -> TestResult<Vec<Recorded>> {
+    let found = search(
+        &mut *world.cloud.base.connection().await?,
+        &Filter::default(),
+        &Ask::first(100),
+    )
+    .await?
+    .items;
     Ok(found
         .into_iter()
         .filter(|event| event.action == "component.approve")

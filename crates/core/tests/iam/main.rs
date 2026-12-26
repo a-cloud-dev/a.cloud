@@ -4,6 +4,7 @@
 mod common;
 mod kit;
 
+mod administer;
 mod audit;
 mod coverage;
 mod escalation;

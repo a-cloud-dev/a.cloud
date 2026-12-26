@@ -3,10 +3,23 @@ use sqlx::PgConnection;
 
 use crate::{Error, Result};
 
+pub const ADMINISTER: &str = "system.administer";
+
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
 pub enum Actor {
     Person(i64),
+    Agent(i64),
     Link(i64),
+}
+
+impl Actor {
+    #[must_use]
+    pub const fn account(self) -> Option<i64> {
+        match self {
+            Self::Person(id) | Self::Agent(id) => Some(id),
+            Self::Link(_) => None,
+        }
+    }
 }
 
 #[derive(Clone, Copy, Debug)]
@@ -31,10 +44,17 @@ impl<'a> Ctx<'a> {
         }
     }
 
+    pub fn agent(id: i64, gate: &'a dyn Gate) -> Self {
+        Self {
+            actor: Actor::Agent(id),
+            ..Self::person(id, gate)
+        }
+    }
+
     pub const fn require_person(&self) -> Result<i64> {
-        match self.actor {
-            Actor::Person(id) => Ok(id),
-            Actor::Link(_) => Err(Error::Forbidden),
+        match self.actor.account() {
+            Some(id) => Ok(id),
+            None => Err(Error::Forbidden),
         }
     }
 

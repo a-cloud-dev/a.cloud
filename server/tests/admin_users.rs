@@ -1,6 +1,8 @@
 #![expect(clippy::expect_used)]
 
 use crate::support;
+use acloud_base::Ask;
+use acloud_base::audit::search;
 use acloud_core::Cloud;
 use acloud_core::identity::NewLoginSession;
 use laravel::testing::prelude::*;
@@ -250,18 +252,17 @@ async fn an_invitation_link_works_once_and_is_audited_without_the_token(app: App
             .as_deref(),
         Some("eve@example.org")
     );
-    let events = cloud
-        .identity
-        .audit
-        .search(
-            &acloud_core::identity::AuditFilter {
-                action: Some("invitation.".to_owned()),
-                ..Default::default()
-            },
-            10,
-        )
-        .await
-        .expect("audit");
+    let events = search(
+        &mut cloud.base.connection().await.expect("connection"),
+        &acloud_base::audit::Filter {
+            action: Some("invitation.".to_owned()),
+            ..Default::default()
+        },
+        &Ask::first(10),
+    )
+    .await
+    .expect("audit")
+    .items;
     assert_eq!(events.len(), 1);
     assert!(!format!("{:?}", events[0]).contains(&token));
     app.get(format!("/invite/{token}")).await.assert_not_found();

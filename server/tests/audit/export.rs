@@ -1,12 +1,13 @@
+use acloud_base::audit::note;
+use acloud_base::audit::{Event, Outcome};
 use acloud_core::Cloud;
-use acloud_core::identity::{NewAuditEvent, Outcome};
 use laravel::testing::prelude::*;
 
 use crate::audit::events::events;
 use crate::support;
 
-fn event(actor: &str, action: &str, label: &str) -> NewAuditEvent {
-    NewAuditEvent {
+fn event(actor: &str, action: &str, label: &str) -> Event {
+    Event {
         actor_id: None,
         actor_name: actor.to_owned(),
         action: action.to_owned(),
@@ -33,17 +34,16 @@ async fn only_administrators_export_the_audit_log(app: Application) {
 
 async fn seeded_export(app: &Application, admin: &app::support::Account) -> String {
     let cloud = app.resolve::<Cloud>().await;
-    let audit = &cloud.identity.audit;
-    audit
-        .record(event("=HYPERLINK(\"x\")", "export.kept", "+cmd|calc"))
+    note(
+        &cloud.base,
+        event("=HYPERLINK(\"x\")", "export.kept", "+cmd|calc"),
+    )
+    .await
+    .expect("record");
+    note(&cloud.base, event("carol", "export.kept", "@sum"))
         .await
         .expect("record");
-    audit
-        .record(event("carol", "export.kept", "@sum"))
-        .await
-        .expect("record");
-    audit
-        .record(event("dave", "export.other", "ignored"))
+    note(&cloud.base, event("dave", "export.other", "ignored"))
         .await
         .expect("record");
 

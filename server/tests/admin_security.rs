@@ -2,6 +2,8 @@
 
 mod support;
 
+use acloud_base::Ask;
+use acloud_base::audit::search;
 use acloud_core::Cloud;
 use acloud_core::identity::NewLoginSession;
 use acloud_core::users::NewUser;
@@ -84,18 +86,17 @@ async fn the_password_policy_changes_what_a_new_password_needs_and_is_audited(ap
             .await
             .is_ok()
     );
-    let found = cloud
-        .identity
-        .audit
-        .search(
-            &acloud_core::identity::AuditFilter {
-                action: Some("admin.password_policy.update".to_owned()),
-                ..Default::default()
-            },
-            5,
-        )
-        .await
-        .expect("audit");
+    let found = search(
+        &mut cloud.base.connection().await.expect("connection"),
+        &acloud_base::audit::Filter {
+            action: Some("admin.password_policy.update".to_owned()),
+            ..Default::default()
+        },
+        &Ask::first(5),
+    )
+    .await
+    .expect("audit")
+    .items;
     assert_eq!(
         found.iter().filter(|event| event.outcome == "ok").count(),
         1

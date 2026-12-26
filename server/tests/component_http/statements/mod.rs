@@ -2,9 +2,10 @@ use std::collections::BTreeMap;
 use std::io::Write;
 use std::time::Duration;
 
+use acloud_base::rights::WITHDRAWN_WITHIN;
 use acloud_core::Cloud;
 use acloud_core::capabilities::SearchIndex;
-use acloud_core::plugins::{DEFAULT_COMPONENT_SCOPE, WITHDRAWN_WITHIN};
+use acloud_core::plugins::DEFAULT_COMPONENT_SCOPE;
 use app::support::Account;
 use laravel::testing::prelude::*;
 use serde_json::json;

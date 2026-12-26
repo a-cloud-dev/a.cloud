@@ -84,7 +84,7 @@ async fn nothing_stays_of_a_transaction_that_is_dropped(pool: PgPool) {
     let mut tx = w.cloud.base.begin();
     locks::lock(&mut tx, &ctx, &exclusive(root)).await.unwrap();
     drop(tx);
-    let mut c = w.cloud.base.connection().await.unwrap();
+    let mut c = w.cloud.base.connection().await.expect("connection");
     assert!(locks::list(&mut c, &[root]).await.unwrap().is_empty());
 }
 
