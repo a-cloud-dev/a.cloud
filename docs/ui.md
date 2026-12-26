@@ -125,8 +125,8 @@ The theme folder `ui/theme` holds only `tokens.ts` (sizes in pixels for the few 
 | Choose several from a list | `MultiSelectField` |
 | Type to filter one option | `Combobox` |
 | Keyboard navigation of rows | `useListKeys(searchSelector?, rows?)` |
-| Anything that floats at an element, a rectangle or a point | `Popover`; `FloatingToolbar`, `SuggestMenu` and the pickers are built on it |
-| A row in a list of choices | `Option`, in `Combobox`, `MultiSelectField`, `SuggestMenu` and `InputSuggestions` |
+| Anything that floats at an element, a rectangle or a point | `Popover`; `FloatingToolbar`, `TriggerMenu` and the pickers are built on it |
+| A row in a list of choices | `Option`, in `Combobox`, `MultiSelectField`, `TriggerMenu` and `InputSuggestions` |
 | A colour button with its palette | `ColorButton` |
 | Tabs | `Tabs`, or `TabLinks` for pages with an address |
 | The mark of an app | `AppMark`. A plugin brings its own picture, `apps/icons.tsx` holds only those of the core |
