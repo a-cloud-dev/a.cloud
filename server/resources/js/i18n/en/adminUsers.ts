@@ -123,9 +123,4 @@ export const enAdminUsers = {
   'admin.group.usage.rule': '{name} ({effect})',
   'admin.group.search': 'Search people to add',
   'admin.group.noCandidates': 'Nobody else to add.',
-  'auth.invite.title': 'Welcome to a.cloud',
-  'auth.invite.subtitle': 'Choose how you sign in. This link works once.',
-  'auth.invite.email': 'Invited address',
-  'auth.invite.expires': 'The invitation is valid until {date}.',
-  'auth.invite.create': 'Create account',
 } as const

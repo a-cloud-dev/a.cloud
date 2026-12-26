@@ -1,7 +1,7 @@
 import { useSyncExternalStore } from 'react'
 import type { Errors, Json } from '@a-cloud/ui/protocol'
 import { useT } from '@/i18n'
-import { notifyError } from '@/ui/hooks/snackbar'
+import { notifyError } from '@/ui/dom/snackbar'
 import type { Session } from './session.ts'
 
 export function useMoves(session: Session, id: number, scope: string, order: () => string) {

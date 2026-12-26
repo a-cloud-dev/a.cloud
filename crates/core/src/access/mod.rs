@@ -73,7 +73,7 @@ impl Access {
         self.load_snapshot().await
     }
 
-    pub async fn save_zones(&self, zones: &[NetworkZone]) -> Result<Arc<ZoneSnapshot>> {
+    pub async fn save_zones(&self, zones: &[NetworkZone]) -> Result<()> {
         validate_zones(zones)?;
         let now = unix_now();
         let mut tx = self.db.begin().await?;
@@ -98,10 +98,10 @@ impl Access {
         }
         commit_rights(tx).await?;
         self.invalidate();
-        self.snapshot().await
+        Ok(())
     }
 
-    pub async fn save_policies(&self, policies: &[ExposurePolicy]) -> Result<Arc<ZoneSnapshot>> {
+    pub async fn save_policies(&self, policies: &[ExposurePolicy]) -> Result<()> {
         validate_policies(policies)?;
         let mut tx = self.db.begin().await?;
         sqlx::query("DELETE FROM exposure_policies")
@@ -124,7 +124,7 @@ impl Access {
         }
         commit_rights(tx).await?;
         self.invalidate();
-        self.snapshot().await
+        Ok(())
     }
 
     async fn load_snapshot(&self) -> Result<ZoneSnapshot> {
@@ -199,10 +199,7 @@ fn validate_zones(zones: &[NetworkZone]) -> Result<()> {
         }
         for cidr in &zone.cidrs {
             if parse_cidr(cidr).is_none() {
-                return Err(Error::invalid(
-                    "zones",
-                    format!("invalid CIDR or IP address: {cidr}"),
-                ));
+                return Err(Error::invalid("zones", "invalid CIDR or IP address"));
             }
         }
     }

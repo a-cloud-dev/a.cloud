@@ -1,11 +1,14 @@
 use acloud_api::{GroupView, StorageSummaryView, StorageUserView, TeamFolderView};
 use acloud_core::Cloud;
 use laravel::config::Section;
-use laravel::inertia::{self, Page, props};
+use laravel::inertia::{self, Page};
 use laravel::prelude::*;
+
+use serde_json::{Value, json};
 
 use crate::config::CloudConfig;
 use crate::http::{Failure, Result};
+use crate::support::props::lazy_page;
 use crate::support::views;
 
 #[laravel::input]
@@ -53,6 +56,16 @@ async fn storage_summary(cloud: &Cloud, data_dir: &std::path::Path) -> Result<St
 }
 
 pub async fn index(cloud: Inject<Cloud>, cloud_config: Section<CloudConfig>) -> Result<Page> {
+    Ok(inertia::render(
+        "admin/TeamFolders",
+        lazy_page(
+            &["folders", "groups", "summary"],
+            folder_data(Cloud::clone(&cloud), cloud_config.data_dir.clone()),
+        ),
+    ))
+}
+
+async fn folder_data(cloud: Cloud, data_dir: std::path::PathBuf) -> Result<Value> {
     let folders: Vec<TeamFolderView> = cloud
         .teams
         .list()
@@ -68,12 +81,9 @@ pub async fn index(cloud: Inject<Cloud>, cloud_config: Section<CloudConfig>) -> 
         .map(views::group)
         .collect();
 
-    let summary = storage_summary(&cloud, &cloud_config.data_dir).await?;
+    let summary = storage_summary(&cloud, &data_dir).await?;
 
-    Ok(inertia::render(
-        "admin/TeamFolders",
-        props! { folders, groups, summary },
-    ))
+    Ok(json!({ "folders": folders, "groups": groups, "summary": summary }))
 }
 
 pub async fn store(cloud: Inject<Cloud>, Valid(input): Valid<NewTeamFolder>) -> Result<Redirect> {

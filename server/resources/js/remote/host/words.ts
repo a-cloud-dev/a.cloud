@@ -1,4 +1,5 @@
 import { useSyncExternalStore } from 'react'
+import { createSignal } from '@/ui/store'
 import type { Session } from './session.ts'
 
 type Place = 'page' | 'window'
@@ -8,7 +9,7 @@ type Held = Readonly<Record<Place, ReadonlySet<string>>>
 const NOTHING: Held = { page: new Set(), window: new Set() }
 const held = new WeakMap<Session, Held>()
 const tells = new WeakMap<Session, Readonly<Record<Place, Tell>>>()
-const listeners = new Set<() => void>()
+const changed = createSignal()
 
 const heldIn = (session: Session): Held => held.get(session) ?? NOTHING
 
@@ -20,7 +21,7 @@ const tellOf = (session: Session, place: Place): Tell => (key, isWritten) => {
   const before = heldIn(session)
   const others = [...before[place]].filter((other) => other !== key)
   held.set(session, { ...before, [place]: new Set(isWritten ? [...others, key] : others) })
-  listeners.forEach((listener) => listener())
+  changed.tell()
 }
 
 export function wordsOf(session: Session, place: Place): Tell {
@@ -29,9 +30,6 @@ export function wordsOf(session: Session, place: Place): Tell {
   return known[place]
 }
 
-export function subscribeWords(listener: () => void): () => void {
-  listeners.add(listener)
-  return () => void listeners.delete(listener)
-}
+export const subscribeWords = changed.subscribe
 
 export const useHoldsWords = (session: Session): boolean => useSyncExternalStore(subscribeWords, () => holdsWords(session))

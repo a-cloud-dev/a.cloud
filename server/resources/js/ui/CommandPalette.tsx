@@ -27,7 +27,7 @@ export function CommandPalette({ open, onOpenChange, title, placeholder, empty, 
   const focus = useReturnFocus()
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent className="top-24 translate-y-0 gap-0 overflow-hidden p-0 sm:max-w-xl" aria-describedby={undefined} onOpenAutoFocus={focus.remember} onCloseAutoFocus={focus.restore}>
+      <DialogContent className="top-24 translate-y-0 gap-0 overflow-hidden p-0 sm:max-w-xl" aria-describedby={undefined} {...focus}>
         <DialogTitle className="sr-only">{title}</DialogTitle>
         <DialogDescription className="sr-only">{placeholder}</DialogDescription>
         <Command label={title} shouldFilter={false} loop>

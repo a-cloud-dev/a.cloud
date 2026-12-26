@@ -1,4 +1,4 @@
-import { act, useSyncExternalStore } from 'react'
+import { act } from 'react'
 import { createRoot } from 'react-dom/client'
 import { applyCommit, emptyTree } from '@a-cloud/ui/check'
 import type { Json, WireNode } from '@a-cloud/ui/protocol'
@@ -7,6 +7,7 @@ import { TestBar } from './testBar.tsx'
 import { Navigation } from './navigation.tsx'
 import { RemoteNode } from './RemoteNode.tsx'
 import { createMoves } from './moves.ts'
+import { useTree } from './part.ts'
 import { createSession, type Session } from './session.ts'
 import { Dock } from '@/ui/Dock'
 import { windowIds } from './kept.ts'
@@ -23,7 +24,7 @@ export const cleanup = () => {
 }
 
 function Docked({ session }: { session: Session }) {
-  const tree = useSyncExternalStore(session.subscribe, () => session.state().tree)
+  const tree = useTree(session)
   const ids = windowIds(tree)
   if (ids.length === 0) return null
   return (

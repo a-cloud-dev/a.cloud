@@ -1,5 +1,4 @@
 import { Head } from '@inertiajs/react'
-import type { ReactNode } from 'react'
 import type { OutgoingServerView } from '@/types/api'
 import SuiteLayout from '@/layouts/SuiteLayout'
 import { SendingView } from '@/features/admin'
@@ -15,4 +14,4 @@ export default function Sending({ server }: { server: OutgoingServerView | null 
   )
 }
 
-Sending.layout = (page: ReactNode) => <SuiteLayout>{page}</SuiteLayout>
+Sending.layout = SuiteLayout

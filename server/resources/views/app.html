@@ -18,7 +18,12 @@
             })();
         </script>
         {{ vite_react_refresh() }}
-        {{ vite("resources/js/app.tsx", "resources/js/pages/" ~ page.component ~ ".tsx") }}
+        {% set texts = "resources/js/i18n/" ~ (page.props.language|default("en", true)) %}
+        {% if page.component is startingwith("admin/") or page.url is startingwith("/admin") %}
+        {{ vite("resources/js/app.tsx", "resources/js/pages/" ~ page.component ~ ".tsx", texts ~ "/base.ts", texts ~ "/administration.ts") }}
+        {% else %}
+        {{ vite("resources/js/app.tsx", "resources/js/pages/" ~ page.component ~ ".tsx", texts ~ "/base.ts") }}
+        {% endif %}
         {{ inertia_head }}
     </head>
     <body>

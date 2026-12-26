@@ -1,4 +1,5 @@
-use std::collections::BTreeMap;
+use std::collections::{BTreeMap, HashMap};
+use std::sync::{Arc, Mutex, PoisonError};
 
 use serde_json::Value;
 use sqlx::PgConnection;
@@ -9,6 +10,43 @@ use crate::plugins::Plugins;
 use crate::secret::unix_now;
 
 pub const MAX_SETTING_TEXT: usize = 4096;
+
+const DECLARATIONS_HELD: usize = 256;
+const STORED: &str = "SELECT a.xmin::text,
+    CASE WHEN a.xmin::text = $5 THEN NULL ELSE a.manifest_json #> '{config,instance}' END,
+    s.value
+    FROM plugin_component_artifacts a
+    LEFT JOIN plugin_component_settings s
+      ON s.scope = $3 AND s.plugin_id = a.plugin_id AND s.name = $4
+    WHERE a.plugin_id = $1 AND a.digest = $2";
+const DECLARED_BY_ANY: &str = "SELECT manifest_json #> ARRAY['config', 'instance', $2]
+    FROM plugin_component_artifacts WHERE plugin_id = $1";
+
+type Artifact = (String, String);
+
+#[derive(Clone)]
+struct Declared {
+    row: String,
+    settings: Arc<Value>,
+}
+
+#[derive(Clone, Default)]
+pub(super) struct Declarations(Arc<Mutex<HashMap<Artifact, Declared>>>);
+
+impl Declarations {
+    fn held(&self, artifact: &Artifact) -> Option<Declared> {
+        let all = self.0.lock().unwrap_or_else(PoisonError::into_inner);
+        all.get(artifact).cloned()
+    }
+
+    fn hold(&self, artifact: Artifact, declared: Declared) {
+        let mut all = self.0.lock().unwrap_or_else(PoisonError::into_inner);
+        if all.len() >= DECLARATIONS_HELD && !all.contains_key(&artifact) {
+            all.clear();
+        }
+        all.insert(artifact, declared);
+    }
+}
 
 pub type SettingChange = (String, Option<SettingValue>);
 
@@ -73,8 +111,7 @@ pub fn declared_settings(manifest: &Value) -> Vec<(&str, &str)> {
         .unwrap_or_default()
 }
 
-fn declared<'a>(manifest: &'a Value, name: &str) -> Option<(&'a str, Option<&'a Value>)> {
-    let spec = instance_settings(manifest)?.get(name)?;
+fn declared(spec: &Value) -> Option<(&str, Option<&Value>)> {
     Some((spec.get("type")?.as_str()?, spec.get("default")))
 }
 
@@ -97,20 +134,27 @@ impl Capabilities {
         invocation: &Invocation,
         name: &str,
     ) -> CapabilityResult<Option<SettingValue>> {
-        let found: Option<(Value, Option<Value>)> = sqlx::query_as(
-            "SELECT a.manifest_json, s.value FROM plugin_component_artifacts a
-             LEFT JOIN plugin_component_settings s
-               ON s.scope = $3 AND s.plugin_id = a.plugin_id AND s.name = $4
-             WHERE a.plugin_id = $1 AND a.digest = $2",
-        )
-        .bind(&invocation.plugin)
-        .bind(&invocation.digest)
-        .bind(&invocation.scope)
-        .bind(name)
-        .fetch_optional(&self.db)
-        .await?;
-        let (manifest, stored) = found.ok_or(CapabilityError::Denied)?;
-        let (kind, default) = declared(&manifest, name).ok_or_else(unknown)?;
+        let artifact = (invocation.plugin.clone(), invocation.digest.clone());
+        let held = self.declarations.held(&artifact);
+        let found: Option<(String, Option<Value>, Option<Value>)> = sqlx::query_as(STORED)
+            .bind(&invocation.plugin)
+            .bind(&invocation.digest)
+            .bind(&invocation.scope)
+            .bind(name)
+            .bind(held.as_ref().map(|held| held.row.as_str()))
+            .fetch_optional(&self.db)
+            .await?;
+        let (row, read, stored) = found.ok_or(CapabilityError::Denied)?;
+        let current = if let Some(held) = held.filter(|held| held.row == row) {
+            held
+        } else {
+            let settings = Arc::new(read.unwrap_or_default());
+            let fresh = Declared { row, settings };
+            self.declarations.hold(artifact, fresh.clone());
+            fresh
+        };
+        let spec = current.settings.get(name).and_then(declared);
+        let (kind, default) = spec.ok_or_else(unknown)?;
         refuse_secret(kind)?;
         Ok(SettingValue::current(kind, stored.as_ref(), default))
     }
@@ -208,15 +252,15 @@ async fn declared_kinds(
     plugin: &str,
     name: &str,
 ) -> CapabilityResult<Vec<String>> {
-    let manifests: Vec<Value> = sqlx::query_scalar(
-        "SELECT manifest_json FROM plugin_component_artifacts WHERE plugin_id = $1",
-    )
-    .bind(plugin)
-    .fetch_all(connection)
-    .await?;
-    let kinds: Vec<String> = manifests
+    let specs: Vec<Option<Value>> = sqlx::query_scalar(DECLARED_BY_ANY)
+        .bind(plugin)
+        .bind(name)
+        .fetch_all(connection)
+        .await?;
+    let kinds: Vec<String> = specs
         .iter()
-        .filter_map(|manifest| declared(manifest, name).map(|(kind, _)| kind.to_owned()))
+        .flatten()
+        .filter_map(|spec| declared(spec).map(|(kind, _)| kind.to_owned()))
         .collect();
     if kinds.is_empty() {
         return Err(unknown());
@@ -265,4 +309,28 @@ async fn remove(
     .execute(connection)
     .await?;
     Ok(())
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn no_more_than_the_bound_is_held() {
+        let declarations = Declarations::default();
+        for number in 0..=DECLARATIONS_HELD * 2 {
+            let artifact = ("notes".to_owned(), number.to_string());
+            let declared = Declared {
+                row: "1".to_owned(),
+                settings: Arc::default(),
+            };
+            declarations.hold(artifact.clone(), declared);
+            assert!(declarations.held(&artifact).is_some());
+        }
+        let held = declarations
+            .0
+            .lock()
+            .unwrap_or_else(PoisonError::into_inner);
+        assert!(held.len() <= DECLARATIONS_HELD);
+    }
 }

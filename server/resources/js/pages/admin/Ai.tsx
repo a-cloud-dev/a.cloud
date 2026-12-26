@@ -1,5 +1,4 @@
 import { Head } from '@inertiajs/react'
-import type { ReactNode } from 'react'
 import type { AiSettingsView as AiSettingsProps } from '@/types/api'
 import SuiteLayout from '@/layouts/SuiteLayout'
 import { AiSettingsView } from '@/features/admin'
@@ -15,4 +14,4 @@ export default function Ai({ settings }: { settings: AiSettingsProps }) {
   )
 }
 
-Ai.layout = (page: ReactNode) => <SuiteLayout>{page}</SuiteLayout>
+Ai.layout = SuiteLayout

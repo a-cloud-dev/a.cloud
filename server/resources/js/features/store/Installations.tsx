@@ -1,7 +1,7 @@
+import { usePoll } from '@inertiajs/react'
 import type { InstallationView } from '@/types/api'
 import { useT, type Translator } from '@/i18n'
 import { Callout } from '@/ui/Callout'
-import { usePollWhile } from '@/ui/hooks/usePollWhile'
 import { ProgressBar } from '@/ui/ProgressBar'
 import { AppNeeds } from './AppNeeds'
 
@@ -41,8 +41,19 @@ function Entry({ entry, isAbout }: { entry: InstallationView; isAbout: boolean }
   )
 }
 
+function LookAgain() {
+  usePoll(LOOK_AGAIN_MS)
+  return null
+}
+
 export function Installations({ list, about }: { list: readonly InstallationView[]; about?: string }) {
   const waiting = list.some((entry) => entry.state === 'preparing')
-  usePollWhile(waiting, LOOK_AGAIN_MS)
-  return list.map((entry) => <Entry key={entry.id} entry={entry} isAbout={entry.id === about} />)
+  return (
+    <>
+      {waiting ? <LookAgain /> : null}
+      {list.map((entry) => (
+        <Entry key={entry.id} entry={entry} isAbout={entry.id === about} />
+      ))}
+    </>
+  )
 }

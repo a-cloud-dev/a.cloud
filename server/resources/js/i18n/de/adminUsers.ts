@@ -123,9 +123,4 @@ export const deAdminUsers = {
   'admin.group.usage.rule': '{name} ({effect})',
   'admin.group.search': 'Personen zum Hinzufügen suchen',
   'admin.group.noCandidates': 'Niemand sonst zum Hinzufügen.',
-  'auth.invite.title': 'Willkommen bei a.cloud',
-  'auth.invite.subtitle': 'Lege fest, wie du dich anmeldest. Dieser Link funktioniert einmal.',
-  'auth.invite.email': 'Eingeladene Adresse',
-  'auth.invite.expires': 'Die Einladung gilt bis {date}.',
-  'auth.invite.create': 'Konto anlegen',
 } as const

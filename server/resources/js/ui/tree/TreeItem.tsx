@@ -1,19 +1,16 @@
-import type { DragEvent, HTMLAttributes, KeyboardEvent, MouseEvent, ReactNode } from 'react'
+import { useEffect, useEffectEvent, type DragEvent, type HTMLAttributes, type KeyboardEvent, type MouseEvent, type ReactNode } from 'react'
+import { useT } from '@/i18n'
 import { PlusIcon } from 'lucide-react'
 import { ExpandButton } from '../StateButtons'
 import { IconButton } from '../Button'
 import { Icon } from '../Icon'
 import { cn } from '../cn'
-import { useLoadOnChange } from '../hooks/useLoadOnChange'
-import { useRevealBeside } from '../hooks/useRevealBeside'
+import { useReveal } from './useReveal'
 import { navItemClass } from '../NavItem'
 import { zoneAt, type TreeNode, type TreeRow, type TreeZone } from './model'
 
-export type SortableTreeLabels = { tree: string; expand: string; collapse: string; untitled: string; addChild: string; moveKeys: string }
-
 type Props = {
   row: TreeRow
-  labels: SortableTreeLabels
   isCurrent: boolean
   isReachable: boolean
   sortable: boolean
@@ -45,6 +42,8 @@ function zoneOf(event: DragEvent<HTMLElement>): TreeZone {
   return zoneAt(event.clientY - box.top, box.height)
 }
 
+const BESIDE_THE_PAGE = 'nav, aside, [role="dialog"]'
+
 function nameWhenCut(element: HTMLElement, name: string): void {
   if (element.scrollWidth > element.clientWidth) element.setAttribute('title', name)
   else element.removeAttribute('title')
@@ -54,13 +53,15 @@ function ownKeys(event: KeyboardEvent<HTMLElement>): void {
   if (event.key === 'Enter' || event.key === ' ') event.stopPropagation()
 }
 
-export function TreeItem({ row, labels, isCurrent, isReachable, sortable, over, register, onFocus, onKeyDown, onOpen, onToggle, onLoad, onAdd, menu, lifted, touch, onDragStart, onDragOver, onDragLeave, onDrop }: Props) {
+export function TreeItem({ row, isCurrent, isReachable, sortable, over, register, onFocus, onKeyDown, onOpen, onToggle, onLoad, onAdd, menu, lifted, touch, onDragStart, onDragOver, onDragLeave, onDrop }: Props) {
+  const t = useT()
   const { node, depth, open } = row
-  const title = node.title || labels.untitled
-  const besideRef = useRevealBeside<HTMLDivElement>(isCurrent)
-  useLoadOnChange(`${node.key}:${row.isWaiting}`, () => {
-    if (row.isWaiting) onLoad?.(node.key)
-  })
+  const title = node.title || t('plugin.tree.untitled')
+  const revealRef = useReveal<HTMLDivElement>(isCurrent, BESIDE_THE_PAGE)
+  const load = useEffectEvent((key: string) => onLoad?.(key))
+  useEffect(() => {
+    if (row.isWaiting) load(node.key)
+  }, [node.key, row.isWaiting])
   const follow = (event: MouseEvent<HTMLElement>) => {
     if (event.metaKey || event.ctrlKey || event.shiftKey) return
     event.preventDefault()
@@ -76,7 +77,7 @@ export function TreeItem({ row, labels, isCurrent, isReachable, sortable, over, 
   return (
     <div
       ref={(element) => {
-        besideRef.current = element
+        revealRef.current = element
         return register(node.key, element)
       }}
       role="treeitem"
@@ -103,7 +104,7 @@ export function TreeItem({ row, labels, isCurrent, isReachable, sortable, over, 
     >
       <span className="inline-flex h-5 w-4 shrink-0 items-center justify-center" onKeyDown={ownKeys}>
         {node.hasChildren ? (
-          <ExpandButton dense open={open} tip={false} tabIndex={-1} label={open ? labels.collapse : labels.expand} onClick={() => onToggle(node.key, !open)} />
+          <ExpandButton dense open={open} tip={false} tabIndex={-1} label={open ? t('plugin.tree.collapse') : t('plugin.tree.expand')} onClick={() => onToggle(node.key, !open)} />
         ) : null}
       </span>
       {node.href === undefined ? (
@@ -118,7 +119,7 @@ export function TreeItem({ row, labels, isCurrent, isReachable, sortable, over, 
       ) : null}
       {onAdd ? (
         <span onKeyDown={ownKeys} className="shrink-0 can-hover:w-0 can-hover:overflow-hidden can-hover:group-focus-within/row:w-auto can-hover:group-hover/row:w-auto has-data-[state=open]:w-auto">
-          <IconButton small tabIndex={isReachable ? 0 : -1} icon={PlusIcon} label={labels.addChild} onClick={() => onAdd(node.key)} />
+          <IconButton small tabIndex={isReachable ? 0 : -1} icon={PlusIcon} label={t('plugin.tree.add')} onClick={() => onAdd(node.key)} />
         </span>
       ) : null}
     </div>

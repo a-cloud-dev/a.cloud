@@ -24,6 +24,7 @@ LABEL org.opencontainers.image.title="a.cloud embed" \
       org.opencontainers.image.licenses="AGPL-3.0-or-later"
 WORKDIR /app
 COPY --from=builder /src/target/${PROFILE}/acloud-embed /app/acloud-embed
+COPY LICENSE NOTICE THIRD-PARTY-LICENCES.txt /app/
 ENV EMBED_LISTEN=0.0.0.0:8081 \
     EMBED_MODEL_DIR=/models/model
 USER 65532:65532

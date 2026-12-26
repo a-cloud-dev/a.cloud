@@ -1,4 +1,5 @@
 import { useId, useState, type FocusEvent, type KeyboardEvent, type Ref } from 'react'
+import { useT } from '@/i18n'
 import { ListFilterIcon } from 'lucide-react'
 import { IconButton } from './Button'
 import { Icon, type LucideIcon } from './Icon'
@@ -9,7 +10,6 @@ export type BarEntry = { id: string; label: string; icon?: LucideIcon; keys?: st
 
 type Props = {
   placeholder: string
-  texts: { clear: string; entries: string }
   value: string
   onChange: (text: string) => void
   onEnter: (text: string) => void
@@ -32,7 +32,8 @@ function EntryLine({ entry }: { entry: BarEntry }) {
   )
 }
 
-export function BarField({ placeholder, texts, value, onChange, onEnter, onEverywhere, filter, entries, inputRef, autoFocus }: Props) {
+export function BarField({ placeholder, value, onChange, onEnter, onEverywhere, filter, entries, inputRef, autoFocus }: Props) {
+  const t = useT()
   const id = useId()
   const [anchor, setAnchor] = useState<HTMLDivElement | null>(null)
   const [list, setList] = useState(CLOSED)
@@ -74,7 +75,7 @@ export function BarField({ placeholder, texts, value, onChange, onEnter, onEvery
         inputRef={inputRef}
         label={placeholder}
         placeholder={placeholder}
-        clearLabel={texts.clear}
+        clearLabel={t('search.clear')}
         value={value}
         onChange={(text) => {
           onChange(text)
@@ -93,7 +94,7 @@ export function BarField({ placeholder, texts, value, onChange, onEnter, onEvery
           'aria-autocomplete': 'list',
         }}
       />
-      <InputSuggestions asWide anchor={shown.length > 0 ? anchor : null} id={id} label={texts.entries} active={list.active} onPick={(index) => run(shown[index])} options={shown.map((entry) => ({ id: entry.id, label: <EntryLine entry={entry} /> }))} />
+      <InputSuggestions asWide anchor={shown.length > 0 ? anchor : null} id={id} label={t('search.suggestions')} active={list.active} onPick={(index) => run(shown[index])} options={shown.map((entry) => ({ id: entry.id, label: <EntryLine entry={entry} /> }))} />
     </div>
   )
 }

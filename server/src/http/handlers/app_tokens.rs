@@ -1,14 +1,17 @@
 use acloud_api::CreatedAppToken;
 use acloud_core::Cloud;
 use axum::http::HeaderMap;
-use laravel::inertia::{self, Page, props};
+use laravel::inertia::{self, Page};
 use laravel::prelude::*;
+
+use serde_json::{Value, json};
 
 use crate::http::{Failure, Result};
 use crate::identity::confirm;
 use crate::services::app_passwords::{targets, view};
 use crate::services::store::language;
 use crate::support::Account;
+use crate::support::props::lazy_page;
 
 #[laravel::input]
 #[validate(authenticated)]
@@ -32,19 +35,29 @@ pub async fn index(
     cloud: Inject<Cloud>,
 ) -> Result<Page> {
     let language = language::preferred(&headers, "en");
+    Ok(inertia::render(
+        "account/Apps",
+        lazy_page(
+            &["tokens", "apps", "chosen"],
+            token_data(Cloud::clone(&cloud), account.user.id, wanted.app, language),
+        ),
+    ))
+}
+
+async fn token_data(
+    cloud: Cloud,
+    user_id: i64,
+    wanted: Option<String>,
+    language: String,
+) -> Result<Value> {
     let mut tokens = Vec::new();
-    for token in cloud.tokens.list(account.user.id).await? {
+    for token in cloud.tokens.list(user_id).await? {
         tokens.push(view(&cloud, &token, &language).await?);
     }
     let apps = targets(&cloud, &language).await?;
-    let chosen = wanted
-        .app
-        .filter(|wanted| apps.iter().any(|app| app.id == *wanted));
+    let chosen = wanted.filter(|wanted| apps.iter().any(|app| app.id == *wanted));
 
-    Ok(inertia::render(
-        "account/Apps",
-        props! { tokens, apps, chosen },
-    ))
+    Ok(json!({ "tokens": tokens, "apps": apps, "chosen": chosen }))
 }
 
 pub async fn store(

@@ -1,3 +1,4 @@
+mod about;
 mod account_profile;
 mod accounts;
 mod admin_health;
@@ -16,6 +17,7 @@ mod component_http;
 mod compression;
 mod csp;
 mod deploy;
+mod file_actions;
 mod file_activity;
 mod file_comments;
 mod file_previews;
@@ -27,6 +29,7 @@ mod home;
 mod iam;
 mod instance_settings;
 mod interface_fixes;
+mod language_file;
 mod network_zones;
 mod news_stream;
 mod nextcloud;
@@ -46,6 +49,7 @@ mod sending;
 mod settling;
 mod sharing;
 mod shell;
+mod sign_in_return;
 #[path = "sso/main.rs"]
 mod sso;
 mod support;

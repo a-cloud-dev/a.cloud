@@ -1,9 +1,9 @@
+import '../testing/dom'
 import { TextSelection } from 'prosemirror-state'
 import { expect, test, vi } from 'vitest'
 import { insertImageBlock } from '../commands/image'
 import { insertText } from '../commands/insert'
 import { insertToc } from '../blocks/blocks'
-import { richTextLabels } from '../labels'
 import type { DocNode } from '../model/wire'
 import { DOCUMENT_BYTES } from '@a-cloud/ui/protocol'
 import { RichTextSession } from './session'
@@ -14,7 +14,7 @@ const doc = (text: string): DocNode => ({ type: 'doc', content: [{ type: 'paragr
 function open(value: DocNode | null) {
   const change = vi.fn<(value: DocNode | null) => void>()
   const refuse = vi.fn<(problem: string) => void>()
-  const session = new RichTextSession({ value, readOnly: false, labels: richTextLabels((key) => key), lang: 'en', onNavigate: () => undefined })
+  const session = new RichTextSession({ value, readOnly: false, lang: 'en', onNavigate: () => undefined })
   session.listen({ change, refuse })
   const engine = session.rich?.engine
   if (!engine) throw new Error('no engine')

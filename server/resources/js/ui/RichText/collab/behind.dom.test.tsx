@@ -1,12 +1,10 @@
 import { afterEach, expect, test } from 'vitest'
 import * as Y from 'yjs'
-import { richTextLabels } from '../labels'
 import { validateDocument } from '../document/validate'
 import type { DocMark, DocNode } from '../model/wire'
 import { createLiveText, type LiveText } from './live'
 import { TestRoom } from './testing/testRoom'
 
-const labels = richTextLabels((key) => key)
 let opened: LiveText[] = []
 let names = 0
 
@@ -27,7 +25,7 @@ const wait = (ms = 60) => new Promise((resolve) => setTimeout(resolve, ms))
 
 async function enter(room: TestRoom, value: DocNode | null, { write = true, shown = true } = {}) {
   const told: (DocNode | null)[] = []
-  const live = createLiveText({ place: 'draft/1', join: room.join(`m${++names}`, write), value: () => value, labels: () => labels, onSave: (next) => told.push(next), onRefused: () => undefined, newName: () => `b${++names}` })
+  const live = createLiveText({ place: 'draft/1', join: room.join(`m${++names}`, write), value: () => value, onSave: (next) => told.push(next), onRefused: () => undefined, newName: () => `b${++names}` })
   opened = [...opened, live]
   live.collab.start()
   await wait()

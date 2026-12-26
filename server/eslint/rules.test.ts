@@ -21,11 +21,13 @@ describe('comments', () => {
 describe('effects', () => {
   const code = "import { useEffect } from 'react'\nexport function A() {\n  useEffect(() => undefined, [])\n  return null\n}\n"
 
-  test('are banned outside ui/hooks with the alternative in the message', async () => {
-    const messages = await lint(code, feature)
-    expect(messages).toHaveLength(2)
-    expect(messages.every((message) => message.includes('page props'))).toBe(true)
-    expect(messages[0]).toContain('reset with `key`')
+  test('are banned in features, pages, layouts and apps with the alternative in the message', async () => {
+    for (const file of [feature, 'resources/js/pages/files/Sample.tsx', 'resources/js/layouts/Sample.tsx', 'resources/js/apps/Sample.tsx']) {
+      const messages = await lint(code, file)
+      expect(messages).toHaveLength(2)
+      expect(messages.every((message) => message.includes('page props'))).toBe(true)
+      expect(messages[0]).toContain('reset with `key`')
+    }
   })
 
   test('layout and insertion effects and React.useEffect are caught too', async () => {
@@ -33,8 +35,8 @@ describe('effects', () => {
     expect(await lint("import * as React from 'react'\nexport function A() {\n  React.useInsertionEffect(() => undefined)\n  return null\n}\n", feature)).toHaveLength(1)
   })
 
-  test('are allowed in ui/hooks', async () => {
-    expect(await lint(code, hook)).toEqual([])
+  test.each([hook, 'resources/js/ui/Sample.tsx', 'resources/js/remote/host/sample.tsx'])('are allowed beside their component in %s', async (file) => {
+    expect(await lint(code, file)).toEqual([])
   })
 })
 
@@ -56,13 +58,15 @@ describe('timers', () => {
 describe('browser access', () => {
   test.each(['document.title', 'window.innerWidth', 'localStorage.length', 'navigator.language', 'matchMedia("(a)")'])('%s is banned in features', async (expression) => {
     const messages = await lint(`export const value = ${expression}\n`, feature)
-    expect(messages[0]).toContain('ui/hooks')
+    expect(messages[0]).toContain('resources/js/ui')
   })
 
-  test('querySelector is banned and ui/hooks may use the DOM', async () => {
+  test('querySelector is banned in features, while ui and remote/host may use the DOM', async () => {
     const call = 'export function find(node: Element) {\n  return node.querySelector("a")\n}\n'
-    expect((await lint(call, feature))[0]).toContain('ui/hooks')
-    expect(await lint('export const value = document.title\n', hook)).toEqual([])
+    expect((await lint(call, feature))[0]).toContain('resources/js/ui')
+    for (const file of [hook, 'resources/js/ui/Sample.tsx', 'resources/js/remote/host/sample.tsx']) {
+      expect(await lint('export const value = document.title\n', file)).toEqual([])
+    }
   })
 
   test('network access belongs in http', async () => {
@@ -101,11 +105,14 @@ describe('state discipline', () => {
     expect(await lint(`${header}export function A() {\n  const [value] = useState('')\n  const [open] = useState(false)\n  return [value, open]\n}\n`, feature)).toEqual([])
   })
 
-  test('three useState calls in one component are banned', async () => {
+  test('a component may hold as many values as it needs', async () => {
     const code = `${header}export function A() {\n  const [a] = useState(1)\n  const [b] = useState(2)\n  const [c] = useState(3)\n  return [a, b, c]\n}\n`
-    const messages = await lint(code, feature)
-    expect(messages).toHaveLength(1)
-    expect(messages[0]).toContain('reducer')
+    expect(await lint(code, feature)).toEqual([])
+  })
+
+  test('copying a prop stays banned in ui', async () => {
+    const code = `${header}export function A({ name }: { name: string }) {\n  const [value] = useState(name)\n  return value\n}\n`
+    expect((await lint(code, 'resources/js/ui/Sample.tsx'))[0]).toContain('must not copy props')
   })
 
   test('hooks may seed state from their arguments', async () => {
@@ -145,6 +152,11 @@ describe('import boundaries', () => {
   test('features never import pages or layouts and ui never imports features', async () => {
     expect((await lint("import page from '@/pages/files/Folder'\nexport const a = page\n", feature))[0]).toContain('point downwards')
     expect((await lint("import { Thing } from '@/features/files'\nexport const a = Thing\n", 'resources/js/ui/Sample.tsx'))[0]).toContain('never import features')
+  })
+
+  test('ui may write its own texts but knows no server', async () => {
+    expect(await lint("import { useT } from '@/i18n'\nexport const a = useT\n", 'resources/js/ui/Sample.tsx')).toEqual([])
+    expect((await lint("import { send } from '@/http'\nexport const a = send\n", 'resources/js/ui/Sample.tsx'))[0]).toContain('knows no server')
   })
 
   test('a feature does not climb out of its folder', async () => {

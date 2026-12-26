@@ -1,8 +1,7 @@
 use ipnet::IpNet;
 use sqlx::PgConnection;
-use std::sync::Arc;
 
-use super::{Access, ZoneSnapshot, parse_cidr};
+use super::{Access, parse_cidr};
 use crate::error::{Error, Result};
 use crate::plugins::commit_rights;
 
@@ -23,15 +22,14 @@ pub(super) async fn load(connection: &mut PgConnection) -> Result<Vec<IpNet>> {
 }
 
 impl Access {
-    pub async fn save_refused(&self, ranges: &[String]) -> Result<Arc<ZoneSnapshot>> {
+    pub async fn save_refused(&self, ranges: &[String]) -> Result<()> {
         if ranges.len() > MOST {
             return Err(Error::invalid("refused", "too many networks"));
         }
         let mut parsed = Vec::with_capacity(ranges.len());
         for range in ranges {
-            let found = parse_cidr(range).ok_or_else(|| {
-                Error::invalid("refused", format!("invalid CIDR or IP address: {range}"))
-            })?;
+            let found = parse_cidr(range)
+                .ok_or_else(|| Error::invalid("refused", "invalid CIDR or IP address"))?;
             parsed.push(found.trunc().to_string());
         }
         let mut tx = self.db.begin().await?;
@@ -45,6 +43,6 @@ impl Access {
         .await?;
         commit_rights(tx).await?;
         self.invalidate();
-        self.snapshot().await
+        Ok(())
     }
 }

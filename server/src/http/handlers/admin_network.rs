@@ -127,10 +127,8 @@ pub async fn show(
 pub async fn update_zones(
     Authenticated(_account): Authenticated<Account>,
     cloud: Inject<Cloud>,
-    cluster: Section<ClusterConfig>,
-    Extension(resolved): Extension<ResolvedZone>,
     Valid(input): Valid<ZonesInput>,
-) -> Result<Json<NetworkAdminView>> {
+) -> Result<Redirect> {
     let zones: Vec<NetworkZone> = input
         .zones
         .into_iter()
@@ -152,22 +150,15 @@ pub async fn update_zones(
                 .to_owned(),
         })
         .collect();
-    let snapshot = cloud.access.save_zones(&zones).await?;
-    Ok(Json(build_view(
-        &snapshot,
-        &resolved.trust,
-        &cloud,
-        &cluster,
-    )))
+    cloud.access.save_zones(&zones).await?;
+    Ok(Redirect::back())
 }
 
 pub async fn update_policies(
     Authenticated(_account): Authenticated<Account>,
     cloud: Inject<Cloud>,
-    cluster: Section<ClusterConfig>,
-    Extension(resolved): Extension<ResolvedZone>,
     Valid(input): Valid<PoliciesInput>,
-) -> Result<Json<NetworkAdminView>> {
+) -> Result<Redirect> {
     let mut policies = Vec::with_capacity(input.policies.len());
     for entry in input.policies {
         let target_kind = TargetKind::parse(&entry.target_kind)
@@ -183,27 +174,15 @@ pub async fn update_policies(
             allow_cross_zone_write_only: entry.allow_cross_zone_write_only,
         });
     }
-    let snapshot = cloud.access.save_policies(&policies).await?;
-    Ok(Json(build_view(
-        &snapshot,
-        &resolved.trust,
-        &cloud,
-        &cluster,
-    )))
+    cloud.access.save_policies(&policies).await?;
+    Ok(Redirect::back())
 }
 
 pub async fn update_refused(
     Authenticated(_account): Authenticated<Account>,
     cloud: Inject<Cloud>,
-    cluster: Section<ClusterConfig>,
-    Extension(resolved): Extension<ResolvedZone>,
     Valid(input): Valid<RefusedInput>,
-) -> Result<Json<NetworkAdminView>> {
-    let snapshot = cloud.access.save_refused(&input.refused).await?;
-    Ok(Json(build_view(
-        &snapshot,
-        &resolved.trust,
-        &cloud,
-        &cluster,
-    )))
+) -> Result<Redirect> {
+    cloud.access.save_refused(&input.refused).await?;
+    Ok(Redirect::back())
 }

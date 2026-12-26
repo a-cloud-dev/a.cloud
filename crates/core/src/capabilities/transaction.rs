@@ -6,8 +6,9 @@ use super::channel::LiveDocument;
 use super::indexing::{entry_effect, removal_effect};
 use super::live::changed_effect;
 use super::news::told_effect;
+use super::pending::Pending;
 use super::sql::{Rows, SqlSession, SqlValue};
-use super::work::{self, Effect, NewJob};
+use super::work::{self, Effect, NewJob, require_queue_room};
 use super::{Capabilities, CapabilityError, CapabilityResult, Invocation};
 use super::{Notice, RoomGuard, SearchEntry};
 
@@ -19,8 +20,9 @@ pub struct PlatformTransaction {
     capabilities: Capabilities,
     invocation: Invocation,
     sql: SqlSession,
-    effects: Vec<Effect>,
-    marks: Vec<Vec<Effect>>,
+    pending: Pending,
+    marks: Vec<Pending>,
+    waiting: Option<usize>,
     is_open_without_store: bool,
 }
 
@@ -30,8 +32,9 @@ impl PlatformTransaction {
             capabilities,
             invocation,
             sql,
-            effects: Vec::new(),
+            pending: Pending::default(),
             marks: Vec::new(),
+            waiting: None,
             is_open_without_store: false,
         }
     }
@@ -54,8 +57,7 @@ impl PlatformTransaction {
                 "a transaction is already open".into(),
             ));
         }
-        self.effects.clear();
-        self.marks.clear();
+        self.forget();
         if self.sql.has_store().await? {
             self.sql.begin().await
         } else {
@@ -65,8 +67,8 @@ impl PlatformTransaction {
     }
 
     pub async fn commit(&mut self) -> CapabilityResult<()> {
-        let effects = std::mem::take(&mut self.effects);
-        self.marks.clear();
+        let effects = std::mem::take(&mut self.pending).effects;
+        self.forget();
         if std::mem::take(&mut self.is_open_without_store) {
             return self.capabilities.apply(&self.invocation, &effects).await;
         }
@@ -77,9 +79,14 @@ impl PlatformTransaction {
         self.sql.commit_with(&self.invocation.scope, &effects).await
     }
 
-    pub async fn rollback(&mut self) -> CapabilityResult<()> {
-        self.effects.clear();
+    fn forget(&mut self) {
+        self.pending = Pending::default();
         self.marks.clear();
+        self.waiting = None;
+    }
+
+    pub async fn rollback(&mut self) -> CapabilityResult<()> {
+        self.forget();
         if std::mem::take(&mut self.is_open_without_store) {
             return Ok(());
         }
@@ -98,11 +105,11 @@ impl PlatformTransaction {
         if !self.is_open_without_store {
             self.sql.savepoint().await?;
         }
-        self.marks.push(self.effects.clone());
+        self.marks.push(self.pending.clone());
         Ok(())
     }
 
-    fn marked(&mut self) -> CapabilityResult<Vec<Effect>> {
+    fn marked(&mut self) -> CapabilityResult<Pending> {
         self.marks
             .pop()
             .ok_or_else(|| CapabilityError::Invalid("no savepoint is open".into()))
@@ -115,13 +122,13 @@ impl PlatformTransaction {
         }
         let outcome = self.sql.release_savepoint().await;
         if outcome.is_err() {
-            self.effects = before;
+            self.pending = before;
         }
         outcome
     }
 
     pub async fn rollback_to_savepoint(&mut self) -> CapabilityResult<()> {
-        self.effects = self.marked()?;
+        self.pending = self.marked()?;
         if self.is_open_without_store {
             return Ok(());
         }
@@ -129,8 +136,7 @@ impl PlatformTransaction {
     }
 
     pub async fn close(&mut self) {
-        self.effects.clear();
-        self.marks.clear();
+        self.forget();
         self.is_open_without_store = false;
         self.sql.close().await;
     }
@@ -140,14 +146,27 @@ impl PlatformTransaction {
     }
 
     async fn emit_all(&mut self, effects: Vec<Effect>) -> CapabilityResult<()> {
-        let count = self.effects.len() + effects.len();
-        self.capabilities
-            .require_queue_room(&self.invocation.plugin, count)
-            .await?;
+        if effects.is_empty() {
+            return Ok(());
+        }
         let open = self.is_open();
-        let held = self.effects.iter().chain(&effects);
-        let bytes: usize = held.map(Effect::size).sum();
-        if count > MAX_EFFECTS || (open && bytes > MAX_EFFECT_BYTES) {
+        let waiting = match self.waiting {
+            Some(waiting) => waiting,
+            None => {
+                let plugin = &self.invocation.plugin;
+                self.capabilities.waiting_work(plugin).await?
+            }
+        };
+        self.waiting = open.then_some(waiting);
+        let count = self.pending.effects.len() + effects.len();
+        require_queue_room(waiting, count)?;
+        let added: usize = if open {
+            effects.iter().map(Effect::size).sum()
+        } else {
+            0
+        };
+        let bytes = self.pending.bytes + added;
+        if count > MAX_EFFECTS || bytes > MAX_EFFECT_BYTES {
             return Err(CapabilityError::Limit(
                 "one transaction holds too much work".into(),
             ));
@@ -155,7 +174,7 @@ impl PlatformTransaction {
         if !open {
             return self.capabilities.apply(&self.invocation, &effects).await;
         }
-        self.effects.extend(effects);
+        self.pending.add(effects, bytes);
         Ok(())
     }
 
@@ -174,9 +193,7 @@ impl PlatformTransaction {
 
     pub async fn cancel(&mut self, name: &str, key: &str) -> CapabilityResult<bool> {
         let effect = work::cancelled(name, key)?;
-        let before = self.effects.len();
-        self.effects.retain(|one| !one.queues(name, key));
-        let was_pending = self.effects.len() < before;
+        let was_pending = self.pending.drop_queued(name, key);
         let is_waiting = self
             .capabilities
             .is_waiting(&self.invocation, name, key)
@@ -205,7 +222,7 @@ impl PlatformTransaction {
     }
 
     pub async fn keep(&mut self, id: &str, call: &CallBlobs) -> CapabilityResult<()> {
-        let waiting = self.effects.iter().map(Effect::kept_bytes).sum();
+        let waiting = self.pending.effects.iter().map(Effect::kept_bytes).sum();
         let effect = self
             .capabilities
             .keepable(&self.invocation, id, call, waiting)
@@ -228,7 +245,7 @@ impl PlatformTransaction {
         value: &str,
         host: &str,
     ) -> CapabilityResult<()> {
-        let pending = self.effects.len();
+        let pending = self.pending.effects.len();
         let effect = self
             .capabilities
             .sealed_secret(&self.invocation, (name, value, host), pending)
@@ -241,7 +258,7 @@ impl PlatformTransaction {
     }
 
     pub async fn has_secret(&mut self, name: &str) -> CapabilityResult<bool> {
-        let pending = self.effects.iter().rev();
+        let pending = self.pending.effects.iter().rev();
         match pending.filter_map(|one| one.secret_state(name)).next() {
             Some(state) => Ok(state),
             None => self.capabilities.has_secret(&self.invocation, name).await,
@@ -310,9 +327,17 @@ impl PlatformTransaction {
         self.capabilities
             .require_seen(&self.invocation, &about)
             .await?;
-        for entry in entries {
-            let effect = entry_effect(&self.invocation.plugin, entry)?;
-            self.emit(effect).await?;
+        let plugin = &self.invocation.plugin;
+        let effects = entries.iter().map(|entry| entry_effect(plugin, entry));
+        self.emit_in_parts(effects.collect::<CapabilityResult<_>>()?)
+            .await
+    }
+
+    async fn emit_in_parts(&mut self, mut effects: Vec<Effect>) -> CapabilityResult<()> {
+        while !effects.is_empty() {
+            let rest = effects.split_off(effects.len().min(MAX_EFFECTS));
+            self.emit_all(effects).await?;
+            effects = rest;
         }
         Ok(())
     }
@@ -329,9 +354,8 @@ impl PlatformTransaction {
     }
 
     pub async fn unindex(&mut self, ids: &[String]) -> CapabilityResult<()> {
-        for id in ids {
-            self.emit(removal_effect(id)?).await?;
-        }
-        Ok(())
+        let effects = ids.iter().map(|id| removal_effect(id));
+        self.emit_in_parts(effects.collect::<CapabilityResult<_>>()?)
+            .await
     }
 }

@@ -10,5 +10,5 @@ services:
   db:
     image: acloud-db:local
     build:
-      context: .
-      dockerfile: Dockerfile.db
+      context: ..
+      dockerfile: deploy/Dockerfile.db

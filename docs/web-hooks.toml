@@ -1,0 +1,15 @@
+[single_use]
+useKeyboardOpen = "its user is a feature, and features do not touch the browser"
+useMarquee = "its user is a feature, and features do not touch the browser"
+useNavigating = "its user is a feature, and features do not touch the browser"
+useWhenVisible = "its user is a feature, and features do not touch the browser"
+
+[same_name]
+
+[own_listeners]
+"server/resources/js/http/confirmation.ts" = "http stands below ui and may not import its store"
+"server/resources/js/http/resource.ts" = "http stands below ui and may not import its store"
+"server/resources/js/remote/host/session.ts" = "the tree of a plugin, more than a value"
+"server/resources/js/remote/realm/realm.ts" = "holds what ends with the realm, not listeners"
+"server/resources/js/ui/RichText/collab/session.ts" = "a session with a life of its own, more than a value"
+"server/resources/js/ui/RichText/document/session.ts" = "a session with a life of its own, more than a value"

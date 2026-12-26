@@ -83,7 +83,7 @@ pub fn extract_stream(kind: Kind, input: impl Read) -> Result<String, ExtractErr
         ));
     }
     let mut text = match kind {
-        Kind::Pdf => pdf::text(&bytes)?,
+        Kind::Pdf => pdf::text(bytes)?,
         Kind::Docx | Kind::Xlsx | Kind::Pptx => ooxml::text(kind, bytes)?,
     };
     if text.len() > MAX_TEXT_BYTES {

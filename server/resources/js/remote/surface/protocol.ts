@@ -1,7 +1,7 @@
 import { DATA_CHARS } from '@a-cloud/ui/contract'
 import type { Json } from '@a-cloud/ui/protocol'
 import * as v from 'valibot'
-import type { SurfaceFont, SurfaceTheme } from '@/ui/hooks/surfaceEnvironment'
+import type { SurfaceFont, SurfaceTheme } from '@/ui/dom/surfaceEnvironment'
 
 export type SurfaceStart = { data: Json; files: string[]; theme: SurfaceTheme; fonts: SurfaceFont[]; shortcuts: string[] }
 

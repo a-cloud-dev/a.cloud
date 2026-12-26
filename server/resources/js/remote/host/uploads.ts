@@ -1,19 +1,13 @@
+import { createStore } from '@/ui/store'
+
 export function createUploads() {
-  const listeners = new Set<() => void>()
-  let running = 0
-  const change = (by: number) => {
-    running += by
-    listeners.forEach((listener) => listener())
-  }
+  const { get, set, subscribe } = createStore(0)
   return {
-    count: () => running,
-    subscribe: (listener: () => void) => {
-      listeners.add(listener)
-      return () => listeners.delete(listener)
-    },
+    count: get,
+    subscribe,
     track: <T>(upload: Promise<T>): Promise<T> => {
-      change(1)
-      return upload.finally(() => change(-1))
+      set(get() + 1)
+      return upload.finally(() => set(get() - 1))
     },
   }
 }

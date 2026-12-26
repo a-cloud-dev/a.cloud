@@ -4,6 +4,7 @@ use std::sync::Arc;
 use acloud_core::Cloud;
 use acloud_core::plugins::DEFAULT_COMPONENT_SCOPE;
 use acloud_runtime::Caller;
+use laravel::http::Method;
 use laravel::inertia::{self, Props, props};
 use laravel::prelude::*;
 
@@ -12,6 +13,7 @@ use crate::http::handlers::plugin_api::caller;
 use crate::http::middleware::zone::{self, ResolvedZone};
 use crate::services::component_runtime::ComponentRuntime;
 use crate::services::opening;
+use crate::support::props::kept;
 use crate::support::{Account, notification_feed, plugin_page, views};
 
 const ONE_BADGE: &str = "x-acloud-badge";
@@ -25,64 +27,37 @@ impl inertia::Middleware for HandleInertiaRequests {
             .product_name
             .clone();
         let account: Option<Account> = request.user().await?;
-        let cloud = laravel::resolve::<Cloud>().await?;
+        let resolved = laravel::resolve::<Cloud>().await?;
+        let cloud = Cloud::clone(&resolved);
         let signed_in = account.as_ref().map(|account| account.user.id);
         let language = language_of(request);
         if let Some(user_id) = signed_in.filter(|_| states_a_language(request)) {
             cloud.profiles.remember_language(user_id, language).await?;
         }
-        let feed_cloud = cloud.clone();
-        let notifications = inertia::defer(
-            async move || -> laravel::Result<Option<acloud_api::NotificationFeed>> {
-                match signed_in {
-                    Some(user_id) => Ok(Some(
-                        notification_feed::feed(&feed_cloud, user_id, language).await?,
-                    )),
-                    None => Ok(None),
-                }
-            },
-        );
-
-        let preferences = preferences_prop(&cloud, signed_in);
         let zone = resolved_zone(request, &cloud).await?;
         let access = zone::access_context_view(&zone.snapshot, &zone.trust);
         let caller = account.as_ref().map(|account| caller(account, &zone));
-        let listed = Arc::new(opening::AppList::new());
-        let openers = openers_prop(request, &cloud, caller.clone(), signed_in, &listed);
-        let caller_of_badges = caller.clone();
-        let apps_cloud = cloud.clone();
-        let installed_apps = inertia::lazy(async move || {
-            opening::app_list(&apps_cloud, caller.clone(), &listed, language).await
-        });
-        let me_cloud = cloud.clone();
-        let me = inertia::lazy(async move || -> laravel::Result<Option<acloud_api::Me>> {
-            let Some(account) = account else {
-                return Ok(None);
-            };
-            let user_id = account.user.id;
-            let (usage, zone, avatar) = tokio::try_join!(
-                me_cloud.files.usage(user_id),
-                me_cloud.profiles.time_zone(user_id),
-                me_cloud.profiles.avatar_version(user_id),
-            )?;
-
-            Ok(Some(views::me(&account.user, usage, zone, avatar)))
-        });
-
-        let badges = badges_prop(request, &cloud, caller_of_badges);
-
         let ai_enabled = crate::ai::settings::load(&cloud).await.enabled;
-        let instance = inertia::lazy(async move || instance_info(&cloud).await);
         let password_min_length = acloud_core::users::minimum_password_length();
+        let me = me_prop(&cloud, account);
 
-        let mut shared = props! { product, aiEnabled => ai_enabled, access => access, installedApps => installed_apps, instance => instance, passwordMinLength => password_min_length, me => me, notifications => notifications, preferences => preferences };
-        if let Some(badges) = badges {
+        let mut shared = props! { product, aiEnabled => ai_enabled, access => access, passwordMinLength => password_min_length, me => me };
+        if request.header("x-inertia").is_none() {
+            shared = shared.with("language", language);
+        }
+        let person = Person {
+            cloud,
+            id: signed_in,
+            caller,
+            language,
+        };
+        if let Some(badges) = badges_prop(request, &person) {
             shared = shared.with("badges", badges);
         }
-        if let Some(openers) = openers {
-            shared = shared.with("openers", openers);
+        if let Some(notifications) = notifications_prop(&person) {
+            shared = shared.with("notifications", notifications);
         }
-        Ok(shared)
+        remembered(request, person, shared).await
     }
 
     fn error_page(&self) -> Option<&str> {
@@ -94,23 +69,138 @@ impl inertia::Middleware for HandleInertiaRequests {
     }
 }
 
-fn preferences_prop(cloud: &Cloud, person: Option<i64>) -> inertia::Prop {
-    let cloud = cloud.clone();
-    inertia::lazy(
-        async move || -> laravel::Result<Option<acloud_api::Preferences>> {
-            match person {
-                Some(user_id) => Ok(Some(acloud_api::Preferences {
-                    theme: cloud.home.theme(user_id).await?,
-                })),
-                None => Ok(None),
-            }
-        },
-    )
+#[derive(Clone)]
+struct Person {
+    cloud: Cloud,
+    id: Option<i64>,
+    caller: Option<Caller>,
+    language: &'static str,
 }
 
-fn badges_prop(request: &Request, cloud: &Cloud, caller: Option<Caller>) -> Option<inertia::Prop> {
-    let caller = caller?;
+fn me_prop(cloud: &Cloud, account: Option<Account>) -> inertia::Prop {
     let cloud = cloud.clone();
+    inertia::lazy(async move || -> laravel::Result<Option<acloud_api::Me>> {
+        let Some(account) = account else {
+            return Ok(None);
+        };
+        let user_id = account.user.id;
+        let (usage, zone, avatar) = tokio::try_join!(
+            cloud.files.usage(user_id),
+            cloud.profiles.time_zone(user_id),
+            cloud.profiles.avatar_version(user_id),
+        )?;
+
+        Ok(Some(views::me(&account.user, usage, zone, avatar)))
+    })
+}
+
+fn notifications_prop(person: &Person) -> Option<inertia::Prop> {
+    let user_id = person.id?;
+    let (cloud, language) = (person.cloud.clone(), person.language);
+    let feed =
+        inertia::defer(async move || notification_feed::feed(&cloud, user_id, language).await);
+    Some(feed.once_as(format!("notifications:{user_id}:{language}")))
+}
+
+async fn remembered(request: &Request, person: Person, shared: Props) -> laravel::Result<Props> {
+    let listed = Arc::new(opening::AppList::new());
+    let files = shows_files(request.path());
+    let Some(user_id) = person.id else {
+        let cloud = person.cloud;
+        return Ok(shared.with(
+            "instance",
+            inertia::lazy(async move || instance_info(&cloud).await),
+        ));
+    };
+    if !shows_a_whole_page(request) {
+        return Ok(on_request(person, user_id, &listed, files, shared));
+    }
+    let (instance, apps, preferences) = tokio::try_join!(
+        instance_info(&person.cloud),
+        app_list(&person, &listed),
+        preferences_of(&person.cloud, user_id),
+    )?;
+    let mut shared = shared
+        .with("instance", kept("instance", instance)?)
+        .with("installedApps", kept("installedApps", apps)?)
+        .with("preferences", kept("preferences", preferences)?);
+    if files {
+        let openers = openers_of(&person, user_id, &listed).await?;
+        shared = shared.with("openers", kept("openers", openers)?);
+    }
+    Ok(shared)
+}
+
+fn on_request(
+    person: Person,
+    user_id: i64,
+    listed: &Arc<opening::AppList>,
+    files: bool,
+    shared: Props,
+) -> Props {
+    let (for_instance, for_apps, for_preferences) =
+        (person.cloud.clone(), person.clone(), person.cloud.clone());
+    let apps_listed = Arc::clone(listed);
+    let mut shared = shared
+        .with(
+            "instance",
+            inertia::lazy(async move || instance_info(&for_instance).await),
+        )
+        .with(
+            "installedApps",
+            inertia::lazy(async move || app_list(&for_apps, &apps_listed).await),
+        )
+        .with(
+            "preferences",
+            inertia::lazy(async move || preferences_of(&for_preferences, user_id).await),
+        );
+    if files {
+        let listed = Arc::clone(listed);
+        shared = shared.with(
+            "openers",
+            inertia::lazy(async move || openers_of(&person, user_id, &listed).await),
+        );
+    }
+    shared
+}
+
+async fn app_list(
+    person: &Person,
+    listed: &opening::AppList,
+) -> laravel::Result<Vec<acloud_api::InstalledApp>> {
+    opening::app_list(
+        &person.cloud,
+        person.caller.clone(),
+        listed,
+        person.language,
+    )
+    .await
+}
+
+async fn openers_of(
+    person: &Person,
+    user_id: i64,
+    listed: &opening::AppList,
+) -> laravel::Result<acloud_api::Openers> {
+    opening::shared(
+        &person.cloud,
+        person.caller.clone(),
+        Some(user_id),
+        listed,
+        person.language,
+    )
+    .await
+}
+
+async fn preferences_of(cloud: &Cloud, user_id: i64) -> laravel::Result<acloud_api::Preferences> {
+    Ok(acloud_api::Preferences {
+        theme: cloud.home.theme(user_id).await?,
+    })
+}
+
+fn badges_prop(request: &Request, person: &Person) -> Option<inertia::Prop> {
+    let caller = person.caller.clone()?;
+    let cloud = person.cloud.clone();
     let only = request.header(ONE_BADGE).map(str::to_owned);
     let counted =
         inertia::defer(async move || app_badges(&cloud, caller.clone(), only.clone()).await);
@@ -145,23 +235,7 @@ async fn app_badges(
     }
 }
 
-fn openers_prop(
-    request: &Request,
-    cloud: &Cloud,
-    caller: Option<Caller>,
-    person: Option<i64>,
-    listed: &Arc<opening::AppList>,
-) -> Option<inertia::Prop> {
-    let language = language_of(request);
-    shows_files(request.path()).then(|| {
-        let (cloud, listed) = (cloud.clone(), Arc::clone(listed));
-        inertia::lazy(async move || {
-            opening::shared(&cloud, caller.clone(), person, &listed, language).await
-        })
-    })
-}
-
-fn language_of(request: &Request) -> &'static str {
+pub(crate) fn language_of(request: &Request) -> &'static str {
     plugin_page::language(request.header("cookie"), request.header("accept-language"))
 }
 
@@ -172,11 +246,24 @@ fn states_a_language(request: &Request) -> bool {
             .is_some_and(|cookies| cookies.contains("acloud.locale="))
 }
 
+fn shows_a_whole_page(request: &Request) -> bool {
+    let asks_for_a_document = request
+        .header("accept")
+        .is_none_or(|accepted| accepted.contains("text/html"));
+    request.method() == Method::GET
+        && request.header("x-plugin-call").is_none()
+        && request.header("x-inertia-partial-component").is_none()
+        && (request.header("x-inertia").is_some() || asks_for_a_document)
+}
+
 fn shows_files(path: &str) -> bool {
     path == "/files" || path.starts_with("/files/") || path == "/account/app-files"
 }
 
-async fn resolved_zone(request: &Request, cloud: &Cloud) -> laravel::Result<ResolvedZone> {
+pub(crate) async fn resolved_zone(
+    request: &Request,
+    cloud: &Cloud,
+) -> laravel::Result<ResolvedZone> {
     if let Some(resolved) = request.extension::<ResolvedZone>() {
         return Ok(resolved.clone());
     }

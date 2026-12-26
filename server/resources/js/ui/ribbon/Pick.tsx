@@ -1,4 +1,5 @@
 import type { RibbonSmall } from '@a-cloud/ui/ribbon'
+import { useT } from '@/i18n'
 import { Combobox } from '../kit/Combobox'
 import { Select } from '../kit/Select'
 import { Stepper } from '../kit/Stepper'
@@ -17,7 +18,8 @@ function typedValue(free: 'number' | 'text' | undefined, typed: string): string 
 }
 
 export function Pick({ control }: { control: Of<'select'> }) {
-  const { command, preview, texts } = useRibbon()
+  const { command, preview } = useRibbon()
+  const t = useT()
   const state = useValue(control.id)
   if (state.hidden) return null
   const width = { narrow: 64, wide: 160 }[control.width ?? 'wide']
@@ -35,21 +37,22 @@ export function Pick({ control }: { control: Of<'select'> }) {
       {control.typing || control.free ? (
         <Combobox label={label} variant="plain" width={width} popupWidth={Math.max(width, 176)} disabled={state.disabled} value={value} options={options} onChange={pick} onHighlight={highlight} onTyped={control.free ? taken : undefined} typedWins={control.free === 'number'} />
       ) : (
-        <Select label={state.mixed ? `${label}: ${texts.mixed}` : label} field width={width} disabled={state.disabled} value={value} options={options} onChange={pick} onHighlight={highlight} />
+        <Select label={state.mixed ? `${label}: ${t('ribbon.mixed')}` : label} field width={width} disabled={state.disabled} value={value} options={options} onChange={pick} onHighlight={highlight} />
       )}
     </span>
   )
 }
 
 export function Count({ control }: { control: Of<'stepper'> }) {
-  const { command, texts } = useRibbon()
+  const { command } = useRibbon()
+  const t = useT()
   const state = useValue(control.id)
   if (state.hidden) return null
   const label = state.label ?? control.label
   return (
     <span data-ribbon-item data-tip={control.tip ?? control.label} className="inline-flex items-center gap-1 text-sm">
       {label}
-      <Stepper label={label} unit={control.unit} value={Number(state.value ?? control.min)} min={control.min} max={control.max} step={control.step} decreaseLabel={texts.decrease(label)} increaseLabel={texts.increase(label)} onChange={(next) => command(control.id, String(next))} />
+      <Stepper label={label} unit={control.unit} value={Number(state.value ?? control.min)} min={control.min} max={control.max} step={control.step} decreaseLabel={t('ribbon.decrease', { label: label })} increaseLabel={t('ribbon.increase', { label: label })} onChange={(next) => command(control.id, String(next))} />
     </span>
   )
 }

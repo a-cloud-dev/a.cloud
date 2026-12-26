@@ -8,11 +8,13 @@ mod contract_types;
 mod core_roots;
 mod escapes;
 mod feature_map;
+mod history;
 mod hygiene;
 mod inertia;
 mod laravel;
 mod laravel_extractors;
 mod laravel_inputs;
+mod licences;
 mod manifests;
 mod paths;
 mod plugin_setup;
@@ -25,6 +27,7 @@ mod size;
 mod test_programs;
 mod tests_ref;
 mod vendored;
+mod web_hooks;
 
 use crate::error::{Error, Result};
 use crate::repo::Repo;
@@ -71,6 +74,14 @@ pub const ALL: &[Check] = &[
     Check {
         name: "radius",
         run: radius::run,
+    },
+    Check {
+        name: "licences",
+        run: licences::run,
+    },
+    Check {
+        name: "web-hooks",
+        run: web_hooks::run,
     },
     Check {
         name: "app-logic",

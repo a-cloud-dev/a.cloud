@@ -4,14 +4,13 @@ import { useLocale } from '@/i18n'
 import { Button, IconButton } from '@/ui/Button'
 import { Dialog } from '@/ui/Dialog'
 import { Drawer } from '@/ui/Drawer'
-import { EmojiPicker } from '@/ui/EmojiPicker'
 import { TextField } from '@/ui/Fields'
 import { FileNodePicker } from '@/ui/FileNodePicker'
 import { ColorPicker, GridPicker, ToolbarButton } from '@/ui/kit'
 import { Menu } from '@/ui/Menu'
 import { Popover } from '@/ui/Popover'
 import { SuggestMenu } from '@/ui/SuggestMenu'
-import { Cell, Group, noop, Row } from './Cell'
+import { Cell, Group, Row } from './Cell'
 import { MENU } from './entries'
 
 export function Overlays() {
@@ -37,7 +36,6 @@ export function Overlays() {
         <Row>
           <ToolbarButton icon={PaletteIcon} label="Colours" menu onClick={(event) => setColorAnchor(event.currentTarget)} />
           <ToolbarButton icon={SheetIcon} label="Table size" menu onClick={(event) => setGridAnchor(event.currentTarget)} />
-          <EmojiPicker label="Emoji" onPick={noop} />
         </Row>
         <Popover target={colorAnchor} onOpenChange={() => setColorAnchor(null)} label="Colours" padding="roomy">
           <ColorPicker value={color} documentColors={['#1a73e8', '#d93025']} resetLabel={de ? 'Zurücksetzen' : 'Reset'} documentLabel={de ? 'Im Dokument' : 'Document'} customLabel={de ? 'Eigene Farbe' : 'Custom'} addLabel={de ? 'Hinzufügen' : 'Add'} onPick={(next) => { setColor(next); setColorAnchor(null) }} />
@@ -48,7 +46,7 @@ export function Overlays() {
       </Cell>
       <Cell title="Suggestion list">
         <Button variant="outlined" onClick={(event) => setSuggestAt(suggestAt ? null : event.currentTarget.getBoundingClientRect())}>{de ? 'Vorschläge zeigen' : 'Show suggestions'}</Button>
-        <SuggestMenu open={suggestAt !== null} rect={suggestAt} label="Suggestions" active={1} emptyText="Nothing found" onPick={() => setSuggestAt(null)} items={[
+        <SuggestMenu open={suggestAt !== null} rect={suggestAt} label="Suggestions" active={1} emptyText="Nothing found" onPick={() => setSuggestAt(null)} onClose={() => setSuggestAt(null)} items={[
           { id: 'h1', label: de ? 'Überschrift 1' : 'Heading 1', description: de ? 'Große Überschrift' : 'Large heading', icon: FileTextIcon, group: 'Text' },
           { id: 'tb', label: de ? 'Tabelle' : 'Table', description: de ? 'Zeilen und Spalten' : 'Rows and columns', icon: SheetIcon, group: 'Text' },
           { id: 'cd', label: 'Code', icon: CodeIcon, group: de ? 'Blöcke' : 'Blocks' },

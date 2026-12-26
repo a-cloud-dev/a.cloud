@@ -2,7 +2,6 @@ import { useState, type ReactNode } from 'react'
 import { TreeDemo } from './TreeDemo'
 import { ScheduleDemo } from './ScheduleDemo'
 import { AccessDemo } from './AccessDemo'
-import { CropperDemo } from './CropperDemo'
 
 function Part({ name, children }: { name: string; children: ReactNode }) {
   return (
@@ -22,7 +21,6 @@ export function SharedComponents({ isGerman }: { isGerman: boolean }) {
       <Part name="Callbacks"><ol role="log" className="m-0 list-none p-0 font-mono text-xs">{log.map((line, index) => <li key={`${log.length - index}:${line}`} className="truncate">{line}</li>)}</ol></Part>
       <Part name="ScheduleGrid"><ScheduleDemo isGerman={isGerman} say={say} /></Part>
       <Part name="AccessDialog"><AccessDemo isGerman={isGerman} say={say} /></Part>
-      <Part name="ImageCropper"><CropperDemo isGerman={isGerman} say={say} /></Part>
     </main>
   )
 }

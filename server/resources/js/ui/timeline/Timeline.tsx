@@ -1,6 +1,8 @@
 import { useId, useReducer, type CSSProperties } from 'react'
+import { useT } from '@/i18n'
 import { Empty } from '../Empty'
-import { useFocusRequest, useTimelineView } from '../hooks/useTimelineView'
+import { useFocusRequest } from '../hooks/useFocusRequest'
+import { useTimelineView } from './useTimelineView'
 import { useIsPhone } from '../hooks/useMediaQuery'
 import { SegmentedControl } from '../SegmentedControl'
 import { cn } from '../shadcn/utils'
@@ -36,7 +38,8 @@ const merge = (state: State, change: Partial<State>): State => ({ ...state, ...c
 
 const FRESH: State = { folds: new Map(), draft: null, linking: null, active: null, request: null, picked: null, hovered: null, drop: null, said: '' }
 
-export function Timeline({ label, column, scale, today, rows, links = [], markers = [], empty, format, texts, onMove, onOpen, onLink, onUnlink, onReorder, onScale }: TimelineProps) {
+export function Timeline({ label, column, scale, today, rows, links = [], markers = [], empty, format, onMove, onOpen, onLink, onUnlink, onReorder, onScale }: TimelineProps) {
+  const t = useT()
   const [{ folds, draft, linking, active, request, picked, hovered, drop, said }, patch] = useReducer(merge, FRESH)
   const setDraft = (next: Draft | null) => patch({ draft: next })
   const setLinking = (next: Linking | null) => patch({ linking: next })
@@ -67,7 +70,7 @@ export function Timeline({ label, column, scale, today, rows, links = [], marker
   const head = headOf(markers)
   const reorder = onReorder
     ? (move: Reorder) => {
-        patch({ said: texts.moved(byId.get(move.id)?.title ?? ''), folds: move.parent === null ? folds : new Map(folds).set(move.parent, false) })
+        patch({ said: t('plugin.timeline.moved', { title: byId.get(move.id)?.title ?? '' }), folds: move.parent === null ? folds : new Map(folds).set(move.parent, false) })
         onReorder(move)
       }
     : undefined
@@ -91,12 +94,12 @@ export function Timeline({ label, column, scale, today, rows, links = [], marker
     width,
   }
   const seen = [left, left + (viewWidth || VIEWPORT) - columnWidth] as const
-  const saying = linking && linking.x === undefined ? texts.linking(byId.get(linking.from)?.title ?? '', byId.get(linking.to)?.title ?? '') : draft ? `${byId.get(draft.id)?.title ?? ''}: ${format.day(draft.span.start)} – ${format.day(draft.span.end)}` : said
+  const saying = linking && linking.x === undefined ? t('plugin.timeline.linking', { from: byId.get(linking.from)?.title ?? '', to: byId.get(linking.to)?.title ?? '' }) : draft ? `${byId.get(draft.id)?.title ?? ''}: ${format.day(draft.span.start)} – ${format.day(draft.span.end)}` : said
 
   return (
     <div className="grid min-w-0 grid-cols-[minmax(0,1fr)]">
       {rows.length === 0 ? <Empty layout="note" title={empty ?? label} /> : null}
-      {onScale ? <SegmentedControl label={texts.scale} value={scale} onChange={onScale} items={SCALES.map((id) => ({ id, label: texts[id] }))} className="mb-2 justify-self-end" /> : null}
+      {onScale ? <SegmentedControl label={t('plugin.timeline.scale')} value={scale} onChange={onScale} items={SCALES.map((id) => ({ id, label: t(`plugin.timeline.${id}`) }))} className="mb-2 justify-self-end" /> : null}
       <div
         ref={ref}
         data-slot="timeline"
@@ -106,7 +109,7 @@ export function Timeline({ label, column, scale, today, rows, links = [], marker
         style={sticky(columnWidth, head)}
       >
         <div className="relative" style={{ width: columnWidth + width, height: head + height }}>
-          <Header column={column} columnWidth={columnWidth} scale={scale} window={window} dayWidth={dayWidth} today={today} format={format} todayLabel={texts.today} onToday={() => showDay(today)} markers={markers} />
+          <Header column={column} columnWidth={columnWidth} scale={scale} window={window} dayWidth={dayWidth} today={today} format={format} todayLabel={t('plugin.timeline.today')} onToday={() => showDay(today)} markers={markers} />
           <div
             data-slot="timeline-body"
             className={cn('relative', hovered !== null && 'cursor-pointer [&_*]:cursor-pointer')}
@@ -138,9 +141,9 @@ export function Timeline({ label, column, scale, today, rows, links = [], marker
                 const span = spanOf(row)
                 return (
                   <div key={row.id} role="row" data-row={row.id} aria-level={line.depth + 1} aria-rowindex={at + 1} aria-expanded={line.parent ? isOpen(row) : undefined} className={cn('group/row absolute flex hover:bg-muted/40', drop?.move.id === row.id && 'opacity-40')} style={{ top: at * ROW, height: ROW, width: columnWidth + width }} onFocus={() => patch({ active: row.id })}>
-                    <NameCell line={line} indent={phone ? 8 : 14} width={columnWidth} open={isOpen(row)} active={row.id === current} texts={texts} onFold={() => fold(row)} onOpen={onOpen ? () => onOpen(row.id) : undefined} onKey={(event) => keys.onName(event, line)} onGrab={onReorder ? (event, grip) => grab.down(event, row.id, grip) : undefined} target={drop?.into === row.id} />
+                    <NameCell line={line} indent={phone ? 8 : 14} width={columnWidth} open={isOpen(row)} active={row.id === current} onFold={() => fold(row)} onOpen={onOpen ? () => onOpen(row.id) : undefined} onKey={(event) => keys.onName(event, line)} onGrab={onReorder ? (event, grip) => grab.down(event, row.id, grip) : undefined} target={drop?.into === row.id} />
                     <div role="gridcell" className="relative shrink-0" style={{ width }}>
-                      {span ? <Away span={span} from={range.from} dayWidth={dayWidth} seen={seen} label={texts.show(row.title)} onShow={() => showDay(span.start)} /> : null}
+                      {span ? <Away span={span} from={range.from} dayWidth={dayWidth} seen={seen} label={t('plugin.timeline.show', { title: row.title })} onShow={() => showDay(span.start)} /> : null}
                       <Track
                         row={row}
                         span={span}
@@ -152,7 +155,7 @@ export function Timeline({ label, column, scale, today, rows, links = [], marker
                         draft={draft?.id === row.id}
                         drawing={draft?.id === row.id && draft.drawing === true}
                         format={format}
-                        drawLabel={texts.draw(row.title)}
+                        drawLabel={t('plugin.timeline.draw', { title: row.title })}
                         describedBy={helpId}
                         movable={onMove !== undefined}
                         linkable={onLink !== undefined}
@@ -174,7 +177,7 @@ export function Timeline({ label, column, scale, today, rows, links = [], marker
               <UnlinkButton
                 picked={picked}
                 column={columnWidth}
-                label={texts.unlink(byId.get(picked.source)?.title ?? '', byId.get(picked.target)?.title ?? '')}
+                label={t('plugin.timeline.unlink', { from: byId.get(picked.source)?.title ?? '', to: byId.get(picked.target)?.title ?? '' })}
                 onRemove={unlinking.remove}
                 onKey={unlinking.onKey}
                 onLeave={() => {
@@ -186,7 +189,7 @@ export function Timeline({ label, column, scale, today, rows, links = [], marker
         </div>
       </div>
       <p id={helpId} className="sr-only">
-        {texts.help}
+        {t('plugin.timeline.help')}
       </p>
       <span aria-live="polite" className="sr-only">
         {saying}

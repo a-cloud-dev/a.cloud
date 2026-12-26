@@ -85,6 +85,36 @@ async fn an_app_is_found_installed_and_shown_with_its_own_artwork() {
     assert_members_are_refused(&world, &view).await;
 }
 
+#[tokio::test]
+async fn an_app_shows_the_licences_it_was_packed_with() {
+    const TEXTS: &str = "Open source software in chain-tail";
+    let mut packed = release(TAIL, "1.0.0", Fixture::Tail);
+    packed
+        .assets
+        .push(("THIRD-PARTY-LICENCES.txt", TEXTS.as_bytes().to_vec()));
+    let bare = release(MIDDLE, "1.0.0", Fixture::Middle);
+    let (world, _shelf) = stocked(&[packed, bare]).await;
+
+    world.take_offer(TAIL).await;
+
+    let shown = |id: &str| {
+        let path = format!("/store/apps/{id}");
+        let world = &world;
+        async move { world.page(&path, "store/App", "app").await["licencesUrl"].clone() }
+    };
+    assert_eq!(shown(MIDDLE).await, Value::Null);
+    let address = shown(TAIL).await;
+    let address = address.as_str().expect("an address");
+    assert_served_sandboxed(&world, address, "text/plain; charset=utf-8").await;
+    let served = world
+        .app
+        .get(address)
+        .acting_as(&world.admin)
+        .header("x-acloud-zone", "admin")
+        .await;
+    assert_eq!(served.text(), TEXTS);
+}
+
 async fn assert_served_sandboxed(world: &World, url: &str, media_type: &str) {
     let served = world
         .app

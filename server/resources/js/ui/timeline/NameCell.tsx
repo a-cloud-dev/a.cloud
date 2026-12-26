@@ -1,14 +1,16 @@
 import { GripVerticalIcon } from 'lucide-react'
 import type { KeyboardEvent, PointerEvent } from 'react'
+import { useT } from '@/i18n'
 import { ExpandButton } from '../StateButtons'
 import { cn } from '../shadcn/utils'
 import { SIGNAL_BG } from '../theme/signal'
 import type { Line } from './rows'
-import { type TimelineRow, type TimelineTexts } from './types'
+import { type TimelineRow } from './types'
 
-type Props = { line: Line<TimelineRow>; width: number; indent: number; open: boolean; active: boolean; texts: TimelineTexts; onFold: () => void; onOpen?: () => void; onKey: (event: KeyboardEvent) => void; onGrab?: (event: PointerEvent<HTMLElement>, grip: boolean) => void; target: boolean }
+type Props = { line: Line<TimelineRow>; width: number; indent: number; open: boolean; active: boolean; onFold: () => void; onOpen?: () => void; onKey: (event: KeyboardEvent) => void; onGrab?: (event: PointerEvent<HTMLElement>, grip: boolean) => void; target: boolean }
 
-export function NameCell({ line, width, indent, open, active, texts, onFold, onOpen, onKey, onGrab, target }: Props) {
+export function NameCell({ line, width, indent, open, active, onFold, onOpen, onKey, onGrab, target }: Props) {
+  const t = useT()
   const { row, depth, parent } = line
   return (
     <div
@@ -19,7 +21,7 @@ export function NameCell({ line, width, indent, open, active, texts, onFold, onO
       style={{ width, paddingLeft: 4 + depth * indent }}
     >
       {parent ? (
-        <ExpandButton open={open} label={open ? texts.fold(row.title) : texts.unfold(row.title)} onClick={onFold} />
+        <ExpandButton open={open} label={t(open ? 'plugin.timeline.fold' : 'plugin.timeline.unfold', { title: row.title })} onClick={onFold} />
       ) : (
         <span aria-hidden className="w-2 shrink-0 sm:w-7" />
       )}

@@ -7,7 +7,7 @@ import { Avatar } from '@/ui/Avatar'
 import { Button, IconButton } from '@/ui/Button'
 import { TextField } from '@/ui/Fields'
 import { Skeleton } from '@/ui/Skeleton'
-import { notifyError } from '@/ui/hooks/snackbar'
+import { notifyError } from '@/ui/dom/snackbar'
 import { useAsyncResult } from '@/ui/hooks/useAsyncResult'
 
 type Draft = { revision: number; text: string; busy: boolean }

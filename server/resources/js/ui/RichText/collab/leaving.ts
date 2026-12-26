@@ -1,5 +1,5 @@
 import { later } from '../../timers'
-import { beforeUnload, whenPageEnds } from '../../hooks/beforeUnload'
+import { beforeUnload, whenPageEnds } from '../../dom/beforeUnload'
 
 export type Leaver = { hurry: () => void; handOver: (epoch: unknown) => Uint8Array | null }
 

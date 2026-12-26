@@ -3,13 +3,11 @@ import { prosemirrorToYXmlFragment } from 'y-prosemirror'
 import * as Y from 'yjs'
 import { DOCUMENT_BYTES } from '@a-cloud/ui/protocol'
 import { validateDocument } from '../document/validate'
-import { richTextLabels } from '../labels'
 import type { DocNode } from '../model/wire'
 import { createLiveText } from './live'
 import { inPieces } from './wire'
 
 const EVIL = '100pt;position:fixed;top:0;left:0'
-const labels = richTextLabels((key) => key)
 const hostile = [EVIL, 'javascript:alert(1)']
 
 async function sharedWith() {
@@ -30,7 +28,6 @@ async function sharedWith() {
       return { send, presence: async () => undefined, hurry: () => undefined, snapshot: async () => true, leave: () => undefined }
     },
     value: () => null,
-    labels: () => labels,
     onSave: (value) => saved.push(value),
     onRefused: () => undefined,
     newName: () => 'name',

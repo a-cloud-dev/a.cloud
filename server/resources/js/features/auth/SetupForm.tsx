@@ -1,5 +1,4 @@
 import { useForm, usePage } from '@inertiajs/react'
-import { MIN_PASSWORD_LENGTH } from '@/limits'
 import { useT } from '@/i18n'
 import { serverError } from '@/i18n/serverErrors'
 import { Button } from '@/ui/Button'
@@ -8,10 +7,10 @@ import { AuthLayout } from './AuthLayout'
 
 export function SetupForm() {
   const t = useT()
-  const { product } = usePage().props
+  const { product, passwordMinLength } = usePage().props
   const form = useForm({ displayName: '', username: '', password: '', confirm: '' })
   const { data, setData, errors, processing } = form
-  const tooShort = data.password.length > 0 && data.password.length < MIN_PASSWORD_LENGTH
+  const tooShort = data.password.length > 0 && data.password.length < passwordMinLength
   const mismatch = data.confirm.length > 0 && data.confirm !== data.password
   return (
     <AuthLayout title={t('auth.setup.title', { product })} subtitle={t('auth.setup.subtitle')}>
@@ -32,8 +31,8 @@ export function SetupForm() {
           value={data.password}
           onChange={(event) => setData('password', event.target.value)}
           autoComplete="new-password"
-          helper={t('auth.setup.passwordHint', { n: MIN_PASSWORD_LENGTH })}
-          error={tooShort ? t('auth.setup.passwordShort', { n: MIN_PASSWORD_LENGTH }) : serverError(t, errors.password)}
+          helper={t('auth.setup.passwordHint', { n: passwordMinLength })}
+          error={tooShort ? t('auth.setup.passwordShort', { n: passwordMinLength }) : serverError(t, errors.password)}
           required
         />
         <TextField label={t('auth.setup.confirm')} type="password" value={data.confirm} onChange={(event) => setData('confirm', event.target.value)} autoComplete="new-password" error={mismatch ? t('auth.setup.mismatch') : null} required />

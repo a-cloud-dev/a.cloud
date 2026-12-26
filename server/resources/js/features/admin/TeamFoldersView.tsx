@@ -1,13 +1,11 @@
-import { useState, type FormEvent } from 'react'
-import { router } from '@inertiajs/react'
+import { useState } from 'react'
 import type { GroupView, StorageSummaryView, TeamFolderView } from '@/types/api'
 import { useT } from '@/i18n'
-import { serverError } from '@/i18n/serverErrors'
 import { Button } from '@/ui/Button'
 import { Callout } from '@/ui/Callout'
-import { Dialog, DialogActions } from '@/ui/Dialog'
 import { Empty } from '@/ui/Empty'
 import { TextField } from '@/ui/Fields'
+import { FormDialog } from '@/ui/FormDialog'
 import { List } from '@/ui/List'
 import { Page } from '@/ui/Page'
 import { Toolbar } from '@/ui/Toolbar'
@@ -16,29 +14,9 @@ import { TeamFolderCard } from './TeamFolderCard'
 import { bytesFromGigabytes } from './teamFolderQuota'
 import { PlusIcon } from 'lucide-react'
 
-const keep = { preserveScroll: true, preserveState: true } as const
-
 export function TeamFoldersView({ folders, groups, summary }: { folders: TeamFolderView[]; groups: GroupView[]; summary: StorageSummaryView }) {
   const t = useT()
   const [creating, setCreating] = useState(false)
-  const [error, setError] = useState<string | null>(null)
-
-  function create(event: FormEvent<HTMLFormElement>): void {
-    event.preventDefault()
-    const data = new FormData(event.currentTarget)
-    router.post(
-      '/admin/team-folders',
-      { name: String(data.get('name') ?? ''), quotaBytes: bytesFromGigabytes(String(data.get('quota') ?? '')) },
-      {
-        ...keep,
-        onSuccess: () => {
-          setCreating(false)
-          setError(null)
-        },
-        onError: (errors) => setError(serverError(t, errors.name ?? errors.quotaBytes) ?? t('error.generic')),
-      },
-    )
-  }
 
   const add = (
     <Button variant="filled" icon={PlusIcon} onClick={() => setCreating(true)}>
@@ -67,18 +45,23 @@ export function TeamFoldersView({ folders, groups, summary }: { folders: TeamFol
         )}
       </div>
       {creating ? (
-        <Dialog open onOpenChange={(open) => (open ? undefined : setCreating(false))} title={t('admin.teams.create')} description={t('admin.teams.createBody')} width={480}>
-          <form onSubmit={create} className="grid gap-3">
-            <TextField name="name" label={t('admin.teams.name')} required autoFocus error={error} />
-            <TextField name="quota" type="number" label={t('admin.teams.quota')} />
-            <DialogActions>
-              <Button onClick={() => setCreating(false)}>{t('common.cancel')}</Button>
-              <Button type="submit" variant="filled">
-                {t('admin.teams.create')}
-              </Button>
-            </DialogActions>
-          </form>
-        </Dialog>
+        <FormDialog
+          title={t('admin.teams.create')}
+          description={t('admin.teams.createBody')}
+          submit={t('admin.teams.create')}
+          action="/admin/team-folders"
+          method="post"
+          width={480}
+          transform={({ name, quota }) => ({ name, quotaBytes: bytesFromGigabytes(String(quota ?? '')) })}
+          onClose={() => setCreating(false)}
+        >
+          {(error) => (
+            <>
+              <TextField name="name" label={t('admin.teams.name')} required autoFocus error={error('name')} />
+              <TextField name="quota" type="number" label={t('admin.teams.quota')} error={error('quotaBytes')} />
+            </>
+          )}
+        </FormDialog>
       ) : null}
     </Page>
   )

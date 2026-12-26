@@ -1,5 +1,4 @@
 import { Head } from '@inertiajs/react'
-import type { ReactNode } from 'react'
 import type { FileEntry } from '@/types/api'
 import SuiteLayout from '@/layouts/SuiteLayout'
 import { FilesBrowser } from '@/features/files'
@@ -21,4 +20,4 @@ export default function Collection({ collection, entries, query = '' }: Props) {
   )
 }
 
-Collection.layout = (page: ReactNode) => <SuiteLayout>{page}</SuiteLayout>
+Collection.layout = SuiteLayout

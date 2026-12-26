@@ -14,25 +14,11 @@ export type GraphEdge = { source: string; target: string; label?: string }
 
 export type View = { x: number; y: number; k: number }
 
-export type GraphTexts = {
-  help: string
-  add: string
-  zoomIn: string
-  zoomOut: string
-  fit: string
-  unlink: (from: string, to: string) => string
-  linking: (from: string, to: string) => string
-  moves: (label: string, to: string) => string
-  to: (to: string) => string
-  none: string
-}
-
 export type GraphProps = {
   label: string
   nodes: readonly GraphNode[]
   edges: readonly GraphEdge[]
   empty?: string
-  texts: GraphTexts
   onMove?: (id: string, place: Place) => void
   onConnect?: (from: string, to: string) => void
   onDisconnect?: (from: string, to: string) => void

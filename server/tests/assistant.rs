@@ -57,8 +57,13 @@ async fn the_assistant_shows_no_picture_its_person_may_not_read(app: Application
         "clearApiKey": false, "confirmation": "write_only",
         "disabledApps": [], "allowExternalMcp": false,
     });
-    let saved = app.put("/admin/ai").acting_as(&admin).json(settings);
-    saved.await.assert_ok();
+    app.put("/admin/ai")
+        .acting_as(&admin)
+        .from("/admin/ai")
+        .json(settings)
+        .header("accept", support::VISIT)
+        .await
+        .assert_redirect_back_without_errors();
     assert_eq!(pictures_shown(&app, &person).await, 1);
 
     let rule = RuleFields {

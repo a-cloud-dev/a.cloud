@@ -1,22 +1,9 @@
-import { useSyncExternalStore } from 'react'
+import { createStore, useStore } from '@/ui/store'
 
 type Overlay = 'palette' | 'help' | 'notifications' | null
 
-let current: Overlay = null
-const listeners = new Set<() => void>()
+const overlay = createStore<Overlay>(null)
 
-export function openOverlay(next: Overlay): void {
-  current = next
-  listeners.forEach((listener) => listener())
-}
+export const openOverlay = overlay.set
 
-export function useOverlay(): Overlay {
-  return useSyncExternalStore(
-    (listener) => {
-      listeners.add(listener)
-      return () => listeners.delete(listener)
-    },
-    () => current,
-    () => null,
-  )
-}
+export const useOverlay = (): Overlay => useStore(overlay)

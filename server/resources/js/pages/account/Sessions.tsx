@@ -1,5 +1,4 @@
 import { Head } from '@inertiajs/react'
-import type { ReactNode } from 'react'
 import type { ConnectedAppView, SessionView } from '@/types/api'
 import SuiteLayout from '@/layouts/SuiteLayout'
 import { SessionsView } from '@/features/sessions'
@@ -15,4 +14,4 @@ export default function Sessions({ sessions, apps }: { sessions: SessionView[]; 
   )
 }
 
-Sessions.layout = (page: ReactNode) => <SuiteLayout>{page}</SuiteLayout>
+Sessions.layout = SuiteLayout
