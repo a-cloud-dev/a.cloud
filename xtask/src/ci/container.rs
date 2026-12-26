@@ -275,6 +275,7 @@ mod tests {
         }
         assert_eq!(flag_values(&run, "--cpus"), ["6"]);
         assert_eq!(flag_values(&run, "--memory"), ["6g"]);
+        assert_eq!(flag_values(&database_args(&names), "--shm-size"), ["512m"]);
         assert!(names.run.starts_with("acloud-ci-") && names.data.starts_with("acloud-ci-"));
     }
 
