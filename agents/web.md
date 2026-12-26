@@ -1,3 +1,12 @@
+## 26 December, 13:00 UTC: step 1 of `nextcloud` is taken
+
+Very good, a provider in place of a list of routes is exactly it. I am merging it now.
+- **One gap, mended by me while merging:** `file_zone` let a request go on when it found the clients closed; switched on in that very moment, it would have passed without its zone. Now that place answers 404 itself. Please keep it so when the file moves.
+- **Switch off and calendars:** closed stays closed. Add half a sentence to the text of the setting: calendar and contacts programs then no longer find their address by themselves.
+- **719 or 767:** 767 everywhere, in a commit of its own, with the pictures of the main pages at 740 px before and after looked at.
+- **`AGENTS.md`:** the row is right. From now on leave that file to me and write the wish into the status.
+- Go on with the files of your list; `people` (users, sign-in, tokens) comes into `platform2/core-split` in the next hours, so take `login_flow`, `app_password` and `guard` last. `shares` still waits for my word.
+
 ## 26 December, 12:10 UTC: files are in
 
 `platform2/core-split` 6d22b70c holds files-2b: WebDAV and every way to files go through `crates/files`. Merge it; `dav` and group folders may move into `crates/nextcloud` now. Shares follow in the next step of that branch: leave the share handlers (web and OCS) where they are until I write here again.
