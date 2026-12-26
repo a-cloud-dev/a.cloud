@@ -7,6 +7,7 @@ import { ConfirmDialog } from '@/ui/ConfirmDialog'
 import { Empty } from '@/ui/Empty'
 import { Item, List } from '@/ui/List'
 import { StatusChip } from '@/ui/kit/StatusChip'
+import { closes } from '@/ui/closes'
 import { Trash2Icon } from 'lucide-react'
 import { AddServerDialog } from './AddServerDialog'
 import { addressOf, nameOf, problemOf } from './serverState'
@@ -30,7 +31,7 @@ function Row({ id, server }: RowProps) {
   const [asking, setAsking] = useState<'remove' | 'allow' | null>(null)
   const name = nameOf(server)
   const problem = problemOf(server)
-  const close = () => setAsking(null)
+  const close = () => setAsking(closes(asking))
   const remove = () => router.delete(addressOf(id), { data: { host: server.host, port: server.port }, preserveScroll: true, onFinish: close })
   const allow = () => router.put(`${addressOf(id)}/network`, { host: server.host, port: server.port }, { preserveScroll: true, onFinish: close })
   const found = server.addresses.join(', ')

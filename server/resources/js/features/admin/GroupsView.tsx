@@ -13,6 +13,7 @@ import { NameField } from '@/ui/NameField'
 import { Page } from '@/ui/Page'
 import { Toolbar } from '@/ui/Toolbar'
 import { SignalIcon } from '@/ui/kit'
+import { closes } from '@/ui/closes'
 import { Trash2Icon, UserPlusIcon, UsersRoundIcon } from 'lucide-react'
 
 export function GroupsView({ groups }: { groups: GroupView[] }) {
@@ -81,7 +82,7 @@ export function GroupsView({ groups }: { groups: GroupView[] }) {
                     confirmLabel={t('admin.users.delete')}
                     cancelLabel={t('common.cancel')}
                     onCancel={() => setRemoving(null)}
-                    onConfirm={() => router.delete(`/admin/groups/${group.id}`, { preserveScroll: true, onSuccess: () => setRemoving(null) })}
+                    onConfirm={() => router.delete(`/admin/groups/${group.id}`, { preserveScroll: true, onSuccess: () => setRemoving(closes(removing)) })}
                   />
                 ) : null
               }

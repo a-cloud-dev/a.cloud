@@ -1,7 +1,8 @@
 import { later } from '../../timers'
 import { beforeUnload, whenPageEnds } from '../../dom/beforeUnload'
+import { keepWords, takeWords, type Words } from './keptWords'
 
-export type Leaver = { hurry: () => void; handOver: (epoch: unknown) => Uint8Array | null }
+export type Leaver = { hurry: () => void; handOver: (epoch: unknown) => Uint8Array | null; unsent: () => Words | null }
 
 const unsent = new Set<Leaver>()
 let gone: readonly { place: string; leaver: Leaver }[] = []
@@ -11,6 +12,11 @@ let waiting: readonly (() => void)[] = []
 let releases: readonly (() => void)[] = []
 
 const sendAll = (): void => unsent.forEach((leaver) => leaver.hurry())
+
+const sendAndKeepAll = (): void => {
+  sendAll()
+  keepWords([...unsent].flatMap((leaver) => leaver.unsent() ?? []))
+}
 
 const askAndSend = (): boolean => {
   sendAll()
@@ -23,7 +29,7 @@ export function markUnsent(leaver: Leaver, isUnsent: boolean): void {
   const before = unsent.size
   if (isUnsent) unsent.add(leaver)
   else unsent.delete(leaver)
-  if (before === 0 && unsent.size > 0) releases = [beforeUnload(askAndSend), whenPageEnds(sendAll)]
+  if (before === 0 && unsent.size > 0) releases = [beforeUnload(askAndSend), whenPageEnds(sendAndKeepAll)]
   if (before > 0 && unsent.size === 0) {
     releases.forEach((release) => release())
     releases = []
@@ -56,5 +62,7 @@ export function whenWordsAreIn(app: string): Promise<void> {
   })
 }
 
-export const wordsLeftAt = (place: string, epoch: unknown): Uint8Array[] =>
-  gone.flatMap((one) => (one.place === place ? (one.leaver.handOver(epoch) ?? []) : []))
+export const wordsLeftAt = (place: string, epoch: unknown): Uint8Array[] => [
+  ...gone.flatMap((one) => (one.place === place ? (one.leaver.handOver(epoch) ?? []) : [])),
+  ...takeWords(place, epoch),
+]

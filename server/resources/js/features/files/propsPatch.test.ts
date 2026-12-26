@@ -36,8 +36,14 @@ describe('reduceDialog', () => {
   test('opens and closes', () => {
     const open = reduceDialog(noDialog, { type: 'open', dialog: { kind: 'shortcuts' } })
     expect(open.kind).toBe('shortcuts')
-    expect(reduceDialog(open, { type: 'close' })).toBe(noDialog)
-    expect(reduceDialog(noDialog, { type: 'close' })).toBe(noDialog)
+    expect(reduceDialog(open, { type: 'close', dialog: open })).toBe(noDialog)
+    expect(reduceDialog(noDialog, { type: 'close', dialog: open })).toBe(noDialog)
+  })
+
+  test('an answer that comes late closes only the dialog it belongs to', () => {
+    const rename = reduceDialog(noDialog, { type: 'open', dialog: { kind: 'emptyTrash' } })
+    const asked = reduceDialog(rename, { type: 'open', dialog: { kind: 'shortcuts' } })
+    expect(reduceDialog(asked, { type: 'close', dialog: rename })).toBe(asked)
   })
 
   test('opening replaces the current dialog', () => {

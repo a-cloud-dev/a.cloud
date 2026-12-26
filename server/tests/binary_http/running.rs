@@ -28,6 +28,10 @@ impl Running {
     }
 
     pub async fn start_with(extra: &[(&'static str, String)]) -> Self {
+        Self::start_as(&["serve"], extra).await
+    }
+
+    pub async fn start_as(arguments: &[&str], extra: &[(&'static str, String)]) -> Self {
         let base = std::env::var("DATABASE_URL").expect("DATABASE_URL");
         let scratch = acloud_core::testing::create_database(&base)
             .await
@@ -44,7 +48,7 @@ impl Running {
             ("PATH", std::env::var("PATH").unwrap_or_default()),
         ];
         environment.extend(extra.iter().cloned());
-        let child = started(&environment, &data.with_extension("log"));
+        let child = started(arguments, &environment, &data.with_extension("log"));
         let mut running = Self {
             child,
             port,
@@ -64,7 +68,7 @@ impl Running {
         environment.retain(|(name, _)| *name != "SERVER_PORT");
         environment.push(("SERVER_PORT", port.to_string()));
         let log = self.log.with_extension("second.log");
-        let child = started(&environment, &log);
+        let child = started(&["serve"], &environment, &log);
         let mut running = Self {
             child,
             port,
@@ -156,10 +160,14 @@ fn free_port() -> u16 {
         .port()
 }
 
-fn started(environment: &[(&'static str, String)], log: &std::path::Path) -> Child {
+fn started(
+    arguments: &[&str],
+    environment: &[(&'static str, String)],
+    log: &std::path::Path,
+) -> Child {
     command(environment)
         .stderr(Stdio::from(std::fs::File::create(log).expect("log file")))
-        .arg("serve")
+        .args(arguments)
         .spawn()
         .expect("start the binary")
 }

@@ -56,7 +56,7 @@ test('a letter the app has not answered yet counts as unsaved', async () => {
 })
 
 test('what an app writes after an editor left waits for its last words, and nothing else does', async () => {
-  const leaver = { hurry: () => undefined, handOver: () => null }
+  const leaver = { hurry: () => undefined, handOver: () => null, unsent: () => null }
   const done: string[] = []
   const editors = createEditors()
   const { wordsFirst } = editors
