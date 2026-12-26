@@ -61,3 +61,8 @@ describe('the step of an arrow key', () => {
     expect(await lint("export const edge = (key: string, end: number) => (key === 'ArrowLeft' ? 0 : end)\n", 'resources/js/ui/Sample.ts')).toEqual([])
   })
 })
+
+test('a finger is not listened to by hand', async () => {
+  const code = "export const A = () => <div onTouchStart={() => undefined} />\n"
+  expect((await lint(code, 'resources/js/ui/Sample.tsx'))[0]).toContain('useFingerDrag')
+})

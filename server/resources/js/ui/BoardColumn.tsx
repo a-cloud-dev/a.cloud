@@ -1,6 +1,7 @@
 import { useEffect, useEffectEvent, useRef, useState, type DragEvent, type KeyboardEvent, type ReactNode } from 'react'
 import { defaultRangeExtractor, useVirtualizer } from '@tanstack/react-virtual'
 import { dropIndex, withoutDragged, type BoardCard } from './boardMove'
+import { HELD_BY_FINGER } from './drag'
 import { useAutoScroll } from './hooks/useAutoScroll'
 import { cardRows } from './cardRows'
 import { cn } from './shadcn/utils'
@@ -22,7 +23,7 @@ type Props<C extends BoardCard> = {
   onActive: (index: number) => void
   onKey: (event: KeyboardEvent<HTMLButtonElement>, card: C, index: number) => void
   onBlur: () => void
-  onDragStart: (card: string) => (event: DragEvent) => void
+  onDragStart: (card: string) => void
   onDragEnd: () => void
   onDrop: (index: number) => void
 }
@@ -94,12 +95,16 @@ export function BoardColumn<C extends BoardCard>({ name, cards, bounded, face, s
                 aria-posinset={item.index + 1}
                 aria-setsize={cards.length}
                 draggable={movable}
-                onDragStart={onDragStart(card.id)}
+                onDragStart={(event) => {
+                  event.dataTransfer.effectAllowed = 'move'
+                  event.dataTransfer.setData('text/plain', '')
+                  onDragStart(card.id)
+                }}
                 onDragEnd={() => {
                   setOver(false)
                   onDragEnd()
                 }}
-                className="absolute top-0 left-0 w-full"
+                className={cn('absolute top-0 left-0 w-full', movable && `${HELD_BY_FINGER} data-carried:opacity-40`)}
                 style={{ transform: `translateY(${item.start}px)` }}
               >
                 <button

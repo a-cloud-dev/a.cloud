@@ -4,8 +4,8 @@ import { PlusIcon } from 'lucide-react'
 import { BoardColumn as Cell } from './BoardColumn'
 import { cellOf, steer, type BoardCard, type BoardColumn, type BoardLane, type BoardMove } from './boardMove'
 import { IconButton } from './Button'
-import { useCardDrag } from './cardDrag'
 import { Dot } from './kit/Dot'
+import { useFingerDrag } from './drag'
 import { useFocusKeys } from './focus'
 import { vertical } from './keys'
 import { QuickEntry } from './QuickEntry'
@@ -73,7 +73,8 @@ export function Board<C extends BoardCard, L extends BoardLane>({ label, columns
   const [{ held, active }, setState] = useState<State>({ held: null, active: {} })
   const board = useRef<HTMLElement>(null)
   const { focus } = useFocusKeys(board)
-  const drag = useCardDrag<string>()
+  const [dragged, setDragged] = useState<string | null>(null)
+  useFingerDrag(board)
   const helpId = useId()
   const laned = lanes !== undefined && lanes.length > 0
   const laneOf = (card: C) => (laned ? card.lane : undefined)
@@ -138,15 +139,15 @@ export function Board<C extends BoardCard, L extends BoardLane>({ label, columns
             targeted={here}
             reveal={here ? held.index : null}
             active={active[cell] ?? 0}
-            dragged={drag.dragged}
+            dragged={dragged}
             onActive={(index) => activate(cell, index)}
             onKey={key}
             onBlur={() => patch({ held: null })}
-            onDragStart={drag.start}
-            onDragEnd={drag.end}
+            onDragStart={setDragged}
+            onDragEnd={() => setDragged(null)}
             onDrop={(index) => {
-              if (drag.dragged !== null) move({ card: drag.dragged, column: column.id, lane: lane?.id, index }, false)
-              drag.end()
+              if (dragged !== null) move({ card: dragged, column: column.id, lane: lane?.id, index }, false)
+              setDragged(null)
             }}
           />
         )
