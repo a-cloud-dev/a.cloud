@@ -27,7 +27,7 @@ mod vectors;
 mod work;
 
 pub use answer::{
-    Answer, Chip, DateCount, Facets, Group, Hit, KindCount, PersonCount, Snippet, Target,
+    Answer, Chip, DateCount, Facets, Group, Hit, KindCount, PersonCount, Snippet, Spot, Target,
 };
 pub use backfill::{BATCH, Cursor, MAX_PENDING, Progress, Step, progress, start_backfill};
 pub use index::{Body, Doc, forget, matching, put, update_vectors};

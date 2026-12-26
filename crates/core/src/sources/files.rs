@@ -2,8 +2,8 @@ use std::collections::{HashMap, HashSet};
 
 use acloud_base::{Ctx, Db, Lens, only};
 use acloud_files::blobs::Blobs;
-use acloud_files::{Permissions, Which, find};
-use acloud_search::{Body, Doc, Kind, Place, Ref, Source, Target, locate};
+use acloud_files::{Crumb, Permissions, Which, find, paths};
+use acloud_search::{Body, Doc, Kind, Place, Ref, Source, Spot, Target, locate};
 use async_trait::async_trait;
 use sqlx::{FromRow, PgConnection};
 
@@ -24,7 +24,6 @@ const VISIBLE: &str = "WITH asked AS MATERIALIZED (
         WHERE node_is_reachable(parent_id))
     SELECT asked.id FROM asked JOIN reachable USING (parent_id)
     WHERE asked.owner_id = $1 OR share_bits($1, asked.id, $3) > 0";
-const TARGETS: &str = "SELECT id, parent_id, is_dir FROM nodes WHERE id = ANY($1)";
 const NODE: &str = "SELECT owner_id, name, is_dir, mime, blob, mtime, size
     FROM nodes WHERE id = $1 AND parent_id IS NOT NULL AND node_is_reachable(id)";
 const ANCESTRY: &str = "WITH RECURSIVE up AS (
@@ -93,6 +92,21 @@ impl NodeRow {
 fn path_of(up: &[Ancestor]) -> String {
     let folders = up.iter().skip(1).filter(|one| one.parent_id.is_some());
     folders.rev().map(|one| format!("/{}", one.name)).collect()
+}
+
+fn spot(trail: &[Crumb], granted: &[i64]) -> Spot {
+    let is_granted = |crumb: &Crumb| granted.contains(&locate(Place::Node, crumb.id));
+    let start = trail.iter().rposition(is_granted).unwrap_or_default();
+    let (own, above) = trail[start..].split_last().unzip();
+    let above = above.unwrap_or_default();
+    let named = above.iter().filter(|crumb| !crumb.name.is_empty());
+    Spot {
+        path: named.map(|crumb| format!("/{}", crumb.name)).collect(),
+        target: Target::File {
+            parent: above.last().map(|crumb| crumb.id),
+            folder: own.is_some_and(|crumb| crumb.is_dir),
+        },
+    }
 }
 
 pub(super) struct FileSource {
@@ -169,13 +183,17 @@ impl Source for FileSource {
             .collect())
     }
 
-    async fn targets(&self, c: &mut PgConnection, ids: &[i64]) -> Result<HashMap<i64, Target>> {
-        let rows: Vec<(i64, Option<i64>, bool)> =
-            sqlx::query_as(TARGETS).bind(ids).fetch_all(c).await?;
-        Ok(rows
-            .into_iter()
-            .map(|(id, parent, folder)| (id, Target::File { parent, folder }))
-            .collect())
+    async fn spots(
+        &self,
+        c: &mut PgConnection,
+        ctx: &Ctx<'_>,
+        places: &[i64],
+        ids: &[i64],
+    ) -> Result<HashMap<i64, Spot>> {
+        let mut trails = paths(c, ctx, ids).await?;
+        let granted = ctx.actor.token().map_or(&[][..], |_| places);
+        let mut spot_of = |id| spot(&trails.remove(&id).unwrap_or_default(), granted);
+        Ok(ids.iter().map(|id| (*id, spot_of(*id))).collect())
     }
 
     async fn docs(&self, c: &mut PgConnection, ids: &[i64]) -> Result<Vec<Doc>> {
