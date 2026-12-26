@@ -50,6 +50,10 @@ pub async fn store(
         }
     }
     all_or_named(refused)?;
+    if request.takes_what_is_inside() {
+        let inside = cloud.files.inside_chosen(&chosen.ids).await?;
+        steps.retain(|step| !inside.contains(&step.id));
+    }
     let mut failed = Vec::new();
     for step in steps {
         let id = step.id;
@@ -108,6 +112,13 @@ impl Request<'_> {
         }
         let name = name.cloned().unwrap_or(entry.name);
         Ok(Step { id, name })
+    }
+
+    fn takes_what_is_inside(&self) -> bool {
+        matches!(
+            self.action,
+            FilesAction::Trash | FilesAction::Purge | FilesAction::Move | FilesAction::Copy
+        )
     }
 
     fn allows(&self, entry: &Entry) -> bool {

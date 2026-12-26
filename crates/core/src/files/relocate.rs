@@ -1,3 +1,5 @@
+use std::collections::HashSet;
+
 use sqlx::PgConnection;
 
 use super::limits::{
@@ -12,6 +14,8 @@ use crate::secret::unix_now;
 use crate::{Error, Result};
 
 const IS_WITHIN: &str = include_str!("../../sql/files/is_within.sql");
+
+const INSIDE_CHOSEN: &str = include_str!("../../sql/files/inside_chosen.sql");
 
 const TRASH_NODE: &str = include_str!("../../sql/files/trash_node.sql");
 
@@ -130,6 +134,14 @@ async fn check_move_limits(
 }
 
 impl Files {
+    pub async fn inside_chosen(&self, chosen: &[i64]) -> Result<HashSet<i64>> {
+        let inside: Vec<i64> = sqlx::query_scalar(INSIDE_CHOSEN)
+            .bind(chosen)
+            .fetch_all(&self.db)
+            .await?;
+        Ok(inside.into_iter().collect())
+    }
+
     pub async fn relocate(&self, user_id: i64, node_id: i64, target: Target) -> Result<Written> {
         let target = Target {
             name: validate_name(&target.name)?,
