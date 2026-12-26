@@ -582,9 +582,42 @@ differs = "Upstream stores the checksum header on the assembled file"
 
 [[dav]]
 behaviour = "SEARCH with d:basicsearch finds by display name literal or by favorite below the user's files"
-upstream = "apps/dav/lib/Connector/Sabre (search plugin lives in apps/dav/lib/Files/Search); conformance/CLIENT_ENDPOINTS.toml (search-dav)"
+upstream = "apps/dav/lib/Files/Search; conformance/CLIENT_ENDPOINTS.toml (search-dav)"
 test = "crates/nextcloud/tests/dav :: client_contract::dav_search_finds_by_name_and_favorite"
-differs = "Only one like-literal or a favorite condition is evaluated; other where clauses (mime type, dates) are ignored; the brief allowed 501"
+
+[[dav]]
+behaviour = "A SEARCH by type and time finds the pictures and films of the gallery and the recently modified files of Android, own and shared, newest first"
+upstream = "nextcloud/android-library 2abe2eb NcSearchMethod.java (GALLERY_SEARCH, RECENTLY_MODIFIED_SEARCH)"
+test = "crates/nextcloud/tests/dav :: search::the_gallery_of_android_finds_pictures_and_films_newest_first"
+differs = "Folders are not among the recently modified files; the order is always newest first"
+
+[[dav]]
+behaviour = "The photo view of iOS is answered by date, folder, favorite and day; no file has a date of capture, so the search for files without one finds all"
+upstream = "nextcloud/ios cdaaaff iOSClient/Media/NCMediaNetwork.swift (getRequestBodySearchMedia)"
+test = "crates/nextcloud/tests/dav :: search::the_photos_of_ios_are_found_by_date_folder_favorite_and_day"
+differs = "a.cloud reads no date of capture from pictures"
+
+[[dav]]
+behaviour = "A SEARCH looks only below the one folder its scope names, 404 if the person has no such folder"
+upstream = "nextcloud/ios cdaaaff iOSClient/Media/NCMediaNetwork.swift (getRequestBodySearchMedia); nextcloud/android-library 2abe2eb NcSearchMethod.java"
+test = "crates/nextcloud/tests/dav :: search::a_search_stays_below_a_folder_of_the_person_who_asks"
+
+[[dav]]
+behaviour = "A SEARCH for oc:fileid finds the one file with this number and never a file whose name holds it"
+upstream = "nextcloud/NextcloudKit bc19116 NKDataFileXML.swift (getRequestBodySearchFileId)"
+test = "crates/nextcloud/tests/dav :: search::ios_finds_a_file_by_its_number"
+
+[[dav]]
+behaviour = "A SEARCH whose conditions are not understood is 400 and never an empty 207: the Android gallery takes an empty answer for the deletion of every picture it knows and removes the copies on the phone"
+upstream = "nextcloud/android 14d0a9f GallerySearchTask.kt (parseMedia)"
+test = "crates/nextcloud/tests/dav :: search::a_search_that_is_not_understood_is_refused_and_never_empty"
+differs = "Nextcloud also evaluates conditions on size, owner and others, a.cloud refuses them"
+
+[[dav]]
+behaviour = "A SEARCH by time answers at most 1000 files, and 507 if a client asked for more and there are more: a client takes a short answer for a complete one"
+upstream = "nextcloud/ios cdaaaff iOSClient/Media/NCMediaNetwork.swift (searchMediaPage, reachedLimit)"
+test = "crates/nextcloud/tests/dav :: search::an_answer_cut_below_what_was_asked_for_is_refused"
+differs = "Nextcloud has no such bound"
 
 [[dav]]
 behaviour = "A PUT of an empty file works and answers with ETag, OC-ETag and OC-FileId"

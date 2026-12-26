@@ -245,6 +245,7 @@ dependencies = [
  "http-body-util",
  "httpdate",
  "image",
+ "jiff 1.1.1",
  "laravel-rust",
  "percent-encoding",
  "quick-xml",

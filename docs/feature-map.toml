@@ -125,6 +125,17 @@ route = "/account/apps"
 control = "Connected apps list shows the client"
 
 [[feature]]
+id = "sync.photos"
+area = "sync clients"
+title = "The photo views of the Nextcloud apps for Android and iOS show own and shared pictures and films by date, folder, favorite and day"
+status = "done"
+endpoints = ["SEARCH /remote.php/dav"]
+tests = ["crates/nextcloud/tests/dav/search.rs::the_gallery_of_android_finds_pictures_and_films_newest_first", "crates/nextcloud/tests/dav/search.rs::the_photos_of_ios_are_found_by_date_folder_favorite_and_day", "crates/core/tests/it/timeline.rs::a_timeline_holds_what_a_person_sees_newest_first_and_nothing_else"]
+[feature.ui]
+route = "/account/apps"
+control = "Connected apps list shows the client"
+
+[[feature]]
 id = "files.browse"
 area = "files"
 title = "Browse folders, select files with checkboxes and use row or tile actions"
