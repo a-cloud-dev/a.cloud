@@ -214,3 +214,60 @@ async fn thumbnails_of_a_link_do_not_wait_for_transfers(app: Application) {
     answer.assert_not_found();
     answer.assert_header("x-ratelimit-limit", "1200");
 }
+
+async fn told(app: &Application, person: i64) -> Vec<String> {
+    let cloud = app.resolve::<Cloud>().await;
+    let notices = listed(&cloud.base, person, None).await.expect("notices");
+    notices.into_iter().map(|notice| notice.title).collect()
+}
+
+async fn folder(app: &Application, owner: i64, name: &str) -> i64 {
+    let files = app.resolve::<Cloud>().await.files();
+    let root = files.root(owner).await.expect("root").node.id;
+    let made = files.create_dir(owner, root, name).await;
+    made.expect("folder").node.id
+}
+
+#[laravel::test(app = support::app)]
+async fn who_is_given_a_folder_on_the_page_is_told_once_and_not_of_changes(app: Application) {
+    let alice = support::member(&app, "alice", false).await;
+    let bob = support::member(&app, "bob", false).await;
+    let folder = folder(&app, alice.user.id, "Page").await;
+    let to_bob = json!({"grantee": {"kind": "user", "id": bob.user.id}, "role": "viewer"});
+    let link = json!({"grantee": {"kind": "link"}, "role": "viewer"});
+    let changed = json!({"role": "editor", "expiresAt": null, "password": {"kind": "keep"}});
+
+    let shares = format!("/files/{folder}/shares");
+    let made = app.post(&shares).acting_as(&alice).json(to_bob).await;
+    app.post(&shares).acting_as(&alice).json(link).await;
+    app.put(format!("/shares/{}", made.json()["id"]))
+        .acting_as(&alice)
+        .json(changed)
+        .await
+        .assert_ok();
+
+    let expected = format!("{} shared Page with you", alice.user.display_name);
+    assert_eq!(told(&app, bob.user.id).await, [expected]);
+    assert!(told(&app, alice.user.id).await.is_empty());
+}
+
+#[laravel::test(app = support::app)]
+async fn who_is_given_a_folder_by_a_nextcloud_client_is_told_once(app: Application) {
+    let alice = support::member(&app, "alice", false).await;
+    let bob = support::member(&app, "bob", false).await;
+    folder(&app, alice.user.id, "Client").await;
+    let secret = support::app_password(&app, &alice).await;
+
+    app.post("/ocs/v2.php/apps/files_sharing/api/v1/shares?format=json")
+        .header("authorization", support::basic("alice", &secret))
+        .form([
+            ("path", "/Client"),
+            ("shareType", "0"),
+            ("shareWith", "bob"),
+        ])
+        .await
+        .assert_ok();
+
+    let expected = format!("{} shared Client with you", alice.user.display_name);
+    assert_eq!(told(&app, bob.user.id).await, [expected]);
+}

@@ -2,9 +2,9 @@ use std::sync::{Arc, Mutex};
 
 use acloud_base::{Ctx, Error};
 use acloud_core::agents::{NewAgentToken, READ};
-use acloud_core::shares::NewGrantee;
 use acloud_core::teams::VIEWER;
 use acloud_files::Permissions;
+use acloud_files::shares::Grantee;
 use acloud_search::{Among, DIMENSIONS, EmbedKind, Embedder, EmbeddingChange, Mode, Target};
 use async_trait::async_trait;
 use sqlx::PgPool;
@@ -160,12 +160,12 @@ async fn an_own_folder_shared_with_the_own_group_keeps_its_whole_path(db: PgPool
     let w = world(db);
     let s = deep(&w).await;
     let family = group_of(&w, "family", &[s.alice, s.bob]).await;
-    let given = NewGrantee::Group(family);
-    let shared = w
-        .cloud
-        .shares
-        .create(s.alice, s.middle, given, terms(Permissions::READ));
-    shared.await.unwrap();
+    let given = Grantee::Group(family);
+    w.cloud
+        .shares()
+        .create(s.alice, s.middle, given, terms(Permissions::READ))
+        .await
+        .unwrap();
     let alice = Ctx::person(s.alice, &w.cloud.iam);
     let whole = "/Kuendigungen/Vorlagen/Briefe";
 

@@ -148,7 +148,7 @@ async fn taking_back_the_choice_or_the_right_withdraws_and_says_nothing_after() 
         [format!("folder.withdrawn folder:{mine}")]
     );
 
-    env.cloud.shares.delete(ada, grant).await.unwrap();
+    env.cloud.shares().delete(ada, grant).await.unwrap();
     let lost = heard_at(&env, now() + LATER).await;
     assert_eq!(lost, [format!("folder.withdrawn folder:{shared}")]);
 

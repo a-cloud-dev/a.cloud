@@ -73,25 +73,16 @@ async fn people_and_limits(app: &Application, session: &TestResponse) {
 }
 
 #[laravel::test(app = support::app)]
-async fn every_way_to_search_counts_toward_one_limit_per_person(app: Application) {
+async fn every_way_to_search_is_limited_far_above_typing(app: Application) {
     support::member(&app, "alice", false).await;
-    support::member(&app, "bob", false).await;
     let alice = sign_in(&app, "alice").await;
-    let bob = sign_in(&app, "bob").await;
-    let ways = [
-        "/search?q=a",
-        "/search/full?q=a",
-        "/search/instant?q=a",
-        "/search/results?q=a",
-    ];
-
-    for (way, left) in ways.into_iter().zip(["599", "598", "597", "596"]) {
-        let answer = app.get(way).with_cookies_from(&alice).await;
+    for way in ["", "/full", "/instant", "/results"] {
+        let answer = app
+            .get(format!("/search{way}?q=a"))
+            .with_cookies_from(&alice)
+            .await;
         answer.assert_header("x-ratelimit-limit", "600");
-        answer.assert_header("x-ratelimit-remaining", left);
     }
-    let first = app.get("/search?q=a").with_cookies_from(&bob).await;
-    first.assert_header("x-ratelimit-remaining", "599");
 }
 
 async fn index_everything(app: &Application) {

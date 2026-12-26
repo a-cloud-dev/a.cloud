@@ -2,9 +2,8 @@ use acloud_base::audit::search;
 use acloud_base::audit::{Filter, Recorded};
 use acloud_base::{ADMINISTER, Ask, Ctx, Error, Gate, Verdict};
 use acloud_core::iam::Principal;
-use acloud_core::shares::{Grantee, NewGrantee};
 use acloud_files::Permissions;
-use acloud_files::shares::link;
+use acloud_files::shares::{Grantee, SharedWith, link};
 use sqlx::PgPool;
 
 use crate::kit::*;
@@ -59,8 +58,8 @@ async fn rule_changes_and_rule_denials_are_audited(db: PgPool) {
     let reading = || terms(Permissions::READ);
     assert!(
         w.cloud
-            .shares
-            .create(ben, his, NewGrantee::Link, reading())
+            .shares()
+            .create(ben, his, Grantee::Link, reading())
             .await
             .is_err()
     );
@@ -73,8 +72,8 @@ async fn rule_changes_and_rule_denials_are_audited(db: PgPool) {
         Some("files.share.link")
     );
     w.cloud
-        .shares
-        .create(ann, hers, NewGrantee::Link, reading())
+        .shares()
+        .create(ann, hers, Grantee::Link, reading())
         .await
         .expect("others are unaffected");
     w.cloud.iam.drain_refusals().await;
@@ -90,11 +89,11 @@ async fn a_refusal_through_a_link_names_its_visitor_and_not_who_shared_it(db: Pg
     let folder = dir(&w, ben, home, "d").await.node.id;
     let shared = w
         .cloud
-        .shares
-        .create(ben, folder, NewGrantee::Link, terms(Permissions::READ))
+        .shares()
+        .create(ben, folder, Grantee::Link, terms(Permissions::READ))
         .await
         .expect("a link");
-    let Grantee::Link { token, .. } = shared.grantee else {
+    let SharedWith::Link { token, .. } = shared.with else {
         panic!("a link");
     };
     crate::rule(

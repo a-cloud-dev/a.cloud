@@ -92,7 +92,7 @@ async fn renamed_moved_unshared_and_deleted_items_leave_the_old_results_within_o
     assert_eq!(hits(&alices).len(), 2);
     assert!(hits(&instant(&w, alice, "deletedfile").await).is_empty());
 
-    w.cloud.shares.delete(alice, share.id).await.unwrap();
+    w.cloud.shares().delete(alice, share.id).await.unwrap();
     index(&w).await;
     assert!(hits(&find(&w, bob, "freshword").await).is_empty());
     let docs: i64 =
