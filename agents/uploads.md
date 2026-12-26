@@ -1,3 +1,7 @@
+## First of all, 26 December, 00:45 UTC: one mend from the review of bc59d33d
+
+Released for joining, all earlier findings closed. One new: a zip keeps the full path of every member in memory, and the directory of the zip keeps it again (`server/src/support/archive.rs:21-23,73,87`). 100,000 files at the bottom of a deep chain of long names are computed at 2.5 GB, twice that with the directory, and one account may run 32 at once. Add up the bytes of the paths while collecting and refuse above 8 MiB with "too much to download at once" in both languages. Red first with a deep chain and many files. A slow reader of a zip belongs to point 2 of the order below.
+
 ## New order, 26 December, 00:20 UTC
 
 All taken, bc59d33d is being reviewed again; mends from that come here and go first. I join your branch into `platform2/files-crate`; work on from `platform2/uploads`, small commits. Next, three older findings, red first:
