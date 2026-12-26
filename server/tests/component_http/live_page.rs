@@ -59,6 +59,21 @@ impl Page {
             }
         }
     }
+
+    pub(super) async fn ends(&mut self) -> bool {
+        self.rest().await.is_some()
+    }
+
+    pub(super) async fn rest(&mut self) -> Option<String> {
+        let mut said = std::mem::take(&mut self.unread);
+        let all = async {
+            while let Some(Ok(bytes)) = self.lines.next().await {
+                said.push_str(&String::from_utf8_lossy(&bytes));
+            }
+        };
+        tokio::time::timeout(PATIENCE, all).await.ok()?;
+        Some(said)
+    }
 }
 
 fn data_of(block: &str) -> String {

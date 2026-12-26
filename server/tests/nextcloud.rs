@@ -2,7 +2,7 @@ use crate::support;
 use laravel::testing::prelude::*;
 
 fn fresh() -> serde_json::Value {
-    serde_json::json!({ "identity": { "confirmed": acloud_core::secret::unix_now() } })
+    serde_json::json!({ "identity": { "confirmed": acloud_base::secret::unix_now() } })
 }
 
 async fn client(app: &Application, name: &str) -> (String, String) {
@@ -325,9 +325,11 @@ async fn previews_resolve_by_file_id_or_path(app: Application) {
         .store(
             futures_util::stream::iter([Ok::<_, std::io::Error>(bytes::Bytes::from(png))]),
             None,
+            (),
         )
         .await
-        .expect("store");
+        .expect("store")
+        .0;
     let entry = cloud
         .files
         .put(

@@ -8,6 +8,7 @@ mod passkeys;
 mod policy;
 mod providers;
 mod recovery;
+mod session_key;
 mod sessions;
 mod sso;
 mod sso_groups;
@@ -27,14 +28,14 @@ pub use passkeys::{PasskeyRow, Passkeys};
 pub use policy::{Policy, TwoFactorPolicy};
 pub use providers::{Provider, ProviderForm, Providers, SecretChange};
 pub use recovery::RECOVERY_CODE_COUNT;
+pub use session_key::SessionKey;
+pub(crate) use session_key::sessions_standing;
 pub(crate) use sessions::end_what_remembers;
 pub use sessions::{
     ConnectedApp, Listed, LoginSession, LoginSessions, NewLoginSession, SessionEnd, SsoSession,
 };
 pub use sso::{Denial, LinkedIdentity, Links, Resolution, SsoClaims};
 pub use steps::{Step, Steps};
-
-use crate::settings::Settings;
 
 pub(crate) use policy::second_factor_applies;
 
@@ -53,7 +54,7 @@ pub struct Identity {
 }
 
 impl Identity {
-    pub(crate) fn new(db: PgPool, settings: Settings, users: crate::users::Users) -> Self {
+    pub(crate) fn new(db: PgPool, users: crate::users::Users) -> Self {
         Self {
             providers: Providers::new(db.clone()),
             links: Links::new(db.clone(), users),
@@ -63,8 +64,8 @@ impl Identity {
             steps: Steps::new(db.clone()),
             devices: Devices::new(db.clone()),
             notices: Notices::new(db.clone()),
-            audit: Audit::new(db.clone(), settings.clone()),
-            policy: Policy::new(db, settings),
+            audit: Audit::new(db.clone()),
+            policy: Policy::new(db),
         }
     }
 }

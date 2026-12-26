@@ -7,6 +7,7 @@ use super::read::{
     trashed, usage,
 };
 use super::{Crumb, Entry, Files, Permissions, PlaceFilter, Usage, mounts, sql};
+use crate::iam::Lenses;
 use crate::secret::unix_now;
 use crate::{Error, Result};
 
@@ -57,8 +58,10 @@ impl Files {
         node_id: i64,
         page: (&str, i64),
     ) -> Result<Vec<Entry>> {
-        let conn = &mut *self.db.acquire().await?;
-        let found = children_page(conn, user_id, node_id, page).await?;
+        let found = {
+            let conn = &mut *self.db.acquire().await?;
+            children_page(conn, user_id, node_id, page).await?
+        };
         self.lensed(user_id, found).await
     }
 
@@ -92,19 +95,20 @@ impl Files {
     }
 
     pub(crate) async fn readers(&self, node_id: i64, people: &[i64]) -> Result<Vec<i64>> {
+        let mut connection = self.db.acquire().await?;
         let held: Vec<(i64, i32)> = sqlx::query_as(sql::READERS.as_str())
             .bind(people)
             .bind(unix_now())
             .bind(node_id)
-            .fetch_all(&self.db)
+            .fetch_all(&mut *connection)
             .await?;
-        let lenses = self.iam.file_lenses(people).await?;
+        let everyone = people.iter().copied().collect();
+        let lenses = Lenses::load(&mut connection, &everyone).await?;
         Ok(held
             .into_iter()
             .filter(|(person, bits)| {
-                lenses.get(person).is_some_and(|lens| {
-                    Permissions::from_bits(lens.effective(*bits)).allows(Permissions::READ)
-                })
+                let bits = lenses.of(*person).effective(*bits);
+                Permissions::from_bits(bits).allows(Permissions::READ)
             })
             .map(|(person, _)| person)
             .collect())
@@ -159,8 +163,10 @@ impl Files {
             return Ok(Vec::new());
         }
         let any = Picking::default();
-        let conn = &mut *self.db.acquire().await?;
-        let found = search(conn, user_id, query, limit, place, &any).await?;
+        let found = {
+            let conn = &mut *self.db.acquire().await?;
+            search(conn, user_id, query, limit, place, &any).await?
+        };
         self.lensed(user_id, found).await
     }
 
@@ -171,8 +177,10 @@ impl Files {
         limit: i64,
         picking: &Picking,
     ) -> Result<Vec<Entry>> {
-        let conn = &mut *self.db.acquire().await?;
-        let found = search(conn, user_id, query, limit, PlaceFilter::Any, picking).await?;
+        let found = {
+            let conn = &mut *self.db.acquire().await?;
+            search(conn, user_id, query, limit, PlaceFilter::Any, picking).await?
+        };
         self.lensed(user_id, found).await
     }
 

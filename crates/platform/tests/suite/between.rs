@@ -5,6 +5,7 @@ use acloud_core::plugins::ComponentGrant;
 use acloud_core::testing::holds::{hold_plugin_table, waiting_plugin_statements};
 use acloud_core::testing::statements::READ_OF_THE_NOTES;
 use acloud_core::users::UserUpdate;
+use sqlx::PgPool;
 
 use crate::harness::{Env, NOTES, SCOPE};
 
@@ -17,14 +18,15 @@ async fn around_a_change(
     step: &[&str],
     change: impl Future<Output = ()>,
 ) -> (String, String) {
-    let held = hold_plugin_table(&env.cloud.db, NOTES, "notes")
+    let administrator = PgPool::connect(&env.database).await.unwrap();
+    let held = hold_plugin_table(&administrator, NOTES, "notes")
         .await
         .unwrap();
     let steps = [step, PAUSE, step];
     let request = env.run(NOTES, user, "main", &steps);
     let meanwhile = async {
         let blocked = async {
-            while waiting_plugin_statements(&env.cloud.db).await.unwrap() == 0 {
+            while waiting_plugin_statements(&administrator).await.unwrap() == 0 {
                 tokio::time::sleep(Duration::from_millis(10)).await;
             }
         };

@@ -134,7 +134,7 @@ async fn a_person_who_lost_the_app_neither_sees_nor_calls_its_tools() {
     assert!(!ok, "{text}");
 
     cloud.access.save_policies(&open).await.expect("policies");
-    cloud.plugins.settle_rights().await.expect("settled");
+    cloud.plugins.settle_newest().await.expect("settled");
     let (ok, text) = call(&writer, "tools_list", json!({})).await;
     assert!(ok && text.contains("titles:before"), "{text}");
     assert!(!text.contains("after"), "{text}");

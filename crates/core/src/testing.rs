@@ -1,3 +1,6 @@
+pub mod live;
+pub mod locks;
+pub mod notices;
 pub mod plugin_fill;
 pub mod plugin_sql;
 pub mod plugin_store;
@@ -10,15 +13,17 @@ pub mod statements;
 use sqlx::{Connection, PgConnection};
 
 pub mod aging;
+pub mod app_data;
 pub mod holds;
 pub mod hooks;
 
 use crate::Result;
 use crate::secret::{random_token, unix_now};
+use crate::server_login::role_of;
 
 const PREFIX: &str = "acloud_t_";
 const STALE_AFTER_SECONDS: i64 = 3600;
-const IDLE_AFTER_SECONDS: i64 = 120;
+const IDLE_AFTER_SECONDS: i64 = 900;
 
 pub struct TestDatabase {
     pub url: String,
@@ -38,10 +43,7 @@ impl Drop for TestDatabase {
             };
             runtime.block_on(async {
                 if let Ok(mut admin) = PgConnection::connect(&admin_url).await {
-                    let _ =
-                        sqlx::query(&format!("DROP DATABASE IF EXISTS \"{name}\" WITH (FORCE)"))
-                            .execute(&mut admin)
-                            .await;
+                    remove(&mut admin, &name).await;
                 }
             });
         });
@@ -81,6 +83,17 @@ pub async fn empty_database(base_url: &str) -> Result<String> {
     Ok(create_database(base_url).await?.keep())
 }
 
+async fn remove(admin: &mut PgConnection, name: &str) {
+    for statement in [
+        format!("DROP DATABASE IF EXISTS \"{name}\" WITH (FORCE)"),
+        format!("DROP ROLE IF EXISTS \"{}\"", role_of(name)),
+    ] {
+        if let Err(error) = sqlx::query(&statement).execute(&mut *admin).await {
+            tracing::warn!(%error, "a test database was not removed");
+        }
+    }
+}
+
 fn created_at(name: &str) -> Option<i64> {
     let (stamp, _) = name.strip_prefix(PREFIX)?.split_once('_')?;
     stamp.parse().ok()
@@ -101,9 +114,7 @@ async fn drop_leftovers(admin: &mut PgConnection) -> Result<()> {
         let is_stale = created + STALE_AFTER_SECONDS < now;
         let is_idle = sessions == 0 && created + IDLE_AFTER_SECONDS < now;
         if is_stale || is_idle {
-            let _ = sqlx::query(&format!("DROP DATABASE IF EXISTS \"{name}\" WITH (FORCE)"))
-                .execute(&mut *admin)
-                .await;
+            remove(admin, &name).await;
         }
     }
 

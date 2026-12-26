@@ -56,7 +56,7 @@ fn actor<'a>(caller: &'a Caller, generation: &GenerationId) -> Result<Actor<'a>,
         scope: caller.scope.as_str(),
         generation: generation
             .number()
-            .ok_or_else(|| Denial::new(UNAVAILABLE))?,
+            .ok_or_else(|| Denial::unavailable(UNAVAILABLE))?,
         who,
         zone: caller.zone.as_str(),
     })
@@ -65,8 +65,9 @@ fn actor<'a>(caller: &'a Caller, generation: &GenerationId) -> Result<Actor<'a>,
 fn allowed<T>(verdict: Verdict<T>) -> Result<T, Denial> {
     match verdict {
         Verdict::Allowed(found) => Ok(found),
-        Verdict::Refused(PROVIDER_OFF) => Err(Denial::provider_gone(PROVIDER_OFF)),
+        Verdict::Unavailable(PROVIDER_OFF) => Err(Denial::provider_gone(PROVIDER_OFF)),
         Verdict::Refused(reason) => Err(Denial::new(reason)),
+        Verdict::Unavailable(reason) => Err(Denial::unavailable(reason)),
     }
 }
 
@@ -77,7 +78,7 @@ pub(super) fn user_id(caller: &Caller) -> Option<i64> {
     }
 }
 
-fn unavailable(error: acloud_core::Error) -> Denial {
+fn unavailable(error: acloud_base::Error) -> Denial {
     tracing::error!(%error, "component authorization failed");
-    Denial::new(UNAVAILABLE)
+    Denial::unavailable(UNAVAILABLE)
 }

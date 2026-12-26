@@ -1,9 +1,15 @@
 #![expect(clippy::expect_used)]
 
+use crate::backup_cli;
 use crate::support;
 use std::time::Duration;
 
+use acloud_core::access::{
+    AccessDecision, ExposurePolicy, NetworkZone, OutsideUi, TargetKind, files_decision,
+    trust_in_zone,
+};
 use acloud_core::files::{Condition, Put};
+use acloud_core::identity::AuditFilter;
 use acloud_core::{CHANNEL_PLUGINS_CHANGED, Cloud};
 use app::support::Account;
 use bytes::Bytes;
@@ -34,9 +40,11 @@ async fn seed_secret_file(app: &Application, owner: &Account) -> i64 {
         .store(
             stream::iter([Ok::<Bytes, std::io::Error>(body)]),
             Some(1024 * 1024),
+            (),
         )
         .await
-        .expect("store blob");
+        .expect("store blob")
+        .0;
     let mut put = Put::new(home.node.id, "SecretContract.txt".to_owned(), stored);
     put.condition = Condition::MustNotExist;
     cloud
@@ -61,7 +69,7 @@ async fn configure_vpn_files_policy(app: &Application, admin: &Account) {
             ]
         }))
         .await
-        .assert_ok();
+        .assert_redirect();
 
     app.put("/admin/network/policies")
         .acting_as(admin)
@@ -79,7 +87,7 @@ async fn configure_vpn_files_policy(app: &Application, admin: &Account) {
             ]
         }))
         .await
-        .assert_ok();
+        .assert_redirect();
 }
 
 async fn assert_zone_blocked(app: &Application, alice: &Account, path: String) {
@@ -117,6 +125,78 @@ async fn admin_network_page_enforces_rbac_and_exposes_topology(app: Application)
         page.prop("network.eventBus"),
         Some(&json!("pg_listen_notify"))
     );
+}
+
+#[laravel::test(app = zone_app)]
+async fn an_administrator_names_networks_apps_never_connect_to(app: Application) {
+    let admin = support::member(&app, "admin", true).await;
+    let member = support::member(&app, "alice", false).await;
+    let send = async |account: &Account, refused: serde_json::Value| {
+        app.put("/admin/network/refused")
+            .json(json!({ "refused": refused }))
+            .header("accept", support::VISIT)
+            .from("/admin/network")
+            .acting_as(account)
+            .await
+    };
+
+    send(&member, json!([])).await.assert_forbidden();
+    let refused = send(&admin, json!(["my network"])).await;
+    refused
+        .assert_redirect_back_with_errors(&["refused"])
+        .assert_session_missing_input("refused");
+    let errors = app.get("/admin/network").acting_as(&admin).await.text();
+    assert!(!errors.contains("my network"), "{errors}");
+    let saved = send(&admin, json!(["203.0.113.7/24", "2001:db8::1"])).await;
+    saved.assert_redirect_back_without_errors();
+
+    let response = app.get("/admin/network").acting_as(&admin).await;
+    let page = response.assert_inertia();
+    let expected = json!(["203.0.113.0/24", "2001:db8::1/128"]);
+    assert_eq!(page.prop("network.refused"), Some(&expected));
+}
+
+#[laravel::test(app = zone_app)]
+async fn saving_that_would_shut_the_administrator_out_is_refused(app: Application) {
+    let admin = support::member(&app, "admin", true).await;
+    configure_vpn_files_policy(&app, &admin).await;
+    let policy = json!({ "policies": [{
+        "targetKind": "app", "targetId": "admin", "minZoneId": "admin", "outsideUi": "lock",
+        "maskMetadata": false, "allowCrossZoneWriteOnly": false
+    }] });
+
+    let refused = app
+        .put("/admin/network/policies")
+        .acting_as(&admin)
+        .header("x-acloud-zone", "vpn")
+        .from("/admin/network")
+        .json(policy)
+        .header("accept", support::VISIT)
+        .await;
+
+    refused.assert_redirect_back_with_errors(&["policies"]);
+    let cloud = app.resolve::<Cloud>().await;
+    let kept = cloud.access.current().await.expect("zones");
+    assert_eq!(kept.policies.len(), 1);
+}
+
+#[laravel::test(app = zone_app)]
+async fn a_header_counts_only_when_the_saving_request_carries_it(app: Application) {
+    let admin = support::member(&app, "admin", true).await;
+    let policy = json!({ "policies": [{
+        "targetKind": "app", "targetId": "files", "minZoneId": "vpn", "outsideUi": "lock",
+        "maskMetadata": false, "allowCrossZoneWriteOnly": false
+    }] });
+
+    let refused = app
+        .put("/admin/network/policies")
+        .acting_as(&admin)
+        .from("/admin/network")
+        .json(policy)
+        .header("accept", support::VISIT)
+        .await;
+
+    refused.assert_redirect_back_with_errors(&["policies"]);
 }
 
 async fn search_as(app: &Application, user: &Account, zone: &str) -> acloud_api::SearchAnswer {
@@ -202,4 +282,64 @@ async fn event_bus_pg_listen_notify_delivers_live_events(app: Application) {
     assert_eq!(received.channel, CHANNEL_PLUGINS_CHANGED);
     assert_eq!(received.payload, "paperless-ngx@1.0.0");
     assert_eq!(received.origin, cloud.events.origin());
+}
+
+fn network(id: &str, rank: i32) -> NetworkZone {
+    NetworkZone {
+        id: id.to_owned(),
+        label: id.to_owned(),
+        rank,
+        cidrs: Vec::new(),
+        proxy_header_value: id.to_owned(),
+    }
+}
+
+async fn is_open_to_the_public(cloud: &Cloud) -> bool {
+    let zones = cloud.access.current().await.expect("zones");
+    let trust = trust_in_zone(&zones, "public");
+    files_decision(&zones, &trust) == AccessDecision::Allowed
+}
+
+#[tokio::test]
+async fn the_console_opens_an_app_that_a_zone_closed_and_the_audit_says_so() {
+    let base = std::env::var("DATABASE_URL").expect("DATABASE_URL");
+    let database = support::empty_database(&base).await.expect("database");
+    let data = tempfile::tempdir().expect("data directory");
+    let cloud = backup_cli::open(&database, data.path()).await;
+    cloud
+        .access
+        .save_zones(&[network("public", 0), network("vpn", 10)])
+        .await
+        .expect("zones");
+    let files_in_the_vpn = ExposurePolicy {
+        target_kind: TargetKind::App,
+        target_id: "files".to_owned(),
+        min_zone_id: "vpn".to_owned(),
+        outside_ui: OutsideUi::Lock,
+        mask_metadata: false,
+        allow_cross_zone_write_only: false,
+    };
+    cloud
+        .access
+        .save_policies(&[files_in_the_vpn])
+        .await
+        .expect("policy");
+    assert!(!is_open_to_the_public(&cloud).await);
+
+    assert!(backup_cli::run(&database, data.path(), &["network:open"]));
+
+    assert!(is_open_to_the_public(&cloud).await);
+    let opened = AuditFilter {
+        action: Some("admin.network.open".to_owned()),
+        ..Default::default()
+    };
+    let rows = cloud
+        .identity
+        .audit
+        .search(&opened, 5)
+        .await
+        .expect("audit");
+    assert_eq!(rows.len(), 1);
+    assert_eq!(rows[0].actor_name, "console");
+    assert_eq!(rows[0].outcome, "ok");
 }

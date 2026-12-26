@@ -29,8 +29,15 @@ mod limits;
 #[cfg(test)]
 mod platform;
 #[cfg(test)]
+#[cfg(target_os = "linux")]
+mod ready;
+#[cfg(test)]
 mod reuse;
 #[cfg(test)]
+mod service;
+#[cfg(test)]
 mod shapes;
+#[cfg(test)]
+mod typed_failures;
 #[cfg(test)]
 mod world;

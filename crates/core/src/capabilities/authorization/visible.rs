@@ -1,13 +1,12 @@
-use std::collections::BTreeSet;
+use std::collections::hash_map::Entry;
+use std::collections::{BTreeSet, HashMap};
 
-use serde_json::Value;
 use sqlx::PgPool;
 
 use crate::capabilities::{Capabilities, CapabilityError, CapabilityResult, Invocation};
-use crate::iam::plugin::{Granted, Key, PluginRules};
+use crate::iam::plugin::{Granted, Key, PluginKind, PluginRules, Shown, declared_kinds};
 
 const SEEN_BY: &str = include_str!("../../../sql/plugins/seen_by.sql");
-const DECLARED_BY: &str = include_str!("../../../sql/plugins/declared_by.sql");
 
 pub(crate) type Subject = (String, String);
 
@@ -15,7 +14,6 @@ pub(crate) type Subject = (String, String);
 struct Seen {
     person: i64,
     groups: Vec<i64>,
-    actions_of_kind: Value,
     #[sqlx(flatten)]
     granted: Granted,
 }
@@ -23,6 +21,41 @@ struct Seen {
 pub(crate) struct Audience<'a> {
     pub tenant: &'a str,
     pub plugin: &'a str,
+    pub digest: Option<&'a str>,
+}
+
+type Question = (String, String, Option<String>, String);
+
+#[derive(Default)]
+pub(crate) struct Declarations(HashMap<Question, Option<PluginKind>>);
+
+impl Declarations {
+    async fn of(
+        &mut self,
+        db: &PgPool,
+        audience: &Audience<'_>,
+        kind: &str,
+    ) -> Result<Option<&PluginKind>, sqlx::Error> {
+        let question = (
+            audience.tenant.to_owned(),
+            audience.plugin.to_owned(),
+            audience.digest.map(str::to_owned),
+            kind.to_owned(),
+        );
+        let known = match self.0.entry(question) {
+            Entry::Occupied(known) => known.into_mut(),
+            Entry::Vacant(open) => {
+                let shown = Shown {
+                    tenant: audience.tenant,
+                    plugin: audience.plugin,
+                    kind,
+                    digest: audience.digest,
+                };
+                open.insert(shown.declared(db).await?)
+            }
+        };
+        Ok(known.as_ref())
+    }
 }
 
 impl Capabilities {
@@ -34,6 +67,7 @@ impl Capabilities {
         let audience = Audience {
             tenant: &invocation.tenant,
             plugin: &invocation.plugin,
+            digest: Some(&invocation.digest),
         };
         match audience.unknown_kind(&self.db, about).await? {
             None => Ok(()),
@@ -49,6 +83,7 @@ impl Audience<'_> {
         &self,
         db: &PgPool,
         rules: &PluginRules,
+        declarations: &mut Declarations,
         subjects: &[Subject],
         people: &[i64],
     ) -> Result<BTreeSet<i64>, sqlx::Error> {
@@ -57,8 +92,11 @@ impl Audience<'_> {
             return Ok(BTreeSet::new());
         }
         for (kind, id) in subjects {
+            let Some(declared) = declarations.of(db, self, kind).await? else {
+                return Ok(BTreeSet::new());
+            };
             let asked: Vec<i64> = remaining.iter().copied().collect();
-            remaining = self.holders(db, rules, (kind, id), &asked).await?;
+            remaining = self.holders(db, rules, (declared, id), &asked).await?;
         }
         Ok(remaining)
     }
@@ -68,54 +106,43 @@ impl Audience<'_> {
         db: &PgPool,
         subjects: &[Subject],
     ) -> Result<Option<String>, sqlx::Error> {
-        let kinds: BTreeSet<&str> = subjects.iter().map(|(kind, _)| kind.as_str()).collect();
-        for kind in kinds {
-            let is_declared: Option<bool> = sqlx::query_scalar(DECLARED_BY)
-                .bind(self.plugin)
-                .bind(kind)
-                .fetch_optional(db)
-                .await?;
-            if is_declared != Some(true) {
-                return Ok(Some(kind.to_owned()));
-            }
-        }
-        Ok(None)
+        let digest = self.digest.unwrap_or_default();
+        let declared = declared_kinds(db, self.plugin, digest).await?;
+        let is_unknown = |kind: &&str| !declared.iter().any(|found| found.kind == *kind);
+        let mut kinds = subjects.iter().map(|(kind, _)| kind.as_str());
+        Ok(kinds.find(is_unknown).map(str::to_owned))
     }
 
     async fn holders(
         &self,
         db: &PgPool,
         rules: &PluginRules,
-        (kind, id): (&str, &str),
+        (declared, id): (&PluginKind, &str),
         people: &[i64],
     ) -> Result<BTreeSet<i64>, sqlx::Error> {
         let found: Vec<Seen> = sqlx::query_as(SEEN_BY)
             .bind(self.tenant)
             .bind(self.plugin)
-            .bind(kind)
+            .bind(&declared.kind)
             .bind(id)
             .bind(people)
             .fetch_all(db)
             .await?;
         Ok(found
             .iter()
-            .filter(|seen| self.holds_one(rules, kind, seen))
+            .filter(|seen| self.sees(rules, declared, seen))
             .map(|seen| seen.person)
             .collect())
     }
 
-    fn holds_one(&self, rules: &PluginRules, kind: &str, seen: &Seen) -> bool {
+    fn sees(&self, rules: &PluginRules, declared: &PluginKind, seen: &Seen) -> bool {
         let key = Key {
             number: seen.granted.number,
             plugin: self.plugin,
-            kind,
+            kind: &declared.kind,
         };
         let lens = rules.lens(seen.person, &seen.groups);
-        seen.actions_of_kind
-            .as_array()
-            .into_iter()
-            .flatten()
-            .filter_map(Value::as_str)
-            .any(|action| lens.permits(key, action, seen.granted.has(action)))
+        let sees = declared.sees.as_deref();
+        sees.is_some_and(|action| lens.holds(key, declared.shows(), &seen.granted, action))
     }
 }

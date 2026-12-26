@@ -5,6 +5,7 @@ use axum::http::{HeaderMap, HeaderName, HeaderValue, StatusCode, header};
 use axum::response::Response;
 
 use super::rules;
+use crate::http::failure::BUSY_SECONDS;
 use crate::services::component_runtime::{Answer, Flight, RuntimeFailure};
 use crate::services::store::language;
 
@@ -41,11 +42,13 @@ pub(super) fn refused(status: StatusCode) -> Response {
             HeaderValue::from_static(CHALLENGE),
         );
     }
-    if status == StatusCode::TOO_MANY_REQUESTS {
-        headers.insert(
-            header::RETRY_AFTER,
-            HeaderValue::from_static(RETRY_AFTER_SECONDS),
-        );
+    let wait = match status {
+        StatusCode::TOO_MANY_REQUESTS => Some(RETRY_AFTER_SECONDS),
+        StatusCode::SERVICE_UNAVAILABLE => Some(BUSY_SECONDS),
+        _ => None,
+    };
+    if let Some(seconds) = wait {
+        headers.insert(header::RETRY_AFTER, HeaderValue::from_static(seconds));
     }
     response
 }
@@ -138,7 +141,7 @@ pub(super) async fn body(
     let size = u64::try_from(file.size).unwrap_or_default();
     let stream = cloud
         .blobs
-        .read(&file.blob, 0, size)
+        .read(&file.blob, 0..size)
         .await
         .map_err(|error| unexpected(&error))?;
     Ok((Body::from_stream(stream), Some(file.media_type)))
@@ -149,8 +152,8 @@ fn unexpected(error: &dyn std::fmt::Display) -> StatusCode {
     StatusCode::INTERNAL_SERVER_ERROR
 }
 
-pub(super) fn core_status(error: acloud_core::Error) -> StatusCode {
-    use acloud_core::Error;
+pub(super) fn core_status(error: acloud_base::Error) -> StatusCode {
+    use acloud_base::Error;
     match error {
         Error::Unauthorized => StatusCode::UNAUTHORIZED,
         Error::Forbidden => StatusCode::FORBIDDEN,

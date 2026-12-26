@@ -60,13 +60,13 @@ pub async fn update(
         .await
     {
         Ok(guess) => guess,
-        Err(acloud_core::Error::Throttled) => return Err(Failure::invalid("code", "throttled")),
+        Err(acloud_base::Error::Throttled) => return Err(Failure::invalid("code", "throttled")),
         Err(error) => return Err(error.into()),
     };
     let secret = vault::open(&state.sealed_secret)?;
     let clock = totp::totp(&secret, &laravel::config().app.name, &user.username)
         .map_err(|error| laravel::Error::new(500, error))?;
-    let now = u64::try_from(acloud_core::secret::unix_now()).unwrap_or_default();
+    let now = u64::try_from(acloud_base::secret::unix_now()).unwrap_or_default();
     let Some(step) = totp::matching_step(&clock, &input.code, now) else {
         return Err(Failure::invalid("code", "code_invalid"));
     };

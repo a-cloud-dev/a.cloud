@@ -1,3 +1,4 @@
+use acloud_base::{Db, set_settings, settings};
 use serde::{Deserialize, Serialize};
 
 use super::{Outgoing, parse_address};
@@ -16,34 +17,27 @@ pub struct OutgoingServer {
 
 impl Outgoing {
     pub async fn server(&self) -> Result<Option<OutgoingServer>> {
-        let stored: Option<String> =
-            sqlx::query_scalar("SELECT value FROM settings WHERE key = $1")
-                .bind(KEY)
-                .fetch_optional(&self.db)
-                .await?;
-        Ok(stored.and_then(|text| serde_json::from_str(&text).ok()))
+        let mut conn = self.db.acquire().await?;
+        let stored = settings(&mut conn, &[KEY]).await?;
+        Ok(stored
+            .get(KEY)
+            .and_then(|text| serde_json::from_str(text).ok()))
     }
 
     pub async fn set_server(&self, server: &OutgoingServer) -> Result<()> {
         parse_address(&server.sender)?;
         let text = serde_json::to_string(server)
             .map_err(|error| Error::invalid("host", error.to_string()))?;
-        sqlx::query(
-            "INSERT INTO settings (key, value) VALUES ($1, $2) \
-             ON CONFLICT (key) DO UPDATE SET value = excluded.value",
-        )
-        .bind(KEY)
-        .bind(text)
-        .execute(&self.db)
-        .await?;
-        Ok(())
+        self.store(Some(&text)).await
     }
 
     pub async fn clear_server(&self) -> Result<()> {
-        sqlx::query("DELETE FROM settings WHERE key = $1")
-            .bind(KEY)
-            .execute(&self.db)
-            .await?;
-        Ok(())
+        self.store(None).await
+    }
+
+    async fn store(&self, text: Option<&str>) -> Result<()> {
+        let mut tx = Db::new(self.db.clone()).begin();
+        set_settings(&mut tx, &[(KEY, text)]).await?;
+        tx.commit().await
     }
 }

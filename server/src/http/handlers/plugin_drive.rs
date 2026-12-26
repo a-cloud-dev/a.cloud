@@ -12,7 +12,7 @@ use crate::http::handlers::plugin_api::caller;
 use crate::http::handlers::plugin_files::{missing, opened};
 use crate::http::middleware::zone::ResolvedZone;
 use crate::http::{Failure, Result};
-use crate::services::Thumbnails;
+use crate::services::{Thumbnails, Visitor};
 use crate::support::Account;
 use crate::support::content::{self, Stored};
 
@@ -49,7 +49,8 @@ pub(crate) async fn show(
             size: None,
             v: None,
         };
-        return thumbnail_response(&cloud, &thumbnails, &entry.node, &rendition, &headers).await;
+        let by = (&*thumbnails, Visitor::Person(account.user.id));
+        return thumbnail_response(&cloud, by, &entry.node, &rendition, &headers).await;
     }
     let blob = entry.node.blob.as_deref().ok_or_else(missing)?;
     let transfer = cloud

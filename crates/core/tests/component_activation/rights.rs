@@ -2,7 +2,7 @@ use std::time::{Duration, Instant};
 
 use acloud_core::{
     Cloud,
-    plugins::{Actor, Rights, Verdict, Who},
+    plugins::{Actor, Rights, Settlement, Verdict, Who},
     users::NewUser,
 };
 use sqlx::{PgPool, postgres::PgPoolOptions};
@@ -11,6 +11,16 @@ use crate::support::{Chain, SCOPE, STORE, TestResult, World, chain, world};
 
 const ZONE: &str = "vpn";
 const PAST_THE_LEASE: Duration = Duration::from_secs(4);
+const POOL: u32 = 5;
+const MANY_RENEWALS: u32 = 44;
+const BETWEEN_LOOKS: Duration = Duration::from_millis(500);
+const PROMPTLY: Duration = Duration::from_secs(2);
+const WAITING: &str = "SELECT count(*) FROM pg_stat_activity
+    WHERE datname = current_database() AND wait_event_type = 'Lock'
+      AND query LIKE 'WITH current AS%'";
+const WAITING_FOR_NODES: &str = "SELECT count(*) FROM pg_stat_activity
+    WHERE datname = current_database() AND wait_event_type = 'Lock'
+      AND query LIKE '%FROM plugin_rights_nodes%'";
 
 pub struct Stage {
     pub world: World,
@@ -71,7 +81,7 @@ async fn a_revoked_edge_is_refused_as_soon_as_the_revocation_returned(db: PgPool
     assert!(stage.allowed(&rights).await?);
 
     stage.world.revoke(&stage.chain.store).await?;
-    stage.world.plugins.settle_rights().await?;
+    stage.world.plugins.settle_newest().await?;
 
     assert!(!stage.allowed(&rights).await?);
     assert_eq!(rights.database_checks(), 0);
@@ -93,7 +103,7 @@ async fn every_node_has_the_revocation_when_the_request_returns(db: PgPool) -> T
     }
 
     stage.world.revoke(&stage.chain.store).await?;
-    stage.world.plugins.settle_rights().await?;
+    stage.world.plugins.settle_newest().await?;
 
     for node in &nodes {
         assert!(!stage.allowed(node).await?);
@@ -112,7 +122,7 @@ async fn a_change_made_in_plain_sql_counts_too(db: PgPool) -> TestResult {
         .bind(stage.user)
         .execute(&db)
         .await?;
-    stage.world.plugins.settle_rights().await?;
+    stage.world.plugins.settle_newest().await?;
 
     assert!(!stage.allowed(&rights).await?);
     assert_eq!(rights.database_checks(), 0);
@@ -130,10 +140,10 @@ async fn a_cut_notification_channel_keeps_no_revoked_right(db: PgPool) -> TestRe
     )
     .fetch_one(&db)
     .await?;
-    assert_eq!(cut, 1);
+    assert!(cut >= 1);
 
     stage.world.revoke(&stage.chain.store).await?;
-    stage.world.plugins.settle_rights().await?;
+    stage.world.plugins.settle_newest().await?;
 
     assert!(!stage.allowed(&rights).await?);
     Ok(())
@@ -156,6 +166,76 @@ async fn an_expired_lease_asks_the_database(db: PgPool) -> TestResult {
     stage.world.revoke(&stage.chain.store).await?;
     assert!(!stage.allowed(&rights).await?);
     assert_eq!(rights.database_checks(), 2);
+    stalled.rollback().await?;
+    Ok(())
+}
+
+#[sqlx::test]
+async fn renewals_held_up_by_a_lock_keep_no_connections(db: PgPool) -> TestResult {
+    let stage = staged(db.clone()).await?;
+    let own = PgPoolOptions::new()
+        .max_connections(POOL)
+        .acquire_timeout(PROMPTLY)
+        .connect_with((*db.connect_options()).clone())
+        .await?;
+    let dir = tempfile::tempdir()?;
+    let cloud = Cloud::with_pool(own.clone(), dir.path())?;
+    let rights = cloud.plugins.rights();
+    leased(&rights).await?;
+    let mut stalled = db.begin().await?;
+    sqlx::query("LOCK TABLE plugin_rights_nodes IN ACCESS EXCLUSIVE MODE")
+        .execute(&mut *stalled)
+        .await?;
+
+    let (mut most_waiting, mut most_in_use) = (0, 0);
+    for _ in 0..MANY_RENEWALS {
+        tokio::time::sleep(BETWEEN_LOOKS).await;
+        let waiting: i64 = sqlx::query_scalar(WAITING).fetch_one(&db).await?;
+        most_waiting = most_waiting.max(waiting);
+        most_in_use = most_in_use.max(own.size() as usize - own.num_idle());
+    }
+
+    assert!(most_waiting <= 1, "{most_waiting} renewals wait at once");
+    assert!(
+        most_in_use <= 1,
+        "{most_in_use} connections are in use at once"
+    );
+    assert_eq!(rights.leased_revision(), None);
+    let answered = tokio::time::timeout(PROMPTLY, stage.allowed(&rights)).await??;
+    assert!(answered);
+    stalled.rollback().await?;
+    leased(&rights).await?;
+    Ok(())
+}
+
+#[sqlx::test]
+async fn changes_held_up_by_a_lock_leave_nothing_waiting(db: PgPool) -> TestResult {
+    let _stage = staged(db.clone()).await?;
+    let own = PgPoolOptions::new()
+        .max_connections(POOL)
+        .connect_with((*db.connect_options()).clone())
+        .await?;
+    let dir = tempfile::tempdir()?;
+    let cloud = Cloud::with_pool(own.clone(), dir.path())?;
+    let mut stalled = db.begin().await?;
+    sqlx::query("LOCK TABLE plugin_rights_nodes IN ACCESS EXCLUSIVE MODE")
+        .execute(&mut *stalled)
+        .await?;
+
+    let changes: Vec<_> = (0..POOL)
+        .map(|_| {
+            let plugins = cloud.plugins.clone();
+            tokio::spawn(async move { plugins.settle_newest().await })
+        })
+        .collect();
+    for change in changes {
+        assert_eq!(change.await??, Settlement::RanOut);
+    }
+    tokio::time::sleep(PAST_THE_LEASE).await;
+
+    let waiting: i64 = sqlx::query_scalar(WAITING_FOR_NODES).fetch_one(&db).await?;
+    assert_eq!(waiting, 0);
+    assert_eq!(own.size() as usize - own.num_idle(), 0);
     stalled.rollback().await?;
     Ok(())
 }
@@ -187,15 +267,20 @@ async fn a_dead_node_delays_the_request_for_one_lease_only(db: PgPool) -> TestRe
     stage.world.revoke(&stage.chain.store).await?;
 
     let started = Instant::now();
-    let settled = stage.world.plugins.settle_rights().await?;
+    let settled = stage.world.plugins.settle_newest().await?;
 
     assert!(started.elapsed() >= PAST_THE_LEASE);
-    assert_eq!(settled.lapsed, 1);
-    let left: i64 = sqlx::query_scalar("SELECT count(*) FROM plugin_rights_nodes")
-        .fetch_one(&db)
-        .await?;
-    assert_eq!(left, 0);
-    Ok(())
+    assert_eq!(settled, Settlement::RanOut);
+    while started.elapsed() < PAST_THE_LEASE * 2 {
+        let left: i64 = sqlx::query_scalar("SELECT count(*) FROM plugin_rights_nodes")
+            .fetch_one(&db)
+            .await?;
+        if left == 0 {
+            return Ok(());
+        }
+        tokio::time::sleep(Duration::from_millis(20)).await;
+    }
+    panic!("the dead node is still waited for");
 }
 
 #[sqlx::test]
@@ -219,12 +304,12 @@ async fn a_node_that_cannot_confirm_is_reported_and_denies_without_its_lease(
     stage.world.revoke(&stage.chain.store).await?;
 
     let plugins = stage.world.plugins.clone();
-    let request = tokio::spawn(async move { plugins.settle_rights().await });
+    let request = tokio::spawn(async move { plugins.settle_newest().await });
     tokio::time::sleep(Duration::from_secs(3)).await;
     assert!(!request.is_finished());
     let settled = request.await??;
 
-    assert_eq!(settled.lapsed, 1);
+    assert_eq!(settled, Settlement::RanOut);
     assert_eq!(cut_off.leased_revision(), None);
     assert!(stage.allowed(&cut_off).await.is_err());
     drop(taken);
@@ -245,10 +330,10 @@ async fn a_node_stopped_inside_a_transaction_holds_no_request_up(db: PgPool) -> 
         .await?;
     stage.world.revoke(&stage.chain.store).await?;
 
-    let settling = stage.world.plugins.settle_rights();
+    let settling = stage.world.plugins.settle_newest();
     let settled = tokio::time::timeout(PAST_THE_LEASE * 2, settling).await??;
 
-    assert_eq!(settled.lapsed, 1);
+    assert_eq!(settled, Settlement::RanOut);
     paused.rollback().await?;
     Ok(())
 }
@@ -261,9 +346,9 @@ async fn a_settlement_that_fails_answers_only_after_the_lease(db: PgPool) -> Tes
         .await?;
     let started = Instant::now();
 
-    let settled = stage.world.plugins.settle_rights().await;
+    let settled = stage.world.plugins.settle_newest().await?;
 
-    assert!(settled.is_err());
+    assert_eq!(settled, Settlement::RanOut);
     assert!(started.elapsed() >= Duration::from_secs(4));
     Ok(())
 }

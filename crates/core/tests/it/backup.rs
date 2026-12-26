@@ -1,10 +1,9 @@
-use std::path::Path;
-
-use acloud_core::backup::AppKey;
+use acloud_base::Error;
+use acloud_core::backup::{AppKey, Manifest, TableEntry};
 use acloud_core::files::Permissions;
 use acloud_core::shares::NewGrantee;
 use acloud_core::teams::EDITOR;
-use acloud_core::{Cloud, CloudConfig, Error};
+use acloud_core::{Cloud, CloudConfig};
 use sqlx::{PgPool, Row};
 
 use crate::common::*;
@@ -22,6 +21,7 @@ async fn empty_instance() -> (Cloud, tempfile::TempDir) {
         database_url,
         data: dir.path().to_path_buf(),
         max_connections: 4,
+        app_key: "a key only of the tests".to_owned(),
     })
     .await
     .unwrap();
@@ -71,11 +71,11 @@ async fn populate_files(w: &World, ann: i64) -> i64 {
 }
 
 async fn same_bytes(left: &Cloud, right: &Cloud, hash: &str) {
-    let read = |cloud: &Cloud| {
-        let path = cloud.files.blobs().path(hash).unwrap();
+    let read = async |cloud: &Cloud| {
+        let path = cloud.files.blobs().local(hash).await.unwrap();
         std::fs::read(path).unwrap()
     };
-    let (a, b) = (read(left), read(right));
+    let (a, b) = (read(left).await, read(right).await);
     assert_eq!(blake3::hash(&b).to_hex().as_str(), hash);
     assert_eq!(a, b);
 }
@@ -84,6 +84,13 @@ async fn same_bytes(left: &Cloud, right: &Cloud, hash: &str) {
 async fn a_restore_into_an_empty_instance_gives_back_every_row_and_every_file(db: PgPool) {
     let w = world(db);
     let ann = populate(&w).await;
+    sqlx::query(
+        "INSERT INTO upload_reservations (user_id, upload, bytes, renewed_at) VALUES ($1, 'u', 9, 0)",
+    )
+    .bind(ann)
+    .execute(&w.db)
+    .await
+    .unwrap();
     let backup = tempfile::tempdir().unwrap();
 
     let manifest = w.cloud.backups.create(backup.path(), KEY).await.unwrap();
@@ -100,6 +107,7 @@ async fn a_restore_into_an_empty_instance_gives_back_every_row_and_every_file(db
             table.name
         );
     }
+    assert_eq!(rows_of(&other.db, "upload_reservations").await, "");
     let hashes: Vec<String> = sqlx::query_scalar(
         "SELECT blob FROM nodes WHERE blob IS NOT NULL UNION SELECT blob FROM versions",
     )
@@ -166,6 +174,56 @@ async fn a_damaged_backup_is_refused_before_anything_is_kept(db: PgPool) {
     assert_eq!(users, 0);
 }
 
+fn add_table(backup: &std::path::Path, name: &str, is_of_an_app: bool) {
+    let file = backup.join("manifest.json");
+    let mut manifest: Manifest = serde_json::from_slice(&std::fs::read(&file).unwrap()).unwrap();
+    let empty = manifest
+        .tables
+        .iter()
+        .find(|table| table.rows == 0)
+        .unwrap();
+    let tables = backup.join("tables");
+    let copy = tables.join(format!("{name}.copy"));
+    std::fs::copy(tables.join(format!("{}.copy", empty.name)), copy).unwrap();
+    let added = TableEntry {
+        name: name.to_owned(),
+        ..empty.clone()
+    };
+    if is_of_an_app {
+        manifest.plugin_tables.push(added);
+    } else {
+        manifest.tables.push(added);
+    }
+    std::fs::write(&file, serde_json::to_vec(&manifest).unwrap()).unwrap();
+}
+
+#[sqlx::test]
+async fn a_backup_that_names_a_table_it_may_not_write_is_refused_before_anything_is_kept(
+    db: PgPool,
+) {
+    let w = world(db);
+    populate(&w).await;
+    for (name, is_of_an_app) in [
+        ("plugin_rights_nodes", false),
+        ("users\" (id) FROM STDIN; --", false),
+        ("public.plugin_rights_nodes", true),
+        ("pg_catalog.pg_authid", true),
+    ] {
+        let backup = tempfile::tempdir().unwrap();
+        w.cloud.backups.create(backup.path(), KEY).await.unwrap();
+        add_table(backup.path(), name, is_of_an_app);
+        let (other, _data) = empty_instance().await;
+
+        let refused = other.backups.restore(backup.path(), KEY).await;
+
+        assert!(
+            matches!(refused, Err(Error::Invalid { .. })),
+            "{name}: {refused:?}"
+        );
+        assert_eq!(other.users.count().await.unwrap(), 0, "{name}");
+    }
+}
+
 #[sqlx::test]
 async fn a_backup_taken_while_files_are_written_is_one_consistent_snapshot(db: PgPool) {
     let w = world(db);
@@ -178,7 +236,7 @@ async fn a_backup_taken_while_files_are_written_is_one_consistent_snapshot(db: P
                 let body = format!("written while backing up {index}");
                 let stream =
                     futures_util::stream::iter([Ok::<_, std::io::Error>(bytes::Bytes::from(body))]);
-                let Ok(blob) = cloud.files.blobs().store(stream, None).await else {
+                let Ok((blob, ())) = cloud.files.blobs().store(stream, None, ()).await else {
                     return;
                 };
                 let put = acloud_core::files::Put::new(root, format!("live-{index}.txt"), blob);
@@ -205,8 +263,8 @@ async fn a_backup_taken_while_files_are_written_is_one_consistent_snapshot(db: P
         .await
         .unwrap();
     for hash in &hashes {
-        let path = other.files.blobs().path(hash).unwrap();
-        assert!(Path::new(&path).exists(), "{hash}");
+        let path = other.files.blobs().local(hash).await.unwrap();
+        assert!(path.exists(), "{hash}");
         assert_eq!(
             blake3::hash(&std::fs::read(path).unwrap())
                 .to_hex()
@@ -226,35 +284,37 @@ async fn a_running_backup_holds_the_blob_sweep_off_so_nothing_vanishes_under_it(
                 "deleted meanwhile",
             ))]),
             None,
+            (),
         )
         .await
-        .unwrap();
+        .unwrap()
+        .0;
     sqlx::query("UPDATE dead_blobs SET dead_since = 0")
         .execute(&w.db)
         .await
         .unwrap();
     std::fs::File::options()
         .write(true)
-        .open(blobs.path(&lonely.hash).unwrap())
+        .open(blobs.local(&lonely.hash).await.unwrap())
         .unwrap()
         .set_modified(std::time::SystemTime::now() - std::time::Duration::from_secs(7200))
         .unwrap();
 
     let hold = w.cloud.backups.hold_sweep().await.unwrap();
-    assert_eq!(w.cloud.files.sweep_blobs().await.unwrap(), 0);
-    assert!(blobs.path(&lonely.hash).unwrap().exists());
+    assert_eq!(w.cloud.blobs.sweep().await.unwrap(), 0);
+    assert!(blobs.local(&lonely.hash).await.is_ok());
     drop(hold);
 
     let mut removed = 0;
     for _ in 0..50 {
-        removed = w.cloud.files.sweep_blobs().await.unwrap();
+        removed = w.cloud.blobs.sweep().await.unwrap();
         if removed == 1 {
             break;
         }
         tokio::time::sleep(std::time::Duration::from_millis(100)).await;
     }
     assert_eq!(removed, 1);
-    assert!(!blobs.path(&lonely.hash).unwrap().exists());
+    assert!(blobs.local(&lonely.hash).await.is_err());
 }
 
 #[sqlx::test]

@@ -1,3 +1,5 @@
+#[cfg(feature = "badge")]
+mod badge;
 #[cfg(feature = "front")]
 mod front;
 #[cfg(feature = "middle")]
@@ -20,6 +22,8 @@ mod tools;
 mod keeper;
 #[cfg(feature = "relay")]
 mod relay;
+#[cfg(feature = "service")]
+mod service;
 #[cfg(feature = "asker")]
 mod asker;
 #[cfg(feature = "diary")]

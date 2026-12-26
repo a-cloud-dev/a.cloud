@@ -1,11 +1,5 @@
 SELECT u.id AS person,
     ARRAY(SELECT group_id FROM group_members WHERE user_id = u.id) AS groups,
-    coalesce((SELECT declared -> 'actions'
-        FROM plugin_component_live_members m
-        JOIN plugin_component_scopes c ON c.scope = m.scope AND c.active_generation = m.generation,
-            jsonb_array_elements(coalesce(m.manifest_json -> 'resources', '[]')) AS declared
-        WHERE m.plugin_id = r.plugin_id AND declared ->> 'kind' = r.kind
-        LIMIT 1), '[]') AS actions_of_kind,
     r.number, coalesce(r.owner_id = u.id, false) AS is_owner,
     ARRAY(SELECT DISTINCT unnest(s.actions) FROM plugin_resource_shares s
           WHERE s.tenant = r.tenant AND s.plugin_id = r.plugin_id AND s.kind = r.kind

@@ -3,12 +3,14 @@ use std::sync::Arc;
 
 use serde_json::json;
 
-use super::signing::{long_enough, undeclared};
+use super::signing::{long_enough, made_here, undeclared};
 use super::sql::SecretVault;
 use super::work::Effect;
 use super::{Capabilities, CapabilityError, CapabilityResult, Invocation};
 
 const HAS: &str = "SELECT EXISTS (SELECT 1 FROM plugin_secrets
+    WHERE tenant = $1 AND plugin_id = $2 AND name = $3)
+    OR EXISTS (SELECT 1 FROM plugin_keys
     WHERE tenant = $1 AND plugin_id = $2 AND name = $3)";
 const COUNT_OTHERS: &str = "SELECT count(*) FROM plugin_secrets
     WHERE tenant = $1 AND plugin_id = $2 AND name <> $3";
@@ -130,6 +132,9 @@ impl Capabilities {
         (name, value, host): (&str, &str, &str),
     ) -> CapabilityResult<()> {
         let signing = self.signing_key(invocation, name).await?;
+        if signing.as_ref().is_some_and(|key| key.is_own) {
+            return Err(made_here(name));
+        }
         if host.is_empty() {
             signing.ok_or_else(|| undeclared(name))?;
             return long_enough(value);

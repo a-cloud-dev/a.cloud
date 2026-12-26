@@ -6,9 +6,10 @@ use acloud_api::{
 };
 use acloud_core::Cloud;
 use acloud_core::plugins::{ComponentRefusals, DEFAULT_COMPONENT_SCOPE};
+use acloud_plugins::unversioned;
 
 use super::catalog::manifest_of;
-use super::offer::Connected;
+use super::connections::Connected;
 
 pub(crate) fn mark(
     refused: &ComponentRefusals,
@@ -41,7 +42,7 @@ pub(crate) async fn listed(
     permissions: &[StorePermissionView],
     subscriptions: &[StoreSubscriptionView],
     versions: &[AdminAppVersionView],
-) -> Result<Vec<StoreTurnedOff>, acloud_core::Error> {
+) -> Result<Vec<StoreTurnedOff>, acloud_base::Error> {
     let permissions = permissions
         .iter()
         .filter(|view| view.is_turned_off)
@@ -71,7 +72,7 @@ async fn connections(
     cloud: &Cloud,
     plugin: &str,
     versions: &[AdminAppVersionView],
-) -> Result<Vec<StoreTurnedOff>, acloud_core::Error> {
+) -> Result<Vec<StoreTurnedOff>, acloud_base::Error> {
     let Some(current) = versions.iter().find(|version| version.is_current) else {
         return Ok(Vec::new());
     };
@@ -104,12 +105,6 @@ async fn connections(
         ));
     }
     Ok(listed)
-}
-
-pub(crate) fn unversioned(interface: &str) -> &str {
-    interface
-        .split_once('@')
-        .map_or(interface, |(name, _)| name)
 }
 
 fn entry(kind: StoreRefusalKind, subject: &str, object: &str, name: &str) -> StoreTurnedOff {

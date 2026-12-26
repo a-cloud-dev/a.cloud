@@ -1,7 +1,7 @@
 use super::txn::bump;
 use super::{Entry, Files, Permissions, Version, read};
-use crate::locks::Probe;
 use crate::{Error, Result};
+use acloud_files::locks::Spot;
 
 const MAX_VERSIONS: i64 = 20;
 
@@ -53,7 +53,7 @@ impl Files {
         let Some(parent_id) = held.node.parent_id.filter(|_| held.is_reachable) else {
             return Err(Error::NotFound);
         };
-        self.require_unlocked(&mut locked, user_id, &[Probe::node(node_id)])
+        self.require_unlocked(&mut locked, user_id, &[Spot::Node(node_id)])
             .await?;
         let Taken { version, checksum } = sqlx::query_as(TAKE_VERSION)
             .bind(version_id)

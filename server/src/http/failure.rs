@@ -1,11 +1,13 @@
-use acloud_core::{BrokenBody, Error as CoreError};
+use acloud_base::{BrokenBody, Error as CoreError};
 use laravel::http::{IntoResponse, Response};
 use laravel::validation::InvalidInput;
 
 const INSUFFICIENT_STORAGE: u16 = 507;
 const PRECONDITION_FAILED: u16 = 412;
 const LOCKED: u16 = 423;
-const BUSY_SECONDS: &str = "5";
+pub const BUSY_SECONDS: &str = "5";
+const NOT_STORED: &str = "The file could not be stored. Try again later.";
+const NOT_READ: &str = "The file could not be read. Try again later.";
 const ALREADY_EXISTS: &str = "already_exists";
 
 pub type Result<T> = std::result::Result<T, Failure>;
@@ -47,11 +49,15 @@ impl From<CoreError> for Failure {
                 laravel::abort_with(INSUFFICIENT_STORAGE, "storage quota exceeded")
             }
             CoreError::Throttled => laravel::abort_with(429, "too many attempts, retry later"),
+            CoreError::RoomsFull => laravel::abort_with(429, "too many open rooms"),
             CoreError::Busy => laravel::abort_with(503, "the server is busy, retry shortly")
                 .with_header("retry-after", BUSY_SECONDS),
             CoreError::Locked => laravel::abort_with(LOCKED, "locked"),
             CoreError::Changed => {
                 laravel::abort_with(PRECONDITION_FAILED, "the file changed in the meantime")
+            }
+            CoreError::Storage { is_write } => {
+                laravel::abort_with(502, if is_write { NOT_STORED } else { NOT_READ })
             }
             CoreError::Body(broken) => {
                 let status = match broken {

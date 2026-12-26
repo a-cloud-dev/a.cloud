@@ -13,7 +13,10 @@ export const uploads = new UploadRunner({
   send,
   ensureFolder,
   isConflict: (failure) => failure instanceof UploadFailure && failure.status === 409,
-  messageOf: (failure) => (failure instanceof Error ? failure.message : String(failure)),
+  messageOf: (failure) => {
+    if (failure instanceof UploadFailure && failure.status === 502) return { key: 'upload.notStored' }
+    return failure instanceof Error ? failure.message : String(failure)
+  },
   isAbort: (failure) => failure instanceof DOMException && failure.name === 'AbortError',
 })
 

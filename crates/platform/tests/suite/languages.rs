@@ -1,7 +1,9 @@
+use acloud_core::testing::notices::listed;
+
 use crate::harness::Env;
 
 async fn titles(env: &Env, user: i64, reading: Option<&str>) -> Vec<String> {
-    let listed = env.cloud.notifications.list(user, 20, reading).await;
+    let listed = listed(&env.cloud.base, user, reading).await;
     listed.unwrap().into_iter().map(|one| one.title).collect()
 }
 

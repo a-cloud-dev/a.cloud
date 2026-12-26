@@ -1,9 +1,11 @@
+use acloud_core::access::FilesClosed;
 use acloud_core::plugins::DEFAULT_COMPONENT_SCOPE;
 use std::sync::Arc;
 
 use acloud_core::users::User;
 use axum::body::Body;
 use axum::extract::{Request, State};
+use axum::http::request::Parts;
 use axum::http::{HeaderName, HeaderValue, Method, StatusCode, header};
 use axum::response::Response;
 
@@ -63,6 +65,17 @@ fn authorize(route: &Route, user: &User) -> Result<(), DavError> {
     }
 }
 
+fn keep_to_the_zone(parts: &Parts, route: &Route) -> Result<(), DavError> {
+    let gives_files = matches!(route.area, Area::Files | Area::Uploads | Area::Trash)
+        || parts.method.as_str() == "SEARCH";
+    if gives_files && parts.extensions.get::<FilesClosed>().is_some() {
+        return Err(DavError::forbidden(
+            "Files are not available from this network",
+        ));
+    }
+    Ok(())
+}
+
 async fn serve(dav: Arc<Dav>, request: Request) -> Result<Response, DavError> {
     let (parts, body) = request.into_parts();
     if parts.method == Method::OPTIONS {
@@ -71,6 +84,7 @@ async fn serve(dav: Arc<Dav>, request: Request) -> Result<Response, DavError> {
     let user = auth::authenticate(&dav.cloud, &parts).await?;
     let route = Route::parse(parts.uri.path())?;
     authorize(&route, &user)?;
+    keep_to_the_zone(&parts, &route)?;
     let if_header = parts
         .headers
         .get("if")
@@ -82,6 +96,7 @@ async fn serve(dav: Arc<Dav>, request: Request) -> Result<Response, DavError> {
         user,
         route,
         parts,
+        tokens: if_header.as_ref().map(IfHeader::tokens).unwrap_or_default(),
         if_header,
     };
     match call.route.area {

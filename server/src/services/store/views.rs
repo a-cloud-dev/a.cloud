@@ -1,16 +1,17 @@
-use std::collections::BTreeSet;
+use std::collections::{BTreeMap, BTreeSet};
 
 use acloud_api::{
     StoreAppState, StoreCardView, StorePageView, StorePermission, StorePermissionView,
     StorePictureView, StoreReleaseView, StoreSection,
 };
 use acloud_core::capabilities::FREE_INTERFACES;
-use acloud_core::plugins::capability_sentence;
-use acloud_plugins::PluginManifest;
+use acloud_core::plugins::{capability_sentence, port_capability};
 use acloud_plugins::listing::{Highlightable, highlight, localized};
 use acloud_plugins::served::SERVE_CAPABILITY;
+use acloud_plugins::{PluginManifest, PortEncryption, PortSection};
 
 use super::catalog::{App, Catalog};
+use super::outgoing;
 use super::settings;
 
 pub(crate) struct Filter {
@@ -81,18 +82,30 @@ pub(crate) fn releases(app: &App, language: &str) -> Vec<StoreReleaseView> {
 }
 
 pub(crate) fn declared(manifest: &PluginManifest) -> BTreeSet<StorePermission> {
-    let signing = manifest.signing.keys().map(|name| StorePermission {
-        capability: "signing".to_owned(),
+    let signing = manifest.signing.iter().map(|(name, key)| StorePermission {
+        capability: signing_capability(key.kind.is_some()).to_owned(),
         resource: Some(name.clone()),
     });
     let served = manifest.serves.iter().map(|serve| StorePermission {
         capability: SERVE_CAPABILITY.to_owned(),
         resource: Some(serve.path.clone()),
     });
-    let mut all = permissions_of(&manifest.capabilities.scopes, &manifest.capabilities.http);
+    let mut all = permissions_of(
+        &manifest.capabilities.scopes,
+        &manifest.capabilities.http,
+        &manifest.ports,
+    );
     all.extend(signing);
     all.extend(served);
+    all.extend(outgoing::permissions(
+        &manifest.connects,
+        manifest.lookups.as_ref(),
+    ));
     all
+}
+
+pub(crate) const fn signing_capability(is_own: bool) -> &'static str {
+    if is_own { "own-signing" } else { "signing" }
 }
 
 pub(crate) fn explain(
@@ -100,16 +113,9 @@ pub(crate) fn explain(
     manifest: &PluginManifest,
     language: &str,
 ) {
-    for view in views
-        .iter_mut()
-        .filter(|view| view.permission.capability == "signing")
-    {
-        let name = view.permission.resource.as_deref().unwrap_or_default();
-        let why = manifest.signing.get(name).and_then(|section| {
-            let said = section.why.get(language);
-            said.or_else(|| section.why.get("en"))
-        });
-        if let Some(why) = why {
+    for view in views {
+        let why = reason(manifest, &view.permission);
+        if let Some(why) = why.and_then(|said| said.get(language).or_else(|| said.get("en"))) {
             let says = if language == "de" {
                 "Die App schreibt"
             } else {
@@ -120,7 +126,24 @@ pub(crate) fn explain(
     }
 }
 
-pub(super) fn permissions_of(scopes: &[String], hosts: &[String]) -> BTreeSet<StorePermission> {
+fn reason<'a>(
+    manifest: &'a PluginManifest,
+    permission: &StorePermission,
+) -> Option<&'a BTreeMap<String, String>> {
+    if [signing_capability(false), signing_capability(true)]
+        .contains(&permission.capability.as_str())
+    {
+        let name = permission.resource.as_deref().unwrap_or_default();
+        return manifest.signing.get(name).map(|section| &section.why);
+    }
+    outgoing::reason(&manifest.connects, manifest.lookups.as_ref(), permission)
+}
+
+pub(super) fn permissions_of(
+    scopes: &[String],
+    hosts: &[String],
+    ports: &[PortSection],
+) -> BTreeSet<StorePermission> {
     let asked = scopes
         .iter()
         .filter(|scope| !FREE_INTERFACES.contains(&scope.as_str()));
@@ -132,7 +155,11 @@ pub(super) fn permissions_of(scopes: &[String], hosts: &[String]) -> BTreeSet<St
         capability: "http".to_owned(),
         resource: Some(host.clone()),
     });
-    scopes.chain(hosts).collect()
+    let ports = ports.iter().map(|port| StorePermission {
+        capability: port_capability(port.encryption == PortEncryption::Always).to_owned(),
+        resource: Some(port.port.to_string()),
+    });
+    scopes.chain(hosts).chain(ports).collect()
 }
 
 pub(crate) fn described(
@@ -160,7 +187,15 @@ pub(crate) fn described(
 
 pub(crate) fn app_permissions(app: &App) -> Vec<StorePermission> {
     let found = match (&app.offered, app.manifest()) {
-        (Some(offered), _) => permissions_of(&offered.entry.scopes, &offered.entry.http_hosts),
+        (Some(offered), _) => {
+            let entry = &offered.entry;
+            let mut all = permissions_of(&entry.scopes, &entry.http_hosts, &entry.ports);
+            all.extend(outgoing::permissions(
+                &entry.connects,
+                entry.lookups.as_ref(),
+            ));
+            all
+        }
         (None, Some(manifest)) => declared(&manifest),
         (None, None) => BTreeSet::new(),
     };
@@ -241,6 +276,7 @@ pub(crate) fn page(catalog: &Catalog, filter: Filter, today: &str) -> StorePageV
         apps,
         updates,
         unreachable: catalog.unreachable.clone(),
+        removed: Vec::new(),
     }
 }
 

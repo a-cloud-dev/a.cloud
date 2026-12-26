@@ -11,7 +11,6 @@ use std::time::{Duration, Instant};
 
 use acloud_core::capabilities::{CallBlobs, Capabilities, CapabilityError, Invocation};
 use acloud_runtime::{Fault, Val};
-use reqwest::Client;
 
 pub use outbound::{Lookup, Outbound};
 
@@ -25,7 +24,6 @@ type Windows = HashMap<(String, String), (Instant, u32)>;
 
 pub(crate) struct Gateway {
     outbound: Outbound,
-    client: Client,
     windows: Mutex<Windows>,
     servers: servers::Servers,
     held: held::Held,
@@ -33,8 +31,8 @@ pub(crate) struct Gateway {
 
 impl Gateway {
     pub(crate) fn new(outbound: Outbound) -> Result<Self, reqwest::Error> {
+        outbound.client()?;
         Ok(Self {
-            client: outbound.client()?,
             outbound,
             windows: Mutex::default(),
             servers: servers::Servers::default(),

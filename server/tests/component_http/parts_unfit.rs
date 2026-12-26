@@ -1,0 +1,113 @@
+use acloud_core::Cloud;
+use acloud_core::plugins::{Activation, ArtifactRef, Cutover, DEFAULT_COMPONENT_SCOPE};
+use serde_json::{Value, json};
+use tokio::net::TcpStream;
+
+use crate::component_http::fixtures::Fixture;
+use crate::component_http::part_client::{
+    Client, FIRST, PATIENCE, SCANNER, SCHEMA, free_port, section,
+};
+use crate::component_http::world::{World, package};
+
+const SCOPES: &str = "[capabilities]\nscopes = [\"acloud:platform/sql\", \
+    \"acloud:platform/identity\", \"acloud:platform/live\"]\n";
+
+async fn staged(world: &World, version: &str, package: &[u8]) -> String {
+    let (status, body) = world.submit(SCANNER, version, package).await;
+    assert_eq!(status, 200, "{body}");
+    acloud_plugins::sha256_hex(package)
+}
+
+async fn served_since_before_the_update(world: &World, port: u16) {
+    let sections = format!("{SCOPES}{}", section(port, "none"));
+    let old = package(SCANNER, "1.0.0", Fixture::DatedPart, &sections, &[]);
+    let digest = staged(world, "1.0.0", &old).await;
+    let desired = format!("/admin/plugins/{SCANNER}/component-desired");
+    let on = json!({ "enabled": true });
+    assert_eq!(world.admin_send("PUT", &desired, on).await.0, 302);
+    allow_port(world, &digest, port).await;
+    let cloud = world.app.resolve::<Cloud>().await;
+    cloud
+        .plugins
+        .activate_component_generation(&Activation {
+            scope: DEFAULT_COMPONENT_SCOPE,
+            artifacts: &[ArtifactRef::new(SCANNER, &digest)],
+            expected_revision: world.revision().await,
+            cutover: Cutover::default(),
+            actor: Some(world.admin.user.id),
+        })
+        .await
+        .expect("an activation from before");
+}
+
+async fn allow_port(world: &World, digest: &str, port: u16) {
+    let grant = json!({ "plugin": SCANNER, "digest": digest, "capability": "inbound-plain",
+        "resource": port.to_string(), "granted": true });
+    let path = "/admin/plugins/components/grants";
+    let (status, body) = world.admin_send("PUT", path, grant).await;
+    assert_eq!(status, 302, "{body}");
+}
+
+async fn health(world: &World) -> Value {
+    let checks = world.page("/admin/health", "admin/Health", "checks").await;
+    let checks = checks.as_array().expect("checks");
+    let found = checks.iter().find(|check| check["id"] == "connections");
+    found.cloned().unwrap_or_default()
+}
+
+async fn health_error(world: &World) -> String {
+    let found = async {
+        loop {
+            let check = health(world).await;
+            if check["status"] == "error" {
+                return check["facts"].to_string();
+            }
+            tokio::time::sleep(std::time::Duration::from_millis(50)).await;
+        }
+    };
+    let found = tokio::time::timeout(PATIENCE, found).await;
+    found.expect("the health page says so")
+}
+
+async fn updated(world: &World, port: u16) {
+    let sections = format!("{SCOPES}{}", section(port, "none"));
+    let files = [("migrations/0001_notes.sql", SCHEMA)];
+    let next = package(SCANNER, "2.0.0", Fixture::Scanner, &sections, &files);
+    let digest = staged(world, "2.0.0", &next).await;
+    allow_port(world, &digest, port).await;
+    let body = json!({
+        "artifacts": [{ "plugin": SCANNER, "digest": digest }],
+        "expectedRevision": world.revision().await,
+    });
+    let path = "/admin/plugins/components/activate";
+    let (status, body) = world.admin_send("POST", path, body).await;
+    assert_eq!(status, 302, "{body}");
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn a_part_of_an_app_that_no_longer_fits_stays_shut_says_why_and_begins_after_the_update() {
+    let world = World::configured(&[("PLUGIN_PORTS_HOST", FIRST)]).await;
+    let port = free_port();
+    served_since_before_the_update(&world, port).await;
+    app::testing::keep_plugin_parts(&world.app).await;
+
+    let told = health_error(&world).await;
+
+    assert!(told.contains(SCANNER), "{told}");
+    assert!(told.contains("needs an update"), "{told}");
+    assert!(TcpStream::connect((FIRST, port)).await.is_err());
+
+    updated(&world, port).await;
+
+    let opened = async {
+        loop {
+            if let Some(client) = Client::plain(FIRST, port).await {
+                return client;
+            }
+            tokio::time::sleep(std::time::Duration::from_millis(50)).await;
+        }
+    };
+    let opened = tokio::time::timeout(PATIENCE, opened).await;
+    let mut client = opened.expect("the port opens");
+    assert_eq!(client.ask("echo back").await, "back");
+}

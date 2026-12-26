@@ -1,6 +1,7 @@
-use acloud_core::Error;
-use acloud_core::client_body;
+use acloud_base::Error;
+use acloud_base::client_body;
 use acloud_core::files::Put;
+use acloud_files::uploads::{Space, Upload};
 use axum::body::Body;
 use axum::http::StatusCode;
 use axum::response::Response;
@@ -54,6 +55,13 @@ pub(crate) fn intermediate() -> DavError {
     DavError::method_not_allowed(INTERMEDIATE)
 }
 
+fn upload<'a>(call: &Call, name: &'a str) -> Upload<'a> {
+    Upload {
+        person: call.user_id(),
+        name,
+    }
+}
+
 async fn upload_limit(call: &Call) -> Result<Option<i64>, DavError> {
     let files = &call.cloud().files;
     let parent_id = match destination_route(call) {
@@ -75,7 +83,7 @@ pub(crate) async fn mkcol(call: Call) -> Result<Response, DavError> {
             let id = valid_id(id)?;
             let limit = upload_limit(&call).await?;
             check_declared_size(limit, call.headers())?;
-            match call.cloud().uploads.begin(call.user_id(), id).await {
+            match call.cloud().uploads.begin(upload(&call, id)).await {
                 Ok(()) => Ok(plain(StatusCode::CREATED)),
                 Err(Error::AlreadyExists(_)) => {
                     Err(DavError::method_not_allowed("The upload already exists"))
@@ -110,10 +118,17 @@ pub(crate) async fn put(call: Call, body: Body) -> Result<Response, DavError> {
     if let Err(error) = check_declared_size(limit, call.headers()) {
         return Err(refuse(body, error).await);
     }
+    let _transfer = call.transfer()?;
+    let space = Space {
+        limit,
+        declared: call
+            .header("content-length")
+            .and_then(|length| length.trim().parse().ok()),
+    };
     let stream = client_body(body.into_data_stream());
     call.cloud()
         .uploads
-        .put_chunk(call.user_id(), id, chunk, stream, limit)
+        .put_chunk(upload(&call, id), chunk, stream, space)
         .await?;
     Ok(plain(StatusCode::CREATED))
 }
@@ -123,14 +138,14 @@ pub(crate) async fn delete(call: Call) -> Result<Response, DavError> {
         [id] => {
             call.cloud()
                 .uploads
-                .abort(call.user_id(), valid_id(id)?)
+                .abort(upload(&call, valid_id(id)?))
                 .await?;
             Ok(plain(StatusCode::NO_CONTENT))
         }
         [id, name] if name != FINAL_NAME => {
             call.cloud()
                 .uploads
-                .delete_chunk(call.user_id(), valid_id(id)?, valid_chunk(name)?)
+                .delete_chunk(upload(&call, valid_id(id)?), valid_chunk(name)?)
                 .await?;
             Ok(plain(StatusCode::NO_CONTENT))
         }
@@ -171,7 +186,7 @@ pub(crate) async fn finish(call: Call) -> Result<Response, DavError> {
     let blob = call
         .cloud()
         .uploads
-        .assemble(call.user_id(), id, total_length(call.headers()), limit)
+        .assemble(upload(&call, id), total_length(call.headers()), limit)
         .await?;
     let put = Put {
         mtime,
@@ -179,7 +194,9 @@ pub(crate) async fn finish(call: Call) -> Result<Response, DavError> {
         ..Put::new(parent.node.id, file_name, blob)
     };
     let written = files.put(call.user_id(), put).await?;
-    if let Err(error) = call.cloud().uploads.finish(call.user_id(), id).await {
+    if let Err(error) = call.cloud().uploads.abort(upload(&call, id)).await
+        && !matches!(error, Error::NotFound)
+    {
         tracing::warn!(%error, "could not remove an assembled upload");
     }
     let instance = call.dav.instance().await?;
@@ -202,7 +219,7 @@ pub(crate) async fn propfind(call: &Call, depth: Depth, plan: &Plan) -> Result<R
                 name: user,
                 size: None,
             });
-            Ok(multistatus.finish())
+            multistatus.finish()
         }
         [id] => folder(call, depth, plan, ctx, valid_id(id)?).await,
         [id, name] => single_chunk(call, plan, ctx, valid_id(id)?, name).await,
@@ -217,7 +234,7 @@ async fn folder(
     ctx: Ctx<'_>,
     id: &str,
 ) -> Result<Response, DavError> {
-    let chunks = call.cloud().uploads.chunks(call.user_id(), id).await?;
+    let chunks = call.cloud().uploads.chunks(upload(call, id)).await?;
     let mut multistatus = plan.multistatus(ctx, chunks.len() + 2);
     let prefix = call.route.parent_prefix();
     multistatus.push(&ChunkRow {
@@ -241,7 +258,7 @@ async fn folder(
             });
         }
     }
-    Ok(multistatus.finish())
+    multistatus.finish()
 }
 
 async fn single_chunk(
@@ -251,7 +268,7 @@ async fn single_chunk(
     id: &str,
     name: &str,
 ) -> Result<Response, DavError> {
-    let chunks = call.cloud().uploads.chunks(call.user_id(), id).await?;
+    let chunks = call.cloud().uploads.chunks(upload(call, id)).await?;
     let size = chunks
         .iter()
         .find(|chunk| chunk.name == name)
@@ -264,7 +281,7 @@ async fn single_chunk(
         name,
         size: Some(size),
     });
-    Ok(multistatus.finish())
+    multistatus.finish()
 }
 
 #[cfg(test)]

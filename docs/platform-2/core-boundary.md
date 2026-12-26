@@ -45,8 +45,8 @@ An earlier version of this page gave the data to the plugins. That would have pu
 ### Rules for server services
 
 - A service is a program of its own with its own code, tables and database role. It sees no tables of the core, and the core sees none of the service. The rule "SQL only in `crates/core`" becomes "SQL only in the store module of the core or of a service".
-- It answers a port such as `acloud:platform/chat`. A plugin cannot tell who answers. Another program can take its place through an adapter.
-- It asks the core for sign-in, rights, blobs, events and search through one narrow internal interface with a credential of its own. It never gets the rights of the core.
+- It answers an interface of its own. A plugin cannot tell who answers. Another program can take its place through an adapter.
+- It is a provider: an extension with an interface of its own, described in its manifest. It reaches the core only through the platform interfaces granted to it. See [service interface](service-interface.md).
 - The broker checks grant and person before a call reaches the service. The service checks the person's right to its own data once more.
 - A service that takes input from strangers runs without access to files, secrets and tables of the rest, so that a fault there does not reach them.
 - Without the service its port answers `unavailable`, and everything else works.

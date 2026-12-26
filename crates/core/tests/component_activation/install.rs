@@ -237,7 +237,7 @@ async fn an_install_refuses_an_interface_named_twice(db: PgPool) -> TestResult {
     assert!(
         matches!(
             refused,
-            Err(ComponentError::Core(acloud_core::Error::Invalid { .. }))
+            Err(ComponentError::Core(acloud_base::Error::Invalid { .. }))
         ),
         "{refused:?}"
     );

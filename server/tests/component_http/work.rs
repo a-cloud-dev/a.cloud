@@ -19,7 +19,7 @@ pub(super) const ONE_JOB: &str = "[[jobs]]\nname = \"run\"\n";
 const HEARS_REMOVALS: &str =
     "[[subscriptions]]\nsource = \"platform\"\nname = \"person.removed\"\n";
 const KEEPS_PAGES: &str = "[capabilities]\nscopes = [\"acloud:platform/identity\", \
-    \"acloud:platform/authorization\"]\n[[resources]]\nkind = \"page\"\nactions = [\"read\"]\n";
+    \"acloud:platform/authorization\"]\n[[resources]]\nkind = \"page\"\nactions = [\"read\"]\nto_see = \"read\"\n";
 
 pub(super) async fn install(world: &World, id: &str, fixture: Fixture, sections: &str) -> String {
     let package = world::package(id, "1.0.0", fixture, sections, &[]);

@@ -1,0 +1,31 @@
+[package]
+name = "acloud-files"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+publish.workspace = true
+
+[dependencies]
+acloud-base.workspace = true
+blake3.workspace = true
+bytes.workspace = true
+futures-util.workspace = true
+sqlx.workspace = true
+tokio.workspace = true
+tracing.workspace = true
+
+[features]
+testing = []
+
+[dev-dependencies]
+acloud-files = { path = ".", features = ["testing"] }
+tempfile.workspace = true
+
+[[example]]
+name = "uses"
+path = "examples/uses/lib.rs"
+crate-type = ["lib"]
+
+[lints]
+workspace = true

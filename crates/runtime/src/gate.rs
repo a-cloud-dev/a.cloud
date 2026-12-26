@@ -17,6 +17,8 @@ struct Counts {
     queued: usize,
     tenants: HashMap<TenantId, usize>,
     queued_tenants: HashMap<TenantId, usize>,
+    queued_plugins: HashMap<PluginId, usize>,
+    places: HashMap<PluginId, usize>,
     plugins: HashMap<PluginId, usize>,
 }
 
@@ -76,14 +78,16 @@ impl Gate {
                     None => {
                         counts.running += 1;
                         add(&mut counts.tenants, tenant);
+                        add(&mut counts.places, plugin);
                         add(&mut counts.plugins, plugin);
                         break;
                     }
                     Some(limit) if waiting.is_none() => {
-                        self.join_queue(&mut counts, tenant, limit)?;
+                        self.join_queue(&mut counts, (tenant, plugin), limit)?;
                         waiting = Some(Waiting {
                             gate: self.clone(),
                             tenant: tenant.clone(),
+                            plugin: plugin.clone(),
                         });
                     }
                     Some(_) => {}
@@ -116,24 +120,33 @@ impl Gate {
             Some(Limit::Global)
         } else if count(&counts.tenants, tenant) >= self.limits.max_concurrent_per_tenant {
             Some(Limit::Tenant)
-        } else if count(&counts.plugins, plugin) >= self.limits.max_concurrent_per_plugin {
+        } else if count(&counts.places, plugin) >= self.limits.max_places_per_plugin
+            || count(&counts.plugins, plugin) >= self.limits.max_concurrent_per_plugin
+        {
             Some(Limit::Plugin)
         } else {
             None
         }
     }
 
-    fn join_queue(&self, counts: &mut Counts, tenant: &TenantId, limit: Limit) -> Result<()> {
+    fn join_queue(
+        &self,
+        counts: &mut Counts,
+        (tenant, plugin): (&TenantId, &PluginId),
+        limit: Limit,
+    ) -> Result<()> {
         if self.limits.max_queued_calls == 0 || self.limits.max_queued_per_tenant == 0 {
             return Err(Error::Overloaded(limit));
         }
         if counts.queued >= self.limits.max_queued_calls
             || count(&counts.queued_tenants, tenant) >= self.limits.max_queued_per_tenant
+            || count(&counts.queued_plugins, plugin) >= self.limits.max_queued_per_plugin
         {
             return Err(Error::Overloaded(Limit::Queue));
         }
         counts.queued += 1;
         add(&mut counts.queued_tenants, tenant);
+        add(&mut counts.queued_plugins, plugin);
         Ok(())
     }
 
@@ -145,6 +158,7 @@ impl Gate {
 struct Waiting {
     gate: Arc<Gate>,
     tenant: TenantId,
+    plugin: PluginId,
 }
 
 impl Drop for Waiting {
@@ -152,6 +166,7 @@ impl Drop for Waiting {
         let mut counts = self.gate.counts();
         counts.queued -= 1;
         remove(&mut counts.queued_tenants, &self.tenant);
+        remove(&mut counts.queued_plugins, &self.plugin);
     }
 }
 
@@ -167,6 +182,7 @@ impl Drop for RootPermit {
             let mut counts = self.gate.counts();
             counts.running -= 1;
             remove(&mut counts.tenants, &self.tenant);
+            remove(&mut counts.places, &self.plugin);
             remove(&mut counts.plugins, &self.plugin);
         }
         self.gate.released.notify_waiters();

@@ -122,7 +122,7 @@ async fn who_may_write_and_not_read_overwrites_the_file_itself_and_not_its_name(
     let etag = cloud.files.find(denied.bob, denied.node).await.unwrap();
     let etag = etag.node.etag;
     let stream = futures_util::stream::iter([Ok::<_, std::io::Error>("new".into())]);
-    let blob = cloud.files.blobs().store(stream, None).await.unwrap();
+    let (blob, _) = cloud.files.blobs().store(stream, None, ()).await.unwrap();
     let blob = Put::new(0, "", blob).blob;
     let saved = cloud
         .files

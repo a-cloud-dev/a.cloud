@@ -1,5 +1,6 @@
+use acloud_core::Cloud;
 use acloud_core::files::Put;
-use acloud_core::{BlobStream, Cloud};
+use acloud_files::blobs::BlobStream;
 use bytes::Bytes;
 use laravel::testing::prelude::*;
 use serde_json::json;
@@ -33,7 +34,7 @@ async fn folder_of_many(counted: &Counted) -> i64 {
     for number in 0..FILES {
         let content = Ok::<_, std::io::Error>(Bytes::from_static(b"x"));
         let stream: BlobStream = Box::pin(futures_util::stream::iter([content]));
-        let blob = cloud.blobs.store(stream, None).await.expect("blob");
+        let blob = cloud.blobs.store(stream, None, ()).await.expect("blob").0;
         let name = format!("{number:04}.txt");
         let written = cloud.files.put(person, Put::new(folder, &name, blob)).await;
         written.expect("a file");
@@ -53,18 +54,17 @@ async fn listing_a_large_folder_stays_within_its_statements() {
     let platform = counted.call(&path, "1200").await;
 
     web.within(&bounds(&[
-        ("other", 7),
+        ("other", 6),
         ("person", 7),
-        ("ping", 14),
-        ("rules", 1),
+        ("ping", 13),
         ("session", 1),
     ]));
     platform.within(&bounds(&[
         ("grants", 6),
-        ("other", 7),
+        ("other", 6),
         ("person", 19),
-        ("ping", 33),
-        ("rules", 1),
+        ("ping", 32),
+        ("rules", 6),
         ("session", 1),
     ]));
 }
@@ -86,9 +86,9 @@ async fn listing_the_chosen_folders_stays_within_its_statements() {
 
     platform.within(&bounds(&[
         ("grants", 1),
-        ("other", 8),
+        ("other", 7),
         ("person", 3),
-        ("ping", 13),
+        ("ping", 12),
         ("rules", 1),
         ("session", 1),
     ]));

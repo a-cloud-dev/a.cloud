@@ -1,3 +1,6 @@
+use super::outgoing::{ANYWHERE, LOOKUPS, SOMEWHERE};
+use super::ports::PORT_CAPABILITIES;
+
 pub const SERVICE_IDENTITY_CAPABILITY: &str = "service-identity";
 
 pub(super) struct Capability {
@@ -18,7 +21,62 @@ const fn declared(
     }
 }
 
-pub(super) const CAPABILITIES: [Capability; 23] = [
+pub(super) const CAPABILITIES: [Capability; 29] = [
+    declared(
+        PORT_CAPABILITIES[0],
+        (
+            "Accept connections from outside on port {port}",
+            "Devices and programs that reach your server can talk to this app there",
+        ),
+        (
+            "Verbindungen von außen auf Port {port} annehmen",
+            "Geräte und Programme, die deinen Server erreichen, können dort mit dieser App sprechen",
+        ),
+    ),
+    declared(
+        PORT_CAPABILITIES[1],
+        (
+            "Accept connections from outside on port {port}, also without encryption",
+            "Devices and programs that reach your server can talk to this app there, and others on the way may read along",
+        ),
+        (
+            "Verbindungen von außen auf Port {port} annehmen, auch unverschlüsselt",
+            "Geräte und Programme, die deinen Server erreichen, können dort mit dieser App sprechen, und andere auf dem Weg können mitlesen",
+        ),
+    ),
+    declared(
+        ANYWHERE,
+        (
+            "Connect to any server on the internet on port {port}",
+            "It chooses the servers itself. Addresses of this server and private networks are refused; public addresses of your own network you can add under Network & zones",
+        ),
+        (
+            "Mit jedem Server im Internet auf Port {port} verbinden",
+            "Die App wählt die Server selbst. Adressen dieses Servers und private Netze werden abgelehnt; öffentliche Adressen deines eigenen Netzes kannst du unter Netzwerk & Zonen ergänzen",
+        ),
+    ),
+    declared(
+        SOMEWHERE,
+        (
+            "Connect to {host} on port {port}",
+            "Only there. Addresses of this server and private networks are refused",
+        ),
+        (
+            "Mit {host} auf Port {port} verbinden",
+            "Nur dorthin. Adressen dieses Servers und private Netze werden abgelehnt",
+        ),
+    ),
+    declared(
+        LOOKUPS,
+        (
+            "Look up names on the internet",
+            "For example to find the server of an address. The names it asks for can be seen by others",
+        ),
+        (
+            "Namen im Internet nachschlagen",
+            "Zum Beispiel um den Server einer Adresse zu finden. Welche Namen sie nachschlägt, können andere sehen",
+        ),
+    ),
     declared(
         "serve",
         (
@@ -203,12 +261,23 @@ pub(super) const CAPABILITIES: [Capability; 23] = [
     declared(
         "signing",
         (
-            "Sign passes with the key \"{host}\"",
-            "It can create passes that the holder of this key accepts",
+            "Sign with the key \"{host}\"",
+            "It can create signatures that others accept as coming from you",
         ),
         (
-            "Ausweise mit dem Schlüssel „{host}“ ausstellen",
-            "Sie kann Ausweise erstellen, die der Besitzer dieses Schlüssels annimmt",
+            "Mit dem Schlüssel „{host}“ unterschreiben",
+            "Sie kann Unterschriften erstellen, die andere als deine annehmen",
+        ),
+    ),
+    declared(
+        "own-signing",
+        (
+            "Sign in your name with its own key \"{host}\"",
+            "a.cloud makes and keeps the key, and nobody can read it. Wherever you publish its public half, the app can sign as you",
+        ),
+        (
+            "Mit eigenem Schlüssel „{host}“ in deinem Namen unterschreiben",
+            "a.cloud erzeugt und verwahrt den Schlüssel, niemand kann ihn lesen. Überall, wo du seinen öffentlichen Teil einträgst, kann die App als du unterschreiben",
         ),
     ),
     declared(

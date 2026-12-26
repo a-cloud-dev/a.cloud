@@ -1,10 +1,10 @@
 import type { HealthCheckView, HealthStatus } from '@/types/api'
 import type { MessageKey, Translator } from '@/i18n'
 
-export type CheckId = 'database' | 'blobs' | 'renderer' | 'extractor' | 'search' | 'outgoing' | 'version'
+export type CheckId = 'database' | 'blobs' | 'renderer' | 'extractor' | 'compiler' | 'search' | 'outgoing' | 'connections' | 'appCertificate' | 'appPorts' | 'pluginStorage' | 'sandbox' | 'version'
 type Part = 'title' | 'ok' | 'warning' | 'error' | 'fix'
 
-const IDS: readonly CheckId[] = ['database', 'blobs', 'renderer', 'extractor', 'search', 'outgoing', 'version']
+const IDS: readonly CheckId[] = ['database', 'blobs', 'renderer', 'extractor', 'compiler', 'search', 'outgoing', 'connections', 'appCertificate', 'appPorts', 'pluginStorage', 'sandbox', 'version']
 
 export function knownId(id: string): CheckId | null {
   return IDS.find((candidate) => candidate === id) ?? null
@@ -33,7 +33,16 @@ function duration(seconds: number, t: Translator): string {
   return t('admin.health.unit.minutes', { n: Math.floor(seconds / 60) })
 }
 
-function detailOf(check: HealthCheckView): string {
+const LACKS: Record<string, MessageKey> = {
+  signals: 'admin.health.sandbox.lacks.signals',
+  files: 'admin.health.sandbox.lacks.files',
+  refused: 'admin.health.sandbox.lacks.refused',
+  missing: 'admin.health.sandbox.lacks.missing',
+}
+
+function detailOf(check: HealthCheckView, t: Translator): string {
+  const lacks = LACKS[factOf(check, 'lacks')]
+  if (lacks) return t(lacks)
   const error = factOf(check, 'error')
   if (error) return error
   const applied = numberOf(check, 'migrationsApplied')
@@ -42,7 +51,7 @@ function detailOf(check: HealthCheckView): string {
 }
 
 export function paramsOf(check: HealthCheckView, format: Format, t: Translator): Record<string, string | number> {
-  const detail = detailOf(check)
+  const detail = detailOf(check, t)
   return {
     detail,
     latency: numberOf(check, 'latencyMs'),
@@ -55,8 +64,11 @@ export function paramsOf(check: HealthCheckView, format: Format, t: Translator):
     dead: numberOf(check, 'dead'),
     depth: numberOf(check, 'depth'),
     oldest: Math.floor(numberOf(check, 'oldestSeconds') / 60),
+    login: factOf(check, 'login'),
+    host: factOf(check, 'host'),
     address: factOf(check, 'address'),
     version: factOf(check, 'version'),
+    apps: numberOf(check, 'apps'),
     uptime: duration(numberOf(check, 'uptimeSeconds'), t),
   }
 }

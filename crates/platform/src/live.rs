@@ -32,6 +32,11 @@ pub(crate) async fn call(
                 .map(|()| None)
                 .map_err(fault)
         }
+        ("tell", [name, news]) => transaction
+            .tell(text(name)?, text(news)?)
+            .await
+            .map(|()| None)
+            .map_err(fault),
         ("changed-all", [Val::List(about)]) => {
             let about = about.iter().map(subject).collect::<Result<Vec<_>, _>>()?;
             let told = transaction.changed_all(&about).await;

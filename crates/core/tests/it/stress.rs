@@ -1,6 +1,6 @@
 use std::time::{Duration, Instant};
 
-use acloud_core::Error;
+use acloud_base::Error;
 use acloud_core::files::{Condition, Permissions, Put, Target};
 use rand::rngs::StdRng;
 use rand::{Rng, SeedableRng};
@@ -67,9 +67,11 @@ async fn random_concurrent_operations_keep_every_counter_and_size_consistent(db:
                                     bytes::Bytes::from(text),
                                 )]),
                                 None,
+                                (),
                             )
                             .await
-                            .unwrap();
+                            .unwrap()
+                            .0;
                         files
                             .put(
                                 me,

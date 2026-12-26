@@ -4,6 +4,7 @@ use sqlx::PgConnection;
 
 use super::{Users, lock_admin_set, require_an_admin};
 use crate::identity::{NewAuditEvent, Outcome, record_audit_in};
+use crate::plugins::commit_rights;
 use crate::secret::unix_now;
 use crate::{Error, Result};
 
@@ -83,8 +84,7 @@ impl Users {
         if cutoff.is_some() {
             record_period_end(&mut tx, id, username).await?;
         }
-        tx.commit().await?;
-        self.invalidate();
+        commit_rights(tx).await?;
         Ok(())
     }
 }

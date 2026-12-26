@@ -19,7 +19,7 @@ WITH asked AS (
 ), best AS (
     SELECT doc, max(in_title) AS in_title, max(rank) AS rank FROM matched GROUP BY doc
     ORDER BY 2 DESC, 3 DESC, doc DESC
-    LIMIT $7
+    LIMIT $7 OFFSET $8
 )
 SELECT m.id, m.entry_id, m.about, m.title, m.path, m.modified_at, shown.snippet
 FROM best b

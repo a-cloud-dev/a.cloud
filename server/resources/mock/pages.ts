@@ -22,7 +22,7 @@ export function resolvePage(session: Session, path: string): PageResult {
     case '/account/security':
       return { component: 'account/Security', props: { security: SECURITY } }
     case '/account/apps':
-      return { component: 'account/Apps', props: { tokens: [] } }
+      return { component: 'account/Apps', props: { tokens: [], apps: [], chosen: null } }
     default:
       return { status: 404, message: 'Not found' }
   }

@@ -1,9 +1,16 @@
+use std::time::{Duration, Instant};
+
+use acloud_core::Cloud;
 use acloud_core::identity::Resolution;
+use acloud_core::plugins::{WITHDRAWN_WITHIN, noting_rights};
+use acloud_core::testing::rights::mute_notifications;
 use acloud_core::users::UserUpdate;
 use sqlx::PgPool;
 
 use crate::common::{World, user, world};
 use crate::sso::{claims, provider, resolve};
+
+const LOOK: Duration = Duration::from_millis(50);
 
 #[sqlx::test]
 async fn claims_map_to_name_quota_admin_and_groups_including_removal(db: PgPool) {
@@ -153,7 +160,7 @@ async fn an_sso_account_with_the_name_of_a_deleted_account_gets_none_of_its_shar
     assert_ne!(fresh.id, old);
     assert!(matches!(
         w.cloud.files.find(fresh.id, docs).await,
-        Err(acloud_core::Error::NotFound)
+        Err(acloud_base::Error::NotFound)
     ));
     let shared: i64 =
         sqlx::query_scalar("SELECT count(*) FROM shares WHERE user_id = $1 OR user_id = $2")
@@ -163,4 +170,44 @@ async fn an_sso_account_with_the_name_of_a_deleted_account_gets_none_of_its_shar
             .await
             .unwrap();
     assert_eq!(shared, 0);
+}
+
+async fn is_admin_at(cloud: &Cloud, secret: &str) -> Option<bool> {
+    let signed_in = cloud.tokens.authenticate("boss", secret, "203.0.113.7");
+    signed_in.await.ok().map(|user| user.is_admin)
+}
+
+#[sqlx::test]
+async fn a_role_from_the_sign_in_provider_is_in_force_on_a_second_server_in_time(db: PgPool) {
+    let w = world(db.clone());
+    user_admin(&w).await;
+    let p = provider(&w, |form| form.auto_create = true).await;
+    let mut c = claims("boss", None, false);
+    c.is_admin = Some(true);
+    let Resolution::SignedIn { user: boss, .. } = resolve(&w, &p, &c, None).await else {
+        panic!()
+    };
+    let (_, secret) = w.cloud.tokens.issue(boss.id, "phone").await.unwrap();
+    mute_notifications(&db).await.unwrap();
+    let data = tempfile::tempdir().unwrap();
+    let second = Cloud::with_options(db.clone(), data.path(), None, None).unwrap();
+    let rights = second.plugins.rights();
+    while rights.leased_revision().is_none() {
+        tokio::time::sleep(LOOK).await;
+    }
+
+    for role in [false, true] {
+        assert_eq!(is_admin_at(&second, &secret).await, Some(!role));
+        let before = rights.leased_revision();
+        c.is_admin = Some(role);
+        let changed = Instant::now();
+        let (_, raise) = noting_rights(resolve(&w, &p, &c, None)).await;
+        assert!(raise.is_some(), "the role raises the state of rights");
+        while rights.leased_revision() <= before
+            || is_admin_at(&second, &secret).await != Some(role)
+        {
+            assert!(changed.elapsed() < WITHDRAWN_WITHIN);
+            tokio::time::sleep(LOOK).await;
+        }
+    }
 }

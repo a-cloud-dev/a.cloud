@@ -2,6 +2,7 @@
 
 use crate::support;
 use acloud_core::Cloud;
+use acloud_core::testing::notices::{listed, unread};
 use laravel::testing::prelude::*;
 use serde_json::Value;
 
@@ -134,11 +135,7 @@ async fn sharing_with_a_person_notifies_that_person(app: Application) {
     )
     .await;
 
-    let seen = cloud
-        .notifications
-        .list(bob.user.id, 10, None)
-        .await
-        .expect("bob");
+    let seen = listed(&cloud.base, bob.user.id, None).await.expect("bob");
     assert_eq!(seen.len(), 1);
     assert_eq!(seen[0].app, "files");
     assert_eq!(seen[0].href, Some(format!("/files/folders/{folder}")));
@@ -154,22 +151,8 @@ async fn links_and_bystanders_cause_no_notification(app: Application) {
 
     share_with(&app, &alice, folder, json!({"kind": "link"})).await;
 
-    assert_eq!(
-        cloud
-            .notifications
-            .unread(alice.user.id)
-            .await
-            .expect("alice"),
-        0
-    );
-    assert_eq!(
-        cloud
-            .notifications
-            .unread(carol.user.id)
-            .await
-            .expect("carol"),
-        0
-    );
+    assert_eq!(unread(&cloud.base, alice.user.id).await.expect("alice"), 0);
+    assert_eq!(unread(&cloud.base, carol.user.id).await.expect("carol"), 0);
 }
 
 #[laravel::test(app = support::app)]
@@ -192,7 +175,7 @@ async fn a_link_stops_working_when_the_expiry_set_later_has_passed(app: Applicat
         .to_owned();
     app.get(format!("/s/{token}")).await.assert_ok();
 
-    let soon = acloud_core::secret::unix_now() + 2;
+    let soon = acloud_base::secret::unix_now() + 2;
     app.put(format!("/shares/{id}"))
         .acting_as(&alice)
         .json(json!({"role": "viewer", "expiresAt": soon, "password": {"kind": "keep"}}))
@@ -203,4 +186,31 @@ async fn a_link_stops_working_when_the_expiry_set_later_has_passed(app: Applicat
 
     tokio::time::sleep(std::time::Duration::from_secs(3)).await;
     app.get(format!("/s/{token}")).await.assert_not_found();
+}
+
+#[laravel::test(app = support::app)]
+async fn thumbnails_of_a_link_do_not_wait_for_transfers(app: Application) {
+    let alice = support::member(&app, "alice", false).await;
+    let folder = shared_folder(&app, &alice).await;
+    let created = app
+        .post(format!("/files/{folder}/shares"))
+        .acting_as(&alice)
+        .json(json!({"grantee": {"kind": "link"}, "role": "viewer", "expiresAt": null, "password": null}))
+        .await;
+    created.assert_created();
+    let url = created.json()["grantee"]["url"].clone();
+    let token = url.as_str().and_then(|url| url.rsplit('/').next());
+    let thumbnail = format!("/s/{}/files/9000000000/thumbnail", token.expect("token"));
+    let transfers = app.resolve::<Cloud>().await.transfers.clone();
+    let mut held = Vec::new();
+    for address in ["unknown", "127.0.0.1"] {
+        while let Ok(guard) = transfers.acquire(None, address) {
+            held.push(guard);
+        }
+    }
+
+    assert!(!held.is_empty());
+    let answer = app.get(&thumbnail).await;
+    answer.assert_not_found();
+    answer.assert_header("x-ratelimit-limit", "1200");
 }

@@ -1,5 +1,5 @@
 use crate::common::*;
-use acloud_core::Error;
+use acloud_base::Error;
 use acloud_core::files::{Permissions, Put, Target};
 use bytes::Bytes;
 use sqlx::PgPool;
@@ -176,9 +176,11 @@ async fn checksums_are_validated_replaced_cleared_copied_and_restored(db: PgPool
                 .store(
                     futures_util::stream::iter([Ok::<_, std::io::Error>(Bytes::from(body))]),
                     None,
+                    (),
                 )
                 .await
                 .unwrap()
+                .0
         }
     };
     let with = |blob, checksum: Option<&str>| Put {
@@ -280,15 +282,15 @@ async fn stored_blobs_are_registered_and_an_upload_in_flight_survives_the_sweep(
     let blobs = w.cloud.files.blobs();
     let stream =
         || futures_util::stream::iter([Ok::<_, std::io::Error>(Bytes::from("same content"))]);
-    let orphan = blobs.store(stream(), None).await.unwrap();
+    let orphan = blobs.store(stream(), None, ()).await.unwrap().0;
     let registered: i64 = sqlx::query_scalar("SELECT count(*) FROM dead_blobs WHERE blob = $1")
         .bind(&orphan.hash)
         .fetch_one(&w.db)
         .await
         .unwrap();
     assert_eq!(registered, 1);
-    assert_eq!(w.cloud.files.sweep_blobs().await.unwrap(), 0);
-    assert!(blobs.path(&orphan.hash).unwrap().exists());
+    assert_eq!(w.cloud.blobs.sweep().await.unwrap(), 0);
+    assert!(blobs.local(&orphan.hash).await.is_ok());
 
     let long_ago = std::time::SystemTime::now() - std::time::Duration::from_secs(7200);
     sqlx::query("UPDATE dead_blobs SET dead_since = 0")
@@ -297,14 +299,14 @@ async fn stored_blobs_are_registered_and_an_upload_in_flight_survives_the_sweep(
         .unwrap();
     std::fs::File::options()
         .write(true)
-        .open(blobs.path(&orphan.hash).unwrap())
+        .open(blobs.local(&orphan.hash).await.unwrap())
         .unwrap()
         .set_modified(long_ago)
         .unwrap();
 
-    let again = blobs.store(stream(), None).await.unwrap();
+    let again = blobs.store(stream(), None, ()).await.unwrap().0;
     assert_eq!(again.hash, orphan.hash);
-    assert_eq!(w.cloud.files.sweep_blobs().await.unwrap(), 0);
+    assert_eq!(w.cloud.blobs.sweep().await.unwrap(), 0);
     let put = w
         .cloud
         .files
@@ -312,26 +314,28 @@ async fn stored_blobs_are_registered_and_an_upload_in_flight_survives_the_sweep(
         .await
         .unwrap();
     let kept = put.entry.node.blob.clone().unwrap();
-    assert!(blobs.path(&kept).unwrap().exists());
+    assert!(blobs.local(&kept).await.is_ok());
 
     let lonely = blobs
         .store(
             futures_util::stream::iter([Ok::<_, std::io::Error>(Bytes::from("never used"))]),
             None,
+            (),
         )
         .await
-        .unwrap();
+        .unwrap()
+        .0;
     sqlx::query("UPDATE dead_blobs SET dead_since = 0")
         .execute(&w.db)
         .await
         .unwrap();
     std::fs::File::options()
         .write(true)
-        .open(blobs.path(&lonely.hash).unwrap())
+        .open(blobs.local(&lonely.hash).await.unwrap())
         .unwrap()
         .set_modified(long_ago)
         .unwrap();
-    assert_eq!(w.cloud.files.sweep_blobs().await.unwrap(), 1);
-    assert!(!blobs.path(&lonely.hash).unwrap().exists());
-    assert!(blobs.path(&kept).unwrap().exists());
+    assert_eq!(w.cloud.blobs.sweep().await.unwrap(), 1);
+    assert!(blobs.local(&lonely.hash).await.is_err());
+    assert!(blobs.local(&kept).await.is_ok());
 }

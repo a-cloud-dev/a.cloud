@@ -1,4 +1,4 @@
-use acloud_core::Error;
+use acloud_base::Error;
 use acloud_core::files::Permissions;
 use acloud_core::shares::{Grantee, NewGrantee};
 use sqlx::PgPool;

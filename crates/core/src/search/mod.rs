@@ -19,13 +19,13 @@ pub mod text;
 mod verify;
 mod worker;
 
-use std::sync::{Arc, OnceLock};
+use std::sync::{Arc, Mutex, OnceLock};
+use std::time::Instant;
 
 use sqlx::PgPool;
 
 use crate::files::Files;
 use crate::identity::Audit;
-use crate::settings::Settings;
 
 pub use embed::{DIMENSIONS, EmbedKind, Embedder, EmbeddingChange, EmbeddingSettings};
 pub use extract::Extractor;
@@ -41,23 +41,23 @@ pub use worker::WorkReport;
 pub struct Search {
     pub(crate) db: PgPool,
     files: Files,
-    settings: Settings,
     audit: Audit,
     extractor: Arc<OnceLock<Arc<dyn Extractor>>>,
     embedder: Arc<OnceLock<Arc<dyn Embedder>>>,
     reranker: Arc<OnceLock<Arc<dyn Reranker>>>,
+    looked_at: Arc<Mutex<Option<Instant>>>,
 }
 
 impl Search {
-    pub(crate) fn new(db: PgPool, files: Files, settings: Settings, audit: Audit) -> Self {
+    pub(crate) fn new(db: PgPool, files: Files, audit: Audit) -> Self {
         Self {
             db,
             files,
-            settings,
             audit,
             extractor: Arc::new(OnceLock::new()),
             embedder: Arc::new(OnceLock::new()),
             reranker: Arc::new(OnceLock::new()),
+            looked_at: Arc::default(),
         }
     }
 }

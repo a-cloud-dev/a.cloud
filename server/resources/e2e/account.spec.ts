@@ -11,7 +11,7 @@ test.beforeEach(async ({ page, person }) => {
 test('app passwords: the secret is shown once and can be revoked', async ({ page }) => {
   await page.goto('/account/apps')
   const name = unique('Laptop')
-  await page.getByLabel('App name').fill(name)
+  await page.getByLabel('Device').fill(name)
   await page.getByRole('button', { name: 'Create' }).click()
   const secret = page.getByRole('textbox', { name: 'Your new app password' })
   await expect(secret).toHaveValue(/\S{10,}/)
@@ -92,11 +92,11 @@ test('a page whose sign-in was ended on another device leads to the sign-in and 
   await expect(page).toHaveURL(/\/account\/security$/)
 
   await page.goto('/account/apps')
-  await page.getByLabel('App name').fill('Laptop')
+  await page.getByLabel('Device').fill('Laptop')
   await endAllOthers()
   await page.getByRole('button', { name: 'Create' }).click()
   await expect(page.getByRole('alert').filter({ hasText: 'You are signed out.' })).toBeVisible()
-  await expect(page.getByLabel('App name')).toHaveValue('Laptop')
+  await expect(page.getByLabel('Device')).toHaveValue('Laptop')
   await signInOnANewTab(page, person)
   await page.getByRole('button', { name: 'Create' }).click()
   await expect(page.getByText('Something went wrong')).toHaveCount(0)

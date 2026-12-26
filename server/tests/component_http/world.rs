@@ -16,6 +16,7 @@ use serde_json::Value;
 use tempfile::TempDir;
 
 use crate::component_http::fixtures::{self, Fixture};
+use crate::component_http::parts_outgoing::outward;
 use crate::support;
 
 pub const FRONT: &str = "chain-front";
@@ -51,6 +52,12 @@ impl Database {
             url: support::empty_database(&base).await.expect("database"),
             data: TempDir::new().expect("data directory"),
         }
+    }
+
+    pub async fn node(&self, envs: &[(&str, &str)]) -> Application {
+        let app = application(self.url.clone(), self.data.path(), envs);
+        app.boot().await.expect("boot");
+        app
     }
 
     pub fn unreachable() -> Self {
@@ -95,19 +102,21 @@ fn application(url: String, data: &Path, extra: &[(&str, &str)]) -> Application 
         .with_envs(extra.iter().copied())
         .with_services(move |services| {
             services.singleton(move |container| open_cloud(container, url.clone()));
+            services.singleton(async |_| Ok(outward().await));
         })
         .create()
 }
 
 async fn open_cloud(container: Container, url: String) -> laravel::Result<Cloud> {
     let config = container.config().section::<app::config::CloudConfig>();
-    let cloud = app::services::open(acloud_core::CloudConfig {
+    let cluster = container.config().section::<app::config::ClusterConfig>();
+    let core = acloud_core::CloudConfig {
         database_url: url,
         data: config.data_dir.clone(),
         max_connections: config.db_max_connections,
-    })
-    .await?;
-    Ok(cloud)
+        app_key: SHARED_BY_EVERY_PROCESS.to_owned(),
+    };
+    app::services::open_with(core, None, cluster.event_bus_url.clone()).await
 }
 
 impl World {
@@ -362,7 +371,8 @@ pub fn package(
 ) -> Vec<u8> {
     let component = fixtures::build(fixture).expect("build the guest component");
     let manifest = format!(
-        "id = \"{id}\"\nname = \"{id}\"\nversion = \"{version}\"\nruntime = \"component\"\nentry = \"component.wasm\"\n{sections}"
+        "id = \"{id}\"\nname = \"{id}\"\nversion = \"{version}\"\nruntime = \"component\"\nentry = \"component.wasm\"\n{sections}{}",
+        fixture.provides()
     );
     let mut all = vec![("component.wasm", component.as_slice())];
     all.extend_from_slice(files);

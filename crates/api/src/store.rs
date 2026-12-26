@@ -1,7 +1,7 @@
 use serde::{Deserialize, Serialize};
 use ts_rs::{Config, ExportError, TS};
 
-use crate::ComponentEdgeView;
+use crate::{ComponentEdgeView, InstallationView, StorePreparingView};
 
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize, TS)]
 #[ts(export_to = "api.ts")]
@@ -60,6 +60,19 @@ pub struct StorePageView {
     pub apps: Vec<StoreCardView>,
     pub updates: u32,
     pub unreachable: Vec<String>,
+    pub removed: Vec<AdminRemovedAppView>,
+}
+
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize, TS)]
+#[ts(export_to = "api.ts")]
+#[serde(rename_all = "camelCase")]
+pub struct AdminRemovedAppView {
+    pub id: String,
+    pub name: String,
+    #[ts(type = "number")]
+    pub removed_at: i64,
+    #[ts(type = "number")]
+    pub size: i64,
 }
 
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize, TS)]
@@ -84,6 +97,10 @@ pub struct StorePermission {
 #[serde(rename_all = "camelCase")]
 pub struct StoreConnectionView {
     pub name: String,
+    pub title: String,
+    pub hint: String,
+    pub is_changing: bool,
+    pub is_personal: bool,
     pub edge: ComponentEdgeView,
     pub is_new: bool,
     pub is_turned_off: bool,
@@ -152,6 +169,7 @@ pub struct StoreOfferView {
     pub choices: Vec<StoreChoiceView>,
     pub subscriptions: Vec<StoreSubscriptionView>,
     pub is_asking_for_more: bool,
+    pub is_sending_personal_data: bool,
     pub turns_on: bool,
     pub blocked: Option<String>,
 }
@@ -262,6 +280,18 @@ pub struct AdminSecretView {
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize, TS)]
 #[ts(export_to = "api.ts")]
 #[serde(rename_all = "camelCase")]
+pub struct AdminKeyView {
+    pub tenant: String,
+    pub name: String,
+    pub label: String,
+    pub public: String,
+    #[ts(type = "number")]
+    pub created_at: i64,
+}
+
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize, TS)]
+#[ts(export_to = "api.ts")]
+#[serde(rename_all = "camelCase")]
 pub struct AdminServerView {
     pub host: String,
     pub port: u16,
@@ -339,40 +369,12 @@ pub struct AdminAppView {
     pub versions: Vec<AdminAppVersionView>,
     pub secrets: Vec<AdminSecretView>,
     pub secret_hosts: Vec<String>,
+    pub keys: Vec<AdminKeyView>,
     pub servers: Vec<AdminServerNeedView>,
     pub settings: Vec<AdminSettingView>,
     pub opens: Vec<crate::AdminOpenerView>,
     #[ts(type = "number")]
     pub revision: i64,
-}
-
-#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize, TS)]
-#[ts(export_to = "api.ts")]
-#[serde(rename_all = "camelCase")]
-pub enum InstallationState {
-    Preparing,
-    Installed,
-    Changed,
-    Refused,
-}
-
-#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize, TS)]
-#[ts(export_to = "api.ts")]
-#[serde(rename_all = "camelCase")]
-pub struct InstallationView {
-    pub id: String,
-    pub name: String,
-    pub state: InstallationState,
-    pub reason: Option<String>,
-    pub needs: Vec<String>,
-}
-
-#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize, TS)]
-#[ts(export_to = "api.ts")]
-#[serde(rename_all = "camelCase")]
-pub struct StorePreparingView {
-    pub preparing: bool,
-    pub message: String,
 }
 
 pub fn export_store_types(config: &Config) -> Result<(), ExportError> {

@@ -1,22 +1,28 @@
 mod allow;
 mod backup;
 mod bounded;
+mod connect;
 mod errors;
 mod gate;
 mod lexer;
 mod migrate;
+mod names;
 mod pool;
+mod previous;
 mod purge;
 mod release;
 mod roles;
 mod run;
 mod session;
+mod turns;
 mod values;
 mod verify;
 
-pub use backup::{dump_plugin_tables, restore_plugin_tables};
+pub use backup::{check_plugin_tables, dump_plugin_tables, restore_plugin_tables};
 pub use migrate::{Migration, check_migrations};
-pub(super) use roles::lock_plugin;
+#[cfg(feature = "testing")]
+pub(crate) use purge::APP_DATA;
+pub(crate) use roles::lock_plugin;
 pub use session::SqlSession;
 pub use values::{Column, ColumnType, Rows, SqlValue};
 
@@ -25,7 +31,8 @@ use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
 use std::time::{Duration, Instant};
 
 use sqlx::PgPool;
-use tokio::sync::Semaphore;
+
+use crate::Cloud;
 
 #[derive(Debug, thiserror::Error)]
 #[error("the stored secret cannot be sealed or opened")]
@@ -39,7 +46,7 @@ pub trait SecretVault: Send + Sync + 'static {
 #[derive(Debug, Clone)]
 pub struct SqlLimits {
     pub connections_per_login: u32,
-    pub max_active: usize,
+    pub max_open: usize,
     pub statement_timeout: Duration,
     pub lock_timeout: Duration,
     pub idle_in_transaction_timeout: Duration,
@@ -58,11 +65,11 @@ impl Default for SqlLimits {
     fn default() -> Self {
         Self {
             connections_per_login: 4,
-            max_active: 32,
+            max_open: 8,
             statement_timeout: Duration::from_secs(10),
             lock_timeout: Duration::from_secs(3),
             idle_in_transaction_timeout: Duration::from_secs(15),
-            idle_timeout: Duration::from_secs(60),
+            idle_timeout: Duration::from_secs(30),
             acquire_timeout: Duration::from_secs(5),
             migration_timeout: Duration::from_secs(120),
             work_memory_kib: 4096,
@@ -76,11 +83,13 @@ impl Default for SqlLimits {
 }
 
 struct Inner {
-    admin: PgPool,
+    db: PgPool,
+    owner: PgPool,
     vault: Arc<dyn SecretVault>,
     limits: SqlLimits,
     pools: Mutex<HashMap<(String, String), Login>>,
-    active: Arc<Semaphore>,
+    active: turns::Queue,
+    opening: tokio::sync::Mutex<()>,
     sizes: Mutex<HashMap<String, (Instant, i64)>>,
 }
 
@@ -93,6 +102,8 @@ pub struct SqlHost {
 struct Login {
     pool: PgPool,
     bounded: Arc<bounded::Bounded>,
+    turns: turns::Queue,
+    used: Arc<Mutex<Instant>>,
 }
 
 impl SqlLimits {
@@ -106,11 +117,13 @@ fn locked<T>(mutex: &Mutex<T>) -> MutexGuard<'_, T> {
 }
 
 impl SqlHost {
-    pub fn new(admin: PgPool, vault: Arc<dyn SecretVault>, limits: SqlLimits) -> Self {
+    pub fn new(cloud: &Cloud, vault: Arc<dyn SecretVault>, limits: SqlLimits) -> Self {
         Self {
             inner: Arc::new(Inner {
-                active: Arc::new(Semaphore::new(limits.max_active)),
-                admin,
+                active: turns::Queue::of(limits.max_open),
+                opening: tokio::sync::Mutex::default(),
+                db: cloud.db.clone(),
+                owner: cloud.owner.clone(),
                 vault,
                 limits,
                 pools: Mutex::default(),

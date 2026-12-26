@@ -12,11 +12,15 @@ One repository, one version, one release. A service that faces hostile input or 
 
 ## Several servers: a trial, not for real data
 
-`deploy/docker-compose.enterprise.yml` runs the cloud image several times with different roles: one for the apps in the open network, one for files, administration and apps in the internal one, one for search. Files go to S3, events over NATS. **Do not keep real data in it:** with files in S3 (`BLOB_BACKEND=s3`) these parts do not work yet, because they look for the file on the disk of the server:
+`deploy/docker-compose.enterprise.yml` runs the cloud image several times with different roles: one for the apps in the open network, one for files, administration and apps in the internal one, one for search. Files go to S3, events over NATS. **Do not keep real data in it:** files in S3 (`BLOB_BACKEND=s3`) have only been tried against a stand-in, never with a real S3 service.
 
-- `backup:create` refuses: there is no backup.
-- Search does not find the text inside files, only their names.
-- Previews and the download of several files as a zip fail.
+Against the stand-in, search inside files, previews, the download of several files as a zip, backup and restore work. All but plain downloads need the file on the disk of the server, so a.cloud fetches it and keeps the copy in `/data/copies`, after a backup of every file. It keeps up to `S3_COPY_BYTES` of them, here 64 MB, half of the smallest `/data`. A single file larger than that is still fetched whole and removed right after use, so it needs that much free room in `/data`: one that does not fit gets no preview and no search of its text, and a zip or backup that holds it fails.
+
+Start it with a project name of its own. Otherwise the name in the `deploy/.env` of `setup.sh` counts, and it takes over the containers of `deploy/compose.yml`:
+
+```sh
+docker compose -p acloud-enterprise -f deploy/docker-compose.enterprise.yml up -d
+```
 
 And in this setup:
 
@@ -28,7 +32,27 @@ And in this setup:
 
 For real use take `deploy/compose.yml`.
 
-The private network is not the protection. Only the reverse proxy is published.
+Both web servers listen on `127.0.0.1` only: the one for the open network on port 8080, so stop `deploy/compose.yml` first or change its `HTTP_PORT`, the internal one on 8443. Put your reverse proxy before them, or give `PUBLIC_HTTP_BIND` and `VPN_HTTP_BIND` the address of the network each of them belongs to. The private network is not the protection.
+
+## Connections to the database
+
+What one process of the cloud opens at most, however many apps and permanent parts it runs:
+
+| Used for | At most |
+| --- | --- |
+| Requests and jobs | 12 (`DB_MAX_CONNECTIONS`) |
+| Sessions and the cache of the framework | 4 |
+| Listeners, always open: events, rights | 2 |
+| Migrations and stores of plugins | 4 |
+| Clearing files nobody uses | 2 |
+| All plugins together | 8 |
+| **Together** | **32** |
+
+Everything but the listeners is closed after 30 to 60 seconds without use. A ninth plugin connection takes the place of the one that was unused the longest, so more apps do not mean more connections. One app has at most four of the eight.
+
+`max_connections` of PostgreSQL has to be larger than the sum over all processes, plus a few for backups and `psql`. The image sets 100 (`PG_MAX_CONNECTIONS`), of which PostgreSQL keeps 3 for administrators: enough for two replicas. Three need `PG_MAX_CONNECTIONS=110`. `docker-compose.enterprise.yml` starts five processes and sets 180. A process that could open more than PostgreSQL accepts does not start and says both numbers. It knows only its own sum: with several processes, multiply it yourself. A full pool lets the next one wait and then answers "busy", a full PostgreSQL refuses new connections.
+
+A listener that loses its connection assumes that it missed something: it drops what it kept and reads again. Nothing depends on a notice for security: a right that was taken away is gone on every server after 4 seconds at most (`platform-2/fast-calls.md`).
 
 ## Not built
 

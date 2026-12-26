@@ -85,6 +85,18 @@ fn share_of(listed: &str, user: &str) -> String {
 }
 
 #[tokio::test(flavor = "multi_thread")]
+async fn who_a_rule_keeps_from_sharing_is_no_manager_left() {
+    let team = Team::new().await;
+    let (ada_share, _) = team.managed_by_both("s1").await;
+    team.deny(&["share"], team.env.bob, None).await;
+
+    let lines = team.run(team.env.ada, &[&["revoke", &ada_share]]).await;
+
+    assert!(lines[0].starts_with("err:conflict:"), "{lines:?}");
+    assert!(team.holds(team.env.ada, "s1", "share").await);
+}
+
+#[tokio::test(flavor = "multi_thread")]
 async fn a_removed_creator_loses_access_at_the_next_call() {
     let team = Team::new().await;
     let (ada_share, _) = team.managed_by_both("s1").await;
@@ -162,7 +174,7 @@ async fn a_shared_resource_keeps_someone_who_may_share_it() {
         .notes(&[
             &["shared", "page", "k1", &nobody],
             &["shared", "page", "k1", &manager],
-            &["grant", "page", "k1", &empty, "share"],
+            &["grant", "page", "k1", &empty, "share,read"],
             &["grant", "page", "k1", &team.ada, "read"],
             &["grants", "page", "k1"],
         ])
@@ -218,11 +230,11 @@ async fn a_deny_rule_wins_over_ownership() {
     team.deny(&["read", "share"], team.env.ada, None).await;
 
     assert!(!team.holds(team.env.ada, "mine", "read").await);
-    assert!(team.holds(team.env.ada, "mine", "write").await);
+    assert!(!team.holds(team.env.ada, "mine", "write").await);
     let refused = team
         .env
         .notes(&[
-            &["grant", "page", "mine", &team.bob, "write"],
+            &["grant", "page", "mine", &team.bob, "read,write"],
             &["transfer", "page", "mine", &team.bob],
             &["unregister", "page", "mine"],
         ])
@@ -262,7 +274,8 @@ async fn explorer_and_simulator_know_plugin_resources() {
         .iter()
         .find(|holding| holding.resource == resource)
         .unwrap();
-    assert_eq!(holding.denied, ["read"]);
+    assert!(holding.allowed.is_empty(), "{:?}", holding.allowed);
+    assert_eq!(holding.denied.len(), 2);
     assert!(
         choices
             .resources

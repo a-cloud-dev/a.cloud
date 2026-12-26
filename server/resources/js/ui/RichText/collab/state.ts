@@ -1,6 +1,6 @@
 import type { CollabJoin, CollabMember } from './room'
 
-export type CollabState = { isReady: boolean; canWrite: boolean; closed: 'revoked' | 'updated' | null; members: readonly CollabMember[]; self: string; generation: number }
+export type CollabState = { isReady: boolean; canWrite: boolean; closed: 'revoked' | 'updated' | 'full' | null; members: readonly CollabMember[]; self: string; generation: number }
 
 export type CollabOptions = {
   place: string

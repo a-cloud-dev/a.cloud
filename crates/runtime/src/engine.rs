@@ -1,7 +1,9 @@
-use std::{num::NonZeroUsize, sync::Arc, time::Duration};
+use std::{num::NonZeroUsize, sync::Arc};
 
 use wash_runtime::{
-    engine::{Engine, guest_memory::GuestMemoryMode, host_memory::HostMemoryBudgets},
+    engine::{
+        Engine, EngineBuilder, guest_memory::GuestMemoryMode, host_memory::HostMemoryBudgets,
+    },
     host::{Host, HostBuilder},
 };
 use wasmtime::PoolingAllocationConfig;
@@ -10,6 +12,7 @@ use crate::{
     broker::BrokerPlugin,
     error::{Error, Result},
     limits::Limits,
+    ready::Handed,
 };
 
 const HOST_BYTES_PER_VALUE_BYTE: usize = 48;
@@ -32,15 +35,13 @@ fn pooling(limits: &Limits) -> PoolingAllocationConfig {
     pool
 }
 
-fn engine(limits: &Limits) -> anyhow::Result<Engine> {
+fn configured(limits: &Limits) -> EngineBuilder {
     let stores = limits.max_live_stores();
     let hostcall_fuel = limits
         .max_value_bytes
         .saturating_mul(HOST_BYTES_PER_VALUE_BYTE);
     Engine::builder()
         .with_fuel_consumption(true)
-        .with_pooling_allocator(true)
-        .with_pooling_config(pooling(limits))
         .with_host_memory(HostMemoryBudgets {
             max_guest_memory: limits.max_total_memory_bytes as u64,
             default_heap_memory: limits.max_store_memory_bytes as u64,
@@ -49,14 +50,29 @@ fn engine(limits: &Limits) -> anyhow::Result<Engine> {
         })
         .with_guest_memory_mode(GuestMemoryMode::Enforce)
         .with_hostcall_fuel(NonZeroUsize::new(hostcall_fuel).unwrap_or(NonZeroUsize::MIN))
-        .with_compilation_cache(0, Duration::from_secs(1))
-        .build()
 }
 
-pub(crate) async fn host(limits: &Limits, plugin: Arc<BrokerPlugin>) -> Result<Arc<Host>> {
+pub(crate) fn compiler(limits: &Limits) -> anyhow::Result<wasmtime::Engine> {
+    let engine = configured(limits)
+        .with_pooling_allocator(false)
+        .without_max_process_memory()
+        .build()?;
+    Ok(engine.inner().clone())
+}
+
+pub(crate) fn engine(limits: &Limits, ready: Arc<Handed>) -> Result<Engine> {
+    configured(limits)
+        .with_pooling_allocator(true)
+        .with_pooling_config(pooling(limits))
+        .with_cache(ready)
+        .build()
+        .map_err(|error| Error::Unavailable(format!("{error:#}")))
+}
+
+pub(crate) async fn host(engine: Engine, plugin: Arc<BrokerPlugin>) -> Result<Arc<Host>> {
     let start = async {
         HostBuilder::new()
-            .with_engine(engine(limits)?)
+            .with_engine(engine)
             .with_plugin(plugin)?
             .build()?
             .start()

@@ -1,11 +1,12 @@
-use acloud_core::BlobStream;
 use acloud_core::capabilities::{
     CallBlobs, CapabilityError, FileGrant, Giving, Invocation, Keep, Principal,
 };
 use acloud_core::files::{Permissions, Put};
-use acloud_core::locks::NewLock;
 use acloud_core::shares::{NewGrantee, PasswordChange, ShareTerms};
+use acloud_core::testing::locks::lock as take_lock;
 use acloud_core::testing::plugin_store as store;
+use acloud_files::blobs::BlobStream;
+use acloud_files::locks::NewLock;
 use bytes::Bytes;
 
 use crate::harness::{Env, NOTES, OTHER, SCOPE};
@@ -29,7 +30,7 @@ pub(crate) async fn folder(env: &Env, person: i64, parent: i64, name: &str) -> i
 pub(crate) async fn file(env: &Env, person: i64, parent: i64, name: &str, text: &str) -> i64 {
     let bytes = Bytes::copy_from_slice(text.as_bytes());
     let stream: BlobStream = Box::pin(futures_util::stream::iter([Ok::<_, std::io::Error>(bytes)]));
-    let blob = env.cloud.blobs.store(stream, None).await.unwrap();
+    let blob = env.cloud.blobs.store(stream, None, ()).await.unwrap().0;
     let put = Put::new(parent, name, blob);
     env.cloud
         .files
@@ -257,10 +258,10 @@ async fn writing_needs_the_write_choice_the_expected_version_and_no_foreign_lock
         node_id: node,
         is_exclusive: true,
         is_infinite: false,
-        owner_info: "ada".into(),
+        owner_info: "ada",
         timeout: 600,
     };
-    env.cloud.locks.acquire(env.ada, lock).await.unwrap();
+    take_lock(&env.cloud, env.ada, &lock).await.unwrap();
     let version = env.cloud.files.find(env.ada, node).await.unwrap().node.etag;
     let locked = env
         .run(

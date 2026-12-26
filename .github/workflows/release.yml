@@ -6,9 +6,7 @@ on:
   workflow_dispatch:
 
 permissions:
-  contents: write
-  pull-requests: write
-  packages: write
+  contents: read
 
 concurrency:
   group: release-${{ github.ref }}
@@ -17,6 +15,9 @@ concurrency:
 jobs:
   release:
     runs-on: blacksmith-4vcpu-ubuntu-2404
+    permissions:
+      contents: write
+      pull-requests: write
     outputs:
       release_created: ${{ steps.release.outputs.release_created }}
       tag_name: ${{ steps.release.outputs.tag_name }}
@@ -53,8 +54,18 @@ jobs:
             git push origin "HEAD:${{ fromJSON(steps.release.outputs.pr).headBranchName }}"
           fi
 
-  image:
+  database-image:
     needs: release
+    if: ${{ needs.release.outputs.release_created == 'true' }}
+    uses: ./.github/workflows/db-image.yml
+    with:
+      tag: ${{ needs.release.outputs.tag_name }}
+    permissions:
+      contents: read
+      packages: write
+
+  image:
+    needs: [release, database-image]
     if: ${{ needs.release.outputs.release_created == 'true' }}
     uses: ./.github/workflows/image.yml
     with:

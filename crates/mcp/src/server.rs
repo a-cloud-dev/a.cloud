@@ -3,6 +3,7 @@ use std::sync::Arc;
 
 use acloud_core::Cloud;
 
+use acloud_core::access::FilesClosed;
 use acloud_core::agents::AgentSession;
 use acloud_core::identity::{NewAuditEvent, Outcome as AuditOutcome};
 use axum::http::request::Parts;
@@ -50,6 +51,13 @@ impl McpPolicy {
                 .collect::<Option<_>>()?;
         }
         Some(policy)
+    }
+
+    fn seen_from(mut self, from: &Parts) -> Self {
+        if from.extensions.get::<FilesClosed>().is_some() {
+            self.disabled_apps.push("files".to_owned());
+        }
+        self
     }
 }
 
@@ -101,7 +109,7 @@ impl AgentServer {
         name: &str,
         arguments: &JsonObject,
     ) -> CallToolResponse {
-        let Some(policy) = self.policy().await else {
+        let Some(policy) = self.policy().await.map(|policy| policy.seen_from(from)) else {
             self.audit(session, name, "policy unreadable", "denied")
                 .await;
             return failure("external MCP access is unavailable, try again later");
@@ -187,8 +195,14 @@ impl AgentServer {
         }
     }
 
+    async fn stored_policy(&self) -> acloud_base::Result<Option<String>> {
+        let mut c = self.cloud.base.connection().await?;
+        let found = acloud_base::settings(&mut c, &["ai.settings"]).await?;
+        Ok(found.into_values().next())
+    }
+
     async fn policy(&self) -> Option<McpPolicy> {
-        match self.cloud.settings.get("ai.settings").await {
+        match self.stored_policy().await {
             Ok(None) => Some(McpPolicy::unset()),
             Ok(Some(raw)) => McpPolicy::parse(&raw).or_else(|| {
                 tracing::error!("the stored AI settings are unreadable: external agents refused");
@@ -233,7 +247,7 @@ impl ServerHandler for AgentServer {
     ) -> Result<ListToolsResult, ErrorData> {
         let (session, from) = session_of(&context)?;
         let mut tools = Vec::new();
-        if let Some(policy) = self.policy().await
+        if let Some(policy) = self.policy().await.map(|policy| policy.seen_from(from))
             && policy.allow_external_mcp
         {
             tools = tools::definitions(session.scopes, &policy.disabled_apps);

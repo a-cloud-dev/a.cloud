@@ -44,7 +44,7 @@ pub async fn password_policy(
     cloud: Inject<Cloud>,
     Valid(input): Valid<PasswordPolicy>,
 ) -> Result<Redirect> {
-    security_overview::set_password_min_length(&cloud.settings, input.min_length)
+    security_overview::set_password_min_length(&cloud.db, input.min_length)
         .await
         .map_err(|error| crate::http::Failure::on_field(error, "minLength"))?;
 

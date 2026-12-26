@@ -15,21 +15,21 @@ async fn a_search_in_one_app_and_over_everything_stays_within_its_statements() {
 
     one.within(&bounds(&[
         ("grants", 1),
-        ("other", 10),
+        ("other", 9),
         ("person", 22),
         ("ping", 35),
         ("rules", 2),
         ("session", 1),
     ]));
     full.within(&bounds(&[
-        ("other", 8),
+        ("other", 7),
         ("person", 24),
         ("ping", 34),
         ("rules", 2),
         ("session", 1),
     ]));
     instant.within(&bounds(&[
-        ("other", 6),
+        ("other", 5),
         ("person", 24),
         ("ping", 32),
         ("rules", 2),
@@ -47,10 +47,10 @@ async fn writing_many_entries_stays_within_its_statements() {
 
     written.within(&bounds(&[
         ("grants", 53),
-        ("other", 61),
+        ("other", 59),
         ("own", 1),
         ("person", 1),
-        ("ping", 118),
+        ("ping", 117),
         ("schema", 2),
         ("session", 1),
         ("transaction", 2),

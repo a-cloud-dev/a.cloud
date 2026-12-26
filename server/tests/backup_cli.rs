@@ -9,7 +9,7 @@ use acloud_core::files::Put;
 use acloud_core::users::NewUser;
 use acloud_core::{Cloud, CloudConfig};
 
-fn run(database: &str, data: &Path, arguments: &[&str]) -> bool {
+pub(crate) fn run(database: &str, data: &Path, arguments: &[&str]) -> bool {
     run_with(database, data, None, arguments)
 }
 
@@ -30,11 +30,26 @@ fn run_with(database: &str, data: &Path, key: Option<&str>, arguments: &[&str]) 
         .success()
 }
 
-async fn open(database: &str, data: &Path) -> Cloud {
+fn key_of(data: &Path) -> String {
+    let file = data.join("app.key");
+    if !file.exists() {
+        let fresh = laravel::crypt::Encrypter::generate_key(laravel::crypt::Cipher::Aes256Cbc);
+        std::fs::create_dir_all(data).expect("data directory");
+        std::fs::write(&file, fresh).expect("write the key");
+        std::fs::set_permissions(&file, std::fs::Permissions::from_mode(0o600)).expect("mode");
+    }
+    std::fs::read_to_string(&file)
+        .expect("key")
+        .trim()
+        .to_owned()
+}
+
+pub(crate) async fn open(database: &str, data: &Path) -> Cloud {
     app::services::open(CloudConfig {
         database_url: database.to_owned(),
         data: data.to_path_buf(),
         max_connections: 4,
+        app_key: key_of(data),
     })
     .await
     .expect("open the cloud")
@@ -43,7 +58,13 @@ async fn open(database: &str, data: &Path) -> Cloud {
 async fn store(cloud: &Cloud, user: i64, parent: i64, name: &str, body: &[u8]) -> i64 {
     let chunks =
         futures_util::stream::iter([Ok::<_, std::io::Error>(bytes::Bytes::copy_from_slice(body))]);
-    let blob = cloud.files.blobs().store(chunks, None).await.expect("blob");
+    let blob = cloud
+        .files
+        .blobs()
+        .store(chunks, None, ())
+        .await
+        .expect("blob")
+        .0;
     cloud
         .files
         .put(user, Put::new(parent, name, blob))
@@ -104,7 +125,7 @@ async fn compare(source: &Cloud, target: &Cloud, user: i64, expected: &[(i64, Ve
         let ours = target.files.find(user, *id).await.expect("restored");
         assert_eq!(ours.node, theirs.node);
         let blob = ours.node.blob.expect("content");
-        let path = target.files.blobs().path(&blob).expect("path");
+        let path = target.files.blobs().local(&blob).await.expect("path");
         let on_disk = std::fs::read(path).expect("read the restored file");
         if ours.node.name == "file-3.bin" {
             assert_eq!(on_disk, b"a newer revision");
@@ -280,7 +301,7 @@ async fn the_backup_carries_the_key_privately_and_two_factor_works_after_the_res
     .decrypt_string(&state.sealed_secret)
     .expect("the restored instance can read the sealed secret");
     let clock = app::identity::totp::totp(&secret, "a.cloud", "carol").expect("totp");
-    let now = u64::try_from(acloud_core::secret::unix_now()).expect("time");
+    let now = u64::try_from(acloud_base::secret::unix_now()).expect("time");
     let code = clock.generate(now).to_string();
     assert!(app::identity::totp::matching_step(&clock, &code, now).is_some());
 }

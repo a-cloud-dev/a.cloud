@@ -1,7 +1,9 @@
 mod declared;
 mod delegation;
 mod guards;
+mod held_rooms;
 mod listing;
+mod managed;
 mod members;
 mod others;
 mod ownership;
@@ -21,11 +23,12 @@ use super::audit::record;
 use super::{Capabilities, CapabilityError, CapabilityResult, Invocation};
 
 pub use guards::{RoomGuard, RoomRight};
+pub use held_rooms::{HeldRoom, HeldStream, RoomStanding, StreamStanding};
 pub use listing::{Accessible, AccessiblePage, MAX_PAGE};
 pub use others::Watcher;
 pub use people::{MAX_PEOPLE, PeopleAsked, PeoplePage, PersonActions};
 pub use rooms::RoomRights;
-pub(super) use visible::Audience;
+pub(super) use visible::{Audience, Declarations};
 
 pub const SHARE_ACTION: &str = "share";
 
@@ -139,7 +142,7 @@ impl Capabilities {
     ) -> CapabilityResult<bool> {
         check_reference(&resource.kind, &resource.id)?;
         let user = self.require_user(invocation).await?;
-        let standing = self.standing(&invocation.tenant, resource, user).await?;
+        let standing = self.standing(invocation, resource, user).await?;
         let mut connection = self.db.acquire().await?;
         Ok(standing.held(&mut connection, user).await?.may(action))
     }
@@ -154,7 +157,7 @@ impl Capabilities {
         let declared = self
             .declared_by(invocation, &resource.owner, &resource.kind)
             .await?;
-        let standing = self.standing(&invocation.tenant, resource, user).await?;
+        let standing = self.standing(invocation, resource, user).await?;
         let mut connection = self.db.acquire().await?;
         let held = standing.held(&mut connection, user).await?;
         Ok(declared
@@ -175,9 +178,11 @@ impl Capabilities {
     ) -> CapabilityResult<ResourceShare> {
         check_reference(kind, id)?;
         let user = self.require_user(invocation).await?;
-        self.declared(invocation, kind).await?.require(actions)?;
+        self.declared(invocation, kind)
+            .await?
+            .require(kind, actions)?;
         let resource = owned(invocation, kind, id);
-        let standing = self.standing(&invocation.tenant, &resource, user).await?;
+        let standing = self.standing(invocation, &resource, user).await?;
         let mut tx = self.db.begin().await?;
         let change = Change {
             user,
@@ -194,7 +199,7 @@ impl Capabilities {
         };
         let share = new.write(&mut tx).await?;
         if shared {
-            require_manager_left(&mut tx, &invocation.tenant, &resource).await?;
+            require_manager_left(&mut tx, invocation, &resource).await?;
         }
         let details = json!({"kind": kind, "id": id, "share": share.id, "actions": actions});
         audited(tx, invocation, user, "component.share", details).await?;
@@ -210,13 +215,9 @@ impl Capabilities {
         check_reference(kind, id)?;
         let user = self.require_user(invocation).await?;
         let resource = owned(invocation, kind, id);
-        let standing = self.standing(&invocation.tenant, &resource, user).await?;
+        let standing = self.standing(invocation, &resource, user).await?;
         let mut connection = self.db.acquire().await?;
-        if !standing
-            .held(&mut connection, user)
-            .await?
-            .may(SHARE_ACTION)
-        {
+        if !standing.held(&mut connection, user).await?.may_manage() {
             return Err(CapabilityError::Denied);
         }
         let rows: Vec<ShareRow> = sqlx::query_as(
@@ -238,7 +239,7 @@ impl Capabilities {
         let mut connection = self.db.acquire().await?;
         let (resource, grantee) = find_share(&mut connection, invocation, share).await?;
         drop(connection);
-        let standing = self.standing(&invocation.tenant, &resource, user).await?;
+        let standing = self.standing(invocation, &resource, user).await?;
         let mut tx = self.db.begin().await?;
         let change = Change {
             user,
@@ -251,7 +252,7 @@ impl Capabilities {
             .execute(&mut *tx)
             .await?;
         if shared {
-            require_manager_left(&mut tx, &invocation.tenant, &resource).await?;
+            require_manager_left(&mut tx, invocation, &resource).await?;
         }
         let details = json!({"kind": resource.kind, "id": resource.id, "share": share});
         audited(tx, invocation, user, "component.unshare", details).await?;

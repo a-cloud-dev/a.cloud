@@ -2,12 +2,13 @@ use acloud_core::plugins::{Actor, ComponentHop, Verdict, Who};
 use std::error::Error;
 
 use acloud_core::{
-    BlobStream, Cloud, CloudConfig,
+    Cloud, CloudConfig,
     plugins::{
         Activation, ArtifactRef, ComponentArtifact, ComponentEdge, ComponentError, ComponentImport,
         ComponentStaging, Cutover, DEFAULT_COMPONENT_SCOPE, Generation, Plugins,
     },
 };
+use acloud_files::blobs::BlobStream;
 use bytes::Bytes;
 use serde_json::{Value, json};
 use sqlx::PgPool;
@@ -83,8 +84,8 @@ impl Spec {
 pub async fn empty_world(base: &PgPool) -> TestResult<World> {
     let name = format!(
         "acloud_t_{}_{}",
-        acloud_core::secret::unix_now(),
-        acloud_core::secret::random_token(10).to_lowercase()
+        acloud_base::secret::unix_now(),
+        acloud_base::secret::random_token(10).to_lowercase()
     );
     sqlx::query(&format!("CREATE DATABASE \"{name}\""))
         .execute(base)
@@ -96,6 +97,7 @@ pub async fn empty_world(base: &PgPool) -> TestResult<World> {
         database_url: format!("{server}/{name}"),
         data: dir.path().to_path_buf(),
         max_connections: 4,
+        app_key: "a key only of the tests".to_owned(),
     })
     .await?;
     Ok(World {
@@ -154,7 +156,7 @@ impl World {
         let stream: BlobStream = Box::pin(futures_util::stream::iter([Ok::<_, std::io::Error>(
             Bytes::from(content),
         )]));
-        Ok(self.cloud.blobs.store(stream, None).await?.hash)
+        Ok(self.cloud.blobs.store(stream, None, ()).await?.0.hash)
     }
 
     pub async fn approve(
@@ -229,6 +231,21 @@ impl World {
         consumer: &str,
         interface: &str,
     ) -> TestResult<Option<ComponentHop>> {
+        Ok(
+            match self.verdict(scope, generation, consumer, interface).await? {
+                Verdict::Allowed(hop) => Some(hop),
+                Verdict::Refused(_) | Verdict::Unavailable(_) => None,
+            },
+        )
+    }
+
+    pub async fn verdict(
+        &self,
+        scope: &str,
+        generation: i64,
+        consumer: &str,
+        interface: &str,
+    ) -> TestResult<Verdict<ComponentHop>> {
         let actor = Actor {
             scope,
             generation,
@@ -236,10 +253,7 @@ impl World {
             zone: "",
         };
         let rights = self.plugins.rights();
-        Ok(match rights.hop(&actor, consumer, interface).await? {
-            Verdict::Allowed(hop) => Some(hop),
-            Verdict::Refused(_) => None,
-        })
+        Ok(rights.hop(&actor, consumer, interface).await?)
     }
 
     pub async fn live_blob(&self, generation: i64, plugin: &str) -> TestResult<Option<String>> {

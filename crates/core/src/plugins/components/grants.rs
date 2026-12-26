@@ -1,6 +1,7 @@
 use serde_json::json;
 use sqlx::PgConnection;
 
+use crate::plugins::commit_rights;
 use crate::secret::unix_now;
 
 use super::super::Plugins;
@@ -9,6 +10,8 @@ use super::capabilities::CAPABILITIES;
 use super::check_scope;
 use super::error::ComponentError;
 use super::generations::lock_scope;
+use super::outgoing::SOMEWHERE;
+use super::ports::{require_free_port, taken_back_with};
 use super::refusals::{ComponentRefusal, decide};
 
 pub const KNOWN_CAPABILITIES: [&str; CAPABILITIES.len()] = names();
@@ -48,9 +51,15 @@ pub fn capability_sentence(
             "This server has no description for it",
         ),
     };
+    let whole = resource.unwrap_or_default();
+    let (host, port) = match whole.rsplit_once(':') {
+        Some(parts) if capability == SOMEWHERE => parts,
+        _ => (whole, whole),
+    };
     CapabilitySentence {
         title: title
-            .replace("{host}", resource.unwrap_or_default())
+            .replace("{host}", host)
+            .replace("{port}", port)
             .replace("{name}", capability),
         hint: hint.to_owned(),
     }
@@ -100,7 +109,7 @@ impl Plugins {
         lock_scope(&mut tx, grant.scope).await?;
         grant_on(&mut tx, grant, digest, actor).await?;
         decide(&mut tx, grant.scope, &grant.refusal(), true).await?;
-        tx.commit().await?;
+        commit_rights(tx).await?;
         Ok(())
     }
 
@@ -112,29 +121,36 @@ impl Plugins {
         let resource = grant.stored_resource()?;
         let mut tx = crate::transactions::begin(&self.db).await?;
         decide(&mut tx, grant.scope, &grant.refusal(), false).await?;
-        let removed = sqlx::query(
+        let removed: Vec<String> = sqlx::query_scalar(
             "DELETE FROM plugin_component_grants
-             WHERE (scope, plugin_id, capability, resource) = ($1, $2, $3, $4)",
+             WHERE (scope, plugin_id, resource) = ($1, $2, $4) AND capability = ANY($3)
+             RETURNING capability",
         )
         .bind(grant.scope)
         .bind(grant.plugin)
-        .bind(grant.capability)
+        .bind(taken_back_with(&grant.capability))
         .bind(resource)
-        .execute(&mut *tx)
-        .await?
-        .rows_affected()
-            != 0;
-        if removed {
+        .fetch_all(&mut *tx)
+        .await?;
+        if !removed.is_empty() {
+            let others: Vec<String> = removed
+                .into_iter()
+                .filter(|capability| capability != grant.capability)
+                .collect();
+            let mut details = grant.details();
+            if !others.is_empty() {
+                details["alsoTakenBack"] = others.join(", ").into();
+            }
             record(
                 &mut tx,
                 actor,
                 "component.revoke_grant",
                 grant.plugin,
-                grant.details(),
+                details,
             )
             .await?;
         }
-        tx.commit().await?;
+        commit_rights(tx).await?;
         Ok(())
     }
 
@@ -182,10 +198,12 @@ pub(super) async fn grant_on(
     if !is_declared {
         return Err(ComponentError::NotDeclared);
     }
+    require_free_port(tx, grant).await?;
     let added = sqlx::query(
         "INSERT INTO plugin_component_grants
          (scope, plugin_id, capability, resource, granted_by, granted_at)
-         VALUES ($1, $2, $3, $4, $5, $6) ON CONFLICT DO NOTHING",
+         VALUES ($1, $2, $3, $4, $5, $6)
+         ON CONFLICT (scope, plugin_id, capability, resource) DO NOTHING",
     )
     .bind(grant.scope)
     .bind(grant.plugin)
@@ -221,6 +239,8 @@ mod tests {
         }
         let address = capability_sentence("http", Some("api.example.org"), "de");
         assert!(address.title.contains("api.example.org"));
+        let port = capability_sentence("inbound", Some("7400"), "en");
+        assert!(port.title.ends_with("port 7400"));
         let unknown = capability_sentence("clock:set", None, "de");
         assert!(unknown.title.contains("(clock:set)"));
     }

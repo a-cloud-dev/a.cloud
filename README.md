@@ -29,7 +29,6 @@ On a Linux machine with Git and Docker with Compose 2.24.4 or newer:
 git clone --depth 1 --branch v0.7.0 https://github.com/a-cloud-dev/a.cloud.git
 cd a.cloud
 deploy/setup.sh http://localhost:8080
-echo ACLOUD_VERSION=0.7.0 >> deploy/.env
 docker compose -f deploy/compose.yml up -d
 ```
 
@@ -44,13 +43,13 @@ The server listens on port 8080 inside the container and is published on `127.0.
 
 To check the installation from the outside: `cargo xtask smoke http://localhost:8080` (needs a Rust toolchain) signs in, uploads, downloads, shares and connects a client the way the Nextcloud app does.
 
-Sessions and the cache live in PostgreSQL, so several replicas can share one database. Replicas also need the same `/data`:
+Sessions and the cache live in PostgreSQL, so several replicas can share one database. Replicas also need the same `/data` and the same `APP_KEY`:
 
 ```sh
 docker compose -f deploy/compose.yml -f deploy/compose.traefik.yml up -d --scale acloud=3
 ```
 
-With the default named volume that works on one host. Across hosts, mount a shared file system at `/data`. Keep `replicas * (DB_MAX_CONNECTIONS + 1)` below `PG_MAX_CONNECTIONS` (100 without a setting).
+With the default named volume that works on one host. Across hosts, mount a shared file system at `/data`. Three replicas need more database connections than the 100 of `compose.yml`: `docs/services.md` has the numbers.
 
 To try the installation behind Traefik on one machine, with a Traefik of its own and a self-signed certificate (not for production):
 
@@ -75,7 +74,7 @@ Only for development. `deploy/compose.build.yml` adds the source builds and name
 docker compose -f deploy/compose.yml -f deploy/compose.build.yml up -d --build
 ```
 
-The server build needs about 2 GB of free memory per compiler job (`ACLOUD_BUILD_JOBS`, 4 by default). The release image workflows (`.github/workflows/image.yml` and `db-image.yml`) do not run while GitHub Actions is switched off (see `docs/ci.md`), so a version tag alone publishes nothing.
+The server build needs about 2 GB of free memory per compiler job (`ACLOUD_BUILD_JOBS`, 4 by default). The images of a release come from `.github/workflows/release.yml`, which runs only while GitHub Actions is switched on (see `docs/ci.md`). [Packages](https://github.com/orgs/a-cloud-dev/packages) shows which versions exist.
 
 ### Licences
 
@@ -101,7 +100,7 @@ The server sends no mail on its own. Under Administration → Outgoing mail an a
 3. The app opens a browser page (login flow v2). Sign in there and press the approve button.
 4. The app receives an app password and starts syncing. You can revoke it later under Account, Connected apps.
 
-Without a browser flow, create an app password on that page and use it with your user name in any WebDAV client at `/remote.php/dav/files/<user>/`. With two-factor authentication turned on, only app passwords work for WebDAV and the client protocol.
+Without a browser flow, create an app password on that page and use it with your user name in any WebDAV client at `/remote.php/dav/files/<user>/`. With two-factor authentication or single sign-on only, only app passwords work for WebDAV and the client protocol; administrators without a second factor keep their password under single sign-on only.
 
 ## Single sign-on with Keycloak
 
@@ -110,13 +109,24 @@ Single sign-on uses OpenID Connect with PKCE, state and a fully validated ID tok
 1. In Keycloak create a client (client type OpenID Connect, client authentication on, standard flow on). Valid redirect URI: `<APP_URL>/auth/sso/<slug>/callback`, where `<slug>` is the short name you give the provider here, for example `keycloak`. Back-channel logout URL: `<APP_URL>/auth/sso/<slug>/backchannel-logout`.
 2. In a.cloud open Administration, Security, and add a provider: the slug, a label for the button, the issuer (`https://keycloak.example.com/realms/<realm>`), the client ID and the client secret.
 3. Choose how people arrive: create accounts on first sign-in, link by verified email, restrict by email domain or group. The mapping fields name the claims for user name, display name, email, quota, groups and the administrator role.
-4. The login page now shows a button per provider. "Single sign-on only" turns password sign-in off for everybody except an administrator who still has a password (the emergency administrator).
+4. The login page now shows a button per provider. "Single sign-on only" turns password sign-in off for everybody except an administrator who still has a password (the emergency administrator). App passwords made before keep working. The identity provider cannot end them: disable the person in a.cloud to end them, or reset their password.
 
 The server refuses issuers on private or insecure addresses, so a Keycloak on `localhost` or `http` is rejected. For a test setup on one machine set `OIDC_ALLOW_PRIVATE_NETWORKS=true` in `deploy/.env`; do not set it in production. `server/tests/keycloak/` holds a Keycloak with a ready realm that the automated tests use.
 
 ## Previews of PDF and text files
 
-Thumbnails of PDF, text and Markdown files are made by a separate process, `acloud-render`, that gets the file on its standard input, has CPU, memory and core-dump limits, and a 15 second timeout. On Linux it also drops all file system access, TCP and UDP network access and signals to other processes with Landlock (the newest ABI the kernel knows, best effort) before it reads a byte. The same holds for the text extractor, `acloud-extract`. Landlock needs kernel 5.13 or newer built with `CONFIG_SECURITY_LANDLOCK` and `landlock` in the active security modules (`lsm=` on the kernel command line, or the default list of your distribution). On a kernel without it the child processes refuse to run, so previews and text extraction fail, unless you set `ACLOUD_ALLOW_UNCONFINED=1` (in `deploy/.env`, passed on by `compose.yml`); the server then logs a warning once per start that the child runs with CPU and memory limits only. Docker Desktop's virtual machine has no Landlock, Ubuntu 24.04 has. The Linux test that proves the confinement fails instead of skipping when the environment variable `CI` is set.
+Thumbnails of PDF, text and Markdown files are made by a separate process, `acloud-render`, that gets the file on its standard input, has CPU, memory and core-dump limits, and a 15 second timeout. The same holds for the text extractor, `acloud-extract`, and for `acloud-compile`, which prepares apps.
+
+On Linux the child also shuts itself in before it reads a byte: it sets its limit of open files to zero, so that on every kernel it can open neither a socket nor a file any more, and it applies the newest rules of Landlock the kernel knows. What a child that was taken over through a harmful file could still do depends on the kernel:
+
+| Kernel | For example | A child that was taken over could still |
+| --- | --- | --- |
+| 6.12 or newer, recommended | Debian 13 | change permissions and dates of files of the server |
+| 6.2 to 6.11 | Ubuntu 24.04 with its first kernel | also send signals to the server and so end it |
+| 5.13 to 6.1 | Debian 12, Ubuntu 22.04 | also empty files of the server, without reading them |
+| older, or without Landlock | Docker Desktop | the child refuses to run |
+
+The server says in its log at the start and on the page System health which protection its kernel lacks. Landlock needs `CONFIG_SECURITY_LANDLOCK` and `landlock` in the active security modules (`lsm=` on the kernel command line, or the default list of your distribution). Without it there are no previews and no search inside PDF and Office files, unless you set `ACLOUD_ALLOW_UNCONFINED=1` (in `deploy/.env`, passed on by `compose.yml`). The child then still opens no socket and no file, but if it is taken over it can delete, rename and empty every file of the server, end the server, and where the system lets processes of one user look into each other, read its memory with all keys. Use it only where nobody uploads files you do not trust. With Landlock in the kernel the setting changes nothing. The Linux test that proves the confinement fails instead of skipping when the environment variable `CI` is set.
 
 ## Throughput
 

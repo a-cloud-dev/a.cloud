@@ -1,8 +1,10 @@
 use std::collections::BTreeMap;
 
+use acloud_base::is_own_path;
 use serde_json::{Value, json};
 
-use super::authorization::Audience;
+use super::allowance::Spent;
+use super::authorization::{Audience, Declarations};
 use super::work::{Effect, check_id, check_name};
 use super::{Capabilities, CapabilityError, CapabilityResult, Invocation};
 use crate::iam::plugin::PluginRules;
@@ -52,7 +54,7 @@ pub(super) fn subjects(about: &[(String, String)]) -> Value {
 }
 
 pub(super) fn app_path(plugin: &str, path: &str) -> CapabilityResult<String> {
-    if !path.starts_with('/') || path.starts_with("//") || path.len() > MAX_PATH {
+    if !is_own_path(path) || path.len() > MAX_PATH {
         return Err(invalid("a path starts with one / and is short"));
     }
     Ok(format!("/apps/{plugin}{path}"))
@@ -140,9 +142,12 @@ impl Capabilities {
         let audience = Audience {
             tenant: &invocation.tenant,
             plugin: &invocation.plugin,
+            digest: Some(&invocation.digest),
         };
         self.require_seen(invocation, about).await?;
-        let seeing = audience.who_sees(&self.db, &rules, about, asked).await?;
+        let seeing = audience
+            .who_sees(&self.db, &rules, &mut Declarations::default(), about, asked)
+            .await?;
         Ok(seeing.into_iter().collect())
     }
 
@@ -176,6 +181,7 @@ impl Capabilities {
         let title = titles.get("en").or_else(|| titles.values().next());
         let people = self.audience(invocation, &notice.about, recipients).await?;
         let count = u32::try_from(people.len()).unwrap_or(u32::MAX);
+        self.spend_many(invocation, Spent::Notice, count)?;
         let payload = json!({
             "recipients": people, "kind": notice.kind, "title": title, "titles": titles,
             "href": href,

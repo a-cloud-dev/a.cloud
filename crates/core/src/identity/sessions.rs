@@ -1,6 +1,7 @@
 use sqlx::{PgConnection, PgPool};
 
 use super::steps::Step;
+use crate::plugins::commit_rights;
 use crate::secret::{random_token, unix_now};
 use crate::{Error, Result};
 
@@ -269,14 +270,16 @@ impl LoginSessions {
     }
 
     pub async fn end_all_apps(&self, user_id: i64) -> Result<u64> {
+        let mut tx = self.db.begin().await?;
         let removed = sqlx::query("DELETE FROM app_tokens WHERE user_id = $1")
             .bind(user_id)
-            .execute(&self.db)
+            .execute(&mut *tx)
             .await?;
         sqlx::query("DELETE FROM agent_tokens WHERE user_id = $1")
             .bind(user_id)
-            .execute(&self.db)
+            .execute(&mut *tx)
             .await?;
+        commit_rights(tx).await?;
         Ok(removed.rows_affected())
     }
 

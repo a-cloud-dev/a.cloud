@@ -1,6 +1,8 @@
 use serde_json::json;
 use sqlx::PgConnection;
 
+use crate::plugins::commit_rights;
+
 use super::super::Plugins;
 use super::audit::record;
 use super::check_scope;
@@ -92,7 +94,7 @@ impl Plugins {
             restored: None,
         };
         let generation = apply(&mut tx, switch).await?;
-        tx.commit().await?;
+        commit_rights(tx).await?;
         Ok(generation)
     }
 
@@ -122,7 +124,7 @@ impl Plugins {
             restored: Some((rollback.generation, &target)),
         };
         let generation = apply(&mut tx, switch).await?;
-        tx.commit().await?;
+        commit_rights(tx).await?;
         Ok(generation)
     }
 }

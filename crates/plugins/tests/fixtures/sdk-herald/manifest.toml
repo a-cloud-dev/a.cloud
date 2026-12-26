@@ -1,0 +1,91 @@
+id = "herald"
+name = "Herald"
+version = "0.1.0"
+description = "Keep short notes and tick them off."
+category = "productivity"
+icon = "assets/icon.svg"
+runtime = "component"
+entry = "component.wasm"
+screenshots = []
+
+[capabilities]
+scopes = ["acloud:platform/events", "acloud:platform/http-client", "acloud:platform/identity", "acloud:platform/notifications", "acloud:platform/secrets", "acloud:platform/servers", "acloud:platform/sql", "acloud:platform/webhooks", "acloud:platform/assistant-tools"]
+http = ["api.example.org"]
+
+[config.instance]
+
+[database]
+compatible_from = 0
+
+[names]
+en = "Herald"
+
+[summaries]
+en = "Keep short notes and tick them off."
+
+[descriptions]
+en = "Write down what you must not forget. Each note has a title and can be marked as done."
+
+[[changelog]]
+version = "0.1.0"
+date = "2026-12-24"
+
+[changelog.entries]
+en = ["First version."]
+
+[[resources]]
+kind = "news"
+actions = ["view"]
+
+[[events]]
+name = "news-told"
+subject = "news"
+
+[events.text]
+de = "Eine Nachricht wurde erzählt."
+en = "News was told."
+
+[peers]
+
+[secrets]
+token = "Token of the news service"
+
+[signing.pass.why]
+de = "Unterschreibt die Ausweise von Lesern"
+en = "Signs the passes of readers"
+
+[servers.printer]
+many = false
+
+[servers.printer.why]
+de = "Druckt die Nachrichten"
+en = "Prints the news"
+
+[webhooks.wire.title]
+de = "Von Nachrichten erfahren"
+en = "Hear about news"
+
+[webhooks.wire.signature]
+scheme = "hmac-sha256"
+header = "X-Hub-Signature-256"
+prefix = "sha256="
+
+[notifications.told]
+de = "{title} wurde erzählt"
+en = "{title} was told"
+
+[[tools]]
+name = "count_news"
+access = "read"
+input = "tools/count_news.json"
+
+[tools.about]
+de = "Zählt die Nachrichten."
+en = "Counts the news."
+
+[[serves]]
+path = "/herald"
+
+[serves.name]
+de = "Nachrichten für Programme"
+en = "News for programs"

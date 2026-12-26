@@ -16,8 +16,10 @@ mod memory;
 mod payload;
 mod platform;
 mod pool;
+mod ready;
 mod recording;
 mod runtime;
+mod service;
 mod shape;
 mod state;
 mod typed;
@@ -36,7 +38,13 @@ pub use platform::{
     Fault, FaultKind, Invocation, PlatformInterface, PlatformProvider, PlatformRequest,
     PlatformSession, WitError,
 };
+pub use ready::{ReadyApps, compile_package, compiler_program};
 pub use runtime::{Budget, Call, Reply, Runtime, Stats};
+pub use service::{
+    Audience, Certificates, Exchange, Failure, Finding, Guest, KeyRecord, LookupKind, PART, Pace,
+    Person, Records, Replacement, Route, STEPS, Service, ServiceHost, ServiceLimits, ServiceLoad,
+    ServicePort, ServiceSpec, ServiceState, Target, Trust,
+};
 pub use shape::{ComponentShape, InterfaceKind, InterfaceShape, Signature};
 pub use types::{Caller, Digest, GenerationId, Identity, PluginId, Scope, TenantId, Zone};
 pub use wasmtime::component::{Val, types::Type};

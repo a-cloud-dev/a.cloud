@@ -1,7 +1,7 @@
 use acloud_core::outgoing::{Due, OutgoingServer, Reply};
 use acloud_core::testing::set_email;
 
-use crate::harness::{Env, NOTES, OTHER};
+use crate::harness::{Env, NOTES, OTHER, install};
 
 const ADA: &str = "ada@example.test";
 const DOCUMENT: &str = r#"{"type":"doc","content":[{"type":"paragraph","content":[{"type":"text","text":"Agreed","marks":[{"type":"bold"}]}]}]}"#;
@@ -146,4 +146,41 @@ async fn a_written_document_and_a_stored_file_travel_with_the_message() {
     assert_eq!(foreign, ["err:not-found:"]);
     assert!(written.contains("<b>Agreed</b>"), "{written}");
     assert!(attached.contains("a.txt"), "{attached}");
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn mail_of_a_removed_app_is_not_sent_and_what_fell_due_meanwhile_never_is() {
+    let env = sending_env().await;
+    env.notes(&[&["send-now", ADA, "x@example.net", "Hi", "due"]])
+        .await;
+    env.remove(NOTES).await;
+    let while_removed = env.cloud.outgoing.claim().await.unwrap();
+
+    install(&env.cloud, NOTES).await;
+    let installed_again = env.cloud.outgoing.claim().await.unwrap();
+
+    assert!(while_removed.is_none());
+    assert!(installed_again.is_none());
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn mail_of_an_app_that_is_switched_off_waits_until_it_is_on_again() {
+    let env = sending_env().await;
+    env.notes(&[&["send-now", ADA, "x@example.net", "Hi", "due"]])
+        .await;
+    let plugins = &env.cloud.plugins;
+
+    plugins
+        .set_component_desired_enabled(NOTES, false, None)
+        .await
+        .unwrap();
+    let while_off = env.cloud.outgoing.claim().await.unwrap();
+    plugins
+        .set_component_desired_enabled(NOTES, true, None)
+        .await
+        .unwrap();
+    let on_again = env.cloud.outgoing.claim().await.unwrap();
+
+    assert!(while_off.is_none());
+    assert!(on_again.is_some());
 }

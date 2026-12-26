@@ -14,7 +14,7 @@ pub(super) async fn installed() -> (World, Shelf) {
     gallery.scopes = r#""acloud:platform/authorization", "acloud:platform/live",
         "acloud:platform/notifications""#;
     gallery.sections = "[notifications.announced]\nen = \"News\"\n\
-        [[resources]]\nkind = \"room\"\nactions = [\"share\", \"read\"]\n";
+        [[resources]]\nkind = \"room\"\nactions = [\"share\", \"read\"]\nto_see = \"read\"\n";
     gallery.assets.push(("page/page.js", b"export {}".to_vec()));
     gallery.assets.push(("page/page.json", PAGE.into()));
     shelf.publish(&[gallery]);

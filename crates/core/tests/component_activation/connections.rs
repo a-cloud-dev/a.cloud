@@ -1,0 +1,213 @@
+use std::collections::BTreeMap;
+
+use acloud_core::capabilities::{Capabilities, Claim, Work};
+use acloud_core::identity::{AuditEvent, AuditFilter};
+use acloud_core::plugins::{ArtifactRef, ComponentSubscription, Verdict};
+use serde_json::{Value, json};
+use sqlx::PgPool;
+
+use crate::support::{SCOPE, TestResult, World, spec, world};
+
+const GOODS: &str = "acme:stock/goods@1.0.0";
+const FIELD: &str = "acme:stock/goods";
+const SOON: i64 = i64::MAX / 4;
+
+fn provides() -> Value {
+    json!({
+        "provides": [{
+            "interface": FIELD, "reads": ["list", "find"], "changes": ["take"], "personal": true,
+            "title": { "en": "Read and change the stock" }, "text": { "en": "Sees all goods" },
+        }],
+        "events": [{
+            "interface": FIELD, "name": "goods.taken", "subject": "good",
+            "text": { "en": "Learn when goods are taken", "de": "Erfahren, wenn etwas fehlt" },
+        }],
+    })
+}
+
+fn hears() -> Value {
+    json!({ "subscriptions": [{ "source": FIELD, "name": "goods.taken" }] })
+}
+
+struct Stock {
+    shop: ArtifactRef,
+    first: ArtifactRef,
+    second: ArtifactRef,
+}
+
+async fn stocked(world: &World) -> TestResult<Stock> {
+    let stock = Stock {
+        shop: world
+            .stage(spec("shop").wants(GOODS).manifest(hears()))
+            .await?,
+        first: world
+            .stage(spec("first").offers(GOODS).manifest(provides()))
+            .await?,
+        second: world
+            .stage(spec("second").offers(GOODS).manifest(provides()))
+            .await?,
+    };
+    Ok(stock)
+}
+
+fn listening(shop: &ArtifactRef) -> ComponentSubscription {
+    ComponentSubscription {
+        consumer: shop.plugin.clone(),
+        consumer_digest: shop.digest.clone(),
+        source: FIELD.to_owned(),
+        name: "goods.taken".to_owned(),
+        approved: true,
+        text: None,
+        sender: None,
+        undeclared: false,
+    }
+}
+
+async fn publish(world: &World, plugin: &str) -> TestResult {
+    sqlx::query(
+        "INSERT INTO plugin_work (scope, tenant, plugin_id, kind, name, payload, run_at, created_at)
+         VALUES ($1, $1, $2, 'published', 'goods.taken', $3, 0, 0)",
+    )
+    .bind(SCOPE)
+    .bind(plugin)
+    .bind(json!({ "subject": { "kind": "good", "id": plugin } }))
+    .execute(&world.db)
+    .await?;
+    Ok(())
+}
+
+async fn claimed(world: &World) -> TestResult<Vec<(String, String)>> {
+    let running = BTreeMap::new();
+    let claim = Claim {
+        now: SOON,
+        running: &running,
+        per_plugin: 10,
+        limit: 10,
+    };
+    let found = Capabilities::new(world.db.clone())
+        .claim_work(SCOPE, claim)
+        .await?;
+    Ok(found
+        .into_iter()
+        .filter_map(|delivery| match delivery.work {
+            Work::Event {
+                source, subject_id, ..
+            } => Some((source, subject_id)),
+            _ => None,
+        })
+        .collect())
+}
+
+async fn heard(world: &World) -> TestResult<Vec<(String, String)>> {
+    Capabilities::new(world.db.clone())
+        .prepare_work(SCOPE, SOON)
+        .await?;
+    claimed(world).await
+}
+
+async fn approvals(world: &World) -> TestResult<Vec<AuditEvent>> {
+    let found = world
+        .cloud
+        .identity
+        .audit
+        .search(&AuditFilter::default(), 100)
+        .await?;
+    Ok(found
+        .into_iter()
+        .filter(|event| event.action == "component.approve")
+        .collect())
+}
+
+#[sqlx::test]
+async fn choosing_another_provider_replaces_the_earlier_one(db: PgPool) -> TestResult {
+    let world = world(db)?;
+    let stock = stocked(&world).await?;
+    let members = [&stock.shop, &stock.first, &stock.second];
+    world.approve(&stock.shop, GOODS, &stock.first).await?;
+    let before = world.activate(&members).await?;
+    assert_eq!(
+        world.provider_of(before.generation, "shop", GOODS).await?,
+        Some(stock.first.digest.clone())
+    );
+
+    world.approve(&stock.shop, GOODS, &stock.second).await?;
+    let after = world.activate(&members).await?;
+
+    assert_eq!(
+        world.provider_of(after.generation, "shop", GOODS).await?,
+        Some(stock.second.digest.clone())
+    );
+    let audited = approvals(&world).await?;
+    let latest = audited
+        .iter()
+        .find(|event| event.details.get("provider").is_some_and(|p| p == "second"))
+        .ok_or("no audit record")?;
+    assert_eq!(latest.details["replaces"], "first");
+    assert_eq!(latest.details["reads"], "list, find");
+    assert_eq!(latest.details["changes"], "take");
+    assert_eq!(latest.details["personal"], "true");
+    Ok(())
+}
+
+#[sqlx::test]
+async fn an_event_of_a_field_comes_only_from_the_connected_provider(db: PgPool) -> TestResult {
+    let world = world(db)?;
+    let stock = stocked(&world).await?;
+    let members = [&stock.shop, &stock.first, &stock.second];
+    let edge = world.approve(&stock.shop, GOODS, &stock.first).await?;
+    world
+        .plugins
+        .set_component_subscription(SCOPE, &listening(&stock.shop), None)
+        .await?;
+    world.activate(&members).await?;
+    let shown = world
+        .plugins
+        .component_subscriptions(SCOPE, std::slice::from_ref(&stock.shop))
+        .await?;
+    assert!(shown[0].undeclared);
+    let everybody = members.map(Clone::clone);
+    let shown = world
+        .plugins
+        .component_subscriptions(SCOPE, &everybody)
+        .await?;
+    assert_eq!(shown[0].sender.as_deref(), Some("first"));
+    let text = shown[0].text.as_ref().ok_or("no sentence")?;
+    assert_eq!(text["de"], "Erfahren, wenn etwas fehlt");
+
+    publish(&world, "first").await?;
+    publish(&world, "second").await?;
+    assert_eq!(
+        heard(&world).await?,
+        [(FIELD.to_owned(), "first".to_owned())]
+    );
+
+    publish(&world, "first").await?;
+    Capabilities::new(world.db.clone())
+        .prepare_work(SCOPE, SOON)
+        .await?;
+    world.revoke(&edge).await?;
+    assert!(claimed(&world).await?.is_empty());
+    publish(&world, "first").await?;
+    assert!(heard(&world).await?.is_empty());
+    Ok(())
+}
+
+#[sqlx::test]
+async fn a_missing_provider_is_unavailable_and_a_revoked_one_refused(db: PgPool) -> TestResult {
+    let world = world(db)?;
+    let stock = stocked(&world).await?;
+    let alone = world.activate(&[&stock.shop]).await?;
+    let missing = world
+        .verdict(SCOPE, alone.generation, "shop", GOODS)
+        .await?;
+    assert!(matches!(missing, Verdict::Unavailable(_)), "{missing:?}");
+
+    let edge = world.approve(&stock.shop, GOODS, &stock.first).await?;
+    let bound = world.activate(&[&stock.shop, &stock.first]).await?;
+    world.revoke(&edge).await?;
+    let revoked = world
+        .verdict(SCOPE, bound.generation, "shop", GOODS)
+        .await?;
+    assert!(matches!(revoked, Verdict::Refused(_)), "{revoked:?}");
+    Ok(())
+}

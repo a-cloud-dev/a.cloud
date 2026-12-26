@@ -69,7 +69,7 @@ export const moduleSelectors = [
   [HTTP_CLIENTS, HTTP_MESSAGE],
 ].map(([names, message]) => ({ selector: `ImportExpression[source.value=${moduleRegex(names)}]`, message }))
 
-const ASKED_WORDS = '/^(?!(confirm|copied|hide|open|save)Label$)\\w+Label$/'
+const ASKED_WORDS = '/^(?!(confirm|copied|copy|failed|hide|open|save)Label$)\\w+Label$/'
 export const ownWordSelectors = [
   {
     selector: `TSPropertySignature[key.name=${ASKED_WORDS}]`,

@@ -1,9 +1,10 @@
-use sqlx::PgPool;
+use acloud_base::{Db, set_settings, settings};
+use sqlx::{PgConnection, PgPool};
 
 use crate::Result;
 use crate::identity::end_what_remembers;
 use crate::passwords::{self, MAX_MINIMUM_LENGTH, MIN_FLOOR_LENGTH};
-use crate::settings::Settings;
+use crate::plugins::commit_rights;
 
 const TOP: i64 = 10;
 const LENGTH_KEY: &str = "password_min_length";
@@ -31,10 +32,11 @@ pub struct Overview {
     pub token_users: Vec<TokenUsage>,
 }
 
-pub async fn load_password_policy(settings: &Settings) -> Result<()> {
-    if let Some(length) = settings
-        .get(LENGTH_KEY)
+pub async fn load_password_policy(db: &PgPool) -> Result<()> {
+    let mut conn = db.acquire().await?;
+    if let Some(length) = settings(&mut conn, &[LENGTH_KEY])
         .await?
+        .get(LENGTH_KEY)
         .and_then(|text| text.trim().parse().ok())
     {
         passwords::set_minimum_length(length);
@@ -42,7 +44,7 @@ pub async fn load_password_policy(settings: &Settings) -> Result<()> {
     Ok(())
 }
 
-pub async fn set_password_min_length(settings: &Settings, length: i64) -> Result<()> {
+pub async fn set_password_min_length(db: &PgPool, length: i64) -> Result<()> {
     let length = usize::try_from(length)
         .ok()
         .filter(|length| (MIN_FLOOR_LENGTH..=MAX_MINIMUM_LENGTH).contains(length))
@@ -52,7 +54,9 @@ pub async fn set_password_min_length(settings: &Settings, length: i64) -> Result
                 format!("use a length from {MIN_FLOOR_LENGTH} to {MAX_MINIMUM_LENGTH}"),
             )
         })?;
-    settings.set(LENGTH_KEY, &length.to_string()).await?;
+    let mut tx = Db::new(db.clone()).begin();
+    set_settings(&mut tx, &[(LENGTH_KEY, Some(&length.to_string()))]).await?;
+    tx.commit().await?;
     passwords::set_minimum_length(length);
     Ok(())
 }
@@ -104,13 +108,29 @@ pub async fn end_everyone_except(db: &PgPool, keep_user: i64) -> Result<u64> {
 }
 
 pub async fn revoke_tokens_of(db: &PgPool, user_id: i64) -> Result<u64> {
+    let mut tx = db.begin().await?;
+    let ended = end_access_of(&mut tx, user_id).await?;
+    commit_rights(tx).await?;
+    Ok(ended.app_passwords + ended.agent_tokens)
+}
+
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub struct EndedAccess {
+    pub app_passwords: u64,
+    pub agent_tokens: u64,
+}
+
+pub(crate) async fn end_access_of(tx: &mut PgConnection, user_id: i64) -> Result<EndedAccess> {
     let apps = sqlx::query("DELETE FROM app_tokens WHERE user_id = $1")
         .bind(user_id)
-        .execute(db)
+        .execute(&mut *tx)
         .await?;
     let agents = sqlx::query("UPDATE agent_tokens SET revoked_at = extract(epoch FROM now())::bigint WHERE user_id = $1 AND revoked_at IS NULL")
         .bind(user_id)
-        .execute(db)
+        .execute(&mut *tx)
         .await?;
-    Ok(apps.rows_affected() + agents.rows_affected())
+    Ok(EndedAccess {
+        app_passwords: apps.rows_affected(),
+        agent_tokens: agents.rows_affected(),
+    })
 }

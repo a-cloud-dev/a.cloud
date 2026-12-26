@@ -4,7 +4,7 @@ members = ["crates/*", "server", "vendor/acloud-licences", "vendor/nkeys", "xtas
 exclude = ["server/tests/fixtures/components"]
 
 [workspace.package]
-version = "0.6.0"
+version = "0.7.0"
 edition = "2024"
 rust-version = "1.99"
 license = "AGPL-3.0-or-later"
@@ -12,10 +12,12 @@ publish = false
 
 [workspace.dependencies]
 acloud-api = { path = "crates/api" }
+acloud-base = { path = "crates/base" }
 acloud-core = { path = "crates/core" }
 acloud-dav = { path = "crates/dav" }
 acloud-embed = { path = "crates/embed" }
 acloud-extract = { path = "crates/extract" }
+acloud-files = { path = "crates/files" }
 acloud-licences = { path = "vendor/acloud-licences" }
 acloud-mcp = { path = "crates/mcp" }
 acloud-plugins = { path = "crates/plugins" }

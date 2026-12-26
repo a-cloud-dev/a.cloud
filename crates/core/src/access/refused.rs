@@ -1,0 +1,43 @@
+use acloud_base::{Db, set_settings};
+use ipnet::IpNet;
+use sqlx::PgConnection;
+
+use super::{Access, parse_cidr};
+use crate::error::{Error, Result};
+use crate::plugins::commit_rights_of;
+
+const KEY: &str = "network.refused";
+const MOST: usize = 64;
+
+pub(super) async fn load(connection: &mut PgConnection) -> Result<Vec<IpNet>> {
+    let stored: Option<String> = sqlx::query_scalar("SELECT value FROM settings WHERE key = $1")
+        .bind(KEY)
+        .fetch_optional(connection)
+        .await?;
+    let stored = stored.unwrap_or_default();
+    let unreadable = || Error::invalid("refused", "the stored networks cannot be read");
+    stored
+        .split_whitespace()
+        .map(|range| parse_cidr(range).ok_or_else(unreadable))
+        .collect()
+}
+
+impl Access {
+    pub async fn save_refused(&self, ranges: &[String]) -> Result<()> {
+        if ranges.len() > MOST {
+            return Err(Error::invalid("refused", "too many networks"));
+        }
+        let mut parsed = Vec::with_capacity(ranges.len());
+        for range in ranges {
+            let found = parse_cidr(range)
+                .ok_or_else(|| Error::invalid("refused", "invalid CIDR or IP address"))?;
+            parsed.push(found.trunc().to_string());
+        }
+        let value = parsed.join(" ");
+        let mut tx = Db::new(self.db.clone()).begin();
+        set_settings(&mut tx, &[(KEY, Some(&value))]).await?;
+        commit_rights_of(tx).await?;
+        self.invalidate();
+        Ok(())
+    }
+}

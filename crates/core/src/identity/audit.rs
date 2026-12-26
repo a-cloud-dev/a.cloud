@@ -1,11 +1,10 @@
 use std::collections::BTreeMap;
 
+use acloud_base::{Db, MAX_DAYS, set_settings, settings};
 use sqlx::{PgConnection, PgPool};
 
 use crate::Result;
 use crate::secret::unix_now;
-use crate::settings::MAX_DAYS;
-use crate::settings::Settings;
 
 const RETENTION_KEY: &str = "audit_retention_days";
 const DEFAULT_RETENTION_DAYS: i64 = 365;
@@ -96,12 +95,11 @@ pub(crate) async fn record_audit_in(conn: &mut PgConnection, event: NewAuditEven
 #[derive(Clone)]
 pub struct Audit {
     pub(super) db: PgPool,
-    settings: Settings,
 }
 
 impl Audit {
-    pub(crate) const fn new(db: PgPool, settings: Settings) -> Self {
-        Self { db, settings }
+    pub(crate) const fn new(db: PgPool) -> Self {
+        Self { db }
     }
 
     pub async fn record(&self, event: NewAuditEvent) -> Result<i64> {
@@ -109,7 +107,10 @@ impl Audit {
     }
 
     pub async fn retention_days(&self) -> Result<i64> {
-        let stored = self.settings.get(RETENTION_KEY).await?;
+        let mut conn = self.db.acquire().await?;
+        let stored = settings(&mut conn, &[RETENTION_KEY])
+            .await?
+            .remove(RETENTION_KEY);
         Ok(stored.map_or(DEFAULT_RETENTION_DAYS, |text| {
             let days = text.parse().ok();
             days.filter(|days| (0..=MAX_DAYS).contains(days))
@@ -124,7 +125,9 @@ impl Audit {
                 "use 0 to keep everything, or 1 to 36500 days",
             ));
         }
-        self.settings.set(RETENTION_KEY, &days.to_string()).await
+        let mut tx = Db::new(self.db.clone()).begin();
+        set_settings(&mut tx, &[(RETENTION_KEY, Some(&days.to_string()))]).await?;
+        tx.commit().await
     }
 
     pub async fn purge_expired(&self) -> Result<u64> {

@@ -96,7 +96,7 @@ fn outcome(results: &[Val]) -> Result<Option<Val>, String> {
     }
 }
 
-async fn contained<T>(work: impl Future<Output = T>) -> Result<T, String> {
+pub(super) async fn contained<T>(work: impl Future<Output = T>) -> Result<T, String> {
     AssertUnwindSafe(work)
         .catch_unwind()
         .await
@@ -148,7 +148,7 @@ impl Engine {
             .map_err(|error| error.to_string())
     }
 
-    async fn current_lease(&self) -> Result<Lease, RuntimeFailure> {
+    pub(super) async fn current_lease(&self) -> Result<Lease, RuntimeFailure> {
         let active = self.active_number().await?;
         match self.leased(active) {
             Some(lease) => Ok(lease),
@@ -241,6 +241,7 @@ impl Engine {
             self.release(&delivery.plugin).await;
             next = self.claim_one().await.unwrap_or_else(|error| {
                 tracing::error!(%error, "cannot claim work");
+                self.rest.wake();
                 None
             });
         }
@@ -249,12 +250,28 @@ impl Engine {
 
 impl Flight {
     pub(crate) async fn deliver_work(&self) -> Result<(), RuntimeFailure> {
-        drop(self.lease().await?);
+        let now = now_micros();
+        self.engine
+            .rest
+            .turn(
+                self.capabilities(),
+                (DEFAULT_COMPONENT_SCOPE, now),
+                self.look_for_work(now),
+            )
+            .await
+    }
+
+    async fn look_for_work(&self, now: i64) -> Result<(), RuntimeFailure> {
+        match self.lease().await {
+            Ok(_) => {}
+            Err(RuntimeFailure::NoApps) => return Ok(()),
+            Err(error) => return Err(error),
+        }
         let engine = &self.engine;
         engine
             .services
             .capabilities
-            .prepare_work(DEFAULT_COMPONENT_SCOPE, now_micros())
+            .prepare_work(DEFAULT_COMPONENT_SCOPE, now)
             .await?;
         while let Some(delivery) = engine.claim_one().await? {
             let slot = engine.clone().work_slot(delivery);

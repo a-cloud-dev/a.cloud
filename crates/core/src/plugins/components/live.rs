@@ -3,7 +3,7 @@ use crate::secret::unix_now;
 
 use super::super::Plugins;
 
-const PROVIDER_OFF: &str = include_str!("../../../sql/plugins/component_provider_off.sql");
+const UNBOUND: &str = include_str!("../../../sql/plugins/unbound_connection.sql");
 const NOTE_DENIAL: &str = include_str!("../../../sql/plugins/note_component_denial.sql");
 const DENIAL_AUDIT_WINDOW_SECONDS: i64 = 3600;
 
@@ -13,6 +13,14 @@ pub struct ComponentHop {
     pub provider_digest: String,
     pub provider_blob_hash: String,
     pub provider_export: String,
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq, sqlx::Type)]
+#[sqlx(type_name = "text", rename_all = "lowercase")]
+pub(crate) enum Unbound {
+    Off,
+    Refused,
+    Missing,
 }
 
 impl Plugins {
@@ -35,14 +43,14 @@ impl Plugins {
         Ok(())
     }
 
-    pub async fn is_component_provider_off(
+    pub(crate) async fn why_component_is_unbound(
         &self,
         scope: &str,
         generation: i64,
         consumer: &str,
         interface: &str,
-    ) -> Result<bool> {
-        Ok(sqlx::query_scalar(PROVIDER_OFF)
+    ) -> Result<Unbound> {
+        Ok(sqlx::query_scalar(UNBOUND)
             .bind(scope)
             .bind(generation)
             .bind(consumer)

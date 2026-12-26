@@ -1,5 +1,6 @@
+use acloud_core::Cloud;
 use acloud_core::plugins::{ArtifactRef, ComponentArtifact, ComponentError, ComponentStaging};
-use acloud_core::{BlobStream, Cloud};
+use acloud_files::blobs::BlobStream;
 use bytes::Bytes;
 
 use crate::guest::guest;
@@ -19,7 +20,7 @@ pub async fn stage(
     let stream: BlobStream = Box::pin(futures_util::stream::iter([Ok::<_, std::io::Error>(
         Bytes::from_static(guest()),
     )]));
-    let blob = cloud.blobs.store(stream, None).await.unwrap().hash;
+    let blob = cloud.blobs.store(stream, None, ()).await.unwrap().0.hash;
     let authority = format!("authority-{plugin}");
     let plugins = &cloud.plugins;
     plugins

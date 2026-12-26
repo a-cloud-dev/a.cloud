@@ -4,9 +4,9 @@ use super::transfer::free_name;
 use super::txn::{Locked, bump};
 use super::write::require_live_dir;
 use super::{Entry, Files, Permissions, read, record_in};
-use crate::locks::Probe;
 use crate::secret::unix_now;
 use crate::{Error, Result};
+use acloud_files::locks::Spot;
 
 #[derive(Clone, Copy)]
 pub(crate) enum Naming {
@@ -40,7 +40,7 @@ impl Files {
         parent.require(Permissions::CREATE)?;
         require_live_dir(parent)?;
         let owner_id = parent.node.owner_id;
-        self.require_unlocked(&mut locked, user_id, &[Probe::creating_in(parent_id)])
+        self.require_unlocked(&mut locked, user_id, &[Spot::NewIn(parent_id)])
             .await?;
         require_depth(&mut locked.tx, parent_id, 0).await?;
         require_node_room(&mut locked.tx, owner_id, 1).await?;

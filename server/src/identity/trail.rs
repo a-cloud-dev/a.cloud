@@ -144,6 +144,29 @@ const SESSION_RULES: &[Rule] = &[
     rule("DELETE", "/account/sessions", "session.end_others", "user"),
 ];
 
+pub const RECORDED_BY_THE_CORE: [(&str, &str); 11] = [
+    (
+        "PUT /admin/plugins/{id}/component-servers",
+        "component.server.approve",
+    ),
+    (
+        "PUT /admin/plugins/{id}/component-servers/network",
+        "component.server.approve",
+    ),
+    (
+        "DELETE /admin/plugins/{id}/component-servers",
+        "component.server.remove",
+    ),
+    ("PUT /admin/apps/{id}/opens", "component.open_default"),
+    ("PUT /admin/search/settings", "search.embeddings.configure"),
+    ("PUT /admin/settings", "instance.settings.update"),
+    ("POST /admin/settings/logo", "instance.logo.set"),
+    ("DELETE /admin/settings/logo", "instance.logo.remove"),
+    ("POST /admin/iam/rules", "iam.rule.create"),
+    ("PUT /admin/iam/rules/{id}", "iam.rule.update"),
+    ("DELETE /admin/iam/rules/{id}", "iam.rule.delete"),
+];
+
 pub struct Matched {
     pub action: &'static str,
     pub object: &'static str,
@@ -218,19 +241,6 @@ mod tests {
         "/admin/iam/who-can",
         "/admin/sending/test",
     ];
-    const RECORDED_BY_THE_CORE: [&str; 11] = [
-        "PUT /admin/plugins/{id}/component-servers",
-        "PUT /admin/plugins/{id}/component-servers/network",
-        "DELETE /admin/plugins/{id}/component-servers",
-        "PUT /admin/apps/{id}/opens",
-        "PUT /admin/search/settings",
-        "PUT /admin/settings",
-        "POST /admin/settings/logo",
-        "DELETE /admin/settings/logo",
-        "POST /admin/iam/rules",
-        "PUT /admin/iam/rules/{id}",
-        "DELETE /admin/iam/rules/{id}",
-    ];
 
     fn changing_admin_routes() -> Vec<String> {
         include_str!("../../../crates/api/routes.toml")
@@ -253,7 +263,10 @@ mod tests {
         assert!(routes.len() > 40, "{routes:?}");
         let missing: Vec<&String> = routes
             .iter()
-            .filter(|key| !RECORDED_BY_THE_CORE.contains(&key.as_str()))
+            .filter(|key| {
+                let is_excused = |(route, _): &(&str, &str)| route == key;
+                !RECORDED_BY_THE_CORE.iter().any(is_excused)
+            })
             .filter(|key| {
                 key.split_once(' ')
                     .is_none_or(|(method, path)| find(method, path).is_none())

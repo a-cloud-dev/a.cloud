@@ -29,8 +29,9 @@
 "POST /ai/block/action" = { input = "AiBlockActionRequest", returns = "AiBlockActionResponse (execute an inline block action or export an AI visual block to Drive)", access = "session" }
 "GET /admin/ai" = { page = "admin/Ai", props = "settings: AiSettingsView", access = "admin" }
 "GET /admin/network" = { page = "admin/Network", props = "network: NetworkAdminView", access = "admin" }
-"PUT /admin/network/zones" = { input = "UpdateZonesRequest", returns = "NetworkAdminView (updated network zones, CIDRs and proxy header mapping)", access = "admin" }
-"PUT /admin/network/policies" = { input = "UpdatePoliciesRequest", returns = "NetworkAdminView (updated app and plugin zone exposure policies)", access = "admin" }
+"PUT /admin/network/zones" = { input = "UpdateZonesRequest", returns = "redirect back after saving the network zones, CIDRs and proxy header mapping; errors.zones when refused", access = "admin" }
+"PUT /admin/network/policies" = { input = "UpdatePoliciesRequest", returns = "redirect back after saving the zone exposure policies of apps and plugins; errors.policies when refused", access = "admin" }
+"PUT /admin/network/refused" = { input = "UpdateRefusedNetworksRequest", returns = "redirect back after saving the networks apps never connect to; errors.refused when refused", access = "admin" }
 "GET /admin/store" = { page = "admin/Store", props = "store: PluginStoreView, engine: ComponentEngineView (query select = plugin:digest,… adds the review)", access = "admin" }
 "GET /store" = { page = "store/Store", props = "view: StorePageView (query section, category, q; stored data only)", access = "admin" }
 "GET /store/apps/{id}" = { page = "store/App", props = "app: StoreAppView (query install adds the offer to confirm)", access = "admin" }
@@ -43,6 +44,7 @@
 "PUT /admin/plugins/components/subscriptions" = { input = "{consumer, consumerDigest, source, name, approved: boolean}", returns = "redirect back after approving or revoking one event subscription", access = "admin" }
 "PUT /admin/plugins/components/grants" = { input = "{plugin, digest (to grant), capability, resource?: string, granted: boolean}", returns = "redirect back after granting or revoking a declared capability", access = "admin" }
 "PUT /admin/plugins/{id}/component-secrets" = { input = "{name: string, value: string | null, host: string | null}", returns = "redirect back after keeping or removing one key the app names; the value is never sent back", access = "admin" }
+"DELETE /admin/plugins/{id}/component-keys" = { input = "{tenant: string, name: string}", returns = "redirect back after deleting one key a.cloud made for the app", access = "admin" }
 "PUT /admin/plugins/{id}/component-servers" = { input = "{need: string, host: string, port: number, inNetwork: boolean, ca: string | null}", returns = "redirect back after an administrator enters one server the app asks for", access = "admin" }
 "PUT /admin/plugins/{id}/component-servers/network" = { input = "{host: string, port: number}", returns = "redirect back after an administrator allows an entered server inside their own network; its certificate authority stays", access = "admin" }
 "DELETE /admin/plugins/{id}/component-servers" = { input = "{host: string, port: number}", returns = "redirect back after removing one server and the keys bound to it", access = "admin" }
@@ -100,7 +102,8 @@ instance = "InstanceInfo"
 "PUT /admin/apps/{id}/opens" = { input = "AdminOpenerRequest", returns = "redirect back after making this app the default for a kind of file, or no longer", access = "admin" }
 "POST /store/apps/{id}/install" = { input = "InstallAppRequest", returns = "redirect back; 409 with the current StoreOfferView when the confirmation differs", access = "admin" }
 "PUT /admin/apps/{id}/enabled" = { input = "{enabled: boolean}", returns = "redirect back", access = "admin" }
-"DELETE /admin/apps/{id}" = { returns = "redirect back after removing a switched off app; 409 while something needs it", access = "admin" }
+"DELETE /admin/apps/{id}" = { returns = "redirect back after removing a switched off app (query data=delete also deletes everything it stored); 409 while something needs it", access = "admin" }
+"DELETE /admin/apps/{id}/data" = { returns = "redirect back after deleting what a removed app left behind; 409 while it is installed", access = "admin" }
 "POST /admin/apps/{id}/allow" = { input = "StoreRefusal", returns = "redirect back after turning on again what an administrator had turned off", access = "admin" }
 "POST /admin/apps/{id}/version" = { input = "AppVersionRequest", returns = "redirect back", access = "admin" }
 "POST /setup" = { input = "SetupRequest", access = "guest" }
@@ -131,7 +134,7 @@ instance = "InstanceInfo"
 "DELETE /account/apps/{id}" = { access = "session" }
 "GET /auth/sso/{slug}/redirect" = { access = "guest" }
 "GET /auth/sso/{slug}/callback" = { access = "public", caller = "identity provider" }
-"GET /account/sso/{slug}/link" = { access = "session" }
+"POST /account/sso/{slug}/link" = { access = "session" }
 "POST /account/sso/confirm" = { access = "session" }
 "DELETE /account/sso/confirm" = { access = "session" }
 "DELETE /account/identities/{id}" = { access = "session" }
@@ -223,7 +226,7 @@ instance = "InstanceInfo"
 "POST /account/agents" = { input = "CreateAgentTokenRequest", output = "CreatedAgentToken; not a visit, because the secret is shown once and must not lie in the session", access = "session" }
 "POST /account/apps" = { input = "CreateAppTokenRequest", output = "CreatedAppToken; not a visit, because the secret is shown once and must not lie in the session", access = "session" }
 "POST /files/select" = { output = "SelectedIds; ?folderId&kind&people&modified", access = "session" }
-"GET /files/archive" = { output = "application/zip; ?ids=1,2,3 (files and folders, at most 5000 entries and 2 GiB)", access = "session" }
+"GET /files/archive" = { output = "application/zip; ?ids=1,2,3 (at most 5000 files and folders with up to 100000 entries and 8 MiB of paths in them, 422 above; HEAD tells before the download; sent while it is made; a source that fails breaks the connection)", access = "session" }
 "GET /search" = { output = "SearchAnswer; ?q=&mode=instant|full&kinds=file,person,plugin&limit=&cursor=&from=&to=&in=&longer=true; late names what was not searched in time, so an answer with late is incomplete; longer=true gives every part 5 s instead of 200 or 400 ms; without mode the start page parts (files, people, events, pages) are filled as before and a part that is slow or fails is empty and named in late; always groups of the instant mode: titles only, at most 3 per type, typos tolerated, operators von: typ: in: vor: nach: am: and date words in German and English parsed into parsed; a browser navigation (Accept: text/html first) is redirected to /search/results with the same query", access = "session", caller = "header search box, start page" }
 "GET /search/full" = { output = "SearchAnswer; ?q=&kinds=&limit= (at most 50 per page)&cursor=&from=&to=&in=&longer=true; words in German and English by stem, titles, meaning when the embedding service is on (semantic tells), fused by reciprocal rank, snippets with marks, facets of types, people and dates counted from the permission pre-filtered set and approximate; every hit and every snippet is verified by the owning domain for the signed-in person before it is read", access = "session", caller = "full search page (features/search)" }
 "GET /search/instant" = { output = "SearchAnswer; ?q=&kinds=&from=&to=&in=&longer=true; titles only, at most 3 hits per type in groups with kind, id, title, path (sender, project), author, modified and an open url that was permission-checked for the signed-in person: file in its folder with ?select=, wiki page, issue /projects/{key}/issues/{ISSUE-n}; typos tolerated, p95 below 40 ms", access = "session", caller = "header search box and palette, to be built" }

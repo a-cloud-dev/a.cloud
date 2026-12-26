@@ -1,8 +1,34 @@
 use super::{TOKEN_LENGTH, Tokens};
 use crate::attempts::address_key;
 use crate::secret::{digest, unix_now};
-use crate::users::{User, person_named};
+use crate::users::User;
 use crate::{Error, Result};
+
+const CLAIM: &str = include_str!("../../sql/tokens/claim.sql");
+const NEEDS_OWN: &str = include_str!("../../sql/tokens/needs_own_password.sql");
+
+#[derive(sqlx::FromRow)]
+pub(super) struct Claimed {
+    #[sqlx(flatten)]
+    pub(super) user: User,
+    pub(super) token_id: i64,
+}
+
+#[derive(Debug, Clone, Copy)]
+pub(super) enum Opens<'a> {
+    Account,
+    App(&'a str),
+    AppOrAccount(&'a str),
+}
+
+impl<'a> Opens<'a> {
+    const fn app(self) -> Option<&'a str> {
+        match self {
+            Self::Account => None,
+            Self::App(app) | Self::AppOrAccount(app) => Some(app),
+        }
+    }
+}
 
 impl Tokens {
     pub async fn authenticate_app_token(
@@ -11,17 +37,45 @@ impl Tokens {
         secret: &str,
         client: &str,
     ) -> Result<(User, i64)> {
+        self.enter(Opens::Account, login, secret, client).await
+    }
+
+    pub async fn authenticate_for_app(
+        &self,
+        app: &str,
+        login: &str,
+        secret: &str,
+        client: &str,
+    ) -> Result<(User, i64)> {
+        self.enter(Opens::App(app), login, secret, client).await
+    }
+
+    pub async fn authenticate_for_path_of(
+        &self,
+        app: &str,
+        login: &str,
+        secret: &str,
+        client: &str,
+    ) -> Result<(User, i64)> {
+        self.enter(Opens::AppOrAccount(app), login, secret, client)
+            .await
+    }
+
+    async fn enter(
+        &self,
+        opens: Opens<'_>,
+        login: &str,
+        secret: &str,
+        client: &str,
+    ) -> Result<(User, i64)> {
         let place = format!("addr|{}", address_key(client));
         let sprayed = self.spray.reserve(&place).await?;
         let reservation = self.attempts.reserve_login(client, login).await?;
-        let (user_id, token_id) = self
-            .claim_token(login, secret, client)
-            .await?
-            .ok_or(Error::Unauthorized)?;
-        let user = self.users.find(user_id).await?;
+        let claimed = self.claim(opens, login, secret, client).await?;
+        let claimed = claimed.ok_or(Error::Unauthorized)?;
         self.attempts.refund(&reservation).await?;
         self.spray.release(&sprayed).await?;
-        Ok((user, token_id))
+        Ok((claimed.user, claimed.token_id))
     }
 
     pub async fn is_app_token_active(&self, user_id: i64, token_id: i64) -> Result<bool> {
@@ -35,27 +89,46 @@ impl Tokens {
         .await?)
     }
 
-    async fn claim_token(
+    pub async fn withdrawn_app_tokens(&self, token_ids: &[i64]) -> Result<Vec<i64>> {
+        Ok(sqlx::query_scalar(
+            "SELECT id FROM unnest($1::bigint[]) AS id WHERE NOT EXISTS (
+                 SELECT 1 FROM app_tokens t JOIN users u ON u.id = t.user_id
+                 WHERE t.id = id.id AND NOT u.is_disabled)",
+        )
+        .bind(token_ids)
+        .fetch_all(&self.db)
+        .await?)
+    }
+
+    pub(super) async fn claim(
         &self,
+        opens: Opens<'_>,
         login: &str,
         secret: &str,
         client: &str,
-    ) -> Result<Option<(i64, i64)>> {
+    ) -> Result<Option<Claimed>> {
         if secret.len() != TOKEN_LENGTH {
             return Ok(None);
         }
-        Ok(sqlx::query_as(concat!(
-            "UPDATE app_tokens SET last_used_at = $3, last_ip = $4 FROM users \
-             WHERE token_hash = $1 AND users.id = user_id AND NOT is_disabled \
-               AND users.id = ",
-            person_named!("$2"),
-            " RETURNING users.id, app_tokens.id",
-        ))
-        .bind(digest(secret).as_slice())
-        .bind(login)
-        .bind(unix_now())
-        .bind(client.chars().take(64).collect::<String>())
-        .fetch_optional(&self.db)
-        .await?)
+        let hash = digest(secret);
+        let claimed = sqlx::query_as(CLAIM)
+            .bind(hash.as_slice())
+            .bind(login)
+            .bind(unix_now())
+            .bind(client.chars().take(64).collect::<String>())
+            .bind(opens.app())
+            .bind(matches!(opens, Opens::AppOrAccount(_)))
+            .fetch_optional(&self.db)
+            .await?;
+        if let (None, Some(app)) = (&claimed, opens.app()) {
+            sqlx::query(NEEDS_OWN)
+                .bind(hash.as_slice())
+                .bind(login)
+                .bind(app)
+                .bind(unix_now())
+                .execute(&self.db)
+                .await?;
+        }
+        Ok(claimed)
     }
 }

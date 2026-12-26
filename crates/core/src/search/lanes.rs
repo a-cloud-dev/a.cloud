@@ -208,18 +208,17 @@ impl Search {
         filter: &Filter,
         words: &str,
     ) -> Result<Option<Vec<Candidate>>> {
-        if !self.has_embedder() {
+        if !self.has_embedder() || words.trim().is_empty() {
             return Ok(None);
         }
-        let mut connection = self.db.acquire().await?;
-        if words.trim().is_empty() || !vectors_present(&mut connection).await? {
+        if !vectors_present(&mut *self.db.acquire().await?).await? {
             return Ok(None);
         }
         let Some(vector) = self.embed_query(words).await else {
             return Ok(None);
         };
         let model = self.embedding_settings().await?.model;
-        let mut tx = sqlx::Connection::begin(&mut *connection).await?;
+        let mut tx = self.db.begin().await?;
         sqlx::query("SET LOCAL hnsw.iterative_scan = relaxed_order")
             .execute(&mut *tx)
             .await?;

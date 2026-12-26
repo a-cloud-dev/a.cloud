@@ -7,11 +7,11 @@ import { getLocale, tellServer } from '@/i18n/locale'
 import { onceLoaded } from '@/pageComponents'
 import { SnackbarHost } from '@/ui/Snackbar'
 import { ConfirmHost } from '@/confirmHost'
+import { watchSignIn } from '@/remote/host/signInEnded'
 import { WindowHost } from '@/remote/host/WindowHost'
 import { notifyError } from '@/ui/dom/snackbar'
-import { notifySignedOut } from '@/ui/dom/signedOutNotice'
 import { failedVisit } from '@/http/failedVisit'
-import { onSignedOut } from '@/http/signedOut'
+import { noticeSignOut } from '@/http/signedOut'
 import { isAddressUnder } from '@/ui/dom/address'
 import { keepFocus } from '@/ui/dom/keptFocus'
 import { sayPages } from '@/ui/dom/pageSaid'
@@ -44,8 +44,8 @@ router.on('httpException', (event) => {
   const failed = failedVisit(event.detail.response.status, event.detail.response.headers)
   if (failed === 'page') return
   event.preventDefault()
+  if (failed === 'signedOut') return noticeSignOut(event.detail.response.status)
   if (current === 'Error') return
-  if (failed === 'signedOut') return notifySignedOut()
   notifyError(tNow(failed === 'forbidden' ? 'error.forbidden' : 'error.generic'))
 })
 
@@ -59,14 +59,11 @@ router.on('finish', (event) => {
   if (event.detail.visit.method !== 'get') router.flushAll()
 })
 
-onSignedOut(() => {
-  if (!current.startsWith('auth/')) notifySignedOut()
-})
-
 router.on('networkError', () => notifyError(tNow('error.network')))
 
 tellServer(getLocale())
 
+watchSignIn()
 watchBack()
 keepFocus()
 sayPages()

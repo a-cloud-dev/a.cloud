@@ -12,7 +12,7 @@ fn worker_name() -> String {
 }
 
 pub async fn search_work(cloud: Inject<Cloud>) -> laravel::Result<()> {
-    let report = cloud.search.work_until_idle(&worker_name()).await?;
+    let report = cloud.search.work_if_waiting(&worker_name()).await?;
     if report.done + report.failed + report.embedded > 0 {
         tracing::info!(
             done = report.done,
@@ -45,7 +45,7 @@ impl SearchWork {
         loop {
             tokio::select! {
                 () = &mut stopped => return Ok(0),
-                step = cloud.search.work(&worker) => {
+                step = cloud.search.work_if_waiting(&worker) => {
                     let step = step?;
                     if step.done + step.failed + step.embedded == 0 {
                         tokio::time::sleep(IDLE_POLL).await;

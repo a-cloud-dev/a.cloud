@@ -1,18 +1,17 @@
 use std::sync::Arc;
-use std::time::{Instant, SystemTime};
 
 use arc_swap::ArcSwapOption;
 use sqlx::PgPool;
-use sqlx::postgres::PgListener;
 use tokio::sync::oneshot;
 
 use crate::error::Result;
-use crate::transactions::begin;
+use crate::events::NodeListener;
+use crate::transactions::{begin_brief, begin_brief_snapshot};
 
+use super::proof::{Proof, Proven, WITHDRAWN_WITHIN};
 use super::snapshot::{Accounts, Snapshot};
-use super::{HEARTBEAT, LEASE, LEAVE, TRUSTED};
+use super::{CHANNEL_RIGHTS, HEARTBEAT, LEAVE};
 
-const CHANNEL: &str = "acloud_plugin_rights";
 const ANNOUNCE: &str = "WITH current AS (
         SELECT revision FROM plugin_rights_revision FOR SHARE
     ), announced AS (
@@ -23,18 +22,7 @@ const ANNOUNCE: &str = "WITH current AS (
 
 pub(super) struct Held {
     pub(super) snapshot: Arc<Snapshot>,
-    since: Instant,
-    since_wall: SystemTime,
-}
-
-impl Held {
-    pub(super) fn is_current(&self) -> bool {
-        self.since.elapsed() < TRUSTED
-            && self
-                .since_wall
-                .elapsed()
-                .is_ok_and(|passed| passed < TRUSTED)
-    }
+    pub(super) proven: Proven,
 }
 
 fn report(lost: Result<()>) {
@@ -48,22 +36,29 @@ pub(super) struct Keeper {
     pub(super) db: PgPool,
     pub(super) node: String,
     pub(super) held: Arc<ArcSwapOption<Held>>,
+    pub(super) proof: Proof,
 }
 
 impl Keeper {
+    fn hold(&self, next: Option<Arc<Held>>) {
+        let proven = next.as_ref().map(|held| held.proven);
+        self.held.store(next);
+        self.proof.show(proven);
+    }
+
     pub(super) async fn run(self, stop: oneshot::Receiver<()>) {
         tokio::select! {
             _ = stop => {}
             () = self.keep_following() => {}
         }
-        self.held.store(None);
+        self.hold(None);
         self.leave_in_time().await;
     }
 
     async fn keep_following(&self) {
         loop {
             let lost = self.follow().await;
-            self.held.store(None);
+            self.hold(None);
             report(lost);
             tokio::time::sleep(HEARTBEAT).await;
         }
@@ -79,8 +74,7 @@ impl Keeper {
     }
 
     async fn follow(&self) -> Result<()> {
-        let mut listener = PgListener::connect_with(&self.db).await?;
-        listener.listen(CHANNEL).await?;
+        let mut listener = NodeListener::connect(&self.db, &[CHANNEL_RIGHTS]).await?;
         loop {
             let changed = listener.try_recv();
             tokio::pin!(changed);
@@ -98,40 +92,39 @@ impl Keeper {
     }
 
     async fn renew_in_time(&self) {
-        let outcome = tokio::time::timeout(LEASE, self.renew()).await;
+        let outcome = tokio::time::timeout(WITHDRAWN_WITHIN, self.renew()).await;
         let error = match outcome {
             Ok(Ok(())) => return,
             Ok(Err(error)) => error.to_string(),
             Err(elapsed) => elapsed.to_string(),
         };
-        self.held.store(None);
+        self.hold(None);
         tracing::warn!(%error, "cannot renew the lease on the plugin rights");
     }
 
     async fn renew(&self) -> Result<()> {
         let held = self.held.load_full();
         let installed = held.as_ref().map(|held| held.snapshot.revision);
-        let (since, since_wall) = (Instant::now(), SystemTime::now());
+        let proven = Proven::asked_now();
         let current = self.announce(installed.unwrap_or(0)).await?;
         let snapshot = match held {
             Some(held) if held.snapshot.revision == current => held.snapshot.clone(),
-            _ => Arc::new(Snapshot::load(&self.db, Accounts::All).await?),
+            _ => Arc::new(self.load().await?),
         };
         let revision = snapshot.revision;
         let next = Some(Arc::new(Held {
             snapshot,
-            since,
-            since_wall,
+            proven: proven(revision),
         }));
         if installed == Some(revision) {
-            self.held.store(next);
+            self.hold(next);
             return Ok(());
         }
         self.confirm(revision, next).await
     }
 
     async fn confirm(&self, revision: i64, next: Option<Arc<Held>>) -> Result<()> {
-        let mut tx = begin(&self.db).await?;
+        let mut tx = begin_brief(&self.db).await?;
         let confirmed = sqlx::query("UPDATE plugin_rights_nodes SET revision = $2 WHERE node = $1")
             .bind(&self.node)
             .bind(revision)
@@ -139,18 +132,28 @@ impl Keeper {
             .await?
             .rows_affected();
         if confirmed == 1 {
-            self.held.store(next);
+            self.hold(next);
         }
         tx.commit().await?;
         Ok(())
     }
 
     async fn announce(&self, installed: i64) -> Result<i64> {
-        Ok(sqlx::query_scalar(ANNOUNCE)
+        let mut tx = begin_brief(&self.db).await?;
+        let current = sqlx::query_scalar(ANNOUNCE)
             .bind(&self.node)
             .bind(installed)
-            .fetch_one(&self.db)
-            .await?)
+            .fetch_one(&mut *tx)
+            .await?;
+        tx.commit().await?;
+        Ok(current)
+    }
+
+    async fn load(&self) -> Result<Snapshot> {
+        let mut tx = begin_brief_snapshot(&self.db).await?;
+        let snapshot = Snapshot::read(&mut tx, Accounts::All).await?;
+        tx.commit().await?;
+        Ok(snapshot)
     }
 
     async fn leave(&self) -> Result<()> {

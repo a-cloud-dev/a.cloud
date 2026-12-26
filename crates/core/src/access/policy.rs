@@ -53,11 +53,11 @@ pub fn resolve_trust(
     {
         return trust_of(found, false);
     }
-    let has_cidr_rules = snapshot
+    let are_told_apart = snapshot
         .zones
         .iter()
-        .any(|zone| zone.rank > 0 && !zone.cidrs.is_empty());
-    let fallback = if has_cidr_rules {
+        .any(|zone| !zone.cidrs.is_empty() || !zone.proxy_header_value.is_empty());
+    let fallback = if are_told_apart {
         snapshot.zones.iter().min_by_key(|zone| zone.rank)
     } else {
         snapshot.zones.iter().max_by_key(|zone| zone.rank)
@@ -92,6 +92,28 @@ fn highest_cidr_match(zones: &[NetworkZone], ip: IpAddr) -> Option<&NetworkZone>
                 .any(|net| net.contains(&ip))
         })
         .max_by_key(|zone| zone.rank)
+}
+
+#[must_use]
+pub fn files_decision(snapshot: &ZoneSnapshot, trust: &TrustContext) -> AccessDecision {
+    decide(snapshot, trust, TargetKind::App, "files")
+}
+
+#[must_use]
+pub fn trust_in_zone(snapshot: &ZoneSnapshot, zone_id: &str) -> TrustContext {
+    snapshot
+        .zones
+        .iter()
+        .find(|zone| zone.id == zone_id)
+        .map_or_else(
+            || TrustContext {
+                zone_id: zone_id.to_owned(),
+                zone_label: zone_id.to_owned(),
+                rank: i32::MIN,
+                bound_by_container: false,
+            },
+            |zone| trust_of(zone, false),
+        )
 }
 
 pub fn decide(
@@ -183,6 +205,7 @@ mod tests {
             },
         );
         ZoneSnapshot {
+            refused: vec![],
             zones: vec![
                 NetworkZone {
                     id: "public".to_owned(),
@@ -228,5 +251,27 @@ mod tests {
         assert!(decide(&snapshot, &vpn_trust, TargetKind::App, "files").is_allowed());
         assert_eq!(pub_trust.zone_id, "public");
         assert!(!decide(&snapshot, &pub_trust, TargetKind::App, "files").is_allowed());
+    }
+
+    #[test]
+    fn what_matches_nothing_gets_the_lowest_zone_once_zones_are_told_apart() {
+        let stranger = IpAddr::from([203, 0, 113, 9]);
+        let mut snapshot = sample_snapshot();
+        let zone_of = |snapshot: &ZoneSnapshot, header: Option<&str>| {
+            resolve_trust(snapshot, None, header, Some(stranger)).zone_id
+        };
+
+        assert_eq!(zone_of(&snapshot, None), "public", "a range that misses");
+        for zone in &mut snapshot.zones {
+            zone.cidrs.clear();
+        }
+        assert_eq!(zone_of(&snapshot, None), "public", "a header left out");
+        assert_eq!(zone_of(&snapshot, Some("nonsense")), "public");
+        for zone in &mut snapshot.zones {
+            zone.proxy_header_value.clear();
+        }
+        assert_eq!(zone_of(&snapshot, None), "vpn", "nothing tells zones apart");
+        snapshot.zones.clear();
+        assert_eq!(zone_of(&snapshot, None), "public");
     }
 }

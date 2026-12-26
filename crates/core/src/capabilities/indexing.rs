@@ -3,7 +3,7 @@ use std::collections::HashSet;
 use serde_json::{Value, json};
 use sqlx::{PgConnection, PgPool};
 
-use super::authorization::Audience;
+use super::authorization::{Audience, Declarations};
 use super::notices::{app_path, check_subjects, subjects};
 use super::work::{Delivery, Effect, check_id};
 use super::{Capabilities, CapabilityError, CapabilityResult};
@@ -11,7 +11,9 @@ use crate::iam::plugin::{PluginLens, PluginRules};
 use crate::search::store::{PluginDoc, store_plugin_doc};
 
 const DUE: &str = "SELECT id, tenant, plugin_id, job_key, payload FROM plugin_work
-    WHERE scope = $1 AND kind = 'search' ORDER BY id LIMIT 100 FOR UPDATE SKIP LOCKED";
+    WHERE scope = $1 AND kind = 'search'
+      AND EXISTS (SELECT 1 FROM plugins p WHERE p.id = plugin_work.plugin_id)
+    ORDER BY id LIMIT 100 FOR UPDATE SKIP LOCKED";
 const DONE: &str = "DELETE FROM plugin_work WHERE id = $1";
 const UPSERT: &str = "INSERT INTO plugin_search_entries (tenant, plugin_id, entry_id, about)
     VALUES ($1, $2, $3, $4)
@@ -107,11 +109,22 @@ pub(crate) async fn visible_entries(
     let rows: Vec<(i64, String, String, Value)> =
         sqlx::query_as(ENTRIES).bind(ids).fetch_all(db).await?;
     let rules = PluginRules::load(db).await?;
+    let mut declarations = Declarations::default();
     let mut visible = HashSet::new();
     for (id, tenant, plugin, about) in &rows {
-        let audience = Audience { tenant, plugin };
+        let audience = Audience {
+            tenant,
+            plugin,
+            digest: None,
+        };
         let seeing = audience
-            .who_sees(db, &rules, &subject_pairs(about), &[user])
+            .who_sees(
+                db,
+                &rules,
+                &mut declarations,
+                &subject_pairs(about),
+                &[user],
+            )
             .await?;
         if seeing.contains(&user) {
             visible.insert(*id);

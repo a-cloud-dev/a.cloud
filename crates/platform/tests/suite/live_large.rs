@@ -1,4 +1,7 @@
+use acloud_core::capabilities::CapabilityResult;
+
 use crate::harness::Env;
+use crate::uploads::{request, surface_upload};
 
 const MIB: usize = 1024 * 1024;
 
@@ -10,11 +13,18 @@ async fn one(env: &Env, step: &[&str]) -> String {
     env.notes(&[step]).await.remove(0)
 }
 
+async fn seed_uploaded(env: &Env, page: &str, bytes: usize) -> CapabilityResult<String> {
+    let state = "a".repeat(bytes);
+    let blob = surface_upload(env, &state).await?;
+    let seed: &[&str] = &["seed-blob", page, &blob];
+    Ok(request(env, &blob, &[seed]).await.remove(0))
+}
+
 #[tokio::test(flavor = "multi_thread")]
-async fn a_state_of_1_5_and_8_mib_is_seeded_and_read_back() {
+async fn a_state_of_1_and_5_mib_is_seeded_and_read_back() {
     let env = Env::new().await;
 
-    for (page, mib, is_inline) in [("one", 1, false), ("five", 5, false), ("eight", 8, false)] {
+    for (page, mib) in [("one", 1), ("five", 5)] {
         room(&env, page).await;
         let size = (mib * MIB).to_string();
 
@@ -23,7 +33,7 @@ async fn a_state_of_1_5_and_8_mib_is_seeded_and_read_back() {
         let held = one(&env, &["read-large", page]).await;
 
         assert_eq!([seeded.as_str(), again.as_str()], ["ok:true", "ok:false"]);
-        assert_eq!(held, format!("ok:{size} a true {is_inline}"));
+        assert_eq!(held, format!("ok:{size} a true false"));
     }
 }
 
@@ -41,13 +51,15 @@ async fn a_small_state_comes_in_the_answer() {
 }
 
 #[tokio::test(flavor = "multi_thread")]
-async fn a_state_over_8_mib_is_refused_and_leaves_the_room_empty() {
+async fn a_state_of_8_mib_is_taken_and_one_byte_more_leaves_the_room_empty() {
     let env = Env::new().await;
+    room(&env, "full").await;
     room(&env, "over").await;
-    let size = (8 * MIB + 1).to_string();
 
-    let refused = one(&env, &["seed-large", "over", &size, "a"]).await;
+    let taken = seed_uploaded(&env, "full", 8 * MIB).await.unwrap();
+    let refused = seed_uploaded(&env, "over", 8 * MIB + 1).await.unwrap();
 
+    assert_eq!(taken, "ok:true");
     assert!(refused.starts_with("err:invalid"), "{refused}");
     assert_eq!(
         one(&env, &["read-large", "over"]).await,

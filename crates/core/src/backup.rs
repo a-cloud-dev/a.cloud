@@ -4,12 +4,12 @@ mod restore;
 mod secure;
 
 use std::path::{Path, PathBuf};
-use std::sync::Arc;
 
 use serde::{Deserialize, Serialize};
 use sqlx::PgPool;
 
-use crate::Blobs;
+use acloud_base::BACKUP_LOCK;
+use acloud_files::blobs::Blobs;
 
 pub const FORMAT: u32 = 1;
 const MANIFEST: &str = "manifest.json";
@@ -17,7 +17,6 @@ const TABLES_DIR: &str = "tables";
 const BLOBS_DIR: &str = "blobs";
 const BLOB_LIST: &str = "blobs.txt";
 const KEY_FILE: &str = "app.key";
-pub(crate) const BACKUP_LOCK: (i32, i32) = (0x6163_6c64, 3);
 
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 pub struct TableEntry {
@@ -60,7 +59,7 @@ pub fn fingerprint(key: &str) -> String {
 #[derive(Clone)]
 pub struct Backups {
     db: PgPool,
-    blobs: Arc<Blobs>,
+    blobs: Blobs,
     data: PathBuf,
 }
 
@@ -69,7 +68,7 @@ pub struct SweepHold {
 }
 
 impl Backups {
-    pub(crate) const fn new(db: PgPool, blobs: Arc<Blobs>, data: PathBuf) -> Self {
+    pub(crate) const fn new(db: PgPool, blobs: Blobs, data: PathBuf) -> Self {
         Self { db, blobs, data }
     }
 

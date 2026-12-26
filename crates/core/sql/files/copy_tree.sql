@@ -34,10 +34,22 @@ copied AS (
     LEFT JOIN map pm ON pm.old_id = s.parent_id
     RETURNING id
 ),
-copied_properties AS (
-    INSERT INTO node_properties (user_id, node_id, namespace, name, value)
-    SELECT p.user_id, m.new_id, p.namespace, p.name, p.value
+carried AS (
+    SELECT m.new_id, p.namespace, p.name, p.value
     FROM node_properties p
     JOIN map m ON m.old_id = p.node_id
+    WHERE p.user_id = $7
+),
+bytes AS (
+    SELECT
+        (SELECT sum(32 + octet_length(namespace) + octet_length(name) + octet_length(value)) FROM carried)
+        + (SELECT sum(32 + octet_length(namespace) + octet_length(name) + octet_length(value))
+           FROM node_properties WHERE user_id = $7) AS after_copy
+),
+copied_properties AS (
+    INSERT INTO node_properties (user_id, node_id, namespace, name, value)
+    SELECT $7, c.new_id, c.namespace, c.name, c.value
+    FROM carried c, bytes b
+    WHERE b.after_copy <= $8::bigint
 )
 SELECT new_id FROM map WHERE old_id = $1

@@ -6,13 +6,17 @@ export type AccessContextView = { zone: ZoneSummary, apps: { [key in string]: Ta
 
 export type AdminAppVersionView = { digest: string, version: string, isCurrent: boolean, permissions: Array<StorePermissionView>, connections: Array<StoreConnectionView>, };
 
-export type AdminAppView = { card: StoreCardView, installedVersion: string, isEnabled: boolean, permissions: Array<StorePermissionView>, subscriptions: Array<StoreSubscriptionView>, turnedOff: Array<StoreTurnedOff>, worksWithout: Array<string>, versions: Array<AdminAppVersionView>, secrets: Array<AdminSecretView>, secretHosts: Array<string>, servers: Array<AdminServerNeedView>, settings: Array<AdminSettingView>, opens: Array<AdminOpenerView>, revision: number, };
+export type AdminAppView = { card: StoreCardView, installedVersion: string, isEnabled: boolean, permissions: Array<StorePermissionView>, subscriptions: Array<StoreSubscriptionView>, turnedOff: Array<StoreTurnedOff>, worksWithout: Array<string>, versions: Array<AdminAppVersionView>, secrets: Array<AdminSecretView>, secretHosts: Array<string>, keys: Array<AdminKeyView>, servers: Array<AdminServerNeedView>, settings: Array<AdminSettingView>, opens: Array<AdminOpenerView>, revision: number, };
+
+export type AdminKeyView = { tenant: string, name: string, label: string, public: string, createdAt: number, };
 
 export type AdminNote = { kind: string, details: { [key in string]: string }, };
 
 export type AdminOpenerRequest = { extension: string, isDefault: boolean, };
 
 export type AdminOpenerView = { extension: string, isDefault: boolean, };
+
+export type AdminRemovedAppView = { id: string, name: string, removedAt: number, size: number, };
 
 export type AdminSecretView = { name: string, label: string, sentTo: string | null, isSigning: boolean, };
 
@@ -104,7 +108,9 @@ export type AppEntry = { id: string, name: string, icon: string, href: string, }
 
 export type AppLicences = { name: string, href: string, };
 
-export type AppTokenView = { id: number, name: string, createdAt: number, lastUsedAt: number | null, lastIp: string | null, };
+export type AppPasswordTarget = { id: string, name: string, };
+
+export type AppTokenView = { id: number, name: string, createdAt: number, lastUsedAt: number | null, lastIp: string | null, app: AppPasswordTarget | null, };
 
 export type AppVersionRequest = { digest: string, expectedRevision: number, permissions: Array<StorePermission>, connections: Array<ComponentEdgeView>, turnOn: boolean, };
 
@@ -116,7 +122,7 @@ export type AuditSettings = { retentionDays: number, };
 
 export type ChallengeView = { hasTotp: boolean, hasPasskey: boolean, };
 
-export type ChangePasswordRequest = { currentPassword: string, newPassword: string, };
+export type ChangePasswordRequest = { currentPassword: string, newPassword: string, endAppAccess: boolean, };
 
 export type ChooseFileRequest = { node: number, write: boolean, };
 
@@ -166,7 +172,7 @@ export type ConnectedAppView = { id: number, name: string, createdAt: number, la
 
 export type CreateAgentTokenRequest = { name: string, write: boolean, folderIds: Array<number>, apps: Array<AgentAppInput>, days: number, };
 
-export type CreateAppTokenRequest = { name: string, };
+export type CreateAppTokenRequest = { name: string, app: string | null, };
 
 export type CreateFolderRequest = { parentId: number, name: string, };
 
@@ -302,7 +308,7 @@ export type InvitationView = { id: number, email: string, displayName: string, g
 
 export type InviteView = { email: string, displayName: string, expiresAt: number, };
 
-export type LiveClosed = "revoked" | "updated" | "reverted";
+export type LiveClosed = "revoked" | "updated" | "reverted" | "full";
 
 export type LiveJoinAnswer = { member: string, };
 
@@ -340,7 +346,7 @@ export type LoginRequest = { login: string, password: string, remember: boolean,
 
 export type Me = { id: number, username: string, displayName: string, email: string | null, emailConfirmed: boolean, isAdmin: boolean, usage: Usage, startPage: string, timeZone: string, avatarVersion: number | null, };
 
-export type NetworkAdminView = { currentZone: ZoneSummary, boundByContainer: boolean, zones: Array<NetworkZoneView>, policies: Array<ExposurePolicyView>, roles: Array<string>, blobBackend: string, eventBus: string, };
+export type NetworkAdminView = { currentZone: ZoneSummary, boundByContainer: boolean, zones: Array<NetworkZoneView>, policies: Array<ExposurePolicyView>, refused: Array<string>, roles: Array<string>, blobBackend: string, eventBus: string, };
 
 export type NetworkZoneView = { id: string, label: string, rank: number, cidrs: Array<string>, proxyHeaderValue: string, };
 
@@ -498,13 +504,13 @@ export type StoreChoice = { interface: string, provider: string, };
 
 export type StoreChoiceView = { interface: string, required: boolean, candidates: Array<StoreConnectionView>, };
 
-export type StoreConnectionView = { name: string, edge: ComponentEdgeView, isNew: boolean, isTurnedOff: boolean, };
+export type StoreConnectionView = { name: string, title: string, hint: string, isChanging: boolean, isPersonal: boolean, edge: ComponentEdgeView, isNew: boolean, isTurnedOff: boolean, };
 
-export type StoreOfferView = { registryId: string, sha256: string, revision: number, permissions: Array<StorePermissionView>, connections: Array<StoreConnectionView>, choices: Array<StoreChoiceView>, subscriptions: Array<StoreSubscriptionView>, isAskingForMore: boolean, turnsOn: boolean, blocked: string | null, };
+export type StoreOfferView = { registryId: string, sha256: string, revision: number, permissions: Array<StorePermissionView>, connections: Array<StoreConnectionView>, choices: Array<StoreChoiceView>, subscriptions: Array<StoreSubscriptionView>, isAskingForMore: boolean, isSendingPersonalData: boolean, turnsOn: boolean, blocked: string | null, };
 
 export type StoreOutdatedRefusal = { needsUpdate: string, generation: string, };
 
-export type StorePageView = { section: StoreSection, category: string | null, query: string, categories: Array<string>, highlight: StoreCardView | null, apps: Array<StoreCardView>, updates: number, unreachable: Array<string>, };
+export type StorePageView = { section: StoreSection, category: string | null, query: string, categories: Array<string>, highlight: StoreCardView | null, apps: Array<StoreCardView>, updates: number, unreachable: Array<string>, removed: Array<AdminRemovedAppView>, };
 
 export type StorePermission = { capability: string, resource: string | null, };
 
@@ -557,6 +563,8 @@ export type UpdateInstanceSettings = { name: string, language: string, startPage
 export type UpdatePoliciesRequest = { policies: Array<ExposurePolicyView>, };
 
 export type UpdateProfileRequest = { displayName: string, email: string | null, timeZone: string, };
+
+export type UpdateRefusedNetworksRequest = { refused: Array<string>, };
 
 export type UpdateSearchEmbeddings = { enabled: boolean, remote: boolean, endpoint: string, model: string, rerank: boolean, confirmRemote: boolean, kinds: Array<SearchKind> | null, };
 

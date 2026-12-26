@@ -2,10 +2,9 @@ use std::collections::HashMap;
 use std::time::Duration;
 
 use sqlx::PgPool;
-use sqlx::postgres::PgListener;
 use tokio::sync::{broadcast, mpsc, oneshot};
 
-use super::{CHANNEL_CAPACITY, CONNECT_TIMEOUT, EventEnvelope, decode_envelope};
+use super::{CHANNEL_CAPACITY, EventEnvelope, NodeListener, decode_envelope};
 use crate::error::Result;
 
 const RETRY: Duration = Duration::from_secs(1);
@@ -24,14 +23,7 @@ pub(super) struct Hub {
 
 impl Hub {
     pub(super) async fn start(queries: &PgPool) -> Result<Self> {
-        let pool = crate::pools::options()
-            .max_connections(1)
-            .acquire_timeout(CONNECT_TIMEOUT)
-            .connect_lazy_with(queries.connect_options().as_ref().clone());
-        let listener = tokio::select! {
-            _ = queries.close_event() => return Err(closed()),
-            connected = PgListener::connect_with(&pool) => connected?,
-        };
+        let listener = NodeListener::connect(queries, &[]).await?;
         let (joins, requests) = mpsc::channel(CHANNEL_CAPACITY);
         let queries = queries.clone();
         tokio::spawn(async move {
@@ -95,7 +87,7 @@ async fn forward(
     drop(hub);
 }
 
-async fn serve(mut listener: PgListener, mut requests: mpsc::Receiver<Join>) {
+async fn serve(mut listener: NodeListener, mut requests: mpsc::Receiver<Join>) {
     let mut channels = Channels::new();
     loop {
         tokio::select! {
@@ -116,7 +108,7 @@ async fn serve(mut listener: PgListener, mut requests: mpsc::Receiver<Join>) {
     }
 }
 
-async fn join(listener: &mut PgListener, channels: &mut Channels, request: Join) {
+async fn join(listener: &mut NodeListener, channels: &mut Channels, request: Join) {
     let events = match channels.get(&request.channel) {
         Some(sender) => Ok(sender.subscribe()),
         None => match listener.listen(&request.channel).await {
@@ -125,13 +117,13 @@ async fn join(listener: &mut PgListener, channels: &mut Channels, request: Join)
                 channels.insert(request.channel, sender);
                 Ok(events)
             }
-            Err(error) => Err(error.into()),
+            Err(error) => Err(error),
         },
     };
     let _ = request.joined.send(events);
 }
 
-async fn reconnect(listener: &mut PgListener, channels: &Channels) {
+async fn reconnect(listener: &mut NodeListener, channels: &Channels) {
     loop {
         tokio::time::sleep(RETRY).await;
         let names = channels.keys().map(String::as_str);

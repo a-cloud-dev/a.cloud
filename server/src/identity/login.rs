@@ -98,7 +98,7 @@ async fn forget_foreign_link(
     session: &Session,
     cloud: &Cloud,
     user_id: i64,
-) -> acloud_core::Result<()> {
+) -> acloud_base::Result<()> {
     let pending: Option<PendingLink> = steps::current(session, cloud, Step::ProviderLink).await?;
     if pending.is_some_and(|link| link.user_id != user_id) {
         steps::abandon(session, cloud, Step::ProviderLink).await?;
@@ -184,7 +184,7 @@ pub async fn bind_remembered(
     cloud: &Cloud,
     arrival: &Arrival,
     account: &Account,
-) -> acloud_core::Result<()> {
+) -> acloud_base::Result<()> {
     let sessions = &cloud.identity.sessions;
     let new = NewLoginSession {
         user_id: account.user.id,
@@ -201,7 +201,7 @@ pub async fn bind_remembered(
     Ok(())
 }
 
-pub async fn landing(session: &Session, cloud: &Cloud) -> acloud_core::Result<Redirect> {
+pub async fn landing(session: &Session, cloud: &Cloud) -> acloud_base::Result<Redirect> {
     let link: Option<PendingLink> = steps::current(session, cloud, Step::ProviderLink).await?;
     if link.is_some() {
         return Ok(Redirect::to("/account/sso/confirm"));

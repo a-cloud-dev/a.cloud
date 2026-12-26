@@ -17,6 +17,7 @@ laravel::db::migrations!(fn migrations = "database/migrations");
 
 const SEARCH_TICK_SECONDS: u64 = 2;
 const SESSION_LIFETIME_MINUTES: &str = "10080";
+const HOST_SESSION_COOKIE: &str = "__Host-acloud_session";
 
 pub fn configure() -> ApplicationBuilder {
     let builder = Application::configure()
@@ -39,7 +40,10 @@ pub fn configure() -> ApplicationBuilder {
         .with_middleware(|middleware, config| {
             let proxies = &config.section::<CloudConfig>().trusted_proxies;
             let _ = middleware.try_trust_proxies(proxies.iter());
-            middleware.replace(EncryptCookies::except([services::store::language::COOKIE]));
+            middleware.replace(EncryptCookies::except([
+                services::store::language::COOKIE,
+                services::store::language::SECURED_COOKIE,
+            ]));
             middleware
                 .append(csp_headers)
                 .append(laravel::http::layer(compression()))
@@ -115,6 +119,7 @@ fn fixed_environment() -> Vec<(&'static str, &'static str)> {
 
 fn identity(config: &mut laravel::config::Config, env: &laravel::config::Env) {
     services::send_through_relay(&mut config.mail);
+    keep_cookies_on_this_host(config);
     if let Some(name) = env.get::<String>("PRODUCT_NAME") {
         config.app.name = name;
     }
@@ -127,6 +132,16 @@ fn identity(config: &mut laravel::config::Config, env: &laravel::config::Env) {
     if let Ok(key) = app_key::resolve(None, std::path::Path::new(&data_dir)) {
         config.app.key = Some(key);
     }
+}
+
+fn keep_cookies_on_this_host(config: &mut laravel::config::Config) {
+    if !config.app.url.starts_with("https://") {
+        return;
+    }
+    config.session.cookie = HOST_SESSION_COOKIE.to_owned();
+    config.session.secure = Some(true);
+    config.session.domain = None;
+    "/".clone_into(&mut config.session.path);
 }
 
 async fn validate(container: &laravel::container::Container) -> laravel::Result<()> {

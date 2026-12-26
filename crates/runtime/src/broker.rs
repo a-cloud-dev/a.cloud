@@ -20,7 +20,7 @@ use wasmtime::component::{
 use crate::{
     admission::{self, RESERVED_PREFIX},
     hop::{self, Import},
-    platform,
+    platform, service,
     shape::InterfaceKind,
     state::Core,
     typed,
@@ -127,6 +127,10 @@ impl HostPlugin for BrokerPlugin {
                 continue;
             }
             let mut linker = item.linker()?.instance(name)?;
+            if kind == InterfaceKind::Service {
+                service::link(&mut linker, &self.core)?;
+                continue;
+            }
             for (function, export) in instance.exports(&engine) {
                 if matches!(export.ty, ComponentItem::Resource(_))
                     && kind == InterfaceKind::Platform
@@ -140,6 +144,7 @@ impl HostPlugin for BrokerPlugin {
                 let import = Arc::new(Import {
                     interface: name.into(),
                     function: function.into(),
+                    tells_failures: platform::answers_fault(&func),
                 });
                 bind(&mut linker, &self.core, kind, import, &func)?;
             }

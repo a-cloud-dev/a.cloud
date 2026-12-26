@@ -1,16 +1,22 @@
 mod activation;
+mod at_rest;
 mod backup;
+mod clock;
 mod concurrency;
+mod connections;
 mod earlier;
 mod grants;
 mod install;
 mod publisher;
+mod raises;
 mod resolver;
 mod revocation;
 mod rights;
 #[cfg(test)]
 mod rights_bench;
 mod rollback;
+mod rooms_load;
+mod statements;
 mod storage;
 mod support;
 mod switched_off;

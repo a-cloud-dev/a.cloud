@@ -61,7 +61,7 @@ async fn with_recovery_codes(server: &mut Running) -> Value {
         .as_str()
         .expect("secret")
         .to_owned();
-    let now = u64::try_from(acloud_core::secret::unix_now()).expect("time");
+    let now = u64::try_from(acloud_base::secret::unix_now()).expect("time");
     let code = totp::totp(&secret, "a.cloud", "root")
         .expect("totp")
         .generate(now)

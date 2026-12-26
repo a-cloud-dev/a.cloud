@@ -21,7 +21,6 @@ impl Users {
         if changed.rows_affected() == 0 {
             return Err(Error::NotFound);
         }
-        self.invalidate();
         Ok(())
     }
 
@@ -35,9 +34,6 @@ impl Users {
         .bind(verified)
         .execute(&self.db)
         .await?;
-        if changed.rows_affected() > 0 {
-            self.invalidate();
-        }
         Ok(changed.rows_affected() > 0)
     }
 }

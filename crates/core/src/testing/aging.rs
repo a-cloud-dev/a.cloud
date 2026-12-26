@@ -1,4 +1,4 @@
-use sqlx::PgPool;
+use sqlx::{Connection, PgConnection, PgPool};
 
 use crate::Result;
 
@@ -11,6 +11,12 @@ pub async fn expire_share(db: &PgPool, share_id: i64) -> Result<()> {
 }
 
 pub async fn queue_message(db: &PgPool, user_id: i64, recipients: &[&str]) -> Result<i64> {
+    sqlx::query(
+        "INSERT INTO plugins (id, version, runtime, manifest_json, installed_at, updated_at)
+         VALUES ('testing', '1.0.0', 'component', '{}', 0, 0) ON CONFLICT (id) DO NOTHING",
+    )
+    .execute(db)
+    .await?;
     Ok(sqlx::query_scalar(
         "INSERT INTO outgoing_messages (user_id, plugin_id, key, subject, recipients, statuses,
             details, content, send_at, created_at)
@@ -84,6 +90,34 @@ pub async fn lock_count(db: &PgPool) -> Result<i64> {
     Ok(sqlx::query_scalar("SELECT count(*) FROM node_locks")
         .fetch_one(db)
         .await?)
+}
+
+pub async fn forget_newest_migration(database_url: &str) -> Result<i64> {
+    let mut database = PgConnection::connect(database_url).await?;
+    let version = sqlx::query_scalar(
+        "DELETE FROM _sqlx_migrations
+         WHERE version = (SELECT max(version) FROM _sqlx_migrations) RETURNING version",
+    )
+    .fetch_one(&mut database)
+    .await?;
+    database.close().await?;
+    Ok(version)
+}
+
+pub async fn newest_migration(database_url: &str) -> Result<i64> {
+    let mut database = PgConnection::connect(database_url).await?;
+    let version = sqlx::query_scalar("SELECT max(version) FROM _sqlx_migrations")
+        .fetch_one(&mut database)
+        .await?;
+    database.close().await?;
+    Ok(version)
+}
+
+pub async fn age_dead_blobs(db: &PgPool) -> Result<()> {
+    sqlx::query("UPDATE dead_blobs SET dead_since = 0")
+        .execute(db)
+        .await?;
+    Ok(())
 }
 
 pub async fn expire_sign_in_steps(db: &PgPool) -> Result<()> {

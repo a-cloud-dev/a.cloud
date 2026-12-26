@@ -1,26 +1,31 @@
 mod model;
+mod origin;
 mod policy;
+mod refused;
+mod saving;
 
 use std::collections::BTreeMap;
-use std::sync::{Arc, RwLock};
-use std::time::{Duration, Instant};
+use std::sync::Arc;
 
 use sqlx::{FromRow, PgConnection, PgPool};
 
 use crate::error::{Error, Result};
-use crate::events::{CHANNEL_ACCESS_CHANGED, EventBus};
+use crate::plugins::{Kept, Proof, commit_rights};
 use crate::secret::unix_now;
 
 pub use model::{
     AccessDecision, ExposurePolicy, NetworkZone, OutsideUi, SUITE_APPS, TargetKind, TrustContext,
     ZoneSnapshot,
 };
+pub use origin::Origin;
 pub use policy::{
-    allowed_search_kinds, app_for_search_kind, decide, parse_cidr, plugin_id_from_path,
-    resolve_trust,
+    allowed_search_kinds, app_for_search_kind, decide, files_decision, parse_cidr,
+    plugin_id_from_path, resolve_trust, trust_in_zone,
 };
+pub use saving::{SaveRefusal, refusal_to_save};
 
-const CACHE_TTL: Duration = Duration::from_secs(5);
+#[derive(Clone, Copy, Debug)]
+pub struct FilesClosed;
 
 #[derive(FromRow)]
 struct ZoneRow {
@@ -41,66 +46,39 @@ struct PolicyRow {
     allow_cross_zone_write_only: bool,
 }
 
-struct Cached {
-    at: Instant,
-    snapshot: Arc<ZoneSnapshot>,
-}
-
 #[derive(Clone)]
 pub struct Access {
     db: PgPool,
-    events: EventBus,
-    cache: Arc<RwLock<Option<Cached>>>,
+    kept: Kept<ZoneSnapshot>,
 }
 
 impl Access {
-    pub(crate) fn new(db: PgPool, events: EventBus) -> Self {
+    pub(crate) fn new(db: PgPool, proof: Proof) -> Self {
         Self {
             db,
-            events,
-            cache: Arc::new(RwLock::new(None)),
+            kept: Kept::under(proof),
         }
     }
 
     pub async fn snapshot(&self) -> Result<Arc<ZoneSnapshot>> {
-        if let Ok(guard) = self.cache.read()
-            && let Some(cached) = guard.as_ref()
-            && cached.at.elapsed() < CACHE_TTL
-        {
-            return Ok(Arc::clone(&cached.snapshot));
+        if let Some(kept) = self.kept.current() {
+            return Ok(kept);
         }
+        let asked = self.kept.moment();
         let fresh = Arc::new(self.load_snapshot().await?);
-        if let Ok(mut guard) = self.cache.write() {
-            *guard = Some(Cached {
-                at: Instant::now(),
-                snapshot: Arc::clone(&fresh),
-            });
-        }
+        self.kept.keep(asked, &fresh);
         Ok(fresh)
     }
 
     pub fn invalidate(&self) {
-        if let Ok(mut guard) = self.cache.write() {
-            *guard = None;
-        }
+        self.kept.forget();
     }
 
-    pub fn spawn_invalidation_listener(&self) {
-        let access = self.clone();
-        let events = self.events.clone();
-        tokio::spawn(async move {
-            let Ok(mut rx) = events.subscribe(CHANNEL_ACCESS_CHANGED).await else {
-                return;
-            };
-            while let Some(event) = rx.recv().await {
-                if event.origin != events.origin() {
-                    access.invalidate();
-                }
-            }
-        });
+    pub async fn current(&self) -> Result<ZoneSnapshot> {
+        self.load_snapshot().await
     }
 
-    pub async fn save_zones(&self, zones: &[NetworkZone]) -> Result<Arc<ZoneSnapshot>> {
+    pub async fn save_zones(&self, zones: &[NetworkZone]) -> Result<()> {
         validate_zones(zones)?;
         let now = unix_now();
         let mut tx = self.db.begin().await?;
@@ -123,13 +101,12 @@ impl Access {
             .execute(&mut *tx)
             .await?;
         }
-        tx.commit().await?;
+        commit_rights(tx).await?;
         self.invalidate();
-        let _ = self.events.publish(CHANNEL_ACCESS_CHANGED, "zones").await;
-        self.snapshot().await
+        Ok(())
     }
 
-    pub async fn save_policies(&self, policies: &[ExposurePolicy]) -> Result<Arc<ZoneSnapshot>> {
+    pub async fn save_policies(&self, policies: &[ExposurePolicy]) -> Result<()> {
         validate_policies(policies)?;
         let mut tx = self.db.begin().await?;
         sqlx::query("DELETE FROM exposure_policies")
@@ -150,19 +127,28 @@ impl Access {
             .execute(&mut *tx)
             .await?;
         }
-        tx.commit().await?;
+        commit_rights(tx).await?;
         self.invalidate();
-        let _ = self
-            .events
-            .publish(CHANNEL_ACCESS_CHANGED, "policies")
-            .await;
-        self.snapshot().await
+        Ok(())
     }
 
     async fn load_snapshot(&self) -> Result<ZoneSnapshot> {
         let mut connection = self.db.acquire().await?;
         load_zones(&mut connection).await
     }
+}
+
+const FILES_CLOSED_IN: &str = "SELECT EXISTS (SELECT FROM exposure_policies p \
+     LEFT JOIN network_zones required ON required.id = p.min_zone_id \
+     LEFT JOIN network_zones held ON held.id = $1 \
+     WHERE p.target_kind = 'app' AND p.target_id = 'files' \
+     AND COALESCE(held.rank, -2147483648) < COALESCE(required.rank, 2147483647))";
+
+pub(crate) async fn are_files_closed_in(connection: &mut PgConnection, zone: &str) -> Result<bool> {
+    Ok(sqlx::query_scalar(FILES_CLOSED_IN)
+        .bind(zone)
+        .fetch_one(connection)
+        .await?)
 }
 
 pub(crate) async fn load_zones(connection: &mut PgConnection) -> Result<ZoneSnapshot> {
@@ -208,7 +194,11 @@ pub(crate) async fn load_zones(connection: &mut PgConnection) -> Result<ZoneSnap
             );
         }
     }
-    Ok(ZoneSnapshot { zones, policies })
+    Ok(ZoneSnapshot {
+        zones,
+        policies,
+        refused: refused::load(connection).await?,
+    })
 }
 
 fn validate_zones(zones: &[NetworkZone]) -> Result<()> {
@@ -227,10 +217,7 @@ fn validate_zones(zones: &[NetworkZone]) -> Result<()> {
         }
         for cidr in &zone.cidrs {
             if parse_cidr(cidr).is_none() {
-                return Err(Error::invalid(
-                    "zones",
-                    format!("invalid CIDR or IP address: {cidr}"),
-                ));
+                return Err(Error::invalid("zones", "invalid CIDR or IP address"));
             }
         }
     }

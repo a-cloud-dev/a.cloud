@@ -1,7 +1,8 @@
 use std::collections::HashMap;
 
 use acloud_core::files::{Crumb, Entry};
-use acloud_core::properties::DeadProperty;
+use acloud_files::locks::{self, Lock};
+use acloud_files::properties::{self, Property};
 use axum::body::Body;
 use axum::http::header::HeaderName;
 use axum::response::Response;
@@ -171,7 +172,12 @@ async fn files(call: &Call, depth: Depth, plan: &Plan) -> Result<Response, DavEr
             counts: None,
         });
     }
-    Ok(multistatus.finish())
+    multistatus.finish()
+}
+
+async fn locks_on(call: &Call, nodes: &[i64]) -> Result<Vec<Lock>, DavError> {
+    let mut c = call.cloud().base.connection().await?;
+    Ok(locks::list(&mut c, nodes).await?)
 }
 
 async fn lock_views(
@@ -179,8 +185,10 @@ async fn lock_views(
     entry: &Entry,
     shown: &[&Entry],
 ) -> Result<Vec<LockView>, DavError> {
-    let ids: Vec<i64> = shown.iter().map(|child| child.node.id).collect();
-    let covering = call.cloud().locks.covering(entry.node.id, &ids).await?;
+    let ids: Vec<i64> = std::iter::once(entry.node.id)
+        .chain(shown.iter().map(|child| child.node.id))
+        .collect();
+    let covering = locks_on(call, &ids).await?;
     if covering.is_empty() {
         return Ok(Vec::new());
     }
@@ -226,26 +234,18 @@ async fn dead_properties(
     plan: &Plan,
     entry: &Entry,
     children: &[&Entry],
-) -> Result<HashMap<i64, Vec<DeadProperty>>, DavError> {
-    let mut grouped: HashMap<i64, Vec<DeadProperty>> = HashMap::new();
+) -> Result<HashMap<i64, Vec<Property>>, DavError> {
     if !plan.needs_dead() {
-        return Ok(grouped);
+        return Ok(HashMap::new());
     }
     let ids: Vec<i64> = std::iter::once(entry.node.id)
         .chain(children.iter().map(|child| child.node.id))
         .collect();
-    for (id, property) in call
-        .cloud()
-        .properties
-        .for_nodes(call.user_id(), &ids)
-        .await?
-    {
-        grouped.entry(id).or_default().push(property);
-    }
-    Ok(grouped)
+    let mut c = call.cloud().base.connection().await?;
+    Ok(properties::list(&mut c, &call.ctx(), &ids).await?)
 }
 
-fn dead_of(dead: &HashMap<i64, Vec<DeadProperty>>, id: i64) -> &[DeadProperty] {
+fn dead_of(dead: &HashMap<i64, Vec<Property>>, id: i64) -> &[Property] {
     dead.get(&id).map_or(NO_DEAD, Vec::as_slice)
 }
 
@@ -283,5 +283,5 @@ async fn virtual_resource(call: &Call, plan: &Plan) -> Result<Response, DavError
     };
     let mut multistatus = plan.multistatus(Ctx::new(instance, None), 1);
     multistatus.push(&row);
-    Ok(multistatus.finish())
+    multistatus.finish()
 }

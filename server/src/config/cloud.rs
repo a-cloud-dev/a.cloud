@@ -20,7 +20,7 @@ pub struct CloudConfig {
     pub product_name: String,
     #[env("SOURCE_URL", default = concat!("https://github.com/a-cloud-dev/a.cloud/tree/v", env!("CARGO_PKG_VERSION")).to_owned())]
     pub source_url: String,
-    #[env("DB_MAX_CONNECTIONS", default = 32)]
+    #[env("DB_MAX_CONNECTIONS", default = 12)]
     pub db_max_connections: u32,
     #[env("SWEEP_INTERVAL_SECONDS", seconds, default = 3600)]
     pub sweep_interval: laravel::time::ExactDuration,

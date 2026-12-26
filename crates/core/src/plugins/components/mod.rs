@@ -13,9 +13,13 @@ mod held;
 mod install;
 mod interface;
 mod inventory;
+mod left;
 mod live;
 mod order;
+mod outgoing;
 mod page;
+mod permanent;
+mod ports;
 mod refusals;
 mod resolve;
 mod served_table;
@@ -39,8 +43,14 @@ pub use grants::{
 };
 pub use install::{ComponentInstall, RequestedCapability};
 pub use inventory::{ComponentGrantRecord, InstalledComponent, component_interface_offers};
+pub use left::LeftData;
 pub use live::ComponentHop;
+pub(crate) use live::Unbound;
+pub use outgoing::{AllowedOutgoing, OutgoingRight};
+pub(crate) use page::page_versions;
 pub use page::{ComponentPage, ComponentPageRef, LivePage};
+pub use permanent::{OpenPort, PermanentPart};
+pub use ports::{is_port_capability, port_capability};
 pub use refusals::{ComponentRefusal, ComponentRefusals};
 pub use resolve::{
     ArtifactRef, BoundEdge, ComponentCandidate, ComponentEdge, ComponentImport, Graph,

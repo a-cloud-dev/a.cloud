@@ -5,6 +5,7 @@ use super::blobs::CallBlobs;
 use super::channel::LiveDocument;
 use super::indexing::{entry_effect, removal_effect};
 use super::live::changed_effect;
+use super::news::told_effect;
 use super::pending::Pending;
 use super::sql::{Rows, SqlSession, SqlValue};
 use super::work::{self, Effect, NewJob, require_queue_room};
@@ -266,6 +267,10 @@ impl PlatformTransaction {
 
     pub async fn changed(&mut self, kind: &str, id: &str) -> CapabilityResult<()> {
         self.emit(changed_effect(kind, id)?).await
+    }
+
+    pub async fn tell(&mut self, name: &str, text: &str) -> CapabilityResult<()> {
+        self.emit(told_effect(name, text)?).await
     }
 
     pub async fn changed_all(&mut self, about: &[(String, String)]) -> CapabilityResult<()> {

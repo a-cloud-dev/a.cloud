@@ -132,6 +132,7 @@ export const enRichtext = {
   'rt.tooLong': 'This text is about {n} characters too long to be saved. Nothing is lost: shorten it, or copy a part into a new one.',
   'rt.closed.updated': 'This app was updated. Reload the page to go on writing.',
   'rt.closed.revoked': 'You can no longer write here. Your access has changed.',
+  'rt.closed.full': 'Too many documents are open. Close some and reload the page to write here.',
   'rt.upload.type': 'Only PNG, JPEG, GIF and WebP images can be inserted.',
   'rt.upload.size': 'This image is larger than 10 MB and cannot be inserted.',
 } as const

@@ -1,7 +1,7 @@
+use acloud_base::{Db, set_settings, settings};
 use sqlx::PgPool;
 
 use crate::Result;
-use crate::settings::Settings;
 
 const SSO_ONLY_KEY: &str = "sso_only";
 const POLICY_KEY: &str = "two_factor_policy";
@@ -9,16 +9,15 @@ const POLICY_KEY: &str = "two_factor_policy";
 #[derive(Clone)]
 pub struct Policy {
     db: PgPool,
-    settings: Settings,
 }
 
 impl Policy {
-    pub(crate) const fn new(db: PgPool, settings: Settings) -> Self {
-        Self { db, settings }
+    pub(crate) const fn new(db: PgPool) -> Self {
+        Self { db }
     }
 
     pub async fn is_sso_only(&self) -> Result<bool> {
-        Ok(self.settings.get(SSO_ONLY_KEY).await?.as_deref() == Some("true"))
+        Ok(self.stored(SSO_ONLY_KEY).await?.as_deref() == Some("true"))
     }
 
     pub async fn set_sso_only(&self, enabled: bool) -> Result<()> {
@@ -28,9 +27,23 @@ impl Policy {
                 "keep at least one active administrator with a password for emergency sign-in",
             ));
         }
-        self.settings
-            .set(SSO_ONLY_KEY, if enabled { "true" } else { "false" })
+        self.store(SSO_ONLY_KEY, if enabled { "true" } else { "false" })
             .await
+    }
+
+    pub async fn refuses_password(&self, is_admin: bool) -> Result<bool> {
+        Ok(!is_admin && self.is_sso_only().await?)
+    }
+
+    async fn stored(&self, key: &str) -> Result<Option<String>> {
+        let mut conn = self.db.acquire().await?;
+        Ok(settings(&mut conn, &[key]).await?.remove(key))
+    }
+
+    async fn store(&self, key: &str, value: &str) -> Result<()> {
+        let mut tx = Db::new(self.db.clone()).begin();
+        set_settings(&mut tx, &[(key, Some(value))]).await?;
+        tx.commit().await
     }
 
     pub async fn has_emergency_admin(&self) -> Result<bool> {
@@ -74,14 +87,14 @@ impl TwoFactorPolicy {
 
 impl Policy {
     pub async fn two_factor(&self) -> Result<TwoFactorPolicy> {
-        let stored = self.settings.get(POLICY_KEY).await?;
+        let stored = self.stored(POLICY_KEY).await?;
         Ok(stored.map_or(TwoFactorPolicy::Optional, |text| {
             TwoFactorPolicy::parse(&text).unwrap_or(TwoFactorPolicy::All)
         }))
     }
 
     pub async fn set_two_factor(&self, policy: TwoFactorPolicy) -> Result<()> {
-        self.settings.set(POLICY_KEY, policy.as_str()).await?;
+        self.store(POLICY_KEY, policy.as_str()).await?;
         sqlx::query("UPDATE users SET remember_token = NULL WHERE remember_token IS NOT NULL")
             .execute(&self.db)
             .await?;

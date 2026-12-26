@@ -67,7 +67,12 @@ pub async fn store(
         refuse(&cloud, &input, "credentials_invalid").await;
         return Err(Failure::invalid("login", "credentials_invalid"));
     };
-    if !account.user.is_admin && cloud.identity.policy.is_sso_only().await? {
+    if cloud
+        .identity
+        .policy
+        .refuses_password(account.user.is_admin)
+        .await?
+    {
         refuse(&cloud, &input, "sso_only").await;
         return Err(Failure::invalid("login", "sso_only"));
     }

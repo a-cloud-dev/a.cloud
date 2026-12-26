@@ -1,0 +1,5 @@
+package vendor:dated@1.0.0;
+
+world part {
+    import acloud:platform/live@1.0.0;
+}

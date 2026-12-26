@@ -1,13 +1,14 @@
+use std::collections::HashMap;
+
 use serde::{Deserialize, Serialize};
 use serde_json::json;
+use sqlx::PgConnection;
 use sqlx::types::Json;
 
-use super::others::{REGISTERED, Watcher};
-use super::{
-    Resource, RoomRights, SHARE_ACTION, audited, check_reference, lock_resource, owned, unavailable,
-};
+use super::others::REGISTERED;
+use super::{audited, check_reference, lock_resource, owned};
 use crate::capabilities::{Capabilities, CapabilityError, CapabilityResult, Invocation};
-use crate::iam::plugin::{LiveRights, PluginRules, declared_kinds};
+use crate::iam::plugin::{LiveRights, declared_kinds};
 
 const MAX_LISTS: usize = 10;
 const MAX_CHOICES: usize = 5;
@@ -17,8 +18,10 @@ const STORE: &str = "INSERT INTO plugin_live_guards (tenant, plugin_id, kind, re
     ON CONFLICT (tenant, plugin_id, kind, resource_id) DO UPDATE SET needs = excluded.needs
     WHERE plugin_live_guards.needs IS DISTINCT FROM excluded.needs";
 
-const FIND: &str = "SELECT needs FROM plugin_live_guards
-    WHERE tenant = $1 AND plugin_id = $2 AND kind = $3 AND resource_id = $4";
+const FIND: &str = "SELECT a.place, g.needs
+    FROM unnest($1::text[], $2::text[], $3::text[], $4::text[])
+        WITH ORDINALITY AS a (tenant, plugin_id, kind, resource_id, place)
+    JOIN plugin_live_guards g USING (tenant, plugin_id, kind, resource_id)";
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct RoomRight {
@@ -49,7 +52,7 @@ impl RoomGuard {
         )))
     }
 
-    fn rights(&self) -> impl Iterator<Item = &RoomRight> {
+    pub(super) fn rights(&self) -> impl Iterator<Item = &RoomRight> {
         self.read.iter().chain(&self.write).flatten()
     }
 }
@@ -90,10 +93,10 @@ impl Capabilities {
         let user = self.require_user(invocation).await?;
         self.check_guard(invocation, kind, guard).await?;
         let resource = owned(invocation, kind, id);
-        let standing = self.standing(&invocation.tenant, &resource, user).await?;
+        let standing = self.standing(invocation, &resource, user).await?;
         let mut tx = self.db.begin().await?;
         lock_resource(&mut tx, &invocation.tenant, &resource).await?;
-        if !standing.held(&mut tx, user).await?.may(SHARE_ACTION) {
+        if !standing.held(&mut tx, user).await?.may_manage() {
             return Err(CapabilityError::Denied);
         }
         for right in guard.rights() {
@@ -119,70 +122,27 @@ impl Capabilities {
         let details = json!({"kind": kind, "id": id});
         audited(tx, invocation, user, "component.guard", details).await
     }
+}
 
-    pub(super) async fn live_guard(
-        &self,
-        watcher: Watcher<'_>,
-        kind: &str,
-        id: &str,
-    ) -> CapabilityResult<Option<RoomGuard>> {
-        let found: Option<Json<RoomGuard>> = sqlx::query_scalar(FIND)
-            .bind(watcher.tenant)
-            .bind(watcher.plugin)
-            .bind(kind)
-            .bind(id)
-            .fetch_optional(&self.db)
-            .await?;
-        Ok(found.map(|Json(guard)| guard))
-    }
+pub(super) type RoomKey<'a> = (&'a str, &'a str, &'a str, &'a str);
 
-    async fn holds_one(
-        &self,
-        watcher: Watcher<'_>,
-        rules: &PluginRules,
-        choices: &[RoomRight],
-    ) -> CapabilityResult<bool> {
-        for right in choices {
-            let resource = Resource {
-                owner: watcher.plugin.to_owned(),
-                kind: right.kind.clone(),
-                id: right.id.clone(),
-            };
-            let found = self
-                .people_on(watcher.tenant, &resource, &[watcher.user], None)
-                .await?;
-            if found
-                .iter()
-                .any(|person| person.may(rules, &resource, &right.action))
-            {
-                return Ok(true);
-            }
-        }
-        Ok(false)
+pub(super) async fn guards_of<'a>(
+    conn: &mut PgConnection,
+    rooms: &[RoomKey<'a>],
+) -> Result<HashMap<RoomKey<'a>, RoomGuard>, sqlx::Error> {
+    if rooms.is_empty() {
+        return Ok(HashMap::new());
     }
-
-    async fn holds_all(
-        &self,
-        watcher: Watcher<'_>,
-        rules: &PluginRules,
-        lists: &[Vec<RoomRight>],
-    ) -> CapabilityResult<bool> {
-        for choices in lists {
-            if !self.holds_one(watcher, rules, choices).await? {
-                return Ok(false);
-            }
-        }
-        Ok(true)
-    }
-
-    pub(super) async fn guarded_rights(
-        &self,
-        watcher: Watcher<'_>,
-        guard: &RoomGuard,
-    ) -> CapabilityResult<RoomRights> {
-        let rules = PluginRules::load(&self.db).await.map_err(unavailable)?;
-        let read = self.holds_all(watcher, &rules, &guard.read).await?;
-        let write = read && self.holds_all(watcher, &rules, &guard.write).await?;
-        Ok(RoomRights { read, write })
-    }
+    let rows: Vec<(i64, Json<RoomGuard>)> = sqlx::query_as(FIND)
+        .bind(rooms.iter().map(|room| room.0).collect::<Vec<_>>())
+        .bind(rooms.iter().map(|room| room.1).collect::<Vec<_>>())
+        .bind(rooms.iter().map(|room| room.2).collect::<Vec<_>>())
+        .bind(rooms.iter().map(|room| room.3).collect::<Vec<_>>())
+        .fetch_all(conn)
+        .await?;
+    let at = |place: i64| rooms.get(usize::try_from(place - 1).ok()?);
+    Ok(rows
+        .into_iter()
+        .filter_map(|(place, Json(guard))| Some((*at(place)?, guard)))
+        .collect())
 }

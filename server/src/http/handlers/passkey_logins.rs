@@ -84,7 +84,12 @@ pub async fn login_options(
     let Some(user) = user.filter(|user| !user.is_disabled) else {
         return decoy().await;
     };
-    if !user.is_admin && cloud.identity.policy.is_sso_only().await? {
+    if cloud
+        .identity
+        .policy
+        .refuses_password(user.is_admin)
+        .await?
+    {
         return decoy().await;
     }
     let rows = cloud.identity.passkeys.list(user.id).await?;

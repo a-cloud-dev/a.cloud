@@ -18,6 +18,7 @@ required-features = ["onnx"]
 onnx = ["dep:fastembed", "dep:axum"]
 
 [dependencies]
+acloud-base.workspace = true
 acloud-core.workspace = true
 axum = { workspace = true, optional = true }
 fastembed = { version = "8", optional = true, default-features = false, features = ["onnx", "ort-download-binaries-native-tls", "onig"] }

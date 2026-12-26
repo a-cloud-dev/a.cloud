@@ -113,9 +113,10 @@ async fn export_drive_csv(
         .cloud
         .files
         .blobs()
-        .store(chunks, None)
+        .store(chunks, None, ())
         .await
-        .map_err(|e| e.to_string())?;
+        .map_err(|e| e.to_string())?
+        .0;
     let written = env
         .cloud
         .files

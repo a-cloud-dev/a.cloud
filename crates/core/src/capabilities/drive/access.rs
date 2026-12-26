@@ -1,21 +1,12 @@
-use std::collections::{BTreeMap, BTreeSet, HashMap};
+use std::collections::{BTreeMap, HashMap};
 
 use super::super::{Capabilities, CapabilityError, CapabilityResult, Invocation, Principal};
+use super::covering::{Asked, Cover, covers, needed_to_write};
 use super::{node_of, refused};
+use crate::access::are_files_closed_in;
 use crate::files::{Entry, Permissions};
 
-const COVERING: &str = include_str!("../../../sql/plugins/covering_file_grants.sql");
-
-#[derive(sqlx::FromRow)]
-struct Covering {
-    of_node: i64,
-    node_id: i64,
-    person_id: i64,
-    can_write: bool,
-    given_at: i64,
-}
-
-pub(in crate::capabilities) struct Access {
+pub(super) struct Access {
     pub(super) grantor: i64,
     pub(super) since: i64,
     pub(super) entry: Entry,
@@ -26,40 +17,17 @@ pub(in crate::capabilities) struct Access {
 
 impl Access {
     pub(super) fn writes(&self, entry: &Entry) -> bool {
-        let needed = if entry.node.is_dir {
-            Permissions::CREATE
-        } else {
-            Permissions::UPDATE
-        };
-        self.acting.is_some() && self.is_write_given && entry.permissions.allows(needed)
+        self.acting.is_some()
+            && self.is_write_given
+            && entry.permissions.allows(needed_to_write(entry.node.is_dir))
     }
 
-    pub(in crate::capabilities) fn is_writable(&self) -> bool {
+    pub(super) fn is_writable(&self) -> bool {
         self.writes(&self.entry)
     }
 }
 
-type Seen = HashMap<(i64, i64), Entry>;
-
-fn under(grant: &Covering, acting: Option<i64>, seen: &Seen) -> Option<Access> {
-    let given = seen.get(&(grant.person_id, grant.node_id))?;
-    seen.get(&(grant.person_id, grant.of_node))?;
-    let viewer = acting.unwrap_or(grant.person_id);
-    let entry = seen.get(&(viewer, grant.of_node))?;
-    let is_write_given = grant.can_write
-        && (given.permissions.allows(Permissions::UPDATE)
-            || given.permissions.allows(Permissions::CREATE));
-    Some(Access {
-        grantor: grant.person_id,
-        since: grant.given_at,
-        entry: entry.clone(),
-        viewer,
-        acting,
-        is_write_given,
-    })
-}
-
-fn acting_of(invocation: &Invocation) -> Option<i64> {
+const fn acting_of(invocation: &Invocation) -> Option<i64> {
     match &invocation.principal {
         Principal::User(person) => Some(*person),
         Principal::Service(_) => None,
@@ -67,6 +35,26 @@ fn acting_of(invocation: &Invocation) -> Option<i64> {
 }
 
 impl Capabilities {
+    pub async fn require_files_from(
+        &self,
+        invocation: &Invocation,
+        zone: &str,
+    ) -> CapabilityResult<()> {
+        if acting_of(invocation).is_none() || self.files_open_from(zone).await? {
+            return Ok(());
+        }
+        Err(CapabilityError::Denied)
+    }
+
+    pub(in crate::capabilities) async fn files_open_from(
+        &self,
+        zone: &str,
+    ) -> CapabilityResult<bool> {
+        let mut connection = self.db.acquire().await?;
+        let closed = are_files_closed_in(&mut connection, zone).await;
+        Ok(!closed.map_err(refused)?)
+    }
+
     pub(super) async fn seen(&self, person: i64, nodes: &[i64]) -> CapabilityResult<Vec<Entry>> {
         match self.files()?.find_each(person, nodes).await {
             Ok(found) => Ok(found
@@ -98,7 +86,7 @@ impl Capabilities {
         self.access_of(holder, acting_of(invocation), node).await
     }
 
-    pub(in crate::capabilities) async fn access_of(
+    pub(super) async fn access_of(
         &self,
         holder: (&str, &str),
         acting: Option<i64>,
@@ -123,54 +111,46 @@ impl Capabilities {
         acting: Option<i64>,
         nodes: &[i64],
     ) -> CapabilityResult<HashMap<i64, Access>> {
-        let covering: Vec<Covering> = sqlx::query_as(COVERING)
-            .bind(nodes)
-            .bind(tenant)
-            .bind(plugin)
-            .bind(acting.is_none())
-            .fetch_all(&self.db)
-            .await?;
-        let seen = self.seen_under(&covering, acting).await?;
-        let mut found: HashMap<i64, Access> = HashMap::new();
-        for grant in &covering {
-            if found
-                .get(&grant.of_node)
-                .is_some_and(|one| one.is_write_given)
-            {
-                continue;
+        let asked = |node: &i64| Asked {
+            tenant,
+            plugin,
+            acting,
+            node: *node,
+        };
+        let asked: Vec<Asked<'_>> = nodes.iter().map(asked).collect();
+        let covering = {
+            let mut connection = self.db.acquire().await?;
+            covers(&mut connection, &asked).await.map_err(refused)?
+        };
+        let mut of_viewer: BTreeMap<i64, HashMap<i64, Cover>> = BTreeMap::new();
+        for (node, cover) in nodes.iter().zip(covering) {
+            if let Some(cover) = cover {
+                of_viewer
+                    .entry(cover.viewer)
+                    .or_default()
+                    .insert(*node, cover);
             }
-            let Some(access) = under(grant, acting, &seen) else {
-                continue;
-            };
-            if access.is_write_given {
-                found.insert(grant.of_node, access);
-            } else {
-                found.entry(grant.of_node).or_insert(access);
+        }
+        let mut found = HashMap::new();
+        for (viewer, covered) in of_viewer {
+            let nodes: Vec<i64> = covered.keys().copied().collect();
+            for entry in self.seen(viewer, &nodes).await? {
+                if let Some(cover) = covered.get(&entry.node.id) {
+                    found.insert(entry.node.id, shown(cover, acting, entry));
+                }
             }
         }
         Ok(found)
     }
+}
 
-    async fn seen_under(
-        &self,
-        covering: &[Covering],
-        acting: Option<i64>,
-    ) -> CapabilityResult<Seen> {
-        let mut wanted: BTreeMap<i64, BTreeSet<i64>> = BTreeMap::new();
-        for grant in covering {
-            let theirs = wanted.entry(grant.person_id).or_default();
-            theirs.extend([grant.node_id, grant.of_node]);
-            if let Some(person) = acting {
-                wanted.entry(person).or_default().insert(grant.of_node);
-            }
-        }
-        let mut seen = Seen::new();
-        for (person, nodes) in wanted {
-            let nodes: Vec<i64> = nodes.into_iter().collect();
-            for entry in self.seen(person, &nodes).await? {
-                seen.insert((person, entry.node.id), entry);
-            }
-        }
-        Ok(seen)
+const fn shown(cover: &Cover, acting: Option<i64>, entry: Entry) -> Access {
+    Access {
+        grantor: cover.grantor,
+        since: cover.since,
+        entry,
+        viewer: cover.viewer,
+        acting,
+        is_write_given: cover.is_write_given,
     }
 }

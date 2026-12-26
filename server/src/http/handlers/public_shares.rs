@@ -1,8 +1,9 @@
 use acloud_api::{FolderView, PublicShare};
+use acloud_base::Error;
+use acloud_core::Cloud;
 use acloud_core::files::paging::PageQuery;
 use acloud_core::files::{Entry, window_of_entries};
 use acloud_core::shares::Grantee;
-use acloud_core::{Cloud, Error};
 use laravel::hash::Password;
 use laravel::inertia::{self, Page, props};
 use laravel::prelude::*;
@@ -10,7 +11,7 @@ use laravel::validation::ValidRequest;
 
 use crate::http::{Failure, Result};
 use crate::support::listing::Listing;
-use crate::support::{public_tree, views};
+use crate::support::views;
 
 const UNLOCKED: &str = "unlocked_shares";
 
@@ -21,7 +22,7 @@ pub struct Unlock {
     password: Password,
 }
 
-pub async fn is_open(cloud: &Cloud, session: &Session, token: &str) -> acloud_core::Result<bool> {
+pub async fn is_open(cloud: &Cloud, session: &Session, token: &str) -> acloud_base::Result<bool> {
     let share = cloud.shares.open_link(token).await?;
     let has_password = matches!(
         share.grantee,
@@ -119,8 +120,8 @@ async fn folder_view(
     token: &str,
     id: i64,
     query: &PageQuery,
-) -> acloud_core::Result<FolderView> {
-    let found = public_tree::find(cloud, token, id).await?;
+) -> acloud_base::Result<FolderView> {
+    let found = cloud.shares.link_find(token, id).await?;
     if !found.entry.node.is_dir {
         return Err(Error::NotFound);
     }

@@ -1,13 +1,11 @@
 use std::time::Duration;
 
-use acloud_core::{
-    Result,
-    jobs::{Job, Jobs},
-};
+use acloud_base::Result;
+use acloud_core::jobs::{Job, Jobs};
 use sqlx::PgPool;
 use tokio::{sync::oneshot, task::JoinHandle, time::timeout};
 
-use crate::common::world;
+use crate::common::{one_connection, world};
 
 async fn hold_the_sweep(jobs: &Jobs) -> JoinHandle<Result<Option<()>>> {
     let jobs = jobs.clone();
@@ -64,4 +62,16 @@ async fn cancelling_the_work_releases_the_lock(db: PgPool) {
     .unwrap();
 
     assert_eq!(again, Some(1));
+}
+
+#[sqlx::test]
+async fn a_job_works_with_a_single_connection(db: PgPool) {
+    let cloud = world(one_connection(&db).await).cloud;
+
+    let swept = cloud
+        .jobs
+        .exclusive(Job::StorageSweep, false, async || cloud.blobs.sweep().await)
+        .await;
+
+    assert_eq!(swept.expect("a sweep"), Some(0));
 }

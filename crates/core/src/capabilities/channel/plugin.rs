@@ -1,6 +1,7 @@
 use super::{LiveDocument, LiveRooms, Room};
 use crate::capabilities::authorization::Watcher;
 use crate::capabilities::{Capabilities, CapabilityError, CapabilityResult, Invocation, Principal};
+use crate::events::EventBus;
 
 enum Need {
     Read,
@@ -52,7 +53,8 @@ impl Capabilities {
             kind: kind.to_owned(),
             id: id.to_owned(),
         };
-        Ok((LiveRooms::new(self.db.clone()), room, *user))
+        let notices = EventBus::postgres(self.db.clone());
+        Ok((LiveRooms::new(self.db.clone(), notices), room, *user))
     }
 
     pub async fn live_document(

@@ -4,7 +4,7 @@ import type { NotificationItem } from '@/types/api'
 import { appLabel } from '@/apps/registry'
 import { useInstalledApps } from '@/apps/installed'
 import { call } from '@/http/client'
-import { useFormat, useT } from '@/i18n'
+import { useFormat, useLocale, useT } from '@/i18n'
 import { Button, IconButton } from '@/ui/Button'
 import { notifyFailure } from '@/ui/dom/signedOutNotice'
 import { Popover } from '@/ui/Popover'
@@ -38,6 +38,7 @@ export function Notifications() {
 
 export function NotificationList({ close }: { close: () => void }) {
   const t = useT()
+  const locale = useLocale()
   const format = useFormat()
   const installed = useInstalledApps()
   const { unread } = useUnread()
@@ -91,7 +92,7 @@ export function NotificationList({ close }: { close: () => void }) {
                       className={cn('flex gap-3 px-3 py-2 text-sm text-foreground no-underline outline-none hover:bg-sidebar focus-visible:bg-accent', item.read && 'text-muted-foreground')}
                     >
                       <span className="min-w-0 flex-1">
-                        <span className="block text-sm wrap-anywhere">{textOf(item, t)}</span>
+                        <span className="block text-sm wrap-anywhere">{textOf(item, t, locale)}</span>
                         <span className="block text-xs text-muted-foreground">{format.modified(item.at)}</span>
                       </span>
                       {item.read ? null : <span aria-hidden className="mt-1.5 size-2 shrink-0 rounded-full bg-primary" />}

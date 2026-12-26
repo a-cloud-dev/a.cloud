@@ -39,7 +39,7 @@ async fn propfind_of_a_thousand_entries_is_fast(pool: PgPool) {
     let chunks = stream::iter([Ok::<_, std::io::Error>(bytes::Bytes::from_static(
         b"payload",
     ))]);
-    let blob = files.blobs().store(chunks, None).await.unwrap();
+    let blob = files.blobs().store(chunks, None, ()).await.unwrap().0;
     for index in 0..ENTRIES {
         let name = format!("file number {index:04}.txt");
         files
@@ -63,7 +63,9 @@ async fn propfind_of_a_thousand_entries_is_fast(pool: PgPool) {
             )
             .await;
         best[4] = best[4].min(median(&harness, WITH_LOCKS).await);
-        harness.cloud.locks.sweep().await.unwrap();
+        acloud_core::testing::locks::sweep(&harness.cloud)
+            .await
+            .unwrap();
     }
     let [known, desktop, allprop, unlocked, locked] = best;
     eprintln!(

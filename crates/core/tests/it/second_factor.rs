@@ -1,5 +1,6 @@
+use acloud_base::Error;
+use acloud_core::identity::NewLoginSession;
 use acloud_core::identity::TwoFactorPolicy;
-use acloud_core::{Error, identity::NewLoginSession};
 use sqlx::PgPool;
 
 use crate::common::{user, world};

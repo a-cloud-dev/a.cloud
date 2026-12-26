@@ -1,7 +1,10 @@
+use std::collections::BTreeMap;
+
 use serde::{Deserialize, Serialize};
 
 use crate::artwork::Artwork;
 use crate::listing::Listing;
+use crate::manifest_sections::{ConnectSection, LookupsSection, PortSection};
 
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
@@ -25,6 +28,12 @@ pub struct RegistryPackageEntry {
     pub scopes: Vec<String>,
     #[serde(default)]
     pub http_hosts: Vec<String>,
+    #[serde(default)]
+    pub ports: Vec<PortSection>,
+    #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
+    pub connects: BTreeMap<String, ConnectSection>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub lookups: Option<LookupsSection>,
     #[serde(default)]
     pub icon_url: Option<String>,
     #[serde(flatten)]

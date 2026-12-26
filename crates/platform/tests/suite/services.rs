@@ -34,7 +34,7 @@ async fn assert_another_plugin_is_shut_out(env: &Env, share: &str) {
             &[
                 &["grants", "page", "p1"],
                 &["revoke", share],
-                &["grant", "page", "p1", &bob, "write"],
+                &["grant", "page", "p1", &bob, "read,write"],
             ],
         )
         .await;
@@ -74,7 +74,7 @@ async fn shares_are_written_only_for_the_calling_plugins_resources() {
             &[
                 &["check", NOTES, "page", "p1", "read"],
                 &["check", NOTES, "page", "p1", "write"],
-                &["grant", "page", "p1", &bob, "write"],
+                &["grant", "page", "p1", &bob, "read,write"],
             ],
         )
         .await;
@@ -180,7 +180,7 @@ async fn a_resource_without_shares_cannot_be_claimed_by_another_user() {
         .notes(&[
             &["grant", "page", "p9", &bob, "read"],
             &["register", "page", "p9"],
-            &["grant", "page", "p9", &bob, "share"],
+            &["grant", "page", "p9", &bob, "share,read"],
         ])
         .await;
     assert_eq!(lines[..2], ["err:denied:", "ok:"], "{lines:?}");
@@ -194,7 +194,7 @@ async fn a_resource_without_shares_cannot_be_claimed_by_another_user() {
             "main",
             &[
                 &["register", "page", "p9"],
-                &["grant", "page", "p9", &bob, "share"],
+                &["grant", "page", "p9", &bob, "share,read"],
                 &["grants", "page", "p9"],
                 &["transfer", "page", "p9", &bob],
                 &["unregister", "page", "p9"],

@@ -1,10 +1,15 @@
 use sqlx::PgPool;
 
 mod link;
+mod policy;
 mod prune;
 mod rows;
 mod write;
 
+pub use link::FoundInLink;
+pub(crate) use policy::{
+    LINK_EXPIRY, LINK_PASSWORD, LINKS_ON, link_expiry_days, link_needs_password, links_are_enabled,
+};
 pub(crate) use prune::leave_in;
 
 use crate::attempts::Attempts;

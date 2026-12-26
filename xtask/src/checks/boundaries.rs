@@ -1,12 +1,12 @@
 use super::manifests::{self, Row};
+use super::tables::SQL_OWNERS;
 use crate::error::Result;
 use crate::lex::{self, Token, matching_close};
 use crate::repo::{Repo, is_vendored, line_of};
 use crate::report::{Findings, Violation};
 use std::collections::BTreeMap;
 
-const SQL_OWNER: &str = "crates/core";
-const SQL_FIX: &str = "move the query into crates/core as a function and call that function; SQL lives only in crates/core.";
+const SQL_FIX: &str = "move the query into the crate that owns the table as a function and call that function; SQL lives only in the crates AGENTS.md names for it.";
 const SQL_VERBS: &[&str] = &[
     "SELECT ",
     "INSERT INTO ",
@@ -145,7 +145,7 @@ fn check_sources(
                 ));
             }
         }
-        if row.dir != SQL_OWNER {
+        if !SQL_OWNERS.contains(&row.dir.as_str()) {
             check_sql(&file.rel, &file.text, &tokens, findings);
         }
     }
@@ -167,7 +167,7 @@ fn check_sql(rel: &str, text: &str, tokens: &[Token], findings: &mut Findings) {
             findings.push(Violation::new(
                 rel,
                 line_of(text, token.start),
-                format!("`sqlx::{name}` outside {SQL_OWNER}"),
+                format!("`sqlx::{name}` outside the crates that own tables"),
                 SQL_FIX,
             ));
         }
@@ -179,7 +179,7 @@ fn check_sql(rel: &str, text: &str, tokens: &[Token], findings: &mut Findings) {
             findings.push(Violation::new(
                 rel,
                 line_of(text, token.start),
-                "SQL statement in a string literal outside crates/core",
+                "SQL statement in a string literal outside the crates that own tables",
                 SQL_FIX,
             ));
         }

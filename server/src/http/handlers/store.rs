@@ -1,7 +1,7 @@
-use acloud_api::{StoreAppState, StoreAppView, StoreOfferView, StoreSection};
+use acloud_api::{AdminRemovedAppView, StoreAppState, StoreAppView, StoreOfferView, StoreSection};
+use acloud_base::secret::unix_now;
 use acloud_core::Cloud;
 use acloud_core::plugins::{DEFAULT_COMPONENT_SCOPE, PluginArtwork, release_day};
-use acloud_core::secret::unix_now;
 use acloud_plugins::RegistryClient;
 use acloud_plugins::listing::localized;
 use axum::body::Body;
@@ -76,9 +76,25 @@ async fn store_data(
         query: query.q.unwrap_or_default(),
     };
     let found = catalog::load_for(&cloud, &runtime, &headers).await?;
-    let view = views::page(&found, filter, &release_day(unix_now()));
+    let mut view = views::page(&found, filter, &release_day(unix_now()));
+    if section == StoreSection::Installed {
+        view.removed = removed_apps(&cloud).await?;
+    }
     let installations = installing::shown(&runtime, user_id, &found);
     Ok(json!({ "view": view, "installations": installations }))
+}
+
+async fn removed_apps(cloud: &Cloud) -> Result<Vec<AdminRemovedAppView>> {
+    let left = cloud.plugins.left_data().await?;
+    Ok(left
+        .into_iter()
+        .map(|app| AdminRemovedAppView {
+            id: app.id,
+            name: app.name,
+            removed_at: app.removed_at,
+            size: app.size,
+        })
+        .collect())
 }
 
 pub(crate) async fn show(
@@ -181,6 +197,7 @@ async fn offer_for(
             subscriptions: Vec::new(),
             choices: Vec::new(),
             is_asking_for_more: false,
+            is_sending_personal_data: false,
             turns_on: false,
             blocked: Some(error.to_string()),
         })),
@@ -233,7 +250,7 @@ pub(crate) async fn serve_artwork(
         let blobs = cloud.files.blobs();
         Body::from_stream(
             blobs
-                .read_with(&file.blob_hash, start, length, None)
+                .read(&file.blob_hash, start..start.saturating_add(length))
                 .await?,
         )
     };

@@ -41,7 +41,7 @@ pub async fn hold(
     session: &Session,
     cloud: &Cloud,
     pending: &PendingLogin,
-) -> acloud_core::Result<()> {
+) -> acloud_base::Result<()> {
     steps::begin(
         session,
         cloud,
@@ -55,7 +55,7 @@ pub async fn hold(
 pub async fn current(
     session: &Session,
     cloud: &Cloud,
-) -> acloud_core::Result<Option<PendingLogin>> {
+) -> acloud_base::Result<Option<PendingLogin>> {
     steps::current(session, cloud, Step::SecondFactor).await
 }
 

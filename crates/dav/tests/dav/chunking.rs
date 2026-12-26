@@ -1,3 +1,4 @@
+use acloud_core::users::UserUpdate;
 use axum::http::StatusCode;
 use sqlx::PgPool;
 
@@ -200,4 +201,41 @@ async fn delete_removes_a_single_chunk(pool: PgPool) {
     let kept = harness.propfind(&uploads("up-6"), "1", "").await;
     let listing = kept.text();
     assert!(listing.contains("00002") && !listing.contains("00001"));
+}
+
+#[sqlx::test(migrations = "../core/migrations")]
+async fn a_chunk_counts_as_a_transfer_of_its_person(pool: PgPool) {
+    let harness = Harness::new(pool).await;
+    start(&harness, "up-7").await;
+    let transfers = &harness.cloud.transfers;
+    let mut held = Vec::new();
+    while let Ok(guard) = transfers.acquire(Some(harness.user.id), "192.0.2.7") {
+        held.push(guard);
+    }
+    let refused = harness.send("PUT", &uploads("up-7/1"), &[], "A").await;
+    assert_eq!(refused.status, StatusCode::TOO_MANY_REQUESTS);
+    drop(held);
+    let stored = harness.send("PUT", &uploads("up-7/1"), &[], "A").await;
+    assert_eq!(stored.status, StatusCode::CREATED);
+}
+
+#[sqlx::test(migrations = "../core/migrations")]
+async fn a_chunk_beyond_the_quota_gets_507_and_leaves_the_others(pool: PgPool) {
+    let harness = Harness::new(pool).await;
+    let update = UserUpdate {
+        display_name: "alice".to_owned(),
+        email: None,
+        is_admin: true,
+        is_disabled: false,
+        quota_bytes: Some(4),
+    };
+    let users = &harness.cloud.users;
+    users.update(harness.user.id, &update).await.unwrap();
+    start(&harness, "up-8").await;
+    let first = harness.send("PUT", &uploads("up-8/1"), &[], "ABC").await;
+    assert_eq!(first.status, StatusCode::CREATED);
+    let beyond = harness.send("PUT", &uploads("up-8/2"), &[], "DEF").await;
+    assert_eq!(beyond.status, StatusCode::INSUFFICIENT_STORAGE);
+    let last = harness.send("PUT", &uploads("up-8/2"), &[], "D").await;
+    assert_eq!(last.status, StatusCode::CREATED);
 }

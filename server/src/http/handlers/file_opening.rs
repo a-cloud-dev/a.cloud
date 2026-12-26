@@ -1,7 +1,8 @@
+use acloud_core::Cloud;
 use acloud_core::capabilities::{DefaultFor, FileGrant, Giving};
 use acloud_core::files::{Condition, Entry, Put};
 use acloud_core::plugins::AssetVariant;
-use acloud_core::{BlobStream, Cloud};
+use acloud_files::blobs::BlobStream;
 use acloud_plugins::OpensSection;
 use acloud_runtime::Caller;
 use axum::Extension;
@@ -135,7 +136,7 @@ async fn template(cloud: &Cloud, scope: &str, opening: &Opening, path: &str) -> 
         .await?
         .ok_or_else(not_found)?;
     let size = u64::try_from(asset.size).map_err(|_| not_found())?;
-    Ok(cloud.blobs.read(&asset.blob_hash, 0, size).await?)
+    Ok(cloud.blobs.read(&asset.blob_hash, 0..size).await?)
 }
 
 pub(crate) async fn create(
@@ -173,7 +174,7 @@ pub(crate) async fn create(
         .files
         .unused_name(account.user.id, folder, &label)
         .await?;
-    let blob = cloud.files.blobs().store(stream, None).await?;
+    let (blob, ()) = cloud.files.blobs().store(stream, None, ()).await?;
     let mut put = Put::new(folder, name, blob);
     put.condition = Condition::MustNotExist;
     let written = cloud.files.put(account.user.id, put).await?;

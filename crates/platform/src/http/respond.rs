@@ -1,11 +1,11 @@
-use acloud_core::capabilities::{ApprovedServer, CapabilityError};
+use acloud_core::capabilities::CapabilityError;
 use acloud_runtime::Val;
 use reqwest::header::CONTENT_TYPE;
 use reqwest::{Response, Url};
 
 use super::held::Share;
 use super::send::failed;
-use super::servers::Right;
+use super::servers::{Allowed, Right, while_allowed};
 use super::{Exchange, Gateway};
 use crate::blobs::shown;
 use crate::convert::{case, record, string};
@@ -88,7 +88,7 @@ impl Gateway {
         exchange: &mut Exchange<'_>,
         url: &Url,
         response: Response,
-        server: Option<&ApprovedServer>,
+        allowed: &Allowed,
     ) -> Result<Val, CapabilityError> {
         let status = response.status().as_u16();
         let sent_headers = headers(&response);
@@ -96,13 +96,11 @@ impl Gateway {
         let right = Right {
             capabilities: exchange.capabilities,
             invocation: exchange.invocation,
-            server,
+            allowed,
         };
         let mut share = self.held.share(exchange.invocation);
-        let content = self
-            .servers
-            .while_allowed(right, self.read(url, response, &mut share))
-            .await?;
+        let reading = self.read(url, response, &mut share);
+        let content = while_allowed(right, reading).await?;
         let body = if content.len() <= self.outbound.max_inline {
             case(
                 "bytes",

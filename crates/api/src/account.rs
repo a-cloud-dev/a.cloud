@@ -73,6 +73,7 @@ pub struct Person {
 pub struct ChangePasswordRequest {
     pub current_password: String,
     pub new_password: String,
+    pub end_app_access: bool,
 }
 
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize, TS)]
@@ -87,6 +88,15 @@ pub struct AppTokenView {
     #[ts(type = "number | null")]
     pub last_used_at: Option<i64>,
     pub last_ip: Option<String>,
+    pub app: Option<AppPasswordTarget>,
+}
+
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize, TS)]
+#[ts(export_to = "api.ts")]
+#[serde(rename_all = "camelCase")]
+pub struct AppPasswordTarget {
+    pub id: String,
+    pub name: String,
 }
 
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize, TS)]
@@ -94,6 +104,7 @@ pub struct AppTokenView {
 #[serde(rename_all = "camelCase")]
 pub struct CreateAppTokenRequest {
     pub name: String,
+    pub app: Option<String>,
 }
 
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize, TS)]

@@ -12,6 +12,7 @@ use serde_json::Value;
 
 use super::engine::Engine;
 use super::failure::RuntimeFailure;
+use super::generations::Serving;
 use super::platform::SchemaFailure;
 use crate::services::store::precompressed;
 
@@ -107,7 +108,8 @@ impl Engine {
         let unstored = app.unstored().map(|bytes| (&new, bytes));
         let prepared = self.prepare(number, &planned.graph, unstored).await?;
         let first = is_first.then_some(&install.staging);
-        let outcome = match self.ready(&app, first).await {
+        let ready = self.ready(&app, first).await;
+        let outcome = match self.with_parts(ready, &prepared).await {
             Ok(()) => plugins
                 .install_component(&install, &planned)
                 .await
@@ -124,6 +126,15 @@ impl Engine {
                 other
             }
         }
+    }
+
+    async fn with_parts(
+        &self,
+        ready: Result<(), RuntimeFailure>,
+        prepared: &Serving,
+    ) -> Result<(), RuntimeFailure> {
+        ready?;
+        self.try_new_parts(prepared).await
     }
 
     async fn ready(
@@ -169,7 +180,10 @@ impl Engine {
         let artwork = app.artwork.iter().flatten().map(|(_, bytes)| bytes);
         for bytes in code.into_iter().chain(artwork).chain(&app.page_files) {
             let chunk = Ok::<Bytes, std::io::Error>(bytes.clone());
-            self.cloud.blobs.store(stream::iter([chunk]), None).await?;
+            self.cloud
+                .blobs
+                .store(stream::iter([chunk]), None, ())
+                .await?;
         }
         Ok(())
     }

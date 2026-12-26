@@ -6,6 +6,7 @@ import { enAdminSecurity } from './adminSecurity'
 import { enAdminSearch } from './adminSearch'
 import { enAdminSettings } from './adminSettings'
 import { enAudit } from './audit'
+import { enAuditApps } from './auditApps'
 import { enPermissions } from './permissions'
 
 export const enAdmin = {
@@ -17,6 +18,7 @@ export const enAdmin = {
   ...enAdminStorage,
   ...enAdminSettings,
   ...enAudit,
+  ...enAuditApps,
   ...enPermissions,
   'admin.nav.home': 'Overview',
   'admin.nav.ai': 'AI & MCP',
@@ -100,7 +102,7 @@ export const enAdmin = {
   'admin.users.editTitle': 'Edit {name}',
   'admin.users.resetPassword': 'Reset password',
   'admin.users.resetTitle': 'Reset password of {name}',
-  'admin.users.resetBody': 'Choose a new password. The user is signed out everywhere.',
+  'admin.users.resetBody': 'Choose a new password. The user is signed out everywhere, and their apps and agents have to be connected again.',
   'admin.users.passwordReset': 'Password reset',
   'admin.users.delete': 'Delete',
   'admin.users.deleteTitle': 'Delete {name}?',

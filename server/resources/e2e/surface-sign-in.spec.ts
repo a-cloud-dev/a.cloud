@@ -80,6 +80,17 @@ test('a page with unsaved words stays, says that the sign-in ended and shows the
   await expect(words(page)).toHaveValue(WORDS)
 })
 
+test('a page with unsaved words never loads itself after the sign-in ended', async ({ page }) => {
+  await openLog(page)
+  const refused = page.waitForResponse((response) => response.request().headers()['x-page-reload'] !== undefined && response.url().endsWith('/apps/page-probe') && response.status() === 401)
+  await endSignIn(page)
+
+  await refused
+  await expect(page.getByText('You are signed out')).toBeVisible()
+  await expect(page).toHaveURL(/\/apps\/page-probe$/)
+  await expect(words(page)).toHaveValue(WORDS)
+})
+
 test('a surface gets a font, a worker and an engine it asks for later, also after the sign-in ended', async ({ page }) => {
   await openLog(page)
   const first = sheet(page, 'First sheet')

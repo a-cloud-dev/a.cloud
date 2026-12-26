@@ -1,7 +1,7 @@
 import { describe, expect, test } from 'vitest'
 import { appsReducer, initialApps } from './appsState'
 
-const token = { token: { id: 1, name: 'Laptop', createdAt: 1, lastUsedAt: null, lastIp: null }, secret: 'abc' }
+const token = { token: { id: 1, name: 'Laptop', createdAt: 1, lastUsedAt: null, lastIp: null, app: null }, secret: 'abc' }
 
 describe('appsReducer', () => {
   test('submitting needs a name and blocks double submits', () => {
@@ -17,6 +17,12 @@ describe('appsReducer', () => {
     const done = appsReducer(sending, { type: 'created', token })
     expect(done).toMatchObject({ name: '', creating: false, created: token })
     expect(appsReducer(done, { type: 'dismiss' }).created).toBeNull()
+  })
+
+  test('the chosen app stays for the next password', () => {
+    const chosen = appsReducer(initialApps, { type: 'app', value: 'mail' })
+    expect(chosen.app).toBe('mail')
+    expect(appsReducer(chosen, { type: 'created', token }).app).toBe('mail')
   })
 
   test('failure keeps the name and shows the message', () => {

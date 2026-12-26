@@ -1,6 +1,6 @@
 use std::time::{Duration, Instant};
 
-use acloud_core::plugins::ComponentGrant;
+use acloud_core::plugins::{ComponentGrant, Rights};
 use acloud_core::{Cloud, CloudConfig};
 
 use crate::drive::MAIN;
@@ -9,6 +9,7 @@ use crate::servers::{approve, entry, get, inside};
 use crate::web::{OWN, Web};
 
 const PROMPT: Duration = Duration::from_secs(4);
+const PUBLIC: &str = "api.example.test";
 
 #[derive(Debug, Clone, Copy)]
 enum Withdrawal {
@@ -22,26 +23,29 @@ async fn elsewhere(env: &Env, dir: &tempfile::TempDir) -> Cloud {
         database_url: env.database.clone(),
         data: dir.path().to_path_buf(),
         max_connections: 3,
+        app_key: "a key only of the tests".to_owned(),
     })
     .await
     .unwrap()
 }
 
+async fn revoke(other: &Cloud, capability: &str, resource: Option<&str>) {
+    let grant = ComponentGrant {
+        scope: SCOPE,
+        plugin: NOTES,
+        capability,
+        resource,
+    };
+    other
+        .plugins
+        .revoke_component_capability(&grant, None)
+        .await
+        .unwrap();
+}
+
 async fn withdraw(env: &Env, other: &Cloud, what: Withdrawal, port: u16) {
     match what {
-        Withdrawal::Right => {
-            let grant = ComponentGrant {
-                scope: SCOPE,
-                plugin: NOTES,
-                capability: "acloud:platform/servers",
-                resource: None,
-            };
-            other
-                .plugins
-                .revoke_component_capability(&grant, None)
-                .await
-                .unwrap();
-        }
+        Withdrawal::Right => revoke(other, "acloud:platform/servers", None).await,
         Withdrawal::Entry => env
             .capabilities
             .remove_server((MAIN, NOTES), (OWN, i32::from(port)), env.ada)
@@ -100,20 +104,97 @@ async fn withdrawing_ends_an_answer_that_is_still_arriving() {
 }
 
 #[tokio::test(flavor = "multi_thread")]
-async fn withdrawing_closes_the_connection_that_was_kept() {
-    let web = Web::start().await;
-    let (env, dir) = ready(&web).await;
-    let other = elsewhere(&env, &dir).await;
-    let line = get(&env, &web.url(OWN, "/stay"), &[]).await;
-    tokio::time::sleep(Duration::from_millis(500)).await;
-    let kept = web.dropped();
+async fn withdrawing_ends_an_answer_of_a_public_host_that_is_still_arriving() {
+    for is_app_off in [false, true] {
+        let web = Web::start().await;
+        let env = Env::with_outbound(web.outbound()).await;
+        let dir = tempfile::tempdir().unwrap();
+        let other = elsewhere(&env, &dir).await;
+        let url = web.url(PUBLIC, "/drip");
+        let started = Instant::now();
 
-    withdraw(&env, &other, Withdrawal::Right, web.port).await;
+        let (line, ()) = tokio::join!(get(&env, &url, &[]), async {
+            while web.seen().is_empty() {
+                tokio::time::sleep(Duration::from_millis(20)).await;
+            }
+            if is_app_off {
+                withdraw(&env, &other, Withdrawal::App, web.port).await;
+            } else {
+                revoke(&other, "http", Some(PUBLIC)).await;
+            }
+        });
+
+        assert_eq!(line, "err:denied:", "app off: {is_app_off}");
+        assert!(started.elapsed() < PROMPT, "app off: {is_app_off}");
+    }
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn without_a_database_an_answer_that_is_still_arriving_ends() {
+    let web = Web::start().await;
+    let (env, _dir) = ready(&web).await;
+    let _rights = leased(&env).await;
+    let url = web.url(OWN, "/drip");
+    let asked = get(&env, &url, &[]);
+    let lost = async {
+        while web.seen().is_empty() {
+            tokio::time::sleep(Duration::from_millis(20)).await;
+        }
+        env.cloud.db.close().await;
+        Instant::now()
+    };
+
+    let (line, since) = tokio::join!(asked, lost);
+
+    assert!(line.starts_with("err:"), "{line}");
+    assert!(since.elapsed() < PROMPT, "{:?}", since.elapsed());
+}
+
+pub async fn leased(env: &Env) -> Rights {
+    let rights = env.cloud.plugins.rights();
+    while rights.leased_revision().is_none() {
+        tokio::time::sleep(Duration::from_millis(20)).await;
+    }
+    rights
+}
+
+async fn kept_open(web: &Web, env: &Env) {
+    let line = get(env, &web.url(OWN, "/stay"), &[]).await;
+    tokio::time::sleep(Duration::from_millis(500)).await;
+    assert_eq!((line.as_str(), web.dropped()), ("ok:200|hello", 0));
+}
+
+pub async fn is_closed_in_time(web: &Web) -> bool {
     let started = Instant::now();
     while web.dropped() == 0 && started.elapsed() < PROMPT {
         tokio::time::sleep(Duration::from_millis(50)).await;
     }
+    web.dropped() == 1
+}
 
-    assert_eq!(line, "ok:200|hello");
-    assert_eq!([kept, web.dropped()], [0, 1]);
+#[tokio::test(flavor = "multi_thread")]
+async fn withdrawing_closes_the_connection_that_was_kept() {
+    for what in [Withdrawal::Right, Withdrawal::Entry, Withdrawal::App] {
+        let web = Web::start().await;
+        let (env, dir) = ready(&web).await;
+        let other = elsewhere(&env, &dir).await;
+        let _rights = leased(&env).await;
+        kept_open(&web, &env).await;
+
+        withdraw(&env, &other, what, web.port).await;
+
+        assert!(is_closed_in_time(&web).await, "{what:?}");
+    }
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn a_server_that_no_longer_knows_the_rights_closes_what_it_kept() {
+    let web = Web::start().await;
+    let (env, _dir) = ready(&web).await;
+    let rights = leased(&env).await;
+    kept_open(&web, &env).await;
+
+    drop(rights);
+
+    assert!(is_closed_in_time(&web).await);
 }

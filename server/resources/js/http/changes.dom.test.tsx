@@ -1,37 +1,12 @@
-import { HttpResponseError } from '@inertiajs/core'
 import { afterEach, beforeEach, expect, test, vi } from 'vitest'
 import { follow, type Watching } from './changes'
+import { FakeSource } from './fakeSource'
 import { createLiveRooms } from './liveRooms'
 
 let pending: (() => void)[] = []
 const later = (run: () => void) => {
   pending.push(run)
   return () => {}
-}
-
-class FakeSource {
-  static CLOSED = 2
-  static opened: FakeSource[] = []
-  readyState = 1
-  isClosed = false
-  onmessage: ((event: { data: string }) => void) | null = null
-  onerror: (() => void) | null = null
-  constructor(readonly url: string) {
-    FakeSource.opened.push(this)
-  }
-  close() {
-    this.isClosed = true
-  }
-  say(only: string[]) {
-    this.hear({ only })
-  }
-  hear(message: unknown) {
-    this.onmessage?.({ data: JSON.stringify(message) })
-  }
-  addEventListener(_: string, listener: (event: { data: string }) => void) {
-    this.hello = (name) => listener({ data: name })
-  }
-  hello: (name: string) => void = () => {}
 }
 
 const watching = (url: string, watches = true): Watching => ({ url, key: url, watches })
@@ -128,59 +103,8 @@ test('a room connects a page that watches nothing and rejoins after what it has 
   expect(heard).toEqual(['ops'])
 })
 
-test('a batch that got no answer is sent again under its name, a new one under another', async () => {
-  const names: unknown[] = []
-  let isLost = true
-  let count = 0
-  const rooms = createLiveRooms(
-    async (url, body) => {
-      if (!url.endsWith('/ops')) return {}
-      names.push(body.batch)
-      if (isLost) throw new Error('offline')
-      return { outcome: 'stored', version: 1 }
-    },
-    () => `batch${(count += 1)}`,
-  )
-  const room = rooms.join({ plugin: 'gallery', digest: 'code', kind: 'file', id: '7' }, () => {})
-  rooms.receive({ t: 'joined', room: { kind: 'file', id: '7' }, member: 'me', version: 0, write: true, snapshot: null, ops: [] })
-
-  await expect(room.send(0, ['a'])).rejects.toThrow('offline')
-  isLost = false
-  await room.send(0, ['a'])
-  await room.send(1, ['a'])
-
-  expect(names).toEqual(['batch1', 'batch1', 'batch2'])
-})
-
-test('words sent while the page closes go out at once under the name of the member', () => {
-  const beacons: [string, object][] = []
-  const rooms = createLiveRooms(async () => ({}), () => 'batch', (url, body) => beacons.push([url, body]))
-  const room = rooms.join({ plugin: 'gallery', digest: 'code', kind: 'file', id: '7' }, () => {})
-  room.hurry(0, ['a'], 'last')
-  rooms.receive({ t: 'joined', room: { kind: 'file', id: '7' }, member: 'me', version: 0, write: true, snapshot: null, ops: [] })
-
-  room.hurry(3, ['a'], 'last')
-
-  expect(beacons).toEqual([['/apps/gallery/live/file/7/ops', { after: 3, batch: 'last', ops: ['a'], member: 'me' }]])
-})
-
-test('a seat whose person is already back leaves for itself only', async () => {
-  const left: unknown[] = []
-  const rooms = createLiveRooms(async (url, body) => (url.endsWith('/leave') ? left.push(body.member) : {}), () => 'batch')
-  const name = { plugin: 'gallery', digest: 'code', kind: 'file', id: '7' }
-  const joined = (member: string) => rooms.receive({ t: 'joined', room: { kind: 'file', id: '7' }, member, version: 0, write: true, snapshot: null, ops: [] })
-  const first = rooms.join(name, () => {})
-  joined('first')
-  rooms.join(name, () => {})
-  joined('second')
-
-  first.leave()
-
-  await vi.waitFor(() => expect(left).toEqual(['first']))
-  expect(rooms.wanted()).toBe(true)
-})
-
 const gallery = { plugin: 'gallery', digest: 'code', kind: 'file', id: '7' }
+
 const joined = (member: string) => ({ t: 'joined', room: { kind: 'file', id: '7' }, member, version: 0, write: true, snapshot: null, ops: [] })
 
 test('the stream stays open for somebody who leaves the page and still sends', async () => {
@@ -255,30 +179,38 @@ test('a hidden tab in a room comes back with a new address when its old one is r
   end()
 })
 
-test('a page that is asked says it is still there, without telling the app', async () => {
-  const sent: [string, object][] = []
-  const heard: string[] = []
-  const rooms = createLiveRooms(async (url, body) => void sent.push([url, body]), () => 'batch')
-  rooms.join(gallery, (message) => heard.push(message.t))
-  rooms.receive(joined('me'))
+test('a hundred pages whose streams end at once come back spread over seconds', () => {
+  const waits: number[] = []
+  const wait = (_: () => void, ms: number) => {
+    waits.push(ms)
+    return () => {}
+  }
+  const ends = Array.from({ length: 100 }, () => follow(() => watching('/watch/many'), async () => undefined, wait, noRooms()))
 
-  rooms.receive({ t: 'ask', room: { kind: 'file', id: '7' } })
+  FakeSource.opened.forEach((source) => source.onerror?.())
 
-  await vi.waitFor(() => expect(sent).toEqual([['/apps/gallery/live/file/7/presence', { member: 'me' }]]))
-  expect(heard).toEqual(['joined'])
+  expect(waits).toHaveLength(100)
+  expect(Math.min(...waits)).toBeGreaterThanOrEqual(1000)
+  expect(Math.max(...waits)).toBeLessThan(5000)
+  expect(new Set(waits.map((ms) => Math.floor(ms / 1000))).size).toBeGreaterThan(2)
+  expect(FakeSource.opened.every((source) => source.isClosed)).toBe(true)
+  ends.forEach((stop) => stop())
 })
 
-test('a page whose seat is gone when it is asked takes a new one', async () => {
-  const sent: string[] = []
-  const rooms = createLiveRooms(async (url) => {
-    sent.push(url.split('/').at(-1) ?? '')
-    if (url.endsWith('/presence')) throw new HttpResponseError('gone', { status: 410, data: '', headers: {} })
-  }, () => 'batch')
-  rooms.connected('tab')
-  rooms.join(gallery, () => {})
-  rooms.receive(joined('lost'))
+test('a page in a room comes back without loading, one that watches loads what it missed', async () => {
+  for (const [watches, loads] of [[false, 0], [true, 1]] as const) {
+    FakeSource.opened = []
+    pending = []
+    const load = vi.fn(async () => undefined)
+    const rooms = noRooms()
+    const end = follow(() => watching('/watch/back', watches), load, later, rooms)
+    rooms.join(gallery, () => {})
 
-  rooms.receive({ t: 'ask', room: { kind: 'file', id: '7' } })
+    FakeSource.opened[0]?.onerror?.()
+    pending.forEach((run) => run())
 
-  await vi.waitFor(() => expect(sent).toEqual(['join', 'presence', 'join']))
+    await vi.waitFor(() => expect(FakeSource.opened).toHaveLength(2))
+    expect(load).toHaveBeenCalledTimes(loads)
+    end()
+  }
 })

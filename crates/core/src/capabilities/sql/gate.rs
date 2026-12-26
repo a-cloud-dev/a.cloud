@@ -274,6 +274,14 @@ fn migration_statement(text: &str) -> Result<(), CapabilityError> {
     check_tree(found)
 }
 
+pub(crate) fn migration_statements(text: &str) -> Result<Vec<Statement>, CapabilityError> {
+    let mut statements = Vec::new();
+    for statement in migration(text)? {
+        statements.extend(parsed(statement)?);
+    }
+    Ok(statements)
+}
+
 pub(crate) fn migration(text: &str) -> Result<Vec<&str>, CapabilityError> {
     let statements = split(text)?;
     statements

@@ -58,7 +58,7 @@ pub(crate) async fn load_for(
     cloud: &Cloud,
     runtime: &ComponentRuntime,
     headers: &HeaderMap,
-) -> Result<Catalog, acloud_core::Error> {
+) -> Result<Catalog, acloud_base::Error> {
     let mut found = load(cloud).await?;
     found.language = language::preferred(headers, &found.language);
     if let Ok(flight) = runtime.flight().await {
@@ -70,7 +70,7 @@ pub(crate) async fn load_for(
     Ok(found)
 }
 
-pub(crate) async fn load(cloud: &Cloud) -> Result<Catalog, acloud_core::Error> {
+pub(crate) async fn load(cloud: &Cloud) -> Result<Catalog, acloud_base::Error> {
     let (records, mut registries, instance, kept, pages, mut entered) = tokio::try_join!(
         cloud.plugins.list_plugins(),
         cloud.plugins.list_registries(),
@@ -119,7 +119,7 @@ pub(crate) async fn load(cloud: &Cloud) -> Result<Catalog, acloud_core::Error> {
 
 fn runs_here(entry: &RegistryPackageEntry) -> bool {
     require_component_runtime(Some(&entry.runtime)).is_ok()
-        && permissions_of(&entry.scopes, &entry.http_hosts)
+        && permissions_of(&entry.scopes, &entry.http_hosts, &entry.ports)
             .iter()
             .all(|asked| is_known_capability(&asked.capability))
 }

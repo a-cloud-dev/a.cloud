@@ -1,7 +1,9 @@
 use std::collections::BTreeMap;
 
+use acloud_base::Db;
+use acloud_base::notices::{Notice, notify};
+
 use super::Files;
-use crate::notifications::{NewNotification, Notifications};
 use crate::secret::unix_now;
 use crate::{Error, Result};
 
@@ -108,28 +110,21 @@ impl Files {
             .bind(author)
             .fetch_all(&self.db)
             .await?;
-        let notifications = Notifications::new(self.db.clone());
+        let readers = self.readers(node_id, &audience).await?;
         let href = format!("/files/folders/{node_id}?select={node_id}&panel=comments");
-        for person in self.readers(node_id, &audience).await? {
-            let details = BTreeMap::from([
+        let notice = Notice {
+            app: "files",
+            kind: "comment",
+            title: name,
+            details: BTreeMap::from([
                 ("name".to_owned(), name.to_owned()),
-                ("author".to_owned(), who.clone()),
+                ("author".to_owned(), who),
                 ("excerpt".to_owned(), body.chars().take(120).collect()),
-            ]);
-            notifications
-                .push(
-                    person,
-                    NewNotification {
-                        app: "files",
-                        kind: "comment",
-                        title: name,
-                        details,
-                        href: Some(&href),
-                    },
-                )
-                .await?;
-        }
-
-        Ok(())
+            ]),
+            href: Some(&href),
+        };
+        let mut tx = Db::new(self.db.clone()).begin();
+        notify(&mut tx, &readers, &notice).await?;
+        tx.commit().await
     }
 }

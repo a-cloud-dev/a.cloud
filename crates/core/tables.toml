@@ -1,0 +1,92 @@
+access = ["exposure_policies", "network_zones"]
+agents = ["agent_calls", "agent_token_apps", "agent_token_folders", "agent_tokens"]
+attempts = ["login_attempts"]
+backup = ["backup_runs"]
+files = [
+    "file_activity",
+    "file_comments",
+    "node_previews",
+    "nodes",
+    "shares",
+    "stars",
+    "team_folder_groups",
+    "team_folders",
+    "versions",
+]
+groups = ["group_members", "groups"]
+home = ["user_preferences"]
+iam = ["iam_rules"]
+identity = [
+    "audit_events",
+    "identities",
+    "known_devices",
+    "login_sessions",
+    "sign_in_steps",
+    "notices",
+    "oidc_providers",
+    "passkeys",
+    "recovery_codes",
+    "sso_memberships",
+    "user_security",
+]
+instance = ["instance_logo"]
+outgoing = ["outgoing_messages"]
+plugins = [
+    "plugin_artwork",
+    "plugin_blobs",
+    "plugin_claims",
+    "plugin_component_approvals",
+    "plugin_component_artifacts",
+    "plugin_component_assets",
+    "plugin_component_authorities",
+    "plugin_component_denials",
+    "plugin_component_earlier_editions",
+    "plugin_component_edges",
+    "plugin_component_exports",
+    "plugin_component_generations",
+    "plugin_component_grants",
+    "plugin_component_imports",
+    "plugin_component_members",
+    "plugin_component_migrations",
+    "plugin_component_pages",
+    "plugin_component_publishers",
+    "plugin_component_refusals",
+    "plugin_component_revoked_edges",
+    "plugin_component_scopes",
+    "plugin_component_settings",
+    "plugin_component_subscriptions",
+    "plugin_data_owners",
+    "plugin_file_grants",
+    "plugin_file_seen",
+    "plugin_job_schedules",
+    "plugin_keys",
+    "plugin_live_documents",
+    "plugin_live_guards",
+    "plugin_live_members",
+    "plugin_live_ops",
+    "plugin_open_defaults",
+    "plugin_registries",
+    "plugin_resource_shares",
+    "plugin_resources",
+    "plugin_rights_nodes",
+    "plugin_rights_revision",
+    "plugin_search_entries",
+    "plugin_secrets",
+    "plugin_servers",
+    "plugin_sql_logins",
+    "plugin_sql_schemas",
+    "plugin_webhook_repeats",
+    "plugin_webhooks",
+    "plugin_work",
+    "plugins",
+]
+search = [
+    "search_chunk",
+    "search_chunk_vec",
+    "search_doc",
+    "search_embedding_cache",
+    "search_extract_cache",
+    "search_outbox",
+]
+tokens = ["app_tokens", "login_flows"]
+users = ["user_avatars", "user_invitations", "users"]

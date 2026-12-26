@@ -1,11 +1,11 @@
-use acloud_core::properties::DeadProperty;
+use acloud_files::properties::Property;
 
 use crate::files_row::FileRow;
 use crate::locks::LockView;
 use crate::render::{Ctx, Resource};
 use crate::xml::write::escape_into;
 
-pub(crate) fn write_dead_property(out: &mut String, property: &DeadProperty, names_only: bool) {
+pub(crate) fn write_dead_property(out: &mut String, property: &Property, names_only: bool) {
     out.push('<');
     out.push_str(&property.name);
     out.push_str(" xmlns=\"");

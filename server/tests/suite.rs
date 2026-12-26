@@ -5,10 +5,12 @@ mod admin_health;
 mod admin_users;
 mod agents;
 mod archive;
+mod archive_stream;
 mod assistant;
 #[path = "audit/main.rs"]
 mod audit;
 mod backup_cli;
+mod backup_of_older;
 mod binary;
 #[path = "binary_http/client.rs"]
 mod client;
@@ -21,6 +23,7 @@ mod file_actions;
 mod file_activity;
 mod file_comments;
 mod file_previews;
+mod file_zone;
 mod files;
 mod flow;
 #[path = "hardening/main.rs"]
@@ -40,12 +43,19 @@ mod paging;
 mod places;
 mod read_denied;
 mod registries;
+mod remote_blobs;
 #[path = "binary_http/running.rs"]
 mod running;
+mod s3_bucket;
+mod s3_copies;
+mod s3_fetches;
+mod s3_memory;
+mod s3_store;
 mod search;
 #[path = "second_factor/main.rs"]
 mod second_factor;
 mod sending;
+mod settling;
 mod sharing;
 mod shell;
 mod sign_in_return;

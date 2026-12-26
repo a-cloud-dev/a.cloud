@@ -11,7 +11,7 @@ use acloud_core::plugins::{
 use acloud_core::testing::{TestDatabase, create_database};
 use acloud_core::users::NewUser;
 use acloud_core::{Cloud, CloudConfig};
-use acloud_platform::{Outbound, Platform};
+use acloud_platform::{Border, Outbound, Outward, Platform};
 use acloud_runtime::{
     Artifact, AuditSink, Authorizer, Budget, Call, Caller, Denial, Digest, EntryRecord,
     EntryRequest, Error, GenerationId, GenerationSpec, HopRecord, HopRequest, Identity, Limits,
@@ -115,6 +115,7 @@ pub async fn open_cloud() -> (Cloud, TestDatabase, tempfile::TempDir) {
         database_url: database.url.clone(),
         data: dir.path().to_path_buf(),
         max_connections: 5,
+        app_key: "a key only of the tests".to_owned(),
     })
     .await
     .unwrap();
@@ -137,7 +138,7 @@ pub async fn user(cloud: &Cloud, username: &str, display: &str, is_admin: bool) 
         .id
 }
 
-async fn install(cloud: &Cloud, plugin: &str) -> ArtifactRef {
+pub async fn install(cloud: &Cloud, plugin: &str) -> ArtifactRef {
     let artifact = stage(cloud, plugin, "1.0.0", &manifest()).await.unwrap();
     cloud
         .plugins
@@ -155,16 +156,21 @@ pub fn subscription(artifact: &ArtifactRef, source: &str, name: &str) -> Compone
         name: name.to_owned(),
         approved: true,
         text: None,
+        sender: None,
         undeclared: false,
     }
 }
 
-async fn grant_signing(cloud: &Cloud, artifact: &ArtifactRef) {
+async fn grant_signing(cloud: &Cloud, artifact: &ArtifactRef, name: &str) {
     let signing = ComponentGrant {
         scope: SCOPE,
         plugin: &artifact.plugin,
-        capability: "signing",
-        resource: Some("ticket_key"),
+        capability: if name == "ticket_key" {
+            "signing"
+        } else {
+            "own-signing"
+        },
+        resource: Some(name),
     };
     cloud
         .plugins
@@ -211,7 +217,9 @@ pub async fn activate(cloud: &Cloud, artifacts: &[ArtifactRef]) -> i64 {
                 .await
                 .unwrap();
         }
-        grant_signing(cloud, artifact).await;
+        for name in ["ticket_key", "mail-a", "mail-b"] {
+            grant_signing(cloud, artifact, name).await;
+        }
         for host in HOSTS.iter().filter(|host| !host.starts_with("ungranted")) {
             let grant = ComponentGrant {
                 scope: SCOPE,
@@ -249,22 +257,35 @@ impl Env {
     }
 
     pub async fn with(sql_limits: SqlLimits, limits: Limits) -> Self {
-        Self::build(sql_limits, limits, Outbound::default()).await
+        Self::build(sql_limits, limits, Outbound::default(), None).await
     }
 
     pub async fn with_outbound(outbound: Outbound) -> Self {
-        Self::build(SqlLimits::default(), Limits::default(), outbound).await
+        Self::build(SqlLimits::default(), Limits::default(), outbound, None).await
     }
 
-    async fn build(sql_limits: SqlLimits, limits: Limits, outbound: Outbound) -> Self {
+    pub async fn behind(outbound: Outbound, outward: Outward) -> Self {
+        let (sql, limits) = (SqlLimits::default(), Limits::default());
+        Self::build(sql, limits, outbound, Some(outward)).await
+    }
+
+    async fn build(
+        sql_limits: SqlLimits,
+        limits: Limits,
+        outbound: Outbound,
+        outward: Option<Outward>,
+    ) -> Self {
         let (cloud, database, dir) = open_cloud().await;
+        let border = outward.map(|outward| Border::new(Arc::new(outward), cloud.access.clone()));
+        let outbound = Outbound { border, ..outbound };
         let url = database.url.clone();
         let ada = user(&cloud, "ada", "Ada Lovelace", true).await;
         let bob = user(&cloud, "bob", "Bob", false).await;
         let artifacts = [install(&cloud, NOTES).await, install(&cloud, OTHER).await];
         let generation = activate(&cloud, &artifacts).await;
-        let sql = SqlHost::new(cloud.db.clone(), Arc::new(TestVault), sql_limits);
+        let sql = SqlHost::new(&cloud, Arc::new(TestVault), sql_limits);
         let capabilities = Capabilities::new(cloud.db.clone())
+            .with_proof(cloud.plugins.proof())
             .with_blobs(cloud.blobs.clone())
             .with_files(cloud.files.clone())
             .with_vault(Arc::new(TestVault));

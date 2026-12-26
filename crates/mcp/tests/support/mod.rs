@@ -19,6 +19,10 @@ pub struct Fixture {
 }
 
 pub async fn start(pool: PgPool) -> Fixture {
+    start_behind(pool, |router| router).await
+}
+
+pub async fn start_behind(pool: PgPool, layered: fn(axum::Router) -> axum::Router) -> Fixture {
     let data = tempfile::tempdir().unwrap();
     let cloud = Cloud::with_pool(pool, data.path()).unwrap();
     let user = cloud
@@ -36,7 +40,7 @@ pub async fn start(pool: PgPool) -> Fixture {
         .id;
     let listener = TcpListener::bind("127.0.0.1:0").await.unwrap();
     let base = format!("http://{}", listener.local_addr().unwrap());
-    let router = acloud_mcp::router(cloud.clone(), &base, None);
+    let router = layered(acloud_mcp::router(cloud.clone(), &base, None));
     tokio::spawn(async move {
         let _ = axum::serve(listener, router).await;
     });
@@ -51,7 +55,7 @@ pub async fn start(pool: PgPool) -> Fixture {
 pub async fn put(cloud: &Cloud, user: i64, parent: i64, name: &str, body: &str) -> i64 {
     let chunks =
         futures_util::stream::iter([Ok::<_, std::io::Error>(bytes::Bytes::from(body.to_owned()))]);
-    let blob = cloud.files.blobs().store(chunks, None).await.unwrap();
+    let blob = cloud.files.blobs().store(chunks, None, ()).await.unwrap().0;
     cloud
         .files
         .put(user, acloud_core::files::Put::new(parent, name, blob))

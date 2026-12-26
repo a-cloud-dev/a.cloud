@@ -1,4 +1,5 @@
 use serde_json::Value;
+use sqlx::PgPool;
 
 use super::indexing::{MICROS, readable_of, subject_pairs, visible_entries};
 use super::notices::subjects;
@@ -9,6 +10,7 @@ const FIND: &str = include_str!("../../sql/plugins/find_entries.sql");
 const MAX_QUERY_CHARS: usize = 200;
 const MAX_HITS: usize = 50;
 const UNSEEN_ROOM: usize = 50;
+const MAX_BATCHES: usize = 20;
 
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct FoundEntry {
@@ -49,6 +51,52 @@ fn unavailable<E>(_: E) -> CapabilityError {
     CapabilityError::Unavailable
 }
 
+struct Sought<'a> {
+    invocation: &'a Invocation,
+    user: i64,
+    query: String,
+    prefix: String,
+    readable: Vec<i64>,
+    about: Option<Value>,
+    batch: usize,
+}
+
+impl Sought<'_> {
+    async fn rows(&self, db: &PgPool, passed: usize) -> CapabilityResult<Vec<Row>> {
+        let count = |number: usize| i64::try_from(number).unwrap_or(i64::MAX);
+        Ok(sqlx::query_as(FIND)
+            .bind(&self.invocation.tenant)
+            .bind(&self.invocation.plugin)
+            .bind(&self.readable)
+            .bind(&self.query)
+            .bind(&self.prefix)
+            .bind(&self.about)
+            .bind(count(self.batch))
+            .bind(count(passed))
+            .fetch_all(db)
+            .await?)
+    }
+
+    async fn hits(&self, db: &PgPool, limit: usize) -> CapabilityResult<Vec<FoundEntry>> {
+        let mut hits: Vec<FoundEntry> = Vec::new();
+        for turn in 0..MAX_BATCHES {
+            let rows = self.rows(db, turn * self.batch).await?;
+            let numbers: Vec<i64> = rows.iter().map(|row| row.id).collect();
+            let seen = visible_entries(db, self.user, &numbers)
+                .await
+                .map_err(unavailable)?;
+            let is_last = rows.len() < self.batch;
+            let shown = rows.into_iter().filter(|row| seen.contains(&row.id));
+            let room = limit - hits.len();
+            hits.extend(shown.take(room).map(FoundEntry::from));
+            if is_last || hits.len() == limit {
+                break;
+            }
+        }
+        Ok(hits)
+    }
+}
+
 impl Capabilities {
     pub async fn find_entries(
         &self,
@@ -68,26 +116,15 @@ impl Capabilities {
         let readable = readable_of(&self.db, user, Some(app))
             .await
             .map_err(unavailable)?;
-        let about = about.map(|one| subjects(&[one]));
-        let rows: Vec<Row> = sqlx::query_as(FIND)
-            .bind(&invocation.tenant)
-            .bind(&invocation.plugin)
-            .bind(readable)
-            .bind(&query)
-            .bind(prefix)
-            .bind(about)
-            .bind(i64::try_from(limit + UNSEEN_ROOM).unwrap_or(i64::MAX))
-            .fetch_all(&self.db)
-            .await?;
-        let numbers: Vec<i64> = rows.iter().map(|row| row.id).collect();
-        let seen = visible_entries(&self.db, user, &numbers)
-            .await
-            .map_err(unavailable)?;
-        Ok(rows
-            .into_iter()
-            .filter(|row| seen.contains(&row.id))
-            .take(limit)
-            .map(FoundEntry::from)
-            .collect())
+        let sought = Sought {
+            invocation,
+            user,
+            query,
+            prefix,
+            readable,
+            about: about.map(|one| subjects(&[one])),
+            batch: limit + UNSEEN_ROOM,
+        };
+        sought.hits(&self.db, limit).await
     }
 }

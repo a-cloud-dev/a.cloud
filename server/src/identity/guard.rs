@@ -1,10 +1,13 @@
-use acloud_core::{Cloud, Error};
+use acloud_base::Error;
+use acloud_core::Cloud;
 use laravel::auth::Auth;
 use laravel::http::{Next, Request, Response, middleware};
 use laravel::prelude::*;
 
 use super::login::{Arrival, DEVICE_KEY, bind_remembered};
 use crate::support::Account;
+
+const RELOAD_HEADER: &str = "x-page-reload";
 
 fn is_page_visit(request: &Request) -> bool {
     let fetched = |name: &str| request.header(name);
@@ -21,12 +24,12 @@ pub async fn guests_only_visit_pages(
     request: Request,
     next: Next,
 ) -> laravel::Result<Response> {
-    let is_sent_or_behind_a_page = if request.method() == laravel::http::Method::GET {
-        !is_page_visit(&request)
+    let keeps_the_page = if request.method() == laravel::http::Method::GET {
+        !is_page_visit(&request) || request.header(RELOAD_HEADER).is_some()
     } else {
         request.header("x-inertia").is_some()
     };
-    if is_sent_or_behind_a_page && auth.user().await?.is_none() {
+    if keeps_the_page && auth.user().await?.is_none() {
         return Err(laravel::abort(401));
     }
     Ok(next.run(request).await)

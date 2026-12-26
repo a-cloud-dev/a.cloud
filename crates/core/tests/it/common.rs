@@ -1,6 +1,7 @@
+use acloud_base::Error;
+use acloud_core::Cloud;
 use acloud_core::files::{Condition, Entry, Permissions, Put, Written};
 use acloud_core::shares::{NewGrantee, PasswordChange, Share, ShareTerms};
-use acloud_core::{Cloud, Error};
 use bytes::Bytes;
 use sqlx::PgPool;
 use tempfile::TempDir;
@@ -20,6 +21,15 @@ pub fn world(db: PgPool) -> World {
         db,
         _dir: dir,
     }
+}
+
+pub async fn one_connection(db: &PgPool) -> PgPool {
+    sqlx::postgres::PgPoolOptions::new()
+        .max_connections(1)
+        .acquire_timeout(std::time::Duration::from_secs(3))
+        .connect_with((*db.connect_options()).clone())
+        .await
+        .expect("one connection")
 }
 
 pub async fn user(world: &World, username: &str) -> i64 {
@@ -65,7 +75,7 @@ pub async fn try_file(
 ) -> Result<Written, Error> {
     let stream =
         futures_util::stream::iter([Ok::<_, std::io::Error>(Bytes::from(body.to_owned()))]);
-    let blob = world.cloud.files.blobs().store(stream, None).await?;
+    let blob = world.cloud.files.blobs().store(stream, None, ()).await?.0;
     world
         .cloud
         .files

@@ -7,6 +7,9 @@ license.workspace = true
 publish.workspace = true
 
 [dependencies]
+acloud-base.workspace = true
+acloud-files.workspace = true
+async-trait = "0.1"
 arc-swap = "1"
 bcrypt.workspace = true
 blake3.workspace = true
@@ -34,6 +37,7 @@ csv = "1.4.0"
 semver = "1.0"
 ipnet = "2"
 sqlparser = { version = "0.64.0", features = ["visitor"] }
+aws-lc-rs = "1.20"
 
 [features]
 testing = []
@@ -41,6 +45,7 @@ testing = []
 [dev-dependencies]
 acloud-core = { path = ".", features = ["testing"] }
 tempfile.workspace = true
+tokio = { workspace = true, features = ["test-util"] }
 toml = "1"
 
 [lints]

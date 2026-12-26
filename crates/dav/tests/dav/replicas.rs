@@ -1,7 +1,8 @@
-use acloud_core::Error;
+use acloud_base::Error;
 use acloud_core::files::{Permissions, Put};
-use acloud_core::locks::NewLock;
 use acloud_core::shares::{NewGrantee, PasswordChange, ShareTerms};
+use acloud_core::testing::locks::{lock, sweep};
+use acloud_files::locks::{self, NewLock};
 use axum::http::StatusCode;
 use bytes::Bytes;
 use futures_util::stream;
@@ -18,15 +19,16 @@ fn token_of(reply: &crate::common::Reply) -> String {
         .to_owned()
 }
 
-async fn blob(harness: &Harness, text: &'static str) -> acloud_core::StoredBlob {
+async fn blob(harness: &Harness, text: &'static str) -> acloud_files::blobs::StoredBlob {
     let chunks = stream::iter([Ok::<_, std::io::Error>(Bytes::from_static(text.as_bytes()))]);
     harness
         .cloud
         .files
         .blobs()
-        .store(chunks, None)
+        .store(chunks, None, ())
         .await
         .unwrap()
+        .0
 }
 
 #[sqlx::test(migrations = "../core/migrations")]
@@ -100,8 +102,8 @@ async fn expired_locks_stop_counting_at_once_and_are_swept(pool: PgPool) {
     );
     let again = harness.send("LOCK", &files("a.txt"), &[], EXCLUSIVE).await;
     assert_eq!(again.status, StatusCode::OK);
-    assert_eq!(harness.cloud.locks.sweep().await.unwrap(), 1);
-    assert_eq!(harness.cloud.locks.sweep().await.unwrap(), 0);
+    assert_eq!(sweep(&harness.cloud).await.unwrap(), 1);
+    assert_eq!(sweep(&harness.cloud).await.unwrap(), 0);
     assert_eq!(harness.put("a.txt", "z").await.status, StatusCode::LOCKED);
 }
 
@@ -265,23 +267,23 @@ async fn locks_are_limited_per_user_and_die_with_their_node(pool: PgPool) {
         node_id: node,
         is_exclusive: false,
         is_infinite: false,
-        owner_info: String::new(),
+        owner_info: "",
         timeout: 600,
     };
     for _ in 0..1000 {
-        harness
-            .cloud
-            .locks
-            .acquire(harness.user.id, shared())
+        lock(&harness.cloud, harness.user.id, &shared())
             .await
             .unwrap();
     }
     assert!(matches!(
-        harness.cloud.locks.acquire(harness.user.id, shared()).await,
+        lock(&harness.cloud, harness.user.id, &shared()).await,
         Err(Error::QuotaExceeded)
     ));
     assert_eq!(
-        harness.cloud.locks.covering(node, &[]).await.unwrap().len(),
+        locks::list(&mut harness.cloud.base.connection().await.unwrap(), &[node])
+            .await
+            .unwrap()
+            .len(),
         1000
     );
     harness
@@ -297,10 +299,7 @@ async fn locks_are_limited_per_user_and_die_with_their_node(pool: PgPool) {
         .await
         .unwrap();
     assert!(
-        harness
-            .cloud
-            .locks
-            .covering(node, &[])
+        locks::list(&mut harness.cloud.base.connection().await.unwrap(), &[node])
             .await
             .unwrap()
             .is_empty()

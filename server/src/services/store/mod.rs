@@ -1,7 +1,10 @@
 pub(crate) mod catalog;
+pub(crate) mod connections;
 pub(crate) mod events;
 pub(crate) mod language;
+mod meaning;
 pub(crate) mod offer;
+pub(crate) mod outgoing;
 pub(crate) mod package;
 mod page;
 pub(crate) use page::{SEAL, brotli_of, precompressed};

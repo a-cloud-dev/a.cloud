@@ -12,6 +12,10 @@ pub(crate) fn secrets_step(step: &[&str]) -> Option<Result<String, String>> {
             .map_err(errors!(secrets)),
         ["secret-remove", name] => secrets::remove(name).map(done).map_err(errors!(secrets)),
         ["sign-jwt", name, claims] => secrets::sign_jwt(name, claims).map_err(errors!(secrets)),
+        ["sign", name, content] => secrets::sign(name, content.as_bytes())
+            .map(|signature| hex(&signature))
+            .map_err(errors!(secrets)),
+        ["public-key", name] => secrets::public_key(name).map_err(errors!(secrets)),
         ["servers", name] => servers::list(name)
             .map(|found| {
                 found
@@ -82,4 +86,8 @@ pub(crate) fn http_step(step: &[&str]) -> Option<Result<String, String>> {
             .map(shown)
             .map_err(errors!(http_client)),
     )
+}
+
+fn hex(bytes: &[u8]) -> String {
+    bytes.iter().map(|byte| format!("{byte:02x}")).collect()
 }
