@@ -61,4 +61,5 @@ mod unreadable_settings;
 mod upload_room;
 mod uploads;
 mod user_deletion;
+mod whole_lists;
 mod zones;

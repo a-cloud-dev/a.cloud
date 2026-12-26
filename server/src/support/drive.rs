@@ -1,14 +1,12 @@
 use std::collections::HashMap;
 
-use acloud_base::{Ask, Ctx, Error, Place, Result, only};
+use acloud_base::{Ask, Ctx, Error, Result, only};
 use acloud_core::Cloud;
 use acloud_files::blobs::StoredBlob;
 use acloud_files::{
     Condition, Entry, Of, Put, Relocation, Target, To, Usage, View, Which, Written, find, list,
-    put, relocate, usage,
+    put, relocate, usage, whole,
 };
-
-const PAGE: u16 = 2000;
 
 pub fn person(cloud: &Cloud, user_id: i64) -> Ctx<'_> {
     Ctx::person(user_id, &cloud.iam)
@@ -36,17 +34,7 @@ pub async fn first(cloud: &Cloud, user_id: i64, of: Of<'_>, most: u16) -> Result
 
 pub async fn all(cloud: &Cloud, user_id: i64, of: Of<'_>) -> Result<Vec<Entry>> {
     let mut c = cloud.base.connection().await?;
-    let ctx = person(cloud, user_id);
-    let mut ask = Ask::first(PAGE);
-    let mut found = Vec::new();
-    loop {
-        let page = list(&mut c, &ctx, of, &View::default(), &ask).await?;
-        found.extend(page.items);
-        let Some(next) = page.next else {
-            return Ok(found);
-        };
-        ask.from = Place::After(next);
-    }
+    whole(&mut c, &person(cloud, user_id), of).await
 }
 
 pub async fn used_by(cloud: &Cloud, people: &[i64]) -> Result<HashMap<i64, Usage>> {

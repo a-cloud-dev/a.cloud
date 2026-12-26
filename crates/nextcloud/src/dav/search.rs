@@ -1,12 +1,11 @@
 use acloud_base::Ask;
-use acloud_files::{Of, Search, View, Within, list};
+use acloud_files::{Of, Search, View, Within, list, whole};
 use axum::body::Body;
 use axum::response::Response;
 
 use crate::dav::error::DavError;
 use crate::dav::path::{Area, encode_segment};
 use crate::dav::report::{collect, render};
-use crate::dav::resolve::all;
 use crate::dav::state::Call;
 use crate::dav::xml::request::{read_xml, search};
 
@@ -15,7 +14,7 @@ pub(crate) async fn handle(call: Call, body: Body) -> Result<Response, DavError>
     let query = search(xml.as_ref())?;
     let mut c = call.cloud().base.connection().await?;
     let found = match (&query.term, query.favorite) {
-        (_, true) => all(&mut c, &call.ctx(), Of::Starred).await?,
+        (_, true) => whole(&mut c, &call.ctx(), Of::Starred).await?,
         (Some(term), false) if term.trim().is_empty() => Vec::new(),
         (Some(term), false) => {
             let search = Search {

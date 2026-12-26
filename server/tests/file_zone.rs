@@ -18,6 +18,7 @@ const NO_FILES: &[&str] = &[
     "/",
     "/up",
     "/.well-known/*",
+    "/204",
     "/about/*",
     "/account",
     "/account/agents/*",
