@@ -61,7 +61,7 @@ export async function visit(page: Page, link: string, wanted: Wanted): Promise<n
       }),
     wanted,
   )
-  await page.getByRole('link', { name: link, exact: true }).first().click()
+  await page.getByRole('link', { name: link, exact: true }).first().dispatchEvent('click')
   const end = await shown
   const answered: number[] = await page.evaluate('window.answered')
   const last = answered.at(-1) ?? (await page.evaluate<number>('window.clicked'))
