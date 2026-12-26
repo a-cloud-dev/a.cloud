@@ -94,6 +94,28 @@ fn highest_cidr_match(zones: &[NetworkZone], ip: IpAddr) -> Option<&NetworkZone>
         .max_by_key(|zone| zone.rank)
 }
 
+#[must_use]
+pub fn files_decision(snapshot: &ZoneSnapshot, trust: &TrustContext) -> AccessDecision {
+    decide(snapshot, trust, TargetKind::App, "files")
+}
+
+#[must_use]
+pub fn trust_in_zone(snapshot: &ZoneSnapshot, zone_id: &str) -> TrustContext {
+    snapshot
+        .zones
+        .iter()
+        .find(|zone| zone.id == zone_id)
+        .map_or_else(
+            || TrustContext {
+                zone_id: zone_id.to_owned(),
+                zone_label: zone_id.to_owned(),
+                rank: i32::MIN,
+                bound_by_container: false,
+            },
+            |zone| trust_of(zone, false),
+        )
+}
+
 pub fn decide(
     snapshot: &ZoneSnapshot,
     trust: &TrustContext,

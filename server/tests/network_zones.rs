@@ -150,6 +150,30 @@ async fn an_administrator_names_networks_apps_never_connect_to(app: Application)
     assert_eq!(page.prop("network.refused"), Some(&expected));
 }
 
+#[laravel::test(app = zone_app)]
+async fn saving_that_would_shut_the_administrator_out_is_refused(app: Application) {
+    let admin = support::member(&app, "admin", true).await;
+    configure_vpn_files_policy(&app, &admin).await;
+    let policy = json!({ "policies": [{
+        "targetKind": "app", "targetId": "admin", "minZoneId": "admin", "outsideUi": "lock",
+        "maskMetadata": false, "allowCrossZoneWriteOnly": false
+    }] });
+
+    let refused = app
+        .put("/admin/network/policies")
+        .acting_as(&admin)
+        .header("x-acloud-zone", "vpn")
+        .header("accept", support::VISIT)
+        .from("/admin/network")
+        .json(policy)
+        .await;
+
+    refused.assert_redirect_back_with_errors(&["policies"]);
+    let cloud = app.resolve::<Cloud>().await;
+    let kept = cloud.access.current().await.expect("zones");
+    assert_eq!(kept.policies.len(), 1);
+}
+
 async fn search_as(app: &Application, user: &Account, zone: &str) -> acloud_api::SearchAnswer {
     serde_json::from_value(
         app.get("/search?q=SecretContract&longer=true")

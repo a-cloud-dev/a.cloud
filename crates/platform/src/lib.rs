@@ -155,6 +155,7 @@ impl PlatformProvider for Platform {
             (
                 invocation.files.clone(),
                 invocation.caller.read_only,
+                invocation.caller.zone.as_str(),
                 &invocation.chain,
             ),
             self.gateway.clone(),

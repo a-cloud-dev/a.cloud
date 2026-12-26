@@ -1,0 +1,43 @@
+use std::time::Duration;
+
+use acloud_core::access::{ExposurePolicy, OutsideUi, TargetKind};
+use acloud_runtime::Zone;
+
+use crate::drive::{MAIN, give, own_file};
+use crate::harness::{Env, NOTES};
+
+async fn get_from(env: &Env, zone: &str, node: i64) -> String {
+    let id = node.to_string();
+    let step: &[&str] = &["file-get", &id];
+    let mut call = env.invocation(NOTES, env.ada, MAIN, &[step]);
+    call.caller.zone = Zone::new(zone);
+    env.call(call, Duration::from_secs(10))
+        .await
+        .unwrap()
+        .remove(0)
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn a_person_reads_files_through_an_app_only_where_files_may_be_opened() {
+    let env = Env::new().await;
+    let node = own_file(&env, env.ada, "notes.txt").await;
+    give(&env, env.ada, node, false).await.unwrap();
+    env.cloud
+        .access
+        .save_policies(&[ExposurePolicy {
+            target_kind: TargetKind::App,
+            target_id: "files".to_owned(),
+            min_zone_id: "vpn".to_owned(),
+            outside_ui: OutsideUi::Lock,
+            mask_metadata: false,
+            allow_cross_zone_write_only: false,
+        }])
+        .await
+        .unwrap();
+
+    let outside = get_from(&env, "public", node).await;
+    let inside = get_from(&env, "vpn", node).await;
+
+    assert_eq!(outside, "err:denied:");
+    assert!(inside.starts_with("ok:file:"), "{inside}");
+}

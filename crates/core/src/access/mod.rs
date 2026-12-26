@@ -2,6 +2,7 @@ mod model;
 mod origin;
 mod policy;
 mod refused;
+mod saving;
 
 use std::collections::BTreeMap;
 use std::sync::Arc;
@@ -18,9 +19,10 @@ pub use model::{
 };
 pub use origin::Origin;
 pub use policy::{
-    allowed_search_kinds, app_for_search_kind, decide, parse_cidr, plugin_id_from_path,
-    resolve_trust,
+    allowed_search_kinds, app_for_search_kind, decide, files_decision, parse_cidr,
+    plugin_id_from_path, resolve_trust, trust_in_zone,
 };
+pub use saving::{SaveRefusal, refusal_to_save};
 
 #[derive(Clone, Copy, Debug)]
 pub struct FilesClosed;

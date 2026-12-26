@@ -18,6 +18,7 @@ mod dkim;
 mod drive;
 #[cfg(test)]
 mod drive_pages;
+mod drive_zones;
 #[cfg(test)]
 mod effects;
 #[cfg(test)]
