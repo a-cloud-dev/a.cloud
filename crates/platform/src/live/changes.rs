@@ -1,20 +1,16 @@
 use std::sync::{Arc, Mutex, PoisonError};
 use std::time::{SystemTime, UNIX_EPOCH};
 
-use serde::{Deserialize, Serialize};
+use serde::Deserialize;
 use tokio::sync::{OnceCell, broadcast};
 
 use super::recent::Recent;
-use crate::events::{EventBus, EventEnvelope};
+use acloud_base::Result;
+use acloud_core::capabilities::LiveSubject;
+use acloud_core::events::{EventBus, EventEnvelope};
 
 const CHANNEL: &str = "acloud_plugin_live";
 const WAITING: usize = 1024;
-
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
-pub struct LiveSubject {
-    pub kind: String,
-    pub id: String,
-}
 
 #[derive(Debug, Clone, PartialEq, Eq, Deserialize)]
 pub struct LiveChange {
@@ -59,11 +55,11 @@ impl PluginChanges {
         &self.events
     }
 
-    pub async fn listen(&self) -> crate::Result<()> {
+    pub async fn listen(&self) -> Result<()> {
         self.feed().await.map(|_| ())
     }
 
-    pub async fn follow(&self, since_millis: i64) -> crate::Result<Following> {
+    pub async fn follow(&self, since_millis: i64) -> Result<Following> {
         let feed = self.feed().await?;
         let recent = feed.recent.lock().unwrap_or_else(PoisonError::into_inner);
         Ok(Following {
@@ -72,7 +68,7 @@ impl PluginChanges {
         })
     }
 
-    async fn feed(&self) -> crate::Result<&Feed> {
+    async fn feed(&self) -> Result<&Feed> {
         self.feed
             .get_or_try_init(|| async {
                 let mut received = self.events.subscribe(CHANNEL).await?;

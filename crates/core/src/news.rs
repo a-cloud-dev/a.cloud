@@ -5,7 +5,6 @@ use std::time::Duration;
 use serde::Deserialize;
 use tokio::sync::{OnceCell, mpsc, watch};
 
-use crate::capabilities::LiveSubject;
 use crate::error::Result;
 use crate::events::{EventBus, EventEnvelope};
 use crate::plugins::DEFAULT_COMPONENT_SCOPE;
@@ -38,10 +37,16 @@ enum Signal {
 }
 
 #[derive(Deserialize)]
+struct About {
+    kind: String,
+    id: String,
+}
+
+#[derive(Deserialize)]
 struct Changed {
     tenant: String,
     plugin: String,
-    subject: LiveSubject,
+    subject: About,
 }
 
 fn badge(user: &str, app: &str) -> Option<Signal> {

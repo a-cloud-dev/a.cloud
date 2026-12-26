@@ -1,7 +1,7 @@
 use sqlx::PgPool;
 
 use acloud_base::{Result, notices};
-use acloud_core::capabilities::{authorization, channel};
+use acloud_core::capabilities::authorization;
 use acloud_core::{outgoing, plugins};
 
 use crate::purge;
@@ -48,7 +48,6 @@ fn deleted_from() -> impl Iterator<Item = &'static str> {
     purge::FORGET
         .into_iter()
         .chain(notices::FORGET)
-        .chain(channel::FORGET)
         .chain(below)
         .filter_map(|statement| {
             let table = statement.strip_prefix("DELETE FROM ")?;

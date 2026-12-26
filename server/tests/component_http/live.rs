@@ -4,11 +4,11 @@ use std::time::{Duration, Instant};
 
 use acloud_core::Cloud;
 use acloud_core::access::{ExposurePolicy, OutsideUi, TargetKind};
-use acloud_core::capabilities::Room;
 use acloud_core::testing::filing::Put;
 use acloud_core::users::UserUpdate;
 use acloud_files::Permissions;
 use acloud_files::blobs::BlobStream;
+use acloud_platform::Room;
 use app::support::Account;
 use axum::body::{Body, BodyDataStream};
 use axum::http::Request;

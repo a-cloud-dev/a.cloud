@@ -1,6 +1,6 @@
 use acloud_core::Cloud;
-use acloud_core::capabilities::now_millis;
 use acloud_core::plugins::{self, ComponentPageRef};
+use acloud_platform::now_millis;
 use axum::Extension;
 use axum::body::Bytes;
 use axum::http::Method;

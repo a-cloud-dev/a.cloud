@@ -1,7 +1,8 @@
 use sqlx::PgExecutor;
 
-use crate::Result;
-use crate::capabilities::LIVE_ROOMS;
+use acloud_base::Result;
+
+use crate::LIVE_ROOMS;
 
 pub async fn forget_member(db: impl PgExecutor<'_>, member: &str) -> Result<()> {
     sqlx::query("DELETE FROM plugin_live_members WHERE member = $1")

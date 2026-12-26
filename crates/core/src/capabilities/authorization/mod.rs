@@ -26,7 +26,7 @@ use crate::capabilities::identity::require_user;
 pub use guards::{RoomGuard, RoomRight};
 pub use held_rooms::{HeldRoom, HeldStream, RoomStanding, StreamStanding};
 pub use listing::{Accessible, AccessiblePage, MAX_PAGE};
-pub use others::Watcher;
+pub use others::{LiveSubject, Watcher};
 pub use people::{MAX_PEOPLE, PeopleAsked, PeoplePage, PersonActions};
 pub use rooms::RoomRights;
 pub use visible::{Audience, Declarations, Entry, entries_seen};
