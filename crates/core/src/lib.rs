@@ -149,6 +149,25 @@ impl Cloud {
         Ok(cloud)
     }
 
+    pub async fn has_outstanding_migrations(database_url: &str) -> Result<bool> {
+        let mut database = PgConnection::connect(database_url).await?;
+        let is_set_up: bool =
+            sqlx::query_scalar("SELECT to_regclass('_sqlx_migrations') IS NOT NULL")
+                .fetch_one(&mut database)
+                .await?;
+        if !is_set_up {
+            return Ok(false);
+        }
+        let applied: Vec<i64> =
+            sqlx::query_scalar("SELECT version FROM _sqlx_migrations WHERE success")
+                .fetch_all(&mut database)
+                .await?;
+        database.close().await?;
+        Ok(sqlx::migrate!()
+            .iter()
+            .any(|migration| !applied.contains(&migration.version)))
+    }
+
     pub async fn admit_server(&self) -> Result<()> {
         let Some(login) = &self.server_login else {
             return Ok(());

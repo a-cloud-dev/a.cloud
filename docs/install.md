@@ -135,6 +135,7 @@ This is right with Traefik too: leave its file out here, so that no request is s
 
 - The backup holds password hashes and all files. Copy it to another machine, encrypted.
 - `APP_KEY` is not in it. It is in `deploy/.env`.
+- Make it with the version that is running. A newer version refuses, because it would first have to change the database.
 - Every backup needs a new folder and is complete by itself. Old ones are not deleted for you.
 - If you copy the data volume itself as well, leave out `ready-apps`: a.cloud makes that folder anew.
 - To make a second a.cloud, restore a backup. A raw copy of the database on the same PostgreSQL server shares the logins of the apps with its original, and removing the data of an app in one takes them from the other.
