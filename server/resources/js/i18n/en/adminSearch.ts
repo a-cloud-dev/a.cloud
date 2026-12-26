@@ -61,5 +61,4 @@ export const enAdminSearch = {
   'admin.search.backfill.start': 'Index everything',
   'admin.search.backfill.progress': 'Backfill progress',
   'admin.search.backfill.count': '{queued} of {total} items queued',
-  'admin.search.backfill.failed': 'The backfill could not be started',
 } as const
