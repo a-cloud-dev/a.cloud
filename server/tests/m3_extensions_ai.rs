@@ -4,6 +4,7 @@ mod support;
 
 use acloud_core::Cloud;
 use acloud_core::access::{ExposurePolicy, OutsideUi, TargetKind};
+use acloud_core::iam::By;
 use acloud_core::testing::settings::store;
 use laravel::testing::prelude::*;
 use serde_json::json;
@@ -26,7 +27,7 @@ async fn save_policy(cloud: &Cloud, policy: ExposurePolicy) {
     policies.push(policy);
     cloud
         .access
-        .save_policies(&policies)
+        .save_policies(&By::System("test"), &policies)
         .await
         .expect("policies");
 }

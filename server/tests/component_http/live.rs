@@ -1,3 +1,4 @@
+use acloud_core::iam::By;
 use std::time::{Duration, Instant};
 
 use acloud_core::Cloud;
@@ -356,7 +357,7 @@ async fn losing_access_to_the_app_closes_its_rooms() {
     };
     cloud
         .access
-        .save_policies(&[only_admins])
+        .save_policies(&By::System("test"), &[only_admins])
         .await
         .expect("a policy");
 

@@ -1,3 +1,4 @@
+mod administer;
 mod model;
 mod origin;
 mod policy;
@@ -10,6 +11,7 @@ use std::sync::Arc;
 use sqlx::{FromRow, PgConnection, PgPool};
 
 use crate::error::{Error, Result};
+use crate::iam::By;
 use crate::secret::unix_now;
 use acloud_base::rights::{Kept, Proof, commit_rights};
 
@@ -81,7 +83,8 @@ impl Access {
         self.load_snapshot().await
     }
 
-    pub async fn save_zones(&self, zones: &[NetworkZone]) -> Result<()> {
+    pub async fn save_zones(&self, by: &By<'_>, zones: &[NetworkZone]) -> Result<()> {
+        self.require_administrator(by).await?;
         validate_zones(zones)?;
         let now = unix_now();
         let mut tx = self.db.begin().await?;
@@ -109,7 +112,8 @@ impl Access {
         Ok(())
     }
 
-    pub async fn save_policies(&self, policies: &[ExposurePolicy]) -> Result<()> {
+    pub async fn save_policies(&self, by: &By<'_>, policies: &[ExposurePolicy]) -> Result<()> {
+        self.require_administrator(by).await?;
         validate_policies(policies)?;
         let mut tx = self.db.begin().await?;
         sqlx::query("DELETE FROM exposure_policies")

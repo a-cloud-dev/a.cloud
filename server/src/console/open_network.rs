@@ -2,6 +2,7 @@ use std::collections::BTreeMap;
 
 use acloud_base::audit::{Event, Outcome};
 use acloud_core::Cloud;
+use acloud_core::iam::By;
 use laravel::console::{Console, clap, command};
 use laravel::prelude::Inject;
 
@@ -33,7 +34,11 @@ async fn note(cloud: &Cloud) {
 #[command]
 impl OpenNetwork {
     async fn handle(self, cloud: Inject<Cloud>, console: &mut Console) -> laravel::Result<u8> {
-        match cloud.access.save_policies(&[]).await {
+        match cloud
+            .access
+            .save_policies(&By::System("open-network"), &[])
+            .await
+        {
             Ok(()) => {
                 note(&cloud).await;
                 console.success("Every app can be opened from every network again.");

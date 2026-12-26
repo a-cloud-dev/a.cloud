@@ -3,9 +3,7 @@ use std::collections::{BTreeMap, HashMap};
 use serde::Deserialize;
 use sqlx::{PgConnection, PgPool};
 
-use super::super::Iam;
 use super::Shows;
-use crate::Result;
 
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct PluginKind {
@@ -150,7 +148,9 @@ pub(crate) async fn kinds_of(
         .collect())
 }
 
-pub(crate) async fn active_kinds(db: &PgPool) -> std::result::Result<Vec<PluginKind>, sqlx::Error> {
+pub(crate) async fn active_kinds(
+    db: impl sqlx::PgExecutor<'_>,
+) -> std::result::Result<Vec<PluginKind>, sqlx::Error> {
     let rows: Vec<(String, Option<serde_json::Value>)> =
         sqlx::query_as(ACTIVE).fetch_all(db).await?;
     let mut found: Vec<PluginKind> = Vec::new();
@@ -165,10 +165,4 @@ pub(crate) async fn active_kinds(db: &PgPool) -> std::result::Result<Vec<PluginK
         }
     }
     Ok(found)
-}
-
-impl Iam {
-    pub async fn plugin_kinds(&self) -> Result<Vec<PluginKind>> {
-        Ok(active_kinds(&self.db).await?)
-    }
 }

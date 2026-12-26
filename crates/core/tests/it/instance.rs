@@ -29,7 +29,7 @@ async fn links_switched_off_on_one_server_are_shown_as_off_on_the_other(db: PgPo
 
     w.cloud
         .instance
-        .update(root, &without_links(before))
+        .update(&w.cloud.by(root), &without_links(before))
         .await
         .unwrap();
 
@@ -72,7 +72,11 @@ async fn nextcloud_clients_switched_off_on_one_server_are_off_on_the_other(db: P
         ..without_links(other.instance.read().await.unwrap())
     };
 
-    w.cloud.instance.update(root, &change).await.unwrap();
+    w.cloud
+        .instance
+        .update(&w.cloud.by(root), &change)
+        .await
+        .unwrap();
 
     assert!(!w.cloud.instance.nextcloud_clients().await.unwrap());
     until(async || !other.instance.nextcloud_clients().await.unwrap()).await;

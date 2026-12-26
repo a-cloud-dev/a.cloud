@@ -1,28 +1,30 @@
 use super::Iam;
 use super::catalogue::{self, MANAGE};
 use super::model::{Condition, Effect, Principal, Resource, Rule, RuleFields};
-use super::plugin;
-use crate::{Error, Result};
+use super::naming::names_plugins;
+use crate::{By, Client};
+use acloud_base::{Error, Result};
 
 const MAX_ACTIONS: usize = 32;
 
 impl Iam {
-    pub async fn list_rules(&self, actor: i64) -> Result<Vec<Rule>> {
-        self.require(actor, MANAGE, Resource::SYSTEM).await?;
+    pub async fn list_rules(&self, by: &By<'_>) -> Result<Vec<Rule>> {
+        self.manager(by).await?;
         self.load_rules().await
     }
 
-    pub async fn create_rule(&self, actor: i64, fields: &RuleFields) -> Result<Rule> {
-        self.require(actor, MANAGE, Resource::SYSTEM).await?;
+    pub async fn create_rule(&self, by: &By<'_>, fields: &RuleFields) -> Result<Rule> {
+        let (person, client) = self.manager(by).await?;
         let fields = self.validate(fields).await?;
-        let rule = self.insert_rule(actor, &fields).await?;
+        let rule = self.insert_rule(person, &fields).await?;
         self.invalidate();
-        self.record_rule(actor, "iam.rule.create", &rule).await;
+        self.record_rule((person, client), "iam.rule.create", &rule)
+            .await;
         Ok(rule)
     }
 
-    pub async fn update_rule(&self, actor: i64, id: i64, fields: &RuleFields) -> Result<Rule> {
-        self.require(actor, MANAGE, Resource::SYSTEM).await?;
+    pub async fn update_rule(&self, by: &By<'_>, id: i64, fields: &RuleFields) -> Result<Rule> {
+        let (person, client) = self.manager(by).await?;
         let current = self
             .load_rules()
             .await?
@@ -36,12 +38,13 @@ impl Iam {
             self.replace_rule(id, &fields).await?
         };
         self.invalidate();
-        self.record_rule(actor, "iam.rule.update", &rule).await;
+        self.record_rule((person, client), "iam.rule.update", &rule)
+            .await;
         Ok(rule)
     }
 
-    pub async fn delete_rule(&self, actor: i64, id: i64) -> Result<()> {
-        self.require(actor, MANAGE, Resource::SYSTEM).await?;
+    pub async fn delete_rule(&self, by: &By<'_>, id: i64) -> Result<()> {
+        let (person, client) = self.manager(by).await?;
         let current = self
             .load_rules()
             .await?
@@ -53,8 +56,20 @@ impl Iam {
         }
         self.remove_rule(id).await?;
         self.invalidate();
-        self.record_rule(actor, "iam.rule.delete", &current).await;
+        self.record_rule((person, client), "iam.rule.delete", &current)
+            .await;
         Ok(())
+    }
+
+    pub async fn manager<'by>(&self, by: &'by By<'_>) -> Result<(i64, &'by Client)> {
+        let By::Person(ctx, client) = by else {
+            return Err(Error::Forbidden);
+        };
+        let person = ctx.require_person()?;
+        self.require(person, MANAGE, Resource::SYSTEM).await?;
+        ctx.require(&mut *self.db.connection().await?, MANAGE)
+            .await?;
+        Ok((person, client))
     }
 
     async fn validate(&self, fields: &RuleFields) -> Result<RuleFields> {
@@ -71,8 +86,10 @@ impl Iam {
         if actions.is_empty() || actions.len() > MAX_ACTIONS {
             return Err(Error::invalid("actions", "list between 1 and 32 actions"));
         }
-        let ladder = if plugin::names_plugins(&actions) {
-            self.check_plugin_rule(&actions, fields.effect, fields.scope)
+        let ladder = if names_plugins(&actions) {
+            let mut c = self.db.connection().await?;
+            self.targets
+                .check(&mut c, &actions, fields.effect, fields.scope)
                 .await?
         } else {
             let ladder = check_actions(&actions, fields.effect)?;

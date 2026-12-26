@@ -7,7 +7,7 @@ use acloud_base::{Db, Tx, set_settings, settings};
 use sqlx::PgPool;
 
 use crate::iam::catalogue::SHARE_LINK;
-use crate::iam::{Condition, Effect, Iam, Resource, RuleFields};
+use crate::iam::{By, Condition, Effect, Iam, Resource, RuleFields};
 use crate::secret::unix_now;
 use crate::shares::{
     LINK_EXPIRY, LINK_PASSWORD, LINKS_ON, link_expiry_days, link_needs_password, links_are_enabled,
@@ -119,10 +119,8 @@ impl Instance {
         })
     }
 
-    pub async fn update(&self, actor: i64, change: &InstanceChange) -> Result<InstanceSettings> {
-        self.iam
-            .require(actor, crate::iam::catalogue::MANAGE, Resource::SYSTEM)
-            .await?;
+    pub async fn update(&self, by: &By<'_>, change: &InstanceChange) -> Result<InstanceSettings> {
+        let (actor, _) = self.iam.manager(by).await?;
         let name = change.name.trim();
         if name.is_empty() || name.chars().count() > MAX_NAME_CHARS {
             return Err(Error::invalid("name", "use 1 to 60 characters"));
@@ -155,7 +153,7 @@ impl Instance {
         }
         tx.commit().await?;
         self.nextcloud_clients.forget();
-        self.apply_links_rule(actor, change.links_enabled).await?;
+        self.apply_links_rule(by, change.links_enabled).await?;
         self.record(actor, "instance.settings.update", name).await;
         self.read().await
     }
@@ -170,8 +168,8 @@ impl Instance {
         Ok(*fresh)
     }
 
-    async fn apply_links_rule(&self, actor: i64, links_enabled: bool) -> Result<()> {
-        let rules = self.iam.list_rules(actor).await?;
+    async fn apply_links_rule(&self, by: &By<'_>, links_enabled: bool) -> Result<()> {
+        let rules = self.iam.list_rules(by).await?;
         let existing: Vec<i64> = rules
             .iter()
             .filter(|rule| rule.builtin.is_none() && rule.name == LINKS_OFF_RULE)
@@ -179,14 +177,14 @@ impl Instance {
             .collect();
         if links_enabled {
             for id in existing {
-                self.iam.delete_rule(actor, id).await?;
+                self.iam.delete_rule(by, id).await?;
             }
             return Ok(());
         }
         if existing.is_empty() {
             self.iam
                 .create_rule(
-                    actor,
+                    by,
                     &RuleFields {
                         name: LINKS_OFF_RULE.to_owned(),
                         description: "Set on the Settings page: nobody may create links that anyone with the address can open.".to_owned(),
