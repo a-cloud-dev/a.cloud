@@ -8,6 +8,7 @@ mod files;
 mod http;
 mod jobs;
 mod live;
+mod log;
 mod notifications;
 mod outgoing;
 mod outward;
@@ -51,7 +52,7 @@ pub const WIT: [(&str, &str); 21] = [
     ("authorization", include_str!("../wit/authorization.wit")),
     ("sql", <sql::Sql as capability::Capability>::ABOUT.wit),
     ("config", include_str!("../wit/config.wit")),
-    ("log", include_str!("../wit/log.wit")),
+    ("log", <log::Log as capability::Capability>::ABOUT.wit),
     ("peers", include_str!("../wit/peers.wit")),
     (
         "events",
@@ -130,6 +131,7 @@ impl Platform {
                 Box::new(search::Search),
                 Box::new(sql::Sql),
                 Box::new(transactions::Transactions),
+                Box::new(log::Log),
                 Box::new(http::Gateway::new(outbound)?),
             ]),
         }))

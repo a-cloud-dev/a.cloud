@@ -1,6 +1,6 @@
 use acloud_core::capabilities::{
-    AccessiblePage, ActorKind, Capabilities, Grantee, Invocation, Level, LogLine, Member,
-    PeopleAsked, PeoplePage, Resource, ResourceShare, SettingValue,
+    AccessiblePage, ActorKind, Capabilities, Grantee, Invocation, Member, PeopleAsked, PeoplePage,
+    Resource, ResourceShare, SettingValue,
 };
 use acloud_runtime::{Fault, Val};
 
@@ -306,39 +306,4 @@ pub(crate) async fn peers(
         .await
         .map_err(fault)?;
     Ok(Some(Val::Bool(found)))
-}
-
-fn level(value: &Val) -> Result<Level, Fault> {
-    match value {
-        Val::Enum(name) => match name.as_str() {
-            "debug" => Ok(Level::Debug),
-            "info" => Ok(Level::Info),
-            "warn" => Ok(Level::Warn),
-            "error" => Ok(Level::Error),
-            _ => Err(malformed()),
-        },
-        _ => Err(malformed()),
-    }
-}
-
-pub(crate) fn log(
-    invocation: &Invocation,
-    function: &str,
-    args: &[Val],
-) -> Result<Option<Val>, Fault> {
-    let ("write", [severity, message, fields]) = (function, args) else {
-        return Err(malformed());
-    };
-    let fields = list(fields)?
-        .iter()
-        .map(|field| match field {
-            Val::Tuple(pair) => match pair.as_slice() {
-                [key, value] => Ok((text(key)?.to_owned(), text(value)?.to_owned())),
-                _ => Err(malformed()),
-            },
-            _ => Err(malformed()),
-        })
-        .collect::<Result<Vec<_>, Fault>>()?;
-    LogLine::new(text(message)?, &fields).write(invocation, level(severity)?);
-    Ok(None)
 }

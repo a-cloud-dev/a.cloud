@@ -6,6 +6,7 @@ use acloud_runtime::PlatformInterface;
 use super::READING;
 use crate::events::EventCall;
 use crate::jobs::JobCall;
+use crate::log::LogCall;
 use crate::notifications::NotificationCall;
 use crate::search::SearchCall;
 use crate::secrets::SecretCall;
@@ -14,6 +15,7 @@ use crate::transactions::TransactionCall;
 
 const ROUTED: &[(&str, &[(&str, bool)])] = &[
     ("secrets", SecretCall::FUNCTIONS),
+    ("log", LogCall::FUNCTIONS),
     ("transactions", TransactionCall::FUNCTIONS),
     ("sql", SqlCall::FUNCTIONS),
     ("search", SearchCall::FUNCTIONS),

@@ -169,7 +169,6 @@ impl PlatformSession for Session {
             "authorization" => {
                 access::authorization(capabilities, invocation, function, args).await
             }
-            "log" => access::log(invocation, function, args),
             name @ ("files" | "live") => {
                 let held = live::Call {
                     capabilities,
