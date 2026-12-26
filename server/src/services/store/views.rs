@@ -43,6 +43,7 @@ pub(crate) fn card(app: &App, language: &str) -> StoreCardView {
         is_off,
         open_url: app.has_page.then(|| format!("/apps/{}", app.id)),
         needs: settings::missing(app, language),
+        needs_update: app.needs_update,
     }
 }
 
@@ -119,7 +120,7 @@ pub(crate) fn explain(
     }
 }
 
-fn permissions_of(scopes: &[String], hosts: &[String]) -> BTreeSet<StorePermission> {
+pub(super) fn permissions_of(scopes: &[String], hosts: &[String]) -> BTreeSet<StorePermission> {
     let asked = scopes
         .iter()
         .filter(|scope| !FREE_INTERFACES.contains(&scope.as_str()));

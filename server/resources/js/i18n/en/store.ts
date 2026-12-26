@@ -7,6 +7,8 @@ export const enStore = {
   'store.search': 'Search apps',
   'store.results': 'Results for “{query}”',
   'store.empty': 'No apps here yet',
+  'store.emptyFront': 'There are no apps for your a.cloud yet',
+  'store.emptyFrontBody': 'Have a look again later.',
   'store.emptyUpdates': 'Everything is up to date',
   'store.unreachable': 'Some sources could not be loaded completely: {names}',
   'store.install': 'Install',

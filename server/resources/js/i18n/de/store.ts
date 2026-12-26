@@ -7,6 +7,8 @@ export const deStore = {
   'store.search': 'Apps suchen',
   'store.results': 'Ergebnisse für „{query}“',
   'store.empty': 'Hier gibt es noch keine Apps',
+  'store.emptyFront': 'Noch gibt es keine Apps für dein a.cloud',
+  'store.emptyFrontBody': 'Schau später wieder vorbei.',
   'store.emptyUpdates': 'Alles ist auf dem neuesten Stand',
   'store.unreachable': 'Einige Quellen konnten nicht vollständig geladen werden: {names}',
   'store.install': 'Installieren',

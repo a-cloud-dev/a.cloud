@@ -3,14 +3,18 @@ use std::collections::BTreeMap;
 use acloud_core::Cloud;
 use acloud_core::plugins::{
     DEFAULT_COMPONENT_SCOPE, INSTALLED_ARTWORK, InstalledPlugin, PluginArtwork, PluginRegistry,
+    is_known_capability,
 };
 use acloud_plugins::listing::Listing;
+use acloud_plugins::manifest::require_component_runtime;
 use acloud_plugins::{PluginManifest, RegistryIndex, RegistryPackageEntry};
 use axum::http::HeaderMap;
 use serde_json::Value;
 
 use super::language;
 use super::sync::owner;
+use super::views::permissions_of;
+use crate::services::component_runtime::ComponentRuntime;
 
 pub(crate) struct Offered {
     pub(crate) registry: PluginRegistry,
@@ -30,6 +34,7 @@ pub(crate) struct App {
     pub(crate) offered: Option<Offered>,
     pub(crate) has_page: bool,
     pub(crate) settings: BTreeMap<String, Value>,
+    pub(crate) needs_update: bool,
 }
 
 impl App {
@@ -51,10 +56,17 @@ pub(crate) fn manifest_of(record: &InstalledPlugin) -> Option<PluginManifest> {
 
 pub(crate) async fn load_for(
     cloud: &Cloud,
+    runtime: &ComponentRuntime,
     headers: &HeaderMap,
 ) -> Result<Catalog, acloud_core::Error> {
     let mut found = load(cloud).await?;
     found.language = language::preferred(headers, &found.language);
+    if let Ok(flight) = runtime.flight().await {
+        let left_out = flight.left_out().await;
+        for app in &mut found.apps {
+            app.needs_update = left_out.contains(&app.id);
+        }
+    }
     Ok(found)
 }
 
@@ -85,7 +97,7 @@ pub(crate) async fn load(cloud: &Cloud) -> Result<Catalog, acloud_core::Error> {
             serde_json::from_value(registry.cached_index_json.clone()).unwrap_or_default();
         highlighted = highlighted.or(index.highlighted);
         let stored = cloud.plugins.list_artwork(&owner(&registry.id)).await?;
-        for entry in index.packages {
+        for entry in index.packages.into_iter().filter(runs_here) {
             offer_entry(&mut apps, registry, entry, &stored);
         }
     }
@@ -103,6 +115,13 @@ pub(crate) async fn load(cloud: &Cloud) -> Result<Catalog, acloud_core::Error> {
         unreachable,
         language: instance.language,
     })
+}
+
+fn runs_here(entry: &RegistryPackageEntry) -> bool {
+    require_component_runtime(Some(&entry.runtime)).is_ok()
+        && permissions_of(&entry.scopes, &entry.http_hosts)
+            .iter()
+            .all(|asked| is_known_capability(&asked.capability))
 }
 
 fn installed_app(record: InstalledPlugin, kept: &[PluginArtwork]) -> App {
@@ -136,6 +155,7 @@ fn installed_app(record: InstalledPlugin, kept: &[PluginArtwork]) -> App {
         offered: None,
         has_page: false,
         settings: BTreeMap::new(),
+        needs_update: false,
     }
 }
 
@@ -158,6 +178,7 @@ fn offer_entry(
         offered: None,
         has_page: false,
         settings: BTreeMap::new(),
+        needs_update: false,
     });
     let source = app
         .installed

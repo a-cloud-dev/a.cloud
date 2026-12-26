@@ -1,3 +1,4 @@
+use std::collections::HashSet;
 use std::sync::Arc;
 
 use acloud_core::capabilities::{
@@ -62,6 +63,13 @@ impl Flight {
     pub(crate) async fn needs_update(&self, plugin: &str) -> bool {
         let lease = self.lease().await;
         lease.is_ok_and(|lease| lease.serving.left_out.contains(plugin))
+    }
+
+    pub(crate) async fn left_out(&self) -> HashSet<String> {
+        let lease = self.lease().await;
+        lease
+            .map(|lease| lease.serving.left_out.clone())
+            .unwrap_or_default()
     }
 
     pub(crate) async fn switch(

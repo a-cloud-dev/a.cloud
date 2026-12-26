@@ -2280,6 +2280,23 @@ route = "/login"
 control = "Form fields"
 
 [[feature]]
+id = "store.fits"
+area = "plugins"
+title = "The store offers only apps this server can run, an installed app that no longer fits says so, and a store without apps says it in a friendly sentence"
+status = "done"
+endpoints = []
+tests = [
+  "server/tests/component_http/store_front.rs::an_app_this_server_cannot_run_is_not_offered",
+  "server/tests/component_http/store_front.rs::an_installed_app_gets_no_update_this_server_cannot_run",
+  "server/tests/component_http/store_unfit.rs::an_app_that_no_longer_fits_is_left_out_and_the_others_run_on",
+  "server/resources/js/features/store/AppSettings.dom.test.tsx::an app that no longer fits says so and does not offer to open",
+  "server/resources/e2e/admin.spec.ts::a store without an app for this server says so in a friendly sentence",
+]
+[feature.ui]
+route = "/store"
+control = "App tiles"
+
+[[feature]]
 id = "store.install-refused"
 area = "plugins"
 title = "A refused install says why in plain words, with the words of the server behind Show details"

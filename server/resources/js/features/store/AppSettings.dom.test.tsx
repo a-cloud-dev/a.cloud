@@ -92,7 +92,7 @@ test('with nothing to save the button rests', async () => {
 })
 
 test('an installed app in the list names what it needs and leads there', async () => {
-  const card: StoreCardView = { id: 'harbour', name: 'Tides', summary: 'Shows tides', category: '', version: '1.0.0', iconUrl: null, screenshot: null, state: 'installed', isOff: false, openUrl: '/apps/harbour', needs: ['Harbour'] }
+  const card: StoreCardView = { id: 'harbour', name: 'Tides', summary: 'Shows tides', category: '', version: '1.0.0', iconUrl: null, screenshot: null, state: 'installed', isOff: false, openUrl: '/apps/harbour', needs: ['Harbour'], needsUpdate: false }
   const holder = await draw(<AppTile card={card} />)
 
   expect(holder.textContent).toContain('Tides still needs: Harbour')
@@ -101,9 +101,17 @@ test('an installed app in the list names what it needs and leads there', async (
 })
 
 test('an app that needs nothing shows its summary without a warning sign', async () => {
-  const card: StoreCardView = { id: 'harbour', name: 'Tides', summary: 'Shows tides', category: '', version: '1.0.0', iconUrl: null, screenshot: null, state: 'installed', isOff: false, openUrl: '/apps/harbour', needs: [] }
+  const card: StoreCardView = { id: 'harbour', name: 'Tides', summary: 'Shows tides', category: '', version: '1.0.0', iconUrl: null, screenshot: null, state: 'installed', isOff: false, openUrl: '/apps/harbour', needs: [], needsUpdate: false }
   const holder = await draw(<AppTile card={card} />)
 
   expect(holder.textContent).toContain('Shows tides')
   expect(holder.querySelector('[data-slot="warning-sign"]')).toBeNull()
+})
+
+test('an app that no longer fits says so and does not offer to open', async () => {
+  const card: StoreCardView = { id: 'harbour', name: 'Tides', summary: 'Shows tides', category: '', version: '1.0.0', iconUrl: null, screenshot: null, state: 'installed', isOff: false, openUrl: '/apps/harbour', needs: [], needsUpdate: true }
+  const holder = await draw(<AppTile card={card} />)
+
+  expect(holder.textContent).toContain('Does not run until it is updated. Its data is kept.')
+  expect(holder.querySelector('a[href="/apps/harbour"]')).toBeNull()
 })
