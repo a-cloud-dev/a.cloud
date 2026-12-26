@@ -17,7 +17,8 @@ async fn publish(
     let manifest = json!({"capabilities": {"scopes": [BLOBS]}});
     world
         .plugins
-        .stage_component_artifact(&ComponentStaging {
+        .installer
+        .stage(&ComponentStaging {
             artifact: ComponentArtifact {
                 plugin_id: plugin,
                 version,
@@ -59,11 +60,13 @@ async fn another_trusted_authority_cannot_take_over_a_plugin_and_its_grants(
     };
     world
         .plugins
-        .grant_component_capability(&grant, &app.digest, None)
+        .permissions
+        .grant(&grant, &app.digest, None)
         .await?;
     world
         .plugins
-        .set_component_authority("other", true, None)
+        .installer
+        .trust_authority("other", true, None)
         .await?;
     let takeover = publish(&world, "app", "2.0.0", "other").await;
     assert!(
@@ -81,7 +84,8 @@ async fn the_database_refuses_a_foreign_artifact_and_a_new_owner(db: PgPool) -> 
     world.stage(spec("app")).await?;
     world
         .plugins
-        .set_component_authority("other", true, None)
+        .installer
+        .trust_authority("other", true, None)
         .await?;
     let insert = sqlx::query(
         "INSERT INTO plugin_component_artifacts
@@ -107,7 +111,8 @@ async fn two_authorities_racing_for_a_new_plugin_leave_one_owner(db: PgPool) -> 
     for authority in ["left", "right"] {
         world
             .plugins
-            .set_component_authority(authority, true, None)
+            .installer
+            .trust_authority(authority, true, None)
             .await?;
     }
     for round in 0..ROUNDS {
@@ -132,13 +137,11 @@ async fn what_a_removed_app_left_behind_stays_with_its_publisher(db: PgPool) -> 
     world.stage(spec("app")).await?;
     world
         .plugins
-        .set_component_authority("other", true, None)
+        .installer
+        .trust_authority("other", true, None)
         .await?;
-    world
-        .plugins
-        .set_component_desired_enabled("app", false, None)
-        .await?;
-    world.plugins.uninstall_component("app", None).await?;
+    world.plugins.installer.want("app", false, None).await?;
+    world.plugins.installer.uninstall("app", None).await?;
 
     let stranger = publish(&world, "app", "2.0.0", "other").await;
 

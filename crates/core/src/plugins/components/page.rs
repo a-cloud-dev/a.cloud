@@ -5,7 +5,7 @@ use sqlx::PgConnection;
 
 use crate::error::Result;
 
-use super::super::Plugins;
+use super::super::Assets;
 use super::super::artwork::INSTALLED_ARTWORK;
 use super::assets::{StoredAsset, store_assets};
 
@@ -93,8 +93,8 @@ pub(crate) async fn page_versions(
         .collect())
 }
 
-impl Plugins {
-    pub async fn live_component_pages(&self, scope: &str) -> Result<Vec<LivePage>> {
+impl Assets {
+    pub async fn pages(&self, scope: &str) -> Result<Vec<LivePage>> {
         Ok(sqlx::query_as(
             "SELECT m.plugin_id, m.digest, m.generation, p.manifest_json, a.sha256 AS logo_digest,
                  coalesce(m.manifest_json -> 'apps', '[]'::jsonb) AS apps
@@ -113,11 +113,7 @@ impl Plugins {
         .await?)
     }
 
-    pub async fn component_page(
-        &self,
-        plugin: &str,
-        digest: &str,
-    ) -> Result<Option<ComponentPageRef>> {
+    pub async fn page(&self, plugin: &str, digest: &str) -> Result<Option<ComponentPageRef>> {
         Ok(sqlx::query_as(
             "SELECT manifest_json, bundle_digest, assets_digest FROM plugin_component_pages
              WHERE plugin_id = $1 AND digest = $2",
@@ -128,7 +124,7 @@ impl Plugins {
         .await?)
     }
 
-    pub async fn component_bundle(
+    pub async fn bundle(
         &self,
         plugin: &str,
         digest: &str,

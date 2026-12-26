@@ -167,10 +167,7 @@ async fn a_busy_app_can_still_be_switched_off() {
     let env = Env::new().await;
     let writing = hold_written(&env.cloud.db, NOTES).await.unwrap();
 
-    let switched = env
-        .cloud
-        .plugins
-        .set_component_desired_enabled(NOTES, false, None);
+    let switched = env.cloud.plugins.installer.want(NOTES, false, None);
     let done = tokio::time::timeout(Duration::from_secs(8), switched).await;
 
     writing.rollback().await.unwrap();

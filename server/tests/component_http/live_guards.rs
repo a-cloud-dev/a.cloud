@@ -84,7 +84,7 @@ impl Wiki {
 
     async fn of_an_open_app(editing: &mut Editing) -> Self {
         let cloud = editing.world.app.resolve::<Cloud>().await;
-        let installed = cloud.plugins.component_inventory().await;
+        let installed = cloud.plugins.inventory.components().await;
         let gallery = installed
             .expect("installed")
             .into_iter()

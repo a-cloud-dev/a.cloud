@@ -94,7 +94,8 @@ pub(crate) async fn registry_trust(
 ) -> Result<Redirect> {
     cloud
         .plugins
-        .set_component_registry_trust(&registry, input.trusted, Some(operator.user.id))
+        .installer
+        .trust_registry(&registry, input.trusted, Some(operator.user.id))
         .await?;
     Ok(Redirect::back())
 }
@@ -107,7 +108,8 @@ pub(crate) async fn desired_state(
 ) -> Result<Redirect> {
     cloud
         .plugins
-        .set_component_desired_enabled(&plugin, input.enabled, Some(operator.user.id))
+        .installer
+        .want(&plugin, input.enabled, Some(operator.user.id))
         .await?;
     Ok(Redirect::back())
 }
@@ -144,7 +146,8 @@ pub(crate) async fn subscription(
     };
     cloud
         .plugins
-        .set_component_subscription(
+        .permissions
+        .subscribe(
             DEFAULT_COMPONENT_SCOPE,
             &subscription,
             Some(operator.user.id),
@@ -168,7 +171,8 @@ pub(crate) async fn approval(
     };
     cloud
         .plugins
-        .set_component_approval(
+        .permissions
+        .approve(
             DEFAULT_COMPONENT_SCOPE,
             &edge,
             input.approved,
@@ -196,15 +200,9 @@ pub(crate) async fn grant(
             .digest
             .as_deref()
             .ok_or_else(|| Failure::invalid("digest", "required to grant"))?;
-        cloud
-            .plugins
-            .grant_component_capability(&grant, digest, actor)
-            .await
+        cloud.plugins.permissions.grant(&grant, digest, actor).await
     } else {
-        cloud
-            .plugins
-            .revoke_component_capability(&grant, actor)
-            .await
+        cloud.plugins.permissions.revoke(&grant, actor).await
     }
     .map_err(views::component_failure)?;
     Ok(Redirect::back())

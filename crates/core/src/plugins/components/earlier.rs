@@ -4,7 +4,7 @@ use sqlx::PgConnection;
 use crate::error::Result;
 use crate::secret::unix_now;
 
-use super::super::Plugins;
+use super::super::Assets;
 use super::assets::{AssetVariant, LiveAsset};
 use super::generations::Generation;
 
@@ -72,7 +72,7 @@ pub(super) async fn keep_replaced(tx: &mut PgConnection, generation: &Generation
     Ok(())
 }
 
-impl Plugins {
+impl Assets {
     pub async fn earlier_surface(
         &self,
         scope: &str,
@@ -90,7 +90,7 @@ impl Plugins {
             .await?)
     }
 
-    pub async fn earlier_asset(
+    pub async fn earlier(
         &self,
         scope: &str,
         plugin: &str,

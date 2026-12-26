@@ -82,6 +82,7 @@ impl Services {
         for artifact in order {
             let waiting = self
                 .plugins
+                .installer
                 .planned_migrations(&self.sql, &artifact.plugin, &artifact.digest)
                 .await
                 .map_err(failed(artifact))?;
@@ -98,6 +99,7 @@ impl Services {
         self.pending(order).await?;
         for artifact in order {
             self.plugins
+                .installer
                 .prepare_release_store(&self.sql, &artifact.plugin, &artifact.digest)
                 .await
                 .map_err(failed(artifact))?;

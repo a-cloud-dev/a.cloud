@@ -104,7 +104,8 @@ impl Engine {
     pub(super) async fn active_number(&self) -> Result<i64, RuntimeFailure> {
         self.cloud
             .plugins
-            .active_component_number(DEFAULT_COMPONENT_SCOPE)
+            .generations
+            .active_number(DEFAULT_COMPONENT_SCOPE)
             .await?
             .ok_or(RuntimeFailure::NoApps)
     }

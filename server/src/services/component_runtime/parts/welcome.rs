@@ -59,7 +59,8 @@ impl Welcome {
             let reaching: Vec<&str> = reaching.into_iter().collect();
             let plugins = &cloud.plugins;
             plugins
-                .allowed_outgoing(DEFAULT_COMPONENT_SCOPE, &reaching)
+                .permissions
+                .outgoing(DEFAULT_COMPONENT_SCOPE, &reaching)
                 .await?
         };
         Ok(Self {

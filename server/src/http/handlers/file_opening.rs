@@ -132,7 +132,8 @@ async fn template(cloud: &Cloud, scope: &str, opening: &Opening, path: &str) -> 
     let digest = opening.assets_digest.as_deref().ok_or_else(not_found)?;
     let asset = cloud
         .plugins
-        .live_asset(scope, &opening.app.id, digest, AssetVariant::Sealed, path)
+        .assets
+        .find(scope, &opening.app.id, digest, AssetVariant::Sealed, path)
         .await?
         .ok_or_else(not_found)?;
     let size = u64::try_from(asset.size).map_err(|_| not_found())?;

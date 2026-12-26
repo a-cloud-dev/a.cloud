@@ -29,7 +29,8 @@ impl Engine {
     ) -> Result<(String, ComponentPageRef), RuntimeFailure> {
         let plugins = &self.cloud.plugins;
         let digest = plugins
-            .live_component_digest(caller.scope.as_str(), lease.serving.number, plugin)
+            .generations
+            .digest_of(caller.scope.as_str(), lease.serving.number, plugin)
             .await?
             .ok_or(RuntimeFailure::NoEndpoint)?;
         let entry = EntryRequest {
@@ -45,7 +46,8 @@ impl Engine {
             .await
             .map_err(denied)?;
         let page = plugins
-            .component_page(plugin, &digest)
+            .assets
+            .page(plugin, &digest)
             .await?
             .ok_or(RuntimeFailure::NoEndpoint)?;
         Ok((digest, page))
@@ -95,7 +97,7 @@ impl ComponentRuntime {
 
 impl Flight {
     pub(crate) async fn logo_of(&self, plugin: &str) -> Result<Option<String>, RuntimeFailure> {
-        let found = self.engine().cloud.plugins.logo(plugin).await?;
+        let found = self.engine().cloud.plugins.artwork.logo(plugin).await?;
         Ok(found.map(|file| logo_address(plugin, &file.sha256)))
     }
 
@@ -129,12 +131,14 @@ impl Flight {
         let (digest, _) = engine.open_page(&lease, plugin, caller).await?;
         let plugins = &engine.cloud.plugins;
         let active = plugins
-            .component_bundle(plugin, &digest, bundle_digest)
+            .assets
+            .bundle(plugin, &digest, bundle_digest)
             .await?;
         if let Some(bundle) = active {
             return Ok(bundle);
         }
         plugins
+            .assets
             .earlier_bundle(caller.scope.as_str(), plugin, bundle_digest)
             .await?
             .ok_or(RuntimeFailure::NoEndpoint)

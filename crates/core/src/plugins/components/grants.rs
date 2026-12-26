@@ -4,7 +4,7 @@ use sqlx::PgConnection;
 use crate::secret::unix_now;
 use acloud_base::rights::commit_rights;
 
-use super::super::Plugins;
+use super::super::Permissions;
 use super::audit::record;
 use super::capabilities::CAPABILITIES;
 use super::check_scope;
@@ -97,8 +97,8 @@ impl ComponentGrant<'_> {
     }
 }
 
-impl Plugins {
-    pub async fn grant_component_capability(
+impl Permissions {
+    pub async fn grant(
         &self,
         grant: &ComponentGrant<'_>,
         digest: &str,
@@ -113,7 +113,7 @@ impl Plugins {
         Ok(())
     }
 
-    pub async fn revoke_component_capability(
+    pub async fn revoke(
         &self,
         grant: &ComponentGrant<'_>,
         actor: Option<i64>,
@@ -154,7 +154,7 @@ impl Plugins {
         Ok(())
     }
 
-    pub async fn component_capability(
+    pub async fn holds(
         &self,
         scope: &str,
         generation: i64,

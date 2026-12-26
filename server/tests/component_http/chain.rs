@@ -23,7 +23,9 @@ pub(crate) async fn restrict(world: &World, plugin: &str) {
         .save_policies(&policies)
         .await
         .expect("policies");
-    cloud.plugins.settle_newest().await.expect("settled");
+    acloud_base::rights::settle_newest(&cloud.db)
+        .await
+        .expect("settled");
 }
 
 async fn call_from(world: &World, zone: &str) -> u16 {

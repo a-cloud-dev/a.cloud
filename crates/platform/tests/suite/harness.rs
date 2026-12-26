@@ -143,7 +143,8 @@ pub async fn install(cloud: &Cloud, plugin: &str) -> ArtifactRef {
     let artifact = stage(cloud, plugin, "1.0.0", &manifest()).await.unwrap();
     cloud
         .plugins
-        .set_component_desired_enabled(plugin, true, None)
+        .installer
+        .want(plugin, true, None)
         .await
         .unwrap();
     artifact
@@ -175,7 +176,8 @@ async fn grant_signing(cloud: &Cloud, artifact: &ArtifactRef, name: &str) {
     };
     cloud
         .plugins
-        .grant_component_capability(&signing, &artifact.digest, None)
+        .permissions
+        .grant(&signing, &artifact.digest, None)
         .await
         .unwrap();
 }
@@ -186,16 +188,18 @@ pub async fn activate(cloud: &Cloud, artifacts: &[ArtifactRef]) -> i64 {
         for (source, name) in SUBSCRIBED {
             let approved = subscription(artifact, source, name);
             plugins
-                .set_component_subscription(SCOPE, &approved, None)
+                .permissions
+                .subscribe(SCOPE, &approved, None)
                 .await
                 .unwrap();
         }
     }
     let generation = plugins
-        .activate_component_generation(&Activation {
+        .generations
+        .activate(&Activation {
             scope: SCOPE,
             artifacts,
-            expected_revision: plugins.component_revision(SCOPE).await.unwrap(),
+            expected_revision: plugins.generations.revision(SCOPE).await.unwrap(),
             cutover: Cutover::Drain,
             actor: None,
         })
@@ -214,7 +218,8 @@ pub async fn activate(cloud: &Cloud, artifacts: &[ArtifactRef]) -> i64 {
                 resource: None,
             };
             plugins
-                .grant_component_capability(&grant, &artifact.digest, None)
+                .permissions
+                .grant(&grant, &artifact.digest, None)
                 .await
                 .unwrap();
         }
@@ -229,7 +234,8 @@ pub async fn activate(cloud: &Cloud, artifacts: &[ArtifactRef]) -> i64 {
                 resource: Some(host),
             };
             plugins
-                .grant_component_capability(&grant, &artifact.digest, None)
+                .permissions
+                .grant(&grant, &artifact.digest, None)
                 .await
                 .unwrap();
         }

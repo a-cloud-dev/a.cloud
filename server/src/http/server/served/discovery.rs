@@ -19,7 +19,8 @@ impl Served {
         let claims = match self
             .cloud
             .plugins
-            .principal_claims(DEFAULT_COMPONENT_SCOPE)
+            .inventory
+            .claims(DEFAULT_COMPONENT_SCOPE)
             .await
         {
             Ok(claims) if claims.is_empty() => return claims,

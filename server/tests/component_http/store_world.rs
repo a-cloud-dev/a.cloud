@@ -307,18 +307,23 @@ impl World {
     pub async fn traces(&self) -> (Value, usize) {
         let cloud = self.app.resolve::<acloud_core::Cloud>().await;
         let plugins = &cloud.plugins;
-        let inventory = plugins.component_inventory().await.expect("inventory");
-        let grants = plugins.component_grants("default").await.expect("grants");
+        let inventory = plugins.inventory.components().await.expect("inventory");
+        let grants = plugins
+            .permissions
+            .granted("default")
+            .await
+            .expect("grants");
         let approvals = plugins
-            .component_approvals("default")
+            .permissions
+            .approved("default")
             .await
             .expect("approvals");
         let rows = json!({
-            "plugins": plugins.list_plugins().await.expect("plugins").len(),
+            "plugins": plugins.inventory.plugins().await.expect("plugins").len(),
             "artifacts": inventory.len(),
             "grants": grants.len(),
             "approvals": approvals.len(),
-            "revision": plugins.component_revision("default").await.expect("revision"),
+            "revision": plugins.generations.revision("default").await.expect("revision"),
         });
         (rows, count_files(&self.database.blob_directory()))
     }

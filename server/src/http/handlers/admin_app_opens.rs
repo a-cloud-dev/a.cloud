@@ -60,7 +60,12 @@ pub(crate) async fn set(
     Valid(input): Valid<DefaultForAllInput>,
 ) -> Result<Redirect> {
     let not_found = || Failure::from(laravel::abort(404));
-    let record = cloud.plugins.get_plugin(&id).await?.ok_or_else(not_found)?;
+    let record = cloud
+        .plugins
+        .inventory
+        .plugin(&id)
+        .await?
+        .ok_or_else(not_found)?;
     if !extensions(&record).contains(&input.extension) {
         return Err(not_found());
     }

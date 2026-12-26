@@ -4,7 +4,7 @@ use sqlx::PgConnection;
 
 use crate::secret::unix_now;
 
-use super::super::Plugins;
+use super::super::Generations;
 use super::resolve::{
     ArtifactRef, BoundEdge, ComponentCandidate, ComponentEdge, ComponentImport, Graph,
 };
@@ -311,8 +311,8 @@ pub(super) fn is_same(approved: &ComponentEdge, bound: &BoundEdge) -> bool {
         && approved.provider_digest == bound.provider_digest
 }
 
-impl Plugins {
-    pub async fn component_revision(&self, scope: &str) -> crate::Result<i64> {
+impl Generations {
+    pub async fn revision(&self, scope: &str) -> crate::Result<i64> {
         let revision: Option<i64> =
             sqlx::query_scalar("SELECT revision FROM plugin_component_scopes WHERE scope = $1")
                 .bind(scope)
@@ -321,10 +321,7 @@ impl Plugins {
         Ok(revision.unwrap_or(0))
     }
 
-    pub async fn active_component_generation(
-        &self,
-        scope: &str,
-    ) -> crate::Result<Option<Generation>> {
+    pub async fn active(&self, scope: &str) -> crate::Result<Option<Generation>> {
         let mut tx = self
             .db
             .begin_with("BEGIN ISOLATION LEVEL REPEATABLE READ READ ONLY")
