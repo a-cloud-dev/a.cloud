@@ -74,7 +74,7 @@ fn a_service_with_a_published_port_starts_once() {
             .and_then(|rest| rest.split("\n\n").next())
             .expect("service");
         assert!(text.contains(":8080\""), "{service} publishes no port");
-        assert!(text.contains("_REPLICAS:-1}"), "{service} starts several");
+        assert!(!text.contains("replicas:"), "{service} may start several");
     }
 }
 

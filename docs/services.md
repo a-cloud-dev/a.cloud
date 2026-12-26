@@ -10,7 +10,23 @@ One repository, one version, one release. A service that faces hostile input or 
 | embed | embeddings and reranker for search | no | `deploy/compose.embed.yml`, `deploy/embed.md` |
 | db | PostgreSQL | yes | `deploy/compose.yml` |
 
-`deploy/docker-compose.enterprise.yml` and `deploy/helm` run the cloud image several times with different roles (`ACLOUD_ROLES`, `ACLOUD_ZONE`). Both need an S3 bucket that exists already: a.cloud does not create it. The Compose file publishes one port for each of its two web services, so each runs once; set `TRUSTED_PROXIES` to the address of the reverse proxy in front of them.
+## Several servers: a trial, not for real data
+
+`deploy/docker-compose.enterprise.yml` runs the cloud image several times with different roles: one for the apps in the open network, one for files, administration and apps in the internal one, one for search. Files go to S3, events over NATS. **Do not keep real data in it:** with files in S3 (`BLOB_BACKEND=s3`) these parts do not work yet, because they look for the file on the disk of the server:
+
+- `backup:create` refuses: there is no backup.
+- Search does not find the text inside files, only their names.
+- Previews and the download of several files as a zip fail.
+
+And in this setup:
+
+- Create the bucket (`S3_BUCKET`, else `acloud-blobs`) yourself before the first upload.
+- Add `S3_ACCESS_KEY` and `S3_SECRET_KEY` to the `deploy/.env` that `setup.sh` wrote, and `TRUSTED_PROXIES` with the address of your reverse proxy.
+- A file must fit into `/data` of the server that receives it, 256 MB together with everything else there.
+- Run one server for files, not several: the pieces of a large upload stay with the server that got them.
+- Agents (`/mcp`) are not served, no service has the role `mcp`.
+
+For real use take `deploy/compose.yml`.
 
 The private network is not the protection. Only the reverse proxy is published.
 
