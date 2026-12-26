@@ -7,7 +7,7 @@ import { useT } from '@/i18n'
 import { Frame } from '@/ui/Box'
 import { Button } from '@/ui/Button'
 import { Properties, Property, StatusChip } from '@/ui/kit'
-import { notify } from '@/ui/hooks/snackbar'
+import { notify } from '@/ui/dom/snackbar'
 import { AiVisualBlockView } from './AiVisualBlockView'
 
 function toneOf(raw: string | null | undefined): 'success' | 'error' | 'warning' | 'neutral' {

@@ -1,7 +1,7 @@
 import type { ReactElement } from 'react'
 import { PLUGIN_ICON_GLYPHS } from '@/ui/pluginIcons'
 import { Avatar } from '@/ui/Avatar'
-import type { NavTab } from '@/ui/hooks/appBar'
+import type { NavTab } from '@/ui/appBar'
 import type { BottomItem } from './BottomNav'
 
 export function asBottom({ icon, colour, press, ...tab }: NavTab, run?: (id: number) => void): BottomItem {

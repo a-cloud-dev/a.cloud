@@ -1,7 +1,7 @@
 import { CopyIcon } from 'lucide-react'
 import { useT } from '@/i18n'
-import { copyText } from '@/ui/hooks/clipboard'
-import { notify, notifyError } from '@/ui/hooks/snackbar'
+import { copyText } from '@/ui/dom/clipboard'
+import { notify, notifyError } from '@/ui/dom/snackbar'
 import { IconButton } from '@/ui/Button'
 
 export function CopyButton({ text }: { text: string }) {

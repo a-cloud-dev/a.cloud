@@ -53,7 +53,7 @@ The server listens on `0.0.0.0:8080` inside the container and is published on `1
 
 To check the installation from the outside: `cargo xtask smoke http://localhost:8080` (needs a Rust toolchain) signs in, uploads, downloads, shares and connects a client the way the Nextcloud app does.
 
-Settings the server reads: `DATABASE_URL`, `DATA_DIR`, `APP_URL`, `APP_KEY`, `TRUSTED_PROXIES`, `PRODUCT_NAME`, `DB_MAX_CONNECTIONS`. Sessions and the cache live in PostgreSQL, so several replicas can share one database. Replicas also need the same `DATA_DIR`:
+Settings the server reads: `DATABASE_URL`, `DATA_DIR`, `APP_URL`, `APP_KEY`, `TRUSTED_PROXIES`, `PRODUCT_NAME`, `SOURCE_URL`, `DB_MAX_CONNECTIONS`. If you run a changed version, set `SOURCE_URL` to the address of your source code: the page "About a.cloud" links to it, as section 13 of the AGPL asks. Sessions and the cache live in PostgreSQL, so several replicas can share one database. Replicas also need the same `DATA_DIR`:
 
 ```sh
 docker compose -f deploy/compose.yml -f deploy/compose.traefik.yml up -d --scale acloud=3
@@ -72,6 +72,19 @@ docker compose -f deploy/compose.yml -f deploy/compose.build.yml up -d --build
 ```
 
 The server build needs about 2 GB of free memory per compiler job (`ACLOUD_BUILD_JOBS`, 4 by default). The release image workflows (`.github/workflows/image.yml` and `db-image.yml`) do not run while GitHub Actions is switched off, so pushing a version tag currently publishes nothing (see `docs/ci.md`).
+
+### Licences
+
+a.cloud is AGPL-3.0-or-later, see `LICENSE` and `NOTICE`. `THIRD-PARTY-LICENCES.txt` holds the licence texts of all foreign software in the images and goes into each of them; the page "About a.cloud" links to it. After a change of a lock file run `cargo xtask licences` and commit the file, `cargo xtask verify` says when it no longer fits. What no lock file knows stands in `vendor/acloud-licences/data/list.toml`, a copy of the same crate in the SDK.
+
+A signed-in person also finds there the texts packed with each app they may open.
+
+The embed image is not published yet, the reason stands there at `held`. Built at home, it links the ONNX Runtime itself.
+
+Known about two parts:
+
+- `hayro-font` 0.6.0 reads fonts in PDF files. Its package says MIT OR Apache-2.0 and does not say where its tables come from. `glyph_names.rs` has all 4281 names of the Adobe Glyph List (BSD-3-Clause, the text is in the file) and 127 more, `tex_glyph_names.rs` has 282 names, `metrics.rs` has the widths of the 14 standard fonts. The origin of the 127, the 282 and the widths is not known.
+- The database image stands on the PostgreSQL image on Alpine Linux, see `docs/database-image.md`.
 
 ### Sending mail
 

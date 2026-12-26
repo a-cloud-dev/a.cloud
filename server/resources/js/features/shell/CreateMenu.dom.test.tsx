@@ -2,7 +2,7 @@ import { FolderPlusIcon } from 'lucide-react'
 import { act } from 'react'
 import { createRoot, type Root } from 'react-dom/client'
 import { afterEach, beforeEach, expect, test } from 'vitest'
-import { useContributeNewEntries } from '@/ui/hooks/newEntries'
+import { useContributeNewEntries } from '@/ui/newEntries'
 import type { MenuEntry } from '@/ui/Menu'
 import { CreateMenu } from './CreateMenu'
 

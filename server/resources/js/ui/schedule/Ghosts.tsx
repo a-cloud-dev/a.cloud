@@ -1,13 +1,13 @@
 import { useSyncExternalStore } from 'react'
+import { useT } from '@/i18n'
 import { cn } from '../cn'
 import type { Signal } from '../theme/signal'
 import { LANE_HEIGHT } from './AllDayRow'
 import { SignalBar } from './chip'
 import { useScheduleText } from './context'
 import { allDaySpan, minuteLabel, previewSegments } from './geometry'
-import { intervalOf } from './gridInteraction'
 import { intervalOfSpan, type Item } from './items'
-import type { Interval } from './machine'
+import { previewOf, type Interval } from './machine'
 import type { MachineStore } from './machineStore'
 import type { ScheduleDraft, ScheduleSpan } from './types'
 
@@ -22,12 +22,13 @@ type Common = {
 const ghostClass = 'pointer-events-none absolute z-5 box-border overflow-hidden rounded-sm border border-primary bg-background pr-1.5 pl-2.5 pt-0.5 text-xs leading-4 shadow-md'
 
 function useGhost({ store, items, newColor, draft }: Common): { interval: Interval | null; title: string; color: Signal; copy: boolean } {
-  const { labels, zone } = useScheduleText()
+  const { zone } = useScheduleText()
+  const t = useT()
   const state = useSyncExternalStore(store.subscribe, store.get, store.get)
-  const live = intervalOf(state)
-  if (!live) return { interval: draft ? intervalOfSpan(draft, zone) : null, title: draft?.title || labels.untitled, color: draft?.color ?? newColor, copy: false }
+  const live = previewOf(state)
+  if (!live) return { interval: draft ? intervalOfSpan(draft, zone) : null, title: draft?.title || t('plugin.calendar.untitled'), color: draft?.color ?? newColor, copy: false }
   const entry = state.kind === 'moving' || state.kind === 'resizing' ? items.get(state.id)?.entry : undefined
-  return { interval: live, title: entry?.title || labels.untitled, color: entry?.color ?? newColor, copy: state.kind === 'moving' && state.copy }
+  return { interval: live, title: entry?.title || t('plugin.calendar.untitled'), color: entry?.color ?? newColor, copy: state.kind === 'moving' && state.copy }
 }
 
 export function TimedGhosts(props: Common & { hourHeight: number; suggestion: ScheduleSpan | null }) {

@@ -17,10 +17,10 @@ pub use write::Keep;
 const BORROW: &str = "INSERT INTO plugin_blobs
     (id, tenant, plugin_id, blob, name, media_type, size, created_at, is_borrowed)
     VALUES ($1, $2, $3, $4, $5, $6, $7, $8, true)";
-const GIVEN: &str = "SELECT node_id FROM plugin_file_grants g
+const GIVEN: &str = "SELECT DISTINCT node_id FROM plugin_file_grants g
     JOIN nodes n ON n.id = g.node_id
     WHERE g.tenant = $1 AND g.plugin_id = $2 AND g.node_id > $3 AND (n.is_dir OR NOT $4)
-    ORDER BY node_id";
+    ORDER BY node_id LIMIT $5";
 
 const MAX_PAGE: u32 = 200;
 const MAX_BORROWED_PER_CALL: usize = 64;
@@ -115,27 +115,28 @@ impl Capabilities {
         folder: Option<&str>,
         (after, limit): (Option<&str>, u32),
     ) -> CapabilityResult<FilePage> {
-        let limit = limit.clamp(1, MAX_PAGE) as usize;
+        let limit = limit.clamp(1, MAX_PAGE);
         let Some(folder) = folder else {
-            return self.given_entries(invocation, (after, limit)).await;
+            let page = (after, limit as usize);
+            return self.given_entries(invocation, page).await;
         };
         let access = self.file_access(invocation, node_of(folder)?).await?;
         if !access.entry.node.is_dir {
             return Err(CapabilityError::Invalid("not a folder".into()));
         }
+        let after = after.and_then(|after| after.split('\0').next());
+        let asked = (after.unwrap_or_default(), i64::from(limit) + 1);
         let found = self
             .files()?
-            .children(access.viewer, access.entry.node.id)
+            .children_page(access.viewer, access.entry.node.id, asked)
             .await
             .map_err(refused)?;
         let mut entries: Vec<PluginEntry> = found
             .iter()
-            .filter(|entry| after.is_none_or(|after| entry.name.as_str() > after))
-            .take(limit + 1)
             .map(|entry| PluginEntry::shown(entry, access.writes(entry)))
             .collect();
-        let has_more = entries.len() > limit;
-        entries.truncate(limit);
+        let has_more = entries.len() > limit as usize;
+        entries.truncate(limit as usize);
         let next = entries
             .last()
             .filter(|_| has_more)
@@ -170,34 +171,34 @@ impl Capabilities {
         only_folders: bool,
     ) -> CapabilityResult<(Vec<FolderGrant>, Option<String>)> {
         let after = after.map(node_of).transpose()?.unwrap_or_default();
-        let rows: Vec<i64> = sqlx::query_scalar(GIVEN)
-            .bind(&invocation.tenant)
-            .bind(&invocation.plugin)
-            .bind(after)
-            .bind(only_folders)
-            .fetch_all(&self.db)
-            .await?;
+        let mut after = after;
         let mut found: Vec<FolderGrant> = Vec::new();
-        for node in rows {
-            if found.last().is_some_and(|last| last.folder.id == node) {
-                continue;
+        loop {
+            let nodes: Vec<i64> = sqlx::query_scalar(GIVEN)
+                .bind(&invocation.tenant)
+                .bind(&invocation.plugin)
+                .bind(after)
+                .bind(only_folders)
+                .bind(i64::try_from(limit + 1).unwrap_or(i64::MAX))
+                .fetch_all(&self.db)
+                .await?;
+            let mut seen = self.file_access_each(invocation, &nodes).await?;
+            for access in nodes.iter().filter_map(|node| seen.remove(node)) {
+                if found.len() == limit {
+                    let next = found.last().map(|last| last.folder.id.to_string());
+                    return Ok((found, next));
+                }
+                found.push(FolderGrant {
+                    folder: PluginEntry::shown(&access.entry, access.is_writable()),
+                    person: access.grantor,
+                    since: access.since,
+                });
             }
-            let access = match self.file_access(invocation, node).await {
-                Ok(access) => access,
-                Err(CapabilityError::NotFound) => continue,
-                Err(error) => return Err(error),
-            };
-            if found.len() == limit {
-                let next = found.last().map(|last| last.folder.id.to_string());
-                return Ok((found, next));
+            match nodes.last() {
+                Some(&last) if nodes.len() > limit => after = last,
+                _ => return Ok((found, None)),
             }
-            found.push(FolderGrant {
-                folder: PluginEntry::shown(&access.entry, access.is_writable()),
-                person: access.grantor,
-                since: access.since,
-            });
         }
-        Ok((found, None))
     }
 
     pub async fn open_file(

@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState, type KeyboardEvent } from 'react'
 import { frame } from '../timers'
-import { usePrefersReducedMotion } from './useMediaQuery'
+import { useMediaQuery } from './useMediaQuery'
 
 export type Reach = { back: boolean; forward: boolean }
 
@@ -13,7 +13,7 @@ export function reachOf(left: number, width: number, total: number): Reach {
 export function useScrollReach<T extends HTMLElement = HTMLUListElement>(count: number) {
   const ref = useRef<T>(null)
   const [reach, setReach] = useState<Reach>({ back: false, forward: false })
-  const isReduced = usePrefersReducedMotion()
+  const isReduced = useMediaQuery('(prefers-reduced-motion: reduce)')
   useEffect(() => {
     const element = ref.current
     if (!element) return

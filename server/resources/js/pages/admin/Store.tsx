@@ -1,5 +1,4 @@
 import { Head } from '@inertiajs/react'
-import type { ReactNode } from 'react'
 import type { ComponentEngineView, PluginStoreView } from '@/types/api'
 import SuiteLayout from '@/layouts/SuiteLayout'
 import { ShopPage } from '@/features/plugins'
@@ -15,4 +14,4 @@ export default function Store({ store, engine }: { store: PluginStoreView; engin
   )
 }
 
-Store.layout = (page: ReactNode) => <SuiteLayout>{page}</SuiteLayout>
+Store.layout = SuiteLayout

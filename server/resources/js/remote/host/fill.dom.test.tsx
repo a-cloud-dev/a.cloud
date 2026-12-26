@@ -2,7 +2,7 @@ import { afterEach, describe, expect, test, vi } from 'vitest'
 import { act } from 'react'
 import { createRoot } from 'react-dom/client'
 import type { WireNode } from '@a-cloud/ui/protocol'
-import { useAppBar } from '@/ui/hooks/appBar'
+import { useAppBar } from '@/ui/appBar'
 import { cleanup, draw } from './testing.dom.tsx'
 
 vi.mock('@inertiajs/react', async (original) => ({ ...(await original<typeof import('@inertiajs/react')>()), Head: () => null }))

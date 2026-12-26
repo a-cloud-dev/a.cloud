@@ -2,7 +2,7 @@ import type { RibbonTab } from '@a-cloud/ui/ribbon'
 import { Button } from '../Button'
 import { SIGNAL_BG } from '../theme/signal'
 import { cn } from '../shadcn/utils'
-import { tabKeys } from '../hooks/useTabKeys'
+import { tabKeys } from './tabKeys'
 
 type Props = { tabs: readonly RibbonTab[]; active: string | undefined; panel: string; label: string; file?: string; onFile: () => void; onPick: (id: string) => void; onFold?: () => void }
 

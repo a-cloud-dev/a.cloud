@@ -1,9 +1,11 @@
+mod about;
 mod account_profile;
 mod accounts;
 mod admin_health;
 mod admin_users;
 mod agents;
 mod archive;
+mod assistant;
 #[path = "audit/main.rs"]
 mod audit;
 mod backup_cli;
@@ -15,6 +17,7 @@ mod component_http;
 mod compression;
 mod csp;
 mod deploy;
+mod file_actions;
 mod file_activity;
 mod file_comments;
 mod file_previews;
@@ -26,12 +29,16 @@ mod home;
 mod iam;
 mod instance_settings;
 mod interface_fixes;
+mod language_file;
 mod network_zones;
 mod news_stream;
 mod nextcloud;
+#[path = "overlap/main.rs"]
+mod overlap;
 mod pages;
 mod paging;
 mod places;
+mod read_denied;
 mod registries;
 #[path = "binary_http/running.rs"]
 mod running;
@@ -41,6 +48,7 @@ mod second_factor;
 mod sending;
 mod sharing;
 mod shell;
+mod sign_in_return;
 #[path = "sso/main.rs"]
 mod sso;
 mod support;

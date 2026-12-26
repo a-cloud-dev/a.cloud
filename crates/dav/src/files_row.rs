@@ -50,7 +50,7 @@ fn mount_type(entry: &Entry) -> &'static str {
 }
 
 fn has_preview(entry: &Entry) -> bool {
-    !entry.node.is_dir && PREVIEW_MIMES.contains(&entry.node.mime.as_str())
+    entry.node.blob.is_some() && PREVIEW_MIMES.contains(&entry.node.mime.as_str())
 }
 
 impl FileRow<'_> {

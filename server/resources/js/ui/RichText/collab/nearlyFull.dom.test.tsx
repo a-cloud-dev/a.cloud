@@ -2,12 +2,10 @@ import { afterEach, expect, test } from 'vitest'
 import { DOCUMENT_BYTES } from '@a-cloud/ui/protocol'
 import { insertText } from '../commands/insert'
 import { bytesIn } from '../document/size'
-import { richTextLabels } from '../labels'
 import type { DocNode } from '../model/wire'
 import { createLiveText, type LiveText } from './live'
 import { TestRoom } from './testing/testRoom'
 
-const labels = richTextLabels((key) => key)
 const FRAME = 400
 let opened: LiveText[] = []
 let names = 0
@@ -18,7 +16,7 @@ const text = (characters: number): DocNode => ({ type: 'doc', content: [{ type: 
 async function enter(room: TestRoom, value: DocNode) {
   const told: (DocNode | null)[] = []
   const refused: string[] = []
-  const live = createLiveText({ place: 'draft/1', join: room.join(`m${++names}`), value: () => value, labels: () => labels, onSave: (next) => told.push(next), onRefused: () => undefined, newName: () => `b${++names}` })
+  const live = createLiveText({ place: 'draft/1', join: room.join(`m${++names}`), value: () => value, onSave: (next) => told.push(next), onRefused: () => undefined, newName: () => `b${++names}` })
   opened = [...opened, live]
   live.collab.start()
   await wait()

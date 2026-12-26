@@ -1,6 +1,6 @@
 import { renderToStaticMarkup } from 'react-dom/server'
 import { describe, expect, test } from 'vitest'
-import { clampPaneWidth, parsePaneWidth } from './hooks/usePaneResize'
+import { clampPaneWidth, parsePaneWidth } from './usePaneResize'
 import { ResizablePane } from './ResizablePane'
 
 describe('ResizablePane', () => {

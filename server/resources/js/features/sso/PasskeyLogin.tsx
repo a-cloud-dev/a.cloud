@@ -3,7 +3,7 @@ import { router } from '@inertiajs/react'
 import { identityApi } from '@/http/identity'
 import { useT } from '@/i18n'
 import { Button } from '@/ui/Button'
-import { getPasskey } from '@/ui/hooks/passkey'
+import { getPasskey } from '@/ui/dom/passkey'
 
 export function PasskeyLogin({ login }: { login: string }) {
   const t = useT()

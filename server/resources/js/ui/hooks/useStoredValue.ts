@@ -1,11 +1,7 @@
 import { useSyncExternalStore } from 'react'
+import { createSignal } from '../store'
 
-const listeners = new Set<() => void>()
-
-function subscribe(listener: () => void): () => void {
-  listeners.add(listener)
-  return () => listeners.delete(listener)
-}
+const written = createSignal()
 
 export function readStored(key: string): string | null {
   return localStorage.getItem(key)
@@ -13,11 +9,11 @@ export function readStored(key: string): string | null {
 
 export function writeStored(key: string, value: string): void {
   localStorage.setItem(key, value)
-  listeners.forEach((listener) => listener())
+  written.tell()
 }
 
 export function useStoredValue(key: string, fallback: string): string {
-  return useSyncExternalStore(subscribe, () => localStorage.getItem(key) ?? fallback, () => fallback)
+  return useSyncExternalStore(written.subscribe, () => localStorage.getItem(key) ?? fallback, () => fallback)
 }
 
 export function browserLanguage(): string {

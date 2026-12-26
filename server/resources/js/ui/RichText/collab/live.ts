@@ -1,12 +1,11 @@
 import * as Y from 'yjs'
-import { documentLanguage } from '../../hooks/documentLanguage'
+import { documentLanguage } from '../../dom/documentLanguage'
 import { later } from '../../timers'
-import { followLink } from '../../hooks/followLink'
+import { followLink } from '../../dom/followLink'
 import { repairDocument } from '../document/repair'
 import { RichTextSession } from '../document/session'
 import { isTooLong } from '../document/size'
 import { validateDocument, type Problem } from '../document/validate'
-import type { RichTextLabels } from '../labels'
 import type { DocNode } from '../model/wire'
 import { placeIn } from './ownPlace'
 import { collabPlugins, contentOf, seedUpdate } from './plugins'
@@ -20,7 +19,6 @@ export type LiveSources = {
   place: string
   join: CollabJoin
   value: () => DocNode | null
-  labels: () => RichTextLabels
   onSave: (value: DocNode | null) => void
   onRefused: (problem: Problem) => void
   newName: () => string
@@ -29,7 +27,7 @@ export type LiveSources = {
 export type LiveEditor = { presence: Presence; text: RichTextSession; isBack: boolean }
 
 function sessionOf(sources: LiveSources, shared?: SharedEditing): RichTextSession {
-  return new RichTextSession({ value: sources.value(), readOnly: shared === undefined, labels: sources.labels(), lang: documentLanguage(), onNavigate: followLink, shared })
+  return new RichTextSession({ value: sources.value(), readOnly: shared === undefined, lang: documentLanguage(), onNavigate: followLink, shared })
 }
 
 function seedOf(sources: LiveSources): Uint8Array {

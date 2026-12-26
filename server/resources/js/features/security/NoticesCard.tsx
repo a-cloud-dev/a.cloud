@@ -18,7 +18,7 @@ export function NoticesCard({ notices }: { notices: NoticeView[] }) {
       description={t('notices.body')}
       actions={
         unread ? (
-          <Button variant="outlined" compact onClick={() => router.post('/account/notices/read', {}, { preserveScroll: true })}>
+          <Button variant="outlined" compact onClick={() => router.post('/account/notices/read', {}, { preserveScroll: true, only: ['security', 'notifications'] })}>
             {t('notices.read')}
           </Button>
         ) : null

@@ -30,6 +30,7 @@ COPY crates crates
 COPY server server
 COPY xtask xtask
 COPY vendor vendor
+COPY THIRD-PARTY-LICENCES.txt ./
 RUN --mount=type=cache,id=acloud-cargo-registry,target=/usr/local/cargo/registry \
     --mount=type=cache,id=acloud-target-${TARGETARCH},target=/src/target \
     cargo build --profile ${PROFILE} --locked --package acloud --package acloud-render --package acloud-extract --package acloud-runtime \
@@ -54,6 +55,7 @@ COPY --from=builder /out/acloud-extract /app/acloud-extract
 COPY --from=builder /out/acloud-compile /app/acloud-compile
 COPY --from=web /src/server/public /app/public
 COPY server/resources/views /app/resources/views
+COPY LICENSE NOTICE THIRD-PARTY-LICENCES.txt /app/
 COPY --from=layout --chown=65532:65532 /layout/app/storage /app/storage
 COPY --from=layout --chown=65532:65532 /layout/data /data
 ENV APP_BASE_PATH=/app \

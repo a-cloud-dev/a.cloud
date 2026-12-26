@@ -2,7 +2,7 @@ import latinExtended from '@fontsource-variable/inter/files/inter-latin-ext-wght
 import latinItalic from '@fontsource-variable/inter/files/inter-latin-wght-italic.woff2?url'
 import latin from '@fontsource-variable/inter/files/inter-latin-wght-normal.woff2?url'
 import { getBytes } from '@/http/bytes'
-import type { SurfaceFont } from '@/ui/hooks/surfaceEnvironment'
+import type { SurfaceFont } from '@/ui/dom/surfaceEnvironment'
 
 const EXTENDED = 'U+0100-02AF, U+1E00-1EFF'
 

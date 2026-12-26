@@ -44,7 +44,7 @@ export function AuditView({ page, settings }: Props) {
   useListKeys('input[name=q]')
   const filters = filtersOf(url)
   const last = page.events[page.events.length - 1]
-  const visit = (next: Filters, before?: number) => router.get('/admin/audit', queryOf(next, before), { preserveState: true, replace: before === undefined })
+  const visit = (next: Filters, before?: number) => router.get('/admin/audit', queryOf(next, before), { preserveState: true, replace: before === undefined, only: ['page'] })
   return (
     <Page title={t('audit.title')} lead={t('audit.lead')}>
       <AuditToolbar key={url} filters={filters} onChange={(change) => visit({ ...filters, ...change })} />

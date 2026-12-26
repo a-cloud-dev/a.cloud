@@ -1,18 +1,14 @@
-import type { FileEntry } from '@/types/api'
 import { useT } from '@/i18n'
 import { SortButton } from '@/ui/StateButtons'
 import { cn } from '@/ui/cn'
+import { VirtualLines } from '@/ui/VirtualLines'
 import { CELL, COLUMNS, EntryRow } from './EntryRow'
-import type { EntryBinding } from './binding'
-import type { Selection } from './selection'
+import type { LayoutProps } from './EntryTiles'
+import { lineHeight } from './lines'
 import type { SortKey, Sorting } from './viewState'
 
-type Props = {
-  entries: readonly FileEntry[]
+type Props = LayoutProps & {
   sorting: Sorting
-  selection: Selection
-  label: string
-  bind: (entry: FileEntry) => EntryBinding
   onSort: (key: SortKey) => void
 }
 
@@ -25,10 +21,10 @@ function Heading({ sorting, name, label, className, onSort }: { sorting: Sorting
   )
 }
 
-export function EntryTable({ entries, sorting, selection, label, bind, onSort }: Props) {
+export function EntryTable({ entries, total, lines, sorting, selection, label, bind, kept, scroll, handle, onWidth, onSort }: Props) {
   const t = useT()
   return (
-    <div role="grid" aria-label={label} aria-multiselectable="true" aria-rowcount={entries.length + 1} aria-activedescendant={selection.focus === null ? undefined : `entry-${selection.focus}`} tabIndex={0} className="@container min-h-full outline-none">
+    <div role="grid" aria-label={label} aria-multiselectable="true" aria-rowcount={total + 1} aria-activedescendant={selection.focus === null ? undefined : `entry-${selection.focus}`} tabIndex={0} className="@container min-h-full outline-none">
       <div role="row" aria-rowindex={1} className="sticky top-0 z-10 hidden h-row items-center border-b border-border bg-background @md:flex">
         <Heading sorting={sorting} name="name" label={t('files.col.name')} className="flex-1 pl-19" onSort={onSort} />
         <div role="columnheader" className={cn(CELL, COLUMNS.owner, 'text-xs font-medium text-muted-foreground')}>
@@ -38,9 +34,12 @@ export function EntryTable({ entries, sorting, selection, label, bind, onSort }:
         <Heading sorting={sorting} name="size" label={t('files.col.size')} className={COLUMNS.size} onSort={onSort} />
         <div role="columnheader" className={cn(CELL, COLUMNS.actions)} />
       </div>
-      {entries.map((entry, index) => (
-        <EntryRow key={entry.id} entry={entry} index={index} selected={selection.ids.has(entry.id)} active={selection.focus === entry.id} binding={bind(entry)} />
-      ))}
+      <VirtualLines ref={handle} scroll={scroll} count={lines.length} keyOf={(at) => lines[at]?.key ?? at} estimate={(at) => lineHeight(lines[at], 0, 0, false)} kept={kept} onWidth={onWidth}>
+        {(at) => {
+          const entry = entries[at]
+          return entry ? <EntryRow entry={entry} index={at} selected={selection.ids.has(entry.id)} active={selection.focus === entry.id} binding={bind(entry)} /> : null
+        }}
+      </VirtualLines>
     </div>
   )
 }

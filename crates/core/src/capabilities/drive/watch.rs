@@ -128,7 +128,7 @@ impl Capabilities {
             return Ok(Holding::Unheard);
         }
         for person in givers {
-            if let Some(entry) = self.seen(person, watch.root).await?
+            if let Some(entry) = self.seen(person, &[watch.root]).await?.first()
                 && entry.node.trashed_at.is_none()
             {
                 let is_dir = entry.node.is_dir;

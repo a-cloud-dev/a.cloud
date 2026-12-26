@@ -1,5 +1,4 @@
 import { Head } from '@inertiajs/react'
-import type { ReactNode } from 'react'
 import type { SearchSettings } from '@/types/api'
 import SuiteLayout from '@/layouts/SuiteLayout'
 import { SearchView } from '@/features/admin'
@@ -15,4 +14,4 @@ export default function Search({ settings }: { settings: SearchSettings }) {
   )
 }
 
-Search.layout = (page: ReactNode) => <SuiteLayout>{page}</SuiteLayout>
+Search.layout = SuiteLayout

@@ -1,6 +1,6 @@
 import { useRef, useState, type KeyboardEvent, type MouseEvent, type ReactElement, type ReactNode } from 'react'
 import { ContextMenu as ContextPrimitive, DropdownMenu as DropdownPrimitive } from 'radix-ui'
-import { keepMovedFocus, returnFocusInto } from './hooks/returnFocus'
+import { keepMovedFocus, returnFocusInto } from './dom/returnFocus'
 import { useFrameEntered } from './hooks/useFrameEntered'
 import { useIsPhone } from './hooks/useMediaQuery'
 import { glyph, type LucideIcon } from './Icon'

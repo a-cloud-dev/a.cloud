@@ -8,7 +8,7 @@ import { Callout } from '@/ui/Callout'
 import { Dialog } from '@/ui/Dialog'
 import { TextField } from '@/ui/Fields'
 import { SegmentedControl } from '@/ui/SegmentedControl'
-import { getPasskey } from '@/ui/hooks/passkey'
+import { getPasskey } from '@/ui/dom/passkey'
 import { cancelConfirmation, finishConfirmation } from '@/http/confirmation'
 
 type Method = 'password' | 'code' | 'passkey'

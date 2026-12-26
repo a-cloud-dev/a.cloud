@@ -9,7 +9,8 @@ RUN apk add --no-cache --virtual .build-deps build-base curl \
     && mkdir /tmp/pgvector \
     && tar -xzf /tmp/pgvector.tar.gz -C /tmp/pgvector --strip-components=1 \
     && make -C /tmp/pgvector OPTFLAGS="" with_llvm=no \
-    && make -C /tmp/pgvector install with_llvm=no DESTDIR=/out
+    && make -C /tmp/pgvector install with_llvm=no DESTDIR=/out \
+    && install -D -m 0644 /tmp/pgvector/LICENSE /out/usr/local/share/licenses/a.cloud/PGVECTOR-LICENSE
 
 FROM ${POSTGRES_IMAGE}
 ARG PGVECTOR_VERSION=0.8.1
@@ -18,6 +19,7 @@ LABEL org.opencontainers.image.title="a.cloud database" \
       org.opencontainers.image.licenses="PostgreSQL" \
       io.acloud.pgvector.version="${PGVECTOR_VERSION}"
 COPY --from=build /out/usr/local/ /usr/local/
-COPY db-tune.sh /usr/local/bin/acloud-db
+COPY deploy/db-tune.sh /usr/local/bin/acloud-db
+COPY LICENSE NOTICE THIRD-PARTY-LICENCES.txt /usr/local/share/licenses/a.cloud/
 ENTRYPOINT ["acloud-db"]
 CMD ["postgres"]

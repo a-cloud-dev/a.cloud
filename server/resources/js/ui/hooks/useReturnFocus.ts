@@ -1,15 +1,25 @@
-import { useRef } from 'react'
-import { openerOf } from './returnFocus'
+import { useRef, type FocusEvent } from 'react'
+import { openerOf } from '../dom/returnFocus'
 
 const FALLBACK = 'main'
 
-export function useReturnFocus(): { remember: () => void; restore: (event: Event) => void } {
+type ReturnFocus = {
+  onOpenAutoFocus: () => void
+  onFocusCapture: (event: FocusEvent<HTMLElement>) => void
+  onCloseAutoFocus: (event: Event) => void
+}
+
+export function useReturnFocus(): ReturnFocus {
   const previous = useRef<HTMLElement | null>(null)
   return {
-    remember: () => {
+    onOpenAutoFocus: () => {
       previous.current = openerOf(document.activeElement)
     },
-    restore: (event: Event) => {
+    onFocusCapture: ({ currentTarget, relatedTarget }) => {
+      const cameFromOutside = relatedTarget instanceof Element && !currentTarget.contains(relatedTarget)
+      if (cameFromOutside) previous.current ??= openerOf(relatedTarget)
+    },
+    onCloseAutoFocus: (event) => {
       const wanted = previous.current
       previous.current = null
       const target = wanted?.isConnected ? wanted : wanted ? document.querySelector<HTMLElement>(FALLBACK) : null

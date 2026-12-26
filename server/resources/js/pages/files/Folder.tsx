@@ -1,4 +1,3 @@
-import type { ReactNode } from 'react'
 import { Head } from '@inertiajs/react'
 import type { Crumb, EntryPage, FileEntry } from '@/types/api'
 import SuiteLayout from '@/layouts/SuiteLayout'
@@ -13,9 +12,9 @@ export default function Folder({ folder, crumbs, entries }: Props) {
   return (
     <>
       <Head title={isRoot ? t('nav.myFiles') : folder.name} />
-      <FilesBrowser key={folder.id} source={{ view: 'my', entries: entries.data, folder, crumbs, query: '' }} />
+      <FilesBrowser key={folder.id} source={{ view: 'my', entries: entries.data, total: entries.total, folder, crumbs, query: '' }} />
     </>
   )
 }
 
-Folder.layout = (page: ReactNode) => <SuiteLayout>{page}</SuiteLayout>
+Folder.layout = SuiteLayout

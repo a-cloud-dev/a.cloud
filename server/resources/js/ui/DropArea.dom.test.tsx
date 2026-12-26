@@ -2,15 +2,13 @@ import { act } from 'react'
 import { createRoot } from 'react-dom/client'
 import { afterEach, describe, expect, test } from 'vitest'
 import { DropArea } from './DropArea'
-import type { Uploaded } from './useUploads'
+import type { Uploaded } from './useFieldUploads'
 
 Object.assign(globalThis, { IS_REACT_ACT_ENVIRONMENT: true })
 
 const stops: (() => void)[] = []
 
 afterEach(() => stops.splice(0).forEach((stop) => stop()))
-
-const texts = { failed: 'Upload failed', refused: 'Not taken here', remove: (name: string) => `Remove ${name}` }
 
 async function area(accept?: string) {
   const dropped: Uploaded[][] = []
@@ -20,7 +18,7 @@ async function area(accept?: string) {
     if (file.name === 'broken.png') throw new Error('no')
     return `id-${file.name}`
   }
-  await act(async () => root.render(<DropArea label="Attach" accept={accept} texts={texts} upload={upload} onDrop={(files) => void dropped.push(files)} />))
+  await act(async () => root.render(<DropArea label="Attach" accept={accept} upload={upload} onDrop={(files) => void dropped.push(files)} />))
   stops.push(() => {
     act(() => root.unmount())
     holder.remove()
@@ -58,6 +56,6 @@ describe('files dropped on a page', () => {
     await drag('drop', [file('broken.png'), file('notes.txt', 'text/plain')])
 
     expect(dropped).toEqual([])
-    expect([...holder.querySelectorAll('[role="alert"]')].map((each) => each.textContent)).toEqual(['Upload failed', 'Not taken here'])
+    expect([...holder.querySelectorAll('[role="alert"]')].map((each) => each.textContent)).toEqual(['Upload failed', 'Not a file that belongs here'])
   })
 })

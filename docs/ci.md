@@ -55,6 +55,16 @@ pnpm --dir server exec playwright test files --project=firefox
 
 The plugin is built with a checkout of the SDK: `sdk` beside the main checkout, or the one `ACLOUD_SDK` names. `plugin-page.spec.ts` installs it from a registry of its own, `plugin-together.spec.ts` starts a second server on the same database for it. On macOS set `ACLOUD_ALLOW_UNCONFINED=1` when you start the suite by hand.
 
+WebKit is not part of the suite. The specs of plugin pages have a project for it that runs against the mock server:
+
+```sh
+pnpm --dir server exec playwright install webkit
+pnpm --dir server build && pnpm --dir server build:plugins
+pnpm --dir server exec playwright test -c playwright.plugins.config.ts surface --project=webkit
+```
+
+Without a download, a WebKit that is already in the browser cache (`~/Library/Caches/ms-playwright` on macOS) can be close enough: put `launchOptions: { executablePath: '<cache>/webkit-<revision>/pw_run.sh' }` into the `use` of that project and do not commit it. The revision Playwright expects is in `browsers.json` of `playwright-core`. Playwright 1.66.1 expects 2413 and ran the surface specs with 2405. For the real server add a project `webkit` with the same `use` to a copy of `playwright.config.ts`.
+
 ## Tools
 
 | Tool | Version | Install |

@@ -19,6 +19,16 @@ import { ChevronRightIcon, DownloadIcon, FolderIcon, LockIcon } from 'lucide-rea
 
 type Props = { share: PublicShareData; view: FolderView | null }
 
+function Foot() {
+  return (
+    <footer className="flex justify-center p-4">
+      <Link href="/about" className="text-sm text-muted-foreground underline-offset-2 hover:underline">
+        {useT()('about.title')}
+      </Link>
+    </footer>
+  )
+}
+
 function Header({ title, owner, children }: { title: string; owner?: string; children?: ReactNode }) {
   const t = useT()
   return (
@@ -65,6 +75,7 @@ export function PublicShare({ share, view }: Props) {
             )}
           </Form>
         </main>
+        <Foot />
       </div>
     )
   }
@@ -128,6 +139,7 @@ export function PublicShare({ share, view }: Props) {
           </ul>
         )}
       </main>
+      <Foot />
       <Suspense fallback={null}>
         {openId ? (
           <Viewer
