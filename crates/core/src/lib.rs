@@ -133,6 +133,9 @@ impl Cloud {
         let mut migrating = PgConnection::connect(&config.database_url).await?;
         old_app_data::refuse_to_delete_unasked(&mut migrating).await?;
         sqlx::migrate!().run(&mut migrating).await?;
+        if let Err(error) = acloud_search::update_vectors(&mut migrating).await {
+            tracing::warn!(%error, "the vector extension of the database keeps its old version");
+        }
         let login = login.admit(&mut migrating).await?.then_some(login);
         if login.is_none() {
             tracing::warn!(NO_SERVER_LOGIN);

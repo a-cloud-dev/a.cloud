@@ -28457,8 +28457,8 @@ source archive the image is built from.
 
 Applies to:
 
-pgvector 0.8.1 (data, PostgreSQL)
-  https://github.com/pgvector/pgvector/tree/v0.8.1
+pgvector 0.8.4 (data, PostgreSQL)
+  https://github.com/pgvector/pgvector/tree/v0.8.4
 
 ========================================================================
 
