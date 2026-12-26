@@ -3,7 +3,7 @@ use std::collections::HashSet;
 use acloud_base::{Db, Tx};
 use acloud_search::{Body, Doc, Kind, Ref, document, put};
 use serde_json::{Value, json};
-use sqlx::PgConnection;
+use sqlx::{PgConnection, PgPool};
 
 use super::authorization::{Audience, Declarations};
 use super::notices::{app_path, check_subjects, subjects};
