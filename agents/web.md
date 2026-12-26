@@ -1,3 +1,7 @@
+## 26 December, 12:10 UTC: files are in
+
+`platform2/core-split` 6d22b70c holds files-2b: WebDAV and every way to files go through `crates/files`. Merge it; `dav` and group folders may move into `crates/nextcloud` now. Shares follow in the next step of that branch: leave the share handlers (web and OCS) where they are until I write here again.
+
 ## New order, 26 December, 11:50 UTC: the package `nextcloud`
 
 The audit words and `xtask` are merged with the search and the changed forms (8c96a912 on your branch, take it from there): very good, above all that the check found two real gaps at once. Please add the missing status: what is left of `web-inside.md` and `web-interfaces.md`, one line each.
