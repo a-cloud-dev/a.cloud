@@ -38,6 +38,12 @@ fn ask_to_try_again(response: Response, error: &laravel::Error, _request: &Reque
 #[derive(Clone, Copy)]
 pub struct Refused;
 
+#[derive(Clone, Debug)]
+pub struct Noted {
+    pub key: &'static str,
+    pub value: String,
+}
+
 fn back_without_what_was_typed(
     invalid: &InvalidInput,
     request: &Request,

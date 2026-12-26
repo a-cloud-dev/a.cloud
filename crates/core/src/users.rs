@@ -17,6 +17,7 @@ use crate::passwords::hash_password;
 pub use crate::passwords::{MIN_PASSWORD_LENGTH, minimum_length as minimum_password_length};
 use crate::plugins::commit_rights;
 use crate::secret::{fresh_etag, unix_now};
+use crate::security_overview::{EndedAccess, end_access_of};
 use crate::{Error, Result};
 
 const FIRST_ADMIN_LOCK: i64 = -1;
@@ -249,6 +250,23 @@ impl Users {
     }
 
     pub async fn set_password(&self, id: i64, password: String) -> Result<()> {
+        self.write_password(id, password, false).await.map(|_| ())
+    }
+
+    pub async fn set_password_ending_access(
+        &self,
+        id: i64,
+        password: String,
+    ) -> Result<EndedAccess> {
+        self.write_password(id, password, true).await
+    }
+
+    async fn write_password(
+        &self,
+        id: i64,
+        password: String,
+        ends_access: bool,
+    ) -> Result<EndedAccess> {
         let hash = hash_password(password).await?;
         let mut tx = self.db.begin().await?;
         let changed = sqlx::query(
@@ -261,8 +279,13 @@ impl Users {
         if changed.rows_affected() == 0 {
             return Err(Error::NotFound);
         }
+        let ended = if ends_access {
+            end_access_of(&mut tx, id).await?
+        } else {
+            EndedAccess::default()
+        };
         commit_rights(tx).await?;
-        Ok(())
+        Ok(ended)
     }
 }
 

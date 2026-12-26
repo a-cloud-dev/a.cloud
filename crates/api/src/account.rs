@@ -73,6 +73,7 @@ pub struct Person {
 pub struct ChangePasswordRequest {
     pub current_password: String,
     pub new_password: String,
+    pub end_app_access: bool,
 }
 
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize, TS)]
