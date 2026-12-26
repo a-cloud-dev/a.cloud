@@ -1,6 +1,5 @@
 import { useState } from 'react'
-import { useT } from '@/i18n'
-import { RichText, richTextLabels, type DocNode, type RichTextImage } from '@/ui/RichText'
+import { RichText, type DocNode, type RichTextImage } from '@/ui/RichText'
 
 const PEOPLE = [
   { id: 1, name: 'Ada Lovelace' },
@@ -19,8 +18,6 @@ const START: DocNode = {
 const BROKEN: DocNode = { type: 'doc', content: [{ type: 'script' }] }
 
 export function RichTextDemo() {
-  const t = useT()
-  const labels = richTextLabels((key) => t(`rt.${key}`))
   const [value, setValue] = useState<DocNode | null>(START)
   const [data, setData] = useState<{ images: RichTextImage[]; query: string }>({ images: [], query: '' })
   const upload = async (file: File) => {
@@ -37,13 +34,12 @@ export function RichTextDemo() {
         onSearchMentions={(query) => setData((current) => ({ ...current, query }))}
         images={data.images}
         onUpload={upload}
-        labels={labels}
       />
       <section aria-label="Reading">
-        <RichText readOnly value={value} images={data.images} labels={labels} />
+        <RichText readOnly value={value} images={data.images} />
       </section>
       <section aria-label="Broken">
-        <RichText readOnly value={BROKEN} labels={labels} />
+        <RichText readOnly value={BROKEN} />
       </section>
     </div>
   )

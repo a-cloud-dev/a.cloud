@@ -1,6 +1,5 @@
-import { useForm } from '@inertiajs/react'
-import { MIN_PASSWORD_LENGTH } from '@/limits'
-import { notify } from '@/ui/hooks/snackbar'
+import { useForm, usePage } from '@inertiajs/react'
+import { notify } from '@/ui/dom/snackbar'
 import { tNow, useT } from '@/i18n'
 import { serverError } from '@/i18n/serverErrors'
 import { Button } from '@/ui/Button'
@@ -9,9 +8,10 @@ import { TextField } from '@/ui/Fields'
 
 export function PasswordCard() {
   const t = useT()
+  const { passwordMinLength } = usePage().props
   const form = useForm({ currentPassword: '', newPassword: '', confirm: '' })
   const { data, setData, errors, processing } = form
-  const tooShort = data.newPassword.length > 0 && data.newPassword.length < MIN_PASSWORD_LENGTH
+  const tooShort = data.newPassword.length > 0 && data.newPassword.length < passwordMinLength
   const mismatch = data.confirm.length > 0 && data.confirm !== data.newPassword
   const submit = () => {
     if (tooShort || mismatch || data.newPassword.length === 0) return
@@ -41,8 +41,8 @@ export function PasswordCard() {
           autoComplete="new-password"
           value={data.newPassword}
           onChange={(event) => setData('newPassword', event.target.value)}
-          helper={t('auth.setup.passwordHint', { n: MIN_PASSWORD_LENGTH })}
-          error={tooShort ? t('auth.setup.passwordShort', { n: MIN_PASSWORD_LENGTH }) : serverError(t, errors.newPassword)}
+          helper={t('auth.setup.passwordHint', { n: passwordMinLength })}
+          error={tooShort ? t('auth.setup.passwordShort', { n: passwordMinLength }) : serverError(t, errors.newPassword)}
           required
         />
         <TextField label={t('auth.setup.confirm')} type="password" autoComplete="new-password" value={data.confirm} onChange={(event) => setData('confirm', event.target.value)} error={mismatch ? t('auth.setup.mismatch') : null} required />

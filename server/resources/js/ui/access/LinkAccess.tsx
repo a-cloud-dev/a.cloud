@@ -1,4 +1,5 @@
 import { useId, useState } from 'react'
+import { useT } from '@/i18n'
 import { GlobeIcon, LockIcon } from 'lucide-react'
 import { Button } from '../Button'
 import { cn } from '../cn'
@@ -7,14 +8,15 @@ import { Icon } from '../Icon'
 import { DateField } from '../kit/DateField'
 import type { DateLocale } from '../kit/dateText'
 import { Select } from '../kit/Select'
-import type { AccessLink, AccessLinkChange, AccessLinkLabels, AccessRole } from './types'
+import type { AccessLink, AccessLinkChange, AccessRole } from './types'
 
-type Props = { link: AccessLink; labels: AccessLinkLabels; roleLabel: string; roles: readonly AccessRole[]; locale: DateLocale; onChange: (change: AccessLinkChange) => void }
+type Props = { link: AccessLink; roles: readonly AccessRole[]; locale: DateLocale; onChange: (change: AccessLinkChange) => void }
 
 const OPEN = 'open'
 const CLOSED = 'closed'
 
-function LinkSettings({ link, labels, roleLabel, roles, locale, onChange }: Props) {
+function LinkSettings({ link, roles, locale, onChange }: Props) {
+  const t = useT()
   const [editing, setEditing] = useState(false)
   const toggle = (on: boolean) => {
     setEditing(on)
@@ -22,12 +24,12 @@ function LinkSettings({ link, labels, roleLabel, roles, locale, onChange }: Prop
   }
   return (
     <div className="mt-3 grid gap-3">
-      <Select label={roleLabel} value={link.role} onChange={(role) => onChange({ kind: 'role', role })} options={roles.map((role) => ({ ...role, text: role.label }))} field />
-      <DateField locale={locale} label={labels.expires} openLabel={labels.pickDate} value={link.expires} min={link.earliest} onChange={(expires) => onChange({ kind: 'expires', expires })} />
+      <Select label={t('share.role')} value={link.role} onChange={(role) => onChange({ kind: 'role', role })} options={roles.map((role) => ({ ...role, text: role.label }))} field />
+      <DateField locale={locale} label={t('share.expires')} openLabel={t('share.pickDate')} value={link.expires} min={link.earliest} onChange={(expires) => onChange({ kind: 'expires', expires })} />
       <div className="flex items-center gap-3">
         <Icon icon={LockIcon} size={20} />
-        <span className="flex-1 text-sm">{labels.protect}</span>
-        <Switch checked={link.hasPassword || editing} label={labels.protect} onChange={toggle} />
+        <span className="flex-1 text-sm">{t('share.passwordProtect')}</span>
+        <Switch checked={link.hasPassword || editing} label={t('share.passwordProtect')} onChange={toggle} />
       </div>
       {editing || link.hasPassword ? (
         <form
@@ -41,9 +43,9 @@ function LinkSettings({ link, labels, roleLabel, roles, locale, onChange }: Prop
             onChange({ kind: 'password', password: value })
           }}
         >
-          <TextField name="password" type="password" label={link.hasPassword ? labels.changePassword : labels.newPassword} autoComplete="new-password" autoFocus={editing} />
+          <TextField name="password" type="password" label={link.hasPassword ? t('share.passwordChange') : t('share.newPassword')} autoComplete="new-password" autoFocus={editing} />
           <Button type="submit" variant="tonal">
-            {labels.save}
+            {t('common.save')}
           </Button>
         </form>
       ) : null}
@@ -52,12 +54,13 @@ function LinkSettings({ link, labels, roleLabel, roles, locale, onChange }: Prop
 }
 
 export function LinkAccess(props: Props) {
-  const { link, labels, onChange } = props
+  const { link, onChange } = props
+  const t = useT()
   const title = useId()
   return (
     <section aria-labelledby={title}>
       <h3 id={title} className="text-sm font-semibold">
-        {labels.title}
+        {t('share.generalAccess')}
       </h3>
       <div className="mt-2 flex items-center gap-3">
         <span className={cn('inline-flex size-8 shrink-0 items-center justify-center rounded-full', link.isOpen ? 'bg-selected text-selected-foreground' : 'bg-muted text-muted-foreground')}>
@@ -65,15 +68,15 @@ export function LinkAccess(props: Props) {
         </span>
         <div>
           <Select
-            label={labels.title}
+            label={t('share.generalAccess')}
             value={link.isOpen ? OPEN : CLOSED}
             onChange={(next) => ((next === OPEN) === link.isOpen ? undefined : onChange({ kind: 'open', isOpen: next === OPEN }))}
             options={[
-              { value: CLOSED, label: labels.closed, text: labels.closed },
-              { value: OPEN, label: labels.open, text: labels.open },
+              { value: CLOSED, label: t('share.restricted'), text: t('share.restricted') },
+              { value: OPEN, label: t('share.anyoneWithLink'), text: t('share.anyoneWithLink') },
             ]}
           />
-          <p className="text-xs text-muted-foreground">{link.isOpen ? labels.openHint : labels.closedHint}</p>
+          <p className="text-xs text-muted-foreground">{link.isOpen ? t('share.anyoneHint') : t('share.restrictedHint')}</p>
         </div>
       </div>
       {link.isOpen ? <LinkSettings {...props} /> : null}

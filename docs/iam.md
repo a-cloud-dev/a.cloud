@@ -23,7 +23,7 @@ Status: **iam** goes through `Iam`. **mapped** is described in section 3 and kee
 | site | OCS admin only | `server/src/http/handlers/nextcloud/groupfolders.rs`, `nextcloud/user.rs` | open |
 | files | Permission bits READ, UPDATE, CREATE, DELETE, SHARE on a node, effective rights from ownership, shares and team folders | `crates/core/src/files/mod.rs`, `migrations/0004_effective_rights.sql` | iam for every locked write path (`files::txn::begin_locked`, `granted`), and in every `Files` read that returns entries (`Files::lensed`): the entry's permission bits are what the rules leave, so buttons the rules forbid do not show |
 | files | Move, copy and trash need rights on both sides | `crates/core/src/files/relocate.rs`, `files/trash.rs` | mapped |
-| files | A share cannot exceed the permissions its creator holds | `crates/core/src/shares/write.rs`, `shares/prune.rs` | mapped (ceiling stays: it is what stops privilege escalation) |
+| files | A share cannot exceed the permissions its creator holds | `crates/core/src/shares/write.rs`, `shares/prune.rs` | iam: the ceiling is what the grant holds and the rules leave, and sharing needs READ |
 | files | Create a public link, and open one | `crates/core/src/shares/write.rs` `create`, `shares/link.rs` `require_link_allowed` | iam (`files.share.link`). Opening evaluates the link's creator, so a rule that turns external sharing off, or bars a guest group, also closes the links that already exist (they answer not found) |
 | files | Share with another server (OCS share types 6 and 9) | `server/src/http/handlers/nextcloud/shares.rs` | iam (`files.share.federated`). No federation transport exists yet, so the rule only decides between 403 and the unknown-type answer |
 | files | Team folders: access is shares to groups, so it is the file bits above; purge needs the account to be deleted | `crates/core/src/teams/write.rs` | iam through the file bits; the purge condition is a lifecycle rule, not a permission |
@@ -143,7 +143,9 @@ Uses the existing append-only `audit_events` (migration 0102), same retention an
 * Allow rules widen only what a person already sees; they never open hidden resources.
 * Deny conditions only reference roles of the rule's own app. Scopes must exist.
 * Built-in rules cannot be deleted.
-* The share ceiling (nobody shares more than they hold) is kept as it is.
+* The share ceiling: nobody shares more than they hold and more than the rules leave them, and who may
+  not read a file shares it with nobody. A rule made later does not end earlier shares to people and
+  groups, their own rules judge them; a public link stops as soon as its sharer may no longer read.
 
 ## 8. Open
 

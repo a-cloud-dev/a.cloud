@@ -1,5 +1,5 @@
-import { useReducer } from 'react'
-import { router } from '@inertiajs/react'
+import { useState } from 'react'
+import { router, useForm } from '@inertiajs/react'
 import type { Me, ProfileView } from '@/types/api'
 import { sendPicture } from '@/http/picture'
 import { useT } from '@/i18n'
@@ -9,40 +9,30 @@ import { Callout } from '@/ui/Callout'
 import { FileButton } from '@/ui/FileButton'
 import { Card } from '@/ui/Card'
 import { SelectField, TextField } from '@/ui/Fields'
-import { notify } from '@/ui/hooks/snackbar'
+import { notify } from '@/ui/dom/snackbar'
 import { ImageIcon } from 'lucide-react'
 import { timeZones } from './timeZones'
 
-type State = { name: string; email: string; zone: string; errors: Record<string, string>; busy: boolean; failed: boolean }
-type Change = Partial<State>
-
-const merge = (state: State, change: Change): State => ({ ...state, ...change })
-
 export function IdentityCard({ me, profile }: { me: Me; profile: ProfileView }) {
   const t = useT()
-  const [state, patch] = useReducer(merge, { name: me.displayName, email: me.email ?? '', zone: profile.timeZone, errors: {}, busy: false, failed: false })
-  const dirty = state.name !== me.displayName || state.email !== (me.email ?? '') || state.zone !== profile.timeZone
+  const [failed, setFailed] = useState(false)
+  const { data, setData, transform, put, errors, isDirty, processing } = useForm({ displayName: me.displayName, email: me.email ?? '', timeZone: profile.timeZone })
   const save = () => {
-    patch({ busy: true, errors: {} })
-    router.put('/account/profile', { displayName: state.name, email: state.email.trim() === '' ? null : state.email, timeZone: state.zone }, {
-      preserveScroll: true,
-      onSuccess: () => notify(t('account.identity.saved')),
-      onError: (errors) => patch({ errors }),
-      onFinish: () => patch({ busy: false }),
-    })
+    transform((typed) => ({ ...typed, email: typed.email.trim() === '' ? null : typed.email }))
+    put('/account/profile', { preserveScroll: true, onSuccess: () => notify(t('account.identity.saved')) })
   }
   async function upload(file: File): Promise<void> {
-    patch({ failed: false })
+    setFailed(false)
     try {
       await sendPicture('/account/avatar', file)
       router.reload({ only: ['me', 'profile'] })
     } catch {
-      patch({ failed: true })
+      setFailed(true)
     }
   }
   const remove = () => router.delete('/account/avatar', { preserveScroll: true })
   const editable = profile.canEditIdentity
-  const error = (field: string) => (state.errors[field] ? t('account.identity.error') : undefined)
+  const error = (field: 'displayName' | 'email') => (errors[field] ? t('account.identity.error') : undefined)
   return (
     <Card title={t('account.profile.basic')} description={editable ? t('account.identity.body') : t('account.identity.managed')}>
       <div className="flex flex-wrap items-center gap-3">
@@ -54,12 +44,12 @@ export function IdentityCard({ me, profile }: { me: Me; profile: ProfileView }) 
           </Button>
         )}
       </div>
-      {state.failed ? <Callout tone="warning">{t('account.avatar.failed')}</Callout> : null}
+      {failed ? <Callout tone="warning">{t('account.avatar.failed')}</Callout> : null}
       <div className="grid max-w-120 gap-3">
-        <TextField label={t('account.identity.name')} value={state.name} disabled={!editable} error={error('displayName')} onChange={(event) => patch({ name: event.target.value })} />
-        <TextField label={t('account.identity.email')} type="email" value={state.email} disabled={!editable} error={error('email')} onChange={(event) => patch({ email: event.target.value })} />
+        <TextField label={t('account.identity.name')} value={data.displayName} disabled={!editable} error={error('displayName')} onChange={(event) => setData('displayName', event.target.value)} />
+        <TextField label={t('account.identity.email')} type="email" value={data.email} disabled={!editable} error={error('email')} onChange={(event) => setData('email', event.target.value)} />
         {me.email && !me.emailConfirmed ? <Callout tone="warning">{t('account.identity.emailUnconfirmed')}</Callout> : null}
-        <SelectField label={t('account.identity.timeZone')} value={state.zone} onChange={(event) => patch({ zone: event.target.value })}>
+        <SelectField label={t('account.identity.timeZone')} value={data.timeZone} onChange={(event) => setData('timeZone', event.target.value)}>
           <option value="">{t('account.identity.zoneAuto')}</option>
           {timeZones().map((zone) => (
             <option key={zone} value={zone}>
@@ -69,7 +59,7 @@ export function IdentityCard({ me, profile }: { me: Me; profile: ProfileView }) 
         </SelectField>
         <p className="text-sm text-muted-foreground">{t('account.identity.zoneBody')}</p>
         <div>
-          <Button variant="filled" disabled={!dirty || state.busy} onClick={save}>
+          <Button variant="filled" disabled={!isDirty || processing} onClick={save}>
             {t('common.save')}
           </Button>
         </div>

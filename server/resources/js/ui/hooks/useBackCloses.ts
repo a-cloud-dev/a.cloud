@@ -1,5 +1,5 @@
 import { useEffect, useLayoutEffect, useRef } from 'react'
-import { lastStep, watchSteps } from './historySteps'
+import { lastStep, watchSteps } from '../dom/historySteps'
 
 const MARK = 'acloudOverlay'
 

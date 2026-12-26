@@ -293,6 +293,30 @@ mod tests {
     }
 
     #[test]
+    fn a_vendored_crate_is_allowed_once_the_table_names_it() {
+        let manifest = package(
+            "xtask",
+            "acloud-licences = { path = \"../vendor/acloud-licences\" }\n",
+        );
+        let licences = package("acloud-licences", "");
+        let table = |allowed: &str| {
+            format!(
+                "{TABLE}| `vendor/acloud-licences` | x | nothing of ours |\n| `xtask` | x | {allowed} |\n"
+            )
+        };
+        let run = |allowed: &str| {
+            run_with(&[
+                ("AGENTS.md", &table(allowed)),
+                ("vendor/acloud-licences/Cargo.toml", &licences),
+                ("xtask/Cargo.toml", &manifest),
+            ])
+        };
+        assert_eq!(run("nothing of ours").violations.len(), 1);
+        let allowed = run("`acloud-licences`");
+        assert!(!allowed.failed(), "{:?}", allowed.violations);
+    }
+
+    #[test]
     fn use_path_outside_the_table_fails() {
         let findings = run_with(&[("crates/core/src/lib.rs", "\nuse acloud_dav::x;\n")]);
         assert_eq!(findings.violations.len(), 1);

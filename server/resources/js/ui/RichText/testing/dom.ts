@@ -2,7 +2,7 @@ import { Window } from 'happy-dom'
 
 const browser = new Window({ url: 'http://localhost/', settings: { disableCSSFileLoading: true, disableJavaScriptFileLoading: true } })
 
-const NAMES = ['document', 'Document', 'navigator', 'Node', 'Element', 'HTMLElement', 'HTMLInputElement', 'HTMLTextAreaElement', 'HTMLImageElement', 'HTMLAnchorElement', 'DOMParser', 'MutationObserver', 'Event', 'MouseEvent', 'KeyboardEvent', 'ClipboardEvent', 'DataTransfer', 'File', 'FileList', 'getSelection', 'getComputedStyle', 'requestAnimationFrame', 'cancelAnimationFrame', 'CSSStyleSheet', 'ShadowRoot', 'DocumentFragment'] as const
+const NAMES = ['document', 'Document', 'navigator', 'localStorage', 'Node', 'Element', 'HTMLElement', 'HTMLInputElement', 'HTMLTextAreaElement', 'HTMLImageElement', 'HTMLAnchorElement', 'DOMParser', 'MutationObserver', 'Event', 'MouseEvent', 'KeyboardEvent', 'ClipboardEvent', 'DataTransfer', 'File', 'FileList', 'getSelection', 'getComputedStyle', 'requestAnimationFrame', 'cancelAnimationFrame', 'CSSStyleSheet', 'ShadowRoot', 'DocumentFragment'] as const
 
 for (const name of NAMES) {
   const found: unknown = Reflect.get(browser, name)

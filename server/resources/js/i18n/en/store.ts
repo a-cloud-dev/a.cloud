@@ -65,6 +65,8 @@ export const enStore = {
   'store.openPicture': 'Open picture {position} of {total}',
   'store.video': 'Video',
   'store.category': 'Category',
+  'store.licences': 'Open source licences',
+  'store.licencesOf': 'Show the texts',
   'store.version': 'Version',
   'store.publisher': 'Publisher',
   'store.languages': 'Languages',

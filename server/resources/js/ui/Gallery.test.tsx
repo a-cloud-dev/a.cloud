@@ -1,9 +1,7 @@
 import { renderToStaticMarkup } from 'react-dom/server'
 import { describe, expect, test } from 'vitest'
-import { Gallery, type GalleryLabels } from './Gallery'
+import { Gallery } from './Gallery'
 import { reachOf } from './hooks/useScrollReach'
-
-const LABELS: GalleryLabels = { list: 'Screenshots', title: 'Screenshot', close: 'Close', previous: 'Earlier', next: 'More', open: (position) => `Open ${position}` }
 
 const picture = (name: string) => ({ src: `/${name}.png`, alt: name })
 
@@ -16,16 +14,16 @@ describe('Gallery', () => {
   })
 
   test('one picture fills the width and has no arrows', () => {
-    const html = renderToStaticMarkup(<Gallery pictures={[picture('one')]} labels={LABELS} />)
+    const html = renderToStaticMarkup(<Gallery pictures={[picture('one')]} label="Screenshots of Mail" />)
     expect(html).toContain('w-full')
     expect(html).not.toContain('max-w-[85%]')
-    expect(html).not.toContain('More')
+    expect(html).not.toContain('Next picture')
   })
 
   test('every picture can be opened by name', () => {
-    const html = renderToStaticMarkup(<Gallery pictures={[picture('one'), picture('two')]} labels={LABELS} />)
-    expect(html).toContain('aria-label="Open 1"')
-    expect(html).toContain('aria-label="Open 2"')
+    const html = renderToStaticMarkup(<Gallery pictures={[picture('one'), picture('two')]} label="Screenshots of Mail" />)
+    expect(html).toContain('aria-label="Open picture 1 of 2"')
+    expect(html).toContain('aria-label="Open picture 2 of 2"')
     expect(html).toContain('snap-x')
   })
 })

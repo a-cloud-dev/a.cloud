@@ -59,17 +59,21 @@ impl Access {
         if let Some(kept) = self.kept.current() {
             return Ok(kept);
         }
-        let proven = self.kept.proven();
+        let asked = self.kept.moment();
         let fresh = Arc::new(self.load_snapshot().await?);
-        self.kept.keep(proven, &fresh);
+        self.kept.keep(asked, &fresh);
         Ok(fresh)
+    }
+
+    pub fn invalidate(&self) {
+        self.kept.forget();
     }
 
     pub async fn current(&self) -> Result<ZoneSnapshot> {
         self.load_snapshot().await
     }
 
-    pub async fn save_zones(&self, zones: &[NetworkZone]) -> Result<Arc<ZoneSnapshot>> {
+    pub async fn save_zones(&self, zones: &[NetworkZone]) -> Result<()> {
         validate_zones(zones)?;
         let now = unix_now();
         let mut tx = self.db.begin().await?;
@@ -93,11 +97,11 @@ impl Access {
             .await?;
         }
         commit_rights(tx).await?;
-        self.kept.forget();
-        self.snapshot().await
+        self.invalidate();
+        Ok(())
     }
 
-    pub async fn save_policies(&self, policies: &[ExposurePolicy]) -> Result<Arc<ZoneSnapshot>> {
+    pub async fn save_policies(&self, policies: &[ExposurePolicy]) -> Result<()> {
         validate_policies(policies)?;
         let mut tx = self.db.begin().await?;
         sqlx::query("DELETE FROM exposure_policies")
@@ -119,8 +123,8 @@ impl Access {
             .await?;
         }
         commit_rights(tx).await?;
-        self.kept.forget();
-        self.snapshot().await
+        self.invalidate();
+        Ok(())
     }
 
     async fn load_snapshot(&self) -> Result<ZoneSnapshot> {
@@ -195,10 +199,7 @@ fn validate_zones(zones: &[NetworkZone]) -> Result<()> {
         }
         for cidr in &zone.cidrs {
             if parse_cidr(cidr).is_none() {
-                return Err(Error::invalid(
-                    "zones",
-                    format!("invalid CIDR or IP address: {cidr}"),
-                ));
+                return Err(Error::invalid("zones", "invalid CIDR or IP address"));
             }
         }
     }

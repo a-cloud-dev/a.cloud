@@ -1,7 +1,7 @@
 import { act } from 'react'
 import { createRoot } from 'react-dom/client'
 import { afterEach, expect, test, vi } from 'vitest'
-import { useAppBar } from './hooks/appBar'
+import { useAppBar } from './appBar'
 import { PageHead } from './PageHead'
 
 Object.assign(globalThis, { IS_REACT_ACT_ENVIRONMENT: true })

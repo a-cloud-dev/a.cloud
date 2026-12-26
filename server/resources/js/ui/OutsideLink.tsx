@@ -1,5 +1,5 @@
 import type { ComponentProps } from 'react'
-import { targetOf } from './hooks/outside'
+import { targetOf } from './dom/outside'
 
 type Props = Omit<ComponentProps<'a'>, 'target' | 'rel' | 'href'> & { href: string }
 

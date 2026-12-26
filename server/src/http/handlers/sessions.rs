@@ -1,5 +1,6 @@
 use acloud_api::{LoginOptions, SsoButton};
 use acloud_core::Cloud;
+use acloud_core::identity::Step;
 use laravel::auth::Auth;
 use laravel::hash::Password;
 use laravel::inertia::{self, props};
@@ -11,7 +12,7 @@ use crate::http::{Failure, Result};
 use crate::identity::challenge::{self, PendingLogin};
 use crate::identity::login::{self, Arrival, DEVICE_KEY, ERROR_KEY, SignIn};
 use crate::identity::oidc::Oidc;
-use crate::identity::vault;
+use crate::identity::{steps, vault};
 use crate::support::Account;
 
 const LOGIN_LIMIT: Limit = Limit::per_minute(5);
@@ -73,7 +74,7 @@ pub async fn store(
     rate_limit::clear(&key).await?;
     if challenge::requires_challenge(&cloud, account.user.id).await? {
         let pending = PendingLogin::new(account.user.id, input.remember, "password");
-        challenge::hold(&session, &pending);
+        challenge::hold(&session, &cloud, &pending).await?;
         return Ok(Redirect::to("/login/challenge"));
     }
     let arrival = Arrival::of(input.request());
@@ -85,7 +86,7 @@ pub async fn store(
     };
     login::sign_in(&auth, &session, &cloud, &arrival, sign_in).await?;
 
-    Ok(login::landing(&session))
+    Ok(login::landing(&session, &cloud).await?)
 }
 
 async fn throttle(input: &ValidRequest<Login>) -> Result<String> {
@@ -135,7 +136,7 @@ pub async fn destroy(
 ) -> Result<Response> {
     let user_id = auth.id().await?;
     let token = session.get::<String>(DEVICE_KEY);
-    session.forget(crate::identity::login::PENDING_LINK_KEY);
+    steps::abandon(&session, &cloud, Step::ProviderLink).await?;
     auth.logout().await?;
     inertia::clear_history()?;
     let ended = match (user_id, token) {
@@ -146,7 +147,7 @@ pub async fn destroy(
         return Ok(inertia::location(url)?.into_response());
     }
 
-    Ok(Redirect::to("/login").into_response())
+    Ok(inertia::location("/login")?.into_response())
 }
 
 async fn provider_logout(

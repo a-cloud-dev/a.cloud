@@ -93,3 +93,22 @@ test('a surface gets a font, a worker and an engine it asks for later, also afte
   await first.getByRole('button', { name: 'Load the rest' }).click()
   await expect(rest).toBeVisible()
 })
+
+test('a surface whose files are gone offers to reload the page and asks before words are lost', async ({ page }) => {
+  const document = /\/plugin-surface\/.*\/second$/
+  await openLog(page)
+  await page.getByRole('button', { name: 'Keep the log' }).click()
+  await page.route(document, (route) => route.fulfill({ status: 404 }))
+  await openSecond(page)
+  const reload = page.getByRole('alert').filter({ hasText: 'This app was updated' }).getByRole('button', { name: 'Reload the page' })
+  await words(page).press('End')
+  await words(page).pressSequentially('.')
+
+  const asked = page.waitForEvent('dialog')
+  const pressed = reload.click({ noWaitAfter: true })
+  const question = await asked
+  expect(question.type()).toBe('beforeunload')
+  await question.dismiss()
+  await pressed
+  await expect(words(page)).toHaveValue(`${WORDS}.`)
+})

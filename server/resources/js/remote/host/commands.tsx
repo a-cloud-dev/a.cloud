@@ -1,13 +1,11 @@
 import { useState } from 'react'
 import { KeyboardIcon } from 'lucide-react'
-import type { PropsOf } from '@a-cloud/ui/contract'
 import { useT } from '@/i18n'
 import { CommandPalette } from '@/ui/CommandPalette'
-import type { Session } from './session.ts'
+import type { PartProps } from './part.ts'
 
-type Props = { session: Session; id: number; from: string; props: PropsOf<'CommandPicker'>; events: readonly string[] }
-
-export function RemoteCommandPicker({ session, id, from, props, events }: Props) {
+export function RemoteCommandPicker({ session, node }: PartProps<'CommandPicker'>) {
+  const { id, props, events } = node
   const t = useT()
   const [dismissed, setDismissed] = useState<number | null>(null)
   const [query, setQuery] = useState('')
@@ -29,7 +27,7 @@ export function RemoteCommandPicker({ session, id, from, props, events }: Props)
       query={query}
       onQueryChange={setQuery}
       closeOnPick={false}
-      groups={[{ id: 'commands', heading: from, items: found.map((option) => ({ id: option.id, label: option.label, icon: KeyboardIcon, onSelect: () => leave('choose', option.id) })) }]}
+      groups={[{ id: 'commands', heading: t('plugin.from', { name: session.plugin.name }), items: found.map((option) => ({ id: option.id, label: option.label, icon: KeyboardIcon, onSelect: () => leave('choose', option.id) })) }]}
     />
   )
 }

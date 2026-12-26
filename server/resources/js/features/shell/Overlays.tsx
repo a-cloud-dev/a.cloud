@@ -3,16 +3,18 @@ import { router, usePage, usePoll } from '@inertiajs/react'
 import { visibleApps } from '@/apps/registry'
 import { OpenWithHost } from '@/features/opening/light'
 import { useT } from '@/i18n'
-import { useAccountTheme } from '@/ui/hooks/theme'
-import { notificationState } from '@/ui/hooks/browserNotifications'
+import { useAccountTheme } from '@/ui/theme'
+import { notificationState } from '@/ui/dom/browserNotifications'
 import { accessStateFor } from '@/ui/useAccess'
-import { useHotkeyDispatcher, useRegisterHotkeys, type Hotkey } from '@/ui/hooks/hotkeys'
+import { useAfterHistoryStep } from '@/ui/useAfterHistoryStep'
+import { useHotkeyDispatcher, useRegisterHotkeys, type Hotkey } from '@/ui/hotkeys'
 import { setAssistantOpen, useAssistantOpen } from './assistantState'
 import { openSearch } from './openSearch'
 import { openOverlay, useOverlay } from './overlayState'
 import { useNews } from './useNews'
+import { reloadForNews } from './reloadForNews'
 import { Arrivals } from './Arrivals'
-import { useRecordRecent } from '@/ui/hooks/recentItems'
+import { useRecordRecent } from '@/ui/recentItems'
 import { useWhileMounted } from '@/ui/hooks/useWhileMounted'
 import { readyView } from '@/ui/readyView'
 import { whenIdle } from '@/ui/timers'
@@ -24,6 +26,11 @@ const POLL_MS = 60_000
 const READY_MS = 3000
 const GO_KEYS: Record<string, string> = { home: 'g h', files: 'g f' }
 
+function Polling() {
+  usePoll(POLL_MS, { only: ['notifications'] }, { keepAlive: notificationState() === 'granted' })
+  return null
+}
+
 export function Overlays() {
   const t = useT()
   const { props } = usePage()
@@ -32,10 +39,8 @@ export function Overlays() {
   const isAdmin = props.me?.isAdmin === true
   useRecordRecent()
   useWhileMounted(() => whenIdle(() => void palette.prepare().catch(() => undefined), READY_MS))
-  usePoll(POLL_MS, { only: ['notifications'] }, { keepAlive: notificationState() === 'granted' })
-  useNews(String(props.me?.id ?? ''), (app) =>
-    router.reload(app === null ? { only: ['notifications'] } : { only: ['badges'], headers: { 'x-acloud-badge': app } }),
-  )
+  const isLive = useNews(String(props.me?.id ?? ''), (app) => reloadForNews(app, Object.keys(props.badges ?? {}).length > 0))
+  useAfterHistoryStep(() => router.reload({ only: ['notifications'] }))
   useAccountTheme(props.preferences?.theme)
   useHotkeyDispatcher()
   const hotkeys: Hotkey[] = (() => {
@@ -57,6 +62,7 @@ export function Overlays() {
   useRegisterHotkeys(hotkeys)
   return (
     <Suspense fallback={null}>
+      {isLive ? null : <Polling />}
       <OpenWithHost />
       <Arrivals />
       {overlay === 'palette' ? <palette.View /> : null}

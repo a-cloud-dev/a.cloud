@@ -219,7 +219,9 @@ async fn serve(
         .unwrap_or_default()
         .to_owned();
     if target == "/again" {
-        return again(stream, request, seen).await;
+        again(stream, request, seen).await;
+        dropped.fetch_add(1, Ordering::SeqCst);
+        return;
     }
     seen.lock().unwrap().push(request);
     match target.as_str() {

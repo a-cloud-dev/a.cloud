@@ -1,5 +1,4 @@
 import { Head } from '@inertiajs/react'
-import type { ReactNode } from 'react'
 import type { AppPasswordTarget, AppTokenView } from '@/types/api'
 import SuiteLayout from '@/layouts/SuiteLayout'
 import { AppsView } from '@/features/account'
@@ -15,4 +14,4 @@ export default function Apps({ tokens, apps, chosen }: { tokens: AppTokenView[];
   )
 }
 
-Apps.layout = (page: ReactNode) => <SuiteLayout>{page}</SuiteLayout>
+Apps.layout = SuiteLayout

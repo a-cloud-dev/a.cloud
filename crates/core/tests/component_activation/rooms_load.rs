@@ -19,7 +19,6 @@ use crate::support::{SCOPE, TestResult};
 const PLUGIN: &str = "middle";
 const DIGEST: &str = "0000000000000000000000000000000000000000000000000000000000000000";
 const ROUNDS: usize = 20;
-const PER_QUESTION: usize = 1_000;
 const QUESTIONS_AT_ONCE: usize = 2;
 
 thread_local! {
@@ -250,13 +249,13 @@ async fn measure_many_rooms(db: PgPool) -> TestResult {
 
 async fn a_round(
     capabilities: &Capabilities,
-    streams: &[HeldStream],
+    parts: &[Vec<HeldStream>],
 ) -> TestResult<(Duration, Duration)> {
     let turns = Arc::new(Semaphore::new(QUESTIONS_AT_ONCE));
     let begun = Instant::now();
-    let asked = streams.chunks(PER_QUESTION).map(|part| {
+    let asked = parts.iter().map(|part| {
         let (capabilities, turns) = (capabilities.clone(), Arc::clone(&turns));
-        let part = part.to_vec();
+        let part = part.clone();
         tokio::spawn(async move {
             let _turn = turns.acquire().await;
             let since = Instant::now();
@@ -273,18 +272,38 @@ async fn a_round(
     Ok((longest, last))
 }
 
+const ROOMS_OF_A_PAGE: usize = 8;
+const PAGES_OF_A_PART: usize = 100;
+
+fn as_a_server_asks(singles: &[HeldStream]) -> Vec<Vec<HeldStream>> {
+    let pages: Vec<HeldStream> = singles
+        .chunks(ROOMS_OF_A_PAGE)
+        .map(|chunk| HeldStream {
+            rooms: chunk.iter().flat_map(|one| one.rooms.clone()).collect(),
+            ..chunk[0].clone()
+        })
+        .collect();
+    let parts = pages.chunks(PAGES_OF_A_PART);
+    parts.map(<[HeldStream]>::to_vec).collect()
+}
+
 #[sqlx::test]
 #[ignore = "a measurement"]
 async fn measure_a_full_server_in_parts(db: PgPool) -> TestResult {
-    let (capabilities, streams) = held(db, 8_000).await?;
+    let (capabilities, singles) = held(db, 8_000).await?;
+    let parts = as_a_server_asks(&singles);
+    for part in &parts {
+        statements(&capabilities, part).await?;
+    }
     let mut rounds = Vec::with_capacity(ROUNDS);
     for _ in 0..ROUNDS {
-        rounds.push(a_round(&capabilities, &streams).await?);
+        rounds.push(a_round(&capabilities, &parts).await?);
     }
     rounds.sort_by_key(|(_, last)| *last);
     let slowest_question = rounds.iter().map(|(longest, _)| *longest).max();
     println!(
-        "8000 rooms in parts of {PER_QUESTION}: round median {:?}, slowest {:?}, longest question {:?}",
+        "8000 rooms of 1000 pages in {} parts: round median {:?}, slowest {:?}, longest question {:?}",
+        parts.len(),
         rounds[ROUNDS / 2].1,
         rounds[ROUNDS - 1].1,
         slowest_question.unwrap_or_default(),

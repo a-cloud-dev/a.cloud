@@ -2,10 +2,13 @@ use acloud_api::{GroupRuleRef, GroupUsageView, GroupView, Person};
 use acloud_core::iam::Principal;
 use acloud_core::users::UserFilter;
 use acloud_core::{Cloud, Error};
-use laravel::inertia::{self, Page, props};
+use laravel::inertia::{self, Page};
 use laravel::prelude::*;
 
+use serde_json::{Value, json};
+
 use crate::http::{Failure, Result};
+use crate::support::props::lazy_page;
 use crate::support::{Account, views};
 
 const CANDIDATES: i64 = 1000;
@@ -49,6 +52,13 @@ pub struct NewGroup {
 }
 
 pub async fn index(cloud: Inject<Cloud>) -> Result<Page> {
+    Ok(inertia::render(
+        "admin/Groups",
+        lazy_page(&["groups"], group_list(Cloud::clone(&cloud))),
+    ))
+}
+
+async fn group_list(cloud: Cloud) -> Result<Value> {
     let groups: Vec<GroupView> = cloud
         .groups
         .list()
@@ -57,7 +67,7 @@ pub async fn index(cloud: Inject<Cloud>) -> Result<Page> {
         .map(views::group)
         .collect();
 
-    Ok(inertia::render("admin/Groups", props! { groups }))
+    Ok(json!({ "groups": groups }))
 }
 
 pub async fn show(
@@ -72,16 +82,26 @@ pub async fn show(
         .into_iter()
         .find(|group| group.id == id)
         .ok_or(Error::NotFound)?;
+    Ok(inertia::render(
+        "admin/Group",
+        lazy_page(
+            &["group", "members", "candidates", "usage"],
+            group_data(Cloud::clone(&cloud), account.user.id, found),
+        ),
+    ))
+}
+
+async fn group_data(cloud: Cloud, actor: i64, found: acloud_core::groups::Group) -> Result<Value> {
     let group = views::group(&found);
     let members: Vec<Person> = cloud
         .groups
-        .members(id)
+        .members(found.id)
         .await?
         .iter()
         .map(views::person)
         .collect();
 
-    let usage = usage_of(&cloud, account.user.id, id).await?;
+    let usage = usage_of(&cloud, actor, found.id).await?;
     let member_ids: Vec<i64> = members.iter().map(|person| person.id).collect();
     let candidates: Vec<Person> = cloud
         .users
@@ -92,10 +112,7 @@ pub async fn show(
         .map(views::person)
         .collect();
 
-    Ok(inertia::render(
-        "admin/Group",
-        props! { group, members, candidates, usage },
-    ))
+    Ok(json!({ "group": group, "members": members, "candidates": candidates, "usage": usage }))
 }
 
 pub async fn store(cloud: Inject<Cloud>, Valid(input): Valid<NewGroup>) -> Result<Redirect> {

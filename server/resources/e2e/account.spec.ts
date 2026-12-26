@@ -41,8 +41,10 @@ test('password change validates and succeeds', async ({ page, person }) => {
 
 test('theme and language switches persist', async ({ page }) => {
   await page.goto('/account')
+  const saved = page.waitForResponse((response) => response.url().endsWith('/account/theme'))
   await page.getByRole('radio', { name: 'Dark' }).click()
   await expect(page.locator('html')).toHaveAttribute('data-theme', 'dark')
+  await saved
   await page.reload()
   await expect(page.locator('html')).toHaveAttribute('data-theme', 'dark')
   await page.getByRole('button', { name: 'Language' }).first().click()
@@ -54,4 +56,35 @@ test('theme and language switches persist', async ({ page }) => {
   await page.getByRole('radio', { name: 'Hell' }).click()
   await page.getByRole('button', { name: 'Sprache' }).first().click()
   await page.getByRole('menuitem', { name: 'English' }).click()
+})
+
+test('a page whose sign-in was ended on another device leads to the sign-in and back, and keeps what was typed', async ({ page, person, browser, cloud }) => {
+  const other = await browser.newContext({ baseURL: cloud.url, storageState: SIGNED_OUT, locale: 'en-US' })
+  const there = await other.newPage()
+  const endAllOthers = async () => {
+    await signIn(there, person.login, person.password)
+    await there.goto('/account/sessions')
+    const answered = there.waitForResponse((response) => response.request().method() === 'DELETE' && response.url().endsWith('/account/sessions'))
+    await there.getByRole('button', { name: 'End all other sessions' }).click()
+    await there.getByRole('group', { name: 'End all other sessions?' }).getByRole('button', { name: 'End all other sessions' }).click()
+    expect((await answered).status()).toBeLessThan(400)
+  }
+  await page.goto('/account')
+  await endAllOthers()
+
+  await page.getByRole('link', { name: 'Security' }).first().click()
+  await expect(page).toHaveURL(/\/login$/)
+  await expect(page.getByRole('button', { name: 'Sign in', exact: true })).toBeVisible()
+  await page.getByLabel('Username or email').fill(person.login)
+  await page.getByLabel('Password', { exact: true }).fill(person.password)
+  await page.getByRole('button', { name: 'Sign in', exact: true }).click()
+  await expect(page).toHaveURL(/\/account\/security$/)
+
+  await page.goto('/account/apps')
+  await page.getByLabel('App name').fill('Laptop')
+  await endAllOthers()
+  await page.getByRole('button', { name: 'Create' }).click()
+  await expect(page.getByRole('alert')).toBeVisible()
+  await expect(page.getByLabel('App name')).toHaveValue('Laptop')
+  await other.close()
 })

@@ -1,5 +1,4 @@
 import { Head } from '@inertiajs/react'
-import type { ReactNode } from 'react'
 import type { AdminUser, DeletedAccountView, GroupView, InvitationView, TeamFolderView, UserFilterView } from '@/types/api'
 import SuiteLayout from '@/layouts/SuiteLayout'
 import { UsersView } from '@/features/admin'
@@ -17,4 +16,4 @@ export default function Users(props: Props) {
   )
 }
 
-Users.layout = (page: ReactNode) => <SuiteLayout>{page}</SuiteLayout>
+Users.layout = SuiteLayout

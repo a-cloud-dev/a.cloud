@@ -3,7 +3,7 @@ use std::collections::{HashMap, HashSet};
 use sqlx::PgConnection;
 
 use super::Entry;
-use super::rows::{ChildRow, EntryRow};
+use super::rows::ChildRow;
 use super::sql::MOUNTS;
 use crate::Result;
 use crate::secret::unix_now;
@@ -92,11 +92,6 @@ pub(crate) async fn patch_names(
             _ => entry,
         })
         .collect())
-}
-
-pub(crate) async fn one(conn: &mut PgConnection, user_id: i64, row: EntryRow) -> Result<Entry> {
-    let entries = patch_names(conn, user_id, vec![row.into_entry()]).await?;
-    entries.into_iter().next().ok_or(crate::Error::NotFound)
 }
 
 #[cfg(test)]

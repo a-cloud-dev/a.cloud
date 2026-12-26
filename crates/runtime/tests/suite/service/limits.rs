@@ -35,6 +35,8 @@ async fn an_address_holds_few_connections_until_they_say_who_they_are() {
         ..ServiceLimits::default()
     })
     .await;
+    let mut anna = house.enter_encrypted().await;
+    assert_eq!(anna.ask("login anna right").await, "you are anna");
     let mut first = house.enter().await;
     let _second = house.enter().await;
     let mut refused = Client::new(house.dial().await);

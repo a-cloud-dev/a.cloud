@@ -14,22 +14,6 @@ export type TimelineLink = { source: string; target: string }
 
 export type TimelineMarker = { day: number; label: string }
 
-export type TimelineTexts = {
-  help: string
-  today: string
-  fold: (title: string) => string
-  unfold: (title: string) => string
-  draw: (title: string) => string
-  show: (title: string) => string
-  linking: (from: string, to: string) => string
-  unlink: (from: string, to: string) => string
-  moved: (title: string) => string
-  scale: string
-  week: string
-  month: string
-  quarter: string
-}
-
 export type TimelineFormat = {
   day: (day: number) => string
   dayOfMonth: (day: number) => string
@@ -51,7 +35,6 @@ export type TimelineProps = {
   markers?: readonly TimelineMarker[]
   empty?: string
   format: TimelineFormat
-  texts: TimelineTexts
   onMove?: (id: string, span: Span) => void
   onOpen?: (id: string) => void
   onLink?: (from: string, to: string) => void

@@ -1,8 +1,8 @@
 import { CopyIcon } from 'lucide-react'
 import { TextField } from './Fields'
 import { IconButton } from './Button'
-import { copyText } from './hooks/clipboard'
-import { notify, notifyError } from './hooks/snackbar'
+import { copyText } from './dom/clipboard'
+import { notify, notifyError } from './dom/snackbar'
 
 type Props = { label: string; value: string; copyLabel: string; copiedLabel: string; failedLabel: string }
 

@@ -1,7 +1,7 @@
 import { act } from 'react'
 import { createRoot } from 'react-dom/client'
 import { afterEach, describe, expect, test, vi } from 'vitest'
-import { useHotkeyDispatcher, useRegisterHotkeys, type Hotkey } from '@/ui/hooks/hotkeys'
+import { useHotkeyDispatcher, useRegisterHotkeys, type Hotkey } from '@/ui/hotkeys'
 import './richtext.tsx'
 import { cleanup, draw } from './testing.dom.tsx'
 

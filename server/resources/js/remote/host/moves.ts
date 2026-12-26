@@ -1,4 +1,5 @@
 import type { Errors, Json } from '@a-cloud/ui/protocol'
+import { createStore } from '@/ui/store'
 import { later } from '@/ui/timers'
 
 const SETTLE_MS = 30
@@ -24,9 +25,8 @@ type Open = { sent: Sent; before: string; seq: number }
 const NONE: readonly Json[] = []
 
 export function createMoves(link: Link) {
-  const listeners = new Set<() => void>()
   let open: readonly Open[] = []
-  let shown = new Map<string, readonly Json[]>()
+  const shown = createStore<ReadonlyMap<string, readonly Json[]>>(new Map())
   let errors: Errors = {}
   let watching: (() => unknown) | null = null
   let cancel: (() => void) | null = null
@@ -34,9 +34,9 @@ export function createMoves(link: Link) {
 
   const change = (next: readonly Open[]) => {
     open = next
-    shown = new Map()
-    for (const { sent } of open) shown.set(sent.scope, [...(shown.get(sent.scope) ?? []), sent.detail])
-    listeners.forEach((listener) => listener())
+    const scopes = new Map<string, readonly Json[]>()
+    for (const { sent } of open) scopes.set(sent.scope, [...(scopes.get(sent.scope) ?? []), sent.detail])
+    shown.set(scopes)
   }
 
   const rest = () => {
@@ -75,11 +75,8 @@ export function createMoves(link: Link) {
   }
 
   return {
-    subscribe: (listener: () => void) => {
-      listeners.add(listener)
-      return () => listeners.delete(listener)
-    },
-    pending: (scope: string): readonly Json[] => shown.get(scope) ?? NONE,
+    subscribe: shown.subscribe,
+    pending: (scope: string): readonly Json[] => shown.get().get(scope) ?? NONE,
     send: (sent: Sent) => {
       const before = sent.order()
       const seq = link.emit(sent.node, sent.name ?? 'move', sent.detail)

@@ -89,9 +89,7 @@ pub(crate) fn finding(step: &[&str]) -> Option<Result<String, String>> {
         ["changed", page] => live::changed(&subject("page", page))
             .map(done)
             .map_err(errors!(live)),
-        ["tell", name, text] => live::tell(name, text)
-            .map(done)
-            .map_err(errors!(live)),
+        ["tell", name, text] => live::tell(name, text).map(done).map_err(errors!(live)),
         ["mine", owner, kind, id] => mine(owner, kind, id),
         ["seek", query, limit] => find(query, None, limit),
         ["seek", query, limit, page] => find(query, Some(subject("page", page)), limit),
@@ -104,6 +102,7 @@ pub(crate) fn finding(step: &[&str]) -> Option<Result<String, String>> {
             .map_err(errors!(live)),
         ["seed", page, text] => seed(page, text),
         ["seed-large", page, size, letter] => seed_large(page, size, letter),
+        ["seed-blob", page, id] => seed_blob(page, id),
         ["read-large", page] => read_large(page),
         ["revert", page] => live::revert(&subject("page", page))
             .map(|done| done.to_string())
@@ -159,7 +158,11 @@ fn seed(page: &str, state: &str) -> Result<String, String> {
         upload.write(chunk).map_err(held)?;
     }
     let found = blobs::Upload::finish(upload).map_err(held)?;
-    live::seed(&subject("page", page), &found.id)
+    seed_blob(page, &found.id)
+}
+
+fn seed_blob(page: &str, id: &str) -> Result<String, String> {
+    live::seed(&subject("page", page), id)
         .map(|done| done.to_string())
         .map_err(errors!(live))
 }

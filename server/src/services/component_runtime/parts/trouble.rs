@@ -58,6 +58,7 @@ impl Parts {
         let apps = ("apps", entries.len().to_string());
         let mut found: Vec<(Status, String)> = entries
             .iter()
+            .filter(|(_, entry)| self.kept_port_of(entry).is_none())
             .filter_map(|(plugin, entry)| {
                 let (status, reason) = trouble(&entry.phase)?;
                 Some((status, format!("{plugin}: {reason}")))

@@ -189,9 +189,8 @@ impl Engine {
             return Err(NO_CERTIFICATE.to_owned());
         }
         for port in &next.part.ports {
-            let is_kept = |port| self.parts.kept_ports.contains(&port);
-            if u16::try_from(port.port).is_ok_and(is_kept) {
-                return Err(format!("port {} is already used by a.cloud", port.port));
+            if self.parts.is_kept(port.port) {
+                return Err(format!("port {} is not free for apps", port.port));
             }
         }
         let host = &self.parts.settings.host;

@@ -217,9 +217,13 @@ impl Site {
     }
 
     pub async fn health_until(&self, status: &str) -> Value {
+        self.check_until("connections", status).await
+    }
+
+    pub async fn check_until(&self, id: &str, status: &str) -> Value {
         let found = async {
             loop {
-                let check = self.health().await;
+                let check = self.health_check(id).await;
                 if check["status"] == status {
                     return check;
                 }

@@ -1,7 +1,7 @@
-import { Children, isValidElement, use, useId, useState, type ChangeEventHandler, type InputHTMLAttributes, type ReactNode, type TextareaHTMLAttributes } from 'react'
+import { Children, isValidElement, useId, useState, type ChangeEventHandler, type InputHTMLAttributes, type ReactNode, type TextareaHTMLAttributes } from 'react'
+import { useT } from '@/i18n'
 import { IconButton } from './Button'
-import { FieldLabels } from './fieldLabels'
-import { useFieldCheck } from './hooks/useFieldCheck'
+import { useFieldCheck } from './useFieldCheck'
 import { Icon } from './Icon'
 import { Menu } from './Menu'
 import { lineClass, lineLabelClass } from './lineField'
@@ -22,8 +22,6 @@ type TextFieldProps = Omit<InputHTMLAttributes<HTMLInputElement>, 'size' | 'colo
   line?: boolean
 }
 
-export { FieldLabels }
-
 const labelClass = 'text-xs font-medium text-muted-foreground'
 
 function Note({ id, error, helper, className }: { id: string; error?: string | null; helper?: string; className?: string }) {
@@ -41,9 +39,9 @@ export function TextField({ label, error, helper, trailing, filled, line = false
   const inputId = id ?? generated
   const note = `${inputId}-note`
   const [shown, setShown] = useState(false)
-  const reveal = use(FieldLabels)
+  const t = useT()
   const type = wanted === 'password' && shown ? 'text' : wanted
-  const eye = wanted === 'password' ? <IconButton small icon={shown ? EyeOffIcon : EyeIcon} label={shown ? reveal.hide : reveal.show} onClick={() => setShown(!shown)} /> : null
+  const eye = wanted === 'password' ? <IconButton small icon={shown ? EyeOffIcon : EyeIcon} label={shown ? t('field.hidePassword') : t('field.showPassword')} onClick={() => setShown(!shown)} /> : null
   const check = useFieldCheck()
   const wrong = error ?? check.fault
   const message = wrong ?? helper

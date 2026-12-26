@@ -1,2 +1,5 @@
 *
-!db-tune.sh
+!deploy/db-tune.sh
+!LICENSE
+!NOTICE
+!THIRD-PARTY-LICENCES.txt

@@ -1,6 +1,6 @@
 import { useRef, useState, useSyncExternalStore, type PointerEvent as ReactPointerEvent, type RefObject } from 'react'
 import { createMachineStore, type MachineStore } from './machineStore'
-import { isDragging, type Cell, type Emit, type Interval, type MachineState, type Point, type Target } from './machine'
+import { isDragging, type Cell, type Emit, type MachineState, type Point, type Target } from './machine'
 import { intervalOfSpan, type Item } from './items'
 import { useAutoScroll } from '../hooks/useAutoScroll'
 import { useHotkeys } from '../hooks/useHotkeys'
@@ -53,7 +53,6 @@ export function useGridInteraction(params: Params): GridInteraction {
   const lastPoint = useRef<{ x: number; y: number; copy: boolean } | null>(null)
   const readonlyPress = useRef<string | null>(null)
   const cancelPress = useRef<() => void>(() => undefined)
-  const locked = useRef(false)
   const dragging = useSyncExternalStore(store.subscribe, () => isDragging(store.get()), () => false)
   const config = machineConfig(params.hourHeight)
 
@@ -64,14 +63,13 @@ export function useGridInteraction(params: Params): GridInteraction {
   const run = (action: Parameters<MachineStore['dispatch']>[0], at: { x: number; y: number }) => {
     const emit = store.dispatch(action, config)
     if (emit) params.onEmit(emit, at)
-    if (!isDragging(store.get())) locked.current = false
   }
 
   useAutoScroll(params.scrollRef ?? idleScroll, pointerY, dragging && params.scrollRef !== null, params.topInset, () => {
     const last = lastPoint.current
     if (last) run({ type: 'move', point: { x: last.x, y: last.y, cell: cellAt(last.x, last.y) }, modifiers: { copy: last.copy } }, last)
   })
-  useTouchLock(params.rootRef, locked)
+  useTouchLock(params.rootRef, () => isDragging(store.get()))
   useHotkeys((event) => {
     if (event.key !== 'Escape') return
     event.preventDefault()
@@ -104,10 +102,7 @@ export function useGridInteraction(params: Params): GridInteraction {
         run({ type: 'down', target, point: pointOf(event), pointer }, at)
         if (pointer === 'touch') {
           finishPress()
-          cancelPress.current = later(() => {
-            locked.current = true
-            run({ type: 'longPress' }, at)
-          }, LONG_PRESS_MS)
+          cancelPress.current = later(() => run({ type: 'longPress' }, at), LONG_PRESS_MS)
         }
       },
       onPointerMove: (event) => {
@@ -138,8 +133,4 @@ export function useGridInteraction(params: Params): GridInteraction {
       },
     },
   }
-}
-
-export function intervalOf(state: ReturnType<MachineStore['get']>): Interval | null {
-  return state.kind === 'creating' || state.kind === 'moving' || state.kind === 'resizing' ? state.preview : null
 }

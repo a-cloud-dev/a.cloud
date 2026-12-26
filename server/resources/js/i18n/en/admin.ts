@@ -20,8 +20,6 @@ export const enAdmin = {
   ...enAudit,
   ...enAuditApps,
   ...enPermissions,
-  'common.copy': 'Copy',
-  'common.copied': 'Copied',
   'admin.nav.home': 'Overview',
   'admin.nav.ai': 'AI & MCP',
   'admin.home.aiBody': 'Configure local Ollama, Ollama Cloud or external LLM providers, tool permissions and external MCP access.',

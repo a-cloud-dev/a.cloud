@@ -1,4 +1,3 @@
-import { triggerKey } from '../field/triggers'
 import { dropCursor } from 'prosemirror-dropcursor'
 import { gapCursor } from 'prosemirror-gapcursor'
 import type { Node as PmNode } from 'prosemirror-model'
@@ -153,7 +152,7 @@ export class TextEngine {
       this.toolbar = toolbar
       notify = true
     }
-    if (notify || triggerKey(next) !== triggerKey(before)) this.notifyAll()
+    if (notify) this.notifyAll()
     this.scheduleTableMeasure(next)
   }
 

@@ -1,12 +1,11 @@
-import type { PropsOf } from '@a-cloud/ui/contract'
 import { useLocale } from '@/i18n'
 import { Chart } from '@/ui/chart/Chart'
+import { sends, type PartProps } from './part.ts'
 
 const DAY_MS = 86_400_000
 
-type Props = { props: PropsOf<'Chart'>; onPress?: (press: { series: string; at: number }) => void }
-
-export default function RemoteChart({ props, onPress }: Props) {
+export default function RemoteChart({ session, node }: PartProps<'Chart'>) {
+  const { props } = node
   const locale = useLocale()
   const number = new Intl.NumberFormat(locale, { maximumFractionDigits: 2 })
   const days = props.x.kind === 'days' ? props.x.values.map((value) => new Date(`${value}T00:00:00Z`)) : undefined
@@ -21,5 +20,5 @@ export default function RemoteChart({ props, onPress }: Props) {
     notes: props.x.notes,
     signals: props.x.kind === 'words' ? props.x.signals : undefined,
   }
-  return <Chart {...props} x={x} format={(value) => number.format(value)} onPress={onPress} />
+  return <Chart {...props} x={x} format={(value) => number.format(value)} onPress={sends(session, node)('press', (pressed: { series: string; at: number }) => pressed)} />
 }

@@ -87,7 +87,7 @@ test('what was there at first is known, a new one is shown once with its text an
   expect(cards()[0]).toContain('Ada shared Plan')
   expect(cards()[0]).not.toContain('Old news')
   await press('Open')
-  expect(shown.visit).toHaveBeenCalledWith('/apps/notes/2')
+  expect(shown.visit).toHaveBeenCalledWith('/apps/notes/2', { onFinish: expect.any(Function) })
   await answer([note(2, 'Ada shared Plan'), note(1, 'Old news')])
   expect(cards()).toEqual([])
 })

@@ -1,8 +1,8 @@
 import { act, type AnchorHTMLAttributes } from 'react'
 import { afterEach, expect, test, vi } from 'vitest'
 import type { WireNode } from '@a-cloud/ui/protocol'
-import { NAV_SLOT, setNavCloser, slotTarget } from '@/ui/hooks/slot'
-import { useAppBar } from '@/ui/hooks/appBar'
+import { NAV_SLOT, slotTarget, timesNavClosed } from '@/ui/slot'
+import { useAppBar } from '@/ui/appBar'
 import { createRoot } from 'react-dom/client'
 import { cleanup, click, draw } from './testing.dom.tsx'
 
@@ -29,7 +29,6 @@ afterEach(() => {
   leave()
   leave = () => {}
   cleanup()
-  setNavCloser(null)
   visited.mockClear()
 })
 
@@ -50,14 +49,13 @@ const entry = (props: object, events: string[] = []): WireNode[] => [
 ]
 
 test('an entry closes the drawer, also when its page is the open one', async () => {
-  const closed = vi.fn()
-  setNavCloser(closed)
+  const before = timesNavClosed.get()
   const side = sideBar()
   await draw(entry({ to: '/tides', active: true }))
 
   await click(side.querySelector('a'))
 
-  expect(closed).toHaveBeenCalledOnce()
+  expect(timesNavClosed.get()).toBe(before + 1)
   expect(visited).toHaveBeenCalledWith('/apps/notes/tides')
 })
 
@@ -85,8 +83,7 @@ test('an entry with both acts on a press and leaves a new tab to the browser', a
 })
 
 test('an entry that leads outside is a plain link and closes the drawer', async () => {
-  const closed = vi.fn()
-  setNavCloser(closed)
+  const before = timesNavClosed.get()
   const side = sideBar()
   await draw([[2, 'NavSection', {}, [], [3, 4]], [3, 'NavItem', { label: 'Tides', to: 'https://example.org/tides' }, [], []], [4, 'NavItem', { label: 'Pia', to: 'mailto:pia@example.org' }, [], []]])
   const links = [...side.querySelectorAll('a')].slice(0, 2)
@@ -97,7 +94,7 @@ test('an entry that leads outside is a plain link and closes the drawer', async 
   ])
   await click(links[0] ?? null)
 
-  expect(closed).toHaveBeenCalledOnce()
+  expect(timesNavClosed.get()).toBe(before + 1)
   expect(visited).not.toHaveBeenCalled()
 })
 

@@ -5,7 +5,7 @@ import { TextField } from '../../Fields'
 import { FileTypeIcon } from '../../FileTypeIcon'
 import { useAsyncResult } from '../../hooks/useAsyncResult'
 import { RowButton } from '../../kit'
-import { useLabels } from '../labels'
+import { useT } from '@/i18n'
 import type { FileHit, IssueHit, RichSources } from './hits'
 
 export type Embed = { name: 'fileEmbed' | 'issueEmbed'; attrs: Record<string, string | boolean> }
@@ -26,7 +26,7 @@ function Hit({ onPick, children }: { onPick: () => void; children: ReactNode }) 
 }
 
 export function EmbedDialog({ kind, sources, onPick, onClose }: Props) {
-  const t = useLabels()
+  const t = useT()
   const [query, setQuery] = useState('')
   const text = query.trim() ? query.trim() : null
   const files = useAsyncResult(kind === 'file' ? text : null, async (q) => (await sources.files?.(q)) ?? NO_FILES, NO_FILES)
@@ -36,19 +36,19 @@ export function EmbedDialog({ kind, sources, onPick, onClose }: Props) {
     <Dialog
       open
       onOpenChange={(open) => (open ? undefined : onClose())}
-      title={kind === 'file' ? t('file.title') : t('issue.title')}
+      title={kind === 'file' ? t('rt.file.title') : t('rt.issue.title')}
       width={520}
-      closeLabel={t('cancel')}
+      closeLabel={t('rt.cancel')}
       actions={
         <Button variant="text" onClick={onClose}>
-          {t('cancel')}
+          {t('rt.cancel')}
         </Button>
       }
     >
       <div className="grid gap-2 pt-1">
-        <TextField label={kind === 'file' ? t('file.search') : t('issue.search')} value={query} autoFocus autoComplete="off" onChange={(event) => setQuery(event.target.value)} />
-        <ul aria-label={t('embed.results')} className="scroll-thin m-0 max-h-60 list-none overflow-y-auto p-0">
-          {none ? <li className="px-2 py-2 text-sm text-muted-foreground">{t('embed.none')}</li> : null}
+        <TextField label={kind === 'file' ? t('rt.file.search') : t('rt.issue.search')} value={query} autoFocus autoComplete="off" onChange={(event) => setQuery(event.target.value)} />
+        <ul aria-label={t('rt.embed.results')} className="scroll-thin m-0 max-h-60 list-none overflow-y-auto p-0">
+          {none ? <li className="px-2 py-2 text-sm text-muted-foreground">{t('rt.embed.none')}</li> : null}
           {files.map((file) => (
             <Hit key={file.id} onPick={() => onPick({ name: 'fileEmbed', attrs: { name: file.name, mime: file.mime, href: file.href } })}>
               <FileTypeIcon mime={file.mime} name={file.name} isDir={false} size={18} />

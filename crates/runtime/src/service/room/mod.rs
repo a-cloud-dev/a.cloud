@@ -47,6 +47,7 @@ struct Line {
     place: Option<Place>,
     person: Option<Person>,
     stranger: Option<Counted>,
+    is_introduced: bool,
     target: Option<Arc<Target>>,
     counted: Option<Counted>,
     of_share: Option<OwnedSemaphorePermit>,
@@ -82,7 +83,7 @@ struct State {
     refuses_steps: bool,
     is_closed: bool,
     troubles: BTreeMap<String, String>,
-    known: BTreeSet<IpAddr>,
+    known: VecDeque<IpAddr>,
 }
 
 pub(super) struct Seat {

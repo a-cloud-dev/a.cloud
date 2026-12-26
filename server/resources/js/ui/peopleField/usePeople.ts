@@ -1,4 +1,5 @@
 import { useState, type ClipboardEvent, type KeyboardEvent, type RefObject } from 'react'
+import { useT } from '@/i18n'
 import { useDebouncedCallback } from '../hooks/useDebouncedCallback'
 import { added, allEntries, exactEntry, splitEntries, typedEntry, type PersonEntry } from './entries'
 import { useSuggestions, type Found } from './useSuggestions'
@@ -11,12 +12,12 @@ export type PeopleState = {
   found?: Found
   onSearch?: (query: string) => void
   suggestedOnly?: boolean
-  announce: { added: (name: string) => string; removed: (name: string) => string }
 }
 
 export type PeopleRefs = { input: RefObject<HTMLInputElement | null>; chips: RefObject<(HTMLElement | null)[]> }
 
-export function usePeople({ value, onChange, found, onSearch, suggestedOnly = false, announce }: PeopleState, refs: PeopleRefs) {
+export function usePeople({ value, onChange, found, onSearch, suggestedOnly = false }: PeopleState, refs: PeopleRefs) {
+  const t = useT()
   const [text, setText] = useState('')
   const [said, say] = useState('')
   const suggestions = useSuggestions(text, found, value)
@@ -35,7 +36,7 @@ export function usePeople({ value, onChange, found, onSearch, suggestedOnly = fa
     type([...next.left, rest].filter(Boolean).join(', '))
     if (next.people.length === from.length && from === value) return
     onChange(next.people)
-    say(next.people.length > from.length ? announce.added(next.people.slice(from.length).map((person) => person.title).join(', ')) : '')
+    say(next.people.length > from.length ? t('plugin.people.added', { name: next.people.slice(from.length).map((person) => person.title).join(', ') }) : '')
   }
   const commit = (chosen?: PersonEntry) => {
     const typed = text.trim()
@@ -46,7 +47,7 @@ export function usePeople({ value, onChange, found, onSearch, suggestedOnly = fa
     const gone = value[at]
     if (!gone) return
     onChange(value.filter((_, index) => index !== at))
-    say(announce.removed(gone.title))
+    say(t('plugin.people.removed', { name: gone.title }))
   }
   const edit = (at: number) => {
     const held = value[at]

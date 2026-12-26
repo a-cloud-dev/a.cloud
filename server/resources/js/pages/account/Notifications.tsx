@@ -1,5 +1,4 @@
 import { Head } from '@inertiajs/react'
-import type { ReactNode } from 'react'
 import type { NotificationPreference } from '@/types/api'
 import SuiteLayout from '@/layouts/SuiteLayout'
 import { NotificationsView } from '@/features/account'
@@ -15,4 +14,4 @@ export default function Notifications({ apps }: { apps: NotificationPreference[]
   )
 }
 
-Notifications.layout = (page: ReactNode) => <SuiteLayout>{page}</SuiteLayout>
+Notifications.layout = SuiteLayout

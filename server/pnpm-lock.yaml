@@ -9,8 +9,8 @@ importers:
   .:
     dependencies:
       '@a-cloud/ui':
-        specifier: file:vendor/a-cloud-ui-0.94.0.tgz
-        version: file:vendor/a-cloud-ui-0.94.0.tgz(typescript@5.9.3)
+        specifier: file:vendor/a-cloud-ui-0.95.0.tgz
+        version: file:vendor/a-cloud-ui-0.95.0.tgz(typescript@5.9.3)
       '@fontsource-variable/caveat':
         specifier: ^5.3.1
         version: 5.3.1
@@ -81,9 +81,6 @@ importers:
         specifier: ^5.3.2
         version: 5.3.2
       '@fontsource-variable/space-grotesk':
-        specifier: ^5.3.1
-        version: 5.3.1
-      '@fontsource-variable/ubuntu-sans':
         specifier: ^5.3.1
         version: 5.3.1
       '@fontsource-variable/work-sans':
@@ -264,9 +261,9 @@ importers:
 
 packages:
 
-  '@a-cloud/ui@file:vendor/a-cloud-ui-0.94.0.tgz':
-    resolution: {integrity: sha512-MyLEB5TnQOP1bnjECYw++ZpibuVUAuK3wCYXJvkllRbSZcNVIMHZfOXX8qBHzfZqrDBzd0ONQEMx+7xTywSLNw==, tarball: file:vendor/a-cloud-ui-0.94.0.tgz}
-    version: 0.94.0
+  '@a-cloud/ui@file:vendor/a-cloud-ui-0.95.0.tgz':
+    resolution: {integrity: sha512-Cu/RC+XbJVyV1ZpZrrHhvt1oDIzCUz40177lb7ZY7UDF/1w+A4WZ4RL9QFzF/+JPY1K4WzZMHdRnbNSxQ+sBVg==, tarball: file:vendor/a-cloud-ui-0.95.0.tgz}
+    version: 0.95.0
     engines: {node: '>=22.18'}
     hasBin: true
 
@@ -641,9 +638,6 @@ packages:
 
   '@fontsource-variable/space-grotesk@5.3.1':
     resolution: {integrity: sha512-GhwnT6YFaclGwj/9pICM7l1TIXxlV1SH4m2hc0dFkkrmonervA/Hl88sMblYVYMFxfDVLaUQ7Hr4xw8lqM4+Dg==}
-
-  '@fontsource-variable/ubuntu-sans@5.3.1':
-    resolution: {integrity: sha512-UdRwjw7X83UJofYiMocPw1m5PZquX50DctmU4Tz1IvyND/abcTNrJ3tRmGbGLS0zTd5R2V/0xgYQ7KHbHsT5NQ==}
 
   '@fontsource-variable/work-sans@5.3.1':
     resolution: {integrity: sha512-ay4oQBEKhSsNNqWHULyZbhRRuhLAHypibz/sKpCLN9gGM9x4zWCsbx59FUlQ60aqI+VrSwGabEJXxPZ67btXyQ==}
@@ -2928,7 +2922,7 @@ packages:
 
 snapshots:
 
-  '@a-cloud/ui@file:vendor/a-cloud-ui-0.94.0.tgz(typescript@5.9.3)':
+  '@a-cloud/ui@file:vendor/a-cloud-ui-0.95.0.tgz(typescript@5.9.3)':
     dependencies:
       esbuild: 0.27.2
       react: 19.3.1
@@ -3244,8 +3238,6 @@ snapshots:
   '@fontsource-variable/source-serif-4@5.3.2': {}
 
   '@fontsource-variable/space-grotesk@5.3.1': {}
-
-  '@fontsource-variable/ubuntu-sans@5.3.1': {}
 
   '@fontsource-variable/work-sans@5.3.1': {}
 

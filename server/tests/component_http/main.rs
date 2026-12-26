@@ -3,6 +3,7 @@
 #[path = "../support/components.rs"]
 mod fixtures;
 
+mod about;
 mod admin;
 mod agenda;
 mod badge_news;
@@ -22,9 +23,11 @@ mod live_guards;
 mod live_leaving;
 mod live_news;
 mod live_page;
+mod live_seats;
 mod live_sessions;
 mod live_shell;
 mod load;
+mod once;
 mod pages;
 mod part_client;
 mod part_tls;
@@ -42,6 +45,7 @@ mod sdk;
 mod sdk_part;
 mod sdk_texts;
 mod served;
+mod statements;
 mod store;
 mod store_drive;
 mod store_events;

@@ -24,6 +24,7 @@ type Heard = v.InferOutput<typeof roomMessage>
 export type RoomMessage = Exclude<Heard, { t: 'ask' }>
 export type Listener = (message: RoomMessage) => void
 export type Post = (url: string, body: Record<string, unknown>) => Promise<unknown>
+export type Later = (run: () => void, ms: number) => () => void
 export type Beacon = (url: string, body: Record<string, unknown>) => void
 
 export type Joined = {
@@ -35,17 +36,27 @@ export type Joined = {
   leave: () => void
 }
 
-type Held = { name: RoomName; listen: Listener; id: string | null; member: Promise<string>; settle: (member: string) => void; seen: number | null }
+type Held = { name: RoomName; listen: Listener; id: string | null; member: Promise<string>; settle: (member: string) => void; seen: number | null; hadNoSeat: boolean; missed: number }
 
 const appended = v.object({ outcome: v.picklist(['stored', 'behind', 'full']), version: v.number() })
 
+const FORBIDDEN = 403
 const CONFLICT = 409
 const GONE = 410
 const TOO_MANY = 429
+const SERVER_FAILED = 500
+const LOST_SEATS_ARE_FREE_MS = 46_000
+const SOONEST_MS = 2_000
+const LATEST_MS = 20_000
+const SLOWEST = 3
+
+export const comingBack = (tried: number): number => (SOONEST_MS + Math.random() * (LATEST_MS - SOONEST_MS)) * Math.min(tried, SLOWEST)
 
 const hasStatus = (failure: unknown, status: number): boolean => failure instanceof HttpResponseError && failure.response.status === status
 
 export const isRefused = (failure: unknown): boolean => hasStatus(failure, CONFLICT)
+
+const isPassing = (failure: unknown): boolean => !(failure instanceof HttpResponseError) || failure.response.status >= SERVER_FAILED
 
 const inertiaPost: Post = async (url, data) => {
   const response = await http.getClient().request({ method: 'post', url, data, headers: { Accept: 'application/json' } })
@@ -66,7 +77,7 @@ const address = ({ plugin, kind, id }: RoomName, action: string) =>
 function held(name: RoomName, listen: Listener): Held {
   let settle: (member: string) => void = () => {}
   const member = new Promise<string>((resolve) => (settle = resolve))
-  return { name, listen, id: null, member, settle, seen: null }
+  return { name, listen, id: null, member, settle, seen: null, hadNoSeat: false, missed: 0 }
 }
 
 export function createLiveRooms(post: Post, newBatch: () => string, beacon: Beacon = () => undefined) {
@@ -75,6 +86,7 @@ export function createLiveRooms(post: Post, newBatch: () => string, beacon: Beac
   let ends: readonly { of: ReadonlySet<Held>; run: () => void }[] = []
   let stream: string | null = null
   let wake = () => {}
+  let later: Later = () => () => undefined
 
   const stand = (entry: Held) => {
     seats.delete(entry)
@@ -83,15 +95,34 @@ export function createLiveRooms(post: Post, newBatch: () => string, beacon: Beac
     over.forEach(({ run }) => run())
   }
 
+  const tryAgain = (entry: Held, ms: number) => {
+    const at = stream
+    const isStillWanted = () => at !== null && stream === at && seats.has(entry)
+    later(() => {
+      if (isStillWanted()) void enter(entry)
+    }, ms)
+  }
+
+  const findNoSeat = (entry: Held) => {
+    const { kind, id } = entry.name
+    if (entry.hadNoSeat) return take(entry, { t: 'closed', room: { kind, id }, reason: 'full' })
+    entry.hadNoSeat = true
+    tryAgain(entry, LOST_SEATS_ARE_FREE_MS + Math.random() * SOONEST_MS)
+  }
+
   const enter = async (entry: Held) => {
     if (stream === null) return
     const body = { stream, digest: entry.name.digest, after: entry.seen }
     try {
       await post(address(entry.name, 'join'), body)
     } catch (failure) {
-      if (!hasStatus(failure, TOO_MANY) || !seats.has(entry)) throw failure
+      if (!seats.has(entry)) return
       const { kind, id } = entry.name
-      take(entry, { t: 'closed', room: { kind, id }, reason: 'full' })
+      if (hasStatus(failure, TOO_MANY)) return findNoSeat(entry)
+      if (hasStatus(failure, FORBIDDEN)) return take(entry, { t: 'closed', room: { kind, id }, reason: 'revoked' })
+      if (!isPassing(failure)) throw failure
+      entry.missed += 1
+      tryAgain(entry, comingBack(entry.missed))
     }
   }
 
@@ -144,6 +175,8 @@ export function createLiveRooms(post: Post, newBatch: () => string, beacon: Beac
   const take = (entry: Held, message: RoomMessage) => {
     if (message.t === 'joined') {
       entry.settle(message.member)
+      entry.hadNoSeat = false
+      entry.missed = 0
       entry.id = message.member
       entry.member = Promise.resolve(message.member)
       entry.seen = message.ops.at(-1)?.seq ?? message.snapshot?.version ?? entry.seen
@@ -159,8 +192,9 @@ export function createLiveRooms(post: Post, newBatch: () => string, beacon: Beac
   return {
     join,
     wanted: () => rooms.size > 0,
-    onWake: (run: () => void) => {
+    onWake: (run: () => void, timer: Later) => {
       wake = run
+      later = timer
     },
     connected: (name: string) => {
       stream = name
@@ -180,6 +214,7 @@ export function createLiveRooms(post: Post, newBatch: () => string, beacon: Beac
       const entry = rooms.get(keyOf(read.output.room))
       if (!entry) return true
       if (read.output.t === 'ask') void answer(entry).catch(() => undefined)
+      else if (read.output.t === 'closed' && read.output.reason === 'full') findNoSeat(entry)
       else take(entry, read.output)
       return true
     },

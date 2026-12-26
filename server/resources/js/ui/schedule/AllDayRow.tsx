@@ -1,6 +1,6 @@
 import { memo, type ReactNode } from 'react'
+import { useT } from '@/i18n'
 import { cn } from '../cn'
-import { fill } from '../fill'
 import type { FocusRegistry } from '../hooks/useFocusRegistry'
 import { RowButton } from '../kit/RowButton'
 import type { BarSegment } from './bars'
@@ -24,7 +24,8 @@ type Props = {
 }
 
 export const AllDayRow = memo(function AllDayRow({ second, days, bars, selectedId, expanded, onToggle, register, tabbableId, ghost }: Props) {
-  const { fmt, labels } = useScheduleText()
+  const { fmt } = useScheduleText()
+  const t = useT()
   const laneCount = bars.reduce((max, bar) => Math.max(max, bar.lane + 1), 0)
   const limit = expanded ? laneCount : Math.min(laneCount, COLLAPSED_LANES)
   const rows = Math.max(1, limit + (laneCount > COLLAPSED_LANES ? 1 : 0))
@@ -38,11 +39,11 @@ export const AllDayRow = memo(function AllDayRow({ second, days, bars, selectedI
         {days.map((day, index) => {
           const mine = bars.filter((bar) => bar.lane < limit && Math.max(bar.startDay, first) === day)
           return (
-            <div key={day} role="gridcell" aria-label={`${fmt.dayLong(day)}, ${labels.allDay}`} className="border-l border-border">
+            <div key={day} role="gridcell" aria-label={`${fmt.dayLong(day)}, ${t('plugin.calendar.allDay')}`} className="border-l border-border">
               {index === 0 ? ghost : null}
               {mine.map((bar) => {
                 const { key, entry } = bar.item
-                const title = entry.title || labels.untitled
+                const title = entry.title || t('plugin.calendar.untitled')
                 return (
                   <div
                     key={key}
@@ -52,7 +53,7 @@ export const AllDayRow = memo(function AllDayRow({ second, days, bars, selectedI
                     className={cn(chipClass(entry, selectedId === key), 'h-5 overflow-visible pr-1.5 pl-2.5 text-xs leading-5 font-medium after:absolute after:inset-x-0 after:-inset-y-0.5', bar.continuesBefore && 'rounded-l-none *:rounded-l-none', bar.continuesAfter && 'rounded-r-none')}
                     style={{ top: 4 + bar.lane * LANE_HEIGHT, left: `calc(${((bar.startDay - first) / count) * 100}% + 2px)`, width: `calc(${((bar.endDay - bar.startDay) / count) * 100}% - 4px)` }}
                     data-occ={key}
-                    aria-label={`${title}, ${labels.allDay}`}
+                    aria-label={`${title}, ${t('plugin.calendar.allDay')}`}
                     title={title}
                   >
                     <SignalBar signal={entry.color} />
@@ -67,7 +68,7 @@ export const AllDayRow = memo(function AllDayRow({ second, days, bars, selectedI
                   className="absolute z-1 min-h-0 w-auto text-xs font-medium text-muted-foreground"
                   style={{ top: 4 + limit * LANE_HEIGHT, left: `calc(${(index / count) * 100}% + 4px)` }}
                 >
-                  {expanded ? '–' : fill(labels.more, { n: hidden[index] ?? 0 })}
+                  {expanded ? '–' : t('plugin.calendar.more', { n: String(hidden[index] ?? 0) })}
                 </RowButton>
               ) : null}
             </div>

@@ -34,3 +34,5 @@ mod served;
 mod hooked;
 #[cfg(feature = "today")]
 mod today;
+#[cfg(feature = "measured")]
+mod measured;

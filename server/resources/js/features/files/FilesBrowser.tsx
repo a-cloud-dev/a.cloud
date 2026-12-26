@@ -3,7 +3,7 @@ import { router, usePage } from '@inertiajs/react'
 import type { Crumb, FileEntry } from '@/types/api'
 import { urls } from '@/http/url'
 import { useT } from '@/i18n'
-import { useLocale } from '@/i18n/locale'
+import { useStoredLocale } from '@/i18n/locale'
 import { PageTitle } from '@/ui/PageHead'
 import { Button } from '@/ui/Button'
 import { Empty } from '@/ui/Empty'
@@ -37,6 +37,7 @@ import { SearchIcon } from 'lucide-react'
 export type BrowserSource = {
   view: ViewKind
   entries: readonly FileEntry[]
+  total?: number
   folder: FileEntry | null
   crumbs: readonly Crumb[]
   query: string
@@ -48,7 +49,7 @@ const DetailsPanel = lazy(() => import('./DetailsPanel').then((module) => ({ def
 
 export function FilesBrowser({ source }: { source: BrowserSource }) {
   const t = useT()
-  const locale = useLocale()
+  const locale = useStoredLocale()
   const page = usePage()
   const { view, folder, crumbs } = source
   const parentId = folder?.id ?? null
@@ -169,6 +170,7 @@ export function FilesBrowser({ source }: { source: BrowserSource }) {
         <InlineTasks dialog={dialog} parentId={parentId} onClose={closeDialog} />
         <BrowserSurface
           entries={entries}
+          total={source.total ?? entries.length}
           layout={layout}
           paged={parentId !== null}
           canOpen={view !== 'trash'}
@@ -177,6 +179,7 @@ export function FilesBrowser({ source }: { source: BrowserSource }) {
           canDropFiles={canUpload}
           canDropEntries={parentId !== null && view !== 'trash'}
           label={title}
+          editing={dialog.kind === 'rename' ? dialog.entry.id : null}
           empty={isFiltering(filters) ? <Empty icon={SearchIcon} title={t('files.filter.none')} /> : <FilesEmpty view={view} query={source.query} canUpload={canUpload} />}
           menu={menuFor(selected.length > 0 ? selected : [])}
           onSort={changeSorting}

@@ -5,6 +5,8 @@ use acloud_core::capabilities::{HeldRoom, HeldStream, RoomStanding, StreamStandi
 use tokio::sync::{Notify, OwnedSemaphorePermit, mpsc};
 use tokio_util::sync::CancellationToken;
 
+use super::street::PER_QUESTION;
+
 pub(crate) struct Decided {
     pub(crate) member: String,
     pub(crate) standing: Option<RoomStanding>,
@@ -17,14 +19,44 @@ struct Seat {
     over: CancellationToken,
 }
 
-struct Stay {
+pub(super) struct Stay {
     stream: HeldStream,
     seats: BTreeMap<u64, Seat>,
     verdicts: mpsc::UnboundedSender<Decided>,
-    over: CancellationToken,
+    ending: Ending,
+}
+
+#[derive(Clone, Default)]
+pub(super) struct Ending {
+    pub(super) over: CancellationToken,
+    refused: CancellationToken,
+}
+
+impl Ending {
+    fn refuse(&self) {
+        self.refused.cancel();
+        self.over.cancel();
+    }
+
+    pub(super) fn is_refused(&self) -> bool {
+        self.refused.is_cancelled()
+    }
 }
 
 impl Stay {
+    pub(super) fn new(
+        stream: HeldStream,
+        verdicts: mpsc::UnboundedSender<Decided>,
+        ending: Ending,
+    ) -> Self {
+        Self {
+            stream,
+            seats: BTreeMap::new(),
+            verdicts,
+            ending,
+        }
+    }
+
     fn held(&self) -> HeldStream {
         HeldStream {
             rooms: self.seats.values().map(|seat| seat.room.clone()).collect(),
@@ -127,7 +159,7 @@ impl House {
                 }
                 None => {
                     if let Some(stay) = stays.open.remove(&asked.number) {
-                        stay.over.cancel();
+                        stay.ending.refuse();
                     }
                 }
             }
@@ -136,22 +168,11 @@ impl House {
 
     pub(super) fn close(&self) {
         for (_, stay) in self.stays().open.drain() {
-            stay.over.cancel();
+            stay.ending.over.cancel();
         }
     }
 
-    pub(super) fn open(
-        self: &Arc<Self>,
-        stream: HeldStream,
-        verdicts: mpsc::UnboundedSender<Decided>,
-    ) -> StreamPlace {
-        let over = CancellationToken::new();
-        let stay = Stay {
-            stream,
-            seats: BTreeMap::new(),
-            verdicts,
-            over: over.clone(),
-        };
+    pub(super) fn take_in(self: &Arc<Self>, stay: Stay) -> Lodging {
         let number = {
             let mut stays = self.stays();
             let number = stays.next();
@@ -159,28 +180,33 @@ impl House {
             number
         };
         self.entered.notify_one();
-        StreamPlace {
+        Lodging {
             house: Arc::clone(self),
             number,
-            over,
         }
     }
 }
 
-pub(crate) struct StreamPlace {
+pub(super) struct Lodging {
     house: Arc<House>,
     number: u64,
-    pub(crate) over: CancellationToken,
 }
 
-impl StreamPlace {
+impl Lodging {
+    pub(super) fn is_in(&self, house: &Arc<House>) -> bool {
+        Arc::ptr_eq(&self.house, house)
+    }
+
+    pub(super) fn has_room(&self) -> bool {
+        self.house.load() < PER_QUESTION
+    }
+
     pub(super) fn seat(
         &self,
         (member, room): (&str, HeldRoom),
         told: RoomStanding,
-        permit: OwnedSemaphorePermit,
+        (over, permit): (CancellationToken, OwnedSemaphorePermit),
     ) -> Place {
-        let over = self.over.child_token();
         let mut stays = self.house.stays();
         let number = stays.next();
         if let Some(stay) = stays.open.get_mut(&self.number) {
@@ -202,7 +228,7 @@ impl StreamPlace {
     }
 }
 
-impl Drop for StreamPlace {
+impl Drop for Lodging {
     fn drop(&mut self) {
         self.house.stays().open.remove(&self.number);
     }

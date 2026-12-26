@@ -3,7 +3,7 @@ import { compactModel } from '../engine/compact'
 import type { SharedEditing } from '../collab/shared'
 import type { TextEngine } from '../engine/TextEngine'
 import { createRichEngine, type RichEngine } from '../engine/richEngine'
-import type { RichTextLabels } from '../labels'
+import { tNow } from '@/i18n'
 import { readNode } from '../model/load'
 import { serializeNode } from '../model/serialize'
 import type { DocNode } from '../model/wire'
@@ -21,7 +21,6 @@ export type SessionInput = {
   value: DocNode | null
   readOnly: boolean
   tickable?: boolean
-  labels: RichTextLabels
   lang: string
   onNavigate: (href: string) => void
   shared?: SharedEditing
@@ -46,17 +45,17 @@ export class RichTextSession {
   private handlers: Handlers = { change: () => undefined, refuse: () => undefined }
 
   constructor(input: SessionInput) {
-    const { labels, shared } = input
+    const { shared } = input
     const judged = shared ? repairDocument : undefined
     this.measure = createMeasure(judged)
     this.rich = createRichEngine({
       model: compactModel(this.accept(input.value)),
-      label: labels.editor,
+      label: tNow('rt.editor'),
       lang: input.lang,
       readOnly: input.readOnly,
       tickable: input.tickable,
       compact: true,
-      context: { tocTitle: labels.toc, childrenTitle: '', plainCode: labels['code.plain'] },
+      context: { tocTitle: tNow('rt.toc'), childrenTitle: '', plainCode: tNow('rt.code.plain') },
       media: embeddedOnly,
       plugins: [...(shared?.plugins ?? []), documentGuard({ measure: this.measure, refused: (problem) => this.handlers.refuse(problem), isFromOthers: shared?.isFromOthers, judged }), imageSources(() => this.images), appBlocks(() => this.blocks), headingAddresses],
       history: shared?.history,
@@ -108,19 +107,25 @@ export class RichTextSession {
     this.rich?.engine.redraw()
   }
 
+  found = (): Problem | null => this.problem
+
   receive(value: DocNode | null): Problem | null {
+    this.take(value)
+    this.watchers.forEach((watcher) => watcher())
+    return this.problem
+  }
+
+  private take(value: DocNode | null): void {
     const doc = this.accept(value)
     const next = this.problem || !this.rich ? null : this.parse(this.rich.engine, doc)
-    if (!next || !this.rich) return this.problem
+    if (!next || !this.rich) return
     const same = (other: PmNode) => next.eq(other) || (isEmptyDocument(next) && isEmptyDocument(other))
     const repeated = this.received !== null && same(this.received)
     this.received = next
-    if (repeated) return null
+    if (repeated) return
     const echo = this.unconfirmed.findIndex(same)
     this.unconfirmed = echo >= 0 ? this.unconfirmed.slice(echo + 1) : []
     if (echo < 0 && !same(this.rich.engine.getState().doc)) this.rich.engine.replaceDocument(next)
-    this.watchers.forEach((watcher) => watcher())
-    return null
   }
 
   private parse(engine: TextEngine, doc: DocNode | null): PmNode | null {

@@ -1,3 +1,4 @@
+pub mod live;
 pub mod plugin_fill;
 pub mod plugin_sql;
 pub mod plugin_store;
@@ -5,6 +6,7 @@ pub mod plugin_work;
 pub mod rights;
 pub mod settings;
 pub mod stalling;
+pub mod statements;
 
 use sqlx::{Connection, PgConnection};
 
@@ -122,6 +124,17 @@ pub async fn expire_all_locks(db: &sqlx::PgPool) -> Result<()> {
         .await?;
 
     Ok(())
+}
+
+pub async fn cut_listeners(url: &str) -> Result<u64> {
+    let mut connection = PgConnection::connect(url).await?;
+    let cut = sqlx::query(
+        "SELECT pg_terminate_backend(pid) FROM pg_stat_activity
+         WHERE datname = current_database() AND query LIKE 'LISTEN%'",
+    )
+    .execute(&mut connection)
+    .await?;
+    Ok(cut.rows_affected())
 }
 
 pub async fn set_email(db: &sqlx::PgPool, user_id: i64, address: &str) -> Result<()> {

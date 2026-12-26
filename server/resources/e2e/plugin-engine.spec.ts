@@ -103,8 +103,11 @@ async function expectNoViolations(page: Page): Promise<void> {
 async function installFromStore(page: Page, plugin: string, action: 'Install' | 'Update', version: string): Promise<void> {
   await page.goto(`/store/apps/${plugin}`)
   await page.getByRole('link', { name: `${action}: ${plugin}` }).click()
-  await page.getByRole('dialog', { name: `${action} ${plugin}?` }).getByRole('button', { name: action, exact: true }).click()
-  await expect(page.getByRole('link', { name: 'Manage' })).toBeVisible({ timeout: 90_000 })
+  const dialog = page.getByRole('dialog', { name: `${action} ${plugin}?` })
+  await dialog.getByRole('button', { name: action, exact: true }).click()
+  await expect(dialog).toHaveCount(0, { timeout: 90_000 })
+  await expect(page.getByText(`Preparing ${plugin}`)).toHaveCount(0, { timeout: 90_000 })
+  await expect(page.getByRole('link', { name: 'Manage' })).toBeVisible()
   await expect(page.getByRole('link', { name: `${action}: ${plugin}` })).toHaveCount(0)
   await expect(page.locator('dt:text-is("Version") + dd')).toHaveText(version)
 }
@@ -193,12 +196,11 @@ test('an administrator installs, approves, activates, revokes and rolls back com
     await page.setViewportSize({ width: 375, height: 812 })
     await expect(card(page, 'Engine status')).toBeVisible()
     await shoot(page, 'engine-narrow')
-    const overflow = await page.evaluate(() =>
+    await expect.poll(() => page.evaluate(() =>
       [...document.querySelectorAll('[data-slot="page"] *')]
         .filter((element) => !element.closest('[data-slot="tabs-list"]') && element.getBoundingClientRect().right > window.innerWidth + 1)
         .map((element) => `${element.tagName} ${element.getAttribute('class') ?? ''} ${element.textContent?.slice(0, 40) ?? ''}`),
-    )
-    expect(overflow).toEqual([])
+    )).toEqual([])
     await card(page, 'Installed components').scrollIntoViewIfNeeded()
     await shoot(page, 'installed-narrow')
     await page.setViewportSize({ width: 1440, height: 900 })

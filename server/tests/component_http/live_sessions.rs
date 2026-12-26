@@ -1,7 +1,7 @@
 use std::time::{Duration, Instant};
 
 use acloud_core::Cloud;
-use acloud_core::capabilities::Room;
+use acloud_core::testing::live::lose_room_notices;
 use laravel::testing::prelude::*;
 use serde_json::json;
 use tokio::time::{sleep, timeout};
@@ -124,28 +124,39 @@ async fn a_server_that_hears_nothing_ends_a_stream_outside_the_network() {
 
 const TYPED: usize = 60;
 
-async fn a_page_that_reads_nothing(withdraw: impl AsyncFn(&Editing)) {
+async fn typed_a_lot(editing: &Editing, stays: &mut Page, writer: &str) {
+    for number in 0..TYPED {
+        let after = i64::try_from(number).expect("a version");
+        editing.type_in(writer, after, "open").await;
+        stays.message("ops").await;
+    }
+}
+
+async fn missed_a_lot(editing: &Editing, stays: &mut Page, _: &str) {
+    let cloud = editing.world.app.resolve::<Cloud>().await;
+    for _ in 0..TYPED {
+        let lost = lose_room_notices(&cloud.owner).await;
+        lost.expect("a gap in the notices");
+        stays.message("presence").await;
+    }
+}
+
+async fn a_page_that_reads_nothing(
+    fill: impl AsyncFn(&Editing, &mut Page, &str),
+    withdraw: impl AsyncFn(&Editing),
+) {
     let editing = editing().await;
     let router = editing.world.database.process().await.into_router();
     let mut stuck = editing.open(&router).await;
     let mut stays = editing.open(&router).await;
     let member = editing.join(&mut stuck).await;
     let writer = editing.join(&mut stays).await;
-    for number in 0..TYPED {
-        let after = i64::try_from(number).expect("a version");
-        editing.type_in(&writer, after, "open").await;
-        stays.message("ops").await;
-    }
+    fill(&editing, &mut stays, &writer).await;
 
     withdraw(&editing).await;
 
     let cloud = editing.world.app.resolve::<Cloud>().await;
-    let at = Room {
-        tenant: "default".to_owned(),
-        plugin: PLUGIN.to_owned(),
-        kind: "file".to_owned(),
-        id: editing.node.to_string(),
-    };
+    let at = editing.at();
     let is_seated = async || {
         let roster = cloud.live_rooms.roster(&at).await.expect("a roster");
         roster.iter().any(|one| one.member == member)
@@ -160,7 +171,7 @@ async fn a_page_that_reads_nothing(withdraw: impl AsyncFn(&Editing)) {
 
 #[tokio::test(flavor = "multi_thread")]
 async fn a_page_that_reads_nothing_leaves_with_its_session() {
-    a_page_that_reads_nothing(async |editing| {
+    a_page_that_reads_nothing(typed_a_lot, async |editing| {
         let cloud = editing.world.app.resolve::<Cloud>().await;
         let person = editing.world.member.user.id;
         let ended = cloud.identity.sessions.end_others(person, None).await;
@@ -169,13 +180,19 @@ async fn a_page_that_reads_nothing_leaves_with_its_session() {
     .await;
 }
 
+async fn withdraw_the_file(editing: &Editing) {
+    let path = format!("/account/app-files/{PLUGIN}/{}", editing.node);
+    let taken = editing.world.app.delete(path);
+    let taken = taken.acting_as(&editing.world.member);
+    taken.header("x-acloud-zone", "admin").await;
+}
+
 #[tokio::test(flavor = "multi_thread")]
 async fn a_page_that_reads_nothing_leaves_a_room_that_was_withdrawn() {
-    a_page_that_reads_nothing(async |editing| {
-        let path = format!("/account/app-files/{PLUGIN}/{}", editing.node);
-        let taken = editing.world.app.delete(path);
-        let taken = taken.acting_as(&editing.world.member);
-        taken.header("x-acloud-zone", "admin").await;
-    })
-    .await;
+    a_page_that_reads_nothing(typed_a_lot, withdraw_the_file).await;
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn a_page_that_reads_nothing_after_a_gap_leaves_a_room_that_was_withdrawn() {
+    a_page_that_reads_nothing(missed_a_lot, withdraw_the_file).await;
 }

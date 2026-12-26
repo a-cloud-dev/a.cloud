@@ -7,11 +7,15 @@ describe('patchEntries', () => {
   const a = entryOf({ id: 1, name: 'a' })
   const b = entryOf({ id: 2, name: 'b' })
   const folder = entryOf({ id: 10, name: 'Docs', isDir: true })
-  const props = { folder, crumbs: [{ id: 10, name: 'Docs' }], entries: { data: [a, b] } }
+  const props = { folder, crumbs: [{ id: 10, name: 'Docs' }], entries: { data: [a, b], total: 1200 } }
 
   test('updates matching entries in a folder view', () => {
     const patch = patchEntries(props, new Set([1]), (entry) => ({ ...entry, isStarred: true }))
     expect(rowsOf(patch.entries)?.map((entry) => entry.isStarred)).toEqual([true, false])
+  })
+
+  test('a removed entry shortens the length the folder tells', () => {
+    expect(patchEntries(props, new Set([2]), () => null).entries).toEqual({ data: [a], total: 1199 })
   })
 
   test('removes entries when the update returns null', () => {

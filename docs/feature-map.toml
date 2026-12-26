@@ -15,7 +15,7 @@ area = "account"
 title = "Sign in with a username and password"
 status = "done"
 endpoints = ["GET /login", "POST /login", "GET /"]
-tests = ["server/tests/accounts.rs::members_log_in_with_a_username_and_wrong_passwords_are_refused", "server/tests/accounts.rs::repeated_failed_logins_are_throttled_even_for_the_right_password", "server/tests/hardening/throttling.rs::many_addresses_cannot_guess_the_password_of_one_name"]
+tests = ["server/tests/accounts.rs::members_log_in_with_a_username_and_wrong_passwords_are_refused", "server/tests/accounts.rs::repeated_failed_logins_are_throttled_even_for_the_right_password", "server/tests/hardening/throttling.rs::many_addresses_cannot_guess_the_password_of_one_name", "server/tests/sign_in_return.rs::only_a_page_a_person_goes_to_is_shown_after_the_sign_in", "server/resources/e2e/sign-in-return.spec.ts::the news stream of another tab does not change where the sign-in leads", "server/resources/e2e/sign-in-return.spec.ts::a frame of another tab does not change where the sign-in leads", "server/tests/hardening/refused_forms.rs::no_refused_form_leaves_what_was_typed_in_the_session"]
 [feature.ui]
 route = "/login"
 control = "Sign-in form"
@@ -48,7 +48,7 @@ area = "account"
 title = "Change your password"
 status = "done"
 endpoints = ["GET /account/security", "PUT /account/password"]
-tests = ["server/tests/accounts.rs::passwords_change_only_with_the_current_password_and_keep_the_session"]
+tests = ["server/tests/accounts.rs::passwords_change_only_with_the_current_password_and_keep_the_session", "server/resources/js/features/account/passwordHint.test.tsx::the change of a password names the length the server asks for"]
 [feature.ui]
 route = "/account/security"
 control = "Change password form"
@@ -158,7 +158,7 @@ area = "viewer"
 title = "Preview images and open files in the viewer"
 status = "done"
 endpoints = ["GET /files/{id}/thumbnail"]
-tests = ["server/tests/files.rs::thumbnails_are_webp_cached_and_revalidated"]
+tests = ["server/resources/js/pageComponents.dom.test.tsx::a file opened at the moment an answer arrives stays open: %s", "server/tests/files.rs::thumbnails_are_webp_cached_and_revalidated"]
 [feature.ui]
 route = "/files"
 control = "Thumbnails and the viewer dialog"
@@ -168,8 +168,8 @@ id = "files.move-copy"
 area = "files"
 title = "Rename, move and copy"
 status = "done"
-endpoints = ["POST /files/{id}/relocate", "POST /files/{id}/copy"]
-tests = ["server/resources/e2e/files.spec.ts::star, rename with undo, new folder and context menu", "crates/core/tests/it/files_tree_2.rs::relocate_renames_moves_overwrites_and_refuses_cycles_root_and_bad_names", "crates/dav/tests/dav/tree_ops.rs::copy_duplicates_content"]
+endpoints = ["POST /files/{id}/relocate", "POST /files/actions"]
+tests = ["server/resources/js/ui/VirtualLines.dom.test.tsx::scrolling draws the lines that come into view and leaves the others alone", "server/resources/e2e/paging.spec.ts::only the rows in view are drawn, and keyboard, select all and going back reach the others", "server/resources/e2e/paging.spec.ts::tiles draw the lines in view and the keyboard reaches the last tile", "server/resources/js/features/files/lines.test.ts::a box reaches every entry of the lines it covers, drawn or not", "server/resources/e2e/files.spec.ts::star, rename with undo, new folder and context menu", "crates/core/tests/it/files_tree_2.rs::relocate_renames_moves_overwrites_and_refuses_cycles_root_and_bad_names", "crates/dav/tests/dav/tree_ops.rs::copy_duplicates_content"]
 [feature.ui]
 route = "/files"
 control = "Row menu, Move or copy"
@@ -179,7 +179,7 @@ id = "files.star-recent"
 area = "files"
 title = "Star files and see recent files"
 status = "done"
-endpoints = ["PUT /files/{id}/star", "GET /files/recent", "GET /files/starred"]
+endpoints = ["POST /files/actions", "GET /files/recent", "GET /files/starred"]
 tests = ["crates/core/tests/it/files_tree.rs::trashed_folder_hides_children_from_recent_starred_and_search"]
 [feature.ui]
 route = "/files/starred"
@@ -201,8 +201,8 @@ id = "trash"
 area = "trash"
 title = "Trash, restore and purge"
 status = "done"
-endpoints = ["GET /files/trash", "POST /files/{id}/trash", "POST /files/{id}/restore", "DELETE /files/{id}", "DELETE /files/trash"]
-tests = ["crates/core/tests/it/files_tree_2.rs::restore_goes_to_a_reachable_parent_or_root_and_avoids_name_clashes", "crates/dav/tests/dav/trash.rs::delete_purges_one_item_or_empties_the_bin"]
+endpoints = ["GET /files/trash", "POST /files/actions", "DELETE /files/trash"]
+tests = ["server/tests/file_actions.rs::one_request_trashes_restores_and_deletes_several_files", "server/tests/file_actions.rs::one_file_the_person_may_not_touch_stops_the_whole_request", "server/tests/file_actions.rs::several_files_are_copied_under_given_names_and_moved_and_a_taken_name_is_named", "server/resources/js/features/files/fileVisits.dom.test.tsx::several files are sent in one visit with the list of their ids", "server/resources/js/features/files/fileVisits.dom.test.tsx::a refusal names the files it happened to and why", "crates/core/tests/it/files_tree_2.rs::restore_goes_to_a_reachable_parent_or_root_and_avoids_name_clashes", "crates/dav/tests/dav/trash.rs::delete_purges_one_item_or_empties_the_bin"]
 [feature.ui]
 route = "/files/trash"
 control = "Row menu, Delete; Trash page"
@@ -257,7 +257,7 @@ area = "admin"
 title = "Manage users"
 status = "done"
 endpoints = ["GET /admin/users", "POST /admin/users", "PUT /admin/users/{id}", "PUT /admin/users/{id}/password", "DELETE /admin/users/{id}"]
-tests = ["server/tests/accounts.rs::administrators_create_users_and_duplicates_name_the_field", "server/tests/accounts.rs::administration_needs_an_administrator"]
+tests = ["server/tests/accounts.rs::administrators_create_users_and_duplicates_name_the_field", "server/resources/js/features/admin/dialogs.dom.test.tsx::a new user is sent with trimmed names, no email as none and the quota in bytes", "server/resources/js/features/admin/dialogs.dom.test.tsx::a refused name stands at its field and the dialog stays with what was typed", "server/resources/js/ui/FormDialog.dom.test.tsx::an error without a field of its own is said above the buttons", "server/tests/accounts.rs::administration_needs_an_administrator"]
 [feature.ui]
 route = "/admin/users"
 control = "User list, Create user, Edit, Reset password, Delete"
@@ -312,7 +312,7 @@ area = "admin"
 title = "Invite people by a single-use link that expires, can be revoked, is stored only as a hash and lets the person choose their own username and password"
 status = "done"
 endpoints = ["POST /admin/invitations", "DELETE /admin/invitations/{id}", "GET /invite/{token}", "POST /invite/{token}"]
-tests = ["crates/core/tests/it/admin_users.rs::an_invitation_works_once_and_never_after_expiry_or_revocation", "crates/core/tests/it/admin_users.rs::a_taken_username_keeps_the_invitation_usable", "server/tests/admin_users.rs::an_invitation_link_works_once_and_is_audited_without_the_token", "server/tests/admin_users.rs::a_revoked_invitation_never_works", "server/tests/admin_users.rs::an_invitation_link_shows_the_guest_a_form_and_only_for_a_real_token", "server/resources/js/features/admin/users/users.test.tsx::pending invitations list the person, their groups and a revoke action"]
+tests = ["crates/core/tests/it/admin_users.rs::an_invitation_works_once_and_never_after_expiry_or_revocation", "crates/core/tests/it/admin_users.rs::a_taken_username_keeps_the_invitation_usable", "server/tests/admin_users.rs::an_invitation_link_works_once_and_is_audited_without_the_token", "server/tests/admin_users.rs::a_revoked_invitation_never_works", "server/tests/admin_users.rs::an_invitation_link_shows_the_guest_a_form_and_only_for_a_real_token", "server/resources/js/features/admin/users/users.test.tsx::pending invitations list the person, their groups and a revoke action", "server/resources/js/features/auth/passwordHint.dom.test.tsx::setup and invitation name the length the server asks for"]
 [feature.ui]
 route = "/admin/users"
 control = "Invite button, Invitations tab"
@@ -433,7 +433,7 @@ area = "account"
 title = "Sign in with OpenID Connect (Keycloak, Authentik, Entra ID, Google, Zitadel), with PKCE, state and nonce and a fully validated ID token"
 status = "done"
 endpoints = ["GET /auth/sso/{slug}/redirect", "GET /auth/sso/{slug}/callback"]
-tests = ["server/tests/sso/login.rs::a_member_signs_in_through_keycloak_and_is_provisioned_from_the_claims", "server/tests/sso/session.rs::forged_states_and_foreign_sessions_do_not_complete_a_sign_in", "server/tests/sso/session.rs::a_callback_works_once_and_the_session_id_changes_at_sign_in", "server/tests/sso/tokens.rs::every_claim_attack_is_refused", "server/tests/sso/tokens.rs::forged_signatures_none_and_key_confusion_are_refused"]
+tests = ["server/tests/sso/login.rs::a_member_signs_in_through_keycloak_and_is_provisioned_from_the_claims", "server/tests/sso/session.rs::forged_states_and_foreign_sessions_do_not_complete_a_sign_in", "server/tests/sso/session.rs::a_callback_works_once_and_the_session_id_changes_at_sign_in", "server/tests/sso/tokens.rs::every_claim_attack_is_refused", "server/tests/sso/tokens.rs::forged_signatures_none_and_key_confusion_are_refused", "server/tests/sso/repeated.rs::the_answer_of_a_provider_is_redeemed_once_also_when_it_arrives_twice_at_once", "server/tests/sso/repeated.rs::sign_ins_begin_a_limited_number_of_times_for_a_network"]
 [feature.ui]
 route = "/login"
 control = "Continue with provider buttons"
@@ -455,7 +455,7 @@ area = "account"
 title = "Link a provider identity to an account by confirmation, never silently by email"
 status = "done"
 endpoints = ["GET /account/sso/{slug}/link", "GET /account/sso/confirm", "POST /account/sso/confirm", "DELETE /account/sso/confirm", "DELETE /account/identities/{id}"]
-tests = ["server/tests/sso/login.rs::linking_an_existing_account_needs_the_signed_in_owner_to_confirm", "server/tests/sso/login.rs::an_unverified_email_claim_cannot_take_over_an_account", "server/tests/sso/login.rs::a_verified_email_links_without_asking_when_the_administrator_allows_it"]
+tests = ["server/tests/sso/login.rs::linking_an_existing_account_needs_the_signed_in_owner_to_confirm", "server/tests/sso/login.rs::an_unverified_email_claim_cannot_take_over_an_account", "server/tests/sso/login.rs::a_verified_email_links_without_asking_when_the_administrator_allows_it", "server/tests/sso/repeated.rs::an_ended_sign_in_finishes_no_link_to_a_provider"]
 [feature.ui]
 route = "/account/security"
 control = "Single sign-on card"
@@ -488,7 +488,7 @@ area = "account"
 title = "Sign out at the provider and end sessions on back-channel logout"
 status = "done"
 endpoints = ["POST /auth/sso/{slug}/backchannel-logout"]
-tests = ["server/tests/sso/session.rs::signing_out_ends_the_provider_session_too", "server/tests/sso/session.rs::a_back_channel_logout_from_the_provider_ends_the_local_session"]
+tests = ["server/tests/sso/session.rs::signing_out_ends_the_provider_session_too", "server/tests/sso/session.rs::a_back_channel_logout_from_the_provider_ends_the_local_session", "server/tests/second_factor/passkeys.rs::a_provider_sign_in_finished_with_a_passkey_ends_with_the_provider", "server/tests/second_factor/crossings.rs::a_logout_at_the_provider_ends_a_sign_in_that_waits_for_the_second_factor"]
 [feature.ui]
 route = "/account"
 control = "Sign out"
@@ -499,7 +499,7 @@ area = "admin"
 title = "Manage team folders owned by the organisation, with group roles and quota"
 status = "done"
 endpoints = ["GET /admin/team-folders", "POST /admin/team-folders", "PUT /admin/team-folders/{id}", "DELETE /admin/team-folders/{id}", "POST /admin/team-folders/{id}/restore", "DELETE /admin/team-folders/{id}/purge", "PUT /admin/team-folders/{id}/groups", "DELETE /admin/team-folders/{id}/groups/{group}"]
-tests = ["server/tests/team_folders.rs::an_administrator_creates_a_team_folder_and_names_stay_unique", "server/tests/team_folders.rs::group_roles_decide_who_gets_the_folder", "server/tests/team_folders.rs::team_folders_can_be_deleted_restored_and_purged", "server/tests/team_folders.rs::team_folders_are_for_administrators_only"]
+tests = ["server/tests/team_folders.rs::an_administrator_creates_a_team_folder_and_names_stay_unique", "server/resources/js/features/admin/dialogs.dom.test.tsx::a team folder is created with its quota in bytes, a refused name stands at its field", "server/tests/team_folders.rs::group_roles_decide_who_gets_the_folder", "server/tests/team_folders.rs::team_folders_can_be_deleted_restored_and_purged", "server/tests/team_folders.rs::team_folders_are_for_administrators_only"]
 [feature.ui]
 route = "/admin/team-folders"
 control = "Team folder cards, create form, role selects"
@@ -509,7 +509,7 @@ id = "files.team-folders"
 area = "files"
 title = "Work in a team folder with the role of your group, its own quota and trash"
 status = "done"
-endpoints = ["GET /files", "GET /files/trash", "POST /files/{id}/restore", "DELETE /files/{id}"]
+endpoints = ["GET /files", "GET /files/trash", "POST /files/actions"]
 tests = ["crates/core/tests/it/teams.rs::roles_decide_what_a_member_may_do", "crates/core/tests/it/teams.rs::a_removed_group_member_loses_access_and_their_links_stop_working", "crates/core/tests/it/teams.rs::quota_belongs_to_the_folder_and_not_to_the_uploader", "crates/core/tests/it/teams_lifecycle.rs::the_team_has_its_own_trash_that_editors_share"]
 [feature.ui]
 route = "/files"
@@ -532,7 +532,7 @@ area = "account"
 title = "Two-factor with an authenticator app: local QR code, replay protection, encrypted secret, ten single-use recovery codes"
 status = "done"
 endpoints = ["GET /login/challenge", "POST /login/challenge", "POST /account/security/totp", "PUT /account/security/totp", "DELETE /account/security/totp", "POST /account/security/recovery-codes"]
-tests = ["server/tests/second_factor/enrol.rs::an_authenticator_needs_a_valid_code_before_it_counts_and_returns_ten_recovery_codes", "server/tests/second_factor/login.rs::a_code_works_once_and_a_replay_in_a_new_sign_in_is_refused", "server/tests/second_factor/login.rs::guessing_codes_is_stopped_even_for_the_right_code", "server/tests/second_factor/login.rs::recovery_codes_work_once_each"]
+tests = ["server/tests/second_factor/enrol.rs::an_authenticator_needs_a_valid_code_before_it_counts_and_returns_ten_recovery_codes", "server/tests/second_factor/login.rs::a_code_works_once_and_a_replay_in_a_new_sign_in_is_refused", "server/tests/second_factor/login.rs::guessing_codes_is_stopped_even_for_the_right_code", "server/tests/second_factor/login.rs::recovery_codes_work_once_each", "server/tests/overlap/single_use.rs::one_password_is_followed_by_one_sign_in_also_with_two_valid_codes_at_once"]
 [feature.ui]
 route = "/account/security"
 control = "Two-factor card"
@@ -543,7 +543,7 @@ area = "account"
 title = "Passkeys as a second factor and for sign-in without a password"
 status = "done"
 endpoints = ["POST /login/challenge/passkey/options", "POST /login/challenge/passkey", "POST /login/passkey/options", "POST /login/passkey", "POST /account/security/passkeys/options", "POST /account/security/passkeys", "DELETE /account/security/passkeys/{id}"]
-tests = ["server/tests/second_factor/passkeys.rs::a_passkey_completes_the_second_step_after_the_password", "server/tests/second_factor/passkeys.rs::a_passkey_signs_in_without_a_password_and_unknown_accounts_look_the_same"]
+tests = ["server/tests/second_factor/passkeys.rs::a_passkey_completes_the_second_step_after_the_password", "server/tests/second_factor/passkeys.rs::a_passkey_signs_in_without_a_password_and_unknown_accounts_look_the_same", "server/tests/second_factor/passkeys.rs::a_passkey_taken_away_does_not_finish_a_sign_in_that_had_begun", "server/tests/overlap/single_use.rs::one_answer_of_a_passkey_signs_in_once_also_when_it_is_sent_twice_at_once", "server/tests/overlap/single_use.rs::a_used_confirmation_with_a_passkey_does_not_come_back_with_a_late_request", "crates/core/tests/it/sign_in_steps.rs::a_begun_step_ends_by_itself_and_is_never_taken_as_another", "server/tests/second_factor/crossings.rs::an_answer_of_a_passkey_counts_only_for_what_it_was_asked_for"]
 [feature.ui]
 route = "/account/security"
 control = "Passkeys card"
@@ -587,7 +587,7 @@ area = "account"
 title = "See and end sessions and connected apps, with device, address and last use"
 status = "done"
 endpoints = ["GET /account/sessions", "DELETE /account/sessions/{id}", "DELETE /account/sessions", "DELETE /account/apps"]
-tests = ["server/tests/audit/sessions.rs::people_see_their_sessions_and_end_one_of_them", "server/tests/audit/sessions.rs::a_password_change_disabling_or_losing_admin_rights_ends_the_other_sessions", "server/tests/audit/sessions.rs::connected_apps_show_where_they_were_last_used_and_all_can_be_ended"]
+tests = ["server/tests/audit/sessions.rs::people_see_their_sessions_and_end_one_of_them", "server/tests/audit/sessions.rs::a_password_change_disabling_or_losing_admin_rights_ends_the_other_sessions", "server/tests/audit/sessions.rs::connected_apps_show_where_they_were_last_used_and_all_can_be_ended", "server/tests/overlap/ended.rs::a_remembered_sign_in_that_opened_only_a_public_page_ends_with_all_others", "server/tests/overlap/ended.rs::an_ended_sign_in_is_a_guest_on_public_pages_too", "server/resources/e2e/account.spec.ts::a page whose sign-in was ended on another device leads to the sign-in and back, and keeps what was typed", "server/resources/js/http/signedOut.dom.test.tsx::the preview of a text fails after the sign-in ended instead of showing the page of the sign-in", "server/resources/js/http/signedOut.dom.test.tsx::the assistant does not take the page of the sign-in for an answer", "server/tests/second_factor/passkeys.rs::a_stored_sign_in_that_is_in_no_list_is_signed_out", "crates/core/tests/it/sign_in_steps.rs::whoever_ends_sign_ins_ends_the_begun_ones_too", "server/tests/overlap/ended.rs::a_remembered_sign_in_that_opens_while_all_are_ended_is_not_listed"]
 [feature.ui]
 route = "/account/sessions"
 control = "Sessions and connected apps"
@@ -647,7 +647,7 @@ area = "files"
 title = "A selection of files and folders downloads as one zip, and nobody can download another person's files"
 status = "done"
 endpoints = ["GET /files/archive"]
-tests = ["server/tests/archive.rs::files_and_folders_download_as_one_zip", "server/tests/archive.rs::nobody_downloads_another_persons_files_as_a_zip"]
+tests = ["server/tests/archive.rs::files_and_folders_download_as_one_zip", "server/tests/archive.rs::nobody_downloads_another_persons_files_as_a_zip", "server/tests/archive.rs::a_zip_names_the_files_it_leaves_out_because_they_may_not_be_read"]
 [feature.ui]
 route = "/files"
 control = "Download in the selection bar"
@@ -724,7 +724,7 @@ area = "search"
 title = "Search inside file contents: plain text, Markdown, code and data files in the server, PDF, DOCX, XLSX and PPTX through a sandboxed extractor, cached by blob hash"
 status = "done"
 endpoints = ["GET /search/full"]
-tests = ["crates/core/tests/search/outbox.rs::file_content_is_extracted_once_per_blob_and_replaced_on_change", "crates/extract/tests/extract.rs::docx_text_comes_out_paragraph_by_paragraph", "crates/extract/tests/extract.rs::xlsx_gives_sheet_names_and_cell_strings", "crates/extract/tests/extract.rs::pptx_gives_slides_in_order_and_speaker_notes", "crates/extract/tests/extract.rs::pdf_text_is_extracted", "crates/extract/tests/extract.rs::damaged_and_hostile_files_fail_cleanly"]
+tests = ["crates/core/tests/search/outbox.rs::file_content_is_extracted_once_per_blob_and_replaced_on_change", "crates/extract/tests/extract.rs::docx_text_comes_out_paragraph_by_paragraph", "crates/extract/tests/extract.rs::xlsx_gives_sheet_names_and_cell_strings", "crates/extract/tests/extract.rs::pptx_gives_slides_in_order_and_speaker_notes", "crates/extract/tests/extract.rs::pdf_text_is_extracted", "crates/extract/tests/pdf.rs::every_generated_pdf_gives_the_listed_words", "crates/extract/tests/pdf.rs::no_letter_is_lost_against_pdf_extract", "crates/extract/tests/extract.rs::damaged_and_hostile_files_fail_cleanly"]
 [feature.ui]
 route = "/home"
 control = "Command palette and the full search page"
@@ -801,7 +801,7 @@ area = "admin"
 title = "Rules that allow or deny actions for everyone, a user or a group, with a condition"
 status = "done"
 endpoints = ["GET /admin/permissions", "POST /admin/iam/rules", "PUT /admin/iam/rules/{id}", "DELETE /admin/iam/rules/{id}"]
-tests = ["crates/core/tests/iam/files.rs::a_rule_can_remove_one_file_permission_from_a_group_even_for_the_owner", "crates/core/tests/iam/restrict.rs::a_rule_can_name_a_lower_role", "crates/core/tests/iam/escalation.rs::built_in_rules_cannot_be_deleted_or_rewritten", "crates/core/tests/iam/links.rs::external_sharing_off_and_guests_may_not_share_outside", "server/tests/iam.rs::rules_are_created_checked_explained_and_deleted_over_http", "server/resources/js/features/admin/permissions/PermissionsView.test.tsx::the permissions page explains roles, lists the rules, and answers can-do and who-can"]
+tests = ["server/resources/js/features/admin/permissions/RulesPanel.dom.test.tsx::a changed rule is sent and the dialog closes", "server/resources/js/features/admin/permissions/RulesPanel.dom.test.tsx::a refused rule stays open and shows each error, also one without a field", "crates/core/tests/iam/files.rs::a_rule_can_remove_one_file_permission_from_a_group_even_for_the_owner", "crates/core/tests/iam/restrict.rs::a_rule_can_name_a_lower_role", "crates/core/tests/iam/escalation.rs::built_in_rules_cannot_be_deleted_or_rewritten", "crates/core/tests/iam/links.rs::external_sharing_off_and_guests_may_not_share_outside", "server/tests/iam.rs::rules_are_created_checked_explained_and_deleted_over_http", "server/tests/iam.rs::a_rule_is_changed_over_http_and_a_refused_change_says_why", "server/resources/js/features/admin/permissions/PermissionsView.test.tsx::the permissions page explains roles, lists the rules, and answers can-do and who-can", "crates/core/tests/search/permissions.rs::who_may_not_read_finds_a_file_by_its_name_and_not_by_its_text", "server/tests/read_denied.rs::a_rule_against_reading_keeps_the_content_from_who_was_given_the_file", "server/tests/read_denied.rs::a_rule_against_reading_keeps_the_content_from_its_owner", "server/tests/read_denied.rs::a_link_ends_when_its_sharer_may_no_longer_read", "server/tests/read_denied.rs::who_may_not_read_shares_nothing_over_ocs", "server/tests/assistant.rs::the_assistant_shows_no_picture_its_person_may_not_read", "crates/core/tests/iam/sharing.rs::who_may_not_read_hands_the_file_to_nobody", "crates/core/tests/iam/sharing.rs::nobody_hands_out_more_than_the_rules_leave_them"]
 [feature.ui]
 route = "/admin/permissions"
 control = "Rules list and rule editor"
@@ -869,7 +869,7 @@ title = "Command palette on Cmd/Ctrl+K: global search, jump to any app or recent
 status = "done"
 endpoints = ["GET /search"]
 tests = [
-  "server/resources/js/ui/hooks/hotkeys.test.ts::mod matches command and control, a plain key matches only without modifiers",
+  "server/resources/js/ui/hotkeys.test.ts::mod matches command and control, a plain key matches only without modifiers",
   "server/resources/js/ui/readyView.dom.test.tsx::a prepared view is drawn at once, not only after its code was asked for again",
   "server/resources/js/features/shell/Overlays.dom.test.tsx::the search is loaded once the page has nothing else to do, before anybody asks for it",
   "server/resources/e2e/keyboard.spec.ts::letters typed right after the first Ctrl+K are in the search, also on a slow line",
@@ -895,7 +895,7 @@ area = "shell"
 title = "Hotkey registry with go-to chords and a ? dialog listing every shortcut"
 status = "done"
 endpoints = []
-tests = ["server/resources/js/ui/hooks/hotkeys.test.ts::shortcuts read as symbols on a Mac and as words elsewhere", "server/resources/js/ui/hooks/hotkeys.dom.test.tsx::a waiting sequence wins over a single key with its last letter", "server/resources/js/ui/hooks/hotkeys.dom.test.tsx::a one-letter key does nothing in %s"]
+tests = ["server/resources/js/ui/hotkeys.test.ts::shortcuts read as symbols on a Mac and as words elsewhere", "server/resources/js/ui/hotkeys.dom.test.tsx::a waiting sequence wins over a single key with its last letter", "server/resources/js/ui/hotkeys.dom.test.tsx::a one-letter key does nothing in %s"]
 [feature.ui]
 route = "/home"
 control = "Press ? or choose Keyboard shortcuts in the avatar menu"
@@ -1026,7 +1026,7 @@ area = "admin"
 title = "Admin AI and MCP governance: master toggle, Ollama/Ollama Cloud/OpenAI/Anthropic/Gemini config, confirmation policy, and per-app tool restrictions"
 status = "done"
 endpoints = ["GET /admin/ai", "PUT /admin/ai", "POST /admin/ai/test"]
-tests = ["server/tests/ai.rs::ai_is_off_by_default_and_admin_can_configure_provider_and_restrictions"]
+tests = ["server/tests/ai.rs::ai_is_off_by_default_and_admin_can_configure_provider_and_restrictions", "server/resources/js/features/admin/ai/AiSettingsView.dom.test.tsx::an empty key field keeps the stored key", "server/resources/js/features/admin/ai/AiSettingsView.dom.test.tsx::removing the stored key is offered once and sent"]
 [feature.ui]
 route = "/admin/ai"
 control = "Admin AI & MCP settings page"
@@ -1048,7 +1048,7 @@ area = "shell"
 title = "Dialogs and toasts do not violate the style content security policy"
 status = "done"
 endpoints = []
-tests = ["server/resources/js/ui/hooks/csp.test.ts::exposes the page nonce to libraries that inject style elements, such as the Radix scroll lock", "server/resources/js/ui/hooks/sonnerStylesheet.test.ts::the installed sonner no longer injects an inline stylesheet"]
+tests = ["server/resources/js/ui/dom/csp.test.ts::exposes the page nonce to libraries that inject style elements, such as the Radix scroll lock", "server/resources/js/ui/hooks/sonnerStylesheet.test.ts::the installed sonner no longer injects an inline stylesheet"]
 [feature.ui]
 route = "/files"
 control = "Any dialog or toast"
@@ -1235,7 +1235,7 @@ area = "admin"
 title = "Zero-trust network zones (clearweb vs. VPN), per-app exposure policies, zone-filtered global search, ZoneGate UI lock cards, and scalable multi-container roles, S3 blobs and EventBus"
 status = "done"
 endpoints = ["GET /admin/network", "PUT /admin/network/zones", "PUT /admin/network/policies", "PUT /admin/network/refused"]
-tests = ["server/tests/network_zones.rs::admin_network_page_enforces_rbac_and_exposes_topology", "server/tests/network_zones.rs::clearweb_gets_403_zone_restricted_on_drive_download_thumbnail_and_zero_search_hits", "server/tests/network_zones.rs::an_administrator_names_networks_apps_never_connect_to", "server/tests/network_zones.rs::event_bus_pg_listen_notify_delivers_live_events", "server/resources/js/ui/ZoneGate.test.tsx::renders compact lock card when resource access is zone restricted"]
+tests = ["crates/core/tests/live_rooms.rs::who_hears_of_changed_rights_no_longer_goes_by_the_old_zones", "crates/core/tests/it/zones.rs::zones_loaded_before_a_change_are_not_kept_after_it", "server/tests/network_zones.rs::admin_network_page_enforces_rbac_and_exposes_topology", "server/tests/network_zones.rs::clearweb_gets_403_zone_restricted_on_drive_download_thumbnail_and_zero_search_hits", "server/tests/network_zones.rs::an_administrator_names_networks_apps_never_connect_to", "server/tests/network_zones.rs::event_bus_pg_listen_notify_delivers_live_events", "server/resources/js/ui/ZoneGate.test.tsx::renders compact lock card when resource access is zone restricted", "server/resources/js/features/admin/network/NetworkView.dom.test.tsx::zones are sent as numbers and lists, and the page then shows what the server stored", "server/resources/js/features/admin/network/NetworkView.dom.test.tsx::only apps that differ from open to everyone are sent as policies", "server/resources/js/features/admin/network/NetworkView.dom.test.tsx::refused networks are sent as a list, and the page then shows what the server stored", "server/resources/js/features/admin/network/NetworkView.dom.test.tsx::what was typed never enters the history of the browser"]
 [feature.ui]
 route = "/admin/network"
 control = "Network & zones page: node topology chips, zone CIDR/header editor, and per-app exposure policy rules"
@@ -1549,7 +1549,7 @@ tests = [
   "server/resources/e2e-plugins/surface.spec.ts::a hostile surface reaches neither the cloud nor the network",
   "server/resources/e2e-plugins/surface.spec.ts::the page hands the keyboard over and a click in the surface leads out",
   "server/resources/e2e-plugins/surface.spec.ts::a page that is one surface fills the window at",
-  "server/resources/js/ui/hooks/frameReach.dom.test.tsx::leaves a field of the page but not the search of the shell",
+  "server/resources/js/ui/dom/frameReach.dom.test.tsx::leaves a field of the page but not the search of the shell",
   "crates/core/tests/component_activation/storage.rs::assets_leave_with_their_version_and_give_their_blobs_back",
 ]
 [feature.ui]
@@ -2237,12 +2237,18 @@ tests = [
   "server/tests/component_http/live.rs::two_instances_share_a_room_and_lost_access_closes_it",
   "server/tests/component_http/live.rs::a_disabled_person_stops_receiving_at_once",
   "server/tests/component_http/live.rs::losing_access_to_the_app_closes_its_rooms",
+  "server/tests/component_http/live.rs::a_rule_against_reading_closes_the_room_of_an_open_file",
   "server/tests/component_http/live.rs::a_share_turned_to_viewing_makes_the_room_read_only_and_back",
   "server/tests/component_http/live_sessions.rs::a_stream_ends_with_its_session",
+  "server/tests/component_http/live_seats.rs::who_leaves_a_room_hears_nothing_more_and_makes_room",
+  "server/tests/component_http/live_seats.rs::a_seat_that_expired_unheard_is_given_up_and_the_page_is_asked",
+  "crates/core/tests/live_rooms.rs::one_person_cannot_fill_a_room_and_a_seat_left_is_free_again",
   "server/tests/component_http/live_sessions.rs::a_server_that_hears_nothing_ends_a_stream_outside_the_network",
   "server/tests/component_http/live_sessions.rs::a_page_that_reads_nothing_leaves_a_room_that_was_withdrawn",
   "crates/core/tests/live_rooms.rs::a_person_gets_no_more_seats_than_allowed_over_two_servers_at_once",
-  "server/resources/js/http/liveRooms.test.ts::a room without a free seat tells the app so",
+  "server/resources/js/http/liveRooms.test.ts::a room without a free seat is tried once more when lost seats are free again, then the app is told",
+  "server/resources/js/http/comingBack.dom.test.tsx::a page that is asked to come later does so at the address it was given and loads nothing",
+  "server/resources/js/http/comingBack.dom.test.tsx::one window too many waits a minute and loads nothing",
   "server/resources/js/http/changes.dom.test.tsx::a hundred pages whose streams end at once come back spread over seconds",
   "crates/core/tests/live_rooms.rs::who_typed_on_the_empty_state_is_behind_a_seed",
   "crates/core/tests/live_rooms.rs::a_return_after_clearing_gets_the_whole_state",
@@ -2300,7 +2306,7 @@ endpoints = []
 tests = [
   "server/resources/js/remote/host/elements.dom.test.tsx::that is there when the page is opened is closed unless the address asked for it",
   "server/resources/js/ui/hooks/useBackCloses.dom.test.tsx::back closes what was opened over the page and keeps the router out of it",
-  "server/resources/js/ui/hooks/useEvenLeads.dom.test.tsx::the leading marks of one list take the width of the widest, so titles start on one line",
+  "server/resources/js/ui/useEvenLeads.dom.test.tsx::the leading marks of one list take the width of the widest, so titles start on one line",
   "server/resources/js/ui/tree/TreeItem.dom.test.tsx::a name uses the whole row, the buttons take room only when the row is used, and a cut name is told in full",
   "server/resources/js/ui/fittingColumns.test.ts::give way from the end while the table has no room for them",
 ]
@@ -2533,6 +2539,22 @@ route = "/apps/{plugin}"
 control = "RichText"
 
 [[feature]]
+id = "plugins.pages.suggestions"
+area = "plugins"
+title = "The list of commands, people and pages in a text is walked with the arrows, taken with enter or tab and closed with escape, which leaves the dialog around it open"
+status = "done"
+endpoints = []
+tests = [
+  "server/resources/js/ui/RichText/suggestions.dom.test.tsx::the arrows walk the commands around the ends and enter runs the marked one",
+  "server/resources/js/ui/RichText/suggestions.dom.test.tsx::tab takes the marked person",
+  "server/resources/js/ui/RichText/suggestions.dom.test.tsx::the command for a mention goes on to the people",
+  "server/resources/js/ui/RichText/suggestions.dom.test.tsx::escape closes the list, not the dialog around it, and the next one is for the page",
+]
+[feature.ui]
+route = "/apps/{plugin}"
+control = "RichText"
+
+[[feature]]
 id = "plugins.pages.people"
 area = "plugins"
 title = "A field for people in a page of an app: one chip each, suggestions, several pasted at once, all by keyboard"
@@ -2691,8 +2713,9 @@ tests = [
   "server/resources/e2e/surface-sign-in.spec.ts::a surface opened after the sign-in ended leads to the sign-in and back to the page",
   "server/resources/e2e/surface-sign-in.spec.ts::a page with unsaved words stays, says that the sign-in ended and shows the surface after a new one",
   "server/resources/e2e/surface-sign-in.spec.ts::a surface gets a font, a worker and an engine it asks for later, also after the sign-in ended",
+  "server/resources/e2e/surface-sign-in.spec.ts::a surface whose files are gone offers to reload the page and asks before words are lost",
   "server/resources/e2e-plugins/surface-signed-out.spec.ts::whoever writes in a surface keeps the words when a file is asked for after the sign-in ended",
-  "server/resources/e2e-plugins/surface-signed-out.spec.ts::a surface whose document is gone says so instead of loading for ever",
+  "server/resources/e2e-plugins/surface-signed-out.spec.ts::a surface whose document is gone says that the app was updated and reloads the page",
   "server/resources/e2e-plugins/surface-signed-out.spec.ts::a surface in a floating window leads to the sign-in too",
   "server/resources/js/remote/host/surfaceAnswer.test.ts::a frame without an answer is told apart by what its document says",
 ]
@@ -2927,7 +2950,7 @@ tests = [
   "server/resources/e2e-plugins/pagesearch.spec.ts::the bar searches in the app, and the address keeps the words",
   "server/resources/e2e-plugins/pagesearch.spec.ts::keys lead into the field, and everything else stays one step away",
   "server/resources/e2e-plugins/pagesearch.spec.ts::on a phone the search icon opens the field across the bar",
-  "server/resources/js/ui/toldText.test.ts::an answer to earlier words does not take away what was typed since",
+  "server/resources/js/remote/host/toldText.test.ts::an answer to earlier words does not take away what was typed since",
 ]
 [feature.ui]
 route = "/apps/{plugin}"
@@ -3110,7 +3133,7 @@ area = "ui"
 title = "A dialog opened from a menu gives the keyboard back to the button of the menu"
 status = "done"
 endpoints = []
-tests = ["server/resources/js/ui/menuDialog.dom.test.tsx::a dialog opened from %s gives the keyboard back to the button of the menu", "server/resources/e2e-plugins/pages.spec.ts::a title that has scrolled away stands in the bar, and a dialog from a menu there gives the keyboard back"]
+tests = ["server/resources/js/ui/menuDialog.dom.test.tsx::a dialog opened from %s gives the keyboard back to the button of the menu", "server/resources/js/ui/Dialog.dom.test.tsx::returns focus after a field that takes it by itself, every time", "server/resources/e2e-plugins/pages.spec.ts::a title that has scrolled away stands in the bar, and a dialog from a menu there gives the keyboard back"]
 [feature.ui]
 route = "/apps/{plugin}"
 control = "Dialog"
@@ -3165,7 +3188,7 @@ area = "plugins"
 title = "When what holds the keyboard goes away, what stands next to it has it, and on a new page its content"
 status = "done"
 endpoints = []
-tests = ["server/resources/js/ui/hooks/keptFocus.dom.test.tsx::when the row one stands in is taken away, the keyboard goes on with the next row and never opens a text field", "server/resources/js/ui/hooks/keptFocus.dom.test.tsx::on another page the keyboard starts at its content and not in its middle"]
+tests = ["server/resources/js/ui/dom/keptFocus.dom.test.tsx::when the row one stands in is taken away, the keyboard goes on with the next row and never opens a text field", "server/resources/js/ui/dom/keptFocus.dom.test.tsx::on another page the keyboard starts at its content and not in its middle"]
 [feature.ui]
 route = "/apps/{plugin}"
 control = "Page"
@@ -3176,7 +3199,7 @@ area = "plugins"
 title = "A screen reader says the name of a page one comes to, and how much a search found"
 status = "done"
 endpoints = []
-tests = ["server/resources/js/ui/hooks/pageSaid.dom.test.tsx::the page one loaded is read by the browser and not said twice, the next one is said politely"]
+tests = ["server/resources/js/ui/dom/pageSaid.dom.test.tsx::the page one loaded is read by the browser and not said twice, the next one is said politely"]
 [feature.ui]
 route = "/apps/{plugin}"
 control = "Page"
@@ -3396,7 +3419,8 @@ tests = [
   "server/tests/sending.rs::the_password_is_stored_sealed_never_shown_and_kept_for_the_same_login",
   "server/tests/sending.rs::a_wrong_host_or_sender_is_refused_and_no_user_name_means_no_login",
   "server/tests/sending.rs::the_test_needs_a_server_and_says_why_one_does_not_answer",
-  "server/resources/js/features/admin/sending/SendingView.test.tsx::saving without a new password keeps the stored one, and the test sends the address",
+  "server/resources/js/features/admin/sending/SendingView.dom.test.tsx::saving without a new password keeps the stored one",
+  "server/resources/js/features/admin/sending/SendingView.dom.test.tsx::the test sends the address and shows what the server answered",
 ]
 [feature.ui]
 route = "/admin/sending"
@@ -3433,10 +3457,21 @@ area = "shell"
 title = "A notice reaches the open windows within a second, over one stream per browser, and the stream ends with the session"
 status = "done"
 endpoints = ["GET /news/stream"]
-tests = ["server/tests/news_stream.rs::a_notice_written_elsewhere_is_heard_within_a_second", "server/tests/news_stream.rs::an_ended_session_closes_its_stream_at_once", "server/tests/news_stream.rs::a_deactivated_account_closes_its_stream_at_once", "server/resources/e2e/news.spec.ts::7 windows of one browser share one news stream and all load"]
+tests = ["server/tests/news_stream.rs::a_notice_written_elsewhere_is_heard_within_a_second", "server/tests/news_stream.rs::an_ended_session_closes_its_stream_at_once", "server/tests/news_stream.rs::a_deactivated_account_closes_its_stream_at_once", "server/resources/e2e/news.spec.ts::7 windows of one browser share one news stream and all load", "server/resources/js/http/news.test.ts::the first hello of a page loads nothing, the hello after a gap does", "server/resources/js/features/shell/Overlays.dom.test.tsx::the notices are asked for by the clock only while the stream is down"]
 [feature.ui]
 route = "/home"
 control = "Notifications bell"
+
+[[feature]]
+id = "shell.kept-props"
+area = "shell"
+title = "What a browser already has is not sent again, and a change to it shows on the next visit without a reload by hand"
+status = "done"
+endpoints = ["GET /home"]
+tests = ["server/tests/component_http/once.rs::what_a_browser_keeps_is_not_sent_again_and_access_is", "server/tests/component_http/once.rs::a_renamed_instance_shows_on_the_next_visit", "server/tests/component_http/once.rs::an_app_switched_off_leaves_the_list_on_the_next_visit", "server/tests/component_http/once.rs::a_right_taken_away_shows_on_the_next_visit"]
+[feature.ui]
+route = "/home"
+control = "App switcher"
 
 [[feature]]
 id = "store.optional-apps"
@@ -3545,12 +3580,49 @@ route = "/apps/{id}"
 control = "Title field and field for several choices"
 
 [[feature]]
+id = "about.licences"
+area = "account"
+title = "Everybody who uses the server, also without an account, sees its version, gets its source code and reads the licences of the software inside"
+status = "done"
+endpoints = ["GET /about", "GET /about/licences"]
+tests = ["server/tests/about.rs::a_guest_learns_the_version_and_where_its_source_is", "server/tests/about.rs::a_guest_reads_the_licences_of_the_software_inside"]
+[feature.ui]
+route = "/about"
+control = "About in the account menu, below the sign-in form and below public links"
+
+[[feature]]
+id = "store.licences"
+area = "store"
+title = "The page of an installed app shows the licences of the software packed with it"
+status = "done"
+endpoints = ["GET /store/apps/{id}"]
+tests = ["server/tests/component_http/store.rs::an_app_shows_the_licences_it_was_packed_with"]
+[feature.ui]
+route = "/store/apps/{id}"
+control = "Open source licences in the facts of the app"
+
+[[feature]]
+id = "about.app-licences"
+area = "account"
+title = "Everybody who is signed in reads the licences of the software packed with the apps they may open"
+status = "done"
+endpoints = ["GET /about", "GET /about/licences/{plugin}/{sha256}"]
+tests = ["server/tests/component_http/about.rs::a_person_reads_the_licences_of_the_apps_they_may_open", "server/tests/component_http/about.rs::the_licences_of_a_closed_app_are_neither_listed_nor_served", "server/resources/e2e/about.spec.ts::a guest and a signed-in person read about the software and its licences"]
+[feature.ui]
+route = "/about"
+control = "Your apps in the facts about a.cloud"
+
+[[feature]]
 id = "plugins.app-badges"
 area = "plugins"
 title = "An installed app shows a number at its icon in the launcher and the bar, only to who may open it, asked after a page opened and again only for the people it names by a notice or a live change about them"
 status = "done"
 endpoints = ["GET /news/stream"]
 tests = [
+  "server/tests/component_http/badge_news.rs::after_a_lost_connection_every_page_asks_for_its_numbers",
+  "server/resources/js/http/news.dom.test.tsx::after a gap a page asks for its numbers once, a moment later",
+  "server/resources/js/features/shell/newsNumbers.dom.test.tsx::after the stream reconnected a page asks for its numbers with its news, once in 30 seconds",
+  "server/resources/js/features/shell/newsNumbers.dom.test.tsx::a tab that is shown again asks for its numbers once, not at every change of tabs",
   "server/tests/component_http/badges.rs::an_app_shows_its_number_to_who_may_open_it",
   "server/tests/component_http/badges.rs::a_reload_for_one_app_asks_no_other",
   "server/tests/component_http/badge_news.rs::only_the_people_an_app_names_are_asked_for_its_number_again",

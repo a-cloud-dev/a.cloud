@@ -1,4 +1,3 @@
-use std::collections::VecDeque;
 use std::sync::{Arc, Mutex, PoisonError};
 use std::time::{SystemTime, UNIX_EPOCH};
 
@@ -8,12 +7,12 @@ use tokio::sync::{OnceCell, broadcast};
 
 use super::CapabilityResult;
 use super::notices::{check_subjects, subjects};
+use super::recent::Recent;
 use super::work::Effect;
 use crate::events::{EventBus, EventEnvelope};
 
 const CHANNEL: &str = "acloud_plugin_live";
 const WAITING: usize = 1024;
-const REMEMBERED_MILLIS: i64 = 10_000;
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct LiveSubject {
@@ -28,17 +27,15 @@ pub struct LiveChange {
     pub subject: LiveSubject,
 }
 
-type Recent = Arc<Mutex<VecDeque<(i64, Arc<LiveChange>)>>>;
-
 #[derive(Debug)]
 struct Feed {
     changes: broadcast::Sender<Option<Arc<LiveChange>>>,
-    recent: Recent,
+    recent: Arc<Mutex<Recent>>,
 }
 
 pub struct Following {
     pub changes: broadcast::Receiver<Option<Arc<LiveChange>>>,
-    pub missed: Vec<Arc<LiveChange>>,
+    pub missed: Option<Vec<Arc<LiveChange>>>,
 }
 
 #[derive(Clone, Debug)]
@@ -75,11 +72,7 @@ impl PluginChanges {
         let recent = feed.recent.lock().unwrap_or_else(PoisonError::into_inner);
         Ok(Following {
             changes: feed.changes.subscribe(),
-            missed: recent
-                .iter()
-                .filter(|(at, _)| *at >= since_millis)
-                .map(|(_, change)| Arc::clone(change))
-                .collect(),
+            missed: recent.after(since_millis),
         })
     }
 
@@ -88,7 +81,7 @@ impl PluginChanges {
             .get_or_try_init(|| async {
                 let mut received = self.events.subscribe(CHANNEL).await?;
                 let (changes, _) = broadcast::channel(WAITING);
-                let recent = Recent::default();
+                let recent = Arc::new(Mutex::new(Recent::new(now_millis())));
                 let (sender, kept) = (changes.clone(), Arc::clone(&recent));
                 tokio::spawn(async move {
                     while let Some(envelope) = received.recv().await {
@@ -104,9 +97,11 @@ impl PluginChanges {
 fn pass_on(
     envelope: &EventEnvelope,
     changes: &broadcast::Sender<Option<Arc<LiveChange>>>,
-    recent: &Recent,
+    recent: &Mutex<Recent>,
 ) {
+    let recent = || recent.lock().unwrap_or_else(PoisonError::into_inner);
     if envelope.payload.is_empty() {
+        recent().lost_some(now_millis());
         let _ = changes.send(None);
         return;
     }
@@ -117,15 +112,8 @@ fn pass_on(
             return;
         }
     };
-    let now = now_millis();
-    let mut recent = recent.lock().unwrap_or_else(PoisonError::into_inner);
-    while recent
-        .front()
-        .is_some_and(|(at, _)| *at < now - REMEMBERED_MILLIS)
-    {
-        recent.pop_front();
-    }
-    recent.push_back((now, Arc::clone(&change)));
+    let mut recent = recent();
+    recent.keep(now_millis(), Arc::clone(&change));
     let _ = changes.send(Some(change));
 }
 

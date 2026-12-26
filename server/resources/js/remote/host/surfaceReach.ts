@@ -1,4 +1,4 @@
-import { focusFrame, offerFocus, openOutside, saveBytes, saveToDevice, wasClickedIn } from '@/ui/hooks/frameReach'
+import { focusFrame, offerFocus, openOutside, saveBytes, saveToDevice, wasClickedIn } from '@/ui/dom/frameReach'
 
 type Reached = { frame: () => HTMLIFrameElement | null; focused: () => void; fileUrl: (name: string) => string }
 

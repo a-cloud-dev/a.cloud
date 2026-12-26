@@ -54,7 +54,7 @@ A surface is the part of a page a plugin draws itself: an editor, a canvas, a vi
 | Right to have one | `acloud:surface`, granted by an administrator | See the limit below |
 | Messages | Over a `MessagePort`: the `data` property and theme in, `send`/`onMessage` with the page code, `read` of the files the element names, `upload`. At most 200 per second and 256 000 characters each, a message of another shape closes the surface | Drawing and typing need no message at all |
 | Leaving | A second load of the frame closes the surface | The page of the shell refuses other origins with `default-src 'self'` |
-| A frame that does not answer | The start script answers at once. After a second without an answer the page asks for the document itself: 401 leads to the sign-in, or, while somebody has unsaved work on the page, says so and opens the page on a new tab, which leads to the sign-in and back; anything else ends the surface with a button to load it again | The frame cannot be read, and a refused document looks like one that still loads |
+| A frame that does not answer | The start script answers at once. After a second without an answer the page asks for the document itself: 401 leads to the sign-in, or, while somebody has unsaved work on the page, says so and opens the page on a new tab, which leads to the sign-in and back; 404 says that the app was updated and offers to reload the page, which asks first while somebody has unsaved work; anything else ends the surface with a button to load it again | The frame cannot be read, and a refused document looks like one that still loads |
 | Shortcuts | The global ones of the shell are forwarded from the surface | Command palette works from inside an editor |
 | Somebody writes in it | The start script says `writing`, at most once a second, on input, compositions, paste and keys that write, also when the script of the plugin cancels them; and `left` when the field is left. Never what was written | An update of the app waits for it as for a field: until it is left, a minute after the last word, and ten minutes in all, because the frame is not trusted. Without the keyboard in the frame the shell does not believe it |
 
@@ -116,7 +116,6 @@ A face comes in one part per script. With the text as the fourth argument only t
 | Crimson Pro, EB Garamond, Libre Baskerville, Lora, Merriweather, Playfair Display, Source Serif 4 | serif | variable | OFL-1.1 |
 | Roboto Slab | serif, upright only | variable | Apache-2.0 |
 | DM Sans, Inter, Manrope, Montserrat, Nunito, Open Sans, Oswald, Raleway, Roboto, Source Sans 3, Space Grotesk, Work Sans | sans-serif | variable | OFL-1.1 |
-| Ubuntu Sans | sans-serif | variable | UFL-1.0 |
 | JetBrains Mono, Roboto Mono, Source Code Pro | monospace | variable | OFL-1.1 |
 
 Italics come with every family except Caveat, Dancing Script, Manrope, Oswald, Roboto Slab and Space Grotesk. Each licence text is part of the build, next to the addresses of the files. The list is the packages `@fontsource/*` and `@fontsource-variable/*` of the server; a test fails when one has no open licence text. Chinese, Japanese and Korean are not included.
@@ -149,7 +148,7 @@ The kind `file` needs no declaration: the file must be given to the plugin, read
 | Two servers | Operations and members in PostgreSQL, `NOTIFY` wakes the streams | |
 | Storage | Counts into the 5 GiB of the plugin, is in the backup, goes with the resource and with uninstalling | |
 
-Limits: 100 operations and 64 KB per batch, presence 2 KB, a signal 4 KB, a snapshot 8 MB, 10 000 operations or 8 MB since the last snapshot (then `full`), 100 members in a room, 32 rooms in one stream, 256 rooms for one person, 8,000 on one server (beyond that a join is answered with 429 or closed with `full`), 1800 writes a minute per person.
+Limits: 100 operations and 64 KB per batch, presence 2 KB, a signal 4 KB, a snapshot 8 MB, 10 000 operations or 8 MB since the last snapshot (then `full`), 100 members in a room and 8 of them the same person, 32 rooms in one stream, 256 rooms for one person, 8,000 on one server (beyond that a join is answered with 429 or closed with `full`), 1800 writes a minute per person.
 
 The plugin itself reads with `acloud:platform/live`: `read(about)` gives the version, the snapshot and who wrote it, `seed(about, snapshot)` fills an empty room, `revert` puts back the earlier snapshot and `clear` empties it. They need the person's right in the room and take effect at once, not with a transaction.
 

@@ -3,6 +3,7 @@ use std::time::Duration;
 use sqlx::PgPool;
 
 use super::recovery;
+use super::sessions::end_what_remembers;
 use crate::attempts::{Attempts, Reservation, address_key};
 use crate::plugins::commit_rights;
 use crate::secret::unix_now;
@@ -184,6 +185,7 @@ impl Factors {
 
     pub async fn reset_all(&self, user_id: i64) -> Result<()> {
         let mut tx = self.db.begin().await?;
+        end_what_remembers(&mut tx, &[user_id]).await?;
         sqlx::query("DELETE FROM recovery_codes WHERE user_id = $1")
             .bind(user_id)
             .execute(&mut *tx)
@@ -200,10 +202,6 @@ impl Factors {
         .execute(&mut *tx)
         .await?;
         sqlx::query("DELETE FROM login_sessions WHERE user_id = $1")
-            .bind(user_id)
-            .execute(&mut *tx)
-            .await?;
-        sqlx::query("UPDATE users SET remember_token = NULL WHERE id = $1")
             .bind(user_id)
             .execute(&mut *tx)
             .await?;

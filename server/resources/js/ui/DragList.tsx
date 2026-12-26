@@ -1,21 +1,21 @@
-import { useRef, useState, useSyncExternalStore, type DragEvent, type KeyboardEvent, type ReactNode } from 'react'
+import { useRef, useState, type DragEvent, type KeyboardEvent, type ReactNode } from 'react'
+import { useT } from '@/i18n'
 import { MoreVerticalIcon } from 'lucide-react'
 import { IconButton } from './Button'
 import { RowCheck } from './RowCheck'
 import { Menu, type MenuEntry } from './Menu'
 import { cn } from './shadcn/utils'
-import { draggedOver, endListDrag, liftedOf, listsOf, movingWith, startListDrag, watchLifted } from './hooks/listDrag'
+import { draggedOver, endListDrag, lifted, listsOf, movingWith, startListDrag } from './listDrag'
 import { moveTo, stepMove, withRange, type ListMove, type Step } from './listMove'
 import { ListRowsContext, type ListRows } from './listRows'
 import { QuickEntry } from './QuickEntry'
-
-export type DragListLabels = { select: (title: string) => string; more: (title: string) => string; up: string; down: string; moveTo: (list: string) => string; add: string }
+import { useStore } from './store'
 
 type Props = {
   group: string
   listKey: string
   label: string
-  labels: DragListLabels
+  add?: string
   items: readonly string[]
   selection?: { selected: readonly string[]; onChange: (items: string[]) => void }
   onMove?: (move: ListMove) => void
@@ -30,21 +30,22 @@ function after(event: DragEvent<HTMLElement>): boolean {
   return event.clientY > box.top + box.height / 2
 }
 
-type MoveMenuProps = { group: string; listKey: string; item: string; title: string; labels: DragListLabels; before: readonly MenuEntry[]; send: (find: (moving: string[]) => ListMove | null) => void }
+type MoveMenuProps = { group: string; listKey: string; item: string; title: string; before: readonly MenuEntry[]; send: (find: (moving: string[]) => ListMove | null) => void }
 
-function MoveMenu({ group, listKey, item, title, labels, before, send }: MoveMenuProps) {
+function MoveMenu({ group, listKey, item, title, before, send }: MoveMenuProps) {
+  const t = useT()
   const [others, setOthers] = useState<readonly { key: string; label: string }[]>([])
   const step = (direction: Step) => send((moving) => stepMove(listsOf(group), moving, direction))
   const entries: MenuEntry[] = [
     ...before,
     ...(before.length > 0 ? [{ kind: 'separator' as const, id: 'moves' }] : []),
-    { id: 'up', label: labels.up, onSelect: () => step('up') },
-    { id: 'down', label: labels.down, onSelect: () => step('down') },
-    ...others.map((other) => ({ id: `to:${other.key}`, label: labels.moveTo(other.label), onSelect: () => send((moving) => moveTo(listsOf(group), moving, other.key, null)) })),
+    { id: 'up', label: t('plugin.list.up'), onSelect: () => step('up') },
+    { id: 'down', label: t('plugin.list.down'), onSelect: () => step('down') },
+    ...others.map((other) => ({ id: `to:${other.key}`, label: t('plugin.list.moveTo', { list: other.label }), onSelect: () => send((moving) => moveTo(listsOf(group), moving, other.key, null)) })),
   ]
   return (
     <Menu
-      trigger={<IconButton small tip={false} icon={MoreVerticalIcon} label={labels.more(title)} data-item-menu={item} />}
+      trigger={<IconButton small tip={false} icon={MoreVerticalIcon} label={t('plugin.list.more', { title })} data-item-menu={item} />}
       entries={entries}
       onOpenChange={(open) => {
         if (open) setOthers(listsOf(group).filter((list) => list.key !== listKey))
@@ -53,9 +54,10 @@ function MoveMenu({ group, listKey, item, title, labels, before, send }: MoveMen
   )
 }
 
-export function DragList({ group, listKey, label, labels, items, selection, onMove, onAdd, children }: Props) {
+export function DragList({ group, listKey, label, add, items, selection, onMove, onAdd, children }: Props) {
+  const t = useT()
   const [over, setOver] = useState<{ before: string | null } | null>(null)
-  const lifted = useSyncExternalStore(watchLifted, liftedOf)
+  const carried = useStore(lifted)
   const anchor = useRef<string | null>(null)
   const ranged = useRef(false)
   const send = (find: (moving: string[]) => ListMove | null, item: string) => {
@@ -107,7 +109,7 @@ export function DragList({ group, listKey, label, labels, items, selection, onMo
         onKeyDown: (event) => press(event, item),
       },
       className: cn(
-        lifted?.group === group && lifted.items.includes(item) && 'opacity-40',
+        carried?.group === group && carried.items.includes(item) && 'opacity-40',
         over?.before === item && 'shadow-[inset_0_2px_0_var(--color-primary)]',
         over !== null && over.before === null && next === null && 'shadow-[inset_0_-2px_0_var(--color-primary)]',
       ),
@@ -120,7 +122,7 @@ export function DragList({ group, listKey, label, labels, items, selection, onMo
         >
           <RowCheck
             className="self-center"
-            label={labels.select(title)}
+            label={t('plugin.table.select', { name: title })}
             checked={checked}
             onChange={(on) => {
               selection.onChange(withRange(items, selection.selected, ranged.current ? anchor.current : null, item, on))
@@ -129,7 +131,7 @@ export function DragList({ group, listKey, label, labels, items, selection, onMo
           />
         </span>
       ) : null,
-      menu: onMove ? (before) => <MoveMenu group={group} listKey={listKey} item={item} title={title} labels={labels} before={before} send={(find) => send(find, item)} /> : undefined,
+      menu: onMove ? (before) => <MoveMenu group={group} listKey={listKey} item={item} title={title} before={before} send={(find) => send(find, item)} /> : undefined,
     }
   }
   return (
@@ -145,7 +147,7 @@ export function DragList({ group, listKey, label, labels, items, selection, onMo
       className={cn('min-w-0 overflow-hidden rounded-md border border-border bg-card', over !== null && items.length === 0 && 'ring-2 ring-primary')}
     >
       <ListRowsContext value={rows}>{children}</ListRowsContext>
-      {onAdd ? <QuickEntry label={labels.add} onAdd={onAdd} className="border-t border-border px-3" /> : null}
+      {onAdd ? <QuickEntry label={add ?? t('plugin.list.add')} onAdd={onAdd} className="border-t border-border px-3" /> : null}
     </div>
   )
 }

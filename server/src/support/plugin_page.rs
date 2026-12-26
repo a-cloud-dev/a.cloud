@@ -5,6 +5,7 @@ use acloud_plugins::package::PageManifest;
 use serde::Serialize;
 
 use crate::http::{Failure, Result};
+use crate::services::store::language;
 
 const ENCODED: [&str; 5] = ["%2e", "%2f", "%5c", "%25", "%00"];
 
@@ -102,16 +103,7 @@ pub fn edition(page: &ComponentPageRef) -> String {
 }
 
 pub fn language(cookies: Option<&str>, accepted: Option<&str>) -> &'static str {
-    let chosen = cookies
-        .into_iter()
-        .flat_map(|all| all.split(';'))
-        .find_map(|one| {
-            let pair = one.trim();
-            pair.strip_prefix("__Host-")
-                .unwrap_or(pair)
-                .strip_prefix("acloud.locale=")
-                .filter(|value| matches!(*value, "en" | "de"))
-        });
+    let chosen = language::chosen(cookies.as_slice());
     let preferred = chosen.or(accepted).unwrap_or_default();
     if preferred.to_ascii_lowercase().starts_with("de") {
         "de"

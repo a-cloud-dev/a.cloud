@@ -130,9 +130,12 @@ impl Supervisor {
 
     async fn start(&self, room: &Arc<Room>) -> Result<()> {
         let (core, loaded, room) = (self.core.clone(), self.loaded.clone(), room.clone());
-        let (allowed, span) = (self.limits.computing, self.limits.computing_span);
+        let budgets = [
+            self.share.computing.clone(),
+            self.core.shared.computing.clone(),
+        ];
         let part = async move { core.permanent(&loaded, &room).await };
-        let task = self.running.spawn(Paced::new(part, allowed, span));
+        let task = self.running.spawn(Paced::new(part, budgets));
         let ended = AbortOnDropHandle::new(task).await;
         ended.unwrap_or_else(|error| Err(Error::Trap(error.to_string())))
     }
