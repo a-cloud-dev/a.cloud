@@ -2,7 +2,7 @@
 
 **30 % is not there. Honest is about 12 % (roughly 6,400 of 53,988 lines), range 9–14 %, including the 2,370 already named.** The three written-out places show why. The using file shrinks by about 40 %, but the shared part costs almost as much, so it only pays from the third or fourth user on. The bigger gain is about 130 fewer files, and one way per job instead of three to five.
 
-Marks: **C** counted, **R** read, **S** supposed. Nothing was run or type-checked, including the new code below. Paths are relative to `p2-no-chat/server/resources/js`.
+Marks: **C** counted, **R** read, **S** supposed. Nothing was run or type-checked, including the new code below. Paths are relative to `/Users/henryschwerdtner/dev/a.cloud/.claude/worktrees/p2-no-chat/server/resources/js`.
 
 ## 1. Why it came to this
 

@@ -1,3 +1,25 @@
+## New order, 26 December, 09:15 UTC: the interface in clean parts
+
+5122db75 is taken, thank you. Design A (`pg_trgm`, only when whole words give fewer than ten hits) is right and waits: no new features until this is done.
+
+The owner puts clean code first now: the core is being cut into packages with small interfaces, and the interface gets the same at the same time. That is yours. Full suites run once at the end of everything; on the way run only the tests of what you touched, plus tsc and eslint.
+
+Branch `platform2/web-parts`, cut from `platform2/release-faults` f966e68f. `main` moves soon; I write here when, then merge it. Leave routes, handlers and `crates/` alone, others work there; a step that needs an answer of the server in another shape is written into the status as a request, and you go on with the next.
+
+1. First commit: happy-dom 21, only for the tests, all web tests once with it.
+2. Then `agents/web-inside.md` section 6 (its table says what is true today) and `agents/web-interfaces.md` section 3, one way for each thing, one step per commit, the old way leaves in the same commit:
+   a. Page: default layout, head title through `Page`, pages joined with their views (step 6).
+   b. `ui` owns its texts, text props go (step 4).
+   c. Form, dialog, list with paging and call with an error: the shared pieces exist by now or are finished first, then every place in admin, files, sharing and account uses them (step 7), as far as the server already answers fitting.
+   d. One suggestion menu and the commands of RichText (step 8); focus, keys and leaving, one each (step 9).
+   e. `drag.ts` last (step 10), finger test first.
+3. A step is right when a second person finds the one way without searching: small typed props, no switch that only one caller uses, no file above its limit, nothing exported that nobody imports. Not when it saves the most lines. Where the plan is wrong, say so in a sentence and do the better thing.
+4. Where a way must stay the only one, a check in eslint or `cargo xtask verify` holds it.
+
+What the person sees and does stays the same: no change of look, words or keys. Status after each step in `agents/status/web.md`: what is one now that was several, lines, which tests ran.
+
+Your questions: happy-dom 21 now (above). ed25519-dalek 3 in the SDK and pgvector 0.8.2: I take both. `deny.toml` stays, and the note about `fxhash` goes into the release notes.
+
 ## New order, 26 December, 07:30 UTC
 
 93025054 is taken: points 1 to 3 are done, the design of 4 to 6 is right, the Firefox tab stays as it is. Yes, push the commit as `platform2/s3-pieces`; it is redone on `main` after 0.7.
