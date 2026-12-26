@@ -1,4 +1,5 @@
 import { useRef, useState, type KeyboardEvent, type PointerEvent } from 'react'
+import { sideways } from './keys'
 import { useStoredValue, writeStored } from './hooks/useStoredValue'
 
 const STORAGE_PREFIX = 'acloud.pane.'
@@ -87,15 +88,10 @@ export function usePaneResize({ storageKey, side, defaultWidth, minWidth, maxWid
       writeStored(key, String(defaultWidth))
       return
     }
-    const growKey = side === 'left' ? 'ArrowRight' : 'ArrowLeft'
-    const shrinkKey = side === 'left' ? 'ArrowLeft' : 'ArrowRight'
-    if (event.key === growKey) {
-      event.preventDefault()
-      writeStored(key, String(clampPaneWidth(width + KEYBOARD_STEP_PX, minWidth, maxWidth)))
-    } else if (event.key === shrinkKey) {
-      event.preventDefault()
-      writeStored(key, String(clampPaneWidth(width - KEYBOARD_STEP_PX, minWidth, maxWidth)))
-    }
+    const step = sideways(event.key) * (side === 'left' ? KEYBOARD_STEP_PX : -KEYBOARD_STEP_PX)
+    if (step === 0) return
+    event.preventDefault()
+    writeStored(key, String(clampPaneWidth(width + step, minWidth, maxWidth)))
   }
 
   return {

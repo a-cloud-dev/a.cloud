@@ -3,7 +3,6 @@ import { defaultRangeExtractor, useVirtualizer } from '@tanstack/react-virtual'
 import { dropIndex, withoutDragged, type BoardCard } from './boardMove'
 import { useAutoScroll } from './hooks/useAutoScroll'
 import { cardRows } from './cardRows'
-import { useFocusRequest } from './hooks/useFocusRequest'
 import { cn } from './shadcn/utils'
 
 type Props<C extends BoardCard> = {
@@ -19,9 +18,7 @@ type Props<C extends BoardCard> = {
   targeted: boolean
   reveal: number | null
   active: number
-  focus: string | null
   dragged: string | null
-  onFocused: () => void
   onActive: (index: number) => void
   onKey: (event: KeyboardEvent<HTMLButtonElement>, card: C, index: number) => void
   onBlur: () => void
@@ -34,7 +31,7 @@ const ESTIMATE = 58
 const GAP = 8
 const FIRST_VIEW = { width: 256, height: 600 }
 
-export function BoardColumn<C extends BoardCard>({ name, cards, bounded, face, selected, onOpen, help, movable, held, targeted, reveal, active, focus, dragged, onFocused, onActive, onKey, onBlur, onDragStart, onDragEnd, onDrop }: Props<C>) {
+export function BoardColumn<C extends BoardCard>({ name, cards, bounded, face, selected, onOpen, help, movable, held, targeted, reveal, active, dragged, onActive, onKey, onBlur, onDragStart, onDragEnd, onDrop }: Props<C>) {
   'use no memo'
   const scroll = useRef<HTMLDivElement>(null)
   const pointer = useRef(0)
@@ -52,7 +49,6 @@ export function BoardColumn<C extends BoardCard>({ name, cards, bounded, face, s
     rangeExtractor: (range) => [...new Set([...defaultRangeExtractor(range), stop, draggedAt])].filter((index) => index >= 0 && index < cards.length).sort((a, b) => a - b),
   })
 
-  useFocusRequest(scroll, focus, onFocused)
   const showCard = useEffectEvent((index: number) => virtualizer.scrollToIndex(index))
   useEffect(() => {
     if (reveal !== null) showCard(reveal)

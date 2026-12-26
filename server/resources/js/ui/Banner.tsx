@@ -1,6 +1,7 @@
 import { useRef, useState, type PointerEvent } from 'react'
 import { useT } from '@/i18n'
 import { ImagePlusIcon, MoveVerticalIcon, Trash2Icon } from 'lucide-react'
+import { vertical } from './keys'
 import { Button, IconButton } from './Button'
 import { cn } from './shadcn/utils'
 
@@ -62,8 +63,8 @@ export function Banner({ colour, src, alt = '', position = MIDDLE, busy, onChoos
           onPointerMove={drag}
           onPointerUp={() => (from.current = null)}
           onKeyDown={(event) => {
-            const step = event.key === 'ArrowUp' ? -STEP : event.key === 'ArrowDown' ? STEP : null
-            if (step !== null) {
+            const step = vertical(event.key) * STEP
+            if (step !== 0) {
               event.preventDefault()
               setMoving(within(moving + step))
             } else if (event.key === 'Enter') finish()

@@ -21,6 +21,12 @@ export const memoSelectors = ['useMemo', 'useCallback'].map((name) => ({
   selector: `CallExpression[callee.name='${name}']`,
   message: `${name} is banned: the React Compiler memoizes automatically. Write plain code.`,
 }))
+export const stepSelectors = [
+  {
+    selector: "ConditionalExpression[test.right.value=/^Arrow/]:matches([consequent.value=1], [consequent.argument.value=1])",
+    message: 'The step of an arrow key is vertical(event.key) or sideways(event.key) from @/ui/keys.',
+  },
+]
 export const domSelectors = ['querySelector', 'querySelectorAll', 'getElementById', 'getElementsByClassName'].map((name) => ({
   selector: `CallExpression[callee.property.name='${name}']`,
   message: DOM_MESSAGE,
@@ -115,4 +121,4 @@ export const controlSelectors = [
   })),
 ]
 
-export const appSyntax = [...effectSelectors, ...memoSelectors, ...domSelectors, ...timerSelectors, ...httpCallSelectors, ...moduleSelectors]
+export const appSyntax = [...effectSelectors, ...memoSelectors, ...stepSelectors, ...domSelectors, ...timerSelectors, ...httpCallSelectors, ...moduleSelectors]

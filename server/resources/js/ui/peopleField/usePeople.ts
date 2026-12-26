@@ -1,5 +1,6 @@
 import { useState, type ClipboardEvent, type KeyboardEvent, type RefObject } from 'react'
 import { useT } from '@/i18n'
+import { vertical } from '../keys'
 import { useDebouncedCallback } from '../hooks/useDebouncedCallback'
 import { added, allEntries, exactEntry, splitEntries, typedEntry, type PersonEntry } from './entries'
 import { useSuggestions, type Found } from './useSuggestions'
@@ -83,9 +84,10 @@ type Keys = {
 }
 
 function arrowsAndEscape(event: KeyboardEvent<HTMLInputElement>, { suggestions }: Keys): boolean {
-  if (event.key === 'ArrowDown' || event.key === 'ArrowUp') {
+  const step = vertical(event.key)
+  if (step !== 0) {
     if (suggestions.matching.length === 0) return false
-    suggestions.step(event.key === 'ArrowDown' ? 1 : -1)
+    suggestions.step(step)
   } else if (event.key === 'Escape' && suggestions.shown.length > 0) {
     event.stopPropagation()
     suggestions.close()

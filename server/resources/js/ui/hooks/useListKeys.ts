@@ -1,11 +1,12 @@
-import { moveFocus, useKeyMap } from './useHotkeys'
+import { moveFocus } from '../focus'
+import { useKeyMap } from '../hotkeys'
 
 export const LIST_ROW = '[data-row]'
 
 export function useListKeys(searchSelector?: string, rows = LIST_ROW): void {
   useKeyMap({
-    j: () => void moveFocus(rows, 1),
-    k: () => void moveFocus(rows, -1),
+    j: () => moveFocus(rows, 1),
+    k: () => moveFocus(rows, -1),
     Enter: () => {
       const active = document.activeElement
       if (active instanceof HTMLElement && active.matches(rows)) active.click()

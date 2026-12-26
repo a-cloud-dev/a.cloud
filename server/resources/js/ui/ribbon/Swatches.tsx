@@ -2,7 +2,7 @@ import { useState } from 'react'
 import type { RibbonSmall } from '@a-cloud/ui/ribbon'
 import { Button } from '../Button'
 import { TextField } from '../Fields'
-import { gridKeys } from '../dom/gridKeys'
+import { gridKeys } from '../keys'
 import { grouped } from './entries'
 import { useRibbon } from './values'
 

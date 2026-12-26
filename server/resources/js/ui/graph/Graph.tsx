@@ -4,7 +4,8 @@ import { useId, useReducer, type PointerEvent } from 'react'
 import { IconButton } from '../Button'
 import { Empty } from '../Empty'
 import { useGraphCanvas } from './useGraphCanvas'
-import { useFocusRequest } from '../hooks/useFocusRequest'
+import { useFocusKeys } from '../focus'
+import { sideways, vertical } from '../keys'
 import { bend, shapes, type Shape } from './shapes'
 import { Edges } from './Edges'
 import { layout } from './layout'
@@ -16,16 +17,17 @@ import { fitted, tallness, inGraph, revealed, zoomed } from './view'
 
 const NARROW = 600
 const FACTOR = 1.25
+const PAN = 48
 
-type State = { view: View | null; draft: Draft | null; linking: Linking | null; picked: Picked | null; request: string | null }
+type State = { view: View | null; draft: Draft | null; linking: Linking | null; picked: Picked | null }
 
 const merge = (state: State, change: Partial<State>): State => ({ ...state, ...change })
 
-const FRESH: State = { view: null, draft: null, linking: null, picked: null, request: null }
+const FRESH: State = { view: null, draft: null, linking: null, picked: null }
 
 export function Graph({ label, nodes, edges, empty, onMove, onConnect, onDisconnect, onOpen, onAdd }: GraphProps) {
   const t = useT()
-  const [{ view, draft, linking, picked, request }, patch] = useReducer(merge, FRESH)
+  const [{ view, draft, linking, picked }, patch] = useReducer(merge, FRESH)
   const helpId = useId()
   const { ref, size } = useGraphCanvas({
     needsView: view === null && nodes.length > 0,
@@ -44,11 +46,10 @@ export function Graph({ label, nodes, edges, empty, onMove, onConnect, onDisconn
   const setDraft = (next: Draft | null) => patch({ draft: next })
   const setLinking = (next: Linking | null) => patch({ linking: next })
   const setPicked = (next: Picked | null) => patch({ picked: next })
-  const focus = (target: string) => patch({ request: target })
+  const { going, focus } = useFocusKeys(ref)
 
   const gestures = useGraphGestures({ view: shown, setView, places, setDraft, setLinking, onMove, onConnect, onOpen, focus })
   const keys = useGraphKeys({ nodes, shapes: drawn, places, draft, setDraft, linking, setLinking, picked, setPicked, focus, onMove, onConnect, onDisconnect, onOpen })
-  useFocusRequest(ref, request, () => patch({ request: null }))
 
   const add = (centre: Place) => onAdd?.({ x: snap(centre.x - WIDTH / 2), y: snap(centre.y - HEIGHT / 2) })
   const pick = (shape: Shape, event: PointerEvent) => {
@@ -88,7 +89,7 @@ export function Graph({ label, nodes, edges, empty, onMove, onConnect, onDisconn
           if (factor !== null) setView(zoomed(shown, middle, factor))
           else if (event.key === '0') setView(fitted(at.values(), size))
           else if (event.target === event.currentTarget && event.key.startsWith('Arrow'))
-            setView({ ...shown, x: shown.x + (event.key === 'ArrowLeft' ? 48 : event.key === 'ArrowRight' ? -48 : 0), y: shown.y + (event.key === 'ArrowUp' ? 48 : event.key === 'ArrowDown' ? -48 : 0) })
+            setView({ ...shown, x: shown.x - sideways(event.key) * PAN, y: shown.y - vertical(event.key) * PAN })
           else return
           event.preventDefault()
         }}
@@ -129,7 +130,7 @@ export function Graph({ label, nodes, edges, empty, onMove, onConnect, onDisconn
               onClick={keys.remove}
               onKeyDown={keys.onPicked}
               onBlur={() => {
-                if (request !== 'unlink') setPicked(null)
+                if (going() !== 'unlink') setPicked(null)
               }}
             />
           </span>

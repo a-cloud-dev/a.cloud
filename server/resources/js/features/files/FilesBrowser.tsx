@@ -9,8 +9,7 @@ import { PageTitle } from '@/ui/PageHead'
 import { Button } from '@/ui/Button'
 import { Empty } from '@/ui/Empty'
 import { useNowSeconds } from '@/ui/hooks/useNowSeconds'
-import { useHotkeys, type HotkeyEvent } from '@/ui/hooks/useHotkeys'
-import { matches } from '@/ui/hotkeys'
+import { matches, useHotkeys } from '@/ui/hotkeys'
 import { useStoredValue, writeStored } from '@/ui/hooks/useStoredValue'
 import { collectDropped, uploads } from '@/features/upload'
 import { Viewer } from '@/features/viewer'
@@ -45,7 +44,7 @@ export type BrowserSource = {
   query: string
 }
 
-const isFindKey = (event: HotkeyEvent) => matches('mod+f', event) && !event.shiftKey
+const isFindKey = (event: KeyboardEvent) => matches('mod+f', event) && !event.shiftKey
 const isInDialog = (target: EventTarget | null) => target instanceof Element && target.closest('[role="dialog"]') !== null
 
 const LAYOUT_KEY = 'acloud.layout'

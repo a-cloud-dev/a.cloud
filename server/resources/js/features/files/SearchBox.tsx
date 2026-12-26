@@ -10,7 +10,8 @@ import { Skeleton } from '@/ui/Skeleton'
 import { RowButton, SearchField } from '@/ui/kit'
 import { useAsyncResult } from '@/ui/hooks/useAsyncResult'
 import { useDebounced } from '@/ui/hooks/useDebounced'
-import { useHotkeys } from '@/ui/hooks/useHotkeys'
+import { useHotkeys } from '@/ui/hotkeys'
+import { vertical } from '@/ui/keys'
 import { useOutsideClick } from '@/ui/hooks/useOutsideClick'
 import { cn } from '@/ui/cn'
 import { openEntry } from './openEntry'
@@ -107,9 +108,10 @@ export function SearchBox() {
           inputRef.current?.focus()
         }}
         onKeyDown={(event) => {
-          if (showResults && (event.key === 'ArrowDown' || event.key === 'ArrowUp')) {
+          const delta = vertical(event.key)
+          if (showResults && delta !== 0) {
             event.preventDefault()
-            dispatch({ type: 'step', delta: event.key === 'ArrowDown' ? 1 : -1, count: known.length })
+            dispatch({ type: 'step', delta, count: known.length })
           } else if (wantsEverywhere(event) && value.trim()) {
             event.preventDefault()
             router.visit(appSearchHref(value, 'file'))

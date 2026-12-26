@@ -1,7 +1,6 @@
 import { memo, type ReactNode } from 'react'
 import { useT } from '@/i18n'
 import { cn } from '../cn'
-import type { FocusRegistry } from '../hooks/useFocusRegistry'
 import { RowButton } from '../kit/RowButton'
 import type { BarSegment } from './bars'
 import { useScheduleText } from './context'
@@ -18,12 +17,11 @@ type Props = {
   selectedId: string | null
   expanded: boolean
   onToggle: () => void
-  register: FocusRegistry['register']
   tabbableId: string | null
   ghost: ReactNode
 }
 
-export const AllDayRow = memo(function AllDayRow({ second, days, bars, selectedId, expanded, onToggle, register, tabbableId, ghost }: Props) {
+export const AllDayRow = memo(function AllDayRow({ second, days, bars, selectedId, expanded, onToggle, tabbableId, ghost }: Props) {
   const { fmt } = useScheduleText()
   const t = useT()
   const laneCount = bars.reduce((max, bar) => Math.max(max, bar.lane + 1), 0)
@@ -47,12 +45,12 @@ export const AllDayRow = memo(function AllDayRow({ second, days, bars, selectedI
                 return (
                   <div
                     key={key}
-                    ref={(element) => register(key, element)}
                     role="button"
                     tabIndex={tabbableId === key ? 0 : -1}
                     className={cn(chipClass(entry, selectedId === key), 'h-5 overflow-visible pr-1.5 pl-2.5 text-xs leading-5 font-medium after:absolute after:inset-x-0 after:-inset-y-0.5', bar.continuesBefore && 'rounded-l-none *:rounded-l-none', bar.continuesAfter && 'rounded-r-none')}
                     style={{ top: 4 + bar.lane * LANE_HEIGHT, left: `calc(${((bar.startDay - first) / count) * 100}% + 2px)`, width: `calc(${((bar.endDay - bar.startDay) / count) * 100}% - 4px)` }}
                     data-occ={key}
+                    data-focus={key}
                     aria-label={`${title}, ${t('plugin.calendar.allDay')}`}
                     title={title}
                   >

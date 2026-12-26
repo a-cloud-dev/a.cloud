@@ -35,6 +35,7 @@ import {
   moduleSelectors,
   ownWordSelectors,
   rawSelectors,
+  stepSelectors,
   surfaceSelectors,
   timerSelectors,
 } from './eslint/syntax.js'
@@ -162,13 +163,13 @@ export default tseslint.config(
   {
     files: BROWSER_PARTS,
     rules: {
-      'no-restricted-syntax': ['error', ...memoSelectors, ...timerSelectors, ...httpCallSelectors, ...moduleSelectors],
+      'no-restricted-syntax': ['error', ...memoSelectors, ...stepSelectors, ...timerSelectors, ...httpCallSelectors, ...moduleSelectors],
       'no-restricted-globals': ['error', ...httpGlobals],
     },
   },
   {
     files: ['resources/js/ui/**/*.tsx'],
-    rules: { 'no-restricted-syntax': ['error', ...memoSelectors, ...timerSelectors, ...httpCallSelectors, ...moduleSelectors, ...ownWordSelectors] },
+    rules: { 'no-restricted-syntax': ['error', ...memoSelectors, ...stepSelectors, ...timerSelectors, ...httpCallSelectors, ...moduleSelectors, ...ownWordSelectors] },
   },
   {
     files: [HOOKS_DIR],

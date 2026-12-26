@@ -1,7 +1,7 @@
 import { useRef, useState, type DragEvent, type KeyboardEvent, type ReactNode } from 'react'
 import { useT } from '@/i18n'
 import { showDragLabel } from './hooks/dnd'
-import { useFocusRegistry } from './hooks/useFocusRegistry'
+import { useFocusKeys } from './focus'
 import { useTouchLock } from './hooks/useTouchLock'
 import { useTouchCarry } from './tree/useTouchCarry'
 import { dropMove, rowsOf, stepMove, zoneAt, type TreeMove, type TreeNode, type TreeRow, type TreeStep, type TreeZone } from './tree/model'
@@ -30,8 +30,8 @@ export function SortableTree({ nodes, openKeys, currentKey = null, label, onOpen
   const t = useT()
   const [focused, setFocused] = useState<string | null>(null)
   const [drag, setDrag] = useState<Drag | null>(null)
-  const items = useFocusRegistry()
   const treeRef = useRef<HTMLDivElement>(null)
+  const items = useFocusKeys(treeRef)
   useTouchLock(treeRef, () => drag !== null)
   const rows = rowsOf(nodes, openKeys)
   const reachable = [focused, currentKey].find((key) => rows.some((row) => row.node.key === key)) ?? rows[0]?.node.key
@@ -113,7 +113,6 @@ export function SortableTree({ nodes, openKeys, currentKey = null, label, onOpen
           isReachable={row.node.key === reachable}
           sortable={onMove !== undefined}
           over={drag?.over?.key === row.node.key ? drag.over.zone : null}
-          register={items.register}
           onFocus={setFocused}
           onKeyDown={press}
           onOpen={onOpen}

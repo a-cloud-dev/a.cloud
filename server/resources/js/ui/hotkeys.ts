@@ -1,9 +1,41 @@
 import { useEffect, useEffectEvent } from 'react'
 import { createStore, useStore } from './store'
 import { later } from './timers'
-import { isTypingTarget } from './hooks/useHotkeys'
 
 export type Hotkey = { id: string; keys: string; label: string; group: string; run: () => void; global?: boolean }
+
+const HOLDS_LETTERS = '[data-typing-area], [role="combobox"], [role="listbox"], [role="menu"]'
+
+function isTypingTarget(target: EventTarget | null): boolean {
+  if (!(target instanceof HTMLElement)) return false
+  return target.isContentEditable || target.role === 'textbox' || /^(INPUT|TEXTAREA|SELECT)$/.test(target.tagName) || target.closest(HOLDS_LETTERS) !== null
+}
+
+export function useHotkeys(handler: (event: KeyboardEvent) => void, enabled = true): void {
+  const onKey = useEffectEvent(handler)
+  useEffect(() => {
+    if (!enabled) return
+    const listener = (event: KeyboardEvent) => {
+      if (event.defaultPrevented || event.isComposing) return
+      if (isTypingTarget(event.target)) return
+      onKey(event)
+    }
+    document.addEventListener('keydown', listener)
+    return () => document.removeEventListener('keydown', listener)
+  }, [enabled])
+}
+
+type KeyMap = Partial<Record<string, (event: KeyboardEvent) => void>>
+
+export function useKeyMap(map: KeyMap, enabled = true): void {
+  useHotkeys((event) => {
+    if (event.metaKey || event.ctrlKey || event.altKey) return
+    const action = map[event.key]
+    if (!action) return
+    event.preventDefault()
+    action(event)
+  }, enabled)
+}
 
 const SEQUENCE_MS = 1200
 

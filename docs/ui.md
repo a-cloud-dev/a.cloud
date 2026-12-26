@@ -137,6 +137,8 @@ The theme folder `ui/theme` holds only `tokens.ts` (sizes in pixels for the few 
 | Asking for fields and saving them in a dialog | `FormDialog` |
 | Settings that are changed and saved in place | `useSettingsForm` from `ui/hooks/useSettingsForm` (`start`, `address`, `saved`; `request` shapes what is sent, `settled` what stands there afterwards, `refused` says a notice). Forms with a secret or in steps keep `useForm` |
 | A request whose answer or error is shown in place | `useRequest` from `@/http/useRequest` (`result`, `error`, `busy`, `run`, `reset`; only the newest counts). It is for what no visit can answer, such as a secret shown once. An error that only passes by is `notifyFailure` |
+| Focus that follows the keys, a moved row or an element that is drawn later | `useFocusKeys(holder)` from `ui/focus`; what can take it carries `data-focus`. `focus` goes there as soon as it stands, `follow` only when the focus was lost; a person who went on is not called back |
+| Arrow keys | `vertical` and `sideways` from `ui/keys` for the step, `around` for lists without an end, `amongAll` for a row of tabs, `gridKeys` for a grid of buttons. Keys for a page are `useHotkeys`, `useKeyMap` and `useRegisterHotkeys` from `ui/hotkeys` |
 | A bordered surface with a table, a list or text | `Card` (`flush` without padding, `footer` for paging) |
 | A titled part of a page | `Section` (`framed`, `collapsible`, `divided`) |
 | A removable, clickable or counted label | `TagChip`; `Tag` and `StatusChip` only show something. All three share one shape in `ui/kit/chip.ts` |

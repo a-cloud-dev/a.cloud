@@ -1,6 +1,6 @@
-import { Suspense, use } from 'react'
+import { Suspense, use, useRef } from 'react'
 import { useLocale, useT } from '@/i18n'
-import { useFocusRegistry } from './hooks/useFocusRegistry'
+import { useFocusKeys } from './focus'
 import { useIsPhone } from './hooks/useMediaQuery'
 import { useMinuteClock } from './hooks/useMinuteClock'
 import { lazyView } from './lazyView'
@@ -43,7 +43,8 @@ function Schedule(props: ScheduleGridProps) {
   if (!Temporal) use(ensureTemporal())
   const phone = useIsPhone()
   const now = useMinuteClock()
-  const registry = useFocusRegistry()
+  const grid = useRef<HTMLDivElement>(null)
+  const keys = useFocusKeys(grid)
   const t = useT()
   const locale = useLocale()
   const { view, timeZone: zone, weekStart = 1, hiddenWeekdays = NO_WEEKDAYS, selectedKey = null, newColor = 'blue', onCreate, onChange, onOpen } = props
@@ -53,7 +54,7 @@ function Schedule(props: ScheduleGridProps) {
   const itemMap = new Map(items.map((item) => [item.key, item]))
   const text = { fmt: makeFormatter(locale, zone), zone }
   const openItem = (key: string, at: ScheduleAnchor) => onOpen?.(key, besideEntry(key, at))
-  const onItemKey = itemKeyHandler({ items, zone, registry, onSelect: props.onSelect, onOpen: openItem, onChange, onDelete: props.onDelete })
+  const onItemKey = itemKeyHandler({ items, zone, keys, onSelect: props.onSelect, onOpen: openItem, onChange, onDelete: props.onDelete })
   const onEmit = (emit: Emit, at: ScheduleAnchor) => {
     if (emit.kind === 'click-event') openItem(emit.id, at)
     else if (emit.kind === 'create') onCreate?.(spanOfInterval(emit.interval, zone), at)
@@ -65,7 +66,7 @@ function Schedule(props: ScheduleGridProps) {
       onCreate?.(spanOfInterval({ start, end: start + (allDay ? DAY_MINUTES : SLOT_LENGTH), allDay }, zone), at)
     }
   }
-  const shared = { now, items, itemMap, selectedId: selectedKey, canCreate: onCreate !== undefined, canChange: onChange !== undefined, onEmit, onItemKey, register: registry.register }
+  const shared = { now, items, itemMap, selectedId: selectedKey, canCreate: onCreate !== undefined, canChange: onChange !== undefined, onEmit, onItemKey, rootRef: grid }
   const openDay = (day: number) => props.onOpenDay?.(formatLocalDate(day))
 
   if (view === 'list') {
