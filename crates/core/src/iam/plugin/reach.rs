@@ -2,11 +2,11 @@ use std::collections::HashSet;
 
 use sqlx::PgExecutor;
 
-use super::super::evaluate::matches_subject;
-use super::super::model::{Effect, Rule};
-use super::super::store::read_rules;
-use super::{Key, PluginLens, names_plugins, parse_action};
+use super::{Key, PluginLens};
 use crate::Result;
+use acloud_people::rules::{
+    Effect, Rule, matches_subject, names_plugins, parse_action, read_rules,
+};
 
 const NO_RESOURCE: i64 = 0;
 

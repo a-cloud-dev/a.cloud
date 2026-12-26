@@ -3,15 +3,16 @@ use acloud_api::{
     IamWhoCanEntry, Person,
 };
 use acloud_core::Cloud;
-use acloud_core::iam::Principal;
+use acloud_core::iam::{Client, Principal};
 use laravel::inertia::{self, Page};
 use laravel::prelude::*;
+use laravel::validation::ValidRequest;
 
 use serde_json::{Value, json};
 
 use crate::http::Result;
 use crate::support::props::{every_group, lazy_page};
-use crate::support::{Account, iam_views as views};
+use crate::support::{Account, by, iam_views as views};
 
 #[laravel::input]
 #[validate(authenticated)]
@@ -96,8 +97,11 @@ fn reference(input: ResourceInput) -> acloud_api::IamResourceRef {
 pub async fn page(
     Authenticated(account): Authenticated<Account>,
     cloud: Inject<Cloud>,
+    arrived: Request,
 ) -> Result<Page> {
     let actor = account.user.id;
+    let client = by::client(&arrived);
+    let rules_client = client.clone();
     let (for_catalogue, for_rules, for_groups) = (
         Cloud::clone(&cloud),
         Cloud::clone(&cloud),
@@ -105,7 +109,7 @@ pub async fn page(
     );
     let props = lazy_page(
         &["resources", "people"],
-        choices(Cloud::clone(&cloud), actor),
+        choices(Cloud::clone(&cloud), actor, client),
     )
     .with(
         "catalogue",
@@ -113,7 +117,7 @@ pub async fn page(
     )
     .with(
         "rules",
-        inertia::lazy(async move || rules(&for_rules, actor).await),
+        inertia::lazy(async move || rules(&for_rules, actor, rules_client).await),
     )
     .with(
         "groups",
@@ -124,16 +128,22 @@ pub async fn page(
 }
 
 async fn catalogue(cloud: &Cloud) -> laravel::Result<IamCatalogueView> {
-    Ok(views::catalogue(&cloud.iam.plugin_kinds().await?))
+    Ok(views::catalogue(&cloud.app_rights.plugin_kinds().await?))
 }
 
-async fn rules(cloud: &Cloud, actor: i64) -> laravel::Result<Vec<IamRuleView>> {
-    let rules = cloud.iam.list_rules(actor).await?;
+async fn rules(cloud: &Cloud, actor: i64, client: Client) -> laravel::Result<Vec<IamRuleView>> {
+    let rules = cloud
+        .iam
+        .list_rules(&by::person(cloud, actor, client))
+        .await?;
     Ok(rules.iter().map(views::rule).collect())
 }
 
-async fn choices(cloud: Cloud, actor: i64) -> Result<Value> {
-    let choices = cloud.iam.choices(actor).await?;
+async fn choices(cloud: Cloud, actor: i64, client: Client) -> Result<Value> {
+    let choices = cloud
+        .iam
+        .choices(&by::person(&cloud, actor, client))
+        .await?;
     let resources: Vec<IamResourceOption> = choices.resources.iter().map(views::option).collect();
     let people: Vec<Person> = choices.people.iter().map(views::person).collect();
 
@@ -143,10 +153,17 @@ async fn choices(cloud: Cloud, actor: i64) -> Result<Value> {
 pub async fn store(
     Authenticated(account): Authenticated<Account>,
     cloud: Inject<Cloud>,
-    Valid(input): Valid<RuleInput>,
+    input: ValidRequest<RuleInput>,
 ) -> Result<Redirect> {
+    let (input, arrived) = input.into_parts();
     let fields = views::rule_fields(&request(input))?;
-    cloud.iam.create_rule(account.user.id, &fields).await?;
+    cloud
+        .iam
+        .create_rule(
+            &by::person(&cloud, account.user.id, by::client(&arrived)),
+            &fields,
+        )
+        .await?;
 
     Ok(Redirect::back())
 }
@@ -155,10 +172,18 @@ pub async fn update(
     Authenticated(account): Authenticated<Account>,
     Params(id): Params<i64>,
     cloud: Inject<Cloud>,
-    Valid(input): Valid<RuleInput>,
+    input: ValidRequest<RuleInput>,
 ) -> Result<Redirect> {
+    let (input, arrived) = input.into_parts();
     let fields = views::rule_fields(&request(input))?;
-    cloud.iam.update_rule(account.user.id, id, &fields).await?;
+    cloud
+        .iam
+        .update_rule(
+            &by::person(&cloud, account.user.id, by::client(&arrived)),
+            id,
+            &fields,
+        )
+        .await?;
 
     Ok(Redirect::back())
 }
@@ -167,8 +192,15 @@ pub async fn destroy(
     Authenticated(account): Authenticated<Account>,
     Params(id): Params<i64>,
     cloud: Inject<Cloud>,
+    arrived: Request,
 ) -> Result<Redirect> {
-    cloud.iam.delete_rule(account.user.id, id).await?;
+    cloud
+        .iam
+        .delete_rule(
+            &by::person(&cloud, account.user.id, by::client(&arrived)),
+            id,
+        )
+        .await?;
 
     Ok(Redirect::back())
 }
@@ -176,12 +208,18 @@ pub async fn destroy(
 pub async fn check(
     Authenticated(account): Authenticated<Account>,
     cloud: Inject<Cloud>,
-    Valid(input): Valid<CheckInput>,
+    input: ValidRequest<CheckInput>,
 ) -> Result<Json<IamAccessCheckView>> {
+    let (input, arrived) = input.into_parts();
     let resource = views::resource(&reference(input.resource))?;
     let found = cloud
         .iam
-        .explain(account.user.id, input.user_id, &input.action, resource)
+        .explain(
+            &by::person(&cloud, account.user.id, by::client(&arrived)),
+            input.user_id,
+            &input.action,
+            resource,
+        )
         .await?;
 
     Ok(Json(views::explanation(&found)))
@@ -190,12 +228,17 @@ pub async fn check(
 pub async fn who_can(
     Authenticated(account): Authenticated<Account>,
     cloud: Inject<Cloud>,
-    Valid(input): Valid<WhoCanInput>,
+    input: ValidRequest<WhoCanInput>,
 ) -> Result<Json<Vec<IamWhoCanEntry>>> {
+    let (input, arrived) = input.into_parts();
     let resource = views::resource(&reference(input.resource))?;
     let found = cloud
         .iam
-        .who_can(account.user.id, &input.action, resource)
+        .who_can(
+            &by::person(&cloud, account.user.id, by::client(&arrived)),
+            &input.action,
+            resource,
+        )
         .await?;
 
     Ok(Json(found.iter().map(views::who_can).collect()))
@@ -205,8 +248,15 @@ pub async fn what_can(
     Authenticated(account): Authenticated<Account>,
     Params(id): Params<i64>,
     cloud: Inject<Cloud>,
+    arrived: Request,
 ) -> Result<Json<IamWhatCanView>> {
-    let found = cloud.iam.what_can(account.user.id, id).await?;
+    let found = cloud
+        .iam
+        .what_can(
+            &by::person(&cloud, account.user.id, by::client(&arrived)),
+            id,
+        )
+        .await?;
 
     Ok(Json(views::what_can(&found)))
 }
@@ -215,12 +265,17 @@ pub async fn name_plugin_manager(
     Authenticated(account): Authenticated<Account>,
     Params(id): Params<i64>,
     cloud: Inject<Cloud>,
-    Valid(input): Valid<PrincipalInput>,
+    input: ValidRequest<PrincipalInput>,
 ) -> Result<Redirect> {
+    let (input, arrived) = input.into_parts();
     let manager = Principal::parse(&input.kind, input.id)?;
     cloud
-        .iam
-        .name_plugin_manager(account.user.id, id, manager)
+        .app_rights
+        .name_plugin_manager(
+            &by::person(&cloud, account.user.id, by::client(&arrived)),
+            id,
+            manager,
+        )
         .await?;
 
     Ok(Redirect::back())

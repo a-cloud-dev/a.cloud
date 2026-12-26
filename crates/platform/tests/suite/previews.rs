@@ -4,7 +4,9 @@ use std::path::Path;
 use std::pin::Pin;
 use std::sync::Arc;
 
-use acloud_core::capabilities::{CallBlobs, CapabilityError, Host, Invocation, Outside, PreviewPainter, Principal};
+use acloud_core::capabilities::{
+    CallBlobs, CapabilityError, Host, Invocation, Outside, PreviewPainter, Principal,
+};
 use acloud_core::testing::outside::without_painter;
 use acloud_files::previews::Previews;
 

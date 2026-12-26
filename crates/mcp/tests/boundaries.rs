@@ -2,6 +2,7 @@ mod support;
 
 use acloud_core::access::{ExposurePolicy, FilesClosed, OutsideUi, TargetKind};
 use acloud_core::agents::{READ, WRITE};
+use acloud_core::iam::By;
 use acloud_core::testing::settings;
 use serde_json::json;
 use sqlx::PgPool;
@@ -285,7 +286,11 @@ async fn who_comes_from_an_unknown_place_is_treated_as_outside(pool: PgPool) {
         mask_metadata: true,
         allow_cross_zone_write_only: false,
     };
-    cloud.access.save_policies(&[closed]).await.unwrap();
+    cloud
+        .access
+        .save_policies(&By::System("test"), &[closed])
+        .await
+        .unwrap();
 
     let shut = call(&client, "search_suite", people).await;
     assert!(text(&shut).starts_with("0 suite"), "{}", text(&shut));

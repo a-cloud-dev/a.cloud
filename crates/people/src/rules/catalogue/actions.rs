@@ -2,7 +2,7 @@ use super::{
     ActionDef, MANAGE, NODE_CREATE, NODE_DELETE, NODE_READ, NODE_SHARE, NODE_UPDATE,
     SHARE_FEDERATED, SHARE_LINK,
 };
-use crate::iam::model::Ladder;
+use crate::rules::model::Ladder;
 
 pub static ACTIONS: &[ActionDef] = &[
     ActionDef {

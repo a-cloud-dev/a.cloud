@@ -1,36 +1,23 @@
 mod declared;
 mod explain;
 mod reach;
+mod rights;
 
 use sqlx::PgConnection;
 use sqlx::types::Json;
 
-use super::evaluate::step;
-use super::evaluate::{Source, Step, Target, Verdict, applies_to, apply_rules};
-use super::model::{Kind, Resource, Rule};
 use crate::Result;
+use acloud_people::rules::{
+    Kind, Resource, Rule, Source, Step, Target, Verdict, action_id, applies_to, apply_rules, step,
+};
 
 pub use declared::PluginKind;
 pub(crate) use declared::{
     KindsOf, LiveRights, Shown, active_kinds, declared_kinds, kind_of, kinds_of,
 };
+pub use explain::Targets;
 pub(crate) use reach::{PluginRules, Reach};
-
-const PREFIX: &str = "plugin:";
-
-pub(super) fn action_id(plugin: &str, kind: &str, action: &str) -> String {
-    format!("{PREFIX}{plugin}:{kind}:{action}")
-}
-
-pub(super) fn parse_action(id: &str) -> Option<(&str, &str, &str)> {
-    let mut parts = id.strip_prefix(PREFIX)?.split(':');
-    let found = (parts.next()?, parts.next()?, parts.next()?);
-    parts.next().is_none().then_some(found)
-}
-
-pub(super) fn names_plugins(actions: &[String]) -> bool {
-    actions.iter().any(|action| action.starts_with(PREFIX))
-}
+pub use rights::AppRights;
 
 #[derive(Debug, Clone, Copy)]
 pub(crate) struct Key<'a> {

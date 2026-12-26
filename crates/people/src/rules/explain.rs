@@ -3,7 +3,8 @@ use super::catalogue::{self, ActionDef};
 use super::evaluate::Decision;
 use super::held::Held;
 use super::model::{Kind, Resource};
-use crate::{Error, Result};
+use crate::By;
+use acloud_base::{Error, Result};
 
 const MAX_PEOPLE: i64 = 1000;
 
@@ -47,17 +48,16 @@ pub struct WhatCan {
 impl Iam {
     pub async fn explain(
         &self,
-        actor: i64,
-        user: i64,
+        by: &By<'_>,
+        person: i64,
         action: &str,
         resource: Resource,
     ) -> Result<Explanation> {
-        self.require(actor, catalogue::MANAGE, Resource::SYSTEM)
-            .await?;
-        let person = self.person(user).await?;
-        let decision = self.decide(user, action, resource).await?;
+        self.manager(by).await?;
+        let found = self.person(person).await?;
+        let decision = self.decide(person, action, resource).await?;
         Ok(Explanation {
-            user: person,
+            user: found,
             resource,
             label: self.label(resource).await?,
             action: action.to_owned(),
@@ -67,17 +67,16 @@ impl Iam {
 
     pub async fn who_can(
         &self,
-        actor: i64,
+        by: &By<'_>,
         action: &str,
         resource: Resource,
     ) -> Result<Vec<WhoCan>> {
-        self.require(actor, catalogue::MANAGE, Resource::SYSTEM)
-            .await?;
+        self.manager(by).await?;
         let people: Vec<Person> = sqlx::query_as(
             "SELECT id, username, display_name FROM users ORDER BY lower(display_name), id LIMIT $1",
         )
         .bind(MAX_PEOPLE)
-        .fetch_all(&self.db)
+        .fetch_all(&mut *self.db.connection().await?)
         .await?;
         let mut found = Vec::new();
         for person in people {
@@ -89,22 +88,22 @@ impl Iam {
         Ok(found)
     }
 
-    pub async fn what_can(&self, actor: i64, user: i64) -> Result<WhatCan> {
-        self.require(actor, catalogue::MANAGE, Resource::SYSTEM)
-            .await?;
-        let person = self.person(user).await?;
+    pub async fn what_can(&self, by: &By<'_>, person: i64) -> Result<WhatCan> {
+        self.manager(by).await?;
+        let found = self.person(person).await?;
         let mut holdings = Vec::new();
-        for resource in self.resources_of(user).await? {
+        for resource in self.resources_of(person).await? {
             let holding = if resource.kind == Kind::Plugin {
-                self.plugin_holding(user, resource).await?
+                let mut c = self.db.connection().await?;
+                self.targets.holding(&mut c, person, resource).await?
             } else {
-                let held = self.held(user, resource).await?;
-                self.holding(user, resource, &held).await?
+                let held = self.held(person, resource).await?;
+                self.holding(person, resource, &held).await?
             };
             holdings.extend(holding);
         }
         Ok(WhatCan {
-            user: person,
+            user: found,
             holdings,
         })
     }
@@ -139,29 +138,25 @@ impl Iam {
 
     async fn resources_of(&self, user: i64) -> Result<Vec<Resource>> {
         let mut all = vec![Resource::SYSTEM];
-        all.extend(self.plugin_resources_of(user).await?);
+        let mut c = self.db.connection().await?;
+        all.extend(self.targets.resources_of(&mut c, user).await?);
         Ok(all)
     }
 
     async fn person(&self, id: i64) -> Result<Person> {
         sqlx::query_as("SELECT id, username, display_name FROM users WHERE id = $1")
             .bind(id)
-            .fetch_optional(&self.db)
+            .fetch_optional(&mut *self.db.connection().await?)
             .await?
             .ok_or(Error::NotFound)
     }
 
     pub async fn label(&self, resource: Resource) -> Result<String> {
-        let sql = match resource.kind {
-            Kind::System => return Ok("The whole cloud".to_owned()),
-            Kind::Plugin => return self.plugin_label(resource.id).await,
-            Kind::Node => "SELECT name FROM nodes WHERE id = $1",
-        };
-        let label: Option<String> = sqlx::query_scalar(sql)
-            .bind(resource.id)
-            .fetch_optional(&self.db)
-            .await?;
-        label.ok_or(Error::NotFound)
+        if resource.kind == Kind::System {
+            return Ok("The whole cloud".to_owned());
+        }
+        let mut c = self.db.connection().await?;
+        self.targets.label(&mut c, resource).await
     }
 }
 

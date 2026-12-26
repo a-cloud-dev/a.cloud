@@ -25,7 +25,7 @@ async fn file_explanations_match_the_real_checks(db: PgPool) {
             let explained = w
                 .cloud
                 .iam
-                .explain(root, who, action, node)
+                .explain(&w.cloud.by(root), who, action, node)
                 .await
                 .expect("explain");
             assert_eq!(explained.decision.allowed, may_edit, "{who} {action}");
@@ -33,7 +33,7 @@ async fn file_explanations_match_the_real_checks(db: PgPool) {
         let explained = w
             .cloud
             .iam
-            .explain(root, who, "files.node.read", node)
+            .explain(&w.cloud.by(root), who, "files.node.read", node)
             .await
             .expect("view");
         assert!(explained.decision.allowed);
@@ -43,13 +43,18 @@ async fn file_explanations_match_the_real_checks(db: PgPool) {
     let who = w
         .cloud
         .iam
-        .who_can(root, "files.node.delete", node)
+        .who_can(&w.cloud.by(root), "files.node.delete", node)
         .await
         .expect("who");
     let mut names: Vec<&str> = who.iter().map(|f| f.person.username.as_str()).collect();
     names.sort_unstable();
     assert_eq!(names, ["ann", "editor"]);
-    let found = w.cloud.iam.what_can(root, viewer).await.expect("what");
+    let found = w
+        .cloud
+        .iam
+        .what_can(&w.cloud.by(root), viewer)
+        .await
+        .expect("what");
     assert!(
         found
             .holdings
@@ -65,7 +70,12 @@ async fn a_rule_for_the_whole_cloud_shows_up_in_what_can(db: PgPool) {
     let ann = user(&w, "ann").await;
     let no_links = crate::deny("External sharing off", &["files.share.link"]);
     crate::rule(&w.cloud, root, &no_links).await;
-    let found = w.cloud.iam.what_can(root, ann).await.expect("what");
+    let found = w
+        .cloud
+        .iam
+        .what_can(&w.cloud.by(root), ann)
+        .await
+        .expect("what");
     let system = found
         .holdings
         .iter()

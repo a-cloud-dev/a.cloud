@@ -2,9 +2,8 @@ use sqlx::{FromRow as _, Row as _};
 
 use super::Iam;
 use super::model::{Condition, Effect, Kind, Principal, Resource, Rule, RuleFields};
-use crate::secret::unix_now;
-use crate::{Error, Result};
-use acloud_base::rights::commit_rights;
+use acloud_base::secret::unix_now;
+use acloud_base::{Error, Result};
 
 #[derive(sqlx::FromRow)]
 struct RuleRow {
@@ -91,7 +90,7 @@ fn condition_parts(condition: &Condition) -> (&'static str, Option<&str>) {
 const RULES_OF_ONE_STATE: &str = "SELECT s.revision, r.id IS NOT NULL AS is_rule, r.*
     FROM plugin_rights_revision s LEFT JOIN iam_rules r ON true ORDER BY r.id";
 
-pub(crate) async fn read_rules<'e>(db: impl sqlx::PgExecutor<'e>) -> Result<(i64, Vec<Rule>)> {
+pub async fn read_rules<'e>(db: impl sqlx::PgExecutor<'e>) -> Result<(i64, Vec<Rule>)> {
     let rows = sqlx::query(RULES_OF_ONE_STATE).fetch_all(db).await?;
     let revision = rows
         .first()
@@ -107,15 +106,15 @@ pub(crate) async fn read_rules<'e>(db: impl sqlx::PgExecutor<'e>) -> Result<(i64
 }
 
 impl Iam {
-    pub(crate) async fn load_rules(&self) -> Result<Vec<Rule>> {
-        Ok(read_rules(&self.db).await?.1)
+    pub(super) async fn load_rules(&self) -> Result<Vec<Rule>> {
+        Ok(read_rules(&mut *self.db.connection().await?).await?.1)
     }
 
-    pub(crate) async fn insert_rule(&self, actor: i64, fields: &RuleFields) -> Result<Rule> {
+    pub(super) async fn insert_rule(&self, actor: i64, fields: &RuleFields) -> Result<Rule> {
         let (principal_kind, principal_id, scope_kind, scope_id) = parts(fields);
         let (condition, condition_role) = condition_parts(&fields.condition);
         let now = unix_now();
-        let mut tx = self.db.begin().await?;
+        let mut tx = self.db.begin();
         let row: RuleRow = sqlx::query_as(&format!(
             "INSERT INTO iam_rules (name, description, effect, actions, principal_kind, principal_id,
                scope_kind, scope_id, condition, condition_role, enabled, created_by, created_at, updated_at)
@@ -134,16 +133,16 @@ impl Iam {
         .bind(fields.enabled)
         .bind(actor)
         .bind(now)
-        .fetch_one(&mut *tx)
+        .fetch_one(tx.conn().await?)
         .await?;
-        commit_rights(tx).await?;
+        tx.commit().await?;
         row.into_rule()
     }
 
-    pub(crate) async fn replace_rule(&self, id: i64, fields: &RuleFields) -> Result<Rule> {
+    pub(super) async fn replace_rule(&self, id: i64, fields: &RuleFields) -> Result<Rule> {
         let (principal_kind, principal_id, scope_kind, scope_id) = parts(fields);
         let (condition, condition_role) = condition_parts(&fields.condition);
-        let mut tx = self.db.begin().await?;
+        let mut tx = self.db.begin();
         let row: Option<RuleRow> = sqlx::query_as(&format!(
             "UPDATE iam_rules SET name=$2, description=$3, effect=$4, actions=$5, principal_kind=$6,
                principal_id=$7, scope_kind=$8, scope_id=$9, condition=$10, condition_role=$11,
@@ -163,44 +162,45 @@ impl Iam {
         .bind(condition_role)
         .bind(fields.enabled)
         .bind(unix_now())
-        .fetch_optional(&mut *tx)
+        .fetch_optional(tx.conn().await?)
         .await?;
-        commit_rights(tx).await?;
+        tx.commit().await?;
         row.ok_or(Error::NotFound)?.into_rule()
     }
 
-    pub(crate) async fn set_enabled(&self, id: i64, enabled: bool) -> Result<Rule> {
-        let mut tx = self.db.begin().await?;
+    pub(super) async fn set_enabled(&self, id: i64, enabled: bool) -> Result<Rule> {
+        let mut tx = self.db.begin();
         let row: Option<RuleRow> = sqlx::query_as(&format!(
             "UPDATE iam_rules SET enabled = $2, updated_at = $3 WHERE id = $1 RETURNING {COLUMNS}"
         ))
         .bind(id)
         .bind(enabled)
         .bind(unix_now())
-        .fetch_optional(&mut *tx)
+        .fetch_optional(tx.conn().await?)
         .await?;
-        commit_rights(tx).await?;
+        tx.commit().await?;
         row.ok_or(Error::NotFound)?.into_rule()
     }
 
-    pub(crate) async fn remove_rule(&self, id: i64) -> Result<()> {
-        let mut tx = self.db.begin().await?;
+    pub(super) async fn remove_rule(&self, id: i64) -> Result<()> {
+        let mut tx = self.db.begin();
         let deleted = sqlx::query("DELETE FROM iam_rules WHERE id = $1 AND builtin_key IS NULL")
             .bind(id)
-            .execute(&mut *tx)
+            .execute(tx.conn().await?)
             .await?;
-        commit_rights(tx).await?;
+        tx.commit().await?;
         if deleted.rows_affected() == 0 {
             return Err(Error::NotFound);
         }
         Ok(())
     }
 
-    pub(crate) async fn exists(&self, table: &'static str, id: i64) -> Result<bool> {
+    pub(super) async fn exists(&self, table: &'static str, id: i64) -> Result<bool> {
         let sql = match table {
             "users" => "SELECT EXISTS (SELECT 1 FROM users WHERE id = $1)",
             _ => "SELECT EXISTS (SELECT 1 FROM groups WHERE id = $1)",
         };
-        Ok(sqlx::query_scalar(sql).bind(id).fetch_one(&self.db).await?)
+        let mut c = self.db.connection().await?;
+        Ok(sqlx::query_scalar(sql).bind(id).fetch_one(&mut *c).await?)
     }
 }

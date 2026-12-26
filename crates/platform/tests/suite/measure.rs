@@ -142,7 +142,9 @@ impl World {
                 enabled: true,
             };
             let iam = &self.env.cloud.iam;
-            iam.create_rule(self.env.ada, &fields).await.unwrap();
+            iam.create_rule(&self.env.cloud.by(self.env.ada), &fields)
+                .await
+                .unwrap();
         }
     }
 

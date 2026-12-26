@@ -3,7 +3,7 @@ use sqlx::PgExecutor;
 use super::Iam;
 use super::catalogue::{self, RoleDef};
 use super::model::{Kind, Ladder, Resource};
-use crate::{Error, Result};
+use acloud_base::{Error, Result};
 
 #[derive(Clone, Copy, Debug)]
 pub struct Held {
@@ -43,17 +43,11 @@ impl Iam {
     pub async fn held(&self, user: i64, resource: Resource) -> Result<Held> {
         self.counters().lookup();
         match resource.kind {
-            Kind::System => held_site(&self.db, user).await,
+            Kind::System => held_site(&mut *self.db.connection().await?, user).await,
             Kind::Node => {
-                let bits: Option<i32> = sqlx::query_scalar(
-                    "SELECT CASE WHEN owner_id = $1 THEN 31 ELSE share_bits($1, id, $2) END FROM nodes WHERE id = $3",
-                )
-                .bind(user)
-                .bind(crate::secret::unix_now())
-                .bind(resource.id)
-                .fetch_optional(&self.db)
-                .await?;
-                Ok(Held::files(bits.unwrap_or(0)))
+                let mut c = self.db.connection().await?;
+                let bits = self.targets.file_bits(&mut c, user, resource.id).await?;
+                Ok(Held::files(bits))
             }
             Kind::Plugin => Err(Error::invalid(
                 "resource",
@@ -63,7 +57,7 @@ impl Iam {
     }
 }
 
-pub(crate) async fn held_site(db: impl PgExecutor<'_>, user: i64) -> Result<Held> {
+pub async fn held_site(db: impl PgExecutor<'_>, user: i64) -> Result<Held> {
     let admin: Option<bool> = sqlx::query_scalar("SELECT is_admin FROM users WHERE id = $1")
         .bind(user)
         .fetch_optional(db)

@@ -3,11 +3,11 @@ use std::collections::BTreeMap;
 use super::Iam;
 use super::evaluate::Decision;
 use super::model::{Resource, Rule};
-use acloud_base::Db;
+use crate::Client;
 use acloud_base::audit::{Event, Outcome, note};
 
 impl Iam {
-    pub(crate) async fn record_denial(
+    pub(super) async fn record_denial(
         &self,
         user: i64,
         action: &str,
@@ -32,20 +32,27 @@ impl Iam {
         self.write(event).await;
     }
 
-    pub(crate) async fn record_rule(&self, actor: i64, action: &str, rule: &Rule) {
+    pub(super) async fn record_rule(
+        &self,
+        (person, client): (i64, &Client),
+        action: &str,
+        rule: &Rule,
+    ) {
         let mut details = BTreeMap::new();
         details.insert("effect".to_owned(), rule.effect.as_str().to_owned());
         details.insert("actions".to_owned(), rule.actions.join(","));
         details.insert("enabled".to_owned(), rule.enabled.to_string());
-        let event = self
+        let mut event = self
             .event(
-                Some(actor),
+                Some(person),
                 action,
                 Outcome::Ok,
                 ("iam_rule", &rule.id.to_string(), &rule.name),
                 details,
             )
             .await;
+        event.ip.clone_from(&client.address);
+        event.user_agent.clone_from(&client.agent);
         self.write(event).await;
     }
 
@@ -58,13 +65,7 @@ impl Iam {
         details: BTreeMap<String, String>,
     ) -> Event {
         let actor_name = match actor {
-            Some(id) => sqlx::query_scalar("SELECT username FROM users WHERE id = $1")
-                .bind(id)
-                .fetch_optional(&self.db)
-                .await
-                .ok()
-                .flatten()
-                .unwrap_or_default(),
+            Some(id) => self.username(id).await.unwrap_or_default(),
             None => String::new(),
         };
         Event {
@@ -81,8 +82,18 @@ impl Iam {
         }
     }
 
+    async fn username(&self, id: i64) -> Option<String> {
+        let mut c = self.db.connection().await.ok()?;
+        sqlx::query_scalar("SELECT username FROM users WHERE id = $1")
+            .bind(id)
+            .fetch_optional(&mut *c)
+            .await
+            .ok()
+            .flatten()
+    }
+
     async fn write(&self, event: Event) {
-        if let Err(error) = note(&Db::new(self.db.clone()), event).await {
+        if let Err(error) = note(&self.db, event).await {
             tracing::warn!(%error, "the access audit entry could not be written");
         }
     }

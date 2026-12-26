@@ -31,7 +31,7 @@ async fn links_switched_off_on_one_server_are_shown_as_off_on_the_other(db: PgPo
 
     w.cloud
         .instance
-        .update(root, &without_links(before))
+        .update(&w.cloud.by(root), &without_links(before))
         .await
         .unwrap();
 

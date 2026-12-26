@@ -76,7 +76,7 @@ async fn the_assistant_shows_no_picture_its_person_may_not_read(app: Application
         condition: Condition::Always,
         enabled: true,
     };
-    let made = cloud.iam.create_rule(admin.user.id, &rule).await;
+    let made = cloud.iam.create_rule(&cloud.by(admin.user.id), &rule).await;
     made.expect("rule");
     assert_eq!(pictures_shown(&app, &person).await, 0);
 }

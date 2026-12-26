@@ -29,7 +29,7 @@ async fn a_rule_can_name_a_lower_role(db: PgPool) {
     );
     w.cloud
         .iam
-        .delete_rule(root, harmless.id)
+        .delete_rule(&w.cloud.by(root), harmless.id)
         .await
         .expect("delete");
     crate::rule(&w.cloud, root, &below("full")).await;
@@ -54,7 +54,7 @@ async fn conditions_and_scopes_that_make_no_sense_are_refused(db: PgPool) {
         crate::scoped(below("editor"), Resource::SYSTEM),
         crate::deny("two apps", &["files.node.delete", "mail.mailbox.send"]),
     ] {
-        let refused = w.cloud.iam.create_rule(root, &fields).await;
+        let refused = w.cloud.iam.create_rule(&w.cloud.by(root), &fields).await;
         assert!(matches!(refused, Err(Error::Invalid { .. })), "{fields:?}");
     }
 }

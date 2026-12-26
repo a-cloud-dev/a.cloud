@@ -6,6 +6,7 @@ mod kit;
 
 mod administer;
 mod agents;
+mod agents_by;
 mod audit;
 mod coverage;
 mod escalation;
@@ -51,5 +52,9 @@ pub fn scoped(fields: RuleFields, scope: Resource) -> RuleFields {
 }
 
 pub async fn rule(cloud: &acloud_core::Cloud, admin: i64, fields: &RuleFields) -> Rule {
-    cloud.iam.create_rule(admin, fields).await.expect("rule")
+    cloud
+        .iam
+        .create_rule(&cloud.by(admin), fields)
+        .await
+        .expect("rule")
 }

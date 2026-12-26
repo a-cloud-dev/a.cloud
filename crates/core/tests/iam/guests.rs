@@ -37,7 +37,7 @@ async fn turning_external_sharing_off_also_closes_the_links_that_already_exist(d
     }
     w.cloud
         .iam
-        .delete_rule(root, rule.id)
+        .delete_rule(&w.cloud.by(root), rule.id)
         .await
         .expect("delete");
     w.cloud.shares.open_link(&token).await.expect("open again");

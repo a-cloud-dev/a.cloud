@@ -337,7 +337,7 @@ async fn an_agent_reads_nothing_its_person_may_not_read(pool: PgPool) {
         condition: acloud_core::iam::Condition::Always,
         enabled: true,
     };
-    cloud.iam.create_rule(user, &rule).await.unwrap();
+    cloud.iam.create_rule(&cloud.by(user), &rule).await.unwrap();
     let refused = read().await;
     assert_eq!(refused.is_error, Some(true));
     assert!(!text(&refused).contains("secret words"));

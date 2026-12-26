@@ -40,7 +40,11 @@ async fn deny_a_group(w: &World, admin: i64, action: &str) {
         condition: iam::Condition::Always,
         enabled: true,
     };
-    w.cloud.iam.create_rule(admin, &rule).await.unwrap();
+    w.cloud
+        .iam
+        .create_rule(&w.cloud.by(admin), &rule)
+        .await
+        .unwrap();
 }
 
 async fn narrow(pool: PgPool) -> Narrow {

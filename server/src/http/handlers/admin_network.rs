@@ -8,12 +8,12 @@ use axum::Extension;
 use laravel::config::Section;
 use laravel::inertia::{self, Page, props};
 use laravel::prelude::*;
-use laravel::validation::Valid;
+use laravel::validation::ValidRequest;
 
 use crate::config::ClusterConfig;
 use crate::http::middleware::zone::ResolvedZone;
 use crate::http::{Failure, Result};
-use crate::support::Account;
+use crate::support::{Account, by};
 
 #[laravel::input]
 #[serde(rename_all = "camelCase")]
@@ -137,11 +137,12 @@ fn keep_reachable(after: &ZoneSnapshot, resolved: &ResolvedZone, field: &str) ->
 }
 
 pub async fn update_zones(
-    Authenticated(_account): Authenticated<Account>,
+    Authenticated(account): Authenticated<Account>,
     cloud: Inject<Cloud>,
     Extension(resolved): Extension<ResolvedZone>,
-    Valid(input): Valid<ZonesInput>,
+    input: ValidRequest<ZonesInput>,
 ) -> Result<Redirect> {
+    let (input, arrived) = input.into_parts();
     let zones: Vec<NetworkZone> = input
         .zones
         .into_iter()
@@ -169,16 +170,23 @@ pub async fn update_zones(
         .retain(|kept| zones.iter().all(|zone| zone.id != kept.id));
     after.zones.extend(zones.iter().cloned());
     keep_reachable(&after, &resolved, "zones")?;
-    cloud.access.save_zones(&zones).await?;
+    cloud
+        .access
+        .save_zones(
+            &by::person(&cloud, account.user.id, by::client(&arrived)),
+            &zones,
+        )
+        .await?;
     Ok(Redirect::back())
 }
 
 pub async fn update_policies(
-    Authenticated(_account): Authenticated<Account>,
+    Authenticated(account): Authenticated<Account>,
     cloud: Inject<Cloud>,
     Extension(resolved): Extension<ResolvedZone>,
-    Valid(input): Valid<PoliciesInput>,
+    input: ValidRequest<PoliciesInput>,
 ) -> Result<Redirect> {
+    let (input, arrived) = input.into_parts();
     let mut policies = Vec::with_capacity(input.policies.len());
     for entry in input.policies {
         let target_kind = TargetKind::parse(&entry.target_kind)
@@ -203,15 +211,28 @@ pub async fn update_policies(
         })
         .collect();
     keep_reachable(&after, &resolved, "policies")?;
-    cloud.access.save_policies(&policies).await?;
+    cloud
+        .access
+        .save_policies(
+            &by::person(&cloud, account.user.id, by::client(&arrived)),
+            &policies,
+        )
+        .await?;
     Ok(Redirect::back())
 }
 
 pub async fn update_refused(
-    Authenticated(_account): Authenticated<Account>,
+    Authenticated(account): Authenticated<Account>,
     cloud: Inject<Cloud>,
-    Valid(input): Valid<RefusedInput>,
+    input: ValidRequest<RefusedInput>,
 ) -> Result<Redirect> {
-    cloud.access.save_refused(&input.refused).await?;
+    let (input, arrived) = input.into_parts();
+    cloud
+        .access
+        .save_refused(
+            &by::person(&cloud, account.user.id, by::client(&arrived)),
+            &input.refused,
+        )
+        .await?;
     Ok(Redirect::back())
 }

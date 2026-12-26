@@ -104,7 +104,7 @@ async fn a_zip_names_the_files_it_leaves_out_because_they_may_not_be_read(app: A
         condition: Condition::RoleBelow("full".to_owned()),
         enabled: true,
     };
-    let made = cloud.iam.create_rule(alice.user.id, &rule).await;
+    let made = cloud.iam.create_rule(&cloud.by(alice.user.id), &rule).await;
     made.expect("rule");
 
     let both = app

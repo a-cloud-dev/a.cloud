@@ -159,7 +159,9 @@ impl World {
             enabled: true,
         };
         let iam = &self.env.cloud.iam;
-        iam.create_rule(self.env.ada, &fields).await.unwrap();
+        iam.create_rule(&self.env.cloud.by(self.env.ada), &fields)
+            .await
+            .unwrap();
     }
 
     async fn number(&self, id: &str) -> acloud_core::iam::Resource {

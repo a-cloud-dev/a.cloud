@@ -93,7 +93,7 @@ fn calls_of_settings() -> Vec<Call> {
 
 async fn calls_of_rules(world: &World) -> Vec<Call> {
     let cloud = world.app.resolve::<Cloud>().await;
-    let rules = cloud.iam.list_rules(world.admin.user.id).await;
+    let rules = cloud.iam.list_rules(&cloud.by(world.admin.user.id)).await;
     let own = rules.expect("rules").into_iter();
     let made = own
         .filter(|rule| rule.builtin.is_none())

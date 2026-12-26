@@ -8,7 +8,7 @@ use super::evaluate::{matches_subject, resolve};
 use super::held::Held;
 use super::model::Rule;
 use super::store::read_rules;
-use crate::Result;
+use acloud_base::Result;
 
 const NODE_PREFIX: &str = "files.node.";
 
@@ -65,13 +65,13 @@ fn seen_by(rules: &[&Rule], user: i64, groups: &[i64]) -> FileLens {
 }
 
 #[derive(Default)]
-pub(crate) struct Lenses {
+pub struct Lenses {
     plain: FileLens,
     of: HashMap<i64, FileLens>,
 }
 
 impl Lenses {
-    pub(crate) async fn load(conn: &mut PgConnection, people: &BTreeSet<i64>) -> Result<Self> {
+    pub async fn load(conn: &mut PgConnection, people: &BTreeSet<i64>) -> Result<Self> {
         let (_, rules) = read_rules(&mut *conn).await?;
         Self::under(&rules, conn, people).await
     }
@@ -96,7 +96,7 @@ impl Lenses {
         })
     }
 
-    pub(crate) fn of(&self, person: i64) -> &FileLens {
+    pub fn of(&self, person: i64) -> &FileLens {
         self.of.get(&person).unwrap_or(&self.plain)
     }
 }
@@ -118,22 +118,22 @@ async fn groups_of(
 }
 
 impl Iam {
-    pub(crate) async fn file_lenses(
+    pub(super) async fn file_lenses(
         &self,
         conn: &mut PgConnection,
         people: &BTreeSet<i64>,
     ) -> Result<Lenses> {
-        let rules = self.rules_snapshot(&mut *conn).await?;
+        let rules = self.rules_snapshot_on(conn).await?;
         Lenses::under(&rules, conn, people).await
     }
 
     pub async fn file_lens(&self, user: i64) -> Result<FileLens> {
-        let snapshot = self.rules_snapshot(&self.db).await?;
+        let snapshot = self.rules_snapshot().await?;
         let relevant: Vec<&Rule> = about_nodes(&snapshot).collect();
         if relevant.is_empty() {
             return Ok(FileLens::default());
         }
-        let groups = self.groups_for(&self.db, user, &relevant).await?;
+        let groups = self.groups_for(user, &relevant).await?;
         Ok(seen_by(&relevant, user, &groups))
     }
 }
