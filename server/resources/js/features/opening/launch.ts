@@ -9,7 +9,8 @@ export const openWith = createStore<{ entry: FileEntry } | null>(null)
 
 const failed = () => notifyError(tNow('error.generic'))
 
-function refused(): false {
+function refused({ status }: { status: number }): boolean {
+  if (status === 401) return true
   failed()
   return false
 }

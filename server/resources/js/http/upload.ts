@@ -1,4 +1,5 @@
 import type { FileEntry } from '@/types/api'
+import { noticeSignOut } from './signedOut'
 import { withQuery } from './url'
 
 export type UploadTarget = {
@@ -30,6 +31,7 @@ function readCookie(name: string): string | null {
 }
 
 function failureOf(request: XMLHttpRequest): UploadFailure {
+  noticeSignOut(request.status)
   try {
     const body: { code?: string; message?: string } = JSON.parse(request.responseText)
     return new UploadFailure(request.status, body.code ?? 'http_error', body.message ?? request.statusText)

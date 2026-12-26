@@ -51,7 +51,7 @@ export default function Store({ view, installations }: { view: StorePageView; in
           {view.unreachable.length === 0 ? null : <Callout tone="warning">{t('store.unreachable', { names: view.unreachable.join(', ') })}</Callout>}
           <Installations list={installations} />
           {view.highlight ? <Highlight card={view.highlight} level={headed ? 'h2' : 'h1'} /> : null}
-          {view.apps.length === 0 ? <Empty title={t(view.section === 'updates' ? 'store.emptyUpdates' : 'store.empty')} /> : isFront ? <Shelves view={view} /> : <AppShelf cards={view.apps} />}
+          {view.apps.length === 0 ? isFront ? <Empty title={t('store.emptyFront')} body={t('store.emptyFrontBody')} /> : <Empty title={t(view.section === 'updates' ? 'store.emptyUpdates' : 'store.empty')} /> : isFront ? <Shelves view={view} /> : <AppShelf cards={view.apps} />}
           <RemovedApps apps={view.removed} />
         </div>
       </div>

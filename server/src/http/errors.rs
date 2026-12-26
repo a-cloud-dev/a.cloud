@@ -15,7 +15,11 @@ fn is_ocs(path: &str) -> bool {
 pub fn configure(errors: &mut Errors, _config: &laravel::config::Config) {
     errors.render(|error: &CoreError, _, _| is_busy(error).then(|| Failure::from(CoreError::Busy)));
     errors.render(back_without_what_was_typed);
-    errors.respond(reshape);
+    errors.respond(|response, error, request| {
+        let mut answer = reshape(response, error, request);
+        answer.extensions_mut().insert(Refused);
+        answer
+    });
     errors.respond(ask_to_try_again);
 }
 
@@ -30,6 +34,9 @@ fn ask_to_try_again(response: Response, error: &laravel::Error, _request: &Reque
         response
     }
 }
+
+#[derive(Clone, Copy)]
+pub struct Refused;
 
 fn back_without_what_was_typed(
     invalid: &InvalidInput,

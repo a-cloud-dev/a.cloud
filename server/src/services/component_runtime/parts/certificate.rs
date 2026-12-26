@@ -7,6 +7,9 @@ use rustls::ServerConfig;
 use rustls::pki_types::pem::{self, PemObject};
 use rustls::pki_types::{CertificateDer, PrivateKeyDer, ServerName};
 use webpki::EndEntityCert;
+use x509_parser::certificate::X509Certificate;
+use x509_parser::extensions::GeneralName;
+use x509_parser::prelude::FromDer;
 
 use crate::config::PortsConfig;
 
@@ -53,7 +56,13 @@ impl Certificate {
             None => None,
         };
         let found = match load(certificate, key) {
-            Ok(found) => Some(found),
+            Ok(found) => {
+                let before = earlier.as_ref().map(|loaded| &loaded.leaf);
+                if let Some(Renewal { names, until }) = renewal(before, &found.leaf) {
+                    tracing::info!(%names, %until, "a new certificate for connections of apps is in use");
+                }
+                Some(found)
+            }
             Err(error) => {
                 tracing::error!(%error, "the certificate for connections of apps cannot be read");
                 earlier
@@ -62,6 +71,34 @@ impl Certificate {
         *loaded = Some((now, found.clone()));
         found
     }
+}
+
+struct Renewal {
+    names: String,
+    until: String,
+}
+
+fn renewal(before: Option<&CertificateDer<'_>>, now: &CertificateDer<'_>) -> Option<Renewal> {
+    before.filter(|before| *before != now)?;
+    let (_, read) = X509Certificate::from_der(now).ok()?;
+    let listed = read.subject_alternative_name().ok().flatten();
+    let hosts: Vec<&str> = listed
+        .iter()
+        .flat_map(|names| &names.value.general_names)
+        .filter_map(|name| match name {
+            GeneralName::DNSName(host) => Some(*host),
+            _ => None,
+        })
+        .collect();
+    let names = if hosts.is_empty() {
+        read.subject().to_string()
+    } else {
+        hosts.join(", ")
+    };
+    Some(Renewal {
+        names,
+        until: read.validity().not_after.to_string(),
+    })
 }
 
 #[derive(Debug, thiserror::Error)]
@@ -103,5 +140,30 @@ fn written(path: &Path) -> Option<SystemTime> {
 impl Certificates for Certificate {
     fn current(&self) -> Option<Arc<ServerConfig>> {
         self.loaded_now().map(|loaded| loaded.config)
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn made_for(host: &str, year: i32) -> CertificateDer<'static> {
+        let key = rcgen::KeyPair::generate().expect("a key");
+        let mut wanted = rcgen::CertificateParams::new(vec![host.to_owned()]).expect("a name");
+        wanted.not_after = rcgen::date_time_ymd(year, 3, 9);
+        wanted.self_signed(&key).expect("signed").der().clone()
+    }
+
+    #[test]
+    fn a_renewed_certificate_is_told_with_its_name_and_end() {
+        let first = made_for("mail.example.org", 2031);
+        let renewed = made_for("post.example.org", 2032);
+
+        let told = renewal(Some(&first), &renewed).expect("something new");
+
+        assert_eq!(told.names, "post.example.org");
+        assert!(told.until.starts_with("Mar  9") && told.until.contains("2032"));
+        assert!(renewal(Some(&first), &first).is_none());
+        assert!(renewal(None, &first).is_none());
     }
 }

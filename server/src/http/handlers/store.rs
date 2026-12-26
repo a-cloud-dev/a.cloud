@@ -75,7 +75,7 @@ async fn store_data(
         category: query.category.filter(|category| !category.is_empty()),
         query: query.q.unwrap_or_default(),
     };
-    let found = catalog::load_for(&cloud, &headers).await?;
+    let found = catalog::load_for(&cloud, &runtime, &headers).await?;
     let mut view = views::page(&found, filter, &release_day(unix_now()));
     if section == StoreSection::Installed {
         view.removed = removed_apps(&cloud).await?;
@@ -128,7 +128,7 @@ async fn app_data(
     (user_id, id, query): (i64, String, AppQuery),
     headers: HeaderMap,
 ) -> Result<Value> {
-    let found = catalog::load_for(&cloud, &headers).await?;
+    let found = catalog::load_for(&cloud, &runtime, &headers).await?;
     let cards: Vec<_> = found
         .apps
         .iter()

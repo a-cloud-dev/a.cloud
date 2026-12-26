@@ -285,6 +285,8 @@ export { fileAddress, type Load }
 
 const sessions = new Map<string, Session>()
 
+export const openSessions = (): Session[] => [...sessions.values()]
+
 export function sessionFor(plugin: PluginRef, load?: Load): Session {
   const existing = sessions.get(plugin.id)
   if (existing && staysOpen(existing, plugin)) return existing

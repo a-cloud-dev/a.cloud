@@ -9,7 +9,7 @@ export function appHref(id: string): string {
 export function CardAction({ card, primary = false }: { card: StoreCardView; primary?: boolean }) {
   const t = useT()
   if (card.state === 'installed') {
-    return card.openUrl ? (
+    return card.openUrl && !card.needsUpdate ? (
       <Button variant="outlined" href={card.openUrl} aria-label={`${t('store.open')}: ${card.name}`}>
         {t('store.open')}
       </Button>

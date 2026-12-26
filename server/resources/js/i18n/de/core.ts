@@ -145,6 +145,7 @@ export const deCore: Record<keyof typeof enCore, string> = {
   'common.ok': 'OK',
   'common.save': 'Speichern',
   'common.undo': 'Rückgängig',
+  'error.signedOut': 'Du bist abgemeldet. Melde dich in einem neuen Tab an und versuche es noch einmal. Was du hier geschrieben hast, bleibt stehen.',
   'error.generic': 'Etwas ist schiefgelaufen. Bitte versuche es noch einmal.',
   'error.network': 'Keine Verbindung zum Server. Prüfe dein Netzwerk und versuche es erneut.',
   'error.forbidden': 'Dazu hast du keine Berechtigung.',

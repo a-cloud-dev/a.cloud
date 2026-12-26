@@ -1,13 +1,17 @@
 use sqlx::postgres::PgConnectOptions;
 use sqlx::{ConnectOptions, Connection, Executor, PgConnection};
 
-use crate::Result;
+use crate::{Error, Result};
 
 const PASSWORD_CONTEXT: &str = "a.cloud 2026-12-23 database password of the server";
+const MARK_CONTEXT: &str = "a.cloud 2026-12-26 mark of the key behind the login of the server";
+const KEY_IN_USE: &str = "a server with another key is running on this database: \
+    start this one with the same APP_KEY, or stop the running server first";
 const ROLE_NAME_LENGTH: usize = 20;
 const LOCK: i32 = 0x6163_736c;
 const GRANTS: &str = include_str!("../sql/server_login/grants.sql");
 const CLOSE_TO_PUBLIC: &str = include_str!("../sql/server_login/close_to_public.sql");
+const STANDING: &str = include_str!("../sql/server_login/standing.sql");
 const QUIET: &str = include_str!("../sql/server_login/keep_password_out_of_logs.sql");
 
 #[derive(Clone)]
@@ -71,17 +75,7 @@ impl ServerLogin {
             .execute(&mut *tx)
             .await?;
         sqlx::query(QUIET).execute(&mut *tx).await?;
-        let exists: bool =
-            sqlx::query_scalar("SELECT EXISTS (SELECT 1 FROM pg_roles WHERE rolname = $1)")
-                .bind(&self.role)
-                .fetch_one(&mut *tx)
-                .await?;
-        let verb = if exists { "ALTER" } else { "CREATE" };
-        let statement = format!(
-            "{verb} ROLE \"{}\" LOGIN PASSWORD '{}' NOSUPERUSER NOCREATEDB NOCREATEROLE NOINHERIT",
-            self.role, self.password
-        );
-        tx.execute(statement.as_str()).await?;
+        self.set_password(&mut tx).await?;
         let closed: Vec<String> = sqlx::query_scalar(CLOSE_TO_PUBLIC)
             .fetch_all(&mut *tx)
             .await?;
@@ -94,5 +88,33 @@ impl ServerLogin {
         }
         tx.commit().await?;
         Ok(true)
+    }
+
+    async fn set_password(&self, owner: &mut PgConnection) -> Result<()> {
+        let standing: Option<(Option<String>, bool)> = sqlx::query_as(STANDING)
+            .bind(&self.role)
+            .fetch_optional(&mut *owner)
+            .await?;
+        let mark = self.mark();
+        let verb = match standing {
+            None => "CREATE",
+            Some((Some(marked), true)) if marked != mark => {
+                return Err(Error::invalid("APP_KEY", KEY_IN_USE));
+            }
+            Some(_) => "ALTER",
+        };
+        let statement = format!(
+            "{verb} ROLE \"{role}\" LOGIN PASSWORD '{password}' NOSUPERUSER NOCREATEDB NOCREATEROLE NOINHERIT; \
+             COMMENT ON ROLE \"{role}\" IS '{mark}'",
+            role = self.role,
+            password = self.password
+        );
+        owner.execute(statement.as_str()).await?;
+        Ok(())
+    }
+
+    fn mark(&self) -> String {
+        let mark = blake3::derive_key(MARK_CONTEXT, self.password.as_bytes());
+        blake3::Hash::from(mark).to_hex().to_string()
     }
 }

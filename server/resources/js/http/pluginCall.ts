@@ -1,5 +1,6 @@
 import { http } from '@inertiajs/react'
 import type { Errors, Json, Method } from '@a-cloud/ui/protocol'
+import { noticeSignOut } from './signedOut'
 import { withQuery } from './url'
 import { sendBinary } from './xsrf'
 
@@ -21,6 +22,7 @@ const parsed = (text: unknown): Body => {
 
 function failures(cause: unknown): Errors {
   const response = isRecord(cause) && isRecord(cause.response) ? cause.response : {}
+  noticeSignOut(Number(response.status ?? 0))
   if (response.status !== UNPROCESSABLE) return { call: `failed ${String(response.status ?? 0)}` }
   const { message, field } = parsed(response.data)
   if (typeof message !== 'string' || message === '') return { call: 'invalid' }

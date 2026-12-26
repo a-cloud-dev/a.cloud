@@ -190,6 +190,19 @@ impl Shelf {
         self.publish_packages(&packages);
     }
 
+    pub fn relist(&self, id: &str, changes: &[(&str, Value)]) {
+        let written = self.files.read().expect("files")["/index.json"].clone();
+        let mut index: Value = serde_json::from_slice(&written).expect("an index");
+        let entry = index["packages"]
+            .as_array_mut()
+            .and_then(|all| all.iter_mut().find(|entry| entry["id"] == id))
+            .expect("the package is listed");
+        for (field, value) in changes {
+            entry[*field] = value.clone();
+        }
+        self.sign(index.to_string());
+    }
+
     pub fn redirect(&self, path: &str, target: &str) {
         self.put(path, [MOVED_TO, target.as_bytes()].concat());
     }

@@ -121,25 +121,32 @@ impl Plugins {
         let resource = grant.stored_resource()?;
         let mut tx = crate::transactions::begin(&self.db).await?;
         decide(&mut tx, grant.scope, &grant.refusal(), false).await?;
-        let removed = sqlx::query(
+        let removed: Vec<String> = sqlx::query_scalar(
             "DELETE FROM plugin_component_grants
-             WHERE (scope, plugin_id, resource) = ($1, $2, $4) AND capability = ANY($3)",
+             WHERE (scope, plugin_id, resource) = ($1, $2, $4) AND capability = ANY($3)
+             RETURNING capability",
         )
         .bind(grant.scope)
         .bind(grant.plugin)
         .bind(taken_back_with(&grant.capability))
         .bind(resource)
-        .execute(&mut *tx)
-        .await?
-        .rows_affected()
-            != 0;
-        if removed {
+        .fetch_all(&mut *tx)
+        .await?;
+        if !removed.is_empty() {
+            let others: Vec<String> = removed
+                .into_iter()
+                .filter(|capability| capability != grant.capability)
+                .collect();
+            let mut details = grant.details();
+            if !others.is_empty() {
+                details["alsoTakenBack"] = others.join(", ").into();
+            }
             record(
                 &mut tx,
                 actor,
                 "component.revoke_grant",
                 grant.plugin,
-                grant.details(),
+                details,
             )
             .await?;
         }

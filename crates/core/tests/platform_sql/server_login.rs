@@ -1,10 +1,11 @@
 use std::path::Path;
+use std::time::Duration;
 
 use acloud_core::health::{Status, plugin_storage};
 use acloud_core::testing::plugin_store::drop_roles;
 use acloud_core::testing::settings::{store, stored};
 use acloud_core::testing::{TestDatabase, create_database};
-use acloud_core::{Cloud, CloudConfig, ServerLogin};
+use acloud_core::{Cloud, CloudConfig, Result, ServerLogin};
 use sqlx::postgres::PgConnectOptions;
 use sqlx::{ConnectOptions, Connection, PgConnection, PgPool, Row};
 
@@ -18,14 +19,41 @@ pub(crate) struct Instance {
 }
 
 async fn open(url: &str, data: &Path) -> Cloud {
+    open_with_key(url, data, APP_KEY).await.unwrap()
+}
+
+async fn open_with_key(url: &str, data: &Path, key: &str) -> Result<Cloud> {
     Cloud::open(&CloudConfig {
         database_url: url.to_owned(),
         data: data.to_path_buf(),
         max_connections: 4,
-        app_key: APP_KEY.to_owned(),
+        app_key: key.to_owned(),
     })
     .await
-    .unwrap()
+}
+
+async fn stored_password(owner: &PgPool, role: &str) -> String {
+    sqlx::query_scalar("SELECT rolpassword FROM pg_authid WHERE rolname = $1")
+        .bind(role)
+        .fetch_one(owner)
+        .await
+        .unwrap()
+}
+
+async fn until_nobody_uses(admin: &mut PgConnection, role: &str) {
+    for _ in 0..500 {
+        let used: bool =
+            sqlx::query_scalar("SELECT EXISTS (SELECT 1 FROM pg_stat_activity WHERE usename = $1)")
+                .bind(role)
+                .fetch_one(&mut *admin)
+                .await
+                .unwrap();
+        if !used {
+            return;
+        }
+        tokio::time::sleep(Duration::from_millis(20)).await;
+    }
+    panic!("somebody still uses {role}");
 }
 
 pub(crate) async fn instance() -> Instance {
@@ -113,6 +141,27 @@ async fn replicas_with_one_key_share_the_login_and_starting_one_leaves_the_other
     assert_eq!(user, login.role());
     let seen = stored(&second.base, "k").await.unwrap();
     assert_eq!(seen.as_deref(), Some("v"));
+}
+
+#[tokio::test]
+async fn another_key_cannot_take_the_login_from_a_running_server_and_may_once_it_stopped() {
+    let running = instance().await;
+    let (url, data) = (&running.database.url, running.data.path());
+    let login = ServerLogin::derive(url, APP_KEY).unwrap();
+    let password = stored_password(&running.cloud.owner, login.role()).await;
+
+    let refused = open_with_key(url, data, "another key").await.err().unwrap();
+
+    assert!(refused.to_string().contains("APP_KEY"), "{refused}");
+    let kept = stored_password(&running.cloud.owner, login.role()).await;
+    assert_eq!(kept, password);
+
+    running.cloud.db.close().await;
+    let mut admin = PgConnection::connect(url).await.unwrap();
+    until_nobody_uses(&mut admin, login.role()).await;
+    let changed = open_with_key(url, data, "another key").await.unwrap();
+    let new = stored_password(&changed.owner, login.role()).await;
+    assert_ne!(new, password);
 }
 
 #[tokio::test]

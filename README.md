@@ -44,7 +44,7 @@ The server listens on port 8080 inside the container and is published on `127.0.
 
 To check the installation from the outside: `cargo xtask smoke http://localhost:8080` (needs a Rust toolchain) signs in, uploads, downloads, shares and connects a client the way the Nextcloud app does.
 
-Sessions and the cache live in PostgreSQL, so several replicas can share one database. Replicas also need the same `/data`:
+Sessions and the cache live in PostgreSQL, so several replicas can share one database. Replicas also need the same `/data` and the same `APP_KEY`:
 
 ```sh
 docker compose -f deploy/compose.yml -f deploy/compose.traefik.yml up -d --scale acloud=3

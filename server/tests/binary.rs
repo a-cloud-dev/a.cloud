@@ -109,6 +109,14 @@ async fn created_users_can_log_in(server: &mut Running) {
         .expect("run user:create");
     assert!(created.success(), "user:create exited with {created}");
 
+    let rows = Request::get("/admin/audit/export?action=admin.user.create");
+    let (status, rows) = server.send(rows).await;
+    assert_eq!(status, 200);
+    let row = rows.lines().find(|row| row.contains("bob"));
+    let row = row.expect("a row for the new user");
+    assert!(row.contains("console"), "{row}");
+    assert!(!row.contains(PASSWORD));
+
     server.cookies.clear();
     let wrong =
         Request::post("/login").json(&json!({"login": "bob", "password": "wrong password"}));

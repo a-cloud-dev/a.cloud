@@ -143,6 +143,7 @@ export const enCore = {
   'common.ok': 'OK',
   'common.save': 'Save',
   'common.undo': 'Undo',
+  'error.signedOut': 'You are signed out. Sign in on a new tab and try again. What you wrote here stays.',
   'error.generic': 'Something went wrong. Please try again.',
   'error.network': 'No connection to the server. Check your network and try again.',
   'error.forbidden': 'You do not have permission to do that.',

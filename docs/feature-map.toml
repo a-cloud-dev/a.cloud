@@ -21,6 +21,22 @@ route = "/login"
 control = "Sign-in form"
 
 [[feature]]
+id = "auth.signed-out-notice"
+area = "auth"
+title = "An action or a form sent after the sign-in has ended says so and leads to the sign-in on a new tab; what was typed stays and can be sent again"
+status = "done"
+endpoints = []
+tests = [
+  "server/tests/sign_in_return.rs::a_guest_who_sends_a_form_of_a_page_is_refused_instead_of_led_away",
+  "server/resources/js/http/signedOut.dom.test.tsx::an action sent after the sign-in ended tells the page, any other refusal does not",
+  "server/resources/e2e/account.spec.ts::a page whose sign-in was ended on another device leads to the sign-in and back, and keeps what was typed",
+  "server/resources/e2e/account.spec.ts::a form sent after the sign-in ended says so, keeps what was typed and is saved after a new sign-in",
+]
+[feature.ui]
+route = "/account"
+control = "Notice at the lower left"
+
+[[feature]]
 id = "auth.logout"
 area = "account"
 title = "Sign out"
@@ -644,7 +660,7 @@ area = "admin"
 title = "Append-only audit log of sign-ins, security changes, app passwords, shares and administrator actions, searchable, with retention"
 status = "done"
 endpoints = ["GET /admin/audit", "PUT /admin/audit/settings"]
-tests = ["server/tests/audit/events.rs::sign_ins_and_failures_are_recorded_with_address_time_and_actor", "server/tests/audit/events.rs::shares_links_app_passwords_and_admin_actions_are_recorded", "server/tests/audit/events.rs::only_administrators_search_the_log_and_set_the_retention", "crates/core/tests/it/audit.rs::the_log_is_append_only_even_for_the_application_connection", "crates/core/tests/it/audit.rs::secrets_never_reach_the_log_and_long_values_are_cut"]
+tests = ["server/tests/audit/events.rs::a_refused_form_and_a_guest_led_to_the_sign_in_are_recorded_as_failed", "server/tests/component_http/recorded.rs::every_excused_change_leaves_the_row_of_the_core", "crates/platform/tests/suite/server_entries.rs::the_audit_names_the_server_another_one_took_the_place_of", "server/tests/audit/events.rs::sign_ins_and_failures_are_recorded_with_address_time_and_actor", "server/tests/audit/events.rs::shares_links_app_passwords_and_admin_actions_are_recorded", "server/tests/audit/events.rs::only_administrators_search_the_log_and_set_the_retention", "crates/core/tests/it/audit.rs::the_log_is_append_only_even_for_the_application_connection", "crates/core/tests/it/audit.rs::secrets_never_reach_the_log_and_long_values_are_cut"]
 [feature.ui]
 route = "/admin/audit"
 control = "Audit log table"
@@ -2501,6 +2517,23 @@ route = "/login"
 control = "Form fields"
 
 [[feature]]
+id = "store.fits"
+area = "plugins"
+title = "The store offers only apps this server can run, an installed app that no longer fits says so, and a store without apps says it in a friendly sentence"
+status = "done"
+endpoints = []
+tests = [
+  "server/tests/component_http/store_front.rs::an_app_this_server_cannot_run_is_not_offered",
+  "server/tests/component_http/store_front.rs::an_installed_app_gets_no_update_this_server_cannot_run",
+  "server/tests/component_http/store_unfit.rs::an_app_that_no_longer_fits_is_left_out_and_the_others_run_on",
+  "server/resources/js/features/store/AppSettings.dom.test.tsx::an app that no longer fits says so and does not offer to open",
+  "server/resources/e2e/admin.spec.ts::a store without an app for this server says so in a friendly sentence",
+]
+[feature.ui]
+route = "/store"
+control = "App tiles"
+
+[[feature]]
 id = "store.install-refused"
 area = "plugins"
 title = "A refused install says why in plain words, with the words of the server behind Show details"
@@ -2794,6 +2827,11 @@ endpoints = ["GET /plugin-surface/{plugin}/{digest}/{surface}"]
 tests = [
   "server/resources/e2e/surface-sign-in.spec.ts::a surface opened after the sign-in ended leads to the sign-in and back to the page",
   "server/resources/e2e/surface-sign-in.spec.ts::a page with unsaved words stays, says that the sign-in ended and shows the surface after a new one",
+  "server/resources/e2e/surface-sign-in.spec.ts::a page with unsaved words never loads itself after the sign-in ended",
+  "server/resources/js/remote/host/signInEnded.dom.test.tsx::a page that holds nothing leads to the sign-in",
+  "server/resources/js/remote/host/signInEnded.dom.test.tsx::a refusal for another reason, a page of the sign-in and a guest hear nothing",
+  "server/resources/js/remote/host/signInEnded.dom.test.tsx::a page with typed words stays however long ago they were typed, and says so in one notice",
+  "server/tests/accounts.rs::what_a_page_loads_by_itself_is_refused_to_a_guest_and_not_led_to_the_sign_in",
   "server/resources/e2e/surface-sign-in.spec.ts::a surface gets a font, a worker and an engine it asks for later, also after the sign-in ended",
   "server/resources/e2e/surface-sign-in.spec.ts::a surface whose files are gone offers to reload the page and asks before words are lost",
   "server/resources/e2e-plugins/surface-signed-out.spec.ts::whoever writes in a surface keeps the words when a file is asked for after the sign-in ended",

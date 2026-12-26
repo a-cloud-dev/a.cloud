@@ -79,6 +79,7 @@ dependencies = [
  "webauthn-authenticator-rs",
  "webauthn-rs",
  "wit-component",
+ "x509-parser",
  "zip",
 ]
 

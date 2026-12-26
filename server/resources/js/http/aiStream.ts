@@ -1,4 +1,5 @@
 import type { AiChatRequest, AiStreamEvent } from '@/types/api'
+import { noticeSignOut } from './signedOut'
 
 function readXsrfToken(): string | null {
   const match = document.cookie
@@ -35,6 +36,7 @@ export async function streamAiChat(
     credentials: 'same-origin',
     signal,
   })
+  noticeSignOut(response.status)
   if (!response.ok || !response.body) return false
 
   const reader = response.body.getReader()

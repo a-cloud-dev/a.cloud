@@ -181,6 +181,13 @@ async fn turning_a_port_off_takes_it_back_for_every_version(db: PgPool) -> TestR
         .fetch_one(&world.db)
         .await?;
     assert_eq!(left, 0);
+    let noted: Option<String> = sqlx::query_scalar(
+        "SELECT details ->> 'alsoTakenBack' FROM audit_events
+         WHERE action = 'component.revoke_grant'",
+    )
+    .fetch_one(&world.db)
+    .await?;
+    assert_eq!(noted.as_deref(), Some("inbound-plain"));
     Ok(())
 }
 

@@ -7,7 +7,7 @@ import { Avatar } from '@/ui/Avatar'
 import { Button, IconButton } from '@/ui/Button'
 import { TextField } from '@/ui/Fields'
 import { Skeleton } from '@/ui/Skeleton'
-import { notifyError } from '@/ui/dom/snackbar'
+import { notifyFailure } from '@/ui/dom/signedOutNotice'
 import { useAsyncResult } from '@/ui/hooks/useAsyncResult'
 
 type Draft = { revision: number; text: string; busy: boolean }
@@ -38,13 +38,13 @@ export function CommentsTab({ entry }: { entry: FileEntry }) {
       .then(() => {
         patch({ text: '', revision: revision + 1 })
       })
-      .catch(() => notifyError(t('error.generic')))
+      .catch(notifyFailure)
       .finally(() => patch({ busy: false }))
   }
   const remove = (comment: FileComment) =>
     void call('delete', `/files/${entry.id}/comments/${comment.id}`)
       .then(refresh)
-      .catch(() => notifyError(t('error.generic')))
+      .catch(notifyFailure)
   return (
     <div className="flex flex-col gap-4">
       {loaded === null ? <Skeleton rows={3} /> : null}

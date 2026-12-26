@@ -2,6 +2,7 @@ use acloud_core::Cloud;
 use acloud_core::identity::Outcome;
 use laravel::http::{Next, Request, Response, StatusCode, middleware};
 
+use crate::http::errors::Refused;
 use crate::http::guards::basic_credentials;
 use crate::identity::audit::{Actor, Object, record};
 use crate::identity::login::Arrival;
@@ -33,10 +34,11 @@ async fn trace(mut request: Request, next: Next, stateless: bool) -> laravel::Re
     let cloud = laravel::resolve::<Cloud>().await?;
     let label = label_of(&cloud, &matched, &request).await;
     let response = next.run(request).await;
-    let outcome = if response.status().as_u16() < 400 {
-        Outcome::Ok
-    } else {
+    let was_refused = response.extensions().get::<Refused>().is_some();
+    let outcome = if was_refused || response.status().as_u16() >= 400 {
         Outcome::Fail
+    } else {
+        Outcome::Ok
     };
     let is_refused_login = account.is_none() && response.status() == StatusCode::UNAUTHORIZED;
     let claimed_login = basic_login.as_deref().filter(|_| is_refused_login);

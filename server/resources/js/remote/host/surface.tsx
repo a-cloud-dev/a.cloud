@@ -1,15 +1,14 @@
 import { use, useEffect, useRef, useState } from 'react'
 import type { Json } from '@a-cloud/ui/protocol'
 import { useT } from '@/i18n'
-import { BytesFailure, getBytes, statusOf } from '@/http/bytes'
+import { getBytes, statusOf } from '@/http/bytes'
 import { liveRooms } from '@/http/liveRooms'
 import { uploadForPlugin } from '@/http/pluginCall'
 import { Button } from '@/ui/Button'
 import { Empty } from '@/ui/Empty'
 import { beforeUnload } from '@/ui/dom/beforeUnload'
-import { openInTab, shownAddress } from '@/ui/dom/openTab'
+import { shownAddress } from '@/ui/dom/openTab'
 import { reloadPage } from '@/ui/dom/reloadPage'
-import { notify } from '@/ui/dom/snackbar'
 import { globalKeys, runGlobalKey } from '@/ui/hotkeys'
 import { watchFrameWriting, type FrameWriting } from '@/ui/dom/frameWriting'
 import { surfaceTheme, watchSurfaceTheme } from '@/ui/dom/surfaceEnvironment'
@@ -20,7 +19,6 @@ import { surfaceRooms } from '../surface/rooms.ts'
 import { openSurface, type SurfaceHandlers, type SurfaceHost } from '../surface/host.ts'
 import { Filled } from './named.ts'
 import { holdsWork } from './renewal.ts'
-import { leadToSignIn } from './signedOut.ts'
 import { awaitAnswer } from './surfaceAnswer.ts'
 import { surfaceReach } from './surfaceReach.ts'
 import type { PartProps } from './part.ts'
@@ -43,7 +41,6 @@ type Wiring = {
   writing: FrameWriting
   answered: () => void
   painted: () => void
-  signedOut: () => void
 }
 
 function fileOf(session: Session, id: number, name: string): string {
@@ -53,7 +50,7 @@ function fileOf(session: Session, id: number, name: string): string {
   return url
 }
 
-function handlers({ session, id, fail, started, rooms, reach, writing, answered, painted, signedOut }: Wiring): SurfaceHandlers {
+function handlers({ session, id, fail, started, rooms, reach, writing, answered, painted }: Wiring): SurfaceHandlers {
   return {
     open: reach.open,
     download: reach.download,
@@ -65,14 +62,7 @@ function handlers({ session, id, fail, started, rooms, reach, writing, answered,
     writing: writing.wrote,
     left: writing.left,
     started: answered,
-    read: async (name) => {
-      try {
-        return new Uint8Array(await getBytes(fileOf(session, id, name))).buffer
-      } catch (cause) {
-        if (cause instanceof BytesFailure && cause.status === 401) signedOut()
-        throw cause
-      }
-    },
+    read: async (name) => new Uint8Array(await getBytes(fileOf(session, id, name))).buffer,
     fontList: async () => (await import('../surface/sharedFonts.ts')).sharedFontList(),
     font: async (wanted) => (await import('../surface/sharedFonts.ts')).sharedFont(wanted),
     upload: (name, blob) => uploadForPlugin(session.plugin.id, new File([blob], name, { type: blob.type }), () => undefined),
@@ -98,10 +88,6 @@ function LiveSurface({ session, node: { id, props }, fail, signedOut, gone }: Pr
   const filled = use(Filled)
   const address = `/plugin-surface/${session.plugin.id}/${session.plugin.assets}/${props.name}`
 
-  const tellSignedOut = () => {
-    if (!leadToSignIn(session)) notify(t('plugin.signedOut.title'), { id: 'signed-out', action: { label: t('auth.login.submit'), run: () => openInTab(shownAddress()) } })
-  }
-
   const open = (frame: Window, element: HTMLIFrameElement) => {
     shown.current = element
     const reach = surfaceReach({ frame: () => shown.current, focused: () => host.current?.focus(), fileUrl: (name) => fileOf(session, id, name) })
@@ -116,7 +102,7 @@ function LiveSurface({ session, node: { id, props }, fail, signedOut, gone }: Pr
       release.current.push(rooms.leaveAll, writing.stop)
       const answered = awaitAnswer(() => statusOf(address), { signedOut, gone, fail })
       release.current.push(answered)
-      const opened = openSurface(frame, { data, files, fonts, theme: surfaceTheme(), shortcuts: globalKeys() }, handlers({ session, id, fail, started, rooms, reach, writing, answered, painted: () => setReady(true), signedOut: tellSignedOut }))
+      const opened = openSurface(frame, { data, files, fonts, theme: surfaceTheme(), shortcuts: globalKeys() }, handlers({ session, id, fail, started, rooms, reach, writing, answered, painted: () => setReady(true) }))
       host.current = opened
       release.current.push(session.surface(id, opened.message, reach.focus), watchSurfaceTheme(opened.theme), opened.close)
     })
@@ -179,10 +165,7 @@ export function RemoteSurface({ session, node }: Props) {
       session={session}
       node={node}
       gone={() => setTrouble('older')}
-      signedOut={() => {
-        setTrouble('signedOut')
-        leadToSignIn(session)
-      }}
+      signedOut={() => setTrouble('signedOut')}
       fail={(reason) => {
         console.warn(`plugin ${session.plugin.id}: ${reason}`)
         setTrouble('failed')

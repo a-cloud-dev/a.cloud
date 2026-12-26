@@ -89,6 +89,8 @@ Migrations of a plugin may create and alter tables and indexes and change rows. 
 
 The server's own login cannot read a table of a plugin, take over a role, create or change tables, or switch off triggers. It protects against a wrong or injected statement, not against somebody who controls the process, because `DATABASE_URL` and `APP_KEY` are in its memory.
 
+Its password comes from `APP_KEY`. A server or command started with another key is refused while a server uses the login, because it would lock the running one out. Once nobody uses it, the new key takes over.
+
 If the login in `DATABASE_URL` is not an administrator of PostgreSQL, the server runs, but plugins cannot store data. The health page says so and what to do: name an administrator login and restart. The start then also closes the functions below to the public.
 
 Not covered:

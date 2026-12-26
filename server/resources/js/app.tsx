@@ -7,9 +7,11 @@ import { getLocale, tellServer } from '@/i18n/locale'
 import { onceLoaded } from '@/pageComponents'
 import { SnackbarHost } from '@/ui/Snackbar'
 import { ConfirmHost } from '@/confirmHost'
+import { watchSignIn } from '@/remote/host/signInEnded'
 import { WindowHost } from '@/remote/host/WindowHost'
 import { notifyError } from '@/ui/dom/snackbar'
 import { failedVisit } from '@/http/failedVisit'
+import { noticeSignOut } from '@/http/signedOut'
 import { isAddressUnder } from '@/ui/dom/address'
 import { keepFocus } from '@/ui/dom/keptFocus'
 import { sayPages } from '@/ui/dom/pageSaid'
@@ -35,6 +37,7 @@ router.on('httpException', (event) => {
   const failed = failedVisit(event.detail.response.status, event.detail.response.headers)
   if (failed === 'page') return
   event.preventDefault()
+  if (failed === 'signedOut') return noticeSignOut(event.detail.response.status)
   if (current === 'Error') return
   notifyError(tNow(failed === 'forbidden' ? 'error.forbidden' : 'error.generic'))
 })
@@ -53,6 +56,7 @@ router.on('networkError', () => notifyError(tNow('error.network')))
 
 tellServer(getLocale())
 
+watchSignIn()
 watchBack()
 keepFocus()
 sayPages()

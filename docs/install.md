@@ -117,6 +117,8 @@ All of them go into `deploy/.env`; run the `up -d` command again afterwards.
 | `TRUSTED_PROXIES` | nobody | see above; the Traefik file sets it |
 | `SOURCE_URL` | this repository | if you run a changed version, the address of its source code, as the AGPL asks |
 
+a.cloud uses the login in `DATABASE_URL` to install, update, save and restore. For everything else it creates a second login, which can only read and change rows of its own tables. Its password comes from `APP_KEY`, so there is nothing to set. This needs an administrator of PostgreSQL, as `deploy/compose.yml` has it. With a plain login a.cloud starts, but apps cannot store data. All processes on one database need the same `APP_KEY`: one with another key is refused while a.cloud runs.
+
 ## Save
 
 A backup is a folder with the whole database and every file. a.cloud keeps running meanwhile, and every file is checked while it is copied.
