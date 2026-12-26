@@ -13,12 +13,13 @@ struct Allowed {
 const ALLOWLIST: &[Allowed] = &[Allowed {
     krate: "crates/runtime",
     file: "crates/runtime/src/ready/map.rs",
-    call: "unsafe{Component::deserialize_file(",
+    call: "unsafe{Component::deserialize_file(engine,path)}",
     reason: "Approved by the owner on 2026-12-25. wasmtime 48 offers no safe way to load compiled code: Component::deserialize_file trusts the file (wasmtime-48.0.12/src/runtime/component/component.rs). The file is a nameless copy whose MAC the server checked while copying, see docs/platform-2/ready-apps.md.",
 }];
 const TEST_GUESTS: &str = "/tests/";
 const LINT: &str = "unsafe_code";
 const FIX: &str = "write it without `unsafe`. A new place needs the owner's yes and an entry with the reason in ALLOWLIST of xtask/src/checks/unsafe_code.rs.";
+const ELSEWHERE: &str = "a crate that may hold `unsafe` takes in code by `include!` or `#[path]`, which this check cannot follow";
 const LINTS_FIX: &str = "keep `unsafe_code = \"forbid\"` in the workspace and `[lints] workspace = true` in the crate; only the crate of an allowlist entry repeats the lints of the workspace, with `unsafe_code = \"deny\"`.";
 
 pub fn run(repo: &Repo) -> Result<Findings> {
@@ -28,6 +29,10 @@ pub fn run(repo: &Repo) -> Result<Findings> {
             continue;
         }
         findings.scanned += 1;
+        for offset in code_from_elsewhere(&file.rel, &file.text) {
+            let line = line_of(&file.text, offset);
+            findings.push(Violation::new(&file.rel, line, ELSEWHERE, FIX));
+        }
         for (offset, problem) in unsafe_places(&file.rel, &file.text) {
             let line = line_of(&file.text, offset);
             findings.push(Violation::new(&file.rel, line, problem, FIX));
@@ -70,6 +75,34 @@ fn unsafe_places(rel: &str, text: &str) -> Vec<(usize, String)> {
         }
     }
     found
+}
+
+fn code_from_elsewhere(rel: &str, text: &str) -> Vec<usize> {
+    let is_watched = ALLOWLIST
+        .iter()
+        .filter_map(|allowed| rel.strip_prefix(allowed.krate))
+        .any(|rest| rest.starts_with('/'));
+    if !is_watched {
+        return Vec::new();
+    }
+    let tokens = lex::tokens(text).unwrap_or_default();
+    let is_path = |index: usize| {
+        tokens[index].is_ident("path")
+            && tokens.get(index + 1).is_some_and(|next| next.is_punct('='))
+            && is_in_attribute(&tokens, index)
+    };
+    (0..tokens.len())
+        .filter(|&index| tokens[index].is_ident("include") || is_path(index))
+        .map(|index| tokens[index].start)
+        .collect()
+}
+
+fn is_in_attribute(tokens: &[Token], index: usize) -> bool {
+    (1..index).any(|open| {
+        tokens[open].is_open('[')
+            && (tokens[open - 1].is_punct('#') || tokens[open - 1].is_punct('!'))
+            && matching_close(tokens, open).is_some_and(|close| index < close)
+    })
 }
 
 fn check_lints(repo: &Repo, findings: &mut Findings) -> Result<()> {
@@ -141,7 +174,22 @@ mod tests {
         assert_eq!(unsafe_places("crates/core/tests/a.rs", CALL).len(), 1);
         assert_eq!(unsafe_places(MAP, "fn a() { unsafe { other() } }").len(), 1);
         assert_eq!(unsafe_places(MAP, "unsafe fn a() {}").len(), 1);
+        let longer = CALL.replace("path) }", "path); other() }");
+        assert_eq!(unsafe_places(MAP, &longer).len(), 1);
         assert!(unsafe_places("a.rs", "const A: &str = \"unsafe\";").is_empty());
+    }
+
+    #[test]
+    fn the_crate_with_the_call_takes_in_no_code_the_check_cannot_follow() {
+        let count = |rel: &str, text: &str| code_from_elsewhere(rel, text).len();
+        let load = "crates/runtime/src/load.rs";
+
+        assert_eq!(count(load, "include!(\"a.txt\");"), 1);
+        assert_eq!(count(load, "use std::include as other;"), 1);
+        assert_eq!(count(load, "#[path = \"a.txt\"] mod a;"), 1);
+        assert_eq!(count(load, "#[cfg_attr(unix, path = \"a.txt\")] mod a;"), 1);
+        assert_eq!(count(load, "let path = include_str!(\"a.txt\");"), 0);
+        assert_eq!(count("crates/core/src/lib.rs", "include!(\"a.txt\");"), 0);
     }
 
     #[test]
