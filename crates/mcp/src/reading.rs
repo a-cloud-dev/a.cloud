@@ -1,5 +1,4 @@
 use serde_json::{Value, json};
-use tokio::io::AsyncReadExt;
 
 use crate::args::Args;
 use crate::ctx::{Ctx, describe};
@@ -98,12 +97,8 @@ pub async fn read_text(ctx: &Ctx<'_>, args: &Args<'_>) -> Outcome {
     if !is_text(&entry.node.mime, &entry.name) {
         return Err(Refused::Invalid("only text files can be read".to_owned()));
     }
-    let file = ctx.cloud.files.blobs().open_blob(blob).await?;
-    let mut bytes = Vec::new();
-    file.take(u64::try_from(limit).unwrap_or(0) + 1)
-        .read_to_end(&mut bytes)
-        .await
-        .map_err(|_| Refused::Failed("the file could not be read".to_owned()))?;
+    let most = u64::try_from(limit).unwrap_or(0) + 1;
+    let mut bytes = ctx.cloud.files.blobs().start(blob, most).await?;
     let is_truncated = i64::try_from(bytes.len()).unwrap_or(i64::MAX) > limit;
     bytes.truncate(usize::try_from(limit).unwrap_or(0));
     let content = String::from_utf8_lossy(&bytes).into_owned();

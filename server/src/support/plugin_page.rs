@@ -1,4 +1,5 @@
 use acloud_api::{AppEntry, InstalledApp};
+use acloud_base::is_own_path;
 use acloud_core::plugins::{ComponentPageRef, LivePage};
 use acloud_plugins::AppSection;
 use acloud_plugins::package::PageManifest;
@@ -163,8 +164,7 @@ pub fn app_at<'a>(apps: &'a [AppEntry], href: &str) -> Option<&'a AppEntry> {
 }
 
 pub fn address(plugin: &str, path: &str) -> Option<String> {
-    let is_unsafe = |c: char| c.is_whitespace() || c.is_control() || c == '\\';
-    if !path.starts_with('/') || path.starts_with("//") || path.chars().any(is_unsafe) {
+    if !is_own_path(path) || path.contains(char::is_whitespace) {
         return None;
     }
     let route = path.split(['?', '#']).next().unwrap_or_default();

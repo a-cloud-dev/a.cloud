@@ -52,13 +52,13 @@ pub(crate) fn manifest_of(record: &InstalledPlugin) -> Option<PluginManifest> {
 pub(crate) async fn load_for(
     cloud: &Cloud,
     headers: &HeaderMap,
-) -> Result<Catalog, acloud_core::Error> {
+) -> Result<Catalog, acloud_base::Error> {
     let mut found = load(cloud).await?;
     found.language = language::preferred(headers, &found.language);
     Ok(found)
 }
 
-pub(crate) async fn load(cloud: &Cloud) -> Result<Catalog, acloud_core::Error> {
+pub(crate) async fn load(cloud: &Cloud) -> Result<Catalog, acloud_base::Error> {
     let (records, mut registries, instance, kept, pages, mut entered) = tokio::try_join!(
         cloud.plugins.list_plugins(),
         cloud.plugins.list_registries(),

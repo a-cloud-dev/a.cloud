@@ -82,6 +82,7 @@ async fn serve(dav: Arc<Dav>, request: Request) -> Result<Response, DavError> {
         user,
         route,
         parts,
+        tokens: if_header.as_ref().map(IfHeader::tokens).unwrap_or_default(),
         if_header,
     };
     match call.route.area {

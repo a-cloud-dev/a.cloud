@@ -1,9 +1,11 @@
+use acloud_files::uploads::Upload;
 use std::time::Duration;
 
+use acloud_base::Error;
+use acloud_core::Cloud;
 use acloud_core::files::Permissions;
 use acloud_core::shares::{NewGrantee, PasswordChange, ShareTerms};
 use acloud_core::users::UserUpdate;
-use acloud_core::{Cloud, Error};
 use bytes::Bytes;
 use sqlx::PgPool;
 
@@ -343,9 +345,9 @@ async fn chunk_bytes_count_across_all_uploads_of_a_user_and_open_uploads_are_cap
     let mut accepted = 0;
     for index in 0..10 {
         let name = format!("u{index}");
-        up.begin(7, &name).await.unwrap();
+        up.begin(upload(7, &name)).await.unwrap();
         if up
-            .put_chunk(7, &name, "1", body(100), Some(100))
+            .put_chunk(upload(7, &name), "1", body(100), Some(100))
             .await
             .is_ok()
         {
@@ -354,13 +356,13 @@ async fn chunk_bytes_count_across_all_uploads_of_a_user_and_open_uploads_are_cap
     }
     assert_eq!(accepted, 1);
     for index in 10..64 {
-        up.begin(7, &format!("u{index}")).await.unwrap();
+        up.begin(upload(7, &format!("u{index}"))).await.unwrap();
     }
     assert!(matches!(
-        up.begin(7, "one-too-many").await,
+        up.begin(upload(7, "one-too-many")).await,
         Err(Error::QuotaExceeded)
     ));
-    up.begin(8, "other-user").await.unwrap();
+    up.begin(upload(8, "other-user")).await.unwrap();
 }
 
 #[sqlx::test]
@@ -377,4 +379,8 @@ async fn open_login_flows_are_capped(db: PgPool) {
         w.cloud.tokens.start_flow("one more", "192.0.2.1").await,
         Err(Error::Throttled)
     ));
+}
+
+fn upload(person: i64, name: &str) -> Upload<'_> {
+    Upload { person, name }
 }

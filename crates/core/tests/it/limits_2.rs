@@ -1,5 +1,5 @@
 use crate::common::*;
-use acloud_core::Error;
+use acloud_base::Error;
 use sqlx::PgPool;
 use sqlx::postgres::PgPoolOptions;
 use std::time::{Duration, Instant};

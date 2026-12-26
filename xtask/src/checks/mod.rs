@@ -24,6 +24,7 @@ mod routes_toml;
 mod secrets;
 mod server_routes;
 mod size;
+mod tables;
 mod test_programs;
 mod tests_ref;
 mod unsafe_code;
@@ -43,6 +44,10 @@ pub const ALL: &[Check] = &[
     Check {
         name: "boundaries",
         run: boundaries::run,
+    },
+    Check {
+        name: "tables",
+        run: tables::run,
     },
     Check {
         name: "comments",
@@ -126,6 +131,10 @@ pub const PLUGIN: &[Check] = &[
     Check {
         name: "setup",
         run: plugin_setup::run,
+    },
+    Check {
+        name: "tables",
+        run: tables::run,
     },
     Check {
         name: "comments",

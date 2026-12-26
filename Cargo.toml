@@ -12,10 +12,12 @@ publish = false
 
 [workspace.dependencies]
 acloud-api = { path = "crates/api" }
+acloud-base = { path = "crates/base" }
 acloud-core = { path = "crates/core" }
 acloud-dav = { path = "crates/dav" }
 acloud-embed = { path = "crates/embed" }
 acloud-extract = { path = "crates/extract" }
+acloud-files = { path = "crates/files" }
 acloud-licences = { path = "vendor/acloud-licences" }
 acloud-mcp = { path = "crates/mcp" }
 acloud-plugins = { path = "crates/plugins" }

@@ -164,19 +164,6 @@ pub(crate) async fn bump(conn: &mut PgConnection, from_node: i64, size_delta: i6
     Ok(())
 }
 
-pub(crate) async fn mark_dead(db: &PgPool, hash: &str) {
-    let marked = sqlx::query(
-        "INSERT INTO dead_blobs (blob, dead_since) VALUES ($1, $2) ON CONFLICT (blob) DO NOTHING",
-    )
-    .bind(hash)
-    .bind(unix_now())
-    .execute(db)
-    .await;
-    if let Err(error) = marked {
-        tracing::warn!(%error, "could not mark an unused blob as dead");
-    }
-}
-
 pub(crate) async fn begin_owner(db: &PgPool, gate: &Gate, owner_id: i64) -> Result<Locked> {
     let turn = gate.enter(&[owner_id]).await;
     let mut tx = db.begin().await?;

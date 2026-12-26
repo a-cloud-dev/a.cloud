@@ -42,7 +42,7 @@ pub(crate) async fn listed(
     permissions: &[StorePermissionView],
     subscriptions: &[StoreSubscriptionView],
     versions: &[AdminAppVersionView],
-) -> Result<Vec<StoreTurnedOff>, acloud_core::Error> {
+) -> Result<Vec<StoreTurnedOff>, acloud_base::Error> {
     let permissions = permissions
         .iter()
         .filter(|view| view.is_turned_off)
@@ -72,7 +72,7 @@ async fn connections(
     cloud: &Cloud,
     plugin: &str,
     versions: &[AdminAppVersionView],
-) -> Result<Vec<StoreTurnedOff>, acloud_core::Error> {
+) -> Result<Vec<StoreTurnedOff>, acloud_base::Error> {
     let Some(current) = versions.iter().find(|version| version.is_current) else {
         return Ok(Vec::new());
     };

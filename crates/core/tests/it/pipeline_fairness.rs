@@ -20,9 +20,10 @@ async fn stored_blob(w: &World) -> String {
     w.cloud
         .files
         .blobs()
-        .store(stream, None)
+        .store(stream, None, ())
         .await
         .expect("store")
+        .0
         .hash
 }
 
@@ -32,7 +33,7 @@ async fn first_chunk_after(w: &World, hash: &str) -> Duration {
         .cloud
         .files
         .blobs()
-        .read(hash, 0, BLOB_BYTES as u64)
+        .read(hash, 0..BLOB_BYTES as u64)
         .await
         .expect("read");
     let chunk = stream.next().await.expect("a chunk").expect("readable");
@@ -53,7 +54,7 @@ async fn slow_readers_that_keep_moving_do_not_starve_a_newcomer(db: PgPool) {
             let mut stream = cloud
                 .files
                 .blobs()
-                .read(&hash, 0, BLOB_BYTES as u64)
+                .read(&hash, 0..BLOB_BYTES as u64)
                 .await
                 .expect("read");
             while stream.next().await.is_some() {
@@ -86,7 +87,7 @@ async fn readers_that_stop_reading_give_their_budget_back_within_seconds(db: PgP
             .cloud
             .files
             .blobs()
-            .read(&hash, 0, BLOB_BYTES as u64)
+            .read(&hash, 0..BLOB_BYTES as u64)
             .await
             .expect("read");
         let _ = tokio::time::timeout(Duration::from_millis(50), stream.next()).await;

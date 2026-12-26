@@ -55,7 +55,7 @@ async fn connecting_a_client_flashes_its_name_to_the_next_page(app: Application)
     app.post(format!("/login/flow/{}", flow.login_token))
         .acting_as(&account)
         .with_session(
-            serde_json::json!({ "identity": { "confirmed": acloud_core::secret::unix_now() } }),
+            serde_json::json!({ "identity": { "confirmed": acloud_base::secret::unix_now() } }),
         )
         .follow_redirects()
         .await

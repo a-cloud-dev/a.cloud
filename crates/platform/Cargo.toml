@@ -25,6 +25,8 @@ tracing.workspace = true
 url = "2"
 
 [dev-dependencies]
+acloud-files.workspace = true
+acloud-base.workspace = true
 acloud-platform = { path = ".", features = ["testing"] }
 acloud-core = { workspace = true, features = ["testing"] }
 base64.workspace = true

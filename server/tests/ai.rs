@@ -3,13 +3,14 @@
 mod support;
 
 use acloud_core::Cloud;
+use acloud_core::testing::settings::store;
 use app::support::Account;
 use laravel::testing::prelude::*;
 use serde_json::Value;
 
 async fn unreadable_settings_close_everything(app: &Application, admin: &Account) {
     let cloud = app.resolve::<Cloud>().await;
-    let broken = cloud.settings.set("ai.settings", "not json").await;
+    let broken = store(&cloud.base, "ai.settings", "not json").await;
     assert!(broken.is_ok(), "{broken:?}");
     app.get("/admin/ai")
         .acting_as(admin)
@@ -158,10 +159,10 @@ async fn a_node_sees_at_once_that_another_node_switched_ai_off(app: Application)
     })
     .to_string();
 
-    let switched_on = other.settings.set("ai.settings", &enabled).await;
+    let switched_on = store(&other.base, "ai.settings", &enabled).await;
     assert!(switched_on.is_ok(), "{switched_on:?}");
     assert_enabled(&app, &member, true).await;
-    let switched_off = other.settings.set("ai.settings", "not json").await;
+    let switched_off = store(&other.base, "ai.settings", "not json").await;
     assert!(switched_off.is_ok(), "{switched_off:?}");
     assert_enabled(&app, &member, false).await;
 }

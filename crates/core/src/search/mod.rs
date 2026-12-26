@@ -26,7 +26,6 @@ use sqlx::PgPool;
 
 use crate::files::Files;
 use crate::identity::Audit;
-use crate::settings::Settings;
 
 pub use embed::{DIMENSIONS, EmbedKind, Embedder, EmbeddingChange, EmbeddingSettings};
 pub use extract::Extractor;
@@ -42,7 +41,6 @@ pub use worker::WorkReport;
 pub struct Search {
     pub(crate) db: PgPool,
     files: Files,
-    settings: Settings,
     audit: Audit,
     extractor: Arc<OnceLock<Arc<dyn Extractor>>>,
     embedder: Arc<OnceLock<Arc<dyn Embedder>>>,
@@ -51,11 +49,10 @@ pub struct Search {
 }
 
 impl Search {
-    pub(crate) fn new(db: PgPool, files: Files, settings: Settings, audit: Audit) -> Self {
+    pub(crate) fn new(db: PgPool, files: Files, audit: Audit) -> Self {
         Self {
             db,
             files,
-            settings,
             audit,
             extractor: Arc::new(OnceLock::new()),
             embedder: Arc::new(OnceLock::new()),

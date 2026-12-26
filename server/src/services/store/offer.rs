@@ -31,7 +31,7 @@ pub(crate) async fn offer(
     package: &Package,
     installed: Option<&InstalledPlugin>,
     language: &str,
-) -> Result<StoreOfferView, acloud_core::Error> {
+) -> Result<StoreOfferView, acloud_base::Error> {
     let before = installed.and_then(manifest_of).map(|m| declared(&m));
     let mut permissions = described(declared(&package.manifest), language);
     mark_new(&mut permissions, before.as_ref());
@@ -90,7 +90,7 @@ async fn taken_port(
     plugin: &str,
     permissions: &[StorePermissionView],
     language: &str,
-) -> Result<Option<String>, acloud_core::Error> {
+) -> Result<Option<String>, acloud_base::Error> {
     let ports = permissions
         .iter()
         .filter(|view| !view.is_turned_off && is_port_capability(&view.permission.capability))
@@ -118,7 +118,7 @@ async fn wired(
     cloud: &Cloud,
     package: &Package,
     language: &str,
-) -> Result<Connected, acloud_core::Error> {
+) -> Result<Connected, acloud_base::Error> {
     let component = &package.component;
     let (imports, exports) = match &component.interfaces {
         Ok(found) => found,
@@ -130,7 +130,7 @@ async fn wired(
         }
     };
     let manifest = serde_json::to_value(&package.manifest)
-        .map_err(|error| acloud_core::Error::invalid("manifest", error.to_string()))?;
+        .map_err(|error| acloud_base::Error::invalid("manifest", error.to_string()))?;
     let wiring = Wiring {
         plugin: &package.manifest.id,
         digest: &component.digest,
@@ -165,7 +165,7 @@ async fn refusal(
     cloud: &Cloud,
     authority: &str,
     manifest: &PluginManifest,
-) -> Result<Option<String>, acloud_core::Error> {
+) -> Result<Option<String>, acloud_base::Error> {
     if !cloud
         .plugins
         .is_component_authority_trusted(authority)

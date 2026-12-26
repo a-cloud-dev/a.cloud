@@ -1,4 +1,5 @@
 use acloud_api::{AiConfirmationPolicy, AiProviderKind, AiPublicStatus, AiSettingsView};
+use acloud_base::{set_settings, settings};
 use acloud_core::Cloud;
 use serde::{Deserialize, Serialize};
 
@@ -132,7 +133,7 @@ impl StoredAiSettings {
 }
 
 pub async fn load(cloud: &Cloud) -> StoredAiSettings {
-    match cloud.settings.get(SETTINGS_KEY).await {
+    match stored(cloud).await {
         Ok(None) => StoredAiSettings::default(),
         Ok(Some(raw)) => match serde_json::from_str(&raw) {
             Ok(stored) => stored,
@@ -148,12 +149,22 @@ pub async fn load(cloud: &Cloud) -> StoredAiSettings {
     }
 }
 
+pub async fn stored(cloud: &Cloud) -> acloud_base::Result<Option<String>> {
+    let mut c = cloud.base.connection().await?;
+    let found = settings(&mut c, &[SETTINGS_KEY]).await?;
+    Ok(found.into_values().next())
+}
+
+async fn store(cloud: &Cloud, json: &str) -> acloud_base::Result<()> {
+    let mut tx = cloud.base.begin();
+    set_settings(&mut tx, &[(SETTINGS_KEY, Some(json))]).await?;
+    tx.commit().await
+}
+
 pub async fn save(cloud: &Cloud, settings: &StoredAiSettings) -> laravel::Result<()> {
     let json =
         serde_json::to_string(settings).map_err(|error| laravel::Error::msg(error.to_string()))?;
-    cloud
-        .settings
-        .set(SETTINGS_KEY, &json)
+    store(cloud, &json)
         .await
         .map_err(|error| laravel::Error::msg(error.to_string()))
 }

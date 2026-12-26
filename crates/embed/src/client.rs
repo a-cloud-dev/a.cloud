@@ -3,10 +3,10 @@ use std::pin::Pin;
 use std::sync::Arc;
 use std::time::Duration;
 
+use acloud_base::{Error, Result};
 use acloud_core::search::embed::Embedding;
 use acloud_core::search::rerank::Reranking;
 use acloud_core::search::{EmbedKind, Embedder, EmbeddingSettings, Reranker};
-use acloud_core::{Error, Result};
 use serde::Deserialize;
 use serde_json::json;
 

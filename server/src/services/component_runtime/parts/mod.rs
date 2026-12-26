@@ -155,7 +155,7 @@ impl Parts {
             .collect()
     }
 
-    async fn review(&self, cloud: &Cloud) -> Result<(), acloud_core::Error> {
+    async fn review(&self, cloud: &Cloud) -> Result<(), acloud_base::Error> {
         let audiences: Vec<(String, Audience)> = self
             .entries()
             .iter()
@@ -242,7 +242,7 @@ impl Engine {
             .map_err(|error| error.to_string())
     }
 
-    async fn settle_parts(self: &Arc<Self>) -> Result<(), acloud_core::Error> {
+    async fn settle_parts(self: &Arc<Self>) -> Result<(), acloud_base::Error> {
         let plugins = &self.cloud.plugins;
         let wanted: HashMap<String, PermanentPart> = plugins
             .permanent_parts(DEFAULT_COMPONENT_SCOPE)

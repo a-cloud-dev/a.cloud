@@ -1,7 +1,8 @@
+use acloud_base::secret::unix_now;
 use acloud_core::Cloud;
 use acloud_core::capabilities::{Capabilities, now_millis};
 use acloud_core::plugins::DEFAULT_COMPONENT_SCOPE;
-use acloud_core::secret::unix_now;
+use acloud_core::testing::notices::listed;
 use app::support::Account;
 use laravel::testing::prelude::*;
 use serde_json::json;
@@ -121,12 +122,8 @@ async fn a_plugin_built_with_the_sdk_runs_on_the_platform() {
 
 async fn bell(world: &World) -> Vec<String> {
     let cloud = world.app.resolve::<Cloud>().await;
-    let listed = cloud
-        .notifications
-        .list(world.admin.user.id, 20, None)
-        .await;
-    listed
-        .expect("the bell")
+    let bell = listed(&cloud.base, world.admin.user.id, None).await;
+    bell.expect("the bell")
         .into_iter()
         .map(|one| one.title)
         .collect()

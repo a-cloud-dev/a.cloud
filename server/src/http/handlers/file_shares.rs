@@ -1,6 +1,6 @@
 use acloud_api::ShareView;
+use acloud_base::notices::{Notice, notify};
 use acloud_core::Cloud;
-use acloud_core::notifications::NewNotification;
 use acloud_core::shares::{NewGrantee, PasswordChange, ShareTerms};
 use laravel::hash::Password;
 use laravel::prelude::*;
@@ -86,20 +86,19 @@ async fn announce(cloud: &Cloud, account: &Account, recipient: i64, node: i64) {
         ("name".to_owned(), entry.node.name.clone()),
         ("by".to_owned(), account.user.display_name.clone()),
     ]);
-    let pushed = cloud
-        .notifications
-        .push(
-            recipient,
-            NewNotification {
-                app: "files",
-                kind: "shared",
-                title: &title,
-                details,
-                href: Some(&href),
-            },
-        )
-        .await;
-    if let Err(error) = pushed {
+    let notice = Notice {
+        app: "files",
+        kind: "shared",
+        title: &title,
+        details,
+        href: Some(&href),
+    };
+    let mut tx = cloud.base.begin();
+    let told = async {
+        notify(&mut tx, &[recipient], &notice).await?;
+        tx.commit().await
+    };
+    if let Err(error) = told.await {
         tracing::warn!(%error, "the share could not be announced");
     }
 }

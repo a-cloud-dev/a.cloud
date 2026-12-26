@@ -1,9 +1,7 @@
 use std::time::Duration;
 
-use acloud_core::{
-    Result,
-    jobs::{Job, Jobs},
-};
+use acloud_base::Result;
+use acloud_core::jobs::{Job, Jobs};
 use sqlx::PgPool;
 use tokio::{sync::oneshot, task::JoinHandle, time::timeout};
 
@@ -73,7 +71,7 @@ async fn a_job_works_with_a_single_connection(db: PgPool) {
     let swept = cloud
         .jobs
         .exclusive(Job::StorageSweep, false, async || {
-            cloud.files.sweep_blobs().await
+            cloud.blobs.sweep().await
         })
         .await;
 

@@ -1,4 +1,4 @@
-use acloud_core::Error;
+use acloud_base::Error;
 use sqlx::PgPool;
 
 use crate::common::{user, world};

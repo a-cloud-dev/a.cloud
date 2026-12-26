@@ -53,7 +53,7 @@ pub async fn poll(
             });
             Ok(Json(body).into_response())
         }
-        Err(acloud_core::Error::NotFound) => {
+        Err(acloud_base::Error::NotFound) => {
             Ok((StatusCode::NOT_FOUND, Json(json!([]))).into_response())
         }
         Err(error) => Err(error.into()),

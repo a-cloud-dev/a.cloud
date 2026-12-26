@@ -4,7 +4,8 @@ use std::sync::Arc;
 
 use acloud_core::access::{TargetKind, TrustContext, ZoneSnapshot, decide, resolve_trust};
 use acloud_core::plugins::{AllowedOutgoing, DEFAULT_COMPONENT_SCOPE};
-use acloud_core::{Cloud, Error};
+use acloud_base::Error;
+use acloud_core::Cloud;
 use acloud_runtime::Guest;
 
 pub(super) struct Networks {

@@ -44,6 +44,7 @@ impl Request {
 
 pub struct Reply {
     pub status: u16,
+    pub head: String,
     pub cookies: Vec<String>,
     pub body: String,
 }
@@ -77,6 +78,7 @@ impl Reply {
 
         Self {
             status,
+            head,
             cookies,
             body: String::from_utf8_lossy(&body).into_owned(),
         }

@@ -1,16 +1,30 @@
-use std::io;
-use std::path::PathBuf;
-use std::time::{Duration, SystemTime, UNIX_EPOCH};
+mod leftovers;
+mod multipart;
+mod sign;
+mod stall;
 
-use acloud_core::transfers::TransferGuard;
-use acloud_core::{BlobStream, Error, RemoteBlobStore, Result, S3Config};
+use std::fmt::{Debug, Formatter};
+use std::ops::Range;
+use std::path::Path;
+use std::sync::Arc;
+use std::sync::atomic::{AtomicU64, Ordering};
+use std::time::Duration;
+
+use acloud_base::{Error, Result};
+use acloud_files::blobs::{Backend, BlobStream, BoxFuture, RemoteBlobs};
 use futures_util::TryStreamExt;
-use laravel::http::client::reqwest::{self, Client, Method, StatusCode};
-use percent_encoding::{AsciiSet, NON_ALPHANUMERIC, utf8_percent_encode};
-use sha2::{Digest, Sha256};
-use tokio::io::AsyncWriteExt;
+use tokio::fs::File;
+use tokio::sync::watch;
+use tokio_util::io::ReaderStream;
 
-const TIMEOUT: Duration = Duration::from_secs(120);
+use laravel::http::client::reqwest::redirect::Policy;
+use laravel::http::client::reqwest::{Body, Client, Method, RequestBuilder, Response, StatusCode};
+use laravel::time::Timestamp;
+use percent_encoding::{AsciiSet, NON_ALPHANUMERIC, utf8_percent_encode};
+use tokio::io::{AsyncReadExt, AsyncSeekExt, SeekFrom};
+use url::Url;
+
+const PART_BYTES: usize = 64 * 1024;
 const UNSIGNED_PAYLOAD: &str = "UNSIGNED-PAYLOAD";
 const EMPTY_SHA256: &str = "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855";
 const PATH_ENCODE: &AsciiSet = &NON_ALPHANUMERIC
@@ -19,298 +33,270 @@ const PATH_ENCODE: &AsciiSet = &NON_ALPHANUMERIC
     .remove(b'.')
     .remove(b'~')
     .remove(b'/');
+const QUERY_ENCODE: &AsciiSet = &NON_ALPHANUMERIC
+    .remove(b'-')
+    .remove(b'_')
+    .remove(b'.')
+    .remove(b'~');
 
-#[derive(Debug)]
+#[derive(Clone, PartialEq, Eq)]
+pub struct S3Config {
+    pub endpoint: String,
+    pub bucket: String,
+    pub region: String,
+    pub prefix: String,
+    pub access_key: String,
+    pub secret_key: String,
+    pub force_path_style: bool,
+}
+
+impl Debug for S3Config {
+    fn fmt(&self, formatter: &mut Formatter<'_>) -> std::fmt::Result {
+        formatter
+            .debug_struct("S3Config")
+            .field("endpoint", &self.endpoint)
+            .field("bucket", &self.bucket)
+            .field("region", &self.region)
+            .field("prefix", &self.prefix)
+            .finish_non_exhaustive()
+    }
+}
+
+impl S3Config {
+    pub fn object_key(&self, hash: &str) -> String {
+        self.prefixed(&format!("blobs/{}/{}/{hash}", &hash[..2], &hash[2..4]))
+    }
+
+    fn prefixed(&self, key: &str) -> String {
+        match self.prefix.trim_matches('/') {
+            "" => key.to_owned(),
+            prefix => format!("{prefix}/{key}"),
+        }
+    }
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct S3Limits {
+    pub connect: Duration,
+    pub idle: Duration,
+    pub part_bytes: u64,
+}
+
+impl Default for S3Limits {
+    fn default() -> Self {
+        Self {
+            connect: Duration::from_secs(10),
+            idle: Duration::from_secs(60),
+            part_bytes: 64 * 1024 * 1024,
+        }
+    }
+}
+
+#[derive(Clone, Debug)]
 pub struct S3BlobStore {
     config: S3Config,
     client: Client,
+    idle: Duration,
+    part_bytes: u64,
+    sent: Arc<AtomicU64>,
 }
 
 impl S3BlobStore {
-    pub fn new(config: S3Config) -> Result<Self> {
+    pub fn new(config: S3Config, limits: S3Limits) -> Result<Self> {
         let client = Client::builder()
-            .timeout(TIMEOUT)
+            .connect_timeout(limits.connect)
             .user_agent("a.cloud-blobs")
+            .redirect(Policy::none())
             .build()
             .map_err(|error| Error::invalid("s3", error.to_string()))?;
-        Ok(Self { config, client })
+        Ok(Self {
+            config,
+            client,
+            idle: limits.idle,
+            part_bytes: limits.part_bytes.max(1),
+            sent: Arc::default(),
+        })
     }
 
-    fn url_and_host(&self, key: &str) -> Result<(String, String, String)> {
-        let endpoint = self.config.endpoint.trim_end_matches('/');
-        let encoded_key = utf8_percent_encode(key, PATH_ENCODE).to_string();
-        let (url, canonical_uri) = if self.config.force_path_style {
-            let uri = format!("/{}/{}", self.config.bucket, encoded_key);
-            (format!("{endpoint}{uri}"), uri)
+    pub fn sent_bytes(&self) -> u64 {
+        self.sent.load(Ordering::Relaxed)
+    }
+
+    fn address(&self, key: &str, query: &[(&str, &str)]) -> Result<Url> {
+        let wrong = || Error::invalid("s3", "S3_ENDPOINT must look like https://s3.example.com");
+        let mut url = Url::parse(&self.config.endpoint).map_err(|_| wrong())?;
+        let host = url.host_str().ok_or_else(wrong)?.to_owned();
+        let bucket = &self.config.bucket;
+        let mut path = url.path().trim_end_matches('/').to_owned();
+        if self.config.force_path_style {
+            path = format!("{path}/{bucket}");
         } else {
-            let uri = format!("/{encoded_key}");
-            let (scheme, rest) = endpoint.split_once("://").ok_or_else(|| {
-                Error::invalid("s3", "S3_ENDPOINT must include http:// or https://")
-            })?;
-            (
-                format!("{scheme}://{}.{rest}{uri}", self.config.bucket),
-                uri,
-            )
-        };
-        let parsed =
-            url::Url::parse(&url).map_err(|error| Error::invalid("s3", error.to_string()))?;
-        let host = match parsed.port() {
-            Some(port) => format!("{}:{port}", parsed.host_str().unwrap_or_default()),
-            None => parsed.host_str().unwrap_or_default().to_owned(),
-        };
-        Ok((url, host, canonical_uri))
-    }
-
-    fn sign_headers(
-        &self,
-        method: &str,
-        canonical_uri: &str,
-        host: &str,
-        payload_hash: &str,
-    ) -> (String, String) {
-        let (amz_date, date_stamp) = utc_timestamps();
-        let canonical_headers =
-            format!("host:{host}\nx-amz-content-sha256:{payload_hash}\nx-amz-date:{amz_date}\n");
-        let signed_headers = "host;x-amz-content-sha256;x-amz-date";
-        let canonical_request = format!(
-            "{method}\n{canonical_uri}\n\n{canonical_headers}\n{signed_headers}\n{payload_hash}"
-        );
-        let scope = format!("{date_stamp}/{}/s3/aws4_request", self.config.region);
-        let string_to_sign = format!(
-            "AWS4-HMAC-SHA256\n{amz_date}\n{scope}\n{}",
-            sha256_hex(canonical_request.as_bytes())
-        );
-        let k_date = hmac_sha256(
-            format!("AWS4{}", self.config.secret_key).as_bytes(),
-            date_stamp.as_bytes(),
-        );
-        let k_region = hmac_sha256(&k_date, self.config.region.as_bytes());
-        let k_service = hmac_sha256(&k_region, b"s3");
-        let k_signing = hmac_sha256(&k_service, b"aws4_request");
-        let signature = hex_lower(&hmac_sha256(&k_signing, string_to_sign.as_bytes()));
-        let auth = format!(
-            "AWS4-HMAC-SHA256 Credential={}/{scope}, SignedHeaders={signed_headers}, Signature={signature}",
-            self.config.access_key
-        );
-        (amz_date, auth)
+            url.set_host(Some(&format!("{bucket}.{host}")))
+                .map_err(|_| wrong())?;
+        }
+        url.set_path(&format!("{path}/{}", utf8_percent_encode(key, PATH_ENCODE)));
+        if !query.is_empty() {
+            url.set_query(Some(&query_string(query)));
+        }
+        Ok(url)
     }
 
     fn request(
         &self,
         method: Method,
-        key: &str,
-        payload_hash: &str,
-    ) -> Result<reqwest::RequestBuilder> {
-        let (url, host, uri) = self.url_and_host(key)?;
-        let (amz_date, auth) = self.sign_headers(method.as_str(), &uri, &host, payload_hash);
+        (key, query): (&str, &[(&str, &str)]),
+    ) -> Result<RequestBuilder> {
+        let url = self.address(key, query)?;
+        let payload = match method {
+            Method::GET | Method::DELETE => EMPTY_SHA256,
+            _ => UNSIGNED_PAYLOAD,
+        };
+        let at = sign::stamp(Timestamp::now());
+        let signed = sign::authorization(&self.config, (&method, &url), payload, &at)?;
         Ok(self
             .client
             .request(method, url)
-            .header("x-amz-date", amz_date)
-            .header("x-amz-content-sha256", payload_hash)
-            .header("authorization", auth))
+            .header("x-amz-date", at)
+            .header("x-amz-content-sha256", payload)
+            .header("authorization", signed))
+    }
+
+    async fn get(&self, hash: &str, range: Option<Range<u64>>) -> Result<Response> {
+        let key = self.config.object_key(hash);
+        let mut request = self.request(Method::GET, (&key, &[]))?;
+        let expected = match range {
+            Some(_) => StatusCode::PARTIAL_CONTENT,
+            None => StatusCode::OK,
+        };
+        if let Some(range) = range {
+            let last = range.end.saturating_sub(1);
+            request = request.header("range", format!("bytes={}-{last}", range.start));
+        }
+        let response = stall::answer(request.send(), self.idle)
+            .await
+            .map_err(|reason| unreadable(&reason))?;
+        match response.status() {
+            StatusCode::NOT_FOUND => Err(Error::NotFound),
+            status if status == expected || status == StatusCode::RANGE_NOT_SATISFIABLE => {
+                Ok(response)
+            }
+            status => Err(unreadable(&format!("GET answered {status}"))),
+        }
+    }
+
+    async fn upload(&self, hash: &str, file: &Path) -> Result<()> {
+        let key = self.config.object_key(hash);
+        let length = tokio::fs::metadata(file).await?.len();
+        if length > self.part_bytes {
+            return self.upload_in_parts(&key, file, length).await;
+        }
+        self.send((&key, &[]), file, (0, length)).await?;
+        Ok(())
+    }
+
+    async fn send(
+        &self,
+        target: (&str, &[(&str, &str)]),
+        file: &Path,
+        (start, length): (u64, u64),
+    ) -> Result<String> {
+        let mut file = File::open(file).await?;
+        file.seek(SeekFrom::Start(start)).await?;
+        let (progress, moved) = watch::channel(());
+        let sent = Arc::clone(&self.sent);
+        let body =
+            ReaderStream::with_capacity(file.take(length), PART_BYTES).inspect_ok(move |part| {
+                sent.fetch_add(part.len() as u64, Ordering::Relaxed);
+                progress.send_replace(());
+            });
+        let request = self
+            .request(Method::PUT, target)?
+            .header("content-type", "application/octet-stream")
+            .header("content-length", length)
+            .body(Body::wrap_stream(body));
+        let response = stall::upload(request.send(), moved, self.idle)
+            .await
+            .map_err(|reason| not_stored(&reason))?;
+        if !response.status().is_success() {
+            return Err(not_stored(&format!("PUT answered {}", response.status())));
+        }
+        response
+            .headers()
+            .get("etag")
+            .and_then(|value| value.to_str().ok())
+            .map(str::to_owned)
+            .ok_or_else(|| not_stored("PUT was answered without a tag"))
+    }
+
+    async fn remove(&self, target: (&str, &[(&str, &str)])) -> Result<()> {
+        let request = self.request(Method::DELETE, target)?;
+        let response = stall::answer(request.send(), self.idle)
+            .await
+            .map_err(|reason| not_stored(&reason))?;
+        match response.status() {
+            StatusCode::NOT_FOUND => Ok(()),
+            status if status.is_success() => Ok(()),
+            status => Err(not_stored(&format!("DELETE answered {status}"))),
+        }
     }
 }
 
-impl RemoteBlobStore for S3BlobStore {
-    fn backend_name(&self) -> &'static str {
-        "s3"
+impl RemoteBlobs for S3BlobStore {
+    fn backend(&self) -> Backend {
+        Backend::S3
     }
 
-    fn put<'a>(
-        &'a self,
-        hash: &'a str,
-        file: PathBuf,
-    ) -> std::pin::Pin<Box<dyn std::future::Future<Output = Result<()>> + Send + 'a>> {
+    fn put<'a>(&'a self, hash: &'a str, file: &'a Path) -> BoxFuture<'a, Result<()>> {
+        Box::pin(self.upload(hash, file))
+    }
+
+    fn read<'a>(&'a self, hash: &'a str, range: Range<u64>) -> BoxFuture<'a, Result<BlobStream>> {
         Box::pin(async move {
-            let key = self.config.object_key(hash);
-            let bytes = tokio::fs::read(&file).await?;
-            let response = self
-                .request(Method::PUT, &key, UNSIGNED_PAYLOAD)?
-                .header("content-type", "application/octet-stream")
-                .body(bytes)
-                .send()
-                .await
-                .map_err(io_error)?;
-            if !response.status().is_success() {
-                return Err(Error::invalid(
-                    "s3",
-                    format!("S3 PUT failed with status {}", response.status()),
-                ));
+            let response = self.get(hash, Some(range)).await?;
+            if response.status() == StatusCode::RANGE_NOT_SATISFIABLE {
+                return Ok(Box::pin(futures_util::stream::empty()) as BlobStream);
             }
-            Ok(())
+            Ok(stall::download(response, self.idle))
         })
     }
 
-    fn get_range<'a>(
-        &'a self,
-        hash: &'a str,
-        start: u64,
-        length: u64,
-        transfer: Option<TransferGuard>,
-    ) -> std::pin::Pin<Box<dyn std::future::Future<Output = Result<BlobStream>> + Send + 'a>> {
+    fn fetch<'a>(&'a self, hash: &'a str) -> BoxFuture<'a, Result<(u64, BlobStream)>> {
         Box::pin(async move {
-            let key = self.config.object_key(hash);
-            let mut builder = self.request(Method::GET, &key, EMPTY_SHA256)?;
-            if length > 0 {
-                let end = start.saturating_add(length.saturating_sub(1));
-                builder = builder.header("range", format!("bytes={start}-{end}"));
-            }
-            let response = builder.send().await.map_err(io_error)?;
-            if response.status() == StatusCode::NOT_FOUND {
-                return Err(Error::NotFound);
-            }
-            if !response.status().is_success() {
-                return Err(Error::invalid(
-                    "s3",
-                    format!("S3 GET failed with status {}", response.status()),
-                ));
-            }
-            let guard = transfer;
-            let stream = response.bytes_stream().map_err(io::Error::other);
-            use futures_util::StreamExt;
-            let guarded = futures_util::stream::unfold(
-                (Box::pin(stream), guard),
-                |(mut inner, hold)| async move {
-                    let item = inner.next().await?;
-                    Some((item, (inner, hold)))
-                },
-            )
-            .fuse();
-            Ok(Box::pin(guarded) as BlobStream)
+            let response = self.get(hash, None).await?;
+            let size = response
+                .content_length()
+                .ok_or_else(|| unreadable("GET was answered without a length"))?;
+            Ok((size, stall::download(response, self.idle)))
         })
     }
 
-    fn download_to_file<'a>(
-        &'a self,
-        hash: &'a str,
-        dest: PathBuf,
-    ) -> std::pin::Pin<Box<dyn std::future::Future<Output = Result<()>> + Send + 'a>> {
-        Box::pin(async move {
-            let key = self.config.object_key(hash);
-            let response = self
-                .request(Method::GET, &key, EMPTY_SHA256)?
-                .send()
-                .await
-                .map_err(io_error)?;
-            if response.status() == StatusCode::NOT_FOUND {
-                return Err(Error::NotFound);
-            }
-            if !response.status().is_success() {
-                return Err(Error::invalid(
-                    "s3",
-                    format!("S3 GET failed with status {}", response.status()),
-                ));
-            }
-            let mut file = tokio::fs::File::create(&dest).await?;
-            let mut stream = response.bytes_stream();
-            use futures_util::StreamExt;
-            while let Some(chunk) = stream.next().await {
-                let data = chunk.map_err(io_error)?;
-                file.write_all(&data).await?;
-            }
-            file.flush().await?;
-            Ok(())
-        })
+    fn delete<'a>(&'a self, hash: &'a str) -> BoxFuture<'a, Result<()>> {
+        Box::pin(async move { self.remove((&self.config.object_key(hash), &[])).await })
     }
 
-    fn delete<'a>(
-        &'a self,
-        hash: &'a str,
-    ) -> std::pin::Pin<Box<dyn std::future::Future<Output = Result<()>> + Send + 'a>> {
-        Box::pin(async move {
-            let key = self.config.object_key(hash);
-            let response = self
-                .request(Method::DELETE, &key, EMPTY_SHA256)?
-                .send()
-                .await
-                .map_err(io_error)?;
-            if response.status() == StatusCode::NOT_FOUND || response.status().is_success() {
-                return Ok(());
-            }
-            Err(Error::invalid(
-                "s3",
-                format!("S3 DELETE failed with status {}", response.status()),
-            ))
-        })
+    fn abort_leftovers(&self, older_than: Duration) -> BoxFuture<'_, Result<u64>> {
+        Box::pin(self.sweep_parts(older_than))
     }
 }
 
-fn io_error(error: reqwest::Error) -> Error {
-    Error::Io(io::Error::other(error.to_string()))
+fn query_string(pairs: &[(&str, &str)]) -> String {
+    let encode = |text: &str| utf8_percent_encode(text, QUERY_ENCODE).to_string();
+    let mut encoded: Vec<String> = pairs
+        .iter()
+        .map(|(name, value)| format!("{}={}", encode(name), encode(value)))
+        .collect();
+    encoded.sort_unstable();
+    encoded.join("&")
 }
 
-fn sha256_hex(data: &[u8]) -> String {
-    hex_lower(&Sha256::digest(data))
+fn not_stored(reason: &str) -> Error {
+    tracing::error!(%reason, "the blob store did not take a change");
+    Error::Storage { is_write: true }
 }
 
-fn hmac_sha256(key: &[u8], data: &[u8]) -> [u8; 32] {
-    let mut padded = [0_u8; 64];
-    if key.len() > 64 {
-        let hashed = Sha256::digest(key);
-        padded[..32].copy_from_slice(&hashed);
-    } else {
-        padded[..key.len()].copy_from_slice(key);
-    }
-    let mut inner = [0x36_u8; 64];
-    let mut outer = [0x5c_u8; 64];
-    for i in 0..64 {
-        inner[i] ^= padded[i];
-        outer[i] ^= padded[i];
-    }
-    let mut hasher = Sha256::new();
-    hasher.update(inner);
-    hasher.update(data);
-    let inner_digest = hasher.finalize();
-    let mut outer_hasher = Sha256::new();
-    outer_hasher.update(outer);
-    outer_hasher.update(inner_digest);
-    let result = outer_hasher.finalize();
-    let mut out = [0_u8; 32];
-    out.copy_from_slice(&result);
-    out
-}
-
-fn hex_lower(bytes: &[u8]) -> String {
-    let mut out = String::with_capacity(bytes.len() * 2);
-    for byte in bytes {
-        use std::fmt::Write;
-        let _ = write!(&mut out, "{byte:02x}");
-    }
-    out
-}
-
-fn utc_timestamps() -> (String, String) {
-    let secs = SystemTime::now()
-        .duration_since(UNIX_EPOCH)
-        .map_or(0, |d| d.as_secs());
-    let days = secs / 86_400;
-    let rem = secs % 86_400;
-    let (year, month, day) = civil_from_days(i64::try_from(days).unwrap_or(0));
-    let hour = rem / 3_600;
-    let minute = (rem % 3_600) / 60;
-    let second = rem % 60;
-    let date = format!("{year:04}{month:02}{day:02}");
-    let full = format!("{date}T{hour:02}{minute:02}{second:02}Z");
-    (full, date)
-}
-
-fn civil_from_days(days_since_epoch: i64) -> (i64, u32, u32) {
-    let z = days_since_epoch + 719_468;
-    let era = if z >= 0 { z } else { z - 146_096 } / 146_097;
-    let doe = u64::try_from(z - era * 146_097).unwrap_or(0);
-    let yoe = (doe - doe / 1_460 + doe / 36_524 - doe / 146_096) / 365;
-    let y = i64::try_from(yoe).unwrap_or(0) + era * 400;
-    let doy = doe - (365 * yoe + yoe / 4 - yoe / 100);
-    let mp = (5 * doy + 2) / 153;
-    let d = doy - (153 * mp + 2) / 5 + 1;
-    let m = if mp < 10 { mp + 3 } else { mp - 9 };
-    let year = y + i64::from(m <= 2);
-    (
-        year,
-        u32::try_from(m).unwrap_or(1),
-        u32::try_from(d).unwrap_or(1),
-    )
+fn unreadable(reason: &str) -> Error {
+    tracing::error!(%reason, "the blob store did not give a blob");
+    Error::Storage { is_write: false }
 }
 
 #[cfg(test)]
@@ -318,17 +304,30 @@ mod tests {
     use super::*;
 
     #[test]
-    fn hmac_sha256_matches_rfc_vector() {
-        let mac = hmac_sha256(b"key", b"The quick brown fox jumps over the lazy dog");
-        assert_eq!(
-            hex_lower(&mac),
-            "f7bc83f430538424b13298e6aa6fb143ef4d59a14946175997479dbc2d1a3cd8"
-        );
-    }
-
-    #[test]
-    fn civil_date_matches_known_epoch() {
-        assert_eq!(civil_from_days(0), (1970, 1, 1));
-        assert_eq!(civil_from_days(20_454), (2026, 1, 1));
+    fn a_bucket_is_part_of_the_path_or_of_the_host() -> Result<()> {
+        for (force_path_style, expected) in [
+            (
+                true,
+                "http://store.test:9000/base/photos/a%20b?uploadId=1%2F2",
+            ),
+            (
+                false,
+                "http://photos.store.test:9000/base/a%20b?uploadId=1%2F2",
+            ),
+        ] {
+            let config = S3Config {
+                endpoint: "http://store.test:9000/base/".to_owned(),
+                bucket: "photos".to_owned(),
+                region: String::new(),
+                prefix: String::new(),
+                access_key: String::new(),
+                secret_key: String::new(),
+                force_path_style,
+            };
+            let store = S3BlobStore::new(config, S3Limits::default())?;
+            let url = store.address("a b", &[("uploadId", "1/2")])?;
+            assert_eq!(url.as_str(), expected);
+        }
+        Ok(())
     }
 }

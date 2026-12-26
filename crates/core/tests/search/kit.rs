@@ -1,7 +1,7 @@
 use std::io::Write;
 
+use acloud_base::secret::unix_now;
 use acloud_core::search::{Answer, Hit, Mode, Patience, Request};
-use acloud_core::secret::unix_now;
 
 pub use crate::common::*;
 

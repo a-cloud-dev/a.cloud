@@ -1,5 +1,6 @@
+use acloud_core::Cloud;
 use acloud_core::files::Put;
-use acloud_core::{BlobStream, Cloud};
+use acloud_files::blobs::BlobStream;
 use app::support::Account;
 use bytes::Bytes;
 use laravel::testing::prelude::*;
@@ -25,7 +26,7 @@ pub async fn save(world: &World, account: &Account, name: &str, content: &'stati
     let stream: BlobStream = Box::pin(futures_util::stream::iter([Ok::<_, std::io::Error>(
         Bytes::from(content),
     )]));
-    let blob = cloud.blobs.store(stream, None).await.expect("blob");
+    let blob = cloud.blobs.store(stream, None, ()).await.expect("blob").0;
     let person = account.user.id;
     let root = cloud.files.root(person).await.expect("root").node.id;
     let written = cloud.files.put(person, Put::new(root, name, blob)).await;

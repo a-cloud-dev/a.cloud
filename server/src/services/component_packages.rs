@@ -17,8 +17,8 @@ pub(crate) enum StagingError {
     Refused(String),
 }
 
-impl From<acloud_core::Error> for StagingError {
-    fn from(error: acloud_core::Error) -> Self {
+impl From<acloud_base::Error> for StagingError {
+    fn from(error: acloud_base::Error) -> Self {
         Self::Component(error.into())
     }
 }

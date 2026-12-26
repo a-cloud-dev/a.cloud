@@ -33,7 +33,7 @@ pub async fn upload_text(ctx: &Ctx<'_>, args: &Args<'_>) -> Outcome {
     let chunks = stream::iter([Ok::<_, std::io::Error>(bytes::Bytes::copy_from_slice(
         content.as_bytes(),
     ))]);
-    let blob = ctx.cloud.files.blobs().store(chunks, None).await?;
+    let (blob, ()) = ctx.cloud.files.blobs().store(chunks, None, ()).await?;
     let mut put = Put::new(parent, name, blob);
     if !args.flag("overwrite") {
         put.condition = Condition::MustNotExist;

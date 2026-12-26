@@ -22,7 +22,7 @@ async fn team_page(env: &Env, members: &[Member]) -> Result<(), CapabilityError>
     ways.register_shared(&by, "page", "p", members).await
 }
 
-async fn old_share(env: &Env, user: Option<i64>, actions: &[&str]) -> acloud_core::Result<()> {
+async fn old_share(env: &Env, user: Option<i64>, actions: &[&str]) -> acloud_base::Result<()> {
     store::old_share(&env.cloud.db, NOTES, PAGE, user, actions).await
 }
 

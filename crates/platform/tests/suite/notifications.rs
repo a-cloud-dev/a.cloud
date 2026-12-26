@@ -1,5 +1,6 @@
 use acloud_core::files::Permissions;
 use acloud_core::iam::{Condition, Effect, Principal, RuleFields};
+use acloud_core::testing::notices::listed;
 
 use crate::drive::{give, own_file, share};
 use crate::everyone::set_disabled;
@@ -8,7 +9,7 @@ use crate::manifest::manifest;
 use crate::staging::stage;
 
 pub(crate) async fn bell(env: &Env, user: i64) -> Vec<String> {
-    let listed = env.cloud.notifications.list(user, 20, None).await.unwrap();
+    let listed = listed(&env.cloud.base, user, None).await.unwrap();
     listed
         .into_iter()
         .map(|one| format!("{} {} {}", one.app, one.title, one.href.unwrap_or_default()))

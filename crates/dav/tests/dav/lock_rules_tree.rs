@@ -1,4 +1,4 @@
-use acloud_core::locks::Unlocked;
+use acloud_core::testing::locks::unlock;
 use axum::http::StatusCode;
 use sqlx::PgPool;
 
@@ -78,7 +78,7 @@ async fn an_editors_lock_on_a_whole_tree_lasts_an_hour_and_never_stops_the_owner
         .create_dir(team.dave.0, team.folder, "dave-dir")
         .await;
     assert!(
-        matches!(dave_write, Err(acloud_core::Error::Locked)),
+        matches!(dave_write, Err(acloud_base::Error::Locked)),
         "other people stay locked out"
     );
 
@@ -95,14 +95,7 @@ async fn an_editors_lock_on_a_whole_tree_lasts_an_hour_and_never_stops_the_owner
         StatusCode::LOCKED,
         "locks themselves still conflict"
     );
-    assert_eq!(
-        h.cloud
-            .locks
-            .unlock(h.user.id, team.folder, None)
-            .await
-            .unwrap(),
-        Unlocked::Released
-    );
+    assert!(unlock(&h.cloud, h.user.id, team.folder).await.unwrap());
     let long = h
         .send(
             "LOCK",
@@ -117,16 +110,17 @@ async fn an_editors_lock_on_a_whole_tree_lasts_an_hour_and_never_stops_the_owner
     );
 }
 
-async fn empty_blob(harness: &Harness) -> acloud_core::StoredBlob {
+async fn empty_blob(harness: &Harness) -> acloud_files::blobs::StoredBlob {
     let chunks =
         futures_util::stream::iter([Ok::<_, std::io::Error>(bytes::Bytes::from_static(b"x"))]);
     harness
         .cloud
         .files
         .blobs()
-        .store(chunks, None)
+        .store(chunks, None, ())
         .await
         .unwrap()
+        .0
 }
 
 #[sqlx::test(migrations = "../core/migrations")]

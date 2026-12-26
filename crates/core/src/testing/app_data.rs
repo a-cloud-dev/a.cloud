@@ -1,6 +1,8 @@
 use sqlx::PgPool;
 
 use crate::Result;
+use acloud_base::notices::FORGET;
+
 use crate::capabilities::APP_DATA;
 
 const OUTLIVES_REMOVAL: &str = "WITH RECURSIVE gone(table_id) AS (
@@ -45,7 +47,7 @@ pub async fn tables_that_take_rows_of_absent_apps(db: &PgPool) -> Result<Vec<Str
 }
 
 fn deleted_from() -> impl Iterator<Item = &'static str> {
-    APP_DATA.iter().filter_map(|statement| {
+    APP_DATA.iter().chain(&FORGET).filter_map(|statement| {
         let table = statement.strip_prefix("DELETE FROM ")?;
         table.split_whitespace().next()
     })

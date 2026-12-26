@@ -1,6 +1,6 @@
 use std::sync::RwLock;
 
-use acloud_core::S3Config;
+use crate::services::s3::S3Config;
 use laravel::config::Section;
 
 #[derive(Clone, Debug, Default)]
@@ -25,7 +25,7 @@ pub fn set_runtime_override(roles: Option<String>, zone: Option<String>) {
     }
 }
 
-#[derive(Clone, Debug, Section)]
+#[derive(Clone, Section)]
 pub struct ClusterConfig {
     #[env("ACLOUD_ROLES", default = "all")]
     pub roles: String,
@@ -51,6 +51,8 @@ pub struct ClusterConfig {
     pub s3_secret_key: Option<String>,
     #[env("S3_FORCE_PATH_STYLE", default = true)]
     pub s3_force_path_style: bool,
+    #[env("S3_COPY_BYTES", default = 10_737_418_240)]
+    pub s3_copy_bytes: u64,
     #[env("EVENT_BUS_URL")]
     pub event_bus_url: Option<String>,
 }

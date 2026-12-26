@@ -247,7 +247,7 @@ pub(crate) async fn remove(
         .uninstall_component(&id, Some(operator.user.id))
         .await
         .map_err(|error| match error {
-            ComponentError::Core(acloud_core::Error::Invalid { reason, .. }) => {
+            ComponentError::Core(acloud_base::Error::Invalid { reason, .. }) => {
                 Failure::from(laravel::abort_with(409, reason))
             }
             ComponentError::Core(error) => error.into(),

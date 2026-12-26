@@ -37,8 +37,6 @@ pub use sessions::{
 pub use sso::{Denial, LinkedIdentity, Links, Resolution, SsoClaims};
 pub use steps::{Step, Steps};
 
-use crate::settings::Settings;
-
 pub(crate) use policy::second_factor_applies;
 
 #[derive(Clone)]
@@ -56,7 +54,7 @@ pub struct Identity {
 }
 
 impl Identity {
-    pub(crate) fn new(db: PgPool, settings: Settings, users: crate::users::Users) -> Self {
+    pub(crate) fn new(db: PgPool, users: crate::users::Users) -> Self {
         Self {
             providers: Providers::new(db.clone()),
             links: Links::new(db.clone(), users),
@@ -66,8 +64,8 @@ impl Identity {
             steps: Steps::new(db.clone()),
             devices: Devices::new(db.clone()),
             notices: Notices::new(db.clone()),
-            audit: Audit::new(db.clone(), settings.clone()),
-            policy: Policy::new(db, settings),
+            audit: Audit::new(db.clone()),
+            policy: Policy::new(db),
         }
     }
 }

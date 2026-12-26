@@ -12,13 +12,13 @@ pub const ISSUER: &str = "a.cloud";
 pub fn code_for(secret: &str, username: &str, offset: i64) -> String {
     wait_clear_of_step_boundary();
     let clock = totp::totp(secret, ISSUER, username).expect("totp");
-    let now = u64::try_from(acloud_core::secret::unix_now() + offset).expect("time");
+    let now = u64::try_from(acloud_base::secret::unix_now() + offset).expect("time");
 
     clock.generate(now).to_string()
 }
 
 fn wait_clear_of_step_boundary() {
-    let into_step = acloud_core::secret::unix_now().rem_euclid(30);
+    let into_step = acloud_base::secret::unix_now().rem_euclid(30);
     if into_step >= 25 {
         let left = u64::try_from(30 - into_step).expect("seconds");
         std::thread::sleep(std::time::Duration::from_secs(left));

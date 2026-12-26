@@ -1,6 +1,6 @@
 use acloud_core::files::Permissions;
-use acloud_core::locks::Unlocked;
 use acloud_core::shares::{NewGrantee, PasswordChange, ShareTerms};
+use acloud_core::testing::locks::unlock;
 use acloud_core::users::UserUpdate;
 use axum::http::StatusCode;
 use sqlx::PgPool;
@@ -180,13 +180,8 @@ async fn unlocking_needs_the_holder_the_file_owner_a_manager_or_an_administrator
         StatusCode::CONFLICT,
         "a token that names no lock releases nothing"
     );
-    assert_eq!(
-        h.cloud
-            .locks
-            .unlock(team.dave.0, team.doc, None)
-            .await
-            .unwrap(),
-        Unlocked::Released,
+    assert!(
+        unlock(&h.cloud, team.dave.0, team.doc).await.unwrap(),
         "a manager breaks the lock deliberately"
     );
     let again = token_of(&relock().await);
@@ -203,13 +198,8 @@ async fn unlocking_needs_the_holder_the_file_owner_a_manager_or_an_administrator
         StatusCode::CONFLICT,
         "a token that names no lock releases nothing"
     );
-    assert_eq!(
-        h.cloud
-            .locks
-            .unlock(h.user.id, team.doc, None)
-            .await
-            .unwrap(),
-        Unlocked::Released,
+    assert!(
+        unlock(&h.cloud, h.user.id, team.doc).await.unwrap(),
         "the owner of the file breaks the lock deliberately"
     );
     assert_eq!(
@@ -281,20 +271,7 @@ async fn an_administrator_breaks_locks_through_the_core(pool: PgPool) {
         quota_bytes: None,
     };
     h.cloud.users.update(root.id, &make_admin).await.unwrap();
-    assert_eq!(
-        h.cloud
-            .locks
-            .unlock(team.carol.0, team.doc, None)
-            .await
-            .unwrap(),
-        Unlocked::NoMatch
-    );
-    assert_eq!(
-        h.cloud.locks.unlock(root.id, team.doc, None).await.unwrap(),
-        Unlocked::Released
-    );
-    assert_eq!(
-        h.cloud.locks.unlock(root.id, team.doc, None).await.unwrap(),
-        Unlocked::NoMatch
-    );
+    assert!(!unlock(&h.cloud, team.carol.0, team.doc).await.unwrap());
+    assert!(unlock(&h.cloud, root.id, team.doc).await.unwrap());
+    assert!(!unlock(&h.cloud, root.id, team.doc).await.unwrap());
 }

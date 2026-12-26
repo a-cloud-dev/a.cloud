@@ -118,6 +118,7 @@ export const enFiles = {
   'upload.keepBoth': 'Keep both',
   'upload.replace': 'Replace',
   'upload.failed': 'Upload failed',
+  'upload.notStored': 'The file could not be stored. Try again later.',
   'upload.cancelled': 'Cancelled',
   'upload.cancel': 'Cancel upload',
   'upload.cancelAll': 'Cancel all',

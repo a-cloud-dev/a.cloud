@@ -1,0 +1,6 @@
+# Debt until the apps crate exists: the blob sweep (sql/blobs/claim_dead_blob.sql) reads
+# plugin_component_artifacts, plugin_component_assets, plugin_blobs and plugin_artwork, which
+# belong to apps, to keep every blob they still name. Apps must then answer that themselves.
+blobs = ["dead_blobs"]
+locks = ["node_locks"]
+properties = ["node_properties"]

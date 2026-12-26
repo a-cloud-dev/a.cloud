@@ -1,6 +1,7 @@
 use std::path::Path;
 use std::time::Duration;
 
+use acloud_core::testing::settings::stored;
 use acloud_core::Cloud;
 use sqlx::PgPool;
 use sqlx::postgres::PgPoolOptions;
@@ -32,6 +33,6 @@ async fn a_node_that_listens_leaves_every_pool_connection_to_its_queries(db: PgP
     tokio::time::sleep(HEARD_WITHIN).await;
 
     for _ in 0..ROUNDS {
-        cloud.settings.get("instance.name").await.unwrap();
+        stored(&cloud.base, "instance.name").await.unwrap();
     }
 }

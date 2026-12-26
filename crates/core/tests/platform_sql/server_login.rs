@@ -1,5 +1,6 @@
 use std::path::Path;
 
+use acloud_core::testing::settings::{store, stored};
 use acloud_core::health::{Status, plugin_storage};
 use acloud_core::testing::plugin_store::drop_roles;
 use acloud_core::testing::{TestDatabase, create_database};
@@ -91,8 +92,8 @@ async fn the_server_changes_rows_and_nothing_else() {
         assert_eq!(refusal(db, statement).await, DENIED, "{statement}");
     }
     assert_eq!(refusal(db, "DROP TABLE settings").await, DENIED);
-    instance.cloud.settings.set("k", "v").await.unwrap();
-    let stored = instance.cloud.settings.get("k").await.unwrap();
+    store(&instance.cloud.base, "k", "v").await.unwrap();
+    let stored = stored(&instance.cloud.base, "k").await.unwrap();
     assert_eq!(stored.as_deref(), Some("v"));
 }
 
@@ -102,7 +103,7 @@ async fn replicas_with_one_key_share_the_login_and_starting_one_leaves_the_other
     let login = ServerLogin::derive(&first.database.url, APP_KEY).unwrap();
 
     let second = open(&first.database.url, first.data.path()).await;
-    first.cloud.settings.set("k", "v").await.unwrap();
+    store(&first.cloud.base, "k", "v").await.unwrap();
     let mut fresh = PgConnection::connect(&login.url()).await.unwrap();
     let user: String = sqlx::query_scalar("SELECT session_user::text")
         .fetch_one(&mut fresh)
@@ -110,7 +111,7 @@ async fn replicas_with_one_key_share_the_login_and_starting_one_leaves_the_other
         .unwrap();
 
     assert_eq!(user, login.role());
-    let seen = second.settings.get("k").await.unwrap();
+    let seen = stored(&second.base, "k").await.unwrap();
     assert_eq!(seen.as_deref(), Some("v"));
 }
 
@@ -131,7 +132,7 @@ async fn one_plain_login_starts_and_an_administrator_login_later_lets_plugins_st
     let data = tempfile::tempdir().unwrap();
 
     let cloud = open(url.as_str(), data.path()).await;
-    cloud.settings.set("k", "v").await.unwrap();
+    store(&cloud.base, "k", "v").await.unwrap();
 
     assert_eq!(cloud.server_database_url(), None);
     let check = plugin_storage(&cloud).await;

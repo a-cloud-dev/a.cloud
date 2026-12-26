@@ -20,6 +20,7 @@ runtime = [
 ]
 
 [dependencies]
+acloud-base.workspace = true
 acloud-api = { workspace = true, optional = true }
 acloud-core = { workspace = true, optional = true }
 bytes = { workspace = true, optional = true }

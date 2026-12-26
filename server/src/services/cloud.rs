@@ -2,8 +2,9 @@ use std::sync::Arc;
 use std::time::Duration;
 
 use acloud_core::transfers::Transfers;
-use acloud_core::{Cloud, CloudConfig as CoreConfig, RemoteBlobStore, most_connections};
+use acloud_core::{Cloud, CloudConfig as CoreConfig, most_connections};
 use acloud_embed::{EndpointSource, HttpEmbedder};
+use acloud_files::blobs::Remote;
 use acloud_plugins::RegistryClient;
 use acloud_runtime::ReadyApps;
 use laravel::config::database::Source;
@@ -12,6 +13,7 @@ use laravel::container::Registrar;
 use laravel::db::DatabaseManager;
 
 use super::extract::Extract;
+use super::s3::{S3BlobStore, S3Limits};
 use super::{Accounts, Avatars, Relay, Thumbnails};
 
 use crate::config::{CloudConfig, ClusterConfig};
@@ -107,8 +109,11 @@ async fn build_cloud(app: &laravel::container::Container) -> laravel::Result<Clo
             .clone()
             .ok_or_else(|| laravel::Error::msg("APP_KEY is missing"))?,
     };
-    let remote_blobs: Option<Arc<dyn RemoteBlobStore>> = match cluster.s3_config() {
-        Some(s3) => Some(Arc::new(super::s3::S3BlobStore::new(s3)?)),
+    let remote_blobs = match cluster.s3_config() {
+        Some(s3) => Some(Remote {
+            store: Arc::new(S3BlobStore::new(s3, S3Limits::default())?),
+            copy_bytes: cluster.s3_copy_bytes,
+        }),
         None => None,
     };
     let mut cloud = open_with(core, remote_blobs, cluster.event_bus_url.clone()).await?;
@@ -178,7 +183,7 @@ pub async fn open(config: CoreConfig) -> laravel::Result<Cloud> {
 
 pub async fn open_with(
     config: CoreConfig,
-    remote_blobs: Option<Arc<dyn RemoteBlobStore>>,
+    remote_blobs: Option<Remote>,
     event_bus_url: Option<String>,
 ) -> laravel::Result<Cloud> {
     let runtime = tokio::runtime::Handle::current();

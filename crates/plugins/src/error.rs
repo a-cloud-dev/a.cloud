@@ -16,7 +16,7 @@ pub enum PluginError {
     Runtime(String),
     #[cfg(feature = "runtime")]
     #[error(transparent)]
-    Core(#[from] acloud_core::Error),
+    Core(#[from] acloud_base::Error),
 }
 
 pub type Result<T> = std::result::Result<T, PluginError>;

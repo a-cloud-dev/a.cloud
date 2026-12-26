@@ -1,10 +1,10 @@
-use acloud_core::client_body;
+use acloud_base::client_body;
 use acloud_core::files::{Put, Written};
 use axum::body::Body;
 use axum::http::StatusCode;
 use axum::response::Response;
 
-use acloud_core::locks::Probe;
+use acloud_files::locks::{Spot, require_free};
 
 use crate::conditions::{check_write, needs_lookup, write_condition};
 use crate::error::DavError;
@@ -78,15 +78,13 @@ async fn prepare(call: &Call) -> Result<(i64, Option<i64>), DavError> {
         check_write(headers, existing.as_ref())?;
     }
     if is_large {
-        let probe = existing
+        let spot = existing
             .as_ref()
-            .map_or(Probe::creating_in(parent.node.id), |entry| {
-                Probe::node(entry.node.id)
+            .map_or(Spot::NewIn(parent.node.id), |entry| {
+                Spot::Node(entry.node.id)
             });
-        call.cloud()
-            .locks
-            .require_free(call.user_id(), &call.holder(), &[probe])
-            .await?;
+        let mut c = call.cloud().base.connection().await?;
+        require_free(&mut c, &call.ctx(), &[spot]).await?;
     }
     let etag = existing.as_ref().map(|entry| entry.node.etag.as_str());
     check_if(call, &[Subject::new(&call.route.segments, etag)]).await?;
@@ -97,10 +95,10 @@ async fn named_quota(call: &Call, parent_id: i64, error: DavError) -> DavError {
     match call
         .cloud()
         .files
-        .name_quota(parent_id, acloud_core::Error::QuotaExceeded)
+        .name_quota(parent_id, acloud_base::Error::QuotaExceeded)
         .await
     {
-        acloud_core::Error::TeamFolderFull(name) => DavError::insufficient_storage_for(&name),
+        acloud_base::Error::TeamFolderFull(name) => DavError::insufficient_storage_for(&name),
         _ => error,
     }
 }
@@ -121,7 +119,7 @@ async fn store_and_put(
     let _transfer = call.transfer()?;
     let (stored, digest) = files
         .blobs()
-        .store_tapped(
+        .store(
             client_body(body.into_data_stream()),
             limit,
             Digest::from_headers(headers),

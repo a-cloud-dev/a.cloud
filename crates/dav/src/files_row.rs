@@ -1,5 +1,5 @@
 use acloud_core::files::Entry;
-use acloud_core::properties::DeadProperty;
+use acloud_files::properties::Property;
 
 use crate::files_row_extras::{lock_discovery, write_dead_property};
 use crate::permissions::{dav_permissions, share_permissions};
@@ -23,10 +23,10 @@ const PREVIEW_MIMES: [&str; 6] = [
     "image/tiff",
 ];
 
-pub(crate) const NO_DEAD: &[DeadProperty] = &[];
+pub(crate) const NO_DEAD: &[Property] = &[];
 
 pub(crate) struct FileRow<'a> {
-    pub dead: &'a [DeadProperty],
+    pub dead: &'a [Property],
     pub entry: &'a Entry,
     pub prefix: &'a str,
     pub name: &'a str,

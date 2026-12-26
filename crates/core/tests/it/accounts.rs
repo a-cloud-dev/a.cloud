@@ -1,4 +1,5 @@
-use acloud_core::Error;
+use acloud_base::{Db, Error, first_setting};
+use acloud_core::testing::settings::{store, stored};
 use acloud_core::users::{NewUser, UserUpdate};
 use sqlx::PgPool;
 
@@ -219,11 +220,18 @@ async fn groups_validate_members_and_reject_unknown_ids(db: PgPool) {
         Err(Error::NotFound)
     ));
     assert_eq!(w.cloud.groups.list().await.unwrap()[0].member_count, 1);
-    w.cloud.settings.set("k", "v").await.unwrap();
+    store(&w.cloud.base, "k", "v").await.unwrap();
     assert_eq!(
-        w.cloud.settings.get("k").await.unwrap().as_deref(),
+        stored(&w.cloud.base, "k").await.unwrap().as_deref(),
         Some("v")
     );
+}
+
+async fn first(db: &Db, key: &str, value: &str) -> acloud_base::Result<String> {
+    let mut tx = db.begin();
+    let kept = first_setting(&mut tx, key, value).await?;
+    tx.commit().await?;
+    Ok(kept)
 }
 
 #[sqlx::test]
@@ -231,11 +239,9 @@ async fn insert_if_absent_is_atomic_across_concurrent_callers(db: PgPool) {
     let w = world(db);
     let mut tasks = Vec::new();
     for index in 0..24 {
-        let settings = w.cloud.settings.clone();
+        let db = w.cloud.base.clone();
         tasks.push(tokio::spawn(async move {
-            settings
-                .insert_if_absent("instance_id", &format!("candidate-{index}"))
-                .await
+            first(&db, "instance_id", &format!("candidate-{index}")).await
         }));
     }
     let mut seen = std::collections::HashSet::new();
@@ -243,14 +249,10 @@ async fn insert_if_absent_is_atomic_across_concurrent_callers(db: PgPool) {
         seen.insert(task.await.unwrap().unwrap());
     }
     assert_eq!(seen.len(), 1);
-    let stored = w.cloud.settings.get("instance_id").await.unwrap().unwrap();
+    let stored = stored(&w.cloud.base, "instance_id").await.unwrap().unwrap();
     assert!(seen.contains(&stored));
     assert_eq!(
-        w.cloud
-            .settings
-            .insert_if_absent("instance_id", "later")
-            .await
-            .unwrap(),
+        first(&w.cloud.base, "instance_id", "later").await.unwrap(),
         stored
     );
 }

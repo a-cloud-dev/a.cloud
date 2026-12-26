@@ -1,4 +1,5 @@
-use acloud_core::Error;
+use acloud_base::Error;
+use acloud_files::uploads::Upload;
 use bytes::Bytes;
 use sqlx::PgPool;
 
@@ -10,22 +11,26 @@ fn body(
     futures_util::stream::iter([Ok(Bytes::from(text))])
 }
 
+fn upload(person: i64, name: &str) -> Upload<'_> {
+    Upload { person, name }
+}
+
 #[sqlx::test]
 async fn chunks_assemble_in_numeric_order_and_the_folder_disappears_when_finished(db: PgPool) {
     let w = world(db);
     let up = &w.cloud.uploads;
-    up.begin(1, "u-1").await.unwrap();
+    up.begin(upload(1, "u-1")).await.unwrap();
     assert!(matches!(
-        up.begin(1, "u-1").await,
+        up.begin(upload(1, "u-1")).await,
         Err(Error::AlreadyExists(_))
     ));
     for (name, text) in [("10", "c"), ("2", "b"), ("1", "a")] {
-        up.put_chunk(1, "u-1", name, body(text), None)
+        up.put_chunk(upload(1, "u-1"), name, body(text), None)
             .await
             .unwrap();
     }
     let names: Vec<_> = up
-        .chunks(1, "u-1")
+        .chunks(upload(1, "u-1"))
         .await
         .unwrap()
         .into_iter()
@@ -33,37 +38,45 @@ async fn chunks_assemble_in_numeric_order_and_the_folder_disappears_when_finishe
         .collect();
     assert_eq!(names, ["1", "2", "10"]);
     assert!(matches!(
-        up.assemble(1, "u-1", Some(9), None).await,
+        up.assemble(upload(1, "u-1"), Some(9), None).await,
         Err(Error::Invalid { .. })
     ));
-    let blob = up.assemble(1, "u-1", Some(3), None).await.unwrap();
+    let blob = up.assemble(upload(1, "u-1"), Some(3), None).await.unwrap();
     assert_eq!(blob.size, 3);
     assert_eq!(
-        std::fs::read(w.cloud.files.blobs().path(&blob.hash).unwrap()).unwrap(),
+        std::fs::read(w.cloud.files.blobs().local(&blob.hash).await.unwrap()).unwrap(),
         b"abc"
     );
-    up.finish(1, "u-1").await.unwrap();
-    assert!(matches!(up.chunks(1, "u-1").await, Err(Error::NotFound)));
+    up.abort(upload(1, "u-1")).await.unwrap();
+    assert!(matches!(
+        up.chunks(upload(1, "u-1")).await,
+        Err(Error::NotFound)
+    ));
 }
 
 #[sqlx::test]
 async fn lexical_order_applies_when_names_are_not_all_numeric(db: PgPool) {
     let w = world(db);
     let up = &w.cloud.uploads;
-    up.begin(1, "u").await.unwrap();
+    up.begin(upload(1, "u")).await.unwrap();
     for name in ["b", "10", "a"] {
-        up.put_chunk(1, "u", name, body("x"), None).await.unwrap();
+        up.put_chunk(upload(1, "u"), name, body("x"), None)
+            .await
+            .unwrap();
     }
     let names: Vec<_> = up
-        .chunks(1, "u")
+        .chunks(upload(1, "u"))
         .await
         .unwrap()
         .into_iter()
         .map(|chunk| chunk.name)
         .collect();
     assert_eq!(names, ["10", "a", "b"]);
-    up.abort(1, "u").await.unwrap();
-    assert!(matches!(up.abort(1, "u").await, Err(Error::NotFound)));
+    up.abort(upload(1, "u")).await.unwrap();
+    assert!(matches!(
+        up.abort(upload(1, "u")).await,
+        Err(Error::NotFound)
+    ));
 }
 
 #[sqlx::test]
@@ -73,26 +86,30 @@ async fn traversal_and_odd_names_are_rejected_before_touching_disk(db: PgPool) {
     let long = "a".repeat(129);
     for bad in ["", "..", "../x", "a/b", "a.b", "a b", long.as_str(), "ü"] {
         assert!(
-            matches!(up.begin(1, bad).await, Err(Error::Invalid { .. })),
+            matches!(up.begin(upload(1, bad)).await, Err(Error::Invalid { .. })),
             "{bad:?}"
         );
         assert!(matches!(
-            up.chunks(1, bad).await,
+            up.chunks(upload(1, bad)).await,
             Err(Error::Invalid { .. })
         ));
         assert!(matches!(
-            up.assemble(1, bad, None, None).await,
+            up.assemble(upload(1, bad), None, None).await,
             Err(Error::Invalid { .. })
         ));
-        assert!(matches!(up.abort(1, bad).await, Err(Error::Invalid { .. })));
         assert!(matches!(
-            up.put_chunk(1, "ok", bad, body("x"), None).await,
+            up.abort(upload(1, bad)).await,
+            Err(Error::Invalid { .. })
+        ));
+        assert!(matches!(
+            up.put_chunk(upload(1, "ok"), bad, body("x"), None).await,
             Err(Error::Invalid { .. })
         ));
     }
-    up.begin(1, "ok").await.unwrap();
+    up.begin(upload(1, "ok")).await.unwrap();
     assert!(matches!(
-        up.put_chunk(1, "ok", "../../escape", body("x"), None).await,
+        up.put_chunk(upload(1, "ok"), "../../escape", body("x"), None)
+            .await,
         Err(Error::Invalid { .. })
     ));
     assert!(!w._dir.path().join("escape").exists());
@@ -102,13 +119,15 @@ async fn traversal_and_odd_names_are_rejected_before_touching_disk(db: PgPool) {
 async fn chunk_limits_cover_all_chunks_and_leave_no_partial_files(db: PgPool) {
     let w = world(db);
     let up = &w.cloud.uploads;
-    up.begin(1, "u").await.unwrap();
-    up.put_chunk(1, "u", "1", body("abcd"), Some(6))
+    up.begin(upload(1, "u")).await.unwrap();
+    up.put_chunk(upload(1, "u"), "1", body("abcd"), Some(6))
         .await
         .unwrap();
-    let over = up.put_chunk(1, "u", "2", body("abc"), Some(6)).await;
+    let over = up
+        .put_chunk(upload(1, "u"), "2", body("abc"), Some(6))
+        .await;
     assert!(matches!(over, Err(Error::QuotaExceeded)));
-    up.put_chunk(1, "u", "1", body("abcdef"), Some(6))
+    up.put_chunk(upload(1, "u"), "1", body("abcdef"), Some(6))
         .await
         .unwrap();
     let listing: Vec<_> = std::fs::read_dir(w._dir.path().join("uploads/1/u"))
@@ -116,7 +135,7 @@ async fn chunk_limits_cover_all_chunks_and_leave_no_partial_files(db: PgPool) {
         .collect();
     assert_eq!(listing.len(), 1);
     assert!(matches!(
-        up.assemble(1, "u", None, Some(3)).await,
+        up.assemble(upload(1, "u"), None, Some(3)).await,
         Err(Error::QuotaExceeded)
     ));
 }
@@ -125,53 +144,68 @@ async fn chunk_limits_cover_all_chunks_and_leave_no_partial_files(db: PgPool) {
 async fn stale_uploads_are_swept_after_a_day(db: PgPool) {
     let w = world(db);
     let up = &w.cloud.uploads;
-    up.begin(7, "old").await.unwrap();
-    up.begin(7, "fresh").await.unwrap();
-    assert_eq!(up.sweep_stale().await.unwrap(), 0);
+    up.begin(upload(7, "old")).await.unwrap();
+    up.begin(upload(7, "fresh")).await.unwrap();
+    assert_eq!(up.sweep().await.unwrap(), 0);
     let day_and_more = std::time::SystemTime::now() - std::time::Duration::from_secs(25 * 3600);
     let folder = std::fs::File::open(w._dir.path().join("uploads/7/old")).unwrap();
     folder.set_modified(day_and_more).unwrap();
-    assert_eq!(up.sweep_stale().await.unwrap(), 1);
-    assert!(up.chunks(7, "fresh").await.is_ok());
-    assert!(matches!(up.chunks(7, "old").await, Err(Error::NotFound)));
+    assert_eq!(up.sweep().await.unwrap(), 1);
+    assert!(up.chunks(upload(7, "fresh")).await.is_ok());
+    assert!(matches!(
+        up.chunks(upload(7, "old")).await,
+        Err(Error::NotFound)
+    ));
 }
 
 #[sqlx::test]
 async fn assemble_keeps_the_chunks_until_the_caller_finishes(db: PgPool) {
     let w = world(db);
     let up = &w.cloud.uploads;
-    up.begin(1, "u").await.unwrap();
-    up.put_chunk(1, "u", "1", body("abc"), None).await.unwrap();
-    let first = up.assemble(1, "u", Some(3), None).await.unwrap();
-    let second = up.assemble(1, "u", Some(3), None).await.unwrap();
+    up.begin(upload(1, "u")).await.unwrap();
+    up.put_chunk(upload(1, "u"), "1", body("abc"), None)
+        .await
+        .unwrap();
+    let first = up.assemble(upload(1, "u"), Some(3), None).await.unwrap();
+    let second = up.assemble(upload(1, "u"), Some(3), None).await.unwrap();
     assert_eq!(first, second);
-    assert_eq!(up.chunks(1, "u").await.unwrap().len(), 1);
-    up.finish(1, "u").await.unwrap();
-    up.finish(1, "u").await.unwrap();
-    assert!(matches!(up.chunks(1, "u").await, Err(Error::NotFound)));
+    assert_eq!(up.chunks(upload(1, "u")).await.unwrap().len(), 1);
+    up.abort(upload(1, "u")).await.unwrap();
+    assert!(matches!(
+        up.abort(upload(1, "u")).await,
+        Err(Error::NotFound)
+    ));
+    assert!(matches!(
+        up.chunks(upload(1, "u")).await,
+        Err(Error::NotFound)
+    ));
 }
 
 #[sqlx::test]
 async fn delete_chunk_removes_one_chunk_validates_names_and_reports_missing(db: PgPool) {
     let w = world(db);
     let up = &w.cloud.uploads;
-    up.begin(1, "u").await.unwrap();
-    up.put_chunk(1, "u", "1", body("a"), None).await.unwrap();
-    up.put_chunk(1, "u", "2", body("b"), None).await.unwrap();
-    up.delete_chunk(1, "u", "1").await.unwrap();
+    up.begin(upload(1, "u")).await.unwrap();
+    up.put_chunk(upload(1, "u"), "1", body("a"), None)
+        .await
+        .unwrap();
+    up.put_chunk(upload(1, "u"), "2", body("b"), None)
+        .await
+        .unwrap();
+    up.delete_chunk(upload(1, "u"), "1").await.unwrap();
     assert!(matches!(
-        up.delete_chunk(1, "u", "1").await,
+        up.delete_chunk(upload(1, "u"), "1").await,
         Err(Error::NotFound)
     ));
     assert!(matches!(
-        up.delete_chunk(1, "nope", "1").await,
+        up.delete_chunk(upload(1, "nope"), "1").await,
         Err(Error::NotFound)
     ));
     for bad in ["", "..", "../u", "a/b"] {
         assert!(matches!(
-            up.delete_chunk(1, "u", bad).await,
+            up.delete_chunk(upload(1, "u"), bad).await,
             Err(Error::Invalid { .. })
         ));
     }
-    assert_eq!(up.chunks(1, "u").await.unwrap().len(), 1);
+    assert_eq!(up.chunks(upload(1, "u")).await.unwrap().len(), 1);
 }

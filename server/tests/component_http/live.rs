@@ -1,12 +1,12 @@
 use std::time::{Duration, Instant};
 
-use acloud_core::BlobStream;
 use acloud_core::Cloud;
 use acloud_core::access::{ExposurePolicy, OutsideUi, TargetKind};
 use acloud_core::capabilities::Room;
 use acloud_core::files::{Permissions, Put};
 use acloud_core::shares::{NewGrantee, PasswordChange, ShareTerms};
 use acloud_core::users::UserUpdate;
+use acloud_files::blobs::BlobStream;
 use app::support::Account;
 use axum::body::{Body, BodyDataStream};
 use axum::http::Request;
@@ -55,7 +55,7 @@ async fn save(world: &World, account: &Account) -> i64 {
     let stream: BlobStream = Box::pin(futures_util::stream::iter([Ok::<_, std::io::Error>(
         Bytes::from("text"),
     )]));
-    let blob = cloud.blobs.store(stream, None).await.expect("blob");
+    let blob = cloud.blobs.store(stream, None, ()).await.expect("blob").0;
     let person = account.user.id;
     let root = cloud.files.root(person).await.expect("root").node.id;
     let written = cloud

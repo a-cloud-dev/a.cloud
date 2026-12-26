@@ -142,6 +142,41 @@ route = "/files"
 control = "Upload button and drag and drop"
 
 [[feature]]
+id = "files.remote-storage"
+area = "files"
+title = "Keep file content in S3 compatible storage, with a clear message when it does not answer"
+status = "done"
+endpoints = ["PUT /files", "GET /files/{id}/content"]
+tests = [
+  "server/tests/remote_blobs.rs::a_picture_that_lies_only_in_remote_storage_has_a_thumbnail",
+  "server/tests/remote_blobs.rs::files_in_remote_storage_are_backed_up",
+  "server/tests/remote_blobs.rs::a_store_that_refuses_is_a_server_error_in_the_browser_and_for_sync",
+  "server/tests/s3_store.rs::an_upload_that_takes_longer_than_the_idle_time_stays_alive",
+  "server/tests/s3_store.rs::a_store_that_falls_silent_ends_a_download",
+  "server/tests/s3_store.rs::a_large_file_is_stored_in_parts_and_read_back",
+  "server/tests/s3_store.rs::the_parts_of_a_broken_upload_are_removed_and_it_is_not_reported_as_stored",
+  "server/tests/s3_store.rs::the_parts_of_an_upload_the_person_left_are_removed",
+  "server/tests/s3_copies.rs::the_copy_used_longest_ago_makes_room_first",
+  "server/tests/s3_copies.rs::a_copy_in_use_stays_and_makes_room_once_it_is_released",
+  "server/tests/s3_copies.rs::a_file_larger_than_the_limit_goes_right_after_use_and_pushes_nothing_out",
+  "server/tests/s3_copies.rs::two_readers_of_one_file_fetch_it_once",
+  "server/tests/s3_copies.rs::two_processes_share_one_folder_of_copies",
+  "server/tests/s3_copies.rs::a_thumbnail_that_exists_needs_no_original",
+  "server/tests/s3_fetches.rs::only_a_few_files_are_fetched_at_a_time",
+  "server/tests/s3_fetches.rs::a_file_on_its_way_already_counts",
+  "server/tests/s3_fetches.rs::content_that_is_not_what_was_asked_for_is_never_kept",
+  "server/tests/s3_fetches.rs::whoever_waits_for_a_file_fails_with_the_first_failure",
+  "server/tests/s3_fetches.rs::a_file_the_store_did_not_take_is_not_in_the_folder",
+  "server/tests/s3_fetches.rs::one_visitor_does_not_keep_the_others_waiting",
+  "server/tests/s3_store.rs::an_answer_that_is_not_from_the_store_counts_as_a_failure",
+  "server/tests/s3_memory.rs::a_large_file_goes_to_s3_and_back_without_being_held_in_memory",
+  "crates/core/tests/it/stored_again.rs::a_file_uploaded_again_while_the_sweep_removes_it_from_remote_storage_stays",
+]
+[feature.ui]
+route = "/files"
+control = "Upload panel"
+
+[[feature]]
 id = "files.download"
 area = "files"
 title = "Download files with range requests"
@@ -647,7 +682,7 @@ area = "files"
 title = "A selection of files and folders downloads as one zip, and nobody can download another person's files"
 status = "done"
 endpoints = ["GET /files/archive"]
-tests = ["server/tests/archive.rs::files_and_folders_download_as_one_zip", "server/tests/archive.rs::nobody_downloads_another_persons_files_as_a_zip", "server/tests/archive.rs::a_zip_names_the_files_it_leaves_out_because_they_may_not_be_read"]
+tests = ["server/tests/archive.rs::files_and_folders_download_as_one_zip", "server/tests/archive.rs::nobody_downloads_another_persons_files_as_a_zip", "server/tests/archive.rs::a_zip_names_the_files_it_leaves_out_because_they_may_not_be_read", "server/tests/archive.rs::a_right_taken_away_in_the_middle_ends_with_the_next_file", "server/tests/archive_stream.rs::an_archive_needs_no_temporary_folder", "server/tests/archive_stream.rs::a_source_that_breaks_off_does_not_look_like_a_whole_archive", "server/tests/archive_stream.rs::reading_stops_when_the_person_leaves", "server/tests/archive_stream.rs::a_large_archive_is_not_held_in_memory", "server/tests/remote_blobs.rs::an_archive_that_nobody_reads_any_more_holds_no_copy"]
 [feature.ui]
 route = "/files"
 control = "Download in the selection bar"

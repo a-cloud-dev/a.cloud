@@ -1,4 +1,5 @@
-use acloud_core::{Cloud, Error};
+use acloud_base::Error;
+use acloud_core::Cloud;
 use axum::http::{HeaderMap, Method};
 use axum::response::Response;
 use laravel::prelude::*;
@@ -10,7 +11,7 @@ use super::file_content::{Delivery, client_of};
 use super::file_thumbnails::{Rendition, thumbnail_response};
 use super::public_shares::is_open;
 use crate::http::Result;
-use crate::services::Thumbnails;
+use crate::services::{Thumbnails, Visitor};
 use crate::support::content::{Stored, respond};
 use crate::support::public_tree;
 
@@ -48,6 +49,7 @@ pub async fn thumbnail(
     session: Session,
     cloud: Inject<Cloud>,
     thumbnails: Inject<Thumbnails>,
+    address: Option<Extension<ClientAddress>>,
     headers: HeaderMap,
 ) -> Result<Response> {
     if !is_open(&cloud, &session, &token).await? {
@@ -55,5 +57,6 @@ pub async fn thumbnail(
     }
     let found = public_tree::find(&cloud, &token, id).await?;
 
-    thumbnail_response(&cloud, &thumbnails, &found.entry.node, &rendition, &headers).await
+    let by = (&*thumbnails, Visitor::Address(client_of(address)));
+    thumbnail_response(&cloud, by, &found.entry.node, &rendition, &headers).await
 }

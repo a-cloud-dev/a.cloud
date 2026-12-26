@@ -1,4 +1,4 @@
-use acloud_core::Error;
+use acloud_base::Error;
 use acloud_core::users::UserFilter;
 use acloud_core::users::import::parse;
 use acloud_core::users::invitations::NewInvitation;

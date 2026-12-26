@@ -29,7 +29,12 @@ async fn put_photo(cloud: &Cloud, person: i64) {
     let root = cloud.files.root(person).await.expect("root").node.id;
     let bytes = bytes::Bytes::from_static(b"picture");
     let stream = futures_util::stream::iter([Ok::<_, std::io::Error>(bytes)]);
-    let blob = cloud.files.blobs().store(stream, None).await.expect("blob");
+    let (blob, _) = cloud
+        .files
+        .blobs()
+        .store(stream, None, ())
+        .await
+        .expect("blob");
     let photo = acloud_core::files::Put::new(root, "photo.png", blob);
     cloud.files.put(person, photo).await.expect("photo");
 }

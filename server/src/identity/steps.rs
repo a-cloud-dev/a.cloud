@@ -14,7 +14,7 @@ pub async fn begin(
     step: Step,
     user_id: Option<i64>,
     content: &(impl Serialize + Sync),
-) -> acloud_core::Result<()> {
+) -> acloud_base::Result<()> {
     abandon(session, cloud, step).await?;
     let token = cloud.identity.steps.begin(step, user_id, content).await?;
     session.put(&key(step), token);
@@ -25,7 +25,7 @@ pub async fn current<T>(
     session: &Session,
     cloud: &Cloud,
     step: Step,
-) -> acloud_core::Result<Option<T>>
+) -> acloud_base::Result<Option<T>>
 where
     T: DeserializeOwned + Send + Unpin + 'static,
 {
@@ -35,7 +35,7 @@ where
     }
 }
 
-pub async fn take<T>(session: &Session, cloud: &Cloud, step: Step) -> acloud_core::Result<Option<T>>
+pub async fn take<T>(session: &Session, cloud: &Cloud, step: Step) -> acloud_base::Result<Option<T>>
 where
     T: DeserializeOwned + Send + Unpin + 'static,
 {
@@ -45,7 +45,7 @@ where
     }
 }
 
-pub async fn abandon(session: &Session, cloud: &Cloud, step: Step) -> acloud_core::Result<()> {
+pub async fn abandon(session: &Session, cloud: &Cloud, step: Step) -> acloud_base::Result<()> {
     match session.pull::<String>(&key(step)) {
         Some(token) => cloud.identity.steps.drop(&token).await,
         None => Ok(()),

@@ -1,6 +1,6 @@
 use std::collections::{HashMap, HashSet};
 
-use acloud_core::locks::Lock;
+use acloud_files::locks::{Lock, Spot, applying};
 
 use crate::error::DavError;
 use crate::path::encode_path;
@@ -51,42 +51,45 @@ pub(crate) fn write_active(lock: &Lock, root_href: &str, show_token: bool, out: 
     out.push_str("</d:href></d:lockroot></d:activelock>");
 }
 
-async fn anchor(call: &Call, segments: &[String]) -> Result<Option<(i64, bool)>, DavError> {
+async fn spot(call: &Call, segments: &[String]) -> Result<Option<Spot>, DavError> {
     if let Some(entry) = find(call, segments).await? {
-        return Ok(Some((entry.node.id, true)));
+        return Ok(Some(Spot::Node(entry.node.id)));
     }
     let Some((_, parent)) = segments.split_last() else {
         return Ok(None);
     };
     Ok(find(call, parent)
         .await?
-        .map(|entry| (entry.node.id, false)))
+        .map(|entry| Spot::NewIn(entry.node.id)))
 }
 
 async fn live_tokens(
     call: &Call,
     pairs: Vec<(Vec<String>, String)>,
 ) -> Result<HashSet<(String, Vec<String>)>, DavError> {
-    let mut anchors: HashMap<Vec<String>, Option<(i64, bool)>> = HashMap::new();
-    let mut live = HashSet::new();
+    let mut spots: HashMap<Vec<String>, Option<Spot>> = HashMap::new();
+    let mut asked = Vec::with_capacity(pairs.len());
+    let mut named = Vec::with_capacity(pairs.len());
     for (segments, token) in pairs {
-        if !anchors.contains_key(&segments) {
-            let found = anchor(call, &segments).await?;
-            anchors.insert(segments.clone(), found);
+        if !spots.contains_key(&segments) {
+            let found = spot(call, &segments).await?;
+            spots.insert(segments.clone(), found);
         }
-        let Some(Some((node_id, is_own))) = anchors.get(&segments) else {
-            continue;
-        };
-        if call
-            .cloud()
-            .locks
-            .token_applies(&token, *node_id, *is_own)
-            .await?
-        {
-            live.insert((token, segments));
+        if let Some(Some(spot)) = spots.get(&segments) {
+            asked.push((*spot, token.clone()));
+            named.push((token, segments));
         }
     }
-    Ok(live)
+    if asked.is_empty() {
+        return Ok(HashSet::new());
+    }
+    let mut c = call.cloud().base.connection().await?;
+    let live = applying(&mut c, &asked).await?;
+    Ok(named
+        .into_iter()
+        .zip(live)
+        .filter_map(|(pair, is_live)| is_live.then_some(pair))
+        .collect())
 }
 
 pub(crate) async fn check_if(call: &Call, subjects: &[Subject]) -> Result<(), DavError> {

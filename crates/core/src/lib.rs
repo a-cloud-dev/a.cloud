@@ -4,14 +4,11 @@ mod attempts;
 pub use attempts::address_key;
 pub mod backup;
 mod batches;
-mod blobs;
 pub mod capabilities;
-mod client_body;
-pub use client_body::{BrokenBody, client_body};
 mod connection_room;
-mod error;
 pub mod events;
 pub mod files;
+mod gate;
 pub mod groups;
 pub mod health;
 pub mod hidden;
@@ -20,24 +17,17 @@ pub mod iam;
 pub mod identity;
 pub mod instance;
 pub mod jobs;
-pub mod locks;
 pub mod net;
 pub mod news;
 pub mod notifications;
 pub mod outgoing;
 mod passwords;
-mod pipeline;
 pub mod plugins;
 mod pools;
-pub mod transfers;
-pub use pipeline::{BlobStream, Tap};
 pub mod profile;
-pub mod properties;
 pub mod search;
-pub mod secret;
 pub mod security_overview;
 mod server_login;
-pub mod settings;
 pub mod shares;
 pub mod storage_summary;
 pub mod teams;
@@ -46,24 +36,22 @@ pub mod testing;
 pub mod throttle;
 pub mod tokens;
 mod transactions;
-pub mod uploads;
+pub mod transfers;
 pub mod users;
 
 use std::path::{Path, PathBuf};
-use std::sync::Arc;
 use std::time::Duration;
 
+use acloud_base::{Db, Error, Result, error, secret};
+use acloud_files::blobs::{Blobs, Remote};
+use acloud_files::uploads::Uploads;
 use sqlx::postgres::PgPoolOptions;
 use sqlx::{Connection, PgConnection, PgPool};
 
-pub use blobs::{BlobBackend, Blobs, RemoteBlobStore, S3Config, StoredBlob};
 pub use connection_room::most_connections;
-pub use error::{Error, Result};
 pub use server_login::ServerLogin;
 
 pub use events::{CHANNEL_PLUGINS_CHANGED, CHANNEL_SUITE_EVENTS, EventBus, EventEnvelope};
-
-use properties::Properties;
 
 use agents::Agents;
 use backup::Backups;
@@ -73,12 +61,9 @@ use iam::Iam;
 use identity::Audit;
 use identity::Identity;
 use jobs::Jobs;
-use locks::Locks;
-use settings::Settings;
 use shares::Shares;
 use teams::Teams;
 use tokens::Tokens;
-use uploads::Uploads;
 use users::Users;
 
 const ACQUIRE_TIMEOUT: Duration = Duration::from_secs(10);
@@ -94,7 +79,7 @@ pub struct Cloud {
     pub access: access::Access,
     pub agents: Agents,
     pub backups: Backups,
-    pub blobs: Arc<Blobs>,
+    pub blobs: Blobs,
     pub events: EventBus,
     pub files: Files,
     pub groups: Groups,
@@ -104,22 +89,20 @@ pub struct Cloud {
     pub instance: instance::Instance,
     pub profiles: profile::Profiles,
     pub jobs: Jobs,
-    pub locks: Locks,
     pub news: news::News,
     pub notifications: notifications::Notifications,
     pub outgoing: outgoing::Outgoing,
     pub plugin_changes: capabilities::PluginChanges,
     pub live_rooms: capabilities::LiveRooms,
     pub plugins: plugins::Plugins,
-    pub properties: Properties,
     pub search: search::Search,
-    pub settings: Settings,
     pub shares: Shares,
     pub teams: Teams,
     pub tokens: Tokens,
     pub transfers: transfers::Transfers,
     pub uploads: Uploads,
     pub users: Users,
+    pub base: Db,
     pub db: PgPool,
     pub owner: PgPool,
     server_login: Option<ServerLogin>,
@@ -140,7 +123,7 @@ impl Cloud {
 
     pub async fn open_with(
         config: &CloudConfig,
-        remote_blobs: Option<Arc<dyn RemoteBlobStore>>,
+        remote_blobs: Option<Remote>,
         event_bus_url: Option<&str>,
     ) -> Result<Self> {
         let login = ServerLogin::derive(&config.database_url, &config.app_key)?;
@@ -162,7 +145,7 @@ impl Cloud {
         cloud.backups = Backups::new(owner.clone(), cloud.blobs.clone(), config.data.clone());
         cloud.owner = owner;
         cloud.server_login = login;
-        security_overview::load_password_policy(&cloud.settings).await?;
+        security_overview::load_password_policy(&cloud.db).await?;
         Ok(cloud)
     }
 
@@ -186,27 +169,28 @@ impl Cloud {
     pub fn with_options(
         db: PgPool,
         data: &Path,
-        remote_blobs: Option<Arc<dyn RemoteBlobStore>>,
+        remote_blobs: Option<Remote>,
         event_bus_url: Option<&str>,
     ) -> Result<Self> {
-        let blobs = open_blobs(data, db.clone(), remote_blobs)?;
+        let base = Db::new(db.clone());
+        std::fs::create_dir_all(data)?;
+        let blobs = Blobs::open(base.clone(), data, remote_blobs)?;
         let notices = EventBus::postgres(db.clone());
         let events = EventBus::from_url(&notices, event_bus_url)?;
-        let settings = Settings::new(db.clone());
         let proof = plugins::Proof::default();
-        let audit = Audit::new(db.clone(), settings.clone());
+        let audit = Audit::new(db.clone());
         let iam = Iam::new(db.clone(), audit, proof.clone());
-        let files = Files::new(db.clone(), Arc::clone(&blobs), iam.clone());
+        let files = Files::new(db.clone(), blobs.clone(), iam.clone());
         let users = Users::new(db.clone(), files.gate().clone());
-        let identity = Identity::new(db.clone(), settings.clone(), users.clone());
+        let identity = Identity::new(db.clone(), users.clone());
         let notifications = notifications::Notifications::new(db.clone());
         build_cloud(
             CoreBase {
+                base,
                 db,
                 blobs,
                 notices,
                 events,
-                settings,
                 iam,
                 files,
                 users,
@@ -233,11 +217,11 @@ fn pool(max_connections: u32) -> PgPoolOptions {
 }
 
 struct CoreBase {
+    base: Db,
     db: PgPool,
-    blobs: Arc<Blobs>,
+    blobs: Blobs,
     notices: EventBus,
     events: EventBus,
-    settings: Settings,
     iam: Iam,
     files: Files,
     users: Users,
@@ -248,11 +232,11 @@ struct CoreBase {
 
 fn build_cloud(base: CoreBase, data: &Path) -> Result<Cloud> {
     let CoreBase {
+        base,
         db,
         blobs,
         notices,
         events,
-        settings,
         iam,
         files,
         users,
@@ -264,8 +248,8 @@ fn build_cloud(base: CoreBase, data: &Path) -> Result<Cloud> {
     Ok(Cloud {
         access: access::Access::new(db.clone(), proof.clone()),
         agents: Agents::new(db.clone(), files.clone()),
-        backups: Backups::new(db.clone(), Arc::clone(&blobs), data.to_path_buf()),
-        blobs: Arc::clone(&blobs),
+        backups: Backups::new(db.clone(), blobs.clone(), data.to_path_buf()),
+        blobs: blobs.clone(),
         news: news::News::new(notices.clone()),
         plugin_changes: capabilities::PluginChanges::new(notices.clone()),
         live_rooms: capabilities::LiveRooms::new(db.clone(), notices),
@@ -273,41 +257,26 @@ fn build_cloud(base: CoreBase, data: &Path) -> Result<Cloud> {
         events,
         groups: Groups::new(db.clone()),
         home: home_of(&db, &files, &identity),
-        instance: instance::Instance::new(db.clone(), settings.clone(), iam.clone(), audit.clone()),
+        instance: instance::Instance::new(db.clone(), iam.clone(), audit.clone()),
         iam: iam.clone(),
         profiles: profile::Profiles::new(db.clone()),
         identity,
         jobs: Jobs::new(db.clone()),
-        locks: Locks::new(db.clone()),
         notifications,
         outgoing: outgoing::Outgoing::new(db.clone()),
-        properties: Properties::new(db.clone()),
-        search: search::Search::new(db.clone(), files.clone(), settings.clone(), audit),
-        settings,
+        search: search::Search::new(db.clone(), files.clone(), audit),
         shares: Shares::new(db.clone(), files.clone(), iam.clone()),
         teams: Teams::new(db.clone(), files.clone()),
         transfers: transfers::Transfers::default(),
         tokens: Tokens::new(db.clone(), users.clone()),
-        uploads: Uploads::open(data.join("uploads"), blobs)?,
+        uploads: Uploads::open(&data.join("uploads"), blobs)?,
         files,
         users,
+        base,
         owner: db.clone(),
         server_login: None,
         db,
     })
-}
-
-fn open_blobs(
-    data: &Path,
-    db: PgPool,
-    remote: Option<Arc<dyn RemoteBlobStore>>,
-) -> Result<Arc<Blobs>> {
-    std::fs::create_dir_all(data)?;
-    let mut store = Blobs::open(data)?.with_registry(db);
-    if let Some(remote) = remote {
-        store = store.with_remote(remote);
-    }
-    Ok(Arc::new(store))
 }
 
 fn home_of(db: &PgPool, files: &Files, identity: &Identity) -> home::Home {

@@ -180,7 +180,10 @@ impl Engine {
         let artwork = app.artwork.iter().flatten().map(|(_, bytes)| bytes);
         for bytes in code.into_iter().chain(artwork).chain(&app.page_files) {
             let chunk = Ok::<Bytes, std::io::Error>(bytes.clone());
-            self.cloud.blobs.store(stream::iter([chunk]), None).await?;
+            self.cloud
+                .blobs
+                .store(stream::iter([chunk]), None, ())
+                .await?;
         }
         Ok(())
     }

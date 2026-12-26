@@ -187,8 +187,14 @@ impl AgentServer {
         }
     }
 
+    async fn stored_policy(&self) -> acloud_base::Result<Option<String>> {
+        let mut c = self.cloud.base.connection().await?;
+        let found = acloud_base::settings(&mut c, &["ai.settings"]).await?;
+        Ok(found.into_values().next())
+    }
+
     async fn policy(&self) -> Option<McpPolicy> {
-        match self.cloud.settings.get("ai.settings").await {
+        match self.stored_policy().await {
             Ok(None) => Some(McpPolicy::unset()),
             Ok(Some(raw)) => McpPolicy::parse(&raw).or_else(|| {
                 tracing::error!("the stored AI settings are unreadable: external agents refused");

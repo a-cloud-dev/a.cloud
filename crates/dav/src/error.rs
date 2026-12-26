@@ -155,6 +155,15 @@ impl DavError {
         error
     }
 
+    pub(crate) fn storage(is_write: bool) -> Self {
+        let message = if is_write {
+            "The file could not be stored. Try again later."
+        } else {
+            "The file could not be read. Try again later."
+        };
+        Self::new(StatusCode::BAD_GATEWAY, UNAVAILABLE, message)
+    }
+
     pub(crate) fn locked() -> Self {
         Self::new(StatusCode::LOCKED, LOCKED, "The resource is locked")
     }
@@ -232,9 +241,9 @@ impl DavError {
     }
 }
 
-impl From<acloud_core::Error> for DavError {
-    fn from(error: acloud_core::Error) -> Self {
-        use acloud_core::{BrokenBody, Error};
+impl From<acloud_base::Error> for DavError {
+    fn from(error: acloud_base::Error) -> Self {
+        use acloud_base::{BrokenBody, Error};
         match error {
             Error::NotFound => Self::not_found(),
             Error::Forbidden => Self::forbidden("Permission denied"),
@@ -248,6 +257,7 @@ impl From<acloud_core::Error> for DavError {
             Error::Busy => Self::busy(),
             Error::Locked => Self::locked(),
             Error::Changed => Self::precondition_failed("The file was modified in the meantime"),
+            Error::Storage { is_write } => Self::storage(is_write),
             Error::Body(BrokenBody::TimedOut) => Self::request_timeout(),
             Error::Body(BrokenBody::CutShort) => Self::bad_request("The body ended early"),
             other => Self::internal(&other),
@@ -300,7 +310,7 @@ mod tests {
 
     #[test]
     fn core_errors_map_to_statuses() {
-        use acloud_core::Error;
+        use acloud_base::Error;
         assert_eq!(
             DavError::from(Error::QuotaExceeded).status(),
             StatusCode::INSUFFICIENT_STORAGE

@@ -3,7 +3,8 @@ use std::collections::BTreeSet;
 use acloud_api::{AppPasswordTarget, AppTokenView};
 use acloud_core::plugins::DEFAULT_COMPONENT_SCOPE;
 use acloud_core::tokens::AppToken;
-use acloud_core::{Cloud, Error};
+use acloud_base::Error;
+use acloud_core::Cloud;
 
 use crate::services::store::events::name_of;
 use crate::support::views;

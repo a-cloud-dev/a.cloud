@@ -1,44 +1,49 @@
+mod zipping;
+
 use std::collections::HashSet;
-use std::io::{self, Write};
+use std::io::{self, ErrorKind};
 
+use acloud_base::{Error, Result};
+use acloud_core::Cloud;
 use acloud_core::files::Entry;
-use acloud_core::{Cloud, Error, Result};
+use acloud_files::blobs::BlobStream;
+use bytes::Bytes;
+use futures_util::{Stream, StreamExt};
 
-pub const MAX_ENTRIES: usize = 5_000;
-pub const MAX_BYTES: i64 = 2 * 1024 * 1024 * 1024;
+pub use zipping::Zipping;
+
+pub const MAX_CHOSEN: usize = 5_000;
+const MAX_ENTRIES: usize = 100_000;
+const PIECE: usize = 64 * 1024;
 
 const LEFT_OUT: &str = "Not included.txt";
 
-pub struct Member {
-    pub path: String,
-    pub is_dir: bool,
-    pub blob: Option<String>,
-    pub mtime: i64,
+struct Member {
+    id: i64,
+    path: String,
+    is_dir: bool,
 }
 
 #[derive(Default)]
 pub struct Plan {
     members: Vec<Member>,
     left_out: Vec<String>,
+    note: String,
 }
 
 pub async fn plan(cloud: &Cloud, user_id: i64, ids: &[i64]) -> Result<Plan> {
     let mut plan = Plan::default();
     let mut taken = HashSet::new();
-    let mut bytes = 0_i64;
     for id in ids {
         let entry = cloud.files.find(user_id, *id).await?;
         let top = unique(&mut taken, &entry.name);
-        collect(cloud, user_id, entry, top, &mut plan, &mut bytes).await?;
+        collect(cloud, user_id, entry, top, &mut plan).await?;
     }
 
-    if plan.left_out.is_empty() {
-        return Ok(plan);
-    }
-    if !plan.members.iter().any(|member| member.blob.is_some()) {
+    if !plan.left_out.is_empty() && plan.members.iter().all(|member| member.is_dir) {
         return Err(Error::Forbidden);
     }
-    plan.left_out.insert(0, unique(&mut taken, LEFT_OUT));
+    plan.note = unique(&mut taken, LEFT_OUT);
 
     Ok(plan)
 }
@@ -60,14 +65,12 @@ async fn collect(
     root: Entry,
     path: String,
     plan: &mut Plan,
-    bytes: &mut i64,
 ) -> Result<()> {
     let mut pending = vec![(root, path)];
     while let Some((entry, path)) = pending.pop() {
         let is_left_out = !entry.node.is_dir && entry.node.blob.is_none();
-        *bytes += if is_left_out { 0 } else { entry.node.size };
         let visited = plan.members.len() + plan.left_out.len();
-        if visited >= MAX_ENTRIES || *bytes > MAX_BYTES {
+        if visited >= MAX_ENTRIES {
             return Err(Error::invalid("ids", "too much to download at once"));
         }
         if is_left_out {
@@ -75,10 +78,9 @@ async fn collect(
             continue;
         }
         plan.members.push(Member {
+            id: entry.node.id,
             path: path.clone(),
             is_dir: entry.node.is_dir,
-            blob: entry.node.blob.clone(),
-            mtime: entry.node.mtime,
         });
         if entry.node.is_dir {
             for child in cloud.files.children(user_id, entry.node.id).await? {
@@ -91,35 +93,100 @@ async fn collect(
     Ok(())
 }
 
-pub fn write<W: Write + io::Seek>(
-    sink: W,
-    plan: &Plan,
-    open: impl Fn(&str) -> Result<std::fs::File>,
-) -> Result<()> {
-    let mut zip = zip::ZipWriter::new(sink);
-    let options = zip::write::SimpleFileOptions::default()
-        .compression_method(zip::CompressionMethod::Stored)
-        .large_file(true);
-    for member in &plan.members {
-        let corrupt = |error: &dyn std::fmt::Display| Error::invalid("ids", error.to_string());
-        if member.is_dir {
-            zip.add_directory(format!("{}/", member.path), options)
-                .map_err(|error| corrupt(&error))?;
-        } else if let Some(blob) = &member.blob {
-            zip.start_file(&member.path, options)
-                .map_err(|error| corrupt(&error))?;
-            let mut file = open(blob)?;
-            io::copy(&mut file, &mut zip).map_err(|error| corrupt(&error))?;
+pub fn stream(
+    cloud: &Cloud,
+    user_id: i64,
+    plan: Plan,
+) -> impl Stream<Item = io::Result<Bytes>> + Send + use<> {
+    let sending = Sending {
+        cloud: cloud.clone(),
+        user_id,
+        members: plan.members.into_iter(),
+        left_out: plan.left_out,
+        note: plan.note,
+        zipping: Zipping::default(),
+        source: None,
+    };
+    futures_util::stream::try_unfold(Some(sending), |sending| async {
+        match sending {
+            Some(sending) => sending.next().await.map(Some),
+            None => Ok(None),
         }
-    }
-    if let Some((name, paths)) = plan.left_out.split_first() {
-        zip.start_file(name, options)
-            .map_err(|error| Error::invalid("ids", error.to_string()))?;
-        writeln!(zip, "You may not read these files:\n{}", paths.join("\n"))
-            .map_err(|error| Error::invalid("ids", error.to_string()))?;
-    }
-    zip.finish()
-        .map_err(|error| Error::invalid("ids", error.to_string()))?;
+    })
+}
 
-    Ok(())
+struct Source {
+    parts: BlobStream,
+    left: u64,
+}
+
+struct Sending {
+    cloud: Cloud,
+    user_id: i64,
+    members: std::vec::IntoIter<Member>,
+    left_out: Vec<String>,
+    note: String,
+    zipping: Zipping,
+    source: Option<Source>,
+}
+
+impl Sending {
+    async fn next(mut self) -> io::Result<(Bytes, Option<Self>)> {
+        while self.zipping.waiting() < PIECE {
+            if let Some(source) = &mut self.source {
+                match source.parts.next().await {
+                    Some(part) => self.zipping.content(&source.checked(part?)?)?,
+                    None if source.left > 0 => return Err(ErrorKind::UnexpectedEof.into()),
+                    None => self.source = None,
+                }
+            } else if let Some(member) = self.members.next() {
+                self.begin(member).await?;
+            } else {
+                return Ok((self.finish()?, None));
+            }
+        }
+        Ok((self.zipping.take(), Some(self)))
+    }
+
+    async fn begin(&mut self, member: Member) -> io::Result<()> {
+        let entry = match self.cloud.files.find(self.user_id, member.id).await {
+            Err(Error::NotFound | Error::Forbidden) => {
+                self.left_out.push(member.path);
+                return Ok(());
+            }
+            found => found.map_err(io::Error::other)?,
+        };
+        if member.is_dir {
+            return self.zipping.folder(&member.path);
+        }
+        let Ok(blob) = entry.node.content() else {
+            self.left_out.push(member.path);
+            return Ok(());
+        };
+        let left = u64::try_from(entry.node.size).unwrap_or(0);
+        let blobs = self.cloud.files.blobs();
+        let parts = blobs.read(blob, 0..left).await.map_err(io::Error::other)?;
+        self.source = Some(Source { parts, left });
+        self.zipping.file(&member.path, left)
+    }
+
+    fn finish(mut self) -> io::Result<Bytes> {
+        if !self.left_out.is_empty() {
+            let paths = self.left_out.join("\n");
+            let text = format!("You may not read these files:\n{paths}\n");
+            self.zipping.file(&self.note, text.len() as u64)?;
+            self.zipping.content(text.as_bytes())?;
+        }
+        self.zipping.finish()
+    }
+}
+
+impl Source {
+    fn checked(&mut self, part: Bytes) -> io::Result<Bytes> {
+        self.left = self
+            .left
+            .checked_sub(part.len() as u64)
+            .ok_or(ErrorKind::InvalidData)?;
+        Ok(part)
+    }
 }

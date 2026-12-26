@@ -2,6 +2,7 @@
 
 use crate::support;
 use acloud_core::Cloud;
+use acloud_core::testing::notices::{listed, unread};
 use laravel::testing::prelude::*;
 use serde_json::Value;
 
@@ -134,11 +135,7 @@ async fn sharing_with_a_person_notifies_that_person(app: Application) {
     )
     .await;
 
-    let seen = cloud
-        .notifications
-        .list(bob.user.id, 10, None)
-        .await
-        .expect("bob");
+    let seen = listed(&cloud.base, bob.user.id, None).await.expect("bob");
     assert_eq!(seen.len(), 1);
     assert_eq!(seen[0].app, "files");
     assert_eq!(seen[0].href, Some(format!("/files/folders/{folder}")));
@@ -154,22 +151,8 @@ async fn links_and_bystanders_cause_no_notification(app: Application) {
 
     share_with(&app, &alice, folder, json!({"kind": "link"})).await;
 
-    assert_eq!(
-        cloud
-            .notifications
-            .unread(alice.user.id)
-            .await
-            .expect("alice"),
-        0
-    );
-    assert_eq!(
-        cloud
-            .notifications
-            .unread(carol.user.id)
-            .await
-            .expect("carol"),
-        0
-    );
+    assert_eq!(unread(&cloud.base, alice.user.id).await.expect("alice"), 0);
+    assert_eq!(unread(&cloud.base, carol.user.id).await.expect("carol"), 0);
 }
 
 #[laravel::test(app = support::app)]
@@ -192,7 +175,7 @@ async fn a_link_stops_working_when_the_expiry_set_later_has_passed(app: Applicat
         .to_owned();
     app.get(format!("/s/{token}")).await.assert_ok();
 
-    let soon = acloud_core::secret::unix_now() + 2;
+    let soon = acloud_base::secret::unix_now() + 2;
     app.put(format!("/shares/{id}"))
         .acting_as(&alice)
         .json(json!({"role": "viewer", "expiresAt": soon, "password": {"kind": "keep"}}))

@@ -1,5 +1,7 @@
 use acloud_api::{NotificationFeed, NotificationItem};
-use acloud_core::{Cloud, Error};
+use acloud_base::Error;
+use acloud_base::notices::{Which, mark_read as mark, muted, received, unread};
+use acloud_core::Cloud;
 
 const PER_SOURCE: i64 = 10;
 const SHOWN: usize = 20;
@@ -35,9 +37,8 @@ async fn pushed_items(
     user_id: i64,
     language: &str,
 ) -> laravel::Result<Vec<NotificationItem>> {
-    let notices = cloud
-        .notifications
-        .list(user_id, PER_SOURCE, Some(language))
+    let mut c = cloud.base.connection().await.map_err(failed)?;
+    let notices = received(&mut c, user_id, PER_SOURCE, Some(language))
         .await
         .map_err(failed)?;
     Ok(notices
@@ -60,9 +61,7 @@ pub async fn feed(
     user_id: i64,
     language: &str,
 ) -> laravel::Result<NotificationFeed> {
-    let muted = cloud
-        .notifications
-        .silenced_apps(user_id)
+    let muted = async { muted(&mut *cloud.base.connection().await?, user_id).await }
         .await
         .map_err(failed)?;
     let count_all = muted.is_empty();
@@ -78,7 +77,8 @@ pub async fn feed(
         },
         async {
             if count_all {
-                cloud.notifications.unread(user_id).await.map_err(failed)
+                let mut c = cloud.base.connection().await.map_err(failed)?;
+                unread(&mut c, user_id).await.map_err(failed)
             } else {
                 Ok(0)
             }
@@ -112,12 +112,7 @@ pub async fn mark_read(
             .map_err(|_| Error::invalid("id", "unknown notification"))?;
         return match source {
             "account" => cloud.identity.notices.mark_read(user_id, number).await,
-            "suite" => {
-                cloud
-                    .notifications
-                    .mark_read(user_id, Some(number), None)
-                    .await
-            }
+            "suite" => mark_suite(cloud, user_id, Which::One(number)).await,
             _ => Err(Error::invalid("id", "unknown notification")),
         };
     }
@@ -125,5 +120,11 @@ pub async fn mark_read(
     if everything || app == Some("account") {
         cloud.identity.notices.mark_all_read(user_id).await?;
     }
-    cloud.notifications.mark_read(user_id, None, app).await
+    mark_suite(cloud, user_id, app.map_or(Which::All, Which::App)).await
+}
+
+async fn mark_suite(cloud: &Cloud, user_id: i64, which: Which<'_>) -> Result<(), Error> {
+    let mut tx = cloud.base.begin();
+    mark(&mut tx, user_id, which).await?;
+    tx.commit().await
 }

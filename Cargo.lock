@@ -13,10 +13,12 @@ name = "acloud"
 version = "0.6.0"
 dependencies = [
  "acloud-api",
+ "acloud-base",
  "acloud-core",
  "acloud-dav",
  "acloud-embed",
  "acloud-extract",
+ "acloud-files",
  "acloud-mcp",
  "acloud-platform",
  "acloud-plugins",
@@ -90,11 +92,30 @@ dependencies = [
 ]
 
 [[package]]
+name = "acloud-base"
+version = "0.6.0"
+dependencies = [
+ "async-trait",
+ "bcrypt",
+ "blake3",
+ "bytes",
+ "futures-util",
+ "rand 0.9.5",
+ "sqlx",
+ "thiserror 2.0.21",
+ "tokio",
+ "tracing",
+]
+
+[[package]]
 name = "acloud-core"
 version = "0.6.0"
 dependencies = [
+ "acloud-base",
  "acloud-core",
+ "acloud-files",
  "arc-swap",
+ "async-trait",
  "aws-lc-rs",
  "base64 0.23.1",
  "bcrypt",
@@ -129,7 +150,9 @@ dependencies = [
 name = "acloud-dav"
 version = "0.6.0"
 dependencies = [
+ "acloud-base",
  "acloud-core",
+ "acloud-files",
  "axum",
  "base64 0.23.1",
  "bytes",
@@ -151,6 +174,7 @@ dependencies = [
 name = "acloud-embed"
 version = "0.6.0"
 dependencies = [
+ "acloud-base",
  "acloud-core",
  "axum",
  "fastembed",
@@ -176,6 +200,21 @@ dependencies = [
 ]
 
 [[package]]
+name = "acloud-files"
+version = "0.6.0"
+dependencies = [
+ "acloud-base",
+ "acloud-files",
+ "blake3",
+ "bytes",
+ "futures-util",
+ "sqlx",
+ "tempfile",
+ "tokio",
+ "tracing",
+]
+
+[[package]]
 name = "acloud-licences"
 version = "0.1.0"
 dependencies = [
@@ -189,7 +228,9 @@ dependencies = [
 name = "acloud-mcp"
 version = "0.6.0"
 dependencies = [
+ "acloud-base",
  "acloud-core",
+ "acloud-files",
  "async-trait",
  "axum",
  "bytes",
@@ -207,7 +248,9 @@ dependencies = [
 name = "acloud-platform"
 version = "0.6.0"
 dependencies = [
+ "acloud-base",
  "acloud-core",
+ "acloud-files",
  "acloud-platform",
  "acloud-runtime",
  "async-trait",
@@ -242,6 +285,7 @@ name = "acloud-plugins"
 version = "0.6.0"
 dependencies = [
  "acloud-api",
+ "acloud-base",
  "acloud-core",
  "bytes",
  "ed25519-dalek",

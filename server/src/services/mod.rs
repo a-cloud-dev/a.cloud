@@ -20,4 +20,4 @@ pub use avatars::Avatars;
 pub use cloud::{OWNER_CONNECTION, open, open_with, register, send_through_relay};
 pub(crate) use preview_painter::ChildPainter;
 pub use relay::Relay;
-pub use thumbnails::{ThumbnailError, Thumbnails};
+pub use thumbnails::{ThumbnailError, Thumbnails, Visitor};

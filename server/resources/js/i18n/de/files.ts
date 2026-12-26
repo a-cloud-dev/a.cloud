@@ -120,6 +120,7 @@ export const deFiles: Record<keyof typeof enFiles, string> = {
   'upload.keepBoth': 'Beide behalten',
   'upload.replace': 'Ersetzen',
   'upload.failed': 'Upload fehlgeschlagen',
+  'upload.notStored': 'Die Datei konnte nicht gespeichert werden. Versuche es später erneut.',
   'upload.cancelled': 'Abgebrochen',
   'upload.cancel': 'Upload abbrechen',
   'upload.cancelAll': 'Alle abbrechen',

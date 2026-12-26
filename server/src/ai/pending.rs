@@ -2,7 +2,7 @@ use std::collections::HashMap;
 use std::sync::{LazyLock, Mutex};
 use std::time::{Duration, Instant};
 
-use acloud_core::secret::random_token;
+use acloud_base::secret::random_token;
 use serde_json::Value;
 
 const TTL: Duration = Duration::from_secs(600);

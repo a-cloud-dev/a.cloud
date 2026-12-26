@@ -4,13 +4,20 @@ use crate::support;
 use acloud_core::Cloud;
 use acloud_core::files::Permissions;
 use acloud_core::shares::{NewGrantee, PasswordChange, ShareTerms};
+use acloud_core::testing::notices::listed;
 use laravel::testing::prelude::*;
 
 async fn shared_file(app: &Application, owner: i64, with: i64) -> i64 {
     let cloud = app.resolve::<Cloud>().await;
     let root = cloud.files.root(owner).await.expect("root");
     let stream = futures_util::stream::iter([Ok::<_, std::io::Error>(bytes::Bytes::from("x"))]);
-    let blob = cloud.files.blobs().store(stream, None).await.expect("blob");
+    let blob = cloud
+        .files
+        .blobs()
+        .store(stream, None, ())
+        .await
+        .expect("blob")
+        .0;
     let file = cloud
         .files
         .put(
@@ -80,9 +87,7 @@ async fn the_notification_names_the_app_and_the_kind(app: Application) {
         .await
         .assert_ok();
     let cloud = app.resolve::<Cloud>().await;
-    let told = cloud
-        .notifications
-        .list(alice.user.id, 10, None)
+    let told = listed(&cloud.base, alice.user.id, None)
         .await
         .expect("list");
     assert_eq!(
@@ -93,12 +98,7 @@ async fn the_notification_names_the_app_and_the_kind(app: Application) {
 
 async fn told_count(app: &Application, user: i64) -> usize {
     let cloud = app.resolve::<Cloud>().await;
-    cloud
-        .notifications
-        .list(user, 10, None)
-        .await
-        .expect("list")
-        .len()
+    listed(&cloud.base, user, None).await.expect("list").len()
 }
 
 #[laravel::test(app = support::app)]

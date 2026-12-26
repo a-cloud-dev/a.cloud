@@ -1,4 +1,4 @@
-use acloud_core::{Error as CoreError, client_body};
+use acloud_base::{Error as CoreError, client_body};
 use std::collections::HashSet;
 
 use acloud_core::Cloud;

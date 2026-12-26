@@ -1,4 +1,4 @@
-use acloud_core::Error as CoreError;
+use acloud_base::Error as CoreError;
 use laravel::errors::Errors;
 use laravel::http::header;
 use laravel::http::{Json, Redirect, Request, Response, StatusCode};

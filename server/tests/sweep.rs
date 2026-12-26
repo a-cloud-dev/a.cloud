@@ -1,13 +1,14 @@
 #![expect(clippy::expect_used)]
 
 use crate::support;
+use acloud_base::secret::unix_now;
 use acloud_core::Cloud;
 use acloud_core::files::Permissions;
-use acloud_core::locks::NewLock;
-use acloud_core::secret::unix_now;
 use acloud_core::shares::{NewGrantee, PasswordChange, ShareTerms};
 use acloud_core::testing::aging;
+use acloud_core::testing::settings::store;
 use acloud_core::users::deletion::Fate;
+use acloud_files::locks::NewLock;
 use app::support::retention::DELETED_ACCOUNTS_KEY;
 use laravel::testing::prelude::*;
 
@@ -160,18 +161,14 @@ async fn no_retention_setting_makes_the_sweep_erase_an_account_early(app: Applic
         "9223372036854775807",
         "99999999999999999999",
     ] {
-        cloud
-            .settings
-            .set(DELETED_ACCOUNTS_KEY, value)
+        store(&cloud.base, DELETED_ACCOUNTS_KEY, value)
             .await
             .expect("setting");
         sweep(&app).await;
         assert!(cloud.users.find(gone).await.is_ok(), "{value:?}");
     }
 
-    cloud
-        .settings
-        .set(DELETED_ACCOUNTS_KEY, "1")
+    store(&cloud.base, DELETED_ACCOUNTS_KEY, "1")
         .await
         .expect("setting");
     sweep(&app).await;
@@ -186,10 +183,12 @@ async fn locked_folder_with_an_expired_share(cloud: &Cloud, owner: i64, other: i
         node_id: shared,
         is_exclusive: true,
         is_infinite: false,
-        owner_info: String::new(),
+        owner_info: "",
         timeout: 60,
     };
-    cloud.locks.acquire(owner, lock).await.expect("lock");
+    acloud_core::testing::locks::lock(cloud, owner, &lock)
+        .await
+        .expect("lock");
     acloud_core::testing::expire_all_locks(&cloud.db)
         .await
         .expect("expire locks");

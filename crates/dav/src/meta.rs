@@ -1,4 +1,4 @@
-use acloud_core::Tap;
+use acloud_files::blobs::Tap;
 use axum::http::HeaderMap;
 use sha1::{Digest as _, Sha1};
 

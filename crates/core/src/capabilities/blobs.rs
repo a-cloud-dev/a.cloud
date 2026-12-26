@@ -1,5 +1,4 @@
 use std::collections::HashSet;
-use std::sync::Arc;
 
 use futures_util::TryStreamExt;
 use serde_json::json;
@@ -7,8 +6,7 @@ use serde_json::json;
 use super::staged::BlobUpload;
 use super::work::Effect;
 use super::{Capabilities, CapabilityError, CapabilityResult, Invocation};
-use crate::Blobs;
-use crate::blobs::StoredBlob;
+use acloud_files::blobs::{Blobs, StoredBlob};
 
 const FIND: &str = "SELECT id, blob, name, media_type, size, is_borrowed FROM plugin_blobs
     WHERE id = $1 AND tenant = $2 AND plugin_id = $3 AND (is_kept OR id = ANY($4))";
@@ -105,7 +103,7 @@ impl CallBlobs {
 }
 
 impl Capabilities {
-    pub fn with_blobs(self, blobs: Arc<Blobs>) -> Self {
+    pub fn with_blobs(self, blobs: Blobs) -> Self {
         Self {
             blobs: Some(blobs),
             ..self
@@ -121,7 +119,7 @@ impl Capabilities {
         let found = self.find_blob(invocation, id, call).await?;
         let stream = self
             .blobs()?
-            .read(&found.blob, 0, u64::MAX)
+            .read(&found.blob, 0..u64::MAX)
             .await
             .map_err(broken)?;
         let chunks: Vec<_> = stream.try_collect().await.map_err(broken)?;
@@ -129,7 +127,7 @@ impl Capabilities {
     }
 
     pub(super) fn blobs(&self) -> CapabilityResult<&Blobs> {
-        self.blobs.as_deref().ok_or(CapabilityError::Unavailable)
+        self.blobs.as_ref().ok_or(CapabilityError::Unavailable)
     }
 
     pub async fn finish_upload(
@@ -192,7 +190,7 @@ impl Capabilities {
         }
         let blobs = self.blobs()?;
         let stream = blobs
-            .read(&found.blob, offset, length)
+            .read(&found.blob, offset..offset.saturating_add(length))
             .await
             .map_err(broken)?;
         let chunks: Vec<_> = stream.try_collect().await.map_err(broken)?;

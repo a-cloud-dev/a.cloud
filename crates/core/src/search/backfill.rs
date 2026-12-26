@@ -1,3 +1,4 @@
+use acloud_base::{Db, set_settings, settings};
 use serde::{Deserialize, Serialize};
 
 use super::Search;
@@ -100,23 +101,19 @@ pub struct Progress {
 
 impl Search {
     pub async fn backfill_progress(&self) -> Result<Progress> {
-        let stored = self.settings.get(KEY).await?;
+        let mut conn = self.db.acquire().await?;
+        let stored = settings(&mut conn, &[KEY]).await?;
         Ok(stored
-            .and_then(|text| serde_json::from_str(&text).ok())
+            .get(KEY)
+            .and_then(|text| serde_json::from_str(text).ok())
             .unwrap_or_default())
     }
 
     async fn save_backfill(&self, progress: &Progress) -> Result<()> {
         let text = serde_json::to_string(progress).unwrap_or_default();
-        sqlx::query(
-            "INSERT INTO settings (key, value) VALUES ($1, $2)
-             ON CONFLICT (key) DO UPDATE SET value = EXCLUDED.value",
-        )
-        .bind(KEY)
-        .bind(text)
-        .execute(&self.db)
-        .await?;
-        Ok(())
+        let mut tx = Db::new(self.db.clone()).begin();
+        set_settings(&mut tx, &[(KEY, Some(&text))]).await?;
+        tx.commit().await
     }
 
     pub async fn backfill_start(&self) -> Result<Progress> {

@@ -42,7 +42,7 @@ function Row({ item }: { item: UploadItem }) {
             </div>
           </>
         ) : null}
-        {item.status === 'error' ? <p className="text-xs text-destructive">{item.errorMessage ?? t('upload.failed')}</p> : null}
+        {item.status === 'error' ? <p className="text-xs text-destructive">{typeof item.errorMessage === 'object' && item.errorMessage ? t(item.errorMessage.key) : (item.errorMessage ?? t('upload.failed'))}</p> : null}
         {item.status === 'cancelled' ? <p className="text-xs text-muted-foreground">{t('upload.cancelled')}</p> : null}
       </div>
       <div className="flex h-6 items-center">

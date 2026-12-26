@@ -52,7 +52,7 @@ impl Connected {
 pub(crate) async fn connect(
     cloud: &Cloud,
     wiring: &Wiring<'_>,
-) -> Result<Connected, acloud_core::Error> {
+) -> Result<Connected, acloud_base::Error> {
     let inventory = cloud.plugins.component_inventory().await?;
     let graph = cloud
         .plugins

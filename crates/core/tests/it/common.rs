@@ -1,6 +1,7 @@
+use acloud_base::Error;
+use acloud_core::Cloud;
 use acloud_core::files::{Condition, Entry, Permissions, Put, Written};
 use acloud_core::shares::{NewGrantee, PasswordChange, Share, ShareTerms};
-use acloud_core::{Cloud, Error};
 use bytes::Bytes;
 use sqlx::PgPool;
 use tempfile::TempDir;
@@ -74,7 +75,7 @@ pub async fn try_file(
 ) -> Result<Written, Error> {
     let stream =
         futures_util::stream::iter([Ok::<_, std::io::Error>(Bytes::from(body.to_owned()))]);
-    let blob = world.cloud.files.blobs().store(stream, None).await?;
+    let blob = world.cloud.files.blobs().store(stream, None, ()).await?.0;
     world
         .cloud
         .files

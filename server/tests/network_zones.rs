@@ -34,9 +34,11 @@ async fn seed_secret_file(app: &Application, owner: &Account) -> i64 {
         .store(
             stream::iter([Ok::<Bytes, std::io::Error>(body)]),
             Some(1024 * 1024),
+            (),
         )
         .await
-        .expect("store blob");
+        .expect("store blob")
+        .0;
     let mut put = Put::new(home.node.id, "SecretContract.txt".to_owned(), stored);
     put.condition = Condition::MustNotExist;
     cloud

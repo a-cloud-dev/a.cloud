@@ -1,4 +1,4 @@
-use acloud_core::Error;
+use acloud_base::Error;
 use acloud_core::agents::{AgentApp, AgentSession, CALLS_PER_MINUTE, NewAgentToken, READ, WRITE};
 use sqlx::PgPool;
 
@@ -287,7 +287,7 @@ async fn old_calls_are_pruned_and_recent_ones_stay(db: PgPool) {
     let removed = w
         .cloud
         .agents
-        .prune_calls(acloud_core::secret::unix_now() - 90 * 86400)
+        .prune_calls(acloud_base::secret::unix_now() - 90 * 86400)
         .await
         .unwrap();
 

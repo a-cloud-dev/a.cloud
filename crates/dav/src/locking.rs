@@ -1,4 +1,5 @@
-use acloud_core::locks::{MAX_TIMEOUT_SECONDS, NewLock, Unlocked};
+use acloud_base::Error;
+use acloud_files::locks::{self, Lock, MAX_TIMEOUT, NewLock};
 use axum::body::Body;
 use axum::http::{HeaderName, HeaderValue, StatusCode, header};
 use axum::response::Response;
@@ -60,9 +61,7 @@ fn requested_timeout(call: &Call) -> i64 {
         .into_iter()
         .flat_map(|value| value.split(','))
         .find_map(|part| part.trim().strip_prefix("Second-")?.parse::<i64>().ok())
-        .map_or(DEFAULT_TIMEOUT, |seconds| {
-            seconds.clamp(1, MAX_TIMEOUT_SECONDS)
-        })
+        .map_or(DEFAULT_TIMEOUT, |seconds| seconds.clamp(1, MAX_TIMEOUT))
 }
 
 fn is_infinite(call: &Call) -> Result<bool, DavError> {
@@ -75,7 +74,7 @@ fn is_infinite(call: &Call) -> Result<bool, DavError> {
     }
 }
 
-fn answer(call: &Call, lock: &acloud_core::locks::Lock, status: StatusCode) -> Response {
+fn answer(call: &Call, lock: &Lock, status: StatusCode) -> Response {
     let root_href = crate::locks::root_href(call, &call.route.segments);
     let mut body = String::with_capacity(640);
     body.push_str(
@@ -102,7 +101,7 @@ async fn node_for_lock(call: &Call) -> Result<(i64, bool), DavError> {
     let parent = parent_dir(call, parent_segments).await?;
     let files = call.files();
     let empty = stream::empty::<Result<Bytes, std::io::Error>>();
-    let blob = files.blobs().store(empty, None).await?;
+    let (blob, ()) = files.blobs().store(empty, None, ()).await?;
     let put = acloud_core::files::Put {
         condition: acloud_core::files::Condition::MustNotExist,
         ..acloud_core::files::Put::new(parent.node.id, name, blob)
@@ -112,29 +111,22 @@ async fn node_for_lock(call: &Call) -> Result<(i64, bool), DavError> {
 }
 
 async fn refresh(call: &Call) -> Result<Response, DavError> {
-    let header = call
-        .if_header
-        .as_ref()
-        .ok_or_else(|| DavError::bad_request("A lock request needs a body or an If header"))?;
+    if call.if_header.is_none() {
+        return Err(DavError::bad_request(
+            "A lock request needs a body or an If header",
+        ));
+    }
     let node_id = find(call, &call.route.segments)
         .await?
         .ok_or_else(|| DavError::precondition_failed("No matching lock token to refresh"))?
         .node
         .id;
-    let timeout = requested_timeout(call);
-    for token in header.tokens() {
-        if let Some(lock) = call
-            .cloud()
-            .locks
-            .refresh(call.user_id(), &token, node_id, timeout)
-            .await?
-        {
-            return Ok(answer(call, &lock, StatusCode::OK));
-        }
-    }
-    Err(DavError::precondition_failed(
-        "No matching lock token to refresh",
-    ))
+    let mut tx = call.cloud().base.begin();
+    let lock = locks::refresh(&mut tx, &call.ctx(), node_id, requested_timeout(call))
+        .await?
+        .ok_or_else(|| DavError::precondition_failed("No matching lock token to refresh"))?;
+    tx.commit().await?;
+    Ok(answer(call, &lock, StatusCode::OK))
 }
 
 pub(crate) async fn lock(call: Call, body: Body) -> Result<Response, DavError> {
@@ -149,10 +141,12 @@ pub(crate) async fn lock(call: Call, body: Body) -> Result<Response, DavError> {
         node_id,
         is_exclusive: request.is_exclusive,
         is_infinite,
-        owner_info: request.owner_xml,
+        owner_info: &request.owner_xml,
         timeout: requested_timeout(&call),
     };
-    let held = call.cloud().locks.acquire(call.user_id(), new).await?;
+    let mut tx = call.cloud().base.begin();
+    let held = locks::lock(&mut tx, &call.ctx(), &new).await?;
+    tx.commit().await?;
     let status = if is_new {
         StatusCode::CREATED
     } else {
@@ -171,19 +165,18 @@ pub(crate) async fn unlock(call: &Call) -> Result<Response, DavError> {
             "The lock token does not match the request URI",
         ));
     };
-    let outcome = call
-        .cloud()
-        .locks
-        .unlock(call.user_id(), entry.node.id, Some(token))
-        .await?;
-    match outcome {
-        Unlocked::Released => Ok(plain(StatusCode::NO_CONTENT)),
-        Unlocked::Forbidden => Err(DavError::forbidden(
+    let mut tx = call.cloud().base.begin();
+    let released = locks::unlock(&mut tx, &call.ctx(), entry.node.id, Some(token)).await;
+    tx.commit().await?;
+    match released {
+        Ok(true) => Ok(plain(StatusCode::NO_CONTENT)),
+        Err(Error::Forbidden) => Err(DavError::forbidden(
             "Only the person who took the lock, the owner of the file, a manager or an administrator can unlock it",
         )),
-        Unlocked::NoMatch => Err(DavError::conflict(
+        Ok(false) => Err(DavError::conflict(
             "The lock token does not match the request URI",
         )),
+        Err(error) => Err(error.into()),
     }
 }
 
