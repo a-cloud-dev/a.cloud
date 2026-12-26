@@ -2,7 +2,7 @@ use acloud_apps::{ComponentError, ComponentImport};
 use acloud_core::capabilities::FREE_INTERFACES;
 use acloud_plugins::package::ComponentAdmission;
 use acloud_plugins::{PluginError, PluginManifest, unversioned};
-use acloud_runtime::{ComponentShape, InterfaceKind, Limits};
+use acloud_runtime::{Description, InterfaceKind};
 use acloud_store::{Migration, Plan};
 
 use super::component_provides::require_described;
@@ -27,13 +27,11 @@ pub(crate) async fn interfaces(
     component: &[u8],
     manifest: &PluginManifest,
 ) -> Result<(Vec<ComponentImport>, Vec<String>), StagingError> {
-    let component = component.to_vec();
-    let shape = tokio::task::spawn_blocking(move || {
-        acloud_runtime::inspect(&component, &Limits::default())
-    })
-    .await
-    .map_err(|_| StagingError::Refused("component inspection stopped".to_owned()))?
-    .map_err(|error| StagingError::Refused(error.to_string()))?;
+    let helper = acloud_runtime::compiler_program()
+        .map_err(|error| StagingError::Refused(error.to_string()))?;
+    let shape = acloud_runtime::describe(&helper, component)
+        .await
+        .map_err(|error| StagingError::Refused(error.to_string()))?;
     require_listed_platform_imports(&shape, manifest)?;
     require_tools_export(&shape, manifest)?;
     require_ports(&shape, manifest)?;
@@ -50,7 +48,7 @@ fn is_offered(interface: &str) -> bool {
 }
 
 fn require_listed_platform_imports(
-    shape: &ComponentShape,
+    shape: &Description,
     manifest: &PluginManifest,
 ) -> Result<(), StagingError> {
     let platform = shape.imports.iter().filter(|import| {
@@ -78,7 +76,7 @@ fn require_listed_platform_imports(
 const TOOLS: &str = "acloud:platform/assistant-tools@";
 
 fn require_tools_export(
-    shape: &ComponentShape,
+    shape: &Description,
     manifest: &PluginManifest,
 ) -> Result<(), StagingError> {
     let exported = shape.exports.iter().any(|e| e.name.starts_with(TOOLS));
@@ -91,7 +89,7 @@ fn require_tools_export(
     ))
 }
 
-fn require_part(shape: &ComponentShape, manifest: &PluginManifest) -> Result<(), StagingError> {
+fn require_part(shape: &Description, manifest: &PluginManifest) -> Result<(), StagingError> {
     let mut found = shape.exports.iter().chain(&shape.imports);
     let is_permanent = found.any(|one| one.kind == InterfaceKind::Service);
     if is_permanent || (manifest.connects.is_empty() && manifest.lookups.is_none()) {
@@ -103,7 +101,7 @@ fn require_part(shape: &ComponentShape, manifest: &PluginManifest) -> Result<(),
     ))
 }
 
-fn require_ports(shape: &ComponentShape, manifest: &PluginManifest) -> Result<(), StagingError> {
+fn require_ports(shape: &Description, manifest: &PluginManifest) -> Result<(), StagingError> {
     let mut found = shape.exports.iter().chain(&shape.imports);
     let is_permanent = found.any(|one| one.kind == InterfaceKind::Service);
     let reason = match (
@@ -122,7 +120,7 @@ fn require_ports(shape: &ComponentShape, manifest: &PluginManifest) -> Result<()
 const SERVE: &str = "acloud:serve/handler@";
 
 fn require_serve_export(
-    shape: &ComponentShape,
+    shape: &Description,
     manifest: &PluginManifest,
 ) -> Result<(), StagingError> {
     let exported = shape.exports.iter().any(|e| e.name.starts_with(SERVE));
@@ -165,10 +163,7 @@ fn is_optional(manifest: &PluginManifest, interface: &str) -> bool {
         .any(|found| found == name || Some(found.as_str()) == peer)
 }
 
-fn declared(
-    shape: &ComponentShape,
-    manifest: &PluginManifest,
-) -> (Vec<ComponentImport>, Vec<String>) {
+fn declared(shape: &Description, manifest: &PluginManifest) -> (Vec<ComponentImport>, Vec<String>) {
     let imports = shape
         .imports
         .iter()
