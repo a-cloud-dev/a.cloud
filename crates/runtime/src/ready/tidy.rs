@@ -39,8 +39,11 @@ impl Stored {
 
 pub(super) fn budget(folder: &Path) -> io::Result<u64> {
     let found = rustix::fs::statvfs(folder)?;
-    let size = found.f_blocks.saturating_mul(found.f_frsize);
-    Ok((size / SHARE_OF_FILE_SYSTEM).min(MAX_BYTES))
+    Ok(share_of(found.f_blocks.saturating_mul(found.f_frsize)))
+}
+
+fn share_of(file_system_bytes: u64) -> u64 {
+    (file_system_bytes / SHARE_OF_FILE_SYSTEM).min(MAX_BYTES)
 }
 
 pub(super) fn touch(path: &Path) -> io::Result<()> {
@@ -193,13 +196,12 @@ mod tests {
     }
 
     #[test]
-    fn the_budget_is_at_most_a_quarter_of_the_file_system() {
+    fn the_budget_is_a_quarter_of_the_file_system_and_at_most_one_gibibyte() {
+        const MEBIBYTE: u64 = 1024 * 1024;
         let folder = tempfile::tempdir().unwrap();
-        let found = rustix::fs::statvfs(folder.path()).unwrap();
 
-        let budget = budget(folder.path()).unwrap();
-
-        assert!(budget > 0 && budget <= MAX_BYTES);
-        assert!(budget <= found.f_blocks * found.f_frsize / 4);
+        assert_eq!(share_of(128 * MEBIBYTE), 32 * MEBIBYTE);
+        assert_eq!(share_of(1024 * 1024 * MEBIBYTE), 1024 * MEBIBYTE);
+        assert!((1..=MAX_BYTES).contains(&budget(folder.path()).unwrap()));
     }
 }

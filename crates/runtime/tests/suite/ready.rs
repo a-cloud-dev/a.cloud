@@ -4,6 +4,7 @@ use std::{
     path::{Path, PathBuf},
     process::Command,
     sync::Arc,
+    time::{Duration, SystemTime},
 };
 
 use acloud_runtime::*;
@@ -168,7 +169,7 @@ async fn a_file_that_cannot_be_opened_is_made_anew_and_switches_nothing_off() {
     start(folder.path(), "secret", COMPILER).await;
     let file = only(folder.path());
     let without_permission = |file: &Path| {
-        fs::set_permissions(file, fs::Permissions::from_mode(0)).unwrap();
+        fs::set_permissions(file, fs::Permissions::from_mode(0o000)).unwrap();
     };
     let link_to_itself = |file: &Path| {
         fs::remove_file(file).unwrap();
@@ -183,6 +184,20 @@ async fn a_file_that_cannot_be_opened_is_made_anew_and_switches_nothing_off() {
         assert_eq!(started.compiled_in_server, 0);
         assert_eq!(files(folder.path()).len(), 2);
     }
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn saving_an_app_clears_away_what_a_crash_left_behind() {
+    let folder = tempfile::tempdir().unwrap();
+    let left_behind = folder.path().join(".new-crashed");
+    let long_ago = SystemTime::now() - Duration::from_hours(2);
+    let file = fs::File::create(&left_behind).unwrap();
+    file.set_modified(long_ago).unwrap();
+
+    let started = start(folder.path(), "secret", COMPILER).await;
+
+    assert_eq!((started.answer, started.problem()), (42, None));
+    assert_ne!(only(folder.path()), left_behind);
 }
 
 #[tokio::test(flavor = "multi_thread")]
