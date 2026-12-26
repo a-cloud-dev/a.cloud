@@ -5,12 +5,13 @@ use acloud_plugins::{
     PluginError, RegistryClient, RegistryIndex, RegistryPackageEntry, require_public_key,
 };
 use laravel::prelude::*;
-use laravel::validation::Valid;
+use laravel::validation::ValidRequest;
 use serde_json::json;
 
 use crate::http::{Failure, Result};
 use crate::services::store::sync::{self, SyncError};
 use crate::support::Account;
+use crate::support::by::Operator;
 
 #[laravel::input]
 #[validate(authenticated)]
@@ -40,11 +41,14 @@ fn require_registry_key(key: &str) -> Result<()> {
 }
 
 pub async fn add_registry(
-    Authenticated(_account): Authenticated<Account>,
+    Authenticated(account): Authenticated<Account>,
     cloud: Inject<Cloud>,
     client: Inject<RegistryClient>,
-    Valid(input): Valid<RegistryInput>,
+    input: ValidRequest<RegistryInput>,
 ) -> Result<Redirect> {
+    let (input, arrived) = input.into_parts();
+    let operator = Operator::arrived(&account, &arrived);
+    let by = operator.by(&cloud);
     let id = slugify(&input.name);
     let pub_key = input
         .public_key_ed25519
@@ -56,28 +60,33 @@ pub async fn add_registry(
     let created = cloud
         .plugins
         .registries
-        .upsert(&PluginRegistry {
-            id,
-            name: input.name.trim().to_owned(),
-            url: input.url.trim().to_owned(),
-            public_key_ed25519: pub_key,
-            enabled: true,
-            etag: String::new(),
-            cached_index_json: json!({}),
-            synced_at: None,
-            sync_error: String::new(),
-        })
+        .upsert(
+            &PluginRegistry {
+                id,
+                name: input.name.trim().to_owned(),
+                url: input.url.trim().to_owned(),
+                public_key_ed25519: pub_key,
+                enabled: true,
+                etag: String::new(),
+                cached_index_json: json!({}),
+                synced_at: None,
+                sync_error: String::new(),
+            },
+            &by,
+        )
         .await?;
-    let _ = sync::sync(&cloud, &client, &created).await;
+    let _ = sync::sync(&cloud, &client, &created, &by).await;
     Ok(Redirect::back())
 }
 
 pub async fn sync_registry(
-    Authenticated(_account): Authenticated<Account>,
+    Authenticated(account): Authenticated<Account>,
     Params(id): Params<String>,
     cloud: Inject<Cloud>,
     client: Inject<RegistryClient>,
+    arrived: Request,
 ) -> Result<Redirect> {
+    let operator = Operator::arrived(&account, &arrived);
     let reg = cloud
         .plugins
         .registries
@@ -87,7 +96,7 @@ pub async fn sync_registry(
         .find(|row| row.id == id)
         .ok_or_else(|| Failure::from(laravel::abort(404)))?;
     require_registry_key(&reg.public_key_ed25519)?;
-    sync::sync(&cloud, &client, &reg)
+    sync::sync(&cloud, &client, &reg, &operator.by(&cloud))
         .await
         .map_err(|error| match error {
             SyncError::Index(error) => map_error(error),

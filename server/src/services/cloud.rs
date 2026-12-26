@@ -15,7 +15,7 @@ use laravel::container::Registrar;
 use laravel::db::DatabaseManager;
 
 use super::client_previews::ClientPreviews;
-use super::extract::Extract;
+use super::extract::Documents;
 use super::s3::{S3BlobStore, S3Limits};
 use super::{Accounts, Relay, Thumbnails};
 
@@ -126,7 +126,7 @@ async fn build_cloud(app: &laravel::container::Container) -> laravel::Result<Clo
     let mut cloud = open_with(core, remote_blobs, cluster.event_bus_url.clone()).await?;
     require_room(&cloud, config.db_max_connections).await?;
     use_server_login(app, &cloud).await?;
-    cloud.extractors.use_one(Arc::new(Extract));
+    cloud.readers.use_reader(Arc::new(Documents));
     let remote = embedder(
         &cloud,
         config.embed_url.clone(),

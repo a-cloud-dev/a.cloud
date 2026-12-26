@@ -9,7 +9,7 @@ use axum::http::HeaderMap;
 use laravel::http::Response;
 use laravel::inertia::{self, Page};
 use laravel::prelude::*;
-use laravel::validation::Valid;
+use laravel::validation::ValidRequest;
 
 use serde_json::{Value, json};
 
@@ -28,6 +28,7 @@ use crate::services::store::catalog::{self, App};
 use crate::services::store::connections::{Connected, Wiring, connect};
 use crate::services::store::{events, settings, turned_off, views};
 use crate::support::Account;
+use crate::support::by::Operator;
 use crate::support::props::lazy_page;
 
 #[laravel::input]
@@ -212,23 +213,25 @@ fn declared_by(row: &InstalledComponent) -> Vec<StorePermission> {
 }
 
 pub async fn set_enabled(
-    Authenticated(operator): Authenticated<Account>,
+    Authenticated(account): Authenticated<Account>,
     Params(id): Params<String>,
     cloud: Inject<Cloud>,
-    Valid(input): Valid<EnabledInput>,
+    input: ValidRequest<EnabledInput>,
 ) -> Result<Redirect> {
+    let (input, arrived) = input.into_parts();
+    let operator = Operator::arrived(&account, &arrived);
     if input.enabled {
         cloud
             .plugins
             .installer
-            .turn_on(&id, Some(operator.user.id))
+            .turn_on(&id, &operator.by(&cloud))
             .await
             .map_err(|error| component_views::runtime_failure(error.into()))?;
     } else {
         cloud
             .plugins
             .installer
-            .want(&id, false, Some(operator.user.id))
+            .want(&id, false, &operator.by(&cloud))
             .await?;
     }
     Ok(Redirect::back())
@@ -240,16 +243,18 @@ pub(crate) struct RemoveQuery {
 }
 
 pub(crate) async fn remove(
-    Authenticated(operator): Authenticated<Account>,
+    Authenticated(account): Authenticated<Account>,
     Params(id): Params<String>,
     Query(query): Query<RemoveQuery>,
     runtime: Inject<ComponentRuntime>,
     cloud: Inject<Cloud>,
+    arrived: Request,
 ) -> Result<Redirect> {
+    let operator = Operator::arrived(&account, &arrived);
     cloud
         .plugins
         .installer
-        .uninstall(&id, Some(operator.user.id))
+        .uninstall(&id, &operator.by(&cloud))
         .await
         .map_err(|error| match error {
             ComponentError::Core(acloud_base::Error::Invalid { reason, .. }) => {
@@ -259,19 +264,21 @@ pub(crate) async fn remove(
             other => component_views::runtime_failure(other.into()),
         })?;
     if query.data.as_deref() == Some("delete") {
-        app_data::delete(&runtime, &id, operator.user.id).await?;
+        app_data::delete(&runtime, &id, operator.id()).await?;
     }
     Ok(Redirect::to("/store?section=installed"))
 }
 
 pub(crate) async fn set_version(
-    Authenticated(operator): Authenticated<Account>,
+    Authenticated(account): Authenticated<Account>,
     Params(id): Params<String>,
     headers: HeaderMap,
     cloud: Inject<Cloud>,
     runtime: Inject<ComponentRuntime>,
-    Valid(input): Valid<VersionInput>,
+    input: ValidRequest<VersionInput>,
 ) -> Result<Response> {
+    let (input, arrived) = input.into_parts();
+    let operator = Operator::arrived(&account, &arrived);
     let record = installed(&cloud, &id).await?;
     let row = cloud
         .plugins
@@ -291,13 +298,13 @@ pub(crate) async fn set_version(
             "confirm what this version may do and use",
         )));
     }
-    let actor = operator.user.id;
+    let actor = operator.id();
     let mut request = earlier(
         &cloud,
         &record,
         row,
         connected,
-        actor,
+        operator,
         input.expected_revision,
     )
     .await?;
@@ -330,7 +337,7 @@ async fn earlier(
     record: &InstalledPlugin,
     row: InstalledComponent,
     connected: Connected,
-    actor: i64,
+    operator: Operator,
     expected_revision: i64,
 ) -> Result<AppInstall> {
     if let Some(missing) = connected.unresolved() {
@@ -368,7 +375,7 @@ async fn earlier(
         imports: row.imports,
         exports: row.exports,
         registry_id: record.source_registry_id.clone(),
-        actor,
+        operator,
         artwork: None,
         page: None,
         page_files: Vec::new(),

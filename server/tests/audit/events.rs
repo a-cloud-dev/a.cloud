@@ -244,7 +244,7 @@ async fn a_group_change_refused_by_a_rule_stands_once_in_the_trail(app: Applicat
         name: "no managing".into(),
         description: String::new(),
         effect: Effect::Deny,
-        actions: vec!["iam.manage".into()],
+        actions: vec!["system.administer".into()],
         principal: Some(Principal::User(second.user.id)),
         scope: None,
         condition: Condition::Always,

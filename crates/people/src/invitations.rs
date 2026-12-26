@@ -59,7 +59,7 @@ pub async fn invite(
     by: &By<'_>,
     new: NewInvitation<'_>,
 ) -> Result<(Invitation, String)> {
-    by.require_administration(tx.conn().await?).await?;
+    by.administering(tx.conn().await?).await?;
     let email = new.email.trim();
     if email.is_empty() || !email.contains('@') || email.len() > 254 {
         return Err(Error::invalid("email", "enter an email address"));
@@ -104,7 +104,7 @@ pub async fn pending(c: &mut PgConnection) -> Result<Vec<Invitation>> {
 }
 
 pub async fn revoke(tx: &mut Tx, by: &By<'_>, ids: &[i64]) -> Result<()> {
-    by.require_administration(tx.conn().await?).await?;
+    by.administering(tx.conn().await?).await?;
     let revoked: Vec<i64> = sqlx::query_scalar(REVOKE)
         .bind(ids)
         .bind(unix_now())

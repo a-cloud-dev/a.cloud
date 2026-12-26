@@ -1,3 +1,4 @@
+use acloud_core::iam::By;
 use acloud_core::plugins::KEPT_EARLIER_GENERATIONS;
 use sqlx::PgPool;
 
@@ -36,19 +37,19 @@ async fn blobs_of_retained_generations_survive_the_sweep(db: PgPool) -> TestResu
         world
             .plugins
             .installer
-            .uninstall("base", None)
+            .uninstall("base", &By::System("test"))
             .await
             .is_err()
     );
     world
         .plugins
         .installer
-        .want(&unused.plugin, false, None)
+        .want(&unused.plugin, false, &By::System("test"))
         .await?;
     world
         .plugins
         .installer
-        .uninstall(&unused.plugin, None)
+        .uninstall(&unused.plugin, &By::System("test"))
         .await?;
     sweep(&world).await?;
     assert!(world.cloud.blobs.local(&used).await.is_ok());
@@ -109,12 +110,12 @@ async fn assets_leave_with_their_version_and_give_their_blobs_back(db: PgPool) -
     world
         .plugins
         .installer
-        .want(&staged.plugin, false, None)
+        .want(&staged.plugin, false, &By::System("test"))
         .await?;
     world
         .plugins
         .installer
-        .uninstall(&staged.plugin, None)
+        .uninstall(&staged.plugin, &By::System("test"))
         .await?;
 
     let released = pending_blobs(&world).await?;

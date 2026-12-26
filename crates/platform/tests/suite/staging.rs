@@ -1,4 +1,5 @@
 use acloud_core::Cloud;
+use acloud_core::iam::By;
 use acloud_core::plugins::{ArtifactRef, ComponentArtifact, ComponentError, ComponentStaging};
 use acloud_files::blobs::BlobStream;
 use bytes::Bytes;
@@ -25,26 +26,28 @@ pub async fn stage(
     let plugins = &cloud.plugins;
     plugins
         .installer
-        .trust_authority(&authority, true, None)
+        .trust_authority(&authority, true, &By::System("test"))
         .await
         .unwrap();
     plugins
         .installer
-        .stage(&ComponentStaging {
-            artifact: ComponentArtifact {
-                plugin_id: plugin,
-                version,
-                digest: &digest,
-                blob_hash: &blob,
-                authority: &authority,
+        .stage(
+            &ComponentStaging {
+                artifact: ComponentArtifact {
+                    plugin_id: plugin,
+                    version,
+                    digest: &digest,
+                    blob_hash: &blob,
+                    authority: &authority,
+                },
+                manifest,
+                imports: &[],
+                exports: &EXPORTS.map(str::to_owned),
+                migrations: &[],
+                registry_id: None,
             },
-            manifest,
-            imports: &[],
-            exports: &EXPORTS.map(str::to_owned),
-            migrations: &[],
-            registry_id: None,
-            actor: None,
-        })
+            &By::System("test"),
+        )
         .await?;
     Ok(ArtifactRef::new(plugin, digest))
 }

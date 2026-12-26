@@ -137,6 +137,11 @@ pub async fn list(
     })
 }
 
+pub async fn whole(c: &mut PgConnection, ctx: &Ctx<'_>, of: Of<'_>) -> Result<Vec<Entry>> {
+    let found = whole::entries(c, ctx.actor, of, whole::MAX_FOUND).await?;
+    seen::lensed(c, ctx, found).await
+}
+
 pub async fn select(
     c: &mut PgConnection,
     ctx: &Ctx<'_>,

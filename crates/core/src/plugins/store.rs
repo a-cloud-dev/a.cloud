@@ -1,3 +1,4 @@
+use acloud_people::By;
 use serde_json::Value;
 
 use crate::error::{Error, Result};
@@ -17,8 +18,10 @@ impl Registries {
         Ok(rows)
     }
 
-    pub async fn upsert(&self, registry: &PluginRegistry) -> Result<PluginRegistry> {
+    pub async fn upsert(&self, registry: &PluginRegistry, by: &By<'_>) -> Result<PluginRegistry> {
         require_key(&registry.public_key_ed25519)?;
+        let mut tx = self.db.begin().await?;
+        by.administering(&mut tx).await?;
         let row = sqlx::query_as::<_, PluginRegistry>(
             "INSERT INTO plugin_registries \
              (id, name, url, public_key_ed25519, enabled, etag, cached_index_json, synced_at) \
@@ -50,25 +53,37 @@ impl Registries {
         .bind(&registry.etag)
         .bind(&registry.cached_index_json)
         .bind(registry.synced_at)
-        .fetch_one(&self.db)
+        .fetch_one(&mut *tx)
         .await?;
+        tx.commit().await?;
         Ok(row)
     }
 
-    pub async fn record_sync(&self, id: &str, error: &str) -> Result<()> {
+    pub async fn record_sync(&self, id: &str, error: &str, by: &By<'_>) -> Result<()> {
+        let mut tx = self.db.begin().await?;
+        by.administering(&mut tx).await?;
         sqlx::query("UPDATE plugin_registries SET sync_error = $2 WHERE id = $1")
             .bind(id)
             .bind(error)
-            .execute(&self.db)
+            .execute(&mut *tx)
             .await?;
+        tx.commit().await?;
         Ok(())
     }
 
-    pub async fn update_cache(&self, id: &str, etag: &str, index_json: &Value) -> Result<()> {
+    pub async fn update_cache(
+        &self,
+        id: &str,
+        etag: &str,
+        index_json: &Value,
+        by: &By<'_>,
+    ) -> Result<()> {
+        let mut tx = self.db.begin().await?;
+        by.administering(&mut tx).await?;
         let key: Option<String> =
             sqlx::query_scalar("SELECT public_key_ed25519 FROM plugin_registries WHERE id = $1")
                 .bind(id)
-                .fetch_optional(&self.db)
+                .fetch_optional(&mut *tx)
                 .await?;
         require_key(&key.ok_or(Error::NotFound)?)?;
         sqlx::query(
@@ -80,8 +95,9 @@ impl Registries {
         .bind(etag)
         .bind(index_json)
         .bind(unix_now())
-        .execute(&self.db)
+        .execute(&mut *tx)
         .await?;
+        tx.commit().await?;
         Ok(())
     }
 }

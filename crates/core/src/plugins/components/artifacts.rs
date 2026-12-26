@@ -1,4 +1,5 @@
 use acloud_base::rights::commit_rights;
+use acloud_people::{Administrator, By};
 use acloud_store::Migration;
 
 use serde_json::{Value, json};
@@ -32,29 +33,20 @@ pub struct ComponentStaging<'a> {
     pub exports: &'a [String],
     pub migrations: &'a [Migration],
     pub registry_id: Option<&'a str>,
-    pub actor: Option<i64>,
 }
 
 impl Installer {
-    pub async fn trust_authority(
-        &self,
-        authority: &str,
-        trusted: bool,
-        actor: Option<i64>,
-    ) -> Result<()> {
+    pub async fn trust_authority(&self, authority: &str, trusted: bool, by: &By<'_>) -> Result<()> {
         let mut tx = self.db.begin().await?;
-        change_trust(&mut tx, authority, trusted, actor).await?;
+        let by = by.administering(&mut tx).await?;
+        change_trust(&mut tx, authority, trusted, by).await?;
         commit_rights(tx).await?;
         Ok(())
     }
 
-    pub async fn trust_registry(
-        &self,
-        registry: &str,
-        trusted: bool,
-        actor: Option<i64>,
-    ) -> Result<()> {
+    pub async fn trust_registry(&self, registry: &str, trusted: bool, by: &By<'_>) -> Result<()> {
         let mut tx = self.db.begin().await?;
+        let by = by.administering(&mut tx).await?;
         let source: Option<(String, bool)> = sqlx::query_as(
             "SELECT public_key_ed25519, enabled FROM plugin_registries WHERE id = $1 FOR SHARE",
         )
@@ -69,14 +61,15 @@ impl Installer {
                 "an enabled source with an Ed25519 key is required",
             ));
         }
-        change_trust(&mut tx, &key, trusted, actor).await?;
+        change_trust(&mut tx, &key, trusted, by).await?;
         commit_rights(tx).await?;
         Ok(())
     }
 
-    pub async fn want(&self, plugin: &str, desired: bool, actor: Option<i64>) -> Result<()> {
+    pub async fn want(&self, plugin: &str, desired: bool, by: &By<'_>) -> Result<()> {
         let mut tx = self.db.begin().await?;
-        set_desired_on(&mut tx, plugin, desired, actor).await?;
+        let by = by.administering(&mut tx).await?;
+        set_desired_on(&mut tx, plugin, desired, by).await?;
         commit_rights(tx).await?;
         Ok(())
     }
@@ -93,9 +86,11 @@ impl Installer {
     pub async fn stage(
         &self,
         staging: &ComponentStaging<'_>,
+        by: &By<'_>,
     ) -> std::result::Result<bool, ComponentError> {
         let mut tx = self.db.begin().await?;
-        if !stage_on(&mut tx, staging).await? {
+        let by = by.administering(&mut tx).await?;
+        if !stage_on(&mut tx, staging, by).await? {
             tx.rollback().await?;
             return Ok(false);
         }
@@ -107,13 +102,14 @@ impl Installer {
 pub(super) async fn stage_on(
     tx: &mut PgConnection,
     staging: &ComponentStaging<'_>,
+    by: Administrator,
 ) -> std::result::Result<bool, ComponentError> {
     check_interfaces(staging)?;
     check_webhooks(staging)?;
     check_servers(staging)?;
     let artifact = staging.artifact;
     hold(&mut *tx, &[artifact.blob_hash]).await?;
-    if !insert_identity(tx, staging).await?
+    if !insert_identity(tx, staging, by).await?
         || !claim_publisher(tx, artifact).await?
         || !insert_artifact(tx, staging).await?
     {
@@ -127,14 +123,7 @@ pub(super) async fn stage_on(
         "digest": artifact.digest,
         "authority": artifact.authority,
     });
-    record(
-        tx,
-        staging.actor,
-        "component.stage",
-        artifact.plugin_id,
-        details,
-    )
-    .await?;
+    record(tx, by, "component.stage", artifact.plugin_id, details).await?;
     Ok(true)
 }
 
@@ -142,7 +131,7 @@ pub(super) async fn set_desired_on(
     tx: &mut PgConnection,
     plugin: &str,
     desired: bool,
-    actor: Option<i64>,
+    by: Administrator,
 ) -> Result<()> {
     let found: Option<bool> = sqlx::query_scalar(
         "SELECT enabled FROM plugins WHERE id = $1 AND runtime = 'component' FOR NO KEY UPDATE",
@@ -164,7 +153,7 @@ pub(super) async fn set_desired_on(
         } else {
             "component.disable"
         };
-        record(tx, actor, action, plugin, json!({})).await?;
+        record(tx, by, action, plugin, json!({})).await?;
     }
     Ok(())
 }
@@ -173,7 +162,7 @@ async fn change_trust(
     tx: &mut PgConnection,
     authority: &str,
     trusted: bool,
-    actor: Option<i64>,
+    by: Administrator,
 ) -> Result<()> {
     let changed = sqlx::query(
         "INSERT INTO plugin_component_authorities (id, trusted) VALUES ($1, $2)
@@ -193,12 +182,16 @@ async fn change_trust(
         } else {
             "component.distrust"
         };
-        record(tx, actor, action, authority, json!({})).await?;
+        record(tx, by, action, authority, json!({})).await?;
     }
     Ok(())
 }
 
-async fn insert_identity(tx: &mut PgConnection, staging: &ComponentStaging<'_>) -> Result<bool> {
+async fn insert_identity(
+    tx: &mut PgConnection,
+    staging: &ComponentStaging<'_>,
+    by: Administrator,
+) -> Result<bool> {
     let artifact = staging.artifact;
     sqlx::query(
         "INSERT INTO plugins
@@ -212,7 +205,7 @@ async fn insert_identity(tx: &mut PgConnection, staging: &ComponentStaging<'_>) 
     .bind(unix_now())
     .bind(staging.manifest)
     .bind(staging.registry_id)
-    .bind(staging.actor)
+    .bind(by.id())
     .execute(&mut *tx)
     .await?;
     let trusted: Option<bool> = sqlx::query_scalar(

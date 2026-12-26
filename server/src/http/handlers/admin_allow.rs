@@ -7,12 +7,13 @@ use acloud_core::plugins::{
 };
 use acloud_plugins::unversioned;
 use laravel::prelude::*;
-use laravel::validation::Valid;
+use laravel::validation::ValidRequest;
 
 use crate::http::handlers::admin_component_views as views;
 use crate::http::{Failure, Result};
 use crate::services::component_runtime::{ComponentRuntime, Switch, Target};
 use crate::support::Account;
+use crate::support::by::Operator;
 
 #[laravel::input]
 #[validate(authenticated)]
@@ -27,14 +28,15 @@ pub struct AllowInput {
 }
 
 pub(crate) async fn allow(
-    Authenticated(operator): Authenticated<Account>,
+    Authenticated(account): Authenticated<Account>,
     Params(id): Params<String>,
     cloud: Inject<Cloud>,
     runtime: Inject<ComponentRuntime>,
-    Valid(input): Valid<AllowInput>,
+    input: ValidRequest<AllowInput>,
 ) -> Result<Redirect> {
+    let (input, arrived) = input.into_parts();
+    let operator = Operator::arrived(&account, &arrived);
     let refusal = refusal(input)?;
-    let actor = operator.user.id;
     let active = cloud
         .plugins
         .generations
@@ -44,12 +46,12 @@ pub(crate) async fn allow(
     let rows = cloud.plugins.inventory.components().await?;
     let current = member(&active, &rows, &id)?;
     match refusal.kind {
-        StoreRefusalKind::Permission => permission(&cloud, current, &refusal, actor).await?,
-        StoreRefusalKind::Event => event(&cloud, current, &refusal, actor).await?,
+        StoreRefusalKind::Permission => permission(&cloud, current, &refusal, &operator).await?,
+        StoreRefusalKind::Event => event(&cloud, current, &refusal, &operator).await?,
         StoreRefusalKind::Connection => {
             let provider = member(&active, &rows, &refusal.object)?;
-            connection(&cloud, current, provider, &refusal.subject, actor).await?;
-            reactivate(&cloud, &runtime, active.graph.order.clone(), actor).await?;
+            connection(&cloud, current, provider, &refusal.subject, &operator).await?;
+            reactivate(&cloud, &runtime, active.graph.order.clone(), operator).await?;
         }
     }
     Ok(Redirect::back())
@@ -86,7 +88,7 @@ async fn permission(
     cloud: &Cloud,
     current: &InstalledComponent,
     refusal: &StoreRefusal,
-    actor: i64,
+    operator: &Operator,
 ) -> Result<()> {
     let grant = ComponentGrant {
         scope: DEFAULT_COMPONENT_SCOPE,
@@ -97,7 +99,7 @@ async fn permission(
     cloud
         .plugins
         .permissions
-        .grant(&grant, &current.digest, Some(actor))
+        .grant(&grant, &current.digest, &operator.by(cloud))
         .await
         .map_err(views::component_failure)
 }
@@ -106,7 +108,7 @@ async fn event(
     cloud: &Cloud,
     current: &InstalledComponent,
     refusal: &StoreRefusal,
-    actor: i64,
+    operator: &Operator,
 ) -> Result<()> {
     let subscription = ComponentSubscription {
         consumer: current.plugin.clone(),
@@ -121,7 +123,7 @@ async fn event(
     cloud
         .plugins
         .permissions
-        .subscribe(DEFAULT_COMPONENT_SCOPE, &subscription, Some(actor))
+        .subscribe(DEFAULT_COMPONENT_SCOPE, &subscription, &operator.by(cloud))
         .await
         .map_err(views::component_failure)
 }
@@ -131,7 +133,7 @@ async fn connection(
     consumer: &InstalledComponent,
     provider: &InstalledComponent,
     interface: &str,
-    actor: i64,
+    operator: &Operator,
 ) -> Result<()> {
     let import = consumer
         .imports
@@ -148,7 +150,7 @@ async fn connection(
     cloud
         .plugins
         .permissions
-        .approve(DEFAULT_COMPONENT_SCOPE, &edge, true, Some(actor))
+        .approve(DEFAULT_COMPONENT_SCOPE, &edge, true, &operator.by(cloud))
         .await
         .map_err(views::component_failure)
 }
@@ -157,7 +159,7 @@ async fn reactivate(
     cloud: &Cloud,
     runtime: &ComponentRuntime,
     members: Vec<acloud_core::plugins::ArtifactRef>,
-    actor: i64,
+    operator: Operator,
 ) -> Result<()> {
     let switch = Switch {
         target: Target::Artifacts(members),
@@ -167,7 +169,7 @@ async fn reactivate(
             .revision(DEFAULT_COMPONENT_SCOPE)
             .await?,
         cutover: Cutover::Drain,
-        actor,
+        operator,
     };
     let flight = runtime.flight().await.map_err(views::runtime_failure)?;
     flight

@@ -1,4 +1,5 @@
 use acloud_core::capabilities::{CapabilityError, FileOpeners, purge_app};
+use acloud_core::iam::By;
 use acloud_core::testing::holds::hold_written;
 use acloud_core::testing::plugin_sql as stmt;
 use acloud_core::testing::plugin_store as store;
@@ -167,7 +168,11 @@ async fn a_busy_app_can_still_be_switched_off() {
     let env = Env::new().await;
     let writing = hold_written(&env.cloud.db, NOTES).await.unwrap();
 
-    let switched = env.cloud.plugins.installer.want(NOTES, false, None);
+    let switched = env
+        .cloud
+        .plugins
+        .installer
+        .want(NOTES, false, &By::System("test"));
     let done = tokio::time::timeout(Duration::from_secs(8), switched).await;
 
     writing.rollback().await.unwrap();

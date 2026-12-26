@@ -1,5 +1,5 @@
 use acloud_base::audit::{Event, Outcome};
-use acloud_base::{Ctx, Error, Result};
+use acloud_base::{ADMINISTER, Ctx, Error, Result};
 use sqlx::PgConnection;
 
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -15,13 +15,28 @@ pub enum By<'a> {
     SigningIn(Client),
 }
 
+#[derive(Clone, Copy, Debug)]
+pub struct Administrator(Option<i64>);
+
+impl Administrator {
+    pub const fn id(self) -> Option<i64> {
+        self.0
+    }
+}
+
 impl By<'_> {
-    pub(crate) async fn require_administration(&self, c: &mut PgConnection) -> Result<()> {
-        match self {
-            Self::Person(ctx, _) => ctx.require(c, "iam.manage").await,
-            Self::System(_) => Ok(()),
-            Self::SigningIn(_) => Err(Error::Forbidden),
-        }
+    pub async fn administering(&self, tx: &mut PgConnection) -> Result<Administrator> {
+        let (ctx, person) = match self {
+            Self::Person(ctx, _) => (ctx, ctx.actor.account().ok_or(Error::Forbidden)?),
+            Self::System(_) => return Ok(Administrator(None)),
+            Self::SigningIn(_) => return Err(Error::Forbidden),
+        };
+        sqlx::query("SELECT id FROM users WHERE id = $1 FOR SHARE")
+            .bind(person)
+            .execute(&mut *tx)
+            .await?;
+        ctx.require(tx, ADMINISTER).await?;
+        Ok(Administrator(Some(person)))
     }
 
     pub(crate) const fn account(&self) -> Option<i64> {

@@ -58,7 +58,7 @@ pub async fn save_groups(
     by: &By<'_>,
     changes: &[GroupChange<'_>],
 ) -> Result<Vec<Group>> {
-    by.require_administration(tx.conn().await?).await?;
+    by.administering(tx.conn().await?).await?;
     let mut ids = Vec::with_capacity(changes.len());
     let mut events = Vec::new();
     for change in changes {
@@ -126,7 +126,7 @@ async fn replace_members(c: &mut PgConnection, id: i64, members: &[i64]) -> Resu
 }
 
 pub async fn delete_groups(tx: &mut Tx, by: &By<'_>, ids: &[i64]) -> Result<()> {
-    by.require_administration(tx.conn().await?).await?;
+    by.administering(tx.conn().await?).await?;
     let deleted: Vec<i64> =
         sqlx::query_scalar("DELETE FROM groups WHERE id = ANY($1) RETURNING id")
             .bind(ids)
@@ -148,7 +148,7 @@ pub async fn set_memberships(
     person: i64,
     group_ids: &[i64],
 ) -> Result<()> {
-    by.require_administration(tx.conn().await?).await?;
+    by.administering(tx.conn().await?).await?;
     sqlx::query_scalar::<_, i64>("SELECT id FROM users WHERE id = $1 AND NOT is_team FOR UPDATE")
         .bind(person)
         .fetch_one(tx.conn().await?)

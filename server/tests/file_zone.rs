@@ -17,7 +17,9 @@ use tower::ServiceExt;
 const NO_FILES: &[&str] = &[
     "/",
     "/up",
+    "/204",
     "/.well-known/*",
+    "/204",
     "/about/*",
     "/account",
     "/account/agents/*",

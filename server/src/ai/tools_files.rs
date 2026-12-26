@@ -31,7 +31,7 @@ pub async fn search_suite(env: &ToolEnv<'_>, args: &Value) -> Result<ToolOutcome
     };
     let answer = env
         .cloud
-        .find_in_trust(env.account.user.id, &asked, (env.snapshot, env.trust))
+        .find_in_trust(&env.acting(), &asked, (env.snapshot, env.trust))
         .await
         .map_err(|e| e.to_string())?;
     let mut hits = Vec::new();

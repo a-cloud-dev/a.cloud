@@ -28457,8 +28457,8 @@ source archive the image is built from.
 
 Applies to:
 
-pgvector 0.8.1 (data, PostgreSQL)
-  https://github.com/pgvector/pgvector/tree/v0.8.1
+pgvector 0.8.4 (data, PostgreSQL)
+  https://github.com/pgvector/pgvector/tree/v0.8.4
 
 ========================================================================
 
@@ -36097,4 +36097,4 @@ zune-core 0.5.4 (Rust, MIT OR Apache-2.0 OR Zlib)
   https://crates.io/crates/zune-core/0.5.4
 zune-jpeg 0.5.15 (Rust, MIT OR Apache-2.0 OR Zlib)
   https://crates.io/crates/zune-jpeg/0.5.15
-Made from: 7d92902831cf82eda7bc67ccd7ce6264464f7694cdd26e199b2cf02523cd0a18
+Made from: f94c12fe8f111e4f01fe1f091042163cf50de5178e2fc8776aac4ccd9bd58cc2
