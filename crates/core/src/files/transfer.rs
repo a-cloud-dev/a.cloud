@@ -1,3 +1,4 @@
+use acloud_people::users::move_file_counts;
 use sqlx::PgConnection;
 
 use super::Files;
@@ -17,7 +18,6 @@ const TAKEN_NAMES: &str = include_str!("../../sql/files/taken_names.sql");
 const REPARENT: &str = include_str!("../../sql/files/account_reparent.sql");
 const REOWN_NODES: &str = include_str!("../../sql/files/account_reown_nodes.sql");
 const REOWN_VERSIONS: &str = include_str!("../../sql/files/account_reown_versions.sql");
-const TRANSFER_COUNTS: &str = include_str!("../../sql/files/transfer_counts.sql");
 const REOWN_SHARES: &str = include_str!("../../sql/files/account_reown_shares.sql");
 const EMPTY_ROOT: &str = include_str!("../../sql/files/account_empty_root.sql");
 
@@ -116,13 +116,7 @@ pub(crate) async fn move_account_tree(
         .bind(to_owner)
         .fetch_one(&mut *conn)
         .await?;
-    sqlx::query(TRANSFER_COUNTS)
-        .bind(to_owner)
-        .bind(from_owner)
-        .bind(moved)
-        .bind(version_bytes)
-        .execute(&mut *conn)
-        .await?;
+    move_file_counts(&mut *conn, to_owner, from_owner, moved, version_bytes).await?;
     sqlx::query(REOWN_SHARES)
         .bind(from_owner)
         .bind(to_owner)

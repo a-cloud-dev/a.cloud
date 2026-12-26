@@ -1,5 +1,5 @@
 use super::{User, Users};
-use crate::Result;
+use acloud_base::Result;
 
 #[derive(Clone, Debug, Default)]
 pub struct UserFilter {

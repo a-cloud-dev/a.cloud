@@ -5,6 +5,7 @@ use acloud_files::locks::{Spot, require_free};
 use sqlx::PgPool;
 
 mod activity;
+mod homes;
 pub use activity::Activity;
 pub(crate) use activity::record_in;
 mod comments;

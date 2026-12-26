@@ -1,5 +1,5 @@
 pub mod access;
-pub mod agents;
+pub use acloud_people::agents;
 pub use acloud_people::attempts::address_key;
 pub mod backup;
 mod batches;
@@ -8,12 +8,12 @@ mod connection_room;
 pub mod events;
 pub mod files;
 mod gate;
-pub mod groups;
+pub use acloud_people::groups;
 pub mod health;
 pub mod hidden;
 pub mod home;
 pub mod iam;
-pub mod identity;
+pub use acloud_people::identity;
 pub mod instance;
 pub mod jobs;
 pub mod net;
@@ -22,7 +22,7 @@ pub mod notifications;
 mod old_app_data;
 pub mod outgoing;
 pub mod plugins;
-pub mod profile;
+pub use acloud_people::profile;
 pub mod search;
 pub mod security_overview;
 mod server_login;
@@ -32,11 +32,12 @@ pub mod teams;
 #[cfg(feature = "testing")]
 pub mod testing;
 pub use acloud_people::throttle;
-pub mod tokens;
+pub use acloud_people::tokens;
 pub mod transfers;
-pub mod users;
+pub use acloud_people::users;
 
 use std::path::{Path, PathBuf};
+use std::sync::Arc;
 use std::time::Duration;
 
 use acloud_base::{Db, Error, Result, error, secret};
@@ -201,7 +202,7 @@ impl Cloud {
         let proof = acloud_base::rights::Proof::default();
         let iam = Iam::new(db.clone(), proof.clone());
         let files = Files::new(db.clone(), blobs.clone(), iam.clone());
-        let users = Users::new(db.clone(), files.gate().clone());
+        let users = Users::new(db.clone(), Arc::new(files.clone()));
         let identity = Identity::new(db.clone(), users.clone());
         let notifications = notifications::Notifications::new(db.clone());
         build_cloud(
@@ -266,7 +267,7 @@ fn build_cloud(base: CoreBase, data: &Path) -> Result<Cloud> {
     } = base;
     Ok(Cloud {
         access: access::Access::new(db.clone(), proof.clone()),
-        agents: Agents::new(db.clone(), files.clone()),
+        agents: Agents::new(db.clone(), Arc::new(files.clone())),
         backups: Backups::new(db.clone(), blobs.clone(), data.to_path_buf()),
         blobs: blobs.clone(),
         news: news::News::new(notices.clone()),

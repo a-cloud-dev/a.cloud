@@ -4,9 +4,9 @@ use sqlx::PgPool;
 
 use std::time::Duration;
 
-use crate::secret::unix_now;
 use crate::throttle::Throttle;
-use crate::{Error, Result};
+use acloud_base::secret::unix_now;
+use acloud_base::{Error, Result};
 
 fn is_time_zone(name: &str) -> bool {
     TimeZoneDatabase::bundled()
@@ -72,7 +72,7 @@ pub struct Avatar {
 }
 
 impl Profiles {
-    pub(crate) fn new(db: PgPool) -> Self {
+    pub fn new(db: PgPool) -> Self {
         Self {
             db,
             exports: Throttle::new(EXPORTS_PER_HOUR, Duration::from_secs(3600)),
@@ -209,6 +209,27 @@ impl Profiles {
             .await?;
         Ok(())
     }
+}
+
+pub async fn start_page(db: &PgPool, user: i64) -> Result<String> {
+    Ok(
+        sqlx::query_scalar("SELECT start_page FROM users WHERE id = $1")
+            .bind(user)
+            .fetch_one(db)
+            .await?,
+    )
+}
+
+pub async fn set_start_page(db: &PgPool, user: i64, page: &str) -> Result<()> {
+    if !["home", "files"].contains(&page) {
+        return Err(Error::invalid("page", "unknown start page"));
+    }
+    sqlx::query("UPDATE users SET start_page = $2 WHERE id = $1")
+        .bind(user)
+        .bind(page)
+        .execute(db)
+        .await?;
+    Ok(())
 }
 
 #[cfg(test)]

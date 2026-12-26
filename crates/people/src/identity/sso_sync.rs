@@ -1,8 +1,8 @@
 use sqlx::PgPool;
 
 use super::sso::SsoClaims;
-use crate::Result;
 use crate::users::{User, UserUpdate, Users};
+use acloud_base::Result;
 
 pub(super) async fn attributes(
     db: &PgPool,
@@ -52,7 +52,7 @@ pub(super) async fn attributes(
     };
     match users.update(user.id, &update).await {
         Ok(updated) => Ok(updated),
-        Err(crate::Error::Invalid { .. }) => users.find(user.id).await,
+        Err(acloud_base::Error::Invalid { .. }) => users.find(user.id).await,
         Err(error) => Err(error),
     }
 }

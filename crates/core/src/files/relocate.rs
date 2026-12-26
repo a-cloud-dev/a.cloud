@@ -1,3 +1,4 @@
+use acloud_people::users::move_file_counts;
 use std::collections::HashSet;
 
 use acloud_files::locks::Spot;
@@ -21,8 +22,6 @@ const INSIDE_CHOSEN: &str = include_str!("../../sql/files/inside_chosen.sql");
 const TRASH_NODE: &str = include_str!("../../sql/files/trash_node.sql");
 
 const CHANGE_OWNER: &str = include_str!("../../sql/files/change_owner.sql");
-
-const TRANSFER_COUNTS: &str = include_str!("../../sql/files/transfer_counts.sql");
 
 const MOVE_NODE: &str = include_str!("../../sql/files/move_node.sql");
 
@@ -255,13 +254,7 @@ async fn apply_move(
             .bind(source.owner_id)
             .fetch_one(&mut *conn)
             .await?;
-        sqlx::query(TRANSFER_COUNTS)
-            .bind(new_owner)
-            .bind(source.owner_id)
-            .bind(nodes)
-            .bind(version_bytes)
-            .execute(&mut *conn)
-            .await?;
+        move_file_counts(&mut *conn, new_owner, source.owner_id, nodes, version_bytes).await?;
     }
     let mime = if source.is_dir {
         source.mime.clone()

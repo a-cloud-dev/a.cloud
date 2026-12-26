@@ -1,7 +1,7 @@
 use super::{Credentials, User, Users};
-use crate::{Error, Result};
-use acloud_people::passwords::verify_hash;
-use acloud_people::person_named;
+use crate::passwords::verify_hash;
+use crate::person_named;
+use acloud_base::{Error, Result};
 
 const DECOY_HASH: &str = "$2b$12$EixZaYVK1fsbw1ZfbX3OXePaWxn96p36WQoeG6Lruj3vjPGga31lW";
 
@@ -39,7 +39,7 @@ impl Users {
         Ok(self.verify_login(login, password).await?.0)
     }
 
-    pub(crate) async fn verify_login(&self, login: &str, password: &str) -> Result<(User, String)> {
+    pub async fn verify_login(&self, login: &str, password: &str) -> Result<(User, String)> {
         let found = sqlx::query_as(concat!(
             "SELECT * FROM users WHERE id = ",
             person_named!("$1"),

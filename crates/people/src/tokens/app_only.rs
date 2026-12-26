@@ -1,11 +1,11 @@
 use super::{TOKEN_LENGTH, Tokens};
-use crate::secret::{digest, unix_now};
+use crate::attempts::address_key;
 use crate::users::User;
-use crate::{Error, Result};
-use acloud_people::attempts::address_key;
+use acloud_base::secret::{digest, unix_now};
+use acloud_base::{Error, Result};
 
-const CLAIM: &str = include_str!("../../sql/tokens/claim.sql");
-const NEEDS_OWN: &str = include_str!("../../sql/tokens/needs_own_password.sql");
+const CLAIM: &str = include_str!("../../sql/claim.sql");
+const NEEDS_OWN: &str = include_str!("../../sql/needs_own_password.sql");
 
 #[derive(sqlx::FromRow)]
 pub(super) struct Claimed {

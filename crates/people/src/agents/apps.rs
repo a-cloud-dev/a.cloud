@@ -3,7 +3,7 @@ use std::collections::{BTreeSet, HashMap};
 use sqlx::PgConnection;
 
 use super::{AgentApp, Agents, WRITE};
-use crate::{Error, Result};
+use acloud_base::{Error, Result};
 
 const MAX_APPS: usize = 64;
 

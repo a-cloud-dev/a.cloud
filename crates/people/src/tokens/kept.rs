@@ -5,11 +5,11 @@ use std::time::Duration;
 use tokio::time::{Instant, sleep_until};
 
 use super::Tokens;
-use crate::Result;
 use crate::identity::{Policy, second_factor_applies};
 use crate::users::User;
+use acloud_base::Result;
 
-const STILL_SIGNED_IN: &str = include_str!("../../sql/tokens/still_signed_in.sql");
+const STILL_SIGNED_IN: &str = include_str!("../../sql/still_signed_in.sql");
 const NOTED_AGAIN_AFTER: Duration = Duration::from_secs(30);
 const MAX_KEPT: usize = 10_000;
 const MAX_OF_PERSON: usize = 64;

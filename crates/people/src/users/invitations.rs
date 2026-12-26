@@ -1,6 +1,6 @@
 use super::{NewUser, User, Users};
-use crate::secret::{digest, random_token, unix_now};
-use crate::{Error, Result};
+use acloud_base::secret::{digest, random_token, unix_now};
+use acloud_base::{Error, Result};
 
 const TOKEN_LENGTH: usize = 40;
 const MAX_VALID_DAYS: i64 = 30;
@@ -107,7 +107,7 @@ impl Users {
         password: &str,
     ) -> Result<User> {
         super::validate_username(username)?;
-        let hashed = acloud_people::passwords::hash_password(password.to_owned()).await?;
+        let hashed = crate::passwords::hash_password(password.to_owned()).await?;
         let mut tx = self.db.begin().await?;
         let invitation: Invitation = sqlx::query_as(
             "UPDATE user_invitations SET used_at = $2
@@ -127,7 +127,7 @@ impl Users {
             is_admin: false,
             quota_bytes: invitation.quota_bytes,
         };
-        let user = super::insert(&mut tx, &new, &hashed)
+        let user = super::insert(self.homes.as_ref(), &mut tx, &new, &hashed)
             .await
             .map_err(|error| {
                 if error.is_unique_violation() {

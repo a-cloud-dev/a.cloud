@@ -99,23 +99,10 @@ impl Home {
     }
 
     pub async fn start_page(&self, user_id: i64) -> crate::Result<String> {
-        Ok(
-            sqlx::query_scalar("SELECT start_page FROM users WHERE id = $1")
-                .bind(user_id)
-                .fetch_one(&self.db)
-                .await?,
-        )
+        acloud_people::profile::start_page(&self.db, user_id).await
     }
 
     pub async fn set_start_page(&self, user_id: i64, page: &str) -> crate::Result<()> {
-        if !["home", "files"].contains(&page) {
-            return Err(crate::Error::invalid("page", "unknown start page"));
-        }
-        sqlx::query("UPDATE users SET start_page = $2 WHERE id = $1")
-            .bind(user_id)
-            .bind(page)
-            .execute(&self.db)
-            .await?;
-        Ok(())
+        acloud_people::profile::set_start_page(&self.db, user_id, page).await
     }
 }

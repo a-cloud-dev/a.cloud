@@ -1,5 +1,4 @@
 access = ["exposure_policies", "network_zones"]
-agents = ["agent_calls", "agent_token_apps", "agent_token_folders", "agent_tokens"]
 backup = ["backup_runs"]
 files = [
     "file_activity",
@@ -12,7 +11,6 @@ files = [
     "team_folders",
     "versions",
 ]
-groups = ["group_members", "groups"]
 home = ["user_preferences"]
 iam = ["iam_rules"]
 instance = ["instance_logo"]
@@ -70,5 +68,3 @@ search = [
     "search_extract_cache",
     "search_outbox",
 ]
-tokens = ["app_tokens", "login_flows"]
-users = ["user_avatars", "user_invitations", "users"]

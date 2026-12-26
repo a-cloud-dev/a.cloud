@@ -3,8 +3,8 @@ use std::collections::HashMap;
 use super::{
     AgentApp, AgentFolder, AgentToken, Agents, MAX_DAYS, READ, SECRET_PREFIX, WRITE, apps,
 };
-use crate::secret::{digest, random_token, unix_now};
-use crate::{Error, Result};
+use acloud_base::secret::{digest, random_token, unix_now};
+use acloud_base::{Error, Result};
 
 const MAX_FOLDERS: usize = 20;
 const SECONDS_PER_DAY: i64 = 86_400;
@@ -62,10 +62,7 @@ impl Agents {
     pub async fn issue(&self, user_id: i64, new: NewAgentToken) -> Result<(AgentToken, String)> {
         let name = validate(&new)?;
         for folder in &new.folder_ids {
-            let entry = self.files.find(user_id, *folder).await?;
-            if !entry.node.is_dir || entry.node.trashed_at.is_some() {
-                return Err(Error::invalid("folders", "only folders can be chosen"));
-            }
+            self.homes.require_folder(user_id, *folder).await?;
         }
         let secret = format!("{SECRET_PREFIX}{}", random_token(40));
         let now = unix_now();

@@ -1,16 +1,22 @@
 use sqlx::PgPool;
 
-use acloud_people::identity::Provider;
 use super::sso::SsoClaims;
-use crate::secret::unix_now;
+use crate::Homes;
+use crate::identity::Provider;
 use crate::users::{NO_PASSWORD, NewUser, User, insert, validate_username};
-use crate::{Error, Result};
+use acloud_base::secret::unix_now;
+use acloud_base::{Error, Result};
 
 const MAX_USERNAME: usize = 64;
 const SUFFIX_TRIES: u32 = 50;
 const FALLBACK_NAME: &str = "user";
 
-pub(super) async fn create(db: &PgPool, provider: &Provider, claims: &SsoClaims) -> Result<User> {
+pub(super) async fn create(
+    homes: &dyn Homes,
+    db: &PgPool,
+    provider: &Provider,
+    claims: &SsoClaims,
+) -> Result<User> {
     let base = base_name(claims);
     let mut last = Error::invalid("username", "no free login name");
     for attempt in 0..SUFFIX_TRIES {
@@ -21,7 +27,7 @@ pub(super) async fn create(db: &PgPool, provider: &Provider, claims: &SsoClaims)
             let keep = MAX_USERNAME - suffix.len();
             format!("{}{suffix}", base.chars().take(keep).collect::<String>())
         };
-        match try_create(db, provider, claims, &username).await {
+        match try_create(homes, db, provider, claims, &username).await {
             Ok(user) => return Ok(user),
             Err(Error::AlreadyExists(name)) if name == username => {
                 last = Error::AlreadyExists(name);
@@ -33,6 +39,7 @@ pub(super) async fn create(db: &PgPool, provider: &Provider, claims: &SsoClaims)
 }
 
 async fn try_create(
+    homes: &dyn Homes,
     db: &PgPool,
     provider: &Provider,
     claims: &SsoClaims,
@@ -48,7 +55,7 @@ async fn try_create(
         quota_bytes: None,
     };
     let mut tx = db.begin().await?;
-    let user = insert(&mut tx, &new, NO_PASSWORD).await?;
+    let user = insert(homes, &mut tx, &new, NO_PASSWORD).await?;
     sqlx::query(
         "INSERT INTO identities (user_id, provider_id, issuer, subject, email, created_at, last_login_at)
          VALUES ($1, $2, $3, $4, $5, $6, $6)",

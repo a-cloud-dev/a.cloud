@@ -6,7 +6,9 @@ pub use store::NewAgentToken;
 
 use sqlx::PgPool;
 
-use crate::files::Files;
+use std::sync::Arc;
+
+use crate::Homes;
 
 pub const READ: i32 = 1;
 pub const WRITE: i32 = 2;
@@ -67,11 +69,11 @@ pub struct AgentCall {
 #[derive(Clone)]
 pub struct Agents {
     db: PgPool,
-    files: Files,
+    homes: Arc<dyn Homes>,
 }
 
 impl Agents {
-    pub(crate) const fn new(db: PgPool, files: Files) -> Self {
-        Self { db, files }
+    pub fn new(db: PgPool, homes: Arc<dyn Homes>) -> Self {
+        Self { db, homes }
     }
 }

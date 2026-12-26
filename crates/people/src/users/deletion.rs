@@ -2,14 +2,14 @@ use sqlx::PgConnection;
 
 use super::expiry::Only;
 use super::{User, Users, lock_admin_set, require_an_admin};
-use crate::files::transfer::move_account_tree;
-use crate::secret::unix_now;
-use crate::{Error, Result};
+use crate::Destination;
 use acloud_base::rights::commit_rights;
+use acloud_base::secret::unix_now;
+use acloud_base::{Error, Result};
 
 const SECONDS_PER_DAY: i64 = 86_400;
 
-const PLAN: &str = include_str!("../../sql/accounts/deletion_plan.sql");
+const PLAN: &str = include_str!("../../sql/deletion_plan.sql");
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Fate {
@@ -94,7 +94,7 @@ impl Users {
         owners.extend(target_owner);
         owners.sort_unstable();
         owners.dedup();
-        let _turn = self.gate.enter(&owners).await;
+        let _turn = self.homes.turn(&owners).await;
         let mut tx = self.db.begin().await?;
         for owner in &owners {
             sqlx::query("SELECT pg_advisory_xact_lock($1)::text")
@@ -129,7 +129,11 @@ impl Users {
             return Err(Error::invalid("target", "choose somebody else"));
         }
         let label = self.farewell_label(tx, id).await?;
-        let moved = move_account_tree(tx, id, to_owner, to_parent, &label).await?;
+        let to = Destination {
+            owner: to_owner,
+            folder: to_parent,
+        };
+        let moved = self.homes.hand_over(tx, id, to, &label).await?;
         sqlx::query("DELETE FROM users WHERE id = $1")
             .bind(id)
             .execute(tx)
@@ -172,7 +176,7 @@ impl Users {
     }
 
     pub async fn restore(&self, id: i64) -> Result<User> {
-        let _turn = self.gate.enter(&[id]).await;
+        let _turn = self.homes.turn(&[id]).await;
         let mut tx = self.db.begin().await?;
         let restored = sqlx::query_as(
             "UPDATE users SET deleted_at = NULL, is_disabled = FALSE \

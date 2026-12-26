@@ -1,10 +1,10 @@
 use sqlx::PgPool;
 
-use acloud_people::identity::Provider;
 use super::{sso_groups, sso_sync, sso_users};
-use crate::secret::unix_now;
+use crate::identity::Provider;
 use crate::users::{User, Users};
-use crate::{Error, Result};
+use acloud_base::secret::unix_now;
+use acloud_base::{Error, Result};
 
 #[derive(Clone, Debug, Default, serde::Serialize, serde::Deserialize)]
 pub struct SsoClaims {
@@ -64,7 +64,7 @@ pub struct Links {
 }
 
 impl Links {
-    pub(crate) const fn new(db: PgPool, users: Users) -> Self {
+    pub const fn new(db: PgPool, users: Users) -> Self {
         Self { db, users }
     }
 
@@ -258,7 +258,7 @@ impl Links {
         provider: &Provider,
         claims: &SsoClaims,
     ) -> Result<Resolution> {
-        let user = sso_users::create(&self.db, provider, claims).await?;
+        let user = sso_users::create(self.users.homes(), &self.db, provider, claims).await?;
         let user = self.synchronized(provider, claims, user).await?;
         Ok(Resolution::SignedIn {
             user,

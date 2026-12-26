@@ -3,14 +3,14 @@ use std::collections::BTreeMap;
 use sqlx::PgConnection;
 
 use super::{Users, lock_admin_set, require_an_admin};
-use crate::secret::unix_now;
-use crate::{Error, Result};
 use acloud_base::audit::{Event, Outcome, append};
 use acloud_base::rights::commit_rights;
+use acloud_base::secret::unix_now;
+use acloud_base::{Error, Result};
 
 const SECONDS_PER_DAY: i64 = 86_400;
 
-const ERASE: &str = include_str!("../../sql/accounts/erase.sql");
+const ERASE: &str = include_str!("../../sql/erase.sql");
 
 #[derive(Debug, Default)]
 pub struct Purged {
@@ -62,7 +62,7 @@ impl Users {
     }
 
     pub(super) async fn erase(&self, id: i64, only: Only) -> Result<()> {
-        let _turn = self.gate.enter(&[id]).await;
+        let _turn = self.homes.turn(&[id]).await;
         let mut tx = self.db.begin().await?;
         sqlx::query("SELECT pg_advisory_xact_lock($1)::text")
             .bind(id)

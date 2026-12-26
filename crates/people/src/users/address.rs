@@ -1,5 +1,5 @@
 use super::{User, Users};
-use crate::{Error, Result};
+use acloud_base::{Error, Result};
 
 impl User {
     pub fn confirmed_email(&self) -> Option<&str> {
@@ -24,7 +24,7 @@ impl Users {
         Ok(())
     }
 
-    pub(crate) async fn confirm_verified_email(&self, id: i64, verified: &str) -> Result<bool> {
+    pub async fn confirm_verified_email(&self, id: i64, verified: &str) -> Result<bool> {
         let changed = sqlx::query(
             "UPDATE users u SET email_confirmed = TRUE
              WHERE u.id = $1 AND NOT u.email_confirmed AND lower(u.email) = lower($2) AND NOT EXISTS

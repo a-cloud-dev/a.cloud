@@ -1,6 +1,6 @@
 use super::{AgentCall, AgentSession, Agents, CALLS_PER_MINUTE};
-use crate::secret::{digest, unix_now};
-use crate::{Error, Result};
+use acloud_base::secret::{digest, unix_now};
+use acloud_base::{Error, Result};
 
 const WINDOW_SECONDS: i64 = 60;
 const TOUCH_SECONDS: i64 = 60;

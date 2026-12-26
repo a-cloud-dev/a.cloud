@@ -2,7 +2,7 @@ use std::collections::BTreeSet;
 
 use sqlx::PgPool;
 
-use crate::Result;
+use acloud_base::Result;
 
 const MAX_GROUP_NAME: usize = 64;
 

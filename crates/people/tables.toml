@@ -11,3 +11,7 @@ identity = [
     "sso_memberships",
     "user_security",
 ]
+agents = ["agent_calls", "agent_token_apps", "agent_token_folders", "agent_tokens"]
+groups = ["group_members", "groups"]
+tokens = ["app_tokens", "login_flows"]
+users = ["user_avatars", "user_invitations", "users"]

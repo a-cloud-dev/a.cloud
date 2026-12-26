@@ -292,6 +292,21 @@ impl LoginSessions {
     }
 }
 
+pub async fn end_everyone_except(db: &PgPool, keep_user: i64) -> Result<u64> {
+    let mut tx = db.begin().await?;
+    let people: Vec<i64> = sqlx::query_scalar("SELECT id FROM users WHERE id <> $1 ORDER BY id")
+        .bind(keep_user)
+        .fetch_all(&mut *tx)
+        .await?;
+    end_what_remembers(&mut tx, &people).await?;
+    let removed = sqlx::query("DELETE FROM login_sessions WHERE user_id <> $1")
+        .bind(keep_user)
+        .execute(&mut *tx)
+        .await?;
+    tx.commit().await?;
+    Ok(removed.rows_affected())
+}
+
 pub async fn end_what_remembers(conn: &mut PgConnection, people: &[i64]) -> Result<()> {
     sqlx::query("UPDATE users SET remember_token = NULL WHERE id = ANY($1)")
         .bind(people)
