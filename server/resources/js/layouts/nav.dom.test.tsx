@@ -114,7 +114,7 @@ test('a strip names every entry under its icon, with counts and dots, and no hea
   expect(link(side(), 'Calls')?.querySelector('[data-slot="nav-dot"]')).toBeNull()
 })
 
-test.each([720, 900, 1023])('a strip stands at the side from the width where the bottom bar ends: %s', async (width) => {
+test.each([768, 900, 1023])('a strip stands at the side from the width where the bottom bar ends: %s', async (width) => {
   await open({ nav: 'strip', entries: ENTRIES }, width)
 
   expect(side()?.getAttribute('data-nav')).toBe('strip')
@@ -129,8 +129,8 @@ test('a wide side bar stays behind the menu button under 1024', async () => {
   expect(bar()).toBeNull()
 })
 
-test('on a phone the entries stand in the bottom bar, five of them and the rest under More', async () => {
-  await open({ nav: 'strip', entries: [...ENTRIES, { label: 'Shifts', to: '/shifts', count: 2 }] }, 375)
+test.each([375, 740, 767])('on a phone the entries stand in the bottom bar, five of them and the rest under More: %s', async (width) => {
+  await open({ nav: 'strip', entries: [...ENTRIES, { label: 'Shifts', to: '/shifts', count: 2 }] }, width)
 
   expect(names(bar())).toEqual(['Activity', 'Chat', 'Teams', 'Meetings', 'Calls', 'More'])
   expect(link(bar(), 'Chat')?.getAttribute('aria-label')).toBe('Chat, 1')
