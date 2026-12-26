@@ -1,20 +1,25 @@
-# web: state of the work
+# web: dependencies for 0.7, then parts of words
 
-Branch `platform2/web-next`, with `main` (344266da) and `platform2/round-95` (7e4923b1) in it. The final run below is of 363e2ffd. `platform2/web-base` and `platform2/web-lean` stand on the same state.
+Order of 26 December, 07:30 UTC. Branch `platform2/release-audit`, cut from `main` e25792c6; it holds only this report. `e847105a` is pushed as `platform2/s3-pieces`.
 
-**Done.** A `web-lean`, B `web-next` (8: d23c9de2, 4a: cd2d9fe7, 4b: 6e45d408), C `web-admin-forms` (854d0603), joined in 97bccd62. A: only the chosen language loads, together with the page; the texts of the administration only there (d9033c67); a visit for a part reads only that part (8783418d, red on `/admin/users`); the list says its whole length (524c3958); scrolling draws only new lines (red seen).
-**The two orders.** eefedf8e is out, also its test: the one on `main` checks more. `clientVisit.ts` is out: with 9ae90a4c alone `files.spec.ts:209` passed 16 of 16 in Chromium and in Firefox at a load of 11. Its cases push and replace are in `pageComponents.dom.test.tsx`, both red without the mend. The case of "another page" tested the retry itself. On `main` the click was lost 13 times of 36.
-**Not covered by the mend:** an address changed by code within the same task in which an answer is worked on, 1 to 4 microtasks after it. A click is a task of its own; moved step by step over 25 places it was never lost.
+**1. Dependencies: nothing endangers an installation, and no hit is mended by a patch version, so no lock file changed.** cargo-deny 0.22.3, RustSec list of 24 December; pnpm 10.6.3.
+- **a.cloud:** `cargo deny check` green for the main lock file and both of test guests. `pnpm audit --prod`: none. `mailcraft` (git) and `vendor/nkeys` are skipped by the check; looked up by hand by name, no entry.
+- **happy-dom 20.0.11, only our web tests:** GHSA-w4gp-fjgq-3q4g, GHSA-6q6h-j7hj-3r64, GHSA-834v-8h66-3h79, GHSA-c8p4-j97h-3vg8 (high), GHSA-5fpq-26gf-qwcr (moderate). Not in the image; the tests read only our own HTML. Smallest update for all five: 21.0.4, a major version.
+- **SDK, `acloud-cli`:** RUSTSEC-2026-0620, curve25519-dalek 4.1.3. Not reached: needs a nightly compiler and AVX-512, and we multiply only with our own key. Smallest update: ed25519-dalek 3 (curve25519-dalek 5.1.0), as `main` has. `pnpm audit` in `ui`: none. Licences pass under our `deny.toml`; the SDK has none of its own.
+- **Hidden by our settings:** RUSTSEC-2025-0057, `fxhash` is no longer maintained. Only in `acloud-embed`, through fastembed and tokenizers; no fault known, no safe update. Seen only with `unmaintained = "all"`.
+- **Outside both checks:** pgvector 0.8.1 in `deploy/Dockerfile.db`, [CVE-2026-3172](https://nvd.nist.gov/vuln/detail/CVE-2026-3172), mended in 0.8.2. Needs an account in the database and a parallel index build; our migration builds the index on an empty table. Existing databases also need `ALTER EXTENSION vector UPDATE`.
+- **Did not run:** any scan of the base images (Debian, Alpine, PostgreSQL).
 
-**Requests and KB, Chromium, `main` c57e72c3 → 9ae90a4c:** first visit of the sign-in 24 / 474 → 23 / 458; of the files 27 / 503 → 26 / 487; open a folder 2 / 4.8 → 1 / 3.0; back 2 / 4.4 → 1 / 2.6; starred 4 / 8.0 → 3 / 6.3; star a file 2 / 4.3 → 2 / 4.2; trash one 2 / 4.2 → 2 / 4.2; trash ten 20 / 41 → 2 / 4.0; security 4 / 14.2 → 3 / 12.4; groups 4 / 8.5 → 3 / 6.7; search results 27 / 14.0 → 26 / 12.4. More than before: people of the administration 32 / 31 → 31 / 44, its texts come once then. Firefox is the same within 1 KB per way.
-**Lists, 1,200 | 10,000 entries, Chromium:** first rows 548 → 219 | 628 → 238 ms; all loaded 2.2 → 0.5 | 94 → 6.2 s; slowest 5 % of frames 38 → 20 | 204 → 19 ms; script memory 120 → 12 | 966 → 15 MB.
-**Firefox:** first rows 772 → 423 | 750 → 404 ms; all loaded 3.5 → 1.1 s | not after 100 s (8,200) → 9.5 s; **slower:** frames while scrolling fast, median 17 → 24 | 17 → 19 ms, slowest 5 % 26 → 34 | 18 → 34 ms.
-**Finding:** the browser's own search finds only rows that are drawn (about 28), before it found all that were loaded. Screen readers hear the length of the folder from the start (`aria-rowcount` 1,201, before 201); this was read from the page, no screen reader ran. The tiles say "unknown" until all are loaded.
-**Lines** of `server/resources` without tests: 53,935 → 51,854.
-**Found by the final run:** the counting tests of `round-95` were red here: calls of an app and downloads read the list of apps, the instance and the preferences that only a page shows, and an open folder read the sharing rules twice. Mended in 363e2ffd; red seen for all of it.
+**2. Parts of words: design, no code.** Names of files already find parts of words; the text inside files does not. Measured on 100,000 generated texts (66 MB, 60 % German, 587,000 words, long tail), PostgreSQL 17, 4 cores, `fsync` off. Median ms; "all" is a person who may see everything, "one" sees 500 texts.
 
-**Ran, green but for one in WebKit:** tsc, eslint, vitest 1,560 (web files as in f6c02e80); server and crates 1,783 passed, and 3 ignored ones by hand with a built package; fmt, clippy with `-D warnings`; `cargo xtask verify` 19 of 19; main suite 133 in Chromium and 133 in Firefox; plugin suite 142 in Chromium, 141 in Firefox with 1 skipped; plugin suite in WebKit once: 140, 1 skipped, **1 failed**: `surface.spec.ts:31`, key to drawing 53 ms, limit 50. Alone 5 of 5 passed; before, 4 of 5 both on `main` and here. Taken as the limit of this machine, so `platform2/web-base` moved.
-**No word changed:** the words drawn in both languages were compared before `round-95` was merged, not again after it.
-**Did not run:** 17 tests of the sign-in through Keycloak and all that needs containers (no Docker here); 21 other ignored tests: measurements, benchmarks (also `no_hop_is_a_fifth_slower_than_its_reference`), writers of test registries, tests that need a package of the SDK, two that need a checkout of a.cloud beside the SDK; Landlock was not proven on this kernel; `cargo deny`; the main suite in WebKit; a real screen reader; the tests of the SDK. The measurements were not repeated after 9ae90a4c.
-**Waits:** the network page, until `platform2/services` is on `main`.
-**Questions:** none.
+| | found: Wasser / Getriebe | size | write one text | log per text | search one | search all |
+| --- | --- | --- | --- | --- | --- | --- |
+| now | 17,379 / 3,152 | 220 MB | 0.40 | 2.9 KB | 0.3 to 5.0 | 0.2 to 20 |
+| A `pg_trgm` on the text | 40,109 / 9,690 (all) | +72 to 78 MB | 0.53 | 22 KB | 0.5 to 9.8 | 0.4 to 108 |
+| B every word ending in the full text search | 40,109 / 9,690 (all) | +422 MB | 0.89 | 87 KB | 0.4 to 11 | 0.3 to 25 |
+| C list of all words, at most 200 per search | 24,169 / 4,531 | +59 MB | 1.11 | 13 KB | 0.4 to 320 | mostly over 8 s |
+
+**Recommendation:** take A, one index on `lower(body)` and one more condition, because it finds everything, costs a third more space and no second copy of the text. Ask for parts only from three letters on and only when whole words gave fewer than ten hits, as the names do today, so the slow case (108 ms) stays rare. C is out (it misses hits and is slow), and B is the way back if a large installation finds A too slow.
+**Limits:** the texts are generated, real ones have other frequencies; one search at a time; a hit inside another word also counts ("Rad" in "Grad"). Dictionaries for compounds were not measured: they need files on the database server.
+
+**Questions, with what I do without an answer:** happy-dom 21, ed25519-dalek 3 in the SDK and pgvector 0.8.2: after 0.7? (I change none of them.) Shall `deny.toml` show unmaintained packages of others? (It stays.)
