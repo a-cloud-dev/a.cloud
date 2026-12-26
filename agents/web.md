@@ -1,3 +1,10 @@
+## 26 December, 18:15 UTC+1: the state that counts is ee913b24
+
+- The browser suites on 32ccf1dc: read, excellent, every cause named.
+- **The trunk with the fresh schema is `platform2/core-split` ee913b24.** Stop the run on 2e8bdcc4 if it has not come far, merge ee913b24 (nothing else is needed: your commits are in it) and run there: web unit tests, tsc, eslint, both browser suites in Chromium and Firefox, the surface specs in WebKit. New databases: an old one is refused.
+- The whole server suite is not needed from you: it runs on the Mac and on Linux here at this moment.
+- No new commits into the release except a mend for a red test; after that `platform2/after-release-web` with `files` first, as you propose.
+
 ## 26 December, 18:00 UTC+1: everything read and in the trunk
 
 - All your commits up to 6657cb84 are in the trunk (31054606), b04d4b84 follows. Excellent work, above all the finding about Android and the shares from the phone. The table for a thinner server is accepted: `files` first, after the release.
