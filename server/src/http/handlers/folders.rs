@@ -1,8 +1,11 @@
+use std::sync::Arc;
+
 use acloud_core::Cloud;
 use laravel::inertia::{self, Page};
 use laravel::prelude::*;
 
 use serde_json::{Value, json};
+use tokio::sync::Mutex;
 
 use crate::http::Result;
 use crate::support::listing::Listing;
@@ -46,7 +49,10 @@ async fn folder_page(
 ) -> Result<Page> {
     listing.page().validate()?;
     let source = cloud.clone();
+    let turn = Arc::new(Mutex::new(()));
+    let after_the_head = Arc::clone(&turn);
     let entries = inertia::scroll_with(async move || {
+        let _turn = after_the_head.lock().await;
         folder_view::entry_scroll(&source, user_id, folder_id, &listing.page()).await
     });
 
@@ -54,13 +60,19 @@ async fn folder_page(
         "files/Folder",
         lazy_page(
             &["folder", "crumbs"],
-            folder_data(cloud.clone(), user_id, folder_id),
+            folder_data(cloud.clone(), user_id, folder_id, turn),
         )
         .with("entries", entries),
     ))
 }
 
-async fn folder_data(cloud: Cloud, user_id: i64, folder_id: i64) -> Result<Value> {
+async fn folder_data(
+    cloud: Cloud,
+    user_id: i64,
+    folder_id: i64,
+    turn: Arc<Mutex<()>>,
+) -> Result<Value> {
+    let _turn = turn.lock().await;
     let head = folder_view::folder_head(&cloud, user_id, folder_id).await?;
 
     Ok(json!({ "folder": head.folder, "crumbs": head.crumbs }))

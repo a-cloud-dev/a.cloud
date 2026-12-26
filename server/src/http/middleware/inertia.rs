@@ -4,6 +4,7 @@ use std::sync::Arc;
 use acloud_core::Cloud;
 use acloud_core::plugins::DEFAULT_COMPONENT_SCOPE;
 use acloud_runtime::Caller;
+use laravel::http::Method;
 use laravel::inertia::{self, Props, props};
 use laravel::prelude::*;
 
@@ -104,7 +105,6 @@ fn notifications_prop(person: &Person) -> Option<inertia::Prop> {
 async fn remembered(request: &Request, person: Person, shared: Props) -> laravel::Result<Props> {
     let listed = Arc::new(opening::AppList::new());
     let files = shows_files(request.path());
-    let is_partial = request.header("x-inertia-partial-component").is_some();
     let Some(user_id) = person.id else {
         let cloud = person.cloud;
         return Ok(shared.with(
@@ -112,7 +112,7 @@ async fn remembered(request: &Request, person: Person, shared: Props) -> laravel
             inertia::lazy(async move || instance_info(&cloud).await),
         ));
     };
-    if is_partial {
+    if !shows_a_whole_page(request) {
         return Ok(on_request(person, user_id, &listed, files, shared));
     }
     let (instance, apps, preferences) = tokio::try_join!(
@@ -244,6 +244,16 @@ fn states_a_language(request: &Request) -> bool {
         || request
             .header("cookie")
             .is_some_and(|cookies| cookies.contains("acloud.locale="))
+}
+
+fn shows_a_whole_page(request: &Request) -> bool {
+    let asks_for_a_document = request
+        .header("accept")
+        .is_none_or(|accepted| accepted.contains("text/html"));
+    request.method() == Method::GET
+        && request.header("x-plugin-call").is_none()
+        && request.header("x-inertia-partial-component").is_none()
+        && (request.header("x-inertia").is_some() || asks_for_a_document)
 }
 
 fn shows_files(path: &str) -> bool {

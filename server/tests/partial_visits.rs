@@ -52,12 +52,24 @@ async fn tables_read(app: &Application, account: &Account, path: &str, only: &[&
         .assert_ok()
         .assert_inertia()
         .clone();
+    statements_of(page.reload_only(only)).await
+}
+
+async fn statements_of(request: impl IntoFuture) -> String {
     let statements = Statements::default();
     let listening = tracing::subscriber::set_default(statements.clone());
-    page.reload_only(only).await;
+    request.await;
     drop(listening);
     let seen = statements.0.lock().unwrap_or_else(PoisonError::into_inner);
     seen.join("\n")
+}
+
+async fn a_file_is_sent_without_what_only_a_page_shows(app: &Application, account: &Account) {
+    let request = app.get("/files/folders/1/children").acting_as(account);
+    let read = statements_of(request.header("accept", "image/*,*/*;q=0.8")).await;
+
+    assert!(read.contains("nodes"), "{read}");
+    assert!(!read.contains("user_preferences"), "{read}");
 }
 
 #[laravel::test(app = support::app)]
@@ -103,4 +115,5 @@ async fn a_visit_that_asks_for_a_part_reads_only_that_part(app: Application) {
             "{path} {only:?} reads {unwanted}:\n{read}"
         );
     }
+    a_file_is_sent_without_what_only_a_page_shows(&app, &admin).await;
 }
