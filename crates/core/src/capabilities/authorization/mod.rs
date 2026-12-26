@@ -3,6 +3,7 @@ mod delegation;
 mod guards;
 mod held_rooms;
 mod listing;
+mod managed;
 mod members;
 mod others;
 mod ownership;

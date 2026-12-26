@@ -1,7 +1,7 @@
 use serde_json::json;
 use sqlx::{PgConnection, Postgres, Transaction};
 
-use super::delegation::Managed;
+use super::managed::Managed;
 use super::members::NewShare;
 use super::{Grantee, Resource};
 use crate::capabilities::audit::record;
