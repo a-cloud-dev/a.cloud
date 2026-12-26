@@ -12,6 +12,7 @@ use serde_json::json;
 use tokio::io::{AsyncReadExt, AsyncWriteExt};
 use tokio::net::TcpStream;
 
+const APP_KEY: &str = "base64:AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA=";
 const AT_ONCE: Duration = Duration::from_secs(1);
 const PATIENCE: Duration = Duration::from_secs(10);
 
@@ -93,7 +94,7 @@ async fn signed_in(server: &mut Running, login: &str) {
 }
 
 async fn two_nodes() -> (Running, Running, Cloud, i64) {
-    let mut first = Running::start_with(&[]).await;
+    let mut first = Running::start_with(&[("APP_KEY", APP_KEY.to_owned())]).await;
     let setup = Request::post("/setup")
         .json(&json!({"username": "root", "displayName": "Root", "password": PASSWORD}));
     assert_eq!(first.send(setup).await.0, 302);
@@ -109,7 +110,7 @@ async fn two_nodes() -> (Running, Running, Cloud, i64) {
         database_url: url,
         data: std::env::temp_dir(),
         max_connections: 2,
-        app_key: "a key only of the tests".to_owned(),
+        app_key: APP_KEY.to_owned(),
     };
     let writer = Cloud::open(&config).await.expect("a writer");
     let root = writer

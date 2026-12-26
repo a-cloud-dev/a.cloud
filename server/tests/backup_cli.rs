@@ -30,12 +30,26 @@ fn run_with(database: &str, data: &Path, key: Option<&str>, arguments: &[&str]) 
         .success()
 }
 
+fn key_of(data: &Path) -> String {
+    let file = data.join("app.key");
+    if !file.exists() {
+        let fresh = laravel::crypt::Encrypter::generate_key(laravel::crypt::Cipher::Aes256Cbc);
+        std::fs::create_dir_all(data).expect("data directory");
+        std::fs::write(&file, fresh).expect("write the key");
+        std::fs::set_permissions(&file, std::fs::Permissions::from_mode(0o600)).expect("mode");
+    }
+    std::fs::read_to_string(&file)
+        .expect("key")
+        .trim()
+        .to_owned()
+}
+
 async fn open(database: &str, data: &Path) -> Cloud {
     app::services::open(CloudConfig {
         database_url: database.to_owned(),
         data: data.to_path_buf(),
         max_connections: 4,
-        app_key: "a key only of the tests".to_owned(),
+        app_key: key_of(data),
     })
     .await
     .expect("open the cloud")
