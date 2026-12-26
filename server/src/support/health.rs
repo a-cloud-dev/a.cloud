@@ -3,6 +3,7 @@ use std::path::Path;
 use std::time::Duration;
 
 use acloud_core::health::{Check, Status};
+use acloud_render::Protection;
 use tokio::net::TcpStream;
 
 const PROBE_TIMEOUT: Duration = Duration::from_secs(3);
@@ -24,6 +25,17 @@ pub fn binary(id: &'static str, program: &Path) -> Check {
             vec![("path", path), ("error", error.to_string())],
         ),
     }
+}
+
+pub fn sandbox(protection: Protection) -> Check {
+    let (status, lacks) = match protection {
+        Protection::Complete => return Check::new("sandbox", Status::Ok, Vec::new()),
+        Protection::WithoutSignals => (Status::Warning, "signals"),
+        Protection::WithoutFilesAndSignals => (Status::Warning, "files"),
+        Protection::Refused => (Status::Error, "refused"),
+        Protection::Missing => (Status::Error, "missing"),
+    };
+    Check::new("sandbox", status, vec![("lacks", lacks.to_owned())])
 }
 
 pub fn address_of(url: &str) -> Option<String> {
@@ -106,6 +118,29 @@ mod tests {
         assert_eq!(binary("t", &program).status, Status::Error);
         std::fs::set_permissions(&program, std::fs::Permissions::from_mode(0o755)).unwrap();
         assert_eq!(binary("t", &program).status, Status::Ok);
+    }
+
+    #[test]
+    fn an_older_kernel_is_a_warning_and_one_without_protection_an_error() {
+        let found = |protection| {
+            let check = sandbox(protection);
+            (check.status, check.facts.first().map(|fact| fact.1.clone()))
+        };
+        let lacks = |what: &str| Some(what.to_owned());
+
+        assert_eq!(found(Protection::Complete), (Status::Ok, None));
+        let without_signals = found(Protection::WithoutSignals);
+        assert_eq!(without_signals, (Status::Warning, lacks("signals")));
+        let without_files = found(Protection::WithoutFilesAndSignals);
+        assert_eq!(without_files, (Status::Warning, lacks("files")));
+        assert_eq!(
+            found(Protection::Refused),
+            (Status::Error, lacks("refused"))
+        );
+        assert_eq!(
+            found(Protection::Missing),
+            (Status::Error, lacks("missing"))
+        );
     }
 
     #[test]

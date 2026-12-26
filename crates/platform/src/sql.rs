@@ -1,6 +1,6 @@
 use acloud_core::capabilities::PlatformTransaction;
-use acloud_core::capabilities::sql::{ColumnType, Rows, SqlValue};
 use acloud_runtime::{Fault, Val};
+use acloud_store::{ColumnType, Rows, Value};
 
 use crate::convert::{case, list, malformed, record, string, text};
 use crate::fault;
@@ -27,14 +27,14 @@ fn kind_name(kind: ColumnType) -> Val {
     Val::Enum(name.to_owned())
 }
 
-fn null(value: &Val) -> Result<SqlValue, Fault> {
+fn null(value: &Val) -> Result<Value, Fault> {
     let Val::Enum(name) = value else {
         return Err(malformed());
     };
     TYPES
         .iter()
         .find(|(found, _)| found == name)
-        .map(|(_, kind)| SqlValue::Null(*kind))
+        .map(|(_, kind)| Value::Null(*kind))
         .ok_or_else(malformed)
 }
 
@@ -48,44 +48,42 @@ fn bytes(value: &Val) -> Result<Vec<u8>, Fault> {
         .collect()
 }
 
-fn parameter(value: &Val) -> Result<SqlValue, Fault> {
+fn parameter(value: &Val) -> Result<Value, Fault> {
     let Val::Variant(name, Some(payload)) = value else {
         return Err(malformed());
     };
     let owned = |payload: &Val| text(payload).map(str::to_owned);
     Ok(match (name.as_str(), payload.as_ref()) {
         ("null", kind) => null(kind)?,
-        ("boolean", Val::Bool(flag)) => SqlValue::Boolean(*flag),
-        ("int32", Val::S32(number)) => SqlValue::Int32(*number),
-        ("int64", Val::S64(number)) => SqlValue::Int64(*number),
-        ("double", Val::Float64(number)) => SqlValue::Float64(*number),
-        ("text", payload) => SqlValue::Text(owned(payload)?),
-        ("bytes", payload) => SqlValue::Bytes(bytes(payload)?),
-        ("uuid", payload) => SqlValue::Uuid(owned(payload)?),
-        ("json", payload) => SqlValue::Json(owned(payload)?),
-        ("timestamp", Val::S64(micros)) => SqlValue::Timestamp(*micros),
-        ("date", Val::S32(days)) => SqlValue::Date(*days),
-        ("numeric", payload) => SqlValue::Numeric(owned(payload)?),
+        ("boolean", Val::Bool(flag)) => Value::Boolean(*flag),
+        ("int32", Val::S32(number)) => Value::Int32(*number),
+        ("int64", Val::S64(number)) => Value::Int64(*number),
+        ("double", Val::Float64(number)) => Value::Float64(*number),
+        ("text", payload) => Value::Text(owned(payload)?),
+        ("bytes", payload) => Value::Bytes(bytes(payload)?),
+        ("uuid", payload) => Value::Uuid(owned(payload)?),
+        ("json", payload) => Value::Json(owned(payload)?),
+        ("timestamp", Val::S64(micros)) => Value::Timestamp(*micros),
+        ("date", Val::S32(days)) => Value::Date(*days),
+        ("numeric", payload) => Value::Numeric(owned(payload)?),
         _ => return Err(malformed()),
     })
 }
 
-fn value(found: SqlValue) -> Val {
+fn value(found: Value) -> Val {
     match found {
-        SqlValue::Null(kind) => case("null", kind_name(kind)),
-        SqlValue::Boolean(flag) => case("boolean", Val::Bool(flag)),
-        SqlValue::Int32(number) => case("int32", Val::S32(number)),
-        SqlValue::Int64(number) => case("int64", Val::S64(number)),
-        SqlValue::Float64(number) => case("double", Val::Float64(number)),
-        SqlValue::Text(text) => case("text", string(text)),
-        SqlValue::Bytes(bytes) => {
-            case("bytes", Val::List(bytes.into_iter().map(Val::U8).collect()))
-        }
-        SqlValue::Uuid(text) => case("uuid", string(text)),
-        SqlValue::Json(text) => case("json", string(text)),
-        SqlValue::Timestamp(micros) => case("timestamp", Val::S64(micros)),
-        SqlValue::Date(days) => case("date", Val::S32(days)),
-        SqlValue::Numeric(text) => case("numeric", string(text)),
+        Value::Null(kind) => case("null", kind_name(kind)),
+        Value::Boolean(flag) => case("boolean", Val::Bool(flag)),
+        Value::Int32(number) => case("int32", Val::S32(number)),
+        Value::Int64(number) => case("int64", Val::S64(number)),
+        Value::Float64(number) => case("double", Val::Float64(number)),
+        Value::Text(text) => case("text", string(text)),
+        Value::Bytes(bytes) => case("bytes", Val::List(bytes.into_iter().map(Val::U8).collect())),
+        Value::Uuid(text) => case("uuid", string(text)),
+        Value::Json(text) => case("json", string(text)),
+        Value::Timestamp(micros) => case("timestamp", Val::S64(micros)),
+        Value::Date(days) => case("date", Val::S32(days)),
+        Value::Numeric(text) => case("numeric", string(text)),
     }
 }
 

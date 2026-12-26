@@ -2,10 +2,9 @@ use std::sync::Arc;
 use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
 use std::time::Duration;
 
-use acloud_core::capabilities::sql::{Migration, SecretVault, SqlHost, SqlLimits, VaultError};
-use acloud_core::capabilities::{CapabilityError, Invocation, Principal};
 use acloud_core::testing::create_database;
 use acloud_core::{Cloud, CloudConfig};
+use acloud_store::{Error, Limits, Migration, Mode, Plan, SecretVault, Stores, VaultError};
 
 const MIB: u64 = 1024 * 1024;
 const ALLOWED_GROWTH: u64 = 80 * MIB;
@@ -76,7 +75,7 @@ fn statements() -> Vec<String> {
     ]
 }
 
-pub(crate) async fn host(cloud: &Cloud) -> SqlHost {
+pub(crate) async fn host(cloud: &Cloud) -> Stores {
     for statement in [
         "INSERT INTO plugins (id, version, runtime, manifest_json, enabled, status,
          installed_at, updated_at) VALUES ('notes', '1', 'component', '{}', false, 'disabled', 0, 0)",
@@ -85,13 +84,14 @@ pub(crate) async fn host(cloud: &Cloud) -> SqlHost {
     ] {
         sqlx::query(statement).execute(&cloud.db).await.unwrap();
     }
-    let host = SqlHost::new(
-        cloud,
+    let host = Stores::new(
+        cloud.db.clone(),
+        cloud.owner.clone(),
         Arc::new(PlainVault),
-        SqlLimits {
+        Limits {
             temp_file_kib: 4 * 1024 * 1024,
             statement_timeout: Duration::from_secs(60),
-            ..SqlLimits::default()
+            ..Limits::default()
         },
     );
     let schema = Migration {
@@ -99,7 +99,9 @@ pub(crate) async fn host(cloud: &Cloud) -> SqlHost {
         name: "notes".into(),
         statements: "CREATE TABLE notes (tenant text NOT NULL, title text NOT NULL)".into(),
     };
-    host.migrate("notes", &[schema]).await.unwrap();
+    let schema = [schema];
+    let plan = Plan::new(&schema, None).unwrap();
+    host.migrate("notes", &plan).await.unwrap();
     host
 }
 
@@ -113,29 +115,18 @@ pub(crate) async fn roles_of(db: &sqlx::PgPool) -> Vec<String> {
     .unwrap()
 }
 
-type Outcome = (Result<usize, CapabilityError>, u64);
+type Outcome = (Result<usize, Error>, u64);
 
-pub(crate) fn invocation() -> Invocation {
-    Invocation {
-        scope: "workspace".into(),
-        generation: 1,
-        tenant: "main".into(),
-        plugin: "notes".into(),
-        digest: String::new(),
-        principal: Principal::User(1),
-    }
-}
-
-pub(crate) async fn write_note(host: &SqlHost) {
-    let mut session = host.session(&invocation());
+pub(crate) async fn write_note(host: &Stores) {
+    let mut session = host.session("notes", "main", Mode::Write);
     session
         .query("INSERT INTO notes (title) VALUES ('kept')", &[])
         .await
         .unwrap();
 }
 
-async fn measure(host: &SqlHost) -> (Vec<Outcome>, Result<(), CapabilityError>) {
-    let mut session = host.session(&invocation());
+async fn measure(host: &Stores) -> (Vec<Outcome>, Result<(), Error>) {
+    let mut session = host.session("notes", "main", Mode::Write);
     let mut outcomes = Vec::new();
     for statement in statements() {
         let (outcome, grown) = growth_during(session.query(&statement, &[])).await;
@@ -155,7 +146,7 @@ fn assert_bounded(outcomes: &[Outcome]) {
     }
     for (number, (outcome, grown)) in outcomes.iter().enumerate() {
         assert!(
-            matches!(outcome, Err(CapabilityError::Limit(_))),
+            matches!(outcome, Err(Error::Limit(_))),
             "statement {number}: {outcome:?}"
         );
         assert!(

@@ -20,6 +20,7 @@ mod outgoing;
 mod own_keys;
 mod peers;
 mod pending;
+mod purge;
 mod recent;
 mod reservations;
 mod secret_admin;
@@ -28,10 +29,9 @@ mod server_admin;
 mod servers;
 mod settings;
 mod signing;
-pub mod sql;
 #[cfg(feature = "testing")]
-pub(crate) use sql::APP_DATA;
-pub(crate) use sql::lock_plugin;
+pub(crate) use purge::APP_DATA;
+pub use purge::purge_app;
 mod staged;
 mod transaction;
 mod uploads;
@@ -105,6 +105,21 @@ impl From<sqlx::Error> for CapabilityError {
     }
 }
 
+impl From<acloud_store::Error> for CapabilityError {
+    fn from(error: acloud_store::Error) -> Self {
+        use acloud_store::Error;
+        match error {
+            Error::Denied => Self::Denied,
+            Error::NotFound => Self::NotFound,
+            Error::Invalid(reason) => Self::Invalid(reason),
+            Error::Conflict(reason) => Self::Conflict(reason),
+            Error::Limit(reason) => Self::Limit(reason),
+            Error::Unavailable => Self::Unavailable,
+            Error::Base(error) => error.into(),
+        }
+    }
+}
+
 impl From<crate::Error> for CapabilityError {
     fn from(error: crate::Error) -> Self {
         use crate::Error;
@@ -148,7 +163,7 @@ pub struct Capabilities {
     reservations: reservations::Reservations,
     declarations: settings::Declarations,
     blobs: Option<acloud_files::blobs::Blobs>,
-    vault: Option<std::sync::Arc<dyn sql::SecretVault>>,
+    vault: Option<std::sync::Arc<dyn acloud_store::SecretVault>>,
     files: Option<crate::files::Files>,
     painter: Option<std::sync::Arc<dyn crate::files::PreviewPainter>>,
     public_url: std::sync::Arc<str>,

@@ -3,6 +3,7 @@ use std::collections::BTreeMap;
 use acloud_base::is_own_path;
 use serde_json::{Value, json};
 
+use super::allowance::Spent;
 use super::authorization::{Audience, Declarations};
 use super::work::{Effect, check_id, check_name};
 use super::{Capabilities, CapabilityError, CapabilityResult, Invocation};
@@ -186,6 +187,7 @@ impl Capabilities {
         let title = titles.get("en").or_else(|| titles.values().next());
         let people = self.audience(invocation, &notice.about, recipients).await?;
         let count = u32::try_from(people.len()).unwrap_or(u32::MAX);
+        self.spend_many(invocation, Spent::Notice, count)?;
         let payload = json!({
             "recipients": people, "kind": notice.kind, "title": title, "titles": titles,
             "href": href,

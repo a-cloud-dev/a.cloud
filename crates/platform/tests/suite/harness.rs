@@ -2,7 +2,6 @@ use acloud_core::testing::plugin_sql as stmt;
 use std::sync::{Arc, Mutex};
 use std::time::Duration;
 
-use acloud_core::capabilities::sql::{Migration, SqlHost, SqlLimits};
 use acloud_core::capabilities::{Capabilities, FREE_INTERFACES};
 use acloud_core::plugins::{
     Activation, ArtifactRef, ComponentGrant, ComponentSubscription, Cutover,
@@ -17,6 +16,7 @@ use acloud_runtime::{
     EntryRequest, Error, GenerationId, GenerationSpec, HopRecord, HopRequest, Identity, Limits,
     PluginId, Provider, Runtime, Scope, TenantId, Val, Zone,
 };
+use acloud_store::{Limits as StoreLimits, Migration, Plan, Stores};
 use bytes::Bytes;
 use tokio_util::sync::CancellationToken;
 
@@ -88,7 +88,7 @@ impl AuditSink for Audit {
 
 pub struct Env {
     pub cloud: Cloud,
-    pub sql: SqlHost,
+    pub sql: Stores,
     pub capabilities: Capabilities,
     pub runtime: Arc<Runtime>,
     pub audit: Arc<Audit>,
@@ -236,6 +236,11 @@ pub async fn activate(cloud: &Cloud, artifacts: &[ArtifactRef]) -> i64 {
     generation.generation
 }
 
+fn stores(cloud: &Cloud, limits: StoreLimits) -> Stores {
+    let (db, owner) = (cloud.db.clone(), cloud.owner.clone());
+    Stores::new(db, owner, Arc::new(TestVault), limits)
+}
+
 impl Env {
     pub async fn as_user(&self, user: i64, step: &[&str]) -> String {
         let call = self.invocation(NOTES, user, "main", &[step]);
@@ -253,24 +258,24 @@ impl Env {
     }
 
     pub async fn new() -> Self {
-        Self::with(SqlLimits::default(), Limits::default()).await
+        Self::with(StoreLimits::default(), Limits::default()).await
     }
 
-    pub async fn with(sql_limits: SqlLimits, limits: Limits) -> Self {
+    pub async fn with(sql_limits: StoreLimits, limits: Limits) -> Self {
         Self::build(sql_limits, limits, Outbound::default(), None).await
     }
 
     pub async fn with_outbound(outbound: Outbound) -> Self {
-        Self::build(SqlLimits::default(), Limits::default(), outbound, None).await
+        Self::build(StoreLimits::default(), Limits::default(), outbound, None).await
     }
 
     pub async fn behind(outbound: Outbound, outward: Outward) -> Self {
-        let (sql, limits) = (SqlLimits::default(), Limits::default());
+        let (sql, limits) = (StoreLimits::default(), Limits::default());
         Self::build(sql, limits, outbound, Some(outward)).await
     }
 
     async fn build(
-        sql_limits: SqlLimits,
+        sql_limits: StoreLimits,
         limits: Limits,
         outbound: Outbound,
         outward: Option<Outward>,
@@ -283,7 +288,7 @@ impl Env {
         let bob = user(&cloud, "bob", "Bob", false).await;
         let artifacts = [install(&cloud, NOTES).await, install(&cloud, OTHER).await];
         let generation = activate(&cloud, &artifacts).await;
-        let sql = SqlHost::new(&cloud, Arc::new(TestVault), sql_limits);
+        let sql = stores(&cloud, sql_limits);
         let capabilities = Capabilities::new(cloud.db.clone())
             .with_proof(cloud.plugins.proof())
             .with_blobs(cloud.blobs.clone())
@@ -339,10 +344,9 @@ impl Env {
     }
 
     pub async fn migrate(&self, plugin: &str) {
-        self.sql
-            .migrate(plugin, &[migration(1, stmt::NOTES_SCHEMA)])
-            .await
-            .unwrap();
+        let schema = [migration(1, stmt::NOTES_SCHEMA)];
+        let plan = Plan::new(&schema, None).unwrap();
+        self.sql.migrate(plugin, &plan).await.unwrap();
     }
 
     pub fn invocation(&self, plugin: &str, user: i64, tenant: &str, steps: &[&[&str]]) -> Call {

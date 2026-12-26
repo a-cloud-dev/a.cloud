@@ -1,14 +1,15 @@
-use std::path::Path;
+use std::path::{Path, PathBuf};
 use std::time::Duration;
 
 use futures_util::StreamExt;
+use serde::{Deserialize, Serialize};
 use sqlx::{PgConnection, PgPool};
 use tokio::io::{AsyncReadExt, AsyncWriteExt};
 
-use super::migrate::{Migration, replay};
-use super::names::{MIGRATOR, OWNER, StoreName};
-use super::roles::{Store, owner_statements, run};
-use crate::backup::{TableEntry, table_path};
+use crate::migrate::replay;
+use crate::names::{MIGRATOR, OWNER, StoreName};
+use crate::plan::Migration;
+use crate::roles::{Store, owner_statements, run};
 use crate::{Error, Result};
 
 const CHUNK: usize = 1 << 20;
@@ -30,6 +31,27 @@ const RAISE_IDENTITIES: &str = "SELECT format(
     JOIN pg_namespace n ON n.oid = c.relnamespace
     JOIN plugin_sql_schemas s ON s.schema_name = n.nspname
     WHERE a.attidentity <> '' AND NOT a.attisdropped";
+
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub struct TableEntry {
+    pub name: String,
+    pub rows: i64,
+    pub bytes: u64,
+    pub blake3: String,
+}
+
+pub struct Checked {
+    dir: PathBuf,
+    entries: Vec<TableEntry>,
+}
+
+fn table_path(dir: &Path, table: &str) -> PathBuf {
+    dir.join(format!("{table}.copy"))
+}
+
+fn invalid(reason: impl Into<String>) -> Error {
+    acloud_base::Error::invalid("backup", reason.into()).into()
+}
 
 #[derive(Debug, PartialEq, Eq)]
 struct PluginTable {
@@ -69,13 +91,38 @@ impl PluginTable {
 }
 
 fn unexpected_table() -> Error {
-    Error::invalid("backup", "unexpected plugin table name")
+    invalid("unexpected plugin table name")
 }
 
-pub fn check_plugin_tables(entries: &[TableEntry]) -> Result<()> {
-    entries
-        .iter()
-        .try_for_each(|entry| PluginTable::parse(&entry.name).map(drop))
+pub async fn check(dir: &Path, entries: &[TableEntry]) -> Result<Checked> {
+    for entry in entries {
+        PluginTable::parse(&entry.name)?;
+    }
+    for entry in entries {
+        verify_file(dir, entry).await?;
+    }
+    Ok(Checked {
+        dir: dir.to_owned(),
+        entries: entries.to_vec(),
+    })
+}
+
+async fn verify_file(dir: &Path, entry: &TableEntry) -> Result<()> {
+    let mut file = tokio::fs::File::open(table_path(dir, &entry.name)).await?;
+    let mut hasher = blake3::Hasher::new();
+    let mut buffer = vec![0_u8; CHUNK];
+    loop {
+        let read = file.read(&mut buffer).await?;
+        if read == 0 {
+            break;
+        }
+        hasher.update(&buffer[..read]);
+    }
+    if hasher.finalize().to_hex().as_str() == entry.blake3 {
+        Ok(())
+    } else {
+        Err(invalid(format!("table {} is corrupt", entry.name)))
+    }
 }
 
 async fn plugin_tables(connection: &mut PgConnection) -> Result<Vec<PluginTable>> {
@@ -116,10 +163,7 @@ async fn dump_table(
     })
 }
 
-pub async fn dump_plugin_tables(
-    connection: &mut PgConnection,
-    dir: &Path,
-) -> Result<Vec<TableEntry>> {
+pub async fn dump(connection: &mut PgConnection, dir: &Path) -> Result<Vec<TableEntry>> {
     sqlx::query("SET LOCAL row_security = off")
         .execute(&mut *connection)
         .await?;
@@ -157,10 +201,7 @@ async fn load_table(
     }
     if hasher.finalize().to_hex().as_str() != entry.blake3 {
         copy.abort("the file is corrupt").await?;
-        return Err(Error::invalid(
-            "backup",
-            format!("table {} is corrupt", entry.name),
-        ));
+        return Err(invalid(format!("table {} is corrupt", entry.name)));
     }
     copy.finish().await?;
     Ok(())
@@ -227,20 +268,20 @@ async fn migrations_of(db: &PgPool, plugin: &str) -> Result<Vec<Migration>> {
         .collect())
 }
 
-pub async fn restore_plugin_tables(db: &PgPool, dir: &Path, entries: &[TableEntry]) -> Result<()> {
+pub async fn restore(db: &PgPool, checked: Checked) -> Result<()> {
     sqlx::query("DELETE FROM plugin_sql_logins")
         .execute(db)
         .await?;
-    let plugins: Vec<String> =
+    let apps: Vec<String> =
         sqlx::query_scalar("SELECT plugin_id FROM plugin_sql_schemas ORDER BY plugin_id")
             .fetch_all(db)
             .await?;
-    for plugin in plugins {
-        let store = recreate(db, &plugin).await?;
-        let migrations = migrations_of(db, &plugin).await?;
+    for app in apps {
+        let store = recreate(db, &app).await?;
+        let migrations = migrations_of(db, &app).await?;
         replay(db, &store, &migrations, REPLAY_TIMEOUT.as_millis())
             .await
-            .map_err(|error| Error::invalid("backup", format!("the store of {plugin}: {error}")))?;
+            .map_err(|error| invalid(format!("the store of {app}: {error}")))?;
     }
-    load_data(db, dir, entries).await
+    load_data(db, &checked.dir, &checked.entries).await
 }

@@ -11,7 +11,7 @@ pub(crate) struct NodeListener {
 
 impl NodeListener {
     pub(crate) async fn connect(queries: &PgPool, channels: &[&str]) -> Result<Self> {
-        let own = crate::pools::options()
+        let own = acloud_base::pool::options()
             .max_connections(1)
             .acquire_timeout(CONNECT_TIMEOUT)
             .connect_lazy_with(queries.connect_options().as_ref().clone());

@@ -35,19 +35,43 @@ async fn close_when_in_doubt(kept: Weak<Mutex<Clients>>, proof: Proof, revision:
     }
 }
 
-pub(super) struct Entered {
-    pub(super) server: ApprovedServer,
+pub(super) enum Reached {
+    Entered(ApprovedServer),
+    Public(String),
+}
+
+impl Reached {
+    pub(super) const fn entered(&self) -> Option<&ApprovedServer> {
+        match self {
+            Self::Entered(server) => Some(server),
+            Self::Public(_) => None,
+        }
+    }
+}
+
+pub(super) struct Allowed {
+    pub(super) reached: Reached,
     pub(super) seen: Option<i64>,
 }
 
 pub(super) struct Right<'a> {
     pub(super) capabilities: &'a Capabilities,
     pub(super) invocation: &'a Invocation,
-    pub(super) entered: Option<&'a Entered>,
+    pub(super) allowed: &'a Allowed,
 }
 
 impl Right<'_> {
-    async fn holds(&self, server: &ApprovedServer) -> Result<bool, CapabilityError> {
+    async fn holds(&self) -> Result<bool, CapabilityError> {
+        let server = match &self.allowed.reached {
+            Reached::Entered(server) => server,
+            Reached::Public(host) => {
+                return match self.capabilities.require_host(self.invocation, host).await {
+                    Ok(()) => Ok(true),
+                    Err(CapabilityError::Denied) => Ok(false),
+                    Err(error) => Err(error),
+                };
+            }
+        };
         let port = u16::try_from(server.port).unwrap_or_default();
         let found = self
             .capabilities
@@ -56,18 +80,16 @@ impl Right<'_> {
         Ok(found.is_some_and(|found| found == *server))
     }
 
-    async fn still_holds(&self, standing: &mut Standing, server: &ApprovedServer) -> bool {
-        standing
-            .confirm(|| self.holds(server))
-            .await
-            .unwrap_or(false)
+    async fn still_holds(&self, standing: &mut Standing) -> bool {
+        standing.confirm(|| self.holds()).await.unwrap_or(false)
     }
 
-    async fn withdrawn(&self, entered: &Entered) {
-        let mut standing = self.capabilities.proof().standing_since(entered.seen);
+    async fn withdrawn(&self) {
+        let proof = self.capabilities.proof();
+        let mut standing = proof.standing_since(self.allowed.seen);
         loop {
             standing.until_in_doubt().await;
-            if !self.still_holds(&mut standing, &entered.server).await {
+            if !self.still_holds(&mut standing).await {
                 return;
             }
         }
@@ -109,8 +131,8 @@ impl Servers {
     pub(super) fn client_of(
         &self,
         (outbound, proof): (&Outbound, &Proof),
-        Entered { server, seen }: &Entered,
-        port: u16,
+        (server, port): (&ApprovedServer, u16),
+        seen: Option<i64>,
     ) -> Result<Client, CapabilityError> {
         let fresh = || {
             outbound
@@ -119,7 +141,7 @@ impl Servers {
                     CapabilityError::Invalid("the certificate authority is unusable".into())
                 })
         };
-        let Some(revision) = *seen else {
+        let Some(revision) = seen else {
             return fresh();
         };
         let key = (
@@ -142,15 +164,12 @@ pub(super) async fn while_allowed<T>(
     right: Right<'_>,
     work: impl Future<Output = Result<T, CapabilityError>>,
 ) -> Result<T, CapabilityError> {
-    let Some(entered) = right.entered else {
-        return work.await;
-    };
     let done = tokio::select! {
-        () = right.withdrawn(entered) => return Err(CapabilityError::Denied),
+        () = right.withdrawn() => return Err(CapabilityError::Denied),
         done = work => done,
     };
     let mut last = right.capabilities.proof().standing();
-    if right.still_holds(&mut last, &entered.server).await {
+    if right.still_holds(&mut last).await {
         done
     } else {
         Err(CapabilityError::Denied)

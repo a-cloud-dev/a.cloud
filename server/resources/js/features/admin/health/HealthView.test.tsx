@@ -41,4 +41,12 @@ describe('the health page', () => {
     expect(html).toContain('the child could not run')
     expect(html).toContain('How to fix')
   })
+
+  it('says in one sentence which protection an older kernel lacks', () => {
+    const facts = [{ key: 'lacks', value: 'signals' }]
+    const html = renderToStaticMarkup(<HealthView checks={[{ id: 'sandbox', status: 'warning', facts }]} />)
+    expect(html).toContain('older than 6.12')
+    expect(html).toContain('neither read your files nor change what is in them')
+    expect(html).toContain('Debian 13')
+  })
 })

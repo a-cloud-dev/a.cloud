@@ -81,32 +81,30 @@ fn answer(results: &[Val]) -> Result<Vec<u8>, String> {
     found.ok_or_else(|| "the step returned something else".to_owned())
 }
 
+fn caller(networks: &Networks, plugin: &str, by: Option<&Guest>) -> Caller {
+    let zone = by.map_or_else(
+        || INTERNAL.to_owned(),
+        |guest| networks.trust(guest.address).zone_id,
+    );
+    let person = by.and_then(|guest| guest.person.as_ref());
+    let identity = person.map_or_else(
+        || Identity::Service(plugin.into()),
+        |person| Identity::User(person.id.clone()),
+    );
+    Caller {
+        scope: Scope::new(DEFAULT_COMPONENT_SCOPE),
+        tenant: TenantId::new(DEFAULT_COMPONENT_SCOPE),
+        zone: Zone::new(zone),
+        identity,
+        read_only: false,
+    }
+}
+
 impl PartHost {
     fn networks(&self) -> Networks {
         Networks {
             zones: self.zones.load_full(),
             fixed_zone: self.fixed_zone.clone(),
-        }
-    }
-
-    fn caller(&self, by: Option<&Guest>) -> Caller {
-        let person = by.and_then(|guest| Some((guest.address, guest.person.as_ref()?)));
-        let (zone, identity) = match person {
-            Some((address, person)) => (
-                self.networks().trust(address).zone_id,
-                Identity::User(person.id.clone()),
-            ),
-            None => (
-                INTERNAL.to_owned(),
-                Identity::Service(self.plugin.as_str().into()),
-            ),
-        };
-        Caller {
-            scope: Scope::new(DEFAULT_COMPONENT_SCOPE),
-            tenant: TenantId::new(DEFAULT_COMPONENT_SCOPE),
-            zone: Zone::new(zone),
-            identity,
-            read_only: false,
         }
     }
 
@@ -155,7 +153,7 @@ impl PartHost {
                 Val::String(name.to_owned()),
                 Val::List(input.into_iter().map(Val::U8).collect()),
             ],
-            caller: self.caller(by),
+            caller: caller(&self.networks(), &self.plugin, by),
             files: Vec::new(),
         };
         let budget = Budget {
@@ -278,5 +276,43 @@ impl ServiceHost for PartHost {
         }
         let zones = self.zones.load_full();
         self.outward()?.look_up(kind, name, &zones).await
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn guest(person: Option<Person>) -> Guest {
+        Guest {
+            connection: 1,
+            address: "192.0.2.7".parse().expect("an address"),
+            person,
+            target: None,
+        }
+    }
+
+    #[test]
+    fn a_step_for_a_connection_runs_in_the_zone_it_came_from() {
+        let networks = Networks {
+            zones: Arc::default(),
+            fixed_zone: None,
+        };
+        let stranger = caller(&networks, "mail", Some(&guest(None)));
+        let known = caller(
+            &networks,
+            "mail",
+            Some(&guest(Some(Person {
+                id: "7".into(),
+                proof: 1,
+            }))),
+        );
+        let itself = caller(&networks, "mail", None);
+
+        assert_eq!(stranger.zone, Zone::new("public"));
+        assert_eq!(stranger.identity, Identity::Service("mail".into()));
+        assert_eq!(known.zone, Zone::new("public"));
+        assert_eq!(known.identity, Identity::User("7".into()));
+        assert_eq!(itself.zone, Zone::new(INTERNAL));
     }
 }

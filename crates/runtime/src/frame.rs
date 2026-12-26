@@ -4,6 +4,7 @@ use std::sync::{
 };
 
 use tokio::time::Instant;
+use wash_runtime::engine::guest_memory::GuestMemoryBudget;
 
 use crate::{
     auth::HopRequest,
@@ -22,11 +23,17 @@ pub(crate) struct Chain {
     hops: AtomicU32,
     platform_calls: AtomicU32,
     pub(crate) warm: Warm,
+    pub(crate) memory: Arc<GuestMemoryBudget>,
     failure: Mutex<Option<Error>>,
 }
 
 impl Chain {
-    pub(crate) fn new(caller: Caller, generation: Arc<GenerationData>, deadline: Instant) -> Self {
+    pub(crate) fn new(
+        caller: Caller,
+        generation: Arc<GenerationData>,
+        deadline: Instant,
+        memory: Arc<GuestMemoryBudget>,
+    ) -> Self {
         Self {
             caller,
             files: Vec::new(),
@@ -35,6 +42,7 @@ impl Chain {
             hops: AtomicU32::new(0),
             platform_calls: AtomicU32::new(0),
             warm: Warm::default(),
+            memory,
             failure: Mutex::default(),
         }
     }

@@ -25,6 +25,7 @@ dependencies = [
  "acloud-render",
  "acloud-runtime",
  "acloud-search",
+ "acloud-store",
  "anyhow",
  "arc-swap",
  "async-trait",
@@ -117,6 +118,7 @@ dependencies = [
  "acloud-core",
  "acloud-files",
  "acloud-search",
+ "acloud-store",
  "arc-swap",
  "async-trait",
  "aws-lc-rs",
@@ -139,7 +141,6 @@ dependencies = [
  "serde",
  "serde_json",
  "sha2 0.10.9",
- "sqlparser",
  "sqlx",
  "tempfile",
  "thiserror 2.0.21",
@@ -258,6 +259,7 @@ dependencies = [
  "acloud-platform",
  "acloud-runtime",
  "acloud-search",
+ "acloud-store",
  "async-trait",
  "base64 0.23.1",
  "blake3",
@@ -382,6 +384,23 @@ dependencies = [
  "serde_json",
  "sqlx",
  "tokio",
+ "tracing",
+]
+
+[[package]]
+name = "acloud-store"
+version = "0.7.0"
+dependencies = [
+ "acloud-base",
+ "blake3",
+ "futures-util",
+ "serde",
+ "serde_json",
+ "sqlparser",
+ "sqlx",
+ "thiserror 2.0.21",
+ "tokio",
+ "toml",
  "tracing",
 ]
 
