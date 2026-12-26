@@ -32,15 +32,17 @@ impl By<'_> {
         db: &PgPool,
     ) -> Result<(Transaction<'static, Postgres>, Administrator)> {
         let mut tx = db.begin().await?;
-        lock_admin_set(&mut tx).await?;
-        let administrator = self.administering(&mut tx).await?;
+        let administrator = self.administering_first(&mut tx).await?;
         Ok((tx, administrator))
     }
 
     pub(crate) async fn administer(&self, tx: &mut Tx) -> Result<Administrator> {
-        let c = tx.conn().await?;
-        lock_admin_set(c).await?;
-        self.administering(c).await
+        self.administering_first(tx.conn().await?).await
+    }
+
+    async fn administering_first(&self, tx: &mut PgConnection) -> Result<Administrator> {
+        lock_admin_set(tx).await?;
+        self.administering(tx).await
     }
 
     pub async fn administering(&self, tx: &mut PgConnection) -> Result<Administrator> {
