@@ -4,20 +4,21 @@ Order of 26 December, 09:15 UTC: the interface in clean parts. Branch `platform2
 
 **1, 2a, 2b:** done (6e4a29f5, 98585cd4, 7b9642b8), told in this file at 7b9642b8. `main` d4ea27f6 merged (d14b5ab8): tsc, eslint, verify, all 1,615 web tests (two failed in a mock, mended, that folder run again).
 
-**2c. Form, dialog, list, request with an error:** done, four commits (8af10bb2, 76b22074, 743f0ded and the one with this text).
-- **Dialogs, one now:** `Dialog` and `Drawer` take `onClose`; Cancel and the one button come from `confirm`. Fields in a dialog are `FormDialog`: the rule, the app server and the team folder had their own forms.
-- **Requests, one now:** `useRequest` (answer, error, busy; the newest counts) in place of `useAsk` and a state by hand in each: invitation, import, search settings, backfill, app passwords, agents, permission questions, pictures, passkeys.
-- **Settings, one now:** `useSettingsForm` for server settings, AI, profile, three network cards, settings of an app. Password, first setup, app keys and the sign-in provider keep `useForm`: they hold a secret or have steps.
-- **Lists with paging: nothing built.** Only the users list pages back and forth; audit, search and files go on by cursor. A shared piece would have one caller.
-- **Three faults mended:** a refused name of a team folder said nothing (test seen red); who closed "Confirm it is you" left the button dead (seen red); and starting the second factor told no error (no test of its own).
-- **What a person can notice besides:** in the dialog for a rule, an error without a field stands above the buttons, as in every dialog, no longer at the top. The note of a failed passkey goes away while it is tried again.
-- **Held by ESLint:** no form in a `Dialog`, no `failureText` and no `useForm` in a feature; the exceptions are named in `eslint.config.js`.
-- **Lines, tests and checks included:** 794 out, 929 in; most of what came in is tests.
-- **Ran:** tsc, eslint, verify (22 passed, one with skipped parts), the web tests of the folders concerned after each commit; new tests ran on the old code too, where it was not a fault they pass on both.
-- **Did not run:** browser suites, server suite, all web tests together since the merge. They come once at the end. The passkey at the second step of sign-in and the picture of a profile have no web test of their own.
+**2c:** done and taken, told in this file at 97b18cb1.
 
-**Next:** 2d, one suggestion menu and the commands of RichText, then focus, keys and leaving.
+**2d. RichText, focus, keys, leaving:** done, three commits (bd8d7686, 88596f25 and the one with this text).
+- **Suggestions, one menu now:** `TriggerMenu` for people, commands and links, in the field and in the editor; `SuggestMenu` is gone. The three toolbars share `Tools.tsx`; inserting a block and changing a table each go through one wrapper.
+- **Focus, one now:** `useFocusKeys` in `ui/focus` in place of a registry (tree, calendar) and a request in the state (board, graph, timeline). What takes the focus carries `data-focus`.
+- **Arrow keys, one now:** `ui/keys` gives the step; 14 places had written it themselves. What a key means stays with its part, as the plan says. ESLint refuses the step by hand.
+- **Hotkeys, one file now:** `ui/hotkeys.ts`; the hooks stood in a second one that imported it back.
+- **Leaving: nothing changed, the plan is wrong there.** It is one already: `useLeaving` asks, `beforeUnload` and `askBeforeBack` are its two doors, the tab and the way back.
+- **Not joined, on purpose:** the field keeps its shorter list of commands. One list would change which command Enter takes.
+- **What a person can notice:** who asked for an element that is not drawn yet and then went on elsewhere is no longer called back to it.
+- **`CopyField`:** says the common words, `copyLabel` and `failedLabel` are gone. `copiedLabel` stays for "App password copied".
+- **Lines without tests and docs:** bd8d7686 251 in, 363 out; 88596f25 271 in, 265 out.
+- **Ran:** tsc, eslint, verify (22 passed, one with skipped parts), the tests of `ui`, `remote`, files, search and eslint (1,339), then account, security, store, sso, auth, i18n. New tests for blocks, tables and the calendar pass on the old code too. The picture of a profile and the passkey at the second step have their test.
+- **Did not run:** browser suites, server suite, all web tests together since the merge. They come once at the end.
+
+**Next:** 2e, `drag.ts`, the test with a finger first.
 
 **Requests to the server** (each answers JSON today, as a form it would be a plain visit): `PUT /admin/search/settings`, `POST /admin/search/backfill`, `POST /admin/store/registries` and its `/sync`. Invitations, import, agents and app passwords stay as they are: their secret must not lie in the session.
-
-**Question:** the card for own app keys of `main` says "Copy public half" and "Copying did not work" where everything else says the common words, so `CopyField` has two props for one caller. May it say the common words? Without an answer it stays.
