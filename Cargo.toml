@@ -94,6 +94,18 @@ opt-level = 3
 [profile.dev.package.xtask]
 opt-level = 3
 
+[profile.dev.package.syn]
+opt-level = 3
+
+[profile.dev.package.proc-macro2]
+opt-level = 3
+
+[profile.dev.package.regex-automata]
+opt-level = 3
+
+[profile.dev.package.memchr]
+opt-level = 3
+
 [profile.dev.package.brotli-decompressor]
 opt-level = 3
 
