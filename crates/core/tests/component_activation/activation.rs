@@ -1,3 +1,4 @@
+use acloud_core::iam::By;
 use acloud_core::plugins::{
     Activation, ComponentArtifact, ComponentError, ComponentStaging, Cutover, ResolveError,
 };
@@ -156,13 +157,15 @@ async fn a_stale_revision_or_unknown_artifact_changes_nothing(db: PgPool) -> Tes
     let stale = world
         .plugins
         .generations
-        .activate(&Activation {
-            scope: SCOPE,
-            artifacts: &artifacts,
-            expected_revision: observed,
-            cutover: Cutover::Drain,
-            actor: None,
-        })
+        .activate(
+            &Activation {
+                scope: SCOPE,
+                artifacts: &artifacts,
+                expected_revision: observed,
+                cutover: Cutover::Drain,
+            },
+            &By::System("test"),
+        )
         .await;
     assert!(matches!(stale, Err(ComponentError::Conflict { .. })));
     let mut ghost = chain.base.clone();
@@ -211,7 +214,7 @@ async fn approvals_only_cover_declared_imports_of_staged_artifacts(db: PgPool) -
     let outcome = world
         .plugins
         .permissions
-        .approve(SCOPE, &undeclared, true, None)
+        .approve(SCOPE, &undeclared, true, &By::System("test"))
         .await;
     assert!(matches!(outcome, Err(ComponentError::NotDeclared)));
     Ok(())
@@ -237,22 +240,47 @@ async fn staging_requires_a_trusted_authority_and_well_formed_interfaces(db: PgP
         exports: &exports,
         migrations: &[],
         registry_id: None,
-        actor: None,
     };
-    assert!(!world.plugins.installer.stage(&staging).await?);
+    assert!(
+        !world
+            .plugins
+            .installer
+            .stage(&staging, &By::System("test"))
+            .await?
+    );
     assert!(world.plugins.inventory.plugin("app").await?.is_none());
     assert_eq!(world.audited("component.stage").await?, 0);
     let malformed = vec!["store".to_owned()];
     staging.exports = &malformed;
-    assert!(world.plugins.installer.stage(&staging).await.is_err());
+    assert!(
+        world
+            .plugins
+            .installer
+            .stage(&staging, &By::System("test"))
+            .await
+            .is_err()
+    );
     staging.exports = &exports;
     world
         .plugins
         .installer
-        .trust_authority("unknown", true, None)
+        .trust_authority("unknown", true, &By::System("test"))
         .await?;
-    assert!(world.plugins.installer.stage(&staging).await?);
-    assert!(world.plugins.installer.stage(&staging).await.is_err());
+    assert!(
+        world
+            .plugins
+            .installer
+            .stage(&staging, &By::System("test"))
+            .await?
+    );
+    assert!(
+        world
+            .plugins
+            .installer
+            .stage(&staging, &By::System("test"))
+            .await
+            .is_err()
+    );
     let identity = world.plugins.inventory.plugin("app").await?;
     assert!(identity.is_some_and(|plugin| !plugin.enabled));
     Ok(())

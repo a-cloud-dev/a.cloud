@@ -37,6 +37,12 @@ const PLACED: &str =
     "SELECT id, locators FROM search_doc WHERE kind = $1 AND ref_id = $2 FOR UPDATE";
 const READ: &str = "UPDATE search_doc SET content_key = $2 WHERE id = $1";
 const HAS_VECTORS: &str = "SELECT to_regclass('search_chunk_vec') IS NOT NULL";
+const UPDATE_VECTORS: &str = "DO $$ BEGIN
+    IF EXISTS (SELECT 1 FROM pg_available_extensions
+               WHERE name = 'vector' AND installed_version <> default_version) THEN
+        ALTER EXTENSION vector UPDATE;
+    END IF;
+END $$";
 const MATCHED_WORDS: usize = 8;
 
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -155,6 +161,11 @@ pub async fn write_text(tx: &mut Tx, of: Ref, key: &str, text: &str) -> Result<(
 
 pub async fn has_vectors(c: &mut PgConnection) -> Result<bool> {
     Ok(sqlx::query_scalar(HAS_VECTORS).fetch_one(c).await?)
+}
+
+pub async fn update_vectors(c: &mut PgConnection) -> Result<()> {
+    sqlx::query(UPDATE_VECTORS).execute(c).await?;
+    Ok(())
 }
 
 async fn move_parts(c: &mut PgConnection, doc: i64, places: &[i64]) -> Result<()> {

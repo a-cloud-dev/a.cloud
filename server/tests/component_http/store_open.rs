@@ -1,8 +1,8 @@
 use acloud_core::Cloud;
-use acloud_core::shares::{NewGrantee, PasswordChange, ShareTerms};
 use acloud_core::testing::filing::Put;
 use acloud_files::Permissions;
 use acloud_files::blobs::BlobStream;
+use acloud_files::shares::{Grantee, Terms};
 use app::support::Account;
 use bytes::Bytes;
 use laravel::testing::prelude::*;
@@ -134,14 +134,14 @@ async fn opening_gives_the_app_that_one_file_and_only_to_who_may_see_it() {
     assert_eq!(given(&world, &world.member).await, [(file, true)]);
 
     let cloud = world.app.resolve::<Cloud>().await;
-    let terms = ShareTerms {
+    let terms = Terms {
         permissions: Permissions::READ,
         expires_at: None,
-        password: PasswordChange::Keep,
+        password: None,
     };
-    let with = NewGrantee::User(world.admin.user.id);
+    let with = Grantee::Person(world.admin.user.id);
     cloud
-        .shares
+        .shares()
         .create(world.member.user.id, file, with, terms)
         .await
         .expect("share");

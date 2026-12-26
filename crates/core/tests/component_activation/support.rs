@@ -1,3 +1,4 @@
+use acloud_core::iam::By;
 use acloud_core::plugins::{Actor, ComponentHop, Verdict, Who};
 use std::error::Error;
 
@@ -120,7 +121,7 @@ impl World {
         let authority = authority_of(spec.plugin);
         self.plugins
             .installer
-            .trust_authority(&authority, true, None)
+            .trust_authority(&authority, true, &By::System("test"))
             .await?;
         let imports: Vec<_> = spec
             .imports
@@ -131,24 +132,29 @@ impl World {
         let staged = self
             .plugins
             .installer
-            .stage(&ComponentStaging {
-                artifact: ComponentArtifact {
-                    plugin_id: spec.plugin,
-                    version: spec.version,
-                    digest: &digest,
-                    blob_hash: &stored,
-                    authority: &authority,
+            .stage(
+                &ComponentStaging {
+                    artifact: ComponentArtifact {
+                        plugin_id: spec.plugin,
+                        version: spec.version,
+                        digest: &digest,
+                        blob_hash: &stored,
+                        authority: &authority,
+                    },
+                    manifest: &spec.manifest,
+                    imports: &imports,
+                    exports: &exports,
+                    migrations: &[],
+                    registry_id: None,
                 },
-                manifest: &spec.manifest,
-                imports: &imports,
-                exports: &exports,
-                migrations: &[],
-                registry_id: None,
-                actor: None,
-            })
+                &By::System("test"),
+            )
             .await?;
         assert!(staged);
-        self.plugins.installer.want(spec.plugin, true, None).await?;
+        self.plugins
+            .installer
+            .want(spec.plugin, true, &By::System("test"))
+            .await?;
         Ok(ArtifactRef::new(spec.plugin, digest))
     }
 
@@ -178,7 +184,7 @@ impl World {
         let edge = edge(consumer, interface, provider);
         self.plugins
             .permissions
-            .approve(scope, &edge, true, None)
+            .approve(scope, &edge, true, &By::System("test"))
             .await?;
         Ok(edge)
     }
@@ -186,7 +192,7 @@ impl World {
     pub async fn revoke(&self, edge: &ComponentEdge) -> TestResult {
         self.plugins
             .permissions
-            .approve(SCOPE, edge, false, None)
+            .approve(SCOPE, edge, false, &By::System("test"))
             .await?;
         Ok(())
     }
@@ -205,13 +211,15 @@ impl World {
         let expected_revision = self.plugins.generations.revision(scope).await?;
         self.plugins
             .generations
-            .activate(&Activation {
-                scope,
-                artifacts: &artifacts,
-                expected_revision,
-                cutover,
-                actor: None,
-            })
+            .activate(
+                &Activation {
+                    scope,
+                    artifacts: &artifacts,
+                    expected_revision,
+                    cutover,
+                },
+                &By::System("test"),
+            )
             .await
     }
 

@@ -1,9 +1,9 @@
+use acloud_files::shares::{Grantee, Terms};
 use acloud_files::uploads::{Space, Upload};
 use std::time::Duration;
 
 use acloud_base::Error;
 use acloud_core::Cloud;
-use acloud_core::shares::{NewGrantee, PasswordChange, ShareTerms};
 use acloud_core::users::UserUpdate;
 use acloud_files::Permissions;
 use bytes::Bytes;
@@ -177,20 +177,20 @@ async fn link_password_guesses_share_their_counter_through_the_database(db: PgPo
     let shared = dir(&w, a, root, "shared").await.node.id;
     let share = w
         .cloud
-        .shares
+        .shares()
         .create(
             a,
             shared,
-            NewGrantee::Link,
-            ShareTerms {
+            Grantee::Link,
+            Terms {
                 permissions: Permissions::READ,
                 expires_at: None,
-                password: PasswordChange::Keep,
+                password: None,
             },
         )
         .await
         .unwrap();
-    let acloud_core::shares::Grantee::Link { token, .. } = share.grantee else {
+    let acloud_files::shares::SharedWith::Link { token, .. } = share.with else {
         unreachable!()
     };
     sqlx::query("UPDATE shares SET password = $1")
@@ -200,7 +200,7 @@ async fn link_password_guesses_share_their_counter_through_the_database(db: PgPo
         .unwrap();
     let mut tasks = Vec::new();
     for _ in 0..30 {
-        let shares = w.cloud.shares.clone();
+        let shares = w.cloud.shares();
         let token = token.clone();
         tasks.push(tokio::spawn(async move {
             shares
@@ -218,7 +218,7 @@ async fn link_password_guesses_share_their_counter_through_the_database(db: PgPo
     assert_eq!(unauthorized, 10);
     assert!(
         w.cloud
-            .shares
+            .shares()
             .verify_link_password(&token, "link-password-1", "ip2")
             .await
             .is_ok()
@@ -302,7 +302,7 @@ async fn expired_shares_do_not_block_new_ones_and_get_cleaned_up(db: PgPool) {
         .execute(&w.db)
         .await
         .unwrap();
-    assert_eq!(w.cloud.shares.sweep_expired().await.unwrap(), 1);
+    assert_eq!(w.cloud.shares().sweep_expired().await.unwrap(), 1);
 }
 
 #[sqlx::test]
@@ -321,7 +321,7 @@ async fn the_root_etag_of_a_receiver_follows_shares_and_edits_inside_them(db: Pg
     file(&w, b, f, "mine.txt", "hello").await;
     let e3 = etag(&w, b, root_b).await;
     w.cloud
-        .shares
+        .shares()
         .update(a, share.id, terms(Permissions::READ))
         .await
         .unwrap();

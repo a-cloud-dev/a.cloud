@@ -1,12 +1,12 @@
 use acloud_api::ShareView;
 use acloud_core::Cloud;
-use acloud_core::shares::{PasswordChange, ShareTerms};
+use acloud_files::shares::{Change, Changes};
 use laravel::hash::Password;
 use laravel::prelude::*;
 
 use super::file_shares::{RoleName, permissions};
 use crate::http::{Failure, Result};
-use crate::support::{Account, views};
+use crate::support::{Account, sharing, views};
 
 #[derive(Clone, Copy, Debug, serde::Deserialize, serde::Serialize, Enum)]
 #[serde(rename_all = "lowercase")]
@@ -40,20 +40,20 @@ pub async fn update(
     cloud: Inject<Cloud>,
     Valid(changes): Valid<ShareChanges>,
 ) -> Result<Json<ShareView>> {
-    let password = match (changes.password.kind, changes.password.password) {
-        (PasswordAction::Keep, _) => PasswordChange::Keep,
-        (PasswordAction::Clear, _) => PasswordChange::Clear,
-        (PasswordAction::Set, Some(password)) => PasswordChange::Set(password.as_str().to_owned()),
+    let password = match (changes.password.kind, &changes.password.password) {
+        (PasswordAction::Keep, _) => Change::Keep,
+        (PasswordAction::Clear, _) => Change::Clear,
+        (PasswordAction::Set, Some(password)) => Change::Set(password.as_str()),
         (PasswordAction::Set, None) => {
             return Err(Failure::invalid("password", "password_required"));
         }
     };
-    let terms = ShareTerms {
-        permissions: permissions(changes.role),
-        expires_at: changes.expires_at,
+    let changes = Changes {
+        permissions: Some(permissions(changes.role)),
+        expires_at: changes.expires_at.map_or(Change::Clear, Change::Set),
         password,
     };
-    let share = cloud.shares.update(account.user.id, id, terms).await?;
+    let share = sharing::changed(&cloud, account.user.id, id, &changes).await?;
 
     Ok(Json(views::share(&share, &laravel::config().app.url)))
 }
@@ -63,7 +63,7 @@ pub async fn destroy(
     Params(id): Params<i64>,
     cloud: Inject<Cloud>,
 ) -> Result<Response> {
-    cloud.shares.delete(account.user.id, id).await?;
+    sharing::ended(&cloud, account.user.id, id).await?;
 
     Ok(StatusCode::NO_CONTENT.into_response())
 }

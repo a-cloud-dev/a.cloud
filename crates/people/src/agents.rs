@@ -1,7 +1,9 @@
 mod apps;
+mod reach;
 mod session;
 mod store;
 
+pub use reach::{inside, roots};
 pub use store::NewAgentToken;
 
 use sqlx::PgPool;

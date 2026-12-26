@@ -3,7 +3,7 @@ use std::collections::HashMap;
 use acloud_base::only;
 use acloud_files::locks::{self, Lock};
 use acloud_files::properties::{self, Property};
-use acloud_files::{Counts, Crumb, Entry, Of, Usage, Which, counts, find, paths, usage};
+use acloud_files::{Counts, Crumb, Entry, Of, Usage, Which, counts, find, paths, usage, whole};
 use axum::body::Body;
 use axum::http::header::HeaderName;
 use axum::response::Response;
@@ -16,7 +16,6 @@ use crate::dav::locks::{LockView, root_href, view};
 use crate::dav::path::{Area, encode_path};
 use crate::dav::props::{Column, Known, Prop, all_known, columns, file_defaults, virtual_defaults};
 use crate::dav::render::{Ctx, Multistatus, wants_minimal};
-use crate::dav::resolve::all;
 use crate::dav::rows::{Kind, VirtualRow};
 use crate::dav::state::Call;
 use crate::dav::trash;
@@ -178,7 +177,7 @@ async fn gather(call: &Call, depth: Depth, plan: &Plan) -> Result<Found, DavErro
         found.counts = counts(&mut c, &ctx, &[id]).await?.remove(&id);
     }
     if is_dir && depth == Depth::One {
-        found.children = all(&mut c, &ctx, Of::Folder(id)).await?;
+        found.children = whole(&mut c, &ctx, Of::Folder(id)).await?;
     }
     let ids: Vec<i64> = std::iter::once(id)
         .chain(found.children.iter().map(|child| child.node.id))

@@ -3,12 +3,12 @@
 use crate::support;
 use acloud_base::secret::unix_now;
 use acloud_core::Cloud;
-use acloud_core::shares::{NewGrantee, PasswordChange, ShareTerms};
 use acloud_core::testing::aging;
 use acloud_core::testing::settings::store;
 use acloud_core::users::deletion::Fate;
 use acloud_files::Permissions;
 use acloud_files::locks::NewLock;
+use acloud_files::shares::{Grantee, Terms};
 use app::support::retention::DELETED_ACCOUNTS_KEY;
 use laravel::testing::prelude::*;
 
@@ -18,18 +18,18 @@ async fn sweep(app: &Application) {
     app.tick("sweep-storage").await.expect("the sweep succeeds");
 }
 
-fn terms(permissions: Permissions) -> ShareTerms {
-    ShareTerms {
+fn terms(permissions: Permissions) -> Terms<'static> {
+    Terms {
         permissions,
         expires_at: Some(unix_now() + DAY),
-        password: PasswordChange::Keep,
+        password: None,
     }
 }
 
 async fn share(cloud: &Cloud, from: i64, node: i64, to: i64, permissions: Permissions) -> i64 {
     cloud
-        .shares
-        .create(from, node, NewGrantee::User(to), terms(permissions))
+        .shares()
+        .create(from, node, Grantee::Person(to), terms(permissions))
         .await
         .expect("share")
         .id
@@ -87,7 +87,7 @@ async fn one_expired_and_reshared_share_and_one_running(cloud: &Cloud, users: [i
 }
 
 async fn given_by(cloud: &Cloud, user_id: i64) -> Vec<i64> {
-    let shares = cloud.shares.given_by(user_id).await.expect("shares");
+    let shares = cloud.shares().given_by(user_id).await.expect("shares");
     shares.iter().map(|share| share.id).collect()
 }
 

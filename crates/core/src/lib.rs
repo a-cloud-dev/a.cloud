@@ -2,7 +2,6 @@ pub mod access;
 pub use acloud_base::address_key;
 pub use acloud_people::agents;
 pub mod backup;
-mod batches;
 pub mod capabilities;
 mod connection_room;
 pub mod events;
@@ -24,7 +23,6 @@ pub mod plugins;
 pub use acloud_people::profile;
 pub mod security_overview;
 mod server_login;
-pub mod shares;
 pub mod sources;
 pub mod storage_summary;
 pub mod teams;
@@ -59,7 +57,6 @@ use groups::Groups;
 use iam::{AppRights, Iam, Targets};
 use identity::Identity;
 use jobs::Jobs;
-use shares::Shares;
 use teams::Teams;
 use tokens::Tokens;
 use users::Users;
@@ -93,9 +90,8 @@ pub struct Cloud {
     pub plugin_changes: capabilities::PluginChanges,
     pub live_rooms: capabilities::LiveRooms,
     pub plugins: plugins::Plugins,
-    pub extractors: sources::Extractors,
+    pub readers: sources::Readers,
     pub search: Search,
-    pub shares: Shares,
     pub teams: Teams,
     pub tokens: Tokens,
     pub transfers: transfers::Transfers,
@@ -105,6 +101,17 @@ pub struct Cloud {
     pub db: PgPool,
     pub owner: PgPool,
     server_login: Option<ServerLogin>,
+}
+
+async fn migrated(url: &str) -> Result<PgConnection> {
+    let mut database = PgConnection::connect(url).await?;
+    let migrator = sqlx::migrate!();
+    history::refuse_earlier(&mut database, &migrator).await?;
+    migrator.run(&mut database).await?;
+    if let Err(error) = acloud_search::update_vectors(&mut database).await {
+        tracing::warn!(%error, "the vector extension of the database keeps its old version");
+    }
+    Ok(database)
 }
 
 #[derive(Clone)]
@@ -130,10 +137,7 @@ impl Cloud {
         event_bus_url: Option<&str>,
     ) -> Result<Self> {
         let login = ServerLogin::derive(&config.database_url, &config.app_key)?;
-        let mut migrating = PgConnection::connect(&config.database_url).await?;
-        let migrator = sqlx::migrate!();
-        history::refuse_earlier(&mut migrating, &migrator).await?;
-        migrator.run(&mut migrating).await?;
+        let mut migrating = migrated(&config.database_url).await?;
         let login = login.admit(&mut migrating).await?.then_some(login);
         if login.is_none() {
             tracing::warn!(NO_SERVER_LOGIN);
@@ -267,7 +271,7 @@ fn build_cloud(base: CoreBase, data: &Path) -> Result<Cloud> {
         notifications,
         proof,
     } = base;
-    let extractors = sources::Extractors::default();
+    let readers = sources::Readers::default();
     Ok(Cloud {
         access: access::Access::new(db.clone(), proof.clone()),
         agents: Agents::new(db.clone(), Arc::new(files.clone())),
@@ -293,9 +297,8 @@ fn build_cloud(base: CoreBase, data: &Path) -> Result<Cloud> {
         jobs: Jobs::new(db.clone()),
         notifications,
         outgoing: outgoing::Outgoing::new(db.clone()),
-        search: sources::search(&base, blobs.clone(), extractors.clone()),
-        extractors,
-        shares: Shares::new(db.clone(), files.clone(), iam.clone()),
+        search: sources::search(&base, blobs.clone(), readers.clone()),
+        readers,
         teams: Teams::new(db.clone(), files),
         transfers: transfers::Transfers::default(),
         tokens: Tokens::new(db.clone(), users.clone()),

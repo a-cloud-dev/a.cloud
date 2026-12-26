@@ -797,7 +797,7 @@ area = "search"
 title = "Search never shows a stranger a hit, a title, a snippet or a count: the index is pre-filtered by the containers the person can reach, then the owning domain re-verifies every hit; a revoked share, a trashed file or a removed member hides results in the very next request"
 status = "done"
 endpoints = ["GET /search"]
-tests = ["server/tests/search.rs::instant_search_is_titles_only_and_strangers_and_guests_get_nothing", "crates/core/tests/search/permissions.rs::a_stranger_never_sees_a_hit_title_snippet_or_count", "crates/core/tests/search/permissions.rs::the_owner_finds_the_file", "crates/core/tests/search/permissions.rs::a_shared_folder_shows_its_files_and_nothing_else", "crates/core/tests/search/sources.rs::a_hit_that_was_taken_out_leaves_no_trace", "crates/core/tests/search/sources.rs::a_kind_without_a_source_gives_no_hits", "crates/core/tests/search/sources.rs::a_source_that_fails_gives_no_hits_and_is_named", "crates/platform/tests/suite/search.rs::an_app_closed_at_this_place_leaves_no_trace_in_the_search", "crates/core/tests/search/revocation.rs::an_unshared_folder_disappears_in_the_next_request_without_a_worker", "crates/core/tests/search/revocation.rs::a_trashed_file_is_hidden_before_the_index_catches_up", "crates/core/tests/search/revocation.rs::a_deleted_account_leaves_no_documents_behind"]
+tests = ["server/tests/search.rs::instant_search_is_titles_only_and_strangers_and_guests_get_nothing", "crates/core/tests/search/permissions.rs::a_stranger_never_sees_a_hit_title_snippet_or_count", "crates/core/tests/search/permissions.rs::the_owner_finds_the_file", "crates/core/tests/search/permissions.rs::a_shared_folder_shows_its_files_and_nothing_else", "crates/core/tests/search/sources.rs::a_hit_that_was_taken_out_leaves_no_trace", "crates/core/tests/search/crowding.rs::hidden_hits_with_a_better_rank_take_no_place", "crates/core/tests/search/agents.rs::an_agent_with_a_key_for_a_folder_finds_nothing_outside_it", "crates/mcp/tests/boundaries.rs::the_search_of_an_agent_stays_inside_its_folder", "crates/core/tests/search/sources.rs::a_kind_without_a_source_gives_no_hits", "crates/core/tests/search/sources.rs::a_source_that_fails_gives_no_hits_and_is_named", "crates/platform/tests/suite/search.rs::an_app_closed_at_this_place_leaves_no_trace_in_the_search", "crates/core/tests/search/revocation.rs::an_unshared_folder_disappears_in_the_next_request_without_a_worker", "crates/core/tests/search/revocation.rs::a_trashed_file_is_hidden_before_the_index_catches_up", "crates/core/tests/search/revocation.rs::a_deleted_account_leaves_no_documents_behind"]
 [feature.ui]
 route = "/home"
 control = "Command palette and the full search page"
@@ -2302,6 +2302,8 @@ status = "done"
 endpoints = []
 tests = [
   "server/tests/component_http/tools_reach.rs::a_reading_tool_cannot_have_another_app_write",
+  "server/tests/component_http/tools_reach.rs::the_search_of_an_agent_gives_nothing_that_is_closed_where_it_calls_from",
+  "crates/mcp/tests/boundaries.rs::who_comes_from_an_unknown_place_is_treated_as_outside",
   "server/tests/component_http/tools_reach.rs::a_person_who_lost_the_app_neither_sees_nor_calls_its_tools",
   "server/tests/component_http/tools.rs::a_token_offers_no_app_until_it_is_chosen_and_changes_only_when_allowed",
   "server/tests/component_http/tools.rs::a_chosen_app_is_used_with_checked_input_and_marked_answers",

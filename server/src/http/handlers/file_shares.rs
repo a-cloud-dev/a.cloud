@@ -1,12 +1,11 @@
 use acloud_api::ShareView;
-use acloud_base::notices::{Notice, notify};
 use acloud_core::Cloud;
-use acloud_core::shares::{NewGrantee, PasswordChange, ShareTerms};
+use acloud_files::shares::{Grantee, Of, Terms};
 use laravel::hash::Password;
 use laravel::prelude::*;
 
 use crate::http::{Failure, Result};
-use crate::support::{Account, drive, views};
+use crate::support::{Account, sharing, views};
 
 #[derive(Clone, Copy, Debug, serde::Deserialize, serde::Serialize, Enum)]
 #[serde(rename_all = "lowercase")]
@@ -55,7 +54,7 @@ pub async fn index(
     Params(id): Params<i64>,
     cloud: Inject<Cloud>,
 ) -> Result<Json<Vec<ShareView>>> {
-    let shares = cloud.shares.of_node(account.user.id, id).await?;
+    let shares = sharing::listed(&cloud, account.user.id, Of::Nodes(&[id])).await?;
     let base = &laravel::config().app.url;
 
     Ok(Json(
@@ -66,43 +65,6 @@ pub async fn index(
     ))
 }
 
-async fn announce(cloud: &Cloud, account: &Account, recipient: i64, node: i64) {
-    if recipient == account.user.id {
-        return;
-    }
-    let Ok(entry) = drive::entry(cloud, account.user.id, node).await else {
-        return;
-    };
-    let href = if entry.node.is_dir {
-        format!("/files/folders/{node}")
-    } else {
-        "/files/shared".to_owned()
-    };
-    let title = format!(
-        "{} shared {} with you",
-        account.user.display_name, entry.node.name
-    );
-    let details = std::collections::BTreeMap::from([
-        ("name".to_owned(), entry.node.name.clone()),
-        ("by".to_owned(), account.user.display_name.clone()),
-    ]);
-    let notice = Notice {
-        app: "files",
-        kind: "shared",
-        title: &title,
-        details,
-        href: Some(&href),
-    };
-    let mut tx = cloud.base.begin();
-    let told = async {
-        notify(&mut tx, &[recipient], &notice).await?;
-        tx.commit().await
-    };
-    if let Err(error) = told.await {
-        tracing::warn!(%error, "the share could not be announced");
-    }
-}
-
 pub async fn store(
     Authenticated(account): Authenticated<Account>,
     Params(id): Params<i64>,
@@ -110,27 +72,19 @@ pub async fn store(
     Valid(input): Valid<NewShare>,
 ) -> Result<Response> {
     let grantee = match (input.grantee.kind, input.grantee.id) {
-        (GranteeKind::User, Some(user)) => NewGrantee::User(user),
-        (GranteeKind::Group, Some(group)) => NewGrantee::Group(group),
-        (GranteeKind::Link, _) => NewGrantee::Link,
+        (GranteeKind::User, Some(user)) => Grantee::Person(user),
+        (GranteeKind::Group, Some(group)) => Grantee::Group(group),
+        (GranteeKind::Link, _) => Grantee::Link,
         _ => {
             return Err(Failure::invalid("grantee", "grantee_required"));
         }
     };
-    let terms = ShareTerms {
+    let terms = Terms {
         permissions: permissions(input.role),
         expires_at: input.expires_at,
-        password: input.password.map_or(PasswordChange::Keep, |password| {
-            PasswordChange::Set(password.as_str().to_owned())
-        }),
+        password: input.password.as_ref().map(Password::as_str),
     };
-    let share = cloud
-        .shares
-        .create(account.user.id, id, grantee, terms)
-        .await?;
-    if let NewGrantee::User(recipient) = grantee {
-        announce(&cloud, &account, recipient, id).await;
-    }
+    let share = sharing::given(&cloud, account.user.id, id, grantee, &terms).await?;
     let view = views::share(&share, &laravel::config().app.url);
 
     Ok((StatusCode::CREATED, Json(view)).into_response())

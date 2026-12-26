@@ -52,6 +52,7 @@ Tantivy would be a second source of truth per replica, with the permissions copi
 2. **The index is a filter for speed; the domain is the authority.** Pre-filter in the database by locators (4.2), then call the domain's own check for the surviving top candidates. If the two disagree, the hit is dropped. Stale index data therefore costs recall, never safety.
 3. **Fail closed on revocation.** Deleting, unsharing, removing a group member must hide results at once: verification covers this immediately (reads the live rights), the outbox then fixes the index within seconds.
 4. **Counts and facets come only from hits that were confirmed** and that are reachable from the place of the person (`Among`). A hit that was taken out leaves no trace: not in a count, not in "more", not in a suggestion. At most 50 hits of a kind are checked, so counts are labelled approximate.
+5. **What a person may not see takes no place.** Each lane asks for candidates, drops the ones its source hides, and if places stayed empty, asks once more for ten times as many without those it has seen. So its 100 places (50 for meaning) hold visible hits. It looks at 1,100 candidates at most (550 for meaning), so that a person who may read nothing does not make every search walk the whole index. The price: a hit the person may see is missed if more than 1,100 hidden ones rank before it (550 for meaning); more words in the query find it. Paths that are closed at this place are left out by the query itself. The check before the answer stays as a second lock.
 
 ### 4.2 Why not an ACL array on every chunk
 
@@ -76,11 +77,11 @@ Measured filter cost with a container stand-in (`owner = ANY(k ids)`), same tabl
 | --- | --- | --- | --- |
 | Files | owner home and each ancestor folder | existing `grants` CTE (`crates/files/src/listing`) | trashed hidden at once (verify), versions not indexed, files in team folders follow its rights |
 | People | the directory | everybody signed in, minus disabled and team accounts | no vector; names by trigram |
-| Plugin | one locator per entry | the entry rows of the plugin, checked against live rights | hidden where the zone rules forbid the plugin |
+| Plugin | one locator per entry | the entry rows of the plugin, checked against live rights | hidden where the zone rules forbid the app |
 
 ### 4.4 Verification
 
-Each kind of hit has a `Source` (`crates/search/src/source.rs`, the sources in `crates/core/src/sources`). Its `visible` returns only the ids the person may see now, with one query for the top candidates; entries of apps go through `capabilities::visible_entries`. A kind without a source and a source that fails give no hits; the answer names the kind that failed. Snippets (`ts_headline`) are computed after verification. Cost measured: `ts_headline` for 20 hits adds under 1 ms p50 [V].
+Each kind of hit has a `Source` (`crates/search/src/source.rs`, the sources in `crates/core/src/sources`). Its `visible` returns only the ids the person may see now, with one query for the top candidates; entries of apps go through `capabilities::visible_entries`. `sealed` names the ids whose text the person may not read: they are found by name, never by their text or meaning. The caller hands in its own `Ctx`: an agent with a key searches only the folders of its key and finds no entries of apps. Files, people and apps closed in the network zone of the caller take no part: `Cloud::find_in_trust` is the one way in for the web, the assistant and agents over MCP. A caller of MCP whose zone is not known counts as outside. A kind without a source and a source that fails give no hits; the answer names the kind that failed. Snippets (`ts_headline`) are computed after verification. Cost measured: `ts_headline` for 20 hits adds under 1 ms p50 [V].
 
 ### 4.5 Tests that must exist
 
@@ -253,7 +254,7 @@ Vector storage: `halfvec(384)` (recall 0.998 against float32 on the subset), cos
 | Indexers | `crates/core/src/sources/files.rs`, `crates/search/src/work.rs` | Re-read the domain state when they run. Files index the name at once and the content in the slow lane, once per blob hash. |
 | Plugin entries | the plugins' `search` service | `docs/platform-2/services.md`; indexed through plugin work. |
 | Query path | `crates/search/src`: `find.rs`, `lanes.rs`, `fuse.rs`, `judge.rs`, `page.rs`, `operators.rs` | Locator pre-filter, lanes in parallel with timeouts, RRF with k = 60, verification, snippets after verification. |
-| Extraction | `crates/extract` | Sandboxed child `acloud-extract` for PDF, DOCX, XLSX and PPTX; plain text, code and data files are read in `crates/core/src/sources/extract.rs`. No OCR. |
+| Extraction | `crates/extract` | Sandboxed child `acloud-extract` for PDF, DOCX, XLSX and PPTX; plain text, code and data files are read in `crates/core/src/sources/words.rs`, where the trait `Reader` says who reads which kind of file. No OCR. |
 | Embeddings and reranker | `crates/search/src`: `meaning.rs`, `vectors.rs`, `rerank.rs`; `crates/embed` | Off by default. The reranker reorders the top 30 verified hits of a full search within 1.5 s and follows the same confirmation as embeddings. |
 | Worker and backfill | `acloud search:work`, `acloud search:backfill`, Admin, Search | `serve` runs the same work as a tick. Backfill queues in batches of 1,000 and waits above 5,000 pending jobs. |
 | API | `crates/api/routes.toml` | `GET /search`, `GET /search/instant`, `GET /search/full`, page `GET /search/results`. |

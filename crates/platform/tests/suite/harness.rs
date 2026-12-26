@@ -1,3 +1,4 @@
+use acloud_core::iam::By;
 use acloud_core::testing::plugin_sql as stmt;
 use std::sync::{Arc, Mutex};
 use std::time::Duration;
@@ -144,7 +145,7 @@ pub async fn install(cloud: &Cloud, plugin: &str) -> ArtifactRef {
     cloud
         .plugins
         .installer
-        .want(plugin, true, None)
+        .want(plugin, true, &By::System("test"))
         .await
         .unwrap();
     artifact
@@ -177,7 +178,7 @@ async fn grant_signing(cloud: &Cloud, artifact: &ArtifactRef, name: &str) {
     cloud
         .plugins
         .permissions
-        .grant(&signing, &artifact.digest, None)
+        .grant(&signing, &artifact.digest, &By::System("test"))
         .await
         .unwrap();
 }
@@ -189,20 +190,20 @@ pub async fn activate(cloud: &Cloud, artifacts: &[ArtifactRef]) -> i64 {
             let approved = subscription(artifact, source, name);
             plugins
                 .permissions
-                .subscribe(SCOPE, &approved, None)
+                .subscribe(SCOPE, &approved, &By::System("test"))
                 .await
                 .unwrap();
         }
     }
+    let activation = Activation {
+        scope: SCOPE,
+        artifacts,
+        expected_revision: plugins.generations.revision(SCOPE).await.unwrap(),
+        cutover: Cutover::Drain,
+    };
     let generation = plugins
         .generations
-        .activate(&Activation {
-            scope: SCOPE,
-            artifacts,
-            expected_revision: plugins.generations.revision(SCOPE).await.unwrap(),
-            cutover: Cutover::Drain,
-            actor: None,
-        })
+        .activate(&activation, &By::System("test"))
         .await
         .unwrap();
     for artifact in artifacts {
@@ -219,7 +220,7 @@ pub async fn activate(cloud: &Cloud, artifacts: &[ArtifactRef]) -> i64 {
             };
             plugins
                 .permissions
-                .grant(&grant, &artifact.digest, None)
+                .grant(&grant, &artifact.digest, &By::System("test"))
                 .await
                 .unwrap();
         }
@@ -235,7 +236,7 @@ pub async fn activate(cloud: &Cloud, artifacts: &[ArtifactRef]) -> i64 {
             };
             plugins
                 .permissions
-                .grant(&grant, &artifact.digest, None)
+                .grant(&grant, &artifact.digest, &By::System("test"))
                 .await
                 .unwrap();
         }

@@ -1,6 +1,7 @@
 use std::time::Duration;
 
 use acloud_core::Cloud;
+use acloud_core::iam::By;
 use serde_json::json;
 
 use crate::component_http::clock::mute;
@@ -56,7 +57,7 @@ async fn a_node_that_hears_nothing_ends_the_work_of_a_switched_off_app_in_time()
     elsewhere
         .plugins
         .installer
-        .want(SCANNER, false, None)
+        .want(SCANNER, false, &By::System("test"))
         .await
         .expect("switched off");
 

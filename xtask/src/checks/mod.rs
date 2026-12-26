@@ -11,6 +11,7 @@ mod hygiene;
 mod inertia;
 mod laravel;
 mod licences;
+mod plugin_deps;
 mod plugin_setup;
 mod pools;
 mod radius;
@@ -129,6 +130,10 @@ pub const ALL: &[Check] = &[
     Check {
         name: "unsafe-code",
         run: unsafe_code::run,
+    },
+    Check {
+        name: "plugin-deps",
+        run: plugin_deps::run,
     },
 ];
 

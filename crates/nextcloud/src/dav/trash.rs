@@ -1,6 +1,6 @@
 use std::collections::HashMap;
 
-use acloud_files::{Crumb, Entry, Of, empty_my_trash, purge, restore as restore_all};
+use acloud_files::{Crumb, Entry, Of, empty_my_trash, purge, restore as restore_all, whole};
 use axum::http::StatusCode;
 use axum::response::Response;
 
@@ -12,7 +12,7 @@ use crate::dav::path::{Area, parse_destination};
 use crate::dav::propfind::{Depth, Plan};
 use crate::dav::props::Known;
 use crate::dav::render::Ctx;
-use crate::dav::resolve::{all, entry_path, trails};
+use crate::dav::resolve::{entry_path, trails};
 use crate::dav::rows::{Kind, TrashRow, VirtualRow};
 use crate::dav::state::Call;
 
@@ -29,7 +29,7 @@ pub(crate) fn item_name(entry: &Entry) -> String {
 
 async fn listed(call: &Call, of: Of<'_>) -> Result<Vec<Entry>, DavError> {
     let mut c = call.cloud().base.connection().await?;
-    Ok(all(&mut c, &call.ctx(), of).await?)
+    Ok(whole(&mut c, &call.ctx(), of).await?)
 }
 
 async fn find_item(call: &Call, name: &str) -> Result<Entry, DavError> {

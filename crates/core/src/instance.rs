@@ -1,17 +1,15 @@
-use std::collections::BTreeMap;
+use std::collections::{BTreeMap, HashMap};
 use std::sync::Arc;
 
 use acloud_base::audit::{Event, Outcome, note};
 use acloud_base::rights::{Kept, Proof, advance};
 use acloud_base::{Db, Tx, set_settings, settings};
+use acloud_files::shares::LinkPolicy;
 use sqlx::PgPool;
 
 use crate::iam::catalogue::SHARE_LINK;
 use crate::iam::{By, Condition, Effect, Iam, Resource, RuleFields};
 use crate::secret::unix_now;
-use crate::shares::{
-    LINK_EXPIRY, LINK_PASSWORD, LINKS_ON, link_expiry_days, link_needs_password, links_are_enabled,
-};
 use crate::{Error, Result};
 
 pub const LANGUAGES: [&str; 2] = ["en", "de"];
@@ -90,9 +88,9 @@ impl Instance {
             NAME,
             LANGUAGE,
             START_PAGE,
-            LINKS_ON,
-            LINK_EXPIRY,
-            LINK_PASSWORD,
+            LinkPolicy::ON,
+            LinkPolicy::DAYS,
+            LinkPolicy::PASSWORD,
             NEXTCLOUD_CLIENTS,
         ];
         let stored: Vec<(String, String)> = sqlx::query_as(READ)
@@ -100,20 +98,17 @@ impl Instance {
             .bind(LOGO)
             .fetch_all(&self.db)
             .await?;
-        let kept = |key: &str| {
-            stored
-                .iter()
-                .find(|(name, _)| name == key)
-                .map(|(_, found)| found.as_str())
-        };
+        let stored: HashMap<String, String> = stored.into_iter().collect();
+        let links = LinkPolicy::of(&stored);
+        let kept = |key: &str| stored.get(key).map(String::as_str);
         let value = |key: &str, default: &str| kept(key).unwrap_or(default).to_owned();
         Ok(InstanceSettings {
             name: value(NAME, "a.cloud"),
             language: value(LANGUAGE, "en"),
             start_page: value(START_PAGE, "home"),
-            links_enabled: links_are_enabled(kept(LINKS_ON)),
-            link_expiry_days: link_expiry_days(kept(LINK_EXPIRY)),
-            link_password_required: link_needs_password(kept(LINK_PASSWORD)),
+            links_enabled: links.is_on,
+            link_expiry_days: links.days.unwrap_or(0),
+            link_password_required: links.needs_password,
             nextcloud_clients: serves_nextcloud(kept(NEXTCLOUD_CLIENTS)),
             logo_version: kept(LOGO).and_then(|version| version.parse().ok()),
         })
@@ -140,9 +135,9 @@ impl Instance {
             (NAME, Some(name)),
             (LANGUAGE, Some(change.language.as_str())),
             (START_PAGE, Some(change.start_page.as_str())),
-            (LINKS_ON, flag(change.links_enabled)),
-            (LINK_EXPIRY, Some(expiry.as_str())),
-            (LINK_PASSWORD, flag(change.link_password_required)),
+            (LinkPolicy::ON, flag(change.links_enabled)),
+            (LinkPolicy::DAYS, Some(expiry.as_str())),
+            (LinkPolicy::PASSWORD, flag(change.link_password_required)),
             (NEXTCLOUD_CLIENTS, flag(change.nextcloud_clients)),
         ];
         let mut tx = Db::new(self.db.clone()).begin();
