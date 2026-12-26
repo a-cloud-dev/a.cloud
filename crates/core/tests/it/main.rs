@@ -1,5 +1,6 @@
 #![expect(clippy::expect_used, clippy::unwrap_used)]
 
+mod access_ends;
 mod accounts;
 mod accounts_review;
 mod admin_users;

@@ -97,7 +97,11 @@ async fn token_cache_is_dropped_when_a_password_changes_or_a_user_is_disabled(db
         .unwrap();
     w.cloud
         .users
-        .set_password(bob.id, "another long password".into())
+        .change_password(
+            bob.id,
+            "another long password".into(),
+            acloud_core::users::PasswordBy::Owner { keep_apps: true },
+        )
         .await
         .unwrap();
     assert!(matches!(

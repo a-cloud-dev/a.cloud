@@ -1,4 +1,4 @@
-use acloud_base::{ADMINISTRATION, Actor, Gate, Lens};
+use acloud_base::{ADMINISTRATION, Actor, Gate, Lens, Verdict};
 use acloud_core::agents::{READ, WRITE};
 use acloud_core::iam::Resource;
 use acloud_core::iam::catalogue::{ACTIONS, MANAGE};
@@ -32,7 +32,7 @@ async fn allowed(w: &World, actor: Actor) -> Vec<&'static str> {
             continue;
         }
         let answer = w.cloud.iam.allows(&mut connection, actor, action.id).await;
-        if answer.expect("answer") {
+        if answer.expect("answer") == Verdict::Allowed {
             found.push(action.id);
         }
     }
@@ -88,14 +88,14 @@ async fn no_agent_ever_administers_whoever_it_acts_for(db: PgPool) {
     assert!(ADMINISTRATION.contains(&MANAGE));
     for action in ADMINISTRATION {
         let person = iam.allows(&mut connection, Actor::Person(root), action);
-        assert!(person.await.expect("answer"), "{action}");
+        assert_eq!(person.await.expect("answer"), Verdict::Allowed, "{action}");
         for token in [Some(writer), None] {
             let agent = Actor::Agent {
                 person: root,
                 token,
             };
             let answer = iam.allows(&mut connection, agent, action).await;
-            assert!(!answer.expect("answer"), "{action}");
+            assert_ne!(answer.expect("answer"), Verdict::Allowed, "{action}");
         }
     }
 }

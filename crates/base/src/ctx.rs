@@ -1,6 +1,7 @@
 use async_trait::async_trait;
 use sqlx::PgConnection;
 
+use crate::refusals::Refusal;
 use crate::{Error, Result};
 
 pub const ADMINISTER: &str = "system.administer";
@@ -68,17 +69,26 @@ impl<'a> Ctx<'a> {
     }
 
     pub async fn require(&self, c: &mut PgConnection, action: &str) -> Result<()> {
-        if self.gate.allows(c, self.actor, action).await? {
-            Ok(())
-        } else {
-            Err(Error::Forbidden)
+        match self.gate.allows(c, self.actor, action).await? {
+            Verdict::Allowed => return Ok(()),
+            Verdict::Refused(Some(refusal)) => self.gate.refused(refusal),
+            Verdict::Refused(None) => {}
         }
+        Err(Error::Forbidden)
     }
+}
+
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub enum Verdict {
+    Allowed,
+    Refused(Option<Refusal>),
 }
 
 #[async_trait]
 pub trait Gate: Send + Sync {
-    async fn allows(&self, c: &mut PgConnection, actor: Actor, action: &str) -> Result<bool>;
+    async fn allows(&self, c: &mut PgConnection, actor: Actor, action: &str) -> Result<Verdict>;
+
+    fn refused(&self, refusal: Refusal);
 
     async fn lenses(&self, c: &mut PgConnection, actors: &[Actor]) -> Result<Vec<Lens>>;
 }
