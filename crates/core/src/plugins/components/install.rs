@@ -12,12 +12,12 @@ use super::generations::{Candidates, Generation, load_candidates, load_graph, lo
 use super::grants::{ComponentGrant, grant_on, is_known_capability};
 use super::held::Held;
 use super::pages::{ComponentPage, store_page};
-use super::refusals::{self, ComponentRefusals};
 use super::resolve::{
     ArtifactRef, ComponentCandidate, ComponentEdge, ResolveError, resolve_keeping,
 };
 use super::subscriptions::{ComponentSubscription, replace_on, subscriptions};
 use super::switch::{ComponentPlan, Cutover, Expected, Switch, apply, lock_expected};
+use acloud_rights::{Refusals as ComponentRefusals, forget_of_app, refusals};
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct RequestedCapability<'a> {
@@ -124,7 +124,7 @@ pub async fn plan(
     }
     let mut approved: Vec<_> = approvals.into_iter().map(|(edge, _)| edge).collect();
     approved.extend_from_slice(install.connections);
-    let refused = refusals::refusals(c, install.scope).await?;
+    let refused = refusals(c, install.scope).await?;
     let graph = resolve_keeping(&components, &approved, &held, &refused)?;
     admit(c, &install.staging, by).await?;
     let subscriptions = subscriptions(c, install.scope, &graph.order).await?;
@@ -161,7 +161,7 @@ pub async fn install(
 ) -> Result<Generation, ComponentError> {
     install.check()?;
     let c = tx.conn().await?;
-    let by = by.administering(c).await?;
+    let administrator = by.administering(c).await?;
     let state = lock_expected(
         c,
         install.scope,
@@ -169,19 +169,19 @@ pub async fn install(
     )
     .await?;
     let is_on = stays_on(c, install).await?;
-    admit(c, &install.staging, by).await?;
-    set_desired_on(c, install.staging.artifact.plugin_id, is_on, by).await?;
-    let refused = refusals::refusals(c, install.scope).await?;
+    admit(c, &install.staging, administrator).await?;
+    set_desired_on(c, install.staging.artifact.plugin_id, is_on, administrator).await?;
+    let refused = refusals(c, install.scope).await?;
     replace_grants(c, install, &refused, by).await?;
-    replace_approvals(c, install, &refused, by).await?;
-    store_parts(c, install, &refused, by).await?;
+    replace_approvals(c, install, &refused, administrator).await?;
+    store_parts(c, install, &refused, administrator).await?;
     let switch = Switch {
         scope: install.scope,
         state,
         artifacts: &planned.graph.order,
         restored: None,
         cutover: install.cutover,
-        by,
+        by: administrator,
     };
     let generation = apply(c, switch).await?;
     if generation.graph != planned.graph {
@@ -298,14 +298,10 @@ async fn replace_grants(
     tx: &mut PgConnection,
     install: &ComponentInstall<'_>,
     refused: &ComponentRefusals,
-    by: Administrator,
+    by: &By<'_>,
 ) -> Result<(), ComponentError> {
     let artifact = install.staging.artifact;
-    sqlx::query("DELETE FROM plugin_component_grants WHERE scope = $1 AND plugin_id = $2")
-        .bind(install.scope)
-        .bind(artifact.plugin_id)
-        .execute(&mut *tx)
-        .await?;
+    forget_of_app(tx, install.scope, artifact.plugin_id, by).await?;
     let allowed = install.capabilities.iter().filter(|wanted| {
         !refused.permission(artifact.plugin_id, wanted.capability, wanted.resource)
     });

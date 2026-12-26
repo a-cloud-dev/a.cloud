@@ -1,18 +1,15 @@
 use acloud_base::Tx;
-use acloud_people::{Administrator, By};
-use serde_json::json;
+use acloud_people::By;
+use acloud_rights::{Grant, decide, give, take_back};
 use sqlx::PgConnection;
 
-use crate::secret::unix_now;
-
-use super::audit::record;
 use super::capabilities::CAPABILITIES;
 use super::check_scope;
 use super::error::ComponentError;
 use super::generations::lock_scope;
 use super::outgoing::SOMEWHERE;
-use super::ports::{require_free_port, taken_back_with};
-use super::refusals::{ComponentRefusal, decide};
+use super::ports::require_free_port;
+use acloud_rights::Refusal as ComponentRefusal;
 
 pub const KNOWN_CAPABILITIES: [&str; CAPABILITIES.len()] = names();
 
@@ -88,12 +85,13 @@ impl ComponentGrant<'_> {
         }
     }
 
-    fn refusal(&self) -> ComponentRefusal {
-        ComponentRefusal::permission(self.plugin, self.capability, self.resource)
-    }
-
-    fn details(&self) -> serde_json::Value {
-        json!({"scope": self.scope, "capability": self.capability, "resource": self.resource})
+    fn stored(&self) -> crate::Result<Grant<'_>> {
+        Ok(Grant {
+            scope: self.scope,
+            app: self.plugin,
+            capability: self.capability,
+            resource: self.stored_resource()?,
+        })
     }
 }
 
@@ -126,10 +124,11 @@ pub async fn grant(
 ) -> Result<(), ComponentError> {
     check_scope(grant.scope)?;
     let c = tx.conn().await?;
-    let by = by.administering(c).await?;
+    by.administering(c).await?;
     lock_scope(c, grant.scope).await?;
     grant_on(c, grant, digest, by).await?;
-    decide(c, grant.scope, &grant.refusal(), true).await?;
+    let refusal = ComponentRefusal::permission(grant.plugin, grant.capability, grant.resource);
+    decide(c, grant.scope, &refusal, true, by).await?;
     Ok(())
 }
 
@@ -139,33 +138,11 @@ pub async fn revoke(
     by: &By<'_>,
 ) -> Result<(), ComponentError> {
     check_scope(grant.scope)?;
-    let resource = grant.stored_resource()?;
+    let stored = grant.stored()?;
     let c = tx.conn().await?;
-    let by = by.administering(c).await?;
+    by.administering(c).await?;
     lock_scope(c, grant.scope).await?;
-    decide(c, grant.scope, &grant.refusal(), false).await?;
-    let removed: Vec<String> = sqlx::query_scalar(
-        "DELETE FROM plugin_component_grants
-         WHERE (scope, plugin_id, resource) = ($1, $2, $4) AND capability = ANY($3)
-         RETURNING capability",
-    )
-    .bind(grant.scope)
-    .bind(grant.plugin)
-    .bind(taken_back_with(&grant.capability))
-    .bind(resource)
-    .fetch_all(&mut *c)
-    .await?;
-    if !removed.is_empty() {
-        let others: Vec<String> = removed
-            .into_iter()
-            .filter(|capability| capability != grant.capability)
-            .collect();
-        let mut details = grant.details();
-        if !others.is_empty() {
-            details["alsoTakenBack"] = others.join(", ").into();
-        }
-        record(c, by, "component.revoke_grant", grant.plugin, details).await?;
-    }
+    take_back(c, &stored, by).await?;
     Ok(())
 }
 
@@ -173,44 +150,26 @@ pub(super) async fn grant_on(
     tx: &mut PgConnection,
     grant: &ComponentGrant<'_>,
     digest: &str,
-    by: Administrator,
+    by: &By<'_>,
 ) -> Result<(), ComponentError> {
     if !is_known_capability(grant.capability) {
         return Err(ComponentError::UnsupportedCapability {
             capability: grant.capability.to_owned(),
         });
     }
-    let resource = grant.stored_resource()?;
+    let stored = grant.stored()?;
     let is_declared: bool = sqlx::query_scalar(DECLARES)
         .bind(grant.plugin)
         .bind(digest)
         .bind(grant.capability)
-        .bind(resource)
+        .bind(stored.resource)
         .fetch_one(&mut *tx)
         .await?;
     if !is_declared {
         return Err(ComponentError::NotDeclared);
     }
     require_free_port(tx, grant).await?;
-    let added = sqlx::query(
-        "INSERT INTO plugin_component_grants
-         (scope, plugin_id, capability, resource, granted_by, granted_at)
-         VALUES ($1, $2, $3, $4, $5, $6)
-         ON CONFLICT (scope, plugin_id, capability, resource) DO NOTHING",
-    )
-    .bind(grant.scope)
-    .bind(grant.plugin)
-    .bind(grant.capability)
-    .bind(resource)
-    .bind(by.id())
-    .bind(unix_now())
-    .execute(&mut *tx)
-    .await?
-    .rows_affected()
-        != 0;
-    if added {
-        record(tx, by, "component.grant", grant.plugin, grant.details()).await?;
-    }
+    give(tx, &stored, by).await?;
     Ok(())
 }
 

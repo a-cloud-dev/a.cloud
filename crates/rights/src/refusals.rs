@@ -2,8 +2,10 @@ use std::collections::BTreeSet;
 
 use sqlx::PgConnection;
 
-use super::interface::Interface;
-use super::ports::{is_port_capability, port_capability};
+use acloud_base::Result;
+use acloud_people::By;
+
+use crate::ports::{is_port_capability, port_capability};
 
 const LOAD: &str =
     "SELECT plugin_id, kind, subject, object FROM plugin_component_refusals WHERE scope = $1";
@@ -17,14 +19,14 @@ const FORGET: &str = "DELETE FROM plugin_component_refusals
     WHERE (scope, plugin_id, kind, subject, object) = ($1, $2, $3, $4, $5)";
 
 #[derive(Clone, Debug, PartialEq, Eq, PartialOrd, Ord, sqlx::FromRow)]
-pub struct ComponentRefusal {
+pub struct Refusal {
     pub plugin_id: String,
     pub kind: String,
     pub subject: String,
     pub object: String,
 }
 
-impl ComponentRefusal {
+impl Refusal {
     fn new(plugin: &str, kind: &str, subject: &str, object: &str) -> Self {
         Self {
             plugin_id: plugin.to_owned(),
@@ -34,7 +36,7 @@ impl ComponentRefusal {
         }
     }
 
-    pub(super) fn permission(plugin: &str, capability: &str, resource: Option<&str>) -> Self {
+    pub fn permission(plugin: &str, capability: &str, resource: Option<&str>) -> Self {
         let subject = if is_port_capability(capability) {
             port_capability(true)
         } else {
@@ -43,56 +45,54 @@ impl ComponentRefusal {
         Self::new(plugin, "permission", subject, resource.unwrap_or_default())
     }
 
-    pub(super) fn connection(consumer: &str, interface: &str, provider: &str) -> Self {
-        let name = Interface::parse(interface).map(|found| found.name);
-        Self::new(
-            consumer,
-            "connection",
-            name.as_deref().unwrap_or(interface),
-            provider,
-        )
+    pub fn connection(consumer: &str, interface: &str, provider: &str) -> Self {
+        let name = interface
+            .split_once('@')
+            .map_or(interface, |(name, _)| name);
+        Self::new(consumer, "connection", name, provider)
     }
 
-    pub(super) fn event(consumer: &str, source: &str, name: &str) -> Self {
+    pub fn event(consumer: &str, source: &str, name: &str) -> Self {
         Self::new(consumer, "event", name, source)
     }
 }
 
 #[derive(Debug, Default)]
-pub struct ComponentRefusals(BTreeSet<ComponentRefusal>);
+pub struct Refusals(BTreeSet<Refusal>);
 
-impl ComponentRefusals {
-    pub fn of<'a>(&'a self, plugin: &'a str) -> impl Iterator<Item = &'a ComponentRefusal> {
+impl Refusals {
+    pub fn of<'a>(&'a self, plugin: &'a str) -> impl Iterator<Item = &'a Refusal> {
         self.0.iter().filter(move |found| found.plugin_id == plugin)
     }
 
     pub fn permission(&self, plugin: &str, capability: &str, resource: Option<&str>) -> bool {
         self.0
-            .contains(&ComponentRefusal::permission(plugin, capability, resource))
+            .contains(&Refusal::permission(plugin, capability, resource))
     }
 
     pub fn connection(&self, consumer: &str, interface: &str, provider: &str) -> bool {
         self.0
-            .contains(&ComponentRefusal::connection(consumer, interface, provider))
+            .contains(&Refusal::connection(consumer, interface, provider))
     }
 
     pub fn event(&self, consumer: &str, source: &str, name: &str) -> bool {
-        self.0
-            .contains(&ComponentRefusal::event(consumer, source, name))
+        self.0.contains(&Refusal::event(consumer, source, name))
     }
 }
 
-pub async fn refusals(tx: &mut PgConnection, scope: &str) -> crate::Result<ComponentRefusals> {
-    let found: Vec<ComponentRefusal> = sqlx::query_as(LOAD).bind(scope).fetch_all(tx).await?;
-    Ok(ComponentRefusals(found.into_iter().collect()))
+pub async fn refusals(tx: &mut PgConnection, scope: &str) -> Result<Refusals> {
+    let found: Vec<Refusal> = sqlx::query_as(LOAD).bind(scope).fetch_all(tx).await?;
+    Ok(Refusals(found.into_iter().collect()))
 }
 
-pub(super) async fn decide(
+pub async fn decide(
     tx: &mut PgConnection,
     scope: &str,
-    refusal: &ComponentRefusal,
+    refusal: &Refusal,
     is_allowed: bool,
-) -> crate::Result<()> {
+    by: &By<'_>,
+) -> Result<()> {
+    by.administering(tx).await?;
     sqlx::query(if is_allowed { FORGET } else { REMEMBER })
         .bind(scope)
         .bind(&refusal.plugin_id)

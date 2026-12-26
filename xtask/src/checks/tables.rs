@@ -15,6 +15,7 @@ pub const SQL_OWNERS: [&str; 8] = [
     "crates/search",
     "crates/core",
     "crates/platform",
+    "crates/rights",
 ];
 const LIST: &str = "tables.toml";
 const WRITES: [&str; 3] = ["INSERT INTO ", "UPDATE ", "DELETE FROM "];

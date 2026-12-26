@@ -1,1 +1,2 @@
+rights = ["plugin_component_grants", "plugin_component_refusals"]
 zones = ["exposure_policies", "network_zones"]
