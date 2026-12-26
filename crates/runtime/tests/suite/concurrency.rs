@@ -156,6 +156,34 @@ async fn limits_apply_per_tenant_and_per_plugin() {
     }
 }
 
+#[tokio::test(flavor = "multi_thread")]
+async fn a_second_app_gets_in_while_the_first_stands_at_its_limit() {
+    let limits = Limits {
+        max_concurrent_calls: 4,
+        max_places_per_plugin: 2,
+        max_queued_calls: 4,
+        max_queued_per_plugin: 2,
+        ..Limits::default()
+    };
+    let world = chain(limits).await;
+    let hold = world.authorizer.hold_consumer("a");
+    let greedy: Vec<_> = (0..4)
+        .map(|x| start(&world, call("g", "a", "front", x)))
+        .collect();
+    eventually(|| world.runtime.stats().queued_calls == 2).await;
+    assert_eq!(world.runtime.stats().running_calls, 2);
+
+    let one_more = world.number(call("g", "a", "front", 4)).await;
+    let other = world.number(call("g", "c", "back", 1)).await;
+    hold.release.add_permits(greedy.len());
+
+    assert_eq!(one_more, Err(Error::Overloaded(Limit::Queue)));
+    assert_eq!(other, Ok(2));
+    for (x, call) in (0u32..).zip(greedy) {
+        assert_eq!(call.await.unwrap(), Ok(x + 3));
+    }
+}
+
 fn assert_two_cancellations(world: &World) {
     let hops = world.audit.records();
     assert_eq!(hops.len(), 2);

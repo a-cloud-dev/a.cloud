@@ -78,9 +78,9 @@ pub const SLOW_MIGRATION: &str = "CREATE TABLE extra (tenant text NOT NULL, n bi
     INSERT INTO extra WITH RECURSIVE n AS (SELECT 1 AS a UNION ALL SELECT a + 1 FROM n
     WHERE a < 6000000) SELECT 'main', count(*) FROM n";
 
-pub const THREE_SECONDS_MIGRATION: &str = "CREATE TABLE extra (tenant text NOT NULL, n bigint);
-    INSERT INTO extra WITH RECURSIVE n AS (SELECT 1 AS a UNION ALL SELECT a + 1 FROM n
-    WHERE clock_timestamp() < now() + interval '3 seconds') SELECT 'main', count(*) FROM n";
+pub const MIGRATION_THAT_WAITS_FOR_NOTES: &str =
+    "CREATE TABLE extra (tenant text NOT NULL, n bigint);
+    ALTER TABLE notes ADD COLUMN done boolean NOT NULL DEFAULT false";
 
 pub const COUNT_EXTRA: &str = "SELECT count(*) FROM extra";
 
