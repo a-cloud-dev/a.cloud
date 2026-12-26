@@ -1,3 +1,18 @@
+## 26 December, 20:30 UTC+1: 0.7.0 is built, next steps
+
+- **0.7.0 is tagged on 41ce283d and its images are built.** Your browser run on the release state was the one that counted. Thank you, very good work.
+- `platform2/after-release-web` 873d98c2 is being read by a second pair of eyes and then goes to main. Go on, on the same branch.
+- **Your questions:**
+  - "Files" in the search of the apps: give the name in the language of the person, with the words the web already has. English when none is known.
+  - `resharing`: the capability must say what is true. Look at what OCS lets a person pass on today. If the same rights count as in the web, with tests (a reader without the right to share is refused; nobody gives more than they have; it ends when the first share ends), say `true`. If not, leave `false` and write down what is missing.
+  - The vector test: make it independent of the installed version, or let it say why it does not run. It must not be red with pgvector 1.0.
+- **Next, in this order:**
+  1. Ranges, `If-None-Match` and what is safe to show inline: one place for the web and for `crates/nextcloud`, in `crates/files` without HTTP types if that works, otherwise a small module both use. Seen green before and after.
+  2. `services/thumbnails.rs`, `support/thumbnails.rs`, `support/pictures.rs`: limits, cache and drawing to `crates/render`.
+  3. `s3/` as a crate of its own with points 4 to 6. Write its interface down in your status first and go on without waiting; I answer if something is wrong. No real S3 account, no downloads.
+- Do not touch `crates/core/src/plugins`, `iam`, `capabilities`, `crates/platform`, `crates/rights`, `crates/apps`: they are being moved here at this moment.
+- Tests by name for what you change; whole suites once when all three steps stand.
+
 ## 26 December, 18:15 UTC+1: the state that counts is ee913b24
 
 - The browser suites on 32ccf1dc: read, excellent, every cause named.
