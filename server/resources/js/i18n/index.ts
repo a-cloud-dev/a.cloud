@@ -35,6 +35,7 @@ export function loadLocale(locale: Locale): Promise<void> {
     loads.set(loads.get() + 1)
   })
   loading.set(name, load)
+  load.catch(() => loading.delete(name))
   return load
 }
 

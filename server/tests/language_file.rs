@@ -1,6 +1,7 @@
 #![expect(clippy::expect_used)]
 
 use crate::support;
+use acloud_core::Cloud;
 use laravel::testing::prelude::*;
 
 const MANIFEST: &str = concat!(env!("CARGO_MANIFEST_DIR"), "/public/build/manifest.json");
@@ -42,4 +43,21 @@ async fn only_an_administration_page_asks_for_the_administration_texts(app: Appl
     let text = page.text();
     assert!(text.contains(&chunk("resources/js/i18n/en/base.ts")));
     assert!(text.contains(&chunk("resources/js/i18n/en/administration.ts")));
+}
+
+#[laravel::test(app = support::app)]
+async fn the_error_page_comes_with_its_texts_when_the_database_is_away(app: Application) {
+    let ada = support::member(&app, "ada", false).await;
+    let cloud = app.resolve::<Cloud>().await;
+    cloud.db.close().await;
+
+    let page = app
+        .get("/files")
+        .header("accept-language", "de")
+        .acting_as(&ada)
+        .await;
+
+    let text = page.text();
+    assert!(text.contains(&chunk("resources/js/pages/Error.tsx")));
+    assert!(text.contains(&chunk("resources/js/i18n/en/base.ts")));
 }

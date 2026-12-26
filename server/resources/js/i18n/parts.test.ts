@@ -11,3 +11,15 @@ test('the texts of the administration are there once an administration page asks
   await i18n.loadLocale('en')
   expect(i18n.hasMessage('admin.sso.lead', 'en')).toBe(true)
 })
+
+test('texts that did not arrive are asked for again', async () => {
+  vi.resetModules()
+  vi.doMock('./de/administration', () => {
+    throw new Error('the connection broke')
+  })
+  const i18n = await import('./index')
+  await expect(i18n.loadAdministration('de')).rejects.toThrow()
+  vi.doUnmock('./de/administration')
+  await i18n.loadAdministration('de')
+  expect(i18n.hasMessage('admin.sso.lead', 'de')).toBe(true)
+})
