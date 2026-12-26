@@ -107,7 +107,7 @@ describe('the card beside an entry', () => {
 })
 
 describe('a week on a phone', () => {
-  const phone = (query: string) => Object.assign(new EventTarget(), { matches: query.includes('max-width: 719px'), media: query, onchange: null, addListener: () => undefined, removeListener: () => undefined })
+  const phone = (query: string) => Object.assign(new EventTarget(), { matches: query.includes('max-width: 767px'), media: query, onchange: null, addListener: () => undefined, removeListener: () => undefined })
   const headers = (container: HTMLElement) => [...container.querySelectorAll('[role="columnheader"]')].map((header) => header.getAttribute('aria-label'))
 
   beforeEach(() => vi.stubGlobal('matchMedia', phone))

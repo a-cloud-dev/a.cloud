@@ -4,12 +4,12 @@ use acloud_core::iam::Resource;
 use acloud_core::iam::catalogue::SHARE_FEDERATED;
 use acloud_core::shares::{Grantee, NewGrantee, PasswordChange, Share, ShareTerms};
 use acloud_files::{Entry, Permissions, paths};
+use acloud_nextcloud::{Client, Ocs};
 use laravel::hash::Password;
 use laravel::prelude::*;
 use serde_json::{Value, json};
 
-use crate::support::ocs::Ocs;
-use crate::support::{Account, dates, drive, thumbnails};
+use crate::support::{dates, drive, thumbnails};
 
 const USER_SHARE: i64 = 0;
 const GROUP_SHARE: i64 = 1;
@@ -51,14 +51,14 @@ pub struct ShareChanges {
 
 pub async fn index(
     ocs: Ocs,
-    Authenticated(account): Authenticated<Account>,
+    Authenticated(client): Authenticated<Client>,
     Query(listing): Query<Listing>,
     cloud: Inject<Cloud>,
 ) -> laravel::Result<Response> {
     if listing.shared_with_me == Some(true) {
         return Ok(ocs.ok(Vec::<Value>::new()));
     }
-    let user_id = account.user.id;
+    let user_id = client.user.id;
     let shares = match listing.path.as_deref() {
         Some(path) => match drive::at_path(&cloud, user_id, &segments(path)).await {
             Ok(entry) => cloud.shares.of_node(user_id, entry.node.id).await?,
@@ -79,12 +79,12 @@ pub async fn index(
 
 pub async fn show(
     ocs: Ocs,
-    Authenticated(account): Authenticated<Account>,
+    Authenticated(client): Authenticated<Client>,
     Params(id): Params<i64>,
     cloud: Inject<Cloud>,
 ) -> laravel::Result<Response> {
-    match cloud.shares.find(account.user.id, id).await {
-        Ok(share) => Ok(ocs.ok(vec![format_share(&cloud, account.user.id, &share).await?])),
+    match cloud.shares.find(client.user.id, id).await {
+        Ok(share) => Ok(ocs.ok(vec![format_share(&cloud, client.user.id, &share).await?])),
         Err(Error::NotFound) => Ok(ocs.failure(404, "Wrong share ID, share does not exist")),
         Err(error) => Err(error.into()),
     }
@@ -92,11 +92,11 @@ pub async fn show(
 
 pub async fn store(
     ocs: Ocs,
-    Authenticated(account): Authenticated<Account>,
+    Authenticated(client): Authenticated<Client>,
     cloud: Inject<Cloud>,
     Valid(input): Valid<NewShare>,
 ) -> laravel::Result<Response> {
-    let user_id = account.user.id;
+    let user_id = client.user.id;
     let entry = match drive::at_path(&cloud, user_id, &segments(&input.path)).await {
         Ok(entry) => entry,
         Err(Error::NotFound) => {
@@ -150,12 +150,12 @@ pub async fn store(
 
 pub async fn update(
     ocs: Ocs,
-    Authenticated(account): Authenticated<Account>,
+    Authenticated(client): Authenticated<Client>,
     Params(id): Params<i64>,
     cloud: Inject<Cloud>,
     Valid(changes): Valid<ShareChanges>,
 ) -> laravel::Result<Response> {
-    let user_id = account.user.id;
+    let user_id = client.user.id;
     let current = match cloud.shares.find(user_id, id).await {
         Ok(share) => share,
         Err(Error::NotFound) => return Ok(ocs.failure(404, "Wrong share ID, share does not exist")),
@@ -187,11 +187,11 @@ pub async fn update(
 
 pub async fn destroy(
     ocs: Ocs,
-    Authenticated(account): Authenticated<Account>,
+    Authenticated(client): Authenticated<Client>,
     Params(id): Params<i64>,
     cloud: Inject<Cloud>,
 ) -> laravel::Result<Response> {
-    match cloud.shares.delete(account.user.id, id).await {
+    match cloud.shares.delete(client.user.id, id).await {
         Ok(()) => Ok(ocs.ok(Vec::<Value>::new())),
         Err(Error::NotFound) => Ok(ocs.failure(404, "Wrong share ID, share does not exist")),
         Err(error) => Err(error.into()),

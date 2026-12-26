@@ -1,6 +1,6 @@
 import { useT } from '@/i18n'
 import { IconButton } from '@/ui/Button'
-import { useIsSmall } from '@/ui/hooks/useMediaQuery'
+import { useIsPhone } from '@/ui/hooks/useMediaQuery'
 import { AssistantButton } from './AssistantButton'
 import { CreateMenu } from './CreateMenu'
 import { Notifications } from './Notifications'
@@ -9,11 +9,11 @@ import { SearchIcon } from 'lucide-react'
 
 export function BarActions({ create, lens = false }: { create: boolean; lens?: boolean }) {
   const t = useT()
-  const small = useIsSmall()
+  const phone = useIsPhone()
   return (
     <>
-      {lens && small ? <IconButton icon={SearchIcon} label={t('shell.search')} onClick={openSearch} /> : null}
-      {create && !small ? <CreateMenu /> : null}
+      {lens && phone ? <IconButton icon={SearchIcon} label={t('shell.search')} onClick={openSearch} /> : null}
+      {create && !phone ? <CreateMenu /> : null}
       <AssistantButton />
       <Notifications />
     </>

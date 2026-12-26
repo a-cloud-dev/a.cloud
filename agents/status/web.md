@@ -1,35 +1,29 @@
 # web: state of the work
 
-Order of 26 December, 10:15 UTC: two parts of the server. Branch `platform2/web-server-parts`, cut from d0c249bd. The state before it is in this file at d0c249bd.
+Branch `platform2/nextcloud`, 26 December, 14:30 UTC. Merged with `platform2/core-split` 9c022b84.
 
-**1. The audit trail:** done (a27f3fe7, 177071e9, f7be0bdc).
-- Each changing route in `routes.toml` says what the trail keeps, or why nothing; 216 entries. The old list is gone. The check `trail` refuses a changing route without either.
-- Before the old list went, a test compared its 82 rules and the 11 of the core with the new entries: the same words.
-- **Two gaps found and mended, tests seen red:** 28 routes for team folders used by clients, and making and deleting the access of an agent, were not recorded. Four recorded actions had no sentence on the screen; added in both languages.
-- **One difference:** a path that looks like a route of a client but is none (404) no longer leaves a row.
+## Faults that break real clients (read in the sources of the clients, not tried with a phone: I have none)
 
-**2. `xtask`:** done (5ce91874). Each helper stands once, each check is one file. All 213 tests kept, 3 new, 216 pass. On a tree broken on purpose the old one finds 438 faults, the new one the same and one more.
-- **Hole closed, red seen:** a workspace without `[workspace.lints]` passed the check for `unsafe` in silence.
+1. **Android does not upload on Wi-Fi.** Before each upload the app asks `GET /index.php/204` and takes anything but 204 for "no internet" (`ConnectivityServiceImpl.kt`, `isInternetWalled`). We answered 404. **Mended** (5c3970a1), seen red. The desktop client uses the same address to notice that a lost server is back.
+2. **The photo view of both phone apps stays empty.** They ask by WebDAV `SEARCH` for the types `image/%` and `video/%` in a span of time (`NKDataFileXML.swift` `getRequestBodySearchMedia`, `NcSearchMethod.java` `GALLERY_SEARCH`). We take the first literal of any condition for a part of a file name (`crates/nextcloud/src/dav/xml/request.rs`, `search`). "Recently modified" on Android is broken the same way. **Open.**
+3. **iOS opens the wrong file or none** when it knows only the number (from a notice or a link, `getFileFromFileId`): the number is searched as a name too. **Open**, same place.
+4. **Search in both apps finds nothing on the server:** they use only `GET /ocs/v2.php/search/providers` and `.../{id}/search`, which we do not have; iOS shows an error. The parity list has it as "could" (`search.unified`); it is the only search of these apps. **Open.**
 
-**3. What was open and needs no server:** done (50bb5f61, 89aa6faf). 41 texts per language that nothing says are out, a test keeps it so; the cache with one user is out; clocks, waiting for a pause, and folding until it fits are one each; `store.ts` lies below `ui` and `http`, so the last sets of listeners by hand in `http` are gone. 115 lines in, 350 out.
-- **Fault mended, red seen:** in "Delete account" a plan that could not be read took the dialog down, and a second opening showed the old numbers.
+**Question:** do 2 to 4 go into the release? 2 needs one new listing in `crates/files` (own and shared files by type and time, newest first, through the index `nodes_recent`), no migration. *If nobody replies:* I build 2 and 3 now, then 4, each a commit of its own on this branch, so that you can take or leave each.
 
-**`web-interfaces.md`**
-- Done: dead parts, page and layout, settings form, dialog form, call with an error, editing in place, unused texts, own cache; `notifications` kept, `hello` ignored, poll only without the stream, page data lazy, shared props kept, one route for many files, password length, language from the document, folder fetched ahead with a delay.
-- Wrong in the plan: hand-built tables into `DataTable`; one list with paging (one caller only).
-- Open, needs the server: starred and trash in pages; choices of the dialogs in people and permissions only when a dialog opens.
-- Open, a decision: the 12,364 lines only an app wants, the engine view, the built-in AI.
+## Done since ba6a39a0
 
-**`web-inside.md`**
-- Done: steps 1 to 10. The last of step 7, the four pages of search and registries, came with 8c96a912.
-- Wrong in the plan: `useEvenLeads` as subgrid (rows ask for their own width, and such a row cannot take part in a subgrid); `useRoomBeside` as container query (it chooses between two components and limits the dragging, CSS does neither); outside press by Radix (its three users are no Radix parts); `ScheduleTextContext` holds no words; leaving is one already; one `ui/index.ts` (it would pull everything into each page).
-- Open, a decision: "phone" ends at 719 px in some places and at 767 in others. One number moves the layout between them, so I left it.
+- A phone ends at 767 px everywhere (87b2ff85). Pictures of eleven pages at 740 px before and after looked at: bottom bar, search as a button, nothing overflows.
+- The text of the switch names calendar and contacts programs (65f46180).
+- Trunk merged (c0c50e16). `file_zone` answers 404 itself when it finds the clients closed. Your own change for this is on no branch I can see, so expect the same line twice.
+- `AGENTS.md`: 04432337 and ba6a39a0 changed two rows before I read that the file is yours. Nothing more from me there. `login_flow`, `app_password` and `guard` were moved before "take them last" arrived.
 
-**Ran on 89aa6faf:** tsc, eslint, verify, web tests of `ui`, `remote` and eslint (1,251); all 1,666 web tests on 50bb5f61, one line before it.
-Browser suites on 89aa6faf: main 140 in Chromium and 140 in Firefox, plugins 143 in Chromium, 142 in Firefox with 1 skipped; none failed. The first start in Firefox failed on the preview server still closing, started again.
-Server: clippy with `-D warnings` for `api`, `server` and `xtask`; 296 tests of `api`, 42 of the server (trail, security, team folders, agents), 216 of `xtask`.
-The measuring test of going back, red on `main` d4ea27f6 in both browsers, was a fault of the test; 4bd481e5 has mended it, green here.
-**Joined with 8c96a912:** tsc, eslint, verify 23 of 23, clippy, all web tests: 1,666 passed and 2 failed, red in 8c96a912 already. They still answered JSON where the pages send forms now; mended, that folder is green. The browser suites and server tests above ran before this merge.
-**Did not run:** the whole server suite and the crates since d0c249bd, WebKit.
+## What ran, on c0c50e16
 
-**Requests to the server:** the two open lines above. **Questions:** 719 or 767 px? Taken until answered: both stay.
+`clippy` of the workspace clean, `verify` 24 of 24, `xtask` 219, `acloud-nextcloud` 100 and 111, a selection of the server 73 passed and 2 failed:
+- `file_zone::every_route_has_a_decision_about_files`: **my fault**, 5c3970a1 was pushed with this test red, because I had run only the tests named `nextcloud`. Mended in c0c50e16.
+- `badge_news::only_the_people_an_app_names…`: signs in 50 people from one address, the limit is 40 a minute (`sessions.rs:19`). It passes only on a slow machine. Not mine, not changed.
+
+The whole suite on ba6a39a0 was stopped by me before its end: 21 failures up to then. 19 are tests of the ports of apps; their second node listens on `::1`, and this machine has no IPv6. Two expected "Gallery 2", mended in the trunk (57811858). The whole suite on c0c50e16 is running now.
+
+**Did not run:** browser suites since 767 px (vitest did), WebKit, real clients.

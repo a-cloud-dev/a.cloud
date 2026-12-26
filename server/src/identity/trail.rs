@@ -1,7 +1,5 @@
 use acloud_api::{ROUTES, Trail};
-
-const STATELESS_ROOT: &str = "/index.php/";
-const OCS_ROOT: &str = "/ocs/";
+use acloud_nextcloud::is_ours;
 
 pub struct Matched {
     pub action: &'static str,
@@ -23,7 +21,7 @@ pub fn find(method: &str, path: &str) -> Option<Matched> {
                 action,
                 object,
                 id,
-                stateless: path.starts_with(STATELESS_ROOT) || path.starts_with(OCS_ROOT),
+                stateless: is_ours(path),
             })
         })
 }

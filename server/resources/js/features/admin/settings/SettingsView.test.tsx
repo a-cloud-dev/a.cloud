@@ -11,6 +11,7 @@ const SETTINGS: InstanceSettingsView = {
   linksEnabled: false,
   linkExpiryDays: 14,
   linkPasswordRequired: true,
+  nextcloudClients: true,
   logoVersion: 5,
 }
 

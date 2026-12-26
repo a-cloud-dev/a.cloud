@@ -42,7 +42,7 @@ impl Healthcheck {
 
 async fn probe(host: &str, port: u16, public_host: &str) -> std::io::Result<bool> {
     let mut stream = TcpStream::connect((host, port)).await?;
-    let request = format!("GET /status.php HTTP/1.0\r\nHost: {public_host}\r\n\r\n");
+    let request = format!("GET /up HTTP/1.0\r\nHost: {public_host}\r\n\r\n");
     stream.write_all(request.as_bytes()).await?;
     let mut head = vec![0_u8; HEALTHY.len()];
     stream.read_exact(&mut head).await?;

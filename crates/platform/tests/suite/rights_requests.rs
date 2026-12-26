@@ -1,3 +1,4 @@
+use acloud_core::iam::By;
 use std::time::Duration;
 
 use acloud_core::plugins::ComponentGrant;
@@ -22,9 +23,17 @@ async fn withdraw(env: &Env, what: Withdrawn) {
                 capability: "acloud:platform/authorization",
                 resource: None,
             };
-            plugins.permissions.revoke(&grant, None).await.unwrap();
+            plugins
+                .permissions
+                .revoke(&grant, &By::System("test"))
+                .await
+                .unwrap();
         }
-        Withdrawn::App => plugins.installer.want(NOTES, false, None).await.unwrap(),
+        Withdrawn::App => plugins
+            .installer
+            .want(NOTES, false, &By::System("test"))
+            .await
+            .unwrap(),
     }
 }
 

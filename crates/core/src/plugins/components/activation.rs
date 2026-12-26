@@ -1,3 +1,4 @@
+use acloud_people::{Administrator, By};
 use serde_json::json;
 use sqlx::PgConnection;
 
@@ -32,7 +33,6 @@ pub struct Activation<'a> {
     pub artifacts: &'a [ArtifactRef],
     pub expected_revision: i64,
     pub cutover: Cutover,
-    pub actor: Option<i64>,
 }
 
 #[derive(Clone, Copy)]
@@ -41,7 +41,6 @@ pub struct Rollback<'a> {
     pub generation: i64,
     pub expected_revision: i64,
     pub cutover: Cutover,
-    pub actor: Option<i64>,
 }
 
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -54,6 +53,7 @@ pub struct ComponentPlan {
 pub(super) struct Switch<'a> {
     pub(super) state: ScopeState,
     pub(super) activation: Activation<'a>,
+    pub(super) by: Administrator,
     pub(super) restored: Option<(i64, &'a Graph)>,
 }
 
@@ -83,14 +83,16 @@ impl Generations {
     pub async fn activate(
         &self,
         activation: &Activation<'_>,
+        by: &By<'_>,
     ) -> Result<Generation, ComponentError> {
         check_scope(activation.scope)?;
         let mut tx = self.db.begin().await?;
+        let by = by.administering(&mut tx).await?;
         let state = lock_expected(&mut tx, activation.scope, activation.expected_revision).await?;
-        require_still_admin(&mut tx, activation.actor).await?;
         let switch = Switch {
             state,
             activation: *activation,
+            by,
             restored: None,
         };
         let generation = apply(&mut tx, switch).await?;
@@ -98,11 +100,15 @@ impl Generations {
         Ok(generation)
     }
 
-    pub async fn roll_back(&self, rollback: &Rollback<'_>) -> Result<Generation, ComponentError> {
+    pub async fn roll_back(
+        &self,
+        rollback: &Rollback<'_>,
+        by: &By<'_>,
+    ) -> Result<Generation, ComponentError> {
         check_scope(rollback.scope)?;
         let mut tx = self.db.begin().await?;
+        let by = by.administering(&mut tx).await?;
         let state = lock_expected(&mut tx, rollback.scope, rollback.expected_revision).await?;
-        require_still_admin(&mut tx, rollback.actor).await?;
         let (_, target) = load_graph(&mut tx, rollback.scope, rollback.generation)
             .await?
             .ok_or(ComponentError::UnknownGeneration {
@@ -113,11 +119,11 @@ impl Generations {
             artifacts: &target.order,
             expected_revision: rollback.expected_revision,
             cutover: rollback.cutover,
-            actor: rollback.actor,
         };
         let switch = Switch {
             state,
             activation,
+            by,
             restored: Some((rollback.generation, &target)),
         };
         let generation = apply(&mut tx, switch).await?;
@@ -148,6 +154,7 @@ pub(super) async fn apply(
     let Switch {
         state,
         activation,
+        by,
         restored,
     } = switch;
     let held = Held::load(tx, activation.scope, state.active_generation).await?;
@@ -174,28 +181,9 @@ pub(super) async fn apply(
         rollback_of: restored.map(|(number, _)| number),
         graph,
     };
-    insert_generation(tx, &generation, &found, activation.actor).await?;
-    point_at(tx, &generation, activation).await?;
+    insert_generation(tx, &generation, &found, by).await?;
+    point_at(tx, &generation, activation, by).await?;
     Ok(generation)
-}
-
-pub(super) async fn require_still_admin(
-    tx: &mut PgConnection,
-    actor: Option<i64>,
-) -> Result<(), ComponentError> {
-    let Some(actor) = actor else {
-        return Ok(());
-    };
-    let found: Option<i64> = sqlx::query_scalar(
-        "SELECT id FROM users WHERE id = $1 AND is_admin AND NOT is_disabled FOR SHARE",
-    )
-    .bind(actor)
-    .fetch_optional(tx)
-    .await
-    .map_err(crate::Error::from)?;
-    found
-        .map(drop)
-        .ok_or(ComponentError::Core(crate::Error::Forbidden))
 }
 
 fn require_every_edge(target: &Graph, resolved: &Graph) -> Result<(), ResolveError> {
@@ -213,6 +201,7 @@ async fn point_at(
     tx: &mut PgConnection,
     generation: &Generation,
     activation: Activation<'_>,
+    by: Administrator,
 ) -> crate::Result<()> {
     let scope = generation.scope.as_str();
     let number = generation.generation;
@@ -225,14 +214,7 @@ async fn point_at(
             .rows_affected();
         if revoked != 0 {
             let details = json!({"generation": number, "edges": revoked});
-            record(
-                tx,
-                activation.actor,
-                "component.revoke_edge",
-                scope,
-                details,
-            )
-            .await?;
+            record(tx, by, "component.revoke_edge", scope, details).await?;
         }
     }
     sqlx::query(
@@ -258,5 +240,5 @@ async fn point_at(
         ),
         None => ("component.activate", json!({"generation": number})),
     };
-    record(tx, activation.actor, action, scope, details).await
+    record(tx, by, action, scope, details).await
 }
