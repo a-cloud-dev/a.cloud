@@ -26,12 +26,22 @@ pub(crate) struct Held {
     pub node: Node,
     pub is_reachable: bool,
     pub is_mount: bool,
-    permissions: Option<Permissions>,
+    given: Permissions,
+    left: Permissions,
 }
 
 impl Held {
     pub(crate) fn require(&self, needed: Permissions) -> Result<()> {
-        self.permissions.ok_or(Error::NotFound)?.require(needed)
+        if self.given.bits() == 0 {
+            return Err(Error::NotFound);
+        }
+        self.left.require(needed)
+    }
+
+    pub(crate) fn require_giving(&self, wanted: Permissions) -> Result<()> {
+        self.require(Permissions::READ)?;
+        self.given.require(wanted)?;
+        self.left.require(wanted)
     }
 
     pub(crate) fn require_live_folder(&self) -> Result<()> {
@@ -79,11 +89,11 @@ pub(crate) async fn load<const N: usize>(
     let by_id: HashMap<i64, Held> = rows
         .into_iter()
         .map(|row| {
-            let permissions = Permissions::from_bits(lens.left_of(row.held));
             let held = Held {
                 is_reachable: row.is_reachable,
                 is_mount: row.is_mount,
-                permissions: (row.held != 0).then_some(permissions),
+                given: Permissions::from_bits(row.held),
+                left: Permissions::from_bits(lens.left_of(row.held)),
                 node: row.node,
             };
             (held.node.id, held)

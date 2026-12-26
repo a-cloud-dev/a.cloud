@@ -73,7 +73,7 @@ impl inertia::Middleware for HandleInertiaRequests {
 
         let ai_enabled = crate::ai::settings::load(&cloud).await.enabled;
         let instance = inertia::lazy(async move || instance_info(&cloud).await);
-        let password_min_length = acloud_core::users::minimum_password_length();
+        let password_min_length = acloud_base::passwords::minimum_length();
 
         let mut shared = props! { product, aiEnabled => ai_enabled, access => access, installedApps => installed_apps, instance => instance, passwordMinLength => password_min_length, me => me, notifications => notifications, preferences => preferences };
         if let Some(badges) = badges {

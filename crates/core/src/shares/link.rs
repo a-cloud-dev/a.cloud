@@ -1,11 +1,12 @@
 use std::sync::LazyLock;
 
+use acloud_base::passwords::verify_hash;
+
 use super::rows::{self, ShareRow};
 use super::{Share, Shares};
 use crate::files::Entry;
 use crate::files::rows::EntryRow;
 use crate::files::sql::assemble;
-use crate::passwords::verify_hash;
 use crate::secret::unix_now;
 use crate::{Error, Result};
 

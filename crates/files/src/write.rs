@@ -99,7 +99,7 @@ pub async fn touch(tx: &mut Tx, ctx: &Ctx<'_>, ids: &[i64], mtime: i64) -> Resul
     find(c, ctx, Which::Ids(ids)).await
 }
 
-pub async fn star(tx: &mut Tx, ctx: &Ctx<'_>, ids: &[i64], is_starred: bool) -> Result<()> {
+pub async fn set_my_stars(tx: &mut Tx, ctx: &Ctx<'_>, ids: &[i64], is_starred: bool) -> Result<()> {
     let person = ctx.require_person()?;
     let c = tx.conn().await?;
     if !is_starred {

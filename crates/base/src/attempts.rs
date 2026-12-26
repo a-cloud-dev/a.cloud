@@ -1,0 +1,55 @@
+use crate::secret::unix_now;
+use crate::{Db, Error, Result};
+
+const LONGEST_WINDOW: i64 = 86_400;
+const CLEANUP_ONE_IN: u32 = 256;
+
+const COUNT: &str = "INSERT INTO login_attempts AS kept (key, attempts, started) VALUES ($1, 1, $2)
+    ON CONFLICT (key) DO UPDATE SET
+        attempts = CASE WHEN kept.started <= $2 - $3 THEN 1 ELSE kept.attempts + 1 END,
+        started = CASE WHEN kept.started <= $2 - $3 THEN $2 ELSE kept.started END
+    RETURNING attempts";
+const FORGET: &str = "DELETE FROM login_attempts WHERE key = $1";
+const CLEAN_UP: &str = "DELETE FROM login_attempts WHERE started <= $1";
+
+#[derive(Clone, Copy, Debug)]
+pub struct Attempts {
+    limit: i32,
+    window: i64,
+}
+
+impl Attempts {
+    pub const fn new(limit: i32, window: i64) -> Self {
+        assert!(window <= LONGEST_WINDOW);
+        Self { limit, window }
+    }
+
+    pub async fn count(self, db: &Db, key: &str) -> Result<()> {
+        let c = &mut *db.connection().await?;
+        let now = unix_now();
+        let attempts: i32 = sqlx::query_scalar(COUNT)
+            .bind(key)
+            .bind(now)
+            .bind(self.window)
+            .fetch_one(&mut *c)
+            .await?;
+        if rand::random_ratio(1, CLEANUP_ONE_IN) {
+            sqlx::query(CLEAN_UP)
+                .bind(now - LONGEST_WINDOW)
+                .execute(c)
+                .await?;
+        }
+        if attempts > self.limit {
+            return Err(Error::Throttled);
+        }
+        Ok(())
+    }
+
+    pub async fn forget(db: &Db, key: &str) -> Result<()> {
+        sqlx::query(FORGET)
+            .bind(key)
+            .execute(&mut *db.connection().await?)
+            .await?;
+        Ok(())
+    }
+}

@@ -26,10 +26,10 @@ pub use listing::{
     Age, By, Counts, Kind, Of, Search, Usage, View, Which, Within, counts, find, list, paths,
     readers, room, select, usage,
 };
-pub use trash::{Bin, purge, restore, trash};
+pub use trash::{empty_my_trash, purge, restore, trash};
 pub use write::{
     Clash, Condition, Draft, Put, Relocation, Target, To, Written, create_folders, put, relocate,
-    star, touch,
+    set_my_stars, touch,
 };
 
 fn unmoved<A, T>(_: A) -> acloud_base::Result<T> {

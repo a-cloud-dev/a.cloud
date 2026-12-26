@@ -1,3 +1,4 @@
+mod attempts;
 mod client_body;
 mod ctx;
 mod db;
@@ -6,10 +7,12 @@ mod like;
 pub mod notices;
 mod own_path;
 mod page;
+pub mod passwords;
 pub mod secret;
 mod settings;
 mod turns;
 
+pub use attempts::Attempts;
 pub use client_body::{BrokenBody, client_body, read_failure};
 pub use ctx::{Actor, Ctx, Gate, Keys, Lens};
 pub use db::{BACKUP_LOCK, Db, Tx};

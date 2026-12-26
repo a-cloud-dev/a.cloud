@@ -9,21 +9,21 @@ const FRAMEWORK_VERSION: Version = Version::TwoY;
 pub const MIN_PASSWORD_LENGTH: usize = 10;
 pub const MIN_FLOOR_LENGTH: usize = 8;
 pub const MAX_MINIMUM_LENGTH: usize = 64;
+const MAX_BCRYPT_BYTES: usize = 72;
 static MINIMUM: AtomicUsize = AtomicUsize::new(MIN_PASSWORD_LENGTH);
 
 pub fn minimum_length() -> usize {
     MINIMUM.load(Ordering::Relaxed)
 }
 
-pub(crate) fn set_minimum_length(length: usize) {
+pub fn set_minimum_length(length: usize) {
     MINIMUM.store(
         length.clamp(MIN_FLOOR_LENGTH, MAX_MINIMUM_LENGTH),
         Ordering::Relaxed,
     );
 }
-const MAX_BCRYPT_BYTES: usize = 72;
 
-pub(crate) async fn verify_hash(password: String, hash: String) -> Result<bool> {
+pub async fn verify_hash(password: String, hash: String) -> Result<bool> {
     if !hash.starts_with("$2") {
         return Ok(false);
     }
@@ -34,7 +34,7 @@ pub(crate) async fn verify_hash(password: String, hash: String) -> Result<bool> 
     )
 }
 
-pub(crate) async fn hash_password(password: String) -> Result<String> {
+pub async fn hash_password(password: String) -> Result<String> {
     let minimum = minimum_length();
     if password.chars().count() < minimum {
         return Err(Error::invalid(

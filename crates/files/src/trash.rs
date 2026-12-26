@@ -19,12 +19,6 @@ const PURGE_TREE: &str = include_str!("../sql/trash/purge_tree.sql");
 const TEAM_RIGHTS: &str = include_str!("../sql/trash/team_rights.sql");
 const EMPTY: &str = "DELETE FROM nodes WHERE owner_id = $1 AND trashed_at IS NOT NULL";
 
-#[derive(Clone, Copy, Debug)]
-pub enum Bin<'a> {
-    Ids(&'a [i64]),
-    Whole,
-}
-
 pub async fn trash(tx: &mut Tx, ctx: &Ctx<'_>, ids: &[i64]) -> Result<()> {
     let owners = owners(tx, ids).await?;
     let c = tx.conn().await?;
@@ -102,16 +96,17 @@ async fn restore_one(c: &mut PgConnection, person: i64, node: &Node) -> Result<(
     record(c, node.id, person, "restored", None).await
 }
 
-pub async fn purge(tx: &mut Tx, ctx: &Ctx<'_>, bin: Bin<'_>) -> Result<()> {
-    let Bin::Ids(ids) = bin else {
-        let person = ctx.require_person()?;
-        tx.hold(&[person]).await?;
-        sqlx::query(EMPTY)
-            .bind(person)
-            .execute(tx.conn().await?)
-            .await?;
-        return Ok(());
-    };
+pub async fn empty_my_trash(tx: &mut Tx, ctx: &Ctx<'_>) -> Result<()> {
+    let person = ctx.require_person()?;
+    tx.hold(&[person]).await?;
+    sqlx::query(EMPTY)
+        .bind(person)
+        .execute(tx.conn().await?)
+        .await?;
+    Ok(())
+}
+
+pub async fn purge(tx: &mut Tx, ctx: &Ctx<'_>, ids: &[i64]) -> Result<()> {
     let owners = owners(tx, ids).await?;
     let c = tx.conn().await?;
     let mut allowed: HashSet<i64> = HashSet::new();

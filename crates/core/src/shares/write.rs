@@ -1,3 +1,4 @@
+use acloud_base::passwords::hash_password;
 use acloud_base::settings;
 use acloud_files::history::record;
 use sqlx::PgConnection;
@@ -10,7 +11,6 @@ use super::{
 use super::{NewGrantee, PasswordChange, Share, ShareTerms, Shares, validate_terms};
 use crate::files::Permissions;
 use crate::files::txn::Held;
-use crate::passwords::hash_password;
 use crate::secret::{random_token, unix_now};
 use crate::{Error, Result};
 

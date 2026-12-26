@@ -1,9 +1,9 @@
+use acloud_base::passwords::{self, MAX_MINIMUM_LENGTH, MIN_FLOOR_LENGTH};
 use acloud_base::{Db, set_settings, settings};
 use sqlx::PgPool;
 
 use crate::Result;
 use crate::identity::end_what_remembers;
-use crate::passwords::{self, MAX_MINIMUM_LENGTH, MIN_FLOOR_LENGTH};
 
 const TOP: i64 = 10;
 const LENGTH_KEY: &str = "password_min_length";

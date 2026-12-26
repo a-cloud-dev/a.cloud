@@ -1,6 +1,7 @@
 use std::sync::Arc;
 use std::sync::atomic::{AtomicU64, Ordering};
 
+use acloud_base::passwords::hash_password;
 use sqlx::{PgConnection, PgPool};
 
 mod address;
@@ -16,8 +17,6 @@ pub use filter::UserFilter;
 pub(crate) use login::person_named;
 
 use crate::files::txn::Gate;
-use crate::passwords::hash_password;
-pub use crate::passwords::{MIN_PASSWORD_LENGTH, minimum_length as minimum_password_length};
 use crate::secret::{fresh_etag, unix_now};
 use crate::{Error, Result};
 

@@ -8,6 +8,14 @@ const SEEN: &str = "SELECT owner_id, name,
         CASE WHEN owner_id = $1 THEN 31 ELSE share_bits($1, id, $3) END AS held
     FROM nodes WHERE id = $2";
 
+const ALL_SEEN: &str = "SELECT NOT EXISTS (
+        SELECT 1 FROM unnest($2::bigint[]) AS asked(id)
+        WHERE NOT EXISTS (
+            SELECT 1 FROM nodes n
+            WHERE n.id = asked.id AND (n.owner_id = $1 OR share_bits($1, n.id, $3) <> 0)
+        )
+    )";
+
 #[derive(sqlx::FromRow)]
 pub(crate) struct Seen {
     pub owner_id: i64,
@@ -26,6 +34,20 @@ pub(crate) async fn reachable(c: &mut PgConnection, me: i64, node: i64) -> Resul
         return Err(Error::NotFound);
     }
     Ok(seen)
+}
+
+pub(crate) async fn require_reachable(c: &mut PgConnection, me: i64, nodes: &[i64]) -> Result<()> {
+    let are_seen: bool = sqlx::query_scalar(ALL_SEEN)
+        .bind(me)
+        .bind(nodes)
+        .bind(unix_now())
+        .fetch_one(c)
+        .await?;
+    if are_seen {
+        Ok(())
+    } else {
+        Err(Error::NotFound)
+    }
 }
 
 pub(crate) async fn readable(c: &mut PgConnection, ctx: &Ctx<'_>, node: i64) -> Result<Seen> {

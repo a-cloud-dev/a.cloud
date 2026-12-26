@@ -22,7 +22,6 @@ pub mod net;
 pub mod news;
 pub mod notifications;
 pub mod outgoing;
-mod passwords;
 pub mod plugins;
 mod pools;
 pub mod profile;
