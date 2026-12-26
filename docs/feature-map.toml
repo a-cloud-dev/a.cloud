@@ -64,7 +64,7 @@ area = "account"
 title = "Change your password"
 status = "done"
 endpoints = ["GET /account/security", "PUT /account/password"]
-tests = ["server/tests/accounts.rs::passwords_change_only_with_the_current_password_and_keep_the_session", "server/resources/js/features/account/passwordHint.test.tsx::the change of a password names the length the server asks for"]
+tests = ["server/tests/accounts.rs::passwords_change_only_with_the_current_password_and_keep_the_session", "server/tests/audit/sessions.rs::a_new_password_ends_app_passwords_when_asked_and_always_on_a_reset", "server/resources/js/features/account/passwordHint.test.tsx::the change of a password names the length the server asks for"]
 [feature.ui]
 route = "/account/security"
 control = "Change password form"
@@ -286,7 +286,7 @@ area = "links"
 title = "Public share links with password and expiry"
 status = "done"
 endpoints = ["GET /s/{token}", "GET /s/{token}/folders/{id}", "POST /s/{token}/unlock", "GET /s/{token}/files/{id}/content", "GET /s/{token}/files/{id}/thumbnail"]
-tests = ["server/tests/sharing.rs::password_protected_links_open_only_after_unlocking", "server/tests/sharing.rs::a_link_stops_working_when_the_expiry_set_later_has_passed", "crates/core/tests/it/sharing_2.rs::links_are_confined_to_their_subtree_and_respect_expiry_and_sharer"]
+tests = ["server/tests/sharing.rs::password_protected_links_open_only_after_unlocking", "server/tests/file_zone.rs::files_stay_in_their_zone_on_every_way_to_them", "server/tests/sharing.rs::a_link_stops_working_when_the_expiry_set_later_has_passed", "crates/core/tests/it/sharing_2.rs::links_are_confined_to_their_subtree_and_respect_expiry_and_sharer"]
 [feature.ui]
 route = "/s/{token}"
 control = "Public share page, Unlock form"
@@ -505,7 +505,7 @@ id = "sso.link"
 area = "account"
 title = "Link a provider identity to an account by confirmation, never silently by email"
 status = "done"
-endpoints = ["GET /account/sso/{slug}/link", "GET /account/sso/confirm", "POST /account/sso/confirm", "DELETE /account/sso/confirm", "DELETE /account/identities/{id}"]
+endpoints = ["POST /account/sso/{slug}/link", "GET /account/sso/confirm", "POST /account/sso/confirm", "DELETE /account/sso/confirm", "DELETE /account/identities/{id}"]
 tests = ["server/tests/sso/login.rs::linking_an_existing_account_needs_the_signed_in_owner_to_confirm", "server/tests/sso/login.rs::an_unverified_email_claim_cannot_take_over_an_account", "server/tests/sso/login.rs::a_verified_email_links_without_asking_when_the_administrator_allows_it", "server/tests/sso/repeated.rs::an_ended_sign_in_finishes_no_link_to_a_provider"]
 [feature.ui]
 route = "/account/security"
