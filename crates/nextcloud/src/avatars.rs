@@ -1,9 +1,11 @@
+mod letter;
+
 use std::collections::HashMap;
 use std::sync::{Arc, Mutex, PoisonError};
 
 use tokio::sync::Semaphore;
 
-use crate::support::avatar::{Look, png};
+use self::letter::{Look, png};
 
 const CONCURRENT_RENDERS: usize = 2;
 

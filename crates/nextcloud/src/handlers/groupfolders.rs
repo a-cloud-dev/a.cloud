@@ -4,8 +4,9 @@ use acloud_core::teams::TeamFolder;
 use laravel::prelude::*;
 use serde_json::{Map, Value, json};
 
-use crate::support::ocs::Ocs;
-use crate::support::{Account, nextcloud::SPACE_UNLIMITED};
+use crate::guard::Client;
+use crate::ocs::Ocs;
+use crate::version::SPACE_UNLIMITED;
 
 #[laravel::input]
 #[validate(anyone)]
@@ -54,8 +55,8 @@ pub fn format(folder: &TeamFolder) -> Value {
     })
 }
 
-fn denied(ocs: Ocs, account: &Account) -> Option<Response> {
-    (!account.user.is_admin).then(|| ocs.failure(403, "Administrator rights are required"))
+fn denied(ocs: Ocs, client: &Client) -> Option<Response> {
+    (!client.user.is_admin).then(|| ocs.failure(403, "Administrator rights are required"))
 }
 
 fn failed(ocs: Ocs, error: Error) -> laravel::Result<Response> {
@@ -80,10 +81,10 @@ async fn group_id(cloud: &Cloud, name: &str) -> Result<i64, Error> {
 
 pub async fn index(
     ocs: Ocs,
-    Authenticated(account): Authenticated<Account>,
+    Authenticated(client): Authenticated<Client>,
     cloud: Inject<Cloud>,
 ) -> laravel::Result<Response> {
-    if let Some(response) = denied(ocs, &account) {
+    if let Some(response) = denied(ocs, &client) {
         return Ok(response);
     }
     let folders: Map<String, Value> = cloud
@@ -100,11 +101,11 @@ pub async fn index(
 
 pub async fn show(
     ocs: Ocs,
-    Authenticated(account): Authenticated<Account>,
+    Authenticated(client): Authenticated<Client>,
     Params(id): Params<i64>,
     cloud: Inject<Cloud>,
 ) -> laravel::Result<Response> {
-    if let Some(response) = denied(ocs, &account) {
+    if let Some(response) = denied(ocs, &client) {
         return Ok(response);
     }
     match cloud.teams.find(id).await {
@@ -116,11 +117,11 @@ pub async fn show(
 
 pub async fn store(
     ocs: Ocs,
-    Authenticated(account): Authenticated<Account>,
+    Authenticated(client): Authenticated<Client>,
     cloud: Inject<Cloud>,
     Valid(input): Valid<Mountpoint>,
 ) -> laravel::Result<Response> {
-    if let Some(response) = denied(ocs, &account) {
+    if let Some(response) = denied(ocs, &client) {
         return Ok(response);
     }
     match cloud.teams.create(&input.mountpoint, None).await {
@@ -131,11 +132,11 @@ pub async fn store(
 
 pub async fn destroy(
     ocs: Ocs,
-    Authenticated(account): Authenticated<Account>,
+    Authenticated(client): Authenticated<Client>,
     Params(id): Params<i64>,
     cloud: Inject<Cloud>,
 ) -> laravel::Result<Response> {
-    if let Some(response) = denied(ocs, &account) {
+    if let Some(response) = denied(ocs, &client) {
         return Ok(response);
     }
     match cloud.teams.delete(id).await {
@@ -146,12 +147,12 @@ pub async fn destroy(
 
 pub async fn rename(
     ocs: Ocs,
-    Authenticated(account): Authenticated<Account>,
+    Authenticated(client): Authenticated<Client>,
     Params(id): Params<i64>,
     cloud: Inject<Cloud>,
     Valid(input): Valid<Mountpoint>,
 ) -> laravel::Result<Response> {
-    if let Some(response) = denied(ocs, &account) {
+    if let Some(response) = denied(ocs, &client) {
         return Ok(response);
     }
     match cloud.teams.rename(id, &input.mountpoint).await {
@@ -162,12 +163,12 @@ pub async fn rename(
 
 pub async fn quota(
     ocs: Ocs,
-    Authenticated(account): Authenticated<Account>,
+    Authenticated(client): Authenticated<Client>,
     Params(id): Params<i64>,
     cloud: Inject<Cloud>,
     Valid(input): Valid<Quota>,
 ) -> laravel::Result<Response> {
-    if let Some(response) = denied(ocs, &account) {
+    if let Some(response) = denied(ocs, &client) {
         return Ok(response);
     }
     let bytes = (input.quota >= 0).then_some(input.quota);
@@ -179,12 +180,12 @@ pub async fn quota(
 
 pub async fn add_group(
     ocs: Ocs,
-    Authenticated(account): Authenticated<Account>,
+    Authenticated(client): Authenticated<Client>,
     Params(id): Params<i64>,
     cloud: Inject<Cloud>,
     Valid(input): Valid<GroupName>,
 ) -> laravel::Result<Response> {
-    if let Some(response) = denied(ocs, &account) {
+    if let Some(response) = denied(ocs, &client) {
         return Ok(response);
     }
     let result = match group_id(&cloud, &input.group).await {
@@ -204,12 +205,12 @@ pub async fn add_group(
 
 pub async fn set_permissions(
     ocs: Ocs,
-    Authenticated(account): Authenticated<Account>,
+    Authenticated(client): Authenticated<Client>,
     Params((id, group)): Params<(i64, String)>,
     cloud: Inject<Cloud>,
     Valid(input): Valid<Permissions>,
 ) -> laravel::Result<Response> {
-    if let Some(response) = denied(ocs, &account) {
+    if let Some(response) = denied(ocs, &client) {
         return Ok(response);
     }
     let result = match group_id(&cloud, &group).await {
@@ -224,11 +225,11 @@ pub async fn set_permissions(
 
 pub async fn remove_group(
     ocs: Ocs,
-    Authenticated(account): Authenticated<Account>,
+    Authenticated(client): Authenticated<Client>,
     Params((id, group)): Params<(i64, String)>,
     cloud: Inject<Cloud>,
 ) -> laravel::Result<Response> {
-    if let Some(response) = denied(ocs, &account) {
+    if let Some(response) = denied(ocs, &client) {
         return Ok(response);
     }
     let result = match group_id(&cloud, &group).await {

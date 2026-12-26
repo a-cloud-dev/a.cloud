@@ -5,7 +5,7 @@ use axum::response::{IntoResponse, Response};
 use serde::Serialize;
 use serde_json::{Value, json};
 
-use super::ocs_xml;
+mod xml;
 
 const V1_PREFIXES: [&str; 2] = ["/ocs/v1.php", "/index.php/ocs/v1.php"];
 const UNAUTHENTICATED: u16 = 997;
@@ -89,7 +89,7 @@ impl Ocs {
         if self.is_json {
             return (status, axum::Json(envelope)).into_response();
         }
-        let body = ocs_xml::document(&envelope);
+        let body = xml::document(&envelope);
         (
             status,
             [(header::CONTENT_TYPE, "application/xml; charset=utf-8")],

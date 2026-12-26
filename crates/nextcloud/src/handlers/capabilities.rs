@@ -3,13 +3,13 @@ use laravel::config::Section;
 use laravel::prelude::*;
 use serde_json::{Value, json};
 
-use crate::config::CloudConfig;
-use crate::support::nextcloud::{
+use crate::config::NextcloudConfig;
+use crate::ocs::Ocs;
+use crate::version::{
     CHECKSUM_TYPES, MAJOR, MICRO, MINOR, PREFERRED_CHECKSUM, VERSION_STRING, status,
 };
-use crate::support::ocs::Ocs;
 
-pub async fn show(ocs: Ocs, config: Section<CloudConfig>) -> Response {
+pub async fn show(ocs: Ocs, config: Section<NextcloudConfig>) -> Response {
     let url = &laravel::config().app.url;
     let data = json!({
         "version": {

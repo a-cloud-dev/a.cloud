@@ -15,10 +15,9 @@ use laravel::db::DatabaseManager;
 
 use super::extract::Extract;
 use super::s3::{S3BlobStore, S3Limits};
-use super::{Accounts, Avatars, Relay, Thumbnails};
+use super::{Accounts, Relay, Thumbnails};
 
 use crate::config::{CloudConfig, ClusterConfig};
-use crate::http::guards::AppPasswords;
 use crate::identity::ssrf::NetworkPolicy;
 
 pub const OWNER_CONNECTION: &str = "owner";
@@ -29,7 +28,6 @@ const RELAY: &str = "relay";
 pub fn register(app: &mut Registrar) {
     crate::identity::register(app);
     app.singleton(async |app| build_cloud(&app).await);
-    app.singleton(async |_| Ok(Avatars::new()));
     app.singleton(async |app| {
         let url = url::Url::parse(&app.config().app.url).ok();
         let public_name = url.as_ref().and_then(url::Url::host_str);
@@ -50,7 +48,6 @@ pub fn register(app: &mut Registrar) {
     app.mail()
         .extend(RELAY, async |app, _mailer| relay(&app).await);
     app.singleton(async |app| Ok(Accounts::new(app.resolve::<Cloud>().await?)));
-    app.singleton(async |app| Ok(AppPasswords::new(app.resolve::<Cloud>().await?)));
     app.singleton(async |_| {
         registry_client().map_err(|error| laravel::Error::new(500, std::io::Error::other(error)))
     });

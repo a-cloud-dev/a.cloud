@@ -20,7 +20,7 @@ A fast, self-hosted cloud that Nextcloud clients can sync with.
 | `crates/extract` | Plain text from PDF, DOCX, XLSX and PPTX for the search index: the extractor binary that runs on untrusted files in a sandboxed child process and the code that runs it. No HTTP, no database. | `sandbox` |
 | `crates/embed` | Text embeddings for the search index: the client for an `embed` service or any OpenAI-compatible endpoint, and with the feature `onnx` the `acloud-embed` service binary that runs a local ONNX model. Speaks HTTP to a configured endpoint only. No SQL. | `base`, `core`, `search` |
 | `crates/mcp` | Model Context Protocol server for agents at `/mcp` | `base`, `core`, `files`, `people`, `search` |
-| `crates/nextcloud` | What exists only for Nextcloud clients: status, capabilities, OCS answers, login flow, and the switch of the administrator that closes all of it. No SQL, no web. | `base`, `core` |
+| `crates/nextcloud` | What exists only for Nextcloud clients: status, capabilities, OCS answers, login flow, and the switch of the administrator that closes all of it. No SQL, no web. | `base`, `core`, `files` |
 | `crates/plugins` | Signed `.acpkg` component packages, Ed25519 verification, artwork and registry index | `base`, `core`, `api` |
 | `server` | The Laravel Rust app: routes, handlers, sessions, OCS | `base`, `core`, `files`, `people`, `store`, `search`, `api`, `dav`, `embed`, `extract`, `mcp`, `nextcloud`, `plugins`, `render`, `platform`, `runtime` |
 | `server/resources` | Its frontend: Inertia pages in React, built with Vite | generated types from `api` |

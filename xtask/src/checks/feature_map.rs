@@ -129,7 +129,7 @@ fn check_feature(
     for endpoint in &feature.endpoints {
         covered.insert(normalize_endpoint(endpoint));
         if let Some(problem) = endpoint_problem(endpoint, context.contract, context.protocol) {
-            context.fail(findings, endpoint, format!("feature `{}`: {problem}", feature.id), "list only endpoints that exist: a key of crates/api/routes.toml, or a Nextcloud protocol route implemented in server or crates/dav.");
+            context.fail(findings, endpoint, format!("feature `{}`: {problem}", feature.id), "list only endpoints that exist: a key of crates/api/routes.toml, or a Nextcloud protocol route implemented in server, crates/dav or crates/nextcloud.");
         }
     }
     for reference in &feature.tests {

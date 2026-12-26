@@ -1,7 +1,6 @@
 mod accounts;
 pub mod agent_tools;
 pub(crate) mod app_passwords;
-mod avatars;
 mod cloud;
 pub(crate) mod component_packages;
 mod component_provides;
@@ -16,7 +15,6 @@ pub mod thumbnails;
 pub mod worker;
 
 pub use accounts::Accounts;
-pub use avatars::Avatars;
 pub use cloud::{OWNER_CONNECTION, open, open_with, register, send_through_relay};
 pub(crate) use preview_painter::ChildPainter;
 pub use relay::Relay;

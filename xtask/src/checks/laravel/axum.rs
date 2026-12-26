@@ -3,11 +3,15 @@ use crate::error::Result;
 use crate::lex::{self, Token, after_colons, matching_close};
 use crate::repo::Repo;
 use crate::report::Findings;
-use crate::sources::paths::{COMPOSITION_FILE, DOCS, ROUTES_DIR};
+use crate::sources::paths::{COMPOSITION_FILE, DOCS, FRAMEWORK_DIRS, ROUTES_DIR};
 use crate::sources::routes_toml;
 use crate::sources::server_routes::Registered;
 
 const PROTOCOL_ROUTE_PREFIX: &str = "/remote.php";
+const OUTSIDE_ALLOWLIST: [(&str, &str); 1] = [(
+    "crates/nextcloud/src/switch.rs",
+    "WebDAV answers methods such as PROPFIND and MKCOL. Laravel's router fails to start for any method besides the nine of HTTP (laravel-rust-http-0.3.0/src/routing/router.rs:166-168), so its routes are an axum router, and the switch of the administrator has to stand before them as well.",
+)];
 
 pub fn check_composition(composition: &[Registered], findings: &mut Findings) {
     for reg in composition {
@@ -27,8 +31,16 @@ pub fn check_composition(composition: &[Registered], findings: &mut Findings) {
 }
 
 pub fn check_outside(repo: &Repo, findings: &mut Findings) -> Result<()> {
-    for file in repo.files("server/src", &["rs"])? {
-        if file.rel == COMPOSITION_FILE {
+    for dir in FRAMEWORK_DIRS {
+        check_dir(repo, dir, findings)?;
+    }
+    Ok(())
+}
+
+fn check_dir(repo: &Repo, dir: &str, findings: &mut Findings) -> Result<()> {
+    for file in repo.files(dir, &["rs"])? {
+        let is_allowed = OUTSIDE_ALLOWLIST.iter().any(|(rel, _)| *rel == file.rel);
+        if file.rel == COMPOSITION_FILE || is_allowed {
             continue;
         }
         let Ok(tokens) = lex::tokens(&file.text) else {

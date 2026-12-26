@@ -1,12 +1,11 @@
 use laravel::prelude::*;
 
-use crate::http::Result;
-use crate::services::Avatars;
+use crate::avatars::Avatars;
 
 pub async fn show(
     Params((user, size)): Params<(String, u32)>,
     avatars: Inject<Avatars>,
-) -> Result<Response> {
+) -> laravel::Result<Response> {
     let png = avatars
         .get(&user, size)
         .await

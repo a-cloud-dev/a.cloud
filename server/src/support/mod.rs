@@ -1,6 +1,5 @@
 mod account;
 pub mod archive;
-pub mod avatar;
 pub mod bundle_encodings;
 pub mod content;
 pub mod dates;
@@ -12,10 +11,7 @@ pub mod health;
 pub mod home_views;
 pub mod iam_views;
 pub mod listing;
-pub mod nextcloud;
 pub mod notification_feed;
-pub mod ocs;
-pub mod ocs_xml;
 pub mod picking;
 pub mod pictures;
 pub mod places;

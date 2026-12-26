@@ -3,7 +3,7 @@ use laravel::prelude::*;
 use laravel::validation::ValidRequest;
 use serde_json::json;
 
-use crate::http::Result;
+use crate::errors::refused;
 
 #[laravel::input]
 #[validate(anyone)]
@@ -16,7 +16,10 @@ pub struct PollQuery {
     token: Option<String>,
 }
 
-pub async fn store(cloud: Inject<Cloud>, request: Request) -> Result<Json<serde_json::Value>> {
+pub async fn store(
+    cloud: Inject<Cloud>,
+    request: Request,
+) -> laravel::Result<Json<serde_json::Value>> {
     let client = request
         .header("user-agent")
         .unwrap_or("unknown client")
@@ -24,7 +27,8 @@ pub async fn store(cloud: Inject<Cloud>, request: Request) -> Result<Json<serde_
     let flow = cloud
         .tokens
         .start_flow(&client, &request.ip().to_string())
-        .await?;
+        .await
+        .map_err(refused)?;
     let url = &laravel::config().app.url;
 
     Ok(Json(json!({
@@ -40,7 +44,7 @@ pub async fn poll(
     cloud: Inject<Cloud>,
     Query(query): Query<PollQuery>,
     input: ValidRequest<Poll>,
-) -> Result<Response> {
+) -> laravel::Result<Response> {
     let Some(token) = input.token.clone().or(query.token) else {
         return Ok((StatusCode::NOT_FOUND, Json(json!([]))).into_response());
     };
@@ -56,6 +60,6 @@ pub async fn poll(
         Err(acloud_base::Error::NotFound) => {
             Ok((StatusCode::NOT_FOUND, Json(json!([]))).into_response())
         }
-        Err(error) => Err(error.into()),
+        Err(error) => Err(refused(error)),
     }
 }

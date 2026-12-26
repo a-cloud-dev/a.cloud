@@ -2,12 +2,33 @@ use std::sync::Arc;
 
 use acloud_base::Error;
 use acloud_core::Cloud;
+use acloud_core::users::User;
 use base64::Engine;
 use base64::engine::general_purpose::STANDARD;
-use laravel::auth::RequestGuard;
+use laravel::auth::{Authenticatable, RequestGuard};
+use laravel::hash::PasswordHash;
 use laravel::http::Request;
 
-use crate::support::Account;
+#[derive(Clone, Debug)]
+pub struct Client {
+    pub user: Arc<User>,
+}
+
+impl Authenticatable for Client {
+    type Id = i64;
+
+    fn auth_id(&self) -> i64 {
+        self.user.id
+    }
+
+    fn auth_password(&self) -> Option<&PasswordHash> {
+        None
+    }
+
+    fn remember_token(&self) -> Option<&str> {
+        None
+    }
+}
 
 pub struct AppPasswords {
     cloud: Arc<Cloud>,
@@ -20,20 +41,16 @@ impl AppPasswords {
 }
 
 impl RequestGuard for AppPasswords {
-    type User = Account;
+    type User = Client;
 
-    async fn user(&self, request: &Request) -> laravel::Result<Option<Account>> {
+    async fn user(&self, request: &Request) -> laravel::Result<Option<Client>> {
         let Some((login, secret)) = basic_credentials(request) else {
             return Ok(None);
         };
-        let client = request.ip().to_string();
-        match self
-            .cloud
-            .tokens
-            .authenticate(&login, &secret, &client)
-            .await
-        {
-            Ok(user) => Ok(Some(self.cloud.users.credentials(user.id).await?.into())),
+        let address = request.ip().to_string();
+        let found = self.cloud.tokens.authenticate(&login, &secret, &address);
+        match found.await {
+            Ok(user) => Ok(Some(Client { user })),
             Err(Error::Unauthorized | Error::NotFound) => Ok(None),
             Err(Error::Throttled) => Err(laravel::abort(429)),
             Err(error) => Err(error.into()),

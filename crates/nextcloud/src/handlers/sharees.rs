@@ -2,8 +2,8 @@ use acloud_core::Cloud;
 use laravel::prelude::*;
 use serde_json::{Value, json};
 
-use crate::support::Account;
-use crate::support::ocs::Ocs;
+use crate::guard::Client;
+use crate::ocs::Ocs;
 
 const PER_PAGE: i64 = 200;
 
@@ -17,7 +17,7 @@ pub struct Search {
 
 pub async fn index(
     ocs: Ocs,
-    Authenticated(account): Authenticated<Account>,
+    Authenticated(client): Authenticated<Client>,
     Query(search): Query<Search>,
     cloud: Inject<Cloud>,
 ) -> laravel::Result<Response> {
@@ -28,7 +28,7 @@ pub async fn index(
         .clamp(1, PER_PAGE);
     let (mut exact_users, mut users) = (Vec::new(), Vec::new());
     for user in cloud.users.list(&needle, limit, 0).await?.iter() {
-        if user.id == account.user.id || user.is_disabled {
+        if user.id == client.user.id || user.is_disabled {
             continue;
         }
         let entry = json!({

@@ -1,12 +1,13 @@
 use acloud_base::Error;
 use acloud_core::Cloud;
+use acloud_nextcloud::Client;
 use axum::http::HeaderMap;
 use laravel::prelude::*;
 
 use crate::http::Result;
 use crate::http::handlers::file_thumbnails::{Rendition, thumbnail_response};
 use crate::services::{Thumbnails, Visitor};
-use crate::support::{Account, drive};
+use crate::support::drive;
 
 const SMALL: u32 = 256;
 const LARGE: u32 = 1024;
@@ -21,13 +22,13 @@ pub struct Preview {
 }
 
 pub async fn show(
-    Authenticated(account): Authenticated<Account>,
+    Authenticated(client): Authenticated<Client>,
     Query(preview): Query<Preview>,
     cloud: Inject<Cloud>,
     thumbnails: Inject<Thumbnails>,
     headers: HeaderMap,
 ) -> Result<axum::response::Response> {
-    let user_id = account.user.id;
+    let user_id = client.user.id;
     let entry = match (preview.file_id, preview.file.as_deref()) {
         (Some(id), _) => drive::entry(&cloud, user_id, id).await?,
         (None, Some(path)) => {

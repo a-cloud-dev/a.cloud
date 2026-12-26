@@ -1,0 +1,11 @@
+pub mod app_password;
+pub mod autocomplete;
+pub mod avatar;
+pub mod capabilities;
+pub mod groupfolders;
+pub mod login_flow;
+pub mod notifications;
+pub mod sharees;
+pub mod status;
+pub mod user;
+pub mod webfinger;

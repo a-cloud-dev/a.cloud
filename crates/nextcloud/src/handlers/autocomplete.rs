@@ -2,8 +2,8 @@ use acloud_core::Cloud;
 use laravel::prelude::*;
 use serde_json::{Value, json};
 
-use crate::support::Account;
-use crate::support::ocs::Ocs;
+use crate::guard::Client;
+use crate::ocs::Ocs;
 
 const USER_TYPE: i64 = 0;
 const GROUP_TYPE: i64 = 1;
@@ -19,7 +19,7 @@ pub struct Search {
 
 pub async fn show(
     ocs: Ocs,
-    Authenticated(_account): Authenticated<Account>,
+    Authenticated(_client): Authenticated<Client>,
     Query(search): Query<Search>,
     cloud: Inject<Cloud>,
 ) -> laravel::Result<Response> {
