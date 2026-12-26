@@ -108,7 +108,7 @@ area = "sync clients"
 title = "Upload large files in chunks"
 status = "done"
 endpoints = ["MKCOL /remote.php/dav/uploads/{user}", "MOVE /remote.php/dav/uploads/{user}"]
-tests = ["crates/nextcloud/tests/dav/chunking.rs::chunks_assemble_into_one_file", "crates/nextcloud/tests/dav/chunking.rs::resume_lists_the_chunks_already_stored", "crates/nextcloud/tests/dav/chunking.rs::a_chunk_counts_as_a_transfer_of_its_person", "crates/core/tests/it/upload_room.rs::pieces_sent_at_once_over_two_servers_stay_within_the_room", "crates/core/tests/it/upload_room.rs::a_broken_piece_gives_its_room_back", "crates/core/tests/it/upload_room.rs::the_sweep_gives_back_what_a_stopped_server_left"]
+tests = ["crates/nextcloud/tests/dav/chunking.rs::chunks_assemble_into_one_file", "crates/nextcloud/tests/dav/chunking.rs::resume_lists_the_chunks_already_stored", "crates/nextcloud/tests/dav/chunking.rs::a_chunk_counts_as_a_transfer_of_its_person", "crates/core/tests/it/upload_room.rs::pieces_sent_at_once_over_two_servers_stay_within_the_room", "crates/core/tests/it/upload_room.rs::two_uploads_at_once_share_the_room_of_one_person", "crates/core/tests/it/uploads.rs::an_upload_of_the_same_name_belongs_to_one_person_only", "crates/core/tests/it/upload_room.rs::a_broken_piece_gives_its_room_back", "crates/core/tests/it/upload_room.rs::the_sweep_gives_back_what_a_stopped_server_left"]
 [feature.ui]
 route = "/account/apps"
 control = "Connected apps list shows the client"
@@ -180,9 +180,14 @@ tests = [
   "server/tests/remote_blobs.rs::a_store_that_refuses_is_a_server_error_in_the_browser_and_for_sync",
   "crates/s3/tests/store.rs::an_upload_that_takes_longer_than_the_idle_time_stays_alive",
   "crates/s3/tests/store.rs::a_store_that_falls_silent_ends_a_download",
-  "crates/s3/tests/store.rs::a_large_file_is_stored_in_parts_and_read_back",
-  "crates/s3/tests/store.rs::the_parts_of_a_broken_upload_are_removed_and_it_is_not_reported_as_stored",
-  "crates/s3/tests/store.rs::the_parts_of_an_upload_the_person_left_are_removed",
+  "crates/s3/tests/store.rs::every_body_is_sent_with_its_hash_and_the_stored_size_is_checked",
+  "server/tests/s3_parts.rs::a_large_file_arrives_in_parts_and_gets_its_name_inside_the_store",
+  "server/tests/s3_parts.rs::a_file_of_exactly_one_part_is_not_sent_in_parts",
+  "server/tests/s3_parts.rs::parts_grow_before_there_are_too_many",
+  "server/tests/s3_parts.rs::a_broken_upload_is_not_stored_and_its_parts_are_removed",
+  "server/tests/s3_parts.rs::an_upload_the_person_left_leaves_nothing_behind",
+  "server/tests/s3_parts.rs::the_sweep_removes_a_lost_piece_and_keeps_one_of_an_open_upload",
+  "server/tests/s3_parts.rs::a_piece_that_is_gone_from_the_store_is_no_shorter_file",
   "server/tests/s3_copies.rs::the_copy_used_longest_ago_makes_room_first",
   "server/tests/s3_copies.rs::a_copy_in_use_stays_and_makes_room_once_it_is_released",
   "server/tests/s3_copies.rs::a_file_larger_than_the_limit_goes_right_after_use_and_pushes_nothing_out",

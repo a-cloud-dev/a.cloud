@@ -1,4 +1,5 @@
 use acloud_base::Error;
+use acloud_core::testing::aging;
 use acloud_files::uploads::{Space, Upload};
 use bytes::Bytes;
 use sqlx::PgPool;
@@ -138,7 +139,7 @@ async fn chunk_limits_cover_all_chunks_and_leave_no_partial_files(db: PgPool) {
     up.put_chunk(upload(1, "u"), "1", body("abcdef"), within(6))
         .await
         .unwrap();
-    let listing: Vec<_> = std::fs::read_dir(w._dir.path().join("uploads/1/u"))
+    let listing: Vec<_> = std::fs::read_dir(w._dir.path().join("pieces"))
         .unwrap()
         .collect();
     assert_eq!(listing.len(), 1);
@@ -155,9 +156,7 @@ async fn stale_uploads_are_swept_after_a_day(db: PgPool) {
     up.begin(upload(7, "old")).await.unwrap();
     up.begin(upload(7, "fresh")).await.unwrap();
     assert_eq!(up.sweep().await.unwrap(), 0);
-    let day_and_more = std::time::SystemTime::now() - std::time::Duration::from_secs(25 * 3600);
-    let folder = std::fs::File::open(w._dir.path().join("uploads/7/old")).unwrap();
-    folder.set_modified(day_and_more).unwrap();
+    aging::age_upload(&w.db, 7, "old").await.unwrap();
     assert_eq!(up.sweep().await.unwrap(), 1);
     assert!(up.chunks(upload(7, "fresh")).await.is_ok());
     assert!(matches!(
@@ -216,4 +215,34 @@ async fn delete_chunk_removes_one_chunk_validates_names_and_reports_missing(db: 
         ));
     }
     assert_eq!(up.chunks(upload(1, "u")).await.unwrap().len(), 1);
+}
+
+#[sqlx::test]
+async fn an_upload_of_the_same_name_belongs_to_one_person_only(db: PgPool) {
+    let w = world(db);
+    let up = &w.cloud.uploads;
+    let (mine, theirs) = (upload(1, "holiday"), upload(2, "holiday"));
+    up.begin(mine).await.unwrap();
+    up.put_chunk(mine, "1", body("mine"), Space::default())
+        .await
+        .unwrap();
+
+    let taken = [
+        up.chunks(theirs).await.err(),
+        up.assemble(theirs, None, None).await.err(),
+        up.delete_chunk(theirs, "1").await.err(),
+        up.put_chunk(theirs, "1", body("theirs"), Space::default())
+            .await
+            .err(),
+    ];
+    assert!(
+        taken
+            .iter()
+            .all(|error| matches!(error, Some(Error::NotFound))),
+        "{taken:?}"
+    );
+    up.begin(theirs).await.unwrap();
+    up.abort(theirs).await.unwrap();
+
+    assert_eq!(up.assemble(mine, None, None).await.unwrap().size, 4);
 }

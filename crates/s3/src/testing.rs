@@ -1,17 +1,18 @@
 use std::collections::BTreeMap;
 use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
-use std::time::Duration;
 
 use axum::Router;
-use axum::body::{Body, Bytes, HttpBody};
+use axum::body::Bytes;
 use axum::extract::Request;
 use axum::http::{Method, StatusCode};
 use axum::response::{IntoResponse, Redirect, Response};
-use futures_util::StreamExt;
 
+mod copying;
+mod reading;
 mod signing;
 
 use crate::S3Config;
+use copying::SOURCE;
 use signing::is_signed;
 
 pub const NAME: &str = "test";
@@ -20,13 +21,7 @@ pub const ACCESS_KEY: &str = "test-access";
 pub const SECRET_KEY: &str = "test-secret";
 const PAGE: usize = 2;
 const SIGN_IN: &str = "/sign-in";
-const FOREVER: Duration = Duration::from_secs(3600);
-const PIECE: usize = 64 * 1024;
-const BEFORE_THE_BREAK: usize = 8;
-const TRICKLE: Duration = Duration::from_millis(100);
-const SLOW: Duration = Duration::from_millis(400);
 const MOST_PARTS: u32 = 10_000;
-const EMPTY: &str = "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855";
 
 #[derive(Clone, Copy, Default, PartialEq)]
 pub enum Flaw {
@@ -34,7 +29,10 @@ pub enum Flaw {
     Nothing,
     SecondPartFails,
     SecondPartHangs,
+    SecondCopyFails,
     CompletionFails,
+    ShortObjects,
+    ShortCopies,
     SlowReads,
     ReadsBreak,
     TricklingReads,
@@ -56,23 +54,9 @@ struct Held {
     unfinished: BTreeMap<String, Unfinished>,
     largest_request: usize,
     parts: u32,
+    copied: u32,
     reads: BTreeMap<String, u32>,
     open_reads: usize,
-}
-
-struct OpenRead(Bucket);
-
-impl OpenRead {
-    fn new(bucket: &Bucket) -> Self {
-        bucket.held().open_reads += 1;
-        Self(bucket.clone())
-    }
-}
-
-impl Drop for OpenRead {
-    fn drop(&mut self) {
-        self.0.held().open_reads -= 1;
-    }
 }
 
 #[derive(Clone, Default)]
@@ -104,6 +88,17 @@ impl Bucket {
         self.held().objects.get(key).cloned()
     }
 
+    pub fn place(&self, key: &str, content: Vec<u8>) {
+        self.held().objects.insert(key.to_owned(), content);
+    }
+
+    pub fn shorten(&self, length: usize) {
+        let mut held = self.held();
+        held.objects
+            .values_mut()
+            .for_each(|object| object.truncate(length));
+    }
+
     pub fn sizes(&self) -> Vec<usize> {
         self.held().objects.values().map(Vec::len).collect()
     }
@@ -118,6 +113,10 @@ impl Bucket {
 
     pub fn parts(&self) -> u32 {
         self.held().parts
+    }
+
+    pub fn copied(&self) -> u32 {
+        self.held().copied
     }
 
     pub fn reads(&self, key: &str) -> u32 {
@@ -164,22 +163,21 @@ impl Bucket {
         let part = query.get("partNumber").and_then(|text| text.parse().ok());
         match (head.method, query.get("uploadId"), part) {
             (Method::GET, None, None) if query.contains_key("uploads") => self.list(&query),
-            (Method::GET, ..) => {
-                *self.held().reads.entry(key.clone()).or_default() += 1;
-                if self.flaw == Flaw::ReadsRedirect {
-                    return Redirect::to(SIGN_IN).into_response();
+            (Method::GET, ..) => self.give(&key, head.headers.get("range")).await,
+            (Method::HEAD, None, None) => match self.held().objects.get(&key) {
+                Some(object) => {
+                    ([("content-length", object.len().to_string())], "").into_response()
                 }
-                if self.flaw == Flaw::SlowReads {
-                    tokio::time::sleep(SLOW).await;
-                }
-                let answer = self.read(&key, head.headers.get("range"));
-                self.in_pieces(answer)
-            }
+                None => StatusCode::NOT_FOUND.into_response(),
+            },
             (Method::POST, None, None) => {
                 let id = self.begin(&key, "2999-01-01T00:00:00.000Z");
                 format!("<Result><UploadId>{}</UploadId></Result>", escaped(&id)).into_response()
             }
             (Method::POST, Some(id), None) => self.complete(id, &String::from_utf8_lossy(&body)),
+            (Method::PUT, Some(id), Some(number)) if head.headers.contains_key(SOURCE) => {
+                self.copy_part(id, number, &head.headers)
+            }
             (Method::PUT, Some(id), Some(number)) => self.take_part(id, number, body).await,
             (Method::PUT, None, None) if self.flaw == Flaw::PutsRedirect => {
                 Redirect::to(SIGN_IN).into_response()
@@ -199,44 +197,6 @@ impl Bucket {
             }
             _ => StatusCode::BAD_REQUEST.into_response(),
         }
-    }
-
-    fn in_pieces(&self, answer: Response) -> Response {
-        let (pause, last) = match self.flaw {
-            Flaw::ReadsBreak => (Duration::ZERO, BEFORE_THE_BREAK),
-            Flaw::TricklingReads => (TRICKLE, usize::MAX),
-            Flaw::HangingReads => (FOREVER, usize::MAX),
-            _ => return answer,
-        };
-        let open = OpenRead::new(self);
-        let length = [("content-length", answer.body().size_hint().lower())];
-        let length = length.map(|(name, size)| (name, size.to_string()));
-        let pieces = answer.map(|body| {
-            let pieces = body
-                .into_data_stream()
-                .flat_map(|whole| {
-                    let mut whole = whole.unwrap_or_default();
-                    let mut pieces = Vec::new();
-                    while !whole.is_empty() {
-                        pieces.push(whole.split_to(whole.len().min(PIECE)));
-                    }
-                    futures_util::stream::iter(pieces)
-                })
-                .enumerate()
-                .then(move |(index, piece)| {
-                    let _is_open = &open;
-                    async move {
-                        tokio::time::sleep(pause).await;
-                        if index < last {
-                            Ok(piece)
-                        } else {
-                            Err(std::io::Error::other("the store broke off"))
-                        }
-                    }
-                });
-            Body::from_stream(pieces)
-        });
-        (pieces.status(), length, pieces.into_body()).into_response()
     }
 
     async fn take_part(&self, id: &str, number: u32, body: Bytes) -> Response {
@@ -294,7 +254,11 @@ impl Bucket {
         }
         if let Some(upload) = held.unfinished.remove(id) {
             let parts: Vec<Bytes> = upload.parts.into_values().collect();
-            held.objects.insert(upload.key, parts.concat());
+            let mut object = parts.concat();
+            if self.flaw == Flaw::ShortObjects {
+                object.pop();
+            }
+            held.objects.insert(upload.key, object);
         }
         "<CompleteMultipartUploadResult/>".into_response()
     }
@@ -328,24 +292,6 @@ impl Bucket {
             ));
         }
         (page + "</Result>").into_response()
-    }
-
-    fn read(&self, key: &str, range: Option<&axum::http::HeaderValue>) -> Response {
-        let held = self.held();
-        let Some(object) = held.objects.get(key) else {
-            return StatusCode::NOT_FOUND.into_response();
-        };
-        let asked = range
-            .and_then(|value| value.to_str().ok()?.strip_prefix("bytes=")?.split_once('-'))
-            .and_then(|(first, last)| Some((first.parse().ok()?, last.parse::<usize>().ok()?)));
-        let Some((first, last)) = asked else {
-            return Body::from(object.clone()).into_response();
-        };
-        match object.get(first..object.len().min(last + 1)) {
-            Some([]) => StatusCode::RANGE_NOT_SATISFIABLE.into_response(),
-            Some(part) => (StatusCode::PARTIAL_CONTENT, part.to_vec()).into_response(),
-            None => StatusCode::RANGE_NOT_SATISFIABLE.into_response(),
-        }
     }
 }
 

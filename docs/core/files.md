@@ -36,8 +36,8 @@ Over WebDAV a single folder with far more than 100,000 entries is refused with 5
 | `teams` | `team_folders`, `team_folder_groups` |
 | `locks` | `node_locks` |
 | `properties` | `node_properties` |
-| `blobs` | `dead_blobs` |
-| `uploads` | `upload_reservations`, not part of a backup; chunks are files on disk |
+| `blobs` | `dead_blobs`, and `loose_pieces`, not part of a backup |
+| `uploads` | `open_uploads`, `upload_pieces`, `upload_reservations`, none part of a backup |
 | base: `settings`, `notices` | `settings`, `suite_notifications`, `notification_preferences` |
 
 Statements of files read `users`, `groups` and `group_members` for names, quotas and membership.
@@ -50,6 +50,12 @@ The blob sweep also reads `plugin_component_artifacts`, `plugin_component_assets
 
 A remote store may take hours for one file. `store` claims the content before it sends it, again every ten minutes and once more at the end, so the sweep never removes what is still arriving. Only a claim waits for the sweep, never the transfer.
 
+**Pieces.** What arrives and has no hash yet is a piece with a random name, in `pieces/` on the disk or in the store. The name never leaves the server: whoever sends or joins pieces names the person and the upload. Its row in `loose_pieces` is written before the first byte is stored. The same `Tx` that takes the piece into `upload_pieces` removes that row and closes the reservation of space. Whatever is still loose after an hour is removed by the sweep, in the store together with its unfinished parts, so a crash at any point leaves a row that leads to the rest.
+
+With a remote store a file up to one part (64 MB) is written to the disk, hashed and sent under its hash. A larger one goes out part by part as a piece while it is hashed, and the store copies it to its hash at the end. The pieces of an upload are read back, hashed as one file and stored the same way. A piece that is missing or too short makes the upload fail and keeps the other pieces.
+
+Uploads that were open when 0.7.0 was replaced are dropped at the first start: the client begins them again.
+
 All copies together stay within `S3_COPY_BYTES` (10 GB if not set). A file on its way counts with its full size before the first byte is written. Above the limit the copy used longest ago goes first, down to nine tenths of the limit. A copy in use is never removed, so files in use or on their way can exceed the limit for that time. A file larger than the limit goes right after use and pushes nothing out; `0` keeps no copy at all. Several processes may share the folder: a shared file lock marks a copy in use, a lock on `hash.part` lets one process fetch while the others wait, and `.total`, locked for every change, holds the sum. The operating system drops the locks of a process that dies. The hourly sweep counts anew and removes parts nobody is fetching. Only `copies/` is ever tidied, never `blobs/`, which may hold the only copy from the time before the remote store.
 
 Each process fetches at most four copies at a time; whoever wants more waits before anything is written. Thumbnails give each person, or each address without a login, two of these places, so one full folder does not hold up the others. Several readers of one file share one fetch, and its failure. A copy is compared with its hash and synced before it gets its name. If file locks do not work in the data folder, the server says so in its log at the start.
@@ -58,4 +64,4 @@ Two installations never share one bucket and prefix. Equal content has the same 
 
 A zip of several files is written while it is sent (`server/src/support/archive.rs`): no temporary file, no copy, at most one read and one piece of about 64 KB in memory per download, besides the list of up to 100,000 names. The rights to a file are asked again when its turn comes; one that may no longer be read is named in the note at the end. If a source fails, the connection breaks without the end of the archive. Entries carry their sizes after the content, and files from 4 GB, archives from 4 GB and more than 65,535 entries use zip64.
 
-The S3 client in the server follows no redirect. A stored file needs an `ETag` in the answer, joined parts need `CompleteMultipartUploadResult`, and a range needs status 206, so a sign-in page or an empty answer never counts as stored. It sends files over 64 MB in parts, larger ones when 10,000 parts would not hold the file, one part after the other. Parts are read from the file in blocks of 64 KB. If a part fails or the person leaves, the parts are removed at once. The hourly sweep removes what a crash left behind, once it is seven days old. For that the key needs `s3:ListBucketMultipartUploads` and `s3:AbortMultipartUpload`; without them the sweep only logs a warning.
+The S3 client in `crates/s3` follows no redirect. Every body is signed with its SHA-256, so the store refuses one that changed on the way. After parts are joined or copied the size of the object is asked and must be the size that was sent. A stored file needs an `ETag` in the answer, joined parts need `CompleteMultipartUploadResult`, and a range needs status 206, so a sign-in page or an empty answer never counts as stored. It sends files over 64 MB in parts, one after the other; the size of a part doubles after every 2,500, so that 10,000 are enough. Copies inside the store go in parts as well. Parts are read from the file in blocks of 64 KB. If a part fails or the person leaves, the parts are removed at once. The hourly sweep removes what a crash left behind, once it is seven days old. For that the key needs `s3:ListBucketMultipartUploads` and `s3:AbortMultipartUpload`; without them the sweep only logs a warning. All of this was tried against the stand-in in `acloud_s3::testing`, never against a real S3 service.

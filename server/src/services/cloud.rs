@@ -4,7 +4,7 @@ use std::time::Duration;
 use acloud_core::transfers::Transfers;
 use acloud_core::{Cloud, CloudConfig as CoreConfig, most_connections};
 use acloud_embed::{EndpointSource, HttpEmbedder};
-use acloud_files::blobs::Remote;
+use acloud_files::blobs::{PART_BYTES, Remote};
 use acloud_nextcloud::Previews;
 use acloud_plugins::RegistryClient;
 use acloud_render::Thumbnails;
@@ -121,6 +121,7 @@ async fn build_cloud(app: &laravel::container::Container) -> laravel::Result<Clo
         Some(s3) => Some(Remote {
             store: Arc::new(S3BlobStore::new(s3, S3Limits::default())?),
             copy_bytes: cluster.s3_copy_bytes,
+            part_bytes: PART_BYTES,
         }),
         None => None,
     };

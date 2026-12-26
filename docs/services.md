@@ -14,7 +14,7 @@ One repository, one version, one release. A service that faces hostile input or 
 
 `deploy/docker-compose.enterprise.yml` runs the cloud image several times with different roles: one for the apps in the open network, one for files, administration and apps in the internal one, one for search. Files go to S3, events over NATS. **Do not keep real data in it:** files in S3 (`BLOB_BACKEND=s3`) have only been tried against a stand-in, never with a real S3 service.
 
-Against the stand-in, search inside files, previews, the download of several files as a zip, backup and restore work. All but plain downloads need the file on the disk of the server, so a.cloud fetches it and keeps the copy in `/data/copies`, after a backup of every file. It keeps up to `S3_COPY_BYTES` of them, here 64 MB, half of the smallest `/data`. A single file larger than that is still fetched whole and removed right after use, so it needs that much free room in `/data`: one that does not fit gets no preview and no search of its text, and a zip or backup that holds it fails.
+Against the stand-in, search inside files, previews, the download of several files as a zip, backup and restore work. Downloads, zips, backups and the text of plain files are read straight from the store. Previews and the text of PDF and office files need the file on the disk of the server, so a.cloud fetches it and keeps the copy in `/data/copies`. It keeps up to `S3_COPY_BYTES` of them, here 64 MB, half of the smallest `/data`. A single file larger than that is still fetched whole and removed right after use, so it needs that much free room in `/data`: one that does not fit gets no preview and no search of its text.
 
 Start it with a project name of its own. Otherwise the name in the `deploy/.env` of `setup.sh` counts, and it takes over the containers of `deploy/compose.yml`:
 
@@ -26,8 +26,8 @@ And in this setup:
 
 - Create the bucket (`S3_BUCKET`, else `acloud-blobs`) yourself before the first upload.
 - Add `S3_ACCESS_KEY` and `S3_SECRET_KEY` to the `deploy/.env` that `setup.sh` wrote, and `TRUSTED_PROXIES` with the address of your reverse proxy.
-- A file must fit into `/data` of the server that receives it, 256 MB together with everything else there.
-- Run one server for files, not several: the pieces of a large upload stay with the server that got them.
+- A file passes through `/data` of the server that receives it in parts of 64 MB, larger ones only above 156 GB. Each upload that is running needs room for one part.
+- The pieces of a large upload lie in S3, so any server for files can take the next one. Several servers for files at once have not been tried as a whole; run one.
 - Agents (`/mcp`) are not served, no service has the role `mcp`.
 
 For real use take `deploy/compose.yml`.
