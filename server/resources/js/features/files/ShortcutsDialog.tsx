@@ -14,6 +14,7 @@ const SHORTCUTS = [
   ['S', 'shortcuts.star'],
   ['I', 'shortcuts.details'],
   ['Del', 'shortcuts.trash'],
+  ['Ctrl/⌘ + F', 'shortcuts.filter'],
   ['/', 'shortcuts.search'],
   ['?', 'shortcuts.help'],
 ] as const

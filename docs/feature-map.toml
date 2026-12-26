@@ -697,6 +697,17 @@ route = "/files"
 control = "File list while scrolling"
 
 [[feature]]
+id = "files.filter_by_name"
+area = "files"
+title = "Ctrl+F or Cmd+F in the file list leads into a filter by name that covers the whole folder, also what is not loaded yet; pressed again it opens the search of the browser"
+status = "done"
+endpoints = ["GET /files/folders/{id}", "POST /files/select"]
+tests = ["server/resources/e2e/keyboard.spec.ts::the find key filters the folder by name, pressed again it is left to the browser", "server/tests/paging.rs::the_inertia_page_and_the_selection_follow_the_same_filters", "server/resources/js/features/files/filters.test.ts::name finds a part of it, whatever its case"]
+[feature.ui]
+route = "/files"
+control = "Filter by name above the file list"
+
+[[feature]]
 id = "ui.rich_text"
 area = "shell"
 title = "Rich text component on plain data for apps and plugins: a JSON document with a fixed schema and limits, mentions, images and uploads by callback"

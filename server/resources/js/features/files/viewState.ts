@@ -19,6 +19,7 @@ export type ViewParams = {
   kind?: KindFilter
   people?: number
   modified?: ModifiedFilter
+  name?: string
 }
 
 export type Sorting = { key: SortKey; dir: SortDir }
@@ -41,15 +42,16 @@ export function parseParams(url: string): ViewParams {
     kind: KIND_OPTIONS.find((option) => option === params.get('kind')),
     people: positiveInt(params.get('people')),
     modified: MODIFIED_OPTIONS.find((option) => option === params.get('modified')),
+    name: params.get('name') ?? undefined,
   }
 }
 
 export function filtersFrom(params: ViewParams): Filters {
-  return { kind: params.kind ?? null, owner: params.people ?? null, modified: params.modified ?? null, place: null }
+  return { kind: params.kind ?? null, owner: params.people ?? null, modified: params.modified ?? null, place: null, name: params.name ?? '' }
 }
 
-export function filterParams(filters: Filters): Pick<Record<keyof ViewParams, string | number | null>, 'kind' | 'people' | 'modified'> {
-  return { kind: filters.kind, people: filters.owner, modified: filters.modified }
+export function filterParams(filters: Filters): Pick<Record<keyof ViewParams, string | number | null>, 'kind' | 'people' | 'modified' | 'name'> {
+  return { kind: filters.kind, people: filters.owner, modified: filters.modified, name: filters.name || null }
 }
 
 export function withParams(url: string, changes: Partial<Record<keyof ViewParams, string | number | null>>): string {
