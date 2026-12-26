@@ -1,6 +1,6 @@
 use std::time::Duration;
 
-use acloud_core::capabilities::{ApprovedServer, CapabilityError, purge_app};
+use acloud_core::capabilities::{ApprovedServer, CapabilityError, purge_app, servers};
 use acloud_core::plugins::ArtifactRef;
 use acloud_core::testing::holds::{audit_details, drop_server, hold_audit, hold_server};
 use acloud_platform::Outbound;
@@ -34,7 +34,8 @@ fn entering(
     let (capabilities, ada) = (env.capabilities.clone(), env.ada);
     tokio::spawn(async move {
         capabilities
-            .approve_server((MAIN, NOTES), &server, ada)
+            .servers
+            .approve((MAIN, NOTES), &server, ada)
             .await
     })
 }
@@ -44,7 +45,7 @@ async fn a_moment() {
 }
 
 async fn hosts(env: &Env) -> Vec<String> {
-    let found = env.cloud.plugins.component_servers(MAIN, NOTES).await;
+    let found = servers::approved(&mut env.cloud.db.acquire().await.unwrap(), (MAIN, NOTES)).await;
     found.unwrap().into_iter().map(|entry| entry.host).collect()
 }
 
@@ -57,6 +58,7 @@ async fn allowing_a_server_removed_meanwhile_brings_nothing_back() {
     let (capabilities, ada) = (env.capabilities.clone(), env.ada);
     let allowing = tokio::spawn(async move {
         capabilities
+            .servers
             .allow_in_network((MAIN, NOTES), (OWN, 443), ada)
             .await
     });
@@ -117,7 +119,7 @@ async fn a_server_entered_again_is_refused_and_keeps_its_authority() {
         matches!(&again, Err(CapabilityError::Invalid(said)) if said.contains("already entered")),
         "{again:?}"
     );
-    let kept = env.cloud.plugins.component_servers(MAIN, NOTES).await;
+    let kept = servers::approved(&mut env.cloud.db.acquire().await.unwrap(), (MAIN, NOTES)).await;
     assert_eq!(kept.unwrap(), [entered]);
 }
 
@@ -131,6 +133,7 @@ async fn the_audit_keeps_a_fingerprint_of_the_authority_and_not_the_authority() 
 
     approve(&env, &entered).await;
     env.capabilities
+        .servers
         .allow_in_network((MAIN, NOTES), (OWN, 443), env.ada)
         .await
         .unwrap();
@@ -173,7 +176,8 @@ async fn a_secret_is_bound_to_the_host_and_the_port_of_its_server() {
     let bound = step(&env, &["secret-set", "key", VALUE, &beside]).await;
     let sent = get(&env, &web.url(OWN, "/"), &["authorization=bearer:key"]).await;
     env.capabilities
-        .remove_server((MAIN, NOTES), (OWN, i32::from(web.port)), env.ada)
+        .servers
+        .remove((MAIN, NOTES), (OWN, i32::from(web.port)), env.ada)
         .await
         .unwrap();
     let forgotten = step(&env, &["secret-is-set", "key"]).await;

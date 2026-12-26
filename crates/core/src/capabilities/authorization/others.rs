@@ -1,3 +1,4 @@
+use super::Resources;
 use std::collections::BTreeSet;
 
 use sqlx::PgConnection;
@@ -7,8 +8,9 @@ use super::people::PersonActions;
 use super::visible::{Audience, Declarations};
 use super::{Resource, check_reference, owned, unavailable};
 use crate::capabilities::identity::MAX_LOOKUP;
+use crate::capabilities::identity::asking;
 use crate::capabilities::live::LiveSubject;
-use crate::capabilities::{Capabilities, CapabilityError, CapabilityResult, Invocation};
+use crate::capabilities::{CapabilityError, CapabilityResult, Invocation};
 use crate::iam::plugin::{Granted, Key, PluginRules, Shows};
 
 const PEOPLE: &str = "SELECT a.place, u.id AS person,
@@ -163,7 +165,7 @@ fn require_a_right(
     }
 }
 
-impl Capabilities {
+impl Resources {
     pub async fn allowed(
         &self,
         invocation: &Invocation,
@@ -178,7 +180,7 @@ impl Capabilities {
                 "at most {MAX_LOOKUP} people in one question"
             )));
         }
-        let user = self.asking(invocation).await?;
+        let user = asking(&mut *self.db.acquire().await?, invocation).await?;
         let declared = self.declared(invocation, kind).await?;
         declared.require_known(action)?;
         let resource = owned(invocation, kind, id);

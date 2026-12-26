@@ -46,8 +46,9 @@ use acloud_base::{Db, Error, Result, error, secret};
 use acloud_files::blobs::{Blobs, Remote};
 use acloud_files::uploads::Uploads;
 use acloud_search::Search;
+use sqlx::pool::PoolConnection;
 use sqlx::postgres::PgPoolOptions;
-use sqlx::{Connection, PgConnection, PgPool};
+use sqlx::{Connection, PgConnection, PgPool, Postgres};
 
 pub use connection_room::most_connections;
 pub use server_login::ServerLogin;
@@ -119,6 +120,10 @@ pub struct CloudConfig {
 }
 
 impl Cloud {
+    pub async fn connection(&self) -> Result<PoolConnection<Postgres>> {
+        Ok(self.db.acquire().await?)
+    }
+
     pub async fn open(config: &CloudConfig) -> Result<Self> {
         Self::open_with(config, None, None).await
     }

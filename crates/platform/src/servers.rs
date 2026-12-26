@@ -14,7 +14,7 @@ pub(crate) async fn call(
         return Err(malformed());
     };
     let need = text(need)?;
-    let entries = capabilities.servers(invocation).await.map_err(fault)?;
+    let entries = capabilities.servers.of(invocation).await.map_err(fault)?;
     let listed = entries
         .into_iter()
         .filter(|entry| entry.need == need)

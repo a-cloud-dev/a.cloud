@@ -51,7 +51,7 @@ impl Blobs {
         if self.open.len() >= MAX_OPEN {
             return Err(Fault::new(FaultKind::Limit, "16 uploads are open"));
         }
-        let upload = capabilities.start_upload(name, media_type).map_err(fault)?;
+        let upload = capabilities.blobs.start(name, media_type).map_err(fault)?;
         self.next += 1;
         self.open.insert(self.next, upload);
         Ok(Val::U32(self.next))
@@ -80,7 +80,8 @@ impl Blobs {
             ("[static]upload.finish", [Val::U32(number)]) => {
                 let upload = self.open.remove(number).ok_or_else(no_upload)?;
                 capabilities
-                    .finish_upload(invocation, upload, &mut self.call)
+                    .blobs
+                    .finish(invocation, upload, &mut self.call)
                     .await
                     .map(|found| Some(shown(found)))
                     .map_err(fault)
@@ -99,14 +100,16 @@ impl Blobs {
     ) -> Result<Option<Val>, Fault> {
         match (function, args) {
             ("get", [id]) => capabilities
-                .blob(invocation, text(id)?, &self.call)
+                .blobs
+                .find(invocation, text(id)?, &self.call)
                 .await
                 .map(|found| Some(shown(found)))
                 .map_err(fault),
             ("read", [id, Val::U64(offset), Val::U32(length)]) => {
                 let range = (*offset, *length);
                 let read = capabilities
-                    .read_blob(invocation, text(id)?, range, &self.call)
+                    .blobs
+                    .read(invocation, text(id)?, range, &self.call)
                     .await
                     .map_err(fault)?;
                 Ok(Some(Val::List(read.into_iter().map(Val::U8).collect())))
@@ -127,7 +130,7 @@ impl Blobs {
 
     pub(crate) async fn close(&mut self, capabilities: &Capabilities) {
         self.open.clear();
-        if let Err(error) = capabilities.drop_unkept(&self.call).await {
+        if let Err(error) = capabilities.blobs.close(&self.call).await {
             tracing::warn!(%error, "temporary blobs stay until they are swept");
         }
         self.call = CallBlobs::default();

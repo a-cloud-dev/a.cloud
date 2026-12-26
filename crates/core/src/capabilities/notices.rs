@@ -144,7 +144,7 @@ impl Capabilities {
             plugin: &invocation.plugin,
             digest: Some(&invocation.digest),
         };
-        self.require_seen(invocation, about).await?;
+        self.resources.require_seen(invocation, about).await?;
         let seeing = audience
             .who_sees(
                 &mut *self.db.acquire().await?,
@@ -187,7 +187,8 @@ impl Capabilities {
         let title = titles.get("en").or_else(|| titles.values().next());
         let people = self.audience(invocation, &notice.about, recipients).await?;
         let count = u32::try_from(people.len()).unwrap_or(u32::MAX);
-        self.spend_many(invocation, Spent::Notice, count)?;
+        self.allowance
+            .spend_many(invocation, Spent::Notice, count)?;
         let payload = json!({
             "recipients": people, "kind": notice.kind, "title": title, "titles": titles,
             "href": href,

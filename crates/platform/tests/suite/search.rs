@@ -171,7 +171,7 @@ async fn claim_sources(env: &Env) -> Vec<Delivery> {
         per_plugin: 100,
         limit: 100,
     };
-    let mut found = env.capabilities.claim_work(SCOPE, claim).await.unwrap();
+    let mut found = env.capabilities.work.claim(SCOPE, claim).await.unwrap();
     found.retain(|one| matches!(one.work, Work::Source { .. }));
     found.sort_by(|a, b| a.plugin.cmp(&b.plugin));
     found
@@ -205,7 +205,7 @@ async fn read_source(env: &Env, delivery: &Delivery) {
         .index_page(delivery, &entries, next.as_deref())
         .await
         .unwrap();
-    env.capabilities.work_done(delivery).await.unwrap();
+    env.capabilities.work.done(delivery).await.unwrap();
 }
 
 #[tokio::test(flavor = "multi_thread")]

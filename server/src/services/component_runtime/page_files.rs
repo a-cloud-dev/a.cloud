@@ -28,7 +28,8 @@ impl Flight {
         self.engine()
             .services
             .capabilities
-            .start_reserved_upload(by, name, media_type)
+            .uploads
+            .start(by, name, media_type)
             .await
     }
 
@@ -42,7 +43,8 @@ impl Flight {
         self.engine()
             .services
             .capabilities
-            .accept_upload(by, upload)
+            .uploads
+            .accept(by, upload)
             .await
     }
 
@@ -56,7 +58,8 @@ impl Flight {
         self.engine()
             .services
             .capabilities
-            .unclaimed_uploads(by, ids)
+            .uploads
+            .unclaimed(by, ids)
             .await
     }
 
@@ -69,7 +72,8 @@ impl Flight {
         self.engine()
             .services
             .capabilities
-            .kept_file(caller.tenant.as_str(), plugin, id)
+            .blobs
+            .kept(caller.tenant.as_str(), plugin, id)
             .await
     }
 }

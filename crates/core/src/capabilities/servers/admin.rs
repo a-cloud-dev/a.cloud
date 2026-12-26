@@ -1,10 +1,10 @@
 use serde_json::{Value, json};
 use sqlx::{PgConnection, Postgres};
 
-use super::audit::record;
-use super::settings::require_operator;
-use super::{ApprovedServer, Capabilities, CapabilityError, CapabilityResult};
-use crate::plugins::Plugins;
+use super::{ApprovedServer, Servers};
+use crate::capabilities::audit::record;
+use crate::capabilities::settings::require_operator;
+use crate::capabilities::{CapabilityError, CapabilityResult};
 use crate::plugins::commit_rights;
 
 const DECLARED: &str = "WITH live AS (SELECT m.digest FROM plugin_component_scopes s
@@ -150,22 +150,19 @@ async fn note_approval(
     Ok(())
 }
 
-impl Plugins {
-    pub async fn component_servers(
-        &self,
-        tenant: &str,
-        plugin: &str,
-    ) -> crate::Result<Vec<ApprovedServer>> {
-        Ok(sqlx::query_as(KEPT)
-            .bind(tenant)
-            .bind(plugin)
-            .fetch_all(&self.db)
-            .await?)
-    }
+pub async fn approved(
+    c: &mut PgConnection,
+    (tenant, plugin): (&str, &str),
+) -> crate::Result<Vec<ApprovedServer>> {
+    Ok(sqlx::query_as(KEPT)
+        .bind(tenant)
+        .bind(plugin)
+        .fetch_all(c)
+        .await?)
 }
 
-impl Capabilities {
-    pub async fn approve_server(
+impl Servers {
+    pub async fn approve(
         &self,
         (tenant, plugin): (&str, &str),
         server: &ApprovedServer,
@@ -230,7 +227,7 @@ impl Capabilities {
         Ok(())
     }
 
-    pub async fn remove_server(
+    pub async fn remove(
         &self,
         (tenant, plugin): (&str, &str),
         (host, port): (&str, i32),

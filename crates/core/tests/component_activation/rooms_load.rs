@@ -170,7 +170,7 @@ async fn held(db: PgPool, count: i32) -> TestResult<(Capabilities, Vec<HeldStrea
 async fn statements(capabilities: &Capabilities, streams: &[HeldStream]) -> TestResult<u64> {
     count_statements();
     let before = statements_so_far();
-    let standing = capabilities.streams_standing(streams).await?;
+    let standing = capabilities.resources.streams_standing(streams).await?;
     let is_open = |found: &Option<Vec<Option<_>>>| {
         let rooms = found.as_deref().unwrap_or_default();
         !rooms.is_empty() && rooms.iter().all(Option::is_some)
@@ -201,7 +201,7 @@ async fn measure_many_rooms(db: PgPool) -> TestResult {
         let mut took = Vec::with_capacity(ROUNDS);
         for _ in 0..ROUNDS {
             let started = Instant::now();
-            capabilities.streams_standing(asked).await?;
+            capabilities.resources.streams_standing(asked).await?;
             took.push(started.elapsed());
         }
         took.sort();
@@ -226,7 +226,7 @@ async fn a_round(
         tokio::spawn(async move {
             let _turn = turns.acquire().await;
             let since = Instant::now();
-            let found = capabilities.streams_standing(&part).await;
+            let found = capabilities.resources.streams_standing(&part).await;
             found.map(|_| (since.elapsed(), begun.elapsed()))
         })
     });

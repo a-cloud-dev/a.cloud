@@ -1,9 +1,10 @@
+use super::Resources;
 use std::collections::hash_map::Entry;
 use std::collections::{BTreeSet, HashMap};
 
 use sqlx::{PgConnection, PgPool};
 
-use crate::capabilities::{Capabilities, CapabilityError, CapabilityResult, Invocation};
+use crate::capabilities::{CapabilityError, CapabilityResult, Invocation};
 use crate::iam::plugin::{Granted, Key, PluginKind, PluginRules, Shown, declared_kinds};
 
 const SEEN_BY: &str = include_str!("../../../sql/plugins/seen_by.sql");
@@ -58,7 +59,7 @@ impl Declarations {
     }
 }
 
-impl Capabilities {
+impl Resources {
     pub(in crate::capabilities) async fn require_seen(
         &self,
         invocation: &Invocation,

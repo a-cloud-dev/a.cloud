@@ -109,11 +109,13 @@ impl Gateway {
         } else {
             let mut upload = exchange
                 .capabilities
-                .start_upload(&file_name(url), &media_type)?;
+                .blobs
+                .start(&file_name(url), &media_type)?;
             upload.write(&content).await?;
             let stored = exchange
                 .capabilities
-                .finish_upload(exchange.invocation, upload, exchange.blobs)
+                .blobs
+                .finish(exchange.invocation, upload, exchange.blobs)
                 .await?;
             case("blob", shown(stored))
         };

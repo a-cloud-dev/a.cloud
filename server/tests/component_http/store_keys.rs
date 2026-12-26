@@ -1,4 +1,5 @@
 use acloud_core::Cloud;
+use acloud_core::capabilities::secrets;
 use acloud_core::plugins::DEFAULT_COMPONENT_SCOPE;
 use app::support::Account;
 use laravel::testing::prelude::*;
@@ -64,9 +65,8 @@ async fn shown(world: &World) -> Value {
 
 async fn sent_to(world: &World) -> Option<String> {
     let cloud = world.app.resolve::<Cloud>().await;
-    let hosts = cloud
-        .plugins
-        .component_secret_hosts(DEFAULT_COMPONENT_SCOPE, PLUGIN)
+    let mut c = cloud.db.acquire().await.expect("a connection");
+    let hosts = secrets::hosts_of(&mut c, (DEFAULT_COMPONENT_SCOPE, PLUGIN))
         .await
         .expect("hosts");
     hosts.get("token").cloned()

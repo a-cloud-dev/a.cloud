@@ -1,11 +1,18 @@
+mod reservations;
+mod staged;
+mod uploads;
+
+pub use staged::{BlobUpload, MAX_UPLOAD_BYTES};
+pub use uploads::{Uploader, Uploads};
+
 use std::collections::HashSet;
 
 use futures_util::TryStreamExt;
 use serde_json::json;
+use sqlx::PgPool;
 
-use super::staged::BlobUpload;
 use super::work::Effect;
-use super::{Capabilities, CapabilityError, CapabilityResult, Invocation};
+use super::{CapabilityError, CapabilityResult, Invocation};
 use acloud_files::blobs::{Blobs, StoredBlob};
 
 const FIND: &str = "SELECT id, blob, name, media_type, size, is_borrowed FROM plugin_blobs
@@ -19,6 +26,9 @@ const DROP_UNKEPT: &str = "DELETE FROM plugin_blobs
     WHERE NOT is_kept AND (id = ANY($1) OR (id = ANY($2) AND is_used))";
 const DROP_ABANDONED: &str = "DELETE FROM plugin_blobs WHERE NOT is_kept AND created_at < $1";
 
+const KEPT: &str = "SELECT blob, name, media_type, size FROM plugin_blobs
+    WHERE tenant = $1 AND plugin_id = $2 AND id = $3 AND is_kept";
+
 const MAX_KEPT: i64 = 5 * 1024 * 1024 * 1024;
 const MAX_UNKEPT_PER_CALL: u64 = 512 * 1024 * 1024;
 const MAX_READ: u32 = 1024 * 1024;
@@ -30,6 +40,14 @@ pub struct PluginBlob {
     pub name: String,
     pub media_type: String,
     pub size: u64,
+}
+
+#[derive(Clone, Debug, PartialEq, Eq, sqlx::FromRow)]
+pub struct PluginFile {
+    pub blob: String,
+    pub name: String,
+    pub media_type: String,
+    pub size: i64,
 }
 
 #[derive(Debug, Default)]
@@ -62,7 +80,7 @@ impl Found {
     }
 }
 
-pub(super) fn broken(error: impl std::fmt::Display) -> CapabilityError {
+pub(in crate::capabilities) fn broken(error: impl std::fmt::Display) -> CapabilityError {
     tracing::error!(%error, "a plugin blob cannot be moved");
     CapabilityError::Unavailable
 }
@@ -75,7 +93,7 @@ impl CallBlobs {
         }
     }
 
-    pub(super) fn ids(&self) -> Vec<String> {
+    pub(in crate::capabilities) fn ids(&self) -> Vec<String> {
         let mine = self.own.iter().chain(&self.released);
         mine.chain(&self.given).cloned().collect()
     }
@@ -88,37 +106,40 @@ impl CallBlobs {
         self.released.iter().cloned().collect()
     }
 
-    pub(super) fn borrowed(&self) -> usize {
+    pub(in crate::capabilities) fn borrowed(&self) -> usize {
         self.borrowed
     }
 
-    pub(super) fn borrow(&mut self, id: &str) {
+    pub(in crate::capabilities) fn borrow(&mut self, id: &str) {
         self.borrowed += 1;
         self.own.insert(id.to_owned());
     }
 
-    pub(super) fn released(&mut self, id: &str) {
+    pub(in crate::capabilities) fn released(&mut self, id: &str) {
         self.released.insert(id.to_owned());
     }
 }
 
-impl Capabilities {
-    pub fn with_blobs(self, blobs: Blobs) -> Self {
-        Self {
-            blobs: Some(blobs),
-            ..self
-        }
+#[derive(Clone)]
+pub struct AppBlobs {
+    db: PgPool,
+    store: Option<Blobs>,
+}
+
+impl AppBlobs {
+    pub(in crate::capabilities) const fn new(db: PgPool, store: Option<Blobs>) -> Self {
+        Self { db, store }
     }
 
-    pub(super) async fn blob_bytes(
+    pub(in crate::capabilities) async fn whole(
         &self,
-        invocation: &Invocation,
+        by: &Invocation,
         id: &str,
         call: &CallBlobs,
     ) -> CapabilityResult<Vec<u8>> {
-        let found = self.find_blob(invocation, id, call).await?;
+        let found = self.row(by, id, call).await?;
         let stream = self
-            .blobs()?
+            .store()?
             .read(&found.blob, 0..u64::MAX)
             .await
             .map_err(broken)?;
@@ -126,13 +147,13 @@ impl Capabilities {
         Ok(chunks.concat())
     }
 
-    pub(super) fn blobs(&self) -> CapabilityResult<&Blobs> {
-        self.blobs.as_ref().ok_or(CapabilityError::Unavailable)
+    pub(in crate::capabilities) fn store(&self) -> CapabilityResult<&Blobs> {
+        self.store.as_ref().ok_or(CapabilityError::Unavailable)
     }
 
-    pub async fn finish_upload(
+    pub async fn finish(
         &self,
-        invocation: &Invocation,
+        by: &Invocation,
         upload: BlobUpload,
         call: &mut CallBlobs,
     ) -> CapabilityResult<PluginBlob> {
@@ -142,53 +163,48 @@ impl Capabilities {
             ));
         }
         let size = upload.size();
-        let scope = (invocation.tenant.as_str(), invocation.plugin.as_str());
-        let stored = self.store_upload(scope, None, upload).await?;
+        let scope = (by.tenant.as_str(), by.plugin.as_str());
+        let stored = self.keep_upload(scope, upload).await?;
         call.own.insert(stored.id.clone());
         call.bytes += size;
         Ok(stored)
     }
 
-    async fn find_blob(
-        &self,
-        invocation: &Invocation,
-        id: &str,
-        call: &CallBlobs,
-    ) -> CapabilityResult<Found> {
+    async fn row(&self, by: &Invocation, id: &str, call: &CallBlobs) -> CapabilityResult<Found> {
         sqlx::query_as(FIND)
             .bind(id)
-            .bind(&invocation.tenant)
-            .bind(&invocation.plugin)
+            .bind(&by.tenant)
+            .bind(&by.plugin)
             .bind(call.ids())
             .fetch_optional(&self.db)
             .await?
             .ok_or(CapabilityError::NotFound)
     }
 
-    pub async fn blob(
+    pub async fn find(
         &self,
-        invocation: &Invocation,
+        by: &Invocation,
         id: &str,
         call: &CallBlobs,
     ) -> CapabilityResult<PluginBlob> {
-        Ok(self.find_blob(invocation, id, call).await?.shown())
+        Ok(self.row(by, id, call).await?.shown())
     }
 
-    pub async fn read_blob(
+    pub async fn read(
         &self,
-        invocation: &Invocation,
+        by: &Invocation,
         id: &str,
         range: (u64, u32),
         call: &CallBlobs,
     ) -> CapabilityResult<Vec<u8>> {
-        let found = self.find_blob(invocation, id, call).await?;
+        let found = self.row(by, id, call).await?;
         let size = u64::try_from(found.size).unwrap_or_default();
         let (offset, length) = range;
         let length = u64::from(length.min(MAX_READ)).min(size.saturating_sub(offset));
         if length == 0 {
             return Ok(Vec::new());
         }
-        let blobs = self.blobs()?;
+        let blobs = self.store()?;
         let stream = blobs
             .read(&found.blob, offset..offset.saturating_add(length))
             .await
@@ -197,33 +213,33 @@ impl Capabilities {
         Ok(chunks.concat())
     }
 
-    pub(super) async fn stored(
+    pub(in crate::capabilities) async fn stored(
         &self,
-        invocation: &Invocation,
+        by: &Invocation,
         id: &str,
         call: &CallBlobs,
     ) -> CapabilityResult<StoredBlob> {
-        let found = self.find_blob(invocation, id, call).await?;
+        let found = self.row(by, id, call).await?;
         Ok(StoredBlob {
             hash: found.blob,
             size: found.size,
         })
     }
 
-    pub(super) async fn keepable(
+    pub(in crate::capabilities) async fn keepable(
         &self,
-        invocation: &Invocation,
+        by: &Invocation,
         id: &str,
         call: &CallBlobs,
         waiting: u64,
     ) -> CapabilityResult<Effect> {
-        let found = self.find_blob(invocation, id, call).await?;
+        let found = self.row(by, id, call).await?;
         if found.is_borrowed {
             return Err(CapabilityError::Denied);
         }
         let kept: i64 = sqlx::query_scalar(KEPT_BYTES)
-            .bind(&invocation.plugin)
-            .bind(&invocation.tenant)
+            .bind(&by.plugin)
+            .bind(&by.tenant)
             .bind(id)
             .fetch_one(&self.db)
             .await?;
@@ -237,17 +253,17 @@ impl Capabilities {
         Ok(Effect::new("keep", "keep", Some(found.id), payload))
     }
 
-    pub(super) async fn releasable(
+    pub(in crate::capabilities) async fn releasable(
         &self,
-        invocation: &Invocation,
+        by: &Invocation,
         id: &str,
         call: &CallBlobs,
     ) -> CapabilityResult<Effect> {
-        let found = self.find_blob(invocation, id, call).await?;
+        let found = self.row(by, id, call).await?;
         Ok(Effect::new("release", "release", Some(found.id), json!({})))
     }
 
-    pub async fn drop_unkept(&self, call: &CallBlobs) -> CapabilityResult<()> {
+    pub async fn close(&self, call: &CallBlobs) -> CapabilityResult<()> {
         if call.own.is_empty() && call.released.is_empty() {
             return Ok(());
         }
@@ -259,11 +275,25 @@ impl Capabilities {
         Ok(())
     }
 
-    pub(super) async fn drop_abandoned_blobs(&self, now: i64) -> CapabilityResult<()> {
+    pub(in crate::capabilities) async fn drop_abandoned(&self, now: i64) -> CapabilityResult<()> {
         sqlx::query(DROP_ABANDONED)
             .bind(now - ABANDONED_AFTER_SECONDS)
             .execute(&self.db)
             .await?;
         Ok(())
+    }
+
+    pub async fn kept(
+        &self,
+        tenant: &str,
+        plugin: &str,
+        id: &str,
+    ) -> CapabilityResult<Option<PluginFile>> {
+        Ok(sqlx::query_as(KEPT)
+            .bind(tenant)
+            .bind(plugin)
+            .bind(id)
+            .fetch_optional(&self.db)
+            .await?)
     }
 }

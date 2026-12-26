@@ -71,7 +71,11 @@ impl Wiki {
             member: world.member.user.id,
         };
         for (kind, id) in [("note", "space"), ("note", "lock"), ("draft", "page")] {
-            let registered = wiki.capabilities.register(&wiki.owns(), kind, id).await;
+            let registered = wiki
+                .capabilities
+                .resources
+                .register(&wiki.owns(), kind, id)
+                .await;
             registered.expect("registered");
         }
         wiki
@@ -115,18 +119,24 @@ impl Wiki {
         let actions: Vec<String> = actions.iter().map(|one| (*one).to_owned()).collect();
         let shared = self
             .capabilities
+            .resources
             .share(&self.owns(), kind, id, grantee, &actions)
             .await;
         shared.expect("shared").id
     }
 
     async fn revoke(&self, share: i64) {
-        let revoked = self.capabilities.revoke_share(&self.owns(), share).await;
+        let revoked = self
+            .capabilities
+            .resources
+            .revoke_share(&self.owns(), share)
+            .await;
         revoked.expect("revoked");
     }
 
     async fn say(&self, by: &Invocation, guard: &RoomGuard) -> Result<(), CapabilityError> {
         self.capabilities
+            .resources
             .guard_live_room(by, "draft", "page", guard)
             .await
     }
@@ -139,6 +149,7 @@ impl Wiki {
         };
         let rights = self
             .capabilities
+            .resources
             .room_rights(watcher, &self.digest, ("draft", "page"))
             .await;
         rights.expect("rights")
@@ -231,6 +242,7 @@ async fn a_guard_names_only_what_is_there_for_a_kind_that_takes_one() {
     assert!(matches!(unregistered, Err(CapabilityError::NotFound)));
     let without_live = wiki
         .capabilities
+        .resources
         .guard_live_room(&owner, "note", "space", &of_the_space())
         .await;
     assert!(matches!(without_live, Err(CapabilityError::Invalid(_))));
@@ -286,6 +298,7 @@ async fn a_thing_a_guard_names_and_that_is_deleted_closes_the_room() {
     let since = Instant::now();
     let removed = wiki
         .capabilities
+        .resources
         .unregister(&wiki.owns(), "note", "lock")
         .await;
     removed.expect("unregistered");

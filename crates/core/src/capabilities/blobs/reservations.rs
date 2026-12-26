@@ -1,7 +1,7 @@
 use std::collections::HashMap;
 use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
 
-use super::CapabilityError;
+use crate::capabilities::CapabilityError;
 
 pub(super) const MAX_PENDING_FILES: i64 = 40;
 pub(super) const MAX_PENDING_BYTES: i64 = 512 * 1024 * 1024;

@@ -1,7 +1,8 @@
+use super::Resources;
 use sqlx::PgConnection;
 
 use super::{Resource, SHARE_ACTION};
-use crate::capabilities::{Capabilities, CapabilityResult, Invocation};
+use crate::capabilities::{CapabilityResult, Invocation};
 use crate::iam::plugin::{Granted, Key, Lookup, PluginKind, PluginLens, granted, kind_of};
 
 pub(super) struct Standing<'a> {
@@ -78,7 +79,7 @@ impl<'a> Standing<'a> {
     }
 }
 
-impl Capabilities {
+impl Resources {
     pub(super) async fn standing<'a>(
         &self,
         invocation: &'a Invocation,

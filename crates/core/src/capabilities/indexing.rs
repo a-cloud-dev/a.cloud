@@ -247,12 +247,13 @@ impl Capabilities {
                 payload,
             ));
         }
-        self.put(
-            &delivery.plugin,
-            &delivery.tenant,
-            &delivery.scope,
-            &effects,
-        )
-        .await
+        self.work
+            .put(
+                &delivery.plugin,
+                &delivery.tenant,
+                &delivery.scope,
+                &effects,
+            )
+            .await
     }
 }
