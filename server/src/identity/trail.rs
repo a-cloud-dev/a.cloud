@@ -235,6 +235,51 @@ mod tests {
         assert!(find("DELETE", "/admin/users/1/other").is_none());
     }
 
+    fn requests() -> Vec<(&'static str, String)> {
+        acloud_api::ROUTES
+            .iter()
+            .flat_map(|route| ["GET", route.method].map(|method| (method, route.path)))
+            .map(|(method, path)| (method, path.replace(['{', '}'], "")))
+            .collect()
+    }
+
+    #[test]
+    fn the_contract_says_what_the_list_said() {
+        use acloud_api::Trail;
+        let mut seen = 0;
+        for (method, path) in requests() {
+            let old = find(method, &path).map(|found| {
+                seen += 1;
+                (found.action, found.object, found.id, found.stateless)
+            });
+            let new = acloud_api::ROUTES
+                .iter()
+                .filter(|route| route.method == method)
+                .find_map(|route| {
+                    let Some(Trail::ByRoute { action, object }) = route.trail else {
+                        return None;
+                    };
+                    let id = segments_match(route.path, &path)?;
+                    Some((action, object, id, is_stateless(&path)))
+                });
+            assert_eq!(new, old, "{method} {path}");
+        }
+        let by_core: Vec<(String, &str)> = acloud_api::ROUTES
+            .iter()
+            .filter_map(|route| match route.trail {
+                Some(Trail::ByCore { action }) => {
+                    Some((format!("{} {}", route.method, route.path), action))
+                }
+                _ => None,
+            })
+            .collect();
+        assert_eq!(by_core.len(), RECORDED_BY_THE_CORE.len());
+        for (route, action) in RECORDED_BY_THE_CORE {
+            assert!(by_core.contains(&(route.to_owned(), action)), "{route}");
+        }
+        assert!(seen >= rules().count(), "{seen}");
+    }
+
     const CHANGES_NOTHING: [&str; 4] = [
         "/admin/ai/test",
         "/admin/iam/check",
