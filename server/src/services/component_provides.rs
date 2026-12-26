@@ -1,14 +1,14 @@
 use std::collections::BTreeSet;
 
 use acloud_plugins::{PluginManifest, ProvidesSection, is_field_interface, unversioned};
-use acloud_runtime::{ComponentShape, InterfaceKind, InterfaceShape};
+use acloud_runtime::{DescribedInterface, Description, InterfaceKind};
 
 use super::component_packages::{StagingError, refused};
 
 const OWN_INTERFACES: &str = "plugin:";
 
 pub(super) fn require_described(
-    shape: &ComponentShape,
+    shape: &Description,
     manifest: &PluginManifest,
 ) -> Result<(), StagingError> {
     for provided in &manifest.provides {
@@ -28,19 +28,19 @@ pub(super) fn require_described(
     require_connected(shape, manifest)
 }
 
-fn fields(found: &[InterfaceShape]) -> impl Iterator<Item = &InterfaceShape> {
+fn fields(found: &[DescribedInterface]) -> impl Iterator<Item = &DescribedInterface> {
     found.iter().filter(|interface| {
         interface.kind == InterfaceKind::Business && interface.function_names().next().is_some()
     })
 }
 
 fn require_same_functions(
-    shape: &ComponentShape,
+    shape: &Description,
     provided: &ProvidesSection,
 ) -> Result<(), StagingError> {
     let exported: BTreeSet<&str> = fields(&shape.exports)
         .filter(|export| unversioned(&export.name) == provided.interface)
-        .flat_map(InterfaceShape::function_names)
+        .flat_map(DescribedInterface::function_names)
         .collect();
     let listed: BTreeSet<&str> = provided
         .reads
@@ -63,10 +63,7 @@ fn require_same_functions(
     Ok(())
 }
 
-fn require_connected(
-    shape: &ComponentShape,
-    manifest: &PluginManifest,
-) -> Result<(), StagingError> {
+fn require_connected(shape: &Description, manifest: &PluginManifest) -> Result<(), StagingError> {
     let unconnected = manifest
         .subscriptions
         .iter()
