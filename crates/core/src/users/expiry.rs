@@ -3,9 +3,9 @@ use std::collections::BTreeMap;
 use sqlx::PgConnection;
 
 use super::{Users, lock_admin_set, require_an_admin};
-use crate::identity::{NewAuditEvent, Outcome, record_audit_in};
 use crate::secret::unix_now;
 use crate::{Error, Result};
+use acloud_base::audit::{Event, Outcome, append};
 use acloud_base::rights::commit_rights;
 
 const SECONDS_PER_DAY: i64 = 86_400;
@@ -90,7 +90,7 @@ impl Users {
 }
 
 async fn record_period_end(conn: &mut PgConnection, id: i64, username: String) -> Result<()> {
-    let event = NewAuditEvent {
+    let event = Event {
         actor_id: None,
         actor_name: String::new(),
         action: "admin.user.purge".to_owned(),
@@ -102,6 +102,6 @@ async fn record_period_end(conn: &mut PgConnection, id: i64, username: String) -
         user_agent: String::new(),
         details: BTreeMap::from([("reason".to_owned(), "retention period ended".to_owned())]),
     };
-    record_audit_in(conn, event).await?;
+    append(conn, &[event]).await?;
     Ok(())
 }

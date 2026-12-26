@@ -1,8 +1,10 @@
+use acloud_base::Ask;
+use acloud_base::audit::search;
 use std::path::Path;
 use std::time::Duration;
 
+use acloud_base::audit::Filter;
 use acloud_core::Cloud;
-use acloud_core::identity::AuditFilter;
 use acloud_core::plugins::PluginRegistry;
 use acloud_plugins::{
     RegistryPackageEntry, artwork, build_acpkg, sha256_hex, sign_bytes, verify_component_package,
@@ -183,12 +185,14 @@ impl World {
         let cloud = self.app.resolve::<Cloud>().await;
         let written = async {
             loop {
-                let events = cloud
-                    .identity
-                    .audit
-                    .search(&AuditFilter::default(), 50)
-                    .await
-                    .expect("audit events");
+                let events = search(
+                    &mut cloud.base.connection().await.unwrap(),
+                    &Filter::default(),
+                    &Ask::first(50),
+                )
+                .await
+                .expect("audit events")
+                .items;
                 let found = events.into_iter().find(|event| {
                     event.action == action
                         && event.details.values().any(|value| value.contains("#note"))

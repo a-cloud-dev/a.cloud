@@ -1,3 +1,5 @@
+use acloud_base::Ask;
+use acloud_base::audit::search;
 use std::time::Duration;
 
 use acloud_core::Cloud;
@@ -83,15 +85,15 @@ async fn an_install_approves_what_was_shown_and_the_event_arrives() {
         .page(&format!("/admin/apps/{LISTENER}"), "admin/App", "app")
         .await;
     assert_eq!(found["subscriptions"][0]["title"], shown["title"]);
-    let audit = world
-        .app
-        .resolve::<Cloud>()
-        .await
-        .identity
-        .audit
-        .search(&Default::default(), 100)
-        .await
-        .expect("audit");
+    let cloud = world.app.resolve::<Cloud>().await;
+    let audit = search(
+        &mut cloud.base.connection().await.unwrap(),
+        &Default::default(),
+        &Ask::first(100),
+    )
+    .await
+    .expect("audit")
+    .items;
     assert!(
         audit
             .iter()

@@ -1,3 +1,4 @@
+use acloud_base::audit;
 use acloud_base::{Error, days};
 use acloud_core::files::Permissions;
 use acloud_core::identity::TwoFactorPolicy;
@@ -119,8 +120,9 @@ async fn unreadable_retention_days_delete_nothing(db: PgPool) {
 
     for value in hostile() {
         stored(&w, "audit_retention_days", &value).await;
-        assert_eq!(w.cloud.identity.audit.retention_days().await.unwrap(), 0);
-        assert_eq!(w.cloud.identity.audit.purge_expired().await.unwrap(), 0);
+        let mut connection = w.cloud.base.connection().await.unwrap();
+        assert_eq!(audit::retention_days(&mut connection).await.unwrap(), 0);
+        assert_eq!(audit::purge_expired(&w.cloud.base).await.unwrap(), 0);
 
         stored(&w, "retention.deleted_accounts_days", &value).await;
         let text = acloud_core::testing::settings::stored(

@@ -1,5 +1,7 @@
 mod support;
 
+use acloud_base::Ask;
+use acloud_base::audit::search;
 use acloud_core::agents::{READ, WRITE};
 use serde_json::{Value, json};
 use sqlx::PgPool;
@@ -263,18 +265,17 @@ async fn every_call_is_audited_revocation_stops_access_and_calls_are_limited(poo
     assert_eq!(calls[0].outcome, "denied");
     assert!(calls.iter().all(|call| call.agent_name == "test agent"));
 
-    let trail = cloud
-        .identity
-        .audit
-        .search(
-            &acloud_core::identity::AuditFilter {
-                action: Some("agent.call".to_owned()),
-                ..Default::default()
-            },
-            10,
-        )
-        .await
-        .unwrap();
+    let trail = search(
+        &mut cloud.base.connection().await.unwrap(),
+        &acloud_base::audit::Filter {
+            action: Some("agent.call".to_owned()),
+            ..Default::default()
+        },
+        &Ask::first(10),
+    )
+    .await
+    .unwrap()
+    .items;
     assert_eq!(trail.len(), 2);
     assert_eq!(trail[0].object_label, "trash_file");
     assert_eq!(trail[0].outcome, "fail");

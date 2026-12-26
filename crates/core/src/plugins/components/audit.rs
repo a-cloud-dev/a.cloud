@@ -1,8 +1,8 @@
 use serde_json::Value;
 use sqlx::{PgConnection, types::Json};
 
-use crate::identity::{Outcome, text_details};
 use crate::secret::unix_now;
+use acloud_base::audit::{Outcome, text_details};
 
 const RECORD: &str = include_str!("../../../sql/plugins/record_component_audit.sql");
 

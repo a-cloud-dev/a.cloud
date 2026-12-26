@@ -1,11 +1,11 @@
 use std::collections::BTreeMap;
 
+use acloud_base::audit::{Event, Outcome, note};
 use acloud_base::{Db, set_settings};
 use sqlx::PgPool;
 
 use crate::iam::catalogue::SHARE_LINK;
 use crate::iam::{Condition, Effect, Iam, Resource, RuleFields};
-use crate::identity::{Audit, NewAuditEvent, Outcome};
 use crate::secret::unix_now;
 use crate::shares::{
     LINK_EXPIRY, LINK_PASSWORD, LINKS_ON, link_expiry_days, link_needs_password, links_are_enabled,
@@ -29,7 +29,6 @@ const READ: &str = "SELECT key, value FROM settings WHERE key = ANY($1)
 pub struct Instance {
     db: PgPool,
     iam: Iam,
-    audit: Audit,
 }
 
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -61,8 +60,8 @@ pub struct Logo {
 }
 
 impl Instance {
-    pub(crate) fn new(db: PgPool, iam: Iam, audit: Audit) -> Self {
-        Self { db, iam, audit }
+    pub(crate) fn new(db: PgPool, iam: Iam) -> Self {
+        Self { db, iam }
     }
 
     pub async fn read(&self) -> Result<InstanceSettings> {
@@ -219,7 +218,7 @@ impl Instance {
             .ok()
             .flatten()
             .unwrap_or_default();
-        let event = NewAuditEvent {
+        let event = Event {
             actor_id: Some(actor),
             actor_name: name,
             action: action.to_owned(),
@@ -231,6 +230,6 @@ impl Instance {
             user_agent: String::new(),
             details: BTreeMap::new(),
         };
-        let _ = self.audit.record(event).await;
+        let _ = note(&Db::new(self.db.clone()), event).await;
     }
 }

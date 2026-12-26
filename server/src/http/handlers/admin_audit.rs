@@ -1,6 +1,8 @@
 use acloud_api::{AuditEventView, AuditPage, AuditSettings};
+use acloud_base::audit as audit_log;
+use acloud_base::audit::{Filter, Outcome};
+use acloud_base::{Ask, Cursor, Place};
 use acloud_core::Cloud;
-use acloud_core::identity::{AuditFilter, Outcome};
 use axum::body::Body;
 use axum::http::{HeaderValue, header};
 use axum::response::Response;
@@ -12,7 +14,7 @@ use crate::identity::audit::{self, Actor, Object};
 use crate::identity::login::Arrival;
 use crate::support::Account;
 
-const PAGE: i64 = 100;
+const PAGE: u16 = 100;
 
 #[laravel::query]
 pub struct Search {
@@ -51,8 +53,8 @@ fn text(value: &str) -> Option<String> {
     (!value.is_empty()).then(|| value.to_owned())
 }
 
-fn filter_of(search: &Search) -> AuditFilter {
-    AuditFilter {
+fn filter_of(search: &Search) -> Filter {
+    Filter {
         actor: text(&search.actor),
         action: text(&search.action),
         object: text(&search.object),
@@ -60,7 +62,6 @@ fn filter_of(search: &Search) -> AuditFilter {
         text: text(&search.q),
         from: optional(search.from),
         to: optional(search.to),
-        before_id: optional(search.before),
     }
 }
 
@@ -70,11 +71,8 @@ pub async fn export(
     cloud: Inject<Cloud>,
     request: Request,
 ) -> Result<Response> {
-    let filter = AuditFilter {
-        before_id: None,
-        ..filter_of(&search)
-    };
-    let data = cloud.identity.audit.export_csv(&filter).await?;
+    let filter = filter_of(&search);
+    let data = audit_log::export(&mut cloud.base.connection().await?, &filter).await?;
     audit::record(
         &cloud,
         &Arrival::of(&request),
@@ -104,22 +102,28 @@ pub async fn export(
 
 pub async fn index(Query(search): Query<Search>, cloud: Inject<Cloud>) -> Result<Page> {
     let filter = filter_of(&search);
+    let ask = Ask {
+        from: optional(search.before).map_or(Place::Start, |before| {
+            Place::After(Cursor(before.to_string()))
+        }),
+        ..Ask::first(PAGE)
+    };
     let (for_page, for_settings) = (Cloud::clone(&cloud), Cloud::clone(&cloud));
     Ok(inertia::render(
         "admin/Audit",
         props! {
-            page => inertia::lazy(async move || events(&for_page, &filter).await),
+            page => inertia::lazy(async move || events(&for_page, &filter, &ask).await),
             settings => inertia::lazy(async move || settings(&for_settings).await),
         },
     ))
 }
 
-async fn events(cloud: &Cloud, filter: &AuditFilter) -> laravel::Result<AuditPage> {
-    let rows = cloud.identity.audit.search(filter, PAGE + 1).await?;
-    let has_more = rows.len() > usize::try_from(PAGE).unwrap_or(100);
-    let events: Vec<AuditEventView> = rows
+async fn events(cloud: &Cloud, filter: &Filter, ask: &Ask) -> laravel::Result<AuditPage> {
+    let found = audit_log::search(&mut cloud.base.connection().await?, filter, ask).await?;
+    let has_more = found.next.is_some();
+    let events: Vec<AuditEventView> = found
+        .items
         .into_iter()
-        .take(usize::try_from(PAGE).unwrap_or(100))
         .map(|row| AuditEventView {
             id: row.id,
             at: row.at,
@@ -140,7 +144,7 @@ async fn events(cloud: &Cloud, filter: &AuditFilter) -> laravel::Result<AuditPag
 
 async fn settings(cloud: &Cloud) -> laravel::Result<AuditSettings> {
     Ok(AuditSettings {
-        retention_days: cloud.identity.audit.retention_days().await?,
+        retention_days: audit_log::retention_days(&mut cloud.base.connection().await?).await?,
     })
 }
 
@@ -148,11 +152,9 @@ pub async fn update_settings(
     cloud: Inject<Cloud>,
     Valid(input): Valid<Retention>,
 ) -> Result<Redirect> {
-    cloud
-        .identity
-        .audit
-        .set_retention_days(input.retention_days)
-        .await?;
+    let mut tx = cloud.base.begin();
+    audit_log::set_retention_days(&mut tx, input.retention_days).await?;
+    tx.commit().await?;
 
     Ok(Redirect::back())
 }

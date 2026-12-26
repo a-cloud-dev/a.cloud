@@ -57,7 +57,6 @@ use backup::Backups;
 use files::Files;
 use groups::Groups;
 use iam::Iam;
-use identity::Audit;
 use identity::Identity;
 use jobs::Jobs;
 use shares::Shares;
@@ -197,8 +196,7 @@ impl Cloud {
         let notices = EventBus::postgres(db.clone());
         let events = EventBus::from_url(&notices, event_bus_url)?;
         let proof = acloud_base::rights::Proof::default();
-        let audit = Audit::new(db.clone());
-        let iam = Iam::new(db.clone(), audit, proof.clone());
+        let iam = Iam::new(db.clone(), proof.clone());
         let files = Files::new(db.clone(), blobs.clone(), iam.clone());
         let users = Users::new(db.clone(), files.gate().clone());
         let identity = Identity::new(db.clone(), users.clone());
@@ -263,7 +261,6 @@ fn build_cloud(base: CoreBase, data: &Path) -> Result<Cloud> {
         notifications,
         proof,
     } = base;
-    let audit = identity.audit.clone();
     Ok(Cloud {
         access: access::Access::new(db.clone(), proof.clone()),
         agents: Agents::new(db.clone(), files.clone()),
@@ -276,14 +273,14 @@ fn build_cloud(base: CoreBase, data: &Path) -> Result<Cloud> {
         events,
         groups: Groups::new(db.clone()),
         home: home_of(&db, &files, &identity),
-        instance: instance::Instance::new(db.clone(), iam.clone(), audit.clone()),
+        instance: instance::Instance::new(db.clone(), iam.clone()),
         iam: iam.clone(),
         profiles: profile::Profiles::new(db.clone()),
         identity,
         jobs: Jobs::new(db.clone()),
         notifications,
         outgoing: outgoing::Outgoing::new(db.clone()),
-        search: search::Search::new(db.clone(), files.clone(), audit),
+        search: search::Search::new(db.clone(), files.clone()),
         shares: Shares::new(db.clone(), files.clone(), iam.clone()),
         teams: Teams::new(db.clone(), files.clone()),
         transfers: transfers::Transfers::default(),

@@ -17,7 +17,6 @@ groups = ["group_members", "groups"]
 home = ["user_preferences"]
 iam = ["iam_rules"]
 identity = [
-    "audit_events",
     "identities",
     "known_devices",
     "login_sessions",

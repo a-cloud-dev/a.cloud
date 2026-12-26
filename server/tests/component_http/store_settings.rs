@@ -1,3 +1,5 @@
+use acloud_base::Ask;
+use acloud_base::audit::search;
 use acloud_core::Cloud;
 use app::support::Account;
 use laravel::testing::prelude::*;
@@ -198,15 +200,15 @@ async fn only_an_administrator_changes_a_setting_and_the_trail_keeps_no_value() 
 
     let (status, body) = save(&world, &world.admin, HARBOUR, json!({ "place": "Kiel" })).await;
     assert!(status < 400, "{body}");
-    let events = world
-        .app
-        .resolve::<Cloud>()
-        .await
-        .identity
-        .audit
-        .search(&Default::default(), 100)
-        .await
-        .expect("the audit trail");
+    let cloud = world.app.resolve::<Cloud>().await;
+    let events = search(
+        &mut cloud.base.connection().await.unwrap(),
+        &Default::default(),
+        &Ask::first(100),
+    )
+    .await
+    .expect("the audit trail")
+    .items;
     let traces: Vec<String> = events
         .iter()
         .filter(|event| event.action == "component.configure")

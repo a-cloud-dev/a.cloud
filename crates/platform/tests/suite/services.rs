@@ -1,5 +1,7 @@
+use acloud_base::Ask;
+use acloud_base::audit::Filter;
+use acloud_base::audit::search;
 use acloud_core::capabilities::SettingValue;
-use acloud_core::identity::AuditFilter;
 use acloud_core::plugins::ComponentGrant;
 use acloud_core::testing::plugin_store::redeclare_default;
 use acloud_runtime::{Error, FaultKind};
@@ -257,14 +259,19 @@ async fn what_plugins_do_can_be_read_in_the_audit_log() {
         ])
         .await;
     assert_eq!(lines[2], "ok:", "{lines:?}");
-    let filter = AuditFilter {
+    let filter = Filter {
         action: Some("component.".into()),
-        ..AuditFilter::default()
+        ..Filter::default()
     };
 
-    let written = env.cloud.identity.audit.search(&filter, 100).await;
+    let written = search(
+        &mut env.cloud.base.connection().await.unwrap(),
+        &filter,
+        &Ask::first(100),
+    )
+    .await;
 
-    let written = written.unwrap();
+    let written = written.unwrap().items;
     let share = written
         .iter()
         .find(|event| event.action == "component.share")

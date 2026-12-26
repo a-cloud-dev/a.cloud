@@ -61,7 +61,7 @@ pub async fn feed(
     user_id: i64,
     language: &str,
 ) -> laravel::Result<NotificationFeed> {
-    let muted = async { muted(&mut *cloud.base.connection().await?, user_id).await }
+    let muted = async { muted(&mut cloud.base.connection().await?, user_id).await }
         .await
         .map_err(failed)?;
     let count_all = muted.is_empty();

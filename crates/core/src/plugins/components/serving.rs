@@ -1,7 +1,7 @@
 use serde_json::json;
 
-use crate::identity::Outcome;
 use crate::secret::unix_now;
+use acloud_base::audit::Outcome;
 
 use super::super::Plugins;
 use super::generations::{Generation, load_graph};

@@ -2,14 +2,16 @@
 
 use crate::backup_cli;
 use crate::support;
+use acloud_base::Ask;
+use acloud_base::audit::search;
 use std::time::Duration;
 
+use acloud_base::audit::Filter;
 use acloud_core::access::{
     AccessDecision, ExposurePolicy, NetworkZone, OutsideUi, TargetKind, files_decision,
     trust_in_zone,
 };
 use acloud_core::files::{Condition, Put};
-use acloud_core::identity::AuditFilter;
 use acloud_core::{CHANNEL_PLUGINS_CHANGED, Cloud};
 use app::support::Account;
 use bytes::Bytes;
@@ -329,16 +331,18 @@ async fn the_console_opens_an_app_that_a_zone_closed_and_the_audit_says_so() {
     assert!(backup_cli::run(&database, data.path(), &["network:open"]));
 
     assert!(is_open_to_the_public(&cloud).await);
-    let opened = AuditFilter {
+    let opened = Filter {
         action: Some("admin.network.open".to_owned()),
         ..Default::default()
     };
-    let rows = cloud
-        .identity
-        .audit
-        .search(&opened, 5)
-        .await
-        .expect("audit");
+    let rows = search(
+        &mut cloud.base.connection().await.unwrap(),
+        &opened,
+        &Ask::first(5),
+    )
+    .await
+    .expect("audit")
+    .items;
     assert_eq!(rows.len(), 1);
     assert_eq!(rows[0].actor_name, "console");
     assert_eq!(rows[0].outcome, "ok");

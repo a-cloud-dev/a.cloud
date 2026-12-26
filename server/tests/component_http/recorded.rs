@@ -1,7 +1,9 @@
+use acloud_base::Ask;
+use acloud_base::audit::search;
 use std::collections::BTreeSet;
 
+use acloud_base::audit::{Filter, Recorded};
 use acloud_core::Cloud;
-use acloud_core::identity::{AuditEvent, AuditFilter};
 use app::identity::trail::RECORDED_BY_THE_CORE;
 use laravel::testing::prelude::*;
 use serde_json::{Value, json};
@@ -108,11 +110,12 @@ async fn calls_of_rules(world: &World) -> Vec<Call> {
     ]
 }
 
-async fn newest(world: &World, count: i64) -> Vec<AuditEvent> {
+async fn newest(world: &World, count: u16) -> Vec<Recorded> {
     let cloud = world.app.resolve::<Cloud>().await;
-    let filter = AuditFilter::default();
-    let found = cloud.identity.audit.search(&filter, count);
-    found.await.expect("audit events")
+    let filter = Filter::default();
+    let mut connection = cloud.base.connection().await.expect("connection");
+    let found = search(&mut connection, &filter, &Ask::first(count));
+    found.await.expect("audit events").items
 }
 
 async fn is_recorded(world: &World, call: Call) -> &'static str {

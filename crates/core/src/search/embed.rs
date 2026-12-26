@@ -1,3 +1,4 @@
+use acloud_base::audit::{Event, Outcome, note};
 use std::future::Future;
 use std::pin::Pin;
 use std::sync::Arc;
@@ -9,7 +10,6 @@ use sqlx::FromRow;
 use super::store::vectors_present;
 use super::text::digest;
 use super::{Kind, Search};
-use crate::identity::{NewAuditEvent, Outcome};
 use crate::secret::unix_now;
 use crate::{Error, Result};
 
@@ -200,20 +200,19 @@ impl Search {
         details.insert("model".to_owned(), change.model.trim().to_owned());
         details.insert("rerank".to_owned(), change.rerank.to_string());
         details.insert("kinds".to_owned(), kinds.join(","));
-        self.audit
-            .record(NewAuditEvent {
-                actor_id: Some(admin),
-                actor_name: String::new(),
-                action: "search.embeddings.configure".to_owned(),
-                outcome: Outcome::Ok,
-                object_type: "search".to_owned(),
-                object_id: "embeddings".to_owned(),
-                object_label: String::new(),
-                ip: String::new(),
-                user_agent: String::new(),
-                details,
-            })
-            .await?;
+        let event = Event {
+            actor_id: Some(admin),
+            actor_name: String::new(),
+            action: "search.embeddings.configure".to_owned(),
+            outcome: Outcome::Ok,
+            object_type: "search".to_owned(),
+            object_id: "embeddings".to_owned(),
+            object_label: String::new(),
+            ip: String::new(),
+            user_agent: String::new(),
+            details,
+        };
+        note(&Db::new(self.db.clone()), event).await?;
         Ok(())
     }
 

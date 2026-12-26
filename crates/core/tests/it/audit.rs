@@ -1,12 +1,12 @@
 use std::collections::BTreeMap;
 
-use acloud_core::identity::{AuditFilter, NewAuditEvent, Outcome};
+use acloud_base::audit::{Event, Filter, Outcome};
 use sqlx::PgPool;
 
 use crate::common::{World, user, world};
 
-fn event(actor: &str, action: &str, outcome: Outcome) -> NewAuditEvent {
-    NewAuditEvent {
+fn event(actor: &str, action: &str, outcome: Outcome) -> Event {
+    Event {
         actor_id: None,
         actor_name: actor.to_owned(),
         action: action.to_owned(),
@@ -20,13 +20,27 @@ fn event(actor: &str, action: &str, outcome: Outcome) -> NewAuditEvent {
     }
 }
 
+async fn all(w: &World, filter: &Filter, limit: u16) -> Vec<Recorded> {
+    let mut connection = w.cloud.base.connection().await.unwrap();
+    let found = audit::search(&mut connection, filter, &Ask::first(limit)).await;
+    found.unwrap().items
+}
+
 async fn log(w: &World, actor: &str, action: &str, outcome: Outcome) -> i64 {
-    w.cloud
-        .identity
-        .audit
-        .record(event(actor, action, outcome))
+    audit::note(&w.cloud.base, event(actor, action, outcome))
         .await
-        .unwrap()
+        .unwrap();
+    all(w, &Filter::default(), 1).await[0].id
+}
+
+async fn retention(w: &World, days: i64) -> acloud_base::Result<()> {
+    let mut tx = w.cloud.base.begin();
+    audit::set_retention_days(&mut tx, days).await?;
+    tx.commit().await
+}
+
+async fn purged(w: &World) -> u64 {
+    audit::purge_expired(&w.cloud.base).await.unwrap()
 }
 
 #[sqlx::test]
@@ -47,13 +61,7 @@ async fn the_log_is_append_only_even_for_the_application_connection(db: PgPool) 
     assert!(update.is_err());
     assert!(delete.is_err());
     assert!(truncate.is_err());
-    let all = w
-        .cloud
-        .identity
-        .audit
-        .search(&AuditFilter::default(), 10)
-        .await
-        .unwrap();
+    let all = all(&w, &Filter::default(), 10).await;
     assert_eq!(all.len(), 1);
     assert_eq!(all[0].action, "auth.login");
 }
@@ -69,16 +77,9 @@ async fn secrets_never_reach_the_log_and_long_values_are_cut(db: PgPool) {
         ("api_key".to_owned(), "k".to_owned()),
         ("method".to_owned(), "x".repeat(500)),
     ]);
-    w.cloud.identity.audit.record(with_secrets).await.unwrap();
+    audit::note(&w.cloud.base, with_secrets).await.unwrap();
 
-    let stored = w
-        .cloud
-        .identity
-        .audit
-        .search(&AuditFilter::default(), 1)
-        .await
-        .unwrap()
-        .remove(0);
+    let stored = all(&w, &Filter::default(), 1).await.remove(0);
     let text = format!("{:?}", stored.details.0);
 
     for secret in ["hunter2", "s3cr3t", "ABCD"] {
@@ -95,70 +96,71 @@ async fn admins_search_by_actor_action_outcome_text_and_time_with_paging(db: PgP
     log(&w, "ann", "auth.login", Outcome::Fail).await;
     log(&w, "bob", "share.create", Outcome::Ok).await;
     let last = log(&w, "bob", "admin.user.update", Outcome::Ok).await;
-    let search = |filter: AuditFilter| {
-        let audit = w.cloud.identity.audit.clone();
-        async move { audit.search(&filter, 50).await.unwrap() }
-    };
+    let search = async |filter: Filter| all(&w, &filter, 50).await;
 
     assert_eq!(
-        search(AuditFilter {
+        search(Filter {
             actor: Some("AN".into()),
-            ..AuditFilter::default()
+            ..Filter::default()
         })
         .await
         .len(),
         2
     );
     assert_eq!(
-        search(AuditFilter {
+        search(Filter {
             action: Some("auth.".into()),
-            ..AuditFilter::default()
+            ..Filter::default()
         })
         .await
         .len(),
         2
     );
     assert_eq!(
-        search(AuditFilter {
+        search(Filter {
             outcome: Some("fail".into()),
-            ..AuditFilter::default()
+            ..Filter::default()
         })
         .await
         .len(),
         1
     );
     assert_eq!(
-        search(AuditFilter {
+        search(Filter {
             text: Some("203.0.113".into()),
-            ..AuditFilter::default()
+            ..Filter::default()
         })
         .await
         .len(),
         4
     );
     assert_eq!(
-        search(AuditFilter {
+        search(Filter {
             object: Some("seven".into()),
-            ..AuditFilter::default()
+            ..Filter::default()
         })
         .await
         .len(),
         4
     );
     assert_eq!(
-        search(AuditFilter {
+        search(Filter {
             from: Some(i64::MAX - 1),
-            ..AuditFilter::default()
+            ..Filter::default()
         })
         .await
         .len(),
         0
     );
-    let older = search(AuditFilter {
-        before_id: Some(last),
-        ..AuditFilter::default()
-    })
-    .await;
+    let mut connection = w.cloud.base.connection().await.unwrap();
+    let from_last = Ask {
+        from: Place::After(Cursor(last.to_string())),
+        limit: 50,
+    };
+    let older = audit::search(&mut connection, &Filter::default(), &from_last)
+        .await
+        .unwrap()
+        .items;
     assert_eq!(older.len(), 3);
     assert!(older.windows(2).all(|pair| pair[0].id > pair[1].id));
 }
@@ -176,24 +178,16 @@ async fn retention_removes_only_old_events_and_zero_keeps_everything(db: PgPool)
         .await
         .unwrap();
     }
-    assert_eq!(w.cloud.identity.audit.retention_days().await.unwrap(), 365);
+    let mut connection = w.cloud.base.connection().await.unwrap();
+    assert_eq!(audit::retention_days(&mut connection).await.unwrap(), 365);
 
-    assert_eq!(w.cloud.identity.audit.purge_expired().await.unwrap(), 1);
-    w.cloud.identity.audit.set_retention_days(30).await.unwrap();
-    assert_eq!(w.cloud.identity.audit.purge_expired().await.unwrap(), 1);
-    w.cloud.identity.audit.set_retention_days(0).await.unwrap();
-    assert_eq!(w.cloud.identity.audit.purge_expired().await.unwrap(), 0);
-    assert!(w.cloud.identity.audit.set_retention_days(-1).await.is_err());
-    assert_eq!(
-        w.cloud
-            .identity
-            .audit
-            .search(&AuditFilter::default(), 10)
-            .await
-            .unwrap()
-            .len(),
-        1
-    );
+    assert_eq!(purged(&w).await, 1);
+    retention(&w, 30).await.unwrap();
+    assert_eq!(purged(&w).await, 1);
+    retention(&w, 0).await.unwrap();
+    assert_eq!(purged(&w).await, 0);
+    assert!(retention(&w, -1).await.is_err());
+    assert_eq!(all(&w, &Filter::default(), 10).await.len(), 1);
 }
 
 #[sqlx::test]
