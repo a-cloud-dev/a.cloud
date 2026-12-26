@@ -109,7 +109,7 @@ export function Timeline({ label, column, scale, today, rows, links = [], marker
         style={sticky(columnWidth, head)}
       >
         <div className="relative" style={{ width: columnWidth + width, height: head + height }}>
-          <Header column={column} columnWidth={columnWidth} scale={scale} window={window} dayWidth={dayWidth} today={today} format={format} todayLabel={t('plugin.timeline.today')} onToday={() => showDay(today)} markers={markers} />
+          <Header column={column} columnWidth={columnWidth} scale={scale} window={window} dayWidth={dayWidth} today={today} format={format} onToday={() => showDay(today)} markers={markers} />
           <div
             data-slot="timeline-body"
             className={cn('relative', hovered !== null && 'cursor-pointer [&_*]:cursor-pointer')}
@@ -155,7 +155,6 @@ export function Timeline({ label, column, scale, today, rows, links = [], marker
                         draft={draft?.id === row.id}
                         drawing={draft?.id === row.id && draft.drawing === true}
                         format={format}
-                        drawLabel={t('plugin.timeline.draw', { title: row.title })}
                         describedBy={helpId}
                         movable={onMove !== undefined}
                         linkable={onLink !== undefined}

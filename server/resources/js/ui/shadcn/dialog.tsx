@@ -1,6 +1,7 @@
 import type { ComponentProps } from 'react'
 import { Dialog as DialogPrimitive } from 'radix-ui'
 import { X } from 'lucide-react'
+import { useT } from '@/i18n'
 import { cn } from './utils'
 
 export function Dialog(props: ComponentProps<typeof DialogPrimitive.Root>) {
@@ -19,7 +20,8 @@ export function DialogOverlay({ className, ...props }: ComponentProps<typeof Dia
   return <DialogPrimitive.Overlay data-slot="dialog-overlay" className={cn('fixed inset-0 z-1300 bg-foreground/25 data-[state=open]:animate-in data-[state=closed]:animate-out', className)} {...props} />
 }
 
-export function DialogContent({ className, children, closeLabel, ...props }: ComponentProps<typeof DialogPrimitive.Content> & { closeLabel?: string }) {
+export function DialogContent({ className, children, cross, ...props }: ComponentProps<typeof DialogPrimitive.Content> & { cross?: 'close' | 'cancel' }) {
+  const t = useT()
   return (
     <DialogPrimitive.Portal>
       <DialogOverlay />
@@ -29,8 +31,8 @@ export function DialogContent({ className, children, closeLabel, ...props }: Com
         {...props}
       >
         {children}
-        {closeLabel ? (
-          <DialogPrimitive.Close data-slot="dialog-close" aria-label={closeLabel} className="absolute top-4 right-4 flex size-dense items-center justify-center rounded-md text-muted-foreground hover:bg-accent hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring/40">
+        {cross ? (
+          <DialogPrimitive.Close data-slot="dialog-close" aria-label={t(`common.${cross}`)} className="absolute top-4 right-4 flex size-dense items-center justify-center rounded-md text-muted-foreground hover:bg-accent hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring/40">
             <X className="size-4" />
           </DialogPrimitive.Close>
         ) : null}

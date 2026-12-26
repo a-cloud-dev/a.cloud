@@ -1,9 +1,8 @@
 import { router, usePoll } from '@inertiajs/react'
-import { useState } from 'react'
 import { httpApi } from '@/http/client'
+import { useRequest } from '@/http/useRequest'
 import type { SearchBackfill } from '@/types/api'
 import { useFormat, useT } from '@/i18n'
-import { failureText } from '@/i18n/serverErrors'
 import { Button } from '@/ui/Button'
 import { Callout } from '@/ui/Callout'
 import { Card } from '@/ui/Card'
@@ -20,21 +19,13 @@ function Watching() {
 export function BackfillCard({ backfill }: { backfill: SearchBackfill }) {
   const t = useT()
   const format = useFormat()
-  const [busy, setBusy] = useState(false)
-  const [error, setError] = useState<string | null>(null)
+  const { busy, error, run } = useRequest()
   const share = backfill.total > 0 ? Math.min(backfill.queued / backfill.total, 1) : 0
-  async function start() {
-    setBusy(true)
-    setError(null)
-    try {
+  const start = () =>
+    run(async () => {
       await httpApi.startSearchBackfill()
       router.reload({ only: ['settings'] })
-    } catch (failure) {
-      setError(failureText(t, failure))
-    } finally {
-      setBusy(false)
-    }
-  }
+    })
   const finished = backfill.finishedAt > 0 && !backfill.running
   return (
     <Card title={t('admin.search.backfill.title')} description={t('admin.search.backfill.body')}>
@@ -44,7 +35,7 @@ export function BackfillCard({ backfill }: { backfill: SearchBackfill }) {
         title={backfill.running ? t('admin.search.backfill.running', { source: backfill.source }) : t('admin.search.backfill.idle')}
         description={finished ? t('admin.search.backfill.done', { when: format.dateTime(backfill.finishedAt), count: format.number(backfill.queued) }) : t('admin.search.backfill.hint')}
       >
-        <Button onClick={start} disabled={busy || backfill.running}>
+        <Button onClick={() => void start()} disabled={busy || backfill.running}>
           {t('admin.search.backfill.start')}
         </Button>
       </SettingRow>

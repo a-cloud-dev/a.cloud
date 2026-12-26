@@ -1,5 +1,5 @@
 import { Suspense, use } from 'react'
-import { useT } from '@/i18n'
+import { useLocale, useT } from '@/i18n'
 import { useFocusRegistry } from './hooks/useFocusRegistry'
 import { useIsPhone } from './hooks/useMediaQuery'
 import { useMinuteClock } from './hooks/useMinuteClock'
@@ -45,12 +45,13 @@ function Schedule(props: ScheduleGridProps) {
   const now = useMinuteClock()
   const registry = useFocusRegistry()
   const t = useT()
+  const locale = useLocale()
   const { view, timeZone: zone, weekStart = 1, hiddenWeekdays = NO_WEEKDAYS, selectedKey = null, newColor = 'blue', onCreate, onChange, onOpen } = props
   const anchor = dayOfIso(props.date)
   const today = dayNumberOf(zoneTable(zone).instantToLocal(now))
   const items = itemsOf(props.entries, zone)
   const itemMap = new Map(items.map((item) => [item.key, item]))
-  const text = { fmt: makeFormatter(props.locale, zone), zone }
+  const text = { fmt: makeFormatter(locale, zone), zone }
   const openItem = (key: string, at: ScheduleAnchor) => onOpen?.(key, besideEntry(key, at))
   const onItemKey = itemKeyHandler({ items, zone, registry, onSelect: props.onSelect, onOpen: openItem, onChange, onDelete: props.onDelete })
   const onEmit = (emit: Emit, at: ScheduleAnchor) => {
@@ -105,7 +106,7 @@ function Schedule(props: ScheduleGridProps) {
   const step = (day: number) => props.onDate?.(formatLocalDate(day))
   return (
     <ScheduleTextContext value={text}>
-      {paged ? <DayPager title={text.fmt.rangeTitle(days[0] ?? anchor, days[days.length - 1] ?? anchor)} earlier={t('plugin.calendar.earlier')} later={t('plugin.calendar.later')} onEarlier={() => step(paged.earlier)} onLater={() => step(paged.later)} /> : null}
+      {paged ? <DayPager title={text.fmt.rangeTitle(days[0] ?? anchor, days[days.length - 1] ?? anchor)} onEarlier={() => step(paged.earlier)} onLater={() => step(paged.later)} /> : null}
       <TimeGrid
         {...shared}
         days={days}

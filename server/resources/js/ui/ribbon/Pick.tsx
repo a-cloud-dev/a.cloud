@@ -45,14 +45,13 @@ export function Pick({ control }: { control: Of<'select'> }) {
 
 export function Count({ control }: { control: Of<'stepper'> }) {
   const { command } = useRibbon()
-  const t = useT()
   const state = useValue(control.id)
   if (state.hidden) return null
   const label = state.label ?? control.label
   return (
     <span data-ribbon-item data-tip={control.tip ?? control.label} className="inline-flex items-center gap-1 text-sm">
       {label}
-      <Stepper label={label} unit={control.unit} value={Number(state.value ?? control.min)} min={control.min} max={control.max} step={control.step} decreaseLabel={t('ribbon.decrease', { label: label })} increaseLabel={t('ribbon.increase', { label: label })} onChange={(next) => command(control.id, String(next))} />
+      <Stepper label={label} unit={control.unit} value={Number(state.value ?? control.min)} min={control.min} max={control.max} step={control.step} onChange={(next) => command(control.id, String(next))} />
     </span>
   )
 }

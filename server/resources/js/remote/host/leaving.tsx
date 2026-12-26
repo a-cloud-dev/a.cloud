@@ -12,7 +12,7 @@ type Props = { asks: (url: URL) => boolean; name?: string; onDiscard: () => void
 
 function Question({ name, onLeave, onStay }: { name?: string; onLeave: () => void; onStay: () => void }) {
   const t = useT()
-  return <ConfirmDialog title={t('plugin.dock.leave.title')} description={name === undefined ? t('plugin.dock.leave.kept') : t('plugin.dock.leave.body', { name })} confirmLabel={t('plugin.dock.leave.confirm')} cancelLabel={t('common.cancel')} onConfirm={onLeave} onCancel={onStay} />
+  return <ConfirmDialog title={t('plugin.dock.leave.title')} description={name === undefined ? t('plugin.dock.leave.kept') : t('plugin.dock.leave.body', { name })} confirmLabel={t('plugin.dock.leave.confirm')} onConfirm={onLeave} onCancel={onStay} />
 }
 
 export function LeaveGuard({ asks, name, onDiscard }: Props) {

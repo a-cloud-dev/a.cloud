@@ -30,7 +30,7 @@ const own: DocNode = {
 }
 
 function open(value: DocNode) {
-  const rich = createRichEngine({ model: compactModel(value), label: 'text', lang: 'en', readOnly: false, compact: true, context: { tocTitle: '', childrenTitle: '', plainCode: '' }, media: embeddedOnly, onChange: () => undefined, onNavigate: () => undefined })
+  const rich = createRichEngine({ model: compactModel(value), label: 'text', lang: 'en', readOnly: false, compact: true, media: embeddedOnly, onChange: () => undefined, onNavigate: () => undefined })
   if (!rich) throw new Error('no engine')
   const host = globalThis.document.createElement('div')
   globalThis.document.body.append(host)

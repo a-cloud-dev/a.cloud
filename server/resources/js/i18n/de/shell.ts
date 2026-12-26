@@ -81,5 +81,4 @@ export const deShell: Record<keyof typeof enShell, string> = {
   'shell.plugins.loading': 'Plugin wird geladen…',
   'shell.hotkeys.ai': 'KI-Assistent öffnen',
   'zone.onlyVia': 'Nur über {zone} verfügbar',
-  'zone.lockedBadge': '{zone} erforderlich',
 }

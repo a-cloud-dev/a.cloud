@@ -21,7 +21,7 @@ export function NameDemo() {
       </Button>
     )
   }
-  return <NameField icon={FileTextIcon} label="Name" initial={name} selectTo={name.lastIndexOf('.')} saveLabel="Save" cancelLabel="Cancel" onSave={save} onCancel={() => setEditing(false)} />
+  return <NameField icon={FileTextIcon} label="Name" initial={name} selectTo={name.lastIndexOf('.')} onSave={save} onCancel={() => setEditing(false)} />
 }
 
 export function ConfirmDemo() {
@@ -42,7 +42,7 @@ export function ConfirmDemo() {
               {`Delete ${file}`}
             </Button>
           }
-          below={asking === file ? <InlineConfirm title={`Delete ${file} forever?`} description="This cannot be undone." confirmLabel="Delete" cancelLabel="Cancel" onConfirm={() => remove(file)} onCancel={() => setAsking(null)} /> : null}
+          below={asking === file ? <InlineConfirm title={`Delete ${file} forever?`} description="This cannot be undone." confirmLabel="Delete" onConfirm={() => remove(file)} onCancel={() => setAsking(null)} /> : null}
         />
       ))}
     </List>

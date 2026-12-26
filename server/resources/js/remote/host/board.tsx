@@ -1,6 +1,5 @@
 import * as v from 'valibot'
 import { contract } from '@a-cloud/ui/contract'
-import { useT } from '@/i18n'
 import { Board } from '@/ui/Board'
 import { Dot } from '@/ui/kit/Dot'
 import { moved } from '@/ui/boardMove'
@@ -11,7 +10,6 @@ type Card = NodeOf<'Board'>['props']['cards'][number]
 type Marked = Card['marks']
 
 export function BoardPart({ session, node }: PartProps<'Board'>) {
-  const t = useT()
   const { label, columns, lanes, selected } = node.props
   const on = sends(session, node)
   const [cards, move] = useMoved<typeof node, Card>(session, node, {
@@ -23,8 +21,6 @@ export function BoardPart({ session, node }: PartProps<'Board'>) {
   return (
     <Board
       label={label}
-      help={t('plugin.board.help')}
-      announce={(card, column, position) => t('plugin.board.target', { card, column, position })}
       columns={columns}
       cards={cards}
       lanes={lanes}

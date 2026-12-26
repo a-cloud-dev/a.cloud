@@ -29,8 +29,7 @@ export function TotpSetup({ setup, onClose }: Props) {
     )
   return (
     <Dialog
-      open
-      onOpenChange={(open) => (open ? undefined : onClose())}
+      onClose={onClose}
       title={t('twofactor.totp.start')}
       width={560}
       actions={

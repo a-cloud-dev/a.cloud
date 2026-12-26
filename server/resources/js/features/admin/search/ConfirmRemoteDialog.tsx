@@ -22,7 +22,7 @@ type Props = { endpoint: string; initial: SearchKind[]; busy: boolean; onConfirm
 export function ConfirmRemoteDialog({ endpoint, initial, busy, onConfirm, onCancel }: Props) {
   const t = useT()
   return (
-    <Dialog open onOpenChange={(open) => (open ? undefined : onCancel())} title={t('admin.search.confirm.title')} description={t('admin.search.confirm.body', { endpoint })} width={520}>
+    <Dialog onClose={onCancel} title={t('admin.search.confirm.title')} description={t('admin.search.confirm.body', { endpoint })} width={520}>
       <RemoteConfirmation endpoint={endpoint} initial={initial} busy={busy} onConfirm={onConfirm} onCancel={onCancel} />
     </Dialog>
   )

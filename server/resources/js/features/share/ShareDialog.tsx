@@ -2,7 +2,7 @@ import { useState } from 'react'
 import type { FileEntry, Role, ShareView } from '@/types/api'
 import { httpApi } from '@/http/client'
 import { urls, withQuery } from '@/http/url'
-import { useLocale, useT } from '@/i18n'
+import { useT } from '@/i18n'
 import { toApiTime } from '@/i18n/format'
 import { AccessDialog, type AccessEntry, type AccessLinkChange } from '@/ui/AccessDialog'
 import { copyLink } from '@/ui/dom/clipboard'
@@ -35,7 +35,6 @@ function changesOf(change: Exclude<AccessLinkChange, { kind: 'open' }>): Changes
 
 export default function ShareDialog({ entry, onClose }: Props) {
   const t = useT()
-  const locale = useLocale()
   const list = useShareList(entry.id)
   const [query, setQuery] = useState('')
   const [role, setRole] = useState<Role>('viewer')
@@ -76,7 +75,6 @@ export default function ShareDialog({ entry, onClose }: Props) {
   return (
     <AccessDialog
       title={t('share.title', { name: entry.name })}
-      locale={locale}
       state={list.loaded ? 'ready' : 'loading'}
       roles={roleOptions(t)}
       owner={{ key: 'owner', name: entry.owner.displayName, note: entry.owner.username, picture: 'person' }}

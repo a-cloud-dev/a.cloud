@@ -47,8 +47,8 @@ export default defineConfig({
     fsModuleCache: false,
     testTimeout: 90_000,
     projects: [
-      { extends: true, test: { name: 'node', css: { include: [/@fontsource/] }, include: ['resources/js/**/*.test.ts', 'resources/js/**/*.test.tsx', 'eslint/**/*.test.ts'], exclude: ['**/node_modules/**', '**/*.wasm.test.ts', '**/*.wasm.test.tsx', '**/*.dom.test.tsx'], environment: 'node', setupFiles: ['resources/js/i18n/test-setup.ts', 'resources/js/ui/schedule/test-setup.ts'] } },
-      { extends: true, test: { name: 'dom', include: ['resources/js/**/*.dom.test.tsx'], environment: 'happy-dom', setupFiles: ['resources/js/i18n/test-setup.ts'] } },
+      { extends: true, test: { name: 'node', css: { include: [/@fontsource/] }, include: ['resources/js/**/*.test.ts', 'resources/js/**/*.test.tsx', 'eslint/**/*.test.ts'], exclude: ['**/node_modules/**', '**/*.wasm.test.ts', '**/*.wasm.test.tsx', '**/*.dom.test.tsx'], environment: 'node', setupFiles: ['resources/js/i18n/test-setup.ts', 'resources/js/test-head.ts', 'resources/js/ui/schedule/test-setup.ts'] } },
+      { extends: true, test: { name: 'dom', include: ['resources/js/**/*.dom.test.tsx'], environment: 'happy-dom', setupFiles: ['resources/js/i18n/test-setup.ts', 'resources/js/test-head.ts'] } },
     ],
   },
 })

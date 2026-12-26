@@ -236,11 +236,6 @@ pub async fn activate(cloud: &Cloud, artifacts: &[ArtifactRef]) -> i64 {
     generation.generation
 }
 
-fn stores(cloud: &Cloud, limits: StoreLimits) -> Stores {
-    let (db, owner) = (cloud.db.clone(), cloud.owner.clone());
-    Stores::new(db, owner, Arc::new(TestVault), limits)
-}
-
 impl Env {
     pub async fn as_user(&self, user: i64, step: &[&str]) -> String {
         let call = self.invocation(NOTES, user, "main", &[step]);
@@ -288,7 +283,8 @@ impl Env {
         let bob = user(&cloud, "bob", "Bob", false).await;
         let artifacts = [install(&cloud, NOTES).await, install(&cloud, OTHER).await];
         let generation = activate(&cloud, &artifacts).await;
-        let sql = stores(&cloud, sql_limits);
+        let (db, owner) = (cloud.db.clone(), cloud.owner.clone());
+        let sql = Stores::new(db, owner, Arc::new(TestVault), sql_limits);
         let capabilities = Capabilities::new(cloud.db.clone())
             .with_proof(cloud.plugins.proof())
             .with_blobs(cloud.blobs.clone())

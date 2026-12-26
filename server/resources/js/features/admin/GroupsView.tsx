@@ -50,7 +50,6 @@ export function GroupsView({ groups }: { groups: GroupView[] }) {
             placeholder={t('admin.groups.name')}
             icon={UsersRoundIcon}
             saveLabel={t('admin.groups.create')}
-            cancelLabel={t('common.cancel')}
             onCancel={() => setCreating(false)}
             onSave={create}
           />
@@ -80,7 +79,6 @@ export function GroupsView({ groups }: { groups: GroupView[] }) {
                     title={t('admin.groups.deleteTitle', { name: group.name })}
                     description={t('admin.groups.deleteBody')}
                     confirmLabel={t('admin.users.delete')}
-                    cancelLabel={t('common.cancel')}
                     onCancel={() => setRemoving(null)}
                     onConfirm={() => router.delete(`/admin/groups/${group.id}`, { preserveScroll: true, onSuccess: () => setRemoving(closes(removing)) })}
                   />

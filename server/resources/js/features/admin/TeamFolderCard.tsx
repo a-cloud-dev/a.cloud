@@ -54,7 +54,6 @@ export function TeamFolderCard({ folder, groups }: { folder: TeamFolderView; gro
           title={t('admin.teams.purgeTitle', { name: folder.name })}
           description={t('admin.teams.purgeBody')}
           confirmLabel={t('admin.teams.purge')}
-          cancelLabel={t('common.cancel')}
           onCancel={() => setDialog(null)}
           onConfirm={() => router.delete(`/admin/team-folders/${folder.id}/purge`, { ...keep, onSuccess: () => setDialog(closes(dialog)) })}
         />

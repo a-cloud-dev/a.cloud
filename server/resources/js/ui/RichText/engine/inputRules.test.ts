@@ -9,7 +9,7 @@ import { richNodes } from '../blocks/nodes'
 import { createSchema } from '../schema'
 import { typingRules } from './inputRules'
 
-const context = { lang: 'en', readOnly: false, tocTitle: '', childrenTitle: '', plainCode: 'Plain', children: () => [] }
+const context = { lang: 'en', readOnly: false }
 const schema = createSchema((src) => src, richNodes(context))
 
 function typed(text: string, before = ''): EditorView {

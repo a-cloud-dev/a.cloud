@@ -1,7 +1,6 @@
 import { use, useState } from 'react'
 import * as v from 'valibot'
 import { contract, type PropsOf } from '@a-cloud/ui/contract'
-import { useLocale } from '@/i18n'
 import { focusEntry, withRoom } from '@/ui/schedule/beside'
 import { Popover } from '@/ui/Popover'
 import { cn } from '@/ui/shadcn/utils'
@@ -30,7 +29,6 @@ export default function RemoteCalendar({ session, node, children: card = [] }: P
   const { id, props, events } = node
   const filled = use(Filled)
   const on = sends(session, node)
-  const locale = useLocale()
   const listens = (name: string) => events.includes(name)
   const [asked, ask] = useDraft(session, id, props.date, listens('date'), 'date')
   const [stepped, setStepped] = useState<string | null>(null)
@@ -61,7 +59,6 @@ export default function RemoteCalendar({ session, node, children: card = [] }: P
         entries={entries.map((entry) => entryOf(entry, listens('change') || listens('delete')))}
         timeZone={props.timeZone ?? Intl.DateTimeFormat().resolvedOptions().timeZone}
         secondTimeZone={props.secondTimeZone}
-        locale={locale}
         selectedKey={selected}
         draft={props.draft ? { ...spanOf(props.draft), title: props.draft.title, color: props.draft.signal ?? 'blue' } : null}
         suggestion={props.suggestion ? spanOf(props.suggestion) : null}

@@ -24,6 +24,9 @@
         {% else %}
         {{ vite("resources/js/app.tsx", "resources/js/pages/" ~ page.component ~ ".tsx", texts ~ "/base.ts") }}
         {% endif %}
+        {% if page.props.me %}
+        {{ vite("resources/js/layouts/SuiteLayout.tsx") }}
+        {% endif %}
         {{ inertia_head }}
     </head>
     <body>

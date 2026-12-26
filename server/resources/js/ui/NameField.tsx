@@ -1,4 +1,5 @@
 import { useId, useRef, useState, type KeyboardEvent, type ReactElement } from 'react'
+import { useT } from '@/i18n'
 import { CheckIcon, XIcon } from 'lucide-react'
 import { IconButton } from './Button'
 import { useOutsideClick } from './hooks/useOutsideClick'
@@ -17,15 +18,15 @@ type Props = {
   creates?: boolean
   problem?: string
   waiting?: boolean
-  saveLabel: string
-  cancelLabel: string
+  saveLabel?: string
   onSave: (name: string) => Problem | Promise<Problem>
   onCancel: () => void
 }
 
 type State = { typed: string | null; error: string | null; busy: boolean }
 
-export function NameField({ label, initial = '', placeholder, icon, selectTo, creates = false, problem, waiting = false, saveLabel, cancelLabel, onSave, onCancel }: Props) {
+export function NameField({ label, initial = '', placeholder, icon, selectTo, creates = false, problem, waiting = false, saveLabel, onSave, onCancel }: Props) {
+  const t = useT()
   const [state, setState] = useState<State>({ typed: null, error: null, busy: false })
   const box = useRef<HTMLDivElement>(null)
   const sending = useRef(false)
@@ -78,8 +79,8 @@ export function NameField({ label, initial = '', placeholder, icon, selectTo, cr
         onChange={(event) => setState({ ...state, typed: event.target.value, error: null })}
         className={cn(inputClass, 'h-dense flex-1 px-2 text-sm')}
       />
-      <IconButton small icon={CheckIcon} label={saveLabel} disabled={state.busy || waiting || name === ''} onClick={() => void save()} />
-      <IconButton small icon={XIcon} label={cancelLabel} onClick={onCancel} />
+      <IconButton small icon={CheckIcon} label={saveLabel ?? t('common.save')} disabled={state.busy || waiting || name === ''} onClick={() => void save()} />
+      <IconButton small icon={XIcon} label={t('common.cancel')} onClick={onCancel} />
       {shown ? (
         <p id={note} role="alert" className="absolute top-full left-0 z-20 mt-1 rounded-md border border-destructive bg-popover px-2 py-1 text-xs text-destructive shadow-md">
           {shown}

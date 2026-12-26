@@ -1,9 +1,9 @@
-import { useReducer, type FormEvent } from 'react'
+import type { FormEvent } from 'react'
 import { router } from '@inertiajs/react'
 import { httpApi } from '@/http/client'
+import { useRequest } from '@/http/useRequest'
 import type { CreatedInvitation, GroupView } from '@/types/api'
 import { useT } from '@/i18n'
-import { failureText } from '@/i18n/serverErrors'
 import { Button } from '@/ui/Button'
 import { Callout } from '@/ui/Callout'
 import { CopyField } from '@/ui/CopyField'
@@ -14,31 +14,14 @@ import { quotaToBytes } from '../adminDialogState'
 
 const DAYS = [1, 7, 14, 30] as const
 
-type State = { error: string | null; busy: boolean; created: CreatedInvitation | null }
-type Event = { type: 'start' } | { type: 'failed'; error: string } | { type: 'created'; result: CreatedInvitation }
-
-const initial: State = { error: null, busy: false, created: null }
-
-function reduce(state: State, event: Event): State {
-  switch (event.type) {
-    case 'start':
-      return { ...state, busy: true, error: null }
-    case 'failed':
-      return { ...state, busy: false, error: event.error }
-    case 'created':
-      return { ...state, busy: false, created: event.result }
-  }
-}
-
 export function InviteDialog({ groups, onClose }: { groups: GroupView[]; onClose: () => void }) {
   const t = useT()
-  const [{ error, busy, created }, dispatch] = useReducer(reduce, initial)
-  async function submit(event: FormEvent<HTMLFormElement>): Promise<void> {
+  const { result: created, error, busy, run } = useRequest<CreatedInvitation>()
+  function submit(event: FormEvent<HTMLFormElement>): void {
     event.preventDefault()
     const data = new FormData(event.currentTarget)
-    dispatch({ type: 'start' })
-    try {
-      const result = await httpApi.createInvitation({
+    void run(async () => {
+      const made = await httpApi.createInvitation({
         email: String(data.get('email') ?? '').trim(),
         displayName: String(data.get('displayName') ?? '').trim(),
         groupIds: groups.filter((group) => data.get(`group-${group.id}`) !== null).map((group) => group.id),
@@ -47,16 +30,14 @@ export function InviteDialog({ groups, onClose }: { groups: GroupView[]; onClose
       })
       router.reload({ only: ['invitations'] })
       notify(t('admin.invite.created'))
-      dispatch({ type: 'created', result })
-    } catch (failure) {
-      dispatch({ type: 'failed', error: failureText(t, failure) })
-    }
+      return made
+    })
   }
   return (
-    <Dialog open onOpenChange={(open) => (open ? undefined : onClose())} title={t('admin.invite.title')} description={created ? undefined : t('admin.invite.lead')} width={520}>
+    <Dialog onClose={onClose} title={t('admin.invite.title')} description={created ? undefined : t('admin.invite.lead')} width={520}>
       {created ? (
         <div className="grid gap-3">
-          <CopyField label={t('admin.invite.link')} value={created.link} copyLabel={t('common.copy')} copiedLabel={t('common.copied')} failedLabel={t('error.generic')} />
+          <CopyField label={t('admin.invite.link')} value={created.link} />
           <Callout title={t('admin.invite.link')}>{t('admin.invite.linkNote')}</Callout>
           <DialogActions>
             <Button variant="filled" onClick={onClose}>

@@ -1,11 +1,1 @@
-import { Head } from '@inertiajs/react'
-import { SetupForm } from '@/features/auth'
-
-export default function Setup() {
-  return (
-    <>
-      <Head title="a.cloud" />
-      <SetupForm />
-    </>
-  )
-}
+export { SetupForm as default } from '@/features/auth/SetupForm'
