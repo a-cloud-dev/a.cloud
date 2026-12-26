@@ -1,16 +1,28 @@
 use acloud_api::{IdentityView, NoticeView, PasskeyView, SecurityOverview, SsoButton};
 use acloud_core::Cloud;
-use laravel::inertia::{self, Page, props};
+use laravel::inertia::{self, Page};
 use laravel::prelude::*;
+
+use serde_json::{Value, json};
 
 use crate::http::Result;
 use crate::support::Account;
+use crate::support::props::lazy_page;
 
 pub async fn show(
     Authenticated(account): Authenticated<Account>,
     cloud: Inject<Cloud>,
 ) -> Result<Page> {
-    let user_id = account.user.id;
+    Ok(inertia::render(
+        "account/Security",
+        lazy_page(
+            &["security"],
+            security_data(Cloud::clone(&cloud), account.user.id),
+        ),
+    ))
+}
+
+async fn security_data(cloud: Cloud, user_id: i64) -> Result<Value> {
     let totp = cloud.identity.factors.totp(user_id).await?;
     let security = SecurityOverview {
         has_password: cloud.identity.links.has_password(user_id).await?,
@@ -30,7 +42,7 @@ pub async fn show(
         linkable: linkable(&cloud).await?,
     };
 
-    Ok(inertia::render("account/Security", props! { security }))
+    Ok(json!({ "security": security }))
 }
 
 async fn identities(cloud: &Cloud, user_id: i64) -> Result<Vec<IdentityView>> {

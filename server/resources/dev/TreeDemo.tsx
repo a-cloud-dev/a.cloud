@@ -1,13 +1,8 @@
 import { useState } from 'react'
 import { later } from '@/ui/timers'
-import { SortableTree, type SortableTreeLabels, type TreeMove, type TreeNode } from '@/ui/SortableTree'
+import { SortableTree, type TreeMove, type TreeNode } from '@/ui/SortableTree'
 
 export type Say = (name: string, value: unknown) => void
-
-const TEXTS: Record<'en' | 'de', SortableTreeLabels> = {
-  en: { tree: 'Pages', expand: 'Expand', collapse: 'Collapse', untitled: 'Untitled', addChild: 'Add child page', moveKeys: 'Shift and the arrow keys move a page' },
-  de: { tree: 'Seiten', expand: 'Aufklappen', collapse: 'Zuklappen', untitled: 'Ohne Titel', addChild: 'Unterseite anlegen', moveKeys: 'Umschalt und die Pfeiltasten verschieben eine Seite' },
-}
 
 function start(isGerman: boolean): TreeNode[] {
   const name = (en: string, de: string) => (isGerman ? de : en)
@@ -41,7 +36,7 @@ export function TreeDemo({ isGerman, say }: { isGerman: boolean; say: Say }) {
         nodes={nodes}
         openKeys={view.open}
         currentKey={view.current}
-        labels={TEXTS[isGerman ? 'de' : 'en']}
+        label={isGerman ? 'Seiten' : 'Pages'}
         onOpen={(current) => {
           say('open', current)
           setView((now) => ({ ...now, current }))

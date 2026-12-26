@@ -6,6 +6,7 @@ use std::sync::{Arc, Mutex};
 use acloud_core::Cloud;
 use acloud_core::testing::aging;
 use app::services::Relay;
+use app::support::Account;
 use laravel::testing::prelude::*;
 use rustls::pki_types::{CertificateDer, PrivateKeyDer};
 use serde_json::{Value, json};
@@ -138,10 +139,20 @@ impl MailServer {
             .acting_as(&admin)
             .json(form("localhost", self.port, "relay-user", Some(SECRET)))
             .await
-            .assert_ok();
+            .assert_redirect();
         let cloud = app.resolve::<Cloud>().await;
         Relay::new((*cloud).clone(), "https://cloud.example.org").trusting(self.certificate.clone())
     }
+}
+
+async fn save(app: &Application, admin: &Account, form: Value) {
+    app.put(PAGE)
+        .acting_as(admin)
+        .from(PAGE)
+        .json(form)
+        .header("accept", support::VISIT)
+        .await
+        .assert_redirect_back_without_errors();
 }
 
 #[laravel::test(app = support::app)]
@@ -164,41 +175,47 @@ async fn only_administrators_reach_the_mail_server(app: Application) {
 #[laravel::test(app = support::app)]
 async fn the_password_is_stored_sealed_never_shown_and_kept_for_the_same_login(app: Application) {
     let admin = support::member(&app, "root", true).await;
-    let saved = app
-        .put(PAGE)
-        .acting_as(&admin)
-        .json(form("SMTP-Relay.brevo.com.", 587, "first", Some(SECRET)))
-        .await;
-    saved.assert_ok();
-    assert_eq!(saved.json()["host"], "smtp-relay.brevo.com");
-    assert_eq!(saved.json()["hasPassword"], true);
-    assert!(!saved.text().contains(SECRET));
+    save(
+        &app,
+        &admin,
+        form("SMTP-Relay.brevo.com.", 587, "first", Some(SECRET)),
+    )
+    .await;
     let cloud = app.resolve::<Cloud>().await;
     let raw = acloud_core::testing::settings::stored(&cloud.base, "outgoing.server")
         .await
         .expect("read");
     assert!(!raw.expect("stored").contains(SECRET));
     let page = app.get(PAGE).acting_as(&admin).await;
-    page.assert_ok();
+    page.assert_ok()
+        .assert_inertia()
+        .equals("server.host", "smtp-relay.brevo.com")
+        .equals("server.hasPassword", true);
     assert!(!page.text().contains(SECRET));
 
-    let kept = app
-        .put(PAGE)
+    save(
+        &app,
+        &admin,
+        form("smtp-relay.brevo.com", 465, "first", None),
+    )
+    .await;
+    app.get(PAGE)
         .acting_as(&admin)
-        .json(form("smtp-relay.brevo.com", 465, "first", None))
-        .await;
-    kept.assert_ok();
-    assert_eq!(kept.json()["hasPassword"], true);
+        .await
+        .assert_inertia()
+        .equals("server.port", 465)
+        .equals("server.hasPassword", true);
     for changed in [
         form("smtp-relay.brevo.com", 465, "second", None),
         form("elsewhere.example.org", 465, "first", None),
     ] {
         app.put(PAGE)
             .acting_as(&admin)
-            .header("Accept", "application/json")
+            .from(PAGE)
             .json(changed)
+            .header("accept", support::VISIT)
             .await
-            .assert_status(422);
+            .assert_redirect_back_with_errors(&["password"]);
     }
 }
 
@@ -207,21 +224,30 @@ async fn a_wrong_host_or_sender_is_refused_and_no_user_name_means_no_login(app: 
     let admin = support::member(&app, "root", true).await;
     let mut no_sender = form("relay.example.org", 587, "", None);
     no_sender["sender"] = json!("nobody");
-    for refused in [form("not a host", 587, "", None), no_sender] {
+    for (field, refused) in [
+        ("host", form("not a host", 587, "", Some(SECRET))),
+        ("sender", no_sender),
+    ] {
         app.put(PAGE)
             .acting_as(&admin)
-            .header("Accept", "application/json")
+            .from(PAGE)
             .json(refused)
+            .header("accept", support::VISIT)
             .await
-            .assert_status(422);
+            .assert_redirect_back_with_errors(&[field])
+            .assert_session_missing_input("password");
     }
-    let open = app
-        .put(PAGE)
+    save(
+        &app,
+        &admin,
+        form("relay.example.org", 25, "", Some(SECRET)),
+    )
+    .await;
+    app.get(PAGE)
         .acting_as(&admin)
-        .json(form("relay.example.org", 25, "", Some(SECRET)))
-        .await;
-    open.assert_ok();
-    assert_eq!(open.json()["hasPassword"], false);
+        .await
+        .assert_inertia()
+        .equals("server.hasPassword", false);
 }
 
 #[laravel::test(app = support::app)]
@@ -230,21 +256,36 @@ async fn the_test_needs_a_server_and_says_why_one_does_not_answer(app: Applicati
     let to = json!({"to": "ann@example.org"});
     app.post(PROBE)
         .acting_as(&admin)
-        .header("Accept", "application/json")
+        .from(PAGE)
         .json(to.clone())
+        .header("accept", support::VISIT)
         .await
-        .assert_status(422);
-    app.put(PAGE)
+        .assert_redirect_back_with_errors(&["server"]);
+    save(&app, &admin, form("localhost", 1, "", None)).await;
+    let probe = app
+        .post(PROBE)
         .acting_as(&admin)
-        .json(form("localhost", 1, "", None))
+        .from(PAGE)
+        .json(to)
+        .header("accept", support::VISIT)
+        .await;
+    probe.assert_redirect_back_without_errors();
+    let page = app
+        .get(PAGE)
+        .acting_as(&admin)
+        .with_cookies_from(&probe)
+        .await;
+    page.assert_inertia().flash("sendingTest.ok", false);
+    assert!(
+        page.text().contains("localhost did not answer"),
+        "{}",
+        page.text()
+    );
+    app.delete(PAGE)
+        .acting_as(&admin)
+        .from(PAGE)
         .await
-        .assert_ok();
-    let tested = app.post(PROBE).acting_as(&admin).json(to).await;
-    tested.assert_ok();
-    assert_eq!(tested.json()["ok"], false);
-    let message = tested.json()["message"].to_string();
-    assert!(message.contains("localhost did not answer"), "{message}");
-    app.delete(PAGE).acting_as(&admin).await.assert_no_content();
+        .assert_redirect_back();
     let cloud = app.resolve::<Cloud>().await;
     assert!(cloud.outgoing.server().await.expect("read").is_none());
 }
@@ -327,14 +368,21 @@ async fn a_server_with_an_unknown_certificate_gets_nothing(app: Application) {
     server.is_set_up(&app).await;
     let admin = support::member(&app, "second", true).await;
 
-    let tested = app
+    let probe = app
         .post(PROBE)
         .acting_as(&admin)
+        .from(PAGE)
         .json(json!({"to": "ann@example.org"}))
+        .header("accept", support::VISIT)
         .await;
+    probe.assert_redirect_back_without_errors();
 
-    tested.assert_ok();
-    assert_eq!(tested.json()["ok"], false);
+    app.get(PAGE)
+        .acting_as(&admin)
+        .with_cookies_from(&probe)
+        .await
+        .assert_inertia()
+        .flash("sendingTest.ok", false);
     let seen = server.seen();
     assert!(seen.iter().all(|line| line.starts_with("open")), "{seen:?}");
 }

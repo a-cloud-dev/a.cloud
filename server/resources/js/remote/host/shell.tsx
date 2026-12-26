@@ -7,15 +7,16 @@ import { useT } from '@/i18n'
 import { cn } from '@/ui/cn'
 import { Avatar } from '@/ui/Avatar'
 import { IconButton, IconLink } from '@/ui/Button'
-import { targetOf } from '@/ui/hooks/outside'
+import { targetOf } from '@/ui/dom/outside'
 import { linkOf } from './linkOf.ts'
-import { useAppBar, useAppFilled, useAppNav, useAppPrimary, useAppSettings } from '@/ui/hooks/appBar'
+import { useAppBar, useBarPart, useAppNav, useAppPrimary, useAppSettings } from '@/ui/appBar'
 import { PageHeading } from '@/ui/PageHeading'
 import { PageGuard } from './leaving.tsx'
 import { useIsPhone } from '@/ui/hooks/useMediaQuery'
 import { useBackCloses } from '@/ui/hooks/useBackCloses'
-import { useAtFirstDraw, useUnasked } from '@/ui/hooks/useUnasked'
-import { NAV_SLOT, useSlot } from '@/ui/hooks/slot'
+import { useCreated } from '@/ui/hooks/useCreated'
+import { useUnasked } from '@/remote/host/useUnasked'
+import { NAV_SLOT, useSlot } from '@/ui/slot'
 import { NavItem } from '@/ui/NavItem'
 import { NavSection } from '@/ui/kit/NavSection'
 import { TabLinks } from '@/ui/kit/TabLinks'
@@ -23,6 +24,7 @@ import { Page, PageWidth } from '@/ui/Page'
 import { Tabs } from '@/ui/Tabs'
 import { PLUGIN_ICON_GLYPHS } from '@/ui/pluginIcons'
 import { SidePane, useSidePane } from '@/ui/SidePane'
+import { sends, type NodeOf, type PartProps } from './part.ts'
 import type { Session } from './session.ts'
 import { Filled, OwnHeading } from './named.ts'
 import { useNavTold } from './navTold.ts'
@@ -37,9 +39,6 @@ import { PageSearch } from './pageSearch.tsx'
 import { LINES_TOUCH } from '@/ui/lineField'
 import { ROUND_ACTION_ROOM } from '@/ui/RoundAction'
 
-type Of<K extends TreeNode['type']> = Extract<TreeNode, { type: K }>
-type Shell<K extends TreeNode['type']> = { session: Session; node: Of<K>; children?: ReactNode }
-
 const OpenedWith = createContext<ReadonlyArray<number | string>>([])
 const PanelInPlace = createContext(true)
 const PANEL = { default: 400, min: 320, max: 720 }
@@ -48,15 +47,14 @@ const OUT_OF_FLOW: ReadonlySet<TreeNode['type'] | undefined> = new Set(['AppHead
 const SCROLLS_ITSELF: ReadonlySet<TreeNode['type'] | undefined> = new Set(['Surface', 'Calendar'])
 const FRAMED: ReadonlyArray<TreeNode['type'] | undefined> = ['AppHeader', 'SidePanel', 'ListColumn', 'Ribbon', 'FileBar']
 
-export function PageFrame({ session, node, parts: all }: { session: Session; node: Of<'Page'>; parts: ReadonlyArray<{ type: TreeNode['type'] | undefined; element: ReactNode }> }) {
+export function PageFrame({ session, node, parts: all }: { session: Session; node: NodeOf<'Page'>; parts: ReadonlyArray<{ type: TreeNode['type'] | undefined; element: ReactNode }> }) {
   const parts = all.filter((part) => part.type !== 'NavSection')
   const settings = node.props.settings === undefined ? null : session.link(node.props.settings)
-  const acts = node.events.includes('settings')
-  useAppSettings(acts ? () => void session.emit(node.id, 'settings', null) : settings === null ? null : () => router.visit(settings))
+  useAppSettings(sends(session, node)('settings') ?? (settings === null ? null : () => router.visit(settings)))
   const of = (type: TreeNode['type']) => parts.filter((part) => part.type === type).map((part) => part.element)
   const header = of('AppHeader')
   const panels = of('SidePanel')
-  const openedWith = useAtFirstDraw(node.children)
+  const openedWith = useCreated(() => node.children)
   const listed = node.children.map((child) => (typeof child === 'number' ? session.node(child) : undefined)).find((child) => child?.type === 'ListColumn')
   const column = listed?.type === 'ListColumn' ? listed : undefined
   const phone = useIsPhone()
@@ -73,7 +71,7 @@ export function PageFrame({ session, node, parts: all }: { session: Session; nod
   const inFlow = node.children.filter((child, index): child is number => typeof child === 'number' && !OUT_OF_FLOW.has(all[index]?.type))
   const sole = inFlow.length === 1 ? session.node(inFlow[0] ?? 0) : undefined
   const fill = node.props.fill === true || fileBar.length > 0 || (header.length === 0 && sole?.type === 'Surface' && sole.props.height === 'fill')
-  useAppFilled(fill)
+  useBarPart('filled', fill)
   useAppNav(useNavTold(session, node.id), (id) => void session.emit(id, 'press', null))
   if (session.state().standing) return parts.map((part) => part.element)
   const filled = (
@@ -128,7 +126,7 @@ export function PageFrame({ session, node, parts: all }: { session: Session; nod
   )
 }
 
-export function TabsPart({ session, node }: Shell<'Tabs'>) {
+export function TabsPart({ session, node }: PartProps<'Tabs'>) {
   const { label, items, active } = node.props
   const links = items.flatMap((item) => {
     const href = item.to === undefined ? null : session.link(item.to)
@@ -138,11 +136,12 @@ export function TabsPart({ session, node }: Shell<'Tabs'>) {
   return <Tabs label={label} value={active ?? ''} tabs={items} divided={false} onChange={(id) => void session.emit(node.id, 'change', id)} />
 }
 
-export function NavSectionPart({ session, node, children }: Shell<'NavSection'>) {
+export function NavSectionPart({ session, node, children }: PartProps<'NavSection'>) {
   const target = useSlot(NAV_SLOT)
   const { strip } = useAppBar()
   const { title, action } = node.props
-  const add = action !== undefined && node.events.includes('action') ? <IconButton small icon={PlusIcon} label={action} onClick={() => void session.emit(node.id, 'action', null)} /> : undefined
+  const act = sends(session, node)('action')
+  const add = action !== undefined && act ? <IconButton small icon={PlusIcon} label={action} onClick={act} /> : undefined
   return target === null
     ? null
     : createPortal(
@@ -155,22 +154,22 @@ export function NavSectionPart({ session, node, children }: Shell<'NavSection'>)
       )
 }
 
-export function NavItemPart({ session, node }: Shell<'NavItem'>) {
+export function NavItemPart({ session, node }: PartProps<'NavItem'>) {
   const { label, to, icon, colour, active, pressed } = node.props
   const href = linkOf(session, to) ?? undefined
-  const press = node.events.includes('press') ? () => void session.emit(node.id, 'press', null) : undefined
+  const press = sends(session, node)('press')
   if (href === undefined && !press) return null
   const leading = colour ? <Avatar name={label} color={colour} square size={SQUARE_SIZE} /> : PLUGIN_ICON_GLYPHS[icon ?? 'list']
   return <NavItem href={href} onPress={press} pressed={pressed} label={label} icon={leading} active={active ?? false} count={node.props.count} strong={node.props.strong} prefetch={false} />
 }
 
-export function NavActionPart({ session, node }: Shell<'NavAction'>) {
-  const listens = node.events.includes('press')
-  useAppPrimary(listens ? { label: node.props.label, icon: PLUGIN_ICON_GLYPHS[node.props.icon ?? 'plus'], run: () => void session.emit(node.id, 'press', null) } : null)
+export function NavActionPart({ session, node }: PartProps<'NavAction'>) {
+  const run = sends(session, node)('press')
+  useAppPrimary(run ? { label: node.props.label, icon: PLUGIN_ICON_GLYPHS[node.props.icon ?? 'plus'], run } : null)
   return null
 }
 
-export function IconButtonPart({ session, node }: Shell<'IconButton'>) {
+export function IconButtonPart({ session, node }: PartProps<'IconButton'>) {
   const { icon, label, pressed, disabled, to, copy } = node.props
   const copyGiven = useCopy(session)
   const listens = node.events.includes('press')
@@ -194,8 +193,8 @@ export function IconButtonPart({ session, node }: Shell<'IconButton'>) {
   )
 }
 
-export function SidePanelPart({ session, node, children }: Shell<'SidePanel'>) {
-  const close = node.events.includes('close') ? () => void session.emit(node.id, 'close', null) : undefined
+export function SidePanelPart({ session, node, children }: PartProps<'SidePanel'>) {
+  const close = sends(session, node)('close')
   const pane = useSidePane(PANEL, close !== undefined)
   return (
     <>
@@ -209,7 +208,7 @@ export function SidePanelPart({ session, node, children }: Shell<'SidePanel'>) {
   )
 }
 
-type Shown = Shell<'SidePanel'> & { pane: ReturnType<typeof useSidePane>; close: (() => void) | undefined }
+type Shown = PartProps<'SidePanel'> & { pane: ReturnType<typeof useSidePane>; close: (() => void) | undefined }
 
 function ShownPanel({ session, node, pane, close, children }: Shown) {
   const t = useT()

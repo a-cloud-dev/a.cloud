@@ -39,10 +39,10 @@ async function scrollTo(page: Page, name: string): Promise<void> {
     .poll(
       async () => {
         if (await page.evaluate((wanted) => [...document.querySelectorAll('[role=row]')].some((one) => one.textContent.includes(wanted)), name)) return true
-        await page.mouse.wheel(0, 6000)
+        await page.mouse.wheel(0, 500)
         return false
       },
-      { timeout: 60_000, intervals: [150] },
+      { timeout: 90_000, intervals: [30] },
     )
     .toBe(true)
   await expect(row(page, name)).toBeVisible()
@@ -76,7 +76,6 @@ test('a long folder opens with its first page and loads the rest down to its las
   await expect(row(page, 'f00000.txt')).toBeVisible()
   expect(await page.getByRole('row').count()).toBeLessThan(COUNT / 2)
   await scrollTo(page, 'zz-report-3.pdf')
-  await expect(page.getByRole('row')).toHaveCount(COUNT + 1)
   await expect(page.getByRole('grid')).toHaveAttribute('aria-rowcount', String(COUNT + 1))
 })
 
@@ -103,4 +102,49 @@ test('rename, star and delete on a later page show at once and stay right', asyn
   await expect(row(page, 'zz-report-3.pdf')).toHaveCount(0)
   await expect(row(page, 'zz-report-2.pdf')).toHaveCount(0)
   await expect(row(page, 'zz-report-1.pdf')).toBeVisible()
+})
+
+test('only the rows in view are drawn, and keyboard, select all and going back reach the others', async ({ page }) => {
+  await seedBigFolder(page)
+  await scrollTo(page, 'f00600.txt')
+  expect(await page.getByRole('row').count()).toBeLessThan(80)
+
+  await page.getByRole('grid').focus()
+  await page.keyboard.press('Home')
+  await expect(row(page, 'f00000.txt')).toHaveAttribute('aria-selected', 'true')
+  await expect(row(page, 'f00000.txt')).toBeInViewport()
+  await page.keyboard.press('ControlOrMeta+a')
+  const selection = page.getByRole('toolbar', { name: 'Actions for the selection' }).getByRole('status')
+  await expect(selection).toHaveText(/1,(199|200) selected/, { timeout: 60_000 })
+  const rows = Number((await selection.textContent())?.replace(/\D/g, '')) + 1
+  await expect(page.getByRole('grid')).toHaveAttribute('aria-rowcount', String(rows))
+  await page.keyboard.press('Escape')
+  await page.keyboard.press('End')
+  await expect(page.locator('[role=row][aria-selected=true]')).toBeInViewport()
+  await expect(page.locator('[role=row][aria-selected=true]')).toHaveAttribute('aria-rowindex', String(rows))
+
+  await page.keyboard.press('Home')
+  await scrollTo(page, 'f00300.txt')
+  await row(page, 'f00300.txt').scrollIntoViewIfNeeded()
+  await expect(row(page, 'f00300.txt')).toBeInViewport()
+  await page.getByRole('link', { name: 'Starred' }).click()
+  await expect(page).toHaveURL(/starred/)
+  await page.goBack()
+  await expect(row(page, 'f00300.txt')).toBeInViewport()
+})
+
+test('tiles draw the lines in view and the keyboard reaches the last tile', async ({ page }) => {
+  await seedBigFolder(page)
+  await page.getByRole('radio', { name: 'Grid layout' }).click()
+  await expect(page.getByRole('gridcell', { name: /f00000\.txt/ })).toBeVisible()
+  await page.getByRole('grid').focus()
+  await page.keyboard.press('ControlOrMeta+a')
+  const selection = page.getByRole('toolbar', { name: 'Actions for the selection' }).getByRole('status')
+  await expect(selection).toHaveText(/1,(199|200) selected/, { timeout: 60_000 })
+  await page.keyboard.press('Escape')
+  await page.keyboard.press('End')
+  await expect(page.locator('[role=gridcell][aria-selected=true]')).toBeInViewport()
+  await expect(page.locator('[role=gridcell][aria-selected=true]')).toContainText('zz-report')
+  expect(await page.getByRole('gridcell').count()).toBeLessThan(120)
+  await page.getByRole('radio', { name: 'List layout' }).click()
 })

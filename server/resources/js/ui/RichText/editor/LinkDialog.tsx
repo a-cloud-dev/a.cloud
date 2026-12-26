@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import { useLabels } from '../labels'
+import { useT } from '@/i18n'
 import { Button } from '../../Button'
 import { Dialog } from '../../Dialog'
 import { TextField } from '../../Fields'
@@ -8,7 +8,7 @@ import { normalizeHref } from '@/href'
 type Props = { initial: string; canRemove: boolean; onApply: (href: string) => void; onRemove: () => void; onClose: () => void }
 
 export function LinkDialog({ initial, canRemove, onApply, onRemove, onClose }: Props) {
-  const t = useLabels()
+  const t = useT()
   const [typed, setTyped] = useState<string | null>(null)
   const value = typed ?? initial
   const href = normalizeHref(value)
@@ -17,29 +17,29 @@ export function LinkDialog({ initial, canRemove, onApply, onRemove, onClose }: P
     <Dialog
       open
       onOpenChange={(open) => (open ? undefined : onClose())}
-      title={t('link.title')}
+      title={t('rt.link.title')}
       width={460}
       actions={
         <>
           {canRemove ? (
             <Button variant="text" onClick={onRemove}>
-              {t('link.remove')}
+              {t('rt.link.remove')}
             </Button>
           ) : null}
           <Button variant="text" onClick={onClose}>
-            {t('cancel')}
+            {t('rt.cancel')}
           </Button>
           <Button variant="filled" disabled={href === null} onClick={() => (href ? onApply(href) : undefined)}>
-            {t('apply')}
+            {t('rt.apply')}
           </Button>
         </>
       }
     >
       <TextField
-        label={t('link.url')}
+        label={t('rt.link.url')}
         value={value}
         autoFocus
-        error={invalid ? t('link.invalid') : null}
+        error={invalid ? t('rt.link.invalid') : null}
         onChange={(event) => setTyped(event.target.value)}
         onKeyDown={(event) => (event.key === 'Enter' && href ? onApply(href) : undefined)}
       />

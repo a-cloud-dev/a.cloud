@@ -1,0 +1,12 @@
+package vendor:measured@1.0.0;
+
+world measured {
+    import acloud:platform/identity@1.0.0;
+    import acloud:platform/authorization@1.0.0;
+    import acloud:platform/sql@1.0.0;
+    import acloud:platform/transactions@1.0.0;
+    import acloud:platform/config@1.0.0;
+    import acloud:platform/search@1.0.0;
+    import acloud:platform/files@1.0.0;
+    export acloud:page/handler@1.0.0;
+}

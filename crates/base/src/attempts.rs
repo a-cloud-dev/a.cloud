@@ -27,23 +27,26 @@ impl Attempts {
     }
 
     pub async fn count(self, db: &Db, key: &str) -> Result<()> {
-        let c = &mut *db.connection().await?;
-        let now = unix_now();
         let attempts: i32 = sqlx::query_scalar(COUNT)
             .bind(key)
-            .bind(now)
+            .bind(unix_now())
             .bind(self.window)
-            .fetch_one(&mut *c)
+            .fetch_one(&mut *db.connection().await?)
             .await?;
         if rand::random_ratio(1, CLEANUP_ONE_IN) {
-            sqlx::query(CLEAN_UP)
-                .bind(now - LONGEST_WINDOW)
-                .execute(c)
-                .await?;
+            Self::clean_up(db).await?;
         }
         if attempts > self.limit {
             return Err(Error::Throttled);
         }
+        Ok(())
+    }
+
+    pub async fn clean_up(db: &Db) -> Result<()> {
+        sqlx::query(CLEAN_UP)
+            .bind(unix_now() - LONGEST_WINDOW)
+            .execute(&mut *db.connection().await?)
+            .await?;
         Ok(())
     }
 

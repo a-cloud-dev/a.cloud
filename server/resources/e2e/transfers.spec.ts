@@ -17,6 +17,7 @@ test('copy duplicates a file in place', async ({ page }) => {
 test('a folder dropped on the page is uploaded with its structure', async ({ page }) => {
   const { folderId } = await seedWorkspace(page, 'Tree')
   await page.goto(`/files/folders/${folderId}`)
+  await expect(row(page, /notes\.txt/)).toBeVisible()
   await page.evaluate(async () => {
     const transfer = new DataTransfer()
     transfer.items.add(new File(['one'], 'one.txt', { type: 'text/plain' }))

@@ -175,12 +175,12 @@ test('a folder looked at while a file is on its way there shows the file when it
   const arrival = new Promise<void>((resolve) => {
     arrive = resolve
   })
-  await page.route('**/relocate', async (route) => {
+  await page.route('**/files/actions', async (route) => {
     await arrival
     await route.continue()
   })
   const isGlance = (response: Response) => response.request().headers().purpose === 'prefetch'
-  const glance = page.waitForRequest('**/relocate').then(() => page.waitForResponse(isGlance))
+  const glance = page.waitForRequest('**/files/actions').then(() => page.waitForResponse(isGlance))
   await row(page, /budget\.csv/).dragTo(row(page, /Contracts/))
   await row(page, /photo\.png/).hover()
   await row(page, /Contracts/).hover()

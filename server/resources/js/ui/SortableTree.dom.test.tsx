@@ -12,14 +12,13 @@ afterEach(() => {
   vi.useRealTimers()
 })
 
-const labels = { tree: 'Pages', expand: 'Expand', collapse: 'Collapse', untitled: 'Untitled', addChild: 'Add', moveKeys: 'Shift and arrows move' }
 const nodes = ['one', 'two'].map((key) => ({ key, parentKey: null, title: key, hasChildren: false }))
 
 async function tree() {
   const moves: TreeMove[] = []
   const holder = document.body.appendChild(document.createElement('div'))
   const root = createRoot(holder)
-  await act(async () => root.render(<SortableTree nodes={nodes} openKeys={[]} labels={labels} onOpen={() => undefined} onToggle={() => undefined} onMove={(move) => void moves.push(move)} />))
+  await act(async () => root.render(<SortableTree nodes={nodes} openKeys={[]} label="Pages" onOpen={() => undefined} onToggle={() => undefined} onMove={(move) => void moves.push(move)} />))
   stops.push(() => {
     act(() => root.unmount())
     holder.remove()
@@ -29,14 +28,13 @@ async function tree() {
     if (!found) throw new Error(`no row ${key}`)
     return found
   }
-  const touch = (target: Element, type: string, x = 0, y = 0) =>
-    act(async () => {
-      const event = new Event(type, { bubbles: true, cancelable: true })
-      const at = [{ clientX: x, clientY: y }]
-      Object.assign(event, { touches: type === 'touchend' ? [] : at, changedTouches: at })
-      target.dispatchEvent(event)
-      return undefined
-    })
+  const touch = async (target: Element, type: string, x = 0, y = 0) => {
+    const event = new Event(type, { bubbles: true, cancelable: true })
+    const at = [{ clientX: x, clientY: y }]
+    Object.assign(event, { touches: type === 'touchend' ? [] : at, changedTouches: at })
+    await act(async () => void target.dispatchEvent(event))
+    return { scrolls: !event.defaultPrevented }
+  }
   return { moves, row, touch }
 }
 
@@ -47,7 +45,7 @@ test('a row held by a finger moves to where the finger lets go', async () => {
 
   await touch(row('two'), 'touchstart', 10, 40)
   await act(async () => void vi.advanceTimersByTime(500))
-  await touch(row('two'), 'touchmove', 10, -5)
+  expect(await touch(row('two'), 'touchmove', 10, -5)).toEqual({ scrolls: false })
   await touch(row('two'), 'touchend', 10, -5)
 
   expect(moves).toEqual([{ key: 'two', parentKey: null, beforeKey: 'one' }])
@@ -59,7 +57,7 @@ test('a finger that moves on at once scrolls and takes nothing along', async () 
   document.elementFromPoint = () => row('one')
 
   await touch(row('two'), 'touchstart', 10, 40)
-  await touch(row('two'), 'touchmove', 10, 80)
+  expect(await touch(row('two'), 'touchmove', 10, 80)).toEqual({ scrolls: true })
   await act(async () => void vi.advanceTimersByTime(500))
   await touch(row('two'), 'touchend', 10, -5)
 

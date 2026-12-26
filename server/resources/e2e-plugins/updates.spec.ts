@@ -34,11 +34,13 @@ test('whoever writes goes on at the same place without a click when the app is u
 
 test('letters still on their way when the app is updated are in the text', async ({ page }) => {
   await writeAround(page)
+  const before = await editor(page).elementHandle()
   await page.waitForTimeout(500)
   await page.request.post('/__mock/rooms/slow?line=700')
   await page.keyboard.type(' again', { delay: 30 })
 
   await update(page)
+  await expect.poll(() => before?.evaluate((element) => element.isConnected)).toBe(false)
 
   await expect(editor(page)).toHaveAttribute('contenteditable', 'true', { timeout: 15_000 })
   await page.request.post('/__mock/rooms/slow?')

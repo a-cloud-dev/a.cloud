@@ -1,10 +1,13 @@
 use acloud_api::{AppTokenView, CreatedAppToken};
 use acloud_core::Cloud;
-use laravel::inertia::{self, Page, props};
+use laravel::inertia::{self, Page};
 use laravel::prelude::*;
+
+use serde_json::{Value, json};
 
 use crate::http::Result;
 use crate::identity::confirm;
+use crate::support::props::lazy_page;
 use crate::support::{Account, views};
 
 #[laravel::input]
@@ -18,15 +21,25 @@ pub async fn index(
     Authenticated(account): Authenticated<Account>,
     cloud: Inject<Cloud>,
 ) -> Result<Page> {
+    Ok(inertia::render(
+        "account/Apps",
+        lazy_page(
+            &["tokens"],
+            token_data(Cloud::clone(&cloud), account.user.id),
+        ),
+    ))
+}
+
+async fn token_data(cloud: Cloud, user_id: i64) -> Result<Value> {
     let tokens: Vec<AppTokenView> = cloud
         .tokens
-        .list(account.user.id)
+        .list(user_id)
         .await?
         .iter()
         .map(views::token)
         .collect();
 
-    Ok(inertia::render("account/Apps", props! { tokens }))
+    Ok(json!({ "tokens": tokens }))
 }
 
 pub async fn store(

@@ -1,6 +1,5 @@
 import { afterEach, expect, test, vi } from 'vitest'
 import { toggleList } from '../commands/lists'
-import { richTextLabels } from '../labels'
 import type { DocNode } from '../model/wire'
 import { RichTextSession } from '../document/session'
 import { createCompactEngine } from './compact'
@@ -15,7 +14,7 @@ const attached: { destroy: () => void }[] = []
 
 function shown(readOnly: boolean, tickable?: boolean) {
   const change = vi.fn<(value: DocNode | null) => void>()
-  const session = new RichTextSession({ value: checklist(), readOnly, tickable, labels: richTextLabels((key) => key), lang: 'en', onNavigate: () => undefined })
+  const session = new RichTextSession({ value: checklist(), readOnly, tickable, lang: 'en', onNavigate: () => undefined })
   session.listen({ change, refuse: () => undefined })
   const engine = session.rich?.engine
   if (!engine) throw new Error('no engine')

@@ -20,11 +20,10 @@ export type UploadDeps = {
 export const MAX_PARALLEL = 4
 
 export class UploadRunner {
-  private state: QueueState = emptyQueue
+  private readonly queue = createStore<QueueState>(emptyQueue)
   private readonly files = new Map<number, File>()
   private readonly controllers = new Map<number, AbortController>()
   private readonly folders = new Map<string, Promise<number>>()
-  private readonly listeners = new Set<() => void>()
   private readonly finished = new Set<(parentId: number) => void>()
 
   constructor(
@@ -32,12 +31,9 @@ export class UploadRunner {
     private readonly parallel: number = MAX_PARALLEL,
   ) {}
 
-  subscribe = (listener: () => void): (() => void) => {
-    this.listeners.add(listener)
-    return () => this.listeners.delete(listener)
-  }
+  subscribe = this.queue.subscribe
 
-  getSnapshot = (): readonly UploadItem[] => this.state.items
+  getSnapshot = (): readonly UploadItem[] => this.queue.get().items
 
   onFinished(listener: (parentId: number) => void): () => void {
     this.finished.add(listener)
@@ -45,7 +41,7 @@ export class UploadRunner {
   }
 
   add(pending: readonly PendingFile[], parentId: number): void {
-    const firstId = this.state.nextId
+    const firstId = this.queue.get().nextId
     pending.forEach(({ file }, index) => this.files.set(firstId + index, file))
     this.dispatch({
       type: 'add',
@@ -60,7 +56,7 @@ export class UploadRunner {
   }
 
   cancelAll(): void {
-    for (const item of this.state.items) this.cancel(item.id)
+    for (const item of this.queue.get().items) this.cancel(item.id)
   }
 
   retry(id: number): void {
@@ -76,17 +72,15 @@ export class UploadRunner {
   }
 
   private dispatch(event: QueueEvent): void {
-    this.state = reduce(this.state, event)
-    this.listeners.forEach((listener) => listener())
+    this.queue.set(reduce(this.queue.get(), event))
     this.pump()
   }
 
   private pump(): void {
-    while (uploadingCount(this.state) < this.parallel) {
-      const next = nextQueued(this.state)
+    while (uploadingCount(this.queue.get()) < this.parallel) {
+      const next = nextQueued(this.queue.get())
       if (!next) return
-      this.state = reduce(this.state, { type: 'start', id: next.id })
-      this.listeners.forEach((listener) => listener())
+      this.queue.set(reduce(this.queue.get(), { type: 'start', id: next.id }))
       void this.run(next)
     }
   }

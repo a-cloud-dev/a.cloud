@@ -18,8 +18,6 @@ export const deAdmin = {
   ...deAdminSettings,
   ...deAudit,
   ...dePermissions,
-  'common.copy': 'Kopieren',
-  'common.copied': 'Kopiert',
   'admin.nav.home': 'Übersicht',
   'admin.nav.ai': 'KI & MCP',
   'admin.home.aiBody': 'Ollama (lokal & Cloud) oder externe KI-Anbieter anbinden, App-Freigaben steuern und externen MCP-Zugriff regeln.',

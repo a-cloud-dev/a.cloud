@@ -2,16 +2,16 @@ import { useState, type ReactNode } from 'react'
 import { router, usePage } from '@inertiajs/react'
 import { useT } from '@/i18n'
 import { IconButton } from '@/ui/Button'
-import { endSearching, useAppBar } from '@/ui/hooks/appBar'
+import { endSearching, useAppBar } from '@/ui/appBar'
 import { useKeyboardOpen } from '@/ui/hooks/useKeyboardOpen'
-import { setNavCloser } from '@/ui/hooks/slot'
-import { useLoadOnChange } from '@/ui/hooks/useLoadOnChange'
+import { timesNavClosed } from '@/ui/slot'
+import { useStore } from '@/ui/store'
 import { useNavigating } from '@/ui/hooks/useNavigating'
-import { useIsPhone, useIsSmall, useIsTablet } from '@/ui/hooks/useMediaQuery'
+import { TABLET_QUERY, useIsPhone, useIsSmall, useMediaQuery } from '@/ui/hooks/useMediaQuery'
 import { Drawer } from '@/ui/Drawer'
 import { NavSection } from '@/ui/kit/NavSection'
 import { NavItem } from '@/ui/NavItem'
-import type { NavMode, NavTab } from '@/ui/hooks/appBar'
+import type { NavMode, NavTab } from '@/ui/appBar'
 import { SideColumn } from './SideColumn'
 import { useSideBar } from './useSideBar'
 import { AppSwitcher, type SwitcherApp } from './AppSwitcher'
@@ -44,12 +44,12 @@ type Props = {
 export function Shell({ canCreate = true, app, apps, nav, contribute, search, bottomItems, planned, side, children }: Props) {
   const t = useT()
   const { url, props } = usePage()
-  const wide = !useIsTablet()
+  const wide = !useMediaQuery(TABLET_QUERY)
   const phone = useIsPhone()
-  const [openAt, setOpenAt] = useState<string | null>(null)
   const [collapsed, setCollapsed] = useState(false)
-  const drawerOpen = openAt === url
-  useLoadOnChange('nav-closer', () => setNavCloser(() => setOpenAt(null)))
+  const [openAt, setOpenAt] = useState<string | null>(null)
+  const here = `${url} ${useStore(timesNavClosed)}`
+  const drawerOpen = openAt === here
   const navigating = useNavigating()
   const { settings, file, searching } = useAppBar()
   const small = useIsSmall()
@@ -83,7 +83,7 @@ export function Shell({ canCreate = true, app, apps, nav, contribute, search, bo
             phone={phone}
             settings={settings}
             search={search}
-            menu={nav === null ? null : <IconButton icon={MenuIcon} label={t('app.menu')} onClick={() => (bar.column ? setCollapsed(!collapsed) : setOpenAt(drawerOpen ? null : url))} aria-expanded={bar.column ? !collapsed : drawerOpen} tipAlign="start" />}
+            menu={nav === null ? null : <IconButton icon={MenuIcon} label={t('app.menu')} onClick={() => (bar.column ? setCollapsed(!collapsed) : setOpenAt(drawerOpen ? null : here))} aria-expanded={bar.column ? !collapsed : drawerOpen} tipAlign="start" />}
           >
             {me ? <BarActions create={canCreate && (!bar.column || collapsed)} /> : null}
             {me && !phone ? <IconButton icon={SettingsIcon} label={settings ? t('app.settingsOf', { app: app.label }) : t('app.settings')} onClick={settings ?? (() => router.visit('/account'))} /> : null}
@@ -95,7 +95,7 @@ export function Shell({ canCreate = true, app, apps, nav, contribute, search, bo
       <div className="group/body relative flex min-h-0 flex-1">
         {bar.column && !collapsed ? <SideColumn strip={bar.strip} create={Boolean(me) && canCreate} nav={nav} /> : null}
         {bar.column ? null : (
-          <Drawer open={drawerOpen} onOpenChange={(open) => setOpenAt(open ? url : null)} title={app.label}>
+          <Drawer open={drawerOpen} onOpenChange={(open) => setOpenAt(open ? here : null)} title={app.label}>
             {sidebar}
             {bar.moved.length > 0 ? (
               <NavSection>

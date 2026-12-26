@@ -1,7 +1,7 @@
-import { useRef, useState } from 'react'
+import { useState } from 'react'
 import type { ShareView } from '@/types/api'
 import { httpApi } from '@/http/client'
-import { useLoadOnChange } from '@/ui/hooks/useLoadOnChange'
+import { useAsyncResult } from '@/ui/hooks/useAsyncResult'
 
 export type ShareList = {
   shares: readonly ShareView[]
@@ -11,26 +11,15 @@ export type ShareList = {
   remove: (shareId: number) => void
 }
 
+type Shares = readonly ShareView[]
+
 export function useShareList(nodeId: number): ShareList {
-  const [state, setState] = useState<{ nodeId: number; shares: readonly ShareView[] } | null>(null)
-  const latest = useRef(0)
-  useLoadOnChange(String(nodeId), () => {
-    const token = latest.current + 1
-    latest.current = token
-    void httpApi.shares(nodeId).then(
-      (shares) => {
-        if (latest.current === token) setState({ nodeId, shares })
-      },
-      () => {
-        if (latest.current === token) setState({ nodeId, shares: [] })
-      },
-    )
-  })
-  const shares = state?.nodeId === nodeId ? state.shares : []
-  const change = (update: (list: readonly ShareView[]) => readonly ShareView[]) => setState((current) => ({ nodeId, shares: update(current?.nodeId === nodeId ? current.shares : []) }))
+  const loaded = useAsyncResult<Shares | null>(String(nodeId), () => httpApi.shares(nodeId).catch(() => []), null, 0)
+  const [changed, setChanged] = useState<Shares | null>(null)
+  const change = (update: (list: Shares) => Shares) => setChanged((current) => update(current ?? loaded ?? []))
   return {
-    shares,
-    loaded: state?.nodeId === nodeId,
+    shares: changed ?? loaded ?? [],
+    loaded: loaded !== null,
     add: (share) => change((list) => [...list.filter((item) => item.id !== share.id), share]),
     replace: (share) => change((list) => list.map((item) => (item.id === share.id ? share : item))),
     remove: (shareId) => change((list) => list.filter((item) => item.id !== shareId)),

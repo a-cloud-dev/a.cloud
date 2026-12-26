@@ -1,5 +1,4 @@
 import { Head } from '@inertiajs/react'
-import type { ReactNode } from 'react'
 import type { AgentAppOption, AgentCallView, AgentFolderOption, AgentTokenView } from '@/types/api'
 import SuiteLayout from '@/layouts/SuiteLayout'
 import { AgentsView } from '@/features/account'
@@ -17,4 +16,4 @@ export default function Agents(props: Props) {
   )
 }
 
-Agents.layout = (page: ReactNode) => <SuiteLayout>{page}</SuiteLayout>
+Agents.layout = SuiteLayout

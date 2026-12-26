@@ -5,7 +5,7 @@ import { call } from '@/http/client'
 import { useT } from '@/i18n'
 import { Page } from '@/ui/Page'
 import { Tabs } from '@/ui/Tabs'
-import { notify, notifyError } from '@/ui/hooks/snackbar'
+import { notify, notifyError } from '@/ui/dom/snackbar'
 import { EnginePanel } from './engine/EnginePanel'
 import { RegistriesPanel } from './RegistriesPanel'
 

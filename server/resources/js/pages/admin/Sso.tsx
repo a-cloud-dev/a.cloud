@@ -1,5 +1,4 @@
 import { Head } from '@inertiajs/react'
-import type { ReactNode } from 'react'
 import type { AdminSecurityOverview, EnrolledUser, ProviderView, SsoSettings } from '@/types/api'
 import SuiteLayout from '@/layouts/SuiteLayout'
 import { AdminSsoView } from '@/features/sso'
@@ -25,4 +24,4 @@ export default function Sso({
   )
 }
 
-Sso.layout = (page: ReactNode) => <SuiteLayout>{page}</SuiteLayout>
+Sso.layout = SuiteLayout

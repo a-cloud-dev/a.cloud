@@ -1,6 +1,6 @@
 import { useState, useSyncExternalStore } from 'react'
 import type { Json } from '@a-cloud/ui/protocol'
-import { useTyping } from '@/ui/hooks/useTyping'
+import { useTyping } from '@/remote/host/useTyping'
 import { follow, hold, nothingHeld, shownOf, type Held, type Kind } from './held.ts'
 import type { Session } from './session.ts'
 

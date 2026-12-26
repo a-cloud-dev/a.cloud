@@ -116,7 +116,10 @@ impl World {
     }
 
     pub async fn configured(envs: &[(&str, &str)]) -> Self {
-        let database = Database::new().await;
+        Self::on(Database::new().await, envs).await
+    }
+
+    pub async fn on(database: Database, envs: &[(&str, &str)]) -> Self {
         let app = application(database.url.clone(), database.data.path(), envs);
         app.boot().await.expect("boot");
         let admin = support::member(&app, "component-admin", true).await;

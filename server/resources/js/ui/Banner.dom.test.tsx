@@ -9,13 +9,11 @@ const stops: (() => void)[] = []
 
 afterEach(() => stops.splice(0).forEach((stop) => stop()))
 
-const texts = { choose: 'Change cover', move: 'Move picture', remove: 'Remove cover', save: 'Save position', cancel: 'Cancel', handle: 'Position' }
-
 async function banner() {
   const moved: number[] = []
   const holder = document.body.appendChild(document.createElement('div'))
   const root = createRoot(holder)
-  await act(async () => root.render(<Banner src="/cover.png" position={40} texts={texts} onMove={(position) => void moved.push(position)} />))
+  await act(async () => root.render(<Banner src="/cover.png" position={40} onMove={(position) => void moved.push(position)} />))
   stops.push(() => {
     act(() => root.unmount())
     holder.remove()

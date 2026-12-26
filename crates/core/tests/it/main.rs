@@ -5,6 +5,7 @@ mod accounts_review;
 mod admin_users;
 mod agents;
 mod app_token_login;
+mod attempts;
 mod audit;
 mod autosave;
 mod backup;

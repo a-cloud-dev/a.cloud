@@ -87,7 +87,7 @@ async fn get(env: &Env, person: i64, node: i64) -> String {
     ask(env, person, &["file-get", &node.to_string()]).await
 }
 
-fn background(env: &Env) -> Invocation {
+pub(crate) fn background(env: &Env) -> Invocation {
     Invocation {
         scope: SCOPE.into(),
         generation: env.generation,

@@ -1,5 +1,5 @@
 import type { KeyboardEventHandler, ReactNode } from 'react'
-import { usePaneResize, usePaneWidth } from './hooks/usePaneResize'
+import { usePaneResize, usePaneWidth } from './usePaneResize'
 import { cn } from './shadcn/utils'
 
 type ElementTag = 'aside' | 'nav' | 'section'

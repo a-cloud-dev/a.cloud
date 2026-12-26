@@ -2,7 +2,7 @@ import type { ReactNode } from 'react'
 import { createPortal } from 'react-dom'
 import { XIcon } from 'lucide-react'
 import { Button, IconButton } from './Button'
-import { noticeHost } from './hooks/noticeHost'
+import { noticeHost } from './dom/noticeHost'
 import type { LucideIcon } from './Icon'
 
 export type NoticeAction = { id: string; label: string; icon?: LucideIcon; tone?: 'primary' | 'danger' }

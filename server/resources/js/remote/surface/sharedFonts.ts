@@ -36,8 +36,7 @@ const licences = import.meta.glob<string>(
 
 function licenceName(text: string): string {
   if (/open font license/i.test(text)) return "OFL-1.1";
-  if (/apache license/i.test(text)) return "Apache-2.0";
-  return /ubuntu font licen[cs]e/i.test(text) ? "UFL-1.0" : "";
+  return /apache license/i.test(text) ? "Apache-2.0" : "";
 }
 
 const folderOf = (path: string): string => path.slice(0, path.lastIndexOf("/"));

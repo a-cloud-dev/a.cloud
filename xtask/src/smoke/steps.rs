@@ -209,20 +209,24 @@ pub fn share_link(context: &mut Context) -> Result<()> {
 
 pub fn trash_and_restore(context: &mut Context) -> Result<()> {
     let id = context.file_id;
-    let trashed = context
-        .browser
-        .visit("POST", &format!("/files/{id}/trash"), &json!({}))?;
+    let trashed = context.browser.visit(
+        "POST",
+        "/files/actions",
+        &json!({"action": "trash", "ids": [id]}),
+    )?;
     expect(trashed.is_success_or_redirect(), || {
-        status_error("POST /files/{id}/trash", &trashed)
+        status_error("POST /files/actions", &trashed)
     })?;
     let listing = context.browser.page("/files/trash")?.json()?;
     find_entry(&listing["props"]["entries"], UPLOAD_NAME)
         .map_err(|_| Error::new("trashed file is not in /files/trash"))?;
-    let restored = context
-        .browser
-        .visit("POST", &format!("/files/{id}/restore"), &json!({}))?;
+    let restored = context.browser.visit(
+        "POST",
+        "/files/actions",
+        &json!({"action": "restore", "ids": [id]}),
+    )?;
     expect(restored.is_success_or_redirect(), || {
-        status_error("POST /files/{id}/restore", &restored)
+        status_error("POST /files/actions", &restored)
     })?;
     let folder = context
         .browser

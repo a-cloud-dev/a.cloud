@@ -28,11 +28,12 @@ export function Dialog({ open, onOpenChange, title, description, note, closeLabe
         closeLabel={closeLabel}
         className={full ? 'top-0 left-0 h-dvh max-h-dvh w-full max-w-none translate-x-0 translate-y-0 content-start rounded-none border-0' : undefined}
         style={full ? undefined : { maxWidth: `min(calc(100vw - 2rem), ${width ?? 560}px)` }} onInteractOutside={keepOpenOnToast}
+        {...focus}
         onOpenAutoFocus={(event) => {
-          focus.remember()
+          focus.onOpenAutoFocus()
           if (!focusFirstField) event.preventDefault()
         }}
-        onCloseAutoFocus={focus.restore} {...(description ? {} : { 'aria-describedby': undefined })}>
+        {...(description ? {} : { 'aria-describedby': undefined })}>
         <DialogHeader>
           <div className="flex items-baseline gap-3">
             <DialogTitle className="min-w-0 flex-1">{title}</DialogTitle>

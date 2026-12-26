@@ -147,7 +147,7 @@ pub async fn destroy(
         return Ok(inertia::location(url)?.into_response());
     }
 
-    Ok(Redirect::to("/login").into_response())
+    Ok(inertia::location("/login")?.into_response())
 }
 
 async fn provider_logout(

@@ -104,7 +104,18 @@ pub async fn export(
 
 pub async fn index(Query(search): Query<Search>, cloud: Inject<Cloud>) -> Result<Page> {
     let filter = filter_of(&search);
-    let rows = cloud.identity.audit.search(&filter, PAGE + 1).await?;
+    let (for_page, for_settings) = (Cloud::clone(&cloud), Cloud::clone(&cloud));
+    Ok(inertia::render(
+        "admin/Audit",
+        props! {
+            page => inertia::lazy(async move || events(&for_page, &filter).await),
+            settings => inertia::lazy(async move || settings(&for_settings).await),
+        },
+    ))
+}
+
+async fn events(cloud: &Cloud, filter: &AuditFilter) -> laravel::Result<AuditPage> {
+    let rows = cloud.identity.audit.search(filter, PAGE + 1).await?;
     let has_more = rows.len() > usize::try_from(PAGE).unwrap_or(100);
     let events: Vec<AuditEventView> = rows
         .into_iter()
@@ -123,12 +134,14 @@ pub async fn index(Query(search): Query<Search>, cloud: Inject<Cloud>) -> Result
             details: row.details.0,
         })
         .collect();
-    let page = AuditPage { events, has_more };
-    let settings = AuditSettings {
-        retention_days: cloud.identity.audit.retention_days().await?,
-    };
 
-    Ok(inertia::render("admin/Audit", props! { page, settings }))
+    Ok(AuditPage { events, has_more })
+}
+
+async fn settings(cloud: &Cloud) -> laravel::Result<AuditSettings> {
+    Ok(AuditSettings {
+        retention_days: cloud.identity.audit.retention_days().await?,
+    })
 }
 
 pub async fn update_settings(

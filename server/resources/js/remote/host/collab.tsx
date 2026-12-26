@@ -1,21 +1,15 @@
 import { router } from '@inertiajs/react'
-import type { PropsOf } from '@a-cloud/ui/contract'
 import { isRefused, liveRooms } from '@/http/liveRooms'
 import { useCreated } from '@/ui/hooks/useCreated'
 import { CollabText, type CollabTextProps } from '@/ui/RichText/collab/CollabText'
 import type { CollabJoin } from '@/ui/RichText/collab/room'
 import { renewOnce } from './renewal.ts'
-import type { Session } from './session.ts'
+import type { PartProps } from './part.ts'
 
-export type SharedTextProps = Omit<CollabTextProps, 'place' | 'join' | 'attach' | 'newName' | 'onSave' | 'value'> & {
-  session: Session
-  id: number
-  node: PropsOf<'RichText'>
-  events: readonly string[]
-}
+export type SharedTextProps = Omit<CollabTextProps, 'place' | 'join' | 'attach' | 'newName' | 'onSave' | 'value'> & PartProps<'RichText'>
 
-export default function SharedText({ session, id, node, events, ...props }: SharedTextProps) {
-  const room = node.session
+export default function SharedText({ session, node: { id, props: text, events }, ...props }: SharedTextProps) {
+  const room = text.session
   const join = useCreated<CollabJoin>(() => (listener) => {
     const digest = `${session.plugin.digest}.${session.plugin.assets ?? ''}`
     const hear: typeof listener = (message) => {
@@ -35,5 +29,5 @@ export default function SharedText({ session, id, node, events, ...props }: Shar
   })
   const place = `${session.plugin.id}/${room?.kind ?? ''}/${room?.id ?? ''}`
   const save = events.includes('save') ? 'save' : 'change'
-  return <CollabText {...props} value={node.value} place={place} join={join} attach={(flush) => session.editor(id, flush)} newName={() => crypto.randomUUID()} onSave={(value) => void session.emit(id, save, value)} />
+  return <CollabText {...props} value={text.value} place={place} join={join} attach={(flush) => session.editor(id, flush)} newName={() => crypto.randomUUID()} onSave={(value) => void session.emit(id, save, value)} />
 }

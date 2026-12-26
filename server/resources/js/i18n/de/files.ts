@@ -104,6 +104,7 @@ export const deFiles: Record<keyof typeof enFiles, string> = {
   'toast.moved.other': '{n} Elemente nach „{folder}“ verschoben',
   'toast.copied.one': 'Kopie erstellt',
   'toast.copied.other': '{n} Kopien erstellt',
+  'toast.refused': 'Nicht erledigt für {names}: {reason}',
   'upload.region': 'Uploads',
   'upload.uploading.one': '1 Element wird hochgeladen',
   'upload.uploading.other': '{n} Elemente werden hochgeladen',

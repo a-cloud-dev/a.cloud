@@ -2,7 +2,7 @@ import { ArrowLeftIcon } from 'lucide-react'
 import { IconButton } from '@/ui/Button'
 import { BarRow } from '@/ui/fileBar/BarRow'
 import { useIsPhone } from '@/ui/hooks/useMediaQuery'
-import { useAppBar } from '@/ui/hooks/appBar'
+import { useAppBar } from '@/ui/appBar'
 
 export function TestBar() {
   const { page } = useAppBar()

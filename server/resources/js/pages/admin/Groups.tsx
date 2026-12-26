@@ -1,5 +1,4 @@
 import { Head } from '@inertiajs/react'
-import type { ReactNode } from 'react'
 import type { GroupView } from '@/types/api'
 import SuiteLayout from '@/layouts/SuiteLayout'
 import { GroupsView } from '@/features/admin'
@@ -15,4 +14,4 @@ export default function Groups({ groups }: { groups: GroupView[] }) {
   )
 }
 
-Groups.layout = (page: ReactNode) => <SuiteLayout>{page}</SuiteLayout>
+Groups.layout = SuiteLayout

@@ -4,7 +4,7 @@ import { useT } from '@/i18n'
 import { Button } from '@/ui/Button'
 import { Card } from '@/ui/Card'
 import { TextField } from '@/ui/Fields'
-import { notify } from '@/ui/hooks/snackbar'
+import { notify } from '@/ui/dom/snackbar'
 
 export function PasswordPolicyCard({ minLength }: { minLength: number }) {
   const t = useT()

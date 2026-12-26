@@ -1,7 +1,9 @@
-use acloud_api::{AiConfirmationPolicy, AiProviderKind, AiSettingsView, AiTestResult};
+use acloud_api::{AiConfirmationPolicy, AiProviderKind};
 use acloud_core::Cloud;
-use laravel::inertia::{self, Page, props};
+use laravel::inertia::{self, Page};
 use laravel::prelude::*;
+
+use serde_json::{Value, json};
 
 use crate::ai::providers;
 use crate::ai::settings::{
@@ -9,6 +11,7 @@ use crate::ai::settings::{
 };
 use crate::http::{Failure, Result};
 use crate::support::Account;
+use crate::support::props::lazy_page;
 
 #[laravel::input]
 #[validate(authenticated)]
@@ -94,26 +97,36 @@ fn build_stored(existing: &StoredAiSettings, input: AiConfigInput) -> Result<Sto
 }
 
 pub async fn show(cloud: Inject<Cloud>) -> Result<Page> {
+    Ok(inertia::render(
+        "admin/Ai",
+        lazy_page(&["settings"], ai_data(Cloud::clone(&cloud))),
+    ))
+}
+
+async fn ai_data(cloud: Cloud) -> Result<Value> {
     let settings = load(&cloud).await.view();
-    Ok(inertia::render("admin/Ai", props! { settings }))
+    Ok(json!({ "settings": settings }))
 }
 
 pub async fn update(
     Authenticated(_account): Authenticated<Account>,
     cloud: Inject<Cloud>,
     Valid(input): Valid<AiConfigInput>,
-) -> Result<Json<AiSettingsView>> {
+) -> Result<Redirect> {
     stored(&cloud).await?;
     let existing = load(&cloud).await;
     let next = build_stored(&existing, input)?;
     save(&cloud, &next).await?;
-    Ok(Json(next.view()))
+
+    Ok(Redirect::back())
 }
 
 pub async fn test(
     Authenticated(_account): Authenticated<Account>,
     cloud: Inject<Cloud>,
-) -> Result<Json<AiTestResult>> {
+) -> Result<Redirect> {
     let loaded = load(&cloud).await;
-    Ok(Json(providers::test_connection(&loaded).await))
+    inertia::flash("aiTest", providers::test_connection(&loaded).await)?;
+
+    Ok(Redirect::back())
 }

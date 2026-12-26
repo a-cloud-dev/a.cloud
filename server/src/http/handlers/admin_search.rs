@@ -3,10 +3,13 @@ use acloud_core::Cloud;
 use acloud_core::capabilities::Capabilities;
 use acloud_core::plugins::DEFAULT_COMPONENT_SCOPE;
 use acloud_core::search::{EmbeddingChange, EmbeddingSettings, Kind};
-use laravel::inertia::{self, Page, props};
+use laravel::inertia::{self, Page};
 use laravel::prelude::*;
 
+use serde_json::{Value, json};
+
 use crate::http::Result;
+use crate::support::props::lazy_page;
 use crate::support::{Account, search_views};
 
 #[laravel::input]
@@ -70,9 +73,16 @@ async fn view(cloud: &Cloud) -> Result<SearchSettings> {
 }
 
 pub async fn show(cloud: Inject<Cloud>) -> Result<Page> {
+    Ok(inertia::render(
+        "admin/Search",
+        lazy_page(&["settings"], search_data(Cloud::clone(&cloud))),
+    ))
+}
+
+async fn search_data(cloud: Cloud) -> Result<Value> {
     let settings = view(&cloud).await?;
 
-    Ok(inertia::render("admin/Search", props! { settings }))
+    Ok(json!({ "settings": settings }))
 }
 
 pub async fn update(

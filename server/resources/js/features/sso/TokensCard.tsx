@@ -6,7 +6,7 @@ import { Button } from '@/ui/Button'
 import { Card } from '@/ui/Card'
 import { InlineConfirm } from '@/ui/InlineConfirm'
 import { Item, List } from '@/ui/List'
-import { notify } from '@/ui/hooks/snackbar'
+import { notify } from '@/ui/dom/snackbar'
 import { KeyRoundIcon } from 'lucide-react'
 
 export function TokensCard({ users }: { users: TokenUsageView[] }) {

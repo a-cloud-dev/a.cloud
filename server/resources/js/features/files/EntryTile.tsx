@@ -10,7 +10,7 @@ import { Icon } from '@/ui/Icon'
 import { Menu } from '@/ui/Menu'
 import { useDropTarget } from '@/ui/hooks/dnd'
 import { cn } from '@/ui/cn'
-import { prefetchFolder, type EntryBinding } from './binding'
+import { dropPrefetch, prefetchFolder, type EntryBinding } from './binding'
 import { EllipsisVerticalIcon, StarIcon } from 'lucide-react'
 import { Thumbnail } from '@/ui/Thumbnail'
 
@@ -36,6 +36,7 @@ export function EntryTile({ entry, index, selected, active, binding }: Props) {
       onDragStart={binding.onDragStart}
       onDragEnd={binding.onDragEnd}
       onPointerEnter={() => prefetchFolder(entry)}
+      onPointerLeave={dropPrefetch}
       {...drop.bind}
       tone={selected ? 'selected' : 'surface'}
       className={cn('flex min-w-0 cursor-default flex-col overflow-hidden', !selected && 'hover:bg-accent', active && 'ring-2 ring-ring/40', drop.isOver && 'border-primary ring-2 ring-primary')}

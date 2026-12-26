@@ -1,13 +1,14 @@
-import { useEffect, type RefObject } from 'react'
+import { useEffect, useEffectEvent, type RefObject } from 'react'
 
-export function useTouchLock(ref: RefObject<HTMLElement | null>, locked: RefObject<boolean>): void {
+export function useTouchLock(ref: RefObject<HTMLElement | null>, isLocked: () => boolean): void {
+  const block = useEffectEvent((event: Event) => {
+    if (isLocked() && event.cancelable) event.preventDefault()
+  })
   useEffect(() => {
     const element = ref.current
     if (!element) return
-    const block = (event: TouchEvent) => {
-      if (locked.current && event.cancelable) event.preventDefault()
-    }
-    element.addEventListener('touchmove', block, { passive: false })
-    return () => element.removeEventListener('touchmove', block)
-  }, [ref, locked])
+    const move = (event: Event) => block(event)
+    element.addEventListener('touchmove', move, { passive: false })
+    return () => element.removeEventListener('touchmove', move)
+  }, [ref])
 }

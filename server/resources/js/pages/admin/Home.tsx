@@ -1,5 +1,4 @@
 import { Head } from '@inertiajs/react'
-import type { ReactNode } from 'react'
 import type { SystemStats } from '@/types/api'
 import SuiteLayout from '@/layouts/SuiteLayout'
 import { HomeView } from '@/features/admin'
@@ -15,4 +14,4 @@ export default function Home({ stats }: { stats: SystemStats }) {
   )
 }
 
-Home.layout = (page: ReactNode) => <SuiteLayout>{page}</SuiteLayout>
+Home.layout = SuiteLayout

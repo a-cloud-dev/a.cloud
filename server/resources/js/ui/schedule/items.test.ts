@@ -1,5 +1,4 @@
 import { describe, expect, test } from 'vitest'
-import { fill } from '../fill'
 import { intervalOfSpan, spanOfInterval } from './items'
 import { nudged } from './itemKeys'
 import { dayOfIso } from './time'
@@ -45,9 +44,4 @@ describe('moving with the keyboard', () => {
     expect(nudged(allDay, 'ArrowDown', false)).toMatchObject({ start: 2 * DAY, end: 3 * DAY })
     expect(nudged(allDay, 'ArrowUp', true)).toMatchObject({ start: DAY, end: 2 * DAY })
   })
-})
-
-test('texts with gaps are filled by name and keep unknown gaps', () => {
-  expect(fill('{day}, {count} entries', { day: 'Monday', count: 3 })).toBe('Monday, 3 entries')
-  expect(fill('{other}', { day: 'Monday' })).toBe('{other}')
 })

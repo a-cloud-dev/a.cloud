@@ -15,6 +15,7 @@ mod log;
 mod notices;
 mod outgoing;
 mod peers;
+mod pending;
 mod reservations;
 mod rights_changes;
 mod secret_admin;
@@ -133,6 +134,7 @@ pub struct Invocation {
 pub struct Capabilities {
     db: PgPool,
     reservations: reservations::Reservations,
+    declarations: settings::Declarations,
     blobs: Option<acloud_files::blobs::Blobs>,
     vault: Option<std::sync::Arc<dyn sql::SecretVault>>,
     files: Option<crate::files::Files>,
@@ -145,6 +147,7 @@ impl Capabilities {
         Self {
             db,
             reservations: reservations::Reservations::default(),
+            declarations: settings::Declarations::default(),
             blobs: None,
             vault: None,
             files: None,

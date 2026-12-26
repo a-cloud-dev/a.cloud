@@ -11,6 +11,8 @@ async function freshSession(page: Page): Promise<void> {
   await page.getByLabel('Password', { exact: true }).fill(ADMIN.password)
   await page.getByRole('button', { name: 'Sign in', exact: true }).click()
   await expect(page).toHaveURL(/\/files/)
+  await expect(page.getByRole('radiogroup', { name: 'Layout' })).toBeVisible()
+  await page.goto('about:blank')
 }
 
 test('an old session is asked to confirm before an app password and before connecting an app', async ({ browser, cloud, request }) => {
@@ -18,7 +20,9 @@ test('an old session is asked to confirm before an app password and before conne
   const flow = await (await browser.newContext()).newPage()
   await freshSession(apps)
   await freshSession(flow)
-  expect(ageConfirmations(cloud.databaseUrl, CONFIRMATION_WINDOW_SECONDS + 1)).toBeGreaterThanOrEqual(2)
+  const age = () => ageConfirmations(cloud.databaseUrl, CONFIRMATION_WINDOW_SECONDS + 1)
+  expect(age()).toBeGreaterThanOrEqual(2)
+  await expect.poll(age, { intervals: [500] }).toBe(0)
 
   const started = await request.post('/index.php/login/v2', { headers: { 'User-Agent': 'Nextcloud-android' } })
   const login: { login: string; poll: { token: string; endpoint: string } } = await started.json()

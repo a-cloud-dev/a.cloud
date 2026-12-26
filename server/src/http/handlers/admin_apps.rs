@@ -7,9 +7,11 @@ use acloud_core::plugins::{
 use acloud_plugins::PluginManifest;
 use axum::http::HeaderMap;
 use laravel::http::Response;
-use laravel::inertia::{self, Page, props};
+use laravel::inertia::{self, Page};
 use laravel::prelude::*;
 use laravel::validation::Valid;
+
+use serde_json::{Value, json};
 
 use crate::http::handlers::admin_app_keys as keys;
 use crate::http::handlers::admin_app_opens as opens;
@@ -24,6 +26,7 @@ use crate::services::component_runtime::{AppInstall, Asked, Code, ComponentRunti
 use crate::services::store::catalog::{self, App};
 use crate::services::store::{events, offer, settings, turned_off, views};
 use crate::support::Account;
+use crate::support::props::lazy_page;
 
 #[laravel::input]
 #[validate(authenticated)]
@@ -52,6 +55,28 @@ pub(crate) async fn show(
     headers: HeaderMap,
     cloud: Inject<Cloud>,
 ) -> Result<Page> {
+    Ok(inertia::render(
+        "admin/App",
+        lazy_page(
+            &["app", "installations"],
+            app_data(
+                Cloud::clone(&cloud),
+                ComponentRuntime::clone(&runtime),
+                person.user.id,
+                id,
+                headers,
+            ),
+        ),
+    ))
+}
+
+async fn app_data(
+    cloud: Cloud,
+    runtime: ComponentRuntime,
+    user_id: i64,
+    id: String,
+    headers: HeaderMap,
+) -> Result<Value> {
     let found = catalog::load_for(&cloud, &headers).await?;
     let entry = found
         .apps
@@ -97,8 +122,8 @@ pub(crate) async fn show(
             .component_revision(DEFAULT_COMPONENT_SCOPE)
             .await?,
     };
-    let installations = installing::shown(&runtime, person.user.id, &found);
-    Ok(inertia::render("admin/App", props! { app, installations }))
+    let installations = installing::shown(&runtime, user_id, &found);
+    Ok(json!({ "app": app, "installations": installations }))
 }
 
 async fn fit(

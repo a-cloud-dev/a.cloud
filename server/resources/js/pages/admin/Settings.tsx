@@ -1,5 +1,4 @@
 import { Head } from '@inertiajs/react'
-import type { ReactNode } from 'react'
 import type { InstanceSettingsView } from '@/types/api'
 import SuiteLayout from '@/layouts/SuiteLayout'
 import { SettingsView } from '@/features/admin'
@@ -15,4 +14,4 @@ export default function Settings({ settings }: { settings: InstanceSettingsView 
   )
 }
 
-Settings.layout = (page: ReactNode) => <SuiteLayout>{page}</SuiteLayout>
+Settings.layout = SuiteLayout

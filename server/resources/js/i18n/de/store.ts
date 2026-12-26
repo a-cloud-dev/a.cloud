@@ -63,6 +63,8 @@ export const deStore = {
   'store.openPicture': 'Bild {position} von {total} öffnen',
   'store.video': 'Video',
   'store.category': 'Kategorie',
+  'store.licences': 'Open-Source-Lizenzen',
+  'store.licencesOf': 'Texte ansehen',
   'store.version': 'Version',
   'store.publisher': 'Anbieter',
   'store.languages': 'Sprachen',

@@ -1,7 +1,7 @@
 import { useRef, type ReactNode } from 'react'
 import { useIsPhone } from './hooks/useMediaQuery'
 import { useReturnFocus } from './hooks/useReturnFocus'
-import { useRoomBeside } from './hooks/useRoomBeside'
+import { useRoomBeside } from './useRoomBeside'
 import { ResizablePane } from './ResizablePane'
 import { cn } from './shadcn/utils'
 import { Sheet, SheetContent, SheetTitle } from './shadcn/sheet'
@@ -26,7 +26,7 @@ export function SidePane({ pane, storageKey, label, onClose, className, testId, 
   if (pane.covering) {
     return (
       <Sheet open onOpenChange={(open) => (open ? undefined : onClose?.())}>
-        <SheetContent side="right" aria-describedby={undefined} data-testid={testId} className={cn('w-full max-w-full bg-background sm:w-md', className)} onOpenAutoFocus={focus.remember} onCloseAutoFocus={focus.restore}>
+        <SheetContent side="right" aria-describedby={undefined} data-testid={testId} className={cn('w-full max-w-full bg-background sm:w-md', className)} {...focus}>
           <SheetTitle className="sr-only">{label}</SheetTitle>
           {children}
         </SheetContent>

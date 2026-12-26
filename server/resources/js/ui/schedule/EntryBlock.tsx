@@ -1,4 +1,5 @@
 import { Fragment, memo, useSyncExternalStore } from 'react'
+import { useT } from '@/i18n'
 import { cn } from '../cn'
 import { SIGNAL_BG } from '../theme/signal'
 import type { FocusRegistry } from '../hooks/useFocusRegistry'
@@ -31,7 +32,8 @@ function sameProps(a: Props, b: Props): boolean {
 }
 
 export const EntryBlock = memo(function EntryBlock({ block, hourHeight, columnPx, tabbable, selected, store, register }: Props) {
-  const { fmt, labels } = useScheduleText()
+  const { fmt } = useScheduleText()
+  const t = useT()
   const { item } = block
   const { entry } = item
   const dragging = useSyncExternalStore(
@@ -56,7 +58,7 @@ export const EntryBlock = memo(function EntryBlock({ block, hourHeight, columnPx
     width: cascade ? `calc(100% - ${block.column} * min(${CASCADE_STEP_PX}px, (100% - 48px) / ${block.columns - 1}) - 3px)` : `calc(${(block.span / block.columns) * 100}% - 3px)`,
     zIndex: cascade ? block.column + 1 : undefined,
   }
-  const title = entry.title || labels.untitled
+  const title = entry.title || t('plugin.calendar.untitled')
   const range = `${fmt.time(item.startMs)} – ${fmt.time(item.endMs)}`
   const bufferBefore = ((entry.bufferMinutes ?? 0) / 60) * hourHeight
   return (

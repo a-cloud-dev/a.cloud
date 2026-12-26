@@ -1,0 +1,209 @@
+[[package]]
+name = "fxhash"
+kind = "rust"
+texts = ["Apache-2.0.txt"]
+why = "The package carries no text. It offers Apache-2.0, whose text is the same for everybody and needs no copyright line of its own"
+
+[[package]]
+name = "kbkdf"
+kind = "rust"
+texts = ["Apache-2.0.txt"]
+why = "The package carries no text. It offers Apache-2.0, whose text is the same for everybody and needs no copyright line of its own"
+
+[[package]]
+name = "mem_dbg"
+kind = "rust"
+texts = ["Apache-2.0.txt"]
+why = "The package carries no text. It offers Apache-2.0, whose text is the same for everybody and needs no copyright line of its own"
+
+[[package]]
+name = "async-nats"
+kind = "rust"
+texts = ["Apache-2.0.txt"]
+why = "The package carries no text. It is under Apache-2.0, whose text is the same for everybody and needs no copyright line of its own"
+
+[[package]]
+name = "opentelemetry-semantic-conventions"
+kind = "rust"
+texts = ["Apache-2.0.txt"]
+why = "The package carries no text. It is under Apache-2.0, whose text is the same for everybody and needs no copyright line of its own"
+
+[[package]]
+name = "opentelemetry"
+kind = "rust"
+texts = ["Apache-2.0.txt"]
+why = "The package carries no text. It is under Apache-2.0, whose text is the same for everybody and needs no copyright line of its own"
+
+[[package]]
+name = "opentelemetry-appender-tracing"
+kind = "rust"
+texts = ["Apache-2.0.txt"]
+why = "The package carries no text. It is under Apache-2.0, whose text is the same for everybody and needs no copyright line of its own"
+
+[[package]]
+name = "opentelemetry-http"
+kind = "rust"
+texts = ["Apache-2.0.txt"]
+why = "The package carries no text. It is under Apache-2.0, whose text is the same for everybody and needs no copyright line of its own"
+
+[[package]]
+name = "opentelemetry-otlp"
+kind = "rust"
+texts = ["Apache-2.0.txt"]
+why = "The package carries no text. It is under Apache-2.0, whose text is the same for everybody and needs no copyright line of its own"
+
+[[package]]
+name = "opentelemetry_sdk"
+kind = "rust"
+texts = ["Apache-2.0.txt"]
+why = "The package carries no text. It is under Apache-2.0, whose text is the same for everybody and needs no copyright line of its own"
+
+[[package]]
+name = "crypto-glue"
+kind = "rust"
+texts = ["MPL-2.0.txt"]
+why = "The package carries no text. It is under MPL-2.0, whose text is the same for everybody"
+
+[[package]]
+name = "webauthn-attestation-ca"
+kind = "rust"
+texts = ["MPL-2.0.txt"]
+why = "The package carries no text. It is under MPL-2.0, whose text is the same for everybody"
+
+[[package]]
+name = "webauthn-rs"
+kind = "rust"
+texts = ["MPL-2.0.txt"]
+why = "The package carries no text. It is under MPL-2.0, whose text is the same for everybody"
+
+[[package]]
+name = "webauthn-rs-core"
+kind = "rust"
+texts = ["MPL-2.0.txt"]
+why = "The package carries no text. It is under MPL-2.0, whose text is the same for everybody"
+
+[[package]]
+name = "webauthn-rs-proto"
+kind = "rust"
+texts = ["MPL-2.0.txt"]
+why = "The package carries no text. It is under MPL-2.0, whose text is the same for everybody"
+
+[[package]]
+name = "alloc-stdlib"
+kind = "rust"
+texts = ["alloc-stdlib.txt"]
+why = "The package carries no text. alloc-no-stdlib comes from the same repository and carries the licence of that repository"
+
+[[package]]
+name = "ts-rs"
+kind = "rust"
+texts = ["ts-rs.txt"]
+why = "From LICENSE of https://github.com/Aleph-Alpha/ts-rs at 7182ad82, the package names MIT but carries no text"
+
+[[package]]
+name = "prefetch-index"
+kind = "rust"
+texts = ["prefetch-index.txt"]
+why = "Neither the package nor https://github.com/RagnarGrootKoerkamp/prefetch-index at 68eeda2f has a licence file. Cargo.toml declares MIT and names the author"
+
+[[package]]
+name = "ptr_hash"
+kind = "rust"
+texts = ["ptr-hash.txt"]
+why = "From LICENSE of https://github.com/RagnarGrootKoerkamp/ptrhash at cc5d9231, the package names MIT but carries no text"
+
+[[package]]
+name = "uuid-simd"
+kind = "rust"
+texts = ["nugine-simd.txt"]
+why = "From LICENSE of https://github.com/Nugine/simd at d74c030d, the package names MIT but carries no text"
+
+[[package]]
+name = "vsimd"
+kind = "rust"
+texts = ["nugine-simd.txt"]
+why = "From LICENSE of https://github.com/Nugine/simd at d74c030d, the package names MIT but carries no text"
+
+[[package]]
+name = "hayro-font"
+kind = "rust"
+also = ["assets/README.md"]
+why = "The copyright line of the Foxit fonts stands in the readme of their folder, not in the licence file"
+doubt = "package says MIT OR Apache-2.0, origin of the tables not stated: 127 names in glyph_names.rs beyond the Adobe Glyph List, 282 names in tex_glyph_names.rs, the widths in metrics.rs"
+
+[[package]]
+name = "zstd-sys"
+kind = "rust"
+leave_out = ["zstd/COPYING"]
+why = "zstd is offered under BSD-3-Clause or GPL-2.0. It is taken under BSD-3-Clause"
+
+[[package]]
+name = "@a-cloud/ui"
+kind = "npm"
+texts = ["Apache-2.0.txt"]
+why = "The kit of a.cloud itself. Versions up to 0.93.1 were packed without the licence file of their repository, which is this text"
+
+[[package]]
+name = "csstype"
+kind = "npm"
+not_shipped = true
+why = "Named as a dependency by a package of the page, but used only while building: no line of it is in the finished files"
+
+[[package]]
+name = "esbuild"
+kind = "npm"
+not_shipped = true
+why = "Named as a dependency by a package of the page, but used only while building: no line of it is in the finished files"
+
+[[package]]
+name = "typescript"
+kind = "npm"
+not_shipped = true
+why = "Named as a dependency by a package of the page, but used only while building: no line of it is in the finished files"
+
+[[package]]
+name = "vite"
+kind = "npm"
+texts = ["vite.txt"]
+leave_out = ["LICENSE.md"]
+why = "Only its helper that loads parts of a page early is in the finished files. The long file of the package is about the tools bundled into vite itself"
+
+[[package]]
+name = "rolldown"
+kind = "npm"
+leave_out = ["THIRD-PARTY-LICENSE"]
+why = "Only its small runtime is in the finished files. The long file of the package is about the crates in its own program"
+
+[[data]]
+name = "Rust standard library"
+version = "1.99.0"
+licence = "MIT OR Apache-2.0"
+source = "https://github.com/rust-lang/rust/tree/1.99.0/library"
+texts = ["rust-std.txt", "Apache-2.0.txt", "LLVM-exception.txt", "rust-std-crates.txt", "compiler-builtins.txt"]
+why = "Every compiled Rust program contains it, and no lock file names it. The texts come from the sources of the toolchain that builds the release"
+
+[[data]]
+name = "pgvector"
+version = "0.8.1"
+licence = "PostgreSQL"
+source = "https://github.com/pgvector/pgvector/tree/v0.8.1"
+texts = ["pgvector.txt"]
+why = "Built into the database image, which takes the text from the checked source archive"
+
+[[data]]
+name = "ONNX Runtime"
+version = "1.31.0"
+package = "ort-sys 2.0.0-rc.15"
+licence = "MIT"
+source = "https://github.com/microsoft/onnxruntime/tree/v1.31.0"
+texts = ["onnxruntime-notices.txt"]
+held = "the Linux library was not searched for Intel MKL yet, whose licence forbids reverse engineering, and the file LICENSE of ONNX Runtime 1.31.0 itself is missing here"
+why = "ort-sys links the finished library of this version into the embed image"
+
+[[data]]
+name = "Adobe Glyph List: which letter the name of a glyph means"
+package = "hayro-font"
+licence = "BSD-3-Clause"
+source = "https://github.com/adobe-type-tools/agl-aglfn"
+texts = ["adobe-glyph-list.txt"]
+why = "hayro-font contains all 4281 names of this list and does not say so. The text stands at the head of the list as read-fonts carries it"

@@ -9,7 +9,7 @@ import { Callout } from '@/ui/Callout'
 import { CopyField } from '@/ui/CopyField'
 import { Dialog, DialogActions } from '@/ui/Dialog'
 import { Checkbox, SelectField, TextField } from '@/ui/Fields'
-import { notify } from '@/ui/hooks/snackbar'
+import { notify } from '@/ui/dom/snackbar'
 import { quotaToBytes } from '../adminDialogState'
 
 const DAYS = [1, 7, 14, 30] as const

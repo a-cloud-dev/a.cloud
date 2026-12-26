@@ -1,8 +1,7 @@
-import { useRef, useState, useSyncExternalStore } from 'react'
-import { notifyError } from '../../hooks/snackbar'
+import { useEffect, useRef, useState, useSyncExternalStore } from 'react'
+import { tNow, useT } from '@/i18n'
+import { notifyError } from '../../dom/snackbar'
 import { useCreated } from '../../hooks/useCreated'
-import { useWhenChanged } from '../../hooks/useWhenChanged'
-import { useWhileMounted } from '../../hooks/useWhileMounted'
 import { RichText, SessionText, type RichTextProps } from '../RichText'
 import styles from './CollabText.module.css'
 import { createLiveText, type LiveText } from './live'
@@ -21,12 +20,13 @@ export type CollabTextProps = Omit<RichTextProps, 'onChange' | 'onCheck'> & {
 function Editing({ live, state, ...props }: CollabTextProps & { live: LiveText; state: CollabState }) {
   const editor = useCreated(live.open)
   const canWrite = state.canWrite && !props.readOnly
-  useWhenChanged(`${state.self} ${canWrite}`, () => editor.presence.writes(canWrite))
-  useWhenChanged(state.members, (members) => editor.presence.show(members, state.self))
+  useEffect(() => editor.presence.writes(canWrite), [editor, state.self, canWrite])
+  useEffect(() => editor.presence.show(state.members, state.self), [editor, state.members, state.self])
   return <SessionText {...props} session={editor.text} shared autoFocus={props.autoFocus || editor.isBack} readOnly={!canWrite} />
 }
 
 function Shared({ live, ...props }: CollabTextProps & { live: LiveText }) {
+  const t = useT()
   const state = useSyncExternalStore(live.collab.subscribe, live.collab.current)
   if (!state.isReady) return <RichText {...props} readOnly />
   return (
@@ -34,7 +34,7 @@ function Shared({ live, ...props }: CollabTextProps & { live: LiveText }) {
       <People members={state.members} self={state.self} />
       {state.closed && (
         <p role="status" className="px-2 py-1 text-sm text-destructive">
-          {props.labels[`closed.${state.closed}`]}
+          {t(`rt.closed.${state.closed}`)}
         </p>
       )}
       <Editing key={state.generation} {...props} live={live} state={state} />
@@ -45,18 +45,17 @@ function Shared({ live, ...props }: CollabTextProps & { live: LiveText }) {
 export function CollabText(props: CollabTextProps) {
   const latest = useRef(props)
   const [live, setLive] = useState<LiveText | null>(null)
-  useWhenChanged(props, (next) => {
-    latest.current = next
-  })
-  useWhileMounted(() => {
+  useEffect(() => {
+    latest.current = props
+  }, [props])
+  useEffect(() => {
     const created = createLiveText({
       place: latest.current.place,
       join: latest.current.join,
       value: () => latest.current.value,
-      labels: () => latest.current.labels,
       onSave: (value) => latest.current.onSave(value),
       newName: latest.current.newName,
-      onRefused: (problem) => notifyError(latest.current.labels[problem]),
+      onRefused: (problem) => notifyError(tNow(`rt.${problem}`)),
     })
     created.collab.start()
     setLive(created)
@@ -65,6 +64,6 @@ export function CollabText(props: CollabTextProps) {
       detach()
       created.stop()
     }
-  })
+  }, [])
   return live ? <Shared {...props} live={live} /> : <RichText {...props} readOnly />
 }

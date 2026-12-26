@@ -6,14 +6,15 @@ import globals from 'globals'
 import acloud from './eslint/acloud-plugin.js'
 
 const HOOKS_DIR = 'resources/js/ui/hooks/**'
+const BROWSER_PARTS = ['resources/js/ui/**', 'resources/js/remote/host/**']
 const TIMER_FILE = 'resources/js/ui/timers.ts'
 
 const EFFECT_MESSAGE =
-  'Effects are only allowed in resources/js/ui/hooks, in small named hooks that sync with a browser API. Use page props, compute during render, act in the event handler, or reset with `key`.'
+  'Effects belong beside their component in resources/js/ui or resources/js/remote/host, to sync with a browser API. Use page props, compute during render, act in the event handler, or reset with `key`.'
 const TIMER_MESSAGE =
   'Timers live in resources/js/ui/timers.ts only. The cause is usually a state or layout problem: use CSS transitions, transitionend or React state.'
 const DOM_MESSAGE =
-  'Direct browser access belongs in resources/js/ui/hooks or resources/js/http. Wrap it in a hook there and use the hook.'
+  'Direct browser access belongs in resources/js/ui, resources/js/remote/host or resources/js/http. Use the component or function that does it, or add one there.'
 const HTTP_MESSAGE = 'Network access belongs in resources/js/http. Use Inertia visits, useHttp, or the helpers exported from http.'
 
 const nameSelectors = (names, message) => [
@@ -85,7 +86,7 @@ const moduleSelectors = [
 ].map(([names, message]) => ({ selector: `ImportExpression[source.value=${moduleRegex(names)}]`, message }))
 
 const MUI_MESSAGE = 'Material UI and Emotion are removed. Use the components of @/ui and Tailwind classes.'
-const REMOVED_MESSAGE = 'This component was merged into another one and deleted: Empty replaces EmptyHint, EmptyNote, EmptyState, Blank; Skeleton replaces Placeholder and Loading; SegmentedControl replaces Segmented; RadioList replaces RadioChoices; notify() from @/ui/hooks/snackbar replaces Toast; useListKeys replaces listKeys; Tabs replaces PanelTabs; Card flush replaces TableCard; Section divided replaces ListSection; Popover replaces Floating and Surface; NameField replaces prompts for one name. See docs/ui.md.'
+const REMOVED_MESSAGE = 'This component was merged into another one and deleted: Empty replaces EmptyHint, EmptyNote, EmptyState, Blank; Skeleton replaces Placeholder and Loading; SegmentedControl replaces Segmented; RadioList replaces RadioChoices; notify() from @/ui/dom/snackbar replaces Toast; useListKeys replaces listKeys; Tabs replaces PanelTabs; Card flush replaces TableCard; Section divided replaces ListSection; Popover replaces Floating and Surface; NameField replaces prompts for one name. See docs/ui.md.'
 const REMOVED_PATHS = ['Toast', 'Segmented', 'EmptyHint', 'EmptyNote', 'EmptyState', 'Placeholder', 'Blank', 'PanelTabs', 'TableCard', 'ListSection', 'Floating', 'kit/Surface', 'hooks/prompt', 'hooks/listKeys', 'hooks/useAutoClose'].flatMap((name) => [`@/ui/${name}`, `**/ui/${name}`])
 const PRIMITIVE_MESSAGE = 'Radix, cmdk and sonner are wrapped once in @/ui/shadcn and @/ui. Import those components instead.'
 const UI_BANS = [
@@ -130,7 +131,7 @@ const noPages = { group: ['@/pages/*', '@/pages/**', '@/layouts/*'], message: 'F
 const noFeatures = { group: ['@/features/*', '@/features/**'], message: 'ui, i18n and http never import features. Dependencies point downwards.' }
 const noUi = { group: ['@/ui/*', '@/ui/**'], message: 'http and i18n must not import ui components.' }
 
-const CONTROLS = '/^(Button|IconButton|IconLink|ToolbarButton|SplitAction|MediaButton)$/'
+const CONTROLS = '/^(Button|IconButton|IconLink|ToolbarButton|SplitAction)$/'
 
 const controlSelectors = [
   {
@@ -238,19 +239,22 @@ export default tseslint.config(
   },
   {
     files: ['resources/js/ui/**'],
-    rules: { 'no-restricted-imports': ['error', { paths: ROUTER_BANS, patterns: patterns([noFeatures, noPages, { group: ['@/i18n', '@/i18n/*', '@/http', '@/http/*'], message: 'ui is the bottom layer and imports nothing of ours above it.' }]) }] },
+    rules: { 'no-restricted-imports': ['error', { paths: ROUTER_BANS, patterns: patterns([noFeatures, noPages, { group: ['@/http', '@/http/*'], message: 'ui draws what it is given and knows no server. Only i18n lies below it.' }]) }] },
   },
   {
     files: ['resources/js/i18n/**'],
     rules: { 'no-restricted-imports': ['error', { paths: ROUTER_BANS, patterns: patterns([noFeatures, noPages]) }] },
   },
   {
-    files: [HOOKS_DIR],
+    files: BROWSER_PARTS,
     rules: {
       'no-restricted-syntax': ['error', ...memoSelectors, ...timerSelectors, ...httpCallSelectors, ...moduleSelectors],
       'no-restricted-globals': ['error', ...httpGlobals],
-      'acloud/state-discipline': ['error', { allowParamState: true }],
     },
+  },
+  {
+    files: [HOOKS_DIR],
+    rules: { 'acloud/state-discipline': ['error', { allowParamState: true }] },
   },
   {
     files: ['resources/js/http/**'],
@@ -260,7 +264,7 @@ export default tseslint.config(
     },
   },
   {
-    files: ['resources/js/remote/realm/**', 'resources/js/remote/host/session.ts'],
+    files: ['resources/js/remote/realm/**'],
     rules: { 'no-restricted-globals': ['error', ...httpGlobals] },
   },
   {
@@ -283,7 +287,7 @@ export default tseslint.config(
     rules: { 'no-restricted-syntax': ['error', ...effectSelectors, ...timerSelectors, ...httpCallSelectors, ...moduleSelectors] },
   },
   {
-    files: ['resources/js/**/*.dom.test.tsx', 'resources/mock/**', 'resources/e2e/**', 'resources/e2e-plugins/**', 'scripts/**', '*.ts', 'eslint/**/*.ts'],
+    files: ['resources/js/**/*.dom.test.tsx', 'resources/js/test-page.tsx', 'resources/mock/**', 'resources/e2e/**', 'resources/e2e-plugins/**', 'scripts/**', '*.ts', 'eslint/**/*.ts'],
     rules: {
       'no-restricted-globals': 'off',
       'no-restricted-syntax': 'off',

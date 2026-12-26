@@ -6,11 +6,11 @@ use acloud_api::{
     CreateAppTokenRequest, CreateFolderRequest, CreateGroupRequest, CreateShareRequest,
     CreateTeamFolderRequest, CreateUserRequest, CreatedAgentToken, CreatedAppToken, Crumb,
     DeleteUserRequest, DeletedAccountView, DeletionMode, DeletionPlanView, EntryPage, FileActivity,
-    FileComment, FileEntry, FileList, FileVersion, FilesHome, FolderView, GroupView, LoginFlowView,
-    LoginRequest, Me, NewFileComment, NewShareGrantee, PasswordUpdate, Person,
-    PublicPasswordRequest, PublicShare, RelocateRequest, ResetPasswordRequest, Role,
-    SetMembersRequest, SetTeamGroupRequest, SetupRequest, SetupState, ShareGrantee, ShareTargets,
-    ShareView, StarRequest, SystemStats, TeamFolderView, TeamGroupView, TeamRole,
+    FileComment, FileEntry, FileList, FileVersion, FilesAction, FilesActionRequest, FilesHome,
+    FolderView, GroupView, LoginFlowView, LoginRequest, Me, NewFileComment, NewShareGrantee,
+    PasswordUpdate, Person, PublicPasswordRequest, PublicShare, RelocateRequest,
+    ResetPasswordRequest, Role, SetMembersRequest, SetTeamGroupRequest, SetupRequest, SetupState,
+    ShareGrantee, ShareTargets, ShareView, SystemStats, TeamFolderView, TeamGroupView, TeamRole,
     UpdateShareRequest, UpdateTeamFolderRequest, UpdateUserRequest, Usage,
 };
 use ts_rs::{Config, ExportError, TS};
@@ -37,7 +37,8 @@ pub fn export_api_types(directory: &Path) -> Result<(), ExportError> {
     FileList::export_all(&config)?;
     CreateFolderRequest::export_all(&config)?;
     RelocateRequest::export_all(&config)?;
-    StarRequest::export_all(&config)?;
+    FilesActionRequest::export_all(&config)?;
+    FilesAction::export_all(&config)?;
     FileVersion::export_all(&config)?;
     ShareGrantee::export_all(&config)?;
     ShareView::export_all(&config)?;

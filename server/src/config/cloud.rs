@@ -18,6 +18,8 @@ pub struct CloudConfig {
     pub embed_api_key: Option<String>,
     #[env("PRODUCT_NAME", default = "a.cloud")]
     pub product_name: String,
+    #[env("SOURCE_URL", default = concat!("https://github.com/a-cloud-dev/a.cloud/tree/v", env!("CARGO_PKG_VERSION")).to_owned())]
+    pub source_url: String,
     #[env("DB_MAX_CONNECTIONS", default = 32)]
     pub db_max_connections: u32,
     #[env("SWEEP_INTERVAL_SECONDS", seconds, default = 3600)]
@@ -48,6 +50,12 @@ impl CloudConfig {
         if !is_origin(app_url) {
             problems.push(
                 "APP_URL must look like https://cloud.example.com, without a path".to_owned(),
+            );
+        }
+        if !(self.source_url.starts_with("https://") || self.source_url.starts_with("http://")) {
+            problems.push(
+                "SOURCE_URL must be the address of the source code of this server, starting with https://"
+                    .to_owned(),
             );
         }
         if !(1..=MAX_POOL).contains(&self.db_max_connections) {
@@ -90,6 +98,7 @@ mod tests {
             embed_url: None,
             embed_api_key: None,
             product_name: "a.cloud".to_owned(),
+            source_url: "https://code.example.com/cloud".to_owned(),
             db_max_connections: 8,
             sweep_interval: laravel::time::ExactDuration::from(std::time::Duration::from_secs(
                 3600,
@@ -110,12 +119,16 @@ mod tests {
 
     #[test]
     fn reports_every_problem_at_once() {
-        let invalid = config(&["nonsense"], "mysql://x");
+        let invalid = CloudConfig {
+            source_url: "ask the administrator".to_owned(),
+            ..config(&["nonsense"], "mysql://x")
+        };
 
         let problems = invalid.problems("cloud.example.com").join("\n");
 
         assert!(problems.contains("DATABASE_URL"));
         assert!(problems.contains("APP_URL"));
+        assert!(problems.contains("SOURCE_URL"));
         assert!(problems.contains("TRUSTED_PROXIES entry `nonsense`"));
     }
 }

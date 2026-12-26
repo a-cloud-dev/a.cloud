@@ -64,7 +64,7 @@ export function Popover({ trigger, anchor, target, label, children, open, onOpen
         onOpenAutoFocus={keep ? prevent : undefined}
         onCloseAutoFocus={finish}
         onInteractOutside={keep ? prevent : keepOpenOnToast}
-        onEscapeKeyDown={keep ? prevent : undefined}
+        onEscapeKeyDown={keep && !onOpenChange ? prevent : undefined}
         style={width === undefined ? undefined : { width }}
         className={cn('max-w-[calc(100vw-1rem)]', SIZES[size], PADDINGS[padding])}
       >
