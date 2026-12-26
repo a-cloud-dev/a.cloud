@@ -24,6 +24,7 @@ acloud-plugins = { path = "crates/plugins" }
 acloud-render = { path = "crates/render" }
 acloud-runtime = { path = "crates/runtime" }
 acloud-sandbox = { path = "crates/sandbox" }
+acloud-search = { path = "crates/search" }
 axum = { version = "0.8", default-features = false, features = ["http1", "http2", "tokio", "query", "json"] }
 bcrypt = "0.19"
 base64 = "0.23"

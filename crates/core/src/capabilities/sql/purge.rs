@@ -1,14 +1,17 @@
 use acloud_base::notices::forget_app;
+use acloud_base::{Db, Tx};
 use serde_json::json;
 use sqlx::PgConnection;
 
 use super::SqlHost;
 use super::names::StoreName;
 use super::roles::{Store, find_store, lock_plugin, run};
+use crate::capabilities::indexing::forget_entries;
 use crate::capabilities::{CapabilityError, CapabilityResult};
-use crate::plugins::commit_rights;
+use crate::plugins::commit_rights_of;
 use crate::secret::unix_now;
 
+const ENTRIES: &str = "SELECT id FROM plugin_search_entries WHERE plugin_id = $1";
 const RECORD: &str = include_str!("../../../sql/plugins/record_component_audit.sql");
 
 async fn login_roles(
@@ -21,11 +24,9 @@ async fn login_roles(
         .await
 }
 
-pub(crate) const APP_DATA: [&str; 18] = [
+pub(crate) const APP_DATA: [&str; 17] = [
     "DELETE FROM plugin_work WHERE plugin_id = $1",
     "DELETE FROM plugin_job_schedules WHERE plugin_id = $1",
-    "DELETE FROM search_doc WHERE kind = 9
-        AND ref_id IN (SELECT id FROM plugin_search_entries WHERE plugin_id = $1)",
     "DELETE FROM plugin_search_entries WHERE plugin_id = $1",
     "DELETE FROM plugin_blobs WHERE plugin_id = $1",
     "DELETE FROM plugin_file_grants WHERE plugin_id = $1",
@@ -43,38 +44,43 @@ pub(crate) const APP_DATA: [&str; 18] = [
     "DELETE FROM plugin_data_owners WHERE plugin_id = $1",
 ];
 
-async fn forget_services(tx: &mut PgConnection, plugin: &str) -> crate::Result<()> {
+async fn forget_services(tx: &mut Tx, plugin: &str) -> crate::Result<()> {
+    let entries: Vec<i64> = sqlx::query_scalar(ENTRIES)
+        .bind(plugin)
+        .fetch_all(tx.conn().await?)
+        .await?;
+    forget_entries(tx, &entries).await?;
+    let c = tx.conn().await?;
     for statement in APP_DATA {
-        sqlx::query(statement)
-            .bind(plugin)
-            .execute(&mut *tx)
-            .await?;
+        sqlx::query(statement).bind(plugin).execute(&mut *c).await?;
     }
-    forget_app(tx, plugin).await
+    forget_app(c, plugin).await
 }
 
 impl SqlHost {
     pub async fn purge(&self, plugin: &str, operator: i64) -> CapabilityResult<()> {
         self.forget(plugin).await;
-        let mut tx = self.inner.owner.begin().await?;
+        let mut tx = Db::new(self.inner.owner.clone()).begin();
+        let c = tx.conn().await?;
         let is_operator: bool = sqlx::query_scalar(
             "SELECT EXISTS (SELECT 1 FROM users WHERE id = $1 AND is_admin AND NOT is_disabled)",
         )
         .bind(operator)
-        .fetch_one(&mut *tx)
+        .fetch_one(&mut *c)
         .await?;
         if !is_operator {
             return Err(CapabilityError::Denied);
         }
-        lock_plugin(&mut tx, plugin).await?;
-        refuse_installed(&mut tx, plugin).await?;
-        refuse_unless_removed(&mut tx, plugin).await?;
+        lock_plugin(c, plugin).await?;
+        refuse_installed(c, plugin).await?;
+        refuse_unless_removed(c, plugin).await?;
         forget_services(&mut tx, plugin).await?;
-        if let Some(store) = find_store(&mut tx, plugin).await? {
-            drop_store(&mut tx, plugin, store).await?;
+        let c = tx.conn().await?;
+        if let Some(store) = find_store(c, plugin).await? {
+            drop_store(c, plugin, store).await?;
         }
-        record_purge(&mut tx, plugin, operator).await?;
-        commit_rights(tx).await?;
+        record_purge(c, plugin, operator).await?;
+        commit_rights_of(tx).await?;
         Ok(())
     }
 }

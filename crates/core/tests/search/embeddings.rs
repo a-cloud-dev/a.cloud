@@ -1,92 +1,97 @@
 use acloud_base::Error;
-use acloud_core::search::{EmbeddingChange, Kind};
+use acloud_search::{EmbeddingChange, EmbeddingSettings, Kind, embeddings};
 use sqlx::PgPool;
 
 use crate::kit::*;
 
+async fn stored(w: &World) -> EmbeddingSettings {
+    let mut connection = w.cloud.base.connection().await.unwrap();
+    embeddings(&mut connection).await.unwrap()
+}
+
+async fn recorded(w: &World) -> i64 {
+    sqlx::query_scalar(
+        "SELECT count(*) FROM audit_events WHERE action = 'search.embeddings.configure'",
+    )
+    .fetch_one(&w.db)
+    .await
+    .unwrap()
+}
+
+fn remote(confirm_remote: bool) -> EmbeddingChange {
+    EmbeddingChange {
+        enabled: true,
+        remote: true,
+        endpoint: "https://api.example.org/v1".to_owned(),
+        model: "text-embedding-3-small".to_owned(),
+        confirm_remote,
+        ..EmbeddingChange::default()
+    }
+}
+
 #[sqlx::test]
 async fn embeddings_are_off_by_default_and_what_apps_store_is_excluded(db: PgPool) {
     let w = world(db);
-    let settings = w.cloud.search.embedding_settings().await.unwrap();
+    let settings = stored(&w).await;
     assert!(!settings.enabled && !settings.remote);
     assert!(!settings.kinds.contains(&Kind::Plugin));
     assert!(!settings.allows(Kind::File));
-    assert!(w.cloud.search.embed_query("hallo").await.is_none());
 }
 
 #[sqlx::test]
 async fn a_remote_endpoint_needs_an_explicit_confirmation_and_is_audited(db: PgPool) {
     let w = world(db);
-    let admin = user(&w, "admin").await;
-    let refused = w
-        .cloud
-        .search
-        .configure_embeddings(
-            admin,
-            &EmbeddingChange {
-                enabled: true,
-                remote: true,
-                endpoint: "https://api.example.org/v1".to_owned(),
-                model: "text-embedding-3-small".to_owned(),
-                rerank: false,
-                confirm_remote: false,
-                kinds: None,
-            },
-        )
-        .await;
-    assert!(matches!(
-        refused,
-        Err(Error::Invalid {
-            field: "confirm",
-            ..
-        })
-    ));
-    assert!(!w.cloud.search.embedding_settings().await.unwrap().enabled);
-    let settings = w
-        .cloud
-        .search
-        .configure_embeddings(
-            admin,
-            &EmbeddingChange {
-                enabled: true,
-                remote: true,
-                endpoint: "https://api.example.org/v1".to_owned(),
-                model: "text-embedding-3-small".to_owned(),
-                rerank: false,
-                confirm_remote: true,
-                kinds: None,
-            },
-        )
-        .await
-        .unwrap();
+    let ada = admin(&w, "ada").await;
+    let refused = configure(&w, ada, &remote(false)).await;
+    let is_unconfirmed = |field| field == "confirm";
+    assert!(matches!(refused, Err(Error::Invalid { field, .. }) if is_unconfirmed(field)));
+    assert!(!stored(&w).await.enabled);
+
+    let settings = configure(&w, ada, &remote(true)).await.unwrap();
+
     assert!(settings.enabled && settings.remote);
-    assert_eq!(settings.confirmed_by, Some(admin));
+    assert_eq!(settings.confirmed_by, Some(ada));
     assert!(settings.allows(Kind::File));
     assert!(!settings.allows(Kind::Plugin));
-    let audited: i64 = sqlx::query_scalar(
-        "SELECT count(*) FROM audit_events WHERE action = 'search.embeddings.configure'",
-    )
-    .fetch_one(&w.db)
-    .await
-    .unwrap();
-    assert_eq!(audited, 1);
+    assert_eq!(recorded(&w).await, 1);
 }
 
 #[sqlx::test]
 async fn a_local_embedder_needs_no_confirmation(db: PgPool) {
     let w = world(db);
-    let admin = user(&w, "admin").await;
-    let settings = w
-        .cloud
-        .search
-        .configure_embeddings(
-            admin,
-            &EmbeddingChange {
-                enabled: true,
-                ..EmbeddingChange::default()
-            },
-        )
-        .await
-        .unwrap();
+    let ada = admin(&w, "ada").await;
+    let local = EmbeddingChange {
+        enabled: true,
+        ..EmbeddingChange::default()
+    };
+    let settings = configure(&w, ada, &local).await.unwrap();
     assert!(settings.enabled && !settings.remote);
+}
+
+#[sqlx::test]
+async fn only_an_administrator_changes_what_leaves_the_server(db: PgPool) {
+    let w = world(db);
+    let bob = user(&w, "bob").await;
+
+    let refused = configure(&w, bob, &remote(true)).await;
+
+    assert!(matches!(refused, Err(Error::Forbidden)));
+    assert!(!stored(&w).await.enabled);
+    assert_eq!(recorded(&w).await, 0);
+}
+
+#[sqlx::test]
+async fn a_change_and_its_entry_in_the_log_are_kept_or_undone_together(db: PgPool) {
+    let w = world(db);
+    let ada = admin(&w, "ada").await;
+    let ctx = acloud_base::Ctx::person(ada, &w.cloud.iam);
+    let mut tx = w.cloud.base.begin();
+    let search = &w.cloud.search;
+    let changed = search.configure(&mut tx, &ctx, &remote(true)).await;
+    assert!(changed.unwrap().enabled);
+
+    drop(tx);
+
+    assert!(!stored(&w).await.enabled);
+    assert_eq!(recorded(&w).await, 0);
 }

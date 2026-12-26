@@ -118,7 +118,7 @@ impl Capabilities {
         let user = self.require_user(invocation).await?;
         let declared = self.declared(invocation, kind).await?;
         declared.require_known(action)?;
-        let lens = PluginLens::load(&self.db, user)
+        let lens = PluginLens::load(&mut *self.db.acquire().await?, user)
             .await
             .map_err(unavailable)?;
         let reaches: Vec<(&String, Reach)> = declared

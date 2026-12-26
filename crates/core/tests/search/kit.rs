@@ -1,14 +1,16 @@
 use std::io::Write;
 
 use acloud_base::secret::unix_now;
-use acloud_core::search::{Answer, Hit, Mode, Patience, Request};
+use acloud_base::{Ctx, Error};
+use acloud_search::{
+    Among, Answer, EmbeddingChange, EmbeddingSettings, Hit, Mode, Patience, Query,
+};
 
 pub use crate::common::*;
 
-pub fn request(user: i64, query: &str, mode: Mode) -> Request {
-    Request {
-        user,
-        query: query.to_owned(),
+pub fn asked(query: &str, mode: Mode) -> Query {
+    Query {
+        text: query.to_owned(),
         mode,
         patience: Patience::Longer,
         kinds: Vec::new(),
@@ -21,20 +23,40 @@ pub fn request(user: i64, query: &str, mode: Mode) -> Request {
     }
 }
 
+pub async fn answered(w: &World, user: i64, query: &Query) -> Answer {
+    let ctx = Ctx::person(user, &w.cloud.iam);
+    let found = w.cloud.search.find(&ctx, &Among::EVERYTHING, query).await;
+    found.expect("an answer")
+}
+
+pub async fn admin(w: &World, name: &str) -> i64 {
+    let id = user(w, name).await;
+    let raised = sqlx::query("UPDATE users SET is_admin = TRUE WHERE id = $1")
+        .bind(id)
+        .execute(&w.db)
+        .await;
+    raised.expect("an administrator");
+    id
+}
+
+pub async fn configure(
+    w: &World,
+    who: i64,
+    change: &EmbeddingChange,
+) -> Result<EmbeddingSettings, Error> {
+    let mut tx = w.cloud.base.begin();
+    let ctx = Ctx::person(who, &w.cloud.iam);
+    let settings = w.cloud.search.configure(&mut tx, &ctx, change).await?;
+    tx.commit().await?;
+    Ok(settings)
+}
+
 pub async fn find(w: &World, user: i64, query: &str) -> Answer {
-    w.cloud
-        .search
-        .search(&request(user, query, Mode::Full))
-        .await
-        .expect("search")
+    answered(w, user, &asked(query, Mode::Full)).await
 }
 
 pub async fn instant(w: &World, user: i64, query: &str) -> Answer {
-    w.cloud
-        .search
-        .search(&request(user, query, Mode::Instant))
-        .await
-        .expect("search")
+    answered(w, user, &asked(query, Mode::Instant)).await
 }
 
 pub fn hits(answer: &Answer) -> Vec<&Hit> {
@@ -54,7 +76,7 @@ pub fn titles(answer: &Answer) -> Vec<String> {
 }
 
 pub async fn has_vectors(w: &World) -> bool {
-    let is_ready = w.cloud.search.vectors_ready().await.expect("an answer");
+    let is_ready = w.cloud.search.has_vectors().await.expect("an answer");
     if !is_ready {
         assert!(
             std::env::var_os("CI").is_none(),

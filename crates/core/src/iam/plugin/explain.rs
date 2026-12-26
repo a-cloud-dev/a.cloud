@@ -139,7 +139,7 @@ impl Iam {
                 Error::invalid("action", "this action does not apply to the resource")
             })?;
         let held = self.plugin_grant(user, &found).await?;
-        let lens = PluginLens::load(&self.db, user).await?;
+        let lens = PluginLens::load(&mut *self.db.acquire().await?, user).await?;
         let kind = kind_of(&found.plugin_id, held.declared.as_ref());
         let (_, mut steps) = lens.verdict(found.key(), verb, held.has(verb));
         let allowed = kind
@@ -211,7 +211,7 @@ impl Iam {
         } else {
             held.actions.clone()
         };
-        let lens = PluginLens::load(&self.db, user).await?;
+        let lens = PluginLens::load(&mut *self.db.acquire().await?, user).await?;
         let (allowed, denied) = actions
             .into_iter()
             .partition(|action| lens.holds(found.key(), kind.shows(), &held, action));
