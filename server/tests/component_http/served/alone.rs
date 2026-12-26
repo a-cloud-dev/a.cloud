@@ -1,6 +1,6 @@
 use serde_json::json;
 
-use super::{SYNC, doors};
+use super::{FIND, SYNC, doors};
 
 #[tokio::test(flavor = "multi_thread")]
 async fn an_app_keeps_its_own_path_while_nextcloud_clients_are_off() {
@@ -14,8 +14,10 @@ async fn an_app_keeps_its_own_path_while_nextcloud_clients_are_off() {
     assert_eq!(status, 302, "{body}");
 
     let own = doors.ask("MKCALENDAR", &format!("{SYNC}/a/"), &[]).await;
-    let ours = doors.ask("PROPFIND", "/remote.php/dav/", &[]).await;
+    let found = doors.ask("PROPFIND", FIND, &[]).await;
+    let ours = doors.ask("PROPFIND", found.header("location"), &[]).await;
 
     assert_eq!(own.status, 207, "{}", own.body);
+    assert_eq!(found.header("location"), "/remote.php/dav/");
     assert_eq!(ours.status, 404, "{}", ours.body);
 }
