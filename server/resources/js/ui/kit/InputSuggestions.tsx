@@ -2,7 +2,7 @@ import type { ReactNode } from 'react'
 import { Popover } from '../Popover'
 import { Option } from './Option'
 
-export type InputSuggestion = { id: string; label: ReactNode }
+type InputSuggestion = { id: string; label: ReactNode }
 
 type Props = {
   anchor: HTMLElement | null

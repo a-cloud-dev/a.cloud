@@ -6,7 +6,7 @@ import { Count, Pick } from './Pick'
 import { Check, MenuFace, Press, Split } from './Press'
 import { Tiles } from './Tiles'
 
-export const SmallControl = memo(function SmallControl({ control }: { control: RibbonSmall }) {
+const SmallControl = memo(function SmallControl({ control }: { control: RibbonSmall }) {
   switch (control.kind) {
     case 'button':
     case 'toggle':

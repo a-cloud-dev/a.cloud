@@ -13,14 +13,14 @@ import { useCopy } from './useCopy.ts'
 
 type MenuItem = PropsOf<'Menu'>['items'][number]
 
-export function menuEntries(props: PropsOf<'Menu'>, select: (item: MenuItem) => void): MenuEntry[] {
+function menuEntries(props: PropsOf<'Menu'>, select: (item: MenuItem) => void): MenuEntry[] {
   return props.items.flatMap<MenuEntry>((item) => [
     ...(item.separator ? [{ kind: 'separator' as const, id: `${item.id}:separator` }] : []),
     { id: item.id, label: item.label, icon: item.icon && PLUGIN_ICON_GLYPHS[item.icon], danger: item.danger, checked: item.checked, disabled: item.disabled, onSelect: () => select(item) },
   ])
 }
 
-export function chooseItem(session: Session, id: number, events: readonly string[], copy: (given: string) => Promise<void>) {
+function chooseItem(session: Session, id: number, events: readonly string[], copy: (given: string) => Promise<void>) {
   return (item: MenuItem) => {
     if (item.copy !== undefined) void copy(item.copy)
     if (events.includes('choose')) session.emit(id, 'choose', item.id)
@@ -64,7 +64,7 @@ export function RemoteToast({ session, node }: PartProps<'Toast'>) {
   return null
 }
 
-export type PluginAction = NonNullable<PropsOf<'ListItem'>['actions']>[number]
+type PluginAction = NonNullable<PropsOf<'ListItem'>['actions']>[number]
 
 export function ActionButton({ action, listens, onClick }: { action: PluginAction; listens: boolean; onClick: () => void }) {
   return (

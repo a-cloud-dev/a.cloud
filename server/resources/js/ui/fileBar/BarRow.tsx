@@ -13,7 +13,7 @@ const STATUS_ICON = 1
 const SEARCH_ICON = 2
 const NEVER = -1
 
-export type Room = { tight: boolean; small: boolean }
+type Room = { tight: boolean; small: boolean }
 
 type Props = {
   of: 'file' | 'page'

@@ -3,7 +3,7 @@ import { FADES_ON, useScrollReach } from '../hooks/useScrollReach'
 import { tabClass } from '../shadcn/tabs'
 import { cn } from '../shadcn/utils'
 
-export type TabLink = { id: string; label: string; href: string }
+type TabLink = { id: string; label: string; href: string }
 
 export function TabLinks({ tabs, active, label }: { tabs: readonly TabLink[]; active: string | null; label: string }) {
   const { ref, reach } = useScrollReach<HTMLElement>(tabs.length)

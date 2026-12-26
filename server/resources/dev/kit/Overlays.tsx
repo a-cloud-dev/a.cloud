@@ -9,7 +9,8 @@ import { FileNodePicker } from '@/ui/FileNodePicker'
 import { ColorPicker, GridPicker, ToolbarButton } from '@/ui/kit'
 import { Menu } from '@/ui/Menu'
 import { Popover } from '@/ui/Popover'
-import { SuggestMenu } from '@/ui/SuggestMenu'
+import { TriggerStore } from '@/ui/RichText/plugins/trigger'
+import { TriggerMenu, type Choice } from '@/ui/RichText/TriggerMenu'
 import { Cell, Group, Row } from './Cell'
 import { MENU } from './entries'
 
@@ -18,9 +19,15 @@ export function Overlays() {
   const [color, setColor] = useState<string | null>('#4a86e8')
   const [colorAnchor, setColorAnchor] = useState<HTMLElement | null>(null)
   const [gridAnchor, setGridAnchor] = useState<HTMLElement | null>(null)
-  const [suggestAt, setSuggestAt] = useState<DOMRect | null>(null)
+  const [suggestions] = useState(() => new TriggerStore())
   const [opened, setOpened] = useState<'dialog' | 'drawer' | 'picker' | null>(null)
   const close = () => setOpened(null)
+  const take = () => suggestions.open(null)
+  const choices: Choice[] = [
+    { id: 'h1', label: de ? 'Überschrift 1' : 'Heading 1', description: de ? 'Große Überschrift' : 'Large heading', icon: FileTextIcon, group: 'Text', take },
+    { id: 'tb', label: de ? 'Tabelle' : 'Table', description: de ? 'Zeilen und Spalten' : 'Rows and columns', icon: SheetIcon, group: 'Text', take },
+    { id: 'cd', label: 'Code', icon: CodeIcon, group: de ? 'Blöcke' : 'Blocks', take },
+  ]
   return (
     <Group title="Overlays">
       <Cell title="Menu">
@@ -45,12 +52,8 @@ export function Overlays() {
         </Popover>
       </Cell>
       <Cell title="Suggestion list">
-        <Button variant="outlined" onClick={(event) => setSuggestAt(suggestAt ? null : event.currentTarget.getBoundingClientRect())}>{de ? 'Vorschläge zeigen' : 'Show suggestions'}</Button>
-        <SuggestMenu open={suggestAt !== null} rect={suggestAt} label="Suggestions" active={1} emptyText="Nothing found" onPick={() => setSuggestAt(null)} onClose={() => setSuggestAt(null)} items={[
-          { id: 'h1', label: de ? 'Überschrift 1' : 'Heading 1', description: de ? 'Große Überschrift' : 'Large heading', icon: FileTextIcon, group: 'Text' },
-          { id: 'tb', label: de ? 'Tabelle' : 'Table', description: de ? 'Zeilen und Spalten' : 'Rows and columns', icon: SheetIcon, group: 'Text' },
-          { id: 'cd', label: 'Code', icon: CodeIcon, group: de ? 'Blöcke' : 'Blocks' },
-        ]} />
+        <Button variant="outlined" onClick={(event) => suggestions.open({ kind: 'slash', from: 0, to: 0, query: '', rect: event.currentTarget.getBoundingClientRect() })}>{de ? 'Vorschläge zeigen' : 'Show suggestions'}</Button>
+        <TriggerMenu store={suggestions} label="Suggestions" choices={choices} />
       </Cell>
       <Cell title="Dialog and drawer">
         <Row>

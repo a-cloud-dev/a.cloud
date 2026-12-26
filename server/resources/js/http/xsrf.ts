@@ -47,25 +47,3 @@ export function sendBinary<T>(url: string, file: File, onProgress?: (percent: nu
 export function sendBinaryVoid(url: string, file: File, onProgress?: (percent: number) => void): Promise<void> {
   return postRaw(url, file, onProgress).then(() => undefined)
 }
-
-export function putBinary<T>(url: string, data: Blob | ArrayBuffer | string, contentType = 'application/octet-stream'): Promise<T> {
-  return new Promise((resolve, reject) => {
-    const request = new XMLHttpRequest()
-    request.open('PUT', url)
-    const token = readXsrfToken()
-    if (token) request.setRequestHeader('X-XSRF-TOKEN', token)
-    request.setRequestHeader('Content-Type', contentType)
-    request.setRequestHeader('Accept', 'application/json')
-    request.onload = () => {
-      if (request.status >= 200 && request.status < 300) {
-        resolve(JSON.parse(request.responseText))
-        return
-      }
-      noticeSignOut(request.status)
-      const body = parseErrorBody(request.responseText)
-      reject(new UploadFailure(request.status, body.code ?? 'http_error', body.message ?? (request.statusText || `HTTP ${request.status}`)))
-    }
-    request.onerror = () => reject(new UploadFailure(0, 'network', 'Network error'))
-    request.send(data)
-  })
-}

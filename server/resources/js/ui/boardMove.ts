@@ -1,3 +1,4 @@
+import { sideways, vertical } from './keys'
 import type { Signal } from './theme/signal'
 
 export type BoardColumn = { id: string; title: string; signal?: Signal; limit?: number; add?: string }
@@ -24,9 +25,9 @@ export function moved<C extends BoardCard>(cards: readonly C[], move: BoardMove)
 export function steer(columns: readonly BoardColumn[], cards: readonly BoardCard[], target: BoardMove, key: string, lanes: readonly BoardLane[] = []): BoardMove {
   const size = (column: string, lane: string | undefined) => cards.filter((card) => card.column === column && card.lane === lane && card.id !== target.card).length
   const at = columns.findIndex((column) => column.id === target.column)
-  const side = key === 'ArrowLeft' ? -1 : key === 'ArrowRight' ? 1 : 0
+  const side = sideways(key)
   const column = columns[at + side]?.id ?? target.column
-  const step = key === 'ArrowUp' ? -1 : key === 'ArrowDown' ? 1 : 0
+  const step = vertical(key)
   const index = target.index + step
   const beyond = index < 0 || index > size(column, target.lane)
   const next = beyond ? lanes[lanes.findIndex((lane) => lane.id === target.lane) + step] : undefined

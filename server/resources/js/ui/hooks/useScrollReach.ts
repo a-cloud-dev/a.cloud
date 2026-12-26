@@ -1,8 +1,9 @@
 import { useEffect, useRef, useState, type KeyboardEvent } from 'react'
+import { sideways } from '../keys'
 import { frame } from '../timers'
 import { useMediaQuery } from './useMediaQuery'
 
-export type Reach = { back: boolean; forward: boolean }
+type Reach = { back: boolean; forward: boolean }
 
 const PAGE = 0.8
 
@@ -45,7 +46,7 @@ export function useScrollReach<T extends HTMLElement = HTMLUListElement>(count: 
 }
 
 export function moveAmongButtons(event: KeyboardEvent<HTMLElement>): void {
-  const step = event.key === 'ArrowLeft' ? -1 : event.key === 'ArrowRight' ? 1 : 0
+  const step = sideways(event.key)
   if (step === 0) return
   const buttons = [...event.currentTarget.querySelectorAll('button')]
   const target = buttons[buttons.findIndex((button) => button === event.target) + step]

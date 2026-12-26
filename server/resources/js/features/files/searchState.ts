@@ -1,8 +1,8 @@
-export type SearchState = { typed: string | null; open: boolean; active: number }
+type SearchState = { typed: string | null; open: boolean; active: number }
 
 export const initialSearch: SearchState = { typed: null, open: false, active: -1 }
 
-export type SearchEvent =
+type SearchEvent =
   | { type: 'type'; value: string }
   | { type: 'open' }
   | { type: 'close' }

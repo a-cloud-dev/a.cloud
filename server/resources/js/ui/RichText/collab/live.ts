@@ -15,7 +15,7 @@ import type { CollabJoin } from './room'
 import { CollabSession } from './session'
 import type { SharedEditing } from './shared'
 
-export type LiveSources = {
+type LiveSources = {
   place: string
   join: CollabJoin
   value: () => DocNode | null
@@ -24,7 +24,7 @@ export type LiveSources = {
   newName: () => string
 }
 
-export type LiveEditor = { presence: Presence; text: RichTextSession; isBack: boolean }
+type LiveEditor = { presence: Presence; text: RichTextSession; isBack: boolean }
 
 function sessionOf(sources: LiveSources, shared?: SharedEditing): RichTextSession {
   return new RichTextSession({ value: sources.value(), readOnly: shared === undefined, lang: documentLanguage(), onNavigate: followLink, shared })

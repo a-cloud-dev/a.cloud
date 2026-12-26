@@ -10,7 +10,7 @@ import { cn } from './shadcn/utils'
 
 export type { PersonEntry }
 
-export type PeopleFieldProps = PeopleState & {
+type PeopleFieldProps = PeopleState & {
   label: string
   placeholder?: string
   hint?: string

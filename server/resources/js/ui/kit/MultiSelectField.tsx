@@ -5,7 +5,7 @@ import { Popover } from '../Popover'
 import { cn } from '../shadcn/utils'
 import { Option } from './Option'
 
-export type MultiOption = { id: string; label: string; lead?: ReactNode }
+type MultiOption = { id: string; label: string; lead?: ReactNode }
 
 export function MultiSelectField({ label, hideLabel, plain, options, value, onChange, name, disabled }: {
   label: string

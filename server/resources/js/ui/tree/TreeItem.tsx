@@ -1,4 +1,4 @@
-import { useEffect, useEffectEvent, type DragEvent, type HTMLAttributes, type KeyboardEvent, type MouseEvent, type ReactNode } from 'react'
+import { useEffect, useEffectEvent, type DragEvent, type KeyboardEvent, type MouseEvent, type ReactNode } from 'react'
 import { useT } from '@/i18n'
 import { PlusIcon } from 'lucide-react'
 import { ExpandButton } from '../StateButtons'
@@ -15,7 +15,6 @@ type Props = {
   isReachable: boolean
   sortable: boolean
   over: TreeZone | null
-  register: (key: string, element: HTMLElement | null) => (() => void) | undefined
   onFocus: (key: string) => void
   onKeyDown: (event: KeyboardEvent<HTMLElement>, row: TreeRow) => void
   onOpen: (key: string) => void
@@ -24,7 +23,6 @@ type Props = {
   onAdd?: (parentKey: string) => void
   menu?: ReactNode
   lifted?: boolean
-  touch?: Pick<HTMLAttributes<HTMLElement>, 'onTouchStart' | 'onTouchMove' | 'onTouchEnd' | 'onTouchCancel'>
   onDragStart: (event: DragEvent<HTMLElement>, node: TreeNode) => void
   onDragOver: (event: DragEvent<HTMLElement>, node: TreeNode, zone: TreeZone) => void
   onDragLeave: () => void
@@ -53,7 +51,7 @@ function ownKeys(event: KeyboardEvent<HTMLElement>): void {
   if (event.key === 'Enter' || event.key === ' ') event.stopPropagation()
 }
 
-export function TreeItem({ row, isCurrent, isReachable, sortable, over, register, onFocus, onKeyDown, onOpen, onToggle, onLoad, onAdd, menu, lifted, touch, onDragStart, onDragOver, onDragLeave, onDrop }: Props) {
+export function TreeItem({ row, isCurrent, isReachable, sortable, over, onFocus, onKeyDown, onOpen, onToggle, onLoad, onAdd, menu, lifted, onDragStart, onDragOver, onDragLeave, onDrop }: Props) {
   const t = useT()
   const { node, depth, open } = row
   const title = node.title || t('plugin.tree.untitled')
@@ -76,13 +74,10 @@ export function TreeItem({ row, isCurrent, isReachable, sortable, over, register
   const faceClass = 'flex h-full min-w-0 flex-1 items-center gap-1 text-inherit no-underline outline-none'
   return (
     <div
-      ref={(element) => {
-        revealRef.current = element
-        return register(node.key, element)
-      }}
+      ref={revealRef}
       role="treeitem"
       data-tree-key={node.key}
-      {...touch}
+      data-focus={node.key}
       aria-label={title}
       aria-level={depth + 1}
       aria-posinset={row.position}

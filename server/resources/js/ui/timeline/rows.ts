@@ -1,4 +1,4 @@
-export type RowLike = { id: string; parent?: string }
+type RowLike = { id: string; parent?: string }
 
 export type Line<R> = { row: R; depth: number; parent: boolean }
 

@@ -1,7 +1,7 @@
 import { createContext, use, type DragEvent, type KeyboardEvent, type ReactNode } from 'react'
 import type { MenuEntry } from './Menu'
 
-export type ListRow = {
+type ListRow = {
   props: {
     'data-item': string
     'data-checked'?: true

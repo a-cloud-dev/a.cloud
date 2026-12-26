@@ -3,7 +3,7 @@ import { startOfWeekDay } from './time'
 
 const SHOWN = 3
 
-export type PhoneDays = { days: number[]; earlier: number; later: number }
+type PhoneDays = { days: number[]; earlier: number; later: number }
 
 export function phoneDays(anchor: number, weekStart: number, hidden: readonly number[]): PhoneDays {
   const first = startOfWeekDay(anchor, weekStart)

@@ -25,7 +25,7 @@ export function Dialogs({ open, engine, link, sources, onClose }: Props) {
     case 'due':
       return <DueDialog onApply={(date) => apply(insertDue(date))} onClose={onClose} />
     case 'status':
-      return <StatusDialog onApply={(text, color) => apply(insertStatus(text, color, null))} onClose={onClose} />
+      return <StatusDialog onApply={(text, color) => apply(insertStatus(text, color))} onClose={onClose} />
     case 'file':
     case 'issue':
       return <EmbedDialog kind={open} sources={sources} onPick={(embed) => apply(insertEmbed(embed.name, embed.attrs))} onClose={onClose} />

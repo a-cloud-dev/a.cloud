@@ -1,6 +1,7 @@
 import { act } from 'react'
 import { afterEach, describe, expect, test } from 'vitest'
 import type { WireNode } from '@a-cloud/ui/protocol'
+import { carry } from '@/test-page'
 import { cleanup, click, draw } from './testing.dom.tsx'
 
 const dragged: (string | null | undefined)[] = []
@@ -34,6 +35,14 @@ describe('lists whose rows are moved', () => {
     await drag(row(container, 'a'), 'dragstart')
     await drag(empty, 'dragover')
     await drag(empty, 'drop')
+
+    expect(sent).toEqual([['move', { items: ['a'], list: 'later', before: null }]])
+  })
+
+  test('takes a row held by a finger into an empty list', async () => {
+    const { container, sent } = await draw(page)
+    const [held, empty] = [row(container, 'a'), container.querySelector('[data-list="later"]')]
+    if (held && empty) await carry(held, empty)
 
     expect(sent).toEqual([['move', { items: ['a'], list: 'later', before: null }]])
   })

@@ -1,4 +1,4 @@
-export type Typed = { text: string | null; sent: readonly string[] }
+type Typed = { text: string | null; sent: readonly string[] }
 
 export const NOTHING_TYPED: Typed = { text: null, sent: [] }
 

@@ -1,6 +1,5 @@
 import type { Temporal as TemporalNamespace } from 'temporal-polyfill'
 
-export type { TemporalNamespace }
 
 export let Temporal: typeof TemporalNamespace
 

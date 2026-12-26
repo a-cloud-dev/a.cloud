@@ -20,7 +20,7 @@ export async function sendAtOnce(room: CollabRoom, version: number, update: Uint
 
 type Batch = { name: string; op: string }
 
-export type OutboxHost = {
+type OutboxHost = {
   room: () => CollabRoom | null
   version: () => number
   moved: (version: number) => void

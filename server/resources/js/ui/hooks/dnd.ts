@@ -1,13 +1,9 @@
 import { useState, type DragEvent } from 'react'
 import { later } from '../timers'
 
-export const ENTRY_DRAG_TYPE = 'application/x-acloud-entries'
+const ENTRY_DRAG_TYPE = 'application/x-acloud-entries'
 
 let dragging: readonly number[] = []
-
-export function draggedIds(): readonly number[] {
-  return dragging
-}
 
 export function showDragLabel(event: DragEvent, label: string, count = 1): void {
   const ghost = document.createElement('div')
@@ -37,11 +33,11 @@ export function endEntryDrag(): void {
   dragging = []
 }
 
-export function isEntryDrag(event: DragEvent): boolean {
+function isEntryDrag(event: DragEvent): boolean {
   return event.dataTransfer.types.includes(ENTRY_DRAG_TYPE)
 }
 
-export function isFileDrag(event: DragEvent): boolean {
+function isFileDrag(event: DragEvent): boolean {
   return event.dataTransfer.types.includes('Files') && !isEntryDrag(event)
 }
 

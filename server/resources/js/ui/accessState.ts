@@ -1,6 +1,6 @@
 import type { AccessContextView, TargetAccessState, TargetAccessView, ZoneSummary } from '@/types/api'
 
-export type AccessResult = {
+type AccessResult = {
   state: TargetAccessState
   allowed: boolean
   locked: boolean

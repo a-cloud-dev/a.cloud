@@ -1,5 +1,5 @@
 export type ViewerItem = { id: number; name: string; mime: string; size: number }
-export type ViewerKind = 'image' | 'pdf' | 'video' | 'audio' | 'markdown' | 'text' | 'none'
+type ViewerKind = 'image' | 'pdf' | 'video' | 'audio' | 'markdown' | 'text' | 'none'
 
 export function viewerKind(item: Pick<ViewerItem, 'mime' | 'name'>): ViewerKind {
   const { mime, name } = item
@@ -18,8 +18,6 @@ export function stepTo(items: readonly ViewerItem[], currentId: number, delta: 1
   const next = items[index + delta]
   return next ? next.id : null
 }
-
-export type ViewerKey = 'ArrowLeft' | 'ArrowRight' | 'Home' | 'End'
 
 export function targetFor(items: readonly ViewerItem[], currentId: number, key: string): number | null {
   switch (key) {

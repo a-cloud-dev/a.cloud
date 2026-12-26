@@ -2,7 +2,7 @@ import type { LucideIcon } from 'lucide-react'
 import type { MessageKey } from '@/i18n'
 import { ActivityIcon, BlocksIcon, HardDriveIcon, KeyRoundIcon, LayoutDashboardIcon, LayoutGridIcon, SendIcon, NetworkIcon, ReceiptTextIcon, SearchIcon, SettingsIcon, ShieldIcon, SparklesIcon, UserIcon, UsersRoundIcon } from 'lucide-react'
 
-export type AdminEntry = { href: string; icon: LucideIcon; label: MessageKey; body: MessageKey; owns?: string }
+type AdminEntry = { href: string; icon: LucideIcon; label: MessageKey; body: MessageKey; owns?: string }
 
 export const adminPages: readonly AdminEntry[] = [
   { href: '/admin', icon: LayoutDashboardIcon, label: 'admin.nav.home', body: 'admin.home.overviewBody' },

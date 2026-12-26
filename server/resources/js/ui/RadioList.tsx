@@ -2,7 +2,7 @@ import type { ReactNode } from 'react'
 import { RadioGroup } from 'radix-ui'
 import { cn } from './shadcn/utils'
 
-export type RadioOption<T extends string> = { id: T; label: ReactNode; hint?: string; disabled?: boolean }
+type RadioOption<T extends string> = { id: T; label: ReactNode; hint?: string; disabled?: boolean }
 
 type Props<T extends string> = { label: string; value: T; options: readonly RadioOption<T>[]; onChange: (value: T) => void; className?: string }
 

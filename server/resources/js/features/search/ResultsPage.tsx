@@ -4,7 +4,9 @@ import { useT } from '@/i18n'
 import { Button } from '@/ui/Button'
 import { Disclosure } from '@/ui/Disclosure'
 import { Page } from '@/ui/Page'
-import { moveFocus, useKeyMap } from '@/ui/hooks/useHotkeys'
+import { moveFocus } from '@/ui/focus'
+import { useKeyMap } from '@/ui/hotkeys'
+import { vertical } from '@/ui/keys'
 import { Facets } from './Facets'
 import { HitRow } from './HitRow'
 import { Incomplete } from './Incomplete'
@@ -50,9 +52,10 @@ export function ResultsPage({ query, answer }: { query: string; answer: SearchAn
             <ul
               className="divide-y divide-border border-y border-border"
               onKeyDown={(event) => {
-                if (event.key !== 'ArrowDown' && event.key !== 'ArrowUp') return
+                const step = vertical(event.key)
+                if (step === 0) return
                 event.preventDefault()
-                moveFocus('[data-hit]', event.key === 'ArrowDown' ? 1 : -1)
+                moveFocus('[data-hit]', step)
               }}
             >
               {hits.map((hit) => (

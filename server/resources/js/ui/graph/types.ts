@@ -2,7 +2,7 @@ import type { Signal } from '../theme/signal'
 
 export const WIDTH = 168
 export const HEIGHT = 44
-export const GRID = 8
+const GRID = 8
 export const STEP = 16
 export const LEAP = 64
 
