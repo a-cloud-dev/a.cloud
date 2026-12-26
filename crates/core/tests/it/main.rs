@@ -12,6 +12,7 @@ mod borrowed_address;
 mod common;
 mod confirmed_address;
 mod connections;
+mod copied_properties;
 mod credentials;
 mod drafts;
 mod files_tree;
