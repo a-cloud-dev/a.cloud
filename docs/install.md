@@ -1,0 +1,190 @@
+# Installing, updating, saving and restoring
+
+Everything runs in two containers: a.cloud and its PostgreSQL. All commands below are run in the folder of a.cloud, the one `git clone` makes.
+
+## What you need
+
+- A Linux server with Git and Docker with Compose 2.24.4 or newer, for amd64 or arm64.
+- 2 GB of memory and two processors for the default settings. With one processor write `ACLOUD_CPUS=1` and `DB_CPUS=1` into `deploy/.env`, Docker refuses to start otherwise.
+- For previews and for search inside PDF and Office files: a kernel with Landlock (5.13 or newer, for example Ubuntu 24.04). More under [previews](../README.md#previews-of-pdf-and-text-files).
+
+## Install
+
+### On one machine, to have a look
+
+```sh
+git clone --depth 1 --branch v0.7.0 https://github.com/a-cloud-dev/a.cloud.git
+cd a.cloud
+deploy/setup.sh http://localhost:8080
+echo ACLOUD_VERSION=0.7.0 >> deploy/.env
+docker compose -f deploy/compose.yml up -d
+docker compose -f deploy/compose.yml ps
+```
+
+When `ps` shows both containers as healthy, open http://localhost:8080 on the same machine. The first page creates the first administrator, so open it before you let others in. The command line does the same and asks for the password:
+
+```sh
+docker compose -f deploy/compose.yml exec acloud /app/acloud user:create admin --admin
+```
+
+`setup.sh` writes `deploy/.env` with the address, a new database password and `APP_KEY`, the key that seals secrets in the database. It never changes a value that is already there. **Keep a copy of `deploy/.env` in a safe place away from the server.** Without `APP_KEY` no backup can be restored.
+
+`ACLOUD_VERSION` names the version of both images. Without it Docker takes the newest one, also when you did not mean to update.
+
+### Behind Traefik, for others to use
+
+You need Traefik 3 in Docker on the same machine, with an entry point for https and a certificate resolver, and a DNS name that points to the machine.
+
+```sh
+git clone --depth 1 --branch v0.7.0 https://github.com/a-cloud-dev/a.cloud.git
+cd a.cloud
+deploy/setup.sh https://cloud.example.org
+echo ACLOUD_VERSION=0.7.0 >> deploy/.env
+docker compose -f deploy/compose.yml -f deploy/compose.traefik.yml up -d
+docker network connect acloud-edge <name of the Traefik container>
+```
+
+Give the address without a path and without a slash at the end. Then open it and create the first administrator at once: until then anybody who finds the page can do it.
+
+`docker network connect` lasts until the Traefik container is made anew. To keep it, add the network to the Compose file of Traefik:
+
+```yaml
+services:
+  traefik:
+    networks: [default, acloud-edge]
+networks:
+  acloud-edge:
+    external: true
+```
+
+Only Traefik may join this network: a.cloud believes the client addresses that come from it.
+
+Traefik ends long transfers unless its own configuration allows them. `0s` means no limit:
+
+```yaml
+entryPoints:
+  websecure:
+    transport:
+      respondingTimeouts:
+        readTimeout: 0s
+        writeTimeout: 0s
+        idleTimeout: 180s
+```
+
+If your Traefik uses other names, set these in `deploy/.env` before the first start:
+
+| Setting | Without it | Meaning |
+| --- | --- | --- |
+| `TRAEFIK_ENTRYPOINT` | `websecure` | the entry point for https |
+| `TRAEFIK_CERTRESOLVER` | `letsencrypt` | the certificate resolver |
+| `ACLOUD_EDGE_NETWORK` | `acloud-edge` | the network between Traefik and a.cloud |
+| `ACLOUD_EDGE_SUBNET` | `172.31.250.0/24` | its addresses, change them if they are taken |
+
+**From a first look to a public address:** change both `APP_URL` and `ACLOUD_HOST` in `deploy/.env` by hand, `setup.sh` does not change them, and start with both files as above. Sync apps connected before have to sign in again.
+
+**Another reverse proxy:** use `deploy/compose.yml` alone. It listens on `127.0.0.1:8080` only (`HTTP_PORT` changes the port). Set `TRUSTED_PROXIES` to the address a.cloud sees your proxy come from, never to a whole private range, and pass on the host name and `X-Forwarded-For`.
+
+### If it does not start
+
+```sh
+docker compose -f deploy/compose.yml logs --tail 50 acloud db
+```
+
+a.cloud names every setting it cannot use.
+
+## Apps and memory
+
+With seven apps installed a.cloud keeps 22 MB of its own memory at rest and starts in 2 seconds. The very first start translates the apps, about 19 seconds for seven, and keeps the result on disk, about 50 MB.
+
+## The two database logins
+
+a.cloud uses the login in `DATABASE_URL` to install, migrate, back up and restore. For everything else it creates a second login that may only read and change rows of its own tables and cannot reach the tables of apps. Its password comes from `APP_KEY`, so there is nothing to set. This needs a database superuser, as in `deploy/compose.yml`. With a plain login a.cloud starts, says once that the second login is missing, and apps cannot store data.
+
+## Settings
+
+All of them go into `deploy/.env`; run the `up -d` command again afterwards.
+
+| Setting | Without it | Meaning |
+| --- | --- | --- |
+| `APP_URL` | from `setup.sh` | the public address; links and sign-in depend on it |
+| `APP_KEY` | from `setup.sh` | never change it |
+| `ACLOUD_VERSION` | `latest` | version of both images |
+| `HTTP_PORT` | `8080` | port on `127.0.0.1`; not used with Traefik |
+| `PRODUCT_NAME` | `a.cloud` | the name people see |
+| `ACLOUD_MEMORY`, `DB_MEMORY` | `1g` each | memory limits; the database adapts to its own ([more](database-image.md)) |
+| `ACLOUD_CPUS`, `DB_CPUS` | `2` each | processor limits |
+| `DB_MAX_CONNECTIONS` | `12` | database connections of a.cloud for requests and jobs ([all of them](services.md#connections-to-the-database)) |
+| `TRUSTED_PROXIES` | nobody | see above; the Traefik file sets it |
+| `SOURCE_URL` | this repository | if you run a changed version, the address of its source code, as the AGPL asks |
+
+## Save
+
+A backup is a folder with the whole database and every file. a.cloud keeps running meanwhile, and every file is checked while it is copied.
+
+```sh
+sudo install -d -m 0700 -o 65532 -g 65532 /srv/acloud-backups
+docker compose -f deploy/compose.yml run --rm -v /srv/acloud-backups:/backups acloud \
+  backup:create /backups/$(date +%Y-%m-%d-%H%M)
+```
+
+This is right with Traefik too: leave its file out here, so that no request is sent to the container that only makes the backup.
+
+- The backup holds password hashes and all files. Copy it to another machine, encrypted.
+- `APP_KEY` is not in it. It is in `deploy/.env`.
+- Every backup needs a new folder and is complete by itself. Old ones are not deleted for you.
+- If you copy the data volume itself as well, leave out `ready-apps`: a.cloud makes that folder anew.
+- To make a second a.cloud, restore a backup. A raw copy of the database on the same PostgreSQL server shares the logins of the apps with its original, and removing the data of an app in one takes them from the other.
+
+Every night with cron (`sudo crontab -e`, with the path of your a.cloud folder):
+
+```cron
+15 2 * * * cd /opt/a.cloud && docker compose -f deploy/compose.yml run --rm -T -v /srv/acloud-backups:/backups acloud backup:create /backups/$(date +\%Y-\%m-\%d-\%H\%M) >> /var/log/acloud-backup.log 2>&1
+```
+
+## Update
+
+Read the [release notes](releases) first and make a backup. An update changes the database when it starts, and there is no way back except the backup.
+
+```sh
+git fetch --depth 1 origin tag v0.7.1
+git checkout v0.7.1
+```
+
+Write the same version without the `v` into `deploy/.env` as `ACLOUD_VERSION=0.7.1`, then:
+
+```sh
+docker compose -f deploy/compose.yml pull
+docker compose -f deploy/compose.yml up -d
+docker compose -f deploy/compose.yml ps
+```
+
+With Traefik add `-f deploy/compose.traefik.yml` after `deploy/compose.yml` in all three.
+
+> [!WARNING]
+> Coming from 0.6 or older: 0.7 deletes calendars, contacts, mail and chat for good. Read the [notes for 0.7](releases/0.7.md) before you update.
+
+## Restore
+
+A backup can only be restored into an empty a.cloud **of the version that made it**, with the old `APP_KEY`.
+
+1. On the new machine clone that version as under Install, but put the saved `deploy/.env` in its place instead of running `setup.sh`.
+2. Copy the backup to `/srv/acloud-backups`, readable for the user 65532: `sudo chown -R 65532:65532 /srv/acloud-backups`.
+3. Restore before a.cloud starts for the first time:
+
+```sh
+docker compose -f deploy/compose.yml up -d db
+docker compose -f deploy/compose.yml run --rm -v /srv/acloud-backups:/backups:ro acloud \
+  backup:restore /backups/2026-12-26-0215
+```
+
+4. When it says `Restored`, start with the same `up -d` command as at the installation.
+
+All checksums are compared before anything is written. If the restore refuses, nothing was changed and it says why.
+
+**On the same machine**, for example to go back after an update, the present data has to go first. This deletes the database and all files of this a.cloud for good, so check that the backup is complete and copied elsewhere:
+
+```sh
+docker compose -f deploy/compose.yml down --volumes
+```
+
+Then check out the old version, set `ACLOUD_VERSION` to it and go on with step 3.

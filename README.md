@@ -1,4 +1,6 @@
-[![a.cloud — Your team’s workspace. Your server. Watch the 48-second product film.](site/media/readme.webp)](https://a-cloud-dev.github.io/a.cloud/#film)
+<p align="center">
+  <img src="docs/images/files.webp" alt="The files of a.cloud in the browser: folders and documents in a list, with a filter by name" width="960">
+</p>
 
 <p align="center">
   <strong>Your files and your team on your own server.</strong><br>
@@ -6,62 +8,62 @@
 </p>
 
 <p align="center">
-  <a href="https://a-cloud-dev.github.io/a.cloud/#tour"><strong>Try the interactive demo ↗</strong></a> &nbsp; · &nbsp;
-  <a href="#quick-start"><strong>Run with Docker</strong></a> &nbsp; · &nbsp;
-  <a href="https://a-cloud-dev.github.io/a.cloud/docs.html">Documentation</a> &nbsp; · &nbsp;
-  <a href="https://github.com/a-cloud-dev/a.cloud/releases">Releases</a> &nbsp; · &nbsp;
+  <a href="docs/install.md"><strong>Install, update, save and restore</strong></a> &nbsp; · &nbsp;
+  <a href="docs/releases">Release notes</a> &nbsp; · &nbsp;
+  <a href="docs/feature-map.toml">Feature map</a> &nbsp; · &nbsp;
   <a href="LICENSE">AGPL-3.0</a>
 </p>
 
-**Keep your existing clients.** Connect [Nextcloud sync apps](https://a-cloud-dev.github.io/a.cloud/docs.html#nextcloud) or mount files over WebDAV. External agents can connect through [MCP](https://a-cloud-dev.github.io/a.cloud/docs.html#agents).
+**Keep your existing clients.** Connect [Nextcloud sync apps](#connecting-nextcloud-clients) for files or mount them over WebDAV. AI agents connect through MCP at `/mcp`, with a token a person makes under Account, Agents.
 
-**Apps as plugins.** The source on `main` no longer has built-in web pages for wiki, projects, calendar, contacts, chat, meetings or mail, and no editors for documents, spreadsheets, presentations or PDFs. They come back as plugins from the store. The online demo, the film and release 0.5.1 still show the earlier built-in pages and editors.
+**Apps as plugins.** a.cloud itself is files, sharing, search, accounts and administration. Calendar, contacts, mail, chat, wiki, projects and editors for documents are not part of it. Apps are installed from the store in the administration.
 
 > [!NOTE]
-> a.cloud is pre-1.0. Try sample files and test your backups before moving a team. Read the [known limits](https://a-cloud-dev.github.io/a.cloud/docs.html#limits) first.
+> a.cloud is pre-1.0. Try sample files and test your backups before moving a team. Read the known limits in the [notes for 0.7](docs/releases/0.7.md) first.
 
 ## Quick start
 
-You'll need Git and Docker with Compose v2. The default configuration gives the app and PostgreSQL 1 GB of memory each. Adjust `ACLOUD_MEMORY` and `DB_MEMORY` to change those limits. See [database tuning](docs/database-image.md).
-
-Run these commands in a new directory.
+On a Linux machine with Git and Docker with Compose 2.24.4 or newer:
 
 ```sh
-git clone --depth 1 --branch v0.5.1 https://github.com/a-cloud-dev/a.cloud.git
+git clone --depth 1 --branch v0.7.0 https://github.com/a-cloud-dev/a.cloud.git
 cd a.cloud
 deploy/setup.sh http://localhost:8080
-printf 'MAIL_HOSTNAME=localhost\nACLOUD_VERSION=0.5.1\n' >> deploy/.env
+echo ACLOUD_VERSION=0.7.0 >> deploy/.env
 docker compose -f deploy/compose.yml up -d
 ```
 
-`setup.sh` writes `deploy/.env` with mode 0600 and generates the database password and the `APP_KEY`. It never overwrites a value that is already there. Compose pulls the published images `ghcr.io/henryschwerdt/a.cloud` and `ghcr.io/henryschwerdt/a.cloud-db` for `linux/amd64` and `linux/arm64`. The commands above pin both images to `0.5.1`.
+Open http://localhost:8080 on the same machine. The first page creates the first administrator.
 
-Set `APP_URL` to your public HTTPS address before serving other users.
-
-When `docker compose -f deploy/compose.yml ps` shows `acloud` as healthy, open http://localhost:8080. The first page creates the first administrator. Or from the command line, in a terminal (the command asks for the password and cannot read it from a pipe):
-
-```sh
-docker compose -f deploy/compose.yml exec acloud /app/acloud user:create admin --admin
-```
-
-[Configure HTTPS](https://a-cloud-dev.github.io/a.cloud/docs.html#traefik) · [Connect a client](#connecting-nextcloud-clients) · [Back up your data](#backup-and-restore) · [Upgrade](https://a-cloud-dev.github.io/a.cloud/docs.html#upgrade) · [Explore the feature map](docs/feature-map.toml)
+[Installing, updating, saving and restoring](docs/install.md) has the rest: the installation behind Traefik with https, all settings, backups and the way back.
 
 <details>
-<summary><strong>Networking, smoke tests and replicas</strong></summary>
+<summary><strong>How the containers are set up, a check from outside, and replicas</strong></summary>
 
-The server listens on `0.0.0.0:8080` inside the container and is published on `127.0.0.1:8080` only. The database is never published; it lives on an internal network. The root filesystem is read-only, all capabilities are dropped, and the container runs as a non-root user.
+The server listens on port 8080 inside the container and is published on `127.0.0.1` only. The database is never published; it lives on an internal network. The root filesystem is read-only, all capabilities are dropped, and the server runs as a user without rights.
 
 To check the installation from the outside: `cargo xtask smoke http://localhost:8080` (needs a Rust toolchain) signs in, uploads, downloads, shares and connects a client the way the Nextcloud app does.
 
-Settings the server reads: `DATABASE_URL`, `DATA_DIR`, `APP_URL`, `APP_KEY`, `TRUSTED_PROXIES`, `PRODUCT_NAME`, `SOURCE_URL`, `DB_MAX_CONNECTIONS`. If you run a changed version, set `SOURCE_URL` to the address of your source code: the page "About a.cloud" links to it, as section 13 of the AGPL asks. Sessions and the cache live in PostgreSQL, so several replicas can share one database. Replicas also need the same `DATA_DIR` and the same `APP_KEY`.
-
-The server uses the login in `DATABASE_URL` to install, migrate, back up and restore. For everything else it creates a second login that may only read and change rows of its own tables and cannot reach the tables of plugins. Its password comes from `APP_KEY`, so there is nothing to set. This needs a database superuser, as in `compose.yml`. With a plain login the server starts, says once that the second login is missing, and plugins cannot store data.
+Sessions and the cache live in PostgreSQL, so several replicas can share one database. Replicas also need the same `/data`:
 
 ```sh
 docker compose -f deploy/compose.yml -f deploy/compose.traefik.yml up -d --scale acloud=3
 ```
 
 With the default named volume that works on one host. Across hosts, mount a shared file system at `/data`. Three replicas need more database connections than the 100 of `compose.yml`: `docs/services.md` has the numbers.
+
+To try the installation behind Traefik on one machine, with a Traefik of its own and a self-signed certificate (not for production):
+
+```sh
+docker compose -p acloud-demo --env-file deploy/.env --env-file deploy/demo.env \
+  -f deploy/compose.yml -f deploy/compose.traefik.yml -f deploy/compose.demo.yml up -d
+```
+
+Then open `https://acloud.localhost:8443` and accept the certificate warning.
+
+The Traefik file speaks HTTP/1.1 to a.cloud. `ACLOUD_BACKEND_SCHEME=h2c` in `deploy/.env` switches to HTTP/2 without encryption, which measured slower for large files, see Throughput. It sets no limit for the size of a request.
+
+Base images are pinned by digest in `deploy/Dockerfile`, `deploy/Dockerfile.db` and `deploy/compose.demo.yml`, so a build never silently picks up a different image. To update one, look up the new digest of the tag (`docker buildx imagetools inspect <image:tag>`) and replace it together with the tag.
 
 </details>
 
@@ -73,7 +75,7 @@ Only for development. `deploy/compose.build.yml` adds the source builds and name
 docker compose -f deploy/compose.yml -f deploy/compose.build.yml up -d --build
 ```
 
-The server build needs about 2 GB of free memory per compiler job (`ACLOUD_BUILD_JOBS`, 4 by default). The release image workflows (`.github/workflows/image.yml` and `db-image.yml`) do not run while GitHub Actions is switched off, so pushing a version tag currently publishes nothing (see `docs/ci.md`).
+The server build needs about 2 GB of free memory per compiler job (`ACLOUD_BUILD_JOBS`, 4 by default). The release image workflows (`.github/workflows/image.yml` and `db-image.yml`) do not run while GitHub Actions is switched off (see `docs/ci.md`), so a version tag alone publishes nothing.
 
 ### Licences
 
@@ -92,101 +94,10 @@ Known about two parts:
 
 The server sends no mail on its own. Under Administration → Outgoing mail an administrator enters an existing mail server, for example Amazon SES, Brevo or the one of the organisation. Apps send invitations and messages through it.
 
-## Backup and restore
-
-`backup:create` writes a consistent copy of the database and every stored file into a new directory while the server keeps running. It reads one database snapshot, verifies each file by its hash while copying, writes a manifest with a checksum per table, and holds the hourly blob sweep off until it is done. `backup:restore` loads such a directory into an empty, migrated instance, checks every checksum first and changes nothing if one is wrong.
-
-To make a second instance, use `backup:restore` as well, not a raw copy of the database (`pg_dump`, `CREATE DATABASE ... TEMPLATE`) on the same PostgreSQL server: a raw copy shares the database roles of the apps with its original, and removing an app's data in one takes the role from the other. Restore gives them new names.
-
-The backup holds password hashes, secrets and all files. The command creates the directory with mode 0700 and everything inside with 0600; keep it private and store it encrypted.
-
-The application key encrypts the two-factor and single sign-on secrets in the database. With the Docker setup `APP_KEY` comes from `deploy/.env`, so it is not part of the backup (the manifest records only a fingerprint). Keep `deploy/.env` safe: restore refuses a target whose `APP_KEY` has another fingerprint. Without `APP_KEY` in the environment the key lives in `DATA_DIR/app.key` and is copied into the backup as `app.key` (mode 0600), then put back on restore.
-
-Create a directory the container user (uid 65532) may write to, and run the command in a one-off container that mounts it:
-
-```sh
-sudo install -d -m 0700 -o 65532 -g 65532 /srv/acloud-backups
-docker compose -f deploy/compose.yml run --rm -v /srv/acloud-backups:/backups acloud \
-  backup:create /backups/$(date +%Y-%m-%d-%H%M)
-```
-
-Run that nightly from cron on the Docker host:
-
-```cron
-15 2 * * * cd /opt/acloud && docker compose -f deploy/compose.yml run --rm -T -v /srv/acloud-backups:/backups acloud backup:create /backups/$(date +\%Y-\%m-\%d-\%H\%M) >> /var/log/acloud-backup.log 2>&1
-```
-
-The command refuses a directory that already holds a backup, so every run needs a new name; delete old directories yourself. Copy them off the machine (rsync, restic, rclone). If you also copy the data volume itself, leave out `ready-apps`: the server makes that folder anew.
-
-To restore on a new machine: set up the new instance (`deploy/setup.sh`, put the old `APP_KEY` into `deploy/.env`), start only the database, and run the restore before the first start of the server. The target must have no users and no files.
-
-```sh
-docker compose -f deploy/compose.yml up -d db
-docker compose -f deploy/compose.yml run --rm -v /srv/acloud-backups:/backups:ro acloud \
-  backup:restore /backups/2026-12-16-0215
-docker compose -f deploy/compose.yml up -d
-```
-
-## Traefik
-
-`deploy/compose.traefik.yml` puts a.cloud behind an existing Traefik v3. Set these in `deploy/.env`:
-
-| Variable | Default | Meaning |
-| --- | --- | --- |
-| `ACLOUD_HOST` | from `APP_URL` | host name the router matches |
-| `ACLOUD_EDGE_NETWORK` | `acloud-edge` | network created for the link between Traefik and a.cloud |
-| `ACLOUD_EDGE_SUBNET` | `172.31.250.0/24` | its fixed subnet, the only place `X-Forwarded-For` is believed |
-| `TRAEFIK_ENTRYPOINT` | `websecure` | entry point name |
-| `TRAEFIK_CERTRESOLVER` | `letsencrypt` | certificate resolver name |
-
-```sh
-docker compose -f deploy/compose.yml -f deploy/compose.traefik.yml up -d
-```
-
-a.cloud believes the client address in `X-Forwarded-For` only when the connection comes from `TRUSTED_PROXIES`, and every per-address limit (login throttle, transfer caps) depends on it. `compose.yml` therefore trusts nobody. The Traefik override creates a dedicated network `acloud-edge` with a fixed subnet, attaches a.cloud to it and nothing else, and trusts exactly that subnet. Your Traefik must join this network and nobody else may, otherwise that container could forge addresses. With Traefik in Docker Compose:
-
-```yaml
-services:
-  traefik:
-    networks: [default, acloud-edge]
-networks:
-  acloud-edge:
-    external: true
-```
-
-or once by hand: `docker network connect acloud-edge <traefik container>`. If the subnet collides with one of yours, change `ACLOUD_EDGE_SUBNET`. Without Traefik in Docker (a proxy on the host or another machine), set `TRUSTED_PROXIES` yourself to that proxy's address, never to a whole private range.
-
-The override stops publishing the port, speaks HTTP/1.1 to the backend (set `ACLOUD_BACKEND_SCHEME=h2c` in `deploy/.env` for HTTP/2 cleartext, which measured slower for large bodies, see Throughput), adds security headers, health-checks `/status.php`, and sets no request body limit, so there is no buffering middleware in the way of large uploads.
-
-Traefik's read and write timeouts are an entry point setting and cannot be set from labels. Large uploads and downloads need them raised in Traefik's static configuration, or the proxy cuts long transfers:
-
-```yaml
-entryPoints:
-  websecure:
-    transport:
-      respondingTimeouts:
-        readTimeout: 0s
-        writeTimeout: 0s
-        idleTimeout: 180s
-```
-
-`0s` means no timeout.
-
-To try the whole thing locally with its own Traefik and a self-signed certificate (a demo, not for production: the self-signed certificate, and Traefik reads container labels through a read-only Docker API proxy that still sees every container on the host):
-
-```sh
-docker compose -p acloud-demo --env-file deploy/.env --env-file deploy/demo.env \
-  -f deploy/compose.yml -f deploy/compose.traefik.yml -f deploy/compose.demo.yml up -d
-```
-
-Then open `https://acloud.localhost:8443` and accept the certificate warning.
-
-Base images are pinned by digest in `deploy/Dockerfile`, `compose.yml` and `compose.demo.yml`, so a rebuild never silently picks up a different image. To update one, look up the new digest of the tag (`docker buildx imagetools inspect <image:tag>`) and replace it together with the tag.
-
 ## Connecting Nextcloud clients
 
 1. Install the Nextcloud desktop or mobile app.
-2. Enter your `APP_URL` as the server address (for a first look: `http://localhost:8080`; the mobile apps warn about plain http, see Traefik above for https).
+2. Enter your `APP_URL` as the server address (for a first look: `http://localhost:8080`; the mobile apps warn about plain http, see [behind Traefik](docs/install.md#behind-traefik-for-others-to-use) for https).
 3. The app opens a browser page (login flow v2). Sign in there and press the approve button.
 4. The app receives an app password and starts syncing. You can revoke it later under Account, Connected apps.
 
@@ -194,10 +105,10 @@ Without a browser flow, create an app password on that page and use it with your
 
 ## Single sign-on with Keycloak
 
-Single sign-on uses OpenID Connect with PKCE, state and a fully validated ID token. In the administration under Single sign-on you add providers; several can exist at once.
+Single sign-on uses OpenID Connect with PKCE, state and a fully validated ID token. In the administration under Security you add providers; several can exist at once.
 
 1. In Keycloak create a client (client type OpenID Connect, client authentication on, standard flow on). Valid redirect URI: `<APP_URL>/auth/sso/<slug>/callback`, where `<slug>` is the short name you give the provider here, for example `keycloak`. Back-channel logout URL: `<APP_URL>/auth/sso/<slug>/backchannel-logout`.
-2. In a.cloud open Administration, Single sign-on, add a provider: the slug, a label for the button, the issuer (`https://keycloak.example.com/realms/<realm>`), the client ID and the client secret.
+2. In a.cloud open Administration, Security, and add a provider: the slug, a label for the button, the issuer (`https://keycloak.example.com/realms/<realm>`), the client ID and the client secret.
 3. Choose how people arrive: create accounts on first sign-in, link by verified email, restrict by email domain or group. The mapping fields name the claims for user name, display name, email, quota, groups and the administrator role.
 4. The login page now shows a button per provider. "Single sign-on only" turns password sign-in off for everybody except an administrator who still has a password (the emergency administrator).
 

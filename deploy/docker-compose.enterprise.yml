@@ -22,8 +22,7 @@ x-acloud-env: &acloud-env
   S3_FORCE_PATH_STYLE: "true"
   S3_COPY_BYTES: ${S3_COPY_BYTES:-10737418240}
   EVENT_BUS_URL: nats://nats:4222
-  ACLOUD_TRUST_ZONE_HEADER: "true"
-  TRUSTED_PROXIES: ${TRUSTED_PROXIES:-10.0.0.0/8,172.16.0.0/12}
+  TRUSTED_PROXIES: ${TRUSTED_PROXIES:-}
 
 services:
   web-public:
@@ -53,7 +52,6 @@ services:
       - dmz
       - backend
     deploy:
-      replicas: ${PUBLIC_REPLICAS:-2}
       resources:
         limits:
           cpus: "2"
@@ -87,7 +85,6 @@ services:
       - vpn
       - backend
     deploy:
-      replicas: ${VPN_REPLICAS:-2}
       resources:
         limits:
           cpus: "4"

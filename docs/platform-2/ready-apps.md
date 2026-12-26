@@ -32,7 +32,7 @@ The folder may take a quarter of its file system, at most 1 GiB. Files of runnin
 
 ## Running it
 
-- A server that faces the internet and one behind the VPN never share this folder. `deploy/docker-compose.enterprise.yml` gives each service a volume of its own. It is a volume and not memory: Docker mounts `tmpfs` with `noexec`, its content would be gone at every new start, and it would count against the memory limit of the service. In the Helm chart each pod has its own folder, which ends with the pod.
+- A server that faces the internet and one behind the VPN never share this folder. `deploy/docker-compose.enterprise.yml` gives each service a volume of its own. It is a volume and not memory: Docker mounts `tmpfs` with `noexec`, its content would be gone at every new start, and it would count against the memory limit of the service.
 - After a break-in into the server, stop it, delete the folder and change the app key. A new key alone makes old files useless, deleting them removes the traces of the attacker from the folder.
 
 On macOS nothing is stored and no child runs: apps are compiled in the server at every start. The log and the health page say so.

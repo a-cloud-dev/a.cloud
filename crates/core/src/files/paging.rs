@@ -37,6 +37,7 @@ pub struct PageQuery {
     pub kind: Option<String>,
     pub people: Option<i64>,
     pub modified: Option<String>,
+    pub name: Option<String>,
     pub after: Option<String>,
     pub limit: Option<usize>,
     pub start_at: Option<i64>,
@@ -64,6 +65,7 @@ struct Resolved<'a> {
     kind: Option<&'a str>,
     people: Option<i64>,
     window: Option<i64>,
+    name: String,
     limit: usize,
 }
 
@@ -110,6 +112,12 @@ fn resolve(query: &PageQuery) -> Result<Resolved<'_>> {
         kind,
         people: query.people,
         window,
+        name: query
+            .name
+            .as_deref()
+            .unwrap_or_default()
+            .trim()
+            .to_lowercase(),
         limit: query.limit.unwrap_or(DEFAULT_LIMIT).clamp(1, MAX_LIMIT),
     })
 }
@@ -226,6 +234,7 @@ fn matches(item: &Light, resolved: &Resolved<'_>, now: i64) -> bool {
         && resolved
             .window
             .is_none_or(|window| now - item.mtime <= window)
+        && (resolved.name.is_empty() || item.name.to_lowercase().contains(&resolved.name))
 }
 
 fn decode(after: &str) -> Result<Cursor> {

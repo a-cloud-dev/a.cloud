@@ -237,7 +237,7 @@ area = "trash"
 title = "Trash, restore and purge"
 status = "done"
 endpoints = ["GET /files/trash", "POST /files/actions", "DELETE /files/trash"]
-tests = ["server/tests/file_actions.rs::one_request_trashes_restores_and_deletes_several_files", "server/tests/file_actions.rs::one_file_the_person_may_not_touch_stops_the_whole_request", "server/tests/file_actions.rs::several_files_are_copied_under_given_names_and_moved_and_a_taken_name_is_named", "server/resources/js/features/files/fileVisits.dom.test.tsx::several files are sent in one visit with the list of their ids", "server/resources/js/features/files/fileVisits.dom.test.tsx::a refusal names the files it happened to and why", "crates/core/tests/it/files_tree_2.rs::restore_goes_to_a_reachable_parent_or_root_and_avoids_name_clashes", "crates/dav/tests/dav/trash.rs::delete_purges_one_item_or_empties_the_bin"]
+tests = ["server/tests/file_actions.rs::one_request_trashes_restores_and_deletes_several_files", "server/tests/file_actions.rs::one_file_the_person_may_not_touch_stops_the_whole_request", "server/tests/file_actions.rs::several_files_are_copied_under_given_names_and_moved_and_a_taken_name_is_named", "server/tests/file_actions.rs::a_file_chosen_together_with_its_folder_goes_with_it", "server/tests/file_actions.rs::a_folder_and_a_file_inside_are_both_starred_and_trashed_as_one", "server/tests/file_actions.rs::a_file_deleted_for_good_together_with_its_folder_is_no_error", "server/resources/js/features/files/fileVisits.dom.test.tsx::several files are sent in one visit with the list of their ids", "server/resources/js/features/files/fileVisits.dom.test.tsx::a refusal names the files it happened to and why", "crates/core/tests/it/files_tree_2.rs::restore_goes_to_a_reachable_parent_or_root_and_avoids_name_clashes", "crates/dav/tests/dav/trash.rs::delete_purges_one_item_or_empties_the_bin"]
 [feature.ui]
 route = "/files/trash"
 control = "Row menu, Delete; Trash page"
@@ -730,6 +730,17 @@ tests = ["server/tests/paging.rs::a_folder_page_carries_totals_and_a_cursor_for_
 [feature.ui]
 route = "/files"
 control = "File list while scrolling"
+
+[[feature]]
+id = "files.filter_by_name"
+area = "files"
+title = "Ctrl+F or Cmd+F in the file list leads into a filter by name that covers the whole folder, also what is not loaded yet; pressed again it opens the search of the browser"
+status = "done"
+endpoints = ["GET /files/folders/{id}", "POST /files/select"]
+tests = ["server/resources/e2e/keyboard.spec.ts::the find key filters the folder by name, pressed again it is left to the browser", "server/tests/paging.rs::the_inertia_page_and_the_selection_follow_the_same_filters", "server/resources/js/features/files/filters.test.ts::name finds a part of it, whatever its case"]
+[feature.ui]
+route = "/files"
+control = "Filter by name above the file list"
 
 [[feature]]
 id = "ui.rich_text"
