@@ -65,6 +65,8 @@ const NO_FILES: &[&str] = &[
     "/setup",
     "/status.php",
     "/store/*",
+    "/_workflow/resume",
+    "/{fallback}",
 ];
 
 fn without_nextcloud_root(uri: &str) -> &str {

@@ -169,9 +169,9 @@ async fn saving_that_would_shut_the_administrator_out_is_refused(app: Applicatio
         .put("/admin/network/policies")
         .acting_as(&admin)
         .header("x-acloud-zone", "vpn")
-        .header("accept", support::VISIT)
         .from("/admin/network")
         .json(policy)
+        .header("accept", support::VISIT)
         .await;
 
     refused.assert_redirect_back_with_errors(&["policies"]);
@@ -191,9 +191,9 @@ async fn a_header_counts_only_when_the_saving_request_carries_it(app: Applicatio
     let refused = app
         .put("/admin/network/policies")
         .acting_as(&admin)
-        .header("accept", support::VISIT)
         .from("/admin/network")
         .json(policy)
+        .header("accept", support::VISIT)
         .await;
 
     refused.assert_redirect_back_with_errors(&["policies"]);
