@@ -238,3 +238,20 @@ async fn a_member_nobody_keeps_is_dropped_and_the_others_hear_of_it(db: PgPool) 
     assert_eq!(heard.ok_or("a notice")?.event, RoomEvent::Presence);
     Ok(())
 }
+
+#[sqlx::test]
+async fn typing_into_an_existing_document_does_not_ask_whether_the_app_is_installed(
+    db: PgPool,
+) -> TestResult {
+    let dir = tempfile::tempdir()?;
+    let (rooms, at) = (rooms(&db, &dir).await?, room("1"));
+    rooms.append(&at, 1, "a", 0, &ops(&["x"])).await?;
+    sqlx::query("DELETE FROM plugins WHERE id = 'notes'")
+        .execute(&db)
+        .await?;
+
+    let typed = rooms.append(&at, 1, "b", 1, &ops(&["y"])).await;
+
+    assert!(typed.is_ok(), "{:?}", typed.err());
+    Ok(())
+}
