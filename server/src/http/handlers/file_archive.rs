@@ -2,6 +2,7 @@ use acloud_base::Error;
 use acloud_core::Cloud;
 use acloud_core::access::ClientAddress;
 use acloud_core::transfers::guarded;
+use acloud_files::archive::MAX_CHOSEN;
 use axum::Extension;
 use laravel::http::Download;
 use laravel::prelude::*;
@@ -22,7 +23,7 @@ fn parse(text: &str) -> std::result::Result<Vec<i64>, Error> {
         .map(str::parse)
         .collect::<std::result::Result<_, _>>()
         .map_err(|_| Error::invalid("ids", "ids are numbers separated by commas"))?;
-    if ids.is_empty() || ids.len() > archive::MAX_CHOSEN {
+    if ids.is_empty() || ids.len() > MAX_CHOSEN {
         return Err(Error::invalid("ids", "choose between 1 and 5000 entries"));
     }
 
