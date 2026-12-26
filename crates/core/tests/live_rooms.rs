@@ -1,6 +1,7 @@
 use std::time::{Duration, Instant};
 
 use acloud_core::Cloud;
+use acloud_core::access::{ExposurePolicy, OutsideUi, TargetKind};
 use acloud_core::capabilities::{Appended, LiveRooms, Room, RoomEvent};
 use sqlx::PgPool;
 
@@ -343,5 +344,31 @@ async fn one_person_cannot_fill_a_room_and_a_seat_left_is_free_again(db: PgPool)
     rooms.join(&at, "tab", 2, "code").await?;
     rooms.leave(&seated[0], 1).await?;
     rooms.join(&at, "one more", 1, "code").await?;
+    Ok(())
+}
+
+#[sqlx::test]
+async fn who_hears_of_changed_rights_no_longer_goes_by_the_old_zones(db: PgPool) -> TestResult {
+    let (dir, other_dir) = (tempfile::tempdir()?, tempfile::tempdir()?);
+    let here = Cloud::with_pool(db.clone(), dir.path())?;
+    let elsewhere = Cloud::with_pool(db.clone(), other_dir.path())?;
+    let mut rights = here
+        .live_rooms
+        .follow_rights(&here.iam, &here.access)
+        .await?;
+    assert!(here.access.snapshot().await?.policies.is_empty());
+
+    let only_admins = ExposurePolicy {
+        target_kind: TargetKind::Plugin,
+        target_id: "notes".to_owned(),
+        min_zone_id: "admin".to_owned(),
+        outside_ui: OutsideUi::Hide,
+        mask_metadata: false,
+        allow_cross_zone_write_only: false,
+    };
+    elsewhere.access.save_policies(&[only_admins]).await?;
+    tokio::time::timeout(Duration::from_secs(20), rights.recv()).await??;
+
+    assert_eq!(here.access.snapshot().await?.policies.len(), 1);
     Ok(())
 }

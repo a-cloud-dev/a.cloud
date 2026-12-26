@@ -6,7 +6,7 @@ use crate::client::Request;
 use crate::overlap::held::{APP_KEY, Cookies, Held, is_let_in, sign_in, started};
 use crate::running::{PASSWORD, Running};
 
-const SESSION: &str = "acloud_session";
+const SESSION: &str = "__Host-acloud_session";
 const NEW_PASSWORD: &str = "another horse battery";
 const NO_PICTURE: &str = "this is not a picture";
 const UNDER_WAY: std::time::Duration = std::time::Duration::from_secs(2);
