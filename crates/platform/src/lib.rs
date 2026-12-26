@@ -119,21 +119,25 @@ impl Platform {
         sql: Stores,
         outbound: Outbound,
     ) -> Result<Arc<Self>, PlatformError> {
+        let routes: capability::Routes = Arc::new([
+            Box::new(secrets::Secrets {
+                secrets: capabilities.secrets.clone(),
+                keys: capabilities.keys.clone(),
+            }),
+            Box::new(events::Events),
+            Box::new(jobs::Jobs),
+            Box::new(notifications::Notifications),
+            Box::new(search::Search),
+            Box::new(sql::Sql),
+            Box::new(transactions::Transactions),
+            Box::new(log::Log),
+            Box::new(http::Gateway::new(capabilities.clone(), outbound)?),
+        ]);
         Ok(Arc::new(Self {
+            interfaces: PlatformInterface::parse_package(&WIT)?,
             capabilities,
             sql,
-            interfaces: PlatformInterface::parse_package(&WIT)?,
-            routes: Arc::new([
-                Box::new(secrets::Secrets),
-                Box::new(events::Events),
-                Box::new(jobs::Jobs),
-                Box::new(notifications::Notifications),
-                Box::new(search::Search),
-                Box::new(sql::Sql),
-                Box::new(transactions::Transactions),
-                Box::new(log::Log),
-                Box::new(http::Gateway::new(outbound)?),
-            ]),
+            routes,
         }))
     }
 }
@@ -206,7 +210,6 @@ impl PlatformProvider for Platform {
 
 #[cfg(test)]
 mod tests {
-    use super::capability::Routed;
     use super::*;
 
     #[test]
@@ -218,8 +221,5 @@ mod tests {
                 "{name}"
             );
         }
-        let routed: &dyn Routed = &secrets::Secrets;
-        let name = routed.about().name;
-        assert!(is_listed(&format!("acloud:platform/{name}")), "{name}");
     }
 }

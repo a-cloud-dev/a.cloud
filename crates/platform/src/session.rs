@@ -1,13 +1,13 @@
 use std::time::{Duration, Instant};
 
-use acloud_core::capabilities::{CallBlobs, Capabilities, Invocation, PlatformTransaction};
+use acloud_core::capabilities::{Capabilities, Invocation, PlatformTransaction};
 use acloud_runtime::{Fault, FaultKind, PlatformRequest, PlatformSession, PluginId, Val};
 use acloud_store::{Mode, Stores};
 use async_trait::async_trait;
 
 use crate::{
     access,
-    blobs::Blobs,
+    blobs::OpenBlobs,
     capability::{Routed, Routes, Turn},
     convert::{malformed, optional, string, subject},
     directory, fault, files, live, outgoing, reading, servers, unavailable, webhooks,
@@ -27,7 +27,7 @@ struct Ready {
 pub(crate) struct Session {
     capabilities: Capabilities,
     ready: Result<Ready, Fault>,
-    blobs: Blobs,
+    blobs: OpenBlobs,
     routes: Routes,
     requests: u32,
 }
@@ -60,7 +60,7 @@ impl Session {
         Self {
             capabilities,
             ready,
-            blobs: Blobs::given(files),
+            blobs: OpenBlobs::given(files),
             routes,
             requests: 0,
         }
@@ -109,14 +109,13 @@ async fn content(
 
 async fn run(
     routed: &dyn Routed,
-    capabilities: &Capabilities,
     ready: &mut Ready,
-    (blobs, requests): (&mut CallBlobs, &mut u32),
+    (blobs, requests): (&mut OpenBlobs, &mut u32),
     (function, args): (&str, &[Val]),
 ) -> Result<Option<Val>, Fault> {
     let mut turn = Turn {
-        host: capabilities,
         call: &ready.invocation,
+        caller: ready.caller.as_deref(),
         transaction: &mut ready.transaction,
         blobs,
         requests,
@@ -152,15 +151,8 @@ impl PlatformSession for Session {
         let PlatformRequest { function, args, .. } = request;
         let interface = name_of(request.interface);
         if let Some(routed) = self.routes.iter().find(|one| one.about().name == interface) {
-            let shared = (self.blobs.of_call(), &mut self.requests);
-            return run(
-                routed.as_ref(),
-                capabilities,
-                ready,
-                shared,
-                (function, args),
-            )
-            .await;
+            let shared = (&mut self.blobs, &mut self.requests);
+            return run(routed.as_ref(), ready, shared, (function, args)).await;
         }
         let seen = &mut ready.files_seen_open;
         let place = (ready.read_only, ready.zone.as_str(), seen);

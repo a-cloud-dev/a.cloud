@@ -11,7 +11,7 @@ use crate::fault;
 const MAX_OPEN: usize = 16;
 
 #[derive(Default)]
-pub(crate) struct Blobs {
+pub(crate) struct OpenBlobs {
     next: u32,
     open: HashMap<u32, BlobUpload>,
     call: CallBlobs,
@@ -30,7 +30,7 @@ fn no_upload() -> Fault {
     Fault::new(FaultKind::NotFound, "")
 }
 
-impl Blobs {
+impl OpenBlobs {
     pub(crate) fn given(files: Vec<String>) -> Self {
         Self {
             call: CallBlobs::given(files),

@@ -24,6 +24,7 @@ const WINDOW: Duration = Duration::from_secs(60);
 type Windows = HashMap<(String, String), (Instant, u32)>;
 
 pub(crate) struct Gateway {
+    host: Capabilities,
     outbound: Outbound,
     windows: Mutex<Windows>,
     servers: servers::Servers,
@@ -31,9 +32,10 @@ pub(crate) struct Gateway {
 }
 
 impl Gateway {
-    pub(crate) fn new(outbound: Outbound) -> Result<Self, reqwest::Error> {
+    pub(crate) fn new(host: Capabilities, outbound: Outbound) -> Result<Self, reqwest::Error> {
         outbound.client()?;
         Ok(Self {
+            host,
             outbound,
             windows: Mutex::default(),
             servers: servers::Servers::default(),
@@ -98,9 +100,9 @@ impl Capability for Gateway {
 
     async fn call(&self, turn: &mut Turn<'_>, Send(request): Send) -> Answer {
         let exchange = Exchange {
-            capabilities: turn.host,
+            capabilities: &self.host,
             invocation: turn.call,
-            blobs: turn.blobs,
+            blobs: turn.blobs.of_call(),
             used: turn.requests,
         };
         self.send(exchange, request).await.map(Some)
