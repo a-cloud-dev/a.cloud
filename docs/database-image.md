@@ -1,6 +1,6 @@
 # Database image
 
-`ghcr.io/a-cloud-dev/a.cloud-db` is PostgreSQL 17 (Alpine) with pgvector 0.8.1, built from `deploy/Dockerfile.db` by `.github/workflows/db-image.yml` for amd64 and arm64. The workflow starts the image with 1 GB, checks the tuning and the `vector` extension, and publishes `latest` and `17-pgvector0.8.1` from main and from a `v*` tag also the version; a preview such as `v0.8.0-rc.1` does not become `latest`. While GitHub Actions is switched off (`docs/ci.md`) the workflow does not run: nothing is checked or published, and `cargo xtask ci` does not replace it.
+`ghcr.io/a-cloud-dev/a.cloud-db` is PostgreSQL 17 (Alpine) with pgvector 0.8.1, built from `deploy/Dockerfile.db` by `.github/workflows/db-image.yml` for amd64 and arm64. The workflow starts the image with 1 GB, checks the tuning and the `vector` extension, and publishes `17-pgvector0.8.1`. For a release it also publishes the version, before the image of a.cloud with the same version, and `latest`; a preview such as `v0.8.0-rc.1` does not become `latest`. It runs only while GitHub Actions is switched on (`docs/ci.md`), and `cargo xtask ci` does not replace it.
 
 The image is built from the root of the repository (`docker build --file deploy/Dockerfile.db .`), because it carries `LICENSE`, `NOTICE` and `THIRD-PARTY-LICENCES.txt` in `/usr/local/share/licenses/a.cloud`, beside the licence of pgvector out of the archive it is built from.
 

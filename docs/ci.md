@@ -150,7 +150,7 @@ Keycloak tests stay `ignored`, as before.
 
 ## Reactivating GitHub Actions
 
-The workflow files are unchanged and kept. For each repository:
+The workflow files are kept. For each repository:
 
 ```sh
 gh api -X PUT repos/a-cloud-dev/<repo>/actions/permissions -F enabled=true -f allowed_actions=all
