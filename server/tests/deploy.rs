@@ -103,13 +103,16 @@ fn the_operating_page_names_only_files_and_settings_that_exist() {
             "{file} is named but empty"
         );
     }
-    let settings = words()
-        .map(|word| word.trim_matches('.'))
-        .filter(|word| word.contains('_') && word.chars().all(|c| c.is_ascii_uppercase() || c == '_'));
+    let settings = words().map(|word| word.trim_matches('.')).filter(|word| {
+        word.contains('_') && word.chars().all(|c| c.is_ascii_uppercase() || c == '_')
+    });
     let mut seen = 0;
     for setting in settings {
         seen += 1;
-        assert!(known.contains(setting), "{setting} is in no deployment file");
+        assert!(
+            known.contains(setting),
+            "{setting} is in no deployment file"
+        );
     }
     assert!(seen > 10);
 }
