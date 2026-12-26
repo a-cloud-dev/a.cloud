@@ -5,7 +5,7 @@ import { cn } from './shadcn/utils'
 
 export type Rect = { left: number; top: number; width: number; height: number }
 
-export type PopoverTarget = HTMLElement | Rect | { x: number; y: number } | null
+type PopoverTarget = HTMLElement | Rect | { x: number; y: number } | null
 
 type Props = {
   trigger?: ReactElement

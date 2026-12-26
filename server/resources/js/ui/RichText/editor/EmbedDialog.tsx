@@ -8,7 +8,7 @@ import { RowButton } from '../../kit'
 import { useT } from '@/i18n'
 import type { FileHit, IssueHit, RichSources } from './hits'
 
-export type Embed = { name: 'fileEmbed' | 'issueEmbed'; attrs: Record<string, string | boolean> }
+type Embed = { name: 'fileEmbed' | 'issueEmbed'; attrs: Record<string, string | boolean> }
 
 type Props = { kind: 'file' | 'issue'; sources: Partial<RichSources>; onPick: (embed: Embed) => void; onClose: () => void }
 

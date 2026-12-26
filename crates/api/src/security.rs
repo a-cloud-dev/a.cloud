@@ -1,8 +1,8 @@
 use serde::{Deserialize, Serialize};
-use ts_rs::{Config, ExportError, TS};
+use ts_rs::TS;
 
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize, TS)]
-#[ts(export_to = "api.ts")]
+#[ts(export, export_to = "api.ts")]
 #[serde(rename_all = "camelCase")]
 pub struct SessionUsageView {
     #[ts(type = "number")]
@@ -13,7 +13,7 @@ pub struct SessionUsageView {
 }
 
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize, TS)]
-#[ts(export_to = "api.ts")]
+#[ts(export, export_to = "api.ts")]
 #[serde(rename_all = "camelCase")]
 pub struct TokenUsageView {
     #[ts(type = "number")]
@@ -26,7 +26,7 @@ pub struct TokenUsageView {
 }
 
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize, TS)]
-#[ts(export_to = "api.ts")]
+#[ts(export, export_to = "api.ts")]
 #[serde(rename_all = "camelCase")]
 pub struct AdminSecurityOverview {
     #[ts(type = "number")]
@@ -38,17 +38,9 @@ pub struct AdminSecurityOverview {
 }
 
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize, TS)]
-#[ts(export_to = "api.ts")]
+#[ts(export, export_to = "api.ts")]
 #[serde(rename_all = "camelCase")]
 pub struct PasswordPolicyRequest {
     #[ts(type = "number")]
     pub min_length: i64,
-}
-
-pub fn export_security_types(config: &Config) -> Result<(), ExportError> {
-    SessionUsageView::export_all(config)?;
-    TokenUsageView::export_all(config)?;
-    AdminSecurityOverview::export_all(config)?;
-    PasswordPolicyRequest::export_all(config)?;
-    Ok(())
 }

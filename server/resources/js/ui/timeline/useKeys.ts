@@ -1,4 +1,5 @@
 import type { KeyboardEvent } from 'react'
+import { vertical } from '../keys'
 import type { Line } from './rows'
 import { stepped, type Reorder } from './reorder'
 import { shifted, type Edge, type Span } from './time'
@@ -6,7 +7,6 @@ import { spanOf, type Draft, type Linking, type TimelineRow } from './types'
 
 const WEEK = 7
 const STEPS: Record<string, number> = { ArrowLeft: -1, ArrowRight: 1, PageUp: -WEEK, PageDown: WEEK }
-const TURNS: Record<string, number> = { ArrowUp: -1, ArrowDown: 1 }
 
 type Props = {
   lines: readonly Line<TimelineRow>[]
@@ -53,8 +53,8 @@ export function useKeys({ lines, rows, today, draft, setDraft, linking, setLinki
       go(line.row.id, 'name')
       return
     }
-    const turn = TURNS[event.key]
-    const next = turn === undefined ? undefined : lines[at(line.row.id) + turn]
+    const turn = vertical(event.key)
+    const next = turn === 0 ? undefined : lines[at(line.row.id) + turn]
     if (next) go(next.row.id, 'name')
     else if (event.key === 'ArrowRight' && line.parent && !isOpen(line.row)) fold(line.row)
     else if (event.key === 'ArrowLeft' && line.parent && isOpen(line.row)) fold(line.row)
@@ -65,8 +65,8 @@ export function useKeys({ lines, rows, today, draft, setDraft, linking, setLinki
 
   const link = (event: KeyboardEvent, from: string) => {
     if (!linking) return
-    const turn = TURNS[event.key]
-    if (turn !== undefined) {
+    const turn = vertical(event.key)
+    if (turn !== 0) {
       for (let next = at(linking.to) + turn; next >= 0 && next < lines.length; next += turn) {
         const row = lines[next]?.row
         if (row && row.id !== from && spanOf(row)) {
@@ -85,12 +85,12 @@ export function useKeys({ lines, rows, today, draft, setDraft, linking, setLinki
   const onBar = (event: KeyboardEvent, id: string) => {
     if (linking) return link(event, id)
     const step = STEPS[event.key]
-    const turn = TURNS[event.key]
+    const turn = vertical(event.key)
     const span = spans(id)
     if (step !== undefined && span && onMove) {
       const edge: Edge = event.shiftKey ? 'end' : event.altKey ? 'start' : 'move'
       setDraft({ id, span: shifted(edge, span, step) })
-    } else if (turn !== undefined) {
+    } else if (turn !== 0) {
       const next = lines[at(id) + turn]
       commit()
       if (next) go(next.row.id, 'bar')

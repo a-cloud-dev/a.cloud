@@ -1,8 +1,8 @@
 import type { OpenerApp, Openers } from '@/types/api'
 
-export type Openable = { name: string; mime: string; isDir: boolean }
+type Openable = { name: string; mime: string; isDir: boolean }
 
-export type Choice = { kind: 'none' } | { kind: 'app'; app: OpenerApp } | { kind: 'ask'; apps: readonly OpenerApp[] }
+type Choice = { kind: 'none' } | { kind: 'app'; app: OpenerApp } | { kind: 'ask'; apps: readonly OpenerApp[] }
 
 export function extensionOf(name: string): string {
   const dot = name.lastIndexOf('.')

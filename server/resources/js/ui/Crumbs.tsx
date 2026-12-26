@@ -6,7 +6,7 @@ import { IconButton } from './Button'
 import { useIsPhone } from './hooks/useMediaQuery'
 import { Menu, type MenuEntry } from './Menu'
 
-export type Crumb = { id: string; label: string; href?: string }
+type Crumb = { id: string; label: string; href?: string }
 
 const HEAD = 1
 const TAIL = 2

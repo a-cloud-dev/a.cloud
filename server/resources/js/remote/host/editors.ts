@@ -1,7 +1,7 @@
 import type { Errors, Json } from '@a-cloud/ui/protocol'
 import { whenWordsAreIn } from '@/ui/RichText/collab/leaving'
 
-export type Flush = () => Promise<{ stored: boolean; value: Json }>
+type Flush = () => Promise<{ stored: boolean; value: Json }>
 
 const NOT_STORED = { flush: 'not stored' }
 

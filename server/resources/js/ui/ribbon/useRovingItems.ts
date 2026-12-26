@@ -1,4 +1,5 @@
 import { useEffect, useLayoutEffect, type RefObject } from 'react'
+import { amongAll } from '../keys'
 
 const ITEMS = '[data-ribbon-item]:is(button):not(:disabled), [data-ribbon-item]:not(button) input:not(:disabled)'
 
@@ -23,11 +24,10 @@ export function useRovingItems(rootRef: RefObject<HTMLElement | null>): void {
     if (!root) return
     const move = (event: KeyboardEvent) => {
       const items = itemsIn(root)
-      const at = items.findIndex((item) => item === event.target)
-      const to = { ArrowRight: at + 1, ArrowLeft: at - 1, Home: 0, End: items.length - 1 }[event.key]
-      if (at < 0 || to === undefined || inside(event.target, event.key)) return
+      const next = amongAll(items, items.findIndex((item) => item === event.target), event.key)
+      if (!next || inside(event.target, event.key)) return
       event.preventDefault()
-      items[(to + items.length) % items.length]?.focus()
+      next.focus()
     }
     const hold = (event: FocusEvent) => {
       const items = itemsIn(root)

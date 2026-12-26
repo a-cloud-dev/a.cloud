@@ -2,11 +2,8 @@ import type { Locale } from './detect'
 
 const API_TIME_UNIT_MS = 1000
 const BYTE_UNITS = ['byte', 'kilobyte', 'megabyte', 'gigabyte', 'terabyte', 'petabyte'] as const
-const DAY_MS = 86_400_000
-
 const numberCache = new Map<string, Intl.NumberFormat>()
 const dateCache = new Map<string, Intl.DateTimeFormat>()
-const relativeCache = new Map<Locale, Intl.RelativeTimeFormat>()
 const listCache = new Map<Locale, Intl.ListFormat>()
 const formatterCache = new Map<Locale, Formatter>()
 
@@ -54,7 +51,7 @@ export function formatBytes(bytes: number, locale: Locale): string {
   }).format(value)
 }
 
-export function formatNumber(value: number, locale: Locale): string {
+function formatNumber(value: number, locale: Locale): string {
   return cachedNumber(locale, 'plain').format(value)
 }
 
@@ -81,17 +78,7 @@ export function formatModified(apiTime: number, locale: Locale, now: Date = new 
   return cachedDate(locale, 'mdy', { day: 'numeric', month: 'short', year: 'numeric' }).format(date)
 }
 
-export function formatRelativeDay(apiTime: number, locale: Locale, now: Date = new Date()): string {
-  const days = Math.round((toDate(apiTime).getTime() - now.getTime()) / DAY_MS)
-  let fmt = relativeCache.get(locale)
-  if (!fmt) {
-    fmt = new Intl.RelativeTimeFormat(locale, { numeric: 'auto' })
-    relativeCache.set(locale, fmt)
-  }
-  return fmt.format(days, 'day')
-}
-
-export function formatList(items: string[], locale: Locale): string {
+function formatList(items: string[], locale: Locale): string {
   let fmt = listCache.get(locale)
   if (!fmt) {
     fmt = new Intl.ListFormat(locale, { style: 'long', type: 'conjunction' })

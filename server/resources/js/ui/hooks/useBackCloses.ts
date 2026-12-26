@@ -8,7 +8,7 @@ type Layer = { popped: boolean; close: () => void }
 const layers: Layer[] = []
 let ownSteps = 0
 
-export type BackGuard = { asks: (url: URL) => boolean; ask: (leave: () => void) => void }
+type BackGuard = { asks: (url: URL) => boolean; ask: (leave: () => void) => void }
 
 let guards: readonly BackGuard[] = []
 let returned = () => {}

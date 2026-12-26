@@ -61,7 +61,7 @@ export function forget(of: (entry: Held) => boolean = () => true): void {
   heldNow().filter(of).forEach((entry) => drop(entry.session))
 }
 
-export type Standing = { me?: { id?: number } | null; installedApps?: readonly { id: string }[] }
+type Standing = { me?: { id?: number } | null; installedApps?: readonly { id: string }[] }
 
 export function heard({ me, installedApps }: Standing): void {
   if (me === null) return forget()

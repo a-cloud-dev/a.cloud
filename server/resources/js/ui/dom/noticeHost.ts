@@ -1,4 +1,4 @@
-export type Politeness = 'assertive' | 'polite'
+type Politeness = 'assertive' | 'polite'
 
 let host: HTMLElement | null = null
 

@@ -1,13 +1,17 @@
 import { act, type ReactElement } from 'react'
-import { beforeEach, expect, test } from 'vitest'
+import { beforeEach, expect, test, vi } from 'vitest'
 import type { SecurityOverview } from '@/types/api'
 import { PasskeyLogin } from '@/features/sso/PasskeyLogin'
+import { ChallengeForm } from '@/features/auth/ChallengeForm'
 import { answerWith, draw, press, startPage } from '@/test-page'
 import { PasskeysCard } from './PasskeysCard'
+
+vi.mock('@inertiajs/react', async (original) => ({ ...(await original<typeof import('@inertiajs/react')>()), Head: () => null, usePage: () => ({ props: {}, url: '/login/challenge' }) }))
 
 const SECURITY: SecurityOverview = { hasPassword: true, twoFactorPolicy: 'optional', mustEnroll: false, totpEnabled: false, recoveryRemaining: 0, passkeys: [], notices: [], identities: [], linkable: [] }
 const PLACES: [string, ReactElement][] = [
   ['Continue with a passkey', <PasskeyLogin login="anna" />],
+  ['Use a passkey', <ChallengeForm challenge={{ hasTotp: false, hasPasskey: true }} />],
   ['Add a passkey', <PasskeysCard security={SECURITY} />],
 ]
 

@@ -2,7 +2,7 @@ const INTERVALS = 5
 const NICE = [1, 2, 5, 10]
 
 export type Values = readonly (number | null)[]
-export type Domain = { min: number; max: number }
+type Domain = { min: number; max: number }
 export type Span = readonly [from: number, to: number]
 
 export function ticksFor({ min, max }: Domain): number[] {

@@ -17,7 +17,7 @@ export const LANGUAGES = [
   "diff",
 ] as const;
 
-export type Language = (typeof LANGUAGES)[number];
+type Language = (typeof LANGUAGES)[number];
 
 const ALIASES: Record<string, Language> = {
   js: "javascript",

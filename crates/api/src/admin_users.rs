@@ -1,10 +1,10 @@
 use serde::{Deserialize, Serialize};
-use ts_rs::{Config, ExportError, TS};
+use ts_rs::TS;
 
 use crate::{AdminUser, AuditEventView, GroupView};
 
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize, TS)]
-#[ts(export_to = "api.ts")]
+#[ts(export, export_to = "api.ts")]
 #[serde(rename_all = "camelCase")]
 pub struct AdminSessionView {
     #[ts(type = "number")]
@@ -20,7 +20,7 @@ pub struct AdminSessionView {
 }
 
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize, TS)]
-#[ts(export_to = "api.ts")]
+#[ts(export, export_to = "api.ts")]
 #[serde(rename_all = "camelCase")]
 pub struct UserFactorsView {
     pub totp: bool,
@@ -31,7 +31,7 @@ pub struct UserFactorsView {
 }
 
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize, TS)]
-#[ts(export_to = "api.ts")]
+#[ts(export, export_to = "api.ts")]
 #[serde(rename_all = "camelCase")]
 pub struct UserDetailView {
     pub user: AdminUser,
@@ -42,7 +42,7 @@ pub struct UserDetailView {
 }
 
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize, TS)]
-#[ts(export_to = "api.ts")]
+#[ts(export, export_to = "api.ts")]
 #[serde(rename_all = "camelCase")]
 pub struct UserFilterView {
     pub role: String,
@@ -53,7 +53,7 @@ pub struct UserFilterView {
 }
 
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize, TS)]
-#[ts(export_to = "api.ts")]
+#[ts(export, export_to = "api.ts")]
 #[serde(rename_all = "camelCase")]
 pub struct UserGroupsRequest {
     #[ts(type = "Array<number>")]
@@ -61,7 +61,7 @@ pub struct UserGroupsRequest {
 }
 
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize, TS)]
-#[ts(export_to = "api.ts")]
+#[ts(export, export_to = "api.ts")]
 #[serde(rename_all = "camelCase")]
 pub struct ImportUsersRequest {
     pub csv: String,
@@ -70,7 +70,7 @@ pub struct ImportUsersRequest {
 }
 
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize, TS)]
-#[ts(export_to = "api.ts")]
+#[ts(export, export_to = "api.ts")]
 #[serde(rename_all = "camelCase")]
 pub struct ImportProblemView {
     pub field: String,
@@ -79,7 +79,7 @@ pub struct ImportProblemView {
 }
 
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize, TS)]
-#[ts(export_to = "api.ts")]
+#[ts(export, export_to = "api.ts")]
 #[serde(rename_all = "camelCase")]
 pub struct ImportRowView {
     #[ts(type = "number")]
@@ -96,7 +96,7 @@ pub struct ImportRowView {
 }
 
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize, TS)]
-#[ts(export_to = "api.ts")]
+#[ts(export, export_to = "api.ts")]
 #[serde(rename_all = "camelCase")]
 pub struct ImportUsersResult {
     pub rows: Vec<ImportRowView>,
@@ -105,7 +105,7 @@ pub struct ImportUsersResult {
 }
 
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize, TS)]
-#[ts(export_to = "api.ts")]
+#[ts(export, export_to = "api.ts")]
 #[serde(rename_all = "camelCase")]
 pub struct InvitationView {
     #[ts(type = "number")]
@@ -122,7 +122,7 @@ pub struct InvitationView {
 }
 
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize, TS)]
-#[ts(export_to = "api.ts")]
+#[ts(export, export_to = "api.ts")]
 #[serde(rename_all = "camelCase")]
 pub struct CreateInvitationRequest {
     pub email: String,
@@ -136,7 +136,7 @@ pub struct CreateInvitationRequest {
 }
 
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize, TS)]
-#[ts(export_to = "api.ts")]
+#[ts(export, export_to = "api.ts")]
 #[serde(rename_all = "camelCase")]
 pub struct CreatedInvitation {
     pub invitation: InvitationView,
@@ -144,7 +144,7 @@ pub struct CreatedInvitation {
 }
 
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize, TS)]
-#[ts(export_to = "api.ts")]
+#[ts(export, export_to = "api.ts")]
 #[serde(rename_all = "camelCase")]
 pub struct InviteView {
     pub email: String,
@@ -154,7 +154,7 @@ pub struct InviteView {
 }
 
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize, TS)]
-#[ts(export_to = "api.ts")]
+#[ts(export, export_to = "api.ts")]
 #[serde(rename_all = "camelCase")]
 pub struct GroupUsageView {
     pub team_folders: Vec<String>,
@@ -162,7 +162,7 @@ pub struct GroupUsageView {
 }
 
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize, TS)]
-#[ts(export_to = "api.ts")]
+#[ts(export, export_to = "api.ts")]
 #[serde(rename_all = "camelCase")]
 pub struct GroupRuleRef {
     #[ts(type = "number")]
@@ -170,23 +170,4 @@ pub struct GroupRuleRef {
     pub name: String,
     pub effect: String,
     pub enabled: bool,
-}
-
-pub fn export_admin_user_types(config: &Config) -> Result<(), ExportError> {
-    AdminSessionView::export_all(config)?;
-    UserFactorsView::export_all(config)?;
-    UserDetailView::export_all(config)?;
-    UserFilterView::export_all(config)?;
-    UserGroupsRequest::export_all(config)?;
-    ImportUsersRequest::export_all(config)?;
-    ImportProblemView::export_all(config)?;
-    ImportRowView::export_all(config)?;
-    ImportUsersResult::export_all(config)?;
-    InvitationView::export_all(config)?;
-    CreateInvitationRequest::export_all(config)?;
-    CreatedInvitation::export_all(config)?;
-    InviteView::export_all(config)?;
-    GroupUsageView::export_all(config)?;
-    GroupRuleRef::export_all(config)?;
-    Ok(())
 }

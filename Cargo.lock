@@ -74,7 +74,6 @@ dependencies = [
  "tower",
  "tower-http 0.7.1",
  "tracing",
- "ts-rs",
  "url",
  "wat",
  "webauthn-authenticator-rs",
@@ -246,6 +245,14 @@ dependencies = [
  "tempfile",
  "tokio",
  "tracing",
+]
+
+[[package]]
+name = "acloud-people"
+version = "0.7.0"
+dependencies = [
+ "acloud-base",
+ "sqlx",
 ]
 
 [[package]]

@@ -4,7 +4,7 @@ import { Menu, type MenuEntry } from '../../Menu'
 import { ColorButton, ToolbarButton } from '../../kit'
 import { useT } from '@/i18n'
 import type { TextEngine } from '../engine/TextEngine'
-import { setCellBackground, setCellVAlign } from './tableOps'
+import { setCells } from './tableOps'
 
 export function CellColor({ engine, value }: { engine: TextEngine; value: string | null }) {
   const t = useT()
@@ -13,7 +13,7 @@ export function CellColor({ engine, value }: { engine: TextEngine; value: string
       label={t('rt.table.cellColor')}
       icon={PaintBucketIcon}
       value={value}
-      onPick={(color) => void engine.exec(setCellBackground(color))}
+      onPick={(color) => void engine.exec(setCells({ background: color }))}
     />
   )
 }
@@ -32,7 +32,7 @@ export function CellAlign({ engine, value }: { engine: TextEngine; value: unknow
     label: t(entry.label),
     icon: <Icon icon={entry.icon} size={18} />,
     checked: entry === current ? true : undefined,
-    onSelect: () => void engine.exec(setCellVAlign(entry.id)),
+    onSelect: () => void engine.exec(setCells({ vAlign: entry.id })),
   }))
   return <Menu restoreFocus={false} trigger={<ToolbarButton tabIndex={-1} label={t('rt.table.valign')} menu icon={current.icon} />} entries={entries} />
 }
