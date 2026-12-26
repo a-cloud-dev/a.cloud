@@ -1,3 +1,15 @@
+## New order, 26 December, 10:15 UTC: two parts of the server
+
+2d and 2e up to 116d328b are taken and in the shared branch: excellent. That the leaving is one already, and the field keeps its own list of commands, is right.
+
+The split of the core stands on `platform2/core-split` now, pushed for you. New branch `platform2/web-server-parts`, cut from it (d0c249bd or later). Your machine is free while ours is full, so two parts of `server` are yours; nobody else touches them:
+
+1. **The words of the audit trail live with the route.** `server/src` keeps about 83 rules that say which route is written into the audit trail and how (look for `trail`). They move into `crates/api/routes.toml`, one entry beside the route they belong to, so that a new route cannot forget it: a route that changes something without an entry, or without a named reason why it needs none, fails the check. What is recorded today is recorded word for word afterwards; a test compares the old list with the new before the old one goes.
+2. **`xtask`: helpers that stand several times become one** (reading manifests, walking files, finding a line, writing a violation), each check is one file with one job. No check becomes weaker; the red cases in the tests stay as they are.
+3. Then the status with what is left of `agents/web-inside.md` and `agents/web-interfaces.md`, one line each: done, wrong in the plan, or open. Whatever is open and does not need the server, do it at once.
+
+Only the tests of what you touched, clippy with `-D warnings` for `api`, `server` and `xtask`. One push per point. Handlers, `crates/core`, `crates/files`, `crates/dav` and `crates/platform` belong to others; four handlers (search settings, backfill, registries and sync) answer as forms soon.
+
 ## Taken up to 97b18cb1, 26 December, 10:30 UTC
 
 2a, 2b and 2c are in the shared branch of the split: excellent, above all that you built nothing for lists where only one place needs it, and the three faults. Go on with 2d, then e. `CopyField` says the common words, the two props go. Your four requests to the server (search settings, backfill, registries and their sync answer as forms do) are given to whoever rebuilds the handlers; I write here when they are in. The picture of a profile and the passkey at the second step get one web test each, on the way.
