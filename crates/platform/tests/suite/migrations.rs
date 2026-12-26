@@ -73,13 +73,13 @@ async fn migrations_run_once_also_when_started_twice() {
     ));
 }
 
-fn upgrade(env: &Env) -> tokio::task::JoinHandle<Result<(), CapabilityError>> {
+fn upgrade(
+    env: &Env,
+    second: &'static str,
+) -> tokio::task::JoinHandle<Result<(), CapabilityError>> {
     let sql = env.sql.clone();
     tokio::spawn(async move {
-        let both = [
-            migration(1, stmt::NOTES_SCHEMA),
-            migration(2, stmt::SLOW_MIGRATION),
-        ];
+        let both = [migration(1, stmt::NOTES_SCHEMA), migration(2, second)];
         sql.migrate(NOTES, &both).await
     })
 }
@@ -87,7 +87,7 @@ fn upgrade(env: &Env) -> tokio::task::JoinHandle<Result<(), CapabilityError>> {
 #[tokio::test(flavor = "multi_thread")]
 async fn a_login_created_during_a_migration_reaches_the_new_tables() {
     let env = Env::migrated().await;
-    let migrating = upgrade(&env);
+    let migrating = upgrade(&env, stmt::THREE_SECONDS_MIGRATION);
     tokio::time::sleep(Duration::from_millis(300)).await;
 
     let asking = env.invocation(NOTES, env.ada, "gamma", &[&["q", stmt::ONE]]);
@@ -104,7 +104,7 @@ async fn a_login_created_during_a_migration_reaches_the_new_tables() {
 #[tokio::test(flavor = "multi_thread")]
 async fn an_abandoned_migration_leaves_no_login_behind() {
     let env = Env::migrated().await;
-    let migrating = upgrade(&env);
+    let migrating = upgrade(&env, stmt::SLOW_MIGRATION);
     tokio::time::sleep(Duration::from_millis(500)).await;
     migrating.abort();
 
