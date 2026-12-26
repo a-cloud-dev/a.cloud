@@ -53,7 +53,7 @@ async fn a_changed_link_keeps_the_password_the_server_asks_for(db: PgPool) {
         .await
         .unwrap();
 
-    assert!(w.cloud.shares.open_link(&token).await.is_ok());
+    assert!(w.cloud.shares().open_link(&token).await.is_ok());
     let without = changed(&w, ann, &link, &NOTHING).await;
     assert!(matches!(without, Err(Error::Invalid { .. })));
 

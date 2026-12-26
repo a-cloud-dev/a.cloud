@@ -2,7 +2,6 @@ pub mod access;
 pub use acloud_base::address_key;
 pub use acloud_people::agents;
 pub mod backup;
-mod batches;
 pub mod capabilities;
 mod connection_room;
 pub mod events;
@@ -24,7 +23,6 @@ pub mod plugins;
 pub use acloud_people::profile;
 pub mod security_overview;
 mod server_login;
-pub mod shares;
 pub mod sources;
 pub mod storage_summary;
 pub mod teams;
@@ -59,7 +57,6 @@ use groups::Groups;
 use iam::{AppRights, Iam, Targets};
 use identity::Identity;
 use jobs::Jobs;
-use shares::Shares;
 use teams::Teams;
 use tokens::Tokens;
 use users::Users;
@@ -95,7 +92,6 @@ pub struct Cloud {
     pub plugins: plugins::Plugins,
     pub extractors: sources::Extractors,
     pub search: Search,
-    pub shares: Shares,
     pub teams: Teams,
     pub tokens: Tokens,
     pub transfers: transfers::Transfers,
@@ -294,7 +290,6 @@ fn build_cloud(base: CoreBase, data: &Path) -> Result<Cloud> {
         outgoing: outgoing::Outgoing::new(db.clone()),
         search: sources::search(&base, blobs.clone(), extractors.clone()),
         extractors,
-        shares: Shares::new(db.clone(), files.clone(), iam.clone()),
         teams: Teams::new(db.clone(), files),
         transfers: transfers::Transfers::default(),
         tokens: Tokens::new(db.clone(), users.clone()),

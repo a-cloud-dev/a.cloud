@@ -18,12 +18,11 @@ const LIST: &str = "tables.toml";
 const WRITES: [&str; 3] = ["INSERT INTO ", "UPDATE ", "DELETE FROM "];
 const NOT_SHIPPED: [&str; 4] = ["/migrations/", "/tests/", "/tests.rs", "/src/testing"];
 
-const SHARES: &str = "sharing still writes from the core; step 6 of files moves it to crates/files";
 const TEAMS: &str =
     "team folders still write from the core; step 7 of files moves them to crates/files";
 const HOMES: &str = "making and handing over a home still writes from the core; step 8 of files moves it to crates/files";
 
-const EXCEPTIONS: [Exception; 19] = [
+const EXCEPTIONS: [Exception; 12] = [
     Exception::new(
         "crates/core/sql/files/account_empty_root.sql",
         "nodes",
@@ -58,21 +57,6 @@ const EXCEPTIONS: [Exception; 19] = [
         HOMES,
     ),
     Exception::new("crates/core/src/files/homes.rs", "nodes", HOMES),
-    Exception::new("crates/core/sql/shares/delete.sql", "shares", SHARES),
-    Exception::new(
-        "crates/core/sql/shares/delete_user_share.sql",
-        "shares",
-        SHARES,
-    ),
-    Exception::new("crates/core/sql/shares/expire.sql", "shares", SHARES),
-    Exception::new("crates/core/sql/shares/insert.sql", "shares", SHARES),
-    Exception::new(
-        "crates/core/sql/shares/prune_resharers.sql",
-        "shares",
-        SHARES,
-    ),
-    Exception::new("crates/core/sql/shares/update.sql", "shares", SHARES),
-    Exception::new("crates/core/src/shares/write.rs", "shares", SHARES),
     Exception::new("crates/core/src/teams/write.rs", "nodes", TEAMS),
     Exception::new("crates/core/src/teams/write.rs", "shares", TEAMS),
 ];

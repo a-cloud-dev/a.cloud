@@ -3,11 +3,11 @@
 use crate::support;
 use acloud_core::Cloud;
 use acloud_core::iam::{Condition, Effect, Principal, RuleFields};
-use acloud_core::shares::{Grantee, NewGrantee, PasswordChange, ShareTerms};
 use acloud_core::testing::filing::Put;
 use acloud_core::testing::history as past;
 use acloud_files::Permissions;
 use acloud_files::previews::Previews;
+use acloud_files::shares::{Grantee, SharedWith, Terms};
 use app::support::Account;
 use axum::Router;
 use axum::body::Body;
@@ -38,15 +38,15 @@ async fn put(cloud: &Cloud, user: i64, parent: i64, name: &str, text: &'static s
     written.expect("file").entry.node.id
 }
 
-async fn share(cloud: &Cloud, owner: i64, node: i64, with: NewGrantee) -> Option<String> {
-    let terms = ShareTerms {
+async fn share(cloud: &Cloud, owner: i64, node: i64, with: Grantee) -> Option<String> {
+    let terms = Terms {
         permissions: Permissions::READ,
         expires_at: None,
-        password: PasswordChange::Keep,
+        password: None,
     };
-    let made = cloud.shares.create(owner, node, with, terms).await;
-    match made.expect("share").grantee {
-        Grantee::Link { token, .. } => Some(token),
+    let made = cloud.shares().create(owner, node, with, terms).await;
+    match made.expect("share").with {
+        SharedWith::Link { token, .. } => Some(token),
         _ => None,
     }
 }
@@ -74,8 +74,8 @@ async fn scene(app: &Application) -> Scene {
     let docs = docs.expect("folder").node.id;
     let file = put(&cloud, ann, docs, FILE, "geheim eins").await;
     put(&cloud, ann, docs, FILE, "geheim zwei").await;
-    share(&cloud, ann, docs, NewGrantee::User(bob)).await;
-    let token = share(&cloud, ann, docs, NewGrantee::Link).await;
+    share(&cloud, ann, docs, Grantee::Person(bob)).await;
+    let token = share(&cloud, ann, docs, Grantee::Link).await;
     let said = past::comment(&cloud, ann, file, MARK).await;
     said.expect("comment");
     keep_preview(&cloud, ann, file).await;

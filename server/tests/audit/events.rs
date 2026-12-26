@@ -3,6 +3,8 @@ use acloud_base::audit::retention_days;
 use acloud_base::audit::search;
 use acloud_base::audit::{Filter, Recorded};
 use acloud_core::Cloud;
+use acloud_core::iam::{Condition, Effect, RuleFields};
+use acloud_files::shares::SharedWith;
 use laravel::testing::prelude::*;
 use serde_json::json;
 
@@ -232,4 +234,43 @@ async fn a_refused_form_and_a_guest_led_to_the_sign_in_are_recorded_as_failed(ap
 
     let outcomes: Vec<&str> = found.iter().map(|event| event.outcome.as_str()).collect();
     assert_eq!(outcomes, ["ok", "fail", "fail"]);
+}
+
+#[laravel::test(app = support::app)]
+async fn a_visitor_whom_a_rule_turns_away_at_a_link_is_recorded_as_its_visitor(app: Application) {
+    let admin = support::member(&app, "root", true).await;
+    let alice = support::member(&app, "alice", false).await;
+    let folder = make_folder(&app, &alice).await;
+    let made = app
+        .post(format!("/files/{folder}/shares"))
+        .acting_as(&alice)
+        .json(json!({ "grantee": { "kind": "link" }, "role": "viewer" }))
+        .await;
+    made.assert_status(201);
+    let cloud = app.resolve::<Cloud>().await;
+    let shared = cloud.shares().of_node(alice.user.id, folder).await;
+    let link = shared.expect("shares").remove(0);
+    let SharedWith::Link { token, .. } = link.with else {
+        panic!("a link");
+    };
+    let rule = RuleFields {
+        name: "No links".to_owned(),
+        description: String::new(),
+        effect: Effect::Deny,
+        actions: vec!["files.share.link".to_owned()],
+        principal: None,
+        scope: None,
+        condition: Condition::Always,
+        enabled: true,
+    };
+    let made = cloud.iam.create_rule(&cloud.by(admin.user.id), &rule).await;
+    made.expect("rule");
+
+    app.get(format!("/s/{token}")).await.assert_not_found();
+    cloud.iam.drain_refusals().await;
+
+    let found = events(&app, "iam.decision.deny").await;
+    assert_eq!(found.len(), 1);
+    assert_eq!(found[0].actor_name, format!("visitor of link {}", link.id));
+    assert_eq!(found[0].actor_id, None);
 }
