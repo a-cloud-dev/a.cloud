@@ -31,7 +31,7 @@ const SCOPES: &str = r#""acloud:platform/identity", "acloud:platform/authorizati
     "acloud:platform/sql", "acloud:platform/config", "acloud:platform/search",
     "acloud:platform/files""#;
 const SECTIONS: &str = "[config.instance.greeting]\ntype = \"text\"\ndefault = \"hello\"\n\
-    [[resources]]\nkind = \"item\"\nactions = [\"share\", \"edit\"]\n";
+    [[resources]]\nkind = \"item\"\nactions = [\"share\", \"edit\"]\nto_see = \"edit\"\n";
 
 struct Counted {
     world: World,
