@@ -5,6 +5,7 @@ use acloud_core::transfers::Transfers;
 use acloud_core::{Cloud, CloudConfig as CoreConfig, RemoteBlobStore};
 use acloud_embed::{EndpointSource, HttpEmbedder};
 use acloud_plugins::RegistryClient;
+use acloud_runtime::ReadyApps;
 use laravel::config::mail::{Mail, MailerConfig};
 use laravel::container::Registrar;
 
@@ -25,6 +26,7 @@ pub fn register(app: &mut Registrar) {
         let config = app.config().section::<CloudConfig>();
         Ok(Thumbnails::new(config.data_dir.join("thumbnails")))
     });
+    app.singleton(async |app| ready_apps(&app));
     app.singleton(async |app| relay(&app).await);
     app.mail()
         .extend(RELAY, async |app, _mailer| relay(&app).await);
@@ -56,6 +58,23 @@ fn registry_client() -> Result<RegistryClient, String> {
         strict.check_url(url).is_ok()
     };
     Ok(RegistryClient::new(of(true)?, of(false)?, is_public))
+}
+
+fn ready_apps(app: &laravel::container::Container) -> laravel::Result<ReadyApps> {
+    let config = app.config().section::<CloudConfig>();
+    let key = app
+        .config()
+        .app
+        .key
+        .as_deref()
+        .ok_or_else(|| laravel::Error::msg("the application has no key"))?;
+    let compiler =
+        acloud_runtime::compiler_program().map_err(|error| laravel::Error::new(500, error))?;
+    Ok(ReadyApps::new(
+        config.data_dir.join("ready-apps"),
+        key,
+        compiler,
+    ))
 }
 
 async fn build_cloud(app: &laravel::container::Container) -> laravel::Result<Cloud> {

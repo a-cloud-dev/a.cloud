@@ -21,6 +21,7 @@ use crate::{
     error::{Error, Result},
     limits::Limits,
     platform::{self, PlatformInterface, PlatformProvider},
+    ready::Shelf,
     shape::{ComponentShape, InterfaceKind, incompatible},
 };
 
@@ -29,6 +30,7 @@ pub(crate) struct Loader {
     pub(crate) plugin: Arc<BrokerPlugin>,
     pub(crate) limits: Limits,
     pub(crate) platform: Option<Arc<dyn PlatformProvider>>,
+    pub(crate) ready: Option<Arc<Shelf>>,
 }
 
 struct Running {
@@ -51,6 +53,10 @@ impl Loader {
         let business = served(&imports, self.offered())?;
         self.plugin.serve(&business);
         let content = blake3::hash(&bytes);
+        let _handover = match &self.ready {
+            Some(shelf) => shelf.hand_over(&bytes).await,
+            None => None,
+        };
         let response = self
             .host
             .workload_start(request(&workload_id, bytes, &business, &self.limits))

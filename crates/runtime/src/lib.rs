@@ -16,6 +16,7 @@ mod memory;
 mod payload;
 mod platform;
 mod pool;
+mod ready;
 mod recording;
 mod runtime;
 mod shape;
@@ -36,6 +37,7 @@ pub use platform::{
     Fault, FaultKind, Invocation, PlatformInterface, PlatformProvider, PlatformRequest,
     PlatformSession, WitError,
 };
+pub use ready::{ReadyApps, compile_package, compiler_program};
 pub use runtime::{Budget, Call, Reply, Runtime, Stats};
 pub use shape::{ComponentShape, InterfaceKind, InterfaceShape, Signature};
 pub use types::{Caller, Digest, GenerationId, Identity, PluginId, Scope, TenantId, Zone};

@@ -24,6 +24,7 @@ mod server_routes;
 mod size;
 mod test_programs;
 mod tests_ref;
+mod unsafe_code;
 mod vendored;
 
 use crate::error::{Error, Result};
@@ -103,6 +104,10 @@ pub const ALL: &[Check] = &[
     Check {
         name: "pools",
         run: pools::run,
+    },
+    Check {
+        name: "unsafe-code",
+        run: unsafe_code::run,
     },
 ];
 

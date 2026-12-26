@@ -18,4 +18,12 @@ describe('the health page', () => {
     expect(html).toContain('2 checks need attention')
     expect(html.match(/How to fix/g)).toHaveLength(2)
   })
+
+  it('says that apps work when they cannot be prepared once', () => {
+    const facts = [{ key: 'error', value: 'the child could not run' }]
+    const html = renderToStaticMarkup(<HealthView checks={[{ id: 'compiler', status: 'warning', facts }]} />)
+    expect(html).toContain('Apps work, but')
+    expect(html).toContain('the child could not run')
+    expect(html).toContain('How to fix')
+  })
 })

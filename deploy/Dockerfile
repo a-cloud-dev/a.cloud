@@ -32,9 +32,9 @@ COPY xtask xtask
 COPY vendor vendor
 RUN --mount=type=cache,id=acloud-cargo-registry,target=/usr/local/cargo/registry \
     --mount=type=cache,id=acloud-target-${TARGETARCH},target=/src/target \
-    cargo build --profile ${PROFILE} --locked --package acloud --package acloud-render --package acloud-extract \
+    cargo build --profile ${PROFILE} --locked --package acloud --package acloud-render --package acloud-extract --package acloud-runtime \
     && mkdir /out \
-    && cp target/${PROFILE}/acloud target/${PROFILE}/acloud-render target/${PROFILE}/acloud-extract /out/
+    && cp target/${PROFILE}/acloud target/${PROFILE}/acloud-render target/${PROFILE}/acloud-extract target/${PROFILE}/acloud-compile /out/
 
 FROM debian:bookworm-slim@sha256:e67eeead736ff7bbe258ef088bff683635c561b1fcfefad0806c1df4ab49ce0e AS layout
 RUN mkdir -p /layout/app/storage /layout/data \
@@ -50,6 +50,7 @@ WORKDIR /app
 COPY --from=builder /out/acloud /app/acloud
 COPY --from=builder /out/acloud-render /app/acloud-render
 COPY --from=builder /out/acloud-extract /app/acloud-extract
+COPY --from=builder /out/acloud-compile /app/acloud-compile
 COPY --from=web /src/server/public /app/public
 COPY server/resources/views /app/resources/views
 COPY --from=layout --chown=65532:65532 /layout/app/storage /app/storage

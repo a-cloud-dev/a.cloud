@@ -1,7 +1,7 @@
 use std::sync::{Arc, Mutex, RwLock, atomic::AtomicU64};
 
 use acloud_core::{Cloud, capabilities::WorkRest, plugins::DEFAULT_COMPONENT_SCOPE};
-use acloud_runtime::{Budget, Call, Caller, Limits, PluginId, Runtime, Val};
+use acloud_runtime::{Budget, Call, Caller, Limits, PluginId, ReadyApps, Runtime, Val};
 use tokio::task::JoinHandle;
 use tokio_util::{sync::CancellationToken, task::TaskTracker};
 
@@ -55,15 +55,20 @@ pub(super) fn limits() -> Limits {
 }
 
 impl Engine {
-    pub(super) async fn start(cloud: Cloud) -> laravel::Result<Self> {
+    pub(super) async fn start(cloud: Cloud, ready: ReadyApps) -> laravel::Result<Self> {
         let services = Services::start(&cloud).await.map_err(laravel::Error::msg)?;
         let authority = Arc::new(CoreAuthority::new(cloud.clone()));
         let (audit, audit_writer) = AuditQueue::start(cloud.clone());
         let platform = services.platform.clone();
-        let runtime =
-            Runtime::start_with_platform(limits(), authority.clone(), audit.clone(), platform)
-                .await
-                .map_err(|error| laravel::Error::new(500, error))?;
+        let runtime = Runtime::start_with_ready_apps(
+            limits(),
+            authority.clone(),
+            audit.clone(),
+            platform,
+            ready,
+        )
+        .await
+        .map_err(|error| laravel::Error::new(500, error))?;
         Ok(Self {
             runtime: Arc::new(runtime),
             cloud,

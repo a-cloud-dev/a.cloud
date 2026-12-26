@@ -7,6 +7,7 @@ use laravel::prelude::*;
 
 use crate::config::CloudConfig;
 use crate::http::Result;
+use crate::services::component_runtime::ComponentRuntime;
 use crate::support::health as probes;
 
 fn view(check: &Check) -> HealthCheckView {
@@ -28,14 +29,26 @@ fn view(check: &Check) -> HealthCheckView {
     }
 }
 
-pub async fn show(cloud: Inject<Cloud>, cloud_config: Section<CloudConfig>) -> Result<Page> {
+pub(crate) async fn show(
+    cloud: Inject<Cloud>,
+    runtime: Inject<ComponentRuntime>,
+    cloud_config: Section<CloudConfig>,
+) -> Result<Page> {
     let mut found = health::checks(&cloud, &cloud_config.data_dir).await;
     found.push(binary("renderer", acloud_render::child_program()));
     found.push(binary("extractor", acloud_extract::child_program()));
+    found.push(compiler(runtime.compiler_problem().await));
     found.push(probes::version());
     let checks: Vec<HealthCheckView> = found.iter().map(view).collect();
 
     Ok(inertia::render("admin/Health", props! { checks }))
+}
+
+fn compiler(problem: Option<String>) -> Check {
+    match problem {
+        None => Check::new("compiler", Status::Ok, Vec::new()),
+        Some(reason) => Check::new("compiler", Status::Warning, vec![("error", reason)]),
+    }
 }
 
 fn binary<E: std::fmt::Display>(
