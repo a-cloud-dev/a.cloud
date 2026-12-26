@@ -3,7 +3,7 @@ use std::collections::BTreeMap;
 use acloud_base::is_own_path;
 use serde_json::{Value, json};
 
-use super::authorization::Audience;
+use super::authorization::{Audience, Declarations};
 use super::work::{Effect, check_id, check_name};
 use super::{Capabilities, CapabilityError, CapabilityResult, Invocation};
 use crate::iam::plugin::PluginRules;
@@ -144,7 +144,9 @@ impl Capabilities {
             digest: Some(&invocation.digest),
         };
         self.require_seen(invocation, about).await?;
-        let seeing = audience.who_sees(&self.db, &rules, about, asked).await?;
+        let seeing = audience
+            .who_sees(&self.db, &rules, &mut Declarations::default(), about, asked)
+            .await?;
         Ok(seeing.into_iter().collect())
     }
 

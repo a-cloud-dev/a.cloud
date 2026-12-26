@@ -1,5 +1,4 @@
-use std::cell::Cell;
-use std::sync::{Arc, Once};
+use std::sync::Arc;
 use std::time::{Duration, Instant};
 
 use acloud_core::access::Origin;
@@ -11,45 +10,15 @@ use acloud_core::testing::plugin_fill::{analyze, fill_people};
 use serde_json::json;
 use sqlx::PgPool;
 use tokio::sync::Semaphore;
-use tracing::{Event, Metadata, Subscriber, span};
 
 use crate::rights::{Stage, staged};
+use crate::statements::{count_statements, statements_so_far};
 use crate::support::{SCOPE, TestResult};
 
 const PLUGIN: &str = "middle";
 const DIGEST: &str = "0000000000000000000000000000000000000000000000000000000000000000";
 const ROUNDS: usize = 20;
 const QUESTIONS_AT_ONCE: usize = 2;
-
-thread_local! {
-    static STATEMENTS: Cell<u64> = const { Cell::new(0) };
-}
-
-static COUNTING: Once = Once::new();
-
-struct CountStatements;
-
-impl Subscriber for CountStatements {
-    fn enabled(&self, metadata: &Metadata<'_>) -> bool {
-        metadata.target() == "sqlx::query"
-    }
-
-    fn new_span(&self, _: &span::Attributes<'_>) -> span::Id {
-        span::Id::from_u64(1)
-    }
-
-    fn record(&self, _: &span::Id, _: &span::Record<'_>) {}
-
-    fn record_follows_from(&self, _: &span::Id, _: &span::Id) {}
-
-    fn event(&self, _: &Event<'_>) {
-        STATEMENTS.set(STATEMENTS.get() + 1);
-    }
-
-    fn enter(&self, _: &span::Id) {}
-
-    fn exit(&self, _: &span::Id) {}
-}
 
 async fn page_with_live_kinds(db: &PgPool) -> TestResult {
     let kinds = json!([
@@ -199,17 +168,15 @@ async fn held(db: PgPool, count: i32) -> TestResult<(Capabilities, Vec<HeldStrea
 }
 
 async fn statements(capabilities: &Capabilities, streams: &[HeldStream]) -> TestResult<u64> {
-    COUNTING.call_once(|| {
-        let _already = tracing::subscriber::set_global_default(CountStatements);
-    });
-    let before = STATEMENTS.get();
+    count_statements();
+    let before = statements_so_far();
     let standing = capabilities.streams_standing(streams).await?;
     let is_open = |found: &Option<Vec<Option<_>>>| {
         let rooms = found.as_deref().unwrap_or_default();
         !rooms.is_empty() && rooms.iter().all(Option::is_some)
     };
     assert!(standing.iter().all(is_open), "a room is closed");
-    Ok(STATEMENTS.get() - before)
+    Ok(statements_so_far() - before)
 }
 
 #[sqlx::test]

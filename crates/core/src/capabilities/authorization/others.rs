@@ -4,7 +4,7 @@ use sqlx::PgConnection;
 
 use super::declared::Declared;
 use super::people::PersonActions;
-use super::visible::Audience;
+use super::visible::{Audience, Declarations};
 use super::{Resource, check_reference, owned, unavailable};
 use crate::capabilities::identity::MAX_LOOKUP;
 use crate::capabilities::live::LiveSubject;
@@ -220,7 +220,13 @@ impl Capabilities {
         let rules = PluginRules::load(&self.db).await.map_err(unavailable)?;
         let subject = [(subject.kind.clone(), subject.id.clone())];
         let seeing = audience
-            .who_sees(&self.db, &rules, &subject, &[watcher.user])
+            .who_sees(
+                &self.db,
+                &rules,
+                &mut Declarations::default(),
+                &subject,
+                &[watcher.user],
+            )
             .await?;
         Ok(seeing.contains(&watcher.user))
     }

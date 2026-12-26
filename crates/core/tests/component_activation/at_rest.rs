@@ -1,14 +1,13 @@
-use std::cell::Cell;
 use std::collections::BTreeMap;
-use std::sync::{Arc, Once};
+use std::sync::Arc;
 use std::time::{Duration, SystemTime, UNIX_EPOCH};
 
 use acloud_core::capabilities::{Capabilities, CapabilityError, Claim, WorkRest};
 use serde_json::json;
 use sqlx::PgPool;
 use tokio::task::JoinHandle;
-use tracing::{Event, Metadata, Subscriber, span};
 
+use crate::statements::{assert_statements_are_counted, count_statements, statements_so_far};
 use crate::support::{SCOPE, Spec, TestResult, World, spec, world};
 
 const SECOND: i64 = 1_000_000;
@@ -16,59 +15,6 @@ const QUARTER: i64 = 15 * 60 * SECOND;
 const MINUTE_OF_TICKS: i64 = 60;
 const NAMES: [&str; 7] = ["one", "two", "three", "four", "five", "six", "seven"];
 const PATIENCE: Duration = Duration::from_secs(10);
-
-thread_local! {
-    static STATEMENTS: Cell<u64> = const { Cell::new(0) };
-}
-
-struct CountStatements;
-
-fn count_statements() {
-    static ONCE: Once = Once::new();
-    ONCE.call_once(|| {
-        let installed = tracing::subscriber::set_global_default(CountStatements);
-        assert!(
-            installed.is_ok(),
-            "another subscriber counts the statements"
-        );
-    });
-}
-
-fn statements_so_far() -> u64 {
-    STATEMENTS.get()
-}
-
-async fn assert_statements_are_counted(db: &PgPool) -> TestResult {
-    let before = statements_so_far();
-    sqlx::query("SELECT 1").execute(db).await?;
-    assert!(
-        statements_so_far() > before,
-        "statements are not being counted"
-    );
-    Ok(())
-}
-
-impl Subscriber for CountStatements {
-    fn enabled(&self, metadata: &Metadata<'_>) -> bool {
-        metadata.target() == "sqlx::query"
-    }
-
-    fn new_span(&self, _: &span::Attributes<'_>) -> span::Id {
-        span::Id::from_u64(1)
-    }
-
-    fn record(&self, _: &span::Id, _: &span::Record<'_>) {}
-
-    fn record_follows_from(&self, _: &span::Id, _: &span::Id) {}
-
-    fn event(&self, _: &Event<'_>) {
-        STATEMENTS.set(STATEMENTS.get() + 1);
-    }
-
-    fn enter(&self, _: &span::Id) {}
-
-    fn exit(&self, _: &span::Id) {}
-}
 
 struct Server {
     capabilities: Capabilities,

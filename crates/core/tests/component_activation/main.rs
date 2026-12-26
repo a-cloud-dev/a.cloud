@@ -16,6 +16,7 @@ mod rights;
 mod rights_bench;
 mod rollback;
 mod rooms_load;
+mod statements;
 mod storage;
 mod support;
 mod switched_off;
