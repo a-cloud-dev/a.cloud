@@ -1,4 +1,4 @@
-use acloud_core::Cloud;
+use acloud_platform::LiveFeeds;
 use acloud_runtime::{Caller, Identity};
 use base64::Engine as _;
 use base64::engine::general_purpose::URL_SAFE_NO_PAD;
@@ -43,9 +43,9 @@ pub(in crate::http::handlers) async fn address(
     let Identity::User(viewer) = &caller.identity else {
         return Ok(None);
     };
-    laravel::resolve::<Cloud>()
+    laravel::resolve::<LiveFeeds>()
         .await?
-        .plugin_changes
+        .changes
         .listen()
         .await?;
     let about = About {

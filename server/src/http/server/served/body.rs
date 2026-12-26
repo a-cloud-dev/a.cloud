@@ -1,6 +1,7 @@
 use std::time::Duration;
 
-use acloud_core::capabilities::{BlobUpload, CapabilityError};
+use acloud_core::capabilities::CapabilityError;
+use acloud_platform::BlobUpload;
 use acloud_runtime::Caller;
 use axum::body::{Body, HttpBody};
 use axum::http::StatusCode;

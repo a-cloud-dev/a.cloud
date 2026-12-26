@@ -1,5 +1,6 @@
 mod agents;
 mod app_logic;
+mod apps;
 mod boundaries;
 mod comments;
 pub mod compat;
@@ -20,6 +21,7 @@ mod secrets;
 mod size;
 mod tables;
 mod test_programs;
+mod test_tables;
 mod trail;
 mod unsafe_code;
 mod vendored;
@@ -42,6 +44,10 @@ pub const ALL: &[Check] = &[
     Check {
         name: "tables",
         run: tables::run,
+    },
+    Check {
+        name: "apps",
+        run: apps::run,
     },
     Check {
         name: "agents",
@@ -114,6 +120,10 @@ pub const ALL: &[Check] = &[
     Check {
         name: "test-programs",
         run: test_programs::run,
+    },
+    Check {
+        name: "test-tables",
+        run: test_tables::run,
     },
     Check {
         name: "vendored",

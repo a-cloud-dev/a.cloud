@@ -105,9 +105,7 @@ impl Flight {
 
     async fn may_enter(&self, lease: &Lease, plugin: &str, caller: &Caller) -> bool {
         let engine = self.engine();
-        let (scope, number) = (caller.scope.as_str(), lease.serving.number);
-        let live = &engine.cloud.plugins.generations;
-        let Ok(Some(digest)) = live.digest_of(scope, number, plugin).await else {
+        let Ok(digest) = engine.digest_of(lease, plugin, caller).await else {
             return false;
         };
         let entry = EntryRequest {

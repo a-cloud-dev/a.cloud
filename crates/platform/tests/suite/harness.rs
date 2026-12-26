@@ -1,17 +1,16 @@
 use acloud_core::iam::By;
+use acloud_core::testing::committed;
 use acloud_core::testing::plugin_sql as stmt;
 use std::sync::{Arc, Mutex};
 use std::time::Duration;
 
-use acloud_core::capabilities::{FREE_INTERFACES, Host};
-use acloud_core::plugins::{
-    Activation, ArtifactRef, ComponentGrant, ComponentSubscription, Cutover,
-    DEFAULT_COMPONENT_SCOPE,
-};
-use acloud_core::testing::outside::without_painter;
+use acloud_apps::{ArtifactRef, ComponentGrant, ComponentSubscription, DEFAULT_COMPONENT_SCOPE};
+use acloud_core::capabilities::FREE_INTERFACES;
 use acloud_core::testing::{TestDatabase, create_database};
 use acloud_core::users::NewUser;
 use acloud_core::{Cloud, CloudConfig};
+use acloud_platform::Host;
+use acloud_platform::testing::outside::without_painter;
 use acloud_platform::{Border, Outbound, Outward, Platform};
 use acloud_runtime::{
     Artifact, AuditSink, Authorizer, Budget, Call, Caller, Denial, Digest, EntryRecord,
@@ -26,6 +25,7 @@ use crate::guest::guest;
 use crate::manifest::{SUBSCRIBED, manifest};
 use crate::roles::DropRoles;
 use crate::staging::stage;
+use crate::switching::{switched, turn};
 pub use crate::vault::TestVault;
 
 pub const SCOPE: &str = DEFAULT_COMPONENT_SCOPE;
@@ -145,12 +145,7 @@ pub async fn user(cloud: &Cloud, username: &str, display: &str, is_admin: bool) 
 
 pub async fn install(cloud: &Cloud, plugin: &str) -> ArtifactRef {
     let artifact = stage(cloud, plugin, "1.0.0", &manifest()).await.unwrap();
-    cloud
-        .plugins
-        .installer
-        .want(plugin, true, &By::System("test"))
-        .await
-        .unwrap();
+    turn(cloud, plugin, true).await.unwrap();
     artifact
 }
 
@@ -169,7 +164,6 @@ pub fn subscription(artifact: &ArtifactRef, source: &str, name: &str) -> Compone
 
 async fn grant_signing(cloud: &Cloud, artifact: &ArtifactRef, name: &str) {
     let signing = ComponentGrant {
-        scope: SCOPE,
         plugin: &artifact.plugin,
         capability: if name == "ticket_key" {
             "signing"
@@ -178,37 +172,31 @@ async fn grant_signing(cloud: &Cloud, artifact: &ArtifactRef, name: &str) {
         },
         resource: Some(name),
     };
-    cloud
-        .plugins
-        .permissions
-        .grant(&signing, &artifact.digest, &By::System("test"))
+    committed(cloud, async |tx| {
+        acloud_apps::permit(
+            tx,
+            SCOPE,
+            acloud_apps::Change::Grant(signing, &artifact.digest),
+            &By::System("test"),
+        )
         .await
-        .unwrap();
+    })
+    .await
+    .unwrap();
 }
 
 pub async fn activate(cloud: &Cloud, artifacts: &[ArtifactRef]) -> i64 {
-    let plugins = &cloud.plugins;
     for artifact in artifacts {
         for (source, name) in SUBSCRIBED {
             let approved = subscription(artifact, source, name);
-            plugins
-                .permissions
-                .subscribe(SCOPE, &approved, &By::System("test"))
-                .await
-                .unwrap();
+            committed(cloud, async |tx| {
+                acloud_apps::hear(tx, SCOPE, &approved, &By::System("test")).await
+            })
+            .await
+            .unwrap();
         }
     }
-    let activation = Activation {
-        scope: SCOPE,
-        artifacts,
-        expected_revision: plugins.generations.revision(SCOPE).await.unwrap(),
-        cutover: Cutover::Drain,
-    };
-    let generation = plugins
-        .generations
-        .activate(&activation, &By::System("test"))
-        .await
-        .unwrap();
+    let generation = switched(cloud, SCOPE, artifacts).await;
     for artifact in artifacts {
         for name in INTERFACES {
             let capability = format!("acloud:platform/{name}");
@@ -216,32 +204,42 @@ pub async fn activate(cloud: &Cloud, artifacts: &[ArtifactRef]) -> i64 {
                 continue;
             }
             let grant = ComponentGrant {
-                scope: SCOPE,
                 plugin: &artifact.plugin,
                 capability: &capability,
                 resource: None,
             };
-            plugins
-                .permissions
-                .grant(&grant, &artifact.digest, &By::System("test"))
+            committed(cloud, async |tx| {
+                acloud_apps::permit(
+                    tx,
+                    SCOPE,
+                    acloud_apps::Change::Grant(grant, &artifact.digest),
+                    &By::System("test"),
+                )
                 .await
-                .unwrap();
+            })
+            .await
+            .unwrap();
         }
         for name in ["ticket_key", "mail-a", "mail-b"] {
             grant_signing(cloud, artifact, name).await;
         }
         for host in HOSTS.iter().filter(|host| !host.starts_with("ungranted")) {
             let grant = ComponentGrant {
-                scope: SCOPE,
                 plugin: &artifact.plugin,
                 capability: "http",
                 resource: Some(host),
             };
-            plugins
-                .permissions
-                .grant(&grant, &artifact.digest, &By::System("test"))
+            committed(cloud, async |tx| {
+                acloud_apps::permit(
+                    tx,
+                    SCOPE,
+                    acloud_apps::Change::Grant(grant, &artifact.digest),
+                    &By::System("test"),
+                )
                 .await
-                .unwrap();
+            })
+            .await
+            .unwrap();
         }
     }
     generation.generation

@@ -1,6 +1,6 @@
 use acloud_api::{AppEntry, InstalledApp};
+use acloud_apps::{ComponentPageRef, LivePage};
 use acloud_base::is_own_path;
-use acloud_core::plugins::{ComponentPageRef, LivePage};
 use acloud_plugins::AppSection;
 use acloud_plugins::package::PageManifest;
 use serde::Serialize;

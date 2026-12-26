@@ -1,6 +1,7 @@
+use acloud_apps::{ArtifactRef, ComponentArtifact, ComponentError, ComponentStaging};
 use acloud_core::Cloud;
 use acloud_core::iam::By;
-use acloud_core::plugins::{ArtifactRef, ComponentArtifact, ComponentError, ComponentStaging};
+use acloud_core::testing::committed;
 use acloud_files::blobs::BlobStream;
 use bytes::Bytes;
 
@@ -23,15 +24,20 @@ pub async fn stage(
     )]));
     let blob = cloud.blobs.store(stream, None, ()).await.unwrap().0.hash;
     let authority = format!("authority-{plugin}");
-    let plugins = &cloud.plugins;
-    plugins
-        .installer
-        .trust_authority(&authority, true, &By::System("test"))
+    committed(cloud, async |tx| {
+        acloud_apps::trust(
+            tx,
+            acloud_apps::Trust::Authority(&authority),
+            true,
+            &By::System("test"),
+        )
         .await
-        .unwrap();
-    plugins
-        .installer
-        .stage(
+    })
+    .await
+    .unwrap();
+    committed(cloud, async |tx| {
+        acloud_core::testing::releases::staged(
+            tx,
             &ComponentStaging {
                 artifact: ComponentArtifact {
                     plugin_id: plugin,
@@ -48,6 +54,8 @@ pub async fn stage(
             },
             &By::System("test"),
         )
-        .await?;
+        .await
+    })
+    .await?;
     Ok(ArtifactRef::new(plugin, digest))
 }

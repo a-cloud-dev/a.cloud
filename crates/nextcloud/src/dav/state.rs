@@ -62,7 +62,7 @@ impl Call {
         let address = self
             .parts
             .extensions
-            .get::<acloud_core::access::ClientAddress>()
+            .get::<acloud_rights::zones::ClientAddress>()
             .map_or("unknown", |address| address.0.as_str());
 
         Ok(self

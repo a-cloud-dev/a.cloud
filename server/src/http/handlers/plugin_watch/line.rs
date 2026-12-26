@@ -2,7 +2,8 @@ use std::result::Result;
 use std::time::Duration;
 
 use acloud_api::{LiveClosed, LiveMemberView, LiveMessage, LiveOpView, LiveRoomRef};
-use acloud_core::capabilities::{LiveOp, LiveRooms, Room, RoomStanding};
+use acloud_core::capabilities::RoomStanding;
+use acloud_platform::{LiveOp, LiveRooms, Room};
 use acloud_runtime::{Caller, Error, Identity};
 use laravel::http::sse::{Event, Sender};
 use laravel::prelude::*;

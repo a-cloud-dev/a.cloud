@@ -1,6 +1,6 @@
 use std::collections::BTreeMap;
 
-use acloud_core::plugins::{AssetVariant, ComponentPage, StoredAsset};
+use acloud_apps::{AssetVariant, ComponentPage, StoredAsset};
 use acloud_plugins::PluginError;
 use acloud_plugins::package::{PackagePage, asset_media_type};
 use bytes::Bytes;

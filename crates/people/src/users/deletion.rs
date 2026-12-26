@@ -1,12 +1,11 @@
 use sqlx::PgConnection;
 
 use super::expiry::Only;
-use super::{User, Users, lock_admin_set, require_an_admin};
+use super::{User, Users, require_an_admin};
 use crate::sessions::end_all_and_forget_keys;
 use crate::{By, Destination};
-use acloud_base::rights::commit_rights;
 use acloud_base::secret::unix_now;
-use acloud_base::{Error, Result};
+use acloud_base::{Error, Result, Tx};
 
 const SECONDS_PER_DAY: i64 = 86_400;
 
@@ -56,27 +55,27 @@ async fn require_plain_account(conn: &mut PgConnection, id: i64) -> Result<()> {
     }
 }
 
-async fn destination(conn: &mut PgConnection, fate: Fate) -> Result<Option<(i64, i64)>> {
+async fn destination(conn: &mut PgConnection, fate: Fate) -> Result<Option<Destination>> {
     match fate {
         Fate::Keep => Ok(None),
         Fate::ToUser(target) => {
-            let found: (i64, i64) = sqlx::query_as(
+            let (owner, folder) = sqlx::query_as(
                 "SELECT u.id, r.id FROM users u JOIN nodes r ON r.owner_id = u.id AND r.parent_id IS NULL \
                  WHERE u.id = $1 AND NOT u.is_disabled AND NOT u.is_team",
             )
             .bind(target)
             .fetch_one(conn)
             .await?;
-            Ok(Some(found))
+            Ok(Some(Destination { owner, folder }))
         }
         Fate::ToTeamFolder(team) => {
-            let found: (i64, i64) = sqlx::query_as(
+            let (owner, folder) = sqlx::query_as(
                 "SELECT account_id, node_id FROM team_folders WHERE id = $1 AND deleted_at IS NULL",
             )
             .bind(team)
             .fetch_one(conn)
             .await?;
-            Ok(Some(found))
+            Ok(Some(Destination { owner, folder }))
         }
     }
 }
@@ -98,72 +97,34 @@ impl Users {
         fate: Fate,
         retention_days: i64,
     ) -> Result<Outcome> {
-        let target_owner = match fate {
-            Fate::ToUser(target) => Some(target),
-            _ => None,
+        let to = destination(&mut *self.base.connection().await?, fate).await?;
+        let mut held = vec![id];
+        held.extend(to.map(|to| to.owner));
+        let mut tx = self.base.begin();
+        tx.hold(&held).await?;
+        by.administer(&mut tx).await?;
+        let c = tx.conn().await?;
+        require_plain_account(c, id).await?;
+        let outcome = match destination(c, fate).await? {
+            Some(to) => self.hand_over(&mut tx, id, to).await?,
+            None => keep(c, id, retention_days).await?,
         };
-        let mut owners = vec![id];
-        owners.extend(target_owner);
-        owners.sort_unstable();
-        owners.dedup();
-        let _turn = self.homes.turn(&owners).await;
-        let mut tx = self.db.begin().await?;
-        for owner in &owners {
-            sqlx::query("SELECT pg_advisory_xact_lock($1)::text")
-                .bind(owner)
-                .fetch_one(&mut *tx)
-                .await?;
-        }
-        lock_admin_set(&mut tx).await?;
-        by.administering(&mut tx).await?;
-        require_plain_account(&mut tx, id).await?;
-        let outcome = self.apply(&mut tx, id, fate, retention_days).await?;
-        require_an_admin(&mut tx).await?;
-        commit_rights(tx).await?;
+        require_an_admin(tx.conn().await?).await?;
+        tx.commit().await?;
         Ok(outcome)
     }
 
-    async fn apply(
-        &self,
-        tx: &mut PgConnection,
-        id: i64,
-        fate: Fate,
-        retention_days: i64,
-    ) -> Result<Outcome> {
-        let Some((to_owner, to_parent)) = destination(tx, fate).await? else {
-            let now = unix_now();
-            keep(tx, id, now).await?;
-            return Ok(Outcome::Kept {
-                purge_after: now
-                    .saturating_add(retention_days.max(1).saturating_mul(SECONDS_PER_DAY)),
-            });
-        };
-        if to_owner == id {
-            return Err(Error::invalid("target", "choose somebody else"));
-        }
-        let label = self.farewell_label(tx, id).await?;
-        let to = Destination {
-            owner: to_owner,
-            folder: to_parent,
-        };
+    async fn hand_over(&self, tx: &mut Tx, id: i64, to: Destination) -> Result<Outcome> {
+        let label = farewell_label(tx.conn().await?, id).await?;
         let moved = self.homes.hand_over(tx, id, to, &label).await?;
         sqlx::query("DELETE FROM users WHERE id = $1")
             .bind(id)
-            .execute(tx)
+            .execute(tx.conn().await?)
             .await?;
         Ok(Outcome::Transferred {
             nodes: moved.nodes,
             bytes: moved.bytes,
         })
-    }
-
-    async fn farewell_label(&self, conn: &mut PgConnection, id: i64) -> Result<String> {
-        let (username, display): (String, String) =
-            sqlx::query_as("SELECT username, display_name FROM users WHERE id = $1")
-                .bind(id)
-                .fetch_one(conn)
-                .await?;
-        Ok(format!("Files of {display} ({username})"))
     }
 
     pub async fn deleted(&self) -> Result<Vec<DeletedAccount>> {
@@ -189,16 +150,17 @@ impl Users {
     }
 
     pub async fn restore(&self, by: &By<'_>, id: i64) -> Result<User> {
-        let _turn = self.homes.turn(&[id]).await;
-        let (mut tx, _) = by.begin_administering(&self.db).await?;
+        let mut tx = self.base.begin();
+        tx.hold(&[id]).await?;
+        by.administer(&mut tx).await?;
         let restored = sqlx::query_as(
             "UPDATE users SET deleted_at = NULL, is_disabled = FALSE \
              WHERE id = $1 AND deleted_at IS NOT NULL AND NOT is_team RETURNING *",
         )
         .bind(id)
-        .fetch_one(&mut *tx)
+        .fetch_one(tx.conn().await?)
         .await?;
-        commit_rights(tx).await?;
+        tx.commit().await?;
         Ok(restored)
     }
 }
@@ -222,11 +184,24 @@ impl Users {
     }
 }
 
-async fn keep(conn: &mut PgConnection, id: i64, now: i64) -> Result<()> {
+async fn farewell_label(conn: &mut PgConnection, id: i64) -> Result<String> {
+    let (username, display): (String, String) =
+        sqlx::query_as("SELECT username, display_name FROM users WHERE id = $1")
+            .bind(id)
+            .fetch_one(conn)
+            .await?;
+    Ok(format!("Files of {display} ({username})"))
+}
+
+async fn keep(conn: &mut PgConnection, id: i64, retention_days: i64) -> Result<Outcome> {
+    let now = unix_now();
     sqlx::query("UPDATE users SET is_disabled = TRUE, deleted_at = $2 WHERE id = $1")
         .bind(id)
         .bind(now)
         .execute(&mut *conn)
         .await?;
-    end_all_and_forget_keys(conn, id).await
+    end_all_and_forget_keys(conn, id).await?;
+    Ok(Outcome::Kept {
+        purge_after: now.saturating_add(retention_days.max(1).saturating_mul(SECONDS_PER_DAY)),
+    })
 }

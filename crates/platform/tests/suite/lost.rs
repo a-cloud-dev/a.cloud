@@ -1,9 +1,11 @@
 use std::time::Duration;
 
-use acloud_core::capabilities::now_millis;
-use acloud_core::capabilities::{CapabilityError, PlatformTransaction};
+use acloud_core::capabilities::CapabilityError;
 use acloud_core::testing::plugin_sql as stmt;
 use acloud_core::testing::plugin_store as store;
+use acloud_platform::LiveFeeds;
+use acloud_platform::PlatformTransaction;
+use acloud_platform::now_millis;
 use acloud_runtime::Limits;
 use acloud_store::{Error, Limits as StoreLimits, Mode, Session, Value};
 
@@ -101,7 +103,10 @@ async fn a_lost_transaction_sends_none_of_its_effects() {
     let env = Env::with(small_results(), Limits::default()).await;
     env.migrate(NOTES).await;
     let invocation = acting(&env, env.ada, "main");
-    let following = env.cloud.plugin_changes.follow(now_millis()).await;
+    let following = LiveFeeds::new(&env.cloud)
+        .changes
+        .follow(now_millis())
+        .await;
     let mut changes = following.unwrap().changes;
     let mut transaction = PlatformTransaction::new(
         env.capabilities.clone(),

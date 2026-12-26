@@ -1,7 +1,6 @@
-use acloud_core::capabilities::{
-    CapabilityError, CapabilityResult, Invocation, NewJob, PlatformTransaction, Principal,
-};
+use acloud_core::capabilities::{CapabilityError, CapabilityResult, Invocation, Principal};
 use acloud_core::testing::plugin_work::{fill_work, waiting_work};
+use acloud_platform::{NewJob, PlatformTransaction};
 use acloud_store::Mode;
 
 use crate::drive::background;

@@ -3,7 +3,7 @@ use sqlx::PgConnection;
 
 use crate::Result;
 use crate::names::StoreName;
-use crate::roles::{Store, find_store, run};
+use crate::roles::{Store, find_store, lock_shared_rights, run};
 
 const LOGIN_ROLES: &str = "SELECT role_name FROM plugin_sql_logins WHERE plugin_id = $1";
 
@@ -27,6 +27,7 @@ async fn drop_store(connection: &mut PgConnection, app: &str, store: Store) -> R
         statements.push(format!("DROP OWNED BY \"{role}\""));
         statements.push(format!("DROP ROLE \"{role}\""));
     }
+    lock_shared_rights(connection).await?;
     run(connection, &statements).await?;
     sqlx::query("DELETE FROM plugin_sql_schemas WHERE plugin_id = $1")
         .bind(app)

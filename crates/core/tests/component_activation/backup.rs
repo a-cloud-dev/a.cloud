@@ -1,6 +1,8 @@
+use acloud_apps::{ComponentGrant, Cutover};
 use acloud_core::backup::AppKey;
 use acloud_core::iam::By;
-use acloud_core::plugins::{ComponentGrant, ComponentHop, Cutover};
+use acloud_core::testing::committed;
+use acloud_rights::Hop;
 use serde_json::json;
 use sqlx::PgPool;
 
@@ -56,7 +58,7 @@ async fn rights_revision(world: &World) -> TestResult<i64> {
     )
 }
 
-async fn hops(world: &World) -> TestResult<Vec<Option<ComponentHop>>> {
+async fn hops(world: &World) -> TestResult<Vec<Option<Hop>>> {
     let mut answers = Vec::new();
     for generation in [1, 2] {
         for (consumer, interface) in [("app", QUERY), ("middle", STORE)] {
@@ -79,31 +81,36 @@ async fn highest_serial(world: &World) -> TestResult<i64> {
 async fn populate(world: &World) -> TestResult<Chain> {
     let chain = chain(world).await?;
     for trusted in [false, true] {
-        world
-            .plugins
-            .installer
-            .trust_authority(&authority_of("base"), trusted, &By::System("test"))
-            .await?;
-        world
-            .plugins
-            .installer
-            .want("base", trusted, &By::System("test"))
-            .await?;
+        committed(&world.cloud, async |tx| {
+            acloud_apps::trust(
+                tx,
+                acloud_apps::Trust::Authority(&authority_of("base")),
+                trusted,
+                &By::System("test"),
+            )
+            .await
+        })
+        .await?;
+        world.turn("base", trusted).await?;
     }
     let holder = world
         .stage(spec("holder").manifest(json!({"capabilities": {"scopes": [BLOBS]}})))
         .await?;
     let grant = ComponentGrant {
-        scope: SCOPE,
         plugin: "holder",
         capability: BLOBS,
         resource: Some("folder:7"),
     };
-    world
-        .plugins
-        .permissions
-        .grant(&grant, &holder.digest, &By::System("test"))
-        .await?;
+    committed(&world.cloud, async |tx| {
+        acloud_apps::permit(
+            tx,
+            SCOPE,
+            acloud_apps::Change::Grant(grant, &holder.digest),
+            &By::System("test"),
+        )
+        .await
+    })
+    .await?;
     world
         .activate(&[&chain.app, &chain.middle, &chain.base, &holder])
         .await?;
@@ -151,11 +158,15 @@ async fn a_restored_graph_answers_as_before_and_keeps_its_bytes(db: PgPool) -> T
         );
     }
     assert!(
-        target
-            .plugins
-            .permissions
-            .holds(SCOPE, 2, "holder", BLOBS, Some("folder:7"))
-            .await?
+        acloud_core::testing::rights::holds(
+            &mut *target.cloud.connection().await?,
+            SCOPE,
+            2,
+            "holder",
+            BLOBS,
+            Some("folder:7")
+        )
+        .await?
     );
     let highest = highest_serial(&target).await?;
     let extra = target.stage(spec("extra").needs(STORE)).await?;
@@ -170,11 +181,7 @@ async fn a_restored_graph_answers_as_before_and_keeps_its_bytes(db: PgPool) -> T
         .execute(&target.db)
         .await;
     assert!(rewrite.is_err());
-    target
-        .plugins
-        .installer
-        .want("middle", false, &By::System("test"))
-        .await?;
+    target.turn("middle", false).await?;
     assert_eq!(hops(&target).await?, [None, None, None, None]);
     Ok(())
 }

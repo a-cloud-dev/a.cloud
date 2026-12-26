@@ -4,6 +4,17 @@ An app arrives as WebAssembly and is compiled to machine code before it runs. Th
 
 Loading compiled code needs the only `unsafe` call of the workspace, `Component::deserialize_file` in `crates/runtime/src/ready/map.rs`. wasmtime does not examine such a file: whoever decides its content runs code with the rights of the server. `cargo xtask verify` (`unsafe-code`) fails on any other place, on any other content of that block, and on `include!` or `#[path]` in this crate, which could bring in code from files the check does not read.
 
+## Before an app may run
+
+Installing an app and its page in the store examine it first: which interfaces it uses and offers, and whether it is allowed at all. `acloud-compile describe` does this in the same confined child, because it has to compile the app for it. Only names come back, no code, and the memory ends with the child.
+
+- The child runs the same `inspect` as the server and refuses for the same reasons.
+- An app that crashes the child or takes longer than a minute is refused. It is not tried again inside the server.
+- When the child is missing or cannot confine itself, the server examines the app itself, with a warning in the log.
+- When the app is loaded, the server checks the interfaces of the code itself once more.
+
+Unpacking the package stays in the server. `zstd` takes about 4.5 MB for it from the C library, which would keep one such block per thread. `MALLOC_MMAP_THRESHOLD_` in `deploy/Dockerfile` makes it give them back at once, as `MIMALLOC_PURGE_DELAY` does for the rest of the server.
+
 ## How a file is made and used
 
 1. `acloud-compile` compiles the app in a child process: confined like the renderer and the extractor, with 4 GiB of address space, 120 seconds of CPU time, one minute on the clock, no files and no network. The app comes in through its input, the code goes out through its output. The memory of compiling ends with the child.
@@ -27,7 +38,6 @@ The folder may take a quarter of its file system, at most 1 GiB. Files of runnin
 
 ## Where it does not help yet
 
-- Installing an app and the preview in the store still compile inside the server, because they examine the app before it may run. That memory stays with the server.
 - When the child fails or runs out of time, the start waits for it, up to a minute per app, and then compiles in the server on top. One minute is a compromise: a slow machine must still be able to finish the largest app.
 
 ## Running it

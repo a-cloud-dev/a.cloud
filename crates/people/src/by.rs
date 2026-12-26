@@ -1,5 +1,5 @@
 use acloud_base::audit::{Event, Outcome};
-use acloud_base::{ADMINISTER, Ctx, Error, Result};
+use acloud_base::{ADMINISTER, Ctx, Error, Result, Tx};
 use sqlx::{PgConnection, PgPool, Postgres, Transaction};
 
 use crate::users::lock_admin_set;
@@ -36,7 +36,11 @@ impl By<'_> {
         Ok((tx, administrator))
     }
 
-    pub(crate) async fn administering_first(&self, tx: &mut PgConnection) -> Result<Administrator> {
+    pub(crate) async fn administer(&self, tx: &mut Tx) -> Result<Administrator> {
+        self.administering_first(tx.conn().await?).await
+    }
+
+    async fn administering_first(&self, tx: &mut PgConnection) -> Result<Administrator> {
         lock_admin_set(tx).await?;
         self.administering(tx).await
     }

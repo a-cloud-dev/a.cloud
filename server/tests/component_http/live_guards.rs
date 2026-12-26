@@ -1,3 +1,4 @@
+use acloud_core::capabilities::authorization::room_rights;
 use std::time::{Duration, Instant};
 
 use acloud_core::Cloud;
@@ -84,7 +85,8 @@ impl Wiki {
 
     async fn of_an_open_app(editing: &mut Editing) -> Self {
         let cloud = editing.world.app.resolve::<Cloud>().await;
-        let installed = cloud.plugins.inventory.components().await;
+        let installed =
+            acloud_apps::releases(&mut cloud.connection().await.expect("a connection")).await;
         let gallery = installed
             .expect("installed")
             .into_iter()
@@ -137,10 +139,7 @@ impl Wiki {
             plugin: self.plugin,
             user: self.member,
         };
-        let rights = self
-            .resources
-            .room_rights(watcher, &self.digest, ("draft", "page"))
-            .await;
+        let rights = room_rights(&self.resources, watcher, &self.digest, ("draft", "page")).await;
         rights.expect("rights")
     }
 }

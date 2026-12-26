@@ -15,6 +15,7 @@ name = "acloud"
 path = "src/main.rs"
 
 [dependencies]
+acloud-apps.workspace = true
 acloud-base.workspace = true
 acloud-platform = { path = "../crates/platform" }
 acloud-api.workspace = true
@@ -28,6 +29,7 @@ acloud-nextcloud.workspace = true
 acloud-people.workspace = true
 acloud-plugins.workspace = true
 acloud-render.workspace = true
+acloud-rights.workspace = true
 acloud-s3.workspace = true
 acloud-runtime.workspace = true
 acloud-store.workspace = true

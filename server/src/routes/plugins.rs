@@ -1,4 +1,4 @@
-use acloud_core::capabilities::MAX_UPLOAD_BYTES;
+use acloud_platform::MAX_UPLOAD_BYTES;
 use laravel::http::middleware::{LimitBody, Throttle, Timeout, ValidateSignature};
 use laravel::prelude::*;
 

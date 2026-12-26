@@ -1,6 +1,5 @@
 use acloud_base::{Error, Result};
 use acloud_core::iam::Principal;
-use acloud_core::teams::MANAGER;
 use acloud_files::Permissions;
 use acloud_files::shares::Grantee;
 use sqlx::PgPool;
@@ -33,7 +32,11 @@ async fn who_may_not_read_hands_the_file_to_nobody(db: PgPool) {
     share_with(&w, ann, given, bob, Permissions::ALL).await;
     let team = w.cloud.teams.create("Team", None).await.expect("team");
     let people = group(&w, "people", &[bob]).await;
-    let joined = w.cloud.teams.set_group(team.id, people, MANAGER).await;
+    let joined = w
+        .cloud
+        .teams
+        .set_group(team.id, people, Permissions::ALL)
+        .await;
     let folder = joined.expect("member").node_id;
     let in_team = file(&w, bob, folder, "team.txt", "team").await.node.id;
     for (from, node) in [(ann, own), (bob, given), (bob, in_team)] {

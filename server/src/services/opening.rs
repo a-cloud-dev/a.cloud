@@ -2,7 +2,8 @@ use std::collections::{BTreeMap, BTreeSet};
 
 use acloud_api::{InstalledApp, OpenerApp, OpenerCreate, Openers};
 use acloud_core::Cloud;
-use acloud_core::capabilities::{CapabilityError, FileOpeners, LiveOpener, OpenDefault};
+use acloud_core::capabilities::CapabilityError;
+use acloud_platform::{FileOpeners, LiveOpener, OpenDefault};
 use acloud_plugins::{CreatesSection, OpensSection};
 use acloud_runtime::Caller;
 use serde::de::DeserializeOwned;

@@ -43,6 +43,10 @@ pub fn register(app: &mut Registrar) {
         Ok(acloud_platform::Border::new(outward, access))
     });
     app.singleton(async |app| {
+        let cloud = app.resolve::<Cloud>().await?;
+        Ok(acloud_platform::LiveFeeds::new(&cloud))
+    });
+    app.singleton(async |app| {
         let config = app.config().section::<CloudConfig>();
         Ok(Thumbnails::new(config.data_dir.join("thumbnails")))
     });

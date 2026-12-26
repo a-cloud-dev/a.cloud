@@ -1,11 +1,8 @@
 use std::time::{Duration, Instant};
 
 use acloud_base::rights::{Settlement, settle_newest};
-use acloud_core::{
-    Cloud,
-    plugins::{Actor, Rights, Verdict, Who},
-    users::NewUser,
-};
+use acloud_core::{Cloud, users::NewUser};
+use acloud_rights::{Actor, Rights, Verdict, Who};
 use sqlx::{PgPool, postgres::PgPoolOptions};
 
 use crate::support::{Chain, SCOPE, STORE, TestResult, World, chain, world};
@@ -80,7 +77,7 @@ pub async fn leased(rights: &Rights) -> TestResult {
 #[sqlx::test]
 async fn a_revoked_edge_is_refused_as_soon_as_the_revocation_returned(db: PgPool) -> TestResult {
     let stage = staged(db).await?;
-    let rights = stage.world.plugins.rights();
+    let rights = stage.world.cloud.rights();
     leased(&rights).await?;
     assert!(stage.allowed(&rights).await?);
 
@@ -100,7 +97,7 @@ async fn every_node_has_the_revocation_when_the_request_returns(db: PgPool) -> T
         .await?;
     let dir = tempfile::tempdir()?;
     let second = Cloud::with_pool(other, dir.path())?;
-    let nodes = [stage.world.plugins.rights(), second.plugins.rights()];
+    let nodes = [stage.world.cloud.rights(), second.rights()];
     for node in &nodes {
         leased(node).await?;
         assert!(stage.allowed(node).await?);
@@ -118,7 +115,7 @@ async fn every_node_has_the_revocation_when_the_request_returns(db: PgPool) -> T
 #[sqlx::test]
 async fn a_change_made_in_plain_sql_counts_too(db: PgPool) -> TestResult {
     let stage = staged(db.clone()).await?;
-    let rights = stage.world.plugins.rights();
+    let rights = stage.world.cloud.rights();
     leased(&rights).await?;
     assert!(stage.allowed(&rights).await?);
 
@@ -136,7 +133,7 @@ async fn a_change_made_in_plain_sql_counts_too(db: PgPool) -> TestResult {
 #[sqlx::test]
 async fn a_cut_notification_channel_keeps_no_revoked_right(db: PgPool) -> TestResult {
     let stage = staged(db.clone()).await?;
-    let rights = stage.world.plugins.rights();
+    let rights = stage.world.cloud.rights();
     leased(&rights).await?;
     let cut: i64 = sqlx::query_scalar(
         "SELECT count(*) FILTER (WHERE pg_terminate_backend(pid)) FROM pg_stat_activity
@@ -156,7 +153,7 @@ async fn a_cut_notification_channel_keeps_no_revoked_right(db: PgPool) -> TestRe
 #[sqlx::test]
 async fn an_expired_lease_asks_the_database(db: PgPool) -> TestResult {
     let stage = staged(db.clone()).await?;
-    let rights = stage.world.plugins.rights();
+    let rights = stage.world.cloud.rights();
     leased(&rights).await?;
     let mut stalled = db.begin().await?;
     sqlx::query("LOCK TABLE plugin_rights_nodes IN ACCESS EXCLUSIVE MODE")
@@ -184,7 +181,7 @@ async fn renewals_held_up_by_a_lock_keep_no_connections(db: PgPool) -> TestResul
         .await?;
     let dir = tempfile::tempdir()?;
     let cloud = Cloud::with_pool(own.clone(), dir.path())?;
-    let rights = cloud.plugins.rights();
+    let rights = cloud.rights();
     leased(&rights).await?;
     let mut stalled = db.begin().await?;
     sqlx::query("LOCK TABLE plugin_rights_nodes IN ACCESS EXCLUSIVE MODE")
@@ -252,7 +249,7 @@ async fn an_unreachable_database_ends_in_denial(db: PgPool) -> TestResult {
         .await?;
     let dir = tempfile::tempdir()?;
     let cloud = Cloud::with_pool(own.clone(), dir.path())?;
-    let rights = cloud.plugins.rights();
+    let rights = cloud.rights();
     leased(&rights).await?;
 
     own.close().await;
@@ -299,7 +296,7 @@ async fn a_node_that_cannot_confirm_is_reported_and_denies_without_its_lease(
         .await?;
     let dir = tempfile::tempdir()?;
     let cloud = Cloud::with_pool(own.clone(), dir.path())?;
-    let cut_off = cloud.plugins.rights();
+    let cut_off = cloud.rights();
     leased(&cut_off).await?;
     let mut taken = Vec::new();
     while let Ok(connection) = own.acquire().await {

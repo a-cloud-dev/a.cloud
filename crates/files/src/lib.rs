@@ -37,7 +37,3 @@ pub use write::{
     Clash, Condition, Draft, Put, Relocation, Target, To, Written, create_folders, put, relocate,
     set_my_stars, touch,
 };
-
-fn unmoved<A, T>(_: A) -> acloud_base::Result<T> {
-    Err(acloud_base::Error::Busy)
-}

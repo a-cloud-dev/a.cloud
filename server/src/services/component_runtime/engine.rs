@@ -1,7 +1,8 @@
 use std::sync::{Arc, Mutex, RwLock, atomic::AtomicU64};
 
-use acloud_core::{Cloud, capabilities::WorkRest, plugins::DEFAULT_COMPONENT_SCOPE};
-use acloud_platform::Border;
+use acloud_apps::DEFAULT_COMPONENT_SCOPE;
+use acloud_core::Cloud;
+use acloud_platform::{Border, LiveFeeds, WorkRest};
 use acloud_runtime::{Budget, Call, Caller, Limits, PluginId, ReadyApps, Runtime, Val};
 use tokio::task::JoinHandle;
 use tokio_util::{sync::CancellationToken, task::TaskTracker};
@@ -35,6 +36,7 @@ pub(super) struct Endpoint {
 pub(super) struct Engine {
     pub(super) runtime: Arc<Runtime>,
     pub(super) cloud: Cloud,
+    pub(super) live: LiveFeeds,
     pub(super) services: Services,
     pub(super) authority: Arc<CoreAuthority>,
     pub(super) audit: Arc<AuditQueue>,
@@ -62,6 +64,7 @@ pub(super) fn limits() -> Limits {
 impl Engine {
     pub(super) async fn start(
         cloud: Cloud,
+        live: LiveFeeds,
         border: Border,
         ready: ReadyApps,
     ) -> laravel::Result<Self> {
@@ -81,10 +84,11 @@ impl Engine {
         .await
         .map_err(|error| laravel::Error::new(500, error))?;
         let parts = Parts::new(&cloud).await?;
-        let held_rooms = HeldRooms::new(&services.capabilities.resources, &cloud);
+        let held_rooms = HeldRooms::new(&services.capabilities.resources, &cloud, &live.rooms);
         Ok(Self {
             runtime: Arc::new(runtime),
             cloud,
+            live,
             services,
             authority,
             audit,
@@ -102,12 +106,13 @@ impl Engine {
     }
 
     pub(super) async fn active_number(&self) -> Result<i64, RuntimeFailure> {
-        self.cloud
-            .plugins
-            .generations
-            .active_number(DEFAULT_COMPONENT_SCOPE)
-            .await?
-            .ok_or(RuntimeFailure::NoApps)
+        acloud_apps::standing(
+            &mut *self.cloud.connection().await?,
+            DEFAULT_COMPONENT_SCOPE,
+        )
+        .await?
+        .active
+        .ok_or(RuntimeFailure::NoApps)
     }
 
     pub(super) async fn handle_http(

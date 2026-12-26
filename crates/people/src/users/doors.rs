@@ -21,12 +21,13 @@ impl Users {
     ) -> Result<User> {
         validate_username(&new.username)?;
         let password = hash_password(new.password.clone()).await?;
-        let (mut tx, _) = by.begin_administering(&self.db).await?;
+        let mut tx = self.base.begin();
+        by.administer(&mut tx).await?;
         let user = insert(self.homes.as_ref(), &mut tx, &new, &password).await?;
         if !groups.is_empty() {
-            crate::groups::join(&mut tx, user.id, groups).await?;
+            crate::groups::join(tx.conn().await?, user.id, groups).await?;
         }
-        commit_rights(tx).await?;
+        tx.commit().await?;
         Ok(user)
     }
 

@@ -1,0 +1,23 @@
+[package]
+name = "acloud-apps"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+publish.workspace = true
+
+[dependencies]
+acloud-base.workspace = true
+acloud-files.workspace = true
+acloud-people.workspace = true
+acloud-rights.workspace = true
+acloud-store.workspace = true
+jiff = { version = "1.1", default-features = false, features = ["std", "tzdb-bundle-always"] }
+semver = "1.0"
+serde.workspace = true
+serde_json.workspace = true
+sqlx.workspace = true
+thiserror.workspace = true
+
+[lints]
+workspace = true

@@ -4,14 +4,14 @@ use acloud_api::{
     ComponentRequestView, ComponentReviewView, ComponentRuntimeView, ComponentSourceView,
     ComponentVersionView,
 };
+use acloud_apps::{
+    ArtifactRef, ComponentEdge, ComponentError, ComponentPlan, DEFAULT_COMPONENT_SCOPE,
+    InstalledComponent, MAX_COMPONENT_NODES, PluginRegistry, Which, component_interface_offers,
+};
 use acloud_core::Cloud;
 use acloud_core::capabilities::FREE_INTERFACES;
-use acloud_core::plugins::{
-    ArtifactRef, ComponentEdge, ComponentError, DEFAULT_COMPONENT_SCOPE, InstalledComponent,
-    MAX_COMPONENT_NODES, PluginRegistry, component_interface_offers, is_known_capability,
-    port_capability,
-};
 use acloud_plugins::LookupsSection;
+use acloud_rights::{is_known_capability, port_capability};
 use serde_json::Value;
 
 use crate::http::handlers::admin_component_views as views;
@@ -19,6 +19,7 @@ use crate::http::{Failure, Result};
 use crate::services::component_runtime::{ComponentRuntime, PendingMigration, RuntimeFailure};
 use crate::services::store::outgoing::permissions;
 use crate::services::store::views::signing_capability;
+use crate::support::by::Operator;
 
 const KEY_HEX_LENGTH: usize = 64;
 
@@ -30,20 +31,24 @@ pub(crate) struct StoreQuery {
 pub(super) async fn build(
     cloud: &Cloud,
     runtime: &ComponentRuntime,
+    operator: &Operator,
     select: Option<&str>,
 ) -> Result<ComponentEngineView> {
-    let plugins = &cloud.plugins;
-    let (inventory, registries, grants, approvals, trusted) = tokio::try_join!(
-        plugins.inventory.components(),
-        plugins.registries.list(),
-        plugins.permissions.granted(DEFAULT_COMPONENT_SCOPE),
-        plugins.permissions.approved(DEFAULT_COMPONENT_SCOPE),
-        plugins.inventory.trusted_authorities(),
-    )?;
+    let mut c = cloud.connection().await?;
+    let inventory = acloud_apps::releases(&mut c).await?;
+    let registries = acloud_apps::registries::list(&mut c).await?;
+    let grants = acloud_apps::granted(&mut c, DEFAULT_COMPONENT_SCOPE).await?;
+    let approvals = acloud_apps::approved(&mut c, DEFAULT_COMPONENT_SCOPE).await?;
+    let trusted = acloud_apps::trusted(&mut c).await?;
+    drop(c);
+    let history = history(cloud).await?;
     let review = match select.filter(|select| !select.is_empty()) {
         Some(select) => {
             let chosen = selection(select)?;
-            Some(review(cloud, runtime, &inventory, &approvals, chosen).await?)
+            let by = operator.by(cloud);
+            let planned =
+                acloud_apps::plan_switch(&cloud.base, DEFAULT_COMPONENT_SCOPE, &chosen, &by).await;
+            Some(review(runtime, &inventory, &approvals, chosen, planned).await?)
         }
         None => None,
     };
@@ -64,7 +69,7 @@ pub(super) async fn build(
             })
             .collect(),
         approvals: approvals.into_iter().map(approval).collect(),
-        history: history(cloud).await?,
+        history,
         review,
     })
 }
@@ -80,26 +85,18 @@ async fn status(runtime: &ComponentRuntime) -> Result<Option<ComponentRuntimeVie
 }
 
 async fn history(cloud: &Cloud) -> Result<Vec<ComponentHistoryView>> {
-    let plugins = &cloud.plugins;
-    let times = plugins.generations.times(DEFAULT_COMPONENT_SCOPE).await?;
-    let mut numbers = plugins.generations.numbers(DEFAULT_COMPONENT_SCOPE).await?;
-    numbers.sort_unstable_by(|a, b| b.cmp(a));
-    let mut history = Vec::with_capacity(numbers.len());
-    for number in numbers {
-        let found = plugins
-            .generations
-            .find(DEFAULT_COMPONENT_SCOPE, number)
-            .await?;
+    let mut c = cloud.connection().await?;
+    let kept = acloud_apps::kept(&mut c, DEFAULT_COMPONENT_SCOPE).await?;
+    let mut history = Vec::with_capacity(kept.len());
+    for one in kept {
+        let number = Which::Number(one.generation);
+        let found = acloud_apps::generation(&mut c, DEFAULT_COMPONENT_SCOPE, number).await?;
         let Some(found) = found else { continue };
-        let created_at = times
-            .iter()
-            .find(|(generation, _)| *generation == number)
-            .map_or(0, |(_, at)| *at);
         let view = views::generation(found);
         history.push(ComponentHistoryView {
             generation: view.generation,
             rollback_of: view.rollback_of,
-            created_at,
+            created_at: one.created_at,
             order: view.order,
             edges: view.edges,
         });
@@ -133,21 +130,16 @@ fn selection(select: &str) -> Result<Vec<ArtifactRef>> {
 }
 
 async fn review(
-    cloud: &Cloud,
     runtime: &ComponentRuntime,
     inventory: &[InstalledComponent],
     approvals: &[ComponentEdge],
     selected: Vec<ArtifactRef>,
+    planned: std::result::Result<ComponentPlan, ComponentError>,
 ) -> Result<ComponentReviewView> {
     let chosen: Vec<&InstalledComponent> = inventory
         .iter()
         .filter(|component| selected.iter().any(|wanted| is_artifact(component, wanted)))
         .collect();
-    let planned = cloud
-        .plugins
-        .generations
-        .plan(DEFAULT_COMPONENT_SCOPE, &selected)
-        .await;
     let (plan, problem) = match planned {
         Ok(plan) => {
             let pending = pending_migrations(runtime, &plan.graph.order).await?;

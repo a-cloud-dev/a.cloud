@@ -1,4 +1,4 @@
-use acloud_core::plugins::{ComponentImport, ComponentPage, PluginRegistry};
+use acloud_apps::{ComponentImport, ComponentPage, PluginRegistry};
 use acloud_plugins::artwork::{self, Artwork};
 use acloud_plugins::package::verify_component_package;
 use acloud_plugins::{PluginError, PluginManifest, RegistryClient, RegistryPackageEntry};

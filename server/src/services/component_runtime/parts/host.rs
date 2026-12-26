@@ -5,13 +5,14 @@ use std::slice;
 use std::sync::{Arc, Weak};
 use std::time::Duration;
 
+use acloud_apps::DEFAULT_COMPONENT_SCOPE;
 use acloud_base::Error;
 use acloud_base::audit::{Event, Outcome};
 use acloud_core::Cloud;
-use acloud_core::access::ZoneSnapshot;
-use acloud_core::plugins::{AllowedOutgoing, DEFAULT_COMPONENT_SCOPE};
 use acloud_core::users::User;
 use acloud_platform::{ClientConfig, Outward};
+use acloud_rights::AllowedOutgoing;
+use acloud_rights::zones::ZoneSnapshot;
 use acloud_runtime::{
     Budget, Call, Caller, Failure, Finding, Guest, Identity, LookupKind, Person, PluginId, Route,
     STEPS, Scope, ServiceHost, Target, TenantId, Val, Zone,
@@ -119,11 +120,12 @@ impl PartHost {
     }
 
     async fn outgoing(&self) -> Result<AllowedOutgoing, Error> {
-        let plugins = &self.cloud.plugins;
-        let mut found = plugins
-            .permissions
-            .outgoing(DEFAULT_COMPONENT_SCOPE, &[&self.plugin])
-            .await?;
+        let mut found = acloud_rights::outgoing(
+            &mut *self.cloud.connection().await?,
+            DEFAULT_COMPONENT_SCOPE,
+            &[&self.plugin],
+        )
+        .await?;
         Ok(found.remove(&self.plugin).unwrap_or_default())
     }
 

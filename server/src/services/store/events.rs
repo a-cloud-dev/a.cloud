@@ -1,12 +1,12 @@
 use std::collections::BTreeSet;
 
 use acloud_api::{StoreSubscription, StoreSubscriptionView};
+use acloud_apps::{
+    ArtifactRef, ComponentArtifact, ComponentError, ComponentStaging, ComponentSubscription,
+    DEFAULT_COMPONENT_SCOPE, Which, platform_event_sentence,
+};
 use acloud_core::Cloud;
 use acloud_core::iam::By;
-use acloud_core::plugins::{
-    ArtifactRef, ComponentArtifact, ComponentError, ComponentStaging, ComponentSubscription,
-    DEFAULT_COMPONENT_SCOPE, platform_event_sentence,
-};
 use acloud_plugins::PluginManifest;
 use acloud_plugins::listing::localized;
 
@@ -70,11 +70,8 @@ pub(crate) async fn offered(
             && !sent_before.contains(&one.name);
         one.consumer == plugin || is_newly_sent
     });
-    let refused = cloud
-        .plugins
-        .generations
-        .refusals(DEFAULT_COMPONENT_SCOPE)
-        .await?;
+    let refused =
+        acloud_rights::refusals(&mut *cloud.connection().await?, DEFAULT_COMPONENT_SCOPE).await?;
     let mut views = Vec::new();
     for one in shown {
         let is_turned_off = refused.event(&one.consumer, &one.source, &one.name);
@@ -100,11 +97,12 @@ pub(crate) async fn installed(
     language: &str,
 ) -> Result<Vec<StoreSubscriptionView>, acloud_base::Error> {
     let members = members(cloud).await?;
-    let found = cloud
-        .plugins
-        .permissions
-        .subscriptions(DEFAULT_COMPONENT_SCOPE, &members)
-        .await?;
+    let found = acloud_apps::subscriptions(
+        &mut *cloud.connection().await?,
+        DEFAULT_COMPONENT_SCOPE,
+        &members,
+    )
+    .await?;
     let mut views = Vec::new();
     for one in found.into_iter().filter(|one| one.consumer == plugin) {
         let is_turned_off = !one.approved && !one.undeclared;
@@ -116,7 +114,7 @@ pub(crate) async fn installed(
 }
 
 async fn sent_by(cloud: &Cloud, plugin: &str) -> Result<BTreeSet<String>, acloud_base::Error> {
-    let found = cloud.plugins.inventory.plugin(plugin).await?;
+    let found = acloud_apps::installed_app(&mut *cloud.connection().await?, plugin).await?;
     let manifest = found.as_ref().and_then(manifest_of);
     Ok(manifest
         .into_iter()
@@ -126,21 +124,23 @@ async fn sent_by(cloud: &Cloud, plugin: &str) -> Result<BTreeSet<String>, acloud
 }
 
 async fn members(cloud: &Cloud) -> Result<Vec<ArtifactRef>, acloud_base::Error> {
-    let active = cloud
-        .plugins
-        .generations
-        .active(DEFAULT_COMPONENT_SCOPE)
-        .await?;
+    let active = acloud_apps::generation(
+        &mut *cloud.connection().await?,
+        DEFAULT_COMPONENT_SCOPE,
+        Which::Active,
+    )
+    .await?;
     Ok(active.map(|found| found.graph.order).unwrap_or_default())
 }
 
 async fn held(cloud: &Cloud) -> Result<BTreeSet<(String, String, String)>, acloud_base::Error> {
     let members = members(cloud).await?;
-    let found = cloud
-        .plugins
-        .permissions
-        .subscriptions(DEFAULT_COMPONENT_SCOPE, &members)
-        .await?;
+    let found = acloud_apps::subscriptions(
+        &mut *cloud.connection().await?,
+        DEFAULT_COMPONENT_SCOPE,
+        &members,
+    )
+    .await?;
     Ok(found
         .into_iter()
         .filter(|one| one.approved)
@@ -175,11 +175,7 @@ async fn preview(
         migrations: &component.migrations,
         registry_id: Some(registry),
     };
-    cloud
-        .plugins
-        .installer
-        .preview_subscriptions(DEFAULT_COMPONENT_SCOPE, &staging, by)
-        .await
+    acloud_apps::preview(&cloud.base, DEFAULT_COMPONENT_SCOPE, &staging, by).await
 }
 
 async fn view(
@@ -242,10 +238,7 @@ pub(crate) async fn name_of(
     }
     let known = match offering.filter(|manifest| manifest.id == plugin) {
         Some(manifest) => Some(manifest.clone()),
-        None => cloud
-            .plugins
-            .inventory
-            .plugin(plugin)
+        None => acloud_apps::installed_app(&mut *cloud.connection().await?, plugin)
             .await?
             .as_ref()
             .and_then(manifest_of),

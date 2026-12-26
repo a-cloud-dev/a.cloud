@@ -1,9 +1,10 @@
 use std::collections::BTreeMap;
 
-use acloud_core::capabilities::{Grantee, Host, Invocation, Member, Principal, Resource};
+use acloud_core::capabilities::{Grantee, Invocation, Member, Principal, Resource};
 use acloud_core::iam::{Condition, Effect, Principal as Subject, RuleFields};
 use acloud_core::testing::plugin_store as store;
 use acloud_core::users::UserUpdate;
+use acloud_platform::Host;
 
 use crate::guest::guest;
 use crate::harness::{Env, NOTES, SCOPE, user};

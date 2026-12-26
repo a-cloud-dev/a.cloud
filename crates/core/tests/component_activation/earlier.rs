@@ -1,5 +1,6 @@
+use acloud_apps::{ArtifactRef, EARLIER_EDITION_SECONDS, EARLIER_EDITIONS};
 use acloud_core::iam::By;
-use acloud_core::plugins::{ArtifactRef, EARLIER_EDITION_SECONDS, EARLIER_EDITIONS, Plugins};
+use acloud_core::testing::committed;
 use sqlx::PgPool;
 
 use crate::rollback::roll_back;
@@ -35,18 +36,21 @@ async fn updated(world: &World, versions: &[&'static str]) -> TestResult<Vec<Art
     Ok(editions)
 }
 
-async fn is_reachable(plugins: &Plugins, edition: &ArtifactRef) -> TestResult<bool> {
-    let found = plugins
-        .assets
-        .earlier_bundle(SCOPE, APP, &edition.digest)
-        .await?;
+async fn is_reachable(world: &World, edition: &ArtifactRef) -> TestResult<bool> {
+    let other = ArtifactRef::new(APP, "of-no-release");
+    let found = acloud_apps::pages::bundle(
+        &mut *world.cloud.connection().await?,
+        (SCOPE, &other),
+        &edition.digest,
+    )
+    .await?;
     Ok(found.is_some())
 }
 
 async fn reachable(world: &World, editions: &[ArtifactRef]) -> TestResult<Vec<bool>> {
     let mut answers = Vec::new();
     for edition in editions {
-        answers.push(is_reachable(&world.plugins, edition).await?);
+        answers.push(is_reachable(world, edition).await?);
     }
     Ok(answers)
 }
@@ -128,17 +132,9 @@ async fn going_back_to_a_lower_version_counts_as_a_rollback(db: PgPool) -> TestR
 async fn switching_an_app_off_ends_its_earlier_editions_for_good(db: PgPool) -> TestResult {
     let world = world(db)?;
     let editions = updated(&world, &VERSIONS[..2]).await?;
-    world
-        .plugins
-        .installer
-        .want(APP, false, &By::System("test"))
-        .await?;
+    world.turn(APP, false).await?;
     assert_eq!(reachable(&world, &editions).await?, [false; 2]);
-    world
-        .plugins
-        .installer
-        .turn_on(APP, &By::System("test"))
-        .await?;
+    world.turn(APP, true).await?;
     assert_eq!(reachable(&world, &editions).await?, [false; 2]);
     Ok(())
 }
@@ -148,11 +144,16 @@ async fn an_app_whose_maker_is_no_longer_trusted_has_no_earlier_editions(db: PgP
     let world = world(db)?;
     let editions = updated(&world, &VERSIONS[..2]).await?;
     for trusted in [false, true] {
-        world
-            .plugins
-            .installer
-            .trust_authority(&authority_of(APP), trusted, &By::System("test"))
-            .await?;
+        committed(&world.cloud, async |tx| {
+            acloud_apps::trust(
+                tx,
+                acloud_apps::Trust::Authority(&authority_of(APP)),
+                trusted,
+                &By::System("test"),
+            )
+            .await
+        })
+        .await?;
         assert_eq!(reachable(&world, &editions).await?, [false; 2]);
     }
     Ok(())
@@ -164,16 +165,8 @@ async fn an_app_that_left_has_no_earlier_editions(db: PgPool) -> TestResult {
     let editions = updated(&world, &VERSIONS[..2]).await?;
     world.activate(&[]).await?;
     assert_eq!(reachable(&world, &editions).await?, [false; 2]);
-    world
-        .plugins
-        .installer
-        .want(APP, false, &By::System("test"))
-        .await?;
-    world
-        .plugins
-        .installer
-        .uninstall(APP, &By::System("test"))
-        .await?;
+    world.turn(APP, false).await?;
+    world.uninstall(APP).await?;
     let kept: i64 = sqlx::query_scalar("SELECT count(*) FROM plugin_component_earlier_editions")
         .fetch_one(&world.db)
         .await?;

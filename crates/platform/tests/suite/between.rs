@@ -1,8 +1,9 @@
 use acloud_core::iam::By;
+use acloud_core::testing::committed;
 use std::time::Duration;
 
+use acloud_apps::ComponentGrant;
 use acloud_core::iam::{Condition, Effect, RuleFields};
-use acloud_core::plugins::ComponentGrant;
 use acloud_core::testing::holds::{hold_plugin_table, waiting_plugin_statements};
 use acloud_core::testing::statements::READ_OF_THE_NOTES;
 use acloud_core::users::UserUpdate;
@@ -47,19 +48,23 @@ async fn around_a_change(
 async fn a_grant_revoked_between_two_calls_of_one_request_stops_the_second() {
     let env = Env::migrated().await;
     let grant = ComponentGrant {
-        scope: SCOPE,
         plugin: NOTES,
         capability: "acloud:platform/config",
         resource: None,
     };
 
     let revoke = async {
-        let plugins = &env.cloud.plugins;
-        plugins
-            .permissions
-            .revoke(&grant, &By::System("test"))
+        committed(&env.cloud, async |tx| {
+            acloud_apps::permit(
+                tx,
+                SCOPE,
+                acloud_apps::Change::Revoke(grant),
+                &By::System("test"),
+            )
             .await
-            .unwrap();
+        })
+        .await
+        .unwrap();
     };
     let (before, after) = around_a_change(&env, env.ada, &["get", "label"], revoke).await;
 

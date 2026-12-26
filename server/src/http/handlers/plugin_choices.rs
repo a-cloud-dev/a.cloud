@@ -1,6 +1,7 @@
 use acloud_api::{FileEntry, GivenFileView};
 use acloud_core::Cloud;
-use acloud_core::capabilities::{CapabilityError, FileGifts, FileGrant, Giving};
+use acloud_core::capabilities::CapabilityError;
+use acloud_platform::{FileGifts, FileGrant, Giving};
 use axum::Extension;
 use axum::http::HeaderMap;
 use laravel::inertia::{self, Page};

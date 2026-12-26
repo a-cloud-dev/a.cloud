@@ -4,7 +4,7 @@ use std::sync::Arc;
 use std::sync::atomic::Ordering;
 use std::time::Instant;
 
-use acloud_core::plugins::PermanentPart;
+use acloud_apps::PermanentPart;
 use acloud_runtime::{
     Certificates, PluginId, Replacement, Service, ServiceHost, ServiceLimits, ServicePort,
     ServiceSpec,

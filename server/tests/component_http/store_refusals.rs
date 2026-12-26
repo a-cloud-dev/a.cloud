@@ -1,3 +1,4 @@
+use acloud_apps::Which;
 use acloud_core::Cloud;
 use serde_json::{Value, json};
 
@@ -50,19 +51,24 @@ async fn allow(world: &World, id: &str, refusal: &Value) {
 
 async fn holds(world: &World, plugin: &str, capability: &str) -> bool {
     let cloud = world.app.resolve::<Cloud>().await;
-    let generation = cloud
-        .plugins
-        .generations
-        .active("default")
-        .await
-        .expect("generation")
-        .expect("active");
-    cloud
-        .plugins
-        .permissions
-        .holds("default", generation.generation, plugin, capability, None)
-        .await
-        .expect("capability")
+    let generation = acloud_apps::generation(
+        &mut cloud.connection().await.expect("generation"),
+        "default",
+        Which::Active,
+    )
+    .await
+    .expect("generation")
+    .expect("active");
+    acloud_core::testing::rights::holds(
+        &mut cloud.connection().await.expect("capability"),
+        "default",
+        generation.generation,
+        plugin,
+        capability,
+        None,
+    )
+    .await
+    .expect("capability")
 }
 
 fn turned_off(page: &Value, kind: &str) -> Value {

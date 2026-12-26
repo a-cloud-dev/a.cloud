@@ -1,13 +1,11 @@
 use std::collections::BTreeSet;
 
 use acloud_api::{StoreConnectionView, StoreOfferView, StorePermission, StorePermissionView};
+use acloud_apps::{ComponentError, DEFAULT_COMPONENT_SCOPE, InstalledPlugin};
 use acloud_core::Cloud;
 use acloud_core::iam::By;
-use acloud_core::plugins::{
-    ComponentError, DEFAULT_COMPONENT_SCOPE, InstalledPlugin, is_known_capability,
-    is_port_capability,
-};
 use acloud_plugins::PluginManifest;
+use acloud_rights::{is_known_capability, is_port_capability};
 
 use crate::config::kept_ports;
 
@@ -37,11 +35,8 @@ pub(crate) async fn offer(
     let mut permissions = described(declared(&package.manifest), language);
     mark_new(&mut permissions, before.as_ref());
     explain(&mut permissions, &package.manifest, language);
-    let refused = cloud
-        .plugins
-        .generations
-        .refusals(DEFAULT_COMPONENT_SCOPE)
-        .await?;
+    let refused =
+        acloud_rights::refusals(&mut *cloud.connection().await?, DEFAULT_COMPONENT_SCOPE).await?;
     turned_off::mark(&refused, &package.manifest.id, &mut permissions);
     permissions.sort_by_key(|view| !view.is_new);
     let component = &package.component;
@@ -70,14 +65,12 @@ pub(crate) async fn offer(
             .iter()
             .chain(choices.iter().flat_map(|choice| &choice.candidates))
             .any(|view| sees_personal_data(&package.manifest.id, view));
+    let standing =
+        acloud_apps::standing(&mut *cloud.connection().await?, DEFAULT_COMPONENT_SCOPE).await?;
     Ok(StoreOfferView {
         registry_id: offered.registry.id.clone(),
         sha256: offered.entry.sha256.clone(),
-        revision: cloud
-            .plugins
-            .generations
-            .revision(DEFAULT_COMPONENT_SCOPE)
-            .await?,
+        revision: standing.revision,
         permissions,
         connections,
         choices,
@@ -107,10 +100,12 @@ async fn taken_port(
             };
             return Ok(Some(taken.to_string()));
         }
-        if let Some(holder) = cloud.plugins.permissions.port_holder(port, plugin).await? {
+        let holder =
+            acloud_rights::port_holder(&mut *cloud.connection().await?, port, plugin).await?;
+        if let Some(holder) = holder {
             let taken = ComponentError::PortTaken {
                 port: port.to_owned(),
-                app: events::name_of(cloud, &holder, None, language).await?,
+                app: events::name_of(cloud, &holder.app, None, language).await?,
             };
             return Ok(Some(taken.to_string()));
         }
@@ -170,7 +165,7 @@ async fn refusal(
     authority: &str,
     manifest: &PluginManifest,
 ) -> Result<Option<String>, acloud_base::Error> {
-    if !cloud.plugins.installer.trusts(authority).await? {
+    if !acloud_apps::trusts(&mut *cloud.connection().await?, authority).await? {
         return Ok(Some("the publisher is not trusted yet".to_owned()));
     }
     Ok(declared(manifest)

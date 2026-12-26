@@ -1,8 +1,8 @@
 use std::collections::BTreeMap;
 
 use acloud_api::StorePermission;
-use acloud_core::plugins::OutgoingRight;
 use acloud_plugins::{ConnectSection, Hosts, LookupsSection};
+use acloud_rights::OutgoingRight;
 
 fn asked(right: OutgoingRight) -> StorePermission {
     StorePermission {

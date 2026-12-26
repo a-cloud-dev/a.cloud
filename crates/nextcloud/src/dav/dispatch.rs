@@ -1,5 +1,5 @@
-use acloud_core::access::FilesClosed;
-use acloud_core::plugins::DEFAULT_COMPONENT_SCOPE;
+use acloud_apps::DEFAULT_COMPONENT_SCOPE;
+use acloud_rights::zones::FilesClosed;
 use std::sync::Arc;
 
 use acloud_core::users::User;
@@ -29,12 +29,7 @@ pub(crate) async fn handle(State(dav): State<Arc<Dav>>, request: Request) -> Res
 const COMPLIANCE: [&str; 3] = ["1", "2", "3"];
 
 async fn compliance(dav: &Dav) -> Result<HeaderValue, DavError> {
-    let declared = dav
-        .cloud
-        .plugins
-        .served
-        .table(DEFAULT_COMPONENT_SCOPE)
-        .await?;
+    let declared = dav.cloud.served.table(DEFAULT_COMPONENT_SCOPE).await?;
     let added = declared
         .compliance
         .iter()

@@ -1,8 +1,8 @@
 use std::time::Duration;
 
 use acloud_core::Cloud;
-use acloud_core::capabilities::{Delivery, Work, WorkQueue};
 use acloud_core::testing::hooks::{age_repeats, hook_rows, queued_hooks};
+use acloud_platform::{Delivery, Work, WorkQueue};
 use hmac::{Hmac, Mac};
 use laravel::testing::prelude::*;
 use serde_json::json;

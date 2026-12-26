@@ -4,7 +4,7 @@ use acloud_api::{AiActionCard, AiBlock, AiImageAttachment, AiMetaPair};
 use acloud_base::Ctx;
 use acloud_base::audit::{Event, Outcome as AuditOutcome, note};
 use acloud_core::Cloud;
-use acloud_core::access::{TargetKind, TrustContext, ZoneSnapshot, decide};
+use acloud_rights::zones::{TargetKind, TrustContext, ZoneSnapshot, decide};
 use serde_json::Value;
 
 use crate::ai::providers::ToolSpec;

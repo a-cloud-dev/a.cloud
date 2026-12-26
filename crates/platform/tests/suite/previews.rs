@@ -4,11 +4,10 @@ use std::path::Path;
 use std::pin::Pin;
 use std::sync::Arc;
 
-use acloud_core::capabilities::{
-    CallBlobs, CapabilityError, Host, Invocation, Outside, PreviewPainter, Principal,
-};
-use acloud_core::testing::outside::without_painter;
+use acloud_core::capabilities::{CapabilityError, Invocation, Principal};
 use acloud_files::previews::Previews;
+use acloud_platform::testing::outside::without_painter;
+use acloud_platform::{CallBlobs, Host, Outside, PreviewPainter};
 
 use crate::drive::{MAIN, give, own_file};
 use crate::harness::{Env, NOTES, SCOPE, TestVault};

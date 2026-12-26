@@ -13,6 +13,7 @@ name = "acloud"
 version = "0.7.0"
 dependencies = [
  "acloud-api",
+ "acloud-apps",
  "acloud-base",
  "acloud-core",
  "acloud-embed",
@@ -24,6 +25,7 @@ dependencies = [
  "acloud-platform",
  "acloud-plugins",
  "acloud-render",
+ "acloud-rights",
  "acloud-runtime",
  "acloud-s3",
  "acloud-search",
@@ -97,6 +99,23 @@ dependencies = [
 ]
 
 [[package]]
+name = "acloud-apps"
+version = "0.7.0"
+dependencies = [
+ "acloud-base",
+ "acloud-files",
+ "acloud-people",
+ "acloud-rights",
+ "acloud-store",
+ "jiff 1.1.1",
+ "semver",
+ "serde",
+ "serde_json",
+ "sqlx",
+ "thiserror 2.0.21",
+]
+
+[[package]]
 name = "acloud-base"
 version = "0.7.0"
 dependencies = [
@@ -119,34 +138,25 @@ dependencies = [
 name = "acloud-core"
 version = "0.7.0"
 dependencies = [
+ "acloud-apps",
  "acloud-base",
  "acloud-core",
  "acloud-files",
  "acloud-people",
+ "acloud-rights",
  "acloud-search",
  "acloud-store",
- "arc-swap",
  "async-trait",
- "aws-lc-rs",
- "base64 0.23.1",
  "bcrypt",
  "blake3",
  "bytes",
  "csv",
  "futures-util",
  "hex",
- "hmac 0.12.1",
- "ipnet",
- "jiff 1.1.1",
- "mail-builder",
- "mailcraft-html",
- "mime_guess",
  "rand 0.9.5",
  "rustix",
- "semver",
  "serde",
  "serde_json",
- "sha2 0.10.9",
  "sqlx",
  "tempfile",
  "thiserror 2.0.21",
@@ -219,6 +229,7 @@ dependencies = [
  "acloud-base",
  "acloud-core",
  "acloud-files",
+ "acloud-rights",
  "acloud-search",
  "async-trait",
  "axum",
@@ -237,9 +248,11 @@ dependencies = [
 name = "acloud-nextcloud"
 version = "0.7.0"
 dependencies = [
+ "acloud-apps",
  "acloud-base",
  "acloud-core",
  "acloud-files",
+ "acloud-rights",
  "axum",
  "base64 0.23.1",
  "bytes",
@@ -283,26 +296,35 @@ dependencies = [
 name = "acloud-platform"
 version = "0.7.0"
 dependencies = [
+ "acloud-apps",
  "acloud-base",
  "acloud-core",
  "acloud-files",
+ "acloud-people",
  "acloud-platform",
+ "acloud-rights",
  "acloud-runtime",
  "acloud-search",
  "acloud-store",
  "async-trait",
+ "aws-lc-rs",
  "base64 0.23.1",
  "blake3",
  "bytes",
  "futures-util",
+ "hex",
  "hickory-resolver",
+ "hmac 0.12.1",
  "ipnet",
  "mail-auth",
+ "mail-builder",
+ "mailcraft-html",
  "nix",
  "rcgen",
  "reqwest",
  "rustls",
  "rustls-platform-verifier",
+ "serde",
  "serde_json",
  "sha2 0.10.9",
  "sqlx",
@@ -323,7 +345,7 @@ version = "0.7.0"
 dependencies = [
  "acloud-api",
  "acloud-base",
- "acloud-core",
+ "acloud-rights",
  "bytes",
  "ed25519-dalek",
  "futures-util",
@@ -364,6 +386,22 @@ dependencies = [
 ]
 
 [[package]]
+name = "acloud-rights"
+version = "0.7.0"
+dependencies = [
+ "acloud-base",
+ "acloud-people",
+ "acloud-store",
+ "async-trait",
+ "ipnet",
+ "serde",
+ "serde_json",
+ "sqlx",
+ "thiserror 2.0.21",
+ "tracing",
+]
+
+[[package]]
 name = "acloud-runtime"
 version = "0.7.0"
 dependencies = [
@@ -374,6 +412,8 @@ dependencies = [
  "bytes",
  "rcgen",
  "rustix",
+ "serde",
+ "serde_json",
  "sha2 0.10.9",
  "socket2",
  "tempfile",

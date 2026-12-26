@@ -1,7 +1,7 @@
 use acloud_api::{AboutView, AppLicences, InstalledApp};
+use acloud_apps::{INSTALLED_ARTWORK, PluginArtwork};
 use acloud_base::Error;
 use acloud_core::Cloud;
-use acloud_core::plugins::{INSTALLED_ARTWORK, PluginArtwork};
 use axum::http::{HeaderMap, HeaderValue, Method, header};
 use axum::response::{IntoResponse, Response};
 use laravel::config::Section;
@@ -65,7 +65,8 @@ async fn packed_with_apps(
     let zone = resolved_zone(request, cloud).await?;
     let reader = Some(caller(&account, &zone));
     let apps = installed_apps(cloud, reader, language_of(request)).await?;
-    let mut texts = cloud.plugins.artwork.list(INSTALLED_ARTWORK).await?;
+    let mut texts =
+        acloud_apps::artwork::list(&mut *cloud.connection().await?, INSTALLED_ARTWORK).await?;
     texts.retain(|file| file.path == package::LICENCES);
     Ok(apps
         .into_iter()

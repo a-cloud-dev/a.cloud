@@ -1,9 +1,11 @@
-use acloud_core::access::Origin;
+use acloud_apps::{ArtifactRef, ComponentPageRef, LivePage};
+use acloud_core::capabilities::authorization::room_rights_from;
 use acloud_core::capabilities::{
-    HeldRoom, HeldStream, LiveSubject, Room, RoomRights, RoomStanding, Watcher,
+    HeldRoom, HeldStream, LiveSubject, RoomRights, RoomStanding, Watcher,
 };
 use acloud_core::identity::SessionKey;
-use acloud_core::plugins::{ComponentPageRef, LivePage};
+use acloud_platform::Room;
+use acloud_rights::zones::Origin;
 use acloud_runtime::{
     Authorizer, Caller, Denial, Digest, EntryRequest, GenerationId, Identity, PluginId,
 };
@@ -21,18 +23,25 @@ use super::page_wire::PageVisit;
 use crate::support::plugin_page::{PageAnswer, logo_address};
 
 impl Engine {
+    pub(super) async fn digest_of(
+        &self,
+        lease: &Lease,
+        plugin: &str,
+        caller: &Caller,
+    ) -> Result<String, RuntimeFailure> {
+        let mut c = self.cloud.connection().await?;
+        acloud_apps::digest_of(&mut c, caller.scope.as_str(), lease.serving.number, plugin)
+            .await?
+            .ok_or(RuntimeFailure::NoEndpoint)
+    }
+
     async fn open_page(
         &self,
         lease: &Lease,
         plugin: &str,
         caller: &Caller,
     ) -> Result<(String, ComponentPageRef), RuntimeFailure> {
-        let plugins = &self.cloud.plugins;
-        let digest = plugins
-            .generations
-            .digest_of(caller.scope.as_str(), lease.serving.number, plugin)
-            .await?
-            .ok_or(RuntimeFailure::NoEndpoint)?;
+        let digest = self.digest_of(lease, plugin, caller).await?;
         let entry = EntryRequest {
             caller: caller.clone(),
             generation: lease.serving.id.clone(),
@@ -45,9 +54,7 @@ impl Engine {
             .authorize_entry(&entry)
             .await
             .map_err(denied)?;
-        let page = plugins
-            .assets
-            .page(plugin, &digest)
+        let page = acloud_apps::pages::page(&mut *self.cloud.connection().await?, plugin, &digest)
             .await?
             .ok_or(RuntimeFailure::NoEndpoint)?;
         Ok((digest, page))
@@ -97,7 +104,9 @@ impl ComponentRuntime {
 
 impl Flight {
     pub(crate) async fn logo_of(&self, plugin: &str) -> Result<Option<String>, RuntimeFailure> {
-        let found = self.engine().cloud.plugins.artwork.logo(plugin).await?;
+        let found =
+            acloud_apps::artwork::logo(&mut *self.engine().cloud.connection().await?, plugin)
+                .await?;
         Ok(found.map(|file| logo_address(plugin, &file.sha256)))
     }
 
@@ -129,19 +138,14 @@ impl Flight {
         let lease = self.lease().await?;
         let engine = self.engine();
         let (digest, _) = engine.open_page(&lease, plugin, caller).await?;
-        let plugins = &engine.cloud.plugins;
-        let active = plugins
-            .assets
-            .bundle(plugin, &digest, bundle_digest)
-            .await?;
-        if let Some(bundle) = active {
-            return Ok(bundle);
-        }
-        plugins
-            .assets
-            .earlier_bundle(caller.scope.as_str(), plugin, bundle_digest)
-            .await?
-            .ok_or(RuntimeFailure::NoEndpoint)
+        let running = ArtifactRef::new(plugin, digest);
+        acloud_apps::pages::bundle(
+            &mut *engine.cloud.connection().await?,
+            (caller.scope.as_str(), &running),
+            bundle_digest,
+        )
+        .await?
+        .ok_or(RuntimeFailure::NoEndpoint)
     }
 
     pub(crate) async fn may_watch(
@@ -227,11 +231,9 @@ impl Flight {
             plugin,
             user: user.parse().unwrap_or_default(),
         };
-        let rights = engine
-            .services
-            .capabilities
-            .resources
-            .room_rights_from(caller.zone.as_str(), watcher, &digest, (kind, id))
+        let resources = &engine.services.capabilities.resources;
+        let zone = caller.zone.as_str();
+        let rights = room_rights_from(resources, zone, watcher, &digest, (kind, id))
             .await
             .map_err(|_| RuntimeFailure::Stopped)?;
         Ok((version, rights))

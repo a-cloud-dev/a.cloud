@@ -1,4 +1,5 @@
-use acloud_core::capabilities::{CapabilityError, CapabilityResult, PluginBlob};
+use acloud_core::capabilities::{CapabilityError, CapabilityResult};
+use acloud_platform::PluginBlob;
 use acloud_runtime::{Authorizer, Caller, Digest, EntryRequest, PluginId, Val};
 use tokio_util::sync::CancellationToken;
 
@@ -136,10 +137,7 @@ impl Flight {
         let Ok(lease) = self.lease().await else {
             return false;
         };
-        let scope = caller.scope.as_str();
-        let number = lease.serving.number;
-        let plugins = &self.engine().cloud.plugins;
-        let Ok(Some(digest)) = plugins.generations.digest_of(scope, number, plugin).await else {
+        let Ok(digest) = self.engine().digest_of(&lease, plugin, caller).await else {
             return false;
         };
         let entry = EntryRequest {

@@ -164,7 +164,7 @@ Without such a test, because the promise does not hold there:
 | Keys and addresses of a sign-in provider (`identity/oidc`) | 10 minutes and 1 hour | A key the provider withdrew signs in until then |
 | Own network addresses (`outward/surroundings.rs`) | 60 s | A new own address counts as foreign until then |
 
-Deny rules are read from `iam_rules` through `crates/core/src/iam/plugin`, which the capabilities call for every right on a resource. Deny rules, group membership, resource shares and declared kinds are not in the snapshot, so it cannot keep them alive after a revocation. Whoever moves one of them into it has to add its table to the revision triggers first (`iam_rules`, `group_members`, the resource tables; accounts and artifacts are covered) and a test that revokes it.
+Deny rules are read from `iam_rules` through `crates/rights`, which the capabilities call for every right on a resource. Deny rules, group membership, resource shares and declared kinds are not in the snapshot, so it cannot keep them alive after a revocation. Whoever moves one of them into it has to add its table to the revision triggers first (`iam_rules`, `group_members`, the resource tables; accounts and artifacts are covered) and a test that revokes it.
 
 ## How the rights check stays correct
 

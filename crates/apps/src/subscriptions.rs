@@ -1,0 +1,237 @@
+use acloud_base::Tx;
+use acloud_people::{Administrator, By};
+use std::collections::BTreeMap;
+
+use serde_json::json;
+use sqlx::PgConnection;
+use sqlx::types::Json;
+
+use super::audit::record;
+use super::check_scope;
+use super::error::ComponentError;
+use super::generations::{bump_revision, lock_scope};
+use super::resolve::ArtifactRef;
+use acloud_rights::{Refusal, decide};
+
+const PLATFORM_EVENTS: [(&str, &str, &str); 6] = [
+    (
+        "file.changed",
+        "Learn when a file you gave it changes",
+        "Erfahren, wenn sich eine Datei ändert, die du ihr gegeben hast",
+    ),
+    (
+        "file.removed",
+        "Learn when a file you gave it is gone",
+        "Erfahren, wenn eine Datei verschwindet, die du ihr gegeben hast",
+    ),
+    (
+        "folder.withdrawn",
+        "Learn when a folder is taken away from it",
+        "Erfahren, wenn ihr ein Ordner entzogen wird",
+    ),
+    (
+        "person.removed",
+        "Learn when a person is removed",
+        "Erfahren, wenn eine Person entfernt wird",
+    ),
+    (
+        "group.removed",
+        "Learn when a group is removed",
+        "Erfahren, wenn eine Gruppe entfernt wird",
+    ),
+    (
+        "group.changed",
+        "Learn when someone joins or leaves a group",
+        "Erfahren, wenn jemand einer Gruppe beitritt oder sie verlässt",
+    ),
+];
+
+pub fn platform_event_sentence(name: &str, language: &str) -> Option<&'static str> {
+    PLATFORM_EVENTS
+        .iter()
+        .find(|(known, _, _)| *known == name)
+        .map(|(_, english, german)| if language == "de" { *german } else { *english })
+}
+
+const DECLARED: &str = include_str!("../sql/component_subscriptions.sql");
+
+const APPROVE: &str = "INSERT INTO plugin_component_subscriptions
+    (scope, consumer, consumer_digest, source, name)
+    SELECT $1, a.plugin_id, a.digest, $4, $5 FROM plugin_component_artifacts a
+    WHERE a.plugin_id = $2 AND a.digest = $3
+      AND coalesce(a.manifest_json -> 'subscriptions', '[]')
+          @> jsonb_build_array(jsonb_build_object('source', $4::text, 'name', $5::text))
+    ON CONFLICT DO NOTHING";
+
+const REVOKE: &str = "DELETE FROM plugin_component_subscriptions
+    WHERE (scope, consumer, consumer_digest, source, name) = ($1, $2, $3, $4, $5)";
+
+const FORGET_WAITING: &str = "SELECT plugin_work_forget_event($1, $2, $3, $4)";
+
+const IS_APPROVED: &str = "SELECT EXISTS (SELECT 1 FROM plugin_component_subscriptions
+    WHERE (scope, consumer, consumer_digest, source, name) = ($1, $2, $3, $4, $5))";
+
+#[derive(Clone, Debug, PartialEq, Eq, sqlx::FromRow)]
+pub struct ComponentSubscription {
+    pub consumer: String,
+    pub consumer_digest: String,
+    pub source: String,
+    pub name: String,
+    pub approved: bool,
+    #[sqlx(default)]
+    pub text: Option<Json<BTreeMap<String, String>>>,
+    #[sqlx(default)]
+    pub sender: Option<String>,
+    #[sqlx(default)]
+    pub undeclared: bool,
+}
+
+pub async fn hear(
+    tx: &mut Tx,
+    scope: &str,
+    subscription: &ComponentSubscription,
+    by: &By<'_>,
+) -> Result<(), ComponentError> {
+    check_scope(scope)?;
+    let c = tx.conn().await?;
+    let administrator = by.administering(c).await?;
+    lock_scope(c, scope).await?;
+    let refusal = Refusal::event(
+        &subscription.consumer,
+        &subscription.source,
+        &subscription.name,
+    );
+    decide(c, scope, &refusal, subscription.approved, by).await?;
+    if change_on(c, scope, subscription, administrator).await? {
+        bump_revision(c, scope).await?;
+    }
+    Ok(())
+}
+
+pub async fn subscriptions(
+    tx: &mut PgConnection,
+    scope: &str,
+    artifacts: &[ArtifactRef],
+) -> acloud_base::Result<Vec<ComponentSubscription>> {
+    let (plugins, digests): (Vec<&str>, Vec<&str>) = artifacts
+        .iter()
+        .map(|one| (one.plugin.as_str(), one.digest.as_str()))
+        .unzip();
+    Ok(sqlx::query_as(DECLARED)
+        .bind(scope)
+        .bind(plugins)
+        .bind(digests)
+        .fetch_all(tx)
+        .await?)
+}
+
+pub(super) async fn change_on(
+    tx: &mut PgConnection,
+    scope: &str,
+    subscription: &ComponentSubscription,
+    by: Administrator,
+) -> Result<bool, ComponentError> {
+    if !write(tx, scope, subscription).await? {
+        return Ok(false);
+    }
+    let action = if subscription.approved {
+        "component.approve_subscription"
+    } else {
+        "component.revoke_subscription"
+    };
+    let details = json!({
+        "scope": scope, "source": subscription.source, "name": subscription.name,
+        "consumer_digest": subscription.consumer_digest,
+    });
+    record(tx, by, action, &subscription.consumer, details).await?;
+    Ok(true)
+}
+
+pub(super) async fn replace_on(
+    tx: &mut PgConnection,
+    scope: &str,
+    installed: &ArtifactRef,
+    wanted: &[ComponentSubscription],
+    by: Administrator,
+) -> Result<(), ComponentError> {
+    let held = subscriptions(tx, scope, std::slice::from_ref(installed)).await?;
+    let is_wanted = |one: &ComponentSubscription| {
+        wanted.iter().any(|other| {
+            (
+                &other.consumer,
+                &other.consumer_digest,
+                &other.source,
+                &other.name,
+            ) == (&one.consumer, &one.consumer_digest, &one.source, &one.name)
+        })
+    };
+    for gone in held
+        .into_iter()
+        .filter(|one| one.approved && !is_wanted(one))
+    {
+        let revoked = ComponentSubscription {
+            approved: false,
+            ..gone
+        };
+        change_on(tx, scope, &revoked, by).await?;
+    }
+    for one in wanted {
+        let approved = ComponentSubscription {
+            approved: true,
+            ..one.clone()
+        };
+        change_on(tx, scope, &approved, by).await?;
+    }
+    Ok(())
+}
+
+async fn run(
+    tx: &mut PgConnection,
+    statement: &'static str,
+    scope: &str,
+    one: &ComponentSubscription,
+) -> acloud_base::Result<u64> {
+    let done = sqlx::query(statement)
+        .bind(scope)
+        .bind(&one.consumer)
+        .bind(&one.consumer_digest)
+        .bind(&one.source)
+        .bind(&one.name)
+        .execute(tx)
+        .await?;
+    Ok(done.rows_affected())
+}
+
+async fn write(
+    tx: &mut PgConnection,
+    scope: &str,
+    one: &ComponentSubscription,
+) -> Result<bool, ComponentError> {
+    if !one.approved {
+        let removed = run(tx, REVOKE, scope, one).await? != 0;
+        sqlx::query(FORGET_WAITING)
+            .bind(scope)
+            .bind(&one.consumer)
+            .bind(&one.source)
+            .bind(&one.name)
+            .execute(tx)
+            .await?;
+        return Ok(removed);
+    }
+    if run(tx, APPROVE, scope, one).await? != 0 {
+        return Ok(true);
+    }
+    let exists: bool = sqlx::query_scalar(IS_APPROVED)
+        .bind(scope)
+        .bind(&one.consumer)
+        .bind(&one.consumer_digest)
+        .bind(&one.source)
+        .bind(&one.name)
+        .fetch_one(tx)
+        .await?;
+    if exists {
+        Ok(false)
+    } else {
+        Err(ComponentError::NotDeclared)
+    }
+}

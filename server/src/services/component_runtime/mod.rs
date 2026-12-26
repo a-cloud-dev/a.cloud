@@ -2,7 +2,7 @@ use std::{future::Future, sync::Arc};
 
 use acloud_core::Cloud;
 use acloud_core::health::Check;
-use acloud_platform::{Border, Outward};
+use acloud_platform::{Border, LiveFeeds, Outward};
 use acloud_runtime::ReadyApps;
 use laravel::{Application, foundation::ApplicationBuilder};
 use tokio::sync::{Mutex, RwLock, watch};
@@ -32,7 +32,6 @@ mod work;
 
 pub(crate) use held_rooms::{Decided, Place, StreamPlace};
 
-pub(crate) use acloud_core::plugins::PROVIDER_OFF;
 pub(crate) use agenda::AgendaItem;
 use engine::Engine;
 pub(crate) use failure::RuntimeFailure;
@@ -82,6 +81,7 @@ impl ComponentRuntime {
     pub(crate) async fn start(
         &self,
         cloud: Cloud,
+        live: LiveFeeds,
         border: Border,
         ready: ReadyApps,
     ) -> laravel::Result<()> {
@@ -94,7 +94,7 @@ impl ComponentRuntime {
                 }
                 State::Idle => {}
             }
-            let engine = Engine::start(cloud, border, ready).await?;
+            let engine = Engine::start(cloud, live, border, ready).await?;
             *state = State::Running(Arc::new(engine));
         }
         self.preload().await;
@@ -207,9 +207,15 @@ impl ComponentRuntime {
     async fn boot_and_start(&self, app: &Application) -> laravel::Result<()> {
         app.boot().await?;
         let cloud = app.resolve::<Cloud>().await;
+        let live = app.resolve::<LiveFeeds>().await;
         let border = app.resolve::<Border>().await;
         let ready = app.resolve::<ReadyApps>().await;
-        self.start((*cloud).clone(), (*border).clone(), (*ready).clone())
-            .await
+        self.start(
+            (*cloud).clone(),
+            (*live).clone(),
+            (*border).clone(),
+            (*ready).clone(),
+        )
+        .await
     }
 }

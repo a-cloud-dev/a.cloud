@@ -1,9 +1,9 @@
 use std::collections::BTreeSet;
 
 use acloud_api::{AppPasswordTarget, AppTokenView};
+use acloud_apps::DEFAULT_COMPONENT_SCOPE;
 use acloud_base::Error;
 use acloud_core::Cloud;
-use acloud_core::plugins::DEFAULT_COMPONENT_SCOPE;
 use acloud_core::tokens::AppToken;
 
 use crate::services::store::events::name_of;
@@ -20,12 +20,10 @@ pub(crate) async fn targets(
     cloud: &Cloud,
     language: &str,
 ) -> Result<Vec<AppPasswordTarget>, Error> {
-    let parts = cloud
-        .plugins
-        .inventory
-        .permanent_parts(DEFAULT_COMPONENT_SCOPE)
-        .await?;
-    let served = cloud.plugins.served.table(DEFAULT_COMPONENT_SCOPE).await?;
+    let parts =
+        acloud_apps::permanent_parts(&mut *cloud.connection().await?, DEFAULT_COMPONENT_SCOPE)
+            .await?;
+    let served = cloud.served.table(DEFAULT_COMPONENT_SCOPE).await?;
     let answering = served.paths.iter().filter(|path| path.redirect.is_none());
     let apps: BTreeSet<&str> = parts
         .iter()
