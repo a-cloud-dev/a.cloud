@@ -9,6 +9,7 @@ publish.workspace = true
 [dependencies]
 acloud-base.workspace = true
 acloud-files.workspace = true
+acloud-people = { path = "../people" }
 acloud-search.workspace = true
 acloud-store.workspace = true
 async-trait = "0.1"
@@ -39,7 +40,7 @@ ipnet = "2"
 aws-lc-rs = "1.20"
 
 [features]
-testing = ["acloud-files/testing", "acloud-search/testing"]
+testing = ["acloud-people/testing", "acloud-files/testing", "acloud-search/testing"]
 
 [dev-dependencies]
 acloud-core = { path = ".", features = ["testing"] }

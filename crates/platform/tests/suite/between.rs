@@ -102,7 +102,11 @@ async fn a_deny_rule_added_between_two_calls_of_one_request_holds_for_the_second
     };
 
     let add = async {
-        env.cloud.iam.create_rule(env.ada, &rule).await.unwrap();
+        env.cloud
+            .iam
+            .create_rule(&env.cloud.by(env.ada), &rule)
+            .await
+            .unwrap();
     };
     let (before, after) = around_a_change(&env, env.ada, check, add).await;
 

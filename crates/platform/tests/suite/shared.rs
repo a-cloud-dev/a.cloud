@@ -58,7 +58,7 @@ impl Team {
         self.env
             .cloud
             .iam
-            .create_rule(self.env.ada, &fields)
+            .create_rule(&self.env.cloud.by(self.env.ada), &fields)
             .await
             .unwrap();
     }
@@ -249,7 +249,7 @@ async fn explorer_and_simulator_know_plugin_resources() {
     let resource = team.resource("e1").await;
     let iam = &team.env.cloud.iam;
     let read = format!("plugin:{NOTES}:page:read");
-    let kinds = iam.plugin_kinds().await.unwrap();
+    let kinds = team.env.cloud.app_rights.plugin_kinds().await.unwrap();
     assert!(
         kinds
             .iter()
@@ -258,12 +258,23 @@ async fn explorer_and_simulator_know_plugin_resources() {
     team.deny(&["read"], team.env.bob, Some(resource)).await;
 
     let explained = iam
-        .explain(team.env.ada, team.env.bob, &read, resource)
+        .explain(
+            &team.env.cloud.by(team.env.ada),
+            team.env.bob,
+            &read,
+            resource,
+        )
         .await
         .unwrap();
-    let who = iam.who_can(team.env.ada, &read, resource).await.unwrap();
-    let what = iam.what_can(team.env.ada, team.env.bob).await.unwrap();
-    let choices = iam.choices(team.env.ada).await.unwrap();
+    let who = iam
+        .who_can(&team.env.cloud.by(team.env.ada), &read, resource)
+        .await
+        .unwrap();
+    let what = iam
+        .what_can(&team.env.cloud.by(team.env.ada), team.env.bob)
+        .await
+        .unwrap();
+    let choices = iam.choices(&team.env.cloud.by(team.env.ada)).await.unwrap();
 
     assert!(!explained.decision.allowed);
     assert!(explained.decision.denying_rule().is_some());
@@ -310,7 +321,7 @@ async fn a_site_administrator_without_a_grant_sees_nothing() {
         .cloud
         .iam
         .explain(
-            team.env.ada,
+            &team.env.cloud.by(team.env.ada),
             team.env.ada,
             &format!("plugin:{NOTES}:page:read"),
             resource,

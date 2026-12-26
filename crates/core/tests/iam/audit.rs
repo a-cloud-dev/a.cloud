@@ -38,12 +38,12 @@ async fn rule_changes_and_rule_denials_are_audited(db: PgPool) {
     fields.enabled = false;
     w.cloud
         .iam
-        .update_rule(root, made.id, &fields)
+        .update_rule(&w.cloud.by(root), made.id, &fields)
         .await
         .expect("update");
     w.cloud
         .iam
-        .delete_rule(root, made.id)
+        .delete_rule(&w.cloud.by(root), made.id)
         .await
         .expect("delete");
     let created = events(&w, "iam.rule.").await;

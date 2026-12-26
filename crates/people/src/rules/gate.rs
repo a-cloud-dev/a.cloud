@@ -1,48 +1,45 @@
 use std::collections::{BTreeSet, HashMap};
 
 use acloud_base::refusals::Refusal;
-use acloud_base::{ADMINISTER, Actor, Gate, Lens, Verdict};
-use acloud_files::Permissions;
+use acloud_base::{ADMINISTER, ADMINISTRATION, Actor, Error, Gate, Lens, Result, Verdict};
 use async_trait::async_trait;
 use sqlx::PgConnection;
 
-use crate::agents::WRITE;
-use crate::iam::{Iam, Resource, held_site, refusal};
-use crate::secret::unix_now;
-use crate::{Error, Result};
+use super::audit::refusal;
+use super::{Iam, Resource, held_site};
 
-const SCOPES: &str = "SELECT t.id, t.scopes
-    FROM unnest($1::bigint[], $2::bigint[]) AS asked(token, person)
-    JOIN agent_tokens t ON t.id = asked.token AND t.user_id = asked.person
-    JOIN users u ON u.id = t.user_id
-    WHERE t.revoked_at IS NULL AND t.expires_at > $3
-      AND NOT u.is_disabled AND u.deleted_at IS NULL";
+const EVERYTHING: i32 = !0;
 
 #[async_trait]
 impl Gate for Iam {
     async fn allows(&self, c: &mut PgConnection, actor: Actor, action: &str) -> Result<Verdict> {
         match actor {
             Actor::Person(id) if action == ADMINISTER => {
-                Ok(administering(actor, administers(c, id).await?))
+                if administers(c, id).await? {
+                    return Ok(Verdict::Allowed);
+                }
+                Ok(Verdict::Refused(Some(not_an_administrator(actor, action))))
             }
             Actor::Person(_) => self.decides(c, actor, action).await,
             Actor::Agent { person, token } => {
                 let in_scope = match token {
-                    Some(token) => scopes_of(c, &[(person, token)])
-                        .await?
-                        .get(&token)
-                        .is_some_and(|scopes| scopes & WRITE != 0),
+                    Some(token) => {
+                        let reach = self.targets.token_reach(c, &[(person, token)]).await?;
+                        reach.get(&token) == Some(&EVERYTHING)
+                    }
                     None => true,
                 };
-                if action == ADMINISTER {
-                    return Ok(administering(actor, false));
+                if ADMINISTRATION.contains(&action) {
+                    return Ok(Verdict::Refused(Some(not_an_administrator(actor, action))));
                 }
                 if !in_scope {
                     return Ok(Verdict::Refused(None));
                 }
                 self.decides(c, actor, action).await
             }
-            Actor::Link(_) if action == ADMINISTER => Ok(administering(actor, false)),
+            Actor::Link(_) if ADMINISTRATION.contains(&action) => {
+                Ok(Verdict::Refused(Some(not_an_administrator(actor, action))))
+            }
             Actor::Link(_) => Ok(Verdict::Refused(None)),
         }
     }
@@ -57,13 +54,19 @@ impl Gate for Iam {
             .iter()
             .filter_map(|actor| token_held(*actor))
             .collect();
-        let scopes = scopes_of(c, &tokens).await?;
+        let reach = if tokens.is_empty() {
+            HashMap::new()
+        } else {
+            self.targets.token_reach(c, &tokens).await?
+        };
         let lenses = self.file_lenses(c, &people).await?;
         Ok(actors
             .iter()
             .map(|actor| {
                 let lens = actor.account().map(|id| lenses.of(id));
-                let kept = token_held(*actor).map_or(!0, |(_, token)| in_reach(scopes.get(&token)));
+                let kept = token_held(*actor).map_or(EVERYTHING, |(_, token)| {
+                    reach.get(&token).copied().unwrap_or(0)
+                });
                 Lens::new(|held| lens.map_or(held, |lens| lens.effective(held)) & kept)
             })
             .collect())
@@ -79,7 +82,11 @@ impl Iam {
             .await?;
         let refused = decisions.iter().find(|decision| !decision.allowed);
         Ok(refused.map_or(Verdict::Allowed, |decision| {
-            Verdict::Refused(refusal(actor, action, Resource::SYSTEM, decision))
+            let by_rule = refusal(actor, action, Resource::SYSTEM, decision);
+            let is_administration = ADMINISTRATION.contains(&action);
+            Verdict::Refused(
+                by_rule.or_else(|| is_administration.then(|| not_an_administrator(actor, action))),
+            )
         }))
     }
 }
@@ -94,39 +101,15 @@ const fn token_held(actor: Actor) -> Option<(i64, i64)> {
     }
 }
 
-fn in_reach(scopes: Option<&i32>) -> i32 {
-    match scopes {
-        Some(scopes) if scopes & WRITE != 0 => !0,
-        Some(_) => Permissions::READ.bits(),
-        None => 0,
-    }
-}
-
-async fn scopes_of(c: &mut PgConnection, tokens: &[(i64, i64)]) -> Result<HashMap<i64, i32>> {
-    if tokens.is_empty() {
-        return Ok(HashMap::new());
-    }
-    let rows: Vec<(i64, i32)> = sqlx::query_as(SCOPES)
-        .bind(tokens.iter().map(|(_, token)| *token).collect::<Vec<_>>())
-        .bind(tokens.iter().map(|(person, _)| *person).collect::<Vec<_>>())
-        .bind(unix_now())
-        .fetch_all(c)
-        .await?;
-    Ok(rows.into_iter().collect())
-}
-
-fn administering(actor: Actor, is_allowed: bool) -> Verdict {
-    if is_allowed {
-        return Verdict::Allowed;
-    }
-    Verdict::Refused(Some(Refusal {
+fn not_an_administrator(actor: Actor, action: &str) -> Refusal {
+    Refusal {
         actor,
-        action: ADMINISTER.to_owned(),
+        action: action.to_owned(),
         kind: Resource::SYSTEM.kind.as_str(),
         object: Resource::SYSTEM.id,
         rule: None,
         reason: "only administrators may do this".to_owned(),
-    }))
+    }
 }
 
 async fn administers(c: &mut PgConnection, id: i64) -> Result<bool> {

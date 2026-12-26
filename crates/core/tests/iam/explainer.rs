@@ -32,7 +32,7 @@ async fn the_explanation_matches_what_each_person_really_gets(db: PgPool) {
             let explained = w
                 .cloud
                 .iam
-                .explain(root, id, action, resource)
+                .explain(&w.cloud.by(root), id, action, resource)
                 .await
                 .expect("explain");
             assert_eq!(explained.decision.allowed, done, "{name} {action}");
@@ -62,7 +62,7 @@ async fn who_can_lists_exactly_the_people_the_real_checks_let_through(db: PgPool
     let found = w
         .cloud
         .iam
-        .who_can(root, write, resource)
+        .who_can(&w.cloud.by(root), write, resource)
         .await
         .expect("who");
     let mut names: Vec<&str> = found.iter().map(|f| f.person.username.as_str()).collect();

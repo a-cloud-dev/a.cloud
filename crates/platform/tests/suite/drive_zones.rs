@@ -1,5 +1,6 @@
 #![expect(clippy::unwrap_used)]
 
+use acloud_core::iam::By;
 use std::time::Duration;
 
 use acloud_core::access::{ExposurePolicy, OutsideUi, TargetKind};
@@ -22,14 +23,17 @@ async fn get_from(env: &Env, zone: &str, node: i64) -> String {
 async fn close_files_outside_the_vpn(env: &Env) {
     env.cloud
         .access
-        .save_policies(&[ExposurePolicy {
-            target_kind: TargetKind::App,
-            target_id: "files".to_owned(),
-            min_zone_id: "vpn".to_owned(),
-            outside_ui: OutsideUi::Lock,
-            mask_metadata: false,
-            allow_cross_zone_write_only: false,
-        }])
+        .save_policies(
+            &By::System("test"),
+            &[ExposurePolicy {
+                target_kind: TargetKind::App,
+                target_id: "files".to_owned(),
+                min_zone_id: "vpn".to_owned(),
+                outside_ui: OutsideUi::Lock,
+                mask_metadata: false,
+                allow_cross_zone_write_only: false,
+            }],
+        )
         .await
         .unwrap();
 }

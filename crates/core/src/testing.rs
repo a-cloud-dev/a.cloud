@@ -21,15 +21,27 @@ pub mod app_data;
 pub mod holds;
 pub mod hooks;
 
-use crate::Result;
-use crate::iam::Iam;
+use crate::iam::{By, Client, Iam, Targets};
 use crate::secret::{random_token, unix_now};
 use crate::server_login::role_of;
+use crate::{Cloud, Result};
+use acloud_base::Db;
 use acloud_base::rights::Proof;
 
 const PREFIX: &str = "acloud_t_";
 const STALE_AFTER_SECONDS: i64 = 3600;
 const IDLE_AFTER_SECONDS: i64 = 900;
+
+impl Cloud {
+    #[must_use]
+    pub fn by(&self, person: i64) -> By<'_> {
+        let client = Client {
+            address: String::new(),
+            agent: String::new(),
+        };
+        By::Person(acloud_base::Ctx::person(person, &self.iam), client)
+    }
+}
 
 pub struct TestDatabase {
     pub url: String,
@@ -38,7 +50,11 @@ pub struct TestDatabase {
 }
 
 pub fn gate_over(db: &PgPool) -> Iam {
-    Iam::new(db.clone(), Proof::default())
+    Iam::new(
+        Db::new(db.clone()),
+        Proof::default(),
+        std::sync::Arc::new(Targets),
+    )
 }
 
 impl Drop for TestDatabase {
