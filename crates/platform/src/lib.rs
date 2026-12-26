@@ -1,5 +1,6 @@
 mod access;
 mod blobs;
+mod capability;
 mod convert;
 mod directory;
 mod files;
@@ -22,8 +23,9 @@ mod work;
 use std::sync::Arc;
 
 use acloud_core::capabilities::{
-    Capabilities, CapabilityError, Invocation as CoreInvocation, Principal, grant,
+    Capabilities, CapabilityError, FREE_INTERFACES, Invocation as CoreInvocation, Principal, grant,
 };
+use acloud_core::plugins::is_known_capability;
 use acloud_runtime::{
     Fault, FaultKind, Identity, Invocation, PlatformInterface, PlatformProvider, PlatformSession,
     WitError,
@@ -57,7 +59,10 @@ pub const WIT: [(&str, &str); 21] = [
         "mail-submission",
         include_str!("../wit/mail-submission.wit"),
     ),
-    ("secrets", include_str!("../wit/secrets.wit")),
+    (
+        "secrets",
+        <secrets::Secrets as capability::Capability>::ABOUT.wit,
+    ),
     ("servers", include_str!("../wit/servers.wit")),
     ("files", include_str!("../wit/files.wit")),
     ("http-client", include_str!("../wit/http-client.wit")),
@@ -76,6 +81,7 @@ pub struct Platform {
     sql: Stores,
     interfaces: Vec<PlatformInterface>,
     gateway: Arc<http::Gateway>,
+    routes: capability::Routes,
 }
 
 impl Platform {
@@ -101,6 +107,7 @@ impl Platform {
             sql,
             interfaces: PlatformInterface::parse_package(&WIT)?,
             gateway: Arc::new(http::Gateway::new(outbound)?),
+            routes: Arc::new([Box::new(secrets::Secrets)]),
         }))
     }
 }
@@ -114,6 +121,11 @@ fn fault(error: CapabilityError) -> Fault {
         CapabilityError::Limit(message) => Fault::new(FaultKind::Limit, message),
         CapabilityError::Unavailable => Fault::new(FaultKind::Unavailable, ""),
     }
+}
+
+fn is_listed(interface: &str) -> bool {
+    let capability = interface.split('@').next().unwrap_or(interface);
+    FREE_INTERFACES.contains(&capability) || is_known_capability(capability)
 }
 
 fn unavailable() -> Fault {
@@ -142,6 +154,9 @@ impl PlatformProvider for Platform {
     }
 
     async fn authorize(&self, invocation: &Invocation, interface: &str) -> Result<(), Fault> {
+        if !is_listed(interface) {
+            return Err(Fault::new(FaultKind::Denied, ""));
+        }
         let by = core_invocation(invocation)?;
         let mut c = self.capabilities.connection().await.map_err(fault)?;
         grant::require(&mut c, &by, interface).await.map_err(fault)
@@ -158,7 +173,27 @@ impl PlatformProvider for Platform {
                 invocation.caller.zone.as_str(),
                 &invocation.chain,
             ),
-            self.gateway.clone(),
+            (self.gateway.clone(), self.routes.clone()),
         ))
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::capability::Routed;
+    use super::*;
+
+    #[test]
+    fn a_capability_the_core_does_not_list_is_refused() {
+        assert!(!is_listed("acloud:platform/teleport@1.0.0"));
+        for (name, _) in WIT {
+            assert!(
+                is_listed(&format!("acloud:platform/{name}@1.0.0")),
+                "{name}"
+            );
+        }
+        let routed: &dyn Routed = &secrets::Secrets;
+        let name = routed.about().name;
+        assert!(is_listed(&format!("acloud:platform/{name}")), "{name}");
     }
 }
