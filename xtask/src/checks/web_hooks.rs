@@ -6,10 +6,11 @@ use std::collections::{BTreeMap, BTreeSet};
 use regex::Regex;
 use serde::Deserialize;
 
-use super::history;
 use crate::error::{Error, Result};
-use crate::repo::{Repo, SourceFile, line_of};
-use crate::report::{Findings, Violation};
+use crate::git;
+use crate::repo::{Repo, SourceFile};
+use crate::report::Findings;
+use crate::text::{self, line_of};
 
 const LIST: &str = "docs/web-hooks.toml";
 const ROOT: &str = "server/resources/js";
@@ -74,7 +75,7 @@ pub fn run(repo: &Repo) -> Result<Findings> {
 }
 
 fn parse(text: &str) -> Result<Exceptions> {
-    toml::from_str(text).map_err(|error| Error::new(format!("{LIST}: {error}")))
+    text::toml(LIST, text)
 }
 
 fn pattern(source: &str) -> Result<Regex> {
@@ -188,32 +189,27 @@ fn own_listeners(files: &[SourceFile]) -> Result<Cases> {
 fn report(cases: &Cases, listed: &BTreeMap<String, String>, findings: &mut Findings) {
     let unlisted = cases.iter().filter(|(name, _)| !listed.contains_key(*name));
     for found in unlisted.flat_map(|(_, found)| found) {
-        findings.push(Violation::new(
-            &found.file,
-            found.line,
-            &found.problem,
-            found.fix,
-        ));
+        findings.add(&found.file, found.line, &found.problem, found.fix);
     }
     for (name, reason) in listed {
         if !cases.contains_key(name) {
             let problem = format!("`{name}` is in order now: take it off the list");
-            findings.push(Violation::new(LIST, 1, problem, LIST_FIX));
+            findings.add(LIST, 1, problem, LIST_FIX);
         } else if reason.trim().is_empty() {
             let problem = format!("`{name}` has no reason");
-            findings.push(Violation::new(LIST, 1, problem, LIST_FIX));
+            findings.add(LIST, 1, problem, LIST_FIX);
         }
     }
 }
 
 fn only_shorter(repo: &Repo, listed: &Exceptions, findings: &mut Findings) -> Result<()> {
-    let Some(revisions) = history::earlier(repo) else {
+    let Some(revisions) = git::earlier(repo) else {
         findings.skip("no git here: cannot see whether the list grew");
         return Ok(());
     };
     let mut added = BTreeSet::new();
     for revision in revisions {
-        let Some(text) = history::text_at(repo, &revision, LIST) else {
+        let Some(text) = git::text_at(repo, &revision, LIST) else {
             continue;
         };
         let before = parse(&text)?;
@@ -227,7 +223,7 @@ fn only_shorter(repo: &Repo, listed: &Exceptions, findings: &mut Findings) -> Re
     }
     for name in added {
         let problem = format!("`{name}` was added to the list");
-        findings.push(Violation::new(LIST, 1, problem, LIST_FIX));
+        findings.add(LIST, 1, problem, LIST_FIX);
     }
     Ok(())
 }

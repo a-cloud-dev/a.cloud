@@ -1,7 +1,8 @@
-use super::tests_ref;
 use crate::error::{Error, Result};
 use crate::repo::Repo;
-use crate::report::{Findings, Violation};
+use crate::report::Findings;
+use crate::sources::tests_ref;
+use crate::text::{self, line_with};
 use serde::Deserialize;
 
 pub const PATH: &str = "docs/nextcloud-compat.toml";
@@ -74,7 +75,7 @@ fn split_outside_parentheses(text: &str) -> Vec<&str> {
 }
 
 pub fn parse(text: &str) -> Result<Compat> {
-    toml::from_str(text).map_err(|e| Error::new(format!("{PATH}: {e}; allowed: [source] repository, commit; [[dav]] and [[server]] behaviour, upstream, test, differs")))
+    text::toml(PATH, text).map_err(|e| Error::new(format!("{e}; allowed: [source] repository, commit; [[dav]] and [[server]] behaviour, upstream, test, differs")))
 }
 
 pub fn run(repo: &Repo) -> Result<Findings> {
@@ -85,19 +86,15 @@ pub fn run(repo: &Repo) -> Result<Findings> {
     };
     let compat = parse(&text)?;
     findings.scanned = 1;
-    let at = |needle: &str| {
-        text.lines()
-            .position(|l| l.contains(needle))
-            .map_or(1, |i| i + 1)
-    };
+    let at = |needle: &str| line_with(&text, needle);
     match &compat.source {
         Some(source) => check_source(source, &at, &mut findings),
-        None => findings.push(Violation::new(
+        None => findings.add(
             PATH,
             1,
             "the [source] table is missing, so the upstream version is not pinned",
             format!("add `[source]` with `repository = \"{REPOSITORY}\"` and `commit = \"{PINNED_COMMIT}\"` at the top of the file."),
-        )),
+        ),
     }
     for (kind, entries) in [("dav", &compat.dav), ("server", &compat.server)] {
         for entry in entries {
@@ -112,7 +109,7 @@ pub fn run(repo: &Repo) -> Result<Findings> {
 
 fn check_source(source: &Source, at: &dyn Fn(&str) -> usize, findings: &mut Findings) {
     if source.repository != REPOSITORY {
-        findings.push(Violation::new(
+        findings.add(
             PATH,
             at("repository"),
             format!(
@@ -120,15 +117,15 @@ fn check_source(source: &Source, at: &dyn Fn(&str) -> usize, findings: &mut Find
                 source.repository
             ),
             format!("set repository = \"{REPOSITORY}\"."),
-        ));
+        );
     }
     if source.commit != PINNED_COMMIT {
-        findings.push(Violation::new(
+        findings.add(
             PATH,
             at("commit"),
             format!("[source] commit `{}` is not the pinned upstream commit", source.commit),
             format!("set commit = \"{PINNED_COMMIT}\" (the full 40-character hash). To move the pin, review `cargo xtask nextcloud-drift`, re-verify the recorded behaviour, then change PINNED_COMMIT in xtask/src/checks/compat.rs together with this file."),
-        ));
+        );
     }
 }
 
@@ -143,40 +140,40 @@ fn check_entry(
     let label = format!("[[{kind}]] `{}`", entry.behaviour);
     let paths = entry.upstream.paths();
     if entry.behaviour.trim().is_empty() {
-        findings.push(Violation::new(
+        findings.add(
             PATH,
             line,
             format!("a [[{kind}]] entry has an empty behaviour"),
             "describe the behaviour the Nextcloud clients rely on.",
-        ));
+        );
     }
     if paths.is_empty()
         || paths
             .iter()
             .any(|p| p.trim().is_empty() || p.starts_with('/') || p.contains(".."))
     {
-        findings.push(Violation::new(
+        findings.add(
             PATH,
             line,
             format!("{label} lacks a valid upstream path"),
             format!("set upstream to the file(s) in {REPOSITORY} that define the behaviour, relative to the repository root, such as \"apps/dav/lib/Connector/Sabre/File.php\"."),
-        ));
+        );
     }
     if entry.differs.as_ref().is_some_and(|d| d.trim().is_empty()) {
-        findings.push(Violation::new(
+        findings.add(
             PATH,
             line,
             format!("{label} has an empty `differs`"),
             "state how we deliberately differ from upstream, or remove the key.",
-        ));
+        );
     }
     if let Some(problem) = tests_ref::problem(repo, &entry.test)? {
-        findings.push(Violation::new(
+        findings.add(
             PATH,
             line,
             format!("{label}: {problem}"),
             "name the test that proves we behave like upstream, as `path/to/file.rs::test_name`.",
-        ));
+        );
     }
     Ok(())
 }

@@ -1,7 +1,7 @@
-use super::manifests;
 use crate::error::Result;
 use crate::repo::Repo;
-use crate::report::{Findings, Violation};
+use crate::report::Findings;
+use crate::sources::manifests;
 
 const FILES: [&str; 2] = ["deploy/compose.yml", "deploy/docker-compose.enterprise.yml"];
 const SETTING: &str = "${ACLOUD_VERSION";
@@ -25,7 +25,7 @@ pub fn run(repo: &Repo) -> Result<Findings> {
         for (index, line) in text.lines().enumerate() {
             if line.contains(SETTING) && !(line.contains(&wanted) && line.ends_with(MARK)) {
                 let fix = format!("write {wanted} and end the line with `{MARK}`.");
-                findings.push(Violation::new(name, index + 1, PROBLEM, fix));
+                findings.add(name, index + 1, PROBLEM, fix);
             }
         }
     }

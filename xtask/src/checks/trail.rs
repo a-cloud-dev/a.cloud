@@ -1,7 +1,7 @@
-use super::routes_toml::{self, PATH, Trail};
 use crate::error::Result;
 use crate::repo::Repo;
-use crate::report::{Findings, Violation};
+use crate::report::Findings;
+use crate::sources::routes_toml::{self, PATH, Trail};
 
 const FIX: &str = "add `trail = { action = \"…\", object = \"…\" }` to its entry, `trail = { action = \"…\", by = \"core\" }` (or \"handler\") when the code behind it writes the row itself, or `trail = { none = \"why nobody needs it\" }`";
 
@@ -18,12 +18,7 @@ pub fn run(repo: &Repo) -> Result<Findings> {
             Trail::Unreasoned => "is kept out of the audit trail without a reason",
             Trail::Missing | Trail::Said => continue,
         };
-        findings.push(Violation::new(
-            PATH,
-            route.line,
-            format!("{} {problem}", route.key()),
-            FIX,
-        ));
+        findings.add(PATH, route.line, format!("{} {problem}", route.key()), FIX);
     }
     Ok(findings)
 }
@@ -31,12 +26,10 @@ pub fn run(repo: &Repo) -> Result<Findings> {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::testkit::fixture;
+    use crate::testkit::found;
 
     fn problems(entry: &str) -> Vec<String> {
-        let dir = fixture(&[(PATH, &format!("[visits]\n{entry}\n"))]);
-        run(&Repo::new(dir.path()))
-            .unwrap()
+        found(run, &[(PATH, &format!("[visits]\n{entry}\n"))])
             .violations
             .into_iter()
             .map(|violation| violation.problem)

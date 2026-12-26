@@ -1,26 +1,29 @@
 use super::unsafe_code;
 use crate::error::Result;
 use crate::lex::{self, Token, matching_close};
-use crate::repo::{Repo, is_generated, is_vendored, line_of};
-use crate::report::{Findings, Violation};
+use crate::repo::Repo;
+use crate::report::Findings;
+use crate::sources::test_code::{cfg_test_ranges, is_test_path};
 
 const SILENCING_ATTRIBUTES: &[&str] = &["allow", "expect"];
 const TEST_ONLY_ATTRIBUTES: &[&str] = &["expect"];
 const PLACEHOLDER_MACROS: &[&str] = &["todo", "unimplemented"];
 const ATTRIBUTE_FIX: &str = "remove the attribute and fix what the lint reports; if the lint is wrong for the whole workspace, change [workspace.lints] in Cargo.toml instead of silencing one spot.";
+const NOT_KNOWN: &str = "escape hatches cannot be ruled out";
 const PLACEHOLDER_FIX: &str =
     "implement it now, return a typed error, or leave the function out until it is needed.";
 
 pub fn run(repo: &Repo) -> Result<Findings> {
     let mut findings = Findings::default();
-    for file in repo.files("", &["rs"])? {
-        if is_generated(&file.rel, &file.text) || is_vendored(&file.rel) {
-            continue;
-        }
+    for file in repo.written_files("", &["rs"])? {
         findings.scanned += 1;
         match rust_escapes(&file.rel, &file.text) {
-            Ok(found) => report(&file.rel, &file.text, found, &mut findings),
-            Err(message) => unparsable(&file.rel, &message, &mut findings),
+            Ok(found) => {
+                for escape in found {
+                    findings.at(&file, escape.offset, escape.problem, escape.fix);
+                }
+            }
+            Err(message) => findings.unreadable(&file.rel, &message, NOT_KNOWN),
         }
     }
     Ok(findings)
@@ -30,45 +33,6 @@ struct Escape {
     offset: usize,
     problem: String,
     fix: &'static str,
-}
-
-fn report(rel: &str, text: &str, found: Vec<Escape>, findings: &mut Findings) {
-    for escape in found {
-        let line = line_of(text, escape.offset);
-        findings.push(Violation::new(rel, line, escape.problem, escape.fix));
-    }
-}
-
-fn unparsable(rel: &str, message: &str, findings: &mut Findings) {
-    findings.push(Violation::new(
-        rel,
-        1,
-        format!("cannot parse, so escape hatches cannot be ruled out: {message}"),
-        "fix the syntax error first",
-    ));
-}
-
-pub(super) fn is_test_path(rel: &str) -> bool {
-    rel.split('/').any(|part| part == "tests") || rel.ends_with("/tests.rs")
-}
-
-pub(super) fn cfg_test_ranges(tokens: &[Token]) -> Vec<(usize, usize)> {
-    let mut ranges = Vec::new();
-    for (index, window) in tokens.windows(7).enumerate() {
-        let is_cfg_test = window[0].is_punct('#')
-            && window[1].is_open('[')
-            && window[2].is_ident("cfg")
-            && window[3].is_open('(')
-            && window[4].is_ident("test")
-            && window[5].kind == lex::Kind::Close(')')
-            && window[6].kind == lex::Kind::Close(']');
-        let body = tokens[index + 7..].iter().position(|t| t.is_open('{'));
-        if let (true, Some(offset)) = (is_cfg_test, body) {
-            let open = index + 7 + offset;
-            ranges.extend(matching_close(tokens, open).map(|close| (open, close)));
-        }
-    }
-    ranges
 }
 
 fn rust_escapes(rel: &str, text: &str) -> std::result::Result<Vec<Escape>, String> {
