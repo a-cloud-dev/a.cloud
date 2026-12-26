@@ -1,9 +1,17 @@
 # web: state of the work
 
-Order of 26 December for 0.7, branch `platform2/release-docs`, cut from 7ac6fe5c. The state before it is in this file at 7ac6fe5c.
+Order of 26 December for 0.7, branch `platform2/release-docs`, cut from 7ac6fe5c, `main` (2d0599c9) merged. The state before it is in this file at 7ac6fe5c.
 
 **1. Firefox: cause found, not mended.** 3,000 entries, 300 rows a second, no graphics card, median / slowest 5 % of frames: 17 / 27 ms; rows with text only 17 / 18; without checkbox, share button and menu 17 / 19; at the speed of a wheel about 17 / 22. Five whole rows are drawn per frame, and their controls cost it; before, all rows were in the page from the start. Drawn later (`useDeferredValue`) 25. Only leaving the controls away while scrolling helps, and people would see that: left as it is.
 **2. Ctrl+F or Cmd+F: 1344b43f.** The list could filter by type, people and time, not by name. New: a field in the filter bar, answered by the server for the whole folder, also what is not loaded. A second press is left to the browser; dialogs and editors keep theirs. Red seen for the server test. Found on the way and mended: a filter without hits took the filter bar away; on a phone "Clear filters" lay over the list. On a phone the field is hidden and the key does nothing new. Two words are new on the screen: "Filter by name" and the line in the list of keys.
 **3. Installing: 5935051e.** `docs/install.md` is the one page, README is short and leads to it, its picture is of today. Gone: 0.5.1, `MAIL_HOSTNAME`, the images under `henryschwerdt`, the film, the demo, all links to the public pages. A test holds files and settings of the page against `deploy` (`server/tests/deploy.rs`).
 **Mended in `deploy/docker-compose.enterprise.yml`,** red seen for both: it trusted whole private networks as proxies; two services with one port each were to start twice, the second one cannot.
 **4. Notes for 0.7:** `docs/releases/0.7.md`.
+**Walked through as a newcomer, with an image built here from `deploy/Dockerfile`** (added only the certificate and address of this machine's proxy): clone, `setup.sh`, `compose.yml` with all its limits, first page, administrator from the command line, upload of 300 MB, preview, backup while running, refusal of a used folder and of a wrong key, `down --volumes`, restore, every byte compared; then with `compose.traefik.yml`: network, no published port, a file fetched by a plain container in the place of Traefik. The update from 0.6: a database at the schema of v0.6.0 with an account, a calendar and an address book, started with the new server: calendar and address book gone, sign-in by a never confirmed address refused, as the notes say.
+**Not tried:** the published images (question 1); the database image and a real Traefik: `deploy/Dockerfile` does not name them, so they were not downloaded, PostgreSQL 17 of this machine stood in and the Compose files were only checked with `config`; `pull`; arm64; the cluster file and the chart; meaning search. My earlier line "no Docker here" was wrong, Docker runs here.
+**Final run on the merged state:** under way, results follow here.
+**Questions, with what holds if nobody answers:**
+1. `ghcr.io/a-cloud-dev/a.cloud` and `a.cloud-db` cannot be pulled without signing in; only `henryschwerdt` up to 0.5.1 can. The page needs both public with the tag 0.7.0. It stays as if they were.
+2. `site/` still shows 0.5.1 and the interface that is gone. It was not in the order: untouched, README no longer links there.
+3. At the default of 1 GB the server warns that apps alone may fill it. `ACLOUD_MEMORY` stays `1g`, page and notes advise `2g` with apps.
+4. The version in `Cargo.toml` and the chart is 0.6.0, the texts say 0.7.0. Left to the lead.
