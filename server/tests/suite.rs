@@ -46,6 +46,7 @@ mod s3_copies;
 mod s3_fetches;
 mod s3_memory;
 mod s3_store;
+mod s3_whole;
 mod search;
 #[path = "second_factor/main.rs"]
 mod second_factor;

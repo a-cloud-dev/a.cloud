@@ -2,8 +2,6 @@ use std::future::Future;
 use std::path::Path;
 use std::pin::Pin;
 
-use tokio::io::AsyncReadExt;
-
 use super::Search;
 use super::text::MAX_TEXT_BYTES;
 use crate::Result;
@@ -49,16 +47,9 @@ pub fn is_document(name: &str, mime: &str) -> bool {
     DOCUMENT_MIMES.contains(&mime) || DOCUMENT_EXTENSIONS.contains(&extension(name).as_str())
 }
 
-pub async fn read_plain(path: &Path) -> Result<Option<String>> {
-    let file = tokio::fs::File::open(path).await?;
-    let mut bytes = Vec::new();
-    file.take(u64::try_from(MAX_TEXT_BYTES).unwrap_or(u64::MAX))
-        .read_to_end(&mut bytes)
-        .await?;
-    if bytes.iter().take(BINARY_PROBE).any(|byte| *byte == 0) {
-        return Ok(None);
-    }
-    Ok(Some(String::from_utf8_lossy(&bytes).into_owned()))
+fn plain_text(bytes: &[u8]) -> Option<String> {
+    let is_binary = bytes.iter().take(BINARY_PROBE).any(|byte| *byte == 0);
+    (!is_binary).then(|| String::from_utf8_lossy(bytes).into_owned())
 }
 
 impl Search {
@@ -75,12 +66,15 @@ impl Search {
         if let Some(cached) = self.cached_text(blob).await? {
             return Ok(Some(cached));
         }
-        let path = self.files.blobs().local(blob).await?;
+        let blobs = self.files.blobs();
         let text = if is_plain(name, mime) {
-            read_plain(&path).await?
+            plain_text(&blobs.start(blob, MAX_TEXT_BYTES as u64).await?)
         } else if is_document(name, mime) {
             match self.extractor.get() {
-                Some(extractor) => extractor.extract(&path, name, mime).await?,
+                Some(extractor) => {
+                    let path = blobs.local(blob).await?;
+                    extractor.extract(&path, name, mime).await?
+                }
                 None => None,
             }
         } else {

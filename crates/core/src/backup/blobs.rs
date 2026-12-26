@@ -1,4 +1,3 @@
-use std::io::{Read, Write};
 use std::path::Path;
 
 use futures_util::stream;
@@ -9,49 +8,15 @@ use crate::{Error, Result};
 
 const CHUNK: usize = 1 << 20;
 
-fn copy_verified(from: &Path, to: &Path, hash: &str) -> Result<u64> {
-    let mut source = std::fs::File::open(from).map_err(|error| match error.kind() {
-        std::io::ErrorKind::NotFound => {
-            Error::invalid("blob", format!("{hash} is missing on disk"))
-        }
-        _ => Error::Io(error),
-    })?;
-    if let Some(parent) = to.parent() {
-        std::fs::create_dir_all(parent)?;
-    }
-    let partial = to.with_extension("partial");
-    let mut target = std::fs::File::create(&partial)?;
-    let mut hasher = blake3::Hasher::new();
-    let mut buffer = vec![0_u8; CHUNK];
-    let mut total = 0_u64;
-    loop {
-        let read = source.read(&mut buffer)?;
-        if read == 0 {
-            break;
-        }
-        hasher.update(&buffer[..read]);
-        target.write_all(&buffer[..read])?;
-        total += u64::try_from(read).unwrap_or(0);
-    }
-    target.sync_all()?;
-    if hasher.finalize().to_hex().as_str() != hash {
-        std::fs::remove_file(&partial)?;
-        return Err(Error::invalid("blob", format!("{hash} is corrupt on disk")));
-    }
-    std::fs::rename(&partial, to)?;
-    Ok(total)
-}
-
 impl Backups {
     pub(super) async fn copy_blobs(&self, dir: &Path, hashes: &[String]) -> Result<u64> {
         let mut total = 0;
         for hash in hashes {
-            let from = self.blobs.local(hash).await?;
-            let to = blob_path(dir, hash);
-            let hash = hash.clone();
-            total += tokio::task::spawn_blocking(move || copy_verified(&from, &to, &hash))
-                .await
-                .map_err(|_| Error::WorkerStopped)??;
+            let copied = self.blobs.copy_to(hash, &blob_path(dir, hash)).await;
+            total += copied.map_err(|error| match error {
+                Error::NotFound => Error::invalid("blob", format!("{hash} is missing")),
+                error => error,
+            })?;
         }
         let mut list = hashes.join("\n");
         list.push('\n');

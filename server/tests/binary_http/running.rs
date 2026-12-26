@@ -59,10 +59,14 @@ impl Running {
     }
 
     pub async fn beside(&self) -> Self {
+        self.beside_with(&[]).await
+    }
+
+    pub async fn beside_with(&self, other: &[(&'static str, String)]) -> Self {
         let port = free_port();
         let mut environment = self.environment.clone();
-        environment.retain(|(name, _)| *name != "SERVER_PORT");
         environment.push(("SERVER_PORT", port.to_string()));
+        environment.extend(other.iter().cloned());
         let log = self.log.with_extension("second.log");
         let child = started(&environment, &log);
         let mut running = Self {

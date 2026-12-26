@@ -207,6 +207,37 @@ impl Blobs {
         copies.fetched(hash, &remote.store).await
     }
 
+    pub async fn copy_to(&self, hash: &str, to: &Path) -> Result<u64> {
+        if let Some(parent) = to.parent() {
+            fs::create_dir_all(parent).await?;
+        }
+        let mut staged = Staged {
+            path: to.with_extension("partial"),
+            is_kept: false,
+        };
+        let content = self.whole(hash).await?;
+        let (written, _) = write_file(staged.path.clone(), content, None, true, None::<()>).await?;
+        if written.hash.as_deref() != Some(hash) {
+            return Err(Error::invalid("blob", format!("{hash} is corrupt")));
+        }
+        fs::rename(&staged.path, to).await?;
+        staged.is_kept = true;
+        Ok(written.size.unsigned_abs())
+    }
+
+    async fn whole(&self, hash: &str) -> Result<BlobStream> {
+        match File::open(self.path(hash)?).await {
+            Err(error) if error.kind() == ErrorKind::NotFound => {}
+            opened => {
+                let file = opened?;
+                let size = file.metadata().await?.len();
+                return Ok(read_range(file.into_std().await, 0..size));
+            }
+        }
+        let (remote, _) = self.remote.as_ref().ok_or(Error::NotFound)?;
+        Ok(remote.store.fetch(hash).await?.1)
+    }
+
     pub fn staging_directory(&self) -> PathBuf {
         self.root.join("staging")
     }
