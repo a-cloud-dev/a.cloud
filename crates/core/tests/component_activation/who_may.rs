@@ -165,8 +165,7 @@ async fn trying_switches(world: &World, by: &By<'_>) -> Tried {
             committed(&world.cloud, async |tx| {
                 acloud_apps::trust(tx, acloud_apps::Trust::Authority("stranger"), true, by).await
             })
-            .await
-            .map_err(Into::into),
+            .await,
         ),
     ]
 }
@@ -354,17 +353,28 @@ async fn two_administrators_and_a_withdrawn_role_do_not_block_each_other(db: PgP
             .bind(ben)
             .bind(is_admin)
             .execute(&world.db);
-        let (first, second, third) = tokio::join!(
+        let change = if is_admin {
+            Change::Disconnect(&chain.query)
+        } else {
+            Change::Connect(&chain.query)
+        };
+        let (first, second, connected, third) = tokio::join!(
             turned(&world, is_admin, ann),
             turned(&world, !is_admin, ben),
+            permitted(&world, change, ben),
             withdrawn,
         );
         first?;
         third?;
-        assert!(
-            matches!(second, Ok(()) | Err(ComponentError::Core(Error::Forbidden))),
-            "{second:?}"
-        );
+        for changed in [second, connected] {
+            assert!(
+                matches!(
+                    changed,
+                    Ok(()) | Err(ComponentError::Core(Error::Forbidden))
+                ),
+                "{changed:?}"
+            );
+        }
     }
     Ok(())
 }
@@ -372,5 +382,11 @@ async fn two_administrators_and_a_withdrawn_role_do_not_block_each_other(db: PgP
 async fn turned(world: &World, is_on: bool, person: i64) -> Result<(), ComponentError> {
     let mut tx = world.cloud.base.begin();
     turn(&mut tx, "base", is_on, &world.cloud.by(person)).await?;
+    Ok(tx.commit().await?)
+}
+
+async fn permitted(world: &World, change: Change<'_>, person: i64) -> Result<(), ComponentError> {
+    let mut tx = world.cloud.base.begin();
+    acloud_apps::permit(&mut tx, SCOPE, change, &world.cloud.by(person)).await?;
     Ok(tx.commit().await?)
 }

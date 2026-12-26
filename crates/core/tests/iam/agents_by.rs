@@ -78,3 +78,40 @@ async fn somebody_signing_in_changes_nothing(db: PgPool) {
 
     may_not_administer(&w, &By::SigningIn(client()), kept.id, &w.cloud.app_rights).await;
 }
+
+#[sqlx::test]
+async fn who_was_an_administrator_saves_no_zone_any_more(db: PgPool) {
+    let w = world(db);
+    let changes = [
+        ("demoted", "UPDATE users SET is_admin = FALSE WHERE id = $1"),
+        (
+            "disabled",
+            "UPDATE users SET is_disabled = TRUE WHERE id = $1",
+        ),
+    ];
+    for (name, change) in changes {
+        let person = site_admin(&w, name).await;
+        let by = w.cloud.by(person);
+        let access = &w.cloud.access;
+        access.save_zones(&by, &[vpn()]).await.expect("zones");
+        sqlx::query(change)
+            .bind(person)
+            .execute(&w.db)
+            .await
+            .expect("change");
+
+        let renamed = NetworkZone {
+            label: format!("by {name}"),
+            ..vpn()
+        };
+        refused(access.save_zones(&by, &[renamed]).await);
+        refused(access.save_policies(&by, &[]).await);
+        refused(access.save_refused(&by, &[]).await);
+    }
+
+    let label: String = sqlx::query_scalar("SELECT label FROM network_zones WHERE id = 'vpn'")
+        .fetch_one(&w.db)
+        .await
+        .expect("zone");
+    assert_eq!(label, "VPN");
+}

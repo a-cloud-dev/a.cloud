@@ -207,7 +207,7 @@ async fn measure_many_rooms(db: PgPool) -> TestResult {
         let mut took = Vec::with_capacity(ROUNDS);
         for _ in 0..ROUNDS {
             let started = Instant::now();
-            streams_standing(resources, asked).await?;
+            streams_standing(&resources, asked).await?;
             took.push(started.elapsed());
         }
         took.sort();

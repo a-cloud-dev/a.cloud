@@ -92,10 +92,7 @@ async fn activations_racing_trust_and_enablement_neither_deadlock_nor_stay_live(
             if round % 2 == 0 {
                 world.turn("base", false).await
             } else {
-                world
-                    .trust(&authority, false)
-                    .await
-                    .map_err(ComponentError::from)
+                world.trust(&authority, false).await
             }
         };
         let (activated, changed, again) =

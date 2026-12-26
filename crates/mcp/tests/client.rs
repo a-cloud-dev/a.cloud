@@ -3,6 +3,7 @@ mod support;
 use acloud_base::Ask;
 use acloud_base::audit::search;
 use acloud_core::agents::{READ, WRITE};
+use acloud_core::testing::plugin_store::{install_app, state_of_apps};
 use serde_json::{Value, json};
 use sqlx::PgPool;
 
@@ -341,4 +342,39 @@ async fn an_agent_reads_nothing_its_person_may_not_read(pool: PgPool) {
     let refused = read().await;
     assert_eq!(refused.is_error, Some(true));
     assert!(!text(&refused).contains("secret words"));
+}
+
+#[sqlx::test(migrations = "../core/migrations")]
+async fn the_agent_of_an_administrator_never_installs_switches_or_permits_an_app(pool: PgPool) {
+    let fixture = start(pool.clone()).await;
+    install_app(&pool, "notes").await.unwrap();
+    let before = state_of_apps(&pool).await.unwrap();
+    assert!(before.starts_with("notestrue"), "{before}");
+    let agent = connect(&fixture, &token(&fixture, READ | WRITE, &[]).await).await;
+    let arguments = json!({"plugin": "notes", "app": "notes", "enabled": false,
+        "capability": "acloud:platform/config", "granted": true});
+
+    for name in [
+        "install",
+        "install_app",
+        "turn",
+        "turn_app",
+        "switch",
+        "uninstall",
+        "uninstall_app",
+        "permit",
+        "grant",
+        "trust",
+        "notes_turn",
+    ] {
+        let asked = rmcp::model::CallToolRequestParams::new(name)
+            .with_arguments(arguments.as_object().cloned().unwrap());
+        let answer = agent.call_tool(asked).await;
+
+        assert!(
+            answer.is_err() || answer.is_ok_and(|told| told.is_error == Some(true)),
+            "{name}"
+        );
+    }
+    assert_eq!(state_of_apps(&pool).await.unwrap(), before);
 }
