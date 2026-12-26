@@ -8,7 +8,12 @@ publish.workspace = true
 
 [dependencies]
 acloud-base.workspace = true
+async-trait = "0.1"
 sqlx.workspace = true
+tracing.workspace = true
+
+[features]
+testing = []
 
 [lints]
 workspace = true

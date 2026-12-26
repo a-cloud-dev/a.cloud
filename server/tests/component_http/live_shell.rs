@@ -1,3 +1,4 @@
+use acloud_core::iam::By;
 use std::time::Duration;
 
 use acloud_core::Cloud;
@@ -102,7 +103,10 @@ async fn the_shell_learns_nothing_on_the_page_of_an_app_that_is_closed() {
         mask_metadata: false,
         allow_cross_zone_write_only: false,
     };
-    let saved = cloud.access.save_policies(&[only_admins]).await;
+    let saved = cloud
+        .access
+        .save_policies(&By::System("test"), &[only_admins])
+        .await;
     saved.expect("a policy");
 
     let (closed, props) = reload(&editing, "vpn", "notifications").await;

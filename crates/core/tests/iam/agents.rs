@@ -1,7 +1,7 @@
-use acloud_base::{Actor, Gate, Lens};
+use acloud_base::{ADMINISTRATION, Actor, Gate, Lens};
 use acloud_core::agents::{READ, WRITE};
 use acloud_core::iam::Resource;
-use acloud_core::iam::catalogue::ACTIONS;
+use acloud_core::iam::catalogue::{ACTIONS, MANAGE};
 use acloud_files::Permissions;
 use sqlx::PgPool;
 
@@ -78,6 +78,29 @@ async fn an_agent_gets_what_its_token_gets_and_no_more(db: PgPool) {
 }
 
 #[sqlx::test]
+async fn no_agent_ever_administers_whoever_it_acts_for(db: PgPool) {
+    let w = world(db);
+    let root = site_admin(&w, "root").await;
+    let writer = token(&w, root, READ | WRITE).await;
+    let mut connection = w.cloud.base.connection().await.expect("connection");
+    let iam = &w.cloud.iam;
+
+    assert!(ADMINISTRATION.contains(&MANAGE));
+    for action in ADMINISTRATION {
+        let person = iam.allows(&mut connection, Actor::Person(root), action);
+        assert!(person.await.expect("answer"), "{action}");
+        for token in [Some(writer), None] {
+            let agent = Actor::Agent {
+                person: root,
+                token,
+            };
+            let answer = iam.allows(&mut connection, agent, action).await;
+            assert!(!answer.expect("answer"), "{action}");
+        }
+    }
+}
+
+#[sqlx::test]
 async fn the_assistant_acts_under_the_rules_of_the_person(db: PgPool) {
     let w = world(db);
     let root = site_admin(&w, "root").await;
@@ -89,7 +112,9 @@ async fn the_assistant_acts_under_the_rules_of_the_person(db: PgPool) {
     };
     let person = Actor::Person(root);
 
-    assert_eq!(allowed(&w, assistant).await, allowed(&w, person).await);
+    let mut own = allowed(&w, person).await;
+    own.retain(|action| !ADMINISTRATION.contains(action));
+    assert_eq!(allowed(&w, assistant).await, own);
     assert_eq!(seen(&w, assistant).await, seen(&w, person).await);
 }
 

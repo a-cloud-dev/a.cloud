@@ -55,7 +55,8 @@ async fn a_node_that_hears_nothing_ends_the_work_of_a_switched_off_app_in_time()
     let elsewhere = second.resolve::<Cloud>().await;
     elsewhere
         .plugins
-        .set_component_desired_enabled(SCANNER, false, None)
+        .installer
+        .want(SCANNER, false, None)
         .await
         .expect("switched off");
 

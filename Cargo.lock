@@ -120,6 +120,7 @@ dependencies = [
  "acloud-base",
  "acloud-core",
  "acloud-files",
+ "acloud-people",
  "acloud-search",
  "acloud-store",
  "arc-swap",
@@ -263,7 +264,9 @@ name = "acloud-people"
 version = "0.7.0"
 dependencies = [
  "acloud-base",
+ "async-trait",
  "sqlx",
+ "tracing",
 ]
 
 [[package]]

@@ -1,4 +1,4 @@
-use crate::{Error, Result};
+use acloud_base::{Error, Result};
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
 pub enum Ladder {

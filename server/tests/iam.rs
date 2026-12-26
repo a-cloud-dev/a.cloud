@@ -96,7 +96,11 @@ async fn rules_are_created_checked_explained_and_deleted_over_http(app: Applicat
         .assert_ok()
         .assert_json(json!({"holdings": [{"role": "user", "denied": ["files.share.link"]}]}));
 
-    let rules = cloud.iam.list_rules(admin.user.id).await.expect("rules");
+    let rules = cloud
+        .iam
+        .list_rules(&cloud.by(admin.user.id))
+        .await
+        .expect("rules");
     let made = rules.iter().find(|r| r.builtin.is_none()).expect("made");
     assert_eq!(made.name, "External sharing off");
     let path = format!("/admin/iam/rules/{}", made.id);
@@ -119,7 +123,11 @@ async fn a_rule_is_changed_over_http_and_a_refused_change_says_why(app: Applicat
     write_rule(&app, &admin, Method::POST, "/admin/iam/rules", &rule)
         .await
         .assert_redirect_back_without_errors();
-    let rules = cloud.iam.list_rules(admin.user.id).await.expect("rules");
+    let rules = cloud
+        .iam
+        .list_rules(&cloud.by(admin.user.id))
+        .await
+        .expect("rules");
     let made = rules.iter().find(|r| r.builtin.is_none()).expect("made");
     let path = format!("/admin/iam/rules/{}", made.id);
 
@@ -132,7 +140,11 @@ async fn a_rule_is_changed_over_http_and_a_refused_change_says_why(app: Applicat
         .await
         .assert_redirect_back_with_errors(&["actions"]);
 
-    let rules = cloud.iam.list_rules(admin.user.id).await.expect("rules");
+    let rules = cloud
+        .iam
+        .list_rules(&cloud.by(admin.user.id))
+        .await
+        .expect("rules");
     let changed = rules.iter().find(|r| r.id == made.id).expect("changed");
     assert!(!changed.enabled);
     assert_eq!(changed.actions, ["files.share.link"]);

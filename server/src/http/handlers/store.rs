@@ -85,7 +85,7 @@ async fn store_data(
 }
 
 async fn removed_apps(cloud: &Cloud) -> Result<Vec<AdminRemovedAppView>> {
-    let left = cloud.plugins.left_data().await?;
+    let left = cloud.plugins.inventory.left_data().await?;
     Ok(left
         .into_iter()
         .map(|app| AdminRemovedAppView {
@@ -190,7 +190,8 @@ async fn offer_for(
             sha256: offered.entry.sha256.clone(),
             revision: cloud
                 .plugins
-                .component_revision(DEFAULT_COMPONENT_SCOPE)
+                .generations
+                .revision(DEFAULT_COMPONENT_SCOPE)
                 .await?,
             permissions: Vec::new(),
             connections: Vec::new(),
@@ -212,7 +213,8 @@ pub async fn artwork(
 ) -> Result<Response> {
     let file = cloud
         .plugins
-        .artwork(&sha256)
+        .artwork
+        .find(&sha256)
         .await?
         .ok_or_else(|| Failure::from(laravel::abort(404)))?;
     serve_artwork(file, method, headers, &cloud).await

@@ -32,7 +32,8 @@ async fn compliance(dav: &Dav) -> Result<HeaderValue, DavError> {
     let declared = dav
         .cloud
         .plugins
-        .served_table(DEFAULT_COMPONENT_SCOPE)
+        .served
+        .table(DEFAULT_COMPONENT_SCOPE)
         .await?;
     let added = declared
         .compliance

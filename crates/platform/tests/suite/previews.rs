@@ -4,12 +4,14 @@ use std::path::Path;
 use std::pin::Pin;
 use std::sync::Arc;
 
-use acloud_core::capabilities::PreviewPainter;
-use acloud_core::capabilities::{CallBlobs, Capabilities, CapabilityError, Invocation, Principal};
+use acloud_core::capabilities::{
+    CallBlobs, CapabilityError, Host, Invocation, Outside, PreviewPainter, Principal,
+};
+use acloud_core::testing::outside::without_painter;
 use acloud_files::previews::Previews;
 
 use crate::drive::{MAIN, give, own_file};
-use crate::harness::{Env, NOTES, SCOPE};
+use crate::harness::{Env, NOTES, SCOPE, TestVault};
 
 struct Unchanged;
 
@@ -39,11 +41,7 @@ fn acting(env: &Env, principal: Principal) -> Invocation {
     }
 }
 
-async fn upload(
-    capabilities: &Capabilities,
-    invocation: &Invocation,
-    bytes: &[u8],
-) -> (String, CallBlobs) {
+async fn upload(capabilities: &Host, invocation: &Invocation, bytes: &[u8]) -> (String, CallBlobs) {
     let mut call = CallBlobs::default();
     let mut upload = capabilities.blobs.start("p.png", "image/png").unwrap();
     upload.write(bytes).await.unwrap();
@@ -72,10 +70,13 @@ async fn set(
     bytes: &[u8],
     version: &str,
 ) -> Result<(), CapabilityError> {
-    let capabilities = env
-        .capabilities
-        .clone()
-        .with_preview_painter(Arc::new(Unchanged));
+    let capabilities = Host::new(
+        &env.cloud,
+        Outside {
+            painter: Arc::new(Unchanged),
+            ..without_painter(Arc::new(TestVault))
+        },
+    );
     let invocation = acting(env, person.clone());
     let uploader = match person {
         Principal::User(_) => invocation.clone(),
@@ -83,6 +84,7 @@ async fn set(
     };
     let (picture, call) = upload(&capabilities, &uploader, bytes).await;
     capabilities
+        .drive
         .set_preview(&invocation, &node.to_string(), (&picture, version), &call)
         .await
 }

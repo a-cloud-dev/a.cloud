@@ -2,11 +2,12 @@ use std::collections::BTreeMap;
 
 use acloud_base::is_own_path;
 use serde_json::{Value, json};
+use sqlx::PgPool;
 
-use super::allowance::Spent;
+use super::allowance::{Allowance, Spent};
 use super::authorization::{Audience, Declarations};
 use super::work::{Effect, check_id, check_name};
-use super::{Capabilities, CapabilityError, CapabilityResult, Invocation};
+use super::{CapabilityError, CapabilityResult, FileAccess, Invocation, Resources};
 use crate::iam::plugin::PluginRules;
 
 const TEXTS: &str = "SELECT m.manifest_json -> 'notifications' -> $5
@@ -71,17 +72,34 @@ fn filled(text: &str, arguments: &BTreeMap<String, String>) -> String {
         .collect()
 }
 
-impl Capabilities {
+#[derive(Clone)]
+pub struct Notices {
+    db: PgPool,
+    resources: Resources,
+    files: FileAccess,
+    allowance: Allowance,
+}
+
+impl Notices {
+    pub(super) fn new(files: FileAccess, db: PgPool) -> Self {
+        Self {
+            resources: Resources::new(db.clone()),
+            allowance: Allowance::default(),
+            db,
+            files,
+        }
+    }
+
     async fn texts_of(
         &self,
-        invocation: &Invocation,
+        by: &Invocation,
         kind: &str,
     ) -> CapabilityResult<BTreeMap<String, String>> {
         let texts: Option<Option<Value>> = sqlx::query_scalar(TEXTS)
-            .bind(&invocation.scope)
-            .bind(invocation.generation)
-            .bind(&invocation.plugin)
-            .bind(&invocation.digest)
+            .bind(&by.scope)
+            .bind(by.generation)
+            .bind(&by.plugin)
+            .bind(&by.digest)
             .bind(kind)
             .fetch_optional(&self.db)
             .await?;
@@ -111,7 +129,7 @@ impl Capabilities {
 
     async fn audience(
         &self,
-        invocation: &Invocation,
+        by: &Invocation,
         about: &[(String, String)],
         recipients: &[String],
     ) -> CapabilityResult<Vec<i64>> {
@@ -122,17 +140,17 @@ impl Capabilities {
         }
         let mut people = self.asked(recipients).await?;
         if !things.is_empty() {
-            people = self.seeing(invocation, &things, &people).await?;
+            people = self.seeing(by, &things, &people).await?;
         }
         for (_, file) in &files {
-            people = self.opening(invocation, file, &people).await?;
+            people = self.files.opening(by, file, &people).await?;
         }
         Ok(people)
     }
 
     async fn seeing(
         &self,
-        invocation: &Invocation,
+        by: &Invocation,
         about: &[(String, String)],
         asked: &[i64],
     ) -> CapabilityResult<Vec<i64>> {
@@ -140,11 +158,11 @@ impl Capabilities {
             .await
             .map_err(|_| CapabilityError::Unavailable)?;
         let audience = Audience {
-            tenant: &invocation.tenant,
-            plugin: &invocation.plugin,
-            digest: Some(&invocation.digest),
+            tenant: &by.tenant,
+            plugin: &by.plugin,
+            digest: Some(&by.digest),
         };
-        self.resources.require_seen(invocation, about).await?;
+        self.resources.require_seen(by, about).await?;
         let seeing = audience
             .who_sees(
                 &mut *self.db.acquire().await?,
@@ -159,7 +177,7 @@ impl Capabilities {
 
     pub(super) async fn noticed(
         &self,
-        invocation: &Invocation,
+        by: &Invocation,
         recipients: &[String],
         notice: &Notice,
     ) -> CapabilityResult<(u32, Effect)> {
@@ -177,18 +195,17 @@ impl Capabilities {
         if size > MAX_ARGUMENTS {
             return Err(CapabilityError::Limit("the arguments are too long".into()));
         }
-        let href = app_path(&invocation.plugin, &notice.path)?;
+        let href = app_path(&by.plugin, &notice.path)?;
         let titles: BTreeMap<String, String> = self
-            .texts_of(invocation, &notice.kind)
+            .texts_of(by, &notice.kind)
             .await?
             .into_iter()
             .map(|(language, text)| (language, filled(&text, &notice.arguments)))
             .collect();
         let title = titles.get("en").or_else(|| titles.values().next());
-        let people = self.audience(invocation, &notice.about, recipients).await?;
+        let people = self.audience(by, &notice.about, recipients).await?;
         let count = u32::try_from(people.len()).unwrap_or(u32::MAX);
-        self.allowance
-            .spend_many(invocation, Spent::Notice, count)?;
+        self.allowance.spend_many(by, Spent::Notice, count)?;
         let payload = json!({
             "recipients": people, "kind": notice.kind, "title": title, "titles": titles,
             "href": href,

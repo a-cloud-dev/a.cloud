@@ -56,11 +56,15 @@ pub struct Uploads {
 }
 
 impl Uploads {
-    pub(in crate::capabilities) fn new(blobs: AppBlobs) -> Self {
+    pub fn new(blobs: AppBlobs) -> Self {
         Self {
             blobs,
             reservations: Reservations::default(),
         }
+    }
+
+    pub(in crate::capabilities) const fn blobs(&self) -> &AppBlobs {
+        &self.blobs
     }
 
     pub async fn start(

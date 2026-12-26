@@ -64,7 +64,7 @@ pub async fn keep_files_in_their_zone(
     };
     let snapshot = match snapshot_unless_closed(&zone.cloud, request.uri().path()).await {
         Ok(Some(snapshot)) => snapshot,
-        Ok(None) => return next.run(request).await,
+        Ok(None) => return StatusCode::NOT_FOUND.into_response(),
         Err(error) => {
             tracing::error!(%error, "the network zones could not be read");
             let retry = [(header::RETRY_AFTER, BUSY_SECONDS)];

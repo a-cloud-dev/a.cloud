@@ -4,10 +4,7 @@ use sqlx::PgPool;
 use crate::support::{Chain, QUERY, SCOPE, STORE, TestResult, World, chain, spec, world};
 
 async fn switch_off(world: &World, plugin: &str) -> TestResult {
-    world
-        .plugins
-        .set_component_desired_enabled(plugin, false, None)
-        .await?;
+    world.plugins.installer.want(plugin, false, None).await?;
     Ok(())
 }
 
@@ -69,7 +66,7 @@ async fn turning_on_serves_again_without_another_step(db: PgPool) -> TestResult 
     let world = world(db)?;
     serving(&world).await?;
     switch_off(&world, "base").await?;
-    world.plugins.turn_component_on("base", None).await?;
+    world.plugins.installer.turn_on("base", None).await?;
     let active = world
         .active_generation(SCOPE)
         .await?
@@ -89,10 +86,11 @@ async fn going_back_works_while_an_app_is_off(db: PgPool) -> TestResult {
     world.approve(&next, QUERY, &chain.middle).await?;
     world.activate(&[&next, &chain.middle, &chain.base]).await?;
     switch_off(&world, "app").await?;
-    let revision = world.plugins.component_revision(SCOPE).await?;
+    let revision = world.plugins.generations.revision(SCOPE).await?;
     let back = world
         .plugins
-        .rollback_component_generation(&acloud_core::plugins::Rollback {
+        .generations
+        .roll_back(&acloud_core::plugins::Rollback {
             scope: SCOPE,
             generation: 1,
             expected_revision: revision,
@@ -109,19 +107,20 @@ async fn going_back_works_while_an_app_is_off(db: PgPool) -> TestResult {
 async fn an_off_app_is_removed_unless_another_one_needs_it(db: PgPool) -> TestResult {
     let world = world(db)?;
     serving(&world).await?;
-    let still_on = world.plugins.uninstall_component("app", None).await;
+    let still_on = world.plugins.installer.uninstall("app", None).await;
     assert!(still_on.is_err());
 
     switch_off(&world, "base").await?;
-    let needed = world.plugins.uninstall_component("base", None).await;
+    let needed = world.plugins.installer.uninstall("base", None).await;
     assert!(needed.is_err());
 
     switch_off(&world, "app").await?;
-    world.plugins.uninstall_component("app", None).await?;
-    assert!(world.plugins.get_plugin("app").await?.is_none());
+    world.plugins.installer.uninstall("app", None).await?;
+    assert!(world.plugins.inventory.plugin("app").await?.is_none());
     let active = world
         .plugins
-        .active_component_generation(SCOPE)
+        .generations
+        .active(SCOPE)
         .await?
         .ok_or("no generation")?;
     assert!(

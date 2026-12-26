@@ -1,5 +1,6 @@
 #![expect(clippy::expect_used)]
 
+use acloud_core::iam::By;
 use std::net::SocketAddr;
 
 use crate::support;
@@ -17,6 +18,7 @@ const NO_FILES: &[&str] = &[
     "/",
     "/up",
     "/.well-known/*",
+    "/204",
     "/about/*",
     "/account",
     "/account/agents/*",
@@ -123,7 +125,11 @@ async fn keep_files_in_the_vpn(cloud: &Cloud) {
         mask_metadata: false,
         allow_cross_zone_write_only: false,
     };
-    cloud.access.save_policies(&[files]).await.expect("policy");
+    cloud
+        .access
+        .save_policies(&By::System("test"), &[files])
+        .await
+        .expect("policy");
 }
 
 async fn status(

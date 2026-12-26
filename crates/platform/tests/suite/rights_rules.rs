@@ -66,7 +66,11 @@ pub(crate) async fn deny(env: &Env, user: i64, action: &str) {
         condition: Condition::Always,
         enabled: true,
     };
-    env.cloud.iam.create_rule(env.ada, &fields).await.unwrap();
+    env.cloud
+        .iam
+        .create_rule(&env.cloud.by(env.ada), &fields)
+        .await
+        .unwrap();
 }
 
 fn asked<'a>(id: &'a str) -> PeopleAsked<'a> {
@@ -242,7 +246,11 @@ async fn pages_stay_full_and_in_order_when_a_rule_hides_entries() {
             condition: Condition::Always,
             enabled: true,
         };
-        env.cloud.iam.create_rule(env.ada, &fields).await.unwrap();
+        env.cloud
+            .iam
+            .create_rule(&env.cloud.by(env.ada), &fields)
+            .await
+            .unwrap();
     }
 
     let mut pages = Vec::new();
@@ -277,9 +285,8 @@ async fn every_write_of_a_right_is_noted_for_the_answer_to_wait_for() {
 
     let (_, disabled) = noting_rights(set_disabled(&env, true)).await;
     let (_, ruled) = noting_rights(deny(&env, env.bob, "read")).await;
-    let (_, revoked) = noting_rights(plugins.revoke_component_capability(&grant, None)).await;
-    let (_, switched) =
-        noting_rights(plugins.set_component_desired_enabled(NOTES, false, None)).await;
+    let (_, revoked) = noting_rights(plugins.permissions.revoke(&grant, None)).await;
+    let (_, switched) = noting_rights(plugins.installer.want(NOTES, false, None)).await;
     let (_, password) = noting_rights(
         env.cloud
             .users

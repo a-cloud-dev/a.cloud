@@ -7,12 +7,13 @@ use axum::http::{HeaderValue, StatusCode, header};
 use axum::response::Response;
 use laravel::inertia::{self, Page};
 use laravel::prelude::*;
+use laravel::validation::ValidRequest;
 
 use serde_json::{Value, json};
 
 use crate::http::{Failure, Result};
-use crate::support::props::lazy_page;
 use crate::support::{Account, pictures};
+use crate::support::{by, props::lazy_page};
 
 const LOGO_UPLOAD_LIMIT: usize = 1024 * 1024;
 
@@ -61,8 +62,9 @@ async fn settings_data(cloud: Cloud) -> Result<Value> {
 pub async fn update(
     Authenticated(account): Authenticated<Account>,
     cloud: Inject<Cloud>,
-    Valid(input): Valid<SettingsInput>,
+    input: ValidRequest<SettingsInput>,
 ) -> Result<Redirect> {
+    let (input, arrived) = input.into_parts();
     let change = InstanceChange {
         name: input.name,
         language: input.language,
@@ -72,7 +74,13 @@ pub async fn update(
         link_password_required: input.link_password_required,
         nextcloud_clients: input.nextcloud_clients,
     };
-    cloud.instance.update(account.user.id, &change).await?;
+    cloud
+        .instance
+        .update(
+            &by::person(&cloud, account.user.id, by::client(&arrived)),
+            &change,
+        )
+        .await?;
 
     Ok(Redirect::back())
 }
