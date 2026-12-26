@@ -11,7 +11,7 @@ use crate::{
     capability::{Routed, Routes, Turn},
     convert::{malformed, optional, string, subject},
     directory, fault, files, live, notifications, outgoing, reading, search, servers, sql,
-    unavailable, webhooks, work,
+    unavailable, webhooks,
 };
 
 const FILES_LOOKED_AT_AGAIN_AFTER: Duration = Duration::from_secs(3);
@@ -173,7 +173,6 @@ impl PlatformSession for Session {
             "log" => access::log(invocation, function, args),
             "sql" => sql::call(&mut ready.transaction, function, args).await,
             "transactions" => sql::transaction(&mut ready.transaction, function, args).await,
-            "jobs" => work::jobs(&mut ready.transaction, function, args).await,
             "notifications" => notifications::call(&mut ready.transaction, function, args).await,
             "search" => search::call(&mut ready.transaction, function, args).await,
             name @ ("files" | "live") => {

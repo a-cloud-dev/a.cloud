@@ -5,10 +5,12 @@ use acloud_runtime::PlatformInterface;
 
 use super::READING;
 use crate::events::EventCall;
+use crate::jobs::JobCall;
 use crate::secrets::SecretCall;
 
 const ROUTED: &[(&str, &[(&str, bool)])] = &[
     ("secrets", SecretCall::FUNCTIONS),
+    ("jobs", JobCall::FUNCTIONS),
     ("events", EventCall::FUNCTIONS),
 ];
 
@@ -39,7 +41,6 @@ const CHANGING: &[(&str, &[&str])] = &[
         ],
     ),
     ("files", &["create", "replace", "set-preview"]),
-    ("jobs", &["cancel", "enqueue"]),
     (
         "live",
         &[

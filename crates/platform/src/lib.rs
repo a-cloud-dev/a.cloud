@@ -6,6 +6,7 @@ mod directory;
 mod events;
 mod files;
 mod http;
+mod jobs;
 mod live;
 mod notifications;
 mod outgoing;
@@ -19,7 +20,6 @@ mod sql;
 #[cfg(feature = "testing")]
 pub mod testing;
 mod webhooks;
-mod work;
 
 use std::sync::Arc;
 
@@ -53,7 +53,7 @@ pub const WIT: [(&str, &str); 21] = [
         "events",
         <events::Events as capability::Capability>::ABOUT.wit,
     ),
-    ("jobs", include_str!("../wit/jobs.wit")),
+    ("jobs", <jobs::Jobs as capability::Capability>::ABOUT.wit),
     ("notifications", include_str!("../wit/notifications.wit")),
     ("directory", include_str!("../wit/directory.wit")),
     ("search", include_str!("../wit/search.wit")),
@@ -115,6 +115,7 @@ impl Platform {
             routes: Arc::new([
                 Box::new(secrets::Secrets),
                 Box::new(events::Events),
+                Box::new(jobs::Jobs),
                 Box::new(http::Gateway::new(outbound)?),
             ]),
         }))
