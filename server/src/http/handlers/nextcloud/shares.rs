@@ -21,6 +21,7 @@ const REMOTE_SHARE: i64 = 6;
 const REMOTE_GROUP_SHARE: i64 = 9;
 const READ_ONLY: i32 = 1;
 const EVERYTHING: i32 = 31;
+const HIDDEN_PASSWORD: &str = "1";
 const WRONG_DATE: &str = "Invalid date. Format must be YYYY-MM-DD";
 
 #[laravel::query]
@@ -49,7 +50,7 @@ pub struct NewShare {
 #[serde(rename_all = "camelCase")]
 pub struct ShareChanges {
     permissions: Option<i32>,
-    password: Option<Password>,
+    password: Sometimes<Option<Password>>,
     expire_date: Sometimes<Option<String>>,
 }
 
@@ -153,10 +154,18 @@ pub async fn update(
     Valid(changes): Valid<ShareChanges>,
 ) -> laravel::Result<Response> {
     let user_id = client.user.id;
-    let password = match changes.password.as_ref().map(Password::as_str) {
-        Some("") => Change::Clear,
-        Some(password) => Change::Set(password),
-        None => Change::Keep,
+    let password = match &changes.password {
+        Sometimes::Missing => Change::Keep,
+        Sometimes::Present(None) => Change::Clear,
+        Sometimes::Present(Some(sent)) if sent.as_str().is_empty() => Change::Clear,
+        Sometimes::Present(Some(sent)) if sent.as_str() == HIDDEN_PASSWORD => {
+            match has_password(&cloud, user_id, id).await {
+                Ok(true) => Change::Keep,
+                Ok(false) | Err(Error::NotFound) => Change::Set(sent.as_str()),
+                Err(error) => return Err(error.into()),
+            }
+        }
+        Sometimes::Present(Some(sent)) => Change::Set(sent.as_str()),
     };
     let expires_at = match &changes.expire_date {
         Sometimes::Missing => Change::Keep,
@@ -189,6 +198,17 @@ pub async fn destroy(
         Err(Error::NotFound) => Ok(ocs.failure(404, "Wrong share ID, share does not exist")),
         Err(error) => Err(error.into()),
     }
+}
+
+async fn has_password(cloud: &Cloud, user_id: i64, id: i64) -> acloud_base::Result<bool> {
+    let share = sharing::found(cloud, user_id, id).await?;
+    Ok(matches!(
+        share.with,
+        SharedWith::Link {
+            has_password: true,
+            ..
+        }
+    ))
 }
 
 struct WrongDate;
@@ -327,8 +347,8 @@ fn grantee_fields(with: &SharedWith) -> Value {
             "share_type": LINK_SHARE,
             "token": token,
             "url": format!("{}/s/{token}", laravel::config().app.url),
-            "share_with": if *has_password { Value::String("1".to_owned()) } else { Value::Null },
-            "password": if *has_password { Value::String("1".to_owned()) } else { Value::Null },
+            "share_with": if *has_password { Value::String(HIDDEN_PASSWORD.to_owned()) } else { Value::Null },
+            "password": if *has_password { Value::String(HIDDEN_PASSWORD.to_owned()) } else { Value::Null },
             "share_with_displayname": "(Shared link)",
             "send_password_by_talk": false,
         }),

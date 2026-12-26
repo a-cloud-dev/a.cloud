@@ -51,6 +51,15 @@ impl<'a> Owner<'a> {
         listed.assert_ok();
         listed.json()["ocs"]["data"].clone()
     }
+
+    async fn opens(&self, token: &str, password: &str) -> bool {
+        let answer = self
+            .app
+            .post(format!("/s/{token}/unlock"))
+            .json(json!({ "password": password }))
+            .await;
+        answer.status().is_redirection()
+    }
 }
 
 fn text<'a>(share: &'a serde_json::Value, field: &str) -> &'a str {
@@ -103,4 +112,60 @@ async fn a_date_that_is_none_changes_nothing_and_an_empty_one_ends_the_limit(app
         alice.change(id, &[form]).await.assert_ok();
         assert_eq!(alice.all().await[0]["expiration"], expected, "{form:?}");
     }
+}
+
+#[laravel::test(app = support::app)]
+async fn a_link_keeps_its_password_when_a_phone_sends_the_shown_one_back(app: Application) {
+    let alice = Owner::with_docs(&app).await.expect("a folder");
+    let first = "harbour light 42";
+    alice.link(&[("password", first)]).await.assert_ok();
+    let link = alice.all().await[0].clone();
+    let (id, token, shown) = (
+        text(&link, "id"),
+        text(&link, "token"),
+        text(&link, "password"),
+    );
+    assert!(alice.opens(token, first).await);
+    assert!(!shown.is_empty() && shown != first);
+
+    let as_ios_sends_it = [
+        ("permissions", "1"),
+        ("password", shown),
+        ("expireDate", ""),
+        ("hideDownload", "false"),
+    ];
+    alice.change(id, &as_ios_sends_it).await.assert_ok();
+
+    assert!(alice.opens(token, first).await);
+    assert!(!alice.opens(token, shown).await);
+}
+
+#[laravel::test(app = support::app)]
+async fn the_password_of_a_link_is_changed_and_an_empty_one_takes_it_away(app: Application) {
+    let alice = Owner::with_docs(&app).await.expect("a folder");
+    let first = "harbour light 42";
+    alice.link(&[("password", first)]).await.assert_ok();
+    let link = alice.all().await[0].clone();
+    let (id, token) = (text(&link, "id"), text(&link, "token"));
+
+    let second = "another light 43";
+    let changed = alice.change(id, &[("password", second)]).await;
+    changed.assert_ok();
+    assert!(alice.opens(token, second).await);
+    assert!(!alice.opens(token, first).await);
+
+    alice.change(id, &[("permissions", "1")]).await.assert_ok();
+    assert!(!alice.all().await[0]["password"].is_null());
+    alice.change(id, &[("password", "")]).await.assert_ok();
+    assert!(alice.all().await[0]["password"].is_null());
+}
+
+#[laravel::test(app = support::app)]
+async fn the_shown_text_is_no_password_for_a_link_without_one(app: Application) {
+    let alice = Owner::with_docs(&app).await.expect("a folder");
+    alice.link(&[]).await.assert_ok();
+    let link = alice.all().await[0].clone();
+
+    let answer = alice.change(text(&link, "id"), &[("password", "1")]).await;
+    answer.assert_status(400);
 }
