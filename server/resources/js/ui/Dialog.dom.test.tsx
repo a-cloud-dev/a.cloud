@@ -36,7 +36,7 @@ function Controlled({ removeTrigger }: { removeTrigger: boolean }) {
           Open
         </button>
       )}
-      <Dialog open={open} onOpenChange={setOpen} title="Question">
+      <Dialog open={open} onClose={() => setOpen(false)} title="Question">
         <button type="button" id="inside" onClick={() => setUsed(true)}>
           Use
         </button>
@@ -74,7 +74,7 @@ function Asking() {
       <button type="button" id="trigger" onClick={() => setOpen(true)}>
         Open
       </button>
-      <Dialog open={open} onOpenChange={setOpen} title="Name">
+      <Dialog open={open} onClose={() => setOpen(false)} title="Name">
         <input autoFocus id="name" />
         <button type="button" id="done" onClick={() => setOpen(false)}>
           Done

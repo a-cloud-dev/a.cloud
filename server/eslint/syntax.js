@@ -77,6 +77,13 @@ export const ownWordSelectors = [
   },
 ]
 
+export const dialogSelectors = [
+  {
+    selector: "JSXElement[openingElement.name.name='Dialog'] JSXOpeningElement[name.name=/^(form|Form)$/]",
+    message: 'A dialog that asks for fields and saves them is FormDialog from @/ui. It sends the visit, says errors at their fields and closes.',
+  },
+]
+
 const CONTROLS = '/^(Button|IconButton|IconLink|ToolbarButton|SplitAction)$/'
 
 export const controlSelectors = [

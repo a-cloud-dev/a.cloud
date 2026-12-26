@@ -61,7 +61,7 @@ export function ImportDialog({ onClose }: { onClose: () => void }) {
     }
   }
   return (
-    <Dialog open onOpenChange={(open) => (open ? undefined : onClose())} title={t('admin.import.title')} description={t('admin.import.lead')} width={720}>
+    <Dialog onClose={onClose} title={t('admin.import.title')} description={t('admin.import.lead')} width={720}>
       {step.kind === 'edit' ? (
         <div className="grid gap-3">
           <p className="text-sm text-muted-foreground">{t('admin.import.columns')}</p>

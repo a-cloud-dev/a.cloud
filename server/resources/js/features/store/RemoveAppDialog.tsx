@@ -1,7 +1,6 @@
 import { router } from '@inertiajs/react'
 import { useState } from 'react'
 import { useT } from '@/i18n'
-import { Button } from '@/ui/Button'
 import { Callout } from '@/ui/Callout'
 import { Dialog } from '@/ui/Dialog'
 import { RadioList } from '@/ui/RadioList'
@@ -15,17 +14,9 @@ export function RemoveAppDialog({ id, name, onClose }: { id: string; name: strin
   const remove = () => router.delete(choice === 'delete' ? `${address}?data=delete` : address, { onFinish: onClose })
   return (
     <Dialog
-      open
-      onOpenChange={(open) => (open ? undefined : onClose())}
+      onClose={onClose}
       title={t('store.remove.title', { name })}
-      actions={
-        <>
-          <Button onClick={onClose}>{t('common.cancel')}</Button>
-          <Button variant={choice === 'delete' ? 'danger' : 'filled'} onClick={remove}>
-            {choice === 'delete' ? t('store.remove.confirmDelete', { name }) : t('store.uninstall')}
-          </Button>
-        </>
-      }
+      confirm={{ label: choice === 'delete' ? t('store.remove.confirmDelete', { name }) : t('store.uninstall'), run: remove, danger: choice === 'delete' }}
     >
       <div className="grid gap-3">
         <RadioList<Choice>

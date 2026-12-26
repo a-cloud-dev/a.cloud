@@ -15,8 +15,7 @@ export function LinkDialog({ initial, canRemove, onApply, onRemove, onClose }: P
   const invalid = value.trim().length > 0 && href === null
   return (
     <Dialog
-      open
-      onOpenChange={(open) => (open ? undefined : onClose())}
+      onClose={onClose}
       title={t('rt.link.title')}
       width={460}
       actions={

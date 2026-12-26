@@ -273,3 +273,15 @@ describe('the words of ui', () => {
     expect(await lint(props('confirmLabel'), 'resources/js/ui/Sample.tsx')).toEqual([])
   })
 })
+
+describe('dialogs', () => {
+  const asks = "import { Dialog } from '@/ui/Dialog'\nexport const A = () => <Dialog title=\"a\" onClose={() => undefined}><form /></Dialog>\n"
+
+  test('a dialog with fields is not built by hand', async () => {
+    expect(await lint(asks, feature)).toEqual([expect.stringContaining('FormDialog')])
+  })
+
+  test('the invitation shows what the server answered and may', async () => {
+    expect(await lint(asks, 'resources/js/features/admin/users/InviteDialog.tsx')).toEqual([])
+  })
+})

@@ -69,8 +69,7 @@ export function TransferDialog({ entries, mode, startId, onClose }: Props) {
   }
   return (
     <Dialog
-      open
-      onOpenChange={(open) => (open ? undefined : onClose())}
+      onClose={onClose}
       title={mode === 'move' ? t.plural('files.move.title', entries.length) : t.plural('files.copy.title', entries.length)}
       width={480}
       actions={<Button onClick={onClose}>{t('common.cancel')}</Button>}

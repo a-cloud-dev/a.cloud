@@ -80,7 +80,7 @@ function Opened({ plugin, opened: { action, entry }, close }: { plugin: string; 
   const restore = (version: number, done: () => void) =>
     void httpApi.restoreGivenVersion(plugin, entry.id, version).then(done, notifyFailure)
   return (
-    <Dialog open onOpenChange={(open) => !open && close()} title={entry.name}>
+    <Dialog onClose={close} title={entry.name}>
       {action === 'versions' ? (
         <VersionList entry={entry} restore={restore} />
       ) : (

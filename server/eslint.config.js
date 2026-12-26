@@ -23,6 +23,7 @@ import {
   appSyntax,
   arbitrarySelectors,
   controlSelectors,
+  dialogSelectors,
   domGlobals,
   domSelectors,
   effectSelectors,
@@ -48,6 +49,8 @@ const base = {
     'no-restricted-imports': ['error', { paths: ROUTER_BANS, patterns: patterns([deepFeature]) }],
   },
 }
+
+const ANSWERED_DIALOGS = ['resources/js/features/admin/users/InviteDialog.tsx', 'resources/js/features/security/ConfirmDialog.tsx']
 
 export default tseslint.config(
   { ignores: ['node_modules/**', 'resources/e2e-plugins/fixtures/**', 'resources/e2e-plugins/plugins/*.js', 'resources/js/remote/realm/launcher.js', 'resources/js/remote/surface/boot.js', 'resources/js/remote/surface/seal.js', 'resources/e2e-plugins/surface/**', 'public/**', 'target/**', 'gallery-dist/**', 'test-results/**', 'resources/js/types/api.ts', 'resources/js/ui/icons.generated.ts', 'eslint/fixtures/**', 'scripts/*.mjs'] },
@@ -106,6 +109,10 @@ export default tseslint.config(
   },
   {
     files: ['resources/js/features/**/*.tsx', 'resources/js/pages/**/*.tsx', 'resources/js/layouts/**/*.tsx', 'resources/js/apps/**/*.tsx'],
+    rules: { 'no-restricted-syntax': ['error', ...appSyntax, ...rawSelectors, ...arbitrarySelectors, ...surfaceSelectors, ...controlSelectors, ...dialogSelectors] },
+  },
+  {
+    files: ANSWERED_DIALOGS,
     rules: { 'no-restricted-syntax': ['error', ...appSyntax, ...rawSelectors, ...arbitrarySelectors, ...surfaceSelectors, ...controlSelectors] },
   },
   {

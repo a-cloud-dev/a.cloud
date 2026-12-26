@@ -39,10 +39,7 @@ export function InstallDialog({ id, name, offer, isUpdate, onClose }: Props) {
   const users = offer.connections.filter((view) => view.edge.consumer !== id && !view.isTurnedOff)
   return (
     <Dialog
-      open
-      onOpenChange={(open) => {
-        if (!open) onClose()
-      }}
+      onClose={onClose}
       title={t(isUpdate ? 'store.updateTitle' : 'store.installTitle', { name })}
       description={offer.blocked === null ? t('store.installLead') : undefined}
       cross="cancel"

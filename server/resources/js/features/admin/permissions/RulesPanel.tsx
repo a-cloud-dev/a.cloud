@@ -15,7 +15,6 @@ import { openRow, useListKeys } from '@/ui/hooks/useListKeys'
 import { ActionCell, ActionHead, Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/ui/Table'
 import { closes } from '@/ui/closes'
 import type { IamRuleView } from '@/types/api'
-import type { RuleErrors } from './fieldErrors'
 import { draftOf, requestOf, type Data } from './model'
 import { RuleDialog } from './RuleDialog'
 import { actionsText, scopeText, whenText, whoText } from './ruleText'
@@ -28,7 +27,7 @@ export function RulesPanel({ data, highlight }: { data: Data; highlight: number 
   const [dialog, setDialog] = useState<Dialog>(null)
   useListKeys()
   function toggle(rule: IamRuleView, enabled: boolean): void {
-    const refused = (errors: RuleErrors) => notifyError(serverError(t, Object.values(errors)[0]) ?? t('error.generic'))
+    const refused = (errors: Record<string, string>) => notifyError(serverError(t, Object.values(errors)[0]) ?? t('error.generic'))
     router.put(`/admin/iam/rules/${rule.id}`, requestOf({ ...draftOf(rule, data), enabled }), { preserveScroll: true, only: ['rules'], onError: refused })
   }
   function remove(rule: IamRuleView): void {

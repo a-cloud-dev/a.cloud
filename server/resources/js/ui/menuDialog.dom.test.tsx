@@ -31,7 +31,7 @@ function Page({ nested }: { nested: boolean }) {
   return (
     <main tabIndex={-1}>
       <Menu trigger={<button>More</button>} entries={nested ? [{ id: 'page', label: 'Page', submenu: [move] }] : [move]} />
-      <Dialog open={open} onOpenChange={setOpen} title="Move the page" cross="close" />
+      <Dialog open={open} onClose={() => setOpen(false)} title="Move the page" cross="close" />
     </main>
   )
 }

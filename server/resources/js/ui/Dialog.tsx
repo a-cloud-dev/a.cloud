@@ -1,29 +1,34 @@
 import type { ReactNode } from 'react'
+import { useT } from '@/i18n'
+import { Button } from './Button'
 import { Dialog as Root, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from './shadcn/dialog'
 import { keepOpenOnToast } from './shadcn/toasts'
 import { useIsPhone } from './hooks/useMediaQuery'
 import { useReturnFocus } from './hooks/useReturnFocus'
 
-type Props = {
-  open: boolean
-  onOpenChange: (open: boolean) => void
+type Confirm = { label: string; run: () => void; disabled?: boolean; danger?: boolean }
+
+export type DialogProps = {
+  open?: boolean
+  onClose: () => void
   title: string
   description?: string
   note?: string
   cross?: 'close' | 'cancel'
   children?: ReactNode
+  confirm?: Confirm
   actions?: ReactNode
-  secondary?: ReactNode
   width?: number
   fullOnPhone?: boolean
   focusFirstField?: boolean
 }
 
-export function Dialog({ open, onOpenChange, title, description, note, cross, children, actions, secondary, width, fullOnPhone, focusFirstField = true }: Props) {
+export function Dialog({ open = true, onClose, title, description, note, cross, children, confirm, actions, width, fullOnPhone, focusFirstField = true }: DialogProps) {
   const full = useIsPhone() && fullOnPhone === true
   const focus = useReturnFocus()
+  const buttons = confirm ? <ConfirmButtons {...confirm} onCancel={onClose} /> : actions
   return (
-    <Root open={open} onOpenChange={onOpenChange}>
+    <Root open={open} onOpenChange={(next) => (next ? undefined : onClose())}>
       <DialogContent
         cross={cross}
         className={full ? 'top-0 left-0 h-dvh max-h-dvh w-full max-w-none translate-x-0 translate-y-0 content-start rounded-none border-0' : undefined}
@@ -42,12 +47,29 @@ export function Dialog({ open, onOpenChange, title, description, note, cross, ch
           {description ? <DialogDescription>{description}</DialogDescription> : null}
         </DialogHeader>
         {children ? <div className="min-w-0">{children}</div> : null}
-        {actions ? <DialogFooter>{secondary ? <div className="sm:mr-auto">{secondary}</div> : null}{actions}</DialogFooter> : null}
+        {buttons ? <DialogFooter>{buttons}</DialogFooter> : null}
       </DialogContent>
     </Root>
   )
 }
 
-export function DialogActions({ children }: { children: ReactNode }) {
-  return <DialogFooter>{children}</DialogFooter>
+function ConfirmButtons({ label, run, disabled, danger, onCancel }: Confirm & { onCancel: () => void }) {
+  const t = useT()
+  return (
+    <>
+      <Button onClick={onCancel}>{t('common.cancel')}</Button>
+      <Button variant={danger ? 'danger' : 'filled'} disabled={disabled} onClick={run}>
+        {label}
+      </Button>
+    </>
+  )
+}
+
+export function DialogActions({ secondary, children }: { secondary?: ReactNode; children: ReactNode }) {
+  return (
+    <DialogFooter>
+      {secondary ? <div className="sm:mr-auto">{secondary}</div> : null}
+      {children}
+    </DialogFooter>
+  )
 }

@@ -1,8 +1,9 @@
 import { act, useState, type ReactNode } from 'react'
 import { beforeEach, expect, test, vi } from 'vitest'
-import type { AdminUser } from '@/types/api'
+import type { AdminUser, TeamFolderView } from '@/types/api'
 import { answerErrors, answerWith, control, draw, field, press, startPage, type } from '@/test-page'
 import type { UserDialog } from './adminDialogState'
+import { TeamFolderDialog } from './TeamFolderDialog'
 import { TeamFoldersView } from './TeamFoldersView'
 import { UserDialogs } from './UserDialogs'
 
@@ -92,6 +93,19 @@ test('cancel closes without sending', async () => {
 
   expect(seen).toEqual([])
   expect(document.querySelector('[role="dialog"]')).toBeNull()
+})
+
+const FOLDER: TeamFolderView = { id: 3, name: 'Design', nodeId: 9, quotaBytes: 2_000_000_000, used: 0, trashed: 0, deletedAt: null, groups: [] }
+
+test('a refused name of a team folder stands at its field and the dialog stays', async () => {
+  const seen = answerWith(() => answerErrors({ name: 'already_exists' }))
+  await draw(<TeamFolderDialog folder={FOLDER} groups={[]} onClose={() => undefined} />)
+  await type('Folder name', 'Sales')
+  await send()
+
+  expect(seen[0]).toMatchObject({ method: 'put', url: expect.stringContaining('/admin/team-folders/3'), data: { name: 'Sales', quotaBytes: 2_000_000_000 } })
+  expect(errorAt('Folder name')).toBe('That name is already taken')
+  expect(field('Folder name').value).toBe('Sales')
 })
 
 test('a team folder is created with its quota in bytes, a refused name stands at its field', async () => {

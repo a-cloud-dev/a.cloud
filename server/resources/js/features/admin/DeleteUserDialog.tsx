@@ -2,7 +2,6 @@ import { Suspense, useState } from 'react'
 import { router } from '@inertiajs/react'
 import type { AdminUser, DeletionMode, TeamFolderView } from '@/types/api'
 import { useT } from '@/i18n'
-import { Button } from '@/ui/Button'
 import { Dialog } from '@/ui/Dialog'
 import { SelectField } from '@/ui/Fields'
 import { RadioList } from '@/ui/RadioList'
@@ -28,20 +27,10 @@ export function DeleteUserDialog({ user, users, teams, onClose }: Props) {
     })
   return (
     <Dialog
-      open
-      onOpenChange={(open) => {
-        if (!open) onClose()
-      }}
+      onClose={onClose}
       title={t('admin.users.deleteTitle', { name: user.displayName })}
       description={t('admin.users.deleteBody')}
-      actions={
-        <>
-          <Button onClick={onClose}>{t('common.cancel')}</Button>
-          <Button variant="danger" disabled={!ready} onClick={remove}>
-            {t('admin.users.delete')}
-          </Button>
-        </>
-      }
+      confirm={{ label: t('admin.users.delete'), run: remove, disabled: !ready, danger: true }}
     >
       <div className="grid gap-4">
         <Suspense fallback={<p className="text-sm text-muted-foreground">{t('common.loading')}</p>}>

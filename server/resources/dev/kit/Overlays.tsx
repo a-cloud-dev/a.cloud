@@ -58,10 +58,10 @@ export function Overlays() {
           <Button variant="outlined" onClick={() => setOpened('drawer')}>Open drawer</Button>
           <Button variant="outlined" onClick={() => setOpened('picker')}>Pick a file</Button>
         </Row>
-        <Dialog open={opened === 'dialog'} onOpenChange={close} title="Invite someone" description="They get a link by mail." cross="close" actions={<><Button onClick={close}>Cancel</Button><Button variant="filled" onClick={close}>Invite</Button></>}>
+        <Dialog open={opened === 'dialog'} onClose={close} title="Invite someone" description="They get a link by mail." cross="close" confirm={{ label: 'Invite', run: close }}>
           <TextField label="Mail address" />
         </Dialog>
-        <Drawer open={opened === 'drawer'} onOpenChange={close} title="Details" side="right"><p className="p-4 text-sm">Details on a narrow screen.</p></Drawer>
+        <Drawer open={opened === 'drawer'} onClose={close} title="Details" side="right"><p className="p-4 text-sm">Details on a narrow screen.</p></Drawer>
         {opened === 'picker' ? <FileNodePicker title="Attach a file" placeholder="Search your files" emptyText="No matching files" nothingYet="No files yet" search={async (query) => [{ id: 1, name: `${query}.pdf`, mime: 'application/pdf' }]} onPick={close} onClose={close} /> : null}
       </Cell>
       <Cell title="Tooltip">

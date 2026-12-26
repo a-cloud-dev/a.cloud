@@ -34,8 +34,7 @@ export function ProviderDialog({ initial, id, callback, onClose }: Props) {
   }
   return (
     <Dialog
-      open
-      onOpenChange={(open) => (open ? undefined : onClose())}
+      onClose={onClose}
       title={id === null ? t('admin.sso.new') : t('admin.sso.edit')}
       description={t('admin.sso.dialogBody')}
       width={640}

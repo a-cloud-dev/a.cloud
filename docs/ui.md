@@ -52,9 +52,9 @@ Props are listed in full. The props listed after "new" were added for the shadcn
 | | `SplitAction` | `icon`, `label`, `disabled`, `onClick`, `menuLabel`, `entries` |
 | | `RoundAction` | `icon`, `label`; the main action of a page on a phone. A scrolling list takes `ROUND_ACTION_ROOM` for the room below its last row |
 | | `StarButton`, `SortButton`, `ExpandButton`, `HotspotButton` | One button per state that apps share: favourite, sorted column, open row, area on a page |
-| Dialogs | `Dialog` | `open`, `onOpenChange`, `title`, `description`, `closeLabel`, `width`, `actions`, `secondary`, `children` |
-| | `DialogActions` | |
-| | `FormDialog` | `title`, `description`, `submit`, `done` (the notice after saving), `action`, `method`, `transform`, `width`, `onClose`, `children(error)`. Asks for a few fields and saves them with one Inertia visit; an error of the server stands at its field, any other above the buttons. Call `error(name)` while drawing the children, not inside a component of theirs |
+| Dialogs | `Dialog` | `open` (true when left out), `onClose`, `title`, `description`, `cross` (`close`, `cancel`), `width`, `confirm` (`label`, `run`, `disabled`, `danger`: draws Cancel and the one button) or `actions` for any other buttons, `children` |
+| | `DialogActions` | `secondary`, `children`; the buttons inside a form of a dialog |
+| | `FormDialog` | `title`, `description`, `submit`, `ready` (false while something is missing), `done` (the notice after saving), `action`, `method`, `transform`, `only` (the props the answer brings), `secondary`, `width`, `onClose`, `children(error)`. Asks for a few fields and saves them with one Inertia visit; an error of the server stands at its field, any other above the buttons. Call `error(name)` while drawing the children, not inside a component of theirs |
 | | `FullscreenDialog` | `label`, `onClose`, `onKeyDown`, `children` |
 | Popups | `Popover` | `trigger`, `anchor` (an element) or `target` (an element, a rectangle or a point), `open`, `onOpenChange`, `side`, `align`, `size` (`fit`, `match`, `narrow`, `menu`, `panel`, `wide`), `padding` (`none`, `list`, `normal`, `roomy`), `focus` (`move`, `keep`), `restoreFocus`, `role`, `label` |
 | In place | `InlineConfirm` | `title`, `description`, `confirmLabel`, `cancelLabel`, `danger`, `busy`, `onConfirm`, `onCancel` |

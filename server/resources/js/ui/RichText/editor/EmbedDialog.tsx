@@ -34,8 +34,7 @@ export function EmbedDialog({ kind, sources, onPick, onClose }: Props) {
   const none = text !== null && files.length === 0 && issues.length === 0
   return (
     <Dialog
-      open
-      onOpenChange={(open) => (open ? undefined : onClose())}
+      onClose={onClose}
       title={kind === 'file' ? t('rt.file.title') : t('rt.issue.title')}
       width={520}
       cross="cancel"

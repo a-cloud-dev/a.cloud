@@ -66,7 +66,7 @@ export function Overlays() {
       <OpenWithHost />
       <Arrivals />
       {overlay === 'palette' ? <palette.View /> : null}
-      {overlay === 'help' ? <HotkeyHelp open onOpenChange={(next) => openOverlay(next ? 'help' : null)} /> : null}
+      {overlay === 'help' ? <HotkeyHelp onClose={() => openOverlay(null)} /> : null}
     </Suspense>
   )
 }

@@ -32,8 +32,7 @@ export function AccessDialog(props: AccessDialogProps) {
   )
   return (
     <Dialog
-      open
-      onOpenChange={(open) => (open ? undefined : onClose())}
+      onClose={onClose}
       title={props.title}
       description={props.description}
       width={props.link ? 560 : 520}
