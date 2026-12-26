@@ -1323,7 +1323,7 @@ endpoints = [
   "POST /ai/block/action",
 ]
 tests = [
-  "server/tests/m3_extensions_ai.rs::ai_block_export_creates_real_drive_csv_and_respects_zone_policy",
+  "server/tests/ai_export.rs::ai_block_export_creates_real_drive_csv_and_respects_zone_policy",
   "server/resources/js/features/ai/AiBlockView.test.tsx::renders entity card with metadata and open button",
 ]
 [feature.ui]
