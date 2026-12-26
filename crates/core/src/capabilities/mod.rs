@@ -29,6 +29,7 @@ mod server_admin;
 mod servers;
 mod settings;
 mod signing;
+#[cfg(feature = "testing")]
 pub(crate) use purge::APP_DATA;
 pub use purge::purge_app;
 mod staged;

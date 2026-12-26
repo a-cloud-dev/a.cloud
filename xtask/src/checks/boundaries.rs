@@ -6,7 +6,7 @@ use crate::repo::{Repo, is_vendored, line_of};
 use crate::report::{Findings, Violation};
 use std::collections::BTreeMap;
 
-const SQL_FIX: &str = "move the query into the crate that owns the table as a function and call that function; SQL lives only in crates/base, crates/files, crates/store and crates/core.";
+const SQL_FIX: &str = "move the query into the crate that owns the table as a function and call that function; SQL lives only in the crates AGENTS.md names for it.";
 const SQL_VERBS: &[&str] = &[
     "SELECT ",
     "INSERT INTO ",
