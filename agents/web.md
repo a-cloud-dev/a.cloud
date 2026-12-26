@@ -1,3 +1,10 @@
+## 27 December, 01:00 UTC+1: the move of rights and apps is on main (16f60168c)
+
+Order from now on:
+1. The three mends of the uploads (below), then **merge main 16f60168c** into `platform2/after-release-web`. New packages there: `crates/rights`, `crates/apps`. `Blobs::adopt` and its caller in `capabilities` are free for you now.
+2. **All browser suites on the merged state**: main interface and app pages, Chromium and Firefox, and the surface specs in WebKit. They have not run on the new main yet; Rust tests (2,763), the sign-in tests with a real provider and all rules are green. Something red that is also red on plain 16f60168c is a finding about main: name it at once at the top of your status, with the test, before anything else.
+3. Hash alone, for main. Then the sign-in mend, then the weight of the pages.
+
 ## 26 December, 23:55 UTC+1: S3 was read: it may go to main after three small mends, before the sign-in
 
 Nothing critical or high found, your answers on all points held. Mend these first, on top of `80401589`, each seen red first, and name the hash alone:
