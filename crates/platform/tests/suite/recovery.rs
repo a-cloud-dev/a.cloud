@@ -1,7 +1,9 @@
 use acloud_core::capabilities::CapabilityError;
+use acloud_core::testing::holds::hold_written;
 use acloud_core::testing::plugin_sql as stmt;
 use acloud_core::testing::plugin_store as store;
 use std::sync::Arc;
+use std::time::Duration;
 
 use acloud_core::backup::AppKey;
 use acloud_core::capabilities::sql::{SqlHost, SqlLimits};
@@ -109,4 +111,19 @@ async fn a_write_that_arrives_after_the_removal_is_refused() {
 
     assert!(written.is_err());
     assert!(kept.is_empty());
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn a_busy_app_can_still_be_switched_off() {
+    let env = Env::new().await;
+    let writing = hold_written(&env.cloud.db, NOTES).await.unwrap();
+
+    let switched = env
+        .cloud
+        .plugins
+        .set_component_desired_enabled(NOTES, false, None);
+    let done = tokio::time::timeout(Duration::from_secs(8), switched).await;
+
+    writing.rollback().await.unwrap();
+    assert!(matches!(done, Ok(Ok(_))), "{done:?}");
 }

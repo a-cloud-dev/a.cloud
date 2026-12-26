@@ -154,7 +154,7 @@ pub(super) async fn set_desired_on(
     actor: Option<i64>,
 ) -> Result<()> {
     let found: Option<bool> = sqlx::query_scalar(
-        "SELECT enabled FROM plugins WHERE id = $1 AND runtime = 'component' FOR UPDATE",
+        "SELECT enabled FROM plugins WHERE id = $1 AND runtime = 'component' FOR NO KEY UPDATE",
     )
     .bind(plugin)
     .fetch_optional(&mut *tx)
