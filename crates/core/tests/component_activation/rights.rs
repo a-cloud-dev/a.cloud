@@ -210,7 +210,7 @@ async fn renewals_held_up_by_a_lock_keep_no_connections(db: PgPool) -> TestResul
 
 #[sqlx::test]
 async fn changes_held_up_by_a_lock_leave_nothing_waiting(db: PgPool) -> TestResult {
-    let stage = staged(db.clone()).await?;
+    let _stage = staged(db.clone()).await?;
     let own = PgPoolOptions::new()
         .max_connections(POOL)
         .connect_with((*db.connect_options()).clone())

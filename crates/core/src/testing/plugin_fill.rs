@@ -27,6 +27,18 @@ pub struct Fill<'a> {
     pub count: i32,
 }
 
+pub async fn installed_stub(db: &PgPool, plugin: &str) -> Result<()> {
+    sqlx::query(
+        "INSERT INTO plugins (id, version, runtime, manifest_json, installed_at, updated_at)
+         VALUES ($1, '1.0.0', 'component', jsonb_build_object('name', $1), 0, 0)
+         ON CONFLICT (id) DO NOTHING",
+    )
+    .bind(plugin)
+    .execute(db)
+    .await?;
+    Ok(())
+}
+
 pub async fn fill_resources(db: &PgPool, fill: &Fill<'_>) -> Result<()> {
     sqlx::query(
         "INSERT INTO plugin_resources
@@ -59,6 +71,7 @@ pub async fn fill_resources(db: &PgPool, fill: &Fill<'_>) -> Result<()> {
 }
 
 pub async fn add_managed_resource(db: &PgPool, plugin: &str, id: &str, user: i64) -> Result<i64> {
+    installed_stub(db, plugin).await?;
     let number = sqlx::query_scalar(
         "INSERT INTO plugin_resources
          (tenant, plugin_id, kind, resource_id, shared, created_at)

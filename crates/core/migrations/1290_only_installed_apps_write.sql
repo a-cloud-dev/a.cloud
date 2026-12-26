@@ -21,7 +21,7 @@ BEGIN
 END $$;
 
 CREATE TRIGGER only_installed_apps_write BEFORE INSERT ON plugin_work
-    FOR EACH ROW EXECUTE FUNCTION refuse_row_of_absent_plugin();
+    FOR EACH ROW WHEN (NEW.plugin_id <> 'platform') EXECUTE FUNCTION refuse_row_of_absent_plugin();
 
 CREATE TRIGGER only_installed_apps_write BEFORE INSERT ON plugin_job_schedules
     FOR EACH ROW EXECUTE FUNCTION refuse_row_of_absent_plugin();
