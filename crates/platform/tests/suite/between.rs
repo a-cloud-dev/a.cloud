@@ -1,3 +1,4 @@
+use acloud_core::iam::By;
 use std::time::Duration;
 
 use acloud_core::iam::{Condition, Effect, RuleFields};
@@ -54,7 +55,11 @@ async fn a_grant_revoked_between_two_calls_of_one_request_stops_the_second() {
 
     let revoke = async {
         let plugins = &env.cloud.plugins;
-        plugins.permissions.revoke(&grant, None).await.unwrap();
+        plugins
+            .permissions
+            .revoke(&grant, &By::System("test"))
+            .await
+            .unwrap();
     };
     let (before, after) = around_a_change(&env, env.ada, &["get", "label"], revoke).await;
 

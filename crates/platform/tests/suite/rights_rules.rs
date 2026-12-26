@@ -2,6 +2,7 @@ use acloud_base::rights::noting_rights;
 use acloud_core::capabilities::{
     CapabilityError, LiveSubject, PeopleAsked, Principal, Resource, Watcher,
 };
+use acloud_core::iam::By;
 use acloud_core::iam::{Condition, Effect, RuleFields};
 use acloud_core::plugins::ComponentGrant;
 use acloud_core::testing::rights::raising_tables;
@@ -285,8 +286,9 @@ async fn every_write_of_a_right_is_noted_for_the_answer_to_wait_for() {
 
     let (_, disabled) = noting_rights(set_disabled(&env, true)).await;
     let (_, ruled) = noting_rights(deny(&env, env.bob, "read")).await;
-    let (_, revoked) = noting_rights(plugins.permissions.revoke(&grant, None)).await;
-    let (_, switched) = noting_rights(plugins.installer.want(NOTES, false, None)).await;
+    let (_, revoked) = noting_rights(plugins.permissions.revoke(&grant, &By::System("test"))).await;
+    let (_, switched) =
+        noting_rights(plugins.installer.want(NOTES, false, &By::System("test"))).await;
     let (_, password) = noting_rights(
         env.cloud
             .users

@@ -1,4 +1,5 @@
 use acloud_core::backup::AppKey;
+use acloud_core::iam::By;
 use acloud_core::plugins::{ComponentGrant, ComponentHop, Cutover};
 use serde_json::json;
 use sqlx::PgPool;
@@ -81,9 +82,13 @@ async fn populate(world: &World) -> TestResult<Chain> {
         world
             .plugins
             .installer
-            .trust_authority(&authority_of("base"), trusted, None)
+            .trust_authority(&authority_of("base"), trusted, &By::System("test"))
             .await?;
-        world.plugins.installer.want("base", trusted, None).await?;
+        world
+            .plugins
+            .installer
+            .want("base", trusted, &By::System("test"))
+            .await?;
     }
     let holder = world
         .stage(spec("holder").manifest(json!({"capabilities": {"scopes": [BLOBS]}})))
@@ -97,7 +102,7 @@ async fn populate(world: &World) -> TestResult<Chain> {
     world
         .plugins
         .permissions
-        .grant(&grant, &holder.digest, None)
+        .grant(&grant, &holder.digest, &By::System("test"))
         .await?;
     world
         .activate(&[&chain.app, &chain.middle, &chain.base, &holder])
@@ -165,7 +170,11 @@ async fn a_restored_graph_answers_as_before_and_keeps_its_bytes(db: PgPool) -> T
         .execute(&target.db)
         .await;
     assert!(rewrite.is_err());
-    target.plugins.installer.want("middle", false, None).await?;
+    target
+        .plugins
+        .installer
+        .want("middle", false, &By::System("test"))
+        .await?;
     assert_eq!(hops(&target).await?, [None, None, None, None]);
     Ok(())
 }

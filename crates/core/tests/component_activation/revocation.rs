@@ -1,3 +1,4 @@
+use acloud_core::iam::By;
 use acloud_core::plugins::{ComponentError, Cutover, ResolveError};
 use sqlx::PgPool;
 
@@ -32,11 +33,19 @@ async fn disabling_and_reenabling_a_plugin_requires_a_new_activation(db: PgPool)
     world.activate(&chain.all()).await?;
     let mut live = 1;
     for plugin in ["base", "middle"] {
-        world.plugins.installer.want(plugin, false, None).await?;
+        world
+            .plugins
+            .installer
+            .want(plugin, false, &By::System("test"))
+            .await?;
         assert_eq!(world.provider_of(live, "middle", STORE).await?, None);
         let kept = world.activate(&chain.all()).await?.generation;
         assert_eq!(world.provider_of(kept, "middle", STORE).await?, None);
-        world.plugins.installer.want(plugin, true, None).await?;
+        world
+            .plugins
+            .installer
+            .want(plugin, true, &By::System("test"))
+            .await?;
         assert!(world.live_blob(kept, plugin).await?.is_none());
         live = world.activate(&chain.all()).await?.generation;
         assert!(world.provider_of(live, "middle", STORE).await?.is_some());
@@ -56,7 +65,7 @@ async fn distrusting_and_retrusting_an_authority_requires_a_new_activation(
     world
         .plugins
         .installer
-        .trust_authority(&authority, false, None)
+        .trust_authority(&authority, false, &By::System("test"))
         .await?;
     assert_eq!(world.provider_of(1, "middle", STORE).await?, None);
     assert!(world.provider_of(1, "app", QUERY).await?.is_some());
@@ -69,7 +78,7 @@ async fn distrusting_and_retrusting_an_authority_requires_a_new_activation(
     world
         .plugins
         .installer
-        .trust_authority(&authority, true, None)
+        .trust_authority(&authority, true, &By::System("test"))
         .await?;
     assert_eq!(world.provider_of(1, "middle", STORE).await?, None);
     world.activate(&chain.all()).await?;

@@ -11,5 +11,5 @@ pub mod throttle;
 pub mod tokens;
 pub mod users;
 
-pub use by::{By, Client};
+pub use by::{Administrator, By, Client};
 pub use person::Person;

@@ -2,6 +2,7 @@ use std::collections::BTreeSet;
 
 use acloud_api::{StoreConnectionView, StoreOfferView, StorePermission, StorePermissionView};
 use acloud_core::Cloud;
+use acloud_core::iam::By;
 use acloud_core::plugins::{
     ComponentError, DEFAULT_COMPONENT_SCOPE, InstalledPlugin, is_known_capability,
     is_port_capability,
@@ -26,11 +27,11 @@ const REACHES_OUT: [&str; 5] = [
 ];
 
 pub(crate) async fn offer(
+    by: &By<'_>,
     cloud: &Cloud,
     offered: &Offered,
     package: &Package,
-    installed: Option<&InstalledPlugin>,
-    language: &str,
+    (installed, language): (Option<&InstalledPlugin>, &str),
 ) -> Result<StoreOfferView, acloud_base::Error> {
     let before = installed.and_then(manifest_of).map(|m| declared(&m));
     let mut permissions = described(declared(&package.manifest), language);
@@ -52,7 +53,8 @@ pub(crate) async fn offer(
         .or(taken_port(cloud, &package.manifest.id, &permissions, language).await?);
     connections.sort_by_key(|view| !view.is_new);
     let registry = offered.registry.id.as_str();
-    let heard = events::offered(cloud, package, registry, installed.is_some(), language).await?;
+    let shown = (installed.is_some(), language);
+    let heard = events::offered(by, cloud, package, registry, shown).await?;
     blocked = blocked.or(heard.blocked);
     let is_asking_for_more = permissions.iter().any(|view| view.is_new)
         || connections.iter().any(|view| view.is_new)

@@ -1,3 +1,4 @@
+use acloud_core::iam::By;
 use acloud_core::plugins::{Activation, ComponentError, Cutover, ResolveError};
 use sqlx::PgPool;
 
@@ -19,13 +20,15 @@ async fn concurrent_activations_have_exactly_one_winner(db: PgPool) -> TestResul
         tasks.spawn(async move {
             plugins
                 .generations
-                .activate(&Activation {
-                    scope: SCOPE,
-                    artifacts: &artifacts,
-                    expected_revision,
-                    cutover: Cutover::Drain,
-                    actor: None,
-                })
+                .activate(
+                    &Activation {
+                        scope: SCOPE,
+                        artifacts: &artifacts,
+                        expected_revision,
+                        cutover: Cutover::Drain,
+                    },
+                    &By::System("test"),
+                )
                 .await
         });
     }
@@ -90,12 +93,16 @@ async fn activations_racing_trust_and_enablement_neither_deadlock_nor_stay_live(
     for round in 0..12 {
         let change = async {
             if round % 2 == 0 {
-                world.plugins.installer.want("base", false, None).await
+                world
+                    .plugins
+                    .installer
+                    .want("base", false, &By::System("test"))
+                    .await
             } else {
                 world
                     .plugins
                     .installer
-                    .trust_authority(&authority, false, None)
+                    .trust_authority(&authority, false, &By::System("test"))
                     .await
             }
         };
@@ -110,11 +117,15 @@ async fn activations_racing_trust_and_enablement_neither_deadlock_nor_stay_live(
             }
         }
         assert_eq!(world.provider_of(previous, "middle", STORE).await?, None);
-        world.plugins.installer.want("base", true, None).await?;
         world
             .plugins
             .installer
-            .trust_authority(&authority, true, None)
+            .want("base", true, &By::System("test"))
+            .await?;
+        world
+            .plugins
+            .installer
+            .trust_authority(&authority, true, &By::System("test"))
             .await?;
     }
     Ok(())

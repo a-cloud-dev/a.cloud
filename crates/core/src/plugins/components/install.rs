@@ -1,3 +1,4 @@
+use acloud_people::{Administrator, By};
 use sqlx::PgConnection;
 
 use acloud_base::rights::commit_rights;
@@ -5,9 +6,7 @@ use acloud_base::rights::commit_rights;
 use super::super::Installer;
 use super::super::artwork::replace_app_artwork;
 use super::super::model::PluginArtwork;
-use super::activation::{
-    Activation, ComponentPlan, Cutover, Switch, apply, lock_expected, require_still_admin,
-};
+use super::activation::{Activation, ComponentPlan, Cutover, Switch, apply, lock_expected};
 use super::approvals::approve_on;
 use super::artifacts::{ComponentStaging, set_desired_on, stage_on};
 use super::check_scope;
@@ -92,10 +91,12 @@ impl Installer {
     pub async fn plan(
         &self,
         install: &ComponentInstall<'_>,
+        by: &By<'_>,
     ) -> Result<ComponentPlan, ComponentError> {
         install.check()?;
         let is_trusted = self.trusts(install.staging.artifact.authority).await?;
         let mut tx = acloud_base::transactions::begin(&self.db).await?;
+        let by = by.administering(&mut tx).await?;
         let state = lock_expected(&mut tx, install.scope, install.expected_revision).await?;
         let others = other_members(
             &mut tx,
@@ -122,7 +123,7 @@ impl Installer {
         approved.extend_from_slice(install.connections);
         let refused = refusals::load(&mut tx, install.scope).await?;
         let graph = resolve_keeping(&components, &approved, &held, &refused)?;
-        admit(&mut tx, &install.staging).await?;
+        admit(&mut tx, &install.staging, by).await?;
         let subscriptions = declared_subscriptions(&mut tx, install.scope, &graph.order).await?;
         Ok(ComponentPlan {
             revision: state.revision,
@@ -135,14 +136,16 @@ impl Installer {
         &self,
         scope: &str,
         staging: &ComponentStaging<'_>,
+        by: &By<'_>,
     ) -> Result<Vec<ComponentSubscription>, ComponentError> {
         check_scope(scope)?;
         let mut tx = acloud_base::transactions::begin(&self.db).await?;
+        let by = by.administering(&mut tx).await?;
         let active = lock_scope(&mut tx, scope).await?.active_generation;
         let plugin = staging.artifact.plugin_id;
         let mut members = other_members(&mut tx, scope, active, plugin).await?;
         members.push(ArtifactRef::new(plugin, staging.artifact.digest));
-        admit(&mut tx, staging).await?;
+        admit(&mut tx, staging, by).await?;
         let found = declared_subscriptions(&mut tx, scope, &members).await?;
         tx.rollback().await.map_err(crate::Error::from)?;
         Ok(found)
@@ -152,19 +155,19 @@ impl Installer {
         &self,
         install: &ComponentInstall<'_>,
         planned: &ComponentPlan,
+        by: &By<'_>,
     ) -> Result<Generation, ComponentError> {
         install.check()?;
-        let actor = install.staging.actor;
         let mut tx = acloud_base::transactions::begin(&self.db).await?;
+        let by = by.administering(&mut tx).await?;
         let state = lock_expected(&mut tx, install.scope, install.expected_revision).await?;
-        require_still_admin(&mut tx, actor).await?;
         let is_on = stays_on(&mut tx, install).await?;
-        admit(&mut tx, &install.staging).await?;
-        set_desired_on(&mut tx, install.staging.artifact.plugin_id, is_on, actor).await?;
+        admit(&mut tx, &install.staging, by).await?;
+        set_desired_on(&mut tx, install.staging.artifact.plugin_id, is_on, by).await?;
         let refused = refusals::load(&mut tx, install.scope).await?;
-        replace_grants(&mut tx, install, &refused).await?;
-        replace_approvals(&mut tx, install, &refused).await?;
-        store_parts(&mut tx, install, &refused).await?;
+        replace_grants(&mut tx, install, &refused, by).await?;
+        replace_approvals(&mut tx, install, &refused, by).await?;
+        store_parts(&mut tx, install, &refused, by).await?;
         let switch = Switch {
             state,
             activation: Activation {
@@ -172,8 +175,8 @@ impl Installer {
                 artifacts: &planned.graph.order,
                 expected_revision: install.expected_revision,
                 cutover: install.cutover,
-                actor,
             },
+            by,
             restored: None,
         };
         let generation = apply(&mut tx, switch).await?;
@@ -220,6 +223,7 @@ async fn stays_on(
 async fn admit(
     tx: &mut PgConnection,
     staging: &ComponentStaging<'_>,
+    by: Administrator,
 ) -> Result<(), ComponentError> {
     let artifact = staging.artifact;
     let staged_by: Option<String> = sqlx::query_scalar(
@@ -232,7 +236,7 @@ async fn admit(
     let is_admitted = match staged_by {
         Some(authority) => authority == artifact.authority,
         None if version_is_taken(tx, staging).await? => false,
-        None => stage_on(tx, staging).await?,
+        None => stage_on(tx, staging, by).await?,
     };
     if !is_admitted {
         return Err(ComponentError::AdmissionRefused);
@@ -268,6 +272,7 @@ async fn store_parts(
     tx: &mut PgConnection,
     install: &ComponentInstall<'_>,
     refused: &ComponentRefusals,
+    by: Administrator,
 ) -> Result<(), ComponentError> {
     let artifact = install.staging.artifact;
     if let Some(page) = install.page {
@@ -279,8 +284,7 @@ async fn store_parts(
             .filter(|one| !refused.event(&one.consumer, &one.source, &one.name))
             .cloned()
             .collect();
-        let actor = install.staging.actor;
-        replace_on(tx, install.scope, &install.artifact(), &kept, actor).await?;
+        replace_on(tx, install.scope, &install.artifact(), &kept, by).await?;
     }
     if let Some(artwork) = install.artwork {
         replace_app_artwork(tx, artifact.plugin_id, artwork).await?;
@@ -292,6 +296,7 @@ async fn replace_grants(
     tx: &mut PgConnection,
     install: &ComponentInstall<'_>,
     refused: &ComponentRefusals,
+    by: Administrator,
 ) -> Result<(), ComponentError> {
     let artifact = install.staging.artifact;
     sqlx::query("DELETE FROM plugin_component_grants WHERE scope = $1 AND plugin_id = $2")
@@ -309,7 +314,7 @@ async fn replace_grants(
             capability: wanted.capability,
             resource: wanted.resource,
         };
-        grant_on(tx, &grant, artifact.digest, install.staging.actor).await?;
+        grant_on(tx, &grant, artifact.digest, by).await?;
     }
     Ok(())
 }
@@ -318,6 +323,7 @@ async fn replace_approvals(
     tx: &mut PgConnection,
     install: &ComponentInstall<'_>,
     refused: &ComponentRefusals,
+    by: Administrator,
 ) -> Result<(), ComponentError> {
     let artifact = install.staging.artifact;
     sqlx::query(
@@ -334,7 +340,7 @@ async fn replace_approvals(
         .iter()
         .filter(|edge| !refused.connection(&edge.consumer, &edge.interface, &edge.provider));
     for edge in allowed {
-        approve_on(tx, install.scope, edge, install.staging.actor).await?;
+        approve_on(tx, install.scope, edge, by).await?;
     }
     Ok(())
 }

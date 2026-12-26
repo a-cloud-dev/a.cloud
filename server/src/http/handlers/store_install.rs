@@ -9,7 +9,7 @@ use acloud_plugins::{PluginError, RegistryClient};
 use axum::http::HeaderMap;
 use laravel::http::Response;
 use laravel::prelude::*;
-use laravel::validation::Valid;
+use laravel::validation::ValidRequest;
 
 use crate::http::handlers::admin_component_views as component_views;
 use crate::http::handlers::installing;
@@ -22,6 +22,7 @@ use crate::services::store::catalog::{self, App, Offered};
 use crate::services::store::package::{self, Component};
 use crate::services::store::{events, offer, sync, views};
 use crate::support::Account;
+use crate::support::by::Operator;
 
 #[laravel::input]
 #[serde(rename_all = "camelCase", deny_unknown_fields)]
@@ -107,14 +108,16 @@ pub(super) fn permission_set(input: &[PermissionInput]) -> BTreeSet<StorePermiss
 }
 
 pub(crate) async fn install(
-    Authenticated(operator): Authenticated<Account>,
+    Authenticated(account): Authenticated<Account>,
     Params(id): Params<String>,
     headers: HeaderMap,
     cloud: Inject<Cloud>,
     client: Inject<RegistryClient>,
     runtime: Inject<ComponentRuntime>,
-    Valid(input): Valid<InstallAppInput>,
+    input: ValidRequest<InstallAppInput>,
 ) -> Result<Response> {
+    let (input, arrived) = input.into_parts();
+    let operator = Operator::arrived(&account, &arrived);
     let found = catalog::load_for(&cloud, &runtime, &headers).await?;
     let app = found
         .apps
@@ -130,11 +133,10 @@ pub(crate) async fn install(
             "the offer has changed",
         )));
     }
-    let actor = operator.user.id;
     let asked = Asked {
         app: id,
         name: views::card(&app, &found.language).name,
-        actor,
+        actor: operator.id(),
         key: format!("install {input:?}"),
     };
     let order = Order {
@@ -144,7 +146,7 @@ pub(crate) async fn install(
         app,
         language: found.language,
         input,
-        actor,
+        operator,
     };
     installing::prepared(&runtime, &headers, asked, async move {
         order.carry_out().await.map_err(laravel::Error::from)
@@ -159,7 +161,7 @@ struct Order {
     app: App,
     language: String,
     input: InstallAppInput,
-    actor: i64,
+    operator: Operator,
 }
 
 impl Order {
@@ -173,8 +175,14 @@ impl Order {
             .await
             .map_err(failure)?;
         let installed = self.app.installed.as_ref();
-        let mut current =
-            offer::offer(&self.cloud, offered, &package, installed, &self.language).await?;
+        let mut current = offer::offer(
+            &self.operator.by(&self.cloud),
+            &self.cloud,
+            offered,
+            &package,
+            (installed, &self.language),
+        )
+        .await?;
         if let Some(reason) = &current.blocked {
             return Err(Failure::invalid("plugin", reason.clone()));
         }
@@ -184,7 +192,13 @@ impl Order {
         };
         current.connections.extend(picked);
         let component = package.component;
-        let mut request = app_install(offered, package.manifest, component, &current, self.actor)?;
+        let mut request = app_install(
+            offered,
+            package.manifest,
+            component,
+            &current,
+            self.operator,
+        )?;
         request.turn_on = self.input.turn_on;
         self.runtime
             .flight()
@@ -278,7 +292,7 @@ fn app_install(
     manifest: acloud_plugins::PluginManifest,
     component: Component,
     offer: &StoreOfferView,
-    actor: i64,
+    operator: Operator,
 ) -> Result<AppInstall> {
     let (imports, exports) = component
         .interfaces
@@ -304,7 +318,7 @@ fn app_install(
         page: component.page,
         page_files: component.page_files,
         registry_id: Some(offered.registry.id.clone()),
-        actor,
+        operator,
         capabilities: offer
             .permissions
             .iter()

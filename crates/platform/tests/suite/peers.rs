@@ -1,4 +1,5 @@
 use crate::harness::{Env, OTHER};
+use acloud_core::iam::By;
 
 #[tokio::test(flavor = "multi_thread")]
 async fn an_app_learns_whether_an_app_it_names_is_installed() {
@@ -19,7 +20,7 @@ async fn an_app_that_is_switched_off_does_not_count_as_installed() {
     env.cloud
         .plugins
         .installer
-        .want(OTHER, false, None)
+        .want(OTHER, false, &By::System("test"))
         .await
         .unwrap();
 

@@ -1,4 +1,5 @@
 use super::recorded::newest;
+use acloud_core::iam::By;
 use std::path::Path;
 use std::time::Duration;
 
@@ -270,7 +271,7 @@ impl World {
             .await
             .plugins
             .registries
-            .upsert(&registry)
+            .upsert(&registry, &By::System("test"))
             .await
             .expect("seed registry");
         let trust = format!("/admin/store/registries/{}/component-trust", registry.id);

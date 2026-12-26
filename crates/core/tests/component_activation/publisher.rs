@@ -1,3 +1,4 @@
+use acloud_core::iam::By;
 use acloud_core::plugins::{ComponentArtifact, ComponentError, ComponentGrant, ComponentStaging};
 use serde_json::json;
 use sqlx::PgPool;
@@ -18,21 +19,23 @@ async fn publish(
     world
         .plugins
         .installer
-        .stage(&ComponentStaging {
-            artifact: ComponentArtifact {
-                plugin_id: plugin,
-                version,
-                digest: digest.as_str(),
-                blob_hash: digest.as_str(),
-                authority,
+        .stage(
+            &ComponentStaging {
+                artifact: ComponentArtifact {
+                    plugin_id: plugin,
+                    version,
+                    digest: digest.as_str(),
+                    blob_hash: digest.as_str(),
+                    authority,
+                },
+                manifest: &manifest,
+                imports: &[],
+                exports: &[],
+                migrations: &[],
+                registry_id: None,
             },
-            manifest: &manifest,
-            imports: &[],
-            exports: &[],
-            migrations: &[],
-            registry_id: None,
-            actor: None,
-        })
+            &By::System("test"),
+        )
         .await
 }
 
@@ -61,12 +64,12 @@ async fn another_trusted_authority_cannot_take_over_a_plugin_and_its_grants(
     world
         .plugins
         .permissions
-        .grant(&grant, &app.digest, None)
+        .grant(&grant, &app.digest, &By::System("test"))
         .await?;
     world
         .plugins
         .installer
-        .trust_authority("other", true, None)
+        .trust_authority("other", true, &By::System("test"))
         .await?;
     let takeover = publish(&world, "app", "2.0.0", "other").await;
     assert!(
@@ -85,7 +88,7 @@ async fn the_database_refuses_a_foreign_artifact_and_a_new_owner(db: PgPool) -> 
     world
         .plugins
         .installer
-        .trust_authority("other", true, None)
+        .trust_authority("other", true, &By::System("test"))
         .await?;
     let insert = sqlx::query(
         "INSERT INTO plugin_component_artifacts
@@ -112,7 +115,7 @@ async fn two_authorities_racing_for_a_new_plugin_leave_one_owner(db: PgPool) -> 
         world
             .plugins
             .installer
-            .trust_authority(authority, true, None)
+            .trust_authority(authority, true, &By::System("test"))
             .await?;
     }
     for round in 0..ROUNDS {
@@ -138,10 +141,18 @@ async fn what_a_removed_app_left_behind_stays_with_its_publisher(db: PgPool) -> 
     world
         .plugins
         .installer
-        .trust_authority("other", true, None)
+        .trust_authority("other", true, &By::System("test"))
         .await?;
-    world.plugins.installer.want("app", false, None).await?;
-    world.plugins.installer.uninstall("app", None).await?;
+    world
+        .plugins
+        .installer
+        .want("app", false, &By::System("test"))
+        .await?;
+    world
+        .plugins
+        .installer
+        .uninstall("app", &By::System("test"))
+        .await?;
 
     let stranger = publish(&world, "app", "2.0.0", "other").await;
 

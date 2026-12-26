@@ -1,3 +1,4 @@
+use acloud_people::{Administrator, By};
 use serde_json::{Value, json};
 use sqlx::PgConnection;
 
@@ -37,10 +38,11 @@ impl Permissions {
         scope: &str,
         edge: &ComponentEdge,
         approved: bool,
-        actor: Option<i64>,
+        by: &By<'_>,
     ) -> Result<(), ComponentError> {
         check_scope(scope)?;
         let mut tx = acloud_base::transactions::begin(&self.db).await?;
+        let by = by.administering(&mut tx).await?;
         lock_scope(&mut tx, scope).await?;
         sqlx::query("SELECT id FROM plugins WHERE id IN ($1, $2) ORDER BY id FOR SHARE")
             .bind(&edge.consumer)
@@ -60,11 +62,9 @@ impl Permissions {
         }
         bump_revision(&mut tx, scope).await?;
         if approved {
-            record_approval(&mut tx, scope, edge, actor).await?;
+            record_approval(&mut tx, scope, edge, by).await?;
         } else {
-            let details = details(&mut tx, scope, edge).await?;
-            let action = "component.revoke_approval";
-            record(&mut tx, actor, action, &edge.consumer, details).await?;
+            record_revocation(&mut tx, scope, edge, by).await?;
         }
         commit_rights(tx).await?;
         Ok(())
@@ -105,7 +105,7 @@ pub(super) async fn approve_on(
     tx: &mut PgConnection,
     scope: &str,
     edge: &ComponentEdge,
-    actor: Option<i64>,
+    by: Administrator,
 ) -> Result<(), ComponentError> {
     if run(tx, INSERT, scope, edge).await? == 0 {
         return if exists(tx, scope, edge).await? {
@@ -114,14 +114,14 @@ pub(super) async fn approve_on(
             Err(ComponentError::NotDeclared)
         };
     }
-    record_approval(tx, scope, edge, actor).await
+    record_approval(tx, scope, edge, by).await
 }
 
 async fn record_approval(
     tx: &mut PgConnection,
     scope: &str,
     edge: &ComponentEdge,
-    actor: Option<i64>,
+    by: Administrator,
 ) -> Result<(), ComponentError> {
     let replaced: Vec<String> = sqlx::query_scalar(REPLACED)
         .bind(scope)
@@ -135,8 +135,19 @@ async fn record_approval(
     if !replaced.is_empty() {
         details["replaces"] = json!(replaced.join(", "));
     }
-    record(tx, actor, "component.approve", &edge.consumer, details).await?;
+    record(tx, by, "component.approve", &edge.consumer, details).await?;
     Ok(())
+}
+
+async fn record_revocation(
+    tx: &mut PgConnection,
+    scope: &str,
+    edge: &ComponentEdge,
+    by: Administrator,
+) -> crate::Result<()> {
+    let details = details(tx, scope, edge).await?;
+    let action = "component.revoke_approval";
+    record(tx, by, action, &edge.consumer, details).await
 }
 
 async fn details(tx: &mut PgConnection, scope: &str, edge: &ComponentEdge) -> crate::Result<Value> {

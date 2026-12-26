@@ -2,6 +2,7 @@ use std::collections::BTreeSet;
 
 use acloud_api::{StoreSubscription, StoreSubscriptionView};
 use acloud_core::Cloud;
+use acloud_core::iam::By;
 use acloud_core::plugins::{
     ArtifactRef, ComponentArtifact, ComponentError, ComponentStaging, ComponentSubscription,
     DEFAULT_COMPONENT_SCOPE, platform_event_sentence,
@@ -44,17 +45,17 @@ pub(crate) fn approved(views: &[StoreSubscriptionView]) -> Vec<ComponentSubscrip
 }
 
 pub(crate) async fn offered(
+    by: &By<'_>,
     cloud: &Cloud,
     package: &Package,
     registry: &str,
-    is_update: bool,
-    language: &str,
+    (is_update, language): (bool, &str),
 ) -> Result<Offered, acloud_base::Error> {
     let nothing = |blocked| Offered {
         views: Vec::new(),
         blocked,
     };
-    let found = match preview(cloud, package, registry).await {
+    let found = match preview(cloud, package, registry, by).await {
         Ok(found) => found,
         Err(ComponentError::Core(error)) => return Err(error),
         Err(refused) => return Ok(nothing(Some(refused.to_string()))),
@@ -151,6 +152,7 @@ async fn preview(
     cloud: &Cloud,
     package: &Package,
     registry: &str,
+    by: &By<'_>,
 ) -> Result<Vec<ComponentSubscription>, ComponentError> {
     let component = &package.component;
     let Ok((imports, exports)) = &component.interfaces else {
@@ -172,12 +174,11 @@ async fn preview(
         exports,
         migrations: &component.migrations,
         registry_id: Some(registry),
-        actor: None,
     };
     cloud
         .plugins
         .installer
-        .preview_subscriptions(DEFAULT_COMPONENT_SCOPE, &staging)
+        .preview_subscriptions(DEFAULT_COMPONENT_SCOPE, &staging, by)
         .await
 }
 
