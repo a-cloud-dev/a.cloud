@@ -1,8 +1,8 @@
 use acloud_core::iam::{Condition, Effect, Principal, RuleFields};
-use acloud_core::shares::{NewGrantee, PasswordChange, ShareTerms};
 use acloud_core::testing::filing::Put;
 use acloud_core::testing::history::versions;
 use acloud_files::Permissions;
+use acloud_files::shares::{Grantee, Terms};
 use axum::http::StatusCode;
 use sqlx::PgPool;
 
@@ -32,14 +32,13 @@ impl Denied {
         let docs = cloud.files().resolve(ann, &["docs".to_owned()]).await;
         let docs = docs.unwrap().node.id;
         let node = cloud.files().children(ann, docs).await.unwrap()[0].node.id;
-        let terms = ShareTerms {
+        let terms = Terms {
             permissions: Permissions::ALL,
             expires_at: None,
-            password: PasswordChange::Keep,
+            password: None,
         };
-        let shared = cloud
-            .shares
-            .create(ann, docs, NewGrantee::User(bob.id), terms);
+        let shares = cloud.shares();
+        let shared = shares.create(ann, docs, Grantee::Person(bob.id), terms);
         shared.await.unwrap();
         Self {
             bob: bob.id,

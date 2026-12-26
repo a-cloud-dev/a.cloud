@@ -2,9 +2,9 @@
 
 use crate::support;
 use acloud_core::Cloud;
-use acloud_core::shares::{NewGrantee, PasswordChange, ShareTerms};
 use acloud_core::testing::notices::listed;
 use acloud_files::Permissions;
+use acloud_files::shares::{Grantee, Terms};
 use laravel::testing::prelude::*;
 
 async fn shared_file(app: &Application, owner: i64, with: i64) -> i64 {
@@ -24,15 +24,15 @@ async fn shared_file(app: &Application, owner: i64, with: i64) -> i64 {
         .node
         .id;
     cloud
-        .shares
+        .shares()
         .create(
             owner,
             file,
-            NewGrantee::User(with),
-            ShareTerms {
+            Grantee::Person(with),
+            Terms {
                 permissions: Permissions::READ,
                 expires_at: None,
-                password: PasswordChange::Keep,
+                password: None,
             },
         )
         .await
@@ -57,8 +57,8 @@ async fn people_with_access_comment_and_the_others_are_told(app: Application) {
     assert_eq!(posted.json()["body"], "Looks good");
     assert_eq!(posted.json()["canDelete"], true);
 
-    assert_eq!(told_count(&app, alice.user.id).await, 1);
-    assert_eq!(told_count(&app, bob.user.id).await, 0);
+    assert_eq!(comments_told(&app, alice.user.id).await, 1);
+    assert_eq!(comments_told(&app, bob.user.id).await, 0);
 
     let listed = app
         .get(format!("/files/{file}/comments"))
@@ -90,9 +90,10 @@ async fn the_notification_names_the_app_and_the_kind(app: Application) {
     );
 }
 
-async fn told_count(app: &Application, user: i64) -> usize {
+async fn comments_told(app: &Application, user: i64) -> usize {
     let cloud = app.resolve::<Cloud>().await;
-    listed(&cloud.base, user, None).await.expect("list").len()
+    let told = listed(&cloud.base, user, None).await.expect("list");
+    told.iter().filter(|one| one.kind == "comment").count()
 }
 
 #[laravel::test(app = support::app)]
