@@ -9,7 +9,9 @@ use acloud_base::Error;
 use acloud_core::backup::AppKey;
 use acloud_core::testing::aging;
 use acloud_core::{Cloud, CloudConfig as CoreConfig};
-use acloud_files::blobs::{Backend, BlobStream, BoxFuture, Remote, RemoteBlobs};
+use acloud_files::blobs::{
+    Backend, BlobStream, BoxFuture, Name, PART_BYTES, Parts, Remote, RemoteBlobs,
+};
 use acloud_files::testing::FolderStore;
 use app::support::archive;
 use axum::body::Body;
@@ -61,6 +63,7 @@ async fn cloud_with(
         Some(Remote {
             store: remote,
             copy_bytes: u64::MAX,
+            part_bytes: PART_BYTES,
         }),
         None,
     )
@@ -178,23 +181,36 @@ impl RemoteBlobs for RefusingStore {
         Backend::S3
     }
 
-    fn put<'a>(&'a self, _: &'a str, _: &'a Path) -> BoxFuture<'a, acloud_base::Result<()>> {
+    fn put<'a>(&'a self, _: Name<'a>, _: &'a Path) -> BoxFuture<'a, acloud_base::Result<()>> {
+        Box::pin(async { Err(Error::Storage { is_write: true }) })
+    }
+
+    fn begin<'a>(&'a self, _: Name<'a>) -> BoxFuture<'a, acloud_base::Result<Box<dyn Parts>>> {
+        Box::pin(async { Err(Error::Storage { is_write: true }) })
+    }
+
+    fn copy<'a>(
+        &'a self,
+        _: Name<'a>,
+        _: Name<'a>,
+        _: u64,
+    ) -> BoxFuture<'a, acloud_base::Result<()>> {
         Box::pin(async { Err(Error::Storage { is_write: true }) })
     }
 
     fn read<'a>(
         &'a self,
-        _: &'a str,
+        _: Name<'a>,
         _: Range<u64>,
     ) -> BoxFuture<'a, acloud_base::Result<BlobStream>> {
         Box::pin(async { Err(Error::Storage { is_write: false }) })
     }
 
-    fn fetch<'a>(&'a self, _: &'a str) -> BoxFuture<'a, acloud_base::Result<(u64, BlobStream)>> {
+    fn fetch<'a>(&'a self, _: Name<'a>) -> BoxFuture<'a, acloud_base::Result<(u64, BlobStream)>> {
         Box::pin(async { Err(Error::Storage { is_write: false }) })
     }
 
-    fn delete<'a>(&'a self, _: &'a str) -> BoxFuture<'a, acloud_base::Result<()>> {
+    fn delete<'a>(&'a self, _: Name<'a>) -> BoxFuture<'a, acloud_base::Result<()>> {
         Box::pin(async { Err(Error::Storage { is_write: true }) })
     }
 

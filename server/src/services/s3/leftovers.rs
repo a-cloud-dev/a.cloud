@@ -13,13 +13,21 @@ impl S3BlobStore {
             .checked_sub(older_than)
             .map_err(|error| not_stored(&error.to_string()))?;
         let before = sign::stamp(before);
-        let prefix = self.config.prefixed("blobs/");
+        let mut aborted = 0;
+        for folder in ["blobs/", "pieces/"] {
+            let prefix = self.config.prefixed(folder);
+            aborted += self.sweep_parts_below(&prefix, &before).await?;
+        }
+        Ok(aborted)
+    }
+
+    async fn sweep_parts_below(&self, prefix: &str, before: &str) -> Result<u64> {
         let mut after = (String::new(), String::new());
         let mut aborted = 0;
         loop {
             let query = [
                 ("uploads", ""),
-                ("prefix", &prefix),
+                ("prefix", prefix),
                 ("key-marker", &after.0),
                 ("upload-id-marker", &after.1),
             ];
@@ -28,7 +36,7 @@ impl S3BlobStore {
             for upload in page.split("<Upload>").skip(1) {
                 let (key, id) = (field(upload, "Key")?, field(upload, "UploadId")?);
                 let begun = field(upload, "Initiated")?.replace(['-', ':'], "");
-                if begun < before {
+                if begun.as_str() < before {
                     aborted += u64::from(self.abort_parts(&key, &id).await.is_ok());
                 }
             }

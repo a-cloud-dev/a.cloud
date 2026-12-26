@@ -45,6 +45,7 @@ mod s3_bucket;
 mod s3_copies;
 mod s3_fetches;
 mod s3_memory;
+mod s3_parts;
 mod s3_store;
 mod s3_whole;
 mod search;

@@ -99,3 +99,24 @@ pub async fn expire_sign_in_steps(db: &PgPool) -> Result<()> {
         .await?;
     Ok(())
 }
+
+pub async fn age_loose_pieces(db: &PgPool) -> Result<()> {
+    sqlx::query("UPDATE loose_pieces SET since = 0")
+        .execute(db)
+        .await?;
+    Ok(())
+}
+
+pub async fn loose_pieces(db: &PgPool) -> Result<Vec<String>> {
+    let pieces = sqlx::query_scalar("SELECT piece FROM loose_pieces");
+    Ok(pieces.fetch_all(db).await?)
+}
+
+pub async fn age_upload(db: &PgPool, person: i64, name: &str) -> Result<()> {
+    sqlx::query("UPDATE open_uploads SET changed_at = 0 WHERE person = $1 AND name = $2")
+        .bind(person)
+        .bind(name)
+        .execute(db)
+        .await?;
+    Ok(())
+}

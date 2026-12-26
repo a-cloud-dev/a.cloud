@@ -5,7 +5,9 @@ use std::time::Duration;
 
 use acloud_base::{Db, Error, Result};
 use acloud_core::testing::aging;
-use acloud_files::blobs::{Backend, BlobStream, Blobs, BoxFuture, Remote, RemoteBlobs, StoredBlob};
+use acloud_files::blobs::{
+    Backend, BlobStream, Blobs, BoxFuture, Name, PART_BYTES, Parts, Remote, RemoteBlobs, StoredBlob,
+};
 use acloud_files::testing::FolderStore;
 use bytes::Bytes;
 use sqlx::PgPool;
@@ -25,9 +27,9 @@ impl RemoteBlobs for SlowStore {
         self.folder.backend()
     }
 
-    fn put<'a>(&'a self, hash: &'a str, file: &'a Path) -> BoxFuture<'a, Result<()>> {
+    fn put<'a>(&'a self, name: Name<'a>, file: &'a Path) -> BoxFuture<'a, Result<()>> {
         Box::pin(async move {
-            self.folder.put(hash, file).await?;
+            self.folder.put(name, file).await?;
             if let Some(other) = &self.swept_by {
                 aging::age_dead_blobs(&self.db).await?;
                 tokio::time::sleep(SLOW).await;
@@ -37,18 +39,26 @@ impl RemoteBlobs for SlowStore {
         })
     }
 
-    fn read<'a>(&'a self, hash: &'a str, range: Range<u64>) -> BoxFuture<'a, Result<BlobStream>> {
-        self.folder.read(hash, range)
+    fn begin<'a>(&'a self, name: Name<'a>) -> BoxFuture<'a, Result<Box<dyn Parts>>> {
+        self.folder.begin(name)
     }
 
-    fn fetch<'a>(&'a self, hash: &'a str) -> BoxFuture<'a, Result<(u64, BlobStream)>> {
-        self.folder.fetch(hash)
+    fn copy<'a>(&'a self, from: Name<'a>, to: Name<'a>, size: u64) -> BoxFuture<'a, Result<()>> {
+        self.folder.copy(from, to, size)
     }
 
-    fn delete<'a>(&'a self, hash: &'a str) -> BoxFuture<'a, Result<()>> {
+    fn read<'a>(&'a self, name: Name<'a>, range: Range<u64>) -> BoxFuture<'a, Result<BlobStream>> {
+        self.folder.read(name, range)
+    }
+
+    fn fetch<'a>(&'a self, name: Name<'a>) -> BoxFuture<'a, Result<(u64, BlobStream)>> {
+        self.folder.fetch(name)
+    }
+
+    fn delete<'a>(&'a self, name: Name<'a>) -> BoxFuture<'a, Result<()>> {
         Box::pin(async move {
             tokio::time::sleep(SLOW).await;
-            self.folder.delete(hash).await
+            self.folder.delete(name).await
         })
     }
 
@@ -80,6 +90,7 @@ impl Shelf {
         let remote = Remote {
             store: Arc::new(store),
             copy_bytes: u64::MAX,
+            part_bytes: PART_BYTES,
         };
         Blobs::open(Db::new(self.db.clone()), &root, Some(remote))
     }

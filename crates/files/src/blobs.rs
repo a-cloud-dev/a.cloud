@@ -13,17 +13,21 @@ use bytes::Bytes;
 use futures_util::{Stream, StreamExt, TryStreamExt};
 use sqlx::PgConnection;
 use tokio::fs::{self, File};
-use tokio::io::AsyncReadExt;
 
 use crate::pipeline::{read_range, write_file};
 
+mod arriving;
 mod copies;
+pub(crate) mod pieces;
 mod sweep;
 
+use arriving::Place;
 use copies::Copies;
 pub use copies::LocalCopy;
+use pieces::loosen;
 
-const PART_BYTES: usize = 1024 * 1024;
+pub const PART_BYTES: u64 = 64 * 1024 * 1024;
+const CHUNKS_BEFORE_PIECES: &str = "uploads";
 const HASH_LENGTH: usize = 64;
 const CLAIM_EVERY: Duration = Duration::from_secs(10 * 60);
 const HOLD: &str = "SELECT count(pg_advisory_xact_lock(1, hashtext(blob))::text)
@@ -64,19 +68,33 @@ pub enum Backend {
     S3,
 }
 
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Name<'a> {
+    Blob(&'a str),
+    Piece(&'a str),
+}
+
 pub trait RemoteBlobs: Send + Sync + Debug {
     fn backend(&self) -> Backend;
-    fn put<'a>(&'a self, hash: &'a str, file: &'a Path) -> BoxFuture<'a, Result<()>>;
-    fn read<'a>(&'a self, hash: &'a str, range: Range<u64>) -> BoxFuture<'a, Result<BlobStream>>;
-    fn fetch<'a>(&'a self, hash: &'a str) -> BoxFuture<'a, Result<(u64, BlobStream)>>;
-    fn delete<'a>(&'a self, hash: &'a str) -> BoxFuture<'a, Result<()>>;
+    fn put<'a>(&'a self, name: Name<'a>, file: &'a Path) -> BoxFuture<'a, Result<()>>;
+    fn begin<'a>(&'a self, name: Name<'a>) -> BoxFuture<'a, Result<Box<dyn Parts>>>;
+    fn copy<'a>(&'a self, from: Name<'a>, to: Name<'a>, size: u64) -> BoxFuture<'a, Result<()>>;
+    fn read<'a>(&'a self, name: Name<'a>, range: Range<u64>) -> BoxFuture<'a, Result<BlobStream>>;
+    fn fetch<'a>(&'a self, name: Name<'a>) -> BoxFuture<'a, Result<(u64, BlobStream)>>;
+    fn delete<'a>(&'a self, name: Name<'a>) -> BoxFuture<'a, Result<()>>;
     fn abort_leftovers(&self, older_than: Duration) -> BoxFuture<'_, Result<u64>>;
+}
+
+pub trait Parts: Send {
+    fn send<'a>(&'a mut self, file: &'a Path) -> BoxFuture<'a, Result<()>>;
+    fn finish(&mut self) -> BoxFuture<'_, Result<()>>;
 }
 
 #[derive(Clone, Debug)]
 pub struct Remote {
     pub store: Arc<dyn RemoteBlobs>,
     pub copy_bytes: u64,
+    pub part_bytes: u64,
 }
 
 pub async fn hold(c: &mut PgConnection, hashes: &[&str]) -> Result<()> {
@@ -119,8 +137,10 @@ impl Drop for Staged {
 
 impl Blobs {
     pub fn open(db: Db, root: &Path, remote: Option<Remote>) -> Result<Self> {
+        gone(std::fs::remove_dir_all(root.join(CHUNKS_BEFORE_PIECES)))?;
         std::fs::create_dir_all(root.join("blobs"))?;
         std::fs::create_dir_all(root.join("staging"))?;
+        std::fs::create_dir_all(root.join("pieces"))?;
         let remote = remote
             .map(|remote| {
                 let copies = Copies::open(root.join("copies"), remote.copy_bytes)?;
@@ -159,6 +179,9 @@ impl Blobs {
         E: Into<StreamError>,
         T: Tap,
     {
+        if let Some((remote, _)) = &self.remote {
+            return self.store_remotely(remote, body, limit, tap).await;
+        }
         let mut staged = self.stage();
         let (written, tap) = write_file(staged.path.clone(), body, limit, true, Some(tap)).await?;
         let (Some(hash), Some(tap)) = (written.hash, tap) else {
@@ -170,8 +193,42 @@ impl Blobs {
         Ok((StoredBlob { hash, size }, tap))
     }
 
-    pub async fn adopt(&self, parts: &[PathBuf], limit: Option<i64>) -> Result<StoredBlob> {
-        let (stored, ()) = self.store(joined(parts.to_vec()), limit, ()).await?;
+    async fn store_remotely<S, E, T>(
+        &self,
+        remote: &Remote,
+        body: S,
+        limit: Option<i64>,
+        tap: T,
+    ) -> Result<(StoredBlob, T)>
+    where
+        S: Stream<Item = std::result::Result<Bytes, E>> + Send,
+        E: Into<StreamError>,
+        T: Tap,
+    {
+        let piece = random_token(24);
+        let source = Name::Piece(&piece);
+        let arriving = self.arrive((remote, &piece), body, limit, tap);
+        let arrived = self.while_claimed(source, arriving).await?;
+        let (hash, size) = (arrived.hash, arrived.size);
+        let target = Name::Blob(&hash);
+        self.claim(target).await?;
+        let moving = match &arrived.place {
+            Place::File(staged) => remote.store.put(target, &staged.path),
+            Place::Piece => remote.store.copy(source, target, size.unsigned_abs()),
+        };
+        self.while_claimed(target, moving).await?;
+        self.claim(target).await?;
+        if matches!(arrived.place, Place::Piece) {
+            self.discard(&[piece]).await;
+        }
+        Ok((StoredBlob { hash, size }, arrived.tap))
+    }
+
+    pub async fn adopt(&self, file: &Path) -> Result<StoredBlob> {
+        let file = File::open(file).await?;
+        let size = file.metadata().await?.len();
+        let content = read_range(file.into_std().await, 0..size);
+        let (stored, ()) = self.store(content, None, ()).await?;
         Ok(stored)
     }
 
@@ -185,7 +242,7 @@ impl Blobs {
             return Ok(Box::pin(futures_util::stream::empty()));
         }
         let Some(copy) = copies.held(hash).await? else {
-            return remote.store.read(hash, range).await;
+            return remote.store.read(Name::Blob(hash), range).await;
         };
         let parts = read_range(File::open(&copy).await?.into_std().await, range);
         Ok(Box::pin(parts.inspect(move |_| {
@@ -235,7 +292,7 @@ impl Blobs {
             }
         }
         let (remote, _) = self.remote.as_ref().ok_or(Error::NotFound)?;
-        Ok(remote.store.fetch(hash).await?.1)
+        Ok(remote.store.fetch(Name::Blob(hash)).await?.1)
     }
 
     pub fn staging_directory(&self) -> PathBuf {
@@ -263,14 +320,6 @@ impl Blobs {
 
     async fn keep(&self, staged: &mut Staged, hash: &str) -> Result<()> {
         let target = self.path(hash)?;
-        if let Some((remote, _)) = &self.remote {
-            self.claim(hash).await?;
-            tokio::select! {
-                stored = remote.store.put(hash, &staged.path) => stored?,
-                never = self.stay_claimed(hash) => never,
-            }
-            return self.claim(hash).await;
-        }
         let mut tx = self.db.begin();
         let connection = tx.conn().await?;
         hold(connection, &[hash]).await?;
@@ -280,21 +329,44 @@ impl Blobs {
         tx.commit().await
     }
 
-    async fn stay_claimed(&self, hash: &str) -> ! {
+    async fn while_claimed<T>(
+        &self,
+        name: Name<'_>,
+        work: impl Future<Output = Result<T>>,
+    ) -> Result<T> {
+        tokio::select! {
+            done = work => done,
+            never = self.stay_claimed(name) => never,
+        }
+    }
+
+    async fn stay_claimed(&self, name: Name<'_>) -> ! {
         loop {
             tokio::time::sleep(self.claim_every).await;
-            if let Err(error) = self.claim(hash).await {
+            if let Err(error) = self.claim(name).await {
                 tracing::warn!(%error, "a long upload could not be claimed again");
             }
         }
     }
 
-    async fn claim(&self, hash: &str) -> Result<()> {
+    async fn claim(&self, name: Name<'_>) -> Result<()> {
         let mut tx = self.db.begin();
         let connection = tx.conn().await?;
-        hold(connection, &[hash]).await?;
-        release(connection, &[hash]).await?;
+        match name {
+            Name::Blob(hash) => {
+                hold(connection, &[hash]).await?;
+                release(connection, &[hash]).await?;
+            }
+            Name::Piece(piece) => loosen(connection, &[piece.to_owned()]).await?,
+        }
         tx.commit().await
+    }
+}
+
+fn gone(removed: std::io::Result<()>) -> Result<()> {
+    match removed {
+        Err(error) if error.kind() != ErrorKind::NotFound => Err(error.into()),
+        _ => Ok(()),
     }
 }
 
@@ -303,22 +375,4 @@ async fn place(from: &Path, to: &Path) -> Result<()> {
         fs::create_dir_all(parent).await?;
     }
     Ok(fs::rename(from, to).await?)
-}
-
-fn joined(parts: Vec<PathBuf>) -> impl Stream<Item = std::io::Result<Bytes>> + Send {
-    futures_util::stream::iter(parts)
-        .then(File::open)
-        .flat_map(|opened| match opened {
-            Ok(file) => chunks(file).left_stream(),
-            Err(error) => futures_util::stream::iter([Err(error)]).right_stream(),
-        })
-}
-
-fn chunks(file: File) -> impl Stream<Item = std::io::Result<Bytes>> + Send {
-    futures_util::stream::try_unfold(file, |mut file| async move {
-        let mut buffer = vec![0_u8; PART_BYTES];
-        let read = file.read(&mut buffer).await?;
-        buffer.truncate(read);
-        Ok((read > 0).then(|| (Bytes::from(buffer), file)))
-    })
 }

@@ -3,7 +3,7 @@ use std::sync::Arc;
 use std::time::Duration;
 
 use acloud_base::Error;
-use acloud_files::blobs::RemoteBlobs;
+use acloud_files::blobs::{Name, RemoteBlobs};
 use app::services::{Thumbnails, Visitor};
 
 use crate::client::Request;
@@ -70,7 +70,7 @@ async fn content_that_is_not_what_was_asked_for_is_never_kept() -> anyhow::Resul
     let wrong = "a".repeat(64);
     let file = tempfile::NamedTempFile::new()?;
     std::fs::write(file.path(), vec![b'x'; SIZE])?;
-    shelf.store.put(&wrong, file.path()).await?;
+    shelf.store.put(Name::Blob(&wrong), file.path()).await?;
     let elsewhere = Shelf::new(Flaw::ReadsRedirect).await?;
     let hash = elsewhere.put('b', SIZE).await?;
 

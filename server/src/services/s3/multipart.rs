@@ -1,43 +1,58 @@
 use std::path::Path;
 
 use acloud_base::Result;
+use acloud_files::blobs::{BoxFuture, Name, Parts};
 use futures_util::StreamExt;
 use laravel::http::client::reqwest::{Method, RequestBuilder};
+use percent_encoding::utf8_percent_encode;
 
-use super::{S3BlobStore, not_stored, stall};
+use super::{PATH_ENCODE, S3BlobStore, not_stored, stall};
 
-const MAX_PARTS: u64 = 10_000;
 const MAX_ANSWER_BYTES: usize = 1024 * 1024;
 
-struct Parts {
+pub(super) struct Upload {
     store: S3BlobStore,
     key: String,
     id: String,
+    listed: String,
+    parts: u32,
     is_open: bool,
 }
 
 impl S3BlobStore {
-    pub(super) async fn upload_in_parts(&self, key: &str, file: &Path, length: u64) -> Result<()> {
-        let mut parts = self.begin_parts(key).await?;
-        let sent = parts.send(file, length).await;
-        if sent.is_err() {
-            parts.discard().await;
-        }
-        parts.is_open = false;
-        sent
-    }
-
-    async fn begin_parts(&self, key: &str) -> Result<Parts> {
-        let request = self.request(Method::POST, (key, &[("uploads", "")]))?;
+    pub(super) async fn begin_parts(&self, name: Name<'_>) -> Result<Upload> {
+        let key = self.config.object_key(name);
+        let request = self.request(Method::POST, (&key, &[("uploads", "")]))?;
         let answer = self.text_of(request).await?;
         let id = between(&answer, "<UploadId>", "</UploadId>")
             .ok_or_else(|| not_stored("the store named no multipart upload"))?;
-        Ok(Parts {
+        Ok(Upload {
             store: self.clone(),
-            key: key.to_owned(),
+            key,
             id: plain(id),
+            listed: String::new(),
+            parts: 0,
             is_open: true,
         })
+    }
+
+    pub(super) async fn copy_in_parts(
+        &self,
+        from: Name<'_>,
+        to: Name<'_>,
+        size: u64,
+    ) -> Result<()> {
+        let source = format!("{}/{}", self.config.bucket, self.config.object_key(from));
+        let source = utf8_percent_encode(&source, PATH_ENCODE).to_string();
+        let mut upload = self.begin_parts(to).await?;
+        let mut start = 0;
+        while start < size {
+            let end = size.min(start + self.copy_part_bytes);
+            let range = format!("bytes={start}-{}", end - 1);
+            upload.copy(&source, &range).await?;
+            start = end;
+        }
+        upload.complete().await
     }
 
     pub(super) async fn abort_parts(&self, key: &str, id: &str) -> Result<()> {
@@ -64,66 +79,87 @@ impl S3BlobStore {
     }
 }
 
-impl Parts {
-    async fn send(&self, file: &Path, length: u64) -> Result<()> {
-        let size = self.store.part_bytes.max(length.div_ceil(MAX_PARTS));
-        let mut listed = String::new();
-        let mut start = 0;
-        for number in 1..=length.div_ceil(size) {
-            let part = (start, size.min(length - start));
-            let tag = self.send_one(&number.to_string(), file, part).await?;
-            listed.push_str(&format!(
-                "<Part><PartNumber>{number}</PartNumber><ETag>{}</ETag></Part>",
-                tag.replace('&', "&amp;").replace('<', "&lt;")
-            ));
-            start += size;
-        }
-        self.complete(&listed).await
+impl Upload {
+    fn next(&self) -> String {
+        (self.parts + 1).to_string()
     }
 
-    async fn send_one(&self, number: &str, file: &Path, part: (u64, u64)) -> Result<String> {
-        let query = [("partNumber", number), ("uploadId", &self.id)];
-        self.store.send((&self.key, &query), file, part).await
+    fn list(&mut self, tag: &str) {
+        self.parts += 1;
+        self.listed.push_str(&format!(
+            "<Part><PartNumber>{}</PartNumber><ETag>{}</ETag></Part>",
+            self.parts,
+            tag.replace('&', "&amp;").replace('<', "&lt;")
+        ));
     }
 
-    async fn complete(&self, listed: &str) -> Result<()> {
+    async fn copy(&mut self, source: &str, range: &str) -> Result<()> {
+        let number = self.next();
+        let query = [("partNumber", number.as_str()), ("uploadId", &self.id)];
+        let amz = [
+            ("x-amz-copy-source", source),
+            ("x-amz-copy-source-range", range),
+        ];
+        let request = self
+            .store
+            .request_with(Method::PUT, (&self.key, &query), &amz)?;
+        let answer = self.store.text_of(request).await?;
+        let tag = between(&answer, "<ETag>", "</ETag>")
+            .ok_or_else(|| not_stored("a part was copied without a tag"))?;
+        self.list(&plain(tag));
+        Ok(())
+    }
+
+    async fn complete(&mut self) -> Result<()> {
         let query = [("uploadId", self.id.as_str())];
         let request = self
             .store
             .request(Method::POST, (&self.key, &query))?
             .body(format!(
-                "<CompleteMultipartUpload>{listed}</CompleteMultipartUpload>"
+                "<CompleteMultipartUpload>{}</CompleteMultipartUpload>",
+                self.listed
             ));
         let answer = self.store.text_of(request).await?;
         if !answer.contains("<CompleteMultipartUploadResult") {
             let code = between(&answer, "<Code>", "</Code>").unwrap_or("unknown");
             return Err(not_stored(&format!("completing the parts failed: {code}")));
         }
+        self.is_open = false;
         Ok(())
-    }
-
-    async fn discard(&self) {
-        if let Err(error) = self.store.abort_parts(&self.key, &self.id).await {
-            tracing::warn!(%error, "the parts of a broken upload stay until the next sweep");
-        }
     }
 }
 
-impl Drop for Parts {
+impl Parts for Upload {
+    fn send<'a>(&'a mut self, file: &'a Path) -> BoxFuture<'a, Result<()>> {
+        Box::pin(async move {
+            let number = self.next();
+            let query = [("partNumber", number.as_str()), ("uploadId", &self.id)];
+            let tag = self.store.send((&self.key, &query), file).await?;
+            self.list(&tag);
+            Ok(())
+        })
+    }
+
+    fn finish(&mut self) -> BoxFuture<'_, Result<()>> {
+        Box::pin(self.complete())
+    }
+}
+
+impl Drop for Upload {
     fn drop(&mut self) {
         let Ok(runtime) = tokio::runtime::Handle::try_current() else {
             return;
         };
-        if !std::mem::take(&mut self.is_open) {
+        if !self.is_open {
             return;
         }
-        let abandoned = Self {
-            store: self.store.clone(),
-            key: std::mem::take(&mut self.key),
-            id: std::mem::take(&mut self.id),
-            is_open: false,
-        };
-        runtime.spawn(async move { abandoned.discard().await });
+        let store = self.store.clone();
+        let (key, id) = (std::mem::take(&mut self.key), std::mem::take(&mut self.id));
+        runtime.spawn(async move {
+            if let Err(error) = store.abort_parts(&key, &id).await {
+                tracing::warn!(%error, "the parts of a broken upload stay until the next sweep");
+            }
+        });
     }
 }
 

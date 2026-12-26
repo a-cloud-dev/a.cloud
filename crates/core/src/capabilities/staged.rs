@@ -130,7 +130,7 @@ impl Capabilities {
     pub(super) async fn join_upload(&self, mut upload: BlobUpload) -> CapabilityResult<Joined> {
         upload.file.flush().await.map_err(broken)?;
         let part = upload.staged.path().to_path_buf();
-        let stored = self.blobs()?.adopt(&[part], None).await.map_err(broken)?;
+        let stored = self.blobs()?.adopt(&part).await.map_err(broken)?;
         Ok(Joined {
             stored,
             name: upload.name,

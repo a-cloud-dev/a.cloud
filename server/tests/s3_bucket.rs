@@ -9,8 +9,10 @@ use axum::http::{Method, StatusCode};
 use axum::response::{IntoResponse, Redirect, Response};
 use futures_util::StreamExt;
 
+mod copying;
 mod signing;
 
+use copying::SOURCE;
 use signing::is_signed;
 
 pub const NAME: &str = "test";
@@ -33,6 +35,7 @@ pub enum Flaw {
     Nothing,
     SecondPartFails,
     SecondPartHangs,
+    SecondCopyFails,
     CompletionFails,
     SlowReads,
     ReadsBreak,
@@ -55,6 +58,7 @@ struct Held {
     unfinished: BTreeMap<String, Unfinished>,
     largest_request: usize,
     parts: u32,
+    copied: u32,
     reads: BTreeMap<String, u32>,
     open_reads: usize,
 }
@@ -103,6 +107,17 @@ impl Bucket {
         self.held().objects.get(key).cloned()
     }
 
+    pub fn place(&self, key: &str, content: Vec<u8>) {
+        self.held().objects.insert(key.to_owned(), content);
+    }
+
+    pub fn shorten(&self, length: usize) {
+        let mut held = self.held();
+        held.objects
+            .values_mut()
+            .for_each(|object| object.truncate(length));
+    }
+
     pub fn sizes(&self) -> Vec<usize> {
         self.held().objects.values().map(Vec::len).collect()
     }
@@ -117,6 +132,10 @@ impl Bucket {
 
     pub fn parts(&self) -> u32 {
         self.held().parts
+    }
+
+    pub fn copied(&self) -> u32 {
+        self.held().copied
     }
 
     pub fn reads(&self, key: &str) -> u32 {
@@ -179,6 +198,9 @@ impl Bucket {
                 format!("<Result><UploadId>{}</UploadId></Result>", escaped(&id)).into_response()
             }
             (Method::POST, Some(id), None) => self.complete(id, &String::from_utf8_lossy(&body)),
+            (Method::PUT, Some(id), Some(number)) if head.headers.contains_key(SOURCE) => {
+                self.copy_part(id, number, &head.headers)
+            }
             (Method::PUT, Some(id), Some(number)) => self.take_part(id, number, body).await,
             (Method::PUT, None, None) if self.flaw == Flaw::PutsRedirect => {
                 Redirect::to(SIGN_IN).into_response()

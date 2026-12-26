@@ -11,7 +11,7 @@ use std::sync::atomic::{AtomicU64, Ordering};
 use std::time::Duration;
 
 use acloud_base::{Error, Result};
-use acloud_files::blobs::{Backend, BlobStream, BoxFuture, RemoteBlobs};
+use acloud_files::blobs::{Backend, BlobStream, BoxFuture, Name, Parts, RemoteBlobs};
 use futures_util::TryStreamExt;
 use tokio::fs::File;
 use tokio::sync::watch;
@@ -21,10 +21,9 @@ use laravel::http::client::reqwest::redirect::Policy;
 use laravel::http::client::reqwest::{Body, Client, Method, RequestBuilder, Response, StatusCode};
 use laravel::time::Timestamp;
 use percent_encoding::{AsciiSet, NON_ALPHANUMERIC, utf8_percent_encode};
-use tokio::io::{AsyncReadExt, AsyncSeekExt, SeekFrom};
 use url::Url;
 
-const PART_BYTES: usize = 64 * 1024;
+const BLOCK_BYTES: usize = 64 * 1024;
 const UNSIGNED_PAYLOAD: &str = "UNSIGNED-PAYLOAD";
 const EMPTY_SHA256: &str = "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855";
 const PATH_ENCODE: &AsciiSet = &NON_ALPHANUMERIC
@@ -63,8 +62,11 @@ impl Debug for S3Config {
 }
 
 impl S3Config {
-    pub fn object_key(&self, hash: &str) -> String {
-        self.prefixed(&format!("blobs/{}/{}/{hash}", &hash[..2], &hash[2..4]))
+    pub fn object_key(&self, name: Name<'_>) -> String {
+        self.prefixed(&match name {
+            Name::Blob(hash) => format!("blobs/{}/{}/{hash}", &hash[..2], &hash[2..4]),
+            Name::Piece(piece) => format!("pieces/{piece}"),
+        })
     }
 
     fn prefixed(&self, key: &str) -> String {
@@ -79,7 +81,7 @@ impl S3Config {
 pub struct S3Limits {
     pub connect: Duration,
     pub idle: Duration,
-    pub part_bytes: u64,
+    pub copy_part_bytes: u64,
 }
 
 impl Default for S3Limits {
@@ -87,7 +89,7 @@ impl Default for S3Limits {
         Self {
             connect: Duration::from_secs(10),
             idle: Duration::from_secs(60),
-            part_bytes: 64 * 1024 * 1024,
+            copy_part_bytes: 512 * 1024 * 1024,
         }
     }
 }
@@ -97,7 +99,7 @@ pub struct S3BlobStore {
     config: S3Config,
     client: Client,
     idle: Duration,
-    part_bytes: u64,
+    copy_part_bytes: u64,
     sent: Arc<AtomicU64>,
 }
 
@@ -113,7 +115,7 @@ impl S3BlobStore {
             config,
             client,
             idle: limits.idle,
-            part_bytes: limits.part_bytes.max(1),
+            copy_part_bytes: limits.copy_part_bytes.max(1),
             sent: Arc::default(),
         })
     }
@@ -141,10 +143,15 @@ impl S3BlobStore {
         Ok(url)
     }
 
-    fn request(
+    fn request(&self, method: Method, target: (&str, &[(&str, &str)])) -> Result<RequestBuilder> {
+        self.request_with(method, target, &[])
+    }
+
+    fn request_with(
         &self,
         method: Method,
         (key, query): (&str, &[(&str, &str)]),
+        amz: &[(&str, &str)],
     ) -> Result<RequestBuilder> {
         let url = self.address(key, query)?;
         let payload = match method {
@@ -152,17 +159,19 @@ impl S3BlobStore {
             _ => UNSIGNED_PAYLOAD,
         };
         let at = sign::stamp(Timestamp::now());
-        let signed = sign::authorization(&self.config, (&method, &url), payload, &at)?;
-        Ok(self
-            .client
-            .request(method, url)
-            .header("x-amz-date", at)
-            .header("x-amz-content-sha256", payload)
-            .header("authorization", signed))
+        let mut amz = amz.to_vec();
+        amz.extend([("x-amz-content-sha256", payload), ("x-amz-date", &at)]);
+        amz.sort_unstable();
+        let signed = sign::authorization(&self.config, (&method, &url), &amz, payload, &at)?;
+        let request = self.client.request(method, url);
+        let request = amz.into_iter().fold(request, |request, (name, value)| {
+            request.header(name, value)
+        });
+        Ok(request.header("authorization", signed))
     }
 
-    async fn get(&self, hash: &str, range: Option<Range<u64>>) -> Result<Response> {
-        let key = self.config.object_key(hash);
+    async fn get(&self, name: Name<'_>, range: Option<Range<u64>>) -> Result<Response> {
+        let key = self.config.object_key(name);
         let mut request = self.request(Method::GET, (&key, &[]))?;
         let expected = match range {
             Some(_) => StatusCode::PARTIAL_CONTENT,
@@ -184,31 +193,15 @@ impl S3BlobStore {
         }
     }
 
-    async fn upload(&self, hash: &str, file: &Path) -> Result<()> {
-        let key = self.config.object_key(hash);
-        let length = tokio::fs::metadata(file).await?.len();
-        if length > self.part_bytes {
-            return self.upload_in_parts(&key, file, length).await;
-        }
-        self.send((&key, &[]), file, (0, length)).await?;
-        Ok(())
-    }
-
-    async fn send(
-        &self,
-        target: (&str, &[(&str, &str)]),
-        file: &Path,
-        (start, length): (u64, u64),
-    ) -> Result<String> {
-        let mut file = File::open(file).await?;
-        file.seek(SeekFrom::Start(start)).await?;
+    async fn send(&self, target: (&str, &[(&str, &str)]), file: &Path) -> Result<String> {
+        let file = File::open(file).await?;
+        let length = file.metadata().await?.len();
         let (progress, moved) = watch::channel(());
         let sent = Arc::clone(&self.sent);
-        let body =
-            ReaderStream::with_capacity(file.take(length), PART_BYTES).inspect_ok(move |part| {
-                sent.fetch_add(part.len() as u64, Ordering::Relaxed);
-                progress.send_replace(());
-            });
+        let body = ReaderStream::with_capacity(file, BLOCK_BYTES).inspect_ok(move |part| {
+            sent.fetch_add(part.len() as u64, Ordering::Relaxed);
+            progress.send_replace(());
+        });
         let request = self
             .request(Method::PUT, target)?
             .header("content-type", "application/octet-stream")
@@ -246,13 +239,25 @@ impl RemoteBlobs for S3BlobStore {
         Backend::S3
     }
 
-    fn put<'a>(&'a self, hash: &'a str, file: &'a Path) -> BoxFuture<'a, Result<()>> {
-        Box::pin(self.upload(hash, file))
+    fn put<'a>(&'a self, name: Name<'a>, file: &'a Path) -> BoxFuture<'a, Result<()>> {
+        Box::pin(async move {
+            let key = self.config.object_key(name);
+            self.send((&key, &[]), file).await?;
+            Ok(())
+        })
     }
 
-    fn read<'a>(&'a self, hash: &'a str, range: Range<u64>) -> BoxFuture<'a, Result<BlobStream>> {
+    fn begin<'a>(&'a self, name: Name<'a>) -> BoxFuture<'a, Result<Box<dyn Parts>>> {
+        Box::pin(async move { Ok(Box::new(self.begin_parts(name).await?) as Box<dyn Parts>) })
+    }
+
+    fn copy<'a>(&'a self, from: Name<'a>, to: Name<'a>, size: u64) -> BoxFuture<'a, Result<()>> {
+        Box::pin(self.copy_in_parts(from, to, size))
+    }
+
+    fn read<'a>(&'a self, name: Name<'a>, range: Range<u64>) -> BoxFuture<'a, Result<BlobStream>> {
         Box::pin(async move {
-            let response = self.get(hash, Some(range)).await?;
+            let response = self.get(name, Some(range)).await?;
             if response.status() == StatusCode::RANGE_NOT_SATISFIABLE {
                 return Ok(Box::pin(futures_util::stream::empty()) as BlobStream);
             }
@@ -260,9 +265,9 @@ impl RemoteBlobs for S3BlobStore {
         })
     }
 
-    fn fetch<'a>(&'a self, hash: &'a str) -> BoxFuture<'a, Result<(u64, BlobStream)>> {
+    fn fetch<'a>(&'a self, name: Name<'a>) -> BoxFuture<'a, Result<(u64, BlobStream)>> {
         Box::pin(async move {
-            let response = self.get(hash, None).await?;
+            let response = self.get(name, None).await?;
             let size = response
                 .content_length()
                 .ok_or_else(|| unreadable("GET was answered without a length"))?;
@@ -270,8 +275,8 @@ impl RemoteBlobs for S3BlobStore {
         })
     }
 
-    fn delete<'a>(&'a self, hash: &'a str) -> BoxFuture<'a, Result<()>> {
-        Box::pin(async move { self.remove((&self.config.object_key(hash), &[])).await })
+    fn delete<'a>(&'a self, name: Name<'a>) -> BoxFuture<'a, Result<()>> {
+        Box::pin(async move { self.remove((&self.config.object_key(name), &[])).await })
     }
 
     fn abort_leftovers(&self, older_than: Duration) -> BoxFuture<'_, Result<u64>> {

@@ -7,7 +7,7 @@ use acloud_base::{Error, Result};
 use bytes::Bytes;
 use tokio::fs;
 
-use crate::blobs::{Backend, BlobStream, BoxFuture, RemoteBlobs};
+use crate::blobs::{Backend, BlobStream, BoxFuture, Name, Parts, RemoteBlobs};
 
 #[derive(Debug)]
 pub struct FolderStore {
@@ -23,21 +23,61 @@ impl FolderStore {
     }
 }
 
+impl FolderStore {
+    fn path(&self, name: Name<'_>) -> PathBuf {
+        let (Name::Blob(name) | Name::Piece(name)) = name;
+        self.folder.join(name)
+    }
+}
+
+struct FolderParts {
+    target: PathBuf,
+    parts: Vec<u8>,
+}
+
+impl Parts for FolderParts {
+    fn send<'a>(&'a mut self, file: &'a Path) -> BoxFuture<'a, Result<()>> {
+        Box::pin(async move {
+            self.parts.extend(fs::read(file).await?);
+            Ok(())
+        })
+    }
+
+    fn finish(&mut self) -> BoxFuture<'_, Result<()>> {
+        Box::pin(async move { Ok(fs::write(&self.target, &self.parts).await?) })
+    }
+}
+
 impl RemoteBlobs for FolderStore {
     fn backend(&self) -> Backend {
         Backend::S3
     }
 
-    fn put<'a>(&'a self, hash: &'a str, file: &'a Path) -> BoxFuture<'a, Result<()>> {
+    fn put<'a>(&'a self, name: Name<'a>, file: &'a Path) -> BoxFuture<'a, Result<()>> {
         Box::pin(async move {
-            fs::copy(file, self.folder.join(hash)).await?;
+            fs::copy(file, self.path(name)).await?;
             Ok(())
         })
     }
 
-    fn read<'a>(&'a self, hash: &'a str, range: Range<u64>) -> BoxFuture<'a, Result<BlobStream>> {
+    fn begin<'a>(&'a self, name: Name<'a>) -> BoxFuture<'a, Result<Box<dyn Parts>>> {
+        let parts = FolderParts {
+            target: self.path(name),
+            parts: Vec::new(),
+        };
+        Box::pin(async move { Ok(Box::new(parts) as Box<dyn Parts>) })
+    }
+
+    fn copy<'a>(&'a self, from: Name<'a>, to: Name<'a>, _: u64) -> BoxFuture<'a, Result<()>> {
         Box::pin(async move {
-            let bytes = fs::read(self.folder.join(hash)).await?;
+            fs::copy(self.path(from), self.path(to)).await?;
+            Ok(())
+        })
+    }
+
+    fn read<'a>(&'a self, name: Name<'a>, range: Range<u64>) -> BoxFuture<'a, Result<BlobStream>> {
+        Box::pin(async move {
+            let bytes = fs::read(self.path(name)).await?;
             let start = usize::try_from(range.start).map_err(|_| Error::NotFound)?;
             let end = usize::try_from(range.end).map_or(bytes.len(), |end| end.min(bytes.len()));
             let part = Bytes::copy_from_slice(bytes.get(start..end).ok_or(Error::NotFound)?);
@@ -46,16 +86,16 @@ impl RemoteBlobs for FolderStore {
         })
     }
 
-    fn fetch<'a>(&'a self, hash: &'a str) -> BoxFuture<'a, Result<(u64, BlobStream)>> {
+    fn fetch<'a>(&'a self, name: Name<'a>) -> BoxFuture<'a, Result<(u64, BlobStream)>> {
         Box::pin(async move {
-            let size = fs::metadata(self.folder.join(hash)).await?.len();
-            Ok((size, self.read(hash, 0..size).await?))
+            let size = fs::metadata(self.path(name)).await?.len();
+            Ok((size, self.read(name, 0..size).await?))
         })
     }
 
-    fn delete<'a>(&'a self, hash: &'a str) -> BoxFuture<'a, Result<()>> {
+    fn delete<'a>(&'a self, name: Name<'a>) -> BoxFuture<'a, Result<()>> {
         Box::pin(async move {
-            fs::remove_file(self.folder.join(hash)).await?;
+            fs::remove_file(self.path(name)).await?;
             Ok(())
         })
     }

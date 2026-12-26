@@ -117,7 +117,7 @@ mod tests {
     use acloud_core::files::Put;
     use acloud_core::users::NewUser;
     use acloud_core::{Cloud, CloudConfig};
-    use acloud_files::blobs::Remote;
+    use acloud_files::blobs::{PART_BYTES, Remote};
     use acloud_files::testing::FolderStore;
     use serde_json::json;
 
@@ -138,6 +138,7 @@ mod tests {
         let remote = Remote {
             store: FolderStore::open(&data.path().join("bucket")).expect("a store"),
             copy_bytes: u64::MAX,
+            part_bytes: PART_BYTES,
         };
         let cloud = Cloud::open_with(&config, Some(remote), None)
             .await

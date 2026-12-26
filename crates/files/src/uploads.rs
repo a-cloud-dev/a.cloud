@@ -1,27 +1,19 @@
 use std::cmp::Ordering;
-use std::collections::HashMap;
-use std::io::ErrorKind;
-use std::path::{Path, PathBuf};
-use std::sync::{Arc, Mutex, PoisonError};
-use std::time::{Duration, SystemTime};
 
-use acloud_base::secret::random_token;
-use acloud_base::{Error, Result};
+use acloud_base::secret::unix_now;
+use acloud_base::{Db, Error, Result, Tx};
 use bytes::Bytes;
 use futures_util::Stream;
-use tokio::fs;
 
+use crate::blobs::pieces::{Piece, fasten, loosen};
 use crate::blobs::{Blobs, StoredBlob, StreamError};
-use crate::pipeline::write_file;
 
 const MAX_NAME_LENGTH: usize = 128;
-const STALE_AFTER: Duration = Duration::from_secs(24 * 60 * 60);
-const TEMP_PREFIX: &str = ".part-";
-const MAX_OPEN_UPLOADS: usize = 64;
-const MAX_CHUNKS: usize = 10_000;
-const FRESH_FOLDER: Duration = Duration::from_secs(2);
+const STALE_AFTER_SECONDS: i64 = 24 * 60 * 60;
+const MAX_OPEN_UPLOADS: i64 = 64;
+const MAX_CHUNKS: i64 = 10_000;
 
-type Sizes = HashMap<PathBuf, (SystemTime, i64)>;
+const ROOM: &str = include_str!("../sql/uploads/room.sql");
 
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Chunk {
@@ -31,9 +23,8 @@ pub struct Chunk {
 
 #[derive(Clone, Debug)]
 pub struct Uploads {
-    root: PathBuf,
+    db: Db,
     blobs: Blobs,
-    sizes: Arc<Mutex<Sizes>>,
 }
 
 #[derive(Clone, Copy, Debug)]
@@ -69,55 +60,52 @@ fn compare_chunks(left: &Chunk, right: &Chunk) -> Ordering {
         .then_with(|| left.name.cmp(&right.name))
 }
 
-fn sorted(mut chunks: Vec<Chunk>) -> Vec<Chunk> {
+fn sorted(mut chunks: Vec<(Chunk, String)>) -> Vec<(Chunk, String)> {
     let is_numeric = chunks
         .iter()
-        .all(|chunk| chunk.name.bytes().all(|byte| byte.is_ascii_digit()));
+        .all(|(chunk, _)| chunk.name.bytes().all(|byte| byte.is_ascii_digit()));
     if is_numeric {
-        chunks.sort_by(compare_chunks);
+        chunks.sort_by(|(left, _), (right, _)| compare_chunks(left, right));
     } else {
-        chunks.sort_by(|left, right| left.name.cmp(&right.name));
+        chunks.sort_by(|(left, _), (right, _)| left.name.cmp(&right.name));
     }
     chunks
 }
 
-fn not_found(error: std::io::Error) -> Error {
-    if error.kind() == ErrorKind::NotFound {
-        Error::NotFound
-    } else {
-        Error::Io(error)
+impl Upload<'_> {
+    fn check(self) -> Result<()> {
+        validate("upload", self.name)
     }
 }
 
 impl Uploads {
-    pub fn open(root: &Path, blobs: Blobs) -> Result<Self> {
-        std::fs::create_dir_all(root)?;
-        Ok(Self {
-            root: root.to_owned(),
-            blobs,
-            sizes: Arc::default(),
-        })
-    }
-
-    fn folder(&self, upload: Upload<'_>) -> Result<PathBuf> {
-        validate("upload", upload.name)?;
-        Ok(self.root.join(upload.person.to_string()).join(upload.name))
+    pub const fn new(db: Db, blobs: Blobs) -> Self {
+        Self { db, blobs }
     }
 
     pub async fn begin(&self, upload: Upload<'_>) -> Result<()> {
-        let folder = self.folder(upload)?;
-        if let Some(parent) = folder.parent() {
-            fs::create_dir_all(parent).await?;
-            if count_dirs(parent).await? >= MAX_OPEN_UPLOADS {
-                return Err(Error::QuotaExceeded);
-            }
+        upload.check()?;
+        let mut connection = self.db.connection().await?;
+        let open: i64 = sqlx::query_scalar("SELECT count(*) FROM open_uploads WHERE person = $1")
+            .bind(upload.person)
+            .fetch_one(&mut *connection)
+            .await?;
+        if open >= MAX_OPEN_UPLOADS {
+            return Err(Error::QuotaExceeded);
         }
-        match fs::create_dir(&folder).await {
-            Err(error) if error.kind() == ErrorKind::AlreadyExists => {
-                Err(Error::AlreadyExists(upload.name.to_owned()))
-            }
-            other => Ok(other?),
+        let begun = sqlx::query(
+            "INSERT INTO open_uploads (person, name, changed_at) VALUES ($1, $2, $3)
+             ON CONFLICT DO NOTHING",
+        )
+        .bind(upload.person)
+        .bind(upload.name)
+        .bind(unix_now())
+        .execute(&mut *connection)
+        .await?;
+        if begun.rows_affected() == 0 {
+            return Err(Error::AlreadyExists(upload.name.to_owned()));
         }
+        Ok(())
     }
 
     pub async fn put_chunk<S, E>(
@@ -132,88 +120,99 @@ impl Uploads {
         E: Into<StreamError>,
     {
         validate("chunk", chunk)?;
-        let folder = self.folder(upload)?;
-        let siblings = self.chunks(upload).await?;
-        if siblings.len() >= MAX_CHUNKS && !siblings.iter().any(|existing| existing.name == chunk) {
+        let taken = self.taken(upload, chunk).await?;
+        let room = limit.map(|limit| limit - taken);
+        let piece = self.blobs.keep_piece(body, room).await?;
+        let loose = match self.name_piece(upload, chunk, &piece).await {
+            Ok(replaced) => (replaced, Ok(())),
+            Err(error) => (vec![piece.name], Err(error)),
+        };
+        self.blobs.discard(&loose.0).await;
+        loose.1
+    }
+
+    async fn taken(&self, upload: Upload<'_>, chunk: &str) -> Result<i64> {
+        upload.check()?;
+        let (is_open, siblings, taken): (bool, i64, i64) = sqlx::query_as(ROOM)
+            .bind(upload.person)
+            .bind(upload.name)
+            .bind(chunk)
+            .fetch_one(&mut *self.db.connection().await?)
+            .await?;
+        if !is_open {
+            return Err(Error::NotFound);
+        }
+        if siblings >= MAX_CHUNKS {
             return Err(Error::QuotaExceeded);
         }
-        let own: i64 = siblings
-            .iter()
-            .filter(|existing| existing.name != chunk)
-            .map(|existing| existing.size)
-            .sum();
-        let elsewhere = self.open_bytes(upload).await?;
-        let room = limit.map(|limit| limit - own - elsewhere);
-        let temporary = folder.join(format!("{TEMP_PREFIX}{}", random_token(16)));
-        let written = write_stream(&temporary, body, room).await;
-        if let Err(error) = written {
-            discard(&temporary).await;
-            return Err(error);
-        }
-        if let Err(error) = fs::rename(&temporary, folder.join(chunk)).await {
-            discard(&temporary).await;
-            return Err(not_found(error));
-        }
-        Ok(())
+        Ok(taken)
     }
 
-    async fn open_bytes(&self, except: Upload<'_>) -> Result<i64> {
-        let user = self.root.join(except.person.to_string());
-        let mut uploads = fs::read_dir(&user).await.map_err(not_found)?;
-        let mut total = 0_i64;
-        while let Some(upload) = uploads.next_entry().await? {
-            if upload.file_name() == except.name || !upload.metadata().await?.is_dir() {
-                continue;
-            }
-            total = total.saturating_add(self.folder_total(&upload.path()).await?);
-        }
-        Ok(total)
+    async fn name_piece(
+        &self,
+        upload: Upload<'_>,
+        chunk: &str,
+        piece: &Piece,
+    ) -> Result<Vec<String>> {
+        let mut tx = self.changing(upload).await?;
+        let replaced = unname(&mut tx, upload, Some(chunk)).await?;
+        let connection = tx.conn().await?;
+        fasten(connection, &piece.name).await?;
+        sqlx::query(
+            "INSERT INTO upload_pieces (person, upload, chunk, piece, size)
+             VALUES ($1, $2, $3, $4, $5)",
+        )
+        .bind(upload.person)
+        .bind(upload.name)
+        .bind(chunk)
+        .bind(&piece.name)
+        .bind(piece.size)
+        .execute(connection)
+        .await?;
+        tx.commit().await?;
+        Ok(replaced)
     }
 
-    async fn folder_total(&self, folder: &Path) -> Result<i64> {
-        let modified = fs::metadata(folder).await?.modified()?;
-        let is_settled = modified.elapsed().is_ok_and(|age| age > FRESH_FOLDER);
-        let cached = self
-            .sizes
-            .lock()
-            .unwrap_or_else(PoisonError::into_inner)
-            .get(folder)
-            .copied();
-        if let Some((_, total)) = cached.filter(|(at, _)| is_settled && *at == modified) {
-            return Ok(total);
+    async fn changing(&self, upload: Upload<'_>) -> Result<Tx> {
+        upload.check()?;
+        let mut tx = self.db.begin();
+        let changed =
+            sqlx::query("UPDATE open_uploads SET changed_at = $3 WHERE person = $1 AND name = $2")
+                .bind(upload.person)
+                .bind(upload.name)
+                .bind(unix_now())
+                .execute(tx.conn().await?)
+                .await?;
+        if changed.rows_affected() == 0 {
+            return Err(Error::NotFound);
         }
-        let mut total = 0_i64;
-        let mut entries = fs::read_dir(folder).await?;
-        while let Some(entry) = entries.next_entry().await? {
-            let metadata = entry.metadata().await?;
-            if metadata.is_file() {
-                total = total.saturating_add(i64::try_from(metadata.len()).unwrap_or(i64::MAX));
-            }
+        Ok(tx)
+    }
+
+    async fn pieces(&self, upload: Upload<'_>) -> Result<Vec<(Chunk, String)>> {
+        upload.check()?;
+        let rows: Vec<(Option<String>, Option<String>, Option<i64>)> = sqlx::query_as(
+            "SELECT p.chunk, p.piece, p.size FROM open_uploads u
+             LEFT JOIN upload_pieces p ON p.person = u.person AND p.upload = u.name
+             WHERE u.person = $1 AND u.name = $2",
+        )
+        .bind(upload.person)
+        .bind(upload.name)
+        .fetch_all(&mut *self.db.connection().await?)
+        .await?;
+        if rows.is_empty() {
+            return Err(Error::NotFound);
         }
-        self.sizes
-            .lock()
-            .unwrap_or_else(PoisonError::into_inner)
-            .insert(folder.to_path_buf(), (modified, total));
-        Ok(total)
+        let named = |(name, piece, size): (Option<String>, Option<String>, Option<i64>)| {
+            let (name, size) = (name?, size?);
+            Some((Chunk { name, size }, piece?))
+        };
+        Ok(sorted(rows.into_iter().filter_map(named).collect()))
     }
 
     pub async fn chunks(&self, upload: Upload<'_>) -> Result<Vec<Chunk>> {
-        let folder = self.folder(upload)?;
-        let mut entries = fs::read_dir(&folder).await.map_err(not_found)?;
-        let mut chunks = Vec::new();
-        while let Some(entry) = entries.next_entry().await? {
-            let Ok(name) = entry.file_name().into_string() else {
-                continue;
-            };
-            let metadata = entry.metadata().await?;
-            if metadata.is_file() && validate("chunk", &name).is_ok() {
-                chunks.push(Chunk {
-                    name,
-                    size: i64::try_from(metadata.len()).unwrap_or(i64::MAX),
-                });
-            }
-        }
-        Ok(sorted(chunks))
+        let pieces = self.pieces(upload).await?;
+        Ok(pieces.into_iter().map(|(chunk, _)| chunk).collect())
     }
 
     pub async fn assemble(
@@ -222,90 +221,86 @@ impl Uploads {
         size: Option<i64>,
         limit: Option<i64>,
     ) -> Result<StoredBlob> {
-        let folder = self.folder(upload)?;
-        let chunks = self.chunks(upload).await?;
-        let total: i64 = chunks.iter().map(|chunk| chunk.size).sum();
+        let pieces: Vec<Piece> = self
+            .pieces(upload)
+            .await?
+            .into_iter()
+            .map(|(chunk, name)| Piece {
+                name,
+                size: chunk.size,
+            })
+            .collect();
+        let total: i64 = pieces.iter().map(|piece| piece.size).sum();
         if size.is_some_and(|expected| expected != total) {
             return Err(Error::invalid(
                 "size",
                 "the chunks do not add up to the expected size",
             ));
         }
-        let parts: Vec<PathBuf> = chunks
-            .iter()
-            .map(|chunk| folder.join(&chunk.name))
-            .collect();
-        self.blobs.adopt(&parts, limit).await
+        self.blobs.join(pieces, limit).await
     }
 
     pub async fn delete_chunk(&self, upload: Upload<'_>, chunk: &str) -> Result<()> {
         validate("chunk", chunk)?;
-        fs::remove_file(self.folder(upload)?.join(chunk))
-            .await
-            .map_err(not_found)
+        let mut tx = self.changing(upload).await?;
+        let removed = unname(&mut tx, upload, Some(chunk)).await?;
+        if removed.is_empty() {
+            return Err(Error::NotFound);
+        }
+        tx.commit().await?;
+        self.blobs.discard(&removed).await;
+        Ok(())
     }
 
     pub async fn abort(&self, upload: Upload<'_>) -> Result<()> {
-        fs::remove_dir_all(self.folder(upload)?)
-            .await
-            .map_err(not_found)
+        let mut tx = self.changing(upload).await?;
+        let removed = unname(&mut tx, upload, None).await?;
+        sqlx::query("DELETE FROM open_uploads WHERE person = $1 AND name = $2")
+            .bind(upload.person)
+            .bind(upload.name)
+            .execute(tx.conn().await?)
+            .await?;
+        tx.commit().await?;
+        self.blobs.discard(&removed).await;
+        Ok(())
     }
 
     pub async fn sweep(&self) -> Result<u64> {
+        let stale: Vec<(i64, String)> =
+            sqlx::query_as("SELECT person, name FROM open_uploads WHERE changed_at < $1")
+                .bind(unix_now() - STALE_AFTER_SECONDS)
+                .fetch_all(&mut *self.db.connection().await?)
+                .await?;
         let mut removed = 0;
-        let mut users = fs::read_dir(&self.root).await?;
-        while let Some(user) = users.next_entry().await? {
-            if user.metadata().await?.is_dir() {
-                removed += sweep_user(&user.path()).await?;
+        for (person, name) in &stale {
+            match self
+                .abort(Upload {
+                    person: *person,
+                    name,
+                })
+                .await
+            {
+                Ok(()) => removed += 1,
+                Err(Error::NotFound) => {}
+                Err(error) => return Err(error),
             }
         }
         Ok(removed)
     }
 }
 
-async fn write_stream<S, E>(path: &Path, body: S, room: Option<i64>) -> Result<()>
-where
-    S: Stream<Item = std::result::Result<Bytes, E>> + Send,
-    E: Into<StreamError>,
-{
-    if let Some(parent) = path.parent()
-        && !fs::try_exists(parent).await.map_err(not_found)?
-    {
-        return Err(Error::NotFound);
-    }
-    write_file(path.to_path_buf(), body, room, false, None::<()>).await?;
-
-    Ok(())
-}
-
-async fn discard(path: &Path) {
-    if let Err(error) = fs::remove_file(path).await
-        && error.kind() != ErrorKind::NotFound
-    {
-        tracing::warn!(%error, "could not remove a partial chunk");
-    }
-}
-
-async fn sweep_user(user: &Path) -> Result<u64> {
-    let mut removed = 0;
-    let mut uploads = fs::read_dir(user).await?;
-    while let Some(upload) = uploads.next_entry().await? {
-        let metadata = upload.metadata().await?;
-        let age = metadata.modified()?.elapsed().unwrap_or(Duration::ZERO);
-        if metadata.is_dir() && age >= STALE_AFTER {
-            fs::remove_dir_all(upload.path()).await?;
-            removed += 1;
-        }
-    }
-    let _ = fs::remove_dir(user).await;
-    Ok(removed)
-}
-
-async fn count_dirs(folder: &Path) -> Result<usize> {
-    let mut count = 0;
-    let mut entries = fs::read_dir(folder).await?;
-    while let Some(entry) = entries.next_entry().await? {
-        count += usize::from(entry.metadata().await?.is_dir());
-    }
-    Ok(count)
+async fn unname(tx: &mut Tx, upload: Upload<'_>, chunk: Option<&str>) -> Result<Vec<String>> {
+    let connection = tx.conn().await?;
+    let pieces: Vec<String> = sqlx::query_scalar(
+        "DELETE FROM upload_pieces
+         WHERE person = $1 AND upload = $2 AND ($3::text IS NULL OR chunk = $3)
+         RETURNING piece",
+    )
+    .bind(upload.person)
+    .bind(upload.name)
+    .bind(chunk)
+    .fetch_all(&mut *connection)
+    .await?;
+    loosen(connection, &pieces).await?;
+    Ok(pieces)
 }

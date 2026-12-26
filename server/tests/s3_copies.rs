@@ -3,7 +3,7 @@ use std::sync::Arc;
 use std::time::{Duration, Instant};
 
 use acloud_core::{Cloud, CloudConfig};
-use acloud_files::blobs::{Blobs, Remote, RemoteBlobs};
+use acloud_files::blobs::{Blobs, Name, Remote, RemoteBlobs};
 use anyhow::Context;
 use app::services::s3::{S3BlobStore, S3Limits};
 
@@ -15,18 +15,24 @@ use crate::s3_store::config;
 
 pub const SIZE: usize = 40_000;
 pub const LIMIT: u64 = 100_000;
+pub const PART: u64 = 50_000;
+const COPY_PART: u64 = 60_000;
 
 pub struct Shelf {
-    bucket: Bucket,
+    pub bucket: Bucket,
     pub store: Arc<S3BlobStore>,
     pub data: tempfile::TempDir,
-    database: String,
+    pub database: String,
 }
 
 impl Shelf {
     pub async fn new(flaw: Flaw) -> anyhow::Result<Self> {
         let bucket = Bucket::new(1, flaw);
-        let store = S3BlobStore::new(config(bucket.serve().await?), S3Limits::default())?;
+        let limits = S3Limits {
+            copy_part_bytes: COPY_PART,
+            ..S3Limits::default()
+        };
+        let store = S3BlobStore::new(config(bucket.serve().await?), limits)?;
         Ok(Self {
             bucket,
             store: Arc::new(store),
@@ -44,12 +50,13 @@ impl Shelf {
         let hash = blake3::hash(content.as_bytes()).to_string();
         let file = tempfile::NamedTempFile::new()?;
         std::fs::write(file.path(), content)?;
-        self.store.put(&hash, file.path()).await?;
+        self.store.put(Name::Blob(&hash), file.path()).await?;
         Ok(hash)
     }
 
     pub fn reads(&self, hash: &str) -> u32 {
-        self.bucket.reads(&config(String::new()).object_key(hash))
+        self.bucket
+            .reads(&config(String::new()).object_key(Name::Blob(hash)))
     }
 
     pub fn files(&self) -> anyhow::Result<Vec<(String, u64)>> {
@@ -72,8 +79,11 @@ async fn opened(database: &str, data: &Path, store: Arc<S3BlobStore>) -> anyhow:
         data: data.to_owned(),
         max_connections: 2,
     };
-    let copy_bytes = LIMIT;
-    let remote = Remote { store, copy_bytes };
+    let remote = Remote {
+        store,
+        copy_bytes: LIMIT,
+        part_bytes: PART,
+    };
     Ok(Cloud::open_with(&config, Some(remote), None).await?.blobs)
 }
 
@@ -292,7 +302,7 @@ async fn a_thumbnail_that_exists_needs_no_original() -> anyhow::Result<()> {
     let picture = picture.into_inner();
     let mut settings = config(String::new());
     settings.prefix = String::new();
-    let key = settings.object_key(blake3::hash(&picture).to_hex().as_str());
+    let key = settings.object_key(Name::Blob(blake3::hash(&picture).to_hex().as_str()));
     let id = put(&server, &login, "photo.png", picture).await?;
 
     for _ in 0..2 {
@@ -320,7 +330,7 @@ async fn two_processes_share_one_folder_of_copies() -> anyhow::Result<()> {
     let (data, endpoint) = (PathBuf::from(value("DATA_DIR")?), value("S3_ENDPOINT")?);
     let mut settings = config(endpoint);
     settings.prefix = String::new();
-    let key = settings.object_key(&files[0].0);
+    let key = settings.object_key(Name::Blob(&files[0].0));
     let store = Arc::new(S3BlobStore::new(settings, S3Limits::default())?);
     let here = opened(&database().await?, &data, store).await?;
     let picture = |id: i64| Request::get(&format!("/files/{id}/thumbnail?size=256"));

@@ -7,8 +7,6 @@ use url::{Position, Url};
 
 use super::S3Config;
 
-const SIGNED: &str = "host;x-amz-content-sha256;x-amz-date";
-
 pub(super) fn stamp(at: Timestamp) -> String {
     at.strftime("%Y%m%dT%H%M%SZ").to_string()
 }
@@ -16,11 +14,18 @@ pub(super) fn stamp(at: Timestamp) -> String {
 pub(super) fn authorization(
     config: &S3Config,
     (method, url): (&Method, &Url),
+    amz: &[(&str, &str)],
     payload: &str,
     at: &str,
 ) -> Result<String> {
+    let mut names = "host".to_owned();
+    let mut headers = String::new();
+    for (name, value) in amz {
+        names.push_str(&format!(";{name}"));
+        headers.push_str(&format!("{name}:{value}\n"));
+    }
     let request = format!(
-        "{method}\n{}\n{}\nhost:{}\nx-amz-content-sha256:{payload}\nx-amz-date:{at}\n\n{SIGNED}\n{payload}",
+        "{method}\n{}\n{}\nhost:{}\n{headers}\n{names}\n{payload}",
         url.path(),
         url.query().unwrap_or_default(),
         &url[Position::BeforeHost..Position::AfterPort],
@@ -36,7 +41,7 @@ pub(super) fn authorization(
         .iter()
         .fold(String::new(), |hex, byte| format!("{hex}{byte:02x}"));
     Ok(format!(
-        "AWS4-HMAC-SHA256 Credential={}/{scope}, SignedHeaders={SIGNED}, Signature={signature}",
+        "AWS4-HMAC-SHA256 Credential={}/{scope}, SignedHeaders={names}, Signature={signature}",
         config.access_key
     ))
 }

@@ -1,3 +1,4 @@
+use axum::http::HeaderName;
 use hmac::{Hmac, Mac};
 use sha2::{Digest, Sha256};
 
@@ -14,8 +15,16 @@ pub(super) fn is_signed(head: &axum::http::request::Parts, body: &[u8]) -> bool 
     if payload == EMPTY && !body.is_empty() {
         return false;
     }
+    let mut amz: Vec<&str> = head.headers.keys().map(HeaderName::as_str).collect();
+    amz.retain(|name| name.starts_with("x-amz-"));
+    amz.sort_unstable();
+    let headers: String = amz
+        .iter()
+        .map(|name| format!("{name}:{}\n", header(name)))
+        .collect();
+    let names = format!("host;{}", amz.join(";"));
     let canonical = format!(
-        "{}\n{}\n{}\nhost:{}\nx-amz-content-sha256:{payload}\nx-amz-date:{at}\n\nhost;x-amz-content-sha256;x-amz-date\n{payload}",
+        "{}\n{}\n{}\nhost:{}\n{headers}\n{names}\n{payload}",
         head.method,
         head.uri.path(),
         head.uri.query().unwrap_or_default(),
@@ -36,6 +45,6 @@ pub(super) fn is_signed(head: &axum::http::request::Parts, body: &[u8]) -> bool 
         .unwrap_or_default();
     header("authorization")
         == format!(
-            "AWS4-HMAC-SHA256 Credential={ACCESS_KEY}/{scope}, SignedHeaders=host;x-amz-content-sha256;x-amz-date, Signature={signature}"
+            "AWS4-HMAC-SHA256 Credential={ACCESS_KEY}/{scope}, SignedHeaders={names}, Signature={signature}"
         )
 }

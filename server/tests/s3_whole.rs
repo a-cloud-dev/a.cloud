@@ -9,9 +9,11 @@ use crate::client::Request;
 use crate::running::{Running, command};
 use crate::s3_bucket::{Bucket, Flaw};
 use crate::s3_copies::files_in;
-use crate::s3_memory::{SMALL, started_with};
+use crate::s3_memory::{LARGE, MOST_EXTRA_KB, PART, SMALL, resident_kb, started_with, upload};
 
 const FILES: &str = "/remote.php/dav/files/root";
+const UPLOADS: &str = "/remote.php/dav/uploads/root";
+const PIECE: usize = 24 * 1024 * 1024;
 
 struct World {
     bucket: Bucket,
@@ -95,6 +97,21 @@ fn picture() -> anyhow::Result<Vec<u8>> {
 
 fn on_disk(folder: &Path) -> anyhow::Result<u64> {
     Ok(files_in(folder)?.iter().map(|(_, size)| size).sum())
+}
+
+async fn most_on_disk<T>(
+    folder: &Path,
+    work: impl Future<Output = anyhow::Result<T>>,
+) -> anyhow::Result<(T, u64)> {
+    tokio::pin!(work);
+    let mut watch = tokio::time::interval(Duration::from_millis(20));
+    let mut most = 0;
+    loop {
+        tokio::select! {
+            done = &mut work => return Ok((done?, most)),
+            _ = watch.tick() => most = most.max(on_disk(folder)?),
+        }
+    }
 }
 
 async fn found(server: &mut Running, word: &str) -> anyhow::Result<Vec<String>> {
@@ -188,5 +205,66 @@ async fn the_index_reads_only_the_beginning_of_a_long_text() -> anyhow::Result<(
     assert_eq!(found(&mut world.server, "numbat").await?, ["long.txt"]);
 
     assert_eq!(on_disk(&world.data().join("copies"))?, 0);
+    Ok(())
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn a_large_file_on_its_way_to_s3_lies_on_the_disk_one_part_at_a_time() -> anyhow::Result<()> {
+    let world = World::new().await?;
+
+    let sending = upload(&world.server, &world.login, LARGE);
+    let (_, most) = most_on_disk(&world.data(), sending).await?;
+
+    assert!(most <= PART as u64, "{most} bytes");
+    assert_eq!(world.bucket.sizes(), [LARGE]);
+    Ok(())
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn two_servers_take_the_pieces_of_one_upload() -> anyhow::Result<()> {
+    let world = World::new().await?;
+    let second = world.folder.path().join("two");
+    let second = world
+        .server
+        .beside_with(&[("DATA_DIR", text_of(&second))])
+        .await;
+    let (one, two, login) = (&world.server, &second, world.login.as_str());
+    let request = |method, name: &str| Request::new(method, &format!("{UPLOADS}/holiday{name}"));
+    sent(one, login, request("MKCOL", ""), Vec::new(), 201).await?;
+    let calm = resident_kb(two)?;
+
+    let sending = async {
+        for (server, name, letter) in [
+            (one, "/1", b'x'),
+            (two, "/2", b'b'),
+            (one, "/3", b'c'),
+            (two, "/1", b'a'),
+        ] {
+            sent(
+                server,
+                login,
+                request("PUT", name),
+                vec![letter; PIECE],
+                201,
+            )
+            .await?;
+        }
+        let whole = request("MOVE", "/.file")
+            .header("destination", format!("{FILES}/holiday.bin"))
+            .header("oc-total-length", (3 * PIECE).to_string());
+        sent(two, login, whole, Vec::new(), 201).await?;
+        Ok(resident_kb(two)?.saturating_sub(calm))
+    };
+    let (extra, most) = most_on_disk(world.folder.path(), sending).await?;
+
+    let get = Request::get(&format!("{FILES}/holiday.bin"));
+    let read = one.exchange(get.header("authorization", login)).await?;
+    let expected = (*b"abc").map(|letter| vec![letter; PIECE]).concat();
+    assert!(read.bytes == expected);
+    assert!(most <= PART as u64, "{most} bytes on the disk");
+    assert!(extra < MOST_EXTRA_KB, "{extra} KB more");
+    assert_eq!(world.bucket.sizes(), [3 * PIECE]);
+    let list = request("PROPFIND", "").header("depth", "1");
+    sent(one, login, list, Vec::new(), 404).await?;
     Ok(())
 }
