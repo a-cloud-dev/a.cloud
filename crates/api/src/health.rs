@@ -1,8 +1,8 @@
 use serde::{Deserialize, Serialize};
-use ts_rs::{Config, ExportError, TS};
+use ts_rs::TS;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize, TS)]
-#[ts(export_to = "api.ts")]
+#[ts(export, export_to = "api.ts")]
 #[serde(rename_all = "camelCase")]
 pub enum HealthStatus {
     Ok,
@@ -11,7 +11,7 @@ pub enum HealthStatus {
 }
 
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize, TS)]
-#[ts(export_to = "api.ts")]
+#[ts(export, export_to = "api.ts")]
 #[serde(rename_all = "camelCase")]
 pub struct HealthFact {
     pub key: String,
@@ -19,7 +19,7 @@ pub struct HealthFact {
 }
 
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize, TS)]
-#[ts(export_to = "api.ts")]
+#[ts(export, export_to = "api.ts")]
 #[serde(rename_all = "camelCase")]
 pub struct HealthCheckView {
     pub id: String,
@@ -28,7 +28,7 @@ pub struct HealthCheckView {
 }
 
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize, TS)]
-#[ts(export_to = "api.ts")]
+#[ts(export, export_to = "api.ts")]
 #[serde(rename_all = "camelCase")]
 pub struct StorageUserView {
     #[ts(type = "number")]
@@ -44,7 +44,7 @@ pub struct StorageUserView {
 }
 
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize, TS)]
-#[ts(export_to = "api.ts")]
+#[ts(export, export_to = "api.ts")]
 #[serde(rename_all = "camelCase")]
 pub struct StorageSummaryView {
     #[ts(type = "number")]
@@ -57,13 +57,4 @@ pub struct StorageSummaryView {
     pub disk_total: Option<i64>,
     pub top: Vec<StorageUserView>,
     pub near_quota: Vec<StorageUserView>,
-}
-
-pub fn export_health_types(config: &Config) -> Result<(), ExportError> {
-    HealthStatus::export_all(config)?;
-    HealthFact::export_all(config)?;
-    HealthCheckView::export_all(config)?;
-    StorageUserView::export_all(config)?;
-    StorageSummaryView::export_all(config)?;
-    Ok(())
 }

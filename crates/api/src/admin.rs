@@ -4,7 +4,7 @@ use ts_rs::TS;
 use crate::account::Usage;
 
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize, TS)]
-#[ts(export_to = "api.ts")]
+#[ts(export, export_to = "api.ts")]
 #[serde(rename_all = "camelCase")]
 pub struct GroupView {
     #[ts(type = "number")]
@@ -15,14 +15,14 @@ pub struct GroupView {
 }
 
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize, TS)]
-#[ts(export_to = "api.ts")]
+#[ts(export, export_to = "api.ts")]
 #[serde(rename_all = "camelCase")]
 pub struct CreateGroupRequest {
     pub name: String,
 }
 
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize, TS)]
-#[ts(export_to = "api.ts")]
+#[ts(export, export_to = "api.ts")]
 #[serde(rename_all = "camelCase")]
 pub struct SetMembersRequest {
     #[ts(type = "Array<number>")]
@@ -30,7 +30,7 @@ pub struct SetMembersRequest {
 }
 
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize, TS)]
-#[ts(export_to = "api.ts")]
+#[ts(export, export_to = "api.ts")]
 #[serde(rename_all = "camelCase")]
 pub struct AdminUser {
     #[ts(type = "number")]
@@ -47,7 +47,7 @@ pub struct AdminUser {
 }
 
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize, TS)]
-#[ts(export_to = "api.ts")]
+#[ts(export, export_to = "api.ts")]
 #[serde(rename_all = "camelCase")]
 pub struct CreateUserRequest {
     pub username: String,
@@ -60,7 +60,7 @@ pub struct CreateUserRequest {
 }
 
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize, TS)]
-#[ts(export_to = "api.ts")]
+#[ts(export, export_to = "api.ts")]
 #[serde(rename_all = "camelCase")]
 pub struct UpdateUserRequest {
     pub display_name: String,
@@ -72,14 +72,14 @@ pub struct UpdateUserRequest {
 }
 
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize, TS)]
-#[ts(export_to = "api.ts")]
+#[ts(export, export_to = "api.ts")]
 #[serde(rename_all = "camelCase")]
 pub struct ResetPasswordRequest {
     pub password: String,
 }
 
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize, TS)]
-#[ts(export_to = "api.ts")]
+#[ts(export, export_to = "api.ts")]
 #[serde(rename_all = "camelCase")]
 pub struct SystemStats {
     #[ts(type = "number")]

@@ -1,12 +1,12 @@
 use std::collections::BTreeMap;
 
 use serde::{Deserialize, Serialize};
-use ts_rs::{Config, ExportError, TS};
+use ts_rs::TS;
 
 use crate::files::FileEntry;
 
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize, TS)]
-#[ts(export_to = "api.ts")]
+#[ts(export, export_to = "api.ts")]
 #[serde(tag = "kind", rename_all = "camelCase")]
 pub enum WaitingItem {
     #[serde(rename_all = "camelCase")]
@@ -39,7 +39,7 @@ pub enum WaitingItem {
 }
 
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize, TS)]
-#[ts(export_to = "api.ts")]
+#[ts(export, export_to = "api.ts")]
 #[serde(rename_all = "camelCase")]
 pub struct AdminNote {
     pub kind: String,
@@ -47,7 +47,7 @@ pub struct AdminNote {
 }
 
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize, TS)]
-#[ts(export_to = "api.ts")]
+#[ts(export, export_to = "api.ts")]
 #[serde(rename_all = "camelCase")]
 pub struct HomeView {
     pub waiting: Option<Vec<WaitingItem>>,
@@ -57,7 +57,7 @@ pub struct HomeView {
 }
 
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize, TS)]
-#[ts(export_to = "api.ts")]
+#[ts(export, export_to = "api.ts")]
 #[serde(rename_all = "camelCase")]
 pub struct AgendaEntry {
     pub app: String,
@@ -70,21 +70,8 @@ pub struct AgendaEntry {
 }
 
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize, TS)]
-#[ts(export_to = "api.ts")]
+#[ts(export, export_to = "api.ts")]
 #[serde(rename_all = "camelCase")]
 pub struct StartPageRequest {
     pub page: String,
-}
-
-pub fn export_start_types(config: &Config) -> Result<(), ExportError> {
-    WaitingItem::export_all(config)?;
-    AdminNote::export_all(config)?;
-    AgendaEntry::export_all(config)?;
-    HomeView::export_all(config)?;
-    StartPageRequest::export_all(config)?;
-    crate::files::SelectedIds::export_all(config)?;
-    crate::files::PlaceKind::export_all(config)?;
-    crate::files::FilePlace::export_all(config)?;
-
-    Ok(())
 }

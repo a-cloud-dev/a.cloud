@@ -1,9 +1,9 @@
 use serde::{Deserialize, Serialize};
 use std::collections::BTreeMap;
-use ts_rs::{Config, ExportError, TS};
+use ts_rs::TS;
 
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize, TS)]
-#[ts(export_to = "api.ts")]
+#[ts(export, export_to = "api.ts")]
 #[serde(rename_all = "camelCase")]
 pub struct NotificationItem {
     pub id: String,
@@ -18,7 +18,7 @@ pub struct NotificationItem {
 }
 
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize, TS)]
-#[ts(export_to = "api.ts")]
+#[ts(export, export_to = "api.ts")]
 #[serde(rename_all = "camelCase")]
 pub struct NotificationFeed {
     #[ts(type = "number")]
@@ -27,7 +27,7 @@ pub struct NotificationFeed {
 }
 
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize, TS)]
-#[ts(export_to = "api.ts")]
+#[ts(export, export_to = "api.ts")]
 #[serde(rename_all = "camelCase")]
 pub struct ReadNotificationsRequest {
     pub id: Option<String>,
@@ -35,17 +35,9 @@ pub struct ReadNotificationsRequest {
 }
 
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize, TS)]
-#[ts(export_to = "api.ts")]
+#[ts(export, export_to = "api.ts")]
 #[serde(rename_all = "camelCase")]
 pub struct NotificationPreference {
     pub app: String,
     pub enabled: bool,
-}
-
-pub fn export_notification_types(config: &Config) -> Result<(), ExportError> {
-    NotificationItem::export_all(config)?;
-    NotificationFeed::export_all(config)?;
-    ReadNotificationsRequest::export_all(config)?;
-    NotificationPreference::export_all(config)?;
-    Ok(())
 }
