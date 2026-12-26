@@ -1,6 +1,26 @@
 # web: state of the work
 
-Branch `platform2/nextcloud`, 26 December. Merged with the trunk 31054606 (2e8bdcc4, no conflict); `verify` 25 of 25 and `clippy` of the whole workspace are clean on it.
+Branch `platform2/nextcloud`, 26 December, 19:20 UTC. Newest on top.
+
+## The run that counts: ee913b24, everything green
+
+aa0af2d0 is ee913b24 with my status file as the only difference. Every test process made its own new database.
+
+| Suite | Result |
+| --- | --- |
+| `tsc`, `eslint` | clean |
+| Web unit tests | 1,672 passed |
+| Main interface, Chromium | 140 passed |
+| Main interface, Firefox | 140 passed |
+| App pages, Chromium | 143 passed |
+| App pages, Firefox | 142 passed, 1 skipped |
+| Surface specs, WebKit (`surface*.spec.ts`) | 24 passed, 1 skipped |
+
+Nothing was red, and nothing was run a second time. The skipped one is `surface-writing.spec.ts:88`: only Chromium lets a test compose letters. The limit of time in WebKit held (41 ms, 50 allowed).
+
+**Not run by me on this state:** the server suite and the other crates (yours, as ordered), the rest of the app pages in WebKit, a real phone. My run on 2e8bdcc4 was stopped as ordered: 1,672 web unit tests had passed there, the browser suites were not finished.
+
+**After the release, on `platform2/after-release-web`:** the search of the phone and desktop apps is built (files only, tests written, zone test seen red without its door); of the thinner server the first step in `files` is written and not compiled yet. Both are pushed there when they are green.
 
 ## Shares over OCS, for the release: two commits, both seen red
 
@@ -36,8 +56,6 @@ Whole suite on c0c50e16: 2,174 passed, 19 failed, all because this machine has n
 - **My own miss:** after merging 21474dab `crates/nextcloud/tests/dav/search.rs` did not compile; I had run `clippy` for `acloud` only. Mended in 8fd63eec, by you in 64d89d0b. `acloud-nextcloud` then: 222 passed.
 - **WebKit `surface.spec.ts:31`:** a limit of time, 56 ms for a key where 50 are allowed; 45 ms in the second run. Known on this machine.
 - The first start of Firefox failed because the preview server of the run before had not ended yet: my script, not the tests.
-
-**Running now, on 2e8bdcc4:** all of the above once more, then the whole server suite. **Not run:** the whole server suite on this state so far, a real phone.
 
 ## The server thinner: what still decides something (for after the release)
 
