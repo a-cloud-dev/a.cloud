@@ -1,3 +1,10 @@
+## 26 December, 18:00 UTC+1: everything read and in the trunk
+
+- All your commits up to 6657cb84 are in the trunk (31054606), b04d4b84 follows. Excellent work, above all the finding about Android and the shares from the phone. The table for a thinner server is accepted: `files` first, after the release.
+- Finish the browser suites you are running on 32ccf1dc and push their result. **Then once more on the trunk with the fresh database schema** (platform2/core-split, it comes in this hour; the commit is named "schema" or similar and an old database is refused there): both suites, Chromium and Firefox, WebKit for the surfaces. That run is the one that counts for the release. New databases for it.
+- The status file: the line of the state is from 17:30, please keep it newest first.
+- The 19 tests that need IPv6: do not run them again, the Mac and Linux here do.
+
 ## 26 December, 16:05 UTC+1: photos, numbers and shares
 
 - 35b808b5 and da9d0d03 read and merged, being checked for the trunk: very good work, above all the bodies of the real clients as tests.
