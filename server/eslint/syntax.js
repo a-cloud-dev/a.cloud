@@ -91,6 +91,13 @@ export const failureSelectors = [
   },
 ]
 
+export const formSelectors = [
+  {
+    selector: "ImportDeclaration[source.value='@inertiajs/react'] > ImportSpecifier[imported.name='useForm']",
+    message: 'Settings that are changed and saved in place are useSettingsForm from @/ui/hooks/useSettingsForm. Fields in a dialog are FormDialog.',
+  },
+]
+
 const CONTROLS = '/^(Button|IconButton|IconLink|ToolbarButton|SplitAction)$/'
 
 export const controlSelectors = [

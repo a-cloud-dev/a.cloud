@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import { router, useForm } from '@inertiajs/react'
+import { router } from '@inertiajs/react'
 import { CheckIcon, PlugZapIcon, SaveIcon, Trash2Icon } from 'lucide-react'
 import type { AiConfirmationPolicy, AiProviderKind, AiSettingsView, AiTestResult } from '@/types/api'
 import { useT } from '@/i18n'
@@ -10,7 +10,7 @@ import { Card } from '@/ui/Card'
 import { Checkbox, Switch, TextField } from '@/ui/Fields'
 import { Page } from '@/ui/Page'
 import { Select, StatusChip, type SelectOption } from '@/ui/kit'
-import { notify, notifyError } from '@/ui/dom/snackbar'
+import { useSettingsForm } from '@/ui/hooks/useSettingsForm'
 
 const DEFAULT_ENDPOINTS: Readonly<Record<AiProviderKind, string>> = {
   ollama: 'http://127.0.0.1:11434',
@@ -40,10 +40,16 @@ function draftOf({ enabled, provider, endpoint, model, confirmation, disabledApp
 
 export function AiSettingsView({ settings }: { settings: AiSettingsView }) {
   const t = useT()
-  const { data: form, setData, transform, put, errors, processing } = useForm(draftOf(settings))
+  const { data: form, patch, errors, processing, save } = useSettingsForm<Draft>({
+    start: draftOf(settings),
+    address: '/admin/ai',
+    saved: t('admin.ai.saved'),
+    request: (draft) => ({ ...draft, apiKey: draft.apiKey.trim() || null }),
+    settled: (draft) => ({ ...draft, apiKey: '', clearApiKey: false }),
+    refused: () => t('shell.ai.failed'),
+  })
   const [result, setResult] = useState<AiTestResult | null>(null)
   const [isTesting, setTesting] = useState(false)
-  const patch = (next: Partial<Draft>) => setData((current) => ({ ...current, ...next }))
 
   const providerOptions: SelectOption<AiProviderKind>[] = [
     { value: 'ollama', label: t('admin.ai.provider.ollama') },
@@ -62,18 +68,6 @@ export function AiSettingsView({ settings }: { settings: AiSettingsView }) {
   const toggleApp = (app: string, allowed: boolean) => {
     const next = allowed ? form.disabledApps.filter((item) => item !== app) : [...form.disabledApps, app]
     patch({ disabledApps: next })
-  }
-
-  const save = () => {
-    transform((data) => ({ ...data, apiKey: data.apiKey.trim() || null }))
-    put('/admin/ai', {
-      preserveScroll: true,
-      onSuccess: () => {
-        patch({ apiKey: '', clearApiKey: false })
-        notify(t('admin.ai.saved'))
-      },
-      onError: () => notifyError(t('shell.ai.failed')),
-    })
   }
 
   const test = () => {

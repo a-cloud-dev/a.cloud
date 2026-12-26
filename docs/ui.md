@@ -135,6 +135,7 @@ The theme folder `ui/theme` holds only `tokens.ts` (sizes in pixels for the few 
 | Asking before something final | `InlineConfirm`; `ConfirmDialog` only when the question concerns the whole page |
 | Naming or renaming | `NameField` |
 | Asking for fields and saving them in a dialog | `FormDialog` |
+| Settings that are changed and saved in place | `useSettingsForm` from `ui/hooks/useSettingsForm` (`start`, `address`, `saved`; `request` shapes what is sent, `settled` what stands there afterwards, `refused` says a notice). Forms with a secret or in steps keep `useForm` |
 | A request whose answer or error is shown in place | `useRequest` from `@/http/useRequest` (`result`, `error`, `busy`, `run`, `reset`; only the newest counts). It is for what no visit can answer, such as a secret shown once. An error that only passes by is `notifyFailure` |
 | A bordered surface with a table, a list or text | `Card` (`flush` without padding, `footer` for paging) |
 | A titled part of a page | `Section` (`framed`, `collapsible`, `divided`) |
