@@ -103,7 +103,7 @@ All of them go into `deploy/.env`; run the `up -d` command again afterwards.
 | `ACLOUD_VERSION` | `latest` | version of both images |
 | `HTTP_PORT` | `8080` | port on `127.0.0.1`; not used with Traefik |
 | `PRODUCT_NAME` | `a.cloud` | the name people see |
-| `ACLOUD_MEMORY`, `DB_MEMORY` | `1g` each | memory limits; the database adapts to its own ([more](database-image.md)) |
+| `ACLOUD_MEMORY`, `DB_MEMORY` | `1g` each | memory limits; the database adapts to its own ([more](database-image.md)). With apps from the store give a.cloud `2g`: at `1g` a busy app can use up all of it and end the server |
 | `ACLOUD_CPUS`, `DB_CPUS` | `2` each | processor limits |
 | `DB_MAX_CONNECTIONS` | `24` | database connections of a.cloud |
 | `TRUSTED_PROXIES` | nobody | see above; the Traefik file sets it |
