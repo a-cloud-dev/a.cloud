@@ -22,6 +22,7 @@ pub mod versions;
 mod write;
 
 pub use entry::{Crumb, Entry, Node, Permissions, Person};
+pub use limits::no_room;
 pub use listing::{
     Age, By, Counts, Kind, Of, Search, Usage, View, Which, Within, counts, find, list, paths,
     readers, room, select, usage,

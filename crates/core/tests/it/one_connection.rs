@@ -1,4 +1,4 @@
-use acloud_base::{Actor, Ask, Ctx, Db};
+use acloud_base::{Actor, Ask, Ctx, Db, Error};
 use acloud_core::iam::{self, Effect, Iam, Principal, RuleFields};
 use acloud_files::blobs::{Blobs, StoredBlob};
 use acloud_files::history::{activity, comment, comments, delete_comment, record};
@@ -158,6 +158,8 @@ async fn every_listing_is_read_over_the_connection_of_the_caller(pool: PgPool) {
     assert_eq!(readers.unwrap(), [s.ann]);
     acloud_files::room(c, &ctx, s.docs).await.unwrap();
     acloud_files::usage(c, &[s.ann]).await.unwrap();
+    let full = acloud_files::no_room(c, &ctx, s.docs).await.unwrap();
+    assert!(matches!(full, Error::QuotaExceeded));
 }
 
 #[sqlx::test]

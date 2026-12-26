@@ -1,6 +1,7 @@
-use acloud_base::{Error, Result};
+use acloud_base::{Ctx, Error, Result};
 use sqlx::PgConnection;
 
+use crate::seen::reachable;
 use crate::usage;
 
 const DEPTH: &str = include_str!("../sql/write/depth_of.sql");
@@ -77,6 +78,11 @@ pub(crate) async fn require_bytes(c: &mut PgConnection, owner: i64, more: i64) -
             .await?;
     }
     Ok(())
+}
+
+pub async fn no_room(c: &mut PgConnection, ctx: &Ctx<'_>, folder: i64) -> Result<Error> {
+    let seen = reachable(c, ctx.require_person()?, folder).await?;
+    full(c, seen.owner_id).await
 }
 
 async fn full(c: &mut PgConnection, owner: i64) -> Result<Error> {
