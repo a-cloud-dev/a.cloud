@@ -22,9 +22,9 @@ const entryKeys = closure('resources/js/app.tsx')
 const entryFiles = files(entryKeys)
 console.log(`entry (always loaded): ${kb(total(entryFiles))} gz`)
 for (const [key, value] of Object.entries(manifest)) {
-  if (!key.startsWith('resources/js/pages/')) continue
+  if (!/^resources\/js\/(pages|layouts)\//.test(key)) continue
   const own = files(closure(key)).filter((file) => !entryFiles.includes(file))
-  console.log(`${key.replace('resources/js/pages/', '').padEnd(24)} +${kb(total(own)).padStart(9)}  (entry + page = ${kb(total(entryFiles) + total(own))})  ${value.file}`)
+  console.log(`${key.replace(/^resources\/js\/(pages\/)?/, '').padEnd(24)} +${kb(total(own)).padStart(9)}  (entry + page = ${kb(total(entryFiles) + total(own))})  ${value.file}`)
 }
 const css = Object.values(manifest).flatMap((entry) => entry.css ?? [])
 console.log(`css total: ${kb(total([...new Set(css)]))} gz`)

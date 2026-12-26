@@ -30,7 +30,6 @@ export function ScheduleDemo({ isGerman, say }: { isGerman: boolean; say: Say })
           view={view}
           date="2026-12-15"
           timeZone="Europe/Berlin"
-          locale={isGerman ? 'de-DE' : 'en-GB'}
           entries={entries}
           onOpen={(key) => say('open', key)}
           onCreate={(span) => say('create', span)}

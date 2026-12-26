@@ -17,7 +17,7 @@ function RemovedApp({ app }: { app: AdminRemovedAppView }) {
       <Button variant="text" aria-label={`${t('store.removed.delete')}: ${app.name}`} onClick={() => setAsking(true)}>
         {t('store.removed.delete')}
       </Button>
-      {asking ? <ConfirmDialog title={t('store.removed.title', { name: app.name })} description={t('store.remove.forever', { name: app.name })} confirmLabel={t('store.removed.confirm', { name: app.name })} cancelLabel={t('store.keys.cancel')} onConfirm={remove} onCancel={() => setAsking(false)} /> : null}
+      {asking ? <ConfirmDialog title={t('store.removed.title', { name: app.name })} description={t('store.remove.forever', { name: app.name })} confirmLabel={t('store.removed.confirm', { name: app.name })} onConfirm={remove} onCancel={() => setAsking(false)} /> : null}
     </SettingRow>
   )
 }

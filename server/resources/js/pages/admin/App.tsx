@@ -1,7 +1,6 @@
-import { Head, router, usePage } from '@inertiajs/react'
+import { router, usePage } from '@inertiajs/react'
 import { useState, type ReactNode } from 'react'
 import type { AdminAppView, InstallationView } from '@/types/api'
-import SuiteLayout from '@/layouts/SuiteLayout'
 import { AppKeys, AppMark, AppNeeds, appHref, AppServers, AppSettings, OwnKeys, AppVersions, Installations, isPreparing, PermissionList, RemoveAppDialog, TurnedOff } from '@/features/store/light'
 import { useT } from '@/i18n'
 import type { MessageKey } from '@/i18n'
@@ -102,8 +101,7 @@ export default function App({ app, installations }: { app: AdminAppView; install
     { id: 'app', label: app.card.name },
   ]
   return (
-    <Page>
-      <Head title={app.card.name} />
+    <Page tab={app.card.name}>
       <div className="mx-auto flex w-full max-w-240 min-w-0 flex-col gap-4 md:py-4">
         <Crumbs items={trail} label={t('store.crumbs')} />
         <Header app={app} />
@@ -133,5 +131,3 @@ export default function App({ app, installations }: { app: AdminAppView; install
     </Page>
   )
 }
-
-App.layout = SuiteLayout

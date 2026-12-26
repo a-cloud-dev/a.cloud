@@ -37,10 +37,6 @@ describe("rich nodes", () => {
       richNodes({
         lang: "en",
         readOnly: false,
-        tocTitle: "",
-        childrenTitle: "",
-        plainCode: "",
-        children: () => [],
       }),
     );
     if (!loaded.ok) throw new Error("document did not load");

@@ -1,4 +1,3 @@
-import { usePage } from '@inertiajs/react'
 import type { AccessContextView, TargetAccessState, TargetAccessView, ZoneSummary } from '@/types/api'
 
 export type AccessResult = {
@@ -28,14 +27,5 @@ export function accessStateFor(
     requiredZone: entry.requiredZone,
     zoneLabel: entry.zoneLabel,
     currentZone: access?.zone ?? null,
-  }
-}
-
-export function useAccess(target: string, kind: 'app' | 'plugin' = 'app'): AccessResult {
-  try {
-    const access = usePage().props.access
-    return accessStateFor(access, target, kind)
-  } catch {
-    return accessStateFor(undefined, target, kind)
   }
 }

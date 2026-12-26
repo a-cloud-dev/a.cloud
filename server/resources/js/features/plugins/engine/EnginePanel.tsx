@@ -36,7 +36,6 @@ const merge = (choices: Choices, patch: Partial<Choices>): Choices => ({ ...choi
 const startingFrom = (engine: ComponentEngineView): Choices => ({ selection: initialSelection(engine), cutover: 'drain', pending: null })
 
 export function EnginePanel({ engine }: { engine: ComponentEngineView }) {
-  const t = useT()
   const actions = useEngineActions()
   const [{ selection, cutover, pending }, patch] = useReducer(merge, engine, startingFrom)
   const ask = (next: Pending) => patch({ pending: next })
@@ -66,7 +65,6 @@ export function EnginePanel({ engine }: { engine: ComponentEngineView }) {
           title={pending.title}
           description={pending.description}
           confirmLabel={pending.confirmLabel}
-          cancelLabel={t('common.cancel')}
           onConfirm={confirm}
           onCancel={() => patch({ pending: null })}
         />

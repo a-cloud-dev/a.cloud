@@ -66,7 +66,7 @@ function Pill({ held, kept }: { held: Held; kept: KeptWindow }) {
         onOpen={() => router.visit(session.link(kept.to) ?? `/apps/${session.plugin.id}`)}
         onEnd={() => (kept.unsaved ? ask(true) : end())}
       />
-      {isAsking ? <ConfirmDialog title={t('plugin.dock.leave.title')} description={t('plugin.dock.leave.body', { name: session.plugin.name })} confirmLabel={t('plugin.dock.leave.confirm')} cancelLabel={t('common.cancel')} onConfirm={end} onCancel={() => ask(false)} /> : null}
+      {isAsking ? <ConfirmDialog title={t('plugin.dock.leave.title')} description={t('plugin.dock.leave.body', { name: session.plugin.name })} confirmLabel={t('plugin.dock.leave.confirm')} onConfirm={end} onCancel={() => ask(false)} /> : null}
     </>
   )
 }

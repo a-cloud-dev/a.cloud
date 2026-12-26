@@ -9,7 +9,7 @@ export function AuditDetail({ entry, onClose }: { entry: AuditEventView | null; 
   const format = useFormat()
   const more = entry ? Object.entries(entry.details) : []
   return (
-    <Drawer open={entry !== null} onOpenChange={(open) => (open ? undefined : onClose())} side="right" title={t('audit.detail')} className="w-120 gap-3 p-4">
+    <Drawer open={entry !== null} onClose={onClose} side="right" title={t('audit.detail')} className="w-120 gap-3 p-4">
       <h2 className="text-base font-semibold">{t('audit.detail')}</h2>
       {entry ? (
         <>

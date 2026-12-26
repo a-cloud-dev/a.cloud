@@ -66,8 +66,8 @@ function Row({ id, server }: RowProps) {
           ) : undefined
         }
       />
-      {asking === 'remove' ? <ConfirmDialog title={t('store.servers.removeTitle', { name })} description={t('store.servers.removeHint')} confirmLabel={t('store.servers.remove')} cancelLabel={t('store.servers.cancel')} onConfirm={remove} onCancel={close} /> : null}
-      {asking === 'allow' ? <ConfirmDialog danger={false} title={t('store.servers.allowTitle', { name })} description={t('store.servers.allowHint', { address: found })} confirmLabel={t('store.servers.allow')} cancelLabel={t('store.servers.cancel')} onConfirm={allow} onCancel={close} /> : null}
+      {asking === 'remove' ? <ConfirmDialog title={t('store.servers.removeTitle', { name })} description={t('store.servers.removeHint')} confirmLabel={t('store.servers.remove')} onConfirm={remove} onCancel={close} /> : null}
+      {asking === 'allow' ? <ConfirmDialog danger={false} title={t('store.servers.allowTitle', { name })} description={t('store.servers.allowHint', { address: found })} confirmLabel={t('store.servers.allow')} onConfirm={allow} onCancel={close} /> : null}
     </>
   )
 }

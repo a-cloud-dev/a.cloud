@@ -16,7 +16,6 @@ export function RemoteNotice({ session, node }: PartProps<'Notice'>) {
       leading={props.avatar ? <AvatarMark session={session} {...props.avatar} size={props.avatar.size ?? 'medium'} showName={false} /> : undefined}
       actions={(props.actions ?? []).map((action) => ({ ...action, icon: action.icon && PLUGIN_ICON_GLYPHS[action.icon] }))}
       onAction={(chosen) => on('action', () => chosen)?.()}
-      closeLabel={t('common.close')}
       onClose={on('close')}
     />
   )

@@ -97,7 +97,6 @@ export function SearchBox() {
         inputRef={inputRef}
         label={t('search.label')}
         placeholder={t('search.placeholder')}
-        clearLabel={t('search.clear')}
         value={value}
         squareBottom={showResults}
         onSubmit={submit}

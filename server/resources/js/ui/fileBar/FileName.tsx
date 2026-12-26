@@ -43,7 +43,7 @@ export function FileName({ file, title, tight }: NameProps) {
       </h1>
       {naming ? (
         <div className={cn('flex min-w-0', tight ? 'flex-1' : 'w-80')}>
-          <NameField label={t('files.rename.label')} initial={title} selectTo={beforeExtension(title)} saveLabel={t('common.save')} cancelLabel={t('common.cancel')} onSave={save} onCancel={cancel} />
+          <NameField label={t('files.rename.label')} initial={title} selectTo={beforeExtension(title)} onSave={save} onCancel={cancel} />
         </div>
       ) : null}
     </>

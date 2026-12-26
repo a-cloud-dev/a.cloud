@@ -33,7 +33,7 @@ function Kept() {
     moves.push(next)
     setShown((before) => moved(before, next))
   }
-  return <Board label="Work" help="Help" announce={(card, column, position) => `${card} to ${column} at ${position}`} columns={columns} cards={shown} onMove={move} />
+  return <Board label="Work" columns={columns} cards={shown} onMove={move} />
 }
 
 const settle = () => act(() => new Promise<void>((resolve) => setTimeout(resolve, 20)))
@@ -89,10 +89,10 @@ describe('Board with many cards', () => {
     await focusFirst()
     await press(' ')
     await press('ArrowDown', 30)
-    expect(status()).toBe('Card 0 to Open at 31')
+    expect(status()).toBe('Card 0: Open, position 31')
     expect(focused()).toBe('Card 0')
     await press('ArrowRight')
-    expect(status()).toBe('Card 0 to Done at 31')
+    expect(status()).toBe('Card 0: Done, position 31')
     await press(' ')
     expect(moves).toEqual([{ card: 'c0', column: 'b', index: 30 }])
     expect(focused()).toBe('Card 0')

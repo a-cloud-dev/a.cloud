@@ -26,7 +26,7 @@ export function Navigation() {
           <NavItem href="#starred" icon={StarIcon} label="Starred" active={false} />
           <NavItem href="#nested" icon={FolderIcon} label="Nested" active={false} indent={1} />
           <NavAction icon={FilterIcon} label="Rules" onClick={noop} />
-          <SideList title="Labels" add={{ label: 'New label', onClick: noop }} items={[{ id: 'team', label: 'Team', icon: TagIcon, href: '#team', menu: MENU.slice(0, 2), menuLabel: 'More for Team' }]} />
+          <SideList title="Labels" add={{ label: 'New label', onClick: noop }} items={[{ id: 'team', label: 'Team', icon: TagIcon, href: '#team', menu: MENU.slice(0, 2) }]} />
           <SideList title="Calendars" collapsible items={[{ id: 'own', label: 'Personal', icon: <Dot signal="blue" />, check: { checked: shown, onChange: setShown } }]} />
         </div>
       </Cell>

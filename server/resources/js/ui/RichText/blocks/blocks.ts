@@ -72,14 +72,6 @@ export function insertEmbed(name: 'fileEmbed' | 'issueEmbed', attrs: Record<stri
   }
 }
 
-function insertAtom(name: 'toc' | 'childList'): Command {
-  return (state, dispatch, view) => {
-    const type = node(state.schema, name)
-    if (!type) return false
-    return insertTop([type.create()], 'after')(state, dispatch, view)
-  }
-}
-
 export function insertAppBlock(key: string): Command {
   return (state, dispatch, view) => {
     const type = node(state.schema, 'appBlock')
@@ -88,8 +80,13 @@ export function insertAppBlock(key: string): Command {
   }
 }
 
-export const insertToc = (): Command => insertAtom('toc')
-export const insertChildList = (): Command => insertAtom('childList')
+export function insertToc(): Command {
+  return (state, dispatch, view) => {
+    const type = node(state.schema, 'toc')
+    if (!type) return false
+    return insertTop([type.create()], 'after')(state, dispatch, view)
+  }
+}
 
 function replaceRange(from: number, to: number, content: PmNode): Command {
   return (state, dispatch) => {

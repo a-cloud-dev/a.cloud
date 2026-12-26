@@ -22,7 +22,7 @@ const SHORTCUTS = [
 export function ShortcutsDialog({ onClose }: { onClose: () => void }) {
   const t = useT()
   return (
-    <Dialog open onOpenChange={(open) => (open ? undefined : onClose())} title={t('shortcuts.title')} width={480} actions={<Button onClick={onClose}>{t('common.close')}</Button>}>
+    <Dialog onClose={onClose} title={t('shortcuts.title')} width={480} actions={<Button onClick={onClose}>{t('common.close')}</Button>}>
       <dl className="m-0 flex flex-col">
         {SHORTCUTS.map(([keys, label]) => (
           <div key={label} className="flex h-9 items-center justify-between border-b border-border text-sm last:border-b-0">
