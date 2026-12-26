@@ -120,7 +120,7 @@ async fn approvals(world: &World) -> TestResult<Vec<Recorded>> {
         .collect())
 }
 
-#[sqlx::test]
+#[sqlx::test(migrations = "../core/migrations")]
 async fn choosing_another_provider_replaces_the_earlier_one(db: PgPool) -> TestResult {
     let world = world(db)?;
     let stock = stocked(&world).await?;
@@ -151,7 +151,7 @@ async fn choosing_another_provider_replaces_the_earlier_one(db: PgPool) -> TestR
     Ok(())
 }
 
-#[sqlx::test]
+#[sqlx::test(migrations = "../core/migrations")]
 async fn an_event_of_a_field_comes_only_from_the_connected_provider(db: PgPool) -> TestResult {
     let world = world(db)?;
     let stock = stocked(&world).await?;
@@ -193,7 +193,7 @@ async fn an_event_of_a_field_comes_only_from_the_connected_provider(db: PgPool) 
     Ok(())
 }
 
-#[sqlx::test]
+#[sqlx::test(migrations = "../core/migrations")]
 async fn a_missing_provider_is_unavailable_and_a_revoked_one_refused(db: PgPool) -> TestResult {
     let world = world(db)?;
     let stock = stocked(&world).await?;

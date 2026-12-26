@@ -5,7 +5,7 @@ use sqlx::PgPool;
 
 const PROMISED: i64 = 2;
 
-#[sqlx::test]
+#[sqlx::test(migrations = "../core/migrations")]
 async fn one_server_listens_over_two_connections_however_much_it_hears(db: PgPool) {
     let data = tempfile::tempdir().expect("tempdir");
     let cloud = Cloud::with_pool(db.clone(), data.path()).expect("cloud");

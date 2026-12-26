@@ -37,7 +37,7 @@ async fn texts(
     Ok(found.into_iter().map(|op| op.data).collect())
 }
 
-#[sqlx::test]
+#[sqlx::test(migrations = "../core/migrations")]
 async fn operations_are_ordered_and_a_late_writer_is_told_so(db: PgPool) -> TestResult {
     let dir = tempfile::tempdir()?;
     let (rooms, at) = (rooms(&db, &dir).await?, room("1"));
@@ -56,7 +56,7 @@ async fn operations_are_ordered_and_a_late_writer_is_told_so(db: PgPool) -> Test
     Ok(())
 }
 
-#[sqlx::test]
+#[sqlx::test(migrations = "../core/migrations")]
 async fn a_faulty_snapshot_can_be_taken_back(db: PgPool) -> TestResult {
     let dir = tempfile::tempdir()?;
     let (rooms, at) = (rooms(&db, &dir).await?, room("1"));
@@ -81,7 +81,7 @@ async fn a_faulty_snapshot_can_be_taken_back(db: PgPool) -> TestResult {
     Ok(())
 }
 
-#[sqlx::test]
+#[sqlx::test(migrations = "../core/migrations")]
 async fn who_typed_on_the_empty_state_is_behind_a_seed(db: PgPool) -> TestResult {
     let dir = tempfile::tempdir()?;
     let (rooms, at) = (rooms(&db, &dir).await?, room("1"));
@@ -95,7 +95,7 @@ async fn who_typed_on_the_empty_state_is_behind_a_seed(db: PgPool) -> TestResult
     Ok(())
 }
 
-#[sqlx::test]
+#[sqlx::test(migrations = "../core/migrations")]
 async fn a_return_after_clearing_gets_the_whole_state(db: PgPool) -> TestResult {
     let dir = tempfile::tempdir()?;
     let (rooms, at) = (rooms(&db, &dir).await?, room("1"));
@@ -143,7 +143,7 @@ const FILL_BLOBS: &str = "INSERT INTO plugin_blobs
     SELECT 'b' || n, 'default', 'notes', repeat('a', 64), 'kept', 'text/plain', 10, true, 0
     FROM generate_series(1, 100000) n";
 
-#[sqlx::test]
+#[sqlx::test(migrations = "../core/migrations")]
 async fn typing_costs_the_same_in_a_full_store(db: PgPool) -> TestResult {
     let dir = tempfile::tempdir()?;
     let rooms = rooms(&db, &dir).await?;
@@ -172,7 +172,7 @@ async fn typing_costs_the_same_in_a_full_store(db: PgPool) -> TestResult {
     Ok(())
 }
 
-#[sqlx::test]
+#[sqlx::test(migrations = "../core/migrations")]
 async fn joining_late_gets_only_what_is_missing(db: PgPool) -> TestResult {
     let dir = tempfile::tempdir()?;
     let (rooms, at) = (rooms(&db, &dir).await?, room("1"));
@@ -188,7 +188,7 @@ async fn joining_late_gets_only_what_is_missing(db: PgPool) -> TestResult {
     Ok(())
 }
 
-#[sqlx::test]
+#[sqlx::test(migrations = "../core/migrations")]
 async fn members_are_named_and_leave_with_their_stream(db: PgPool) -> TestResult {
     let dir = tempfile::tempdir()?;
     let (rooms, at) = (rooms(&db, &dir).await?, room("1"));
@@ -213,7 +213,7 @@ async fn members_are_named_and_leave_with_their_stream(db: PgPool) -> TestResult
     Ok(())
 }
 
-#[sqlx::test]
+#[sqlx::test(migrations = "../core/migrations")]
 async fn a_member_nobody_keeps_is_dropped_and_the_others_hear_of_it(db: PgPool) -> TestResult {
     let dir = tempfile::tempdir()?;
     let (rooms, at) = (rooms(&db, &dir).await?, room("1"));
@@ -268,7 +268,7 @@ async fn seats(
     Ok((seated, refused))
 }
 
-#[sqlx::test]
+#[sqlx::test(migrations = "../core/migrations")]
 async fn a_person_gets_no_more_seats_than_allowed_over_two_servers_at_once(
     db: PgPool,
 ) -> TestResult {
@@ -283,7 +283,7 @@ async fn a_person_gets_no_more_seats_than_allowed_over_two_servers_at_once(
     Ok(())
 }
 
-#[sqlx::test]
+#[sqlx::test(migrations = "../core/migrations")]
 async fn a_stream_gets_no_more_seats_than_allowed_at_once(db: PgPool) -> TestResult {
     let dir = tempfile::tempdir()?;
     let (one, other) = (rooms(&db, &dir).await?, rooms(&db, &dir).await?);
@@ -294,7 +294,7 @@ async fn a_stream_gets_no_more_seats_than_allowed_at_once(db: PgPool) -> TestRes
     Ok(())
 }
 
-#[sqlx::test]
+#[sqlx::test(migrations = "../core/migrations")]
 async fn a_room_gets_no_more_members_than_allowed_at_once(db: PgPool) -> TestResult {
     let dir = tempfile::tempdir()?;
     let rooms = rooms(&db, &dir).await?;
@@ -312,7 +312,7 @@ async fn a_room_gets_no_more_members_than_allowed_at_once(db: PgPool) -> TestRes
     Ok(())
 }
 
-#[sqlx::test]
+#[sqlx::test(migrations = "../core/migrations")]
 async fn the_seats_of_a_server_that_died_stop_counting(db: PgPool) -> TestResult {
     let dir = tempfile::tempdir()?;
     let rooms = rooms(&db, &dir).await?;
@@ -332,7 +332,7 @@ async fn the_seats_of_a_server_that_died_stop_counting(db: PgPool) -> TestResult
     Ok(())
 }
 
-#[sqlx::test]
+#[sqlx::test(migrations = "../core/migrations")]
 async fn one_person_cannot_fill_a_room_and_a_seat_left_is_free_again(db: PgPool) -> TestResult {
     let dir = tempfile::tempdir()?;
     let (rooms, at) = (rooms(&db, &dir).await?, room("1"));
@@ -351,7 +351,7 @@ async fn one_person_cannot_fill_a_room_and_a_seat_left_is_free_again(db: PgPool)
     Ok(())
 }
 
-#[sqlx::test]
+#[sqlx::test(migrations = "../core/migrations")]
 async fn who_hears_of_changed_rights_no_longer_goes_by_the_old_zones(db: PgPool) -> TestResult {
     let (dir, other_dir) = (tempfile::tempdir()?, tempfile::tempdir()?);
     let here = Cloud::with_pool(db.clone(), dir.path())?;
@@ -380,7 +380,7 @@ async fn who_hears_of_changed_rights_no_longer_goes_by_the_old_zones(db: PgPool)
     Ok(())
 }
 
-#[sqlx::test]
+#[sqlx::test(migrations = "../core/migrations")]
 async fn typing_into_an_existing_document_does_not_ask_whether_the_app_is_installed(
     db: PgPool,
 ) -> TestResult {

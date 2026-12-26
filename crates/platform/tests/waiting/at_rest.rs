@@ -155,19 +155,19 @@ async fn statements_of_a_minute_at_rest(db: &PgPool, apps: usize) -> TestResult<
     Ok(asked)
 }
 
-#[sqlx::test]
+#[sqlx::test(migrations = "../core/migrations")]
 async fn one_app_at_rest_asks_the_database_nothing(db: PgPool) -> TestResult {
     assert_eq!(statements_of_a_minute_at_rest(&db, 1).await?, 0);
     Ok(())
 }
 
-#[sqlx::test]
+#[sqlx::test(migrations = "../core/migrations")]
 async fn seven_apps_at_rest_ask_no_more_than_one(db: PgPool) -> TestResult {
     assert_eq!(statements_of_a_minute_at_rest(&db, 7).await?, 0);
     Ok(())
 }
 
-#[sqlx::test]
+#[sqlx::test(migrations = "../core/migrations")]
 async fn a_schedule_runs_when_it_is_due_and_on_one_server_only(db: PgPool) -> TestResult {
     let world = with_apps(&db, 1).await?;
     let first = Server::started(&world, WorkRest::default()).await;
@@ -188,7 +188,7 @@ async fn a_schedule_runs_when_it_is_due_and_on_one_server_only(db: PgPool) -> Te
     Ok(())
 }
 
-#[sqlx::test]
+#[sqlx::test(migrations = "../core/migrations")]
 async fn new_work_wakes_every_server(db: PgPool) -> TestResult {
     let world = with_apps(&db, 1).await?;
     let server = Server::started(&world, WorkRest::default()).await;
@@ -205,7 +205,7 @@ async fn new_work_wakes_every_server(db: PgPool) -> TestResult {
     Ok(())
 }
 
-#[sqlx::test]
+#[sqlx::test(migrations = "../core/migrations")]
 async fn an_app_that_comes_wakes_the_server(db: PgPool) -> TestResult {
     let world = world(db.clone())?;
     let server = Server::started(&world, WorkRest::default()).await;
@@ -226,7 +226,7 @@ async fn an_app_that_comes_wakes_the_server(db: PgPool) -> TestResult {
     Ok(())
 }
 
-#[sqlx::test]
+#[sqlx::test(migrations = "../core/migrations")]
 async fn work_of_a_server_that_died_goes_to_another(db: PgPool) -> TestResult {
     let world = with_apps(&db, 1).await?;
     let dying = Server::started(&world, WorkRest::default()).await;
@@ -242,7 +242,7 @@ async fn work_of_a_server_that_died_goes_to_another(db: PgPool) -> TestResult {
     Ok(())
 }
 
-#[sqlx::test]
+#[sqlx::test(migrations = "../core/migrations")]
 async fn a_lost_notice_costs_one_rest_and_not_the_work(db: PgPool) -> TestResult {
     let world = with_apps(&db, 1).await?;
     let rest = WorkRest::at_most(Duration::from_secs(2));
@@ -258,7 +258,7 @@ async fn a_lost_notice_costs_one_rest_and_not_the_work(db: PgPool) -> TestResult
     Ok(())
 }
 
-#[sqlx::test]
+#[sqlx::test(migrations = "../core/migrations")]
 async fn a_server_that_cannot_hear_keeps_looking(db: PgPool) -> TestResult {
     let world = with_apps(&db, 1).await?;
     let deaf = Server {
