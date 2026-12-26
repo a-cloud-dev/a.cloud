@@ -307,7 +307,6 @@ async fn every_write_of_a_right_is_noted_for_the_answer_to_wait_for() {
     let env = Env::new().await;
     let third = user(&env.cloud, "carol", "Carol", false).await;
     let grant = ComponentGrant {
-        scope: SCOPE,
         plugin: NOTES,
         capability: "acloud:platform/config",
         resource: None,
@@ -316,7 +315,13 @@ async fn every_write_of_a_right_is_noted_for_the_answer_to_wait_for() {
     let (_, disabled) = noting_rights(set_disabled(&env, true)).await;
     let (_, ruled) = noting_rights(deny(&env, env.bob, "read")).await;
     let (_, revoked) = noting_rights(committed(&env.cloud, async |tx| {
-        acloud_apps::revoke(tx, &grant, &By::System("test")).await
+        acloud_apps::permit(
+            tx,
+            SCOPE,
+            acloud_apps::Change::Revoke(grant),
+            &By::System("test"),
+        )
+        .await
     }))
     .await;
     let (_, switched) = noting_rights(turn(&env.cloud, NOTES, false)).await;

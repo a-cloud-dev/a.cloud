@@ -1,5 +1,5 @@
 use acloud_apps::{
-    ArtifactRef, ComponentEdge, ComponentGrant, ComponentSubscription, Cutover,
+    ArtifactRef, Change, ComponentEdge, ComponentGrant, ComponentSubscription, Cutover,
     DEFAULT_COMPONENT_SCOPE, Trust, turn,
 };
 use acloud_core::Cloud;
@@ -153,7 +153,7 @@ pub(crate) async fn subscription(
         undeclared: false,
     };
     let mut tx = cloud.base.begin();
-    acloud_apps::subscribe(
+    acloud_apps::hear(
         &mut tx,
         DEFAULT_COMPONENT_SCOPE,
         &subscription,
@@ -179,12 +179,16 @@ pub(crate) async fn approval(
         provider: input.provider,
         provider_digest: input.provider_digest,
     };
+    let change = if input.approved {
+        Change::Connect(&edge)
+    } else {
+        Change::Disconnect(&edge)
+    };
     let mut tx = cloud.base.begin();
-    acloud_apps::approve(
+    acloud_apps::permit(
         &mut tx,
         DEFAULT_COMPONENT_SCOPE,
-        &edge,
-        input.approved,
+        change,
         &operator.by(&cloud),
     )
     .await
@@ -201,23 +205,24 @@ pub(crate) async fn grant(
     let (input, arrived) = input.into_parts();
     let operator = Operator::arrived(&account, &arrived);
     let grant = ComponentGrant {
-        scope: DEFAULT_COMPONENT_SCOPE,
         plugin: &input.plugin,
         capability: &input.capability,
         resource: input.resource.as_deref(),
     };
     let by = operator.by(&cloud);
-    let mut tx = cloud.base.begin();
-    if input.granted {
+    let change = if input.granted {
         let digest = input
             .digest
             .as_deref()
             .ok_or_else(|| Failure::invalid("digest", "required to grant"))?;
-        acloud_apps::grant(&mut tx, &grant, digest, &by).await
+        Change::Grant(grant, digest)
     } else {
-        acloud_apps::revoke(&mut tx, &grant, &by).await
-    }
-    .map_err(views::component_failure)?;
+        Change::Revoke(grant)
+    };
+    let mut tx = cloud.base.begin();
+    acloud_apps::permit(&mut tx, DEFAULT_COMPONENT_SCOPE, change, &by)
+        .await
+        .map_err(views::component_failure)?;
     tx.commit().await?;
     Ok(Redirect::back())
 }

@@ -113,7 +113,7 @@ fn judge(
     }
 }
 
-fn writes(rel: &str, text: &str) -> Vec<(String, usize)> {
+pub(super) fn writes(rel: &str, text: &str) -> Vec<(String, usize)> {
     if rel.ends_with(".sql") {
         return written_in(text)
             .into_iter()

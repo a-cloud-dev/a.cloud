@@ -59,7 +59,7 @@ async fn holds(world: &World, plugin: &str, capability: &str) -> bool {
     .await
     .expect("generation")
     .expect("active");
-    acloud_apps::holds(
+    acloud_core::testing::rights::holds(
         &mut *cloud.connection().await.expect("capability"),
         "default",
         generation.generation,

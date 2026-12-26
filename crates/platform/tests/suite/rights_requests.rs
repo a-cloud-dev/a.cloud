@@ -19,13 +19,18 @@ async fn withdraw(env: &Env, what: Withdrawn) {
     match what {
         Withdrawn::Grant => {
             let grant = ComponentGrant {
-                scope: SCOPE,
                 plugin: NOTES,
                 capability: "acloud:platform/authorization",
                 resource: None,
             };
             committed(&env.cloud, async |tx| {
-                acloud_apps::revoke(tx, &grant, &By::System("test")).await
+                acloud_apps::permit(
+                    tx,
+                    SCOPE,
+                    acloud_apps::Change::Revoke(grant),
+                    &By::System("test"),
+                )
+                .await
             })
             .await
             .unwrap();

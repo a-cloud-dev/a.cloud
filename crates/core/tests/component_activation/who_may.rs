@@ -1,11 +1,12 @@
 use acloud_apps::{
-    ArtifactRef, ComponentArtifact, ComponentError, ComponentGrant, ComponentInstall,
-    ComponentStaging, ComponentSubscription, Cutover, Expected, PluginRegistry, To, switch, turn,
-    uninstall,
+    ArtifactRef, Change, ComponentArtifact, ComponentError, ComponentGrant, ComponentInstall,
+    ComponentStaging, ComponentSubscription, Cutover, Expected, PluginRegistry, Schema, To, switch,
+    turn, uninstall,
 };
 use acloud_base::{Ctx, Error};
 use acloud_core::iam::{By, Client};
 use acloud_core::testing::committed;
+use acloud_core::testing::plugin_store::stores;
 use acloud_core::users::NewUser;
 use serde_json::json;
 use sqlx::PgPool;
@@ -135,6 +136,31 @@ async fn trying_switches(world: &World, by: &By<'_>) -> Tried {
             uninstall(&mut tx, "other", by).await
         }),
         (
+            "forget",
+            committed(&world.cloud, async |tx| {
+                acloud_apps::forget(tx, "gone", by).await
+            })
+            .await
+            .map_err(Into::into),
+        ),
+        ("prepare", {
+            let schema = Schema::Package {
+                manifest: &json!({}),
+                migrations: &[],
+            };
+            acloud_apps::prepare(
+                &stores(&world.cloud),
+                &world.cloud.base,
+                ("app", schema),
+                by,
+            )
+            .await
+            .map_err(|error| match error {
+                acloud_store::Error::Base(error) => error.into(),
+                other => Error::invalid("prepare", other.to_string()).into(),
+            })
+        }),
+        (
             "trust_authority",
             committed(&world.cloud, async |tx| {
                 acloud_apps::trust(tx, acloud_apps::Trust::Authority("stranger"), true, by).await
@@ -147,7 +173,6 @@ async fn trying_switches(world: &World, by: &By<'_>) -> Tried {
 
 async fn trying_permissions(world: &World, chain: &Chain, by: &By<'_>) -> Tried {
     let grant = ComponentGrant {
-        scope: SCOPE,
         plugin: "app",
         capability: CONFIG,
         resource: None,
@@ -162,36 +187,20 @@ async fn trying_permissions(world: &World, chain: &Chain, by: &By<'_>) -> Tried 
         sender: None,
         undeclared: false,
     };
-    vec![
-        (
-            "grant",
-            committed(&world.cloud, async |tx| {
-                acloud_apps::grant(tx, &grant, &chain.app.digest, by).await
-            })
-            .await,
-        ),
-        (
-            "revoke",
-            committed(&world.cloud, async |tx| {
-                acloud_apps::revoke(tx, &grant, by).await
-            })
-            .await,
-        ),
-        (
-            "approve",
-            committed(&world.cloud, async |tx| {
-                acloud_apps::approve(tx, SCOPE, &chain.query, false, by).await
-            })
-            .await,
-        ),
-        (
-            "subscribe",
-            committed(&world.cloud, async |tx| {
-                acloud_apps::subscribe(tx, SCOPE, &heard, by).await
-            })
-            .await,
-        ),
-    ]
+    let mut tried = Vec::new();
+    for (name, change) in [
+        ("grant", Change::Grant(grant, &chain.app.digest)),
+        ("revoke", Change::Revoke(grant)),
+        ("connect", Change::Connect(&chain.query)),
+        ("disconnect", Change::Disconnect(&chain.query)),
+    ] {
+        let mut tx = world.cloud.base.begin();
+        let outcome = acloud_apps::permit(&mut tx, SCOPE, change, by).await;
+        tried.push((name, outcome));
+    }
+    let mut tx = world.cloud.base.begin();
+    tried.push(("hear", acloud_apps::hear(&mut tx, SCOPE, &heard, by).await));
+    tried
 }
 
 async fn trying_sources(world: &World, by: &By<'_>) -> Tried {

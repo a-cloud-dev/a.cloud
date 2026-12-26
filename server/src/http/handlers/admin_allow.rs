@@ -92,15 +92,19 @@ async fn permission(
     operator: &Operator,
 ) -> Result<()> {
     let grant = ComponentGrant {
-        scope: DEFAULT_COMPONENT_SCOPE,
         plugin: &current.plugin,
         capability: &refusal.subject,
         resource: Some(refusal.object.as_str()).filter(|found| !found.is_empty()),
     };
     let mut tx = cloud.base.begin();
-    acloud_apps::grant(&mut tx, &grant, &current.digest, &operator.by(cloud))
-        .await
-        .map_err(views::component_failure)?;
+    acloud_apps::permit(
+        &mut tx,
+        DEFAULT_COMPONENT_SCOPE,
+        acloud_apps::Change::Grant(grant, &current.digest),
+        &operator.by(cloud),
+    )
+    .await
+    .map_err(views::component_failure)?;
     Ok(tx.commit().await?)
 }
 
@@ -121,7 +125,7 @@ async fn event(
         undeclared: false,
     };
     let mut tx = cloud.base.begin();
-    acloud_apps::subscribe(
+    acloud_apps::hear(
         &mut tx,
         DEFAULT_COMPONENT_SCOPE,
         &subscription,
@@ -152,11 +156,10 @@ async fn connection(
         provider_digest: provider.digest.clone(),
     };
     let mut tx = cloud.base.begin();
-    acloud_apps::approve(
+    acloud_apps::permit(
         &mut tx,
         DEFAULT_COMPONENT_SCOPE,
-        &edge,
-        true,
+        acloud_apps::Change::Connect(&edge),
         &operator.by(cloud),
     )
     .await

@@ -1,6 +1,7 @@
 use std::borrow::Cow;
 
 use acloud_base::Db;
+use acloud_people::By;
 use acloud_store::{Migration, Plan, Result, Stores};
 use serde_json::Value;
 use sqlx::PgConnection;
@@ -62,7 +63,13 @@ pub async fn planned(
     stores.check(app, &release.plan()?).await
 }
 
-pub async fn prepare(stores: &Stores, db: &Db, app: &str, schema: Schema<'_>) -> Result<()> {
+pub async fn prepare(
+    stores: &Stores,
+    db: &Db,
+    (app, schema): (&str, Schema<'_>),
+    by: &By<'_>,
+) -> Result<()> {
+    by.administering(&mut *db.connection().await?).await?;
     let release = Release::of(db, app, schema).await?;
     if !release.needs_store && !stores.exists(app).await? {
         return Ok(());

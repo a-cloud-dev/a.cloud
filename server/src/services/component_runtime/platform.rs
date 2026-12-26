@@ -3,6 +3,7 @@ use std::sync::Arc;
 use acloud_apps::{ArtifactRef, Schema, planned, prepare};
 use acloud_base::Db;
 use acloud_core::Cloud;
+use acloud_people::By;
 use acloud_platform::{Border, Platform};
 use acloud_platform::{Host, Outside};
 use acloud_store::{Limits, SecretVault, Stores, VaultError};
@@ -99,18 +100,18 @@ impl Services {
         Ok(pending)
     }
 
-    pub(super) async fn upgrade(&self, order: &[ArtifactRef]) -> Result<(), SchemaFailure> {
+    pub(super) async fn upgrade(
+        &self,
+        order: &[ArtifactRef],
+        by: &By<'_>,
+    ) -> Result<(), SchemaFailure> {
         self.pending(order).await?;
         for artifact in order {
             let digest = &artifact.digest;
-            prepare(
-                &self.sql,
-                &self.db,
-                &artifact.plugin,
-                Schema::Staged { digest },
-            )
-            .await
-            .map_err(failed(artifact))?;
+            let app = (artifact.plugin.as_str(), Schema::Staged { digest });
+            prepare(&self.sql, &self.db, app, by)
+                .await
+                .map_err(failed(artifact))?;
         }
         Ok(())
     }

@@ -58,13 +58,18 @@ async fn another_trusted_authority_cannot_take_over_a_plugin_and_its_grants(
     let manifest = json!({"capabilities": {"scopes": [BLOBS]}});
     let app = world.stage(spec("app").manifest(manifest)).await?;
     let grant = ComponentGrant {
-        scope: SCOPE,
         plugin: "app",
         capability: BLOBS,
         resource: None,
     };
     committed(&world.cloud, async |tx| {
-        acloud_apps::grant(tx, &grant, &app.digest, &By::System("test")).await
+        acloud_apps::permit(
+            tx,
+            SCOPE,
+            acloud_apps::Change::Grant(grant, &app.digest),
+            &By::System("test"),
+        )
+        .await
     })
     .await?;
     world.trust("other", true).await?;

@@ -164,7 +164,6 @@ pub fn subscription(artifact: &ArtifactRef, source: &str, name: &str) -> Compone
 
 async fn grant_signing(cloud: &Cloud, artifact: &ArtifactRef, name: &str) {
     let signing = ComponentGrant {
-        scope: SCOPE,
         plugin: &artifact.plugin,
         capability: if name == "ticket_key" {
             "signing"
@@ -174,7 +173,13 @@ async fn grant_signing(cloud: &Cloud, artifact: &ArtifactRef, name: &str) {
         resource: Some(name),
     };
     committed(&cloud, async |tx| {
-        acloud_apps::grant(tx, &signing, &artifact.digest, &By::System("test")).await
+        acloud_apps::permit(
+            tx,
+            SCOPE,
+            acloud_apps::Change::Grant(signing, &artifact.digest),
+            &By::System("test"),
+        )
+        .await
     })
     .await
     .unwrap();
@@ -185,7 +190,7 @@ pub async fn activate(cloud: &Cloud, artifacts: &[ArtifactRef]) -> i64 {
         for (source, name) in SUBSCRIBED {
             let approved = subscription(artifact, source, name);
             committed(&cloud, async |tx| {
-                acloud_apps::subscribe(tx, SCOPE, &approved, &By::System("test")).await
+                acloud_apps::hear(tx, SCOPE, &approved, &By::System("test")).await
             })
             .await
             .unwrap();
@@ -199,13 +204,18 @@ pub async fn activate(cloud: &Cloud, artifacts: &[ArtifactRef]) -> i64 {
                 continue;
             }
             let grant = ComponentGrant {
-                scope: SCOPE,
                 plugin: &artifact.plugin,
                 capability: &capability,
                 resource: None,
             };
             committed(&cloud, async |tx| {
-                acloud_apps::grant(tx, &grant, &artifact.digest, &By::System("test")).await
+                acloud_apps::permit(
+                    tx,
+                    SCOPE,
+                    acloud_apps::Change::Grant(grant, &artifact.digest),
+                    &By::System("test"),
+                )
+                .await
             })
             .await
             .unwrap();
@@ -215,13 +225,18 @@ pub async fn activate(cloud: &Cloud, artifacts: &[ArtifactRef]) -> i64 {
         }
         for host in HOSTS.iter().filter(|host| !host.starts_with("ungranted")) {
             let grant = ComponentGrant {
-                scope: SCOPE,
                 plugin: &artifact.plugin,
                 capability: "http",
                 resource: Some(host),
             };
             committed(&cloud, async |tx| {
-                acloud_apps::grant(tx, &grant, &artifact.digest, &By::System("test")).await
+                acloud_apps::permit(
+                    tx,
+                    SCOPE,
+                    acloud_apps::Change::Grant(grant, &artifact.digest),
+                    &By::System("test"),
+                )
+                .await
             })
             .await
             .unwrap();

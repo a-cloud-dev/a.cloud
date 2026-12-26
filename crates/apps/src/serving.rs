@@ -1,7 +1,4 @@
-use serde_json::json;
 use sqlx::{Connection, PgConnection};
-
-use acloud_base::audit::{Event, Outcome, append, text_details};
 
 use super::generations::{Generation, load_graph};
 use super::resolve::ArtifactRef;
@@ -15,14 +12,6 @@ const BLOBS: &str = include_str!("../sql/load_component_blobs.sql");
 pub struct ComponentBlob {
     pub artifact: ArtifactRef,
     pub blob_hash: String,
-}
-
-#[derive(Clone, Debug, PartialEq, Eq)]
-pub struct ComponentFailure {
-    pub actor: Option<i64>,
-    pub plugin: String,
-    pub denied: bool,
-    pub reason: String,
 }
 
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, sqlx::FromRow)]
@@ -41,25 +30,6 @@ pub struct KeptGeneration {
 pub enum Which {
     Active,
     Number(i64),
-}
-
-pub async fn record_failure(
-    c: &mut PgConnection,
-    scope: &str,
-    failure: &ComponentFailure,
-) -> acloud_base::Result<()> {
-    let action = if failure.denied {
-        "component.deny"
-    } else {
-        "component.fail"
-    };
-    let details = json!({"scope": scope, "reason": failure.reason});
-    let plugin = &failure.plugin;
-    let event = Event::new(failure.actor, action, Outcome::Fail)
-        .about("component", plugin, plugin)
-        .with(text_details(details));
-    append(c, &[event]).await?;
-    Ok(())
 }
 
 pub async fn blobs(

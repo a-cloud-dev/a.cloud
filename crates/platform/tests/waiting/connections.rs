@@ -158,7 +158,7 @@ async fn an_event_of_a_field_comes_only_from_the_connected_provider(db: PgPool) 
     let members = [&stock.shop, &stock.first, &stock.second];
     let edge = world.approve(&stock.shop, GOODS, &stock.first).await?;
     committed(&world.cloud, async |tx| {
-        acloud_apps::subscribe(tx, SCOPE, &listening(&stock.shop), &By::System("test")).await
+        acloud_apps::hear(tx, SCOPE, &listening(&stock.shop), &By::System("test")).await
     })
     .await?;
     world.activate(&members).await?;

@@ -113,7 +113,8 @@ impl Engine {
             + 1;
         let graph = self.intended(&switch).await?;
         let prepared = self.prepare(number, &graph, None).await?;
-        let ready = match self.services.upgrade(&graph.order).await {
+        let by = switch.operator.by(&self.cloud);
+        let ready = match self.services.upgrade(&graph.order, &by).await {
             Ok(()) => self.try_new_parts(&prepared).await,
             Err(error) => Err(error.into()),
         };

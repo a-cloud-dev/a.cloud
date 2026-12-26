@@ -171,7 +171,9 @@ impl Engine {
             self.keep(app).await?;
             self.stage(staging, &app.operator).await?;
         }
-        prepare(&self.services.sql, &self.cloud.base, &app.plugin, schema)
+        let by = app.operator.by(&self.cloud);
+        let wanted = (app.plugin.as_str(), schema);
+        prepare(&self.services.sql, &self.cloud.base, wanted, &by)
             .await
             .map_err(|error| SchemaFailure {
                 plugin: app.plugin.clone(),

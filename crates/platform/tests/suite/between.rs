@@ -48,7 +48,6 @@ async fn around_a_change(
 async fn a_grant_revoked_between_two_calls_of_one_request_stops_the_second() {
     let env = Env::migrated().await;
     let grant = ComponentGrant {
-        scope: SCOPE,
         plugin: NOTES,
         capability: "acloud:platform/config",
         resource: None,
@@ -56,7 +55,13 @@ async fn a_grant_revoked_between_two_calls_of_one_request_stops_the_second() {
 
     let revoke = async {
         committed(&env.cloud, async |tx| {
-            acloud_apps::revoke(tx, &grant, &By::System("test")).await
+            acloud_apps::permit(
+                tx,
+                SCOPE,
+                acloud_apps::Change::Revoke(grant),
+                &By::System("test"),
+            )
+            .await
         })
         .await
         .unwrap();

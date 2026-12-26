@@ -35,13 +35,18 @@ async fn elsewhere(env: &Env, dir: &tempfile::TempDir) -> Cloud {
 
 async fn revoke(other: &Cloud, capability: &str, resource: Option<&str>) {
     let grant = ComponentGrant {
-        scope: SCOPE,
         plugin: NOTES,
         capability,
         resource,
     };
     committed(&other, async |tx| {
-        acloud_apps::revoke(tx, &grant, &By::System("test")).await
+        acloud_apps::permit(
+            tx,
+            SCOPE,
+            acloud_apps::Change::Revoke(grant),
+            &By::System("test"),
+        )
+        .await
     })
     .await
     .unwrap();

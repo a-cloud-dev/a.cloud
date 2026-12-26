@@ -115,7 +115,7 @@ pub async fn forget_of_app(
     Ok(())
 }
 
-async fn record(
+pub(crate) async fn record(
     tx: &mut PgConnection,
     by: Administrator,
     action: &str,

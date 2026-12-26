@@ -171,7 +171,9 @@ fn schema_failure(failure: SchemaFailure) -> Failure {
             Failure::invalid("migrations", failure.to_string())
         }
         StoreError::Conflict(_) => Failure::from(laravel::abort_with(409, failure.to_string())),
-        StoreError::Denied => Failure::from(laravel::abort(403)),
+        StoreError::Denied | StoreError::Base(acloud_base::Error::Forbidden) => {
+            Failure::from(laravel::abort(403))
+        }
         StoreError::NotFound => Failure::from(laravel::abort(404)),
         StoreError::Unavailable | StoreError::Base(_) => {
             tracing::error!(%failure, "a plugin database is unavailable");

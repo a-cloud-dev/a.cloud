@@ -3,7 +3,7 @@ use std::collections::{BTreeMap, BTreeSet};
 use super::held::Held;
 use super::interface::Interface;
 use super::order::sort;
-use acloud_rights::Refusals;
+use acloud_rights::{Connection, Refusals};
 
 pub const MAX_COMPONENT_NODES: usize = 128;
 pub const MAX_COMPONENT_EDGES: usize = 1024;
@@ -56,6 +56,19 @@ pub struct ComponentEdge {
     pub interface: String,
     pub provider: String,
     pub provider_digest: String,
+}
+
+impl ComponentEdge {
+    pub(super) fn connection<'a>(&'a self, scope: &'a str) -> Connection<'a> {
+        Connection {
+            scope,
+            consumer: &self.consumer,
+            consumer_digest: &self.consumer_digest,
+            interface: &self.interface,
+            provider: &self.provider,
+            provider_digest: &self.provider_digest,
+        }
+    }
 }
 
 #[derive(Clone, Debug, PartialEq, Eq, sqlx::FromRow)]

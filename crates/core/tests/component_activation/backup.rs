@@ -97,13 +97,18 @@ async fn populate(world: &World) -> TestResult<Chain> {
         .stage(spec("holder").manifest(json!({"capabilities": {"scopes": [BLOBS]}})))
         .await?;
     let grant = ComponentGrant {
-        scope: SCOPE,
         plugin: "holder",
         capability: BLOBS,
         resource: Some("folder:7"),
     };
     committed(&world.cloud, async |tx| {
-        acloud_apps::grant(tx, &grant, &holder.digest, &By::System("test")).await
+        acloud_apps::permit(
+            tx,
+            SCOPE,
+            acloud_apps::Change::Grant(grant, &holder.digest),
+            &By::System("test"),
+        )
+        .await
     })
     .await?;
     world
@@ -153,7 +158,7 @@ async fn a_restored_graph_answers_as_before_and_keeps_its_bytes(db: PgPool) -> T
         );
     }
     assert!(
-        acloud_apps::holds(
+        acloud_core::testing::rights::holds(
             &mut *target.cloud.connection().await?,
             SCOPE,
             2,

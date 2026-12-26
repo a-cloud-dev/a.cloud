@@ -217,7 +217,13 @@ impl World {
     ) -> TestResult<ComponentEdge> {
         let edge = edge(consumer, interface, provider);
         committed(&self.cloud, async |tx| {
-            acloud_apps::approve(tx, scope, &edge, true, &By::System("test")).await
+            acloud_apps::permit(
+                tx,
+                scope,
+                acloud_apps::Change::Connect(&edge),
+                &By::System("test"),
+            )
+            .await
         })
         .await?;
         Ok(edge)
@@ -225,7 +231,13 @@ impl World {
 
     pub async fn revoke(&self, edge: &ComponentEdge) -> TestResult {
         committed(&self.cloud, async |tx| {
-            acloud_apps::approve(tx, SCOPE, edge, false, &By::System("test")).await
+            acloud_apps::permit(
+                tx,
+                SCOPE,
+                acloud_apps::Change::Disconnect(edge),
+                &By::System("test"),
+            )
+            .await
         })
         .await?;
         Ok(())

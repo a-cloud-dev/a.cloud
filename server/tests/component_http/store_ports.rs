@@ -54,7 +54,7 @@ async fn may_listen(world: &World, plugin: &str, port: &str) -> bool {
     .await
     .expect("generation")
     .expect("active");
-    acloud_apps::holds(
+    acloud_core::testing::rights::holds(
         &mut *cloud.connection().await.expect("capability"),
         "default",
         active.generation,
@@ -188,13 +188,18 @@ async fn no_port_is_allowed_without_its_number() {
 
     for resource in [None, Some("7401"), Some("07400")] {
         let grant = ComponentGrant {
-            scope: "default",
             plugin: SCANNER,
             capability: "inbound",
             resource,
         };
         let refused = committed(&cloud, async |tx| {
-            acloud_apps::grant(tx, &grant, &inventory[0].digest, &By::System("test")).await
+            acloud_apps::permit(
+                tx,
+                "default",
+                acloud_apps::Change::Grant(grant, &inventory[0].digest),
+                &By::System("test"),
+            )
+            .await
         })
         .await;
         assert!(

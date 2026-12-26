@@ -3,15 +3,24 @@ use std::sync::{
     atomic::{AtomicU64, Ordering},
 };
 
-use acloud_apps::{ComponentFailure, DEFAULT_COMPONENT_SCOPE, record_failure};
+use acloud_apps::DEFAULT_COMPONENT_SCOPE;
+use acloud_base::audit::{Event, Outcome, note, text_details};
 use acloud_core::Cloud;
 use acloud_runtime::{AuditSink, Caller, EntryRecord, Error, HopRecord};
+use serde_json::json;
 use tokio::{sync::mpsc, task::JoinHandle};
 
 use super::authority::user_id;
 
 const QUEUED_RECORDS: usize = 1024;
 const MAX_REASON_CHARS: usize = 300;
+
+struct ComponentFailure {
+    actor: Option<i64>,
+    plugin: String,
+    denied: bool,
+    reason: String,
+}
 
 pub(super) struct AuditQueue {
     queue: mpsc::Sender<ComponentFailure>,
@@ -57,8 +66,16 @@ impl AuditQueue {
 }
 
 async fn keep(cloud: &Cloud, record: &ComponentFailure) -> Result<(), acloud_base::Error> {
-    let mut c = cloud.connection().await?;
-    record_failure(&mut c, DEFAULT_COMPONENT_SCOPE, record).await
+    let action = if record.denied {
+        "component.deny"
+    } else {
+        "component.fail"
+    };
+    let details = json!({"scope": DEFAULT_COMPONENT_SCOPE, "reason": record.reason});
+    let event = Event::new(record.actor, action, Outcome::Fail)
+        .about("component", &record.plugin, &record.plugin)
+        .with(text_details(details));
+    note(&cloud.base, event).await
 }
 
 impl AuditSink for AuditQueue {

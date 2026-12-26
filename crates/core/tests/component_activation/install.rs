@@ -103,7 +103,7 @@ async fn traces(world: &World) -> TestResult<i64> {
 }
 
 async fn granted(world: &World, generation: i64, capability: &str) -> TestResult<bool> {
-    Ok(acloud_apps::holds(
+    Ok(acloud_core::testing::rights::holds(
         &mut *world.cloud.connection().await?,
         SCOPE,
         generation,

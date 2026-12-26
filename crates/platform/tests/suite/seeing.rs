@@ -92,7 +92,7 @@ async fn activate_elsewhere(env: &Env, artifact: ArtifactRef) {
     for (source, name) in SUBSCRIBED {
         let approved = subscription(&artifact, source, name);
         committed(&env.cloud, async |tx| {
-            acloud_apps::subscribe(tx, ELSEWHERE, &approved, &By::System("test")).await
+            acloud_apps::hear(tx, ELSEWHERE, &approved, &By::System("test")).await
         })
         .await
         .unwrap();

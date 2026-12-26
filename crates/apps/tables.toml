@@ -1,7 +1,6 @@
 apps = [
     "plugin_artwork",
     "plugin_claims",
-    "plugin_component_approvals",
     "plugin_component_artifacts",
     "plugin_component_assets",
     "plugin_component_authorities",

@@ -10,13 +10,18 @@ use crate::lists::acting;
 async fn revoke(env: &Env, interface: &str) {
     let capability = format!("acloud:platform/{interface}");
     let grant = ComponentGrant {
-        scope: SCOPE,
         plugin: NOTES,
         capability: &capability,
         resource: None,
     };
     committed(&env.cloud, async |tx| {
-        acloud_apps::revoke(tx, &grant, &By::System("test")).await
+        acloud_apps::permit(
+            tx,
+            SCOPE,
+            acloud_apps::Change::Revoke(grant),
+            &By::System("test"),
+        )
+        .await
     })
     .await
     .unwrap();

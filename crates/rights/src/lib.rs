@@ -1,3 +1,4 @@
+mod connections;
 mod error;
 mod grants;
 mod live;
@@ -9,6 +10,7 @@ mod refusals;
 mod sentences;
 pub mod zones;
 
+pub use connections::{Connected, Connection, connect, disconnect, forget_connections};
 pub use error::{Error, Result};
 pub use grants::{Grant, forget_of_app, give, take_back};
 pub use live::{Actor, Entries, Hop, PROVIDER_OFF, Rights, Verdict, Who};

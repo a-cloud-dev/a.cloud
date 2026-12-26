@@ -86,7 +86,7 @@ pub struct ComponentSubscription {
     pub undeclared: bool,
 }
 
-pub async fn subscribe(
+pub async fn hear(
     tx: &mut Tx,
     scope: &str,
     subscription: &ComponentSubscription,

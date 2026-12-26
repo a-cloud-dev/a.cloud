@@ -213,7 +213,13 @@ async fn approvals_only_cover_declared_imports_of_staged_artifacts(db: PgPool) -
     let chain = chain(&world).await?;
     let undeclared = crate::support::edge(&chain.app, STORE, &chain.base);
     let outcome = committed(&world.cloud, async |tx| {
-        acloud_apps::approve(tx, SCOPE, &undeclared, true, &By::System("test")).await
+        acloud_apps::permit(
+            tx,
+            SCOPE,
+            acloud_apps::Change::Connect(&undeclared),
+            &By::System("test"),
+        )
+        .await
     })
     .await;
     assert!(matches!(outcome, Err(ComponentError::NotDeclared)));

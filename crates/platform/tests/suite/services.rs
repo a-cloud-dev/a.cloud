@@ -152,13 +152,18 @@ async fn a_revoked_grant_holds_on_the_next_call_and_is_audited() {
     let env = Env::new().await;
     assert_eq!(env.notes(&[&["get", "label"]]).await, ["ok:none"]);
     let grant = ComponentGrant {
-        scope: SCOPE,
         plugin: NOTES,
         capability: "acloud:platform/config",
         resource: None,
     };
     committed(&env.cloud, async |tx| {
-        acloud_apps::revoke(tx, &grant, &By::System("test")).await
+        acloud_apps::permit(
+            tx,
+            SCOPE,
+            acloud_apps::Change::Revoke(grant),
+            &By::System("test"),
+        )
+        .await
     })
     .await
     .unwrap();

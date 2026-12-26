@@ -1,6 +1,30 @@
+use std::sync::Arc;
+
+use acloud_store::{Limits, SecretVault, Stores, VaultError};
 use sqlx::{PgConnection, PgExecutor};
 
-use crate::Result;
+use crate::{Cloud, Result};
+
+pub struct PlainVault;
+
+impl SecretVault for PlainVault {
+    fn seal(&self, plain: &str) -> std::result::Result<String, VaultError> {
+        Ok(plain.to_owned())
+    }
+
+    fn open(&self, sealed: &str) -> std::result::Result<String, VaultError> {
+        Ok(sealed.to_owned())
+    }
+}
+
+pub fn stores(cloud: &Cloud) -> Stores {
+    Stores::new(
+        cloud.db.clone(),
+        cloud.owner.clone(),
+        Arc::new(PlainVault),
+        Limits::default(),
+    )
+}
 
 pub async fn plugin_roles<'e>(db: impl PgExecutor<'e>) -> Result<Vec<String>> {
     let roles = sqlx::query_scalar(
