@@ -3,6 +3,7 @@ use std::error::Error;
 use acloud_plugins::{
     error::PluginError,
     package::{build_acpkg, sha256_hex, verify_component_package},
+    sdk::pack_plugin_dir,
 };
 use ed25519_dalek::{Signer, SigningKey};
 
@@ -128,5 +129,28 @@ fn a_package_of_the_old_host_is_refused_with_its_reason() -> Result<(), Box<dyn 
     let (digest, key, signature) = sign(&bytes, 3);
     let refused = verify_component_package(&bytes, &digest, &key, &signature);
     assert!(refused.is_err_and(|error| error.to_string().contains("old plugin format")));
+    Ok(())
+}
+
+#[test]
+fn an_id_the_cloud_uses_itself_is_neither_packed_nor_admitted() -> Result<(), Box<dyn Error>> {
+    let component = wat::parse_str(COMPONENT)?;
+    for id in ["platform", "files"] {
+        let manifest = COMPONENT_MANIFEST.replace("test-component", id);
+        let folder = tempfile::tempdir()?;
+        std::fs::create_dir(folder.path().join("components"))?;
+        std::fs::write(folder.path().join("plugin.toml"), &manifest)?;
+        std::fs::write(folder.path().join(ENTRY), &component)?;
+        let bytes = build_acpkg(&manifest, &[(ENTRY, &component)])?;
+        let (digest, key, signature) = sign(&bytes, 3);
+
+        let packed = pack_plugin_dir(folder.path(), None).err();
+        let admitted = verify_component_package(&bytes, &digest, &key, &signature).err();
+
+        for refused in [packed, admitted] {
+            let said = refused.map(|error| error.to_string()).unwrap_or_default();
+            assert!(said.contains("belongs to a.cloud itself"), "{id}: {said}");
+        }
+    }
     Ok(())
 }
