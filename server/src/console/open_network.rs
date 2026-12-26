@@ -36,7 +36,7 @@ impl OpenNetwork {
         match cloud.access.save_policies(&[]).await {
             Ok(()) => {
                 note(&cloud).await;
-                console.success("Every app can be opened from every network again.".to_owned());
+                console.success("Every app can be opened from every network again.");
                 Ok(0)
             }
             Err(error) => {

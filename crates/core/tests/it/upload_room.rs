@@ -62,7 +62,8 @@ async fn until_reserved(pool: &PgPool, is_reached: impl Fn(i64) -> bool) {
         }
         tokio::time::sleep(Duration::from_millis(25)).await;
     }
-    panic!("still {} bytes reserved", reserved(pool).await);
+    let left = reserved(pool).await;
+    assert!(is_reached(left), "still {left} bytes reserved");
 }
 
 fn files_in(folder: &Path) -> usize {

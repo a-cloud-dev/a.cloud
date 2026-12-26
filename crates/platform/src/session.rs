@@ -99,6 +99,22 @@ async fn content(
     call.run(function, args).await
 }
 
+async fn admit(
+    capabilities: &Capabilities,
+    invocation: &Invocation,
+    (read_only, zone): (bool, &str),
+    (interface, function, args): (&str, &str, &[Val]),
+) -> Result<(), Fault> {
+    if read_only && !reading::allows(interface, function, args) {
+        return Err(Fault::new(FaultKind::Denied, ""));
+    }
+    if interface == "files" || (interface == "live" && opens_a_file(function, args)) {
+        let asked = capabilities.require_files_from(invocation, zone);
+        asked.await.map_err(fault)?;
+    }
+    Ok(())
+}
+
 #[async_trait]
 impl PlatformSession for Session {
     async fn call(&mut self, request: PlatformRequest<'_>) -> Result<Option<Val>, Fault> {
@@ -106,13 +122,8 @@ impl PlatformSession for Session {
         let (capabilities, invocation) = (&self.capabilities, &ready.invocation);
         let PlatformRequest { function, args, .. } = request;
         let interface = name_of(request.interface);
-        if ready.read_only && !reading::allows(interface, function, args) {
-            return Err(Fault::new(FaultKind::Denied, ""));
-        }
-        if interface == "files" || (interface == "live" && opens_a_file(function, args)) {
-            let asked = capabilities.require_files_from(invocation, &ready.zone);
-            asked.await.map_err(fault)?;
-        }
+        let place = (ready.read_only, ready.zone.as_str());
+        admit(capabilities, invocation, place, (interface, function, args)).await?;
         match interface {
             "authorization" => {
                 access::authorization(capabilities, invocation, function, args).await

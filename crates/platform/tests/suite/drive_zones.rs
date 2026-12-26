@@ -1,3 +1,5 @@
+#![expect(clippy::unwrap_used)]
+
 use std::time::Duration;
 
 use acloud_core::access::{ExposurePolicy, OutsideUi, TargetKind};

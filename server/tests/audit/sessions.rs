@@ -5,6 +5,7 @@ use laravel::testing::prelude::*;
 use serde_json::json;
 
 use crate::support;
+use app::support::Account;
 
 pub async fn sign_in(app: &Application, agent: &str) -> TestResponse {
     let response = app
@@ -192,6 +193,33 @@ async fn connected_apps_show_where_they_were_last_used_and_all_can_be_ended(app:
     );
 }
 
+async fn ended_access(cloud: &Cloud) -> Vec<String> {
+    let everything = AuditFilter::default();
+    let events = cloud.identity.audit.search(&everything, 20).await;
+    events
+        .expect("audit events")
+        .into_iter()
+        .filter_map(|event| event.details.get("endedAccess").cloned())
+        .collect()
+}
+
+async fn a_reset_ends_app_passwords(app: &Application, admin: &Account, account: &Account) {
+    let cloud = app.resolve::<Cloud>().await;
+    let (_, again) = cloud
+        .tokens
+        .issue(account.user.id, "phone")
+        .await
+        .expect("an app password");
+    app.put(format!("/admin/users/{}/password", account.user.id))
+        .acting_as(admin)
+        .from("/admin/users")
+        .json(json!({ "password": "set by an administrator" }))
+        .await
+        .assert_redirect_back();
+    let answer = cloud.tokens.authenticate("alice", &again, "198.51.100.7");
+    assert!(answer.await.is_err());
+}
+
 #[laravel::test(app = support::app)]
 async fn a_new_password_ends_app_passwords_when_asked_and_always_on_a_reset(app: Application) {
     let admin = support::member(&app, "root", true).await;
@@ -224,26 +252,10 @@ async fn a_new_password_ends_app_passwords_when_asked_and_always_on_a_reset(app:
     change("a second long password", "a third long password", true).await;
     assert!(!works().await);
 
-    let (_, again) = cloud
-        .tokens
-        .issue(account.user.id, "phone")
-        .await
-        .expect("an app password");
-    app.put(format!("/admin/users/{}/password", account.user.id))
-        .acting_as(&admin)
-        .from("/admin/users")
-        .json(json!({ "password": "set by an administrator" }))
-        .await
-        .assert_redirect_back();
-    let answer = cloud.tokens.authenticate("alice", &again, "198.51.100.7");
-    assert!(answer.await.is_err());
+    a_reset_ends_app_passwords(&app, &admin, &account).await;
 
-    let everything = AuditFilter::default();
-    let events = cloud.identity.audit.search(&everything, 20).await;
-    let noted: Vec<String> = events
-        .expect("audit events")
-        .into_iter()
-        .filter_map(|event| event.details.get("endedAccess").cloned())
-        .collect();
-    assert_eq!(noted, ["1 app passwords, 0 agent keys"; 2]);
+    assert_eq!(
+        ended_access(&cloud).await,
+        ["1 app passwords, 0 agent keys"; 2]
+    );
 }

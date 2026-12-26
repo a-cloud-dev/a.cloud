@@ -11,7 +11,6 @@ use axum::body::Body;
 use axum::extract::ConnectInfo;
 use axum::http::{Request, StatusCode};
 use laravel::Application;
-use laravel::testing::prelude::*;
 use tower::ServiceExt;
 
 const NO_FILES: &[&str] = &[
@@ -152,10 +151,23 @@ async fn status(
         .status()
 }
 
+const PROXY: &str = "10.0.0.1";
+const STRANGER: &str = "203.0.113.9";
+
+async fn shut_outside(router: &Router, door: (&str, &str), login: &str) {
+    for from in [
+        (PROXY, None),
+        (PROXY, Some("public")),
+        (STRANGER, Some("vpn")),
+        (STRANGER, Some("admin")),
+    ] {
+        let answer = status(router, door, login, from).await;
+        assert_eq!(answer, StatusCode::FORBIDDEN, "{door:?} {from:?}");
+    }
+}
+
 #[laravel::test(app = guarded_app)]
 async fn files_stay_in_their_zone_on_every_way_to_them(app: Application) {
-    const PROXY: &str = "10.0.0.1";
-    const STRANGER: &str = "203.0.113.9";
     let ann = support::member(&app, "ann", false).await;
     let secret = support::app_password(&app, &ann).await;
     app.boot().await.expect("boot");
@@ -174,15 +186,7 @@ async fn files_stay_in_their_zone_on_every_way_to_them(app: Application) {
     ];
 
     for door in doors {
-        for from in [
-            (PROXY, None),
-            (PROXY, Some("public")),
-            (STRANGER, Some("vpn")),
-            (STRANGER, Some("admin")),
-        ] {
-            let answer = status(&router, door, &login, from).await;
-            assert_eq!(answer, StatusCode::FORBIDDEN, "{door:?} {from:?}");
-        }
+        shut_outside(&router, door, &login).await;
     }
     let inside = (PROXY, Some("vpn"));
     let dav = status(&router, ("PROPFIND", &home), &login, inside).await;

@@ -15,10 +15,10 @@ async fn link_to(w: &World, person: i64, node: i64) -> String {
     let shares = &w.cloud.shares;
     let terms = terms(Permissions::VIEWER);
     let made = shares.create(person, node, NewGrantee::Link, terms).await;
-    match made.unwrap().grantee {
-        Grantee::Link { token, .. } => token,
-        other => panic!("not a link: {other:?}"),
-    }
+    let Grantee::Link { token, .. } = made.unwrap().grantee else {
+        unreachable!("a link was asked for")
+    };
+    token
 }
 
 async fn fill(w: &World, folder: i64) {
