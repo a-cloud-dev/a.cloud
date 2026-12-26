@@ -192,6 +192,7 @@ fn left(answer: &TestResponse) -> Option<u32> {
 
 #[laravel::test(app = support::app)]
 async fn one_counter_limits_the_search_of_a_person_in_the_web_and_in_the_apps(app: Application) {
+    let _clock = app.freeze_time();
     let alice = support::member(&app, "alice", false).await;
     let secret = support::app_password(&app, &alice).await;
     let bob = support::member(&app, "bob", false).await;

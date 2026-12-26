@@ -12,7 +12,7 @@ use laravel::validation::ValidRequest;
 use serde_json::{Value, json};
 
 use crate::http::{Failure, Result};
-use crate::support::{Account, pictures};
+use crate::support::Account;
 use crate::support::{by, props::lazy_page};
 
 const LOGO_UPLOAD_LIMIT: usize = 1024 * 1024;
@@ -93,9 +93,10 @@ pub async fn logo_store(
     let bytes = to_bytes(body, LOGO_UPLOAD_LIMIT)
         .await
         .map_err(|_| Failure::invalid("logo", "too_large"))?;
-    let png = tokio::task::spawn_blocking(move || pictures::logo(&bytes))
+    let png = tokio::task::spawn_blocking(move || acloud_render::logo(&bytes))
         .await
-        .map_err(|error| laravel::Error::msg(error.to_string()))??;
+        .map_err(|error| laravel::Error::msg(error.to_string()))?
+        .map_err(|error| Error::invalid("logo", error.to_string()))?;
     cloud
         .instance
         .set_logo(account.user.id, "image/png", &png)

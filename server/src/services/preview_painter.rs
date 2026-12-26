@@ -6,7 +6,7 @@ use acloud_files::previews::Previews;
 use acloud_platform::PreviewPainter;
 use tokio::sync::Semaphore;
 
-use crate::support::render::{Kind, render_in_child};
+use acloud_render::{Kind, render_in_child};
 
 const SMALL: u32 = 256;
 const LARGE: u32 = 1024;

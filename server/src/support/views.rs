@@ -5,8 +5,7 @@ use acloud_files::shares::{Share, SharedWith};
 use acloud_files::teams::TeamFolder;
 use acloud_files::{Entry, Permissions, Person, Usage};
 use acloud_people::groups::Group;
-
-use crate::support::thumbnails::can_thumbnail;
+use acloud_render::can_thumbnail;
 
 pub fn person(user: &User) -> api::Person {
     api::Person {

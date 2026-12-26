@@ -419,6 +419,23 @@ upstream = "apps/files_sharing/lib/Controller/ShareAPIController.php (createShar
 test = "server/tests/nextcloud_resharing :: nobody_passes_on_more_than_they_have"
 
 [[server]]
+behaviour = "A share to a person or a group that names no permissions gives what the sharer has"
+upstream = "apps/files_sharing/lib/Controller/ShareAPIController.php (createShare: without permissions it asks for all of them); apps/files_sharing/lib/Listener/RestrictInteractionListener.php (refuses more than the sharer has with 403)"
+test = "server/tests/nextcloud_resharing :: who_names_no_permissions_gives_what_they_have"
+differs = "Decided deliberately: upstream refuses such a share when the sharer has less than everything, although nobody asked for more"
+
+[[server]]
+behaviour = "A share of a file the sharer can no longer read stays in the list, without name, path, owner or size of the file, so that it can still be ended"
+upstream = "apps/files_sharing/lib/Controller/ShareAPIController.php (getFormattedShares: leaves such shares out)"
+test = "server/tests/nextcloud_resharing :: a_share_of_a_file_one_can_no_longer_read_is_listed_and_can_be_ended"
+differs = "Decided deliberately: a share nobody shows is one nobody ends"
+
+[[server]]
+behaviour = "The message of a refused share says why: links are turned off, no right to share, or more than the sharer has"
+upstream = "apps/files_sharing/lib/Listener/RestrictInteractionListener.php"
+test = "server/tests/nextcloud_shares :: a_refusal_says_that_links_are_turned_off"
+
+[[server]]
 behaviour = "What was passed on ends when the first share ends or loses the right to share"
 upstream = "apps/files_sharing/lib/Controller/ShareAPIController.php (deleteShare)"
 test = "server/tests/nextcloud_resharing :: what_was_passed_on_ends_with_the_first_share"

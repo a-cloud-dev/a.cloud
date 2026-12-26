@@ -1,10 +1,10 @@
 use std::collections::HashMap;
 
-use acloud_base::{Ctx, Error};
+use acloud_base::Ctx;
 use acloud_core::Cloud;
 use acloud_files::shares::{Share, SharedWith};
 use acloud_files::{Crumb, Entry, Which, find, paths};
-use serde_json::{Value, json};
+use serde_json::{Map, Value, json};
 
 use super::{GROUP_SHARE, HIDDEN_PASSWORD, LINK_SHARE, USER_SHARE, dates};
 use crate::previews::Previews;
@@ -42,63 +42,86 @@ impl<'a> Teller<'a> {
             .map(|entry| (entry.node.id, entry))
             .collect();
 
-        shares
-            .iter()
-            .map(|share| {
-                let entry = known.get(&share.node_id).ok_or(Error::NotFound)?;
+        let told = shares.iter().map(|share| {
+            let mut told = without_file(share);
+            if let Some(entry) = known.get(&share.node_id) {
                 let trail = trails.get(&share.node_id).map_or(&[][..], Vec::as_slice);
                 let has_preview = self.previews.can_paint(&entry.node);
-                Ok(described(share, entry, trail, has_preview))
-            })
-            .collect()
+                told.extend(file_fields(entry, trail, has_preview));
+            }
+            told.extend(grantee_fields(&share.with));
+            Value::Object(told)
+        });
+        Ok(told.collect())
     }
 }
 
-fn described(share: &Share, entry: &Entry, trail: &[Crumb], has_preview: bool) -> Value {
-    let names: Vec<&str> = trail.iter().skip(1).map(|crumb| &*crumb.name).collect();
-    let path = format!("/{}", names.join("/"));
+type Fields = Map<String, Value>;
+
+fn fields(value: Value) -> Fields {
+    match value {
+        Value::Object(fields) => fields,
+        _ => Fields::new(),
+    }
+}
+
+fn without_file(share: &Share) -> Fields {
     let owner = &share.sharer;
-    let node = &entry.node;
-    let mut data = json!({
+    fields(json!({
         "id": share.id.to_string(),
         "uid_owner": owner.username,
         "displayname_owner": owner.name,
         "permissions": share.permissions.bits(),
-        "can_edit": true,
+        "can_edit": false,
         "can_delete": true,
         "stime": share.created_at,
         "parent": null,
         "expiration": share.expires_at.and_then(dates::format),
         "token": null,
-        "uid_file_owner": entry.owner.username,
+        "uid_file_owner": "",
         "note": "",
         "label": "",
+        "displayname_file_owner": "",
+        "path": "",
+        "item_type": "file",
+        "item_permissions": 0,
+        "mimetype": "application/octet-stream",
+        "has_preview": false,
+        "storage_id": "",
+        "storage": 1,
+        "item_source": share.node_id,
+        "file_source": share.node_id,
+        "file_parent": null,
+        "file_target": "",
+        "item_size": 0,
+        "item_mtime": 0,
+        "hide_download": 0,
+        "mail_send": 0,
+    }))
+}
+
+fn file_fields(entry: &Entry, trail: &[Crumb], has_preview: bool) -> Fields {
+    let names: Vec<&str> = trail.iter().skip(1).map(|crumb| &*crumb.name).collect();
+    let node = &entry.node;
+    fields(json!({
+        "can_edit": true,
+        "uid_file_owner": entry.owner.username,
         "displayname_file_owner": entry.owner.name,
-        "path": path,
+        "path": format!("/{}", names.join("/")),
         "item_type": if node.is_dir { "folder" } else { "file" },
         "item_permissions": entry.permissions.bits(),
         "mimetype": node.mime,
         "has_preview": has_preview,
         "storage_id": format!("home::{}", entry.owner.username),
-        "storage": 1,
-        "item_source": node.id,
-        "file_source": node.id,
         "file_parent": node.parent_id,
         "file_target": format!("/{}", entry.name),
         "item_size": node.size,
         "item_mtime": node.mtime,
-        "hide_download": 0,
-        "mail_send": 0,
-    });
-    let extra = grantee_fields(&share.with);
-    if let (Value::Object(base), Value::Object(more)) = (&mut data, extra) {
-        base.extend(more);
-    }
-    data
+    }))
 }
 
-fn grantee_fields(with: &SharedWith) -> Value {
-    match with {
+fn grantee_fields(with: &SharedWith) -> Fields {
+    fields(match with {
         SharedWith::Person { person, email } => json!({
             "share_type": USER_SHARE,
             "share_with": person.username,
@@ -122,5 +145,5 @@ fn grantee_fields(with: &SharedWith) -> Value {
             "share_with_displayname": "(Shared link)",
             "send_password_by_talk": false,
         }),
-    }
+    })
 }

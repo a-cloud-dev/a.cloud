@@ -1,6 +1,28 @@
 # web: state of the work
 
-Branch `platform2/after-release-web`, 26 December, 19:45 UTC, cut from ee913b24, merged with 41ce283d. Newest on top. (The last status says 19:20 UTC: that clock was wrong, it was 17:00.)
+Branch `platform2/after-release-web`, 26 December, 20:05 UTC, cut from ee913b24, merged with 41ce283d. Newest on top. (The last status says 19:20 UTC: that clock was wrong, it was 17:00.)
+
+## Step 2, thumbnails and pictures: `acloud_render`
+
+`Thumbnails` (limits, cache, turns for each visitor), `can_thumbnail`, and the avatar and the logo are in `crates/render`. In the server: 318 lines in three files before, none now; the handlers keep headers and answers.
+
+- **`render` still depends on `sandbox` only.** It gets the source as a future and waits for it only when the picture is not in the cache, so it knows nothing of blobs or S3.
+- **Same limits, same messages, same answers.** Green before: 79 tests of the server for avatars, logo, previews, files, sharing. After: these with `s3_fetches` and `remote_blobs`, 93 passed; `acloud-render` 12 passed (two new, for avatar and logo). Clippy, verify 25/25.
+- `image` is now only a crate for the tests of the server. No new crate in the lock file.
+- **Wish for `AGENTS.md`:** the row of `crates/render` says "Thumbnails of PDF and text"; it is now also the cache of thumbnails and the pictures people upload.
+- **Not run:** whole suites, browsers, the image of `deploy`.
+
+## Step 1, ranges, known versions, what is safe inline: `acloud_files::delivery`
+
+One module without HTTP types (`span`, `matches_any`, `unquote`, `shown`), used by the web, the pictures of apps in the store, thumbnails and WebDAV. The server keeps the headers: `content.rs` 248 lines before, 130 now.
+
+- **Green before and after:** `file_ranges` (three of four, new), `files`, `file_previews`, all of `acloud-nextcloud` (223). After it also `store`, `public`, `sharing`, `version`: 157 passed, 2 ignored. Clippy, verify 25/25.
+- **WebDAV answers as before. The web changes in small things,** where the two differed:
+  - `bytes=-0` is now 416 and `bytes=5-2` the whole file, as RFC 9110 has it (this test was red before).
+  - `If-Range` and `If-None-Match` also accept a tag marked weak by a proxy, or without quotes.
+  - Thumbnails answer 304 also for a list of tags. They knew one exact tag only.
+- **Left apart:** the name of the file in `Content-Disposition`. The apps rely on the form of Nextcloud, the web has its own.
+- **Not run:** whole suites, browsers.
 
 ## Two mends for main: 543b7f8a
 

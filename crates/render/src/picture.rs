@@ -2,7 +2,7 @@ use std::io::Cursor;
 
 use image::codecs::webp::WebPEncoder;
 use image::imageops::FilterType;
-use image::{ExtendedColorType, ImageEncoder, ImageFormat, ImageReader, Limits};
+use image::{DynamicImage, ExtendedColorType, ImageEncoder, ImageFormat, ImageReader, Limits};
 
 use crate::RenderError;
 
@@ -31,6 +31,10 @@ pub fn render_picture(bytes: &[u8], size: u32) -> Result<Vec<u8>, RenderError> {
     let decoded = reader
         .decode()
         .map_err(|error| RenderError::Unsupported(error.to_string()))?;
+    webp(decoded, size)
+}
+
+pub(crate) fn webp(decoded: DynamicImage, size: u32) -> Result<Vec<u8>, RenderError> {
     let fitted = if decoded.width() <= size && decoded.height() <= size {
         decoded
     } else {

@@ -1,5 +1,6 @@
 use acloud_core::transfers::guarded;
 use acloud_files::Entry;
+use acloud_files::delivery::{Span, matches_any, span, unquote};
 use axum::body::Body;
 use axum::http::header::{
     ACCEPT_RANGES, CONTENT_DISPOSITION, CONTENT_LENGTH, CONTENT_RANGE, CONTENT_TYPE, IF_MATCH,
@@ -8,13 +9,11 @@ use axum::http::header::{
 use axum::http::{HeaderMap, HeaderValue, StatusCode};
 use axum::response::Response;
 
-use crate::dav::conditions::{matches_any, unquote};
 use crate::dav::date::{http_date, parse_http_date};
 use crate::dav::error::DavError;
 use crate::dav::headers::{
     add_download_security, add_entry_headers, content_disposition, plain, value,
 };
-use crate::dav::range::{Span, parse};
 use crate::dav::resolve::entry_at;
 use crate::dav::state::Call;
 
@@ -41,9 +40,9 @@ fn decide_span(headers: &HeaderMap, entry: &Entry) -> Result<Span, DavError> {
             return Ok(Span::Whole);
         }
     }
-    match parse(wanted, size) {
+    match span(wanted, size) {
         Span::Unsatisfiable => Err(DavError::unsatisfiable(size)),
-        span => Ok(span),
+        part => Ok(part),
     }
 }
 

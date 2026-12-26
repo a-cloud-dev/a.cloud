@@ -22,7 +22,6 @@ mod propfind;
 mod proppatch;
 mod props;
 mod put;
-mod range;
 mod render;
 mod report;
 mod resolve;

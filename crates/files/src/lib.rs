@@ -1,6 +1,7 @@
 pub mod archive;
 pub mod blobs;
 pub mod chosen;
+pub mod delivery;
 mod entry;
 mod held;
 pub mod history;
