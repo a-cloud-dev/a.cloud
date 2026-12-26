@@ -122,8 +122,16 @@ async fn whoever_ends_sign_ins_ends_the_begun_ones_too(db: PgPool) {
                     .await;
                 assert_eq!(ended.unwrap(), 2);
             }
-            "factors" => identity.factors.reset_all(ann).await.unwrap(),
-            _ => drop(end_everyone_except(&db, ben).await.unwrap()),
+            "factors" => identity
+                .factors
+                .reset_all(&acloud_core::iam::By::System("test"), ann)
+                .await
+                .unwrap(),
+            _ => drop(
+                end_everyone_except(&db, &acloud_core::iam::By::System("test"), ben)
+                    .await
+                    .unwrap(),
+            ),
         }
 
         let left = identity.steps.read::<i64>(Step::ProviderLink, &begun).await;

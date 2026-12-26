@@ -254,7 +254,11 @@ async fn a_failed_final_move_keeps_the_chunks_for_a_retry(pool: PgPool) {
     harness
         .cloud
         .users
-        .update(harness.user.id, &update(Some(5)))
+        .update(
+            &acloud_core::iam::By::System("test"),
+            harness.user.id,
+            &update(Some(5)),
+        )
         .await
         .unwrap();
     let finish = [("destination", target), ("oc-total-length", "10")];
@@ -270,7 +274,11 @@ async fn a_failed_final_move_keeps_the_chunks_for_a_retry(pool: PgPool) {
     harness
         .cloud
         .users
-        .update(harness.user.id, &update(None))
+        .update(
+            &acloud_core::iam::By::System("test"),
+            harness.user.id,
+            &update(None),
+        )
         .await
         .unwrap();
 
@@ -319,7 +327,11 @@ async fn mkcol_of_an_upload_checks_the_declared_size_against_the_quota(pool: PgP
     harness
         .cloud
         .users
-        .update(harness.user.id, &update)
+        .update(
+            &acloud_core::iam::By::System("test"),
+            harness.user.id,
+            &update,
+        )
         .await
         .unwrap();
     let headers = [

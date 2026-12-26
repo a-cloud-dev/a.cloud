@@ -1,3 +1,4 @@
+use crate::support::by::Operator;
 use acloud_api::{CreatedInvitation, InviteView};
 use acloud_core::Cloud;
 use acloud_core::users::invitations::NewInvitation;
@@ -47,11 +48,14 @@ pub struct Acceptance {
 pub async fn store(
     Authenticated(account): Authenticated<Account>,
     cloud: Inject<Cloud>,
-    Valid(input): Valid<NewInvite>,
+    input: ValidRequest<NewInvite>,
 ) -> Result<Json<CreatedInvitation>> {
+    let (input, arrived) = input.into_parts();
+    let operator = Operator::arrived(&account, &arrived);
     let (created, token) = cloud
         .users
         .invite(
+            &operator.by(&cloud),
             account.user.id,
             &NewInvitation {
                 email: input.email,
@@ -72,8 +76,17 @@ pub async fn store(
     }))
 }
 
-pub async fn destroy(Params(id): Params<i64>, cloud: Inject<Cloud>) -> Result<Redirect> {
-    cloud.users.revoke_invitation(id).await?;
+pub async fn destroy(
+    Authenticated(account): Authenticated<Account>,
+    Params(id): Params<i64>,
+    cloud: Inject<Cloud>,
+    request: Request,
+) -> Result<Redirect> {
+    let operator = Operator::arrived(&account, &request);
+    cloud
+        .users
+        .revoke_invitation(&operator.by(&cloud), id)
+        .await?;
 
     Ok(Redirect::back())
 }

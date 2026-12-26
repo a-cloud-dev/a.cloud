@@ -329,7 +329,11 @@ async fn lists_and_questions_stay_inside_their_limits() {
         is_disabled: true,
         quota_bytes: None,
     };
-    env.cloud.users.update(env.bob, &update).await.unwrap();
+    env.cloud
+        .users
+        .update(&acloud_core::iam::By::System("test"), env.bob, &update)
+        .await
+        .unwrap();
     env.notes(&[&["grant", "page", "mine", &ada, "read"]]).await;
     let answer = capabilities
         .resources

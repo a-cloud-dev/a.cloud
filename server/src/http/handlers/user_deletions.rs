@@ -1,3 +1,5 @@
+use crate::support::Account;
+use crate::support::by::Operator;
 use acloud_api::{DeletedAccountView, DeletionPlanView};
 use acloud_core::Cloud;
 use laravel::prelude::*;
@@ -39,14 +41,26 @@ pub async fn plan(Params(id): Params<i64>, cloud: Inject<Cloud>) -> Result<Json<
     }))
 }
 
-pub async fn restore(Params(id): Params<i64>, cloud: Inject<Cloud>) -> Result<Redirect> {
-    cloud.users.restore(id).await?;
+pub async fn restore(
+    Authenticated(account): Authenticated<Account>,
+    Params(id): Params<i64>,
+    cloud: Inject<Cloud>,
+    request: Request,
+) -> Result<Redirect> {
+    let operator = Operator::arrived(&account, &request);
+    cloud.users.restore(&operator.by(&cloud), id).await?;
 
     Ok(Redirect::back())
 }
 
-pub async fn purge(Params(id): Params<i64>, cloud: Inject<Cloud>) -> Result<Redirect> {
-    cloud.users.purge(id).await?;
+pub async fn purge(
+    Authenticated(account): Authenticated<Account>,
+    Params(id): Params<i64>,
+    cloud: Inject<Cloud>,
+    request: Request,
+) -> Result<Redirect> {
+    let operator = Operator::arrived(&account, &request);
+    cloud.users.purge(&operator.by(&cloud), id).await?;
 
     Ok(Redirect::back())
 }

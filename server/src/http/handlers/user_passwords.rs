@@ -1,7 +1,10 @@
+use crate::support::Account;
+use crate::support::by::Operator;
 use acloud_core::Cloud;
 use acloud_core::users::PasswordBy;
 use laravel::hash::Password;
 use laravel::prelude::*;
+use laravel::validation::ValidRequest;
 
 use super::account_passwords::noted;
 use crate::http::{Failure, Result};
@@ -14,16 +17,20 @@ pub struct Reset {
 }
 
 pub async fn update(
+    Authenticated(account): Authenticated<Account>,
+
     Params(id): Params<i64>,
     cloud: Inject<Cloud>,
-    Valid(input): Valid<Reset>,
+    input: ValidRequest<Reset>,
 ) -> Result<Response> {
+    let (input, arrived) = input.into_parts();
+    let operator = Operator::arrived(&account, &arrived);
     let ended = cloud
         .users
         .change_password(
             id,
             input.password.as_str().to_owned(),
-            PasswordBy::Administrator,
+            PasswordBy::Administrator(&operator.by(&cloud)),
         )
         .await
         .map_err(|error| Failure::on_field(error, "password"))?;

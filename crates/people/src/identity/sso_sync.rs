@@ -1,7 +1,7 @@
 use sqlx::PgPool;
 
 use super::sso::SsoClaims;
-use crate::users::{User, UserUpdate, Users};
+use crate::users::{User, Users};
 use acloud_base::Result;
 
 pub(super) async fn attributes(
@@ -43,14 +43,7 @@ pub(super) async fn attributes(
             ..user
         });
     }
-    let update = UserUpdate {
-        display_name,
-        email: user.email.clone(),
-        is_admin: wanted_admin,
-        is_disabled: user.is_disabled,
-        quota_bytes: quota,
-    };
-    match users.update(user.id, &update).await {
+    match users.set_admin(user.id, wanted_admin).await {
         Ok(updated) => Ok(updated),
         Err(acloud_base::Error::Invalid { .. }) => users.find(user.id).await,
         Err(error) => Err(error),

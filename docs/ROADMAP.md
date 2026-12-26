@@ -15,6 +15,8 @@ The built-in web pages for wiki, projects, calendar, contacts, chat, meetings an
 ## Later
 
 - Confirming an address by a mailed link. The server can send messages, the link is not built; until then an administrator confirms it in the user list.
+- Sign-in: keeping the count of failed attempts when an app password succeeds; one answer under single sign-on only, whether or not the password was right; unlinking single sign-on only while another way to sign in remains.
+- The live stream of changes: its clock after the computer was suspended.
 - Apps give the words of a file, so that `crates/extract` can go:
   1. An app names in its manifest the kinds of files it reads (PDF: the PDF app, DOCX, XLSX and PPTX: Office), open to every author.
   2. The host calls it with the file and gets the words back, with limits for time, memory and length. It runs once per content, and the words are kept as today.
