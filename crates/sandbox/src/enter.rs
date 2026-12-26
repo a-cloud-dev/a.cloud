@@ -18,7 +18,11 @@ pub fn enter_with_scratch(
     scratch: &[&std::path::Path],
 ) -> Result<Option<String>, String> {
     limit_resources(limits);
-    decide(confine(scratch), allow_unconfined())
+    let confinement = confine(scratch);
+    if scratch.is_empty() {
+        open_nothing_more().map_err(|error| format!("sockets cannot be closed off: {error}"))?;
+    }
+    decide(confinement, allow_unconfined())
 }
 
 pub(crate) fn allow_unconfined() -> bool {
@@ -50,6 +54,16 @@ fn limit_resources(limits: Limits) {
         limits.address_space_bytes,
         limits.address_space_bytes,
     );
+}
+
+#[cfg(target_os = "linux")]
+fn open_nothing_more() -> std::io::Result<()> {
+    rlimit::setrlimit(rlimit::Resource::NOFILE, 0, 0)
+}
+
+#[cfg(not(target_os = "linux"))]
+fn open_nothing_more() -> std::io::Result<()> {
+    Ok(())
 }
 
 #[cfg(test)]

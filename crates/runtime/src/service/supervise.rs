@@ -164,9 +164,8 @@ async fn overdue(room: &Room) {
 impl Core {
     async fn permanent(self: &Arc<Self>, loaded: &Loaded, room: &Arc<Room>) -> Result<()> {
         self.room_for_a_part()?;
-        let memory = Some(&self.shared.memory);
         let mut guest = self
-            .guest_within(loaded, room.limits.event_fuel, memory)
+            .guest_within(loaded, room.limits.event_fuel, &self.shared.memory)
             .await?;
         let store = guest.store.data().active_ctx.store_id.clone();
         let _seated = self.seat(store, room.clone())?;
@@ -179,11 +178,6 @@ impl Core {
             run.call_async(&mut guest.store, &[], &mut []).await
         };
         let ended = ran.await;
-        ended.map_err(|error| match classify(&error, guest.memory.happened()) {
-            Error::Budget(Resource::Memory) | Error::Trap(_) if guest.memory.is_crowded() => {
-                Error::Overloaded(Limit::PartMemory)
-            }
-            error => error,
-        })
+        ended.map_err(|error| classify(&error, &guest.memory, Limit::PartMemory))
     }
 }

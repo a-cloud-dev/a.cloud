@@ -5,7 +5,7 @@ use reqwest::{Response, Url};
 
 use super::held::Share;
 use super::send::failed;
-use super::servers::{Entered, Right, while_allowed};
+use super::servers::{Allowed, Right, while_allowed};
 use super::{Exchange, Gateway};
 use crate::blobs::shown;
 use crate::convert::{case, record, string};
@@ -88,7 +88,7 @@ impl Gateway {
         exchange: &mut Exchange<'_>,
         url: &Url,
         response: Response,
-        entered: Option<&Entered>,
+        allowed: &Allowed,
     ) -> Result<Val, CapabilityError> {
         let status = response.status().as_u16();
         let sent_headers = headers(&response);
@@ -96,7 +96,7 @@ impl Gateway {
         let right = Right {
             capabilities: exchange.capabilities,
             invocation: exchange.invocation,
-            entered,
+            allowed,
         };
         let mut share = self.held.share(exchange.invocation);
         let reading = self.read(url, response, &mut share);

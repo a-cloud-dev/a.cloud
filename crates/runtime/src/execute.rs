@@ -5,7 +5,7 @@ use wasmtime::{Store, Trap, component::Val};
 use wasmtime_wasi::WasiCtxBuilder;
 
 use crate::{
-    error::{Error, Resource, Result},
+    error::{Error, Limit, Resource, Result},
     frame::Frame,
     limits::Limits,
     memory::{self, MemoryRefusal},
@@ -54,7 +54,7 @@ impl Core {
                 chain
                     .warm
                     .make_room(frame.path.len(), self.limits.max_call_depth);
-                self.fresh_guest(target.loaded, fuel).await
+                self.guest_within(target.loaded, fuel, &chain.memory).await
             }
         };
         let mut guest = match guest {
@@ -72,7 +72,7 @@ impl Core {
         let outcome = outcome.unwrap_or_else(|error| {
             Err(chain
                 .failure()
-                .unwrap_or_else(|| classify(&error, guest.memory.happened())))
+                .unwrap_or_else(|| classify(&error, &guest.memory, Limit::PluginMemory)))
         });
         if let (Ok(_), Some((path, digest))) = (&outcome, parking) {
             chain.warm.park(path, digest, guest);
@@ -98,15 +98,11 @@ impl Core {
             .await
     }
 
-    pub(crate) async fn fresh_guest(&self, loaded: &Loaded, fuel: u64) -> Result<Guest> {
-        self.guest_within(loaded, fuel, None).await
-    }
-
     pub(crate) async fn guest_within(
         &self,
         loaded: &Loaded,
         fuel: u64,
-        group: Option<&Arc<GuestMemoryBudget>>,
+        group: &Arc<GuestMemoryBudget>,
     ) -> Result<Guest> {
         let (store, memory) = self.fresh_store(loaded, fuel, group).await?;
         Ok(Guest {
@@ -120,7 +116,7 @@ impl Core {
         &self,
         loaded: &Loaded,
         fuel: u64,
-        group: Option<&Arc<GuestMemoryBudget>>,
+        group: &Arc<GuestMemoryBudget>,
     ) -> Result<(Store<SharedCtx>, MemoryRefusal)> {
         let mut store = loaded.new_store().await?;
         let memory = memory::limit(&mut store, self.limits.max_store_memory_bytes, group)?;
@@ -155,10 +151,12 @@ fn unavailable(error: wasmtime::Error) -> Error {
     Error::Unavailable(error.to_string())
 }
 
-pub(crate) fn classify(error: &wasmtime::Error, memory_refused: bool) -> Error {
+pub(crate) fn classify(error: &wasmtime::Error, memory: &MemoryRefusal, crowded: Limit) -> Error {
     if matches!(error.downcast_ref::<Trap>(), Some(Trap::OutOfFuel)) {
         Error::Budget(Resource::Fuel)
-    } else if memory_refused {
+    } else if memory.is_crowded() {
+        Error::Overloaded(crowded)
+    } else if memory.happened() {
         Error::Budget(Resource::Memory)
     } else {
         Error::Trap(format!("{error:#}"))

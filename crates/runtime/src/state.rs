@@ -13,6 +13,7 @@ use crate::{
     frame::Frame,
     gate::Gate,
     limits::Limits,
+    memory::Shares,
     platform::{Fault, FaultKind, PlatformProvider},
     service::Room,
     service::Shared,
@@ -30,6 +31,7 @@ pub(crate) struct Core {
     rooms: Mutex<HashMap<Arc<str>, Arc<Room>>>,
     live_stores: AtomicUsize,
     pub(crate) shared: Arc<Shared>,
+    pub(crate) shares: Shares,
 }
 
 impl Core {
@@ -42,6 +44,7 @@ impl Core {
         Self {
             gate: Gate::new(limits.clone()),
             shared: Arc::new(Shared::new(&limits)),
+            shares: Shares::new(limits.max_plugin_memory_bytes),
             limits,
             authorizer,
             audit,

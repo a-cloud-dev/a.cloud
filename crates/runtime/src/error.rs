@@ -35,6 +35,7 @@ pub enum Limit {
     Global,
     Tenant,
     Plugin,
+    PluginMemory,
     Queue,
     Parts,
     PartMemory,
@@ -56,6 +57,7 @@ impl std::fmt::Display for Limit {
             Self::Global => "global concurrent calls",
             Self::Tenant => "tenant concurrent calls",
             Self::Plugin => "plugin concurrent calls",
+            Self::PluginMemory => "memory of all calls of one plugin",
             Self::Queue => "waiting calls",
             Self::PartMemory => {
                 "the apps that keep connections use all the memory set aside for them, \

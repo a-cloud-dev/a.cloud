@@ -1,6 +1,7 @@
 use acloud_api::{HealthCheckView, HealthFact, HealthStatus};
 use acloud_core::Cloud;
 use acloud_core::health::{self, Check, Status};
+use acloud_render::Protection;
 use axum::http::HeaderMap;
 use laravel::config::Section;
 use laravel::inertia::{self, Page};
@@ -66,6 +67,7 @@ async fn check_data(
     found.push(binary("extractor", acloud_extract::child_program()));
     found.push(compiler(runtime.compiler_problem().await));
     found.push(health::plugin_storage(&cloud).await);
+    found.push(probes::sandbox(Protection::of_this_kernel()));
     found.extend(runtime.parts_checks(&language).await);
     found.push(probes::version());
     let checks: Vec<HealthCheckView> = found.iter().map(view).collect();
