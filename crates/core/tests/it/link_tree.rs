@@ -1,6 +1,6 @@
 use acloud_base::Error;
 use acloud_files::Permissions;
-use acloud_files::shares::{Grantee, SharedWith, Terms};
+use acloud_files::shares::{Grantee, SharedWith};
 use sqlx::PgPool;
 
 use crate::common::*;
@@ -13,11 +13,7 @@ const NOBODY: i64 = 9_000_000_000;
 
 async fn link_to(w: &World, person: i64, node: i64) -> String {
     let shares = w.cloud.shares();
-    let terms = Terms {
-        permissions: Permissions::READ,
-        expires_at: None,
-        password: None,
-    };
+    let terms = terms(Permissions::READ);
     let made = shares.create(person, node, Grantee::Link, terms).await;
     let SharedWith::Link { token, .. } = made.unwrap().with else {
         unreachable!("a link was asked for")

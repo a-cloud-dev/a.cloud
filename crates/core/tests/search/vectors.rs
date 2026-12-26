@@ -164,7 +164,7 @@ async fn a_stale_vector_row_of_a_moved_or_deleted_document_never_leaks(db: PgPoo
     move_to(&w, alice, document, shared).await;
     index(&w).await;
     assert_eq!(titles(&find(&w, eve, "cat food").await), seen);
-    w.cloud.shares.delete(alice, share.id).await.unwrap();
+    w.cloud.shares().delete(alice, share.id).await.unwrap();
     assert!(hits(&find(&w, eve, "cat food").await).is_empty());
 
     w.cloud.files().trash(alice, document).await.unwrap();

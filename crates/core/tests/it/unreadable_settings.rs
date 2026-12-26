@@ -1,9 +1,9 @@
 use acloud_base::audit;
 use acloud_base::{Error, days};
 use acloud_core::identity::TwoFactorPolicy;
-use acloud_core::shares::{NewGrantee, Share};
 use acloud_core::testing::settings::store;
 use acloud_files::Permissions;
+use acloud_files::shares::{Grantee, Share};
 use sqlx::PgPool;
 
 use crate::common::*;
@@ -58,9 +58,9 @@ async fn hostile_links(db: PgPool, key: &str, check: impl Fn(Result<Share, Error
     let docs = dir(&w, ann, root, "docs").await.node.id;
     for value in hostile() {
         stored(&w, key, &value).await;
-        let shares = &w.cloud.shares;
+        let shares = w.cloud.shares();
         let terms = terms(Permissions::READ);
-        let link = shares.create(ann, docs, NewGrantee::Link, terms).await;
+        let link = shares.create(ann, docs, Grantee::Link, terms).await;
         if let Ok(share) = &link {
             shares.delete(ann, share.id).await.unwrap();
         }
