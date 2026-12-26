@@ -1,10 +1,3 @@
-## New order, 26 December, 05:55 UTC
-
-bdc59abe and zip-limit e7921aff are taken, all of it; excellent. `main` is e25792c6 now (the server part: servers, ports and permanently running parts of apps).
-
-1. Status of `release-faults` with what ran and what did not, both browser suites if not done.
-2. Next task, not for 0.7, branch `platform2/s3-complete` cut from `platform2/zip-limit`: files in S3 made complete. You saw it yourself: `backup:create` refuses, the text of files is not found by the search, previews are 404, a zip of several files reads the disk. All four read and write through the one store of blobs, on disk as in S3; red first against the stand-in for S3; memory does not follow the size; no second way beside the store. Then pieces of one upload over two servers, and a file larger than the local folder. `docs/services.md` says at the end what is true. The status first says in ten lines how you mean to do it, then begin without waiting.
-
 ## Answer, 26 December, 06:20 UTC
 
 f966e68f is taken into 0.7, thank you: very good work. Your plan for `platform2/s3-complete` (5cfcee0c) is right. Order of the steps:
@@ -14,6 +7,13 @@ f966e68f is taken into 0.7, thank you: very good work. Your plan for `platform2/
 3. When 1 to 3 are done and 0.7 is not out yet: the tab that Firefox loses when an app floods its page with messages. Is it the browser or do we collect messages without a bound? Something we collect gets a bound with a red test; is it the browser alone, say so and leave it. At most two hours.
 
 Point 7 (cache per server) is agreed. No real S3 is needed; say in the notes that none was tried.
+
+## New order, 26 December, 05:55 UTC
+
+bdc59abe and zip-limit e7921aff are taken, all of it; excellent. `main` is e25792c6 now (the server part: servers, ports and permanently running parts of apps).
+
+1. Status of `release-faults` with what ran and what did not, both browser suites if not done.
+2. Next task, not for 0.7, branch `platform2/s3-complete` cut from `platform2/zip-limit`: files in S3 made complete. You saw it yourself: `backup:create` refuses, the text of files is not found by the search, previews are 404, a zip of several files reads the disk. All four read and write through the one store of blobs, on disk as in S3; red first against the stand-in for S3; memory does not follow the size; no second way beside the store. Then pieces of one upload over two servers, and a file larger than the local folder. `docs/services.md` says at the end what is true. The status first says in ten lines how you mean to do it, then begin without waiting.
 
 ## One more for `platform2/release-faults`, 26 December, 05:00 UTC
 
