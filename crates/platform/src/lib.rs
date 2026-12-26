@@ -59,7 +59,10 @@ pub const WIT: [(&str, &str); 21] = [
         <notifications::Notifications as capability::Capability>::ABOUT.wit,
     ),
     ("directory", include_str!("../wit/directory.wit")),
-    ("search", include_str!("../wit/search.wit")),
+    (
+        "search",
+        <search::Search as capability::Capability>::ABOUT.wit,
+    ),
     ("live", include_str!("../wit/live.wit")),
     ("blobs", include_str!("../wit/blobs.wit")),
     (
@@ -120,6 +123,7 @@ impl Platform {
                 Box::new(events::Events),
                 Box::new(jobs::Jobs),
                 Box::new(notifications::Notifications),
+                Box::new(search::Search),
                 Box::new(http::Gateway::new(outbound)?),
             ]),
         }))

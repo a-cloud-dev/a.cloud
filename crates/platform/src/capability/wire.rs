@@ -1,6 +1,6 @@
 use acloud_runtime::{Fault, Val};
 
-use crate::convert::{amount, bytes, list, malformed, subject, text, texts};
+use crate::convert::{amount, bytes, list, malformed, optional_value, subject, text, texts};
 
 pub(crate) trait Wire: Sized {
     fn read(value: &Val) -> Result<Self, Fault>;
@@ -70,6 +70,12 @@ impl Wire for u32 {
 impl Shown for u32 {
     fn show(self) -> Val {
         Val::U32(self)
+    }
+}
+
+impl Wire for Option<(String, String)> {
+    fn read(value: &Val) -> Result<Self, Fault> {
+        optional_value(value)?.map(subject).transpose()
     }
 }
 

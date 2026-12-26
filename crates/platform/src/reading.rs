@@ -22,7 +22,6 @@ const READING: &[(&str, &[&str])] = &[
     ("log", &["write"]),
     ("mail-submission", &["identities", "submissions"]),
     ("peers", &["is-installed"]),
-    ("search", &["find"]),
     ("servers", &["list"]),
     ("sql", &["query"]),
     (

@@ -7,10 +7,12 @@ use super::READING;
 use crate::events::EventCall;
 use crate::jobs::JobCall;
 use crate::notifications::NotificationCall;
+use crate::search::SearchCall;
 use crate::secrets::SecretCall;
 
 const ROUTED: &[(&str, &[(&str, bool)])] = &[
     ("secrets", SecretCall::FUNCTIONS),
+    ("search", SearchCall::FUNCTIONS),
     ("notifications", NotificationCall::FUNCTIONS),
     ("jobs", JobCall::FUNCTIONS),
     ("events", EventCall::FUNCTIONS),
@@ -56,7 +58,6 @@ const CHANGING: &[(&str, &[&str])] = &[
         ],
     ),
     ("mail-submission", &["cancel", "send"]),
-    ("search", &["put", "remove"]),
     ("sql", &["execute"]),
     ("webhooks", &["close", "open", "set-secret"]),
 ];
