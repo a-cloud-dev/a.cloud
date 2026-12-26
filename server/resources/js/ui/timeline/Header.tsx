@@ -1,3 +1,4 @@
+import { useT } from '@/i18n'
 import { Button } from '../Button'
 import { Releases } from './Backdrop'
 import { segments, type Scale, type Unit } from './time'
@@ -13,7 +14,7 @@ const NAMES: Record<Scale, readonly [keyof TimelineFormat, keyof TimelineFormat]
 
 type Window = { from: number; first: number; last: number; width: number }
 
-type Props = { column: string; columnWidth: number; scale: Scale; window: Window; dayWidth: number; today: number; format: TimelineFormat; todayLabel: string; onToday: () => void; markers: readonly TimelineMarker[] }
+type Props = { column: string; columnWidth: number; scale: Scale; window: Window; dayWidth: number; today: number; format: TimelineFormat; onToday: () => void; markers: readonly TimelineMarker[] }
 
 function Tier({ unit, name, window, dayWidth, today, format, lower = false }: { unit: Unit; name: keyof TimelineFormat; window: Window; dayWidth: number; today: number; format: TimelineFormat; lower?: boolean }) {
   return segments(unit, window.first, window.last).map(([start, end]) => {
@@ -35,7 +36,8 @@ function Tier({ unit, name, window, dayWidth, today, format, lower = false }: { 
   })
 }
 
-export function Header({ column, columnWidth, scale, window, dayWidth, today, format, todayLabel, onToday, markers }: Props) {
+export function Header({ column, columnWidth, scale, window, dayWidth, today, format, onToday, markers }: Props) {
+  const t = useT()
   const [upper, lower] = TIERS[scale]
   const [upperName, lowerName] = NAMES[scale]
   return (
@@ -44,7 +46,7 @@ export function Header({ column, columnWidth, scale, window, dayWidth, today, fo
         <div className="flex h-control min-w-0 flex-1 items-center justify-between gap-1">
           <span className="min-w-0 truncate text-xs font-medium text-muted-foreground">{column}</span>
           <Button variant="text" compact onClick={onToday}>
-            {todayLabel}
+            {t('plugin.timeline.today')}
           </Button>
         </div>
       </div>

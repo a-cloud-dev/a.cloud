@@ -35,7 +35,6 @@ export function ProviderCard({ provider, onEdit }: { provider: ProviderView; onE
           title={t('admin.sso.deleteTitle', { name: provider.label })}
           description={t('admin.sso.deleteBody')}
           confirmLabel={t('admin.sso.delete')}
-          cancelLabel={t('common.cancel')}
           onCancel={() => setRemoving(false)}
           onConfirm={() => router.delete(`/admin/sso/providers/${provider.id}`, { preserveScroll: true, onSuccess: () => setRemoving(false) })}
         />

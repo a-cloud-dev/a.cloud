@@ -9,7 +9,7 @@ import { RichEditor, type Attached } from './RichEditor'
 
 function document() {
   const changes: unknown[] = []
-  const rich = createRichEngine({ model: compactModel(null), label: 'text', lang: 'en', readOnly: false, compact: true, context: { tocTitle: '', childrenTitle: '', plainCode: '' }, onChange: () => void changes.push(rich), onNavigate: () => undefined })
+  const rich = createRichEngine({ model: compactModel(null), label: 'text', lang: 'en', readOnly: false, compact: true, onChange: () => void changes.push(rich), onNavigate: () => undefined })
   if (!rich) throw new Error('no engine')
   return { rich, changes, shows: () => JSON.stringify(rich.engine.getState().doc.toJSON()) }
 }

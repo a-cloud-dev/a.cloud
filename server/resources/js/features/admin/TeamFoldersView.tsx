@@ -11,7 +11,7 @@ import { Page } from '@/ui/Page'
 import { Toolbar } from '@/ui/Toolbar'
 import { StorageSummary } from './storage/StorageSummary'
 import { TeamFolderCard } from './TeamFolderCard'
-import { bytesFromGigabytes } from './teamFolderQuota'
+import { folderOf } from './teamFolderQuota'
 import { PlusIcon } from 'lucide-react'
 
 export function TeamFoldersView({ folders, groups, summary }: { folders: TeamFolderView[]; groups: GroupView[]; summary: StorageSummaryView }) {
@@ -52,7 +52,7 @@ export function TeamFoldersView({ folders, groups, summary }: { folders: TeamFol
           action="/admin/team-folders"
           method="post"
           width={480}
-          transform={({ name, quota }) => ({ name, quotaBytes: bytesFromGigabytes(String(quota ?? '')) })}
+          transform={folderOf}
           onClose={() => setCreating(false)}
         >
           {(error) => (

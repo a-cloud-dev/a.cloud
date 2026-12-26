@@ -21,7 +21,7 @@ export function FileNodePicker({ title, description, placeholder, emptyText, not
   const found = useAsyncResult<{ query: string; entries: PickableFile[] } | null>(query, async () => ({ query, entries: await search(query) }), null, query === '' ? 0 : TYPING_MS)
   const shown = found?.entries ?? []
   return (
-    <Dialog open onOpenChange={(next) => (next ? undefined : onClose())} title={title} description={description} width={480}>
+    <Dialog onClose={onClose} title={title} description={description} width={480}>
       <div className="mb-2">
         <SearchField label={placeholder} placeholder={placeholder} value={text} onChange={setText} inputProps={{ autoFocus: true }} />
       </div>

@@ -1,4 +1,3 @@
-import { tNow } from '@/i18n'
 import { richNodes } from '../blocks/nodes'
 import { followLink } from '../../dom/followLink'
 import { linkNavigation } from '../plugins/links'
@@ -38,7 +37,7 @@ export function compactModel(doc: DocNode | null): DocumentModel {
 
 export function createCompactEngine(doc: DocNode | null, options: CompactOptions): TextEngine {
   const { readOnly, lang, images, blocks = () => [], triggers } = options
-  const nodes = richNodes({ lang, readOnly, tocTitle: tNow('rt.toc'), childrenTitle: '', plainCode: tNow('rt.code.plain'), children: () => [] })
+  const nodes = richNodes({ lang, readOnly })
   const loaded = loadDocument(compactModel(doc), options.media ?? ((src) => src), nodes)
   if (!loaded.ok) return createCompactEngine(null, options)
   return new TextEngine({ loaded: loaded.loaded, readOnly, label: options.label, lang, compact: true, onChange: options.onChange, plugins: [...(triggers ? [triggerPlugin(triggers)] : []), ...(readOnly ? [linkNavigation(followLink)] : []), ...(images ? [imageSources(images)] : []), appBlocks(blocks)] })

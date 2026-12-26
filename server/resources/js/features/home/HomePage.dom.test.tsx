@@ -6,7 +6,7 @@ import { HomePage } from './HomePage'
 
 const page = vi.hoisted(() => ({ reload: vi.fn(), props: { installedApps: [{ id: 'notes', name: 'Notes', logo: null, apps: [] }], me: { displayName: 'Ada', timeZone: 'Asia/Tokyo' } } }))
 
-vi.mock('@inertiajs/react', async (original) => ({ ...(await original<object>()), usePage: () => ({ props: page.props, url: '/home' }), router: { on: () => () => undefined, reload: page.reload } }))
+vi.mock('@inertiajs/react', async (original) => ({ ...(await original<object>()), Head: () => null, usePage: () => ({ props: page.props, url: '/home' }), router: { on: () => () => undefined, reload: page.reload } }))
 
 Object.assign(globalThis, { IS_REACT_ACT_ENVIRONMENT: true })
 

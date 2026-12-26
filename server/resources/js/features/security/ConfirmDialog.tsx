@@ -3,7 +3,6 @@ import { HttpFailure } from '@/http/client'
 import { identityApi } from '@/http/identity'
 import { useT } from '@/i18n'
 import { failureText } from '@/i18n/serverErrors'
-import { Button } from '@/ui/Button'
 import { Callout } from '@/ui/Callout'
 import { Dialog } from '@/ui/Dialog'
 import { TextField } from '@/ui/Fields'
@@ -37,19 +36,11 @@ export default function ConfirmBody() {
   }
   return (
     <Dialog
-      open
-      onOpenChange={(open) => (open ? undefined : cancelConfirmation())}
+      onClose={cancelConfirmation}
       title={t('confirm.title')}
       description={t('confirm.dialog.lead')}
       width={460}
-      actions={
-        <>
-          <Button onClick={cancelConfirmation}>{t('common.cancel')}</Button>
-          <Button variant="filled" disabled={busy || (method !== 'passkey' && secret.trim() === '')} onClick={() => (method === 'passkey' ? void withPasskey() : submit())}>
-            {method === 'passkey' ? t('confirm.passkey') : t('confirm.submit')}
-          </Button>
-        </>
-      }
+      confirm={{ label: method === 'passkey' ? t('confirm.passkey') : t('confirm.submit'), run: () => (method === 'passkey' ? void withPasskey() : submit()), disabled: busy || (method !== 'passkey' && secret.trim() === '') }}
     >
       <div className="grid gap-3">
         <SegmentedControl<Method>

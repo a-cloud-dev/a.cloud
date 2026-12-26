@@ -20,7 +20,7 @@ const nested = (depth: number): DocNode => {
 }
 
 describe('the document schema', () => {
-  const schema = createSchema((src) => src, richNodes({ lang: 'en', readOnly: false, tocTitle: '', childrenTitle: '', plainCode: '', children: () => [] }))
+  const schema = createSchema((src) => src, richNodes({ lang: 'en', readOnly: false }))
 
   test('names only nodes, marks and attributes the editor knows', () => {
     for (const [type, fields] of Object.entries(NODE_FIELDS)) for (const name of Object.keys(fields)) expect(schema.nodes[type]?.spec.attrs, `${type}.${name}`).toHaveProperty(name)

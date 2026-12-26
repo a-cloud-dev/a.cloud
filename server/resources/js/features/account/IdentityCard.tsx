@@ -1,7 +1,7 @@
-import { useState } from 'react'
-import { router, useForm } from '@inertiajs/react'
+import { router } from '@inertiajs/react'
 import type { Me, ProfileView } from '@/types/api'
 import { sendPicture } from '@/http/picture'
+import { useRequest } from '@/http/useRequest'
 import { useT } from '@/i18n'
 import { Avatar, avatarUrl } from '@/ui/Avatar'
 import { Button } from '@/ui/Button'
@@ -9,27 +9,24 @@ import { Callout } from '@/ui/Callout'
 import { FileButton } from '@/ui/FileButton'
 import { Card } from '@/ui/Card'
 import { SelectField, TextField } from '@/ui/Fields'
-import { notify } from '@/ui/dom/snackbar'
+import { useSettingsForm } from '@/ui/hooks/useSettingsForm'
 import { ImageIcon } from 'lucide-react'
 import { timeZones } from './timeZones'
 
 export function IdentityCard({ me, profile }: { me: Me; profile: ProfileView }) {
   const t = useT()
-  const [failed, setFailed] = useState(false)
-  const { data, setData, transform, put, errors, isDirty, processing } = useForm({ displayName: me.displayName, email: me.email ?? '', timeZone: profile.timeZone })
-  const save = () => {
-    transform((typed) => ({ ...typed, email: typed.email.trim() === '' ? null : typed.email }))
-    put('/account/profile', { preserveScroll: true, onSuccess: () => notify(t('account.identity.saved')) })
-  }
-  async function upload(file: File): Promise<void> {
-    setFailed(false)
-    try {
+  const picture = useRequest()
+  const { data, patch, save, errors, isDirty, processing } = useSettingsForm({
+    start: { displayName: me.displayName, email: me.email ?? '', timeZone: profile.timeZone },
+    address: '/account/profile',
+    saved: t('account.identity.saved'),
+    request: (typed) => ({ ...typed, email: typed.email.trim() === '' ? null : typed.email }),
+  })
+  const upload = (file: File) =>
+    picture.run(async () => {
       await sendPicture('/account/avatar', file)
       router.reload({ only: ['me', 'profile'] })
-    } catch {
-      setFailed(true)
-    }
-  }
+    })
   const remove = () => router.delete('/account/avatar', { preserveScroll: true })
   const editable = profile.canEditIdentity
   const error = (field: 'displayName' | 'email') => (errors[field] ? t('account.identity.error') : undefined)
@@ -44,12 +41,12 @@ export function IdentityCard({ me, profile }: { me: Me; profile: ProfileView }) 
           </Button>
         )}
       </div>
-      {failed ? <Callout tone="warning">{t('account.avatar.failed')}</Callout> : null}
+      {picture.error ? <Callout tone="warning">{t('account.avatar.failed')}</Callout> : null}
       <div className="grid max-w-120 gap-3">
-        <TextField label={t('account.identity.name')} value={data.displayName} disabled={!editable} error={error('displayName')} onChange={(event) => setData('displayName', event.target.value)} />
-        <TextField label={t('account.identity.email')} type="email" value={data.email} disabled={!editable} error={error('email')} onChange={(event) => setData('email', event.target.value)} />
+        <TextField label={t('account.identity.name')} value={data.displayName} disabled={!editable} error={error('displayName')} onChange={(event) => patch({ displayName: event.target.value })} />
+        <TextField label={t('account.identity.email')} type="email" value={data.email} disabled={!editable} error={error('email')} onChange={(event) => patch({ email: event.target.value })} />
         {me.email && !me.emailConfirmed ? <Callout tone="warning">{t('account.identity.emailUnconfirmed')}</Callout> : null}
-        <SelectField label={t('account.identity.timeZone')} value={data.timeZone} onChange={(event) => setData('timeZone', event.target.value)}>
+        <SelectField label={t('account.identity.timeZone')} value={data.timeZone} onChange={(event) => patch({ timeZone: event.target.value })}>
           <option value="">{t('account.identity.zoneAuto')}</option>
           {timeZones().map((zone) => (
             <option key={zone} value={zone}>

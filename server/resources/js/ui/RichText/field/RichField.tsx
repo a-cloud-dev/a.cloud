@@ -119,7 +119,7 @@ function Editing({ value, label, lang, source, onDone, onSave, drawn }: { value:
         <CompactToolbar engine={engine} onLink={() => (engine.getToolbar().link === null ? setLinking(true) : link(null))} />
         {linking ? (
           <div className="flex border-b border-border px-2 py-1">
-            <NameField icon={LinkIcon} label={t('rt.link.url')} initial="https://" selectTo={0} saveLabel={t('common.save')} cancelLabel={t('common.cancel')} onSave={link} onCancel={leaveLink} />
+            <NameField icon={LinkIcon} label={t('rt.link.url')} initial="https://" selectTo={0} onSave={link} onCancel={leaveLink} />
           </div>
         ) : null}
         <div className="scroll-thin max-h-105 min-h-18 overflow-y-auto px-3 py-2">

@@ -59,8 +59,6 @@ export const enCore = {
   'plugin.list.up': 'Move up',
   'plugin.list.down': 'Move down',
   'plugin.list.moveTo': 'Move to {list}',
-  'plugin.name.save': 'Save',
-  'plugin.name.cancel': 'Cancel',
   'plugin.tree.expand': 'Expand',
   'plugin.tree.collapse': 'Collapse',
   'plugin.tree.untitled': 'Untitled',

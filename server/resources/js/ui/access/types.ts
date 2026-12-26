@@ -1,4 +1,3 @@
-import type { DateLocale } from '../kit/dateText'
 
 export type AccessPicture = 'person' | 'group' | 'none'
 
@@ -16,7 +15,6 @@ export type AccessDialogProps = {
   title: string
   description?: string
   state: 'loading' | 'ready'
-  locale: DateLocale
   roles: readonly AccessRole[]
   entries: readonly AccessEntry[]
   owner?: AccessTarget

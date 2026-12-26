@@ -2,7 +2,6 @@ import { usePage } from '@inertiajs/react'
 import type { Json } from '@a-cloud/ui/protocol'
 import { GettingReady, NeedsUpdate } from '@/features/plugins/light'
 import { useStoredLocale } from '@/i18n/locale'
-import SuiteLayout from '@/layouts/SuiteLayout'
 import { NamedByFrame } from '@/remote/host/named'
 import { RemoteView } from '@/remote/host/RemoteView'
 import type { PluginRef } from '@/remote/host/session'
@@ -29,5 +28,3 @@ function Installed({ plugin, view, data, files, watching }: Shown) {
     </NamedByFrame>
   )
 }
-
-View.layout = SuiteLayout

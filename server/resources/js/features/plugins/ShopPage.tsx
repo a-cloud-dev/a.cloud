@@ -40,7 +40,7 @@ export function ShopPage({ store, engine }: { store: PluginStoreView; engine: Co
   }
 
   return (
-    <Page title={t('admin.store.title')} lead={t('admin.store.lead')}>
+    <Page title={t('admin.store.title')} tab={t('admin.nav.store')} lead={t('admin.store.lead')}>
       <div className="flex flex-col gap-5">
         <Tabs
           value={tab}

@@ -27,7 +27,7 @@ export function SessionsCard({ overview }: { overview: AdminSecurityOverview }) 
   )
   return (
     <Card title={t('admin.security.sessionsTitle')} description={t('admin.security.sessionsBody')} actions={action}>
-      {asking ? <InlineConfirm title={t('admin.security.endAllTitle')} description={t('admin.security.endAllBody')} confirmLabel={t('admin.security.endAllConfirm')} cancelLabel={t('common.cancel')} onConfirm={end} onCancel={() => setAsking(false)} /> : null}
+      {asking ? <InlineConfirm title={t('admin.security.endAllTitle')} description={t('admin.security.endAllBody')} confirmLabel={t('admin.security.endAllConfirm')} onConfirm={end} onCancel={() => setAsking(false)} /> : null}
       <p className="text-sm text-muted-foreground">{t('admin.security.sessionsTotal', { n: overview.totalSessions })}</p>
       {overview.sessionUsers.length > 0 ? (
         <List plain label={t('admin.security.sessionsTop')}>

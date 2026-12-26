@@ -10,6 +10,7 @@ import { Dialog } from '@/ui/Dialog'
 import { TextField } from '@/ui/Fields'
 import { Item, List } from '@/ui/List'
 import { StatusChip } from '@/ui/kit'
+import { notifyFailure } from '@/ui/dom/signedOutNotice'
 import { PasskeysCard } from './PasskeysCard'
 import { RecoveryCodes } from './RecoveryCodes'
 import { TotpSetup } from './TotpSetup'
@@ -57,7 +58,7 @@ export function TwoFactorCard({ security }: { security: SecurityOverview }) {
                     {t('twofactor.totp.remove')}
                   </Button>
                 ) : (
-                  <Button variant="tonal" compact onClick={() => void identityApi.beginTotp().then((next) => patch({ setup: next }))}>
+                  <Button variant="tonal" compact onClick={() => void identityApi.beginTotp().then((next) => patch({ setup: next }), notifyFailure)}>
                     {t('twofactor.totp.start')}
                   </Button>
                 )}
@@ -82,17 +83,9 @@ export function TwoFactorCard({ security }: { security: SecurityOverview }) {
       {setup ? <TotpSetup setup={setup} onClose={() => patch({ setup: null })} /> : null}
       {asking ? (
         <Dialog
-          open
-          onOpenChange={(open) => (open ? undefined : close())}
+          onClose={close}
           title={asking === 'remove' ? t('twofactor.totp.remove') : t('twofactor.recovery.new')}
-          actions={
-            <>
-              <Button onClick={close}>{t('common.cancel')}</Button>
-              <Button variant={asking === 'remove' ? 'danger' : 'filled'} onClick={submit}>
-                {t('twofactor.confirmAction')}
-              </Button>
-            </>
-          }
+          confirm={{ label: t('twofactor.confirmAction'), run: submit, danger: asking === 'remove' }}
         >
           <TextField
             label={security.hasPassword ? t('account.security.current') : t('confirm.code')}
@@ -106,8 +99,7 @@ export function TwoFactorCard({ security }: { security: SecurityOverview }) {
       ) : null}
       {codes.length > 0 ? (
         <Dialog
-          open
-          onOpenChange={(open) => (open ? undefined : patch({ codes: [] }))}
+          onClose={() => patch({ codes: [] })}
           title={t('twofactor.recovery.new')}
           actions={
             <Button variant="filled" onClick={() => patch({ codes: [] })}>

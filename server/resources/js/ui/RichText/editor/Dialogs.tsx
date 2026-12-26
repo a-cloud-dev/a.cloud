@@ -23,7 +23,7 @@ export function Dialogs({ open, engine, link, sources, onClose }: Props) {
     case 'link':
       return <LinkDialog initial={link ?? ''} canRemove={link !== null} onApply={(href) => apply(setLink(href))} onRemove={() => apply(setLink(null))} onClose={onClose} />
     case 'due':
-      return <DueDialog lang={engine.lang} onApply={(date) => apply(insertDue(date))} onClose={onClose} />
+      return <DueDialog onApply={(date) => apply(insertDue(date))} onClose={onClose} />
     case 'status':
       return <StatusDialog onApply={(text, color) => apply(insertStatus(text, color, null))} onClose={onClose} />
     case 'file':

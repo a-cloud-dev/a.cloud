@@ -32,5 +32,5 @@ export function Arrivals({ hiddenWaitMs = HIDDEN_WAIT_MS }: { hiddenWaitMs?: num
     if (cards.length > 1) return openOverlay('notifications')
     router.visit(first.href ?? '/home', { onFinish: markRead({ id: first.id }) })
   }
-  return <Notice polite label={t('shell.notifications.new')} title={title} text={body} actions={[{ id: 'open', label: t('shell.notifications.open'), tone: 'primary' }]} onAction={open} closeLabel={t('common.close')} onClose={dismiss} />
+  return <Notice polite label={t('shell.notifications.new')} title={title} text={body} actions={[{ id: 'open', label: t('shell.notifications.open'), tone: 'primary' }]} onAction={open} onClose={dismiss} />
 }

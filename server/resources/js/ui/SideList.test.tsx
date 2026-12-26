@@ -41,7 +41,7 @@ describe('SideList', () => {
   })
 
   test('an entry menu adds a labelled trigger', () => {
-    const withMenu: SideEntry[] = [{ id: 'a', label: 'Work', icon: CalendarIcon, href: '/x', menu: [{ id: 'rename', label: 'Rename', onSelect: () => undefined }], menuLabel: 'Work options' }]
-    expect(renderToStaticMarkup(<SideList items={withMenu} />)).toContain('aria-label="Work options"')
+    const withMenu: SideEntry[] = [{ id: 'a', label: 'Work', icon: CalendarIcon, href: '/x', menu: [{ id: 'rename', label: 'Rename', onSelect: () => undefined }] }]
+    expect(renderToStaticMarkup(<SideList items={withMenu} />)).toContain('aria-label="Work"')
   })
 })

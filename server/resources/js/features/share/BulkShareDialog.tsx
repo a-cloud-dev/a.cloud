@@ -39,7 +39,7 @@ export default function BulkShareDialog({ entries, onClose }: Props) {
     })
   }
   return (
-    <Dialog open onOpenChange={(open) => (open ? undefined : onClose())} title={t.plural('share.bulk.title', entries.length)} width={480} actions={<Button variant="filled" onClick={onClose}>{t('common.cancel')}</Button>}>
+    <Dialog onClose={onClose} title={t.plural('share.bulk.title', entries.length)} width={480} actions={<Button variant="filled" onClick={onClose}>{t('common.cancel')}</Button>}>
       <div className="flex items-end gap-2">
         <TextField label={t('share.addPeople')} value={draft.q} autoComplete="off" disabled={draft.busy} onChange={(event) => patch({ q: event.target.value })} />
         <Select label={t('share.role')} value={draft.role} onChange={(next) => patch({ role: next === 'editor' ? 'editor' : 'viewer' })} options={roleOptions(t)} field />
