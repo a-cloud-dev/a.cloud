@@ -18,7 +18,8 @@ seeing AS (
             AND a.digest = coalesce($6, (SELECT m.digest FROM plugin_component_live_members m
                 JOIN plugin_component_scopes c
                     ON c.scope = m.scope AND c.active_generation = m.generation
-                WHERE m.plugin_id = $2 LIMIT 1))
+                WHERE m.plugin_id = $2
+                ORDER BY m.scope = $1 DESC, m.scope LIMIT 1))
         LIMIT 1), 'view') AS action)
 SELECT EXISTS (
     SELECT 1 FROM held s

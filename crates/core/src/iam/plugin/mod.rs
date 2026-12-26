@@ -69,7 +69,8 @@ const GRANTED: &str = "SELECT r.number, coalesce(r.owner_id = $5, false) AS is_o
             AND a.digest = coalesce($6, (SELECT m.digest FROM plugin_component_live_members m
                 JOIN plugin_component_scopes c
                     ON c.scope = m.scope AND c.active_generation = m.generation
-                WHERE m.plugin_id = r.plugin_id LIMIT 1))
+                WHERE m.plugin_id = r.plugin_id
+                ORDER BY m.scope = r.tenant DESC, m.scope LIMIT 1))
         LIMIT 1) AS declared
 FROM plugin_resources r
 WHERE r.tenant = $1 AND r.plugin_id = $2 AND r.kind = $3 AND r.resource_id = $4";
