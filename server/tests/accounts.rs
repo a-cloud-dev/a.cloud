@@ -275,7 +275,11 @@ async fn an_address_signs_its_owner_in_even_if_somebody_is_called_like_it(app: A
         is_disabled: false,
         quota_bytes: None,
     };
-    cloud.users.update(ben.user.id, &update).await.expect("ben");
+    cloud
+        .users
+        .update(&acloud_core::iam::By::System("test"), ben.user.id, &update)
+        .await
+        .expect("ben");
     let changed = cloud
         .users
         .change_password(

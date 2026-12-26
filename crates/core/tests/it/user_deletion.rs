@@ -87,7 +87,12 @@ async fn transferring_to_a_person_keeps_files_versions_shares_and_links_working(
     let outcome = w
         .cloud
         .users
-        .remove(leaver.id, Fate::ToUser(cat), 30)
+        .remove(
+            &acloud_core::iam::By::System("test"),
+            leaver.id,
+            Fate::ToUser(cat),
+            30,
+        )
         .await
         .unwrap();
 
@@ -138,7 +143,12 @@ async fn transferring_to_a_team_folder_keeps_links_alive_and_members_in(db: PgPo
 
     w.cloud
         .users
-        .remove(leaver.id, Fate::ToTeamFolder(team.id), 30)
+        .remove(
+            &acloud_core::iam::By::System("test"),
+            leaver.id,
+            Fate::ToTeamFolder(team.id),
+            30,
+        )
         .await
         .unwrap();
 
@@ -161,7 +171,16 @@ async fn a_full_target_refuses_the_transfer_and_changes_nothing(db: PgPool) {
         .unwrap();
     let leaver = leaver_with_work(&w, bob).await;
 
-    let refused = w.cloud.users.remove(leaver.id, Fate::ToUser(cat), 30).await;
+    let refused = w
+        .cloud
+        .users
+        .remove(
+            &acloud_core::iam::By::System("test"),
+            leaver.id,
+            Fate::ToUser(cat),
+            30,
+        )
+        .await;
 
     assert!(matches!(refused, Err(Error::QuotaExceeded)));
     assert!(w.cloud.users.find(leaver.id).await.is_ok());
@@ -188,7 +207,12 @@ async fn keeping_the_account_hides_it_and_restores_everything_within_the_period(
     let outcome = w
         .cloud
         .users
-        .remove(leaver.id, Fate::Keep, 30)
+        .remove(
+            &acloud_core::iam::By::System("test"),
+            leaver.id,
+            Fate::Keep,
+            30,
+        )
         .await
         .unwrap();
 
@@ -217,12 +241,19 @@ async fn keeping_the_account_hides_it_and_restores_everything_within_the_period(
         0
     );
     assert!(matches!(
-        w.cloud.users.delete(leaver.id).await,
+        w.cloud
+            .users
+            .delete(&acloud_core::iam::By::System("test"), leaver.id)
+            .await,
         Err(Error::Invalid { .. })
     ));
     assert_eq!(w.cloud.users.purge_expired(30).await.unwrap().erased, 0);
 
-    w.cloud.users.restore(leaver.id).await.unwrap();
+    w.cloud
+        .users
+        .restore(&acloud_core::iam::By::System("test"), leaver.id)
+        .await
+        .unwrap();
 
     assert!(w.cloud.users.credentials(leaver.id).await.is_ok());
     assert!(w.cloud.shares.open_link(&leaver.token).await.is_ok());
@@ -238,7 +269,12 @@ async fn kept_accounts_are_erased_only_after_the_period(db: PgPool) {
     let leaver = leaver_with_work(&w, bob).await;
     w.cloud
         .users
-        .remove(leaver.id, Fate::Keep, 30)
+        .remove(
+            &acloud_core::iam::By::System("test"),
+            leaver.id,
+            Fate::Keep,
+            30,
+        )
         .await
         .unwrap();
     sqlx::query("UPDATE users SET deleted_at = deleted_at - 31 * 86400 WHERE id = $1")
@@ -254,7 +290,10 @@ async fn kept_accounts_are_erased_only_after_the_period(db: PgPool) {
         Err(Error::NotFound)
     ));
     assert!(matches!(
-        w.cloud.users.purge(leaver.id).await,
+        w.cloud
+            .users
+            .purge(&acloud_core::iam::By::System("test"), leaver.id)
+            .await,
         Err(Error::NotFound)
     ));
 }
@@ -267,22 +306,41 @@ async fn nobody_loses_files_by_the_plain_delete_and_the_last_admin_stays(db: PgP
     let leaver = leaver_with_work(&w, bob).await;
 
     assert!(matches!(
-        w.cloud.users.delete(leaver.id).await,
+        w.cloud
+            .users
+            .delete(&acloud_core::iam::By::System("test"), leaver.id)
+            .await,
         Err(Error::Invalid { .. })
     ));
     assert!(matches!(
         w.cloud
             .users
-            .remove(leaver.id, Fate::ToUser(leaver.id), 30)
+            .remove(
+                &acloud_core::iam::By::System("test"),
+                leaver.id,
+                Fate::ToUser(leaver.id),
+                30
+            )
             .await,
         Err(Error::Invalid { .. })
     ));
     assert!(matches!(
-        w.cloud.users.remove(leaver.id, Fate::ToUser(999), 30).await,
+        w.cloud
+            .users
+            .remove(
+                &acloud_core::iam::By::System("test"),
+                leaver.id,
+                Fate::ToUser(999),
+                30
+            )
+            .await,
         Err(Error::NotFound)
     ));
     assert!(matches!(
-        w.cloud.users.remove(root, Fate::Keep, 30).await,
+        w.cloud
+            .users
+            .remove(&acloud_core::iam::By::System("test"), root, Fate::Keep, 30)
+            .await,
         Err(Error::Invalid { .. })
     ));
     assert!(w.cloud.users.deleted().await.unwrap().is_empty());
@@ -292,7 +350,11 @@ const HOUR: i64 = 3600;
 
 async fn deleted_for(w: &World, name: &str, seconds: i64) -> i64 {
     let id = user(w, name).await;
-    w.cloud.users.remove(id, Fate::Keep, 30).await.unwrap();
+    w.cloud
+        .users
+        .remove(&acloud_core::iam::By::System("test"), id, Fate::Keep, 30)
+        .await
+        .unwrap();
     sqlx::query("UPDATE users SET deleted_at = deleted_at - $2 WHERE id = $1")
         .bind(id)
         .bind(seconds)
@@ -320,14 +382,21 @@ async fn an_account_restored_after_it_was_selected_is_not_erased(db: PgPool) {
     let cutoff = expiry_cutoff(30);
     assert_eq!(w.cloud.users.expired(cutoff).await.unwrap(), [back]);
 
-    w.cloud.users.restore(back).await.unwrap();
+    w.cloud
+        .users
+        .restore(&acloud_core::iam::By::System("test"), back)
+        .await
+        .unwrap();
 
     assert!(matches!(
         w.cloud.users.erase_expired(back, cutoff).await,
         Err(Error::NotFound)
     ));
     assert!(matches!(
-        w.cloud.users.purge(back).await,
+        w.cloud
+            .users
+            .purge(&acloud_core::iam::By::System("test"), back)
+            .await,
         Err(Error::NotFound)
     ));
     assert!(w.cloud.users.find(back).await.is_ok());
@@ -340,8 +409,16 @@ async fn an_account_deleted_again_after_it_was_selected_waits_for_a_new_period(d
     admin(&w).await;
     let back = deleted_for(&w, "back", 31 * 24 * HOUR).await;
     let cutoff = expiry_cutoff(30);
-    w.cloud.users.restore(back).await.unwrap();
-    w.cloud.users.remove(back, Fate::Keep, 30).await.unwrap();
+    w.cloud
+        .users
+        .restore(&acloud_core::iam::By::System("test"), back)
+        .await
+        .unwrap();
+    w.cloud
+        .users
+        .remove(&acloud_core::iam::By::System("test"), back, Fate::Keep, 30)
+        .await
+        .unwrap();
 
     assert!(matches!(
         w.cloud.users.erase_expired(back, cutoff).await,

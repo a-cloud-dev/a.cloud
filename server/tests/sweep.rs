@@ -52,7 +52,7 @@ async fn exists(cloud: &Cloud, user_id: i64) -> bool {
 async fn deleted_for(cloud: &Cloud, id: i64, age: i64) {
     cloud
         .users
-        .remove(id, Fate::Keep, 30)
+        .remove(&acloud_core::iam::By::System("test"), id, Fate::Keep, 30)
         .await
         .expect("delete");
     aging::set_deleted_at(&cloud.db, id, unix_now() - age)

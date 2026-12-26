@@ -128,7 +128,11 @@ async fn disabling_losing_admin_rights_or_a_new_password_ends_every_session(db: 
         .unwrap();
     w.cloud
         .users
-        .update(id, &update(false, false))
+        .update(
+            &acloud_core::iam::By::System("test"),
+            id,
+            &update(false, false),
+        )
         .await
         .unwrap();
     assert!(
@@ -150,7 +154,11 @@ async fn disabling_losing_admin_rights_or_a_new_password_ends_every_session(db: 
         .unwrap();
     w.cloud
         .users
-        .update(id, &update(false, true))
+        .update(
+            &acloud_core::iam::By::System("test"),
+            id,
+            &update(false, true),
+        )
         .await
         .unwrap();
     assert!(
@@ -165,7 +173,11 @@ async fn disabling_losing_admin_rights_or_a_new_password_ends_every_session(db: 
 
     w.cloud
         .users
-        .update(id, &update(false, false))
+        .update(
+            &acloud_core::iam::By::System("test"),
+            id,
+            &update(false, false),
+        )
         .await
         .unwrap();
     let t3 = w

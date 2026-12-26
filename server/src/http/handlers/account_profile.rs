@@ -205,10 +205,7 @@ pub async fn destroy(
         confirm::require(&session)?;
     }
     let days = retention::deleted_account_days(&cloud).await?;
-    cloud
-        .users
-        .remove(user.id, acloud_core::users::deletion::Fate::Keep, days)
-        .await?;
+    cloud.users.remove_own(user.id, days).await?;
     audit::record(
         &cloud,
         &Arrival::of(input.request()),

@@ -1,4 +1,5 @@
 use super::{NewUser, User, Users};
+use crate::By;
 use acloud_base::secret::{digest, random_token, unix_now};
 use acloud_base::{Error, Result};
 
@@ -27,7 +28,12 @@ pub struct Invitation {
 }
 
 impl Users {
-    pub async fn invite(&self, actor: i64, new: &NewInvitation) -> Result<(Invitation, String)> {
+    pub async fn invite(
+        &self,
+        by: &By<'_>,
+        actor: i64,
+        new: &NewInvitation,
+    ) -> Result<(Invitation, String)> {
         let email = new.email.trim();
         if email.is_empty() || !email.contains('@') || email.len() > 254 {
             return Err(Error::invalid("email", "enter an email address"));
@@ -35,9 +41,10 @@ impl Users {
         if !(1..=MAX_VALID_DAYS).contains(&new.valid_days) {
             return Err(Error::invalid("validDays", "use 1 to 30 days"));
         }
+        let (mut tx, _) = by.begin_administering(&self.db).await?;
         let taken: bool = sqlx::query_scalar("SELECT EXISTS (SELECT FROM users WHERE email_confirmed AND lower(email) = lower($1) AND deleted_at IS NULL)")
             .bind(email)
-            .fetch_one(&self.db)
+            .fetch_one(&mut *tx)
             .await?;
         if taken {
             return Err(Error::AlreadyExists(email.to_owned()));
@@ -57,8 +64,9 @@ impl Users {
         .bind(actor)
         .bind(now)
         .bind(now + new.valid_days * SECONDS_PER_DAY)
-        .fetch_one(&self.db)
+        .fetch_one(&mut *tx)
         .await?;
+        tx.commit().await?;
         Ok((invitation, token))
     }
 
@@ -73,17 +81,19 @@ impl Users {
         .await?)
     }
 
-    pub async fn revoke_invitation(&self, id: i64) -> Result<()> {
+    pub async fn revoke_invitation(&self, by: &By<'_>, id: i64) -> Result<()> {
+        let (mut tx, _) = by.begin_administering(&self.db).await?;
         let revoked = sqlx::query(
             "UPDATE user_invitations SET revoked_at = $2 WHERE id = $1 AND used_at IS NULL AND revoked_at IS NULL",
         )
         .bind(id)
         .bind(unix_now())
-        .execute(&self.db)
+        .execute(&mut *tx)
         .await?;
         if revoked.rows_affected() == 0 {
             return Err(Error::NotFound);
         }
+        tx.commit().await?;
         Ok(())
     }
 

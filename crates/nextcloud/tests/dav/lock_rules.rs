@@ -270,7 +270,11 @@ async fn an_administrator_breaks_locks_through_the_core(pool: PgPool) {
         is_disabled: false,
         quota_bytes: None,
     };
-    h.cloud.users.update(root.id, &make_admin).await.unwrap();
+    h.cloud
+        .users
+        .update(&acloud_core::iam::By::System("test"), root.id, &make_admin)
+        .await
+        .unwrap();
     assert!(!unlock(&h.cloud, team.carol.0, team.doc).await.unwrap());
     assert!(unlock(&h.cloud, root.id, team.doc).await.unwrap());
     assert!(!unlock(&h.cloud, root.id, team.doc).await.unwrap());

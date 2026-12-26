@@ -339,7 +339,11 @@ async fn discovery_names_what_apps_declare() {
     assert!(answered.body.contains(&own_account), "{}", answered.body);
 
     let id = doors.world.member.user.id;
-    cloud.users.confirm_email(id).await.ok();
+    cloud
+        .users
+        .confirm_email(&acloud_core::iam::By::System("test"), id)
+        .await
+        .ok();
     let answered = doors
         .send("PROPFIND", &principal, &basic, ask.to_vec())
         .await;
@@ -370,7 +374,10 @@ async fn a_withdrawn_app_and_a_removed_person_are_out_with_the_next_request() {
     assert_eq!(status, 302, "{body}");
     cloud
         .users
-        .delete(doors.world.member.user.id)
+        .delete(
+            &acloud_core::iam::By::System("test"),
+            doors.world.member.user.id,
+        )
         .await
         .expect("removed");
     assert_eq!(doors.ask("PROPFIND", &path, &[]).await.status, 401);

@@ -49,7 +49,11 @@ async fn revocations_reach_other_processes_within_moments(db: PgPool) {
         is_disabled: true,
         quota_bytes: None,
     };
-    w1.cloud.users.update(id, &update).await.unwrap();
+    w1.cloud
+        .users
+        .update(&acloud_core::iam::By::System("test"), id, &update)
+        .await
+        .unwrap();
     let mut remaining = 40;
     loop {
         let token = c2.tokens.authenticate("alice", &secret, "ip1").await;

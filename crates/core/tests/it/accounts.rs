@@ -50,11 +50,17 @@ async fn created_users_get_a_root_and_can_authenticate_with_passwords(db: PgPool
     ));
     assert!(w.cloud.files().root(ann.id).await.is_ok());
     assert!(matches!(
-        w.cloud.users.create(new_user("ANN")).await,
+        w.cloud
+            .users
+            .create(&acloud_core::iam::By::System("test"), new_user("ANN"))
+            .await,
         Err(Error::AlreadyExists(_))
     ));
     assert!(matches!(
-        w.cloud.users.create(new_user("../x")).await,
+        w.cloud
+            .users
+            .create(&acloud_core::iam::By::System("test"), new_user("../x"))
+            .await,
         Err(Error::Invalid { .. })
     ));
     let verified = w
@@ -89,7 +95,12 @@ async fn token_cache_is_dropped_when_a_password_changes_or_a_user_is_disabled(db
         .create_first_admin(new_user("ann"))
         .await
         .unwrap();
-    let bob = w.cloud.users.create(new_user("bob")).await.unwrap();
+    let bob = w
+        .cloud
+        .users
+        .create(&acloud_core::iam::By::System("test"), new_user("bob"))
+        .await
+        .unwrap();
     let tokens = &w.cloud.tokens;
     tokens
         .authenticate("bob", "a long enough password", "c")
@@ -116,7 +127,11 @@ async fn token_cache_is_dropped_when_a_password_changes_or_a_user_is_disabled(db
         .unwrap();
     let mut update = update_of(&bob);
     update.is_disabled = true;
-    w.cloud.users.update(bob.id, &update).await.unwrap();
+    w.cloud
+        .users
+        .update(&acloud_core::iam::By::System("test"), bob.id, &update)
+        .await
+        .unwrap();
     assert!(matches!(
         tokens
             .authenticate("bob", "another long password", "c")
@@ -143,11 +158,17 @@ async fn the_last_admin_stays_active_and_throttling_blocks_guessing(db: PgPool) 
     let mut update = update_of(&ann);
     update.is_admin = false;
     assert!(matches!(
-        w.cloud.users.update(ann.id, &update).await,
+        w.cloud
+            .users
+            .update(&acloud_core::iam::By::System("test"), ann.id, &update)
+            .await,
         Err(Error::Invalid { .. })
     ));
     assert!(matches!(
-        w.cloud.users.delete(ann.id).await,
+        w.cloud
+            .users
+            .delete(&acloud_core::iam::By::System("test"), ann.id)
+            .await,
         Err(Error::Invalid { .. })
     ));
     for _ in 0..10 {

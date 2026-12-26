@@ -2,6 +2,7 @@ use acloud_core::identity::{Denial, Provider, ProviderForm, Resolution, SecretCh
 use sqlx::PgPool;
 
 use crate::common::{World, user, world};
+use crate::waiting::blocked;
 
 const ISSUER: &str = "https://idp.example.test/realms/main";
 
@@ -304,19 +305,6 @@ async fn domains_groups_and_disabled_accounts_are_refused(db: PgPool) {
         resolve(&w, &p, &c, None).await,
         Resolution::Denied(Denial::Disabled)
     ));
-}
-
-async fn blocked(db: &PgPool) {
-    let waiting = "SELECT count(*) FROM pg_stat_activity
-                   WHERE datname = current_database() AND wait_event_type = 'Lock'";
-    while sqlx::query_scalar::<_, i64>(waiting)
-        .fetch_one(db)
-        .await
-        .unwrap()
-        == 0
-    {
-        tokio::time::sleep(std::time::Duration::from_millis(10)).await;
-    }
 }
 
 #[sqlx::test]

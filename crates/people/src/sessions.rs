@@ -1,5 +1,6 @@
 use sqlx::{PgConnection, PgPool};
 
+use crate::By;
 use crate::identity::Step;
 use crate::tokens::{EndedAccess, end_access_of};
 use acloud_base::rights::commit_rights;
@@ -167,31 +168,30 @@ impl LoginSessions {
 
     pub async fn end(&self, user_id: i64, id: i64) -> Result<()> {
         let mut tx = self.db.begin().await?;
-        end_what_remembers(&mut tx, &[user_id]).await?;
-        let removed = sqlx::query("DELETE FROM login_sessions WHERE id = $1 AND user_id = $2")
-            .bind(id)
-            .bind(user_id)
-            .execute(&mut *tx)
-            .await?;
-        if removed.rows_affected() == 0 {
-            return Err(Error::NotFound);
-        }
+        end_one(&mut tx, user_id, id).await?;
         tx.commit().await?;
         Ok(())
     }
 
     pub async fn end_others(&self, user_id: i64, keep_id: Option<i64>) -> Result<u64> {
         let mut tx = self.db.begin().await?;
-        end_what_remembers(&mut tx, &[user_id]).await?;
-        let removed = sqlx::query(
-            "DELETE FROM login_sessions WHERE user_id = $1 AND ($2::bigint IS NULL OR id <> $2)",
-        )
-        .bind(user_id)
-        .bind(keep_id)
-        .execute(&mut *tx)
-        .await?;
+        let ended = end_but(&mut tx, user_id, keep_id).await?;
         tx.commit().await?;
-        Ok(removed.rows_affected())
+        Ok(ended)
+    }
+
+    pub async fn end_of(&self, by: &By<'_>, user_id: i64, id: i64) -> Result<()> {
+        let (mut tx, _) = by.begin_administering(&self.db).await?;
+        end_one(&mut tx, user_id, id).await?;
+        tx.commit().await?;
+        Ok(())
+    }
+
+    pub async fn end_others_of(&self, by: &By<'_>, user_id: i64) -> Result<u64> {
+        let (mut tx, _) = by.begin_administering(&self.db).await?;
+        let ended = end_but(&mut tx, user_id, None).await?;
+        tx.commit().await?;
+        Ok(ended)
     }
 
     pub async fn end_for_subject(
@@ -293,8 +293,8 @@ impl LoginSessions {
     }
 }
 
-pub async fn end_everyone_except(db: &PgPool, keep_user: i64) -> Result<u64> {
-    let mut tx = db.begin().await?;
+pub async fn end_everyone_except(db: &PgPool, by: &By<'_>, keep_user: i64) -> Result<u64> {
+    let (mut tx, _) = by.begin_administering(db).await?;
     let people: Vec<i64> = sqlx::query_scalar("SELECT id FROM users WHERE id <> $1 ORDER BY id")
         .bind(keep_user)
         .fetch_all(&mut *tx)
@@ -305,6 +305,31 @@ pub async fn end_everyone_except(db: &PgPool, keep_user: i64) -> Result<u64> {
         .execute(&mut *tx)
         .await?;
     tx.commit().await?;
+    Ok(removed.rows_affected())
+}
+
+async fn end_one(c: &mut PgConnection, user_id: i64, id: i64) -> Result<()> {
+    end_what_remembers(c, &[user_id]).await?;
+    let removed = sqlx::query("DELETE FROM login_sessions WHERE id = $1 AND user_id = $2")
+        .bind(id)
+        .bind(user_id)
+        .execute(c)
+        .await?;
+    if removed.rows_affected() == 0 {
+        return Err(Error::NotFound);
+    }
+    Ok(())
+}
+
+async fn end_but(c: &mut PgConnection, user_id: i64, keep_id: Option<i64>) -> Result<u64> {
+    end_what_remembers(c, &[user_id]).await?;
+    let removed = sqlx::query(
+        "DELETE FROM login_sessions WHERE user_id = $1 AND ($2::bigint IS NULL OR id <> $2)",
+    )
+    .bind(user_id)
+    .bind(keep_id)
+    .execute(c)
+    .await?;
     Ok(removed.rows_affected())
 }
 
