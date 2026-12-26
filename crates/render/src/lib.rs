@@ -5,6 +5,7 @@ mod text;
 
 use std::io::Read;
 
+pub use acloud_sandbox::Protection;
 pub use pdf::render_pdf;
 pub use picture::{MAX_PICTURE_BYTES, render_picture};
 pub use sandbox::{available, child_program, render_in_child, render_with};
