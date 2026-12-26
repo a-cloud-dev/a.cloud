@@ -27,19 +27,8 @@ struct Place {
 pub async fn put(tx: &mut Tx, ctx: &Ctx<'_>, put: &Put<'_>) -> Result<Written> {
     let person = ctx.require_person()?;
     validate_checksum(put.checksum)?;
-    let place = match put.to {
-        To::File(id) => over_file(hold(tx, ctx, id).await?)?,
-        To::Folder { id, name, clash } => {
-            let name = validate_name(name)?;
-            let folder = hold(tx, ctx, id).await?;
-            in_folder(tx.conn().await?, &folder, name, clash).await?
-        }
-    };
-    if let Condition::EtagIs(etag) = put.condition
-        && place.old.as_ref().is_none_or(|old| old.etag != etag)
-    {
-        return Err(Error::Changed);
-    }
+    let place = place(tx, ctx, put.to).await?;
+    put.condition.require_met(place.old.as_ref())?;
     let c = tx.conn().await?;
     let spot = place
         .old
@@ -60,6 +49,26 @@ pub async fn put(tx: &mut Tx, ctx: &Ctx<'_>, put: &Put<'_>) -> Result<Written> {
         entry: only(find(c, ctx, Which::Ids(&[id])).await?)?,
         is_created,
     })
+}
+
+async fn place(tx: &mut Tx, ctx: &Ctx<'_>, to: To<'_>) -> Result<Place> {
+    match to {
+        To::File(id) => over_file(hold(tx, ctx, id).await?),
+        To::Folder { id, name, clash } => {
+            let name = validate_name(name)?;
+            let folder = hold(tx, ctx, id).await?;
+            in_folder(tx.conn().await?, &folder, name, clash).await
+        }
+    }
+}
+
+impl Condition<'_> {
+    fn require_met(self, old: Option<&Node>) -> Result<()> {
+        match self {
+            Self::EtagIs(etag) if old.is_none_or(|old| old.etag != etag) => Err(Error::Changed),
+            Self::EtagIs(_) | Self::None => Ok(()),
+        }
+    }
 }
 
 fn over_file(file: Held) -> Result<Place> {
