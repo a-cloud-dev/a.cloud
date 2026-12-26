@@ -13,6 +13,7 @@ pub mod passwords;
 pub mod pool;
 pub mod refusals;
 pub mod rights;
+pub mod searches;
 pub mod secret;
 mod settings;
 pub mod transactions;

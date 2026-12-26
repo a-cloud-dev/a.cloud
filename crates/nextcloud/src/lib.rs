@@ -8,6 +8,7 @@ mod ocs;
 mod previews;
 mod provider;
 mod routes;
+mod search_limit;
 mod switch;
 mod version;
 
