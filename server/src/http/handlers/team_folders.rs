@@ -1,6 +1,8 @@
+use crate::support::groups_of;
 use acloud_api::{GroupView, StorageSummaryView, StorageUserView, TeamFolderView};
 use acloud_core::Cloud;
 use acloud_files::teams::Change;
+use acloud_people::groups::Which;
 use laravel::config::Section;
 use laravel::inertia::{self, Page};
 use laravel::prelude::*;
@@ -74,9 +76,7 @@ async fn folder_data(cloud: Cloud, data_dir: std::path::PathBuf) -> Result<Value
         .iter()
         .map(views::team_folder)
         .collect();
-    let groups: Vec<GroupView> = cloud
-        .groups
-        .list()
+    let groups: Vec<GroupView> = groups_of(&cloud, Which::All)
         .await?
         .iter()
         .map(views::group)

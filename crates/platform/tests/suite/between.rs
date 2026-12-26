@@ -130,7 +130,11 @@ async fn a_person_disabled_between_two_calls_of_one_request_is_out_for_the_secon
             is_disabled: true,
             quota_bytes: None,
         };
-        env.cloud.users.update(env.bob, &update).await.unwrap();
+        env.cloud
+            .users
+            .update(&acloud_core::iam::By::System("test"), env.bob, &update)
+            .await
+            .unwrap();
     };
     let (before, after) = around_a_change(&env, env.bob, &["whoami"], disable).await;
 
@@ -150,7 +154,11 @@ async fn a_person_disabled_between_two_requests_is_out_with_the_second() {
         is_disabled: true,
         quota_bytes: None,
     };
-    env.cloud.users.update(env.bob, &update).await.unwrap();
+    env.cloud
+        .users
+        .update(&acloud_core::iam::By::System("test"), env.bob, &update)
+        .await
+        .unwrap();
 
     assert_eq!(env.as_user(env.bob, &["whoami"]).await, "err:denied:");
 }

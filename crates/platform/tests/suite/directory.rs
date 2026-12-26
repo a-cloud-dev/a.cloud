@@ -12,14 +12,21 @@ async fn change(env: &Env, person: i64, email: Option<&str>, is_disabled: bool) 
         is_disabled,
         quota_bytes: None,
     };
-    env.cloud.users.update(person, &update).await.unwrap();
+    env.cloud
+        .users
+        .update(&acloud_core::iam::By::System("test"), person, &update)
+        .await
+        .unwrap();
 }
 
 #[tokio::test(flavor = "multi_thread")]
 async fn people_and_groups_are_found_by_name_and_named_by_id() {
     let env = Env::new().await;
     let (ada, bob) = (env.ada, env.bob);
-    let group = env.cloud.groups.create("Lovers of tea").await.unwrap().id;
+    let group = acloud_core::testing::groups::create(&env.cloud, "Lovers of tea")
+        .await
+        .unwrap()
+        .id;
     let tea = format!("group:{group}");
 
     let lines = env
@@ -186,10 +193,18 @@ async fn the_members_of_a_group_come_in_pages_and_who_left_is_out_at_once() {
     let env = Env::new().await;
     let gone = user(&env.cloud, "carol", "Carol", false).await;
     change(&env, gone, None, true).await;
-    let group = env.cloud.groups.create("Pilots").await.unwrap().id;
-    let empty = env.cloud.groups.create("Empty").await.unwrap().id;
+    let group = acloud_core::testing::groups::create(&env.cloud, "Pilots")
+        .await
+        .unwrap()
+        .id;
+    let empty = acloud_core::testing::groups::create(&env.cloud, "Empty")
+        .await
+        .unwrap()
+        .id;
     let all = [env.ada, env.bob, gone];
-    env.cloud.groups.set_members(group, &all).await.unwrap();
+    acloud_core::testing::groups::set_members(&env.cloud, group, &all)
+        .await
+        .unwrap();
     let (id, first) = (group.to_string(), env.ada.min(env.bob).to_string());
 
     let lines = env
@@ -216,9 +231,7 @@ async fn the_members_of_a_group_come_in_pages_and_who_left_is_out_at_once() {
     assert_eq!(lines[4], lines[5]);
     assert!(lines[6].starts_with("err:invalid"), "{lines:?}");
 
-    env.cloud
-        .groups
-        .set_members(group, &[env.ada])
+    acloud_core::testing::groups::set_members(&env.cloud, group, &[env.ada])
         .await
         .unwrap();
     let left = env.notes(&[&["members", &id, "", "10"]]).await;
@@ -228,12 +241,21 @@ async fn the_members_of_a_group_come_in_pages_and_who_left_is_out_at_once() {
 #[tokio::test(flavor = "multi_thread")]
 async fn only_who_is_in_a_group_and_an_administrator_read_its_members() {
     let env = Env::new().await;
-    let groups = &env.cloud.groups;
-    let theirs = groups.create("Pilots").await.unwrap().id;
-    let council = groups.create("Works council").await.unwrap().id;
+    let theirs = acloud_core::testing::groups::create(&env.cloud, "Pilots")
+        .await
+        .unwrap()
+        .id;
+    let council = acloud_core::testing::groups::create(&env.cloud, "Works council")
+        .await
+        .unwrap()
+        .id;
     let off = user(&env.cloud, "dora", "Dora", false).await;
-    groups.set_members(theirs, &[env.bob]).await.unwrap();
-    groups.set_members(council, &[off]).await.unwrap();
+    acloud_core::testing::groups::set_members(&env.cloud, theirs, &[env.bob])
+        .await
+        .unwrap();
+    acloud_core::testing::groups::set_members(&env.cloud, council, &[off])
+        .await
+        .unwrap();
     let (theirs, council) = (theirs.to_string(), council.to_string());
     let as_bob = async || {
         let steps: [&[&str]; 4] = [
@@ -254,18 +276,29 @@ async fn only_who_is_in_a_group_and_an_administrator_read_its_members() {
     assert_eq!(seen, [format!("ok:user:{off}:Dora")]);
 
     let theirs = theirs.parse().unwrap();
-    groups.set_members(theirs, &[env.ada]).await.unwrap();
+    acloud_core::testing::groups::set_members(&env.cloud, theirs, &[env.ada])
+        .await
+        .unwrap();
     assert_eq!(as_bob().await[0], lines[1]);
 }
 
 #[tokio::test(flavor = "multi_thread")]
 async fn a_service_reads_only_groups_that_were_given_something_of_its_plugin() {
     let env = Env::new().await;
-    let groups = &env.cloud.groups;
-    let given = groups.create("Pilots").await.unwrap().id;
-    let other = groups.create("Crane drivers").await.unwrap().id;
-    groups.set_members(given, &[env.bob]).await.unwrap();
-    groups.set_members(other, &[env.bob]).await.unwrap();
+    let given = acloud_core::testing::groups::create(&env.cloud, "Pilots")
+        .await
+        .unwrap()
+        .id;
+    let other = acloud_core::testing::groups::create(&env.cloud, "Crane drivers")
+        .await
+        .unwrap()
+        .id;
+    acloud_core::testing::groups::set_members(&env.cloud, given, &[env.bob])
+        .await
+        .unwrap();
+    acloud_core::testing::groups::set_members(&env.cloud, other, &[env.bob])
+        .await
+        .unwrap();
     let share = format!("group:{given}");
     env.notes(&[
         &["register", "page", "p1"],

@@ -45,8 +45,13 @@ async fn populate(w: &World) -> i64 {
         .create(ann, docs, Grantee::Link, terms(Permissions::READ))
         .await
         .unwrap();
-    let staff = w.cloud.groups.create("staff").await.unwrap().id;
-    w.cloud.groups.set_members(staff, &[bob]).await.unwrap();
+    let staff = acloud_core::testing::groups::create(&w.cloud, "staff")
+        .await
+        .unwrap()
+        .id;
+    acloud_core::testing::groups::set_members(&w.cloud, staff, &[bob])
+        .await
+        .unwrap();
     let team = w.cloud.teams.create("Archive", Some(10_000)).await.unwrap();
     w.cloud
         .teams

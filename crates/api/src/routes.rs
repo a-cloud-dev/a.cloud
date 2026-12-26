@@ -6,6 +6,7 @@ pub enum Trail {
     },
     ByCore {
         action: &'static str,
+        refused_on: Option<&'static str>,
     },
     ByHandler {
         action: &'static str,

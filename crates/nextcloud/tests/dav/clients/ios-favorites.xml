@@ -1,0 +1,4 @@
+<d:eq>
+    <d:prop><oc:favorite/></d:prop>
+    <d:literal>1</d:literal>
+</d:eq>

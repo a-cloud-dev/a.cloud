@@ -1,4 +1,5 @@
 use super::{User, Users};
+use crate::By;
 use acloud_base::{Error, Result};
 
 impl User {
@@ -10,17 +11,19 @@ impl User {
 }
 
 impl Users {
-    pub async fn confirm_email(&self, id: i64) -> Result<()> {
+    pub async fn confirm_email(&self, by: &By<'_>, id: i64) -> Result<()> {
+        let (mut tx, _) = by.begin_administering(&self.db).await?;
         let changed = sqlx::query(
             "UPDATE users SET email_confirmed = TRUE WHERE id = $1 AND email IS NOT NULL AND NOT is_team",
         )
         .bind(id)
-        .execute(&self.db)
+        .execute(&mut *tx)
         .await
         .map_err(|error| Error::from(error).or_exists("email"))?;
         if changed.rows_affected() == 0 {
             return Err(Error::NotFound);
         }
+        tx.commit().await?;
         Ok(())
     }
 

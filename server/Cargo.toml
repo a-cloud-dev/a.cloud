@@ -25,6 +25,7 @@ acloud-embed.workspace = true
 acloud-extract.workspace = true
 acloud-mcp.workspace = true
 acloud-nextcloud.workspace = true
+acloud-people.workspace = true
 acloud-plugins.workspace = true
 acloud-render.workspace = true
 acloud-runtime.workspace = true
@@ -108,9 +109,6 @@ name = "ai"
 
 [[test]]
 name = "idle"
-
-[[test]]
-name = "m3_extensions_ai"
 
 [[test]]
 name = "partial_visits"

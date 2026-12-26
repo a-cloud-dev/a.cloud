@@ -2,6 +2,7 @@ use acloud_base::{Attempts, Db, address_key};
 use sqlx::PgPool;
 
 use super::recovery;
+use crate::By;
 use crate::sessions::end_all_and_forget_keys;
 use acloud_base::rights::commit_rights;
 use acloud_base::secret::unix_now;
@@ -175,8 +176,8 @@ impl Factors {
         recovery::remaining(&self.db, user_id).await
     }
 
-    pub async fn reset_all(&self, user_id: i64) -> Result<()> {
-        let mut tx = self.db.begin().await?;
+    pub async fn reset_all(&self, by: &By<'_>, user_id: i64) -> Result<()> {
+        let (mut tx, _) = by.begin_administering(&self.db).await?;
         end_all_and_forget_keys(&mut tx, user_id).await?;
         sqlx::query("DELETE FROM recovery_codes WHERE user_id = $1")
             .bind(user_id)

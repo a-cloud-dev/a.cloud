@@ -17,14 +17,17 @@ type Tried = Vec<(&'static str, Result<(), ComponentError>)>;
 const CONFIG: &str = "acloud:platform/config";
 
 async fn administrator(world: &World, name: &str) -> TestResult<i64> {
-    let created = world.cloud.users.create(NewUser {
-        username: name.to_owned(),
-        display_name: name.to_owned(),
-        email: None,
-        password: "a long enough password".to_owned(),
-        is_admin: true,
-        quota_bytes: None,
-    });
+    let created = world.cloud.users.create(
+        &acloud_core::iam::By::System("test"),
+        NewUser {
+            username: name.to_owned(),
+            display_name: name.to_owned(),
+            email: None,
+            password: "a long enough password".to_owned(),
+            is_admin: true,
+            quota_bytes: None,
+        },
+    );
     Ok(created.await?.id)
 }
 

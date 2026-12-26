@@ -230,7 +230,14 @@ async fn a_chunk_beyond_the_quota_gets_507_and_leaves_the_others(pool: PgPool) {
         quota_bytes: Some(4),
     };
     let users = &harness.cloud.users;
-    users.update(harness.user.id, &update).await.unwrap();
+    users
+        .update(
+            &acloud_core::iam::By::System("test"),
+            harness.user.id,
+            &update,
+        )
+        .await
+        .unwrap();
     start(&harness, "up-8").await;
     let first = harness.send("PUT", &uploads("up-8/1"), &[], "ABC").await;
     assert_eq!(first.status, StatusCode::CREATED);

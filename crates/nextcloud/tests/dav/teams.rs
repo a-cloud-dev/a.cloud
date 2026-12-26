@@ -11,11 +11,10 @@ async fn staffed(harness: &Harness, role: i32) -> (i64, String) {
 
 async fn staffed_with(harness: &Harness, role: i32, quota: Option<i64>) -> (i64, String) {
     let (bob, secret) = harness.second_user("bob").await;
-    let group = harness.cloud.groups.create("staff").await.unwrap();
-    harness
-        .cloud
-        .groups
-        .set_members(group.id, &[bob.id])
+    let group = acloud_core::testing::groups::create(&harness.cloud, "staff")
+        .await
+        .unwrap();
+    acloud_core::testing::groups::set_members(&harness.cloud, group.id, &[bob.id])
         .await
         .unwrap();
     let team = harness
@@ -179,7 +178,11 @@ async fn root_etag(harness: &Harness, auth: &str) -> String {
 async fn a_change_of_group_membership_changes_the_root_etag_at_once(pool: PgPool) {
     let harness = Harness::new(pool).await;
     let (_, bob) = staffed(&harness, 15).await;
-    let group = harness.cloud.groups.list().await.unwrap().remove(0).id;
+    let group = acloud_core::testing::groups::list(&harness.cloud)
+        .await
+        .unwrap()
+        .remove(0)
+        .id;
     let bob_id = harness
         .cloud
         .users
@@ -189,12 +192,11 @@ async fn a_change_of_group_membership_changes_the_root_etag_at_once(pool: PgPool
         .id;
     let before = root_etag(&harness, &bob).await;
 
-    harness.cloud.groups.set_members(group, &[]).await.unwrap();
+    acloud_core::testing::groups::set_members(&harness.cloud, group, &[])
+        .await
+        .unwrap();
     let removed = root_etag(&harness, &bob).await;
-    harness
-        .cloud
-        .groups
-        .set_members(group, &[bob_id])
+    acloud_core::testing::groups::set_members(&harness.cloud, group, &[bob_id])
         .await
         .unwrap();
     let added = root_etag(&harness, &bob).await;

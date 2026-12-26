@@ -5,7 +5,7 @@ use acloud_base::{Ctx, Result};
 use async_trait::async_trait;
 use sqlx::PgConnection;
 
-use crate::{Doc, Hit, Kind, Target};
+use crate::{Doc, Hit, Kind, Spot};
 
 #[async_trait]
 pub trait Source: Send + Sync {
@@ -33,7 +33,13 @@ pub trait Source: Send + Sync {
         Ok(HashSet::new())
     }
 
-    async fn targets(&self, _c: &mut PgConnection, _ids: &[i64]) -> Result<HashMap<i64, Target>> {
+    async fn spots(
+        &self,
+        _c: &mut PgConnection,
+        _ctx: &Ctx<'_>,
+        _places: &[i64],
+        _ids: &[i64],
+    ) -> Result<HashMap<i64, Spot>> {
         Ok(HashMap::new())
     }
 

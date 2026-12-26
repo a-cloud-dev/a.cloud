@@ -45,8 +45,7 @@ pub async fn index(
     }
     let (mut exact_groups, mut groups) = (Vec::new(), Vec::new());
     for group in cloud
-        .groups
-        .list()
+        .all_groups()
         .await?
         .iter()
         .filter(|group| group.name.to_lowercase().contains(&needle))

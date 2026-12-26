@@ -5,7 +5,7 @@ use sqlx::PgConnection;
 
 use crate::late::Late;
 use crate::pick::Candidate;
-use crate::{Hit, Kind, Sources, Target};
+use crate::{Hit, Kind, Sources, Spot};
 
 pub struct Judge<'a> {
     pub c: &'a mut PgConnection,
@@ -77,12 +77,17 @@ impl Judge<'_> {
         }
     }
 
-    pub async fn targets(&mut self, kind: Kind, ids: &[i64]) -> Option<HashMap<i64, Target>> {
+    pub async fn spots(
+        &mut self,
+        kind: Kind,
+        places: &[i64],
+        ids: &[i64],
+    ) -> Option<HashMap<i64, Spot>> {
         let source = self.sources.of(kind)?;
-        match source.targets(&mut *self.c, ids).await {
-            Ok(targets) => Some(targets),
+        match source.spots(&mut *self.c, self.ctx, places, ids).await {
+            Ok(spots) => Some(spots),
             Err(error) => {
-                self.late.failed(kind, "targets", &error);
+                self.late.failed(kind, "spots", &error);
                 None
             }
         }

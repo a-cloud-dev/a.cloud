@@ -50,11 +50,17 @@ async fn created_users_get_a_root_and_can_authenticate_with_passwords(db: PgPool
     ));
     assert!(w.cloud.files().root(ann.id).await.is_ok());
     assert!(matches!(
-        w.cloud.users.create(new_user("ANN")).await,
+        w.cloud
+            .users
+            .create(&acloud_core::iam::By::System("test"), new_user("ANN"))
+            .await,
         Err(Error::AlreadyExists(_))
     ));
     assert!(matches!(
-        w.cloud.users.create(new_user("../x")).await,
+        w.cloud
+            .users
+            .create(&acloud_core::iam::By::System("test"), new_user("../x"))
+            .await,
         Err(Error::Invalid { .. })
     ));
     let verified = w
@@ -89,7 +95,12 @@ async fn token_cache_is_dropped_when_a_password_changes_or_a_user_is_disabled(db
         .create_first_admin(new_user("ann"))
         .await
         .unwrap();
-    let bob = w.cloud.users.create(new_user("bob")).await.unwrap();
+    let bob = w
+        .cloud
+        .users
+        .create(&acloud_core::iam::By::System("test"), new_user("bob"))
+        .await
+        .unwrap();
     let tokens = &w.cloud.tokens;
     tokens
         .authenticate("bob", "a long enough password", "c")
@@ -116,7 +127,11 @@ async fn token_cache_is_dropped_when_a_password_changes_or_a_user_is_disabled(db
         .unwrap();
     let mut update = update_of(&bob);
     update.is_disabled = true;
-    w.cloud.users.update(bob.id, &update).await.unwrap();
+    w.cloud
+        .users
+        .update(&acloud_core::iam::By::System("test"), bob.id, &update)
+        .await
+        .unwrap();
     assert!(matches!(
         tokens
             .authenticate("bob", "another long password", "c")
@@ -143,11 +158,17 @@ async fn the_last_admin_stays_active_and_throttling_blocks_guessing(db: PgPool) 
     let mut update = update_of(&ann);
     update.is_admin = false;
     assert!(matches!(
-        w.cloud.users.update(ann.id, &update).await,
+        w.cloud
+            .users
+            .update(&acloud_core::iam::By::System("test"), ann.id, &update)
+            .await,
         Err(Error::Invalid { .. })
     ));
     assert!(matches!(
-        w.cloud.users.delete(ann.id).await,
+        w.cloud
+            .users
+            .delete(&acloud_core::iam::By::System("test"), ann.id)
+            .await,
         Err(Error::Invalid { .. })
     ));
     for _ in 0..10 {
@@ -216,22 +237,31 @@ async fn login_flows_issue_tokens_once_and_never_for_disabled_users(db: PgPool) 
 async fn groups_validate_members_and_reject_unknown_ids(db: PgPool) {
     let w = world(db);
     let ann = user(&w, "ann").await;
-    let group = w.cloud.groups.create(" team ").await.unwrap();
-    assert!(matches!(
-        w.cloud.groups.create("TEAM").await,
-        Err(Error::AlreadyExists(_))
-    ));
-    w.cloud
-        .groups
-        .set_members(group.id, &[ann, ann, 999])
+    let group = acloud_core::testing::groups::create(&w.cloud, " team ")
         .await
         .unwrap();
-    assert_eq!(w.cloud.groups.members(group.id).await.unwrap().len(), 1);
     assert!(matches!(
-        w.cloud.groups.set_members(999, &[ann]).await,
+        acloud_core::testing::groups::create(&w.cloud, "TEAM").await,
+        Err(Error::AlreadyExists(_))
+    ));
+    acloud_core::testing::groups::set_members(&w.cloud, group.id, &[ann, ann, 999])
+        .await
+        .unwrap();
+    assert_eq!(
+        acloud_core::testing::groups::members(&w.cloud, group.id)
+            .await
+            .unwrap()
+            .len(),
+        1
+    );
+    assert!(matches!(
+        acloud_core::testing::groups::set_members(&w.cloud, 999, &[ann]).await,
         Err(Error::NotFound)
     ));
-    assert_eq!(w.cloud.groups.list().await.unwrap()[0].member_count, 1);
+    assert_eq!(
+        acloud_core::testing::groups::list(&w.cloud).await.unwrap()[0].member_count,
+        1
+    );
     store(&w.cloud.base, "k", "v").await.unwrap();
     assert_eq!(
         stored(&w.cloud.base, "k").await.unwrap().as_deref(),

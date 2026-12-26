@@ -150,10 +150,10 @@ instance = "InstanceInfo"
 "POST /account/security/passkeys" = { input = "PasskeyRegistration", access = "session", trail = { action = "two_factor.passkey.add", object = "user" } }
 "DELETE /account/security/passkeys/{id}" = { access = "session", trail = { action = "two_factor.passkey.remove", object = "passkey" } }
 "DELETE /admin/users/{id}/second-factor" = { access = "admin", trail = { action = "admin.user.second_factor_reset", object = "user" } }
-"PUT /admin/users/{id}/groups" = { input = "UserGroupsRequest", access = "admin", trail = { action = "admin.user.groups", object = "user" } }
+"PUT /admin/users/{id}/groups" = { input = "UserGroupsRequest", access = "admin", trail = { action = "admin.user.groups", object = "user", by = "core" } }
 "DELETE /admin/users/{id}/sessions" = { access = "admin", trail = { action = "admin.user.sessions_end", object = "user" } }
 "DELETE /admin/users/{id}/sessions/{session}" = { access = "admin", trail = { action = "admin.user.session_end", object = "user" } }
-"DELETE /admin/invitations/{id}" = { access = "admin", trail = { action = "admin.invitation.revoke", object = "invitation" } }
+"DELETE /admin/invitations/{id}" = { access = "admin", trail = { action = "admin.invitation.revoke", object = "invitation", by = "core" } }
 "POST /invite/{token}" = { input = "username, password", access = "public", trail = { action = "invitation.accept", by = "handler" } }
 "POST /admin/sso/providers" = { input = "ProviderRequest", access = "admin", trail = { action = "sso.provider.create", object = "provider" } }
 "PUT /admin/sso/providers/{id}" = { input = "ProviderRequest", access = "admin", trail = { action = "sso.provider.update", object = "provider" } }
@@ -175,9 +175,9 @@ instance = "InstanceInfo"
 "DELETE /admin/users/{id}" = { input = "DeleteUserRequest", access = "admin", trail = { action = "admin.user.delete", object = "user" } }
 "POST /admin/users/{id}/restore" = { access = "admin", trail = { action = "admin.user.restore", object = "user" } }
 "DELETE /admin/users/{id}/purge" = { access = "admin", trail = { action = "admin.user.purge", object = "user" } }
-"POST /admin/groups" = { input = "CreateGroupRequest", access = "admin", trail = { action = "admin.group.create", object = "group" } }
-"DELETE /admin/groups/{id}" = { access = "admin", trail = { action = "admin.group.delete", object = "group" } }
-"PUT /admin/groups/{id}/members" = { input = "SetMembersRequest", access = "admin", trail = { action = "admin.group.members", object = "group" } }
+"POST /admin/groups" = { input = "CreateGroupRequest", access = "admin", trail = { action = "admin.group.create", object = "group", by = "core" } }
+"DELETE /admin/groups/{id}" = { access = "admin", trail = { action = "admin.group.delete", object = "group", by = "core" } }
+"PUT /admin/groups/{id}/members" = { input = "SetMembersRequest", access = "admin", trail = { action = "admin.group.members", object = "group", by = "core" } }
 "POST /admin/team-folders" = { input = "CreateTeamFolderRequest", access = "admin", trail = { action = "admin.team_folder.create", object = "team_folder" } }
 "PUT /admin/team-folders/{id}" = { input = "UpdateTeamFolderRequest", access = "admin", trail = { action = "admin.team_folder.update", object = "team_folder" } }
 "DELETE /admin/team-folders/{id}" = { access = "admin", trail = { action = "admin.team_folder.delete", object = "team_folder" } }
@@ -213,7 +213,7 @@ instance = "InstanceInfo"
 "GET /plugin-surface/{plugin}/{digest}/files/{*path}" = { returns = "one file from the assets folder for the shell itself, such as the icon of a file bar", access = "session", caller = "the file bar of the page of an installed app" }
 "GET /plugin-assets/{plugin}/{digest}/{variant}/{*path}" = { returns = "one file from the assets folder of the active version, immutable; of an edition replaced a short while ago only with the pass of a person who may open the app", access = "public", caller = "the sandboxed frame of a surface, which sends no cookie" }
 "POST /admin/users/import" = { input = "ImportUsersRequest", output = "ImportUsersResult; dryRun previews every problem without creating anything. Not a visit, because generated passwords are shown once and must not lie in the session", access = "admin", trail = { action = "admin.user.import", object = "user" } }
-"POST /admin/invitations" = { input = "CreateInvitationRequest", output = "CreatedInvitation; the link is shown once, only its hash is stored. Not a visit, because the link must not lie in the session", access = "admin", trail = { action = "admin.invitation.create", object = "invitation" } }
+"POST /admin/invitations" = { input = "CreateInvitationRequest", output = "CreatedInvitation; the link is shown once, only its hash is stored. Not a visit, because the link must not lie in the session", access = "admin", trail = { action = "admin.invitation.create", object = "invitation", by = "core" } }
 "POST /login/challenge/passkey/options" = { output = "PasskeyRequestOptions", access = "guest", trail = { none = "only prepares or asks, the step that follows is recorded" } }
 "POST /login/passkey/options" = { input = "PasskeyLoginRequest", output = "PasskeyRequestOptions", access = "guest", trail = { none = "only prepares or asks, the step that follows is recorded" } }
 "POST /account/security/totp" = { output = "TotpSetup", access = "session", trail = { none = "only prepares or asks, the step that follows is recorded" } }

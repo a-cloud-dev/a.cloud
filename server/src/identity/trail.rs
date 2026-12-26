@@ -6,6 +6,7 @@ pub struct Matched {
     pub object: &'static str,
     pub id: String,
     pub stateless: bool,
+    pub refusals_only: bool,
 }
 
 pub fn find(method: &str, path: &str) -> Option<Matched> {
@@ -13,8 +14,13 @@ pub fn find(method: &str, path: &str) -> Option<Matched> {
         .iter()
         .filter(|route| route.method == method)
         .find_map(|route| {
-            let Some(Trail::ByRoute { action, object }) = route.trail else {
-                return None;
+            let (action, object, refusals_only) = match route.trail? {
+                Trail::ByRoute { action, object } => (action, object, false),
+                Trail::ByCore {
+                    action,
+                    refused_on: Some(object),
+                } => (action, object, true),
+                _ => return None,
             };
             let id = first_parameter(route.path, path)?;
             Some(Matched {
@@ -22,6 +28,7 @@ pub fn find(method: &str, path: &str) -> Option<Matched> {
                 object,
                 id,
                 stateless: is_ours(path),
+                refusals_only,
             })
         })
 }

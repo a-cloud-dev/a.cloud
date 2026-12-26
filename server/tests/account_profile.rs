@@ -271,3 +271,89 @@ async fn the_language_a_person_reads_in_is_kept_for_what_apps_say_to_them(app: A
         assert_eq!(language_of(&cloud, mia.user.id).await.as_deref(), kept);
     }
 }
+
+fn confirmed_now() -> serde_json::Value {
+    let at = acloud_base::secret::unix_now();
+    serde_json::json!({ "identity": { "confirmed": at } })
+}
+
+#[laravel::test(app = support::app)]
+async fn under_single_sign_on_only_deleting_your_account_asks_who_you_are_instead_of_a_password(
+    app: Application,
+) {
+    support::member(&app, "root", true).await;
+    let mia = support::member(&app, "mia", false).await;
+    let cloud = app.resolve::<Cloud>().await;
+    cloud
+        .identity
+        .policy
+        .set_sso_only(true)
+        .await
+        .expect("policy");
+
+    rejected(
+        &app.delete("/account")
+            .acting_as(&mia)
+            .json(json!({"username": "mia"}))
+            .await,
+        "confirmation",
+    );
+    rejected(
+        &app.delete("/account")
+            .acting_as(&mia)
+            .with_session(confirmed_now())
+            .json(json!({"username": "somebody"}))
+            .await,
+        "username",
+    );
+    app.delete("/account")
+        .acting_as(&mia)
+        .with_session(confirmed_now())
+        .json(json!({"username": "mia"}))
+        .await
+        .assert_redirect();
+    let deleted = cloud.users.deleted().await.expect("deleted");
+    assert!(deleted.iter().any(|account| account.user.id == mia.user.id));
+}
+
+#[laravel::test(app = support::app)]
+async fn an_open_browser_alone_deletes_no_account_without_a_password(app: Application) {
+    support::member(&app, "root", true).await;
+    let mia = support::member(&app, "mia", false).await;
+    let cloud = app.resolve::<Cloud>().await;
+    let old = cloud
+        .users
+        .credentials(mia.user.id)
+        .await
+        .expect("credentials")
+        .password;
+    assert!(
+        cloud
+            .users
+            .set_password_hash(mia.user.id, &old, acloud_core::users::NO_PASSWORD)
+            .await
+            .expect("hash")
+    );
+    let account = app::support::Account::from(
+        cloud
+            .users
+            .credentials(mia.user.id)
+            .await
+            .expect("credentials"),
+    );
+
+    rejected(
+        &app.delete("/account")
+            .acting_as(&account)
+            .json(json!({"username": "mia"}))
+            .await,
+        "confirmation",
+    );
+    assert!(cloud.users.credentials(mia.user.id).await.is_ok());
+    app.delete("/account")
+        .acting_as(&account)
+        .with_session(confirmed_now())
+        .json(json!({"username": "mia"}))
+        .await
+        .assert_redirect();
+}

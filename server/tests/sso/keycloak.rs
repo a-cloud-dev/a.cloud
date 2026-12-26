@@ -219,8 +219,13 @@ pub async fn cloud(app: &Application) -> laravel::prelude::Inject<Cloud> {
 
 pub async fn groups_of(cloud: &Cloud, username: &str) -> Vec<String> {
     let mut found = Vec::new();
-    for group in cloud.groups.list().await.expect("groups") {
-        let members = cloud.groups.members(group.id).await.expect("members");
+    for group in acloud_core::testing::groups::list(cloud)
+        .await
+        .expect("groups")
+    {
+        let members = acloud_core::testing::groups::members(cloud, group.id)
+            .await
+            .expect("members");
         if members.iter().any(|member| member.username == username) {
             found.push(group.name);
         }
@@ -238,7 +243,11 @@ pub async fn set_email(cloud: &Cloud, id: i64, email: &str) {
         is_disabled: false,
         quota_bytes: None,
     };
-    cloud.users.update(id, &update).await.expect("email");
+    cloud
+        .users
+        .update(&acloud_core::iam::By::System("test"), id, &update)
+        .await
+        .expect("email");
 }
 
 pub async fn authorize_url(

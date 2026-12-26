@@ -215,7 +215,11 @@ async fn a_schedule_runs_its_job_with_empty_input_once_it_is_due() {
 #[tokio::test(flavor = "multi_thread")]
 async fn a_removed_person_is_announced_to_subscribers() {
     let env = Env::new().await;
-    env.cloud.users.delete(env.bob).await.unwrap();
+    env.cloud
+        .users
+        .delete(&acloud_core::iam::By::System("test"), env.bob)
+        .await
+        .unwrap();
 
     let found = claimed(&env, now()).await;
 
@@ -232,9 +236,14 @@ async fn a_removed_person_is_announced_to_subscribers() {
 #[tokio::test(flavor = "multi_thread")]
 async fn a_changed_group_is_announced_once_and_only_when_someone_came_or_went() {
     let env = Env::new().await;
-    let groups = &env.cloud.groups;
-    let pilots = groups.create("Pilots").await.unwrap().id;
-    let drivers = groups.create("Crane drivers").await.unwrap().id;
+    let pilots = acloud_core::testing::groups::create(&env.cloud, "Pilots")
+        .await
+        .unwrap()
+        .id;
+    let drivers = acloud_core::testing::groups::create(&env.cloud, "Crane drivers")
+        .await
+        .unwrap()
+        .id;
     let told = async |of: &[i64]| {
         let mut found = claimed(&env, now()).await;
         for one in &found {
@@ -249,16 +258,23 @@ async fn a_changed_group_is_announced_once_and_only_when_someone_came_or_went() 
     };
     told(&[]).await;
 
-    groups.set_members(pilots, &[env.ada]).await.unwrap();
-    groups.set_members(pilots, &[env.bob]).await.unwrap();
+    acloud_core::testing::groups::set_members(&env.cloud, pilots, &[env.ada])
+        .await
+        .unwrap();
+    acloud_core::testing::groups::set_members(&env.cloud, pilots, &[env.bob])
+        .await
+        .unwrap();
     told(&[pilots]).await;
 
-    groups.set_members(pilots, &[env.bob]).await.unwrap();
-    groups.set_for_user(env.bob, &[pilots]).await.unwrap();
+    acloud_core::testing::groups::set_members(&env.cloud, pilots, &[env.bob])
+        .await
+        .unwrap();
+    acloud_core::testing::groups::set_memberships(&env.cloud, env.bob, &[pilots])
+        .await
+        .unwrap();
     told(&[]).await;
 
-    groups
-        .set_for_user(env.bob, &[pilots, drivers])
+    acloud_core::testing::groups::set_memberships(&env.cloud, env.bob, &[pilots, drivers])
         .await
         .unwrap();
     told(&[drivers]).await;
@@ -266,7 +282,9 @@ async fn a_changed_group_is_announced_once_and_only_when_someone_came_or_went() 
     disable(&env, env.bob).await;
     told(&[pilots, drivers]).await;
 
-    groups.delete(drivers).await.unwrap();
+    acloud_core::testing::groups::delete(&env.cloud, drivers)
+        .await
+        .unwrap();
     told(&[]).await;
 }
 
@@ -279,7 +297,11 @@ async fn disable(env: &Env, person: i64) {
         is_disabled: true,
         quota_bytes: None,
     };
-    env.cloud.users.update(person, &update).await.unwrap();
+    env.cloud
+        .users
+        .update(&acloud_core::iam::By::System("test"), person, &update)
+        .await
+        .unwrap();
 }
 
 fn handling(env: &Env, input: &str) -> Call {

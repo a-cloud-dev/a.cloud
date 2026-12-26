@@ -96,10 +96,11 @@ struct World {
 impl World {
     async fn new(resources: i32) -> Self {
         let env = Env::new().await;
-        let group = env.cloud.groups.create("everyone").await.unwrap().id;
-        env.cloud
-            .groups
-            .set_members(group, &[env.bob])
+        let group = acloud_core::testing::groups::create(&env.cloud, "everyone")
+            .await
+            .unwrap()
+            .id;
+        acloud_core::testing::groups::set_members(&env.cloud, group, &[env.bob])
             .await
             .unwrap();
         let wanted = fill::Fill {

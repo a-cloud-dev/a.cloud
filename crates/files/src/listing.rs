@@ -33,6 +33,15 @@ pub enum Of<'a> {
     Shared,
     Trashed,
     Matching(&'a Search<'a>),
+    Timeline(&'a Timeline<'a>),
+}
+
+#[derive(Clone, Copy, Debug)]
+pub struct Timeline<'a> {
+    pub types: &'a [String],
+    pub spans: &'a [(i64, i64)],
+    pub is_starred: bool,
+    pub below: Option<i64>,
 }
 
 #[derive(Clone, Copy, Debug)]

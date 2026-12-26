@@ -1,5 +1,6 @@
 pub mod filing;
 pub mod history;
+pub mod library;
 pub mod live;
 pub mod locks;
 pub mod notices;
@@ -18,8 +19,10 @@ use sqlx::{Connection, PgConnection, PgPool};
 
 pub mod aging;
 pub mod counted;
+pub mod groups;
 pub mod holds;
 pub mod hooks;
+pub mod invitations;
 pub mod releases;
 
 use crate::iam::{By, Client, Iam, Targets};

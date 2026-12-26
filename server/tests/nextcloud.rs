@@ -266,6 +266,7 @@ async fn quota_reports_upstream_special_values_when_unlimited_and_real_numbers_w
     cloud
         .users
         .update(
+            &acloud_core::iam::By::System("test"),
             user.id,
             &acloud_core::users::UserUpdate {
                 display_name: user.display_name.clone(),
@@ -365,7 +366,9 @@ async fn sharee_search_and_autocomplete_find_users_and_groups(app: Application) 
     support::member(&app, "bobby", false).await;
     let authorization = support::basic(&login, &secret);
     let cloud = app.resolve::<acloud_core::Cloud>().await;
-    cloud.groups.create("Bobbers").await.expect("group");
+    acloud_core::testing::groups::create(&cloud, "Bobbers")
+        .await
+        .expect("group");
 
     let sharees = app
         .get("/ocs/v2.php/apps/files_sharing/api/v1/sharees?format=json&search=bob&itemType=file")

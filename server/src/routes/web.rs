@@ -16,6 +16,7 @@ use crate::identity::guard::{enrolled, guests_only_visit_pages};
 use crate::routes::{admin, identity, plugins};
 
 const LINK_THUMBNAILS_PER_MINUTE: u32 = 1200;
+const SEARCHES_PER_MINUTE: u32 = 600;
 
 pub fn routes(route: &mut Router) {
     guests(route);
@@ -88,10 +89,19 @@ fn browsing(route: &mut Router) {
     route
         .post("/ai/block/action", ai::block_action)
         .middleware(Throttle::per_minute(30).bucket("ai-block"));
-    route.get("/search", global_search::index);
-    route.get("/search/full", search_full::index);
-    route.get("/search/instant", search_full::instant);
-    route.get("/search/results", search_full::results);
+    let searches = || Throttle::per_minute(SEARCHES_PER_MINUTE).bucket("search");
+    route
+        .get("/search", global_search::index)
+        .middleware(searches());
+    route
+        .get("/search/full", search_full::index)
+        .middleware(searches());
+    route
+        .get("/search/instant", search_full::instant)
+        .middleware(searches());
+    route
+        .get("/search/results", search_full::results)
+        .middleware(searches());
     route.get("/files", folders::index);
     route.get("/files/home", files_home::show);
     route.get("/files/folders/{id}", folders::show);

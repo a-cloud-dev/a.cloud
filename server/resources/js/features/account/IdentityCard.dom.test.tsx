@@ -6,7 +6,7 @@ import { later } from '@/ui/timers'
 import { IdentityCard } from './IdentityCard'
 
 const ME: Me = { id: 1, username: 'anna', displayName: 'Anna Weber', email: 'anna@example.org', emailConfirmed: true, isAdmin: false, usage: { used: 0, trashed: 0, quota: null }, startPage: 'home', timeZone: '', avatarVersion: null }
-const PROFILE: ProfileView = { timeZone: '', avatarVersion: null, hasPassword: true, canEditIdentity: true }
+const PROFILE: ProfileView = { timeZone: '', avatarVersion: null, deleteWithPassword: true, canEditIdentity: true }
 
 const settle = () => act(() => new Promise<void>((done) => void later(done, 20)))
 

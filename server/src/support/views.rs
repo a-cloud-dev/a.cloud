@@ -1,10 +1,10 @@
 use acloud_api as api;
-use acloud_core::groups::Group;
 use acloud_core::tokens::AppToken;
 use acloud_core::users::User;
 use acloud_files::shares::{Share, SharedWith};
 use acloud_files::teams::TeamFolder;
 use acloud_files::{Entry, Permissions, Person, Usage};
+use acloud_people::groups::Group;
 
 use crate::support::thumbnails::can_thumbnail;
 

@@ -2,7 +2,8 @@ use std::collections::BTreeMap;
 
 use sqlx::PgConnection;
 
-use super::{Users, lock_admin_set, require_an_admin};
+use super::{Users, require_an_admin};
+use crate::By;
 use acloud_base::audit::{Event, Outcome, append};
 use acloud_base::secret::unix_now;
 use acloud_base::{Error, Result};
@@ -30,8 +31,8 @@ pub fn expiry_cutoff(retention_days: i64) -> i64 {
 }
 
 impl Users {
-    pub async fn purge(&self, id: i64) -> Result<()> {
-        self.erase(id, Only::Deleted).await
+    pub async fn purge(&self, by: &By<'_>, id: i64) -> Result<()> {
+        self.erase(by, id, Only::Deleted).await
     }
 
     pub async fn purge_expired(&self, retention_days: i64) -> Result<Purged> {
@@ -57,12 +58,14 @@ impl Users {
     }
 
     pub async fn erase_expired(&self, id: i64, cutoff: i64) -> Result<()> {
-        self.erase(id, Only::DeletedBefore(cutoff)).await
+        let system = By::System("the period of a deleted account ended");
+        self.erase(&system, id, Only::DeletedBefore(cutoff)).await
     }
 
-    pub(super) async fn erase(&self, id: i64, only: Only) -> Result<()> {
+    pub(super) async fn erase(&self, by: &By<'_>, id: i64, only: Only) -> Result<()> {
         let mut tx = self.base.begin();
         tx.hold(&[id]).await?;
+        by.administer(&mut tx).await?;
         let c = tx.conn().await?;
         let cutoff = match only {
             Only::DeletedBefore(cutoff) => Some(cutoff),
@@ -75,7 +78,6 @@ impl Users {
             .fetch_optional(&mut *c)
             .await?;
         let username = username.ok_or(Error::NotFound)?;
-        lock_admin_set(c).await?;
         require_an_admin(c).await?;
         if cutoff.is_some() {
             record_period_end(c, id, username).await?;

@@ -12,7 +12,7 @@ use crate::operators::{Parsed, parse};
 use crate::page::{Outcome, page};
 use crate::pick::Scope;
 use crate::snippets::snippets;
-use crate::{Among, Answer, Hit, Kind, Mode, Query, Search, Target};
+use crate::{Among, Answer, Hit, Kind, Mode, Query, Search, Spot, Target};
 
 const MAX_QUERY_CHARS: usize = 200;
 const CHECKED_PER_KIND: usize = 50;
@@ -144,7 +144,7 @@ impl Search {
             row.zip(kind)
                 .is_some_and(|(row, kind)| asking.among.is_open(kind, &row.path))
         });
-        let (kept, mut targets) = seen(&mut judge, &found.fused()).await;
+        let (kept, mut spots) = seen(&mut judge, &scope.places, &found.fused()).await;
         found.retain(|one| kept.contains(&(one.kind, one.ref_id)));
         let left = found.fused();
         let mut marked = HashMap::new();
@@ -154,19 +154,21 @@ impl Search {
         }
         let indexed = left.into_iter().filter_map(|one| {
             let row = rows.remove(&one.doc_id)?;
+            let spot = spots.remove(&(one.kind, one.ref_id)).unwrap_or(Spot {
+                path: row.path,
+                target: Target::None,
+            });
             Some(Hit {
                 kind: Kind::from_code(one.kind)?,
                 id: one.ref_id,
                 title: row.title,
-                path: row.path,
+                path: spot.path,
                 snippet: one.chunk_id.and_then(|id| marked.remove(&id)),
                 author_id: row.author_id,
                 author_name: row.author_name,
                 modified_at: row.modified_at,
                 score: one.score,
-                target: targets
-                    .remove(&(one.kind, one.ref_id))
-                    .unwrap_or(Target::None),
+                target: spot.target,
             })
         });
         let named = named(&mut judge, asking, scope).await;
@@ -199,9 +201,13 @@ async fn rows(c: &mut PgConnection, found: &Found) -> Result<HashMap<i64, Row>> 
     Ok(rows.into_iter().map(|row| (row.id, row)).collect())
 }
 
-async fn seen(judge: &mut Judge<'_>, fused: &[Fused]) -> (HashSet<Named>, HashMap<Named, Target>) {
+async fn seen(
+    judge: &mut Judge<'_>,
+    places: &[i64],
+    fused: &[Fused],
+) -> (HashSet<Named>, HashMap<Named, Spot>) {
     let mut kept = HashSet::new();
-    let mut targets = HashMap::new();
+    let mut spots = HashMap::new();
     for kind in Kind::ALL {
         let code = kind.code();
         let ids: Vec<i64> = fused
@@ -215,10 +221,10 @@ async fn seen(judge: &mut Judge<'_>, fused: &[Fused]) -> (HashSet<Named>, HashMa
         }
         let visible = judge.visible(kind, &ids).await;
         let ids: Vec<i64> = ids.into_iter().filter(|id| visible.contains(id)).collect();
-        if let Some(found) = judge.targets(kind, &ids).await {
+        if let Some(found) = judge.spots(kind, places, &ids).await {
             kept.extend(ids.into_iter().map(|id| (code, id)));
-            targets.extend(found.into_iter().map(|(id, target)| ((code, id), target)));
+            spots.extend(found.into_iter().map(|(id, spot)| ((code, id), spot)));
         }
     }
-    (kept, targets)
+    (kept, spots)
 }

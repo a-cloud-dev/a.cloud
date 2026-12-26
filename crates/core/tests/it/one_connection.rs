@@ -29,7 +29,10 @@ struct Narrow {
 }
 
 async fn deny_a_group(w: &World, admin: i64, action: &str) {
-    let group = w.cloud.groups.create(action).await.unwrap().id;
+    let group = acloud_core::testing::groups::create(&w.cloud, action)
+        .await
+        .unwrap()
+        .id;
     let rule = RuleFields {
         name: action.to_owned(),
         description: String::new(),

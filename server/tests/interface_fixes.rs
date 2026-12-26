@@ -6,10 +6,10 @@ async fn the_last_member_of_a_group_can_be_removed(app: Application) {
     let admin = support::member(&app, "root", true).await;
     let member = support::member(&app, "alice", false).await;
     let cloud = app.resolve::<acloud_core::Cloud>().await;
-    let group = cloud.groups.create("Staff").await.expect("group");
-    cloud
-        .groups
-        .set_members(group.id, &[member.user.id])
+    let group = acloud_core::testing::groups::create(&cloud, "Staff")
+        .await
+        .expect("group");
+    acloud_core::testing::groups::set_members(&cloud, group.id, &[member.user.id])
         .await
         .expect("member");
 
@@ -21,9 +21,7 @@ async fn the_last_member_of_a_group_can_be_removed(app: Application) {
         .assert_redirect_back();
 
     assert!(
-        cloud
-            .groups
-            .members(group.id)
+        acloud_core::testing::groups::members(&cloud, group.id)
             .await
             .expect("members")
             .is_empty()

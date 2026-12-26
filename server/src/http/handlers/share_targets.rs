@@ -1,5 +1,7 @@
+use crate::support::groups_of;
 use acloud_api::ShareTargets;
 use acloud_core::Cloud;
+use acloud_people::groups::Which;
 use laravel::prelude::*;
 
 use crate::http::Result;
@@ -27,9 +29,7 @@ pub async fn index(
         .filter(|user| user.id != account.user.id && !user.is_disabled)
         .map(views::person)
         .collect();
-    let groups = cloud
-        .groups
-        .list()
+    let groups = groups_of(&cloud, Which::All)
         .await?
         .iter()
         .filter(|group| group.name.to_lowercase().contains(&query))

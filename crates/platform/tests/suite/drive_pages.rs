@@ -153,10 +153,11 @@ async fn a_chosen_entry_shows_what_the_person_asking_holds_and_calls_it() {
 }
 
 async fn a_rule_for_a_group_of(env: &Env, person: i64) {
-    let group = env.cloud.groups.create("keepers").await.unwrap().id;
-    env.cloud
-        .groups
-        .set_members(group, &[person])
+    let group = acloud_core::testing::groups::create(&env.cloud, "keepers")
+        .await
+        .unwrap()
+        .id;
+    acloud_core::testing::groups::set_members(&env.cloud, group, &[person])
         .await
         .unwrap();
     let fields = RuleFields {
