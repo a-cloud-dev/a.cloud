@@ -326,6 +326,11 @@ test = "server/tests/nextcloud :: status_php_reports_the_installation"
 differs = "The version is 35.0.4.1 to match the current client generation; upstream checkout is 36 dev"
 
 [[server]]
+behaviour = "/index.php/204 and /204 answer 204 without a body. The Android app asks before every upload and every opening of a file outside a metered network, and takes any other answer for a missing connection; the desktop client asks to learn that a lost server is back"
+upstream = "core/Controller/WalledGardenController.php; nextcloud/android ConnectivityServiceImpl.kt (isInternetWalled); nextcloud/desktop src/gui/accountstate.cpp (slotCheckServerAvailibility)"
+test = "server/tests/nextcloud_reads :: a_client_that_asks_whether_it_reaches_the_server_gets_204"
+
+[[server]]
 behaviour = "cloud/capabilities answers on /ocs/v1.php (statuscode 100) and /ocs/v2.php (200) and advertises only dav chunking 1.0, undelete, link and user/group sharing"
 upstream = "apps/files_sharing/lib/Capabilities.php; apps/dav/lib/Capabilities.php; apps/files/lib/Capabilities.php"
 test = "server/tests/nextcloud :: capabilities_answer_on_both_ocs_versions_without_unserved_features"

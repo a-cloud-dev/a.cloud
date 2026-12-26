@@ -1,5 +1,9 @@
 # web: state of the work
 
+**A fault for the release, mended with this push: the Android app does not upload.** Before every upload and every opening of a file outside a metered network the app asks `GET /index.php/204` (`ConnectivityServiceImpl.kt`, `isInternetWalled`). Anything but 204 counts as "no internet", and a.cloud answered 404: automatic uploads never start on Wi-Fi. The desktop client asks the same address to notice that a lost server is back. Both `/index.php/204` and `/204` now answer 204, closed by the switch like the rest. Seen red. Found in the sources of the clients (android 14d0a9fd, desktop e03d390c), not with a real phone: I have none here.
+
+**Since ba6a39a0:** a phone ends at 767 px everywhere (87b2ff85; pictures of eleven pages at 740 px before and after looked at: bottom bar, search as a button, nothing overflows), the text of the switch names calendars and contacts (65f46180). 04432337 and ba6a39a0 changed two rows of `AGENTS.md` before I read that the file is yours; nothing more from me there.
+
 Order of 26 December, 11:50 UTC: the package `nextcloud`. Branch `platform2/nextcloud`, cut from 179cd08d (`platform2/core-split` 9610cc54 with my two parts of the server and 8c96a912). The orders before it are in this file at 179cd08d.
 
 **1. The empty crate and the switch:** done.
