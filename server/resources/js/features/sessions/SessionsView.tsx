@@ -35,7 +35,6 @@ export function SessionsView({ sessions, apps }: { sessions: SessionView[]; apps
             title={t('sessions.confirmOthers.title')}
             description={t('sessions.confirmOthers.body')}
             confirmLabel={t('sessions.endOthers')}
-            cancelLabel={t('common.cancel')}
             onCancel={() => setAsk(null)}
             onConfirm={() => router.delete('/account/sessions', { preserveScroll: true, onFinish: () => setAsk(closes(ask)) })}
           />
@@ -73,7 +72,6 @@ export function SessionsView({ sessions, apps }: { sessions: SessionView[]; apps
             title={t('sessions.confirmApps.title')}
             description={t('sessions.confirmApps.body')}
             confirmLabel={t('sessions.endAllApps')}
-            cancelLabel={t('common.cancel')}
             onCancel={() => setAsk(null)}
             onConfirm={() => router.delete('/account/apps', { preserveScroll: true, onFinish: () => setAsk(closes(ask)) })}
           />

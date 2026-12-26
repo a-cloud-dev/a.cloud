@@ -19,7 +19,7 @@ export function AppFilesView({ given }: { given: GivenFileView[] }) {
   const takeBack = (one: GivenFileView) =>
     router.delete(`/account/app-files/${one.plugin}/${one.node}`, { preserveScroll: true, only: ['given'], onSuccess: () => notify(t('account.appFiles.takenBack')) })
   return (
-    <AccountPage title={t('account.appFiles.title')} lead={t('account.appFiles.lead')}>
+    <AccountPage title={t('account.appFiles.title')} tab={t('account.nav.appFiles')} lead={t('account.appFiles.lead')}>
       <Card title={t('account.nav.appFiles')}>
         {given.length === 0 ? (
           <p className="text-sm text-muted-foreground">{t('account.appFiles.empty')}</p>

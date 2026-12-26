@@ -29,7 +29,6 @@ export function FactorsCard({ id, name, factors }: { id: number; name: string; f
           title={t('admin.user.resetFactorsTitle', { name })}
           description={t('admin.user.resetFactorsBody')}
           confirmLabel={t('admin.user.resetFactors')}
-          cancelLabel={t('common.cancel')}
           onCancel={() => setConfirming(false)}
           onConfirm={() => {
             router.delete(`/admin/users/${id}/second-factor`, keep)
@@ -67,7 +66,6 @@ export function SessionsCard({ id, name, sessions }: { id: number; name: string;
           title={t('admin.user.endAllTitle', { name })}
           description={t('admin.user.endAllBody')}
           confirmLabel={t('admin.user.endAll')}
-          cancelLabel={t('common.cancel')}
           onCancel={() => setConfirming(false)}
           onConfirm={() => {
             router.delete(`/admin/users/${id}/sessions`, keep)

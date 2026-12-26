@@ -38,7 +38,7 @@ export function Overlays() {
           <ToolbarButton icon={SheetIcon} label="Table size" menu onClick={(event) => setGridAnchor(event.currentTarget)} />
         </Row>
         <Popover target={colorAnchor} onOpenChange={() => setColorAnchor(null)} label="Colours" padding="roomy">
-          <ColorPicker value={color} documentColors={['#1a73e8', '#d93025']} resetLabel={de ? 'Zurücksetzen' : 'Reset'} documentLabel={de ? 'Im Dokument' : 'Document'} customLabel={de ? 'Eigene Farbe' : 'Custom'} addLabel={de ? 'Hinzufügen' : 'Add'} onPick={(next) => { setColor(next); setColorAnchor(null) }} />
+          <ColorPicker value={color} documentColors={['#1a73e8', '#d93025']} onPick={(next) => { setColor(next); setColorAnchor(null) }} />
         </Popover>
         <Popover target={gridAnchor} onOpenChange={() => setGridAnchor(null)} label="Table size" padding="roomy">
           <GridPicker caption={(rows, columns) => `${rows} × ${columns}`} onPick={() => setGridAnchor(null)} />
@@ -58,10 +58,10 @@ export function Overlays() {
           <Button variant="outlined" onClick={() => setOpened('drawer')}>Open drawer</Button>
           <Button variant="outlined" onClick={() => setOpened('picker')}>Pick a file</Button>
         </Row>
-        <Dialog open={opened === 'dialog'} onOpenChange={close} title="Invite someone" description="They get a link by mail." closeLabel="Close" actions={<><Button onClick={close}>Cancel</Button><Button variant="filled" onClick={close}>Invite</Button></>}>
+        <Dialog open={opened === 'dialog'} onClose={close} title="Invite someone" description="They get a link by mail." cross="close" confirm={{ label: 'Invite', run: close }}>
           <TextField label="Mail address" />
         </Dialog>
-        <Drawer open={opened === 'drawer'} onOpenChange={close} title="Details" side="right"><p className="p-4 text-sm">Details on a narrow screen.</p></Drawer>
+        <Drawer open={opened === 'drawer'} onClose={close} title="Details" side="right"><p className="p-4 text-sm">Details on a narrow screen.</p></Drawer>
         {opened === 'picker' ? <FileNodePicker title="Attach a file" placeholder="Search your files" emptyText="No matching files" nothingYet="No files yet" search={async (query) => [{ id: 1, name: `${query}.pdf`, mime: 'application/pdf' }]} onPick={close} onClose={close} /> : null}
       </Cell>
       <Cell title="Tooltip">

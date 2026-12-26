@@ -1,4 +1,3 @@
-import { useForm } from '@inertiajs/react'
 import type { InstanceSettingsView } from '@/types/api'
 import { useT, type MessageKey } from '@/i18n'
 import { Button } from '@/ui/Button'
@@ -6,18 +5,17 @@ import { Card } from '@/ui/Card'
 import { SelectField, Switch, TextField } from '@/ui/Fields'
 import { Page } from '@/ui/Page'
 import { SettingRow } from '@/ui/SettingRow'
-import { notify } from '@/ui/dom/snackbar'
+import { useSettingsForm } from '@/ui/hooks/useSettingsForm'
 import { LogoField } from './LogoField'
 import { draftOf, expiryOf, type Draft } from './model'
 
 function Form({ settings }: { settings: InstanceSettingsView }) {
   const t = useT()
-  const { data, setData, put, errors, clearErrors, isDirty, processing } = useForm(draftOf(settings))
+  const { data, patch: merge, save, errors, clearErrors, isDirty, processing } = useSettingsForm<Draft>({ start: draftOf(settings), address: '/admin/settings', saved: t('admin.settings.saved') })
   const patch = (next: Partial<Draft>) => {
-    setData({ ...data, ...next })
+    merge(next)
     clearErrors()
   }
-  const save = () => put('/admin/settings', { preserveScroll: true, onSuccess: () => notify(t('admin.settings.saved')) })
   const field = (key: keyof Draft, message: MessageKey) => (errors[key] ? t(message) : undefined)
   return (
     <Page

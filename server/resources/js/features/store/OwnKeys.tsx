@@ -17,7 +17,7 @@ function OwnKey({ id, made }: { id: string; made: AdminKeyView }) {
       <p className="text-sm text-muted-foreground">{t('store.ownKeys.made', { date: format.dateTime(made.createdAt) })}</p>
       <CopyField label={t('store.ownKeys.public')} value={made.public} copyLabel={t('store.ownKeys.copy')} copiedLabel={t('store.ownKeys.copied')} failedLabel={t('store.ownKeys.copyFailed')} />
       {asking ? (
-        <InlineConfirm title={t('store.ownKeys.deleteTitle', { name: made.label })} description={t('store.ownKeys.deleteHint')} confirmLabel={t('store.ownKeys.delete')} cancelLabel={t('store.keys.cancel')} onConfirm={remove} onCancel={() => setAsking(false)} />
+        <InlineConfirm title={t('store.ownKeys.deleteTitle', { name: made.label })} description={t('store.ownKeys.deleteHint')} confirmLabel={t('store.ownKeys.delete')} onConfirm={remove} onCancel={() => setAsking(false)} />
       ) : (
         <div>
           <Button variant="text" aria-label={`${t('store.ownKeys.delete')}: ${made.label}`} onClick={() => setAsking(true)}>

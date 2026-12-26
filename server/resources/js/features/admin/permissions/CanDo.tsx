@@ -1,5 +1,6 @@
 import { useState } from 'react'
 import { httpApi } from '@/http/client'
+import { useRequest } from '@/http/useRequest'
 import { useT } from '@/i18n'
 import { Callout } from '@/ui/Callout'
 import { Card } from '@/ui/Card'
@@ -8,21 +9,20 @@ import type { IamAccessCheckView } from '@/types/api'
 import { DecisionSteps, VerdictChip } from './DecisionSteps'
 import { parseKey, type Data } from './model'
 import { ActionPick, PersonPick, ResourcePick, firstResource } from './pickers'
-import { useAsk } from './useAsk'
 
 type Choice = { person: string; action: string; resource: string }
 
 export function CanDo({ data, onRule }: { data: Data; onRule: (id: number) => void }) {
   const t = useT()
   const [choice, setChoice] = useState<Choice>({ person: '', action: '', resource: '' })
-  const { result, error, busy, ask, reset } = useAsk<IamAccessCheckView>()
+  const { result, error, busy, run, reset } = useRequest<IamAccessCheckView>()
   function pick(patch: Partial<Choice>): void {
     const next = { ...choice, ...patch }
     if (patch.action !== undefined) next.resource = firstResource(data, patch.action)
     setChoice(next)
     const resource = parseKey(next.resource)
     if (!next.person || !next.action || !resource) return reset()
-    void ask(() => httpApi.checkAccess({ userId: Number(next.person), action: next.action, resource }))
+    void run(() => httpApi.checkAccess({ userId: Number(next.person), action: next.action, resource }))
   }
   return (
     <Card title={t('admin.permissions.can.title')} description={t('admin.permissions.can.body')}>

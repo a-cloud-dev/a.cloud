@@ -16,7 +16,7 @@ beforeEach(async () => {
   host = document.createElement('div')
   document.body.append(host)
   root = createRoot(host)
-  await act(async () => root.render(<Board label="Work" help="Help" announce={() => ''} columns={columns} cards={[]} onAdd={() => undefined} onQuickAdd={added} />))
+  await act(async () => root.render(<Board label="Work" columns={columns} cards={[]} onAdd={() => undefined} onQuickAdd={added} />))
 })
 
 afterEach(async () => {

@@ -61,8 +61,6 @@ export const deCore: Record<keyof typeof enCore, string> = {
   'plugin.list.up': 'Nach oben',
   'plugin.list.down': 'Nach unten',
   'plugin.list.moveTo': 'Nach {list} verschieben',
-  'plugin.name.save': 'Speichern',
-  'plugin.name.cancel': 'Abbrechen',
   'plugin.tree.expand': 'Aufklappen',
   'plugin.tree.collapse': 'Zuklappen',
   'plugin.tree.untitled': 'Ohne Titel',

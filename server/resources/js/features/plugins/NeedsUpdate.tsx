@@ -1,4 +1,4 @@
-import { Head, usePage } from '@inertiajs/react'
+import { usePage } from '@inertiajs/react'
 import { useAppLookup } from '@/apps/installed'
 import { useT } from '@/i18n'
 import { Button } from '@/ui/Button'
@@ -10,8 +10,7 @@ export function NeedsUpdate({ plugin }: { plugin: string }) {
   const isAdmin = usePage().props.me?.isAdmin === true
   const name = useAppLookup()(plugin).name
   return (
-    <Page>
-      <Head title={name} />
+    <Page tab={name}>
       <Empty
         role="status"
         title={t('plugin.outdated.title', { name })}

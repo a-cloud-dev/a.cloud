@@ -2,6 +2,7 @@ import { useState } from 'react'
 import { Form, router } from '@inertiajs/react'
 import type { ChallengeView } from '@/types/api'
 import { identityApi } from '@/http/identity'
+import { useRequest } from '@/http/useRequest'
 import { useT } from '@/i18n'
 import { serverError } from '@/i18n/serverErrors'
 import { Button } from '@/ui/Button'
@@ -17,15 +18,12 @@ export function ChallengeForm({ challenge }: { challenge: ChallengeView }) {
   const t = useT()
   const [choice, setMethod] = useState<Method | null>(null)
   const method: Method = choice ?? (challenge.hasTotp ? 'code' : challenge.hasPasskey ? 'passkey' : 'recovery')
-  const [failed, setFailed] = useState(false)
-  const signInWithPasskey = async () => {
-    try {
+  const { error, run } = useRequest()
+  const signInWithPasskey = () =>
+    run(async () => {
       const credential = await getPasskey(await identityApi.challengeOptions())
       router.post('/login/challenge/passkey', credential)
-    } catch {
-      setFailed(true)
-    }
-  }
+    })
   return (
     <AuthLayout title={t('challenge.title')} subtitle={t(method === 'passkey' ? 'challenge.subtitle.passkey' : method === 'recovery' ? 'challenge.subtitle.recovery' : 'challenge.subtitle.code')}>
       <SegmentedControl<Method>
@@ -41,7 +39,7 @@ export function ChallengeForm({ challenge }: { challenge: ChallengeView }) {
       />
       {method === 'passkey' ? (
         <div className="grid gap-3">
-          {failed ? <Callout tone="warning">{t('passkeys.failed')}</Callout> : null}
+          {error ? <Callout tone="warning">{t('passkeys.failed')}</Callout> : null}
           <Button variant="filled" block onClick={() => void signInWithPasskey()}>
             {t('challenge.passkey')}
           </Button>

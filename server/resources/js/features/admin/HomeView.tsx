@@ -21,7 +21,7 @@ export function HomeView({ stats }: { stats: SystemStats }) {
   const t = useT()
   const format = useFormat()
   return (
-    <Page title={t('admin.home.title')} lead={t('admin.home.lead')}>
+    <Page title={t('admin.home.title')} tab={t('app.admin')} lead={t('admin.home.lead')}>
       <Group title={t('admin.home.people')}>
         <StatTile icon={UserIcon} label={t('admin.stats.users')} value={format.number(stats.users)} href="/admin/users" />
         <StatTile icon={UserCogIcon} label={t('admin.stats.admins')} value={format.number(stats.admins)} />

@@ -22,7 +22,7 @@ export function FilesHome({ home }: { home: Home }) {
   const entries = [...home.folders, ...home.files.map((file) => file.entry)]
   const { folders, files } = filterSuggestions(home, filters, now)
   return (
-    <Page title={t('files.home.title')}>
+    <Page title={t('files.home.title')} tab={t('nav.home')}>
       <div>
         <div className="mb-4">
           <SearchBox />

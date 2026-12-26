@@ -12,8 +12,7 @@ export function RemoteDialog({ session, node, children }: PartProps<'Dialog'>) {
   return (
     <Dialog
       open={props.open && (dismissed === null || session.sequence() > dismissed)}
-      onOpenChange={(open) => {
-        if (open) return
+      onClose={() => {
         sends(session, node)('close')?.()
         setDismissed(session.sequence())
       }}

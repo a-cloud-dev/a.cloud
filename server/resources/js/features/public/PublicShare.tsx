@@ -1,4 +1,4 @@
-import { Form, Link, router, usePage } from '@inertiajs/react'
+import { Form, Head, Link, router, usePage } from '@inertiajs/react'
 import { Suspense, type ReactNode } from 'react'
 import type { FileEntry, FolderView, PublicShare as PublicShareData } from '@/types/api'
 import { urls } from '@/http/url'
@@ -56,6 +56,7 @@ export function PublicShare({ share, view }: Props) {
   if (needsPassword || !entry) {
     return (
       <div className="flex min-h-dvh flex-col bg-background text-foreground">
+        <Head title={entry?.name ?? 'a.cloud'} />
         <Header title={t('public.protected')} />
         <main className="flex flex-1 flex-col items-center gap-4 p-6">
           <div className="mt-12 flex flex-col items-center gap-2 text-center">
@@ -83,6 +84,7 @@ export function PublicShare({ share, view }: Props) {
   const viewerItems = rows.filter((row) => !row.isDir)
   return (
     <div className="flex min-h-dvh flex-col bg-background text-foreground">
+      <Head title={entry.name} />
       <Header title={entry.name} owner={entry.owner.displayName}>
         {!entry.isDir ? (
           <Button variant="filled" icon={DownloadIcon} href={urls.publicContent(token, entry.id, true)} download>

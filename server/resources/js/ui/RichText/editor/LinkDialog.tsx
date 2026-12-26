@@ -15,8 +15,7 @@ export function LinkDialog({ initial, canRemove, onApply, onRemove, onClose }: P
   const invalid = value.trim().length > 0 && href === null
   return (
     <Dialog
-      open
-      onOpenChange={(open) => (open ? undefined : onClose())}
+      onClose={onClose}
       title={t('rt.link.title')}
       width={460}
       actions={
@@ -27,7 +26,7 @@ export function LinkDialog({ initial, canRemove, onApply, onRemove, onClose }: P
             </Button>
           ) : null}
           <Button variant="text" onClick={onClose}>
-            {t('rt.cancel')}
+            {t('common.cancel')}
           </Button>
           <Button variant="filled" disabled={href === null} onClick={() => (href ? onApply(href) : undefined)}>
             {t('rt.apply')}

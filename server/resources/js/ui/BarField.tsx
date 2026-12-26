@@ -75,7 +75,6 @@ export function BarField({ placeholder, value, onChange, onEnter, onEverywhere, 
         inputRef={inputRef}
         label={placeholder}
         placeholder={placeholder}
-        clearLabel={t('search.clear')}
         value={value}
         onChange={(text) => {
           onChange(text)

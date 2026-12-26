@@ -1,4 +1,5 @@
 import type { KeyboardEvent, PointerEvent } from 'react'
+import { useT } from '@/i18n'
 import { cn } from '../shadcn/utils'
 import { Days } from './Days'
 import { rangeText, type Drag, type TimelineFormat, type TimelineRow } from './types'
@@ -17,7 +18,6 @@ type Props = {
   draft: boolean
   drawing: boolean
   format: TimelineFormat
-  drawLabel: string
   describedBy: string
   movable: boolean
   linkable: boolean
@@ -41,7 +41,8 @@ function Handle({ edge, onDown }: { edge: 'start' | 'end'; onDown: Props['onDown
   )
 }
 
-export function Track({ row, span, from, dayWidth, column, active, targeted, draft, drawing, format, drawLabel, describedBy, movable, linkable, onDown, onKey, onCreate, onOpen, onBlur }: Props) {
+export function Track({ row, span, from, dayWidth, column, active, targeted, draft, drawing, format, describedBy, movable, linkable, onDown, onKey, onCreate, onOpen, onBlur }: Props) {
+  const t = useT()
   if (!span || drawing) {
     return movable ? (
       <>
@@ -54,7 +55,7 @@ export function Track({ row, span, from, dayWidth, column, active, targeted, dra
         <button
         type="button"
         data-focus={`${row.id}:bar`}
-        aria-label={drawLabel}
+        aria-label={t('plugin.timeline.draw', { title: row.title })}
         aria-describedby={describedBy}
         tabIndex={active ? 0 : -1}
         onPointerDown={(event) => onDown(event, 'draw')}

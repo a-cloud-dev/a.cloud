@@ -13,7 +13,7 @@ function entry(key: string, start: string, end: string, extra: Partial<ScheduleE
   return { key, title: `Entry ${key}`, start, end, allDay: false, color: 'blue', state: 'firm', editable: true, ...extra }
 }
 
-const base = { date: '2026-06-17', timeZone: 'Europe/Berlin', locale: 'en-GB' }
+const base = { date: '2026-06-17', timeZone: 'Europe/Berlin' }
 
 function blocks(html: string): Array<{ key: string; label: string; style: string }> {
   return [...html.matchAll(/<div role="button"[^>]*>/g)].map(([tag]) => ({
@@ -29,9 +29,9 @@ describe('ScheduleGrid', () => {
     const berlin = blocks(renderToStaticMarkup(<ScheduleGrid {...base} view="day" entries={entries} hourHeight={48} />))
     const tokyo = blocks(renderToStaticMarkup(<ScheduleGrid {...base} timeZone="Asia/Tokyo" view="day" entries={entries} hourHeight={48} />))
     expect(berlin).toHaveLength(1)
-    expect(berlin[0]?.label).toBe('Entry a, 10:00 – 11:30')
+    expect(berlin[0]?.label).toBe('Entry a, 10:00 AM – 11:30 AM')
     expect(berlin[0]?.style).toContain('top:480px')
-    expect(tokyo[0]?.label).toBe('Entry a, 17:00 – 18:30')
+    expect(tokyo[0]?.label).toBe('Entry a, 5:00 PM – 6:30 PM')
     expect(tokyo[0]?.style).toContain('top:816px')
   })
 

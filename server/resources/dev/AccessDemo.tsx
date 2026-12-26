@@ -25,7 +25,6 @@ export function AccessDemo({ isGerman, say }: { isGerman: boolean; say: Say }) {
       {view.isOpen ? (
         <AccessDialog
           title={texts.title}
-          locale={language}
           state="ready"
           roles={[{ value: 'viewer', label: texts.viewer }, { value: 'editor', label: texts.editor }]}
           owner={{ key: 'me', name: 'Mia Example', picture: 'person' }}

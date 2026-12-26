@@ -1,16 +1,9 @@
-import { Head } from '@inertiajs/react'
+import type { ComponentProps } from 'react'
 import HomeLayout from '@/layouts/HomeLayout'
-import { HomePage, type AgendaEntry, type HomeView } from '@/features/home'
-import { useT } from '@/i18n'
+import { HomePage } from '@/features/home/HomePage'
 
-export default function Home({ home, agenda }: { home: HomeView; agenda?: AgendaEntry[] }) {
-  const t = useT()
-  return (
-    <>
-      <Head title={t('home.title')} />
-      <HomePage home={home} agenda={agenda} />
-    </>
-  )
+export default function Home(props: ComponentProps<typeof HomePage>) {
+  return <HomePage {...props} />
 }
 
 Home.layout = HomeLayout

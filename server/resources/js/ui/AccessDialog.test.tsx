@@ -10,7 +10,6 @@ const nothing = () => undefined
 const base: AccessDialogProps = {
   title: 'Share',
   state: 'ready',
-  locale: 'en',
   roles: [
     { value: 'read', label: 'Reader' },
     { value: 'write', label: 'Writer' },
@@ -52,7 +51,7 @@ describe('AccessDialog', () => {
 })
 
 describe('link access', () => {
-  const show = (link: AccessLink) => renderToStaticMarkup(<LinkAccess link={link} roles={base.roles} locale="en" onChange={nothing} />)
+  const show = (link: AccessLink) => renderToStaticMarkup(<LinkAccess link={link} roles={base.roles} onChange={nothing} />)
 
   test('a closed link shows no settings, an open one shows role, expiry and password', () => {
     const closed = show({ isOpen: false, role: 'read', expires: null, hasPassword: false })

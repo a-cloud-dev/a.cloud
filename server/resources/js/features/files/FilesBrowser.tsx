@@ -1,6 +1,6 @@
 import { Suspense, lazy, useReducer, useRef, useState } from 'react'
 import { flushSync } from 'react-dom'
-import { router, usePage } from '@inertiajs/react'
+import { Head, router, usePage } from '@inertiajs/react'
 import type { Crumb, FileEntry } from '@/types/api'
 import { urls } from '@/http/url'
 import { useT } from '@/i18n'
@@ -158,6 +158,7 @@ export function FilesBrowser({ source }: { source: BrowserSource }) {
 
   return (
     <div className="flex h-full min-h-0">
+      <Head title={folder && crumbs.length > 1 ? folder.name : title} />
       <div className="flex min-w-0 flex-1 flex-col">
         <Toolbar
           lead={lead}

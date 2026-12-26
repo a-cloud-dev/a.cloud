@@ -1,5 +1,4 @@
 import { useState, type ReactElement } from 'react'
-import { useT } from '@/i18n'
 import { glyph, type LucideIcon } from '../Icon'
 import { Popover } from '../Popover'
 import { cn } from '../shadcn/utils'
@@ -17,7 +16,6 @@ type Props = {
 }
 
 export function ColorButton({ label, icon, value, disabled, documentColors, roving, onPick }: Props) {
-  const t = useT()
   const [anchor, setAnchor] = useState<HTMLElement | null>(null)
   return (
     <>
@@ -39,10 +37,6 @@ export function ColorButton({ label, icon, value, disabled, documentColors, rovi
         <ColorPicker
           value={value}
           documentColors={anchor ? documentColors?.() : undefined}
-          resetLabel={t('rt.picker.none')}
-          documentLabel={t('rt.picker.document')}
-          customLabel={t('rt.picker.custom')}
-          addLabel={t('rt.picker.add')}
           onPick={(color) => {
             setAnchor(null)
             onPick(color)

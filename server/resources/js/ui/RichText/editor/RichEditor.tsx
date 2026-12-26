@@ -5,7 +5,7 @@ import { cn } from '../../cn'
 import { notifyError } from '../../dom/snackbar'
 import { useSessionGuard } from './useSessionGuard'
 import { later } from '../../timers'
-import { insertChildList, insertPageLink, typeText } from '../blocks/blocks'
+import { insertPageLink, typeText } from '../blocks/blocks'
 import { insertImageBlock } from '../commands/image'
 import type { RichEngine } from '../engine/richEngine'
 import { Surface } from '../engine/Surface'
@@ -53,7 +53,6 @@ export function RichEditor({ rich, editable, notice, sources = {}, feed, compact
   const actions: SlashActions = {
     status: () => setDialog('status'),
     due: () => setDialog('due'),
-    children: rich.hasChildren ? () => void engine.exec(insertChildList()) : undefined,
     mention: sources.people || feed ? () => void engine.exec(typeText('@')) : undefined,
     page: sources.pages ? () => void engine.exec(typeText('[[')) : undefined,
     file: sources.files ? () => setDialog('file') : undefined,

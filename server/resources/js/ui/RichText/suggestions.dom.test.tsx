@@ -84,8 +84,8 @@ describe.each([['the small field', field], ['the page editor', page]])('suggesti
   })
 
   test('escape closes the list, not the dialog around it, and the next one is for the page', async () => {
-    const closed = vi.fn<(open: boolean) => void>()
-    const editor = await open(<Dialog open title="Note" onOpenChange={closed}>{element}</Dialog>)
+    const closed = vi.fn<() => void>()
+    const editor = await open(<Dialog title="Note" onClose={closed}>{element}</Dialog>)
     await editor.write('@A')
     expect(options()).toHaveLength(2)
 
@@ -94,7 +94,7 @@ describe.each([['the small field', field], ['the page editor', page]])('suggesti
     expect(closed).not.toHaveBeenCalled()
 
     await editor.press('Escape')
-    expect(closed).toHaveBeenCalledWith(false)
+    expect(closed).toHaveBeenCalledOnce()
   })
 })
 
