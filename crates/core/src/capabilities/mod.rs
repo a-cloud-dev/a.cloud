@@ -19,6 +19,7 @@ mod notices;
 mod outgoing;
 mod own_keys;
 mod peers;
+mod pending;
 mod reservations;
 mod secret_admin;
 mod secrets;
@@ -142,6 +143,7 @@ pub struct Capabilities {
     allowance: allowance::Allowance,
     db: PgPool,
     reservations: reservations::Reservations,
+    declarations: settings::Declarations,
     blobs: Option<std::sync::Arc<crate::Blobs>>,
     vault: Option<std::sync::Arc<dyn sql::SecretVault>>,
     files: Option<crate::files::Files>,
@@ -156,6 +158,7 @@ impl Capabilities {
             db,
             allowance: allowance::Allowance::default(),
             reservations: reservations::Reservations::default(),
+            declarations: settings::Declarations::default(),
             blobs: None,
             vault: None,
             files: None,

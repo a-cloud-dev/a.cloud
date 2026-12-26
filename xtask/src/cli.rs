@@ -1,10 +1,10 @@
 use crate::error::{Error, Result};
 use crate::repo::Repo;
-use crate::{bench, ci, drift, search_bench, smoke, verify};
+use crate::{bench, ci, drift, licences, search_bench, smoke, verify};
 use std::io::Write;
 use std::path::{Path, PathBuf};
 
-const USAGE: &str = "usage:\n  cargo xtask verify [--rules plugin] [--only <check>] [--strict] [--root <dir>]\n  cargo xtask ci [--changed <ref>] [--title <pr title>] [--jobs <n>] [--linux] [--root <dir>]\n  cargo xtask ci-db start|stop|status\n  cargo xtask ci-linux [<command>...]\n  cargo xtask pr-title <title>\n  cargo xtask plugin-deps\n  cargo xtask smoke <url> [--user <name> --password <secret> | --create-admin]\n  cargo xtask bench <url> --user <name> --password <secret> [--megabytes 512] [--runs 3]\n  cargo xtask search-bench [--chunks 100000]\n  cargo xtask nextcloud-drift [--ref <branch|tag>] [--release]";
+const USAGE: &str = "usage:\n  cargo xtask verify [--rules plugin] [--only <check>] [--strict] [--root <dir>]\n  cargo xtask ci [--changed <ref>] [--title <pr title>] [--jobs <n>] [--linux] [--root <dir>]\n  cargo xtask ci-db start|stop|status\n  cargo xtask ci-linux [<command>...]\n  cargo xtask licences\n  cargo xtask pr-title <title>\n  cargo xtask plugin-deps\n  cargo xtask smoke <url> [--user <name> --password <secret> | --create-admin]\n  cargo xtask bench <url> --user <name> --password <secret> [--megabytes 512] [--runs 3]\n  cargo xtask search-bench [--chunks 100000]\n  cargo xtask nextcloud-drift [--ref <branch|tag>] [--release]";
 
 const SWITCHES: [&str; 4] = ["create-admin", "linux", "release", "strict"];
 
@@ -146,6 +146,7 @@ pub fn dispatch(raw: &[String], out: &mut impl Write) -> Result<bool> {
         }
         "pr-title" => pr_title(&args, out),
         "plugin-deps" => ci::checks::plugin_deps(&ci::env::Env::new(&root), out),
+        "licences" => licences::write(&Repo::new(root), out),
         "smoke" => smoke_command(&args, out),
         "bench" => bench_command(&args, out),
         "search-bench" => search_bench::run(&root, args.value("chunks"), out),

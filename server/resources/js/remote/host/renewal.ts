@@ -1,6 +1,6 @@
 import type { Tree } from '@a-cloud/ui/check'
-import { isWriting, watchWriting } from '@/ui/hooks/writing'
-import { frameWrittenUntil, subscribeFrameWriting } from '@/ui/hooks/frameWriting'
+import { isWriting, watchWriting } from '@/ui/dom/writing'
+import { frameWrittenUntil, subscribeFrameWriting } from '@/ui/dom/frameWriting'
 import { later } from '@/ui/timers'
 import type { PluginRef, Session } from './session.ts'
 import { holdsWords, subscribeWords } from './words.ts'

@@ -1,0 +1,136 @@
+use std::collections::BTreeMap;
+use std::io::Write;
+use std::time::Duration;
+
+use acloud_core::Cloud;
+use acloud_core::capabilities::Capabilities;
+use acloud_core::plugins::DEFAULT_COMPONENT_SCOPE;
+use acloud_core::secret::unix_now;
+use app::support::Account;
+use laravel::testing::prelude::*;
+use serde_json::json;
+
+use crate::component_http::fixtures::Fixture;
+use crate::component_http::store_world::{Release, Shelf, release};
+use crate::component_http::world::{Database, World};
+
+mod files;
+mod kinds;
+mod pages;
+mod proxy;
+mod searches;
+
+use kinds::Counts;
+use proxy::Proxy;
+
+const PLUGIN: &str = "measured";
+const ITEMS: &[u8] = include_bytes!("../../fixtures/components/sql/measured_items.sql");
+const LONGER_THAN_EVERY_CACHE: Duration = Duration::from_millis(5300);
+const PAGE: &str = r#"{"name":"Measured","icon":"folder","nav":[]}"#;
+const SCOPES: &str = r#""acloud:platform/identity", "acloud:platform/authorization",
+    "acloud:platform/sql", "acloud:platform/config", "acloud:platform/search",
+    "acloud:platform/files""#;
+const SECTIONS: &str = "[config.instance.greeting]\ntype = \"text\"\ndefault = \"hello\"\n\
+    [[resources]]\nkind = \"item\"\nactions = [\"share\", \"edit\"]\n";
+
+struct Counted {
+    world: World,
+    proxy: Proxy,
+    _shelf: Option<Shelf>,
+}
+
+async fn behind_a_proxy() -> (World, Proxy) {
+    let mut database = Database::new().await;
+    let (proxy, url) = Proxy::before(&database.url).await;
+    database.url = url;
+    (World::on(database, &[]).await, proxy)
+}
+
+fn measured() -> Release {
+    let mut release = release(PLUGIN, "1.0.0", Fixture::Measured);
+    release.scopes = SCOPES;
+    release.sections = SECTIONS;
+    release.assets.push(("page/page.js", b"export {}".to_vec()));
+    release.assets.push(("page/page.json", PAGE.into()));
+    release
+        .assets
+        .push(("migrations/0001_items.sql", ITEMS.to_vec()));
+    release
+}
+
+impl Counted {
+    async fn with_the_app() -> Self {
+        let (world, proxy) = behind_a_proxy().await;
+        let shelf = Shelf::open().await;
+        shelf.publish(&[measured()]);
+        world.subscribe(&shelf).await;
+        world.take_offer(PLUGIN).await;
+        Self {
+            world,
+            proxy,
+            _shelf: Some(shelf),
+        }
+    }
+
+    async fn get(&self, account: &Account, path: &str, headers: &[(&str, &str)]) -> String {
+        let mut request = self
+            .world
+            .app
+            .get(path)
+            .acting_as(account)
+            .header("x-acloud-zone", "admin");
+        for (name, value) in headers {
+            request = request.header(name, *value);
+        }
+        let response = request.await;
+        response.assert_ok();
+        response.text()
+    }
+
+    async fn count(&self, path: &str, headers: &[(&str, &str)], expected: &str) -> Counts {
+        let account = &self.world.member;
+        self.get(account, path, headers).await;
+        tokio::time::sleep(LONGER_THAN_EVERY_CACHE).await;
+        self.proxy.quiet().await;
+        self.proxy.take();
+        let begun = std::time::Instant::now();
+        let answer = self.get(account, path, headers).await;
+        let taken = begun.elapsed();
+        self.proxy.quiet().await;
+        let counts = Counts::of(&self.proxy.take());
+        assert!(answer.contains(expected), "{path}: {answer}");
+        writeln!(std::io::stdout(), "{path}\n{counts}  in {taken:?}").expect("the table");
+        counts
+    }
+
+    async fn call(&self, path: &str, expected: &str) -> Counts {
+        let path = format!("{path}?call");
+        self.count(&path, &[("x-plugin-call", "1")], expected).await
+    }
+
+    async fn seed(&self) {
+        let response = self
+            .world
+            .app
+            .post(format!("/apps/{PLUGIN}/seed?call"))
+            .acting_as(&self.world.member)
+            .header("x-acloud-zone", "admin")
+            .header("x-plugin-call", "1")
+            .header("content-type", "application/json")
+            .json(json!({}))
+            .await;
+        response.assert_ok();
+        let cloud = self.world.app.resolve::<Cloud>().await;
+        Capabilities::new(cloud.db.clone())
+            .prepare_work(DEFAULT_COMPONENT_SCOPE, unix_now() * 1_000_000)
+            .await
+            .expect("the entries of the app");
+        cloud.search.index_now().await.expect("the index");
+    }
+}
+
+pub type Bounds = BTreeMap<&'static str, usize>;
+
+fn bounds(entries: &[(&'static str, usize)]) -> Bounds {
+    entries.iter().copied().collect()
+}

@@ -1,15 +1,13 @@
 import { use, type ChangeEvent } from 'react'
-import type { PropsOf } from '@a-cloud/ui/contract'
 import { CommitInput } from '@/ui/CommitInput'
 import { useCommitting } from '@/ui/hooks/useCommitting'
 import { Checkbox, TextareaField, TextField } from '@/ui/Fields'
 import { useDraft } from './draft.ts'
 import { InProperty } from './property.ts'
-import type { Session } from './session.ts'
+import type { PartProps } from './part.ts'
 
-type Bound<K extends 'TextField' | 'Checkbox'> = { session: Session; id: number; props: PropsOf<K>; events: readonly string[] }
-
-export function RemoteTextField({ session, id, props, events }: Bound<'TextField'>) {
+export function RemoteTextField({ session, node }: PartProps<'TextField'>) {
+  const { id, props, events } = node
   const inProperty = use(InProperty)
   const changes = events.includes('change')
   const commits = events.includes('commit')
@@ -42,7 +40,8 @@ export function RemoteTextField({ session, id, props, events }: Bound<'TextField
   )
 }
 
-export function RemoteCheckbox({ session, id, props, events }: Bound<'Checkbox'>) {
+export function RemoteCheckbox({ session, node }: PartProps<'Checkbox'>) {
+  const { id, props, events } = node
   const [checked, change] = useDraft(session, id, props.checked, events.includes('change'))
   return <Checkbox label={props.label} checked={checked} disabled={props.disabled} onChange={(event) => change(event.currentTarget.checked)} />
 }

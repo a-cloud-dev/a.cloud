@@ -13,10 +13,6 @@ export function draftOf(settings: InstanceSettingsView): Draft {
   }
 }
 
-export function isDirty(draft: Draft, saved: InstanceSettingsView): boolean {
-  return JSON.stringify(draft) !== JSON.stringify(draftOf(saved))
-}
-
 export function expiryOf(text: string): number {
   const days = Number.parseInt(text, 10)
   return Number.isFinite(days) ? Math.min(Math.max(days, 0), 3650) : 0

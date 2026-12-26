@@ -14,11 +14,12 @@ type Props = {
   emptyText: string
   onPick: (index: number) => void
   onHover?: (index: number) => void
+  onClose: () => void
 }
 
-export function SuggestMenu({ open, rect, label, items, active, emptyText, onPick, onHover }: Props) {
+export function SuggestMenu({ open, rect, label, items, active, emptyText, onPick, onHover, onClose }: Props) {
   return (
-    <Popover focus="keep" open={open} target={rect} role="listbox" size="menu" padding="list" label={label}>
+    <Popover focus="keep" open={open} onOpenChange={onClose} target={rect} role="listbox" size="menu" padding="list" label={label}>
       {items.length === 0 ? <p className="px-2 py-2 text-sm text-muted-foreground">{emptyText}</p> : null}
       {items.map((item, index) => (
         <div key={item.id}>

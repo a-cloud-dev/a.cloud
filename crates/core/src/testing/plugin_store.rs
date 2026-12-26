@@ -252,3 +252,15 @@ pub async fn put_key<'e>(db: impl PgExecutor<'e>, plugin: &str, name: &str) -> R
     .await?;
     Ok(())
 }
+
+pub async fn redeclare_default(db: &sqlx::PgPool, name: &str, default: &str) -> Result<()> {
+    sqlx::query(
+        "UPDATE plugin_component_artifacts SET manifest_json =
+         jsonb_set(manifest_json, ARRAY['config', 'instance', $1, 'default'], to_jsonb($2::text))",
+    )
+    .bind(name)
+    .bind(default)
+    .execute(db)
+    .await?;
+    Ok(())
+}

@@ -1,8 +1,7 @@
 import { createContext, useContext } from 'react'
 import type { Formatter } from './format'
-import type { ScheduleLabels } from './types'
 
-export type ScheduleText = { fmt: Formatter; labels: ScheduleLabels; zone: string }
+export type ScheduleText = { fmt: Formatter; zone: string }
 
 export const ScheduleTextContext = createContext<ScheduleText | null>(null)
 

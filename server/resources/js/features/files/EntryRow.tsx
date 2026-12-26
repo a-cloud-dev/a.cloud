@@ -1,4 +1,3 @@
-import { useReveal } from '@/ui/hooks/useReveal'
 import { usePage } from '@inertiajs/react'
 import type { FileEntry } from '@/types/api'
 import { useFormat, useT } from '@/i18n'
@@ -10,7 +9,7 @@ import { RowCheck } from '@/ui/RowCheck'
 import { Menu, type MenuEntry, type MenuItemEntry } from '@/ui/Menu'
 import { useDropTarget } from '@/ui/hooks/dnd'
 import { cn } from '@/ui/cn'
-import { prefetchFolder, type EntryBinding } from './binding'
+import { dropPrefetch, prefetchFolder, type EntryBinding } from './binding'
 import { EllipsisVerticalIcon, StarIcon, UserPlusIcon, UsersIcon } from 'lucide-react'
 
 type Props = { entry: FileEntry; index: number; selected: boolean; active: boolean; binding: EntryBinding }
@@ -31,7 +30,6 @@ export function EntryRow({ entry, index, selected, active, binding }: Props) {
   const t = useT()
   const format = useFormat()
   const me = usePage().props.me
-  const reveal = useReveal<HTMLDivElement>(active)
   const drop = useDropTarget({ enabled: entry.isDir && binding.canDrop, onEntries: binding.onDropEntries, onFiles: binding.onDropFiles })
   const when = format.modified(entry.modifiedAt)
   const modifier = entry.modifiedBy ?? null
@@ -41,7 +39,6 @@ export function EntryRow({ entry, index, selected, active, binding }: Props) {
   return (
     <div
       id={`entry-${entry.id}`}
-      ref={reveal}
       role="row"
       aria-rowindex={index + 2}
       aria-selected={selected}
@@ -54,6 +51,7 @@ export function EntryRow({ entry, index, selected, active, binding }: Props) {
       onDragStart={binding.onDragStart}
       onDragEnd={binding.onDragEnd}
       onPointerEnter={() => prefetchFolder(entry)}
+      onPointerLeave={dropPrefetch}
       {...drop.bind}
       className={cn('group flex h-row cursor-default items-center border-b border-border text-sm', selected ? 'bg-selected' : 'hover:bg-accent', drop.isOver && 'ring-2 ring-inset ring-primary')}
     >

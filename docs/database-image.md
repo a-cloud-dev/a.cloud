@@ -2,6 +2,10 @@
 
 `ghcr.io/henryschwerdt/a.cloud-db` is PostgreSQL 17 (Alpine) with pgvector 0.8.1, built from `deploy/Dockerfile.db` by `.github/workflows/db-image.yml` for amd64 and arm64. The workflow starts the image with 1 GB, checks the tuning and the `vector` extension, and publishes `latest` and `17-pgvector0.8.1` from main and the version from a `v*` tag. While GitHub Actions is switched off (`docs/ci.md`) the workflow does not run: nothing is checked or published, and `cargo xtask ci` does not replace it.
 
+The image is built from the root of the repository (`docker build --file deploy/Dockerfile.db .`), because it carries `LICENSE`, `NOTICE` and `THIRD-PARTY-LICENCES.txt` in `/usr/local/share/licenses/a.cloud`, beside the licence of pgvector out of the archive it is built from.
+
+Apart from pgvector and the start script, everything in it comes unchanged from the official PostgreSQL image on Alpine Linux. Alpine contains packages under the GPL, BusyBox (GPL-2.0-only) among them. `THIRD-PARTY-LICENCES.txt` does not list the packages of Alpine, and the image has no source code of them. `docker run --rm --entrypoint apk <image> list --installed` shows each package with its licence; the sources are kept by Alpine at <https://gitlab.alpinelinux.org/alpine/aports>.
+
 At start `deploy/db-tune.sh` reads the container's memory limit (cgroup, else the host's memory) and starts PostgreSQL with:
 
 | Setting | Default | Override |

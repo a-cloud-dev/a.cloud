@@ -102,6 +102,7 @@ export const enFiles = {
   'toast.moved.other': '{n} items moved to “{folder}”',
   'toast.copied.one': 'Copy created',
   'toast.copied.other': '{n} copies created',
+  'toast.refused': 'Not done for {names}: {reason}',
   'upload.region': 'Uploads',
   'upload.uploading.one': 'Uploading 1 item',
   'upload.uploading.other': 'Uploading {n} items',

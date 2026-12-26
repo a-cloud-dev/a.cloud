@@ -1,10 +1,6 @@
-const HOOK_NAMES = new Set(['useState'])
-
-function isCallTo(node, names) {
-  if (node.type !== 'CallExpression') return false
-  const callee = node.callee
-  if (callee.type === 'Identifier') return names.has(callee.name)
-  return callee.type === 'MemberExpression' && callee.property.type === 'Identifier' && names.has(callee.property.name)
+function isUseState({ callee }) {
+  const name = callee.type === 'MemberExpression' ? callee.property : callee
+  return name.type === 'Identifier' && name.name === 'useState'
 }
 
 function walk(node, visitorKeys, visit) {
@@ -57,29 +53,14 @@ const stateDiscipline = {
     messages: {
       copiesProps:
         'useState must not copy props or page props. Read them directly, derive during render, use an uncontrolled input with defaultValue, or reset with `key`.',
-      chain: 'Three or more useState calls in one component: model it as a reducer or a typed state machine with a discriminated union.',
     },
   },
   create(context) {
     const allowParamState = context.options[0]?.allowParamState === true
-    const frames = []
-    const enter = (node) => frames.push({ node, count: 0 })
-    const exit = () => frames.pop()
     return {
-      FunctionDeclaration: enter,
-      'FunctionDeclaration:exit': exit,
-      FunctionExpression: enter,
-      'FunctionExpression:exit': exit,
-      ArrowFunctionExpression: enter,
-      'ArrowFunctionExpression:exit': exit,
       CallExpression(node) {
-        if (!isCallTo(node, HOOK_NAMES)) return
-        const frame = frames[frames.length - 1]
-        if (!frame) return
-        frame.count += 1
-        if (frame.count === 3) context.report({ node, messageId: 'chain' })
         const argument = node.arguments[0]
-        if (!argument || allowParamState) return
+        if (allowParamState || !argument || !isUseState(node)) return
         const sourceCode = context.sourceCode
         let copies = false
         walk(argument, sourceCode.visitorKeys, (inner) => {

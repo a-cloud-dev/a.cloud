@@ -8,6 +8,8 @@ use laravel::Application;
 pub const PASSWORD: &str = "correct horse battery";
 const HOME_PATIENCE: std::time::Duration = std::time::Duration::from_secs(20);
 
+pub const VISIT: &str = "text/html, application/xhtml+xml";
+
 pub fn app() -> Application {
     app_with_envs([])
 }

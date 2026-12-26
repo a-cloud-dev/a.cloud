@@ -4,10 +4,13 @@ use acloud_core::{Cloud, Error};
 use axum::body::{Body, to_bytes};
 use axum::http::{HeaderValue, StatusCode, header};
 use axum::response::Response;
-use laravel::inertia::{self, Page, props};
+use laravel::inertia::{self, Page};
 use laravel::prelude::*;
 
+use serde_json::{Value, json};
+
 use crate::http::{Failure, Result};
+use crate::support::props::lazy_page;
 use crate::support::{Account, pictures};
 
 const LOGO_UPLOAD_LIMIT: usize = 1024 * 1024;
@@ -40,9 +43,16 @@ fn view(found: InstanceSettings) -> InstanceSettingsView {
 }
 
 pub async fn show(cloud: Inject<Cloud>) -> Result<Page> {
+    Ok(inertia::render(
+        "admin/Settings",
+        lazy_page(&["settings"], settings_data(Cloud::clone(&cloud))),
+    ))
+}
+
+async fn settings_data(cloud: Cloud) -> Result<Value> {
     let settings = view(cloud.instance.read().await?);
 
-    Ok(inertia::render("admin/Settings", props! { settings }))
+    Ok(json!({ "settings": settings }))
 }
 
 pub async fn update(

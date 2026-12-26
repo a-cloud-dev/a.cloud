@@ -133,4 +133,4 @@ export default function App({ app, installations }: { app: AdminAppView; install
   )
 }
 
-App.layout = (page: ReactNode) => <SuiteLayout>{page}</SuiteLayout>
+App.layout = SuiteLayout

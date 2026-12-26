@@ -1,17 +1,16 @@
 import type { KeyboardEvent, RefObject } from 'react'
+import { useT } from '@/i18n'
 import { TriangleAlertIcon, XIcon } from 'lucide-react'
 import { Avatar } from '../Avatar'
 import { cn } from '../shadcn/utils'
 import { CHIP } from '../kit/chip'
 import type { PersonEntry } from './entries'
 
-export type ChipTexts = { remove: (name: string) => string; invalid: (name: string) => string; chosen: string }
-
 type Props = {
   people: readonly PersonEntry[]
   nodesRef: RefObject<(HTMLElement | null)[]>
   disabled: boolean
-  texts: ChipTexts
+  label: string
   picture?: (person: PersonEntry) => string | undefined
   onRemove: (at: number) => void
   onEdit: (at: number) => void
@@ -46,8 +45,9 @@ function chipKeys(at: number, { onRemove, onEdit, focusChip }: Props) {
 }
 
 function Chip({ at, person, ...props }: Props & { at: number; person: PersonEntry }) {
-  const { disabled, texts, picture, onRemove, onEdit, nodesRef } = props
-  const name = person.invalid ? texts.invalid(spoken(person)) : spoken(person)
+  const t = useT()
+  const { disabled, picture, onRemove, onEdit, nodesRef } = props
+  const name = person.invalid ? t('plugin.people.invalid', { name: spoken(person) }) : spoken(person)
   return (
     <li className={cn(CHIP, 'h-6 max-w-full gap-1 border border-transparent bg-muted pl-0.5 text-foreground focus-within:border-ring focus-within:bg-selected pointer-coarse:h-8', person.invalid && 'border-destructive text-destructive')}>
       <button
@@ -71,7 +71,7 @@ function Chip({ at, person, ...props }: Props & { at: number; person: PersonEntr
       {disabled ? (
         <span className="w-1" />
       ) : (
-        <button type="button" tabIndex={-1} aria-label={texts.remove(person.title)} onClick={() => onRemove(at)} className="inline-flex size-5 shrink-0 cursor-pointer items-center justify-center rounded-sm text-muted-foreground outline-none hover:bg-accent hover:text-foreground pointer-coarse:size-8">
+        <button type="button" tabIndex={-1} aria-label={t('plugin.people.remove', { name: person.title })} onClick={() => onRemove(at)} className="inline-flex size-5 shrink-0 cursor-pointer items-center justify-center rounded-sm text-muted-foreground outline-none hover:bg-accent hover:text-foreground pointer-coarse:size-8">
           <XIcon className="size-3" aria-hidden />
         </button>
       )}
@@ -80,9 +80,10 @@ function Chip({ at, person, ...props }: Props & { at: number; person: PersonEntr
 }
 
 export function Chips(props: Props) {
+  const t = useT()
   if (props.people.length === 0) return null
   return (
-    <ul aria-label={props.texts.chosen} className="contents">
+    <ul aria-label={t('plugin.people.chosen', { label: props.label })} className="contents">
       {props.people.map((person, at) => (
         <Chip key={person.id} {...props} at={at} person={person} />
       ))}

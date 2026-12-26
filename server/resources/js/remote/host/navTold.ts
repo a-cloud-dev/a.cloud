@@ -1,5 +1,5 @@
 import { useSyncExternalStore } from 'react'
-import type { NavTab, NavTold } from '@/ui/hooks/appBar'
+import type { NavTab, NavTold } from '@/ui/appBar'
 import { linkOf } from './linkOf.ts'
 import type { Session } from './session.ts'
 

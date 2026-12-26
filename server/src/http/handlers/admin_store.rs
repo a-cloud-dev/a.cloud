@@ -14,7 +14,17 @@ pub(crate) async fn index(
     cloud: Inject<Cloud>,
     runtime: Inject<ComponentRuntime>,
 ) -> Result<Page> {
-    let store = store_view(&cloud).await?;
-    let engine = admin_component_engine::build(&cloud, &runtime, query.select.as_deref()).await?;
-    Ok(inertia::render("admin/Store", props! { store, engine }))
+    let (for_store, for_engine) = (Cloud::clone(&cloud), Cloud::clone(&cloud));
+    let runtime = ComponentRuntime::clone(&runtime);
+    Ok(inertia::render(
+        "admin/Store",
+        props! {
+            store => inertia::lazy(async move || -> laravel::Result<_> {
+                Ok(store_view(&for_store).await?)
+            }),
+            engine => inertia::lazy(async move || -> laravel::Result<_> {
+                Ok(admin_component_engine::build(&for_engine, &runtime, query.select.as_deref()).await?)
+            }),
+        },
+    ))
 }

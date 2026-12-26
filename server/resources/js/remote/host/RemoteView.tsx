@@ -1,11 +1,9 @@
-import { useSyncExternalStore } from 'react'
+import { useEffect, useEffectEvent, useSyncExternalStore } from 'react'
 import { usePage } from '@inertiajs/react'
 import { useT } from '@/i18n'
 import { Button } from '@/ui/Button'
 import { Empty } from '@/ui/Empty'
-import { useLoadOnChange } from '@/ui/hooks/useLoadOnChange'
 import { useIsPhone } from '@/ui/hooks/useMediaQuery'
-import { useMirror } from '@/ui/hooks/useMirror'
 import { WrittenHere } from '@/ui/hooks/useWritten'
 import { RemoteNode } from './RemoteNode.tsx'
 import type { PluginRef, Shown } from './session.ts'
@@ -16,15 +14,11 @@ export function RemoteView({ plugin, shown }: { plugin: PluginRef; shown: Shown 
   const session = useSession(plugin)
   const { tree, failure } = useSyncExternalStore(session.subscribe, session.state)
   const phone = useIsPhone()
-  useLoadOnChange(String(phone), () => session.narrowed(phone))
-  useMirror(
-    session,
-    shown.data,
-    shown.errors,
-    () => session.mount(shown),
-    () => session.update(shown),
-    shown.files,
-  )
+  const mount = useEffectEvent(() => session.mount(shown))
+  const update = useEffectEvent(() => session.update(shown))
+  useEffect(() => session.narrowed(phone), [session, phone])
+  useEffect(() => mount(), [session])
+  useEffect(() => update(), [shown.data, shown.errors, shown.files])
   if (failure !== null) return <Stopped name={plugin.name} reason={failure} retry={session.retry} />
   return (
     <WrittenHere value={wordsOf(session, 'page')}>

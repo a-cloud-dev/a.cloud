@@ -1,5 +1,4 @@
 import { Head } from '@inertiajs/react'
-import type { ReactNode } from 'react'
 import type { ProfileView as Profile } from '@/types/api'
 import SuiteLayout from '@/layouts/SuiteLayout'
 import { ProfileView } from '@/features/account'
@@ -15,4 +14,4 @@ export default function Profile({ profile }: { profile: Profile }) {
   )
 }
 
-Profile.layout = (page: ReactNode) => <SuiteLayout>{page}</SuiteLayout>
+Profile.layout = SuiteLayout

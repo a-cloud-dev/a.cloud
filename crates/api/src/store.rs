@@ -185,6 +185,7 @@ pub struct StoreAppView {
     pub releases: Vec<StoreReleaseView>,
     pub permissions: Vec<StorePermissionView>,
     pub languages: Vec<String>,
+    pub licences_url: Option<String>,
     pub categories: Vec<String>,
     pub updates: u32,
     pub offer: Option<StoreOfferView>,

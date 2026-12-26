@@ -3,7 +3,7 @@ import { createRoot } from 'react-dom/client'
 import { EditorState, TextSelection } from 'prosemirror-state'
 import { EditorView } from 'prosemirror-view'
 import { afterEach, describe, expect, test, vi } from 'vitest'
-import { useHotkeyDispatcher, useRegisterHotkeys, type Hotkey } from '@/ui/hooks/hotkeys'
+import { useHotkeyDispatcher, useRegisterHotkeys, type Hotkey } from '@/ui/hotkeys'
 import { createSchema } from '../schema'
 import { editingKeymaps, ownHistory } from './keymap'
 

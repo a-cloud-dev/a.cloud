@@ -6,7 +6,7 @@ import { DataTable, type DataColumn } from '@/ui/DataTable'
 import { Empty } from '@/ui/Empty'
 import { IconButton } from '@/ui/Button'
 import { Menu } from '@/ui/Menu'
-import { focusCellInColumn } from '@/ui/hooks/focusCell'
+import { focusCellInColumn } from '@/ui/dom/focusCell'
 import { QuickEntry } from '@/ui/QuickEntry'
 import { Row, Stack } from '@/ui/Stack'
 import { Text } from '@/ui/Text'
@@ -14,9 +14,10 @@ import { EllipsisVerticalIcon } from 'lucide-react'
 import { ActionButton, rowActions } from './actions.tsx'
 import { useDraft, useSent } from './draft.ts'
 import { isSaid, MarkView, Marks, textsOf } from './marks.tsx'
+import { sends, type PartProps } from './part.ts'
 import type { Session } from './session.ts'
 
-type Props = { session: Session; id: number; props: PropsOf<'Table'>; events: readonly string[] }
+type Props = PartProps<'Table'>
 type Line = PropsOf<'Table'>['rows'][number]
 type Cell = Line['cells'][number]
 
@@ -69,7 +70,7 @@ function CellView({ session, cell, links, typed }: { session: Session; cell: Cel
 
 const isEditing = (cell: Cell | undefined, events: readonly string[]) => typeof cell === 'object' && 'edit' in cell && events.includes('edit')
 
-function columnsFor({ session, id, props, events }: Props): DataColumn<Line>[] {
+function columnsFor({ session, node: { id, props, events } }: Props): DataColumn<Line>[] {
   const sorts = events.includes('sort')
   return props.columns.map((column, at) => {
     const active = props.sort?.column === column.key
@@ -104,7 +105,7 @@ function columnsFor({ session, id, props, events }: Props): DataColumn<Line>[] {
   })
 }
 
-function rowButtons({ session, id, events }: Props, t: ReturnType<typeof useT>, line: Line, narrow: boolean) {
+function rowButtons({ session, node: { id, events } }: Props, t: ReturnType<typeof useT>, line: Line, narrow: boolean) {
   const actions = line.actions ?? []
   const press = (action: string) => void session.emit(id, 'action', { row: line.id, action })
   const fold = rowActions({ label: t('plugin.row.actions', { title: words(line.cells[0]) }), actions, listens: events.includes('action'), send: press })
@@ -118,24 +119,27 @@ function rowButtons({ session, id, events }: Props, t: ReturnType<typeof useT>, 
   return actions.map((action) => <ActionButton key={action.id} action={action} listens={events.includes('action')} onClick={() => press(action.id)} />)
 }
 
-function pagingFor({ session, id, props: { page }, events }: Props, t: ReturnType<typeof useT>) {
+function pagingFor({ session, node }: Props, t: ReturnType<typeof useT>) {
+  const { page } = node.props
   if (!page) return undefined
-  const listens = events.includes('page')
+  const on = sends(session, node)
   return {
     range: t('plugin.table.range', { from: page.from, to: page.to, total: page.total }),
     previousLabel: t('plugin.table.previous'),
     nextLabel: t('plugin.table.next'),
-    previous: page.from > 1 && listens ? () => void session.emit(id, 'page', 'previous') : undefined,
-    next: page.to < page.total && listens ? () => void session.emit(id, 'page', 'next') : undefined,
+    previous: page.from > 1 ? on('page', () => 'previous') : undefined,
+    next: page.to < page.total ? on('page', () => 'next') : undefined,
   }
 }
 
-export function RemoteTable({ session, id, props, events }: Props) {
+export function RemoteTable({ session, node }: Props) {
+  const { id, props, events } = node
+  const on = sends(session, node)
   const t = useT()
-  const listens = (name: string) => events.includes(name)
-  const [selected, select] = useDraft<string[]>(session, id, props.selected ?? [], listens('select'), 'select')
+  const [selected, select] = useDraft<string[]>(session, id, props.selected ?? [], events.includes('select'), 'select')
 
-  const entry = props.adding && listens('add') ? <QuickEntry label={props.adding} onAdd={(title) => void session.emit(id, 'add', title)} /> : undefined
+  const add = on('add', (title: string) => title)
+  const entry = props.adding && add ? <QuickEntry label={props.adding} onAdd={add} /> : undefined
 
   if (props.rows.length === 0 && props.empty)
     return (
@@ -145,7 +149,7 @@ export function RemoteTable({ session, id, props, events }: Props) {
       </Stack>
     )
 
-  const columns = columnsFor({ session, id, props, events })
+  const columns = columnsFor({ session, node })
   const acting = props.rows.some((line) => line.actions?.length)
 
   return (
@@ -156,8 +160,8 @@ export function RemoteTable({ session, id, props, events }: Props) {
       struck={(line) => line.struck === true}
       current={props.current}
       href={(line) => (line.to === undefined ? undefined : (session.link(line.to) ?? undefined))}
-      onPress={listens('press') ? (line) => void session.emit(id, 'press', line.id) : undefined}
-      actions={acting ? (line, narrow) => rowButtons({ session, id, props, events }, t, line, narrow) : undefined}
+      onPress={on('press', (line: Line) => line.id)}
+      actions={acting ? (line, narrow) => rowButtons({ session, node }, t, line, narrow) : undefined}
       actionsLabel={t('plugin.table.actions')}
       narrowActions={1 + Math.max(0, ...props.rows.map((line) => line.actions?.filter((action) => action.pressed).length ?? 0))}
       selection={
@@ -165,7 +169,7 @@ export function RemoteTable({ session, id, props, events }: Props) {
           ? { selected, onChange: select, allLabel: t('plugin.table.selectAll'), rowLabel: (line) => t('plugin.table.select', { name: words(line.cells[0]) }) }
           : undefined
       }
-      paging={pagingFor({ session, id, props, events }, t)}
+      paging={pagingFor({ session, node }, t)}
       entry={entry}
     />
   )

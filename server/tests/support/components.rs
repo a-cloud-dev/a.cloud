@@ -64,6 +64,7 @@ pub(crate) enum Fixture {
     StuckToday,
     RefusingToday,
     CrashingToday,
+    Measured,
 }
 
 impl Fixture {
@@ -98,6 +99,7 @@ impl Fixture {
             Self::StuckToday => ("stuck-today", "today,stuck"),
             Self::RefusingToday => ("refusing-today", "today,refusing"),
             Self::CrashingToday => ("crashing-today", "today,crashing"),
+            Self::Measured => ("measured", "measured"),
         }
     }
 

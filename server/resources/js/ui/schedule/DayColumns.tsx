@@ -1,6 +1,6 @@
 import { memo } from 'react'
-import { fill } from '../fill'
 import type { FocusRegistry } from '../hooks/useFocusRegistry'
+import { useT } from '@/i18n'
 import { useScheduleText } from './context'
 import { isoWeekday, zoneTable } from './time'
 import { dayShape, wallMinute } from './day'
@@ -46,7 +46,8 @@ function laneSegments(lane: ScheduleLane, zone: string, day: number): LaneSegmen
 }
 
 export const DayColumns = memo(function DayColumns(props: Props) {
-  const { fmt, labels, zone } = useScheduleText()
+  const { fmt, zone } = useScheduleText()
+  const t = useT()
   const { days, layouts, hourHeight, workHours } = props
   const count = days.length
   const lanePad = props.lanes.length > 0 ? props.lanes.length * LANE_PX + 2 : 0
@@ -66,7 +67,7 @@ export const DayColumns = memo(function DayColumns(props: Props) {
             className={cn('absolute inset-y-0 border-l border-border outline-none', weekend && 'bg-sidebar')}
             style={cellStyle}
             data-day={day}
-            aria-label={fill(labels.cell, { day: fmt.dayLong(day), count: layout.blocks.length })}
+            aria-label={t('plugin.calendar.cell', { day: fmt.dayLong(day), count: String(layout.blocks.length) })}
           >
             {weekend ? null : (
               <>
@@ -78,7 +79,7 @@ export const DayColumns = memo(function DayColumns(props: Props) {
               <div
                 className={cn('pointer-events-none absolute inset-x-0 border-y border-dashed border-input', shape.irregular.kind === 'fold' ? 'bg-selected' : 'bg-accent')}
                 style={{ top: px(shape.irregular.fromMinute), height: px(shape.irregular.toMinute - shape.irregular.fromMinute) }}
-                title={shape.irregular.kind === 'gap' ? labels.clocksForward : labels.clocksBack}
+                title={shape.irregular.kind === 'gap' ? t('plugin.calendar.clocksForward') : t('plugin.calendar.clocksBack')}
               />
             ) : null}
             {props.lanes.length > 0 ? (

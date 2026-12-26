@@ -1,7 +1,7 @@
 import type { Json } from '@a-cloud/ui/protocol'
 import * as v from 'valibot'
 import { MESSAGES_PER_SECOND, SURFACE_CALLS_AT_ONCE } from '../limits.ts'
-import type { SurfaceTheme } from '@/ui/hooks/surfaceEnvironment'
+import type { SurfaceTheme } from '@/ui/dom/surfaceEnvironment'
 import type { RoomMessage } from '@/http/liveRooms'
 import type { FontEntry, FontWanted } from './fontFaces.ts'
 import type { FontPart } from './sharedFonts.ts'

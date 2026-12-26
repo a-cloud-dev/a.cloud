@@ -1,9 +1,9 @@
 import { useRef, type KeyboardEvent } from 'react'
 import { AutoTextarea } from './AutoTextarea'
 import { Button } from './Button'
-import { focusNextEditable } from './hooks/focusNext'
-import { useOwnText } from './hooks/useCommitting'
-import { useAppPassed } from './hooks/appBar'
+import { focusNextEditable } from './dom/focusNext'
+import { useOwnText } from './hooks/useOwnText'
+import { useBarPart } from './appBar'
 import { usePassed } from './hooks/usePassed'
 import { PageHeading } from './PageHeading'
 
@@ -23,7 +23,7 @@ type Props = {
 
 export function PageTitleField(props: Omit<Props, 'level'>) {
   const ref = useRef<HTMLDivElement>(null)
-  useAppPassed(usePassed(ref) ? props.value : null)
+  useBarPart('passed', usePassed(ref) ? props.value : null)
   return (
     <div ref={ref} data-slot="page-title">
       {props.readOnly ? null : <PageHeading title={props.value} />}

@@ -15,9 +15,17 @@ pub struct EntryScroll {
 }
 
 impl EntryScroll {
-    pub fn new(entries: Vec<FileEntry>, after: Option<String>, next: Option<String>) -> Self {
+    pub fn new(
+        entries: Vec<FileEntry>,
+        total: i64,
+        after: Option<String>,
+        next: Option<String>,
+    ) -> Self {
         Self {
-            page: EntryPage { data: entries },
+            page: EntryPage {
+                data: entries,
+                total,
+            },
             after,
             next,
         }

@@ -15,7 +15,7 @@ path = "src/main.rs"
 
 [dependencies]
 acloud-sandbox.workspace = true
-pdf-extract = "0.12"
+hayro-interpret = "0.10"
 quick-xml.workspace = true
 thiserror.workspace = true
 zip = { version = "9", default-features = false, features = ["deflate-flate2-zlib-rs"] }

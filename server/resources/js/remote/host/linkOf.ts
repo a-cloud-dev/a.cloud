@@ -1,4 +1,4 @@
-import { goOutside } from '@/ui/hooks/outside'
+import { goOutside } from '@/ui/dom/outside'
 import { isOutside } from '@a-cloud/ui/outside'
 import type { Session } from './session.ts'
 

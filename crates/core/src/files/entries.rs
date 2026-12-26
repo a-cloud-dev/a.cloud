@@ -5,7 +5,8 @@ use std::collections::HashSet;
 use super::Picking;
 use super::read::limits;
 use super::read::{
-    children, crumbs, crumbs_of, find, recent, root, search, starred, trashed, usage,
+    children, children_page, crumbs, crumbs_of, find, find_each, recent, root, search, starred,
+    trashed, usage,
 };
 use super::{Crumb, Entry, Files, Permissions, PlaceFilter, Usage, mounts, sql};
 use crate::secret::unix_now;
@@ -47,6 +48,22 @@ impl Files {
             .ok_or(Error::NotFound)
     }
 
+    pub(crate) async fn find_each(&self, user_id: i64, node_ids: &[i64]) -> Result<Vec<Entry>> {
+        let found = find_each(&mut *self.db.acquire().await?, user_id, node_ids).await?;
+        self.lensed(user_id, found).await
+    }
+
+    pub(crate) async fn children_page(
+        &self,
+        user_id: i64,
+        node_id: i64,
+        page: (&str, i64),
+    ) -> Result<Vec<Entry>> {
+        let conn = &mut *self.db.acquire().await?;
+        let found = children_page(conn, user_id, node_id, page).await?;
+        self.lensed(user_id, found).await
+    }
+
     pub(super) async fn require_readable(&self, user_id: i64, node_id: i64) -> Result<Entry> {
         let entry = self.find(user_id, node_id).await?;
         entry.permissions.require(Permissions::READ)?;
@@ -54,8 +71,11 @@ impl Files {
     }
 
     pub(crate) async fn unreadable(&self, user_id: i64, nodes: &[i64]) -> Result<HashSet<i64>> {
+        if nodes.is_empty() {
+            return Ok(HashSet::new());
+        }
         let lens = self.iam.file_lens(user_id).await?;
-        if lens.is_plain() || nodes.is_empty() {
+        if lens.is_plain() {
             return Ok(HashSet::new());
         }
         let held: Vec<(i64, i32)> = sqlx::query_as(HELD)

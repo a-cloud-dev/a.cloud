@@ -1,12 +1,15 @@
 use acloud_api::{ConnectedAppView, SessionView};
 use acloud_core::Cloud;
 use laravel::auth::Auth;
-use laravel::inertia::{self, Page, props};
+use laravel::inertia::{self, Page};
 use laravel::prelude::*;
+
+use serde_json::{Value, json};
 
 use crate::http::Result;
 use crate::identity::login::DEVICE_KEY;
 use crate::support::Account;
+use crate::support::props::lazy_page;
 
 async fn current(cloud: &Cloud, user_id: i64, session: &Session) -> Option<i64> {
     let token = session.get::<String>(DEVICE_KEY)?;
@@ -25,7 +28,16 @@ pub async fn index(
     session: Session,
     cloud: Inject<Cloud>,
 ) -> Result<Page> {
-    let user_id = account.user.id;
+    Ok(inertia::render(
+        "account/Sessions",
+        lazy_page(
+            &["sessions", "apps"],
+            sessions_data(Cloud::clone(&cloud), account.user.id, session),
+        ),
+    ))
+}
+
+async fn sessions_data(cloud: Cloud, user_id: i64, session: Session) -> Result<Value> {
     let here = current(&cloud, user_id, &session).await;
     let sessions: Vec<SessionView> = cloud
         .identity
@@ -58,10 +70,7 @@ pub async fn index(
         })
         .collect();
 
-    Ok(inertia::render(
-        "account/Sessions",
-        props! { sessions, apps },
-    ))
+    Ok(json!({ "sessions": sessions, "apps": apps }))
 }
 
 pub async fn destroy(

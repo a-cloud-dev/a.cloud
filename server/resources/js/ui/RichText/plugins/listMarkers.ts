@@ -2,7 +2,7 @@ import type { Node as PmNode } from 'prosemirror-model'
 import { Plugin, PluginKey } from 'prosemirror-state'
 import { Decoration, DecorationSet } from 'prosemirror-view'
 import { asList } from '../schema/attrGuards'
-import { syncTickBoxes, tickBox } from '../../hooks/tickBox'
+import { syncTickBoxes, tickBox } from '../../dom/tickBox'
 import { computeMarkers, type ListEntry } from '../schema/listMarkers'
 
 const TEXT_BLOCKS = new Set(['paragraph', 'heading'])

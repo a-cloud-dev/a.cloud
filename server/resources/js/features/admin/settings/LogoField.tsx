@@ -6,7 +6,7 @@ import { Button } from '@/ui/Button'
 import { Callout } from '@/ui/Callout'
 import { FileButton } from '@/ui/FileButton'
 import { SettingRow } from '@/ui/SettingRow'
-import { notify } from '@/ui/hooks/snackbar'
+import { notify } from '@/ui/dom/snackbar'
 import { ImageIcon } from 'lucide-react'
 
 type State = { busy: boolean; failed: boolean }

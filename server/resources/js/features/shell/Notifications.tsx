@@ -1,3 +1,4 @@
+import { useRef } from 'react'
 import { Link, router, usePage } from '@inertiajs/react'
 import type { NotificationItem } from '@/types/api'
 import { appLabel } from '@/apps/registry'
@@ -5,10 +6,11 @@ import { useInstalledApps } from '@/apps/installed'
 import { call } from '@/http/client'
 import { useFormat, useLocale, useT } from '@/i18n'
 import { Button, IconButton } from '@/ui/Button'
-import { notifyError } from '@/ui/hooks/snackbar'
+import { notifyError } from '@/ui/dom/snackbar'
 import { Popover } from '@/ui/Popover'
 import { cn } from '@/ui/cn'
 import { BellIcon, SettingsIcon } from 'lucide-react'
+import { markRead } from './markRead'
 import { textOf } from './noticeText'
 import { openOverlay, useOverlay } from './overlayState'
 
@@ -40,6 +42,7 @@ export function NotificationList({ close }: { close: () => void }) {
   const format = useFormat()
   const installed = useInstalledApps()
   const { unread } = useUnread()
+  const read = useRef(() => {})
   const items = usePage().props.notifications?.items ?? []
   const mark = async (body: { id?: string; app?: string }) => {
     try {
@@ -83,8 +86,9 @@ export function NotificationList({ close }: { close: () => void }) {
                       href={item.href ?? '/home'}
                       onClick={() => {
                         close()
-                        if (!item.read) void call<null>('post', '/notifications/read', { id: item.id })
+                        if (!item.read) read.current = markRead({ id: item.id })
                       }}
+                      onFinish={() => read.current()}
                       className={cn('flex gap-3 px-3 py-2 text-sm text-foreground no-underline outline-none hover:bg-sidebar focus-visible:bg-accent', item.read && 'text-muted-foreground')}
                     >
                       <span className="min-w-0 flex-1">

@@ -1,5 +1,5 @@
 import '@inertiajs/core'
-import type { AccessContextView, InstalledApp, InstanceInfo, Me, NotificationFeed, Openers, Preferences } from './api'
+import type { AccessContextView, AiTestResult, InstalledApp, InstanceInfo, Me, NotificationFeed, Openers, OutgoingTestView, Preferences } from './api'
 
 declare module '@inertiajs/core' {
   export interface InertiaConfig {
@@ -7,6 +7,7 @@ declare module '@inertiajs/core' {
       product: string
       needsMedia?: boolean
       aiEnabled?: boolean
+      passwordMinLength: number
       access?: AccessContextView
       instance?: InstanceInfo
       me: Me | null
@@ -18,6 +19,8 @@ declare module '@inertiajs/core' {
     }
     flashDataType: {
       toast?: string
+      aiTest?: AiTestResult
+      sendingTest?: OutgoingTestView
     }
   }
 }

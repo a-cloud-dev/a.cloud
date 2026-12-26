@@ -19,10 +19,16 @@ const SKIPPED_REL_DIRS: &[&str] = &[
     "server/storage",
     "server/bootstrap/ssr",
 ];
-pub const VENDORED_DIRS: &[(&str, &str)] = &[(
-    "vendor/nkeys",
-    "upstream nkeys sources kept unchanged until async-nats releases with nkeys 0.5 or later",
-)];
+pub const VENDORED_DIRS: &[(&str, &str)] = &[
+    (
+        "vendor/acloud-licences",
+        "the same generator the SDK packs into apps, kept unchanged",
+    ),
+    (
+        "vendor/nkeys",
+        "upstream nkeys sources kept unchanged until async-nats releases with nkeys 0.5 or later",
+    ),
+];
 const GENERATED_MARKERS: &[&str] = &[
     "@generated",
     "this file was generated",

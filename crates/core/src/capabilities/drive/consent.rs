@@ -1,3 +1,5 @@
+use std::collections::HashMap;
+
 use serde_json::{Value, json};
 use sqlx::PgConnection;
 
@@ -203,11 +205,15 @@ impl Capabilities {
             .bind(person)
             .fetch_all(&self.db)
             .await?;
+        let nodes: Vec<i64> = given.iter().map(|one| one.node_id).collect();
+        let names: HashMap<i64, String> = self
+            .seen(person, &nodes)
+            .await?
+            .into_iter()
+            .map(|entry| (entry.node.id, entry.name))
+            .collect();
         for one in &mut given {
-            one.name = self
-                .seen(person, one.node_id)
-                .await?
-                .map(|entry| entry.name);
+            one.name = names.get(&one.node_id).cloned();
         }
         Ok(given)
     }

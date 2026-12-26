@@ -15,15 +15,9 @@ import { UserMenu } from './UserMenu'
 type Props = { file: OpenFile; app: SwitcherApp; apps: readonly SwitcherApp[]; me: Me | null; phone: boolean; settings: (() => void) | null }
 type Signed = Omit<Props, 'me'> & { me: Me }
 
-function useFileTexts() {
-  const t = useT()
-  return { more: t('shell.nav.more'), rename: t('files.rename.label'), save: t('common.save'), cancel: t('common.cancel') }
-}
-
 export function FileBar({ me, ...props }: Props) {
-  const texts = useFileTexts()
   if (me) return props.phone ? <PhoneBar {...props} me={me} /> : <WideBar {...props} me={me} />
-  return <FileRow file={props.file} texts={texts} phone={props.phone} field={null} lens={null} rest={[]}>{null}</FileRow>
+  return <FileRow file={props.file} phone={props.phone} field={null} lens={null} rest={[]}>{null}</FileRow>
 }
 
 function useSearch(file: OpenFile) {
@@ -36,9 +30,8 @@ const settingsOf = (label: string, open: (() => void) | null) => (open ? { label
 
 function WideBar({ file, app, apps, me, settings }: Signed) {
   const t = useT()
-  const texts = useFileTexts()
   return (
-    <FileRow file={file} texts={texts} phone={false} {...useSearch(file)} rest={[]}>
+    <FileRow file={file} phone={false} {...useSearch(file)} rest={[]}>
       <AssistantButton />
       <Notifications />
       <AppSwitcher apps={apps} current={app.id} />
@@ -49,10 +42,9 @@ function WideBar({ file, app, apps, me, settings }: Signed) {
 
 function PhoneBar({ file, app, apps, me, settings }: Signed) {
   const t = useT()
-  const texts = useFileTexts()
   const { rest, notices } = useBarRest(me, apps, settingsOf(t('app.settingsOf', { app: app.label }), settings))
   return (
-    <FileRow file={file} texts={texts} phone {...useSearch(file)} rest={rest}>
+    <FileRow file={file} phone {...useSearch(file)} rest={rest}>
       {notices}
     </FileRow>
   )

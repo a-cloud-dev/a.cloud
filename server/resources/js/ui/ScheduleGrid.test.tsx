@@ -9,29 +9,11 @@ import { MonthGrid } from './schedule/MonthGrid'
 import { monthWeekStarts } from './schedule/range'
 import { dayOfIso } from './schedule/time'
 
-const labels: ScheduleGridProps['labels'] = {
-  grid: 'Schedule, {range}',
-  cell: '{day}, {count} entries',
-  week: 'Week {n}',
-  allDay: 'All day',
-  more: '{n} more',
-  untitled: '(No title)',
-  list: 'List',
-  empty: 'Nothing here',
-  emptyDay: 'Nothing today',
-  clocksForward: 'Clocks go forward',
-  clocksBack: 'Clocks go back',
-  shortDay: '23 h',
-  longDay: '25 h',
-  earlier: 'Earlier days',
-  later: 'Later days',
-}
-
 function entry(key: string, start: string, end: string, extra: Partial<ScheduleEntry> = {}): ScheduleEntry {
   return { key, title: `Entry ${key}`, start, end, allDay: false, color: 'blue', state: 'firm', editable: true, ...extra }
 }
 
-const base = { date: '2026-06-17', timeZone: 'Europe/Berlin', locale: 'en-GB', labels }
+const base = { date: '2026-06-17', timeZone: 'Europe/Berlin', locale: 'en-GB' }
 
 function blocks(html: string): Array<{ key: string; label: string; style: string }> {
   return [...html.matchAll(/<div role="button"[^>]*>/g)].map(([tag]) => ({
@@ -92,7 +74,7 @@ describe('ScheduleGrid', () => {
   })
 })
 
-const textOf = () => ({ fmt: makeFormatter('en-GB', 'Europe/Berlin'), labels, zone: 'Europe/Berlin' })
+const textOf = () => ({ fmt: makeFormatter('en-GB', 'Europe/Berlin'), zone: 'Europe/Berlin' })
 const nothing = () => undefined
 
 describe('month and list of a schedule', () => {

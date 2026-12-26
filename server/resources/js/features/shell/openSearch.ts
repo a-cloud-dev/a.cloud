@@ -1,4 +1,4 @@
-import { leadToSearch } from '@/ui/hooks/appBar'
+import { leadToSearch } from '@/ui/appBar'
 import { openOverlay } from './overlayState'
 
 export function openSearch(): void {

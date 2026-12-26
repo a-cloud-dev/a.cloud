@@ -9,7 +9,7 @@ import { Card } from '@/ui/Card'
 import { Switch, TextField } from '@/ui/Fields'
 import { Page } from '@/ui/Page'
 import { Select, StatusChip, type SelectOption } from '@/ui/kit'
-import { notify, notifyError } from '@/ui/hooks/snackbar'
+import { notify, notifyError } from '@/ui/dom/snackbar'
 
 const MANAGED_APPS = ['files', 'people', 'ai', 'admin'] as const
 

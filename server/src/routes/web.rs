@@ -4,16 +4,15 @@ use laravel::http::middleware::{LimitBody, Timeout};
 use laravel::prelude::*;
 
 use crate::http::handlers::{
-    account_passwords, account_profile, admin_invitations, admin_settings, agent_tokens, ai,
-    app_tokens, file_activity, file_archive, file_comments, file_content, file_copies,
-    file_relocations, file_restores, file_selections, file_shares, file_stars, file_suggestions,
-    file_thumbnails, file_trash, file_versions, files, files_home, folder_children, folders,
-    global_search, home, login_flows, news_stream, notifications, profile, public_files,
-    public_shares, recent_files, search_full, search_results, security, sessions, setup,
-    share_targets, shared_files, shares, starred_files, trashed_files, version_content,
-    version_restores,
+    about, account_passwords, account_profile, admin_invitations, admin_settings, agent_tokens, ai,
+    app_tokens, file_actions, file_activity, file_archive, file_comments, file_content,
+    file_relocations, file_selections, file_shares, file_suggestions, file_thumbnails,
+    file_versions, files, files_home, folder_children, folders, global_search, home, login_flows,
+    news_stream, notifications, profile, public_files, public_shares, recent_files, search_full,
+    search_results, security, sessions, setup, share_targets, shared_files, shares, starred_files,
+    trashed_files, version_content, version_restores,
 };
-use crate::identity::guard::enrolled;
+use crate::identity::guard::{enrolled, guests_only_visit_pages};
 use crate::routes::{admin, identity, plugins};
 
 pub fn routes(route: &mut Router) {
@@ -22,17 +21,20 @@ pub fn routes(route: &mut Router) {
     identity::open(route);
     public(route);
     plugins::public(route);
-    route.middleware((Authenticate, enrolled)).group(|route| {
-        identity::authenticated(route);
-        route.post("/logout", sessions::destroy);
-        login_flow(route);
-        browsing(route);
-        streams(route);
-        file_actions(route);
-        sharing(route);
-        account(route);
-        plugins::authenticated(route);
-    });
+    route
+        .middleware((guests_only_visit_pages, Authenticate, enrolled))
+        .group(|route| {
+            identity::authenticated(route);
+            route.post("/logout", sessions::destroy);
+            route.get("/about/licences/{plugin}/{sha256}", about::app_licences);
+            login_flow(route);
+            browsing(route);
+            streams(route);
+            file_actions(route);
+            sharing(route);
+            account(route);
+            plugins::authenticated(route);
+        });
     admin::routes(route);
     route.fallback(async || laravel::abort(404));
 }
@@ -47,6 +49,8 @@ fn guests(route: &mut Router) {
 }
 
 fn public(route: &mut Router) {
+    route.get("/about", about::show);
+    route.get("/about/licences", about::licences);
     route.get("/invite/{token}", admin_invitations::show);
     route.post("/invite/{token}", admin_invitations::accept);
     route.get("/instance/logo", admin_settings::logo_show);
@@ -123,11 +127,7 @@ fn file_actions(route: &mut Router) {
     route.post("/files/select", file_selections::store);
     route.delete("/files/trash", trashed_files::destroy);
     route.post("/files/{id}/relocate", file_relocations::store);
-    route.post("/files/{id}/copy", file_copies::store);
-    route.put("/files/{id}/star", file_stars::update);
-    route.post("/files/{id}/trash", file_trash::store);
-    route.post("/files/{id}/restore", file_restores::store);
-    route.delete("/files/{id}", files::destroy);
+    route.post("/files/actions", file_actions::store);
     route.post("/versions/{id}/restore", version_restores::store);
 }
 

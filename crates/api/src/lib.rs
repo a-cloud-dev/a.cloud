@@ -68,8 +68,8 @@ pub use deletion::{DeleteUserRequest, DeletedAccountView, DeletionMode, Deletion
 pub use error::ApiError;
 pub use files::{
     CreateFolderRequest, Crumb, EntryPage, FileActivity, FileComment, FileEntry, FileList,
-    FilePlace, FileVersion, FolderView, NewFileComment, PlaceKind, RelocateRequest, SelectedIds,
-    StarRequest,
+    FilePlace, FileVersion, FilesAction, FilesActionRequest, FolderView, NewFileComment, PlaceKind,
+    RelocateRequest, SelectedIds,
 };
 pub use health::{
     HealthCheckView, HealthFact, HealthStatus, StorageSummaryView, StorageUserView,
@@ -92,9 +92,9 @@ pub use identity::{
 };
 pub use installing::{InstallationState, InstallationView, StorePreparingView};
 pub use instance::{
-    AppEntry, DeleteAccountRequest, InstalledApp, InstanceInfo, InstanceSettingsView,
-    NotificationPreferenceRequest, ProfileView, UpdateInstanceSettings, UpdateProfileRequest,
-    export_instance_types,
+    AboutView, AppEntry, AppLicences, DeleteAccountRequest, InstalledApp, InstanceInfo,
+    InstanceSettingsView, NotificationPreferenceRequest, ProfileView, UpdateInstanceSettings,
+    UpdateProfileRequest, export_instance_types,
 };
 pub use live::{
     LiveClosed, LiveJoinAnswer, LiveJoinRequest, LiveLeaveRequest, LiveMemberView, LiveMessage,

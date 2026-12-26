@@ -1,24 +1,27 @@
-import { useRef, type KeyboardEvent, type ReactNode } from 'react'
+import { useRef, useState, type KeyboardEvent, type ReactNode } from 'react'
 import { InfiniteScroll } from '@inertiajs/react'
 import type { FileEntry } from '@/types/api'
 import { useT } from '@/i18n'
 import { ContextMenu, type MenuEntry } from '@/ui/Menu'
 import { beginEntryDrag, endEntryDrag, useDropTarget } from '@/ui/hooks/dnd'
-import { useIsCoarsePointer } from '@/ui/hooks/useMediaQuery'
+import { COARSE_QUERY, useMediaQuery } from '@/ui/hooks/useMediaQuery'
 import { useMarquee } from '@/ui/hooks/useMarquee'
-import { entryIdsInBox, gridColumns, useRevealEntry } from '@/ui/hooks/gridMeasure'
+import { useRevealLine } from '@/ui/useRevealLine'
 import { cn } from '@/ui/cn'
 import { ROUND_ACTION_ROOM } from '@/ui/RoundAction'
+import type { LinesHandle } from '@/ui/VirtualLines'
 import { EntryTable } from './EntryTable'
 import { EntryTiles } from './EntryTiles'
 import type { EntryBinding } from './binding'
 import { isNavKey, nextIndex, nextTileIndex } from './gridNav'
+import { entriesInBox, lineOfEntry, rowLines, tileColumns, tileLines } from './lines'
 import { normalizeRect } from './marquee'
 import type { Selection, SelectionEvent } from './selection'
 import type { SortKey, Sorting } from './viewState'
 
 type Props = {
   entries: readonly FileEntry[]
+  total: number
   layout: 'list' | 'grid'
   paged: boolean
   canOpen: boolean
@@ -29,6 +32,7 @@ type Props = {
   label: string
   empty: ReactNode
   menu: MenuEntry[]
+  editing: number | null
   onSort: (key: SortKey) => void
   onSelection: (event: SelectionEvent) => void
   onOpen: (entry: FileEntry) => void
@@ -47,20 +51,31 @@ export function BrowserSurface(props: Props) {
   const { entries, layout, selection, onSelection, onOpen } = props
   const t = useT()
   const scrollRef = useRef<HTMLDivElement>(null)
-  const coarse = useIsCoarsePointer()
+  const coarse = useMediaQuery(COARSE_QUERY)
   const isGrid = layout === 'grid'
   const folders = entries.filter((entry) => entry.isDir).length
   const ordered = entries.map((entry) => entry.id)
   const focusIndex = selection.focus === null ? -1 : ordered.indexOf(selection.focus)
-
-  useRevealEntry(selection.focus)
+  const linesRef = useRef<LinesHandle>(null)
+  const [width, setWidth] = useState(0)
+  const [dragged, setDragged] = useState<number | null>(null)
+  const columns = isGrid ? tileColumns(width) : 1
+  const lines = isGrid ? tileLines(ordered, folders, columns) : rowLines(ordered)
+  const lineOfId = (id: number | null) => (id === null ? -1 : lineOfEntry(lines, ordered.indexOf(id)))
+  const kept = [selection.focus, props.editing, dragged].map(lineOfId).filter((line) => line >= 0)
+  useRevealLine(selection.focus, () => {
+    const line = lineOfId(selection.focus)
+    if (line >= 0) linesRef.current?.reveal(line)
+  })
 
   const marquee = useMarquee({
     onChange: (box) => {
       const container = scrollRef.current
       if (!container) return
       const rect = normalizeRect(box.from.x, box.from.y, box.to.x, box.to.y)
-      onSelection({ type: 'marquee', ids: entryIdsInBox(container, rect), base: null })
+      const covered = linesRef.current?.between(rect.top, rect.bottom) ?? []
+      const found = entriesInBox(lines, covered, rect, columns, width)
+      onSelection({ type: 'marquee', ids: found.flatMap((at) => ordered[at] ?? []), base: null })
     },
     onEnd: () => undefined,
     onClear: () => onSelection({ type: 'clear' }),
@@ -77,7 +92,6 @@ export function BrowserSurface(props: Props) {
       event.stopPropagation()
       if (checkbox) checkbox.closest<HTMLElement>('[role="grid"]')?.focus({ preventScroll: true })
       const height = scrollRef.current?.clientHeight ?? 0
-      const columns = isGrid ? gridColumns(scrollRef.current) : 1
       const pageSize = Math.max(1, Math.floor(height / (isGrid ? TILE_ROW_HEIGHT : ROW_HEIGHT)))
       const next = isGrid ? nextTileIndex(focusIndex, key, folders, entries.length - folders, columns, pageSize) : nextIndex(focusIndex, key, entries.length, 1, pageSize)
       const target = entries[next]
@@ -116,8 +130,12 @@ export function BrowserSurface(props: Props) {
     onDragStart: (event) => {
       const ids = selection.ids.has(entry.id) ? [...selection.ids] : [entry.id]
       beginEntryDrag(event, ids, t.plural('files.dragLabel', ids.length))
+      setDragged(entry.id)
     },
-    onDragEnd: endEntryDrag,
+    onDragEnd: () => {
+      endEntryDrag()
+      setDragged(null)
+    },
     onDropEntries: (ids) => props.onEntriesDropped(ids, entry),
     onDropFiles: (transfer) => props.onFilesDropped(transfer, entry),
     menu: () => props.entryMenu(entry),
@@ -128,12 +146,14 @@ export function BrowserSurface(props: Props) {
 
   const surfaceDrop = useDropTarget({ enabled: props.canDropFiles, onFiles: (transfer) => props.onFilesDropped(transfer, null) })
   const box = marquee.box ? normalizeRect(marquee.box.from.x, marquee.box.from.y, marquee.box.to.x, marquee.box.to.y) : null
-  const content = isGrid ? <EntryTiles entries={entries} folders={folders} selection={selection} label={props.label} bind={bind} /> : <EntryTable entries={entries} sorting={props.sorting} selection={selection} label={props.label} bind={bind} onSort={props.onSort} />
+  const layoutProps = { entries, total: props.total, folders, lines, columns, width, selection, bind, kept, scroll: scrollRef, handle: linesRef, onWidth: setWidth, label: props.label }
+  const content = isGrid ? <EntryTiles {...layoutProps} /> : <EntryTable {...layoutProps} sorting={props.sorting} onSort={props.onSort} />
 
   return (
     <ContextMenu entries={props.menu} disabled={entries.length === 0}>
       <div
         ref={scrollRef}
+        scroll-region=""
         onKeyDown={onKeyDown}
         data-drop={surfaceDrop.isOver || undefined}
         className={cn('scroll-thin relative min-h-0 flex-1 touch-pan-y overflow-auto select-none', ROUND_ACTION_ROOM, surfaceDrop.isOver && 'bg-selected/50 outline-2 -outline-offset-6 outline-primary outline-dashed')}

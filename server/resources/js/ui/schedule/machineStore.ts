@@ -1,26 +1,16 @@
+import { createStore, type Store } from '../store'
 import { IDLE, reduce, type Action, type Config, type Emit, type MachineState } from './machine'
 
-export type MachineStore = {
-  get: () => MachineState
-  subscribe: (listener: () => void) => () => void
-  dispatch: (action: Action, config: Config) => Emit | null
-}
+export type MachineStore = Pick<Store<MachineState>, 'get' | 'subscribe'> & { dispatch: (action: Action, config: Config) => Emit | null }
 
 export function createMachineStore(): MachineStore {
-  let state: MachineState = IDLE
-  const listeners = new Set<() => void>()
+  const { get, set, subscribe } = createStore<MachineState>(IDLE)
   return {
-    get: () => state,
-    subscribe: (listener) => {
-      listeners.add(listener)
-      return () => listeners.delete(listener)
-    },
+    get,
+    subscribe,
     dispatch: (action, config) => {
-      const step = reduce(state, action, config)
-      if (step.state !== state) {
-        state = step.state
-        listeners.forEach((listener) => listener())
-      }
+      const step = reduce(get(), action, config)
+      set(step.state)
       return step.emit
     },
   }

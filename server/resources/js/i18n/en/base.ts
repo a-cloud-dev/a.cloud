@@ -1,0 +1,19 @@
+import { enAccount } from './account'
+import { enApps } from './apps'
+import { enCore } from './core'
+import { enFiles } from './files'
+import { enIdentity } from './identity'
+import { enRichtext } from './richtext'
+import { enShell } from './shell'
+import { enStore } from './store'
+
+export const en = {
+  ...enRichtext,
+  ...enCore,
+  ...enFiles,
+  ...enApps,
+  ...enIdentity,
+  ...enStore,
+  ...enShell,
+  ...enAccount,
+}

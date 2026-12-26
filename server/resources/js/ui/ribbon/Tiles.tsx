@@ -1,5 +1,6 @@
 import { useState } from 'react'
 import type { RibbonControl, RibbonTile } from '@a-cloud/ui/ribbon'
+import { useT } from '@/i18n'
 import { ChevronDownIcon } from 'lucide-react'
 import { Icon } from '../Icon'
 import { Popover } from '../Popover'
@@ -62,7 +63,8 @@ function Tile({ control, tile, chosen, pick }: { control: Control; tile: RibbonT
 }
 
 export function Tiles({ control, visible }: { control: Control; visible: number }) {
-  const { command, preview, texts } = useRibbon()
+  const { command, preview } = useRibbon()
+  const t = useT()
   const state = useValue(control.id)
   const [open, setOpen] = useState(false)
   if (state.hidden) return null
@@ -85,7 +87,7 @@ export function Tiles({ control, visible }: { control: Control; visible: number 
         restoreFocus={false}
         size="wide"
         align="end"
-        trigger={<ToolbarButton data-ribbon-item data-tip={control.tip ?? control.label} label={texts.options(control.label)} aria-haspopup="true" disabled={state.disabled} icon={<Icon icon={ChevronDownIcon} size={14} />} className="h-auto min-w-5" />}
+        trigger={<ToolbarButton data-ribbon-item data-tip={control.tip ?? control.label} label={t('ribbon.options', { label: control.label })} aria-haspopup="true" disabled={state.disabled} icon={<Icon icon={ChevronDownIcon} size={14} />} className="h-auto min-w-5" />}
       >
         <div className="scroll-thin max-h-80 overflow-y-auto">
           {grouped(control.items).map(({ group, items }) => (

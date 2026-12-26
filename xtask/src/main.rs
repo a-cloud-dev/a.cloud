@@ -5,6 +5,7 @@ mod cli;
 mod drift;
 mod error;
 mod lex;
+mod licences;
 mod repo;
 mod report;
 mod search_bench;

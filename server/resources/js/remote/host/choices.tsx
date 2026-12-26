@@ -12,9 +12,9 @@ import { TimeField } from '@/ui/kit/TimeField'
 import { useDraft } from './draft.ts'
 import { MarkView } from './marks.tsx'
 import { InProperty } from './property.ts'
+import type { PartProps } from './part.ts'
 import type { Session } from './session.ts'
 
-type Bound<K extends 'Select' | 'MultiSelectField' | 'DateField' | 'TimeField'> = { session: Session; id: number; props: PropsOf<K>; events: readonly string[] }
 type Option = PropsOf<'Select'>['options'][number]
 
 const SEARCH_WIDTH = 240
@@ -29,7 +29,8 @@ function leadOf(session: Session, option: Option | undefined): ReactElement | un
   )
 }
 
-export function RemoteSelect({ session, id, props, events }: Bound<'Select'>) {
+export function RemoteSelect({ session, node }: PartProps<'Select'>) {
+  const { id, props, events } = node
   const inProperty = use(InProperty)
   const listens = events.includes('change')
   const [value, change] = useDraft(session, id, props.value, listens)
@@ -63,7 +64,8 @@ export function RemoteSelect({ session, id, props, events }: Bound<'Select'>) {
   )
 }
 
-export function RemoteMultiSelect({ session, id, props, events }: Bound<'MultiSelectField'>) {
+export function RemoteMultiSelect({ session, node }: PartProps<'MultiSelectField'>) {
+  const { id, props, events } = node
   const inProperty = use(InProperty)
   const listens = events.includes('change')
   const [values, change] = useDraft(session, id, props.values, listens)
@@ -71,7 +73,8 @@ export function RemoteMultiSelect({ session, id, props, events }: Bound<'MultiSe
   return <MultiSelectField label={props.label} options={options} value={values} onChange={change} disabled={props.disabled || !listens} hideLabel={inProperty} plain={inProperty} />
 }
 
-export function RemoteDateField({ session, id, props, events }: Bound<'DateField'>) {
+export function RemoteDateField({ session, node }: PartProps<'DateField'>) {
+  const { id, props, events } = node
   const t = useT()
   const locale = useLocale()
   const inProperty = use(InProperty)
@@ -93,7 +96,8 @@ export function RemoteDateField({ session, id, props, events }: Bound<'DateField
   )
 }
 
-export function RemoteTimeField({ session, id, props, events }: Bound<'TimeField'>) {
+export function RemoteTimeField({ session, node }: PartProps<'TimeField'>) {
+  const { id, props, events } = node
   const inProperty = use(InProperty)
   const listens = events.includes('change')
   const [value, change] = useDraft(session, id, props.value, listens)

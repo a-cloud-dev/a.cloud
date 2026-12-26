@@ -1,7 +1,8 @@
 import { useSyncExternalStore } from 'react'
+import { createStore, useStore } from '@/ui/store'
 import type { MessageKey, PluralKey } from './messages'
 import { formatterFor, type Formatter } from './format'
-import { getLocale, setLocale as storeLocale, useLocale as useStoredLocale, type Locale } from './locale'
+import { getLocale, setLocale as storeLocale, useStoredLocale, type Locale } from './locale'
 
 export { LOCALES, type Locale } from './locale'
 export type { MessageKey, PluralKey } from './messages'
@@ -9,39 +10,38 @@ export type { Formatter } from './format'
 export { toApiTime, toDate } from './format'
 
 type Params = Record<string, string | number>
-type Catalogue = Record<MessageKey, string>
+type Catalogue = Partial<Record<MessageKey, string>>
+type Part = 'base' | 'administration'
+
+const PARTS: Record<Locale, Record<Part, () => Promise<Catalogue>>> = {
+  en: { base: () => import('./en/base').then((m) => m.en), administration: () => import('./en/administration').then((m) => m.en) },
+  de: { base: () => import('./de/base').then((m) => m.de), administration: () => import('./de/administration').then((m) => m.de) },
+}
 
 const catalogues: Partial<Record<Locale, Catalogue>> = {}
-const inflight: Partial<Record<Locale, Promise<Catalogue>>> = {}
-const listeners = new Set<() => void>()
+const loading = new Map<string, Promise<void>>()
+const needed = new Set<Part>(['base'])
 const translators = new Map<Locale, Translator>()
-let version = 0
+const loads = createStore(0)
 
-function subscribe(listener: () => void): () => void {
-  listeners.add(listener)
-  return () => listeners.delete(listener)
-}
-
-function notifyLoaded() {
-  version += 1
-  translators.clear()
-  listeners.forEach((listener) => listener())
-}
-
-export function loadLocale(locale: Locale): Promise<Catalogue> {
-  const ready = catalogues[locale]
-  if (ready) return Promise.resolve(ready)
-  const pending = inflight[locale]
-  if (pending) return pending
-  const loader = locale === 'de' ? import('./de/all').then((m) => m.de) : import('./en/all').then((m) => m.en)
-  const promise = loader.then((table) => {
-    catalogues[locale] = table
-    delete inflight[locale]
-    notifyLoaded()
-    return table
+export function loadLocale(locale: Locale): Promise<void> {
+  const parts = [...needed]
+  const name = [locale, ...parts].join('/')
+  const known = loading.get(name)
+  if (known) return known
+  const load = Promise.all(parts.map((part) => PARTS[locale][part]())).then((tables) => {
+    for (const table of tables) catalogues[locale] = { ...catalogues[locale], ...table }
+    translators.clear()
+    loads.set(loads.get() + 1)
   })
-  inflight[locale] = promise
-  return promise
+  loading.set(name, load)
+  load.catch(() => loading.delete(name))
+  return load
+}
+
+export function loadAdministration(locale: Locale = getLocale()): Promise<void> {
+  needed.add('administration')
+  return loadLocale(locale)
 }
 
 export function setLocale(next: Locale): void {
@@ -51,7 +51,7 @@ export function setLocale(next: Locale): void {
 
 export function useLocale(): Locale {
   const locale = useStoredLocale()
-  useSyncExternalStore(subscribe, () => version, () => version)
+  useStore(loads)
   if (!catalogues[locale]) void loadLocale(locale)
   return locale
 }
@@ -96,7 +96,7 @@ export function interpolate(template: string, params: Params | undefined, locale
 export function translate(locale: Locale, key: MessageKey, params?: Params): string {
   const table = tableFor(locale)
   if (!table) return key
-  return interpolate(table[key], params, locale)
+  return interpolate(table[key] ?? key, params, locale)
 }
 
 export function translatePlural(locale: Locale, base: PluralKey, count: number, params?: Params): string {
@@ -104,7 +104,7 @@ export function translatePlural(locale: Locale, base: PluralKey, count: number, 
   if (!table) return base
   const category = pluralRule(locale).select(count)
   const template = category === 'one' ? table[`${base}.one`] : table[`${base}.other`]
-  return interpolate(template, { n: count, ...params }, locale)
+  return interpolate(template ?? base, { n: count, ...params }, locale)
 }
 
 export type Translator = {
@@ -125,7 +125,7 @@ export function translatorFor(locale: Locale): Translator {
 export function useT(): Translator {
   const locale = useLocale()
   const current = () => translatorFor(locale)
-  return useSyncExternalStore(subscribe, current, current)
+  return useSyncExternalStore(loads.subscribe, current, current)
 }
 
 export function useFormat(): Formatter {

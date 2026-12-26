@@ -71,6 +71,16 @@ test('pressing into a day of the month creates an entry there', async () => {
   expect(drawn.sent).toEqual([['create', { start: '2026-06-03', end: '2026-06-04', allDay: true }]])
 })
 
+test('an entry held by a finger keeps the page from scrolling, a finger moving on at once does not', async () => {
+  const drawn = await shown(calendar('month'))
+  Element.prototype.setPointerCapture = () => undefined
+  const scrolls = () => entry(drawn.container)?.dispatchEvent(new Event('touchmove', { bubbles: true, cancelable: true }))
+  await act(async () => void entry(drawn.container)?.dispatchEvent(new PointerEvent('pointerdown', { bubbles: true, pointerType: 'touch' })))
+
+  expect(scrolls()).toBe(true)
+  await act(() => vi.waitFor(() => expect(scrolls()).toBe(false)))
+})
+
 describe('the card beside an entry', () => {
   const card = (events: readonly string[]): WireNode[] => [
     [2, 'Calendar', { label: 'Tides', view: 'week', date: '2026-06-17', timeZone: 'UTC', entries }, [...events], [3]],

@@ -7,12 +7,15 @@ use acloud_plugins::listing::localized;
 use axum::body::Body;
 use axum::http::{HeaderMap, Method, StatusCode, header};
 use axum::response::Response;
-use laravel::inertia::{self, Page, props};
+use laravel::inertia::{self, Page};
 use laravel::prelude::*;
+
+use serde_json::{Value, json};
 
 use crate::http::handlers::installing;
 use crate::services::component_runtime::ComponentRuntime;
 use crate::support::Account;
+use crate::support::props::lazy_page;
 
 use crate::http::{Failure, Result};
 use crate::services::store::catalog::{self, App};
@@ -40,6 +43,28 @@ pub(crate) async fn index(
     headers: HeaderMap,
     cloud: Inject<Cloud>,
 ) -> Result<Page> {
+    Ok(inertia::render(
+        "store/Store",
+        lazy_page(
+            &["view", "installations"],
+            store_data(
+                Cloud::clone(&cloud),
+                ComponentRuntime::clone(&runtime),
+                person.user.id,
+                query,
+                headers,
+            ),
+        ),
+    ))
+}
+
+async fn store_data(
+    cloud: Cloud,
+    runtime: ComponentRuntime,
+    user_id: i64,
+    query: StoreQuery,
+    headers: HeaderMap,
+) -> Result<Value> {
     let section = match query.section.as_deref() {
         Some("installed") => StoreSection::Installed,
         Some("updates") => StoreSection::Updates,
@@ -55,11 +80,8 @@ pub(crate) async fn index(
     if section == StoreSection::Installed {
         view.removed = removed_apps(&cloud).await?;
     }
-    let installations = installing::shown(&runtime, person.user.id, &found);
-    Ok(inertia::render(
-        "store/Store",
-        props! { view, installations },
-    ))
+    let installations = installing::shown(&runtime, user_id, &found);
+    Ok(json!({ "view": view, "installations": installations }))
 }
 
 async fn removed_apps(cloud: &Cloud) -> Result<Vec<AdminRemovedAppView>> {
@@ -84,6 +106,28 @@ pub(crate) async fn show(
     cloud: Inject<Cloud>,
     client: Inject<RegistryClient>,
 ) -> Result<Page> {
+    Ok(inertia::render(
+        "store/App",
+        lazy_page(
+            &["app", "installations"],
+            app_data(
+                Cloud::clone(&cloud),
+                ComponentRuntime::clone(&runtime),
+                RegistryClient::clone(&client),
+                (person.user.id, id, query),
+                headers,
+            ),
+        ),
+    ))
+}
+
+async fn app_data(
+    cloud: Cloud,
+    runtime: ComponentRuntime,
+    client: RegistryClient,
+    (user_id, id, query): (i64, String, AppQuery),
+    headers: HeaderMap,
+) -> Result<Value> {
     let found = catalog::load_for(&cloud, &headers).await?;
     let cards: Vec<_> = found
         .apps
@@ -98,7 +142,7 @@ pub(crate) async fn show(
         .ok_or_else(|| Failure::from(laravel::abort(404)))?;
     let language = &found.language;
     let card = views::card(app, language);
-    let installations = installing::shown(&runtime, person.user.id, &found);
+    let installations = installing::shown(&runtime, user_id, &found);
     let is_wanted = query.install.is_some() && !runtime.installations().is_preparing(&id);
     let wants_offer = is_wanted && card.state != StoreAppState::Installed;
     let offer = if wants_offer {
@@ -119,12 +163,13 @@ pub(crate) async fn show(
         releases: views::releases(app, language),
         permissions: views::described(views::app_permissions(app), language),
         languages: views::languages(app),
+        licences_url: app.pictures.get(package::LICENCES).cloned(),
         categories: side.categories,
         updates: side.updates,
         offer,
         card,
     };
-    Ok(inertia::render("store/App", props! { app, installations }))
+    Ok(json!({ "app": app, "installations": installations }))
 }
 
 async fn offer_for(

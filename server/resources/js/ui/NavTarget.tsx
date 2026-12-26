@@ -1,6 +1,6 @@
 import type { ComponentProps, MouseEvent, ReactNode } from 'react'
 import { Link } from '@inertiajs/react'
-import { closeNav } from './hooks/slot'
+import { closeNav } from './slot'
 import { isOutside } from '@a-cloud/ui/outside'
 import { OutsideLink } from './OutsideLink'
 

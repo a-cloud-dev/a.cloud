@@ -5,6 +5,7 @@ const CODES: Record<string, MessageKey> = {
   email: 'error.code.email',
   max_length: 'error.code.max_length',
   already_exists: 'error.code.already_exists',
+  locked: 'error.code.locked',
   name_forbidden: 'error.code.name_forbidden',
   name_invalid: 'error.code.name_invalid',
   username_invalid: 'error.code.username_invalid',

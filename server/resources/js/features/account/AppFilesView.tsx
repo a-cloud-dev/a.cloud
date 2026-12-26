@@ -6,7 +6,7 @@ import { useFormat, useT } from '@/i18n'
 import { IconButton } from '@/ui/Button'
 import { Card } from '@/ui/Card'
 import { Item, List } from '@/ui/List'
-import { notify } from '@/ui/hooks/snackbar'
+import { notify } from '@/ui/dom/snackbar'
 import { AccountPage } from './AccountPage'
 import { FileIcon, FolderIcon, Trash2Icon } from 'lucide-react'
 

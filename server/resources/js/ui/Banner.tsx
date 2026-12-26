@@ -1,16 +1,14 @@
 import { useRef, useState, type PointerEvent } from 'react'
+import { useT } from '@/i18n'
 import { ImagePlusIcon, MoveVerticalIcon, Trash2Icon } from 'lucide-react'
 import { Button, IconButton } from './Button'
 import { cn } from './shadcn/utils'
-
-export type BannerTexts = { choose: string; move: string; remove: string; save: string; cancel: string; handle: string }
 
 type Props = {
   colour?: string
   src?: string
   alt?: string
   position?: number
-  texts?: BannerTexts
   busy?: number
   onChoose?: (file: File) => void
   onMove?: (position: number) => void
@@ -22,9 +20,10 @@ const STEP = 5
 
 const within = (value: number) => Math.round(Math.min(100, Math.max(0, value)))
 
-export function Banner({ colour, src, alt = '', position = MIDDLE, texts, busy, onChoose, onMove, onRemove }: Props) {
+export function Banner({ colour, src, alt = '', position = MIDDLE, busy, onChoose, onMove, onRemove }: Props) {
   const input = useRef<HTMLInputElement>(null)
   const from = useRef<{ y: number; at: number } | null>(null)
+  const t = useT()
   const [moving, setMoving] = useState<number | null>(null)
   if (colour === undefined && src === undefined && !onChoose) return null
   const empty = colour === undefined && src === undefined
@@ -45,12 +44,12 @@ export function Banner({ colour, src, alt = '', position = MIDDLE, texts, busy, 
       ) : (
         <img src={src} alt={alt} draggable={false} className="size-full object-cover" style={{ objectPosition: `center ${shown}%` }} />
       )}
-      {moving !== null && texts ? (
+      {moving !== null ? (
         <div
           role="slider"
           tabIndex={0}
           autoFocus
-          aria-label={texts.handle}
+          aria-label={t('plugin.cover.handle')}
           aria-orientation="vertical"
           aria-valuemin={0}
           aria-valuemax={100}
@@ -72,18 +71,18 @@ export function Banner({ colour, src, alt = '', position = MIDDLE, texts, busy, 
           }}
         />
       ) : null}
-      {texts && (onChoose || onMove || onRemove) ? (
+      {onChoose || onMove || onRemove ? (
         <div className={cn('flex items-center gap-1', !empty && 'absolute right-2 bottom-2 rounded-md border border-border bg-background p-0.5 shadow-sm', !empty && moving === null && 'can-hover:opacity-0 can-hover:group-focus-within/banner:opacity-100 can-hover:group-hover/banner:opacity-100')}>
           {moving !== null ? (
             <>
-              <Button compact variant="text" type="button" onClick={() => setMoving(null)}>{texts.cancel}</Button>
-              <Button compact variant="filled" type="button" onClick={finish}>{texts.save}</Button>
+              <Button compact variant="text" type="button" onClick={() => setMoving(null)}>{t('common.cancel')}</Button>
+              <Button compact variant="filled" type="button" onClick={finish}>{t('plugin.cover.save')}</Button>
             </>
           ) : (
             <>
-              {onChoose ? <Button compact variant="text" type="button" icon={ImagePlusIcon} disabled={busy !== undefined} onClick={() => input.current?.click()}>{busy === undefined ? texts.choose : `${busy}%`}</Button> : null}
-              {onMove && src !== undefined ? <IconButton small icon={MoveVerticalIcon} label={texts.move} onClick={() => setMoving(position)} /> : null}
-              {onRemove && !empty ? <IconButton small icon={Trash2Icon} label={texts.remove} onClick={onRemove} /> : null}
+              {onChoose ? <Button compact variant="text" type="button" icon={ImagePlusIcon} disabled={busy !== undefined} onClick={() => input.current?.click()}>{busy === undefined ? t(src === undefined ? 'plugin.cover.add' : 'plugin.cover.change') : `${busy}%`}</Button> : null}
+              {onMove && src !== undefined ? <IconButton small icon={MoveVerticalIcon} label={t('plugin.cover.move')} onClick={() => setMoving(position)} /> : null}
+              {onRemove && !empty ? <IconButton small icon={Trash2Icon} label={t('plugin.cover.remove')} onClick={onRemove} /> : null}
             </>
           )}
         </div>
