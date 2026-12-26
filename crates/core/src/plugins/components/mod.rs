@@ -20,8 +20,8 @@ pub mod pages;
 mod permanent;
 mod ports;
 mod refusals;
-mod releases;
 mod resolve;
+mod schema;
 mod served_table;
 mod serving;
 mod staging_checks;
@@ -60,6 +60,7 @@ pub use resolve::{
     MAX_COMPONENT_DEPTH, MAX_COMPONENT_EDGES, MAX_COMPONENT_INTERFACES, MAX_COMPONENT_NODES,
     ResolveError, resolve_components,
 };
+pub use schema::{Schema, planned, prepare};
 pub(crate) use served_table::Loaded;
 pub use served_table::ServedTable;
 pub use switch::{ComponentPlan, Cutover, Expected, To, switch};

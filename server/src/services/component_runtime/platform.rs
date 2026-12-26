@@ -1,8 +1,9 @@
 use std::sync::Arc;
 
+use acloud_base::Db;
 use acloud_core::Cloud;
-use acloud_core::capabilities::{CapabilityError, Host, Outside};
-use acloud_core::plugins::{ArtifactRef, Plugins};
+use acloud_core::capabilities::{Host, Outside};
+use acloud_core::plugins::{ArtifactRef, Schema, planned, prepare};
 use acloud_platform::{Border, Platform};
 use acloud_store::{Limits, SecretVault, Stores, VaultError};
 
@@ -30,7 +31,7 @@ impl SecretVault for AppKeyVault {
 pub(super) struct Services {
     pub(super) capabilities: Host,
     pub(super) sql: Stores,
-    plugins: Plugins,
+    db: Db,
     pub(super) platform: Arc<Platform>,
 }
 
@@ -44,7 +45,7 @@ pub(crate) struct PendingMigration {
 #[error("{plugin}: {error}")]
 pub(crate) struct SchemaFailure {
     pub(crate) plugin: String,
-    pub(crate) error: CapabilityError,
+    pub(crate) error: acloud_store::Error,
 }
 
 impl Services {
@@ -69,7 +70,7 @@ impl Services {
         Ok(Self {
             capabilities,
             sql,
-            plugins: cloud.plugins.clone(),
+            db: cloud.base.clone(),
             platform,
         })
     }
@@ -80,12 +81,15 @@ impl Services {
     ) -> Result<Vec<PendingMigration>, SchemaFailure> {
         let mut pending = Vec::new();
         for artifact in order {
-            let waiting = self
-                .plugins
-                .installer
-                .planned_migrations(&self.sql, &artifact.plugin, &artifact.digest)
-                .await
-                .map_err(failed(artifact))?;
+            let digest = &artifact.digest;
+            let waiting = planned(
+                &self.sql,
+                &self.db,
+                &artifact.plugin,
+                Schema::Staged { digest },
+            )
+            .await
+            .map_err(failed(artifact))?;
             pending.extend(waiting.into_iter().map(|migration| PendingMigration {
                 plugin: artifact.plugin.clone(),
                 number: migration.number,
@@ -98,17 +102,21 @@ impl Services {
     pub(super) async fn upgrade(&self, order: &[ArtifactRef]) -> Result<(), SchemaFailure> {
         self.pending(order).await?;
         for artifact in order {
-            self.plugins
-                .installer
-                .prepare_release_store(&self.sql, &artifact.plugin, &artifact.digest)
-                .await
-                .map_err(failed(artifact))?;
+            let digest = &artifact.digest;
+            prepare(
+                &self.sql,
+                &self.db,
+                &artifact.plugin,
+                Schema::Staged { digest },
+            )
+            .await
+            .map_err(failed(artifact))?;
         }
         Ok(())
     }
 }
 
-fn failed(artifact: &ArtifactRef) -> impl FnOnce(CapabilityError) -> SchemaFailure {
+fn failed(artifact: &ArtifactRef) -> impl FnOnce(acloud_store::Error) -> SchemaFailure {
     let plugin = artifact.plugin.clone();
     |error| SchemaFailure { plugin, error }
 }

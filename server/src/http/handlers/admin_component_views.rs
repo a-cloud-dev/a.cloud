@@ -2,11 +2,11 @@ use acloud_api::{
     ComponentArtifactView, ComponentEdgeView, ComponentGenerationView, ComponentMigrationView,
     ComponentPlanView, ComponentRuntimeView, ComponentSubscriptionView, StoreOutdatedRefusal,
 };
-use acloud_core::capabilities::CapabilityError;
 use acloud_core::plugins::{
     ArtifactRef, BoundEdge, ComponentError, ComponentPlan, ComponentSubscription, Generation,
 };
 use acloud_plugins::listing::localized;
+use acloud_store::Error as StoreError;
 
 use laravel::validation::InvalidInput;
 
@@ -168,16 +168,14 @@ pub(super) fn runtime_failure(error: RuntimeFailure) -> Failure {
 
 fn schema_failure(failure: SchemaFailure) -> Failure {
     match failure.error {
-        CapabilityError::Invalid(_) | CapabilityError::Limit(_) => {
+        StoreError::Invalid(_) | StoreError::Limit(_) => {
             Failure::invalid("migrations", failure.to_string())
         }
-        CapabilityError::Conflict(_) => {
-            Failure::from(laravel::abort_with(409, failure.to_string()))
-        }
-        CapabilityError::Denied => Failure::from(laravel::abort(403)),
-        CapabilityError::NotFound => Failure::from(laravel::abort(404)),
-        CapabilityError::Unavailable => {
-            tracing::warn!(plugin = failure.plugin, "a plugin database is unavailable");
+        StoreError::Conflict(_) => Failure::from(laravel::abort_with(409, failure.to_string())),
+        StoreError::Denied => Failure::from(laravel::abort(403)),
+        StoreError::NotFound => Failure::from(laravel::abort(404)),
+        StoreError::Unavailable | StoreError::Base(_) => {
+            tracing::error!(%failure, "a plugin database is unavailable");
             Failure::from(laravel::abort(503))
         }
     }
