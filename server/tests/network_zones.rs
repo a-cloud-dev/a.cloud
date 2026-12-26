@@ -1,9 +1,15 @@
 #![expect(clippy::expect_used)]
 
+use crate::backup_cli;
 use crate::support;
 use std::time::Duration;
 
+use acloud_core::access::{
+    AccessDecision, ExposurePolicy, NetworkZone, OutsideUi, TargetKind, files_decision,
+    trust_in_zone,
+};
 use acloud_core::files::{Condition, Put};
+use acloud_core::identity::AuditFilter;
 use acloud_core::{CHANNEL_PLUGINS_CHANGED, Cloud};
 use app::support::Account;
 use bytes::Bytes;
@@ -276,4 +282,64 @@ async fn event_bus_pg_listen_notify_delivers_live_events(app: Application) {
     assert_eq!(received.channel, CHANNEL_PLUGINS_CHANGED);
     assert_eq!(received.payload, "paperless-ngx@1.0.0");
     assert_eq!(received.origin, cloud.events.origin());
+}
+
+fn network(id: &str, rank: i32) -> NetworkZone {
+    NetworkZone {
+        id: id.to_owned(),
+        label: id.to_owned(),
+        rank,
+        cidrs: Vec::new(),
+        proxy_header_value: id.to_owned(),
+    }
+}
+
+async fn is_open_to_the_public(cloud: &Cloud) -> bool {
+    let zones = cloud.access.current().await.expect("zones");
+    let trust = trust_in_zone(&zones, "public");
+    files_decision(&zones, &trust) == AccessDecision::Allowed
+}
+
+#[tokio::test]
+async fn the_console_opens_an_app_that_a_zone_closed_and_the_audit_says_so() {
+    let base = std::env::var("DATABASE_URL").expect("DATABASE_URL");
+    let database = support::empty_database(&base).await.expect("database");
+    let data = tempfile::tempdir().expect("data directory");
+    let cloud = backup_cli::open(&database, data.path()).await;
+    cloud
+        .access
+        .save_zones(&[network("public", 0), network("vpn", 10)])
+        .await
+        .expect("zones");
+    let files_in_the_vpn = ExposurePolicy {
+        target_kind: TargetKind::App,
+        target_id: "files".to_owned(),
+        min_zone_id: "vpn".to_owned(),
+        outside_ui: OutsideUi::Lock,
+        mask_metadata: false,
+        allow_cross_zone_write_only: false,
+    };
+    cloud
+        .access
+        .save_policies(&[files_in_the_vpn])
+        .await
+        .expect("policy");
+    assert!(!is_open_to_the_public(&cloud).await);
+
+    assert!(backup_cli::run(&database, data.path(), &["network:open"]));
+
+    assert!(is_open_to_the_public(&cloud).await);
+    let opened = AuditFilter {
+        action: Some("admin.network.open".to_owned()),
+        ..Default::default()
+    };
+    let rows = cloud
+        .identity
+        .audit
+        .search(&opened, 5)
+        .await
+        .expect("audit");
+    assert_eq!(rows.len(), 1);
+    assert_eq!(rows[0].actor_name, "console");
+    assert_eq!(rows[0].outcome, "ok");
 }

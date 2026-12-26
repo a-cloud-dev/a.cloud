@@ -64,6 +64,26 @@ fn the_demo_never_mounts_the_docker_socket_into_traefik() {
 }
 
 #[test]
+fn the_copies_of_remote_files_take_half_of_the_smallest_data_folder_at_most() {
+    let compose = deploy_file("docker-compose.enterprise.yml");
+    let number = |text: &str| text.parse::<u64>().expect("a number");
+    let smallest = compose
+        .lines()
+        .filter_map(|line| line.trim().strip_prefix("- /data:size="))
+        .filter_map(|rest| rest.split_once("m,"))
+        .map(|(size, _)| number(size) * 1024 * 1024)
+        .min()
+        .expect("a data folder in memory");
+    let copies = compose
+        .lines()
+        .find_map(|line| line.trim().strip_prefix("S3_COPY_BYTES: ${S3_COPY_BYTES:-"))
+        .map(|rest| number(rest.trim_end_matches('}')))
+        .expect("a limit for the copies");
+
+    assert_eq!(copies, smallest / 2);
+}
+
+#[test]
 fn every_server_with_its_data_in_memory_keeps_ready_apps_on_a_volume_of_its_own() {
     let compose = deploy_file("docker-compose.enterprise.yml");
     let mounts: Vec<&str> = compose

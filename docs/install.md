@@ -96,7 +96,7 @@ a.cloud names every setting it cannot use.
 
 ## Apps and memory
 
-With seven apps installed a.cloud keeps 22 MB of its own memory at rest and starts in 2 seconds. The very first start translates the apps, about 19 seconds for seven, and keeps the result on disk, about 50 MB.
+Measured with 7 apps, 2 processors and 1 GB on one machine of ours: a.cloud keeps about 23 MB of its own memory at rest and starts in 1.6 to 1.9 seconds. The very first start translates the apps, about 19 seconds, and keeps the result on disk, about 50 MB.
 
 ## The two database logins
 

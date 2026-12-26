@@ -9,7 +9,7 @@ use acloud_core::files::Put;
 use acloud_core::users::NewUser;
 use acloud_core::{Cloud, CloudConfig};
 
-fn run(database: &str, data: &Path, arguments: &[&str]) -> bool {
+pub(crate) fn run(database: &str, data: &Path, arguments: &[&str]) -> bool {
     run_with(database, data, None, arguments)
 }
 
@@ -44,7 +44,7 @@ fn key_of(data: &Path) -> String {
         .to_owned()
 }
 
-async fn open(database: &str, data: &Path) -> Cloud {
+pub(crate) async fn open(database: &str, data: &Path) -> Cloud {
     app::services::open(CloudConfig {
         database_url: database.to_owned(),
         data: data.to_path_buf(),
