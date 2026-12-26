@@ -35,23 +35,21 @@ copied AS (
     RETURNING id
 ),
 carried AS (
-    SELECT p.user_id, sum(32 + octet_length(p.namespace) + octet_length(p.name) + octet_length(p.value)) AS bytes
+    SELECT m.new_id, p.namespace, p.name, p.value
     FROM node_properties p
     JOIN map m ON m.old_id = p.node_id
-    GROUP BY p.user_id
+    WHERE p.user_id = $7
 ),
-with_room AS (
-    SELECT c.user_id
-    FROM carried c
-    JOIN node_properties held ON held.user_id = c.user_id
-    GROUP BY c.user_id, c.bytes
-    HAVING c.bytes + sum(32 + octet_length(held.namespace) + octet_length(held.name) + octet_length(held.value)) <= $8::bigint
+bytes AS (
+    SELECT
+        (SELECT sum(32 + octet_length(namespace) + octet_length(name) + octet_length(value)) FROM carried)
+        + (SELECT sum(32 + octet_length(namespace) + octet_length(name) + octet_length(value))
+           FROM node_properties WHERE user_id = $7) AS after_copy
 ),
 copied_properties AS (
     INSERT INTO node_properties (user_id, node_id, namespace, name, value)
-    SELECT p.user_id, m.new_id, p.namespace, p.name, p.value
-    FROM node_properties p
-    JOIN map m ON m.old_id = p.node_id
-    JOIN with_room r ON r.user_id = p.user_id
+    SELECT $7, c.new_id, c.namespace, c.name, c.value
+    FROM carried c, bytes b
+    WHERE b.after_copy <= $8::bigint
 )
 SELECT new_id FROM map WHERE old_id = $1

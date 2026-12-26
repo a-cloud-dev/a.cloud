@@ -84,6 +84,13 @@ async fn same_bytes(left: &Cloud, right: &Cloud, hash: &str) {
 async fn a_restore_into_an_empty_instance_gives_back_every_row_and_every_file(db: PgPool) {
     let w = world(db);
     let ann = populate(&w).await;
+    sqlx::query(
+        "INSERT INTO upload_reservations (user_id, upload, bytes, renewed_at) VALUES ($1, 'u', 9, 0)",
+    )
+    .bind(ann)
+    .execute(&w.db)
+    .await
+    .unwrap();
     let backup = tempfile::tempdir().unwrap();
 
     let manifest = w.cloud.backups.create(backup.path(), KEY).await.unwrap();
@@ -100,6 +107,7 @@ async fn a_restore_into_an_empty_instance_gives_back_every_row_and_every_file(db
             table.name
         );
     }
+    assert_eq!(rows_of(&other.db, "upload_reservations").await, "");
     let hashes: Vec<String> = sqlx::query_scalar(
         "SELECT blob FROM nodes WHERE blob IS NOT NULL UNION SELECT blob FROM versions",
     )

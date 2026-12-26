@@ -439,9 +439,9 @@ upstream = "litmus props suite (propnullns, prophighunicode, propvalnspace, prop
 test = "crates/dav/tests/dav :: dead_props::unusual_names_namespaces_and_values_round_trip"
 
 [[dav]]
-behaviour = "Stored properties follow the node on MOVE, are copied by COPY (also inside a folder) and are removed with the node"
+behaviour = "Stored properties follow the node on MOVE, are copied by COPY (also inside a folder, only those of the user who copies) and are removed with the node"
 upstream = "apps/dav/lib/DAV/CustomPropertiesBackend.php (move, delete)"
-test = "crates/dav/tests/dav :: dead_props::properties_follow_moves_copies_and_die_with_the_node"
+test = "crates/dav/tests/dav :: dead_props::properties_follow_moves_copies_and_die_with_the_node; crates/core/tests/it :: copied_properties::a_copy_carries_only_the_properties_of_who_copies"
 
 [[dav]]
 behaviour = "Stored properties are private to the user who set them"

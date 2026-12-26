@@ -20,6 +20,8 @@
 
 The cursor holds the values the last entry was sorted by, and its id. The next page is therefore right even when files arrive, or that entry was renamed or deleted meanwhile. The total is counted only when `Ask` wants it. Sorted by name, a file renamed meanwhile can still be missed. A sync client would delete it, so WebDAV sorts by `By::Id`, which never changes.
 
+Over WebDAV a single folder with far more than 100,000 entries is refused with 507, because an answer is made in memory and bounded to 128 MiB.
+
 ## Who writes which table
 
 `tables.toml` in each crate is the list. Only the owner writes; others may read.
@@ -34,7 +36,7 @@ The cursor holds the values the last entry was sorted by, and its id. The next p
 | `locks` | `node_locks` |
 | `properties` | `node_properties` |
 | `blobs` | `dead_blobs` |
-| `uploads` | `upload_reservations`; chunks are files on disk |
+| `uploads` | `upload_reservations`, not part of a backup; chunks are files on disk |
 | base: `settings`, `notices` | `settings`, `suite_notifications`, `notification_preferences` |
 
 Statements of files read `users`, `groups` and `group_members` for names, quotas and membership.
