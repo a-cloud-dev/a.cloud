@@ -1,6 +1,6 @@
 import { http } from '@inertiajs/react'
 import { HttpCancelledError, HttpResponseError } from '@inertiajs/core'
-import type { SearchSettings, UpdateSearchEmbeddings, CreateAgentTokenRequest, CreatedAgentToken, DeletionPlanView, ApiError, FileEntry, FileList, FileVersion, FolderView, ShareTargets, ShareView, CreateShareRequest, UpdateShareRequest, CreatedAppToken, CreateAppTokenRequest, IamAccessCheckRequest, IamAccessCheckView, IamWhoCanRequest, IamWhoCanEntry, IamWhatCanView, ImportUsersRequest, ImportUsersResult, CreateInvitationRequest, CreatedInvitation, ChooseFileRequest, ChooseNewFolderRequest } from '@/types/api'
+import type { CreateAgentTokenRequest, CreatedAgentToken, DeletionPlanView, ApiError, FileEntry, FileList, FileVersion, FolderView, ShareTargets, ShareView, CreateShareRequest, UpdateShareRequest, CreatedAppToken, CreateAppTokenRequest, IamAccessCheckRequest, IamAccessCheckView, IamWhoCanRequest, IamWhoCanEntry, IamWhatCanView, ImportUsersRequest, ImportUsersResult, CreateInvitationRequest, CreatedInvitation, ChooseFileRequest, ChooseNewFolderRequest } from '@/types/api'
 import { withQuery } from './url'
 import { noticeSignOut } from './signedOut'
 import { CONFIRMATION_REQUIRED, askConfirmation } from './confirmation'
@@ -85,10 +85,8 @@ export const httpApi = {
   shareTargets: (q: string, signal?: AbortSignal) => call<ShareTargets>('get', withQuery('/share-targets', { q }), undefined, signal),
   deletionPlan: (id: number) => call<DeletionPlanView>('get', `/admin/users/${id}/deletion`),
   createAgentToken: (body: CreateAgentTokenRequest) => confirmed(() => call<CreatedAgentToken>('post', '/account/agents', body)),
-  startSearchBackfill: () => call<SearchSettings>('post', '/admin/search/backfill'),
   importUsers: (body: ImportUsersRequest) => call<ImportUsersResult>('post', '/admin/users/import', body),
   createInvitation: (body: CreateInvitationRequest) => call<CreatedInvitation>('post', '/admin/invitations', body),
-  updateSearchSettings: (body: UpdateSearchEmbeddings) => call<SearchSettings>('put', '/admin/search/settings', body),
   checkAccess: (body: IamAccessCheckRequest) => call<IamAccessCheckView>('post', '/admin/iam/check', body),
   whoCan: (body: IamWhoCanRequest) => call<IamWhoCanEntry[]>('post', '/admin/iam/who-can', body),
   accessOf: (userId: number) => call<IamWhatCanView>('get', `/admin/iam/users/${userId}/access`),

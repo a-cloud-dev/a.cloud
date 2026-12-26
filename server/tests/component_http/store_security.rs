@@ -127,10 +127,16 @@ async fn an_answer_without_end_is_cut_off_at_the_size_limit() {
     let (status, body) = world
         .admin_send("POST", "/admin/store/registries", entry)
         .await;
-    assert_eq!(status, 200, "{body}");
-    let view: Value = serde_json::from_str(&body).expect("registry view");
-    let why = view["syncError"].as_str().unwrap_or_default();
-    assert!(why.contains("larger than"), "{view}");
+    assert_eq!(status, 302, "{body}");
+    let store = world.page("/admin/store", "admin/Store", "store").await;
+    let why = store["registries"]
+        .as_array()
+        .into_iter()
+        .flatten()
+        .find(|registry| registry["name"] == "Endless")
+        .and_then(|registry| registry["syncError"].as_str())
+        .unwrap_or_default();
+    assert!(why.contains("larger than"), "{store}");
 }
 
 #[tokio::test(flavor = "multi_thread")]
