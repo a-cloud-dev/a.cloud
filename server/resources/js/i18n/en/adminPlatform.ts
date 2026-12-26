@@ -34,6 +34,8 @@ export const enAdminPlatform = {
   'admin.network.savePolicies': 'Save exposure policies',
   'admin.network.policiesSaved': 'Exposure policies saved',
   'admin.network.saveFailed': 'Could not save network configuration.',
+  'error.code.zones_unknown': 'No network zone can be recognised yet. First give a zone an address range, or set up the zone header of a trusted proxy.',
+  'error.code.zones_lock_out': 'You would lock yourself out from here. First add the address you are on to a zone that may use the administration.',
   'admin.nav.apps': 'Apps',
   'admin.home.appsBody': 'Switch installed apps on, set them up and take updates back.',
   'admin.nav.store': 'Advanced',

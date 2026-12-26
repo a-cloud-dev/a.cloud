@@ -119,6 +119,14 @@ All of them go into `deploy/.env`; run the `up -d` command again afterwards.
 
 a.cloud uses the login in `DATABASE_URL` to install, update, save and restore. For everything else it creates a second login, which can only read and change rows of its own tables. Its password comes from `APP_KEY`, so there is nothing to set. This needs an administrator of PostgreSQL, as `deploy/compose.yml` has it. With a plain login a.cloud starts, but apps cannot store data. All processes on one database need the same `APP_KEY`: one with another key is refused while a.cloud runs.
 
+## Network zones
+
+On the page Network, an app can be kept to a network. a.cloud recognises a network by its address range, or by the zone header of a trusted proxy; without either, nothing can be kept to one. If nobody can reach the administration any more, lift every restriction on the console:
+
+```sh
+docker compose -f deploy/compose.yml run --rm -T acloud network:open
+```
+
 ## Save
 
 A backup is a folder with the whole database and every file. a.cloud keeps running meanwhile, and every file is checked while it is copied.

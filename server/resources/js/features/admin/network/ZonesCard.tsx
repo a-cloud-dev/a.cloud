@@ -2,6 +2,7 @@ import { useForm } from '@inertiajs/react'
 import { SaveIcon } from 'lucide-react'
 import type { NetworkZoneView } from '@/types/api'
 import { useT } from '@/i18n'
+import { serverError } from '@/i18n/serverErrors'
 import { Frame } from '@/ui/Box'
 import { Button } from '@/ui/Button'
 import { Card } from '@/ui/Card'
@@ -42,7 +43,7 @@ export function ZonesCard({ zones }: { zones: readonly NetworkZoneView[] }) {
         if (stored) setData({ zones: stored.zones.map(draftOf) })
         notify(t('admin.network.zonesSaved'))
       },
-      onError: () => notifyError(t('admin.network.saveFailed')),
+      onError: (errors) => notifyError(serverError(t, errors.zones) ?? t('admin.network.saveFailed')),
     })
   }
 

@@ -34,6 +34,8 @@ export const deAdminPlatform = {
   'admin.network.savePolicies': 'Richtlinien speichern',
   'admin.network.policiesSaved': 'Freigaberichtlinien gespeichert',
   'admin.network.saveFailed': 'Netzwerkkonfiguration konnte nicht gespeichert werden.',
+  'error.code.zones_unknown': 'Noch kann keine Netzwerkzone erkannt werden. Gib zuerst einer Zone einen Adressbereich oder richte den Zonen-Header eines vertrauenswürdigen Proxys ein.',
+  'error.code.zones_lock_out': 'Du würdest dich von hier aus selbst aussperren. Nimm zuerst deine Adresse in eine Zone auf, die die Verwaltung nutzen darf.',
   'admin.nav.apps': 'Apps',
   'admin.home.appsBody': 'Installierte Apps einschalten, einstellen und zurücksetzen.',
   'admin.nav.store': 'Erweitert',

@@ -2,6 +2,7 @@ import { useForm } from '@inertiajs/react'
 import { SaveIcon } from 'lucide-react'
 import type { ExposurePolicyView, NetworkAdminView } from '@/types/api'
 import { useT } from '@/i18n'
+import { serverError } from '@/i18n/serverErrors'
 import { Frame } from '@/ui/Box'
 import { Button } from '@/ui/Button'
 import { Card } from '@/ui/Card'
@@ -58,7 +59,7 @@ export function PoliciesCard({ zones, policies }: Pick<NetworkAdminView, 'zones'
         if (stored) setData({ policies: draftsOf(stored.policies) })
         notify(t('admin.network.policiesSaved'))
       },
-      onError: () => notifyError(t('admin.network.saveFailed')),
+      onError: (errors) => notifyError(serverError(t, errors.policies) ?? t('admin.network.saveFailed')),
     })
   }
 

@@ -1,7 +1,7 @@
 use acloud_api::{ExposurePolicyView, NetworkAdminView, NetworkZoneView, ZoneSummary};
 use acloud_core::Cloud;
 use acloud_core::access::{
-    ExposurePolicy, NetworkZone, OutsideUi, TargetKind, TrustContext, ZoneSnapshot,
+    ExposurePolicy, NetworkZone, OutsideUi, TargetKind, TrustContext, ZoneSnapshot, refusal_to_save,
 };
 use acloud_files::blobs::Backend;
 use axum::Extension;
@@ -10,7 +10,7 @@ use laravel::inertia::{self, Page, props};
 use laravel::prelude::*;
 use laravel::validation::Valid;
 
-use crate::config::ClusterConfig;
+use crate::config::{CloudConfig, ClusterConfig};
 use crate::http::middleware::zone::ResolvedZone;
 use crate::http::{Failure, Result};
 use crate::support::Account;
@@ -128,9 +128,26 @@ pub async fn show(
     Ok(inertia::render("admin/Network", props! { network }))
 }
 
+fn keep_reachable(
+    after: &ZoneSnapshot,
+    resolved: &ResolvedZone,
+    (cluster, config): (&ClusterConfig, &CloudConfig),
+    field: &str,
+) -> Result<()> {
+    let is_header_heard = cluster.trust_zone_header
+        && (!config.trusted_networks().is_empty() || resolved.origin.proxy_header.is_some());
+    match refusal_to_save(after, &resolved.origin, is_header_heard) {
+        Some(refusal) => Err(Failure::invalid(field, refusal.code())),
+        None => Ok(()),
+    }
+}
+
 pub async fn update_zones(
     Authenticated(_account): Authenticated<Account>,
     cloud: Inject<Cloud>,
+    cluster: Section<ClusterConfig>,
+    config: Section<CloudConfig>,
+    Extension(resolved): Extension<ResolvedZone>,
     Valid(input): Valid<ZonesInput>,
 ) -> Result<Redirect> {
     let zones: Vec<NetworkZone> = input
@@ -154,6 +171,12 @@ pub async fn update_zones(
                 .to_owned(),
         })
         .collect();
+    let mut after = cloud.access.current().await?;
+    after
+        .zones
+        .retain(|kept| zones.iter().all(|zone| zone.id != kept.id));
+    after.zones.extend(zones.iter().cloned());
+    keep_reachable(&after, &resolved, (&cluster, &config), "zones")?;
     cloud.access.save_zones(&zones).await?;
     Ok(Redirect::back())
 }
@@ -161,6 +184,9 @@ pub async fn update_zones(
 pub async fn update_policies(
     Authenticated(_account): Authenticated<Account>,
     cloud: Inject<Cloud>,
+    cluster: Section<ClusterConfig>,
+    config: Section<CloudConfig>,
+    Extension(resolved): Extension<ResolvedZone>,
     Valid(input): Valid<PoliciesInput>,
 ) -> Result<Redirect> {
     let mut policies = Vec::with_capacity(input.policies.len());
@@ -178,6 +204,15 @@ pub async fn update_policies(
             allow_cross_zone_write_only: entry.allow_cross_zone_write_only,
         });
     }
+    let mut after = cloud.access.current().await?;
+    after.policies = policies
+        .iter()
+        .map(|policy| {
+            let key = (policy.target_kind, policy.target_id.clone());
+            (key, policy.clone())
+        })
+        .collect();
+    keep_reachable(&after, &resolved, (&cluster, &config), "policies")?;
     cloud.access.save_policies(&policies).await?;
     Ok(Redirect::back())
 }
