@@ -10,7 +10,7 @@ use crate::{
     blobs::OpenBlobs,
     capability::{Routed, Routes, Turn},
     convert::{malformed, optional, string, subject},
-    directory, fault, files, live, outgoing, reading, unavailable, webhooks,
+    directory, fault, files, live, outgoing, reading, unavailable,
 };
 
 const FILES_LOOKED_AT_AGAIN_AFTER: Duration = Duration::from_secs(3);
@@ -83,7 +83,6 @@ async fn shared(
         "config" => access::config(capabilities, invocation, function, args).await,
         "peers" => access::peers(capabilities, invocation, function, args).await,
         "directory" => directory::call(capabilities, invocation, function, args).await,
-        "webhooks" => webhooks::call(capabilities, invocation, function, args).await,
         _ => Err(malformed()),
     }
 }
@@ -171,7 +170,7 @@ impl PlatformSession for Session {
             "identity" if function == "caller" => {
                 Ok(Some(optional(ready.caller.clone().map(string))))
             }
-            name @ ("identity" | "config" | "peers" | "directory" | "webhooks") => {
+            name @ ("identity" | "config" | "peers" | "directory") => {
                 shared(name, capabilities, invocation, (function, args)).await
             }
             "mail-submission" => {

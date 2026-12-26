@@ -43,7 +43,10 @@ pub use search::entry_page;
 
 pub const WIT: [(&str, &str); 21] = [
     ("types", include_str!("../wit/types.wit")),
-    ("webhooks", include_str!("../wit/webhooks.wit")),
+    (
+        "webhooks",
+        <webhooks::Webhooks as capability::Capability>::ABOUT.wit,
+    ),
     (
         "transactions",
         <transactions::Transactions as capability::Capability>::ABOUT.wit,
@@ -134,6 +137,9 @@ impl Platform {
             Box::new(sql::Sql),
             Box::new(transactions::Transactions),
             Box::new(log::Log),
+            Box::new(webhooks::Webhooks {
+                webhooks: capabilities.webhooks.clone(),
+            }),
             Box::new(servers::Servers {
                 servers: capabilities.servers.clone(),
             }),

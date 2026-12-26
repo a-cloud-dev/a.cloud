@@ -13,9 +13,11 @@ use crate::secrets::SecretCall;
 use crate::servers::ServerCall;
 use crate::sql::SqlCall;
 use crate::transactions::TransactionCall;
+use crate::webhooks::WebhookCall;
 
 const ROUTED: &[(&str, &[(&str, bool)])] = &[
     ("secrets", SecretCall::FUNCTIONS),
+    ("webhooks", WebhookCall::FUNCTIONS),
     ("servers", ServerCall::FUNCTIONS),
     ("log", LogCall::FUNCTIONS),
     ("transactions", TransactionCall::FUNCTIONS),
@@ -66,7 +68,6 @@ const CHANGING: &[(&str, &[&str])] = &[
         ],
     ),
     ("mail-submission", &["cancel", "send"]),
-    ("webhooks", &["close", "open", "set-secret"]),
 ];
 
 fn every_function() -> BTreeSet<(String, String)> {
