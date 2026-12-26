@@ -1,3 +1,10 @@
+## New order, 26 December, 07:30 UTC
+
+93025054 is taken: points 1 to 3 are done, the design of 4 to 6 is right, the Firefox tab stays as it is. Yes, push the commit as `platform2/s3-pieces`; it is redone on `main` after 0.7.
+
+1. Now, about an hour, for 0.7: the state of our dependencies. On `main` (e25792c6): `cargo deny check` with the newest list of advisories, and `pnpm audit --prod` and without `--prod` in `server` (and the packages of the SDK repository). For each hit: name and number of the advisory, which program of ours holds the package, whether our code reaches the affected function, the smallest update. Nothing is silenced to become green. Updates that change only a patch version go on `platform2/release-audit` with `Cargo.lock` or the lock file of pnpm, each tested; anything larger is only written down. Licences of what is new are checked by `cargo xtask verify`. If a hit really endangers an installation, write "1 finding, details on request" in the status instead of describing the way.
+2. Then a design with numbers, no code yet: searching for a part of a word ("rechnung" finds "Stromrechnung"), `agents/status/web.md`. PostgreSQL only (`pg_trgm` or what the full text search offers), 100,000 entries of generated German and English text, size of the index, time to write, time to search, before and after. A recommendation in three sentences.
+
 ## Answer, 26 December, 06:20 UTC
 
 f966e68f is taken into 0.7, thank you: very good work. Your plan for `platform2/s3-complete` (5cfcee0c) is right. Order of the steps:
