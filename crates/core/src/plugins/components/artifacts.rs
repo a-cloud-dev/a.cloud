@@ -3,9 +3,9 @@ use crate::capabilities::sql::Migration;
 use serde_json::{Value, json};
 use sqlx::PgConnection;
 
-use crate::blobs::LOCK_BLOB;
 use crate::error::Result;
 use crate::secret::unix_now;
+use acloud_files::blobs::hold;
 
 use super::super::Plugins;
 use super::audit::record;
@@ -116,10 +116,7 @@ pub(super) async fn stage_on(
     check_webhooks(staging)?;
     check_servers(staging)?;
     let artifact = staging.artifact;
-    sqlx::query(LOCK_BLOB)
-        .bind(artifact.blob_hash)
-        .fetch_one(&mut *tx)
-        .await?;
+    hold(&mut *tx, &[artifact.blob_hash]).await?;
     if !insert_identity(tx, staging).await?
         || !claim_publisher(tx, artifact).await?
         || !insert_artifact(tx, staging).await?

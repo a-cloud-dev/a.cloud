@@ -6,11 +6,11 @@ use sqlx::PgConnection;
 use super::limits::require_node_room;
 use super::names::{validate_checksum, validate_name};
 use super::sql::assemble;
-use super::txn::{Held, bump, mark_dead};
+use super::txn::{Held, bump};
 use super::{Condition, Entry, Files, Node, Permissions, Put, Written, read};
-use crate::blobs::StoredBlob;
 use crate::secret::unix_now;
 use crate::{Error, Result};
+use acloud_files::blobs::{StoredBlob, release};
 
 const MAX_VERSIONS: i64 = 20;
 
@@ -127,16 +127,9 @@ impl Files {
         expected_etag: &str,
         session: Option<Session>,
     ) -> Result<Written> {
-        let hash = blob.hash.clone();
-        let saved = self
+        let written = self
             .try_save_node(user_id, node_id, blob, expected_etag, session)
-            .await;
-        match &saved {
-            Err(_) => mark_dead(&self.db, &hash).await,
-            Ok((_, Some(replaced))) => mark_dead(&self.db, replaced).await,
-            Ok(_) => {}
-        }
-        let written = saved.map(|(written, _)| written)?;
+            .await?;
         self.record(written.entry.node.id, user_id, "updated")
             .await?;
         Ok(written)
@@ -149,7 +142,7 @@ impl Files {
         blob: StoredBlob,
         expected_etag: &str,
         session: Option<Session>,
-    ) -> Result<(Written, Option<String>)> {
+    ) -> Result<Written> {
         let mut locked = self.begin_locked(user_id, &[node_id]).await?;
         let held = locked.get(node_id)?;
         held.require(Permissions::UPDATE)?;
@@ -180,22 +173,18 @@ impl Files {
             .await?;
         bump(&mut locked.tx, parent_id, size - node.size).await?;
         let entry = read::find(&mut locked.tx, user_id, id).await?;
+        if let Some(replaced) = &replaced {
+            release(&mut locked.tx, &[replaced]).await?;
+        }
         locked.tx.commit().await?;
-        let written = Written {
+        Ok(Written {
             entry,
             is_created: false,
-        };
-        Ok((written, replaced))
+        })
     }
 
     async fn put_in(&self, user_id: i64, put: Put, session: Option<Session>) -> Result<Written> {
-        let written = self.try_put(user_id, &put, session).await;
-        match &written {
-            Err(_) => mark_dead(&self.db, &put.blob.hash).await,
-            Ok((_, Some(replaced))) => mark_dead(&self.db, replaced).await,
-            Ok(_) => {}
-        }
-        let written = written.map(|(written, _)| written)?;
+        let written = self.try_put(user_id, &put, session).await?;
         let kind = if written.is_created {
             "created"
         } else {
@@ -205,12 +194,7 @@ impl Files {
         Ok(written)
     }
 
-    async fn try_put(
-        &self,
-        user_id: i64,
-        put: &Put,
-        session: Option<Session>,
-    ) -> Result<(Written, Option<String>)> {
+    async fn try_put(&self, user_id: i64, put: &Put, session: Option<Session>) -> Result<Written> {
         let name = validate_name(&put.name)?;
         validate_checksum(put.checksum.as_deref())?;
         let mut locked = self.begin_locked(user_id, &[put.parent_id]).await?;
@@ -258,12 +242,14 @@ impl Files {
             .await?;
         bump(&mut locked.tx, put.parent_id, put.blob.size - old_size).await?;
         let entry = read::find(&mut locked.tx, user_id, id).await?;
+        if let Some(replaced) = &replaced {
+            release(&mut locked.tx, &[replaced]).await?;
+        }
         locked.tx.commit().await?;
-        let written = Written {
+        Ok(Written {
             entry,
             is_created: existing.is_none(),
-        };
-        Ok((written, replaced))
+        })
     }
 
     async fn store_node(

@@ -16,7 +16,13 @@ async fn folder_with_files(app: &Application, user: i64, count: usize) -> i64 {
         let stream = futures_util::stream::iter([Ok::<_, std::io::Error>(bytes::Bytes::from(
             format!("{index}"),
         ))]);
-        let blob = cloud.files.blobs().store(stream, None).await.expect("blob");
+        let blob = cloud
+            .files
+            .blobs()
+            .store(stream, None, ())
+            .await
+            .expect("blob")
+            .0;
         cloud
             .files
             .put(

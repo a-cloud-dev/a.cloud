@@ -1,7 +1,6 @@
 use acloud_core::plugins::{ArtifactRef, DEFAULT_COMPONENT_SCOPE, Graph};
 use acloud_runtime::{Artifact, Digest, PluginId};
 use bytes::Bytes;
-use tokio::io::AsyncReadExt;
 
 use super::engine::Engine;
 use super::failure::RuntimeFailure;
@@ -65,15 +64,7 @@ impl Engine {
 
     pub(super) async fn read_blob(&self, hash: &str) -> Result<Bytes, RuntimeFailure> {
         let limit = acloud_runtime::Limits::default().max_component_bytes as u64;
-        let mut payload = Vec::new();
-        self.cloud
-            .blobs
-            .open_blob(hash)
-            .await?
-            .take(limit + 1)
-            .read_to_end(&mut payload)
-            .await
-            .map_err(acloud_base::Error::from)?;
+        let payload = self.cloud.blobs.start(hash, limit + 1).await?;
         if blake3::hash(&payload).to_hex().as_str() != hash {
             return Err(RuntimeFailure::Corrupt);
         }

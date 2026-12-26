@@ -49,7 +49,7 @@ impl Capabilities {
             .painter
             .as_deref()
             .ok_or(CapabilityError::Unavailable)?;
-        let source = self.blobs()?.path(&picture.hash).map_err(refused)?;
+        let source = self.blobs()?.local(&picture.hash).await.map_err(refused)?;
         let painted = painter.paint(&source).await.ok_or_else(|| {
             CapabilityError::Invalid("the preview is not a PNG or JPEG picture".into())
         })?;

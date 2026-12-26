@@ -7,8 +7,8 @@ use tokio::io::AsyncWriteExt;
 use super::blobs::{PluginBlob, broken};
 use super::reservations::Reservation;
 use super::{Capabilities, CapabilityError, CapabilityResult};
-use crate::blobs::StoredBlob;
 use crate::secret::{random_token, unix_now};
+use acloud_files::blobs::StoredBlob;
 
 const INSERT: &str = "INSERT INTO plugin_blobs
     (id, tenant, plugin_id, blob, name, media_type, size, created_at, uploaded_by)
@@ -114,7 +114,7 @@ impl Joined {
 
 impl Capabilities {
     pub fn start_upload(&self, name: &str, media_type: &str) -> CapabilityResult<BlobUpload> {
-        BlobUpload::start_in(self.blobs()?.staging_directory(), name, media_type)
+        BlobUpload::start_in(&self.blobs()?.staging_directory(), name, media_type)
     }
 
     pub(super) async fn store_upload(
@@ -130,7 +130,7 @@ impl Capabilities {
     pub(super) async fn join_upload(&self, mut upload: BlobUpload) -> CapabilityResult<Joined> {
         upload.file.flush().await.map_err(broken)?;
         let part = upload.staged.path().to_path_buf();
-        let stored = self.blobs()?.join(&[part], None).await.map_err(broken)?;
+        let stored = self.blobs()?.adopt(&[part], None).await.map_err(broken)?;
         Ok(Joined {
             stored,
             name: upload.name,

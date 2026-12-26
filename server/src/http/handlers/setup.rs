@@ -4,8 +4,10 @@ use laravel::auth::Auth;
 use laravel::hash::Password;
 use laravel::inertia;
 use laravel::prelude::*;
+use laravel::validation::ValidRequest;
 
 use crate::http::Result;
+use crate::identity::login::{self, Arrival};
 use crate::support::Account;
 
 #[laravel::input]
@@ -32,22 +34,21 @@ pub async fn store(
     auth: Auth<Account>,
     session: Session,
     cloud: Inject<Cloud>,
-    Valid(input): Valid<NewAdministrator>,
+    input: ValidRequest<NewAdministrator>,
 ) -> Result<Redirect> {
     let user = cloud
         .users
         .create_first_admin(NewUser {
-            username: input.username,
-            display_name: input.display_name.unwrap_or_default(),
+            username: input.username.clone(),
+            display_name: input.display_name.clone().unwrap_or_default(),
             email: None,
             password: input.password.as_str().to_owned(),
             is_admin: true,
             quota_bytes: None,
         })
         .await?;
-    let credentials = cloud.users.credentials(user.id).await?;
-    auth.login(&Account::from(credentials)).await?;
-    crate::identity::confirm::mark(&session);
+    let arrival = Arrival::of(input.request());
+    login::renew(&auth, &session, &cloud, &arrival, user.id).await?;
 
     Ok(Redirect::to("/files"))
 }

@@ -52,6 +52,8 @@ spec:
               value: {{ .Values.storage.s3Region | quote }}
             - name: S3_FORCE_PATH_STYLE
               value: {{ .Values.storage.s3ForcePathStyle | quote }}
+            - name: S3_COPY_BYTES
+              value: {{ .Values.storage.s3CopyBytes | quote }}
             - name: EVENT_BUS_URL
               value: {{ .Values.eventBus.url | quote }}
             - name: ACLOUD_TRUST_ZONE_HEADER

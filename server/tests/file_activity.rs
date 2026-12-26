@@ -6,9 +6,15 @@ use acloud_core::files::{Permissions, Put, Target};
 use acloud_core::shares::{NewGrantee, PasswordChange, ShareTerms};
 use laravel::testing::prelude::*;
 
-async fn store(cloud: &Cloud, text: &'static str) -> acloud_core::StoredBlob {
+async fn store(cloud: &Cloud, text: &'static str) -> acloud_files::blobs::StoredBlob {
     let stream = futures_util::stream::iter([Ok::<_, std::io::Error>(bytes::Bytes::from(text))]);
-    cloud.files.blobs().store(stream, None).await.expect("blob")
+    cloud
+        .files
+        .blobs()
+        .store(stream, None, ())
+        .await
+        .expect("blob")
+        .0
 }
 
 async fn kinds(app: &Application, who: &app::support::Account, file: i64) -> Vec<String> {

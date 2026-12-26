@@ -4,7 +4,6 @@ use acloud_base::secret::{random_token, unix_now};
 use acloud_core::identity::Provider;
 use base64::Engine as _;
 use base64::engine::general_purpose::URL_SAFE_NO_PAD;
-use laravel::session::Session;
 use serde::{Deserialize, Serialize};
 use serde_json::{Map, Value};
 use sha2::{Digest, Sha256};
@@ -15,8 +14,6 @@ use super::exchange::{CodeGrant, redeem, userinfo};
 use super::token::{LEEWAY_SECONDS, Rules};
 use super::{Discovery, Oidc, OidcError, claims};
 
-pub const PENDING_KEY: &str = "oidc.pending";
-const PENDING_LIFETIME: i64 = 600;
 const STATE_LENGTH: usize = 40;
 const VERIFIER_LENGTH: usize = 64;
 
@@ -27,7 +24,6 @@ pub struct Pending {
     pub nonce: String,
     pub verifier: String,
     pub redirect_uri: String,
-    pub started_at: i64,
     pub link_user: Option<i64>,
 }
 
@@ -42,11 +38,10 @@ pub struct Completed {
 impl Oidc {
     pub async fn begin(
         &self,
-        session: &Session,
         provider: &Provider,
         redirect_uri: &str,
         link_user: Option<i64>,
-    ) -> Result<String, OidcError> {
+    ) -> Result<(String, Pending), OidcError> {
         let discovery = self.discover(provider).await?;
         let pending = Pending {
             provider_id: provider.id,
@@ -54,7 +49,6 @@ impl Oidc {
             nonce: random_token(STATE_LENGTH),
             verifier: random_token(VERIFIER_LENGTH),
             redirect_uri: redirect_uri.to_owned(),
-            started_at: unix_now(),
             link_user,
         };
         let challenge = URL_SAFE_NO_PAD.encode(Sha256::digest(pending.verifier.as_bytes()));
@@ -69,18 +63,16 @@ impl Oidc {
             .append_pair("nonce", &pending.nonce)
             .append_pair("code_challenge", &challenge)
             .append_pair("code_challenge_method", "S256");
-        session.put(PENDING_KEY, &pending);
-        Ok(url.into())
+        Ok((url.into(), pending))
     }
 
     pub async fn complete(
         &self,
-        session: &Session,
+        pending: Option<Pending>,
         provider: &Provider,
         secret: Option<&str>,
         query: &HashMap<String, String>,
     ) -> Result<Completed, OidcError> {
-        let pending: Option<Pending> = session.pull(PENDING_KEY);
         if let Some(error) = query.get("error") {
             return Err(if error == "access_denied" {
                 OidcError::Denied
@@ -173,8 +165,7 @@ fn checked(
     let pending = pending.ok_or(OidcError::InvalidState)?;
     let state = query.get("state").map_or(&[][..], |state| state.as_bytes());
     let matches = bool::from(state.ct_eq(pending.state.as_bytes()));
-    let fresh = unix_now() - pending.started_at <= PENDING_LIFETIME;
-    if matches && fresh && pending.provider_id == provider.id {
+    if matches && pending.provider_id == provider.id {
         Ok(pending)
     } else {
         Err(OidcError::InvalidState)

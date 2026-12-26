@@ -1,9 +1,9 @@
 use super::super::{Capabilities, CapabilityError, CapabilityResult, Invocation, Principal};
 use super::{PluginEntry, node_of, refused};
 use crate::Error;
-use crate::blobs::StoredBlob;
 use crate::capabilities::{CallBlobs, Uploader};
 use crate::files::{Condition, Permissions, Put, Session};
+use acloud_files::blobs::StoredBlob;
 
 const AUTOSAVE_WINDOW_SECONDS: i64 = 15 * 60;
 

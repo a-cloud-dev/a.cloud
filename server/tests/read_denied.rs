@@ -32,7 +32,12 @@ struct Scene {
 
 async fn put(cloud: &Cloud, user: i64, parent: i64, name: &str, text: &'static str) -> i64 {
     let stream = futures_util::stream::iter([Ok::<_, std::io::Error>(bytes::Bytes::from(text))]);
-    let blob = cloud.files.blobs().store(stream, None).await.expect("blob");
+    let (blob, _) = cloud
+        .files
+        .blobs()
+        .store(stream, None, ())
+        .await
+        .expect("blob");
     let written = cloud.files.put(user, Put::new(parent, name, blob)).await;
     written.expect("file").entry.node.id
 }

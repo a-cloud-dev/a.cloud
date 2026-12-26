@@ -69,7 +69,7 @@ pub async fn try_file(
 ) -> Result<Written, Error> {
     let stream =
         futures_util::stream::iter([Ok::<_, std::io::Error>(Bytes::from(body.to_owned()))]);
-    let blob = world.cloud.files.blobs().store(stream, None).await?;
+    let blob = world.cloud.files.blobs().store(stream, None, ()).await?.0;
     world
         .cloud
         .files

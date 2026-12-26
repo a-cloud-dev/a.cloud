@@ -4,6 +4,7 @@ mod admin_health;
 mod admin_users;
 mod agents;
 mod archive;
+mod archive_stream;
 mod assistant;
 #[path = "audit/main.rs"]
 mod audit;
@@ -30,13 +31,21 @@ mod interface_fixes;
 mod network_zones;
 mod news_stream;
 mod nextcloud;
+#[path = "overlap/main.rs"]
+mod overlap;
 mod pages;
 mod paging;
 mod places;
 mod read_denied;
 mod registries;
+mod remote_blobs;
 #[path = "binary_http/running.rs"]
 mod running;
+mod s3_bucket;
+mod s3_copies;
+mod s3_fetches;
+mod s3_memory;
+mod s3_store;
 mod search;
 #[path = "second_factor/main.rs"]
 mod second_factor;

@@ -1,5 +1,5 @@
 import type { FileEntry } from '@/types/api'
-import { emptyQueue, nextQueued, reduce, uploadingCount, type ConflictChoice, type QueueEvent, type QueueState, type UploadItem } from './queueState'
+import { emptyQueue, nextQueued, reduce, uploadingCount, type ConflictChoice, type QueueEvent, type QueueState, type UploadError, type UploadItem } from './queueState'
 
 export type PendingFile = { file: File; dirs: readonly string[] }
 
@@ -13,7 +13,7 @@ export type UploadDeps = {
   send: (file: File, parentId: number, options: SendOptions) => Promise<FileEntry>
   ensureFolder: (parentId: number, name: string) => Promise<number>
   isConflict: (failure: unknown) => boolean
-  messageOf: (failure: unknown) => string
+  messageOf: (failure: unknown) => UploadError
   isAbort: (failure: unknown) => boolean
 }
 

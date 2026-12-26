@@ -4,11 +4,14 @@ pub mod history;
 pub mod homes;
 mod listing;
 pub mod locks;
+mod pipeline;
 pub mod previews;
 pub mod properties;
 mod seen;
 pub mod shares;
 pub mod teams;
+#[cfg(feature = "testing")]
+pub mod testing;
 mod trash;
 pub mod uploads;
 pub mod versions;

@@ -1,4 +1,5 @@
 use std::collections::VecDeque;
+use std::ops::Range;
 use std::os::unix::fs::FileExt;
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, Mutex, PoisonError};
@@ -8,8 +9,8 @@ use bytes::Bytes;
 use futures_util::StreamExt;
 use tokio::sync::{Notify, OwnedSemaphorePermit};
 
-use super::{BUDGET, BlobStream, CHUNK_BYTES, UNIT_BYTES, units};
-use crate::transfers::TransferGuard;
+use super::{BUDGET, CHUNK_BYTES, UNIT_BYTES, units};
+use crate::blobs::BlobStream;
 
 const CHUNKS_AHEAD: usize = 2;
 const FIRST_CHUNK_BYTES: usize = UNIT_BYTES;
@@ -87,7 +88,6 @@ struct Source {
 struct Reader {
     link: Arc<Link>,
     source: Option<Source>,
-    _transfer: Option<TransferGuard>,
 }
 
 impl Reader {
@@ -105,12 +105,7 @@ impl Drop for Reader {
     }
 }
 
-pub(crate) fn read_range(
-    file: std::fs::File,
-    start: u64,
-    length: u64,
-    transfer: Option<TransferGuard>,
-) -> BlobStream {
+pub(crate) fn read_range(file: std::fs::File, range: Range<u64>) -> BlobStream {
     let reader = Reader {
         link: Arc::new(Link {
             queue: Mutex::new(Queue::default()),
@@ -120,10 +115,9 @@ pub(crate) fn read_range(
         }),
         source: Some(Source {
             file: Arc::new(file),
-            start,
-            end: start.saturating_add(length),
+            start: range.start,
+            end: range.end,
         }),
-        _transfer: transfer,
     };
 
     Box::pin(
@@ -275,7 +269,7 @@ mod tests {
         let mut temp = tempfile::NamedTempFile::new().expect("temp file");
         temp.write_all(b"hello world").expect("write");
         let file = temp.reopen().expect("reopen");
-        let mut stream = read_range(file, 0, 11, None);
+        let mut stream = read_range(file, 0..11);
         let mut collected = Vec::new();
         while let Some(chunk) = stream.next().await {
             collected.extend_from_slice(&chunk.expect("chunk"));

@@ -11,7 +11,13 @@ async fn shared_file(app: &Application, owner: i64, with: i64) -> i64 {
     let cloud = app.resolve::<Cloud>().await;
     let root = cloud.files.root(owner).await.expect("root");
     let stream = futures_util::stream::iter([Ok::<_, std::io::Error>(bytes::Bytes::from("x"))]);
-    let blob = cloud.files.blobs().store(stream, None).await.expect("blob");
+    let blob = cloud
+        .files
+        .blobs()
+        .store(stream, None, ())
+        .await
+        .expect("blob")
+        .0;
     let file = cloud
         .files
         .put(

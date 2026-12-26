@@ -51,7 +51,7 @@ pub async fn start(pool: PgPool) -> Fixture {
 pub async fn put(cloud: &Cloud, user: i64, parent: i64, name: &str, body: &str) -> i64 {
     let chunks =
         futures_util::stream::iter([Ok::<_, std::io::Error>(bytes::Bytes::from(body.to_owned()))]);
-    let blob = cloud.files.blobs().store(chunks, None).await.unwrap();
+    let blob = cloud.files.blobs().store(chunks, None, ()).await.unwrap().0;
     cloud
         .files
         .put(user, acloud_core::files::Put::new(parent, name, blob))

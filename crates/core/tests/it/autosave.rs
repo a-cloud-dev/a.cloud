@@ -12,7 +12,14 @@ const RUNNING: Session = Session {
 async fn autosave(w: &World, person: i64, node: i64, body: &str) -> String {
     let stream =
         futures_util::stream::iter([Ok::<_, std::io::Error>(Bytes::from(body.to_owned()))]);
-    let blob = w.cloud.files.blobs().store(stream, None).await.unwrap();
+    let blob = w
+        .cloud
+        .files
+        .blobs()
+        .store(stream, None, ())
+        .await
+        .unwrap()
+        .0;
     let hash = blob.hash.clone();
     let etag = w.cloud.files.find(person, node).await.unwrap().node.etag;
     w.cloud
@@ -37,19 +44,19 @@ async fn clean_up(w: &World, hashes: &[String]) {
         .unwrap();
     let old = std::time::SystemTime::now() - std::time::Duration::from_secs(7200);
     for hash in hashes {
-        if let Ok(path) = w.cloud.files.blobs().path(hash)
+        if let Ok(path) = w.cloud.files.blobs().local(hash).await
             && let Ok(file) = std::fs::File::options().write(true).open(path)
         {
             file.set_modified(old).unwrap();
         }
     }
-    w.cloud.files.sweep_blobs().await.unwrap();
+    w.cloud.blobs.sweep().await.unwrap();
 }
 
 async fn still_stored(w: &World, hashes: &[String]) -> usize {
     let mut stored = 0;
     for hash in hashes {
-        if w.cloud.files.blobs().open_blob(hash).await.is_ok() {
+        if w.cloud.files.blobs().local(hash).await.is_ok() {
             stored += 1;
         }
     }

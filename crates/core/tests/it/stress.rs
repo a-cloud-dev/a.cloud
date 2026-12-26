@@ -68,9 +68,11 @@ async fn random_concurrent_operations_keep_every_counter_and_size_consistent(db:
                                     bytes::Bytes::from(text),
                                 )]),
                                 None,
+                                (),
                             )
                             .await
-                            .unwrap();
+                            .unwrap()
+                            .0;
                         files
                             .put(
                                 me,

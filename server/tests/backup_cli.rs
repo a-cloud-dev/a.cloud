@@ -43,7 +43,13 @@ async fn open(database: &str, data: &Path) -> Cloud {
 async fn store(cloud: &Cloud, user: i64, parent: i64, name: &str, body: &[u8]) -> i64 {
     let chunks =
         futures_util::stream::iter([Ok::<_, std::io::Error>(bytes::Bytes::copy_from_slice(body))]);
-    let blob = cloud.files.blobs().store(chunks, None).await.expect("blob");
+    let blob = cloud
+        .files
+        .blobs()
+        .store(chunks, None, ())
+        .await
+        .expect("blob")
+        .0;
     cloud
         .files
         .put(user, Put::new(parent, name, blob))
@@ -104,7 +110,7 @@ async fn compare(source: &Cloud, target: &Cloud, user: i64, expected: &[(i64, Ve
         let ours = target.files.find(user, *id).await.expect("restored");
         assert_eq!(ours.node, theirs.node);
         let blob = ours.node.content().expect("content");
-        let path = target.files.blobs().path(blob).expect("path");
+        let path = target.files.blobs().local(blob).await.expect("path");
         let on_disk = std::fs::read(path).expect("read the restored file");
         if ours.node.name == "file-3.bin" {
             assert_eq!(on_disk, b"a newer revision");

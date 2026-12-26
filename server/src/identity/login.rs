@@ -1,13 +1,14 @@
 use acloud_core::Cloud;
-use acloud_core::identity::{NewLoginSession, Outcome, SsoSession};
-use laravel::auth::Auth;
+use acloud_core::identity::{NewLoginSession, Outcome, SsoClaims, SsoSession, Step};
+use laravel::auth::{Auth, Authenticatable};
 use laravel::prelude::*;
+use serde::{Deserialize, Serialize};
 
 use crate::identity::audit::{Actor, Object, record};
+use crate::identity::steps;
 use crate::support::Account;
 
 pub const DEVICE_KEY: &str = "device";
-pub const PENDING_LINK_KEY: &str = "sso.link";
 pub const ERROR_KEY: &str = "sso_error";
 
 pub struct Arrival {
@@ -39,7 +40,7 @@ pub async fn sign_in(
     sign_in: SignIn<'_>,
 ) -> laravel::Result<()> {
     let user = &sign_in.account.user;
-    forget_foreign_link(session, user.id);
+    forget_foreign_link(session, cloud, user.id).await?;
     auth.login(sign_in.account)
         .remember(sign_in.remember)
         .await?;
@@ -86,11 +87,23 @@ pub async fn renew(
     Ok(())
 }
 
-pub fn forget_foreign_link(session: &Session, user_id: i64) {
-    let pending = session.get::<(i64, acloud_core::identity::SsoClaims, i64)>(PENDING_LINK_KEY);
-    if pending.is_some_and(|(_, _, owner)| owner != user_id) {
-        session.forget(PENDING_LINK_KEY);
+#[derive(Serialize, Deserialize)]
+pub struct PendingLink {
+    pub provider_id: i64,
+    pub claims: SsoClaims,
+    pub user_id: i64,
+}
+
+async fn forget_foreign_link(
+    session: &Session,
+    cloud: &Cloud,
+    user_id: i64,
+) -> acloud_base::Result<()> {
+    let pending: Option<PendingLink> = steps::current(session, cloud, Step::ProviderLink).await?;
+    if pending.is_some_and(|link| link.user_id != user_id) {
+        steps::abandon(session, cloud, Step::ProviderLink).await?;
     }
+    Ok(())
 }
 
 async fn notice_new_device(cloud: &Cloud, arrival: &Arrival, user_id: i64) {
@@ -166,9 +179,35 @@ pub async fn bind(
     Ok(())
 }
 
-pub fn landing(session: &Session) -> Redirect {
-    if session.has(PENDING_LINK_KEY) {
-        return Redirect::to("/account/sso/confirm");
+pub async fn bind_remembered(
+    session: &Session,
+    cloud: &Cloud,
+    arrival: &Arrival,
+    account: &Account,
+) -> acloud_base::Result<()> {
+    let sessions = &cloud.identity.sessions;
+    let new = NewLoginSession {
+        user_id: account.user.id,
+        method: "session".to_owned(),
+        ip: arrival.ip.clone(),
+        user_agent: arrival.user_agent.clone(),
+        sso: None,
+    };
+    let token = match account.remember_token() {
+        Some(remembered) => sessions.create_remembered(new, remembered).await?,
+        None => sessions.create(new).await?,
+    };
+    session.put(DEVICE_KEY, token);
+    Ok(())
+}
+
+pub async fn landing(session: &Session, cloud: &Cloud) -> acloud_base::Result<Redirect> {
+    let link: Option<PendingLink> = steps::current(session, cloud, Step::ProviderLink).await?;
+    if link.is_some() {
+        return Ok(Redirect::to("/account/sso/confirm"));
     }
-    Redirect::intended(crate::http::handlers::folders::index, ())
+    Ok(Redirect::intended(
+        crate::http::handlers::folders::index,
+        (),
+    ))
 }

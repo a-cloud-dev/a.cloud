@@ -22,7 +22,6 @@ mod relocate;
 mod resolve;
 pub(crate) mod rows;
 pub(crate) mod sql;
-mod sweep;
 pub(crate) mod transfer;
 mod trash;
 pub(crate) mod txn;
@@ -33,9 +32,9 @@ mod write;
 pub(crate) use folders::Naming;
 pub use write::Session;
 
-use crate::blobs::{Blobs, StoredBlob};
 use crate::iam::Iam;
 use crate::{Error, Result};
+use acloud_files::blobs::{Blobs, StoredBlob};
 
 #[derive(Clone, Debug, PartialEq, Eq, sqlx::FromRow)]
 pub struct Node {
@@ -175,14 +174,14 @@ pub struct Written {
 #[derive(Clone)]
 pub struct Files {
     db: PgPool,
-    blobs: Arc<Blobs>,
+    blobs: Blobs,
     gate: txn::Gate,
     tokens: Option<Arc<[String]>>,
     iam: Iam,
 }
 
 impl Files {
-    pub(crate) fn new(db: PgPool, blobs: Arc<Blobs>, iam: Iam) -> Self {
+    pub(crate) fn new(db: PgPool, blobs: Blobs, iam: Iam) -> Self {
         Self {
             iam,
             db,

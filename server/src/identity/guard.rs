@@ -1,42 +1,70 @@
+use acloud_base::Error;
 use acloud_core::Cloud;
 use laravel::auth::Auth;
 use laravel::http::{Next, Request, Response, middleware};
 use laravel::prelude::*;
 
-use super::login::{Arrival, DEVICE_KEY, bind};
+use super::login::{Arrival, DEVICE_KEY, bind_remembered};
 use crate::support::Account;
 
 #[middleware]
-pub async fn bound_session(
+pub async fn enrolled(
+    auth: Auth<Account>,
+    request: Request,
+    next: Next,
+) -> laravel::Result<Response> {
+    let Some(user_id) = auth.id().await? else {
+        return Ok(next.run(request).await);
+    };
+    let cloud = laravel::resolve::<Cloud>().await?;
+    if must_enroll_first(&cloud, user_id, &request).await? {
+        return enroll_first(&request);
+    }
+    Ok(next.run(request).await)
+}
+
+#[middleware]
+pub async fn every_sign_in_is_listed(
     auth: Auth<Account>,
     session: Session,
     request: Request,
     next: Next,
 ) -> laravel::Result<Response> {
+    let cloud = laravel::resolve::<Cloud>().await?;
+    let owner = match session.get::<String>(DEVICE_KEY) {
+        Some(token) => {
+            let listed = cloud.identity.sessions.listed(&token).await?;
+            if listed.is_none() {
+                session.invalidate()?;
+            }
+            listed.map(|listed| listed.user_id)
+        }
+        None => None,
+    };
     let Some(account) = auth.user().await? else {
         return Ok(next.run(request).await);
     };
-    let cloud = laravel::resolve::<Cloud>().await?;
-    match session.get::<String>(DEVICE_KEY) {
-        Some(token) => {
-            let alive = cloud
-                .identity
-                .sessions
-                .touch(account.user.id, &token)
-                .await?;
-            if alive.is_none() {
-                return end(&auth, &request).await;
-            }
-        }
-        None => {
-            let arrival = Arrival::of(&request);
-            bind(&session, &cloud, &arrival, account.user.id, "session", None).await?;
-        }
-    }
-    if must_enroll_first(&cloud, account.user.id, &request).await? {
-        return enroll_first(&request);
+    if owner != Some(account.user.id) && !list(&session, &cloud, &request, &account).await? {
+        auth.logout().await?;
     }
     Ok(next.run(request).await)
+}
+
+async fn list(
+    session: &Session,
+    cloud: &Cloud,
+    request: &Request,
+    account: &Account,
+) -> laravel::Result<bool> {
+    let was_stored = request.cookie(&laravel::config().session.cookie) == Some(session.id());
+    if was_stored {
+        return Ok(false);
+    }
+    match bind_remembered(session, cloud, &Arrival::of(request), account).await {
+        Ok(()) => Ok(true),
+        Err(Error::Unauthorized) => Ok(false),
+        Err(error) => Err(error.into()),
+    }
 }
 
 async fn must_enroll_first(
@@ -56,12 +84,4 @@ fn enroll_first(request: &Request) -> laravel::Result<Response> {
         return Ok(Redirect::to("/account/security").into_response());
     }
     Err(laravel::abort(403))
-}
-
-async fn end(auth: &Auth<Account>, request: &Request) -> laravel::Result<Response> {
-    auth.logout().await?;
-    if request.wants_json() || request.ajax() {
-        return Err(laravel::abort(401));
-    }
-    Ok(Redirect::to("/login").into_response())
 }

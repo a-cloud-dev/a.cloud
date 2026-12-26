@@ -119,7 +119,7 @@ async fn store_and_put(
     let _transfer = call.transfer()?;
     let (stored, digest) = files
         .blobs()
-        .store_tapped(
+        .store(
             client_body(body.into_data_stream()),
             limit,
             Digest::from_headers(headers),

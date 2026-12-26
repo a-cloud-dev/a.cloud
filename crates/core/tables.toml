@@ -3,7 +3,6 @@ agents = ["agent_calls", "agent_token_apps", "agent_token_folders", "agent_token
 attempts = ["login_attempts"]
 backup = ["backup_runs"]
 files = [
-    "dead_blobs",
     "nodes",
     "shares",
     "stars",
@@ -19,6 +18,7 @@ identity = [
     "identities",
     "known_devices",
     "login_sessions",
+    "sign_in_steps",
     "notices",
     "oidc_providers",
     "passkeys",

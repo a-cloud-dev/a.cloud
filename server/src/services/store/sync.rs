@@ -160,7 +160,7 @@ pub(crate) async fn store(
     bytes: Bytes,
 ) -> Result<PluginArtwork, acloud_base::Error> {
     let chunk = Ok::<Bytes, std::io::Error>(bytes);
-    let stored = cloud.blobs.store(stream::iter([chunk]), None).await?;
+    let (stored, ()) = cloud.blobs.store(stream::iter([chunk]), None, ()).await?;
     Ok(row(app, file, stored.hash))
 }
 

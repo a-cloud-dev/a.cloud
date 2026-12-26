@@ -32,6 +32,8 @@ pub enum Error {
     Io(#[from] io::Error),
     #[error("database failure")]
     Database(#[source] sqlx::Error),
+    #[error("the file store failed")]
+    Storage { is_write: bool },
     #[error("password hashing failed")]
     Hashing(#[from] bcrypt::BcryptError),
     #[error("a background worker stopped")]

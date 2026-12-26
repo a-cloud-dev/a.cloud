@@ -11,7 +11,7 @@ mod turns;
 
 pub use client_body::{BrokenBody, client_body, read_failure};
 pub use ctx::{Actor, Ctx, Gate, Keys, Lens};
-pub use db::{Db, Tx};
+pub use db::{BACKUP_LOCK, Db, Tx};
 pub use error::{Error, Result};
 pub use own_path::is_own_path;
 pub use page::{Ask, Cursor, Page, Place, only};

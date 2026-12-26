@@ -1,4 +1,4 @@
-use acloud_base::read_failure;
+use acloud_base::{Error, Result, read_failure};
 use std::io::Write;
 use std::path::PathBuf;
 use std::sync::{Arc, Mutex, PoisonError};
@@ -8,21 +8,13 @@ use futures_util::{Stream, StreamExt};
 use tokio::task::JoinHandle;
 
 use super::{CHUNK_BYTES, reserve_write};
-use crate::{Error, Result};
+use crate::blobs::Tap;
 
 const WRITEBACK_BYTES: usize = 8 * 1024 * 1024;
 
 pub(crate) struct Written {
     pub size: i64,
     pub hash: Option<String>,
-}
-
-pub trait Tap: Send + 'static {
-    fn update(&mut self, bytes: &[u8]);
-}
-
-impl Tap for () {
-    fn update(&mut self, _bytes: &[u8]) {}
 }
 
 type Pending = JoinHandle<std::io::Result<()>>;
@@ -144,6 +136,21 @@ where
     let file = tokio::task::spawn_blocking(move || std::fs::File::create(path))
         .await
         .map_err(|_| Error::WorkerStopped)??;
+    write_into(file, chunks, limit, is_hashed, tap).await
+}
+
+pub(crate) async fn write_into<S, E, T>(
+    file: std::fs::File,
+    chunks: S,
+    limit: Option<i64>,
+    is_hashed: bool,
+    tap: Option<T>,
+) -> Result<(Written, Option<T>)>
+where
+    S: Stream<Item = std::result::Result<Bytes, E>>,
+    E: Into<Box<dyn std::error::Error + Send + Sync>>,
+    T: Tap,
+{
     let mut writer = Writer {
         file: Arc::new(file),
         digest: (is_hashed || tap.is_some()).then(|| {

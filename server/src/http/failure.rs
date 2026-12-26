@@ -6,6 +6,8 @@ const INSUFFICIENT_STORAGE: u16 = 507;
 const PRECONDITION_FAILED: u16 = 412;
 const LOCKED: u16 = 423;
 const BUSY_SECONDS: &str = "5";
+const NOT_STORED: &str = "The file could not be stored. Try again later.";
+const NOT_READ: &str = "The file could not be read. Try again later.";
 const ALREADY_EXISTS: &str = "already_exists";
 
 pub type Result<T> = std::result::Result<T, Failure>;
@@ -52,6 +54,9 @@ impl From<CoreError> for Failure {
             CoreError::Locked => laravel::abort_with(LOCKED, "locked"),
             CoreError::Changed => {
                 laravel::abort_with(PRECONDITION_FAILED, "the file changed in the meantime")
+            }
+            CoreError::Storage { is_write } => {
+                laravel::abort_with(502, if is_write { NOT_STORED } else { NOT_READ })
             }
             CoreError::Body(broken) => {
                 let status = match broken {

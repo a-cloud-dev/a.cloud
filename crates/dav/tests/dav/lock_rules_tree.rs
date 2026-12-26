@@ -110,16 +110,17 @@ async fn an_editors_lock_on_a_whole_tree_lasts_an_hour_and_never_stops_the_owner
     );
 }
 
-async fn empty_blob(harness: &Harness) -> acloud_core::StoredBlob {
+async fn empty_blob(harness: &Harness) -> acloud_files::blobs::StoredBlob {
     let chunks =
         futures_util::stream::iter([Ok::<_, std::io::Error>(bytes::Bytes::from_static(b"x"))]);
     harness
         .cloud
         .files
         .blobs()
-        .store(chunks, None)
+        .store(chunks, None, ())
         .await
         .unwrap()
+        .0
 }
 
 #[sqlx::test(migrations = "../core/migrations")]

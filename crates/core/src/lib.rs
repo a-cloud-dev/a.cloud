@@ -5,7 +5,6 @@ pub use attempts::address_key;
 mod auth_events;
 pub mod backup;
 mod batches;
-mod blobs;
 pub mod capabilities;
 pub mod events;
 pub mod files;
@@ -24,11 +23,8 @@ pub mod news;
 pub mod notifications;
 pub mod outgoing;
 mod passwords;
-mod pipeline;
 pub mod plugins;
 mod pools;
-pub mod transfers;
-pub use pipeline::{BlobStream, Tap};
 pub mod profile;
 pub mod search;
 pub mod security_overview;
@@ -40,17 +36,17 @@ pub mod testing;
 pub mod throttle;
 pub mod tokens;
 mod transactions;
-pub mod uploads;
+pub mod transfers;
 pub mod users;
 
 use std::path::{Path, PathBuf};
-use std::sync::Arc;
 use std::time::Duration;
 
 use acloud_base::{Db, Error, Result, error, secret};
+use acloud_files::blobs::{Blobs, Remote};
+use acloud_files::uploads::Uploads;
 use sqlx::{Connection, PgConnection, PgPool};
 
-pub use blobs::{BlobBackend, Blobs, RemoteBlobStore, S3Config, StoredBlob};
 pub use events::{
     CHANNEL_ACCESS_CHANGED, CHANNEL_PLUGINS_CHANGED, CHANNEL_SUITE_EVENTS, EventBus, EventEnvelope,
 };
@@ -66,7 +62,6 @@ use jobs::Jobs;
 use shares::Shares;
 use teams::Teams;
 use tokens::Tokens;
-use uploads::Uploads;
 use users::Users;
 
 const ACQUIRE_TIMEOUT: Duration = Duration::from_secs(10);
@@ -76,7 +71,7 @@ pub struct Cloud {
     pub access: access::Access,
     pub agents: Agents,
     pub backups: Backups,
-    pub blobs: Arc<Blobs>,
+    pub blobs: Blobs,
     pub events: EventBus,
     pub files: Files,
     pub groups: Groups,
@@ -117,7 +112,7 @@ impl Cloud {
 
     pub async fn open_with(
         config: &CloudConfig,
-        remote_blobs: Option<Arc<dyn RemoteBlobStore>>,
+        remote_blobs: Option<Remote>,
         event_bus_url: Option<&str>,
     ) -> Result<Self> {
         let mut migrating = PgConnection::connect(&config.database_url).await?;
@@ -149,19 +144,22 @@ impl Cloud {
     pub fn with_options(
         db: PgPool,
         data: &Path,
-        remote_blobs: Option<Arc<dyn RemoteBlobStore>>,
+        remote_blobs: Option<Remote>,
         event_bus_url: Option<&str>,
     ) -> Result<Self> {
-        let blobs = open_blobs(data, db.clone(), remote_blobs)?;
+        let base = Db::new(db.clone());
+        std::fs::create_dir_all(data)?;
+        let blobs = Blobs::open(base.clone(), data, remote_blobs)?;
         let events = EventBus::from_url(db.clone(), event_bus_url)?;
         let iam = Iam::new(db.clone(), Audit::new(db.clone()));
-        let files = Files::new(db.clone(), Arc::clone(&blobs), iam.clone());
+        let files = Files::new(db.clone(), blobs.clone(), iam.clone());
         let users = Users::new(db.clone(), files.gate().clone());
         auth_events::listen(db.clone(), users.clone());
         let identity = Identity::new(db.clone(), users.clone());
         let notifications = notifications::Notifications::new(db.clone());
         build_cloud(
             CoreBase {
+                base,
                 db,
                 blobs,
                 events,
@@ -177,8 +175,9 @@ impl Cloud {
 }
 
 struct CoreBase {
+    base: Db,
     db: PgPool,
-    blobs: Arc<Blobs>,
+    blobs: Blobs,
     events: EventBus,
     iam: Iam,
     files: Files,
@@ -189,6 +188,7 @@ struct CoreBase {
 
 fn build_cloud(base: CoreBase, data: &Path) -> Result<Cloud> {
     let CoreBase {
+        base,
         db,
         blobs,
         events,
@@ -202,8 +202,8 @@ fn build_cloud(base: CoreBase, data: &Path) -> Result<Cloud> {
     Ok(Cloud {
         access: access::Access::new(db.clone(), events.clone()),
         agents: Agents::new(db.clone(), files.clone()),
-        backups: Backups::new(db.clone(), Arc::clone(&blobs), data.to_path_buf()),
-        blobs: Arc::clone(&blobs),
+        backups: Backups::new(db.clone(), blobs.clone(), data.to_path_buf()),
+        blobs: blobs.clone(),
         news: news::News::new(db.clone()),
         plugin_changes: capabilities::PluginChanges::new(db.clone()),
         live_rooms: capabilities::LiveRooms::new(db.clone()),
@@ -223,25 +223,12 @@ fn build_cloud(base: CoreBase, data: &Path) -> Result<Cloud> {
         teams: Teams::new(db.clone(), files.clone()),
         transfers: transfers::Transfers::default(),
         tokens: Tokens::new(db.clone(), users.clone()),
-        uploads: Uploads::open(data.join("uploads"), blobs)?,
+        uploads: Uploads::open(&data.join("uploads"), blobs)?,
         files,
         users,
-        base: Db::new(db.clone()),
+        base,
         db,
     })
-}
-
-fn open_blobs(
-    data: &Path,
-    db: PgPool,
-    remote: Option<Arc<dyn RemoteBlobStore>>,
-) -> Result<Arc<Blobs>> {
-    std::fs::create_dir_all(data)?;
-    let mut store = Blobs::open(data)?.with_registry(db);
-    if let Some(remote) = remote {
-        store = store.with_remote(remote);
-    }
-    Ok(Arc::new(store))
 }
 
 fn home_of(db: &PgPool, files: &Files, identity: &Identity, users: &Users) -> home::Home {

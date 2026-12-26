@@ -1,4 +1,3 @@
-use acloud_core::BlobStream;
 use acloud_core::capabilities::{
     CallBlobs, CapabilityError, FileGrant, Giving, Invocation, Keep, Principal,
 };
@@ -7,6 +6,7 @@ use acloud_core::shares::{NewGrantee, PasswordChange, ShareTerms};
 use acloud_core::testing::history::versions;
 use acloud_core::testing::locks::lock as take_lock;
 use acloud_core::testing::plugin_store as store;
+use acloud_files::blobs::BlobStream;
 use acloud_files::locks::NewLock;
 use bytes::Bytes;
 
@@ -31,7 +31,7 @@ pub(crate) async fn folder(env: &Env, person: i64, parent: i64, name: &str) -> i
 pub(crate) async fn file(env: &Env, person: i64, parent: i64, name: &str, text: &str) -> i64 {
     let bytes = Bytes::copy_from_slice(text.as_bytes());
     let stream: BlobStream = Box::pin(futures_util::stream::iter([Ok::<_, std::io::Error>(bytes)]));
-    let blob = env.cloud.blobs.store(stream, None).await.unwrap();
+    let blob = env.cloud.blobs.store(stream, None, ()).await.unwrap().0;
     let put = Put::new(parent, name, blob);
     env.cloud
         .files

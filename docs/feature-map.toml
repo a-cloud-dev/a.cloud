@@ -15,7 +15,7 @@ area = "account"
 title = "Sign in with a username and password"
 status = "done"
 endpoints = ["GET /login", "POST /login", "GET /"]
-tests = ["server/tests/accounts.rs::members_log_in_with_a_username_and_wrong_passwords_are_refused", "server/tests/accounts.rs::repeated_failed_logins_are_throttled_even_for_the_right_password", "server/tests/hardening/throttling.rs::many_addresses_cannot_guess_the_password_of_one_name"]
+tests = ["server/tests/accounts.rs::members_log_in_with_a_username_and_wrong_passwords_are_refused", "server/tests/accounts.rs::repeated_failed_logins_are_throttled_even_for_the_right_password", "server/tests/hardening/throttling.rs::many_addresses_cannot_guess_the_password_of_one_name", "server/tests/hardening/refused_forms.rs::no_refused_form_leaves_what_was_typed_in_the_session"]
 [feature.ui]
 route = "/login"
 control = "Sign-in form"
@@ -140,6 +140,41 @@ tests = ["server/tests/files.rs::uploads_ask_on_conflict_and_rename_or_replace_w
 [feature.ui]
 route = "/files"
 control = "Upload button and drag and drop"
+
+[[feature]]
+id = "files.remote-storage"
+area = "files"
+title = "Keep file content in S3 compatible storage, with a clear message when it does not answer"
+status = "done"
+endpoints = ["PUT /files", "GET /files/{id}/content"]
+tests = [
+  "server/tests/remote_blobs.rs::a_picture_that_lies_only_in_remote_storage_has_a_thumbnail",
+  "server/tests/remote_blobs.rs::files_in_remote_storage_are_backed_up",
+  "server/tests/remote_blobs.rs::a_store_that_refuses_is_a_server_error_in_the_browser_and_for_sync",
+  "server/tests/s3_store.rs::an_upload_that_takes_longer_than_the_idle_time_stays_alive",
+  "server/tests/s3_store.rs::a_store_that_falls_silent_ends_a_download",
+  "server/tests/s3_store.rs::a_large_file_is_stored_in_parts_and_read_back",
+  "server/tests/s3_store.rs::the_parts_of_a_broken_upload_are_removed_and_it_is_not_reported_as_stored",
+  "server/tests/s3_store.rs::the_parts_of_an_upload_the_person_left_are_removed",
+  "server/tests/s3_copies.rs::the_copy_used_longest_ago_makes_room_first",
+  "server/tests/s3_copies.rs::a_copy_in_use_stays_and_makes_room_once_it_is_released",
+  "server/tests/s3_copies.rs::a_file_larger_than_the_limit_goes_right_after_use_and_pushes_nothing_out",
+  "server/tests/s3_copies.rs::two_readers_of_one_file_fetch_it_once",
+  "server/tests/s3_copies.rs::two_processes_share_one_folder_of_copies",
+  "server/tests/s3_copies.rs::a_thumbnail_that_exists_needs_no_original",
+  "server/tests/s3_fetches.rs::only_a_few_files_are_fetched_at_a_time",
+  "server/tests/s3_fetches.rs::a_file_on_its_way_already_counts",
+  "server/tests/s3_fetches.rs::content_that_is_not_what_was_asked_for_is_never_kept",
+  "server/tests/s3_fetches.rs::whoever_waits_for_a_file_fails_with_the_first_failure",
+  "server/tests/s3_fetches.rs::a_file_the_store_did_not_take_is_not_in_the_folder",
+  "server/tests/s3_fetches.rs::one_visitor_does_not_keep_the_others_waiting",
+  "server/tests/s3_store.rs::an_answer_that_is_not_from_the_store_counts_as_a_failure",
+  "server/tests/s3_memory.rs::a_large_file_goes_to_s3_and_back_without_being_held_in_memory",
+  "crates/core/tests/it/stored_again.rs::a_file_uploaded_again_while_the_sweep_removes_it_from_remote_storage_stays",
+]
+[feature.ui]
+route = "/files"
+control = "Upload panel"
 
 [[feature]]
 id = "files.download"
@@ -433,7 +468,7 @@ area = "account"
 title = "Sign in with OpenID Connect (Keycloak, Authentik, Entra ID, Google, Zitadel), with PKCE, state and nonce and a fully validated ID token"
 status = "done"
 endpoints = ["GET /auth/sso/{slug}/redirect", "GET /auth/sso/{slug}/callback"]
-tests = ["server/tests/sso/login.rs::a_member_signs_in_through_keycloak_and_is_provisioned_from_the_claims", "server/tests/sso/session.rs::forged_states_and_foreign_sessions_do_not_complete_a_sign_in", "server/tests/sso/session.rs::a_callback_works_once_and_the_session_id_changes_at_sign_in", "server/tests/sso/tokens.rs::every_claim_attack_is_refused", "server/tests/sso/tokens.rs::forged_signatures_none_and_key_confusion_are_refused"]
+tests = ["server/tests/sso/login.rs::a_member_signs_in_through_keycloak_and_is_provisioned_from_the_claims", "server/tests/sso/session.rs::forged_states_and_foreign_sessions_do_not_complete_a_sign_in", "server/tests/sso/session.rs::a_callback_works_once_and_the_session_id_changes_at_sign_in", "server/tests/sso/tokens.rs::every_claim_attack_is_refused", "server/tests/sso/tokens.rs::forged_signatures_none_and_key_confusion_are_refused", "server/tests/sso/repeated.rs::the_answer_of_a_provider_is_redeemed_once_also_when_it_arrives_twice_at_once", "server/tests/sso/repeated.rs::sign_ins_begin_a_limited_number_of_times_for_a_network"]
 [feature.ui]
 route = "/login"
 control = "Continue with provider buttons"
@@ -455,7 +490,7 @@ area = "account"
 title = "Link a provider identity to an account by confirmation, never silently by email"
 status = "done"
 endpoints = ["GET /account/sso/{slug}/link", "GET /account/sso/confirm", "POST /account/sso/confirm", "DELETE /account/sso/confirm", "DELETE /account/identities/{id}"]
-tests = ["server/tests/sso/login.rs::linking_an_existing_account_needs_the_signed_in_owner_to_confirm", "server/tests/sso/login.rs::an_unverified_email_claim_cannot_take_over_an_account", "server/tests/sso/login.rs::a_verified_email_links_without_asking_when_the_administrator_allows_it"]
+tests = ["server/tests/sso/login.rs::linking_an_existing_account_needs_the_signed_in_owner_to_confirm", "server/tests/sso/login.rs::an_unverified_email_claim_cannot_take_over_an_account", "server/tests/sso/login.rs::a_verified_email_links_without_asking_when_the_administrator_allows_it", "server/tests/sso/repeated.rs::an_ended_sign_in_finishes_no_link_to_a_provider"]
 [feature.ui]
 route = "/account/security"
 control = "Single sign-on card"
@@ -488,7 +523,7 @@ area = "account"
 title = "Sign out at the provider and end sessions on back-channel logout"
 status = "done"
 endpoints = ["POST /auth/sso/{slug}/backchannel-logout"]
-tests = ["server/tests/sso/session.rs::signing_out_ends_the_provider_session_too", "server/tests/sso/session.rs::a_back_channel_logout_from_the_provider_ends_the_local_session"]
+tests = ["server/tests/sso/session.rs::signing_out_ends_the_provider_session_too", "server/tests/sso/session.rs::a_back_channel_logout_from_the_provider_ends_the_local_session", "server/tests/second_factor/passkeys.rs::a_provider_sign_in_finished_with_a_passkey_ends_with_the_provider", "server/tests/second_factor/crossings.rs::a_logout_at_the_provider_ends_a_sign_in_that_waits_for_the_second_factor"]
 [feature.ui]
 route = "/account"
 control = "Sign out"
@@ -532,7 +567,7 @@ area = "account"
 title = "Two-factor with an authenticator app: local QR code, replay protection, encrypted secret, ten single-use recovery codes"
 status = "done"
 endpoints = ["GET /login/challenge", "POST /login/challenge", "POST /account/security/totp", "PUT /account/security/totp", "DELETE /account/security/totp", "POST /account/security/recovery-codes"]
-tests = ["server/tests/second_factor/enrol.rs::an_authenticator_needs_a_valid_code_before_it_counts_and_returns_ten_recovery_codes", "server/tests/second_factor/login.rs::a_code_works_once_and_a_replay_in_a_new_sign_in_is_refused", "server/tests/second_factor/login.rs::guessing_codes_is_stopped_even_for_the_right_code", "server/tests/second_factor/login.rs::recovery_codes_work_once_each"]
+tests = ["server/tests/second_factor/enrol.rs::an_authenticator_needs_a_valid_code_before_it_counts_and_returns_ten_recovery_codes", "server/tests/second_factor/login.rs::a_code_works_once_and_a_replay_in_a_new_sign_in_is_refused", "server/tests/second_factor/login.rs::guessing_codes_is_stopped_even_for_the_right_code", "server/tests/second_factor/login.rs::recovery_codes_work_once_each", "server/tests/overlap/single_use.rs::one_password_is_followed_by_one_sign_in_also_with_two_valid_codes_at_once"]
 [feature.ui]
 route = "/account/security"
 control = "Two-factor card"
@@ -543,7 +578,7 @@ area = "account"
 title = "Passkeys as a second factor and for sign-in without a password"
 status = "done"
 endpoints = ["POST /login/challenge/passkey/options", "POST /login/challenge/passkey", "POST /login/passkey/options", "POST /login/passkey", "POST /account/security/passkeys/options", "POST /account/security/passkeys", "DELETE /account/security/passkeys/{id}"]
-tests = ["server/tests/second_factor/passkeys.rs::a_passkey_completes_the_second_step_after_the_password", "server/tests/second_factor/passkeys.rs::a_passkey_signs_in_without_a_password_and_unknown_accounts_look_the_same"]
+tests = ["server/tests/second_factor/passkeys.rs::a_passkey_completes_the_second_step_after_the_password", "server/tests/second_factor/passkeys.rs::a_passkey_signs_in_without_a_password_and_unknown_accounts_look_the_same", "server/tests/second_factor/passkeys.rs::a_passkey_taken_away_does_not_finish_a_sign_in_that_had_begun", "server/tests/overlap/single_use.rs::one_answer_of_a_passkey_signs_in_once_also_when_it_is_sent_twice_at_once", "server/tests/overlap/single_use.rs::a_used_confirmation_with_a_passkey_does_not_come_back_with_a_late_request", "crates/core/tests/it/sign_in_steps.rs::a_begun_step_ends_by_itself_and_is_never_taken_as_another", "server/tests/second_factor/crossings.rs::an_answer_of_a_passkey_counts_only_for_what_it_was_asked_for"]
 [feature.ui]
 route = "/account/security"
 control = "Passkeys card"
@@ -587,7 +622,7 @@ area = "account"
 title = "See and end sessions and connected apps, with device, address and last use"
 status = "done"
 endpoints = ["GET /account/sessions", "DELETE /account/sessions/{id}", "DELETE /account/sessions", "DELETE /account/apps"]
-tests = ["server/tests/audit/sessions.rs::people_see_their_sessions_and_end_one_of_them", "server/tests/audit/sessions.rs::a_password_change_disabling_or_losing_admin_rights_ends_the_other_sessions", "server/tests/audit/sessions.rs::connected_apps_show_where_they_were_last_used_and_all_can_be_ended"]
+tests = ["server/tests/audit/sessions.rs::people_see_their_sessions_and_end_one_of_them", "server/tests/audit/sessions.rs::a_password_change_disabling_or_losing_admin_rights_ends_the_other_sessions", "server/tests/audit/sessions.rs::connected_apps_show_where_they_were_last_used_and_all_can_be_ended", "server/tests/overlap/ended.rs::a_remembered_sign_in_that_opened_only_a_public_page_ends_with_all_others", "server/tests/overlap/ended.rs::an_ended_sign_in_is_a_guest_on_public_pages_too", "server/resources/e2e/account.spec.ts::a page whose sign-in was ended on another device leads to the sign-in and back, and keeps what was typed", "server/resources/js/http/signedOut.dom.test.tsx::the preview of a text fails after the sign-in ended instead of showing the page of the sign-in", "server/resources/js/http/signedOut.dom.test.tsx::the assistant does not take the page of the sign-in for an answer", "server/tests/second_factor/passkeys.rs::a_stored_sign_in_that_is_in_no_list_is_signed_out", "crates/core/tests/it/sign_in_steps.rs::whoever_ends_sign_ins_ends_the_begun_ones_too", "server/tests/overlap/ended.rs::a_remembered_sign_in_that_opens_while_all_are_ended_is_not_listed"]
 [feature.ui]
 route = "/account/sessions"
 control = "Sessions and connected apps"
@@ -647,7 +682,7 @@ area = "files"
 title = "A selection of files and folders downloads as one zip, and nobody can download another person's files"
 status = "done"
 endpoints = ["GET /files/archive"]
-tests = ["server/tests/archive.rs::files_and_folders_download_as_one_zip", "server/tests/archive.rs::nobody_downloads_another_persons_files_as_a_zip", "server/tests/archive.rs::a_zip_names_the_files_it_leaves_out_because_they_may_not_be_read"]
+tests = ["server/tests/archive.rs::files_and_folders_download_as_one_zip", "server/tests/archive.rs::nobody_downloads_another_persons_files_as_a_zip", "server/tests/archive.rs::a_zip_names_the_files_it_leaves_out_because_they_may_not_be_read", "server/tests/archive.rs::a_right_taken_away_in_the_middle_ends_with_the_next_file", "server/tests/archive_stream.rs::an_archive_needs_no_temporary_folder", "server/tests/archive_stream.rs::a_source_that_breaks_off_does_not_look_like_a_whole_archive", "server/tests/archive_stream.rs::reading_stops_when_the_person_leaves", "server/tests/archive_stream.rs::a_large_archive_is_not_held_in_memory", "server/tests/remote_blobs.rs::an_archive_that_nobody_reads_any_more_holds_no_copy"]
 [feature.ui]
 route = "/files"
 control = "Download in the selection bar"

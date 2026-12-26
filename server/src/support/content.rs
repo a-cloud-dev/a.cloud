@@ -1,6 +1,6 @@
 use acloud_base::Error;
 use acloud_core::Cloud;
-use acloud_core::transfers::TransferGuard;
+use acloud_core::transfers::{TransferGuard, guarded};
 use axum::body::Body;
 use axum::http::{HeaderMap, HeaderValue, Method, StatusCode, header};
 use axum::response::Response;
@@ -84,15 +84,16 @@ pub async fn respond(
     if method == Method::HEAD || length == 0 {
         return build(builder, Body::empty());
     }
-    let body = Body::from_stream(
+    let stream = guarded(
         cloud
             .files
             .blobs()
-            .read_with(stored.blob, start, length, Some(transfer))
+            .read(stored.blob, start..start.saturating_add(length))
             .await?,
+        transfer,
     );
 
-    build(builder, body)
+    build(builder, Body::from_stream(stream))
 }
 
 fn build(builder: axum::http::response::Builder, body: Body) -> Result<Response, Error> {

@@ -8,10 +8,19 @@ publish.workspace = true
 
 [dependencies]
 acloud-base.workspace = true
+blake3.workspace = true
 bytes.workspace = true
 futures-util.workspace = true
 sqlx.workspace = true
 tokio.workspace = true
+tracing.workspace = true
+
+[features]
+testing = []
+
+[dev-dependencies]
+acloud-files = { path = ".", features = ["testing"] }
+tempfile.workspace = true
 
 [[example]]
 name = "uses"

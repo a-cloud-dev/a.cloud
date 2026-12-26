@@ -1,7 +1,7 @@
 use sqlx::PgConnection;
 
-use crate::blobs::LOCK_BLOB;
 use crate::error::Result;
+use acloud_files::blobs::hold;
 
 use super::Plugins;
 use super::model::PluginArtwork;
@@ -79,10 +79,7 @@ pub(super) async fn replace_app_artwork(
 }
 
 async fn insert_artwork(tx: &mut PgConnection, owner: &str, file: &PluginArtwork) -> Result<()> {
-    sqlx::query(LOCK_BLOB)
-        .bind(&file.blob_hash)
-        .fetch_one(&mut *tx)
-        .await?;
+    hold(&mut *tx, &[&file.blob_hash]).await?;
     sqlx::query(
         "INSERT INTO plugin_artwork (owner, app, path, sha256, blob_hash, media_type, size)
          VALUES ($1, $2, $3, $4, $5, $6, $7) ON CONFLICT DO NOTHING",

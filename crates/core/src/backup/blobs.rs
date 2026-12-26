@@ -46,7 +46,7 @@ impl Backups {
     pub(super) async fn copy_blobs(&self, dir: &Path, hashes: &[String]) -> Result<u64> {
         let mut total = 0;
         for hash in hashes {
-            let from = self.blobs.path(hash)?;
+            let from = self.blobs.local(hash).await?;
             let to = blob_path(dir, hash);
             let hash = hash.clone();
             total += tokio::task::spawn_blocking(move || copy_verified(&from, &to, &hash))
@@ -84,7 +84,7 @@ impl Backups {
                     Err(error) => Some((Err(error), file)),
                 }
             });
-            let stored = self.blobs.store(chunks, None).await?;
+            let stored = self.blobs.store(chunks, None, ()).await?.0;
             if stored.hash != hash {
                 return Err(Error::invalid(
                     "backup",

@@ -13,8 +13,8 @@ pub async fn sweep(cloud: Inject<Cloud>) -> laravel::Result<()> {
     let swept = cloud
         .jobs
         .exclusive(Job::StorageSweep, false, async || {
-            let blobs = cloud.files.sweep_blobs().await?;
-            let uploads = cloud.uploads.sweep_stale().await?;
+            let blobs = cloud.blobs.sweep().await?;
+            let uploads = cloud.uploads.sweep().await?;
             let mut tx = cloud.base.begin();
             let locks = locks::sweep(&mut tx).await?;
             tx.commit().await?;

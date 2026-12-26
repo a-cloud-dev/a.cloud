@@ -2,6 +2,7 @@ use acloud_base::{Db, set_settings, settings};
 use sqlx::PgPool;
 
 use crate::Result;
+use crate::identity::end_what_remembers;
 use crate::passwords::{self, MAX_MINIMUM_LENGTH, MIN_FLOOR_LENGTH};
 
 const TOP: i64 = 10;
@@ -91,14 +92,17 @@ pub async fn overview(db: &PgPool) -> Result<Overview> {
 }
 
 pub async fn end_everyone_except(db: &PgPool, keep_user: i64) -> Result<u64> {
+    let mut tx = db.begin().await?;
+    let people: Vec<i64> = sqlx::query_scalar("SELECT id FROM users WHERE id <> $1 ORDER BY id")
+        .bind(keep_user)
+        .fetch_all(&mut *tx)
+        .await?;
+    end_what_remembers(&mut tx, &people).await?;
     let removed = sqlx::query("DELETE FROM login_sessions WHERE user_id <> $1")
         .bind(keep_user)
-        .execute(db)
+        .execute(&mut *tx)
         .await?;
-    sqlx::query("UPDATE users SET remember_token = NULL WHERE id <> $1")
-        .bind(keep_user)
-        .execute(db)
-        .await?;
+    tx.commit().await?;
     Ok(removed.rows_affected())
 }
 

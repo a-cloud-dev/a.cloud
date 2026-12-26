@@ -133,7 +133,7 @@ pub struct Invocation {
 pub struct Capabilities {
     db: PgPool,
     reservations: reservations::Reservations,
-    blobs: Option<std::sync::Arc<crate::Blobs>>,
+    blobs: Option<acloud_files::blobs::Blobs>,
     vault: Option<std::sync::Arc<dyn sql::SecretVault>>,
     files: Option<crate::files::Files>,
     painter: Option<std::sync::Arc<dyn PreviewPainter>>,

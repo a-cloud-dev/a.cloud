@@ -15,6 +15,7 @@ storage:
   s3Bucket: acloud-blobs
   s3Region: us-east-1
   s3ForcePathStyle: true
+  s3CopyBytes: "10737418240"
 
 eventBus:
   url: nats://nats.acloud.svc.cluster.local:4222

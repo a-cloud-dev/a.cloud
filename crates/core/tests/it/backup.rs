@@ -1,5 +1,3 @@
-use std::path::Path;
-
 use acloud_base::Error;
 use acloud_core::backup::AppKey;
 use acloud_core::files::Permissions;
@@ -72,11 +70,11 @@ async fn populate_files(w: &World, ann: i64) -> i64 {
 }
 
 async fn same_bytes(left: &Cloud, right: &Cloud, hash: &str) {
-    let read = |cloud: &Cloud| {
-        let path = cloud.files.blobs().path(hash).unwrap();
+    let read = async |cloud: &Cloud| {
+        let path = cloud.files.blobs().local(hash).await.unwrap();
         std::fs::read(path).unwrap()
     };
-    let (a, b) = (read(left), read(right));
+    let (a, b) = (read(left).await, read(right).await);
     assert_eq!(blake3::hash(&b).to_hex().as_str(), hash);
     assert_eq!(a, b);
 }
@@ -179,7 +177,7 @@ async fn a_backup_taken_while_files_are_written_is_one_consistent_snapshot(db: P
                 let body = format!("written while backing up {index}");
                 let stream =
                     futures_util::stream::iter([Ok::<_, std::io::Error>(bytes::Bytes::from(body))]);
-                let Ok(blob) = cloud.files.blobs().store(stream, None).await else {
+                let Ok((blob, ())) = cloud.files.blobs().store(stream, None, ()).await else {
                     return;
                 };
                 let put = acloud_core::files::Put::new(root, format!("live-{index}.txt"), blob);
@@ -206,8 +204,8 @@ async fn a_backup_taken_while_files_are_written_is_one_consistent_snapshot(db: P
         .await
         .unwrap();
     for hash in &hashes {
-        let path = other.files.blobs().path(hash).unwrap();
-        assert!(Path::new(&path).exists(), "{hash}");
+        let path = other.files.blobs().local(hash).await.unwrap();
+        assert!(path.exists(), "{hash}");
         assert_eq!(
             blake3::hash(&std::fs::read(path).unwrap())
                 .to_hex()
@@ -227,35 +225,37 @@ async fn a_running_backup_holds_the_blob_sweep_off_so_nothing_vanishes_under_it(
                 "deleted meanwhile",
             ))]),
             None,
+            (),
         )
         .await
-        .unwrap();
+        .unwrap()
+        .0;
     sqlx::query("UPDATE dead_blobs SET dead_since = 0")
         .execute(&w.db)
         .await
         .unwrap();
     std::fs::File::options()
         .write(true)
-        .open(blobs.path(&lonely.hash).unwrap())
+        .open(blobs.local(&lonely.hash).await.unwrap())
         .unwrap()
         .set_modified(std::time::SystemTime::now() - std::time::Duration::from_secs(7200))
         .unwrap();
 
     let hold = w.cloud.backups.hold_sweep().await.unwrap();
-    assert_eq!(w.cloud.files.sweep_blobs().await.unwrap(), 0);
-    assert!(blobs.path(&lonely.hash).unwrap().exists());
+    assert_eq!(w.cloud.blobs.sweep().await.unwrap(), 0);
+    assert!(blobs.local(&lonely.hash).await.is_ok());
     drop(hold);
 
     let mut removed = 0;
     for _ in 0..50 {
-        removed = w.cloud.files.sweep_blobs().await.unwrap();
+        removed = w.cloud.blobs.sweep().await.unwrap();
         if removed == 1 {
             break;
         }
         tokio::time::sleep(std::time::Duration::from_millis(100)).await;
     }
     assert_eq!(removed, 1);
-    assert!(!blobs.path(&lonely.hash).unwrap().exists());
+    assert!(blobs.local(&lonely.hash).await.is_err());
 }
 
 #[sqlx::test]

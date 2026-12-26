@@ -138,7 +138,7 @@ pub(super) async fn body(
     let size = u64::try_from(file.size).unwrap_or_default();
     let stream = cloud
         .blobs
-        .read(&file.blob, 0, size)
+        .read(&file.blob, 0..size)
         .await
         .map_err(|error| unexpected(&error))?;
     Ok((Body::from_stream(stream), Some(file.media_type)))
