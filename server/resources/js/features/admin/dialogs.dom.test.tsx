@@ -7,7 +7,7 @@ import { TeamFoldersView } from './TeamFoldersView'
 import { UserDialogs } from './UserDialogs'
 
 vi.mock('@inertiajs/react', async (original) => ({
-  ...(await original<typeof import('@inertiajs/react')>()),
+  ...(await original<typeof import('@inertiajs/react')>()), Head: () => null,
   usePage: () => ({ props: { passwordMinLength: 16 }, url: '/admin/users' }),
 }))
 

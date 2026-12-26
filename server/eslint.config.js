@@ -4,151 +4,41 @@ import tseslint from 'typescript-eslint'
 import reactHooks from 'eslint-plugin-react-hooks'
 import globals from 'globals'
 import acloud from './eslint/acloud-plugin.js'
+import {
+  BARREL_EDGES,
+  ROUTER_BANS,
+  UI_BANS,
+  barrelBan,
+  deepFeature,
+  noBarrelsInShell,
+  noFeatures,
+  noPages,
+  noUi,
+  patterns,
+  shadcnOnly,
+  suiteByHand,
+  upward,
+} from './eslint/imports.js'
+import {
+  appSyntax,
+  arbitrarySelectors,
+  controlSelectors,
+  domGlobals,
+  domSelectors,
+  effectSelectors,
+  httpCallSelectors,
+  httpGlobals,
+  memoSelectors,
+  moduleSelectors,
+  rawSelectors,
+  surfaceSelectors,
+  timerSelectors,
+} from './eslint/syntax.js'
 
 const HOOKS_DIR = 'resources/js/ui/hooks/**'
 const BROWSER_PARTS = ['resources/js/ui/**', 'resources/js/remote/host/**']
 const TIMER_FILE = 'resources/js/ui/timers.ts'
-
-const EFFECT_MESSAGE =
-  'Effects belong beside their component in resources/js/ui or resources/js/remote/host, to sync with a browser API. Use page props, compute during render, act in the event handler, or reset with `key`.'
-const TIMER_MESSAGE =
-  'Timers live in resources/js/ui/timers.ts only. The cause is usually a state or layout problem: use CSS transitions, transitionend or React state.'
-const DOM_MESSAGE =
-  'Direct browser access belongs in resources/js/ui, resources/js/remote/host or resources/js/http. Use the component or function that does it, or add one there.'
-const HTTP_MESSAGE = 'Network access belongs in resources/js/http. Use Inertia visits, useHttp, or the helpers exported from http.'
-
-const nameSelectors = (names, message) => [
-  { selector: `Identifier[name=/^(${names.join('|')})$/]:not(ImportSpecifier > Identifier, ObjectExpression > Property > Identifier.key, TSPropertySignature > Identifier.key)`, message },
-  { selector: `ImportSpecifier[imported.name=/^(${names.join('|')})$/]`, message },
-]
-const effectSelectors = nameSelectors(['useEffect', 'useLayoutEffect', 'useInsertionEffect'], EFFECT_MESSAGE)
-const timerSelectors = nameSelectors(['setTimeout', 'setInterval', 'requestAnimationFrame', 'requestIdleCallback', 'queueMicrotask'], TIMER_MESSAGE)
-const httpCallSelectors = [
-  { selector: "CallExpression[callee.property.name='fetch']", message: HTTP_MESSAGE },
-  { selector: "NewExpression[callee.property.name='XMLHttpRequest']", message: HTTP_MESSAGE },
-]
-const memoSelectors = ['useMemo', 'useCallback'].map((name) => ({
-  selector: `CallExpression[callee.name='${name}']`,
-  message: `${name} is banned: the React Compiler memoizes automatically. Write plain code.`,
-}))
-const domSelectors = ['querySelector', 'querySelectorAll', 'getElementById', 'getElementsByClassName'].map((name) => ({
-  selector: `CallExpression[callee.property.name='${name}']`,
-  message: DOM_MESSAGE,
-}))
-
-const domGlobals = ['document', 'window', 'localStorage', 'sessionStorage', 'navigator', 'matchMedia', 'location', 'history', 'getComputedStyle'].map(
-  (name) => ({ name, message: DOM_MESSAGE }),
-)
-const RAW_COMPONENTS = {
-  button: 'Button, IconButton, ToolbarButton or Tip from @/ui',
-  input: 'TextField, Checkbox, Switch, SearchField or InlineInput from @/ui',
-  select: 'Select from @/ui/kit or SelectField from @/ui/Fields',
-  textarea: 'InlineInput with multiline from @/ui/kit',
-  dialog: 'Dialog from @/ui/Dialog',
-}
-const ARBITRARY = String.raw`/(^|[\s:'"\x60])(?!(aria|data|group|peer|has|not|in|supports)-)[a-z0-9]+(-[a-z0-9]+)*-[\[(][^\])]*[\])]/`
-const arbitrarySelectors = ['Literal', 'TemplateElement'].map((node) => ({
-  selector: node === 'Literal' ? `Literal[value=${ARBITRARY}]` : `TemplateElement[value.raw=${ARBITRARY}]`,
-  message: 'No arbitrary Tailwind values in features. Use the theme tokens (h-control, h-row, w-sidebar, text-sm, rounded-md, bg-muted, text-signal-*); add a token to resources/css/tokens.css or a component to @/ui when something is missing.',
-}))
-const rawSelectors = Object.entries(RAW_COMPONENTS).map(([name, use]) => ({
-  selector: `JSXOpeningElement[name.name='${name}']`,
-  message: `Do not write a raw <${name}>. Use ${use}.`,
-}))
-const SURFACE = String.raw`/(^|\s)rounded-(md|lg)(\s|$)/`
-const FRAMED = String.raw`/(^|\s)border(\s|$)/`
-const surfaceSelectors = [
-  {
-    selector: `JSXAttribute[name.name='className'] Literal[value=${SURFACE}][value=${FRAMED}]`,
-    message: 'Do not draw your own box in an app. Use Card, Section framed, List, Tile or Callout from @/ui, or add a component there.',
-  },
-  {
-    selector: "JSXOpeningElement[name.name='h1']",
-    message: 'The title of a page is drawn once, by Page or AppHeader from @/ui.',
-  },
-  {
-    selector: "JSXOpeningElement[name.name=/^(table|thead|tbody)$/]",
-    message: 'Use Table, TableHeader, TableBody, TableRow, TableHead and TableCell from @/ui/Table.',
-  },
-]
-const shadcnOnly = { group: ['@/ui/shadcn/*', '@/ui/shadcn/**'], message: 'Apps never use the raw primitives. Import the finished component from @/ui; when one is missing, build it there for every app.' }
-const httpGlobals = ['fetch', 'XMLHttpRequest', 'WebSocket', 'EventSource'].map((name) => ({ name, message: HTTP_MESSAGE }))
-
-const ROUTER_MESSAGE = 'No client router or query library. Pages get props from Inertia; changes are Inertia visits.'
-const ROUTERS = ['react-router', 'react-router-dom', '@tanstack/react-router', '@tanstack/router-core', 'wouter', '@remix-run/router', 'next/router', 'next/navigation', '@reach/router', 'navigo']
-const CACHES = ['@tanstack/react-query', 'react-query', 'swr', '@apollo/client', 'urql', '@urql/core', 'react-fetching-library']
-const HTTP_CLIENTS = ['axios', 'ky', 'got', 'superagent', 'ofetch', 'redaxios']
-const ROUTER_BANS = [...ROUTERS, ...CACHES].map((name) => ({ name, message: ROUTER_MESSAGE }))
-const moduleRegex = (names) => `/^(${names.join('|').replaceAll('/', '\\x2F')})(\\x2F|$)/`
-const moduleSelectors = [
-  [ROUTERS.concat(CACHES), ROUTER_MESSAGE],
-  [HTTP_CLIENTS, HTTP_MESSAGE],
-].map(([names, message]) => ({ selector: `ImportExpression[source.value=${moduleRegex(names)}]`, message }))
-
-const MUI_MESSAGE = 'Material UI and Emotion are removed. Use the components of @/ui and Tailwind classes.'
-const REMOVED_MESSAGE = 'This component was merged into another one and deleted: Empty replaces EmptyHint, EmptyNote, EmptyState, Blank; Skeleton replaces Placeholder and Loading; SegmentedControl replaces Segmented; RadioList replaces RadioChoices; notify() from @/ui/dom/snackbar replaces Toast; useListKeys replaces listKeys; Tabs replaces PanelTabs; Card flush replaces TableCard; Section divided replaces ListSection; Popover replaces Floating and Surface; NameField replaces prompts for one name. See docs/ui.md.'
-const REMOVED_PATHS = ['Toast', 'Segmented', 'EmptyHint', 'EmptyNote', 'EmptyState', 'Placeholder', 'Blank', 'PanelTabs', 'TableCard', 'ListSection', 'Floating', 'kit/Surface', 'hooks/prompt', 'hooks/listKeys', 'hooks/useAutoClose'].flatMap((name) => [`@/ui/${name}`, `**/ui/${name}`])
-const PRIMITIVE_MESSAGE = 'Radix, cmdk and sonner are wrapped once in @/ui/shadcn and @/ui. Import those components instead.'
-const UI_BANS = [
-  ...['radix-ui', 'cmdk', 'sonner', 'class-variance-authority'].map((name) => ({ name, message: PRIMITIVE_MESSAGE })),
-]
-
-function patterns(extra) {
-  return [
-    { group: HTTP_CLIENTS.flatMap((name) => [name, `${name}/**`]), message: HTTP_MESSAGE },
-    { group: [...ROUTERS, ...CACHES].map((name) => `${name}/**`), message: ROUTER_MESSAGE },
-    { group: ['@mui', '@mui/**', '@emotion', '@emotion/**'], message: MUI_MESSAGE },
-    { group: REMOVED_PATHS.filter((path) => !/theme/.test(path)), message: REMOVED_MESSAGE },
-    ...extra,
-  ]
-}
-
-const upward = { group: ['../../*', '../../../*'], message: 'Do not climb out of your feature folder. Import other features through their index.ts with @/features/<name>.' }
-const deepFeature = {
-  group: ['@/features/*/*', '@/features/*/**', '!@/features/*/light'],
-  message: 'Import another feature only through its light.ts (@/features/<name>/light) or, where listed in BARREL_EDGES, its index.ts.',
-}
-const BARREL_EDGES = {
-  account: ['security', 'sso'],
-  audit: ['admin'],
-  auth: ['sso'],
-  files: ['share', 'upload', 'viewer'],
-  public: ['viewer'],
-  security: ['account'],
-  sessions: ['account'],
-  sso: ['account', 'admin'],
-}
-const barrelRegex = (allowed) => `^@/features/${allowed.length ? `(?!(${allowed.join('|')})$)` : ''}[a-z]+$`
-const barrelBan = (allowed) => ({
-  regex: barrelRegex(allowed),
-  message: 'A feature index.ts pulls in all its screens. Import the light.ts of another feature, or add the edge to BARREL_EDGES in eslint.config.js with the reason it must load the whole feature.',
-})
-const noBarrelsInShell = {
-  regex: barrelRegex(['shell', 'upload']),
-  message: 'apps and layouts load on every page. Import the light.ts of a feature, or lazy-load its index.ts with import().',
-}
-const noPages = { group: ['@/pages/*', '@/pages/**', '@/layouts/*'], message: 'Features, ui, i18n and http never import pages or layouts. Dependencies point downwards.' }
-const noFeatures = { group: ['@/features/*', '@/features/**'], message: 'ui, i18n and http never import features. Dependencies point downwards.' }
-const noUi = { group: ['@/ui/*', '@/ui/**'], message: 'http and i18n must not import ui components.' }
-
-const CONTROLS = '/^(Button|IconButton|IconLink|ToolbarButton|SplitAction)$/'
-
-const controlSelectors = [
-  {
-    selector: `JSXOpeningElement[name.name=${CONTROLS}] > JSXAttribute[name.name='className']`,
-    message: 'The look of a button comes from its props (variant, tone, compact, large, block, square, wrap, flush). Place it with a parent element, or add a prop or component to @/ui.',
-  },
-  {
-    selector: `JSXOpeningElement[name.name=${CONTROLS}] > JSXAttribute[name.name='icon'] > JSXExpressionContainer > JSXElement > JSXOpeningElement[name.name=/Icon$/]:has(JSXAttribute[name.name='className'])`,
-    message: 'Pass the icon itself, icon={PlusIcon}. The button draws every icon in one size and stroke.',
-  },
-  ...['Literal[value=', 'TemplateElement[value.raw='].map((node) => ({
-    selector: `JSXAttribute[name.name='className'] ${node}/\\[&/]`,
-    message: 'Do not restyle the inside of another component. Add a prop to it in @/ui.',
-  })),
-]
-
-const appSyntax = [...effectSelectors, ...memoSelectors, ...domSelectors, ...timerSelectors, ...httpCallSelectors, ...moduleSelectors]
+const DRAWN_WITHOUT_PAGE = ['pages/Error', 'features/auth/AuthLayout', 'features/files/FilesBrowser', 'features/public/PublicShare'].map((name) => `resources/js/${name}.tsx`)
 
 const base = {
   rules: {
@@ -220,6 +110,15 @@ export default tseslint.config(
   {
     files: ['resources/js/features/**', 'resources/js/pages/**', 'resources/js/layouts/**', 'resources/js/apps/**'],
     rules: { 'no-restricted-imports': ['error', { paths: [...ROUTER_BANS, ...UI_BANS], patterns: patterns([shadcnOnly, deepFeature, upward]) }] },
+  },
+  {
+    files: ['resources/js/pages/**'],
+    rules: { 'no-restricted-imports': ['error', { paths: [...ROUTER_BANS, ...UI_BANS], patterns: patterns([shadcnOnly, upward, suiteByHand]) }] },
+  },
+  {
+    files: ['resources/js/features/**', 'resources/js/pages/**'],
+    ignores: DRAWN_WITHOUT_PAGE,
+    rules: { 'acloud/tab-title': 'error' },
   },
   {
     files: ['resources/js/features/**'],

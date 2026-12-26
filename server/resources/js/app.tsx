@@ -20,9 +20,16 @@ import { watchLoadedPages } from '@/features/files/light'
 
 const pages = import.meta.glob<{ default: ResolvedComponent }>(['./pages/**/*.tsx', '!./pages/**/*.test.tsx'])
 
+const STANDS_ALONE = /^(auth|public)\/|^(About|Error)$/
+
 const resolvePage = onceLoaded(async (name) => {
   const administers = name.startsWith('admin/') || isAddressUnder('/admin')
-  const [page] = await Promise.all([resolvePageComponent(`./pages/${name}.tsx`, pages), administers ? loadAdministration() : undefined])
+  const [page, suite] = await Promise.all([
+    resolvePageComponent(`./pages/${name}.tsx`, pages),
+    STANDS_ALONE.test(name) ? undefined : import('@/layouts/SuiteLayout'),
+    administers ? loadAdministration() : undefined,
+  ])
+  page.default.layout ??= suite?.default
   return page.default
 })
 

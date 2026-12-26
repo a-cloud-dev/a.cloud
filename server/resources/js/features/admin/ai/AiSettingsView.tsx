@@ -83,7 +83,7 @@ export function AiSettingsView({ settings }: { settings: AiSettingsView }) {
   }
 
   return (
-    <Page title={t('admin.ai.title')} lead={t('admin.ai.lead')}>
+    <Page title={t('admin.ai.title')} tab={t('admin.nav.ai')} lead={t('admin.ai.lead')}>
       <div className="grid max-w-220 gap-4">
         <Card className="grid gap-4 p-5">
           <div className="flex items-center justify-between gap-4">

@@ -143,10 +143,21 @@ describe('type safety', () => {
 })
 
 describe('import boundaries', () => {
+  const share = "import { Thing } from '@/features/share/ShareDialog'\nexport const a = Thing\n"
+
   test('another feature is reached through its index only', async () => {
-    const messages = await lint("import { Thing } from '@/features/share/ShareDialog'\nexport const a = Thing\n", 'resources/js/pages/files/Folder.tsx')
-    expect(messages[0]).toContain('index.ts')
-    expect(await lint("import { Thing } from '@/features/share'\nexport const a = Thing\n", 'resources/js/pages/files/Folder.tsx')).toEqual([])
+    expect((await lint(share, feature))[0]).toContain('index.ts')
+    expect(await lint("import { Thing } from '@/features/share'\nexport const a = Thing\n", feature)).toEqual([])
+  })
+
+  test('a page names the file of its view and leaves the layout to app.tsx', async () => {
+    const page = 'resources/js/pages/files/Folder.tsx'
+    expect(await lint(share, page)).toEqual([])
+    expect((await lint("import SuiteLayout from '@/layouts/SuiteLayout'\nexport const a = SuiteLayout\n", page))[0]).toContain('STANDS_ALONE')
+  })
+
+  test.each([feature, 'resources/js/pages/files/Folder.tsx'])('the title of the tab is set by Page: %s', async (file) => {
+    expect((await lint("import { Head } from '@inertiajs/react'\nexport const a = Head\n", file))[0]).toContain('Pass tab')
   })
 
   test('features never import pages or layouts and ui never imports features', async () => {

@@ -43,7 +43,7 @@ export function AgentsView({ tokens, calls, folders, apps, endpoint }: Props) {
   }
 
   return (
-    <AccountPage title={t('account.agents.title')} lead={t('account.agents.lead')}>
+    <AccountPage title={t('account.agents.title')} tab={t('account.nav.agents')} lead={t('account.agents.lead')}>
       <Card title={t('account.agents.create')} description={t('account.agents.createBody')}>
         <form onSubmit={create} className="grid max-w-md gap-3">
           <TextField name="name" label={t('account.agents.name')} required helper={t('account.agents.nameHint')} />

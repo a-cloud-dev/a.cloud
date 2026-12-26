@@ -1,6 +1,4 @@
-import { Head } from '@inertiajs/react'
 import type { InstallationView, StoreCardView, StorePageView } from '@/types/api'
-import SuiteLayout from '@/layouts/SuiteLayout'
 import { AppShelf, category, categoryHref, Highlight, Installations } from '@/features/store/light'
 import { useT, type Translator } from '@/i18n'
 import { Button } from '@/ui/Button'
@@ -43,8 +41,7 @@ export default function Store({ view, installations }: { view: StorePageView; in
   const title = heading(t, view)
   const headed = !isFront || !view.highlight || phone
   return (
-    <Page>
-      <Head title={`${title} - ${t('store.title')}`} />
+    <Page tab={`${title} - ${t('store.title')}`}>
       <div className="mx-auto w-full max-w-240 min-w-0 md:py-4">
         {headed ? <PageHead title={isFront && phone ? t('store.title') : title} /> : null}
         <div className="flex min-w-0 flex-col gap-6">
@@ -57,5 +54,3 @@ export default function Store({ view, installations }: { view: StorePageView; in
     </Page>
   )
 }
-
-Store.layout = SuiteLayout
