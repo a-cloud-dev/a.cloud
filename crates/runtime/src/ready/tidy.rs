@@ -1,8 +1,8 @@
 use std::{
-    collections::HashSet,
-    fs::{DirEntry, File},
+    collections::HashMap,
+    fs::File,
     io,
-    path::Path,
+    path::{Path, PathBuf},
     time::{Duration, SystemTime},
 };
 
@@ -10,66 +10,80 @@ use super::sealed::UNFINISHED;
 
 const UNUSED_AFTER: Duration = Duration::from_hours(30 * 24);
 const UNFINISHED_AFTER: Duration = Duration::from_hours(1);
-const MAX_FOLDER_BYTES: u64 = 1024 * 1024 * 1024;
+const MAX_BYTES: u64 = 1024 * 1024 * 1024;
+const SHARE_OF_FILE_SYSTEM: u64 = 4;
 
-struct Kept {
-    entry: DirEntry,
+#[derive(Default)]
+pub(super) struct Copies {
+    pub(super) count: u64,
+    pub(super) bytes: u64,
+}
+
+pub(super) type InUse = HashMap<String, Copies>;
+
+struct Stored {
+    path: PathBuf,
+    name: String,
     used_at: SystemTime,
     bytes: u64,
+}
+
+impl Stored {
+    fn is_older_than(&self, age: Duration) -> bool {
+        self.used_at.elapsed().is_ok_and(|passed| passed > age)
+    }
+
+    fn bytes_with_copy(&self) -> u64 {
+        self.bytes.saturating_mul(2)
+    }
+}
+
+pub(super) fn budget(folder: &Path) -> io::Result<u64> {
+    let found = rustix::fs::statvfs(folder)?;
+    let size = found.f_blocks.saturating_mul(found.f_frsize);
+    Ok((size / SHARE_OF_FILE_SYSTEM).min(MAX_BYTES))
 }
 
 pub(super) fn touch(path: &Path) -> io::Result<()> {
     File::open(path)?.set_modified(SystemTime::now())
 }
 
-pub(super) fn tidy(folder: &Path, in_use: &HashSet<String>) -> io::Result<()> {
-    tidy_to(folder, in_use, MAX_FOLDER_BYTES)
+pub(super) fn make_room(
+    folder: &Path,
+    in_use: &InUse,
+    new_bytes: u64,
+    budget: u64,
+) -> io::Result<bool> {
+    let copies = in_use.values().map(|copies| copies.count * copies.bytes);
+    let mut needed = new_bytes.saturating_mul(2) + copies.sum::<u64>();
+    let mut unused = Vec::new();
+    for file in stored(folder)? {
+        if file.name.starts_with(UNFINISHED) && file.is_older_than(UNFINISHED_AFTER) {
+            remove(&file.path)?;
+        } else if file.name.starts_with(UNFINISHED) || in_use.contains_key(&file.name) {
+            needed += file.bytes;
+        } else {
+            unused.push(file);
+        }
+    }
+    if needed > budget {
+        return Ok(false);
+    }
+    unused.sort_by_key(|file| std::cmp::Reverse(file.used_at));
+    for file in unused {
+        needed = needed.saturating_add(file.bytes_with_copy());
+        if needed > budget {
+            remove(&file.path)?;
+        }
+    }
+    Ok(true)
 }
 
-fn tidy_to(folder: &Path, in_use: &HashSet<String>, max_bytes: u64) -> io::Result<()> {
-    let now = SystemTime::now();
-    let mut kept = Vec::new();
-    let mut bytes = 0;
-    for entry in std::fs::read_dir(folder)? {
-        let entry = entry?;
-        let Ok(found) = entry.metadata() else {
-            continue;
-        };
-        let name = entry.file_name().to_string_lossy().into_owned();
-        if !found.is_file() {
-            continue;
-        }
-        if in_use.contains(&name) {
-            bytes += found.len();
-            let _ = touch(&entry.path());
-            continue;
-        }
-        let used_at = found.modified()?;
-        let limit = if name.starts_with(UNFINISHED) {
-            UNFINISHED_AFTER
-        } else {
-            UNUSED_AFTER
-        };
-        if now.duration_since(used_at).is_ok_and(|age| age > limit) {
-            remove(&entry.path())?;
-            continue;
-        }
-        bytes += found.len();
-        kept.push(Kept {
-            entry,
-            used_at,
-            bytes: found.len(),
-        });
-    }
-    kept.sort_by_key(|file| file.used_at);
-    for file in kept {
-        if bytes <= max_bytes {
-            break;
-        }
-        remove(&file.entry.path())?;
-        bytes -= file.bytes;
-    }
-    Ok(())
+pub(super) fn remove_long_unused(folder: &Path, in_use: &InUse) -> io::Result<()> {
+    stored(folder)?
+        .iter()
+        .filter(|file| !in_use.contains_key(&file.name) && file.is_older_than(UNUSED_AFTER))
+        .try_for_each(|file| remove(&file.path))
 }
 
 pub(super) fn remove(path: &Path) -> io::Result<()> {
@@ -79,52 +93,112 @@ pub(super) fn remove(path: &Path) -> io::Result<()> {
     }
 }
 
+fn stored(folder: &Path) -> io::Result<Vec<Stored>> {
+    let mut files = Vec::new();
+    for entry in std::fs::read_dir(folder)? {
+        let entry = entry?;
+        let Ok(found) = entry.metadata() else {
+            continue;
+        };
+        if found.is_file() {
+            files.push(Stored {
+                path: entry.path(),
+                name: entry.file_name().to_string_lossy().into_owned(),
+                used_at: found.modified()?,
+                bytes: found.len(),
+            });
+        }
+    }
+    Ok(files)
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
 
+    const FILE_BYTES: u64 = 100;
+
     fn file(folder: &Path, name: &str, days_old: u64) {
         let path = folder.join(name);
-        std::fs::write(&path, [0; 100]).unwrap();
+        std::fs::write(&path, [0; FILE_BYTES as usize]).unwrap();
         let then = SystemTime::now() - Duration::from_hours(days_old * 24);
         File::open(&path).unwrap().set_modified(then).unwrap();
     }
 
     fn names(folder: &Path) -> Vec<String> {
-        let mut names: Vec<String> = std::fs::read_dir(folder)
+        let mut names: Vec<String> = stored(folder)
             .unwrap()
-            .map(|entry| entry.unwrap().file_name().into_string().unwrap())
+            .into_iter()
+            .map(|file| file.name)
             .collect();
         names.sort();
         names
     }
 
+    fn used(name: &str) -> InUse {
+        let copies = Copies {
+            count: 1,
+            bytes: FILE_BYTES,
+        };
+        HashMap::from([(name.to_owned(), copies)])
+    }
+
     #[test]
-    fn unused_and_unfinished_files_go_and_files_in_use_stay() {
+    fn long_unused_files_go_and_files_in_use_stay() {
         let folder = tempfile::tempdir().unwrap();
         file(folder.path(), "used", 90);
         file(folder.path(), "unused", 31);
         file(folder.path(), "recent", 29);
-        file(folder.path(), ".new-crashed", 1);
-        file(folder.path(), ".new-being-written", 0);
 
-        tidy(folder.path(), &HashSet::from(["used".to_owned()])).unwrap();
+        remove_long_unused(folder.path(), &used("used")).unwrap();
 
-        assert_eq!(
-            names(folder.path()),
-            [".new-being-written", "recent", "used"]
-        );
+        assert_eq!(names(folder.path()), ["recent", "used"]);
     }
 
     #[test]
-    fn a_folder_that_is_too_big_loses_the_files_unused_for_longest() {
+    fn room_is_made_by_the_files_unused_for_longest_and_counts_every_copy() {
         let folder = tempfile::tempdir().unwrap();
         for (name, days) in [("used", 9), ("old", 8), ("older", 9), ("new", 1)] {
             file(folder.path(), name, days);
         }
 
-        tidy_to(folder.path(), &HashSet::from(["used".to_owned()]), 200).unwrap();
+        let has_room = make_room(folder.path(), &used("used"), FILE_BYTES, 6 * FILE_BYTES);
 
+        assert!(has_room.unwrap());
         assert_eq!(names(folder.path()), ["new", "used"]);
+    }
+
+    #[test]
+    fn a_file_that_can_never_fit_drives_nothing_out() {
+        let folder = tempfile::tempdir().unwrap();
+        file(folder.path(), "used", 1);
+        file(folder.path(), "other", 1);
+
+        let has_room = make_room(folder.path(), &used("used"), FILE_BYTES, 4 * FILE_BYTES - 1);
+
+        assert!(!has_room.unwrap());
+        assert_eq!(names(folder.path()), ["other", "used"]);
+    }
+
+    #[test]
+    fn unfinished_files_of_a_crash_go_and_one_being_written_stays() {
+        let folder = tempfile::tempdir().unwrap();
+        file(folder.path(), ".new-crashed", 1);
+        file(folder.path(), ".new-being-written", 0);
+
+        assert!(make_room(folder.path(), &InUse::new(), 1, MAX_BYTES).unwrap());
+
+        assert_eq!(names(folder.path()), [".new-being-written"]);
+    }
+
+    #[test]
+    fn the_budget_is_at_most_a_quarter_of_the_file_system() {
+        let folder = tempfile::tempdir().unwrap();
+        let found = rustix::fs::statvfs(folder.path()).unwrap();
+
+        let budget = budget(folder.path()).unwrap();
+
+        assert!(budget > 0 && budget <= MAX_BYTES);
+        assert!(budget <= found.f_blocks * found.f_frsize / 4);
     }
 }

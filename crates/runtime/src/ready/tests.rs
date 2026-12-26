@@ -34,7 +34,7 @@ impl Saved {
     }
 
     fn path(&self) -> PathBuf {
-        self.folder.path().join(self.subject.file_name())
+        self.folder.path().join(self.subject.file_name(&KEY))
     }
 
     fn change(&self, change: impl FnOnce(&mut Vec<u8>)) {
@@ -100,7 +100,11 @@ fn a_file_that_is_cut_off_or_longer_is_refused() {
 fn a_file_of_another_package_or_engine_is_refused_under_a_wrong_name() {
     for other in [subject("engine", "other"), subject("other", "package")] {
         let saved = Saved::new();
-        fs::rename(saved.path(), saved.folder.path().join(other.file_name())).unwrap();
+        fs::rename(
+            saved.path(),
+            saved.folder.path().join(other.file_name(&KEY)),
+        )
+        .unwrap();
 
         assert!(is_damaged(&saved.open_as(&KEY, &other)));
         assert!(matches!(saved.open(), Err(Refusal::Missing)));
@@ -109,9 +113,12 @@ fn a_file_of_another_package_or_engine_is_refused_under_a_wrong_name() {
 
 #[test]
 fn a_file_made_with_another_key_is_refused() {
-    let saved = Saved::new();
+    let (saved, other) = (Saved::new(), [8; OUT_LEN]);
+    let other_name = saved.subject.file_name(&other);
+    assert_ne!(other_name, saved.subject.file_name(&KEY));
+    fs::rename(saved.path(), saved.folder.path().join(other_name)).unwrap();
 
-    assert!(is_damaged(&saved.open_as(&[8; OUT_LEN], &saved.subject)));
+    assert!(is_damaged(&saved.open_as(&other, &saved.subject)));
 }
 
 #[test]

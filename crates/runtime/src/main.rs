@@ -3,7 +3,7 @@ use std::process::ExitCode;
 use acloud_runtime::{Limits, compile_package};
 
 const SANDBOX: acloud_sandbox::Limits = acloud_sandbox::Limits {
-    cpu_seconds: 280,
+    cpu_seconds: 120,
     address_space_bytes: 4 * 1024 * 1024 * 1024,
 };
 

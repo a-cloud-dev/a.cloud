@@ -19,7 +19,7 @@ use crate::{
     generation::{GenerationData, GenerationSpec, Member, PreparedPlugin},
     limits::Limits,
     pool::{Lease, Pool, Probe},
-    ready::Shelf,
+    ready::{Handed, Shelf},
     recording::Recording,
     shape::incompatible,
     state::Core,
@@ -58,6 +58,7 @@ pub struct Stats {
     pub generations: usize,
     pub loaded_workloads: usize,
     pub compilations: u64,
+    pub compiled_in_server: u64,
     pub running_calls: usize,
     pub queued_calls: usize,
     pub live_stores: usize,
@@ -79,6 +80,7 @@ pub struct Runtime {
     pool: Arc<Pool>,
     host: Arc<Host>,
     ready: Option<Arc<Shelf>>,
+    handed: Arc<Handed>,
     generations: Mutex<HashMap<GenerationId, Active>>,
 }
 
@@ -281,6 +283,7 @@ impl Runtime {
             generations: self.generations().len(),
             loaded_workloads: self.pool.loaded(),
             compilations: self.pool.compilations(),
+            compiled_in_server: self.handed.compiled_in_server(),
             running_calls: self.core.gate.running(),
             queued_calls: self.core.gate.queued(),
             live_stores: self.core.live_stores(),

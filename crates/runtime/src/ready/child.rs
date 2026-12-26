@@ -11,9 +11,8 @@ use crate::{engine, limits::Limits};
 
 const CHILD_BINARY: &str = "acloud-compile";
 
-const INVALID: &str = "invalid";
 const BUDGET: Budget = Budget {
-    timeout: Duration::from_mins(5),
+    timeout: Duration::from_mins(1),
     max_output_bytes: MAX_CODE_BYTES,
 };
 
@@ -23,8 +22,6 @@ pub(super) enum NotCompiled {
     Child(#[from] acloud_sandbox::Error),
     #[error("the compiler ended with {0}")]
     Failed(String),
-    #[error("the compiler refuses the app: {0}")]
-    Refused(String),
     #[error("the compiler belongs to another version of the server")]
     OtherEngine,
     #[error("the finished code is too large")]
@@ -51,9 +48,6 @@ pub(super) async fn compile(
     }
     if !done.status.success() {
         let errors = String::from_utf8_lossy(&done.stderr);
-        if let Some((INVALID, reason)) = acloud_sandbox::parse_failure(&errors) {
-            return Err(NotCompiled::Refused(reason.to_owned()));
-        }
         let line = acloud_sandbox::first_line(&errors);
         return Err(NotCompiled::Failed(format!("{}: {line}", done.status)));
     }
@@ -77,6 +71,6 @@ pub fn compile_package(limits: &Limits) -> Result<Vec<u8>, Failure> {
         engine::compiler(limits).map_err(|error| refuse("engine", format!("{error:#}")))?;
     let code = engine
         .precompile_component(&package)
-        .map_err(|error| refuse(INVALID, format!("{error:#}")))?;
+        .map_err(|error| refuse("invalid", format!("{error:#}")))?;
     Ok([identity(&engine).as_bytes().as_slice(), &code].concat())
 }

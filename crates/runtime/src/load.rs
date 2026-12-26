@@ -21,7 +21,7 @@ use crate::{
     error::{Error, Result},
     limits::Limits,
     platform::{self, PlatformInterface, PlatformProvider},
-    ready::Shelf,
+    ready::{Held, Shelf},
     shape::{ComponentShape, InterfaceKind, incompatible},
 };
 
@@ -44,6 +44,7 @@ pub(crate) struct Loaded {
     pre: InstancePre<SharedCtx>,
     pub(crate) shape: Arc<ComponentShape>,
     pub(crate) content: blake3::Hash,
+    _held: Option<Held>,
     running: Option<Running>,
 }
 
@@ -53,7 +54,7 @@ impl Loader {
         let business = served(&imports, self.offered())?;
         self.plugin.serve(&business);
         let content = blake3::hash(&bytes);
-        let _handover = match &self.ready {
+        let handed_over = match &self.ready {
             Some(shelf) => shelf.hand_over(&bytes).await,
             None => None,
         };
@@ -62,6 +63,7 @@ impl Loader {
             .workload_start(request(&workload_id, bytes, &business, &self.limits))
             .await
             .map_err(|error| Error::Unavailable(format!("{error:#}")))?;
+        let held = handed_over.map(|handed_over| handed_over.held);
         let resolved = self.plugin.take(&workload_id);
         let status = response.workload_status;
         let (Some(workload), true) = (resolved, status.workload_state == WorkloadState::Running)
@@ -74,6 +76,7 @@ impl Loader {
                 pre,
                 shape: Arc::new(shape),
                 content,
+                _held: held,
                 running: Some(Running {
                     host: self.host.clone(),
                     workload_id,

@@ -2,25 +2,38 @@
 
 An app arrives as WebAssembly and is compiled to machine code before it runs. The server does this once per app, stores the result and maps the file at the next start. This saves the time and the memory of compiling.
 
-Loading compiled code needs the only `unsafe` call of the workspace, `Component::deserialize_file` in `crates/runtime/src/ready/map.rs`. wasmtime does not examine such a file: whoever decides its content runs code with the rights of the server. `cargo xtask verify` (`unsafe-code`) fails on any other place.
+Loading compiled code needs the only `unsafe` call of the workspace, `Component::deserialize_file` in `crates/runtime/src/ready/map.rs`. wasmtime does not examine such a file: whoever decides its content runs code with the rights of the server. `cargo xtask verify` (`unsafe-code`) fails on any other place, on any other content of that block, and on `include!` or `#[path]` in this crate, which could bring in code from files the check does not read.
 
 ## How a file is made and used
 
-1. `acloud-compile` compiles the app in a child process: confined like the renderer and the extractor, with 4 GiB of address space, 280 seconds of CPU time, no files and no network. The app comes in through its input, the code goes out through its output. The memory of compiling ends with the child.
-2. The server writes the code to `DATA_DIR/ready-apps`, under a temporary name first and then renamed. The folder has mode 0700, the files 0600.
+1. `acloud-compile` compiles the app in a child process: confined like the renderer and the extractor, with 4 GiB of address space, 120 seconds of CPU time, one minute on the clock, no files and no network. The app comes in through its input, the code goes out through its output. The memory of compiling ends with the child.
+2. The server writes the code to `DATA_DIR/ready-apps`, under a temporary name first and then renamed. The folder has mode 0700, the files 0600. The name holds the hash of the app, the engine and a short mark of the key. The mark is derived from the key and says nothing about it.
 3. In front of the code stands a MAC: BLAKE3 with a key derived from the app key for this purpose alone, over a format mark, the engine, the hash of the package, the length and the code. The engine value covers the wasmtime version, the target, the processor features and all settings that change the code.
-4. To load an app the server copies the file into a nameless file and computes the MAC of the bytes it copies. Only when the MAC is right, compared in constant time, is that copy mapped. Changing or swapping the stored file afterwards has no effect.
+4. To load an app the server copies the file into a nameless file and computes the MAC of the bytes it copies. The copy must really have no name; on file systems that keep one, such as NFS, nothing is stored. Only when the MAC is right, compared in constant time, is that copy mapped. Changing or swapping the stored file afterwards has no effect.
 
 | Case | What happens |
 | --- | --- |
 | File missing | Compiled and stored |
-| File changed, cut off, made for another app or engine under this name, made with another app key | Deleted, compiled anew, a warning in the log |
-| Folder not writable or a link, disk full, code cannot be mapped | Apps are compiled in the server until the next start, one warning in the log, "Attention" on the health page |
-| The child is missing or fails | This app is compiled in the server; the first time a warning in the log, "Attention" on the health page |
+| File changed, cut off, or made for another app or engine under this name | Deleted, compiled anew, a warning in the log |
+| Another app key | All apps are compiled anew under other names; the old files go when unused |
+| The engine refuses the code although the MAC is right | The file is deleted and this app is compiled in the server, a warning in the log, "Attention" on the health page; other apps are not affected, and the next start tries again |
+| No room within the limit | This app is compiled in the server, a warning in the log, "Attention" on the health page |
+| Folder not writable or a link, mounted `noexec`, disk full, no nameless files | Apps are compiled in the server until the next start, one warning in the log, "Attention" on the health page |
+| The child is missing, fails or takes longer than a minute | This app is compiled in the server; the first time a warning in the log, "Attention" on the health page |
 | Another server version or processor type on the same folder | Uses files of its own, because the engine is part of the name |
 | Several servers on one folder | Each writes a complete file and renames it; the last one stays, all are valid |
 
-Files unused for 30 days go, and beyond 1 GiB those unused for longest go first. Files of running apps stay, even beyond the limit. While an app runs, its nameless copy takes the same space once more. Tidying happens when a new file is written.
+The folder may take a quarter of its file system, at most 1 GiB. Files of running apps count twice, because each app keeps its nameless copy open. Room is made before a file is written: those unused for longest go first, files of running apps stay. An app that does not fit drives nothing out. Files unused for 30 days go when an app is unloaded. Several servers on one folder each count only their own copies.
+
+## Where it does not help yet
+
+- Installing an app and the preview in the store still compile inside the server, because they examine the app before it may run. That memory stays with the server.
+- When the child fails or runs out of time, the start waits for it, up to a minute per app, and then compiles in the server on top. One minute is a compromise: a slow machine must still be able to finish the largest app.
+
+## Running it
+
+- A server that faces the internet and one behind the VPN never share this folder. `deploy/docker-compose.enterprise.yml` gives each service a volume of its own. It is a volume and not memory: Docker mounts `tmpfs` with `noexec`, its content would be gone at every new start, and it would count against the memory limit of the service. In the Helm chart each pod has its own folder, which ends with the pod.
+- After a break-in into the server, stop it, delete the folder and change the app key. A new key alone makes old files useless, deleting them removes the traces of the attacker from the folder.
 
 On macOS nothing is stored and no child runs: apps are compiled in the server at every start. The log and the health page say so.
 

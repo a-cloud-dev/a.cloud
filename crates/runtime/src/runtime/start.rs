@@ -11,7 +11,7 @@ use crate::{
     load::Loader,
     platform::PlatformProvider,
     pool::Pool,
-    ready::{ReadyApps, Shelf},
+    ready::{Handed, ReadyApps, Shelf},
     state::Core,
 };
 
@@ -61,9 +61,9 @@ impl Runtime {
             platform.clone(),
         ));
         let plugin = Arc::new(BrokerPlugin::new(&core));
-        let handed = Arc::default();
+        let handed: Arc<Handed> = Arc::default();
         let engine = engine::engine(&limits, Arc::clone(&handed))?;
-        let ready = ready.map(|apps| Shelf::open(apps, engine.inner().clone(), handed));
+        let ready = ready.map(|apps| Shelf::open(apps, engine.inner().clone(), handed.clone()));
         let host = engine::host(engine, plugin.clone()).await?;
         let pool = Pool::new(Loader {
             host: host.clone(),
@@ -77,6 +77,7 @@ impl Runtime {
             pool,
             host,
             ready,
+            handed,
             generations: Mutex::default(),
         })
     }

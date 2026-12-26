@@ -21,6 +21,7 @@ const FULL_DISK: &str = "ACLOUD_TEST_FULL_DISK";
 struct Started {
     world: Arc<World>,
     answer: u32,
+    compiled_in_server: u64,
 }
 
 impl Started {
@@ -30,6 +31,10 @@ impl Started {
 }
 
 async fn start(folder: &Path, secret: &str, compiler: &str) -> Started {
+    start_apps(1, folder, secret, compiler).await
+}
+
+async fn start_apps(count: usize, folder: &Path, secret: &str, compiler: &str) -> Started {
     let authorizer = Arc::new(TestAuthorizer::default());
     let audit = Arc::new(TestAudit::default());
     let ready = ReadyApps::new(folder.to_owned(), secret, compiler.into());
@@ -47,10 +52,16 @@ async fn start(folder: &Path, secret: &str, compiler: &str) -> Started {
         authorizer,
         audit,
     });
-    let app = fixtures::plus("front", 2);
-    world.prepare("g", &[("a", &app)], &[]).await.unwrap();
+    let (app, second) = (fixtures::plus("front", 2), fixtures::plus("back", 3));
+    let apps: [(&str, &[u8]); 2] = [("a", &app), ("b", &second)];
+    world.prepare("g", &apps[..count], &[]).await.unwrap();
     let answer = world.number(call("g", "a", "front", 40)).await.unwrap();
-    Started { world, answer }
+    let compiled_in_server = world.runtime.stats().compiled_in_server;
+    Started {
+        world,
+        answer,
+        compiled_in_server,
+    }
 }
 
 fn files(folder: &Path) -> Vec<PathBuf> {
@@ -60,6 +71,13 @@ fn files(folder: &Path) -> Vec<PathBuf> {
         .collect();
     found.sort();
     found
+}
+
+fn program(folder: &Path, script: &str) -> String {
+    let path = folder.join("compiler");
+    fs::write(&path, script).unwrap();
+    fs::set_permissions(&path, fs::Permissions::from_mode(0o700)).unwrap();
+    path.to_str().unwrap().to_owned()
 }
 
 fn only(folder: &Path) -> PathBuf {
@@ -77,6 +95,10 @@ async fn an_app_is_compiled_once_and_ready_at_the_next_start() {
 
     assert_eq!((first.answer, first.problem()), (42, None));
     assert_eq!((second.answer, second.problem()), (42, None));
+    assert_eq!(
+        (first.compiled_in_server, second.compiled_in_server),
+        (0, 0)
+    );
     let mode = fs::metadata(file).unwrap().permissions().mode();
     assert_eq!(mode & 0o777, 0o600);
 }
@@ -104,15 +126,40 @@ async fn a_changed_file_and_a_cut_off_file_are_thrown_away_and_made_anew() {
 }
 
 #[tokio::test(flavor = "multi_thread")]
-async fn a_changed_key_makes_every_file_anew() {
+async fn servers_with_different_keys_on_one_folder_keep_their_own_files() {
     let folder = tempfile::tempdir().unwrap();
-    start(folder.path(), "secret", COMPILER).await;
-    let before = fs::read(only(folder.path())).unwrap();
 
-    let started = start(folder.path(), "another", COMPILER).await;
+    for secret in ["secret", "another"] {
+        let first = start(folder.path(), secret, COMPILER).await;
+        assert_eq!((first.answer, first.problem()), (42, None));
+    }
 
-    assert_eq!((started.answer, started.problem()), (42, None));
-    assert_ne!(fs::read(only(folder.path())).unwrap(), before);
+    assert_eq!(files(folder.path()).len(), 2);
+    for secret in ["secret", "another"] {
+        let next = start(folder.path(), secret, NO_COMPILER).await;
+        assert_eq!((next.problem(), next.compiled_in_server), (None, 0));
+    }
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn code_the_engine_refuses_is_thrown_away_and_other_apps_are_still_stored() {
+    let around = tempfile::tempdir().unwrap();
+    let folder = around.path().join("apps");
+    let once = around.path().join("once");
+    let script = format!(
+        "#!/bin/sh\nif mkdir {} 2>/dev/null; then {COMPILER} | head -c 4096; else exec {COMPILER}; fi\n",
+        once.display()
+    );
+    let compiler = program(around.path(), &script);
+
+    let first = start_apps(2, &folder, "secret", &compiler).await;
+
+    assert_eq!((first.answer, first.compiled_in_server), (42, 1));
+    assert!(first.problem().unwrap().contains("the engine refuses it"));
+    only(&folder);
+    let second = start_apps(2, &folder, "secret", &compiler).await;
+    assert_eq!((second.problem(), second.compiled_in_server), (None, 0));
+    assert_eq!(files(&folder).len(), 2);
 }
 
 #[tokio::test(flavor = "multi_thread")]
@@ -138,15 +185,10 @@ async fn without_a_usable_folder_or_compiler_apps_run_and_the_reason_is_known() 
 async fn the_code_of_a_compiler_from_another_version_is_not_stored() {
     let around = tempfile::tempdir().unwrap();
     let folder = around.path().join("apps");
-    let compiler = around.path().join("compiler");
-    fs::write(
-        &compiler,
-        "#!/bin/sh\ncat > /dev/null\nhead -c 64 /dev/zero\n",
-    )
-    .unwrap();
-    fs::set_permissions(&compiler, fs::Permissions::from_mode(0o700)).unwrap();
+    let script = "#!/bin/sh\ncat > /dev/null\nhead -c 64 /dev/zero\n";
+    let compiler = program(around.path(), script);
 
-    let started = start(&folder, "secret", compiler.to_str().unwrap()).await;
+    let started = start(&folder, "secret", &compiler).await;
 
     assert_eq!(started.answer, 42);
     assert!(started.problem().unwrap().contains("another version"));
