@@ -31,7 +31,7 @@ export const deAdminSettings = {
   'admin.settings.clients': 'Sync-Programme',
   'admin.settings.clientsBody': 'Programme auf Rechnern und Telefonen, die Dateien mit diesem Server abgleichen.',
   'admin.settings.nextcloud': 'Nextcloud-Clients erlauben',
-  'admin.settings.nextcloudBody': 'Ist das aus, können sich Nextcloud-Clients und andere WebDAV-Programme nicht mehr verbinden. Web und Apps funktionieren weiter, App-Passwörter bleiben gespeichert, bis es wieder an ist.',
+  'admin.settings.nextcloudBody': 'Ist das aus, können sich Nextcloud-Clients und andere WebDAV-Programme nicht mehr verbinden, und Kalender- und Kontakte-Programme finden ihre Adresse nicht mehr von selbst. Web und Apps funktionieren weiter, App-Passwörter bleiben gespeichert, bis es wieder an ist.',
   'admin.settings.error.name': 'Bitte 1 bis 60 Zeichen.',
   'admin.settings.error.expiry': 'Bitte eine Zahl von 0 bis 3650.',
   'admin.settings.error.logo': 'Dieses Bild kann nicht verwendet werden. Nimm ein PNG-, JPEG- oder WebP-Bild unter 256 KB.',

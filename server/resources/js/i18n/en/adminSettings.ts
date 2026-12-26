@@ -31,7 +31,7 @@ export const enAdminSettings = {
   'admin.settings.clients': 'Sync clients',
   'admin.settings.clientsBody': 'Programs on computers and phones that keep files in step with this server.',
   'admin.settings.nextcloud': 'Allow Nextcloud clients',
-  'admin.settings.nextcloudBody': 'When off, Nextcloud clients and other WebDAV programs can no longer connect. The web and apps go on working, and app passwords are kept for when this is on again.',
+  'admin.settings.nextcloudBody': 'When off, Nextcloud clients and other WebDAV programs can no longer connect, and calendar and contacts programs no longer find their address by themselves. The web and apps go on working, and app passwords are kept for when this is on again.',
   'admin.settings.error.name': 'Use 1 to 60 characters.',
   'admin.settings.error.expiry': 'Use a number from 0 to 3650.',
   'admin.settings.error.logo': 'This picture cannot be used. Use a png, jpeg or webp picture smaller than 256 KB.',
