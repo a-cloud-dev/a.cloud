@@ -35,14 +35,14 @@ export function Inputs() {
         <Wide><FieldRow action={<Button variant="filled">Add</Button>}><TextField label="Name" helper="The button stays on the line of the field" /></FieldRow></Wide>
       </Cell>
       <Cell title="Search field">
-        <Wide><SearchField label="Search" placeholder="Search files" clearLabel="Clear" value={query} onChange={setQuery} onClear={() => setQuery('')} /></Wide>
+        <Wide><SearchField label="Search" placeholder="Search files" value={query} onChange={setQuery} onClear={() => setQuery('')} /></Wide>
       </Cell>
       <Cell title="Date and time">
-        <Wide><DateField locale={de ? 'de' : 'en'} label={de ? 'Datum' : 'Date'} openLabel={de ? 'Kalender öffnen' : 'Open calendar'} value={day} onChange={setDay} /></Wide>
+        <Wide><DateField label={de ? 'Datum' : 'Date'} value={day} onChange={setDay} /></Wide>
         <Wide><TimeField label={de ? 'Zeit' : 'Time'} value={minutes} onChange={setMinutes} /></Wide>
       </Cell>
       <Cell title="Number and choice">
-        <Stepper label="Font size" value={size} decreaseLabel="Smaller" increaseLabel="Larger" onChange={setSize} />
+        <Stepper label="Font size" value={size} onChange={setSize} />
         <Combobox label="Font" value={family} onChange={setFamily} options={FONTS} />
       </Cell>
       <Cell title="Inline inputs">
@@ -54,7 +54,7 @@ export function Inputs() {
         <Wide><PeopleField label="Guests" value={people} onChange={setPeople} /></Wide>
       </Cell>
       <Cell title="Copy field">
-        <Wide><CopyField label="Link" value="https://cloud.example.org/s/Xk29" copyLabel="Copy" copiedLabel="Copied" failedLabel="Copying failed" /></Wide>
+        <Wide><CopyField label="Link" value="https://cloud.example.org/s/Xk29" /></Wide>
       </Cell>
       <Cell title="Name in place">
         <NameDemo />

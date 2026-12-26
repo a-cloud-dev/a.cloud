@@ -48,7 +48,6 @@ export function TeamFolderDialog({ folder, groups, onClose }: Props) {
             title={t('admin.teams.deleteTitle', { name: folder.name })}
             description={t('admin.teams.deleteBody')}
             confirmLabel={t('admin.teams.delete')}
-            cancelLabel={t('common.cancel')}
             onCancel={() => setConfirming(false)}
             onConfirm={() => router.delete(`/admin/team-folders/${folder.id}`, { ...keep, onSuccess: onClose })}
           />

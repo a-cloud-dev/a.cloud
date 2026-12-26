@@ -1,6 +1,5 @@
 import { use, type ReactElement } from 'react'
 import type { PropsOf } from '@a-cloud/ui/contract'
-import { useLocale, useT } from '@/i18n'
 import { SelectField } from '@/ui/Fields'
 import { Combobox } from '@/ui/kit/Combobox'
 import { DateField } from '@/ui/kit/DateField'
@@ -75,8 +74,6 @@ export function RemoteMultiSelect({ session, node }: PartProps<'MultiSelectField
 
 export function RemoteDateField({ session, node }: PartProps<'DateField'>) {
   const { id, props, events } = node
-  const t = useT()
-  const locale = useLocale()
   const inProperty = use(InProperty)
   const listens = events.includes('change')
   const [value, change] = useDraft(session, id, props.value, listens)
@@ -84,11 +81,9 @@ export function RemoteDateField({ session, node }: PartProps<'DateField'>) {
     <DateField
       plain={inProperty}
       placeholder={'\u2014'}
-      locale={locale}
       label={props.label}
       value={value === '' ? null : value}
       onChange={(iso) => change(iso ?? '')}
-      openLabel={t('plugin.date.open')}
       min={props.min === '' ? undefined : props.min}
       error={props.error}
       disabled={props.disabled || !listens}

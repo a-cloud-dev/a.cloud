@@ -10,9 +10,18 @@ Order of 26 December, 09:15 UTC: the interface in clean parts. Branch `platform2
 - **Held by:** ESLint: no `Head` beside `Page`, no `SuiteLayout` in a page. `eslint.config.js` was over its limit and is three files now.
 - **Lines:** 667 out, 132 in, of the code of this step alone (without the split of the ESLint file).
 - **Bytes, gzip, everything a first visit needs:** System health 468 to 444 KB, sign-in 439 to 415, shared link 437 to 414, a folder 464 to 468.
-- **Ran:** tsc, eslint, all 1,573 web tests, 19 server tests of pages and headers, Chromium: 25 of the main suite, 63 of the plugin suite. Verify 18 of 18 and one with skipped parts.
+- **Ran:** tsc, eslint, the web tests (the full run had 7 failures in mocks of the tests; mended, and 940 tests of the folders concerned run again, not all), 19 server tests of pages and headers, Chromium: 25 of the main suite, 63 of the plugin suite. Verify 18 of 18 and one with skipped parts.
 - **Did not run:** Firefox, the rest of both browser suites, the rest of the server suite. They come once at the end.
 
-**Next:** 2b, `ui` owns its texts.
+**2b. `ui` owns its texts:** done.
+- **One now:** a component of `ui` says its own words. 40 text props are gone from 24 components (`cancelLabel`, `closeLabel`, `copyLabel`, `clearLabel`, `todayLabel` and so on), and the language as a prop from five. A dialog with a cross says `cross="close"` or `cross="cancel"`. Props stay for a word that differs from place to place.
+- **Gone with it:** `ZoneGate` and `useAccess` (drawn nowhere, only in their own test; the feature map named them), the list of child pages in the editor that no caller could reach, eleven unused or doubled texts per language.
+- **Plan wrong:** `ScheduleTextContext` holds time zone and format, no words. It stays.
+- **Held by:** ESLint refuses a `...Label` prop in `ui` that is not `confirm`, `copied`, `open`, `save` or `hide`; four tests.
+- **Lines:** 465 out, 271 in, tests and checks included.
+- **Ran:** tsc, eslint, build, all 1,574 web tests (two expected words the test itself had handed in; mended, those files run again), verify 19 of 19. The licence file had an old mark since happy-dom 21; made anew.
+- **Did not run:** browser and server suites.
+
+**Next:** 2c, form, dialog, list with paging, call with an error.
 
 **Requests to the server:** none yet. **Questions:** none.

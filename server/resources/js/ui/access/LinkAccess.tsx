@@ -6,16 +6,15 @@ import { cn } from '../cn'
 import { Switch, TextField } from '../Fields'
 import { Icon } from '../Icon'
 import { DateField } from '../kit/DateField'
-import type { DateLocale } from '../kit/dateText'
 import { Select } from '../kit/Select'
 import type { AccessLink, AccessLinkChange, AccessRole } from './types'
 
-type Props = { link: AccessLink; roles: readonly AccessRole[]; locale: DateLocale; onChange: (change: AccessLinkChange) => void }
+type Props = { link: AccessLink; roles: readonly AccessRole[]; onChange: (change: AccessLinkChange) => void }
 
 const OPEN = 'open'
 const CLOSED = 'closed'
 
-function LinkSettings({ link, roles, locale, onChange }: Props) {
+function LinkSettings({ link, roles, onChange }: Props) {
   const t = useT()
   const [editing, setEditing] = useState(false)
   const toggle = (on: boolean) => {
@@ -25,7 +24,7 @@ function LinkSettings({ link, roles, locale, onChange }: Props) {
   return (
     <div className="mt-3 grid gap-3">
       <Select label={t('share.role')} value={link.role} onChange={(role) => onChange({ kind: 'role', role })} options={roles.map((role) => ({ ...role, text: role.label }))} field />
-      <DateField locale={locale} label={t('share.expires')} openLabel={t('share.pickDate')} value={link.expires} min={link.earliest} onChange={(expires) => onChange({ kind: 'expires', expires })} />
+      <DateField label={t('share.expires')} openLabel={t('share.pickDate')} value={link.expires} min={link.earliest} onChange={(expires) => onChange({ kind: 'expires', expires })} />
       <div className="flex items-center gap-3">
         <Icon icon={LockIcon} size={20} />
         <span className="flex-1 text-sm">{t('share.passwordProtect')}</span>

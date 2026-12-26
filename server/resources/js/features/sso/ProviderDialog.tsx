@@ -59,7 +59,7 @@ export function ProviderDialog({ initial, id, callback, onClose }: Props) {
       <div className="grid gap-3">
         {step === 0 ? (
           <>
-            {callback ? <CopyField label={t('admin.sso.callbackLabel')} value={callback} copyLabel={t('common.copy')} copiedLabel={t('common.copied')} failedLabel={t('error.generic')} /> : <p className="text-sm text-muted-foreground">{t('admin.sso.callbackLater')}</p>}
+            {callback ? <CopyField label={t('admin.sso.callbackLabel')} value={callback} /> : <p className="text-sm text-muted-foreground">{t('admin.sso.callbackLater')}</p>}
             {text('label', t('admin.sso.label'))}
             {text('slug', t('admin.sso.slug'))}
             {text('issuer', t('admin.sso.issuer'))}

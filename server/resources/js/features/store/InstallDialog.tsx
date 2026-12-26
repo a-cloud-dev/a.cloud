@@ -44,12 +44,12 @@ export function InstallDialog({ id, name, offer, isUpdate, onClose }: Props) {
       }}
       title={t(isUpdate ? 'store.updateTitle' : 'store.installTitle', { name })}
       description={offer.blocked === null ? t('store.installLead') : undefined}
-      closeLabel={t('store.cancel')}
+      cross="cancel"
       focusFirstField={false}
       actions={
         <>
           <Button variant="outlined" onClick={onClose}>
-            {t('store.cancel')}
+            {t('common.cancel')}
           </Button>
           <Button variant="filled" disabled={!isReady(offer, picks)} onClick={() => install(id, offer, picks, () => setAnswer({ changed: true, refusal: null }), (errors) => setAnswer((before) => ({ ...before, refusal: refusalOf(errors) })))}>
             {t(actionKey(offer, isUpdate))}

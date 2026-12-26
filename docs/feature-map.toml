@@ -1259,10 +1259,10 @@ control = "Shift+Enter in an app search box"
 [[feature]]
 id = "admin.network-zones"
 area = "admin"
-title = "Zero-trust network zones (clearweb vs. VPN), per-app exposure policies, zone-filtered global search, ZoneGate UI lock cards, and scalable multi-container roles, S3 blobs and EventBus"
+title = "Zero-trust network zones (clearweb vs. VPN), per-app exposure policies, zone-filtered global search, and scalable multi-container roles, S3 blobs and EventBus"
 status = "done"
 endpoints = ["GET /admin/network", "PUT /admin/network/zones", "PUT /admin/network/policies"]
-tests = ["server/tests/network_zones.rs::admin_network_page_enforces_rbac_and_exposes_topology", "server/resources/js/features/admin/network/NetworkView.dom.test.tsx::zones are sent as numbers and lists, and the page then shows what the server stored", "server/resources/js/features/admin/network/NetworkView.dom.test.tsx::only apps that differ from open to everyone are sent as policies", "server/tests/network_zones.rs::clearweb_gets_403_zone_restricted_on_drive_download_thumbnail_and_zero_search_hits", "server/tests/network_zones.rs::event_bus_pg_listen_notify_delivers_live_events", "server/resources/js/ui/ZoneGate.test.tsx::renders compact lock card when resource access is zone restricted"]
+tests = ["server/tests/network_zones.rs::admin_network_page_enforces_rbac_and_exposes_topology", "server/resources/js/features/admin/network/NetworkView.dom.test.tsx::zones are sent as numbers and lists, and the page then shows what the server stored", "server/resources/js/features/admin/network/NetworkView.dom.test.tsx::only apps that differ from open to everyone are sent as policies", "server/tests/network_zones.rs::clearweb_gets_403_zone_restricted_on_drive_download_thumbnail_and_zero_search_hits", "server/tests/network_zones.rs::event_bus_pg_listen_notify_delivers_live_events"]
 [feature.ui]
 route = "/admin/network"
 control = "Network & zones page: node topology chips, zone CIDR/header editor, and per-app exposure policy rules"

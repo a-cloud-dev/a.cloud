@@ -93,7 +93,6 @@ function LiveSurface({ session, node: { id, props }, fail, signedOut, gone }: Pr
   const release = useRef<(() => void)[]>([])
   const [started] = useState(() => performance.now())
   const [ready, setReady] = useState(false)
-  const t = useT()
   const names = Object.keys(props.files ?? {}).join('\n')
   const filled = use(Filled)
   const address = `/plugin-surface/${session.plugin.id}/${session.plugin.assets}/${props.name}`
@@ -133,7 +132,6 @@ function LiveSurface({ session, node: { id, props }, fail, signedOut, gone }: Pr
     <SurfaceFrame
       src={address}
       title={props.label}
-      loading={t('common.loading')}
       ready={ready}
       height={props.height === 'fill' ? undefined : props.height}
       fill={filled && (props.height === undefined || props.height === 'fill')}

@@ -38,10 +38,10 @@ export function EmbedDialog({ kind, sources, onPick, onClose }: Props) {
       onOpenChange={(open) => (open ? undefined : onClose())}
       title={kind === 'file' ? t('rt.file.title') : t('rt.issue.title')}
       width={520}
-      closeLabel={t('rt.cancel')}
+      cross="cancel"
       actions={
         <Button variant="text" onClick={onClose}>
-          {t('rt.cancel')}
+          {t('common.cancel')}
         </Button>
       }
     >

@@ -30,6 +30,7 @@ import {
   httpGlobals,
   memoSelectors,
   moduleSelectors,
+  ownWordSelectors,
   rawSelectors,
   surfaceSelectors,
   timerSelectors,
@@ -150,6 +151,10 @@ export default tseslint.config(
       'no-restricted-syntax': ['error', ...memoSelectors, ...timerSelectors, ...httpCallSelectors, ...moduleSelectors],
       'no-restricted-globals': ['error', ...httpGlobals],
     },
+  },
+  {
+    files: ['resources/js/ui/**/*.tsx'],
+    rules: { 'no-restricted-syntax': ['error', ...memoSelectors, ...timerSelectors, ...httpCallSelectors, ...moduleSelectors, ...ownWordSelectors] },
   },
   {
     files: [HOOKS_DIR],

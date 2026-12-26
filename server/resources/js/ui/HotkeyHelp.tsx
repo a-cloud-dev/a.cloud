@@ -1,15 +1,17 @@
+import { useT } from '@/i18n'
 import { Dialog } from './Dialog'
 import { display, useHotkeyList, type Hotkey } from './hotkeys'
 import { isApplePlatform } from './dom/platform'
 
-type Props = { open: boolean; onOpenChange: (open: boolean) => void; title: string; closeLabel: string }
+type Props = { open: boolean; onOpenChange: (open: boolean) => void }
 
-export function HotkeyHelp({ open, onOpenChange, title, closeLabel }: Props) {
+export function HotkeyHelp({ open, onOpenChange }: Props) {
+  const t = useT()
   const hotkeys = useHotkeyList()
   const mac = isApplePlatform()
   const groups = hotkeys.reduce((found, hotkey) => found.set(hotkey.group, [...(found.get(hotkey.group) ?? []), hotkey]), new Map<string, Hotkey[]>())
   return (
-    <Dialog open={open} onOpenChange={onOpenChange} title={title} closeLabel={closeLabel} width={480}>
+    <Dialog open={open} onOpenChange={onOpenChange} title={t('shell.hotkeys.title')} cross="close" width={480}>
       <div className="flex flex-col gap-4">
         {[...groups].map(([group, entries]) => (
           <section key={group} aria-label={group}>

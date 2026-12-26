@@ -31,7 +31,7 @@ export function AddServerDialog({ id, need, entered, onClose }: { id: string; ne
       fullOnPhone
       actions={
         <>
-          <Button onClick={onClose}>{t('store.servers.cancel')}</Button>
+          <Button onClick={onClose}>{t('common.cancel')}</Button>
           <Button type="submit" form={FORM} variant="filled" disabled={processing || data.host === '' || taken}>
             {t('store.servers.add')}
           </Button>

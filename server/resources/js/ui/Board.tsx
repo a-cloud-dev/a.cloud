@@ -1,4 +1,5 @@
 import { useId, useState, type KeyboardEvent, type ReactNode } from 'react'
+import { useT } from '@/i18n'
 import { PlusIcon } from 'lucide-react'
 import { BoardColumn as Cell } from './BoardColumn'
 import { cellOf, steer, type BoardCard, type BoardColumn, type BoardLane, type BoardMove } from './boardMove'
@@ -10,8 +11,6 @@ import { cn } from './shadcn/utils'
 
 type Props<C extends BoardCard, L extends BoardLane> = {
   label: string
-  help: string
-  announce: (card: string, column: string, position: number) => string
   columns: readonly BoardColumn[]
   cards: readonly C[]
   lanes?: readonly L[]
@@ -68,7 +67,8 @@ function EntryLines({ columns, onAdd }: { columns: readonly BoardColumn[]; onAdd
   )
 }
 
-export function Board<C extends BoardCard, L extends BoardLane>({ label, help, announce, columns, cards, lanes, face, laneLead, selected, onOpen, onAdd, onQuickAdd, onMove }: Props<C, L>) {
+export function Board<C extends BoardCard, L extends BoardLane>({ label, columns, cards, lanes, face, laneLead, selected, onOpen, onAdd, onQuickAdd, onMove }: Props<C, L>) {
+  const t = useT()
   const [{ held, active, focus }, setState] = useState<State>({ held: null, active: {}, focus: null })
   const drag = useCardDrag<string>()
   const helpId = useId()
@@ -153,10 +153,10 @@ export function Board<C extends BoardCard, L extends BoardLane>({ label, help, a
   return (
     <section data-slot="board" aria-label={label} className="flex min-w-0 flex-col">
       <p className="sr-only" id={helpId}>
-        {help}
+        {t('plugin.board.help')}
       </p>
       <p role="status" className="sr-only">
-        {holding && target && held ? announce(holding.title, place(target, targetLane), held.index + 1) : ''}
+        {holding && target && held ? t('plugin.board.target', { card: holding.title, column: place(target, targetLane), position: held.index + 1 }) : ''}
       </p>
       <div className="scroll-thin min-w-0 overflow-x-auto pb-2">
         <div className="flex w-max min-w-full gap-3">

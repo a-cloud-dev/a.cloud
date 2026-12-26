@@ -104,7 +104,6 @@ export function RulesPanel({ data, highlight }: { data: Data; highlight: number 
                       title={t('admin.permissions.rules.deleteTitle', { name: rule.name })}
                       description={t('admin.permissions.rules.deleteBody')}
                       confirmLabel={t('admin.permissions.rules.delete', { name: rule.name })}
-                      cancelLabel={t('common.cancel')}
                       onConfirm={() => remove(rule)}
                       onCancel={() => setDialog(null)}
                     />

@@ -25,7 +25,7 @@ export function StatusDialog({ onApply, onClose }: Props) {
       actions={
         <>
           <Button variant="text" onClick={onClose}>
-            {t('rt.cancel')}
+            {t('common.cancel')}
           </Button>
           <Button variant="filled" disabled={text.trim().length === 0} onClick={() => onApply(text.trim(), color)}>
             {t('rt.insert')}

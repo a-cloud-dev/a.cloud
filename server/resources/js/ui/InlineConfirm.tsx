@@ -1,10 +1,12 @@
 import type { KeyboardEvent } from 'react'
+import { useT } from '@/i18n'
 import { Button } from './Button'
 import { TableRow } from './Table'
 
-export type ConfirmProps = { title: string; description?: string; confirmLabel: string; cancelLabel: string; busy?: boolean; danger?: boolean; onConfirm: () => void; onCancel: () => void }
+export type ConfirmProps = { title: string; description?: string; confirmLabel: string; busy?: boolean; danger?: boolean; onConfirm: () => void; onCancel: () => void }
 
-export function InlineConfirm({ title, description, confirmLabel, cancelLabel, busy = false, danger = true, onConfirm, onCancel }: ConfirmProps) {
+export function InlineConfirm({ title, description, confirmLabel, busy = false, danger = true, onConfirm, onCancel }: ConfirmProps) {
+  const t = useT()
   const onKeyDown = (event: KeyboardEvent) => {
     event.stopPropagation()
     if (event.key !== 'Escape') return
@@ -19,7 +21,7 @@ export function InlineConfirm({ title, description, confirmLabel, cancelLabel, b
       </div>
       <div className="flex shrink-0 items-center gap-2">
         <Button compact autoFocus onClick={onCancel}>
-          {cancelLabel}
+          {t('common.cancel')}
         </Button>
         <Button compact variant={danger ? 'danger' : 'filled'} disabled={busy} onClick={onConfirm}>
           {confirmLabel}

@@ -1,4 +1,5 @@
 import { useReducer } from 'react'
+import { useLocale, useT } from '@/i18n'
 import { IconButton } from '../Button'
 import { TextField } from '../Fields'
 import { cn } from '../shadcn/utils'
@@ -7,7 +8,7 @@ import { Popover } from '../Popover'
 import { formatDateText, isoOf, parseDateText, ymdOfIso, type DateLocale, type Ymd } from './dateText'
 import { CalendarDaysIcon, ChevronLeftIcon, ChevronRightIcon } from 'lucide-react'
 
-type Props = { compact?: boolean; bare?: boolean; plain?: boolean; placeholder?: string; locale: DateLocale; label: string; value: string | null; onChange: (iso: string | null) => void; openLabel: string; min?: string; error?: string | null; disabled?: boolean }
+type Props = { plain?: boolean; placeholder?: string; label: string; value: string | null; onChange: (iso: string | null) => void; openLabel?: string; min?: string; error?: string | null; disabled?: boolean }
 
 type State = { text: string | null; anchor: HTMLElement | null; shown: { year: number; month: number } | null }
 const merge = (state: State, change: Partial<State>): State => ({ ...state, ...change })
@@ -50,11 +51,13 @@ function weekdaysOf(locale: DateLocale): readonly string[] {
   return list
 }
 
-export function DateField({ compact, bare, plain, placeholder, locale, label, value, onChange, openLabel, min, error, disabled }: Props) {
+export function DateField({ plain, placeholder, label, value, onChange, openLabel, min, error, disabled }: Props) {
+  const t = useT()
+  const locale = useLocale()
   const [state, patch] = useReducer(merge, { text: null, anchor: null, shown: null })
   const current = value ? ymdOfIso(value) : null
   const pretty = current ? formatPretty(locale, current) : ''
-  const text = state.text ?? (current ? (compact || plain ? pretty : formatDateText(current, locale)) : '')
+  const text = state.text ?? (current ? (plain ? pretty : formatDateText(current, locale)) : '')
   const shown = state.shown ?? (current ? { year: current.year, month: current.month } : { year: new Date().getFullYear(), month: new Date().getMonth() + 1 })
   const names = formatMonth(locale, shown.year, shown.month)
   const weekdays = weekdaysOf(locale)
@@ -86,7 +89,6 @@ export function DateField({ compact, bare, plain, placeholder, locale, label, va
         />
       ) : (
         <TextField
-          filled={compact || bare}
           label={label}
           value={text}
           error={error}
@@ -94,8 +96,7 @@ export function DateField({ compact, bare, plain, placeholder, locale, label, va
           onChange={(event) => patch({ text: event.target.value })}
           onBlur={(event) => commit(event.target.value)}
           onKeyDown={(event) => (event.key === 'Enter' ? commit(event.currentTarget.value) : undefined)}
-          onClick={compact ? open : undefined}
-          trailing={compact ? undefined : <IconButton small icon={CalendarDaysIcon} label={openLabel} disabled={disabled} onClick={open} />}
+          trailing={<IconButton small icon={CalendarDaysIcon} label={openLabel ?? t('plugin.date.open')} disabled={disabled} onClick={open} />}
         />
       )}
       <Popover target={state.anchor} onOpenChange={() => patch({ anchor: null })} label={label} padding="roomy" restoreFocus={false}>

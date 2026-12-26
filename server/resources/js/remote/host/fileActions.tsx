@@ -84,7 +84,7 @@ function Opened({ plugin, opened: { action, entry }, close }: { plugin: string; 
       {action === 'versions' ? (
         <VersionList entry={entry} restore={restore} />
       ) : (
-        <NameField label={t('files.rename.label')} initial={entry.name} saveLabel={t('common.save')} cancelLabel={t('common.cancel')} onSave={rename} onCancel={close} />
+        <NameField label={t('files.rename.label')} initial={entry.name} onSave={rename} onCancel={close} />
       )}
     </Dialog>
   )

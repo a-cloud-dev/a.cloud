@@ -69,7 +69,7 @@ export function AgentsView({ tokens, calls, folders, apps, endpoint }: Props) {
         {created ? (
           <Callout title={t('account.agents.secretTitle', { name: created.token.name })} action={<Button compact onClick={() => patch({ created: null })}>{t('common.close')}</Button>}>
             <p className="mb-2">{t('account.agents.secretBody', { date: format.date(created.token.expiresAt) })}</p>
-            <CopyField label={t('account.agents.secret')} value={created.secret} copyLabel={t('common.copy')} copiedLabel={t('common.copied')} failedLabel={t('error.generic')} />
+            <CopyField label={t('account.agents.secret')} value={created.secret} />
           </Callout>
         ) : null}
       </Card>

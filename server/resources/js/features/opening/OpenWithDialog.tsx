@@ -24,7 +24,7 @@ function Choices({ entry, apps, preferred }: { entry: FileEntry; apps: readonly 
       open
       onOpenChange={(next) => (next ? undefined : openWith.set(null))}
       title={t('files.openWith.title', { name: entry.name })}
-      closeLabel={t('common.close')}
+      cross="close"
       width={420}
       actions={
         <>

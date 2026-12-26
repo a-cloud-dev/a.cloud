@@ -10,7 +10,7 @@ type Props = {
   title: string
   description?: string
   note?: string
-  closeLabel?: string
+  cross?: 'close' | 'cancel'
   children?: ReactNode
   actions?: ReactNode
   secondary?: ReactNode
@@ -19,13 +19,13 @@ type Props = {
   focusFirstField?: boolean
 }
 
-export function Dialog({ open, onOpenChange, title, description, note, closeLabel, children, actions, secondary, width, fullOnPhone, focusFirstField = true }: Props) {
+export function Dialog({ open, onOpenChange, title, description, note, cross, children, actions, secondary, width, fullOnPhone, focusFirstField = true }: Props) {
   const full = useIsPhone() && fullOnPhone === true
   const focus = useReturnFocus()
   return (
     <Root open={open} onOpenChange={onOpenChange}>
       <DialogContent
-        closeLabel={closeLabel}
+        cross={cross}
         className={full ? 'top-0 left-0 h-dvh max-h-dvh w-full max-w-none translate-x-0 translate-y-0 content-start rounded-none border-0' : undefined}
         style={full ? undefined : { maxWidth: `min(calc(100vw - 2rem), ${width ?? 560}px)` }} onInteractOutside={keepOpenOnToast}
         {...focus}

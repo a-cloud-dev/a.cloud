@@ -261,3 +261,15 @@ describe('one component per job', () => {
     expect((await lint(`export * from '${path}'\n`, feature))[0]).toContain('NameField')
   })
 })
+
+describe('the words of ui', () => {
+  const props = (name: string) => `import type { ReactNode } from 'react'\ntype Props = { ${name}: string }\nexport function A(props: Props): ReactNode {\n  return props.${name}\n}\n`
+
+  test.each(['cancelLabel', 'closeLabel', 'todayLabel'])('%s is not handed in', async (name) => {
+    expect(await lint(props(name), 'resources/js/ui/Sample.tsx')).toEqual([expect.stringContaining('says its own words')])
+  })
+
+  test('the word for what a button does here is', async () => {
+    expect(await lint(props('confirmLabel'), 'resources/js/ui/Sample.tsx')).toEqual([])
+  })
+})

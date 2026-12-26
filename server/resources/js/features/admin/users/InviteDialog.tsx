@@ -56,7 +56,7 @@ export function InviteDialog({ groups, onClose }: { groups: GroupView[]; onClose
     <Dialog open onOpenChange={(open) => (open ? undefined : onClose())} title={t('admin.invite.title')} description={created ? undefined : t('admin.invite.lead')} width={520}>
       {created ? (
         <div className="grid gap-3">
-          <CopyField label={t('admin.invite.link')} value={created.link} copyLabel={t('common.copy')} copiedLabel={t('common.copied')} failedLabel={t('error.generic')} />
+          <CopyField label={t('admin.invite.link')} value={created.link} />
           <Callout title={t('admin.invite.link')}>{t('admin.invite.linkNote')}</Callout>
           <DialogActions>
             <Button variant="filled" onClick={onClose}>

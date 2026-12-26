@@ -48,7 +48,6 @@ function Bar({ app, me, phone, menu, search, rest, children }: Props & { rest: R
       start={page?.start}
       end={page?.end ?? NOTHING}
       content={title ?? ''}
-      more={t('shell.nav.more')}
       phone={phone}
       keepsMain
       lead={

@@ -16,7 +16,6 @@ import { sends, useMoved, type PartProps } from './part.ts'
 
 export function RemoteTitleField({ session, node }: PartProps<'TitleField'>) {
   const { id, props, events } = node
-  const t = useT()
   const changes = events.includes('change')
   const commits = events.includes('commit')
   const [value, change] = useDraft(session, id, props.value, changes || commits, changes ? 'change' : 'commit', changes ? 'typed' : 'committed')
@@ -28,7 +27,6 @@ export function RemoteTitleField({ session, node }: PartProps<'TitleField'>) {
       placeholder={props.placeholder}
       readOnly={props.readOnly || (!changes && !commits)}
       mark={props.mark}
-      markLabel={t('plugin.title.mark')}
       onMark={sends(session, node)('mark')}
       autoFocus={props.autoFocus}
       onChange={changes ? change : undefined}

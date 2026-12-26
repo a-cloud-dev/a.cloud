@@ -52,7 +52,7 @@ export function AppsView({ tokens }: { tokens: AppTokenView[] }) {
         {state.created ? (
           <Callout title={t('account.apps.secret.title')} action={<Button compact onClick={() => dispatch({ type: 'dismiss' })}>{t('share.done')}</Button>}>
             <p className="mb-2">{t('account.apps.secret.body')}</p>
-            <CopyField label={t('account.apps.secret.title')} value={state.created.secret} copyLabel={t('common.copy')} copiedLabel={t('account.apps.secret.copied')} failedLabel={t('error.generic')} />
+            <CopyField label={t('account.apps.secret.title')} value={state.created.secret} copiedLabel={t('account.apps.secret.copied')} />
           </Callout>
         ) : null}
       </Card>
@@ -80,7 +80,6 @@ export function AppsView({ tokens }: { tokens: AppTokenView[] }) {
                       title={t('account.apps.confirm.title', { name: token.name })}
                       description={t('account.apps.confirm.body')}
                       confirmLabel={t('account.apps.confirm.action')}
-                      cancelLabel={t('common.cancel')}
                       onCancel={() => setRevoking(null)}
                       onConfirm={() => router.delete(`/account/apps/${token.id}`, { preserveScroll: true, only: ['tokens'], onSuccess: () => notify(t('account.apps.revoked')), onFinish: () => setRevoking(closes(revoking)) })}
                     />

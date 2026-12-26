@@ -5,7 +5,7 @@ import { OpenWithHost } from '@/features/opening/light'
 import { useT } from '@/i18n'
 import { useAccountTheme } from '@/ui/theme'
 import { notificationState } from '@/ui/dom/browserNotifications'
-import { accessStateFor } from '@/ui/useAccess'
+import { accessStateFor } from '@/ui/accessState'
 import { useAfterHistoryStep } from '@/ui/useAfterHistoryStep'
 import { useHotkeyDispatcher, useRegisterHotkeys, type Hotkey } from '@/ui/hotkeys'
 import { setAssistantOpen, useAssistantOpen } from './assistantState'
@@ -66,7 +66,7 @@ export function Overlays() {
       <OpenWithHost />
       <Arrivals />
       {overlay === 'palette' ? <palette.View /> : null}
-      {overlay === 'help' ? <HotkeyHelp open onOpenChange={(next) => openOverlay(next ? 'help' : null)} title={t('shell.hotkeys.title')} closeLabel={t('common.close')} /> : null}
+      {overlay === 'help' ? <HotkeyHelp open onOpenChange={(next) => openOverlay(next ? 'help' : null)} /> : null}
     </Suspense>
   )
 }

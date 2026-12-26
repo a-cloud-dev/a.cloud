@@ -1,4 +1,5 @@
 import type { InputHTMLAttributes, KeyboardEvent, FocusEvent, ReactNode, Ref } from 'react'
+import { useT } from '@/i18n'
 import { IconButton } from '../Button'
 import { isPlainEnter } from '../dom/plainEnter'
 import { cn } from '../shadcn/utils'
@@ -7,7 +8,6 @@ import { SearchIcon, XIcon } from 'lucide-react'
 type Props = {
   label: string
   placeholder: string
-  clearLabel?: string
   value?: string
   defaultValue?: string
   name?: string
@@ -23,7 +23,8 @@ type Props = {
   onFocus?: (event: FocusEvent<HTMLInputElement>) => void
 }
 
-export function SearchField({ label, placeholder, clearLabel, value, defaultValue, name, inputRef, inputProps, squareBottom = false, maxWidth, trailing, onChange, onClear, onSubmit, onKeyDown, onFocus }: Props) {
+export function SearchField({ label, placeholder, value, defaultValue, name, inputRef, inputProps, squareBottom = false, maxWidth, trailing, onChange, onClear, onSubmit, onKeyDown, onFocus }: Props) {
+  const t = useT()
   const enter = (event: KeyboardEvent<HTMLInputElement>) => {
     onKeyDown?.(event)
     if (!isPlainEnter(event)) return
@@ -57,7 +58,7 @@ export function SearchField({ label, placeholder, clearLabel, value, defaultValu
         className="h-full min-w-0 flex-1 bg-transparent outline-none placeholder:text-subtle [&::-webkit-search-cancel-button]:hidden"
         {...inputProps}
       />
-      {value && onClear && clearLabel ? <IconButton small icon={XIcon} label={clearLabel} onClick={onClear} /> : null}
+      {value && onClear ? <IconButton small icon={XIcon} label={t('search.clear')} onClick={onClear} /> : null}
       {trailing}
     </div>
   )

@@ -69,6 +69,14 @@ export const moduleSelectors = [
   [HTTP_CLIENTS, HTTP_MESSAGE],
 ].map(([names, message]) => ({ selector: `ImportExpression[source.value=${moduleRegex(names)}]`, message }))
 
+const ASKED_WORDS = '/^(?!(confirm|copied|hide|open|save)Label$)\\w+Label$/'
+export const ownWordSelectors = [
+  {
+    selector: `TSPropertySignature[key.name=${ASKED_WORDS}]`,
+    message: 'A component of ui says its own words with useT. Only a word that differs from place to place is a prop.',
+  },
+]
+
 const CONTROLS = '/^(Button|IconButton|IconLink|ToolbarButton|SplitAction)$/'
 
 export const controlSelectors = [

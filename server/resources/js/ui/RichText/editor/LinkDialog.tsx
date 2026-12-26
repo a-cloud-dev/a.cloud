@@ -27,7 +27,7 @@ export function LinkDialog({ initial, canRemove, onApply, onRemove, onClose }: P
             </Button>
           ) : null}
           <Button variant="text" onClick={onClose}>
-            {t('rt.cancel')}
+            {t('common.cancel')}
           </Button>
           <Button variant="filled" disabled={href === null} onClick={() => (href ? onApply(href) : undefined)}>
             {t('rt.apply')}
