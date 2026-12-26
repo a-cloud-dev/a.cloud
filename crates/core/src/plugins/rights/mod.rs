@@ -1,20 +1,14 @@
 mod decide;
 mod entries;
-mod lease;
-mod proof;
-mod raise;
-mod settle;
 mod snapshot;
 
-use std::sync::Arc;
 use std::sync::atomic::{AtomicU64, Ordering};
-use std::time::Duration;
 
-use arc_swap::ArcSwapOption;
-use tokio::sync::oneshot;
+use acloud_base::rights::{Lease, Load, Raise, Settlement, settle};
+use async_trait::async_trait;
+use sqlx::PgConnection;
 
 use crate::error::Result;
-use crate::secret::random_token;
 
 use super::Plugins;
 use super::components::{ComponentHop, Unbound};
@@ -22,52 +16,49 @@ use super::components::{ComponentHop, Unbound};
 pub use decide::{Actor, PROVIDER_OFF, Verdict, Who};
 use decide::{Answer, NO_ACCOUNT, NO_BINDING, NOT_ACTIVE, Question};
 pub(crate) use entries::Entries;
-use lease::{Held, Keeper};
-pub(crate) use proof::Kept;
-pub use proof::{Proof, Standing, WITHDRAWN_WITHIN};
-pub use raise::{Raise, noting_rights};
-pub(crate) use raise::{commit_rights, commit_rights_of};
-pub use settle::Settlement;
 use snapshot::{Accounts, Snapshot};
 
-pub(crate) const CHANNEL_RIGHTS: &str = "acloud_plugin_rights";
-const HEARTBEAT: Duration = Duration::from_millis(500);
-const LEAVE: Duration = Duration::from_secs(1);
-const NODE_ID_BYTES: usize = 16;
+struct EveryAccount;
+
+#[async_trait]
+impl Load for EveryAccount {
+    type Snapshot = Snapshot;
+
+    async fn load(&self, c: &mut PgConnection) -> Result<(i64, Snapshot)> {
+        let snapshot = Snapshot::read(c, Accounts::All).await?;
+        Ok((snapshot.revision, snapshot))
+    }
+}
 
 pub struct Rights {
     plugins: Plugins,
-    held: Arc<ArcSwapOption<Held>>,
+    lease: Lease<Snapshot>,
     database_checks: AtomicU64,
-    _stop: oneshot::Sender<()>,
 }
 
 impl Plugins {
     pub fn rights(&self) -> Rights {
-        let held = Arc::new(ArcSwapOption::empty());
-        let (stop, stopped) = oneshot::channel();
-        let keeper = Keeper {
-            db: self.db.clone(),
-            node: random_token(NODE_ID_BYTES),
-            held: held.clone(),
-            proof: self.proof.clone(),
-        };
-        tokio::spawn(keeper.run(stopped));
+        let lease = Lease::follow(self.db.clone(), self.proof.clone(), EveryAccount);
         Rights {
             plugins: self.clone(),
-            held,
+            lease,
             database_checks: AtomicU64::new(0),
-            _stop: stop,
         }
+    }
+
+    pub async fn settle_rights(&self, raise: Raise) -> Settlement {
+        settle(&self.db, raise).await
+    }
+
+    #[cfg(feature = "testing")]
+    pub async fn settle_newest(&self) -> Result<Settlement> {
+        acloud_base::rights::settle_newest(&self.db).await
     }
 }
 
 impl Rights {
     pub fn leased_revision(&self) -> Option<i64> {
-        let held = self.held.load();
-        held.as_ref()
-            .filter(|held| held.proven.is_current())
-            .map(|held| held.proven.revision)
+        self.lease.revision()
     }
 
     pub fn database_checks(&self) -> u64 {
@@ -152,12 +143,10 @@ impl Rights {
         actor: &Actor<'_>,
         question: Question<'_>,
     ) -> Option<Verdict<Option<ComponentHop>>> {
-        let held = self.held.load();
-        let held = held.as_ref().filter(|held| held.proven.is_current())?;
-        let answer = held.snapshot.answer(actor, question);
-        match answer {
-            Answer::Decided(verdict) if held.proven.is_current() => Some(verdict),
-            Answer::Decided(_) | Answer::Unknown => None,
-        }
+        self.lease
+            .answer(|snapshot| match snapshot.answer(actor, question) {
+                Answer::Decided(verdict) => Some(verdict),
+                Answer::Unknown => None,
+            })
     }
 }

@@ -4,7 +4,6 @@ use sqlx::PgConnection;
 
 use super::{Access, parse_cidr};
 use crate::error::{Error, Result};
-use crate::plugins::commit_rights_of;
 
 const KEY: &str = "network.refused";
 const MOST: usize = 64;
@@ -36,7 +35,7 @@ impl Access {
         let value = parsed.join(" ");
         let mut tx = Db::new(self.db.clone()).begin();
         set_settings(&mut tx, &[(KEY, Some(&value))]).await?;
-        commit_rights_of(tx).await?;
+        tx.commit().await?;
         self.invalidate();
         Ok(())
     }

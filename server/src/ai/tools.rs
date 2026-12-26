@@ -1,9 +1,10 @@
+use acloud_base::audit::note;
 use std::collections::BTreeMap;
 
 use acloud_api::{AiActionCard, AiBlock, AiImageAttachment, AiMetaPair};
+use acloud_base::audit::{Event, Outcome as AuditOutcome};
 use acloud_core::Cloud;
 use acloud_core::access::{TargetKind, TrustContext, ZoneSnapshot, decide};
-use acloud_core::identity::{NewAuditEvent, Outcome as AuditOutcome};
 use serde_json::Value;
 
 use crate::ai::providers::ToolSpec;
@@ -84,7 +85,7 @@ pub async fn execute(env: &ToolEnv<'_>, name: &str, args: &Value) -> Result<Tool
 }
 
 async fn record_audit(env: &ToolEnv<'_>, tool: &str, ok: bool) {
-    let event = NewAuditEvent {
+    let event = Event {
         actor_id: Some(env.account.user.id),
         actor_name: env.account.user.display_name.clone(),
         action: "ai.tool".to_owned(),
@@ -100,7 +101,7 @@ async fn record_audit(env: &ToolEnv<'_>, tool: &str, ok: bool) {
         user_agent: "ai".to_owned(),
         details: BTreeMap::new(),
     };
-    let _ = env.cloud.identity.audit.record(event).await;
+    let _ = note(&env.cloud.base, event).await;
 }
 
 async fn dispatch(env: &ToolEnv<'_>, name: &str, args: &Value) -> Result<ToolOutcome, String> {

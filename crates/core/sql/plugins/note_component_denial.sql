@@ -9,9 +9,4 @@ WITH noted AS (
         WHERE d.noted_at <= excluded.noted_at - $5
     RETURNING 1
 )
-INSERT INTO audit_events
-    (at, actor_id, actor_name, action, outcome, object_type, object_id, object_label,
-     ip, user_agent, details)
-SELECT $4, NULL, '', 'component.deny_hop', 'fail', 'component', $2, $2, '', '',
-       jsonb_build_object('scope', $1::text, 'interface', $3::text, 'generation', $6::text)
-FROM noted
+SELECT count(*) FROM noted

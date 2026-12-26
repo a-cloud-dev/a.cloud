@@ -1,11 +1,12 @@
+use acloud_base::audit::note;
 use std::collections::BTreeMap;
 use std::sync::Arc;
 
 use acloud_core::Cloud;
 
+use acloud_base::audit::{Event, Outcome as AuditOutcome};
 use acloud_core::access::FilesClosed;
 use acloud_core::agents::AgentSession;
-use acloud_core::identity::{NewAuditEvent, Outcome as AuditOutcome};
 use axum::http::request::Parts;
 use rmcp::ServerHandler;
 use rmcp::model::{
@@ -171,7 +172,7 @@ impl AgentServer {
     }
 
     async fn write_trail(&self, session: &AgentSession, tool: &str, summary: &str, outcome: &str) {
-        let event = NewAuditEvent {
+        let event = Event {
             actor_id: Some(session.user_id),
             actor_name: format!("{} (agent)", session.name),
             action: "agent.call".to_owned(),
@@ -190,7 +191,7 @@ impl AgentServer {
                 ("result".to_owned(), outcome.to_owned()),
             ]),
         };
-        if let Err(error) = self.cloud.identity.audit.record(event).await {
+        if let Err(error) = note(&self.cloud.base, event).await {
             tracing::warn!(%error, "an agent call could not be written to the audit log");
         }
     }

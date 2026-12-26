@@ -139,13 +139,14 @@ impl Standing {
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub(crate) struct Moment {
+pub struct Moment {
     revision: Option<i64>,
     forgotten: u64,
 }
 
 impl Moment {
-    pub(crate) const fn at(self, revision: i64) -> Self {
+    #[must_use]
+    pub const fn at(self, revision: i64) -> Self {
         Self {
             revision: Some(revision),
             ..self
@@ -153,7 +154,7 @@ impl Moment {
     }
 }
 
-pub(crate) struct Kept<T> {
+pub struct Kept<T> {
     proof: Proof,
     forgotten: Arc<AtomicU64>,
     value: Arc<ArcSwapOption<(Moment, Arc<T>)>>,
@@ -176,7 +177,8 @@ impl<T> std::fmt::Debug for Kept<T> {
 }
 
 impl<T> Kept<T> {
-    pub(crate) fn under(proof: Proof) -> Self {
+    #[must_use]
+    pub fn under(proof: Proof) -> Self {
         Self {
             proof,
             forgotten: Arc::default(),
@@ -184,14 +186,16 @@ impl<T> Kept<T> {
         }
     }
 
-    pub(crate) fn moment(&self) -> Moment {
+    #[must_use]
+    pub fn moment(&self) -> Moment {
         Moment {
             revision: self.proof.revision(),
             forgotten: self.forgotten.load(Ordering::SeqCst),
         }
     }
 
-    pub(crate) fn current(&self) -> Option<Arc<T>> {
+    #[must_use]
+    pub fn current(&self) -> Option<Arc<T>> {
         let now = self.moment();
         now.revision?;
         let kept = self.value.load();
@@ -200,11 +204,11 @@ impl<T> Kept<T> {
             .map(|kept| Arc::clone(&kept.1))
     }
 
-    pub(crate) fn keep(&self, asked: Moment, value: &Arc<T>) {
+    pub fn keep(&self, asked: Moment, value: &Arc<T>) {
         self.value.store(Some(Arc::new((asked, Arc::clone(value)))));
     }
 
-    pub(crate) fn forget(&self) {
+    pub fn forget(&self) {
         self.forgotten.fetch_add(1, Ordering::SeqCst);
     }
 }

@@ -1,7 +1,7 @@
 use std::collections::BTreeMap;
 
+use acloud_base::audit::{Event, Outcome};
 use acloud_core::Cloud;
-use acloud_core::identity::{NewAuditEvent, Outcome};
 use laravel::console::{Console, clap, command};
 use laravel::prelude::Inject;
 
@@ -13,7 +13,7 @@ use laravel::prelude::Inject;
 pub(super) struct OpenNetwork {}
 
 async fn note(cloud: &Cloud) {
-    let event = NewAuditEvent {
+    let event = Event {
         actor_id: None,
         actor_name: "console".to_owned(),
         action: "admin.network.open".to_owned(),
@@ -25,7 +25,7 @@ async fn note(cloud: &Cloud) {
         user_agent: String::new(),
         details: BTreeMap::new(),
     };
-    if let Err(error) = cloud.identity.audit.record(event).await {
+    if let Err(error) = acloud_base::audit::note(&cloud.base, event).await {
         tracing::error!(%error, "the network was opened, but the audit does not say so");
     }
 }

@@ -1,8 +1,8 @@
 use serde_json::json;
 use sqlx::PgConnection;
 
-use crate::plugins::commit_rights;
 use crate::secret::unix_now;
+use acloud_base::rights::commit_rights;
 
 use super::super::Plugins;
 use super::audit::record;
@@ -105,7 +105,7 @@ impl Plugins {
         actor: Option<i64>,
     ) -> Result<(), ComponentError> {
         check_scope(grant.scope)?;
-        let mut tx = crate::transactions::begin(&self.db).await?;
+        let mut tx = acloud_base::transactions::begin(&self.db).await?;
         lock_scope(&mut tx, grant.scope).await?;
         grant_on(&mut tx, grant, digest, actor).await?;
         decide(&mut tx, grant.scope, &grant.refusal(), true).await?;
@@ -119,7 +119,7 @@ impl Plugins {
         actor: Option<i64>,
     ) -> Result<(), ComponentError> {
         let resource = grant.stored_resource()?;
-        let mut tx = crate::transactions::begin(&self.db).await?;
+        let mut tx = acloud_base::transactions::begin(&self.db).await?;
         decide(&mut tx, grant.scope, &grant.refusal(), false).await?;
         let removed: Vec<String> = sqlx::query_scalar(
             "DELETE FROM plugin_component_grants

@@ -121,7 +121,7 @@ impl Plugins {
         actor: Option<i64>,
     ) -> Result<(), ComponentError> {
         check_scope(scope)?;
-        let mut tx = crate::transactions::begin(&self.db).await?;
+        let mut tx = acloud_base::transactions::begin(&self.db).await?;
         lock_scope(&mut tx, scope).await?;
         let refusal = ComponentRefusal::event(
             &subscription.consumer,

@@ -1,17 +1,21 @@
+pub mod audit;
 mod client_body;
 mod ctx;
 mod db;
 pub mod error;
+pub mod listener;
 pub mod notices;
 mod own_path;
 mod page;
 pub mod pool;
+pub mod rights;
 pub mod secret;
 mod settings;
+pub mod transactions;
 mod turns;
 
 pub use client_body::{BrokenBody, client_body, read_failure};
-pub use ctx::{Actor, Ctx, Gate, Keys, Lens};
+pub use ctx::{ADMINISTER, Actor, Ctx, Gate, Keys, Lens};
 pub use db::{BACKUP_LOCK, Db, Tx};
 pub use error::{Error, Result};
 pub use own_path::is_own_path;

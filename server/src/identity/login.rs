@@ -1,5 +1,6 @@
+use acloud_base::audit::Outcome;
 use acloud_core::Cloud;
-use acloud_core::identity::{NewLoginSession, Outcome, SsoClaims, SsoSession, Step};
+use acloud_core::identity::{NewLoginSession, SsoClaims, SsoSession, Step};
 use laravel::auth::{Auth, Authenticatable};
 use laravel::prelude::*;
 use serde::{Deserialize, Serialize};
