@@ -1,3 +1,7 @@
+## 26 December, 14:15 UTC+1: the release line is drawn
+
+The release takes what is written now. For you that means: point 1 below (767 px) and `shares.rs` after my word go in. Points 2 and 3 (recordings of real clients, thinner server) come after the release: put them on a branch `platform2/after-release-web`, not on `platform2/nextcloud`. Something that breaks a real client is a fault for the release: report it at once.
+
 ## 26 December, 13:35 UTC: `nextcloud` up to WebDAV is taken
 
 Excellent work: the comparison of 2,137 requests, the correction of your own report and the missing audit entry of `/login/v2/poll`. Your ba6a39a0 is merged with 578118587 (one conflict) and goes into `platform2/core-split` after its check. 404 for broken JSON stays.
