@@ -1,6 +1,7 @@
 use sqlx::postgres::PgConnectOptions;
 use sqlx::{Connection, Executor, PgConnection};
 
+use super::names::StoreName;
 use super::previous::leave_running_version_working;
 use super::roles::{
     PLUGIN_LOCK, Store, grant_statements, keep_secrets_out_of_logs, lock_plugin, password, run,
@@ -108,7 +109,7 @@ pub(super) async fn pending<'a>(
 
 async fn set_login(
     admin: &sqlx::PgPool,
-    role: &str,
+    role: &StoreName,
     secret: Option<&str>,
 ) -> Result<(), sqlx::Error> {
     let mut tx = admin.begin().await?;
@@ -143,7 +144,7 @@ async fn enter_schema(
 
 fn as_migrator(admin: &sqlx::PgPool, store: &Store, secret: &str) -> PgConnectOptions {
     PgConnectOptions::clone(&admin.connect_options())
-        .username(&store.migrator_role)
+        .username(store.migrator_role.as_str())
         .password(secret)
 }
 
@@ -173,7 +174,7 @@ async fn replay_as(
     for migration in migrations {
         execute(&mut tx, migration).await?;
     }
-    verify::seal_tables(&mut tx, &store.schema_name).await?;
+    verify::seal_tables(&mut tx, store.schema_name.as_str()).await?;
     tx.commit().await?;
     connection.close().await?;
     Ok(())
@@ -280,7 +281,7 @@ impl SqlHost {
         let plugin = change.plugin;
         let mut logins_held = self.inner.owner.begin().await?;
         lock_plugin(&mut logins_held, plugin).await?;
-        let logins: Vec<String> =
+        let logins: Vec<StoreName> =
             sqlx::query_scalar("SELECT role_name FROM plugin_sql_logins WHERE plugin_id = $1")
                 .bind(plugin)
                 .fetch_all(&mut *logins_held)
@@ -295,18 +296,18 @@ impl SqlHost {
         store: &Store,
         secret: &str,
         change: &Change<'_>,
-        logins: &[String],
+        logins: &[StoreName],
     ) -> CapabilityResult<()> {
         let (_bounded, options) = self.bounded(self.migrator(store, secret))?;
         let mut connection = PgConnection::connect_with(&options).await?;
         let mut tx = connection.begin().await?;
         let timeout = self.inner.limits.migration_timeout.as_millis();
         enter_schema(&mut tx, store, timeout).await?;
-        verify::open_tables(&mut tx, &store.schema_name).await?;
+        verify::open_tables(&mut tx, store.schema_name.as_str()).await?;
         for migration in change.waiting {
             apply(&mut tx, store, migration, change.floor).await?;
         }
-        verify::seal_tables(&mut tx, &store.schema_name).await?;
+        verify::seal_tables(&mut tx, store.schema_name.as_str()).await?;
         for role in logins {
             run(&mut tx, &grant_statements(&store.schema_name, role)).await?;
         }
@@ -320,7 +321,7 @@ impl SqlHost {
     }
 
     pub async fn recover(&self) -> CapabilityResult<()> {
-        let stores: Vec<(String, String)> = sqlx::query_as(
+        let stores: Vec<(String, StoreName)> = sqlx::query_as(
             "SELECT s.plugin_id, s.migrator_role FROM plugin_sql_schemas s
              JOIN pg_roles r ON r.rolname = s.migrator_role WHERE r.rolcanlogin",
         )
