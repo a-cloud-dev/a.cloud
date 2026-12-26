@@ -1,4 +1,5 @@
 use acloud_core::capabilities::{CapabilityError, grant};
+use acloud_core::iam::By;
 use acloud_core::plugins::ComponentGrant;
 use acloud_core::testing::plugin_sql as stmt;
 
@@ -16,7 +17,7 @@ async fn revoke(env: &Env, interface: &str) {
     env.cloud
         .plugins
         .permissions
-        .revoke(&grant, None)
+        .revoke(&grant, &By::System("test"))
         .await
         .unwrap();
 }

@@ -1,13 +1,11 @@
 use std::collections::HashMap;
 
-use acloud_base::{Ask, Ctx, Place, only};
-use acloud_files::{self as files, Clash, Crumb, Entry, Of, View, Which};
+use acloud_base::{Ctx, only};
+use acloud_files::{self as files, Clash, Crumb, Entry, Which};
 use sqlx::PgConnection;
 
 use crate::dav::error::DavError;
 use crate::dav::state::Call;
-
-const PAGE: u16 = 2000;
 
 pub(crate) async fn entry_at(call: &Call, segments: &[String]) -> Result<Entry, DavError> {
     find(call, segments).await?.ok_or_else(DavError::not_found)
@@ -17,23 +15,6 @@ pub(crate) async fn find(call: &Call, segments: &[String]) -> Result<Option<Entr
     let mut c = call.cloud().base.connection().await?;
     let found = files::find(&mut c, &call.ctx(), Which::Path(segments)).await?;
     Ok(found.into_iter().next())
-}
-
-pub(crate) async fn all(
-    c: &mut PgConnection,
-    ctx: &Ctx<'_>,
-    of: Of<'_>,
-) -> acloud_base::Result<Vec<Entry>> {
-    let mut ask = Ask::first(PAGE);
-    let mut found = Vec::new();
-    loop {
-        let page = files::list(c, ctx, of, &View::default(), &ask).await?;
-        found.extend(page.items);
-        let Some(next) = page.next else {
-            return Ok(found);
-        };
-        ask.from = Place::After(next);
-    }
 }
 
 fn directory(entry: Entry) -> Result<Entry, DavError> {

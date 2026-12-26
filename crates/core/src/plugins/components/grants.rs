@@ -1,3 +1,4 @@
+use acloud_people::{Administrator, By};
 use serde_json::json;
 use sqlx::PgConnection;
 
@@ -102,12 +103,13 @@ impl Permissions {
         &self,
         grant: &ComponentGrant<'_>,
         digest: &str,
-        actor: Option<i64>,
+        by: &By<'_>,
     ) -> Result<(), ComponentError> {
         check_scope(grant.scope)?;
         let mut tx = acloud_base::transactions::begin(&self.db).await?;
+        let by = by.administering(&mut tx).await?;
         lock_scope(&mut tx, grant.scope).await?;
-        grant_on(&mut tx, grant, digest, actor).await?;
+        grant_on(&mut tx, grant, digest, by).await?;
         decide(&mut tx, grant.scope, &grant.refusal(), true).await?;
         commit_rights(tx).await?;
         Ok(())
@@ -116,10 +118,13 @@ impl Permissions {
     pub async fn revoke(
         &self,
         grant: &ComponentGrant<'_>,
-        actor: Option<i64>,
+        by: &By<'_>,
     ) -> Result<(), ComponentError> {
+        check_scope(grant.scope)?;
         let resource = grant.stored_resource()?;
         let mut tx = acloud_base::transactions::begin(&self.db).await?;
+        let by = by.administering(&mut tx).await?;
+        lock_scope(&mut tx, grant.scope).await?;
         decide(&mut tx, grant.scope, &grant.refusal(), false).await?;
         let removed: Vec<String> = sqlx::query_scalar(
             "DELETE FROM plugin_component_grants
@@ -141,14 +146,7 @@ impl Permissions {
             if !others.is_empty() {
                 details["alsoTakenBack"] = others.join(", ").into();
             }
-            record(
-                &mut tx,
-                actor,
-                "component.revoke_grant",
-                grant.plugin,
-                details,
-            )
-            .await?;
+            record(&mut tx, by, "component.revoke_grant", grant.plugin, details).await?;
         }
         commit_rights(tx).await?;
         Ok(())
@@ -180,7 +178,7 @@ pub(super) async fn grant_on(
     tx: &mut PgConnection,
     grant: &ComponentGrant<'_>,
     digest: &str,
-    actor: Option<i64>,
+    by: Administrator,
 ) -> Result<(), ComponentError> {
     if !is_known_capability(grant.capability) {
         return Err(ComponentError::UnsupportedCapability {
@@ -209,14 +207,14 @@ pub(super) async fn grant_on(
     .bind(grant.plugin)
     .bind(grant.capability)
     .bind(resource)
-    .bind(actor)
+    .bind(by.id())
     .bind(unix_now())
     .execute(&mut *tx)
     .await?
     .rows_affected()
         != 0;
     if added {
-        record(tx, actor, "component.grant", grant.plugin, grant.details()).await?;
+        record(tx, by, "component.grant", grant.plugin, grant.details()).await?;
     }
     Ok(())
 }

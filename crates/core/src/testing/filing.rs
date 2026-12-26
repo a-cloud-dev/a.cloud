@@ -1,6 +1,6 @@
 use std::collections::HashMap;
 
-use acloud_base::{Ask, Ctx, Keys, Page, Place, Result, Tx, only};
+use acloud_base::{Ask, Ctx, Keys, Page, Result, Tx, only};
 use acloud_files::blobs::StoredBlob;
 use acloud_files::{
     self as files, Clash, Crumb, Entry, Of, Relocation, Search, To, Usage, View, Which, Within,
@@ -8,8 +8,6 @@ use acloud_files::{
 };
 
 use crate::Cloud;
-
-const PAGE: u16 = 2000;
 
 #[derive(Clone, Debug, Default)]
 pub enum Condition {
@@ -83,16 +81,11 @@ impl Filing {
     pub async fn list(&self, person: i64, of: Of<'_>, most: Option<u16>) -> Result<Vec<Entry>> {
         let mut c = self.0.base.connection().await?;
         let ctx = self.ctx(person);
-        let mut ask = Ask::first(most.unwrap_or(PAGE));
-        let mut found = Vec::new();
-        loop {
-            let page = files::list(&mut c, &ctx, of, &View::default(), &ask).await?;
-            found.extend(page.items);
-            let Some(next) = page.next.filter(|_| most.is_none()) else {
-                return Ok(found);
-            };
-            ask.from = Place::After(next);
-        }
+        let Some(most) = most else {
+            return files::whole(&mut c, &ctx, of).await;
+        };
+        let page = files::list(&mut c, &ctx, of, &View::default(), &Ask::first(most)).await?;
+        Ok(page.items)
     }
 
     pub async fn children(&self, person: i64, folder: i64) -> Result<Vec<Entry>> {

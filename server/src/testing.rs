@@ -1,6 +1,7 @@
 use std::future::Future;
 
 use acloud_core::Cloud;
+use acloud_core::iam::By;
 use acloud_core::plugins::{ComponentArtifact, ComponentStaging, PluginRegistry};
 use acloud_plugins::RegistryPackageEntry;
 use laravel::Application;
@@ -98,12 +99,11 @@ pub async fn stage_component(
         exports: &exports,
         migrations: &component.migrations,
         registry_id: Some(&registry.id),
-        actor: None,
     };
     let is_admitted = cloud
         .plugins
         .installer
-        .stage(&staging)
+        .stage(&staging, &By::System("test"))
         .await
         .map_err(|error| error.to_string())?;
     is_admitted

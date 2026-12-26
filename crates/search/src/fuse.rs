@@ -1,6 +1,6 @@
 use std::collections::{HashMap, HashSet};
 
-use crate::lanes::Candidate;
+use crate::pick::Candidate;
 
 const RRF_K: f64 = 60.0;
 pub const TITLE_WEIGHT: f64 = 1.5;

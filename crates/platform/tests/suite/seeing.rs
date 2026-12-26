@@ -1,4 +1,5 @@
 use acloud_core::capabilities::{Grantee, LiveSubject, PeopleAsked, Watcher};
+use acloud_core::iam::By;
 use acloud_core::plugins::{Activation, ArtifactRef, Cutover};
 use acloud_core::testing::plugin_store as store;
 
@@ -91,19 +92,21 @@ async fn activate_elsewhere(env: &Env, artifact: ArtifactRef) {
         let approved = subscription(&artifact, source, name);
         plugins
             .permissions
-            .subscribe(ELSEWHERE, &approved, None)
+            .subscribe(ELSEWHERE, &approved, &By::System("test"))
             .await
             .unwrap();
     }
     plugins
         .generations
-        .activate(&Activation {
-            scope: ELSEWHERE,
-            artifacts: &[artifact],
-            expected_revision: plugins.generations.revision(ELSEWHERE).await.unwrap(),
-            cutover: Cutover::Drain,
-            actor: None,
-        })
+        .activate(
+            &Activation {
+                scope: ELSEWHERE,
+                artifacts: &[artifact],
+                expected_revision: plugins.generations.revision(ELSEWHERE).await.unwrap(),
+                cutover: Cutover::Drain,
+            },
+            &By::System("test"),
+        )
         .await
         .unwrap();
 }

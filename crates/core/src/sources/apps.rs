@@ -16,6 +16,9 @@ impl Source for AppSource {
     }
 
     async fn places(&self, c: &mut PgConnection, ctx: &Ctx<'_>) -> Result<Vec<i64>> {
+        if ctx.actor.token().is_some() {
+            return Ok(Vec::new());
+        }
         let entries = readable_entries(c, ctx.require_person()?).await?;
         let place = |id| {
             document(Ref {
@@ -32,6 +35,9 @@ impl Source for AppSource {
         ctx: &Ctx<'_>,
         ids: &[i64],
     ) -> Result<HashSet<i64>> {
+        if ctx.actor.token().is_some() {
+            return Ok(HashSet::new());
+        }
         visible_entries(c, ctx.require_person()?, ids).await
     }
 }

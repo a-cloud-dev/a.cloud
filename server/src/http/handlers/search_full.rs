@@ -1,4 +1,5 @@
 use acloud_api::SearchAnswer;
+use acloud_base::Ctx;
 use acloud_core::Cloud;
 use acloud_search::Mode;
 use laravel::config::Section;
@@ -27,7 +28,7 @@ pub async fn index(
     let (snapshot, trust) = zone::resolve_request_trust(&http_request, &cloud, &cluster).await?;
     let found = cloud
         .find_in_trust(
-            account.user.id,
+            &Ctx::person(account.user.id, &cloud.iam),
             &request(&term, Mode::Full, limit),
             (&snapshot, &trust),
         )
@@ -53,7 +54,11 @@ pub async fn results(
     let query = asked.text.clone();
     let (snapshot, trust) = zone::resolve_request_trust(&http_request, &cloud, &cluster).await?;
     let found = cloud
-        .find_in_trust(account.user.id, &asked, (&snapshot, &trust))
+        .find_in_trust(
+            &Ctx::person(account.user.id, &cloud.iam),
+            &asked,
+            (&snapshot, &trust),
+        )
         .await?;
     let answer: SearchAnswer = search_views::answer(&found, |offset| offset.to_string());
 
@@ -72,7 +77,7 @@ pub async fn instant(
     let (snapshot, trust) = zone::resolve_request_trust(&http_request, &cloud, &cluster).await?;
     let found = cloud
         .find_in_trust(
-            account.user.id,
+            &Ctx::person(account.user.id, &cloud.iam),
             &request(&term, Mode::Instant, limit),
             (&snapshot, &trust),
         )

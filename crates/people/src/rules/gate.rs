@@ -91,14 +91,8 @@ impl Iam {
     }
 }
 
-const fn token_held(actor: Actor) -> Option<(i64, i64)> {
-    match actor {
-        Actor::Agent {
-            person,
-            token: Some(token),
-        } => Some((person, token)),
-        Actor::Agent { token: None, .. } | Actor::Person(_) | Actor::Link(_) => None,
-    }
+fn token_held(actor: Actor) -> Option<(i64, i64)> {
+    actor.account().zip(actor.token())
 }
 
 fn not_an_administrator(actor: Actor, action: &str) -> Refusal {
