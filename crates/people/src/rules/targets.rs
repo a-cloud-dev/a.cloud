@@ -1,3 +1,5 @@
+use std::collections::HashMap;
+
 use async_trait::async_trait;
 use sqlx::PgConnection;
 
@@ -38,4 +40,10 @@ pub trait RuleTargets: Send + Sync {
     async fn label(&self, c: &mut PgConnection, resource: Resource) -> Result<String>;
 
     async fn file_bits(&self, c: &mut PgConnection, user: i64, node: i64) -> Result<i32>;
+
+    async fn token_reach(
+        &self,
+        c: &mut PgConnection,
+        tokens: &[(i64, i64)],
+    ) -> Result<HashMap<i64, i32>>;
 }

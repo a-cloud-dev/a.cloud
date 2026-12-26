@@ -6,6 +6,7 @@ use acloud_people::rules::{
 };
 use async_trait::async_trait;
 use sqlx::PgConnection;
+use std::collections::HashMap;
 
 const CHOICES: i64 = 1000;
 const NODE_BITS: &str = "SELECT CASE WHEN owner_id = $1 THEN 31 ELSE share_bits($1, id, $2) END FROM nodes WHERE id = $3";
@@ -287,6 +288,14 @@ impl RuleTargets for Targets {
             .fetch_optional(c)
             .await?;
         Ok(bits.unwrap_or(0))
+    }
+
+    async fn token_reach(
+        &self,
+        c: &mut PgConnection,
+        tokens: &[(i64, i64)],
+    ) -> Result<HashMap<i64, i32>> {
+        crate::iam::token_reach::token_reach(c, tokens).await
     }
 }
 

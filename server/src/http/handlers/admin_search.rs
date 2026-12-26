@@ -89,7 +89,7 @@ pub async fn update(
     Authenticated(account): Authenticated<Account>,
     cloud: Inject<Cloud>,
     Valid(input): Valid<Embeddings>,
-) -> Result<Json<SearchSettings>> {
+) -> Result<Redirect> {
     let kinds = input.kinds.map(|names| {
         names
             .iter()
@@ -112,15 +112,15 @@ pub async fn update(
         )
         .await?;
 
-    Ok(Json(view(&cloud).await?))
+    Ok(Redirect::back())
 }
 
-pub async fn backfill(cloud: Inject<Cloud>) -> Result<Json<SearchSettings>> {
+pub async fn backfill(cloud: Inject<Cloud>) -> Result<Redirect> {
     cloud.search.backfill_start().await?;
     Capabilities::new(cloud.db.clone())
         .request_reindex(DEFAULT_COMPONENT_SCOPE, DEFAULT_COMPONENT_SCOPE)
         .await
         .map_err(|error| laravel::Error::new(500, error))?;
 
-    Ok(Json(view(&cloud).await?))
+    Ok(Redirect::back())
 }

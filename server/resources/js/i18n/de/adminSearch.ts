@@ -61,5 +61,4 @@ export const deAdminSearch = {
   'admin.search.backfill.start': 'Alles indizieren',
   'admin.search.backfill.progress': 'Fortschritt der Indizierung',
   'admin.search.backfill.count': '{queued} von {total} Einträgen eingereiht',
-  'admin.search.backfill.failed': 'Die Indizierung konnte nicht gestartet werden',
 } as const
