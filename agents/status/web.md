@@ -1,29 +1,47 @@
 # web: state of the work
 
-Branch `platform2/nextcloud`, 26 December, 14:30 UTC. Merged with `platform2/core-split` 9c022b84.
+Branch `platform2/nextcloud`, 26 December, 17:30 UTC. Merged with the trunk 21474dab (07b41d9e).
 
-## Faults that break real clients (read in the sources of the clients, not tried with a phone: I have none)
+## Shares over OCS, for the release: two commits, both seen red
 
-1. **Android does not upload on Wi-Fi.** Before each upload the app asks `GET /index.php/204` and takes anything but 204 for "no internet" (`ConnectivityServiceImpl.kt`, `isInternetWalled`). We answered 404. **Mended** (5c3970a1), seen red. The desktop client uses the same address to notice that a lost server is back.
-2. **The photo view of both phone apps stays empty.** They ask by WebDAV `SEARCH` for the types `image/%` and `video/%` in a span of time (`NKDataFileXML.swift` `getRequestBodySearchMedia`, `NcSearchMethod.java` `GALLERY_SEARCH`). We take the first literal of any condition for a part of a file name (`crates/nextcloud/src/dav/xml/request.rs`, `search`). "Recently modified" on Android is broken the same way. **Open.**
-3. **iOS opens the wrong file or none** when it knows only the number (from a notice or a link, `getFileFromFileId`): the number is searched as a name too. **Open**, same place.
-4. **Search in both apps finds nothing on the server:** they use only `GET /ocs/v2.php/search/providers` and `.../{id}/search`, which we do not have; iOS shows an error. The parity list has it as "could" (`search.unified`); it is the only search of these apps. **Open.**
+- **41a7f6fe, the order:** a date that is none answers 400 and changes nothing. Two more of the same root:
+  - **An empty date did not clear the limit.** The framework makes "nothing sent" of an empty text, so the desktop client, Android and iOS got "ok" and the limit stayed. Now it goes.
+  - **Making** a link with a date that is none made one without a limit. Now 404 and no link, as upstream (`ShareAPIController.php`, createShare; nextcloud/server 49144f45).
+- **32ccf1dc, found beside it:**
+  - An empty password took no password away, for the same reason.
+  - **iOS could change nothing on a link with a password:** it sends the shown text back with every change, and we refused it as too short. Now that text keeps the password. On a link without one it is still refused.
+- Run: `nextcloud`, `nextcloud_shares`, `sharing`, `file_zone`, `read_denied`, `iam`, `audit` of the server 75, 1 ignored; after the last change `nextcloud_shares` 5; `clippy` of `acloud`; `verify`.
 
-**Question:** do 2 to 4 go into the release? 2 needs one new listing in `crates/files` (own and shared files by type and time, newest first, through the index `nodes_recent`), no migration. *If nobody replies:* I build 2 and 3 now, then 4, each a commit of its own on this branch, so that you can take or leave each.
+## Before that
 
-## Done since ba6a39a0
+1e48431c (whole list, one query), c92be603 (a search not understood is 400: Android took an empty answer for "all deleted" and removed its downloaded copies), 35b808b5, da9d0d03, 1572ce0e (`badge_news` from 50 addresses; `.well-known` with the switch off is 404 at the end of the way).
 
-- A phone ends at 767 px everywhere (87b2ff85). Pictures of eleven pages at 740 px before and after looked at: bottom bar, search as a button, nothing overflows.
-- The text of the switch names calendar and contacts programs (65f46180).
-- Trunk merged (c0c50e16). `file_zone` answers 404 itself when it finds the clients closed. Your own change for this is on no branch I can see, so expect the same line twice.
-- `AGENTS.md`: 04432337 and ba6a39a0 changed two rows before I read that the file is yours. Nothing more from me there. `login_flow`, `app_password` and `guard` were moved before "take them last" arrived.
+Whole suite on c0c50e16: 2,174 passed, 19 failed, all because this machine has no IPv6: `component_http::clock` (6), `parts` (4), `parts_changes` (5), `parts_news` (1), `parts_outgoing` (3). Beside it `acloud-runtime ready::tests::a_folder_that_forbids_running_code_is_not_used`: it expects `/proc` to be `noexec`.
 
-## What ran, on c0c50e16
+## Running now, on 32ccf1dc
 
-`clippy` of the workspace clean, `verify` 24 of 24, `xtask` 219, `acloud-nextcloud` 100 and 111, a selection of the server 73 passed and 2 failed:
-- `file_zone::every_route_has_a_decision_about_files`: **my fault**, 5c3970a1 was pushed with this test red, because I had run only the tests named `nextcloud`. Mended in c0c50e16.
-- `badge_news::only_the_people_an_app_names…`: signs in 50 people from one address, the limit is 40 a minute (`sessions.rs:19`). It passes only on a slow machine. Not mine, not changed.
+Web unit tests, `tsc`, `eslint`, then main interface and app pages in Chromium and Firefox, surface specs in WebKit. **Not run:** the whole server suite on this state (I stopped it for this order), a real phone.
 
-The whole suite on ba6a39a0 was stopped by me before its end: 21 failures up to then. 19 are tests of the ports of apps; their second node listens on `::1`, and this machine has no IPv6. Two expected "Gallery 2", mended in the trunk (57811858). The whole suite on c0c50e16 is running now.
+## The server thinner: what still decides something (for after the release)
 
-**Did not run:** browser suites since 767 px (vitest did), WebKit, real clients.
+| Where in `server/src` | What it decides | Belongs to |
+| --- | --- | --- |
+| `http/handlers/file_actions.rs` 101-182 | which of the chosen lie inside others, what each action needs as rights, one transaction per file | `files` |
+| `support/archive.rs`, `archive/` (all) | plan of a ZIP, limits, names, what is left out | `files` |
+| `support/places.rs` 8-22 | where a file lies as seen by a person | `files` |
+| `http/handlers/files_home.rs` 51-114 | folders in use, suggestions and their reason | `files` |
+| `console/unreachable.rs` 36-48, `sweep.rs` 14-50 | rounds of ending shares, days kept | `files`, `core` |
+| `support/retention.rs` | days a deleted account is kept | `people` |
+| `support/content.rs` 104-190 | ranges, `If-None-Match`, what is safe to show inline; `crates/nextcloud` has its own | one place for both, your word |
+| `services/thumbnails.rs`, `support/thumbnails.rs`, `support/pictures.rs` | drawing, limits, cache of pictures | `render` |
+| `services/s3.rs`, `s3/` | the S3 store | a crate of its own, with S3 points 4 to 6 |
+| `http/handlers/global_search.rs` 96-125 | people and files beside the index | `search` with its sources |
+| `services/opening.rs` 27-130, `file_opening.rs` 71-108 | which app opens what, the grant with it | `core` (apps), somebody else's |
+| `ai/` | the assistant | somebody else's |
+| `services/worker.rs` (245 lines) | nothing: used by nobody but its own tests | delete |
+
+I would move `files` first, from top to bottom, on `platform2/after-release-web`.
+
+## Next
+
+The browser suites, then `platform2/after-release-web`: search of the apps, facts from the clients. No questions open.

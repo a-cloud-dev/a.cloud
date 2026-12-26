@@ -33,15 +33,6 @@ impl Element {
         *self.ns == *ns && self.name == name
     }
 
-    pub(crate) fn find_all<'a>(&'a self, ns: &str, name: &str, out: &mut Vec<&'a Element>) {
-        if self.is(ns, name) {
-            out.push(self);
-        }
-        for child in &self.children {
-            child.find_all(ns, name, out);
-        }
-    }
-
     pub(crate) fn write_inner(&self, out: &mut String, enough: usize) {
         for piece in &self.pieces {
             if out.len() > enough {

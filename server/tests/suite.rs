@@ -38,6 +38,7 @@ mod news_stream;
 mod nextcloud;
 mod nextcloud_off;
 mod nextcloud_reads;
+mod nextcloud_shares;
 #[path = "overlap/main.rs"]
 mod overlap;
 mod pages;
