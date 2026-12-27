@@ -13,7 +13,10 @@ Object.assign(globalThis, { IS_REACT_ACT_ENVIRONMENT: true })
 async function stopped(isAdmin: boolean) {
   admin = isAdmin
   const plugin = { id: `p${Number(isAdmin)}`, name: 'Notes', icon: 'note' as const, nav: [], bundle: '/x.js', digest: 'x' }
-  sessionFor(plugin, () => Promise.reject(new Error('Callout cannot hold that content')))
+  sessionFor(plugin, (_plugin, { fail }) => {
+    queueMicrotask(() => fail('Callout cannot hold that content'))
+    return { post: () => undefined, destroy: () => undefined }
+  })
   const container = document.createElement('div')
   const root = createRoot(container)
   await act(async () => root.render(<RemoteView plugin={plugin} shown={{ view: 'Notes', data: {}, errors: {}, locale: 'en' }} />))

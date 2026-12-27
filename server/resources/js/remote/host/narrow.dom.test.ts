@@ -7,7 +7,7 @@ const plugin = { id: 'notes', name: 'Notes', icon: 'note' as const, nav: [], bun
 test('a page is told whether the window is as narrow as a phone, and when that changes', async () => {
   const posted: HostMessage[] = []
   let speak: (message: GuestMessage) => void = () => undefined
-  const session = createSession(plugin, async () => (events) => {
+  const session = createSession(plugin, (_plugin, events) => {
     speak = events.message
     return { post: (message) => void posted.push(message), destroy: () => undefined }
   })

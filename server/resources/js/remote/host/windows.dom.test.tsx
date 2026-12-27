@@ -57,7 +57,7 @@ definePlugin(windowed)
 const plugin: PluginRef = { id: 'notes', name: 'Notes', icon: 'note', nav: [], bundle: '/apps/notes/bundle/x.js', digest: 'x' }
 const stops: (() => void)[] = []
 
-const load: Load = async () => (listener) => {
+const load: Load = (_plugin, listener) => {
   const { port1, port2 } = new MessageChannel()
   port1.onmessage = ({ data }: MessageEvent<string>) => listener.message(v.parse(guestMessage, JSON.parse(data)))
   servePlugin(windowed, port2)

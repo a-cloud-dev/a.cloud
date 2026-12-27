@@ -19,7 +19,7 @@ const pause = (ms: number) => new Promise<void>((resolve) => setTimeout(resolve,
 function started(plugin: PluginRef) {
   const guest: { say: (message: GuestMessage) => void; fail: (reason: string) => void } = { say: () => {}, fail: () => {} }
   let instance = 0
-  const load: Load = async () => (listener) => {
+  const load: Load = (_plugin, listener) => {
     let ack = 0
     const commit = () => listener.message({ t: 'commit', i: instance, nodes: [], roots: [], ack })
     guest.say = listener.message
