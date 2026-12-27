@@ -1821,6 +1821,21 @@ route = "/apps/{plugin}"
 control = "Menu of an app"
 
 [[feature]]
+id = "plugins.stay"
+area = "plugins"
+title = "A surface hears that the person was asked whether to leave and stayed, so that it can save at once"
+status = "done"
+endpoints = ["GET /apps/{plugin}"]
+tests = [
+  "server/resources/e2e-plugins/surface-stay.spec.ts::whoever stays after the question of the browser is told to the surface once",
+  "server/resources/e2e-plugins/surface-stay.spec.ts::whoever stays after the question of a.cloud is told too",
+  "server/resources/js/ui/dom/stayed.dom.test.tsx::nobody is told when nothing asked, or when the page ends",
+]
+[feature.ui]
+route = "/apps/{plugin}"
+control = "Surface of an app"
+
+[[feature]]
 id = "plugins.surfaces"
 area = "plugins"
 title = "A page of an app draws an editor or a canvas itself in an area that reaches neither the cloud nor the network"

@@ -77,6 +77,8 @@ export default async function letter(surface) {
   })
   document.body.append(page, note)
   surface.onFocus(() => page.focus())
+  let stays = 0
+  surface.onStay(() => (note.textContent = `stayed ${(stays += 1)}`))
   surface.onMessage(({ type, data }) => {
     if (type === 'run') run[data]?.()
     if (type === 'find') note.textContent = `found ${data}`
