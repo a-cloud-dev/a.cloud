@@ -93,9 +93,9 @@ impl Engine {
             .map_err(|error| Failure::Lifecycle(error.to_string()))
     }
 
-    pub async fn keep_parts(&self, outward: Arc<Outward>) {
+    pub async fn keep_parts(&self, outward: Arc<Outward>, while_kept: impl Send + Sync + 'static) {
         if let State::Running(core) = &*self.state.lock().await {
-            core.parts.keep(core, outward);
+            core.parts.keep(core, outward, Box::new(while_kept));
         }
     }
 

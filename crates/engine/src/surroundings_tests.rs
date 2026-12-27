@@ -28,8 +28,6 @@ impl Surroundings for Plain {
     fn open(&self, _: &str) -> Result<String, VaultError> {
         Err(VaultError)
     }
-
-    fn release(&self) {}
 }
 
 #[tokio::test]

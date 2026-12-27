@@ -57,10 +57,10 @@ async fn boot_and_start(app: &Application) -> laravel::Result<()> {
 
 pub(crate) async fn keep_parts(app: &Application) {
     let outward = app.resolve::<Outward>().await;
-    app.resolve::<Around>().await.attach(app);
+    let attached = app.resolve::<Around>().await.attach(app);
     app.resolve::<Engine>()
         .await
-        .keep_parts(outward.into())
+        .keep_parts(outward.into(), attached)
         .await;
 }
 

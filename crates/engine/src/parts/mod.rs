@@ -54,13 +54,17 @@ struct Reach {
     outward: Arc<Outward>,
 }
 
-struct Held(Weak<Core>);
+pub(super) type WhileKept = Box<dyn Send + Sync>;
+
+struct Held {
+    core: Weak<Core>,
+    _while_kept: WhileKept,
+}
 
 impl Drop for Held {
     fn drop(&mut self) {
-        if let Some(core) = self.0.upgrade() {
+        if let Some(core) = self.core.upgrade() {
             core.parts.reach.store(None);
-            core.around.release();
             let _gone = std::mem::take(&mut *core.parts.entries());
         }
     }
@@ -107,11 +111,14 @@ impl Parts {
         self.entries.lock().unwrap_or_else(PoisonError::into_inner)
     }
 
-    pub(super) fn keep(&self, core: &Arc<Core>, outward: Arc<Outward>) {
+    pub(super) fn keep(&self, core: &Arc<Core>, outward: Arc<Outward>, while_kept: WhileKept) {
         let mut keeper = self.keeper.lock().unwrap_or_else(PoisonError::into_inner);
         if keeper.is_none() {
             self.reach.store(Some(Arc::new(Reach { outward })));
-            let held = Held(Arc::downgrade(core));
+            let held = Held {
+                core: Arc::downgrade(core),
+                _while_kept: while_kept,
+            };
             let standing = core.cloud.proof.standing();
             let following = follow(Arc::downgrade(core), standing, self.stop.clone());
             let taking_in = take_in(Arc::downgrade(core), self.stop.clone());

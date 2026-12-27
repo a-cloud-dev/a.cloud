@@ -16,9 +16,23 @@ pub(super) struct Around {
     app: Arc<Mutex<Option<Application>>>,
 }
 
+pub(super) struct Attached(Around);
+
+impl Drop for Attached {
+    fn drop(&mut self) {
+        *self.0.app() = None;
+    }
+}
+
 impl Around {
-    pub(super) fn attach(&self, app: &Application) {
-        *self.app() = Some(app.clone());
+    pub(super) fn attach(&self, app: &Application) -> Option<Attached> {
+        let mut slot = self.app();
+        if slot.is_some() {
+            return None;
+        }
+        *slot = Some(app.clone());
+        drop(slot);
+        Some(Attached(self.clone()))
     }
 
     fn app(&self) -> MutexGuard<'_, Option<Application>> {
@@ -46,10 +60,6 @@ impl Surroundings for Around {
 
     fn open(&self, sealed: &str) -> Result<String, VaultError> {
         AppKeyVault.open(sealed)
-    }
-
-    fn release(&self) {
-        *self.app() = None;
     }
 }
 
