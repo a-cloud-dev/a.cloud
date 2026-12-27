@@ -1,28 +1,41 @@
 use std::collections::BTreeSet;
 
-use acloud_api::{AdminAppVersionView, StorePermission};
-use acloud_apps::{ArtifactRef, Code, ComponentEdge, Install, InstalledComponent};
-use acloud_base::{Db, Error, Result};
+use acloud_api::{AdminAppVersionView, AppVersionFault, StorePermission};
+use acloud_apps::{Code, ComponentEdge, Install, InstalledComponent};
+use acloud_base::{Error, Result};
+use acloud_files::blobs::Blobs;
 use acloud_plugins::PluginManifest;
+use futures_util::future::join_all;
 
 use super::agreed::edges;
 use super::connections::{Connected, Wiring, connect};
 use super::standing::Standing;
+use super::stored::{Intact, examined};
 use super::views::{declared, described};
 
-const UNREADABLE: &str = "what this version may do cannot be read, so it is not installed";
-
-pub fn versions(standing: &Standing, app: &str, language: &str) -> Vec<AdminAppVersionView> {
+pub async fn versions(
+    standing: &Standing,
+    (blobs, intact): (&Blobs, &Intact),
+    app: &str,
+    language: &str,
+) -> Vec<AdminAppVersionView> {
     let rows = standing.releases.iter().filter(|row| row.plugin == app);
-    let mut versions: Vec<AdminAppVersionView> = rows
-        .map(|row| AdminAppVersionView {
+    let listed = rows.map(async |row| {
+        let permissions = declared_by(row);
+        let unusable = match permissions {
+            None => Some(AppVersionFault::Damaged),
+            Some(_) => intact.fault(blobs, &row.blob_hash).await,
+        };
+        AdminAppVersionView {
             is_current: standing.is_active(row),
-            permissions: described(declared_by(row).unwrap_or_default(), language),
+            unusable,
+            permissions: described(permissions.unwrap_or_default(), language),
             connections: connected(standing, row, language).connections,
             digest: row.digest.clone(),
             version: row.version.clone(),
-        })
-        .collect();
+        }
+    });
+    let mut versions = join_all(listed).await;
     versions.sort_by(|a, b| b.version.cmp(&a.version));
     versions
 }
@@ -61,17 +74,19 @@ impl Earlier {
     }
 
     pub fn blocked(&self) -> Option<String> {
-        let unreadable = self.permissions.is_none().then(|| UNREADABLE.to_owned());
+        let unreadable = self.permissions.is_none();
+        let unreadable = unreadable.then(|| refusal(AppVersionFault::Damaged).to_owned());
         unreadable.or_else(|| self.connected.unresolved())
     }
 
-    pub async fn order(self, db: &Db, revision: i64) -> Result<Install> {
-        let unreadable = || Error::invalid("plugin", UNREADABLE);
-        let permissions = self.permissions.ok_or_else(unreadable)?;
+    pub async fn order(self, blobs: &Blobs, revision: i64) -> Result<Install> {
+        let refused = |fault| Error::invalid("plugin", refusal(fault));
+        let damaged = || refused(AppVersionFault::Damaged);
+        let permissions = self.permissions.ok_or_else(damaged)?;
         let row = self.release;
-        let wanted = [ArtifactRef::new(row.plugin.clone(), row.digest.clone())];
-        let stored = acloud_apps::blobs(&mut *db.connection().await?, &wanted).await?;
-        let blob = stored.into_iter().next().ok_or(Error::NotFound)?;
+        if let Some(fault) = examined(blobs, &row.blob_hash).await? {
+            return Err(refused(fault));
+        }
         Ok(Install {
             plugin: row.plugin,
             version: row.version,
@@ -92,7 +107,7 @@ impl Earlier {
             artwork: None,
             page: None,
             page_files: Vec::new(),
-            code: Code::Stored(blob.blob_hash),
+            code: Code::Stored(row.blob_hash),
         })
     }
 }
@@ -107,6 +122,13 @@ fn connected(standing: &Standing, row: &InstalledComponent, language: &str) -> C
         language,
     };
     connect(standing, &wiring)
+}
+
+fn refusal(fault: AppVersionFault) -> &'static str {
+    match fault {
+        AppVersionFault::Damaged => "the package of this version is damaged",
+        AppVersionFault::Missing => "the package of this version is missing",
+    }
 }
 
 fn declared_by(row: &InstalledComponent) -> Option<BTreeSet<StorePermission>> {
@@ -125,6 +147,7 @@ mod tests {
         let release = InstalledComponent {
             plugin: "notes".to_owned(),
             digest: "1".to_owned(),
+            blob_hash: String::new(),
             version: "1.0.0".to_owned(),
             authority: String::new(),
             is_authority_trusted: true,

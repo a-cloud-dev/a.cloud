@@ -1,5 +1,6 @@
 use super::Rights;
 use super::decide::{Actor, Given, Question, Verdict, Who};
+use super::snapshot::Snapshot;
 use crate::{Call, Error, Principal, Result};
 
 const HTTP: &str = "http";
@@ -59,7 +60,8 @@ impl Rights {
         {
             return allowed(verdict);
         }
-        let newest = self.newest().await.map_err(unavailable)?;
+        let is_known = |found: &Snapshot| found.accounts.verdict(user).is_some();
+        let newest = self.newest(is_known).await.map_err(unavailable)?;
         let verdict = newest.accounts.verdict(user);
         verdict.map_or(Err(Error::Denied), allowed)
     }

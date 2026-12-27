@@ -12,7 +12,7 @@ export function returnFocusInto(holder: HTMLElement | null): void {
 
 export function keepMovedFocus(event: Event): void {
   const active = document.activeElement
-  if (active instanceof HTMLInputElement && !(event.target instanceof Node && event.target.contains(active))) event.preventDefault()
+  if (active?.closest('input, aside') && !(event.target instanceof Node && event.target.contains(active))) event.preventDefault()
 }
 
 export function openerOf(element: Element | null): HTMLElement | null {

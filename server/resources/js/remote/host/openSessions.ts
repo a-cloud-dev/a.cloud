@@ -1,5 +1,8 @@
-import type { Session } from './session.ts'
+import { isSameEdition } from './renewal.ts'
+import type { PluginRef, Session } from './session.ts'
 
 export const sessions = new Map<string, Session>()
 
 export const openSessions = (): Session[] => [...sessions.values()]
+
+export const isReplaced = (session: Session, plugin: PluginRef): boolean => sessions.get(plugin.id) !== session && isSameEdition(session.plugin, plugin)

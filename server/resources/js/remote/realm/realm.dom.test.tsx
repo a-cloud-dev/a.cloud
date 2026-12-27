@@ -10,7 +10,7 @@ function start() {
   vi.spyOn(globalThis, 'MessageChannel').mockImplementation(function () {
     return channel
   })
-  const realm = startRealm(new Uint8Array(), listener)
+  const realm = startRealm(Promise.resolve(new Uint8Array()), listener)
   const answers: HostMessage[] = []
   channel.port2.onmessage = ({ data }: MessageEvent<HostMessage>) => void answers.push(data)
   return { listener, realm, answers, say: (message: object) => channel.port2.postMessage(JSON.stringify(message)) }
@@ -26,4 +26,35 @@ test.each(['call', 'visit'])('a %s that is too large is answered and does not st
 
   expect([listener.fail.mock.calls, listener.message.mock.calls]).toEqual([[], []])
   realm.destroy()
+})
+
+const deaf = { message: () => undefined, fail: () => undefined }
+
+test('the sandbox is opened while the code of the page is still on its way', () => {
+  const realm = startRealm(new Promise(() => undefined), deaf)
+
+  expect(document.querySelector('iframe')?.getAttribute('src')).toBe('/plugin-realm')
+  realm.destroy()
+  expect(document.querySelector('iframe')).toBeNull()
+})
+
+test('code that does not arrive closes the sandbox and says why', async () => {
+  const fail = vi.fn<Listener['fail']>()
+
+  startRealm(Promise.reject(new Error('the bundle is not the installed one')), { ...deaf, fail })
+
+  await vi.waitFor(() => expect(fail).toHaveBeenCalledExactlyOnceWith('the bundle is not the installed one'))
+  expect(document.querySelector('iframe')).toBeNull()
+})
+
+test('a sandbox that never opens is given up, although the code has arrived', async () => {
+  vi.useFakeTimers()
+  vi.spyOn(HTMLIFrameElement.prototype, 'addEventListener').mockReturnValue(undefined)
+  const fail = vi.fn<Listener['fail']>()
+
+  startRealm(Promise.resolve(new Uint8Array()), { ...deaf, fail })
+  await vi.advanceTimersByTimeAsync(60_000)
+
+  expect(fail).toHaveBeenCalledExactlyOnceWith('did not start')
+  vi.useRealTimers()
 })

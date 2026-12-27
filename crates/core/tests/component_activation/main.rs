@@ -8,6 +8,7 @@ mod grants;
 mod install;
 mod platform_rights;
 mod publisher;
+mod raised;
 mod raises;
 mod resolver;
 mod revocation;

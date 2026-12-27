@@ -10,6 +10,6 @@ async function verified(plugin: PluginRef): Promise<Uint8Array> {
   return bytes
 }
 
-export type Load = (plugin: PluginRef) => Promise<(listener: Listener) => Realm>
+export type Load = (plugin: PluginRef, listener: Listener) => Realm
 
-export const inSandbox: Load = (plugin) => verified(plugin).then((bytes) => (listener) => startRealm(bytes, listener))
+export const inSandbox: Load = (plugin, listener) => startRealm(verified(plugin), listener)

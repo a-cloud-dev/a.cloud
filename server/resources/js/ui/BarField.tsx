@@ -6,8 +6,10 @@ import { vertical } from './keys'
 import { Icon, type LucideIcon } from './Icon'
 import { InputSuggestions } from './kit/InputSuggestions'
 import { SearchField } from './kit/SearchField'
+import { cn } from './shadcn/utils'
+import { SIGNAL_TEXT, type Signal } from './theme/signal'
 
-export type BarEntry = { id: string; label: string; icon?: LucideIcon; keys?: string; run: () => void }
+export type BarEntry = { id: string; label: string; note?: string; icon?: LucideIcon; signal?: Signal; keys?: string; run: () => void }
 
 type Props = {
   placeholder: string
@@ -26,8 +28,11 @@ const CLOSED = { open: false, active: -1 }
 function EntryLine({ entry }: { entry: BarEntry }) {
   return (
     <>
-      <span className="inline-flex w-4 shrink-0 text-muted-foreground">{entry.icon ? <Icon icon={entry.icon} size={16} /> : null}</span>
-      <span className="min-w-0 flex-1 truncate">{entry.label}</span>
+      <span className={cn('inline-flex w-4 shrink-0', entry.signal ? SIGNAL_TEXT[entry.signal] : 'text-muted-foreground')}>{entry.icon ? <Icon icon={entry.icon} size={16} /> : null}</span>
+      <span className="min-w-0 flex-1 truncate">
+        {entry.label}
+        {entry.note ? <span className="ml-2 text-xs text-muted-foreground">{entry.note}</span> : null}
+      </span>
       {entry.keys ? <kbd className="font-sans text-xs text-muted-foreground max-md:hidden">{entry.keys}</kbd> : null}
     </>
   )

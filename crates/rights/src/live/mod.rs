@@ -17,6 +17,7 @@ use decide::{Answer, NO_ACCOUNT, NO_BINDING, NOT_ACTIVE, Question};
 pub use entries::Entries;
 pub use hop::Hop;
 use hop::{Unbound, note_denial, why_unbound};
+pub use snapshot::SNAPSHOT_READS;
 use snapshot::{People, Snapshot};
 pub use uses::FREE_INTERFACES;
 
@@ -37,6 +38,7 @@ pub struct Rights {
     db: PgPool,
     shown: Shown<Snapshot>,
     loads: Loads<Snapshot>,
+    whole_loads: Loads<Snapshot>,
     database_checks: Arc<AtomicU64>,
     _lease: Option<Arc<Lease>>,
 }
@@ -48,6 +50,7 @@ impl Rights {
             db,
             shown: Shown::default(),
             loads: Loads::default(),
+            whole_loads: Loads::default(),
             database_checks: Arc::default(),
             _lease: None,
         }
@@ -61,6 +64,7 @@ impl Rights {
             db,
             shown,
             loads: self.loads.clone(),
+            whole_loads: self.whole_loads.clone(),
             database_checks: Arc::default(),
             _lease: Some(Arc::new(lease)),
         }
@@ -125,7 +129,9 @@ impl Rights {
         if let Some(verdict) = self.leased_answer(actor, question) {
             return Ok(verdict);
         }
-        let snapshot = self.newest().await?;
+        let is_known =
+            |found: &Snapshot| matches!(found.answer(actor, question), Answer::Decided(_));
+        let snapshot = self.newest(is_known).await?;
         Ok(match snapshot.answer(actor, question) {
             Answer::Decided(verdict) => verdict,
             Answer::Unknown
@@ -143,10 +149,15 @@ impl Rights {
         })
     }
 
-    async fn newest(&self) -> Result<Arc<Snapshot>> {
+    async fn newest(&self, is_known: impl Fn(&Snapshot) -> bool) -> Result<Arc<Snapshot>> {
         self.database_checks.fetch_add(1, Ordering::Relaxed);
-        let load = || Snapshot::load(&self.db);
-        self.loads.begun_after_now(load).await
+        let load = |known| Snapshot::newest(&self.db, known);
+        let newest = self.loads.begun_after_now(load).await?;
+        if is_known(&newest) {
+            return Ok(newest);
+        }
+        let load = |_| Snapshot::load(&self.db);
+        self.whole_loads.begun_after_now(load).await
     }
 
     fn leased_answer(

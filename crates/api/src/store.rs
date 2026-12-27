@@ -230,8 +230,17 @@ pub struct AdminAppVersionView {
     pub digest: String,
     pub version: String,
     pub is_current: bool,
+    pub unusable: Option<AppVersionFault>,
     pub permissions: Vec<StorePermissionView>,
     pub connections: Vec<StoreConnectionView>,
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize, TS)]
+#[ts(export, export_to = "api.ts")]
+#[serde(rename_all = "camelCase")]
+pub enum AppVersionFault {
+    Damaged,
+    Missing,
 }
 
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize, TS)]

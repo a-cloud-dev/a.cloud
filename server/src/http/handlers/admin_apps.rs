@@ -20,7 +20,7 @@ use crate::http::handlers::admin_component_views as component_views;
 use crate::http::handlers::installing;
 use crate::http::handlers::store_install::{EdgeInput, PermissionInput, edge_set, permission_set};
 use crate::http::{Failure, Result};
-use crate::services::catalog::load_for;
+use crate::services::catalog::{HOST, load_for};
 use crate::services::component_runtime::{Asked, Engine, Outcome};
 use crate::support::Account;
 use crate::support::by;
@@ -85,7 +85,13 @@ async fn app_data(
     let record = standing
         .app(&id)
         .ok_or_else(|| Failure::from(laravel::abort(404)))?;
-    let versions = versions(&standing, &id, &found.language);
+    let versions = versions(
+        &standing,
+        (&cloud.blobs, &HOST.intact),
+        &id,
+        &found.language,
+    )
+    .await;
     let subscriptions = subscriptions(&standing, &id, &found.language);
     let permissions = installed_permissions(&standing, entry, &found.language);
     let turned_off = turned_off(&standing, &id, &permissions, &subscriptions, &versions);
@@ -208,7 +214,13 @@ pub(crate) async fn set_version(
             "confirm what this version may do and use",
         )));
     }
-    let order = earlier.order(&cloud.base, input.expected_revision).await?;
+    let order = earlier
+        .order(&cloud.blobs, input.expected_revision)
+        .await
+        .map_err(|error| match error {
+            acloud_base::Error::Invalid { field, reason } => Failure::invalid(field, reason),
+            other => other.into(),
+        })?;
     let turn_on = input.turn_on;
     let changes = runtime
         .changes(operator)

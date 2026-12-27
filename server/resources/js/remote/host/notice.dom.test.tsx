@@ -1,9 +1,12 @@
-import { afterEach, describe, expect, test } from 'vitest'
+import { afterEach, describe, expect, test, vi } from 'vitest'
 import type { WireNode } from '@a-cloud/ui/protocol'
 import { keepOpenOnToast } from '@/ui/shadcn/toasts'
 import { cleanup, click, draw } from './testing.dom.tsx'
 
-afterEach(cleanup)
+afterEach(() => {
+  cleanup()
+  vi.unstubAllGlobals()
+})
 
 const call: WireNode = [
   2,
@@ -39,6 +42,16 @@ describe('a notice of an app', () => {
       ['action', 'refuse'],
       ['close', null],
     ])
+  })
+
+  test('an answer with an address opens it and is told as well', async () => {
+    const opened: unknown[] = []
+    vi.stubGlobal('open', (...given: unknown[]) => void opened.push(given[0]))
+    const { sent } = await draw([[2, 'Notice', { title: 'Harbour', actions: [{ id: 'join', label: 'Join', to: 'https://call.example.test/a' }] }, ['action'], []]])
+
+    await click(button('Join'))
+
+    expect([opened, sent]).toEqual([['https://call.example.test/a'], [['action', 'join']]])
   })
 
   test('goes when the page stops drawing it', async () => {
