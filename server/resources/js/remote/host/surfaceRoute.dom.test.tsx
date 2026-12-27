@@ -13,8 +13,8 @@ const windows: WireNode[] = [
 ]
 
 async function start() {
-  let hear: Parameters<Awaited<ReturnType<Load>>>[0] | undefined
-  const load: Load = async () => (listener) => {
+  let hear: Parameters<Load>[1] | undefined
+  const load: Load = (_plugin, listener) => {
     hear = listener
     return { post: () => undefined, destroy: () => undefined }
   }

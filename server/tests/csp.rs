@@ -96,3 +96,15 @@ async fn built_assets_have_their_type_and_precompressed_variants(app: Applicatio
         .await;
     gzip.assert_ok().assert_header("content-encoding", "gzip");
 }
+
+#[laravel::test(app = support::app)]
+async fn the_favicon_is_kept_under_the_number_of_its_edition_only(app: Application) {
+    let numbered = app.get("/favicon.svg?v=3").await;
+    numbered.assert_ok();
+    assert!(header(&numbered, "cache-control").contains("immutable"));
+    for asked in ["/favicon.svg", "/favicon.svg?v=", "/favicon.svg?w=3"] {
+        let plain = app.get(asked).await;
+        plain.assert_ok();
+        assert!(!header(&plain, "cache-control").contains("immutable"), "{asked}");
+    }
+}

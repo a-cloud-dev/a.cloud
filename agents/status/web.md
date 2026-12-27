@@ -1,146 +1,207 @@
 # web: state of the work
 
-Branch `platform2/after-release-web`, 26 December, 20:05 UTC, cut from ee913b24, merged with 41ce283d. Newest on top. (The last status says 19:20 UTC: that clock was wrong, it was 17:00.)
+Branch `platform2/page-weight`, 27 December, with main 06fbf7227. Newest on top.
 
-## Step 2, thumbnails and pictures: `acloud_render`
+## A fault for the release: lists jump back while one scrolls (also in 0.7.1), mended in **242c8ff5a**
 
-`Thumbnails` (limits, cache, turns for each visitor), `can_thumbnail`, and the avatar and the logo are in `crates/render`. In the server: 318 lines in three files before, none now; the handlers keep headers and answers.
+- **What a person sees:** in a folder with more than 200 entries the list jumps back a few rows whenever the next 200 arrive, if one is scrolling at that moment. The same may happen on every page that renews itself while one scrolls.
+- **Cause:** Inertia (3.12.0, the newest there is) notes the place, waits for the page and its drawing, and goes back to that place a frame later. What was scrolled in between is lost. Now the place at the moment the page stands counts. Nothing of the framework is bypassed; it has no entry in the allowlist.
+- **Seen red** in Chromium and Firefox with a test that scrolls exactly in that gap (1,000 points taken back), then green. `paging` whole, eight times: Firefox 48 of 48, Chromium 48 of 48. Before, 5 of 12 walks through a folder of 1,200 in Firefox ended with a row that was no longer there.
+- **I have to correct myself on `paging.spec`:** in 920a8b705 I mended a real weakness of the test, but the list had this fault besides. That Firefox went red showed it.
 
-- **`render` still depends on `sandbox` only.** It gets the source as a future and waits for it only when the picture is not in the cache, so it knows nothing of blobs or S3.
-- **Same limits, same messages, same answers.** Green before: 79 tests of the server for avatars, logo, previews, files, sharing. After: these with `s3_fetches` and `remote_blobs`, 93 passed; `acloud-render` 12 passed (two new, for avatar and logo). Clippy, verify 25/25.
-- `image` is now only a crate for the tests of the server. No new crate in the lock file.
-- **Wish for `AGENTS.md`:** the row of `crates/render` says "Thumbnails of PDF and text"; it is now also the cache of thumbnails and the pictures people upload.
-- **Not run:** whole suites, browsers, the image of `deploy`.
+## The weight of the pages, numbers 2, 8 and 9 (on main 07cf2db8f), each stands by itself
 
-## Step 1, ranges, known versions, what is safe inline: `acloud_files::delivery`
+Before and after from the same run, medians of nine rounds, slow network (4G) and processor (a quarter), optimised server.
 
-One module without HTTP types (`span`, `matches_any`, `unquote`, `shown`), used by the web, the pictures of apps in the store, thumbnails and WebDAV. The server keeps the headers: `content.rs` 248 lines before, 130 now.
+| Hash | Number | Before | After |
+| --- | --- | --- | --- |
+| **d6e03d675** | 2, the sandbox of an app opens while its code is on the way | app visible after 1,734 ms; second visit 1,142 | **1,504**; second visit 1,088. Repeated at the end of the run: 1,792 to 1,611 and 1,309 to 1,217. Script the same, 402 KB |
+| **a3d71871a** | 8, pictures of the start page under the address of their content | second visit: 10 requests, pictures there after 941 ms | **6 requests, 748 ms** |
+| **52c813916** | 9, icon of the store in the page, favicon kept for a year with its `v` | second visit: 6 requests | **4 requests**, no time that can be measured |
+| 920a8b705 | `paging.spec` | red once in 38 runs | 60 of 60 |
 
-- **Green before and after:** `file_ranges` (three of four, new), `files`, `file_previews`, all of `acloud-nextcloud` (223). After it also `store`, `public`, `sharing`, `version`: 157 passed, 2 ignored. Clippy, verify 25/25.
-- **WebDAV answers as before. The web changes in small things,** where the two differed:
-  - `bytes=-0` is now 416 and `bytes=5-2` the whole file, as RFC 9110 has it (this test was red before).
-  - `If-Range` and `If-None-Match` also accept a tag marked weak by a proxy, or without quotes.
-  - Thumbnails answer 304 also for a list of tags. They knew one exact tag only.
-- **Left apart:** the name of the file in `Content-Disposition`. The apps rely on the form of Nextcloud, the web has its own.
-- **Not run:** whole suites, browsers.
+- **2 without the editor beside it**, as said. A hole I had made myself is closed: a sandbox that never opens is still given up after its time.
+- **`paging.spec`, the part of the test:** it stopped scrolling as soon as one file was drawn and then asked for the file two rows further, which is not drawn when the scrolling stops at the wrong height. It now scrolls to the last file.
+- **7 is left out:** nobody of us uses precognition, but `@inertiajs/react` imports it itself. Cutting it out means putting a stub in place of a part of the framework, for 3 KB. If you want it all the same, say so.
+- **4 is being tested:** Files 295 to 284 KB. Short lists (up to 40) draw every row, so a screen reader finds more, not less.
+- **Limits:** Files stands at 295.0 of 300, an app's page at 384.1 of 385. Kit 0.104.0 came in, not these numbers.
+- **My measuring was too coarse for "usable" until today:** it asked at growing intervals, up to a second. The table above takes the first frame with the text. The times of number 1 for "usable" were taken the old way; its KB and largest content are not touched by it.
 
-## Two mends for main: 543b7f8a
+**Ran on 242c8ff5a, all four commits together:** main interface Chromium 175 of 175, Firefox 175 of 175. App pages: Chromium 150 of 150, Firefox 149 and 1 skipped, WebKit 148, 1 skipped, 1 red (`surface.spec:31`, below). 1,860 unit tests, types, lint, build with the limits, 28 rules, the four tests of `csp.rs`. **Seen red first:** sandbox opened at once, code that does not arrive, sandbox that never opens, pictures, favicon.
+**`surface.spec:31` in WebKit** (a key is drawn within 50 ms) is at the edge on this machine, on every commit: 5 of 20 runs red on 0.7.1, 8 of 20 on main, 3 of 20 on mine, medians 34 to 57 ms. I did not touch the limit. *Question: take the median of all keys over three rounds? Until you answer it stays.*
+**Did not run:** the other server tests, a real phone or network. main has gone on to 4e35c46bb since; not merged yet.
 
-**`543b7f8acb43e06f12041ef041ba0a12f76483c6` is 873d98c2 and these two commits, nothing else.** My answers below were pushed before your order came, so I built the mends on 873d98c2 and merged them in here.
-
-- **6b5d7254, chosen files:** an error without a code for one file (database, busy) stops the loop at once. Red first: the second of three files could not be deleted, and the third was gone all the same.
-- **543b7f8a, search of the apps:** 600 a minute for each person, one counter with the search of the web. The key of the framework holds the type of the account, so the same bucket alone would have given two counters; both now count by the person (`acloud_base::searches`). Red first: no limit at all. The test reads what is left (599, 598, 597; another person 599), it does not send 601 requests.
-- **`sweep_all` keeps `&Db`:** it commits after every round, so that one sweep of many shares holds no long transaction and what is done stays done when a later round fails. A `Tx` from outside could not do that.
-- **Ran on 543b7f8a:** `nextcloud_search`, `file_actions`, `search`, `files`: 36 passed; clippy for `base`, `nextcloud`, `server`; verify 25/25. **Not run on it:** all whole suites, browsers.
-
-## Your three answers: 3ba4e6ee
-
-- **Name of the search:** "Dateien" or "Files", by the language the person last used in the web, English when none is known.
-- **`resharing` is now `true`.** Over OCS the same rights count as in the web, five tests: without the right 403; more than one has 403, also when nothing is said about permissions; it ends when the first share ends, and also when only the right to share is taken. **One fault found and mended:** changing a share to more than one has answered 500, now 403.
-- **Vector test:** it says why it does not run when the update script creates what is there already, and stays red for every other error. On this machine (1.0.0) it does not run; with the 0.8.4 of the image I have not run it.
-- After the merge: `nextcloud*`, `file_actions`, `search`: 63 passed, 1 ignored.
-
-## The branch after the release, all suites
+## 06c2ed4e9, the commit for 0.7.1: every file you named is green in all its browsers
 
 | Suite | Result |
 | --- | --- |
-| Server, on the newest code, without the tests that need IPv6 | 589 and 104 passed, 34 ignored, nothing red |
-| `acloud-nextcloud` | 229 passed |
-| `acloud-files`, `acloud-core` | 569 passed, 6 ignored, **1 red** (below) |
-| Main interface, Chromium and Firefox | 140 and 140 passed |
-| App pages, Chromium and Firefox | 143 passed; 142 passed, 1 skipped (only Chromium composes) |
-| Surface specs, WebKit | 24 passed, 1 skipped |
+| App pages in Chromium: `pages`, `updates`, `staying`, `late`, `outdated`, `surface*` | **72 passed**, none red |
+| The same in Firefox | **71 passed**, none red, 1 skipped (composing letters, only Chromium can) |
+| The same in WebKit | **71 passed**, none red, the same 1 skipped |
+| `surface.spec.ts:31` alone in WebKit | passed, 37 ms |
+| `news`, `plugin-page`, `plugin-together`, `late-answers`, `surface-sign-in` | **11 passed in Chromium, 11 in Firefox**, none red |
 
-- **The red one, not from this branch:** `search :: vectors::an_older_vector_extension_…`. This machine has pgvector 1.0.0, the image 0.8.4. The test only writes the older number into the catalogue, so the update script of 1.0.0 creates a function that is already there. It will go red for you too as soon as the image takes 1.0.0.
-- **Browsers:** the server of 18:25 UTC, this branch without the last merge (one document). The web files are those of the release run: this branch changes nothing in `server/resources`. The specs that install plugins also run test code from the release checkout, so they say less about this branch.
-- **Not run:** web unit tests, `tsc`, `eslint` (no web code changed), the other crates, `clock` and `parts*`, a real phone.
-- **Waiting for your word:** the rest of the table at the end, S3 points 4 to 6, design A for parts of words.
+`pages.spec.ts:26` is green again in all three. Server and compile helper built from this commit, optimised, without LTO.
 
-## After the release: nine steps
-
-- **The search of the apps, e84d444a.** Desktop, Android and iOS ask `/ocs/v2.php/search/providers` and find files by name, page by page. My reading:
-  - **Rights:** it goes through the same listing as every other list: own files, what is shared with the person, team folders. What is in the trash or no longer shared is not found (test). A rule against reading closes the content and not the name, as in every list today (read in the code, no test of its own).
-  - **Zones:** closed outside the zone of files. The test was seen red without its door: the names came out.
-  - **Switch:** off means 404, as for every route of the crate.
-  - **Bound:** at most 25 a page, 1,000 in all.
-  - Only files. People and entries of apps stay in the web.
-- **The thinner server, first step:** what several chosen files at once need (rights of each action, what lies inside another chosen folder) lives in `acloud_files::chosen`; `file_actions.rs` translates, 206 lines before, 99 now. Answers are the same.
-- **Second, a6877e52:** what goes into a download of several files (limits, names, what is left out) lives in `acloud_files::archive`; the server keeps the ZIP format and the sending. `archive`, `read_denied`: 14 passed.
-- **Third:** where a file lies (`acloud_files::places`) and what the start page of Files suggests (`acloud_files::suggestions`). The start page had no test for three of its four reasons: new one in `pages.rs`, green on the old code and on the new. `pages`, `places`, `search`, `home`: 38 passed, 2 ignored. One difference: if the folders in use cannot be read, the page says so instead of leaving them out silently.
-- **Fourth, fe67968a:** shares over OCS live in `crates/nextcloud`, all routes for Nextcloud clients with them; `server/src/routes/nextcloud.rs` is gone. Whether a file has a preview is asked at the `Previews` interface. Dates are counted by `jiff` (already in the crate) instead of 60 lines of our own; a day a month does not have goes on into the next month, as before (test). `nextcloud`, `sharing`, `file_zone`, `read_denied`, `iam`, `audit`: 81 passed, 1 ignored; crate, unit tests: 107.
-- **Fifth:** `server/src/services/worker.rs` (245 lines) is gone: only its own tests called it.
-- **Sixth, 972087b8, seen red:** an `If` header with a name as it is written (raw umlauts) was passed over whole: who held the lock got 423, and a condition in it was not looked at. Now it counts, and a header that is no text is 400. **No fault for the release:** the desktop sends such names only with a lock token it reads from a property we do not offer; its other `If` is encoded. `acloud-nextcloud`: 225 passed.
-- **Seventh:** ending all expired shares, round by round, lives in `acloud_files::shares`; `sweep` tests: 6 passed, seen green before and after.
-- **Eighth, both seen red, no fault for the release:** the search for people to share with (`sharees`). Somebody whose login was typed exactly was cut off when 50 others came before them by name; now they always stand in `exact`. `page` was not looked at: every page was the first. The apps only ask for the first today. Server `nextcloud*` and `sweep`: 43 passed, 1 ignored.
-- **Ninth, facts from the clients:** I read what desktop, Android and iOS take from capabilities, status, login flow, sharees and the headers of an upload. **Nothing found that breaks one of them.** New in `docs/nextcloud-compat.toml`, each with a test, all green on the old code: the 20 fields of the capabilities without which Android drops the answer or iOS cannot read it; times with a fraction from iOS; a deletion "without the trash" (desktop, only for encrypted folders) still goes to the trash; a chunked upload of Android that breaks off and goes on, and one of iOS that replaces a version.
-- **Question:** the capabilities say `resharing: false`, so the desktop offers nobody to pass a share on, though our web can. I leave it `false` unless you say otherwise.
-- Run for the first two: server `file_actions`, `files`, `nextcloud_search`, `file_zone`, `nextcloud_off` (32), core `chosen` (2 new), `clippy` of `files`, `nextcloud`, `acloud`, `verify`.
-- **Question:** the provider is called "Files" in every language, because these answers do not look at a language yet. Taken unless you say otherwise.
-- The first server run on 3d77134c had 3 red: `recorded::every_excused_change…`, mended by you in 6ccbdcad, and two of `language_file` that need the built web files.
-
-## The run that counts: ee913b24, everything green
-
-aa0af2d0 is ee913b24 with my status file as the only difference. Every test process made its own new database.
+## Browser suites on main 06fbf7227 (done)
 
 | Suite | Result |
 | --- | --- |
-| `tsc`, `eslint` | clean |
-| Web unit tests | 1,672 passed |
-| Main interface, Chromium | 140 passed |
-| Main interface, Firefox | 140 passed |
-| App pages, Chromium | 143 passed |
-| App pages, Firefox | 142 passed, 1 skipped |
-| Surface specs, WebKit (`surface*.spec.ts`) | 24 passed, 1 skipped |
+| Main interface, Chromium | **171 passed**, none red, none skipped |
+| App pages, Chromium | **149 passed, 1 red**: `pages.spec.ts:26`, see below |
+| Main interface, Firefox | **171 passed**, none red, none skipped |
+| App pages, Firefox | **148 passed**, 1 red: `pages.spec.ts:26`, known; 1 skipped (`surface-writing.spec.ts:88`: only Chromium lets a test compose letters) |
+| App pages, WebKit | **147 passed**, 2 red: `pages.spec.ts:26`, known, and `surface.spec.ts:31`, see below; 1 skipped, the same as in Firefox |
+| Elements, WebKit | **57 passed** |
+| `paging.spec` eight times with the trace kept | after 06c2ed4e9 |
 
-Nothing was red, and nothing was run a second time. The skipped one is `surface-writing.spec.ts:88`: only Chromium lets a test compose letters. The limit of time in WebKit held (41 ms, 50 allowed).
+**The red one is no accident and will be red in Firefox and WebKit too.** The test wants "From Showcase" in a dialog of the app. Since kit 0.101.0 (f95a2188b, `RemoteDialog.tsx:22`) a dialog leaves the name out when it opens on the app's own page, like the top bar and the side panel; the test still asks for it. The dialog itself opens and works. The message of f95a2188b names the side panel only, not the dialog, so:
 
-**Not run by me on this state:** the server suite and the other crates (yours, as ordered), the rest of the app pages in WebKit, a real phone. My run on 2e8bdcc4 was stopped as ordered: 1,672 web unit tests had passed there, the browser suites were not finished.
+**Answered by the lead: not on purpose.** `RemoteDialog.tsx` is mended on main, the test stays as it is and I do not touch either. It counts as known in Firefox and WebKit.
 
-## Shares over OCS, for the release: two commits, both seen red
+**`surface.spec.ts:31` in WebKit** is the limit on time only: from key to drawing 54 ms in the middle, under 50 is allowed. Everything before it in that test passed. Ten other runs in WebKit since yesterday had 33 to 47 ms, on the same machine with other tests beside it. Alone on 06c2ed4e9 it passes with 37 ms, so it was the load.
 
-- **41a7f6fe, the order:** a date that is none answers 400 and changes nothing. Two more of the same root:
-  - **An empty date did not clear the limit.** The framework makes "nothing sent" of an empty text, so the desktop client, Android and iOS got "ok" and the limit stayed. Now it goes.
-  - **Making** a link with a date that is none made one without a limit. Now 404 and no link, as upstream (`ShareAPIController.php`, createShare; nextcloud/server 49144f45).
-- **32ccf1dc, found beside it:**
-  - An empty password took no password away, for the same reason.
-  - **iOS could change nothing on a link with a password:** it sends the shown text back with every change, and we refused it as too short. Now that text keeps the password. On a link without one it is still refused.
-- Run: `nextcloud`, `nextcloud_shares`, `sharing`, `file_zone`, `read_denied`, `iam`, `audit` of the server 75, 1 ignored; after the last change `nextcloud_shares` 5; `clippy` of `acloud`; `verify`.
+Optimised server built from the same commit (without LTO), PostgreSQL 17, kit 0.102.0, all test apps built from it.
 
-## Before that
+Corrections to the section below: the build weighs 41 pages, not 40, and `paging.spec` was green in four runs after the red one, not five.
 
-1e48431c (whole list, one query), c92be603 (a search not understood is 400: Android took an empty answer for "all deleted" and removed its downloaded copies), 35b808b5, da9d0d03, 1572ce0e (`badge_news` from 50 addresses; `.well-known` with the switch off is 404 at the end of the way).
+## The weight of the pages, number 1: b6a15edb2 stands by itself
 
-Whole suite on c0c50e16: 2,174 passed, 19 failed, all because this machine has no IPv6: `component_http::clock` (6), `parts` (4), `parts_changes` (5), `parts_news` (1), `parts_outgoing` (3). Beside it `acloud-runtime ready::tests::a_folder_that_forbids_running_code_is_not_used`: it expects `/proc` to be `noexec`.
+**Every page of ours is under 300 KB of script, the sign-in has 202 (was 381).** First visit at 9 Mbit/s, 165 ms, processor four times slower; median of five rounds, before and after from the same run:
 
-## Browser suites and web tests, on 32ccf1dc (trunk 21474dab)
+| Page | Script KB | Largest content ms | Usable ms |
+| --- | --- | --- | --- |
+| Start | 412 → 267 | 1740 → 1380 | 1725 → 1139 |
+| Files | 431 → 315 (*) | 1740 → 1352 | 1967 → 1571 |
+| App page | 410 → 396 | 1460 → 1160 | 2273 → 1739 |
+| Settings | 419 → 276 | 1576 → 1212 | 1760 → 1239 |
+| Store | 432 → 272 | 1488 → 1060 | 1777 → 1147 |
+| Sign-in | 381 → 202 | 1396 → 892 | 1711 → 1146 |
 
-| Suite | Result |
-| --- | --- |
-| `tsc`, `eslint` | clean |
-| Web unit tests | 1,669 passed, 1 file red; after the mend 1,671 passed |
-| Main interface, Chromium | 128 passed, 8 red, 4 not reached; after the mend all 12 pass (rerun alone) |
-| Main interface, Firefox, helper mended | 139 passed, 1 red; after the mend it passes (rerun alone) |
-| App pages, Chromium | 143 passed |
-| App pages, Firefox | 142 passed, 1 skipped |
-| Surface specs, WebKit | first run (`surface.spec.ts` only) 6 passed, 1 red; second run (all three files) 24 passed, 1 skipped |
+- **Why the largest content came later in Settings and the store:** my trial cut the script into 34 to 36 files. Over six connections they wait for each other and the shell came last, about 220 ms later, though less was loaded. Now 8 to 13 files.
+- **What was too much:** the parts of apps on every page; the menus and icons of Files even on the sign-in, through one import in `app.tsx`; a second copy of half the store beside the store.
+- **The check:** the build weighs the first visit of all 40 pages in both languages and fails above the limit (300; sign-in pages 205; app page 385). Seen red on two pages. **It counts what a page needs to be drawn.** (*) What comes after that is not in it: the command window (10 KB, every page), uploads (4 KB, Files). With these Files has 315.
+- The page of an app stays above 300: it is the host of apps itself. The old script `sizes` is gone, the check replaces it.
+- **Ran:** 1765 unit tests; main interface 156 in Chromium and in Firefox; app pages 143 in Chromium, 142 and 1 skipped in Firefox and in WebKit; types, ESLint, verify 28/28. A first run had `paging.spec` red once ("only the rows in view are drawn") while I was compiling beside it; green in five runs since, cause not looked for.
+- **Not run:** the suites on the merge with 29f29c2f8, server tests (nothing in Rust is changed), a real phone or a real network.
 
-**No red one was a fault of the product.** The causes:
-- **8 red and the 4 behind them, one cause, b04d4b84:** since dbac6526 a registry is added in a dialog and its sync answers with a redirect. The browser tests still looked for the open form and for a 200: `about`, `app-settings`, `earlier-edition`, `plugin-engine`, `plugin-page`, `plugin-together`, `store-gallery`, `surface-sign-in`. The one of Firefox (`plugin-engine`) is the same.
-- **`catalogueText.test.ts`:** read the catalogue of rights where it lay before the split. You had mended it too (14b19c64).
-- **My own miss:** after merging 21474dab `crates/nextcloud/tests/dav/search.rs` did not compile; I had run `clippy` for `acloud` only. Mended in 8fd63eec, by you in 64d89d0b. `acloud-nextcloud` then: 222 passed.
-- **WebKit `surface.spec.ts:31`:** a limit of time, 56 ms for a key where 50 are allowed; 45 ms in the second run. Known on this machine.
-- The first start of Firefox failed because the preview server of the run before had not ended yet: my script, not the tests.
+**Next:** 2 is written and measured once: sandbox and bundle earlier gain about 200 ms until the code of the app starts. The editor beside them does not: it blocks the page in the same moment and is 121 KB for apps that do not show it at first, so I leave that out. Then 8, 9, 7, 4.
 
-## The server thinner: what still decides something (for after the release)
+## 00. The kit is through: **bbf38ba4 can go to main**
 
-| Where in `server/src` | What it decides | Belongs to |
+| Suite | 47e947db, whole | bbf38ba4 |
 | --- | --- | --- |
-| `support/retention.rs` | days a deleted account is kept | `people` |
-| `support/content.rs` 104-190 | ranges, `If-None-Match`, what is safe to show inline; `crates/nextcloud` has its own | one place for both, your word |
-| `services/thumbnails.rs`, `support/thumbnails.rs`, `support/pictures.rs` | drawing, limits, cache of pictures | `render` |
-| `services/s3.rs`, `s3/` | the S3 store | a crate of its own, with S3 points 4 to 6 |
-| `http/handlers/global_search.rs` 96-125 | people and files beside the index | `search` with its sources |
-| `services/opening.rs` 27-130, `file_opening.rs` 71-108 | which app opens what, the grant with it | `core` (apps), somebody else's |
-| `ai/` | the assistant | somebody else's |
+| Main interface, Chromium and Firefox | 150 and 150 passed | `elements`: 42 and 42 passed |
+| App pages, Chromium, Firefox, WebKit | 143; 142 and 1 skipped; 142 and 1 skipped | `parts`, `quality`, `long`: 16 each |
+| `elements` in WebKit | 34 passed, 2 red | 42 passed, six runs of six that began (see 1) |
 
-Done and out of the table: the five of `files` and `services/worker.rs`. What is left belongs to somebody else or waits for your word.
+1. **The two red ones in WebKit** (text holds its place) were the test waiting for itself: the chunk was held until `goto` came back, and `goto` waited for the chunk. You mended that already (`commit`); 60 of 60 repeats are green. Some of my repeats never began a spec, because the page server of the run before was still closing.
+2. **The jump is gone:** what stands below a late calendar stays at 974 px in all three browsers, it was 682 to 974. I did not measure main for it.
+3. **Left over, also on main, does not hold the kit:** the day columns of week and day fail `label-content-name-mismatch` (the cell says "Tuesday, …, 1 entries", the entries in it show other words; `DayColumns.tsx`). Your new test looks only at the entries. And English says "1 entries" (`plugin.calendar.cell`).
+4. **Not run:** the whole suites on bbf38ba4, as you ordered; Chat itself, which is not in this repository (a stand-in of mine behaves in three browsers); a real phone.
+5. On 7df22203 `calendar has no findings` was red in the month view, mended since. `earlier-edition` and `surface-sign-in` were red on main since bd193058, mended in ecab25e2. My "140 passed" on c791971b hid that: the suite had built its packages from an older checkout.
+
+## 01. sso: the server tests ran, both steps are ready
+
+**Take eb5dae44**: 67ae1ed8 (step 1), b3bef482 (step 2) and main d0a4411f merged; only the licence file and this status collided. The same tests again on it: 215 passed, 0 failed, 20 ignored; clippy of the whole workspace clean. Before the merge, by name (sso, oidc, outbound, discovery, redirect, hardening, ai, store, registry, provider, upload, s3, mail, sign_in, idle, broken, chunk): **220 passed, 0 failed, 20 ignored** (Keycloak and others marked so). `crates/sso`: 10 passed, 3 need Keycloak. Clippy clean, `verify` 27 of 28: `boundaries` waits for your rows (`crates/sso`: `base`, `outbound`, `people`; `server` also `sso`). Not run: the whole server suite, a real provider.
+
+## 1. For main: 92ec44ac (b67fa395 with bc0d820d merged), an upload that only trickles
+
+It was simple. A body that sends less than 1 KB a second over twice `SERVER_IDLE_TIMEOUT` (150 seconds) is ended with 408 and gives its place back. Only the time in which the server waits for bytes counts, so a slow disk or S3 of ours ends nobody. It raises the price of holding places, it does not make it impossible: who sends 1 KB a second still keeps one.
+
+| Ran on 92ec44ac | Result |
+| --- | --- |
+| `a_body_that_only_trickles_is_ended`, seen red first; `a_body_on_a_slow_line_arrives_whole` | green |
+| Server tests by name: idle, stall, uploads, S3, mail, sign-in, chunks, single sign-on, redirects | 109 passed, 19 ignored |
+| Clippy of the server; `verify` | clean; 28 of 28 |
+
+**Not run:** the whole suites, browsers, IPv6 tests, a real S3.
+
+## 2. The weight of the pages (findings, nothing changed)
+
+Optimised server of cf6524aa, Chromium, processor four times slower, "Fast 4G" (165 ms, 8.1 Mbit/s), median of 5. KB as sent. First visit / second visit. "Seen" is the largest piece of content. "Work" is the main thread in all, "blocked" the part in tasks over 50 ms.
+
+| Page | Requests | KB | JS KB | Seen ms | Usable ms | Work ms | Blocked ms |
+| --- | --- | --- | --- | --- | --- | --- | --- |
+| Start | 38 / 10 | 498 / 17 | 411 / 0 | 1660 / 928 | 1689 / 805 | 730 / 695 | 181 / 179 |
+| Files | 30 / 3 | 502 / 7 | 429 / 0 | 1616 / 900 | 1796 / 1068 | 1023 / 894 | 431 / 392 |
+| Folder of 1,200 (*) | 30 / 3 | 507 / 12 | 429 / 0 | 1696 / 1064 | 1934 / 1282 | 1135 / 1113 | 529 / 574 |
+| Settings | 31 / 3 | 489 / 7 | 418 / 0 | 1524 / 868 | 1770 / 913 | 883 / 820 | 346 / 324 |
+| App Store | 32 / 3 | 504 / 7 | 430 / 0 | 1420 / 760 | 1716 / 804 | 757 / 715 | 232 / 222 |
+| App page (**) | 36 / 6 | 680 / 11 | 598 / 0 | 1396 / 740 | 2740 / 1618 | 1050 / 877 | 263 / 224 |
+| Sign-in | 24 / 1 | 446 / 3 | 378 / 0 | 1328 / 732 | 1665 / 773 | 639 / 590 | 213 / 212 |
+
+(*) Before the mend of a941; measured again once that is on main. (**) Our probe app, which uses every part, so also the text editor. An app without `RichText` does not load that.
+
+**No page keeps the limit of 300 KB of JavaScript.** Of the script loaded, 30 to 38% runs. The rest of a first visit: font 48 KB, CSS 16 KB.
+
+Script by package on Files, KB: react-dom 54, `remote/host` (parts of apps) 40, Inertia 30, `features/files` 22, lucide 21, `features/shell` 16, English texts 14, `ui/kit` 12, `tanstack/virtual-core` 11, `ui/ribbon` 11, `@a-cloud/ui` 10, tailwind-merge 9, sonner 6, es-toolkit 6. The sign-in has nearly the same list, without the files and the shell. The app page adds ProseMirror and our editor, 127 in one piece.
+
+Largest pieces, KB, with the part of them that runs:
+
+| Piece | KB | Runs | Pulled in by | Not needed on |
+| --- | --- | --- | --- | --- |
+| `app` | 142 | 15 to 22% | `app.tsx` takes `WindowHost` and `signInEnded`, `SuiteLayout` the navigation and windows of apps: together all parts of apps, ribbon, board, table | every page but apps |
+| `RichText` | 127 | 10% | `richtext.tsx`, only if the app names it | apps that only show text |
+| react | 57 | 29 to 35% | all | - |
+| inertia | 39 | 23 to 35% | all; precognition 3 of it | - |
+| `FilesBrowser` | 21 | 51% | Files | - |
+| `light` of the store | 19 | 28% | store: servers, keys and settings of apps at once | the store of a normal user |
+| `dist` (Radix, floating-ui) | 17 | 23% | every menu | sign-in |
+| `PageMain` | 15 | 60% | the shell | - |
+| `pluginIcons` | 14 | 92% | a table of all icons for apps | sign-in |
+| texts | 14 | 100% | all texts of the interface at once | most of it on each page |
+
+Ranked by gain. "Tried" means built in a copy and weighed, so the number is measured, not guessed:
+
+| # | What | Gain | How sure |
+| --- | --- | --- | --- |
+| 1 | Load the parts of apps only when an app or one of its windows is open | Files 429 to 352 KB, start 411 to 306, Settings 418 to 316, store 430 to 334, **sign-in 378 to 215**. Sign-in usable 1656 to 1242 ms. Blocked 25 to 55% less on both visits | tried, two runs of 4 rounds each, in turns with today's build. In Settings and the store the largest content came about 170 and 220 ms later, that needs a look |
+| 2 | App page: start editor and sandbox page together with the bundle, today they come one after another | up to about 350 ms | read from the timeline |
+| 3 | An editor for showing text only, apart from the one for writing | up to 100 KB on such apps | guess |
+| 4 | Table (`virtual-core`) only from a length that needs it | 12 KB on Files | tried |
+| 5 | Texts by area instead of all at once | about 8 KB | guess |
+| 6 | tailwind-merge replaced by classes that do not collide | 7 to 8 KB | tried; much work |
+| 7 | Precognition only where a form uses it | 3 KB | tried |
+| 8 | Start page: pictures under "Continue" without `v`, so the browser asks for all of them on every visit; with it they are kept for a year, as in Files | 4 requests | read in the source |
+| 9 | `favicon.svg` and `store-icon.svg` have no `Cache-Control` | 2 requests | read |
+
+- **A trap in 1:** only making these imports lazy makes it worse (start 411 to 468 KB), because both pieces are asked for at start anyway. The condition is what gains. The sessions of `signInEnded` need a small register apart from `session.ts`.
+- **After 1,** start 306, Settings 316, store 334 and Files 352 are still above 300. The rest must come from 4 to 7 and from the shell.
+- **Preloading the font** gave no gain in one run.
+- **Asked twice or late:** every page asks for its own address a second time (deferred: news and badges, 1.8 KB), the start page once more with `tz`. The search palette (11 to 16 KB) comes after the start, on purpose.
+- **Limits of this measurement:** the server speaks HTTP/1.1 here, six connections; behind a proxy with HTTP/2 the many small files cost less. Times differ by up to 15% between runs, bytes do not. No real phone, no Firefox, no WebKit.
+
+**Question:** do I build number 1, with 8 and 9? Without an answer I leave it and go on with `sso`.
+
+## 3. `sso`, the page before any code moves
+
+**In one sentence:** `crates/sso` gets the protocol (what is in `server/src/identity/oidc`, 1,109 lines); accounts, links and tables stay in `people`.
+
+**Public functions and their callers**
+
+| Function of `Oidc` | Caller |
+| --- | --- |
+| `new(Policy)` | `server/src/identity/mod.rs` |
+| `begin(provider, redirect_uri, link_user)` gives the address and `Pending` | `sso_logins`, `sso_links` |
+| `complete(pending, provider, secret, query)` gives `Completed` | `sso_logins` |
+| `verify_logout_token(provider, token)` | `sso_backchannel` |
+| `end_session_url(provider, hint, return_to)` | `sessions` |
+| `check_issuer`, `discover_issuer` | `admin_sso` |
+
+- `map_claims` becomes `Completed::claims_for(provider)`, so no caller handles raw claims. `OidcError` stays with its codes.
+- `verify_with`, `Rules`, `TokenError`, `with_key_cooldown` are used outside only by tests. The tests move with the code, so these become private or a `testing` feature. `verify_token` and `parse_quota` have no caller outside and become private.
+
+**Tables:** none. `oidc_providers`, `identities` and `sso_memberships` stay with `people`: the first sign-in writes the account, its link and its groups in one transaction, and `users`, `groups` and `group_members` belong to `people`. Moving them would need a second writer or a split transaction.
+
+**Stays in the server:** routes and handlers, session and cookies, `steps` (what is pending between two requests), `vault` (sealed secret and ID token), second factor, audit, the rate limits.
+
+**Depends on:** `base` (random tokens, time), `people` (`Provider`, `SsoClaims`), `outbound`; and `jsonwebtoken`, `sha2`, `subtle`, `base64`, `url`, `serde`, which are all in the lock file. `reqwest` with its feature `form` for the token request, no new crate.
+
+**The framework's client goes.** `policy.client` does all it does here: no redirects, no proxy, checked addresses, 10 and 5 seconds. Its body is read in pieces with the same bound of 1 MB. So `ssrf.rs` goes with its line in `dialers.rs`. Its two other users, `ai` and the client of the store, take `Policy::public()` or `chosen_by_an_administrator()` directly.
+
+**Steps:** 1. `ssrf.rs` away, all on `policy.client`, in place. 2. The move, with its tests (`sso/tokens`, `sso/tokens_real`, `hardening/discovery`). 3. Rows for `crates/sso` in `AGENTS.md` and `xtask`: **yours**, I write the wish here. Until then `boundaries` is red.
+
+**Questions, with what I do without an answer:** tables stay in `people` (yes). `Oidc` keeps its name (yes). I begin with step 1 only after your word.
+
+Still waiting for your word from before: `pg_trgm` for parts of words.

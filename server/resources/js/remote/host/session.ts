@@ -38,7 +38,6 @@ export function createSession(plugin: PluginRef, load: Load = inSandbox) {
   let state: State = { tree: emptyTree, ack: 0, failure: null, visiting: false, standing: false }
   let realm: Realm | null = null
   let ready = false
-  let booting = false
   let instance = 0
   let [sequence, typed, acts] = [0, 0, 0]
   let shown: Shown | null = null
@@ -105,7 +104,6 @@ export function createSession(plugin: PluginRef, load: Load = inSandbox) {
     settling.drop()
     moves.drop()
     ready = false
-    booting = false
     visits.drop()
     state = { ...state, visiting: false, ack: sequence }
   }
@@ -205,16 +203,7 @@ export function createSession(plugin: PluginRef, load: Load = inSandbox) {
   }
 
   const boot = () => {
-    if (realm || booting) return
-    booting = true
-    load(plugin).then(
-      (start) => {
-        if (!booting) return
-        booting = false
-        realm = start({ message: receive, fail })
-      },
-      (cause: unknown) => fail(cause instanceof Error ? cause.message : String(cause)),
-    )
+    realm ??= load(plugin, { message: receive, fail })
   }
 
   return {
