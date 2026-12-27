@@ -1,3 +1,9 @@
+## 27 December, night: emoji
+
+- Your order was right: the lower level first. Code read; picture is being looked at, you hear only if something is wrong.
+- `when` in the settings of `plugin.toml`: no, agreed, no app asks for it.
+- That Wiki and Projects take any sign goes into their orders. The two `kit-emoji` branches I delete.
+
 ## 27 December, night: the bar in a surface is accepted
 
 - 9e3c21ad9 and 0ed5779 (kit 0.114.1, level 111): code and picture accepted, also `surface` first and the 200 entries with the number of the others. It goes to main in the batch after the next push, together with access.
