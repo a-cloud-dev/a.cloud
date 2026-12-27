@@ -27,6 +27,10 @@ title = "An action or a form sent after the sign-in has ended says so and leads 
 status = "done"
 endpoints = []
 tests = [
+  "server/tests/sign_in_return.rs::what_a_page_loads_by_itself_with_an_ended_sign_in_is_refused_without_a_cookie",
+  "server/tests/sign_in_return.rs::a_form_sent_with_an_ended_sign_in_is_refused_every_time_and_changes_nothing",
+  "server/tests/sign_in_return.rs::two_tabs_with_an_ended_sign_in_each_lead_to_a_page_that_was_asked_for",
+  "server/tests/sign_in_return.rs::the_page_after_the_sign_in_is_always_a_path_of_ours",
   "server/tests/sign_in_return.rs::a_guest_who_sends_a_form_of_a_page_is_refused_instead_of_led_away",
   "server/resources/js/http/signedOut.dom.test.tsx::an action sent after the sign-in ended tells the page, any other refusal does not",
   "server/resources/e2e/account.spec.ts::a page whose sign-in was ended on another device leads to the sign-in and back, and keeps what was typed",
