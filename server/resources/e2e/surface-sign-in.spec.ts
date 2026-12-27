@@ -1,6 +1,6 @@
 import type { FrameLocator, Page } from '@playwright/test'
 import { expect, test } from './fixtures'
-import { ADMIN, signIn, xsrf } from './helpers'
+import { ADMIN, endSignIn, signIn } from './helpers'
 import { installProbe, openEditions } from './support/probe'
 import type { Shelf } from './support/shelf'
 
@@ -28,11 +28,6 @@ async function openLog(page: Page) {
   await signIn(page)
   await page.goto('/apps/page-probe')
   await words(page).fill(WORDS)
-}
-
-async function endSignIn(page: Page) {
-  const ended = await page.request.post('/logout', { headers: { 'x-xsrf-token': await xsrf(page) }, maxRedirects: 0 })
-  expect(ended.status()).toBeLessThan(400)
 }
 
 async function fillSignIn(page: Page) {

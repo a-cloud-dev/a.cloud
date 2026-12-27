@@ -47,6 +47,11 @@ export async function xsrf(page: Page): Promise<string> {
   return decodeURIComponent(cookie.value)
 }
 
+export async function endSignIn(page: Page) {
+  const ended = await page.request.post('/logout', { headers: { 'x-xsrf-token': await xsrf(page) }, maxRedirects: 0 })
+  expect(ended.status()).toBeLessThan(400)
+}
+
 export type Person = { login: string; name: string; password: string }
 
 export async function createPerson(admin: APIRequestContext, person: Person): Promise<void> {
