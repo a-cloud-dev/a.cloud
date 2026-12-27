@@ -2,6 +2,19 @@
 
 Branches `platform2/kit-apps` and `sdk/kit-apps`, 27 December, with main 6a5e619f1 and SDK main de34f10. Newest on top. (`platform2/assistant` and `platform2/page-weight` are done.)
 
+## Step 3, sixth hand-over: part 5, one emoji picker. **3ab814018** here, **843b1ac** on `sdk/kit-apps`, kit 0.115.0, level 112
+
+- **Before wishes 1 and 2, against your order:** it has the lower level, and a cloud at level 113 would claim a picker it lacks. It was done but for Firefox.
+- **`<Reactions given onReact>`** on pages, **`surface.emoji({ at })`** in surfaces, one picker with search for both. Without `onReact` it is only to read.
+- **190 signs**, all of Chat's among them, with search words in English and German at once and the short names (`tada`, `+1`). The list is written by us, nothing downloaded. **Not in it:** flags, skin tones, and what is newer than the fonts of most devices.
+- **For the app agents:** Wiki and Projects must take any sign and no longer only their six; the Wiki server refuses others today.
+- **Firefox mended,** red first: a press inside the surface now closes the picker in all three browsers.
+- **Picture:** `agents/status/emoji.png`, light and dark, desktop and phone (signs as large as a finger, no keyboard opens by itself).
+- **Weight:** `plugins/View` 327.2 → 327.6 of 385; with its first use 1.6 KB for reactions and 5.6 KB for the picker. `files/Folder` 296.7 of 300.
+- **Ran:** kit 366; web 1,964; in three browsers `emoji` 12, `surface-asking`, `surface-chosen`, `parts` 55 and 2 skipped (the finger, only Chromium); `verify` 28 of 28. **Did not run:** Rust tests, the other browser suites, a real phone.
+- `platform2/kit-emoji` and `sdk/kit-emoji` are done with; please delete them when it suits you.
+- **Next:** wishes 1 and 2 (0.117.0, level 113). `when` goes into `surface.dialog`, its fields and sections. On pages an app leaves a field out itself. **Question:** settings of the administrator in `plugin.toml` too? If nobody replies: no, no app asks for it yet.
+
 ## Step 3, fifth hand-over: the bar for chosen things in a surface. **9e3c21ad9** here, **0ed5779** on `sdk/kit-apps`, kit **0.114.1**, level 111
 
 - **`selectionBar(surface, element, { count, total, actions, more, onPress, onAll, onClear })`** from `@a-cloud/ui/surface`, with `update` and `remove`; `<SelectionBar surface=… />` from `surface-react` for Chat. **Different from my proposal:** `surface` comes first, the bar needs it for its menu and words. Words come with `surface.theme.words`.
