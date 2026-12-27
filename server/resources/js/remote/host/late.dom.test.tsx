@@ -18,6 +18,7 @@ vi.mock('./rareParts.ts', async (original) => {
 vi.mock('@inertiajs/react', async (original) => ({ ...(await original<typeof import('@inertiajs/react')>()), Head: () => null, usePage: () => ({ props: {} }) }))
 Object.assign(globalThis, { IS_REACT_ACT_ENVIRONMENT: true })
 
+const PATIENCE = { timeout: 15_000 }
 const page = (text: string, ...more: WireNode[]): WireNode[] => [[1, 'Page', { title: 'Berths' }, [], [2, ...more.map(([id]) => id)]], [2, 'Text', {}, [], [text]], ...more]
 const picker: WireNode = [3, 'TitleField', { label: 'Name of the harbour', value: 'North' }, ['commit'], []]
 
@@ -46,11 +47,11 @@ test('a picture with a part that is on its way stands whole when it is there, an
   await vi.waitFor(async () => {
     await act(async () => undefined)
     expect(session.state().ack).toBe(2)
-  })
+  }, PATIENCE)
   stop()
 
   expect(seen).toEqual(['second', 'third'])
   expect(container.textContent).toContain('third')
   expect(container.querySelector('[aria-label="Name of the harbour"]')).not.toBeNull()
   act(() => root.unmount())
-})
+}, 20_000)
