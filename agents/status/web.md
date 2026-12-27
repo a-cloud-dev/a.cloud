@@ -2,6 +2,10 @@
 
 Branch `platform2/assistant`, 27 December, with main f17cd1034. Newest on top. (`platform2/page-weight` is done.)
 
+## A question before `crates/assistant` comes
+
+- **May I put `crates/assistant/src/` in the place of `server/src/ai/` in `DOORS` of `xtask/src/checks/agents.rs`,** in the same commit that moves the code? Your grant named only `crates/tools/src/`. *If nobody answers I leave the file alone, hand over the line, and say that the check does not see the assistant until it is in.*
+
 ## The assistant uses `crates/tools`: **d06c09e0a**
 
 - **One search, one photo search.** The assistant's own two are gone. `Caller` now knows a key or a person; the test over all of `all()` runs for both, for a person with the files of somebody else as "outside".
