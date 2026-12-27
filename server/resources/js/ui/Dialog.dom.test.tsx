@@ -84,6 +84,33 @@ function Asking() {
   )
 }
 
+function Following() {
+  const [step, setStep] = useState(0)
+  return (
+    <main tabIndex={-1}>
+      <button type="button" id="trigger" onClick={() => setStep(1)}>
+        Open
+      </button>
+      <Dialog open={step === 1 || step === 2} onClose={() => setStep(0)} title="Which one?">
+        <button type="button" id="next" onClick={() => setStep(2)}>
+          Next
+        </button>
+      </Dialog>
+      {step >= 2 ? (
+        <Dialog onClose={() => setStep(0)} title="Name">
+          <input autoFocus id="name" />
+          <button type="button" id="alone" onClick={() => setStep(3)}>
+            Alone
+          </button>
+          <button type="button" id="done" onClick={() => setStep(0)}>
+            Done
+          </button>
+        </Dialog>
+      ) : null}
+    </main>
+  )
+}
+
 describe('Dialog without a trigger of its own', () => {
   test('returns focus to what opened it', async () => {
     await openAndClose(false)
@@ -111,5 +138,15 @@ describe('Dialog without a trigger of its own', () => {
       await press('done')
       expect(document.activeElement).toBe(find('trigger'))
     }
+  })
+
+  test('returns focus to the first opener when one dialog took the place of the other', async () => {
+    await act(async () => root.render(<Following />))
+    for (const id of ['trigger', 'next']) await press(id)
+    expect(document.activeElement).toBe(find('name'))
+    await press('alone')
+    expect(find('next')).toBeNull()
+    await press('done')
+    expect(document.activeElement).toBe(find('trigger'))
   })
 })

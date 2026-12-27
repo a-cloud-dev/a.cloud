@@ -1600,6 +1600,7 @@ tests = [
   "server/resources/js/remote/host/tables.dom.test.tsx::a list row with a file downloads it",
   "server/resources/js/remote/host/moves.dom.test.tsx::is at its new place at once, also in another list",
   "server/resources/js/remote/host/moves.dom.test.tsx::goes back and says why when the answer keeps the old order",
+  "server/resources/js/remote/host/moves.dom.test.tsx::says nothing when the plugin answers with a question",
   "server/resources/js/remote/host/moves.dom.test.tsx::is at once elsewhere in a tree too",
   "server/resources/js/remote/host/moves.dom.test.tsx::is at once elsewhere on a board too",
   "server/resources/js/remote/host/lists.dom.test.tsx::takes a dragged row into an empty list",
@@ -2840,6 +2841,7 @@ tests = [
   "server/resources/js/remote/host/calendarMore.dom.test.tsx::a right click selects an entry and offers what the page says about it",
   "server/resources/js/remote/host/calendarMore.dom.test.tsx::a right click beside the entries leaves the menu of the browser alone",
   "server/resources/js/remote/host/calendarMore.dom.test.tsx::a double click edits an entry",
+  "server/resources/js/remote/host/calendarMore.dom.test.tsx::the entry that gets the keyboard is told, so that a key of the page means that one",
 ]
 [feature.ui]
 route = "/apps/{plugin}"
@@ -3277,7 +3279,10 @@ area = "plugins"
 title = "A card above the page of an app for what asks for an answer, read out and moving nothing"
 status = "done"
 endpoints = []
-tests = ["server/resources/js/remote/host/notice.dom.test.tsx::tells which answer was pressed, and the cross"]
+tests = [
+  "server/resources/js/remote/host/notice.dom.test.tsx::tells which answer was pressed, and the cross",
+  "server/resources/js/remote/host/notice.dom.test.tsx::an answer with an address opens it and is told as well",
+]
 [feature.ui]
 route = "/apps/{plugin}"
 control = "Notice"
@@ -3586,7 +3591,7 @@ area = "ui"
 title = "A dialog opened from a menu gives the keyboard back to the button of the menu"
 status = "done"
 endpoints = []
-tests = ["server/resources/js/ui/menuDialog.dom.test.tsx::a dialog opened from %s gives the keyboard back to the button of the menu", "server/resources/js/ui/Dialog.dom.test.tsx::returns focus after a field that takes it by itself, every time", "server/resources/e2e-plugins/pages.spec.ts::a title that has scrolled away stands in the bar, and a dialog from a menu there gives the keyboard back"]
+tests = ["server/resources/js/ui/menuDialog.dom.test.tsx::a dialog opened from %s gives the keyboard back to the button of the menu", "server/resources/js/ui/Dialog.dom.test.tsx::returns focus after a field that takes it by itself, every time", "server/resources/js/ui/Dialog.dom.test.tsx::returns focus to the first opener when one dialog took the place of the other", "server/resources/e2e-plugins/pages.spec.ts::a title that has scrolled away stands in the bar, and a dialog from a menu there gives the keyboard back"]
 [feature.ui]
 route = "/apps/{plugin}"
 control = "Dialog"

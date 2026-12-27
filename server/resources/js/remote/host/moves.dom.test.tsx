@@ -82,6 +82,19 @@ describe('a row that is moved', () => {
     expect(refused).toHaveBeenCalledWith('Notes: That could not be moved.')
   })
 
+  test('says nothing when the plugin answers with a question', async () => {
+    const refused = vi.spyOn(snackbar, 'notifyError')
+    const question = (open: boolean): WireNode => [7, 'Dialog', { title: 'Which ones?', open }, ['close'], []]
+    const { container, answer, update } = await draw([[2, 'Stack', {}, [], [3, 4, 7]], ...lists.slice(1), question(false)])
+
+    await press(container, 'ArrowUp', 'b')
+    await update(question(true))
+    await answer()
+
+    expect(inList(container, 'sprint')).toEqual(['a', 'b'])
+    expect(refused).not.toHaveBeenCalled()
+  })
+
   test('says what the server refused it with', async () => {
     const refused = vi.spyOn(snackbar, 'notifyError')
     const { container, answer } = await draw(lists)

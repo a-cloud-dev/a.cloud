@@ -5,7 +5,7 @@ import { menuEntries } from './actions.tsx'
 
 export type MenuAsked = { key: string; x: number; y: number }
 
-const keyIn = (target: EventTarget | null) => (target instanceof Element ? target.closest('[data-occ]')?.getAttribute('data-occ') : null)
+export const keyIn = (target: EventTarget | null) => (target instanceof Element ? target.closest('[data-occ]')?.getAttribute('data-occ') : null)
 
 export function entryAt({ target, clientX: x, clientY: y }: MouseEvent): MenuAsked | null {
   const key = keyIn(target) ?? keyIn(document.elementFromPoint(x, y))
