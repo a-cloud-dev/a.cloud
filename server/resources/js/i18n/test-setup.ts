@@ -1,3 +1,3 @@
-import { loadAdministration } from './index'
+import { loadAdministration, loadTrouble } from './index'
 
-await Promise.all([loadAdministration('en'), loadAdministration('de')])
+await Promise.all([loadTrouble('en'), loadTrouble('de'), loadAdministration('en'), loadAdministration('de')])

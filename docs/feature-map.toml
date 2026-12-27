@@ -3810,6 +3810,29 @@ route = "/apps/{plugin}/{path}"
 control = "Sharing with a group and telling its people"
 
 [[feature]]
+id = "plugins.busy"
+area = "plugins"
+title = "An app or a server without room or time says by its name that it is busy right now, offers to ask for the same address again and keeps the way to the files; a click that is refused keeps the page and says the same, and a change is never offered again"
+status = "done"
+endpoints = []
+tests = [
+  "server/tests/component_http/statements/crowded.rs::a_page_the_server_has_no_room_for_says_that_it_is_busy_and_nothing_technical",
+  "server/tests/component_http/statements/crowded.rs::a_call_the_server_has_no_room_for_is_asked_to_come_again",
+  "server/tests/component_http/served/busy.rs::without_a_free_connection_everyone_is_asked_to_try_again",
+  "crates/runtime/tests/suite/greedy.rs::greedy_apps_at_once_are_refused_before_the_kernel_ends_the_server",
+  "server/resources/js/pages/errorCopy.test.ts::a page without room or time says so, and only what may pass offers to try again",
+  "server/resources/js/pages/Error.dom.test.tsx::a busy app says so by its name and offers to try again before the way to the files",
+  "server/resources/js/pages/Error.dom.test.tsx::a broken page keeps its words and may be asked for again, a missing one not",
+  "server/resources/js/refusedVisit.dom.test.tsx::a click that finds no room is told by the name of the app and asked once more only when wanted",
+  "server/resources/js/refusedVisit.dom.test.tsx::a change is never offered again, because it may have happened",
+  "server/resources/e2e/busy.spec.ts::a page without room says so, asks the same address again when told to, and not by itself",
+  "server/resources/e2e/busy.spec.ts::a click that finds no room keeps the page and offers to try again until it opens",
+]
+[feature.ui]
+route = "/apps/{plugin}/{path}"
+control = "Try again"
+
+[[feature]]
 id = "plugins.slow-install"
 area = "plugins"
 title = "A long installation goes on when the browser or the connection is gone, the same request joins it, the store says that it is prepared and how it ended, and the page of an app that is not loaded yet says Getting ready and opens by itself; on a busy start the other apps run and an app that takes longer is shown as being prepared and joins by itself"

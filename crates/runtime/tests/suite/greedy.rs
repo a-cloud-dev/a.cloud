@@ -99,7 +99,7 @@ async fn greedy_apps_at_once_are_refused_before_the_kernel_ends_the_server() {
     }
     for _ in APPS_WITHIN_HALF_A_GIB..APPS {
         let refused = calls.join_next().await.unwrap().unwrap();
-        assert_eq!(refused, Err(Error::Budget(Resource::Memory)));
+        assert_eq!(refused, Err(Error::Overloaded(Limit::Memory)));
     }
     let all_others = u32::try_from(APPS_WITHIN_HALF_A_GIB).unwrap();
     holding

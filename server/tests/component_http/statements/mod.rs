@@ -14,6 +14,7 @@ use crate::component_http::fixtures::Fixture;
 use crate::component_http::store_world::{Release, Shelf, release};
 use crate::component_http::world::{Database, World};
 
+mod crowded;
 mod files;
 mod kinds;
 mod pages;
