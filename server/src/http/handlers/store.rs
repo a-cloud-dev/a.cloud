@@ -16,7 +16,7 @@ use serde_json::{Value, json};
 use crate::http::handlers::installing;
 use crate::services::component_runtime::ComponentRuntime;
 use crate::support::Account;
-use crate::support::by::Operator;
+use crate::support::by::{self, Operator};
 use crate::support::props::lazy_page;
 
 use crate::http::{Failure, Result};
@@ -108,7 +108,7 @@ pub(crate) async fn show(
     client: Inject<RegistryClient>,
     arrived: Request,
 ) -> Result<Page> {
-    let operator = Operator::arrived(&person, &arrived);
+    let operator = by::operator(&person, &arrived);
     Ok(inertia::render(
         "store/App",
         lazy_page(

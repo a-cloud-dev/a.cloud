@@ -28,3 +28,28 @@ pub async fn installed_app(c: &mut PgConnection, id: &str) -> Result<Option<Inst
     .await?;
     Ok(row)
 }
+
+pub async fn shown_name(c: &mut PgConnection, app: &str, language: &str) -> Result<Option<String>> {
+    let found = installed_app(c, app).await?;
+    let named =
+        |app: &InstalledPlugin| shown_name_in(&app.manifest_json, language).map(str::to_owned);
+    Ok(found.as_ref().and_then(named))
+}
+
+pub fn shown_name_in<'a>(manifest: &'a serde_json::Value, language: &str) -> Option<&'a str> {
+    let listed = manifest["names"][language].as_str();
+    listed.or_else(|| manifest["name"].as_str())
+}
+
+#[cfg(test)]
+mod name_tests {
+    use super::shown_name_in;
+
+    #[test]
+    fn an_app_is_called_by_its_listing_in_the_language_and_else_by_its_name() {
+        let manifest = serde_json::json!({"name": "Notes", "names": {"de": "Notizen"}});
+        assert_eq!(shown_name_in(&manifest, "de"), Some("Notizen"));
+        assert_eq!(shown_name_in(&manifest, "en"), Some("Notes"));
+        assert_eq!(shown_name_in(&serde_json::json!({}), "en"), None);
+    }
+}

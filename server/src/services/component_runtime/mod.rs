@@ -8,6 +8,7 @@ use laravel::{Application, foundation::ApplicationBuilder};
 use tokio::sync::{Mutex, RwLock, watch};
 
 mod agenda;
+mod answer;
 mod audit;
 mod authority;
 mod badges;
@@ -33,6 +34,10 @@ mod work;
 pub(crate) use held_rooms::{Decided, Place, StreamPlace};
 
 pub(crate) use agenda::AgendaItem;
+pub(crate) use answer::{
+    Asked as PageAsked, PageAnswer, Presentation, ShownFile, ShownPage, Source, Watched,
+    logo_address,
+};
 use engine::Engine;
 pub(crate) use failure::RuntimeFailure;
 pub(crate) use flight::Flight;

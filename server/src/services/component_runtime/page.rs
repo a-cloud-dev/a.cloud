@@ -11,13 +11,13 @@ use acloud_runtime::{
 use tokio::sync::mpsc::UnboundedSender;
 use tokio_util::sync::CancellationToken;
 
+use super::answer::{PageAnswer, logo_address};
 use super::engine::{Engine, HANDLER_FUNCTION, PAGE_INTERFACE};
 use super::failure::RuntimeFailure;
 use super::flight::Flight;
 use super::generations::Lease;
 use super::held_rooms::{Decided, Place, StreamPlace};
 use super::page_wire::PageVisit;
-use crate::support::plugin_page::{PageAnswer, logo_address};
 
 impl Engine {
     pub(super) async fn digest_of(

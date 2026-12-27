@@ -5,7 +5,7 @@ use crate::http::handlers::admin_component_settings::refused;
 use crate::http::handlers::admin_component_views::runtime_failure;
 use crate::services::component_runtime::ComponentRuntime;
 use crate::support::Account;
-use crate::support::by::Operator;
+use crate::support::by::{self, Operator};
 
 pub(crate) async fn delete(
     runtime: &ComponentRuntime,
@@ -25,6 +25,6 @@ pub(crate) async fn delete_left(
     runtime: Inject<ComponentRuntime>,
     arrived: Request,
 ) -> Result<Redirect> {
-    delete(&runtime, &plugin, &Operator::arrived(&account, &arrived)).await?;
+    delete(&runtime, &plugin, &by::operator(&account, &arrived)).await?;
     Ok(Redirect::back())
 }

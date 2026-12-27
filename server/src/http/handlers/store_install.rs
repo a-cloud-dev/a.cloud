@@ -22,7 +22,7 @@ use crate::services::store::catalog::{self, App, Offered};
 use crate::services::store::package::{self, Component};
 use crate::services::store::{events, offer, sync, views};
 use crate::support::Account;
-use crate::support::by::Operator;
+use crate::support::by::{self, Operator};
 
 #[laravel::input]
 #[serde(rename_all = "camelCase", deny_unknown_fields)]
@@ -117,7 +117,7 @@ pub(crate) async fn install(
     input: ValidRequest<InstallAppInput>,
 ) -> Result<Response> {
     let (input, arrived) = input.into_parts();
-    let operator = Operator::arrived(&account, &arrived);
+    let operator = by::operator(&account, &arrived);
     let found = catalog::load_for(&cloud, &runtime, &headers).await?;
     let app = found
         .apps

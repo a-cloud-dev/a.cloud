@@ -380,7 +380,7 @@ async fn a_withdrawn_app_and_a_removed_person_are_out_with_the_next_request() {
 #[tokio::test(flavor = "multi_thread")]
 async fn a_path_has_one_app_and_the_core_keeps_its_own() {
     let doors = doors().await;
-    for (id, path, told) in [
+    for (number, (id, path, told)) in [
         ("thief", SYNC.to_owned(), "already answers"),
         ("thief", format!("{SYNC}/deeper"), "already answers"),
         ("thief", "/remote.php/dav/files".to_owned(), "serves"),
@@ -388,12 +388,16 @@ async fn a_path_has_one_app_and_the_core_keeps_its_own() {
         ("build", "/build".to_owned(), "serves"),
         ("mcp", "/mcp".to_owned(), "serves"),
         ("thief", "/.well-known/webfinger".to_owned(), "serves"),
-    ] {
+    ]
+    .into_iter()
+    .enumerate()
+    {
+        let version = format!("1.0.{number}");
         let sections = format!(
             "[capabilities]\nscopes = [\"acloud:platform/identity\"]\n[[serves]]\npath = \"{path}\"\nname = {{ en = \"Sync\" }}\n"
         );
-        let package = package(id, "1.0.0", Fixture::Served, &sections, &[]);
-        let (status, body) = doors.world.submit(id, "1.0.0", &package).await;
+        let package = package(id, &version, Fixture::Served, &sections, &[]);
+        let (status, body) = doors.world.submit(id, &version, &package).await;
         assert_ne!(status, 200, "{path} {}", sha256_hex(&package));
         assert!(body.contains(told), "{path}: {body}");
     }
