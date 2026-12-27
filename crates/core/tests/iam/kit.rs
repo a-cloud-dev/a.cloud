@@ -51,7 +51,11 @@ pub async fn proven(cloud: &Cloud) -> Rights {
     let rights = cloud.rights();
     let patience = Duration::from_secs(20);
     let leased = async {
-        while rights.leased_revision().is_none() {
+        let newest: i64 = sqlx::query_scalar("SELECT revision FROM plugin_rights_revision")
+            .fetch_one(&cloud.db)
+            .await
+            .expect("the revision");
+        while rights.leased_revision() < Some(newest) {
             tokio::time::sleep(Duration::from_millis(5)).await;
         }
     };
