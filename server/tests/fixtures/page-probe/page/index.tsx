@@ -33,8 +33,18 @@ function One({ note }: { note?: Note }) {
   )
 }
 
+function Pictured({ file = '', version = '' }: { file?: string; version?: string }) {
+  return (
+    <Page title="Pictured">
+      <List tiles label="Recent">
+        <ListItem title="Harbour" leading={[{ kind: 'preview', file, version, name: 'harbour.txt' }]} />
+      </List>
+    </Page>
+  )
+}
+
 definePlugin({
-  views: { Notes, One },
+  views: { Notes, One, Pictured },
   messages: {
     en: { notes: 'Notes', title: 'Title', add: 'Add', empty: 'No notes yet', picture: 'Picture', attach: 'Attach', text: 'Text' },
     de: { notes: 'Notizen', title: 'Titel', add: 'Hinzufügen', empty: 'Noch keine Notizen', picture: 'Bild', attach: 'Anhängen', text: 'Text' },

@@ -93,7 +93,7 @@
     tellWriting(tellShell)
     const comeBack = init.stood && keepStanding(init.stood, tellShell)
     const root = document.documentElement
-    const heard = { data: new Set(), theme: new Set(), message: new Set(), files: new Set(), focus: new Set() }
+    const heard = { data: new Set(), theme: new Set(), message: new Set(), files: new Set(), focus: new Set(), stayed: new Set() }
     let unheardFocus = false
     const waiting = new Map()
     const held = []
@@ -183,6 +183,7 @@
         tell('theme', theme)
       },
       focus: () => onceFocused(giveFocus),
+      stayed: () => tell('stayed', null),
       message: ({ type, data }) => {
         const message = { type, data }
         if (heard.message.size === 0) return void (held.length < 100 && held.push(message))
@@ -237,6 +238,7 @@
       onFiles: listen('files'),
       onMessage: listen('message'),
       onFocus: listen('focus'),
+      onStay: listen('stayed'),
       menu: (entries, { at, label }) => choose({ t: 'menu', anchor: anchorOf(at), keyboard: byKey(at), label, entries }),
       emoji: ({ at }) => choose({ t: 'emoji', anchor: anchorOf(at), keyboard: byKey(at) }),
       onHold,

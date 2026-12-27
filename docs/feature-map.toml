@@ -1793,6 +1793,50 @@ route = "/apps/{plugin}"
 control = "Dialog of a surface"
 
 [[feature]]
+id = "plugins.file-pictures"
+area = "plugins"
+title = "An app shows the pictures of files in rows and as tiles, drawn by the cloud for whoever may see the file"
+status = "done"
+endpoints = ["GET /apps/{plugin}"]
+tests = [
+  "server/resources/e2e-plugins/preview.spec.ts::a start page shows the pictures of files as tiles and rows, and loads only what comes into sight",
+  "server/resources/js/remote/host/preview.dom.test.tsx::knows the type by the name when the title does not say it",
+  "server/resources/e2e/plugin-pictures.spec.ts::an app shows the picture of a file, and only its icon to whoever may not see the file",
+]
+[feature.ui]
+route = "/apps/{plugin}"
+control = "List of an app"
+
+[[feature]]
+id = "plugins.file-entry"
+area = "plugins"
+title = "An entry in a menu or the main action of an app opens the file chooser of the device"
+status = "done"
+endpoints = ["GET /apps/{plugin}"]
+tests = [
+  "server/resources/e2e-plugins/file-entry.spec.ts::an entry of a menu opens the file chooser and hands over what was picked",
+  "server/resources/e2e-plugins/file-entry.spec.ts::the main action does it with the keyboard, and says what it does not take",
+]
+[feature.ui]
+route = "/apps/{plugin}"
+control = "Menu of an app"
+
+[[feature]]
+id = "plugins.stay"
+area = "plugins"
+title = "A surface hears that the person was asked whether to leave and stayed, so that it can save at once"
+status = "done"
+endpoints = ["GET /apps/{plugin}"]
+tests = [
+  "server/resources/e2e-plugins/surface-stay.spec.ts::whoever stays after the question of the browser is told to the surface once",
+  "server/resources/e2e-plugins/surface-stay.spec.ts::whoever stays after the question of a.cloud is told too",
+  "server/resources/js/ui/dom/stayed.dom.test.tsx::nobody is told when nothing asked, or when the page ends",
+]
+[feature.ui]
+route = "/apps/{plugin}"
+control = "Surface of an app"
+
+[[feature]]
 id = "plugins.surfaces"
 area = "plugins"
 title = "A page of an app draws an editor or a canvas itself in an area that reaches neither the cloud nor the network"

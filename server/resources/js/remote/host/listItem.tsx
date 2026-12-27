@@ -1,3 +1,4 @@
+import { use } from 'react'
 import { useT } from '@/i18n'
 import { Item } from '@/ui/List'
 import { Marked } from '@/ui/Marked'
@@ -10,8 +11,13 @@ import { linkOf } from './linkOf.ts'
 import { Marks } from './marks.tsx'
 import { sends, usePageFiles, type PartProps } from './part.ts'
 import { fileAddress } from './session.ts'
+import { PreviewPicture, Tiled, TileItem } from './tileItem.tsx'
 
-export function RemoteListItem({ session, node, children: below = [] }: PartProps<'ListItem'>) {
+export function RemoteListItem(props: PartProps<'ListItem'>) {
+  return use(Tiled) ? <TileItem {...props} /> : <RowItem {...props} />
+}
+
+function RowItem({ session, node, children: below = [] }: PartProps<'ListItem'>) {
   const t = useT()
   const [checked, check] = useDraft(session, node.id, node.props.checked ?? false, node.events.includes('check'), 'check')
   const source = fileAddress(usePageFiles(session), node.props.file)
@@ -29,7 +35,7 @@ export function RemoteListItem({ session, node, children: below = [] }: PartProp
       title={node.props.struck ? <Text struck>{marked(node.props.title)}</Text> : marked(node.props.title)}
       description={node.props.description && marked(node.props.description)}
       meta={node.props.meta}
-      leading={node.props.leading ? <Marks session={session} marks={node.props.leading} links={!pressable} beside={node.props.title} /> : undefined}
+      leading={node.props.leading ? <Marks session={session} marks={node.props.leading} links={!pressable} beside={node.props.title} preview={(mark) => <PreviewPicture mark={mark} title={node.props.title} />} /> : undefined}
       ends={marks ? <span data-ends className="contents">{marks}</span> : null}
       endsWide={node.props.trailing?.every((mark) => 'hideOnNarrow' in mark && mark.hideOnNarrow === true)}
       below={below.length > 0 ? <div className="flex flex-col gap-3 p-3">{below}</div> : undefined}

@@ -7,6 +7,7 @@ import { uploadForPlugin } from '@/http/pluginCall'
 import { Button } from '@/ui/Button'
 import { Empty } from '@/ui/Empty'
 import { beforeUnload } from '@/ui/dom/beforeUnload'
+import { whenStayed } from '@/ui/dom/stayed'
 import { shownAddress } from '@/ui/dom/openTab'
 import { reloadPage } from '@/ui/dom/reloadPage'
 import { globalKeys, runGlobalKey } from '@/ui/hotkeys'
@@ -109,7 +110,7 @@ function LiveSurface({ session, node: { id, props }, fail, signedOut, gone }: Pr
       release.current.push(answered)
       const opened = openSurface(frame, { data, files, fonts, theme: surfaceTheme(), shortcuts: globalKeys(), stood: stoodBefore(session, props.name) }, handlers({ session, id, fail, started, rooms, reach, ask: asking.ask, writing, answered, painted: () => setReady(true) }))
       host.current = opened
-      release.current.push(session.surface(id, opened.message, reach.focus), watchSurfaceTheme(opened.theme), opened.close)
+      release.current.push(session.surface(id, opened.message, reach.focus), watchSurfaceTheme(opened.theme), whenStayed(opened.stayed), opened.close)
     })
   }
 

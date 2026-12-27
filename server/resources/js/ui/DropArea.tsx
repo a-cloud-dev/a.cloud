@@ -3,6 +3,7 @@ import { useT } from '@/i18n'
 import { accepts } from './accepts'
 import { usePageDrop } from './usePageDrop'
 import { Icon } from './Icon'
+import { UploadCorner } from './UploadCorner'
 import { UploadRows } from './UploadRows'
 import { isPending, uploadedOf, useFieldUploads, type Upload, type Uploaded } from './useFieldUploads'
 
@@ -36,9 +37,9 @@ export function DropArea({ label, accept, disabled = false, upload, onDrop }: Pr
         </div>
       ) : null}
       {items.length > 0 ? (
-        <section aria-label={label} className="fixed right-4 bottom-20 z-1300 flex max-h-64 w-80 max-w-[calc(100vw-2rem)] flex-col gap-2 overflow-y-auto rounded-md border border-border bg-card p-3 shadow-lg md:bottom-4">
+        <UploadCorner label={label}>
           <UploadRows items={items} remove={remove} />
-        </section>
+        </UploadCorner>
       ) : null}
     </>
   )
