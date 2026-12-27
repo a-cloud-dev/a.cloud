@@ -311,6 +311,23 @@ pub async fn copy_key<'e>(db: impl PgExecutor<'e>, from: &str, to: &str) -> Resu
     Ok(())
 }
 
+pub async fn garble_manifest<'e>(
+    db: impl PgExecutor<'e>,
+    plugin: &str,
+    version: &str,
+) -> Result<()> {
+    sqlx::query(
+        "UPDATE plugin_component_artifacts
+         SET manifest_json = jsonb_set(manifest_json, '{capabilities}', '\"everything\"')
+         WHERE plugin_id = $1 AND version = $2",
+    )
+    .bind(plugin)
+    .bind(version)
+    .execute(db)
+    .await?;
+    Ok(())
+}
+
 pub async fn put_key<'e>(db: impl PgExecutor<'e>, plugin: &str, name: &str) -> Result<()> {
     sqlx::query(
         "INSERT INTO plugin_keys (tenant, plugin_id, name, sealed, public, created_at)

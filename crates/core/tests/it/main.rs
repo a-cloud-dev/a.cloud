@@ -11,6 +11,7 @@ mod attempts;
 mod audit;
 mod autosave;
 mod backup;
+mod blob_presence;
 mod borrowed_address;
 mod chosen;
 mod common;

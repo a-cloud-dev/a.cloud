@@ -1,6 +1,6 @@
 use std::sync::LazyLock;
 
-use acloud_catalog::{At, Catalog, Examined, HostSide, Order, OrderedCode, Seen};
+use acloud_catalog::{At, Catalog, Examined, HostSide, Intact, Order, OrderedCode, Seen};
 use acloud_core::Cloud;
 use acloud_core::iam::Operator;
 use acloud_plugins::RegistryClient;
@@ -16,6 +16,7 @@ pub(crate) static HOST: LazyLock<HostSide> = LazyLock::new(|| HostSide {
     interfaces: acloud_platform::host_interfaces(),
     page_head: SEAL,
     examined: Examined::default(),
+    intact: Intact::default(),
 });
 
 pub(crate) fn at<'a>(cloud: &'a Cloud, client: &'a RegistryClient) -> At<'a> {
