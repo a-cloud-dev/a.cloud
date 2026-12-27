@@ -2,8 +2,8 @@ use std::sync::atomic::{AtomicUsize, Ordering};
 use std::sync::{Arc, Mutex};
 use std::time::Duration;
 
+use acloud_outbound::Policy;
 use app::identity::oidc::{Discovery, Oidc, OidcError, Rules, TokenError};
-use app::identity::ssrf::NetworkPolicy;
 use axum::Json;
 use axum::routing::get;
 use base64::Engine;
@@ -104,12 +104,7 @@ impl Idp {
 }
 
 fn oidc(cooldown: Duration) -> Oidc {
-    Oidc::with_key_cooldown(
-        NetworkPolicy {
-            allow_private: true,
-        },
-        cooldown,
-    )
+    Oidc::with_key_cooldown(Policy::chosen_by_an_administrator(), cooldown).expect("a client")
 }
 
 fn rules<'a>(audience: &'a str, nonce: Option<&'a str>) -> Rules<'a> {

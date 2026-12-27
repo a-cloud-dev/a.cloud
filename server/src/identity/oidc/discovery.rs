@@ -2,10 +2,10 @@ use std::collections::HashMap;
 use std::sync::{Arc, Mutex, PoisonError};
 use std::time::{Duration, Instant};
 
+use acloud_outbound::{Client, Policy};
 use serde::Deserialize;
 
 use super::{OidcError, bounded};
-use crate::identity::ssrf::{Guarded, NetworkPolicy};
 
 const LIFETIME: Duration = Duration::from_secs(3600);
 const WELL_KNOWN: &str = "/.well-known/openid-configuration";
@@ -29,13 +29,13 @@ pub struct Discovery {
 }
 
 pub struct Discoveries {
-    http: Guarded,
-    policy: NetworkPolicy,
+    http: Client,
+    policy: Policy,
     cache: Mutex<HashMap<String, (Instant, Arc<Discovery>)>>,
 }
 
 impl Discoveries {
-    pub fn new(http: Guarded, policy: NetworkPolicy) -> Self {
+    pub fn new(http: Client, policy: Policy) -> Self {
         Self {
             http,
             policy,
@@ -65,16 +65,13 @@ impl Discoveries {
 
     async fn fetch(&self, issuer: &str) -> Result<Discovery, OidcError> {
         self.policy
-            .policy()
             .check(issuer)
             .map_err(|error| OidcError::Config(format!("the issuer: {error}")))?;
         let url = format!("{}{WELL_KNOWN}", issuer.trim_end_matches('/'));
-        let response = self
-            .http
-            .get(&url)
-            .map_err(|error| OidcError::Config(format!("the issuer: {error}")))?
-            .accept_json()
-            .stream()
+        let request = bounded::asked(&self.http, &url)
+            .map_err(|error| OidcError::Config(format!("the issuer: {error}")))?;
+        let response = request
+            .send()
             .await
             .map_err(|error| OidcError::Provider(format!("discovery failed: {error}")))?;
         let response = bounded::read(response, "the discovery document").await?;
@@ -104,7 +101,7 @@ impl Discoveries {
             document.end_session_endpoint.as_ref(),
         ];
         for endpoint in endpoints.into_iter().flatten() {
-            self.policy.policy().check(endpoint).map_err(|error| {
+            self.policy.check(endpoint).map_err(|error| {
                 OidcError::Config(format!("an endpoint of the provider: {error}"))
             })?;
         }

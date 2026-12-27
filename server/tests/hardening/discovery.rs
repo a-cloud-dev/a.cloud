@@ -1,5 +1,5 @@
+use acloud_outbound::Policy;
 use app::identity::oidc::{Oidc, OidcError};
-use app::identity::ssrf::NetworkPolicy;
 use laravel::testing::prelude::*;
 use tokio::io::{AsyncReadExt, AsyncWriteExt};
 use tokio::net::TcpListener;
@@ -33,9 +33,7 @@ async fn a_huge_discovery_document_is_cut_off_while_it_is_read(app: Application)
     let listener = TcpListener::bind("127.0.0.1:0").await.expect("bind");
     let port = listener.local_addr().expect("address").port();
     let server = tokio::spawn(endless_body(listener));
-    let oidc = Oidc::new(NetworkPolicy {
-        allow_private: true,
-    });
+    let oidc = Oidc::new(Policy::chosen_by_an_administrator()).expect("a client");
 
     let outcome = oidc
         .discover_issuer(&format!("http://127.0.0.1:{port}"))
@@ -64,14 +62,12 @@ async fn a_redirect_to_the_inside_is_not_followed(_app: Application) {
                       content-length: 0\r\nconnection: close\r\n\r\n";
         let _ = socket.write_all(answer.as_bytes()).await;
     });
-    let guarded = NetworkPolicy {
-        allow_private: true,
-    }
-    .framework_client();
+    let oidc = Oidc::new(Policy::chosen_by_an_administrator()).expect("a client");
 
-    let request = guarded.get(&format!("http://{address}/")).expect("allowed");
-    let response = request.await.expect("an answer");
+    let outcome = oidc.discover_issuer(&format!("http://{address}")).await;
 
-    assert_eq!(response.status().as_u16(), 302);
-    assert!(guarded.get("http://169.254.169.254/").is_err());
+    assert!(
+        matches!(outcome, Err(OidcError::Provider(ref reason)) if reason.contains("302")),
+        "{outcome:?}"
+    );
 }

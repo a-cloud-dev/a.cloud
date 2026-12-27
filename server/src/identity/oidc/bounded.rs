@@ -1,10 +1,12 @@
-use futures_util::StreamExt;
-use laravel::http::client::StreamedResponse;
+use acloud_outbound::{Client, Refused};
+use laravel::http::client::reqwest::header::ACCEPT;
+use laravel::http::client::reqwest::{Method, RequestBuilder, Response};
 use serde::de::DeserializeOwned;
 
 use super::OidcError;
 
 pub const MAX_BODY: usize = 1 << 20;
+pub const JSON: &str = "application/json";
 
 pub struct Bounded {
     status: u16,
@@ -26,19 +28,23 @@ impl Bounded {
     }
 }
 
-pub async fn read(response: StreamedResponse, what: &str) -> Result<Bounded, OidcError> {
+pub fn asked(http: &Client, url: &str) -> Result<RequestBuilder, Refused> {
+    Ok(http.request(Method::GET, url)?.header(ACCEPT, JSON))
+}
+
+pub async fn read(mut response: Response, what: &str) -> Result<Bounded, OidcError> {
     let status = response.status().as_u16();
-    let successful = response.successful();
-    let announced = response
-        .header("content-length")
-        .and_then(|length| length.parse::<usize>().ok());
-    if announced.is_some_and(|length| length > MAX_BODY) {
+    let successful = response.status().is_success();
+    let announced = response.content_length();
+    if announced.is_some_and(|length| length > MAX_BODY as u64) {
         return Err(too_large(what));
     }
     let mut bytes = Vec::new();
-    let mut chunks = response.chunks();
-    while let Some(chunk) = chunks.next().await {
-        let chunk = chunk.map_err(|error| OidcError::Provider(format!("{what}: {error}")))?;
+    while let Some(chunk) = response
+        .chunk()
+        .await
+        .map_err(|error| OidcError::Provider(format!("{what}: {error}")))?
+    {
         if bytes.len() + chunk.len() > MAX_BODY {
             return Err(too_large(what));
         }

@@ -1,7 +1,9 @@
-use crate::identity::ssrf::Guarded;
+use acloud_outbound::Client;
+use laravel::http::client::reqwest::{Method, header::ACCEPT};
 use serde::Deserialize;
 use serde_json::{Map, Value};
 
+use super::bounded::JSON;
 use super::discovery::Discovery;
 use super::{OidcError, bounded};
 
@@ -20,7 +22,7 @@ pub struct CodeGrant<'a> {
 }
 
 pub async fn redeem(
-    http: &Guarded,
+    http: &Client,
     discovery: &Discovery,
     grant: &CodeGrant<'_>,
 ) -> Result<TokenResponse, OidcError> {
@@ -31,12 +33,12 @@ pub async fn redeem(
         ("code_verifier", grant.verifier),
     ];
     let mut request = http
-        .post(&discovery.token_endpoint)
+        .request(Method::POST, &discovery.token_endpoint)
         .map_err(|error| OidcError::Provider(error.to_string()))?
-        .accept_json();
+        .header(ACCEPT, JSON);
     match (grant.secret, uses_basic(discovery)) {
         (Some(secret), true) => {
-            request = request.basic_auth(form_encode(grant.client_id), form_encode(secret));
+            request = request.basic_auth(form_encode(grant.client_id), Some(form_encode(secret)));
         }
         (Some(secret), false) => {
             form.push(("client_id", grant.client_id));
@@ -44,7 +46,7 @@ pub async fn redeem(
         }
         (None, _) => form.push(("client_id", grant.client_id)),
     }
-    let response = request.form(form).stream().await.map_err(|error| {
+    let response = request.form(&form).send().await.map_err(|error| {
         OidcError::Provider(format!("the token endpoint could not be reached: {error}"))
     })?;
     let response = bounded::read(response, "the token response").await?;
@@ -65,19 +67,17 @@ pub async fn redeem(
 }
 
 pub async fn userinfo(
-    http: &Guarded,
+    http: &Client,
     discovery: &Discovery,
     access_token: &str,
 ) -> Result<Map<String, Value>, OidcError> {
     let Some(endpoint) = discovery.userinfo_endpoint.as_deref() else {
         return Ok(Map::new());
     };
-    let response = http
-        .get(endpoint)
+    let response = bounded::asked(http, endpoint)
         .map_err(|error| OidcError::Provider(error.to_string()))?
-        .token(access_token)
-        .accept_json()
-        .stream()
+        .bearer_auth(access_token)
+        .send()
         .await
         .map_err(|error| {
             OidcError::Provider(format!("the user info could not be fetched: {error}"))

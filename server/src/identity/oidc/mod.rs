@@ -9,6 +9,7 @@ mod token;
 
 use std::collections::HashMap;
 use std::sync::Arc;
+use std::time::Duration;
 
 use acloud_core::identity::Provider;
 use serde_json::{Map, Value};
@@ -21,8 +22,7 @@ pub use token::{LEEWAY_SECONDS, Rules, TokenError, verify as verify_token};
 
 use self::discovery::Discoveries;
 use self::keys::KeyStore;
-use super::ssrf::{Guarded, NetworkPolicy};
-use acloud_outbound::Refused;
+use acloud_outbound::{Client, Policy, Refused, Settings};
 
 #[derive(Debug, thiserror::Error)]
 pub enum OidcError {
@@ -51,27 +51,34 @@ impl OidcError {
 }
 
 pub struct Oidc {
-    pub(crate) http: Guarded,
-    pub(crate) policy: NetworkPolicy,
+    http: Client,
+    policy: Policy,
     discoveries: Discoveries,
     keys: KeyStore,
     seen_logout_tokens: std::sync::Mutex<HashMap<String, std::time::Instant>>,
 }
 
 impl Oidc {
-    pub fn new(policy: NetworkPolicy) -> Self {
-        Self::with_key_cooldown(policy, std::time::Duration::from_secs(30))
+    pub fn new(policy: Policy) -> Result<Self, OidcError> {
+        Self::with_key_cooldown(policy, Duration::from_secs(30))
     }
 
-    pub fn with_key_cooldown(policy: NetworkPolicy, cooldown: std::time::Duration) -> Self {
-        let http = policy.framework_client();
-        Self {
-            discoveries: Discoveries::new(http.clone(), policy),
-            keys: KeyStore::new(http.clone(), policy, cooldown),
+    pub fn with_key_cooldown(policy: Policy, cooldown: Duration) -> Result<Self, OidcError> {
+        let http = policy
+            .client(Settings {
+                agent: "a.cloud-oidc",
+                timeout: Some(Duration::from_secs(10)),
+                connect_timeout: Some(Duration::from_secs(5)),
+                ..Settings::default()
+            })
+            .map_err(|error| OidcError::Config(error.to_string()))?;
+        Ok(Self {
+            discoveries: Discoveries::new(http.clone(), policy.clone()),
+            keys: KeyStore::new(http.clone(), cooldown),
             http,
             policy,
             seen_logout_tokens: std::sync::Mutex::default(),
-        }
+        })
     }
 
     pub async fn discover(&self, provider: &Provider) -> Result<Arc<Discovery>, OidcError> {
@@ -83,7 +90,7 @@ impl Oidc {
     }
 
     pub fn check_issuer(&self, issuer: &str) -> Result<(), Refused> {
-        self.policy.policy().check(issuer).map(|_| ())
+        self.policy.check(issuer).map(|_| ())
     }
 
     pub async fn verify_with(
@@ -100,7 +107,7 @@ impl Oidc {
             .seen_logout_tokens
             .lock()
             .unwrap_or_else(std::sync::PoisonError::into_inner);
-        seen.retain(|_, at| at.elapsed() < std::time::Duration::from_secs(600));
+        seen.retain(|_, at| at.elapsed() < Duration::from_secs(600));
         seen.insert(jti.to_owned(), std::time::Instant::now())
             .is_none()
     }

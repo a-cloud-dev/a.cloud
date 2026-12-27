@@ -2,12 +2,12 @@ use std::collections::HashMap;
 use std::sync::{Arc, Mutex, PoisonError};
 use std::time::{Duration, Instant};
 
+use acloud_outbound::Client;
 use jsonwebtoken::jwk::JwkSet;
 use serde_json::{Map, Value};
 
 use super::token::{Rules, TokenError, verify};
 use super::{OidcError, bounded};
-use crate::identity::ssrf::{Guarded, NetworkPolicy};
 
 const KEY_LIFETIME: Duration = Duration::from_secs(600);
 
@@ -17,17 +17,15 @@ struct Cached {
 }
 
 pub struct KeyStore {
-    http: Guarded,
-    policy: NetworkPolicy,
+    http: Client,
     cooldown: Duration,
     cache: Mutex<HashMap<String, Cached>>,
 }
 
 impl KeyStore {
-    pub fn new(http: Guarded, policy: NetworkPolicy, cooldown: Duration) -> Self {
+    pub fn new(http: Client, cooldown: Duration) -> Self {
         Self {
             http,
-            policy,
             cooldown,
             cache: Mutex::default(),
         }
@@ -53,20 +51,11 @@ impl KeyStore {
         if let Some(keys) = self.cached(jwks_uri, rotate) {
             return Ok(keys);
         }
-        self.policy
-            .policy()
-            .check(jwks_uri)
+        let request = bounded::asked(&self.http, jwks_uri)
             .map_err(|error| OidcError::Provider(error.to_string()))?;
-        let response = self
-            .http
-            .get(jwks_uri)
-            .map_err(|error| OidcError::Provider(error.to_string()))?
-            .accept_json()
-            .stream()
-            .await
-            .map_err(|error| {
-                OidcError::Provider(format!("the key set could not be fetched: {error}"))
-            })?;
+        let response = request.send().await.map_err(|error| {
+            OidcError::Provider(format!("the key set could not be fetched: {error}"))
+        })?;
         let response = bounded::read(response, "the key set").await?;
         if !response.successful() {
             return Err(OidcError::Provider(

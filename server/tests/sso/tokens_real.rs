@@ -1,8 +1,8 @@
 use std::sync::Arc;
 use std::time::Duration;
 
+use acloud_outbound::Policy;
 use app::identity::oidc::{Discovery, Oidc, OidcError, Rules, TokenError};
-use app::identity::ssrf::NetworkPolicy;
 use base64::Engine;
 use base64::engine::general_purpose::URL_SAFE_NO_PAD;
 use laravel::testing::prelude::*;
@@ -75,9 +75,7 @@ fn payload_with_other_subject(token: &str) -> String {
 #[laravel::test(app = crate::sso::keycloak::app)]
 #[ignore = "needs Keycloak: docker compose -f server/tests/keycloak/compose.yml up -d"]
 async fn a_genuine_keycloak_token_validates_against_the_published_key_set(_app: Application) {
-    let oidc = Oidc::new(NetworkPolicy {
-        allow_private: true,
-    });
+    let oidc = Oidc::new(Policy::chosen_by_an_administrator()).expect("a client");
     let discovery = keycloak_discovery(&oidc).await;
     let genuine = keycloak_id_token("acloud", "acloud-secret", "alice").await;
 
@@ -94,9 +92,7 @@ async fn a_genuine_keycloak_token_validates_against_the_published_key_set(_app: 
 async fn real_keycloak_tokens_fail_when_audience_issuer_payload_or_algorithm_are_wrong(
     _app: Application,
 ) {
-    let oidc = Oidc::new(NetworkPolicy {
-        allow_private: true,
-    });
+    let oidc = Oidc::new(Policy::chosen_by_an_administrator()).expect("a client");
     let discovery = keycloak_discovery(&oidc).await;
     let genuine = keycloak_id_token("acloud", "acloud-secret", "alice").await;
     let other_client = keycloak_id_token("other", "other-secret", "alice").await;
@@ -140,9 +136,7 @@ async fn real_keycloak_tokens_fail_when_audience_issuer_payload_or_algorithm_are
 #[laravel::test(app = crate::sso::keycloak::app)]
 #[ignore = "needs Keycloak: docker compose -f server/tests/keycloak/compose.yml up -d"]
 async fn a_real_keycloak_token_is_refused_after_it_expires(_app: Application) {
-    let oidc = Oidc::new(NetworkPolicy {
-        allow_private: true,
-    });
+    let oidc = Oidc::new(Policy::chosen_by_an_administrator()).expect("a client");
     let discovery = keycloak_discovery(&oidc).await;
     let token = keycloak_id_token("short", "short-secret", "alice").await;
     assert!(
