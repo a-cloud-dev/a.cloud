@@ -2,6 +2,17 @@
 
 Branches `platform2/kit-apps` and `sdk/kit-apps`, 27 December, with main 6a5e619f1 and SDK main de34f10. Newest on top. (`platform2/assistant` and `platform2/page-weight` are done.)
 
+## Small wishes 1 and 2: **d26be2454** here, **a1e653f** on `sdk/kit-apps`, kit 0.117.0, level 113
+
+- **1, a field that belongs to a choice:** `when({ field: 'how', is: 'count' }, number('Pages per file'))`, also with several values, `true` for a checkbox, and around a whole `section`. On the wire it is the `when: { field, is }` you wrote. While hidden a field is not checked and is in neither `values` nor `changed`; its type says so (`pages?: number`). What was typed is kept if the person goes back. A `when` that names no field, or itself in a circle, is an error with the names.
+- **Width** stays the same when the choice changes, measured. The height follows the fields.
+- **2, a long word:** breaks in every dialog, also in the title and beside a checkbox. Red first at 1440 and 390 px: the dialog was 903 and 1,105 px too wide inside.
+- **Picture:** `agents/status/dialog-by-choice.png`.
+- **Weight:** `plugins/View` 327.6 of 385, as before; `files/Folder` 296.7 → 296.8 of 300.
+- **Ran:** kit 366; web 1,968; `surface-asking` and `access` in three browsers 40, 2 skipped (the finger, only Chromium); on the real server in Chromium `share` and `files` 13; `verify` 28 of 28. **Did not run:** Rust tests, the other browser suites, a real phone.
+- **Main is not merged,** it does not hold hand-overs 1 to 3 yet.
+- **Next:** wish 3, the picture of a file (0.118.0, level 114), then 4.
+
 ## Step 3, sixth hand-over: part 5, one emoji picker. **3ab814018** here, **843b1ac** on `sdk/kit-apps`, kit 0.115.0, level 112
 
 - **Before wishes 1 and 2, against your order:** it has the lower level, and a cloud at level 113 would claim a picker it lacks. It was done but for Firefox.
