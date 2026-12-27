@@ -18,6 +18,7 @@ use crate::pipeline::{read_range, write_file};
 
 mod arriving;
 mod copies;
+mod derived;
 pub(crate) mod pieces;
 mod presence;
 mod reading_on;
@@ -245,11 +246,6 @@ impl Blobs {
             self.discard(&[piece]).await;
         }
         Ok((StoredBlob { hash, size }, arrived.tap))
-    }
-
-    pub async fn adopt(&self, file: &Path) -> Result<StoredBlob> {
-        let (stored, ()) = self.store(opened(file).await?, None, ()).await?;
-        Ok(stored)
     }
 
     pub async fn read(&self, hash: &str, range: Range<u64>) -> Result<BlobStream> {

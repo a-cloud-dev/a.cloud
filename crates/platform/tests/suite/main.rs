@@ -21,6 +21,8 @@ mod dkim;
 #[cfg(test)]
 mod drive;
 #[cfg(test)]
+mod drive_ends;
+#[cfg(test)]
 mod drive_pages;
 mod drive_zones;
 #[cfg(test)]

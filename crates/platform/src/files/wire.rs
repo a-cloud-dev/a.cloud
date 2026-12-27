@@ -131,6 +131,14 @@ impl Call<'_> {
                     .replace(invocation, text(id)?, change, self.blobs)
                     .await
             }
+            ("replace-end", [id, Val::U64(start), end, expected, Val::Enum(keep)]) => {
+                let change = (*start, text(end)?);
+                let terms = (text(expected)?, kept(keep)?);
+                capabilities
+                    .drive
+                    .replace_end(invocation, text(id)?, change, terms, self.blobs)
+                    .await
+            }
             _ => return Err(malformed()),
         };
         written.map(entry).map(Some).map_err(fault)

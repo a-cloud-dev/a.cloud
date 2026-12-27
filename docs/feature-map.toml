@@ -2422,6 +2422,25 @@ route = "/apps/{plugin}"
 control = "Saving in an editor"
 
 [[feature]]
+id = "plugins.files.new-end"
+area = "plugins"
+title = "An app saves only the end of a file that changed, the start stays as it is"
+status = "done"
+endpoints = []
+tests = [
+  "crates/platform/tests/suite/drive_ends.rs::a_file_keeps_its_start_and_gets_a_new_end",
+  "crates/platform/tests/suite/drive_ends.rs::a_new_end_leaves_the_same_file_as_saving_it_whole",
+  "crates/platform/tests/suite/drive_ends.rs::another_version_or_more_than_the_file_holds_is_refused",
+  "crates/platform/tests/suite/drive_ends.rs::a_new_end_needs_the_right_to_read_and_to_change",
+  "crates/platform/tests/suite/drive_ends.rs::the_whole_new_file_counts_against_the_quota",
+  "crates/core/tests/it/grown_blobs.rs::a_start_and_an_end_become_one_content_on_disk_and_in_remote_storage",
+  "crates/core/tests/it/grown_blobs.rs::a_start_longer_than_its_content_never_becomes_a_file",
+]
+[feature.ui]
+route = "/apps/{plugin}"
+control = "Saving in an editor"
+
+[[feature]]
 id = "plugins.live-rooms"
 area = "plugins"
 title = "People work on one document of a plugin at once: ordered changes, presence, access checked live"

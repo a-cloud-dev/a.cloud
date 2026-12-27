@@ -1,10 +1,18 @@
+use crate::blobs::MAX_UPLOAD_BYTES;
 use crate::files::{Drive, PluginEntry, node_of, refused};
 use crate::{CallBlobs, Uploader};
+use acloud_base::Error;
 use acloud_files::blobs::StoredBlob;
-use acloud_files::{Clash, Condition, Draft, Permissions, Put, To, Written, put};
+use acloud_files::{Clash, Condition, Draft, Node, Permissions, Put, To, Written, put};
 use acloud_rights::{
     Call as Invocation, Error as CapabilityError, Principal, Result as CapabilityResult,
 };
+
+struct Changing {
+    person: i64,
+    node: Node,
+    upload: StoredBlob,
+}
 
 const AUTOSAVE_WINDOW_SECONDS: i64 = 15 * 60;
 
@@ -39,6 +47,18 @@ fn acting(by: &Invocation) -> CapabilityResult<i64> {
         Principal::User(person) => Ok(person),
         Principal::Service(_) => Err(CapabilityError::Denied),
     }
+}
+
+fn require_fitting(file: &Changing, kept: u64) -> CapabilityResult<()> {
+    if kept > file.node.size.unsigned_abs() {
+        return Err(CapabilityError::Invalid(
+            "the file is shorter than what is kept".into(),
+        ));
+    }
+    if kept.saturating_add(file.upload.size.unsigned_abs()) > MAX_UPLOAD_BYTES {
+        return Err(CapabilityError::Limit("a file has 256 MiB at most".into()));
+    }
+    Ok(())
 }
 
 impl Drive {
@@ -93,6 +113,25 @@ impl Drive {
         Ok(PluginEntry::shown(&written.entry, true))
     }
 
+    async fn changing(
+        &self,
+        by: &Invocation,
+        id: &str,
+        call: (&str, &CallBlobs),
+    ) -> CapabilityResult<Changing> {
+        let person = acting(by)?;
+        let access = self.access.file_access(by, node_of(id)?).await?;
+        if access.entry.node.is_dir || !access.is_writable() {
+            return Err(CapabilityError::Denied);
+        }
+        let (upload, uploads) = call;
+        Ok(Changing {
+            person,
+            node: access.entry.node,
+            upload: self.blobs.stored(by, upload, uploads).await?,
+        })
+    }
+
     pub async fn replace(
         &self,
         by: &Invocation,
@@ -100,16 +139,39 @@ impl Drive {
         (content, expected, keep): (&str, &str, Keep),
         call: &CallBlobs,
     ) -> CapabilityResult<PluginEntry> {
-        let person = acting(by)?;
-        let access = self.access.file_access(by, node_of(id)?).await?;
-        if access.entry.node.is_dir || !access.is_writable() {
-            return Err(CapabilityError::Denied);
-        }
-        let blob: StoredBlob = self.blobs.stored(by, content, call).await?;
-        let node = access.entry.node.id;
+        let file = self.changing(by, id, (content, call)).await?;
+        let to = (To::File(file.node.id), &file.upload);
         let terms = (Condition::EtagIs(expected), keep.draft());
-        let written = self.write(person, (To::File(node), &blob), terms).await?;
-        self.uploads.used_up(taken_by(by, person), content).await;
+        let written = self.write(file.person, to, terms).await?;
+        self.uploads
+            .used_up(taken_by(by, file.person), content)
+            .await;
+        Ok(PluginEntry::shown(&written.entry, true))
+    }
+
+    pub async fn replace_end(
+        &self,
+        by: &Invocation,
+        id: &str,
+        (kept, end): (u64, &str),
+        (expected, keep): (&str, Keep),
+        call: &CallBlobs,
+    ) -> CapabilityResult<PluginEntry> {
+        let file = self.changing(by, id, (end, call)).await?;
+        if file.node.etag != expected {
+            return Err(refused(Error::Changed));
+        }
+        require_fitting(&file, kept)?;
+        let start = file.node.content().map_err(refused)?;
+        let store = &self.blobs.store;
+        let whole = store
+            .grown((start, kept), &file.upload)
+            .await
+            .map_err(refused)?;
+        let terms = (Condition::EtagIs(expected), keep.draft());
+        let to = (To::File(file.node.id), &whole);
+        let written = self.write(file.person, to, terms).await?;
+        self.uploads.used_up(taken_by(by, file.person), end).await;
         Ok(PluginEntry::shown(&written.entry, true))
     }
 }
