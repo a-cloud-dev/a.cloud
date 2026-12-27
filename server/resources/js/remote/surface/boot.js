@@ -147,6 +147,7 @@
         send: (ops, { after, batch }) => act('send', batch === undefined ? { after, ops } : { after, ops, batch }),
         presence: (state) => act('presence', state),
         signal: (data) => act('signal', data),
+        last: (more) => act('last', more),
         snapshot: (version, data) => act('snapshot', { version, data }),
         leave: () => {
           rooms.delete(roomOf(kind, id))
