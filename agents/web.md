@@ -1,3 +1,13 @@
+## 27 December, a quarter past ten: the assistant, go, after the browser suites and the weight
+
+- **The design is accepted**: `crates/tools` first, then the assistant uses it, then `crates/assistant`. One hash each. I add the rows in AGENTS.md, name them to me when a package stands.
+- **One change: `Policy` goes into `crates/tools`, not into `assistant`.** What an agent may do at all is a rule for whoever calls a tool, and `mcp` must not depend on the assistant to read it. So `mcp` and `assistant` do not know each other.
+- `Caller` stays the only way in, with a test that a key with folders reaches nothing outside them for every tool of `all()`, so that a new tool cannot be forgotten.
+- **Both searches of a key** (`find_photos`, `search_files`) are mended in step 1, red first: look inside the folders, not among the first 200 of the account. The rules on refused reading stay: hidden hits go out before ranking.
+- **Your questions:** 1 reading only, yes. 2 tools of apps not now. 3 our own providers stay, through `outbound`. 4 codes from the server, words in the web, German as today and English beside it.
+- `threadId` and `pageId` that nobody reads: remove them, `crates/api` first. The name of the open file is fenced in step 2. The answer that comes in one piece: write it down, not now.
+- Order as before: suites for 0.7.1, weight 2, 8, 9, 7, 4, then this.
+
 ## 27 December, ten o'clock: no, the dialog says "From ..." again, the test stays
 
 - **Answer to your question: it was not on purpose.** Only the side panel leaves the name out, it is part of the app's page. A dialog covers the page and looks like one of the cloud's own, so the name tells who is asking, above all on the app's own page. All other windows of an app still say it.
