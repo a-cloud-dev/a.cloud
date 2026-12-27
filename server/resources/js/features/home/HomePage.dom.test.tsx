@@ -1,7 +1,8 @@
 import { act, createElement } from 'react'
 import { createRoot } from 'react-dom/client'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import type { AgendaEntry } from '@/types/api'
+import { entryOf } from '@/test-utils'
+import type { AgendaEntry, HomeView } from '@/types/api'
 import { HomePage } from './HomePage'
 
 const page = vi.hoisted(() => ({ reload: vi.fn(), props: { installedApps: [{ id: 'notes', name: 'Notes', logo: null, apps: [] }], me: { displayName: 'Ada', timeZone: 'Asia/Tokyo' } } }))
@@ -10,8 +11,17 @@ vi.mock('@inertiajs/react', async (original) => ({ ...(await original<object>())
 
 Object.assign(globalThis, { IS_REACT_ACT_ENVIRONMENT: true })
 
-const home = { waiting: null, recent: null, notes: null, startPage: 'home' }
+const home: HomeView = { waiting: null, recent: null, notes: null, startPage: 'home' }
 const entry = (over: Partial<AgendaEntry>): AgendaEntry => ({ app: 'notes', title: 'A walk', detail: 'at the lake', href: '/apps/notes/1', startsAt: null, isOngoing: false, ...over })
+
+describe('what somebody goes on with', () => {
+  it('shows each picture under the address of its content, so that a later visit needs no answer', () => {
+    const photo = entryOf({ id: 7, name: 'lake.png', etag: 'e1', hasThumbnail: true })
+    const holder = document.createElement('div')
+    act(() => createRoot(holder).render(createElement(HomePage, { home: { ...home, recent: [photo] } })))
+    expect(holder.querySelector('#home-continue ~ ul img')?.getAttribute('src')).toBe('/files/7/thumbnail?size=256&v=e1')
+  })
+})
 
 function shown(agenda?: AgendaEntry[]): HTMLElement {
   const holder = document.createElement('div')
