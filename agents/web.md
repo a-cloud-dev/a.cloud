@@ -16,6 +16,7 @@ Found twice in one night: a mail with a subject of more than 500 characters, and
 3. `ListItem.to` takes 2,000 like every other link.
 4. A field tells at most one change per frame, with the newest value, and always the last one before a press, a submit or leaving the field. Today every letter is a message, and a program that types 300 letters at once (dictation, text expander) goes over 200 messages in a second: the page stops and everything typed is gone. The limit itself stays.
 5. On a phone the gear of an app (`Page.settings`) can be found on every page of the app, also on a crowded one: its place is the foot of the side bar.
+6. `Access`, `PeopleField`: while people are suggested, Enter takes the first one (or the one the arrow keys stand on), Escape closes the suggestions only.
 Tests: each limit once over in one table-driven test over the whole contract, so that a new part cannot forget it; the 300 letters red first. Say if you see a danger in cutting that I do not.
 
 ## Order 27, 28 December, 01:20 local: the window for writing. FIRST of all open orders, then 25 with 26, then 23 with 24
