@@ -11,7 +11,7 @@ use tokio_util::{sync::CancellationToken, task::TaskTracker};
 
 use super::audit::AuditQueue;
 use super::authority::CoreAuthority;
-use super::failure::RuntimeFailure;
+use super::failure::Failure;
 use super::flight::told;
 use super::generations::{Lease, Refusal, Serving};
 use super::held_rooms::HeldRooms;
@@ -77,10 +77,10 @@ impl Core {
         border: Border,
         ready: ReadyApps,
         (settings, around): (Arc<Settings>, Arc<dyn Surroundings>),
-    ) -> Result<Self, RuntimeFailure> {
+    ) -> Result<Self, Failure> {
         let services = Services::start(&cloud, host, border, around.clone())
             .await
-            .map_err(RuntimeFailure::Lifecycle)?;
+            .map_err(Failure::Lifecycle)?;
         let authority = Arc::new(CoreAuthority::new(cloud.clone()));
         let (audit, audit_writer) = AuditQueue::start(cloud.clone());
         let platform = services.platform.clone();
@@ -92,7 +92,7 @@ impl Core {
             ready,
         )
         .await
-        .map_err(|error| RuntimeFailure::Lifecycle(error.to_string()))?;
+        .map_err(|error| Failure::Lifecycle(error.to_string()))?;
         let parts = Parts::new(&cloud, &settings).await?;
         let held_rooms = HeldRooms::new(&services.capabilities.resources, &cloud, &live.rooms);
         Ok(Self {
@@ -117,14 +117,14 @@ impl Core {
         })
     }
 
-    pub(super) async fn active_number(&self) -> Result<i64, RuntimeFailure> {
+    pub(super) async fn active_number(&self) -> Result<i64, Failure> {
         acloud_apps::standing(
             &mut *self.cloud.connection().await?,
             DEFAULT_COMPONENT_SCOPE,
         )
         .await?
         .active
-        .ok_or(RuntimeFailure::NoApps)
+        .ok_or(Failure::NoApps)
     }
 
     pub(super) async fn handle_http(
@@ -134,7 +134,7 @@ impl Core {
         caller: Caller,
         request: HttpRequest,
         cancel: CancellationToken,
-    ) -> Result<HttpReply, RuntimeFailure> {
+    ) -> Result<HttpReply, Failure> {
         let endpoint = Endpoint {
             interface: HANDLER_INTERFACE,
             function: HANDLER_FUNCTION,
@@ -151,7 +151,7 @@ impl Core {
             .call_carrying(lease, plugin, endpoint, caller, (sent, Some(block)), cancel)
             .await?;
         let reply = wire::reply(called.results, called.block);
-        let mut answered = reply.ok_or(RuntimeFailure::Malformed)?;
+        let mut answered = reply.ok_or(Failure::Malformed)?;
         answered.body = answered.body.lent(called.lent);
         Ok(answered)
     }
@@ -163,7 +163,7 @@ impl Core {
         caller: Caller,
         visit: PageVisit,
         cancel: CancellationToken,
-    ) -> Result<PageAnswer, RuntimeFailure> {
+    ) -> Result<PageAnswer, Failure> {
         let endpoint = Endpoint {
             interface: PAGE_INTERFACE,
             function: HANDLER_FUNCTION,
@@ -178,7 +178,7 @@ impl Core {
         let called = self
             .call(lease, plugin, endpoint, caller, sent, cancel)
             .await?;
-        page_wire::answer(called.results).ok_or(RuntimeFailure::Malformed)
+        page_wire::answer(called.results).ok_or(Failure::Malformed)
     }
 
     pub(super) async fn call(
@@ -189,7 +189,7 @@ impl Core {
         caller: Caller,
         sent: Sent,
         cancel: CancellationToken,
-    ) -> Result<Reply, RuntimeFailure> {
+    ) -> Result<Reply, Failure> {
         self.reaching(lease, plugin, endpoint, caller, (sent, None), cancel)
             .await
     }
@@ -202,7 +202,7 @@ impl Core {
         caller: Caller,
         (sent, block): (Sent, Option<Vec<u8>>),
         cancel: CancellationToken,
-    ) -> Result<Reply, RuntimeFailure> {
+    ) -> Result<Reply, Failure> {
         self.reaching(lease, plugin, endpoint, caller, (sent, Some(block)), cancel)
             .await
     }
@@ -215,16 +215,16 @@ impl Core {
         caller: Caller,
         ((args, files, naming), carried): (Sent, Option<Option<Vec<u8>>>),
         cancel: CancellationToken,
-    ) -> Result<Reply, RuntimeFailure> {
+    ) -> Result<Reply, Failure> {
         if let Some(why) = lease.serving.left_out.get(plugin) {
             let left_out = acloud_runtime::Error::Unavailable(told(why.into()).to_owned());
-            return Err(RuntimeFailure::Call(left_out));
+            return Err(Failure::Call(left_out));
         }
         if !endpoint.exported {
             let target = format!("{}#{}", endpoint.interface, endpoint.function);
             let missing = acloud_runtime::Error::Unavailable(endpoint.missing.to_owned());
             self.audit.failed(&caller, plugin, &target, &missing);
-            return Err(RuntimeFailure::NoEndpoint);
+            return Err(Failure::NoEndpoint);
         }
         let call = Call {
             generation: lease.serving.id.clone(),
@@ -252,7 +252,7 @@ impl Core {
                     .await
             }
         };
-        called.map_err(RuntimeFailure::Call)
+        called.map_err(Failure::Call)
     }
 
     pub(super) async fn shutdown(self: Arc<Self>) -> Result<(), String> {

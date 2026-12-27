@@ -12,7 +12,7 @@ use tokio::sync::mpsc::UnboundedSender;
 use tokio_util::sync::CancellationToken;
 
 use super::answer::{PageAnswer, logo_address};
-use super::failure::RuntimeFailure;
+use super::failure::Failure;
 use super::flight::Flight;
 use super::generations::Lease;
 use super::held_rooms::{Decided, Place, StreamPlace};
@@ -25,11 +25,11 @@ impl Core {
         lease: &Lease,
         plugin: &str,
         caller: &Caller,
-    ) -> Result<String, RuntimeFailure> {
+    ) -> Result<String, Failure> {
         let mut c = self.cloud.connection().await?;
         acloud_apps::digest_of(&mut c, caller.scope.as_str(), lease.serving.number, plugin)
             .await?
-            .ok_or(RuntimeFailure::NoEndpoint)
+            .ok_or(Failure::NoEndpoint)
     }
 
     async fn open_page(
@@ -37,7 +37,7 @@ impl Core {
         lease: &Lease,
         plugin: &str,
         caller: &Caller,
-    ) -> Result<(String, ComponentPageRef), RuntimeFailure> {
+    ) -> Result<(String, ComponentPageRef), Failure> {
         let digest = self.digest_of(lease, plugin, caller).await?;
         let entry = EntryRequest {
             caller: caller.clone(),
@@ -53,7 +53,7 @@ impl Core {
             .map_err(denied)?;
         let page = acloud_apps::pages::page(&mut *self.cloud.connection().await?, plugin, &digest)
             .await?
-            .ok_or(RuntimeFailure::NoEndpoint)?;
+            .ok_or(Failure::NoEndpoint)?;
         Ok((digest, page))
     }
 }
@@ -69,11 +69,11 @@ fn entry(caller: &Caller, page: &LivePage) -> EntryRequest {
     }
 }
 
-fn denied(denial: Denial) -> RuntimeFailure {
+fn denied(denial: Denial) -> Failure {
     if denial.is_unavailable && !denial.is_provider_gone {
-        return RuntimeFailure::Stopped;
+        return Failure::Stopped;
     }
-    RuntimeFailure::Call(acloud_runtime::Error::Denied(denial.to_string()))
+    Failure::Call(acloud_runtime::Error::Denied(denial.to_string()))
 }
 
 pub enum Unheld {
@@ -101,7 +101,7 @@ impl super::Engine {
 }
 
 impl Flight {
-    pub async fn logo_of(&self, plugin: &str) -> Result<Option<String>, RuntimeFailure> {
+    pub async fn logo_of(&self, plugin: &str) -> Result<Option<String>, Failure> {
         let found =
             acloud_apps::artwork::logo(&mut *self.core().cloud.connection().await?, plugin).await?;
         Ok(found.map(|file| logo_address(plugin, &file.sha256)))
@@ -116,7 +116,7 @@ impl Flight {
         &self,
         plugin: &str,
         caller: &Caller,
-    ) -> Result<ComponentPageRef, RuntimeFailure> {
+    ) -> Result<ComponentPageRef, Failure> {
         let lease = self.lease().await?;
         let (_, page) = self.core().open_page(&lease, plugin, caller).await?;
         Ok(page)
@@ -127,7 +127,7 @@ impl Flight {
         plugin: &str,
         caller: &Caller,
         bundle_digest: &str,
-    ) -> Result<Vec<u8>, RuntimeFailure> {
+    ) -> Result<Vec<u8>, Failure> {
         let lease = self.lease().await?;
         let core = self.core();
         let (digest, _) = core.open_page(&lease, plugin, caller).await?;
@@ -138,7 +138,7 @@ impl Flight {
             bundle_digest,
         )
         .await?
-        .ok_or(RuntimeFailure::NoEndpoint)
+        .ok_or(Failure::NoEndpoint)
     }
 
     pub async fn may_watch(
@@ -146,7 +146,7 @@ impl Flight {
         plugin: &str,
         caller: &Caller,
         subjects: &[&LiveSubject],
-    ) -> Result<Vec<bool>, RuntimeFailure> {
+    ) -> Result<Vec<bool>, Failure> {
         let lease = self.lease().await?;
         let core = self.core();
         core.open_page(&lease, plugin, caller).await?;
@@ -166,7 +166,7 @@ impl Flight {
                 .resources
                 .may_watch(watcher, subject)
                 .await;
-            allowed.push(may.map_err(|_| RuntimeFailure::Stopped)?);
+            allowed.push(may.map_err(|_| Failure::Stopped)?);
         }
         Ok(allowed)
     }
@@ -211,7 +211,7 @@ impl Flight {
         plugin: &str,
         caller: &Caller,
         (kind, id): (&str, &str),
-    ) -> Result<(String, RoomRights), RuntimeFailure> {
+    ) -> Result<(String, RoomRights), Failure> {
         let lease = self.lease().await?;
         let core = self.core();
         let (digest, page) = core.open_page(&lease, plugin, caller).await?;
@@ -228,7 +228,7 @@ impl Flight {
         let zone = caller.zone.as_str();
         let rights = room_rights_from(resources, zone, watcher, &digest, (kind, id))
             .await
-            .map_err(|_| RuntimeFailure::Stopped)?;
+            .map_err(|_| Failure::Stopped)?;
         Ok((version, rights))
     }
 
@@ -237,7 +237,7 @@ impl Flight {
         plugin: &str,
         caller: Caller,
         visit: PageVisit,
-    ) -> Result<PageAnswer, RuntimeFailure> {
+    ) -> Result<PageAnswer, Failure> {
         let lease = self.lease().await?;
         let cancel = CancellationToken::new();
         let answer = self
@@ -256,11 +256,11 @@ mod tests {
     #[test]
     fn a_right_that_could_not_be_looked_up_is_not_refused() {
         let unknown = denied(Denial::unavailable("no database"));
-        assert!(matches!(unknown, RuntimeFailure::Stopped), "{unknown}");
+        assert!(matches!(unknown, Failure::Stopped), "{unknown}");
 
         for refused in [Denial::new("no right"), Denial::provider_gone("off")] {
             let failure = denied(refused);
-            assert!(matches!(failure, RuntimeFailure::Call(_)), "{failure}");
+            assert!(matches!(failure, Failure::Call(_)), "{failure}");
         }
     }
 }

@@ -3,7 +3,7 @@ use acloud_plugins::package::TOOLS_SCOPE;
 use acloud_runtime::{Authorizer, Caller, Digest, EntryRequest, PluginId, Val};
 use tokio_util::sync::CancellationToken;
 
-use super::failure::RuntimeFailure;
+use super::failure::Failure;
 use super::flight::Flight;
 use super::running::{CALL_TIMEOUT, Endpoint};
 
@@ -69,7 +69,7 @@ fn outcome(results: &[Val]) -> Option<Result<ToolAnswer, ToolFailure>> {
 }
 
 impl Flight {
-    pub async fn offering_apps(&self, caller: &Caller) -> Result<Vec<OfferingApp>, RuntimeFailure> {
+    pub async fn offering_apps(&self, caller: &Caller) -> Result<Vec<OfferingApp>, Failure> {
         let lease = self.lease().await?;
         let core = self.core();
         let apps = acloud_apps::offering_apps(
@@ -101,7 +101,7 @@ impl Flight {
         plugin: &str,
         caller: Caller,
         (name, input): (String, String),
-    ) -> Result<Result<ToolAnswer, ToolFailure>, RuntimeFailure> {
+    ) -> Result<Result<ToolAnswer, ToolFailure>, Failure> {
         let lease = self.lease().await?;
         let endpoint = Endpoint {
             interface: TOOLS_INTERFACE,
@@ -124,6 +124,6 @@ impl Flight {
                 cancel,
             )
             .await?;
-        outcome(&called.results).ok_or(RuntimeFailure::Malformed)
+        outcome(&called.results).ok_or(Failure::Malformed)
     }
 }

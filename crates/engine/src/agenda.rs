@@ -5,7 +5,7 @@ use acloud_runtime::{Authorizer, Caller, Digest, EntryRequest, PluginId, Val};
 use futures_util::future::join_all;
 use tokio_util::sync::CancellationToken;
 
-use super::failure::RuntimeFailure;
+use super::failure::Failure;
 use super::flight::Flight;
 use super::generations::Lease;
 use super::running::Endpoint;
@@ -76,11 +76,7 @@ fn items(plugin: &str, results: &[Val]) -> Result<Vec<AgendaItem>, String> {
 }
 
 impl Flight {
-    pub async fn agenda(
-        &self,
-        caller: &Caller,
-        day: Day,
-    ) -> Result<Vec<AgendaItem>, RuntimeFailure> {
+    pub async fn agenda(&self, caller: &Caller, day: Day) -> Result<Vec<AgendaItem>, Failure> {
         let lease = self.lease().await?;
         let serving = &lease.serving;
         let mut asked: Vec<&String> = serving

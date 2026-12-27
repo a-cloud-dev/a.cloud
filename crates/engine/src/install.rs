@@ -11,7 +11,7 @@ use acloud_platform::fail_overdue_mail;
 use bytes::Bytes;
 use futures_util::stream;
 
-use super::failure::RuntimeFailure;
+use super::failure::Failure;
 use super::generations::Serving;
 use super::platform::SchemaFailure;
 use super::running::Core;
@@ -52,7 +52,7 @@ impl Core {
         app: Install,
         operator: &Operator,
         turn_on: bool,
-    ) -> Result<Generation, RuntimeFailure> {
+    ) -> Result<Generation, Failure> {
         let app = compressed(app).await?;
         let blob_hash = hash_of(&app.code);
         let capabilities = requested(&app);
@@ -99,7 +99,7 @@ impl Core {
         (install, planned): (&ComponentInstall<'_>, &ComponentPlan),
         prepared: &Serving,
         is_first: bool,
-    ) -> Result<Generation, RuntimeFailure> {
+    ) -> Result<Generation, Failure> {
         let by = operator.by(&self.cloud);
         let again = acloud_apps::plan(&self.cloud.base, install, &by).await?;
         let is_same = again.graph == planned.graph;
@@ -116,7 +116,7 @@ impl Core {
         install: &ComponentInstall<'_>,
         planned: &ComponentPlan,
         by: &By<'_>,
-    ) -> Result<Generation, RuntimeFailure> {
+    ) -> Result<Generation, Failure> {
         let mut tx = self.cloud.base.begin();
         let (generation, returned) = acloud_apps::install(&mut tx, install, planned, by).await?;
         settle(&mut tx, &returned).await?;
@@ -128,7 +128,7 @@ impl Core {
         &self,
         (app, operator): (&Install, &Operator),
         first: Option<&ComponentStaging<'_>>,
-    ) -> Result<(), RuntimeFailure> {
+    ) -> Result<(), Failure> {
         let schema = match (&app.code, first) {
             (Code::New(_), None) => Schema::Package {
                 manifest: &app.manifest,
@@ -161,7 +161,7 @@ impl Core {
         &self,
         staging: &ComponentStaging<'_>,
         operator: &Operator,
-    ) -> Result<(), RuntimeFailure> {
+    ) -> Result<(), Failure> {
         let by = operator.by(&self.cloud);
         let mut tx = self.cloud.base.begin();
         match acloud_apps::stage(&mut tx, staging, &by).await {
@@ -174,7 +174,7 @@ impl Core {
         }
     }
 
-    async fn keep(&self, app: &Install) -> Result<(), RuntimeFailure> {
+    async fn keep(&self, app: &Install) -> Result<(), Failure> {
         let code = unstored(app);
         let artwork = app.artwork.iter().flatten().map(|(_, bytes)| bytes);
         for bytes in code.into_iter().chain(artwork).chain(&app.page_files) {
@@ -188,21 +188,21 @@ impl Core {
     }
 }
 
-async fn settle(tx: &mut Tx, returned: &Returned) -> Result<(), RuntimeFailure> {
+async fn settle(tx: &mut Tx, returned: &Returned) -> Result<(), Failure> {
     if let Some(app) = returned.app() {
         fail_overdue_mail(tx, app).await?;
     }
     Ok(())
 }
 
-async fn compressed(mut app: Install) -> Result<Install, RuntimeFailure> {
+async fn compressed(mut app: Install) -> Result<Install, Failure> {
     let Some(page) = app.page.take() else {
         return Ok(app);
     };
     let files = std::mem::take(&mut app.page_files);
     let (page, page_files) = tokio::task::spawn_blocking(move || precompressed(page, files))
         .await
-        .map_err(|_| RuntimeFailure::Stopped)?;
+        .map_err(|_| Failure::Stopped)?;
     Ok(Install {
         page: Some(page),
         page_files,

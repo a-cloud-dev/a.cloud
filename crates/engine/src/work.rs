@@ -11,7 +11,7 @@ use acloud_runtime::{
 use futures_util::FutureExt;
 use tokio_util::sync::CancellationToken;
 
-use super::failure::RuntimeFailure;
+use super::failure::Failure;
 use super::flight::Flight;
 use super::generations::Lease;
 use super::running::Core;
@@ -163,7 +163,7 @@ impl Core {
             .map_err(|error| error.to_string())
     }
 
-    pub(super) async fn current_lease(&self) -> Result<Lease, RuntimeFailure> {
+    pub(super) async fn current_lease(&self) -> Result<Lease, Failure> {
         let active = self.active_number().await?;
         match self.leased(active) {
             Some(lease) => Ok(lease),
@@ -171,7 +171,7 @@ impl Core {
         }
     }
 
-    async fn attempt(&self, delivery: &Delivery) -> Result<Result<(), String>, RuntimeFailure> {
+    async fn attempt(&self, delivery: &Delivery) -> Result<Result<(), String>, Failure> {
         let lease = self.current_lease().await?;
         Ok(match self.run_handler(&lease, delivery).await {
             Ok(found) => self.settle(delivery, found).await,
@@ -179,7 +179,7 @@ impl Core {
         })
     }
 
-    async fn deliver(&self, delivery: &Delivery) -> Result<(), RuntimeFailure> {
+    async fn deliver(&self, delivery: &Delivery) -> Result<(), Failure> {
         let capabilities = &self.services.capabilities;
         let outcome = match contained(self.attempt(delivery)).await {
             Ok(attempted) => attempted?,
@@ -212,7 +212,7 @@ impl Core {
         busy
     }
 
-    async fn claim_one(&self) -> Result<Option<Delivery>, RuntimeFailure> {
+    async fn claim_one(&self) -> Result<Option<Delivery>, Failure> {
         let mut running = self.running.lock().await;
         let total: i64 = running.values().sum();
         if total >= AT_ONCE || self.retiring.is_closed() {
@@ -276,7 +276,7 @@ impl Core {
 }
 
 impl Flight {
-    pub(super) async fn deliver_work(&self) -> Result<(), RuntimeFailure> {
+    pub(super) async fn deliver_work(&self) -> Result<(), Failure> {
         let now = now_micros();
         let host = &self.core.services.capabilities;
         self.core
@@ -289,10 +289,10 @@ impl Flight {
             .await
     }
 
-    async fn look_for_work(&self, now: i64) -> Result<(), RuntimeFailure> {
+    async fn look_for_work(&self, now: i64) -> Result<(), Failure> {
         match self.lease().await {
             Ok(_) => {}
-            Err(RuntimeFailure::NoApps) => return Ok(()),
+            Err(Failure::NoApps) => return Ok(()),
             Err(error) => return Err(error),
         }
         let core = &self.core;

@@ -2,7 +2,7 @@ use acloud_platform::PluginBlob;
 use acloud_runtime::{Authorizer, Caller, Digest, EntryRequest, Naming, PluginId, Val};
 use tokio_util::sync::CancellationToken;
 
-use super::failure::RuntimeFailure;
+use super::failure::Failure;
 use super::flight::Flight;
 use super::running::{CALL_TIMEOUT, Endpoint, SERVE_INTERFACE};
 use super::wire::{Answer, answer, field, header, header_value, named, record};
@@ -92,7 +92,7 @@ impl Flight {
         plugin: &str,
         caller: Caller,
         mut request: ServedRequest,
-    ) -> Result<ServedReply, RuntimeFailure> {
+    ) -> Result<ServedReply, Failure> {
         let lease = self.lease().await?;
         let endpoint = Endpoint {
             interface: SERVE_INTERFACE,
@@ -114,7 +114,7 @@ impl Flight {
             .core()
             .call_carrying(&lease, plugin, endpoint, caller, (sent, block), cancel)
             .await?;
-        let mut answered = reply(called.results, called.block).ok_or(RuntimeFailure::Malformed)?;
+        let mut answered = reply(called.results, called.block).ok_or(Failure::Malformed)?;
         answered.body = answered.body.lent(called.lent);
         Ok(answered)
     }

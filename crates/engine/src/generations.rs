@@ -11,7 +11,7 @@ use bytes::Bytes;
 use tokio_util::task::{TaskTracker, task_tracker::TaskTrackerToken};
 
 use super::agenda::SHELL_INTERFACE;
-use super::failure::RuntimeFailure;
+use super::failure::Failure;
 use super::running::{Core, HANDLER_INTERFACE, PAGE_INTERFACE, SERVE_INTERFACE};
 use acloud_core::iam::Operator;
 
@@ -78,7 +78,7 @@ impl Core {
             })
     }
 
-    pub(super) async fn synchronize(&self) -> Result<Lease, RuntimeFailure> {
+    pub(super) async fn synchronize(&self) -> Result<Lease, Failure> {
         let _loading = self.loading.lock().await;
         loop {
             let active = self.active_number().await?;
@@ -90,7 +90,7 @@ impl Core {
             let is_refused =
                 |r: Refusal| r.number == active && r.at.elapsed() < RETRY_REFUSED_AFTER;
             if self.refusal().is_some_and(is_refused) {
-                return Err(RuntimeFailure::NotServing);
+                return Err(Failure::NotServing);
             }
             let loaded = self.load(active).await;
             let _switching = self.switching.lock().await;
@@ -98,13 +98,13 @@ impl Core {
             match loaded {
                 Ok(serving) if is_current => {
                     self.install(serving);
-                    return self.leased(active).ok_or(RuntimeFailure::NotServing);
+                    return self.leased(active).ok_or(Failure::NotServing);
                 }
                 Ok(serving) => self.retire(Arc::new(serving)),
                 Err(error) if is_current => {
                     tracing::error!(generation = active, %error, "component generation refused");
                     self.refuse(active, &error);
-                    return Err(RuntimeFailure::NotServing);
+                    return Err(Failure::NotServing);
                 }
                 Err(_) => {}
             }
@@ -115,7 +115,7 @@ impl Core {
         &self,
         switch: Switch,
         operator: &Operator,
-    ) -> Result<Generation, RuntimeFailure> {
+    ) -> Result<Generation, Failure> {
         let number = self.next_number().await?;
         let graph = self.intended(&switch, operator).await?;
         let prepared = self.prepare(number, &graph, None).await?;
@@ -149,7 +149,7 @@ impl Core {
         (switch, operator): (&Switch, &Operator),
         graph: &Graph,
         prepared: &Serving,
-    ) -> Result<(), RuntimeFailure> {
+    ) -> Result<(), Failure> {
         let is_same = self.intended(switch, operator).await? == *graph;
         self.require_unchanged(prepared.number, is_same, switch.expected_revision)
             .await?;
@@ -183,13 +183,9 @@ impl Core {
         Ok(generation)
     }
 
-    async fn intended(
-        &self,
-        switch: &Switch,
-        operator: &Operator,
-    ) -> Result<Graph, RuntimeFailure> {
+    async fn intended(&self, switch: &Switch, operator: &Operator) -> Result<Graph, Failure> {
         let conflict = |actual| {
-            RuntimeFailure::Component(ComponentError::Conflict {
+            Failure::Component(ComponentError::Conflict {
                 expected: switch.expected_revision,
                 actual,
             })
@@ -222,14 +218,14 @@ impl Core {
         }
     }
 
-    async fn load(&self, number: i64) -> Result<Serving, RuntimeFailure> {
+    async fn load(&self, number: i64) -> Result<Serving, Failure> {
         let generation = acloud_apps::generation(
             &mut *self.cloud.connection().await?,
             DEFAULT_COMPONENT_SCOPE,
             Which::Number(number),
         )
         .await?
-        .ok_or(RuntimeFailure::NotServing)?;
+        .ok_or(Failure::NotServing)?;
         self.prepare(number, &generation.graph, None).await
     }
 
@@ -238,7 +234,7 @@ impl Core {
         number: i64,
         graph: &Graph,
         unstored: Option<(&ArtifactRef, &Bytes)>,
-    ) -> Result<Serving, RuntimeFailure> {
+    ) -> Result<Serving, Failure> {
         let asked_for = unstored.map(|(artifact, _)| artifact.plugin.as_str());
         let mut kept = self.serving_already(graph).await?;
         kept.retain(|plugin| Some(plugin.as_str()) != asked_for);
@@ -256,7 +252,7 @@ impl Core {
                 kept,
             })
             .await
-            .map_err(RuntimeFailure::Prepare)?;
+            .map_err(Failure::Prepare)?;
         let left_out = prepared
             .iter()
             .filter_map(|app| Some((app.plugin.as_str().to_owned(), app.left_out.clone()?)))
@@ -312,7 +308,7 @@ impl Core {
         });
     }
 
-    fn refuse(&self, number: i64, error: &RuntimeFailure) {
+    fn refuse(&self, number: i64, error: &Failure) {
         *self.refusal.lock().unwrap_or_else(PoisonError::into_inner) = Some(Refusal {
             number,
             reason: error.to_string(),
@@ -327,7 +323,7 @@ impl Core {
             .clone()
     }
 
-    pub(super) async fn status(&self) -> Result<Status, RuntimeFailure> {
+    pub(super) async fn status(&self) -> Result<Status, Failure> {
         let mut c = self.cloud.connection().await?;
         let active =
             acloud_apps::generation(&mut c, DEFAULT_COMPONENT_SCOPE, Which::Active).await?;

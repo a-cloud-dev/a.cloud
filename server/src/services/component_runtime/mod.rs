@@ -11,11 +11,12 @@ mod installations;
 
 use around::Around;
 
+pub(crate) use acloud_engine::Failure as RuntimeFailure;
 pub(crate) use acloud_engine::{
     AgendaItem, Answer, Content, Decided, Engine, Flight, HttpReply, HttpRequest, PageAnswer,
-    PageAsked, PageVisit, PendingMigration, Place, Presentation, RuntimeFailure, SchemaFailure,
-    ServedReply, ServedRequest, ShownFile, ShownPage, Source, Status, StreamPlace, Switch, Target,
-    ToolFailure, Unheld, Visitor, Watched, logo_address,
+    PageAsked, PageVisit, PendingMigration, Place, Presentation, SchemaFailure, ServedReply,
+    ServedRequest, ShownFile, ShownPage, Source, Status, StreamPlace, Switch, Target, ToolFailure,
+    Unheld, Visitor, Watched, logo_address,
 };
 pub(crate) use headers::{RefusedResponse, forwarded_headers, response_headers};
 pub(crate) use installations::{Asked, Installation, Installations, Outcome, Verdict, within};

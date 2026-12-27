@@ -7,7 +7,7 @@ use acloud_platform::{Border, Host, LiveFeeds, Outward};
 use acloud_runtime::ReadyApps;
 use tokio::sync::{Mutex, RwLock, watch};
 
-use super::failure::RuntimeFailure;
+use super::failure::Failure;
 use super::generations::Status;
 use super::parts;
 use super::platform::PendingMigration;
@@ -47,7 +47,7 @@ impl Engine {
         live: LiveFeeds,
         border: Border,
         ready: ReadyApps,
-    ) -> Result<(), RuntimeFailure> {
+    ) -> Result<(), Failure> {
         {
             let mut state = self.state.lock().await;
             match &*state {
@@ -63,7 +63,7 @@ impl Engine {
         Ok(())
     }
 
-    pub async fn stop(&self) -> Result<(), RuntimeFailure> {
+    pub async fn stop(&self) -> Result<(), Failure> {
         let mut result = {
             let _drained = self.drain.write().await;
             let mut state = self.state.lock().await;
@@ -90,7 +90,7 @@ impl Engine {
             .as_ref()
             .ok_or_else(|| lifecycle("shutdown result is absent"))?
             .clone()
-            .map_err(|error| RuntimeFailure::Lifecycle(error.to_string()))
+            .map_err(|error| Failure::Lifecycle(error.to_string()))
     }
 
     pub async fn keep_parts(&self, outward: Arc<Outward>) {
@@ -114,18 +114,15 @@ impl Engine {
         }
     }
 
-    pub async fn deliver_work(&self) -> Result<(), RuntimeFailure> {
+    pub async fn deliver_work(&self) -> Result<(), Failure> {
         self.flight().await?.deliver_work().await
     }
 
-    pub async fn status(&self) -> Result<Status, RuntimeFailure> {
+    pub async fn status(&self) -> Result<Status, Failure> {
         self.flight().await?.core.status().await
     }
 
-    pub async fn pending(
-        &self,
-        order: &[ArtifactRef],
-    ) -> Result<Vec<PendingMigration>, RuntimeFailure> {
+    pub async fn pending(&self, order: &[ArtifactRef]) -> Result<Vec<PendingMigration>, Failure> {
         Ok(self.flight().await?.core.services.pending(order).await?)
     }
 
@@ -154,12 +151,12 @@ impl Engine {
             Err(error) => Err(error),
         };
         match outcome {
-            Ok(()) | Err(RuntimeFailure::NoApps | RuntimeFailure::NotServing) => {}
+            Ok(()) | Err(Failure::NoApps | Failure::NotServing) => {}
             Err(error) => tracing::error!(%error, "cannot load the active component generation"),
         }
     }
 }
 
-fn lifecycle(what: &str) -> RuntimeFailure {
-    RuntimeFailure::Lifecycle(format!("component runtime {what}"))
+fn lifecycle(what: &str) -> Failure {
+    Failure::Lifecycle(format!("component runtime {what}"))
 }

@@ -2,11 +2,11 @@ use acloud_apps::{ArtifactRef, ComponentError, DEFAULT_COMPONENT_SCOPE, Graph, W
 use acloud_runtime::{Artifact, Digest, PluginId};
 use bytes::Bytes;
 
-use super::failure::RuntimeFailure;
+use super::failure::Failure;
 use super::running::Core;
 
 impl Core {
-    pub(super) async fn next_number(&self) -> Result<i64, RuntimeFailure> {
+    pub(super) async fn next_number(&self) -> Result<i64, Failure> {
         let mut c = self.cloud.connection().await?;
         let standing = acloud_apps::standing(&mut c, DEFAULT_COMPONENT_SCOPE).await?;
         Ok(standing.active.unwrap_or(0) + 1)
@@ -17,22 +17,19 @@ impl Core {
         number: i64,
         is_same: bool,
         expected: i64,
-    ) -> Result<(), RuntimeFailure> {
+    ) -> Result<(), Failure> {
         let mut c = self.cloud.connection().await?;
         let standing = acloud_apps::standing(&mut c, DEFAULT_COMPONENT_SCOPE).await?;
         if is_same && standing.active.unwrap_or(0) + 1 == number {
             return Ok(());
         }
-        Err(RuntimeFailure::Component(ComponentError::Conflict {
+        Err(Failure::Component(ComponentError::Conflict {
             expected,
             actual: standing.revision,
         }))
     }
 
-    pub(super) async fn serving_already(
-        &self,
-        graph: &Graph,
-    ) -> Result<Vec<PluginId>, RuntimeFailure> {
+    pub(super) async fn serving_already(&self, graph: &Graph) -> Result<Vec<PluginId>, Failure> {
         let number = acloud_apps::standing(
             &mut *self.cloud.connection().await?,
             DEFAULT_COMPONENT_SCOPE,
@@ -61,7 +58,7 @@ impl Core {
         &self,
         order: &[ArtifactRef],
         unstored: Option<(&ArtifactRef, &Bytes)>,
-    ) -> Result<Vec<Artifact>, RuntimeFailure> {
+    ) -> Result<Vec<Artifact>, Failure> {
         let stored: Vec<_> = order
             .iter()
             .filter(|member| unstored.is_none_or(|(new, _)| new != *member))
@@ -86,15 +83,15 @@ impl Core {
         if artifacts.len() == order.len() {
             Ok(artifacts)
         } else {
-            Err(RuntimeFailure::Corrupt)
+            Err(Failure::Corrupt)
         }
     }
 
-    pub(super) async fn read_blob(&self, hash: &str) -> Result<Bytes, RuntimeFailure> {
+    pub(super) async fn read_blob(&self, hash: &str) -> Result<Bytes, Failure> {
         let limit = acloud_runtime::Limits::default().max_component_bytes as u64;
         let payload = self.cloud.blobs.start(hash, limit + 1).await?;
         if blake3::hash(&payload).to_hex().as_str() != hash {
-            return Err(RuntimeFailure::Corrupt);
+            return Err(Failure::Corrupt);
         }
         Ok(payload.into())
     }

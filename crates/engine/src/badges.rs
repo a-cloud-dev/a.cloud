@@ -8,7 +8,7 @@ use tokio::time::timeout;
 use tokio_util::sync::CancellationToken;
 
 use super::agenda::SHELL_INTERFACE;
-use super::failure::RuntimeFailure;
+use super::failure::Failure;
 use super::flight::Flight;
 use super::running::Endpoint;
 
@@ -26,7 +26,7 @@ fn count(results: &[Val]) -> Option<u32> {
 }
 
 impl Flight {
-    pub async fn counting(&self) -> Result<Vec<String>, RuntimeFailure> {
+    pub async fn counting(&self) -> Result<Vec<String>, Failure> {
         let lease = self.lease().await?;
         Ok(lease.serving.shell_plugins.iter().cloned().collect())
     }
@@ -35,7 +35,7 @@ impl Flight {
         &self,
         caller: &Caller,
         only: Option<&str>,
-    ) -> Result<BTreeMap<String, u32>, RuntimeFailure> {
+    ) -> Result<BTreeMap<String, u32>, Failure> {
         let counting = self.counting().await?;
         let served = &self.core().cloud.served;
         let table = served.table(DEFAULT_COMPONENT_SCOPE).await?;
@@ -65,7 +65,7 @@ impl Flight {
         Some((page.plugin.clone(), shown))
     }
 
-    async fn ask(&self, caller: &Caller, plugin: &str) -> Result<u32, RuntimeFailure> {
+    async fn ask(&self, caller: &Caller, plugin: &str) -> Result<u32, Failure> {
         let lease = self.lease().await?;
         let endpoint = Endpoint {
             interface: SHELL_INTERFACE,
@@ -81,6 +81,6 @@ impl Flight {
             .core()
             .call(&lease, plugin, endpoint, caller.clone(), nothing, cancel)
             .await?;
-        count(&called.results).ok_or(RuntimeFailure::Malformed)
+        count(&called.results).ok_or(Failure::Malformed)
     }
 }

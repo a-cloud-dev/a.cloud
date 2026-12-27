@@ -24,7 +24,7 @@ use futures_util::future::join_all;
 use tokio::task::JoinHandle;
 use tokio_util::{sync::CancellationToken, task::TaskTracker};
 
-use super::failure::RuntimeFailure;
+use super::failure::Failure;
 use super::generations::Serving;
 use super::running::Core;
 use super::surroundings::{Ports, Settings};
@@ -279,7 +279,7 @@ impl Core {
         self.parts.review(&self.cloud).await
     }
 
-    pub(super) async fn try_new_parts(&self, next: &Serving) -> Result<(), RuntimeFailure> {
+    pub(super) async fn try_new_parts(&self, next: &Serving) -> Result<(), Failure> {
         let current = self.serving_now();
         for plugin in &next.permanent {
             let is_serving = current
@@ -300,7 +300,7 @@ impl Core {
                 }
                 Err(error) => {
                     let reason = format!("the permanent part of {plugin} does not begin: {error}");
-                    return Err(RuntimeFailure::Prepare(Error::Incompatible(reason)));
+                    return Err(Failure::Prepare(Error::Incompatible(reason)));
                 }
             }
         }

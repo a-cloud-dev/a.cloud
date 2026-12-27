@@ -34,7 +34,7 @@ pub use answer::{
 pub use changes::Changes;
 pub use engine::Engine;
 use engine::State;
-pub use failure::RuntimeFailure;
+pub use failure::Failure;
 pub use flight::Flight;
 pub use generations::{Lease, Status, Switch, Target};
 pub use held_rooms::{Decided, Place, StreamPlace};

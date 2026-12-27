@@ -5,7 +5,7 @@ use acloud_runtime::Absence;
 use tokio::sync::OwnedRwLockReadGuard;
 use tokio_util::sync::CancellationToken;
 
-use super::failure::RuntimeFailure;
+use super::failure::Failure;
 use super::generations::Lease;
 use super::running::Core;
 use super::surroundings::apart;
@@ -27,14 +27,14 @@ pub(super) const fn told(why: Absence) -> &'static str {
 }
 
 impl Engine {
-    pub async fn flight(&self) -> Result<Flight, RuntimeFailure> {
+    pub async fn flight(&self) -> Result<Flight, Failure> {
         let guard = self.drain.clone().read_owned().await;
         match &*self.state.lock().await {
             State::Running(core) => Ok(Flight {
                 core: core.clone(),
                 _guard: Arc::new(guard),
             }),
-            _ => Err(RuntimeFailure::Stopped),
+            _ => Err(Failure::Stopped),
         }
     }
 }
@@ -44,7 +44,7 @@ impl Flight {
         &self.core
     }
 
-    pub async fn lease(&self) -> Result<Lease, RuntimeFailure> {
+    pub async fn lease(&self) -> Result<Lease, Failure> {
         let active = self.core.active_number().await?;
         if let Some(lease) = self.core.leased(active) {
             return Ok(lease);
@@ -53,7 +53,7 @@ impl Flight {
         let around = self.core.around.clone();
         apart(&*around, async move { flight.core.synchronize().await })
             .await
-            .map_err(|_| RuntimeFailure::Stopped)?
+            .map_err(|_| Failure::Stopped)?
     }
 
     pub async fn works_without(&self, plugin: &str) -> Vec<String> {
@@ -79,7 +79,7 @@ impl Flight {
         plugin: &str,
         caller: acloud_runtime::Caller,
         request: HttpRequest,
-    ) -> Result<HttpReply, RuntimeFailure> {
+    ) -> Result<HttpReply, Failure> {
         let lease = self.lease().await?;
         let cancel = CancellationToken::new();
         self.core

@@ -4,7 +4,7 @@ use acloud_base::rights::{noting_rights, settle};
 use acloud_platform::{ApprovedServer, NewSecret, purge_app};
 use acloud_rights::Error as CapabilityError;
 
-use super::failure::RuntimeFailure;
+use super::failure::Failure;
 use super::generations::Switch;
 use super::surroundings::{Lost, apart};
 use super::{Engine, Flight};
@@ -17,13 +17,13 @@ pub struct Changes {
 }
 
 impl Engine {
-    pub async fn changes(&self, operator: Operator) -> Result<Changes, RuntimeFailure> {
+    pub async fn changes(&self, operator: Operator) -> Result<Changes, Failure> {
         let flight = self.flight().await?;
         Ok(Changes { flight, operator })
     }
 }
 
-impl From<Lost> for RuntimeFailure {
+impl From<Lost> for Failure {
     fn from(_: Lost) -> Self {
         Self::Stopped
     }
@@ -56,7 +56,7 @@ impl Changes {
         .unwrap_or_else(|_| Err(Lost.into()))
     }
 
-    pub async fn switch(&self, switch: Switch) -> Result<Generation, RuntimeFailure> {
+    pub async fn switch(&self, switch: Switch) -> Result<Generation, Failure> {
         self.made(|changes| async move {
             let core = &changes.flight.core;
             core.switch(switch, &changes.operator).await
@@ -64,11 +64,7 @@ impl Changes {
         .await
     }
 
-    pub async fn install(
-        &self,
-        install: Install,
-        turn_on: bool,
-    ) -> Result<Generation, RuntimeFailure> {
+    pub async fn install(&self, install: Install, turn_on: bool) -> Result<Generation, Failure> {
         self.made(|changes| async move {
             let core = &changes.flight.core;
             core.install_app(install, &changes.operator, turn_on).await

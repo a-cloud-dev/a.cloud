@@ -3,7 +3,7 @@ use std::sync::{Arc, PoisonError};
 
 use acloud_runtime::Absence;
 
-use super::failure::RuntimeFailure;
+use super::failure::Failure;
 use super::generations::Serving;
 use super::running::Core;
 
@@ -36,7 +36,7 @@ impl Core {
             return;
         }
         match self.synchronize().await {
-            Ok(_) | Err(RuntimeFailure::NotServing) => {}
+            Ok(_) | Err(Failure::NotServing) => {}
             Err(error) => tracing::warn!(%error, "an app that is ready could not be taken in"),
         }
     }
