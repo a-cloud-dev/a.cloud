@@ -12,7 +12,21 @@ function isAction(session: Session, child: Child): boolean {
   return node?.type === 'Button'
 }
 
-export const footFrom = (session: Session, ids: readonly Child[]): number => ids.findLastIndex((id) => !isAction(session, id)) + 1
+const footFrom = (session: Session, ids: readonly Child[]): number => ids.findLastIndex((id) => !isAction(session, id)) + 1
+
+const QUIET: ReadonlySet<string> = new Set(['Text', 'Hotkey', 'Dialog', 'CommandPicker', 'FilePicker', 'Toast', 'Print'])
+
+export function windowFoot(session: Session, ids: readonly Child[]): ReadonlySet<Child> {
+  const foot = new Set<Child>()
+  let rowed = false
+  for (const id of ids.toReversed()) {
+    const type = typeof id === 'string' ? undefined : session.node(id)?.type
+    if (isAction(session, id) || (type === 'Row' && !rowed)) foot.add(id)
+    else if (type === undefined || !QUIET.has(type)) break
+    rowed ||= type === 'Row'
+  }
+  return foot
+}
 
 export function footed(session: Session, ids: readonly Child[], drawn: ReactNode[]): ReactNode[] {
   const from = footFrom(session, ids)

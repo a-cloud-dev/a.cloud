@@ -10,6 +10,7 @@ import { insertText } from '../commands/insert'
 import { insertImageBlock } from '../commands/image'
 import type { RichEngine } from '../engine/richEngine'
 import { Surface } from '../engine/Surface'
+import { ToolsFrame, type Room } from '../ToolsFrame'
 import { tNow } from '@/i18n'
 import styles from '../richtext.module.css'
 import { TableControls } from '../table/TableControls'
@@ -26,7 +27,7 @@ const FOCUS_DELAY_MS = 80
 
 export type Attached = { url: string; name: string; mime: string }
 
-type Props = {
+type Props = Room & {
   rich: RichEngine
   editable: boolean
   notice?: ReactNode
@@ -45,7 +46,7 @@ async function fitted(file: File): Promise<{ width: number; height: number }> {
   return { width: Math.round(size.width * scale), height: Math.round(size.height * scale) }
 }
 
-export function RichEditor({ rich, editable, notice, sources = {}, feed, compact = false, accept, attach, onComment, blocks }: Props) {
+export function RichEditor({ rich, editable, notice, sources = {}, feed, compact = false, accept, attach, onComment, blocks, fills = false, tools }: Props) {
   const picker = useRef<HTMLInputElement>(null)
   const { engine, triggers } = rich
   const openSession = useSessionGuard(engine, editable)
@@ -90,17 +91,17 @@ export function RichEditor({ rich, editable, notice, sources = {}, feed, compact
     view.dispatch(view.state.tr.setSelection(TextSelection.create(view.state.doc, to)))
   }
   return (
-    <div data-typing-area={editable || undefined} className={cn(styles.root, compact && styles.compact)}>
-      {editable ? (
-        <div className={cn('sticky z-10 mb-3 border-b border-border bg-background py-1', compact ? 'top-0' : 'top-toolbar')}>
-          <Toolbar engine={engine} actions={actions} onLink={() => setDialog('link')} />
-          {notice}
-        </div>
-      ) : null}
-      <div className="relative">
-        <Surface engine={engine} />
+    <div data-typing-area={editable || undefined} className={cn(styles.root, 'flex flex-col', compact && styles.compact, fills && cn(styles.fills, 'grow'))}>
+      <div className={cn('relative', fills && 'flex grow flex-col')}>
+        <Surface engine={engine} className={cn(fills && 'flex grow flex-col')} />
         {editable ? <TableControls engine={engine} /> : null}
       </div>
+      {editable ? (
+        <ToolsFrame fills={fills} tools={tools} className={cn('sticky py-1', tools === 'below' ? 'bottom-0 mt-3' : cn('mb-3', compact ? 'top-0' : 'top-toolbar'))}>
+          <Toolbar engine={engine} actions={actions} onLink={() => setDialog('link')} />
+          {notice}
+        </ToolsFrame>
+      ) : null}
       {editable || onComment ? <FormatBar engine={engine} editable={editable} onLink={() => (editable ? setDialog('link') : undefined)} onComment={onComment ? comment : undefined} /> : null}
       {editable && attach ? <FilePicker ref={picker} accept={accept} onFiles={upload} /> : null}
       {editable ? <TriggerMenus engine={engine} store={triggers} actions={actions} sources={sources} feed={feed} blocks={blocks} /> : null}
