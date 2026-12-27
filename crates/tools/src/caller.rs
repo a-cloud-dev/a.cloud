@@ -84,14 +84,12 @@ impl Caller<'_> {
         Ok(page.items)
     }
 
-    pub(crate) async fn found(
+    async fn within(
         &self,
         (text, types): (&str, &[String]),
+        is_dir: Option<bool>,
         most: u16,
     ) -> Result<Vec<Entry>, Refused> {
-        if text.trim().is_empty() {
-            return Ok(Vec::new());
-        }
         let granted = match self.who {
             Who::Key(_) => self.roots().await?,
             Who::Person(_) => Vec::new(),
@@ -102,10 +100,26 @@ impl Caller<'_> {
                 Who::Key(_) => Within::Below(&granted),
                 Who::Person(_) => Within::Everything,
             },
-            is_dir: (!types.is_empty()).then_some(false),
+            is_dir,
             types,
         };
         self.listed(Of::Matching(&search), most).await
+    }
+
+    pub(crate) async fn found(
+        &self,
+        (text, types): (&str, &[String]),
+        most: u16,
+    ) -> Result<Vec<Entry>, Refused> {
+        if text.trim().is_empty() {
+            return Ok(Vec::new());
+        }
+        let is_dir = (!types.is_empty()).then_some(false);
+        self.within((text, types), is_dir, most).await
+    }
+
+    pub(crate) async fn changed(&self, most: u16) -> Result<Vec<Entry>, Refused> {
+        self.within(("", &[]), Some(false), most).await
     }
 }
 
