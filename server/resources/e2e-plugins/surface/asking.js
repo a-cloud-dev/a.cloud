@@ -1,5 +1,5 @@
 const ENTRIES = [
-  { id: 'edit', label: 'Edit' },
+  { id: 'edit', label: 'Edit', keys: 'e' },
   { id: 'today', label: 'Today', checked: true },
   { id: 'remove', label: 'Delete', danger: true },
 ]
@@ -76,6 +76,17 @@ export default function asking(surface) {
     event.preventDefault()
     void menu(event).then(say, failed)
   })
-  document.body.append(board, output)
+  const row = document.createElement('div')
+  row.textContent = 'Row'
+  row.style.cssText = 'height:80px'
+  row.addEventListener('click', () => say('clicked'))
+  surface.onHold(row, (event) => {
+    row.textContent = 'Row, held'
+    void menu(event).then(say, failed)
+  })
+  const forged = { bubbles: true, isPrimary: true, pointerId: 7, pointerType: 'touch', clientX: 5, clientY: 5 }
+  row.dispatchEvent(new PointerEvent('pointerdown', forged))
+  setTimeout(() => row.dispatchEvent(new PointerEvent('pointerup', forged)), 700)
+  document.body.append(row, board, output)
   menu({ x: 1, y: 1 }).then(say, failed)
 }

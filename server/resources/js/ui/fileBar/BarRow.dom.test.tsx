@@ -70,6 +70,24 @@ test('on a page the name of the app and the word of the main action go before th
   expect([...holder.querySelectorAll('button')].map((button) => button.getAttribute('aria-label') ?? button.textContent)).toEqual(['Today', 'Week', 'New', 'More'])
 })
 
+test('on a phone the first sign at the start of a file stays within reach', async () => {
+  const signs: BarAction[] = [{ id: 'undo', label: 'Undo', icon: 'undo' }, { id: 'redo', label: 'Redo', icon: 'redo' }]
+  const holder = document.body.appendChild(document.createElement('div'))
+  const root = createRoot(holder)
+  end = () => {
+    act(() => root.unmount())
+    holder.remove()
+  }
+  const target = { state: createFileState(), press: () => undefined }
+  const draw = (of: 'file' | 'page') => act(async () => root.render(<BarRow of={of} target={target} start={signs} end={[]} content="" phone lead={null} name={() => null} field={null} lens={null} rest={[]}>{null}</BarRow>))
+  const names = () => [...holder.querySelectorAll('button')].map((button) => button.getAttribute('aria-label'))
+
+  await draw('file')
+  expect(names()).toEqual(['Undo', 'More'])
+  await draw('page')
+  expect(names()).toEqual(['More'])
+})
+
 test('only a word that opens a choice has the arrow', async () => {
   await shown(4)
   const signs = [...document.querySelectorAll('button')].filter((button) => button.textContent !== '').map((button) => [button.textContent, button.querySelectorAll('svg').length])

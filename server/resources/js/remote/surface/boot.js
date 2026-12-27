@@ -210,7 +210,7 @@
       return { x: at instanceof Event ? at.clientX : at.x, y: at instanceof Event ? at.clientY : at.y, width: 0, height: 0 }
     }
 
-    const byKey = (at) => at instanceof Element || at instanceof KeyboardEvent || (at instanceof MouseEvent && (at.type === 'contextmenu' ? at.button !== 2 : at.detail === 0))
+    const byKey = (at) => at instanceof Element || at instanceof KeyboardEvent || (at instanceof MouseEvent && (at.type === 'contextmenu' ? at.button !== 2 : at.detail === 0 && !at.pointerType))
 
     paint(init.theme)
     addEventListener('keydown', (event) => {
@@ -238,6 +238,7 @@
       onMessage: listen('message'),
       onFocus: listen('focus'),
       menu: (entries, { at, label }) => choose({ t: 'menu', anchor: anchorOf(at), keyboard: byKey(at), label, entries }),
+      onHold,
       dialog: ({ title, description, confirm, danger, columns, fields, tabs, errors }) => choose({ t: 'dialog', title, description, confirm, danger, columns, fields, tabs, errors }),
       open: (address) => reach({ t: 'open', address }),
       download: (name, blob) => reach({ t: 'download', name, blob }),

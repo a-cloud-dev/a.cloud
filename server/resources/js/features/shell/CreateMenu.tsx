@@ -7,75 +7,61 @@ import { Menu, type MenuEntry } from '@/ui/Menu'
 import { RoundAction } from '@/ui/RoundAction'
 import { SplitAction } from '@/ui/SplitAction'
 
-type Creating = { primary: AppPrimary | null; entries: MenuEntry[] }
+type Creating = { label: string; primary: AppPrimary | null; entries: readonly MenuEntry[]; all: readonly MenuEntry[] }
 
 function useCreating(): Creating {
-  const { primary } = useAppBar()
-  const contributed = useContributedNewEntries()
-  return { primary, entries: contributed.filter((entry) => entry.kind !== 'separator') }
+  const t = useT()
+  const { primary: main } = useAppBar()
+  const kinds = main?.entries
+  const primary = kinds ? null : main
+  const entries = [...(kinds ?? []), ...useContributedNewEntries().filter((entry) => entry.kind !== 'separator')]
+  const all = primary ? [{ id: 'primary', label: primary.label, icon: primary.icon, disabled: primary.disabled, onSelect: primary.run }, ...entries] : entries
+  return { label: kinds && main ? main.label : t('shell.new'), primary, entries, all }
 }
 
-const allOf = ({ primary, entries }: Creating): MenuEntry[] => (primary ? [{ id: 'primary', label: primary.label, icon: primary.icon, disabled: primary.disabled, onSelect: primary.run }, ...entries] : entries)
-
 export function CreateMenu({ short = false }: { short?: boolean }) {
-  const t = useT()
-  const all = allOf(useCreating())
+  const { label, all } = useCreating()
   if (all.length === 0) return null
   return (
     <Menu
       align="end"
       entries={all}
       trigger={
-        <Button variant="filled" icon={PlusIcon} square={short} aria-label={t('shell.new')}>
-          {short ? null : t('shell.new')}
+        <Button variant="filled" icon={PlusIcon} square={short} aria-label={label}>
+          {short ? null : label}
         </Button>
       }
     />
   )
 }
 
-const CORNER = 'absolute right-4 bottom-4 z-10'
-
 export function RoundCreate() {
-  const t = useT()
-  const creating = useCreating()
-  const { primary, entries } = creating
-  const all = allOf(creating)
+  const { label, primary, entries, all } = useCreating()
   if (all.length === 0) return null
-  if (primary && entries.length === 0) return <RoundAction icon={primary.icon} label={primary.label} disabled={primary.disabled} onClick={primary.run} className={CORNER} />
-  return <Menu align="end" entries={all} trigger={<RoundAction icon={PlusIcon} label={t('shell.new')} className={CORNER} />} />
+  const isOne = primary !== null && entries.length === 0
+  const round = <RoundAction icon={isOne ? primary.icon : PlusIcon} label={isOne ? primary.label : label} disabled={isOne && primary.disabled} onClick={isOne ? primary.run : undefined} className="absolute right-4 bottom-4 z-10" />
+  return isOne ? round : <Menu align="end" entries={all} trigger={round} />
 }
 
-export const useHasCreate = (): boolean => allOf(useCreating()).length > 0
-
-function StripCreate({ primary, entries }: Creating) {
-  const t = useT()
-  const plus = <Button variant="filled" square icon={PlusIcon} aria-label={primary?.label ?? t('shell.new')} title={primary?.label} disabled={primary?.disabled} onClick={primary?.run} />
-  if (!primary) return entries.length === 0 ? null : <div className="flex justify-center"><Menu entries={entries} trigger={plus} /></div>
-  return (
-    <div className="flex flex-col items-center gap-1">
-      {plus}
-      {entries.length === 0 ? null : <Menu entries={entries} trigger={<IconButton small icon={ChevronDownIcon} label={t('shell.new.more')} />} />}
-    </div>
-  )
-}
+export const useHasCreate = (): boolean => useCreating().all.length > 0
 
 export function SideCreate({ strip = false }: { strip?: boolean }) {
   const t = useT()
-  const { primary, entries } = useCreating()
-  if (strip) return <StripCreate primary={primary} entries={entries} />
-  if (!primary) {
-    if (entries.length === 0) return null
-    return (
-      <Menu
-        entries={entries}
-        trigger={
-          <Button variant="filled" icon={PlusIcon} align="start" block>
-            {t('shell.new')}
-          </Button>
-        }
-      />
-    )
-  }
-  return <SplitAction icon={primary.icon} label={primary.label} disabled={primary.disabled} onClick={primary.run} entries={entries} />
+  const { label, primary, entries, all } = useCreating()
+  if (all.length === 0) return null
+  if (primary && !strip) return <SplitAction icon={primary.icon} label={primary.label} disabled={primary.disabled} onClick={primary.run} entries={entries} />
+  const name = primary?.label ?? label
+  const button = (
+    <Button variant="filled" icon={PlusIcon} square={strip} align="start" block={!strip} aria-label={name} title={primary?.label} disabled={primary?.disabled} onClick={primary?.run}>
+      {strip ? null : name}
+    </Button>
+  )
+  const created = primary ? button : <Menu entries={entries} trigger={button} />
+  if (!strip) return created
+  return (
+    <div className="flex flex-col items-center gap-1">
+      {created}
+      {primary && entries.length > 0 ? <Menu entries={entries} trigger={<IconButton small icon={ChevronDownIcon} label={t('shell.new.more')} />} /> : null}
+    </div>
+  )
 }

@@ -42,6 +42,7 @@ import {
   RemoteFilePicker,
   RemoteNameField,
   RemotePeopleField,
+  RemoteSelectionBar,
   RemoteSurface,
   RemoteTable,
   RemoteTitleField,
@@ -278,6 +279,8 @@ function DrawnNode({ session, id }: { session: Session; id: number }): ReactNode
       return <RemotePeopleField session={session} node={node} />
     case 'NameField':
       return <RemoteNameField session={session} node={node} />
+    case 'SelectionBar':
+      return <RemoteSelectionBar session={session} node={node}>{children}</RemoteSelectionBar>
     case 'Surface':
       return <RemoteSurface session={session} node={node} />
     case 'FileField':

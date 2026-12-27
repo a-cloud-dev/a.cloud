@@ -90,6 +90,18 @@ debug = "line-tables-only"
 [profile.dev.package."*"]
 debug = false
 
+[profile.dev.package.sha2]
+opt-level = 3
+
+[profile.dev.package.sha1]
+opt-level = 3
+
+[profile.dev.package.md-5]
+opt-level = 3
+
+[profile.dev.package.blake3]
+opt-level = 3
+
 [profile.dev.package.bcrypt]
 opt-level = 3
 

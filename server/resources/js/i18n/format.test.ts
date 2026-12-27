@@ -1,18 +1,18 @@
 import { describe, expect, test } from 'vitest'
-import { formatBytes, formatModified, formatPercent, toApiTime, toDate } from './format'
+import { formatModified, formatPercent, formatterFor, toApiTime, toDate } from './format'
 import { detectLocale } from './detect'
 
-describe('formatBytes', () => {
+describe('sizes', () => {
   test('uses decimal steps and locale separators', () => {
-    expect(formatBytes(0, 'en')).toBe('0 B')
-    expect(formatBytes(1536, 'en')).toBe('1.5 kB')
-    expect(formatBytes(1536, 'de')).toBe('1,5 kB')
-    expect(formatBytes(5e9, 'en')).toBe('5 GB')
-    expect(formatBytes(90_009, 'en')).toBe('90 kB')
+    expect(formatterFor('en').bytes(0)).toBe('0 B')
+    expect(formatterFor('en').bytes(1536)).toBe('1.5 kB')
+    expect(formatterFor('de').bytes(1536)).toBe('1,5 kB')
+    expect(formatterFor('en').bytes(5e9)).toBe('5 GB')
+    expect(formatterFor('en').bytes(90_009)).toBe('90 kB')
   })
 
   test('drops decimals for large values', () => {
-    expect(formatBytes(250_000_000, 'en')).toBe('250 MB')
+    expect(formatterFor('en').bytes(250_000_000)).toBe('250 MB')
   })
 })
 

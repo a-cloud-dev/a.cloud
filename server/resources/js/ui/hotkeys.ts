@@ -98,6 +98,12 @@ const NAMED_KEYS: Partial<Record<string, { mac: string; other: string }>> = {
   escape: { mac: 'Esc', other: 'Esc' },
   arrows: { mac: ' ← → ↑ ↓', other: '← → ↑ ↓' },
   delete: { mac: '⌫', other: 'Del' },
+  up: { mac: '↑', other: '↑' },
+  down: { mac: '↓', other: '↓' },
+  left: { mac: '←', other: '←' },
+  right: { mac: '→', other: '→' },
+  tab: { mac: '⇥', other: 'Tab' },
+  space: { mac: '␣', other: 'Space' },
 }
 
 function shownKey(part: string, mac: boolean): string {

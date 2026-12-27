@@ -5,7 +5,7 @@ import type { LucideIcon } from './Icon'
 import { Menu, type MenuEntry } from './Menu'
 import { Button as Base } from './shadcn/button'
 
-type Props = { icon?: LucideIcon; label: string; disabled?: boolean; onClick: () => void; entries: readonly MenuEntry[] }
+type Props = { icon?: LucideIcon; label: string; disabled?: boolean; onClick?: () => void; entries: readonly MenuEntry[] }
 
 export function SplitAction({ icon, label, disabled, onClick, entries }: Props) {
   const t = useT()
