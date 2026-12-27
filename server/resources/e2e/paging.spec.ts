@@ -79,6 +79,32 @@ test('a long folder opens with its first page and loads the rest down to its las
   await expect(page.getByRole('grid')).toHaveAttribute('aria-rowcount', String(COUNT + 1))
 })
 
+test('who scrolls on while the next rows arrive is not taken back', async ({ page }) => {
+  await seedBigFolder(page)
+  await expect(row(page, 'f00000.txt')).toBeVisible()
+  const place = await page.evaluate(async () => {
+    const box = document.querySelector('[role=grid]')?.closest('[scroll-region]')
+    if (!box) return null
+    const before = box.scrollHeight
+    const frame = () => new Promise((done) => requestAnimationFrame(done))
+    const scrolledOn = new Promise<number>((done) => {
+      const watch = new MutationObserver(() => {
+        if (box.scrollHeight === before) return
+        watch.disconnect()
+        box.scrollTop += 1000
+        done(box.scrollTop)
+      })
+      watch.observe(box, { subtree: true, childList: true, attributes: true })
+    })
+    box.scrollTop = before
+    const wanted = await scrolledOn
+    for (let count = 0; count < 5; count += 1) await frame()
+    return { wanted, stands: box.scrollTop }
+  })
+  expect(place?.wanted).toBeGreaterThan(1000)
+  expect(place?.stands).toBe(place?.wanted)
+})
+
 test('rename, star and delete on a later page show at once and stay right', async ({ page }) => {
   await seedBigFolder(page)
   await scrollTo(page, 'zz-report-3.pdf')
