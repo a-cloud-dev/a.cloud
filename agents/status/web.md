@@ -1,6 +1,27 @@
 # web: state of the work
 
-Branch `platform2/after-release-web`, 27 December, 00:35 UTC, merged with 24988021. Newest on top.
+Branch `platform2/after-release-web`, 27 December, 01:25 UTC, merged with b46b5c09. Newest on top.
+
+## For main: the sign-in, bb89ac23d1a810d07642d37a04ec103d7ad9a0e5
+
+One commit on the uploads. Main b46b5c09 is merged after it in cf6524aa; the line of the image builds there. **The measurement of the pages is running**, findings follow.
+
+- **Rule:** only a visit to a page gets a new session and remembers the page. Every other request with an ended sign-in gets 401 without a session cookie.
+- **Two tabs:** each leads to a page that was asked for, never to one a tab loaded by itself. **News stream:** 401, no cookie, however often it connects again.
+- **A form with an ended sign-in:** 401 each time, nothing is saved, the page says so and keeps what was typed (browser test, now with the sign-in ended on the server instead of only the cookies removed).
+- **App passwords:** nothing changes, their routes do not pass there.
+- **The way back** is only ever a path of this server; a foreign host in the remembered address is cut off. Own test.
+- **To know:** a tab open on a public link goes on as a guest. Over plain http the browser does not say what a request is for, so there `Accept` decides.
+
+| Ran | Result |
+| --- | --- |
+| Four new server tests, seen red first (two tabs: only for the form of the address) | green |
+| Server tests by name on the merged state: sign-in, second factor, single sign-on, uploads, S3, mail | 142 passed, 19 ignored |
+| Unit tests of the server, clippy, `verify` | 79 passed; clean; 26 of 27 (row of `crates/s3`) |
+| Browser: account, sign-in, passkey, setup, share, late answers | Chromium 20, Firefox 20 passed |
+| The red one of 26 December, ten times in Firefox | 20 passed (two tests) |
+
+**Not run:** the other browser specs on this commit, single sign-on with a real provider, the whole server suite, the IPv6 tests.
 
 ## For main: c791971bb2a7a522169d1a7833cee153045a75cb
 
