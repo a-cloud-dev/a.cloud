@@ -1,6 +1,20 @@
 # web: state of the work
 
-Branch `platform2/kit-fields`, 27 December, with main 6d1679b8e. Newest on top. (`platform2/assistant` and `platform2/page-weight` are done.)
+Branch `platform2/kit-apps` (and `sdk/kit-apps`), 27 December, on the tip of `platform2/kit-fields`; main does not hold step 1 yet. Newest on top. (`platform2/assistant` and `platform2/page-weight` are done.)
+
+## Step 3, first hand-over: parts 2, 8, 9, 10, 15, 16. **ea1f6c178** here, **6021450** on `sdk/kit-apps`, kit 0.108.0 at level 107
+
+- **2 Dialog that asks:** `confirm={{ label, danger, disabled }}` and `onConfirm`; a.cloud draws both buttons. Enter in a field confirms, a `Form` inside keeps its own Enter.
+- **8 `useAct`:** `run`, `ask`, `busy`, `message`, `say`. For no connection, signed out, no right, gone and a fault it says the sentences a.cloud has, en and de. The same change asked twice at once is sent once. `error` of `useForm` now also says that the form could not be sent.
+- **9 `useFormat`:** `fill`, `count`, `many`, `when`, `size`. a.cloud uses the same two functions from the kit now, so an app cannot show another size or date than Files; its own copies are gone.
+- **10 `useFound`:** only the newest question is answered. It does not wait by itself: the fields of a.cloud already do.
+- **15 Menu of a surface:** `keys` on an entry, also of the page element `Menu`. **`surface.onHold`:** after half a second the element has `data-held`, **the menu opens when the finger is lifted.** Only then does a browser count it as an act of the person, so the check of the cloud is untouched and no surface gets a new way to open something.
+- **16 Keys that are only told:** `Hotkey` without `onPress`, any key; with `group` for a heading behind `?` (added by me, Chat has 50 keys in four groups). Such a key never leaves the surface.
+- **Red first:** 16 tests of the kit and 4 of a.cloud. The long press with three deliberate faults: forged events accepted, told before the lift, focus not taken. Each made the test red.
+- **Weight:** `plugins/View` 384.0 → 384.7 of 385 KB, so **0.7 of the 6 KB**. `files/Folder` 295.4 → 295.6 of 300. No limit raised.
+- **Ran:** kit 349 tests; web 1,915, and those of `remote` and `ui` once more after a last small change; `surface-asking` in Chromium, Firefox, WebKit; `surface.spec`, `surface-writing`, `surface-tempted`, `standing`, `pagesearch` in Chromium; Rust: `component_http::surface` (4) and the three of `plugin_surface`, because the start script of a surface is now two files; clippy of `acloud`; `verify` 28 of 28.
+- **Did not run:** the long press outside Chromium (the tests cannot hold a finger down in the other two, 2 skipped) and on a real phone, above all an iPhone; all other browser suites and Rust tests.
+- **For you to know:** `eslint.config.js` leaves out the new `surface/hold.js` as it does `boot.js`. The guide said `useCall` answers `{ value, errors }`; it is `{ data, errors }`, corrected. Your packed kit needs `LiveRoom.last` and this one together.
 
 ## Step 2, what the kit lacks for the five apps: `agents/kit-for-apps.md`, one page, no code
 
