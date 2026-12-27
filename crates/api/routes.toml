@@ -257,6 +257,7 @@ instance = "InstanceInfo"
 
 "PUT /admin/search/settings" = { input = "UpdateSearchEmbeddings", returns = "redirect back; a remote endpoint is refused with a field error unless confirmRemote is true, the confirmation and its author are recorded and audited, what apps store (kind plugin) stays excluded unless listed in kinds; rerank switches the reranker", access = "admin", trail = { action = "search.embeddings.configure", by = "core" } }
 "POST /admin/search/backfill" = { returns = "redirect back; starts the backfill of all existing files unless one is running; the worker queues it in batches of 1,000 and waits while more than 5,000 jobs are pending; settings.backfill shows queued of total and the source in progress", access = "admin", caller = "admin search page, button Index everything", trail = { action = "admin.search.backfill", object = "settings" } }
+"POST /admin/search/retry" = { returns = "redirect back; every search job that was given up gets its tries again", access = "admin", caller = "health page, button Try again", trail = { action = "admin.search.retry", object = "settings" } }
 
 [streams]
 "GET /news/stream" = { returns = "server sent events that only say there is news for the signed-in person, so the page reads its notices again, and to whoever installed a development edition of an app that its open page is out of date; ends with the session", access = "session", caller = "the shell of every page" }

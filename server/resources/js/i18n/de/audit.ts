@@ -177,6 +177,8 @@ export const deAudit = {
   'audit.sentence.admin.network.open': '{actor} hat alle Beschränkungen nach Netzzone aufgehoben',
   'audit.action.admin.search.backfill': 'Suchindexierung gestartet',
   'audit.sentence.admin.search.backfill': '{actor} hat die Suchindexierung gestartet',
+  'audit.action.admin.search.retry': 'Aufgegebene Suchaufträge erneut versucht',
+  'audit.sentence.admin.search.retry': '{actor} hat die Suche Aufgegebenes erneut versuchen lassen',
   'audit.action.admin.team_folder.create': 'Teamordner erstellt',
   'audit.sentence.admin.team_folder.create': '{actor} hat den Teamordner „{object}“ erstellt',
   'audit.action.admin.team_folder.update': 'Teamordner geändert',

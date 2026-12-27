@@ -127,6 +127,15 @@ pub struct SearchEmbeddingSettings {
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize, TS)]
 #[ts(export, export_to = "api.ts")]
 #[serde(rename_all = "camelCase")]
+pub struct SearchGivenUp {
+    pub reason: String,
+    #[ts(type = "number")]
+    pub count: i64,
+}
+
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize, TS)]
+#[ts(export, export_to = "api.ts")]
+#[serde(rename_all = "camelCase")]
 pub struct SearchBacklog {
     #[ts(type = "number")]
     pub pending: i64,

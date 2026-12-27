@@ -1,7 +1,8 @@
-use acloud_api::{HealthCheckView, HealthFact, HealthStatus};
+use acloud_api::{HealthCheckView, HealthFact, HealthStatus, SearchGivenUp};
 use acloud_core::Cloud;
 use acloud_core::health::{self, Check, Status};
 use acloud_render::Protection;
+use acloud_search::given_up;
 use axum::http::HeaderMap;
 use laravel::config::Section;
 use laravel::inertia::{self, Page};
@@ -45,7 +46,7 @@ pub(crate) async fn show(
     Ok(inertia::render(
         "admin/Health",
         lazy_page(
-            &["checks"],
+            &["checks", "givenUp"],
             check_data(
                 Cloud::clone(&cloud),
                 cloud_config.data_dir.clone(),
@@ -72,7 +73,20 @@ async fn check_data(
     found.push(probes::version());
     let checks: Vec<HealthCheckView> = found.iter().map(view).collect();
 
-    Ok(json!({ "checks": checks }))
+    let given_up = given_up_jobs(&cloud).await?;
+
+    Ok(json!({ "checks": checks, "givenUp": given_up }))
+}
+
+async fn given_up_jobs(cloud: &Cloud) -> Result<Vec<SearchGivenUp>> {
+    let found = given_up(&mut *cloud.base.connection().await?).await?;
+    Ok(found
+        .into_iter()
+        .map(|one| SearchGivenUp {
+            reason: one.reason,
+            count: one.count,
+        })
+        .collect())
 }
 
 fn compiler(problem: Option<String>) -> Check {

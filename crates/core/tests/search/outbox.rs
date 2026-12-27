@@ -1,5 +1,5 @@
 use acloud_search::testing::{claim, fail};
-use acloud_search::{Kind, Op, Ref, backlog, touch};
+use acloud_search::{GivenUp, Kind, Op, Ref, backlog, given_up, touch, try_again};
 use sqlx::PgPool;
 
 use crate::kit::*;
@@ -246,7 +246,7 @@ const GIVEN_UP: &str = "UPDATE search_outbox SET attempts = 100, last_error = 'b
 const BOTH_LANES: &str = "SELECT search_touch(1::smallint, $1, 1::smallint, lane::smallint, 0)
     FROM generate_series(0, 1) AS lane";
 
-async fn given_up(w: &World, id: i64) {
+async fn give_up_on(w: &World, id: i64) {
     for statement in [BOTH_LANES, GIVEN_UP] {
         sqlx::query(statement)
             .bind(id)
@@ -280,7 +280,7 @@ async fn indexed_file(w: &World) -> (i64, i64) {
 async fn new_content_gets_new_tries_after_a_job_was_given_up(db: PgPool) {
     let w = world(db);
     let (alice, id) = indexed_file(&w).await;
-    given_up(&w, id).await;
+    give_up_on(&w, id).await;
 
     let root = root_id(&w, alice).await;
     file(&w, alice, root, "stuck.txt", "newword").await;
@@ -294,7 +294,7 @@ async fn new_content_gets_new_tries_after_a_job_was_given_up(db: PgPool) {
 async fn a_deleted_file_leaves_the_index_after_a_job_was_given_up(db: PgPool) {
     let w = world(db);
     let (alice, id) = indexed_file(&w).await;
-    given_up(&w, id).await;
+    give_up_on(&w, id).await;
 
     w.cloud.files().trash(alice, id).await.unwrap();
     w.cloud.files().purge(alice, id).await.unwrap();
@@ -307,7 +307,7 @@ async fn a_deleted_file_leaves_the_index_after_a_job_was_given_up(db: PgPool) {
 async fn a_trashed_file_leaves_the_index_after_a_job_was_given_up(db: PgPool) {
     let w = world(db);
     let (alice, id) = indexed_file(&w).await;
-    given_up(&w, id).await;
+    give_up_on(&w, id).await;
 
     w.cloud.files().trash(alice, id).await.unwrap();
     index(&w).await;
@@ -342,4 +342,43 @@ async fn a_change_leaves_the_claim_and_the_count_of_a_running_job(db: PgPool) {
     .await
     .unwrap();
     assert_eq!(rows, [(Some("busy".to_owned()), 3), (None, 0)]);
+}
+
+const STUCK: &str = "UPDATE search_outbox SET attempts = $2, last_error = $3, run_after = 0
+    WHERE ref_id = $1";
+
+async fn stuck(w: &World, id: i64, attempts: i32, reason: Option<&str>) {
+    queue(w, id, Op::Upsert).await;
+    sqlx::query(STUCK)
+        .bind(id)
+        .bind(attempts)
+        .bind(reason)
+        .execute(&w.db)
+        .await
+        .unwrap();
+}
+
+#[sqlx::test]
+async fn given_up_jobs_are_counted_by_reason_and_get_their_tries_again(db: PgPool) {
+    let w = world(db);
+    stuck(&w, 1, 10, None).await;
+    stuck(&w, 2, 10, Some("storage failure")).await;
+    stuck(&w, 3, 12, Some("storage failure")).await;
+    stuck(&w, 4, 3, Some("database failure")).await;
+    let mut c = w.db.acquire().await.unwrap();
+    let counted = |found: Vec<GivenUp>| -> Vec<(String, i64)> {
+        let pairs = found.into_iter().map(|one| (one.reason, one.count));
+        pairs.collect()
+    };
+
+    let found = counted(given_up(&mut c).await.unwrap());
+    let again = try_again(&mut c).await.unwrap();
+
+    assert_eq!(
+        found,
+        [("storage failure".to_owned(), 2), (String::new(), 1)]
+    );
+    assert_eq!(again, 3);
+    assert_eq!(backlog(&mut c).await.unwrap().dead, 0);
+    assert_eq!(claim(&w.cloud.base, "one", 10).await.unwrap().len(), 4);
 }

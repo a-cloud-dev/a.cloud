@@ -1,5 +1,5 @@
 import { router } from '@inertiajs/react'
-import type { HealthCheckView } from '@/types/api'
+import type { HealthCheckView, SearchGivenUp } from '@/types/api'
 import { useFormat, useT } from '@/i18n'
 import { Button } from '@/ui/Button'
 import { Empty } from '@/ui/Empty'
@@ -8,10 +8,11 @@ import { StatusChip } from '@/ui/kit'
 import { Card } from '@/ui/Card'
 import { Toolbar } from '@/ui/Toolbar'
 import { useListKeys } from '@/ui/hooks/useListKeys'
+import { GivenUp } from './GivenUp'
 import { SIGNALS, knownId, messageOf, needsAttention, paramsOf } from './model'
 import { RefreshCwIcon } from 'lucide-react'
 
-function Row({ check }: { check: HealthCheckView }) {
+function Row({ check, givenUp }: { check: HealthCheckView; givenUp: SearchGivenUp[] }) {
   const t = useT()
   const format = useFormat()
   const id = knownId(check.id)
@@ -31,16 +32,17 @@ function Row({ check }: { check: HealthCheckView }) {
           <span className="text-muted-foreground">{t(messageOf(id, 'fix'))}</span>
         </p>
       ) : null}
+      {id === 'search' ? <GivenUp jobs={givenUp} /> : null}
     </li>
   )
 }
 
-export function HealthView({ checks }: { checks: HealthCheckView[] }) {
+export function HealthView({ checks, givenUp = [] }: { checks: HealthCheckView[]; givenUp?: SearchGivenUp[] }) {
   const t = useT()
   useListKeys()
   const attention = checks.filter((check) => needsAttention(check.status)).length
   const recheck = (
-    <Button icon={RefreshCwIcon} onClick={() => router.reload({ only: ['checks'] })}>
+    <Button icon={RefreshCwIcon} onClick={() => router.reload({ only: ['checks', 'givenUp'] })}>
       {t('admin.health.recheck')}
     </Button>
   )
@@ -55,7 +57,7 @@ export function HealthView({ checks }: { checks: HealthCheckView[] }) {
         <Card flush>
           <ul aria-label={t('admin.health.title')} className="m-0 list-none p-0">
             {checks.map((check) => (
-              <Row key={check.id} check={check} />
+              <Row key={check.id} check={check} givenUp={givenUp} />
             ))}
           </ul>
         </Card>
