@@ -8,6 +8,7 @@ import type { Signal } from '@/ui/theme/signal'
 import { dismissSnackbar, notify } from '@/ui/dom/snackbar'
 import { Menu, type MenuEntry } from '@/ui/Menu'
 import { MenuButton } from '@/ui/MenuButton'
+import { shownKeys } from '@/ui/fileBar/entries'
 import { PLUGIN_ICON_GLYPHS } from '@/ui/pluginIcons'
 import { useDraft } from './draft.ts'
 import { sends, type PartProps } from './part.ts'
@@ -29,7 +30,7 @@ const leadOf = ({ icon, signal, signalLabel }: MenuItem) => (signal ? <MenuDot s
 export function menuEntries(props: Pick<PropsOf<'Menu'>, 'items'>, select: (item: MenuItem) => void): MenuEntry[] {
   return props.items.flatMap<MenuEntry>((item) => [
     ...(item.separator ? [{ kind: 'separator' as const, id: `${item.id}:separator` }] : []),
-    { id: item.id, label: item.label, icon: leadOf(item), submenu: item.items && menuEntries({ items: item.items }, select), danger: item.danger, checked: item.checked, disabled: item.disabled, onSelect: () => select(item) },
+    { id: item.id, label: item.label, icon: leadOf(item), submenu: item.items && menuEntries({ items: item.items }, select), danger: item.danger, shortcut: shownKeys(item.keys), checked: item.checked, disabled: item.disabled, onSelect: () => select(item) },
   ])
 }
 

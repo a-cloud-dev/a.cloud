@@ -1,5 +1,5 @@
 import { describe, expect, test } from 'vitest'
-import { formatMoment } from './moment'
+import { formatMoment } from '@a-cloud/ui/moment'
 
 const now = new Date('2027-01-03T12:00:00Z')
 

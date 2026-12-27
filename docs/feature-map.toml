@@ -1003,7 +1003,8 @@ status = "done"
 endpoints = []
 tests = ["server/resources/js/ui/hotkeys.test.ts::shortcuts read as symbols on a Mac and as words elsewhere", "server/resources/js/ui/hotkeys.dom.test.tsx::a waiting sequence wins over a single key with its last letter", "server/resources/js/ui/hotkeys.dom.test.tsx::a single key that also begins a sequence waits for the second key", "server/resources/js/ui/hotkeys.dom.test.tsx::a one-letter key does nothing in %s",
   "server/resources/js/ui/hotkeys.test.ts::undo and redo are told apart by shift, and plus is a key of its own",
-  "server/resources/js/ui/HotkeyHelp.dom.test.tsx::two keys that do the same share a row, and a key that is only told runs nothing"]
+  "server/resources/js/ui/HotkeyHelp.dom.test.tsx::two keys that do the same share a row, and a key that is only told runs nothing",
+  "server/resources/js/remote/host/dialogAsks.dom.test.tsx::a key without an action is told under its heading and stays with the surface"]
 [feature.ui]
 route = "/home"
 control = "Press ? or choose Keyboard shortcuts in the avatar menu"
@@ -1618,6 +1619,9 @@ tests = [
   "server/resources/js/remote/host/rowKeys.dom.test.tsx::Tab comes in at the selected row, and a row that goes leaves the list a stop",
   "server/resources/js/remote/host/rowKeys.dom.test.tsx::Shift with an arrow still moves a row, the arrow alone goes to its neighbour",
   "server/resources/js/remote/host/actions.dom.test.tsx::a menu entry shows its colour with a name and opens further entries",
+  "server/resources/js/remote/host/dialogAsks.dom.test.tsx::has the button it names and Cancel in the words of a.cloud",
+  "server/resources/js/remote/host/dialogAsks.dom.test.tsx::confirms with Enter in a field, not while its button is off",
+  "server/resources/js/remote/host/dialogAsks.dom.test.tsx::leaves a form inside it to that form",
   "server/resources/js/remote/host/moves.dom.test.tsx::is at once elsewhere on a board too",
   "server/resources/js/remote/host/lists.dom.test.tsx::takes a dragged row into an empty list",
   "server/resources/js/remote/host/lists.dom.test.tsx::takes every checked row along",
@@ -1725,6 +1729,8 @@ tests = [
   "server/resources/e2e-plugins/surface-asking.spec.ts::nothing opens while a dialog of the cloud is open",
   "server/resources/e2e-plugins/surface-asking.spec.ts::a surface asks with the dialog of the cloud and gets typed values",
   "server/resources/e2e-plugins/surface-asking.spec.ts::a dialog with tabs takes lengths, mixed values, a suggestion and a colour, by the keyboard too",
+  "server/resources/e2e-plugins/surface-asking.spec.ts::a long press opens the menu once the finger is lifted, and nothing else does",
+  "server/resources/js/remote/host/surfaceAsk.dom.test.tsx::an entry of a menu shows the key that does the same",
   "server/resources/js/remote/host/surfaceDialog.dom.test.tsx::says of a mixed selection that it differs, and leaves it alone until it is touched",
   "server/resources/js/remote/host/surfaceDialog.dom.test.tsx::turns what is typed into the unit of the field, by the language",
   "server/resources/js/remote/host/surfaceDialog.dom.test.tsx::brings a wrong field on a hidden tab to the front",

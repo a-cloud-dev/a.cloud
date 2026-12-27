@@ -1,5 +1,5 @@
 import type { Mark } from '@a-cloud/ui/marks'
-import { formatMoment } from '@/i18n/moment'
+import { formatMoment } from '@a-cloud/ui/moment'
 import { useStoredLocale } from '@/i18n/locale'
 import { Text } from '@/ui/Text'
 
