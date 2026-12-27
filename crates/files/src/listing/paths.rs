@@ -12,14 +12,15 @@ query!(PATHS, "listing/paths.sql");
 query!(LINK_PATHS, "listing/link_paths.sql");
 
 #[derive(sqlx::FromRow)]
-struct Step {
-    node_id: i64,
-    id: i64,
-    name: String,
+pub(super) struct Step {
+    pub(super) node_id: i64,
+    pub(super) id: i64,
+    pub(super) name: String,
     is_dir: bool,
-    is_top: bool,
-    is_team: bool,
-    home: Option<i64>,
+    pub(super) is_top: bool,
+    pub(super) is_team: bool,
+    pub(super) is_trashed: bool,
+    pub(super) home: Option<i64>,
 }
 
 pub async fn paths(
@@ -27,16 +28,7 @@ pub async fn paths(
     ctx: &Ctx<'_>,
     ids: &[i64],
 ) -> Result<HashMap<i64, Vec<Crumb>>> {
-    let (me, query) = match ctx.actor {
-        Actor::Link(link) => (link, &LINK_PATHS),
-        _ => (ctx.require_person()?, &PATHS),
-    };
-    let steps: Vec<Step> = sqlx::query_as(query.as_str())
-        .bind(me)
-        .bind(unix_now())
-        .bind(ids)
-        .fetch_all(&mut *c)
-        .await?;
+    let (me, steps) = steps(c, ctx, ids, false).await?;
     let trails = steps
         .chunk_by(|left, right| left.node_id == right.node_id)
         .map(upward);
@@ -44,23 +36,51 @@ pub async fn paths(
         return Ok(trails.filter_map(below_link).collect());
     }
     let trails: Vec<&[Step]> = trails.collect();
-    let is_mounted = |trail: &&[Step]| trail.last().is_some_and(|step| step.is_top);
-    let names: HashMap<i64, String> = if trails.iter().any(is_mounted) {
-        let mounted = mounts(c, me).await?;
-        mounted
-            .into_iter()
-            .map(|mount| (mount.node.id, mount.name))
-            .collect()
-    } else {
-        HashMap::new()
-    };
+    let names = mount_names(c, me, &trails).await?;
     Ok(trails
         .into_iter()
         .filter_map(|trail| from_home(trail, &names))
         .collect())
 }
 
-fn upward(steps: &[Step]) -> &[Step] {
+pub(super) async fn steps(
+    c: &mut PgConnection,
+    ctx: &Ctx<'_>,
+    ids: &[i64],
+    is_checked: bool,
+) -> Result<(i64, Vec<Step>)> {
+    let (me, query) = match ctx.actor {
+        Actor::Link(link) => (link, &LINK_PATHS),
+        _ => (ctx.require_person()?, &PATHS),
+    };
+    let mut asked = sqlx::query_as(query.as_str())
+        .bind(me)
+        .bind(unix_now())
+        .bind(ids);
+    if !matches!(ctx.actor, Actor::Link(_)) {
+        asked = asked.bind(is_checked);
+    }
+    let steps = asked.fetch_all(c).await?;
+    Ok((me, steps))
+}
+
+pub(super) async fn mount_names(
+    c: &mut PgConnection,
+    me: i64,
+    trails: &[&[Step]],
+) -> Result<HashMap<i64, String>> {
+    let is_mounted = |trail: &&[Step]| trail.last().is_some_and(|step| step.is_top);
+    if !trails.iter().any(is_mounted) {
+        return Ok(HashMap::new());
+    }
+    let mounted = mounts(c, me).await?;
+    Ok(mounted
+        .into_iter()
+        .map(|mount| (mount.node.id, mount.name))
+        .collect())
+}
+
+pub(super) fn upward(steps: &[Step]) -> &[Step] {
     let top = steps.iter().position(|step| step.is_top);
     top.and_then(|top| steps.get(..=top)).unwrap_or(steps)
 }

@@ -5,6 +5,7 @@ import { useBarPart } from '@/ui/appBar'
 import { useFed } from '@/remote/host/useFed'
 import { useGivenFile } from './fileActions.tsx'
 import type { NodeOf, PartProps } from './part.ts'
+import { assetAddress } from './pageFiles.ts'
 import type { Session } from './session.ts'
 import { stateNode } from './stateNode.ts'
 
@@ -16,8 +17,8 @@ const withItems = (action: FileBarPlainAction): Entry[] => [action, ...(action.i
 
 function iconOf(session: Session, icon: Node['props']['icon']): OpenFile['icon'] {
   if (typeof icon === 'string') return icon
-  const { id, assets } = session.plugin
-  return assets ? { src: `/plugin-surface/${id}/${assets}/files/${icon.asset}` } : 'file'
+  const src = assetAddress(session.plugin, icon.asset)
+  return src === null ? 'file' : { src }
 }
 
 export function FileBarPart({ session, node }: PartProps<'FileBar'>) {

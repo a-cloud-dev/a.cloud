@@ -228,6 +228,8 @@ export type FileEntry = { id: number, name: string, isDir: boolean, size: number
 
 export type FileList = { entries: Array<FileEntry>, next: string | null, };
 
+export type FileLocation = { id: number, top: LocationTop, folders: Array<string>, };
+
 export type FilePlace = { kind: PlaceKind, id: number | null, name: string, };
 
 export type FileVersion = { id: number, size: number, modifiedAt: number, };
@@ -345,6 +347,8 @@ export type LiveSignalRequest = { member: string, data: string, };
 export type LiveSnapshot = { version: number, data: string | null, };
 
 export type LiveSnapshotRequest = { member: string, version: number, data: string, };
+
+export type LocationTop = "own" | "shared" | "team";
 
 export type LoginFlowView = { clientName: string, };
 

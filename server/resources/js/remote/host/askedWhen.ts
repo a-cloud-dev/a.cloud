@@ -54,6 +54,7 @@ export function shownKeys(asked: DialogAsked, valueAt: (key: string) => Value): 
 
 export function fieldsAstray(asked: DialogAsked): string[] {
   const conditions = conditionsOf(asked)
-  const isSettled = decided((key, again) => conditions.get(key)?.every(({ field }) => again(field)) ?? false)
+  const answering = new Set(tabsOf(asked).flatMap(({ named }) => named.map(([key]) => key)))
+  const isSettled = decided((key, again) => conditions.get(key)?.every(({ field }) => answering.has(field) && again(field)) ?? false)
   return [...conditions.keys()].filter((key) => !isSettled(key))
 }

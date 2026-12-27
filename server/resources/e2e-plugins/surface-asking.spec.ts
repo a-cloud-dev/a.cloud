@@ -153,6 +153,25 @@ test('a choice can ask on with a dialog, and a field focused after a choice keep
   await expect(page.getByRole('dialog', { name: 'New appointment' })).toBeVisible()
 })
 
+test('a dialog asks for a password under lines to read, and says what went wrong', async ({ page }) => {
+  await ready(page)
+  await press(page, 'Locked').click()
+  const dialog = page.getByRole('dialog', { name: 'Open Contract.pdf' })
+  const secret = dialog.getByLabel('Password of the file')
+  await expect(dialog.getByRole('alert')).toHaveText('This password does not open the file')
+  await expect(dialog.getByText('3.4 MB')).toBeVisible()
+  await expect(dialog.getByText('From Easel')).toBeVisible()
+  await expect(secret).toBeFocused()
+  await expect(secret).toHaveAttribute('type', 'password')
+  await page.keyboard.type('rope and tide')
+  await page.keyboard.press('Tab')
+  await dialog.getByLabel('Scale').fill('1.5')
+  await page.keyboard.press('ArrowUp')
+  await expect(dialog.getByLabel('Scale')).toHaveValue('2.5')
+  await page.keyboard.press('Enter')
+  await expect(answered(page)).toHaveText('{"values":{"secret":"rope and tide","zoom":2.5},"changed":["zoom"]}')
+})
+
 test('a dialog shows what belongs to the choice, and keeps its width', async ({ page }) => {
   await ready(page)
   await press(page, 'Astray').click()

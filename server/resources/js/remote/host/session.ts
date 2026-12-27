@@ -1,4 +1,4 @@
-import type { PageManifest } from '@a-cloud/ui/manifest'
+import type { PluginRef } from './pluginRef.ts'
 import { router } from '@inertiajs/react'
 import type { Errors, GuestMessage, HostMessage, Json } from '@a-cloud/ui/protocol'
 import { callPlugin } from '@/http/pluginCall'
@@ -7,6 +7,7 @@ import type { Realm } from '../realm/realm.ts'
 import { CALLS_PER_WINDOW, REMEMBERED_KEYS } from '../limits.ts'
 import { pluginUrl } from './path.ts'
 import { createPicks } from './picks.ts'
+import { createPlaces } from './places.ts'
 import { createUploads } from './uploads.ts'
 import { createVisits, type Visit } from './visits.ts'
 import { later } from '@/ui/timers'
@@ -29,9 +30,6 @@ import { createSettling } from './settling.ts'
 import { standingTree } from './standing.ts'
 import { fileAddress, targets } from './pageFiles.ts'
 
-type Told = Omit<PageManifest, 'name' | 'nav'> & { name: string; nav: (Omit<PageManifest['nav'][number], 'label'> & { label: string })[] }
-
-export type PluginRef = Told & { id: string; bundle: string; digest: string; logo?: string | null; assets?: string | null; development?: string | null }
 export type Shown = { view: string; data: Json; errors: Errors; locale: string; files?: Record<string, string> }
 type State = { tree: Tree; ack: number; failure: string | null; visiting: boolean; standing: boolean }
 
@@ -226,6 +224,7 @@ export function createSession(plugin: PluginRef, load: Load = inSandbox) {
     link: own,
     uploads: createUploads(),
     picks: createPicks(),
+    places: createPlaces(),
     follow: (href: string) => router.visit(href),
     pageFiles: () => shown?.files,
     surface: surfaces.attach,
@@ -287,7 +286,7 @@ export function createSession(plugin: PluginRef, load: Load = inSandbox) {
 
 export type Session = ReturnType<typeof createSession>
 
-export { fileAddress, type Load }
+export { fileAddress, type Load, type PluginRef }
 
 export function sessionFor(plugin: PluginRef, load?: Load): Session {
   const existing = sessions.get(plugin.id)

@@ -23,4 +23,7 @@ export const enSchedule = {
   'plugin.calendar.busy': 'Busy',
   'plugin.calendar.maybeBusy': 'Maybe busy',
   'plugin.calendar.openMonth': 'Open {month}',
+  'plugin.calendar.state.unanswered': 'not answered yet',
+  'plugin.calendar.state.tentative': 'tentative',
+  'plugin.calendar.state.declined': 'declined or cancelled',
 } as const

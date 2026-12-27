@@ -2,11 +2,13 @@ import { useRef, useState, type FormEvent, type ReactNode, type RefObject } from
 import { flushSync } from 'react-dom'
 import { useLocale, useT } from '@/i18n'
 import { Button } from '@/ui/Button'
+import { Callout } from '@/ui/Callout'
 import { cn } from '@/ui/cn'
+import { Properties, Property } from '@/ui/kit/Properties'
 import { Dialog, DialogActions } from '@/ui/Dialog'
 import { Section } from '@/ui/Section'
 import { Tabs } from '@/ui/Tabs'
-import type { DialogAsked, FieldAsked, FieldsAsked } from '../surface/protocol.ts'
+import type { DialogAsked, FactAsked, FieldAsked, FieldsAsked } from '../surface/protocol.ts'
 import { draftOf, readField, type Draft } from './askedFields.ts'
 import { firstKeyOf, tabsOf, tabWith } from './askedTabs.ts'
 import { shownKeys, valueOf } from './askedWhen.ts'
@@ -24,10 +26,37 @@ function focusOn(form: HTMLFormElement | null, key: string | undefined) {
 
 type FieldsProps = { fields: FieldsAsked; columns: 2 | undefined; present: ReadonlySet<string>; draw: (key: string, field: FieldAsked) => ReactNode }
 
+type Drawn = { key: string; part: Exclude<FieldsAsked[string], FactAsked> } | { key: string; facts: FactAsked[] }
+
+const inBlocks = (fields: FieldsAsked, present: ReadonlySet<string>): Drawn[] =>
+  Object.entries(fields).reduce<Drawn[]>((blocks, [key, part]) => {
+    if (part.kind !== 'fact') return [...blocks, { key, part }]
+    if (!present.has(key)) return blocks
+    const last = blocks.at(-1)
+    return last && 'facts' in last ? [...blocks.slice(0, -1), { ...last, facts: [...last.facts, part] }] : [...blocks, { key, facts: [part] }]
+  }, [])
+
+function Facts({ facts, wide }: { facts: readonly FactAsked[]; wide: boolean }) {
+  return (
+    <div className={cn('min-w-0', wide && 'sm:col-span-2')}>
+      <Properties top>
+        {facts.map(({ label, value }, at) => (
+          <Property key={at} label={label}>
+            <span className="min-w-0 wrap-anywhere whitespace-pre-line">{value}</span>
+          </Property>
+        ))}
+      </Properties>
+    </div>
+  )
+}
+
 function Fields({ fields, columns, present, draw }: FieldsProps) {
   return (
     <div className={cn('grid content-start items-start gap-3', columns && 'sm:grid-cols-2')}>
-      {Object.entries(fields).map(([key, part]) => {
+      {inBlocks(fields, present).map((block) => {
+        const { key } = block
+        if ('facts' in block) return <Facts key={key} facts={block.facts} wide={columns !== undefined} />
+        const { part } = block
         if (part.kind !== 'section') return present.has(key) ? draw(key, part) : null
         if (!Object.keys(part.fields).some((name) => present.has(name))) return null
         return (
@@ -70,7 +99,7 @@ function AskedForm({ asked, answer, form }: Omit<Props, 'app'> & { form: RefObje
       })
       return focusOn(form.current, key)
     }
-    answer({ values: Object.fromEntries(read.flatMap((one) => ('value' in one ? [[one.key, one.value]] : []))), changed: fields.map(([key]) => key).filter(isTouched) })
+    answer({ values: Object.fromEntries(read.flatMap((one) => ('value' in one ? [[one.key, one.value]] : []))), changed: fields.flatMap(([key, { kind }]) => (kind !== 'password' && isTouched(key) ? [key] : [])) })
   }
   const draw = (key: string, field: FieldAsked) => (
     <div key={key} data-asked={key} className={cn('min-w-0', asked.columns && field.kind === 'textarea' && 'sm:col-span-2')}>
@@ -80,6 +109,7 @@ function AskedForm({ asked, answer, form }: Omit<Props, 'app'> & { form: RefObje
 
   return (
     <form ref={form} noValidate onSubmit={submit} className="grid gap-3">
+      {asked.error ? <Callout tone="danger">{asked.error}</Callout> : null}
       {asked.tabs ? <Tabs label={asked.title} value={String(shown)} tabs={tabs.map(({ title }, at) => ({ id: String(at), label: title }))} onChange={(id) => setOpened(Number(id))} /> : null}
       <div className="grid">
         {tabs.map((tab, at) => (

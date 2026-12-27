@@ -39,6 +39,7 @@ pub mod file_activity;
 pub mod file_archive;
 pub mod file_comments;
 pub mod file_content;
+pub mod file_locations;
 pub mod file_opening;
 pub mod file_relocations;
 pub mod file_selections;

@@ -1,6 +1,8 @@
 import { act } from 'react'
+import { createRoot } from 'react-dom/client'
 import { toast } from 'sonner'
 import { afterEach, describe, expect, test, vi } from 'vitest'
+import { SnackbarHost } from '@/ui/Snackbar'
 import { cleanup, click, draw } from './testing.dom.tsx'
 
 afterEach(() => {
@@ -109,6 +111,25 @@ describe('actions of a plugin page', () => {
     await draw([[2, 'Toast', { message: 'Tide saved' }, [], []]])
     cleanup()
     expect(shown()).toContain('Notes: Tide saved')
+  })
+
+  test('the message that follows a pressed Undo stays to be read', async () => {
+    const host = createRoot(globalThis.document.body.appendChild(globalThis.document.createElement('div')))
+    await act(async () => host.render(<SnackbarHost />))
+    const shown = async () => {
+      await act(async () => void (await new Promise((over) => setTimeout(over, 300))))
+      return [...globalThis.document.querySelectorAll('[data-sonner-toast]:not([data-removed="true"])')].map((entry) => entry.querySelector('[data-title]')?.textContent)
+    }
+    const view = await draw([[2, 'Toast', { message: 'Buoy removed', action: 'Undo' }, ['action'], []]])
+    expect(await shown()).toContain('Notes: Buoy removed')
+
+    await click(find('[data-sonner-toast] [data-action]'))
+    view.update([2, 'Toast', { message: 'Buoy is back' }, [], []])
+    const followed = await shown()
+    expect(followed).toContain('Notes: Buoy is back')
+    expect(followed).not.toContain('Notes: Buoy removed')
+
+    await act(async () => host.unmount())
   })
 
   test('a message may have a second button, which is told on its own', async () => {

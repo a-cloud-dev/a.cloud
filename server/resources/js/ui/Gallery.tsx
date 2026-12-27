@@ -1,8 +1,7 @@
 import { useState, type ReactNode } from 'react'
 import { useT } from '@/i18n'
-import { ChevronLeftIcon, ChevronRightIcon } from 'lucide-react'
-import { IconButton } from './Button'
 import { Lightbox, type LightboxPicture } from './Lightbox'
+import { ScrollArrows } from './ScrollArrows'
 import { cn } from './shadcn/utils'
 import { Thumbnail } from './Thumbnail'
 import { moveAmongButtons, useScrollReach } from './hooks/useScrollReach'
@@ -28,16 +27,7 @@ export function Gallery({ pictures, label, lead }: Props) {
           </li>
         ))}
       </ul>
-      {reach.back ? (
-        <div className="absolute top-1/2 left-2 -translate-y-1/2 rounded-full border border-border bg-background shadow-md">
-          <IconButton icon={ChevronLeftIcon} label={t('store.previousPicture')} tip={false} onClick={() => scroll(-1)} />
-        </div>
-      ) : null}
-      {reach.forward ? (
-        <div className="absolute top-1/2 right-2 -translate-y-1/2 rounded-full border border-border bg-background shadow-md">
-          <IconButton icon={ChevronRightIcon} label={t('store.nextPicture')} tip={false} onClick={() => scroll(1)} />
-        </div>
-      ) : null}
+      <ScrollArrows reach={reach} back={t('store.previousPicture')} forward={t('store.nextPicture')} onScroll={scroll} />
       {open === null ? null : <Lightbox pictures={pictures} index={open} label={label} onIndex={setOpen} onClose={() => setOpen(null)} />}
     </div>
   )

@@ -38,7 +38,7 @@ export function menuEntries(props: Pick<PropsOf<'Menu'>, 'items'>, select: (item
 export function chooseItem(session: Session, id: number, events: readonly string[], copy: (given: string) => Promise<void>) {
   return (item: MenuItem) => {
     if (item.copy !== undefined) void copy(item.copy)
-    if (item.file) return events.includes('file') ? session.picks.ask({ node: id, id: item.id, label: item.label, ...item.file }) : undefined
+    if (item.file) return events.includes('file') ? session.picks.ask({ ...item.file, node: id, label: item.label, tell: (files) => session.emit(id, 'file', { id: item.id, files }) }) : undefined
     if (events.includes('choose')) session.emit(id, 'choose', item.id)
   }
 }
@@ -71,17 +71,30 @@ export function RemoteEmpty({ node: { props }, children = [] }: PartProps<'Empty
   return <Empty title={props.title} body={props.body} icon={props.icon && PLUGIN_ICON_GLYPHS[props.icon]} action={children.length > 0 ? children : undefined} />
 }
 
+const lastShown = new Map<string, string>()
+let told = 0
+
+function tell(plugin: string, message: string, buttons: Pick<NonNullable<Parameters<typeof notify>[1]>, 'action' | 'second'>): string {
+  const before = lastShown.get(plugin)
+  if (before !== undefined) dismissSnackbar(before)
+  const shown = `plugin:${plugin}:${(told += 1)}`
+  lastShown.set(plugin, shown)
+  notify(message, { ...buttons, id: shown })
+  return shown
+}
+
 export function RemoteToast({ session, node }: PartProps<'Toast'>) {
   const { props } = node
   const { name, id: plugin } = session.plugin
   const buttonFor = (label: string | undefined, run: (() => void) | undefined) => (label !== undefined && run ? { label, run } : undefined)
   const action = buttonFor(props.action, sends(session, node)('action'))
   const second = buttonFor(props.second, sends(session, node)('second'))
-  const shown = `plugin:${plugin}`
   const hasAction = action !== undefined || second !== undefined
-  const show = useEffectEvent(() => notify(`${name}: ${props.message}`, { id: shown, action, second }))
-  useEffect(() => void show(), [props.message])
-  useEffect(() => (hasAction ? () => dismissSnackbar(shown) : undefined), [hasAction, props.action, props.second, shown])
+  const show = useEffectEvent(() => tell(plugin, `${name}: ${props.message}`, { action, second }))
+  useEffect(() => {
+    const shown = show()
+    return hasAction ? () => dismissSnackbar(shown) : undefined
+  }, [hasAction, props.message, props.action, props.second])
   return null
 }
 

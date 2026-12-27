@@ -9,9 +9,10 @@ import { CopyButton } from './copy.tsx'
 import { useDraft } from './draft.ts'
 import { linkOf } from './linkOf.ts'
 import { Marks } from './marks.tsx'
-import { sends, usePageFiles, type PartProps } from './part.ts'
+import { usePageFiles, type PartProps } from './part.ts'
 import { fileAddress } from './session.ts'
-import { PreviewPicture, Tiled, TileItem } from './tileItem.tsx'
+import { pressOf } from './press.ts'
+import { Tiled, TileItem } from './tileItem.tsx'
 
 export function RemoteListItem(props: PartProps<'ListItem'>) {
   return use(Tiled) ? <TileItem {...props} /> : <RowItem {...props} />
@@ -22,7 +23,7 @@ function RowItem({ session, node, children: below = [] }: PartProps<'ListItem'>)
   const [checked, check] = useDraft(session, node.id, node.props.checked ?? false, node.events.includes('check'), 'check')
   const source = fileAddress(usePageFiles(session), node.props.file)
   const href = source ?? linkOf(session, node.props.to) ?? undefined
-  const onPress = sends(session, node)('press')
+  const onPress = pressOf(session, node)
   const pressable = href !== undefined || onPress !== undefined
   const marks = node.props.trailing?.length ? <Marks session={session} marks={node.props.trailing} links /> : undefined
   const send = (action: string) => void session.emit(node.id, 'action', action)
@@ -35,7 +36,7 @@ function RowItem({ session, node, children: below = [] }: PartProps<'ListItem'>)
       title={node.props.struck ? <Text struck>{marked(node.props.title)}</Text> : marked(node.props.title)}
       description={node.props.description && marked(node.props.description)}
       meta={node.props.meta}
-      leading={node.props.leading ? <Marks session={session} marks={node.props.leading} links={!pressable} beside={node.props.title} preview={(mark) => <PreviewPicture mark={mark} title={node.props.title} />} /> : undefined}
+      leading={node.props.leading ? <Marks session={session} marks={node.props.leading} links={!pressable} beside={node.props.title} /> : undefined}
       ends={marks ? <span data-ends className="contents">{marks}</span> : null}
       endsWide={node.props.trailing?.every((mark) => 'hideOnNarrow' in mark && mark.hideOnNarrow === true)}
       below={below.length > 0 ? <div className="flex flex-col gap-3 p-3">{below}</div> : undefined}
