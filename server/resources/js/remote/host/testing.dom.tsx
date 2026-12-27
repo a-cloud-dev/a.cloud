@@ -11,6 +11,7 @@ import { useTree } from './part.ts'
 import { createSession, type Session } from './session.ts'
 import { Dock } from '@/ui/Dock'
 import { windowIds } from './kept.ts'
+import { prepareLateParts } from './lateParts.ts'
 
 Object.assign(globalThis, { IS_REACT_ACT_ENVIRONMENT: true })
 
@@ -37,6 +38,7 @@ function Docked({ session }: { session: Session }) {
 }
 
 export async function draw(wires: WireNode[], files: Record<string, string> = {}, page?: object, children: number[] = [2], events: string[] = []) {
+  await prepareLateParts()
   const roots = [1, ...wires.filter(([, type]) => type === 'Windows').map(([id]) => id)]
   let tree = applyCommit(emptyTree, { nodes: [[1, 'Page', { title: 'x', ...page }, events, children], ...wires], roots }, () => true)
   const listeners = new Set<() => void>()

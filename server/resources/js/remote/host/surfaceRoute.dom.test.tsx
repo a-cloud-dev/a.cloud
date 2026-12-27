@@ -1,6 +1,7 @@
 import { expect, test } from 'vitest'
 import type { Json, WireNode } from '@a-cloud/ui/protocol'
 import { later } from '@/ui/timers'
+import { prepareLateParts } from './lateParts.ts'
 import { createSession, type Load } from './session.ts'
 
 const plugin = { id: 'notes', name: 'Notes', icon: 'note' as const, nav: [], bundle: '/apps/notes/bundle/x.js', digest: 'x' }
@@ -13,6 +14,7 @@ const windows: WireNode[] = [
 ]
 
 async function start() {
+  await prepareLateParts()
   let hear: Parameters<Load>[1] | undefined
   const load: Load = (_plugin, listener) => {
     hear = listener

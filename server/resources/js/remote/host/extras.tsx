@@ -6,7 +6,7 @@ import { Popover } from '@/ui/Popover'
 import { Seen } from '@/ui/Seen'
 import { UploadField } from '@/ui/UploadField'
 import { DropArea } from '@/ui/DropArea'
-import { filesAddress } from './files.tsx'
+import { filesAddress } from './filesAddress.ts'
 import { usePageFiles, type PartProps } from './part.ts'
 import { fileAddress, type Session } from './session.ts'
 
