@@ -154,7 +154,7 @@ impl Served {
         let apps = (&flight, &*host);
         let answered = relay(apps, &claim.plugin, caller.clone(), asked, body).await?;
         let location = self.own_location(&claim.plugin, &answered.headers).await?;
-        let by = (&*host, &caller);
+        let by = (&*host, &caller, person);
         let body = app_answer::body(&self.cloud, by, &claim.plugin, answered.body).await?;
         Ok(reply::built(
             answered.status,
