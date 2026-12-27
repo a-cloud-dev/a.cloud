@@ -3,6 +3,7 @@ use sqlx::{PgConnection, PgPool, PgTransaction, Postgres};
 
 use crate::Result;
 use crate::rights::commit_rights;
+use crate::transactions::begin_snapshot;
 use crate::turns::{Turn, Turns};
 
 pub const BACKUP_LOCK: (i32, i32) = (0x6163_6c64, 3);
@@ -26,6 +27,13 @@ impl Db {
 
     pub async fn connection(&self) -> Result<PoolConnection<Postgres>> {
         Ok(self.pool.acquire().await?)
+    }
+
+    pub async fn snapshot(&self) -> Result<Tx> {
+        Ok(Tx {
+            open: Some(begin_snapshot(&self.pool).await?),
+            ..self.begin()
+        })
     }
 
     pub fn begin(&self) -> Tx {

@@ -216,9 +216,9 @@ async fn trying_sources(world: &World, by: &By<'_>) -> Tried {
     };
     let results = [
         (
-            "upsert",
+            "add",
             committed(&world.cloud, async |tx| {
-                acloud_apps::registries::upsert(tx, &source, by).await
+                acloud_apps::registries::add(tx, &source, by).await
             })
             .await
             .map(drop),

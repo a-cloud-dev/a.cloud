@@ -1,7 +1,7 @@
 use acloud_api::{AdminAppVersionView, AdminAppView, StorePermission, StorePermissionView};
 use acloud_apps::{
-    ArtifactRef, ComponentEdge, ComponentError, DEFAULT_COMPONENT_SCOPE, InstalledComponent,
-    InstalledPlugin, Which, turn, uninstall,
+    ArtifactRef, ComponentEdge, ComponentError, InstalledComponent, InstalledPlugin, turn,
+    uninstall,
 };
 use acloud_core::Cloud;
 use acloud_plugins::PluginManifest;
@@ -27,6 +27,7 @@ use crate::http::{Failure, Result};
 use crate::services::component_runtime::{AppInstall, Asked, Code, ComponentRuntime, Outcome};
 use crate::services::store::catalog::{self, App};
 use crate::services::store::connections::{Connected, Wiring, connect};
+use crate::services::store::standing::Standing;
 use crate::services::store::{events, settings, turned_off, views};
 use crate::support::Account;
 use crate::support::by::Operator;
@@ -88,21 +89,19 @@ async fn app_data(
         .find(|app| app.id == id && app.installed.is_some())
         .ok_or_else(|| Failure::from(laravel::abort(404)))?;
     let card = views::card(entry, &found.language);
-    let record = installed(&cloud, &id).await?;
-    let versions = versions(&cloud, &id, &found.language).await?;
-    let subscriptions = events::installed(&cloud, &id, &found.language).await?;
-    let refused =
-        acloud_rights::refusals(&mut *cloud.connection().await?, DEFAULT_COMPONENT_SCOPE).await?;
-    let permissions = permissions_shown(entry, &record, &refused, &found.language);
-    let turned_off =
-        turned_off::listed(&cloud, &id, &permissions, &subscriptions, &versions).await?;
-    let (secrets, secret_hosts) = keys::listed(&cloud, &record, &found.language).await?;
-    let made_keys = keys::made(&cloud, &record, &found.language).await?;
-    let servers = servers::listed(&cloud, &record, &found.language).await?;
-    let opens = opens::listed(&cloud, &record).await?;
+    let standing = Standing::read(&mut cloud.base.snapshot().await?).await?;
+    let record = standing
+        .app(&id)
+        .ok_or_else(|| Failure::from(laravel::abort(404)))?;
+    let versions = versions(&standing, &id, &found.language);
+    let subscriptions = events::installed(&standing, &id, &found.language);
+    let permissions = permissions_shown(entry, record, &standing.refused, &found.language);
+    let turned_off = turned_off::listed(&standing, &id, &permissions, &subscriptions, &versions);
+    let (secrets, secret_hosts) = keys::listed(&cloud, record, &found.language).await?;
+    let made_keys = keys::made(&cloud, record, &found.language).await?;
+    let servers = servers::listed(&cloud, record, &found.language).await?;
+    let opens = opens::listed(&cloud, record).await?;
     let works_without = works_without(&runtime, &found, &id).await;
-    let standing =
-        acloud_apps::standing(&mut *cloud.connection().await?, DEFAULT_COMPONENT_SCOPE).await?;
     let app = AdminAppView {
         works_without,
         is_enabled: !card.is_off,
@@ -167,27 +166,22 @@ async fn installed(cloud: &Cloud, id: &str) -> Result<InstalledPlugin> {
         .ok_or_else(|| Failure::from(laravel::abort(404)))
 }
 
-async fn versions(cloud: &Cloud, id: &str, language: &str) -> Result<Vec<AdminAppVersionView>> {
-    let current = current_members(cloud).await?;
-    let rows = acloud_apps::releases(&mut *cloud.connection().await?).await?;
-    let mut versions = Vec::new();
-    for row in rows.into_iter().filter(|row| row.plugin == id) {
-        let connected = connected(cloud, &row, language).await?;
-        versions.push(AdminAppVersionView {
-            is_current: current
-                .iter()
-                .any(|member| member.plugin == row.plugin && member.digest == row.digest),
-            permissions: views::described(declared_by(&row), language),
-            connections: connected.connections,
-            digest: row.digest,
-            version: row.version,
-        });
-    }
+fn versions(standing: &Standing, id: &str, language: &str) -> Vec<AdminAppVersionView> {
+    let rows = standing.releases.iter().filter(|row| row.plugin == id);
+    let mut versions: Vec<AdminAppVersionView> = rows
+        .map(|row| AdminAppVersionView {
+            is_current: standing.is_active(row),
+            permissions: views::described(declared_by(row), language),
+            connections: connected(standing, row, language).connections,
+            digest: row.digest.clone(),
+            version: row.version.clone(),
+        })
+        .collect();
     versions.sort_by(|a, b| b.version.cmp(&a.version));
-    Ok(versions)
+    versions
 }
 
-async fn connected(cloud: &Cloud, row: &InstalledComponent, language: &str) -> Result<Connected> {
+fn connected(standing: &Standing, row: &InstalledComponent, language: &str) -> Connected {
     let wiring = Wiring {
         plugin: &row.plugin,
         digest: &row.digest,
@@ -196,18 +190,7 @@ async fn connected(cloud: &Cloud, row: &InstalledComponent, language: &str) -> R
         manifest: &row.manifest,
         language,
     };
-    Ok(connect(cloud, &wiring).await?)
-}
-
-async fn current_members(cloud: &Cloud) -> Result<Vec<ArtifactRef>> {
-    Ok(acloud_apps::generation(
-        &mut *cloud.connection().await?,
-        DEFAULT_COMPONENT_SCOPE,
-        Which::Active,
-    )
-    .await?
-    .map(|active| active.graph.order)
-    .unwrap_or_default())
+    connect(standing, &wiring)
 }
 
 fn declared_by(row: &InstalledComponent) -> Vec<StorePermission> {
@@ -274,12 +257,12 @@ pub(crate) async fn set_version(
     let (input, arrived) = input.into_parts();
     let operator = Operator::arrived(&account, &arrived);
     let record = installed(&cloud, &id).await?;
-    let row = acloud_apps::releases(&mut *cloud.connection().await?)
-        .await?
-        .into_iter()
-        .find(|row| row.plugin == id && row.digest == input.digest)
+    let standing = Standing::read(&mut cloud.base.snapshot().await?).await?;
+    let row = standing
+        .release(&id, &input.digest)
+        .cloned()
         .ok_or_else(|| Failure::from(laravel::abort(404)))?;
-    let connected = connected(&cloud, &row, "en").await?;
+    let connected = connected(&standing, &row, "en");
     let is_confirmed = permission_set(&input.permissions)
         == declared_by(&row).into_iter().collect()
         && same_edges(&input.connections, &connected.connections);
