@@ -1,10 +1,12 @@
 use std::net::{IpAddr, SocketAddr};
 use std::sync::Arc;
+use std::time::Duration;
 
 use acloud_base::net::{is_metadata, is_public, is_reachable_inside};
 use async_trait::async_trait;
 use reqwest::Url;
 use reqwest::dns::{Addrs, Name, Resolve, Resolving};
+use tokio::net::TcpStream;
 
 use crate::Refused;
 
@@ -134,10 +136,11 @@ impl Policy {
             None => {
                 self.check_name(host)?;
                 let looked_up = self.lookup.lookup(host).await;
-                looked_up.map_err(|error| Refused::Unresolved(error.to_string()))?
+                looked_up.map_err(|error| unresolved(host, &error))?
             }
         };
-        if !self.allows(&found).await.map_err(Refused::Unresolved)? {
+        let allowed = self.allows(&found).await;
+        if !allowed.map_err(|error| unresolved(host, &error))? {
             return Err(Refused::Inside);
         }
         Ok(found
@@ -146,9 +149,30 @@ impl Policy {
             .collect())
     }
 
+    pub async fn connect(
+        &self,
+        host: &str,
+        port: u16,
+        patience: Duration,
+    ) -> Result<TcpStream, Refused> {
+        for address in self.resolve(host, port).await? {
+            match tokio::time::timeout(patience, TcpStream::connect(address)).await {
+                Ok(Ok(stream)) => return Ok(stream),
+                Ok(Err(error)) => tracing::info!(%host, %address, %error, "nothing answered"),
+                Err(_) => tracing::info!(%host, %address, "no answer in time"),
+            }
+        }
+        Err(Refused::Unanswered)
+    }
+
     pub fn resolver(&self) -> Arc<dyn Resolve> {
         Arc::new(Checked(self.clone()))
     }
+}
+
+fn unresolved(host: &str, error: &dyn std::fmt::Display) -> Refused {
+    tracing::info!(%host, %error, "a name could not be looked up");
+    Refused::Unresolved
 }
 
 fn literal(host: &str) -> Option<IpAddr> {

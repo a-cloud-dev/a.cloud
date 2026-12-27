@@ -153,7 +153,7 @@ async fn texts_keys_and_names_of_addresses_are_read() {
 }
 
 #[tokio::test]
-async fn addresses_of_the_inside_are_never_shown_or_reached() {
+async fn a_name_with_an_address_of_the_inside_is_shown_without_it_and_never_reached() {
     let outward = outward().await;
     let shown = found(LookupKind::Addresses, "mail.test").await;
     let expected = ["1.1.1.1", "2606:4700::1111"].map(str::to_owned);
@@ -163,12 +163,14 @@ async fn addresses_of_the_inside_are_never_shown_or_reached() {
         .await;
     assert_eq!(hidden, Ok(None));
 
-    let route = outward.route("Mail.Test.", 25, &open()).await.unwrap();
-
-    let expected = ["1.1.1.1:25", "[2606:4700::1111]:25"];
-    let expected = expected.map(|text| text.parse::<SocketAddr>().unwrap());
-    assert_eq!(route.addresses, expected);
-    assert_eq!(route.server_name, "mail.test");
+    let mixed = outward.route("mail.test", 25, &open()).await;
+    assert_eq!(mixed.err(), Some(Failure::Missing));
+    let route = outward.route("Half.Test.", 25, &open()).await.unwrap();
+    assert_eq!(
+        route.addresses,
+        ["1.1.1.1:25".parse::<SocketAddr>().unwrap()]
+    );
+    assert_eq!(route.server_name, "half.test");
     let inside = outward.route("inside.test", 25, &open()).await;
     assert_eq!(inside.err(), Some(Failure::Missing));
     let own = outward.look_up(LookupKind::Ptr, "10.0.0.5", &open()).await;

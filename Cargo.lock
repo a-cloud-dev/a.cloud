@@ -226,6 +226,8 @@ name = "acloud-mail"
 version = "0.7.0"
 dependencies = [
  "acloud-base",
+ "acloud-outbound",
+ "async-trait",
  "mail-builder",
  "mail-send",
  "mailcraft-html",
@@ -304,6 +306,7 @@ dependencies = [
  "reqwest",
  "thiserror 2.0.21",
  "tokio",
+ "tracing",
  "url",
 ]
 

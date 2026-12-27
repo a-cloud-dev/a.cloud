@@ -8,6 +8,8 @@ pub enum Refused {
     Inside,
     #[error("addresses with a user name or password are not accepted")]
     Credentials,
-    #[error("the name could not be looked up: {0}")]
-    Unresolved(String),
+    #[error("the name could not be looked up")]
+    Unresolved,
+    #[error("nothing answered at the address")]
+    Unanswered,
 }

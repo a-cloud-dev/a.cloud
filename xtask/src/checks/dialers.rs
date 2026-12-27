@@ -5,7 +5,7 @@ use crate::report::Findings;
 use crate::sources::test_code::{cfg_test_ranges, is_test_path};
 
 const GUARD: &str = "crates/outbound/";
-const MAY_DIAL: [(&str, &str); 10] = [
+const MAY_DIAL: [(&str, &str); 9] = [
     (
         "server/src/identity/ssrf.rs",
         "puts the guard around the framework's HTTP client",
@@ -38,10 +38,6 @@ const MAY_DIAL: [(&str, &str); 10] = [
     (
         "crates/runtime/src/service/dial.rs",
         "dials exactly the addresses the outward rules returned",
-    ),
-    (
-        "server/src/services/relay/session.rs",
-        "the mail relay the administrator entered, until it dials through the guard",
     ),
 ];
 const CLIENTS: [&str; 4] = ["Client", "ClientBuilder", "get", "post"];
@@ -87,6 +83,7 @@ fn dialers(text: &str) -> Vec<usize> {
 fn dials(tokens: &[Token], index: usize, token: &Token) -> bool {
     if token.is_ident("lettre")
         || token.is_ident("dns_resolver")
+        || token.is_ident("lookup_host")
         || token.is_ident("SmtpClientBuilder")
     {
         return true;
@@ -131,6 +128,7 @@ mod tests {
             "use mail_send::SmtpClientBuilder;",
             "fn a() { TcpStream::connect(at); }",
             "fn a() { builder.dns_resolver(own); }",
+            "fn a() { tokio::net::lookup_host((host, 0)); }",
         ] {
             assert!(!dialers(text).is_empty(), "{text}");
         }
