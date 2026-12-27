@@ -13,6 +13,7 @@ pub mod iam;
 pub use acloud_people::identity;
 pub mod instance;
 pub mod jobs;
+mod kept_encodings;
 pub mod news;
 pub mod notifications;
 pub use acloud_people::profile;
@@ -45,6 +46,7 @@ use sqlx::postgres::PgPoolOptions;
 use sqlx::{Connection, PgConnection, PgPool, Postgres};
 
 pub use connection_room::most_connections;
+pub use kept_encodings::KeptEncodings;
 pub use server_login::ServerLogin;
 
 pub use events::{CHANNEL_PLUGINS_CHANGED, CHANNEL_SUITE_EVENTS, EventBus, EventEnvelope};
