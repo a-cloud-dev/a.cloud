@@ -2,9 +2,10 @@ import { useEffect, useLayoutEffect, useRef, type RefObject } from 'react'
 import type { IconName } from '@a-cloud/ui/marks'
 import type { OpenFile, OpenPage } from './fileBar/state'
 import type { LucideIcon } from './Icon'
+import type { MenuEntry } from './Menu'
 import { createStore, useStore } from '@/store'
 
-export type AppPrimary = { label: string; icon: LucideIcon; disabled?: boolean; run: () => void }
+export type AppPrimary = { label: string; icon: LucideIcon; disabled?: boolean; run?: () => void; entries?: readonly MenuEntry[] }
 
 export type NavMode = 'side' | 'strip' | 'none' | 'bare'
 export type NavTab = { href?: string; press?: number; pressed?: boolean; label: string; icon: IconName; colour?: string; active: boolean; count?: number; strong?: boolean }
@@ -18,10 +19,10 @@ const bar = createStore(EMPTY)
 
 const publish = (change: Partial<Bar>): void => bar.set({ ...bar.get(), ...change })
 
-export function useAppPrimary(primary: AppPrimary | null): void {
-  const runRef = useRef(primary?.run)
+export function useAppPrimary(primary: AppPrimary | null, told = ''): void {
+  const heldRef = useRef(primary)
   useEffect(() => {
-    runRef.current = primary?.run
+    heldRef.current = primary
   })
   const label = primary?.label ?? null
   const icon = primary?.icon ?? null
@@ -31,9 +32,9 @@ export function useAppPrimary(primary: AppPrimary | null): void {
       publish({ primary: null })
       return
     }
-    publish({ primary: { label, icon, disabled, run: () => runRef.current?.() } })
+    publish({ primary: { label, icon, disabled, entries: heldRef.current?.entries, run: () => heldRef.current?.run?.() } })
     return () => publish({ primary: null })
-  }, [label, icon, disabled])
+  }, [label, icon, disabled, told])
 }
 
 export function useAppSettings(settings: (() => void) | null): void {

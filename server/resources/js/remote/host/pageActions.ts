@@ -5,6 +5,7 @@ import { createFileState, type BarAction, type OpenPage } from '@/ui/fileBar/sta
 import { useAppPage } from '@/ui/appBar'
 import { useIsPhone } from '@/ui/hooks/useMediaQuery'
 import { targetOf } from '@/ui/dom/outside'
+import { chooseItem } from './actions.tsx'
 import { followLink, linkOf } from './linkOf.ts'
 import { useTree } from './part.ts'
 import type { Session } from './session.ts'
@@ -33,14 +34,11 @@ function useTold(session: Session) {
     if (node.type === 'Menu') {
       const { label, icon, items } = node.props
       const named = (item: string) => `${id}:${item}`
-      const choose = (item: (typeof items)[number]) => () => {
-        if (item.copy !== undefined) void copy(item.copy)
-        if (node.events.includes('choose')) session.emit(node.id, 'choose', item.id)
-      }
+      const choose = chooseItem(session, node.id, node.events, copy)
       return {
         action: { id, label, icon, variant: 'outlined', items: items.map((item) => ({ id: named(item.id), label: item.label, icon: item.icon, danger: item.danger, separator: item.separator })) },
         values: items.map((item) => [named(item.id), value(item.disabled, item.checked)]),
-        run: new Map(items.map((item) => [named(item.id), choose(item)])),
+        run: new Map(items.map((item) => [named(item.id), () => choose(item)])),
       }
     }
     const href = linkOf(session, node.props.to)
