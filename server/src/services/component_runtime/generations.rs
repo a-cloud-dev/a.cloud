@@ -284,6 +284,7 @@ impl Engine {
         if let Some(old) = replaced {
             self.retire(old);
         }
+        self.parts.look_again();
         *self.refusal.lock().unwrap_or_else(PoisonError::into_inner) = None;
     }
 

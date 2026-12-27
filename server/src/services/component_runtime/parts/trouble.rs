@@ -1,7 +1,8 @@
 use acloud_core::health::{Check, Status};
-use acloud_runtime::{Service, ServiceState};
+use acloud_runtime::{Absence, Service, ServiceState};
 
 use super::{Parts, Phase};
+use crate::services::component_runtime::flight::told;
 
 const ID: &str = "connections";
 const CERTIFICATE_ID: &str = "appCertificate";
@@ -19,6 +20,13 @@ fn work_that_fails(service: &Service) -> Option<(Status, String)> {
 fn trouble(phase: &Phase) -> Option<(Status, String)> {
     let service = match phase {
         Phase::Starting => return None,
+        Phase::LeftOut(why) => {
+            let status = match why {
+                Absence::Preparing => Status::Warning,
+                Absence::NeedsUpdate | Absence::Refused => Status::Error,
+            };
+            return Some((status, format!("this app {}", told(*why))));
+        }
         Phase::Failed { reason, .. } => return Some((Status::Error, reason.clone())),
         Phase::Running(service) => service,
     };

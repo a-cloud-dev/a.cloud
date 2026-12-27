@@ -25,6 +25,7 @@ const WAITS: Waits = Waits {
     rest: Duration::from_secs(600),
 };
 const SOON: Duration = Duration::from_secs(90);
+const AT_ONCE: Duration = Duration::from_secs(10);
 const LOOK: Duration = Duration::from_millis(50);
 const INSTALLED: &str = "installed";
 const COMING: &str = "coming";
@@ -54,6 +55,16 @@ impl Compiler {
         let reached = self.file("reached", app);
         soon(async {
             while !reached.exists() {
+                tokio::time::sleep(LOOK).await;
+            }
+        })
+        .await;
+    }
+
+    async fn has_finished_one(&self) {
+        let stored = self.0.path().join("apps");
+        soon(async {
+            while fs::read_dir(&stored).map_or(0, Iterator::count) == 0 {
                 tokio::time::sleep(LOOK).await;
             }
         })
@@ -93,6 +104,27 @@ impl Compiler {
         node.boot().await.expect("boot");
         node
     }
+}
+
+#[tokio::test(flavor = "multi_thread", worker_threads = 8)]
+async fn the_port_of_an_app_that_is_ready_late_opens_at_once() {
+    let site = Site::open("none").await;
+    let compiler = Compiler::new();
+    compiler.hold(Fixture::Scanner);
+    let node = compiler
+        .node(&site.world.database, &[("PLUGIN_PORTS_HOST", SECOND)])
+        .await;
+    app::testing::keep_plugin_parts(&node).await;
+    compiler.is_at(Fixture::Scanner).await;
+    tokio::time::sleep(WAITS.start * 2).await;
+    assert!(site.is_shut(SECOND).await);
+
+    compiler.go_on(Fixture::Scanner);
+    compiler.has_finished_one().await;
+
+    let opened = tokio::time::timeout(AT_ONCE, site.connect(SECOND)).await;
+    let mut client = opened.expect("the port opens at once");
+    assert_eq!(client.ask("echo here").await, "here");
 }
 
 async fn soon<T>(what: impl Future<Output = T>) -> T {

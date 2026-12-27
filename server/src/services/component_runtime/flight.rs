@@ -6,7 +6,7 @@ use acloud_apps::settings::SettingChange;
 use acloud_apps::{ArtifactRef, DEFAULT_COMPONENT_SCOPE};
 use acloud_platform::{ApprovedServer, NewSecret, purge_app};
 use acloud_rights::Error as CapabilityError;
-use acloud_runtime::{Absence, LeftOut};
+use acloud_runtime::Absence;
 use laravel::task;
 use tokio::sync::OwnedRwLockReadGuard;
 use tokio_util::sync::CancellationToken;
@@ -25,11 +25,11 @@ pub(crate) struct Flight {
     _guard: Arc<OwnedRwLockReadGuard<()>>,
 }
 
-pub(super) const fn told(why: &LeftOut) -> &'static str {
+pub(super) const fn told(why: Absence) -> &'static str {
     match why {
-        LeftOut::Preparing(_) => "is still being prepared",
-        LeftOut::Outdated => "needs an update",
-        LeftOut::Refused => "could not be started here",
+        Absence::Preparing => "is still being prepared",
+        Absence::NeedsUpdate => "needs an update",
+        Absence::Refused => "could not be started here",
     }
 }
 
