@@ -1,3 +1,7 @@
+## 27 December, night: wish 4, read and accepted
+
+- **f1c000711** and **c0ed881** (0.119.0, level 115): small and honest about what a browser cannot tell. Batch 14, together with the pictures of files. Main of tonight is ffdad7eea with kit 0.117.2 (see below: without its two lines the apps do not type-check); merge it as soon as it stands on main, then hand over once more.
+
 ## 27 December, night: a fault in 0.117.1 and 0.118.0, please merge
 
 - `surfaceBar.ts` spreads an `HTMLCollection` and a `NodeList`. The pages of the apps have no `DOM.Iterable`, so the type check of **seven of the eight apps** fails. Mended as **0.117.2** on `lead/kit-apps` of the SDK (1c26141, pushed as `sdk/kit-lead`): `Array.from`, and `tsconfig.build.json` now has the settings of an app's page, so that packing fails instead of the apps.
