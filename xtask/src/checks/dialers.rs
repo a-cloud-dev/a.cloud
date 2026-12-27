@@ -5,7 +5,7 @@ use crate::report::Findings;
 use crate::sources::test_code::{cfg_test_ranges, is_test_path};
 
 const GUARD: &str = "crates/outbound/";
-const MAY_DIAL: [(&str, &str); 9] = [
+const MAY_DIAL: [(&str, &str); 10] = [
     (
         "server/src/identity/ssrf.rs",
         "puts the guard around the framework's HTTP client",
@@ -38,6 +38,10 @@ const MAY_DIAL: [(&str, &str); 9] = [
     (
         "crates/runtime/src/service/dial.rs",
         "dials exactly the addresses the outward rules returned",
+    ),
+    (
+        "server/src/services/relay/session.rs",
+        "the mail relay the administrator entered, until it dials through the guard",
     ),
 ];
 const CLIENTS: [&str; 4] = ["Client", "ClientBuilder", "get", "post"];
@@ -81,10 +85,13 @@ fn dialers(text: &str) -> Vec<usize> {
 }
 
 fn dials(tokens: &[Token], index: usize, token: &Token) -> bool {
-    if token.is_ident("lettre") || token.is_ident("dns_resolver") {
+    if token.is_ident("lettre")
+        || token.is_ident("dns_resolver")
+        || token.is_ident("SmtpClientBuilder")
+    {
         return true;
     }
-    if token.is_ident("TcpStream") {
+    if token.is_ident("TcpStream") || token.is_ident("SmtpClient") {
         return named_after(tokens, index).contains(&"connect");
     }
     let is_http_client = token.is_ident("reqwest")
@@ -120,6 +127,8 @@ mod tests {
             "use laravel::http::client::{Client as Own, reqwest};",
             "fn a() { laravel::http::client::post(url); }",
             "use lettre::SmtpTransport;",
+            "fn a() { SmtpClient::connect(at, wait); }",
+            "use mail_send::SmtpClientBuilder;",
             "fn a() { TcpStream::connect(at); }",
             "fn a() { builder.dns_resolver(own); }",
         ] {
@@ -132,6 +141,7 @@ mod tests {
         for text in [
             "use laravel::http::client::reqwest::{self, Method};",
             "use acloud_outbound::Client;",
+            "use mail_send::{Credentials, SmtpClient};",
             "use laravel::http::client::StreamedResponse;",
             "#[cfg(test)]\nmod tests { fn a() { TcpStream::connect(at); } }",
         ] {
