@@ -18,10 +18,12 @@ vi.mock('@inertiajs/react', async (original) => ({
 
 Object.assign(globalThis, { IS_REACT_ACT_ENVIRONMENT: true })
 
+let label = 'Words'
+
 function Note() {
   const [text, setText] = useState('')
   const [kept, setKept] = useState('')
-  return createElement(Page, { title: 'Note' }, createElement(TextField, { label: 'Words', multiline: true, value: text, onChange: setText, onCommit: setKept }), createElement(Text, { children: `Kept: ${kept}` }))
+  return createElement(Page, { title: 'Note' }, createElement(TextField, { label, multiline: true, value: text, onChange: setText, onCommit: setKept }), createElement(Text, { children: `Kept: ${kept}` }))
 }
 
 function Sheet() {
@@ -58,6 +60,7 @@ const load: Load = async () => (listener) => {
 afterEach(() => {
   stops.splice(0).forEach((stop) => stop())
   sessionFor(newer).destroy()
+  label = 'Words'
   document.body.replaceChildren()
 })
 
@@ -203,4 +206,62 @@ test.each(['number', 'date', 'email'])('an update waits while somebody writes in
   input.dispatchEvent(new Event('input', { bubbles: true }))
 
   expect(holdsWork(sessionFor(older))).toBe(true)
+})
+
+const developed = (at: number): PluginRef => ({ ...older, digest: `edition${at}`, development: `1.0.0-dev.${at}` })
+
+async function developing() {
+  const { show } = await opened('note')
+  const develop = async (at: number) => {
+    const started = sessionFor(developed(at), load)
+    await show(developed(at))
+    for (const _ of [1, 2, 3, 4]) await wait(60)
+    return started
+  }
+  await develop(1)
+  await type('half a sentence')
+  await wait(400)
+  expect(field()?.value).toBe('half a sentence')
+  return develop
+}
+
+test('an edition is started once, also when half a sentence leaves with the old page', async () => {
+  const develop = await developing()
+
+  const started = await develop(2)
+
+  expect(sessionFor(developed(2))).toBe(started)
+})
+
+test('while an app is developed what was typed stands in its field again after each edition', async () => {
+  const develop = await developing()
+
+  for (const at of [2, 3]) {
+    const before = field()
+    await develop(at)
+    expect(field()).not.toBe(before)
+    expect(field()?.value).toBe('half a sentence')
+  }
+  await act(async () => field()?.focus())
+  await leave()
+  await settle()
+  expect(document.body.textContent).toContain('Kept: half a sentence')
+})
+
+test('what was typed goes back only into the field with the same name', async () => {
+  const develop = await developing()
+  label = 'Street'
+
+  await develop(2)
+
+  expect(field()?.value).toBe('')
+})
+
+test('what was typed at one address does not come back at another one', async () => {
+  const develop = await developing()
+  history.pushState(null, '', '/apps/sheets/2')
+
+  await develop(2)
+
+  expect(field()?.value).toBe('')
 })
