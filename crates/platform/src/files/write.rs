@@ -1,9 +1,13 @@
 use crate::blobs::MAX_UPLOAD_BYTES;
+use crate::files::rewriting::{Rewriting, forget};
 use crate::files::{Drive, PluginEntry, node_of, refused};
 use crate::{CallBlobs, Uploader};
 use acloud_base::Error;
+use acloud_base::secret::unix_now;
 use acloud_files::blobs::StoredBlob;
-use acloud_files::{Clash, Condition, Draft, Node, Permissions, Put, To, Written, put};
+use acloud_files::{
+    Clash, Condition, Draft, Node, Permissions, Put, To, Written, put, require_admitted,
+};
 use acloud_rights::{
     Call as Invocation, Error as CapabilityError, Principal, Result as CapabilityResult,
 };
@@ -162,16 +166,49 @@ impl Drive {
             return Err(refused(Error::Changed));
         }
         require_fitting(&file, kept)?;
-        let start = file.node.content().map_err(refused)?;
-        let store = &self.blobs.store;
-        let whole = store
-            .grown((start, kept), &file.upload)
-            .await
-            .map_err(refused)?;
-        let terms = (Condition::EtagIs(expected), keep.draft());
-        let to = (To::File(file.node.id), &whole);
-        let written = self.write(file.person, to, terms).await?;
+        let size = file.upload.size.saturating_add_unsigned(kept);
+        let condition = Condition::EtagIs(expected);
+        self.require_admitted(&file, size, condition).await?;
+        let rewriting = Rewriting::begin(&self.access.db, file.person, size).await?;
+        let joining = self.joined(&file, kept, (condition, keep.draft()));
+        let written = match rewriting.during(joining).await {
+            Ok(written) => written,
+            Err(error) => {
+                rewriting.give_back().await;
+                return Err(error);
+            }
+        };
+        rewriting.finish().await;
         self.uploads.used_up(taken_by(by, file.person), end).await;
         Ok(PluginEntry::shown(&written.entry, true))
+    }
+
+    async fn require_admitted(
+        &self,
+        file: &Changing,
+        size: i64,
+        condition: Condition<'_>,
+    ) -> CapabilityResult<()> {
+        let (db, ctx) = self.access.as_person(file.person);
+        let mut tx = db.begin();
+        let checked = require_admitted(&mut tx, &ctx, (file.node.id, size), condition);
+        checked.await.map_err(refused)
+    }
+
+    async fn joined(
+        &self,
+        file: &Changing,
+        kept: u64,
+        terms: (Condition<'_>, Option<Draft>),
+    ) -> CapabilityResult<Written> {
+        let start = file.node.content().map_err(refused)?;
+        let store = &self.blobs.store;
+        let whole = store.grown((start, kept), &file.upload).await;
+        let to = (To::File(file.node.id), &whole.map_err(refused)?);
+        self.write(file.person, to, terms).await
+    }
+
+    pub(crate) async fn forget_rewrites(&self) -> CapabilityResult<()> {
+        forget(&self.access.db, unix_now()).await
     }
 }

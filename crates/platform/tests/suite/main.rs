@@ -23,6 +23,8 @@ mod drive;
 #[cfg(test)]
 mod drive_ends;
 #[cfg(test)]
+mod drive_limits;
+#[cfg(test)]
 mod drive_pages;
 mod drive_zones;
 #[cfg(test)]

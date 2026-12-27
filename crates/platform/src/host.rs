@@ -101,6 +101,7 @@ impl Host {
         let seconds = now.div_euclid(MICROS);
         self.blobs.drop_abandoned(seconds).await?;
         self.gifts.drop_unused(seconds).await?;
+        self.drive.forget_rewrites().await?;
         self.work.run_schedules(scope, now).await
     }
 }

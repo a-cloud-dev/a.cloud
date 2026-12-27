@@ -27,14 +27,8 @@ struct Place {
 pub async fn put(tx: &mut Tx, ctx: &Ctx<'_>, put: &Put<'_>) -> Result<Written> {
     let person = ctx.require_person()?;
     validate_checksum(put.checksum)?;
-    let place = place(tx, ctx, put.to).await?;
-    put.condition.require_met(place.old.as_ref())?;
+    let place = admitted(tx, ctx, (put.to, put.condition)).await?;
     let c = tx.conn().await?;
-    let spot = place
-        .old
-        .as_ref()
-        .map_or(Spot::NewIn(place.folder), |old| Spot::Node(old.id));
-    require_free(c, ctx, &[spot]).await?;
     require_room(c, &place, put).await?;
     let id = match &place.old {
         Some(old) => overwrite(c, person, &place.name, put, old).await?,
@@ -49,6 +43,31 @@ pub async fn put(tx: &mut Tx, ctx: &Ctx<'_>, put: &Put<'_>) -> Result<Written> {
         entry: only(find(c, ctx, Which::Ids(&[id])).await?)?,
         is_created,
     })
+}
+
+pub async fn require_admitted(
+    tx: &mut Tx,
+    ctx: &Ctx<'_>,
+    (file, size): (i64, i64),
+    condition: Condition<'_>,
+) -> Result<()> {
+    let place = admitted(tx, ctx, (To::File(file), condition)).await?;
+    require_bytes(tx.conn().await?, place.owner, size).await
+}
+
+async fn admitted(
+    tx: &mut Tx,
+    ctx: &Ctx<'_>,
+    (to, condition): (To<'_>, Condition<'_>),
+) -> Result<Place> {
+    let place = place(tx, ctx, to).await?;
+    condition.require_met(place.old.as_ref())?;
+    let spot = place
+        .old
+        .as_ref()
+        .map_or(Spot::NewIn(place.folder), |old| Spot::Node(old.id));
+    require_free(tx.conn().await?, ctx, &[spot]).await?;
+    Ok(place)
 }
 
 async fn place(tx: &mut Tx, ctx: &Ctx<'_>, to: To<'_>) -> Result<Place> {

@@ -2433,6 +2433,12 @@ tests = [
   "crates/platform/tests/suite/drive_ends.rs::another_version_or_more_than_the_file_holds_is_refused",
   "crates/platform/tests/suite/drive_ends.rs::a_new_end_needs_the_right_to_read_and_to_change",
   "crates/platform/tests/suite/drive_ends.rs::the_whole_new_file_counts_against_the_quota",
+  "crates/platform/tests/suite/drive_ends.rs::the_trail_and_the_search_hear_of_a_new_end",
+  "crates/platform/tests/suite/drive_limits.rs::ten_gigabytes_an_hour_are_counted_for_a_person_over_all_servers",
+  "crates/platform/tests/suite/drive_limits.rs::what_was_written_an_hour_ago_counts_no_more",
+  "crates/platform/tests/suite/drive_limits.rs::a_save_that_fails_is_not_counted",
+  "crates/platform/tests/suite/drive_limits.rs::a_person_has_one_large_file_put_together_at_a_time",
+  "crates/platform/tests/suite/drive_limits.rs::a_save_of_a_server_that_died_holds_nobody_up_for_long",
   "crates/core/tests/it/grown_blobs.rs::a_start_and_an_end_become_one_content_on_disk_and_in_remote_storage",
   "crates/core/tests/it/grown_blobs.rs::a_start_longer_than_its_content_never_becomes_a_file",
 ]

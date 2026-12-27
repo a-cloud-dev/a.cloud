@@ -1,31 +1,35 @@
+use acloud_base::secret::unix_now;
+use acloud_base::{Ctx, Error};
 use acloud_core::iam::{By, Condition, Effect, Principal, RuleFields};
 use acloud_core::testing::history::versions;
 use acloud_core::users::NewUser;
 use acloud_files::Permissions;
+use acloud_files::history::activity;
+use acloud_search::{Among, Mode, Patience, Query};
 use futures_util::TryStreamExt;
 
 use crate::drive::{MAIN, file, folder, give, own_file, root, share};
 use crate::harness::{Env, NOTES};
 
-struct Opened {
-    env: Env,
-    node: i64,
+pub(crate) struct Opened {
+    pub(crate) env: Env,
+    pub(crate) node: i64,
 }
 
 impl Opened {
-    async fn new() -> Self {
+    pub(crate) async fn new() -> Self {
         let env = Env::new().await;
         let node = own_file(&env, env.ada, "a.pdf").await;
         give(&env, env.ada, node, true).await.unwrap();
         Self { env, node }
     }
 
-    async fn version(&self) -> String {
+    pub(crate) async fn version(&self) -> String {
         let found = self.env.cloud.files().find(self.env.ada, self.node).await;
         found.unwrap().node.etag
     }
 
-    async fn text(&self) -> String {
+    pub(crate) async fn text(&self) -> String {
         let found = self.env.cloud.files().find(self.env.ada, self.node).await;
         let node = found.unwrap().node;
         let content = node.content().unwrap();
@@ -40,12 +44,12 @@ impl Opened {
         String::from_utf8(parts.concat()).unwrap()
     }
 
-    async fn end(&self, person: i64, change: (&str, &str, &str)) -> String {
+    pub(crate) async fn end(&self, person: i64, change: (&str, &str, &str)) -> String {
         end(&self.env, (person, self.node), change).await
     }
 }
 
-async fn end(
+pub(crate) async fn end(
     env: &Env,
     (person, node): (i64, i64),
     (kept, text, version): (&str, &str, &str),
@@ -185,4 +189,54 @@ async fn the_whole_new_file_counts_against_the_quota() {
     assert!(refused.starts_with("err:limit:"), "{refused}");
     let after = env.cloud.files().find(cy, node).await.unwrap().node.etag;
     assert_eq!(before, after);
+    let whole = blake3::hash(b"ten bytes!one").to_hex();
+    let written = env.cloud.blobs.read(&whole, 0..1).await;
+    assert!(matches!(written, Err(Error::NotFound)));
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn the_trail_and_the_search_hear_of_a_new_end() {
+    let env = Env::new().await;
+    let root = root(&env, env.ada).await;
+    let node = file(&env, env.ada, root, "notes.txt", "the pier").await;
+    give(&env, env.ada, node, true).await.unwrap();
+    let search = &env.cloud.search;
+    search.index_now().await.unwrap();
+    let before = env.cloud.files().find(env.ada, node).await.unwrap();
+
+    let words = " and a zebrafinch";
+    end(&env, (env.ada, node), ("8", words, &before.node.etag)).await;
+    search.index_now().await.unwrap();
+
+    let ctx = Ctx::person(env.ada, &env.cloud.iam);
+    let mut c = env.cloud.base.connection().await.unwrap();
+    let trail = activity(&mut c, &ctx, node).await.unwrap();
+    let told: Vec<_> = trail
+        .iter()
+        .map(|entry| (entry.kind.as_str(), entry.actor_id))
+        .collect();
+    assert_eq!(
+        told,
+        [("updated", Some(env.ada)), ("created", Some(env.ada))]
+    );
+    let query = Query {
+        text: "zebrafinch".into(),
+        mode: Mode::Full,
+        patience: Patience::Longer,
+        kinds: Vec::new(),
+        limit: 5,
+        offset: 0,
+        after: None,
+        before: None,
+        within: None,
+        now: unix_now(),
+    };
+    let found = search.find(&ctx, &Among::EVERYTHING, &query).await.unwrap();
+    let titles: Vec<&str> = found
+        .groups
+        .iter()
+        .flat_map(|group| &group.hits)
+        .map(|hit| hit.title.as_str())
+        .collect();
+    assert_eq!(titles, ["notes.txt"]);
 }
