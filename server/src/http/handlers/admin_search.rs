@@ -5,7 +5,7 @@ use acloud_core::Cloud;
 use acloud_platform::SearchIndex;
 use acloud_search::{
     EmbeddingChange, EmbeddingSettings, Kind, Progress, backlog, configure, embeddings, progress,
-    start_backfill,
+    start_backfill, try_again,
 };
 use laravel::inertia::{self, Page};
 use laravel::prelude::*;
@@ -127,6 +127,12 @@ pub async fn backfill(cloud: Inject<Cloud>) -> Result<Redirect> {
         .ask_again(DEFAULT_COMPONENT_SCOPE, DEFAULT_COMPONENT_SCOPE)
         .await
         .map_err(|error| laravel::Error::new(500, error))?;
+
+    Ok(Redirect::back())
+}
+
+pub async fn retry(cloud: Inject<Cloud>) -> Result<Redirect> {
+    try_again(&mut *cloud.base.connection().await?).await?;
 
     Ok(Redirect::back())
 }

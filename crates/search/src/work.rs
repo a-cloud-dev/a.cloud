@@ -1,8 +1,8 @@
 use std::sync::PoisonError;
 use std::time::{Duration, Instant};
 
-use acloud_base::Result;
 use acloud_base::secret::unix_now;
+use acloud_base::{Error, Result};
 
 use crate::index::{put, write, write_text};
 use crate::outbox::{Job, Lane, MAX_ATTEMPTS, STALE_CLAIM_SECONDS, claim, complete, fail};
@@ -114,7 +114,7 @@ impl Search {
         if let Err(error) = self.run(job).await {
             tracing::warn!(kind = job.kind, id = job.ref_id, %error, "search job failed");
             let mut tx = self.db.begin();
-            fail(&mut tx, job, &error.to_string()).await?;
+            fail(&mut tx, job, &told(&error)).await?;
             tx.commit().await?;
             return Ok(Report {
                 failed: 1,
@@ -198,5 +198,32 @@ impl Search {
             keep_text(&mut *self.db.connection().await?, key, text).await?;
         }
         Ok(text)
+    }
+}
+
+fn told(error: &Error) -> String {
+    match error {
+        Error::AlreadyExists(_) => "a name is already taken".to_owned(),
+        Error::TeamFolderFull(_) => "a team folder is full".to_owned(),
+        Error::Invalid { field, .. } => format!("invalid {field}"),
+        other => other.to_string(),
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::{Error, told};
+
+    #[test]
+    fn a_kept_reason_carries_no_name_and_no_detail() {
+        let named = [
+            Error::AlreadyExists("Salaries.xlsx".to_owned()),
+            Error::TeamFolderFull("Salaries".to_owned()),
+            Error::invalid("name", "Salaries.xlsx cannot be read"),
+        ];
+        for error in named {
+            assert!(!told(&error).contains("Salaries"), "{}", told(&error));
+        }
+        assert_eq!(told(&Error::Busy), Error::Busy.to_string());
     }
 }

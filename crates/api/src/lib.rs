@@ -113,8 +113,8 @@ pub use preferences::{Preferences, ThemeRequest};
 pub use routes::{ROUTES, Route, Trail};
 pub use search::{
     SearchAnswer, SearchBackfill, SearchBacklog, SearchChip, SearchDateCount,
-    SearchEmbeddingSettings, SearchFacets, SearchGroup, SearchHit, SearchKind, SearchKindCount,
-    SearchPersonCount, SearchSettings, SearchSnippet, UpdateSearchEmbeddings,
+    SearchEmbeddingSettings, SearchFacets, SearchGivenUp, SearchGroup, SearchHit, SearchKind,
+    SearchKindCount, SearchPersonCount, SearchSettings, SearchSnippet, UpdateSearchEmbeddings,
 };
 pub use security::{
     AdminSecurityOverview, PasswordPolicyRequest, SessionUsageView, TokenUsageView,
