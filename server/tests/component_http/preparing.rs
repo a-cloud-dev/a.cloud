@@ -61,10 +61,10 @@ impl Compiler {
         .await;
     }
 
-    async fn has_finished_one(&self) {
-        let stored = self.0.path().join("apps");
+    async fn has_finished(&self, app: Fixture) {
+        let finished = self.file("finished", app);
         soon(async {
-            while fs::read_dir(&stored).map_or(0, Iterator::count) == 0 {
+            while !finished.exists() {
                 tokio::time::sleep(LOOK).await;
             }
         })
@@ -84,7 +84,10 @@ impl Compiler {
              : > {folder}/reached-$size\n\
              while [ -e {folder}/busy-$size ]; do sleep 0.05; done\n\
              fi\n\
-             exec {} \"$@\" < $given\n",
+             {} \"$@\" < $given\n\
+             ended=$?\n\
+             : > {folder}/finished-$size\n\
+             exit $ended\n",
             real.display(),
             folder = folder.display()
         );
@@ -120,7 +123,7 @@ async fn the_port_of_an_app_that_is_ready_late_opens_at_once() {
     assert!(site.is_shut(SECOND).await);
 
     compiler.go_on(Fixture::Scanner);
-    compiler.has_finished_one().await;
+    compiler.has_finished(Fixture::Scanner).await;
 
     let opened = tokio::time::timeout(AT_ONCE, site.connect(SECOND)).await;
     let mut client = opened.expect("the port opens at once");
