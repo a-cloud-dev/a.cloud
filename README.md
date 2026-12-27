@@ -26,7 +26,7 @@
 On a Linux machine with Git and Docker with Compose 2.24.4 or newer:
 
 ```sh
-git clone --depth 1 --branch v0.7.0 https://github.com/a-cloud-dev/a.cloud.git
+git clone --depth 1 --branch v0.7.1 https://github.com/a-cloud-dev/a.cloud.git
 cd a.cloud
 deploy/setup.sh http://localhost:8080
 docker compose -f deploy/compose.yml up -d

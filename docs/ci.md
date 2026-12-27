@@ -166,7 +166,7 @@ Run `gh workflow enable` once per workflow that should run again. Then update th
 
 ## A release by hand
 
-While the other workflows are off, a version is published in this order, here with v0.7.0. The version is already in `Cargo.toml`, `.release-please-manifest.json` and the Compose files; `cargo xtask verify` compares them.
+While the other workflows are off, a version is published in this order, here with v0.7.1. The version is already in `Cargo.toml`, `.release-please-manifest.json` and the Compose files; `cargo xtask verify` compares them.
 
 Before the tag, run the comparison of the SDK with this checkout, in the SDK that goes with the release. Nothing else runs it, and it has to pass:
 
@@ -183,7 +183,7 @@ ACLOUD_SOURCE=<this checkout> cargo test -p acloud --all-features --test wit_cop
 2. Push the tag and wait until the run is green. The Compose file needs the database image under the same version, that is why it comes first.
 
    ```sh
-   git push origin v0.7.0
+   git push origin v0.7.1
    gh run list --workflow db-image.yml --limit 1
    gh run watch <run> --exit-status
    ```
@@ -192,7 +192,7 @@ ACLOUD_SOURCE=<this checkout> cargo test -p acloud --all-features --test wit_cop
 
    ```sh
    gh workflow enable image.yml
-   gh workflow run image.yml --ref v0.7.0 -f tag=v0.7.0
+   gh workflow run image.yml --ref v0.7.1 -f tag=v0.7.1
    ```
 
 4. Make both packages public, once: on GitHub under the packages of the organisation, `a.cloud` and `a.cloud-db`, Package settings, Change visibility. New packages are private.
@@ -200,8 +200,8 @@ ACLOUD_SOURCE=<this checkout> cargo test -p acloud --all-features --test wit_cop
 
    ```sh
    export DOCKER_CONFIG="$(mktemp -d)"
-   docker manifest inspect ghcr.io/a-cloud-dev/a.cloud-db:0.7.0
-   docker manifest inspect ghcr.io/a-cloud-dev/a.cloud:0.7.0
+   docker manifest inspect ghcr.io/a-cloud-dev/a.cloud-db:0.7.1
+   docker manifest inspect ghcr.io/a-cloud-dev/a.cloud:0.7.1
    docker manifest inspect ghcr.io/a-cloud-dev/a.cloud:latest
    unset DOCKER_CONFIG
    ```

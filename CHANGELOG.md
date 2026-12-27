@@ -1,8 +1,8 @@
 # Changelog
 
-## Unreleased
+## 0.7.1
 
-* Large uploads that are running while the server is replaced by this version begin again.
+The first public version of 0.7, see [what is new](docs/releases/0.7.md). 0.7.0 was never published: with it an app could read wrong characters from the answer of another app.
 
 ## [0.6.0](https://github.com/a-cloud-dev/a.cloud/compare/v0.5.3...v0.6.0) (2026-12-22)
 
