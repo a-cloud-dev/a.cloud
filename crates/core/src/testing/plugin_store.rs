@@ -90,6 +90,19 @@ pub async fn rename_schema<'e>(db: impl PgExecutor<'e>, plugin: &str, name: &str
     Ok(())
 }
 
+pub async fn give_store_to<'e>(
+    db: impl PgExecutor<'e>,
+    plugin: &str,
+    authority: &str,
+) -> Result<()> {
+    sqlx::query("UPDATE plugin_sql_schemas SET authority = $2 WHERE plugin_id = $1")
+        .bind(plugin)
+        .bind(authority)
+        .execute(db)
+        .await?;
+    Ok(())
+}
+
 pub async fn owner_role<'e>(db: impl PgExecutor<'e>, plugin: &str) -> Result<String> {
     let role = sqlx::query_scalar("SELECT owner_role FROM plugin_sql_schemas WHERE plugin_id = $1")
         .bind(plugin)
@@ -293,6 +306,23 @@ pub async fn copy_key<'e>(db: impl PgExecutor<'e>, from: &str, to: &str) -> Resu
     )
     .bind(from)
     .bind(to)
+    .execute(db)
+    .await?;
+    Ok(())
+}
+
+pub async fn garble_manifest<'e>(
+    db: impl PgExecutor<'e>,
+    plugin: &str,
+    version: &str,
+) -> Result<()> {
+    sqlx::query(
+        "UPDATE plugin_component_artifacts
+         SET manifest_json = jsonb_set(manifest_json, '{capabilities}', '\"everything\"')
+         WHERE plugin_id = $1 AND version = $2",
+    )
+    .bind(plugin)
+    .bind(version)
     .execute(db)
     .await?;
     Ok(())

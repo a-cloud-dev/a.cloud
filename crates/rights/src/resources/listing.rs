@@ -2,7 +2,6 @@ use super::Resources;
 use std::collections::HashSet;
 
 use super::{check_reference, unavailable};
-use crate::identity::require_user;
 use crate::lens::{Granted, PluginLens, Reach};
 use crate::{Call, Error, Result};
 
@@ -117,7 +116,7 @@ impl Resources {
         limit: usize,
     ) -> Result<AccessiblePage> {
         check_page(kind, after, limit)?;
-        let user = require_user(&mut *self.db.acquire().await?, invocation).await?;
+        let user = self.rights.person(invocation).await?;
         let declared = self.declared(invocation, kind).await?;
         declared.require_known(action)?;
         let lens = PluginLens::load(&mut *self.db.acquire().await?, user)

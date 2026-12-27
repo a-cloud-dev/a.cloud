@@ -30,7 +30,10 @@ use std::collections::HashMap;
 use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
 use std::time::{Duration, Instant};
 
+use acloud_base::rights::{Kept, Proof};
 use sqlx::PgPool;
+
+use names::StoreName;
 
 const HAS_STORE: &str = "SELECT EXISTS (SELECT 1 FROM plugin_sql_schemas WHERE plugin_id = $1)";
 
@@ -96,6 +99,7 @@ struct Inner {
 #[derive(Clone)]
 pub struct Stores {
     inner: Arc<Inner>,
+    names: Kept<HashMap<String, StoreName>>,
 }
 
 #[derive(Clone)]
@@ -129,6 +133,15 @@ impl Stores {
                 pools: Mutex::default(),
                 sizes: Mutex::default(),
             }),
+            names: Kept::under(Proof::default()),
+        }
+    }
+
+    #[must_use]
+    pub fn under(&self, proof: Proof) -> Self {
+        Self {
+            inner: Arc::clone(&self.inner),
+            names: Kept::under(proof),
         }
     }
 

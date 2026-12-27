@@ -11,7 +11,7 @@ use acloud_apps::{
 use acloud_catalog::{outgoing_permissions, signing_capability};
 use acloud_core::Cloud;
 use acloud_plugins::LookupsSection;
-use acloud_rights::require::FREE_INTERFACES;
+use acloud_rights::FREE_INTERFACES;
 use acloud_rights::{is_known_capability, port_capability};
 use serde_json::Value;
 

@@ -131,7 +131,7 @@ async fn bell(world: &World) -> Vec<String> {
 
 async fn found(world: &World, account: &Account, word: &str) -> String {
     let cloud = world.app.resolve::<Cloud>().await;
-    SearchIndex::new(cloud.db.clone())
+    SearchIndex::new(cloud.known_rights.clone())
         .take_in(DEFAULT_COMPONENT_SCOPE)
         .await
         .expect("the plugin's entries");

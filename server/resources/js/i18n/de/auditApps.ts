@@ -3,6 +3,8 @@ export const deAuditApps = {
   'audit.sentence.plugin.connection.login': '{actor} hat sich mit einem Programm bei der App „{object}“ angemeldet',
   'audit.action.admin.registry.add': 'Plugin-Registry hinzugefügt',
   'audit.sentence.admin.registry.add': '{actor} hat die Plugin-Registry „{object}“ hinzugefügt',
+  'audit.action.admin.registry.move': 'Adresse einer Plugin-Registry geändert',
+  'audit.sentence.admin.registry.move': '{actor} hat die Adresse der Plugin-Registry „{object}“ geändert',
   'audit.action.admin.registry.sync': 'Plugin-Registry synchronisiert',
   'audit.sentence.admin.registry.sync': '{actor} hat die Plugin-Registry „{object}“ synchronisiert',
   'audit.action.admin.registry.trust': 'Vertrauen einer Plugin-Registry geändert',

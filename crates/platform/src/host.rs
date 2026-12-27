@@ -12,8 +12,8 @@ use crate::{
     PreviewPainter, SearchIndex, Secrets, Servers, Settings, Uploads, Webhooks, WorkQueue,
 };
 use acloud_core::Cloud;
-use acloud_rights::Result as CapabilityResult;
 use acloud_rights::resources::Resources;
+use acloud_rights::{Result as CapabilityResult, Rights};
 
 const MICROS: i64 = 1_000_000;
 
@@ -44,27 +44,28 @@ pub struct Host {
     pub webhooks: Webhooks,
     db: PgPool,
     proof: Proof,
+    rights: Rights,
 }
 
 impl Host {
     pub fn new(cloud: &Cloud, outside: Outside) -> Self {
-        let db = cloud.db.clone();
+        let (db, rights) = (cloud.db.clone(), cloud.known_rights.clone());
         let vault = Vault::new(outside.vault);
         let blobs = AppBlobs::new(db.clone(), cloud.blobs.clone());
         let uploads = Uploads::new(blobs.clone());
         let files = FileAccess::new(db.clone(), cloud.iam.clone());
         Self {
-            resources: Resources::new(db.clone()),
-            directory: Directory::new(db.clone()),
+            resources: Resources::new(rights.clone()),
+            directory: Directory::new(rights.clone()),
             work: WorkQueue::new(db.clone()),
-            outgoing: OutgoingMail::new(db.clone(), blobs.clone()),
+            outgoing: OutgoingMail::new(rights.clone(), blobs.clone()),
             blobs,
-            live: LiveDocuments::new(db.clone()),
+            live: LiveDocuments::new(rights.clone()),
             drive: Drive::new(files.clone(), uploads.clone(), outside.painter),
             uploads,
             gifts: FileGifts::new(db.clone(), cloud.iam.clone()),
-            search: SearchIndex::new(db.clone()),
-            notices: Notices::new(files.clone(), db.clone()),
+            search: SearchIndex::new(rights.clone()),
+            notices: Notices::new(files.clone(), rights.clone()),
             files,
             settings: Settings::new(db.clone()),
             servers: Servers::new(db.clone()),
@@ -77,6 +78,7 @@ impl Host {
             },
             db,
             proof: cloud.proof.clone(),
+            rights,
         }
     }
 
@@ -86,6 +88,10 @@ impl Host {
 
     pub const fn proof(&self) -> &Proof {
         &self.proof
+    }
+
+    pub const fn rights(&self) -> &Rights {
+        &self.rights
     }
 
     pub async fn prepare_work(&self, scope: &str, now: i64) -> CapabilityResult<()> {

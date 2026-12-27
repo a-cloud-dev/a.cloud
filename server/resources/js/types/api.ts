@@ -4,7 +4,7 @@ export type AboutView = { version: string, sourceUrl: string, apps: Array<AppLic
 
 export type AccessContextView = { zone: ZoneSummary, apps: { [key in string]: TargetAccessView }, plugins: { [key in string]: TargetAccessView }, };
 
-export type AdminAppVersionView = { digest: string, version: string, isCurrent: boolean, permissions: Array<StorePermissionView>, connections: Array<StoreConnectionView>, };
+export type AdminAppVersionView = { digest: string, version: string, isCurrent: boolean, unusable: AppVersionFault | null, permissions: Array<StorePermissionView>, connections: Array<StoreConnectionView>, };
 
 export type AdminAppView = { card: StoreCardView, installedVersion: string, isEnabled: boolean, permissions: Array<StorePermissionView>, subscriptions: Array<StoreSubscriptionView>, turnedOff: Array<StoreTurnedOff>, worksWithout: Array<string>, versions: Array<AdminAppVersionView>, secrets: Array<AdminSecretView>, secretHosts: Array<string>, keys: Array<AdminKeyView>, servers: Array<AdminServerNeedView>, settings: Array<AdminSettingView>, opens: Array<AdminOpenerView>, revision: number, };
 
@@ -111,6 +111,8 @@ export type AppLicences = { name: string, href: string, };
 export type AppPasswordTarget = { id: string, name: string, };
 
 export type AppTokenView = { id: number, name: string, createdAt: number, lastUsedAt: number | null, lastIp: string | null, app: AppPasswordTarget | null, };
+
+export type AppVersionFault = "damaged" | "missing";
 
 export type AppVersionRequest = { digest: string, expectedRevision: number, permissions: Array<StorePermission>, connections: Array<ComponentEdgeView>, turnOn: boolean, };
 

@@ -52,7 +52,7 @@ pub(crate) async fn sync(
     let report: String = report.chars().take(MAX_REPORT).collect();
     if !matches!(outcome, Ok(None)) || !registry.sync_error.is_empty() {
         let mut tx = at.db.begin();
-        acloud_apps::registries::record_sync(&mut tx, &registry.id, &report, by).await?;
+        acloud_apps::registries::record_sync(&mut tx, registry, &report, by).await?;
         tx.commit().await?;
     }
     outcome.map(drop)
@@ -85,7 +85,7 @@ async fn refresh(
     let index = serde_json::to_value(&index)?;
     let mut tx = at.db.begin();
     acloud_apps::artwork::replace(&mut tx, &owner(&registry.id), &files, by).await?;
-    acloud_apps::registries::keep_index(&mut tx, &registry.id, etag, &index, by).await?;
+    acloud_apps::registries::keep_index(&mut tx, registry, etag, &index, by).await?;
     tx.commit().await?;
     Ok((!problems.is_empty()).then_some(problems))
 }

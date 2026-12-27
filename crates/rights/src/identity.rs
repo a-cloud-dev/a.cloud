@@ -1,6 +1,6 @@
 use sqlx::PgConnection;
 
-use crate::{Call, Error, Principal, Result};
+use crate::{Call, Error, Principal, Result, Rights};
 
 pub const MAX_LOOKUP: usize = 100;
 
@@ -26,62 +26,53 @@ pub struct Person {
     pub display_name: String,
 }
 
-pub async fn require_user(c: &mut PgConnection, by: &Call) -> Result<i64> {
-    let Principal::User(user) = by.principal else {
-        return Err(Error::Denied);
+pub async fn actor(rights: &Rights, by: &Call, named: &mut Option<Actor>) -> Result<Actor> {
+    let user = match &by.principal {
+        Principal::Service(name) => return Ok(service(name)),
+        Principal::User(_) => rights.person(by).await?,
     };
-    let enabled: bool =
-        sqlx::query_scalar("SELECT EXISTS (SELECT 1 FROM users WHERE id = $1 AND NOT is_disabled)")
-            .bind(user)
-            .fetch_one(c)
-            .await?;
-    if enabled {
-        Ok(user)
-    } else {
-        Err(Error::Denied)
+    if let Some(actor) = named {
+        return Ok(actor.clone());
+    }
+    let mut c = rights.db().acquire().await?;
+    let actor = read(&mut c, user).await?.ok_or(Error::Denied)?;
+    *named = Some(actor.clone());
+    Ok(actor)
+}
+
+fn service(name: &str) -> Actor {
+    Actor {
+        id: name.to_owned(),
+        account: None,
+        display_name: name.to_owned(),
+        language: None,
+        time_zone: None,
+        kind: ActorKind::Service,
     }
 }
 
-pub async fn asking(c: &mut PgConnection, by: &Call) -> Result<Option<i64>> {
-    match &by.principal {
-        Principal::Service(plugin) if *plugin == by.plugin => Ok(None),
-        _ => require_user(c, by).await.map(Some),
-    }
-}
-
-pub async fn actor(c: &mut PgConnection, by: &Call) -> Result<Actor> {
-    match &by.principal {
-        Principal::Service(name) => Ok(Actor {
-            id: name.clone(),
-            account: None,
-            display_name: name.clone(),
-            language: None,
-            time_zone: None,
-            kind: ActorKind::Service,
+async fn read(c: &mut PgConnection, user: i64) -> Result<Option<Actor>> {
+    let found: Option<(String, String, String, String)> = sqlx::query_as(
+        "SELECT username, display_name, time_zone, language FROM users
+         WHERE id = $1 AND NOT is_disabled",
+    )
+    .bind(user)
+    .fetch_optional(c)
+    .await?;
+    Ok(
+        found.map(|(account, display_name, time_zone, language)| Actor {
+            id: user.to_string(),
+            account: Some(account),
+            display_name,
+            language: Some(language).filter(|code| !code.is_empty()),
+            time_zone: Some(time_zone).filter(|zone| !zone.is_empty()),
+            kind: ActorKind::User,
         }),
-        Principal::User(user) => {
-            let found: Option<(String, String, String, String)> = sqlx::query_as(
-                "SELECT username, display_name, time_zone, language FROM users
-                 WHERE id = $1 AND NOT is_disabled",
-            )
-            .bind(user)
-            .fetch_optional(c)
-            .await?;
-            let (account, display_name, time_zone, language) = found.ok_or(Error::Denied)?;
-            Ok(Actor {
-                id: user.to_string(),
-                account: Some(account),
-                display_name,
-                language: Some(language).filter(|code| !code.is_empty()),
-                time_zone: Some(time_zone).filter(|zone| !zone.is_empty()),
-                kind: ActorKind::User,
-            })
-        }
-    }
+    )
 }
 
-pub async fn people(c: &mut PgConnection, by: &Call, ids: &[String]) -> Result<Vec<Person>> {
-    require_user(c, by).await?;
+pub async fn people(rights: &Rights, by: &Call, ids: &[String]) -> Result<Vec<Person>> {
+    rights.person(by).await?;
     if ids.len() > MAX_LOOKUP {
         return Err(Error::Limit(format!(
             "at most {MAX_LOOKUP} people in one lookup"
@@ -93,7 +84,7 @@ pub async fn people(c: &mut PgConnection, by: &Call, ids: &[String]) -> Result<V
          WHERE id = ANY($1) AND NOT is_disabled ORDER BY id",
     )
     .bind(wanted)
-    .fetch_all(c)
+    .fetch_all(rights.db())
     .await?;
     Ok(found
         .into_iter()

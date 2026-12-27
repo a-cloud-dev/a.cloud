@@ -1,4 +1,4 @@
-SELECT a.plugin_id, a.digest, a.version, a.authority, t.trusted, a.manifest_json,
+SELECT a.plugin_id, a.digest, a.blob_hash, a.version, a.authority, t.trusted, a.manifest_json,
        p.enabled AND p.status = 'active' AS enabled, p.source_registry_id,
        COALESCE((SELECT array_agg(i.interface_id ORDER BY i.interface_id)
                  FROM plugin_component_imports i

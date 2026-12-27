@@ -18,22 +18,31 @@ const SIZE: &str = "SELECT coalesce(sum(pg_total_relation_size(c.oid)), 0)::int8
     JOIN plugin_sql_schemas s ON s.schema_name = n.nspname
     WHERE s.plugin_id = $1 AND c.relkind IN ('r', 'S')";
 
-const STORE: &str = "SELECT s.schema_name, s.authority IS NOT DISTINCT FROM p.authority
+const STORES: &str = "SELECT s.plugin_id, s.schema_name,
+    s.authority IS NOT DISTINCT FROM p.authority
     FROM plugin_sql_schemas s
-    LEFT JOIN plugin_component_publishers p ON p.plugin_id = s.plugin_id
-    WHERE s.plugin_id = $1";
+    LEFT JOIN plugin_component_publishers p ON p.plugin_id = s.plugin_id";
 
 impl Stores {
     pub(crate) async fn schema_of(&self, plugin: &str) -> Result<StoreName> {
-        let found: Option<(StoreName, bool)> = sqlx::query_as(STORE)
-            .bind(plugin)
-            .fetch_optional(&self.inner.db)
-            .await?;
-        match found {
-            Some((schema, true)) => Ok(schema),
-            Some((_, false)) => Err(Error::Denied),
-            None => Err(Error::Invalid("the plugin has no store".into())),
+        let kept = self.names.current();
+        if let Some(schema) = kept.and_then(|names| names.get(plugin).cloned()) {
+            return Ok(schema);
         }
+        let asked = self.names.moment();
+        let stores: Vec<(String, StoreName, bool)> =
+            sqlx::query_as(STORES).fetch_all(&self.inner.db).await?;
+        let found = stores
+            .iter()
+            .find(|(owner, ..)| owner == plugin)
+            .map(|(_, schema, is_own)| is_own.then(|| schema.clone()).ok_or(Error::Denied));
+        let names = stores
+            .into_iter()
+            .filter(|(.., is_own)| *is_own)
+            .map(|(owner, schema, _)| (owner, schema))
+            .collect();
+        self.names.keep(asked, &Arc::new(names));
+        found.unwrap_or_else(|| Err(Error::Invalid("the plugin has no store".into())))
     }
 
     pub(crate) async fn login(&self, plugin: &str, tenant: &str) -> Result<Login> {

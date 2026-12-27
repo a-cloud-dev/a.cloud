@@ -1,8 +1,8 @@
 import { useRef, type FocusEvent } from 'react'
-import { lastingOpener, openerOf } from '../dom/returnFocus'
+import { lastingOpener, openerOf, rememberOpener } from '../dom/returnFocus'
 
 type ReturnFocus = {
-  onOpenAutoFocus: () => void
+  onOpenAutoFocus: (event: Event) => void
   onFocusCapture: (event: FocusEvent<HTMLElement>) => void
   onCloseAutoFocus: (event: Event) => void
 }
@@ -10,8 +10,9 @@ type ReturnFocus = {
 export function useReturnFocus(): ReturnFocus {
   const previous = useRef<HTMLElement | null>(null)
   return {
-    onOpenAutoFocus: () => {
+    onOpenAutoFocus: ({ target }) => {
       previous.current = openerOf(document.activeElement)
+      if (target instanceof Element) rememberOpener(target, previous.current)
     },
     onFocusCapture: ({ currentTarget, relatedTarget }) => {
       const cameFromOutside = relatedTarget instanceof Element && !currentTarget.contains(relatedTarget)

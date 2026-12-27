@@ -13,6 +13,7 @@ const TRUSTED: &str = include_str!("../sql/component_trusted_authorities.sql");
 pub struct InstalledComponent {
     pub plugin: String,
     pub digest: String,
+    pub blob_hash: String,
     pub version: String,
     pub authority: String,
     pub is_authority_trusted: bool,
@@ -35,6 +36,7 @@ pub struct ComponentGrantRecord {
 struct InventoryRow {
     plugin_id: String,
     digest: String,
+    blob_hash: String,
     version: String,
     authority: String,
     trusted: bool,
@@ -56,6 +58,7 @@ fn installed(row: InventoryRow) -> InstalledComponent {
     InstalledComponent {
         plugin: row.plugin_id,
         digest: row.digest,
+        blob_hash: row.blob_hash,
         version: row.version,
         authority: row.authority,
         is_authority_trusted: row.trusted,
