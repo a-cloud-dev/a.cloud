@@ -1714,6 +1714,23 @@ route = "/apps/{plugin}"
 control = "Page of an installed app"
 
 [[feature]]
+id = "plugins.selection-bar"
+area = "plugins"
+title = "Chosen rows of an app get the bar Files has: how many, all, none and the actions, and what finds no room is in its menu"
+status = "done"
+endpoints = ["GET /apps/{plugin}"]
+tests = [
+  "server/resources/e2e-plugins/chosen.spec.ts::chosen rows get their bar where the filters stood, with all, clear and the actions",
+  "server/resources/e2e-plugins/chosen.spec.ts::the bar stays in sight while the list scrolls below it",
+  "server/resources/e2e-plugins/chosen.spec.ts::on ${width} pixels what finds no room is in the menu and works from there",
+  "server/resources/e2e-plugins/chosen.spec.ts::a panel in the bar never goes into the menu, and room that comes back is used",
+  "server/resources/e2e-plugins/chosen.spec.ts::Files has the same bar, and on a phone everything stays reachable",
+]
+[feature.ui]
+route = "/apps/{plugin}"
+control = "Bar over a list with ticked rows"
+
+[[feature]]
 id = "plugins.surfaces"
 area = "plugins"
 title = "A page of an app draws an editor or a canvas itself in an area that reaches neither the cloud nor the network"

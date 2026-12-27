@@ -54,6 +54,10 @@ export function actionIcon(action: ActionId) {
   return ICONS[action]
 }
 
+const ON_BAR: readonly ActionId[] = ['share', 'download', 'move', 'star', 'unstar', 'restore', 'trash', 'purge']
+
+export const barActions = (actions: readonly ActionId[]): ActionId[] => ON_BAR.filter((action) => actions.includes(action))
+
 export function buildMenu(actions: readonly ActionId[], t: Translator, run: (action: ActionId) => void): MenuEntry[] {
   const entries: MenuEntry[] = []
   GROUPS.forEach((group, index) => {

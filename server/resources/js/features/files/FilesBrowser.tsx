@@ -6,8 +6,9 @@ import { urls } from '@/http/url'
 import { useT } from '@/i18n'
 import { useStoredLocale } from '@/i18n/locale'
 import { PageTitle } from '@/ui/PageHead'
-import { Button } from '@/ui/Button'
+import { Button, IconButton } from '@/ui/Button'
 import { Empty } from '@/ui/Empty'
+import { SelectionBar } from '@/ui/SelectionBar'
 import { useNow } from '@/ui/hooks/useNow'
 import { matches, useHotkeys } from '@/ui/hotkeys'
 import { useStoredValue, writeStored } from '@/ui/hooks/useStoredValue'
@@ -20,13 +21,12 @@ import { Breadcrumbs } from './Breadcrumbs'
 import { FilesEmpty } from './EmptyViews'
 import { InlineTasks, RenameField } from './InlineTasks'
 import { FilterChips } from './FilterChips'
-import { SelectionBar } from './SelectionBar'
 import { Toolbar } from './Toolbar'
 import { perform, shortcut, type CommandContext } from './browserCommands'
 import { noDialog, reduceDialog } from './dialogState'
 import { availableActions } from './entryActions'
 import { applyFilters, isFiltering, noFilters, type Filters } from './filters'
-import { buildMenu } from './entryMenu'
+import { actionIcon, actionLabel, barActions, buildMenu } from './entryMenu'
 import { moveEntries } from './fileVisits'
 import { emptySelection, prune, reduceSelection, selectOnly } from './selection'
 import { sortEntries } from './sorting'
@@ -148,10 +148,12 @@ export function FilesBrowser({ source }: { source: BrowserSource }) {
   const selectionBar = (
     <SelectionBar
       count={selected.length}
-      actions={availableActions(selected, actionContext)}
+      actions={barActions(availableActions(selected, actionContext)).map((action) => ({
+        id: action,
+        shown: <IconButton small icon={actionIcon(action)} filled={action === 'unstar'} label={actionLabel(t, action)} onClick={() => perform(context, action, selected)} />,
+      }))}
+      rest={menuFor(selected)}
       onClear={() => dispatchSelection({ type: 'clear' })}
-      onRun={(action) => perform(context, action, selected)}
-      overflow={menuFor(selected)}
     />
   )
 
