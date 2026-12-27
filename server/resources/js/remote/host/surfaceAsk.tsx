@@ -3,12 +3,15 @@ import { createPortal } from 'react-dom'
 import { isInFront } from '@/ui/dom/frameReach'
 import { frame as nextFrame } from '@/ui/timers'
 import { Menu } from '@/ui/Menu'
+import { readyView } from '@/ui/readyView'
 import { PLUGIN_ICON_GLYPHS } from '@/ui/pluginIcons'
 import type { DialogAsked, MenuAsked } from '../surface/protocol.ts'
 import { menuEntries } from './actions.tsx'
-import { SurfaceDialog } from './surfaceDialog.tsx'
+import { fieldsTwice } from './askedTabs.ts'
 
 export type Ask = (asked: MenuAsked | DialogAsked, reach: { clickArrived: () => Promise<void> }) => Promise<unknown>
+
+const Dialog = readyView(() => import('./surfaceDialog.tsx').then((module) => module.SurfaceDialog))
 
 type Box = { left: number; top: number; width: number; height: number; ceiling: number }
 type Shown = { turn: number; asked: DialogAsked } | { turn: number; asked: MenuAsked; box: Box }
@@ -91,7 +94,10 @@ export function useSurfaceAsking(frame: RefObject<HTMLIFrameElement | null>, app
   const ask: Ask = async (asked, reach) => {
     const element = frame.current
     if (!element || !isInFront(element)) return null
+    const twice = asked.t === 'dialog' ? fieldsTwice(asked) : []
+    if (twice.length > 0) throw new Error(`more than one field of this dialog is called ${twice.join(', ')}`)
     if (!pending.current) await reach.clickArrived()
+    if (asked.t === 'dialog') await Dialog.prepare()
     take()?.(null)
     turn.current += 1
     const next: Shown = asked.t === 'menu' ? { turn: turn.current, asked, box: boxOf(element, asked.anchor) } : { turn: turn.current, asked }
@@ -105,6 +111,6 @@ export function useSurfaceAsking(frame: RefObject<HTMLIFrameElement | null>, app
   useEffect(() => () => void (pending.current = null), [])
 
   if (!shown) return { ask, shown: null }
-  const drawn = 'box' in shown ? <AnchoredMenu key={shown.turn} asked={shown.asked} box={shown.box} answer={chosen} /> : <SurfaceDialog key={shown.turn} asked={shown.asked} app={app} answer={chosen} />
+  const drawn = 'box' in shown ? <AnchoredMenu key={shown.turn} asked={shown.asked} box={shown.box} answer={chosen} /> : <Dialog.View key={shown.turn} asked={shown.asked} app={app} answer={chosen} />
   return { ask, shown: drawn }
 }

@@ -1,4 +1,5 @@
 import { describe, expect, test, vi } from 'vitest'
+import { colour, number, section, text } from '@a-cloud/ui/surface'
 import { MESSAGES_PER_SECOND, SURFACE_HELD_MESSAGES } from '../limits.ts'
 import { createSurfaceRoutes } from '../host/surfaceRoutes.ts'
 import { createSurfaceHost, type SurfaceHandlers } from './host.ts'
@@ -71,11 +72,24 @@ describe('a surface host', () => {
     expect(handlers.ask).toHaveBeenCalledWith(expect.objectContaining({ label: 'Appointment' }))
   })
 
+  test('takes a dialog with sections, columns and tabs as the kit writes it', async () => {
+    const { frame, handlers } = opened()
+    const fields = { size: section('Size', { width: number('Width', { unit: 'mm', least: 1, most: 9, step: 0.5, value: null }) }), fill: colour('Fill', { none: 'No fill' }), font: text('Font', { suggestions: ['Inter'] }) }
+
+    frame.postMessage({ t: 'dialog', id: 1, title: 'New', confirm: 'Save', columns: 2, fields, tabs: undefined, errors: undefined })
+    frame.postMessage({ t: 'dialog', id: 2, title: 'New', confirm: 'Save', columns: undefined, fields: undefined, tabs: [{ title: 'Paper', fields }] })
+
+    await vi.waitFor(() => expect(handlers.ask).toHaveBeenCalledTimes(2))
+    expect(handlers.fail).not.toHaveBeenCalled()
+  })
+
   const dialogOf = (fields: object) => ({ t: 'dialog', id: 1, title: 'New', confirm: 'Save', fields })
 
   test.each([
     ['a password field', dialogOf({ secret: { kind: 'password', label: 'Password' } })],
-    ['more fields than a dialog holds', dialogOf(Object.fromEntries(Array.from({ length: 13 }, (_, at) => [`f${at}`, { kind: 'text', label: 'x' }])))],
+    ['more fields than a dialog holds', dialogOf(Object.fromEntries(Array.from({ length: 25 }, (_, at) => [`f${at}`, { kind: 'text', label: 'x' }])))],
+    ['fields and tabs at once', { ...dialogOf({}), tabs: [{ title: 'x', fields: {} }] }],
+    ['a section within a section', dialogOf({ a: { kind: 'section', title: 'x', fields: { b: { kind: 'section', title: 'x', fields: {} } } } })],
     ['a menu without an end', { t: 'menu', id: 1, anchor: { x: 0, y: 0, width: 0, height: 0 }, keyboard: false, label: 'x', entries: Array.from({ length: 51 }, (_, at) => ({ id: `e${at}`, label: 'x' })) }],
   ])('closes a surface that asks for %s', async (_, message) => {
     const { frame, handlers } = opened()

@@ -238,7 +238,7 @@
       onMessage: listen('message'),
       onFocus: listen('focus'),
       menu: (entries, { at, label }) => choose({ t: 'menu', anchor: anchorOf(at), keyboard: byKey(at), label, entries }),
-      dialog: ({ title, description, confirm, danger, fields, errors }) => choose({ t: 'dialog', title, description, confirm, danger, fields, errors }),
+      dialog: ({ title, description, confirm, danger, columns, fields, tabs, errors }) => choose({ t: 'dialog', title, description, confirm, danger, columns, fields, tabs, errors }),
       open: (address) => reach({ t: 'open', address }),
       download: (name, blob) => reach({ t: 'download', name, blob }),
       send: (type, data = null) => tellShell({ t: 'send', type, data }),
