@@ -22,12 +22,12 @@ async fn updated_by_another(host: &str, version: &'static str) -> Updated {
     let mut world = World::new().await;
     let mut shelf = Shelf::open().await;
     shelf.url = shelf.url.replace(THIS_COMPUTER, host);
-    shelf.publish(&[gallery("1.0.0")]);
+    shelf.publish(&[gallery("1.0.0", "Gallery")]);
     world.subscribe(&shelf).await;
     world.take_offer("gallery").await;
     let second = support::member(&world.app, "person-1", true).await;
     let first = std::mem::replace(&mut world.admin, second);
-    shelf.publish(&[gallery(version)]);
+    shelf.publish(&[gallery(version, "Gallery")]);
     world.sync().await;
     let server = world.database.process().await;
     let router = server.clone().into_router();

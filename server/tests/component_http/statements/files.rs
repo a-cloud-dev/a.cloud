@@ -57,9 +57,9 @@ async fn listing_a_large_folder_stays_within_its_statements() {
     let platform = counted.call(&path, "1200").await;
 
     web.within(&bounds(&[
-        ("other", 7),
+        ("other", 6),
         ("person", 5),
-        ("ping", 13),
+        ("ping", 12),
         ("session", 1),
     ]));
     platform.within(&bounds(&[
