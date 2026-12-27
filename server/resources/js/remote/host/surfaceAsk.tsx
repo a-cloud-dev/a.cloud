@@ -9,6 +9,7 @@ import { PLUGIN_ICON_GLYPHS } from '@/ui/pluginIcons'
 import type { DialogAsked, EmojiAsked, MenuAsked } from '../surface/protocol.ts'
 import { menuEntries } from './actions.tsx'
 import { fieldsTwice } from './askedTabs.ts'
+import { fieldsAstray } from './askedWhen.ts'
 
 export type Ask = (asked: MenuAsked | EmojiAsked | DialogAsked, reach: { clickArrived: () => Promise<void> }) => Promise<unknown>
 
@@ -123,6 +124,8 @@ export function useSurfaceAsking(frame: RefObject<HTMLIFrameElement | null>, app
     if (!element || !isInFront(element)) return null
     const twice = asked.t === 'dialog' ? fieldsTwice(asked) : []
     if (twice.length > 0) throw new Error(`more than one field of this dialog is called ${twice.join(', ')}`)
+    const astray = asked.t === 'dialog' ? fieldsAstray(asked) : []
+    if (astray.length > 0) throw new Error(`no field of this dialog decides when ${astray.join(', ')} is shown`)
     if (!pending.current) await reach.clickArrived()
     if (asked.t === 'dialog') await Dialog.prepare()
     if (asked.t === 'emoji') await prepareEmoji()

@@ -23,7 +23,10 @@ const length = v.pipe(v.number(), v.safeInteger(), v.minValue(1), v.maxValue(10_
 const coordinate = v.pipe(v.number(), v.finite())
 const anchor = v.strictObject({ x: coordinate, y: coordinate, width: coordinate, height: coordinate })
 const entry = v.strictObject({ id: name, label: word, icon: v.optional(word), danger: flag, checked: flag, disabled: flag, separator: flag, keys: v.optional(toldKeys) })
+const choice = v.union([word, v.number(), v.boolean()])
+const when = v.optional(v.strictObject({ field: key, is: v.union([choice, v.pipe(v.array(choice), v.minLength(1), v.maxLength(200))]) }))
 const field = v.strictObject({
+  when,
   kind: v.picklist(['text', 'textarea', 'number', 'select', 'checkbox', 'date', 'time', 'colour']),
   label: word,
   value: v.optional(v.nullable(v.union([long, v.number(), v.boolean()]))),
@@ -38,7 +41,7 @@ const field = v.strictObject({
   none: v.optional(word),
   answer: v.optional(v.undefined()),
 })
-const section = v.strictObject({ kind: v.literal('section'), title: word, fields: v.record(key, field) })
+const section = v.strictObject({ kind: v.literal('section'), title: word, fields: v.record(key, field), when })
 const countOf = (all: Record<string, v.InferOutput<typeof field> | v.InferOutput<typeof section>>) => Object.values(all).reduce((count, part) => count + (part.kind === 'section' ? Object.keys(part.fields).length : 1), 0)
 const fields = v.pipe(v.record(key, v.variant('kind', [field, section])), v.check((all) => countOf(all) <= MOST_FIELDS, 'too many fields'))
 const tabs = v.pipe(v.array(v.strictObject({ title: word, fields })), v.minLength(1), v.maxLength(MOST_TABS))

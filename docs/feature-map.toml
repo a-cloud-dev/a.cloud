@@ -1779,6 +1779,20 @@ route = "/apps/{plugin}"
 control = "Reactions of an app and the emoji picker"
 
 [[feature]]
+id = "plugins.dialog-by-choice"
+area = "plugins"
+title = "A dialog an app asks with shows only the fields that belong to the choice made"
+status = "done"
+endpoints = ["GET /apps/{plugin}"]
+tests = [
+  "server/resources/e2e-plugins/surface-asking.spec.ts::a dialog shows what belongs to the choice, and keeps its width",
+  "server/resources/js/remote/host/surfaceDialog.dom.test.tsx::keeps what was typed while a field is hidden, and hides what depends on a hidden one",
+]
+[feature.ui]
+route = "/apps/{plugin}"
+control = "Dialog of a surface"
+
+[[feature]]
 id = "plugins.surfaces"
 area = "plugins"
 title = "A page of an app draws an editor or a canvas itself in an area that reaches neither the cloud nor the network"
