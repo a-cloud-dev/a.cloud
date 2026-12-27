@@ -8,6 +8,14 @@ Start pages of Office and PDF should say where a file lies ("Projects / 2026"), 
 - **Drawing:** the last folder is what helps; a long place is cut at the front ("… / 2026"), the whole one in the tooltip. Take the words Files already uses.
 - Until the route is on main, test against the mock with this shape.
 
+## Order 27, 28 December, 01:20 local: the window for writing. FIRST of all open orders, then 25 with 26, then 23 with 24
+
+Mail's window for a new message has "Send" hanging in the middle, with 210 px of nothing below it; people see this every day. Measure is Gmail.
+1. `DockWindow`: its last `Row` always stands at the foot, whatever is in it (`Button`, `IconButton`, `Menu`, `Spacer`, `FileField`), and stays there while the text above scrolls. The `RichText` before it fills the height that is left; a press anywhere in that room puts the cursor into the text. The same on a phone, where the window is the whole screen and the foot stays above the keyboard (visualViewport).
+2. The tools of `RichText` are ONE row on every width. What does not fit goes behind "more"; on a phone the row is closed behind one button "Aa". One stop for Tab with arrow keys inside (toolbar pattern), so that Tab goes To, Subject, text. A quiet way to put the tools at the foot, beside the last row, as Gmail does (`tools="below"`), if it stays small.
+3. `FileField` in such a row: a paper clip as an `IconButton`, with its name as a tooltip, as high as its neighbours (today it stands 4 px lower than "Send").
+Tests: heights at 560 px and at 375 x 812, Tab order, the foot stays while 200 lines scroll. Pictures light and dark.
+
 ## Order 26, 28 December, 00:50 local: rows on a phone, together with 25
 
 - `ListItem`: a long press tells `onHold` (and does not also open the row; no menu of the browser). Contacts and Mail start choosing with it, as Gmail does. The way with the keyboard stays the tick box or a menu entry.
