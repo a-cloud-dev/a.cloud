@@ -48,7 +48,7 @@ definePlugin(pages)
 
 const plugin: PluginRef = { id: 'chat', name: 'Chat', icon: 'note', nav: [], bundle: '/apps/chat/bundle/x.js', digest: 'x' }
 
-const load: Load = async () => (listener) => {
+const load: Load = (_plugin, listener) => {
   const { port1, port2 } = new MessageChannel()
   port1.onmessage = ({ data }: MessageEvent<string>) => listener.message(v.parse(guestMessage, JSON.parse(data)))
   servePlugin(pages, port2)
@@ -192,7 +192,7 @@ test('none has no side column, and neither has a filling page without navigation
 })
 
 test('the shell has the width of the side bar before the page has drawn, from the package', async () => {
-  const silent: Load = () => new Promise(() => undefined)
+  const silent: Load = () => ({ post: () => undefined, destroy: () => undefined })
   shown.props = { plugin: { ...plugin, side: 'strip' }, me, installedApps: [] }
   sessionFor(plugin, silent)
   const container = document.createElement('div')

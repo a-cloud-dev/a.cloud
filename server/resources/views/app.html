@@ -36,6 +36,9 @@
         {% if beside %}
         {{ vite(beside) }}
         {% endif %}
+        {% if page.props.plugin and page.props.plugin.bundle %}
+        <link rel="preload" as="fetch" crossorigin href="{{ page.props.plugin.bundle }}">
+        {% endif %}
         {% endif %}
         {{ inertia_head }}
     </head>

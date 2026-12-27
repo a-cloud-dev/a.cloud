@@ -16,7 +16,7 @@ afterEach(() => {
 })
 
 function opened() {
-  const session = createSession(older, () => new Promise(() => undefined))
+  const session = createSession(older, () => ({ post: () => undefined, destroy: () => undefined }))
   const frame = document.body.appendChild(document.createElement('iframe'))
   frame.tabIndex = 0
   frame.focus()

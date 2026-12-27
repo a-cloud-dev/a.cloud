@@ -11,6 +11,11 @@ export function AppVersions({ app }: { app: AdminAppView }) {
   const summary = (version: AdminAppVersionView) => {
     const names = version.connections.map((view) => view.name).join(', ')
     const uses = names ? `${t('store.connects')} ${names}` : ''
+    if (version.unusable) {
+      const fault = t(`store.fault.${version.unusable}`)
+      return version.isCurrent ? `${t('store.current')} · ${fault}` : `${fault} ${t('store.noWayBack')}`
+    }
+    if (version.isCurrent) return t('store.current')
     return [version.permissions.map((view) => view.title).join(', '), uses].filter(Boolean).join(' · ')
   }
   return (
@@ -19,9 +24,9 @@ export function AppVersions({ app }: { app: AdminAppView }) {
         <Item
           key={version.digest}
           title={version.version}
-          description={version.isCurrent ? t('store.current') : summary(version)}
+          description={summary(version)}
           trailing={
-            version.isCurrent ? undefined : (
+            version.isCurrent || version.unusable ? undefined : (
               <Button variant="outlined" onClick={() => goBack(version)}>
                 {t(app.isEnabled ? 'store.goBack' : 'store.goBackOn', { version: version.version })}
               </Button>

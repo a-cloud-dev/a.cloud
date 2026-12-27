@@ -2,6 +2,11 @@
   const { entry, assets } = document.currentScript.dataset
   const LATE_FOCUS_MS = 1000
   const TOLD_AGAIN_MS = 1000
+  const TELLS_STANDING_MS = 100
+  const SETTLES_MS = 1500
+  const MOST_PLACES = 20
+  const LONGEST_PATH = 300
+  const ACTS = ['wheel', 'pointerdown', 'keydown']
   const WRITTEN = ['beforeinput', 'input', 'compositionstart', 'compositionupdate', 'paste', 'cut']
   const WRITING_KEYS = new Set(['Enter', 'Backspace', 'Delete', 'Process', 'Dead', 'Unidentified'])
   const PRESSED = ['button', 'checkbox', 'color', 'file', 'image', 'radio', 'range', 'reset', 'submit'].map((type) => `input[type="${type}"]`)
@@ -46,10 +51,47 @@
     addEventListener('focusout', left, true)
   }
 
+  const keepStanding = (stood, tellShell) => {
+    const page = document.documentElement
+    const pathOf = (element) => (element.parentElement ? `${pathOf(element.parentElement)}.${[...element.parentElement.children].indexOf(element)}` : '')
+    const elementAt = (path) => path.split('.').slice(1).reduce((element, at) => element?.children[at], page)
+    const places = new Map(Object.entries(stood))
+    let telling
+    let returning = places.size > 0
+    const tell = () => tellShell({ t: 'stood', stood: Object.fromEntries([...places].slice(-MOST_PLACES)) })
+    const scrolled = ({ target }) => {
+      const element = target === document ? document.scrollingElement : target
+      if (returning || !(element instanceof Element) || !element.isConnected) return
+      const path = pathOf(element)
+      if (path.length > LONGEST_PATH) return
+      places.delete(path)
+      places.set(path, [element.scrollLeft, element.scrollTop])
+      clearTimeout(telling)
+      telling = setTimeout(tell, TELLS_STANDING_MS)
+    }
+    addEventListener('scroll', scrolled, true)
+    if (!returning) return () => {}
+    return () => {
+      const until = performance.now() + SETTLES_MS
+      const back = setInterval(() => {
+        for (const [path, [left, top]] of places) elementAt(path)?.scrollTo({ left, top, behavior: 'instant' })
+        if (performance.now() > until) over()
+      }, 50)
+      const over = () => {
+        clearInterval(back)
+        ACTS.forEach((name) => removeEventListener(name, over, true))
+        returning = false
+        tell()
+      }
+      ACTS.forEach((name) => addEventListener(name, over, true))
+    }
+  }
+
   const run = async (port, init) => {
     const tellShell = port.postMessage.bind(port)
     tellShell({ t: 'started' })
     tellWriting(tellShell)
+    const comeBack = init.stood && keepStanding(init.stood, tellShell)
     const root = document.documentElement
     const heard = { data: new Set(), theme: new Set(), message: new Set(), files: new Set(), focus: new Set() }
     let unheardFocus = false
@@ -218,6 +260,7 @@
       const module = await import(entry)
       await module.default(surface)
       tellShell({ t: 'ready' })
+      comeBack?.()
       requestAnimationFrame(() => requestAnimationFrame(() => tellShell({ t: 'painted' })))
     } catch (failure) {
       tellShell({ t: 'error', message: String(failure).slice(0, 2000) })

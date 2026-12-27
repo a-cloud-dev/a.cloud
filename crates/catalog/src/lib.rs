@@ -20,6 +20,7 @@ mod provides;
 mod settings;
 mod sources;
 mod standing;
+mod stored;
 mod sync;
 mod turned_off;
 mod views;
@@ -39,6 +40,7 @@ pub use package::{LICENCES, Package, fetch};
 pub use settings::checked_setting;
 pub use sources::{NewSource, add_source, sources, sync_source};
 pub use standing::Standing;
+pub use stored::Intact;
 pub use sync::SourceError;
 pub use turned_off::turned_off;
 pub use views::{Filter, installed_permissions, signing_capability};
@@ -48,6 +50,7 @@ pub struct HostSide {
     pub interfaces: HostInterfaces,
     pub page_head: &'static str,
     pub examined: Examined,
+    pub intact: Intact,
 }
 
 pub struct At<'a> {

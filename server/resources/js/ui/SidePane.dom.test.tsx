@@ -16,15 +16,16 @@ afterEach(() => {
   document.body.replaceChildren()
   localStorage.clear()
   vi.restoreAllMocks()
+  vi.unstubAllGlobals()
 })
 
-function Panel({ close, takes }: { close: (() => void) | undefined; takes: boolean }) {
+function Panel({ close, takes, asked }: { close: (() => void) | undefined; takes: boolean; asked: boolean }) {
   const pane = useSidePane(WIDTHS, close !== undefined)
   return (
     <>
       {pane.anchor}
       {pane.known ? (
-        <SidePane pane={pane} storageKey="test" label="Details" onClose={close}>
+        <SidePane pane={pane} storageKey="test" label="Details" onClose={close} takesFocus={asked}>
           <button type="button" autoFocus={takes}>Inside</button>
         </SidePane>
       ) : null}
@@ -32,7 +33,7 @@ function Panel({ close, takes }: { close: (() => void) | undefined; takes: boole
   )
 }
 
-function Row({ column, closable, takes, closed }: { column: boolean; closable: boolean; takes: boolean; closed: () => void }) {
+function Row({ column, closable, takes, asked, closed }: { column: boolean; closable: boolean; takes: boolean; asked: boolean; closed: () => void }) {
   const [open, setOpen] = useState(false)
   const close = () => {
     closed()
@@ -44,21 +45,21 @@ function Row({ column, closable, takes, closed }: { column: boolean; closable: b
       <main>
         <button type="button" onClick={() => setOpen(true)}>Open</button>
       </main>
-      {open ? <Panel close={closable ? close : undefined} takes={takes} /> : null}
+      {open ? <Panel close={closable ? close : undefined} takes={takes} asked={asked} /> : null}
     </div>
   )
 }
 
 const settle = () => act(() => new Promise<void>((resolve) => later(resolve, 20)))
 
-async function opened(row: number, { column = false, closable = true, focused = true, takes = false } = {}) {
+async function opened(row: number, { column = false, closable = true, focused = true, takes = false, asked = false } = {}) {
   vi.spyOn(HTMLElement.prototype, 'clientWidth', 'get').mockReturnValue(row)
   vi.spyOn(HTMLElement.prototype, 'offsetWidth', 'get').mockImplementation(function (this: HTMLElement) {
     return this.hasAttribute('data-beside') ? 300 : 0
   })
   const closed = vi.fn()
   const root = createRoot(document.body.appendChild(document.createElement('div')))
-  await act(async () => root.render(createElement(Row, { column, closable, takes, closed })))
+  await act(async () => root.render(createElement(Row, { column, closable, takes, asked, closed })))
   stop = () => act(() => root.unmount())
   const opener = document.querySelector('main button')
   if (!(opener instanceof HTMLButtonElement)) throw new Error('no opener')
@@ -143,4 +144,38 @@ test('a panel nobody can close stays beside the content', async () => {
   await opened(700, { closable: false })
 
   expect([covering(), beside() !== null]).toEqual([null, true])
+})
+
+const pressing = (isActive: boolean) => vi.stubGlobal('navigator', { userActivation: { isActive } })
+const tell = (event: Event) => document.dispatchEvent(event)
+
+test('a panel that a person opens takes the focus and gives it back', async () => {
+  pressing(true)
+  tell(new Event('pointerdown'))
+  const { opener } = await opened(956, { asked: true })
+  expect(document.activeElement).toBe(beside())
+
+  await act(async () => void beside()?.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true })))
+  expect(document.activeElement).toBe(opener)
+})
+
+test('a field of the panel that wants the focus keeps it', async () => {
+  pressing(true)
+  await opened(956, { asked: true, takes: true })
+  expect(document.activeElement?.textContent).toBe('Inside')
+})
+
+test.each([
+  ['opens by itself', false, 'pointerdown', undefined, true],
+  ['opens while somebody goes through rows by arrows', true, 'keydown', 'ArrowDown', true],
+  ['follows a selection', true, 'pointerdown', undefined, false],
+])('a panel that %s leaves the focus where it is', async (_name, isPressing, type, key, asked) => {
+  pressing(isPressing)
+  const { opener } = await opened(956, { asked: false })
+  expect(document.activeElement).toBe(opener)
+  stop()
+  document.body.replaceChildren()
+  tell(key === undefined ? new Event(type) : new KeyboardEvent(type, { key }))
+  const again = await opened(956, { asked })
+  expect(document.activeElement).toBe(again.opener)
 })

@@ -19,13 +19,12 @@ const Side = ({ name = '' }: { name?: string }) =>
 
 const guest: Plugin = { views: { Side } }
 
-const inThisPage: Load = () =>
-  Promise.resolve((listener) => {
-    const { port1, port2 } = new MessageChannel()
-    port1.onmessage = (event) => listener.message(v.parse(guestMessage, JSON.parse(event.data)))
-    servePlugin(guest, port2)
-    return { post: (message) => port1.postMessage(message), destroy: () => port1.close() }
-  })
+const inThisPage: Load = (_plugin, listener) => {
+  const { port1, port2 } = new MessageChannel()
+  port1.onmessage = (event) => listener.message(v.parse(guestMessage, JSON.parse(event.data)))
+  servePlugin(guest, port2)
+  return { post: (message) => port1.postMessage(message), destroy: () => port1.close() }
+}
 
 const shown = (name: string): Shown => ({ view: 'Side', data: { name }, errors: {}, locale: 'en' })
 

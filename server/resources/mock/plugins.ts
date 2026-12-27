@@ -14,12 +14,13 @@ const fixtures = fileURLToPath(new URL('../../public/build/plugin-fixtures/', im
 const manifests = fileURLToPath(new URL('../e2e-plugins/manifests/', import.meta.url))
 const BUNDLES: Record<string, string> = { notes: 'notes', harbour: 'harbour', showcase: 'showcase', loop: 'trouble', memory: 'trouble', visits: 'trouble', escape: 'trouble', unknown: 'trouble', tampered: 'notes', flood: 'flood', easel: 'easel', trap: 'trouble', noise: 'trouble' }
 
-const LOGOS: Record<string, string> = { harbour: fileURLToPath(new URL('../../public/store-icon.svg', import.meta.url)) }
+const LOGOS: Record<string, string> = { harbour: fileURLToPath(new URL('../js/apps/marks/store.svg', import.meta.url)) }
 
 let data = createPluginData()
 let log: string[] = []
 let next: string | null = null
 let edition = 0
+let isDeveloped = false
 
 const WATCHED: Readonly<Record<string, { url: string; key: string; watches: boolean }>> = { Draft: { url: '/watch/mock', key: 'draft', watches: false }, Year: { url: '/watch/mock', key: 'year', watches: true }, Sheet: { url: '/watch/mock', key: 'sheet', watches: true } }
 let uploads: readonly { name: string; bytes: Buffer }[] = []
@@ -29,6 +30,7 @@ export function resetPlugins(): void {
   log = []
   next = null
   edition = 0
+  isDeveloped = false
   uploads = []
 }
 
@@ -87,6 +89,7 @@ export function pluginAsset(request: IncomingMessage, response: ServerResponse, 
   }
   if (path === '/__mock/plugins/update') {
     edition += 1
+    isDeveloped = new URL(request.url ?? '/', 'http://local').searchParams.has('development')
     closeRooms('updated')
     loadAgain()
     response.writeHead(204).end()
@@ -133,7 +136,7 @@ export function pluginPage(session: Session, url: URL, only: readonly string[] =
   const manifest = manifestOf(bundle)
   const logo = logoOf(id)
   const installedApps = logo || id === 'easel' ? [{ id, name: manifest.name, logo, apps: [] }] : []
-  return { component: 'plugins/View', props: { plugin: { id, ...manifest, digest, bundle: `/apps/${id}/bundle/${digest}.js`, logo, assets: manifest.surfaces ? SURFACE_ASSETS : null }, watching: WATCHED[page.view] ?? null, installedApps, files, ...page } }
+  return { component: 'plugins/View', props: { plugin: { id, ...manifest, digest, development: isDeveloped ? `1.0.0-dev.${edition}` : null, bundle: `/apps/${id}/bundle/${digest}.js`, logo, assets: manifest.surfaces ? SURFACE_ASSETS : null }, watching: WATCHED[page.view] ?? (isDeveloped ? { url: '/watch/mock', key: 'development', watches: true } : null), installedApps, files, ...page } }
 }
 
 export function pluginVisit(session: Session, path: string, body: Record<string, unknown>, attached: string): string | null {

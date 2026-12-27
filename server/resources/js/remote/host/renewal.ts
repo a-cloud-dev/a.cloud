@@ -19,7 +19,7 @@ const isWritingInSurface = (session: Session): boolean => performance.now() < su
 
 export const holdsWork = (session: Session): boolean => saysUnsaved(session.state().tree) || holdsWords(session) || isTelling(session) || isWriting() || isWritingInSurface(session)
 
-const isSameEdition = (one: PluginRef, other: PluginRef): boolean => one.digest === other.digest && one.assets === other.assets && one.development === other.development
+export const isSameEdition = (one: PluginRef, other: PluginRef): boolean => one.digest === other.digest && one.assets === other.assets && one.development === other.development
 
 export function staysOpen(session: Session, plugin: PluginRef): boolean {
   if (isSameEdition(session.plugin, plugin)) {
