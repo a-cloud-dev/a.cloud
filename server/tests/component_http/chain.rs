@@ -1,9 +1,9 @@
 use acloud_core::Cloud;
-use acloud_core::iam::By;
 use acloud_rights::zones::{ExposurePolicy, OutsideUi, TargetKind};
 use laravel::testing::prelude::*;
 
 use crate::component_http::world::{FRONT, MIDDLE, MIDDLE_INTERFACE, TAIL, TAIL_INTERFACE, World};
+use crate::support;
 
 const CHAIN: &str = "front>middle>tail:lamp";
 
@@ -19,14 +19,7 @@ pub(crate) async fn restrict(world: &World, plugin: &str) {
         mask_metadata: true,
         allow_cross_zone_write_only: false,
     });
-    cloud
-        .access
-        .save_policies(&By::System("test"), &policies)
-        .await
-        .expect("policies");
-    acloud_base::rights::settle_newest(&cloud.db)
-        .await
-        .expect("settled");
+    support::save_policies(&cloud, &policies).await;
 }
 
 async fn call_from(world: &World, zone: &str) -> u16 {
