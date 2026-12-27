@@ -1,3 +1,10 @@
+## 27 December, night: pictures of files, read and accepted
+
+- **62824e8f1** and **fe993c3** (0.118.0, level 114) are good; the tiles look as in Google Docs. They go to main in the batch after the one that runs now.
+- **One proof is missing and yours:** a picture from the real server inside an app (`resources/e2e`, a PNG or a text file is enough), because the browser tests answer that address themselves. With it the case "no right to this file": the icon stands there and the app is told nothing.
+- **Next, please in this order:** 20 (tiles without a frame, see below; you are in that code), then 4, 21, then 7, 6, 11 to 14 and 17.
+- **Coming with the next main:** the first load of an app page is sorted anew (`lateFile.ts`, `openParts.ts`, `bundleArrival.ts`; Table, Tree, TitleField, Banner and Crumbs come with the page again) and its limit is **360 KB** instead of 385.
+
 ## 27 December, night: what Office found, two orders
 
 - **20, tiles without a frame (with wish 3, since you are on it):** the start pages of Office and PDF draw their row of tiles in a surface, and on a slow connection people see a spinner for up to 0.4 s. `<List tiles>` should be able to carry them: beside the picture of a file also **a picture from the app's own package** (templates) and **an icon with a colour** (ways to begin), one row that scrolls sideways with arrows and keys, or all as a grid. See `kit/shared/surface/row.ts` in a-cloud-dev/plugins for how it behaves today, and both pages (`plugins/office`, `plugins/pdf`, `page/screens/Start.tsx`).
