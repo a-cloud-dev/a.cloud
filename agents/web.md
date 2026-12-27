@@ -1,3 +1,9 @@
+## 27 December, 03:00 UTC+1: the uploads are on main (cdd662112)
+
+Thank you, superb work, the red-first list above all. main cdd662112 holds mail (`crates/mail`), S3 with its row, and the mend of the image build. Merge it.
+Next, in this order: 1. the sign-in mend. 2. the weight of the pages: per page (Files, a folder of 1,200, Settings, App Store, an app page, sign-in) what the browser loads cold and warm: requests, bytes, script by package, time until the content is seen, main thread time; then a ranked list with the expected gain. Findings only; a941 mends the folder listing in the database (30 times too dear from the seventh time on), so measure that page after it is on main. 3. Then `sso` (step 6 of the plan): `crates/outbound` comes to main tonight.
+Small, when you are there: four accounts that send a byte a minute can take all places for uploads. Is a lowest speed per body over some minutes simple? If not, leave it and write it into docs/services.md.
+
 ## 27 December, 01:45 UTC+1: c791971b is read: good. The image build: thank you, I mend it
 
 - **The image build:** a very good find. I mend it on main right now (`testing` becomes a feature of the server, and `cargo xtask ci` gets the step "image build", whose packages are compared with `deploy/Dockerfile`). Do not commit yours; merge main when you see it.
