@@ -6,28 +6,29 @@ use futures_util::stream;
 use serde_json::json;
 
 use crate::args::Args;
-use crate::ctx::{Ctx, describe};
+use crate::caller::{Caller, describe};
 use crate::outcome::{Done, Outcome, Refused};
 
 const MAX_UPLOAD: usize = 256 * 1024;
 
-pub async fn create_folder(ctx: &Ctx<'_>, args: &Args<'_>) -> Outcome {
+pub async fn create_folder(caller: &Caller<'_>, args: &Args<'_>) -> Outcome {
     let parent = args.int("parent_id")?;
     let name = args.text("name")?;
-    ctx.allow(parent).await?;
-    let mut tx = ctx.cloud.base.begin();
+    caller.allow(parent).await?;
+    let mut tx = caller.cloud.base.begin();
     let paths = [vec![name.to_owned()]];
-    let made = create_folders(&mut tx, &ctx.acting(), parent, &paths, Clash::Refuse).await?;
+    let made = create_folders(&mut tx, &caller.acting(), parent, &paths, Clash::Refuse).await?;
     let made = only(made)?;
     tx.commit().await?;
     Ok(Done {
         text: format!("Created folder {} with id {}.", made.name, made.node.id),
         data: describe(&made),
         audit: format!("folder {} in {parent}", made.node.id),
+        pictures: Vec::new(),
     })
 }
 
-pub async fn upload_text(ctx: &Ctx<'_>, args: &Args<'_>) -> Outcome {
+pub async fn upload_text(caller: &Caller<'_>, args: &Args<'_>) -> Outcome {
     let parent = args.int("parent_id")?;
     let name = args.text("name")?;
     let content = args.text("content")?;
@@ -36,11 +37,11 @@ pub async fn upload_text(ctx: &Ctx<'_>, args: &Args<'_>) -> Outcome {
             "content may be at most {MAX_UPLOAD} bytes"
         )));
     }
-    ctx.allow(parent).await?;
+    caller.allow(parent).await?;
     let chunks = stream::iter([Ok::<_, std::io::Error>(bytes::Bytes::copy_from_slice(
         content.as_bytes(),
     ))]);
-    let (blob, ()) = ctx.cloud.blobs.store(chunks, None, ()).await?;
+    let (blob, ()) = caller.cloud.blobs.store(chunks, None, ()).await?;
     let text = Put {
         to: To::Folder {
             id: parent,
@@ -57,8 +58,8 @@ pub async fn upload_text(ctx: &Ctx<'_>, args: &Args<'_>) -> Outcome {
         condition: Condition::None,
         draft: None,
     };
-    let mut tx = ctx.cloud.base.begin();
-    let written = put(&mut tx, &ctx.acting(), &text).await?;
+    let mut tx = caller.cloud.base.begin();
+    let written = put(&mut tx, &caller.acting(), &text).await?;
     tx.commit().await?;
     let verb = if written.is_created {
         "Created"
@@ -76,38 +77,40 @@ pub async fn upload_text(ctx: &Ctx<'_>, args: &Args<'_>) -> Outcome {
             written.entry.node.id,
             content.len()
         ),
+        pictures: Vec::new(),
     })
 }
 
-pub async fn move_file(ctx: &Ctx<'_>, args: &Args<'_>) -> Outcome {
+pub async fn move_file(caller: &Caller<'_>, args: &Args<'_>) -> Outcome {
     let id = args.int("file_id")?;
     let parent = args.int("new_parent_id")?;
-    ctx.allow_below(id).await?;
-    let current = ctx.entry(id).await?;
-    ctx.allow(parent).await?;
+    caller.allow_below(id).await?;
+    let current = caller.entry(id).await?;
+    caller.allow(parent).await?;
     let name = args.opt_text("new_name")?.unwrap_or(&current.name);
     let target = Target {
         folder: parent,
         name: Some(name),
         is_overwrite: false,
     };
-    let mut tx = ctx.cloud.base.begin();
-    let moved = relocate(&mut tx, &ctx.acting(), &[id], &target, Relocation::Move).await?;
+    let mut tx = caller.cloud.base.begin();
+    let moved = relocate(&mut tx, &caller.acting(), &[id], &target, Relocation::Move).await?;
     let moved = only(moved)?;
     tx.commit().await?;
     Ok(Done {
         text: format!("Moved to {} in folder {parent}.", moved.entry.name),
         data: describe(&moved.entry),
         audit: format!("file {id} to {parent}"),
+        pictures: Vec::new(),
     })
 }
 
-pub async fn trash(ctx: &Ctx<'_>, args: &Args<'_>) -> Outcome {
+pub async fn trash(caller: &Caller<'_>, args: &Args<'_>) -> Outcome {
     let id = args.int("file_id")?;
-    ctx.allow_below(id).await?;
-    let entry = ctx.entry(id).await?;
-    let mut tx = ctx.cloud.base.begin();
-    to_trash(&mut tx, &ctx.acting(), &[id]).await?;
+    caller.allow_below(id).await?;
+    let entry = caller.entry(id).await?;
+    let mut tx = caller.cloud.base.begin();
+    to_trash(&mut tx, &caller.acting(), &[id]).await?;
     tx.commit().await?;
     Ok(Done {
         text: format!(
@@ -116,5 +119,6 @@ pub async fn trash(ctx: &Ctx<'_>, args: &Args<'_>) -> Outcome {
         ),
         data: json!({"trashed": id}),
         audit: format!("file {id}"),
+        pictures: Vec::new(),
     })
 }

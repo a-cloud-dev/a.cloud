@@ -1,50 +1,35 @@
 use std::borrow::Cow;
 use std::sync::LazyLock;
 
-use acloud_api::{AiBlock, AiChartSeries, AiVisualBlock, AiVisualKind};
+use acloud_api::{AiBlock, AiChartSeries, AiTold, AiVisualBlock, AiVisualKind};
+use acloud_tools::{Refused, named};
 use serde_json::{Value, json};
 
-use crate::ai::providers::ToolSpec;
-use crate::ai::tools::ToolOutcome;
+use crate::doing::ToolOutcome;
+use crate::providers::ToolSpec;
 
-fn static_spec(
-    name: &'static str,
-    app: &'static str,
-    write: bool,
-    description: &'static str,
-    parameters: Value,
-) -> ToolSpec {
-    ToolSpec {
-        name: Cow::Borrowed(name),
-        app: Cow::Borrowed(app),
-        write,
-        description: Cow::Borrowed(description),
-        parameters,
-    }
+const SHARED: [&str; 2] = ["search_suite", "find_photos"];
+
+fn shared(name: &str) -> Option<ToolSpec> {
+    let tool = named(name)?;
+    Some(ToolSpec {
+        name: Cow::Borrowed(tool.name),
+        app: Cow::Borrowed(tool.app),
+        write: tool.writes,
+        description: Cow::Borrowed(tool.about),
+        parameters: tool.input.clone(),
+    })
 }
 
-fn specs() -> Vec<ToolSpec> {
-    vec![
-        static_spec(
-            "search_suite",
-            "files",
-            false,
-            "Search across files and apps.",
-            json!({"type":"object","properties":{"query":{"type":"string"},"kind":{"type":"string"},"limit":{"type":"integer"}},"required":["query"]}),
-        ),
-        static_spec(
-            "find_photos",
-            "files",
-            false,
-            "Find image and photo files in Drive by name or keyword.",
-            json!({"type":"object","properties":{"query":{"type":"string"},"limit":{"type":"integer"}}}),
-        ),
-        static_spec(
-            "render_visual_block",
-            "home",
-            false,
+fn drawing() -> ToolSpec {
+    ToolSpec {
+        name: Cow::Borrowed("render_visual_block"),
+        app: Cow::Borrowed("home"),
+        write: false,
+        description: Cow::Borrowed(
             "Render a rich interactive chart, table, diagram or KPI grid inside the AI response with 1-click export to Drive.",
-            json!({
+        ),
+        parameters: json!({
                 "type":"object",
                 "properties":{
                     "visualKind":{"type":"string","enum":["chart","table","diagram","kpi_grid"]},
@@ -57,18 +42,23 @@ fn specs() -> Vec<ToolSpec> {
                     "diagramSource":{"type":"string"}
                 },
                 "required":["visualKind","title"]
-            }),
-        ),
-    ]
+        }),
+    }
+}
+
+fn specs() -> Vec<ToolSpec> {
+    let mut all: Vec<ToolSpec> = SHARED.iter().filter_map(|name| shared(name)).collect();
+    all.push(drawing());
+    all
 }
 
 pub static ALL_SPECS: LazyLock<Vec<ToolSpec>> = LazyLock::new(specs);
 
-pub fn render_visual_block(args: &Value) -> Result<ToolOutcome, String> {
+pub fn render_visual_block(args: &Value) -> Result<ToolOutcome, Refused> {
     let title = args["title"]
         .as_str()
         .filter(|s| !s.trim().is_empty())
-        .ok_or("missing title")?
+        .ok_or_else(|| Refused::Invalid("missing title".to_owned()))?
         .to_owned();
     let visual_kind = match args["visualKind"].as_str().unwrap_or("table") {
         "chart" => AiVisualKind::Chart,
@@ -109,8 +99,8 @@ pub fn render_visual_block(args: &Value) -> Result<ToolOutcome, String> {
         exportable: true,
     });
     Ok(ToolOutcome {
-        summary: format!("Visualisierung „{title}“ erstellt"),
         content: json!({"rendered": true, "title": title}).to_string(),
+        told: AiTold::Drawn { title },
         images: Vec::new(),
         blocks: vec![block],
     })

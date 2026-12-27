@@ -47,13 +47,21 @@ test('another provider brings its own address', async () => {
 })
 
 test('a model found by the test can be taken over', async () => {
-  const seen = answerWith(() => answerFlash({ aiTest: { ok: true, message: 'Connected', models: ['small', 'large'] } }))
+  const seen = answerWith(() => answerFlash({ aiTest: { fault: null, models: ['small', 'large'] } }))
   await draw(<AiSettingsView settings={STORED} />)
   await press('Test connection')
   await press('large')
 
   expect(seen[0]).toMatchObject({ method: 'post', url: expect.stringContaining('/admin/ai/test') })
   expect(field('Model name').value).toBe('large')
+})
+
+test('a test in vain says why in the language of the page', async () => {
+  answerWith(() => answerFlash({ aiTest: { fault: 'key_refused', models: [] } }))
+  const page = await draw(<AiSettingsView settings={STORED} />)
+  await press('Test connection')
+
+  expect(page.textContent).toContain('The AI provider refuses the key.')
 })
 
 test('a refused save keeps what was typed and says why at the field', async () => {

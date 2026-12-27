@@ -119,11 +119,12 @@ async fn matching(
     search: &Search<'_>,
     reach: i64,
 ) -> Result<Vec<EntryRow>> {
-    let (within, folder) = match search.within {
-        Within::Everything => ("any", 0),
-        Within::Own => ("root", 0),
-        Within::Shared => ("shared", 0),
-        Within::Folder(id) => ("folder", id),
+    let (within, folders) = match search.within {
+        Within::Everything => ("any", &[][..]),
+        Within::Own => ("root", &[][..]),
+        Within::Shared => ("shared", &[][..]),
+        Within::Folder(id) => ("folder", &[id][..]),
+        Within::Below(folders) => ("below", folders),
     };
     let types: Vec<String> = search.types.iter().map(|one| like_type(one)).collect();
     Ok(sqlx::query_as(MATCHING.as_str())
@@ -133,7 +134,7 @@ async fn matching(
         .bind(reach)
         .bind(MAX_CANDIDATES)
         .bind(within)
-        .bind(folder)
+        .bind(folders)
         .bind(search.is_dir)
         .bind(types)
         .persistent(false)

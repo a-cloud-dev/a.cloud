@@ -5,12 +5,12 @@ use acloud_files::{Clash, Condition, Put, To, Which, Written, find, put};
 use acloud_rights::zones::{TargetKind, decide};
 use bytes::Bytes;
 use futures_util::stream;
-use serde_json::{Value, json};
+use serde_json::Value;
 
-use crate::ai::tools::ToolEnv;
+use crate::doing::Env;
 
 pub async fn run(
-    env: &ToolEnv<'_>,
+    env: &Env<'_>,
     by: &Ctx<'_>,
     request: &AiBlockActionRequest,
 ) -> Result<AiBlockActionResponse, String> {
@@ -123,7 +123,7 @@ async fn save_at_home(
 }
 
 async fn export_drive_csv(
-    env: &ToolEnv<'_>,
+    env: &Env<'_>,
     by: &Ctx<'_>,
     payload: &Value,
 ) -> Result<AiBlockActionResponse, String> {
@@ -136,9 +136,7 @@ async fn export_drive_csv(
         .await
         .map_err(|e| e.to_string())?;
     Ok(AiBlockActionResponse {
-        ok: true,
-        message: format!("In Drive gespeichert: {filename}"),
-        href: Some(format!("/files?select={}", written.entry.node.id)),
-        data: json!({"fileId": written.entry.node.id, "name": filename}),
+        href: format!("/files?select={}", written.entry.node.id),
+        saved_as: filename,
     })
 }

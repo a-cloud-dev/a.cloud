@@ -19,6 +19,7 @@ testing = ["acloud-catalog/testing", "acloud-core/testing", "acloud-engine/testi
 
 [dependencies]
 acloud-apps.workspace = true
+acloud-assistant.workspace = true
 acloud-base.workspace = true
 acloud-platform = { path = "../crates/platform" }
 acloud-api.workspace = true
@@ -41,6 +42,7 @@ acloud-s3.workspace = true
 acloud-sso.workspace = true
 acloud-runtime.workspace = true
 acloud-store.workspace = true
+acloud-tools.workspace = true
 async-trait = "0.1"
 axum.workspace = true
 blake3.workspace = true

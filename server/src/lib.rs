@@ -1,4 +1,3 @@
-mod ai;
 mod app;
 mod app_key;
 pub mod config;

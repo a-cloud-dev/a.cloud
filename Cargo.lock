@@ -15,6 +15,7 @@ dependencies = [
  "acloud",
  "acloud-api",
  "acloud-apps",
+ "acloud-assistant",
  "acloud-base",
  "acloud-catalog",
  "acloud-core",
@@ -36,6 +37,7 @@ dependencies = [
  "acloud-search",
  "acloud-sso",
  "acloud-store",
+ "acloud-tools",
  "anyhow",
  "async-trait",
  "axum",
@@ -113,6 +115,28 @@ dependencies = [
  "serde_json",
  "sqlx",
  "thiserror 2.0.21",
+]
+
+[[package]]
+name = "acloud-assistant"
+version = "0.7.1"
+dependencies = [
+ "acloud-api",
+ "acloud-base",
+ "acloud-core",
+ "acloud-files",
+ "acloud-outbound",
+ "acloud-rights",
+ "acloud-tools",
+ "base64 0.23.1",
+ "bytes",
+ "futures-util",
+ "reqwest",
+ "serde",
+ "serde_json",
+ "tempfile",
+ "tokio",
+ "tracing",
 ]
 
 [[package]]
@@ -306,7 +330,7 @@ dependencies = [
  "acloud-core",
  "acloud-files",
  "acloud-rights",
- "acloud-search",
+ "acloud-tools",
  "async-trait",
  "axum",
  "bytes",
@@ -608,6 +632,24 @@ dependencies = [
  "thiserror 2.0.21",
  "tokio",
  "toml",
+ "tracing",
+]
+
+[[package]]
+name = "acloud-tools"
+version = "0.7.1"
+dependencies = [
+ "acloud-base",
+ "acloud-core",
+ "acloud-files",
+ "acloud-rights",
+ "acloud-search",
+ "bytes",
+ "futures-util",
+ "serde_json",
+ "sqlx",
+ "tempfile",
+ "tokio",
  "tracing",
 ]
 

@@ -129,8 +129,8 @@ export function AiVisualBlockView({ block }: { block: AiVisualBlock }) {
         blockKind: 'visual',
         payload: block,
       })
-      notify(response.message)
-      if (response.href) setExportedHref(response.href)
+      notify(t('shell.ai.savedAs', { name: response.savedAs }))
+      setExportedHref(response.href)
     } catch {
       notify(t('shell.ai.failed'))
     } finally {

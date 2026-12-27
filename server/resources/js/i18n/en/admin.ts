@@ -48,6 +48,7 @@ export const enAdmin = {
   'admin.ai.save': 'Save settings',
   'admin.ai.saved': 'AI settings saved',
   'admin.ai.test': 'Test connection',
+  'admin.ai.connected': 'Connected.',
   'admin.ai.modelsFound': 'Available models (click to select):',
   'admin.nav.users': 'Users',
   'admin.nav.groups': 'Groups',

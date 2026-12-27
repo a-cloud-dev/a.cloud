@@ -48,6 +48,7 @@ export const deAdmin = {
   'admin.ai.save': 'Einstellungen speichern',
   'admin.ai.saved': 'KI-Einstellungen gespeichert',
   'admin.ai.test': 'Verbindung testen',
+  'admin.ai.connected': 'Die Verbindung steht.',
   'admin.ai.modelsFound': 'Verfügbare Modelle (zum Übernehmen klicken):',
   'admin.nav.users': 'Benutzer',
   'admin.nav.groups': 'Gruppen',
