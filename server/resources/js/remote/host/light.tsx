@@ -1,4 +1,5 @@
 import { readyView } from '@/ui/readyView'
+import { onBundle } from './bundleArrival.ts'
 import { useHeld } from './kept.ts'
 import { prepareLateParts } from './lateParts.ts'
 
@@ -12,7 +13,7 @@ export const PluginNavigation = navigation.View
 export const PluginWindows = windows.View
 
 export const prepareApp = (): Promise<unknown> => {
-  prepareLateParts().catch(() => undefined)
+  onBundle(() => void prepareLateParts().catch(() => undefined))
   return Promise.all([navigation.prepare(), windows.prepare(), host.prepare()])
 }
 

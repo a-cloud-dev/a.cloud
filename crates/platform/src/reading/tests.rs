@@ -58,7 +58,10 @@ const CHANGING: &[(&str, &[&str])] = &[
             "unregister",
         ],
     ),
-    ("files", &["create", "replace", "set-preview"]),
+    (
+        "files",
+        &["create", "replace", "replace-end", "set-preview"],
+    ),
 ];
 
 fn every_function() -> BTreeSet<(String, String)> {

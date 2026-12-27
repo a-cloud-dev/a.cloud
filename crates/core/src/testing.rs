@@ -24,6 +24,7 @@ pub mod holds;
 pub mod hooks;
 pub mod invitations;
 pub mod releases;
+pub mod rewrites;
 
 use crate::iam::{By, Client, Iam, Targets};
 use crate::secret::{random_token, unix_now};
@@ -168,6 +169,25 @@ pub async fn cut_listeners(url: &str) -> Result<u64> {
     .execute(&mut connection)
     .await?;
     Ok(cut.rows_affected())
+}
+
+pub async fn many_files(db: &sqlx::PgPool, owner: i64, count: i32) -> Result<()> {
+    sqlx::query(
+        "INSERT INTO nodes (owner_id, parent_id, name, is_dir, size, mime, blob, etag, mtime, created_at)
+         SELECT $1, id, 'a rather long name of a file, number ' || number, FALSE, 1, 'text/plain',
+                repeat('a', 64), fresh_etag(), 1, 1
+         FROM nodes, generate_series(1, $2) AS number WHERE owner_id = $1 AND parent_id IS NULL",
+    )
+    .bind(owner)
+    .bind(count)
+    .execute(db)
+    .await?;
+    Ok(())
+}
+
+pub async fn many_files_at(url: &str, owner: i64, count: i32) -> Result<()> {
+    let db = acloud_base::pool::options().connect(url).await?;
+    many_files(&db, owner, count).await
 }
 
 pub async fn set_email(db: &sqlx::PgPool, user_id: i64, address: &str) -> Result<()> {

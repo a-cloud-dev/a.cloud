@@ -3,6 +3,7 @@ mod changes;
 mod consent;
 mod openers;
 mod preview;
+mod rewriting;
 mod watch;
 pub(crate) mod wire;
 mod write;

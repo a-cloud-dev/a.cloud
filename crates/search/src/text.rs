@@ -115,6 +115,14 @@ pub fn chunks(text: &str) -> Vec<String> {
     out
 }
 
+pub fn storable(text: String) -> String {
+    if text.contains('\0') {
+        text.replace('\0', " ")
+    } else {
+        text
+    }
+}
+
 pub fn digest(text: &str) -> String {
     blake3::hash(text.as_bytes()).to_hex().to_string()
 }

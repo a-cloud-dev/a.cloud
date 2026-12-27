@@ -1,5 +1,5 @@
 use acloud_base::{Db, Tx};
-use acloud_search::{Body, Doc, Kind, Ref, document, put};
+use acloud_search::{Body, Doc, Kind, Ref, document, put, storable};
 use serde_json::{Value, json};
 use sqlx::PgPool;
 
@@ -59,8 +59,8 @@ pub(crate) fn entry_effect(plugin: &str, entry: &SearchEntry) -> CapabilityResul
         ));
     }
     let payload = json!({
-        "about": subjects(&entry.about), "title": entry.title, "text": entry.text,
-        "path": path, "changed_at": entry.changed_at.div_euclid(MICROS),
+        "about": subjects(&entry.about), "title": storable(entry.title.clone()),
+        "text": storable(entry.text.clone()), "path": path, "changed_at": entry.changed_at.div_euclid(MICROS),
     });
     Ok(Effect::new(
         "search",

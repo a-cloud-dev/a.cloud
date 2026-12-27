@@ -6,6 +6,7 @@ use acloud_base::secret::unix_now;
 
 use crate::index::{put, write, write_text};
 use crate::outbox::{Job, Lane, MAX_ATTEMPTS, STALE_CLAIM_SECONDS, claim, complete, fail};
+use crate::text::storable;
 use crate::texts::{keep_text, kept_text};
 use crate::{Op, Ref, Search, Source, forget, touch};
 
@@ -192,7 +193,7 @@ impl Search {
         if kept.is_some() {
             return Ok(kept);
         }
-        let text = source.text(of.id, key).await?;
+        let text = source.text(of.id, key).await?.map(storable);
         if let Some(text) = &text {
             keep_text(&mut *self.db.connection().await?, key, text).await?;
         }

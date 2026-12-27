@@ -83,6 +83,17 @@ async fn an_entry_is_found_only_by_who_may_see_what_it_is_about() {
     assert!(found(&env, env.ada, "zeppelin").await.is_empty());
 }
 
+#[tokio::test(flavor = "multi_thread")]
+async fn an_entry_with_the_sign_zero_is_taken_in_without_it() {
+    let env = Env::new().await;
+    let put: &[&str] = &["index", "e1", "p1", "Quarterly\0zeppelin"];
+    env.notes(&[&["register", "page", "p1"], put]).await;
+    index(&env).await;
+
+    let hit = format!("Quarterly zeppelin /apps/{NOTES}/pages/p1");
+    assert_eq!(found(&env, env.ada, "zeppelin").await, [hit]);
+}
+
 fn closed_outside_the_office(kind: TargetKind, app: &str) -> ZoneSnapshot {
     let zone = |id: &str, rank| NetworkZone {
         id: id.to_owned(),

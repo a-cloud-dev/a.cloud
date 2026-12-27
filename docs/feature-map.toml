@@ -1223,7 +1223,7 @@ area = "account"
 title = "Download a zip of your profile, settings and the list of your files, three times an hour"
 status = "done"
 endpoints = ["GET /account/export.zip"]
-tests = ["server/tests/account_profile.rs::the_data_export_is_a_zip_for_the_signed_in_person_and_is_rate_limited"]
+tests = ["server/tests/account_profile.rs::the_data_export_is_a_zip_for_the_signed_in_person_and_is_rate_limited", "server/tests/account_export.rs::an_export_names_every_file_once_and_only_those_of_its_person", "server/tests/account_export.rs::the_list_of_a_great_many_files_is_not_held_in_memory"]
 [feature.ui]
 route = "/account"
 control = "Download my data"
@@ -2571,6 +2571,31 @@ tests = [
   "crates/platform/tests/suite/uploads.rs::uploads_nobody_uses_stay_limited",
   "crates/platform/tests/suite/uploads.rs::a_refused_save_and_a_rolled_back_release_leave_the_upload",
   "crates/platform/tests/suite/uploads.rs::a_released_upload_is_gone_and_a_kept_one_stays",
+]
+[feature.ui]
+route = "/apps/{plugin}"
+control = "Saving in an editor"
+
+[[feature]]
+id = "plugins.files.new-end"
+area = "plugins"
+title = "An app saves only the end of a file that changed, the start stays as it is"
+status = "done"
+endpoints = []
+tests = [
+  "crates/platform/tests/suite/drive_ends.rs::a_file_keeps_its_start_and_gets_a_new_end",
+  "crates/platform/tests/suite/drive_ends.rs::a_new_end_leaves_the_same_file_as_saving_it_whole",
+  "crates/platform/tests/suite/drive_ends.rs::another_version_or_more_than_the_file_holds_is_refused",
+  "crates/platform/tests/suite/drive_ends.rs::a_new_end_needs_the_right_to_read_and_to_change",
+  "crates/platform/tests/suite/drive_ends.rs::the_whole_new_file_counts_against_the_quota",
+  "crates/platform/tests/suite/drive_ends.rs::the_trail_and_the_search_hear_of_a_new_end",
+  "crates/platform/tests/suite/drive_limits.rs::ten_gigabytes_an_hour_are_counted_for_a_person_over_all_servers",
+  "crates/platform/tests/suite/drive_limits.rs::what_was_written_an_hour_ago_counts_no_more",
+  "crates/platform/tests/suite/drive_limits.rs::a_save_that_fails_is_not_counted",
+  "crates/platform/tests/suite/drive_limits.rs::a_person_has_one_large_file_put_together_at_a_time",
+  "crates/platform/tests/suite/drive_limits.rs::a_save_of_a_server_that_died_holds_nobody_up_for_long",
+  "crates/core/tests/it/grown_blobs.rs::a_start_and_an_end_become_one_content_on_disk_and_in_remote_storage",
+  "crates/core/tests/it/grown_blobs.rs::a_start_longer_than_its_content_never_becomes_a_file",
 ]
 [feature.ui]
 route = "/apps/{plugin}"

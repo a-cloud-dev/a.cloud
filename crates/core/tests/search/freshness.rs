@@ -200,3 +200,16 @@ async fn the_backfill_runs_in_the_worker_reports_progress_and_can_start_only_onc
     assert!(!done.running && done.finished_at >= done.started_at && done.queued >= 1);
     assert_eq!(hits(&find(&w, alice, "progressword").await).len(), 1);
 }
+
+#[sqlx::test]
+async fn a_text_with_the_sign_zero_is_still_found(db: PgPool) {
+    let w = world(db);
+    let alice = user(&w, "alice").await;
+    let past_the_binary_probe = "a ".repeat(3000);
+    let text = format!("{past_the_binary_probe}quarterly\0zeppelin");
+    page(&w, alice, "signs", &text).await;
+
+    index(&w).await;
+
+    assert_eq!(titles(&find(&w, alice, "zeppelin").await), ["signs"]);
+}
