@@ -3,6 +3,7 @@ use std::sync::LazyLock;
 use std::time::Duration;
 
 use acloud_api::{AiProviderKind, AiTestResult};
+use acloud_outbound::Client;
 use laravel::http::client::reqwest;
 use serde_json::{Value, json};
 
@@ -16,18 +17,18 @@ pub(crate) const MAX_COMPLETION_BYTES: usize = 2 * 1024 * 1024;
 pub(crate) const MAX_PROBE_BYTES: usize = 512 * 1024;
 const MAX_ERROR_CHARS: usize = 240;
 
-static PUBLIC_CLIENT: LazyLock<Result<reqwest::Client, String>> = LazyLock::new(|| {
+static PUBLIC_CLIENT: LazyLock<Result<Client, String>> = LazyLock::new(|| {
     NetworkPolicy {
         allow_private: false,
     }
-    .reqwest_client("a.cloud-ai", TIMEOUT)
+    .client("a.cloud-ai", TIMEOUT)
 });
 
-static LOCAL_CLIENT: LazyLock<Result<reqwest::Client, String>> = LazyLock::new(|| {
+static LOCAL_CLIENT: LazyLock<Result<Client, String>> = LazyLock::new(|| {
     NetworkPolicy {
         allow_private: true,
     }
-    .reqwest_client("a.cloud-ai", TIMEOUT)
+    .client("a.cloud-ai", TIMEOUT)
 });
 
 #[derive(Clone, Debug)]
@@ -63,7 +64,7 @@ pub struct LlmReply {
 }
 
 pub(crate) struct CallCtx<'a> {
-    pub client: &'a reqwest::Client,
+    pub client: &'a Client,
     pub base: &'a str,
     pub key: Option<&'a str>,
     pub model: &'a str,
@@ -72,7 +73,7 @@ pub(crate) struct CallCtx<'a> {
     pub tools: &'a [ToolSpec],
 }
 
-pub(crate) fn client_for(provider: AiProviderKind) -> Result<&'static reqwest::Client, String> {
+pub(crate) fn client_for(provider: AiProviderKind) -> Result<&'static Client, String> {
     let slot = if network_policy(provider).allow_private {
         &*LOCAL_CLIENT
     } else {
@@ -187,7 +188,8 @@ async fn call_ollama(ctx: &CallCtx<'_>) -> Result<LlmReply, String> {
     });
     let mut req = ctx
         .client
-        .post(format!("{}/api/chat", ctx.base))
+        .request(reqwest::Method::POST, &format!("{}/api/chat", ctx.base))
+        .map_err(|error| error.to_string())?
         .json(&body);
     if let Some(token) = ctx.key {
         req = req.bearer_auth(token);
@@ -255,7 +257,11 @@ async fn call_openai(ctx: &CallCtx<'_>) -> Result<LlmReply, String> {
     let body = json!({"model": ctx.model, "messages": wire, "tools": openai_tools(ctx.tools)});
     let mut req = ctx
         .client
-        .post(format!("{}/chat/completions", ctx.base))
+        .request(
+            reqwest::Method::POST,
+            &format!("{}/chat/completions", ctx.base),
+        )
+        .map_err(|error| error.to_string())?
         .json(&body);
     if let Some(token) = ctx.key {
         req = req.bearer_auth(token);

@@ -51,3 +51,27 @@ async fn a_huge_discovery_document_is_cut_off_while_it_is_read(app: Application)
         "the body was read to the end: {sent}"
     );
 }
+
+#[laravel::test(app = support::app)]
+async fn a_redirect_to_the_inside_is_not_followed(_app: Application) {
+    let listener = TcpListener::bind(("127.0.0.1", 0)).await.expect("bind");
+    let address = listener.local_addr().expect("address");
+    tokio::spawn(async move {
+        let (mut socket, _) = listener.accept().await.expect("accept");
+        let mut request = [0_u8; 2048];
+        let _ = socket.read(&mut request).await;
+        let answer = "HTTP/1.1 302 Found\r\nlocation: http://169.254.169.254/\r\n\
+                      content-length: 0\r\nconnection: close\r\n\r\n";
+        let _ = socket.write_all(answer.as_bytes()).await;
+    });
+    let guarded = NetworkPolicy {
+        allow_private: true,
+    }
+    .framework_client();
+
+    let request = guarded.get(&format!("http://{address}/")).expect("allowed");
+    let response = request.await.expect("an answer");
+
+    assert_eq!(response.status().as_u16(), 302);
+    assert!(guarded.get("http://169.254.169.254/").is_err());
+}

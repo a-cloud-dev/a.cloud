@@ -1963,7 +1963,7 @@ tests = [
   "crates/platform/tests/suite/outward.rs::a_domain_that_takes_no_mail_says_so",
   "crates/platform/tests/suite/outward.rs::nothing_there_is_not_the_same_as_no_answer",
   "crates/platform/tests/suite/outward.rs::texts_keys_and_names_of_addresses_are_read",
-  "crates/platform/tests/suite/outward.rs::addresses_of_the_inside_are_never_shown_or_reached",
+  "crates/platform/tests/suite/outward.rs::a_name_with_an_address_of_the_inside_is_shown_without_it_and_never_reached",
   "crates/platform/tests/suite/outward.rs::a_block_list_answers_with_an_address_of_this_machine",
   "crates/platform/tests/suite/outward.rs::a_name_that_leads_nowhere_an_address_and_port_nought_are_no_target",
   "crates/platform/tests/suite/outward.rs::the_address_is_judged_by_the_rule_it_was_given",

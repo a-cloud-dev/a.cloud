@@ -1,7 +1,7 @@
-use std::net::SocketAddr;
 use std::sync::Arc;
 use std::time::Duration;
 
+use acloud_outbound::{Policy, Refused};
 use mail_send::smtp::message::Parameters;
 use mail_send::{Credentials, SmtpClient};
 use rustls::RootCertStore;
@@ -61,11 +61,16 @@ fn with_network_line_ends(raw: &[u8]) -> Vec<u8> {
         .unwrap_or(joined)
 }
 
-async fn addresses(host: &str, port: u16) -> Result<Vec<SocketAddr>, Reply> {
-    let found = tokio::net::lookup_host((host, port)).await;
-    found
-        .map(Iterator::collect)
-        .map_err(|error| Reply::Later(format!("{host} was not found: {error}")))
+async fn dialled(policy: &Policy, host: &str, port: u16) -> Result<TcpStream, Reply> {
+    policy
+        .connect(host, port, CONNECT)
+        .await
+        .map_err(|refused| {
+            Reply::Later(match refused {
+                Refused::Unanswered => format!("{host} did not answer"),
+                other => format!("{host} cannot be reached: {other}"),
+            })
+        })
 }
 
 impl Session<'_> {
@@ -83,15 +88,11 @@ impl Session<'_> {
     }
 
     async fn reach(&self) -> Result<SmtpClient<TcpStream>, Reply> {
-        let found = addresses(self.host, self.port).await?;
-        let mut last = format!("{} has no address", self.host);
-        for address in found {
-            match SmtpClient::connect(address, CONNECT).await {
-                Ok(client) => return Ok(client),
-                Err(error) => last = format!("{} did not answer: {error}", self.host),
-            }
-        }
-        Err(Reply::Later(last))
+        let policy = Policy::chosen_by_an_administrator();
+        Ok(SmtpClient {
+            stream: dialled(&policy, self.host, self.port).await?,
+            timeout: CONNECT,
+        })
     }
 
     async fn secured(&self) -> Result<Secure, Reply> {
@@ -190,10 +191,66 @@ async fn deliver(client: &mut Secure, envelope: &Envelope<'_>) -> Result<Attempt
 
 #[cfg(test)]
 mod tests {
-    use super::with_network_line_ends;
+    use std::net::{IpAddr, Ipv4Addr};
+    use std::sync::Arc;
+    use std::sync::atomic::{AtomicUsize, Ordering};
+
+    use acloud_outbound::{Lookup, Policy};
+    use async_trait::async_trait;
+    use tokio::net::TcpListener;
+
+    use super::{dialled, with_network_line_ends};
+    use crate::Reply;
+
+    #[derive(Default)]
+    struct Turning(AtomicUsize);
+
+    #[async_trait]
+    impl Lookup for Turning {
+        async fn lookup(&self, _: &str) -> std::io::Result<Vec<IpAddr>> {
+            let is_first = self.0.fetch_add(1, Ordering::SeqCst) == 0;
+            let address = if is_first {
+                [127, 0, 0, 1]
+            } else {
+                [169, 254, 169, 254]
+            };
+            Ok(vec![IpAddr::from(address)])
+        }
+    }
 
     #[test]
     fn every_line_ends_the_way_the_network_expects() {
         assert_eq!(with_network_line_ends(b"a\nb\r\n\nc\n"), b"a\r\nb\r\n\r\nc");
+    }
+
+    #[tokio::test]
+    async fn no_metadata_service_is_dialled_however_its_address_is_written() {
+        let policy = Policy::chosen_by_an_administrator();
+        for host in [
+            "169.254.169.254",
+            "fd00:ec2::254",
+            "::ffff:169.254.169.254",
+            "64:ff9b::a9fe:a9fe",
+        ] {
+            let refused = dialled(&policy, host, 25).await.err();
+            let why = format!(
+                "{host} cannot be reached: addresses on private or local networks are not accepted"
+            );
+            assert_eq!(refused, Some(Reply::Later(why)));
+        }
+    }
+
+    #[tokio::test]
+    async fn each_time_a_name_is_looked_up_the_answer_is_judged_anew() {
+        let listener = TcpListener::bind((Ipv4Addr::LOCALHOST, 0)).await.unwrap();
+        let port = listener.local_addr().unwrap().port();
+        let policy =
+            Policy::chosen_by_an_administrator().looked_up_by(Arc::new(Turning::default()));
+
+        let first = dialled(&policy, "relay.example", port).await;
+        let second = dialled(&policy, "relay.example", port).await;
+
+        assert_eq!(first.unwrap().peer_addr().unwrap().port(), port);
+        assert!(second.is_err());
     }
 }

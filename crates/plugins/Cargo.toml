@@ -13,6 +13,7 @@ runtime = [
     "dep:acloud-base",
     "dep:bytes",
     "dep:futures-util",
+    "dep:acloud-outbound",
     "dep:reqwest",
     "dep:tokio",
     "dep:tracing",
@@ -21,6 +22,7 @@ runtime = [
 
 [dependencies]
 acloud-base = { workspace = true, optional = true }
+acloud-outbound = { workspace = true, optional = true }
 acloud-api = { workspace = true, optional = true }
 bytes = { workspace = true, optional = true }
 ed25519-dalek = { version = "3.0.0", default-features = false, features = ["zeroize"] }
