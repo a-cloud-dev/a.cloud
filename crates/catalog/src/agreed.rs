@@ -8,22 +8,22 @@ use acloud_apps::{ComponentEdge, ComponentSubscription};
 
 use super::events;
 
-pub(crate) struct Answer {
+pub struct Answer {
+    pub revision: i64,
+    pub permissions: BTreeSet<StorePermission>,
+    pub connections: BTreeSet<ComponentEdge>,
+    pub choices: Vec<StoreChoice>,
+    pub subscriptions: BTreeSet<StoreSubscription>,
+}
+
+pub struct Agreed {
     pub(crate) revision: i64,
     pub(crate) permissions: BTreeSet<StorePermission>,
-    pub(crate) connections: BTreeSet<ComponentEdge>,
-    pub(crate) choices: Vec<StoreChoice>,
-    pub(crate) subscriptions: BTreeSet<StoreSubscription>,
+    pub(crate) connections: Vec<ComponentEdge>,
+    pub(crate) subscriptions: Vec<ComponentSubscription>,
 }
 
-pub(crate) struct Agreed {
-    pub(super) revision: i64,
-    pub(super) permissions: BTreeSet<StorePermission>,
-    pub(super) connections: Vec<ComponentEdge>,
-    pub(super) subscriptions: Vec<ComponentSubscription>,
-}
-
-pub(crate) fn agreed(offer: &StoreOfferView, answer: Answer) -> Option<Agreed> {
+pub fn agreed(offer: &StoreOfferView, answer: Answer) -> Option<Agreed> {
     let shown = offer.permissions.iter().map(|view| &view.permission);
     let is_same = offer.blocked.is_none()
         && answer.revision == offer.revision
@@ -45,7 +45,7 @@ pub(crate) fn agreed(offer: &StoreOfferView, answer: Answer) -> Option<Agreed> {
     })
 }
 
-pub(super) fn edges(shown: &[StoreConnectionView]) -> BTreeSet<ComponentEdge> {
+pub(crate) fn edges(shown: &[StoreConnectionView]) -> BTreeSet<ComponentEdge> {
     shown.iter().map(|view| edge(&view.edge)).collect()
 }
 

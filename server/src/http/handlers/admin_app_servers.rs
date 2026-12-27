@@ -4,13 +4,13 @@ use std::time::Duration;
 use acloud_api::{AdminServerNeedView, AdminServerReach, AdminServerView};
 use acloud_apps::{DEFAULT_COMPONENT_SCOPE, InstalledPlugin};
 use acloud_base::net::{Reach, reach_of};
+use acloud_catalog::manifest_of;
 use acloud_core::Cloud;
 use acloud_outbound::{Policy, Refused};
 use acloud_platform::{ApprovedServer, servers};
 use futures_util::future::join_all;
 
 use crate::http::Result;
-use crate::services::store::catalog;
 
 const RESOLVED_WITHIN: Duration = Duration::from_secs(2);
 
@@ -56,7 +56,7 @@ pub(crate) async fn listed(
     record: &InstalledPlugin,
     language: &str,
 ) -> Result<Vec<AdminServerNeedView>> {
-    let Some(manifest) = catalog::manifest_of(record) else {
+    let Some(manifest) = manifest_of(record) else {
         return Ok(Vec::new());
     };
     let entered = servers::approved(

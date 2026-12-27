@@ -5,35 +5,35 @@ use acloud_plugins::{PluginError, PluginManifest, RegistryPackageEntry};
 use acloud_store::Migration;
 use bytes::Bytes;
 
+use super::admission::{PackageError, interfaces, migrations};
 use super::catalog::Offered;
 use super::page::{StoredPage, stored_page};
 use super::{At, HostSide};
-use crate::services::component_packages::{StagingError, interfaces, migrations};
 
-pub(crate) const LICENCES: &str = "THIRD-PARTY-LICENCES.txt";
+pub const LICENCES: &str = "THIRD-PARTY-LICENCES.txt";
 
 pub(crate) type Interfaces = Result<(Vec<ComponentImport>, Vec<String>), String>;
 
-pub(crate) struct Component {
-    pub(crate) code: Bytes,
-    pub(crate) digest: String,
-    pub(crate) authority: String,
-    pub(crate) interfaces: Interfaces,
-    pub(crate) migrations: Vec<Migration>,
+pub struct Component {
+    pub code: Bytes,
+    pub digest: String,
+    pub authority: String,
+    pub interfaces: Interfaces,
+    pub migrations: Vec<Migration>,
     pub(crate) artwork: Vec<(Artwork, Bytes)>,
-    pub(crate) page: Option<ComponentPage>,
-    pub(crate) page_files: Vec<Bytes>,
+    pub page: Option<ComponentPage>,
+    pub page_files: Vec<Bytes>,
 }
 
-pub(crate) struct Package {
-    pub(crate) manifest: PluginManifest,
-    pub(crate) component: Component,
+pub struct Package {
+    pub manifest: PluginManifest,
+    pub component: Component,
 }
 
-pub(crate) async fn fetch(
+pub async fn fetch(
     at: &At<'_>,
     Offered { registry, entry }: &Offered,
-) -> Result<Package, StagingError> {
+) -> Result<Package, PackageError> {
     let bytes = at
         .client
         .download_package(&registry.url, &entry.download_url)
@@ -63,7 +63,7 @@ fn opened(
     bytes: &[u8],
     entry: &RegistryPackageEntry,
     (authority, page_head): (&str, &str),
-) -> Result<Opened, StagingError> {
+) -> Result<Opened, PackageError> {
     let admitted =
         verify_component_package(bytes, &entry.sha256, authority, &entry.signature_ed25519)?;
     let manifest = admitted.manifest().clone();
@@ -83,16 +83,16 @@ fn opened(
     })
 }
 
-pub(crate) async fn admit(
+pub async fn admit(
     host: &HostSide,
     bytes: Vec<u8>,
     entry: &RegistryPackageEntry,
     authority: String,
-) -> Result<Package, StagingError> {
+) -> Result<Package, PackageError> {
     let (listed, key, head) = (entry.clone(), authority.clone(), host.page_head);
     let opened = tokio::task::spawn_blocking(move || opened(&bytes, &listed, (&key, head)))
         .await
-        .map_err(|_| StagingError::Refused("package inspection stopped".to_owned()))??;
+        .map_err(|_| PackageError::Refused("package inspection stopped".to_owned()))??;
     let interfaces = interfaces(&host.interfaces, &opened.code, &opened.manifest)
         .await
         .map_err(|error| error.to_string());
@@ -144,7 +144,7 @@ fn require_listing(
     entry: &RegistryPackageEntry,
     manifest: &PluginManifest,
     files: &[(Artwork, Bytes)],
-) -> Result<(), StagingError> {
+) -> Result<(), PackageError> {
     let is_same_art = files.len() == entry.artwork.len()
         && files.iter().all(|(file, _)| entry.artwork.contains(file));
     if manifest.listing == entry.listing && is_same_art {
@@ -154,7 +154,7 @@ fn require_listing(
     }
 }
 
-fn differs(reason: &str) -> StagingError {
+fn differs(reason: &str) -> PackageError {
     PluginError::InvalidPackage(reason.to_owned()).into()
 }
 

@@ -11,18 +11,18 @@ use acloud_rights::Refusals;
 use super::catalog::manifest_of;
 use super::events;
 
-pub(crate) struct Standing {
-    pub(crate) revision: i64,
+pub struct Standing {
+    pub revision: i64,
     pub(crate) refused: Refusals,
     pub(crate) releases: Vec<InstalledComponent>,
-    pub(super) members: Vec<ArtifactRef>,
-    pub(super) edges: Vec<BoundEdge>,
-    pub(super) subscriptions: Vec<ComponentSubscription>,
+    pub(crate) members: Vec<ArtifactRef>,
+    pub(crate) edges: Vec<BoundEdge>,
+    pub(crate) subscriptions: Vec<ComponentSubscription>,
     apps: Vec<InstalledPlugin>,
 }
 
 impl Standing {
-    pub(crate) async fn read(snapshot: &mut Tx) -> Result<Self> {
+    pub async fn read(snapshot: &mut Tx) -> Result<Self> {
         let c = snapshot.conn().await?;
         let (revision, graph) = acloud_apps::current(c, DEFAULT_COMPONENT_SCOPE).await?;
         let (members, edges) = graph
@@ -39,11 +39,11 @@ impl Standing {
         })
     }
 
-    pub(crate) fn app(&self, id: &str) -> Option<&InstalledPlugin> {
+    pub fn app(&self, id: &str) -> Option<&InstalledPlugin> {
         self.apps.iter().find(|app| app.id == id)
     }
 
-    pub(super) fn active(&self) -> impl Iterator<Item = &InstalledComponent> {
+    pub(crate) fn active(&self) -> impl Iterator<Item = &InstalledComponent> {
         self.members
             .iter()
             .filter_map(|member| self.release(&member.plugin, &member.digest))
@@ -61,7 +61,7 @@ impl Standing {
             .any(|member| member.plugin == release.plugin && member.digest == release.digest)
     }
 
-    pub(super) fn sent_by(&self, plugin: &str) -> BTreeSet<String> {
+    pub(crate) fn sent_by(&self, plugin: &str) -> BTreeSet<String> {
         let manifest = self.app(plugin).and_then(manifest_of);
         manifest
             .into_iter()
@@ -70,7 +70,7 @@ impl Standing {
             .collect()
     }
 
-    pub(super) fn name_of(
+    pub(crate) fn name_of(
         &self,
         plugin: &str,
         offering: Option<&PluginManifest>,

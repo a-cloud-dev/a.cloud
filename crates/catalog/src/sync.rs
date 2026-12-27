@@ -1,8 +1,8 @@
 use std::time::Duration;
 
 use acloud_apps::{PluginArtwork, PluginRegistry};
-use acloud_core::iam::By;
 use acloud_files::blobs::Blobs;
+use acloud_people::By;
 use acloud_plugins::artwork::{self, Artwork, Role};
 use acloud_plugins::{FetchIndexResult, PluginError, RegistryIndex, RegistryPackageEntry};
 use bytes::Bytes;
@@ -16,7 +16,7 @@ const BYTE_BUDGET: u64 = 64 * 1024 * 1024;
 const MAX_REPORT: usize = 2000;
 
 #[derive(Debug, thiserror::Error)]
-pub(crate) enum SourceError {
+pub enum SourceError {
     #[error("the key of the source is not valid")]
     Key,
     #[error(transparent)]
@@ -34,11 +34,11 @@ struct Budget {
     left: u64,
 }
 
-pub(super) fn owner(registry: &str) -> String {
+pub(crate) fn owner(registry: &str) -> String {
     format!("registry:{registry}")
 }
 
-pub(super) async fn sync(
+pub(crate) async fn sync(
     at: &At<'_>,
     registry: &PluginRegistry,
     by: &By<'_>,
@@ -162,7 +162,7 @@ async fn store(
     Ok(row(app, file, stored.hash))
 }
 
-pub(super) fn row(app: &str, file: &Artwork, blob_hash: String) -> PluginArtwork {
+pub(crate) fn row(app: &str, file: &Artwork, blob_hash: String) -> PluginArtwork {
     PluginArtwork {
         app: app.to_owned(),
         path: file.path.clone(),

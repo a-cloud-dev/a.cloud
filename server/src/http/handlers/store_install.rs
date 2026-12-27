@@ -4,6 +4,7 @@ use std::sync::Arc;
 use acloud_api::{StoreChoice, StorePermission, StoreSubscription};
 use acloud_apps::{ComponentEdge, ComponentError};
 use acloud_base::Error as CoreError;
+use acloud_catalog::{Answer, Offered, PackageError, agreed, fetch, offer, order};
 use acloud_core::Cloud;
 use acloud_plugins::{PluginError, RegistryClient};
 use axum::http::HeaderMap;
@@ -15,12 +16,7 @@ use crate::http::handlers::admin_component_views as component_views;
 use crate::http::handlers::installing;
 use crate::http::{Failure, Result};
 use crate::services::catalog::{at, installation, load_for};
-use crate::services::component_packages::StagingError;
 use crate::services::component_runtime::{Asked, ComponentRuntime, Outcome, RuntimeFailure};
-use crate::services::store::agreed::{Answer, agreed};
-use crate::services::store::catalog::Offered;
-use crate::services::store::order::order;
-use crate::services::store::{offer, package, views};
 use crate::support::Account;
 use crate::support::by::{self, Operator};
 
@@ -156,7 +152,7 @@ pub(crate) async fn install(
         .into_iter()
         .find(|app| app.id == id)
         .ok_or_else(|| Failure::from(laravel::abort(404)))?;
-    let name = views::card(&app, &found.language).name;
+    let name = app.card(&found.language).name;
     let offered = app
         .offered
         .filter(|offered| {
@@ -200,8 +196,8 @@ impl Wanted {
     async fn install(self) -> Result<Outcome> {
         let at = at(&self.cloud, &self.client);
         let by = self.operator.by(&self.cloud);
-        let package = package::fetch(&at, &self.offered).await.map_err(failure)?;
-        let current = offer::offer(&at, &by, &self.offered, &package, &self.language).await?;
+        let package = fetch(&at, &self.offered).await.map_err(failure)?;
+        let current = offer(&at, &by, &self.offered, &package, &self.language).await?;
         if let Some(reason) = &current.blocked {
             return Err(Failure::invalid("plugin", reason.clone()));
         }
@@ -239,11 +235,11 @@ fn refused(error: RuntimeFailure) -> Failure {
     }
 }
 
-fn failure(error: StagingError) -> Failure {
+fn failure(error: PackageError) -> Failure {
     match error {
-        StagingError::Package(error) => package_failure(error),
-        StagingError::Component(error) => refused(RuntimeFailure::Component(error)),
-        StagingError::Refused(reason) => Failure::invalid("plugin", reason),
+        PackageError::Package(error) => package_failure(error),
+        PackageError::Component(error) => refused(RuntimeFailure::Component(error)),
+        PackageError::Refused(reason) => Failure::invalid("plugin", reason),
     }
 }
 

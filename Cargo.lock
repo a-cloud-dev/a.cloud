@@ -16,6 +16,7 @@ dependencies = [
  "acloud-api",
  "acloud-apps",
  "acloud-base",
+ "acloud-catalog",
  "acloud-core",
  "acloud-embed",
  "acloud-extract",
@@ -132,6 +133,28 @@ dependencies = [
  "thiserror 2.0.21",
  "tokio",
  "tracing",
+]
+
+[[package]]
+name = "acloud-catalog"
+version = "0.7.0"
+dependencies = [
+ "acloud-api",
+ "acloud-apps",
+ "acloud-base",
+ "acloud-files",
+ "acloud-people",
+ "acloud-plugins",
+ "acloud-rights",
+ "acloud-runtime",
+ "acloud-store",
+ "blake3",
+ "bytes",
+ "futures-util",
+ "serde_json",
+ "sqlx",
+ "thiserror 2.0.21",
+ "tokio",
 ]
 
 [[package]]

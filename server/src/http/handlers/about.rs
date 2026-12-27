@@ -13,7 +13,6 @@ use crate::http::Result;
 use crate::http::handlers::plugin_api::caller;
 use crate::http::handlers::store::serve_artwork;
 use crate::http::middleware::inertia::{installed_apps, language_of, resolved_zone};
-use crate::services::store::package;
 use crate::support::Account;
 
 const LICENCES: &str = include_str!("../../../../THIRD-PARTY-LICENCES.txt");
@@ -67,7 +66,7 @@ async fn packed_with_apps(
     let apps = installed_apps(cloud, reader, language_of(request)).await?;
     let mut texts =
         acloud_apps::artwork::list(&mut *cloud.connection().await?, INSTALLED_ARTWORK).await?;
-    texts.retain(|file| file.path == package::LICENCES);
+    texts.retain(|file| file.path == acloud_catalog::LICENCES);
     Ok(apps
         .into_iter()
         .filter_map(|app| {
