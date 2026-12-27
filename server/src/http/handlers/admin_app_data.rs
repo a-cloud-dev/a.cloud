@@ -12,9 +12,10 @@ pub(crate) async fn delete(
     plugin: &str,
     operator: &Operator,
 ) -> Result<()> {
-    let flight = runtime.flight().await.map_err(runtime_failure)?;
-    flight
-        .delete_app_data(plugin, operator)
+    let changes = runtime.changes(operator.clone()).await;
+    changes
+        .map_err(runtime_failure)?
+        .delete_app_data(plugin)
         .await
         .map_err(refused)
 }

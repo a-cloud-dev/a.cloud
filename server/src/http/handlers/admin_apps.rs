@@ -210,13 +210,13 @@ pub(crate) async fn set_version(
     }
     let order = earlier.order(&cloud.base, input.expected_revision).await?;
     let turn_on = input.turn_on;
-    let flight = runtime
-        .flight()
+    let changes = runtime
+        .changes(operator)
         .await
         .map_err(component_views::runtime_failure)?;
     installing::prepared(&runtime, &headers, asked, async move {
-        flight
-            .install(order, operator, turn_on)
+        changes
+            .install(order, turn_on)
             .await
             .map(|_| Outcome::Installed)
             .map_err(|error| component_views::runtime_failure(error).into())

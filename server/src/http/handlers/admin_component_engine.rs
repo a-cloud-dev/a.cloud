@@ -74,13 +74,11 @@ pub(super) async fn build(
 }
 
 async fn status(runtime: &ComponentRuntime) -> Result<Option<ComponentRuntimeView>> {
-    let flight = match runtime.flight().await {
-        Ok(flight) => flight,
-        Err(RuntimeFailure::Stopped) => return Ok(None),
-        Err(error) => return Err(views::runtime_failure(error)),
-    };
-    let status = flight.status().await.map_err(views::runtime_failure)?;
-    Ok(Some(views::status(status)))
+    match runtime.status().await {
+        Ok(status) => Ok(Some(views::status(status))),
+        Err(RuntimeFailure::Stopped) => Ok(None),
+        Err(error) => Err(views::runtime_failure(error)),
+    }
 }
 
 async fn history(cloud: &Cloud) -> Result<Vec<ComponentHistoryView>> {
@@ -107,12 +105,11 @@ async fn pending_migrations(
     runtime: &ComponentRuntime,
     order: &[ArtifactRef],
 ) -> Result<Vec<PendingMigration>> {
-    let flight = match runtime.flight().await {
-        Ok(flight) => flight,
-        Err(RuntimeFailure::Stopped) => return Ok(Vec::new()),
-        Err(error) => return Err(views::runtime_failure(error)),
-    };
-    flight.pending(order).await.map_err(views::runtime_failure)
+    match runtime.pending(order).await {
+        Ok(pending) => Ok(pending),
+        Err(RuntimeFailure::Stopped) => Ok(Vec::new()),
+        Err(error) => Err(views::runtime_failure(error)),
+    }
 }
 
 fn selection(select: &str) -> Result<Vec<ArtifactRef>> {

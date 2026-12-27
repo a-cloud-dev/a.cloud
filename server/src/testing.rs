@@ -126,9 +126,9 @@ pub async fn install_component(
     };
     let operator = Operator::new(person, Client::default());
     let runtime = app.resolve::<ComponentRuntime>().await;
-    let flight = runtime.flight().await.map_err(|e| e.to_string())?;
+    let changes = runtime.changes(operator).await.map_err(|e| e.to_string())?;
     let installed = app
-        .scope(async || flight.install(install, operator, true).await)
+        .scope(async || changes.install(install, true).await)
         .await;
     installed.map(drop).map_err(|error| error.to_string())
 }

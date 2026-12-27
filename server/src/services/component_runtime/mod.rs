@@ -1,5 +1,6 @@
 use std::{future::Future, sync::Arc};
 
+use acloud_apps::ArtifactRef;
 use acloud_core::Cloud;
 use acloud_core::health::Check;
 use acloud_platform::{Border, Host, LiveFeeds, Outward};
@@ -12,6 +13,7 @@ mod answer;
 mod audit;
 mod authority;
 mod badges;
+mod changes;
 mod engine;
 mod failure;
 mod flight;
@@ -106,6 +108,17 @@ impl ComponentRuntime {
         }
         self.preload().await;
         Ok(())
+    }
+
+    pub(crate) async fn status(&self) -> Result<Status, RuntimeFailure> {
+        self.flight().await?.engine.status().await
+    }
+
+    pub(crate) async fn pending(
+        &self,
+        order: &[ArtifactRef],
+    ) -> Result<Vec<PendingMigration>, RuntimeFailure> {
+        Ok(self.flight().await?.engine.services.pending(order).await?)
     }
 
     pub(crate) async fn compiler_problem(&self) -> Option<String> {

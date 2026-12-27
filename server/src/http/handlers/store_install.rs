@@ -205,10 +205,10 @@ impl Wanted {
             return Ok(Outcome::Confirm(Arc::new(current)));
         };
         let order = order(&self.offered, package, agreed).map_err(failure)?;
-        let flight = self.runtime.flight().await;
-        flight
+        let changes = self.runtime.changes(self.operator).await;
+        changes
             .map_err(component_views::runtime_failure)?
-            .install(order, self.operator, self.turn_on)
+            .install(order, self.turn_on)
             .await
             .map_err(refused)?;
         Ok(Outcome::Installed)

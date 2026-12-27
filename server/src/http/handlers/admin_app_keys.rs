@@ -4,13 +4,14 @@ use acloud_catalog::manifest_of;
 use acloud_core::Cloud;
 use acloud_platform::{secrets, servers};
 use laravel::prelude::*;
-use laravel::validation::Valid;
+use laravel::validation::ValidRequest;
 
 use crate::http::Result;
 use crate::http::handlers::admin_component_settings::refused;
 use crate::http::handlers::admin_component_views::runtime_failure;
 use crate::services::component_runtime::ComponentRuntime;
 use crate::support::Account;
+use crate::support::by;
 
 #[laravel::input]
 #[validate(authenticated)]
@@ -26,11 +27,13 @@ pub(crate) async fn delete_made(
     Authenticated(operator): Authenticated<Account>,
     Params(plugin): Params<String>,
     runtime: Inject<ComponentRuntime>,
-    Valid(input): Valid<KeyInput>,
+    input: ValidRequest<KeyInput>,
 ) -> Result<Redirect> {
-    let flight = runtime.flight().await.map_err(runtime_failure)?;
-    flight
-        .delete_key(&plugin, (&input.tenant, &input.name), operator.user.id)
+    let (input, arrived) = input.into_parts();
+    let changes = runtime.changes(by::operator(&operator, &arrived)).await;
+    changes
+        .map_err(runtime_failure)?
+        .delete_key(&plugin, (&input.tenant, &input.name))
         .await
         .map_err(refused)?;
     Ok(Redirect::back())

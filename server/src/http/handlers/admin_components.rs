@@ -10,7 +10,7 @@ use crate::http::handlers::admin_component_views as views;
 use crate::http::{Failure, Result};
 use crate::services::component_runtime::{ComponentRuntime, Switch, Target};
 use crate::support::Account;
-use crate::support::by;
+use crate::support::by::{self, Operator};
 
 #[laravel::input]
 #[validate(authenticated)]
@@ -238,9 +238,8 @@ pub(crate) async fn activate(
         target: Target::Artifacts(artifacts(input.artifacts)),
         expected_revision: input.expected_revision,
         cutover: cutover(input.cutover.as_deref())?,
-        operator,
     };
-    apply(&runtime, switch).await
+    apply(&runtime, operator, switch).await
 }
 
 pub(crate) async fn rollback(
@@ -254,14 +253,14 @@ pub(crate) async fn rollback(
         target: Target::Earlier(input.generation),
         expected_revision: input.expected_revision,
         cutover: cutover(input.cutover.as_deref())?,
-        operator,
     };
-    apply(&runtime, switch).await
+    apply(&runtime, operator, switch).await
 }
 
-async fn apply(runtime: &ComponentRuntime, switch: Switch) -> Result<Redirect> {
-    let flight = runtime.flight().await.map_err(views::runtime_failure)?;
-    flight
+async fn apply(runtime: &ComponentRuntime, operator: Operator, switch: Switch) -> Result<Redirect> {
+    let changes = runtime.changes(operator).await;
+    changes
+        .map_err(views::runtime_failure)?
         .switch(switch)
         .await
         .map_err(views::runtime_failure)?;

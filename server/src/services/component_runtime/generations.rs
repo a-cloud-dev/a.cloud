@@ -21,7 +21,6 @@ pub(crate) struct Switch {
     pub(crate) target: Target,
     pub(crate) expected_revision: i64,
     pub(crate) cutover: Cutover,
-    pub(crate) operator: Operator,
 }
 
 pub(crate) enum Target {
@@ -112,17 +111,23 @@ impl Engine {
         }
     }
 
-    pub(super) async fn switch(&self, switch: Switch) -> Result<Generation, RuntimeFailure> {
+    pub(super) async fn switch(
+        &self,
+        switch: Switch,
+        operator: &Operator,
+    ) -> Result<Generation, RuntimeFailure> {
         let number = self.next_number().await?;
-        let graph = self.intended(&switch).await?;
+        let graph = self.intended(&switch, operator).await?;
         let prepared = self.prepare(number, &graph, None).await?;
         let _switching = self.switching.lock().await;
-        let ready = self.made_ready(&switch, &graph, &prepared).await;
+        let ready = self
+            .made_ready((&switch, operator), &graph, &prepared)
+            .await;
         if let Err(error) = ready {
             self.retire(Arc::new(prepared));
             return Err(error);
         }
-        let outcome = self.commit(&switch).await;
+        let outcome = self.commit(&switch, operator).await;
         match outcome {
             Ok(generation) if generation.generation == number && generation.graph == graph => {
                 self.install(prepared);
@@ -141,20 +146,24 @@ impl Engine {
 
     async fn made_ready(
         &self,
-        switch: &Switch,
+        (switch, operator): (&Switch, &Operator),
         graph: &Graph,
         prepared: &Serving,
     ) -> Result<(), RuntimeFailure> {
-        let is_same = self.intended(switch).await? == *graph;
+        let is_same = self.intended(switch, operator).await? == *graph;
         self.require_unchanged(prepared.number, is_same, switch.expected_revision)
             .await?;
-        let by = switch.operator.by(&self.cloud);
+        let by = operator.by(&self.cloud);
         self.services.upgrade(&graph.order, &by).await?;
         self.try_new_parts(prepared).await
     }
 
-    async fn commit(&self, switch: &Switch) -> Result<Generation, ComponentError> {
-        let by = switch.operator.by(&self.cloud);
+    async fn commit(
+        &self,
+        switch: &Switch,
+        operator: &Operator,
+    ) -> Result<Generation, ComponentError> {
+        let by = operator.by(&self.cloud);
         let to = match &switch.target {
             Target::Artifacts(artifacts) => To::Releases(artifacts),
             Target::Earlier(generation) => To::Generation(*generation),
@@ -174,7 +183,11 @@ impl Engine {
         Ok(generation)
     }
 
-    async fn intended(&self, switch: &Switch) -> Result<Graph, RuntimeFailure> {
+    async fn intended(
+        &self,
+        switch: &Switch,
+        operator: &Operator,
+    ) -> Result<Graph, RuntimeFailure> {
         let conflict = |actual| {
             RuntimeFailure::Component(ComponentError::Conflict {
                 expected: switch.expected_revision,
@@ -183,7 +196,7 @@ impl Engine {
         };
         let (revision, graph) = match &switch.target {
             Target::Artifacts(artifacts) => {
-                let by = switch.operator.by(&self.cloud);
+                let by = operator.by(&self.cloud);
                 let base = &self.cloud.base;
                 let plan =
                     acloud_apps::plan_switch(base, DEFAULT_COMPONENT_SCOPE, artifacts, &by).await?;

@@ -182,10 +182,10 @@ async fn reactivate(
         .await?
         .revision,
         cutover: Cutover::Drain,
-        operator,
     };
-    let flight = runtime.flight().await.map_err(views::runtime_failure)?;
-    flight
+    let changes = runtime.changes(operator).await;
+    changes
+        .map_err(views::runtime_failure)?
         .switch(switch)
         .await
         .map_err(views::runtime_failure)?;
