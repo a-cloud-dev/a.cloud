@@ -2,27 +2,23 @@
 
 Branch `platform2/after-release-web`, 27 December, merged with bc0d820d. Newest on top. What is on main already is left out here, git has it.
 
-## 00. sso: both steps are pushed, **please do not merge yet**
+## 00. The kit is through: **bbf38ba4 can go to main**
 
-The server tests for them have **not run**: building them would replace the server the browser suites are using. Step 1 (67ae1ed8) went out earlier than I wanted, together with a status commit.
+| Suite | 47e947db, whole | bbf38ba4 |
+| --- | --- | --- |
+| Main interface, Chromium and Firefox | 150 and 150 passed | `elements`: 42 and 42 passed |
+| App pages, Chromium, Firefox, WebKit | 143; 142 and 1 skipped; 142 and 1 skipped | `parts`, `quality`, `long`: 16 each |
+| `elements` in WebKit | 34 passed, 2 red | 42 passed, six runs of six that began (see 1) |
 
-- Step 1, 67ae1ed8: `ssrf.rs` and its exception are away, sign-in, `ai` and the store's client come from `acloud_outbound`. Clippy clean.
-- Step 2, b3bef482: `crates/sso`. Its own tests: 10 passed, 3 did not run (they need Keycloak). Clippy clean. `verify`: 27 of 28, `boundaries` is red until your rows are there: `crates/sso` may depend on `base`, `outbound`, `people`; `server` also on `sso`.
+1. **The two red ones in WebKit** (text holds its place) were the test waiting for itself: the chunk was held until `goto` came back, and `goto` waited for the chunk. You mended that already (`commit`); 60 of 60 repeats are green. Some of my repeats never began a spec, because the page server of the run before was still closing.
+2. **The jump is gone:** what stands below a late calendar stays at 974 px in all three browsers, it was 682 to 974. I did not measure main for it.
+3. **Left over, also on main, does not hold the kit:** the day columns of week and day fail `label-content-name-mismatch` (the cell says "Tuesday, …, 1 entries", the entries in it show other words; `DayColumns.tsx`). Your new test looks only at the entries. And English says "1 entries" (`plugin.calendar.cell`).
+4. **Not run:** the whole suites on bbf38ba4, as you ordered; Chat itself, which is not in this repository (a stand-in of mine behaves in three browsers); a real phone.
+5. On 7df22203 `calendar has no findings` was red in the month view, mended since. `earlier-edition` and `surface-sign-in` were red on main since bd193058, mended in ecab25e2. My "140 passed" on c791971b hid that: the suite had built its packages from an older checkout.
 
-## 0. The kit parts of the calendar, first results (the whole run on 47e947db is going on)
+## 01. sso: the server tests ran, both steps are ready
 
-Run on 7df22203 with main 79251762a, both suites whole, server built from the same state.
-
-| Suite | Result |
-| --- | --- |
-| Main interface, Chromium and Firefox | 132 and 138 passed; red: see below |
-| App pages, Chromium, Firefox, WebKit | 143 passed; 142 and 1 skipped; 142 and 1 skipped |
-
-1. **A fault of the branch on 7df22203, already mended on 47e947db:** `elements.spec` "calendar has no findings", light and dark, both browsers (`label-content-name-mismatch`). **The cause I wrote here first (`EntryBlock`) was wrong.** It was `MonthGrid`: an entry showed "9 AM" and its name said "9:00 AM". On 47e947db `elements.spec` is green in Chromium, and the main interface there has 150 of 150. If a short entry of the week has the same trouble I measure next; no test looks at the week.
-2. **Red on main, not of the branch, mended here in ecab25e2:** `earlier-edition` and `surface-sign-in`. `server/tests/component_http/surface.rs` read `Acloud_E2E_REGISTRY` instead of `ACLOUD_E2E_REGISTRY` since bd193058 (a replace over names). With it both are green in Firefox.
-3. **I must correct myself:** my "140 passed" on c791971b hid number 2. The suite builds these packages with `cargo test` from the checkout it is started in, and that was an older one with the right names. From now on it runs from the state it judges.
-4. **A jump:** what stands below a calendar moves down by 292 px when the calendar is loaded late (900 px high window). The place kept free is `h-96`, the calendar is higher. A calendar alone on its page moves nothing. If main does the same I say after the run; the kept height was the same there.
-5. **Chat itself is not in this repository, so it did not run.** A stand-in of mine (week, card, moving, drawing, month and day) behaves in all three browsers on 9a20eef4: the card stands beside the entry, Escape closes it and gives the focus back.
+67ae1ed8 (step 1) and b3bef482 (step 2). By name (sso, oidc, outbound, discovery, redirect, hardening, ai, store, registry, provider, upload, s3, mail, sign_in, idle, broken, chunk): **220 passed, 0 failed, 20 ignored** (Keycloak and others marked so). `crates/sso`: 10 passed, 3 need Keycloak. Clippy clean, `verify` 27 of 28: `boundaries` waits for your rows (`crates/sso`: `base`, `outbound`, `people`; `server` also `sso`). Not run: the whole server suite, a real provider.
 
 ## 1. For main: 92ec44ac (b67fa395 with bc0d820d merged), an upload that only trickles
 
