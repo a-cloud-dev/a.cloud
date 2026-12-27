@@ -9,6 +9,7 @@ use crate::component_http::hooks::{
 use crate::component_http::work::{enqueue, errors_within};
 
 const INSIDE: [u8; 4] = [10, 8, 0, 5];
+const MAX_BODY: usize = 1024 * 1024;
 
 async fn asked(hooked: &Hooked, command: &str) {
     let input = format!("\"{command} project-7\"");
@@ -78,6 +79,30 @@ async fn one_full_hook_leaves_the_others_of_the_app_open() {
 
     assert!(answers[..100].iter().all(|answer| *answer == 202));
     assert_eq!([answers[100], beside], [429, 202]);
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn the_largest_report_taken_at_the_door_reaches_the_handler() {
+    let hooked = opened().await;
+    let body = vec![b'a'; MAX_BODY];
+    let larger = vec![b'a'; MAX_BODY + 1];
+
+    let taken = post(&hooked, &hooked.path, Some(&signed(SECRET, &body)), &body).await;
+    let refused = post(
+        &hooked,
+        &hooked.path,
+        Some(&signed(SECRET, &larger)),
+        &larger,
+    )
+    .await;
+
+    assert_eq!([taken, refused], [202, 413]);
+    let answered = errors_within(&hooked.world, PLUGIN, 2, WAIT).await;
+    assert!(
+        answered[1].starts_with("told project-7 aaaa"),
+        "{}",
+        answered[1]
+    );
 }
 
 #[tokio::test(flavor = "multi_thread")]

@@ -33,6 +33,7 @@ const FORGET_WAITING: &str = "DELETE FROM plugin_work
 
 const KEY_LENGTH: usize = 26;
 const SECRET_LENGTH: usize = 43;
+pub const MAX_REPORT_BYTES: usize = 1024 * 1024;
 const MAX_ABOUT: usize = 200;
 const MAX_HOOKS: i64 = 1000;
 

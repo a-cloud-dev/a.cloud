@@ -2329,6 +2329,7 @@ endpoints = ["POST /hooks/{plugin}/{key}"]
 tests = [
   "server/tests/component_http/hooks.rs::a_signed_report_reaches_the_handler_once",
   "server/tests/component_http/hook_limits.rs::closing_or_changing_a_hook_drops_what_waits_for_it",
+  "server/tests/component_http/hook_limits.rs::the_largest_report_taken_at_the_door_reaches_the_handler",
   "server/tests/component_http/hook_limits.rs::a_report_from_outside_the_zone_of_the_app_looks_like_an_unknown_key",
   "server/tests/component_http/hooks.rs::a_guessed_address_is_one_404_whatever_it_guesses",
   "server/tests/component_http/hooks.rs::the_address_is_gone_when_the_app_may_no_longer",
@@ -2463,6 +2464,7 @@ status = "done"
 endpoints = []
 tests = [
   "server/resources/js/remote/host/elements.dom.test.tsx::stand together at the right, after the fields",
+  "server/resources/js/remote/host/asked.dom.test.tsx::a dialog says which app asks, also on the page of that app",
   "server/resources/js/ui/kit/Properties.dom.test.tsx::a property keeps name and value in one line on a phone, and every value starts at the same place",
 ]
 [feature.ui]
