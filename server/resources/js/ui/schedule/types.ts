@@ -59,6 +59,7 @@ export type ScheduleGridProps = {
   hourHeight?: number
   phoneDays?: number
   pager?: boolean
+  onListEnd?: () => void
   clock?: ScheduleClock
   onSelect?: (key: string | null) => void
   onOpen?: (key: string) => void

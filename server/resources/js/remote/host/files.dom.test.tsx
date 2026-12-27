@@ -192,6 +192,12 @@ describe('files of a plugin page', () => {
     expect(view.container.querySelector('img')?.getAttribute('src')).toBe('/apps/notes/drive/2/inline/3')
   })
 
+  test.each([['filled', true], ['text', false]])('a link to a file may be drawn %s', async (variant, isFilled) => {
+    const view = await draw([[2, 'FileLink', { label: 'Save the file', file: 'export', variant }, [], []]], { export: '/apps/notes/files/export' })
+
+    expect(view.container.querySelector('a[download]')?.className.includes('bg-primary')).toBe(isFilled)
+  })
+
   test('a file node links into Files', async () => {
     const view = await draw([[2, 'FileLink', { label: 'Open', node: 7, name: 'a & b.pdf' }, [], []]])
 
