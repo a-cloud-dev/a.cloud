@@ -1,4 +1,4 @@
-use self::acloud::platform::identity;
+use self::acloud::platform::{blobs, identity};
 use exports::acloud::serve::handler::{
     AnswerBody, Content, Guest, Header, Request, Response,
 };
@@ -14,6 +14,8 @@ wit_bindgen::generate!({
 });
 
 const LARGE: usize = 3 * 1024 * 1024;
+const MADE_PIECES: usize = 36;
+const PIECE: usize = 256 * 1024;
 const HOSTILE: [(&str, &str); 9] = [
     ("content-type", "text/javascript"),
     ("set-cookie", "taken=1"),
@@ -40,8 +42,29 @@ impl Guest for Served {
             "go" => response(302, vec![("location", &request.query)], String::new()),
             "slow" => response(200, Vec::new(), busy().to_string()),
             "large" => response(207, Vec::new(), "x".repeat(LARGE)),
+            "made" => named(made()),
+            "named" => named(request.query),
             _ => response(207, vec![("content-type", "text/plain")], echo(&request)),
         }
+    }
+}
+
+fn made() -> String {
+    let write = || {
+        let upload = blobs::Upload::create("made.csv", "text/csv")?;
+        for _ in 0..MADE_PIECES {
+            upload.write(&[b'm'; PIECE])?;
+        }
+        blobs::Upload::finish(upload)
+    };
+    write().map(|blob| blob.id).unwrap_or_default()
+}
+
+fn named(id: String) -> Response {
+    Response {
+        status: 200,
+        headers: Vec::new(),
+        body: AnswerBody::Blob(id),
     }
 }
 

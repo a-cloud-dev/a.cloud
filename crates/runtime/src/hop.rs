@@ -245,7 +245,9 @@ async fn route<C: Crossing>(
         limits: &core.limits,
     };
     let child = frame.child(provider.plugin.clone(), provider.digest.clone());
+    let session = child.session.clone();
     let (outcome, remaining) = core.run_guest(child, target, payload, fuel).await;
+    platform::close(&session).await;
     store.set_fuel(remaining).map_err(unavailable)?;
     recording.fuel_used = fuel.saturating_sub(remaining);
     outcome.map_err(Failure::of_provider)

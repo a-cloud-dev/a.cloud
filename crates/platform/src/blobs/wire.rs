@@ -1,8 +1,8 @@
 use std::collections::HashMap;
 
 use crate::{AppBlobs, BlobUpload, CallBlobs, PluginBlob};
-use acloud_rights::Error as CapabilityError;
-use acloud_runtime::{Fault, Val};
+use acloud_rights::{Call as Invocation, Error as CapabilityError};
+use acloud_runtime::{Fault, Lent, Val};
 use async_trait::async_trait;
 
 use crate::capability::{About, Answer, Capability, Shown, Turn, Wire, calls};
@@ -42,6 +42,20 @@ impl OpenBlobs {
         self.next += 1;
         self.open.insert(self.next, upload);
         self.next
+    }
+
+    pub(crate) async fn lend(&self, blobs: &AppBlobs, by: &Invocation, id: &str) -> Option<Lent> {
+        match blobs.made(by, id, &self.call).await {
+            Ok(made) => made.map(|file| Lent {
+                content: file.blob,
+                size: u64::try_from(file.size).unwrap_or_default(),
+                media_type: file.media_type,
+            }),
+            Err(error) => {
+                tracing::warn!(%error, "a blob named by an answer cannot be found");
+                None
+            }
+        }
     }
 
     pub(crate) async fn close(&mut self, blobs: &AppBlobs) {

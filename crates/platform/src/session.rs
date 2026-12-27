@@ -2,7 +2,7 @@ use std::time::{Duration, Instant};
 
 use crate::{Host, PlatformTransaction};
 use acloud_rights::Call as Invocation;
-use acloud_runtime::{Fault, FaultKind, PlatformRequest, PlatformSession, PluginId, Val};
+use acloud_runtime::{Fault, FaultKind, Lent, PlatformRequest, PlatformSession, PluginId, Val};
 use acloud_store::{Mode, Stores};
 use async_trait::async_trait;
 
@@ -144,6 +144,12 @@ impl PlatformSession for Session {
         self.ready
             .as_ref()
             .is_ok_and(|ready| ready.transaction.is_open())
+    }
+
+    async fn lend(&mut self, name: &str) -> Option<Lent> {
+        let by = &self.ready.as_ref().ok()?.invocation;
+        let blobs = &self.capabilities.blobs;
+        self.blobs.lend(blobs, by, name).await
     }
 
     async fn close(&mut self) {

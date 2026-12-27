@@ -167,6 +167,24 @@ impl AppBlobs {
         Ok(stored)
     }
 
+    pub(crate) async fn made(
+        &self,
+        by: &Invocation,
+        id: &str,
+        call: &CallBlobs,
+    ) -> CapabilityResult<Option<PluginFile>> {
+        if !call.own.contains(id) {
+            return Ok(None);
+        }
+        let found = self.row(by, id, call).await?;
+        Ok(Some(PluginFile {
+            blob: found.blob,
+            name: found.name,
+            media_type: found.media_type,
+            size: found.size,
+        }))
+    }
+
     async fn row(&self, by: &Invocation, id: &str, call: &CallBlobs) -> CapabilityResult<Found> {
         sqlx::query_as(FIND)
             .bind(id)

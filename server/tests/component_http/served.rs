@@ -14,6 +14,7 @@ use super::world::{World, package};
 use crate::support;
 
 mod alone;
+mod bodies;
 mod busy;
 mod leaving;
 mod own_password;
@@ -42,7 +43,7 @@ fn sections(paths: &[&str]) -> String {
         })
         .collect();
     format!(
-        "[capabilities]\nscopes = [\"acloud:platform/identity\"]\n{serves}\
+        "[capabilities]\nscopes = [\"acloud:platform/identity\", \"acloud:platform/blobs\"]\n{serves}\
          [dav]\ncompliance = [\"served-sync\"]\n\
          [[dav.principal]]\nnamespace = \"urn:example:served\"\nname = \"home-set\"\n\
          href = [\"{SYNC}/{{user}}/\"]\n\
@@ -97,7 +98,9 @@ async fn doors_of(world: World) -> Doors {
     let digest = world
         .install_asking(PLUGIN, "1.0.0", Fixture::Served, &sections(&paths))
         .await;
-    grant(&world, &digest, "acloud:platform/identity", None).await;
+    for scope in ["acloud:platform/identity", "acloud:platform/blobs"] {
+        grant(&world, &digest, scope, None).await;
+    }
     for path in [SYNC, OWN, FIND] {
         grant(&world, &digest, "serve", Some(path)).await;
     }
@@ -275,28 +278,6 @@ async fn a_path_is_read_once_and_a_destination_stays_at_home() {
 }
 
 #[tokio::test(flavor = "multi_thread")]
-async fn large_bodies_cross_in_both_directions() {
-    let doors = doors().await;
-    let basic = [("authorization", doors.basic.as_str())];
-
-    let answered = doors.ask("REPORT", &format!("{SYNC}/large"), &[]).await;
-    assert_eq!(
-        (answered.status, answered.body.len()),
-        (207, 3 * 1024 * 1024)
-    );
-
-    for (body, seen) in [
-        (vec![b'a'; 2 * 1024 * 1024], "text 2097152 "),
-        (vec![b'a'; 6 * 1024 * 1024], "blob 6291456"),
-        (vec![0xff; 100], "bytes 100"),
-        (vec![0xff; 1024 * 1024], "blob 1048576"),
-    ] {
-        let answered = doors.send("PUT", &format!("{SYNC}/a"), &basic, body).await;
-        assert!(answered.body.contains(seen), "{seen}: {}", answered.status);
-    }
-}
-
-#[tokio::test(flavor = "multi_thread")]
 async fn discovery_names_what_apps_declare() {
     let doors = doors().await;
     let cloud = doors.world.app.resolve::<Cloud>().await;
@@ -390,7 +371,7 @@ async fn a_path_has_one_app_and_the_core_keeps_its_own() {
     for (number, (id, path, told)) in taken.into_iter().enumerate() {
         let version = format!("1.0.{number}");
         let sections = format!(
-            "[capabilities]\nscopes = [\"acloud:platform/identity\"]\n[[serves]]\npath = \"{path}\"\nname = {{ en = \"Sync\" }}\n"
+            "[capabilities]\nscopes = [\"acloud:platform/identity\", \"acloud:platform/blobs\"]\n[[serves]]\npath = \"{path}\"\nname = {{ en = \"Sync\" }}\n"
         );
         let package = package(id, &version, Fixture::Served, &sections, &[]);
         let (status, body) = doors.world.submit(id, &version, &package).await;
