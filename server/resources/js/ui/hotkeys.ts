@@ -38,6 +38,8 @@ export function useKeyMap(map: KeyMap, enabled = true): void {
 }
 
 const SEQUENCE_MS = 1200
+const HELD_MS = 500
+const MODIFIERS = new Set(['Shift', 'Control', 'Alt', 'Meta'])
 
 const registry = createStore<readonly Hotkey[]>([])
 
@@ -129,27 +131,36 @@ function answering(event: KeyboardEvent, pending: string | null, typing: boolean
   return finished ?? heard.find((hotkey) => !hotkey.keys.includes(' ') && matches(hotkey.keys, event))
 }
 
+type Waiting = { key: string; held: Hotkey | null }
+
+const begins = (key: string) => registry.get().some(({ keys, run }) => run !== null && keys.includes(' ') && keys.split(' ')[0] === key)
+
 export function useHotkeyDispatcher(): void {
-  const dispatch = useEffectEvent((event: KeyboardEvent, pending: string | null): string | null => {
+  const dispatch = useEffectEvent((event: KeyboardEvent, waiting: Waiting | null): Waiting | null => {
     const typing = isTypingTarget(event.target)
-    const found = answering(event, pending, typing)
-    if (found) {
-      event.preventDefault()
-      found.run?.()
-      return null
-    }
-    if (typing || event.metaKey || event.ctrlKey) return null
-    const starts = registry.get().some((hotkey) => hotkey.keys.split(' ')[0] === event.key && hotkey.keys.includes(' '))
-    return starts ? event.key : null
+    const found = answering(event, waiting?.key ?? null, typing)
+    const isFinished = waiting !== null && found?.keys.includes(' ') === true
+    if (!isFinished) waiting?.held?.run?.()
+    if (found) event.preventDefault()
+    const isPlain = !typing && !event.metaKey && !event.ctrlKey
+    if (!isFinished && isPlain && begins(event.key)) return { key: event.key, held: found ?? null }
+    found?.run?.()
+    return null
   })
   useEffect(() => {
-    let pending: string | null = null
+    let waiting: Waiting | null = null
     let cancel = (): void => undefined
     const listener = (event: KeyboardEvent) => {
-      if (event.defaultPrevented || event.isComposing || event.repeat || activates(event)) return
-      pending = dispatch(event, pending)
+      if (event.defaultPrevented || event.isComposing || event.repeat || MODIFIERS.has(event.key) || activates(event)) return
       cancel()
-      if (pending !== null) cancel = later(() => (pending = null), SEQUENCE_MS)
+      waiting = dispatch(event, waiting)
+      if (waiting === null) return
+      const { held } = waiting
+      const end = () => {
+        waiting = null
+        held?.run?.()
+      }
+      cancel = later(end, held ? HELD_MS : SEQUENCE_MS)
     }
     document.addEventListener('keydown', listener)
     return () => {

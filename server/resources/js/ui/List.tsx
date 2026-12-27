@@ -33,7 +33,7 @@ type ItemProps = Content & {
   onClick?: () => void
   trailing?: ReactNode
   actions?: ReactNode
-  folded?: { label: string; entries: readonly MenuEntry[] }
+  folded?: { label: string; entries: readonly MenuEntry[]; always?: boolean }
   check?: ReactNode
   below?: ReactNode
   ends?: ReactNode
@@ -81,7 +81,7 @@ export function Item(props: ItemProps) {
   const inner = props.title === undefined ? props.children : <Body icon={props.icon} leading={props.leading} title={props.title} description={props.description} meta={props.meta} unread={unread} single={single} />
   const pressable = href !== undefined || onClick !== undefined
   const phone = useIsPhone()
-  const fold = phone ? props.folded : undefined
+  const fold = phone || props.folded?.always ? props.folded : undefined
   const row = useListRow(itemKey, name, pressable)
   const classes = cn('flex min-h-row min-w-0 grow basis-1/2 items-center gap-3 px-3 text-left text-sm text-foreground', single && 'min-w-0', stacks && '@max-lg/row:min-h-8', !stacks && !oneLine && (ends === null || endsWide) && AS_HIGH_AS_OTHERS, pressable && 'cursor-pointer no-underline outline-none focus-visible:ring-2 focus-visible:ring-ring/40 focus-visible:ring-inset', unread && 'font-medium', className)
   const main = onClick ? (

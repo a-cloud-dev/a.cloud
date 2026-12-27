@@ -49,7 +49,7 @@ export function TimedGhosts(props: Common & { hourHeight: number; places: Readon
     <>
       {ghost.interval && !ghost.interval.allDay
         ? previewSegments(ghost.interval, days).map((segment) => (
-            <div key={segment.dayIndex} data-draft className={cn(ghostClass, ENTRY_FILL[ghost.color])} style={style(segment, ghost.isLive ? WHOLE : places.get(days[segment.dayIndex] ?? 0))} aria-hidden="true">
+            <div key={segment.dayIndex} data-draft className={cn(ghostClass, ENTRY_FILL[ghost.color])} style={style(segment, ghost.isLive ? WHOLE : places.get(segment.dayIndex))} aria-hidden="true">
               <span className="block truncate font-medium">
                 {ghost.title}
                 {ghost.copy ? ' +' : ''}

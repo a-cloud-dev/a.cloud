@@ -48,6 +48,23 @@ const week = (clock: '12' | '24'): WireNode => [
   [],
 ]
 
+const beside: WireNode = [
+  2,
+  'Calendar',
+  {
+    label: 'Watches',
+    view: 'day',
+    date: '2027-01-05',
+    timeZone: 'UTC',
+    sideBySide: true,
+    lanes: ['Mira Holt', 'Tomas Reed', 'Ana Sousa', 'Lars Vik', 'Ines Prado'].map((name, index) => ({ id: name, name, busy: index === 1 ? [{ start: '2027-01-05T13:00:00Z', end: '2027-01-05T14:00:00Z' }] : [], ...(index === 2 ? { note: 'Free times not shared' } : {}) })),
+    entries: [at('a', 'Handover', '05T09:00', '05T10:00', { lanes: ['Mira Holt', 'Lars Vik'] }), entry('b', 'At sea', '2027-01-05', { end: '2027-01-06', lanes: ['Ines Prado'] })],
+  },
+  ['open'],
+  [],
+]
+const year: WireNode = [2, 'Calendar', { label: 'Tides', view: 'year', date: '2027-01-05', timeZone: 'UTC', entries: [], counts: { '2027-01-05': 2, '2027-03-14': 1 } }, ['day', 'month', 'date'], []]
+
 const more = [{ id: 'share', label: 'Share' }]
 const paragraph = (text: string) => ({ type: 'paragraph', content: [{ type: 'text', text }] })
 const words = {
@@ -65,6 +82,14 @@ export const CASES: Record<string, Case> = {
       ...rows(30, 'One line', 50, { oneLine: true }),
       [40, 'List', { label: 'Without marks' }, [], [41]],
       [41, 'ListItem', { title: 'A row without marks' }, [], []],
+    ],
+  },
+  kept: {
+    children: [2, 30],
+    wires: [
+      [2, 'List', { label: 'Trash' }, [], [10, 11]],
+      ...['Tide tables', titles[1]].map((title, at): WireNode => [10 + at, 'ListItem', { title, description: 'Pier · deleted today', actions: [{ id: 'restore', icon: 'restore', label: `Restore ${title}`, text: 'Restore' }, { id: 'drop', icon: 'trash', label: `Delete ${title}`, danger: true }] }, ['action'], []]),
+      [30, 'List', { label: 'More', loading: true }, [], []],
     ],
   },
   hidden: {
@@ -127,6 +152,9 @@ export const CASES: Record<string, Case> = {
       [12, 'RichText', { label: 'Notes', value: null, placeholder: 'Add notes', variant: 'field' }, ['change'], []],
     ],
   },
+  beside: { children: [2], wires: [beside] },
+  year: { children: [2], wires: [year] },
+  paper: { children: [2, 3], wires: [week('24'), [3, 'Print', { title: 'January 2027' }, [], [4]], [4, 'Calendar', { ...week('24')[2] }, [], []]] },
   'week-24': { children: [2], wires: [week('24')] },
   calendar: {
     children: [2],

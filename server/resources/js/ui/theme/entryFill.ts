@@ -13,6 +13,19 @@ export const ENTRY_GROUND: Record<Signal, string> = {
   pink: 'bg-[color-mix(in_srgb,var(--signal-pink),black_10%)] dark:bg-signal-pink',
 }
 
+export const ENTRY_STROKE: Record<Signal, string> = {
+  gray: 'stroke-[color-mix(in_srgb,var(--signal-gray),black_20%)] dark:stroke-signal-gray',
+  amber: 'stroke-signal-amber',
+  indigo: 'stroke-signal-indigo',
+  green: 'stroke-[color-mix(in_srgb,var(--signal-green),black_20%)] dark:stroke-signal-green',
+  blue: 'stroke-[color-mix(in_srgb,var(--signal-blue),black_10%)] dark:stroke-signal-blue',
+  red: 'stroke-[color-mix(in_srgb,var(--signal-red),black_10%)] dark:stroke-signal-red',
+  violet: 'stroke-signal-violet',
+  orange: 'stroke-[color-mix(in_srgb,var(--signal-orange),black_20%)] dark:stroke-signal-orange',
+  teal: 'stroke-[color-mix(in_srgb,var(--signal-teal),black_20%)] dark:stroke-signal-teal',
+  pink: 'stroke-[color-mix(in_srgb,var(--signal-pink),black_10%)] dark:stroke-signal-pink',
+}
+
 export const ENTRY_FILL: Record<Signal, string> = {
   gray: `${ENTRY_GROUND.gray} text-white dark:text-background`,
   amber: `${ENTRY_GROUND.amber} text-foreground dark:text-background`,

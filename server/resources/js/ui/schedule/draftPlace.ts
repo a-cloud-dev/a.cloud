@@ -7,7 +7,7 @@ const DRAFT_KEY = '\u0000draft'
 
 export type Share = { left: number; width: number }
 
-const isDraft = ({ key }: Item) => key === DRAFT_KEY
+export const isDraft = ({ key }: Item) => key === DRAFT_KEY
 
 export function withDraft(items: readonly Item[], draft: ScheduleDraft | null, zone: string, now: number): readonly Item[] {
   const item = draft && itemOf({ ...draft, key: DRAFT_KEY, state: 'firm', editable: false }, zone, now)
@@ -16,9 +16,9 @@ export function withDraft(items: readonly Item[], draft: ScheduleDraft | null, z
 
 export function takeDraft(layouts: readonly DayLayout[]): { layouts: readonly DayLayout[]; places: ReadonlyMap<number, Share> } {
   const places = new Map<number, Share>()
-  for (const { day, blocks, rests } of layouts) {
+  for (const [column, { blocks, rests }] of layouts.entries()) {
     const own = blocks.find(({ item }) => isDraft(item)) ?? rests.find(({ items }) => items.some(isDraft))
-    if (own) places.set(day, { left: own.left, width: own.width })
+    if (own) places.set(column, { left: own.left, width: own.width })
   }
   if (places.size === 0) return { layouts, places }
   return {
@@ -33,5 +33,5 @@ export function takeDraft(layouts: readonly DayLayout[]): { layouts: readonly Da
 
 export function takeDraftBar(bars: readonly BarSegment[]): { bars: readonly BarSegment[]; lane: number | null } {
   const own = bars.find(({ item }) => isDraft(item))
-  return own ? { bars: bars.filter((bar) => bar !== own), lane: own.lane } : { bars, lane: null }
+  return own ? { bars: bars.filter(({ item }) => !isDraft(item)), lane: own.lane } : { bars, lane: null }
 }

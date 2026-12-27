@@ -1001,7 +1001,7 @@ area = "shell"
 title = "Hotkey registry with go-to chords and a ? dialog listing every shortcut"
 status = "done"
 endpoints = []
-tests = ["server/resources/js/ui/hotkeys.test.ts::shortcuts read as symbols on a Mac and as words elsewhere", "server/resources/js/ui/hotkeys.dom.test.tsx::a waiting sequence wins over a single key with its last letter", "server/resources/js/ui/hotkeys.dom.test.tsx::a one-letter key does nothing in %s",
+tests = ["server/resources/js/ui/hotkeys.test.ts::shortcuts read as symbols on a Mac and as words elsewhere", "server/resources/js/ui/hotkeys.dom.test.tsx::a waiting sequence wins over a single key with its last letter", "server/resources/js/ui/hotkeys.dom.test.tsx::a single key that also begins a sequence waits for the second key", "server/resources/js/ui/hotkeys.dom.test.tsx::a one-letter key does nothing in %s",
   "server/resources/js/ui/hotkeys.test.ts::undo and redo are told apart by shift, and plus is a key of its own",
   "server/resources/js/ui/HotkeyHelp.dom.test.tsx::two keys that do the same share a row, and a key that is only told runs nothing"]
 [feature.ui]
@@ -1569,6 +1569,10 @@ status = "done"
 endpoints = []
 tests = [
   "server/resources/e2e/elements.spec.ts::rows at ${width} px, ${theme}",
+  "server/resources/e2e/elements.spec.ts::an action with a text stands in its row at ${width} px, ${theme}",
+  "server/resources/js/remote/host/actions.dom.test.tsx::an action with a text always stands in the row, the others are in its menu",
+  "server/resources/js/remote/host/actions.dom.test.tsx::a message may have a second button, which is told on its own",
+  "server/resources/js/remote/host/actions.dom.test.tsx::a list that is loading shows the shape of its rows until there are some",
   "server/resources/js/remote/host/leading.dom.test.tsx::an icon button opens a number with the shell, a web page in a tab of its own",
   "server/resources/js/ui/UploadField.dom.test.tsx::tells the page once, when all files are there",
   "server/resources/js/remote/host/header.dom.test.tsx::buttons stand in the one bar, and the title with the rest in the content",
@@ -2780,6 +2784,64 @@ tests = [
 [feature.ui]
 route = "/apps/{plugin}"
 control = "Calendar"
+
+[[feature]]
+id = "plugins.pages.calendar.year"
+area = "plugins"
+title = "A year in twelve small months that shows which days hold something, reached by keys, and opens days and months"
+status = "done"
+endpoints = []
+tests = [
+  "server/resources/js/remote/host/calendarMore.dom.test.tsx::a year shows how full its days are, opens days and months and turns by keys",
+  "server/resources/e2e/elements-calendar.spec.ts::a whole year fits the width of ${width} px",
+]
+[feature.ui]
+route = "/apps/{plugin}"
+control = "Calendar"
+
+[[feature]]
+id = "plugins.pages.calendar.people"
+area = "plugins"
+title = "The day of several people side by side, each with a column of their own entries and the times they are busy"
+status = "done"
+endpoints = []
+tests = [
+  "server/resources/js/remote/host/calendarMore.dom.test.tsx::people side by side have a column each with their entries and the times they are busy",
+  "server/resources/e2e/elements-calendar.spec.ts::people side by side scroll sideways on a phone and keep the hours in sight",
+]
+[feature.ui]
+route = "/apps/{plugin}"
+control = "Calendar"
+
+[[feature]]
+id = "plugins.pages.calendar.menu"
+area = "plugins"
+title = "A right click on an entry offers what the app says about it, a double click edits it"
+status = "done"
+endpoints = []
+tests = [
+  "server/resources/js/remote/host/calendarMore.dom.test.tsx::a right click selects an entry and offers what the page says about it",
+  "server/resources/js/remote/host/calendarMore.dom.test.tsx::a right click beside the entries leaves the menu of the browser alone",
+  "server/resources/js/remote/host/calendarMore.dom.test.tsx::a double click edits an entry",
+]
+[feature.ui]
+route = "/apps/{plugin}"
+control = "Calendar"
+
+[[feature]]
+id = "plugins.pages.print"
+area = "plugins"
+title = "An app puts a sheet on paper: a title and its content, a calendar as a table, a list or a year, dark on white also in the dark theme"
+status = "done"
+endpoints = []
+tests = [
+  "server/resources/js/remote/host/calendarMore.dom.test.tsx::a %s goes to paper with its entries and tells when it is done",
+  "server/resources/js/remote/host/calendarMore.dom.test.tsx::a year goes to paper with twelve months",
+  "server/resources/e2e/elements-calendar.spec.ts::only the sheet goes to paper, dark on white, ${theme}",
+]
+[feature.ui]
+route = "/apps/{plugin}"
+control = "Print"
 
 [[feature]]
 id = "plugins.pages.calendar.named"

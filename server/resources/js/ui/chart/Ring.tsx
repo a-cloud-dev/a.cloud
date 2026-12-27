@@ -1,4 +1,5 @@
 import { cn } from '../shadcn/utils'
+import { ENTRY_GROUND, ENTRY_STROKE } from '../theme/entryFill'
 import { lookOf } from './series'
 import type { ChartProps } from './types'
 
@@ -14,7 +15,7 @@ export function Ring({ label, x, series, format, whole: middle, onPress }: Chart
   if (!whole) return null
   const values = x.labels.map((_, at) => Math.max(whole.values[at] ?? 0, 0))
   const total = values.reduce((sum, value) => sum + value, 0)
-  const colors = x.labels.map((_, at) => lookOf(at, x.signals?.[at]).color)
+  const signals = x.labels.map((_, at) => lookOf(at, x.signals?.[at]).signal)
   const before = values.map((_, at) => values.slice(0, at).reduce((sum, value) => sum + value, 0))
   const several = values.filter((value) => value > 0).length > 1
   const press = onPress ? (at: number) => () => onPress({ series: whole.id, at }) : undefined
@@ -28,7 +29,7 @@ export function Ring({ label, x, series, format, whole: middle, onPress }: Chart
             const length = (value / total) * AROUND
             const drawn = Math.max(length - (several ? GAP : 0), 1)
             return (
-              <circle key={at} data-at={at} cx={SIZE / 2} cy={SIZE / 2} r={RADIUS} stroke={colors[at]} strokeDasharray={`${drawn} ${AROUND - drawn}`} strokeDashoffset={-((before[at] ?? 0) / total) * AROUND} className={press ? 'cursor-pointer hover:opacity-80' : undefined} onClick={press?.(at)} />
+              <circle key={at} data-at={at} cx={SIZE / 2} cy={SIZE / 2} r={RADIUS} strokeDasharray={`${drawn} ${AROUND - drawn}`} strokeDashoffset={-((before[at] ?? 0) / total) * AROUND} className={cn(ENTRY_STROKE[signals[at] ?? 'gray'], press && 'cursor-pointer hover:opacity-80')} onClick={press?.(at)} />
             )
           })}
         </g>
@@ -43,7 +44,7 @@ export function Ring({ label, x, series, format, whole: middle, onPress }: Chart
         {x.labels.map((name, at) => {
           const row = (
             <>
-              <span aria-hidden className="size-2.5 shrink-0 rounded-full" style={{ backgroundColor: colors[at] }} />
+              <span aria-hidden className={cn('size-2.5 shrink-0 rounded-full', ENTRY_GROUND[signals[at] ?? 'gray'])} />
               <span className="min-w-0 flex-1 truncate">{name}</span>
               <span className="font-medium tabular-nums">{x.notes?.[at] ?? format(values[at] ?? 0)}</span>
               <span className="w-10 text-right text-xs text-muted-foreground tabular-nums">{Math.round(((values[at] ?? 0) / total) * 100)}%</span>

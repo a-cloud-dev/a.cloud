@@ -20,4 +20,7 @@ export const enSchedule = {
   'plugin.calendar.key.move': 'Move the focused entry',
   'plugin.calendar.key.resize': 'Change the length of the focused entry',
   'plugin.calendar.key.delete': 'Delete the focused entry',
+  'plugin.calendar.busy': 'Busy',
+  'plugin.calendar.maybeBusy': 'Maybe busy',
+  'plugin.calendar.openMonth': 'Open {month}',
 } as const

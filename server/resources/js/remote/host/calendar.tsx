@@ -1,44 +1,20 @@
-import { useRef, useState, useSyncExternalStore } from 'react'
+import { useRef, useState, useSyncExternalStore, type MouseEvent } from 'react'
 import * as v from 'valibot'
 import { useT } from '@/i18n'
-import { contract, type PropsOf } from '@a-cloud/ui/contract'
+import { contract } from '@a-cloud/ui/contract'
 import { useIsPhone } from '@/ui/hooks/useMediaQuery'
 import { cn } from '@/ui/shadcn/utils'
 import { useRegisterHotkeys } from '@/ui/hotkeys'
 import { later } from '@/ui/timers'
-import { ScheduleGrid, type ScheduleEntry, type ScheduleSpan, type ScheduleWorkHours } from '@/ui/ScheduleGrid'
+import { ScheduleGrid, type ScheduleSpan } from '@/ui/ScheduleGrid'
 import { HOUR_HEIGHT } from '@/ui/schedule/hourHeight'
 import { CalendarCard } from './calendarCard.tsx'
+import { CalendarMenu, entryAt, type MenuAsked } from './calendarMenu.tsx'
 import { useCalendarHeight } from './calendarPlace.tsx'
+import { drawnFrom, entryOf, spanOf, type Entry } from './calendarProps.ts'
 import { useAsked } from './useAsked.ts'
 import { useDraft } from './draft.ts'
 import { sends, useMoved, type PartProps } from './part.ts'
-
-type Entry = PropsOf<'Calendar'>['entries'][number]
-
-const spanOf = ({ start, end, allDay }: { start: string; end: string; allDay?: boolean }): ScheduleSpan => ({ start, end, allDay: allDay ?? false })
-
-const entryOf = (entry: Entry, changes: boolean): ScheduleEntry => ({
-  ...spanOf(entry),
-  key: entry.id,
-  title: entry.title,
-  color: entry.signal ?? 'blue',
-  state: entry.state ?? 'firm',
-  editable: changes && (entry.editable ?? true),
-  declined: entry.declined,
-  detail: entry.detail,
-  also: entry.also,
-  check: entry.check,
-})
-
-type Hours = NonNullable<PropsOf<'Calendar'>['workHours']>
-
-function hoursOf(given: Hours): ScheduleWorkHours {
-  const all = Array.isArray(given) ? given : [given]
-  return Object.fromEntries([1, 2, 3, 4, 5, 6, 7].map((weekday) => [weekday, all.filter(({ weekdays }) => weekdays.includes(weekday)).map(({ from, to }) => [from, to] as const)]))
-}
-
-const MOST_DAYS = 7
 
 type Opened = { entry: string } | { span: ScheduleSpan; sent: number }
 
@@ -64,6 +40,7 @@ export default function RemoteCalendar({ session, node, children: card = [] }: P
   const [turnedTo, ask] = useDraft(session, id, props.date, listens('date'), 'date')
   const [stepped, setStepped] = useState<string | null>(null)
   const [opened, setOpened] = useState<Opened | null>(null)
+  const [menuAsked, askMenu] = useState<MenuAsked | null>(null)
   const area = useRef<HTMLElement>(null)
   const ack = useSyncExternalStore(session.subscribe, () => session.state().ack)
   const date = listens('date') ? turnedTo : (stepped ?? props.date)
@@ -85,27 +62,28 @@ export default function RemoteCalendar({ session, node, children: card = [] }: P
     },
   })
 
+  const askFor = (event: MouseEvent<HTMLElement>) => {
+    const entry = entryAt(event)
+    if (!entry) return
+    event.preventDefault()
+    select(entry.key)
+    askMenu(entry)
+  }
+  const edit = (event: MouseEvent<HTMLElement>) => {
+    const entry = entryAt(event)
+    if (!entry) return
+    setOpened(null)
+    session.emit(id, 'edit', entry.key)
+  }
+
   return (
-    <section ref={area} data-slot="calendar" aria-label={props.label} className={cn('flex min-w-0 flex-col', height)}>
+    <section ref={area} data-slot="calendar" aria-label={props.label} className={cn('flex min-w-0 flex-col', height)} onContextMenu={listens('choose') ? askFor : undefined} onDoubleClick={listens('edit') ? edit : undefined}>
       <ScheduleGrid
-        view={props.view}
+        {...drawnFrom(props)}
         date={date}
         entries={entries.map((entry) => entryOf(entry, listens('change') || listens('delete')))}
-        timeZone={props.timeZone ?? Intl.DateTimeFormat().resolvedOptions().timeZone}
-        secondTimeZone={props.secondTimeZone}
         selectedKey={selected}
         draft={props.draft ? { ...spanOf(props.draft), title: props.draft.title, color: props.draft.signal ?? 'blue' } : drawn}
-        suggestion={props.suggestion ? spanOf(props.suggestion) : null}
-        newColor={props.newSignal}
-        lanes={props.lanes?.map((lane) => ({ key: lane.id, name: lane.name, color: lane.signal ?? 'gray', open: lane.open ?? [], busy: lane.busy.map((busy) => ({ start: busy.start, end: busy.end, tentative: busy.tentative ?? false })) }))}
-        weekStart={props.weekStart}
-        hiddenWeekdays={props.hiddenWeekdays}
-        workHours={props.workHours ? hoursOf(props.workHours) : undefined}
-        weekNumbers={props.weekNumbers}
-        dayCount={props.view === 'day' ? Math.min(props.days ?? 1, MOST_DAYS) : props.days}
-        phoneDays={props.phoneDays}
-        pager={props.pager}
-        clock={props.clock}
         onSelect={select}
         onOpen={
           listens('open')
@@ -127,7 +105,9 @@ export default function RemoteCalendar({ session, node, children: card = [] }: P
         onHourHeight={listens('zoom') ? setHourHeight : undefined}
         onDate={listens('date') ? ask : setStepped}
         onOpenDay={on('day', (day: string) => day)}
+        onOpenMonth={on('month', (day: string) => day)}
       />
+      {menuAsked && props.menu && menuAsked.key === props.selected ? <CalendarMenu key={`${menuAsked.x}:${menuAsked.y}`} asked={menuAsked} items={props.menu} onChoose={(item) => session.emit(id, 'choose', { id: menuAsked.key, item })} onClose={() => askMenu(null)} /> : null}
       {asked.isShown ? (
         <CalendarCard label={props.label} area={area} subject={subject} onAway={putAway}>
           {card}
