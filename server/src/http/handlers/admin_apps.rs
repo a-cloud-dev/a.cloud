@@ -1,7 +1,9 @@
-use acloud_api::{AdminAppView, StorePermission, StorePermissionView};
-use acloud_apps::{ComponentError, InstalledPlugin, turn, uninstall};
+use acloud_api::AdminAppView;
+use acloud_apps::{ComponentError, turn, uninstall};
+use acloud_catalog::{
+    Catalog, Standing, earlier, installed_permissions, subscriptions, turned_off, versions,
+};
 use acloud_core::Cloud;
-use acloud_rights::Refusals;
 use axum::http::HeaderMap;
 use laravel::http::Response;
 use laravel::inertia::{self, Page};
@@ -20,10 +22,6 @@ use crate::http::handlers::store_install::{EdgeInput, PermissionInput, edge_set,
 use crate::http::{Failure, Result};
 use crate::services::catalog::{installation, load_for};
 use crate::services::component_runtime::{Asked, ComponentRuntime, Outcome};
-use crate::services::store::catalog::{self, App};
-use crate::services::store::earlier::{earlier, versions};
-use crate::services::store::standing::Standing;
-use crate::services::store::{events, settings, turned_off, views};
 use crate::support::Account;
 use crate::support::by;
 use crate::support::props::lazy_page;
@@ -79,19 +77,18 @@ async fn app_data(
 ) -> Result<Value> {
     let found = load_for(&cloud, &runtime, &headers).await?;
     let entry = found
-        .apps
-        .iter()
-        .find(|app| app.id == id && app.installed.is_some())
+        .app(&id)
+        .filter(|app| app.installed.is_some())
         .ok_or_else(|| Failure::from(laravel::abort(404)))?;
-    let card = views::card(entry, &found.language);
+    let card = entry.card(&found.language);
     let standing = Standing::read(&mut cloud.base.snapshot().await?).await?;
     let record = standing
         .app(&id)
         .ok_or_else(|| Failure::from(laravel::abort(404)))?;
     let versions = versions(&standing, &id, &found.language);
-    let subscriptions = events::installed(&standing, &id, &found.language);
-    let permissions = permissions_shown(entry, record, &standing.refused, &found.language);
-    let turned_off = turned_off::listed(&standing, &id, &permissions, &subscriptions, &versions);
+    let subscriptions = subscriptions(&standing, &id, &found.language);
+    let permissions = installed_permissions(&standing, entry, &found.language);
+    let turned_off = turned_off(&standing, &id, &permissions, &subscriptions, &versions);
     let (secrets, secret_hosts) = keys::listed(&cloud, record, &found.language).await?;
     let made_keys = keys::made(&cloud, record, &found.language).await?;
     let servers = servers::listed(&cloud, record, &found.language).await?;
@@ -110,7 +107,7 @@ async fn app_data(
         secret_hosts,
         keys: made_keys,
         servers,
-        settings: settings::listed(entry, &found.language),
+        settings: entry.settings(&found.language),
         opens,
         revision: standing.revision,
     };
@@ -118,41 +115,16 @@ async fn app_data(
     Ok(json!({ "app": app, "installations": installations }))
 }
 
-async fn works_without(
-    runtime: &ComponentRuntime,
-    found: &catalog::Catalog,
-    id: &str,
-) -> Vec<String> {
+async fn works_without(runtime: &ComponentRuntime, found: &Catalog, id: &str) -> Vec<String> {
     let Ok(flight) = runtime.flight().await else {
         return Vec::new();
     };
     let missed = flight.works_without(id).await;
     missed
         .iter()
-        .filter_map(|peer| found.apps.iter().find(|app| &app.id == peer))
-        .map(|app| views::card(app, &found.language).name)
+        .filter_map(|peer| found.app(peer))
+        .map(|app| app.card(&found.language).name)
         .collect()
-}
-
-fn permissions_shown(
-    entry: &App,
-    record: &InstalledPlugin,
-    refused: &Refusals,
-    language: &str,
-) -> Vec<StorePermissionView> {
-    let mut permissions = views::described(permissions_of(entry, record), language);
-    turned_off::mark(refused, &record.id, &mut permissions);
-    if let Some(manifest) = catalog::manifest_of(record) {
-        views::explain(&mut permissions, &manifest, language);
-    }
-    permissions
-}
-
-fn permissions_of(entry: &App, record: &InstalledPlugin) -> Vec<StorePermission> {
-    match catalog::manifest_of(record) {
-        Some(manifest) => views::declared(&manifest).into_iter().collect(),
-        None => views::app_permissions(entry),
-    }
 }
 
 pub async fn set_enabled(
@@ -214,26 +186,27 @@ pub(crate) async fn set_version(
     let operator = by::operator(&account, &arrived);
     let gone = || Failure::from(laravel::abort(404));
     let standing = Standing::read(&mut cloud.base.snapshot().await?).await?;
-    let name = catalog::name_of(standing.app(&id).ok_or_else(gone)?);
+    let manifest = &standing.app(&id).ok_or_else(gone)?.manifest_json;
+    let name = acloud_apps::shown_name_in(manifest, "en").unwrap_or(&id);
     let earlier = earlier(&standing, &id, &input.digest, "en").ok_or_else(gone)?;
     let asked = Asked {
-        app: id,
-        name,
+        name: name.to_owned(),
+        app: id.clone(),
         actor: operator.id(),
         key: format!(
             "version {} {} {}",
             input.digest, input.expected_revision, input.turn_on
         ),
     };
+    if let Some(reason) = earlier.blocked() {
+        return Err(Failure::invalid("plugin", reason));
+    }
     let permissions = permission_set(input.permissions);
     if !earlier.is_agreed(&permissions, &edge_set(input.connections)) {
         return Err(Failure::from(laravel::abort_with(
             409,
             "confirm what this version may do and use",
         )));
-    }
-    if let Some(reason) = earlier.blocked() {
-        return Err(Failure::invalid("plugin", reason));
     }
     let order = earlier.order(&cloud.base, input.expected_revision).await?;
     let request = installation(order, operator, input.turn_on);

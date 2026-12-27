@@ -1,4 +1,5 @@
 use acloud_api::PluginStoreView;
+use acloud_catalog::{NewSource, SourceError, add_source, sources, sync_source};
 use acloud_core::Cloud;
 use acloud_plugins::{PluginError, RegistryClient};
 use laravel::prelude::*;
@@ -6,8 +7,6 @@ use laravel::validation::ValidRequest;
 
 use crate::http::{Failure, Result};
 use crate::services::catalog::at;
-use crate::services::store::sources::{NewSource, add_source, sources, sync_source};
-use crate::services::store::sync::SourceError;
 use crate::support::Account;
 use crate::support::by;
 
@@ -78,6 +77,6 @@ fn refused(error: SourceError) -> Failure {
 
 pub(crate) async fn store_view(cloud: &Cloud) -> Result<PluginStoreView> {
     Ok(PluginStoreView {
-        registries: sources(&cloud.base).await?,
+        registries: sources(&mut *cloud.connection().await?).await?,
     })
 }

@@ -6,9 +6,10 @@ use acloud_apps::{
     DEFAULT_COMPONENT_SCOPE, platform_event_sentence,
 };
 use acloud_base::Db;
-use acloud_core::iam::By;
+use acloud_people::By;
 use acloud_plugins::PluginManifest;
 use acloud_plugins::listing::localized;
+use sqlx::PgConnection;
 
 use super::package::Package;
 use super::standing::Standing;
@@ -95,7 +96,7 @@ pub(crate) async fn offered(
     })
 }
 
-pub(crate) fn installed(
+pub fn subscriptions(
     standing: &Standing,
     plugin: &str,
     language: &str,
@@ -195,17 +196,16 @@ fn view(
     }
 }
 
-pub(crate) async fn name_of(
-    db: &Db,
+pub async fn name_of(
+    c: &mut PgConnection,
     plugin: &str,
     language: &str,
 ) -> Result<String, acloud_base::Error> {
-    let mut c = db.connection().await?;
-    let known = acloud_apps::shown_name(&mut c, plugin, language).await?;
+    let known = acloud_apps::shown_name(c, plugin, language).await?;
     Ok(named(plugin, known.as_deref(), language))
 }
 
-pub(super) fn named(plugin: &str, known: Option<&str>, language: &str) -> String {
+pub(crate) fn named(plugin: &str, known: Option<&str>, language: &str) -> String {
     let (server, gone) = if language == "de" {
         ("diesem Server", "einer App, die nicht installiert ist")
     } else {

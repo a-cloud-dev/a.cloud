@@ -3,7 +3,7 @@ use std::collections::BTreeSet;
 use acloud_api::{StoreConnectionView, StoreOfferView, StorePermission, StorePermissionView};
 use acloud_apps::{ComponentError, DEFAULT_COMPONENT_SCOPE};
 use acloud_base::Tx;
-use acloud_core::iam::By;
+use acloud_people::By;
 use acloud_plugins::PluginManifest;
 use acloud_rights::{is_known_capability, is_port_capability};
 
@@ -24,7 +24,7 @@ const REACHES_OUT: [&str; 5] = [
     "lookups",
 ];
 
-pub(crate) async fn unavailable(
+pub async fn unavailable(
     at: &At<'_>,
     offered: &Offered,
     reason: String,
@@ -52,7 +52,7 @@ struct Asked {
     blocked: Option<String>,
 }
 
-pub(crate) async fn offer(
+pub async fn offer(
     at: &At<'_>,
     by: &By<'_>,
     offered: &Offered,

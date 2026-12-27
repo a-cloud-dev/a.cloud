@@ -1,14 +1,12 @@
 use std::sync::LazyLock;
 
+use acloud_catalog::{At, Catalog, HostSide, Order, OrderedCode, Seen};
 use acloud_core::Cloud;
 use acloud_core::iam::Operator;
 use acloud_plugins::RegistryClient;
 use axum::http::HeaderMap;
 
 use super::component_runtime::{AppInstall, Code, ComponentRuntime};
-use super::store::catalog::{self, Catalog, Seen};
-use super::store::order::{Order, OrderedCode};
-use super::store::{At, HostSide};
 use crate::config::kept_ports;
 use crate::support::language;
 
@@ -43,7 +41,7 @@ pub(crate) async fn load_for(
         language: language::preferred(headers, &own),
         left_out,
     };
-    catalog::load(&cloud.base, seen).await
+    Catalog::load(&mut *cloud.connection().await?, seen).await
 }
 
 pub(crate) fn installation(order: Order, operator: Operator, turn_on: bool) -> AppInstall {

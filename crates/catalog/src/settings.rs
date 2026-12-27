@@ -45,10 +45,26 @@ fn label(name: &str, spec: &ConfigFieldSpec, language: &str) -> String {
     localized(&spec.name, language, &readable(name)).to_owned()
 }
 
-pub(crate) fn listed(app: &App, language: &str) -> Vec<AdminSettingView> {
-    app.manifest().map_or_else(Vec::new, |manifest| {
-        described(&manifest, &app.settings, language)
-    })
+impl App {
+    pub fn settings(&self, language: &str) -> Vec<AdminSettingView> {
+        self.manifest().map_or_else(Vec::new, |manifest| {
+            described(&manifest, &self.settings, language)
+        })
+    }
+
+    pub fn missing_settings(&self, language: &str) -> Vec<String> {
+        let Some(manifest) = self.manifest() else {
+            return Vec::new();
+        };
+        manifest
+            .config
+            .instance
+            .iter()
+            .filter(|(_, spec)| kind_of(spec).is_some())
+            .filter(|(name, spec)| is_missing(spec, self.settings.get(*name)))
+            .map(|(name, spec)| label(name, spec, language))
+            .collect()
+    }
 }
 
 fn described(
@@ -87,21 +103,7 @@ fn described(
     views
 }
 
-pub(crate) fn missing(app: &App, language: &str) -> Vec<String> {
-    let Some(manifest) = app.manifest() else {
-        return Vec::new();
-    };
-    manifest
-        .config
-        .instance
-        .iter()
-        .filter(|(_, spec)| kind_of(spec).is_some())
-        .filter(|(name, spec)| is_missing(spec, app.settings.get(*name)))
-        .map(|(name, spec)| label(name, spec, language))
-        .collect()
-}
-
-pub(crate) fn checked(
+pub fn checked_setting(
     manifest: &PluginManifest,
     name: &str,
     given: Option<&Value>,

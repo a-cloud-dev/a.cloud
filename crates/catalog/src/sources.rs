@@ -1,27 +1,27 @@
 use acloud_api::PluginRegistryView;
 use acloud_apps::{PluginRegistry, registries};
-use acloud_base::Db;
-use acloud_core::iam::By;
+use acloud_people::By;
 use acloud_plugins::{RegistryIndex, RegistryPackageEntry, require_public_key};
 use serde_json::json;
+use sqlx::PgConnection;
 
 use super::At;
 use super::sync::{SourceError, sync};
 
 const LONGEST_ID: usize = 48;
 
-pub(crate) async fn sources(db: &Db) -> acloud_base::Result<Vec<PluginRegistryView>> {
-    let rows = registries::list(&mut *db.connection().await?).await?;
+pub async fn sources(c: &mut PgConnection) -> acloud_base::Result<Vec<PluginRegistryView>> {
+    let rows = registries::list(c).await?;
     Ok(rows.iter().map(view).collect())
 }
 
-pub(crate) struct NewSource<'a> {
-    pub(crate) name: &'a str,
-    pub(crate) url: &'a str,
-    pub(crate) key: &'a str,
+pub struct NewSource<'a> {
+    pub name: &'a str,
+    pub url: &'a str,
+    pub key: &'a str,
 }
 
-pub(crate) async fn add_source(
+pub async fn add_source(
     at: &At<'_>,
     by: &By<'_>,
     new: NewSource<'_>,
@@ -51,7 +51,7 @@ pub(crate) async fn add_source(
     })
 }
 
-pub(crate) async fn sync_source(at: &At<'_>, by: &By<'_>, id: &str) -> Result<(), SourceError> {
+pub async fn sync_source(at: &At<'_>, by: &By<'_>, id: &str) -> Result<(), SourceError> {
     let found = source(at, id).await?;
     require_public_key(&found.public_key_ed25519).map_err(|_| SourceError::Key)?;
     sync(at, &found, by).await
