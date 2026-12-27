@@ -30,7 +30,7 @@ class PlanTests(unittest.TestCase):
         for path in [
             "Cargo.lock", "server/pnpm-lock.yaml", "site/package-lock.json",
             "crates/core/src/lib.rs", "crates/api/routes.toml", "docs/feature-map.toml",
-            ".github/workflows/pages.yml", ".github/scripts/ci-paths.py", "scripts/check-public-catalog.mjs",
+            ".github/workflows/pages.yml", ".github/scripts/ci-paths.py", "scripts/check-site.mjs",
             "deploy/Dockerfile", "xtask/src/lib.rs", "server/new-component",
         ]:
             with self.subTest(path=path):

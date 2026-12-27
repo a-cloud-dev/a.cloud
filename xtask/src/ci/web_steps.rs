@@ -157,7 +157,7 @@ pub const STEPS: &[Step] = &[
         name: "pages",
         groups: &[Group::Pages],
         program: "node",
-        args: &["scripts/check-public-catalog.mjs"],
+        args: &["scripts/check-site.mjs"],
         env: &[
             (
                 "PLAYWRIGHT_MODULE",

@@ -2,130 +2,128 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1">
-<title>a.cloud — Your team’s workspace, on your server</title>
-<meta name="description" content="Try an interactive pitch deck, explore 24 Office templates and run your own files, mail, projects and optional AI assistant with Docker Compose.">
-<meta property="og:title" content="a.cloud — Your team’s workspace, on your server">
-<meta property="og:description" content="Try an interactive pitch deck, explore 24 Office templates and run your own files, mail, projects and optional AI assistant with Docker Compose.">
-<meta property="og:image" content="https://a-cloud-dev.github.io/a.cloud/media/share.png">
-<link rel="icon" href="logo.svg" type="image/svg+xml">
-<link rel="preload" href="fonts/inter.woff2" as="font" type="font/woff2" crossorigin>
+<meta name="viewport" content="width=device-width">
+<title>a.cloud: your own cloud, with the apps you choose</title>
+<meta name="description" content="Files, sharing and search on your own server. Calendar, office, mail, chat and more come as apps, and each app may only do what you allow.">
+<link rel="icon" href="logo.svg">
 <link rel="stylesheet" href="style.css">
-<link rel="stylesheet" href="home.css">
-<script src="home.js" defer></script>
-<script src="site.js" defer></script>
 </head>
-<body class="home">
-<a class="skip" href="#main">Skip to content</a>
-<header class="bar">
-<a class="brand" href="./"><img src="logo.svg" alt="" width="26" height="26">a.cloud</a>
-<nav aria-label="Main"><a href="#tour" class="hide-s">Demo</a><a href="#apps" class="hide-s">Apps</a><a href="catalog/">App Store</a><a href="docs.html">Docs</a><a href="https://github.com/a-cloud-dev/a.cloud">GitHub</a></nav>
-<button class="btn" type="button" data-theme-toggle>Theme</button><a class="btn main" href="#install">Get started</a>
-</header>
-<main id="main">
-<div class="sky">
-<div class="intro wrap">
-<a class="release" href="https://github.com/a-cloud-dev/a.cloud/releases/tag/v0.5.1"><b>v0.5.1</b> See what’s new <span aria-hidden="true">→</span></a>
-<h1>Your team’s workspace.<br><em>Your server.</em></h1>
-<p>Open a file, build a deck and plan the launch together. Self-host your office, mail, chat and projects with one Docker Compose stack.</p>
-<div class="row"><a class="btn main" href="#install">Start with Docker <span aria-hidden="true">↓</span></a><button type="button" class="btn" data-play><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M3 2v12l10-6z"/></svg> Watch the film <small>0:48</small></button></div>
+<body>
+<header><div class="wrap">
+<a class="brand" href="#top"><svg viewBox="0 0 48 48" aria-hidden="true"><circle cx="24" cy="21" r="15" fill="#a9c5ff"/><path fill="#fff" d="M13 39a11 11 0 1 1 8.8-17.6l1.4 1.87q.8 1.06 1.6 0l1.4-1.87a11 11 0 1 1 8.8 17.6Z"/></svg>a.cloud</a>
+<a class="nav" href="#apps">Apps</a><a class="nav" href="#control">Control</a><a class="nav" href="#build">For developers</a>
+<a href="https://github.com/a-cloud-dev/a.cloud">GitHub</a>
+</div></header>
+
+<main id="top">
+<div class="hero">
+<svg class="sky" viewBox="0 0 1800 560" aria-hidden="true"><circle cx="910" cy="330" r="300" fill="#3d73f5"/><g fill="#6999ff"><circle cx="60" cy="400" r="170"/><circle cx="300" cy="380" r="190"/><circle cx="600" cy="420" r="190"/><circle cx="900" cy="410" r="200"/><circle cx="1200" cy="420" r="190"/><circle cx="1500" cy="380" r="200"/><circle cx="1760" cy="400" r="170"/><path d="M-50 420H1850V600H-50Z"/></g><g fill="#cfdfff"><circle cx="20" cy="520" r="130"/><circle cx="220" cy="500" r="150"/><circle cx="480" cy="530" r="150"/><circle cx="760" cy="520" r="150"/><circle cx="1040" cy="530" r="150"/><circle cx="1320" cy="520" r="150"/><circle cx="1590" cy="500" r="150"/><circle cx="1800" cy="520" r="130"/><circle cx="350" cy="500" r="110"/><circle cx="620" cy="500" r="110"/><circle cx="900" cy="500" r="110"/><circle cx="1180" cy="500" r="110"/><circle cx="1455" cy="500" r="110"/><path d="M-50 505H1850V600H-50Z"/></g></svg>
+<div class="wrap copy">
+<h1>Your own cloud, with the apps you choose</h1>
+<p class="lead">Files, sharing and search run on your server. Calendar, office, mail and chat are apps: add the ones you need, leave out the rest.</p>
+<div class="acts"><a class="btn white" href="#start">Install a.cloud</a><a class="btn ghost" href="#apps">How it works</a></div>
 </div>
-<section id="tour" aria-label="Interactive example" class="workbench">
-<div class="windowbar">
-<div class="file"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 4h18M5 4v13h14V4M12 17v4M8 21h8M8 13l3-3 2 2 3-4"/></svg>Pitch deck<span>.pptx</span></div>
-<span class="sample">Interactive sample</span>
-<button class="find" type="button" data-open>Find a slide <kbd>⌘ K</kbd></button>
-<a class="get" href="media/pitch-en.pptx" download>Download <span>PPTX</span><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3v12m-5-5 5 5 5-5M4 16v4h16v-4"/></svg></a>
+<div class="wrap stage">
+<div class="dock" role="tablist" aria-label="Look into an app"></div>
+<div class="screen" role="tabpanel" id="panel"><img id="shot" src="shots/calendar.webp" width="1600" height="900" alt="The calendar app with a full week" fetchpriority="high"></div>
+<p class="say" id="say" aria-live="polite">Calendar: drag, colour and share your week.</p>
 </div>
-<div class="workspace">
-<div class="rail" aria-label="Choose a slide"></div>
-<div class="paper">
-<img id="slide" src="media/slide-1.webp" width="1180" height="664" alt="Ideas for tomorrow, the cover of a sample pitch deck" fetchpriority="high">
-<div class="pager"><button type="button" aria-label="Previous slide" data-move="-1">←</button><span aria-live="polite" id="position">Slide 1 of 6</span><button type="button" aria-label="Next slide" data-move="1">→</button></div>
 </div>
-<aside class="companion">
-<div class="tools"><button type="button" aria-pressed="true" data-panel="ai"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m10 4 2.3 7.7L20 14l-7.7 2.3L10 24l-2.3-7.7L0 14l7.7-2.3ZM19 1v6m-3-3h6"/></svg>Assistant</button><button type="button" aria-pressed="false" data-panel="today">Today</button><button type="button" aria-pressed="false" data-panel="notes">Notes</button></div>
-<div id="ai" class="panel">
-<p class="context">Pitch deck.pptx</p>
-<h3>Ready for the pitch?</h3>
-<p>Try one of these sample prompts to see how the assistant works.</p>
-<div class="prompts"><button type="button" data-ask="figures">Find the key numbers ↗</button><button type="button" data-ask="review">Schedule a deck review ↗</button></div>
-<div class="response" aria-live="polite"></div>
-<small>Scripted demo · No AI requests</small>
+
+<section id="apps"><div class="wrap two">
+<div class="stack">
+<h2>A small core. Everything else is an app.</h2>
+<p class="lead">a.cloud itself does what every team needs and nothing more. An app you never install takes no space on your screen and no memory on your server.</p>
+<p class="lead">All apps are made from the same parts, so they look alike, answer in one search and hand files to each other.</p>
 </div>
-<div id="today" class="panel" hidden><h3>Today</h3><div id="agenda"><p>09:30 · Team standup</p><p>11:00 · Design check-in</p><p>16:00 · Investor pitch</p></div></div>
-<div id="notes" class="panel" hidden><label for="memo">Speaker notes</label><textarea id="memo" rows="7" placeholder="Jot down a thought…"></textarea><small>Only in this preview. Refresh to clear.</small></div>
-</aside>
+<div class="build">
+<div class="apps" id="icons"></div>
+<div class="core"><b>a.cloud</b><ul><li>Files</li><li>Sharing</li><li>Search</li><li>People and groups</li><li>Sign-in</li><li>App store</li></ul></div>
 </div>
-</section>
-</div>
-<dialog id="finder" aria-label="Find a slide"><form method="dialog"><button class="dismiss" aria-label="Close search">×</button></form><input type="search" aria-label="Search slides" placeholder="Find a slide…" autocomplete="off"><div id="results"></div></dialog>
-<dialog id="cinema" aria-label="Product film"><form method="dialog"><button class="dismiss" aria-label="Close film">×</button></form><video src="media/launch.mp4" poster="media/poster.webp" controls playsinline preload="none" aria-label="Product walkthrough"><track kind="captions" src="media/launch.vtt" srclang="en" label="English"></video></dialog>
-<div class="wrap">
-<div class="values"><span>Open source <b>AGPL-3.0</b></span><span>Built with <b>Rust + PostgreSQL</b></span><span>Runs on <b>amd64 + arm64</b></span></div>
-<section class="feature" id="features">
-<div><span class="overline">01 / Create</span><h2>Skip the blank page.</h2><p>Start from a proposal, a project tracker or a pitch deck. All 24 templates come in English and German. Click a file in Drive to edit it, then jump back to the same folder.</p><a href="media/pitch-en.pptx" download>Get the sample presentation ↓</a></div>
-<img loading="lazy" src="media/editor.webp" width="1440" height="900" alt="Pitch deck in the a.cloud slide editor with slide thumbnails and speaker notes">
-</section>
-<section class="feature reverse">
-<div><span class="overline">02 / Focus</span><h2>Keep your place.</h2><p>Press Ctrl or ⌘ K to find a file or run an action. Open a quick preview, resize the sidebar and keep notes, tasks or today’s meetings beside the document.</p><a href="#tour" data-demo="notes">Try the notes panel →</a></div>
-<div class="has-dark"><img class="light-only" loading="lazy" src="media/search.webp" width="1920" height="1200" alt="Search results across apps"><img class="dark-only" loading="lazy" src="media/search-dark.webp" width="1920" height="1200" alt="Search results across apps"></div>
-</section>
-<section class="feature">
-<div><span class="overline">03 / Connect</span><h2>Give your assistant context.</h2><p>Ask about the deck you’re editing or find a photo in Drive for slide two. Choose local Ollama or a cloud provider. Admins control app access, confirmations and external MCP tools.</p><a href="docs.html#agents">Configure AI and MCP →</a></div>
-<div class="example"><div class="exchange"><span>Example request</span><p>Find a team photo for slide 2.</p></div><div class="approval"><span>Review action</span><strong>Add a photo to slide 2</strong><p>Team day.jpg → Pitch deck.pptx</p><a href="#tour" data-demo="review">Try a confirmation in the demo →</a></div></div>
-</section>
-</div>
-<section id="apps"><div class="wrap wide">
-<h2>Explore the apps.</h2>
-<p class="lead">Pick an app for a screenshot from a sample workspace. Screens may differ by version.</p>
-<div class="suite"><div role="tablist" aria-label="Apps" aria-orientation="vertical">
-<button role="tab" id="t-home" aria-controls="p-home" aria-selected="true" tabindex="0" type="button">Home</button>
-<button role="tab" id="t-files" aria-controls="p-files" aria-selected="false" tabindex="-1" type="button">Files</button>
-<button role="tab" id="t-docs" aria-controls="p-docs" aria-selected="false" tabindex="-1" type="button">Docs</button>
-<button role="tab" id="t-sheets" aria-controls="p-sheets" aria-selected="false" tabindex="-1" type="button">Sheets</button>
-<button role="tab" id="t-slides" aria-controls="p-slides" aria-selected="false" tabindex="-1" type="button">Slides</button>
-<button role="tab" id="t-calendar" aria-controls="p-calendar" aria-selected="false" tabindex="-1" type="button">Calendar</button>
-<button role="tab" id="t-mail" aria-controls="p-mail" aria-selected="false" tabindex="-1" type="button">Mail</button>
-<button role="tab" id="t-chat" aria-controls="p-chat" aria-selected="false" tabindex="-1" type="button">Chat</button>
-<button role="tab" id="t-contacts" aria-controls="p-contacts" aria-selected="false" tabindex="-1" type="button">Contacts</button>
-<button role="tab" id="t-wiki" aria-controls="p-wiki" aria-selected="false" tabindex="-1" type="button">Wiki</button>
-<button role="tab" id="t-board" aria-controls="p-board" aria-selected="false" tabindex="-1" type="button">Projects</button>
-<button role="tab" id="t-search" aria-controls="p-search" aria-selected="false" tabindex="-1" type="button">Search</button>
-<button role="tab" id="t-admin" aria-controls="p-admin" aria-selected="false" tabindex="-1" type="button">Admin</button>
-</div><div>
-<figure role="tabpanel" id="p-home" aria-labelledby="t-home"><figcaption><b>Home.</b> Your next events, unread mail and messages, and the files you left open.</figcaption><div class="has-dark"><img class="light-only" src="media/home.webp" width="1920" height="1200" alt="Home in a.cloud"><img class="dark-only" src="media/home-dark.webp" width="1920" height="1200" alt="Home in a.cloud" loading="lazy"></div></figure>
-<figure role="tabpanel" id="p-files" aria-labelledby="t-files" hidden><figcaption><b>Files.</b> Folders, versions, trash, team folders, sharing with people, groups and links.</figcaption><img src="media/files.webp" width="1920" height="1200" alt="Files in a.cloud" loading="lazy"></figure>
-<figure role="tabpanel" id="p-docs" aria-labelledby="t-docs" hidden><figcaption><b>Docs.</b> Opens and saves Word files. What the editor does not know stays in the file.</figcaption><img src="media/docs.webp" width="1920" height="1200" alt="Docs in a.cloud" loading="lazy"></figure>
-<figure role="tabpanel" id="p-sheets" aria-labelledby="t-sheets" hidden><figcaption><b>Sheets.</b> Opens and saves Excel files, with formulas, number formats and filters.</figcaption><img src="media/sheets.webp" width="1920" height="1200" alt="Sheets in a.cloud" loading="lazy"></figure>
-<figure role="tabpanel" id="p-slides" aria-labelledby="t-slides" hidden><figcaption><b>Slides.</b> Opens and saves PowerPoint files, with notes and full screen presentation.</figcaption><img src="media/editor.webp" width="1440" height="900" alt="Slides in a.cloud" loading="lazy"></figure>
-<figure role="tabpanel" id="p-calendar" aria-labelledby="t-calendar" hidden><figcaption><b>Calendar.</b> Several calendars, repeating events, invitations, undo. Phones sync over CalDAV.</figcaption><div class="has-dark"><img class="light-only" src="media/calendar.webp" width="1920" height="1200" alt="Calendar in a.cloud" loading="lazy"><img class="dark-only" src="media/calendar-dark.webp" width="1920" height="1200" alt="Calendar in a.cloud" loading="lazy"></div></figure>
-<figure role="tabpanel" id="p-mail" aria-labelledby="t-mail" hidden><figcaption><b>Mail.</b> An optional mail server with SMTP and IMAP, and a mailbox in the browser.</figcaption><div class="has-dark"><img class="light-only" src="media/mail.webp" width="1920" height="1200" alt="Mail in a.cloud" loading="lazy"><img class="dark-only" src="media/mail-dark.webp" width="1920" height="1200" alt="Mail in a.cloud" loading="lazy"></div></figure>
-<figure role="tabpanel" id="p-chat" aria-labelledby="t-chat" hidden><figcaption><b>Chat.</b> Direct messages and rooms on the Matrix protocol, with files and reactions.</figcaption><div class="has-dark"><img class="light-only" src="media/chat.webp" width="1920" height="1200" alt="Chat in a.cloud" loading="lazy"><img class="dark-only" src="media/chat-dark.webp" width="1920" height="1200" alt="Chat in a.cloud" loading="lazy"></div></figure>
-<figure role="tabpanel" id="p-contacts" aria-labelledby="t-contacts" hidden><figcaption><b>Contacts.</b> Address books with labels, merging and sharing. Phones sync over CardDAV.</figcaption><img src="media/contacts.webp" width="1920" height="1200" alt="Contacts in a.cloud" loading="lazy"></figure>
-<figure role="tabpanel" id="p-wiki" aria-labelledby="t-wiki" hidden><figcaption><b>Wiki.</b> Spaces and pages with tables, states, tasks, comments and history.</figcaption><img src="media/wiki.webp" width="1920" height="1200" alt="Wiki in a.cloud" loading="lazy"></figure>
-<figure role="tabpanel" id="p-board" aria-labelledby="t-board" hidden><figcaption><b>Projects.</b> Boards, sprints, backlog, roadmap and reports for the team.</figcaption><div class="has-dark"><img class="light-only" src="media/board.webp" width="1920" height="1200" alt="Projects in a.cloud" loading="lazy"><img class="dark-only" src="media/board-dark.webp" width="1920" height="1200" alt="Projects in a.cloud" loading="lazy"></div></figure>
-<figure role="tabpanel" id="p-search" aria-labelledby="t-search" hidden><figcaption><b>Search.</b> One box over files, pages, issues, mail, chat and events. Only what you may see.</figcaption><div class="has-dark"><img class="light-only" src="media/search.webp" width="1920" height="1200" alt="Search in a.cloud" loading="lazy"><img class="dark-only" src="media/search-dark.webp" width="1920" height="1200" alt="Search in a.cloud" loading="lazy"></div></figure>
-<figure role="tabpanel" id="p-admin" aria-labelledby="t-admin" hidden><figcaption><b>Admin.</b> People, groups, permissions, mail domains, storage and an audit log.</figcaption><img src="media/admin.webp" width="1920" height="1200" alt="Admin in a.cloud" loading="lazy"></figure>
-</div></div>
 </div></section>
-<section><div class="wrap"><h2>Keep the clients you like.</h2>
-<div class="scroll" style="margin-top:22px"><table><tr><th>You use</th><th>It talks to a.cloud over</th></tr>
-<tr><td>Nextcloud desktop and phone apps</td><td>WebDAV, chunked uploads, login flow v2</td></tr>
-<tr><td>Calendars on phones, Thunderbird, Apple Calendar</td><td>CalDAV</td></tr>
-<tr><td>Contacts on phones, Apple Contacts</td><td>CardDAV</td></tr>
-<tr><td>Mail programs</td><td>IMAP and SMTP submission</td></tr>
-<tr><td>Keycloak, Authentik and other sign-in services</td><td>OpenID Connect</td></tr>
-<tr><td>AI agents</td><td>Permission-scoped MCP tools for files, calendar, wiki and projects</td></tr></table></div></div></section>
-<section id="install"><div class="wrap"><div><span class="overline">Run a.cloud / v0.5.1</span>
-<h2>Try it on localhost.</h2><p>Start with Git and Docker Compose v2 in an empty directory. Allow about 2 GB of memory. Once the containers are healthy, open <a href="http://localhost:8080">localhost:8080</a> and create your first admin account.</p>
-<div class="row"><a href="docs.html#start" class="btn main">Installation guide →</a><a href="https://github.com/a-cloud-dev/a.cloud/releases/tag/v0.5.1" class="btn">Release notes</a></div></div>
-<div><pre><code>git clone --depth 1 --branch v0.5.1 https://github.com/a-cloud-dev/a.cloud.git
+
+<section class="allow" id="control"><div class="wrap two">
+<div class="card">
+<label class="top"><img src="icons/calendar.svg" alt="" width="52" height="52"><span><b>Calendar</b><small id="state">Active</small></span><input type="checkbox" role="switch" id="on" checked></label>
+<h3>What this app may do</h3>
+<ul id="may"><li>Keep its own events and settings</li><li>Send reminders and invitations</li><li>Sync with calendars on phones</li><li>Read holidays and calendars from five named websites</li></ul>
+<p class="tell" id="tell" aria-live="polite">Everything that is not on the list is refused. Try the switch.</p>
+</div>
+<div class="stack">
+<h2>An app may only do what you allow</h2>
+<p class="lead">Every app runs in its own sandbox and starts with no rights at all. You see the list of what it may do before you install it.</p>
+<p class="lead">Switch an app off and it stops within seconds, without a restart. Its data stays until you delete it.</p>
+</div>
+</div></section>
+
+<section><div class="wrap">
+<h2>Small enough for the machine you have</h2>
+<div class="nums">
+<div><b>1 GB</b>of memory was all the server had in our test.</div>
+<div><b>15</b>people worked in it at the same time, in Office, PDF and Calendar. No normal request was refused.</div>
+<div><b>0.4 s</b>until the first page of a 200-page PDF is there.</div>
+</div>
+<p class="note">Measured by us in December 2026 on a development build, with generated files. The database runs beside the server and needs memory of its own. Your numbers depend on your machine.</p>
+</div></section>
+
+<section class="keep"><div class="wrap two">
+<div class="stack">
+<h2>Keep the programs you already use</h2>
+<p class="lead">You do not have to move everybody at once.</p>
+<dl>
+<div><dt>Nextcloud apps</dt><dd>Desktop and phone apps for Nextcloud sync their files with a.cloud.</dd></div>
+<div><dt>File managers</dt><dd>Connect your files as a network drive over WebDAV.</dd></div>
+<div><dt>Word, Excel, PowerPoint</dt><dd>Office opens and saves .docx, .xlsx and .pptx.</dd></div>
+<div><dt>Company sign-in</dt><dd>Keycloak and other OpenID Connect services.</dd></div>
+<div><dt>AI agents</dt><dd>Connect over MCP and only reach the folders you give them.</dd></div>
+</dl>
+</div>
+<div class="phone"><img src="shots/phone.webp" width="640" height="1386" alt="The calendar on a phone, as a list of days" loading="lazy"></div>
+</div></section>
+
+<section id="build"><div class="wrap two">
+<div class="stack">
+<h2>Missing an app? Write it.</h2>
+<p class="lead">These lines store a list, show it and add to it. Database, sign-in, permissions and the look come from a.cloud.</p>
+<p class="lead">Save a file, and the running app is replaced within seconds.</p>
+<p><a href="https://github.com/a-cloud-dev/sdk">Open the SDK</a></p>
+</div>
+<pre tabindex="0" aria-label="Example code"><i>#[derive(Table)]</i>
+pub struct Note {
+    pub id: Id,
+    pub title: String,
+    pub done: bool,
+}
+
+<i>#[get("/", read_only)]</i>
+fn notes() -> Result&lt;Answer> {
+    show(&amp;Notes {
+        notes: Note::query().order_by("title").all()?,
+    })
+}
+
+<i>#[post("/")]</i>
+fn add(input: Json&lt;NewNote>) -> Result&lt;Answer> {
+    Note::insert(input)?;
+    Ok(redirect("/"))
+}</pre>
+</div></section>
+
+<section class="start" id="start"><div class="wrap two">
+<div class="stack">
+<h2>Try it on your machine</h2>
+<p class="lead">You need Linux, Git and Docker with Compose. The first page at localhost:8080 lets you create the first account.</p>
+<p>a.cloud is young, before version 1.0. Start with files you have a copy of. The apps shown here come to the store one after the other.</p>
+<div class="acts" style="justify-content:flex-start"><a class="btn white" href="https://github.com/a-cloud-dev/a.cloud/blob/main/docs/install.md">Installation guide</a><a class="btn ghost" href="https://github.com/a-cloud-dev/a.cloud/releases">Versions</a></div>
+</div>
+<div class="code"><button type="button" id="copy">Copy</button><pre tabindex="0" id="cmd">git clone --depth 1 --branch v0.7.1 \
+  https://github.com/a-cloud-dev/a.cloud.git
 cd a.cloud
 deploy/setup.sh http://localhost:8080
-printf 'MAIL_HOSTNAME=localhost\nACLOUD_VERSION=0.5.1\n' &gt;&gt; deploy/.env
-docker compose -f deploy/compose.yml up -d</code></pre><small>Use sample files first. For public access, configure HTTPS and backups. Mail requires additional setup.</small></div></div></section>
+docker compose -f deploy/compose.yml up -d</pre></div>
+</div></section>
 </main>
-<footer><div class="wrap"><a class="brand" href="./"><img src="logo.svg" alt="" width="26" height="26">a.cloud</a><span>AGPL-3.0-or-later · Fictional demo data</span><a href="docs.html#limits">Known limits</a><a href="https://github.com/a-cloud-dev/a.cloud">GitHub ↗</a></div></footer>
+<footer><div class="wrap"><span>a.cloud is open source under AGPL-3.0. Names and data in the pictures are made up.</span><a href="https://github.com/a-cloud-dev/a.cloud">Source code</a><a href="https://github.com/a-cloud-dev/sdk">SDK</a><a href="https://github.com/a-cloud-dev/plugins">Apps</a></div></footer>
+<script type="module" src="home.js"></script>
 </body>
 </html>
