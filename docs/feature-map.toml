@@ -1786,6 +1786,7 @@ status = "done"
 endpoints = ["GET /apps/{plugin}"]
 tests = [
   "server/resources/e2e-plugins/surface-asking.spec.ts::a dialog shows what belongs to the choice, and keeps its width",
+  "server/resources/e2e-plugins/surface-asking.spec.ts::a dialog asks for a password under lines to read, and says what went wrong",
   "server/resources/js/remote/host/surfaceDialog.dom.test.tsx::keeps what was typed while a field is hidden, and hides what depends on a hidden one",
 ]
 [feature.ui]
@@ -1835,6 +1836,36 @@ tests = [
 [feature.ui]
 route = "/apps/{plugin}"
 control = "Surface of an app"
+
+[[feature]]
+id = "plugins.begin-tiles"
+area = "plugins"
+title = "The start page of an app shows ways to begin and templates as tiles, in one line that scrolls or all of them, by mouse, touch and keys"
+status = "done"
+endpoints = ["GET /apps/{plugin}", "GET /plugin-surface/{plugin}/{digest}/files/{*path}"]
+tests = [
+  "server/resources/e2e-plugins/begin.spec.ts::ways to begin and templates stand in one line without a frame, and tell what was pressed",
+  "server/resources/e2e-plugins/begin.spec.ts::the keys walk through the tiles, and Tab leaves them",
+  "server/resources/e2e-plugins/begin.spec.ts::a tile or a row opens the file chooser of the device and hands over the file",
+]
+[feature.ui]
+route = "/apps/{plugin}"
+control = "List of an app"
+
+[[feature]]
+id = "plugins.file-places"
+area = "plugins"
+title = "An app shows where a file lies in rows and on tiles, asked for by the page, and does not learn it"
+status = "done"
+endpoints = ["GET /apps/{plugin}"]
+tests = [
+  "server/resources/e2e-plugins/place.spec.ts::rows and tiles say where a file lies, asked for once for all in view, and the app does not learn it",
+  "server/resources/e2e-plugins/place.spec.ts::a long place is cut at the front, whole in the hint, and its line does not move",
+  "server/resources/js/remote/host/places.dom.test.tsx::what comes into view together is asked for at once, each file once, at most 200 in one go",
+]
+[feature.ui]
+route = "/apps/{plugin}"
+control = "List of an app"
 
 [[feature]]
 id = "plugins.surfaces"

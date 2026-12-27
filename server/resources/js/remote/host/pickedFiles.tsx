@@ -15,7 +15,7 @@ function PickedRows({ session, pick }: { session: Session; pick: Pick }) {
   const finish = (now: readonly UploadItem[], apply: Apply) => {
     if (now.some(isPending)) return
     const files = uploadedOf(now)
-    if (files.length > 0 && session.node(pick.node)) session.emit(pick.node, 'file', { id: pick.id, files })
+    if (files.length > 0 && session.node(pick.node)) pick.tell(files)
     if (apply((before) => before.filter((item) => item.id === undefined)).length === 0) session.picks.drop(pick.key)
   }
   const { items, add, apply, remove } = useFieldUploads(upload, t('upload.failed'), finish)

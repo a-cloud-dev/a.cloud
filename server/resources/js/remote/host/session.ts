@@ -7,6 +7,7 @@ import type { Realm } from '../realm/realm.ts'
 import { CALLS_PER_WINDOW, REMEMBERED_KEYS } from '../limits.ts'
 import { pluginUrl } from './path.ts'
 import { createPicks } from './picks.ts'
+import { createPlaces } from './places.ts'
 import { createUploads } from './uploads.ts'
 import { createVisits, type Visit } from './visits.ts'
 import { later } from '@/ui/timers'
@@ -32,6 +33,8 @@ import { fileAddress, targets } from './pageFiles.ts'
 type Told = Omit<PageManifest, 'name' | 'nav'> & { name: string; nav: (Omit<PageManifest['nav'][number], 'label'> & { label: string })[] }
 
 export type PluginRef = Told & { id: string; bundle: string; digest: string; logo?: string | null; assets?: string | null; development?: string | null }
+
+export const assetAddress = ({ id, assets }: PluginRef, asset: string): string | null => (assets ? `/plugin-surface/${id}/${assets}/files/${asset}` : null)
 export type Shown = { view: string; data: Json; errors: Errors; locale: string; files?: Record<string, string> }
 type State = { tree: Tree; ack: number; failure: string | null; visiting: boolean; standing: boolean }
 
@@ -226,6 +229,7 @@ export function createSession(plugin: PluginRef, load: Load = inSandbox) {
     link: own,
     uploads: createUploads(),
     picks: createPicks(),
+    places: createPlaces(),
     follow: (href: string) => router.visit(href),
     pageFiles: () => shown?.files,
     surface: surfaces.attach,

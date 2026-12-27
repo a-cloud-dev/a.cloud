@@ -242,7 +242,7 @@
       menu: (entries, { at, label }) => choose({ t: 'menu', anchor: anchorOf(at), keyboard: byKey(at), label, entries }),
       emoji: ({ at }) => choose({ t: 'emoji', anchor: anchorOf(at), keyboard: byKey(at) }),
       onHold,
-      dialog: ({ title, description, confirm, danger, columns, fields, tabs, errors }) => choose({ t: 'dialog', title, description, confirm, danger, columns, fields, tabs, errors }),
+      dialog: ({ title, description, confirm, danger, columns, fields, tabs, error, errors }) => choose({ t: 'dialog', title, description, confirm, danger, columns, fields, tabs, error, errors }),
       open: (address) => reach({ t: 'open', address }),
       download: (name, blob) => reach({ t: 'download', name, blob }),
       send: (type, data = null) => tellShell({ t: 'send', type, data }),

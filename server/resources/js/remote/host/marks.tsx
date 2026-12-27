@@ -1,6 +1,6 @@
-import { Fragment, type ReactNode } from 'react'
+import type { ReactNode } from 'react'
 import { Link } from '@inertiajs/react'
-import type { LeadMark, Mark, PreviewMark } from '@a-cloud/ui/marks'
+import type { LeadMark, Mark, TrailMark } from '@a-cloud/ui/marks'
 import { Avatar, NoAvatar } from '@/ui/Avatar'
 import { isOutside } from '@a-cloud/ui/outside'
 import { OutsideLink } from '@/ui/OutsideLink'
@@ -14,8 +14,10 @@ import { ProgressBar } from '@/ui/ProgressBar'
 import { Row } from '@/ui/Stack'
 import { Text } from '@/ui/Text'
 import { usePageFiles } from './part.ts'
+import { Cover, isCover } from './cover.tsx'
 import { fileAddress, type Session } from './session.ts'
 import { linkOf } from './linkOf.ts'
+import { FilePlaceMark } from './place.tsx'
 import { DateMark } from './dates.tsx'
 
 type Of<K extends Mark['kind']> = Extract<Mark, { kind: K }>
@@ -58,7 +60,7 @@ export function AvatarMark({ session, name, label, colour, square, showName, fil
   )
 }
 
-export const textsOf = (marks: readonly (Mark | LeadMark)[]): string[] => marks.flatMap((mark) => (mark.kind === 'text' ? [mark.text] : []))
+export const textsOf = (marks: readonly (Mark | LeadMark | TrailMark)[]): string[] => marks.flatMap((mark) => (mark.kind === 'text' ? [mark.text] : []))
 
 export const isSaid = (name: string | undefined, texts: readonly string[]): boolean => name !== undefined && texts.some((text) => text.includes(name))
 
@@ -120,15 +122,15 @@ export function MarkView({ session, mark, links, truncate = false, cell = false,
   }
 }
 
-type MarksProps = { session: Session; marks: readonly (Mark | LeadMark)[]; links: boolean; beside?: string; preview?: (mark: PreviewMark) => ReactNode; truncate?: boolean; cell?: boolean; wrap?: boolean }
+type MarksProps = { session: Session; marks: readonly (Mark | LeadMark | TrailMark)[]; links: boolean; beside?: string; truncate?: boolean; cell?: boolean; wrap?: boolean }
 
-export function Marks({ session, marks, links, truncate, cell, wrap, beside, preview }: MarksProps) {
+export function Marks({ session, marks, links, truncate, cell, wrap, beside }: MarksProps) {
   const texts = [...(beside === undefined ? [] : [beside]), ...textsOf(marks)]
   return (
     <Row gap={2} wrap={wrap}>
       {marks.map((mark, index) => {
-        if (mark.kind === 'preview') return <Fragment key={index}>{preview?.(mark)}</Fragment>
-        const shown = <MarkView key={index} session={session} mark={mark} links={links} truncate={truncate} cell={cell} beside={texts} />
+        if (isCover(mark)) return <Cover key={index} session={session} mark={mark} title={beside ?? ''} />
+        const shown = mark.kind === 'place' ? <FilePlaceMark key={index} session={session} file={mark.file} /> : <MarkView key={index} session={session} mark={mark} links={links} truncate={truncate} cell={cell} beside={texts} />
         return 'hideOnNarrow' in mark && mark.hideOnNarrow ? (
           <span key={index} className="inline-flex shrink-0 @max-lg/row:hidden">
             {shown}

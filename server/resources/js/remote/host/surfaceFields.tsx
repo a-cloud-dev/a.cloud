@@ -13,9 +13,9 @@ import { colourOf, type Draft } from './askedFields.ts'
 import { PaletteIcon } from 'lucide-react'
 
 type Props = { field: FieldAsked; draft: Draft; error: string | undefined; change: (draft: Draft) => void }
-type WrittenProps = Omit<Props, 'draft'> & { text: string; mixed: string | undefined }
+type WrittenProps = Omit<Props, 'draft'> & { text: string; mixed: string | undefined; hint: string | undefined }
 
-function NumberField({ field, text, mixed, error, change }: WrittenProps) {
+function NumberField({ field, text, mixed, hint, error, change }: WrittenProps) {
   const locale = useLocale()
   const [typed, setTyped] = useState(false)
   const { label, required, unit, least, most, step = 1 } = field
@@ -42,7 +42,7 @@ function NumberField({ field, text, mixed, error, change }: WrittenProps) {
       aria-valuemax={most}
       aria-valuetext={value === null ? mixed : [text, unit].filter(Boolean).join(' ')}
       value={text}
-      placeholder={mixed}
+      placeholder={hint}
       required={required}
       error={error}
       trailing={unit ? <span className="pr-2 text-sm">{unit}</span> : undefined}
@@ -60,7 +60,7 @@ const NONE_ACTIVE = -1
 
 type Offer = { all: boolean; active: number }
 
-function SuggestedField({ field, text, mixed, error, change }: WrittenProps) {
+function SuggestedField({ field, text, hint, error, change }: WrittenProps) {
   const t = useT()
   const id = useId()
   const [anchor, setAnchor] = useState<HTMLElement | null>(null)
@@ -101,7 +101,7 @@ function SuggestedField({ field, text, mixed, error, change }: WrittenProps) {
         aria-controls={open ? id : undefined}
         aria-activedescendant={active === NONE_ACTIVE ? undefined : `${id}-${active}`}
         value={text}
-        placeholder={mixed}
+        placeholder={hint}
         required={required}
         maxLength={maxLength}
         error={error}
@@ -140,12 +140,13 @@ export function AskedField({ field, draft, error, change }: Props) {
   const { label, required, maxLength } = field
   const mixed = draft === null ? t('plugin.mixed') : undefined
   const text = draft === null ? '' : String(draft)
-  const written = { field, text, mixed, error, change }
+  const hint = mixed ?? field.example
+  const written = { field, text, mixed, hint, error, change }
   switch (field.kind) {
     case 'checkbox':
       return <Checkbox label={label} mixed={mixed !== undefined} checked={draft === true} onChange={(event) => change(event.target.checked)} />
     case 'textarea':
-      return <TextareaField label={label} value={text} placeholder={mixed} required={required} maxLength={maxLength} error={error} onChange={(event) => change(event.target.value)} />
+      return <TextareaField label={label} value={text} placeholder={hint} required={required} maxLength={maxLength} error={error} onChange={(event) => change(event.target.value)} />
     case 'select':
       return (
         <SelectField label={label} value={text} mixed={mixed} error={error} onChange={(event) => change(event.target.value)}>
@@ -164,8 +165,10 @@ export function AskedField({ field, draft, error, change }: Props) {
       return <NumberField {...written} />
     case 'colour':
       return <ColourField {...written} />
+    case 'password':
+      return <TextField type="password" autoComplete="new-password" spellCheck={false} label={label} value={text} placeholder={hint} required={required} maxLength={maxLength} error={error} onChange={(event) => change(event.target.value)} />
     case 'text':
       if (field.suggestions) return <SuggestedField {...written} />
-      return <TextField label={label} value={text} placeholder={mixed} required={required} maxLength={maxLength} error={error} onChange={(event) => change(event.target.value)} />
+      return <TextField label={label} value={text} placeholder={hint} required={required} maxLength={maxLength} error={error} onChange={(event) => change(event.target.value)} />
   }
 }

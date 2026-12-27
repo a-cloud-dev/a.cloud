@@ -5,13 +5,14 @@ import { OutsideLink } from './OutsideLink'
 import { cn } from './shadcn/utils'
 import { WarningSign } from './WarningSign'
 
-type Props = { children?: ReactNode; leading?: ReactNode; title?: ReactNode; description?: ReactNode; trailing?: ReactNode; href?: string; download?: boolean; onClick?: () => void; selected?: boolean; dashed?: boolean; flush?: boolean; wrapped?: boolean; warning?: boolean; label?: string; className?: string }
+type Props = { children?: ReactNode; leading?: ReactNode; title?: ReactNode; description?: ReactNode; trailing?: ReactNode; href?: string; download?: boolean; onClick?: () => void; selected?: boolean; dashed?: boolean; flush?: boolean; titleLines?: 1 | 2; wrapped?: boolean; warning?: boolean; label?: string; className?: string }
 
-export function Tile({ children, leading, title, description, trailing, href, download = false, onClick, selected = false, dashed = false, flush = false, wrapped = false, warning = false, label, className }: Props) {
+export function Tile({ children, leading, title, description, trailing, href, download = false, onClick, selected = false, dashed = false, flush = false, titleLines = 1, wrapped = false, warning = false, label, className }: Props) {
   const pressable = href !== undefined || onClick !== undefined
   const classes = cn(
     'block min-w-0 overflow-hidden rounded-md border border-border bg-card text-left text-sm text-foreground',
     !flush && 'p-3',
+    titleLines === 2 && 'flex flex-col',
     dashed && 'border-dashed',
     pressable && 'cursor-pointer no-underline outline-none hover:bg-sidebar focus-visible:ring-2 focus-visible:ring-ring/40',
     selected && 'border-primary ring-1 ring-primary',
@@ -33,7 +34,7 @@ export function Tile({ children, leading, title, description, trailing, href, do
         <span className="flex min-w-0 items-center gap-3">
           {leading}
           <span className="grid min-w-0 flex-1 gap-0.5">
-            <span className="truncate font-medium">{title}</span>
+            <span data-slot="tile-title" className={cn('font-medium', titleLines === 2 ? 'line-clamp-2 wrap-break-word' : 'truncate')}>{title}</span>
             {wrapped ? null : note}
           </span>
           {trailing}
