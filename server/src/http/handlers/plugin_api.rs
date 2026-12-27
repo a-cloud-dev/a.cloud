@@ -5,6 +5,7 @@ use laravel::http::{HeaderMap, StatusCode};
 use laravel::prelude::*;
 
 use acloud_core::Cloud;
+use acloud_platform::Host;
 use acloud_rights::zones::TrustContext;
 use acloud_runtime::{Caller, Identity, Scope, TenantId, Zone};
 
@@ -28,7 +29,7 @@ pub(crate) async fn root(
     Authenticated(account): Authenticated<Account>,
     Extension(zone): Extension<ResolvedZone>,
     Params(plugin): Params<String>,
-    served: (Inject<Cloud>, Inject<ComponentRuntime>),
+    served: (Inject<Cloud>, Inject<Host>, Inject<ComponentRuntime>),
     parts: Parts,
     body: Bytes,
 ) -> Result<Response> {
@@ -41,7 +42,7 @@ pub(crate) async fn path(
     Authenticated(account): Authenticated<Account>,
     Extension(zone): Extension<ResolvedZone>,
     Params((plugin, rest)): Params<(String, String)>,
-    served: (Inject<Cloud>, Inject<ComponentRuntime>),
+    served: (Inject<Cloud>, Inject<Host>, Inject<ComponentRuntime>),
     parts: Parts,
     body: Bytes,
 ) -> Result<Response> {
@@ -66,7 +67,7 @@ pub(super) fn caller_of(user: i64, trust: &TrustContext) -> Caller {
 }
 
 async fn forward(
-    (cloud, runtime): (Inject<Cloud>, Inject<ComponentRuntime>),
+    (cloud, host, runtime): (Inject<Cloud>, Inject<Host>, Inject<ComponentRuntime>),
     plugin: &str,
     rest: &str,
     caller: Caller,
@@ -84,7 +85,7 @@ async fn forward(
         mut headers,
         body,
     } = reply;
-    let (body, media_type) = app_answer::body(&cloud, (&flight, &caller), plugin, body)
+    let (body, media_type) = app_answer::body(&cloud, (&host, &caller), plugin, body)
         .await
         .map_err(|status| Failure::from(laravel::abort(status.as_u16())))?;
     let is_typed = headers
