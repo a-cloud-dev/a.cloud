@@ -1,3 +1,5 @@
+use std::collections::BTreeMap;
+
 use acloud_base::Tx;
 use acloud_people::By;
 use sqlx::PgConnection;
@@ -6,6 +8,13 @@ use acloud_base::Result;
 use acloud_files::blobs::hold;
 
 use super::model::PluginArtwork;
+
+#[derive(sqlx::FromRow)]
+struct Owned {
+    owner: String,
+    #[sqlx(flatten)]
+    file: PluginArtwork,
+}
 
 pub const INSTALLED_ARTWORK: &str = "plugin";
 
@@ -83,6 +92,20 @@ pub async fn list(c: &mut PgConnection, owner: &str) -> Result<Vec<PluginArtwork
     .bind(owner)
     .fetch_all(c)
     .await?)
+}
+
+pub async fn by_owner(c: &mut PgConnection) -> Result<BTreeMap<String, Vec<PluginArtwork>>> {
+    let rows: Vec<Owned> = sqlx::query_as(
+        "SELECT owner, app, path, sha256, blob_hash, media_type, size FROM plugin_artwork
+         ORDER BY owner, app, path",
+    )
+    .fetch_all(c)
+    .await?;
+    let mut found: BTreeMap<String, Vec<PluginArtwork>> = BTreeMap::new();
+    for Owned { owner, file } in rows {
+        found.entry(owner).or_default().push(file);
+    }
+    Ok(found)
 }
 
 pub async fn find(c: &mut PgConnection, sha256: &str) -> Result<Option<PluginArtwork>> {

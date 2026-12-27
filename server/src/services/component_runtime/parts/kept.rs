@@ -43,7 +43,7 @@ pub(in crate::services::component_runtime) async fn ports_check(
 ) -> Option<Check> {
     let mut found = Vec::new();
     for (plugin, port) in refused {
-        let name = events::name_of(&cloud, &plugin, None, language).await;
+        let name = events::name_of(&cloud, &plugin, language).await;
         found.push(format!("{} ({port})", name.unwrap_or(plugin)));
     }
     found.sort();

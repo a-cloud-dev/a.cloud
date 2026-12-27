@@ -60,7 +60,7 @@ pub use tools::{OfferingApp, offering_apps};
 pub use turn::{turn, uninstall};
 
 pub use serving::{
-    ComponentBlob, KeptGeneration, Standing, Which, blobs, generation, kept, standing,
+    ComponentBlob, KeptGeneration, Standing, Which, blobs, current, generation, kept, standing,
 };
 pub use subscriptions::{ComponentSubscription, hear, platform_event_sentence, subscriptions};
 

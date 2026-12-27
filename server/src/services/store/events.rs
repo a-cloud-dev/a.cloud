@@ -2,9 +2,10 @@ use std::collections::BTreeSet;
 
 use acloud_api::{StoreSubscription, StoreSubscriptionView};
 use acloud_apps::{
-    ArtifactRef, ComponentArtifact, ComponentError, ComponentStaging, ComponentSubscription,
-    DEFAULT_COMPONENT_SCOPE, Which, platform_event_sentence,
+    ComponentArtifact, ComponentError, ComponentStaging, ComponentSubscription,
+    DEFAULT_COMPONENT_SCOPE, platform_event_sentence,
 };
+use acloud_base::Db;
 use acloud_core::Cloud;
 use acloud_core::iam::By;
 use acloud_plugins::PluginManifest;
@@ -12,6 +13,7 @@ use acloud_plugins::listing::localized;
 
 use super::catalog::manifest_of;
 use super::package::Package;
+use super::standing::Standing;
 
 const PLATFORM: &str = "platform";
 
@@ -46,23 +48,24 @@ pub(crate) fn approved(views: &[StoreSubscriptionView]) -> Vec<ComponentSubscrip
 
 pub(crate) async fn offered(
     by: &By<'_>,
-    cloud: &Cloud,
+    db: &Db,
     package: &Package,
     registry: &str,
-    (is_update, language): (bool, &str),
+    (standing, language): (&Standing, &str),
 ) -> Result<Offered, acloud_base::Error> {
     let nothing = |blocked| Offered {
         views: Vec::new(),
         blocked,
     };
-    let found = match preview(cloud, package, registry, by).await {
+    let found = match preview(db, package, registry, by).await {
         Ok(found) => found,
         Err(ComponentError::Core(error)) => return Err(error),
         Err(refused) => return Ok(nothing(Some(refused.to_string()))),
     };
     let plugin = package.manifest.id.as_str();
-    let held = held(cloud).await?;
-    let sent_before = sent_by(cloud, plugin).await?;
+    let is_update = standing.app(plugin).is_some();
+    let held = held(standing);
+    let sent_before = standing.sent_by(plugin);
     let shown = found.into_iter().filter(|one| {
         let is_newly_sent = one.sender.as_deref() == Some(plugin)
             && !one.approved
@@ -70,16 +73,19 @@ pub(crate) async fn offered(
             && !sent_before.contains(&one.name);
         one.consumer == plugin || is_newly_sent
     });
-    let refused =
-        acloud_rights::refusals(&mut *cloud.connection().await?, DEFAULT_COMPONENT_SCOPE).await?;
     let mut views = Vec::new();
     for one in shown {
-        let is_turned_off = refused.event(&one.consumer, &one.source, &one.name);
+        let is_turned_off = standing
+            .refused
+            .event(&one.consumer, &one.source, &one.name);
         let is_own = one.consumer == plugin;
-        let was_heard =
-            held.contains(&(one.consumer.clone(), one.source.clone(), one.name.clone()));
+        let was_heard = held.contains(&(
+            one.consumer.as_str(),
+            one.source.as_str(),
+            one.name.as_str(),
+        ));
         let is_new = !was_heard && (is_update || !is_own);
-        let mut view = view(cloud, one, Some(&package.manifest), language).await?;
+        let mut view = view(standing, one, Some(&package.manifest), language);
         view.is_new = is_new && !is_turned_off;
         view.is_turned_off = is_turned_off;
         views.push(view);
@@ -91,65 +97,35 @@ pub(crate) async fn offered(
     })
 }
 
-pub(crate) async fn installed(
-    cloud: &Cloud,
+pub(crate) fn installed(
+    standing: &Standing,
     plugin: &str,
     language: &str,
-) -> Result<Vec<StoreSubscriptionView>, acloud_base::Error> {
-    let members = members(cloud).await?;
-    let found = acloud_apps::subscriptions(
-        &mut *cloud.connection().await?,
-        DEFAULT_COMPONENT_SCOPE,
-        &members,
-    )
-    .await?;
-    let mut views = Vec::new();
-    for one in found.into_iter().filter(|one| one.consumer == plugin) {
-        let is_turned_off = !one.approved && !one.undeclared;
-        let mut found = view(cloud, one, None, language).await?;
-        found.is_turned_off = is_turned_off;
-        views.push(found);
-    }
-    Ok(views)
+) -> Vec<StoreSubscriptionView> {
+    let own = standing.subscriptions.iter();
+    own.filter(|one| one.consumer == plugin)
+        .map(|one| StoreSubscriptionView {
+            is_turned_off: !one.approved && !one.undeclared,
+            ..view(standing, one.clone(), None, language)
+        })
+        .collect()
 }
 
-async fn sent_by(cloud: &Cloud, plugin: &str) -> Result<BTreeSet<String>, acloud_base::Error> {
-    let found = acloud_apps::installed_app(&mut *cloud.connection().await?, plugin).await?;
-    let manifest = found.as_ref().and_then(manifest_of);
-    Ok(manifest
-        .into_iter()
-        .flat_map(|found| found.events)
-        .map(|event| event.name)
-        .collect())
-}
-
-async fn members(cloud: &Cloud) -> Result<Vec<ArtifactRef>, acloud_base::Error> {
-    let active = acloud_apps::generation(
-        &mut *cloud.connection().await?,
-        DEFAULT_COMPONENT_SCOPE,
-        Which::Active,
-    )
-    .await?;
-    Ok(active.map(|found| found.graph.order).unwrap_or_default())
-}
-
-async fn held(cloud: &Cloud) -> Result<BTreeSet<(String, String, String)>, acloud_base::Error> {
-    let members = members(cloud).await?;
-    let found = acloud_apps::subscriptions(
-        &mut *cloud.connection().await?,
-        DEFAULT_COMPONENT_SCOPE,
-        &members,
-    )
-    .await?;
-    Ok(found
-        .into_iter()
-        .filter(|one| one.approved)
-        .map(|one| (one.consumer, one.source, one.name))
-        .collect())
+fn held(standing: &Standing) -> BTreeSet<(&str, &str, &str)> {
+    let heard = standing.subscriptions.iter().filter(|one| one.approved);
+    heard
+        .map(|one| {
+            (
+                one.consumer.as_str(),
+                one.source.as_str(),
+                one.name.as_str(),
+            )
+        })
+        .collect()
 }
 
 async fn preview(
-    cloud: &Cloud,
+    db: &Db,
     package: &Package,
     registry: &str,
     by: &By<'_>,
@@ -175,19 +151,19 @@ async fn preview(
         migrations: &component.migrations,
         registry_id: Some(registry),
     };
-    acloud_apps::preview(&cloud.base, DEFAULT_COMPONENT_SCOPE, &staging, by).await
+    acloud_apps::preview(db, DEFAULT_COMPONENT_SCOPE, &staging, by).await
 }
 
-async fn view(
-    cloud: &Cloud,
+fn view(
+    standing: &Standing,
     one: ComponentSubscription,
     offering: Option<&PluginManifest>,
     language: &str,
-) -> Result<StoreSubscriptionView, acloud_base::Error> {
+) -> StoreSubscriptionView {
     let is_german = language == "de";
     let sender = one.sender.as_deref().unwrap_or(&one.source);
-    let sender = name_of(cloud, sender, offering, language).await?;
-    let receiver = name_of(cloud, &one.consumer, offering, language).await?;
+    let sender = standing.name_of(sender, offering, language);
+    let receiver = standing.name_of(&one.consumer, offering, language);
     let sentence = match one.source.as_str() {
         PLATFORM => platform_event_sentence(&one.name, language).map(str::to_owned),
         _ => one
@@ -206,7 +182,7 @@ async fn view(
     } else {
         format!("{receiver} learns this from: {sender}")
     };
-    Ok(StoreSubscriptionView {
+    StoreSubscriptionView {
         subscription: StoreSubscription {
             consumer: one.consumer,
             consumer_digest: one.consumer_digest,
@@ -218,39 +194,36 @@ async fn view(
         is_new: false,
         is_available: !one.undeclared,
         is_turned_off: false,
-    })
+    }
 }
 
 pub(crate) async fn name_of(
     cloud: &Cloud,
     plugin: &str,
-    offering: Option<&PluginManifest>,
     language: &str,
 ) -> Result<String, acloud_base::Error> {
-    let is_german = language == "de";
-    if plugin == PLATFORM {
-        let server = if is_german {
-            "diesem Server"
-        } else {
-            "this server"
-        };
-        return Ok(server.to_owned());
-    }
-    let known = match offering.filter(|manifest| manifest.id == plugin) {
-        Some(manifest) => Some(manifest.clone()),
-        None => acloud_apps::installed_app(&mut *cloud.connection().await?, plugin)
-            .await?
-            .as_ref()
-            .and_then(manifest_of),
+    let found = acloud_apps::installed_app(&mut *cloud.connection().await?, plugin).await?;
+    Ok(shown_name(
+        plugin,
+        found.as_ref().and_then(manifest_of),
+        language,
+    ))
+}
+
+pub(super) fn shown_name(plugin: &str, known: Option<PluginManifest>, language: &str) -> String {
+    let (server, gone) = if language == "de" {
+        ("diesem Server", "einer App, die nicht installiert ist")
+    } else {
+        ("this server", "an app that is not installed")
     };
-    Ok(match known {
-        Some(manifest) => manifest
-            .listing
-            .names
-            .get(language)
-            .cloned()
-            .unwrap_or(manifest.name),
-        None if is_german => "einer App, die nicht installiert ist".to_owned(),
-        None => "an app that is not installed".to_owned(),
-    })
+    if plugin == PLATFORM {
+        return server.to_owned();
+    }
+    known.map_or_else(
+        || gone.to_owned(),
+        |manifest| {
+            let shown = manifest.listing.names.get(language).cloned();
+            shown.unwrap_or(manifest.name)
+        },
+    )
 }

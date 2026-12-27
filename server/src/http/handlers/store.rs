@@ -187,14 +187,7 @@ async fn offer_for(
     };
     match package::fetch(client, &offered.registry, &offered.entry).await {
         Ok(found) => Ok(Some(
-            offer::offer(
-                &operator.by(cloud),
-                cloud,
-                offered,
-                &found,
-                (app.installed.as_ref(), language),
-            )
-            .await?,
+            offer::offer(&operator.by(cloud), &cloud.base, offered, &found, language).await?,
         )),
         Err(error) => Ok(Some(StoreOfferView {
             registry_id: offered.registry.id.clone(),

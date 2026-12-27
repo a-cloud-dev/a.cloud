@@ -27,7 +27,7 @@ async fn a_registry_needs_a_key_to_be_added_and_to_be_synced(db: PgPool) -> Test
     let cloud = Cloud::with_pool(db.clone(), dir.path())?;
     for key in ["", "abc", &"g".repeat(64)] {
         assert!(
-            committed(&cloud, async |tx| acloud_apps::registries::upsert(
+            committed(&cloud, async |tx| acloud_apps::registries::add(
                 tx,
                 &registry(key),
                 &By::System("test")
@@ -38,7 +38,7 @@ async fn a_registry_needs_a_key_to_be_added_and_to_be_synced(db: PgPool) -> Test
         );
     }
     let added = committed(&cloud, async |tx| {
-        acloud_apps::registries::upsert(tx, &registry(&"a".repeat(64)), &By::System("test")).await
+        acloud_apps::registries::add(tx, &registry(&"a".repeat(64)), &By::System("test")).await
     })
     .await?;
     assert!(!added.needs_key());
@@ -74,7 +74,7 @@ async fn artwork_is_released_with_its_entry_its_registry_and_its_plugin(db: PgPo
     };
     let owner = "registry:fixtures";
     committed(&cloud, async |tx| {
-        acloud_apps::registries::upsert(tx, &registry(&"a".repeat(64)), &By::System("test")).await
+        acloud_apps::registries::add(tx, &registry(&"a".repeat(64)), &By::System("test")).await
     })
     .await?;
     committed(&cloud, async |tx| {
@@ -146,48 +146,27 @@ async fn artwork_is_released_with_its_entry_its_registry_and_its_plugin(db: PgPo
 }
 
 #[sqlx::test]
-async fn a_changed_address_or_key_forgets_what_was_cached(db: PgPool) -> TestResult {
+async fn a_second_source_with_the_id_of_the_first_is_refused(db: PgPool) -> TestResult {
     let dir = tempfile::tempdir()?;
     let cloud = Cloud::with_pool(db, dir.path())?;
-    for changed in [
-        PluginRegistry {
-            url: "https://other.example/index.json".to_owned(),
-            ..registry(&"a".repeat(64))
-        },
-        registry(&"b".repeat(64)),
-    ] {
-        let first = registry(&"a".repeat(64));
+    let first = registry(&"a".repeat(64));
+    let second = PluginRegistry {
+        url: "https://other.example/index.json".to_owned(),
+        ..registry(&"b".repeat(64))
+    };
+    let add = async |source: &PluginRegistry| {
         committed(&cloud, async |tx| {
-            acloud_apps::registries::upsert(tx, &first, &By::System("test")).await
+            acloud_apps::registries::add(tx, source, &By::System("test")).await
         })
-        .await?;
-        let cached = serde_json::json!({ "packages": [] });
-        committed(&cloud, async |tx| {
-            acloud_apps::registries::keep_index(
-                tx,
-                &first.id,
-                "\"1\"",
-                &cached,
-                &By::System("test"),
-            )
-            .await
-        })
-        .await?;
-        let kept = committed(&cloud, async |tx| {
-            acloud_apps::registries::upsert(tx, &first, &By::System("test")).await
-        })
-        .await?;
-        assert_eq!(
-            (kept.etag.as_str(), &kept.cached_index_json),
-            ("\"1\"", &cached)
-        );
-        let moved = committed(&cloud, async |tx| {
-            acloud_apps::registries::upsert(tx, &changed, &By::System("test")).await
-        })
-        .await?;
-        assert_eq!(moved.etag, "");
-        assert_eq!(moved.cached_index_json, serde_json::json!({}));
-        assert_eq!(moved.synced_at, None);
-    }
+        .await
+    };
+    add(&first).await?;
+
+    let refused = add(&second).await;
+
+    assert!(matches!(refused, Err(acloud_base::Error::AlreadyExists(_))));
+    let kept = acloud_apps::registries::list(&mut *cloud.connection().await?).await?;
+    let same = kept.iter().find(|row| row.id == first.id);
+    assert_eq!(same, Some(&first));
     Ok(())
 }

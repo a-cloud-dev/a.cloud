@@ -69,7 +69,7 @@ pub async fn add_registry(
         sync_error: String::new(),
     };
     let mut tx = cloud.base.begin();
-    let created = acloud_apps::registries::upsert(&mut tx, &wanted, &by).await?;
+    let created = acloud_apps::registries::add(&mut tx, &wanted, &by).await?;
     tx.commit().await?;
     let _ = sync::sync(&cloud, &client, &created, &by).await;
     Ok(Redirect::back())

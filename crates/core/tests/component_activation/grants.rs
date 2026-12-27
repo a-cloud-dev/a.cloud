@@ -282,3 +282,31 @@ fn named(capability: &str) -> Option<&'static str> {
         _ => None,
     }
 }
+
+#[sqlx::test]
+async fn every_change_of_a_right_raises_the_revision_once_and_a_repeated_one_does_not(
+    db: PgPool,
+) -> TestResult {
+    let world = world(db)?;
+    let app = world
+        .stage(spec("app").manifest(json!({"capabilities": {"scopes": [BLOBS]}})))
+        .await?;
+    world.activate(&[&app]).await?;
+    let revision = async || -> TestResult<i64> {
+        let mut c = world.cloud.connection().await?;
+        Ok(acloud_apps::standing(&mut c, SCOPE).await?.revision)
+    };
+    let mut before = revision().await?;
+    let take = acloud_apps::Change::Revoke(grant(BLOBS, None));
+    let give = acloud_apps::Change::Grant(grant(BLOBS, None), &app.digest);
+    for (change, raised) in [(take, 1), (take, 0), (give, 1), (give, 0)] {
+        committed(&world.cloud, async |tx| {
+            acloud_apps::permit(tx, SCOPE, change, &By::System("test")).await
+        })
+        .await?;
+        let after = revision().await?;
+        assert_eq!(after - before, raised);
+        before = after;
+    }
+    Ok(())
+}

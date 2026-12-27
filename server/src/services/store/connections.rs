@@ -1,14 +1,11 @@
 use std::collections::BTreeSet;
 
 use acloud_api::{ComponentEdgeView, StoreChoiceView, StoreConnectionView};
-use acloud_apps::{
-    BoundEdge, ComponentImport, DEFAULT_COMPONENT_SCOPE, InstalledComponent, Which,
-    component_interface_offers,
-};
-use acloud_core::Cloud;
+use acloud_apps::{BoundEdge, ComponentImport, InstalledComponent, component_interface_offers};
 use serde_json::Value;
 
 use super::meaning::{Meaning, Partner, asks_for_more, meaning, provided};
+use super::standing::Standing;
 use super::turned_off;
 
 pub(crate) struct Wiring<'a> {
@@ -49,36 +46,17 @@ impl Connected {
     }
 }
 
-pub(crate) async fn connect(
-    cloud: &Cloud,
-    wiring: &Wiring<'_>,
-) -> Result<Connected, acloud_base::Error> {
-    let inventory = acloud_apps::releases(&mut *cloud.connection().await?).await?;
-    let graph = acloud_apps::generation(
-        &mut *cloud.connection().await?,
-        DEFAULT_COMPONENT_SCOPE,
-        Which::Active,
-    )
-    .await?
-    .map(|active| active.graph);
-    let (order, edges) = graph.map_or_else(Default::default, |g| (g.order, g.edges));
-    let members: Vec<&InstalledComponent> = order
-        .iter()
-        .filter(|member| member.plugin != wiring.plugin)
-        .filter_map(|member| {
-            inventory
-                .iter()
-                .find(|row| row.plugin == member.plugin && row.digest == member.digest)
-        })
+pub(crate) fn connect(standing: &Standing, wiring: &Wiring<'_>) -> Connected {
+    let edges = &standing.edges;
+    let members: Vec<&InstalledComponent> = standing
+        .active()
+        .filter(|row| row.plugin != wiring.plugin)
         .collect();
-    let installed = order.iter().find(|member| member.plugin == wiring.plugin);
-    let before = installed.and_then(|member| {
-        inventory
-            .iter()
-            .find(|row| row.plugin == member.plugin && row.digest == member.digest)
-    });
-    let refused =
-        acloud_rights::refusals(&mut *cloud.connection().await?, DEFAULT_COMPONENT_SCOPE).await?;
+    let before = standing.active().find(|row| row.plugin == wiring.plugin);
+    let is_installed = standing
+        .members
+        .iter()
+        .any(|member| member.plugin == wiring.plugin);
     let mut connected = Connected {
         connections: Vec::new(),
         choices: Vec::new(),
@@ -90,18 +68,18 @@ pub(crate) async fn connect(
             wiring,
             import,
             &members,
-            &edges,
-            installed.is_some(),
+            edges,
+            is_installed,
         );
     }
     for edge in edges.iter().filter(|edge| edge.provider == wiring.plugin) {
         wire_consumer(&mut connected, wiring, edge, &members, before);
     }
     for member in &members {
-        wire_waiting(&mut connected, wiring, member, &edges, installed.is_some());
+        wire_waiting(&mut connected, wiring, member, edges, is_installed);
     }
-    turned_off::mark_connections(&refused, &mut connected);
-    Ok(connected)
+    turned_off::mark_connections(&standing.refused, &mut connected);
+    connected
 }
 
 fn wire_import(

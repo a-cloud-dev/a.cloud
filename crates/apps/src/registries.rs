@@ -8,7 +8,7 @@ use acloud_base::{Error, Result};
 
 use super::model::{PluginRegistry, is_registry_key};
 
-pub async fn upsert(tx: &mut Tx, registry: &PluginRegistry, by: &By<'_>) -> Result<PluginRegistry> {
+pub async fn add(tx: &mut Tx, registry: &PluginRegistry, by: &By<'_>) -> Result<PluginRegistry> {
     require_key(&registry.public_key_ed25519)?;
     let c = tx.conn().await?;
     by.administering(c).await?;
@@ -16,22 +16,7 @@ pub async fn upsert(tx: &mut Tx, registry: &PluginRegistry, by: &By<'_>) -> Resu
         "INSERT INTO plugin_registries \
          (id, name, url, public_key_ed25519, enabled, etag, cached_index_json, synced_at) \
          VALUES ($1, $2, $3, $4, $5, $6, $7, $8) \
-         ON CONFLICT (id) DO UPDATE SET \
-             name = excluded.name, \
-             url = excluded.url, \
-             public_key_ed25519 = excluded.public_key_ed25519, \
-             enabled = excluded.enabled, \
-             etag = CASE WHEN (plugin_registries.url, plugin_registries.public_key_ed25519) \
-                 = (excluded.url, excluded.public_key_ed25519) \
-                 THEN plugin_registries.etag ELSE '' END, \
-             cached_index_json = CASE \
-                 WHEN (plugin_registries.url, plugin_registries.public_key_ed25519) \
-                 = (excluded.url, excluded.public_key_ed25519) \
-                 THEN plugin_registries.cached_index_json ELSE '{}' END, \
-             synced_at = CASE \
-                 WHEN (plugin_registries.url, plugin_registries.public_key_ed25519) \
-                 = (excluded.url, excluded.public_key_ed25519) \
-                 THEN plugin_registries.synced_at END \
+         ON CONFLICT (id) DO NOTHING \
          RETURNING id, name, url, public_key_ed25519, enabled, etag, cached_index_json, \
                    synced_at, sync_error",
     )
@@ -43,9 +28,9 @@ pub async fn upsert(tx: &mut Tx, registry: &PluginRegistry, by: &By<'_>) -> Resu
     .bind(&registry.etag)
     .bind(&registry.cached_index_json)
     .bind(registry.synced_at)
-    .fetch_one(&mut *c)
+    .fetch_optional(&mut *c)
     .await?;
-    Ok(row)
+    row.ok_or_else(|| Error::AlreadyExists(registry.name.clone()))
 }
 
 pub async fn record_sync(tx: &mut Tx, id: &str, error: &str, by: &By<'_>) -> Result<()> {

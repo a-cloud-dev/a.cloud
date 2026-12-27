@@ -88,15 +88,9 @@ pub fn send_through_relay(mail: &mut Mail) {
 
 fn registry_client() -> Result<RegistryClient, String> {
     let of = |allow_private| {
-        NetworkPolicy { allow_private }.reqwest_client("a.cloud-store", Duration::from_secs(20))
+        NetworkPolicy { allow_private }.client("a.cloud-store", Duration::from_secs(20))
     };
-    let is_public = |url: &str| {
-        let strict = NetworkPolicy {
-            allow_private: false,
-        };
-        strict.check_url(url).is_ok()
-    };
-    Ok(RegistryClient::new(of(true)?, of(false)?, is_public))
+    Ok(RegistryClient::new(of(true)?, of(false)?))
 }
 
 fn ready_apps(app: &laravel::container::Container) -> laravel::Result<ReadyApps> {

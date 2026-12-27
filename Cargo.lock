@@ -23,6 +23,7 @@ dependencies = [
  "acloud-mail",
  "acloud-mcp",
  "acloud-nextcloud",
+ "acloud-outbound",
  "acloud-people",
  "acloud-platform",
  "acloud-plugins",
@@ -226,6 +227,8 @@ name = "acloud-mail"
 version = "0.7.0"
 dependencies = [
  "acloud-base",
+ "acloud-outbound",
+ "async-trait",
  "mail-builder",
  "mail-send",
  "mailcraft-html",
@@ -296,6 +299,19 @@ dependencies = [
 ]
 
 [[package]]
+name = "acloud-outbound"
+version = "0.7.0"
+dependencies = [
+ "acloud-base",
+ "async-trait",
+ "reqwest",
+ "thiserror 2.0.21",
+ "tokio",
+ "tracing",
+ "url",
+]
+
+[[package]]
 name = "acloud-people"
 version = "0.7.0"
 dependencies = [
@@ -321,6 +337,7 @@ dependencies = [
  "acloud-core",
  "acloud-files",
  "acloud-mail",
+ "acloud-outbound",
  "acloud-people",
  "acloud-platform",
  "acloud-rights",
@@ -364,6 +381,7 @@ version = "0.7.0"
 dependencies = [
  "acloud-api",
  "acloud-base",
+ "acloud-outbound",
  "acloud-rights",
  "bytes",
  "ed25519-dalek",
