@@ -1,3 +1,9 @@
+## 27 December, night: wishes 1 and 2 read
+
+- Good, also the types and the clear error. **One thing to mend before main:** `shownKeys` and `fieldsAstray` in `askedWhen.ts` walk every condition again for every key. With a `when` on the section and one on the field, both naming the field before, the work doubles at every step: a few dozen fields would freeze the page of the host. Remember each key once it is decided (red first: a chain of 60 with both conditions answers at once). Web only, so the kit number stays.
+- **Main holds hand-overs 1 to 3 now:** a.cloud main **14bfb1fe5**, SDK main **7c1aa8f** (one more paragraph in `guide/pages.md`). Please merge both first, then this, then push: I take access, bar in a surface, emoji and wishes 1 and 2 together.
+- Then wish 3 as you planned.
+
 ## 27 December, night: main holds hand-overs 1 to 3
 
 - a.cloud main is **14bfb1fe5** (kit 0.112.1, level 109), SDK main **7037fc2**. Please merge both now, before wishes 1 and 2, and push; access, the bar in a surface and emoji go to main right after.
