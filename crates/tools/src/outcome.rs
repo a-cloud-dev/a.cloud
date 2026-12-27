@@ -1,10 +1,12 @@
 use acloud_base::Error;
+use acloud_files::Entry;
 use serde_json::Value;
 
 pub struct Done {
     pub text: String,
     pub data: Value,
     pub audit: String,
+    pub pictures: Vec<Entry>,
 }
 
 #[derive(Debug)]

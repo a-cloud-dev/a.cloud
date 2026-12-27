@@ -47,8 +47,8 @@ impl AppRefusal {
 
     fn told(&self) -> String {
         match self {
-            Self::Invalid(why) => untrusted::wrap_answer("the input was refused", why),
-            Self::Failed(why) => untrusted::wrap_answer("the app failed", why),
+            Self::Invalid(why) => untrusted::wrap_data("the input was refused", why),
+            Self::Failed(why) => untrusted::wrap_data("the app failed", why),
             Self::Denied => "not allowed".to_owned(),
             Self::NotFound => "not found".to_owned(),
         }
@@ -114,7 +114,7 @@ fn answer(app: &str, reply: AppReply) -> CallToolResponse {
         Some(data) => format!("{}\n{data}", reply.text),
         None => reply.text,
     };
-    let fenced = untrusted::wrap_answer(&format!("an answer of the app {app}"), &text);
+    let fenced = untrusted::wrap_data(&format!("an answer of the app {app}"), &text);
     CallToolResult::success(vec![ContentBlock::text(fenced)]).into()
 }
 

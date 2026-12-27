@@ -1,10 +1,10 @@
 use std::collections::BTreeMap;
 
-use acloud_api::{AiActionCard, AiBlock, AiImageAttachment, AiMetaPair};
-use acloud_base::Ctx;
+use acloud_api::{AiActionCard, AiBlock, AiImageAttachment, AiMetaPair, AiTold};
 use acloud_base::audit::{Event, Outcome as AuditOutcome, note};
 use acloud_core::Cloud;
 use acloud_rights::zones::{TargetKind, TrustContext, ZoneSnapshot, decide};
+use acloud_tools::{Caller, Refused, Who};
 use serde_json::Value;
 
 use crate::ai::providers::ToolSpec;
@@ -20,13 +20,17 @@ pub struct ToolEnv<'a> {
 }
 
 impl ToolEnv<'_> {
-    pub fn acting(&self) -> Ctx<'_> {
-        Ctx::agent(self.account.user.id, None, &self.cloud.iam)
+    pub fn caller(&self) -> Caller<'_> {
+        Caller {
+            cloud: self.cloud,
+            who: Who::Person(self.account.user.id),
+            trust: Some(self.trust),
+        }
     }
 }
 
 pub struct ToolOutcome {
-    pub summary: String,
+    pub told: AiTold,
     pub content: String,
     pub images: Vec<AiImageAttachment>,
     pub blocks: Vec<AiBlock>,
@@ -84,7 +88,7 @@ pub fn describe_pending(
     (title, summary, Some(preview))
 }
 
-pub async fn execute(env: &ToolEnv<'_>, name: &str, args: &Value) -> Result<ToolOutcome, String> {
+pub async fn execute(env: &ToolEnv<'_>, name: &str, args: &Value) -> Result<ToolOutcome, Refused> {
     let result = dispatch(env, name, args).await;
     record_audit(env, name, result.is_ok()).await;
     result
@@ -110,11 +114,11 @@ async fn record_audit(env: &ToolEnv<'_>, tool: &str, ok: bool) {
     let _ = note(&env.cloud.base, event).await;
 }
 
-async fn dispatch(env: &ToolEnv<'_>, name: &str, args: &Value) -> Result<ToolOutcome, String> {
+async fn dispatch(env: &ToolEnv<'_>, name: &str, args: &Value) -> Result<ToolOutcome, Refused> {
     match name {
         "search_suite" => tools_files::search_suite(env, args).await,
         "find_photos" => tools_files::find_photos(env, args).await,
         "render_visual_block" => tools_specs::render_visual_block(args),
-        _ => Err(format!("unknown tool {name}")),
+        _ => Err(Refused::Invalid(format!("unknown tool {name}"))),
     }
 }

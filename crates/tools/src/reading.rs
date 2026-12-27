@@ -42,6 +42,7 @@ pub async fn search(caller: &Caller<'_>, args: &Args<'_>) -> Outcome {
         text: format!("{} matches. {}", items.len(), untrusted::names_note()),
         data: listing(&items, untrusted::names_note()),
         audit: format!("query of {} characters", query.chars().count()),
+        pictures: Vec::new(),
     })
 }
 
@@ -56,7 +57,7 @@ pub async fn list_folder(caller: &Caller<'_>, args: &Args<'_>) -> Outcome {
         }
         None => {
             let mut roots = Vec::new();
-            for id in caller.cloud.agents.roots(caller.session).await? {
+            for id in caller.roots().await? {
                 if let Ok(entry) = caller.entry(id).await {
                     roots.push(entry);
                 }
@@ -73,6 +74,7 @@ pub async fn list_folder(caller: &Caller<'_>, args: &Args<'_>) -> Outcome {
         text: format!("{} items. {}", items.len(), untrusted::names_note()),
         data: listing(&items, untrusted::names_note()),
         audit: format!("folder {}", args.opt_int("folder_id")?.unwrap_or(0)),
+        pictures: Vec::new(),
     })
 }
 
@@ -99,6 +101,7 @@ pub async fn read_text(caller: &Caller<'_>, args: &Args<'_>) -> Outcome {
         text: untrusted::wrap(&entry.name, id, is_truncated, &content),
         data: json!({"untrusted": true, "file_id": id, "name": entry.name, "truncated": is_truncated, "bytes": bytes.len(), "content": content}),
         audit: format!("file {id}, {} bytes", bytes.len()),
+        pictures: Vec::new(),
     })
 }
 
@@ -110,12 +113,7 @@ pub async fn activity(caller: &Caller<'_>, args: &Args<'_>) -> Outcome {
         if items.len() >= limit {
             break;
         }
-        if caller
-            .cloud
-            .agents
-            .allows(caller.session, entry.node.id)
-            .await?
-        {
+        if caller.may_use(entry.node.id).await? {
             items.push(describe(&entry));
         }
     }
@@ -127,5 +125,6 @@ pub async fn activity(caller: &Caller<'_>, args: &Args<'_>) -> Outcome {
         ),
         data: listing(&items, untrusted::names_note()),
         audit: format!("limit {limit}"),
+        pictures: Vec::new(),
     })
 }

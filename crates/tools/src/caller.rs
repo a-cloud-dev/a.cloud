@@ -7,19 +7,28 @@ use serde_json::{Value, json};
 
 use crate::outcome::Refused;
 
+#[derive(Clone, Copy)]
+pub enum Who<'a> {
+    Key(&'a AgentSession),
+    Person(i64),
+}
+
 pub struct Caller<'a> {
     pub cloud: &'a Cloud,
-    pub session: &'a AgentSession,
+    pub who: Who<'a>,
     pub trust: Option<&'a TrustContext>,
 }
 
 impl Caller<'_> {
-    fn user(&self) -> i64 {
-        self.session.user_id
+    pub(crate) async fn may_use(&self, node_id: i64) -> Result<bool, Refused> {
+        match self.who {
+            Who::Key(session) => Ok(self.cloud.agents.allows(session, node_id).await?),
+            Who::Person(_) => Ok(true),
+        }
     }
 
     pub(crate) async fn allow(&self, node_id: i64) -> Result<(), Refused> {
-        if self.cloud.agents.allows(self.session, node_id).await? {
+        if self.may_use(node_id).await? {
             Ok(())
         } else {
             Err(Refused::outside())
@@ -27,15 +36,13 @@ impl Caller<'_> {
     }
 
     pub(crate) async fn allow_below(&self, node_id: i64) -> Result<(), Refused> {
-        if self
-            .cloud
-            .agents
-            .allows_below(self.session, node_id)
-            .await?
-        {
+        let Who::Key(session) = self.who else {
+            return Ok(());
+        };
+        if self.cloud.agents.allows_below(session, node_id).await? {
             return Ok(());
         }
-        if self.cloud.agents.allows(self.session, node_id).await? {
+        if self.cloud.agents.allows(session, node_id).await? {
             Err(Refused::Invalid(
                 "a folder granted to this agent itself cannot be moved or trashed, only what is inside it".to_owned(),
             ))
@@ -51,8 +58,23 @@ impl Caller<'_> {
         Ok(only(found)?)
     }
 
+    pub(crate) async fn roots(&self) -> Result<Vec<i64>, Refused> {
+        match self.who {
+            Who::Key(session) => Ok(self.cloud.agents.roots(session).await?),
+            Who::Person(_) => {
+                let mut c = self.cloud.base.connection().await?;
+                let home = find(&mut c, &self.acting(), Which::Path(&[])).await?;
+                Ok(vec![only(home)?.node.id])
+            }
+        }
+    }
+
     pub(crate) fn acting(&self) -> acloud_base::Ctx<'_> {
-        acloud_base::Ctx::agent(self.user(), Some(self.session.token_id), &self.cloud.iam)
+        let (user, key) = match self.who {
+            Who::Key(session) => (session.user_id, Some(session.token_id)),
+            Who::Person(user) => (user, None),
+        };
+        acloud_base::Ctx::agent(user, key, &self.cloud.iam)
     }
 
     pub(crate) async fn listed(&self, of: Of<'_>, most: u16) -> Result<Vec<Entry>, Refused> {
@@ -70,10 +92,16 @@ impl Caller<'_> {
         if text.trim().is_empty() {
             return Ok(Vec::new());
         }
-        let granted = self.cloud.agents.roots(self.session).await?;
+        let granted = match self.who {
+            Who::Key(_) => self.roots().await?,
+            Who::Person(_) => Vec::new(),
+        };
         let search = Search {
             text,
-            within: Within::Below(&granted),
+            within: match self.who {
+                Who::Key(_) => Within::Below(&granted),
+                Who::Person(_) => Within::Everything,
+            },
             is_dir: (!types.is_empty()).then_some(false),
             types,
         };
@@ -100,7 +128,7 @@ mod tests {
     use acloud_core::users::NewUser;
     use sqlx::PgPool;
 
-    use super::Caller;
+    use super::{Caller, Who};
 
     async fn key_of_an_administrator(cloud: &Cloud) -> String {
         let new = NewUser {
@@ -138,7 +166,7 @@ mod tests {
         let session = cloud.agents.authenticate(&key).await.expect("a session");
         let caller = Caller {
             cloud: &cloud,
-            session: &session,
+            who: Who::Key(&session),
             trust: None,
         };
 

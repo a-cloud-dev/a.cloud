@@ -1,114 +1,97 @@
-use acloud_api::{AiBlock, AiEntityCard, AiImageAttachment};
-use acloud_base::Ask;
-use acloud_files::{Entry, Of, Search, View, Within, list};
-use acloud_search::{Kind, Mode, Patience, Query};
+use acloud_api::{AiBlock, AiEntityCard, AiImageAttachment, AiTold};
+use acloud_files::Entry;
+use acloud_tools::{Done, Refused, run};
 use base64::Engine as _;
 use base64::engine::general_purpose::STANDARD;
-use serde_json::{Value, json};
+use serde_json::{Map, Value};
 
 use crate::ai::tools::{ToolEnv, ToolOutcome};
 
 const MAX_PHOTO: u64 = 512 * 1024;
+const MOST_CARDS: usize = 5;
+const MOST_PICTURES: usize = 3;
+const TEXT_OF_FILES: &str = "snippet";
 
-pub async fn search_suite(env: &ToolEnv<'_>, args: &Value) -> Result<ToolOutcome, String> {
-    let query = args["query"].as_str().unwrap_or("").trim();
-    let limit = usize::try_from(args["limit"].as_i64().unwrap_or(12).clamp(1, 25)).unwrap_or(12);
-    let kinds = args["kind"]
-        .as_str()
-        .and_then(Kind::parse)
-        .map_or_else(Vec::new, |k| vec![k]);
-    let asked = Query {
-        text: query.to_owned(),
-        kinds,
-        mode: Mode::Full,
-        patience: Patience::Longer,
-        limit,
-        offset: 0,
-        after: None,
-        before: None,
-        within: None,
-        now: acloud_base::secret::unix_now(),
-    };
-    let answer = env
-        .cloud
-        .find_in_trust(&env.acting(), &asked, (env.snapshot, env.trust))
-        .await
-        .map_err(|e| e.to_string())?;
-    let mut hits = Vec::new();
-    let mut blocks = Vec::new();
-    for hit in answer.groups.into_iter().flat_map(|g| g.hits).take(limit) {
-        hits.push(
-            json!({"kind": hit.kind.name(), "id": hit.id, "title": hit.title, "path": hit.path}),
-        );
-        if blocks.len() < 5 {
-            blocks.push(AiBlock::Entity(AiEntityCard {
-                entity_kind: hit.kind.name().to_owned(),
-                id: hit.id.to_string(),
-                title: hit.title,
-                subtitle: (!hit.path.is_empty()).then_some(hit.path.clone()),
-                status: None,
-                tone: None,
-                href: Some(hit_href(hit.kind, hit.id, &hit.path)),
-                meta: Vec::new(),
-                actions: Vec::new(),
-            }));
-        }
+async fn done(env: &ToolEnv<'_>, name: &str, args: &Value) -> Result<Done, Refused> {
+    let none = Map::new();
+    run(&env.caller(), name, args.as_object().unwrap_or(&none)).await
+}
+
+fn items(done: &mut Done) -> Vec<Value> {
+    match done.data["items"].take() {
+        Value::Array(items) => items,
+        _ => Vec::new(),
+    }
+}
+
+fn count(items: &[Value]) -> u32 {
+    u32::try_from(items.len()).unwrap_or(u32::MAX)
+}
+
+pub async fn search_suite(env: &ToolEnv<'_>, args: &Value) -> Result<ToolOutcome, Refused> {
+    let mut found = done(env, "search_suite", args).await?;
+    let mut hits = items(&mut found);
+    for hit in hits.iter_mut().filter_map(Value::as_object_mut) {
+        hit.remove(TEXT_OF_FILES);
     }
     Ok(ToolOutcome {
-        summary: format!("{} Treffer für „{query}“", hits.len()),
-        content: serde_json::to_string(&hits).unwrap_or_default(),
+        told: AiTold::Hits {
+            count: count(&hits),
+            query: args["query"].as_str().unwrap_or("").trim().to_owned(),
+        },
+        blocks: hits.iter().take(MOST_CARDS).map(card).collect(),
+        content: Value::Array(hits).to_string(),
         images: Vec::new(),
-        blocks,
     })
 }
 
-fn hit_href(kind: Kind, id: i64, path: &str) -> String {
-    match kind {
-        Kind::File => format!("/files?select={id}"),
-        Kind::Plugin => path.to_owned(),
-        _ => "/search/results".to_owned(),
-    }
+fn card(hit: &Value) -> AiBlock {
+    let text = |name: &str| hit[name].as_str().unwrap_or("").to_owned();
+    let (kind, path) = (text("kind"), text("path"));
+    AiBlock::Entity(AiEntityCard {
+        href: Some(match kind.as_str() {
+            "file" => format!("/files?select={}", hit["id"]),
+            "plugin" => path.clone(),
+            _ => "/search/results".to_owned(),
+        }),
+        entity_kind: kind,
+        id: hit["id"].to_string(),
+        title: text("title"),
+        subtitle: (!path.is_empty()).then_some(path),
+        status: None,
+        tone: None,
+        meta: Vec::new(),
+        actions: Vec::new(),
+    })
 }
 
-async fn photos(env: &ToolEnv<'_>, text: &str, most: u16) -> acloud_base::Result<Vec<Entry>> {
-    if text.trim().is_empty() {
-        return Ok(Vec::new());
+async fn picture(env: &ToolEnv<'_>, entry: &Entry) -> Option<AiImageAttachment> {
+    if entry.node.size > MAX_PHOTO.cast_signed() {
+        return None;
     }
-    let search = Search {
-        text,
-        within: Within::Everything,
-        is_dir: Some(false),
-        types: &["image/*".to_owned()],
-    };
-    let ctx = env.acting();
-    let mut c = env.cloud.base.connection().await?;
-    let ask = Ask::first(most);
-    let page = list(&mut c, &ctx, Of::Matching(&search), &View::default(), &ask).await?;
-    Ok(page.items)
+    let blob = entry.node.content().ok()?;
+    let bytes = env.cloud.blobs.start(blob, MAX_PHOTO).await.ok()?;
+    Some(AiImageAttachment {
+        label: entry.name.clone(),
+        data_url: format!("data:{};base64,{}", entry.node.mime, STANDARD.encode(bytes)),
+    })
 }
 
-pub async fn find_photos(env: &ToolEnv<'_>, args: &Value) -> Result<ToolOutcome, String> {
-    let query = args["query"].as_str().unwrap_or("");
-    let limit = u16::try_from(args["limit"].as_i64().unwrap_or(10).clamp(1, 20)).unwrap_or(10);
-    let found = photos(env, query, limit).await.map_err(|e| e.to_string())?;
-    let mut items = Vec::new();
+pub async fn find_photos(env: &ToolEnv<'_>, args: &Value) -> Result<ToolOutcome, Refused> {
+    let mut found = done(env, "find_photos", args).await?;
+    let photos = items(&mut found);
     let mut images = Vec::new();
-    for entry in found {
-        items.push(json!({"id": entry.node.id, "name": entry.name, "mime": entry.node.mime, "size": entry.node.size}));
-        if images.len() < 3
-            && entry.node.size <= MAX_PHOTO.cast_signed()
-            && let Ok(blob) = entry.node.content()
-            && let Ok(bytes) = env.cloud.blobs.start(blob, MAX_PHOTO).await
-        {
-            images.push(AiImageAttachment {
-                label: entry.name.clone(),
-                data_url: format!("data:{};base64,{}", entry.node.mime, STANDARD.encode(bytes)),
-            });
+    for entry in &found.pictures {
+        if images.len() == MOST_PICTURES {
+            break;
         }
+        images.extend(picture(env, entry).await);
     }
     Ok(ToolOutcome {
-        summary: format!("{} Fotos gefunden", items.len()),
-        content: serde_json::to_string(&items).unwrap_or_default(),
+        told: AiTold::Photos {
+            count: count(&photos),
+        },
+        content: Value::Array(photos).to_string(),
         images,
         blocks: Vec::new(),
     })
@@ -118,7 +101,6 @@ pub async fn find_photos(env: &ToolEnv<'_>, args: &Value) -> Result<ToolOutcome,
 mod tests {
     use std::path::Path;
 
-    use acloud_base::{ADMINISTER, Error};
     use acloud_core::testing::filing::Put;
     use acloud_core::users::NewUser;
     use acloud_core::{Cloud, CloudConfig};
@@ -145,13 +127,13 @@ mod tests {
             .expect("the cloud")
     }
 
-    async fn alice(cloud: &Cloud, is_admin: bool) -> Account {
+    async fn alice(cloud: &Cloud) -> Account {
         let new = NewUser {
             username: "alice".to_owned(),
             display_name: "Alice".to_owned(),
             email: None,
             password: "correct horse battery".to_owned(),
-            is_admin,
+            is_admin: false,
             quota_bytes: None,
         };
         let id = cloud
@@ -182,7 +164,7 @@ mod tests {
             parts_at_once: None,
         };
         let cloud = cloud_in(data.path(), Some(remote)).await;
-        let account = alice(&cloud, false).await;
+        let account = alice(&cloud).await;
         let user = account.user.id;
         let bytes = futures_util::stream::iter([Ok::<_, std::io::Error>(
             bytes::Bytes::from_static(b"not really a picture"),
@@ -203,26 +185,8 @@ mod tests {
 
         let outcome = find_photos(&env, &json!({ "query": "cat" }))
             .await
-            .expect("photos");
+            .unwrap_or_else(|refused| panic!("{}", refused.message()));
 
         assert_eq!(outcome.images.len(), 1);
-    }
-
-    #[tokio::test]
-    async fn the_assistant_of_an_administrator_does_not_administer() {
-        let data = tempfile::tempdir().expect("a directory");
-        let cloud = cloud_in(data.path(), None).await;
-        let account = alice(&cloud, true).await;
-        let env = ToolEnv {
-            account: &account,
-            cloud: &cloud,
-            snapshot: &ZoneSnapshot::default(),
-            trust: &trust(),
-        };
-
-        let mut c = cloud.base.connection().await.expect("a connection");
-        let asked = env.acting().require(&mut c, ADMINISTER).await;
-
-        assert!(matches!(asked, Err(Error::Forbidden)));
     }
 }

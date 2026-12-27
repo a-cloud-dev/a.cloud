@@ -24,6 +24,7 @@ pub async fn create_folder(caller: &Caller<'_>, args: &Args<'_>) -> Outcome {
         text: format!("Created folder {} with id {}.", made.name, made.node.id),
         data: describe(&made),
         audit: format!("folder {} in {parent}", made.node.id),
+        pictures: Vec::new(),
     })
 }
 
@@ -76,6 +77,7 @@ pub async fn upload_text(caller: &Caller<'_>, args: &Args<'_>) -> Outcome {
             written.entry.node.id,
             content.len()
         ),
+        pictures: Vec::new(),
     })
 }
 
@@ -99,6 +101,7 @@ pub async fn move_file(caller: &Caller<'_>, args: &Args<'_>) -> Outcome {
         text: format!("Moved to {} in folder {parent}.", moved.entry.name),
         data: describe(&moved.entry),
         audit: format!("file {id} to {parent}"),
+        pictures: Vec::new(),
     })
 }
 
@@ -116,5 +119,6 @@ pub async fn trash(caller: &Caller<'_>, args: &Args<'_>) -> Outcome {
         ),
         data: json!({"trashed": id}),
         audit: format!("file {id}"),
+        pictures: Vec::new(),
     })
 }

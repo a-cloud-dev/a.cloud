@@ -60,21 +60,21 @@ export type AiBlockAction = { id: string, label: string, action: string, payload
 
 export type AiBlockActionRequest = { action: string, blockKind: string, payload: unknown, };
 
-export type AiBlockActionResponse = { ok: boolean, message: string, href: string | null, data: unknown, };
+export type AiBlockActionResponse = { savedAs: string, href: string, };
 
 export type AiChartSeries = { name: string, values: Array<number>, tone: string | null, };
 
 export type AiChatRequest = { messages: Array<AiHistoryItem>, context: AiContext, };
 
-export type AiChatResponse = { reply: string, toolCalls: Array<AiToolTrace>, pendingActions: Array<AiPendingAction>, images: Array<AiImageAttachment>, blocks: Array<AiBlock>, };
+export type AiChatResponse = { reply: string, notice: AiNotice | null, toolCalls: Array<AiToolTrace>, pendingActions: Array<AiPendingAction>, images: Array<AiImageAttachment>, blocks: Array<AiBlock>, };
 
 export type AiConfirmRequest = { token: string, approve: boolean, };
 
-export type AiConfirmResponse = { ok: boolean, tool: string, summary: string, images: Array<AiImageAttachment>, blocks: Array<AiBlock>, };
+export type AiConfirmResponse = { ok: boolean, tool: string, told: AiTold, images: Array<AiImageAttachment>, blocks: Array<AiBlock>, };
 
 export type AiConfirmationPolicy = "write_only" | "always" | "never";
 
-export type AiContext = { app: string, path: string, title: string | null, fileId: number | null, fileKind: string | null, threadId: number | null, pageId: number | null, };
+export type AiContext = { app: string, path: string, title: string | null, fileId: number | null, fileKind: string | null, };
 
 export type AiEntityCard = { entityKind: string, id: string, title: string, subtitle: string | null, status: string | null, tone: string | null, href: string | null, meta: Array<AiMetaPair>, actions: Array<AiBlockAction>, };
 
@@ -83,6 +83,8 @@ export type AiHistoryItem = { role: string, content: string, };
 export type AiImageAttachment = { label: string, dataUrl: string, };
 
 export type AiMetaPair = { label: string, value: string, };
+
+export type AiNotice = "confirm_first" | "steps_used_up";
 
 export type AiPendingAction = { token: string, tool: string, app: string, title: string, summary: string, preview: AiBlock | null, };
 
@@ -96,7 +98,9 @@ export type AiStreamEvent = { "event": "delta", text: string, } | { "event": "tr
 
 export type AiTestResult = { ok: boolean, message: string, models: Array<string>, };
 
-export type AiToolTrace = { id: string, tool: string, app: string, summary: string, ok: boolean, };
+export type AiTold = { "kind": "hits", count: number, query: string, } | { "kind": "photos", count: number, } | { "kind": "drawn", title: string, } | { "kind": "cancelled" } | { "kind": "not_allowed" } | { "kind": "not_understood" } | { "kind": "failed" };
+
+export type AiToolTrace = { id: string, tool: string, app: string, told: AiTold, ok: boolean, };
 
 export type AiVisualBlock = { visualKind: AiVisualKind, title: string, chartType: string | null, labels: Array<string>, series: Array<AiChartSeries>, columns: Array<string>, rows: Array<Array<string>>, diagramSource: string | null, exportable: boolean, };
 

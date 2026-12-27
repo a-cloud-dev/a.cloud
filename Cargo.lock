@@ -35,6 +35,7 @@ dependencies = [
  "acloud-search",
  "acloud-sso",
  "acloud-store",
+ "acloud-tools",
  "anyhow",
  "arc-swap",
  "async-trait",

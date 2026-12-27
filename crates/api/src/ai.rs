@@ -58,10 +58,6 @@ pub struct AiContext {
     #[ts(type = "number | null")]
     pub file_id: Option<i64>,
     pub file_kind: Option<String>,
-    #[ts(type = "number | null")]
-    pub thread_id: Option<i64>,
-    #[ts(type = "number | null")]
-    pub page_id: Option<i64>,
 }
 
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize, TS)]
@@ -82,12 +78,33 @@ pub struct AiChatRequest {
 
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize, TS)]
 #[ts(export, export_to = "api.ts")]
+#[serde(tag = "kind", rename_all = "snake_case")]
+pub enum AiTold {
+    Hits { count: u32, query: String },
+    Photos { count: u32 },
+    Drawn { title: String },
+    Cancelled,
+    NotAllowed,
+    NotUnderstood,
+    Failed,
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize, TS)]
+#[ts(export, export_to = "api.ts")]
+#[serde(rename_all = "snake_case")]
+pub enum AiNotice {
+    ConfirmFirst,
+    StepsUsedUp,
+}
+
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize, TS)]
+#[ts(export, export_to = "api.ts")]
 #[serde(rename_all = "camelCase")]
 pub struct AiToolTrace {
     pub id: String,
     pub tool: String,
     pub app: String,
-    pub summary: String,
+    pub told: AiTold,
     pub ok: bool,
 }
 
@@ -207,6 +224,7 @@ pub struct AiImageAttachment {
 #[serde(rename_all = "camelCase")]
 pub struct AiChatResponse {
     pub reply: String,
+    pub notice: Option<AiNotice>,
     pub tool_calls: Vec<AiToolTrace>,
     pub pending_actions: Vec<AiPendingAction>,
     pub images: Vec<AiImageAttachment>,
@@ -228,7 +246,7 @@ pub struct AiConfirmRequest {
 pub struct AiConfirmResponse {
     pub ok: bool,
     pub tool: String,
-    pub summary: String,
+    pub told: AiTold,
     pub images: Vec<AiImageAttachment>,
     #[serde(default)]
     pub blocks: Vec<AiBlock>,
@@ -248,11 +266,8 @@ pub struct AiBlockActionRequest {
 #[ts(export, export_to = "api.ts")]
 #[serde(rename_all = "camelCase")]
 pub struct AiBlockActionResponse {
-    pub ok: bool,
-    pub message: String,
-    pub href: Option<String>,
-    #[ts(type = "unknown")]
-    pub data: Value,
+    pub saved_as: String,
+    pub href: String,
 }
 
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize, TS)]

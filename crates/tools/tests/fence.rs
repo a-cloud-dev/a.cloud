@@ -4,7 +4,7 @@ use acloud_core::Cloud;
 use acloud_core::agents::{AgentSession, NewAgentToken, READ, WRITE};
 use acloud_core::testing::filing::Put;
 use acloud_core::users::NewUser;
-use acloud_tools::{Caller, Tool, all, run};
+use acloud_tools::{Caller, Tool, Who, all, run};
 use bytes::Bytes;
 use serde_json::{Map, Value, json};
 use sqlx::PgPool;
@@ -19,6 +19,7 @@ struct Place {
 struct Fixture {
     cloud: Cloud,
     user: i64,
+    owner: i64,
     session: AgentSession,
     inside: Place,
     outside: Place,
@@ -39,23 +40,31 @@ async fn place(cloud: &Cloud, user: i64, (folder, file): (&str, &str), text: &st
     Place { folder, file }
 }
 
-async fn fixture(pool: PgPool) -> Fixture {
-    let data = tempfile::tempdir().unwrap();
-    let cloud = Cloud::with_pool(pool, data.path()).unwrap();
-    let ann = NewUser {
-        username: "ann".to_owned(),
-        display_name: "Ann".to_owned(),
+async fn person(cloud: &Cloud, name: &str) -> i64 {
+    let new = NewUser {
+        username: name.to_owned(),
+        display_name: name.to_owned(),
         email: None,
         password: "correct horse battery".to_owned(),
         is_admin: false,
         quota_bytes: None,
     };
     let by = acloud_core::iam::By::System("test");
-    let user = cloud.users.create(&by, ann).await.unwrap().id;
+    cloud.users.create(&by, new).await.unwrap().id
+}
+
+async fn fixture(pool: PgPool, is_outside_with_another: bool) -> Fixture {
+    let data = tempfile::tempdir().unwrap();
+    let cloud = Cloud::with_pool(pool, data.path()).unwrap();
+    let user = person(&cloud, "ann").await;
+    let owner = match is_outside_with_another {
+        true => person(&cloud, "bob").await,
+        false => user,
+    };
     let inside = place(&cloud, user, ("granted", "meadow"), "grass").await;
     let outside = place(
         &cloud,
-        user,
+        owner,
         ("kept lake", "the lake"),
         "a lake in the woods",
     )
@@ -73,6 +82,7 @@ async fn fixture(pool: PgPool) -> Fixture {
     Fixture {
         cloud,
         user,
+        owner,
         session,
         inside,
         outside,
@@ -118,26 +128,24 @@ fn asked(tool: &Tool, fixture: &Fixture) -> Vec<Map<String, Value>> {
 
 async fn kept(fixture: &Fixture) -> Vec<(i64, String, i64)> {
     let files = fixture.cloud.files();
-    let below = files.children(fixture.user, fixture.outside.folder).await;
-    let root = files.root(fixture.user).await.unwrap().node.id;
-    let beside = files.children(fixture.user, root).await.unwrap();
+    let below = files.children(fixture.owner, fixture.outside.folder).await;
+    let root = files.root(fixture.owner).await.unwrap().node.id;
+    let beside = files.children(fixture.owner, root).await.unwrap();
     let all = below.unwrap().into_iter().chain(beside);
     all.filter(|entry| entry.node.id != fixture.inside.folder)
         .map(|entry| (entry.node.id, entry.name, entry.node.size))
         .collect()
 }
 
-#[sqlx::test(migrations = "../core/migrations")]
-async fn no_tool_lets_a_key_reach_what_lies_outside_its_folders(pool: PgPool) {
-    let fixture = fixture(pool).await;
-    let before = kept(&fixture).await;
+async fn nothing_outside_is_reached(fixture: &Fixture, who: Who<'_>) {
+    let before = kept(fixture).await;
     let caller = Caller {
         cloud: &fixture.cloud,
-        session: &fixture.session,
+        who,
         trust: None,
     };
     for tool in all() {
-        for input in asked(tool, &fixture) {
+        for input in asked(tool, fixture) {
             let answer = match run(&caller, tool.name, &input).await {
                 Ok(done) => format!("{} {} {}", done.text, done.data, done.audit),
                 Err(refused) => refused.message().to_owned(),
@@ -145,28 +153,42 @@ async fn no_tool_lets_a_key_reach_what_lies_outside_its_folders(pool: PgPool) {
             let is_told = answer.contains(HIDDEN) || answer.contains("woods");
             assert!(!is_told, "{} {input:?}: {answer}", tool.name);
         }
-        assert_eq!(kept(&fixture).await, before, "{}", tool.name);
+        assert_eq!(kept(fixture).await, before, "{}", tool.name);
     }
 }
 
 #[sqlx::test(migrations = "../core/migrations")]
-async fn a_key_reaches_what_lies_inside(pool: PgPool) {
-    let fixture = fixture(pool).await;
-    let caller = Caller {
-        cloud: &fixture.cloud,
-        session: &fixture.session,
-        trust: None,
-    };
-    for (name, input) in [
-        ("search_files", json!({"query": "meadow"})),
-        ("find_photos", json!({"query": "meadow"})),
-        ("search_suite", json!({"query": "meadow"})),
-        ("list_folder", json!({"folder_id": fixture.inside.folder})),
-        ("list_activity", json!({})),
-    ] {
-        let done = run(&caller, name, input.as_object().unwrap())
-            .await
-            .unwrap();
-        assert!(done.data.to_string().contains("meadow"), "{name}");
+async fn no_tool_lets_a_key_reach_what_lies_outside_its_folders(pool: PgPool) {
+    let fixture = fixture(pool, false).await;
+    nothing_outside_is_reached(&fixture, Who::Key(&fixture.session)).await;
+}
+
+#[sqlx::test(migrations = "../core/migrations")]
+async fn no_tool_lets_a_person_reach_what_belongs_to_another(pool: PgPool) {
+    let fixture = fixture(pool, true).await;
+    nothing_outside_is_reached(&fixture, Who::Person(fixture.user)).await;
+}
+
+#[sqlx::test(migrations = "../core/migrations")]
+async fn a_key_and_its_person_reach_what_is_theirs(pool: PgPool) {
+    let fixture = fixture(pool, false).await;
+    for who in [Who::Key(&fixture.session), Who::Person(fixture.user)] {
+        let caller = Caller {
+            cloud: &fixture.cloud,
+            who,
+            trust: None,
+        };
+        for (name, input) in [
+            ("search_files", json!({"query": "meadow"})),
+            ("find_photos", json!({"query": "meadow"})),
+            ("search_suite", json!({"query": "meadow"})),
+            ("list_folder", json!({"folder_id": fixture.inside.folder})),
+            ("list_activity", json!({})),
+        ] {
+            let done = run(&caller, name, input.as_object().unwrap())
+                .await
+                .unwrap();
+            assert!(done.data.to_string().contains("meadow"), "{name}");
+        }
     }
 }

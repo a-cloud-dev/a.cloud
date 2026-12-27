@@ -27,8 +27,8 @@ function EntityCardView({ card }: { card: AiEntityCard }) {
         blockKind: 'entity',
         payload,
       })
-      notify(response.message)
-      if (response.href) router.visit(response.href)
+      notify(t('shell.ai.savedAs', { name: response.savedAs }))
+      router.visit(response.href)
     } catch {
       notify(t('shell.ai.failed'))
     } finally {

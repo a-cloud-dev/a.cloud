@@ -7,7 +7,7 @@ use acloud_core::Cloud;
 use acloud_base::audit::{Event, Outcome as AuditOutcome};
 use acloud_core::agents::{AgentSession, READ, WRITE};
 use acloud_rights::zones::{FilesClosed, TrustContext};
-use acloud_tools::{Caller, Policy, all, named, run, untrusted};
+use acloud_tools::{Caller, Policy, Who, all, named, run, untrusted};
 use axum::http::request::Parts;
 use rmcp::ServerHandler;
 use rmcp::model::{
@@ -96,7 +96,7 @@ impl AgentServer {
         }
         let caller = Caller {
             cloud: &self.cloud,
-            session,
+            who: Who::Key(session),
             trust: from.extensions.get::<TrustContext>(),
         };
         match run(&caller, name, arguments).await {

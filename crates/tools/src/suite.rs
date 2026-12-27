@@ -3,11 +3,16 @@ use acloud_search::{Kind, Mode, Patience, Query};
 use serde_json::{Value, json};
 
 use crate::args::Args;
-use crate::caller::{Caller, describe};
+use crate::caller::{Caller, Who, describe};
 use crate::outcome::{Done, Outcome};
 use crate::untrusted;
 
-const SEARCHED: [Kind; 2] = [Kind::File, Kind::Person];
+fn usual(who: Who<'_>) -> Vec<Kind> {
+    match who {
+        Who::Key(_) => vec![Kind::File, Kind::Person],
+        Who::Person(_) => Vec::new(),
+    }
+}
 
 pub async fn search_suite(caller: &Caller<'_>, args: &Args<'_>) -> Outcome {
     let query = args.text("query")?;
@@ -15,7 +20,7 @@ pub async fn search_suite(caller: &Caller<'_>, args: &Args<'_>) -> Outcome {
     let kinds = args
         .opt_text("kind")?
         .and_then(Kind::parse)
-        .map_or_else(|| SEARCHED.to_vec(), |k| vec![k]);
+        .map_or_else(|| usual(caller.who), |k| vec![k]);
     let asked = Query {
         text: query.to_owned(),
         kinds,
@@ -52,6 +57,7 @@ pub async fn search_suite(caller: &Caller<'_>, args: &Args<'_>) -> Outcome {
         text: format!("{} suite matches. {}", hits.len(), untrusted::names_note()),
         data: json!({"items": hits}),
         audit: format!("suite search ({} chars)", query.chars().count()),
+        pictures: Vec::new(),
     })
 }
 
@@ -66,5 +72,6 @@ pub async fn find_photos(caller: &Caller<'_>, args: &Args<'_>) -> Outcome {
         text: format!("{} photos found. {}", photos.len(), untrusted::names_note()),
         data: json!({"items": photos}),
         audit: format!("photo search ({} hits)", photos.len()),
+        pictures: found,
     })
 }
