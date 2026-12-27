@@ -98,10 +98,10 @@ test('rename, star and delete on a later page show at once and stay right', asyn
   await expect(row(page, 'zz-report-1.pdf')).toBeVisible()
 
   await page.reload()
-  await scrollTo(page, 'renamed-late.pdf')
+  await scrollTo(page, 'zz-report-1.pdf')
+  await expect(row(page, 'renamed-late.pdf')).toBeVisible()
   await expect(row(page, 'zz-report-3.pdf')).toHaveCount(0)
   await expect(row(page, 'zz-report-2.pdf')).toHaveCount(0)
-  await expect(row(page, 'zz-report-1.pdf')).toBeVisible()
 })
 
 test('only the rows in view are drawn, and keyboard, select all and going back reach the others', async ({ page }) => {
