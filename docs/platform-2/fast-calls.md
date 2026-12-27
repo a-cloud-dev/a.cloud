@@ -103,7 +103,7 @@ Everything hangs on one proof, which the lease below renews every 500 ms: "the s
 | What is kept | When it counts | Without a proof |
 | --- | --- | --- |
 | Entry to an app, calls between apps, platform calls, the name of the store of an app | The proof shows the revision of the snapshot | Asks the database |
-| Deny rules, network zones, refused networks, servers people entered in apps, public addresses of apps, the list of apps for the menu (who may open one is asked for every request) | The proof shows the revision they were read with, noted in the same statement or before it | Asks the database |
+| Deny rules, network zones, refused networks, servers people entered in apps, public addresses of apps, the list of apps for the menu and of the apps that open files (who may open one is asked for every request) | The proof shows the revision they were read with, noted in the same statement or before it | Asks the database |
 | A sign-in with a password or an app password | Only the slow check of the password is kept. Each use asks the database whether account, password and second factor still stand. The kept name is a digest with a secret of the process, it goes after 30 s, and one person has 64 at most | Asks the database |
 | A connection of a permanent part | Asked again as soon as the revision changes | Asks the database after 3 s, closes at 4 s |
 | An open connection to a server entered in an app or to a public host | Only until the revision changes. The next request then opens a new one | Closes after 3 s |
@@ -151,6 +151,7 @@ A kept sign-in costs one statement with an app password (0.6 ms) and two with th
 | Deny rules | `iam/nodes.rs`: `a_rule_changed_on_one_node_counts_on_the_other_at_once` | `a_node_that_hears_nothing_knows_a_new_rule_in_time` | none, asks the database each time |
 | Networks and refused networks | `component_activation/clock.rs` | `a_server_that_hears_nothing_knows_a_refused_network_in_time` | the same test |
 | Public addresses of apps | `served.rs`: `a_withdrawn_app_and_a_removed_person_are_out_with_the_next_request`, same server | `served/unheard.rs` | none, asks the database each time |
+| Apps that open files | `store_open.rs`: `the_default_is_the_persons_then_the_administrators_and_a_switched_off_app_is_gone`, same server | `a_server_that_hears_nothing_offers_an_app_without_the_right_to_files_no_longer_in_time` | none, asks the database each time |
 | Sign-ins with a password | `it/accounts_review.rs`: `revoked_tokens_stop_working_in_other_processes` | `a_server_that_hears_nothing_ends_kept_sign_ins_in_time` | the same test |
 | Ports and their connections | `parts_changes.rs`: port, app off, app removed | `component_http/clock.rs`: `a_server_that_hears_nothing_closes_a_port_in_time` | `a_server_without_a_database_closes_a_port_in_time` |
 | Connections of a person to a port | `parts.rs`: app password, account, zone | `a_node_that_hears_nothing_closes_the_connections_of_a_deleted_app_password`, `clock.rs`: `a_server_that_hears_nothing_closes_a_port_outside_the_network` | as the port |

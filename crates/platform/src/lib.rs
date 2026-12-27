@@ -53,7 +53,7 @@ pub use config::{Settings, declared_settings};
 pub use directory::{Directory, Party, PartyRef};
 pub use files::{
     DefaultFor, Drive, FileAccess, FileGifts, FileGrant, FileOpeners, FilePage, FolderGrant,
-    GivenFile, Giving, Keep, LiveOpener, OpenDefault, PluginEntry, PreviewPainter,
+    GivenFile, Giving, Keep, OpenDefault, PluginEntry, PreviewPainter,
 };
 pub use host::{Host, Outside};
 pub use live::{

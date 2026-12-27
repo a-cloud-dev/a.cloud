@@ -55,7 +55,7 @@ pub use resolve::{
     ResolveError, resolve_components,
 };
 pub use schema::{Schema, planned, prepare};
-pub use served_table::{Served, ServedTable};
+pub use served_table::{LiveOpener, Served, ServedTable};
 pub use switch::{ComponentPlan, Cutover, Expected, To, plan_switch, switch};
 pub use tools::{OfferingApp, offering_apps};
 pub use turn::{turn, uninstall};
