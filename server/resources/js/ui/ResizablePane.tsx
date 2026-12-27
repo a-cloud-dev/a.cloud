@@ -14,6 +14,7 @@ type ResizablePaneProps = {
   disabled?: boolean
   className?: string
   'aria-label'?: string
+  tabIndex?: number
   'data-testid'?: string
   'data-tw'?: boolean
   'data-nav'?: string
@@ -34,6 +35,7 @@ export function ResizablePane({
   disabled = false,
   className,
   'aria-label': ariaLabel,
+  tabIndex,
   'data-testid': testId,
   'data-tw': dataTw,
   'data-nav': dataNav,
@@ -49,6 +51,7 @@ export function ResizablePane({
     <Tag
       ref={ref}
       aria-label={ariaLabel}
+      tabIndex={tabIndex}
       data-testid={testId}
       data-tw={dataTw ? '' : undefined}
       data-nav={dataNav}

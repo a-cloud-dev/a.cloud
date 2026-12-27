@@ -20,11 +20,11 @@ export function useSidePane(widths: PaneWidths, closable: boolean) {
   return { anchor: <span ref={ref} hidden />, known: phone || room !== undefined, covering: phone || (tight && closable), widths: { ...widths, max: most } }
 }
 
-type Props = { pane: ReturnType<typeof useSidePane>; storageKey: string; label: string; onClose: (() => void) | undefined; className?: string; testId?: string; children: ReactNode }
+type Props = { pane: ReturnType<typeof useSidePane>; storageKey: string; label: string; onClose: (() => void) | undefined; takesFocus?: boolean; className?: string; testId?: string; children: ReactNode }
 
-function Beside({ pane, storageKey, label, onClose, className, testId, children }: Props) {
+function Beside({ pane, storageKey, label, onClose, takesFocus = false, className, testId, children }: Props) {
   const host = useRef<HTMLElement>(null)
-  const remember = useFocusBack(host)
+  const remember = useFocusBack(host, takesFocus)
   return (
     <ResizablePane
       ref={host}
@@ -34,8 +34,9 @@ function Beside({ pane, storageKey, label, onClose, className, testId, children 
       minWidth={pane.widths.min}
       maxWidth={pane.widths.max}
       aria-label={label}
+      tabIndex={-1}
       data-testid={testId}
-      className={cn('min-h-0 border-l border-border bg-background', className)}
+      className={cn('min-h-0 border-l border-border bg-background outline-none', className)}
       onFocusCapture={remember}
       onKeyDown={(event) => {
         if (event.key === 'Escape' && !event.defaultPrevented) onClose?.()

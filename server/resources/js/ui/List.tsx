@@ -9,6 +9,7 @@ import { useIsPhone } from './hooks/useMediaQuery'
 import { Menu, type MenuEntry } from './Menu'
 import { Icon, type LucideIcon } from './Icon'
 import { useListRow } from './listRows'
+import { useRowKeys } from './useRowKeys'
 import { cn } from './shadcn/utils'
 
 type ListProps = { children: ReactNode; label?: string; plain?: boolean; className?: string }
@@ -16,6 +17,7 @@ type ListProps = { children: ReactNode; label?: string; plain?: boolean; classNa
 export function List({ children, label, plain = false, className }: ListProps) {
   const listRef = useRef<HTMLUListElement>(null)
   useEvenLeads(listRef)
+  useRowKeys(listRef)
   return (
     <ul ref={listRef} data-slot="list" aria-label={label} className={cn('m-0 min-w-0 list-none divide-y divide-border p-0', !plain && 'overflow-hidden rounded-md border border-border bg-card', className)}>
       {children}
@@ -85,19 +87,19 @@ export function Item(props: ItemProps) {
   const row = useListRow(itemKey, name, pressable)
   const classes = cn('flex min-h-row min-w-0 grow basis-1/2 items-center gap-3 px-3 text-left text-sm text-foreground', single && 'min-w-0', stacks && '@max-lg/row:min-h-8', !stacks && !oneLine && (ends === null || endsWide) && AS_HIGH_AS_OTHERS, pressable && 'cursor-pointer no-underline outline-none focus-visible:ring-2 focus-visible:ring-ring/40 focus-visible:ring-inset', unread && 'font-medium', className)
   const main = onClick ? (
-    <button type="button" aria-current={selected ? 'true' : undefined} onClick={onClick} className={classes}>
+    <button type="button" data-row-stop aria-current={selected ? 'true' : undefined} onClick={onClick} className={classes}>
       {inner}
     </button>
   ) : href !== undefined && download ? (
-    <a href={href} download className={classes}>
+    <a href={href} data-row-stop download className={classes}>
       {inner}
     </a>
   ) : href !== undefined && isOutside(href) ? (
-    <OutsideLink href={href} className={classes}>
+    <OutsideLink href={href} data-row-stop className={classes}>
       {inner}
     </OutsideLink>
   ) : href !== undefined ? (
-    <Link href={href} aria-current={selected ? 'true' : undefined} className={classes}>
+    <Link href={href} data-row-stop aria-current={selected ? 'true' : undefined} className={classes}>
       {inner}
     </Link>
   ) : (
