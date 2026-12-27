@@ -51,7 +51,8 @@ fn probe(env: &Env, function: &str, args: Vec<Val>) -> Call {
 async fn bytes_across() {
     let which = std::env::var("CROSSING").unwrap();
     let env = Env::new().await;
-    let fill: &[&str] = &["fill", "16"];
+    let pieces = number("CROSSING_PIECES", 16).to_string();
+    let fill: &[&str] = &["fill", &pieces];
     let size = number("CROSSING_MIB", 8) * MIB;
     let steps = |steps: &[&[&str]]| env.invocation(NOTES, env.ada, MAIN, steps);
     let body = || Val::List(vec![Val::U8(7); size]);

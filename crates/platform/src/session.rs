@@ -9,7 +9,7 @@ use async_trait::async_trait;
 use crate::{
     access,
     blobs::wire::OpenBlobs,
-    capability::{Routed, Routes, Turn},
+    capability::{Rest, Routed, Routes, Turn},
     convert::{malformed, subject},
     fault, files, reading, unavailable,
 };
@@ -31,6 +31,7 @@ pub(crate) struct Session {
     blobs: OpenBlobs,
     routes: Routes,
     requests: u32,
+    answered: Option<Vec<u8>>,
 }
 
 impl Session {
@@ -64,6 +65,7 @@ impl Session {
             blobs: OpenBlobs::given(files),
             routes,
             requests: 0,
+            answered: None,
         }
     }
 }
@@ -76,8 +78,8 @@ pub(crate) fn name_of(interface: &str) -> &str {
 async fn run(
     routed: &dyn Routed,
     ready: &mut Ready,
-    (blobs, requests): (&mut OpenBlobs, &mut u32),
-    (function, args): (&str, &[Val]),
+    (blobs, requests, answered): (&mut OpenBlobs, &mut u32, &mut Option<Vec<u8>>),
+    (function, rest): (&str, Rest<'_>),
 ) -> Result<Option<Val>, Fault> {
     let mut turn = Turn {
         call: &ready.invocation,
@@ -85,8 +87,9 @@ async fn run(
         transaction: &mut ready.transaction,
         blobs,
         requests,
+        answered,
     };
-    routed.run(&mut turn, ready.read_only, function, args).await
+    routed.run(&mut turn, ready.read_only, function, rest).await
 }
 
 async fn admit(
@@ -111,14 +114,20 @@ impl PlatformSession for Session {
     async fn call(&mut self, request: PlatformRequest<'_>) -> Result<Option<Val>, Fault> {
         let ready = self.ready.as_mut().map_err(|_| unavailable())?;
         let (capabilities, invocation) = (&self.capabilities, &ready.invocation);
-        let PlatformRequest { function, args, .. } = request;
+        let PlatformRequest {
+            function,
+            args,
+            block,
+            ..
+        } = request;
         let interface = name_of(request.interface);
         let seen = &mut ready.files_seen_open;
         let place = (ready.zone.as_str(), seen);
         admit(capabilities, invocation, place, (interface, function, args)).await?;
         if let Some(routed) = self.routes.iter().find(|one| one.about().name == interface) {
-            let shared = (&mut self.blobs, &mut self.requests);
-            return run(routed.as_ref(), ready, shared, (function, args)).await;
+            let shared = (&mut self.blobs, &mut self.requests, &mut self.answered);
+            let carried = (function, Rest::of(args, block));
+            return run(routed.as_ref(), ready, shared, carried).await;
         }
         if ready.read_only && !reading::allows(interface, function) {
             return Err(Fault::new(FaultKind::Denied, ""));
@@ -138,6 +147,10 @@ impl PlatformSession for Session {
             }
             _ => Err(malformed()),
         }
+    }
+
+    fn take_block(&mut self) -> Option<Vec<u8>> {
+        self.answered.take()
     }
 
     fn holds_transaction(&self) -> bool {

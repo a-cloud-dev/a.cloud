@@ -41,7 +41,8 @@ impl Capability for Secrets {
                 Some(self.secrets.sign_jwt(asking, &name, &claims).await?.show())
             }
             SecretCall::Sign { name, content } => {
-                Some(self.keys.sign(asking, &name, content).await?.show())
+                *turn.answered = Some(self.keys.sign(asking, &name, content).await?);
+                None
             }
             SecretCall::PublicKey { name } => Some(self.keys.public(asking, &name).await?.show()),
         };

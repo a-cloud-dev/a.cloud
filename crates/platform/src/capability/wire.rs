@@ -4,6 +4,33 @@ use crate::convert::{amount, bytes, list, malformed, optional_value, subject, te
 
 pub(crate) trait Wire: Sized {
     fn read(value: &Val) -> Result<Self, Fault>;
+
+    fn take<'a>(rest: &mut Rest<'a>) -> Result<Self, Fault> {
+        Self::read(rest.args.next().ok_or_else(malformed)?)
+    }
+}
+
+pub(crate) struct Rest<'a> {
+    args: std::slice::Iter<'a, Val>,
+    block: Option<&'a [u8]>,
+}
+
+impl<'a> Rest<'a> {
+    pub(crate) fn of(args: &'a [Val], block: Option<&'a [u8]>) -> Self {
+        Self {
+            args: args.iter(),
+            block,
+        }
+    }
+
+    pub(crate) fn only(mut self) -> Option<&'a Val> {
+        let first = self.args.next()?;
+        self.spent().then_some(first)
+    }
+
+    pub(crate) fn spent(&mut self) -> bool {
+        self.args.next().is_none() && self.block.is_none()
+    }
 }
 
 pub(crate) trait Shown {
@@ -40,6 +67,13 @@ impl Shown for bool {
 impl Wire for Vec<u8> {
     fn read(value: &Val) -> Result<Self, Fault> {
         bytes(list(value)?)
+    }
+
+    fn take<'a>(rest: &mut Rest<'a>) -> Result<Self, Fault> {
+        match rest.block.take() {
+            Some(block) => Ok(block.to_vec()),
+            None => Self::read(rest.args.next().ok_or_else(malformed)?),
+        }
     }
 }
 
@@ -113,13 +147,18 @@ macro_rules! calls {
         impl crate::capability::Call for $name {
             fn read(
                 function: &str,
-                args: &[acloud_runtime::Val],
+                rest: crate::capability::Rest<'_>,
             ) -> Result<Self, acloud_runtime::Fault> {
-                match (function, args) {
-                    $(($function, [$($field),*]) => Ok(Self::$variant {
-                        $($field: <$kind as crate::capability::Wire>::read($field)?),*
-                    }),)*
-                    _ => Err(crate::convert::malformed()),
+                let mut rest = rest;
+                let call = match function {
+                    $($function => Self::$variant {
+                        $($field: <$kind as crate::capability::Wire>::take(&mut rest)?),*
+                    },)*
+                    _ => return Err(crate::convert::malformed()),
+                };
+                match rest.spent() {
+                    true => Ok(call),
+                    false => Err(crate::convert::malformed()),
                 }
             }
 

@@ -5,8 +5,17 @@ use crate::{
     limits::Limits,
 };
 
+const CONTAINER_BYTES: usize = 8;
+
 pub(crate) fn check(values: &[Val], limits: &Limits) -> Result<usize> {
+    check_with(values, None, limits)
+}
+
+pub(crate) fn check_with(values: &[Val], block: Option<&[u8]>, limits: &Limits) -> Result<usize> {
     let mut budget = limits.max_value_bytes;
+    if let Some(block) = block {
+        spend(&mut budget, CONTAINER_BYTES.saturating_add(block.len()))?;
+    }
     values
         .iter()
         .try_for_each(|value| measure(value, limits.max_value_depth, &mut budget))?;
