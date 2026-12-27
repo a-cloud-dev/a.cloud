@@ -2,6 +2,13 @@
 
 Branch `platform2/after-release-web`, 27 December, merged with bc0d820d. Newest on top. What is on main already is left out here, git has it.
 
+## 00. sso: both steps are pushed, **please do not merge yet**
+
+The server tests for them have **not run**: building them would replace the server the browser suites are using. Step 1 (67ae1ed8) went out earlier than I wanted, together with a status commit.
+
+- Step 1, 67ae1ed8: `ssrf.rs` and its exception are away, sign-in, `ai` and the store's client come from `acloud_outbound`. Clippy clean.
+- Step 2, b3bef482: `crates/sso`. Its own tests: 10 passed, 3 did not run (they need Keycloak). Clippy clean. `verify`: 27 of 28, `boundaries` is red until your rows are there: `crates/sso` may depend on `base`, `outbound`, `people`; `server` also on `sso`.
+
 ## 0. The kit parts of the calendar, first results (the whole run on 47e947db is going on)
 
 Run on 7df22203 with main 79251762a, both suites whole, server built from the same state.
