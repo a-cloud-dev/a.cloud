@@ -99,7 +99,7 @@ async fn shared_with(cloud: &Cloud, user: i64, name: &str) -> acloud_base::Resul
     Ok(file)
 }
 
-const NEWER: i64 = 210;
+const NEWER: i64 = 510;
 
 #[sqlx::test(migrations = "../core/migrations")]
 async fn a_key_finds_its_own_files_behind_any_number_of_newer_ones_elsewhere(pool: PgPool) {
@@ -121,8 +121,12 @@ async fn a_key_finds_its_own_files_behind_any_number_of_newer_ones_elsewhere(poo
     files.put(user, own).await.unwrap();
     let client = connect(&fixture, &token(&fixture, READ, &[docs]).await).await;
 
-    for tool in ["search_files", "find_photos"] {
-        let found = call(&client, tool, json!({"query": "lake"})).await;
+    for (tool, input) in [
+        ("search_files", json!({"query": "lake"})),
+        ("find_photos", json!({"query": "lake"})),
+        ("list_activity", json!({})),
+    ] {
+        let found = call(&client, tool, input).await;
         let found = found.structured_content.unwrap();
         assert_eq!(
             found["items"].as_array().unwrap().len(),

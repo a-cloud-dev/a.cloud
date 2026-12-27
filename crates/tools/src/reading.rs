@@ -9,7 +9,6 @@ use crate::untrusted;
 const DEFAULT_READ: i64 = 16 * 1024;
 const MAX_READ: i64 = 64 * 1024;
 const MAX_ITEMS: u16 = 200;
-const MOST_RECENT: u16 = 500;
 
 fn is_text(mime: &str, name: &str) -> bool {
     let by_name = [
@@ -106,17 +105,8 @@ pub async fn read_text(caller: &Caller<'_>, args: &Args<'_>) -> Outcome {
 }
 
 pub async fn activity(caller: &Caller<'_>, args: &Args<'_>) -> Outcome {
-    let limit = usize::from(args.limit(20, 50)?);
-    let recent = caller.listed(Of::Recent, MOST_RECENT).await?;
-    let mut items = Vec::new();
-    for entry in recent {
-        if items.len() >= limit {
-            break;
-        }
-        if caller.may_use(entry.node.id).await? {
-            items.push(describe(&entry));
-        }
-    }
+    let limit = args.limit(20, 50)?;
+    let items: Vec<_> = caller.changed(limit).await?.iter().map(describe).collect();
     Ok(Done {
         text: format!(
             "{} recently changed files. {}",
