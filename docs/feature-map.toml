@@ -3851,7 +3851,7 @@ area = "shell"
 title = "What a browser already has is not sent again, and a change to it shows on the next visit without a reload by hand"
 status = "done"
 endpoints = ["GET /home"]
-tests = ["server/tests/component_http/once.rs::what_a_browser_keeps_is_not_sent_again_and_access_is", "server/tests/component_http/once.rs::a_renamed_instance_shows_on_the_next_visit", "server/tests/component_http/once.rs::an_app_switched_off_leaves_the_list_on_the_next_visit", "server/tests/component_http/once.rs::a_right_taken_away_shows_on_the_next_visit"]
+tests = ["server/tests/component_http/once.rs::what_a_browser_keeps_is_not_sent_again_and_access_is", "server/tests/component_http/once.rs::a_renamed_instance_shows_on_the_next_visit", "server/tests/component_http/once.rs::a_change_is_answered_when_every_server_lists_the_apps_as_it_left_them", "server/tests/component_http/once.rs::an_app_switched_off_leaves_the_list_on_the_next_visit", "server/tests/component_http/once.rs::a_right_taken_away_shows_on_the_next_visit"]
 [feature.ui]
 route = "/home"
 control = "App switcher"
