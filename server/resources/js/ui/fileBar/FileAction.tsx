@@ -1,6 +1,7 @@
 import type { ComponentProps } from 'react'
 import { Button, IconButton, IconLink, Tip } from '../Button'
 import { Menu } from '../Menu'
+import { MenuArrow } from '../MenuButton'
 import { PLUGIN_ICON_GLYPHS } from '../pluginIcons'
 import { itemEntries, shownKeys, spokenKeys } from './entries'
 import { useFileValue, useFileValues, type BarAction, type BarTarget } from './state'
@@ -36,6 +37,7 @@ function WordButton({ action, count, ...rest }: WordProps) {
   return (
     <Button variant={action.variant ?? 'filled'} className={action.main ? 'ml-2' : undefined} icon={action.icon && PLUGIN_ICON_GLYPHS[action.icon]} href={rest.disabled ? undefined : action.href} target={action.target} {...rest}>
       {count ? `${action.label} ${count}` : action.label}
+      {action.items ? <MenuArrow quiet={action.variant === 'outlined'} /> : null}
     </Button>
   )
 }

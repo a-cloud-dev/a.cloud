@@ -94,7 +94,7 @@ function Schedule(props: ScheduleGridProps) {
     return (
       <ScheduleTextContext value={text}>
         <Gestures {...gestures}>
-          <EntryList days={days} today={today} items={items} emptyText={t('plugin.calendar.empty')} onOpen={openItem} onCheck={props.onCheck} onAction={props.onAction} />
+          <EntryList key={anchor} onEnd={props.onListEnd} days={days} today={today} items={items} emptyText={t('plugin.calendar.empty')} onOpen={openItem} onCheck={props.onCheck} onAction={props.onAction} />
         </Gestures>
       </ScheduleTextContext>
     )

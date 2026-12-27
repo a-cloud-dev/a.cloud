@@ -68,3 +68,9 @@ test('on a page the name of the app and the word of the main action go before th
   expect(isShort).toBe(true)
   expect([...holder.querySelectorAll('button')].map((button) => button.getAttribute('aria-label') ?? button.textContent)).toEqual(['Today', 'Week', 'New', 'More'])
 })
+
+test('only a word that opens a choice has the arrow', async () => {
+  await shown(4)
+  const signs = [...document.querySelectorAll('button')].filter((button) => button.textContent !== '').map((button) => [button.textContent, button.querySelectorAll('svg').length])
+  expect(signs).toEqual([['Today', 0], ['Week', 1]])
+})

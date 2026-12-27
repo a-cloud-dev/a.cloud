@@ -125,3 +125,29 @@ test('a year goes to paper with twelve months', async () => {
   expect(paper?.querySelectorAll('section')).toHaveLength(12)
   expect([...(paper?.querySelectorAll('.underline') ?? [])].map((found) => found.textContent)).toEqual(['17'])
 })
+
+test('a list names each month it goes on into', async () => {
+  const at = (id: string, date: string) => entry(id, { start: `${date}T08:00:00Z`, end: `${date}T09:00:00Z` })
+  const { container } = await shown([calendar({ view: 'list', days: 60, entries: [entry('a'), at('b', '2026-07-02'), at('c', '2026-07-03'), at('d', '2026-08-01')] })], '[data-occ="d"]')
+
+  expect([...container.querySelectorAll('li.sticky')].map((month) => month.textContent)).toEqual(['July 2026', 'August 2026'])
+})
+
+test('a list tells that its end comes into view, once for each length, also while it is empty', async () => {
+  const watched: Array<() => void> = []
+  vi.stubGlobal('IntersectionObserver', class {
+    constructor(seen: (entries: Array<{ isIntersecting: boolean }>) => void) {
+      watched.push(() => seen([{ isIntersecting: true }]))
+    }
+    observe() {}
+    disconnect() {}
+  })
+  const list = (days: number, entries: Json) => calendar({ view: 'list', days, entries }, ['end'])
+  const { sent, update } = await shown([list(14, [entry('a')])], '[data-occ="a"]')
+  await act(async () => watched.at(-1)?.())
+  await act(async () => update(list(28, [])))
+  await act(async () => watched.at(-1)?.())
+
+  expect(watched).toHaveLength(2)
+  expect(sent).toEqual([['end', null], ['end', null]])
+})

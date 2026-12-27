@@ -8,10 +8,10 @@ import { triggerDownload } from '@/http/download'
 import { urls } from '@/http/url'
 import { useT, type MessageKey } from '@/i18n'
 import { failureText } from '@/i18n/serverErrors'
-import { Button } from '@/ui/Button'
 import { Dialog } from '@/ui/Dialog'
 import { NameField } from '@/ui/NameField'
 import { Menu } from '@/ui/Menu'
+import { MenuButton } from '@/ui/MenuButton'
 import { useAsyncResult } from '@/ui/hooks/useAsyncResult'
 import { notifyFailure } from '@/ui/dom/signedOutNotice'
 import { notifyError } from '@/ui/dom/snackbar'
@@ -40,7 +40,7 @@ function Actions({ plugin, node, actions }: { plugin: string; node: number; acti
   return (
     <>
       <Menu
-        trigger={<Button variant="outlined">{t('plugin.file.actions')}</Button>}
+        trigger={<MenuButton>{t('plugin.file.actions')}</MenuButton>}
         entries={offered.map((action) => ({ id: action, label: t(KINDS[action].label), icon: KINDS[action].icon, onSelect: () => void run(action) }))}
       />
       {opened}
