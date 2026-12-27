@@ -2,6 +2,7 @@ mod artifacts;
 pub mod artwork;
 mod assets;
 mod audit;
+mod brotli_of;
 mod claims;
 mod earlier;
 mod error;
@@ -11,6 +12,7 @@ mod install;
 mod installed;
 mod interface;
 mod inventory;
+mod kept_encodings;
 mod left;
 mod live;
 mod model;
@@ -18,7 +20,6 @@ mod order;
 pub mod pages;
 mod permanent;
 mod permit;
-mod precompressed;
 pub mod registries;
 mod resolve;
 mod schema;
@@ -35,6 +36,7 @@ mod turn;
 pub use artifacts::{ComponentArtifact, ComponentStaging, Returned, Trust, stage, trust, trusts};
 pub use artwork::{INSTALLED_ARTWORK, release_day};
 pub use assets::{AssetVariant, LiveAsset, StoredAsset};
+pub use brotli_of::brotli_of;
 pub use claims::{PrincipalClaim, ServedPath, principal_claims};
 pub use earlier::{EARLIER_EDITION_SECONDS, EARLIER_EDITIONS};
 pub use error::ComponentError;
@@ -45,13 +47,13 @@ pub use inventory::{
     ComponentGrantRecord, InstalledComponent, approved, component_interface_offers, granted,
     releases, trusted,
 };
+pub use kept_encodings::{KeptEncoding, kept_encodings};
 pub use left::{FORGET, LeftData, forget, left_behind};
 pub use live::digest_of;
 pub use model::{InstalledPlugin, PluginArtwork, PluginRegistry, is_registry_key};
 pub use pages::{ComponentPage, ComponentPageRef, LivePage, page_versions};
 pub use permanent::{OpenPort, PermanentPart, permanent_parts};
 pub use permit::{Change, ComponentGrant, permit};
-pub use precompressed::{brotli_of, precompressed};
 pub use resolve::{
     ArtifactRef, BoundEdge, ComponentCandidate, ComponentEdge, ComponentImport, Graph,
     MAX_COMPONENT_DEPTH, MAX_COMPONENT_EDGES, MAX_COMPONENT_INTERFACES, MAX_COMPONENT_NODES,

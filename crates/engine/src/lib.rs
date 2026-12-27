@@ -4,6 +4,7 @@ mod audit;
 mod authority;
 mod badges;
 mod changes;
+mod compressed;
 mod engine;
 mod failure;
 mod flight;
@@ -32,6 +33,8 @@ pub use answer::{
     logo_address,
 };
 pub use changes::Changes;
+#[cfg(feature = "testing")]
+pub use compressed::{Compressed, compressed};
 pub use engine::Engine;
 use engine::State;
 pub use failure::Failure;
