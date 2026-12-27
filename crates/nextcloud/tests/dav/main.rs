@@ -31,6 +31,8 @@ mod put_get;
 #[cfg(test)]
 mod read_denied;
 #[cfg(test)]
+mod read_shares;
+#[cfg(test)]
 mod replicas;
 #[cfg(test)]
 mod search;
@@ -43,3 +45,5 @@ mod teams;
 mod trash;
 #[cfg(test)]
 mod tree_ops;
+#[cfg(test)]
+mod whole_files;

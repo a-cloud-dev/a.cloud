@@ -15,10 +15,13 @@ use tower::Service;
 
 use super::pace::Pace;
 
+const LEAST_TAKEN: usize = 1024;
+
 #[derive(Default)]
 struct Traffic {
     working: usize,
     awaiting_bodies: usize,
+    untaken: usize,
     reader: Option<Waker>,
 }
 
@@ -52,9 +55,19 @@ impl Gate {
         Working(self.clone())
     }
 
+    fn is_waiting_to_be_taken(&self) -> bool {
+        self.traffic().untaken > 0
+    }
+
+    fn untaken(&self) -> Untaken {
+        self.traffic().untaken += 1;
+        Untaken(self.clone())
+    }
+
     fn response_body(&self, body: Body) -> Body {
         Body::new(Sent {
             body,
+            untaken: self.untaken(),
             gate: self.clone(),
             producing: None,
         })
@@ -106,6 +119,25 @@ struct Working(Gate);
 impl Drop for Working {
     fn drop(&mut self) {
         self.0.change(|traffic| traffic.working -= 1);
+    }
+}
+
+struct Untaken(Gate);
+
+impl Drop for Untaken {
+    fn drop(&mut self) {
+        self.0.traffic().untaken -= 1;
+    }
+}
+
+struct Part {
+    bytes: Bytes,
+    _untaken: Untaken,
+}
+
+impl AsRef<[u8]> for Part {
+    fn as_ref(&self) -> &[u8] {
+        &self.bytes
     }
 }
 
@@ -187,6 +219,7 @@ where
 
 struct Sent {
     body: Body,
+    untaken: Untaken,
     gate: Gate,
     producing: Option<Working>,
 }
@@ -205,7 +238,15 @@ impl HttpBody for Sent {
         } else if self.producing.is_none() {
             self.producing = Some(self.gate.work());
         }
-        polled
+        let gate = self.untaken.0.clone();
+        polled.map_ok(|frame| {
+            frame.map_data(|bytes| {
+                Bytes::from_owner(Part {
+                    bytes,
+                    _untaken: gate.untaken(),
+                })
+            })
+        })
     }
 
     fn is_end_stream(&self) -> bool {
@@ -222,6 +263,7 @@ pub(super) struct IdleReads<S> {
     gate: Gate,
     limit: Duration,
     silent_since: Option<Pin<Box<Sleep>>>,
+    moved: usize,
 }
 
 impl<S> IdleReads<S> {
@@ -231,14 +273,22 @@ impl<S> IdleReads<S> {
             gate,
             limit,
             silent_since: None,
+            moved: 0,
         }
     }
-}
 
-impl<S> IdleReads<S> {
-    fn restart_the_clock(&mut self, written: &Poll<Result<usize>>) {
-        let has_taken = matches!(written, Poll::Ready(Ok(taken)) if *taken > 0);
-        if let Some(timer) = self.silent_since.as_mut().filter(|_| has_taken) {
+    fn count(&mut self, bytes: usize) {
+        self.moved = self.moved.saturating_add(bytes);
+        let enough = if self.gate.is_waiting_to_be_taken() {
+            LEAST_TAKEN
+        } else {
+            1
+        };
+        if self.moved < enough {
+            return;
+        }
+        self.moved = 0;
+        if let Some(timer) = self.silent_since.as_mut() {
             timer
                 .as_mut()
                 .reset(tokio::time::Instant::now() + self.limit);
@@ -252,9 +302,15 @@ impl<S: AsyncRead + Unpin> AsyncRead for IdleReads<S> {
         context: &mut Context<'_>,
         buffer: &mut ReadBuf<'_>,
     ) -> Poll<Result<()>> {
+        let before = buffer.filled().len();
         let read = Pin::new(&mut self.inner).poll_read(context, buffer);
-        if read.is_ready() || !self.gate.is_waiting_for_the_client(context) {
+        if read.is_ready() {
+            self.count(buffer.filled().len() - before);
+            return read;
+        }
+        if !self.gate.is_waiting_for_the_client(context) {
             self.silent_since = None;
+            self.moved = 0;
             return read;
         }
         let limit = self.limit;
@@ -275,7 +331,9 @@ impl<S: AsyncWrite + Unpin> AsyncWrite for IdleReads<S> {
         bytes: &[u8],
     ) -> Poll<Result<usize>> {
         let written = Pin::new(&mut self.inner).poll_write(context, bytes);
-        self.restart_the_clock(&written);
+        if let Poll::Ready(Ok(taken)) = &written {
+            self.count(*taken);
+        }
         written
     }
 
@@ -285,7 +343,9 @@ impl<S: AsyncWrite + Unpin> AsyncWrite for IdleReads<S> {
         slices: &[IoSlice<'_>],
     ) -> Poll<Result<usize>> {
         let written = Pin::new(&mut self.inner).poll_write_vectored(context, slices);
-        self.restart_the_clock(&written);
+        if let Poll::Ready(Ok(taken)) = &written {
+            self.count(*taken);
+        }
         written
     }
 

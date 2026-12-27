@@ -169,15 +169,15 @@ for (const width of [320, 375, 768, 1024, 1440, 1920]) {
   })
 }
 
-test('on a phone everything else stands in one menu', async ({ page }) => {
+test('on a phone undo stays and everything else stands in one menu', async ({ page }) => {
   await page.setViewportSize({ width: 375, height: 800 })
   await page.goto(LETTER)
   await letter(page).click()
   await page.keyboard.type('Dear')
-  await bar(page).getByRole('button', { name: 'More', exact: true }).click()
-  await page.getByRole('menuitem', { name: 'Undo' }).click()
+  await bar(page).getByRole('button', { name: 'Undo' }).click()
   await expect(letter(page)).toHaveText('Dea')
   await bar(page).getByRole('button', { name: 'More', exact: true }).click()
+  await expect(page.getByRole('menuitem', { name: 'Redo' })).toBeVisible()
   await page.getByRole('menuitem', { name: /Notifications/ }).click()
   await expect(page.getByRole('heading', { name: 'Notifications' })).toBeVisible()
   await expect(page.getByRole('navigation', { name: 'Primary navigation' })).toHaveCount(0)

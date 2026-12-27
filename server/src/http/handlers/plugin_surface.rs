@@ -1,3 +1,5 @@
+use crate::http::handlers::file_content::share_of;
+use acloud_rights::zones::ClientAddress;
 use std::sync::LazyLock;
 
 use acloud_apps::{
@@ -204,7 +206,9 @@ async fn serve(
         None => (asset.blob_hash, asset.size, "identity"),
     };
     let size = u64::try_from(size).unwrap_or(0);
-    let bytes = cloud.blobs.read(&blob, 0..size).await?;
+    let address = request.extension::<ClientAddress>().cloned();
+    let share = share_of(cloud, address.map(Extension));
+    let bytes = cloud.blobs.read_for(share, &blob, 0..size).await?;
     let mut response = answer(
         Body::from_stream(bytes),
         &[

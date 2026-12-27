@@ -18,6 +18,7 @@ import { TabLinks } from '@/ui/kit/TabLinks'
 import { Page, PageWidth } from '@/ui/Page'
 import { Tabs } from '@/ui/Tabs'
 import { PLUGIN_ICON_GLYPHS } from '@/ui/pluginIcons'
+import { useChoices } from './actions.tsx'
 import { sends, type NodeOf, type PartProps } from './part.ts'
 import type { Session } from './session.ts'
 import { Filled, OwnHeading } from './named.ts'
@@ -148,8 +149,11 @@ export function NavSectionPart({ session, node, children }: PartProps<'NavSectio
 }
 
 export function NavActionPart({ session, node }: PartProps<'NavAction'>) {
+  const { props, events } = node
   const run = sends(session, node)('press')
-  useAppPrimary(run ? { label: node.props.label, icon: PLUGIN_ICON_GLYPHS[node.props.icon ?? 'plus'], run } : null)
+  const choices = useChoices(session, node, props.items)
+  const entries = props.items && events.includes('choose') ? choices : undefined
+  useAppPrimary(run || entries ? { label: props.label, icon: PLUGIN_ICON_GLYPHS[props.icon ?? 'plus'], run, entries } : null, entries && JSON.stringify(props.items))
   return null
 }
 

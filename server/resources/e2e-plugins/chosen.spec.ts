@@ -83,7 +83,7 @@ test('a panel in the bar never goes into the menu, and room that comes back is u
 test('Files has the same bar, and on a phone everything stays reachable', async ({ page }) => {
   await page.setViewportSize({ width: 320, height: 700 })
   await page.goto('/files')
-  await page.getByRole('row').filter({ hasText: '.' }).last().click({ modifiers: ['Control'] })
+  await page.getByRole('row').filter({ hasText: '.' }).last().click({ modifiers: ['ControlOrMeta'] })
   await expect(bar(page).getByRole('status')).toHaveText('1 selected')
   await expect(bar(page).getByRole('button', { name: 'Share' })).toBeVisible()
   const box = await bar(page).boundingBox()
