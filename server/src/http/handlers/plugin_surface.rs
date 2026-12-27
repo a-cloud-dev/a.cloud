@@ -8,7 +8,7 @@ use acloud_core::Cloud;
 use acloud_runtime::{Caller, Error as RuntimeError};
 use axum::Extension;
 use axum::body::Body;
-use base64::{Engine, engine::general_purpose::STANDARD};
+use base64::{Engine as _, engine::general_purpose::STANDARD};
 use laravel::http::StatusCode;
 use laravel::http::header::{self, HeaderName, HeaderValue};
 use laravel::prelude::*;
@@ -21,7 +21,7 @@ use crate::http::middleware::precompressed::accepted;
 use crate::http::middleware::zone::{ResolvedZone, resolve_request_trust};
 use crate::http::{Failure, Result};
 use crate::services::catalog::SEAL;
-use crate::services::component_runtime::{ComponentRuntime, RuntimeFailure};
+use crate::services::component_runtime::{Engine, RuntimeFailure};
 use crate::support::{Account, surface_pass};
 
 const PUBLIC: &str = "public, max-age=31536000, immutable";
@@ -54,7 +54,7 @@ fn app_key() -> Result<String> {
     })
 }
 
-async fn require_right(runtime: &ComponentRuntime, plugin: &str, caller: &Caller) -> Result<()> {
+async fn require_right(runtime: &Engine, plugin: &str, caller: &Caller) -> Result<()> {
     let flight = runtime.flight().await.map_err(runtime_failure)?;
     match flight.open_page(plugin, caller).await {
         Ok(_) => Ok(()),
@@ -68,7 +68,7 @@ pub(crate) async fn document(
     Extension(zone): Extension<ResolvedZone>,
     Params((plugin, digest, surface)): Params<(String, String, String)>,
     cloud: Inject<Cloud>,
-    runtime: Inject<ComponentRuntime>,
+    runtime: Inject<Engine>,
     request: Request,
 ) -> Result<Response> {
     require_right(&runtime, &plugin, &caller(&account, &zone)).await?;
@@ -112,7 +112,7 @@ pub(crate) async fn file(
     Extension(zone): Extension<ResolvedZone>,
     Params((plugin, digest, path)): Params<(String, String, String)>,
     cloud: Inject<Cloud>,
-    runtime: Inject<ComponentRuntime>,
+    runtime: Inject<Engine>,
     request: Request,
 ) -> Result<Response> {
     require_right(&runtime, &plugin, &caller(&account, &zone)).await?;
@@ -132,7 +132,7 @@ pub(crate) async fn file(
 pub(crate) async fn asset(
     Params((plugin, digest, folder, path)): Params<(String, String, String, String)>,
     cloud: Inject<Cloud>,
-    runtime: Inject<ComponentRuntime>,
+    runtime: Inject<Engine>,
     request: Request,
 ) -> Result<Response> {
     let (folder, pass) = surface_pass::split(&folder);

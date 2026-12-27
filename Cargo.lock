@@ -20,6 +20,7 @@ dependencies = [
  "acloud-catalog",
  "acloud-core",
  "acloud-embed",
+ "acloud-engine",
  "acloud-extract",
  "acloud-files",
  "acloud-mail",
@@ -38,7 +39,6 @@ dependencies = [
  "acloud-store",
  "acloud-tools",
  "anyhow",
- "arc-swap",
  "async-trait",
  "axum",
  "base64 0.23.1",
@@ -66,7 +66,6 @@ dependencies = [
  "rlimit",
  "rmcp",
  "rustls",
- "rustls-webpki",
  "serde",
  "serde_json",
  "sha2 0.10.9",
@@ -85,7 +84,6 @@ dependencies = [
  "webauthn-authenticator-rs",
  "webauthn-rs",
  "wit-component",
- "x509-parser",
  "zip",
 ]
 
@@ -108,6 +106,9 @@ dependencies = [
  "acloud-people",
  "acloud-rights",
  "acloud-store",
+ "blake3",
+ "brotli 8.0.4",
+ "bytes",
  "jiff 1.1.1",
  "semver",
  "serde",
@@ -224,6 +225,37 @@ dependencies = [
  "tokio",
  "tracing",
  "ureq",
+]
+
+[[package]]
+name = "acloud-engine"
+version = "0.7.1"
+dependencies = [
+ "acloud-apps",
+ "acloud-base",
+ "acloud-core",
+ "acloud-people",
+ "acloud-platform",
+ "acloud-plugins",
+ "acloud-rights",
+ "acloud-runtime",
+ "acloud-store",
+ "arc-swap",
+ "async-trait",
+ "blake3",
+ "bytes",
+ "futures-util",
+ "rcgen",
+ "rustls",
+ "rustls-webpki",
+ "serde",
+ "serde_json",
+ "thiserror 2.0.21",
+ "tokio",
+ "tokio-util",
+ "tracing",
+ "url",
+ "x509-parser",
 ]
 
 [[package]]

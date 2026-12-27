@@ -8,9 +8,9 @@ use laravel::validation::ValidRequest;
 
 use crate::http::handlers::admin_component_views as views;
 use crate::http::{Failure, Result};
-use crate::services::component_runtime::{ComponentRuntime, Switch, Target};
+use crate::services::component_runtime::{Engine, Switch, Target};
 use crate::support::Account;
-use crate::support::by;
+use crate::support::by::{self, Operator};
 
 #[laravel::input]
 #[validate(authenticated)]
@@ -229,7 +229,7 @@ pub(crate) async fn grant(
 
 pub(crate) async fn activate(
     Authenticated(account): Authenticated<Account>,
-    runtime: Inject<ComponentRuntime>,
+    runtime: Inject<Engine>,
     input: ValidRequest<ActivateInput>,
 ) -> Result<Redirect> {
     let (input, arrived) = input.into_parts();
@@ -238,14 +238,13 @@ pub(crate) async fn activate(
         target: Target::Artifacts(artifacts(input.artifacts)),
         expected_revision: input.expected_revision,
         cutover: cutover(input.cutover.as_deref())?,
-        operator,
     };
-    apply(&runtime, switch).await
+    apply(&runtime, operator, switch).await
 }
 
 pub(crate) async fn rollback(
     Authenticated(account): Authenticated<Account>,
-    runtime: Inject<ComponentRuntime>,
+    runtime: Inject<Engine>,
     input: ValidRequest<RollbackInput>,
 ) -> Result<Redirect> {
     let (input, arrived) = input.into_parts();
@@ -254,14 +253,14 @@ pub(crate) async fn rollback(
         target: Target::Earlier(input.generation),
         expected_revision: input.expected_revision,
         cutover: cutover(input.cutover.as_deref())?,
-        operator,
     };
-    apply(&runtime, switch).await
+    apply(&runtime, operator, switch).await
 }
 
-async fn apply(runtime: &ComponentRuntime, switch: Switch) -> Result<Redirect> {
-    let flight = runtime.flight().await.map_err(views::runtime_failure)?;
-    flight
+async fn apply(runtime: &Engine, operator: Operator, switch: Switch) -> Result<Redirect> {
+    let changes = runtime.changes(operator).await;
+    changes
+        .map_err(views::runtime_failure)?
         .switch(switch)
         .await
         .map_err(views::runtime_failure)?;

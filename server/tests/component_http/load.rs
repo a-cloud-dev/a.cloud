@@ -1,5 +1,6 @@
-use std::time::{Duration, Instant};
+use std::time::Instant;
 
+use acloud_engine::Engine;
 use futures_util::future::join_all;
 
 use crate::component_http::world::{self, World};
@@ -7,11 +8,31 @@ use crate::support;
 
 const USERS: usize = 8;
 const CALLS_EACH: usize = 6;
+const ATTEMPTS: usize = 5;
 
-async fn running(world: &World) -> u64 {
-    world.status().await["runningCalls"]
-        .as_u64()
-        .expect("running calls")
+async fn running(world: &World) -> usize {
+    let engine = world.app.resolve::<Engine>().await;
+    engine.status().await.expect("a status").stats.running_calls
+}
+
+async fn seen_running(world: &World) {
+    while running(world).await == 0 {}
+}
+
+async fn spinning(world: &World) -> impl Future<Output = (u16, String)> {
+    let mut seen = None;
+    for _ in 0..ATTEMPTS {
+        let mut call = Box::pin(world.call("spin"));
+        let is_running = tokio::select! {
+            () = seen_running(world) => true,
+            _ = &mut call => false,
+        };
+        if is_running {
+            seen = Some(call);
+            break;
+        }
+    }
+    seen.expect("the spinning call ended every time before it was seen running")
 }
 
 #[tokio::test(flavor = "multi_thread")]
@@ -44,28 +65,28 @@ async fn many_users_in_parallel_leave_no_store_behind() {
 #[tokio::test(flavor = "multi_thread")]
 async fn a_dropped_request_cancels_the_call() {
     let (world, _) = World::serving().await;
+    assert_eq!(world.call("spin").await.0, 502);
     let started = Instant::now();
     assert_eq!(world.call("spin").await.0, 502);
     let full = started.elapsed();
 
-    let dropped = tokio::time::timeout(full / 5, world.call("spin")).await;
+    drop(spinning(&world).await);
     let cancelled = Instant::now();
 
-    assert!(dropped.is_err());
-    while running(&world).await != 0 {
-        assert!(cancelled.elapsed() < full / 2, "the call kept running");
-        tokio::time::sleep(Duration::from_millis(5)).await;
-    }
+    let asked = loop {
+        let asked = cancelled.elapsed();
+        if running(&world).await == 0 {
+            break asked;
+        }
+    };
+    assert!(asked < full / 2, "the call kept running");
 }
 
 #[tokio::test(flavor = "multi_thread")]
 async fn shutdown_drains_running_calls_and_refuses_late_ones() {
     let (world, _) = World::serving().await;
-    let call = world.call("spin");
+    let call = spinning(&world).await;
     let stop = async {
-        while running(&world).await == 0 {
-            tokio::time::sleep(Duration::from_millis(5)).await;
-        }
         app::testing::stop_component_runtime(&world.app)
             .await
             .expect("stop");

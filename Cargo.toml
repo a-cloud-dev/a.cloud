@@ -19,6 +19,7 @@ acloud-people = { path = "crates/people" }
 acloud-catalog = { path = "crates/catalog" }
 acloud-core = { path = "crates/core" }
 acloud-embed = { path = "crates/embed" }
+acloud-engine = { path = "crates/engine" }
 acloud-extract = { path = "crates/extract" }
 acloud-files = { path = "crates/files" }
 acloud-mail = { path = "crates/mail" }

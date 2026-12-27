@@ -1,7 +1,7 @@
 use std::sync::LazyLock;
 
 use axum::Extension;
-use base64::{Engine, engine::general_purpose::STANDARD};
+use base64::{Engine as _, engine::general_purpose::STANDARD};
 use laravel::http::StatusCode;
 use laravel::http::header::{self, HeaderName, HeaderValue};
 use laravel::prelude::*;
@@ -12,7 +12,7 @@ use crate::http::handlers::plugin_api;
 use crate::http::middleware::precompressed::accepted;
 use crate::http::middleware::zone::ResolvedZone;
 use crate::http::{Failure, Result};
-use crate::services::component_runtime::ComponentRuntime;
+use crate::services::component_runtime::Engine;
 use crate::support::{Account, bundle_encodings};
 
 const LAUNCHER: &str = include_str!("../../../resources/js/remote/realm/launcher.js");
@@ -55,7 +55,7 @@ pub(crate) async fn bundle(
     Authenticated(account): Authenticated<Account>,
     Extension(zone): Extension<ResolvedZone>,
     Params((plugin, file)): Params<(String, String)>,
-    runtime: Inject<ComponentRuntime>,
+    runtime: Inject<Engine>,
     request: Request,
 ) -> Result<Response> {
     let digest = file

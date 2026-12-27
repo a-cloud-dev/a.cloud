@@ -12,6 +12,9 @@ acloud-files.workspace = true
 acloud-people.workspace = true
 acloud-rights.workspace = true
 acloud-store.workspace = true
+blake3.workspace = true
+brotli = "8"
+bytes.workspace = true
 jiff = { version = "1.1", default-features = false, features = ["std", "tzdb-bundle-always"] }
 semver = "1.0"
 serde.workspace = true

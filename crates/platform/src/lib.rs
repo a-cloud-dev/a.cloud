@@ -63,7 +63,7 @@ pub use live::{
     RoomEvent, RoomNotice, now_millis,
 };
 pub use log::{Level, LogLine};
-pub use mail_submission::OutgoingMail;
+pub use mail_submission::{OutgoingMail, fail_overdue_mail};
 pub use notifications::{Notice, Notices};
 pub use purge::purge_app;
 pub use search::finding::FoundEntry;

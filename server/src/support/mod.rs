@@ -17,7 +17,6 @@ pub mod notification_feed;
 pub mod picking;
 pub mod places;
 pub mod plugin_page;
-pub(crate) mod precompressed;
 pub mod props;
 pub mod retention;
 pub mod search_views;

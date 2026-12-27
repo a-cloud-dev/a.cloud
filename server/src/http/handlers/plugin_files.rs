@@ -21,7 +21,7 @@ use crate::http::handlers::plugin_api::{caller, refuse_other_sites};
 use crate::http::handlers::plugin_drive;
 use crate::http::middleware::zone::ResolvedZone;
 use crate::http::{Failure, Result};
-use crate::services::component_runtime::{ComponentRuntime, Flight};
+use crate::services::component_runtime::{Engine, Flight};
 use crate::support::Account;
 use crate::support::content::{self, Stored};
 use crate::support::plugin_page::{Presentation, ShownFile, Source};
@@ -198,7 +198,7 @@ pub(super) fn path_of(url: &str) -> Result<String> {
 
 pub(super) async fn opened(plugin: &str, caller: &Caller) -> Result<(Inject<Cloud>, Flight)> {
     let cloud = laravel::resolve::<Cloud>().await?;
-    let runtime = laravel::resolve::<ComponentRuntime>().await?;
+    let runtime = laravel::resolve::<Engine>().await?;
     let flight = runtime.flight().await.map_err(runtime_failure)?;
     flight
         .open_page(plugin, caller)
