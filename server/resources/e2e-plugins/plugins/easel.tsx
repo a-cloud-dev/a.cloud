@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react'
 import { AppHeader, Button, Checkbox, definePlugin, Dialog, DockWindow, FileBar, IconButton, List, ListItem, NavItem, NavSection, Page, Ribbon, Row, Spacer, StatusChip, Surface, Tag, Text, TextField, useShared, useSurface, useVisit } from '@a-cloud/ui'
 import { Shared } from './access.tsx'
+import { Answered } from './reactions.tsx'
 import { Both, Chosen } from './chosenRows.tsx'
 
 type Props = { surface: string; sink: string; core: string }
@@ -206,4 +207,4 @@ function Looks() {
   )
 }
 
-definePlugin({ views: { Easel, Whole, Looks, Chosen, Both, Shared, Timer, Letter, Styles, Sheet, Year }, windows: Tea })
+definePlugin({ views: { Easel, Whole, Looks, Chosen, Both, Shared, Answered, Timer, Letter, Styles, Sheet, Year }, windows: Tea })

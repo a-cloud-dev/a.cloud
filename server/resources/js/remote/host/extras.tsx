@@ -7,11 +7,12 @@ import { Seen } from '@/ui/Seen'
 import { UploadField } from '@/ui/UploadField'
 import { DropArea } from '@/ui/DropArea'
 import { filesAddress } from './filesAddress.ts'
-import { RemoteAccess } from './lazyParts.tsx'
+import { RemoteNameField } from './lateParts.ts'
+import { RemoteAccess, RemoteReactions } from './lazyParts.tsx'
 import { sends, usePageFiles, type PartProps } from './part.ts'
 import { fileAddress, type Session } from './session.ts'
 
-type Extra = 'Access' | 'DropArea' | 'FileField' | 'Image' | 'FileLink' | 'WhenVisible' | 'Hotkey' | 'Popover'
+type Extra = 'Access' | 'Reactions' | 'NameField' | 'DropArea' | 'FileField' | 'Image' | 'FileLink' | 'WhenVisible' | 'Hotkey' | 'Popover'
 
 function RemoteHotkey({ session, node }: PartProps<'Hotkey'>) {
   const { keys, label, group } = node.props
@@ -30,6 +31,10 @@ export function RemoteExtra({ session, node, children }: PartProps<Extra>): Reac
   switch (node.type) {
     case 'Access':
       return <RemoteAccess session={session} node={node} />
+    case 'Reactions':
+      return <RemoteReactions session={session} node={node} />
+    case 'NameField':
+      return <RemoteNameField session={session} node={node} />
     case 'DropArea':
       return (
         <DropArea

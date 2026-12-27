@@ -72,6 +72,14 @@ describe('a surface host', () => {
     expect(handlers.ask).toHaveBeenCalledWith(expect.objectContaining({ label: 'Appointment' }))
   })
 
+  test('answers with the emoji a person picked', async () => {
+    const { frame, handlers } = opened()
+
+    frame.postMessage({ t: 'emoji', id: 1, anchor: { x: 1, y: 2, width: 0, height: 0 }, keyboard: false })
+
+    await vi.waitFor(() => expect(handlers.ask).toHaveBeenCalledWith(expect.objectContaining({ t: 'emoji' })))
+  })
+
   test('takes a dialog with sections, columns and tabs as the kit writes it', async () => {
     const { frame, handlers } = opened()
     const fields = { size: section('Size', { width: number('Width', { unit: 'mm', least: 1, most: 9, step: 0.5, value: null }) }), fill: colour('Fill', { none: 'No fill' }), font: text('Font', { suggestions: ['Inter'] }) }

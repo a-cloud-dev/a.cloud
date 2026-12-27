@@ -1763,6 +1763,22 @@ route = "/apps/{plugin}"
 control = "Bar for chosen things in a surface of an app"
 
 [[feature]]
+id = "plugins.reactions"
+area = "plugins"
+title = "People answer a thing of an app with an emoji; pages and surfaces open the same picker with its search"
+status = "done"
+endpoints = ["GET /apps/{plugin}"]
+tests = [
+  "server/resources/e2e-plugins/emoji.spec.ts::people react to a thing of an app with any emoji of the one picker",
+  "server/resources/e2e-plugins/emoji.spec.ts::the arrows walk through the picker",
+  "server/resources/e2e-plugins/emoji.spec.ts::a surface opens the same picker and gets the sign and the focus back",
+  "server/resources/js/ui/emoji/findSigns.test.ts::a sign is found by its name in either language and by its short name",
+]
+[feature.ui]
+route = "/apps/{plugin}"
+control = "Reactions of an app and the emoji picker"
+
+[[feature]]
 id = "plugins.surfaces"
 area = "plugins"
 title = "A page of an app draws an editor or a canvas itself in an area that reaches neither the cloud nor the network"
