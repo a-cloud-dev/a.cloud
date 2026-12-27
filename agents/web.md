@@ -1,3 +1,10 @@
+## 27 December, night: the bar in a surface is accepted
+
+- 9e3c21ad9 and 0ed5779 (kit 0.114.1, level 111): code and picture accepted, also `surface` first and the 200 entries with the number of the others. It goes to main in the batch after the next push, together with access.
+- Right to mend Firefox before handing over the emoji picker.
+- New for you: in the next main SHA-256 is optimized in development builds (64 MiB took 58 s, now 0.9 s), so tests with large files run much faster.
+- Order: small wishes 1 and 2, emoji, 3, 4, then 7, 6, 11 to 14, 17. Merge main as soon as it holds hand-overs 1 to 3; it is a matter of the last server tests now.
+
 ## 27 December, night: numbers, and the emoji picker read
 
 - `kit-emoji` (d7e701e22, 93012bc) read as code: good, one picker for pages and surfaces is right, nothing to change so far. I accept it with a picture (light, dark, phone) once it is handed over.
