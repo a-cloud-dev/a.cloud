@@ -14,7 +14,7 @@ type Barred = Extract<TreeNode, { type: 'Button' | 'IconButton' | 'Menu' }>
 type Header = Extract<TreeNode, { type: 'AppHeader' }>
 type Told = { action: BarAction; values: [string, FileBarValue][]; run: Map<string, () => void> }
 
-const isBarred = (node: TreeNode): node is Barred => node.type === 'Button' || node.type === 'IconButton' || node.type === 'Menu'
+export const isBarred = (node: TreeNode): node is Barred => node.type === 'Button' || node.type === 'IconButton' || node.type === 'Menu'
 
 export function barredOf(session: Session, header: Header | undefined, { phone, fill }: { phone: boolean; fill: boolean }): { start: Barred[]; end: Barred[] } {
   const nodes = (header?.children ?? []).flatMap((child) => (typeof child === 'number' ? (session.node(child) ?? []) : []))
@@ -24,7 +24,7 @@ export function barredOf(session: Session, header: Header | undefined, { phone, 
 
 const value = (disabled: boolean | undefined, pressed?: boolean, count?: number): FileBarValue => ({ ...(disabled && { disabled }), ...(pressed !== undefined && { pressed }), ...(count && { count }) })
 
-function useTold(session: Session) {
+export function useTold(session: Session) {
   const copy = useCopy(session)
   const isUploading = useSyncExternalStore(session.uploads.subscribe, session.uploads.count) > 0
   return (node: Barred): Told => {
