@@ -10,33 +10,41 @@ use acloud_base::secret::{random_token, unix_now};
 use acloud_base::{Error, Result};
 
 const GONE_AFTER_SECONDS: i64 = 45;
+const LAST_WORDS_WITHIN_SECONDS: i64 = 10;
 
-const EXPIRE: &str = "DELETE FROM plugin_live_members WHERE seen_at < $1
-    RETURNING member, tenant, plugin_id, kind, resource_id";
+const EXPIRE: &str = "WITH expired AS (
+    DELETE FROM plugin_live_members WHERE seen_at < $1 OR left_at < $2 RETURNING *)
+    SELECT member, tenant, plugin_id, kind, resource_id FROM expired WHERE left_at IS NULL";
 const JOIN: &str = "INSERT INTO plugin_live_members
     (member, stream, tenant, plugin_id, kind, resource_id, person, digest, seen_at)
     VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9)";
 const ONE_AT_A_TIME: &str = "SELECT pg_advisory_xact_lock(hashtextextended($1, 0))";
 const TAKEN: &str = "SELECT
-    (SELECT count(*) FROM plugin_live_members WHERE person = $1 AND seen_at >= $7),
-    (SELECT count(*) FROM plugin_live_members WHERE stream = $2 AND seen_at >= $7),
+    (SELECT count(*) FROM plugin_live_members
+      WHERE person = $1 AND seen_at >= $7 AND left_at IS NULL),
+    (SELECT count(*) FROM plugin_live_members
+      WHERE stream = $2 AND seen_at >= $7 AND left_at IS NULL),
     count(*), count(*) FILTER (WHERE person = $1)
     FROM plugin_live_members WHERE tenant = $3 AND plugin_id = $4
-      AND kind = $5 AND resource_id = $6 AND seen_at >= $7";
+      AND kind = $5 AND resource_id = $6 AND seen_at >= $7 AND left_at IS NULL";
 const LEAVE: &str = "DELETE FROM plugin_live_members WHERE member = $1 AND person = $2
     RETURNING member, tenant, plugin_id, kind, resource_id";
-const DROP_STREAM: &str = "DELETE FROM plugin_live_members WHERE stream = $1
+const BREAK_OFF: &str = "UPDATE plugin_live_members SET left_at = $2
+    WHERE stream = $1 AND left_at IS NULL
     RETURNING member, tenant, plugin_id, kind, resource_id";
-const SEEN: &str = "UPDATE plugin_live_members SET seen_at = $2 WHERE member = $1";
+const SEEN: &str = "UPDATE plugin_live_members SET seen_at = $2
+    WHERE member = $1 AND left_at IS NULL";
 const PRESENCE: &str = "UPDATE plugin_live_members SET state = $6, seen_at = $7
-    WHERE tenant = $1 AND plugin_id = $2 AND kind = $3 AND resource_id = $4 AND member = $5";
+    WHERE tenant = $1 AND plugin_id = $2 AND kind = $3 AND resource_id = $4 AND member = $5
+      AND left_at IS NULL";
 const ROSTER: &str = "SELECT m.member, m.stream, m.person, m.digest, m.state,
     coalesce(nullif(u.display_name, ''), u.username) AS name
     FROM plugin_live_members m JOIN users u ON u.id = m.person
     WHERE m.tenant = $1 AND m.plugin_id = $2 AND m.kind = $3 AND m.resource_id = $4
+      AND m.left_at IS NULL
     ORDER BY m.member";
 const MEMBER: &str = "SELECT person, digest, tenant, plugin_id, kind, resource_id
-    FROM plugin_live_members WHERE member = $1";
+    FROM plugin_live_members WHERE member = $1 AND (left_at IS NULL OR left_at >= $2)";
 
 #[derive(Clone, Debug, PartialEq, Eq, sqlx::FromRow)]
 pub struct LiveMember {
@@ -144,8 +152,9 @@ impl LiveRooms {
     }
 
     pub async fn drop_stream(&self, stream: &str) -> Result<()> {
-        let left: Vec<Left> = sqlx::query_as(DROP_STREAM)
+        let left: Vec<Left> = sqlx::query_as(BREAK_OFF)
             .bind(stream)
+            .bind(unix_now())
             .fetch_all(&self.db)
             .await?;
         self.gone(left).await
@@ -154,6 +163,7 @@ impl LiveRooms {
     pub async fn expire(&self) -> Result<()> {
         let left: Vec<Left> = sqlx::query_as(EXPIRE)
             .bind(unix_now() - GONE_AFTER_SECONDS)
+            .bind(unix_now() - LAST_WORDS_WITHIN_SECONDS)
             .fetch_all(&self.db)
             .await?;
         self.gone(left).await
@@ -219,8 +229,18 @@ impl LiveRooms {
     }
 
     pub async fn member(&self, member: &str) -> Result<Option<Membership>> {
+        self.seat(member, i64::MAX).await
+    }
+
+    pub async fn writer(&self, member: &str) -> Result<Option<Membership>> {
+        self.seat(member, unix_now() - LAST_WORDS_WITHIN_SECONDS)
+            .await
+    }
+
+    async fn seat(&self, member: &str, left_since: i64) -> Result<Option<Membership>> {
         let found: Option<(i64, String, String, String, String, String)> = sqlx::query_as(MEMBER)
             .bind(member)
+            .bind(left_since)
             .fetch_optional(&self.db)
             .await?;
         Ok(

@@ -136,10 +136,20 @@ impl Place {
         needs: Needs,
     ) -> Result<Allowed> {
         let (digest, _) = self.access(runtime, needs).await?;
-        let membership = live
-            .rooms
-            .member(member)
-            .await?
+        self.allowed(digest, live.rooms.member(member).await?)
+    }
+
+    async fn writer(
+        &self,
+        (live, runtime): (&LiveFeeds, &ComponentRuntime),
+        member: &str,
+    ) -> Result<Allowed> {
+        let (digest, _) = self.access(runtime, Needs::Write).await?;
+        self.allowed(digest, live.rooms.writer(member).await?)
+    }
+
+    fn allowed(&self, digest: String, found: Option<Membership>) -> Result<Allowed> {
+        let membership = found
             .filter(|held| held.person == self.person && held.room == self.room)
             .ok_or_else(|| status(410))?;
         Ok(Allowed { digest, membership })
@@ -193,9 +203,7 @@ pub(crate) async fn ops(
 ) -> Result<Json<LiveOpsAnswer>> {
     refuse_other_sites(&headers)?;
     let place = place(&account, &zone, path);
-    let allowed = place
-        .member((&live, &runtime), &input.member, Needs::Write)
-        .await?;
+    let allowed = place.writer((&live, &runtime), &input.member).await?;
     place.require_one_version(&live, &allowed).await?;
     let appended = live
         .rooms

@@ -61,7 +61,7 @@ export const frameMessage = v.variant('t', [
   v.strictObject({ t: v.literal('open'), id, address: v.pipe(v.string(), v.maxLength(ADDRESS_CHARS)) }),
   v.strictObject({ t: v.literal('download'), id, name, blob: v.optional(v.instance(Blob)) }),
   v.strictObject({ t: v.literal('upload'), id, name, blob: v.instance(Blob) }),
-  v.strictObject({ t: v.literal('live'), id, op: v.picklist(['join', 'send', 'presence', 'signal', 'snapshot', 'leave']), kind: name, room: name, data: v.unknown() }),
+  v.strictObject({ t: v.literal('live'), id, op: v.picklist(['join', 'send', 'last', 'presence', 'signal', 'snapshot', 'leave']), kind: name, room: name, data: v.unknown() }),
 ])
 
 export type FrameMessage = v.InferOutput<typeof frameMessage>
