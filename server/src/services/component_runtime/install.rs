@@ -3,7 +3,7 @@ use std::sync::Arc;
 use acloud_apps::{
     ArtifactRef, Code, ComponentArtifact, ComponentError, ComponentInstall, ComponentPlan,
     ComponentStaging, Cutover, DEFAULT_COMPONENT_SCOPE, Generation, Install, PluginArtwork,
-    RequestedCapability, Returned, Schema, prepare,
+    RequestedCapability, Returned, Schema, precompressed, prepare,
 };
 use acloud_base::Tx;
 use acloud_core::iam::By;
@@ -16,7 +16,6 @@ use super::generations::Serving;
 use super::platform::SchemaFailure;
 use super::running::Core;
 use crate::support::by::Operator;
-use crate::support::precompressed::precompressed;
 
 fn hash_of(code: &Code) -> String {
     match code {

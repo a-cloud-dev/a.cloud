@@ -1,11 +1,11 @@
-use acloud_apps::ComponentPage;
+use crate::pages::ComponentPage;
 use bytes::Bytes;
 
 const WORTH_COMPRESSING: usize = 1024;
 const BROTLI_QUALITY: i32 = 9;
 const BROTLI_WINDOW: i32 = 22;
 
-pub(crate) fn precompressed(
+pub fn precompressed(
     mut page: ComponentPage,
     mut files: Vec<Bytes>,
 ) -> (ComponentPage, Vec<Bytes>) {
@@ -38,7 +38,7 @@ fn smaller(media_type: &str, bytes: &[u8]) -> Option<Vec<u8>> {
     (compressed.len() < bytes.len() / 10 * 9).then_some(compressed)
 }
 
-pub(crate) fn brotli_of(bytes: &[u8]) -> std::io::Result<Vec<u8>> {
+pub fn brotli_of(bytes: &[u8]) -> std::io::Result<Vec<u8>> {
     let settings = brotli::enc::BrotliEncoderParams {
         quality: BROTLI_QUALITY,
         lgwin: BROTLI_WINDOW,
