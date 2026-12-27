@@ -8,6 +8,12 @@ Start pages of Office and PDF should say where a file lies ("Projects / 2026"), 
 - **Drawing:** the last folder is what helps; a long place is cut at the front ("… / 2026"), the whole one in the tooltip. Take the words Files already uses.
 - Until the route is on main, test against the mock with this shape.
 
+## Order 26, 28 December, 00:50 local: rows on a phone, together with 25
+
+- `ListItem`: a long press tells `onHold` (and does not also open the row; no menu of the browser). Contacts and Mail start choosing with it, as Gmail does. The way with the keyboard stays the tick box or a menu entry.
+- On a phone the picture of a person in a row has 40 px, not the size of the desk; the row stays at least 52 px high.
+- Already mended in the core, do not touch: messages of an app get a name of their own each, so the one after "Undo" is no longer closed with it (`remote/host/actions.tsx`).
+
 ## Order 25, 28 December, 00:20 local: `SelectionBar` that moves nothing, please BEFORE 23
 
 Contacts and Mail use it since tonight, and in both the list below jumps when the first row is chosen (4 px and 7 px, on a phone by the whole bar), so the next click can miss. The bar is 36 px high, `Tabs` 43, a row of chips 32.
