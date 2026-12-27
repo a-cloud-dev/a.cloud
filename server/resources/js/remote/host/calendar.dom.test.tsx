@@ -190,3 +190,61 @@ test('the space bar ticks an entry and its name says that it is a task', async (
 
   expect(view.sent).toEqual([['check', 'a']])
 })
+
+const wheel = (element: Element | null | undefined, { ctrlKey = false, ...init }: WheelEventInit) => {
+  const event = Object.assign(new WheelEvent('wheel', { bubbles: true, cancelable: true, ...init }), { ctrlKey })
+  return act(async () => void element?.dispatchEvent(event))
+}
+
+test('the wheel over a month turns to the next one, over a week it only scrolls', async () => {
+  const month = await shown(calendar('month'))
+  await wheel(entry(month.container), { deltaY: 100 })
+  expect(month.sent).toEqual([['date', '2026-07-17']])
+  await cleanup()
+
+  const week = await shown(calendar('week'))
+  await wheel(entry(week.container), { deltaY: 100 })
+  expect(week.sent).toEqual([])
+})
+
+test('the wheel with ctrl makes the hours taller where the page listens', async () => {
+  const view = await shown(calendar('week', [...events, 'zoom']))
+  const height = () => parseFloat(view.container.querySelector<HTMLElement>('[data-occ="a"]')?.style.height ?? '')
+  const before = height()
+
+  await wheel(entry(view.container), { deltaY: -100, ctrlKey: true })
+
+  expect(view.sent).toEqual([['zoom', 60]])
+  expect(height()).toBe(before + 12)
+})
+
+test('a draft stands beside the entry at the same time, not over it', async () => {
+  const [, type, props, listened] = calendar('week')
+  const view = await shown([2, type, { ...props, draft: { title: 'New', start: '2026-06-17T08:00:00Z', end: '2026-06-17T09:00:00Z' } }, listened, []])
+  const draft = view.container.querySelector<HTMLElement>('[data-draft]')
+
+  expect(entry(view.container)?.getAttribute('style')).toContain('width: calc(50% - 3px)')
+  expect(draft?.style.width).toContain(`${100 / 14}`.slice(0, 5))
+  expect(view.container.querySelectorAll('[data-occ]')).toHaveLength(1)
+})
+
+describe.each([['a list', false, 'list'], ['the month of a phone', true, 'month']])('a task in %s', (_, isPhone, shownAs) => {
+  beforeEach(() => vi.stubGlobal('matchMedia', (query: string) => Object.assign(new EventTarget(), { matches: isPhone && query.includes('max-width: 767px'), media: query })))
+  afterEach(() => vi.unstubAllGlobals())
+
+  test('is ticked with the space bar and says what it is', async () => {
+    const view = await draw([[2, 'Calendar', { label: 'Tides', view: shownAs, date: '2026-06-17', timeZone: 'UTC', entries: [{ ...entries[0], check: 'open' }] }, ['check', 'open'], []]])
+    const row = () => view.container.querySelector('button[data-occ="a"]')
+    await vi.waitFor(async () => {
+      await act(async () => undefined)
+      if (!row()) throw new Error('not drawn yet')
+    })
+    expect(row()?.querySelector('.sr-only')?.textContent).toBe('Task: Berth')
+
+    const down = new KeyboardEvent('keydown', { key: ' ', bubbles: true, cancelable: true })
+    await act(async () => void row()?.dispatchEvent(down))
+
+    expect(down.defaultPrevented).toBe(true)
+    expect(view.sent).toEqual([['check', 'a']])
+  })
+})

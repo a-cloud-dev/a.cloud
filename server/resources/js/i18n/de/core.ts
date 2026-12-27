@@ -72,6 +72,7 @@ export const deCore: Record<keyof typeof enCore, string> = {
   'plugin.month.earlier': 'Voriger Monat',
   'plugin.month.later': 'Nächster Monat',
   'plugin.nav.more': 'Mehr zu {name}',
+  'plugin.nav.problem': 'Problem mit {name}: {text}',
   'plugin.calendar.grid': 'Kalender, {range}',
   'plugin.calendar.cell': '{day}, Einträge: {count}',
   'plugin.calendar.week': 'KW {n}',

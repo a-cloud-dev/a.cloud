@@ -1,5 +1,11 @@
+import { use } from 'react'
+import { InStrip } from '@/ui/navStrip'
 import { RemoteCalendar, RemoteChart, RemoteGraph, RemoteMonthPicker, RemoteTimeline } from './lazyParts.tsx'
 import type { PartProps } from './part.ts'
+
+function SmallMonth(props: PartProps<'MonthPicker'>) {
+  return use(InStrip) ? null : <RemoteMonthPicker {...props} />
+}
 
 export function RemoteDrawing({ session, node, children }: PartProps<'Chart' | 'Calendar' | 'Graph' | 'MonthPicker' | 'Timeline'>) {
   switch (node.type) {
@@ -10,7 +16,7 @@ export function RemoteDrawing({ session, node, children }: PartProps<'Chart' | '
     case 'Graph':
       return <RemoteGraph session={session} node={node} />
     case 'MonthPicker':
-      return <RemoteMonthPicker session={session} node={node} />
+      return <SmallMonth session={session} node={node} />
     case 'Timeline':
       return <RemoteTimeline session={session} node={node} />
   }

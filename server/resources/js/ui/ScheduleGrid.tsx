@@ -9,6 +9,7 @@ import { DayPager } from './schedule/DayPager'
 import { ScheduleTextContext } from './schedule/context'
 import { phoneDays } from './schedule/phoneDays'
 import { clockLocale, makeFormatter } from './schedule/format'
+import { HOUR_HEIGHT, nextHourHeight } from './schedule/hourHeight'
 import { itemKeyHandler } from './schedule/itemKeys'
 import { itemsOf, spanOfInterval } from './schedule/items'
 import type { Emit } from './schedule/machine'
@@ -77,14 +78,20 @@ function Schedule(props: ScheduleGridProps) {
     else if (paged) show(step === 1 ? paged.later : paged.earlier)
     else show(anchor + step * (view === 'week' ? 7 : (props.dayCount ?? 1)))
   }
-  const gestures = { onCheck: props.onCheck, onTurn: phone && view !== 'list' && props.onDate ? turn : undefined }
+  const { hourHeight = HOUR_HEIGHT, onHourHeight } = props
+  const gestures = {
+    onCheck: props.onCheck,
+    onTurn: phone && view !== 'list' && props.onDate ? turn : undefined,
+    onWheelTurn: view === 'month' && props.onDate ? turn : undefined,
+    onZoom: onHourHeight && (view === 'week' || view === 'day') ? (step: 1 | -1) => onHourHeight(nextHourHeight(hourHeight, step)) : undefined,
+  }
 
   if (view === 'list') {
     const days = daysFrom(anchor, props.dayCount ?? LIST_DAYS)
     return (
       <ScheduleTextContext value={text}>
         <Gestures {...gestures}>
-          <EntryList days={days} today={today} items={items} emptyText={t('plugin.calendar.empty')} onOpen={openItem} onAction={props.onAction} />
+          <EntryList days={days} today={today} items={items} emptyText={t('plugin.calendar.empty')} onOpen={openItem} onCheck={props.onCheck} onAction={props.onAction} />
         </Gestures>
       </ScheduleTextContext>
     )
@@ -108,7 +115,7 @@ function Schedule(props: ScheduleGridProps) {
           </div>
           {phone ? (
             <div className="min-h-0 flex-1 border-t border-border">
-              <EntryList days={[anchor]} today={today} items={items} emptyText={t('plugin.calendar.emptyDay')} onOpen={openItem} onAction={props.onAction} />
+              <EntryList days={[anchor]} today={today} items={items} emptyText={t('plugin.calendar.emptyDay')} onOpen={openItem} onCheck={props.onCheck} onAction={props.onAction} />
             </div>
           ) : null}
         </Gestures>
@@ -123,7 +130,7 @@ function Schedule(props: ScheduleGridProps) {
         <TimeGrid
           {...shared}
           days={days}
-          hourHeight={props.hourHeight ?? 48}
+          hourHeight={hourHeight}
           draft={props.draft ?? null}
           suggestion={props.suggestion ?? null}
           newColor={newColor}

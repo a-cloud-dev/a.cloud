@@ -1,10 +1,13 @@
-import { useState, type ReactElement, type ReactNode } from 'react'
+import { use, useState, type ReactElement, type ReactNode } from 'react'
 import { ExpandButton } from './StateButtons'
 import { IconButton } from './Button'
 import { Checkbox as CheckboxBase } from './shadcn/checkbox'
 import { Menu, type MenuEntry } from './Menu'
 import { NavItem, navItemClass } from './NavItem'
 import { NavSection } from './kit/NavSection'
+import { InStrip } from './navStrip'
+import { IN_REACH } from './StripItem'
+import { Tooltip } from './kit/Tooltip'
 import { cn } from './shadcn/utils'
 import { glyph, type LucideIcon } from './Icon'
 import { EllipsisVerticalIcon, PlusIcon } from 'lucide-react'
@@ -31,9 +34,9 @@ type Props = {
   empty?: ReactNode
 }
 
-function CheckRow({ entry }: { entry: Pick<SideEntry, 'label' | 'icon' | 'count' | 'check'> }) {
+function CheckRow({ entry, hasSign }: { entry: Pick<SideEntry, 'label' | 'icon' | 'count' | 'check'>; hasSign: boolean }) {
   return (
-    <label data-slot="nav-item" className={cn(navItemClass, 'cursor-pointer')}>
+    <label data-slot="nav-item" className={cn(navItemClass, 'cursor-pointer', hasSign && 'pr-16')}>
       <CheckboxBase checked={entry.check?.checked} onCheckedChange={(next) => entry.check?.onChange(next === true)} aria-label={entry.label} />
       {glyph(entry.icon, 16)}
       <span className="flex-1 truncate">{entry.label}</span>
@@ -42,12 +45,31 @@ function CheckRow({ entry }: { entry: Pick<SideEntry, 'label' | 'icon' | 'count'
   )
 }
 
-type TickProps = Pick<SideEntry, 'label' | 'icon' | 'count'> & { check: NonNullable<SideEntry['check']>; trailing?: ReactNode }
+type TickProps = Pick<SideEntry, 'label' | 'icon' | 'count'> & { check: NonNullable<SideEntry['check']>; trailing?: ReactNode; sign?: ReactNode }
 
-export function TickItem({ trailing: after, ...entry }: TickProps) {
+const PAST_MENU = 34
+
+function StripTick({ label, icon, check, trailing: after, sign }: TickProps) {
+  return (
+    <div data-slot="nav-item" className="group/nav flex w-full flex-wrap items-center justify-center">
+      <Tooltip label={label} placement="right" distance={after ? PAST_MENU : undefined}>
+        <label className="flex h-7 cursor-pointer items-center gap-1 rounded-md hover:bg-accent">
+          <CheckboxBase checked={check.checked} onCheckedChange={(next) => check.onChange(next === true)} aria-label={label} />
+          {glyph(icon, 16)}
+        </label>
+      </Tooltip>
+      {after ? <div className={IN_REACH}>{after}</div> : null}
+      {sign}
+    </div>
+  )
+}
+
+export function TickItem({ trailing: after, sign, ...entry }: TickProps) {
+  if (use(InStrip)) return <StripTick {...entry} trailing={after} sign={sign} />
   return (
     <div className="group/nav relative">
-      <CheckRow entry={entry} />
+      <CheckRow entry={entry} hasSign={sign !== undefined} />
+      {sign ? <div className={cn('absolute top-1/2 -translate-y-1/2', after ? 'right-8' : 'right-0.5')}>{sign}</div> : null}
       {after ? <div className="absolute top-1/2 right-0.5 -translate-y-1/2 md:opacity-0 md:group-focus-within/nav:opacity-100 md:group-hover/nav:opacity-100">{after}</div> : null}
     </div>
   )

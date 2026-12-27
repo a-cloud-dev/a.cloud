@@ -10,7 +10,7 @@ import { makeFormatter } from './schedule/format'
 import { daysFrom } from './schedule/range'
 import { addMonthsToDay, dayOfIso, formatLocalDate, isoWeekNumber, monthStartDay, startOfWeekDay, ymdOfDay } from './schedule/time'
 
-type Props = { label: string; value: string; weekStart?: number; weekNumbers?: boolean; onChange?: (date: string) => void }
+type Props = { label: string; value: string | null; min?: string; weekStart?: number; weekNumbers?: boolean; onChange?: (date: string) => void; onPick?: () => void }
 
 const WEEKS = 6
 
@@ -19,13 +19,15 @@ const todayAt = (now: number) => {
   return Date.UTC(date.getFullYear(), date.getMonth(), date.getDate()) / 86_400_000
 }
 
-export function MonthPicker({ label, value, weekStart = 1, weekNumbers = false, onChange }: Props) {
+export function MonthPicker({ label, value, min, weekStart = 1, weekNumbers = false, onChange, onPick }: Props) {
   const t = useT()
   const fmt = makeFormatter(useLocale(), 'UTC')
-  const picked = dayOfIso(value)
-  const [turned, turn] = useState<{ value: string; day: number } | null>(null)
-  const shown = turned?.value === value ? turned.day : picked
   const today = todayAt(useNow())
+  const picked = value === null ? null : dayOfIso(value)
+  const at = picked ?? today
+  const least = min === undefined ? Number.NEGATIVE_INFINITY : dayOfIso(min)
+  const [turned, turn] = useState<{ value: string | null; day: number } | null>(null)
+  const shown = turned?.value === value ? turned.day : at
   const first = startOfWeekDay(monthStartDay(shown), weekStart)
   const month = ymdOfDay(shown).month
   const step = (months: number) => turn({ value, day: addMonthsToDay(monthStartDay(shown), months) })
@@ -33,7 +35,7 @@ export function MonthPicker({ label, value, weekStart = 1, weekNumbers = false, 
     const by = sideways(event.key) + vertical(event.key) * 7
     if (by === 0) return
     event.preventDefault()
-    onChange?.(formatLocalDate(picked + by))
+    if (at + by >= least) onChange?.(formatLocalDate(at + by))
   }
   return (
     <div role="group" aria-label={label} data-slot="month-picker" className="px-1 pt-1">
@@ -58,13 +60,17 @@ export function MonthPicker({ label, value, weekStart = 1, weekNumbers = false, 
           ...daysFrom(week, 7).map((day) => (
             <RowButton
               key={day}
-              ref={day === picked ? (button) => void (button?.parentElement?.contains(document.activeElement) && button.focus()) : undefined}
-              tabIndex={day === picked || (day === first && ymdOfDay(picked).month !== month) ? 0 : -1}
+              ref={day === at ? (button) => void (button?.parentElement?.contains(document.activeElement) && button.focus()) : undefined}
+              disabled={day < least}
+              tabIndex={day === at || (day === first && ymdOfDay(at).month !== month) ? 0 : -1}
               aria-label={fmt.dayLong(day)}
               aria-current={day === today ? 'date' : undefined}
               aria-pressed={day === picked}
-              onClick={() => onChange?.(formatLocalDate(day))}
-              className={cn('mx-auto size-7 min-h-0 justify-center rounded-md p-0 text-xs', ymdOfDay(day).month !== month && 'text-subtle', day === picked && 'bg-selected font-medium text-selected-foreground', day === today && 'bg-primary font-medium text-primary-foreground hover:bg-primary')}
+              onClick={() => {
+                onChange?.(formatLocalDate(day))
+                onPick?.()
+              }}
+              className={cn('mx-auto size-7 min-h-0 justify-center rounded-md p-0 text-xs disabled:pointer-events-none disabled:opacity-40 pointer-coarse:size-9', ymdOfDay(day).month !== month && 'text-subtle', day === picked && 'bg-selected font-medium text-selected-foreground', day === today && 'bg-primary font-medium text-primary-foreground hover:bg-primary')}
             >
               {ymdOfDay(day).day}
             </RowButton>

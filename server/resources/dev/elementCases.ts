@@ -22,7 +22,14 @@ const rows = (id: number, label: string, from: number, extra: object): WireNode[
 
 const entry = (id: string, title: string, day: string, extra: object = {}) => ({ id, title, start: day, end: day, allDay: true, ...extra })
 
-type Case = { children: number[]; wires: WireNode[]; notice?: boolean }
+const more = [{ id: 'share', label: 'Share' }]
+const paragraph = (text: string) => ({ type: 'paragraph', content: [{ type: 'text', text }] })
+const words = {
+  type: 'doc',
+  content: [paragraph('The fender rail on the north quay is painted.'), paragraph('It needs a day to dry before the first ferry arrives, so please keep the northern berth free until Thursday evening and send the pilots a note about it.'), { type: 'heading', attrs: { level: 2 }, content: [{ type: 'text', text: 'Ropes' }] }, paragraph('Two of them are worn.')],
+}
+
+type Case = { children: number[]; wires: WireNode[]; notice?: boolean; rail?: boolean }
 
 export const CASES: Record<string, Case> = {
   rows: {
@@ -50,6 +57,24 @@ export const CASES: Record<string, Case> = {
     children: [2],
     wires: [[2, 'Section', { title: 'Contact', hint: 'How to reach her', facts: ['mira@example.org', '+43 660 0000000', 'Harbour master', 'Northern office'].map((label) => tag(label, 'blue')) }, [], []]],
   },
+  rail: {
+    children: [2, 10, 20],
+    rail: true,
+    wires: [
+      [2, 'NavSection', {}, [], [3]],
+      [3, 'MonthPicker', { label: 'Go to a day', value: '2027-01-05' }, ['change'], []],
+      [10, 'NavSection', {}, [], [11]],
+      [11, 'NavItem', { label: 'Harbour', icon: 'people', to: '/harbour', menu: more }, ['choose'], []],
+      [20, 'NavSection', { title: 'Calendars' }, [], [21, 22, 23]],
+      [21, 'NavItem', { label: 'Tides of the northern harbour', signal: 'teal', pressed: true, menu: more }, ['press', 'choose'], []],
+      [22, 'NavItem', { label: 'Ferries', signal: 'red', menu: more }, ['press', 'choose'], []],
+      [23, 'NavItem', { label: 'Holidays', signal: 'amber', pressed: true, menu: more, problem: { text: 'The address does not answer', action: 'Try again' } }, ['press', 'choose', 'problem'], []],
+    ],
+  },
+  comment: { children: [2, 3], wires: [[2, 'RichText', { label: 'Comment', value: words, readOnly: true }, [], []], [3, 'Text', {}, [], ['Below']]] },
+  description: { children: [2, 3], wires: [[2, 'RichText', { label: 'Description', value: words }, ['save'], []], [3, 'Text', {}, [], ['Below']]] },
+  undescribed: { children: [2, 3], wires: [[2, 'RichText', { label: 'Description', value: null }, ['save'], []], [3, 'Text', {}, [], ['Below']]] },
+  composer: { children: [2, 3], wires: [[2, 'RichText', { label: 'Message', value: null }, ['change'], []], [3, 'Text', {}, [], ['Below']]] },
   tabs: { children: [2], wires: [[2, 'Tabs', { label: 'Views', items: [{ id: 'a', label: 'Board' }, { id: 'b', label: 'Backlog' }], active: 'a' }, ['change'], []]] },
   table: {
     children: [2],

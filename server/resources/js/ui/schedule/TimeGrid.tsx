@@ -1,4 +1,4 @@
-import { useEffect, useEffectEvent, useRef, useState, type KeyboardEvent, type RefObject } from 'react'
+import { useEffect, useEffectEvent, useLayoutEffect, useRef, useState, type KeyboardEvent, type RefObject } from 'react'
 import { useT } from '@/i18n'
 import { cn } from '../cn'
 import { useElementSize } from '../hooks/useElementSize'
@@ -11,8 +11,9 @@ import { isoWeekday, isoWeekNumber, MS_DAY, MS_HOUR, zoneTable } from './time'
 import { packBars } from './bars'
 import { dayShape } from './day'
 import { layoutDays } from './dayLayout'
-import { AllDayRow } from './AllDayRow'
+import { AllDayRow, COLLAPSED_LANES } from './AllDayRow'
 import { DayColumns } from './DayColumns'
+import { takeDraft, takeDraftBar, withDraft } from './draftPlace'
 import { AllDayGhosts, TimedGhosts } from './Ghosts'
 import { useGridInteraction } from './gridInteraction'
 import { MorePopover, type MoreAsked } from './MorePopover'
@@ -59,8 +60,9 @@ export function TimeGrid({ rootRef, ...props }: Props) {
   const daysSize = useElementSize(daysRef)
   const dayWidth = daysSize.width / Math.max(1, days.length)
   const titleLength = (TITLE_PX / hourHeight) * 60
-  const layouts = layoutDays(items, zone, days, { minLength: titleLength, titleLength, capacity: dayWidth > 0 ? Math.floor(dayWidth / READABLE_PX) : Infinity })
-  const bars = packBars(items, days[0] ?? 0, (days[days.length - 1] ?? 0) + 1)
+  const drawn = withDraft(items, props.draft, zone, now)
+  const { layouts, places } = takeDraft(layoutDays(drawn, zone, days, { minLength: titleLength, titleLength, capacity: dayWidth > 0 ? Math.floor(dayWidth / READABLE_PX) : Infinity }))
+  const { bars, lane } = takeDraftBar(packBars(props.draft?.allDay ? drawn : items, days[0] ?? 0, (days[days.length - 1] ?? 0) + 1))
   const interaction = useGridInteraction({
     zone,
     hourHeight,
@@ -92,6 +94,15 @@ export function TimeGrid({ rootRef, ...props }: Props) {
     if (scrollRef.current) scrollRef.current.scrollTop = (openingMinute(todayIndex < 0 ? null : nowMinute, props.workHours[isoWeekday(todayDay)] ?? []) / 60) * hourHeight
   })
   useEffect(() => scrollToOpening(), [props.scrollKey])
+  const drawnHeight = useRef(hourHeight)
+  useLayoutEffect(() => {
+    const scroller = scrollRef.current
+    const before = drawnHeight.current
+    drawnHeight.current = hourHeight
+    if (!scroller || before === hourHeight) return
+    const middle = (scroller.clientHeight - (headRef.current?.offsetHeight ?? 0)) / 2
+    scroller.scrollTop = ((scroller.scrollTop + middle) * hourHeight) / before - middle
+  }, [hourHeight])
   const secondBase = zoneTable(zone).localToInstant(firstDay * MS_DAY)
 
   return (
@@ -137,10 +148,11 @@ export function TimeGrid({ rootRef, ...props }: Props) {
             days={days}
             bars={bars}
             selectedId={props.selectedId}
-            expanded={expanded}
+            expanded={expanded || (lane ?? 0) >= COLLAPSED_LANES}
             onToggle={() => setExpanded(!expanded)}
             tabbableId={tabbableId}
-            ghost={<AllDayGhosts days={days} store={interaction.store} items={itemMap} newColor={props.newColor} draft={props.draft} />}
+            ghostLane={lane}
+            ghost={<AllDayGhosts lane={lane} days={days} store={interaction.store} items={itemMap} newColor={props.newColor} draft={props.draft} />}
           />
         </div>
         <div className="relative grid" role="row" style={{ ...gutterColumns(props.secondZone !== null), height: 24 * hourHeight }}>
@@ -181,7 +193,7 @@ export function TimeGrid({ rootRef, ...props }: Props) {
                 aria-hidden="true"
               />
             ) : null}
-            <TimedGhosts days={days} store={interaction.store} items={itemMap} newColor={props.newColor} draft={props.draft} suggestion={props.suggestion} hourHeight={hourHeight} />
+            <TimedGhosts places={places} days={days} store={interaction.store} items={itemMap} newColor={props.newColor} draft={props.draft} suggestion={props.suggestion} hourHeight={hourHeight} />
           </div>
         </div>
       </div>

@@ -5,7 +5,7 @@ import { cn } from '../shadcn/utils'
 export function NavSection({ title, action, children }: { title?: string; action?: ReactNode; children: ReactNode }) {
   if (use(InStrip)) {
     return (
-      <section aria-label={title} className="flex w-full flex-col items-center gap-1 border-border [&+&]:border-t [&+&]:pt-1">
+      <section aria-label={title} className="flex w-full flex-col items-center gap-1 border-border empty:hidden [section:not(:empty)+&]:border-t [section:not(:empty)+&]:pt-1">
         {children}
         {action}
       </section>

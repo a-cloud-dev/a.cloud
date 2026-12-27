@@ -2729,6 +2729,7 @@ tests = [
   "server/resources/js/ui/theme/contrast.test.ts::%s is readable in both themes, also when it is over",
   "server/resources/js/remote/host/calendar.dom.test.tsx::a tick on an entry of a %s is told and opens nothing",
   "server/resources/js/remote/host/calendar.dom.test.tsx::the space bar ticks an entry and its name says that it is a task",
+  "server/resources/js/remote/host/calendar.dom.test.tsx::is ticked with the space bar and says what it is",
   "server/resources/js/ui/panelFocus.dom.test.tsx::a card takes the focus itself, so that no button in it speaks first",
   "server/resources/js/ui/lazyView.dom.test.tsx::a part shows the moment it has arrived, and at once from then on",
 ]
@@ -2745,10 +2746,55 @@ endpoints = []
 tests = [
   "server/resources/js/ui/schedule/cardSpot.test.ts::never over the entry nor over what stands beside the calendar while there is room",
   "server/resources/js/remote/host/calendar.dom.test.tsx::has it beside the draft without a press, and it goes with the draft",
+  "server/resources/js/remote/host/useAsked.dom.test.tsx::does not cover the page of a phone, and the page is told",
+  "server/resources/js/remote/host/useAsked.dom.test.tsx::stays closed after Escape however often the page draws it, until the next press (linked %s)",
 ]
 [feature.ui]
 route = "/apps/{plugin}"
 control = "Calendar"
+
+[[feature]]
+id = "plugins.pages.calendar.wheel"
+area = "plugins"
+title = "The wheel turns a month by one page, and with ctrl or cmd makes the hours of a week taller"
+status = "done"
+endpoints = []
+tests = [
+  "server/resources/js/remote/host/calendar.dom.test.tsx::the wheel over a month turns to the next one, over a week it only scrolls",
+  "server/resources/js/remote/host/calendar.dom.test.tsx::the wheel with ctrl makes the hours taller where the page listens",
+]
+[feature.ui]
+route = "/apps/{plugin}"
+control = "Calendar"
+
+[[feature]]
+id = "plugins.pages.nav.narrow"
+area = "plugins"
+title = "In the narrow side bar a calendar is a tick with its colour, its name a tooltip, its menu and its problem in reach, and there is no small month"
+status = "done"
+endpoints = []
+tests = [
+  "server/resources/js/remote/host/navItem.dom.test.tsx::a colour is a tick with its name as a tooltip, and its menu and problem stay in reach",
+  "server/resources/js/remote/host/navItem.dom.test.tsx::there is no small month",
+  "server/resources/e2e/elements.spec.ts::the narrow side bar shows calendars as ticks, no month, and nothing reaches over its edge",
+]
+[feature.ui]
+route = "/apps/{plugin}"
+control = "NavItem"
+
+[[feature]]
+id = "plugins.pages.richtext.place"
+area = "plugins"
+title = "Formatted text that is still loading already has its words and its room, so the page does not jump"
+status = "done"
+endpoints = []
+tests = [
+  "server/resources/js/remote/host/richTextPlace.dom.test.tsx::already has its words, a line for each block",
+  "server/resources/js/remote/host/richTextPlace.dom.test.tsx::has the box of an empty description, and the room of a composer with its bar",
+]
+[feature.ui]
+route = "/apps/{plugin}"
+control = "RichText"
 
 [[feature]]
 id = "plugins.pages.month"

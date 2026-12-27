@@ -8,7 +8,7 @@ const SHOTS = resolve(import.meta.dirname, '../../../artifacts/ui/elements')
 const WIDTHS = [375, 1440]
 const THEMES = ['light', 'dark']
 const REACH = 11
-const DRAWN: Record<string, string> = { rows: '[data-slot=item]', facts: '[data-slot=section]', tabs: '[role=tab]', table: 'tbody tr[data-row]', timeline: '[role=treegrid] [role=row]', calendar: '[data-occ]', hidden: '[data-slot=item]', block: '[data-app-block]' }
+const DRAWN: Record<string, string> = { rows: '[data-slot=item]', facts: '[data-slot=section]', tabs: '[role=tab]', table: 'tbody tr[data-row]', timeline: '[role=treegrid] [role=row]', calendar: '[data-occ]', hidden: '[data-slot=item]', block: '[data-app-block]', rail: '[role=checkbox]' }
 
 test.use({ baseURL: BASE })
 
@@ -175,3 +175,41 @@ for (const width of WIDTHS)
     await expect(other.locator('[data-slot="notice"]')).toHaveCount(0)
     await page.screenshot({ path: resolve(SHOTS, `arrived-${width}.png`) })
   })
+
+test('the narrow side bar shows calendars as ticks, no month, and nothing reaches over its edge', async ({ page }) => {
+  await open(page, 'rail', 1024)
+  const rail = page.locator('[data-nav="strip"]')
+  await expect(rail.getByRole('checkbox')).toHaveCount(3)
+  await expect(rail.locator('[data-slot="month-picker"]')).toHaveCount(0)
+  await rail.getByRole('checkbox', { name: 'Ferries' }).hover()
+  await expect(page.getByRole('tooltip')).toHaveText('Ferries')
+  await page.screenshot({ path: `${SHOTS}/rail.png`, clip: { x: 0, y: 0, width: 260, height: 420 } })
+  expect(await rail.evaluate((side) => side.scrollWidth - side.clientWidth)).toBe(0)
+  const edge = await box(rail)
+  for (const button of await rail.getByRole('button').all()) {
+    const { x, width } = await box(button)
+    expect(x).toBeGreaterThanOrEqual(edge.x)
+    expect(x + width).toBeLessThanOrEqual(edge.x + edge.width)
+  }
+  await rail.getByRole('button', { name: 'More for Ferries' }).click()
+  await expect(page.getByRole('menuitem', { name: 'Share' })).toBeVisible()
+})
+
+for (const name of ['comment', 'description', 'undescribed', 'composer'])
+  for (const width of WIDTHS)
+    test(`formatted text holds its place while it loads: ${name} at ${width}`, async ({ page }) => {
+      let release = () => {}
+      const held = new Promise<void>((resolve) => (release = resolve))
+      await page.route(/richtext[^/]*\.js/i, async (route) => {
+        await held
+        await route.continue()
+      })
+      await page.setViewportSize({ width, height: 900 })
+      await page.goto(`/elements.html?case=${name}`)
+      const below = page.getByText('Below')
+      const before = await box(below)
+      release()
+      await expect(page.locator('.ProseMirror, button').first()).toBeVisible()
+      const after = await box(below)
+      expect(Math.abs(after.y - before.y)).toBeLessThanOrEqual(2)
+    })

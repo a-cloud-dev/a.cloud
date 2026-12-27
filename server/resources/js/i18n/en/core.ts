@@ -70,6 +70,7 @@ export const enCore = {
   'plugin.month.earlier': 'Previous month',
   'plugin.month.later': 'Next month',
   'plugin.nav.more': 'More for {name}',
+  'plugin.nav.problem': 'Problem with {name}: {text}',
   'plugin.calendar.grid': 'Calendar, {range}',
   'plugin.calendar.cell': '{day}, {count} entries',
   'plugin.calendar.week': 'Week {n}',

@@ -177,7 +177,7 @@ export function MonthGrid({ rootRef, ...props }: Props) {
                               className={cn('absolute box-border flex h-4.5 cursor-pointer items-center gap-1.5 rounded-sm px-1 text-xs leading-4.5 outline-none hover:bg-accent focus-visible:ring-2 focus-visible:ring-ring/60', isPast && 'text-muted-foreground', entry.declined && 'text-muted-foreground line-through', props.selectedId === key && 'ring-2 ring-primary', props.compact ? 'h-2 overflow-hidden px-0' : 'after:absolute after:inset-x-0 after:-inset-y-0.75')}
                               style={{ top: itemTop + line.lane * lineHeight, left: `calc(${(posOf(line.column) / count) * 100}% + 2px)`, width: `calc(${100 / count}% - 4px)` }}
                               title={`${title}\n${fmt.time(startMs)}`}
-                              aria-label={`${fmt.time(startMs)} ${spokenTitle(entry, t)}`}
+                              aria-label={spokenTitle({ ...entry, title: `${fmt.timeTight(startMs)} ${title}` }, t)}
                             >
                               {entry.check && !props.compact ? <CheckMark check={entry.check} className="mr-0" /> : <span className={cn('size-2 flex-none rounded-full', entry.declined || entry.state !== 'firm' ? ENTRY_LINE[entry.color] : SIGNAL_BG[entry.color], isPast && 'opacity-60', props.compact && 'size-1.5')} />}
                               {props.compact ? null : (

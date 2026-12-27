@@ -54,3 +54,21 @@ test('the week starts where the person wants it, always with six rows', async ()
   expect(days).toHaveLength(42)
   expect(days[0]?.getAttribute('aria-label')).toContain('Sunday')
 })
+
+test('without a day it starts at today, and days before the first allowed one cannot be chosen', async () => {
+  const picked: string[] = []
+  const holder = document.body.appendChild(document.createElement('div'))
+  const root = createRoot(holder)
+  await act(async () => root.render(<MonthPicker label="Due" value={null} onChange={(date) => void picked.push(date)} />))
+  expect(holder.querySelector('[aria-pressed="true"]')).toBeNull()
+  expect(holder.querySelector('button[tabindex="0"][aria-current="date"]')).not.toBeNull()
+
+  await act(async () => root.render(<MonthPicker label="Due" value="2026-06-15" min="2026-06-15" onChange={(date) => void picked.push(date)} />))
+  expect(day(holder, 'June 14')?.matches(':disabled')).toBe(true)
+  await act(async () => day(holder, 'June 15')?.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowLeft', bubbles: true })))
+  expect(picked).toEqual([])
+  stops.push(() => {
+    act(() => root.unmount())
+    holder.remove()
+  })
+})

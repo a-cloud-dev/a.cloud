@@ -63,6 +63,7 @@ export type ScheduleGridProps = {
   onDelete?: (key: string) => void
   onCheck?: (key: string) => void
   onDate?: (date: string) => void
+  onHourHeight?: (height: number) => void
   onOpenDay?: (date: string) => void
   onAction?: (key: string, action: string) => void
 }

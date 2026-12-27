@@ -51,7 +51,7 @@ export const EntryBlock = memo(function EntryBlock({ block, hourHeight, columnPx
   const lines = Math.max(1, Math.floor((clear - TEXT_TOP_PX) / LINE_PX))
   const narrow = columnPx < NARROW_PX
   const hasTime = !narrow && (compact ? clear >= height : lines > 1)
-  const wraps = !compact && lines > 1
+  const wraps = !compact && !narrow && lines > 1
   const titleLines = hasTime ? Math.max(1, lines - 1) : lines
   const style = {
     top,
@@ -82,7 +82,7 @@ export const EntryBlock = memo(function EntryBlock({ block, hourHeight, columnPx
       >
         {canResize && !block.continuesBefore ? <div className="absolute inset-x-0 top-0 z-1 h-1.5 cursor-ns-resize" data-handle="start" /> : null}
         <div className={compact ? 'contents' : 'overflow-hidden'} style={compact ? undefined : { maxHeight: lines * LINE_PX }}>
-          <span className={cn('block truncate font-medium', wraps && 'wrap-break-word whitespace-normal', wraps && narrow && 'hyphens-auto', compact && 'max-w-full')} style={compact ? line : wraps ? { display: '-webkit-box', WebkitBoxOrient: 'vertical', WebkitLineClamp: titleLines } : undefined}>
+          <span className={cn('block truncate font-medium', wraps && 'whitespace-normal', compact && 'max-w-full')} style={compact ? line : wraps ? { display: '-webkit-box', WebkitBoxOrient: 'vertical', WebkitLineClamp: titleLines } : undefined}>
             {entry.check ? <CheckMark check={entry.check} /> : null}
             {title}
           </span>

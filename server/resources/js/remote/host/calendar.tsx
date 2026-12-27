@@ -1,10 +1,13 @@
 import { use, useRef, useState, useSyncExternalStore } from 'react'
 import * as v from 'valibot'
 import { contract, type PropsOf } from '@a-cloud/ui/contract'
+import { useIsPhone } from '@/ui/hooks/useMediaQuery'
 import { cn } from '@/ui/shadcn/utils'
 import { later } from '@/ui/timers'
 import { ScheduleGrid, type ScheduleEntry, type ScheduleSpan, type ScheduleWorkHours } from '@/ui/ScheduleGrid'
+import { HOUR_HEIGHT } from '@/ui/schedule/hourHeight'
 import { CalendarCard } from './calendarCard.tsx'
+import { useAsked } from './useAsked.ts'
 import { useDraft } from './draft.ts'
 import { Filled } from './named.ts'
 import { sends, useMoved, type PartProps } from './part.ts'
@@ -44,25 +47,20 @@ export default function RemoteCalendar({ session, node, children: card = [] }: P
   const filled = use(Filled)
   const on = sends(session, node)
   const listens = (name: string) => events.includes(name)
-  const [asked, ask] = useDraft(session, id, props.date, listens('date'), 'date')
+  const [hourHeight, setHourHeight] = useDraft(session, id, props.hourHeight ?? HOUR_HEIGHT, listens('zoom'), 'zoom')
+  const [turnedTo, ask] = useDraft(session, id, props.date, listens('date'), 'date')
   const [stepped, setStepped] = useState<string | null>(null)
   const [opened, setOpened] = useState<Opened | null>(null)
-  const [isAway, setAway] = useState(false)
   const area = useRef<HTMLElement>(null)
   const ack = useSyncExternalStore(session.subscribe, () => session.state().ack)
-  const date = listens('date') ? asked : (stepped ?? props.date)
-  if (isAway && card.length === 0) setAway(false)
-  const show = (next: Opened) => {
-    setAway(false)
-    setOpened(next)
-  }
+  const date = listens('date') ? turnedTo : (stepped ?? props.date)
   const [selected, select] = useDraft(session, id, props.selected ?? null, listens('select'), 'select')
   const subject = props.draft ? null : opened && 'entry' in opened ? opened.entry : (selected ?? null)
+  const asked = useAsked(session, { isWanted: card.length > 0 && Boolean(props.draft || opened || selected), covers: useIsPhone(), linked: props.linked === true, dismiss: on('close') })
   const putAway = () => {
     if (subject !== null) later(() => entryIn(area.current, subject)?.focus(), 0)
-    setAway(true)
     setOpened(null)
-    on('close')?.()
+    asked.close()
   }
   const drawn = opened && 'span' in opened && (opened.sent > ack || card.length > 0) ? { ...opened.span, title: '', color: props.newSignal ?? 'blue' } : null
   const [entries, move] = useMoved<typeof node, Entry>(session, node, {
@@ -99,23 +97,25 @@ export default function RemoteCalendar({ session, node, children: card = [] }: P
         onOpen={
           listens('open')
             ? (entry) => {
-                show({ entry })
+                setOpened({ entry })
                 session.emit(id, 'open', entry)
               }
             : undefined
         }
         onCreate={
           listens('create')
-            ? (span) => show({ span, sent: session.emit(id, 'create', span) })
+            ? (span) => setOpened({ span, sent: session.emit(id, 'create', span) })
             : undefined
         }
         onChange={listens('change') ? (entry, span, change) => move({ id: entry, ...span, ...change }, 'change') : undefined}
         onCheck={on('check', (entry: string) => entry)}
         onDelete={on('delete', (entry: string) => entry)}
+        hourHeight={hourHeight}
+        onHourHeight={listens('zoom') ? setHourHeight : undefined}
         onDate={listens('date') ? ask : setStepped}
         onOpenDay={on('day', (day: string) => day)}
       />
-      {card.length > 0 && !isAway && (props.draft || opened || selected) ? (
+      {asked.isShown ? (
         <CalendarCard label={props.label} area={area} subject={subject} onAway={putAway}>
           {card}
         </CalendarCard>

@@ -9,7 +9,7 @@ import { spokenTitle } from './items'
 import { AlsoBars, CheckMark, chipClass } from './chip'
 
 export const LANE_HEIGHT = 24
-const COLLAPSED_LANES = 3
+export const COLLAPSED_LANES = 3
 
 type Props = {
   second: boolean
@@ -19,13 +19,14 @@ type Props = {
   expanded: boolean
   onToggle: () => void
   tabbableId: string | null
+  ghostLane: number | null
   ghost: ReactNode
 }
 
-export const AllDayRow = memo(function AllDayRow({ second, days, bars, selectedId, expanded, onToggle, tabbableId, ghost }: Props) {
+export const AllDayRow = memo(function AllDayRow({ second, days, bars, selectedId, expanded, onToggle, tabbableId, ghostLane, ghost }: Props) {
   const { fmt } = useScheduleText()
   const t = useT()
-  const laneCount = bars.reduce((max, bar) => Math.max(max, bar.lane + 1), 0)
+  const laneCount = bars.reduce((max, bar) => Math.max(max, bar.lane + 1), (ghostLane ?? -1) + 1)
   const limit = expanded ? laneCount : Math.min(laneCount, COLLAPSED_LANES)
   const rows = Math.max(1, limit + (laneCount > COLLAPSED_LANES ? 1 : 0))
   const first = days[0] ?? 0
