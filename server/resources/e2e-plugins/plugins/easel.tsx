@@ -3,6 +3,7 @@ import { AppHeader, Button, Checkbox, definePlugin, Dialog, DockWindow, FileBar,
 import { Shared } from './access.tsx'
 import { Answered } from './reactions.tsx'
 import { Begin } from './begin.tsx'
+import { Outside } from './outside.tsx'
 import { Recent } from './recent.tsx'
 import { Register } from './register.tsx'
 import { Staying } from './staying.tsx'
@@ -228,4 +229,4 @@ function Looks() {
   )
 }
 
-definePlugin({ views: { Easel, Whole, Looks, Chosen, Both, Shared, Answered, Begin, Recent, Register, Staying, Timer, Letter, Styles, Sheet, Write, Year }, windows: Windows })
+definePlugin({ views: { Easel, Whole, Looks, Chosen, Both, Shared, Answered, Begin, Recent, Register, Staying, Timer, Letter, Styles, Sheet, Outside, Write, Year }, windows: Windows })

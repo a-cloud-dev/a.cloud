@@ -69,6 +69,7 @@ export const deCore: Record<keyof typeof enCore, string> = {
   'plugin.table.next': 'Nächste Seite',
   'plugin.move.refused': 'Das ließ sich nicht verschieben.',
   'plugin.list.add': 'Neuer Eintrag',
+  'plugin.more': 'Die ersten {shown} von {all} werden gezeigt.',
   'plugin.list.empty': 'Zeilen hier ablegen',
   'plugin.list.more': 'Mehr zu {title}',
   'plugin.list.up': 'Nach oben',

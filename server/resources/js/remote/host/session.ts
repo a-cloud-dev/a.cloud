@@ -11,6 +11,7 @@ import { createPlaces } from './places.ts'
 import { createUploads } from './uploads.ts'
 import { createVisits, type Visit } from './visits.ts'
 import { later } from '@/ui/timers'
+import { createChanges } from './changes.ts'
 import { createMoves } from './moves.ts'
 import { createEditors } from './editors.ts'
 import { createSurfaceRoutes } from './surfaceRoutes.ts'
@@ -24,6 +25,7 @@ import { sessions } from './openSessions.ts'
 import { staysOpen } from './renewal.ts'
 import { createRunning } from './running.ts'
 import { createGifts } from './gifts.ts'
+import { createOverLimit } from './overLimit.ts'
 import { createPresses } from './presses.ts'
 import { headers, navigate } from './navigate.ts'
 import { createSettling } from './settling.ts'
@@ -100,8 +102,10 @@ export function createSession(plugin: PluginRef, load: Load = inSandbox) {
     listeners.forEach((listener) => listener())
   }
 
+  const overLimit = createOverLimit(plugin)
+  const changes = createChanges((message) => realm?.post(message), later)
   const post = (message: HostMessage) => {
-    if (ready) realm?.post(message)
+    if (ready) changes.say(message)
   }
 
   const stop = () => {
@@ -109,6 +113,7 @@ export function createSession(plugin: PluginRef, load: Load = inSandbox) {
     realm = null
     running.drop()
     settling.drop()
+    changes.drop()
     moves.drop()
     guest.drop()
     ready = false
@@ -191,7 +196,7 @@ export function createSession(plugin: PluginRef, load: Load = inSandbox) {
       mountRealm()
     } else if (message.t === 'commit' && message.i === instance) {
       try {
-        set({ tree: applyCommit(state.tree, message, (path) => own(path) !== null), ack: Math.max(state.ack, message.ack), standing: false })
+        set({ tree: applyCommit(state.tree, message, (path) => own(path) !== null, 'lenient', overLimit), ack: Math.max(state.ack, message.ack), standing: false })
       } catch (cause) {
         fail(cause instanceof Error ? cause.message : String(cause))
       }
