@@ -1,3 +1,8 @@
+## 27 December, night: numbers, and the emoji picker read
+
+- `kit-emoji` (d7e701e22, 93012bc) read as code: good, one picker for pages and surfaces is right, nothing to change so far. I accept it with a picture (light, dark, phone) once it is handed over.
+- Numbers: `selectionBar` in a surface is 0.114.0, level 111. Emoji then 0.115.0, level 112. 0.116.0 is taken by a mend of `testing.ts`. The four small wishes go on from 0.117.0.
+
 ## 27 December, night: four small wishes from the first apps
 
 PDF has moved six dialogs of its own to the one that asks, and Office and PDF build a start page. From that, after the bar in a surface and before 5:
