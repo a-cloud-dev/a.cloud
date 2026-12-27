@@ -2,7 +2,6 @@ mod artifacts;
 pub mod artwork;
 mod assets;
 mod audit;
-mod brotli_of;
 mod claims;
 mod earlier;
 mod error;
@@ -26,6 +25,7 @@ mod schema;
 mod served_table;
 mod serving;
 pub mod settings;
+mod smaller;
 mod staging_checks;
 mod subscriptions;
 mod switch;
@@ -36,7 +36,6 @@ mod turn;
 pub use artifacts::{ComponentArtifact, ComponentStaging, Returned, Trust, stage, trust, trusts};
 pub use artwork::{INSTALLED_ARTWORK, release_day};
 pub use assets::{AssetVariant, LiveAsset, StoredAsset};
-pub use brotli_of::brotli_of;
 pub use claims::{PrincipalClaim, ServedPath, principal_claims};
 pub use earlier::{EARLIER_EDITION_SECONDS, EARLIER_EDITIONS};
 pub use error::ComponentError;
@@ -51,7 +50,9 @@ pub use kept_encodings::{KeptEncoding, kept_encodings};
 pub use left::{FORGET, LeftData, forget, left_behind};
 pub use live::digest_of;
 pub use model::{InstalledPlugin, PluginArtwork, PluginRegistry, is_registry_key};
-pub use pages::{ComponentPage, ComponentPageRef, LivePage, page_versions};
+pub use pages::{
+    Bundle, Coding, ComponentPage, ComponentPageRef, LivePage, SentBundle, page_versions,
+};
 pub use permanent::{OpenPort, PermanentPart, permanent_parts};
 pub use permit::{Change, ComponentGrant, permit};
 pub use resolve::{
@@ -69,6 +70,7 @@ pub use turn::{turn, uninstall};
 pub use serving::{
     ComponentBlob, KeptGeneration, Standing, Which, blobs, current, generation, kept, standing,
 };
+pub use smaller::{brotli_of, gzip_of};
 pub use subscriptions::{ComponentSubscription, hear, platform_event_sentence, subscriptions};
 
 pub const DEFAULT_COMPONENT_SCOPE: &str = "default";

@@ -1,4 +1,4 @@
-use acloud_apps::{ArtifactRef, ComponentPageRef, LivePage};
+use acloud_apps::{ArtifactRef, Coding, ComponentPageRef, LivePage, SentBundle};
 use acloud_core::capabilities::authorization::room_rights_from;
 use acloud_core::capabilities::{HeldRoom, HeldStream, RoomRights, RoomStanding};
 use acloud_core::identity::SessionKey;
@@ -126,8 +126,8 @@ impl Flight {
         &self,
         plugin: &str,
         caller: &Caller,
-        bundle_digest: &str,
-    ) -> Result<Vec<u8>, Failure> {
+        wanted: (&str, Option<Coding>),
+    ) -> Result<SentBundle, Failure> {
         let lease = self.lease().await?;
         let core = self.core();
         let (digest, _) = core.open_page(&lease, plugin, caller).await?;
@@ -135,7 +135,7 @@ impl Flight {
         acloud_apps::pages::bundle(
             &mut *core.cloud.connection().await?,
             (caller.scope.as_str(), &running),
-            bundle_digest,
+            wanted,
         )
         .await?
         .ok_or(Failure::NoEndpoint)

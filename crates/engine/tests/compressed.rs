@@ -1,4 +1,4 @@
-use acloud_apps::{AssetVariant, ComponentPage, StoredAsset};
+use acloud_apps::{AssetVariant, Bundle, ComponentPage, StoredAsset};
 use acloud_core::testing::aging::age_dead_blobs;
 use acloud_core::testing::assets::keep_assets;
 use acloud_core::testing::releases::{TestResult, World, spec, world};
@@ -33,7 +33,7 @@ fn asset(path: &str, content: &[u8]) -> StoredAsset {
 async fn packed(world: &World, files: &[(&str, Vec<u8>)]) -> TestResult<Compressed> {
     let page = ComponentPage {
         manifest: json!({}),
-        bundle: Vec::new(),
+        bundle: Bundle::default(),
         bundle_digest: String::new(),
         assets_digest: None,
         assets: files
@@ -43,6 +43,23 @@ async fn packed(world: &World, files: &[(&str, Vec<u8>)]) -> TestResult<Compress
     };
     let contents = files.iter().map(|(_, bytes)| Bytes::from(bytes.clone()));
     Ok(compressed(&world.cloud, page, contents.collect()).await?)
+}
+
+async fn sent(world: &World, plain: &[u8]) -> TestResult<Bundle> {
+    let page = ComponentPage {
+        manifest: json!({}),
+        bundle: Bundle {
+            plain: plain.to_vec(),
+            ..Bundle::default()
+        },
+        bundle_digest: String::new(),
+        assets_digest: None,
+        assets: Vec::new(),
+    };
+    Ok(compressed(&world.cloud, page, Vec::new())
+        .await?
+        .page
+        .bundle)
 }
 
 async fn kept(
@@ -137,5 +154,32 @@ async fn what_an_install_counts_on_stays_and_leaves_with_its_last_version(
     make_old(&world, &blob).await?;
     world.cloud.blobs.sweep().await?;
     assert!(world.cloud.blobs.local(&blob).await.is_err());
+    Ok(())
+}
+
+#[sqlx::test(migrations = "../core/migrations")]
+async fn the_page_of_an_app_is_compressed_before_anybody_asks_for_it(db: PgPool) -> TestResult {
+    let world = world(db)?;
+    let script = "export const page = () => 'a page';\n".repeat(200);
+
+    let page = sent(&world, script.as_bytes()).await?;
+    let small = sent(&world, b"export {}").await?;
+    let dense = sent(&world, &noise()).await?;
+
+    assert_eq!(page.plain, script.as_bytes());
+    for smaller in [&page.brotli, &page.gzip] {
+        assert!(
+            smaller
+                .as_ref()
+                .is_some_and(|it| it.len() < script.len() / 2)
+        );
+    }
+    for (as_it_is, plain) in [(small, b"export {}".to_vec()), (dense, noise())] {
+        let expected = Bundle {
+            plain,
+            ..Bundle::default()
+        };
+        assert_eq!(as_it_is, expected);
+    }
     Ok(())
 }
