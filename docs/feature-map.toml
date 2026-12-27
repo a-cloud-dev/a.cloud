@@ -2797,6 +2797,7 @@ endpoints = []
 tests = [
   "server/resources/js/remote/host/calendarMore.dom.test.tsx::a year shows how full its days are, opens days and months and turns by keys",
   "server/resources/e2e/elements-calendar.spec.ts::a whole year fits the width of ${width} px",
+  "server/resources/e2e/elements-calendar.spec.ts::the day of a list stands beside its first entry and stays while its entries go by at ${width} px",
 ]
 [feature.ui]
 route = "/apps/{plugin}"

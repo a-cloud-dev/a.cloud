@@ -47,6 +47,7 @@ export function EntryList({ days, today, items, emptyText, onOpen, onEnd, onChec
     )
   }
   const monthAt = (at: number) => fmt.monthYear(groups[at]?.day ?? days[0] ?? today)
+  const isUnderMonth = (at: number) => monthAt(at) !== monthAt(-1)
   const isNewMonth = (at: number) => monthAt(at) !== monthAt(at - 1)
   return (
     <ul className={cn('scroll-thin h-full scroll-pt-8 overflow-y-auto', ROUND_ACTION_ROOM)} aria-label={t('plugin.calendar.list')}>
@@ -54,7 +55,7 @@ export function EntryList({ days, today, items, emptyText, onOpen, onEnd, onChec
         <Fragment key={group.day}>
           {isNewMonth(at) ? <li className="sticky top-0 z-1 border-b border-border bg-background px-4 py-1 text-sm font-medium text-muted-foreground md:px-6">{fmt.monthYear(group.day)}</li> : null}
           <li className="flex gap-4 border-b border-border px-4 py-2 md:px-6">
-            <div className={cn('flex w-12 flex-none flex-col md:w-36 md:flex-row md:items-center md:gap-3', group.day === today ? 'text-primary' : 'text-foreground')}>
+            <div data-slot="list-day" className={cn('sticky flex w-12 flex-none flex-col self-start md:h-row md:w-36 md:flex-row md:items-center md:gap-3', isUnderMonth(at) ? 'top-9' : 'top-2', group.day === today ? 'text-primary' : 'text-foreground')}>
               <span className="text-lg font-semibold">{fmt.dayNumber(group.day)}</span>
               <span className="text-xs font-medium tracking-wide uppercase">{fmt.weekdayShort(group.day)}</span>
             </div>

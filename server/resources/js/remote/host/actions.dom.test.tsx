@@ -29,6 +29,14 @@ describe('actions of a plugin page', () => {
     expect(view.sent).toEqual([['choose', 'delete']])
   })
 
+  test('a menu with a word has the arrow of a choice, one with an icon has not', async () => {
+    const word = await draw([[2, 'Menu', { label: 'Week', items }, ['choose'], []]])
+    expect([word.container.querySelector('button')?.textContent, word.container.querySelectorAll('button svg').length]).toEqual(['Week', 1])
+    cleanup()
+    const icon = await draw([[2, 'Menu', { label: 'More', icon: 'more', items }, ['choose'], []]])
+    expect(icon.container.querySelectorAll('button svg')).toHaveLength(1)
+  })
+
   test('the host copies the whole address of a plugin link and says so', async () => {
     const written = vi.spyOn(globalThis.navigator.clipboard, 'writeText').mockResolvedValue()
     const view = await draw([[2, 'Menu', { label: 'More', items }, [], []]])
