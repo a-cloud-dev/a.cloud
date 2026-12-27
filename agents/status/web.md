@@ -1,6 +1,23 @@
 # web: state of the work
 
-Branch `platform2/page-weight`, 27 December, with main 06fbf7227. Newest on top.
+Branch `platform2/kit-fields`, 27 December, with main 6d1679b8e. Newest on top. (`platform2/assistant` and `platform2/page-weight` are done.)
+
+## Step 1, the dialog of a surface with real fields: **9d1f80db9** here, **ad5d65e00** on `sdk/kit-fields` (the push there works)
+
+- **All of the accepted shape is in:** `number` with `unit`, `least`, `most`, `step`; `text` with `suggestions`; `colour` with `none`; `section`; `tabs`; `columns: 2`; `value: null`. The answer is `{ values, changed }`, cancelled is `null`, no old shape is left. The only callers were the guide and our own tests; no app calls `surface.dialog` yet.
+- **Red first:** 8 of the 10 new tests of the dialog fail on the old one; the other two are the cancel and the search for a key used twice.
+- **Two faults found on the way and mended:** the types refused `string | null`, which is what an app really has in its hand; and after Escape the keyboard went to the page and not back into the surface (seen in Chromium).
+- **Weight:** `plugins/View` 384.8 → 384.0 of 385 KB, `files/Folder` 295.6 → 295.4 of 300. The dialog is a file of its own (7.8 KB), loaded with the first question. No limit of weight raised.
+- **Ran:** the seven tests of `surface-asking` in Chromium, Firefox and WebKit; `surface.spec` in Chromium; 1,909 web unit tests green and one red (an export nobody uses, mended, that test and the ones near run again); 317 tests of the kit; `verify` 28 of 28; tsc and ESLint clean.
+- **Did not run:** the other browser suites, though four shared parts of `ui` changed a little (`Checkbox`, `SelectField`, `DateField`, `Dialog`); any Rust test, no Rust changed.
+- **Decided by me, say if you want it otherwise:**
+  - A dialog took 12 fields. Now it is 24, or 24 on each of at most 8 tabs. That is a limit of the protocol, not of weight.
+  - No colour answers an empty text, as an empty day does, because `null` already means mixed.
+  - What was not touched is answered exactly as it came and not judged, except that a required field must not be empty.
+  - Without a unit of length a number between two steps is refused, as before (whole numbers when `step` is left out). With one, `step` is only the way of an arrow key, or one inch would be refused in a field of millimetres.
+  - `DateField` no longer tells its page about a day when one only walks through the field.
+- **New words** (en, de): `Different values`, `Only in steps of …`, `Choose colour: …`, `Suggestions`. An empty required day or time in this dialog now says `Please fill in this field.` like every other field.
+- **Step 2** (`agents/kit-for-apps.md`) comes next, by itself.
 
 ## A fault for the release: lists jump back while one scrolls (also in 0.7.1), mended in **242c8ff5a**
 
