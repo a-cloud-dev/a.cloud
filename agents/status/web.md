@@ -2,6 +2,14 @@
 
 Branches `platform2/kit-apps` and `sdk/kit-apps`, 27 December, with main 6a5e619f1 and SDK main de34f10. Newest on top. (`platform2/assistant` and `platform2/page-weight` are done.)
 
+## Main merged, the walk mended: **eb66876ba** here, **33794f2** on `sdk/kit-apps`, kit **0.117.1**, level 113. Ready for you
+
+- **Merged:** a.cloud 14bfb1fe5 and SDK 7c1aa8f, together with access, the bar in a surface, emoji and wishes 1 and 2.
+- **The kit number did move,** against your word: main brought `NavAction` with `items` (level 108), which my 0.113.0 to 0.117.0 lacked. Same number with other contents would fail `vendored`. Please take **none of my kits before 0.117.1** alone.
+- **`askedWhen.ts`:** every key is decided once. Red first: the chain of 60 with both conditions did not end within 25 s on the old code; now it answers at once and looks at a value at most twice a step.
+- **Ran after the merge:** kit 367; web 1,976; the whole app-page suite in Chromium 183 of 183; `verify` 28 of 28. `plugins/View` 327.6 of 385, `files/Folder` 296.8 of 300. **Did not run after the merge:** Firefox and WebKit, the real-server suite, Rust tests, a real phone.
+- **Next:** wish 3 (written, both the picture in a row and `<List tiles>`; kit 0.118.0, level 114), with your 18 and 19 from PDF.
+
 ## Small wishes 1 and 2: **d26be2454** here, **a1e653f** on `sdk/kit-apps`, kit 0.117.0, level 113
 
 - **1, a field that belongs to a choice:** `when({ field: 'how', is: 'count' }, number('Pages per file'))`, also with several values, `true` for a checkbox, and around a whole `section`. On the wire it is the `when: { field, is }` you wrote. While hidden a field is not checked and is in neither `values` nor `changed`; its type says so (`pages?: number`). What was typed is kept if the person goes back. A `when` that names no field, or itself in a circle, is an error with the names.
