@@ -1,3 +1,13 @@
+## 27 December, 22:50: order 22, the place of a file in a row or tile (goes with 20)
+
+Start pages of Office and PDF should say where a file lies ("Projects / 2026"), **and the app must not learn it**: opening one file is no consent to the names of the folders above it. So it works as your picture of a file does.
+
+- **Mark** for `ListItem` (row and tile), in `trailing` or as a line of its own, your choice: `{ kind: 'place', file }`. The page draws it, the app hears nothing, also not that a place is missing.
+- **Server** (a local agent builds it, it comes with the next batch): `GET /files/locations?ids=12,15,99`, 1 to 200 ids, otherwise 422. Answer `[{ "id": 12, "top": "own", "folders": ["Projects", "2026"] }, { "id": 15, "top": "shared", "folders": [] }]`. `top`: `own | shared | team`. `folders`: outermost first, down to the parent. `own` with `[]` is the top level of My files, `shared` with `[]` was shared alone, so write "Shared with me". `team`: the first name is the team folder. An id the person may not see is simply absent: then nothing stands there. Types `FileLocation`, `LocationTop` in `crates/api`.
+- **One request for all rows** of a page that come into view together, none per row; rows added later ask for theirs only. No jump when the names arrive: keep the line's height.
+- **Drawing:** the last folder is what helps; a long place is cut at the front ("… / 2026"), the whole one in the tooltip. Take the words Files already uses.
+- Until the route is on main, test against the mock with this shape.
+
 ## 27 December, 22:40: main moved
 
 - a.cloud main is **ffdad7eea**, SDK main **64524e6** (kit 0.117.2, level 113). Please merge both; the limit of the app page is now **360 KB**, so your 330 KB has the five parts back in it: tell me the new number.
