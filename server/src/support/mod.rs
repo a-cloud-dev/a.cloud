@@ -1,6 +1,5 @@
 mod account;
 pub mod archive;
-pub mod bundle_encodings;
 pub mod by;
 pub mod content;
 pub mod data_export;

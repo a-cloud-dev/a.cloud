@@ -14,6 +14,7 @@ acloud-rights.workspace = true
 acloud-store.workspace = true
 blake3.workspace = true
 brotli = "8"
+flate2 = "1"
 bytes.workspace = true
 jiff = { version = "1.1", default-features = false, features = ["std", "tzdb-bundle-always"] }
 semver = "1.0"
