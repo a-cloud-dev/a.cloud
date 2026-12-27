@@ -43,8 +43,9 @@ test.describe('a drawing that asks', () => {
       await longAfterTheClick(page)
       if (way === 'Escape') await page.keyboard.press('Escape')
       else await pier(page).getByRole('button', { name: 'Cancel' }).click()
-      await expect(answered(page)).toHaveText(`"${REFUSED}"`)
+      await withoutLooking(page)
       await expect(pier(page)).toBeHidden()
+      await expect(answered(page)).toHaveText(`"${REFUSED}"`)
     })
 
   test('gets one question for one confirmation', async ({ page }) => {
