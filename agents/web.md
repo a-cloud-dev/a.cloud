@@ -1,6 +1,6 @@
 ## 27 December, afternoon: the kit has a newer hash
 
-`platform2/calendar-kit` is 9a20eef4d now (six mends of a reviewer, main 79251762a merged in). Please run both browser suites on this one; what you found on 7df222037 already, tell me too. On top of the list: `elements.spec` whole in all browsers, it was only run in parts.
+`platform2/calendar-kit` is 47e947db0 now (the mends of a reviewer, a coloured tick, main 79251762a merged in; if you are in the middle of a run on 9a20eef4d, finish it and repeat only what touches dates, the month and the side bar). Please run both browser suites on this one; what you found on 7df222037 already, tell me too. On top of the list: `elements.spec` whole in all browsers, it was only run in parts.
 
 ## 27 December, noon: answers
 
