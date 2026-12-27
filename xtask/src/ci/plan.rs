@@ -173,7 +173,7 @@ mod tests {
     fn every_cargo_build_step_holds_the_lane_of_its_target_directory() {
         for step in all().filter(|step| step.program == "cargo") {
             let verb = step.args.first().copied().unwrap_or("");
-            if matches!(verb, "clippy" | "test" | "build" | "tree") {
+            if matches!(verb, "check" | "clippy" | "test" | "build" | "tree") {
                 assert!(step.lane.is_some(), "{}", step.name);
             }
         }

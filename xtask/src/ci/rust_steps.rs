@@ -63,6 +63,24 @@ pub const STEPS: &[Step] = &[
         ..STEP
     },
     Step {
+        name: "image build",
+        groups: APP,
+        args: &[
+            "check",
+            "--locked",
+            "--package",
+            "acloud",
+            "--package",
+            "acloud-render",
+            "--package",
+            "acloud-extract",
+            "--package",
+            "acloud-runtime",
+        ],
+        lane: ROOT,
+        ..STEP
+    },
+    Step {
         name: "test",
         groups: APP,
         args: &["test", "--workspace", "--no-fail-fast"],
@@ -101,3 +119,31 @@ pub const STEPS: &[Step] = &[
         ..STEP
     },
 ];
+
+#[cfg(test)]
+mod tests {
+    use super::STEPS;
+
+    const DOCKERFILE: &str = include_str!("../../../deploy/Dockerfile");
+
+    fn packages<'a>(words: impl Iterator<Item = &'a str>) -> Vec<&'a str> {
+        let words: Vec<&str> = words.collect();
+        words
+            .windows(2)
+            .filter(|pair| pair[0] == "--package")
+            .map(|pair| pair[1])
+            .collect()
+    }
+
+    #[test]
+    fn the_packages_of_the_image_are_checked_without_the_features_of_the_tests() {
+        let step = STEPS
+            .iter()
+            .find(|step| step.name == "image build")
+            .unwrap();
+        let checked = packages(step.args.iter().copied());
+
+        assert_eq!(checked, packages(DOCKERFILE.split_whitespace()));
+        assert!(!checked.is_empty());
+    }
+}
