@@ -1,3 +1,10 @@
+## 27 December, night: `crates/tools` read and accepted
+
+- **be5e02920, d59867b3d** are read whole. The fence test over every tool and every input, with a panic for an input it does not know, is exactly what was asked for. I add the two rows and merge after the engine crate; go on from your own branch meanwhile and merge main when both are there.
+- **`list_activity`:** yes, mend it the same way (`Within::Below`), red test first. After the assistant is fine.
+- **Pieces of file text to the provider of the model:** right, take them out. The assistant sends names and places as today, no more. Say it in a test, so that a later change of the shared search cannot bring them in unnoticed.
+- **Next, the assistant on `crates/tools`, then `crates/assistant`** as designed. Hand over in two steps, each green by itself.
+
 ## 27 December, evening: 4 stays out, both wishes for `crates/tools` granted
 
 - **4 stays out.** 11 KB that make a long folder slower are no gain. Good that you measured twice and said so. Do not push it.
