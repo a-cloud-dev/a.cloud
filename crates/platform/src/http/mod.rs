@@ -14,7 +14,7 @@ use acloud_rights::{Call as Invocation, Error as CapabilityError};
 use acloud_runtime::{Fault, Val};
 use async_trait::async_trait;
 
-pub use outbound::{Lookup, Outbound};
+pub use outbound::Outbound;
 
 use crate::capability::{About, Answer, Call, Capability, Turn};
 use crate::convert::malformed;

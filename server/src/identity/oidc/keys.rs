@@ -3,12 +3,11 @@ use std::sync::{Arc, Mutex, PoisonError};
 use std::time::{Duration, Instant};
 
 use jsonwebtoken::jwk::JwkSet;
-use laravel::http::client::Client;
 use serde_json::{Map, Value};
 
 use super::token::{Rules, TokenError, verify};
 use super::{OidcError, bounded};
-use crate::identity::ssrf::NetworkPolicy;
+use crate::identity::ssrf::{Guarded, NetworkPolicy};
 
 const KEY_LIFETIME: Duration = Duration::from_secs(600);
 
@@ -18,14 +17,14 @@ struct Cached {
 }
 
 pub struct KeyStore {
-    http: Client,
+    http: Guarded,
     policy: NetworkPolicy,
     cooldown: Duration,
     cache: Mutex<HashMap<String, Cached>>,
 }
 
 impl KeyStore {
-    pub fn new(http: Client, policy: NetworkPolicy, cooldown: Duration) -> Self {
+    pub fn new(http: Guarded, policy: NetworkPolicy, cooldown: Duration) -> Self {
         Self {
             http,
             policy,
@@ -55,11 +54,13 @@ impl KeyStore {
             return Ok(keys);
         }
         self.policy
-            .check_url(jwks_uri)
+            .policy()
+            .check(jwks_uri)
             .map_err(|error| OidcError::Provider(error.to_string()))?;
         let response = self
             .http
             .get(jwks_uri)
+            .map_err(|error| OidcError::Provider(error.to_string()))?
             .accept_json()
             .stream()
             .await
