@@ -1,3 +1,10 @@
+## 27 December, late evening: the look of a surface accepted, go on with 4
+
+- **Second hand-over (9ccd476cd, SDK ad1b287) is read, picture seen, accepted.** The comparison of computed values, light, dark, under the pointer and focused, is just what keeps this true later. I merge it with the first one.
+- **Go on with the third, 4 (bar for chosen rows)**, as ordered: one part, also for Files, picture for desktop and phone. With it on main the five app agents begin.
+- Kit 0.110.0 is yours, `NavAction` with a menu becomes 0.111.0 at level 108. If 4 changes the kit: 0.112.0, level 109.
+- Later, with number 17 or before: `icon()` carries all icons (7.5 KB). Fine for now.
+
 ## 27 December, night: main holds step 1
 
 - a.cloud main is **6a5e619f1**, SDK main **de34f10**, kit 0.107.1. Merge both into `platform2/kit-apps` and `sdk/kit-apps` before you hand over 1. Your first hand-over goes to main next.
