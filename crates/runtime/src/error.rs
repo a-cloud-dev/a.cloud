@@ -22,6 +22,8 @@ pub enum Error {
     Outdated(String),
     #[error("incompatible: {plugin}: {reason}")]
     NeedsUpdate { plugin: String, reason: String },
+    #[error("not now: {0}")]
+    NotNow(String),
     #[error("cancelled")]
     Cancelled,
     #[error("platform call refused: {0}")]

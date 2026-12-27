@@ -137,7 +137,8 @@ async fn app_data(
     let language = &found.language;
     let installations = installing::shown(&runtime, operator.id(), &found);
     let is_wanted = query.install.is_some() && !runtime.installations().is_preparing(&id);
-    let wants_offer = is_wanted && app.card(language).state != StoreAppState::Installed;
+    let card = app.card(language);
+    let wants_offer = is_wanted && (card.state != StoreAppState::Installed || card.cannot_start);
     let offer = if wants_offer {
         offer_for(&cloud, &client, app, language, &operator).await?
     } else {

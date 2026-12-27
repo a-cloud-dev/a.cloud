@@ -1,5 +1,5 @@
 use std::{
-    collections::HashMap,
+    collections::{HashMap, HashSet},
     fs::{DirBuilder, Permissions},
     hash::{Hash as _, Hasher},
     io,
@@ -14,18 +14,26 @@ use std::{
 use blake3::{Hash, OUT_LEN};
 use bytes::Bytes;
 use sha2::{Digest as _, Sha256};
+use tokio::{sync::Semaphore, time::Instant};
 use wash_runtime::cache::{Cache, CacheKey, CacheValue};
 use wasmtime::{Engine, component::Component};
 
 mod child;
 #[cfg(target_os = "linux")]
 mod map;
+mod preparing;
+mod refused;
 mod sealed;
 mod tidy;
 
 pub use child::{compile_package, compiler_program};
+use preparing::{Found, Preparations, Work};
+pub use preparing::{Waits, Wanted};
+use refused::Refused;
 use sealed::{Refusal, Subject};
 use tidy::InUse;
+
+use crate::error::Error;
 
 const PURPOSE: &str = "a.cloud 2026-12-26 ready-made machine code of apps";
 const ONLY_THE_SERVER: u32 = 0o700;
@@ -35,6 +43,7 @@ pub struct ReadyApps {
     folder: PathBuf,
     key: [u8; OUT_LEN],
     compiler: PathBuf,
+    waits: Waits,
 }
 
 impl ReadyApps {
@@ -43,7 +52,12 @@ impl ReadyApps {
             folder,
             key: blake3::derive_key(PURPOSE, secret.as_bytes()),
             compiler,
+            waits: Waits::default(),
         }
+    }
+
+    pub fn with_waits(self, waits: Waits) -> Self {
+        Self { waits, ..self }
     }
 
     fn prepare_folder(&self) -> io::Result<()> {
@@ -55,22 +69,11 @@ impl ReadyApps {
             return Err(io::Error::other("the folder is a link"));
         }
         std::fs::set_permissions(&self.folder, Permissions::from_mode(ONLY_THE_SERVER))?;
-        if forbids_code(&self.folder)? {
+        if tidy::forbids_code(&self.folder)? {
             return Err(io::Error::other("the file system is mounted with noexec"));
         }
         sealed::nameless_file(&self.folder).map(drop)
     }
-}
-
-#[cfg(target_os = "linux")]
-fn forbids_code(folder: &Path) -> io::Result<bool> {
-    use rustix::fs::{StatVfsMountFlags, statvfs};
-    Ok(statvfs(folder)?.f_flag.contains(StatVfsMountFlags::NOEXEC))
-}
-
-#[cfg(not(target_os = "linux"))]
-fn forbids_code(_: &Path) -> io::Result<bool> {
-    Ok(false)
 }
 
 struct Identity(blake3::Hasher);
@@ -165,6 +168,11 @@ pub(crate) struct Shelf {
     identity: Hash,
     handed: Arc<Handed>,
     in_use: Mutex<InUse>,
+    refused: Refused,
+    harmless: Mutex<HashSet<Hash>>,
+    preparations: Preparations,
+    turns: Semaphore,
+    ended: AtomicU64,
     problem: Mutex<Option<String>>,
     is_off: AtomicBool,
 }
@@ -187,6 +195,11 @@ impl Shelf {
             engine,
             handed,
             in_use: Mutex::default(),
+            refused: Refused::default(),
+            harmless: Mutex::default(),
+            preparations: Preparations::default(),
+            turns: preparing::turns(),
+            ended: AtomicU64::default(),
             is_off: AtomicBool::new(problem.is_some()),
             problem: Mutex::new(problem),
         })
@@ -209,20 +222,37 @@ impl Shelf {
         }
     }
 
-    pub(crate) async fn hand_over(self: &Arc<Self>, package: &Bytes) -> Option<HandedOver> {
-        if self.is_off.load(Ordering::Relaxed) {
-            return None;
-        }
+    pub(crate) async fn hand_over(
+        self: &Arc<Self>,
+        package: &Bytes,
+        until: Option<Instant>,
+    ) -> Result<Option<HandedOver>, Error> {
         let subject = Subject {
             engine: self.identity,
             package: blake3::hash(package),
         };
-        let mapped = match self.load(subject).await {
-            Ok(mapped) => mapped,
-            Err(refusal) => {
-                self.throw_away(&subject, &refusal)?;
-                self.make(subject, package).await?
+        if until.is_none() {
+            self.refused.forget(&subject.package);
+        }
+        self.refused.require_absent(&subject.package)?;
+        let mut found = self.find(subject).await;
+        if !matches!(found, Found::Ready(_)) && !self.is_harmless(&subject.package) {
+            let work = Work {
+                subject,
+                package: package.clone(),
+                has_place: matches!(found, Found::Absent),
+            };
+            let is_stored = work.has_place;
+            self.prepared(work, until).await?;
+            if is_stored {
+                found = self.find(subject).await;
             }
+            if matches!(found, Found::Absent) && !self.is_harmless(&subject.package) {
+                return Err(preparing::not_now());
+            }
+        }
+        let Found::Ready(mapped) = found else {
+            return Ok(None);
         };
         let held = self.hold(self.name(&subject), mapped.bytes);
         let digest = format!("sha256:{:x}", Sha256::digest(package));
@@ -233,10 +263,20 @@ impl Shelf {
             handed: self.handed.clone(),
             digest,
         };
-        Some(HandedOver {
+        Ok(Some(HandedOver {
             _offer: offer,
             held,
-        })
+        }))
+    }
+
+    async fn find(self: &Arc<Self>, subject: Subject) -> Found {
+        if self.is_off.load(Ordering::Relaxed) {
+            return Found::NoPlace;
+        }
+        match self.load(subject).await {
+            Ok(mapped) => Found::Ready(mapped),
+            Err(refusal) => self.throw_away(&subject, &refusal),
+        }
     }
 
     fn name(&self, subject: &Subject) -> String {
@@ -269,68 +309,49 @@ impl Shelf {
         }
     }
 
-    fn throw_away(&self, subject: &Subject, refusal: &Refusal) -> Option<()> {
+    fn throw_away(&self, subject: &Subject, refusal: &Refusal) -> Found {
         let name = self.name(subject);
-        let is_tried_again = match refusal {
+        match refusal {
             Refusal::Missing => {
                 tracing::info!(file = %name, "an app has no ready-made code yet, it is compiled");
-                return Some(());
+                return Found::Absent;
             }
             Refusal::Io(error) => {
                 self.switch_off(error.to_string());
-                return None;
+                return Found::NoPlace;
             }
-            Refusal::Damaged => true,
+            Refusal::Damaged => {}
             Refusal::Unusable(_) => {
+                self.harmless(subject.package);
                 self.note(refusal.to_string());
-                false
             }
-        };
+        }
         tracing::warn!(file = %name, reason = %refusal, "ready-made code of an app is thrown away");
-        tidy::remove(&self.apps.folder.join(name))
-            .map_err(|error| self.note(error.to_string()))
-            .ok()
-            .filter(|()| is_tried_again)
-    }
-
-    async fn compiled(&self, subject: &Subject, package: &Bytes) -> Option<Vec<u8>> {
-        match child::compile(&self.apps.compiler, package, self.identity).await {
-            Ok(code) => Some(code),
+        match tidy::remove(&self.apps.folder.join(name)) {
+            Ok(()) => Found::Absent,
             Err(error) => {
-                tracing::warn!(file = %self.name(subject), %error, "an app is compiled inside the server");
                 self.note(error.to_string());
-                None
+                Found::NoPlace
             }
         }
     }
 
-    async fn make(self: &Arc<Self>, subject: Subject, package: &Bytes) -> Option<Mapped> {
-        let code = self.compiled(&subject, package).await?;
+    async fn save(self: &Arc<Self>, subject: Subject, code: Vec<u8>) -> bool {
         let shelf = self.clone();
         let saved = tokio::task::spawn_blocking(move || shelf.save_now(&subject, code));
         let saved = saved
             .await
             .unwrap_or_else(|error| Err(io::Error::other(error)));
         match saved {
-            Ok(true) => {}
+            Ok(true) => return true,
             Ok(false) => {
                 self.note(
                     "there is not enough room for the ready-made code of all apps".to_owned(),
                 );
-                return None;
             }
-            Err(error) => {
-                self.switch_off(error.to_string());
-                return None;
-            }
+            Err(error) => self.switch_off(error.to_string()),
         }
-        match self.load(subject).await {
-            Ok(mapped) => Some(mapped),
-            Err(refusal) => {
-                self.throw_away(&subject, &refusal);
-                None
-            }
-        }
+        false
     }
 
     fn save_now(&self, subject: &Subject, code: Vec<u8>) -> io::Result<bool> {

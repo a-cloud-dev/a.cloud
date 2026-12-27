@@ -33,13 +33,13 @@ pub(crate) async fn load_for(
     headers: &HeaderMap,
 ) -> Result<Catalog, acloud_base::Error> {
     let own = cloud.instance.read().await?.language;
-    let left_out = match runtime.flight().await {
-        Ok(flight) => flight.left_out().await,
+    let absences = match runtime.flight().await {
+        Ok(flight) => flight.absences().await,
         Err(_) => Default::default(),
     };
     let seen = Seen {
         language: language::preferred(headers, &own),
-        left_out,
+        absences,
     };
     Catalog::load(&mut *cloud.connection().await?, seen).await
 }

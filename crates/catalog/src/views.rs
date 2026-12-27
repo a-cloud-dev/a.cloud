@@ -9,6 +9,7 @@ use acloud_plugins::served::SERVE_CAPABILITY;
 use acloud_plugins::{PluginManifest, PortEncryption, PortSection};
 use acloud_rights::require::FREE_INTERFACES;
 use acloud_rights::{capability_sentence, port_capability};
+use acloud_runtime::Absence;
 
 use super::catalog::{App, Catalog};
 use super::outgoing::{self, outgoing_permissions};
@@ -50,7 +51,8 @@ impl App {
             is_off,
             open_url: self.has_page.then(|| format!("/apps/{}", self.id)),
             needs: self.missing_settings(language),
-            needs_update: self.needs_update,
+            needs_update: self.absence == Some(Absence::NeedsUpdate),
+            cannot_start: self.absence == Some(Absence::Refused),
         }
     }
 

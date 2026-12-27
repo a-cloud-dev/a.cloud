@@ -115,9 +115,10 @@ impl Parts {
             let held = Held(Arc::downgrade(engine));
             let standing = engine.cloud.proof.standing();
             let following = follow(Arc::downgrade(engine), standing, self.stop.clone());
+            let taking_in = take_in(Arc::downgrade(engine), self.stop.clone());
             let hearing = news::pass_on(Arc::downgrade(engine), self.stop.clone());
             *keeper = Some(tokio::spawn(async move {
-                tokio::join!(following, hearing);
+                tokio::join!(following, hearing, taking_in);
                 held
             }));
         }
@@ -204,6 +205,23 @@ async fn close(gone: Vec<Entry>) {
         Phase::Starting | Phase::Failed { .. } => None,
     }))
     .await;
+}
+
+async fn take_in(engine: Weak<Engine>, stop: CancellationToken) {
+    let looking = async {
+        loop {
+            tokio::time::sleep(LOOK).await;
+            let Some(engine) = engine.upgrade() else {
+                return;
+            };
+            engine.take_in_newly_ready().await;
+        }
+    };
+    tokio::select! {
+        biased;
+        () = stop.cancelled() => {}
+        () = looking => {}
+    }
 }
 
 async fn follow(engine: Weak<Engine>, mut standing: Standing, stop: CancellationToken) {

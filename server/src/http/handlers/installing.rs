@@ -3,6 +3,7 @@ use std::time::Duration;
 
 use acloud_api::{InstallationState, InstallationView, StorePreparingView};
 use acloud_catalog::Catalog;
+use acloud_runtime::Absence;
 use axum::http::{HeaderMap, StatusCode, header};
 use laravel::http::{IntoResponse, Response};
 use laravel::prelude::*;
@@ -45,10 +46,22 @@ pub(crate) fn shown(
     actor: i64,
     found: &Catalog,
 ) -> Vec<InstallationView> {
-    runtime
-        .installations()
-        .show_to(actor)
+    let asked = runtime.installations().show_to(actor);
+    let started = found
+        .apps
+        .iter()
+        .filter(|app| {
+            app.absence == Some(Absence::Preparing) && asked.iter().all(|known| known.app != app.id)
+        })
+        .map(|app| Installation {
+            app: app.id.clone(),
+            name: app.card(&found.language).name,
+            verdict: None,
+        })
+        .collect::<Vec<_>>();
+    asked
         .into_iter()
+        .chain(started)
         .map(|installation| view(installation, found))
         .collect()
 }

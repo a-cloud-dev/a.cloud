@@ -46,6 +46,17 @@ fn share_of(file_system_bytes: u64) -> u64 {
     (file_system_bytes / SHARE_OF_FILE_SYSTEM).min(MAX_BYTES)
 }
 
+#[cfg(target_os = "linux")]
+pub(super) fn forbids_code(folder: &Path) -> io::Result<bool> {
+    use rustix::fs::{StatVfsMountFlags, statvfs};
+    Ok(statvfs(folder)?.f_flag.contains(StatVfsMountFlags::NOEXEC))
+}
+
+#[cfg(not(target_os = "linux"))]
+pub(super) fn forbids_code(_: &Path) -> io::Result<bool> {
+    Ok(false)
+}
+
 pub(super) fn touch(path: &Path) -> io::Result<()> {
     open_stored(path)?.set_modified(SystemTime::now())
 }

@@ -1,6 +1,7 @@
 mod admission;
 mod audit;
 mod auth;
+mod bare;
 mod broker;
 mod describe;
 mod engine;
@@ -9,6 +10,7 @@ mod execute;
 mod frame;
 mod gate;
 mod generation;
+mod helper;
 mod hop;
 mod host_interfaces;
 mod inspect;
@@ -33,7 +35,7 @@ pub use audit::{AuditSink, EntryRecord, HopRecord};
 pub use auth::{Authorizer, Denial, EntryRequest, HopRequest, Provider};
 pub use describe::{DESCRIBE, DescribedInterface, Description, describe, describe_package};
 pub use error::{Error, Limit, Resource, Result};
-pub use generation::{Artifact, Edge, GenerationSpec, PreparedPlugin};
+pub use generation::{Absence, Artifact, Edge, GenerationSpec, LeftOut, PreparedPlugin};
 pub use host_interfaces::HostInterfaces;
 pub use inspect::inspect;
 pub use limits::Limits;
@@ -42,7 +44,7 @@ pub use platform::{
     Fault, FaultKind, Invocation, Lent, Naming, PlatformInterface, PlatformProvider,
     PlatformRequest, PlatformSession, WitError,
 };
-pub use ready::{ReadyApps, compile_package, compiler_program};
+pub use ready::{ReadyApps, Waits, Wanted, compile_package, compiler_program};
 pub use runtime::{Budget, Call, Reply, Runtime, Stats};
 pub use service::{
     Audience, Certificates, Exchange, Failure, Finding, Guest, KeyRecord, LookupKind, PART, Pace,

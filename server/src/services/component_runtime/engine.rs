@@ -12,6 +12,7 @@ use tokio_util::{sync::CancellationToken, task::TaskTracker};
 use super::audit::AuditQueue;
 use super::authority::CoreAuthority;
 use super::failure::RuntimeFailure;
+use super::flight::told;
 use super::generations::{Lease, Refusal, Serving};
 use super::held_rooms::HeldRooms;
 use super::page_wire::{self, PageVisit};
@@ -44,6 +45,7 @@ pub(super) struct Engine {
     pub(super) audit: Arc<AuditQueue>,
     audit_writer: JoinHandle<()>,
     pub(super) serving: RwLock<Option<Arc<Serving>>>,
+    pub(super) loading: tokio::sync::Mutex<()>,
     pub(super) switching: tokio::sync::Mutex<()>,
     pub(super) refusal: Mutex<Option<Refusal>>,
     pub(super) sequence: AtomicU64,
@@ -97,6 +99,7 @@ impl Engine {
             audit,
             audit_writer,
             serving: RwLock::default(),
+            loading: tokio::sync::Mutex::default(),
             switching: tokio::sync::Mutex::default(),
             refusal: Mutex::default(),
             sequence: AtomicU64::default(),
@@ -178,9 +181,9 @@ impl Engine {
         (args, files, naming): (Vec<Val>, Vec<String>, Option<Naming>),
         cancel: CancellationToken,
     ) -> Result<Reply, RuntimeFailure> {
-        if lease.serving.left_out.contains(plugin) {
-            let outdated = acloud_runtime::Error::Unavailable("needs an update".to_owned());
-            return Err(RuntimeFailure::Call(outdated));
+        if let Some(why) = lease.serving.left_out.get(plugin) {
+            let left_out = acloud_runtime::Error::Unavailable(told(why).to_owned());
+            return Err(RuntimeFailure::Call(left_out));
         }
         if !endpoint.exported {
             let target = format!("{}#{}", endpoint.interface, endpoint.function);

@@ -21,6 +21,7 @@ mod held_rooms;
 mod install;
 mod installations;
 mod members;
+mod newly_ready;
 mod page;
 mod page_files;
 mod page_wire;

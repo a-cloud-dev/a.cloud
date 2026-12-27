@@ -6,10 +6,11 @@ Loading compiled code needs the only `unsafe` call of the workspace, `Component:
 
 ## Before an app may run
 
-Installing an app and its page in the store examine it first: which interfaces it uses and offers, and whether it is allowed at all. `acloud-compile describe` does this in the same confined child, because it has to compile the app for it. Only names come back, no code, and the memory ends with the child.
+Installing an app and its page in the store examine it first: which interfaces it uses and offers, and whether it is allowed at all. `acloud-compile describe` does this in the same confined child. Only names come back, no code, and the memory ends with the child. Nothing is compiled for it: every module of the app is validated as it is, then wasmtime reads the interfaces from a copy in which each function only traps. An app is compiled once, when it first runs.
 
 - The child runs the same `inspect` as the server and refuses for the same reasons.
-- An app that crashes the child or takes longer than a minute is refused. It is not tried again inside the server.
+- Components nested more than 32 deep are refused.
+- An app that crashes the child, makes it answer too much or needs more than 60 seconds of processor time is refused. It is not tried again inside the server. When two minutes pass on the clock first, the server is too busy: the answer is "try again later", nothing is held against the app.
 - When the child is missing or cannot confine itself, the server examines the app itself, with a warning in the log.
 - When the app is loaded, the server checks the interfaces of the code itself once more.
 
@@ -17,7 +18,7 @@ Unpacking the package stays in the server. `zstd` takes about 4.5 MB for it from
 
 ## How a file is made and used
 
-1. `acloud-compile` compiles the app in a child process: confined like the renderer and the extractor, with 4 GiB of address space, 120 seconds of CPU time, one minute on the clock, no files and no network. The app comes in through its input, the code goes out through its output. The memory of compiling ends with the child.
+1. `acloud-compile` compiles the app in a child process: confined like the renderer and the extractor, with 4 GiB of address space, 400 seconds of processor time over all threads, ten minutes on the clock, no files and no network. The app comes in through its input, the code goes out through its output. The memory of compiling ends with the child.
 2. The server writes the code to `DATA_DIR/ready-apps`, under a temporary name first and then renamed. The folder has mode 0700, the files 0600. The name holds the hash of the app, the engine and a short mark of the key. The mark is derived from the key and says nothing about it.
 3. In front of the code stands a MAC: BLAKE3 with a key derived from the app key for this purpose alone, over a format mark, the engine, the hash of the package, the length and the code. The engine value covers the wasmtime version, the target, the processor features and all settings that change the code.
 4. To load an app the server copies the file into a nameless file and computes the MAC of the bytes it copies. The copy must really have no name; on file systems that keep one, such as NFS, nothing is stored. Only when the MAC is right, compared in constant time, is that copy mapped. Changing or swapping the stored file afterwards has no effect.
@@ -30,7 +31,9 @@ Unpacking the package stays in the server. `zstd` takes about 4.5 MB for it from
 | The engine refuses the code although the MAC is right | The file is deleted and this app is compiled in the server, a warning in the log, "Attention" on the health page; other apps are not affected, and the next start tries again |
 | No room within the limit | This app is compiled in the server, a warning in the log, "Attention" on the health page |
 | Folder not writable or a link, mounted `noexec`, disk full, no nameless files | Apps are compiled in the server until the next start, one warning in the log, "Attention" on the health page |
-| The child is missing, fails or takes longer than a minute | This app is compiled in the server; the first time a warning in the log, "Attention" on the health page |
+| The child is missing, cannot confine itself or belongs to another version | This app is compiled in the server; the first time a warning in the log, "Attention" on the health page |
+| The system ends the child (out of memory, for example), it cannot be started now, or its pipe breaks | Nothing is held against the app, it is tried again. The server never compiles it itself |
+| The app ends the child, needs more memory or processor time than allowed, or is not valid | The app is refused with the reason, and it is not tried again for ten minutes, the second time for an hour, the third time until a new version comes. Whoever installs it again tries it at once. The server never compiles it itself. When the server starts, the other apps run and this one is left out; after each pause it is tried again by itself. A start of the server counts anew |
 | Another server version or processor type on the same folder | Uses files of its own, because the engine is part of the name |
 | Several servers on one folder | Each writes a complete file and renames it; the last one stays, all are valid |
 
@@ -38,7 +41,12 @@ The folder may take a quarter of its file system, at most 1 GiB. Files of runnin
 
 ## Where it does not help yet
 
-- When the child fails or runs out of time, the start waits for it, up to a minute per app, and then compiles in the server on top. One minute is a compromise: a slow machine must still be able to finish the largest app.
+- Only processor time and memory are held against an app. The largest app needs 12 seconds of processor time on a fast machine, the limit is 33 times that. Ten minutes on the clock are a net against a child that hangs or a machine that is too busy: the app is tried again by itself after one minute, then after two, four and eight, and from then on every ten minutes, because that is trouble of the machine and not of the app.
+- Apps are prepared only for someone who wants them: the running generation or an installation. When neither wants an app any more, its preparation ends, and the child with it. An installation makes one attempt and then says that the server was too busy.
+- When the server starts, it waits 30 seconds in all for apps without ready code. The others run by then; those that are missing are shown as "being prepared" and are taken in as soon as they are ready. Their work waits and loses no attempt. At most two apps are compiled at the same time, one on machines with fewer than four processor cores.
+- Preparing never holds up the change to another generation, and neither holds up closing connections whose rights were withdrawn. An installation prepares first and then checks that nothing has changed in between.
+- When another server on the same database takes a new version of an app into service, this one leaves the app out until its code is ready. It does not go on with the old version: the tables of the app already have the new form, and the rights were granted to the new version.
+- When the folder cannot be used, each app is compiled twice at each start: in the child, which shows that it stays within the limits, and then in the server.
 
 ## Running it
 

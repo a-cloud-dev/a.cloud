@@ -13,6 +13,7 @@ use acloud_runtime::{
 use super::host::PartHost;
 use super::{Entry, GRACE, Parts, Phase, RETRY, close};
 use crate::services::component_runtime::engine::Engine;
+use crate::services::component_runtime::flight::told;
 use crate::services::component_runtime::generations::Lease;
 
 const ALWAYS: &str = "always";
@@ -242,8 +243,8 @@ impl Engine {
             .current_lease()
             .await
             .map_err(|error| error.to_string())?;
-        if lease.serving.left_out.contains(&next.plugin) {
-            return Err("this app needs an update".to_owned());
+        if let Some(why) = lease.serving.left_out.get(&next.plugin) {
+            return Err(format!("this app {}", told(why)));
         }
         let active = lease.serving.digests.get(&next.plugin);
         if active.is_some_and(|active| active == &next.part.digest) {

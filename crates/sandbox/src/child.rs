@@ -2,7 +2,7 @@ use std::path::{Path, PathBuf};
 use std::process::{ExitStatus, Stdio};
 use std::time::Duration;
 
-use tokio::io::{AsyncReadExt, AsyncWriteExt};
+use tokio::io::{AsyncRead, AsyncReadExt, AsyncWriteExt};
 use tokio::process::Command;
 
 use crate::enter::{ALLOW_UNCONFINED, UNCONFINED_NOTICE, allow_unconfined};
@@ -72,22 +72,10 @@ pub async fn run(program: &Path, job: Job<'_>, budget: &Budget) -> Result<Comple
     let mut stderr = child.stderr.take();
     let outcome = tokio::time::timeout(budget.timeout, async {
         let feed = feed(stdin.take(), &job);
-        let collect = async {
-            let mut out = Vec::new();
-            let mut errors = Vec::new();
-            if let Some(stream) = stdout.as_mut() {
-                stream
-                    .take(budget.max_output_bytes)
-                    .read_to_end(&mut out)
-                    .await?;
-            }
-            if let Some(stream) = stderr.as_mut() {
-                stream.take(STDERR_BYTES).read_to_end(&mut errors).await?;
-            }
-            Ok::<_, std::io::Error>((out, errors))
-        };
-        let (_, collected) = tokio::join!(feed, collect);
-        let (out, errors) = collected?;
+        let out = bounded(stdout.take(), budget.max_output_bytes);
+        let errors = bounded(stderr.take(), STDERR_BYTES);
+        let ((), out, errors) = tokio::join!(feed, out, errors);
+        let (out, errors) = (out?, errors?);
         let status = child.wait().await?;
         Ok::<_, std::io::Error>((status, out, errors))
     })
@@ -104,6 +92,17 @@ pub async fn run(program: &Path, job: Job<'_>, budget: &Budget) -> Result<Comple
             })
         }
     }
+}
+
+async fn bounded(
+    stream: Option<impl AsyncRead + Unpin>,
+    max_bytes: u64,
+) -> std::io::Result<Vec<u8>> {
+    let mut bytes = Vec::new();
+    if let Some(stream) = stream {
+        stream.take(max_bytes).read_to_end(&mut bytes).await?;
+    }
+    Ok(bytes)
 }
 
 async fn feed(stdin: Option<tokio::process::ChildStdin>, job: &Job<'_>) {

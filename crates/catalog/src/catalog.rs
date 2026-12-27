@@ -1,4 +1,4 @@
-use std::collections::{BTreeMap, HashSet};
+use std::collections::{BTreeMap, HashMap};
 
 use acloud_apps::{
     DEFAULT_COMPONENT_SCOPE, INSTALLED_ARTWORK, InstalledPlugin, PluginArtwork, PluginRegistry,
@@ -8,6 +8,7 @@ use acloud_plugins::listing::Listing;
 use acloud_plugins::manifest::require_component_runtime;
 use acloud_plugins::{PluginManifest, RegistryIndex, RegistryPackageEntry};
 use acloud_rights::is_known_capability;
+use acloud_runtime::Absence;
 use serde_json::Value;
 use sqlx::PgConnection;
 
@@ -32,7 +33,7 @@ pub struct App {
     pub offered: Option<Offered>,
     pub(crate) has_page: bool,
     pub(crate) settings: BTreeMap<String, Value>,
-    pub(crate) needs_update: bool,
+    pub absence: Option<Absence>,
 }
 
 impl App {
@@ -54,7 +55,7 @@ pub fn manifest_of(record: &InstalledPlugin) -> Option<PluginManifest> {
 
 pub struct Seen {
     pub language: String,
-    pub left_out: HashSet<String>,
+    pub absences: HashMap<String, Absence>,
 }
 
 impl Catalog {
@@ -94,7 +95,7 @@ impl Catalog {
         }
         for app in apps.values_mut() {
             app.settings = entered.remove(&app.id).unwrap_or_default();
-            app.needs_update = seen.left_out.contains(&app.id);
+            app.absence = seen.absences.get(&app.id).copied();
         }
         Ok(Self {
             apps: apps.into_values().collect(),
@@ -147,7 +148,7 @@ fn installed_app(record: InstalledPlugin, kept: &[PluginArtwork]) -> App {
         offered: None,
         has_page: false,
         settings: BTreeMap::new(),
-        needs_update: false,
+        absence: None,
     }
 }
 
@@ -170,7 +171,7 @@ fn offer_entry(
         offered: None,
         has_page: false,
         settings: BTreeMap::new(),
-        needs_update: false,
+        absence: None,
     });
     let source = app
         .installed

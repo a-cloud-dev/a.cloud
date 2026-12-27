@@ -1,4 +1,4 @@
-use std::collections::HashSet;
+use std::collections::HashMap;
 use std::sync::Arc;
 
 use crate::support::by::Operator;
@@ -6,6 +6,7 @@ use acloud_apps::settings::SettingChange;
 use acloud_apps::{ArtifactRef, DEFAULT_COMPONENT_SCOPE};
 use acloud_platform::{ApprovedServer, NewSecret, purge_app};
 use acloud_rights::Error as CapabilityError;
+use acloud_runtime::{Absence, LeftOut};
 use laravel::task;
 use tokio::sync::OwnedRwLockReadGuard;
 use tokio_util::sync::CancellationToken;
@@ -22,6 +23,14 @@ use super::{ComponentRuntime, State};
 pub(crate) struct Flight {
     pub(super) engine: Arc<Engine>,
     _guard: Arc<OwnedRwLockReadGuard<()>>,
+}
+
+pub(super) const fn told(why: &LeftOut) -> &'static str {
+    match why {
+        LeftOut::Preparing(_) => "is still being prepared",
+        LeftOut::Outdated => "needs an update",
+        LeftOut::Refused => "could not be started here",
+    }
 }
 
 impl ComponentRuntime {
@@ -61,16 +70,14 @@ impl Flight {
         found.cloned().unwrap_or_default()
     }
 
-    pub(crate) async fn needs_update(&self, plugin: &str) -> bool {
-        let lease = self.lease().await;
-        lease.is_ok_and(|lease| lease.serving.left_out.contains(plugin))
-    }
-
-    pub(crate) async fn left_out(&self) -> HashSet<String> {
-        let lease = self.lease().await;
-        lease
-            .map(|lease| lease.serving.left_out.clone())
-            .unwrap_or_default()
+    pub(crate) async fn absences(&self) -> HashMap<String, Absence> {
+        let Ok(lease) = self.lease().await else {
+            return HashMap::new();
+        };
+        let left_out = lease.serving.left_out.iter();
+        left_out
+            .map(|(app, why)| (app.clone(), why.into()))
+            .collect()
     }
 
     pub(crate) async fn switch(

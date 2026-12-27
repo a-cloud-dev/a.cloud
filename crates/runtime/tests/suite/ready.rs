@@ -15,7 +15,7 @@ use crate::{
     world::{TestAudit, TestAuthorizer, World, call},
 };
 
-const COMPILER: &str = env!("CARGO_BIN_EXE_acloud-compile");
+pub const COMPILER: &str = env!("CARGO_BIN_EXE_acloud-compile");
 const NO_COMPILER: &str = "/nonexistent/acloud-compile";
 const FULL_DISK: &str = "ACLOUD_TEST_FULL_DISK";
 
@@ -35,10 +35,13 @@ async fn start(folder: &Path, secret: &str, compiler: &str) -> Started {
     start_apps(1, folder, secret, compiler).await
 }
 
-async fn start_apps(count: usize, folder: &Path, secret: &str, compiler: &str) -> Started {
+async fn world(folder: &Path, secret: &str, compiler: &str) -> Arc<World> {
+    world_with(ReadyApps::new(folder.to_owned(), secret, compiler.into())).await
+}
+
+pub async fn world_with(ready: ReadyApps) -> Arc<World> {
     let authorizer = Arc::new(TestAuthorizer::default());
     let audit = Arc::new(TestAudit::default());
-    let ready = ReadyApps::new(folder.to_owned(), secret, compiler.into());
     let runtime = Runtime::start_with_ready_apps(
         Limits::default(),
         authorizer.clone(),
@@ -48,11 +51,15 @@ async fn start_apps(count: usize, folder: &Path, secret: &str, compiler: &str) -
     )
     .await
     .unwrap();
-    let world = Arc::new(World {
+    Arc::new(World {
         runtime,
         authorizer,
         audit,
-    });
+    })
+}
+
+async fn start_apps(count: usize, folder: &Path, secret: &str, compiler: &str) -> Started {
+    let world = world(folder, secret, compiler).await;
     let (app, second) = (fixtures::plus("front", 2), fixtures::plus("back", 3));
     let apps: [(&str, &[u8]); 2] = [("a", &app), ("b", &second)];
     world.prepare("g", &apps[..count], &[]).await.unwrap();
@@ -74,7 +81,7 @@ fn files(folder: &Path) -> Vec<PathBuf> {
     found
 }
 
-fn program(folder: &Path, script: &str) -> String {
+pub fn program(folder: &Path, script: &str) -> String {
     let path = folder.join("compiler");
     fs::write(&path, script).unwrap();
     fs::set_permissions(&path, fs::Permissions::from_mode(0o700)).unwrap();
@@ -231,6 +238,40 @@ async fn without_a_usable_folder_or_compiler_apps_run_and_the_reason_is_known() 
         let problem = started.problem().unwrap();
         assert_eq!(started.answer, 42);
         assert!(problem.contains(reason), "{problem}");
+    }
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn an_app_that_ends_the_compiler_is_tried_once_per_installation_and_never_in_the_server() {
+    let around = tempfile::tempdir().unwrap();
+    let file = around.path().join("file");
+    fs::write(&file, "").unwrap();
+    let runs = around.path().join("runs");
+    let app = fixtures::plus("front", 2);
+
+    for folder in [around.path().join("apps"), file.join("apps")] {
+        for end in [
+            "kill -XCPU $$",
+            "kill -ABRT $$",
+            "exit 101",
+            "echo invalid: too many locals >&2; exit 2",
+        ] {
+            fs::write(&runs, "").unwrap();
+            let script = format!(
+                "#!/bin/sh\ncat > /dev/null\necho run >> {}\n{end}\n",
+                runs.display()
+            );
+            let world = world(&folder, "secret", &program(around.path(), &script)).await;
+
+            for generation in ["g", "h"] {
+                let refused = world.prepare(generation, &[("a", &app)], &[]).await;
+                let is_refused = matches!(refused, Err(Error::Incompatible(_)));
+                assert!(is_refused, "{end}: {:?}", refused.err());
+            }
+
+            assert_eq!(world.runtime.stats().compiled_in_server, 0, "{end}");
+            assert_eq!(fs::read_to_string(&runs).unwrap(), "run\nrun\n", "{end}");
+        }
     }
 }
 

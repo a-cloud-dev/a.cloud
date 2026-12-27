@@ -1,4 +1,4 @@
-use acloud_apps::{ArtifactRef, DEFAULT_COMPONENT_SCOPE, Graph, Which};
+use acloud_apps::{ArtifactRef, ComponentError, DEFAULT_COMPONENT_SCOPE, Graph, Which};
 use acloud_runtime::{Artifact, Digest, PluginId};
 use bytes::Bytes;
 
@@ -6,6 +6,29 @@ use super::engine::Engine;
 use super::failure::RuntimeFailure;
 
 impl Engine {
+    pub(super) async fn next_number(&self) -> Result<i64, RuntimeFailure> {
+        let mut c = self.cloud.connection().await?;
+        let standing = acloud_apps::standing(&mut c, DEFAULT_COMPONENT_SCOPE).await?;
+        Ok(standing.active.unwrap_or(0) + 1)
+    }
+
+    pub(super) async fn require_unchanged(
+        &self,
+        number: i64,
+        is_same: bool,
+        expected: i64,
+    ) -> Result<(), RuntimeFailure> {
+        let mut c = self.cloud.connection().await?;
+        let standing = acloud_apps::standing(&mut c, DEFAULT_COMPONENT_SCOPE).await?;
+        if is_same && standing.active.unwrap_or(0) + 1 == number {
+            return Ok(());
+        }
+        Err(RuntimeFailure::Component(ComponentError::Conflict {
+            expected,
+            actual: standing.revision,
+        }))
+    }
+
     pub(super) async fn serving_already(
         &self,
         graph: &Graph,

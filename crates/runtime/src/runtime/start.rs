@@ -47,6 +47,10 @@ impl Runtime {
         self.ready.as_ref()?.problem()
     }
 
+    pub fn preparations_ended(&self) -> u64 {
+        self.ready.as_ref().map_or(0, |shelf| shelf.ended())
+    }
+
     async fn launch(
         limits: Limits,
         authorizer: Arc<dyn Authorizer>,

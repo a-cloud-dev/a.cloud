@@ -9,6 +9,7 @@ use crate::{
     auth::{HopRequest, Provider},
     error::{Error, Result},
     pool::Loaded,
+    ready::Wanted,
     shape::{ComponentShape, InterfaceKind, incompatible},
     types::{Digest, GenerationId, PluginId},
 };
@@ -44,18 +45,50 @@ pub struct PreparedPlugin {
     pub digest: Digest,
     pub shape: Arc<ComponentShape>,
     pub works_without: Vec<PluginId>,
-    pub is_left_out: bool,
+    pub left_out: Option<LeftOut>,
+}
+
+#[derive(Clone, Debug)]
+pub enum LeftOut {
+    Preparing(Wanted),
+    Outdated,
+    Refused,
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Absence {
+    Preparing,
+    NeedsUpdate,
+    Refused,
+}
+
+impl From<&LeftOut> for Absence {
+    fn from(why: &LeftOut) -> Self {
+        match why {
+            LeftOut::Preparing(_) => Self::Preparing,
+            LeftOut::Outdated => Self::NeedsUpdate,
+            LeftOut::Refused => Self::Refused,
+        }
+    }
 }
 
 impl PreparedPlugin {
-    pub(crate) fn left_out(plugin: PluginId, digest: Digest) -> Self {
+    pub(crate) fn left_out(plugin: PluginId, digest: Digest, why: LeftOut) -> Self {
         Self {
             plugin,
             digest,
             shape: Arc::default(),
             works_without: Vec::new(),
-            is_left_out: true,
+            left_out: Some(why),
         }
+    }
+
+    pub const fn is_left_out(&self) -> bool {
+        self.left_out.is_some()
+    }
+
+    pub const fn is_preparing(&self) -> bool {
+        matches!(self.left_out, Some(LeftOut::Preparing(_)))
     }
 }
 

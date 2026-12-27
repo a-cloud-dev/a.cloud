@@ -1,6 +1,7 @@
 use std::sync::Arc;
 
 use bytes::Bytes;
+use tokio::time::Instant;
 use wash_runtime::{
     engine::{ctx::SharedCtx, workload::ResolvedWorkload},
     host::{Host, HostApi},
@@ -50,13 +51,18 @@ pub(crate) struct Loaded {
 }
 
 impl Loader {
-    pub(crate) async fn load(&self, workload_id: String, bytes: Bytes) -> Result<Loaded> {
+    pub(crate) async fn load(
+        &self,
+        workload_id: String,
+        bytes: Bytes,
+        until: Option<Instant>,
+    ) -> Result<Loaded> {
         let imports = admission::scan(&bytes, self.limits.max_component_bytes)?;
         let business = served(&imports, self.offered())?;
         self.plugin.serve(&business);
         let content = blake3::hash(&bytes);
         let handed_over = match &self.ready {
-            Some(shelf) => shelf.hand_over(&bytes).await,
+            Some(shelf) => shelf.hand_over(&bytes, until).await?,
             None => None,
         };
         let response = self

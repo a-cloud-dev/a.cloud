@@ -29,6 +29,9 @@ mod hop_subjects;
 #[cfg(test)]
 mod limits;
 #[cfg(test)]
+#[cfg(target_os = "linux")]
+mod patience;
+#[cfg(test)]
 mod platform;
 #[cfg(test)]
 #[cfg(target_os = "linux")]
