@@ -7,12 +7,11 @@ import { useBackCloses } from '@/ui/hooks/useBackCloses'
 import { LINES_TOUCH } from '@/ui/lineField'
 import { Menu } from '@/ui/Menu'
 import { SidePane, useSidePane } from '@/ui/SidePane'
-import { chooseItem, menuEntries } from './actions.tsx'
+import { useChoices } from './actions.tsx'
 import { isHome } from './home.ts'
 import { sends, type PartProps } from './part.ts'
 import { sectionButtons } from './planning.tsx'
 import { OpenedWith, PanelInPlace } from './shell.tsx'
-import { useCopy } from './useCopy.ts'
 import { useUnasked } from './useUnasked.ts'
 
 const PANEL = { default: 400, min: 320, max: 720 }
@@ -38,10 +37,9 @@ const LEADING_LINE = 'has-[[data-slot=stack]>[data-line]:first-child]:pt-1'
 
 function PanelMenu({ session, node }: PartProps<'SidePanel'>) {
   const t = useT()
-  const copy = useCopy(session)
-  const { menu = [] } = node.props
-  if (menu.length === 0) return null
-  return <Menu align="end" trigger={<IconButton icon={MoreVerticalIcon} label={t('plugin.panel.more')} tip={false} />} entries={menuEntries({ items: menu }, chooseItem(session, node.id, node.events, copy))} />
+  const choices = useChoices(session, node, node.props.menu)
+  if (choices.length === 0) return null
+  return <Menu align="end" trigger={<IconButton icon={MoreVerticalIcon} label={t('plugin.panel.more')} tip={false} />} entries={choices} />
 }
 
 function ShownPanel({ session, node, pane, close, children }: Shown) {

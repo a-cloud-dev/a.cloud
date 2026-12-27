@@ -61,7 +61,8 @@ export function BarRow({ of, target, start = NONE, end, content, phone, keepsMai
   const short = shortening > 0 && steps > icons.length
   const leaving = [...icons, ...others.filter((action) => !isIcon(action)), ...(main && !lasting ? [main] : [])].slice(0, short ? steps - shortening : steps)
   const hasStart = folded < most
-  const away = [...(hasStart ? NONE : start), ...end.filter((action) => leaving.includes(action))]
+  const reach = phone && of === 'file' ? start.slice(0, 1).filter(isIcon) : NONE
+  const away = [...(hasStart ? NONE : start.filter((action) => !reach.includes(action))), ...end.filter((action) => leaving.includes(action))]
   const tight = folded === most
   const small = folded >= SEARCH_ICON
   const room = { tight, small: folded >= STATUS_ICON, short }
@@ -75,6 +76,7 @@ export function BarRow({ of, target, start = NONE, end, content, phone, keepsMai
       <div className={cn('w-full max-w-105 min-w-60', small && 'hidden')}>{field}</div>
       <div className={cn('flex items-center justify-end gap-1', tight ? 'shrink-0' : 'min-w-max flex-1 basis-0')}>
         {small ? lens : null}
+        {reach.map((action) => <FileAction key={action.id} target={target} action={action} />)}
         {end.filter((action) => !leaving.includes(action)).map((action) => (
           <FileAction key={action.id} target={target} action={action} solid={action === lasting} worded={action === main && ((of === 'page' && action === lasting && (phone || !short)) || folded < untilActions)} />
         ))}

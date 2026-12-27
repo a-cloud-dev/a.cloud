@@ -130,7 +130,7 @@ impl Blobs {
             Some((remote, _)) => remote.store.read(Name::Piece(&piece.name), range).await,
             None => {
                 let file = File::open(self.piece_path(&piece.name)).await?;
-                Ok(read_range(file.into_std().await, range))
+                Ok(read_range(file.into_std().await, range, None))
             }
         }
     }

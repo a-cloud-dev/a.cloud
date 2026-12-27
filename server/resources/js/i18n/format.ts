@@ -1,7 +1,7 @@
+import { formatSize } from '@a-cloud/ui/size'
 import type { Locale } from './detect'
 
 const API_TIME_UNIT_MS = 1000
-const BYTE_UNITS = ['byte', 'kilobyte', 'megabyte', 'gigabyte', 'terabyte', 'petabyte'] as const
 const numberCache = new Map<string, Intl.NumberFormat>()
 const dateCache = new Map<string, Intl.DateTimeFormat>()
 const listCache = new Map<Locale, Intl.ListFormat>()
@@ -33,24 +33,6 @@ export function toApiTime(date: Date): number {
   return Math.floor(date.getTime() / API_TIME_UNIT_MS)
 }
 
-export function formatBytes(bytes: number, locale: Locale): string {
-  let value = Math.max(0, bytes)
-  let unit = 0
-  while (value >= 1000 && unit < BYTE_UNITS.length - 1) {
-    value /= 1000
-    unit += 1
-  }
-  const digits = unit === 0 || value >= 100 ? 0 : 1
-  if (unit === 0) return `${cachedNumber(locale, 'plain').format(value)} B`
-  const unitName = BYTE_UNITS[unit] ?? 'byte'
-  return cachedNumber(locale, `b:${unitName}:${digits}`, {
-    style: 'unit',
-    unit: unitName,
-    unitDisplay: 'short',
-    maximumFractionDigits: digits,
-  }).format(value)
-}
-
 function formatNumber(value: number, locale: Locale): string {
   return cachedNumber(locale, 'plain').format(value)
 }
@@ -59,11 +41,11 @@ export function formatPercent(fraction: number, locale: Locale): string {
   return cachedNumber(locale, 'pct', { style: 'percent', maximumFractionDigits: 0 }).format(fraction)
 }
 
-export function formatDate(apiTime: number, locale: Locale): string {
+function formatDate(apiTime: number, locale: Locale): string {
   return cachedDate(locale, 'date', { dateStyle: 'medium' }).format(toDate(apiTime))
 }
 
-export function formatDateTime(apiTime: number, locale: Locale): string {
+function formatDateTime(apiTime: number, locale: Locale): string {
   return cachedDate(locale, 'dt', { dateStyle: 'medium', timeStyle: 'short' }).format(toDate(apiTime))
 }
 
@@ -101,7 +83,7 @@ export function formatterFor(locale: Locale): Formatter {
   const cached = formatterCache.get(locale)
   if (cached) return cached
   const created: Formatter = {
-    bytes: (value) => formatBytes(value, locale),
+    bytes: (value) => formatSize(value, locale),
     number: (value) => formatNumber(value, locale),
     percent: (fraction) => formatPercent(fraction, locale),
     date: (apiTime) => formatDate(apiTime, locale),

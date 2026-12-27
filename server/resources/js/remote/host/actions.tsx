@@ -1,4 +1,5 @@
 import { useEffect, useEffectEvent } from 'react'
+import type { TreeNode } from '@a-cloud/ui/check'
 import type { PropsOf } from '@a-cloud/ui/contract'
 import { Button, IconButton } from '@/ui/Button'
 import { Empty } from '@/ui/Empty'
@@ -8,6 +9,7 @@ import type { Signal } from '@/ui/theme/signal'
 import { dismissSnackbar, notify } from '@/ui/dom/snackbar'
 import { Menu, type MenuEntry } from '@/ui/Menu'
 import { MenuButton } from '@/ui/MenuButton'
+import { shownKeys } from '@/ui/fileBar/entries'
 import { PLUGIN_ICON_GLYPHS } from '@/ui/pluginIcons'
 import { useDraft } from './draft.ts'
 import { sends, type PartProps } from './part.ts'
@@ -29,7 +31,7 @@ const leadOf = ({ icon, signal, signalLabel }: MenuItem) => (signal ? <MenuDot s
 export function menuEntries(props: Pick<PropsOf<'Menu'>, 'items'>, select: (item: MenuItem) => void): MenuEntry[] {
   return props.items.flatMap<MenuEntry>((item) => [
     ...(item.separator ? [{ kind: 'separator' as const, id: `${item.id}:separator` }] : []),
-    { id: item.id, label: item.label, icon: leadOf(item), submenu: item.items && menuEntries({ items: item.items }, select), danger: item.danger, checked: item.checked, disabled: item.disabled, onSelect: () => select(item) },
+    { id: item.id, label: item.label, icon: leadOf(item), submenu: item.items && menuEntries({ items: item.items }, select), danger: item.danger, shortcut: shownKeys(item.keys), checked: item.checked, disabled: item.disabled, onSelect: () => select(item) },
   ])
 }
 
@@ -40,10 +42,14 @@ export function chooseItem(session: Session, id: number, events: readonly string
   }
 }
 
-export function RemoteMenu({ session, node }: PartProps<'Menu'>) {
-  const { id, props, events } = node
+export function useChoices(session: Session, { id, events }: Pick<TreeNode, 'id' | 'events'>, items: MenuItem[] = []): MenuEntry[] {
   const copy = useCopy(session)
-  const entries = menuEntries(props, chooseItem(session, id, events, copy))
+  return menuEntries({ items }, chooseItem(session, id, events, copy))
+}
+
+export function RemoteMenu({ session, node }: PartProps<'Menu'>) {
+  const { props } = node
+  const entries = useChoices(session, node, props.items)
   const trigger = props.icon ? <IconButton icon={PLUGIN_ICON_GLYPHS[props.icon]} label={props.label} tip={false} /> : <MenuButton>{props.label}</MenuButton>
   return <Menu trigger={trigger} entries={entries} />
 }

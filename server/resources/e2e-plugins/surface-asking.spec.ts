@@ -152,3 +152,55 @@ test('a choice can ask on with a dialog, and a field focused after a choice keep
   await page.getByRole('menuitem', { name: 'Edit' }).click()
   await expect(page.getByRole('dialog', { name: 'New appointment' })).toBeVisible()
 })
+
+test.describe('with a finger', () => {
+  test.use({ hasTouch: true })
+  test.skip(({ browserName }) => browserName !== 'chromium', 'only Chromium lets a test hold a finger down')
+
+  async function finger(page: Page) {
+    const row = inside(page).getByText('Row')
+    const box = await row.boundingBox()
+    const at = { x: (box?.x ?? 0) + 60, y: (box?.y ?? 0) + 30 }
+    const touches = await page.context().newCDPSession(page)
+    return {
+      row,
+      at,
+      down: () => touches.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [at] }),
+      move: (y: number) => touches.send('Input.dispatchTouchEvent', { type: 'touchMove', touchPoints: [{ x: at.x, y: at.y + y }] }),
+      up: () => touches.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] }),
+    }
+  }
+
+  test('a long press opens the menu once the finger is lifted, and nothing else does', async ({ page }) => {
+    await ready(page)
+    await page.waitForTimeout(1000)
+    const { row, at, down, move, up } = await finger(page)
+    await expect(row).toHaveText('Row')
+
+    await down()
+    await expect(row).toHaveAttribute('data-held')
+    await expect(menu(page)).toBeHidden()
+    await up()
+    await expect(menu(page)).toBeVisible()
+    await expect(row).not.toHaveAttribute('data-held')
+    const shown = await menu(page).boundingBox()
+    expect(Math.abs((shown?.x ?? 0) - at.x)).toBeLessThanOrEqual(8)
+    expect(Math.abs((shown?.y ?? 0) - at.y)).toBeLessThanOrEqual(8)
+    await expect(page.getByRole('menuitem', { name: 'Edit' })).toHaveText('EditE')
+    await page.getByRole('menuitem', { name: 'Delete' }).tap()
+    await expect(answered(page)).toHaveText('"remove"')
+
+    await down()
+    await page.waitForTimeout(150)
+    await up()
+    await expect(answered(page)).toHaveText('"clicked"')
+    await expect(menu(page)).toBeHidden()
+
+    await down()
+    await move(40)
+    await page.waitForTimeout(700)
+    await up()
+    await expect(row).not.toHaveAttribute('data-held')
+    await expect(menu(page)).toBeHidden()
+  })
+})

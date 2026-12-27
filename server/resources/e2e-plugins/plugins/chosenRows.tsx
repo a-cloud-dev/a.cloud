@@ -1,0 +1,40 @@
+import { AppHeader, Button, IconButton, List, ListItem, Menu, Page, Popover, SearchField, SelectionBar, Text, useState } from '@a-cloud/ui'
+
+const ALL = Array.from({ length: 40 }, (_, at) => String(at + 1))
+const LABELS = [{ id: 'harbour', label: 'Harbour' }, { id: 'ropes', label: 'Ropes' }]
+const MORE = [
+  { id: 'print', label: 'Print', icon: 'print' as const },
+  { id: 'delete', label: 'Delete', icon: 'trash' as const, danger: true, separator: true },
+]
+
+export function Chosen({ crowded }: { crowded: boolean }) {
+  const [chosen, setChosen] = useState<string[]>([])
+  const [words, setWords] = useState('')
+  const [done, setDone] = useState('nothing')
+  const act = (action: string) => setDone(`${action} ${chosen.length}`)
+  return (
+    <Page title="Letters">
+      <AppHeader title="Letters" />
+      {chosen.length === 0 ? <SearchField label="Find a letter" value={words} onChange={setWords} /> : null}
+      <SelectionBar count={chosen.length} total={ALL.length} onAll={() => setChosen(ALL)} onClear={() => setChosen([])}>
+        <IconButton icon="archive" label="Archive" onPress={() => act('archive')} />
+        <IconButton icon="star" label="Star" pressed={chosen.length > 1} onPress={() => act('star')} />
+        <Menu label="Label" items={LABELS} onChoose={act} />
+        {crowded ? (
+          <Popover label="Snooze">
+            <Text>Until tomorrow</Text>
+          </Popover>
+        ) : null}
+        <Button disabled={chosen.length < 2} onPress={() => act('merge')}>Merge</Button>
+        <Button variant="danger" onPress={() => act('spam')}>Report spam</Button>
+        <Menu label="More" icon="more" items={MORE} onChoose={act} />
+      </SelectionBar>
+      <Text tone="muted">{`Last done: ${done}`}</Text>
+      <List label="Letters" selectable selected={chosen} onSelect={setChosen}>
+        {ALL.map((id) => (
+          <ListItem key={id} id={id} title={`Letter ${id}`} description="From the harbour master" />
+        ))}
+      </List>
+    </Page>
+  )
+}

@@ -139,6 +139,14 @@ impl Harness {
         }
     }
 
+    pub async fn open(&self, auth: &str, path: &str) -> axum::response::Response {
+        let request = Request::get(path)
+            .header("host", "cloud.test")
+            .header("authorization", auth);
+        let request = request.body(Body::empty()).unwrap();
+        self.app.clone().oneshot(request).await.unwrap()
+    }
+
     pub async fn propfind(&self, path: &str, depth: &str, body: &str) -> Reply {
         self.send(
             "PROPFIND",

@@ -4,7 +4,7 @@ import { readyView } from '@/ui/readyView'
 
 type Rare = typeof import('./rareParts.ts')
 
-const LATE: ReadonlySet<string> = new Set<TreeNode['type']>(['Board', 'CommandPicker', 'FileActions', 'FileBar', 'FilePicker', 'NameField', 'PeopleField', 'Ribbon', 'Surface'])
+const LATE: ReadonlySet<string> = new Set<TreeNode['type']>(['Board', 'CommandPicker', 'FileActions', 'FileBar', 'FilePicker', 'NameField', 'PeopleField', 'Ribbon', 'SelectionBar', 'Surface'])
 
 const prepares: (() => Promise<void>)[] = []
 let isReady = false
@@ -29,6 +29,7 @@ export const RemoteFileActions = part((parts) => parts.RemoteFileActions)
 export const RemoteFilePicker = part((parts) => parts.RemoteFilePicker)
 export const RemoteNameField = part((parts) => parts.RemoteNameField)
 export const RemotePeopleField = part((parts) => parts.RemotePeopleField)
+export const RemoteSelectionBar = part((parts) => parts.RemoteSelectionBar)
 export const RemoteSurface = part((parts) => parts.RemoteSurface)
 export const RibbonPart = part((parts) => parts.RibbonPart)
 
