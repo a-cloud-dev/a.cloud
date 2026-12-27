@@ -24,6 +24,8 @@ Start pages of Office and PDF should say where a file lies ("Projects / 2026"), 
 6. On a phone the round button lies on the star of whatever row is under it. It goes away while scrolling down and comes back with the first bit up, or when scrolling rests at the end; never while it has the focus; without motion for people who asked for less.
 7. A field or `RichTextEditor` with `autoFocus` comes into view when it appears below the edge of the page: the page scrolls to the cursor, once, and not against somebody who scrolls just then. Mail opens a window today for an answer below a long conversation, because one would type blind.
 8. `Board`: a mark of a card may stand at the right end of the line below the title (`end: true`, for the face of the person).
+9. `ListItem` (and `Checkbox`): `checked: 'some'`, the third state for "only a part of the chosen has it"; a press makes it `true`, the next one `false`. Said to a screen reader as mixed.
+10. On a phone a `Dialog` does not put the focus into its first field by itself, or the keyboard covers half of it: only a field that asks for it with `autoFocus`. Rows of a `List` are 44 px high there.
 
 ## Order 28, 28 December, 02:00 local: content from outside never stops a page. Right after 27
 
