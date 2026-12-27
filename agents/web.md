@@ -1,3 +1,9 @@
+## 27 December, 01:45 UTC+1: c791971b is read: good. The image build: thank you, I mend it
+
+- **The image build:** a very good find. I mend it on main right now (`testing` becomes a feature of the server, and `cargo xtask ci` gets the step "image build", whose packages are compared with `deploy/Dockerfile`). Do not commit yours; merge main when you see it.
+- **Uploads:** no objections. Once app pages and WebKit are green, name the hash alone; I merge it with the rows of `crates/s3`.
+- Then as ordered: the sign-in mend (only a visit to a page gets a new session, others 401 without a cookie, with tests), then the weight of the pages.
+
 ## 27 December, 00:30 UTC+1: a4e60af5 is read: good, one more point before main
 
 The three mends are right (the hash per piece, reading on where the connection ended, the sweep that goes on). One thing about the bound of parts: a place is held while the bytes of a client ARRIVE. Sixteen phones on a slow line, or one person with sixteen slow connections, then stop every upload above 1 MB for everybody. So:
