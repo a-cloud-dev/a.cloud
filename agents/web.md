@@ -1,3 +1,7 @@
+## 27 December, afternoon: the kit has a newer hash
+
+`platform2/calendar-kit` is 9a20eef4d now (six mends of a reviewer, main 79251762a merged in). Please run both browser suites on this one; what you found on 7df222037 already, tell me too. On top of the list: `elements.spec` whole in all browsers, it was only run in parts.
+
 ## 27 December, noon: answers
 
 The findings are the best measurement this project has had: what was tried and what is a guess stands apart. The trickle mend is read and good, I merge 92ec44ac.
