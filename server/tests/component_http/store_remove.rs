@@ -1,5 +1,7 @@
 use acloud_core::Cloud;
+use acloud_core::testing::aging::message_statuses;
 use acloud_core::testing::plugin_store::put_key;
+use acloud_mail::{Letter, Order, Owner, put};
 use acloud_platform::secrets;
 use serde_json::{Value, json};
 
@@ -74,4 +76,42 @@ async fn removing_with_the_second_choice_leaves_nothing_behind() {
     assert_eq!(status, 302, "{said}");
     assert_eq!(removed(&world).await, json!([]));
     assert_eq!(kept_keys(&world).await, 0);
+}
+
+async fn due_message(world: &World) -> i64 {
+    let cloud = world.app.resolve::<Cloud>().await;
+    let letter = Letter {
+        subject: "Lunch".to_owned(),
+        recipients: vec!["bob@example.net".to_owned()],
+        content: b"Subject: Lunch".to_vec(),
+    };
+    let order = Order {
+        key: "due",
+        send_at: None,
+        undo_seconds: 0,
+    };
+    let owner = Owner {
+        user: world.member.user.id,
+        app: PLUGIN,
+    };
+    let c = &mut *cloud.connection().await.expect("a connection");
+    put(c, owner, letter, order).await.expect("queued")
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn what_an_app_wanted_to_send_before_it_was_removed_is_not_sent_when_it_returns() {
+    let (world, _shelf) = installed_with_a_key().await;
+    let message = due_message(&world).await;
+    let cloud = world.app.resolve::<Cloud>().await;
+    let state = async || {
+        let found = message_statuses(&cloud.db, message).await;
+        found.expect("the message").0
+    };
+    switch_off(&world).await;
+    assert_eq!(delete(&world, "").await.0, 302);
+    assert_eq!(state().await, "waiting");
+
+    world.take_offer(PLUGIN).await;
+
+    assert_eq!(state().await, "failed");
 }

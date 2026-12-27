@@ -1,9 +1,9 @@
 use acloud_base::notices::forget_app;
 use acloud_base::{Db, Tx};
+use acloud_core::Cloud;
 use acloud_core::capabilities::audit::record;
 use acloud_core::capabilities::{CapabilityError, CapabilityResult, authorization};
 use acloud_core::iam::By;
-use acloud_core::{Cloud, outgoing};
 use acloud_store::Stores;
 use serde_json::json;
 use sqlx::PgConnection;
@@ -40,7 +40,7 @@ async fn forget_capabilities(tx: &mut Tx, app: &str) -> CapabilityResult<()> {
         sqlx::query(statement).bind(app).execute(&mut *c).await?;
     }
     authorization::forget(c, app).await?;
-    outgoing::forget(c, app).await?;
+    acloud_mail::forget_app(c, app).await?;
     forget_app(c, app).await?;
     Ok(())
 }
