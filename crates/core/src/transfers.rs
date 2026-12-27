@@ -1,7 +1,7 @@
 use std::collections::HashMap;
 use std::sync::{Arc, Mutex, PoisonError};
 
-use acloud_files::blobs::BlobStream;
+use acloud_files::blobs::{BlobStream, ReadShare, ReadShares};
 use futures_util::StreamExt;
 
 use crate::{Error, Result};
@@ -15,6 +15,12 @@ struct Limits {
     address: usize,
 }
 
+#[derive(Debug, PartialEq, Eq, Hash)]
+enum Reader {
+    Person(i64),
+    Address(String),
+}
+
 #[derive(Default)]
 struct Counts {
     accounts: HashMap<i64, usize>,
@@ -24,6 +30,7 @@ struct Counts {
 #[derive(Clone)]
 pub struct Transfers {
     counts: Arc<Mutex<Counts>>,
+    shares: Arc<ReadShares<Reader>>,
     limits: Limits,
 }
 
@@ -37,14 +44,27 @@ pub struct TransferGuard {
     counts: Arc<Mutex<Counts>>,
     account: Option<i64>,
     address: String,
+    share: ReadShare,
+}
+
+impl TransferGuard {
+    pub fn share(&self) -> ReadShare {
+        self.share.clone()
+    }
 }
 
 impl Transfers {
     pub fn limited(account: usize, address: usize) -> Self {
         Self {
             counts: Arc::default(),
+            shares: Arc::default(),
             limits: Limits { account, address },
         }
+    }
+
+    pub fn share(&self, account: Option<i64>, address: &str) -> ReadShare {
+        let reader = account.map_or_else(|| Reader::Address(address.to_owned()), Reader::Person);
+        self.shares.of(reader)
     }
 
     pub fn acquire(&self, account: Option<i64>, address: &str) -> Result<TransferGuard> {
@@ -65,6 +85,7 @@ impl Transfers {
             counts: Arc::clone(&self.counts),
             account,
             address: address.to_owned(),
+            share: self.share(account, address),
         })
     }
 }
