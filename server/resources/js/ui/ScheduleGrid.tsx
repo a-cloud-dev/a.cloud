@@ -66,7 +66,7 @@ function Schedule(props: ScheduleGridProps) {
       onCreate?.(spanOfInterval({ start, end: start + (allDay ? DAY_MINUTES : SLOT_LENGTH), allDay }, zone), at)
     }
   }
-  const shared = { now, items, itemMap, selectedId: selectedKey, canCreate: onCreate !== undefined, canChange: onChange !== undefined, onEmit, onItemKey, rootRef: grid }
+  const shared = { now, items, itemMap, selectedId: selectedKey, canCreate: onCreate !== undefined, canChange: onChange !== undefined, onEmit, onItemKey, onOpen: openItem, rootRef: grid }
   const openDay = (day: number) => props.onOpenDay?.(formatLocalDate(day))
 
   if (view === 'list') {

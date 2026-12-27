@@ -21,7 +21,8 @@ type Params = Pick<ScheduleGridProps, 'onSelect' | 'onOpen' | 'onChange' | 'onDe
 
 export function itemKeyHandler({ items, zone, keys, onSelect, onOpen, onChange, onDelete }: Params) {
   const focusBy = (current: Item, step: number) => {
-    const sorted = [...items].sort(byStart)
+    const drawn = keys.present()
+    const sorted = items.filter(({ key }) => key === current.key || drawn.has(key)).sort(byStart)
     const target = sorted[sorted.findIndex((candidate) => candidate.key === current.key) + step]
     if (!target) return
     onSelect?.(target.key)

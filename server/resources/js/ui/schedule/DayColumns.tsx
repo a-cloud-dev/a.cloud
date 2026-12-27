@@ -9,7 +9,9 @@ import type { MachineStore } from './machineStore'
 import { SIGNAL_BG } from '../theme/signal'
 import { cn } from '../cn'
 import { EntryBlock } from './EntryBlock'
-import { LANE_PX, MINUTES_PER_DAY } from './geometry'
+import { LANE_PX, MIN_BLOCK_PX, MINUTES_PER_DAY } from './geometry'
+import type { MoreAsked } from './MorePopover'
+import { RowButton } from '../kit/RowButton'
 
 type Props = {
   days: readonly number[]
@@ -21,6 +23,7 @@ type Props = {
   store: MachineStore
   lanes: readonly ScheduleLane[]
   workHours: ScheduleWorkHours
+  onMore: (asked: MoreAsked) => void
 }
 
 type LaneSegments = { open: Array<[number, number]>; busy: Array<{ from: number; to: number; tentative: boolean }> }
@@ -97,17 +100,29 @@ export const DayColumns = memo(function DayColumns(props: Props) {
                 })}
               </div>
             ) : null}
-            <div className="absolute inset-y-0 right-0" style={{ left: lanePad }} data-zone="timed">
+            <div className="absolute inset-y-0 right-0 isolate" style={{ left: lanePad }} data-zone="timed">
               {layout.blocks.map((block) => (
                 <EntryBlock
                   key={`${block.item.key}@${block.day}`}
                   block={block}
                   hourHeight={hourHeight}
-                  columnPx={(props.dayWidth - lanePad) * (block.span / block.columns)}
+                  columnPx={(props.dayWidth - lanePad) * block.width}
                   tabbable={props.tabbableId === block.item.key && !block.continuesBefore}
                   selected={props.selectedId === block.item.key}
                   store={props.store}
                 />
+              ))}
+              {layout.rests.map((rest) => (
+                <RowButton
+                  key={rest.startMinute}
+                  className="absolute box-border min-h-0 justify-center overflow-hidden bg-muted px-0 text-xs font-medium text-muted-foreground ring-1 ring-background"
+                  style={{ top: px(rest.startMinute), height: Math.max(MIN_BLOCK_PX, px(rest.endMinute - rest.startMinute) - 1), left: `${rest.left * 100}%`, width: `calc(${rest.width * 100}% - 3px)` }}
+                  aria-haspopup="dialog"
+                  aria-label={t('plugin.calendar.more', { n: String(rest.items.length) })}
+                  onClick={(event) => props.onMore({ day, items: rest.items, target: event.currentTarget })}
+                >
+                  {`+${rest.items.length}`}
+                </RowButton>
               ))}
             </div>
           </div>

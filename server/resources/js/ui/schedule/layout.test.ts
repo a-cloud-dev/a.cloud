@@ -2,7 +2,7 @@ import { describe, expect, test } from 'vitest'
 import fc from 'fast-check'
 import { itemOf, type Item } from './items'
 import { dayOfIso, formatLocalDate, MS_DAY, MS_HOUR, MS_MINUTE, zoneTable } from './time'
-import { packColumns, type PackItem } from './columns'
+import { packColumns, type PackItem, type Room } from './columns'
 import { dayShape } from './day'
 import { layoutMonthWeek } from './month'
 import { packBars } from './bars'
@@ -23,39 +23,38 @@ function item(key: string, startMs: number, endMs: number, { zone = 'UTC', allDa
   return made
 }
 
-function effective(item: PackItem) {
-  return { start: item.start, end: Math.max(item.end, item.start + MIN) }
-}
+const room = (capacity: number): Room => ({ minLength: MIN, titleLength: 20, capacity })
+
+const placedOf = (items: PackItem[], capacity = 40) => new Map(packColumns(items, room(capacity)).placements.map((placement) => [placement.id, placement]))
+
+const same = (count: number, length: number) => Array.from({ length: count }, (_, at): PackItem => ({ id: `e${at}`, start: 600, end: 600 + length }))
 
 describe('column packing', () => {
-  test('every item is placed exactly once inside its cluster width', () => {
+  test('every item is drawn or gathered exactly once and stays inside the day', () => {
     fc.assert(
-      fc.property(itemsArb, (items) => {
-        const placements = packColumns(items, MIN)
-        expect(placements.map((p) => p.id).sort()).toEqual(items.map((i) => i.id).sort())
-        for (const p of placements) {
-          expect(p.span).toBeGreaterThanOrEqual(1)
-          expect(p.column + p.span).toBeLessThanOrEqual(p.columns)
+      fc.property(itemsArb, fc.integer({ min: 0, max: 9 }), (items, capacity) => {
+        const { placements, gathered } = packColumns(items, room(capacity))
+        const ids = [...placements.map(({ id }) => id), ...gathered.flatMap((group) => group.ids)]
+        expect(ids.sort()).toEqual(items.map(({ id }) => id).sort())
+        for (const { left, width } of [...placements, ...gathered]) {
+          expect(width).toBeGreaterThan(0)
+          expect(left).toBeGreaterThanOrEqual(0)
+          expect(left + width).toBeLessThanOrEqual(1 + 1e-9)
         }
       }),
     )
   })
 
-  test('overlapping items never share a column', () => {
+  test('nothing drawn later lies over the title of an entry beyond its own visible edge', () => {
     fc.assert(
-      fc.property(itemsArb, (items) => {
-        const placements = new Map(packColumns(items, MIN).map((p) => [p.id, p]))
-        for (const a of items) {
-          for (const b of items) {
-            if (a.id >= b.id) continue
-            const ea = effective(a)
-            const eb = effective(b)
-            if (!(ea.start < eb.end && eb.start < ea.end)) continue
-            const pa = placements.get(a.id)
-            const pb = placements.get(b.id)
-            if (!pa || !pb) throw new Error('missing placement')
-            const disjoint = pa.column + pa.span <= pb.column || pb.column + pb.span <= pa.column
-            expect(disjoint).toBe(true)
+      fc.property(itemsArb, fc.integer({ min: 2, max: 9 }), (items, capacity) => {
+        const { placements, gathered } = packColumns(items, room(capacity))
+        const spans = new Map(items.map((item) => [item.id, item]))
+        const drawn = [...placements.map(({ id, left, width }) => ({ left, width, start: spans.get(id)?.start ?? 0, end: Math.max(spans.get(id)?.end ?? 0, (spans.get(id)?.start ?? 0) + MIN) })), ...gathered]
+        for (const [at, under] of drawn.entries()) {
+          for (const over of drawn.slice(at + 1)) {
+            const isTitleHit = over.start < Math.min(under.end, under.start + 20) && over.end > under.start
+            if (isTitleHit) expect(over.left >= under.left + under.width - 1e-9 || over.left + over.width <= under.left + 1e-9).toBe(true)
           }
         }
       }),
@@ -63,55 +62,53 @@ describe('column packing', () => {
     )
   })
 
-  test('result does not depend on input order', () => {
+  test('the result does not depend on the order given', () => {
     fc.assert(
       fc.property(itemsArb, fc.integer(), (items, seed) => {
         const shuffled = [...items].sort((a, b) => ((a.start * 31 + seed) % 7) - ((b.start * 31 + seed) % 7) || a.id.localeCompare(b.id))
-        const key = (list: PackItem[]) => packColumns(list, MIN).sort((a, b) => a.id.localeCompare(b.id))
-        expect(key(shuffled)).toEqual(key(items))
+        expect(packColumns(shuffled, room(4))).toEqual(packColumns(items, room(4)))
       }),
     )
   })
 
-  test('an unrelated event elsewhere in the day changes nobody else', () => {
-    fc.assert(
-      fc.property(itemsArb, (items) => {
-        const early = items.filter((item) => item.end < 1000).map((item) => ({ ...item, end: Math.min(item.end, 900), start: Math.min(item.start, 899) }))
-        const base = packColumns(early, MIN)
-        const withLate = packColumns([...early, { id: 'late', start: 1100, end: 1200 }], MIN).filter((p) => p.id !== 'late')
-        const sort = (list: typeof base) => [...list].sort((a, b) => a.id.localeCompare(b.id))
-        expect(sort(withLate)).toEqual(sort(base))
-      }),
-    )
+  test('a lone entry after a busy hour has the whole width', () => {
+    expect(placedOf([...same(3, 60), { id: 'd', start: 700, end: 760 }]).get('d')).toEqual({ id: 'd', left: 0, width: 1 })
   })
 
-  test('a lone event after a busy cluster uses the full width', () => {
-    const items: PackItem[] = [
-      { id: 'a', start: 540, end: 600 },
-      { id: 'b', start: 540, end: 600 },
-      { id: 'c', start: 540, end: 600 },
-      { id: 'd', start: 700, end: 760 },
-    ]
-    const d = packColumns(items, MIN).find((p) => p.id === 'd')
-    expect(d).toEqual({ id: 'd', column: 0, columns: 1, span: 1 })
+  test('a long entry keeps the whole width while later ones lie over its right part', () => {
+    const placed = placedOf([{ id: 'long', start: 540, end: 780 }, { id: 'x', start: 600, end: 660 }, { id: 'y', start: 600, end: 660 }])
+    expect(placed.get('long')).toEqual({ id: 'long', left: 0, width: 1 })
+    expect(placed.get('x')).toEqual({ id: 'x', left: 1 / 3, width: 1 / 3 })
+    expect(placed.get('y')).toEqual({ id: 'y', left: 2 / 3, width: 1 / 3 })
   })
 
-  test('widening: an event expands over free columns to its right', () => {
-    const items: PackItem[] = [
-      { id: 'long', start: 540, end: 720 },
-      { id: 'x', start: 540, end: 600 },
-      { id: 'y', start: 600, end: 660 },
-    ]
-    const placed = new Map(packColumns(items, MIN).map((p) => [p.id, p]))
-    expect(placed.get('long')).toMatchObject({ column: 0, span: 1 })
-    expect(placed.get('y')?.span).toBe(1)
-    expect(placed.get('x')?.columns).toBe(2)
+  test('an entry that starts with another one takes only the room beside it', () => {
+    const placed = placedOf([{ id: 'long', start: 540, end: 720 }, { id: 'x', start: 540, end: 600 }])
+    expect(placed.get('long')).toMatchObject({ left: 0, width: 0.5 })
+    expect(placed.get('x')).toMatchObject({ left: 0.5, width: 0.5 })
   })
 
-  test('eight overlapping events get eight columns, very short ones stay apart', () => {
-    const items = Array.from({ length: 8 }, (_, i): PackItem => ({ id: `e${i}`, start: 600, end: 600 + (i % 2 === 0 ? 5 : 60) }))
-    const placements = packColumns(items, MIN)
-    expect(new Set(placements.map((p) => p.column)).size).toBe(8)
+  test.each([2, 3, 5, 8])('%i at once stand beside each other where there is room, short ones too', (count) => {
+    for (const length of [60, 15, 0]) {
+      const { placements, gathered } = packColumns(same(count, length), room(8))
+      expect(gathered).toEqual([])
+      expect(new Set(placements.map(({ left }) => left)).size).toBe(count)
+    }
+  })
+
+  test.each([[5, 2], [8, 5]])('%i at once in a narrow day show three and gather %i', (count, rest) => {
+    const { placements, gathered } = packColumns(same(count, 15), room(4))
+    expect(placements).toHaveLength(3)
+    expect(gathered).toEqual([{ ids: same(count, 15).slice(3).map(({ id }) => id), start: 600, end: 615, left: 0.75, width: 0.25 }])
+    expect(gathered[0]?.ids).toHaveLength(rest)
+  })
+
+  test('many that start one after the other step to the right instead of being gathered', () => {
+    const steps = Array.from({ length: 8 }, (_, at): PackItem => ({ id: `e${at}`, start: 540 + at * 30, end: 900 }))
+    const { placements, gathered } = packColumns(steps, room(4))
+    expect(gathered).toEqual([])
+    expect(placements.map(({ left, width }) => left + width)).toEqual(steps.map(() => 1))
+    expect(placements.at(-1)?.left).toBeCloseTo(0.5)
   })
 })
 
@@ -132,7 +129,7 @@ describe('days with daylight saving', () => {
     const end = table.localToInstant(localMs('2026-03-29', 3, 30))
     expect((end - start) / MS_MINUTE).toBe(60)
     const entry = item('gap', start, end, { zone: 'Europe/Berlin' })
-    const layout = layoutDay([entry], 'Europe/Berlin', dayOfIso('2026-03-29'), 15)
+    const layout = layoutDay([entry], 'Europe/Berlin', dayOfIso('2026-03-29'), room(40))
     expect(layout.blocks).toHaveLength(1)
     expect(layout.blocks[0]).toMatchObject({ startMinute: 90, endMinute: 210 })
   })
@@ -141,8 +138,8 @@ describe('days with daylight saving', () => {
     const day = dayOfIso('2026-12-15')
     const start = day * MS_DAY + 22 * MS_HOUR
     const entry = item('night', start, start + 4 * MS_HOUR)
-    const first = layoutDay([entry], 'UTC', day, 15).blocks[0]
-    const second = layoutDay([entry], 'UTC', day + 1, 15).blocks[0]
+    const first = layoutDay([entry], 'UTC', day, room(40)).blocks[0]
+    const second = layoutDay([entry], 'UTC', day + 1, room(40)).blocks[0]
     expect(first).toMatchObject({ startMinute: 1320, endMinute: 1440, continuesAfter: true, continuesBefore: false })
     expect(second).toMatchObject({ startMinute: 0, endMinute: 120, continuesBefore: true, continuesAfter: false })
   })
@@ -232,7 +229,7 @@ describe('time grid layout', () => {
         const list = withIds(raw).filter((o) => !o.allDay && o.endMs - o.startMs < MS_DAY)
         for (let column = 0; column < 7; column += 1) {
           const day = WEEK + column
-          const blocks = layoutDay(list, 'UTC', day, 15).blocks.map((b) => b.item.key)
+          const blocks = layoutDay(list, 'UTC', day, room(40)).blocks.map((b) => b.item.key)
           const expected = list.filter((o) => o.startDay <= day && o.endDay > day).map((o) => o.key)
           expect([...blocks].sort()).toEqual([...expected].sort())
         }

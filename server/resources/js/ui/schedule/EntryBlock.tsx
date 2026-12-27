@@ -18,11 +18,8 @@ type Props = {
   store: MachineStore
 }
 
-const MAX_SIDE_BY_SIDE = 3
-const CASCADE_STEP_PX = 26
-
 function sameBlock(a: Block, b: Block): boolean {
-  return a.day === b.day && a.startMinute === b.startMinute && a.endMinute === b.endMinute && a.column === b.column && a.columns === b.columns && a.span === b.span && a.continuesBefore === b.continuesBefore && a.continuesAfter === b.continuesAfter && sameEntry(a.item.entry, b.item.entry)
+  return a.day === b.day && a.startMinute === b.startMinute && a.endMinute === b.endMinute && a.left === b.left && a.width === b.width && a.continuesBefore === b.continuesBefore && a.continuesAfter === b.continuesAfter && sameEntry(a.item.entry, b.item.entry)
 }
 
 function sameProps(a: Props, b: Props): boolean {
@@ -42,19 +39,17 @@ export const EntryBlock = memo(function EntryBlock({ block, hourHeight, columnPx
     },
     () => false,
   )
-  const cascade = block.columns > MAX_SIDE_BY_SIDE
   const top = (block.startMinute / 60) * hourHeight
   const height = Math.max(MIN_BLOCK_PX, ((block.endMinute - block.startMinute) / 60) * hourHeight - 1)
   const compact = height < 36
   const roomy = height >= 52
   const lines = Math.max(1, Math.floor((height - 20) / 15))
-  const narrow = !cascade && columnPx < 80
+  const narrow = columnPx < 80
   const style = {
     top,
     height,
-    left: cascade ? `calc(${block.column} * min(${CASCADE_STEP_PX}px, (100% - 48px) / ${block.columns - 1}))` : `${(block.column / block.columns) * 100}%`,
-    width: cascade ? `calc(100% - ${block.column} * min(${CASCADE_STEP_PX}px, (100% - 48px) / ${block.columns - 1}) - 3px)` : `calc(${(block.span / block.columns) * 100}% - 3px)`,
-    zIndex: cascade ? block.column + 1 : undefined,
+    left: `${block.left * 100}%`,
+    width: `calc(${block.width * 100}% - 3px)`,
   }
   const title = entry.title || t('plugin.calendar.untitled')
   const range = `${fmt.time(item.startMs)} – ${fmt.time(item.endMs)}`

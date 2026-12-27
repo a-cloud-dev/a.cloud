@@ -87,7 +87,7 @@ export function useGridInteraction(params: Params): GridInteraction {
       onPointerDown: (event) => {
         if (event.pointerType === 'mouse' && event.button !== 0) return
         const element = event.target instanceof Element ? event.target : null
-        if (!element?.closest('[data-zone]')) return
+        if (!element?.closest('[data-zone]') || element.closest('button')) return
         const target = targetOf(element, params)
         if (target === null) return
         const at = { x: event.clientX, y: event.clientY }

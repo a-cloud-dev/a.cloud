@@ -1,4 +1,4 @@
-import { useRef, useSyncExternalStore, type KeyboardEvent, type RefObject } from 'react'
+import { useRef, useState, useSyncExternalStore, type KeyboardEvent, type RefObject } from 'react'
 import { useT } from '@/i18n'
 import { cn } from '../cn'
 import { useElementSize } from '../hooks/useElementSize'
@@ -12,6 +12,7 @@ import { layoutMonthWeek } from './month'
 import { chipClass, SignalBar } from './chip'
 import { clamp } from './geometry'
 import { useGridInteraction } from './gridInteraction'
+import { MorePopover, type MoreAsked } from './MorePopover'
 import { weekdayShown } from './range'
 import type { ScheduleAnchor } from './types'
 
@@ -29,6 +30,7 @@ type Props = {
   canChange: boolean
   onEmit: (emit: Emit, at: ScheduleAnchor) => void
   onGotoDay: (day: number) => void
+  onOpen: (key: string, at: ScheduleAnchor) => void
   onItemKey: (item: Item, event: KeyboardEvent<HTMLElement>) => void
   rootRef: RefObject<HTMLDivElement | null>
 }
@@ -42,6 +44,7 @@ export function MonthGrid({ rootRef, ...props }: Props) {
   const { items, itemMap } = props
   const weeksRef = useRef<HTMLDivElement>(null)
   const size = useElementSize(weeksRef)
+  const [more, askMore] = useState<MoreAsked | null>(null)
   const rowHeight = props.weekStarts.length > 0 ? size.height / props.weekStarts.length : 100
   const capacity = props.compact ? 3 : Math.max(1, Math.floor((rowHeight - HEADER_PX) / LINE_PX))
   const first = props.weekStarts[0] ?? 0
@@ -80,7 +83,8 @@ export function MonthGrid({ rootRef, ...props }: Props) {
     },
     onEmit: props.onEmit,
   })
-  const tabbableId = props.selectedId && itemMap.has(props.selectedId) ? props.selectedId : ([...items].sort(byStart)[0]?.key ?? null)
+  const sorted = items.filter((item) => item.startDay < first + props.weekStarts.length * 7 && item.endDay > first).sort(byStart)
+  const tabbableId = sorted.some((item) => item.key === props.selectedId) ? props.selectedId : (sorted[0]?.key ?? null)
   const ghost = useSyncExternalStore(interaction.store.subscribe, () => previewOf(interaction.store.get()), () => null)
 
   const columns = { gridTemplateColumns: numbers ? `2.25rem repeat(${count}, minmax(0, 1fr))` : `repeat(${count}, minmax(0, 1fr))` }
@@ -186,7 +190,8 @@ export function MonthGrid({ rootRef, ...props }: Props) {
                         <RowButton
                           className="absolute min-h-0 px-1.5 text-xs font-medium text-muted-foreground"
                           style={{ top: itemTop + (capacity - 1) * lineHeight, left: `calc(${(posOf(column) / count) * 100}% + 2px)`, width: `calc(${100 / count}% - 4px)` }}
-                          onClick={() => props.onGotoDay(weekFirst + column)}
+                          aria-haspopup="dialog"
+                          onClick={(event) => askMore({ day: weekFirst + column, items: items.filter((item) => item.startDay <= weekFirst + column && item.endDay > weekFirst + column), target: event.currentTarget })}
                         >
                           {t('plugin.calendar.more', { n: String(week.more[column] ?? 0) })}
                         </RowButton>
@@ -204,6 +209,7 @@ export function MonthGrid({ rootRef, ...props }: Props) {
           )
         })}
       </div>
+      <MorePopover asked={more} onOpen={props.onOpen} onGotoDay={props.onGotoDay} onClose={() => askMore(null)} />
     </div>
   )
 }

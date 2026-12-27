@@ -29,7 +29,7 @@ There is exactly one filled button per view: the create button, or the confirmin
 | A new or changed name | `NameField`, in the row it belongs to |
 | "Are you sure?" | `InlineConfirm` under the row or button, `ConfirmRow` in a table |
 | Side panel, popover, menu, dialog | `Drawer`, `Popover`, `Menu`, `Dialog` |
-| Entries in time: day, week, month, list | `ScheduleGrid`. Takes plain entries and answers with keys and spans |
+| Entries in time: day, week, month, list | `ScheduleGrid`. Takes plain entries and answers with keys and spans. Entries at the same time stand side by side and take the free room to their right, a later one may lie over an earlier one below its title. What has no readable room is counted and listed behind the number |
 | Things inside things that people sort: pages, folders, chapters | `SortableTree`. Arrow keys walk, Shift and arrow keys move, dragging does the same; only the answer of `onMove` changes the order |
 | Who has access: people, groups, roles, link | `AccessDialog`. Search and changes go out as callbacks, `density="compact"` for small lists |
 | Formatted text with lists, tables and images | `RichText`, see below |

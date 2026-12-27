@@ -2684,6 +2684,20 @@ route = "/apps/{plugin}"
 control = "Calendar"
 
 [[feature]]
+id = "plugins.pages.calendar.overlap"
+area = "plugins"
+title = "Entries of a calendar at the same time keep a readable title: side by side, later ones over earlier ones, and what has no room behind a number"
+status = "done"
+endpoints = []
+tests = [
+  "server/resources/js/ui/schedule/layout.test.ts::nothing drawn later lies over the title of an entry beyond its own visible edge",
+  "server/resources/js/ui/ScheduleGrid.dom.test.tsx::what a narrow day has no room for is named in a list behind its number",
+]
+[feature.ui]
+route = "/apps/{plugin}"
+control = "Calendar"
+
+[[feature]]
 id = "plugins.element-fails"
 area = "plugins"
 title = "An element of an app that cannot be drawn says so in its place, and the rest of the page stays usable"

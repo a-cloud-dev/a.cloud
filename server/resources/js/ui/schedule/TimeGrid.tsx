@@ -15,6 +15,7 @@ import { AllDayRow } from './AllDayRow'
 import { DayColumns } from './DayColumns'
 import { AllDayGhosts, TimedGhosts } from './Ghosts'
 import { useGridInteraction } from './gridInteraction'
+import { MorePopover, type MoreAsked } from './MorePopover'
 import { openingMinute } from './opening'
 import { clamp, gutterColumns, MINUTES_PER_DAY } from './geometry'
 import type { ScheduleAnchor, ScheduleDraft, ScheduleLane, ScheduleSpan, ScheduleWorkHours } from './types'
@@ -38,9 +39,13 @@ type Props = {
   canChange: boolean
   onEmit: (emit: Emit, at: ScheduleAnchor) => void
   onGotoDay: (day: number) => void
+  onOpen: (key: string, at: ScheduleAnchor) => void
   onItemKey: (item: Item, event: KeyboardEvent<HTMLElement>) => void
   rootRef: RefObject<HTMLDivElement | null>
 }
+
+const TITLE_PX = 20
+const READABLE_PX = 40
 
 export function TimeGrid({ rootRef, ...props }: Props) {
   const { days, hourHeight, items, itemMap, now } = props
@@ -50,6 +55,7 @@ export function TimeGrid({ rootRef, ...props }: Props) {
   const headRef = useRef<HTMLDivElement>(null)
   const daysRef = useRef<HTMLDivElement>(null)
   const [expanded, setExpanded] = useState(false)
+  const [more, askMore] = useState<MoreAsked | null>(null)
   const daysSize = useElementSize(daysRef)
   const anchorFor = (emit: Emit, at: ScheduleAnchor): ScheduleAnchor => {
     const area = daysRef.current?.getBoundingClientRect()
@@ -63,7 +69,9 @@ export function TimeGrid({ rootRef, ...props }: Props) {
     const y = Math.max(area.top, top - 20)
     return index >= days.length / 2 ? { x: area.left + index * width - 8, y, side: 'left' } : { x: area.left + (index + 1) * width + 8, y, side: 'right' }
   }
-  const layouts = layoutDays(items, zone, days, (20 / hourHeight) * 60)
+  const dayWidth = daysSize.width / Math.max(1, days.length)
+  const titleLength = (TITLE_PX / hourHeight) * 60
+  const layouts = layoutDays(items, zone, days, { minLength: titleLength, titleLength, capacity: dayWidth > 0 ? Math.floor(dayWidth / READABLE_PX) : Infinity })
   const bars = packBars(items, days[0] ?? 0, (days[days.length - 1] ?? 0) + 1)
   const interaction = useGridInteraction({
     zone,
@@ -85,8 +93,8 @@ export function TimeGrid({ rootRef, ...props }: Props) {
     },
     onEmit: (emit, at) => props.onEmit(emit, anchorFor(emit, at)),
   })
-  const sorted = [...items].filter((o) => o.startDay < (days[days.length - 1] ?? 0) + 1).sort(byStart)
-  const tabbableId = props.selectedId && itemMap.has(props.selectedId) ? props.selectedId : (sorted[0]?.key ?? null)
+  const sorted = items.filter((item) => item.startDay <= (days[days.length - 1] ?? 0) && item.endDay > (days[0] ?? 0)).sort(byStart)
+  const tabbableId = sorted.some((item) => item.key === props.selectedId) ? props.selectedId : (sorted[0]?.key ?? null)
   const todayDay = Math.floor(zoneTable(zone).instantToLocal(now) / MS_DAY)
   const todayIndex = days.indexOf(todayDay)
   const nowMinute = (zoneTable(zone).instantToLocal(now) - todayDay * MS_DAY) / 60_000
@@ -170,7 +178,8 @@ export function TimeGrid({ rootRef, ...props }: Props) {
               days={days}
               layouts={layouts}
               hourHeight={hourHeight}
-              dayWidth={daysSize.width / Math.max(1, days.length)}
+              dayWidth={dayWidth}
+              onMore={askMore}
               selectedId={props.selectedId}
               tabbableId={tabbableId}
               store={interaction.store}
@@ -188,6 +197,7 @@ export function TimeGrid({ rootRef, ...props }: Props) {
           </div>
         </div>
       </div>
+      <MorePopover asked={more} onOpen={props.onOpen} onGotoDay={props.onGotoDay} onClose={() => askMore(null)} />
     </div>
   )
 }

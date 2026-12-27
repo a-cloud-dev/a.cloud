@@ -2,7 +2,7 @@ import { useLayoutEffect, useReducer, useRef, type RefObject } from 'react'
 
 type Goal = { key: string; from: Element | null; onceLost: boolean }
 
-export type FocusKeys = { going: () => string | null; focus: (key: string) => void; follow: (key: string) => void }
+export type FocusKeys = { going: () => string | null; focus: (key: string) => void; follow: (key: string) => void; present: () => ReadonlySet<string> }
 
 function show(target: HTMLElement): void {
   target.focus()
@@ -11,6 +11,7 @@ function show(target: HTMLElement): void {
 
 export function useFocusKeys(holder: RefObject<HTMLElement | null>): FocusKeys {
   const goal = useRef<Goal | null>(null)
+  const targets = () => [...(holder.current?.querySelectorAll<HTMLElement>('[data-focus]') ?? [])]
   const [, redraw] = useReducer((count: number) => count + 1, 0)
   const aim = (key: string, onceLost: boolean) => {
     goal.current = { key, from: document.activeElement, onceLost }
@@ -21,7 +22,7 @@ export function useFocusKeys(holder: RefObject<HTMLElement | null>): FocusKeys {
     const isLost = document.activeElement === document.body
     if (!isLost && document.activeElement !== from) goal.current = null
     else if (isLost || !onceLost) {
-      const target = [...(holder.current?.querySelectorAll<HTMLElement>('[data-focus]') ?? [])].findLast((each) => each.dataset.focus === key)
+      const target = targets().findLast((each) => each.dataset.focus === key)
       if (!target) return
       show(target)
       goal.current = null
@@ -34,6 +35,7 @@ export function useFocusKeys(holder: RefObject<HTMLElement | null>): FocusKeys {
       redraw()
     },
     follow: (key) => aim(key, true),
+    present: () => new Set(targets().flatMap((each) => each.dataset.focus ?? [])),
   }
 }
 

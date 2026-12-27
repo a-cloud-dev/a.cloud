@@ -44,7 +44,7 @@ describe('ScheduleGrid', () => {
       />,
     )
     const styles = new Map(blocks(html).map(({ key, style }) => [key, style]))
-    expect(styles.get('a')).toContain('left:0%')
+    expect(styles.get('a')).toContain('left:0%;width:calc(100% - 3px)')
     expect(styles.get('b')).toContain('left:50%')
     expect(styles.get('c')).toContain('width:calc(100% - 3px)')
   })
@@ -85,7 +85,7 @@ describe('month and list of a schedule', () => {
     const anchor = dayOfIso('2026-06-17')
     const html = renderToStaticMarkup(
       <ScheduleTextContext value={textOf()}>
-        <MonthGrid weekStarts={monthWeekStarts(anchor, 1)} anchorMonth={anchor} now={Date.parse('2026-06-17T10:00:00Z')} items={items} itemMap={new Map(items.map((item) => [item.key, item]))} selectedId={null} compact hiddenWeekdays={[]} weekNumbers={false} canCreate canChange onEmit={nothing} onGotoDay={nothing} onItemKey={nothing} rootRef={{ current: null }} />
+        <MonthGrid weekStarts={monthWeekStarts(anchor, 1)} anchorMonth={anchor} now={Date.parse('2026-06-17T10:00:00Z')} items={items} itemMap={new Map(items.map((item) => [item.key, item]))} selectedId={null} compact hiddenWeekdays={[]} weekNumbers={false} canCreate canChange onEmit={nothing} onGotoDay={nothing} onOpen={nothing} onItemKey={nothing} rootRef={{ current: null }} />
       </ScheduleTextContext>,
     )
     expect(blocks(html).map(({ key }) => key).sort()).toEqual(['call', 'trip'])
