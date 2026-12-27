@@ -9,14 +9,14 @@ Branch `platform2/page-weight`, 27 December, with main 06fbf7227. Newest on top.
 | Main interface, Chromium | **171 passed**, none red, none skipped |
 | App pages, Chromium | **149 passed, 1 red**: `pages.spec.ts:26`, see below |
 | Main interface, Firefox | **171 passed**, none red, none skipped |
-| App pages, Firefox | running |
-| App pages, WebKit | waits |
+| App pages, Firefox | **148 passed**, 1 red: `pages.spec.ts:26`, known; 1 skipped (`surface-writing.spec.ts:88`: only Chromium lets a test compose letters) |
+| App pages, WebKit | running |
 | Elements, WebKit | waits |
 | `paging.spec` eight times with the trace kept | waits |
 
 **The red one is no accident and will be red in Firefox and WebKit too.** The test wants "From Showcase" in a dialog of the app. Since kit 0.101.0 (f95a2188b, `RemoteDialog.tsx:22`) a dialog leaves the name out when it opens on the app's own page, like the top bar and the side panel; the test still asks for it. The dialog itself opens and works. The message of f95a2188b names the side panel only, not the dialog, so:
 
-**Question for the lead: is the name left out of dialogs on purpose?** If nobody answers, I take yes, because the address and the header name the app there, and change the one line of the test. If no, it is one line in `RemoteDialog.tsx`. On pages of others the name still stands. It decides nothing else for 0.7.1.
+**Answered by the lead: not on purpose.** `RemoteDialog.tsx` is mended on main, the test stays as it is and I do not touch either. It counts as known in Firefox and WebKit.
 
 Optimised server built from the same commit (without LTO), PostgreSQL 17, kit 0.102.0, all test apps built from it.
 
