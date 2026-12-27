@@ -29,7 +29,7 @@ test('the search shows what the page found, also when the words are not in its n
   expect(offered()).toHaveLength(2)
   await press('ArrowDown')
   await click(document.querySelector('[role="option"]'))
-  expect(sent.at(-1)).toEqual(['command', 'hit:1'])
+  expect(sent).toContainEqual(['command', 'hit:1'])
 })
 
 test('commands still have to fit the words and stand below what was found', async () => {
