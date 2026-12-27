@@ -1,7 +1,6 @@
-use std::path::Path;
-
 use acloud_core::sources::Reader;
 use acloud_extract::{Kind, extract_in_child};
+use acloud_files::blobs::Blobs;
 use async_trait::async_trait;
 
 pub struct Documents;
@@ -14,14 +13,15 @@ impl Reader for Documents {
 
     async fn words(
         &self,
-        path: &Path,
-        name: &str,
-        mime: &str,
+        blobs: &Blobs,
+        hash: &str,
+        (name, mime): (&str, &str),
     ) -> acloud_base::Result<Option<String>> {
         let Some(kind) = Kind::of(name, mime) else {
             return Ok(None);
         };
-        match extract_in_child(kind, path).await {
+        let path = blobs.local(hash).await?;
+        match extract_in_child(kind, &path).await {
             Ok(text) => Ok(Some(text)),
             Err(error) => {
                 tracing::warn!(%error, name, "text could not be extracted for the search index");

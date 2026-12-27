@@ -15,7 +15,6 @@ pub mod instance;
 pub mod jobs;
 pub mod news;
 pub mod notifications;
-pub mod outgoing;
 pub use acloud_people::profile;
 pub mod security_overview;
 mod server_login;
@@ -84,7 +83,6 @@ pub struct Cloud {
     pub jobs: Jobs,
     pub news: news::News,
     pub notifications: notifications::Notifications,
-    pub outgoing: outgoing::Outgoing,
     pub notices: EventBus,
     pub served: Served,
     pub proof: Proof,
@@ -303,13 +301,12 @@ fn build_cloud(base: CoreBase, data: &Path) -> Result<Cloud> {
         identity,
         jobs: Jobs::new(db.clone()),
         notifications,
-        outgoing: outgoing::Outgoing::new(db.clone()),
         search: sources::search(&base, blobs.clone(), readers.clone()),
         readers,
         teams: Teams::new(base.clone()),
         transfers: transfers::Transfers::default(),
         tokens: Tokens::new(db.clone(), users.clone()),
-        uploads: Uploads::open(&data.join("uploads"), blobs)?,
+        uploads: Uploads::new(Db::new(db.clone()), blobs),
         users,
         base,
         owner: db.clone(),

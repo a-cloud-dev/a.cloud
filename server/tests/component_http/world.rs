@@ -27,6 +27,7 @@ pub const MIDDLE: &str = "chain-middle";
 pub const TAIL: &str = "chain-tail";
 pub const MIDDLE_INTERFACE: &str = "vendor:chain/middle@1.0.0";
 pub const TAIL_INTERFACE: &str = "vendor:chain/tail@1.0.0";
+pub type Listed = (PluginRegistry, RegistryPackageEntry);
 const SHARED_BY_EVERY_PROCESS: &str = "base64:AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA=";
 
 pub struct Database {
@@ -249,7 +250,7 @@ impl World {
         sha256_hex(&package)
     }
 
-    pub async fn submit(&self, id: &str, version: &str, package: &[u8]) -> (u16, String) {
+    pub async fn listed(&self, id: &str, version: &str, package: &[u8]) -> Listed {
         let signer = SigningKey::from_bytes(&[seed(id); 32]);
         let url = "https://registry.invalid/component.acpkg";
         let mut entry: RegistryPackageEntry = serde_json::from_value(json!({
@@ -282,6 +283,11 @@ impl World {
             .admin_send("PUT", &trust, json!({ "trusted": true }))
             .await;
         assert_eq!(status, 302, "{body}");
+        (registry, entry)
+    }
+
+    pub async fn submit(&self, id: &str, version: &str, package: &[u8]) -> (u16, String) {
+        let (registry, entry) = self.listed(id, version, package).await;
         let staged =
             app::testing::stage_component(&self.app, &registry, &entry, package.to_vec()).await;
         match staged {

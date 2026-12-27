@@ -24,11 +24,15 @@ pub async fn purge_unreachable(cloud: &Cloud) -> Vec<&'static str> {
     let mut failed = Failed::default();
     let shares = failed.check("expired shares", sweep_all(&cloud.base).await);
     let finished = unix_now() - SENT_MESSAGE_DAYS * SECONDS_PER_DAY;
-    let sent = failed.check("sent messages", cloud.outgoing.forget(finished).await);
+    let sent = failed.check("sent messages", forget_messages(cloud, finished).await);
     let extracts = failed.check("text extracts", cloud.search.sweep().await);
     let accounts = failed.check("deleted accounts", erase_accounts(cloud).await);
     tracing::info!(shares, sent, extracts, accounts, "unreachable data purged");
     failed.0
+}
+
+async fn forget_messages(cloud: &Cloud, before: i64) -> acloud_base::Result<u64> {
+    acloud_mail::forget_finished(&mut *cloud.connection().await?, before).await
 }
 
 async fn erase_accounts(cloud: &Cloud) -> acloud_base::Result<u64> {

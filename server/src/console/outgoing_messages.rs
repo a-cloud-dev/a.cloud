@@ -1,6 +1,5 @@
+use acloud_mail::Relay;
 use laravel::prelude::*;
-
-use crate::services::Relay;
 
 pub async fn outgoing_messages(relay: Inject<Relay>) -> laravel::Result<()> {
     if let Err(error) = relay.send_due().await {

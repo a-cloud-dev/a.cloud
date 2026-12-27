@@ -18,7 +18,7 @@ async fn publish(
     let digest = blake3::hash(format!("{plugin}@{version}@{authority}").as_bytes()).to_hex();
     let manifest = json!({"capabilities": {"scopes": [BLOBS]}});
     committed(&world.cloud, async |tx| {
-        acloud_core::testing::releases::staged(
+        acloud_apps::stage(
             tx,
             &ComponentStaging {
                 artifact: ComponentArtifact {
@@ -37,6 +37,7 @@ async fn publish(
             &By::System("test"),
         )
         .await
+        .map(drop)
     })
     .await
 }
@@ -143,5 +144,25 @@ async fn what_a_removed_app_left_behind_stays_with_its_publisher(db: PgPool) -> 
         "{stranger:?}"
     );
     publish(&world, "app", "2.0.0", &authority_of("app")).await?;
+    Ok(())
+}
+
+#[sqlx::test]
+async fn only_what_a_removed_app_left_is_forgotten(db: PgPool) -> TestResult {
+    let world = world(db)?;
+    world.stage(spec("app")).await?;
+    let forget = async || {
+        committed(&world.cloud, async |tx| {
+            acloud_apps::forget(tx, "app", &By::System("test")).await
+        })
+        .await
+    };
+
+    assert!(matches!(forget().await, Err(acloud_base::Error::NotFound)));
+    world.turn("app", false).await?;
+    world.uninstall("app").await?;
+    forget().await?;
+    let left = acloud_apps::left_behind(&mut *world.cloud.connection().await?).await?;
+    assert!(left.is_empty());
     Ok(())
 }

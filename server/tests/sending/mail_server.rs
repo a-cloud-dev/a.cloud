@@ -1,7 +1,8 @@
 use std::sync::{Arc, Mutex};
 
 use acloud_core::Cloud;
-use app::services::Relay;
+use acloud_mail::Relay;
+use app::services::relay_of;
 use laravel::testing::prelude::*;
 use rustls::pki_types::{CertificateDer, PrivateKeyDer};
 use tokio::io::{AsyncBufReadExt, AsyncRead, AsyncWrite, AsyncWriteExt, BufReader};
@@ -130,6 +131,6 @@ impl MailServer {
             .await
             .assert_redirect();
         let cloud = app.resolve::<Cloud>().await;
-        Relay::new((*cloud).clone(), "https://cloud.example.org").trusting(self.certificate.clone())
+        relay_of(&cloud, "https://cloud.example.org").trusting(self.certificate.clone())
     }
 }

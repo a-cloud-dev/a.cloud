@@ -9,6 +9,7 @@ use crate::identity::audit::{Actor, Object, record};
 use crate::identity::steps;
 use crate::support::Account;
 
+const ASKED_FOR: &str = "url.intended";
 pub const DEVICE_KEY: &str = "device";
 pub const ERROR_KEY: &str = "sso_error";
 
@@ -207,8 +208,35 @@ pub async fn landing(session: &Session, cloud: &Cloud) -> acloud_base::Result<Re
     if link.is_some() {
         return Ok(Redirect::to("/account/sso/confirm"));
     }
-    Ok(Redirect::intended(
-        crate::http::handlers::folders::index,
-        (),
-    ))
+    let page = session.pull::<String>(ASKED_FOR);
+    Ok(match page.as_deref().and_then(path_of_ours) {
+        Some(path) => Redirect::to(path),
+        None => Redirect::route(crate::http::handlers::folders::index, ()),
+    })
+}
+
+fn path_of_ours(page: &str) -> Option<String> {
+    let page = url::Url::parse(page).ok()?;
+    let path = &page[url::Position::BeforePath..url::Position::AfterQuery];
+    let is_ours = path.starts_with('/') && !path.starts_with("//");
+    is_ours.then(|| path.to_owned())
+}
+
+#[cfg(test)]
+mod tests {
+    use super::path_of_ours;
+
+    #[test]
+    fn only_a_path_is_kept_of_the_page_that_was_asked_for() {
+        for (page, path) in [
+            ("https://cloud.test/files/7?tab=1", Some("/files/7?tab=1")),
+            ("https://evil.test/files", Some("/files")),
+            ("https://cloud.test//evil.test/files", None),
+            ("https://cloud.test/\\evil.test", None),
+            ("javascript:alert(1)", None),
+            ("/files", None),
+        ] {
+            assert_eq!(path_of_ours(page).as_deref(), path, "{page}");
+        }
+    }
 }

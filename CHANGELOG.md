@@ -1,5 +1,9 @@
 # Changelog
 
+## Unreleased
+
+* Large uploads that are running while the server is replaced by this version begin again.
+
 ## [0.6.0](https://github.com/a-cloud-dev/a.cloud/compare/v0.5.3...v0.6.0) (2026-12-22)
 
 A preview for people who write plugins. The apps that used to be built in are not available as plugins yet, so do not update an installation you work with. Export wiki pages and projects first: their pages are gone from this version.
