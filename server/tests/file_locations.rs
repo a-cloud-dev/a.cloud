@@ -2,6 +2,7 @@
 
 use crate::support;
 use acloud_core::Cloud;
+use acloud_core::iam::{Condition, Effect, Kind, Principal, Resource, RuleFields};
 use acloud_files::Permissions;
 use acloud_files::shares::{Grantee, Share, Terms};
 use laravel::testing::prelude::*;
@@ -145,6 +146,51 @@ async fn without_a_right_or_after_losing_it_nothing_is_said(app: Application) {
         .await
         .expect("unshare");
     assert_eq!(located(&app, &bob, &[offer]).await, serde_json::json!([]));
+}
+
+#[laravel::test(app = support::app)]
+async fn no_rule_can_hide_one_folder(app: Application) {
+    let admin = support::member(&app, "root", true).await;
+    let cloud = app.resolve::<Cloud>().await;
+    let one = folder(&cloud, admin.user.id, None, &["Internal"]).await;
+    let rule = RuleFields {
+        name: "No reading".to_owned(),
+        description: String::new(),
+        effect: Effect::Deny,
+        actions: vec!["files.node.read".to_owned()],
+        principal: Some(Principal::User(admin.user.id)),
+        scope: Some(Resource {
+            kind: Kind::Node,
+            id: one,
+        }),
+        condition: Condition::Always,
+        enabled: true,
+    };
+
+    let by = cloud.by(admin.user.id);
+    assert!(cloud.iam.create_rule(&by, &rule).await.is_err());
+}
+
+#[laravel::test(app = support::app)]
+async fn a_middle_folder_is_not_named_to_whom_only_the_file_stays(app: Application) {
+    let alice = support::member(&app, "alice", false).await;
+    let bob = support::member(&app, "bob", false).await;
+    let cloud = app.resolve::<Cloud>().await;
+    let owner = alice.user.id;
+    let client = folder(&cloud, owner, None, &["Client"]).await;
+    let internal = folder(&cloud, owner, Some(client), &["Internal"]).await;
+    let offer = file(&cloud, owner, internal, "offer.txt").await;
+    let above = share(&cloud, owner, client, bob.user.id).await;
+    share(&cloud, owner, offer, bob.user.id).await;
+    let alone = serde_json::json!([at(offer, "shared", &[])]);
+
+    assert_eq!(located(&app, &bob, &[offer]).await, alone);
+    cloud
+        .shares()
+        .delete(owner, above.id)
+        .await
+        .expect("unshare");
+    assert_eq!(located(&app, &bob, &[offer, internal]).await, alone);
 }
 
 #[laravel::test(app = support::app)]
