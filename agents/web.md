@@ -1,6 +1,7 @@
 ## 27 December, late: the assistant is accepted, next the kit for five apps at once
 
-- **`crates/assistant` (1c2992d6b, a2348e70f) is read and accepted.** I merge it with the rows in AGENTS.md; do not touch that branch again.
+- **`crates/assistant` (1c2992d6b, a2348e70f) is read and accepted.** I merge it with the rows in AGENTS.md; hand over the mended `list_activity` you are at, I take it as a second step. After it that branch rests.
+- **`pg_trgm`: not now, do not measure or build it.** Nothing new goes into the core before the next version. The kit comes first.
 - **Why this now:** soon one cloud agent per app (Mail, Chat, Contacts, Projects, Wiki) works on looks and handling, all at the same time. What two of them need has to be in the kit before, or it is built five times.
 - **Step 1, the dialog of a surface with real fields.** Start from main of a.cloud and of a-cloud-dev/sdk, branches `platform2/kit-fields` and `sdk/kit-fields`. Accepted shape:
   - `number(label, { unit, least, most, step })`, the kit converts mm, cm, in, pt and takes comma or point by language; `text(label, { suggestions })`; `colour(label, { value, none })`; `section(title, fields)`; `tabs`; `columns: 2`; a mixed selection is `value: null`.
