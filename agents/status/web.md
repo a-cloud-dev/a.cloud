@@ -2,6 +2,20 @@
 
 Branch `platform2/assistant`, 27 December, with main f17cd1034. Newest on top. (`platform2/page-weight` is done.)
 
+## The assistant uses `crates/tools`: **d06c09e0a**
+
+- **One search, one photo search.** The assistant's own two are gone. `Caller` now knows a key or a person; the test over all of `all()` runs for both, for a person with the files of somebody else as "outside".
+- **The provider of the model gets names and places, no text of files.** The test first shows that the shared search does tell the text, then listens to all the model hears. Taken out by hand: red.
+- **The name of the open file stands in the fence** of `crates/tools`, without signs nobody can see; so do app, path and the name of the person. One fence for `mcp` and the assistant. Taken out by hand: red.
+- **Codes from the server, words in the web.** German as before, English beside it. Three words are new, because the page showed raw English errors there: "Nicht gefunden oder nicht erlaubt", "Der Assistent hat etwas Unvollständiges angefragt", "Das hat nicht geklappt". And "1 Foto gefunden" instead of "1 Fotos gefunden".
+- `threadId` and `pageId` are gone, contract first.
+- **Slightly different:** the assistant may now get up to 30 hits and 25 photos (25 and 20 before), as agents do.
+- **One more row for AGENTS.md:** `server` may also depend on `tools`.
+- **Ran:** `tools` and `mcp` whole, 14 tests of the server on assistant, agents and AI, 1,889 unit tests of the web, clippy over the workspace without `acloud-embed`, build with the limits (page of an app 384.9 of 385). Rules 27 of 28, red only the rows.
+- **Did not run:** the other server tests, browser suites: none of them opens the assistant. The panel has a test of its own now. No real provider was asked, only a stand-in that speaks like Ollama.
+- **Written down, not mended:** the answer still comes in one piece; and errors of the provider reach the page as raw text, up to 240 signs.
+- **Next:** `crates/assistant`, then `list_activity` with `Within::Below`.
+
 ## `crates/tools` is handed over by itself: **be5e02920**
 
 - **What it holds:** the ten built-in tools once, each with name, text, input and doing; `Caller`, the only way in; `Policy`, what an agent may do at all; the fence around foreign text. `crates/mcp` only translates between it and the protocol. The assistant is untouched.
