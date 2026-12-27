@@ -3,7 +3,7 @@ use acloud_apps::ComponentError;
 use super::platform::SchemaFailure;
 
 #[derive(Debug, thiserror::Error)]
-pub(crate) enum RuntimeFailure {
+pub enum RuntimeFailure {
     #[error(transparent)]
     Component(#[from] ComponentError),
     #[error(transparent)]

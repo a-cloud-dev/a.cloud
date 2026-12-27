@@ -13,9 +13,9 @@ use acloud_runtime::{
 
 use super::host::PartHost;
 use super::{Entry, GRACE, Parts, Phase, RETRY, close};
-use crate::services::component_runtime::flight::told;
-use crate::services::component_runtime::generations::Lease;
-use crate::services::component_runtime::running::Core;
+use crate::flight::told;
+use crate::generations::Lease;
+use crate::running::Core;
 
 const ALWAYS: &str = "always";
 const NEVER: &str = "none";

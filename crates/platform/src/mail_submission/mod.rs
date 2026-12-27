@@ -1,5 +1,6 @@
 pub(crate) mod wire;
 
+use acloud_base::Tx;
 use acloud_mail::{Draft, Error, File, Order, Owner, Person, Submitted};
 use acloud_rights::identity::require_user;
 use acloud_rights::{Call as Invocation, Error as CapabilityError, Result as CapabilityResult};
@@ -12,6 +13,10 @@ const OWN_ADDRESS: &str = "SELECT display_name, email FROM users
 const MAX_ASKED: usize = 50;
 const MAX_ATTACHMENTS: usize = 20;
 const MAX_ATTACHED: usize = 20 * 1024 * 1024;
+
+pub async fn fail_overdue_mail(tx: &mut Tx, app: &str) -> acloud_base::Result<()> {
+    acloud_mail::fail_overdue(tx.conn().await?, app).await
+}
 
 pub(crate) struct Attachment {
     blob: String,

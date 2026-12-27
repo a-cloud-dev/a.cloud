@@ -1,23 +1,23 @@
 use acloud_runtime::{Lent, Val};
 use bytes::Bytes;
 
-pub(crate) struct HttpRequest {
-    pub(crate) method: &'static str,
-    pub(crate) path: String,
-    pub(crate) query: String,
-    pub(crate) headers: Vec<(String, String)>,
-    pub(crate) body: Bytes,
+pub struct HttpRequest {
+    pub method: &'static str,
+    pub path: String,
+    pub query: String,
+    pub headers: Vec<(String, String)>,
+    pub body: Bytes,
 }
 
 #[derive(Debug, PartialEq, Eq)]
-pub(crate) struct HttpReply {
-    pub(crate) status: u16,
-    pub(crate) headers: Vec<(String, String)>,
-    pub(crate) body: Answer,
+pub struct HttpReply {
+    pub status: u16,
+    pub headers: Vec<(String, String)>,
+    pub body: Answer,
 }
 
 #[derive(Debug, PartialEq, Eq)]
-pub(crate) enum Answer {
+pub enum Answer {
     Bytes(Vec<u8>),
     Blob(String),
     Made(Lent),

@@ -11,13 +11,13 @@ const MAX_ONLY: usize = 16;
 const MAX_NAME: usize = 64;
 const MAX_ID: usize = 200;
 
-pub(crate) struct PageVisit {
-    pub(crate) method: &'static str,
-    pub(crate) path: String,
-    pub(crate) query: String,
-    pub(crate) input: String,
-    pub(crate) only: Vec<String>,
-    pub(crate) files: Vec<PluginBlob>,
+pub struct PageVisit {
+    pub method: &'static str,
+    pub path: String,
+    pub query: String,
+    pub input: String,
+    pub only: Vec<String>,
+    pub files: Vec<PluginBlob>,
 }
 
 pub(super) fn visit_value(visit: PageVisit) -> Val {

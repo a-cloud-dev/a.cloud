@@ -20,7 +20,7 @@ use super::parts::Parts;
 use super::platform::Services;
 use super::surroundings::{Settings, Surroundings};
 use super::wire::{self, HttpReply, HttpRequest};
-use crate::support::plugin_page::PageAnswer;
+use crate::answer::PageAnswer;
 
 pub(super) const HANDLER_INTERFACE: &str = "acloud:http/handler@1.0.0";
 pub(super) const SERVE_INTERFACE: &str = "acloud:serve/handler@1.0.0";

@@ -16,17 +16,17 @@ pub(super) struct Services {
     pub(super) platform: Arc<Platform>,
 }
 
-pub(crate) struct PendingMigration {
-    pub(crate) plugin: String,
-    pub(crate) number: i64,
-    pub(crate) name: String,
+pub struct PendingMigration {
+    pub plugin: String,
+    pub number: i64,
+    pub name: String,
 }
 
 #[derive(Debug, thiserror::Error)]
 #[error("{plugin}: {error}")]
-pub(crate) struct SchemaFailure {
-    pub(crate) plugin: String,
-    pub(crate) error: acloud_store::Error,
+pub struct SchemaFailure {
+    pub plugin: String,
+    pub error: acloud_store::Error,
 }
 
 impl Services {

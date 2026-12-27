@@ -7,9 +7,9 @@ use tokio_util::sync::CancellationToken;
 
 use super::street::PER_QUESTION;
 
-pub(crate) struct Decided {
-    pub(crate) member: String,
-    pub(crate) standing: Option<RoomStanding>,
+pub struct Decided {
+    pub member: String,
+    pub standing: Option<RoomStanding>,
 }
 
 struct Seat {
@@ -234,11 +234,11 @@ impl Drop for Lodging {
     }
 }
 
-pub(crate) struct Place {
+pub struct Place {
     house: Arc<House>,
     stream: u64,
     number: u64,
-    pub(crate) over: CancellationToken,
+    pub over: CancellationToken,
     _permit: OwnedSemaphorePermit,
 }
 

@@ -26,12 +26,12 @@ fn count(results: &[Val]) -> Option<u32> {
 }
 
 impl Flight {
-    pub(crate) async fn counting(&self) -> Result<Vec<String>, RuntimeFailure> {
+    pub async fn counting(&self) -> Result<Vec<String>, RuntimeFailure> {
         let lease = self.lease().await?;
         Ok(lease.serving.shell_plugins.iter().cloned().collect())
     }
 
-    pub(crate) async fn badges(
+    pub async fn badges(
         &self,
         caller: &Caller,
         only: Option<&str>,

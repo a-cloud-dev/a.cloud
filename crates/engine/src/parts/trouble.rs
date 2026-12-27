@@ -2,7 +2,7 @@ use acloud_core::health::{Check, Status};
 use acloud_runtime::{Absence, Service, ServiceState};
 
 use super::{Parts, Phase};
-use crate::services::component_runtime::flight::told;
+use crate::flight::told;
 
 const ID: &str = "connections";
 const CERTIFICATE_ID: &str = "appCertificate";
@@ -44,7 +44,7 @@ fn cloud_host(public_url: &str) -> Option<String> {
 }
 
 impl Parts {
-    pub(in crate::services::component_runtime) fn certificate_check(&self) -> Option<Check> {
+    pub fn certificate_check(&self) -> Option<Check> {
         let is_encrypting = self.entries().values().any(|entry| {
             let mut ports = entry.part.ports.iter();
             ports.any(|port| port.encryption != NEVER)
@@ -58,7 +58,7 @@ impl Parts {
         ))
     }
 
-    pub(in crate::services::component_runtime) fn check(&self) -> Option<Check> {
+    pub fn check(&self) -> Option<Check> {
         let entries = self.entries();
         if entries.is_empty() {
             return None;

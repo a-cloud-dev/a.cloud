@@ -21,8 +21,8 @@ use self::people::People;
 use self::street::Street;
 use super::work::contained;
 
-pub(crate) use self::house::{Decided, Place};
-pub(crate) use self::street::StreamPlace;
+pub use self::house::{Decided, Place};
+pub use self::street::StreamPlace;
 
 const ASKED_AGAIN_AFTER: Duration = Duration::from_secs(1);
 const SETTLING: Duration = Duration::from_millis(100);

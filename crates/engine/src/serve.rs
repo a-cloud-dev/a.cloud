@@ -7,26 +7,26 @@ use super::flight::Flight;
 use super::running::{CALL_TIMEOUT, Endpoint, SERVE_INTERFACE};
 use super::wire::{Answer, answer, field, header, header_value, named, record};
 
-pub(crate) const SERVE_VALUE_BYTES: usize = 8 * 1024 * 1024;
+pub const SERVE_VALUE_BYTES: usize = 8 * 1024 * 1024;
 
-pub(crate) enum Content {
+pub enum Content {
     Text(String),
     Bytes(Vec<u8>),
     Blob(PluginBlob),
 }
 
-pub(crate) struct ServedRequest {
-    pub(crate) method: String,
-    pub(crate) path: String,
-    pub(crate) query: String,
-    pub(crate) headers: Vec<(String, String)>,
-    pub(crate) body: Content,
+pub struct ServedRequest {
+    pub method: String,
+    pub path: String,
+    pub query: String,
+    pub headers: Vec<(String, String)>,
+    pub body: Content,
 }
 
-pub(crate) struct ServedReply {
-    pub(crate) status: u16,
-    pub(crate) headers: Vec<(String, String)>,
-    pub(crate) body: Answer,
+pub struct ServedReply {
+    pub status: u16,
+    pub headers: Vec<(String, String)>,
+    pub body: Answer,
 }
 
 fn case(name: &str, value: Val) -> Val {
@@ -87,7 +87,7 @@ fn reply(results: Vec<Val>, block: Option<Vec<u8>>) -> Option<ServedReply> {
 }
 
 impl Flight {
-    pub(crate) async fn serve(
+    pub async fn serve(
         &self,
         plugin: &str,
         caller: Caller,
@@ -119,7 +119,7 @@ impl Flight {
         Ok(answered)
     }
 
-    pub(crate) async fn may_serve(&self, plugin: &str, caller: &Caller) -> bool {
+    pub async fn may_serve(&self, plugin: &str, caller: &Caller) -> bool {
         let Ok(lease) = self.lease().await else {
             return false;
         };

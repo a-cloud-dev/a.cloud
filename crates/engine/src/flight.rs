@@ -13,7 +13,7 @@ use super::wire::{HttpReply, HttpRequest};
 use super::{Engine, State};
 
 #[derive(Clone)]
-pub(crate) struct Flight {
+pub struct Flight {
     pub(super) core: Arc<Core>,
     _guard: Arc<OwnedRwLockReadGuard<()>>,
 }
@@ -27,7 +27,7 @@ pub(super) const fn told(why: Absence) -> &'static str {
 }
 
 impl Engine {
-    pub(crate) async fn flight(&self) -> Result<Flight, RuntimeFailure> {
+    pub async fn flight(&self) -> Result<Flight, RuntimeFailure> {
         let guard = self.drain.clone().read_owned().await;
         match &*self.state.lock().await {
             State::Running(core) => Ok(Flight {
@@ -44,7 +44,7 @@ impl Flight {
         &self.core
     }
 
-    pub(crate) async fn lease(&self) -> Result<Lease, RuntimeFailure> {
+    pub async fn lease(&self) -> Result<Lease, RuntimeFailure> {
         let active = self.core.active_number().await?;
         if let Some(lease) = self.core.leased(active) {
             return Ok(lease);
@@ -56,7 +56,7 @@ impl Flight {
             .map_err(|_| RuntimeFailure::Stopped)?
     }
 
-    pub(crate) async fn works_without(&self, plugin: &str) -> Vec<String> {
+    pub async fn works_without(&self, plugin: &str) -> Vec<String> {
         let Ok(lease) = self.lease().await else {
             return Vec::new();
         };
@@ -64,7 +64,7 @@ impl Flight {
         found.cloned().unwrap_or_default()
     }
 
-    pub(crate) async fn absences(&self) -> HashMap<String, Absence> {
+    pub async fn absences(&self) -> HashMap<String, Absence> {
         let Ok(lease) = self.lease().await else {
             return HashMap::new();
         };
@@ -74,7 +74,7 @@ impl Flight {
             .collect()
     }
 
-    pub(crate) async fn handle_http(
+    pub async fn handle_http(
         &self,
         plugin: &str,
         caller: acloud_runtime::Caller,

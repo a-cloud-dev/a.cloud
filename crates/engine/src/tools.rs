@@ -10,12 +10,12 @@ use super::running::{CALL_TIMEOUT, Endpoint};
 const TOOLS_INTERFACE: &str = "acloud:platform/assistant-tools@1.0.0";
 const TOOLS_FUNCTION: &str = "call";
 
-pub(crate) struct ToolAnswer {
-    pub(crate) text: String,
-    pub(crate) data: Option<String>,
+pub struct ToolAnswer {
+    pub text: String,
+    pub data: Option<String>,
 }
 
-pub(crate) enum ToolFailure {
+pub enum ToolFailure {
     Invalid(String),
     Denied,
     NotFound,
@@ -69,10 +69,7 @@ fn outcome(results: &[Val]) -> Option<Result<ToolAnswer, ToolFailure>> {
 }
 
 impl Flight {
-    pub(crate) async fn offering_apps(
-        &self,
-        caller: &Caller,
-    ) -> Result<Vec<OfferingApp>, RuntimeFailure> {
+    pub async fn offering_apps(&self, caller: &Caller) -> Result<Vec<OfferingApp>, RuntimeFailure> {
         let lease = self.lease().await?;
         let core = self.core();
         let apps = acloud_apps::offering_apps(
@@ -99,7 +96,7 @@ impl Flight {
         Ok(open)
     }
 
-    pub(crate) async fn call_tool(
+    pub async fn call_tool(
         &self,
         plugin: &str,
         caller: Caller,

@@ -4,7 +4,7 @@ use acloud_store::{SecretVault, VaultError};
 use futures_util::future::BoxFuture;
 use tokio::sync::oneshot;
 
-pub(crate) trait Surroundings: Send + Sync + 'static {
+pub trait Surroundings: Send + Sync + 'static {
     fn spawn(&self, task: BoxFuture<'static, ()>);
     fn within<'a>(&'a self, call: BoxFuture<'a, ()>) -> BoxFuture<'a, ()>;
     fn seal(&self, plain: &str) -> Result<String, VaultError>;
@@ -12,17 +12,17 @@ pub(crate) trait Surroundings: Send + Sync + 'static {
     fn release(&self);
 }
 
-pub(crate) struct Settings {
-    pub(crate) public_url: String,
-    pub(crate) ports: Ports,
-    pub(crate) fixed_zone: Option<String>,
+pub struct Settings {
+    pub public_url: String,
+    pub ports: Ports,
+    pub fixed_zone: Option<String>,
 }
 
 #[derive(Clone)]
-pub(crate) struct Ports {
-    pub(crate) host: String,
-    pub(crate) certificate: Option<(PathBuf, PathBuf)>,
-    pub(crate) kept: [u16; 2],
+pub struct Ports {
+    pub host: String,
+    pub certificate: Option<(PathBuf, PathBuf)>,
+    pub kept: [u16; 2],
 }
 
 pub(super) struct Vault(pub(super) Arc<dyn Surroundings>);

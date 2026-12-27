@@ -76,43 +76,43 @@ fn denied(denial: Denial) -> RuntimeFailure {
     RuntimeFailure::Call(acloud_runtime::Error::Denied(denial.to_string()))
 }
 
-pub(crate) enum Unheld {
+pub enum Unheld {
     NoPerson,
     TooMany,
 }
 
-pub(crate) struct Visitor<'a> {
-    pub(crate) caller: &'a Caller,
-    pub(crate) session: SessionKey,
-    pub(crate) origin: &'a Origin,
+pub struct Visitor<'a> {
+    pub caller: &'a Caller,
+    pub session: SessionKey,
+    pub origin: &'a Origin,
 }
 
 #[cfg(feature = "testing")]
 impl super::Engine {
-    pub(crate) async fn seats_in_use(&self) -> usize {
+    pub async fn seats_in_use(&self) -> usize {
         let flight = self.flight().await;
         flight.map_or(0, |flight| flight.core().held_rooms.taken())
     }
 
-    pub(crate) async fn every_free_seat(&self) -> Option<tokio::sync::OwnedSemaphorePermit> {
+    pub async fn every_free_seat(&self) -> Option<tokio::sync::OwnedSemaphorePermit> {
         let flight = self.flight().await.ok()?;
         flight.core().held_rooms.every_free_seat()
     }
 }
 
 impl Flight {
-    pub(crate) async fn logo_of(&self, plugin: &str) -> Result<Option<String>, RuntimeFailure> {
+    pub async fn logo_of(&self, plugin: &str) -> Result<Option<String>, RuntimeFailure> {
         let found =
             acloud_apps::artwork::logo(&mut *self.core().cloud.connection().await?, plugin).await?;
         Ok(found.map(|file| logo_address(plugin, &file.sha256)))
     }
 
-    pub(crate) async fn may_open(&self, caller: &Caller, page: &LivePage) -> bool {
+    pub async fn may_open(&self, caller: &Caller, page: &LivePage) -> bool {
         let entry = entry(caller, page);
         self.core().authority.authorize_entry(&entry).await.is_ok()
     }
 
-    pub(crate) async fn open_page(
+    pub async fn open_page(
         &self,
         plugin: &str,
         caller: &Caller,
@@ -122,7 +122,7 @@ impl Flight {
         Ok(page)
     }
 
-    pub(crate) async fn page_bundle(
+    pub async fn page_bundle(
         &self,
         plugin: &str,
         caller: &Caller,
@@ -141,7 +141,7 @@ impl Flight {
         .ok_or(RuntimeFailure::NoEndpoint)
     }
 
-    pub(crate) async fn may_watch(
+    pub async fn may_watch(
         &self,
         plugin: &str,
         caller: &Caller,
@@ -171,7 +171,7 @@ impl Flight {
         Ok(allowed)
     }
 
-    pub(crate) fn hold_stream(
+    pub fn hold_stream(
         &self,
         plugin: &str,
         visitor: Visitor<'_>,
@@ -193,7 +193,7 @@ impl Flight {
         held.ok_or(Unheld::TooMany)
     }
 
-    pub(crate) fn hold_room(
+    pub fn hold_room(
         &self,
         stream: &StreamPlace,
         (member, room): (&str, &Room),
@@ -206,7 +206,7 @@ impl Flight {
         self.core().held_rooms.seat(stream, (member, held), told)
     }
 
-    pub(crate) async fn room_access(
+    pub async fn room_access(
         &self,
         plugin: &str,
         caller: &Caller,
@@ -232,7 +232,7 @@ impl Flight {
         Ok((version, rights))
     }
 
-    pub(crate) async fn handle_page(
+    pub async fn handle_page(
         &self,
         plugin: &str,
         caller: Caller,

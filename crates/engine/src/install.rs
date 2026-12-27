@@ -7,7 +7,7 @@ use acloud_apps::{
 };
 use acloud_base::Tx;
 use acloud_core::iam::By;
-use acloud_mail::fail_overdue;
+use acloud_platform::fail_overdue_mail;
 use bytes::Bytes;
 use futures_util::stream;
 
@@ -15,7 +15,7 @@ use super::failure::RuntimeFailure;
 use super::generations::Serving;
 use super::platform::SchemaFailure;
 use super::running::Core;
-use crate::support::by::Operator;
+use acloud_core::iam::Operator;
 
 fn hash_of(code: &Code) -> String {
     match code {
@@ -190,7 +190,7 @@ impl Core {
 
 async fn settle(tx: &mut Tx, returned: &Returned) -> Result<(), RuntimeFailure> {
     if let Some(app) = returned.app() {
-        fail_overdue(tx.conn().await?, app).await?;
+        fail_overdue_mail(tx, app).await?;
     }
     Ok(())
 }

@@ -57,8 +57,8 @@ impl Street {
     }
 }
 
-pub(crate) struct StreamPlace {
-    pub(crate) over: CancellationToken,
+pub struct StreamPlace {
+    pub over: CancellationToken,
     street: Street,
     lodgings: Mutex<Vec<Lodging>>,
     stream: HeldStream,
@@ -68,7 +68,7 @@ pub(crate) struct StreamPlace {
 }
 
 impl StreamPlace {
-    pub(crate) fn is_refused(&self) -> bool {
+    pub fn is_refused(&self) -> bool {
         self.ending.is_refused()
     }
 

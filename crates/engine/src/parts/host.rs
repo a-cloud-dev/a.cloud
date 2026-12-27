@@ -22,8 +22,8 @@ use async_trait::async_trait;
 use tokio_util::sync::CancellationToken;
 
 use super::welcome::{Networks, Welcome};
-use crate::services::component_runtime::running::{Core, limits};
-use crate::services::component_runtime::surroundings::{Surroundings, inside};
+use crate::running::{Core, limits};
+use crate::surroundings::{Surroundings, inside};
 
 const RUN: &str = "run";
 const INTERNAL: &str = "internal";

@@ -6,7 +6,7 @@ use acloud_platform::{HeardNews, NewsFeed, PluginNews};
 use tokio_util::sync::CancellationToken;
 
 use super::{Parts, Phase};
-use crate::services::component_runtime::running::Core;
+use crate::running::Core;
 
 const RETRY: Duration = Duration::from_secs(1);
 

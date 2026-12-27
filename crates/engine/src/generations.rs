@@ -13,29 +13,29 @@ use tokio_util::task::{TaskTracker, task_tracker::TaskTrackerToken};
 use super::agenda::SHELL_INTERFACE;
 use super::failure::RuntimeFailure;
 use super::running::{Core, HANDLER_INTERFACE, PAGE_INTERFACE, SERVE_INTERFACE};
-use crate::support::by::Operator;
+use acloud_core::iam::Operator;
 
 const RETRY_REFUSED_AFTER: Duration = Duration::from_secs(30);
 
-pub(crate) struct Switch {
-    pub(crate) target: Target,
-    pub(crate) expected_revision: i64,
-    pub(crate) cutover: Cutover,
+pub struct Switch {
+    pub target: Target,
+    pub expected_revision: i64,
+    pub cutover: Cutover,
 }
 
-pub(crate) enum Target {
+pub enum Target {
     Artifacts(Vec<ArtifactRef>),
     Earlier(i64),
 }
 
-pub(crate) struct Status {
-    pub(crate) revision: i64,
-    pub(crate) active: Option<Generation>,
-    pub(crate) serving: Option<i64>,
-    pub(crate) failure: Option<String>,
-    pub(crate) retained: Vec<i64>,
-    pub(crate) stats: acloud_runtime::Stats,
-    pub(crate) dropped_audit_records: u64,
+pub struct Status {
+    pub revision: i64,
+    pub active: Option<Generation>,
+    pub serving: Option<i64>,
+    pub failure: Option<String>,
+    pub retained: Vec<i64>,
+    pub stats: acloud_runtime::Stats,
+    pub dropped_audit_records: u64,
 }
 
 pub(super) struct Serving {
@@ -53,7 +53,7 @@ pub(super) struct Serving {
     users: TaskTracker,
 }
 
-pub(crate) struct Lease {
+pub struct Lease {
     pub(super) serving: Arc<Serving>,
     _user: TaskTrackerToken,
 }

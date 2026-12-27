@@ -8,16 +8,16 @@ use super::failure::RuntimeFailure;
 use super::generations::Switch;
 use super::surroundings::{Lost, apart};
 use super::{Engine, Flight};
-use crate::support::by::Operator;
+use acloud_core::iam::Operator;
 
 #[derive(Clone)]
-pub(crate) struct Changes {
+pub struct Changes {
     flight: Flight,
     operator: Operator,
 }
 
 impl Engine {
-    pub(crate) async fn changes(&self, operator: Operator) -> Result<Changes, RuntimeFailure> {
+    pub async fn changes(&self, operator: Operator) -> Result<Changes, RuntimeFailure> {
         let flight = self.flight().await?;
         Ok(Changes { flight, operator })
     }
@@ -56,7 +56,7 @@ impl Changes {
         .unwrap_or_else(|_| Err(Lost.into()))
     }
 
-    pub(crate) async fn switch(&self, switch: Switch) -> Result<Generation, RuntimeFailure> {
+    pub async fn switch(&self, switch: Switch) -> Result<Generation, RuntimeFailure> {
         self.made(|changes| async move {
             let core = &changes.flight.core;
             core.switch(switch, &changes.operator).await
@@ -64,7 +64,7 @@ impl Changes {
         .await
     }
 
-    pub(crate) async fn install(
+    pub async fn install(
         &self,
         install: Install,
         turn_on: bool,
@@ -76,7 +76,7 @@ impl Changes {
         .await
     }
 
-    pub(crate) async fn configure(
+    pub async fn configure(
         &self,
         plugin: &str,
         settings: &[SettingChange],
@@ -92,7 +92,7 @@ impl Changes {
         .await
     }
 
-    pub(crate) async fn keep_secret(
+    pub async fn keep_secret(
         &self,
         plugin: &str,
         name: &str,
@@ -109,7 +109,7 @@ impl Changes {
         .await
     }
 
-    pub(crate) async fn delete_key(
+    pub async fn delete_key(
         &self,
         plugin: &str,
         (tenant, name): (&str, &str),
@@ -123,7 +123,7 @@ impl Changes {
         .await
     }
 
-    pub(crate) async fn delete_app_data(&self, plugin: &str) -> Result<(), CapabilityError> {
+    pub async fn delete_app_data(&self, plugin: &str) -> Result<(), CapabilityError> {
         let plugin = plugin.to_owned();
         self.made(|changes| async move {
             let core = &changes.flight.core;
@@ -133,7 +133,7 @@ impl Changes {
         .await
     }
 
-    pub(crate) async fn approve_server(
+    pub async fn approve_server(
         &self,
         plugin: &str,
         server: &ApprovedServer,
@@ -149,7 +149,7 @@ impl Changes {
         .await
     }
 
-    pub(crate) async fn allow_in_network(
+    pub async fn allow_in_network(
         &self,
         plugin: &str,
         (host, port): (&str, i32),
@@ -164,7 +164,7 @@ impl Changes {
         .await
     }
 
-    pub(crate) async fn remove_server(
+    pub async fn remove_server(
         &self,
         plugin: &str,
         (host, port): (&str, i32),

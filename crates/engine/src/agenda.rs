@@ -17,12 +17,12 @@ const ENTRIES_PER_APP: u32 = 20;
 const VALUE_BYTES: usize = 64 * 1024;
 const MICROS: i64 = 1_000_000;
 
-pub(crate) struct AgendaItem {
-    pub(crate) plugin: String,
-    pub(crate) title: String,
-    pub(crate) detail: String,
-    pub(crate) path: String,
-    pub(crate) starts_at: Option<i64>,
+pub struct AgendaItem {
+    pub plugin: String,
+    pub title: String,
+    pub detail: String,
+    pub path: String,
+    pub starts_at: Option<i64>,
 }
 
 fn text(fields: &[(String, Val)], name: &str) -> Option<String> {
@@ -76,7 +76,7 @@ fn items(plugin: &str, results: &[Val]) -> Result<Vec<AgendaItem>, String> {
 }
 
 impl Flight {
-    pub(crate) async fn agenda(
+    pub async fn agenda(
         &self,
         caller: &Caller,
         day: Day,
