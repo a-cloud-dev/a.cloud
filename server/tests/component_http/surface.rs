@@ -314,10 +314,10 @@ fn probe_as(version: &str, probe: &[u8], page: &str) -> Vec<u8> {
 #[ignore = "writes the registries that earlier-edition.spec.ts and surface-sign-in.spec.ts serve"]
 fn writes_the_editions_of_the_browser_test() {
     let variable = |name: &str| std::env::var(name).expect("the browser test sets it");
-    let directory = PathBuf::from(variable("Acloud_E2E_REGISTRY"));
-    let base = variable("Acloud_E2E_REGISTRY_URL");
-    let probe = std::fs::read(variable("Acloud_PAGE_PACKAGE")).expect("the built package");
-    let page = std::fs::read_to_string(variable("Acloud_PAGE_BUNDLE")).expect("the built page");
+    let directory = PathBuf::from(variable("ACLOUD_E2E_REGISTRY"));
+    let base = variable("ACLOUD_E2E_REGISTRY_URL");
+    let probe = std::fs::read(variable("ACLOUD_PAGE_PACKAGE")).expect("the built package");
+    let page = std::fs::read_to_string(variable("ACLOUD_PAGE_BUNDLE")).expect("the built page");
     let mut packages = Vec::new();
     for version in ["0.1.0", "0.2.0", "0.3.0"] {
         let package = directory.join(format!("page-probe-{version}.acpkg"));
