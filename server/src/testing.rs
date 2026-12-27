@@ -1,12 +1,16 @@
 use acloud_core::testing::committed;
 use std::future::Future;
 
-use acloud_apps::{ComponentArtifact, ComponentStaging, PluginRegistry};
+use acloud_apps::{ComponentArtifact, ComponentStaging, DEFAULT_COMPONENT_SCOPE, PluginRegistry};
 use acloud_core::Cloud;
-use acloud_core::iam::By;
+use acloud_core::iam::{By, Client};
 use acloud_plugins::RegistryPackageEntry;
 use laravel::Application;
 use laravel::foundation::ApplicationBuilder;
+
+use crate::services::component_runtime::{AppInstall, Code, ComponentRuntime};
+use crate::services::store::package::{Package, admit};
+use crate::support::by::Operator;
 
 pub fn create() -> Application {
     configure().create()
@@ -35,7 +39,7 @@ pub fn configure_with_component_runtime() -> ApplicationBuilder {
         let live = container.resolve::<acloud_platform::LiveFeeds>().await?;
         let ready = container.resolve::<acloud_runtime::ReadyApps>().await?;
         container
-            .resolve::<crate::services::component_runtime::ComponentRuntime>()
+            .resolve::<ComponentRuntime>()
             .await?
             .start(
                 (*cloud).clone(),
@@ -48,17 +52,14 @@ pub fn configure_with_component_runtime() -> ApplicationBuilder {
 }
 
 pub async fn keep_plugin_parts(app: &Application) {
-    app.resolve::<crate::services::component_runtime::ComponentRuntime>()
+    app.resolve::<ComponentRuntime>()
         .await
         .keep_parts(app)
         .await;
 }
 
 pub async fn stop_component_runtime(app: &Application) -> laravel::Result<()> {
-    app.resolve::<crate::services::component_runtime::ComponentRuntime>()
-        .await
-        .stop()
-        .await
+    app.resolve::<ComponentRuntime>().await.stop().await
 }
 
 pub async fn serve_with_component_runtime<T>(
@@ -66,10 +67,64 @@ pub async fn serve_with_component_runtime<T>(
     serve_and_drain: impl Future<Output = laravel::Result<T>>,
 ) -> laravel::Result<T> {
     app.boot().await?;
-    app.resolve::<crate::services::component_runtime::ComponentRuntime>()
+    app.resolve::<ComponentRuntime>()
         .await
         .run(app, serve_and_drain)
         .await
+}
+
+async fn admitted(
+    registry: &PluginRegistry,
+    entry: &RegistryPackageEntry,
+    bytes: Vec<u8>,
+) -> Result<Package, String> {
+    let authority = registry.public_key_ed25519.to_ascii_lowercase();
+    admit(bytes, entry, authority)
+        .await
+        .map_err(|error| error.to_string())
+}
+
+pub async fn install_component(
+    app: &Application,
+    person: i64,
+    registry: &PluginRegistry,
+    entry: &RegistryPackageEntry,
+    bytes: Vec<u8>,
+) -> Result<(), String> {
+    let cloud = app.resolve::<Cloud>().await;
+    let Package {
+        manifest,
+        component,
+    } = admitted(registry, entry, bytes).await?;
+    let (imports, exports) = component.interfaces?;
+    let mut c = cloud.connection().await.map_err(|e| e.to_string())?;
+    let standing = acloud_apps::standing(&mut c, DEFAULT_COMPONENT_SCOPE).await;
+    drop(c);
+    let install = AppInstall {
+        manifest: serde_json::to_value(&manifest).map_err(|e| e.to_string())?,
+        plugin: manifest.id,
+        version: manifest.version,
+        digest: component.digest,
+        authority: component.authority,
+        imports,
+        exports,
+        registry_id: Some(registry.id.clone()),
+        operator: Operator::new(person, Client::default()),
+        capabilities: Vec::new(),
+        connections: Vec::new(),
+        artwork: None,
+        page: component.page,
+        page_files: component.page_files,
+        subscriptions: None,
+        expected_revision: standing.map_err(|e| e.to_string())?.revision,
+        turn_on: true,
+        migrations: component.migrations,
+        code: Code::New(component.code),
+    };
+    let runtime = app.resolve::<ComponentRuntime>().await;
+    let flight = runtime.flight().await.map_err(|e| e.to_string())?;
+    let installed = app.scope(async || flight.install(install).await).await;
+    installed.map(drop).map_err(|error| error.to_string())
 }
 
 pub async fn stage_component(
@@ -79,10 +134,7 @@ pub async fn stage_component(
     bytes: Vec<u8>,
 ) -> Result<(), String> {
     let cloud = app.resolve::<Cloud>().await;
-    let authority = registry.public_key_ed25519.to_ascii_lowercase();
-    let package = crate::services::store::package::admit(bytes, entry, authority)
-        .await
-        .map_err(|error| error.to_string())?;
+    let package = admitted(registry, entry, bytes).await?;
     let component = package.component;
     let (imports, exports) = component.interfaces?;
     let code = Ok::<_, std::io::Error>(component.code);
@@ -119,17 +171,13 @@ pub async fn stage_component(
 pub use crate::http::server::agent_router;
 
 pub async fn seats_in_use(app: &Application) -> impl AsyncFn() -> usize + use<> {
-    let runtime = app
-        .resolve::<crate::services::component_runtime::ComponentRuntime>()
-        .await;
+    let runtime = app.resolve::<ComponentRuntime>().await;
     async move || runtime.seats_in_use().await
 }
 
 pub async fn every_free_seat(
     app: &Application,
 ) -> impl AsyncFn() -> Option<tokio::sync::OwnedSemaphorePermit> + use<> {
-    let runtime = app
-        .resolve::<crate::services::component_runtime::ComponentRuntime>()
-        .await;
+    let runtime = app.resolve::<ComponentRuntime>().await;
     async move || runtime.every_free_seat().await
 }
