@@ -4,6 +4,7 @@ use std::sync::Arc;
 use crate::support::by::Operator;
 use acloud_apps::settings::SettingChange;
 use acloud_apps::{ArtifactRef, DEFAULT_COMPONENT_SCOPE, Install};
+use acloud_base::rights::{noting_rights, settle};
 use acloud_platform::{ApprovedServer, NewSecret, purge_app};
 use acloud_rights::Error as CapabilityError;
 use acloud_runtime::Absence;
@@ -79,12 +80,20 @@ impl Flight {
             .collect()
     }
 
+    async fn known_everywhere<T>(&self, change: impl Future<Output = T>) -> T {
+        let (outcome, raised) = noting_rights(change).await;
+        if let Some(raise) = raised {
+            settle(&self.engine.cloud.db, raise).await;
+        }
+        outcome
+    }
+
     pub(crate) async fn switch(
         &self,
         switch: Switch,
     ) -> Result<acloud_apps::Generation, RuntimeFailure> {
         let flight = self.clone();
-        task::spawn(async move { flight.engine.switch(switch).await })
+        task::spawn(async move { flight.known_everywhere(flight.engine.switch(switch)).await })
             .await
             .map_err(|_| RuntimeFailure::Stopped)?
     }
@@ -96,9 +105,13 @@ impl Flight {
         turn_on: bool,
     ) -> Result<acloud_apps::Generation, RuntimeFailure> {
         let flight = self.clone();
-        task::spawn(async move { flight.engine.install_app(install, &operator, turn_on).await })
-            .await
-            .map_err(|_| RuntimeFailure::Stopped)?
+        task::spawn(async move {
+            flight
+                .known_everywhere(flight.engine.install_app(install, &operator, turn_on))
+                .await
+        })
+        .await
+        .map_err(|_| RuntimeFailure::Stopped)?
     }
 
     pub(crate) async fn pending(
