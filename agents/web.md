@@ -21,6 +21,7 @@ Start pages of Office and PDF should say where a file lies ("Projects / 2026"), 
 3. A row of actions that stays while the content below it scrolls, as Gmail has above an open mail: on a phone too, with the first two or three actions in sight.
 4. `Row` may stand on the lower edge (`align` for the cross direction), for a button beside a field with a label.
 5. A `ListItem` with `below` tells a screen reader whether it is open.
+6. On a phone the round button lies on the star of whatever row is under it. It goes away while scrolling down and comes back with the first bit up, or when scrolling rests at the end; never while it has the focus; without motion for people who asked for less.
 
 ## Order 28, 28 December, 02:00 local: content from outside never stops a page. Right after 27
 
