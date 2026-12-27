@@ -8,8 +8,8 @@ Branch `platform2/page-weight`, 27 December, with main 06fbf7227. Newest on top.
 | --- | --- |
 | Main interface, Chromium | **171 passed**, none red, none skipped |
 | App pages, Chromium | **149 passed, 1 red**: `pages.spec.ts:26`, see below |
-| Main interface, Firefox | running |
-| App pages, Firefox | waits |
+| Main interface, Firefox | **171 passed**, none red, none skipped |
+| App pages, Firefox | running |
 | App pages, WebKit | waits |
 | Elements, WebKit | waits |
 | `paging.spec` eight times with the trace kept | waits |
