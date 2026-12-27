@@ -96,7 +96,7 @@ Everything hangs on one proof, which the lease below renews every 500 ms: "the s
 | What is kept | When it counts | Without a proof |
 | --- | --- | --- |
 | Entry to an app, calls between apps | The proof shows the revision of the snapshot | Asks the database |
-| Deny rules, network zones, refused networks, servers people entered in apps, public addresses of apps | The proof shows the revision they were read with, noted in the same statement or before it | Asks the database |
+| Deny rules, network zones, refused networks, servers people entered in apps, public addresses of apps, the list of apps for the menu (who may open one is asked for every request) | The proof shows the revision they were read with, noted in the same statement or before it | Asks the database |
 | A sign-in with a password or an app password | Only the slow check of the password is kept. Each use asks the database whether account, password and second factor still stand. The kept name is a digest with a secret of the process, it goes after 30 s, and one person has 64 at most | Asks the database |
 | A connection of a permanent part | Asked again as soon as the revision changes | Asks the database after 3 s, closes at 4 s |
 | An open connection to a server entered in an app or to a public host | Only until the revision changes. The next request then opens a new one | Closes after 3 s |
