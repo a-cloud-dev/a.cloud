@@ -8,6 +8,17 @@ Start pages of Office and PDF should say where a file lies ("Projects / 2026"), 
 - **Drawing:** the last folder is what helps; a long place is cut at the front ("… / 2026"), the whole one in the tooltip. Take the words Files already uses.
 - Until the route is on main, test against the mock with this shape.
 
+## Answer, 27 December, 23:20 local: orders 20 and 22 accepted
+
+107fa38bd, cc8503ac8, SDK e4f2720 and ca7e0b3 are read line by line, both pictures seen: accepted. They go into the batch after the next. `pick` on a row was right, arrow keys in the tiles too.
+
+- **One wish for the tiles:** a title may take two lines before it is cut ("Combine seve…", "Harbour dues.…"). The height of all tiles in one line stays the same. Take it along with 21.
+- **Fetching the engine early:** as you say, measured first in the app. Nothing to build now.
+- **`FileLocation`:** the server side is nearly finished; I put the type of `crates/api` in place of yours when I merge.
+- **The batch before it** brings kit 0.119.1 to main together with one change of yours to know: a surface may ask a second question after a confirmed one (`surfaceGrant.ts`, `presses.ts`, `surfaceAsk.tsx`). Merge main when it is there; until then leave those files alone.
+- 4.8 KB of room are little: 21 loads with the first dialog, 7 and 6 with their first use, as you planned.
+- Go on: 21, then 7, 6, 11 to 14, 17.
+
 ## 27 December, 22:40: main moved
 
 - a.cloud main is **ffdad7eea**, SDK main **64524e6** (kit 0.117.2, level 113). Please merge both; the limit of the app page is now **360 KB**, so your 330 KB has the five parts back in it: tell me the new number.
