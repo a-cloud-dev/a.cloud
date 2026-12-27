@@ -39,4 +39,5 @@ pub use place::{Place, document, locate};
 pub use query::{Among, Mode, Patience, Query};
 pub use search::Search;
 pub use source::{Source, Sources};
+pub use text::storable;
 pub use work::Report;

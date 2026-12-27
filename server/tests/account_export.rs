@@ -49,7 +49,9 @@ async fn the_list_of_a_great_many_files_is_not_held_in_memory() -> anyhow::Resul
     many_files_at(address, OWNER, FILES).await?;
     let calm = resident_kb(&server)?;
 
+    let started = std::time::Instant::now();
     let (head, total, peak) = read_all(&server, ask(&server).await?).await?;
+    eprintln!("EXPORT {:?}", started.elapsed());
 
     assert_eq!(head, "HTTP/1.1 200");
     assert!(total > 1024 * 1024, "{total} bytes");
@@ -59,7 +61,7 @@ async fn the_list_of_a_great_many_files_is_not_held_in_memory() -> anyhow::Resul
 }
 
 async fn exported(cloud: &Cloud, person: i64) -> anyhow::Result<(Value, Vec<Value>)> {
-    let parts = data_export::stream(cloud, person, &json!({"username": "mia"}))?;
+    let parts = data_export::stream(cloud, person, &json!({"username": "mia"})).await?;
     let bytes = parts.try_collect::<Vec<_>>().await?.concat();
     let mut zip = zip::ZipArchive::new(Cursor::new(bytes))?;
     let profile = serde_json::from_reader(zip.by_name("profile.json")?)?;

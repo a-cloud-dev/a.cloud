@@ -9,19 +9,24 @@ use serde_json::{Value, json};
 use super::archive::Zipping;
 
 const PIECE: usize = 64 * 1024;
+const PAGE: usize = 1000;
 
 struct Export {
     cloud: Cloud,
     person: i64,
     zipping: Zipping,
-    last: Option<i64>,
+    ids: Vec<i64>,
+    next: usize,
+    has_file: bool,
 }
 
-pub fn stream(
+pub async fn stream(
     cloud: &Cloud,
     person: i64,
     profile: &Value,
 ) -> io::Result<impl Stream<Item = io::Result<Bytes>> + Send + use<>> {
+    let ids = cloud.profiles.exported_ids(person).await;
+    let ids = ids.map_err(io::Error::other)?;
     let mut zipping = Zipping::default();
     zipping.text("profile.json")?;
     zipping.content(profile.to_string().as_bytes())?;
@@ -31,7 +36,9 @@ pub fn stream(
         cloud: cloud.clone(),
         person,
         zipping,
-        last: None,
+        ids,
+        next: 0,
+        has_file: false,
     };
     Ok(futures_util::stream::try_unfold(
         Some(export),
@@ -47,12 +54,15 @@ pub fn stream(
 impl Export {
     async fn next(mut self) -> io::Result<(Bytes, Option<Self>)> {
         while self.zipping.waiting() < PIECE {
-            let files = self.cloud.profiles.exported_files(self.person, self.last);
-            let files = files.await.map_err(io::Error::other)?;
-            if files.is_empty() {
+            if self.next >= self.ids.len() {
                 self.zipping.content(b"]")?;
                 return Ok((self.zipping.finish()?, None));
             }
+            let end = self.ids.len().min(self.next + PAGE);
+            let page = &self.ids[self.next..end];
+            let files = self.cloud.profiles.exported_files(self.person, page);
+            let files = files.await.map_err(io::Error::other)?;
+            self.next = end;
             for file in &files {
                 self.add(file)?;
             }
@@ -61,7 +71,7 @@ impl Export {
     }
 
     fn add(&mut self, file: &ExportedFile) -> io::Result<()> {
-        if self.last.replace(file.id).is_some() {
+        if std::mem::replace(&mut self.has_file, true) {
             self.zipping.content(b",")?;
         }
         let line = json!({
