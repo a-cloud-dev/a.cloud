@@ -8,8 +8,10 @@ import { DragList } from '@/ui/DragList'
 import { Empty } from '@/ui/Empty'
 import { List } from '@/ui/List'
 import { Skeleton } from '@/ui/Skeleton'
+import { TileGrid } from '@/ui/kit/TileGrid'
 import { movedRows, type ListMove } from '@/ui/listMove'
 import { useDraft } from './draft.ts'
+import { Tiled } from './tileItem.tsx'
 import { useMoves } from './useMoves.ts'
 import { sends, type PartProps } from './part.ts'
 import type { Session } from './session.ts'
@@ -61,8 +63,16 @@ export function RemoteList({ session, node, draw }: Props) {
     </div>
   )
   if (props.loading && held.length === 0) return <Skeleton rows={WAITING_ROWS} label={props.label ?? t('common.loading')} />
-  if (!listens('move') && !listens('add') && !props.selectable) {
+  if (props.tiles || (!listens('move') && !listens('add') && !props.selectable)) {
     if (held.length === 0) return props.empty ? <Empty layout="note" title={props.empty} /> : null
+    if (props.tiles)
+      return (
+        <Tiled value>
+          <TileGrid list size="small" label={props.label}>
+            {held}
+          </TileGrid>
+        </Tiled>
+      )
     return holding(<List label={props.label}>{held}</List>)
   }
   const items = shown.flatMap((row) => itemOf(session, row) ?? [])

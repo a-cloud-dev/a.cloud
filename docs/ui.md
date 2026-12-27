@@ -83,6 +83,8 @@ Props are listed in full. The props listed after "new" were added for the shadcn
 | | `ribbon/Ribbon` (new) | `wiring` (values, command, preview), `label`, `tabs`, `file`; the commands of an editor, told as data |
 | | `fileBar/FileRow` (new) | `file` (icon, back, start, end, press and a store of title, status and values), `phone`, `search`, `rest`, `children`; the row of the top bar while a file is open, told as data |
 | | `KindIcon` (new) | `kind`, `size`; the one icon of a type of file, in the top bar, Files, the New menu and search |
+| | `FilePicture` (new) | `src`, `name`, `large`; the picture of a file, or the icon of its type when there is none |
+| | `UploadCorner` (new) | `label`, `children`; the place in the corner where running uploads stand |
 | | `TabLinks` (new) | `tabs` (each an `id`, `label` and `href`), `active`, `label` |
 | | `Properties` and `Property` (new) | `Property` takes `label` and `children` |
 | | `Section` (new) | `title`, `hint`, `actions`, `children`, `className` |

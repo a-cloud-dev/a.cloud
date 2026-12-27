@@ -6,6 +6,7 @@ import { readRemembered, writeRemembered } from '@/http/pluginState'
 import type { Realm } from '../realm/realm.ts'
 import { CALLS_PER_WINDOW, REMEMBERED_KEYS } from '../limits.ts'
 import { pluginUrl } from './path.ts'
+import { createPicks } from './picks.ts'
 import { createUploads } from './uploads.ts'
 import { createVisits, type Visit } from './visits.ts'
 import { later } from '@/ui/timers'
@@ -221,6 +222,7 @@ export function createSession(plugin: PluginRef, load: Load = inSandbox) {
     node: (id: number) => state.tree.nodes.get(id),
     link: own,
     uploads: createUploads(),
+    picks: createPicks(),
     follow: (href: string) => router.visit(href),
     pageFiles: () => shown?.files,
     surface: surfaces.attach,

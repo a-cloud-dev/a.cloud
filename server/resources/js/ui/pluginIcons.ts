@@ -17,6 +17,8 @@ import {
   UserPlusIcon,
   TriangleAlertIcon,
   CloudOffIcon,
+  CombineIcon,
+  ScanTextIcon,
   UndoDotIcon,
 } from 'lucide-react'
 import type { IconName } from '@a-cloud/ui/marks'
@@ -184,6 +186,8 @@ export const PLUGIN_ICON_GLYPHS: Record<IconName, LucideIcon> = {
   warning: TriangleAlertIcon,
   offline: CloudOffIcon,
   restore: UndoDotIcon,
+  combine: CombineIcon,
+  recognise: ScanTextIcon,
   ...DRAWN_ICONS,
 }
 
