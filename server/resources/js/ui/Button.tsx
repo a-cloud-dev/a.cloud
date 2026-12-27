@@ -60,6 +60,7 @@ const TONES: Record<Tone, string> = {
 const ICON_TONES = {
   default: '',
   accent: 'text-primary hover:text-primary [&_svg]:text-current',
+  solid: 'bg-primary text-primary-foreground shadow-raised hover:bg-primary-hover hover:text-primary-foreground [&_svg]:text-current',
   favorite: 'text-signal-amber hover:text-signal-amber aria-pressed:bg-transparent [&_svg]:text-current',
 }
 

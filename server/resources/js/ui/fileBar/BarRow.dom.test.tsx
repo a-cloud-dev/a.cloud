@@ -2,6 +2,7 @@ import { act } from 'react'
 import { createRoot } from 'react-dom/client'
 import { afterEach, expect, test, vi } from 'vitest'
 import { BarRow } from './BarRow'
+import { FileAction } from './FileAction'
 import { createFileState, type BarAction } from './state'
 
 Object.assign(globalThis, { IS_REACT_ACT_ENVIRONMENT: true })
@@ -73,4 +74,19 @@ test('only a word that opens a choice has the arrow', async () => {
   await shown(4)
   const signs = [...document.querySelectorAll('button')].filter((button) => button.textContent !== '').map((button) => [button.textContent, button.querySelectorAll('svg').length])
   expect(signs).toEqual([['Today', 0], ['Week', 1]])
+})
+
+test('the sign of a main action that lost its word has the colour of its ground, not that of the quiet buttons', async () => {
+  const share: BarAction = { id: 'share', label: 'Share', icon: 'share', main: true }
+  const holder = document.body.appendChild(document.createElement('div'))
+  const root = createRoot(holder)
+  end = () => {
+    act(() => root.unmount())
+    holder.remove()
+  }
+  const target = { state: createFileState(), press: () => undefined }
+  await act(async () => root.render(<FileAction target={target} action={share} solid />))
+  const classes = [...(holder.querySelector('button')?.classList ?? [])]
+  expect(classes).toContain('text-primary-foreground')
+  expect(classes.filter((name) => name.startsWith('[&_svg]:text-'))).toEqual(['[&_svg]:text-current'])
 })
