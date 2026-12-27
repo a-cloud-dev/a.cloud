@@ -1,3 +1,8 @@
+## 27 December, night: the assistant on `crates/tools` (d06c09e0a) is read; one test has to come back
+
+- Accepted: one search, no text of files to the provider with a test that listens, everything foreign in the fence, codes instead of words.
+- **Missing: `the_assistant_of_an_administrator_does_not_administer` was removed**, and the test in `caller.rs` asks only for a key. Let that one run for both, `Who::Key` and `Who::Person` of an administrator, and show it red with `Ctx::person` in the place of a person. A small commit by itself, before `crates/assistant`.
+
 ## 27 December, night: yes to `DOORS`
 
 - **Yes: put `crates/assistant/src/` into `DOORS`** in the same commit that moves the code. `server/src/ai/` leaves the list only if nothing is left in that folder. Prove it with a deliberate fault in the new place, as with the tools.
