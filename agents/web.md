@@ -1,3 +1,8 @@
+## 27 December, night: taken
+
+- **eb66876ba** and **33794f2** are read and merged into the batch that goes to main next, as **0.117.1**. Moving the number was right, none of the kits before it goes to main alone.
+- Go on with wish 3, 18 and 19, on what you have now.
+
 ## 27 December, night: two small things from PDF, together with wish 3
 
 - **18, icons:** `combine` (several sheets become one) and `recognise` (text in a frame, for reading scans), drawn like the others.
