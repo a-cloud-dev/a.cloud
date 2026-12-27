@@ -3,13 +3,12 @@ use std::time::Duration;
 
 use acloud_files::blobs::BlobStream;
 use futures_util::{StreamExt, TryStreamExt};
-use laravel::http::client::reqwest;
 use tokio::sync::watch;
 use tokio::time::timeout;
 
 type Answer = Result<reqwest::Response, reqwest::Error>;
 
-pub(super) async fn answer(
+pub(crate) async fn answer(
     send: impl Future<Output = Answer>,
     idle: Duration,
 ) -> Result<reqwest::Response, String> {
@@ -19,7 +18,7 @@ pub(super) async fn answer(
     }
 }
 
-pub(super) async fn upload(
+pub(crate) async fn upload(
     send: impl Future<Output = Answer>,
     mut moved: watch::Receiver<()>,
     idle: Duration,
@@ -37,7 +36,7 @@ pub(super) async fn upload(
     }
 }
 
-pub(super) fn download(response: reqwest::Response, idle: Duration) -> BlobStream {
+pub(crate) fn download(response: reqwest::Response, idle: Duration) -> BlobStream {
     let parts = response.bytes_stream().map_err(io::Error::other).boxed();
     Box::pin(futures_util::stream::try_unfold(
         parts,

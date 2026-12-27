@@ -4,7 +4,7 @@ use std::time::Duration;
 use acloud_base::secret::unix_now;
 use acloud_base::{BACKUP_LOCK, Error, Result};
 
-use super::{Blobs, hold};
+use super::{Blobs, Name, gone, hold};
 
 const GRACE_SECONDS: i64 = 3600;
 const BATCH: i64 = 500;
@@ -25,6 +25,7 @@ impl Blobs {
     pub async fn sweep(&self) -> Result<u64> {
         self.abort_leftovers().await;
         self.tidy_copies().await;
+        self.sweep_pieces().await;
         let mut guard = self.db.connection().await?.detach();
         let is_free: bool = sqlx::query_scalar("SELECT pg_try_advisory_lock_shared($1, $2)")
             .bind(BACKUP_LOCK.0)
@@ -131,11 +132,8 @@ impl Blobs {
     async fn remove(&self, hash: &str) -> Result<()> {
         let target = self.path(hash)?;
         if let Some((remote, _)) = &self.remote {
-            remote.store.delete(hash).await?;
+            remote.store.delete(Name::Blob(hash)).await?;
         }
-        match tokio::fs::remove_file(target).await {
-            Err(error) if error.kind() != ErrorKind::NotFound => Err(error.into()),
-            _ => Ok(()),
-        }
+        gone(tokio::fs::remove_file(target).await)
     }
 }
