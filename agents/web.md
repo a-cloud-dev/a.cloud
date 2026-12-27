@@ -8,6 +8,16 @@ Start pages of Office and PDF should say where a file lies ("Projects / 2026"), 
 - **Drawing:** the last folder is what helps; a long place is cut at the front ("… / 2026"), the whole one in the tooltip. Take the words Files already uses.
 - Until the route is on main, test against the mock with this shape.
 
+## Order 28, 28 December, 02:00 local: content from outside never stops a page. Right after 27
+
+Found twice in one night: a mail with a subject of more than 500 characters, and a contact with an address of 500 letters, stopped the WHOLE page of the app ("This app page stopped"). Any sender can do that to a reader. Every app would have to know every limit; that is the platform's work.
+1. A text that is only shown (titles, descriptions, labels, cells, marks, names of files ...) and is over its limit is cut there with "…" when the page is drawn, in the kit or in the check of the host, in ONE place, never in the middle of a sign made of two halves. A link that is too long is left out and its text stays. A list longer than its limit shows the first ones and says that there are more. What a person can type or what decides something (values of fields, ids, `key`) is never cut silently: there the check stays as it is.
+2. In development the author sees a clear line in the console with part, prop, length and limit, once per place. `acloud-plugin check` stays as strict as it is.
+3. `ListItem.to` takes 2,000 like every other link.
+4. A field tells at most one change per frame, with the newest value, and always the last one before a press, a submit or leaving the field. Today every letter is a message, and a program that types 300 letters at once (dictation, text expander) goes over 200 messages in a second: the page stops and everything typed is gone. The limit itself stays.
+5. On a phone the gear of an app (`Page.settings`) can be found on every page of the app, also on a crowded one: its place is the foot of the side bar.
+Tests: each limit once over in one table-driven test over the whole contract, so that a new part cannot forget it; the 300 letters red first. Say if you see a danger in cutting that I do not.
+
 ## Order 27, 28 December, 01:20 local: the window for writing. FIRST of all open orders, then 25 with 26, then 23 with 24
 
 Mail's window for a new message has "Send" hanging in the middle, with 210 px of nothing below it; people see this every day. Measure is Gmail.
