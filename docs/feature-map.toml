@@ -3424,7 +3424,8 @@ tests = [
   "server/resources/js/remote/host/fileBar.dom.test.tsx::buttons, back and the name tell the page",
   "server/resources/js/remote/host/fileBar.dom.test.tsx::a changed state does not draw the bar of a.cloud again",
   "server/resources/js/remote/host/fileBar.dom.test.tsx::what a.cloud does with a file is offered only for a file the person may use",
-  "server/resources/js/remote/host/fileBar.dom.test.tsx::on a phone the buttons stand in one menu, with their state",
+  "server/resources/js/remote/host/fileBar.dom.test.tsx::on a phone undo and the main button stay, the others stand in one menu",
+  "server/resources/js/ui/fileBar/BarRow.dom.test.tsx::on a phone the first sign at the start of a file stays within reach",
   "server/resources/e2e-plugins/filebar.spec.ts::at ${width} px the main button stays beside a long name",
 ]
 [feature.ui]
