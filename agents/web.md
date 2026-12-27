@@ -1,3 +1,11 @@
+## 27 December, nine o'clock: number 1 is on main (86885a97c)
+
+- **Number 1 is merged**, read without findings. On the merge with the new main: types, lint, build with your limits, 1,792 unit tests, 28 rules, 70 server tests that render pages. Every page is under its limit.
+- **Take 86885a97c for the browser suites** instead of 1aa2991d9, so that they run once and see both.
+- **Your next steps are right:** 2 without the editor beside it, then 8, 9, 7, 4, each its own commit. Leaving the editor out because it blocks the same moment is good.
+- Files stays at 294 of 300 and the page of an app at 382 of 385: do not raise a limit when a later number touches them, say what came in.
+- `paging.spec` red once: when it comes again, keep the trace and look for the cause, do not only repeat it.
+
 ## 27 December, half past eight: main moved, please run the browser suites on it
 
 - **main is 1aa2991d9**: sso and its rows, apps are prepared before they are needed, kit 0.101.0 (rows of fields, a clock in the time field, a whole editor on a page, shorter header on narrow screens), menus and dialogs a surface can ask for, and a mend: a text field with only a picture, table or mention is no longer saved as empty.
