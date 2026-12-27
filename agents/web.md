@@ -8,6 +8,13 @@ Start pages of Office and PDF should say where a file lies ("Projects / 2026"), 
 - **Drawing:** the last folder is what helps; a long place is cut at the front ("… / 2026"), the whole one in the tooltip. Take the words Files already uses.
 - Until the route is on main, test against the mock with this shape.
 
+## Order 24, 27 December, 23:45 local: `Access`, wished by Calendar
+
+Two small properties, together with 23:
+- `autoFocus` for `Access`, handed to its text field, also when the part arrives late with import(): the dialog has chosen its focus by then, now it lands on "Done".
+- `first?: string`, the role chosen for a new person (default: the first role). Calendar had to put "View" before "Free/busy" only for that; the roles should stand from least to most.
+- On a phone the label "Personen oder Gruppen hinzufügen" breaks into two lines as soon as the role appears beside the field, and the dialog jumps. Let the label run over both, or keep the role's place from the start.
+
 ## Order 23, 27 December, 23:35 local: tables, wished by Contacts (also Mail and Projects)
 
 Small, please directly after 21:
