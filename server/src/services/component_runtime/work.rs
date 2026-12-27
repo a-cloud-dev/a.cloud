@@ -4,7 +4,7 @@ use std::sync::{Arc, PoisonError};
 use std::time::{SystemTime, UNIX_EPOCH};
 
 use acloud_apps::DEFAULT_COMPONENT_SCOPE;
-use acloud_platform::{Claim, Delivery, Work};
+use acloud_platform::{Claim, Delivery, MAX_REPORT_BYTES, Work};
 use acloud_runtime::{
     Budget, Call, Caller, Identity, LeftOut, PluginId, Scope, TenantId, Val, Zone,
 };
@@ -24,6 +24,7 @@ const SOURCE_PAGE: u32 = 100;
 const BACKGROUND_ZONE: &str = "internal";
 const AT_ONCE: i64 = 16;
 const AT_ONCE_PER_PLUGIN: i64 = 4;
+const REPORT_VALUE_BYTES: usize = MAX_REPORT_BYTES + 64 * 1024;
 const HANDLER_TIMEOUT: std::time::Duration = std::time::Duration::from_secs(25);
 
 fn now_micros() -> i64 {
@@ -124,10 +125,14 @@ impl Engine {
             },
             files: Vec::new(),
         };
+        let value_bytes = match delivery.work {
+            Work::Webhook { .. } => Some(REPORT_VALUE_BYTES),
+            _ => None,
+        };
         let budget = Budget {
             timeout: HANDLER_TIMEOUT,
             fuel: super::engine::limits().max_fuel,
-            value_bytes: None,
+            value_bytes,
         };
         let cancel = CancellationToken::new();
         let called = match &delivery.work {

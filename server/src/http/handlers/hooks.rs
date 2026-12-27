@@ -9,7 +9,7 @@ use laravel::rate_limit::{self, Limit};
 use crate::http::middleware::zone;
 use crate::http::{Failure, Result};
 
-pub const MAX_BODY: usize = 1024 * 1024;
+pub const MAX_BODY: usize = acloud_platform::MAX_REPORT_BYTES;
 const PER_HOOK_AND_MINUTE: u32 = 600;
 const WRONG_PER_HOOK_AND_MINUTE: u32 = 30;
 
