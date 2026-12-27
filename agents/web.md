@@ -1,3 +1,14 @@
+## 27 December, night: four small wishes from the first apps
+
+PDF has moved six dialogs of its own to the one that asks, and Office and PDF build a start page. From that, after the bar in a surface and before 5:
+
+1. **A field that belongs to a choice**, in `surface.dialog` and wherever fields are declared: `when: { field: 'how', is: 'count' }` (one value or several). Now "Pages per file" and "Largest size" stand below each other although only one counts; the same for printing and for links. Hidden fields are not checked, and are not in `values`. The dialog may not jump in width.
+2. **A long word in a dialog** (an address of 250 signs in `description`) runs over the edge and pushes the buttons out of view. Break within words, in every dialog. Red test at 390 and 1440 px.
+3. **A picture of a file**, for start pages: `{ kind: 'preview', file, version }` on `ListItem` and on a tile. The page of a.cloud draws it from the address Files uses (`/files/{id}/thumbnail?...`) with the session of the person. The app never gets the bytes; whoever may not see the file, or when there is none, gets the icon of the type. Loaded only when in sight.
+4. **After "stay":** when the browser asked before closing and the page is still there, a surface hears it once (`surface.onStay(run)`), so that an app saves at once.
+
+One hand-over for 1 and 2, one for 3, one for 4. Numbers go on by one each, level too where the contract changes.
+
 ## 27 December, night: access accepted, next the bar in a surface, then 5
 
 - **Fourth hand-over (5de61076e, SDK fcde2e0, kit 0.113.0, level 110) is read, picture seen, accepted.** "A change shows when the new entries arrive" is the right rule. It goes to main with the batch after the next.
