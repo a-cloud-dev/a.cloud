@@ -2,6 +2,35 @@
 
 Branch `platform2/page-weight`, 27 December, with main 06fbf7227. Newest on top.
 
+## A fault for the release: lists jump back while one scrolls (also in 0.7.1), mended in **242c8ff5a**
+
+- **What a person sees:** in a folder with more than 200 entries the list jumps back a few rows whenever the next 200 arrive, if one is scrolling at that moment. The same may happen on every page that renews itself while one scrolls.
+- **Cause:** Inertia (3.12.0, the newest there is) notes the place, waits for the page and its drawing, and goes back to that place a frame later. What was scrolled in between is lost. Now the place at the moment the page stands counts. Nothing of the framework is bypassed; it has no entry in the allowlist.
+- **Seen red** in Chromium and Firefox with a test that scrolls exactly in that gap (1,000 points taken back), then green. `paging` whole, eight times: Firefox 48 of 48, Chromium 48 of 48. Before, 5 of 12 walks through a folder of 1,200 in Firefox ended with a row that was no longer there.
+- **I have to correct myself on `paging.spec`:** in 920a8b705 I mended a real weakness of the test, but the list had this fault besides. That Firefox went red showed it.
+
+## The weight of the pages, numbers 2, 8 and 9 (on main 07cf2db8f), each stands by itself
+
+Before and after from the same run, medians of nine rounds, slow network (4G) and processor (a quarter), optimised server.
+
+| Hash | Number | Before | After |
+| --- | --- | --- | --- |
+| **d6e03d675** | 2, the sandbox of an app opens while its code is on the way | app visible after 1,734 ms; second visit 1,142 | **1,504**; second visit 1,088. Repeated at the end of the run: 1,792 to 1,611 and 1,309 to 1,217. Script the same, 402 KB |
+| **a3d71871a** | 8, pictures of the start page under the address of their content | second visit: 10 requests, pictures there after 941 ms | **6 requests, 748 ms** |
+| **52c813916** | 9, icon of the store in the page, favicon kept for a year with its `v` | second visit: 6 requests | **4 requests**, no time that can be measured |
+| 920a8b705 | `paging.spec` | red once in 38 runs | 60 of 60 |
+
+- **2 without the editor beside it**, as said. A hole I had made myself is closed: a sandbox that never opens is still given up after its time.
+- **`paging.spec`, the part of the test:** it stopped scrolling as soon as one file was drawn and then asked for the file two rows further, which is not drawn when the scrolling stops at the wrong height. It now scrolls to the last file.
+- **7 is left out:** nobody of us uses precognition, but `@inertiajs/react` imports it itself. Cutting it out means putting a stub in place of a part of the framework, for 3 KB. If you want it all the same, say so.
+- **4 is being tested:** Files 295 to 284 KB. Short lists (up to 40) draw every row, so a screen reader finds more, not less.
+- **Limits:** Files stands at 295.0 of 300, an app's page at 384.1 of 385. Kit 0.104.0 came in, not these numbers.
+- **My measuring was too coarse for "usable" until today:** it asked at growing intervals, up to a second. The table above takes the first frame with the text. The times of number 1 for "usable" were taken the old way; its KB and largest content are not touched by it.
+
+**Ran on 242c8ff5a, all four commits together:** main interface Chromium 175 of 175, Firefox 175 of 175. App pages: Chromium 150 of 150, Firefox 149 and 1 skipped, WebKit 148, 1 skipped, 1 red (`surface.spec:31`, below). 1,860 unit tests, types, lint, build with the limits, 28 rules, the four tests of `csp.rs`. **Seen red first:** sandbox opened at once, code that does not arrive, sandbox that never opens, pictures, favicon.
+**`surface.spec:31` in WebKit** (a key is drawn within 50 ms) is at the edge on this machine, on every commit: 5 of 20 runs red on 0.7.1, 8 of 20 on main, 3 of 20 on mine, medians 34 to 57 ms. I did not touch the limit. *Question: take the median of all keys over three rounds? Until you answer it stays.*
+**Did not run:** the other server tests, a real phone or network. main has gone on to 4e35c46bb since; not merged yet.
+
 ## 06c2ed4e9, the commit for 0.7.1: every file you named is green in all its browsers
 
 | Suite | Result |
