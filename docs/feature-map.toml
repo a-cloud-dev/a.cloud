@@ -1564,10 +1564,13 @@ control = "Page of an installed app"
 [[feature]]
 id = "plugins.page-elements"
 area = "plugins"
-title = "Pages of apps show tables with sorting, choosing, paging and a thousand rows at once, callouts, names typed in place and list rows that download a file, large document titles, page trees and a readable width"
+title = "Pages of apps show tables with sorting, choosing, paging and a thousand rows at once, callouts, names typed in place and list rows that download a file, one click that saves one file of an app, large document titles, page trees and a readable width"
 status = "done"
 endpoints = []
 tests = [
+  "server/resources/js/remote/host/gifts.dom.test.tsx::without a click no file is saved, the app is told to show the link",
+  "server/resources/js/remote/host/gifts.dom.test.tsx::one click gives one file, the second waits for its own click",
+  "server/resources/e2e/elements.spec.ts::a button that found no room beside its text keeps its distance to both edges of the line below",
   "server/resources/e2e/elements.spec.ts::rows at ${width} px, ${theme}",
   "server/resources/e2e/elements.spec.ts::an action with a text stands in its row at ${width} px, ${theme}",
   "server/resources/js/remote/host/actions.dom.test.tsx::an action with a text always stands in the row, the others are in its menu",

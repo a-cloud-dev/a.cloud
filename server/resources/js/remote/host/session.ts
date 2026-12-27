@@ -19,6 +19,7 @@ import { within } from './rate.ts'
 import { sessions } from './openSessions.ts'
 import { staysOpen } from './renewal.ts'
 import { createRunning } from './running.ts'
+import { createGifts } from './gifts.ts'
 import { headers, navigate } from './navigate.ts'
 import { createSettling } from './settling.ts'
 import { standingTree } from './standing.ts'
@@ -61,6 +62,7 @@ export function createSession(plugin: PluginRef, load: Load = inSandbox) {
     if (name !== 'close') acts += 1
     if (WRITING.has(name)) typed = sequence
     visits.acted()
+    gifts.acted(name)
     post({ t: 'event', i: instance, node, name, detail, seq: sequence })
     return sequence
   }
@@ -83,6 +85,7 @@ export function createSession(plugin: PluginRef, load: Load = inSandbox) {
     later,
   })
 
+  const gifts = createGifts()
   const surfaces = createSurfaceRoutes()
   const editors = createEditors()
 
@@ -124,7 +127,7 @@ export function createSession(plugin: PluginRef, load: Load = inSandbox) {
   const visits = createVisits({
     start: (message) => {
       const over = running.begin()
-      return navigate(target(message.path) ?? location.href, message).then((errors) => {
+      return navigate(target(message.path) ?? location.href, message, gifts.asked).then((errors) => {
         answeredBy(over, errors)
         return errors
       })

@@ -236,8 +236,8 @@ ONNX Runtime 1.31.0 (data, MIT)
 
 Applies to:
 
-@a-cloud/ui 0.103.0 (npm, Apache-2.0)
-  https://www.npmjs.com/package/@a-cloud/ui/v/0.103.0
+@a-cloud/ui 0.104.0 (npm, Apache-2.0)
+  https://www.npmjs.com/package/@a-cloud/ui/v/0.104.0
 Rust standard library 1.99.0 (data, MIT OR Apache-2.0)
   https://github.com/rust-lang/rust/tree/1.99.0/library
 addr2line 0.26.1 (Rust, Apache-2.0 OR MIT)
@@ -36097,4 +36097,4 @@ zune-core 0.5.4 (Rust, MIT OR Apache-2.0 OR Zlib)
   https://crates.io/crates/zune-core/0.5.4
 zune-jpeg 0.5.15 (Rust, MIT OR Apache-2.0 OR Zlib)
   https://crates.io/crates/zune-jpeg/0.5.15
-Made from: f6c34d57e46b24c98b8aa97088f0e956b89820c6d1458c11bbb1162a68caa064
+Made from: e02e27523eb9f281aa965a24936604c70021f39c1e3fdaa4a1d8d3b770ca2618

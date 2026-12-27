@@ -85,9 +85,11 @@ export const CASES: Record<string, Case> = {
     ],
   },
   kept: {
-    children: [2, 30],
+    children: [2, 40, 30],
     wires: [
       [2, 'List', { label: 'Trash' }, [], [10, 11]],
+      [40, 'List', { label: 'Plans' }, [], [41]],
+      [41, 'ListItem', { title: 'Mooring plan', actions: [{ id: 'restore', icon: 'restore', label: 'Restore it with every entry, Mooring plan', text: 'Restore it with every entry' }] }, ['action'], []],
       ...['Tide tables', titles[1]].map((title, at): WireNode => [10 + at, 'ListItem', { title, description: 'Pier · deleted today', actions: [{ id: 'restore', icon: 'restore', label: `Restore ${title}`, text: 'Restore' }, { id: 'drop', icon: 'trash', label: `Delete ${title}`, danger: true }] }, ['action'], []]),
       [30, 'List', { label: 'More', loading: true }, [], []],
     ],

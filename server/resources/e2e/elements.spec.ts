@@ -10,6 +10,7 @@ const THEMES = ['light', 'dark']
 const REACH = 11
 const ONE_LINE = 2
 const NEAR = 16
+const ROW_EDGE = 4
 
 test.use({ baseURL: BASE })
 
@@ -60,6 +61,13 @@ for (const theme of THEMES)
       }
       await expect(page.getByText('harbour').first()).toBeVisible({ visible: width > 500 })
     })
+
+test('a button that found no room beside its text keeps its distance to both edges of the line below', async ({ page }) => {
+  await open(page, 'kept', 375)
+  const [row, button, title] = await Promise.all([rowsOf(page, 'Plans'), page.getByRole('button', { name: /^Restore it/ }), page.getByText('Mooring plan')].map(box))
+  expect(button.y).toBeGreaterThan(title.y + title.height)
+  expect(row.y + row.height - button.y - button.height).toBeGreaterThanOrEqual(ROW_EDGE)
+})
 
 for (const width of WIDTHS)
   test(`every fact of a section is on screen at ${width} px`, async ({ page }) => {

@@ -7,6 +7,9 @@ export function targets(shown: Shown | null): string {
     .join('\n')
 }
 
+export const filesOf = (told: unknown): Record<string, string> =>
+  Object.fromEntries(Object.entries(typeof told === 'object' && told !== null ? told : {}).filter((file): file is [string, string] => typeof file[1] === 'string'))
+
 export function fileAddress(files: Shown['files'], key: string | undefined): string | undefined {
   const url = key !== undefined && files && Object.hasOwn(files, key) ? files[key] : undefined
   return url?.startsWith('/') && !url.startsWith('//') ? url : undefined
