@@ -12,7 +12,7 @@ const ENCODED: [&str; 5] = ["%2e", "%2f", "%5c", "%25", "%00"];
 
 #[derive(Debug, Clone, serde::Serialize, serde::Deserialize)]
 pub struct Watched {
-    pub about: acloud_core::capabilities::LiveSubject,
+    pub about: acloud_rights::resources::LiveSubject,
     pub only: Vec<String>,
 }
 

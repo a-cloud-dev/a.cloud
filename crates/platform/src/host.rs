@@ -12,7 +12,8 @@ use crate::{
     PreviewPainter, SearchIndex, Secrets, Servers, Settings, Uploads, Webhooks, WorkQueue,
 };
 use acloud_core::Cloud;
-use acloud_core::capabilities::{CapabilityResult, Resources};
+use acloud_rights::Result as CapabilityResult;
+use acloud_rights::resources::Resources;
 
 const MICROS: i64 = 1_000_000;
 

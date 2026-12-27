@@ -1,5 +1,5 @@
 pub(crate) mod wire;
-use acloud_core::capabilities::Invocation;
+use acloud_rights::Call as Invocation;
 
 const MAX_MESSAGE: usize = 2048;
 const MAX_FIELDS: usize = 16;

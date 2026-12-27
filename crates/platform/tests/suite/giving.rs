@@ -1,6 +1,7 @@
-use acloud_core::capabilities::{CapabilityError, Grantee, Member};
 use acloud_core::iam::Principal;
 use acloud_core::testing::plugin_store as store;
+use acloud_rights::Error as CapabilityError;
+use acloud_rights::resources::{Grantee, Member};
 
 use crate::harness::{Env, NOTES, user};
 use crate::lists::acting;

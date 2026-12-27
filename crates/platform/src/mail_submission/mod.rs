@@ -1,8 +1,8 @@
 pub(crate) mod wire;
 
-use acloud_core::capabilities::identity::require_user;
-use acloud_core::capabilities::{CapabilityError, CapabilityResult, Invocation};
 use acloud_mail::{Draft, Error, File, Order, Owner, Person, Submitted};
+use acloud_rights::identity::require_user;
+use acloud_rights::{Call as Invocation, Error as CapabilityError, Result as CapabilityResult};
 use sqlx::PgPool;
 
 use crate::{AppBlobs, CallBlobs};

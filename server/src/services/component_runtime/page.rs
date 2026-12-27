@@ -1,10 +1,9 @@
 use acloud_apps::{ArtifactRef, ComponentPageRef, LivePage};
 use acloud_core::capabilities::authorization::room_rights_from;
-use acloud_core::capabilities::{
-    HeldRoom, HeldStream, LiveSubject, RoomRights, RoomStanding, Watcher,
-};
+use acloud_core::capabilities::{HeldRoom, HeldStream, RoomRights, RoomStanding};
 use acloud_core::identity::SessionKey;
 use acloud_platform::Room;
+use acloud_rights::resources::{LiveSubject, Watcher};
 use acloud_rights::zones::Origin;
 use acloud_runtime::{
     Authorizer, Caller, Denial, Digest, EntryRequest, GenerationId, Identity, PluginId,

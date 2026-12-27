@@ -1,8 +1,7 @@
 use crate::live::{LiveDocument, MAX_SNAPSHOT_BYTES};
 use crate::{AppBlobs, CallBlobs};
-use acloud_core::capabilities::{
-    CapabilityError, CapabilityResult, Invocation, RoomGuard, RoomRight,
-};
+use acloud_rights::resources::{RoomGuard, RoomRight};
+use acloud_rights::{Call as Invocation, Error as CapabilityError, Result as CapabilityResult};
 use acloud_runtime::{Fault, Val};
 use async_trait::async_trait;
 

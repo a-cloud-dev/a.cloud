@@ -10,7 +10,7 @@ use serde_json::{Value, json};
 use sqlx::PgPool;
 use sqlx::types::Json;
 
-use acloud_core::capabilities::{CapabilityError, CapabilityResult, Invocation};
+use acloud_rights::{Call as Invocation, Error as CapabilityError, Result as CapabilityResult};
 
 const PUT: &str = "SELECT acloud_plugin_host.put($1, $2, $3, $4)";
 const DECLARED_JOB: &str = "SELECT EXISTS (

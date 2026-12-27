@@ -1,10 +1,10 @@
 use std::sync::Arc;
 use std::time::{Duration, SystemTime, UNIX_EPOCH};
 
-use acloud_core::capabilities::CapabilityError;
 use acloud_core::testing::filing::Target;
 use acloud_core::testing::plugin_store as store;
 use acloud_platform::{Claim, FileGrant, Work, WorkRest};
+use acloud_rights::Error as CapabilityError;
 use sqlx::{Connection, PgConnection};
 
 use crate::drive::{MAIN, by, file, folder, give, own_file, root, share};

@@ -1,6 +1,6 @@
-use acloud_core::capabilities::CapabilityError;
 use acloud_platform::{FileGifts, Giving};
 use acloud_render::{Thumbnails, Visitor};
+use acloud_rights::Error as CapabilityError;
 use acloud_rights::zones::ClientAddress;
 use acloud_runtime::Identity;
 use axum::Extension;

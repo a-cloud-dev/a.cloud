@@ -14,8 +14,8 @@ use super::signing::declared_key;
 use super::{Vault, checked};
 use crate::allowance::{Allowance, Spent};
 use crate::config::require_operator;
-use acloud_core::capabilities::audit::record;
-use acloud_core::capabilities::{CapabilityError, CapabilityResult, Invocation};
+use acloud_rights::audit::record;
+use acloud_rights::{Call as Invocation, Error as CapabilityError, Result as CapabilityResult};
 
 const PUBLIC: &str = "SELECT public FROM plugin_keys
     WHERE tenant = $1 AND plugin_id = $2 AND name = $3";

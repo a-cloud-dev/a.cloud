@@ -1,9 +1,9 @@
 use std::collections::BTreeMap;
 
 use acloud_core::Cloud;
-use acloud_core::capabilities::CapabilityError;
 use acloud_platform::{NewSecret, SettingChange};
 use acloud_plugins::PluginManifest;
+use acloud_rights::Error as CapabilityError;
 use laravel::prelude::*;
 use laravel::validation::{InvalidInput, Valid};
 use serde_json::Value;

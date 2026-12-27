@@ -1,4 +1,4 @@
-use acloud_core::capabilities::{CapabilityResult, Invocation};
+use acloud_rights::{Call as Invocation, Result as CapabilityResult};
 use acloud_runtime::Val;
 use async_trait::async_trait;
 

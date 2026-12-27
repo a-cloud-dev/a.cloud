@@ -10,7 +10,7 @@ use sqlx::{PgConnection, PgPool};
 
 use crate::secrets::{Vault, checked_value};
 use acloud_base::secret::{digest, random_token, unix_now};
-use acloud_core::capabilities::{CapabilityError, CapabilityResult, Invocation};
+use acloud_rights::{Call as Invocation, Error as CapabilityError, Result as CapabilityResult};
 
 const DECLARED: &str = "SELECT EXISTS (SELECT 1 FROM plugin_component_live_members m
     WHERE m.scope = $1 AND m.generation = $2 AND m.plugin_id = $3 AND m.digest = $4

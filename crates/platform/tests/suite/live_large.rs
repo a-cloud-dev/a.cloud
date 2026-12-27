@@ -1,4 +1,4 @@
-use acloud_core::capabilities::CapabilityResult;
+use acloud_rights::Result as CapabilityResult;
 
 use crate::harness::Env;
 use crate::uploads::{request, surface_upload};

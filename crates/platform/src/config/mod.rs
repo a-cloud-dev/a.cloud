@@ -6,8 +6,8 @@ use serde_json::Value;
 use sqlx::{PgConnection, PgPool};
 
 use acloud_base::secret::unix_now;
-use acloud_core::capabilities::audit::record;
-use acloud_core::capabilities::{CapabilityError, CapabilityResult, Invocation};
+use acloud_rights::audit::record;
+use acloud_rights::{Call as Invocation, Error as CapabilityError, Result as CapabilityResult};
 
 pub const MAX_SETTING_TEXT: usize = 4096;
 

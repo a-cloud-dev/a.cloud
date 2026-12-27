@@ -1,5 +1,5 @@
-use acloud_core::capabilities::{Grantee, Resource};
 use acloud_core::testing::plugin_store as store;
+use acloud_rights::resources::{Grantee, Resource};
 
 use crate::everyone::set_disabled;
 use crate::harness::{Env, NOTES, user};

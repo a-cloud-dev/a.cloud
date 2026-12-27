@@ -5,7 +5,7 @@ pub use admin::approved;
 
 use sqlx::PgPool;
 
-use acloud_core::capabilities::{CapabilityResult, Invocation};
+use acloud_rights::{Call as Invocation, Result as CapabilityResult};
 
 const ENTRIES: &str = "SELECT v.need, v.host, v.port, v.in_network, v.ca FROM plugin_servers v
     JOIN plugin_component_live_members m ON m.plugin_id = v.plugin_id

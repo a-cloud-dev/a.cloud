@@ -5,9 +5,9 @@ use sqlx::PgPool;
 use crate::SearchIndex;
 use crate::notifications::subjects;
 use crate::search::indexing::MICROS;
-use acloud_core::capabilities::identity::require_user;
-use acloud_core::capabilities::{CapabilityError, CapabilityResult, Invocation};
 use acloud_core::sources::apps::{readable_of, subject_pairs, visible_entries};
+use acloud_rights::identity::require_user;
+use acloud_rights::{Call as Invocation, Error as CapabilityError, Result as CapabilityResult};
 
 const FIND: &str = include_str!("../../sql/find_entries.sql");
 const MAX_QUERY_CHARS: usize = 200;

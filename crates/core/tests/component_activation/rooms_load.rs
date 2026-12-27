@@ -3,10 +3,11 @@ use acloud_files::shares::{Grantee, Terms};
 use std::sync::Arc;
 use std::time::{Duration, Instant};
 
-use acloud_core::capabilities::{HeldRoom, HeldStream, Resources};
+use acloud_core::capabilities::{HeldRoom, HeldStream};
 use acloud_core::identity::{NewLoginSession, SessionKey};
 use acloud_core::testing::plugin_fill::{analyze, fill_people};
 use acloud_files::Permissions;
+use acloud_rights::resources::Resources;
 use acloud_rights::zones::Origin;
 use serde_json::json;
 use sqlx::PgPool;

@@ -13,6 +13,7 @@ mod ports;
 mod principal;
 mod reach;
 mod refusals;
+mod removed;
 pub mod require;
 pub mod resources;
 mod sentences;
@@ -20,18 +21,19 @@ pub mod targets;
 pub mod zones;
 
 pub use apps::AppRights;
-pub use connections::{Connected, Connection, connect, disconnect, forget_connections};
+pub use connections::{Connected, Connection, clear_connections, connect, disconnect};
 pub use error::{Error, Result};
-pub use grants::{Grant, forget_of_app, give, take_back};
+pub use grants::{Given, Grant, clear_grants, give, take_back};
 pub use live::{Actor, Entries, Hop, PROVIDER_OFF, Rights, Verdict, Who};
 pub use names::SERVICE_IDENTITY_CAPABILITY;
 pub use outgoing::{AllowedOutgoing, OutgoingRight, outgoing};
 pub use ports::{
-    PORT_CAPABILITIES, PortHolder, is_port_capability, port_capability, port_holder, reserve_port,
+    PORT_CAPABILITIES, PortHolder, is_port_capability, port_capability, port_holder,
     taken_back_with,
 };
 pub use principal::{Call, Principal};
-pub use refusals::{Refusal, Refusals, decide, refusals};
+pub use refusals::{EventChoice, Refusal, Refusals, decide_event, refusals};
+pub use removed::forget_app;
 pub use sentences::{
     CapabilitySentence, KNOWN_CAPABILITIES, capability_sentence, is_known_capability,
 };
