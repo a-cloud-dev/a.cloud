@@ -18,7 +18,7 @@ const PATIENCE = { timeout: 15_000 }
 const picture: WireNode[] = [
   [1, 'Page', { title: 'Berths' }, [], [2, 3]],
   [2, 'Text', {}, [], ['twelve places']],
-  [3, 'TitleField', { label: 'Name of the harbour', value: 'North' }, ['commit'], []],
+  [3, 'NameField', { label: 'Name of the harbour', initial: 'North' }, ['save', 'cancel'], []],
 ]
 
 test('a part that cannot be fetched leaves the rest of the page standing and comes with one more try', async () => {

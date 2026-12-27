@@ -9,6 +9,10 @@ import { RemoteDockWindow } from './dock.tsx'
 import { footed } from './footed.tsx'
 import { RemoteEmpty, RemoteMenu, RemoteSwitch, RemoteToast } from './actions.tsx'
 import { RemoteList } from './lists.tsx'
+import { RemoteBanner } from './covers.tsx'
+import { RemoteCrumbs } from './crumbs.tsx'
+import { RemoteTitleField, RemoteTree } from './documents.tsx'
+import { RemoteTable } from './tables.tsx'
 import { RemoteColourField, sectionButtons } from './planning.tsx'
 import { isOutside } from '@a-cloud/ui/outside'
 import { RemoteButton } from './buttons.tsx'
@@ -35,17 +39,12 @@ import { PartBoundary } from './PartBoundary.tsx'
 import {
   BoardPart,
   FileBarPart,
-  RemoteBanner,
   RemoteCommandPicker,
-  RemoteCrumbs,
   RemoteFileActions,
   RemoteFilePicker,
   RemotePeopleField,
   RemoteSelectionBar,
   RemoteSurface,
-  RemoteTable,
-  RemoteTitleField,
-  RemoteTree,
   RibbonPart,
 } from './lateParts.ts'
 import { RemoteNotice } from './notice.tsx'
