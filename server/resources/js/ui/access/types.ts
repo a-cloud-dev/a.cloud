@@ -1,7 +1,7 @@
 
 type AccessPicture = 'person' | 'group' | 'none'
 
-export type AccessTarget = { key: string; name: string; note?: string; picture: AccessPicture }
+export type AccessTarget = { key: string; name: string; note?: string; picture: AccessPicture; src?: string | null }
 
 export type AccessEntry = AccessTarget & { role: string }
 

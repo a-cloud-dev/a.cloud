@@ -1731,6 +1731,68 @@ route = "/apps/{plugin}"
 control = "Bar over a list with ticked rows"
 
 [[feature]]
+id = "plugins.access"
+area = "plugins"
+title = "An app shares a thing of its own with people and groups the way Files does: find, add with a role, change, take away"
+status = "done"
+endpoints = ["GET /apps/{plugin}"]
+tests = [
+  "server/resources/e2e-plugins/access.spec.ts::an app shares with people and groups as Files does, on ${width} pixels",
+  "server/resources/e2e-plugins/access.spec.ts::a list without roles says who has access while nobody is named",
+  "server/resources/js/remote/host/access.dom.test.tsx::a search waits for a pause, offers whoever is not in the list yet and adds with the first role",
+  "server/resources/js/remote/host/access.dom.test.tsx::whoever may not share sees the roles and changes nothing",
+]
+[feature.ui]
+route = "/apps/{plugin}"
+control = "Access list of an app, in a dialog or on a page"
+
+[[feature]]
+id = "plugins.selection-bar-surface"
+area = "plugins"
+title = "A surface shows the bar for chosen things of a.cloud: how many, all of them, none, and actions that fold where there is no room"
+status = "done"
+endpoints = ["GET /apps/{plugin}"]
+tests = [
+  "server/resources/e2e-plugins/surface-chosen.spec.ts::a surface shows how many are chosen, in the words of a.cloud, and acts on them",
+  "server/resources/e2e-plugins/surface-chosen.spec.ts::it stays at the edge of the list while that scrolls",
+  "server/resources/e2e-plugins/surface-chosen.spec.ts::without room the actions fold into its menu, the last ones first, and those with a menu still open it",
+  "server/resources/e2e-plugins/surface-looks.spec.ts::the bar for chosen things is the same in a surface and on a page, ${theme}",
+]
+[feature.ui]
+route = "/apps/{plugin}"
+control = "Bar for chosen things in a surface of an app"
+
+[[feature]]
+id = "plugins.reactions"
+area = "plugins"
+title = "People answer a thing of an app with an emoji; pages and surfaces open the same picker with its search"
+status = "done"
+endpoints = ["GET /apps/{plugin}"]
+tests = [
+  "server/resources/e2e-plugins/emoji.spec.ts::people react to a thing of an app with any emoji of the one picker",
+  "server/resources/e2e-plugins/emoji.spec.ts::the arrows walk through the picker",
+  "server/resources/e2e-plugins/emoji.spec.ts::a surface opens the same picker and gets the sign and the focus back",
+  "server/resources/js/ui/emoji/findSigns.test.ts::a sign is found by its name in either language and by its short name",
+]
+[feature.ui]
+route = "/apps/{plugin}"
+control = "Reactions of an app and the emoji picker"
+
+[[feature]]
+id = "plugins.dialog-by-choice"
+area = "plugins"
+title = "A dialog an app asks with shows only the fields that belong to the choice made"
+status = "done"
+endpoints = ["GET /apps/{plugin}"]
+tests = [
+  "server/resources/e2e-plugins/surface-asking.spec.ts::a dialog shows what belongs to the choice, and keeps its width",
+  "server/resources/js/remote/host/surfaceDialog.dom.test.tsx::keeps what was typed while a field is hidden, and hides what depends on a hidden one",
+]
+[feature.ui]
+route = "/apps/{plugin}"
+control = "Dialog of a surface"
+
+[[feature]]
 id = "plugins.surfaces"
 area = "plugins"
 title = "A page of an app draws an editor or a canvas itself in an area that reaches neither the cloud nor the network"

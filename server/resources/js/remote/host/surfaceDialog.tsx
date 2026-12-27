@@ -9,6 +9,7 @@ import { Tabs } from '@/ui/Tabs'
 import type { DialogAsked, FieldAsked, FieldsAsked } from '../surface/protocol.ts'
 import { draftOf, readField, type Draft } from './askedFields.ts'
 import { firstKeyOf, tabsOf, tabWith } from './askedTabs.ts'
+import { shownKeys, valueOf } from './askedWhen.ts'
 import { AskedField } from './surfaceFields.tsx'
 
 type SurfaceAnswered = { values: Record<string, unknown>; changed: string[] }
@@ -21,14 +22,17 @@ function focusOn(form: HTMLFormElement | null, key: string | undefined) {
   if (field instanceof HTMLInputElement) field.select()
 }
 
-function Fields({ fields, columns, draw }: { fields: FieldsAsked; columns: 2 | undefined; draw: (key: string, field: FieldAsked) => ReactNode }) {
+type FieldsProps = { fields: FieldsAsked; columns: 2 | undefined; present: ReadonlySet<string>; draw: (key: string, field: FieldAsked) => ReactNode }
+
+function Fields({ fields, columns, present, draw }: FieldsProps) {
   return (
     <div className={cn('grid content-start items-start gap-3', columns && 'sm:grid-cols-2')}>
       {Object.entries(fields).map(([key, part]) => {
-        if (part.kind !== 'section') return draw(key, part)
+        if (part.kind !== 'section') return present.has(key) ? draw(key, part) : null
+        if (!Object.keys(part.fields).some((name) => present.has(name))) return null
         return (
           <Section key={key} title={part.title} className={cn(columns && 'sm:col-span-2')}>
-            <Fields fields={part.fields} columns={columns} draw={draw} />
+            <Fields fields={part.fields} columns={columns} present={present} draw={draw} />
           </Section>
         )
       })}
@@ -40,12 +44,13 @@ function AskedForm({ asked, answer, form }: Omit<Props, 'app'> & { form: RefObje
   const t = useT()
   const locale = useLocale()
   const tabs = tabsOf(asked)
-  const fields = tabs.flatMap(({ named }) => named)
   const [drafts, setDrafts] = useState<Record<string, Draft>>({})
   const [found, setFound] = useState<Record<string, string | null>>({})
   const told = new Map(Object.entries({ ...asked.errors, ...found }))
   const [opened, setOpened] = useState<number | null>(null)
-  const shown = opened ?? tabWith(asked, firstKeyOf(asked))
+  const shown = opened ?? tabWith(asked, firstKeyOf(asked, shownKeys(asked, valueOf(asked, {}, locale))))
+  const present = shownKeys(asked, valueOf(asked, drafts, locale))
+  const fields = tabs.flatMap(({ named }) => named).filter(([key]) => present.has(key))
 
   const isTouched = (key: string) => Object.hasOwn(drafts, key)
   const draftFor = (key: string, field: FieldAsked): Draft => (isTouched(key) ? (drafts[key] ?? null) : draftOf(field, locale))
@@ -79,7 +84,7 @@ function AskedForm({ asked, answer, form }: Omit<Props, 'app'> & { form: RefObje
       <div className="grid">
         {tabs.map((tab, at) => (
           <div key={at} role={asked.tabs ? 'tabpanel' : undefined} aria-label={asked.tabs ? tab.title : undefined} className={cn('col-start-1 row-start-1 min-w-0', at !== shown && 'invisible')}>
-            <Fields fields={tab.fields} columns={asked.columns} draw={draw} />
+            <Fields fields={tab.fields} columns={asked.columns} present={present} draw={draw} />
           </div>
         ))}
       </div>
@@ -95,9 +100,10 @@ function AskedForm({ asked, answer, form }: Omit<Props, 'app'> & { form: RefObje
 
 export function SurfaceDialog({ asked, app, answer }: Props) {
   const t = useT()
+  const locale = useLocale()
   const form = useRef<HTMLFormElement>(null)
   return (
-    <Dialog title={asked.title} description={asked.description} note={t('plugin.from', { name: app })} focusFirstField={() => focusOn(form.current, firstKeyOf(asked))} onClose={() => answer(null)}>
+    <Dialog title={asked.title} description={asked.description} note={t('plugin.from', { name: app })} focusFirstField={() => focusOn(form.current, firstKeyOf(asked, shownKeys(asked, valueOf(asked, {}, locale))))} onClose={() => answer(null)}>
       <AskedForm asked={asked} answer={answer} form={form} />
     </Dialog>
   )

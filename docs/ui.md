@@ -62,6 +62,7 @@ Props are listed in full. The props listed after "new" were added for the shadcn
 | | `NameField` | `label`, `initial`, `placeholder`, `icon`, `selectTo`, `creates`, `saveLabel`, `cancelLabel`, `onSave` (returns the text of an error), `onCancel` |
 | Tabs | `Tabs`, `TabPanel` | `value`, `tabs`, `onChange`, `label`, `height` (`dense`, `row`, `toolbar`, `fill`), `divided`, `stretch`, `fill`, `leading`, `renderTab` |
 | Chosen rows | `SelectionBar` | `count`, `total`, `actions` (`id`, `shown`, `entry` for the menu when there is no room, `stays`), `rest`, `onAll`, `onClear`; the same bar in Files and in apps |
+| An emoji | `EmojiPicker` | `trigger`, `open`, `onOpenChange`, `onChoose`; the one picker for pages, apps and surfaces, its signs and search words in `ui/emoji/signs.ts` |
 | Menus | `Menu` | `trigger`, `entries`, `align`, `side`, `open`, `onOpenChange`, `restoreFocus` |
 | | `ContextMenu` | `children`, `entries`, `onOpen`, `disabled` |
 | | Menu entry | an item, a separator, a heading or a node. An item takes `label`, `icon`, `description`, `shortcut`, `checked`, `selected`, `danger`, `disabled`, `submenu`, `onHighlight` and `onSelect` |

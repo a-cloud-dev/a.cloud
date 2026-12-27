@@ -1,14 +1,6 @@
 import '@a-cloud/ui/surface.css'
 import { icon, type DrawSurface, type IconName } from '@a-cloud/ui/surface'
-
-const styled = (address: string) =>
-  new Promise((done) => {
-    const link = document.createElement('link')
-    link.rel = 'stylesheet'
-    link.href = address
-    link.onload = done
-    document.head.append(link)
-  })
+import { styled } from './styled.ts'
 
 function drawn<Name extends keyof HTMLElementTagNameMap>(name: Name, className: string, text = ''): HTMLElementTagNameMap[Name] {
   const made = document.createElement(name)

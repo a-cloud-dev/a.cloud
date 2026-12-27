@@ -1,11 +1,12 @@
 import { act } from 'react'
 import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest'
-import { checkbox, colour, date, number, section, select, text, time, type SurfaceFields } from '@a-cloud/ui/surface'
+import { checkbox, colour, date, number, section, select, text, time, when, type SurfaceFields } from '@a-cloud/ui/surface'
 import { setLocale } from '@/i18n'
 import { later } from '@/ui/timers'
 import { control, draw, field, press, startPage, type } from '@/test-page'
 import type { DialogAsked } from '../surface/protocol.ts'
 import { fieldsTwice } from './askedTabs.ts'
+import { fieldsAstray, shownKeys } from './askedWhen.ts'
 import { SurfaceDialog } from './surfaceDialog.tsx'
 
 beforeEach(async () => {
@@ -167,6 +168,68 @@ describe('the dialog of a surface', () => {
     await ask({ fields: undefined, tabs, errors: { left: 'Too far left' } })
 
     expect([shown(), alerts(), document.activeElement]).toEqual(['Margins', ['Too far left'], field('Left')])
+  })
+
+  const split = {
+    how: select('Split', { count: 'By pages', size: 'By size' }),
+    pages: when({ field: 'how', is: 'count' }, number('Pages', { required: true })),
+    limit: when({ field: 'how', is: ['size'] }, section('Limit', { most: number('Largest', { required: true, value: 5 }), strict: checkbox('Strict'), margin: when({ field: 'strict', is: true }, number('Margin')) })),
+  }
+  const choose = async (from: string, to: string) => {
+    await act(async () => void control(from).dispatchEvent(new PointerEvent('pointerdown', { bubbles: true, button: 0 })))
+    await act(async () => [...document.querySelectorAll<HTMLElement>('[role^="menuitem"]')].find((one) => one.textContent === to)?.click())
+  }
+  const labels = () => [...document.querySelectorAll('label')].map((one) => one.textContent)
+
+  test('shows a field only for the choice it belongs to, and asks and answers no other', async () => {
+    const answer = await askFields(split)
+    expect(labels()).toContain('Pages')
+    expect(labels()).not.toContain('Largest')
+    await choose('By pages', 'By size')
+    expect(labels()).not.toContain('Pages')
+    expect(labels()).not.toContain('Margin')
+    await press('Apply')
+    expect(answer).toHaveBeenCalledExactlyOnceWith({ values: { how: 'size', most: 5, strict: false }, changed: ['how'] })
+  })
+
+  test('keeps what was typed while a field is hidden, and hides what depends on a hidden one', async () => {
+    const answer = await askFields(split)
+    await type('Pages', '3')
+    await choose('By pages', 'By size')
+    await act(async () => document.querySelector<HTMLInputElement>('input[type="checkbox"]')?.click())
+    expect(labels()).toContain('Margin')
+    await choose('By size', 'By pages')
+    expect(labels()).not.toContain('Margin')
+    expect(field('Pages').value).toBe('3')
+    await press('Apply')
+    expect(answer).toHaveBeenCalledExactlyOnceWith({ values: { how: 'count', pages: 3 }, changed: ['how', 'pages'] })
+  })
+
+  test('starts at the first field that is there', async () => {
+    await askFields({ pages: when({ field: 'how', is: 'size' }, number('Pages')), note: text('Note'), how: split.how })
+    expect(document.activeElement).toBe(field('Note'))
+  })
+
+  test('a field that depends on none of the dialog, or on itself, is named', () => {
+    const base = { t: 'dialog', id: 1, title: 'x', confirm: 'x' } as const
+    const plain = { kind: 'text', label: 'x' } as const
+    const on = (name: string) => ({ ...plain, when: { field: name, is: 'x' } })
+    expect(fieldsAstray({ ...base, fields: { a: on('gone'), b: on('c'), c: on('b'), d: plain, e: on('d') } })).toEqual(['a', 'b', 'c'])
+  })
+
+  test('a long chain of fields that each depend on the one before, twice, is walked once', () => {
+    const on = (step: number) => ({ field: `f${step - 1}`, is: true })
+    const steps = Array.from({ length: 60 }, (_, index) => index + 1)
+    const tabs = [
+      { title: 'a', fields: { f0: { kind: 'checkbox' as const, label: 'x' } } },
+      { title: 'b', fields: Object.fromEntries(steps.map((step) => [`s${step}`, { kind: 'section' as const, title: 'x', when: on(step), fields: { [`f${step}`]: { kind: 'checkbox' as const, label: 'x', when: on(step) } } }])) },
+    ]
+    const asked = { t: 'dialog', id: 1, title: 'x', confirm: 'x', tabs } as const
+    const looked = vi.fn((key: string) => key !== 'f59')
+
+    expect(fieldsAstray(asked)).toEqual([])
+    expect(shownKeys(asked, looked).size).toBe(60)
+    expect(looked.mock.calls.length).toBeLessThanOrEqual(120)
   })
 
   test('the same key twice is found, also across tabs and sections', () => {

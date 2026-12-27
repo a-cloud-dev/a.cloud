@@ -285,4 +285,10 @@ export const deCore: Record<keyof typeof enCore, string> = {
   'app.settingsOf': 'Einstellungen: {app}',
   'common.copy': 'Kopieren',
   'common.copied': 'Kopiert',
+  'emoji.choose': 'Emoji wählen',
+  'emoji.all': 'Emojis',
+  'emoji.find': 'Emoji suchen',
+  'emoji.none': 'Kein Emoji gefunden',
+  'emoji.react': 'Reagieren',
+  'emoji.given': '{sign} {count}: {people}',
 }

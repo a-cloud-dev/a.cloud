@@ -153,6 +153,42 @@ test('a choice can ask on with a dialog, and a field focused after a choice keep
   await expect(page.getByRole('dialog', { name: 'New appointment' })).toBeVisible()
 })
 
+test('a dialog shows what belongs to the choice, and keeps its width', async ({ page }) => {
+  await ready(page)
+  await press(page, 'Astray').click()
+  await expect(answered(page)).toContainText('no field of this dialog decides when pages is shown')
+  await press(page, 'Split').click()
+  const dialog = page.getByRole('dialog', { name: 'Split the document' })
+  await expect(dialog.getByRole('spinbutton', { name: 'Pages per file' })).toBeVisible()
+  await expect(dialog.getByRole('spinbutton', { name: 'Largest size' })).toHaveCount(0)
+  const before = await dialog.boundingBox()
+  await dialog.getByRole('button', { name: 'After a number of pages' }).click()
+  await page.getByRole('menuitem', { name: 'By size' }).click()
+  await expect(dialog.getByRole('spinbutton', { name: 'Pages per file' })).toHaveCount(0)
+  const after = await dialog.boundingBox()
+  expect([after?.x, after?.width]).toEqual([before?.x, before?.width])
+  await dialog.getByRole('spinbutton', { name: 'Largest size' }).fill('20')
+  await dialog.getByRole('button', { name: 'Split', exact: true }).click()
+  await expect(answered(page)).toHaveText('{"values":{"how":"size","most":20},"changed":["how","most"]}')
+})
+
+for (const width of [1440, 390])
+  test(`a word without an end breaks in a dialog and leaves the buttons in view, on ${width} pixels`, async ({ page }) => {
+    await page.setViewportSize({ width, height: 800 })
+    await ready(page)
+    await press(page, 'Long').click()
+    const dialog = page.getByRole('dialog')
+    await expect(dialog).toBeVisible()
+    const box = await dialog.boundingBox()
+    expect(await dialog.evaluate((one) => one.scrollWidth - one.clientWidth)).toBe(0)
+    for (const name of ['Cancel', 'Open']) {
+      const button = await dialog.getByRole('button', { name, exact: true }).boundingBox()
+      expect((button?.x ?? width) + (button?.width ?? 0)).toBeLessThanOrEqual((box?.x ?? 0) + (box?.width ?? 0))
+    }
+    await dialog.getByRole('button', { name: 'Open', exact: true }).click()
+    await expect(answered(page)).toHaveText('{"values":{"keep":false},"changed":[]}')
+  })
+
 test.describe('with a finger', () => {
   test.use({ hasTouch: true })
   test.skip(({ browserName }) => browserName !== 'chromium', 'only Chromium lets a test hold a finger down')

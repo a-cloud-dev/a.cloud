@@ -40,7 +40,6 @@ import {
   RemoteCrumbs,
   RemoteFileActions,
   RemoteFilePicker,
-  RemoteNameField,
   RemotePeopleField,
   RemoteSelectionBar,
   RemoteSurface,
@@ -277,12 +276,13 @@ function DrawnNode({ session, id }: { session: Session; id: number }): ReactNode
       )
     case 'PeopleField':
       return <RemotePeopleField session={session} node={node} />
-    case 'NameField':
-      return <RemoteNameField session={session} node={node} />
     case 'SelectionBar':
       return <RemoteSelectionBar session={session} node={node}>{children}</RemoteSelectionBar>
     case 'Surface':
       return <RemoteSurface session={session} node={node} />
+    case 'Access':
+    case 'Reactions':
+    case 'NameField':
     case 'FileField':
     case 'Image':
     case 'FileLink':

@@ -6,8 +6,8 @@ export const tabsOf = ({ tabs, fields }: DialogAsked) => (tabs ?? [{ title: '', 
 
 export const tabWith = (asked: DialogAsked, key: string | undefined): number => Math.max(0, tabsOf(asked).findIndex(({ named }) => named.some(([name]) => name === key)))
 
-export function firstKeyOf(asked: DialogAsked): string | undefined {
-  const keys = tabsOf(asked).flatMap(({ named }) => named.map(([key]) => key))
+export function firstKeyOf(asked: DialogAsked, shown: ReadonlySet<string>): string | undefined {
+  const keys = tabsOf(asked).flatMap(({ named }) => named.map(([key]) => key)).filter((key) => shown.has(key))
   return keys.find((key) => Object.hasOwn(asked.errors ?? {}, key)) ?? keys[0]
 }
 
