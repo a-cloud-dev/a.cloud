@@ -24,7 +24,7 @@ use crate::{
 const CONTAINER_BYTES: usize = 8;
 const MIN_DEPTH: usize = 3;
 
-pub(crate) trait Leaf: ComponentType + Lower + Send + Sync + Sized + 'static {
+pub(crate) trait Leaf: ComponentType + Lift + Lower + Send + Sync + Sized + 'static {
     type Lifted: ComponentType + Lift + Send + Sync + 'static;
 
     fn is(ty: &Type) -> bool;
@@ -34,6 +34,8 @@ pub(crate) trait Leaf: ComponentType + Lower + Send + Sync + Sized + 'static {
         store: StoreContext<'_, SharedCtx>,
         budget: &mut usize,
     ) -> wasmtime::Result<Result<Self>>;
+
+    fn counted(&self, budget: &mut usize) -> Result<()>;
 }
 
 fn spend(budget: &mut usize, bytes: usize) -> Result<()> {
@@ -58,6 +60,10 @@ impl Leaf for Vec<u8> {
         let cost = CONTAINER_BYTES.saturating_add(lifted.len());
         Ok(spend(budget, cost).map(|()| lifted.as_le_slice(store).to_vec()))
     }
+
+    fn counted(&self, budget: &mut usize) -> Result<()> {
+        spend(budget, CONTAINER_BYTES.saturating_add(self.len()))
+    }
 }
 
 impl Leaf for String {
@@ -76,6 +82,10 @@ impl Leaf for String {
         let cost = CONTAINER_BYTES.saturating_add(text.len());
         Ok(spend(budget, cost).map(|()| text.into_owned()))
     }
+
+    fn counted(&self, budget: &mut usize) -> Result<()> {
+        spend(budget, CONTAINER_BYTES.saturating_add(self.len()))
+    }
 }
 
 macro_rules! number {
@@ -93,6 +103,10 @@ macro_rules! number {
                 budget: &mut usize,
             ) -> wasmtime::Result<Result<Self>> {
                 Ok(spend(budget, size_of::<$ty>()).map(|()| *lifted))
+            }
+
+            fn counted(&self, budget: &mut usize) -> Result<()> {
+                spend(budget, size_of::<$ty>())
             }
         }
     };
@@ -124,6 +138,14 @@ impl Leaf for std::result::Result<Vec<u8>, String> {
             Ok(bytes) => <Vec<u8> as Leaf>::read(bytes, store, budget)?.map(Ok),
             Err(text) => String::read(text, store, budget)?.map(Err),
         })
+    }
+
+    fn counted(&self, budget: &mut usize) -> Result<()> {
+        spend(budget, CONTAINER_BYTES)?;
+        match self {
+            Ok(bytes) => bytes.counted(budget),
+            Err(text) => text.counted(budget),
+        }
     }
 }
 
@@ -184,7 +206,7 @@ pub(crate) struct Block<A, R> {
 
 impl<A: Args, R: Leaf> Payload for Block<A, R>
 where
-    (R::Lifted,): ComponentNamedList + Lift,
+    (R,): ComponentNamedList + Lift,
 {
     type Reply = (R,);
 
@@ -195,10 +217,10 @@ where
         entry: Entry,
         limits: &Limits,
     ) -> wasmtime::Result<Result<(R,)>> {
-        let func = instance.get_typed_func::<A, (R::Lifted,)>(&mut *store, entry.index)?;
-        let (lifted,) = func.call_async(&mut *store, self.args).await?;
+        let func = instance.get_typed_func::<A, (R,)>(&mut *store, entry.index)?;
+        let (reply,) = func.call_async(&mut *store, self.args).await?;
         let mut budget = limits.max_value_bytes;
-        Ok(R::read(&lifted, store.as_context(), &mut budget)?.map(|reply| (reply,)))
+        Ok(reply.counted(&mut budget).map(|()| (reply,)))
     }
 }
 
@@ -209,8 +231,7 @@ struct Lifted<A: Args, R> {
 
 impl<A: Args, R: Leaf> Crossing for Lifted<A, R>
 where
-    (R::Lifted,): ComponentNamedList + Lift,
-    (R,): ComponentNamedList + Lower,
+    (R,): ComponentNamedList + Lift + Lower,
 {
     type Payload = Block<A, R>;
 
@@ -235,8 +256,7 @@ fn bind<A: Args, R: Leaf>(
     import: Arc<Import>,
 ) -> wasmtime::Result<bool>
 where
-    (R::Lifted,): ComponentNamedList + Lift,
-    (R,): ComponentNamedList + Lower + 'static,
+    (R,): ComponentNamedList + Lift + Lower + 'static,
 {
     let core = core.clone();
     let name = import.function.clone();

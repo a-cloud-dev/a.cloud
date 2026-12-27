@@ -73,7 +73,7 @@ impl Compiler {
 
     fn apps(&self) -> ReadyApps {
         let folder: &Path = self.0.path();
-        let real = acloud_runtime::compiler_program().expect("the compiler");
+        let real = crate::helpers::compiler();
         let program = folder.join("compiler");
         let script = format!(
             "#!/bin/sh\n\

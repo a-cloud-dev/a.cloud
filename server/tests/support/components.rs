@@ -1,4 +1,9 @@
-use std::{path::Path, process::Command};
+use std::{
+    collections::HashMap,
+    path::Path,
+    process::Command,
+    sync::{Arc, LazyLock, Mutex, PoisonError},
+};
 
 use anyhow::{Context, Result, ensure};
 
@@ -116,9 +121,29 @@ impl Fixture {
     }
 }
 
+type Built = Arc<Mutex<Option<Vec<u8>>>>;
+
+static BUILT: LazyLock<Mutex<HashMap<&str, Built>>> = LazyLock::new(Mutex::default);
+
 pub(crate) fn build(fixture: Fixture) -> Result<Vec<u8>> {
-    let root = Path::new(env!("CARGO_MANIFEST_DIR")).join("tests/fixtures/components");
     let (name, features) = fixture.variant();
+    let built = BUILT
+        .lock()
+        .unwrap_or_else(PoisonError::into_inner)
+        .entry(name)
+        .or_default()
+        .clone();
+    let mut built = built.lock().unwrap_or_else(PoisonError::into_inner);
+    if let Some(component) = &*built {
+        return Ok(component.clone());
+    }
+    let component = compiled(name, features)?;
+    *built = Some(component.clone());
+    Ok(component)
+}
+
+fn compiled(name: &str, features: &str) -> Result<Vec<u8>> {
+    let root = Path::new(env!("CARGO_MANIFEST_DIR")).join("tests/fixtures/components");
     let target = root.join("target").join(name);
     let status = Command::new(env!("CARGO"))
         .args(["build", "--locked", "--release", "--features", features])

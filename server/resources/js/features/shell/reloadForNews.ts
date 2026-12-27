@@ -1,5 +1,7 @@
 import { router } from '@inertiajs/react'
-import { ALL_NUMBERS, CAUGHT_UP } from '@/http/news'
+import { ALL_NUMBERS, CAUGHT_UP, NEW_EDITION } from '@/http/news'
+
+export type OpenApp = { id: string; development?: string | null }
 
 const NUMBERS_FRESH_MS = 30_000
 
@@ -14,7 +16,14 @@ function reloadNumbers(only: string[]): void {
   router.reload({ only, onSuccess: answered })
 }
 
-export function reloadForNews(app: string | null, isCounting: boolean): void {
+const showEdition = () => router.reload({ only: ['data'], preserveErrors: true })
+
+export function reloadForNews(app: string | null, isCounting: boolean, open?: OpenApp): void {
+  if (app?.startsWith(NEW_EDITION)) {
+    if (app === `${NEW_EDITION}${open?.id}`) showEdition()
+    return
+  }
+  if (app === CAUGHT_UP && open?.development) showEdition()
   if (app === ALL_NUMBERS) return reloadNumbers(['badges'])
   if (app === CAUGHT_UP && isCounting && Date.now() - numbersAskedAt >= NUMBERS_FRESH_MS) return reloadNumbers(['notifications', 'badges'])
   if (app === null || app === CAUGHT_UP) return router.reload({ only: ['notifications'] })
