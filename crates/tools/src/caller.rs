@@ -159,22 +159,27 @@ mod tests {
     }
 
     #[sqlx::test(migrations = "../core/migrations")]
-    async fn the_agent_of_an_administrator_does_not_administer(pool: PgPool) {
+    async fn whoever_acts_for_an_administrator_does_not_administer(pool: PgPool) {
         let data = tempfile::tempdir().expect("a folder");
         let cloud = Cloud::with_pool(pool, data.path()).expect("the cloud");
         let key = key_of_an_administrator(&cloud).await;
         let session = cloud.agents.authenticate(&key).await.expect("a session");
-        let caller = Caller {
-            cloud: &cloud,
-            who: Who::Key(&session),
-            trust: None,
-        };
-
         let mut c = cloud.base.connection().await.expect("a connection");
-        let shared = caller.acting().require(&mut c, "files.share.link").await;
-        let administered = caller.acting().require(&mut c, ADMINISTER).await;
 
-        assert!(shared.is_ok());
-        assert!(matches!(administered, Err(Error::Forbidden)));
+        for (name, who) in [
+            ("a key", Who::Key(&session)),
+            ("the assistant", Who::Person(session.user_id)),
+        ] {
+            let caller = Caller {
+                cloud: &cloud,
+                who,
+                trust: None,
+            };
+            let shared = caller.acting().require(&mut c, "files.share.link").await;
+            let administered = caller.acting().require(&mut c, ADMINISTER).await;
+
+            assert!(shared.is_ok(), "{name}");
+            assert!(matches!(administered, Err(Error::Forbidden)), "{name}");
+        }
     }
 }
