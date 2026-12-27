@@ -1,12 +1,9 @@
 use std::sync::{Arc, Weak};
 
 use wash_runtime::engine::ctx::SharedCtx;
-use wasmtime::{
-    AsContext, StoreContext,
-    component::{
-        ComponentNamedList, ComponentType, Lift, LinkerInstance, Lower, Resource, Val, WasmList,
-        types::{ComponentFunc, Type},
-    },
+use wasmtime::component::{
+    ComponentNamedList, ComponentType, Lift, LinkerInstance, Lower, Resource, Val, WasmList,
+    types::{ComponentFunc, Type},
 };
 
 use super::{
@@ -46,22 +43,18 @@ impl From<Fault> for ErrorCase {
     }
 }
 
-type Parts = (Vec<Val>, Option<Vec<u8>>);
+type Parts = (Vec<Val>, Option<WasmList<u8>>);
 
 trait Arguments: 'static {
     type Lifted: ComponentNamedList + Lift + Send + Sync + 'static;
 
     fn are(types: &[Type]) -> bool;
 
-    fn parts(lifted: Self::Lifted, store: StoreContext<'_, SharedCtx>) -> Parts;
+    fn parts(lifted: Self::Lifted) -> Parts;
 }
 
 fn is_bytes(ty: &Type) -> bool {
     matches!(ty, Type::List(list) if list.ty() == Type::U8)
-}
-
-fn copied(bytes: &WasmList<u8>, store: StoreContext<'_, SharedCtx>) -> Vec<u8> {
-    bytes.as_le_slice(store).to_vec()
 }
 
 struct HandleAndBytes;
@@ -73,8 +66,8 @@ impl Arguments for HandleAndBytes {
         matches!(types, [Type::Borrow(_) | Type::Own(_), bytes] if is_bytes(bytes))
     }
 
-    fn parts((handle, bytes): Self::Lifted, store: StoreContext<'_, SharedCtx>) -> Parts {
-        (vec![Val::U32(handle.rep())], Some(copied(&bytes, store)))
+    fn parts((handle, bytes): Self::Lifted) -> Parts {
+        (vec![Val::U32(handle.rep())], Some(bytes))
     }
 }
 
@@ -87,8 +80,8 @@ impl Arguments for TextAndBytes {
         matches!(types, [Type::String, bytes] if is_bytes(bytes))
     }
 
-    fn parts((text, bytes): Self::Lifted, store: StoreContext<'_, SharedCtx>) -> Parts {
-        (vec![Val::String(text)], Some(copied(&bytes, store)))
+    fn parts((text, bytes): Self::Lifted) -> Parts {
+        (vec![Val::String(text)], Some(bytes))
     }
 }
 
@@ -101,7 +94,7 @@ impl Arguments for Range {
         matches!(types, [Type::String, Type::U64, Type::U32])
     }
 
-    fn parts((text, from, length): Self::Lifted, _: StoreContext<'_, SharedCtx>) -> Parts {
+    fn parts((text, from, length): Self::Lifted) -> Parts {
         let args = vec![Val::String(text), Val::U64(from), Val::U32(length)];
         (args, None)
     }
@@ -141,10 +134,10 @@ where
             let core = core
                 .upgrade()
                 .ok_or_else(|| wasmtime::format_err!("runtime is gone"))?;
-            let (params, block) = A::parts(lifted, store.as_context());
+            let (params, block) = A::parts(lifted);
             let carried = Carried {
                 params: &params,
-                block: block.as_deref(),
+                block: block.as_ref(),
             };
             let said = answer(core, store, import, carried).await?;
             Ok((R::of(said),))

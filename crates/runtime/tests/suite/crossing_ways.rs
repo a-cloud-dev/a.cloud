@@ -144,9 +144,11 @@ async fn a_refused_right_is_the_same_answer_as_a_block_and_value_by_value() {
     let denied = Arc::new(AtomicBool::new(true));
     let runtime = runtime(denied).await;
 
-    let block = run(&runtime, 4).await;
-    let values = run(&runtime, OTHER_WAY + 4).await;
+    for length in [4, u32::try_from(LIMIT).unwrap()] {
+        let block = run(&runtime, length).await;
+        let values = run(&runtime, OTHER_WAY + length).await;
 
-    assert_eq!(block, Ok(Val::U32(100)));
-    assert_eq!(values, block);
+        assert_eq!(block, Ok(Val::U32(100)), "{length} bytes");
+        assert_eq!(values, block, "{length} bytes");
+    }
 }

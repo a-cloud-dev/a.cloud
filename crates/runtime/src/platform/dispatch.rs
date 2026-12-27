@@ -2,7 +2,10 @@ use std::sync::Arc;
 
 use tokio::time::Instant;
 use wash_runtime::engine::ctx::SharedCtx;
-use wasmtime::{StoreContextMut, component::Val};
+use wasmtime::{
+    AsContext, StoreContextMut,
+    component::{Val, WasmList},
+};
 
 use super::{Fault, FaultKind, Invocation, PlatformProvider, PlatformRequest, handles};
 use crate::{
@@ -40,7 +43,7 @@ pub(super) struct Said {
 
 pub(super) struct Carried<'a> {
     pub(super) params: &'a [Val],
-    pub(super) block: Option<&'a [u8]>,
+    pub(super) block: Option<&'a WasmList<u8>>,
 }
 
 pub(crate) async fn dispatch(
@@ -119,15 +122,16 @@ async fn serve(
     let interface = recording.subject.request.interface.clone();
     provider.authorize(&invocation, &interface).await?;
     let params = handles::lower(store, carried.params).map_err(trapped)?;
-    let bytes = values::check_block(&params, carried.block, &core.limits)
-        .map_err(|_| too_large("arguments"))?;
+    let length = carried.block.map(WasmList::len);
+    let bytes =
+        values::check_block(&params, length, &core.limits).map_err(|_| too_large("arguments"))?;
     spend(store, recording, bytes as u64)?;
-    let carried = Carried {
-        params: &params,
-        block: carried.block,
-    };
-    let said = call(core, frame, provider, recording, carried).await?;
-    let block = said.block.as_deref();
+    let block = carried
+        .block
+        .map(|list| list.as_le_slice(store.as_context()).to_vec());
+    let given = (&params[..], block.as_deref());
+    let said = call(core, frame, provider, recording, given).await?;
+    let block = said.block.as_ref().map(Vec::len);
     let bytes = values::check_block(said.value.as_slice(), block, &core.limits)
         .map_err(|_| too_large("result"))?;
     spend(store, recording, bytes as u64)?;
@@ -168,7 +172,7 @@ async fn call(
     frame: &Frame,
     provider: &dyn PlatformProvider,
     recording: &Recording<Hop>,
-    carried: Carried<'_>,
+    (args, block): (&[Val], Option<&[u8]>),
 ) -> std::result::Result<Said, Stop> {
     let request = &recording.subject.request;
     let mut slot = frame.session.lock().await;
@@ -177,8 +181,8 @@ async fn call(
     let platform = PlatformRequest {
         interface: &request.interface,
         function: &request.function,
-        args: carried.params,
-        block: carried.block,
+        args,
+        block,
         remaining: deadline.saturating_duration_since(Instant::now()),
         max_bytes: core.limits.max_value_bytes,
     };

@@ -11,8 +11,8 @@ pub(crate) fn check(values: &[Val], limits: &Limits) -> Result<usize> {
     check_with(values, 0, limits)
 }
 
-pub(crate) fn check_block(values: &[Val], block: Option<&[u8]>, limits: &Limits) -> Result<usize> {
-    let beside = block.map_or(0, |block| CONTAINER_BYTES.saturating_add(block.len()));
+pub(crate) fn check_block(values: &[Val], block: Option<usize>, limits: &Limits) -> Result<usize> {
+    let beside = block.map_or(0, |block| CONTAINER_BYTES.saturating_add(block));
     check_with(values, beside, limits)
 }
 
