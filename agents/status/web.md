@@ -2,7 +2,19 @@
 
 Branch `platform2/page-weight`, 27 December, with main 06fbf7227. Newest on top.
 
-## Browser suites on main 06fbf7227 (for 0.7.1), running, one line as each ends
+## 06c2ed4e9, the commit for 0.7.1 (one line as each ends)
+
+| Suite | Result |
+| --- | --- |
+| App pages in Chromium: `pages`, `updates`, `staying`, `late`, `outdated`, `surface*` | **72 passed**, none red |
+| The same in Firefox | **71 passed**, none red, 1 skipped (composing letters, only Chromium can) |
+| The same in WebKit | running |
+| `surface.spec.ts:31` alone in WebKit | passed, 37 ms |
+| `news`, `plugin-page`, `plugin-together`, `late-answers`, `surface-sign-in`, Chromium and Firefox | wait |
+
+`pages.spec.ts:26` is green again in both. Server and compile helper built from this commit, optimised, without LTO.
+
+## Browser suites on main 06fbf7227 (done)
 
 | Suite | Result |
 | --- | --- |
@@ -18,9 +30,7 @@ Branch `platform2/page-weight`, 27 December, with main 06fbf7227. Newest on top.
 
 **Answered by the lead: not on purpose.** `RemoteDialog.tsx` is mended on main, the test stays as it is and I do not touch either. It counts as known in Firefox and WebKit.
 
-**`surface.spec.ts:31` in WebKit** is the limit on time only: from key to drawing 54 ms in the middle, under 50 is allowed. Everything before it in that test passed. Ten other runs in WebKit since yesterday had 33 to 47 ms, on the same machine with other tests beside it. It is repeated alone on 06c2ed4e9.
-
-**06c2ed4e9 is being built now**; the files you named run next, in all their browsers.
+**`surface.spec.ts:31` in WebKit** is the limit on time only: from key to drawing 54 ms in the middle, under 50 is allowed. Everything before it in that test passed. Ten other runs in WebKit since yesterday had 33 to 47 ms, on the same machine with other tests beside it. Alone on 06c2ed4e9 it passes with 37 ms, so it was the load.
 
 Optimised server built from the same commit (without LTO), PostgreSQL 17, kit 0.102.0, all test apps built from it.
 
