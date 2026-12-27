@@ -1,7 +1,7 @@
 use std::collections::HashMap;
 
 use acloud_base::secret::{random_token, unix_now};
-use acloud_core::identity::Provider;
+use acloud_people::identity::{Provider, SsoClaims};
 use base64::Engine as _;
 use base64::engine::general_purpose::URL_SAFE_NO_PAD;
 use serde::{Deserialize, Serialize};
@@ -28,11 +28,17 @@ pub struct Pending {
 }
 
 pub struct Completed {
-    pub claims: Map<String, Value>,
+    claims: Map<String, Value>,
     pub issuer: String,
     pub id_token: String,
     pub provider_sid: Option<String>,
     pub link_user: Option<i64>,
+}
+
+impl Completed {
+    pub fn claims_for(&self, provider: &Provider) -> Option<SsoClaims> {
+        claims::map(provider, &self.issuer, &self.claims)
+    }
 }
 
 impl Oidc {

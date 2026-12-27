@@ -2,13 +2,16 @@ use std::sync::Arc;
 use std::time::Duration;
 
 use acloud_outbound::Policy;
-use app::identity::oidc::{Discovery, Oidc, OidcError, Rules, TokenError};
 use base64::Engine;
 use base64::engine::general_purpose::URL_SAFE_NO_PAD;
-use laravel::testing::prelude::*;
 use serde_json::{Value, json};
 
-use crate::sso::keycloak::{ISSUER, now};
+use super::now;
+use crate::discovery::Discovery;
+use crate::token::Rules;
+use crate::{Oidc, OidcError, TokenError};
+
+const ISSUER: &str = "http://localhost:18180/realms/acloud";
 
 async fn keycloak_id_token(client: &str, secret: &str, user: &str) -> String {
     let answer: Value = reqwest::Client::new()
@@ -31,7 +34,7 @@ async fn keycloak_id_token(client: &str, secret: &str, user: &str) -> String {
 }
 
 async fn keycloak_discovery(oidc: &Oidc) -> Arc<Discovery> {
-    oidc.discover_issuer(ISSUER).await.expect("discovery")
+    oidc.discoveries.get(ISSUER).await.expect("discovery")
 }
 
 fn real_rules<'a>(audience: &'a str, leeway: u64) -> Rules<'a> {
@@ -72,9 +75,9 @@ fn payload_with_other_subject(token: &str) -> String {
     )
 }
 
-#[laravel::test(app = crate::sso::keycloak::app)]
+#[tokio::test]
 #[ignore = "needs Keycloak: docker compose -f server/tests/keycloak/compose.yml up -d"]
-async fn a_genuine_keycloak_token_validates_against_the_published_key_set(_app: Application) {
+async fn a_genuine_keycloak_token_validates_against_the_published_key_set() {
     let oidc = Oidc::new(Policy::chosen_by_an_administrator()).expect("a client");
     let discovery = keycloak_discovery(&oidc).await;
     let genuine = keycloak_id_token("acloud", "acloud-secret", "alice").await;
@@ -87,11 +90,9 @@ async fn a_genuine_keycloak_token_validates_against_the_published_key_set(_app: 
     assert_eq!(claims["groups"].as_array().map(Vec::len), Some(2));
 }
 
-#[laravel::test(app = crate::sso::keycloak::app)]
+#[tokio::test]
 #[ignore = "needs Keycloak: docker compose -f server/tests/keycloak/compose.yml up -d"]
-async fn real_keycloak_tokens_fail_when_audience_issuer_payload_or_algorithm_are_wrong(
-    _app: Application,
-) {
+async fn real_keycloak_tokens_fail_when_audience_issuer_payload_or_algorithm_are_wrong() {
     let oidc = Oidc::new(Policy::chosen_by_an_administrator()).expect("a client");
     let discovery = keycloak_discovery(&oidc).await;
     let genuine = keycloak_id_token("acloud", "acloud-secret", "alice").await;
@@ -133,9 +134,9 @@ async fn real_keycloak_tokens_fail_when_audience_issuer_payload_or_algorithm_are
     }
 }
 
-#[laravel::test(app = crate::sso::keycloak::app)]
+#[tokio::test]
 #[ignore = "needs Keycloak: docker compose -f server/tests/keycloak/compose.yml up -d"]
-async fn a_real_keycloak_token_is_refused_after_it_expires(_app: Application) {
+async fn a_real_keycloak_token_is_refused_after_it_expires() {
     let oidc = Oidc::new(Policy::chosen_by_an_administrator()).expect("a client");
     let discovery = keycloak_discovery(&oidc).await;
     let token = keycloak_id_token("short", "short-secret", "alice").await;

@@ -7,21 +7,23 @@ mod keys;
 mod logout;
 mod token;
 
+#[cfg(test)]
+mod tests;
+
 use std::collections::HashMap;
 use std::sync::Arc;
 use std::time::Duration;
 
-use acloud_core::identity::Provider;
+use acloud_people::identity::Provider;
 use serde_json::{Map, Value};
 
-pub use claims::{map as map_claims, parse_quota};
-pub use discovery::Discovery;
 pub use flow::{Completed, Pending};
 pub use logout::LogoutToken;
-pub use token::{LEEWAY_SECONDS, Rules, TokenError, verify as verify_token};
+pub use token::TokenError;
 
-use self::discovery::Discoveries;
+use self::discovery::{Discoveries, Discovery};
 use self::keys::KeyStore;
+use self::token::Rules;
 use acloud_outbound::{Client, Policy, Refused, Settings};
 
 #[derive(Debug, thiserror::Error)]
@@ -63,7 +65,7 @@ impl Oidc {
         Self::with_key_cooldown(policy, Duration::from_secs(30))
     }
 
-    pub fn with_key_cooldown(policy: Policy, cooldown: Duration) -> Result<Self, OidcError> {
+    fn with_key_cooldown(policy: Policy, cooldown: Duration) -> Result<Self, OidcError> {
         let http = policy
             .client(Settings {
                 agent: "a.cloud-oidc",
@@ -81,19 +83,19 @@ impl Oidc {
         })
     }
 
-    pub async fn discover(&self, provider: &Provider) -> Result<Arc<Discovery>, OidcError> {
+    async fn discover(&self, provider: &Provider) -> Result<Arc<Discovery>, OidcError> {
         self.discoveries.get(&provider.issuer).await
     }
 
-    pub async fn discover_issuer(&self, issuer: &str) -> Result<Arc<Discovery>, OidcError> {
-        self.discoveries.get(issuer).await
+    pub async fn discover_issuer(&self, issuer: &str) -> Result<(), OidcError> {
+        self.discoveries.get(issuer).await.map(|_| ())
     }
 
     pub fn check_issuer(&self, issuer: &str) -> Result<(), Refused> {
         self.policy.check(issuer).map(|_| ())
     }
 
-    pub async fn verify_with(
+    async fn verify_with(
         &self,
         discovery: &Discovery,
         token: &str,
@@ -102,7 +104,7 @@ impl Oidc {
         self.keys.verify(&discovery.jwks_uri, token, rules).await
     }
 
-    pub(crate) fn remember_logout_token(&self, jti: &str) -> bool {
+    fn remember_logout_token(&self, jti: &str) -> bool {
         let mut seen = self
             .seen_logout_tokens
             .lock()

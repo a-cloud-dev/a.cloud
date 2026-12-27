@@ -3,7 +3,6 @@ pub mod challenge;
 pub mod confirm;
 pub mod guard;
 pub mod login;
-pub mod oidc;
 pub mod steps;
 pub mod totp;
 pub mod trail;
@@ -11,9 +10,9 @@ pub mod vault;
 pub mod webauthn;
 
 use acloud_outbound::Policy;
+use acloud_sso::Oidc;
 use laravel::container::Registrar;
 
-use self::oidc::Oidc;
 use crate::config::IdentityConfig;
 
 pub fn register(app: &mut Registrar) {

@@ -3,19 +3,20 @@ use std::sync::{Arc, Mutex};
 use std::time::Duration;
 
 use acloud_outbound::Policy;
-use app::identity::oidc::{Discovery, Oidc, OidcError, Rules, TokenError};
 use axum::Json;
 use axum::routing::get;
 use base64::Engine;
 use base64::engine::general_purpose::URL_SAFE_NO_PAD;
 use jsonwebtoken::{Algorithm, EncodingKey, Header, encode};
-use laravel::testing::prelude::*;
 use p256::SecretKey;
 use p256::elliptic_curve::Generate;
 use p256::pkcs8::EncodePrivateKey;
 use serde_json::{Value, json};
 
-use crate::sso::keycloak::now;
+use super::now;
+use crate::discovery::Discovery;
+use crate::token::Rules;
+use crate::{Oidc, OidcError, TokenError};
 
 const CLIENT: &str = "acloud";
 const NONCE: &str = "nonce-value";
@@ -186,8 +187,8 @@ fn claim_cases(signer: &Signer) -> Vec<(&'static str, String, TokenError)> {
     ]
 }
 
-#[laravel::test(app = crate::sso::keycloak::app)]
-async fn a_valid_token_passes(_app: Application) {
+#[tokio::test]
+async fn a_valid_token_passes() {
     let signer = Signer::new("k1");
     let idp = Idp::start(vec![signer.jwk.clone()]).await;
 
@@ -202,8 +203,8 @@ async fn a_valid_token_passes(_app: Application) {
     assert_eq!(outcome, Ok(()));
 }
 
-#[laravel::test(app = crate::sso::keycloak::app)]
-async fn every_claim_attack_is_refused(_app: Application) {
+#[tokio::test]
+async fn every_claim_attack_is_refused() {
     let signer = Signer::new("k1");
     let idp = Idp::start(vec![signer.jwk.clone()]).await;
     let oidc = oidc(Duration::ZERO);
@@ -242,8 +243,8 @@ fn key_confusion(signer: &Signer) -> String {
     encode(&header, &claims(), &key).expect("hs256")
 }
 
-#[laravel::test(app = crate::sso::keycloak::app)]
-async fn forged_signatures_none_and_key_confusion_are_refused(_app: Application) {
+#[tokio::test]
+async fn forged_signatures_none_and_key_confusion_are_refused() {
     let signer = Signer::new("k1");
     let rogue = Signer::new("k1");
     let idp = Idp::start(vec![signer.jwk.clone()]).await;
@@ -286,10 +287,8 @@ async fn forged_signatures_none_and_key_confusion_are_refused(_app: Application)
     }
 }
 
-#[laravel::test(app = crate::sso::keycloak::app)]
-async fn signing_keys_rotate_without_a_restart_and_unknown_keys_cannot_hammer_the_endpoint(
-    _app: Application,
-) {
+#[tokio::test]
+async fn signing_keys_rotate_without_a_restart_and_unknown_keys_cannot_hammer_the_endpoint() {
     let first = Signer::new("k1");
     let second = Signer::new("k2");
     let idp = Idp::start(vec![first.jwk.clone()]).await;

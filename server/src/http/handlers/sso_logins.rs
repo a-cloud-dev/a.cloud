@@ -2,6 +2,7 @@ use std::collections::HashMap;
 
 use acloud_core::Cloud;
 use acloud_core::identity::{Denial, Provider, Resolution, SsoClaims, SsoSession, Step};
+use acloud_sso::{Completed, Oidc, OidcError, Pending};
 use laravel::auth::Auth;
 use laravel::inertia;
 use laravel::prelude::*;
@@ -9,7 +10,6 @@ use laravel::prelude::*;
 use crate::http::Result;
 use crate::identity::challenge::{self, PendingLogin, PendingSso};
 use crate::identity::login::{self, Arrival, ERROR_KEY, PendingLink, SignIn};
-use crate::identity::oidc::{Completed, Oidc, OidcError, Pending, map_claims};
 use crate::identity::{steps, vault};
 use crate::support::Account;
 
@@ -75,7 +75,7 @@ pub async fn callback(
         }
     };
     let target = done_target(done.link_user);
-    let Some(claims) = map_claims(&provider, &done.issuer, &done.claims) else {
+    let Some(claims) = done.claims_for(&provider) else {
         refuse(&cloud, &request, "", "sso_untrusted").await;
         return Ok(back_to(&session, "sso_untrusted", target));
     };
@@ -93,7 +93,8 @@ pub async fn callback(
             Ok(Redirect::to("/account/security").into_response())
         }
         Resolution::SignedIn { user, .. } => {
-            sign_in_user(&auth, &session, &cloud, &request, &provider, &done, user.id).await
+            let sso = session_of(&provider, done, claims.subject)?;
+            sign_in_user(&auth, &session, &cloud, &request, &provider, sso, user.id).await
         }
         Resolution::LinkRequired { user_id } => {
             ask_to_link(&session, &cloud, provider.id, claims, user_id).await
@@ -133,29 +134,27 @@ async fn ask_to_link(
     Ok(back_to_login(session, "sso_link_required"))
 }
 
+fn session_of(provider: &Provider, done: Completed, subject: String) -> Result<SsoSession> {
+    Ok(SsoSession {
+        provider_id: provider.id,
+        issuer: done.issuer,
+        subject,
+        provider_sid: done.provider_sid,
+        id_token_sealed: Some(vault::seal(&done.id_token)?),
+    })
+}
+
 async fn sign_in_user(
     auth: &Auth<Account>,
     session: &Session,
     cloud: &Cloud,
     request: &Request,
     provider: &Provider,
-    done: &Completed,
+    sso: SsoSession,
     user_id: i64,
 ) -> Result<Response> {
     let credentials = cloud.users.credentials(user_id).await?;
     let account = Account::from(credentials);
-    let subject = done
-        .claims
-        .get("sub")
-        .and_then(serde_json::Value::as_str)
-        .unwrap_or_default();
-    let sso = SsoSession {
-        provider_id: provider.id,
-        issuer: done.issuer.clone(),
-        subject: subject.to_owned(),
-        provider_sid: done.provider_sid.clone(),
-        id_token_sealed: Some(vault::seal(&done.id_token)?),
-    };
     let method = format!("sso:{}", provider.slug);
     if !provider.provider_handles_second_factor
         && challenge::requires_challenge(cloud, user_id).await?

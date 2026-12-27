@@ -1,6 +1,6 @@
 use acloud_outbound::{Client, Refused};
-use laravel::http::client::reqwest::header::ACCEPT;
-use laravel::http::client::reqwest::{Method, RequestBuilder, Response};
+use reqwest::header::ACCEPT;
+use reqwest::{Method, RequestBuilder, Response};
 use serde::de::DeserializeOwned;
 
 use super::OidcError;

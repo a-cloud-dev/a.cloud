@@ -1,10 +1,8 @@
 use acloud_outbound::Policy;
-use app::identity::oidc::{Oidc, OidcError};
-use laravel::testing::prelude::*;
 use tokio::io::{AsyncReadExt, AsyncWriteExt};
 use tokio::net::TcpListener;
 
-use crate::support;
+use crate::{Oidc, OidcError};
 
 async fn endless_body(listener: TcpListener) -> usize {
     let (mut socket, _) = listener.accept().await.expect("accept");
@@ -27,9 +25,8 @@ async fn endless_body(listener: TcpListener) -> usize {
     sent
 }
 
-#[laravel::test(app = support::app)]
-async fn a_huge_discovery_document_is_cut_off_while_it_is_read(app: Application) {
-    let _ = &app;
+#[tokio::test]
+async fn a_huge_discovery_document_is_cut_off_while_it_is_read() {
     let listener = TcpListener::bind("127.0.0.1:0").await.expect("bind");
     let port = listener.local_addr().expect("address").port();
     let server = tokio::spawn(endless_body(listener));
@@ -50,8 +47,8 @@ async fn a_huge_discovery_document_is_cut_off_while_it_is_read(app: Application)
     );
 }
 
-#[laravel::test(app = support::app)]
-async fn a_redirect_to_the_inside_is_not_followed(_app: Application) {
+#[tokio::test]
+async fn a_redirect_to_the_inside_is_not_followed() {
     let listener = TcpListener::bind(("127.0.0.1", 0)).await.expect("bind");
     let address = listener.local_addr().expect("address");
     tokio::spawn(async move {
