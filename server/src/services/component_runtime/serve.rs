@@ -1,12 +1,12 @@
 use acloud_platform::PluginBlob;
 use acloud_rights::{Error as CapabilityError, Result as CapabilityResult};
-use acloud_runtime::{Authorizer, Caller, Digest, EntryRequest, Lent, Naming, PluginId, Val};
+use acloud_runtime::{Authorizer, Caller, Digest, EntryRequest, Naming, PluginId, Val};
 use tokio_util::sync::CancellationToken;
 
 use super::engine::{CALL_TIMEOUT, Endpoint, SERVE_INTERFACE};
 use super::failure::RuntimeFailure;
 use super::flight::Flight;
-use super::wire::{field, header, header_value, record};
+use super::wire::{Answer, answer, field, header, header_value, named, record};
 
 pub(crate) const SERVE_VALUE_BYTES: usize = 8 * 1024 * 1024;
 
@@ -22,12 +22,6 @@ pub(crate) struct ServedRequest {
     pub(crate) query: String,
     pub(crate) headers: Vec<(String, String)>,
     pub(crate) body: Content,
-}
-
-pub(crate) enum Answer {
-    Bytes(Vec<u8>),
-    Blob(String),
-    Made(Lent),
 }
 
 pub(crate) struct ServedReply {
@@ -65,39 +59,6 @@ fn request_value(request: ServedRequest) -> Val {
         ("headers", Val::List(headers)),
         ("body", content(request.body)),
     ])
-}
-
-fn answer(body: Val) -> Option<Answer> {
-    let Val::Variant(case, Some(payload)) = body else {
-        return None;
-    };
-    match (case.as_str(), *payload) {
-        ("text", Val::String(text)) => Some(Answer::Bytes(text.into_bytes())),
-        ("blob", Val::String(id)) => Some(Answer::Blob(id)),
-        ("bytes", Val::List(bytes)) => bytes
-            .into_iter()
-            .map(|byte| match byte {
-                Val::U8(byte) => Some(byte),
-                _ => None,
-            })
-            .collect::<Option<_>>()
-            .map(Answer::Bytes),
-        _ => None,
-    }
-}
-
-fn named(results: &[Val]) -> Option<&str> {
-    let [Val::Record(fields)] = results else {
-        return None;
-    };
-    let (_, body) = fields.iter().find(|(name, _)| name == "body")?;
-    match body {
-        Val::Variant(case, Some(id)) if case == "blob" => match &**id {
-            Val::String(id) => Some(id),
-            _ => None,
-        },
-        _ => None,
-    }
 }
 
 fn reply(results: Vec<Val>) -> Option<ServedReply> {
@@ -147,9 +108,7 @@ impl Flight {
             .call(&lease, plugin, endpoint, caller, sent, cancel)
             .await?;
         let mut answered = reply(called.results).ok_or(RuntimeFailure::Malformed)?;
-        if let Some(lent) = called.lent {
-            answered.body = Answer::Made(lent);
-        }
+        answered.body = answered.body.lent(called.lent);
         Ok(answered)
     }
 

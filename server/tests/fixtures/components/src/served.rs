@@ -1,4 +1,5 @@
 use self::acloud::platform::{blobs, identity};
+use exports::acloud::http::handler as http;
 use exports::acloud::serve::handler::{
     AnswerBody, Content, Guest, Header, Request, Response,
 };
@@ -7,6 +8,7 @@ wit_bindgen::generate!({
     path: [
         "../../../../crates/platform/wit",
         "../../../../crates/api/wit/acloud-serve",
+        "../../../../crates/api/wit/acloud-http",
         "wit-served",
     ],
     world: "vendor:served/notes",
@@ -65,6 +67,20 @@ fn named(id: String) -> Response {
         status: 200,
         headers: Vec::new(),
         body: AnswerBody::Blob(id),
+    }
+}
+
+impl http::Guest for Served {
+    fn handle(request: http::Request) -> http::Response {
+        let id = match request.path.as_str() {
+            "/made" => made(),
+            _ => request.query,
+        };
+        http::Response {
+            status: 200,
+            headers: Vec::new(),
+            body: http::AnswerBody::Blob(id),
+        }
     }
 }
 

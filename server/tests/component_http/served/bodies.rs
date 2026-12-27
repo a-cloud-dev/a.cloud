@@ -3,6 +3,7 @@ use acloud_platform::testing::app_data::{blob_ids, stray_blob};
 use axum::body::Body;
 use axum::http::Request;
 use futures_util::StreamExt;
+use laravel::testing::prelude::*;
 use tower::ServiceExt;
 
 use super::super::fixtures::Fixture;
@@ -89,4 +90,33 @@ async fn large_bodies_cross_in_both_directions() {
         let answered = doors.send("PUT", &format!("{SYNC}/a"), &basic, body).await;
         assert!(answered.body.contains(seen), "{seen}: {}", answered.status);
     }
+}
+
+async fn api(doors: &Doors, path: &str) -> (u16, String, String) {
+    let response = doors
+        .world
+        .app
+        .get(format!("/plugins/{PLUGIN}/api/{path}"))
+        .acting_as(&doors.world.member)
+        .header("x-acloud-zone", "admin")
+        .await;
+    let kind = response.headers().get("content-type");
+    let kind = kind
+        .and_then(|value| value.to_str().ok())
+        .unwrap_or_default();
+    let kind = kind.to_owned();
+    (response.status().as_u16(), kind, response.text())
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn the_apps_own_routes_answer_with_a_blob_by_the_same_rule() {
+    let doors = doors().await;
+
+    let (status, kind, body) = api(&doors, "made").await;
+    assert_eq!((status, kind.as_str()), (200, "text/csv"), "{}", body.len());
+    assert_eq!(body.len(), MADE);
+    assert_eq!(left(&doors).await, Vec::<String>::new());
+
+    let (status, _, body) = api(&doors, "named?of-nobody").await;
+    assert_eq!(status, 502, "{body}");
 }

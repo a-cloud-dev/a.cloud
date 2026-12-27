@@ -1,12 +1,12 @@
-use acloud_core::Cloud;
-use acloud_runtime::{Caller, Error as Engine};
+use acloud_runtime::Error as Engine;
 use axum::body::Body;
 use axum::http::{HeaderMap, HeaderName, HeaderValue, StatusCode, header};
 use axum::response::Response;
 
 use super::rules;
+use crate::http::app_answer::unexpected;
 use crate::http::failure::BUSY_SECONDS;
-use crate::services::component_runtime::{Answer, Flight, RuntimeFailure};
+use crate::services::component_runtime::RuntimeFailure;
 use crate::services::store::language;
 
 const CHALLENGE: &str = "Basic realm=\"a.cloud\", charset=\"UTF-8\"";
@@ -121,44 +121,6 @@ pub(super) fn built(
         answered.insert(header::LOCATION, location);
     }
     locked_down(response)
-}
-
-pub(super) async fn body(
-    cloud: &Cloud,
-    (flight, caller): (&Flight, &Caller),
-    plugin: &str,
-    answer: Answer,
-) -> Result<(Body, Option<String>), StatusCode> {
-    let id = match answer {
-        Answer::Bytes(bytes) => return Ok((Body::from(bytes), None)),
-        Answer::Made(lent) => {
-            let stream = stored(cloud, &lent.content, lent.size).await?;
-            return Ok((stream, Some(lent.media_type)));
-        }
-        Answer::Blob(id) => id,
-    };
-    let file = flight
-        .kept_file(plugin, caller, &id)
-        .await
-        .map_err(|error| unexpected(&error))?
-        .ok_or(StatusCode::BAD_GATEWAY)?;
-    let size = u64::try_from(file.size).unwrap_or_default();
-    let stream = stored(cloud, &file.blob, size).await?;
-    Ok((stream, Some(file.media_type)))
-}
-
-async fn stored(cloud: &Cloud, content: &str, size: u64) -> Result<Body, StatusCode> {
-    let stream = cloud
-        .blobs
-        .read(content, 0..size)
-        .await
-        .map_err(|error| unexpected(&error))?;
-    Ok(Body::from_stream(stream))
-}
-
-fn unexpected(error: &dyn std::fmt::Display) -> StatusCode {
-    tracing::warn!(%error, "cannot answer a served request");
-    StatusCode::INTERNAL_SERVER_ERROR
 }
 
 pub(super) fn core_status(error: acloud_base::Error) -> StatusCode {

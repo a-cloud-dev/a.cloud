@@ -245,9 +245,12 @@ impl Flight {
     ) -> Result<PageAnswer, RuntimeFailure> {
         let lease = self.lease().await?;
         let cancel = CancellationToken::new();
-        self.engine()
-            .handle_page(&lease, plugin, caller, visit, cancel)
-            .await
+        let answer = self
+            .engine()
+            .handle_page(&lease, plugin, caller.clone(), visit, cancel)
+            .await?;
+        self.warn_of_unkept(plugin, &caller, &answer).await;
+        Ok(answer)
     }
 }
 

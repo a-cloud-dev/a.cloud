@@ -1,4 +1,4 @@
-use acloud_runtime::Val;
+use acloud_runtime::{Lent, Val};
 use bytes::Bytes;
 
 pub(crate) struct HttpRequest {
@@ -13,7 +13,20 @@ pub(crate) struct HttpRequest {
 pub(crate) struct HttpReply {
     pub(crate) status: u16,
     pub(crate) headers: Vec<(String, String)>,
-    pub(crate) body: Vec<u8>,
+    pub(crate) body: Answer,
+}
+
+#[derive(Debug, PartialEq, Eq)]
+pub(crate) enum Answer {
+    Bytes(Vec<u8>),
+    Blob(String),
+    Made(Lent),
+}
+
+impl Answer {
+    pub(super) fn lent(self, lent: Option<Lent>) -> Self {
+        lent.map_or(self, Self::Made)
+    }
 }
 
 pub(super) fn header_value((name, value): (String, String)) -> Val {
@@ -36,14 +49,34 @@ fn bytes_content(body: &[u8]) -> Val {
     Val::Variant("bytes".to_owned(), Some(Box::new(Val::List(bytes))))
 }
 
-fn answered_bytes(body: Val) -> Option<Vec<u8>> {
+pub(super) fn answer(body: Val) -> Option<Answer> {
     let Val::Variant(case, Some(payload)) = body else {
         return None;
     };
-    let (true, Val::List(bytes)) = (case == "bytes", *payload) else {
+    match (case.as_str(), *payload) {
+        ("text", Val::String(text)) => Some(Answer::Bytes(text.into_bytes())),
+        ("blob", Val::String(id)) => Some(Answer::Blob(id)),
+        ("bytes", Val::List(bytes)) => bytes
+            .into_iter()
+            .map(byte)
+            .collect::<Option<_>>()
+            .map(Answer::Bytes),
+        _ => None,
+    }
+}
+
+pub(super) fn named(results: &[Val]) -> Option<&str> {
+    let [Val::Record(fields)] = results else {
         return None;
     };
-    bytes.into_iter().map(byte).collect()
+    let (_, body) = fields.iter().find(|(name, _)| name == "body")?;
+    match body {
+        Val::Variant(case, Some(id)) if case == "blob" => match &**id {
+            Val::String(id) => Some(id),
+            _ => None,
+        },
+        _ => None,
+    }
 }
 
 pub(super) fn reply(results: Vec<Val>) -> Option<HttpReply> {
@@ -61,7 +94,7 @@ pub(super) fn reply(results: Vec<Val>) -> Option<HttpReply> {
     Some(HttpReply {
         status,
         headers: headers.into_iter().map(header).collect::<Option<_>>()?,
-        body: answered_bytes(body)?,
+        body: answer(body)?,
     })
 }
 

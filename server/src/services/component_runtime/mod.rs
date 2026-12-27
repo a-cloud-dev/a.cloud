@@ -43,9 +43,9 @@ pub(crate) use installations::{Asked, Installation, Installations, Outcome, Verd
 pub(crate) use page::{Unheld, Visitor};
 pub(crate) use page_wire::PageVisit;
 pub(crate) use platform::{PendingMigration, SchemaFailure};
-pub(crate) use serve::{Answer, Content, ServedReply, ServedRequest};
+pub(crate) use serve::{Content, ServedReply, ServedRequest};
 pub(crate) use tools::ToolFailure;
-pub(crate) use wire::{HttpReply, HttpRequest};
+pub(crate) use wire::{Answer, HttpReply, HttpRequest};
 
 type StopResult = Result<(), Arc<str>>;
 
