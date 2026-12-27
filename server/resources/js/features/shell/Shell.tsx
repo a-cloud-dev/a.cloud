@@ -84,10 +84,14 @@ export function Shell({ canCreate = true, app, apps, nav, contribute, search, bo
             search={search}
             menu={nav === null ? null : <IconButton icon={MenuIcon} label={t('app.menu')} onClick={() => (bar.column ? setCollapsed(!collapsed) : setOpenAt(drawerOpen ? null : here))} aria-expanded={bar.column ? !collapsed : drawerOpen} tipAlign="start" />}
           >
-            {me ? <BarActions create={canCreate && (!bar.column || collapsed)} /> : null}
-            {me && !phone ? <IconButton icon={SettingsIcon} label={settings ? t('app.settingsOf', { app: app.label }) : t('app.settings')} onClick={settings ?? (() => router.visit('/account'))} /> : null}
-            {me ? <AppSwitcher apps={apps} current={app.id} /> : null}
-            {me ? <UserMenu me={me} /> : null}
+            {({ short }) => (
+              <>
+                {me ? <BarActions create={canCreate && (!bar.column || collapsed)} short={short} /> : null}
+                {me && !phone ? <IconButton icon={SettingsIcon} label={settings ? t('app.settingsOf', { app: app.label }) : t('app.settings')} onClick={settings ?? (() => router.visit('/account'))} /> : null}
+                {me ? <AppSwitcher apps={apps} current={app.id} /> : null}
+                {me ? <UserMenu me={me} /> : null}
+              </>
+            )}
           </PageBar>
         )}
       </TopBar>

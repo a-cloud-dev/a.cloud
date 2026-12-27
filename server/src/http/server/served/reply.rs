@@ -1,13 +1,13 @@
-use acloud_core::Cloud;
-use acloud_runtime::{Caller, Error as Engine};
+use acloud_runtime::Error as Engine;
 use axum::body::Body;
 use axum::http::{HeaderMap, HeaderName, HeaderValue, StatusCode, header};
 use axum::response::Response;
 
 use super::rules;
+use crate::http::app_answer::unexpected;
 use crate::http::failure::BUSY_SECONDS;
-use crate::services::component_runtime::{Answer, Flight, RuntimeFailure};
-use crate::services::store::language;
+use crate::services::component_runtime::RuntimeFailure;
+use crate::support::language;
 
 const CHALLENGE: &str = "Basic realm=\"a.cloud\", charset=\"UTF-8\"";
 const RETRY_AFTER_SECONDS: &str = "60";
@@ -121,35 +121,6 @@ pub(super) fn built(
         answered.insert(header::LOCATION, location);
     }
     locked_down(response)
-}
-
-pub(super) async fn body(
-    cloud: &Cloud,
-    (flight, caller): (&Flight, &Caller),
-    plugin: &str,
-    answer: Answer,
-) -> Result<(Body, Option<String>), StatusCode> {
-    let id = match answer {
-        Answer::Bytes(bytes) => return Ok((Body::from(bytes), None)),
-        Answer::Blob(id) => id,
-    };
-    let file = flight
-        .kept_file(plugin, caller, &id)
-        .await
-        .map_err(|error| unexpected(&error))?
-        .ok_or(StatusCode::BAD_GATEWAY)?;
-    let size = u64::try_from(file.size).unwrap_or_default();
-    let stream = cloud
-        .blobs
-        .read(&file.blob, 0..size)
-        .await
-        .map_err(|error| unexpected(&error))?;
-    Ok((Body::from_stream(stream), Some(file.media_type)))
-}
-
-fn unexpected(error: &dyn std::fmt::Display) -> StatusCode {
-    tracing::warn!(%error, "cannot answer a served request");
-    StatusCode::INTERNAL_SERVER_ERROR
 }
 
 pub(super) fn core_status(error: acloud_base::Error) -> StatusCode {

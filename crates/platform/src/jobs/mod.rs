@@ -1,4 +1,4 @@
-use acloud_core::capabilities::NewJob;
+use crate::NewJob;
 use acloud_runtime::{Fault, Val};
 use async_trait::async_trait;
 

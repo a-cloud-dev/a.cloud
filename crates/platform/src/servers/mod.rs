@@ -1,48 +1,68 @@
-use acloud_core::capabilities::{self as core, CapabilityResult, Invocation};
-use acloud_runtime::Val;
-use async_trait::async_trait;
+mod admin;
+pub(crate) mod wire;
 
-use crate::capability::{About, Answer, Capability, Turn, calls};
-use crate::convert::record;
+pub use admin::approved;
 
-calls! { pub(crate) enum ServerCall {
-    reading "list" => List { need: String },
-} }
+use sqlx::PgPool;
 
-pub(crate) struct Servers {
-    pub(crate) servers: core::Servers,
+use acloud_rights::{Call as Invocation, Result as CapabilityResult};
+
+const ENTRIES: &str = "SELECT v.need, v.host, v.port, v.in_network, v.ca FROM plugin_servers v
+    JOIN plugin_component_live_members m ON m.plugin_id = v.plugin_id
+    JOIN plugin_component_grants g ON (g.scope, g.plugin_id) = (m.scope, m.plugin_id)
+      AND g.capability = 'acloud:platform/servers' AND g.resource = ''
+    WHERE m.scope = $1 AND m.generation = $2 AND m.plugin_id = $3 AND m.digest = $4
+      AND v.tenant = $5 AND coalesce(m.manifest_json -> 'servers' ? v.need, false)
+    ORDER BY v.created_at, v.host, v.port";
+
+#[derive(Clone, Debug, PartialEq, Eq, sqlx::FromRow)]
+pub struct ApprovedServer {
+    pub need: String,
+    pub host: String,
+    pub port: i32,
+    pub in_network: bool,
+    pub ca: Option<String>,
 }
 
-#[async_trait]
-impl Capability for Servers {
-    const ABOUT: About = About {
-        name: "servers",
-        wit: include_str!("../../wit/servers.wit"),
-    };
-    type Call = ServerCall;
-
-    async fn call(&self, turn: &mut Turn<'_>, call: ServerCall) -> Answer {
-        let ServerCall::List { need } = call;
-        Ok(Some(self.listed(turn.call, &need).await?))
+impl ApprovedServer {
+    pub fn authority(&self) -> String {
+        match self.port {
+            443 => self.host.clone(),
+            port => format!("{}:{port}", self.host),
+        }
     }
 }
 
+#[derive(Clone)]
+pub struct Servers {
+    db: PgPool,
+}
+
 impl Servers {
-    async fn listed(&self, by: &Invocation, need: &str) -> CapabilityResult<Val> {
-        let listed = self
-            .servers
-            .of(by)
-            .await?
+    pub const fn new(db: PgPool) -> Self {
+        Self { db }
+    }
+
+    pub async fn of(&self, by: &Invocation) -> CapabilityResult<Vec<ApprovedServer>> {
+        Ok(sqlx::query_as(ENTRIES)
+            .bind(&by.scope)
+            .bind(by.generation)
+            .bind(&by.plugin)
+            .bind(&by.digest)
+            .bind(&by.tenant)
+            .fetch_all(&self.db)
+            .await?)
+    }
+
+    pub async fn at(
+        &self,
+        by: &Invocation,
+        host: &str,
+        port: u16,
+    ) -> CapabilityResult<Option<ApprovedServer>> {
+        let entries = self.of(by).await?;
+        Ok(entries
             .into_iter()
-            .filter(|entry| entry.need == need)
-            .filter_map(|entry| {
-                let port = u16::try_from(entry.port).ok()?;
-                Some(record(vec![
-                    ("host", Val::String(entry.host)),
-                    ("port", Val::U16(port)),
-                ]))
-            })
-            .collect();
-        Ok(Val::List(listed))
+            .find(|entry| entry.host == host && entry.port == i32::from(port)))
     }
 }

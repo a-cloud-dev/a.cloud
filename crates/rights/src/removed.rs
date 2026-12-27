@@ -1,0 +1,24 @@
+use acloud_people::By;
+use serde_json::json;
+use sqlx::PgConnection;
+
+use crate::error::{Error, Result};
+use crate::grants::record;
+use crate::resources::FORGET;
+
+const INSTALLED: &str = "SELECT EXISTS (SELECT 1 FROM plugins WHERE id = $1)";
+
+pub async fn forget_app(tx: &mut PgConnection, app: &str, by: &By<'_>) -> Result<()> {
+    let administrator = by.administering(tx).await?;
+    let is_installed: bool = sqlx::query_scalar(INSTALLED)
+        .bind(app)
+        .fetch_one(&mut *tx)
+        .await?;
+    if is_installed {
+        return Err(Error::Conflict("remove the app first".into()));
+    }
+    let gone = sqlx::query(FORGET).bind(app).execute(&mut *tx).await?;
+    let details = json!({"resources": gone.rows_affected()});
+    record(tx, administrator, "component.forget_access", app, details).await?;
+    Ok(())
+}

@@ -1,7 +1,8 @@
 use acloud_api::{AdminKeyView, AdminSecretView};
+use acloud_apps::{DEFAULT_COMPONENT_SCOPE, InstalledPlugin};
+use acloud_catalog::manifest_of;
 use acloud_core::Cloud;
-use acloud_core::capabilities::{secrets, servers};
-use acloud_core::plugins::{DEFAULT_COMPONENT_SCOPE, InstalledPlugin};
+use acloud_platform::{secrets, servers};
 use laravel::prelude::*;
 use laravel::validation::Valid;
 
@@ -9,7 +10,6 @@ use crate::http::Result;
 use crate::http::handlers::admin_component_settings::refused;
 use crate::http::handlers::admin_component_views::runtime_failure;
 use crate::services::component_runtime::ComponentRuntime;
-use crate::services::store::catalog;
 use crate::support::Account;
 
 #[laravel::input]
@@ -41,7 +41,7 @@ pub(crate) async fn made(
     record: &InstalledPlugin,
     language: &str,
 ) -> Result<Vec<AdminKeyView>> {
-    let manifest = catalog::manifest_of(record);
+    let manifest = manifest_of(record);
     let keys = secrets::made_by(&mut *cloud.connection().await?, &record.id).await?;
     Ok(keys
         .into_iter()
@@ -66,7 +66,7 @@ pub(crate) async fn listed(
     record: &InstalledPlugin,
     language: &str,
 ) -> Result<(Vec<AdminSecretView>, Vec<String>)> {
-    let Some(manifest) = catalog::manifest_of(record) else {
+    let Some(manifest) = manifest_of(record) else {
         return Ok((Vec::new(), Vec::new()));
     };
     let mut c = cloud.connection().await?;

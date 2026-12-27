@@ -1,4 +1,4 @@
-use acloud_core::plugins::ComponentError;
+use acloud_apps::ComponentError;
 
 use super::platform::SchemaFailure;
 
@@ -13,7 +13,7 @@ pub(crate) enum RuntimeFailure {
     #[error(transparent)]
     Call(acloud_runtime::Error),
     #[error(transparent)]
-    Capability(#[from] acloud_core::capabilities::CapabilityError),
+    Capability(#[from] acloud_rights::Error),
     #[error("the generation could not be prepared: {0}")]
     Prepare(acloud_runtime::Error),
     #[error("a staged component blob failed content verification")]

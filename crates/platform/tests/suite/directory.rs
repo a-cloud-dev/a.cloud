@@ -1,5 +1,5 @@
-use acloud_core::capabilities::{CapabilityError, Invocation, Principal};
 use acloud_core::users::UserUpdate;
+use acloud_rights::{Call as Invocation, Error as CapabilityError, Principal};
 
 use crate::harness::{Env, NOTES, OTHER, SCOPE, user};
 

@@ -19,6 +19,7 @@ export function fontStack(name: string | null | undefined): string {
   const quoted = `'${wanted.replaceAll("'", '')}'`
   if (known) return `${quoted}, '${known.css}', ${known.generic}`
   if (/^roboto$/i.test(wanted)) return `${quoted}, 'Roboto Variable', sans-serif`
+  if (/^inter$/i.test(wanted)) return `${quoted}, 'Inter Variable', sans-serif`
   const generic = MONO_HINT.test(wanted) ? 'monospace' : SERIF_HINT.test(wanted) ? 'serif' : 'sans-serif'
   const fallback = generic === 'serif' ? 'Tinos' : generic === 'monospace' ? 'Cousine' : 'Arimo'
   return `${quoted}, '${fallback}', ${generic}`

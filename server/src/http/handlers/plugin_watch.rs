@@ -10,9 +10,9 @@ use std::sync::atomic::{AtomicI64, Ordering};
 use std::time::Duration;
 
 use acloud_base::secret::random_token;
-use acloud_core::Cloud;
-use acloud_core::capabilities::{Following, LiveChange, LiveSubject, now_millis};
 use acloud_core::identity::SessionKey;
+use acloud_platform::{Following, LiveChange, LiveFeeds, now_millis};
+use acloud_rights::resources::LiveSubject;
 use acloud_runtime::{Caller, Identity};
 use axum::Extension;
 use axum::http::HeaderMap;
@@ -76,7 +76,7 @@ pub(crate) async fn stream(
     Authenticated(account): Authenticated<Account>,
     Extension(zone): Extension<ResolvedZone>,
     Params((plugin, viewer, about)): Params<(String, String, String)>,
-    cloud: Inject<Cloud>,
+    live: Inject<LiveFeeds>,
     runtime: Inject<ComponentRuntime>,
     session: Session,
     headers: HeaderMap,
@@ -106,16 +106,16 @@ pub(crate) async fn stream(
     drop(flight);
     let up_to_date = Arc::new(AtomicI64::new(about.drawn));
     let watch = Watch {
-        following: cloud.plugin_changes.follow(about.drawn).await?,
+        following: live.changes.follow(about.drawn).await?,
         watched: about.watched.clone(),
         is_back: headers.contains_key("last-event-id"),
         up_to_date: Arc::clone(&up_to_date),
         plugin: plugin.clone(),
         caller,
     };
-    let notices = cloud.live_rooms.follow().await?;
+    let notices = live.rooms.follow().await?;
     let runtime = ComponentRuntime::clone(&runtime);
-    let cloud = Cloud::clone(&cloud);
+    let live = LiveFeeds::clone(&live);
     Ok(EventStream::channel(async move |sender| {
         laravel::task::background(async move {
             let over = place.over.clone();
@@ -125,7 +125,7 @@ pub(crate) async fn stream(
             tokio::select! {
                 biased;
                 () = over.cancelled() => {}
-                () = watch.run((&cloud, &runtime), (&mut rooms, feed), &sender) => {}
+                () = watch.run((&live, &runtime), (&mut rooms, feed), &sender) => {}
             }
             if rooms.is_refused() {
                 rooms.withdraw(&sender).await;
@@ -134,7 +134,7 @@ pub(crate) async fn stream(
                 pause(&About { drawn, ..about }, (&plugin, &viewer), &sender).await;
             }
             drop(sender);
-            rooms.end(&cloud).await;
+            rooms.end(&live.rooms).await;
             Ok(())
         })
     })
@@ -161,7 +161,7 @@ async fn pause(about: &About, page: (&str, &str), sender: &Sender) {
 impl Watch {
     async fn run(
         mut self,
-        (cloud, runtime): (&Cloud, &ComponentRuntime),
+        (live, runtime): (&LiveFeeds, &ComponentRuntime),
         (rooms, mut feed): (&mut Rooms, Feed),
         sender: &Sender,
     ) {
@@ -181,7 +181,7 @@ impl Watch {
         let line = Line {
             plugin: &self.plugin.clone(),
             caller: &self.caller.clone(),
-            rooms: &cloud.live_rooms,
+            rooms: &live.rooms,
             runtime,
             sender,
         };

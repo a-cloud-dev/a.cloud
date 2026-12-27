@@ -1,67 +1,19 @@
 use acloud_api::{AppEntry, InstalledApp};
+use acloud_apps::{ComponentPageRef, LivePage};
 use acloud_base::is_own_path;
-use acloud_core::plugins::{ComponentPageRef, LivePage};
 use acloud_plugins::AppSection;
 use acloud_plugins::package::PageManifest;
 use serde::Serialize;
 
 use crate::http::{Failure, Result};
-use crate::services::store::language;
+pub(crate) use crate::services::component_runtime::{
+    PageAnswer, PageAsked as Asked, Presentation, ShownFile, ShownPage, Source, Watched,
+    logo_address,
+};
+use crate::support::language;
 
 const THIS_COMPUTER_FROM_A_CONTAINER: &str = "host.docker.internal";
 const ENCODED: [&str; 5] = ["%2e", "%2f", "%5c", "%25", "%00"];
-
-#[derive(Debug, Clone, serde::Serialize, serde::Deserialize)]
-pub struct Watched {
-    pub about: acloud_core::capabilities::LiveSubject,
-    pub only: Vec<String>,
-}
-
-#[derive(Debug, Default)]
-pub struct ShownPage {
-    pub name: String,
-    pub props: String,
-    pub files: Vec<ShownFile>,
-    pub watch: Vec<Watched>,
-}
-
-#[derive(Debug)]
-pub struct ShownFile {
-    pub key: String,
-    pub source: Source,
-    pub presentation: Presentation,
-}
-
-#[derive(Clone, Debug, PartialEq, Eq)]
-pub enum Source {
-    Blob(String),
-    File(i64),
-}
-
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub enum Presentation {
-    Inline,
-    Thumbnail,
-    Download,
-}
-
-#[derive(Debug)]
-pub enum PageAnswer {
-    Page(ShownPage),
-    Redirect(String),
-    Data(String),
-    Done,
-    Invalid(Vec<(String, String)>),
-    NotFound,
-    Denied,
-    Failed,
-}
-
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub enum Asked {
-    Visit,
-    Call,
-}
 
 #[derive(Serialize)]
 #[serde(rename_all = "camelCase")]
@@ -74,10 +26,6 @@ pub struct PluginRef {
     logo: Option<String>,
     assets: Option<String>,
     development: Option<String>,
-}
-
-pub fn logo_address(plugin: &str, sha256: &str) -> String {
-    format!("/apps/{plugin}/logo/{sha256}")
 }
 
 impl PluginRef {

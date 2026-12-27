@@ -1,12 +1,15 @@
+use acloud_core::testing::committed;
 use std::time::{Duration, Instant};
 
+use acloud_apps::ComponentGrant;
 use acloud_core::iam::By;
-use acloud_core::plugins::{ComponentGrant, Rights};
 use acloud_core::{Cloud, CloudConfig};
+use acloud_rights::Rights;
 
 use crate::drive::MAIN;
 use crate::harness::{Env, NOTES, SCOPE};
 use crate::servers::{approve, entry, get, inside};
+use crate::switching::turn;
 use crate::web::{OWN, Web};
 
 const PROMPT: Duration = Duration::from_secs(4);
@@ -32,17 +35,21 @@ async fn elsewhere(env: &Env, dir: &tempfile::TempDir) -> Cloud {
 
 async fn revoke(other: &Cloud, capability: &str, resource: Option<&str>) {
     let grant = ComponentGrant {
-        scope: SCOPE,
         plugin: NOTES,
         capability,
         resource,
     };
-    other
-        .plugins
-        .permissions
-        .revoke(&grant, &By::System("test"))
+    committed(other, async |tx| {
+        acloud_apps::permit(
+            tx,
+            SCOPE,
+            acloud_apps::Change::Revoke(grant),
+            &By::System("test"),
+        )
         .await
-        .unwrap();
+    })
+    .await
+    .unwrap();
 }
 
 async fn withdraw(env: &Env, other: &Cloud, what: Withdrawal, port: u16) {
@@ -54,12 +61,7 @@ async fn withdraw(env: &Env, other: &Cloud, what: Withdrawal, port: u16) {
             .remove((MAIN, NOTES), (OWN, i32::from(port)), env.ada)
             .await
             .unwrap(),
-        Withdrawal::App => other
-            .plugins
-            .installer
-            .want(NOTES, false, &By::System("test"))
-            .await
-            .unwrap(),
+        Withdrawal::App => turn(other, NOTES, false).await.unwrap(),
     }
 }
 
@@ -155,7 +157,7 @@ async fn without_a_database_an_answer_that_is_still_arriving_ends() {
 }
 
 pub async fn leased(env: &Env) -> Rights {
-    let rights = env.cloud.plugins.rights();
+    let rights = env.cloud.rights();
     while rights.leased_revision().is_none() {
         tokio::time::sleep(Duration::from_millis(20)).await;
     }

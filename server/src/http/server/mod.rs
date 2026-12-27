@@ -2,6 +2,7 @@ mod address;
 pub mod file_zone;
 mod idle;
 mod listener;
+mod pace;
 mod served;
 mod wrong_keys;
 
@@ -101,7 +102,7 @@ pub async fn serve(
                 gate.clone(),
                 options.idle_timeout,
             )),
-            TowerToHyperService::new(idle::watched(gate, service)),
+            TowerToHyperService::new(idle::watched(gate, options.idle_timeout, service)),
         );
         let watched = graceful.watch(connection.into_owned());
         tokio::spawn(async move {

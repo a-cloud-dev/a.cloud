@@ -1,3 +1,4 @@
+use laravel::http::client::reqwest;
 use serde_json::{Value, json};
 
 use crate::ai::providers::{
@@ -25,7 +26,8 @@ pub(crate) async fn call_anthropic(ctx: &CallCtx<'_>) -> Result<LlmReply, String
     });
     let req = ctx
         .client
-        .post(format!("{}/v1/messages", ctx.base))
+        .request(reqwest::Method::POST, &format!("{}/v1/messages", ctx.base))
+        .map_err(|error| error.to_string())?
         .header("x-api-key", token)
         .header("anthropic-version", "2023-06-01")
         .json(&body);
@@ -109,10 +111,11 @@ pub(crate) async fn call_gemini(ctx: &CallCtx<'_>) -> Result<LlmReply, String> {
     });
     let req = ctx
         .client
-        .post(format!(
-            "{}/v1beta/models/{}:generateContent",
-            ctx.base, ctx.model
-        ))
+        .request(
+            reqwest::Method::POST,
+            &format!("{}/v1beta/models/{}:generateContent", ctx.base, ctx.model),
+        )
+        .map_err(|error| error.to_string())?
         .header("x-goog-api-key", token)
         .json(&body);
     let parsed = send_json_capped(req, MAX_COMPLETION_BYTES, "Gemini").await?;

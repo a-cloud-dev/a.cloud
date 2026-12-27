@@ -1,8 +1,9 @@
-use std::collections::HashSet;
 use std::future::Future;
 use std::time::Duration;
 
 use acloud_api::{InstallationState, InstallationView, StorePreparingView};
+use acloud_catalog::Catalog;
+use acloud_runtime::Absence;
 use axum::http::{HeaderMap, StatusCode, header};
 use laravel::http::{IntoResponse, Response};
 use laravel::prelude::*;
@@ -12,8 +13,6 @@ use crate::http::Result;
 use crate::services::component_runtime::{
     Asked, ComponentRuntime, Installation, Outcome, Verdict, within,
 };
-use crate::services::store::catalog::Catalog;
-use crate::services::store::settings;
 
 const BROWSER_WAIT: Duration = Duration::from_secs(2);
 const CALLER_WAIT: Duration = Duration::from_secs(540);
@@ -42,23 +41,21 @@ pub(crate) async fn prepared(
     })
 }
 
-pub(crate) async fn shown(
+pub(crate) fn shown(
     runtime: &ComponentRuntime,
     actor: i64,
     found: &Catalog,
 ) -> Vec<InstallationView> {
     let asked = runtime.installations().show_to(actor);
-    let unasked = match runtime.flight().await {
-        Ok(flight) => flight.preparing().await,
-        Err(_) => HashSet::new(),
-    };
     let started = found
         .apps
         .iter()
-        .filter(|app| unasked.contains(&app.id) && asked.iter().all(|known| known.app != app.id))
+        .filter(|app| {
+            app.absence == Some(Absence::Preparing) && asked.iter().all(|known| known.app != app.id)
+        })
         .map(|app| Installation {
             app: app.id.clone(),
-            name: app.name.clone(),
+            name: app.card(&found.language).name,
             verdict: None,
         })
         .collect::<Vec<_>>();
@@ -104,9 +101,9 @@ fn view(installation: Installation, found: &Catalog) -> InstallationView {
         Some(Ok(Outcome::Confirm(offer))) => (InstallationState::Changed, offer.blocked.clone()),
         Some(Err(error)) => (InstallationState::Refused, reason_of(&error)),
     };
-    let app = found.apps.iter().find(|app| app.id == installation.app);
+    let app = found.app(&installation.app);
     let needs = match (state, app) {
-        (InstallationState::Installed, Some(app)) => settings::missing(app, &found.language),
+        (InstallationState::Installed, Some(app)) => app.missing_settings(&found.language),
         _ => Vec::new(),
     };
     InstallationView {

@@ -4,7 +4,6 @@ use acloud_plugins::KEPT_PORTS;
 
 use super::{Entry, Parts};
 use crate::services::component_runtime::engine::Engine;
-use crate::services::store::events;
 
 const ID: &str = "appPorts";
 
@@ -43,8 +42,13 @@ pub(in crate::services::component_runtime) async fn ports_check(
 ) -> Option<Check> {
     let mut found = Vec::new();
     for (plugin, port) in refused {
-        let name = events::name_of(&cloud, &plugin, None, language).await;
-        found.push(format!("{} ({port})", name.unwrap_or(plugin)));
+        let name = match cloud.connection().await {
+            Ok(mut c) => acloud_apps::shown_name(&mut c, &plugin, language)
+                .await
+                .ok(),
+            Err(_) => None,
+        };
+        found.push(format!("{} ({port})", name.flatten().unwrap_or(plugin)));
     }
     found.sort();
     let facts = vec![("error", found.join(", "))];

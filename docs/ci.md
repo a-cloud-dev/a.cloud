@@ -43,7 +43,7 @@ Everything also runs when the base is not a commit, the classifier differs from 
 
 ## Helper programs
 
-Two tests of the server suite start `acloud-compile` and `acloud-render`. `cargo test --workspace`, as in the step `test`, builds both before the first test. `cargo test -p acloud` does not: a test that misses its helper fails at once and names the command that builds it. On macOS `acloud-render` refuses to work unless the tests run with `ACLOUD_ALLOW_UNCONFINED=1`; the test says so too.
+Some tests of the server suite start `acloud-compile` and `acloud-render`. `cargo test --workspace`, as in the step `test`, builds both before the first test. `cargo test -p acloud` does not: a test that misses its helper fails at once and names the command that builds it. On macOS `acloud-render` refuses to work unless the tests run with `ACLOUD_ALLOW_UNCONFINED=1`; the test says so too.
 
 ## Browser suite
 

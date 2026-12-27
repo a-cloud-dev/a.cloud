@@ -1,9 +1,10 @@
+use acloud_platform::Host;
 use acloud_runtime::Caller;
 
-use crate::services::component_runtime::Flight;
+use super::body::uploader;
 
 struct Held {
-    flight: Flight,
+    host: Host,
     plugin: String,
     caller: Caller,
     id: String,
@@ -12,18 +13,19 @@ struct Held {
 pub(super) struct Upload(Option<Held>);
 
 async fn discard(held: Held) {
-    let discarded = held
-        .flight
-        .discard_upload(&held.plugin, &held.caller, &held.id);
+    let discarded = async {
+        let by = uploader(&held.plugin, &held.caller)?;
+        held.host.uploads.discard(by, &held.id).await
+    };
     if let Err(error) = discarded.await {
         tracing::warn!(%error, "cannot discard the body of a served request");
     }
 }
 
 impl Upload {
-    pub(super) fn held(flight: &Flight, plugin: &str, caller: &Caller, id: &str) -> Self {
+    pub(super) fn held(host: &Host, plugin: &str, caller: &Caller, id: &str) -> Self {
         Self(Some(Held {
-            flight: flight.clone(),
+            host: host.clone(),
             plugin: plugin.to_owned(),
             caller: caller.clone(),
             id: id.to_owned(),

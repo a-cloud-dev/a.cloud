@@ -12,20 +12,28 @@ checksum = "366ffbaa4442f4684d91e2cd7c5ea7c4ed8add41959a31447066e279e432b618"
 name = "acloud"
 version = "0.7.0"
 dependencies = [
+ "acloud",
  "acloud-api",
+ "acloud-apps",
  "acloud-base",
+ "acloud-catalog",
  "acloud-core",
  "acloud-embed",
  "acloud-extract",
  "acloud-files",
+ "acloud-mail",
  "acloud-mcp",
  "acloud-nextcloud",
+ "acloud-outbound",
  "acloud-people",
  "acloud-platform",
  "acloud-plugins",
  "acloud-render",
+ "acloud-rights",
  "acloud-runtime",
+ "acloud-s3",
  "acloud-search",
+ "acloud-sso",
  "acloud-store",
  "anyhow",
  "arc-swap",
@@ -45,12 +53,9 @@ dependencies = [
  "hyper-util",
  "image",
  "ipnet",
- "jsonwebtoken",
  "laravel-rust",
  "laravel-rust-http",
- "mail-send",
  "mimalloc",
- "p256",
  "percent-encoding",
  "qrcode",
  "rand 0.9.5",
@@ -59,13 +64,10 @@ dependencies = [
  "rlimit",
  "rmcp",
  "rustls",
- "rustls-native-certs",
  "rustls-webpki",
  "serde",
  "serde_json",
  "sha2 0.10.9",
- "smtp-proto",
- "subtle",
  "tempfile",
  "thiserror 2.0.21",
  "tokio",
@@ -96,6 +98,23 @@ dependencies = [
 ]
 
 [[package]]
+name = "acloud-apps"
+version = "0.7.0"
+dependencies = [
+ "acloud-base",
+ "acloud-files",
+ "acloud-people",
+ "acloud-rights",
+ "acloud-store",
+ "jiff 1.1.1",
+ "semver",
+ "serde",
+ "serde_json",
+ "sqlx",
+ "thiserror 2.0.21",
+]
+
+[[package]]
 name = "acloud-base"
 version = "0.7.0"
 dependencies = [
@@ -115,37 +134,49 @@ dependencies = [
 ]
 
 [[package]]
+name = "acloud-catalog"
+version = "0.7.0"
+dependencies = [
+ "acloud-api",
+ "acloud-apps",
+ "acloud-base",
+ "acloud-files",
+ "acloud-people",
+ "acloud-plugins",
+ "acloud-rights",
+ "acloud-runtime",
+ "acloud-store",
+ "blake3",
+ "bytes",
+ "futures-util",
+ "serde_json",
+ "sqlx",
+ "thiserror 2.0.21",
+ "tokio",
+]
+
+[[package]]
 name = "acloud-core"
 version = "0.7.0"
 dependencies = [
+ "acloud-apps",
  "acloud-base",
  "acloud-core",
  "acloud-files",
  "acloud-people",
+ "acloud-rights",
  "acloud-search",
  "acloud-store",
- "arc-swap",
  "async-trait",
- "aws-lc-rs",
- "base64 0.23.1",
  "bcrypt",
  "blake3",
  "bytes",
  "csv",
  "futures-util",
  "hex",
- "hmac 0.12.1",
- "ipnet",
- "jiff 1.1.1",
- "mail-builder",
- "mailcraft-html",
- "mime_guess",
  "rand 0.9.5",
- "rustix",
- "semver",
  "serde",
  "serde_json",
- "sha2 0.10.9",
  "sqlx",
  "tempfile",
  "thiserror 2.0.21",
@@ -194,6 +225,7 @@ dependencies = [
  "bytes",
  "futures-util",
  "mime_guess",
+ "rustix",
  "sqlx",
  "tempfile",
  "tokio",
@@ -212,12 +244,36 @@ dependencies = [
 ]
 
 [[package]]
+name = "acloud-mail"
+version = "0.7.0"
+dependencies = [
+ "acloud-base",
+ "acloud-outbound",
+ "async-trait",
+ "mail-builder",
+ "mail-send",
+ "mailcraft-html",
+ "rustls",
+ "rustls-native-certs",
+ "serde",
+ "serde_json",
+ "smtp-proto",
+ "sqlx",
+ "thiserror 2.0.21",
+ "tokio",
+ "tokio-rustls",
+ "tracing",
+ "url",
+]
+
+[[package]]
 name = "acloud-mcp"
 version = "0.7.0"
 dependencies = [
  "acloud-base",
  "acloud-core",
  "acloud-files",
+ "acloud-rights",
  "acloud-search",
  "async-trait",
  "axum",
@@ -236,9 +292,11 @@ dependencies = [
 name = "acloud-nextcloud"
 version = "0.7.0"
 dependencies = [
+ "acloud-apps",
  "acloud-base",
  "acloud-core",
  "acloud-files",
+ "acloud-rights",
  "axum",
  "base64 0.23.1",
  "bytes",
@@ -262,6 +320,19 @@ dependencies = [
 ]
 
 [[package]]
+name = "acloud-outbound"
+version = "0.7.0"
+dependencies = [
+ "acloud-base",
+ "async-trait",
+ "reqwest",
+ "thiserror 2.0.21",
+ "tokio",
+ "tracing",
+ "url",
+]
+
+[[package]]
 name = "acloud-people"
 version = "0.7.0"
 dependencies = [
@@ -282,19 +353,27 @@ dependencies = [
 name = "acloud-platform"
 version = "0.7.0"
 dependencies = [
+ "acloud-apps",
  "acloud-base",
  "acloud-core",
  "acloud-files",
+ "acloud-mail",
+ "acloud-outbound",
+ "acloud-people",
  "acloud-platform",
+ "acloud-rights",
  "acloud-runtime",
  "acloud-search",
  "acloud-store",
  "async-trait",
+ "aws-lc-rs",
  "base64 0.23.1",
  "blake3",
  "bytes",
  "futures-util",
+ "hex",
  "hickory-resolver",
+ "hmac 0.12.1",
  "ipnet",
  "mail-auth",
  "nix",
@@ -302,6 +381,7 @@ dependencies = [
  "reqwest",
  "rustls",
  "rustls-platform-verifier",
+ "serde",
  "serde_json",
  "sha2 0.10.9",
  "sqlx",
@@ -322,7 +402,8 @@ version = "0.7.0"
 dependencies = [
  "acloud-api",
  "acloud-base",
- "acloud-core",
+ "acloud-outbound",
+ "acloud-rights",
  "bytes",
  "ed25519-dalek",
  "futures-util",
@@ -357,8 +438,25 @@ dependencies = [
  "flate2",
  "hayro",
  "image",
+ "rand 0.9.5",
  "thiserror 2.0.21",
  "tokio",
+]
+
+[[package]]
+name = "acloud-rights"
+version = "0.7.0"
+dependencies = [
+ "acloud-base",
+ "acloud-people",
+ "acloud-store",
+ "async-trait",
+ "ipnet",
+ "serde",
+ "serde_json",
+ "sqlx",
+ "thiserror 2.0.21",
+ "tracing",
 ]
 
 [[package]]
@@ -392,6 +490,31 @@ dependencies = [
 ]
 
 [[package]]
+name = "acloud-s3"
+version = "0.7.0"
+dependencies = [
+ "acloud-base",
+ "acloud-files",
+ "acloud-s3",
+ "anyhow",
+ "axum",
+ "blake3",
+ "bytes",
+ "futures-util",
+ "hex",
+ "hmac 0.12.1",
+ "jiff 1.1.1",
+ "percent-encoding",
+ "reqwest",
+ "sha2 0.10.9",
+ "tempfile",
+ "tokio",
+ "tokio-util",
+ "tracing",
+ "url",
+]
+
+[[package]]
 name = "acloud-sandbox"
 version = "0.7.0"
 dependencies = [
@@ -416,6 +539,27 @@ dependencies = [
  "sqlx",
  "tokio",
  "tracing",
+]
+
+[[package]]
+name = "acloud-sso"
+version = "0.7.0"
+dependencies = [
+ "acloud-base",
+ "acloud-outbound",
+ "acloud-people",
+ "axum",
+ "base64 0.23.1",
+ "jsonwebtoken",
+ "p256",
+ "reqwest",
+ "serde",
+ "serde_json",
+ "sha2 0.10.9",
+ "subtle",
+ "thiserror 2.0.21",
+ "tokio",
+ "url",
 ]
 
 [[package]]

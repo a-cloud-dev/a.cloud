@@ -8,7 +8,9 @@ const SHOTS = resolve(import.meta.dirname, '../../../artifacts/ui/elements')
 const WIDTHS = [375, 1440]
 const THEMES = ['light', 'dark']
 const REACH = 11
-const DRAWN: Record<string, string> = { rows: '[data-slot=item]', facts: '[data-slot=section]', tabs: '[role=tab]', table: 'tbody tr[data-row]', timeline: '[role=treegrid] [role=row]', calendar: '[data-occ]', hidden: '[data-slot=item]', block: '[data-app-block]' }
+const ONE_LINE = 2
+const NEAR = 16
+const DRAWN: Record<string, string> = { rows: '[data-slot=item]', facts: '[data-slot=section]', tabs: '[role=tab]', table: 'tbody tr[data-row]', timeline: '[role=treegrid] [role=row]', calendar: '[data-occ]', week: '[data-occ]', 'week-24': '[data-occ]', hidden: '[data-slot=item]', block: '[data-app-block]', rail: '[role=checkbox]', form: '.ProseMirror' }
 
 test.use({ baseURL: BASE })
 
@@ -41,8 +43,8 @@ const reaches = (target: Locator) =>
     })
   }, REACH)
 
-async function faults(page: Page, rules: string[]) {
-  const results = await new AxeBuilder({ page }).withRules(rules).analyze()
+async function faults(page: Page, rules: string[], within = 'body') {
+  const results = await new AxeBuilder({ page }).include(within).withRules(rules).analyze()
   return results.violations.flatMap((violation) => violation.nodes.map((node) => `${violation.id}: ${node.html.slice(0, 120)}`))
 }
 
@@ -99,6 +101,15 @@ for (const [name, rules] of Object.entries(RULES))
       expect(await faults(page, rules)).toEqual([])
     })
 
+for (const clock of ['week', 'week-24'])
+  for (const width of WIDTHS)
+    test(`an entry is spoken with the words and the time it shows: ${clock} at ${width}`, async ({ page }) => {
+      await open(page, clock, width)
+      const entries = page.locator('[data-occ]')
+      expect((await entries.allInnerTexts()).join(' ')).toContain(clock === 'week' ? '9:00 AM' : '09:00')
+      expect(await faults(page, ['label-content-name-mismatch'])).toEqual([])
+    })
+
 test('a row whose marks are all hidden has one line, and what belongs to it stands below', async ({ page }) => {
   await open(page, 'hidden', 375)
   const rows = rowsOf(page, 'Pages')
@@ -151,6 +162,26 @@ async function uncovered(page: Page) {
     }
 }
 
+for (const width of WIDTHS)
+  test(`fields in a row share it and stand on one line, and a text in a form is a field with its label, at ${width}`, async ({ page }) => {
+    await open(page, 'form', width)
+    await page.screenshot({ path: resolve(SHOTS, `form-${width}.png`), fullPage: true })
+    const [start, time] = [await box(page.getByRole('textbox', { name: 'Start' })), await box(page.getByRole('combobox', { name: 'Start time' }))]
+    const notes = await box(page.getByRole('group', { name: 'Notes' }))
+    expect(time.y).toBeCloseTo(start.y, 0)
+    expect(time.x).toBeGreaterThan(start.x + start.width)
+    expect(time.x + time.width).toBeLessThanOrEqual(notes.x + notes.width + 1)
+    for (const [field, button] of [['Notice', 'Remove'], ['Time zone', 'Own zone']] as const) {
+      const [left, right] = [await box(page.locator('[data-slot=field]').filter({ hasText: field })), await box(page.getByRole('button', { name: button }))]
+      expect(Math.abs(left.y + left.height - right.y - right.height)).toBeLessThanOrEqual(ONE_LINE)
+      expect(right.x + right.width).toBeLessThanOrEqual(notes.x + notes.width + 1)
+      expect(right.x - left.x - left.width).toBeLessThanOrEqual(NEAR)
+    }
+    await page.getByRole('textbox', { name: 'Notes' }).fill('Bring gloves')
+    await expect(page.getByText('Add notes')).toHaveCount(0)
+    expect(await faults(page, ['label', 'aria-input-field-name', 'button-name', 'color-contrast'])).toEqual([])
+  })
+
 test('a card lies above the heads of a page', async ({ page }) => {
   await uncovered(page)
 })
@@ -175,3 +206,65 @@ for (const width of WIDTHS)
     await expect(other.locator('[data-slot="notice"]')).toHaveCount(0)
     await page.screenshot({ path: resolve(SHOTS, `arrived-${width}.png`) })
   })
+
+test('the narrow side bar shows calendars as ticks, no month, and nothing reaches over its edge', async ({ page }) => {
+  await open(page, 'rail', 1024)
+  const rail = page.locator('[data-nav="strip"]')
+  await expect(rail.getByRole('checkbox')).toHaveCount(3)
+  await expect(rail.locator('[data-slot="month-picker"]')).toHaveCount(0)
+  await rail.getByRole('checkbox', { name: 'Ferries' }).hover()
+  await expect(page.getByRole('tooltip')).toHaveText('Ferries')
+  await page.screenshot({ path: `${SHOTS}/rail.png`, clip: { x: 0, y: 0, width: 260, height: 420 } })
+  expect(await rail.evaluate((side) => side.scrollWidth - side.clientWidth)).toBe(0)
+  const edge = await box(rail)
+  for (const button of await rail.getByRole('button').all()) {
+    const { x, width } = await box(button)
+    expect(x).toBeGreaterThanOrEqual(edge.x)
+    expect(x + width).toBeLessThanOrEqual(edge.x + edge.width)
+  }
+  await rail.getByRole('button', { name: 'More for Ferries' }).click()
+  await expect(page.getByRole('menuitem', { name: 'Share' })).toBeVisible()
+})
+
+async function movedWhileLoading(page: Page, name: string, width: number, part: RegExp, loaded: string) {
+  let release = () => {}
+  const held = new Promise<void>((resolve) => (release = resolve))
+  await page.route(part, async (route) => {
+    await held
+    await route.continue()
+  })
+  await page.setViewportSize({ width, height: 900 })
+  await page.goto(`/elements.html?case=${name}`, { waitUntil: 'commit' })
+  const below = page.getByText('Below')
+  const before = await box(below)
+  await expect(page.locator(loaded)).toHaveCount(0)
+  release()
+  await expect(page.locator(loaded).first()).toBeVisible()
+  return Math.abs((await box(below)).y - before.y)
+}
+
+for (const width of WIDTHS)
+  test(`a calendar holds its place while it loads, at ${width}`, async ({ page }) => {
+    expect(await movedWhileLoading(page, 'week', width, /assets\/calendar-[^/]*\.js/, '[data-occ]')).toBe(0)
+  })
+
+for (const name of ['comment', 'description', 'undescribed', 'composer'])
+  for (const width of WIDTHS)
+    test(`formatted text holds its place while it loads: ${name} at ${width}`, async ({ page }) => {
+      expect(await movedWhileLoading(page, name, width, /richtext[^/]*\.js/i, '.ProseMirror, button')).toBeLessThanOrEqual(2)
+    })
+
+test('the wheel turns the month once for a movement, and only when the page has nothing left to scroll', async ({ page }) => {
+  await open(page, 'calendar', 1440)
+  const shown = (name: string) => expect(page.getByRole('grid', { name })).toBeVisible()
+  await page.locator('[data-occ]').first().hover()
+  for (const _ of [1, 2, 3, 4]) await page.mouse.wheel(0, 60)
+  await shown('February 2027')
+
+  await page.setViewportSize({ width: 1440, height: 300 })
+  await page.waitForTimeout(400)
+  await page.mouse.move(700, 150)
+  await page.mouse.wheel(0, 120)
+  await expect.poll(() => page.evaluate(() => scrollY)).toBeGreaterThan(0)
+  await shown('February 2027')
+})

@@ -27,8 +27,8 @@ mod sealed;
 mod tidy;
 
 pub use child::{compile_package, compiler_program};
-pub use preparing::Waits;
 use preparing::{Found, Preparations, Work};
+pub use preparing::{Waits, Wanted};
 use refused::Refused;
 use sealed::{Refusal, Subject};
 use tidy::InUse;
@@ -37,7 +37,6 @@ use crate::error::Error;
 
 const PURPOSE: &str = "a.cloud 2026-12-26 ready-made machine code of apps";
 const ONLY_THE_SERVER: u32 = 0o700;
-const AT_THE_SAME_TIME: usize = 2;
 
 #[derive(Clone)]
 pub struct ReadyApps {
@@ -171,7 +170,7 @@ pub(crate) struct Shelf {
     in_use: Mutex<InUse>,
     refused: Refused,
     harmless: Mutex<HashSet<Hash>>,
-    preparations: Mutex<Preparations>,
+    preparations: Preparations,
     turns: Semaphore,
     ended: AtomicU64,
     problem: Mutex<Option<String>>,
@@ -198,8 +197,8 @@ impl Shelf {
             in_use: Mutex::default(),
             refused: Refused::default(),
             harmless: Mutex::default(),
-            preparations: Mutex::default(),
-            turns: Semaphore::new(AT_THE_SAME_TIME),
+            preparations: Preparations::default(),
+            turns: preparing::turns(),
             ended: AtomicU64::default(),
             is_off: AtomicBool::new(problem.is_some()),
             problem: Mutex::new(problem),
@@ -232,9 +231,12 @@ impl Shelf {
             engine: self.identity,
             package: blake3::hash(package),
         };
-        self.refused.require_absent(&subject.package)?;
+        if until.is_none() {
+            self.refused.forget(&subject.package);
+        }
         let mut found = self.find(subject).await;
         if !matches!(found, Found::Ready(_)) && !self.is_harmless(&subject.package) {
+            self.refused.require_absent(&subject.package)?;
             let work = Work {
                 subject,
                 package: package.clone(),
@@ -244,6 +246,9 @@ impl Shelf {
             self.prepared(work, until).await?;
             if is_stored {
                 found = self.find(subject).await;
+            }
+            if matches!(found, Found::Absent) && !self.is_harmless(&subject.package) {
+                return Err(preparing::not_now());
             }
         }
         let Found::Ready(mapped) = found else {

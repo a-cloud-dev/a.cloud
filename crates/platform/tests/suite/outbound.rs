@@ -1,6 +1,6 @@
 use std::time::Duration;
 
-use acloud_core::net::is_public;
+use acloud_base::net::is_public;
 use acloud_platform::Outbound;
 
 use crate::capture::Captured;
@@ -59,6 +59,8 @@ async fn only_https_to_declared_and_approved_names_on_the_port_is_sent() {
         format!("https://127.0.0.1:{port}/"),
         format!("https://[::1]:{port}/"),
         format!("https://2130706433:{port}/"),
+        format!("https://[::ffff:127.0.0.1]:{port}/"),
+        format!("https://[64:ff9b::7f00:1]:{port}/"),
         format!("https://someone@api.example.test:{port}/"),
         "https://api.example.test/".to_owned(),
         web.url("evil.example.test", "/"),
@@ -121,6 +123,8 @@ async fn every_redirect_is_checked_again() {
         (web.url("private.example.test", "/"), "err:denied:"),
         (web.url("ungranted.example.test", "/"), "err:denied:"),
         (format!("https://127.0.0.1:{port}/"), "err:denied:"),
+        (format!("https://[::1]:{port}/"), "err:denied:"),
+        (format!("https://[::ffff:127.0.0.1]:{port}/"), "err:denied:"),
         (
             format!("http://api.example.test:{port}/"),
             "err:invalid:only https",
@@ -130,7 +134,7 @@ async fn every_redirect_is_checked_again() {
         let url = web.url("api.example.test", &format!("/redirect?{to}"));
         assert_eq!(get(&env, &url, &[]).await, refused, "{to}");
     }
-    assert_eq!(web.seen().len(), 5);
+    assert_eq!(web.seen().len(), 7);
     let around = web.url("api.example.test", "/redirect?/redirect?/items");
     assert_eq!(get(&env, &around, &[]).await, "ok:200|hello");
     let endless = "/redirect?".repeat(7);

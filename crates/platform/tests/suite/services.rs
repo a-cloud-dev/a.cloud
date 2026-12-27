@@ -1,9 +1,10 @@
+use acloud_apps::ComponentGrant;
+use acloud_apps::settings::SettingValue;
 use acloud_base::Ask;
 use acloud_base::audit::Filter;
 use acloud_base::audit::search;
-use acloud_core::capabilities::SettingValue;
 use acloud_core::iam::By;
-use acloud_core::plugins::ComponentGrant;
+use acloud_core::testing::committed;
 use acloud_core::testing::plugin_store::redeclare_default;
 use acloud_runtime::{Error, FaultKind};
 
@@ -151,17 +152,21 @@ async fn a_revoked_grant_holds_on_the_next_call_and_is_audited() {
     let env = Env::new().await;
     assert_eq!(env.notes(&[&["get", "label"]]).await, ["ok:none"]);
     let grant = ComponentGrant {
-        scope: SCOPE,
         plugin: NOTES,
         capability: "acloud:platform/config",
         resource: None,
     };
-    env.cloud
-        .plugins
-        .permissions
-        .revoke(&grant, &By::System("test"))
+    committed(&env.cloud, async |tx| {
+        acloud_apps::permit(
+            tx,
+            SCOPE,
+            acloud_apps::Change::Revoke(grant),
+            &By::System("test"),
+        )
         .await
-        .unwrap();
+    })
+    .await
+    .unwrap();
 
     let lines = env.notes(&[&["get", "label"], &["whoami"]]).await;
 

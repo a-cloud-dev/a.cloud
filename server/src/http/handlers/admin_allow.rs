@@ -1,10 +1,10 @@
 use acloud_api::{StoreRefusal, StoreRefusalKind};
+use acloud_apps::{
+    ComponentEdge, ComponentGrant, ComponentSubscription, Cutover, DEFAULT_COMPONENT_SCOPE,
+    Generation, InstalledComponent, Which,
+};
 use acloud_base::Error;
 use acloud_core::Cloud;
-use acloud_core::plugins::{
-    ComponentEdge, ComponentGrant, ComponentSubscription, Cutover, DEFAULT_COMPONENT_SCOPE,
-    Generation, InstalledComponent,
-};
 use acloud_plugins::unversioned;
 use laravel::prelude::*;
 use laravel::validation::ValidRequest;
@@ -13,7 +13,7 @@ use crate::http::handlers::admin_component_views as views;
 use crate::http::{Failure, Result};
 use crate::services::component_runtime::{ComponentRuntime, Switch, Target};
 use crate::support::Account;
-use crate::support::by::Operator;
+use crate::support::by::{self, Operator};
 
 #[laravel::input]
 #[validate(authenticated)]
@@ -35,15 +35,16 @@ pub(crate) async fn allow(
     input: ValidRequest<AllowInput>,
 ) -> Result<Redirect> {
     let (input, arrived) = input.into_parts();
-    let operator = Operator::arrived(&account, &arrived);
+    let operator = by::operator(&account, &arrived);
     let refusal = refusal(input)?;
-    let active = cloud
-        .plugins
-        .generations
-        .active(DEFAULT_COMPONENT_SCOPE)
-        .await?
-        .ok_or(Error::NotFound)?;
-    let rows = cloud.plugins.inventory.components().await?;
+    let active = acloud_apps::generation(
+        &mut *cloud.connection().await?,
+        DEFAULT_COMPONENT_SCOPE,
+        Which::Active,
+    )
+    .await?
+    .ok_or(Error::NotFound)?;
+    let rows = acloud_apps::releases(&mut *cloud.connection().await?).await?;
     let current = member(&active, &rows, &id)?;
     match refusal.kind {
         StoreRefusalKind::Permission => permission(&cloud, current, &refusal, &operator).await?,
@@ -91,17 +92,20 @@ async fn permission(
     operator: &Operator,
 ) -> Result<()> {
     let grant = ComponentGrant {
-        scope: DEFAULT_COMPONENT_SCOPE,
         plugin: &current.plugin,
         capability: &refusal.subject,
         resource: Some(refusal.object.as_str()).filter(|found| !found.is_empty()),
     };
-    cloud
-        .plugins
-        .permissions
-        .grant(&grant, &current.digest, &operator.by(cloud))
-        .await
-        .map_err(views::component_failure)
+    let mut tx = cloud.base.begin();
+    acloud_apps::permit(
+        &mut tx,
+        DEFAULT_COMPONENT_SCOPE,
+        acloud_apps::Change::Grant(grant, &current.digest),
+        &operator.by(cloud),
+    )
+    .await
+    .map_err(views::component_failure)?;
+    Ok(tx.commit().await?)
 }
 
 async fn event(
@@ -120,12 +124,16 @@ async fn event(
         sender: None,
         undeclared: false,
     };
-    cloud
-        .plugins
-        .permissions
-        .subscribe(DEFAULT_COMPONENT_SCOPE, &subscription, &operator.by(cloud))
-        .await
-        .map_err(views::component_failure)
+    let mut tx = cloud.base.begin();
+    acloud_apps::hear(
+        &mut tx,
+        DEFAULT_COMPONENT_SCOPE,
+        &subscription,
+        &operator.by(cloud),
+    )
+    .await
+    .map_err(views::component_failure)?;
+    Ok(tx.commit().await?)
 }
 
 async fn connection(
@@ -147,27 +155,32 @@ async fn connection(
         provider: provider.plugin.clone(),
         provider_digest: provider.digest.clone(),
     };
-    cloud
-        .plugins
-        .permissions
-        .approve(DEFAULT_COMPONENT_SCOPE, &edge, true, &operator.by(cloud))
-        .await
-        .map_err(views::component_failure)
+    let mut tx = cloud.base.begin();
+    acloud_apps::permit(
+        &mut tx,
+        DEFAULT_COMPONENT_SCOPE,
+        acloud_apps::Change::Connect(&edge),
+        &operator.by(cloud),
+    )
+    .await
+    .map_err(views::component_failure)?;
+    Ok(tx.commit().await?)
 }
 
 async fn reactivate(
     cloud: &Cloud,
     runtime: &ComponentRuntime,
-    members: Vec<acloud_core::plugins::ArtifactRef>,
+    members: Vec<acloud_apps::ArtifactRef>,
     operator: Operator,
 ) -> Result<()> {
     let switch = Switch {
         target: Target::Artifacts(members),
-        expected_revision: cloud
-            .plugins
-            .generations
-            .revision(DEFAULT_COMPONENT_SCOPE)
-            .await?,
+        expected_revision: acloud_apps::standing(
+            &mut *cloud.connection().await?,
+            DEFAULT_COMPONENT_SCOPE,
+        )
+        .await?
+        .revision,
         cutover: Cutover::Drain,
         operator,
     };

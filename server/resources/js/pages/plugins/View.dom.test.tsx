@@ -103,3 +103,14 @@ test('everybody else is sent to their administrator', async () => {
   expect(holder.textContent).not.toMatch(/try again/i)
   expect(holder.querySelector('a, button')).toBeNull()
 })
+
+test('an app that could not be started leads an administrator to the App Store and speaks of no update', async () => {
+  installed.apps = [{ id: 'notes', name: 'Notes' }]
+  installed.isAdmin = true
+  const holder = await draw({ refused: 'notes' })
+
+  expect(holder.querySelector('h2')?.textContent).toBe('Notes could not be started')
+  expect(holder.textContent).toContain('You can try again in the App Store.')
+  expect(holder.textContent).not.toMatch(/needs an update/i)
+  expect(holder.querySelector('a[href="/admin/apps/notes"]')?.textContent).toBe('Open in the App Store')
+})

@@ -1,15 +1,16 @@
+use acloud_apps::ComponentGrant;
 use acloud_base::rights::noting_rights;
-use acloud_core::capabilities::{
-    CapabilityError, Grantee, LiveSubject, PeopleAsked, Principal, Resource, Watcher,
-};
 use acloud_core::iam::By;
 use acloud_core::iam::{Condition, Effect, RuleFields};
-use acloud_core::plugins::ComponentGrant;
+use acloud_core::testing::committed;
 use acloud_core::testing::rights::raising_tables;
+use acloud_rights::resources::{Grantee, LiveSubject, PeopleAsked, Resource, Watcher};
+use acloud_rights::{Error as CapabilityError, Principal};
 
 use crate::everyone::set_disabled;
 use crate::harness::{Env, NOTES, SCOPE, user};
 use crate::lists::acting;
+use crate::switching::turn;
 
 const RAISING_TABLES: [&str; 17] = [
     "app_tokens",
@@ -305,18 +306,24 @@ async fn every_write_of_a_right_is_noted_for_the_answer_to_wait_for() {
     let env = Env::new().await;
     let third = user(&env.cloud, "carol", "Carol", false).await;
     let grant = ComponentGrant {
-        scope: SCOPE,
         plugin: NOTES,
         capability: "acloud:platform/config",
         resource: None,
     };
-    let plugins = &env.cloud.plugins;
 
     let (_, disabled) = noting_rights(set_disabled(&env, true)).await;
     let (_, ruled) = noting_rights(deny(&env, env.bob, "read")).await;
-    let (_, revoked) = noting_rights(plugins.permissions.revoke(&grant, &By::System("test"))).await;
-    let (_, switched) =
-        noting_rights(plugins.installer.want(NOTES, false, &By::System("test"))).await;
+    let (_, revoked) = noting_rights(committed(&env.cloud, async |tx| {
+        acloud_apps::permit(
+            tx,
+            SCOPE,
+            acloud_apps::Change::Revoke(grant),
+            &By::System("test"),
+        )
+        .await
+    }))
+    .await;
+    let (_, switched) = noting_rights(turn(&env.cloud, NOTES, false)).await;
     let (_, password) = noting_rights(env.cloud.users.change_password(
         third,
         "another-test-password-8".to_owned(),

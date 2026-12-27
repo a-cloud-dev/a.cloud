@@ -1,0 +1,82 @@
+use std::sync::Arc;
+
+use acloud_base::rights::{Kept, Proof};
+use sqlx::PgPool;
+
+use super::claims::ServedPath;
+
+const PATHS: &str = include_str!("../sql/served_paths.sql");
+const COMPLIANCE: &str = include_str!("../sql/compliance_words.sql");
+
+#[derive(Debug, Default)]
+pub struct ServedTable {
+    pub paths: Vec<ServedPath>,
+    pub compliance: Vec<String>,
+}
+
+#[derive(Debug)]
+struct Loaded {
+    scope: String,
+    table: Arc<ServedTable>,
+}
+
+impl ServedTable {
+    #[must_use]
+    pub fn find(&self, path: &str) -> Option<&ServedPath> {
+        self.paths
+            .iter()
+            .filter(|served| {
+                path.strip_prefix(&served.claim)
+                    .is_some_and(|rest| rest.is_empty() || rest.starts_with('/'))
+            })
+            .max_by_key(|served| served.claim.len())
+    }
+}
+
+#[derive(Clone)]
+pub struct Served {
+    db: PgPool,
+    served: Kept<Loaded>,
+}
+
+impl Served {
+    #[must_use]
+    pub fn new(db: PgPool, proof: Proof) -> Self {
+        Self {
+            db,
+            served: Kept::under(proof),
+        }
+    }
+
+    pub async fn table(&self, scope: &str) -> acloud_base::Result<Arc<ServedTable>> {
+        let held = self
+            .served
+            .current()
+            .filter(|held| held.scope == scope)
+            .map(|held| held.table.clone());
+        match held {
+            Some(table) => Ok(table),
+            None => self.fresh(scope).await,
+        }
+    }
+
+    pub async fn fresh(&self, scope: &str) -> acloud_base::Result<Arc<ServedTable>> {
+        let asked = self.served.moment();
+        let table = Arc::new(ServedTable {
+            paths: sqlx::query_as(PATHS)
+                .bind(scope)
+                .fetch_all(&self.db)
+                .await?,
+            compliance: sqlx::query_scalar(COMPLIANCE)
+                .bind(scope)
+                .fetch_all(&self.db)
+                .await?,
+        });
+        let loaded = Loaded {
+            scope: scope.to_owned(),
+            table: table.clone(),
+        };
+        self.served.keep(asked, &Arc::new(loaded));
+        Ok(table)
+    }
+}

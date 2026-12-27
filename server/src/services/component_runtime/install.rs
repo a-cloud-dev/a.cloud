@@ -1,10 +1,14 @@
 use std::sync::Arc;
 
-use acloud_core::plugins::{
+use acloud_apps::{
     ArtifactRef, ComponentArtifact, ComponentEdge, ComponentError, ComponentImport,
-    ComponentInstall, ComponentPage, ComponentStaging, ComponentSubscription, Cutover,
-    DEFAULT_COMPONENT_SCOPE, Generation, PluginArtwork, RequestedCapability,
+    ComponentInstall, ComponentPage, ComponentPlan, ComponentStaging, ComponentSubscription,
+    Cutover, DEFAULT_COMPONENT_SCOPE, Generation, PluginArtwork, RequestedCapability, Returned,
+    Schema, prepare,
 };
+use acloud_base::Tx;
+use acloud_core::iam::By;
+use acloud_mail::fail_overdue;
 use acloud_store::Migration;
 use bytes::Bytes;
 use futures_util::stream;
@@ -14,8 +18,8 @@ use super::engine::Engine;
 use super::failure::RuntimeFailure;
 use super::generations::Serving;
 use super::platform::SchemaFailure;
-use crate::services::store::precompressed;
 use crate::support::by::Operator;
+use crate::support::precompressed::precompressed;
 
 pub(crate) struct AppInstall {
     pub(crate) plugin: String,
@@ -80,13 +84,11 @@ fn requested(app: &AppInstall) -> Vec<RequestedCapability<'_>> {
 impl Engine {
     pub(super) async fn install_app(&self, app: AppInstall) -> Result<Generation, RuntimeFailure> {
         let app = compressed(app).await?;
-        let _switching = self.switching.lock().await;
         let blob_hash = app.code.hash();
         let capabilities = requested(&app);
         let artwork = described(&app);
-        let plugins = &self.cloud.plugins;
         let by = app.operator.by(&self.cloud);
-        let known = plugins.inventory.plugins().await?;
+        let known = acloud_apps::installed(&mut *self.cloud.connection().await?).await?;
         let is_first = !known.iter().any(|known| known.id == app.plugin);
         let install = ComponentInstall {
             scope: DEFAULT_COMPONENT_SCOPE,
@@ -100,26 +102,15 @@ impl Engine {
             cutover: Cutover::Drain,
             turn_on: app.turn_on || is_first,
         };
-        let planned = plugins.installer.plan(&install, &by).await?;
-        let number = plugins
-            .generations
-            .active_number(DEFAULT_COMPONENT_SCOPE)
-            .await?
-            .unwrap_or(0)
-            + 1;
+        let planned = acloud_apps::plan(&self.cloud.base, &install, &by).await?;
+        let number = self.next_number().await?;
         let new = ArtifactRef::new(app.plugin.clone(), app.digest.clone());
         let unstored = app.unstored().map(|bytes| (&new, bytes));
         let prepared = self.prepare(number, &planned.graph, unstored).await?;
-        let first = is_first.then_some(&install.staging);
-        let ready = self.ready(&app, first).await;
-        let outcome = match self.with_parts(ready, &prepared).await {
-            Ok(()) => plugins
-                .installer
-                .install(&install, &planned, &by)
-                .await
-                .map_err(RuntimeFailure::from),
-            Err(error) => Err(error),
-        };
+        let _switching = self.switching.lock().await;
+        let outcome = self
+            .carried_out(&app, (&install, &planned), &prepared, is_first)
+            .await;
         match outcome {
             Ok(generation) if generation.generation == number => {
                 self.install(prepared);
@@ -132,13 +123,35 @@ impl Engine {
         }
     }
 
-    async fn with_parts(
+    async fn carried_out(
         &self,
-        ready: Result<(), RuntimeFailure>,
+        app: &AppInstall,
+        (install, planned): (&ComponentInstall<'_>, &ComponentPlan),
         prepared: &Serving,
-    ) -> Result<(), RuntimeFailure> {
-        ready?;
-        self.try_new_parts(prepared).await
+        is_first: bool,
+    ) -> Result<Generation, RuntimeFailure> {
+        let by = app.operator.by(&self.cloud);
+        let again = acloud_apps::plan(&self.cloud.base, install, &by).await?;
+        let is_same = again.graph == planned.graph;
+        self.require_unchanged(prepared.number, is_same, install.expected_revision)
+            .await?;
+        self.ready(app, is_first.then_some(&install.staging))
+            .await?;
+        self.try_new_parts(prepared).await?;
+        self.stored(install, planned, &by).await
+    }
+
+    async fn stored(
+        &self,
+        install: &ComponentInstall<'_>,
+        planned: &ComponentPlan,
+        by: &By<'_>,
+    ) -> Result<Generation, RuntimeFailure> {
+        let mut tx = self.cloud.base.begin();
+        let (generation, returned) = acloud_apps::install(&mut tx, install, planned, by).await?;
+        settle(&mut tx, &returned).await?;
+        tx.commit().await?;
+        Ok(generation)
     }
 
     async fn ready(
@@ -146,39 +159,31 @@ impl Engine {
         app: &AppInstall,
         first: Option<&ComponentStaging<'_>>,
     ) -> Result<(), RuntimeFailure> {
-        let sql = &self.services.sql;
-        let schema = |error| SchemaFailure {
-            plugin: app.plugin.clone(),
-            error,
+        let schema = match (&app.code, first) {
+            (Code::New(_), None) => Schema::Package {
+                manifest: &app.manifest,
+                migrations: &app.migrations,
+            },
+            _ => Schema::Staged {
+                digest: &app.digest,
+            },
         };
-        match (&app.code, first) {
-            (Code::New(_), Some(staging)) => {
-                self.keep(app).await?;
-                self.stage(staging, &app.operator).await?;
-                self.cloud
-                    .plugins
-                    .installer
-                    .prepare_release_store(sql, &app.plugin, &app.digest)
-                    .await
-                    .map_err(schema)?;
-                return Ok(());
-            }
-            (Code::New(_), None) => {
-                self.cloud
-                    .plugins
-                    .installer
-                    .prepare_package_store(sql, &app.plugin, &app.manifest, &app.migrations)
-                    .await
-            }
-            (Code::Stored(_), _) => {
-                self.cloud
-                    .plugins
-                    .installer
-                    .prepare_release_store(sql, &app.plugin, &app.digest)
-                    .await
-            }
+        let staging = first.filter(|_| matches!(app.code, Code::New(_)));
+        if let Some(staging) = staging {
+            self.keep(app).await?;
+            self.stage(staging, &app.operator).await?;
         }
-        .map_err(schema)?;
+        let by = app.operator.by(&self.cloud);
+        let wanted = (app.plugin.as_str(), schema);
+        prepare(&self.services.sql, &self.cloud.base, wanted, &by)
+            .await
+            .map_err(|error| SchemaFailure {
+                plugin: app.plugin.clone(),
+                error,
+            })?;
+        if staging.is_some() {
+            return Ok(());
+        }
         self.keep(app).await
     }
 
@@ -188,9 +193,12 @@ impl Engine {
         operator: &Operator,
     ) -> Result<(), RuntimeFailure> {
         let by = operator.by(&self.cloud);
-        match self.cloud.plugins.installer.stage(staging, &by).await {
-            Ok(true) => Ok(()),
-            Ok(false) => Err(ComponentError::AdmissionRefused.into()),
+        let mut tx = self.cloud.base.begin();
+        match acloud_apps::stage(&mut tx, staging, &by).await {
+            Ok(returned) => {
+                settle(&mut tx, &returned).await?;
+                Ok(tx.commit().await?)
+            }
             Err(ComponentError::Core(error)) if error.is_unique_violation() => Ok(()),
             Err(error) => Err(error.into()),
         }
@@ -208,6 +216,13 @@ impl Engine {
         }
         Ok(())
     }
+}
+
+async fn settle(tx: &mut Tx, returned: &Returned) -> Result<(), RuntimeFailure> {
+    if let Some(app) = returned.app() {
+        fail_overdue(tx.conn().await?, app).await?;
+    }
+    Ok(())
 }
 
 async fn compressed(mut app: AppInstall) -> Result<AppInstall, RuntimeFailure> {

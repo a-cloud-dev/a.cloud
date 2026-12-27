@@ -14,7 +14,7 @@ type Extra = 'DropArea' | 'FileField' | 'Image' | 'FileLink' | 'WhenVisible' | '
 
 function RemoteHotkey({ session, node }: PartProps<'Hotkey'>) {
   const { keys, label } = node.props
-  useRegisterHotkeys([{ id: `plugin:${session.plugin.id}:${node.id}`, keys, label, group: session.plugin.name, global: keys.startsWith('mod+'), run: () => void session.emit(node.id, 'press', null) }])
+  useRegisterHotkeys([{ id: `plugin:${session.plugin.id}:${node.id}`, keys, label, group: session.plugin.name, global: keys.startsWith('mod+') && !keys.endsWith('+z'), run: () => void session.emit(node.id, 'press', null) }])
   return null
 }
 

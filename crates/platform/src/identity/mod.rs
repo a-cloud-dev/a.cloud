@@ -1,4 +1,6 @@
-use acloud_core::capabilities::{Actor, ActorKind, Host, Person, identity};
+use crate::Host;
+use acloud_rights::identity;
+use acloud_rights::identity::{Actor, ActorKind, Person};
 use acloud_runtime::Val;
 use async_trait::async_trait;
 

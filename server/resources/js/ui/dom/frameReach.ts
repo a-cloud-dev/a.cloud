@@ -58,6 +58,14 @@ export function offerFocus(frame: HTMLIFrameElement, focused: () => void, tries 
 export const wasClickedIn = (frame: Element): boolean =>
   navigator.userActivation?.isActive === true && document.activeElement === frame && isInFront(frame)
 
+const FOCUS_ARRIVES_MS = 50
+
+export function whenClickedIn(frame: Element, tries = TRIES): Promise<boolean> {
+  if (wasClickedIn(frame)) return Promise.resolve(true)
+  if (tries === 0 || !isInFront(frame)) return Promise.resolve(false)
+  return new Promise((resolve) => later(() => resolve(whenClickedIn(frame, tries - 1)), FOCUS_ARRIVES_MS))
+}
+
 function follow(href: string, set: (link: HTMLAnchorElement) => void): void {
   const link = document.createElement('a')
   link.href = href

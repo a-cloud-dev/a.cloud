@@ -63,7 +63,7 @@ async fn nextcloud_clients_switched_off_on_one_server_are_off_on_the_other(db: P
     let w = world(db.clone());
     let data = tempfile::tempdir().unwrap();
     let other = Cloud::with_pool(db.clone(), data.path()).unwrap();
-    let rights = other.plugins.rights();
+    let rights = other.rights();
     until(async || rights.leased_revision().is_some()).await;
     let root = admin(&w, &db).await;
     assert!(other.instance.nextcloud_clients().await.unwrap());

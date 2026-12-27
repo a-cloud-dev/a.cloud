@@ -1,5 +1,6 @@
+use acloud_outbound::Client;
 use reqwest::header::{IF_NONE_MATCH, LOCATION};
-use reqwest::{Client, Response, StatusCode};
+use reqwest::{Method, Response, StatusCode};
 use url::Url;
 
 use crate::error::{PluginError, Result};
@@ -10,7 +11,6 @@ const MAX_REDIRECTS: usize = 3;
 pub(super) struct Transport {
     pub(super) origin: Client,
     pub(super) public: Client,
-    pub(super) is_public: fn(&str) -> bool,
 }
 
 impl Transport {
@@ -25,14 +25,12 @@ impl Transport {
         for _ in 0..=MAX_REDIRECTS {
             let client = if next.origin() == home {
                 &self.origin
-            } else if (self.is_public)(next.as_str()) {
-                &self.public
             } else {
-                return Err(failed(
-                    "an address points outside the registry and is not public",
-                ));
+                &self.public
             };
-            let mut request = client.get(next.clone());
+            let mut request = client
+                .request(Method::GET, next.as_str())
+                .map_err(|_| failed("an address points outside the registry and is not public"))?;
             if let Some(etag) = etag {
                 request = request.header(IF_NONE_MATCH, etag);
             }

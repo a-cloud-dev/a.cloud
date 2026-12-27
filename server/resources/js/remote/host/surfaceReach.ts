@@ -1,4 +1,4 @@
-import { focusFrame, offerFocus, openOutside, saveBytes, saveToDevice, wasClickedIn } from '@/ui/dom/frameReach'
+import { focusFrame, offerFocus, openOutside, saveBytes, saveToDevice, wasClickedIn, whenClickedIn } from '@/ui/dom/frameReach'
 
 type Reached = { frame: () => HTMLIFrameElement | null; focused: () => void; fileUrl: (name: string) => string }
 
@@ -8,6 +8,10 @@ export function surfaceReach({ frame, focused, fileUrl }: Reached) {
     if (!shown || !wasClickedIn(shown)) throw new Error('only right after a click or key press in the surface')
   }
   return {
+    clickArrived: async () => {
+      const shown = frame()
+      if (!shown || !(await whenClickedIn(shown))) throw new Error('only right after a click or key press in the surface')
+    },
     focus: () => {
       const shown = frame()
       if (shown) focusFrame(shown, focused)

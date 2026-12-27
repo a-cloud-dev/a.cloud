@@ -1,12 +1,12 @@
-use acloud_core::iam::By;
 use std::time::Duration;
 
 use acloud_core::Cloud;
-use acloud_core::access::{ExposurePolicy, OutsideUi, TargetKind};
+use acloud_rights::zones::{ExposurePolicy, OutsideUi, TargetKind};
 use laravel::testing::prelude::*;
 use serde_json::{Value, json};
 
 use crate::component_http::live::{Editing, following};
+use crate::support;
 
 const QUIET: Duration = Duration::from_millis(600);
 const SOON: Duration = Duration::from_secs(5);
@@ -103,11 +103,7 @@ async fn the_shell_learns_nothing_on_the_page_of_an_app_that_is_closed() {
         mask_metadata: false,
         allow_cross_zone_write_only: false,
     };
-    let saved = cloud
-        .access
-        .save_policies(&By::System("test"), &[only_admins])
-        .await;
-    saved.expect("a policy");
+    support::save_policies(&cloud, &[only_admins]).await;
 
     let (closed, props) = reload(&editing, "vpn", "notifications").await;
     assert!(closed >= 400, "{closed}");

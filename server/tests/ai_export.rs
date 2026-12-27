@@ -2,9 +2,8 @@
 
 use crate::support;
 use acloud_core::Cloud;
-use acloud_core::access::{ExposurePolicy, OutsideUi, TargetKind};
-use acloud_core::iam::By;
 use acloud_core::testing::settings::store;
+use acloud_rights::zones::{ExposurePolicy, OutsideUi, TargetKind};
 use laravel::testing::prelude::*;
 use serde_json::json;
 
@@ -24,11 +23,7 @@ async fn save_policy(cloud: &Cloud, policy: ExposurePolicy) {
     let mut policies: Vec<ExposurePolicy> = snapshot.policies.values().cloned().collect();
     policies.retain(|p| !(p.target_kind == policy.target_kind && p.target_id == policy.target_id));
     policies.push(policy);
-    cloud
-        .access
-        .save_policies(&By::System("test"), &policies)
-        .await
-        .expect("policies");
+    support::save_policies(cloud, &policies).await;
 }
 
 #[laravel::test(app = test_app)]

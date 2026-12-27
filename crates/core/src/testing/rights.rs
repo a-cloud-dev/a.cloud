@@ -1,5 +1,6 @@
 use std::time::Duration;
 
+use acloud_rights::is_known_capability;
 use sqlx::{Connection, PgConnection, PgExecutor, PgPool};
 
 use crate::Result;
@@ -111,4 +112,27 @@ pub async fn raising_tables<'e>(db: impl PgExecutor<'e>) -> Result<Vec<String>> 
     )
     .fetch_all(db)
     .await?)
+}
+
+const HOLDS: &str = include_str!("holds_capability.sql");
+
+pub async fn holds(
+    c: &mut PgConnection,
+    scope: &str,
+    generation: i64,
+    plugin: &str,
+    capability: &str,
+    resource: Option<&str>,
+) -> Result<bool> {
+    if !is_known_capability(capability) {
+        return Ok(false);
+    }
+    Ok(sqlx::query_scalar(HOLDS)
+        .bind(scope)
+        .bind(generation)
+        .bind(plugin)
+        .bind(capability)
+        .bind(resource.unwrap_or_default())
+        .fetch_one(c)
+        .await?)
 }

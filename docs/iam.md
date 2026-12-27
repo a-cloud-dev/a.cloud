@@ -20,15 +20,15 @@ Status: **iam** goes through `Iam`. **mapped** is described in section 3 and kee
 | --- | --- | --- | --- |
 | site | Administrator flag (`users.is_admin`) | `migrations/0001_core.sql`, `server/src/http/middleware/admin_only.rs` | iam (site role `admin`, `iam.manage`); the `/admin` middleware stays as the HTTP gate |
 | site | First administrator only while no user exists | `crates/core/src/users.rs` | open, bootstrap, not a permission |
-| site | OCS admin only | `server/src/http/handlers/nextcloud/groupfolders.rs`, `nextcloud/user.rs` | open |
+| site | OCS admin only | `crates/nextcloud/src/handlers/groupfolders.rs`, `crates/nextcloud/src/handlers/user.rs` | open |
 | files | Permission bits READ, UPDATE, CREATE, DELETE, SHARE on a node, effective rights from ownership, shares and team folders | `crates/files/src/entry.rs`, `migrations/0004_effective_rights.sql` | iam for every locked write path (`held::load` in `crates/files`), and in every read of `crates/files` that returns entries (`seen::lensed`): the entry's permission bits are what the rules leave, so buttons the rules forbid do not show |
 | files | Move, copy and trash need rights on both sides | `crates/files/src/write/relocate.rs`, `crates/files/src/trash.rs` | mapped |
 | files | A share cannot exceed the permissions its creator holds | `crates/files/src/shares/write.rs`, `shares/ending.rs` | iam: the ceiling is what the grant holds and the rules leave, and sharing needs READ |
 | files | Create a public link, and open one | `crates/files/src/shares/policy.rs` `require_link`, `shares/link.rs` `open` | iam (`files.share.link`). Opening evaluates the link's creator, so a rule that turns external sharing off, or bars a guest group, also closes the links that already exist (they answer not found) |
-| files | Share with another server (OCS share types 6 and 9) | `server/src/http/handlers/nextcloud/shares.rs` | iam (`files.share.federated`). No federation transport exists yet, so the rule only decides between 403 and the unknown-type answer |
-| files | Team folders: access is shares to groups, so it is the file bits above; purge needs the account to be deleted | `crates/core/src/teams/write.rs` | iam through the file bits; the purge condition is a lifecycle rule, not a permission |
+| files | Share with another server (OCS share types 6 and 9) | `crates/nextcloud/src/handlers/shares.rs` | iam (`files.share.federated`). No federation transport exists yet, so the rule only decides between 403 and the unknown-type answer |
+| files | Team folders: access is shares to groups, so it is the file bits above; purge needs the account to be deleted | `crates/files/src/teams.rs` | iam through the file bits; the purge condition is a lifecycle rule, not a permission |
 | files | Locks held by someone else | `crates/core/src/locks.rs` | open, not a permission |
-| plugins | Resources of a plugin: owner, shares, rules | `crates/core/src/iam/plugin/` | iam, see `docs/platform-2/access.md` |
+| plugins | Resources of a plugin: owner, shares, rules | `crates/rights/src/` | iam, see `docs/platform-2/access.md` |
 
 ## 2. Model
 

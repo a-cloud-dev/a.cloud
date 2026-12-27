@@ -27,6 +27,10 @@ title = "An action or a form sent after the sign-in has ended says so and leads 
 status = "done"
 endpoints = []
 tests = [
+  "server/tests/sign_in_return.rs::what_a_page_loads_by_itself_with_an_ended_sign_in_is_refused_without_a_cookie",
+  "server/tests/sign_in_return.rs::a_form_sent_with_an_ended_sign_in_is_refused_every_time_and_changes_nothing",
+  "server/tests/sign_in_return.rs::two_tabs_with_an_ended_sign_in_each_lead_to_a_page_that_was_asked_for",
+  "server/tests/sign_in_return.rs::the_page_after_the_sign_in_is_always_a_path_of_ours",
   "server/tests/sign_in_return.rs::a_guest_who_sends_a_form_of_a_page_is_refused_instead_of_led_away",
   "server/resources/js/http/signedOut.dom.test.tsx::an action sent after the sign-in ended tells the page, any other refusal does not",
   "server/resources/e2e/account.spec.ts::a page whose sign-in was ended on another device leads to the sign-in and back, and keeps what was typed",
@@ -108,7 +112,7 @@ area = "sync clients"
 title = "Upload large files in chunks"
 status = "done"
 endpoints = ["MKCOL /remote.php/dav/uploads/{user}", "MOVE /remote.php/dav/uploads/{user}"]
-tests = ["crates/nextcloud/tests/dav/chunking.rs::chunks_assemble_into_one_file", "crates/nextcloud/tests/dav/chunking.rs::resume_lists_the_chunks_already_stored", "crates/nextcloud/tests/dav/chunking.rs::a_chunk_counts_as_a_transfer_of_its_person", "crates/core/tests/it/upload_room.rs::pieces_sent_at_once_over_two_servers_stay_within_the_room", "crates/core/tests/it/upload_room.rs::a_broken_piece_gives_its_room_back", "crates/core/tests/it/upload_room.rs::the_sweep_gives_back_what_a_stopped_server_left"]
+tests = ["crates/nextcloud/tests/dav/chunking.rs::chunks_assemble_into_one_file", "crates/nextcloud/tests/dav/chunking.rs::resume_lists_the_chunks_already_stored", "crates/nextcloud/tests/dav/chunking.rs::a_chunk_counts_as_a_transfer_of_its_person", "crates/core/tests/it/upload_room.rs::pieces_sent_at_once_over_two_servers_stay_within_the_room", "crates/core/tests/it/upload_room.rs::two_uploads_at_once_share_the_room_of_one_person", "crates/core/tests/it/uploads.rs::an_upload_of_the_same_name_belongs_to_one_person_only", "crates/core/tests/it/upload_room.rs::a_broken_piece_gives_its_room_back", "crates/core/tests/it/upload_room.rs::the_sweep_gives_back_what_a_stopped_server_left"]
 [feature.ui]
 route = "/account/apps"
 control = "Connected apps list shows the client"
@@ -178,11 +182,26 @@ tests = [
   "server/tests/remote_blobs.rs::a_picture_that_lies_only_in_remote_storage_has_a_thumbnail",
   "server/tests/remote_blobs.rs::files_in_remote_storage_are_backed_up",
   "server/tests/remote_blobs.rs::a_store_that_refuses_is_a_server_error_in_the_browser_and_for_sync",
-  "server/tests/s3_store.rs::an_upload_that_takes_longer_than_the_idle_time_stays_alive",
-  "server/tests/s3_store.rs::a_store_that_falls_silent_ends_a_download",
-  "server/tests/s3_store.rs::a_large_file_is_stored_in_parts_and_read_back",
-  "server/tests/s3_store.rs::the_parts_of_a_broken_upload_are_removed_and_it_is_not_reported_as_stored",
-  "server/tests/s3_store.rs::the_parts_of_an_upload_the_person_left_are_removed",
+  "crates/s3/tests/store.rs::an_upload_that_takes_longer_than_the_idle_time_stays_alive",
+  "crates/s3/tests/store.rs::a_store_that_falls_silent_ends_a_download",
+  "crates/s3/tests/store.rs::every_body_is_sent_with_its_hash_and_the_stored_size_is_checked",
+  "server/tests/s3_parts.rs::a_large_file_arrives_in_parts_and_gets_its_name_inside_the_store",
+  "server/tests/s3_parts.rs::a_file_of_exactly_one_part_is_not_sent_in_parts",
+  "server/tests/s3_parts.rs::parts_grow_before_there_are_too_many",
+  "server/tests/s3_parts.rs::no_part_is_larger_than_the_room_for_all_parts",
+  "server/tests/s3_parts.rs::a_broken_upload_is_not_stored_and_its_parts_are_removed",
+  "server/tests/s3_parts.rs::an_upload_the_person_left_leaves_nothing_behind",
+  "server/tests/s3_parts.rs::the_sweep_removes_a_lost_piece_and_keeps_one_of_an_open_upload",
+  "server/tests/s3_parts.rs::a_piece_that_is_gone_from_the_store_is_no_shorter_file",
+  "server/tests/s3_parts.rs::a_key_that_may_not_list_unfinished_uploads_still_removes_lost_pieces",
+  "server/tests/s3_parts.rs::a_piece_the_store_does_not_let_go_does_not_stop_the_sweep",
+  "server/tests/s3_parts.rs::other_bytes_under_the_name_of_a_piece_are_no_file",
+  "server/tests/s3_places.rs::parts_on_the_disk_wait_for_each_other_and_nobody_is_refused",
+  "server/tests/s3_places.rs::a_small_file_does_not_wait_for_a_slow_large_one",
+  "server/tests/s3_places.rs::a_person_with_many_slow_uploads_does_not_stop_another",
+  "server/tests/s3_places.rs::a_client_that_falls_silent_gives_its_place_back",
+  "server/tests/idle.rs::an_http2_body_that_stops_is_ended_while_the_connection_lives",
+  "server/tests/s3_parts.rs::a_store_that_closes_a_resting_connection_is_read_on",
   "server/tests/s3_copies.rs::the_copy_used_longest_ago_makes_room_first",
   "server/tests/s3_copies.rs::a_copy_in_use_stays_and_makes_room_once_it_is_released",
   "server/tests/s3_copies.rs::a_file_larger_than_the_limit_goes_right_after_use_and_pushes_nothing_out",
@@ -195,8 +214,11 @@ tests = [
   "server/tests/s3_fetches.rs::whoever_waits_for_a_file_fails_with_the_first_failure",
   "server/tests/s3_fetches.rs::a_file_the_store_did_not_take_is_not_in_the_folder",
   "server/tests/s3_fetches.rs::one_visitor_does_not_keep_the_others_waiting",
-  "server/tests/s3_store.rs::an_answer_that_is_not_from_the_store_counts_as_a_failure",
+  "crates/s3/tests/store.rs::an_answer_that_is_not_from_the_store_counts_as_a_failure",
   "server/tests/s3_memory.rs::a_large_file_goes_to_s3_and_back_without_being_held_in_memory",
+  "server/tests/s3_whole.rs::search_previews_and_zip_read_files_that_lie_only_in_s3",
+  "server/tests/s3_whole.rs::a_backup_of_files_in_s3_is_whole_and_leaves_no_copy_behind",
+  "server/tests/s3_whole.rs::the_index_reads_only_the_beginning_of_a_long_text",
   "crates/core/tests/it/stored_again.rs::a_file_uploaded_again_while_the_sweep_removes_it_from_remote_storage_stays",
 ]
 [feature.ui]
@@ -297,7 +319,7 @@ area = "links"
 title = "Public share links with password and expiry"
 status = "done"
 endpoints = ["GET /s/{token}", "GET /s/{token}/folders/{id}", "POST /s/{token}/unlock", "GET /s/{token}/files/{id}/content", "GET /s/{token}/files/{id}/thumbnail"]
-tests = ["server/tests/sharing.rs::password_protected_links_open_only_after_unlocking", "server/tests/sharing.rs::a_link_stops_working_when_the_expiry_set_later_has_passed", "crates/core/tests/it/sharing_2.rs::links_are_confined_to_their_subtree_and_respect_expiry_and_sharer", "crates/core/tests/it/link_tree.rs::a_link_finds_only_what_it_shows", "crates/core/tests/it/link_tree.rs::a_guest_finds_a_file_of_a_link_without_a_walk_through_the_tree", "server/tests/sharing.rs::thumbnails_of_a_link_do_not_wait_for_transfers", "server/src/services/thumbnails.rs::a_picture_keeps_its_place_when_the_visitor_leaves", "server/tests/file_zone.rs::files_stay_in_their_zone_on_every_way_to_them"]
+tests = ["server/tests/sharing.rs::password_protected_links_open_only_after_unlocking", "server/tests/sharing.rs::a_link_stops_working_when_the_expiry_set_later_has_passed", "crates/core/tests/it/sharing_2.rs::links_are_confined_to_their_subtree_and_respect_expiry_and_sharer", "crates/core/tests/it/link_tree.rs::a_link_finds_only_what_it_shows", "crates/core/tests/it/link_tree.rs::a_guest_finds_a_file_of_a_link_without_a_walk_through_the_tree", "server/tests/sharing.rs::thumbnails_of_a_link_do_not_wait_for_transfers", "crates/render/src/thumbnails.rs::a_picture_keeps_its_place_when_the_visitor_leaves", "server/tests/file_zone.rs::files_stay_in_their_zone_on_every_way_to_them"]
 [feature.ui]
 route = "/s/{token}"
 control = "Public share page, Unlock form"
@@ -451,7 +473,18 @@ area = "sync clients"
 title = "Share files from a Nextcloud client"
 status = "done"
 endpoints = ["DELETE /index.php/ocs/v1.php/apps/files_sharing/api/v1/shares/{id}", "DELETE /index.php/ocs/v2.php/apps/files_sharing/api/v1/shares/{id}", "DELETE /ocs/v1.php/apps/files_sharing/api/v1/shares/{id}", "DELETE /ocs/v2.php/apps/files_sharing/api/v1/shares/{id}", "GET /index.php/ocs/v1.php/apps/files_sharing/api/v1/sharees", "GET /index.php/ocs/v1.php/apps/files_sharing/api/v1/shares", "GET /index.php/ocs/v1.php/apps/files_sharing/api/v1/shares/{id}", "GET /index.php/ocs/v1.php/cloud/users/{login}", "GET /index.php/ocs/v1.php/core/autocomplete/get", "GET /index.php/ocs/v2.php/apps/files_sharing/api/v1/sharees", "GET /index.php/ocs/v2.php/apps/files_sharing/api/v1/shares", "GET /index.php/ocs/v2.php/apps/files_sharing/api/v1/shares/{id}", "GET /index.php/ocs/v2.php/cloud/users/{login}", "GET /index.php/ocs/v2.php/core/autocomplete/get", "GET /ocs/v1.php/apps/files_sharing/api/v1/sharees", "GET /ocs/v1.php/apps/files_sharing/api/v1/shares", "GET /ocs/v1.php/apps/files_sharing/api/v1/shares/{id}", "GET /ocs/v1.php/cloud/users/{login}", "GET /ocs/v1.php/core/autocomplete/get", "GET /ocs/v2.php/apps/files_sharing/api/v1/sharees", "GET /ocs/v2.php/apps/files_sharing/api/v1/shares", "GET /ocs/v2.php/apps/files_sharing/api/v1/shares/{id}", "GET /ocs/v2.php/cloud/users/{login}", "GET /ocs/v2.php/core/autocomplete/get", "POST /index.php/ocs/v1.php/apps/files_sharing/api/v1/shares", "POST /index.php/ocs/v2.php/apps/files_sharing/api/v1/shares", "POST /ocs/v1.php/apps/files_sharing/api/v1/shares", "POST /ocs/v2.php/apps/files_sharing/api/v1/shares", "PUT /index.php/ocs/v1.php/apps/files_sharing/api/v1/shares/{id}", "PUT /index.php/ocs/v2.php/apps/files_sharing/api/v1/shares/{id}", "PUT /ocs/v1.php/apps/files_sharing/api/v1/shares/{id}", "PUT /ocs/v2.php/apps/files_sharing/api/v1/shares/{id}"]
-tests = ["server/tests/nextcloud.rs::link_shares_can_be_created_listed_and_deleted_over_ocs", "server/tests/nextcloud_shares.rs::a_link_with_a_date_that_is_none_is_not_made", "server/tests/nextcloud_shares.rs::a_link_keeps_its_password_when_a_phone_sends_the_shown_one_back", "server/tests/nextcloud_shares.rs::the_password_of_a_link_is_changed_and_an_empty_one_takes_it_away", "server/tests/nextcloud_shares.rs::a_date_that_is_none_changes_nothing_and_an_empty_one_ends_the_limit", "server/tests/nextcloud.rs::sharee_search_and_autocomplete_find_users_and_groups", "server/tests/nextcloud.rs::cloud_user_answers_in_json_and_xml_on_both_versions"]
+tests = ["server/tests/nextcloud.rs::link_shares_can_be_created_listed_and_deleted_over_ocs", "server/tests/nextcloud_shares.rs::a_link_with_a_date_that_is_none_is_not_made", "server/tests/nextcloud_shares.rs::a_link_keeps_its_password_when_a_phone_sends_the_shown_one_back", "server/tests/nextcloud_shares.rs::the_password_of_a_link_is_changed_and_an_empty_one_takes_it_away", "server/tests/nextcloud_shares.rs::a_date_that_is_none_changes_nothing_and_an_empty_one_ends_the_limit", "server/tests/nextcloud.rs::sharee_search_and_autocomplete_find_users_and_groups", "server/tests/nextcloud_sharees.rs::who_is_typed_exactly_is_found_however_many_come_before", "server/tests/nextcloud_resharing.rs::nobody_passes_on_more_than_they_have", "server/tests/nextcloud_resharing.rs::what_was_passed_on_ends_with_the_first_share", "server/tests/nextcloud_resharing.rs::who_names_no_permissions_gives_what_they_have", "server/tests/nextcloud_resharing.rs::a_share_of_a_file_one_can_no_longer_read_is_listed_and_can_be_ended", "server/tests/nextcloud_shares.rs::a_refusal_says_that_links_are_turned_off", "server/tests/nextcloud.rs::cloud_user_answers_in_json_and_xml_on_both_versions"]
+[feature.ui]
+route = "/account/apps"
+control = "Connected apps list shows the client"
+
+[[feature]]
+id = "sync.search"
+area = "sync clients"
+title = "Search files by name in the Nextcloud apps"
+status = "done"
+endpoints = ["GET /ocs/v1.php/search/providers", "GET /ocs/v1.php/search/providers/{provider}/search", "GET /ocs/v2.php/search/providers", "GET /ocs/v2.php/search/providers/{provider}/search", "GET /index.php/ocs/v1.php/search/providers", "GET /index.php/ocs/v1.php/search/providers/{provider}/search", "GET /index.php/ocs/v2.php/search/providers", "GET /index.php/ocs/v2.php/search/providers/{provider}/search"]
+tests = ["server/tests/nextcloud_search.rs::the_apps_find_own_and_shared_files_page_by_page", "server/tests/nextcloud_search.rs::an_answer_has_all_that_the_apps_read", "server/tests/nextcloud_search.rs::what_is_not_asked_well_is_refused", "server/tests/nextcloud_search.rs::what_is_in_the_trash_or_no_longer_shared_is_not_found", "server/tests/file_zone.rs::files_stay_in_their_zone_on_every_way_to_them"]
 [feature.ui]
 route = "/account/apps"
 control = "Connected apps list shows the client"
@@ -495,7 +528,7 @@ area = "account"
 title = "Sign in with OpenID Connect (Keycloak, Authentik, Entra ID, Google, Zitadel), with PKCE, state and nonce and a fully validated ID token"
 status = "done"
 endpoints = ["GET /auth/sso/{slug}/redirect", "GET /auth/sso/{slug}/callback"]
-tests = ["server/tests/sso/login.rs::a_member_signs_in_through_keycloak_and_is_provisioned_from_the_claims", "server/tests/sso/session.rs::forged_states_and_foreign_sessions_do_not_complete_a_sign_in", "server/tests/sso/session.rs::a_callback_works_once_and_the_session_id_changes_at_sign_in", "server/tests/sso/tokens.rs::every_claim_attack_is_refused", "server/tests/sso/tokens.rs::forged_signatures_none_and_key_confusion_are_refused", "server/tests/sso/repeated.rs::the_answer_of_a_provider_is_redeemed_once_also_when_it_arrives_twice_at_once", "server/tests/sso/repeated.rs::sign_ins_begin_a_limited_number_of_times_for_a_network"]
+tests = ["server/tests/sso/login.rs::a_member_signs_in_through_keycloak_and_is_provisioned_from_the_claims", "server/tests/sso/session.rs::forged_states_and_foreign_sessions_do_not_complete_a_sign_in", "server/tests/sso/session.rs::a_callback_works_once_and_the_session_id_changes_at_sign_in", "crates/sso/src/tests/tokens.rs::every_claim_attack_is_refused", "crates/sso/src/tests/tokens.rs::forged_signatures_none_and_key_confusion_are_refused", "server/tests/sso/repeated.rs::the_answer_of_a_provider_is_redeemed_once_also_when_it_arrives_twice_at_once", "server/tests/sso/repeated.rs::sign_ins_begin_a_limited_number_of_times_for_a_network"]
 [feature.ui]
 route = "/login"
 control = "Continue with provider buttons"
@@ -753,7 +786,7 @@ area = "files"
 title = "Large folders arrive in pages with sorting, filters, totals and a stable cursor, and Select all works on the whole folder"
 status = "done"
 endpoints = ["GET /files/folders/{id}", "POST /files/select"]
-tests = ["server/tests/paging.rs::a_folder_page_carries_totals_and_a_cursor_for_the_rest", "crates/core/tests/it/paging.rs::the_first_page_of_a_folder_with_eight_thousand_entries_beats_loading_everything", "crates/core/tests/it/paging.rs::walking_the_cursor_visits_every_entry_once_even_while_files_arrive"]
+tests = ["server/tests/paging.rs::a_folder_page_carries_totals_and_a_cursor_for_the_rest", "crates/core/tests/it/paging.rs::the_first_page_of_a_folder_with_eight_thousand_entries_beats_loading_everything", "crates/core/tests/it/paging.rs::walking_the_cursor_visits_every_entry_once_even_while_files_arrive", "crates/core/tests/it/plans.rs::a_large_folder_works_out_rights_as_often_as_a_small_one", "crates/core/tests/it/plans.rs::a_full_team_trash_works_out_rights_as_often_as_an_almost_empty_one", "server/tests/component_http/statements/plans.rs::no_page_does_clearly_more_with_a_kept_plan_or_in_a_large_folder"]
 [feature.ui]
 route = "/files"
 control = "File list while scrolling"
@@ -968,7 +1001,9 @@ area = "shell"
 title = "Hotkey registry with go-to chords and a ? dialog listing every shortcut"
 status = "done"
 endpoints = []
-tests = ["server/resources/js/ui/hotkeys.test.ts::shortcuts read as symbols on a Mac and as words elsewhere", "server/resources/js/ui/hotkeys.dom.test.tsx::a waiting sequence wins over a single key with its last letter", "server/resources/js/ui/hotkeys.dom.test.tsx::a one-letter key does nothing in %s"]
+tests = ["server/resources/js/ui/hotkeys.test.ts::shortcuts read as symbols on a Mac and as words elsewhere", "server/resources/js/ui/hotkeys.dom.test.tsx::a waiting sequence wins over a single key with its last letter", "server/resources/js/ui/hotkeys.dom.test.tsx::a one-letter key does nothing in %s",
+  "server/resources/js/ui/hotkeys.test.ts::undo and redo are told apart by shift, and plus is a key of its own",
+  "server/resources/js/ui/HotkeyHelp.dom.test.tsx::two keys that do the same share a row, and a key that is only told runs nothing"]
 [feature.ui]
 route = "/home"
 control = "Press ? or choose Keyboard shortcuts in the avatar menu"
@@ -1319,7 +1354,7 @@ area = "admin"
 title = "Zero-trust network zones (clearweb vs. VPN), per-app exposure policies, zone-filtered global search, and scalable multi-container roles, S3 blobs and EventBus"
 status = "done"
 endpoints = ["GET /admin/network", "PUT /admin/network/zones", "PUT /admin/network/policies", "PUT /admin/network/refused"]
-tests = ["crates/core/tests/live_rooms.rs::who_hears_of_changed_rights_no_longer_goes_by_the_old_zones", "crates/core/tests/it/zones.rs::zones_loaded_before_a_change_are_not_kept_after_it", "server/tests/network_zones.rs::admin_network_page_enforces_rbac_and_exposes_topology", "server/tests/network_zones.rs::saving_that_would_shut_the_administrator_out_is_refused", "server/tests/network_zones.rs::a_header_counts_only_when_the_saving_request_carries_it", "server/tests/component_http/live_sessions.rs::a_room_of_a_file_ends_where_files_may_not_be_opened", "server/tests/network_zones.rs::clearweb_gets_403_zone_restricted_on_drive_download_thumbnail_and_zero_search_hits", "server/tests/network_zones.rs::an_administrator_names_networks_apps_never_connect_to", "server/tests/network_zones.rs::event_bus_pg_listen_notify_delivers_live_events", "server/resources/js/features/admin/network/NetworkView.dom.test.tsx::zones are sent as numbers and lists, and the page then shows what the server stored", "server/resources/js/features/admin/network/NetworkView.dom.test.tsx::only apps that differ from open to everyone are sent as policies", "server/resources/js/features/admin/network/NetworkView.dom.test.tsx::refused networks are sent as a list, and the page then shows what the server stored", "server/resources/js/features/admin/network/NetworkView.dom.test.tsx::what was typed never enters the history of the browser"]
+tests = ["crates/platform/tests/waiting/live_rooms.rs::who_hears_of_changed_rights_no_longer_goes_by_the_old_zones", "crates/core/tests/it/zones.rs::zones_loaded_before_a_change_are_not_kept_after_it", "server/tests/network_zones.rs::admin_network_page_enforces_rbac_and_exposes_topology", "server/tests/network_zones.rs::saving_that_would_shut_the_administrator_out_is_refused", "server/tests/network_zones.rs::a_header_counts_only_when_the_saving_request_carries_it", "server/tests/component_http/live_sessions.rs::a_room_of_a_file_ends_where_files_may_not_be_opened", "server/tests/network_zones.rs::clearweb_gets_403_zone_restricted_on_drive_download_thumbnail_and_zero_search_hits", "server/tests/network_zones.rs::an_administrator_names_networks_apps_never_connect_to", "server/tests/network_zones.rs::event_bus_pg_listen_notify_delivers_live_events", "server/resources/js/features/admin/network/NetworkView.dom.test.tsx::zones are sent as numbers and lists, and the page then shows what the server stored", "server/resources/js/features/admin/network/NetworkView.dom.test.tsx::only apps that differ from open to everyone are sent as policies", "server/resources/js/features/admin/network/NetworkView.dom.test.tsx::refused networks are sent as a list, and the page then shows what the server stored", "server/resources/js/features/admin/network/NetworkView.dom.test.tsx::what was typed never enters the history of the browser"]
 [feature.ui]
 route = "/admin/network"
 control = "Network & zones page: node topology chips, zone CIDR/header editor, and per-app exposure policy rules"
@@ -1431,11 +1466,13 @@ tests = [
   "server/tests/component_http/admin.rs::the_engine_tab_describes_every_known_capability",
   "server/tests/registries.rs::a_registry_that_cannot_be_read_is_added_and_says_why",
   "server/tests/registries.rs::a_registry_without_a_key_is_not_added",
+  "server/tests/registries.rs::a_name_that_belongs_to_a_source_already_is_refused_and_changes_nothing",
   "crates/core/tests/component_activation/grants.rs::only_known_capabilities_can_be_granted_or_count",
   "server/tests/component_http/platform.rs::a_guest_uses_the_platform_over_http",
   "server/tests/component_http/work_start.rs::jobs_due_before_the_first_visit_after_a_start_run_on_time",
   "server/tests/component_http/platform.rs::a_failed_migration_leaves_the_previous_generation_serving",
   "server/tests/component_http/platform.rs::an_older_version_returns_only_when_the_schema_allows_it",
+  "crates/catalog/src/earlier.rs::a_version_whose_manifest_cannot_be_read_is_blocked_and_never_agreed_to",
   "crates/platform/tests/suite/shared.rs::a_removed_creator_loses_access_at_the_next_call",
   "crates/platform/tests/suite/shared.rs::two_managers_who_leave_at_once_leave_one",
   "crates/platform/tests/suite/shared.rs::a_deny_rule_hides_a_resource_from_every_way_in",
@@ -1468,7 +1505,7 @@ endpoints = [
   "DELETE /admin/apps/{id}",
   "POST /admin/apps/{id}/version",
 ]
-tests = ["server/tests/component_http/store.rs::an_app_is_found_installed_and_shown_with_its_own_artwork", "server/tests/component_http/store.rs::anything_else_than_what_was_shown_is_refused_and_stores_nothing", "server/tests/component_http/store.rs::an_update_names_what_is_new_turns_on_openly_and_can_go_back", "server/tests/component_http/store.rs::one_bad_picture_loses_only_that_picture_and_the_sync_says_which", "server/tests/component_http/store_switched_off.rs::a_switched_off_app_blocks_nothing_and_is_never_called", "server/tests/component_http/store_switched_off.rs::the_administrator_picks_one_of_several_providers", "server/tests/component_http/store_switched_off.rs::a_switched_off_app_is_updated_taken_back_and_removed", "crates/core/tests/component_activation/switched_off.rs::a_member_stays_while_off_and_gets_nothing_new", "server/tests/component_http/store_front.rs::names_follow_the_language_of_the_person_looking", "crates/core/src/plugins/components/grants.rs::every_capability_is_said_in_words_in_both_languages", "crates/core/tests/component_activation/install.rs::distrust_between_plan_and_commit_refuses_the_commit"]
+tests = ["server/tests/component_http/store.rs::an_app_is_found_installed_and_shown_with_its_own_artwork", "server/tests/component_http/store.rs::anything_else_than_what_was_shown_is_refused_and_stores_nothing", "server/tests/component_http/store.rs::an_update_names_what_is_new_turns_on_openly_and_can_go_back", "server/tests/component_http/store.rs::one_bad_picture_loses_only_that_picture_and_the_sync_says_which", "server/tests/component_http/store_switched_off.rs::a_switched_off_app_blocks_nothing_and_is_never_called", "server/tests/component_http/store_switched_off.rs::the_administrator_picks_one_of_several_providers", "server/tests/component_http/store_switched_off.rs::a_switched_off_app_is_updated_taken_back_and_removed", "crates/core/tests/component_activation/switched_off.rs::a_member_stays_while_off_and_gets_nothing_new", "server/tests/component_http/store_front.rs::names_follow_the_language_of_the_person_looking", "crates/rights/src/sentences.rs::every_capability_is_said_in_words_in_both_languages", "crates/core/tests/component_activation/install.rs::distrust_between_plan_and_commit_refuses_the_commit"]
 [feature.ui]
 route = "/store"
 control = "Store, app page, Install or Update"
@@ -1591,6 +1628,7 @@ tests = [
   "server/resources/js/remote/host/chart.dom.test.tsx::the legend switches a series off and on",
   "server/resources/js/remote/host/chart.dom.test.tsx::the keyboard walks along and hears the exact values",
   "server/resources/js/remote/host/chart.dom.test.tsx::has a table with the numbers",
+  "server/resources/js/remote/host/chart.dom.test.tsx::a ring says its parts and the whole in the words of the app",
   "server/resources/js/ui/chart/scale.test.ts::stacked values stand on each other and gaps count as nothing",
   "server/resources/js/remote/host/chart.dom.test.tsx::a point opens by pointer and by keys, and the keys change the series",
 ]
@@ -1647,6 +1685,10 @@ endpoints = [
 ]
 tests = [
   "server/tests/component_http/surface.rs::a_surface_gets_a_sealed_document_and_only_the_assets_of_its_version",
+  "server/resources/e2e-plugins/surface-asking.spec.ts::a surface gets the menu of the cloud, at the pointer",
+  "server/resources/e2e-plugins/surface-asking.spec.ts::the menu works from the keyboard and gives the focus back",
+  "server/resources/e2e-plugins/surface-asking.spec.ts::nothing opens while a dialog of the cloud is open",
+  "server/resources/e2e-plugins/surface-asking.spec.ts::a surface asks with the dialog of the cloud and gets typed values",
   "server/resources/e2e-plugins/surface.spec.ts::a surface draws itself and talks with its page",
   "server/resources/e2e-plugins/surface.spec.ts::a form inside a surface answers the Enter key and its button",
   "server/resources/e2e-plugins/surface.spec.ts::a hostile surface reaches neither the cloud nor the network",
@@ -1823,9 +1865,9 @@ tests = [
   "server/tests/component_http/store_fields.rs::a_provider_that_starts_to_change_things_is_asked_about_again",
   "server/tests/component_http/store_fields.rs::an_app_that_sees_personal_data_and_reaches_out_is_warned_about",
   "server/tests/component_http/store_fields.rs::an_event_of_a_field_is_offered_from_the_connected_app",
-  "crates/core/tests/component_activation/connections.rs::choosing_another_provider_replaces_the_earlier_one",
-  "crates/core/tests/component_activation/connections.rs::an_event_of_a_field_comes_only_from_the_connected_provider",
-  "crates/core/tests/component_activation/connections.rs::a_missing_provider_is_unavailable_and_a_revoked_one_refused",
+  "crates/platform/tests/waiting/connections.rs::choosing_another_provider_replaces_the_earlier_one",
+  "crates/platform/tests/waiting/connections.rs::an_event_of_a_field_comes_only_from_the_connected_provider",
+  "crates/platform/tests/waiting/connections.rs::a_missing_provider_is_unavailable_and_a_revoked_one_refused",
 ]
 [feature.ui]
 route = "/store"
@@ -1930,7 +1972,7 @@ tests = [
   "crates/platform/tests/suite/outward.rs::a_domain_that_takes_no_mail_says_so",
   "crates/platform/tests/suite/outward.rs::nothing_there_is_not_the_same_as_no_answer",
   "crates/platform/tests/suite/outward.rs::texts_keys_and_names_of_addresses_are_read",
-  "crates/platform/tests/suite/outward.rs::addresses_of_the_inside_are_never_shown_or_reached",
+  "crates/platform/tests/suite/outward.rs::a_name_with_an_address_of_the_inside_is_shown_without_it_and_never_reached",
   "crates/platform/tests/suite/outward.rs::a_block_list_answers_with_an_address_of_this_machine",
   "crates/platform/tests/suite/outward.rs::a_name_that_leads_nowhere_an_address_and_port_nought_are_no_target",
   "crates/platform/tests/suite/outward.rs::the_address_is_judged_by_the_rule_it_was_given",
@@ -1959,6 +2001,8 @@ endpoints = ["POST /admin/apps/{id}/allow"]
 tests = [
   "server/tests/component_http/store_refusals.rs::a_revoked_permission_stays_off_through_an_update_until_allowed",
   "server/tests/component_http/store_refusals.rs::a_revoked_connection_stays_off_blocks_nothing_and_returns_when_allowed",
+  "server/tests/component_http/store_refusals.rs::what_was_shown_before_a_right_was_taken_back_or_allowed_again_is_not_confirmed",
+  "server/tests/component_http/store_refusals.rs::a_package_the_source_changed_after_it_was_shown_is_not_installed",
   "server/tests/component_http/store_events.rs::a_revoked_event_stays_off_through_an_update_until_allowed",
 ]
 [feature.ui]
@@ -2223,7 +2267,7 @@ tests = [
   "server/tests/component_http/store_settings.rs::a_wrong_value_is_named_at_its_setting_and_nothing_is_saved",
   "server/tests/component_http/store_settings.rs::only_an_administrator_changes_a_setting_and_the_trail_keeps_no_value",
   "server/tests/component_http/store_settings.rs::an_app_names_what_it_still_needs_until_it_is_entered",
-  "server/src/services/store/settings.rs::a_secret_an_app_declares_as_a_setting_is_never_listed",
+  "crates/catalog/src/settings.rs::a_secret_an_app_declares_as_a_setting_is_never_listed",
   "server/resources/js/features/store/AppSettings.dom.test.tsx::every kind has its field with name, hint and example, and no name of the code",
   "server/resources/js/features/store/AppSettings.dom.test.tsx::saving sends only what changed or is still needed, then nothing is left to save",
   "server/resources/js/features/store/AppSettings.dom.test.tsx::an error stands at its field",
@@ -2365,19 +2409,19 @@ tests = [
   "server/tests/component_http/live_sessions.rs::a_stream_ends_with_its_session",
   "server/tests/component_http/live_seats.rs::who_leaves_a_room_hears_nothing_more_and_makes_room",
   "server/tests/component_http/live_seats.rs::a_seat_that_expired_unheard_is_given_up_and_the_page_is_asked",
-  "crates/core/tests/live_rooms.rs::one_person_cannot_fill_a_room_and_a_seat_left_is_free_again",
+  "crates/platform/tests/waiting/live_rooms.rs::one_person_cannot_fill_a_room_and_a_seat_left_is_free_again",
   "server/tests/component_http/live_sessions.rs::a_server_that_hears_nothing_ends_a_stream_outside_the_network",
   "server/tests/component_http/live_sessions.rs::a_page_that_reads_nothing_leaves_a_room_that_was_withdrawn",
-  "crates/core/tests/live_rooms.rs::a_person_gets_no_more_seats_than_allowed_over_two_servers_at_once",
+  "crates/platform/tests/waiting/live_rooms.rs::a_person_gets_no_more_seats_than_allowed_over_two_servers_at_once",
   "server/resources/js/http/liveRooms.test.ts::a room without a free seat is tried once more when lost seats are free again, then the app is told",
   "server/resources/js/http/comingBack.dom.test.tsx::a page that is asked to come later does so at the address it was given and loads nothing",
   "server/resources/js/http/comingBack.dom.test.tsx::one window too many waits a minute and loads nothing",
   "server/resources/js/http/changes.dom.test.tsx::a hundred pages whose streams end at once come back spread over seconds",
-  "crates/core/tests/live_rooms.rs::who_typed_on_the_empty_state_is_behind_a_seed",
-  "crates/core/tests/live_rooms.rs::a_return_after_clearing_gets_the_whole_state",
-  "crates/core/tests/live_rooms.rs::typing_costs_the_same_in_a_full_store",
+  "crates/platform/tests/waiting/live_rooms.rs::who_typed_on_the_empty_state_is_behind_a_seed",
+  "crates/platform/tests/waiting/live_rooms.rs::a_return_after_clearing_gets_the_whole_state",
+  "crates/platform/tests/waiting/live_rooms.rs::typing_costs_the_same_in_a_full_store",
   "crates/platform/tests/suite/live.rs::a_plugin_reaches_a_live_document_with_the_rights_of_the_person",
-  "crates/core/tests/live_rooms.rs::a_faulty_snapshot_can_be_taken_back",
+  "crates/platform/tests/waiting/live_rooms.rs::a_faulty_snapshot_can_be_taken_back",
   "server/resources/js/http/changes.dom.test.tsx::six hidden tabs hold no connection, and one that is seen again catches up",
 ]
 [feature.ui]
@@ -2671,6 +2715,172 @@ tests = ["server/resources/js/remote/host/calendar.dom.test.tsx::pressing into a
 [feature.ui]
 route = "/apps/{plugin}"
 control = "Calendar"
+
+[[feature]]
+id = "plugins.pages.calendar.overlap"
+area = "plugins"
+title = "Entries of a calendar at the same time keep a readable title: side by side, later ones over earlier ones, and what has no room behind a number"
+status = "done"
+endpoints = []
+tests = [
+  "server/resources/js/ui/schedule/layout.test.ts::nothing drawn later lies over the title of an entry beyond its own visible edge",
+  "server/resources/js/ui/ScheduleGrid.dom.test.tsx::what a narrow day has no room for is named in a list behind its number",
+]
+[feature.ui]
+route = "/apps/{plugin}"
+control = "Calendar"
+
+[[feature]]
+id = "plugins.pages.calendar.looks"
+area = "plugins"
+title = "An entry shows whether it is firm, over, open or tentative, in readable colours, and a tick on it is told to the app"
+status = "done"
+endpoints = []
+tests = [
+  "server/resources/js/ui/theme/contrast.test.ts::%s is readable in both themes, also when it is over",
+  "server/resources/js/remote/host/calendar.dom.test.tsx::a tick on an entry of a %s is told and opens nothing",
+  "server/resources/js/remote/host/calendar.dom.test.tsx::the space bar ticks an entry and its name says that it is a task",
+  "server/resources/js/remote/host/calendar.dom.test.tsx::is ticked with the space bar and says what it is",
+  "server/resources/js/ui/panelFocus.dom.test.tsx::a card takes the focus itself, so that no button in it speaks first",
+  "server/resources/js/ui/lazyView.dom.test.tsx::a part shows the moment it has arrived, and at once from then on",
+]
+[feature.ui]
+route = "/apps/{plugin}"
+control = "Calendar"
+
+[[feature]]
+id = "plugins.pages.calendar.card"
+area = "plugins"
+title = "The card of an entry stands beside it on the side with more room and never covers it, on a phone it comes from below"
+status = "done"
+endpoints = []
+tests = [
+  "server/resources/js/ui/schedule/cardSpot.test.ts::never over the entry nor over what stands beside the calendar while there is room",
+  "server/resources/js/remote/host/calendar.dom.test.tsx::has it beside the draft without a press, and it goes with the draft",
+  "server/resources/js/remote/host/useAsked.dom.test.tsx::does not cover the page of a phone, and the page is told",
+  "server/resources/js/remote/host/useAsked.dom.test.tsx::stays closed after Escape however often the page draws it, until the next press (linked %s)",
+]
+[feature.ui]
+route = "/apps/{plugin}"
+control = "Calendar"
+
+[[feature]]
+id = "plugins.pages.calendar.wheel"
+area = "plugins"
+title = "The wheel turns a month by one page, and with ctrl or cmd makes the hours of a week taller"
+status = "done"
+endpoints = []
+tests = [
+  "server/resources/js/remote/host/calendar.dom.test.tsx::the wheel over a month turns to the next one, over a week it only scrolls",
+  "server/resources/js/remote/host/calendar.dom.test.tsx::the wheel turns no month while what is around it can still scroll that way, nor beside the month",
+  "server/resources/e2e/elements.spec.ts::the wheel turns the month once for a movement, and only when the page has nothing left to scroll",
+  "server/resources/js/remote/host/calendar.dom.test.tsx::the wheel with ctrl makes the hours taller where the page listens",
+]
+[feature.ui]
+route = "/apps/{plugin}"
+control = "Calendar"
+
+[[feature]]
+id = "plugins.pages.calendar.named"
+area = "plugins"
+title = "An entry of a calendar is spoken with the words and the time it shows, on either clock, and a calendar loaded late moves nothing below it"
+status = "done"
+endpoints = []
+tests = [
+  "server/resources/e2e/elements.spec.ts::an entry is spoken with the words and the time it shows: ${clock} at ${width}",
+  "server/resources/e2e/elements.spec.ts::a calendar holds its place while it loads, at ${width}",
+]
+[feature.ui]
+route = "/apps/{plugin}"
+control = "Calendar"
+
+[[feature]]
+id = "plugins.pages.form.fields"
+area = "plugins"
+title = "Fields of a form: a time on the clock of the person, fields that share a row, a formatted text with its label and a small toolbar, and a main action and a menu in the head of a panel"
+status = "done"
+endpoints = []
+tests = [
+  "server/resources/js/ui/kit/dateText.test.ts::a time reads as the clock of the person says it, and is understood either way",
+  "server/resources/e2e/elements.spec.ts::fields in a row share it and stand on one line, and a text in a form is a field with its label, at ${width}",
+  "server/resources/js/remote/host/richtext.dom.test.tsx::as a field of a form it has its label and tools, tells what is written and keeps what it does not know closed",
+  "server/resources/js/remote/host/asked.dom.test.tsx::a main action in the head of a panel is the filled button and is told by its name",
+  "server/resources/js/remote/host/asked.dom.test.tsx::the head of a panel has a menu for the rest",
+  "server/resources/js/remote/host/asked.dom.test.tsx::a panel names its app only on a page of somebody else",
+  "server/resources/js/remote/host/asked.dom.test.tsx::a quiet button says whether what it shows is open",
+]
+[feature.ui]
+route = "/apps/{plugin}"
+control = "RichText"
+
+[[feature]]
+id = "shell.bar.narrowing"
+area = "shell"
+title = "A page's bar gets shorter before it loses a word: search becomes its icon, signs go into the menu, then the app's name and the word of New, and the words of the page stay"
+status = "done"
+endpoints = []
+tests = [
+  "server/resources/js/ui/fileBar/BarRow.dom.test.tsx::with room for %i buttons, signs leave before words and the ones at the start stay longest",
+  "server/resources/js/ui/fileBar/BarRow.dom.test.tsx::on a page the name of the app and the word of the main action go before the words of its buttons",
+  "server/resources/js/features/shell/CreateMenu.dom.test.tsx::where the bar is short of room New keeps its sign and its name",
+]
+[feature.ui]
+route = "/apps/{plugin}"
+control = "AppHeader"
+
+[[feature]]
+id = "plugins.pages.nav.narrow"
+area = "plugins"
+title = "In the narrow side bar a calendar is a tick in its colour, its name a tooltip, its menu and its problem in reach, and there is no small month"
+status = "done"
+endpoints = []
+tests = [
+  "server/resources/js/remote/host/navItem.dom.test.tsx::a colour is a tick with its name as a tooltip, and its menu and problem stay in reach",
+  "server/resources/js/remote/host/navItem.dom.test.tsx::there is no small month",
+  "server/resources/e2e/elements.spec.ts::the narrow side bar shows calendars as ticks, no month, and nothing reaches over its edge",
+]
+[feature.ui]
+route = "/apps/{plugin}"
+control = "NavItem"
+
+[[feature]]
+id = "plugins.pages.richtext.place"
+area = "plugins"
+title = "Formatted text that is still loading already has its words and its room, so the page does not jump"
+status = "done"
+endpoints = []
+tests = [
+  "server/resources/js/remote/host/richTextPlace.dom.test.tsx::already has its words, a line for each block",
+  "server/resources/js/remote/host/richTextPlace.dom.test.tsx::has the box of an empty description, and the room of a composer with its bar",
+]
+[feature.ui]
+route = "/apps/{plugin}"
+control = "RichText"
+
+[[feature]]
+id = "plugins.pages.month"
+area = "plugins"
+title = "A small month in the side bar of an app to go to a day"
+status = "done"
+endpoints = []
+tests = ["server/resources/js/remote/host/navItem.dom.test.tsx::a small month stands in the side bar and tells the day pressed"]
+[feature.ui]
+route = "/apps/{plugin}"
+control = "MonthPicker"
+
+[[feature]]
+id = "plugins.pages.nav.tick"
+area = "plugins"
+title = "An entry of the side bar of an app with a coloured tick and a menu of its own"
+status = "done"
+endpoints = []
+tests = [
+  "server/resources/js/remote/host/navItem.dom.test.tsx::an entry with a colour is a tick that changes at once and is told",
+  "server/resources/js/remote/host/navItem.dom.test.tsx::its menu is named after it and tells what was chosen",
+]
+[feature.ui]
+route = "/apps/{plugin}"
+control = "NavItem"
 
 [[feature]]
 id = "plugins.element-fails"
@@ -3329,7 +3539,9 @@ area = "plugins"
 title = "A side panel covers the content when less than 480 pixels would be left for it, closes with Escape and gives the focus back"
 status = "done"
 endpoints = []
-tests = ["server/resources/js/ui/SidePane.dom.test.tsx::a covering panel closes with Escape and gives the focus back"]
+tests = ["server/resources/js/ui/SidePane.dom.test.tsx::a covering panel closes with Escape and gives the focus back",
+  "server/resources/js/ui/SidePane.dom.test.tsx::a panel beside the content gives the focus back to where it came from",
+  "server/resources/js/ui/SidePane.dom.test.tsx::a panel opened from a card that is gone gives the focus back to what opened the card"]
 [feature.ui]
 route = "/apps/{plugin}"
 control = "SidePanel"
@@ -3475,11 +3687,13 @@ control = "Page of an installed app and the notification bell"
 [[feature]]
 id = "files.upload.broken-body"
 area = "files"
-title = "An upload that stalls is answered with 408 and one cut short with 400, over WebDAV, chunks, the web and plugins, without an error in the log"
+title = "An upload that stalls or only trickles is answered with 408 and one cut short with 400, over WebDAV, chunks, the web and plugins, without an error in the log"
 status = "done"
 endpoints = []
 tests = [
   "server/tests/stalled_upload.rs::an_upload_that_stalls_or_is_cut_short_is_the_fault_of_the_client",
+  "server/tests/idle.rs::a_body_that_only_trickles_is_ended",
+  "server/tests/idle.rs::a_body_on_a_slow_line_arrives_whole",
   "server/tests/component_http/broken_upload.rs::a_broken_upload_to_a_plugin_is_the_fault_of_the_client",
 ]
 [feature.ui]
@@ -3533,6 +3747,10 @@ tests = [
   "server/tests/component_http/store_slow.rs::two_nodes_end_in_one_generation_and_the_other_admin_is_told",
   "server/tests/component_http/store_slow.rs::a_node_that_still_has_to_load_an_app_says_that_it_gets_ready",
   "server/tests/component_http/store_waiting.rs::a_busy_start_shows_apps_as_being_prepared_and_takes_them_in_by_itself",
+  "server/tests/component_http/store_waiting.rs::an_app_that_could_not_be_started_says_so_and_can_be_tried_again_in_the_store",
+  "server/tests/component_http/preparing.rs::a_withdrawn_right_ends_connections_in_time_while_apps_are_being_prepared",
+  "server/tests/component_http/preparing.rs::the_port_of_an_app_that_is_ready_late_opens_at_once",
+  "server/tests/component_http/preparing.rs::work_waits_for_an_app_that_is_being_prepared_and_loses_no_attempt",
   "server/tests/idle.rs::a_request_that_is_still_being_answered_is_not_cut",
   "server/tests/idle.rs::a_silent_client_is_cut",
   "server/tests/idle.rs::an_http2_client_that_accepts_no_answer_is_cut",
@@ -3582,6 +3800,7 @@ tests = [
   "server/tests/sending.rs::only_administrators_reach_the_mail_server",
   "server/tests/sending.rs::the_password_is_stored_sealed_never_shown_and_kept_for_the_same_login",
   "server/tests/sending.rs::a_wrong_host_or_sender_is_refused_and_no_user_name_means_no_login",
+  "server/tests/sending.rs::every_change_of_the_mail_server_says_who_and_where_to_but_not_the_password",
   "server/tests/sending.rs::the_test_needs_a_server_and_says_why_one_does_not_answer",
   "server/resources/js/features/admin/sending/SendingView.dom.test.tsx::saving without a new password keeps the stored one",
   "server/resources/js/features/admin/sending/SendingView.dom.test.tsx::the test sends the address and shows what the server answered",
@@ -3602,10 +3821,10 @@ tests = [
   "crates/platform/tests/suite/outgoing.rs::a_message_waits_for_its_undo_time_once_per_key_and_can_be_taken_back",
   "crates/platform/tests/suite/outgoing.rs::an_app_learns_what_became_of_each_recipient",
   "crates/platform/tests/suite/outgoing.rs::a_written_document_and_a_stored_file_travel_with_the_message",
-  "crates/core/tests/it/outgoing.rs::a_message_is_claimed_when_due_and_by_one_worker_only",
-  "crates/core/tests/it/outgoing.rs::only_recipients_without_an_answer_are_tried_again",
-  "crates/core/tests/it/outgoing.rs::a_message_no_server_takes_fails_with_the_last_answer",
-  "crates/core/tests/it/outgoing.rs::a_disabled_person_sends_nothing",
+  "crates/mail/tests/queue.rs::a_message_is_claimed_when_due_and_by_one_worker_only",
+  "crates/mail/tests/queue.rs::only_recipients_without_an_answer_are_tried_again",
+  "crates/mail/tests/queue.rs::a_message_no_server_takes_fails_with_the_last_answer",
+  "crates/mail/tests/queue.rs::a_disabled_person_sends_nothing",
   "server/tests/sending.rs::a_due_message_goes_out_encrypted_and_each_recipient_gets_its_own_answer",
   "server/tests/sending.rs::a_server_without_encryption_gets_neither_the_login_nor_the_message",
   "server/tests/sending.rs::a_server_with_an_unknown_certificate_gets_nothing",

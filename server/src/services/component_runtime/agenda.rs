@@ -86,7 +86,7 @@ impl Flight {
         let mut asked: Vec<&String> = serving
             .shell_plugins
             .intersection(&serving.page_plugins)
-            .filter(|plugin| !serving.left_out.contains(*plugin))
+            .filter(|plugin| !serving.left_out.contains_key(*plugin))
             .collect();
         asked.sort();
         let answers = asked.into_iter().map(async |plugin| {
@@ -105,9 +105,7 @@ impl Flight {
 
     async fn may_enter(&self, lease: &Lease, plugin: &str, caller: &Caller) -> bool {
         let engine = self.engine();
-        let (scope, number) = (caller.scope.as_str(), lease.serving.number);
-        let live = &engine.cloud.plugins.generations;
-        let Ok(Some(digest)) = live.digest_of(scope, number, plugin).await else {
+        let Ok(digest) = engine.digest_of(lease, plugin, caller).await else {
             return false;
         };
         let entry = EntryRequest {
@@ -146,11 +144,18 @@ impl Flight {
             ..caller.clone()
         };
         let cancel = CancellationToken::new();
-        let results = self
+        let called = self
             .engine()
-            .call(lease, plugin, endpoint, reader, (args, Vec::new()), cancel)
+            .call(
+                lease,
+                plugin,
+                endpoint,
+                reader,
+                (args, Vec::new(), None),
+                cancel,
+            )
             .await
             .map_err(|failure| failure.to_string())?;
-        items(plugin, &results)
+        items(plugin, &called.results)
     }
 }

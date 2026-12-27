@@ -1,8 +1,9 @@
 use std::net::IpAddr;
 
-use acloud_core::capabilities::{ApprovedServer, CapabilityError};
-use acloud_core::net::{is_public, is_reachable_inside};
+use acloud_base::net::{is_public, is_reachable_inside};
+use acloud_platform::ApprovedServer;
 use acloud_platform::Outbound;
+use acloud_rights::Error as CapabilityError;
 
 use crate::drive::MAIN;
 use crate::harness::{Env, NOTES};

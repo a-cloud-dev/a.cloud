@@ -1,13 +1,14 @@
 use std::time::{Duration, Instant};
 
-use acloud_core::capabilities::{Host, Invocation, PlatformTransaction};
-use acloud_runtime::{Fault, FaultKind, PlatformRequest, PlatformSession, PluginId, Val};
+use crate::{Host, PlatformTransaction};
+use acloud_rights::Call as Invocation;
+use acloud_runtime::{Fault, FaultKind, Lent, PlatformRequest, PlatformSession, PluginId, Val};
 use acloud_store::{Mode, Stores};
 use async_trait::async_trait;
 
 use crate::{
     access,
-    blobs::OpenBlobs,
+    blobs::wire::OpenBlobs,
     capability::{Routed, Routes, Turn},
     convert::{malformed, subject},
     fault, files, reading, unavailable,
@@ -127,7 +128,7 @@ impl PlatformSession for Session {
                 access::authorization(capabilities, invocation, function, args).await
             }
             "files" => {
-                let call = files::Call {
+                let call = files::wire::Call {
                     capabilities,
                     invocation,
                     in_transaction: ready.transaction.is_open(),
@@ -143,6 +144,12 @@ impl PlatformSession for Session {
         self.ready
             .as_ref()
             .is_ok_and(|ready| ready.transaction.is_open())
+    }
+
+    async fn lend(&mut self, name: &str) -> Option<Lent> {
+        let by = &self.ready.as_ref().ok()?.invocation;
+        let blobs = &self.capabilities.blobs;
+        self.blobs.lend(blobs, by, name).await
     }
 
     async fn close(&mut self) {

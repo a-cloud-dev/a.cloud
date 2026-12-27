@@ -152,7 +152,7 @@ impl World {
     async fn measure(&self, label: &str) {
         let by = acting(&self.env, self.env.bob, "main");
         let capabilities = &self.env.capabilities;
-        let page = acloud_core::capabilities::Resource {
+        let page = acloud_rights::resources::Resource {
             owner: NOTES.to_owned(),
             kind: "page".to_owned(),
             id: "r000002".to_owned(),

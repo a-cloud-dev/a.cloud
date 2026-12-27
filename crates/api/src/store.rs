@@ -46,6 +46,7 @@ pub struct StoreCardView {
     pub open_url: Option<String>,
     pub needs: Vec<String>,
     pub needs_update: bool,
+    pub cannot_start: bool,
 }
 
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize, TS)]
@@ -123,7 +124,7 @@ pub struct StoreChoice {
     pub provider: String,
 }
 
-#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize, TS)]
+#[derive(Clone, Debug, PartialEq, Eq, PartialOrd, Ord, Serialize, Deserialize, TS)]
 #[ts(export, export_to = "api.ts")]
 #[serde(rename_all = "camelCase", deny_unknown_fields)]
 pub struct StoreSubscription {

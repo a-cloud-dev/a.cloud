@@ -46,7 +46,7 @@ function useTold(session: Session) {
     const href = linkOf(session, node.props.to)
     const link = href === null ? {} : { href, target: targetOf(href) }
     if (node.type === 'Button') {
-      const variant = node.props.variant ?? 'outlined'
+      const variant = node.props.variant === 'quiet' ? 'text' : (node.props.variant ?? 'outlined')
       const label = node.children.filter((child) => typeof child === 'string').join('')
       const isOff = node.props.disabled || (isUploading && variant !== 'text')
       return { action: { id, label, variant, ...link }, values: [[id, value(isOff)]], run: new Map([[id, () => (href === null ? press() : followLink(session, href))]]) }

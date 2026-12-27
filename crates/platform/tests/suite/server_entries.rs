@@ -1,9 +1,10 @@
 use std::time::Duration;
 
-use acloud_core::capabilities::{ApprovedServer, CapabilityError, purge_app, servers};
-use acloud_core::plugins::ArtifactRef;
+use acloud_apps::ArtifactRef;
 use acloud_core::testing::holds::{audit_details, drop_server, hold_audit, hold_server};
 use acloud_platform::Outbound;
+use acloud_platform::{ApprovedServer, purge_app, servers};
+use acloud_rights::Error as CapabilityError;
 
 use crate::drive::MAIN;
 use crate::guest::guest;
@@ -90,13 +91,13 @@ async fn deleting_the_data_of_a_removed_app_leaves_no_entry() {
     let env = Env::new().await;
     approve(&env, &server("requests", OWN, 443)).await;
     assert!(
-        purge_app(&env.cloud, &env.sql, NOTES, env.ada)
+        purge_app(&env.cloud, &env.sql, NOTES, &env.cloud.by(env.ada))
             .await
             .is_err()
     );
     env.remove(NOTES).await;
 
-    purge_app(&env.cloud, &env.sql, NOTES, env.ada)
+    purge_app(&env.cloud, &env.sql, NOTES, &env.cloud.by(env.ada))
         .await
         .unwrap();
 

@@ -42,6 +42,10 @@ const inList: Command = (state) => {
 const tabCommand: Command = chainCommands(goToNextCell(1), (state, dispatch, view) => (inList(state, undefined, view) ? changeListLevel(1)(state, dispatch, view) : changeIndent(1)(state, dispatch, view)))
 const shiftTabCommand: Command = chainCommands(goToNextCell(-1), (state, dispatch, view) => (inList(state, undefined, view) ? changeListLevel(-1)(state, dispatch, view) : changeIndent(-1)(state, dispatch, view)))
 
+const TABS = { Tab: tabCommand, 'Shift-Tab': shiftTabCommand }
+const TABS_OF_FIELD = { Tab: chainCommands(goToNextCell(1), changeListLevel(1)), 'Shift-Tab': chainCommands(goToNextCell(-1), changeListLevel(-1)) }
+const { Escape: _selectsBlock, ...FIELD_KEYS } = baseKeymap
+
 const hardBreak: Command = (state, dispatch) => {
   const type = state.schema.nodes.hardBreak
   if (!type) return false
@@ -77,10 +81,9 @@ export function editingKeymaps({ undo, redo }: History, compact?: boolean): Plug
       'Mod-z': chainCommands(undoInputRule, undo),
       'Mod-y': redo,
       'Mod-Shift-z': redo,
-      Tab: tabCommand,
-      'Shift-Tab': shiftTabCommand,
+      ...(compact ? TABS_OF_FIELD : TABS),
       Backspace: chainCommands(undoInputRule, backspaceInListStart, deleteSelection, joinBackward, selectNodeBackward),
     }),
-    keymap(baseKeymap),
+    keymap(compact ? FIELD_KEYS : baseKeymap),
   ]
 }

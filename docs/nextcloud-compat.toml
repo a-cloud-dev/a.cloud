@@ -159,6 +159,12 @@ test = "crates/nextcloud/tests/dav :: put_get::client_mtime_is_honoured_and_vali
 differs = "X-OC-CTime is ignored because core stores no separate creation time"
 
 [[dav]]
+behaviour = "X-OC-MTime with a fraction of a second is cut to whole seconds, and X-OC-CTime does not stand in the way: iOS sends both like this"
+upstream = "apps/dav/lib/Connector/Sabre/File.php (put, x-oc-ctime); nextcloudkit bc191169 Sources/NextcloudKit/NextcloudKit+Upload.swift (upload, uploadChunk) and NextcloudKitBackground.swift"
+test = "crates/nextcloud/tests/dav :: put_get::the_times_of_a_phone_have_a_fraction"
+differs = "Upstream keeps the time of creation from X-OC-CTime; a.cloud does not read it"
+
+[[dav]]
 behaviour = "OC-Checksum is verified for SHA1 and ADLER32 and OC-Total-Length must match the received size"
 upstream = "apps/dav/lib/Connector/Sabre/File.php; apps/dav/lib/Connector/Sabre/ChecksumUpdatePlugin.php"
 test = "crates/nextcloud/tests/dav :: put_get::checksums_and_total_length_are_verified"
@@ -230,6 +236,16 @@ test = "crates/nextcloud/tests/dav :: chunking::resume_lists_the_chunks_already_
 differs = "Chunk rows carry only name and size"
 
 [[dav]]
+behaviour = "The Android app goes on with a chunked upload that broke off: MKCOL again is 405, only chunks that arrived whole are listed, and their sizes add up to where it goes on"
+upstream = "android-library 2abe2eba library/src/main/java/com/owncloud/android/lib/resources/files/ChunkedFileUploadRemoteOperation.kt (uploadAndAssemble, uploadedChunks)"
+test = "crates/nextcloud/tests/dav :: chunking_phones::android_goes_on_after_the_chunks_that_arrived_whole"
+
+[[dav]]
+behaviour = "iOS sends the length of the whole file with every chunk, and the version it replaces as If on the last MOVE: another version is 412 and the chunks are kept"
+upstream = "nextcloudkit bc191169 Sources/NextcloudKit/NextcloudKit+Upload.swift (uploadChunkAsync)"
+test = "crates/nextcloud/tests/dav :: chunking_phones::ios_replaces_only_the_version_it_knows"
+
+[[dav]]
 behaviour = "A chunk that would pass the quota together with the chunks stored and on their way is 507"
 upstream = "apps/dav/lib/Connector/Sabre/QuotaPlugin.php (beforeCreateFile of an upload)"
 test = "crates/nextcloud/tests/dav :: chunking::a_chunk_beyond_the_quota_gets_507_and_leaves_the_others; chunking::a_chunk_counts_as_a_transfer_of_its_person"
@@ -261,6 +277,12 @@ behaviour = "Trashbin: listing with trashbin-filename, original location, deleti
 upstream = "apps/files_trashbin/lib/Sabre/TrashbinPlugin.php; apps/files_trashbin/lib/Sabre/TrashRoot.php"
 test = "crates/nextcloud/tests/dav :: trash::deleted_files_are_listed_with_trash_properties"
 differs = "trashbin-title, deleted-by-id, deleted-by-display-name and backend are not reported; the etag is the node etag"
+
+[[dav]]
+behaviour = "A DELETE with X-NC-Skip-Trashbin moves to the trash like every other"
+upstream = "apps/files_trashbin/lib/Storage.php (X-NC-Skip-Trashbin); desktop e03d390c src/libsync/deletejob.cpp and discovery.cpp (_permanentDeletionRequests)"
+test = "crates/nextcloud/tests/dav :: trash::a_client_that_wants_no_trash_still_leaves_the_file_there"
+differs = "Upstream deletes for good; a.cloud keeps what can still be restored"
 
 [[dav]]
 behaviour = "Trashbin restore by MOVE to restore/"
@@ -387,6 +409,69 @@ test = "server/tests/nextcloud_shares :: a_link_keeps_its_password_when_a_phone_
 differs = "The shown text is 1 instead of redacted; no password can be that short"
 
 [[server]]
+behaviour = "Capabilities carry every field, in its type, without which the Android app drops the whole answer or iOS cannot decode it"
+upstream = "android-library 2abe2eba library/src/main/java/com/owncloud/android/lib/resources/status/GetCapabilitiesRemoteOperation.java (parseResponse); nextcloudkit bc191169 Sources/NextcloudKit/NextcloudKit+Capabilities.swift (CapabilityNextcloud)"
+test = "server/tests/nextcloud_reads :: capabilities_have_what_the_apps_cannot_do_without"
+
+[[server]]
+behaviour = "Shares can be passed on by whoever has the right to share, and the capabilities say so: without the right, or for more than one has, the answer is 403, also when a share is changed"
+upstream = "apps/files_sharing/lib/Controller/ShareAPIController.php (createShare, updateShare); desktop e03d390c src/gui/filedetails/sharemodel.cpp (serverAllowsResharing)"
+test = "server/tests/nextcloud_resharing :: nobody_passes_on_more_than_they_have"
+
+[[server]]
+behaviour = "A share to a person or a group that names no permissions gives what the sharer has"
+upstream = "apps/files_sharing/lib/Controller/ShareAPIController.php (createShare: without permissions it asks for all of them); apps/files_sharing/lib/Listener/RestrictInteractionListener.php (refuses more than the sharer has with 403)"
+test = "server/tests/nextcloud_resharing :: who_names_no_permissions_gives_what_they_have"
+differs = "Decided deliberately: upstream refuses such a share when the sharer has less than everything, although nobody asked for more"
+
+[[server]]
+behaviour = "A share of a file the sharer can no longer read stays in the list, without name, path, owner or size of the file, so that it can still be ended"
+upstream = "apps/files_sharing/lib/Controller/ShareAPIController.php (getFormattedShares: leaves such shares out)"
+test = "server/tests/nextcloud_resharing :: a_share_of_a_file_one_can_no_longer_read_is_listed_and_can_be_ended"
+differs = "Decided deliberately: a share nobody shows is one nobody ends"
+
+[[server]]
+behaviour = "The message of a refused share says why: links are turned off, no right to share, or more than the sharer has"
+upstream = "apps/files_sharing/lib/Listener/RestrictInteractionListener.php"
+test = "server/tests/nextcloud_shares :: a_refusal_says_that_links_are_turned_off"
+
+[[server]]
+behaviour = "What was passed on ends when the first share ends or loses the right to share"
+upstream = "apps/files_sharing/lib/Controller/ShareAPIController.php (deleteShare)"
+test = "server/tests/nextcloud_resharing :: what_was_passed_on_ends_with_the_first_share"
+
+[[server]]
+behaviour = "The search of the apps is named in the language the person last used in the web, English when none is known"
+upstream = "apps/files/lib/Search/FilesSearchProvider.php (getName)"
+test = "server/tests/nextcloud_search :: the_name_is_in_the_language_of_the_person_and_else_english"
+
+[[server]]
+behaviour = "The search of the apps counts on the same limit of 600 a minute for each person as the search of the web"
+upstream = "None: Nextcloud has no limit there"
+test = "server/tests/nextcloud_search :: one_counter_limits_the_search_of_a_person_in_the_web_and_in_the_apps"
+
+[[server]]
+behaviour = "The search for people and groups to share with gives every list the apps read, also the empty ones: the Android app gives up on an answer that lacks one"
+upstream = "apps/files_sharing/lib/Controller/ShareesAPIController.php (search); android-library 2abe2eba library/src/main/java/com/owncloud/android/lib/resources/shares/GetShareesRemoteOperation.java; nextcloudkit bc191169 Sources/NextcloudKit/NextcloudKit+Share.swift (searchSharees); desktop e03d390c src/gui/filedetails/shareemodel.cpp"
+test = "server/tests/nextcloud_sharees :: an_answer_has_every_list_the_apps_read"
+
+[[server]]
+behaviour = "Whose login was typed exactly stands in exact on the first page, however many others match: desktop and Android ask for the first 50 only"
+upstream = "apps/files_sharing/lib/Controller/ShareesAPIController.php (search); android 14d0a9fd app/src/main/java/com/owncloud/android/providers/UsersAndGroupsSearchProvider.java (REQUESTED_PAGE, RESULTS_PER_PAGE)"
+test = "server/tests/nextcloud_sharees :: who_is_typed_exactly_is_found_however_many_come_before"
+
+[[server]]
+behaviour = "page and perPage page through people and groups, at most 200 at once; 0 is refused with 400"
+upstream = "apps/files_sharing/lib/Controller/ShareesAPIController.php (search)"
+test = "server/tests/nextcloud_sharees :: the_next_page_goes_on_where_the_last_ended"
+
+[[server]]
+behaviour = "The search of the apps names one provider, files, which finds own and shared files by name, newest first; the number in cursor is how many were given, and it is null after the last page"
+upstream = "core/Controller/UnifiedSearchController.php; apps/files/lib/Search/FilesSearchProvider.php; read by android-library 2abe2eba UnifiedSearchRemoteOperation.kt, nextcloudkit bc191169 NextcloudKit+Search.swift and desktop e03d390c src/gui/search/unifiedsearchresultslistmodel.cpp"
+test = "server/tests/nextcloud_search :: the_apps_find_own_and_shared_files_page_by_page"
+differs = "Only the filter term exists and is named; the line below a name is the folder without a word before it, as the answer has no language; resourceUrl is the page of a.cloud, the phone apps open the file by the attributes fileId and path"
+
+[[server]]
 behaviour = "Unknown OCS apps such as terms_of_service answer 404 and webfinger answers 404"
 upstream = "lib/private/AppFramework/Middleware/OCSMiddleware.php"
 test = "server/tests/nextcloud :: the_terms_of_service_endpoint_does_not_exist"
@@ -431,6 +516,11 @@ differs = "Not in upstream (fake locks)"
 behaviour = "Locking a URL below a missing parent is 409, a LOCK without scope or with a bad Depth is 400, and a malformed If header is 400"
 upstream = "apps/dav/lib/Connector/Sabre/FakeLockerPlugin.php"
 test = "crates/nextcloud/tests/dav :: locks::bad_lock_requests_and_other_users_are_handled"
+
+[[dav]]
+behaviour = "An If header counts when it names the file as it is written, not percent-encoded: the desktop client sends its lock token this way"
+upstream = "desktop e03d390c src/libsync/propagateuploadv1.cpp, propagateuploadng.cpp and propagateremotedelete.cpp (If with the lock token)"
+test = "crates/nextcloud/tests/dav :: locks::a_token_counts_for_a_name_sent_as_it_is_written"
 
 [[dav]]
 behaviour = "An If header with entity tags works like If-Match on PUT, MOVE and DELETE; the desktop client's If: <destination> ([etag]) on the chunked MOVE keeps working"

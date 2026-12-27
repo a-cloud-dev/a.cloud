@@ -77,6 +77,8 @@ export const deStore = {
   'store.opens': 'Öffnet Dateien',
   'store.opens.default': 'Standard-App für .{extension}-Dateien',
   'store.needsUpdate': 'Läuft erst wieder nach einem Update. Die Daten bleiben erhalten.',
+  'store.cannotStart': 'Diese App konnte hier nicht gestartet werden. Die Daten bleiben erhalten.',
+  'store.tryAgain': 'Erneut versuchen',
   'store.worksWithout': 'Läuft ohne {name}, bis beide auf dem neuesten Stand sind.',
   'store.settings': 'Einstellungen',
   'store.settings.save': 'Speichern',

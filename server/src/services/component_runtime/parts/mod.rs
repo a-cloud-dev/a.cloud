@@ -13,12 +13,12 @@ use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
 use std::sync::{Arc, Mutex, MutexGuard, PoisonError, Weak};
 use std::time::{Duration, Instant};
 
+use acloud_apps::{DEFAULT_COMPONENT_SCOPE, PermanentPart};
 use acloud_base::rights::Standing;
 use acloud_core::Cloud;
-use acloud_core::access::ZoneSnapshot;
-use acloud_core::plugins::{DEFAULT_COMPONENT_SCOPE, PermanentPart};
 use acloud_platform::Outward;
-use acloud_runtime::{Audience, Error, Guest, PluginId, Service, ServiceLimits};
+use acloud_rights::zones::ZoneSnapshot;
+use acloud_runtime::{Absence, Audience, Error, Guest, PluginId, Service, ServiceLimits};
 use arc_swap::{ArcSwap, ArcSwapOption};
 use futures_util::future::join_all;
 use laravel::Application;
@@ -40,6 +40,7 @@ const GRACE: Duration = Duration::from_secs(10);
 enum Phase {
     Starting,
     Running(Arc<Service>),
+    LeftOut(Absence),
     Failed { reason: String, at: Instant },
 }
 
@@ -113,11 +114,12 @@ impl Parts {
             let app = app.clone();
             self.reach.store(Some(Arc::new(Reach { app, outward })));
             let held = Held(Arc::downgrade(engine));
-            let standing = engine.cloud.plugins.proof().standing();
+            let standing = engine.cloud.proof.standing();
             let following = follow(Arc::downgrade(engine), standing, self.stop.clone());
+            let taking_in = take_in(Arc::downgrade(engine), self.stop.clone());
             let hearing = news::pass_on(Arc::downgrade(engine), self.stop.clone());
             *keeper = Some(tokio::spawn(async move {
-                tokio::join!(following, hearing);
+                tokio::join!(following, hearing, taking_in);
                 held
             }));
         }
@@ -151,7 +153,7 @@ impl Parts {
             .values()
             .filter_map(|entry| match &entry.phase {
                 Phase::Running(service) => Some(service.clone()),
-                Phase::Starting | Phase::Failed { .. } => None,
+                Phase::Starting | Phase::LeftOut(_) | Phase::Failed { .. } => None,
             })
             .collect()
     }
@@ -162,7 +164,7 @@ impl Parts {
             .iter()
             .filter_map(|(plugin, entry)| match &entry.phase {
                 Phase::Running(service) => Some((plugin, service.audiences())),
-                Phase::Starting | Phase::Failed { .. } => None,
+                Phase::Starting | Phase::LeftOut(_) | Phase::Failed { .. } => None,
             })
             .flat_map(|(plugin, found)| found.into_iter().map(move |one| (plugin.clone(), one)))
             .collect();
@@ -189,6 +191,10 @@ impl Parts {
         Ok(())
     }
 
+    pub(super) fn look_again(&self) {
+        self.is_unsettled.store(true, Ordering::Release);
+    }
+
     fn is_settled(&self) -> bool {
         let is_unsettled = self.is_unsettled.swap(false, Ordering::AcqRel);
         !is_unsettled
@@ -201,9 +207,26 @@ impl Parts {
 async fn close(gone: Vec<Entry>) {
     join_all(gone.iter().filter_map(|entry| match &entry.phase {
         Phase::Running(service) => Some(service.stop()),
-        Phase::Starting | Phase::Failed { .. } => None,
+        Phase::Starting | Phase::LeftOut(_) | Phase::Failed { .. } => None,
     }))
     .await;
+}
+
+async fn take_in(engine: Weak<Engine>, stop: CancellationToken) {
+    let looking = async {
+        loop {
+            tokio::time::sleep(LOOK).await;
+            let Some(engine) = engine.upgrade() else {
+                return;
+            };
+            engine.take_in_newly_ready().await;
+        }
+    };
+    tokio::select! {
+        biased;
+        () = stop.cancelled() => {}
+        () = looking => {}
+    }
 }
 
 async fn follow(engine: Weak<Engine>, mut standing: Standing, stop: CancellationToken) {
@@ -217,11 +240,6 @@ async fn follow(engine: Weak<Engine>, mut standing: Standing, stop: Cancellation
         let Some(engine) = engine.upgrade() else {
             return;
         };
-        tokio::select! {
-            biased;
-            () = stop.cancelled() => return,
-            () = engine.take_in_newly_ready() => {}
-        }
         if engine.parts.is_settled() && !is_in_doubt {
             continue;
         }
@@ -249,14 +267,14 @@ impl Engine {
     }
 
     async fn settle_parts(self: &Arc<Self>) -> Result<(), acloud_base::Error> {
-        let plugins = &self.cloud.plugins;
-        let wanted: HashMap<String, PermanentPart> = plugins
-            .inventory
-            .permanent_parts(DEFAULT_COMPONENT_SCOPE)
-            .await?
-            .into_iter()
-            .map(|part| (part.plugin.clone(), part))
-            .collect();
+        let wanted: HashMap<String, PermanentPart> = acloud_apps::permanent_parts(
+            &mut *self.cloud.connection().await?,
+            DEFAULT_COMPONENT_SCOPE,
+        )
+        .await?
+        .into_iter()
+        .map(|part| (part.plugin.clone(), part))
+        .collect();
         let zones = self.cloud.access.current().await?;
         self.parts.zones.store(Arc::new(zones));
         self.change_parts(wanted).await;
@@ -264,11 +282,7 @@ impl Engine {
     }
 
     pub(super) async fn try_new_parts(&self, next: &Serving) -> Result<(), RuntimeFailure> {
-        let current = self
-            .serving
-            .read()
-            .unwrap_or_else(PoisonError::into_inner)
-            .clone();
+        let current = self.serving_now();
         for plugin in &next.permanent {
             let is_serving = current
                 .as_ref()

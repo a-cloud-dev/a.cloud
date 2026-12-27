@@ -9,7 +9,7 @@ const AROUND = 2 * Math.PI * RADIUS
 const GAP = 2
 const ROW = 'flex min-h-8 pointer-coarse:min-h-11 w-full items-center gap-2 rounded-md px-2 text-left text-sm'
 
-export function Ring({ label, x, series, format, onPress }: ChartProps) {
+export function Ring({ label, x, series, format, whole: middle, onPress }: ChartProps) {
   const [whole] = series
   if (!whole) return null
   const values = x.labels.map((_, at) => Math.max(whole.values[at] ?? 0, 0))
@@ -33,10 +33,10 @@ export function Ring({ label, x, series, format, onPress }: ChartProps) {
           })}
         </g>
         <text x="50%" y="46%" textAnchor="middle" className="fill-foreground text-2xl font-semibold tabular-nums">
-          {format(total)}
+          {middle?.text ?? format(total)}
         </text>
         <text x="50%" y="60%" textAnchor="middle" className="fill-muted-foreground text-xs">
-          {whole.label}
+          {middle?.label ?? whole.label}
         </text>
       </svg>
       <ul data-slot="chart-parts" aria-label={label} className="m-0 min-w-48 max-w-sm flex-1 list-none p-0">
@@ -45,7 +45,7 @@ export function Ring({ label, x, series, format, onPress }: ChartProps) {
             <>
               <span aria-hidden className="size-2.5 shrink-0 rounded-full" style={{ backgroundColor: colors[at] }} />
               <span className="min-w-0 flex-1 truncate">{name}</span>
-              <span className="font-medium tabular-nums">{format(values[at] ?? 0)}</span>
+              <span className="font-medium tabular-nums">{x.notes?.[at] ?? format(values[at] ?? 0)}</span>
               <span className="w-10 text-right text-xs text-muted-foreground tabular-nums">{Math.round(((values[at] ?? 0) / total) * 100)}%</span>
             </>
           )

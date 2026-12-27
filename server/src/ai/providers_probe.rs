@@ -1,5 +1,6 @@
 use acloud_api::{AiProviderKind, AiTestResult};
-use laravel::http::client::reqwest;
+use acloud_outbound::Client;
+use laravel::http::client::reqwest::{self, Method};
 
 use crate::ai::providers::{MAX_PROBE_BYTES, client_for, send_json_capped};
 use crate::ai::settings::{StoredAiSettings, validate_endpoint};
@@ -57,16 +58,26 @@ pub async fn test_connection(settings: &StoredAiSettings) -> AiTestResult {
     }
 }
 
-fn bearer_get(client: &reqwest::Client, url: &str, key: Option<&str>) -> reqwest::RequestBuilder {
-    let req = client.get(url);
-    match key {
+fn get(client: &Client, url: &str) -> Result<reqwest::RequestBuilder, String> {
+    client
+        .request(Method::GET, url)
+        .map_err(|error| error.to_string())
+}
+
+fn bearer_get(
+    client: &Client,
+    url: &str,
+    key: Option<&str>,
+) -> Result<reqwest::RequestBuilder, String> {
+    let req = get(client, url)?;
+    Ok(match key {
         Some(token) => req.bearer_auth(token),
         None => req,
-    }
+    })
 }
 
 fn build_probe(
-    client: &reqwest::Client,
+    client: &Client,
     provider: AiProviderKind,
     base: &str,
     key: Option<&str>,
@@ -81,7 +92,7 @@ fn build_probe(
                 label: "Ollama",
                 limit: 50,
             };
-            Ok((bearer_get(client, &spec.url, key), spec))
+            Ok((bearer_get(client, &spec.url, key)?, spec))
         }
         AiProviderKind::OpenAi => {
             let spec = ProbeSpec {
@@ -92,7 +103,7 @@ fn build_probe(
                 label: "OpenAI-compatible API",
                 limit: 50,
             };
-            Ok((bearer_get(client, &spec.url, key), spec))
+            Ok((bearer_get(client, &spec.url, key)?, spec))
         }
         AiProviderKind::Anthropic => {
             let token = key.ok_or_else(|| "API key is required for Anthropic".to_owned())?;
@@ -104,8 +115,7 @@ fn build_probe(
                 label: "Anthropic",
                 limit: 40,
             };
-            let req = client
-                .get(&spec.url)
+            let req = get(client, &spec.url)?
                 .header("x-api-key", token)
                 .header("anthropic-version", "2023-06-01");
             Ok((req, spec))
@@ -120,7 +130,10 @@ fn build_probe(
                 label: "Gemini",
                 limit: 40,
             };
-            Ok((client.get(&spec.url).header("x-goog-api-key", token), spec))
+            Ok((
+                get(client, &spec.url)?.header("x-goog-api-key", token),
+                spec,
+            ))
         }
     }
 }

@@ -1,4 +1,3 @@
-use crate::support::by::Operator;
 use crate::support::groups_of;
 use crate::support::{Account, by};
 use acloud_api::{
@@ -204,7 +203,7 @@ pub async fn end_session(
     cloud: Inject<Cloud>,
     request: Request,
 ) -> Result<Redirect> {
-    let operator = Operator::arrived(&account, &request);
+    let operator = by::operator(&account, &request);
     cloud.users.find(id).await?;
     cloud
         .identity
@@ -221,7 +220,7 @@ pub async fn confirm_email(
     cloud: Inject<Cloud>,
     request: Request,
 ) -> Result<Redirect> {
-    let operator = Operator::arrived(&account, &request);
+    let operator = by::operator(&account, &request);
     cloud
         .users
         .confirm_email(&operator.by(&cloud), id)
@@ -237,7 +236,7 @@ pub async fn end_sessions(
     cloud: Inject<Cloud>,
     request: Request,
 ) -> Result<Redirect> {
-    let operator = Operator::arrived(&account, &request);
+    let operator = by::operator(&account, &request);
     cloud.users.find(id).await?;
     cloud
         .identity
@@ -278,7 +277,7 @@ pub async fn import(
     input: ValidRequest<Import>,
 ) -> Result<Json<ImportUsersResult>> {
     let (input, arrived) = input.into_parts();
-    let operator = Operator::arrived(&account, &arrived);
+    let operator = by::operator(&account, &arrived);
     let rows = import::parse(&input.csv)?;
     let outcomes = cloud
         .users

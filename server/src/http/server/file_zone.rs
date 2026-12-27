@@ -1,10 +1,10 @@
 use std::sync::Arc;
 
 use acloud_core::Cloud;
-use acloud_core::access::{
+use acloud_nextcloud::Ocs;
+use acloud_rights::zones::{
     AccessDecision, ClientAddress, FilesClosed, Origin, TrustContext, ZoneSnapshot, files_decision,
 };
-use acloud_nextcloud::Ocs;
 use axum::extract::{Request, State};
 use axum::http::{StatusCode, header};
 use axum::middleware::Next;
@@ -106,6 +106,7 @@ fn door(path: &str) -> Option<Door> {
         | ["apps", _, "files" | "drive" | "uploads" | "choices", ..]
         | ["apps", _, "live", "file", ..]
         | ["core", "preview" | "preview.png"] => Some(Door::Page { is_ocs }),
+        ["search", "providers", ..] if is_ocs => Some(Door::Page { is_ocs }),
         _ => None,
     }
 }

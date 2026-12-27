@@ -17,7 +17,7 @@ function useCreating(): Creating {
 
 const allOf = ({ primary, entries }: Creating): MenuEntry[] => (primary ? [{ id: 'primary', label: primary.label, icon: primary.icon, disabled: primary.disabled, onSelect: primary.run }, ...entries] : entries)
 
-export function CreateMenu() {
+export function CreateMenu({ short = false }: { short?: boolean }) {
   const t = useT()
   const all = allOf(useCreating())
   if (all.length === 0) return null
@@ -26,8 +26,8 @@ export function CreateMenu() {
       align="end"
       entries={all}
       trigger={
-        <Button variant="filled" icon={PlusIcon}>
-          {t('shell.new')}
+        <Button variant="filled" icon={PlusIcon} square={short} aria-label={t('shell.new')}>
+          {short ? null : t('shell.new')}
         </Button>
       }
     />

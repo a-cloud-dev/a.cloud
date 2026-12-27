@@ -31,10 +31,13 @@ pub(super) async fn compile(
         max_output_bytes: MAX_CODE_BYTES,
     };
     match helper::run(program, Vec::new(), package, &budget).await {
-        Ended::Done(answered) => match answered.split_at_checked(OUT_LEN) {
-            Some((made_for, code)) if made_for == engine.as_bytes() => Ended::Done(code.to_vec()),
-            _ => Ended::Unable(OTHER_ENGINE.to_owned()),
-        },
+        Ended::Done(mut answered) => {
+            if !answered.starts_with(engine.as_bytes()) {
+                return Ended::Unable(OTHER_ENGINE.to_owned());
+            }
+            answered.drain(..OUT_LEN);
+            Ended::Done(answered)
+        }
         ended => ended,
     }
 }

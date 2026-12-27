@@ -12,20 +12,27 @@ publish = false
 
 [workspace.dependencies]
 acloud-api = { path = "crates/api" }
+acloud-apps = { path = "crates/apps" }
 acloud-base = { path = "crates/base" }
 acloud-people = { path = "crates/people" }
+acloud-catalog = { path = "crates/catalog" }
 acloud-core = { path = "crates/core" }
 acloud-embed = { path = "crates/embed" }
 acloud-extract = { path = "crates/extract" }
 acloud-files = { path = "crates/files" }
+acloud-mail = { path = "crates/mail" }
 acloud-licences = { path = "vendor/acloud-licences" }
 acloud-mcp = { path = "crates/mcp" }
 acloud-nextcloud = { path = "crates/nextcloud" }
+acloud-outbound = { path = "crates/outbound" }
 acloud-plugins = { path = "crates/plugins" }
 acloud-render = { path = "crates/render" }
+acloud-rights = { path = "crates/rights" }
+acloud-s3 = { path = "crates/s3" }
 acloud-runtime = { path = "crates/runtime" }
 acloud-sandbox = { path = "crates/sandbox" }
 acloud-search = { path = "crates/search" }
+acloud-sso = { path = "crates/sso" }
 acloud-store = { path = "crates/store" }
 axum = { version = "0.8", default-features = false, features = ["http1", "http2", "tokio", "query", "json"] }
 bcrypt = "0.19"
@@ -90,6 +97,18 @@ opt-level = 3
 opt-level = 3
 
 [profile.dev.package.xtask]
+opt-level = 3
+
+[profile.dev.package.syn]
+opt-level = 3
+
+[profile.dev.package.proc-macro2]
+opt-level = 3
+
+[profile.dev.package.regex-automata]
+opt-level = 3
+
+[profile.dev.package.memchr]
 opt-level = 3
 
 [profile.dev.package.brotli-decompressor]

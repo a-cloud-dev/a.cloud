@@ -1,6 +1,30 @@
+use std::sync::Arc;
+
+use acloud_store::{Limits, SecretVault, Stores, VaultError};
 use sqlx::{PgConnection, PgExecutor};
 
-use crate::Result;
+use crate::{Cloud, Result};
+
+pub struct PlainVault;
+
+impl SecretVault for PlainVault {
+    fn seal(&self, plain: &str) -> std::result::Result<String, VaultError> {
+        Ok(plain.to_owned())
+    }
+
+    fn open(&self, sealed: &str) -> std::result::Result<String, VaultError> {
+        Ok(sealed.to_owned())
+    }
+}
+
+pub fn stores(cloud: &Cloud) -> Stores {
+    Stores::new(
+        cloud.db.clone(),
+        cloud.owner.clone(),
+        Arc::new(PlainVault),
+        Limits::default(),
+    )
+}
 
 pub async fn plugin_roles<'e>(db: impl PgExecutor<'e>) -> Result<Vec<String>> {
     let roles = sqlx::query_scalar(
@@ -296,4 +320,28 @@ pub async fn redeclare_default(db: &sqlx::PgPool, name: &str, default: &str) -> 
     .execute(db)
     .await?;
     Ok(())
+}
+
+pub async fn install_app<'e>(db: impl PgExecutor<'e>, id: &str) -> Result<()> {
+    sqlx::query(
+        "INSERT INTO plugins (id, version, runtime, manifest_json, enabled, status,
+         installed_at, updated_at) VALUES ($1, '1', 'component', '{}', true, 'active', 0, 0)",
+    )
+    .bind(id)
+    .execute(db)
+    .await?;
+    Ok(())
+}
+
+pub async fn state_of_apps<'e>(db: impl PgExecutor<'e>) -> Result<String> {
+    Ok(sqlx::query_scalar(
+        "SELECT concat_ws('/',
+             (SELECT string_agg(id || enabled, ',' ORDER BY id) FROM plugins),
+             (SELECT string_agg(scope || revision, ',' ORDER BY scope) FROM plugin_component_scopes),
+             (SELECT count(*) FROM plugin_component_grants),
+             (SELECT count(*) FROM plugin_component_approvals),
+             (SELECT count(*) FROM plugin_component_authorities))",
+    )
+    .fetch_one(db)
+    .await?)
 }

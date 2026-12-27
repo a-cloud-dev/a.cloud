@@ -1,13 +1,12 @@
 use super::recorded::newest;
 use acloud_core::iam::By;
+use acloud_core::testing::committed;
 use std::path::Path;
 use std::time::Duration;
 
+use acloud_apps::PluginRegistry;
 use acloud_core::Cloud;
-use acloud_core::plugins::PluginRegistry;
-use acloud_plugins::{
-    RegistryPackageEntry, artwork, build_acpkg, sha256_hex, sign_bytes, verify_component_package,
-};
+use acloud_plugins::{RegistryPackageEntry, sha256_hex, sign_bytes};
 use app::support::Account;
 use ed25519_dalek::SigningKey;
 use laravel::Application;
@@ -17,15 +16,21 @@ use laravel::testing::prelude::*;
 use serde_json::Value;
 use tempfile::TempDir;
 
-use crate::component_http::fixtures::{self, Fixture};
+use crate::component_http::fixtures::Fixture;
 use crate::component_http::parts_outgoing::outward;
 use crate::support;
+
+mod packages;
+
+pub use packages::package;
+use packages::{list, seed};
 
 pub const FRONT: &str = "chain-front";
 pub const MIDDLE: &str = "chain-middle";
 pub const TAIL: &str = "chain-tail";
 pub const MIDDLE_INTERFACE: &str = "vendor:chain/middle@1.0.0";
 pub const TAIL_INTERFACE: &str = "vendor:chain/tail@1.0.0";
+pub type Listed = (PluginRegistry, RegistryPackageEntry);
 const SHARED_BY_EVERY_PROCESS: &str = "base64:AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA=";
 
 pub struct Database {
@@ -248,7 +253,7 @@ impl World {
         sha256_hex(&package)
     }
 
-    pub async fn submit(&self, id: &str, version: &str, package: &[u8]) -> (u16, String) {
+    pub async fn listed(&self, id: &str, version: &str, package: &[u8]) -> Listed {
         let signer = SigningKey::from_bytes(&[seed(id); 32]);
         let url = "https://registry.invalid/component.acpkg";
         let mut entry: RegistryPackageEntry = serde_json::from_value(json!({
@@ -270,19 +275,22 @@ impl World {
             synced_at: None,
             sync_error: String::new(),
         };
-        self.app
-            .resolve::<Cloud>()
-            .await
-            .plugins
-            .registries
-            .upsert(&registry, &By::System("test"))
-            .await
-            .expect("seed registry");
+        let cloud = self.app.resolve::<Cloud>().await;
+        committed(&cloud, async |tx| {
+            acloud_apps::registries::add(tx, &registry, &By::System("test")).await
+        })
+        .await
+        .expect("seed registry");
         let trust = format!("/admin/store/registries/{}/component-trust", registry.id);
         let (status, body) = self
             .admin_send("PUT", &trust, json!({ "trusted": true }))
             .await;
         assert_eq!(status, 302, "{body}");
+        (registry, entry)
+    }
+
+    pub async fn submit(&self, id: &str, version: &str, package: &[u8]) -> (u16, String) {
+        let (registry, entry) = self.listed(id, version, package).await;
         let staged =
             app::testing::stage_component(&self.app, &registry, &entry, package.to_vec()).await;
         match staged {
@@ -360,40 +368,4 @@ pub async fn call(app: &Application, account: &Account, path: &str) -> (u16, Str
         .header("accept", "application/json")
         .await;
     (response.status().as_u16(), response.text())
-}
-
-pub fn package(
-    id: &str,
-    version: &str,
-    fixture: Fixture,
-    sections: &str,
-    files: &[(&str, &[u8])],
-) -> Vec<u8> {
-    let component = fixtures::build(fixture).expect("build the guest component");
-    let manifest = format!(
-        "id = \"{id}\"\nname = \"{id}\"\nversion = \"{version}\"\nruntime = \"component\"\nentry = \"component.wasm\"\n{sections}{}",
-        fixture.provides()
-    );
-    let mut all = vec![("component.wasm", component.as_slice())];
-    all.extend_from_slice(files);
-    build_acpkg(&manifest, &all).expect("build package")
-}
-
-fn seed(id: &str) -> u8 {
-    id.bytes().fold(7, u8::wrapping_add)
-}
-
-fn list(entry: &mut RegistryPackageEntry, package: &[u8], signer: &SigningKey) {
-    let key = hex::encode(signer.verifying_key().to_bytes());
-    let Ok(admitted) =
-        verify_component_package(package, &entry.sha256, &key, &entry.signature_ed25519)
-    else {
-        return;
-    };
-    let listing = admitted.manifest().listing.clone();
-    entry.artwork = artwork::declared(&listing)
-        .into_iter()
-        .filter_map(|(role, path)| artwork::describe(role, path, admitted.files().get(path)?).ok())
-        .collect();
-    entry.listing = listing;
 }

@@ -1,0 +1,25 @@
+import type { enSchedule } from '../en/schedule'
+
+export const deSchedule: Record<keyof typeof enSchedule, string> = {
+  'plugin.calendar.grid': 'Kalender, {range}',
+  'plugin.calendar.cell.one': '{day}, {n} Eintrag',
+  'plugin.calendar.cell.other': '{day}, {n} Einträge',
+  'plugin.calendar.week': 'KW {n}',
+  'plugin.calendar.allDay': 'Ganztägig',
+  'plugin.calendar.task': 'Aufgabe: {title}',
+  'plugin.calendar.doneTask': 'Erledigte Aufgabe: {title}',
+  'plugin.calendar.more': '{n} weitere',
+  'plugin.calendar.untitled': '(Ohne Titel)',
+  'plugin.calendar.list': 'Liste der Einträge',
+  'plugin.calendar.empty': 'Nichts in diesem Zeitraum',
+  'plugin.calendar.emptyDay': 'Nichts an diesem Tag',
+  'plugin.calendar.clocksForward': 'Die Uhren werden vorgestellt',
+  'plugin.calendar.clocksBack': 'Die Uhren werden zurückgestellt',
+  'plugin.calendar.shortDay': '23 Stunden',
+  'plugin.calendar.earlier': 'Frühere Tage',
+  'plugin.calendar.later': 'Spätere Tage',
+  'plugin.calendar.longDay': '25 Stunden',
+  'plugin.calendar.key.move': 'Ausgewählten Eintrag verschieben',
+  'plugin.calendar.key.resize': 'Länge des ausgewählten Eintrags ändern',
+  'plugin.calendar.key.delete': 'Ausgewählten Eintrag löschen',
+}

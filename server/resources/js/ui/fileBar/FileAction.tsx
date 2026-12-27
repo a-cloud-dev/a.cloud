@@ -5,9 +5,9 @@ import { PLUGIN_ICON_GLYPHS } from '../pluginIcons'
 import { itemEntries, shownKeys, spokenKeys } from './entries'
 import { useFileValue, useFileValues, type BarAction, type BarTarget } from './state'
 
-type Props = { target: BarTarget; action: BarAction; worded?: boolean }
+type Props = { target: BarTarget; action: BarAction; worded?: boolean; solid?: boolean }
 
-export function FileAction({ target, action, worded }: Props) {
+export function FileAction({ target, action, worded, solid }: Props) {
   const { disabled, pressed, count } = useFileValue(target.state, action.id)
   if (action.items) return <MenuAction target={target} action={action} worded={worded} />
   const keys = { 'aria-pressed': pressed, 'aria-keyshortcuts': spokenKeys(action.keys), onClick: () => target.press(action.id) }
@@ -23,6 +23,7 @@ export function FileAction({ target, action, worded }: Props) {
       disabled={disabled}
       count={count}
       filled={pressed && action.fills}
+      className={solid ? 'ml-2 bg-primary text-primary-foreground hover:bg-primary/90 hover:text-primary-foreground' : undefined}
       shortcut={shownKeys(action.keys)}
       {...keys}
     />

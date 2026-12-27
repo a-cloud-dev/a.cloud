@@ -31,11 +31,11 @@ async function page(keys: readonly Hotkey[]) {
 
 const baseSchema = createSchema(() => '')
 
-function editor() {
-  const doc = baseSchema.node('doc', null, [baseSchema.node('paragraph', null, [baseSchema.text('Hello')])])
+function editor(compact = false, list: object | null = null) {
+  const doc = baseSchema.node('doc', null, [baseSchema.node('paragraph', { list }, [baseSchema.text('Hello')])])
   const host = document.createElement('div')
   document.body.append(host)
-  const state = EditorState.create({ doc, plugins: editingKeymaps(ownHistory()) })
+  const state = EditorState.create({ doc, plugins: editingKeymaps(ownHistory(), compact) })
   const view = new EditorView(host, { state })
   view.dispatch(state.tr.setSelection(TextSelection.create(state.doc, 3)))
   return view
@@ -71,5 +71,24 @@ describe('the command key with enter in a text', () => {
     press(view)
 
     expect(view.state.doc.childCount).toBeGreaterThan(1)
+  })
+})
+
+describe('a text that is a field among fields', () => {
+  const stopped = (view: EditorView, key: string, shiftKey = false) => {
+    const event = new KeyboardEvent('keydown', { key, shiftKey, bubbles: true, cancelable: true })
+    view.dom.dispatchEvent(event)
+    return event.defaultPrevented
+  }
+  const bullet = { kind: 'bullet', level: 0, text: '•', numId: 1 }
+
+  test('Tab and Escape leave it, in a document they stay', () => {
+    expect([stopped(editor(true), 'Tab'), stopped(editor(true), 'Tab', true), stopped(editor(true), 'Escape')]).toEqual([false, false, false])
+    expect(stopped(editor(), 'Tab')).toBe(true)
+  })
+
+  test('in a list Tab changes the level, and Shift Tab leaves from the first', () => {
+    const view = editor(true, bullet)
+    expect([stopped(view, 'Tab'), stopped(view, 'Tab', true), stopped(view, 'Tab', true)]).toEqual([true, true, false])
   })
 })

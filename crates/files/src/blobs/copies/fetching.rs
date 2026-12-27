@@ -10,7 +10,7 @@ use futures_util::future::{Shared, WeakShared};
 use tokio::sync::Semaphore;
 
 use super::{Copies, LocalCopy, PART, blocking, is_locked, lies_at};
-use crate::blobs::{BoxFuture, RemoteBlobs, Staged};
+use crate::blobs::{BoxFuture, Name, RemoteBlobs, Staged};
 use crate::pipeline::write_into;
 
 const LOOK_AGAIN: Duration = Duration::from_millis(50);
@@ -93,7 +93,7 @@ impl Copies {
             if let Some(copy) = self.held(hash).await? {
                 return Ok(copy);
             }
-            let (size, parts) = store.fetch(hash).await?;
+            let (size, parts) = store.fetch(Name::Blob(hash)).await?;
             let (copies, own) = (self.clone(), file.try_clone()?);
             blocking(move || copies.reserve(&own, size)).await?;
             let limit = i64::try_from(size).ok();

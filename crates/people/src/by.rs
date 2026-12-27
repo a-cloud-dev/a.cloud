@@ -1,10 +1,10 @@
 use acloud_base::audit::{Event, Outcome};
-use acloud_base::{ADMINISTER, Ctx, Error, Result};
+use acloud_base::{ADMINISTER, Ctx, Error, Result, Tx};
 use sqlx::{PgConnection, PgPool, Postgres, Transaction};
 
 use crate::users::lock_admin_set;
 
-#[derive(Clone, Debug, PartialEq, Eq)]
+#[derive(Clone, Debug, Default, PartialEq, Eq)]
 pub struct Client {
     pub address: String,
     pub agent: String,
@@ -36,7 +36,11 @@ impl By<'_> {
         Ok((tx, administrator))
     }
 
-    pub(crate) async fn administering_first(&self, tx: &mut PgConnection) -> Result<Administrator> {
+    pub(crate) async fn administer(&self, tx: &mut Tx) -> Result<Administrator> {
+        self.administering_first(tx.conn().await?).await
+    }
+
+    async fn administering_first(&self, tx: &mut PgConnection) -> Result<Administrator> {
         lock_admin_set(tx).await?;
         self.administering(tx).await
     }
@@ -62,7 +66,7 @@ impl By<'_> {
         }
     }
 
-    pub(crate) fn event(&self, action: &str, outcome: Outcome) -> Event {
+    pub fn event(&self, action: &str, outcome: Outcome) -> Event {
         let client = match self {
             Self::Person(_, client) | Self::SigningIn(client) => Some(client),
             Self::System(_) => None,

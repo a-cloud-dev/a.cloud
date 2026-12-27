@@ -1,27 +1,35 @@
 use std::{
     collections::HashMap,
-    sync::{Arc, Weak, atomic::Ordering},
+    sync::{Arc, Mutex, Weak, atomic::Ordering},
     time::Duration,
 };
 
 use blake3::Hash;
 use bytes::Bytes;
 use tokio::{
-    sync::watch::{self, Receiver, Sender},
+    sync::{
+        Semaphore,
+        watch::{self, Sender},
+    },
+    task::AbortHandle,
     time::{Instant, timeout_at},
 };
 
 use super::{Mapped, Shelf, child, locked, sealed::Subject};
-use crate::{error::Error, helper::Ended};
+use crate::{
+    error::Error,
+    helper::{Ended, NEEDS_MEMORY},
+};
 
-const LONGEST_PAUSE: Duration = Duration::from_hours(1);
-const NOT_READY: &str = "the app is still being prepared, the server goes on with it by itself";
+const ENOUGH_CORES_FOR_TWO: usize = 4;
+const NOT_READY: &str = "the server was too busy to prepare the app, try again";
 
 #[derive(Clone, Copy, Debug)]
 pub struct Waits {
     pub attempt: Duration,
     pub pause: Duration,
     pub start: Duration,
+    pub rest: Duration,
 }
 
 impl Default for Waits {
@@ -30,15 +38,34 @@ impl Default for Waits {
             attempt: Duration::from_mins(10),
             pause: Duration::from_mins(1),
             start: Duration::from_secs(30),
+            rest: Duration::from_mins(10),
         }
     }
 }
 
-#[derive(Clone, Copy, PartialEq, Eq)]
-pub(super) enum Stage {
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+enum Stage {
+    NotBegun,
     FirstAttempt,
     Postponed,
     Over,
+}
+
+#[derive(Clone, Debug)]
+pub struct Wanted(Arc<Preparation>);
+
+#[derive(Debug)]
+struct Preparation {
+    stage: Sender<Stage>,
+    task: Mutex<Option<AbortHandle>>,
+}
+
+impl Drop for Preparation {
+    fn drop(&mut self) {
+        if let Some(task) = locked(&self.task).take() {
+            task.abort();
+        }
+    }
 }
 
 pub(super) enum Found {
@@ -47,7 +74,24 @@ pub(super) enum Found {
     NoPlace,
 }
 
-pub(super) type Preparations = HashMap<Hash, Receiver<Stage>>;
+#[derive(Default)]
+pub(super) struct Preparations(Mutex<HashMap<Hash, Weak<Preparation>>>);
+
+impl Preparations {
+    fn wanted(&self, package: Hash) -> Wanted {
+        let mut all = locked(&self.0);
+        if let Some(known) = all.get(&package).and_then(Weak::upgrade) {
+            return Wanted(known);
+        }
+        all.retain(|_, one| one.strong_count() > 0);
+        let new = Arc::new(Preparation {
+            stage: watch::channel(Stage::NotBegun).0,
+            task: Mutex::default(),
+        });
+        all.insert(package, Arc::downgrade(&new));
+        Wanted(new)
+    }
+}
 
 pub(super) struct Work {
     pub(super) subject: Subject,
@@ -55,13 +99,27 @@ pub(super) struct Work {
     pub(super) has_place: bool,
 }
 
+pub(super) fn turns() -> Semaphore {
+    let cores = std::thread::available_parallelism().map_or(1, usize::from);
+    Semaphore::new(if cores < ENOUGH_CORES_FOR_TWO { 1 } else { 2 })
+}
+
+pub(super) fn not_now() -> Error {
+    Error::NotNow(NOT_READY.to_owned())
+}
+
 impl Shelf {
     pub(crate) fn start(&self) -> Instant {
         Instant::now() + self.apps.waits.start
     }
 
+    pub(crate) fn wanted(&self, package: &[u8]) -> Wanted {
+        self.preparations.wanted(blake3::hash(package))
+    }
+
     pub(crate) fn ended(&self) -> u64 {
-        self.ended.load(Ordering::Relaxed)
+        let over = self.refused.newly_over();
+        self.ended.fetch_add(over, Ordering::Relaxed) + over
     }
 
     pub(super) fn harmless(&self, package: Hash) {
@@ -78,7 +136,9 @@ impl Shelf {
         until: Option<Instant>,
     ) -> Result<(), Error> {
         let package = work.subject.package;
-        let (mut stage, is_new) = self.join_or_begin(work);
+        let wanted = self.preparations.wanted(package);
+        let is_new = self.begin(&wanted, work);
+        let mut stage = wanted.0.stage.subscribe();
         match until {
             None => drop(stage.wait_for(|now| *now != Stage::FirstAttempt).await),
             Some(until) if is_new => {
@@ -90,25 +150,34 @@ impl Shelf {
         if *stage.borrow() == Stage::Over {
             Ok(())
         } else {
-            Err(Error::NotNow(NOT_READY.to_owned()))
+            Err(self.not_ready(&package))
         }
     }
 
-    fn join_or_begin(self: &Arc<Self>, work: Work) -> (Receiver<Stage>, bool) {
-        let package = work.subject.package;
-        let mut preparations = locked(&self.preparations);
-        if let Some(running) = preparations.get(&package) {
-            return (running.clone(), false);
+    fn not_ready(&self, package: &Hash) -> Error {
+        if self.refused.ran_out_of_memory(package) {
+            Error::NotNow(NEEDS_MEMORY.to_owned())
+        } else {
+            not_now()
         }
-        let (tell, stage) = watch::channel(Stage::FirstAttempt);
-        preparations.insert(package, stage.clone());
-        let preparation = Preparation {
+    }
+
+    fn begin(self: &Arc<Self>, wanted: &Wanted, work: Work) -> bool {
+        let mut task = locked(&wanted.0.task);
+        if matches!(
+            *wanted.0.stage.borrow(),
+            Stage::FirstAttempt | Stage::Postponed
+        ) {
+            return false;
+        }
+        wanted.0.stage.send_replace(Stage::FirstAttempt);
+        let running = Running {
             shelf: Arc::downgrade(self),
-            package,
-            tell,
+            preparation: Arc::downgrade(&wanted.0),
         };
-        tokio::spawn(preparation.run(work, self.apps.waits.pause));
-        (stage, true)
+        let waits = self.apps.waits;
+        *task = Some(tokio::spawn(running.until_over(work, waits)).abort_handle());
+        true
     }
 
     async fn attempt(self: &Arc<Self>, work: &Work) -> bool {
@@ -121,9 +190,12 @@ impl Shelf {
             Ended::Done(code) => self.keep(work, code).await,
             Ended::Refused(reason) => self.refuse(&work.subject, reason),
             Ended::Unable(reason) => self.leave_to_the_server(&work.subject, reason),
-            Ended::NotNow => {
+            Ended::OutOfMemory if self.refused.is_too_large(work.subject.package) => {
+                self.refuse(&work.subject, NEEDS_MEMORY.to_owned());
+            }
+            Ended::OutOfMemory | Ended::NotNow => {
                 let file = self.name(&work.subject);
-                tracing::warn!(%file, "an app was not compiled in time, it is tried again later");
+                tracing::warn!(%file, "an app was not compiled, it is tried again later");
                 return false;
             }
         }
@@ -131,6 +203,7 @@ impl Shelf {
     }
 
     async fn keep(self: &Arc<Self>, work: &Work, code: Vec<u8>) {
+        self.refused.forget(&work.subject.package);
         let has_place = work.has_place && !self.is_off.load(Ordering::Relaxed);
         if !has_place || !self.save(work.subject, code).await {
             self.harmless(work.subject.package);
@@ -139,7 +212,8 @@ impl Shelf {
 
     fn refuse(&self, subject: &Subject, reason: String) {
         tracing::warn!(file = %self.name(subject), %reason, "an app is refused");
-        self.refused.remember(subject.package, reason);
+        self.refused
+            .remember(subject.package, reason, self.apps.waits.rest);
     }
 
     fn leave_to_the_server(&self, subject: &Subject, reason: String) {
@@ -149,33 +223,37 @@ impl Shelf {
     }
 }
 
-struct Preparation {
+struct Running {
     shelf: Weak<Shelf>,
-    package: Hash,
-    tell: Sender<Stage>,
+    preparation: Weak<Preparation>,
 }
 
-impl Preparation {
-    async fn run(self, work: Work, first_pause: Duration) {
-        let mut pause = first_pause;
+impl Running {
+    async fn until_over(self, work: Work, waits: Waits) {
+        let mut pause = waits.pause;
         while let Some(shelf) = self.shelf.upgrade() {
             if shelf.attempt(&work).await {
                 return;
             }
             drop(shelf);
-            self.tell.send_replace(Stage::Postponed);
+            self.tell(Stage::Postponed);
             tokio::time::sleep(pause).await;
-            pause = pause.saturating_mul(2).min(LONGEST_PAUSE);
+            pause = pause.saturating_mul(2).min(waits.rest);
+        }
+    }
+
+    fn tell(&self, stage: Stage) {
+        if let Some(preparation) = self.preparation.upgrade() {
+            preparation.stage.send_replace(stage);
         }
     }
 }
 
-impl Drop for Preparation {
+impl Drop for Running {
     fn drop(&mut self) {
         if let Some(shelf) = self.shelf.upgrade() {
-            locked(&shelf.preparations).remove(&self.package);
             shelf.ended.fetch_add(1, Ordering::Relaxed);
         }
-        self.tell.send_replace(Stage::Over);
+        self.tell(Stage::Over);
     }
 }

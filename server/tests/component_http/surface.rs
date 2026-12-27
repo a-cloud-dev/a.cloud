@@ -53,8 +53,13 @@ async fn take(world: &World, shelf: &Shelf, version: &str) -> Edition {
     shelf.publish_packages(&[(format!("{PLUGIN}-{version}.acpkg"), built)]);
     world.sync().await;
     world.take_offer(PLUGIN).await;
-    let plugins = &world.app.resolve::<Cloud>().await.plugins;
-    let page = plugins.assets.page(PLUGIN, &digest).await;
+    let cloud = world.app.resolve::<Cloud>().await;
+    let page = acloud_apps::pages::page(
+        &mut cloud.connection().await.expect("a connection"),
+        PLUGIN,
+        &digest,
+    )
+    .await;
     let page = page.expect("read the page").expect("a page");
     Edition {
         bundle: page.bundle_digest,

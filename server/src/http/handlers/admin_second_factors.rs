@@ -1,5 +1,5 @@
 use crate::support::Account;
-use crate::support::by::Operator;
+use crate::support::by;
 use acloud_core::Cloud;
 use laravel::prelude::*;
 
@@ -11,7 +11,7 @@ pub async fn destroy(
     cloud: Inject<Cloud>,
     request: Request,
 ) -> Result<Redirect> {
-    let operator = Operator::arrived(&account, &request);
+    let operator = by::operator(&account, &request);
     cloud.users.find(id).await?;
     cloud
         .identity

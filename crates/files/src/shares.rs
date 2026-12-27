@@ -12,7 +12,7 @@ mod rows;
 mod write;
 
 pub(crate) use ending::leave;
-pub use ending::sweep;
+pub use ending::{sweep, sweep_all};
 pub use link::{link, unlock_link};
 pub use policy::LinkPolicy;
 use rows::{by_ids, shares};

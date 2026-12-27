@@ -1,7 +1,7 @@
 use std::future::Future;
 use std::pin::Pin;
 
-use acloud_core::plugins::PrincipalClaim;
+use acloud_apps::PrincipalClaim;
 use acloud_core::users::User;
 use axum::http::request::Parts;
 

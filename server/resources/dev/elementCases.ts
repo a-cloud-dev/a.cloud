@@ -22,7 +22,40 @@ const rows = (id: number, label: string, from: number, extra: object): WireNode[
 
 const entry = (id: string, title: string, day: string, extra: object = {}) => ({ id, title, start: day, end: day, allDay: true, ...extra })
 
-type Case = { children: number[]; wires: WireNode[]; notice?: boolean }
+const at = (id: string, title: string, from: string, to: string, extra: object = {}) => ({ id, title, start: `2027-01-${from}:00Z`, end: `2027-01-${to}:00Z`, ...extra })
+const week = (clock: '12' | '24'): WireNode => [
+  2,
+  'Calendar',
+  {
+    label: 'Berths',
+    view: 'week',
+    date: '2027-01-05',
+    timeZone: 'UTC',
+    clock,
+    entries: [
+      at('a', 'Call', '04T09:00', '04T09:30'),
+      at('b', 'Over noon', '05T11:45', '05T12:15'),
+      at('c', 'Dock', '05T09:00', '05T11:00', { detail: 'Quay 4', also: ['teal'] }),
+      at('d', 'Pay the ropes', '06T09:00', '06T09:30', { check: 'open' }),
+      at('e', 'Order the lamp', '06T13:00', '06T15:00', { check: 'done' }),
+      at('f', 'Watch', '07T22:00', '08T02:00', { state: 'tentative' }),
+      at('g', 'Tides', '08T09:00', '08T10:00'),
+      at('h', 'Pilots', '08T09:30', '08T10:30'),
+      at('i', '', '09T09:00', '09T09:30'),
+    ],
+  },
+  ['open', 'check', 'change'],
+  [],
+]
+
+const more = [{ id: 'share', label: 'Share' }]
+const paragraph = (text: string) => ({ type: 'paragraph', content: [{ type: 'text', text }] })
+const words = {
+  type: 'doc',
+  content: [paragraph('The fender rail on the north quay is painted.'), paragraph('It needs a day to dry before the first ferry arrives, so please keep the northern berth free until Thursday evening and send the pilots a note about it.'), { type: 'heading', attrs: { level: 2 }, content: [{ type: 'text', text: 'Ropes' }] }, paragraph('Two of them are worn.')],
+}
+
+type Case = { children: number[]; wires: WireNode[]; notice?: boolean; rail?: boolean }
 
 export const CASES: Record<string, Case> = {
   rows: {
@@ -50,6 +83,24 @@ export const CASES: Record<string, Case> = {
     children: [2],
     wires: [[2, 'Section', { title: 'Contact', hint: 'How to reach her', facts: ['mira@example.org', '+43 660 0000000', 'Harbour master', 'Northern office'].map((label) => tag(label, 'blue')) }, [], []]],
   },
+  rail: {
+    children: [2, 10, 20],
+    rail: true,
+    wires: [
+      [2, 'NavSection', {}, [], [3]],
+      [3, 'MonthPicker', { label: 'Go to a day', value: '2027-01-05' }, ['change'], []],
+      [10, 'NavSection', {}, [], [11]],
+      [11, 'NavItem', { label: 'Harbour', icon: 'people', to: '/harbour', menu: more }, ['choose'], []],
+      [20, 'NavSection', { title: 'Calendars' }, [], [21, 22, 23]],
+      [21, 'NavItem', { label: 'Tides of the northern harbour', signal: 'teal', pressed: true, menu: more }, ['press', 'choose'], []],
+      [22, 'NavItem', { label: 'Ferries', signal: 'red', menu: more }, ['press', 'choose'], []],
+      [23, 'NavItem', { label: 'Holidays', signal: 'amber', pressed: true, menu: more, problem: { text: 'The address does not answer', action: 'Try again' } }, ['press', 'choose', 'problem'], []],
+    ],
+  },
+  comment: { children: [2, 3], wires: [[2, 'RichText', { label: 'Comment', value: words, readOnly: true }, [], []], [3, 'Text', {}, [], ['Below']]] },
+  description: { children: [2, 3], wires: [[2, 'RichText', { label: 'Description', value: words }, ['save'], []], [3, 'Text', {}, [], ['Below']]] },
+  undescribed: { children: [2, 3], wires: [[2, 'RichText', { label: 'Description', value: null }, ['save'], []], [3, 'Text', {}, [], ['Below']]] },
+  composer: { children: [2, 3], wires: [[2, 'RichText', { label: 'Message', value: null }, ['change'], []], [3, 'Text', {}, [], ['Below']]] },
   tabs: { children: [2], wires: [[2, 'Tabs', { label: 'Views', items: [{ id: 'a', label: 'Board' }, { id: 'b', label: 'Backlog' }], active: 'a' }, ['change'], []]] },
   table: {
     children: [2],
@@ -59,6 +110,24 @@ export const CASES: Record<string, Case> = {
     children: [2],
     wires: [[2, 'Timeline', { label: 'Roadmap', column: 'Work', scale: 'month', rows: [{ id: 'a', title: 'Quay', start: '2027-01-02', end: '2027-02-01' }], markers: [{ date: '2027-01-20', label: 'Release' }] }, [], []]],
   },
+  week: { children: [2, 3], wires: [week('12'), [3, 'Text', {}, [], ['Below']]] },
+  form: {
+    children: [2],
+    wires: [
+      [2, 'Stack', { gap: 4 }, [], [3, 6, 9, 12]],
+      [3, 'Row', { gap: 2 }, [], [4, 5]],
+      [4, 'DateField', { label: 'Start', value: '2027-01-05' }, ['change'], []],
+      [5, 'TimeField', { label: 'Start time', value: '16:00', clock: '24' }, ['change'], []],
+      [6, 'Row', { gap: 1 }, [], [7, 8]],
+      [7, 'Select', { label: 'Notice', value: 'a', options: [{ value: 'a', label: 'An hour before' }] }, ['change'], []],
+      [8, 'IconButton', { icon: 'close', label: 'Remove' }, ['press'], []],
+      [9, 'Row', { gap: 1 }, [], [10, 11]],
+      [10, 'Select', { label: 'Time zone', search: true, value: 'a', options: [{ value: 'a', label: 'Europe/Lisbon' }] }, ['change'], []],
+      [11, 'IconButton', { icon: 'close', label: 'Own zone' }, ['press'], []],
+      [12, 'RichText', { label: 'Notes', value: null, placeholder: 'Add notes', variant: 'field' }, ['change'], []],
+    ],
+  },
+  'week-24': { children: [2], wires: [week('24')] },
   calendar: {
     children: [2],
     wires: [

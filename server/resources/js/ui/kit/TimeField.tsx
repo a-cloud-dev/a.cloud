@@ -1,11 +1,12 @@
 import { useId, useReducer } from 'react'
+import { useLocale } from '@/i18n'
 import { TextField } from '../Fields'
 import { around, vertical } from '../keys'
 import { Popover, PopoverAnchor, PopoverContent } from '../shadcn/popover'
 import { cn } from '../shadcn/utils'
-import { formatTimeText, parseTimeText } from './dateText'
+import { formatClockText, parseTimeText, type Clock } from './dateText'
 
-type Props = { label: string; value: number | null; onChange: (minutes: number) => void; step?: number; error?: string | null; disabled?: boolean; onClear?: () => void; hideLabel?: boolean }
+type Props = { label: string; value: number | null; onChange: (minutes: number) => void; step?: number; error?: string | null; disabled?: boolean; onClear?: () => void; hideLabel?: boolean; clock?: Clock }
 
 type State = { open: boolean; text: string | null; moved: number | null }
 const merge = (state: State, change: Partial<State>): State => ({ ...state, ...change })
@@ -14,10 +15,12 @@ const closed: State = { open: false, text: null, moved: null }
 
 const reveal = (option: HTMLElement | null) => option?.scrollIntoView({ block: 'center' })
 
-export function TimeField({ label, value, onChange, step = 30, error, disabled, onClear, hideLabel }: Props) {
+export function TimeField({ label, value, onChange, step = 30, error, disabled, onClear, hideLabel, clock }: Props) {
+  const locale = useLocale()
+  const say = (minutes: number) => formatClockText(minutes, locale, clock)
   const [state, patch] = useReducer(merge, closed)
   const listId = useId()
-  const text = state.text ?? (value === null ? '' : formatTimeText(value))
+  const text = state.text ?? (value === null ? '' : say(value))
   const times = Array.from({ length: Math.floor(1440 / step) }, (_, index) => index * step)
   const wanted = state.text === null ? value : parseTimeText(state.text)
   const active = state.moved ?? (wanted === null ? null : Math.min(times.length - 1, Math.floor(wanted / step)))
@@ -94,7 +97,7 @@ export function TimeField({ label, value, onChange, step = 30, error, disabled, 
             onClick={() => pick(minutes)}
             className={cn('flex min-h-dense w-full cursor-pointer items-center px-3 text-sm hover:bg-accent', index === active && 'bg-accent', minutes === value && 'font-medium')}
           >
-            {formatTimeText(minutes)}
+            {say(minutes)}
           </div>
         ))}
       </PopoverContent>

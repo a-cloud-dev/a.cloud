@@ -1,4 +1,6 @@
-use acloud_core::capabilities::{RoomRights, Watcher};
+use acloud_core::capabilities::RoomRights;
+use acloud_core::capabilities::authorization::room_rights;
+use acloud_rights::resources::Watcher;
 
 use crate::guest::guest;
 use crate::harness::{Env, NOTES};
@@ -11,9 +13,7 @@ async fn room(env: &Env) -> RoomRights {
         user: env.bob,
     };
     let digest = blake3::hash(guest()).to_hex().to_string();
-    env.capabilities
-        .resources
-        .room_rights(watcher, &digest, ("page", "p"))
+    room_rights(&env.capabilities.resources, watcher, &digest, ("page", "p"))
         .await
         .unwrap()
 }

@@ -179,9 +179,9 @@ impl Site {
                 tokio::time::sleep(LOOK).await;
             }
         };
-        tokio::time::timeout(PATIENCE, opened)
-            .await
-            .expect("the port opens")
+        let client = tokio::time::timeout(PATIENCE, opened).await.ok();
+        assert!(client.is_some(), "it stays shut: {}", self.health().await);
+        client.expect("the port opens")
     }
 
     pub async fn is_shut(&self, host: &str) -> bool {

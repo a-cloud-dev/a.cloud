@@ -1,7 +1,7 @@
 use std::time::{Duration, Instant};
 
 use acloud_core::Cloud;
-use acloud_core::testing::live::lose_room_notices;
+use acloud_platform::testing::live::lose_room_notices;
 use laravel::testing::prelude::*;
 use serde_json::json;
 use tokio::time::{sleep, timeout};
@@ -155,10 +155,14 @@ async fn a_page_that_reads_nothing(
 
     withdraw(&editing).await;
 
-    let cloud = editing.world.app.resolve::<Cloud>().await;
+    let live = editing
+        .world
+        .app
+        .resolve::<acloud_platform::LiveFeeds>()
+        .await;
     let at = editing.at();
     let is_seated = async || {
-        let roster = cloud.live_rooms.roster(&at).await.expect("a roster");
+        let roster = live.rooms.roster(&at).await.expect("a roster");
         roster.iter().any(|one| one.member == member)
     };
     let left = async {

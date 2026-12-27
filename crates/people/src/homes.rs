@@ -1,8 +1,5 @@
-use acloud_base::Result;
+use acloud_base::{Result, Tx};
 use async_trait::async_trait;
-use sqlx::PgConnection;
-
-pub type Turn = Box<dyn Send>;
 
 #[derive(Clone, Copy, Debug)]
 pub struct Destination {
@@ -18,14 +15,13 @@ pub struct Handed {
 
 #[async_trait]
 pub trait Homes: Send + Sync {
-    async fn open(&self, c: &mut PgConnection, user: i64, at: i64) -> Result<()>;
-    async fn turn(&self, owners: &[i64]) -> Turn;
+    async fn open(&self, tx: &mut Tx, account: i64) -> Result<()>;
     async fn hand_over(
         &self,
-        c: &mut PgConnection,
+        tx: &mut Tx,
         from: i64,
         to: Destination,
-        label: &str,
+        name: &str,
     ) -> Result<Handed>;
     async fn require_folders(&self, user: i64, folders: &[i64]) -> Result<()>;
 }

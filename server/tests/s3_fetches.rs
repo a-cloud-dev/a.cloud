@@ -3,11 +3,11 @@ use std::sync::Arc;
 use std::time::Duration;
 
 use acloud_base::Error;
-use acloud_files::blobs::RemoteBlobs;
-use app::services::{Thumbnails, Visitor};
+use acloud_files::blobs::{Name, RemoteBlobs};
+use acloud_render::{Thumbnails, Visitor, Wanted};
+use acloud_s3::testing::{Bucket, Flaw};
 
 use crate::client::Request;
-use crate::s3_bucket::{Bucket, Flaw};
 use crate::s3_copies::{LIMIT, SIZE, Shelf, files_in, soon, total};
 use crate::s3_memory::started_with;
 
@@ -70,7 +70,7 @@ async fn content_that_is_not_what_was_asked_for_is_never_kept() -> anyhow::Resul
     let wrong = "a".repeat(64);
     let file = tempfile::NamedTempFile::new()?;
     std::fs::write(file.path(), vec![b'x'; SIZE])?;
-    shelf.store.put(&wrong, file.path()).await?;
+    shelf.store.put(Name::Blob(&wrong), file.path()).await?;
     let elsewhere = Shelf::new(Flaw::ReadsRedirect).await?;
     let hash = elsewhere.put('b', SIZE).await?;
 
@@ -118,6 +118,16 @@ async fn a_file_the_store_did_not_take_is_not_in_the_folder() -> anyhow::Result<
     Ok(())
 }
 
+const fn picture(visitor: Visitor, content: &str) -> Wanted<'_> {
+    Wanted {
+        visitor,
+        content,
+        mime: "image/png",
+        size: 256,
+        is_remote: true,
+    }
+}
+
 #[tokio::test(flavor = "multi_thread")]
 async fn one_visitor_does_not_keep_the_others_waiting() -> anyhow::Result<()> {
     let shelf = Shelf::new(Flaw::SlowReads).await?;
@@ -130,16 +140,16 @@ async fn one_visitor_does_not_keep_the_others_waiting() -> anyhow::Result<()> {
         wanted.push(hash.clone());
         let (thumbnails, blobs) = (thumbnails.clone(), blobs.clone());
         crowd.spawn(async move {
-            let by = Visitor::Person(1);
-            let _no_picture = thumbnails.get(by, (&blobs, &hash), 256, "image/png").await;
+            let wanted = picture(Visitor::Person(1), &hash);
+            let _no_picture = thumbnails.get(wanted, blobs.local(&hash)).await;
         });
     }
     let copies = shelf.data.path().join("copies");
     assert!(soon(|| Ok(parts(&copies)? > 0)).await?);
     let hash = shelf.put('u', SIZE).await?;
 
-    let by = Visitor::Address("192.0.2.1".to_owned());
-    let _no_picture = thumbnails.get(by, (&blobs, &hash), 256, "image/png").await;
+    let other = picture(Visitor::Address("192.0.2.1".to_owned()), &hash);
+    let _no_picture = thumbnails.get(other, blobs.local(&hash)).await;
 
     assert_eq!(shelf.reads(&hash), 1);
     let begun: u32 = wanted.iter().map(|hash| shelf.reads(hash)).sum();

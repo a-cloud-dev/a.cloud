@@ -1,23 +1,16 @@
-use acloud_core::iam::By;
-use acloud_core::plugins::{ComponentError, Cutover, Generation, ResolveError, Rollback};
+use acloud_apps::{ComponentError, Cutover, Expected, Generation, ResolveError, To};
 use sqlx::PgPool;
 
 use crate::support::{Chain, SCOPE, STORE, TestResult, World, authority_of, chain, spec, world};
 
 pub async fn roll_back(world: &World, generation: i64) -> Result<Generation, ComponentError> {
-    let expected_revision = world.plugins.generations.revision(SCOPE).await?;
+    let expected = Expected::Revision(
+        acloud_apps::standing(&mut *world.cloud.connection().await?, SCOPE)
+            .await?
+            .revision,
+    );
     world
-        .plugins
-        .generations
-        .roll_back(
-            &Rollback {
-                scope: SCOPE,
-                generation,
-                expected_revision,
-                cutover: Cutover::Drain,
-            },
-            &By::System("test"),
-        )
+        .switch(SCOPE, To::Generation(generation), expected, Cutover::Drain)
         .await
 }
 
@@ -57,11 +50,7 @@ async fn rollback_fails_when_an_approval_or_trust_is_gone(db: PgPool) -> TestRes
     ));
     world.approve(&chain.middle, STORE, &chain.base).await?;
     let authority = authority_of("base");
-    world
-        .plugins
-        .installer
-        .trust_authority(&authority, false, &By::System("test"))
-        .await?;
+    world.trust(&authority, false).await?;
     assert!(matches!(
         roll_back(&world, 1).await,
         Err(ComponentError::Resolve(

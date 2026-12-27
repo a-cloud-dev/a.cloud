@@ -24,6 +24,14 @@ test('enter with the command key tells shift apart and reads in words', () => {
   expect(display('mod+enter', false)).toBe('Ctrl+Enter')
 })
 
+test('undo and redo are told apart by shift, and plus is a key of its own', () => {
+  expect(matches('mod+z', press('z', { metaKey: true }))).toBe(true)
+  expect(matches('mod+z', press('Z', { metaKey: true, shiftKey: true }))).toBe(false)
+  expect(matches('mod+shift+z', press('Z', { ctrlKey: true, shiftKey: true }))).toBe(true)
+  expect(matches('+', press('+', { shiftKey: true }))).toBe(true)
+  expect([display('+', false), display('mod+shift+z', false)]).toEqual(['+', 'Ctrl+Shift+Z'])
+})
+
 test('shortcuts read as symbols on a Mac and as words elsewhere', () => {
   expect(display('mod+k', true)).toBe('⌘K')
   expect(display('mod+k', false)).toBe('Ctrl+K')
@@ -40,7 +48,7 @@ test('a capital letter and the small one are two keys', () => {
   expect(display('a', false)).toBe('A')
 })
 
-test.each(['#', '!', '*', '[', ']', '_'])('the sign %s is matched by what the layout types, however it is reached', (sign) => {
+test.each(['#', '!', '*', '[', ']', '_', '+'])('the sign %s is matched by what the layout types, however it is reached', (sign) => {
   expect(matches(sign, press(sign))).toBe(true)
   expect(matches(sign, press(sign, { shiftKey: true }))).toBe(true)
   expect(matches(sign, press(sign, { altKey: true }))).toBe(true)

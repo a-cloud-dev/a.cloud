@@ -2,11 +2,11 @@ use std::collections::{HashMap, HashSet};
 use std::sync::{Arc, PoisonError, atomic::Ordering};
 use std::time::{Duration, Instant};
 
-use acloud_core::plugins::{
-    Activation, ArtifactRef, ComponentError, Cutover, DEFAULT_COMPONENT_SCOPE, Generation, Graph,
-    Rollback,
+use acloud_apps::{
+    ArtifactRef, ComponentError, Cutover, DEFAULT_COMPONENT_SCOPE, Expected, Generation, Graph, To,
+    Which,
 };
-use acloud_runtime::{Edge, GenerationId, GenerationSpec, PART, PluginId, PreparedPlugin};
+use acloud_runtime::{Edge, GenerationId, GenerationSpec, LeftOut, PART, PluginId, PreparedPlugin};
 use bytes::Bytes;
 use tokio_util::task::{TaskTracker, task_tracker::TaskTrackerToken};
 
@@ -49,8 +49,7 @@ pub(super) struct Serving {
     pub(super) works_without: HashMap<String, Vec<String>>,
     pub(super) serve_plugins: HashSet<String>,
     pub(super) shell_plugins: HashSet<String>,
-    pub(super) left_out: HashSet<String>,
-    pub(super) preparing: HashSet<String>,
+    pub(super) left_out: HashMap<String, LeftOut>,
     pub(super) preparations_ended: u64,
     users: TaskTracker,
 }
@@ -81,45 +80,44 @@ impl Engine {
     }
 
     pub(super) async fn synchronize(&self) -> Result<Lease, RuntimeFailure> {
-        let _switch = self.switching.lock().await;
-        let active = self.active_number().await?;
-        if let Some(lease) = self.leased(active)
-            && !self.has_newly_ready(&lease.serving)
-        {
-            return Ok(lease);
-        }
-        if self
-            .refusal()
-            .is_some_and(|r| r.number == active && r.at.elapsed() < RETRY_REFUSED_AFTER)
-        {
-            return Err(RuntimeFailure::NotServing);
-        }
-        match self.load(active).await {
-            Ok(serving) => self.install(serving),
-            Err(error) => {
-                tracing::error!(generation = active, %error, "component generation refused");
-                self.refuse(active, &error);
+        let _loading = self.loading.lock().await;
+        loop {
+            let active = self.active_number().await?;
+            if let Some(lease) = self.leased(active)
+                && !self.has_newly_ready(&lease.serving)
+            {
+                return Ok(lease);
+            }
+            let is_refused =
+                |r: Refusal| r.number == active && r.at.elapsed() < RETRY_REFUSED_AFTER;
+            if self.refusal().is_some_and(is_refused) {
                 return Err(RuntimeFailure::NotServing);
             }
+            let loaded = self.load(active).await;
+            let _switching = self.switching.lock().await;
+            let is_current = matches!(self.active_number().await, Ok(now) if now == active);
+            match loaded {
+                Ok(serving) if is_current => {
+                    self.install(serving);
+                    return self.leased(active).ok_or(RuntimeFailure::NotServing);
+                }
+                Ok(serving) => self.retire(Arc::new(serving)),
+                Err(error) if is_current => {
+                    tracing::error!(generation = active, %error, "component generation refused");
+                    self.refuse(active, &error);
+                    return Err(RuntimeFailure::NotServing);
+                }
+                Err(_) => {}
+            }
         }
-        self.leased(active).ok_or(RuntimeFailure::NotServing)
     }
 
     pub(super) async fn switch(&self, switch: Switch) -> Result<Generation, RuntimeFailure> {
-        let _switching = self.switching.lock().await;
-        let plugins = &self.cloud.plugins;
-        let number = plugins
-            .generations
-            .active_number(DEFAULT_COMPONENT_SCOPE)
-            .await?
-            .unwrap_or(0)
-            + 1;
+        let number = self.next_number().await?;
         let graph = self.intended(&switch).await?;
         let prepared = self.prepare(number, &graph, None).await?;
-        let ready = match self.services.upgrade(&graph.order).await {
-            Ok(()) => self.try_new_parts(&prepared).await,
-            Err(error) => Err(error.into()),
-        };
+        let _switching = self.switching.lock().await;
+        let ready = self.made_ready(&switch, &graph, &prepared).await;
         if let Err(error) = ready {
             self.retire(Arc::new(prepared));
             return Err(error);
@@ -141,65 +139,66 @@ impl Engine {
         }
     }
 
-    async fn commit(&self, switch: &Switch) -> Result<Generation, ComponentError> {
-        let plugins = &self.cloud.plugins;
+    async fn made_ready(
+        &self,
+        switch: &Switch,
+        graph: &Graph,
+        prepared: &Serving,
+    ) -> Result<(), RuntimeFailure> {
+        let is_same = self.intended(switch).await? == *graph;
+        self.require_unchanged(prepared.number, is_same, switch.expected_revision)
+            .await?;
         let by = switch.operator.by(&self.cloud);
-        match &switch.target {
-            Target::Artifacts(artifacts) => {
-                plugins
-                    .generations
-                    .activate(
-                        &Activation {
-                            scope: DEFAULT_COMPONENT_SCOPE,
-                            artifacts,
-                            expected_revision: switch.expected_revision,
-                            cutover: switch.cutover,
-                        },
-                        &by,
-                    )
-                    .await
-            }
-            Target::Earlier(generation) => {
-                plugins
-                    .generations
-                    .roll_back(
-                        &Rollback {
-                            scope: DEFAULT_COMPONENT_SCOPE,
-                            generation: *generation,
-                            expected_revision: switch.expected_revision,
-                            cutover: switch.cutover,
-                        },
-                        &by,
-                    )
-                    .await
-            }
-        }
+        self.services.upgrade(&graph.order, &by).await?;
+        self.try_new_parts(prepared).await
+    }
+
+    async fn commit(&self, switch: &Switch) -> Result<Generation, ComponentError> {
+        let by = switch.operator.by(&self.cloud);
+        let to = match &switch.target {
+            Target::Artifacts(artifacts) => To::Releases(artifacts),
+            Target::Earlier(generation) => To::Generation(*generation),
+        };
+        let expected = Expected::Revision(switch.expected_revision);
+        let mut tx = self.cloud.base.begin();
+        let generation = acloud_apps::switch(
+            &mut tx,
+            DEFAULT_COMPONENT_SCOPE,
+            to,
+            expected,
+            switch.cutover,
+            &by,
+        )
+        .await?;
+        tx.commit().await?;
+        Ok(generation)
     }
 
     async fn intended(&self, switch: &Switch) -> Result<Graph, RuntimeFailure> {
-        let plugins = &self.cloud.plugins;
         let conflict = |actual| {
-            RuntimeFailure::Component(acloud_core::plugins::ComponentError::Conflict {
+            RuntimeFailure::Component(ComponentError::Conflict {
                 expected: switch.expected_revision,
                 actual,
             })
         };
         let (revision, graph) = match &switch.target {
             Target::Artifacts(artifacts) => {
-                let plan = plugins
-                    .generations
-                    .plan(DEFAULT_COMPONENT_SCOPE, artifacts)
-                    .await?;
+                let by = switch.operator.by(&self.cloud);
+                let base = &self.cloud.base;
+                let plan =
+                    acloud_apps::plan_switch(base, DEFAULT_COMPONENT_SCOPE, artifacts, &by).await?;
                 (plan.revision, plan.graph)
             }
             Target::Earlier(generation) => {
-                let earlier = plugins
-                    .generations
-                    .find(DEFAULT_COMPONENT_SCOPE, *generation)
-                    .await?
-                    .ok_or(acloud_core::plugins::ComponentError::UnknownGeneration {
-                        generation: *generation,
-                    })?;
+                let earlier = acloud_apps::generation(
+                    &mut *self.cloud.connection().await?,
+                    DEFAULT_COMPONENT_SCOPE,
+                    Which::Number(*generation),
+                )
+                .await?
+                .ok_or(ComponentError::UnknownGeneration {
+                    generation: *generation,
+                })?;
                 (earlier.revision, earlier.graph)
             }
         };
@@ -211,13 +210,13 @@ impl Engine {
     }
 
     async fn load(&self, number: i64) -> Result<Serving, RuntimeFailure> {
-        let generation = self
-            .cloud
-            .plugins
-            .generations
-            .find(DEFAULT_COMPONENT_SCOPE, number)
-            .await?
-            .ok_or(RuntimeFailure::NotServing)?;
+        let generation = acloud_apps::generation(
+            &mut *self.cloud.connection().await?,
+            DEFAULT_COMPONENT_SCOPE,
+            Which::Number(number),
+        )
+        .await?
+        .ok_or(RuntimeFailure::NotServing)?;
         self.prepare(number, &generation.graph, None).await
     }
 
@@ -227,7 +226,9 @@ impl Engine {
         graph: &Graph,
         unstored: Option<(&ArtifactRef, &Bytes)>,
     ) -> Result<Serving, RuntimeFailure> {
-        let kept = self.serving_already(graph).await?;
+        let asked_for = unstored.map(|(artifact, _)| artifact.plugin.as_str());
+        let mut kept = self.serving_already(graph).await?;
+        kept.retain(|plugin| Some(plugin.as_str()) != asked_for);
         let preparations_ended = self.runtime.preparations_ended();
         let sequence = self.sequence.fetch_add(1, Ordering::Relaxed);
         let id = GenerationId::numbered(number, sequence);
@@ -243,15 +244,10 @@ impl Engine {
             })
             .await
             .map_err(RuntimeFailure::Prepare)?;
-        let named = |is_meant: fn(&PreparedPlugin) -> bool| {
-            prepared
-                .iter()
-                .filter(|plugin| is_meant(plugin))
-                .map(|plugin| plugin.plugin.as_str().to_owned())
-                .collect()
-        };
-        let left_out = named(|plugin| plugin.is_left_out);
-        let preparing = named(|plugin| plugin.is_preparing);
+        let left_out = prepared
+            .iter()
+            .filter_map(|app| Some((app.plugin.as_str().to_owned(), app.left_out.clone()?)))
+            .collect();
         let exporting = |interface: &str| {
             prepared
                 .iter()
@@ -259,28 +255,21 @@ impl Engine {
                 .map(|plugin| plugin.plugin.as_str().to_owned())
                 .collect()
         };
-        let http_plugins = exporting(HANDLER_INTERFACE);
-        let page_plugins = exporting(PAGE_INTERFACE);
-        let permanent = exporting(PART);
-        let works_without = missing_peers(&prepared);
-        let serve_plugins = exporting(SERVE_INTERFACE);
-        let shell_plugins = exporting(SHELL_INTERFACE);
         Ok(Serving {
             number,
             id,
-            works_without,
-            http_plugins,
-            page_plugins,
-            permanent,
+            works_without: missing_peers(&prepared),
+            http_plugins: exporting(HANDLER_INTERFACE),
+            page_plugins: exporting(PAGE_INTERFACE),
+            permanent: exporting(PART),
             digests: graph
                 .order
                 .iter()
                 .map(|member| (member.plugin.clone(), member.digest.clone()))
                 .collect(),
-            serve_plugins,
-            shell_plugins,
+            serve_plugins: exporting(SERVE_INTERFACE),
+            shell_plugins: exporting(SHELL_INTERFACE),
             left_out,
-            preparing,
             preparations_ended,
             users: TaskTracker::new(),
         })
@@ -295,6 +284,7 @@ impl Engine {
         if let Some(old) = replaced {
             self.retire(old);
         }
+        self.parts.look_again();
         *self.refusal.lock().unwrap_or_else(PoisonError::into_inner) = None;
     }
 
@@ -325,8 +315,18 @@ impl Engine {
     }
 
     pub(super) async fn status(&self) -> Result<Status, RuntimeFailure> {
-        let plugins = &self.cloud.plugins;
-        let active = plugins.generations.active(DEFAULT_COMPONENT_SCOPE).await?;
+        let mut c = self.cloud.connection().await?;
+        let active =
+            acloud_apps::generation(&mut c, DEFAULT_COMPONENT_SCOPE, Which::Active).await?;
+        let revision = match &active {
+            Some(active) => active.revision,
+            None => {
+                let standing = acloud_apps::standing(&mut c, DEFAULT_COMPONENT_SCOPE).await?;
+                standing.revision
+            }
+        };
+        let kept = acloud_apps::kept(&mut c, DEFAULT_COMPONENT_SCOPE).await?;
+        drop(c);
         let number = active.as_ref().map(|generation| generation.generation);
         let serving = self
             .serving
@@ -335,15 +335,12 @@ impl Engine {
             .as_ref()
             .map(|serving| serving.number);
         Ok(Status {
-            revision: plugins
-                .generations
-                .revision(DEFAULT_COMPONENT_SCOPE)
-                .await?,
+            revision,
             failure: self
                 .refusal()
                 .filter(|refusal| Some(refusal.number) == number)
                 .map(|refusal| refusal.reason),
-            retained: plugins.generations.numbers(DEFAULT_COMPONENT_SCOPE).await?,
+            retained: kept.into_iter().map(|one| one.generation).collect(),
             active,
             serving,
             stats: self.runtime.stats(),
@@ -373,7 +370,7 @@ fn missing_peers(prepared: &[PreparedPlugin]) -> HashMap<String, Vec<String>> {
         .collect()
 }
 
-fn edge(bound: &acloud_core::plugins::BoundEdge) -> Edge {
+fn edge(bound: &acloud_apps::BoundEdge) -> Edge {
     Edge {
         consumer: PluginId::new(bound.consumer.as_str()),
         interface: bound.interface.clone(),

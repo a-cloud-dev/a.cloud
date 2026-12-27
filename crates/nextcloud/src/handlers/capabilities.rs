@@ -86,7 +86,7 @@ fn sharing() -> Value {
             "custom_tokens": false,
         },
         "user": {"send_mail": false, "expire_date": {"enabled": false}},
-        "resharing": false,
+        "resharing": true,
         "group_sharing": true,
         "group": {"enabled": true, "expire_date": {"enabled": false}},
         "default_permissions": 31,

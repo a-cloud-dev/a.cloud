@@ -1,8 +1,8 @@
-use acloud_core::Cloud;
-use acloud_core::plugins::{
-    ArtifactRef, ComponentEdge, ComponentGrant, ComponentSubscription, Cutover,
-    DEFAULT_COMPONENT_SCOPE,
+use acloud_apps::{
+    ArtifactRef, Change, ComponentEdge, ComponentGrant, ComponentSubscription, Cutover,
+    DEFAULT_COMPONENT_SCOPE, Trust, turn,
 };
+use acloud_core::Cloud;
 use laravel::prelude::*;
 use laravel::validation::ValidRequest;
 
@@ -10,7 +10,7 @@ use crate::http::handlers::admin_component_views as views;
 use crate::http::{Failure, Result};
 use crate::services::component_runtime::{ComponentRuntime, Switch, Target};
 use crate::support::Account;
-use crate::support::by::Operator;
+use crate::support::by;
 
 #[laravel::input]
 #[validate(authenticated)]
@@ -94,12 +94,13 @@ pub(crate) async fn registry_trust(
     input: ValidRequest<RegistryTrustInput>,
 ) -> Result<Redirect> {
     let (input, arrived) = input.into_parts();
-    let operator = Operator::arrived(&account, &arrived);
-    cloud
-        .plugins
-        .installer
-        .trust_registry(&registry, input.trusted, &operator.by(&cloud))
-        .await?;
+    let operator = by::operator(&account, &arrived);
+    let mut tx = cloud.base.begin();
+    let whom = Trust::Registry(&registry);
+    acloud_apps::trust(&mut tx, whom, input.trusted, &operator.by(&cloud))
+        .await
+        .map_err(views::component_failure)?;
+    tx.commit().await?;
     Ok(Redirect::back())
 }
 
@@ -110,12 +111,12 @@ pub(crate) async fn desired_state(
     input: ValidRequest<DesiredInput>,
 ) -> Result<Redirect> {
     let (input, arrived) = input.into_parts();
-    let operator = Operator::arrived(&account, &arrived);
-    cloud
-        .plugins
-        .installer
-        .want(&plugin, input.enabled, &operator.by(&cloud))
-        .await?;
+    let operator = by::operator(&account, &arrived);
+    let mut tx = cloud.base.begin();
+    turn(&mut tx, &plugin, input.enabled, &operator.by(&cloud))
+        .await
+        .map_err(views::component_failure)?;
+    tx.commit().await?;
     Ok(Redirect::back())
 }
 
@@ -140,7 +141,7 @@ pub(crate) async fn subscription(
     input: ValidRequest<SubscriptionInput>,
 ) -> Result<Redirect> {
     let (input, arrived) = input.into_parts();
-    let operator = Operator::arrived(&account, &arrived);
+    let operator = by::operator(&account, &arrived);
     let subscription = ComponentSubscription {
         consumer: input.consumer,
         consumer_digest: input.consumer_digest,
@@ -151,12 +152,16 @@ pub(crate) async fn subscription(
         sender: None,
         undeclared: false,
     };
-    cloud
-        .plugins
-        .permissions
-        .subscribe(DEFAULT_COMPONENT_SCOPE, &subscription, &operator.by(&cloud))
-        .await
-        .map_err(views::component_failure)?;
+    let mut tx = cloud.base.begin();
+    acloud_apps::hear(
+        &mut tx,
+        DEFAULT_COMPONENT_SCOPE,
+        &subscription,
+        &operator.by(&cloud),
+    )
+    .await
+    .map_err(views::component_failure)?;
+    tx.commit().await?;
     Ok(Redirect::back())
 }
 
@@ -166,7 +171,7 @@ pub(crate) async fn approval(
     input: ValidRequest<ApprovalInput>,
 ) -> Result<Redirect> {
     let (input, arrived) = input.into_parts();
-    let operator = Operator::arrived(&account, &arrived);
+    let operator = by::operator(&account, &arrived);
     let edge = ComponentEdge {
         consumer: input.consumer,
         consumer_digest: input.consumer_digest,
@@ -174,17 +179,21 @@ pub(crate) async fn approval(
         provider: input.provider,
         provider_digest: input.provider_digest,
     };
-    cloud
-        .plugins
-        .permissions
-        .approve(
-            DEFAULT_COMPONENT_SCOPE,
-            &edge,
-            input.approved,
-            &operator.by(&cloud),
-        )
-        .await
-        .map_err(views::component_failure)?;
+    let change = if input.approved {
+        Change::Connect(&edge)
+    } else {
+        Change::Disconnect(&edge)
+    };
+    let mut tx = cloud.base.begin();
+    acloud_apps::permit(
+        &mut tx,
+        DEFAULT_COMPONENT_SCOPE,
+        change,
+        &operator.by(&cloud),
+    )
+    .await
+    .map_err(views::component_failure)?;
+    tx.commit().await?;
     Ok(Redirect::back())
 }
 
@@ -194,24 +203,27 @@ pub(crate) async fn grant(
     input: ValidRequest<GrantInput>,
 ) -> Result<Redirect> {
     let (input, arrived) = input.into_parts();
-    let operator = Operator::arrived(&account, &arrived);
+    let operator = by::operator(&account, &arrived);
     let grant = ComponentGrant {
-        scope: DEFAULT_COMPONENT_SCOPE,
         plugin: &input.plugin,
         capability: &input.capability,
         resource: input.resource.as_deref(),
     };
     let by = operator.by(&cloud);
-    if input.granted {
+    let change = if input.granted {
         let digest = input
             .digest
             .as_deref()
             .ok_or_else(|| Failure::invalid("digest", "required to grant"))?;
-        cloud.plugins.permissions.grant(&grant, digest, &by).await
+        Change::Grant(grant, digest)
     } else {
-        cloud.plugins.permissions.revoke(&grant, &by).await
-    }
-    .map_err(views::component_failure)?;
+        Change::Revoke(grant)
+    };
+    let mut tx = cloud.base.begin();
+    acloud_apps::permit(&mut tx, DEFAULT_COMPONENT_SCOPE, change, &by)
+        .await
+        .map_err(views::component_failure)?;
+    tx.commit().await?;
     Ok(Redirect::back())
 }
 
@@ -221,7 +233,7 @@ pub(crate) async fn activate(
     input: ValidRequest<ActivateInput>,
 ) -> Result<Redirect> {
     let (input, arrived) = input.into_parts();
-    let operator = Operator::arrived(&account, &arrived);
+    let operator = by::operator(&account, &arrived);
     let switch = Switch {
         target: Target::Artifacts(artifacts(input.artifacts)),
         expected_revision: input.expected_revision,
@@ -237,7 +249,7 @@ pub(crate) async fn rollback(
     input: ValidRequest<RollbackInput>,
 ) -> Result<Redirect> {
     let (input, arrived) = input.into_parts();
-    let operator = Operator::arrived(&account, &arrived);
+    let operator = by::operator(&account, &arrived);
     let switch = Switch {
         target: Target::Earlier(input.generation),
         expected_revision: input.expected_revision,

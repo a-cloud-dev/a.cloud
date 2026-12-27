@@ -5,22 +5,26 @@ use acloud_core::transfers::Transfers;
 use acloud_core::{Cloud, CloudConfig as CoreConfig, most_connections};
 use acloud_embed::{EndpointSource, HttpEmbedder};
 use acloud_files::blobs::Remote;
+use acloud_mail::Relay;
 use acloud_nextcloud::Previews;
+use acloud_outbound::{Policy, Settings};
 use acloud_plugins::RegistryClient;
+use acloud_render::Thumbnails;
 use acloud_runtime::ReadyApps;
+use acloud_s3::{S3BlobStore, S3Limits};
 use acloud_search::embeddings;
 use laravel::config::database::Source;
 use laravel::config::mail::{Mail, MailerConfig};
 use laravel::container::Registrar;
 use laravel::db::DatabaseManager;
 
+use super::Accounts;
 use super::client_previews::ClientPreviews;
 use super::extract::Documents;
-use super::s3::{S3BlobStore, S3Limits};
-use super::{Accounts, Relay, Thumbnails};
+use super::relay::ThroughRelay;
 
 use crate::config::{CloudConfig, ClusterConfig};
-use crate::identity::ssrf::NetworkPolicy;
+use crate::identity::vault;
 
 pub const OWNER_CONNECTION: &str = "owner";
 const SESSION_CONNECTIONS: u32 = 4;
@@ -42,6 +46,10 @@ pub fn register(app: &mut Registrar) {
         Ok(acloud_platform::Border::new(outward, access))
     });
     app.singleton(async |app| {
+        let cloud = app.resolve::<Cloud>().await?;
+        Ok(acloud_platform::LiveFeeds::new(&cloud))
+    });
+    app.singleton(async |app| {
         let config = app.config().section::<CloudConfig>();
         Ok(Thumbnails::new(config.data_dir.join("thumbnails")))
     });
@@ -54,8 +62,9 @@ pub fn register(app: &mut Registrar) {
     });
     app.singleton(async |app| ready_apps(&app));
     app.singleton(async |app| relay(&app).await);
-    app.mail()
-        .extend(RELAY, async |app, _mailer| relay(&app).await);
+    app.mail().extend(RELAY, async |app, _mailer| {
+        Ok(ThroughRelay(relay(&app).await?))
+    });
     app.singleton(async |app| Ok(Accounts::new(app.resolve::<Cloud>().await?)));
     app.singleton(async |_| {
         registry_client().map_err(|error| laravel::Error::new(500, std::io::Error::other(error)))
@@ -64,7 +73,12 @@ pub fn register(app: &mut Registrar) {
 
 async fn relay(app: &laravel::container::Container) -> laravel::Result<Relay> {
     let cloud = app.resolve::<Cloud>().await?;
-    Ok(Relay::new((*cloud).clone(), &app.config().app.url))
+    Ok(relay_of(&cloud, &app.config().app.url))
+}
+
+pub fn relay_of(cloud: &Cloud, public_url: &str) -> Relay {
+    let open = |sealed: &str| vault::open(sealed).ok();
+    Relay::new(cloud.base.clone(), public_url, open)
 }
 
 pub fn send_through_relay(mail: &mut Mail) {
@@ -73,16 +87,20 @@ pub fn send_through_relay(mail: &mut Mail) {
 }
 
 fn registry_client() -> Result<RegistryClient, String> {
-    let of = |allow_private| {
-        NetworkPolicy { allow_private }.reqwest_client("a.cloud-store", Duration::from_secs(20))
+    let of = |policy: Policy| {
+        policy
+            .client(Settings {
+                agent: "a.cloud-store",
+                timeout: Some(Duration::from_secs(20)),
+                connect_timeout: Some(Duration::from_secs(10)),
+                ..Settings::default()
+            })
+            .map_err(|error| error.to_string())
     };
-    let is_public = |url: &str| {
-        let strict = NetworkPolicy {
-            allow_private: false,
-        };
-        strict.check_url(url).is_ok()
-    };
-    Ok(RegistryClient::new(of(true)?, of(false)?, is_public))
+    Ok(RegistryClient::new(
+        of(Policy::chosen_by_an_administrator())?,
+        of(Policy::public())?,
+    ))
 }
 
 fn ready_apps(app: &laravel::container::Container) -> laravel::Result<ReadyApps> {
@@ -120,6 +138,8 @@ async fn build_cloud(app: &laravel::container::Container) -> laravel::Result<Clo
         Some(s3) => Some(Remote {
             store: Arc::new(S3BlobStore::new(s3, S3Limits::default())?),
             copy_bytes: cluster.s3_copy_bytes,
+            part_bytes: cluster.s3_part_bytes,
+            parts_at_once: cluster.s3_parts_at_once,
         }),
         None => None,
     };

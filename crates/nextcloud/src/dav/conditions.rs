@@ -1,3 +1,4 @@
+use acloud_files::delivery::{matches_any, unquote};
 use acloud_files::{Clash, Condition, Entry};
 use axum::http::HeaderMap;
 use axum::http::header::{IF_MATCH, IF_NONE_MATCH};
@@ -5,21 +6,6 @@ use axum::http::header::{IF_MATCH, IF_NONE_MATCH};
 const IF: &str = "if";
 
 use crate::dav::error::DavError;
-
-pub(crate) fn unquote(tag: &str) -> &str {
-    let tag = tag.trim();
-    let tag = tag.strip_prefix("W/").unwrap_or(tag);
-    tag.strip_prefix('"')
-        .and_then(|inner| inner.strip_suffix('"'))
-        .unwrap_or(tag)
-}
-
-pub(crate) fn matches_any(header: &str, etag: &str) -> bool {
-    header
-        .split(',')
-        .map(str::trim)
-        .any(|candidate| candidate == "*" || unquote(candidate) == etag)
-}
 
 fn header(headers: &HeaderMap, name: axum::http::HeaderName) -> Option<&str> {
     headers.get(name).and_then(|value| value.to_str().ok())
@@ -125,20 +111,6 @@ mod tests {
             map.insert(name.clone(), HeaderValue::from_str(value).unwrap());
         }
         map
-    }
-
-    #[test]
-    fn unquotes_strong_and_weak_tags() {
-        assert_eq!(unquote("\"abc\""), "abc");
-        assert_eq!(unquote("W/\"abc\""), "abc");
-        assert_eq!(unquote(" abc "), "abc");
-    }
-
-    #[test]
-    fn matches_lists_and_wildcards() {
-        assert!(matches_any("\"a\", \"b\"", "b"));
-        assert!(matches_any("*", "anything"));
-        assert!(!matches_any("\"a\"", "b"));
     }
 
     #[test]

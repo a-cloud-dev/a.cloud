@@ -1,4 +1,4 @@
-use acloud_core::capabilities::CapabilityError;
+use acloud_rights::Error as CapabilityError;
 use acloud_runtime::Val;
 use reqwest::header::CONTENT_TYPE;
 use reqwest::{Response, Url};
@@ -7,7 +7,7 @@ use super::held::Share;
 use super::send::failed;
 use super::servers::{Allowed, Right, while_allowed};
 use super::{Exchange, Gateway};
-use crate::blobs::shown;
+use crate::blobs::wire::shown;
 use crate::convert::{case, record, string};
 
 const MAX_HEADERS: usize = 100;

@@ -82,7 +82,7 @@ impl Room {
         let unwelcome = self.host.unwelcome(&[guest]).await;
         let is_welcome = unwelcome.is_ok_and(|lines| lines.is_empty());
         if !is_welcome {
-            self.cut(line);
+            self.turn_away(line);
         }
         is_welcome
     }
@@ -110,7 +110,7 @@ impl Audience {
     }
 
     pub fn cut(&self, guest: &Guest) {
-        self.room.cut(guest.connection);
+        self.room.turn_away(guest.connection);
     }
 }
 

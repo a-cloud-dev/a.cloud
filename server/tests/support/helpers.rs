@@ -2,7 +2,7 @@
 
 use std::path::{Path, PathBuf};
 
-use app::support::render::{self, Protection};
+use acloud_render::Protection;
 
 fn missing(program: &Path, package: &str) -> Option<String> {
     let name = program.file_name().unwrap_or_default().to_string_lossy();
@@ -25,7 +25,7 @@ pub fn compiler() -> PathBuf {
 }
 
 pub fn require_renderer() {
-    let program = render::child_program().expect("the folder of this test");
+    let program = acloud_render::child_program().expect("the folder of this test");
     assert_eq!(missing(&program, "acloud-render"), None);
     assert_eq!(refused(Protection::of_this_kernel()), None);
 }

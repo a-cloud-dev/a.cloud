@@ -2,8 +2,9 @@ use acloud_base::{Error as CoreError, client_body};
 use std::collections::HashSet;
 
 use acloud_core::Cloud;
-use acloud_core::access::ClientAddress;
-use acloud_core::capabilities::{CapabilityError, PluginBlob};
+use acloud_platform::{Host, PluginBlob, Uploader};
+use acloud_rights::Error as CapabilityError;
+use acloud_rights::zones::ClientAddress;
 use acloud_runtime::{Caller, Identity};
 use axum::Extension;
 use axum::body::Body;
@@ -52,14 +53,17 @@ pub(crate) async fn upload(
 ) -> Result<Json<Uploaded>> {
     refuse_other_sites(&headers)?;
     let caller = caller(&account, &zone);
-    let (cloud, flight) = opened(&plugin, &caller).await?;
+    let (cloud, _flight) = opened(&plugin, &caller).await?;
     let _transfer = cloud
         .transfers
         .acquire(Some(account.user.id), &client_of(address))?;
     let media = media_type(&headers)?;
+    let host = laravel::resolve::<Host>().await?;
+    let by = uploader(&plugin, &caller)?;
     let name = file_name(&named.name)?;
-    let mut upload = flight
-        .start_upload(&plugin, &caller, name, &media)
+    let mut upload = host
+        .uploads
+        .start(by, name, &media)
         .await
         .map_err(refused)?;
     let mut chunks = client_body(body.into_data_stream());
@@ -70,10 +74,7 @@ pub(crate) async fn upload(
     {
         upload.write(&chunk).await.map_err(refused)?;
     }
-    let stored = flight
-        .accept_upload(&plugin, &caller, upload)
-        .await
-        .map_err(refused)?;
+    let stored = host.uploads.accept(by, upload).await.map_err(refused)?;
     Ok(Json(Uploaded {
         id: stored.id,
         name: stored.name,
@@ -93,9 +94,11 @@ pub(crate) async fn show(
     if !matches!(&caller.identity, Identity::User(user) if **user == *viewer) {
         return Err(missing());
     }
-    let (cloud, flight) = opened(&plugin, &caller).await?;
-    let file = flight
-        .kept_file(&plugin, &caller, &blob)
+    let (cloud, _flight) = opened(&plugin, &caller).await?;
+    let host = laravel::resolve::<Host>().await?;
+    let file = host
+        .blobs
+        .kept(caller.tenant.as_str(), &plugin, &blob)
         .await
         .map_err(refused)?
         .ok_or_else(missing)?;
@@ -113,8 +116,11 @@ pub(crate) async fn show(
     Ok(content::respond(&cloud, stored, &method, &headers, transfer).await?)
 }
 
+fn uploader<'a>(plugin: &'a str, caller: &'a Caller) -> Result<Uploader<'a>> {
+    Uploader::of(plugin, caller).ok_or_else(|| refused(CapabilityError::Denied))
+}
+
 pub(super) async fn attached(
-    flight: &Flight,
     plugin: &str,
     caller: &Caller,
     headers: &HeaderMap,
@@ -134,8 +140,9 @@ pub(super) async fn attached(
     if !is_listed {
         return Err(Failure::invalid("files", "name up to 20 different files"));
     }
-    flight
-        .unclaimed_uploads(plugin, caller, &ids)
+    let host = laravel::resolve::<Host>().await?;
+    host.uploads
+        .unclaimed(uploader(plugin, caller)?, &ids)
         .await
         .map_err(|error| match error {
             CapabilityError::NotFound => {

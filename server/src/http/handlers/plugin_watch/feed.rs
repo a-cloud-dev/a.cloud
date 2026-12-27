@@ -1,6 +1,6 @@
 use std::sync::Arc;
 
-use acloud_core::capabilities::RoomNotice;
+use acloud_platform::RoomNotice;
 use tokio::sync::broadcast::error::RecvError;
 
 use super::line::Line;

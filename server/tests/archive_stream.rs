@@ -1,11 +1,11 @@
 use std::time::{Duration, Instant};
 
+use acloud_s3::testing::{Bucket, Flaw};
 use tokio::io::{AsyncReadExt, AsyncWriteExt};
 use tokio::net::TcpStream;
 
 use crate::client::Request;
 use crate::running::{HOST, Running};
-use crate::s3_bucket::{Bucket, Flaw};
 use crate::s3_copies::put;
 use crate::s3_memory::{
     LARGE, MOST_EXTRA_KB, PART, SMALL, read_all, resident_kb, started_with, upload,

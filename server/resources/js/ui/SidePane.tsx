@@ -1,5 +1,6 @@
 import { useRef, type ReactNode } from 'react'
 import { useIsPhone } from './hooks/useMediaQuery'
+import { useFocusBack } from './useFocusBack'
 import { useReturnFocus } from './hooks/useReturnFocus'
 import { useRoomBeside } from './useRoomBeside'
 import { ResizablePane } from './ResizablePane'
@@ -21,20 +22,12 @@ export function useSidePane(widths: PaneWidths, closable: boolean) {
 
 type Props = { pane: ReturnType<typeof useSidePane>; storageKey: string; label: string; onClose: (() => void) | undefined; className?: string; testId?: string; children: ReactNode }
 
-export function SidePane({ pane, storageKey, label, onClose, className, testId, children }: Props) {
-  const focus = useReturnFocus()
-  if (pane.covering) {
-    return (
-      <Sheet open onOpenChange={(open) => (open ? undefined : onClose?.())}>
-        <SheetContent side="right" aria-describedby={undefined} data-testid={testId} className={cn('w-full max-w-full bg-background sm:w-md', className)} {...focus}>
-          <SheetTitle className="sr-only">{label}</SheetTitle>
-          {children}
-        </SheetContent>
-      </Sheet>
-    )
-  }
+function Beside({ pane, storageKey, label, onClose, className, testId, children }: Props) {
+  const host = useRef<HTMLElement>(null)
+  const remember = useFocusBack(host)
   return (
     <ResizablePane
+      ref={host}
       storageKey={storageKey}
       side="right"
       defaultWidth={pane.widths.default}
@@ -43,11 +36,26 @@ export function SidePane({ pane, storageKey, label, onClose, className, testId, 
       aria-label={label}
       data-testid={testId}
       className={cn('min-h-0 border-l border-border bg-background', className)}
+      onFocusCapture={remember}
       onKeyDown={(event) => {
         if (event.key === 'Escape' && !event.defaultPrevented) onClose?.()
       }}
     >
       {children}
     </ResizablePane>
+  )
+}
+
+export function SidePane(props: Props) {
+  const { pane, label, onClose, className, testId, children } = props
+  const focus = useReturnFocus()
+  if (!pane.covering) return <Beside {...props} />
+  return (
+    <Sheet open onOpenChange={(open) => (open ? undefined : onClose?.())}>
+      <SheetContent side="right" aria-describedby={undefined} data-testid={testId} className={cn('w-full max-w-full bg-background sm:w-md', className)} {...focus}>
+        <SheetTitle className="sr-only">{label}</SheetTitle>
+        {children}
+      </SheetContent>
+    </Sheet>
   )
 }

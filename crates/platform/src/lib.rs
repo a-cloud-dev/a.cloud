@@ -1,11 +1,13 @@
 mod access;
+mod allowance;
 mod blobs;
 mod capability;
-mod config;
+pub mod config;
 mod convert;
 mod directory;
 mod events;
 mod files;
+mod host;
 mod http;
 mod identity;
 mod jobs;
@@ -15,44 +17,73 @@ mod mail_submission;
 mod notifications;
 mod outward;
 mod peers;
+mod purge;
 mod reading;
 mod search;
-mod secrets;
-mod servers;
+pub mod secrets;
+pub mod servers;
 mod session;
 mod sql;
 #[cfg(feature = "testing")]
 pub mod testing;
 mod transactions;
 mod webhooks;
+mod work;
 
 use std::sync::Arc;
 
-use acloud_core::capabilities::{
-    CapabilityError, FREE_INTERFACES, Host, Invocation as CoreInvocation, Principal, grant,
-};
-use acloud_core::plugins::is_known_capability;
+use acloud_rights::is_known_capability;
+use acloud_rights::require::FREE_INTERFACES;
+use acloud_rights::{Call as CoreInvocation, Error as CapabilityError, Principal, require};
 use acloud_runtime::{
-    Fault, FaultKind, Identity, Invocation, PlatformInterface, PlatformProvider, PlatformSession,
-    WitError,
+    Fault, FaultKind, HostInterfaces, Identity, Invocation, PlatformInterface, PlatformProvider,
+    PlatformSession, WitError,
 };
 use acloud_store::Stores;
 use async_trait::async_trait;
 
-pub use http::{Lookup, Outbound};
+pub use http::Outbound;
 pub use outward::{Border, Outward, Surroundings};
 pub use rustls::ClientConfig;
 pub use search::entry_page;
+
+pub use blobs::{
+    AppBlobs, BlobUpload, CallBlobs, MAX_UPLOAD_BYTES, PluginBlob, PluginFile, Uploader, Uploads,
+};
+pub use config::{Settings, declared_settings};
+pub use directory::{Directory, Party, PartyRef};
+pub use files::{
+    DefaultFor, Drive, FileAccess, FileGifts, FileGrant, FileOpeners, FilePage, FolderGrant,
+    GivenFile, Giving, Keep, LiveOpener, OpenDefault, PluginEntry, PreviewPainter,
+};
+pub use host::{Host, Outside};
+pub use live::{
+    Appended, Backlog, Following, HeardNews, LIVE_ROOMS, LiveChange, LiveDocument, LiveDocuments,
+    LiveFeeds, LiveMember, LiveOp, LiveRooms, MAX_BATCH_BYTES, MAX_BATCH_OPS, MAX_PRESENCE_BYTES,
+    MAX_SIGNAL_BYTES, MAX_SNAPSHOT_BYTES, Membership, NewsFeed, PluginChanges, PluginNews, Room,
+    RoomEvent, RoomNotice, now_millis,
+};
+pub use log::{Level, LogLine};
+pub use mail_submission::OutgoingMail;
+pub use notifications::{Notice, Notices};
+pub use purge::purge_app;
+pub use search::finding::FoundEntry;
+pub use search::indexing::{SearchEntry, SearchIndex};
+pub use secrets::{MadeKey, NewSecret, OwnKeys, Secret, Secrets};
+pub use servers::{ApprovedServer, Servers};
+pub use transactions::PlatformTransaction;
+pub use webhooks::{Hook, HookRefusal, OpenedHook, Report, Webhooks};
+pub use work::{Claim, Delivery, NewJob, Work, WorkQueue, WorkRest};
 
 pub const WIT: [(&str, &str); 21] = [
     ("types", include_str!("../wit/types.wit")),
     (
         "webhooks",
-        <webhooks::Webhooks as capability::Capability>::ABOUT.wit,
+        <webhooks::wire::Webhooks as capability::Capability>::ABOUT.wit,
     ),
     (
         "transactions",
-        <transactions::Transactions as capability::Capability>::ABOUT.wit,
+        <transactions::wire::Transactions as capability::Capability>::ABOUT.wit,
     ),
     (
         "identity",
@@ -62,10 +93,13 @@ pub const WIT: [(&str, &str); 21] = [
     ("sql", <sql::Sql as capability::Capability>::ABOUT.wit),
     (
         "config",
-        <config::Config as capability::Capability>::ABOUT.wit,
+        <config::wire::Config as capability::Capability>::ABOUT.wit,
     ),
-    ("log", <log::Log as capability::Capability>::ABOUT.wit),
-    ("peers", <peers::Peers as capability::Capability>::ABOUT.wit),
+    ("log", <log::wire::Log as capability::Capability>::ABOUT.wit),
+    (
+        "peers",
+        <peers::wire::Peers as capability::Capability>::ABOUT.wit,
+    ),
     (
         "events",
         <events::Events as capability::Capability>::ABOUT.wit,
@@ -73,29 +107,35 @@ pub const WIT: [(&str, &str); 21] = [
     ("jobs", <jobs::Jobs as capability::Capability>::ABOUT.wit),
     (
         "notifications",
-        <notifications::Notifications as capability::Capability>::ABOUT.wit,
+        <notifications::wire::Notifications as capability::Capability>::ABOUT.wit,
     ),
     (
         "directory",
-        <directory::Directory as capability::Capability>::ABOUT.wit,
+        <directory::wire::Directory as capability::Capability>::ABOUT.wit,
     ),
     (
         "search",
-        <search::Search as capability::Capability>::ABOUT.wit,
+        <search::wire::Search as capability::Capability>::ABOUT.wit,
     ),
-    ("live", <live::Live as capability::Capability>::ABOUT.wit),
-    ("blobs", <blobs::Blobs as capability::Capability>::ABOUT.wit),
+    (
+        "live",
+        <live::wire::Live as capability::Capability>::ABOUT.wit,
+    ),
+    (
+        "blobs",
+        <blobs::wire::Blobs as capability::Capability>::ABOUT.wit,
+    ),
     (
         "mail-submission",
-        <mail_submission::Mail as capability::Capability>::ABOUT.wit,
+        <mail_submission::wire::Mail as capability::Capability>::ABOUT.wit,
     ),
     (
         "secrets",
-        <secrets::Secrets as capability::Capability>::ABOUT.wit,
+        <secrets::wire::Secrets as capability::Capability>::ABOUT.wit,
     ),
     (
         "servers",
-        <servers::Servers as capability::Capability>::ABOUT.wit,
+        <servers::wire::Servers as capability::Capability>::ABOUT.wit,
     ),
     ("files", include_str!("../wit/files.wit")),
     (
@@ -103,6 +143,13 @@ pub const WIT: [(&str, &str); 21] = [
         <http::Gateway as capability::Capability>::ABOUT.wit,
     ),
 ];
+
+pub fn host_interfaces() -> HostInterfaces {
+    let names = WIT.iter();
+    names
+        .map(|(name, _)| format!("acloud:platform/{name}@1.0.0"))
+        .collect()
+}
 
 #[derive(Debug, thiserror::Error)]
 pub enum PlatformError {
@@ -138,42 +185,42 @@ impl Platform {
         outbound: Outbound,
     ) -> Result<Arc<Self>, PlatformError> {
         let routes: capability::Routes = Arc::new([
-            Box::new(secrets::Secrets {
+            Box::new(secrets::wire::Secrets {
                 secrets: capabilities.secrets.clone(),
                 keys: capabilities.keys.clone(),
             }),
             Box::new(events::Events),
             Box::new(jobs::Jobs),
-            Box::new(notifications::Notifications),
-            Box::new(search::Search),
+            Box::new(notifications::wire::Notifications),
+            Box::new(search::wire::Search),
             Box::new(sql::Sql),
-            Box::new(transactions::Transactions),
-            Box::new(log::Log),
-            Box::new(peers::Peers {
+            Box::new(transactions::wire::Transactions),
+            Box::new(log::wire::Log),
+            Box::new(peers::wire::Peers {
                 host: capabilities.clone(),
             }),
             Box::new(identity::Identity {
                 host: capabilities.clone(),
             }),
-            Box::new(live::Live {
+            Box::new(live::wire::Live {
                 blobs: capabilities.blobs.clone(),
             }),
-            Box::new(blobs::Blobs {
+            Box::new(blobs::wire::Blobs {
                 blobs: capabilities.blobs.clone(),
             }),
-            Box::new(mail_submission::Mail {
+            Box::new(mail_submission::wire::Mail {
                 outgoing: capabilities.outgoing.clone(),
             }),
-            Box::new(directory::Directory {
+            Box::new(directory::wire::Directory {
                 directory: capabilities.directory.clone(),
             }),
-            Box::new(config::Config {
+            Box::new(config::wire::Config {
                 settings: capabilities.settings.clone(),
             }),
-            Box::new(webhooks::Webhooks {
+            Box::new(webhooks::wire::Webhooks {
                 webhooks: capabilities.webhooks.clone(),
             }),
-            Box::new(servers::Servers {
+            Box::new(servers::wire::Servers {
                 servers: capabilities.servers.clone(),
             }),
             Box::new(http::Gateway::new(capabilities.clone(), outbound)?),
@@ -234,7 +281,9 @@ impl PlatformProvider for Platform {
         }
         let by = core_invocation(invocation)?;
         let mut c = self.capabilities.connection().await.map_err(fault)?;
-        grant::require(&mut c, &by, interface).await.map_err(fault)
+        require::require(&mut c, &by, interface)
+            .await
+            .map_err(fault)
     }
 
     fn session(&self, invocation: &Invocation) -> Box<dyn PlatformSession> {

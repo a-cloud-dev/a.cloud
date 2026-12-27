@@ -11,7 +11,7 @@ use crate::http::middleware::{
     HandleInertiaRequests, audit_trail, audit_trail_stateless, cache_build_assets, compression,
     csp_headers, ensure_zone_access, reload_when_media_changes,
 };
-use crate::identity::guard::every_sign_in_is_listed;
+use crate::identity::guard::{every_sign_in_is_listed, refusals_keep_the_cookies};
 use crate::{app_key, routes, services};
 
 laravel::db::migrations!(fn migrations = "database/migrations");
@@ -35,7 +35,6 @@ pub fn configure() -> ApplicationBuilder {
         .with_routing(|routing, _| {
             routing
                 .web(routes::web::routes)
-                .routes(routes::nextcloud::routes)
                 .routes(routes::hooks::routes)
                 .routes(routes::identity::stateless)
                 .routes(routes::plugins::stateless)
@@ -45,8 +44,8 @@ pub fn configure() -> ApplicationBuilder {
             let proxies = &config.section::<CloudConfig>().trusted_proxies;
             let _ = middleware.try_trust_proxies(proxies.iter());
             middleware.replace(EncryptCookies::except([
-                services::store::language::COOKIE,
-                services::store::language::SECURED_COOKIE,
+                crate::support::language::COOKIE,
+                crate::support::language::SECURED_COOKIE,
             ]));
             middleware
                 .append(csp_headers)
@@ -55,6 +54,7 @@ pub fn configure() -> ApplicationBuilder {
                 .append(audit_trail_stateless);
             middleware.append(crate::http::middleware::settle_rights);
             middleware.web(|web| {
+                web.prepend(refusals_keep_the_cookies);
                 web.append(every_sign_in_is_listed);
                 web.append(ensure_zone_access);
                 web.append(reload_when_media_changes);

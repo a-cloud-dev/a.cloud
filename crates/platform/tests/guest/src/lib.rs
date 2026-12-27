@@ -5,7 +5,8 @@ wit_bindgen::generate!({
 });
 
 use self::acloud::platform::{
-    authorization, config, events, identity, jobs, log, notifications, peers, sql, transactions, types,
+    authorization, config, events, identity, jobs, log, notifications, peers, sql, transactions,
+    types,
 };
 use self::exports::acloud::platform::{event_handler, job_handler};
 use self::services::{finding, named, people, storing};

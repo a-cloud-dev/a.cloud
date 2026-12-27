@@ -1,4 +1,4 @@
-use acloud_core::access::Origin;
+use acloud_rights::zones::Origin;
 use acloud_search::{Kind, Mode, Patience, Query};
 use serde_json::json;
 

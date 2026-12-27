@@ -18,8 +18,9 @@ use crate::{
     error::{Error, Result},
     execute::Target,
     frame::{Chain, Frame},
-    generation::{Artifact, GenerationData, GenerationSpec, Member, PreparedPlugin},
+    generation::{Artifact, GenerationData, GenerationSpec, LeftOut, Member, PreparedPlugin},
     limits::Limits,
+    platform::{Lent, Naming},
     pool::{Lease, Pool, Probe},
     ready::{Handed, Shelf},
     recording::Recording,
@@ -53,6 +54,7 @@ pub struct Budget {
 pub struct Reply {
     pub results: Vec<Val>,
     pub fuel_used: u64,
+    pub lent: Option<Lent>,
 }
 
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
@@ -143,6 +145,16 @@ impl Runtime {
         budget: Budget,
         cancel: CancellationToken,
     ) -> Result<Reply> {
+        self.invoke_naming(call, budget, cancel, None).await
+    }
+
+    pub async fn invoke_naming(
+        &self,
+        call: Call,
+        budget: Budget,
+        cancel: CancellationToken,
+        naming: Option<Naming>,
+    ) -> Result<Reply> {
         let timeout = budget.timeout.min(self.core.limits.max_timeout);
         let fuel = budget.fuel.min(self.core.limits.max_fuel);
         let deadline = Instant::now() + timeout;
@@ -161,7 +173,7 @@ impl Runtime {
                     &mut recording,
                     call,
                     deadline,
-                    (fuel, budget.value_bytes),
+                    (fuel, budget.value_bytes, naming),
                 );
                 tokio::select! {
                     biased;
@@ -208,7 +220,7 @@ impl Runtime {
         recording: &mut Recording<EntryRequest>,
         call: Call,
         deadline: Instant,
-        (fuel, value_bytes): (u64, Option<usize>),
+        (fuel, value_bytes, naming): (u64, Option<usize>, Option<Naming>),
     ) -> Result<Reply> {
         let _permit = self
             .core
@@ -236,13 +248,17 @@ impl Runtime {
             function: &call.function,
             limits: &self.crossing(value_bytes),
         };
-        let (outcome, remaining) = self.core.execute(frame, target, &call.args, fuel).await;
+        let (outcome, lent, remaining) = self
+            .core
+            .execute(frame, target, &call.args, fuel, naming)
+            .await;
         recording.fuel_used = fuel.saturating_sub(remaining);
         let results = outcome?;
         values::check(&results, &self.crossing(value_bytes))?;
         Ok(Reply {
             results,
             fuel_used: recording.fuel_used,
+            lent,
         })
     }
 
@@ -295,6 +311,7 @@ impl Runtime {
             digest,
             bytes,
         } = artifact;
+        let wanted = self.ready.as_ref().map(|shelf| shelf.wanted(&bytes));
         match self.pool.acquire(&digest, bytes, until).await {
             Ok(lease) => {
                 let shown = PreparedPlugin {
@@ -302,18 +319,23 @@ impl Runtime {
                     digest,
                     shape: lease.loaded.shape.clone(),
                     works_without: Vec::new(),
-                    is_left_out: false,
-                    is_preparing: false,
+                    left_out: None,
                 };
                 Ok((shown, Some(lease)))
             }
-            Err(error @ (Error::Incompatible(_) | Error::Outdated(_) | Error::NotNow(_)))
-                if is_kept =>
-            {
-                let is_preparing = matches!(error, Error::NotNow(_));
-                Ok((PreparedPlugin::left_out(plugin, digest, is_preparing), None))
+            Err(error) => {
+                let why = match (&error, wanted) {
+                    (Error::NotNow(_), Some(wanted)) => LeftOut::Preparing(wanted),
+                    (Error::Outdated(_), _) => LeftOut::Outdated,
+                    (Error::Incompatible(_) | Error::NotNow(_), _) => LeftOut::Refused,
+                    _ => return Err(refused(&plugin, error)),
+                };
+                if is_kept {
+                    Ok((PreparedPlugin::left_out(plugin, digest, why), None))
+                } else {
+                    Err(refused(&plugin, error))
+                }
             }
-            Err(error) => Err(refused(&plugin, error)),
         }
     }
 

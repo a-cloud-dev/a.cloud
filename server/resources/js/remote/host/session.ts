@@ -38,7 +38,7 @@ export function createSession(plugin: PluginRef, load: Load = inSandbox) {
   let ready = false
   let booting = false
   let instance = 0
-  let [sequence, typed] = [0, 0]
+  let [sequence, typed, acts] = [0, 0, 0]
   let shown: Shown | null = null
   let calls: number[] = []
   let remembered: Record<string, Json> = {}
@@ -57,6 +57,7 @@ export function createSession(plugin: PluginRef, load: Load = inSandbox) {
 
   const emit = (node: number, name: string, detail: Json): number => {
     sequence += 1
+    if (name !== 'close') acts += 1
     if (WRITING.has(name)) typed = sequence
     visits.acted()
     post({ t: 'event', i: instance, node, name, detail, seq: sequence })
@@ -233,6 +234,7 @@ export function createSession(plugin: PluginRef, load: Load = inSandbox) {
       isAway = away
     },
     sequence: () => sequence,
+    acts: () => acts,
     typing: () => typed > state.ack,
     isBusy: settling.isBusy,
     narrowed: (next: boolean) => {

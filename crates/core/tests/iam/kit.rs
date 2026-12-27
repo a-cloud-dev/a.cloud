@@ -2,8 +2,8 @@ use std::time::Duration;
 
 use acloud_core::Cloud;
 use acloud_core::iam::{Kind as IamKind, Resource};
-use acloud_core::plugins::Rights;
 use acloud_files::Permissions;
+use acloud_rights::Rights;
 
 pub use crate::common::*;
 
@@ -48,7 +48,7 @@ pub async fn rights(w: &World, user: i64, note: Resource) -> [bool; 3] {
 }
 
 pub async fn proven(cloud: &Cloud) -> Rights {
-    let rights = cloud.plugins.rights();
+    let rights = cloud.rights();
     let patience = Duration::from_secs(20);
     let leased = async {
         while rights.leased_revision().is_none() {

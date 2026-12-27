@@ -1,4 +1,4 @@
-use crate::support::by::Operator;
+use crate::support::by;
 use acloud_api::{CreatedInvitation, InviteView};
 use acloud_base::passwords::hash_password;
 use acloud_core::Cloud;
@@ -61,7 +61,7 @@ pub async fn store(
         quota_bytes: input.quota_bytes,
         valid_days: input.valid_days,
     };
-    let by = Operator::arrived(&account, &arrived).by(&cloud);
+    let by = by::operator(&account, &arrived).by(&cloud);
     let mut tx = cloud.base.begin();
     let (created, token) = invitations::invite(&mut tx, &by, new)
         .await
@@ -82,7 +82,7 @@ pub async fn destroy(
     cloud: Inject<Cloud>,
     request: Request,
 ) -> Result<Redirect> {
-    let by = Operator::arrived(&account, &request).by(&cloud);
+    let by = by::operator(&account, &request).by(&cloud);
     let mut tx = cloud.base.begin();
     invitations::revoke(&mut tx, &by, &[id]).await?;
     tx.commit().await?;

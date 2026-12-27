@@ -2,27 +2,20 @@ import { useReducer } from 'react'
 import { useLocale, useT } from '@/i18n'
 import { IconButton } from '../Button'
 import { TextField } from '../Fields'
-import { cn } from '../shadcn/utils'
+import { lazyView } from '../lazyView'
 import { InlineInput } from './InlineInput'
 import { Popover } from '../Popover'
 import { formatDateText, isoOf, parseDateText, ymdOfIso, type DateLocale, type Ymd } from './dateText'
-import { CalendarDaysIcon, ChevronLeftIcon, ChevronRightIcon } from 'lucide-react'
+import { CalendarDaysIcon } from 'lucide-react'
+
+const MonthPicker = lazyView(() => import('../MonthPicker').then((module) => module.MonthPicker), <div className="h-60" />)
 
 type Props = { plain?: boolean; placeholder?: string; label: string; value: string | null; onChange: (iso: string | null) => void; openLabel?: string; min?: string; error?: string | null; disabled?: boolean }
 
-type State = { text: string | null; anchor: HTMLElement | null; shown: { year: number; month: number } | null }
+type State = { text: string | null; anchor: HTMLElement | null }
 const merge = (state: State, change: Partial<State>): State => ({ ...state, ...change })
 
-function daysOf(year: number, month: number): Array<Ymd | null> {
-  const first = new Date(Date.UTC(year, month - 1, 1))
-  const offset = (first.getUTCDay() + 6) % 7
-  const count = new Date(Date.UTC(year, month, 0)).getUTCDate()
-  return [...Array.from({ length: offset }, () => null), ...Array.from({ length: count }, (_, index) => ({ year, month, day: index + 1 }))]
-}
-
 const prettyCache = new Map<DateLocale, Intl.DateTimeFormat>()
-const monthCache = new Map<DateLocale, Intl.DateTimeFormat>()
-const weekdayCache = new Map<DateLocale, readonly string[]>()
 
 function formatPretty(locale: DateLocale, ymd: Ymd): string {
   let fmt = prettyCache.get(locale)
@@ -33,43 +26,22 @@ function formatPretty(locale: DateLocale, ymd: Ymd): string {
   return fmt.format(Date.UTC(ymd.year, ymd.month - 1, ymd.day))
 }
 
-function formatMonth(locale: DateLocale, year: number, month: number): string {
-  let fmt = monthCache.get(locale)
-  if (!fmt) {
-    fmt = new Intl.DateTimeFormat(locale, { month: 'long', year: 'numeric', timeZone: 'UTC' })
-    monthCache.set(locale, fmt)
-  }
-  return fmt.format(Date.UTC(year, month - 1, 1))
-}
-
-function weekdaysOf(locale: DateLocale): readonly string[] {
-  const cached = weekdayCache.get(locale)
-  if (cached) return cached
-  const fmt = new Intl.DateTimeFormat(locale, { weekday: 'narrow', timeZone: 'UTC' })
-  const list = Array.from({ length: 7 }, (_, index) => fmt.format(Date.UTC(2026, 11, 14 + index)))
-  weekdayCache.set(locale, list)
-  return list
-}
-
 export function DateField({ plain, placeholder, label, value, onChange, openLabel, min, error, disabled }: Props) {
   const t = useT()
   const locale = useLocale()
-  const [state, patch] = useReducer(merge, { text: null, anchor: null, shown: null })
+  const [state, patch] = useReducer(merge, { text: null, anchor: null })
   const current = value ? ymdOfIso(value) : null
   const pretty = current ? formatPretty(locale, current) : ''
   const text = state.text ?? (current ? (plain ? pretty : formatDateText(current, locale)) : '')
-  const shown = state.shown ?? (current ? { year: current.year, month: current.month } : { year: new Date().getFullYear(), month: new Date().getMonth() + 1 })
-  const names = formatMonth(locale, shown.year, shown.month)
-  const weekdays = weekdaysOf(locale)
-  const step = (delta: number) => {
-    const date = new Date(Date.UTC(shown.year, shown.month - 1 + delta, 1))
-    patch({ shown: { year: date.getUTCFullYear(), month: date.getUTCMonth() + 1 } })
-  }
   const commit = (raw: string) => {
     const parsed = parseDateText(raw, locale)
     patch({ text: null })
     if (parsed) onChange(isoOf(parsed))
     else if (raw.trim() === '') onChange(null)
+  }
+  const pick = (iso: string) => {
+    onChange(iso)
+    patch({ text: null, anchor: null })
   }
   const open = (event: { currentTarget: HTMLElement }) => patch({ anchor: event.currentTarget })
   return (
@@ -89,6 +61,7 @@ export function DateField({ plain, placeholder, label, value, onChange, openLabe
         />
       ) : (
         <TextField
+          data-date
           label={label}
           value={text}
           error={error}
@@ -100,39 +73,8 @@ export function DateField({ plain, placeholder, label, value, onChange, openLabe
         />
       )}
       <Popover target={state.anchor} onOpenChange={() => patch({ anchor: null })} label={label} padding="roomy" restoreFocus={false}>
-        <div className="w-63">
-          <div className="mb-2 flex items-center gap-1">
-            <span className="flex-1 text-base font-medium">{names}</span>
-            <IconButton small icon={ChevronLeftIcon} label="‹" onClick={() => step(-1)} />
-            <IconButton small icon={ChevronRightIcon} label="›" onClick={() => step(1)} />
-          </div>
-          <div className="grid grid-cols-7 gap-y-0.5 text-center">
-            {weekdays.map((name, index) => (
-              <span key={index} className="text-xs leading-control text-subtle">
-                {name}
-              </span>
-            ))}
-            {daysOf(shown.year, shown.month).map((day, index) => {
-              if (day === null) return <span key={`e${index}`} />
-              const picked = current !== null && isoOf(current) === isoOf(day)
-              return (
-                <button
-                  key={day.day}
-                  type="button"
-                  disabled={min !== undefined && isoOf(day) < min}
-                  onClick={() => {
-                    onChange(isoOf(day))
-                    patch({ anchor: null, text: null })
-                  }}
-                  aria-label={formatDateText(day, locale)}
-                  aria-pressed={picked}
-                  className={cn('mx-auto size-control cursor-pointer rounded-md text-sm outline-none focus-visible:ring-2 focus-visible:ring-ring/40 disabled:pointer-events-none disabled:opacity-40', picked ? 'bg-primary text-primary-foreground' : 'text-foreground hover:bg-accent')}
-                >
-                  {day.day}
-                </button>
-              )
-            })}
-          </div>
+        <div className="w-56 pointer-coarse:w-70">
+          <MonthPicker label={label} value={value} min={min} onChange={pick} />
         </div>
       </Popover>
     </>

@@ -9,7 +9,7 @@ import { triggerPlugin, type TriggerStore } from '../plugins/trigger'
 import type { MediaUrl } from '../schema/nodes'
 import { TextEngine } from './TextEngine'
 
-const COMPACT_DEFAULTS: DocDefaults = { fontFamily: 'Roboto', fontSize: 10.5, paragraph: { spacing: { before: 0, after: 4, line: 1.45, lineRule: 'auto' } } }
+const COMPACT_DEFAULTS: DocDefaults = { fontFamily: 'Inter', fontSize: 10.5, paragraph: { spacing: { before: 0, after: 4, line: 1.45, lineRule: 'auto' } } }
 
 type CompactOptions = {
   readOnly: boolean

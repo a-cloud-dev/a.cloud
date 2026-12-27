@@ -62,6 +62,8 @@ mod outgoing;
 #[cfg(test)]
 mod outward;
 #[cfg(test)]
+mod overdue;
+#[cfg(test)]
 mod own_keys;
 #[cfg(test)]
 mod peers;
@@ -113,6 +115,7 @@ mod staging;
 mod steps;
 #[cfg(test)]
 mod store;
+mod switching;
 #[cfg(test)]
 mod unmanaged;
 #[cfg(test)]

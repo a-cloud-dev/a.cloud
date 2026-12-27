@@ -24,6 +24,7 @@ mod file_actions;
 mod file_activity;
 mod file_comments;
 mod file_previews;
+mod file_ranges;
 mod file_zone;
 mod files;
 mod flow;
@@ -41,6 +42,9 @@ mod news_stream;
 mod nextcloud;
 mod nextcloud_off;
 mod nextcloud_reads;
+mod nextcloud_resharing;
+mod nextcloud_search;
+mod nextcloud_sharees;
 mod nextcloud_shares;
 #[path = "overlap/main.rs"]
 mod overlap;
@@ -52,11 +56,12 @@ mod registries;
 mod remote_blobs;
 #[path = "binary_http/running.rs"]
 mod running;
-mod s3_bucket;
 mod s3_copies;
 mod s3_fetches;
 mod s3_memory;
-mod s3_store;
+mod s3_parts;
+mod s3_places;
+mod s3_whole;
 mod search;
 #[path = "second_factor/main.rs"]
 mod second_factor;

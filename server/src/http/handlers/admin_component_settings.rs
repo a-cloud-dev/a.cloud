@@ -1,8 +1,11 @@
 use std::collections::BTreeMap;
 
+use acloud_apps::settings::SettingChange;
+use acloud_catalog::{checked_setting, manifest_of};
 use acloud_core::Cloud;
-use acloud_core::capabilities::{CapabilityError, NewSecret, SettingChange};
+use acloud_platform::NewSecret;
 use acloud_plugins::PluginManifest;
+use acloud_rights::Error as CapabilityError;
 use laravel::prelude::*;
 use laravel::validation::{InvalidInput, Valid};
 use serde_json::Value;
@@ -10,8 +13,6 @@ use serde_json::Value;
 use crate::http::handlers::admin_component_views::runtime_failure;
 use crate::http::{Failure, Result};
 use crate::services::component_runtime::ComponentRuntime;
-use crate::services::store::catalog::manifest_of;
-use crate::services::store::settings;
 use crate::support::Account;
 
 #[laravel::input]
@@ -28,10 +29,7 @@ pub(crate) async fn write(
     cloud: Inject<Cloud>,
     Valid(input): Valid<SettingsInput>,
 ) -> Result<Redirect> {
-    let manifest = cloud
-        .plugins
-        .inventory
-        .plugin(&plugin)
+    let manifest = acloud_apps::installed_app(&mut *cloud.connection().await?, &plugin)
         .await?
         .as_ref()
         .and_then(manifest_of)
@@ -52,7 +50,7 @@ fn checked(
     let mut faults = InvalidInput::new();
     let mut changes = Vec::new();
     for (name, value) in values {
-        match settings::checked(manifest, &name, value.as_ref()) {
+        match checked_setting(manifest, &name, value.as_ref()) {
             Ok(value) => changes.push((name, value)),
             Err(fault) => faults = faults.with(&name, fault),
         }

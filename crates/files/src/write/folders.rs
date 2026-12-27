@@ -4,16 +4,13 @@ use acloud_base::secret::unix_now;
 use acloud_base::{Ctx, Error, Result, Tx};
 use sqlx::PgConnection;
 
-use super::{Clash, child, first_free};
+use super::{Clash, DIR_MIME, INSERT_DIR, child, first_free};
 use crate::held::{bump, hold};
 use crate::history::record;
 use crate::limits::{require_depth, require_nodes};
 use crate::locks::{Spot, require_free};
 use crate::names::{numbered, validate_name};
 use crate::{Entry, Permissions, Which, find};
-
-const INSERT_DIR: &str = include_str!("../../sql/write/insert_dir.sql");
-const DIR_MIME: &str = "httpd/unix-directory";
 
 pub async fn create_folders(
     tx: &mut Tx,

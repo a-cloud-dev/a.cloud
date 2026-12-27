@@ -31,17 +31,9 @@ pub struct RegistryClient {
 }
 
 impl RegistryClient {
-    pub fn new(
-        origin: reqwest::Client,
-        public: reqwest::Client,
-        is_public: fn(&str) -> bool,
-    ) -> Self {
+    pub fn new(origin: acloud_outbound::Client, public: acloud_outbound::Client) -> Self {
         Self {
-            transport: Transport {
-                origin,
-                public,
-                is_public,
-            },
+            transport: Transport { origin, public },
         }
     }
 

@@ -1,4 +1,7 @@
-use std::time::{Duration, Instant};
+use std::{
+    sync::atomic::Ordering,
+    time::{Duration, Instant},
+};
 
 use acloud_runtime::{ServiceLimits, ServiceState};
 
@@ -75,4 +78,22 @@ async fn pauses_grow_and_the_part_stays_off_in_the_end() {
     assert!(begun.elapsed() >= Duration::from_millis(100 + 200 + 400));
     tokio::time::sleep(Duration::from_secs(1)).await;
     assert!(matches!(house.service.state(), ServiceState::Off { .. }));
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn a_connection_turned_away_while_it_opens_is_denied() {
+    let house = House::open(ServiceLimits::default()).await;
+    let mut client = house.enter().await;
+    client.say("connect out slow.test 25").await;
+    tokio::time::timeout(PATIENCE, async {
+        while house.host.on_the_way.load(Ordering::SeqCst) == 0 {
+            tokio::time::sleep(Duration::from_millis(10)).await;
+        }
+    })
+    .await
+    .unwrap();
+
+    house.review().await;
+
+    assert_eq!(client.hear().await, "not opened Failure::Denied");
 }

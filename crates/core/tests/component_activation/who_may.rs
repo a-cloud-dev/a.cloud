@@ -1,9 +1,12 @@
+use acloud_apps::{
+    ArtifactRef, Change, ComponentArtifact, ComponentError, ComponentGrant, ComponentInstall,
+    ComponentStaging, ComponentSubscription, Cutover, Expected, PluginRegistry, Schema, To, switch,
+    turn, uninstall,
+};
 use acloud_base::{Ctx, Error};
 use acloud_core::iam::{By, Client};
-use acloud_core::plugins::{
-    Activation, ArtifactRef, ComponentArtifact, ComponentError, ComponentGrant, ComponentInstall,
-    ComponentStaging, ComponentSubscription, Cutover, PluginRegistry, Rollback,
-};
+use acloud_core::testing::committed;
+use acloud_core::testing::plugin_store::stores;
 use acloud_core::users::NewUser;
 use serde_json::json;
 use sqlx::PgPool;
@@ -47,8 +50,9 @@ fn staging<'a>(app: &'a ArtifactRef, manifest: &'a serde_json::Value) -> Compone
 }
 
 async fn trying_installs(world: &World, chain: &Chain, by: &By<'_>) -> TestResult<Tried> {
-    let plugins = &world.plugins;
-    let expected_revision = plugins.generations.revision(SCOPE).await?;
+    let expected_revision = acloud_apps::standing(&mut *world.cloud.connection().await?, SCOPE)
+        .await?
+        .revision;
     let artifacts = chain.all().map(Clone::clone);
     let manifest = json!({});
     let install = ComponentInstall {
@@ -63,91 +67,111 @@ async fn trying_installs(world: &World, chain: &Chain, by: &By<'_>) -> TestResul
         cutover: Cutover::Drain,
         turn_on: false,
     };
-    let planned = plugins.generations.plan(SCOPE, &artifacts).await?;
+    let planned =
+        acloud_apps::plan_switch(&world.cloud.base, SCOPE, &artifacts, &By::System("test")).await?;
     Ok(vec![
-        ("plan", plugins.installer.plan(&install, by).await.map(drop)),
         (
-            "preview_subscriptions",
-            plugins
-                .installer
-                .preview_subscriptions(SCOPE, &install.staging, by)
+            "plan_switch",
+            acloud_apps::plan_switch(&world.cloud.base, SCOPE, &artifacts, by)
+                .await
+                .map(drop),
+        ),
+        (
+            "plan",
+            acloud_apps::plan(&world.cloud.base, &install, by)
+                .await
+                .map(drop),
+        ),
+        (
+            "preview",
+            acloud_apps::preview(&world.cloud.base, SCOPE, &install.staging, by)
                 .await
                 .map(drop),
         ),
         (
             "stage",
-            plugins
-                .installer
-                .stage(&install.staging, by)
-                .await
-                .map(drop),
+            committed(&world.cloud, async |tx| {
+                acloud_apps::stage(tx, &install.staging, by).await
+            })
+            .await
+            .map(drop),
         ),
         (
             "install",
-            plugins
-                .installer
-                .install(&install, &planned, by)
-                .await
-                .map(drop),
+            committed(&world.cloud, async |tx| {
+                acloud_apps::install(tx, &install, &planned, by).await
+            })
+            .await
+            .map(drop),
         ),
     ])
 }
 
 async fn trying_generations(world: &World, chain: &Chain, by: &By<'_>) -> TestResult<Tried> {
-    let plugins = &world.plugins;
-    let expected_revision = plugins.generations.revision(SCOPE).await?;
+    let expected_revision = acloud_apps::standing(&mut *world.cloud.connection().await?, SCOPE)
+        .await?
+        .revision;
     let artifacts = chain.all().map(Clone::clone);
-    let activation = Activation {
-        scope: SCOPE,
-        artifacts: &artifacts,
-        expected_revision,
-        cutover: Cutover::Drain,
-    };
-    let rollback = Rollback {
-        scope: SCOPE,
-        generation: 1,
-        expected_revision,
-        cutover: Cutover::Drain,
-    };
-    Ok(vec![
-        (
-            "activate",
-            plugins
-                .generations
-                .activate(&activation, by)
-                .await
-                .map(drop),
-        ),
-        (
-            "roll_back",
-            plugins.generations.roll_back(&rollback, by).await.map(drop),
-        ),
-    ])
+    let mut tried = Vec::new();
+    for (name, to) in [
+        ("switch to releases", To::Releases(&artifacts)),
+        ("switch to a generation", To::Generation(1)),
+    ] {
+        let mut tx = world.cloud.base.begin();
+        let expected = Expected::Revision(expected_revision);
+        let outcome = switch(&mut tx, SCOPE, to, expected, Cutover::Drain, by).await;
+        tried.push((name, outcome.map(drop)));
+    }
+    Ok(tried)
 }
 
 async fn trying_switches(world: &World, by: &By<'_>) -> Tried {
-    let installer = &world.plugins.installer;
     vec![
-        ("turn_on", installer.turn_on("base", by).await),
+        ("turn", {
+            let mut tx = world.cloud.base.begin();
+            turn(&mut tx, "app", false, by).await
+        }),
+        ("uninstall", {
+            let mut tx = world.cloud.base.begin();
+            uninstall(&mut tx, "other", by).await
+        }),
         (
-            "want",
-            installer.want("other", true, by).await.map_err(Into::into),
+            "forget",
+            committed(&world.cloud, async |tx| {
+                acloud_apps::forget(tx, "gone", by).await
+            })
+            .await
+            .map_err(Into::into),
         ),
-        ("uninstall", installer.uninstall("other", by).await),
+        ("prepare", {
+            let schema = Schema::Package {
+                manifest: &json!({}),
+                migrations: &[],
+            };
+            acloud_apps::prepare(
+                &stores(&world.cloud),
+                &world.cloud.base,
+                ("app", schema),
+                by,
+            )
+            .await
+            .map_err(|error| match error {
+                acloud_store::Error::Base(error) => error.into(),
+                other => Error::invalid("prepare", other.to_string()).into(),
+            })
+        }),
         (
             "trust_authority",
-            installer
-                .trust_authority("stranger", true, by)
-                .await
-                .map_err(Into::into),
+            committed(&world.cloud, async |tx| {
+                acloud_apps::trust(tx, acloud_apps::Trust::Authority("stranger"), true, by).await
+            })
+            .await,
         ),
     ]
 }
 
 async fn trying_permissions(world: &World, chain: &Chain, by: &By<'_>) -> Tried {
-    let permissions = &world.plugins.permissions;
     let grant = ComponentGrant {
-        scope: SCOPE,
         plugin: "app",
         capability: CONFIG,
         resource: None,
@@ -162,22 +186,23 @@ async fn trying_permissions(world: &World, chain: &Chain, by: &By<'_>) -> Tried 
         sender: None,
         undeclared: false,
     };
-    vec![
-        (
-            "grant",
-            permissions.grant(&grant, &chain.app.digest, by).await,
-        ),
-        ("revoke", permissions.revoke(&grant, by).await),
-        (
-            "approve",
-            permissions.approve(SCOPE, &chain.query, false, by).await,
-        ),
-        ("subscribe", permissions.subscribe(SCOPE, &heard, by).await),
-    ]
+    let mut tried = Vec::new();
+    for (name, change) in [
+        ("grant", Change::Grant(grant, &chain.app.digest)),
+        ("revoke", Change::Revoke(grant)),
+        ("connect", Change::Connect(&chain.query)),
+        ("disconnect", Change::Disconnect(&chain.query)),
+    ] {
+        let mut tx = world.cloud.base.begin();
+        let outcome = acloud_apps::permit(&mut tx, SCOPE, change, by).await;
+        tried.push((name, outcome));
+    }
+    let mut tx = world.cloud.base.begin();
+    tried.push(("hear", acloud_apps::hear(&mut tx, SCOPE, &heard, by).await));
+    tried
 }
 
 async fn trying_sources(world: &World, by: &By<'_>) -> Tried {
-    let registries = &world.plugins.registries;
     let source = PluginRegistry {
         id: "source".to_owned(),
         name: "Source".to_owned(),
@@ -190,30 +215,45 @@ async fn trying_sources(world: &World, by: &By<'_>) -> Tried {
         sync_error: String::new(),
     };
     let results = [
-        ("upsert", registries.upsert(&source, by).await.map(drop)),
         (
-            "record_sync",
-            registries.record_sync("source", "", by).await,
+            "add",
+            committed(&world.cloud, async |tx| {
+                acloud_apps::registries::add(tx, &source, by).await
+            })
+            .await
+            .map(drop),
         ),
         (
-            "update_cache",
-            registries.update_cache("source", "", &json!({}), by).await,
+            "record_sync",
+            committed(&world.cloud, async |tx| {
+                acloud_apps::registries::record_sync(tx, "source", "", by).await
+            })
+            .await,
+        ),
+        (
+            "keep_index",
+            committed(&world.cloud, async |tx| {
+                acloud_apps::registries::keep_index(tx, "source", "", &json!({}), by).await
+            })
+            .await,
         ),
         (
             "replace",
-            world
-                .plugins
-                .artwork
-                .replace("registry:source", &[], by)
-                .await,
+            committed(&world.cloud, async |tx| {
+                acloud_apps::artwork::replace(tx, "registry:source", &[], by).await
+            })
+            .await,
         ),
         (
             "trust_registry",
-            world
-                .plugins
-                .installer
-                .trust_registry("source", true, by)
-                .await,
+            committed(&world.cloud, async |tx| {
+                acloud_apps::trust(tx, acloud_apps::Trust::Registry("source"), true, by).await
+            })
+            .await
+            .map_err(|error| match error {
+                ComponentError::Core(error) => error,
+                other => Error::invalid("trust", other.to_string()),
+            }),
         ),
     ];
     results
@@ -308,23 +348,45 @@ async fn two_administrators_and_a_withdrawn_role_do_not_block_each_other(db: PgP
         administrator(&world, "ben").await?,
     );
     for round in 0..20 {
-        let (by_ann, by_ben) = (world.cloud.by(ann), world.cloud.by(ben));
         let is_admin = round % 2 == 0;
         let withdrawn = sqlx::query("UPDATE users SET is_admin = $2 WHERE id = $1")
             .bind(ben)
             .bind(is_admin)
             .execute(&world.db);
-        let (first, second, third) = tokio::join!(
-            world.plugins.installer.turn_on("base", &by_ann),
-            world.plugins.installer.turn_on("base", &by_ben),
+        let change = if is_admin {
+            Change::Disconnect(&chain.query)
+        } else {
+            Change::Connect(&chain.query)
+        };
+        let (first, second, connected, third) = tokio::join!(
+            turned(&world, is_admin, ann),
+            turned(&world, !is_admin, ben),
+            permitted(&world, change, ben),
             withdrawn,
         );
         first?;
         third?;
-        assert!(
-            matches!(second, Ok(()) | Err(ComponentError::Core(Error::Forbidden))),
-            "{second:?}"
-        );
+        for changed in [second, connected] {
+            assert!(
+                matches!(
+                    changed,
+                    Ok(()) | Err(ComponentError::Core(Error::Forbidden))
+                ),
+                "{changed:?}"
+            );
+        }
     }
     Ok(())
+}
+
+async fn turned(world: &World, is_on: bool, person: i64) -> Result<(), ComponentError> {
+    let mut tx = world.cloud.base.begin();
+    turn(&mut tx, "base", is_on, &world.cloud.by(person)).await?;
+    Ok(tx.commit().await?)
+}
+
+async fn permitted(world: &World, change: Change<'_>, person: i64) -> Result<(), ComponentError> {
+    let mut tx = world.cloud.base.begin();
+    acloud_apps::permit(&mut tx, SCOPE, change, &world.cloud.by(person)).await?;
+    Ok(tx.commit().await?)
 }

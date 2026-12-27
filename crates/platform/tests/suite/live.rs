@@ -1,7 +1,8 @@
 use std::sync::Arc;
 use std::time::Duration;
 
-use acloud_core::capabilities::{HeardNews, LiveChange, LiveSubject, Watcher, now_millis};
+use acloud_platform::{HeardNews, LiveChange, LiveFeeds, now_millis};
+use acloud_rights::resources::{LiveSubject, Watcher};
 use tokio::sync::broadcast::Receiver;
 
 use crate::harness::{Env, NOTES};
@@ -23,7 +24,10 @@ async fn next(changes: &mut Receiver<Option<Arc<LiveChange>>>) -> (String, Strin
 #[tokio::test(flavor = "multi_thread")]
 async fn a_change_is_told_when_the_transaction_commits_and_not_when_it_is_undone() {
     let env = Env::new().await;
-    let following = env.cloud.plugin_changes.follow(now_millis()).await;
+    let following = LiveFeeds::new(&env.cloud)
+        .changes
+        .follow(now_millis())
+        .await;
     let mut changes = following.unwrap().changes;
 
     env.notes(&[&["begin"], &["changed", "undone"], &["rollback"]])
@@ -101,7 +105,7 @@ async fn a_plugin_reaches_a_live_document_with_the_rights_of_the_person() {
 #[tokio::test(flavor = "multi_thread")]
 async fn news_leave_when_the_transaction_commits_and_not_when_it_is_undone() {
     let env = Env::new().await;
-    let mut feed = env.cloud.plugin_changes.news().await.unwrap();
+    let mut feed = LiveFeeds::new(&env.cloud).changes.news().await.unwrap();
 
     env.notes(&[&["begin"], &["tell", "inbox", "undone"], &["rollback"]])
         .await;

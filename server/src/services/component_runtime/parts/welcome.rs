@@ -2,10 +2,11 @@ use std::collections::{BTreeSet, HashMap, HashSet};
 use std::net::IpAddr;
 use std::sync::Arc;
 
+use acloud_apps::DEFAULT_COMPONENT_SCOPE;
 use acloud_base::Error;
 use acloud_core::Cloud;
-use acloud_core::access::{TargetKind, TrustContext, ZoneSnapshot, decide, resolve_trust};
-use acloud_core::plugins::{AllowedOutgoing, DEFAULT_COMPONENT_SCOPE};
+use acloud_rights::AllowedOutgoing;
+use acloud_rights::zones::{TargetKind, TrustContext, ZoneSnapshot, decide, resolve_trust};
 use acloud_runtime::Guest;
 
 pub(super) struct Networks {
@@ -57,11 +58,12 @@ impl Welcome {
             HashMap::new()
         } else {
             let reaching: Vec<&str> = reaching.into_iter().collect();
-            let plugins = &cloud.plugins;
-            plugins
-                .permissions
-                .outgoing(DEFAULT_COMPONENT_SCOPE, &reaching)
-                .await?
+            acloud_rights::outgoing(
+                &mut *cloud.connection().await?,
+                DEFAULT_COMPONENT_SCOPE,
+                &reaching,
+            )
+            .await?
         };
         Ok(Self {
             networks,

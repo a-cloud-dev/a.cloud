@@ -1,18 +1,18 @@
 use acloud_base::{Ctx, Error, only};
 use acloud_core::Cloud;
 use acloud_files::{Entry, Which, find};
+use acloud_render::{Thumbnails, Visitor};
 use axum::http::{HeaderMap, Method};
 use axum::response::Response;
 use laravel::prelude::*;
 
-use acloud_core::access::ClientAddress;
+use acloud_rights::zones::ClientAddress;
 use axum::Extension;
 
 use super::file_content::{Delivery, client_of};
 use super::file_thumbnails::{Rendition, thumbnail_response};
 use super::public_shares::opened;
 use crate::http::Result;
-use crate::services::{Thumbnails, Visitor};
 use crate::support::content::{Stored, respond};
 
 async fn shown(cloud: &Cloud, session: &Session, token: &str, id: i64) -> Result<Entry> {

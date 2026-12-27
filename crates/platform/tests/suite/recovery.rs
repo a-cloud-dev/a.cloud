@@ -1,17 +1,18 @@
-use acloud_core::capabilities::{CapabilityError, FileOpeners, purge_app};
-use acloud_core::iam::By;
 use acloud_core::testing::holds::hold_written;
 use acloud_core::testing::plugin_sql as stmt;
 use acloud_core::testing::plugin_store as store;
+use acloud_platform::{FileOpeners, purge_app};
+use acloud_rights::Error as CapabilityError;
 use std::sync::Arc;
 use std::time::Duration;
 
 use acloud_core::backup::AppKey;
-use acloud_core::capabilities::DefaultFor;
+use acloud_platform::DefaultFor;
 use acloud_store::{Limits, Mode, Stores};
 
 use crate::harness::{Env, NOTES, TestVault, open_cloud};
-use acloud_core::testing::app_data::tables_that_outlive_deletion;
+use crate::switching::turn;
+use acloud_platform::testing::app_data::tables_that_outlive_deletion;
 
 const KEY: AppKey<'static> = AppKey {
     value: "a test key that only this test knows",
@@ -84,7 +85,7 @@ async fn a_stored_name_that_carries_a_statement_is_never_run() {
         .await
         .unwrap();
 
-    let purged = purge_app(&env.cloud, &env.sql, NOTES, env.ada).await;
+    let purged = purge_app(&env.cloud, &env.sql, NOTES, &env.cloud.by(env.ada)).await;
 
     assert!(purged.is_err());
     let roles = store::plugin_role_count(&env.cloud.db).await.unwrap();
@@ -92,7 +93,7 @@ async fn a_stored_name_that_carries_a_statement_is_never_run() {
     store::rename_schema(&env.cloud.db, NOTES, &schema)
         .await
         .unwrap();
-    purge_app(&env.cloud, &env.sql, NOTES, env.ada)
+    purge_app(&env.cloud, &env.sql, NOTES, &env.cloud.by(env.ada))
         .await
         .unwrap();
 }
@@ -104,19 +105,19 @@ async fn data_stays_until_an_operator_purges_it() {
     let before = store::plugin_role_count(&env.cloud.db).await.unwrap();
     assert_eq!(before, 2);
     assert!(
-        purge_app(&env.cloud, &env.sql, NOTES, env.ada)
+        purge_app(&env.cloud, &env.sql, NOTES, &env.cloud.by(env.ada))
             .await
             .is_err()
     );
     assert_eq!(env.titles("main").await, "ok:kept");
     env.remove(NOTES).await;
     assert!(
-        purge_app(&env.cloud, &env.sql, NOTES, env.bob)
+        purge_app(&env.cloud, &env.sql, NOTES, &env.cloud.by(env.bob))
             .await
             .is_err()
     );
 
-    purge_app(&env.cloud, &env.sql, NOTES, env.ada)
+    purge_app(&env.cloud, &env.sql, NOTES, &env.cloud.by(env.ada))
         .await
         .unwrap();
 
@@ -131,7 +132,7 @@ async fn only_data_left_by_a_removed_app_can_be_deleted() {
     let env = Env::new().await;
 
     for id in ["files", "never-installed"] {
-        let refused = purge_app(&env.cloud, &env.sql, id, env.ada).await;
+        let refused = purge_app(&env.cloud, &env.sql, id, &env.cloud.by(env.ada)).await;
 
         assert!(
             matches!(refused, Err(CapabilityError::NotFound)),
@@ -168,11 +169,7 @@ async fn a_busy_app_can_still_be_switched_off() {
     let env = Env::new().await;
     let writing = hold_written(&env.cloud.db, NOTES).await.unwrap();
 
-    let switched = env
-        .cloud
-        .plugins
-        .installer
-        .want(NOTES, false, &By::System("test"));
+    let switched = turn(&env.cloud, NOTES, false);
     let done = tokio::time::timeout(Duration::from_secs(8), switched).await;
 
     writing.rollback().await.unwrap();

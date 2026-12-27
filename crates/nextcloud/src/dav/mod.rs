@@ -22,7 +22,6 @@ mod propfind;
 mod proppatch;
 mod props;
 mod put;
-mod range;
 mod render;
 mod report;
 mod resolve;
@@ -43,7 +42,9 @@ use axum::response::{IntoResponse, Response};
 use axum::routing::any;
 
 pub use declared::{Claimed, Discovery};
+pub(crate) use files_row::has_preview;
 pub use instance::instance_id;
+pub(crate) use resolve::{entry_path, trails};
 
 const RETRY_SECONDS: &str = "5";
 const MOUNTS: [&str; 6] = [

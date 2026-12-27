@@ -125,6 +125,47 @@ async fn a_client_that_stops_in_the_middle_of_its_body_is_cut() {
     assert!(waited < SLOW, "{waited:?}");
 }
 
+async fn body_in_steps(step: usize, pause: Duration, steps: usize) -> (String, Duration) {
+    let length = step * steps;
+    let head = format!(
+        "POST /slow HTTP/1.1\r\nHost: a\r\nConnection: close\r\nContent-Length: {length}\r\n\r\n"
+    );
+    let (mut reader, mut writer) = sent(&head).await.into_split();
+    let sending = tokio::spawn(async move {
+        for _ in 0..steps {
+            if writer.write_all(&vec![b'x'; step]).await.is_err() {
+                break;
+            }
+            tokio::time::sleep(pause).await;
+        }
+        writer
+    });
+    let started = Instant::now();
+    let mut received = Vec::new();
+    let _ = tokio::time::timeout(PATIENCE * 3, reader.read_to_end(&mut received))
+        .await
+        .expect("the server never closed the connection");
+    sending.abort();
+    let received = String::from_utf8_lossy(&received).into_owned();
+    (received, started.elapsed())
+}
+
+#[tokio::test]
+async fn a_body_that_only_trickles_is_ended() {
+    let (received, waited) = body_in_steps(1, IDLE / 4, 60).await;
+
+    assert!(!received.contains("done"), "{received:?}");
+    assert!(waited < IDLE * 8, "{waited:?}");
+}
+
+#[tokio::test]
+async fn a_body_on_a_slow_line_arrives_whole() {
+    let (received, waited) = body_in_steps(1_000, IDLE / 4, 40).await;
+
+    assert!(received.ends_with("done"), "{received:?}");
+    assert!(waited > IDLE * 8, "{waited:?}");
+}
+
 const PREFACE: &[u8] = b"PRI * HTTP/2.0\r\n\r\nSM\r\n\r\n";
 const NO_WINDOW: &[u8] = &[0, 0, 6, 4, 0, 0, 0, 0, 0, 0, 4, 0, 0, 0, 0];
 const DEFAULT_SETTINGS: &[u8] = &[0, 0, 0, 4, 0, 0, 0, 0, 0];
@@ -147,6 +188,44 @@ async fn an_http2_request_that_is_still_being_answered_is_not_cut() {
     let (received, _) = read_to_close(&mut stream).await;
 
     assert!(received.contains("done"), "{received:?}");
+}
+
+const POST_SLOW: &[u8] = &[
+    0, 0, 12, 1, 4, 0, 0, 0, 1, 0x83, 0x86, 0x04, 5, b'/', b's', b'l', b'o', b'w', 0x01, 1, b'a',
+];
+const PART_OF_A_BODY: &[u8] = &[0, 0, 4, 0, 0, 0, 0, 0, 1, b'p', b'a', b'r', b't'];
+const PING: &[u8] = &[0, 0, 8, 6, 0, 0, 0, 0, 0, 1, 2, 3, 4, 5, 6, 7, 8];
+const RESET_OR_HEADERS: [u8; 2] = [1, 3];
+
+#[tokio::test]
+async fn an_http2_body_that_stops_is_ended_while_the_connection_lives() {
+    let mut stream = TcpStream::connect(started().await).await.expect("connect");
+    for part in [PREFACE, DEFAULT_SETTINGS, POST_SLOW, PART_OF_A_BODY] {
+        stream.write_all(part).await.expect("send");
+    }
+    let (mut reader, mut writer) = stream.into_split();
+    let pings = tokio::spawn(async move {
+        while writer.write_all(PING).await.is_ok() {
+            tokio::time::sleep(IDLE / 4).await;
+        }
+    });
+
+    let ended = tokio::time::timeout(SLOW, async {
+        let mut head = [0_u8; 9];
+        loop {
+            reader.read_exact(&mut head).await.expect("a frame");
+            let length = u32::from_be_bytes([0, head[0], head[1], head[2]]);
+            let mut content = vec![0_u8; length as usize];
+            reader.read_exact(&mut content).await.expect("a frame");
+            if head[8] == 1 && RESET_OR_HEADERS.contains(&head[3]) {
+                return;
+            }
+        }
+    })
+    .await;
+
+    pings.abort();
+    assert!(ended.is_ok(), "the request waits for its body for ever");
 }
 
 #[tokio::test]

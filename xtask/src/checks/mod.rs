@@ -1,10 +1,12 @@
 mod agents;
 mod app_logic;
+mod apps;
 mod boundaries;
 mod comments;
 pub mod compat;
 mod contract;
 mod core_roots;
+mod dialers;
 mod escapes;
 mod feature_map;
 mod hygiene;
@@ -16,10 +18,12 @@ mod plugin_setup;
 mod pools;
 mod radius;
 mod release_version;
+mod rights_doors;
 mod secrets;
 mod size;
 mod tables;
 mod test_programs;
+mod test_tables;
 mod trail;
 mod unsafe_code;
 mod vendored;
@@ -42,6 +46,10 @@ pub const ALL: &[Check] = &[
     Check {
         name: "tables",
         run: tables::run,
+    },
+    Check {
+        name: "apps",
+        run: apps::run,
     },
     Check {
         name: "agents",
@@ -116,12 +124,20 @@ pub const ALL: &[Check] = &[
         run: test_programs::run,
     },
     Check {
+        name: "test-tables",
+        run: test_tables::run,
+    },
+    Check {
         name: "vendored",
         run: vendored::run,
     },
     Check {
         name: "hygiene",
         run: hygiene::run,
+    },
+    Check {
+        name: "dialers",
+        run: dialers::run,
     },
     Check {
         name: "pools",

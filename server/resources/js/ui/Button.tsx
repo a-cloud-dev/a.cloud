@@ -46,6 +46,7 @@ const SHAPES: Partial<Record<Variant, string>> = {
   raised: 'h-10 px-4 shadow-xs',
   fab: 'h-10 px-4 shadow-xs',
   name: 'min-w-0 shrink justify-start px-0 text-foreground',
+  quiet: 'font-normal text-muted-foreground',
   field: 'bg-background font-normal text-muted-foreground',
 }
 

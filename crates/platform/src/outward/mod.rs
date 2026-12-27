@@ -1,21 +1,26 @@
+mod asked;
+mod beside;
 mod border;
 mod names;
 mod records;
 mod surroundings;
 
-use std::net::{IpAddr, SocketAddr};
+use std::net::IpAddr;
 use std::sync::{Arc, OnceLock};
 
-use acloud_core::access::ZoneSnapshot;
-use acloud_core::net::{innermost, is_public};
+use acloud_base::net::{innermost, is_public};
+use acloud_outbound::{Policy, Refused};
+use acloud_rights::zones::ZoneSnapshot;
 use acloud_runtime::{Exchange, Failure, Finding, LookupKind, Records, Route};
 use hickory_resolver::TokioResolver;
 use hickory_resolver::net::runtime::TokioRuntimeProvider;
-use hickory_resolver::proto::rr::{RData, Record, RecordType};
+use hickory_resolver::proto::rr::{RData, RecordType};
 use hickory_resolver::system_conf::read_system_conf;
 use rustls::ClientConfig;
 use rustls_platform_verifier::BuilderVerifierExt;
 
+use asked::{Addresses, Asked, failed};
+use beside::{Beside, is_beside};
 pub use border::Border;
 use names::{is_name, is_public_name, is_within, lowered};
 use surroundings::Near;
@@ -27,7 +32,7 @@ const MOST_NAMES: usize = 8;
 const UNANSWERED: &str = "the names of the internet cannot be asked right now";
 
 pub struct Outward {
-    resolver: Result<TokioResolver, String>,
+    asked: Asked,
     permits: fn(IpAddr) -> bool,
     surroundings: Option<Surroundings>,
     own_domains: Vec<String>,
@@ -50,11 +55,6 @@ fn own_resolver() -> Result<(TokioResolver, Vec<String>), String> {
     Ok((resolver, own_domains))
 }
 
-fn failed(error: impl std::fmt::Display) -> Failure {
-    tracing::debug!(%error, "a lookup for an app failed");
-    Failure::Unavailable(UNANSWERED.to_owned())
-}
-
 fn with_public_roots() -> Result<Arc<ClientConfig>, String> {
     let provider = Arc::new(rustls::crypto::aws_lc_rs::default_provider());
     let config = ClientConfig::builder_with_provider(provider)
@@ -69,20 +69,10 @@ fn is_list_entry(address: IpAddr) -> bool {
     address.is_ipv4() && address.is_loopback()
 }
 
-fn is_beside(near: Option<&Near>, zones: &ZoneSnapshot, address: IpAddr) -> bool {
-    let is_near = |near: &Near| near.holds(address) || near.holds(innermost(address));
-    zones.is_refused(address) || near.is_some_and(is_near)
-}
-
-struct Addresses {
-    all: Vec<IpAddr>,
-    ttl: u32,
-}
-
 impl Outward {
     pub fn new(resolver: Result<TokioResolver, String>, permits: fn(IpAddr) -> bool) -> Self {
         Self {
-            resolver,
+            asked: Asked::new(resolver),
             permits,
             surroundings: None,
             own_domains: Vec::new(),
@@ -178,17 +168,23 @@ impl Outward {
         if port == 0 || !is_public_name(&host) {
             return Err(Failure::Invalid);
         }
-        let found = self.addresses(&host).await?.ok_or(Failure::Missing)?;
-        let outside = self.outside(found.all, zones).await?;
-        if outside.is_empty() {
-            tracing::info!(%host, "an app was kept from an address of this server or its network");
-            return Err(Failure::Missing);
-        }
-        let addresses = outside.into_iter().take(MOST_ADDRESSES);
+        let near = self.near().await?;
+        let policy = Policy::public()
+            .permitting(self.permits)
+            .looked_up_by(Arc::new(self.asked.clone()))
+            .bordered(Arc::new(Beside {
+                near,
+                zones: zones.clone(),
+            }));
+        let addresses = policy.resolve(&host, port).await.map_err(|refused| {
+            if refused != Refused::Inside {
+                return Failure::Unavailable(UNANSWERED.to_owned());
+            }
+            tracing::info!(%host, "an app was kept from a name with no address it may reach");
+            Failure::Missing
+        })?;
         Ok(Route {
-            addresses: addresses
-                .map(|address| SocketAddr::new(address, port))
-                .collect(),
+            addresses: addresses.into_iter().take(MOST_ADDRESSES).collect(),
             server_name: host,
         })
     }
@@ -215,7 +211,7 @@ impl Outward {
             LookupKind::Tlsa => RecordType::TLSA,
             _ => return self.shown_addresses(&name, zones).await,
         };
-        let found = self.ask(&name, kind).await?;
+        let found = self.asked.ask(&name, kind).await?;
         Ok(found.and_then(|found| records::finding(&found)))
     }
 
@@ -229,7 +225,11 @@ impl Outward {
         if self.outside(vec![address], zones).await?.is_empty() {
             return Ok(None);
         }
-        let Some(found) = self.ask(&names::reversed(address), RecordType::PTR).await? else {
+        let Some(found) = self
+            .asked
+            .ask(&names::reversed(address), RecordType::PTR)
+            .await?
+        else {
             return Ok(None);
         };
         let mut told = Vec::new();
@@ -265,35 +265,7 @@ impl Outward {
     }
 
     async fn addresses(&self, name: &str) -> Result<Option<Addresses>, Failure> {
-        let (old, new) = tokio::join!(
-            self.ask(name, RecordType::A),
-            self.ask(name, RecordType::AAAA)
-        );
-        let records: Vec<Record> = match (old, new) {
-            (Ok(None), Ok(None)) => return Ok(None),
-            (Ok(Some(old)), Ok(Some(new))) => old.into_iter().chain(new).collect(),
-            (Ok(Some(found)), _) | (_, Ok(Some(found))) => found,
-            (Err(failure), _) | (_, Err(failure)) => return Err(failure),
-        };
-        let all: Vec<IpAddr> = records
-            .iter()
-            .filter_map(|record| match &record.data {
-                RData::A(address) => Some(IpAddr::V4(address.0)),
-                RData::AAAA(address) => Some(IpAddr::V6(address.0).to_canonical()),
-                _ => None,
-            })
-            .collect();
-        let ttl = records::shortest(&records);
-        Ok((!all.is_empty()).then_some(Addresses { all, ttl }))
-    }
-
-    async fn ask(&self, name: &str, kind: RecordType) -> Result<Option<Vec<Record>>, Failure> {
-        let resolver = self.resolver.as_ref().map_err(failed)?;
-        match resolver.lookup(format!("{name}."), kind).await {
-            Ok(found) => Ok(Some(found.answers().to_vec())),
-            Err(error) if error.is_no_records_found() => Ok(None),
-            Err(error) => Err(failed(error)),
-        }
+        self.asked.addresses(name).await
     }
 }
 

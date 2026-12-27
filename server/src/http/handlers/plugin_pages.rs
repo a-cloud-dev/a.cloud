@@ -1,7 +1,7 @@
+use acloud_apps::ComponentPageRef;
 use acloud_core::Cloud;
-use acloud_core::capabilities::now_millis;
-use acloud_core::plugins::ComponentPageRef;
-use acloud_runtime::Identity;
+use acloud_platform::now_millis;
+use acloud_runtime::{Absence, Identity};
 use axum::Extension;
 use axum::body::Bytes;
 use axum::http::Method;
@@ -19,9 +19,7 @@ use crate::http::handlers::plugin_watch::{self, Watching};
 use crate::http::handlers::store::serve_artwork;
 use crate::http::middleware::zone::ResolvedZone;
 use crate::http::{Failure, Result};
-use crate::services::component_runtime::{
-    Absence, ComponentRuntime, Flight, PageVisit, RuntimeFailure,
-};
+use crate::services::component_runtime::{ComponentRuntime, Flight, PageVisit, RuntimeFailure};
 use crate::support::Account;
 use crate::support::plugin_page::{self, Asked, PageAnswer, PluginRef, ShownPage, address};
 
@@ -73,10 +71,7 @@ pub(crate) async fn logo(
     headers: HeaderMap,
     cloud: Inject<Cloud>,
 ) -> Result<axum::response::Response> {
-    let file = cloud
-        .plugins
-        .artwork
-        .logo(&plugin)
+    let file = acloud_apps::artwork::logo(&mut *cloud.connection().await?, &plugin)
         .await?
         .filter(|file| file.sha256 == sha256)
         .ok_or_else(|| Failure::from(laravel::abort(404)))?;
@@ -106,14 +101,15 @@ async fn visit(
     if is_visit && !is_new && is_for_the_shell(&headers) {
         return Ok(inertia::render(VIEW, props! {}).into_response());
     }
-    if is_visit && let Some(absence) = flight.absence(plugin).await {
+    if is_visit && let Some(absence) = flight.absences().await.get(plugin) {
         return Ok(match absence {
             Absence::Preparing => preparing(plugin),
             Absence::NeedsUpdate => outdated(plugin),
+            Absence::Refused => refused(plugin),
         });
     }
     if request.method != "get" {
-        request.files = attached(&flight, plugin, &caller, &headers).await?;
+        request.files = attached(plugin, &caller, &headers).await?;
     }
     if is_new {
         request.only.clear();
@@ -185,6 +181,14 @@ fn outdated(plugin: &str) -> Response {
     inertia::render(
         "plugins/View",
         props! { outdated => inertia::always(plugin.to_owned()) },
+    )
+    .into_response()
+}
+
+fn refused(plugin: &str) -> Response {
+    inertia::render(
+        VIEW,
+        props! { refused => inertia::always(plugin.to_owned()) },
     )
     .into_response()
 }

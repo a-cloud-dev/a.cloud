@@ -1,6 +1,7 @@
+use acloud_apps::{ComponentError, ComponentGrant, Which};
 use acloud_core::Cloud;
 use acloud_core::iam::By;
-use acloud_core::plugins::{ComponentError, ComponentGrant};
+use acloud_core::testing::committed;
 use serde_json::{Value, json};
 
 use crate::component_http::fixtures::Fixture;
@@ -44,18 +45,25 @@ fn port_of<'a>(offer: &'a Value, port: &str) -> &'a Value {
 }
 
 async fn may_listen(world: &World, plugin: &str, port: &str) -> bool {
-    let plugins = &world.app.resolve::<Cloud>().await.plugins;
-    let active = plugins
-        .generations
-        .active("default")
-        .await
-        .expect("generation")
-        .expect("active");
-    plugins
-        .permissions
-        .holds("default", active.generation, plugin, "inbound", Some(port))
-        .await
-        .expect("capability")
+    let cloud = world.app.resolve::<Cloud>().await;
+    let active = acloud_apps::generation(
+        &mut cloud.connection().await.expect("generation"),
+        "default",
+        Which::Active,
+    )
+    .await
+    .expect("generation")
+    .expect("active");
+    acloud_core::testing::rights::holds(
+        &mut cloud.connection().await.expect("capability"),
+        "default",
+        active.generation,
+        plugin,
+        "inbound",
+        Some(port),
+    )
+    .await
+    .expect("capability")
 }
 
 async fn give_up(world: &World, plugin: &str) {
@@ -173,20 +181,27 @@ async fn a_permanent_part_and_its_ports_belong_together() {
 async fn no_port_is_allowed_without_its_number() {
     let (world, _shelf) = stocked(&[part(SCANNER, "1.0.0", ONE)]).await;
     world.take_offer(SCANNER).await;
-    let plugins = &world.app.resolve::<Cloud>().await.plugins;
-    let inventory = plugins.inventory.components().await.expect("inventory");
+    let cloud = world.app.resolve::<Cloud>().await;
+    let inventory = acloud_apps::releases(&mut cloud.connection().await.expect("inventory"))
+        .await
+        .expect("inventory");
 
     for resource in [None, Some("7401"), Some("07400")] {
         let grant = ComponentGrant {
-            scope: "default",
             plugin: SCANNER,
             capability: "inbound",
             resource,
         };
-        let refused = plugins
-            .permissions
-            .grant(&grant, &inventory[0].digest, &By::System("test"))
-            .await;
+        let refused = committed(&cloud, async |tx| {
+            acloud_apps::permit(
+                tx,
+                "default",
+                acloud_apps::Change::Grant(grant, &inventory[0].digest),
+                &By::System("test"),
+            )
+            .await
+        })
+        .await;
         assert!(
             matches!(refused, Err(ComponentError::NotDeclared)),
             "{resource:?}: {refused:?}"
@@ -235,20 +250,18 @@ async fn a_port_turned_off_stays_off_when_an_update_changes_its_encryption() {
     assert_eq!(port_of(&offer, "7400")["isTurnedOff"], true, "{offer}");
     world.take_offer(SCANNER).await;
 
-    let plugins = &world.app.resolve::<Cloud>().await.plugins;
-    let open = plugins
-        .inventory
-        .permanent_parts("default")
-        .await
-        .expect("parts");
+    let cloud = world.app.resolve::<Cloud>().await;
+    let open =
+        acloud_apps::permanent_parts(&mut cloud.connection().await.expect("parts"), "default")
+            .await
+            .expect("parts");
     assert!(open.is_empty(), "{open:?}");
 
     let (status, body) = allow_again(&world, SCANNER, "inbound-plain").await;
     assert_eq!(status, 302, "{body}");
-    let open = plugins
-        .inventory
-        .permanent_parts("default")
-        .await
-        .expect("parts");
+    let open =
+        acloud_apps::permanent_parts(&mut cloud.connection().await.expect("parts"), "default")
+            .await
+            .expect("parts");
     assert_eq!(open.len(), 1);
 }

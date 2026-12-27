@@ -2,14 +2,17 @@ mod house;
 mod people;
 mod street;
 
+use acloud_core::capabilities::authorization::streams_standing;
 use std::sync::Arc;
 use std::time::Duration;
 
 use acloud_base::rights::{Proof, Standing};
 use acloud_core::Cloud;
-use acloud_core::capabilities::{HeldRoom, HeldStream, Resources, RoomStanding, StreamStanding};
+use acloud_core::capabilities::{HeldRoom, HeldStream, RoomStanding, StreamStanding};
+use acloud_platform::LiveRooms;
+use acloud_rights::resources::Resources;
 use tokio::sync::broadcast::error::RecvError;
-use tokio::sync::{OwnedSemaphorePermit, Semaphore, mpsc};
+use tokio::sync::{Semaphore, mpsc};
 use tokio::task::JoinHandle;
 use tokio::time::{Instant, sleep};
 
@@ -43,7 +46,7 @@ impl Drop for HeldRooms {
 }
 
 impl HeldRooms {
-    pub(super) fn new(resources: &Resources, cloud: &Cloud) -> Self {
+    pub(super) fn new(resources: &Resources, cloud: &Cloud, rooms: &LiveRooms) -> Self {
         let street = Street::default();
         let turns = Arc::new(Semaphore::new(QUESTIONS_AT_ONCE));
         let watching = street.houses().map(|house| {
@@ -52,7 +55,11 @@ impl HeldRooms {
             tokio::spawn(watch(Arc::clone(house), question))
         });
         let mut tasks: Vec<_> = watching.collect();
-        tasks.push(tokio::spawn(listen(street.clone(), cloud.clone())));
+        tasks.push(tokio::spawn(listen(
+            street.clone(),
+            cloud.clone(),
+            rooms.clone(),
+        )));
         Self {
             street,
             people: People::default(),
@@ -70,11 +77,13 @@ impl HeldRooms {
         Some(self.street.open(stream, verdicts, turn))
     }
 
+    #[cfg(feature = "testing")]
     pub(super) fn taken(&self) -> usize {
         ROOMS_PER_SERVER - self.free.available_permits()
     }
 
-    pub(super) fn every_free_seat(&self) -> Option<OwnedSemaphorePermit> {
+    #[cfg(feature = "testing")]
+    pub(super) fn every_free_seat(&self) -> Option<tokio::sync::OwnedSemaphorePermit> {
         let free = u32::try_from(self.free.available_permits()).ok()?;
         Arc::clone(&self.free).try_acquire_many_owned(free).ok()
     }
@@ -92,14 +101,14 @@ impl HeldRooms {
 
 async fn standing_of(resources: Resources, turns: Arc<Semaphore>, held: Vec<HeldStream>) -> Found {
     let _turn = turns.acquire().await.map_err(|error| error.to_string())?;
-    contained(resources.streams_standing(&held))
+    contained(streams_standing(&resources, &held))
         .await?
         .map_err(|error| error.to_string())
 }
 
-async fn listen(street: Street, cloud: Cloud) {
+async fn listen(street: Street, cloud: Cloud, rooms: LiveRooms) {
     loop {
-        let rights = cloud.live_rooms.follow_rights(&cloud.iam, &cloud.access);
+        let rights = rooms.follow_rights(&cloud.iam, &cloud.access);
         match rights.await {
             Ok(mut changes) => {
                 while !matches!(changes.recv().await, Err(RecvError::Closed)) {
@@ -157,9 +166,9 @@ mod tests {
     use std::sync::atomic::{AtomicBool, Ordering};
 
     use acloud_base::rights::WITHDRAWN_WITHIN;
-    use acloud_core::access::Origin;
     use acloud_core::capabilities::RoomRights;
     use acloud_core::identity::SessionKey;
+    use acloud_rights::zones::Origin;
     use tokio::sync::Notify;
 
     use super::house::{Ending, Stay};

@@ -1,0 +1,56 @@
+use acloud_base::Db;
+use acloud_files::blobs::Blobs;
+use acloud_plugins::RegistryClient;
+use acloud_runtime::HostInterfaces;
+
+mod admission;
+mod agreed;
+mod catalog;
+mod connections;
+mod earlier;
+mod events;
+mod meaning;
+mod offer;
+mod order;
+mod outgoing;
+mod package;
+mod page;
+mod provides;
+mod settings;
+mod sources;
+mod standing;
+mod sync;
+mod turned_off;
+mod views;
+
+pub use admission::PackageError;
+pub use agreed::{Answer, agreed};
+pub use catalog::{App, Catalog, Offered, Seen, manifest_of};
+pub use earlier::{earlier, versions};
+pub use events::{name_of, subscriptions};
+pub use offer::{offer, unavailable};
+pub use order::{Order, OrderedCode, order};
+pub use outgoing::outgoing_permissions;
+#[cfg(feature = "testing")]
+pub use package::admit;
+pub use package::{LICENCES, Package, fetch};
+pub use settings::checked_setting;
+pub use sources::{NewSource, add_source, sources, sync_source};
+pub use standing::Standing;
+pub use sync::SourceError;
+pub use turned_off::turned_off;
+pub use views::{Filter, installed_permissions, signing_capability};
+
+#[derive(Default)]
+pub struct HostSide {
+    pub interfaces: HostInterfaces,
+    pub page_head: &'static str,
+}
+
+pub struct At<'a> {
+    pub db: &'a Db,
+    pub blobs: &'a Blobs,
+    pub client: &'a RegistryClient,
+    pub host: &'a HostSide,
+    pub kept_ports: [u16; 2],
+}

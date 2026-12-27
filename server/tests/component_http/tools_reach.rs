@@ -1,7 +1,6 @@
 use acloud_core::Cloud;
-use acloud_core::access::{ExposurePolicy, OutsideUi, TargetKind};
 use acloud_core::agents::{READ, WRITE};
-use acloud_core::iam::By;
+use acloud_rights::zones::{ExposurePolicy, OutsideUi, TargetKind};
 use laravel::testing::prelude::*;
 
 use crate::component_http::chain::restrict;
@@ -9,6 +8,7 @@ use crate::component_http::fixtures::Fixture;
 use crate::component_http::platform::SCHEMA;
 use crate::component_http::tools::{Served, call, offered, served};
 use crate::component_http::world::{self, World};
+use crate::support;
 
 const RELAY: &str = "relay";
 const KEEPER: &str = "keeper";
@@ -135,14 +135,7 @@ async fn a_person_who_lost_the_app_neither_sees_nor_calls_its_tools() {
     let (ok, text) = call(&writer, "tools_add", json!({"title": "after"})).await;
     assert!(!ok, "{text}");
 
-    cloud
-        .access
-        .save_policies(&By::System("test"), &open)
-        .await
-        .expect("policies");
-    acloud_base::rights::settle_newest(&cloud.db)
-        .await
-        .expect("settled");
+    support::save_policies(&cloud, &open).await;
     let (ok, text) = call(&writer, "tools_list", json!({})).await;
     assert!(ok && text.contains("titles:before"), "{text}");
     assert!(!text.contains("after"), "{text}");
@@ -184,11 +177,7 @@ async fn the_search_of_an_agent_gives_nothing_that_is_closed_where_it_calls_from
 
     for (app, kind, word) in asked {
         let closed = [kept_for_admins(app)];
-        cloud
-            .access
-            .save_policies(&By::System("test"), &closed)
-            .await
-            .expect("policy");
+        support::save_policies(&cloud, &closed).await;
         assert!(!finds(&served, "public", kind, word).await, "{kind}");
         assert!(finds(&served, "admin", kind, word).await, "{kind}");
     }

@@ -242,7 +242,7 @@ async fn without_a_usable_folder_or_compiler_apps_run_and_the_reason_is_known() 
 }
 
 #[tokio::test(flavor = "multi_thread")]
-async fn an_app_that_ends_the_compiler_is_refused_once_and_never_compiled_in_the_server() {
+async fn an_app_that_ends_the_compiler_is_tried_once_per_installation_and_never_in_the_server() {
     let around = tempfile::tempdir().unwrap();
     let file = around.path().join("file");
     fs::write(&file, "").unwrap();
@@ -251,7 +251,8 @@ async fn an_app_that_ends_the_compiler_is_refused_once_and_never_compiled_in_the
 
     for folder in [around.path().join("apps"), file.join("apps")] {
         for end in [
-            "kill -9 $$",
+            "kill -XCPU $$",
+            "kill -ABRT $$",
             "exit 101",
             "echo invalid: too many locals >&2; exit 2",
         ] {
@@ -269,7 +270,7 @@ async fn an_app_that_ends_the_compiler_is_refused_once_and_never_compiled_in_the
             }
 
             assert_eq!(world.runtime.stats().compiled_in_server, 0, "{end}");
-            assert_eq!(fs::read_to_string(&runs).unwrap(), "run\n", "{end}");
+            assert_eq!(fs::read_to_string(&runs).unwrap(), "run\nrun\n", "{end}");
         }
     }
 }

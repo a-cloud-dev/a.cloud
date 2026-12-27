@@ -8,6 +8,7 @@ pub mod identity;
 pub mod routes;
 pub mod services;
 pub mod support;
+#[cfg(feature = "testing")]
 pub mod testing;
 
 pub use app::{configure, create};

@@ -1,5 +1,5 @@
-use acloud_core::capabilities::{CapabilityError, Invocation, Principal};
 use acloud_core::testing::plugin_store as store;
+use acloud_rights::{Call as Invocation, Error as CapabilityError, Principal};
 use acloud_store::SecretVault;
 
 use crate::capture::Captured;
@@ -147,4 +147,28 @@ async fn a_value_appears_in_no_audit_row_log_line_or_error_text() {
     let logged = logs.text();
     assert!(logged.contains("a platform capability failed"), "{logged}");
     assert!(!logged.contains(MARKED));
+}
+
+#[test]
+fn the_log_tells_whether_the_database_or_the_core_failed_a_capability() {
+    let logs = Captured::start();
+    let database = sqlx::Error::Protocol("marked-by-the-database".into());
+
+    assert_eq!(
+        CapabilityError::from(database),
+        CapabilityError::Unavailable
+    );
+    let core = CapabilityError::from(acloud_base::Error::WorkerStopped);
+    assert_eq!(core, CapabilityError::Unavailable);
+
+    let logged = logs.text();
+    let told = |words: &str, cause: &str| {
+        logged
+            .lines()
+            .any(|line| line.contains(words) && line.contains(cause))
+    };
+    let from_database = "a platform capability failed in the database";
+    assert!(told(from_database, "marked-by-the-database"), "{logged}");
+    let from_core = "a platform capability failed in the core";
+    assert!(told(from_core, "a background worker stopped"), "{logged}");
 }

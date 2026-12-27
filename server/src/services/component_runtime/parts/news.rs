@@ -1,8 +1,8 @@
 use std::sync::{Arc, Weak};
 use std::time::Duration;
 
-use acloud_core::capabilities::{HeardNews, NewsFeed, PluginNews};
-use acloud_core::plugins::DEFAULT_COMPONENT_SCOPE;
+use acloud_apps::DEFAULT_COMPONENT_SCOPE;
+use acloud_platform::{HeardNews, NewsFeed, PluginNews};
 use tokio_util::sync::CancellationToken;
 
 use super::{Parts, Phase};
@@ -20,7 +20,7 @@ pub(super) async fn pass_on(engine: Weak<Engine>, stop: CancellationToken) {
 
 async fn hear(engine: Weak<Engine>) {
     while let Some(found) = engine.upgrade() {
-        let feed = found.cloud.plugin_changes.news().await;
+        let feed = found.live.changes.news().await;
         drop(found);
         match feed {
             Ok(feed) => hear_all(&engine, feed).await,

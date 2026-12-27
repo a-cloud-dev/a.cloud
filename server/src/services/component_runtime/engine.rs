@@ -1,14 +1,18 @@
 use std::sync::{Arc, Mutex, RwLock, atomic::AtomicU64};
 
-use acloud_core::{Cloud, capabilities::WorkRest, plugins::DEFAULT_COMPONENT_SCOPE};
-use acloud_platform::Border;
-use acloud_runtime::{Budget, Call, Caller, Limits, PluginId, ReadyApps, Runtime, Val};
+use acloud_apps::DEFAULT_COMPONENT_SCOPE;
+use acloud_core::Cloud;
+use acloud_platform::{Border, Host, LiveFeeds, WorkRest};
+use acloud_runtime::{
+    Budget, Call, Caller, Limits, Naming, PluginId, ReadyApps, Reply, Runtime, Val,
+};
 use tokio::task::JoinHandle;
 use tokio_util::{sync::CancellationToken, task::TaskTracker};
 
 use super::audit::AuditQueue;
 use super::authority::CoreAuthority;
 use super::failure::RuntimeFailure;
+use super::flight::told;
 use super::generations::{Lease, Refusal, Serving};
 use super::held_rooms::HeldRooms;
 use super::page_wire::{self, PageVisit};
@@ -35,11 +39,13 @@ pub(super) struct Endpoint {
 pub(super) struct Engine {
     pub(super) runtime: Arc<Runtime>,
     pub(super) cloud: Cloud,
+    pub(super) live: LiveFeeds,
     pub(super) services: Services,
     pub(super) authority: Arc<CoreAuthority>,
     pub(super) audit: Arc<AuditQueue>,
     audit_writer: JoinHandle<()>,
     pub(super) serving: RwLock<Option<Arc<Serving>>>,
+    pub(super) loading: tokio::sync::Mutex<()>,
     pub(super) switching: tokio::sync::Mutex<()>,
     pub(super) refusal: Mutex<Option<Refusal>>,
     pub(super) sequence: AtomicU64,
@@ -62,10 +68,12 @@ pub(super) fn limits() -> Limits {
 impl Engine {
     pub(super) async fn start(
         cloud: Cloud,
+        host: Host,
+        live: LiveFeeds,
         border: Border,
         ready: ReadyApps,
     ) -> laravel::Result<Self> {
-        let services = Services::start(&cloud, border)
+        let services = Services::start(&cloud, host, border)
             .await
             .map_err(laravel::Error::msg)?;
         let authority = Arc::new(CoreAuthority::new(cloud.clone()));
@@ -81,15 +89,17 @@ impl Engine {
         .await
         .map_err(|error| laravel::Error::new(500, error))?;
         let parts = Parts::new(&cloud).await?;
-        let held_rooms = HeldRooms::new(&services.capabilities.resources, &cloud);
+        let held_rooms = HeldRooms::new(&services.capabilities.resources, &cloud, &live.rooms);
         Ok(Self {
             runtime: Arc::new(runtime),
             cloud,
+            live,
             services,
             authority,
             audit,
             audit_writer,
             serving: RwLock::default(),
+            loading: tokio::sync::Mutex::default(),
             switching: tokio::sync::Mutex::default(),
             refusal: Mutex::default(),
             sequence: AtomicU64::default(),
@@ -102,12 +112,13 @@ impl Engine {
     }
 
     pub(super) async fn active_number(&self) -> Result<i64, RuntimeFailure> {
-        self.cloud
-            .plugins
-            .generations
-            .active_number(DEFAULT_COMPONENT_SCOPE)
-            .await?
-            .ok_or(RuntimeFailure::NoApps)
+        acloud_apps::standing(
+            &mut *self.cloud.connection().await?,
+            DEFAULT_COMPONENT_SCOPE,
+        )
+        .await?
+        .active
+        .ok_or(RuntimeFailure::NoApps)
     }
 
     pub(super) async fn handle_http(
@@ -127,10 +138,13 @@ impl Engine {
             timeout: CALL_TIMEOUT,
         };
         let args = vec![wire::request_value(request)];
-        let results = self
-            .call(lease, plugin, endpoint, caller, (args, Vec::new()), cancel)
+        let sent = (args, Vec::new(), Some(wire::named as Naming));
+        let called = self
+            .call(lease, plugin, endpoint, caller, sent, cancel)
             .await?;
-        wire::reply(results).ok_or(RuntimeFailure::Malformed)
+        let mut answered = wire::reply(called.results).ok_or(RuntimeFailure::Malformed)?;
+        answered.body = answered.body.lent(called.lent);
+        Ok(answered)
     }
 
     pub(super) async fn handle_page(
@@ -151,10 +165,11 @@ impl Engine {
         };
         let files = visit.files.iter().map(|file| file.id.clone()).collect();
         let args = vec![page_wire::visit_value(visit)];
-        let results = self
-            .call(lease, plugin, endpoint, caller, (args, files), cancel)
+        let sent = (args, files, None);
+        let called = self
+            .call(lease, plugin, endpoint, caller, sent, cancel)
             .await?;
-        page_wire::answer(results).ok_or(RuntimeFailure::Malformed)
+        page_wire::answer(called.results).ok_or(RuntimeFailure::Malformed)
     }
 
     pub(super) async fn call(
@@ -163,16 +178,11 @@ impl Engine {
         plugin: &str,
         endpoint: Endpoint,
         caller: Caller,
-        (args, files): (Vec<Val>, Vec<String>),
+        (args, files, naming): (Vec<Val>, Vec<String>, Option<Naming>),
         cancel: CancellationToken,
-    ) -> Result<Vec<Val>, RuntimeFailure> {
-        if lease.serving.left_out.contains(plugin) {
-            let reason = if lease.serving.preparing.contains(plugin) {
-                "is still being prepared"
-            } else {
-                "needs an update"
-            };
-            let left_out = acloud_runtime::Error::Unavailable(reason.to_owned());
+    ) -> Result<Reply, RuntimeFailure> {
+        if let Some(why) = lease.serving.left_out.get(plugin) {
+            let left_out = acloud_runtime::Error::Unavailable(told(why.into()).to_owned());
             return Err(RuntimeFailure::Call(left_out));
         }
         if !endpoint.exported {
@@ -195,12 +205,10 @@ impl Engine {
             fuel: limits().max_fuel,
             value_bytes: endpoint.value_bytes,
         };
-        let reply = self
-            .runtime
-            .invoke(call, budget, cancel)
+        self.runtime
+            .invoke_naming(call, budget, cancel, naming)
             .await
-            .map_err(RuntimeFailure::Call)?;
-        Ok(reply.results)
+            .map_err(RuntimeFailure::Call)
     }
 
     pub(super) async fn shutdown(self: Arc<Self>) -> Result<(), String> {

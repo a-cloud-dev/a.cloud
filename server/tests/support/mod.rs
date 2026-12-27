@@ -1,7 +1,10 @@
 #![expect(clippy::expect_used)]
 
+use acloud_base::rights::{Settlement, settle_newest};
+use acloud_core::iam::By;
 use acloud_core::users::NewUser;
 use acloud_core::{Cloud, CloudConfig};
+use acloud_rights::zones::ExposurePolicy;
 use app::support::Account;
 use laravel::Application;
 
@@ -41,6 +44,13 @@ pub async fn isolated_cloud(config: &app::config::CloudConfig) -> laravel::Resul
     cloud.home = cloud.home.with_patience(HOME_PATIENCE);
 
     Ok(cloud)
+}
+
+pub async fn save_policies(cloud: &Cloud, policies: &[ExposurePolicy]) {
+    let saved = cloud.access.save_policies(&By::System("test"), policies);
+    saved.await.expect("policies");
+    let settled = settle_newest(&cloud.db).await.expect("settled");
+    assert_eq!(settled, Settlement::Confirmed);
 }
 
 pub async fn member(app: &Application, username: &str, is_admin: bool) -> Account {

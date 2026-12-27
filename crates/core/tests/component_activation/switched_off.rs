@@ -1,15 +1,11 @@
-use acloud_core::iam::By;
-use acloud_core::plugins::{ArtifactRef, ComponentError, PROVIDER_OFF, ResolveError, Verdict};
+use acloud_apps::{ArtifactRef, ComponentError, Cutover, Expected, ResolveError, To, Which};
+use acloud_rights::{PROVIDER_OFF, Verdict};
 use sqlx::PgPool;
 
 use crate::support::{Chain, QUERY, SCOPE, STORE, TestResult, World, chain, spec, world};
 
 async fn switch_off(world: &World, plugin: &str) -> TestResult {
-    world
-        .plugins
-        .installer
-        .want(plugin, false, &By::System("test"))
-        .await?;
+    world.turn(plugin, false).await?;
     Ok(())
 }
 
@@ -71,11 +67,7 @@ async fn turning_on_serves_again_without_another_step(db: PgPool) -> TestResult 
     let world = world(db)?;
     serving(&world).await?;
     switch_off(&world, "base").await?;
-    world
-        .plugins
-        .installer
-        .turn_on("base", &By::System("test"))
-        .await?;
+    world.turn("base", true).await?;
     let active = world
         .active_generation(SCOPE)
         .await?
@@ -95,18 +87,15 @@ async fn going_back_works_while_an_app_is_off(db: PgPool) -> TestResult {
     world.approve(&next, QUERY, &chain.middle).await?;
     world.activate(&[&next, &chain.middle, &chain.base]).await?;
     switch_off(&world, "app").await?;
-    let revision = world.plugins.generations.revision(SCOPE).await?;
+    let revision = acloud_apps::standing(&mut *world.cloud.connection().await?, SCOPE)
+        .await?
+        .revision;
     let back = world
-        .plugins
-        .generations
-        .roll_back(
-            &acloud_core::plugins::Rollback {
-                scope: SCOPE,
-                generation: 1,
-                expected_revision: revision,
-                cutover: acloud_core::plugins::Cutover::Drain,
-            },
-            &By::System("test"),
+        .switch(
+            SCOPE,
+            To::Generation(1),
+            Expected::Revision(revision),
+            Cutover::Drain,
         )
         .await?;
     assert!(back.graph.order.contains(&chain.app));
@@ -118,34 +107,24 @@ async fn going_back_works_while_an_app_is_off(db: PgPool) -> TestResult {
 async fn an_off_app_is_removed_unless_another_one_needs_it(db: PgPool) -> TestResult {
     let world = world(db)?;
     serving(&world).await?;
-    let still_on = world
-        .plugins
-        .installer
-        .uninstall("app", &By::System("test"))
-        .await;
+    let still_on = world.uninstall("app").await;
     assert!(still_on.is_err());
 
     switch_off(&world, "base").await?;
-    let needed = world
-        .plugins
-        .installer
-        .uninstall("base", &By::System("test"))
-        .await;
+    let needed = world.uninstall("base").await;
     assert!(needed.is_err());
 
     switch_off(&world, "app").await?;
-    world
-        .plugins
-        .installer
-        .uninstall("app", &By::System("test"))
-        .await?;
-    assert!(world.plugins.inventory.plugin("app").await?.is_none());
-    let active = world
-        .plugins
-        .generations
-        .active(SCOPE)
-        .await?
-        .ok_or("no generation")?;
+    world.uninstall("app").await?;
+    assert!(
+        acloud_apps::installed_app(&mut *world.cloud.connection().await?, "app")
+            .await?
+            .is_none()
+    );
+    let active =
+        acloud_apps::generation(&mut *world.cloud.connection().await?, SCOPE, Which::Active)
+            .await?
+            .ok_or("no generation")?;
     assert!(
         active
             .graph

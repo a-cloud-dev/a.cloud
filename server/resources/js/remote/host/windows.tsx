@@ -1,12 +1,13 @@
 import { useEffect, useEffectEvent } from 'react'
 import { usePage } from '@inertiajs/react'
+import { isPageOf } from './home.ts'
 import { drop, hold, leave, unsavedIn } from './kept.ts'
 import { LeaveGuard } from './leaving.tsx'
 import { useTree } from './part.ts'
 import type { PluginRef } from './session.ts'
 import { useSession } from './useSession.ts'
 
-const outside = (plugin: PluginRef) => (url: URL) => url.pathname !== `/apps/${plugin.id}` && !url.pathname.startsWith(`/apps/${plugin.id}/`)
+const outside = (plugin: PluginRef) => (url: URL) => !isPageOf(plugin, url.pathname)
 
 export function PluginWindows({ plugin }: { plugin: PluginRef }) {
   const session = useSession(plugin)

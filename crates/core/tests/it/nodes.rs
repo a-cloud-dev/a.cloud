@@ -28,8 +28,8 @@ async fn a_node_that_listens_leaves_every_pool_connection_to_its_queries(db: PgP
     let queries = single_connection(&db).await;
     let data = tempfile::tempdir().unwrap();
     let cloud = node(queries, data.path());
-    let _news = cloud.plugin_changes.news().await.unwrap();
-    let _rights = cloud.plugins.rights();
+    let _news = cloud.notices.subscribe("acloud_plugin_news").await.unwrap();
+    let _rights = cloud.rights();
     tokio::time::sleep(HEARD_WITHIN).await;
 
     for _ in 0..ROUNDS {

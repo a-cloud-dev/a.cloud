@@ -1,5 +1,6 @@
 import { act } from 'react'
 import { afterEach, describe, expect, test, vi } from 'vitest'
+import { paste } from '@/ui/RichText/testing/render'
 import './richtext.tsx'
 import { cleanup, click, draw } from './testing.dom.tsx'
 
@@ -64,6 +65,26 @@ describe('formatted text of a plugin page', () => {
 
     expect(view.container.querySelector('[contenteditable="true"]')?.textContent).toContain('live')
     expect(view.sent).toEqual([])
+  })
+
+  test('as a field of a form it has its label and tools, tells what is written and keeps what it does not know closed', async () => {
+    const view = await draw([[2, 'RichText', { label: 'Notes', value: null, placeholder: 'Add notes', variant: 'field' }, ['change'], []]])
+    await shown(view.container)
+    const field = view.container.querySelector('[data-slot="field"]')
+    expect(field?.querySelector('[role="group"]')?.getAttribute('aria-labelledby')).toBe(field?.querySelector('span')?.id)
+    expect(field?.textContent).toContain('Notes')
+    expect(field?.textContent).toContain('Add notes')
+    expect([...(field?.querySelectorAll('button') ?? [])].map((found) => found.getAttribute('aria-label'))).not.toContain('Undo')
+    const editor = view.container.querySelector('.ProseMirror')
+    await act(async () => void paste(editor, { 'text/plain': 'Bring gloves' }))
+    expect(view.sent.map(([name]) => name)).toEqual(['change'])
+    expect(JSON.stringify(view.sent[0]?.[1])).toContain('Bring gloves')
+    expect(field?.textContent).not.toContain('Add notes')
+    expect(view.container.querySelector('.ProseMirror')).toBe(editor)
+
+    const other = await draw([[2, 'RichText', { label: 'Notes', value: { type: 'doc', content: [{ type: 'script' }] }, variant: 'field' }, ['change'], []]])
+    await shown(other.container)
+    expect(other.container.querySelector('[role="alert"]')).not.toBeNull()
   })
 
   test('looks the same while read and while written', async () => {

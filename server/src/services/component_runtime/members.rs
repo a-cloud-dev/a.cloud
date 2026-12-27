@@ -1,4 +1,4 @@
-use acloud_core::plugins::{ArtifactRef, DEFAULT_COMPONENT_SCOPE, Graph};
+use acloud_apps::{ArtifactRef, ComponentError, DEFAULT_COMPONENT_SCOPE, Graph, Which};
 use acloud_runtime::{Artifact, Digest, PluginId};
 use bytes::Bytes;
 
@@ -6,22 +6,48 @@ use super::engine::Engine;
 use super::failure::RuntimeFailure;
 
 impl Engine {
+    pub(super) async fn next_number(&self) -> Result<i64, RuntimeFailure> {
+        let mut c = self.cloud.connection().await?;
+        let standing = acloud_apps::standing(&mut c, DEFAULT_COMPONENT_SCOPE).await?;
+        Ok(standing.active.unwrap_or(0) + 1)
+    }
+
+    pub(super) async fn require_unchanged(
+        &self,
+        number: i64,
+        is_same: bool,
+        expected: i64,
+    ) -> Result<(), RuntimeFailure> {
+        let mut c = self.cloud.connection().await?;
+        let standing = acloud_apps::standing(&mut c, DEFAULT_COMPONENT_SCOPE).await?;
+        if is_same && standing.active.unwrap_or(0) + 1 == number {
+            return Ok(());
+        }
+        Err(RuntimeFailure::Component(ComponentError::Conflict {
+            expected,
+            actual: standing.revision,
+        }))
+    }
+
     pub(super) async fn serving_already(
         &self,
         graph: &Graph,
     ) -> Result<Vec<PluginId>, RuntimeFailure> {
-        let plugins = &self.cloud.plugins;
-        let number = plugins
-            .generations
-            .active_number(DEFAULT_COMPONENT_SCOPE)
-            .await?;
+        let number = acloud_apps::standing(
+            &mut *self.cloud.connection().await?,
+            DEFAULT_COMPONENT_SCOPE,
+        )
+        .await?
+        .active;
         let Some(number) = number else {
             return Ok(Vec::new());
         };
-        let active = plugins
-            .generations
-            .find(DEFAULT_COMPONENT_SCOPE, number)
-            .await?;
+        let active = acloud_apps::generation(
+            &mut *self.cloud.connection().await?,
+            DEFAULT_COMPONENT_SCOPE,
+            Which::Number(number),
+        )
+        .await?;
         let held = active.map(|found| found.graph.order).unwrap_or_default();
         Ok(graph
             .order
@@ -41,7 +67,7 @@ impl Engine {
             .filter(|member| unstored.is_none_or(|(new, _)| new != *member))
             .cloned()
             .collect();
-        let blobs = self.cloud.plugins.generations.blobs(&stored).await?;
+        let blobs = acloud_apps::blobs(&mut *self.cloud.connection().await?, &stored).await?;
         let mut artifacts = Vec::with_capacity(order.len());
         if let Some((new, bytes)) = unstored {
             artifacts.push(Artifact {

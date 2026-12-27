@@ -146,3 +146,49 @@ async fn wrong_agent_keys_count_as_failed_attempts(app: Application) {
 
     assert_eq!((answers[0], answers[40]), (401, 429));
 }
+
+#[laravel::test(app = support::app)]
+async fn the_key_of_an_administrators_agent_opens_no_route_that_changes_apps(app: Application) {
+    let root = support::member(&app, "root", true).await;
+    let cloud = app.resolve::<Cloud>().await;
+    let folder = reports_folder(&cloud, root.user.id).await;
+    let body = json!({"name": "Claude", "write": true, "folderIds": [folder], "days": 30});
+    let created = app
+        .post("/account/agents")
+        .acting_as(&root)
+        .with_session(fresh())
+        .json(body)
+        .await
+        .json();
+    let secret = created["secret"].as_str().expect("secret").to_owned();
+    app.boot().await.expect("boot");
+    let router = app::http::server::router(&app, &cloud);
+
+    for (method, path) in [
+        ("POST", "/admin/plugins/components/activate"),
+        ("POST", "/admin/plugins/components/rollback"),
+        ("PUT", "/admin/plugins/components/grants"),
+        ("PUT", "/admin/plugins/components/approvals"),
+        ("PUT", "/admin/plugins/components/subscriptions"),
+        ("PUT", "/admin/plugins/notes/component-desired"),
+    ] {
+        let peer: std::net::SocketAddr = "203.0.113.9:50000".parse().expect("peer");
+        let request = axum::http::Request::builder()
+            .method(method)
+            .uri(path)
+            .header("host", "cloud.test")
+            .header("accept", "application/json")
+            .header("content-type", "application/json")
+            .header("authorization", format!("Bearer {secret}"))
+            .extension(axum::extract::ConnectInfo(peer))
+            .body(axum::body::Body::from("{}"))
+            .expect("request");
+        let response = tower::ServiceExt::oneshot(router.clone(), request).await;
+        let status = response.expect("response").status().as_u16();
+
+        assert!(
+            matches!(status, 401 | 403 | 419),
+            "{method} {path}: {status}"
+        );
+    }
+}

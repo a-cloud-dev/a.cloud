@@ -1,10 +1,12 @@
-use std::collections::HashSet;
+use std::collections::HashMap;
 use std::sync::Arc;
 
-use acloud_core::capabilities::{
-    ApprovedServer, CapabilityError, Host, NewSecret, SettingChange, purge_app,
-};
-use acloud_core::plugins::{ArtifactRef, DEFAULT_COMPONENT_SCOPE};
+use crate::support::by::Operator;
+use acloud_apps::settings::SettingChange;
+use acloud_apps::{ArtifactRef, DEFAULT_COMPONENT_SCOPE};
+use acloud_platform::{ApprovedServer, NewSecret, purge_app};
+use acloud_rights::Error as CapabilityError;
+use acloud_runtime::Absence;
 use laravel::task;
 use tokio::sync::OwnedRwLockReadGuard;
 use tokio_util::sync::CancellationToken;
@@ -23,9 +25,12 @@ pub(crate) struct Flight {
     _guard: Arc<OwnedRwLockReadGuard<()>>,
 }
 
-pub(crate) enum Absence {
-    Preparing,
-    NeedsUpdate,
+pub(super) const fn told(why: Absence) -> &'static str {
+    match why {
+        Absence::Preparing => "is still being prepared",
+        Absence::NeedsUpdate => "needs an update",
+        Absence::Refused => "could not be started here",
+    }
 }
 
 impl ComponentRuntime {
@@ -65,33 +70,20 @@ impl Flight {
         found.cloned().unwrap_or_default()
     }
 
-    pub(crate) async fn absence(&self, plugin: &str) -> Option<Absence> {
-        let serving = self.lease().await.ok()?.serving;
-        if serving.preparing.contains(plugin) {
-            return Some(Absence::Preparing);
-        }
-        let is_outdated = serving.left_out.contains(plugin);
-        is_outdated.then_some(Absence::NeedsUpdate)
-    }
-
-    pub(crate) async fn left_out(&self) -> HashSet<String> {
-        let lease = self.lease().await;
-        lease
-            .map(|lease| &lease.serving.left_out - &lease.serving.preparing)
-            .unwrap_or_default()
-    }
-
-    pub(crate) async fn preparing(&self) -> HashSet<String> {
-        let lease = self.lease().await;
-        lease
-            .map(|lease| lease.serving.preparing.clone())
-            .unwrap_or_default()
+    pub(crate) async fn absences(&self) -> HashMap<String, Absence> {
+        let Ok(lease) = self.lease().await else {
+            return HashMap::new();
+        };
+        let left_out = lease.serving.left_out.iter();
+        left_out
+            .map(|(app, why)| (app.clone(), why.into()))
+            .collect()
     }
 
     pub(crate) async fn switch(
         &self,
         switch: Switch,
-    ) -> Result<acloud_core::plugins::Generation, RuntimeFailure> {
+    ) -> Result<acloud_apps::Generation, RuntimeFailure> {
         let flight = self.clone();
         task::spawn(async move { flight.engine.switch(switch).await })
             .await
@@ -101,7 +93,7 @@ impl Flight {
     pub(crate) async fn install(
         &self,
         install: AppInstall,
-    ) -> Result<acloud_core::plugins::Generation, RuntimeFailure> {
+    ) -> Result<acloud_apps::Generation, RuntimeFailure> {
         let flight = self.clone();
         task::spawn(async move { flight.engine.install_app(install).await })
             .await
@@ -161,13 +153,14 @@ impl Flight {
     pub(crate) async fn delete_app_data(
         &self,
         plugin: &str,
-        operator: i64,
+        operator: &Operator,
     ) -> Result<(), CapabilityError> {
+        let cloud = &self.engine.cloud;
         purge_app(
-            &self.engine.cloud,
+            cloud,
             &self.engine.services.sql,
             plugin,
-            operator,
+            &operator.by(cloud),
         )
         .await
     }
@@ -212,10 +205,6 @@ impl Flight {
             .servers
             .remove((DEFAULT_COMPONENT_SCOPE, plugin), server, operator)
             .await
-    }
-
-    pub(crate) fn capabilities(&self) -> &Host {
-        &self.engine.services.capabilities
     }
 
     pub(crate) async fn status(&self) -> Result<Status, RuntimeFailure> {

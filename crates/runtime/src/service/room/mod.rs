@@ -52,6 +52,7 @@ struct Line {
     counted: Option<Counted>,
     of_share: Option<OwnedSemaphorePermit>,
     is_worker: bool,
+    is_unwelcome: bool,
     is_secure: bool,
     is_signing_in: bool,
     has_arrived: bool,

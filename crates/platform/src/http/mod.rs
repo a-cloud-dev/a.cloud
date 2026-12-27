@@ -9,11 +9,12 @@ use std::collections::HashMap;
 use std::sync::{Mutex, PoisonError};
 use std::time::{Duration, Instant};
 
-use acloud_core::capabilities::{CallBlobs, CapabilityError, Host, Invocation};
+use crate::{CallBlobs, Host};
+use acloud_rights::{Call as Invocation, Error as CapabilityError};
 use acloud_runtime::{Fault, Val};
 use async_trait::async_trait;
 
-pub use outbound::{Lookup, Outbound};
+pub use outbound::Outbound;
 
 use crate::capability::{About, Answer, Call, Capability, Turn};
 use crate::convert::malformed;

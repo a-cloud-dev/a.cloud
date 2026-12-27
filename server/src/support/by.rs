@@ -1,5 +1,6 @@
 use acloud_base::Ctx;
 use acloud_core::Cloud;
+pub use acloud_core::iam::Operator;
 use acloud_core::iam::{By, Client};
 use laravel::prelude::*;
 
@@ -18,25 +19,6 @@ pub fn person(cloud: &Cloud, person: i64, client: Client) -> By<'_> {
     By::Person(Ctx::person(person, &cloud.iam), client)
 }
 
-#[derive(Clone)]
-pub struct Operator {
-    person: i64,
-    client: Client,
-}
-
-impl Operator {
-    pub fn arrived(account: &Account, request: &Request) -> Self {
-        Self {
-            person: account.user.id,
-            client: client(request),
-        }
-    }
-
-    pub const fn id(&self) -> i64 {
-        self.person
-    }
-
-    pub fn by<'a>(&self, cloud: &'a Cloud) -> By<'a> {
-        person(cloud, self.person, self.client.clone())
-    }
+pub fn operator(account: &Account, request: &Request) -> Operator {
+    Operator::new(account.user.id, client(request))
 }

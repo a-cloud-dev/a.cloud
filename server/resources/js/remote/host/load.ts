@@ -1,6 +1,5 @@
 import { getBytes } from '@/http/bytes'
 import { startRealm, type Listener, type Realm } from '../realm/realm.ts'
-import { loadRichText } from './rich.tsx'
 import type { PluginRef } from './session.ts'
 
 async function verified(plugin: PluginRef): Promise<Uint8Array> {
@@ -13,11 +12,4 @@ async function verified(plugin: PluginRef): Promise<Uint8Array> {
 
 export type Load = (plugin: PluginRef) => Promise<(listener: Listener) => Realm>
 
-async function preload(bytes: Uint8Array): Promise<void> {
-  if (new TextDecoder().decode(bytes).includes('RichText')) await loadRichText()
-}
-
-export const inSandbox: Load = (plugin) => verified(plugin).then(async (bytes) => {
-  await preload(bytes)
-  return (listener) => startRealm(bytes, listener)
-})
+export const inSandbox: Load = (plugin) => verified(plugin).then((bytes) => (listener) => startRealm(bytes, listener))

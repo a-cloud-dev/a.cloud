@@ -2,7 +2,7 @@ import { useEffect, useEffectEvent } from 'react'
 import { createStore, useStore } from '@/store'
 import { later } from './timers'
 
-export type Hotkey = { id: string; keys: string; label: string; group: string; run: () => void; global?: boolean }
+export type Hotkey = { id: string; keys: string; label: string; group: string; run: (() => void) | null; global?: boolean }
 
 const HOLDS_LETTERS = '[data-typing-area], [role="combobox"], [role="listbox"], [role="menu"]'
 
@@ -48,7 +48,7 @@ export function globalKeys(): string[] {
 }
 
 export function runGlobalKey(key: string): void {
-  registry.get().find((hotkey) => hotkey.global && hotkey.keys === `mod+${key}`)?.run()
+  registry.get().find((hotkey) => hotkey.global && hotkey.keys === `mod+${key}`)?.run?.()
 }
 
 export type KeyPress = Pick<KeyboardEvent, 'key' | 'metaKey' | 'ctrlKey' | 'altKey'> & Partial<Pick<KeyboardEvent, 'shiftKey'>>
@@ -67,14 +67,14 @@ function typesLetter(letter: string, event: KeyPress): boolean {
 }
 
 export function matches(keys: string, event: KeyPress): boolean {
-  const parts = keys.split('+')
+  const parts = keys === '+' ? [keys] : keys.split('+')
   const key = parts.at(-1) ?? ''
   const wantsMod = parts.includes('mod')
   if (!wantsMod && SIGN.test(key)) return typesSign(key, event)
   if (!wantsMod && LETTER.test(key)) return typesLetter(key, event)
   const hasMod = event.metaKey || event.ctrlKey
   if (wantsMod !== hasMod || event.altKey) return false
-  if (key === 'enter' && parts.includes('shift') !== (event.shiftKey ?? false)) return false
+  if ((key === 'enter' || key === 'z') && parts.includes('shift') !== (event.shiftKey ?? false)) return false
   return event.key.toLowerCase() === key.toLowerCase()
 }
 
@@ -94,6 +94,7 @@ const NAMED_KEYS: Partial<Record<string, { mac: string; other: string }>> = {
   enter: { mac: '↵', other: 'Enter' },
   alt: { mac: '⌥', other: 'Alt' },
   escape: { mac: 'Esc', other: 'Esc' },
+  arrows: { mac: ' ← → ↑ ↓', other: '← → ↑ ↓' },
   delete: { mac: '⌫', other: 'Del' },
 }
 
@@ -107,7 +108,7 @@ function shownKey(part: string, mac: boolean): string {
 export function display(keys: string, mac: boolean): string {
   return keys
     .split(' ')
-    .map((chord) => chord.split('+').map((part) => shownKey(part, mac)).join(mac ? '' : '+'))
+    .map((chord) => (chord === '+' ? chord : chord.split('+').map((part) => shownKey(part, mac)).join(mac ? '' : '+')))
     .join(' then ')
 }
 
@@ -120,7 +121,7 @@ export function useRegisterHotkeys(keys: readonly Hotkey[]): void {
 }
 
 function answering(event: KeyboardEvent, pending: string | null, typing: boolean): Hotkey | undefined {
-  const heard = typing ? registry.get().filter((hotkey) => hotkey.global) : registry.get()
+  const heard = registry.get().filter(({ global, run }) => run !== null && (global || !typing))
   const finished = heard.find((hotkey) => {
     const [first, second] = hotkey.keys.split(' ')
     return second !== undefined && pending === first && matches(second, event)
@@ -134,7 +135,7 @@ export function useHotkeyDispatcher(): void {
     const found = answering(event, pending, typing)
     if (found) {
       event.preventDefault()
-      found.run()
+      found.run?.()
       return null
     }
     if (typing || event.metaKey || event.ctrlKey) return null

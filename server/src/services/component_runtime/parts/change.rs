@@ -1,18 +1,20 @@
 use std::collections::HashMap;
+use std::fmt;
 use std::net::{IpAddr, SocketAddr};
 use std::sync::Arc;
 use std::sync::atomic::Ordering;
 use std::time::Instant;
 
-use acloud_core::plugins::PermanentPart;
+use acloud_apps::PermanentPart;
 use acloud_runtime::{
-    Certificates, PluginId, Replacement, Service, ServiceHost, ServiceLimits, ServicePort,
+    Absence, Certificates, PluginId, Replacement, Service, ServiceHost, ServiceLimits, ServicePort,
     ServiceSpec,
 };
 
 use super::host::PartHost;
 use super::{Entry, GRACE, Parts, Phase, RETRY, close};
 use crate::services::component_runtime::engine::Engine;
+use crate::services::component_runtime::flight::told;
 use crate::services::component_runtime::generations::Lease;
 
 const ALWAYS: &str = "always";
@@ -33,6 +35,48 @@ struct Next {
     serial: u64,
     plugin: String,
     part: PermanentPart,
+}
+
+enum Hindrance {
+    LeftOut(Absence),
+    Failure(String),
+}
+
+impl From<String> for Hindrance {
+    fn from(reason: String) -> Self {
+        Self::Failure(reason)
+    }
+}
+
+impl From<Hindrance> for Phase {
+    fn from(hindrance: Hindrance) -> Self {
+        match hindrance {
+            Hindrance::LeftOut(why) => Self::LeftOut(why),
+            Hindrance::Failure(reason) => Self::Failed {
+                reason,
+                at: Instant::now(),
+            },
+        }
+    }
+}
+
+impl Phase {
+    fn may_begin(&self, left_out: Option<&Absence>) -> bool {
+        match self {
+            Self::Starting | Self::Running(_) => false,
+            Self::LeftOut(why) => left_out != Some(why),
+            Self::Failed { at, .. } => at.elapsed() >= RETRY,
+        }
+    }
+}
+
+impl fmt::Display for Hindrance {
+    fn fmt(&self, to: &mut fmt::Formatter<'_>) -> fmt::Result {
+        match self {
+            Self::LeftOut(why) => write!(to, "this app {}", told(*why)),
+            Self::Failure(reason) => to.write_str(reason),
+        }
+    }
 }
 
 impl Parts {
@@ -71,6 +115,7 @@ impl Engine {
     }
 
     fn planned(&self, mut wanted: HashMap<String, PermanentPart>) -> (Vec<Entry>, Vec<Change>) {
+        let left_out = self.left_out_now();
         let mut entries = self.parts.entries();
         let mut gone = Vec::new();
         let mut changes = Vec::new();
@@ -100,7 +145,7 @@ impl Engine {
                 Phase::Running(service) if is_new => {
                     changes.push(Change::Replace(next, service.clone()));
                 }
-                Phase::Failed { at, .. } if is_new || at.elapsed() >= RETRY => {
+                phase if is_new || phase.may_begin(left_out.get(plugin)) => {
                     changes.push(Change::Begin(next));
                 }
                 _ => continue,
@@ -129,16 +174,17 @@ impl Engine {
     async fn begin(self: &Arc<Self>, next: Next) {
         let phase = match self.started(&next).await {
             Ok(service) => Phase::Running(Arc::new(service)),
-            Err(reason) => {
-                tracing::error!(
-                    plugin = next.plugin,
-                    reason,
-                    "a permanent part cannot start"
-                );
-                Phase::Failed {
-                    reason,
-                    at: Instant::now(),
+            Err(hindrance) => {
+                let plugin = &next.plugin;
+                match &hindrance {
+                    Hindrance::LeftOut(_) => {
+                        tracing::warn!(plugin, reason = %hindrance, "a permanent part waits for its app");
+                    }
+                    Hindrance::Failure(reason) => {
+                        tracing::error!(plugin, reason, "a permanent part cannot start");
+                    }
                 }
+                hindrance.into()
             }
         };
         self.changed(next, phase).await;
@@ -148,7 +194,7 @@ impl Engine {
         match self.replaced(&next, &service).await {
             Ok(()) => self.changed(next, Phase::Running(service)).await,
             Err(reason) => {
-                tracing::error!(plugin = next.plugin, reason, "a permanent part starts anew");
+                tracing::error!(plugin = next.plugin, %reason, "a permanent part starts anew");
                 service.stop().await;
                 if self.parts.is_wanted(&next) {
                     self.begin(next).await;
@@ -160,7 +206,7 @@ impl Engine {
     async fn changed(&self, next: Next, phase: Phase) {
         let begun = match &phase {
             Phase::Running(service) => Some(service.clone()),
-            Phase::Starting | Phase::Failed { .. } => None,
+            Phase::Starting | Phase::LeftOut(_) | Phase::Failed { .. } => None,
         };
         let left = {
             let mut entries = self.parts.entries();
@@ -180,17 +226,17 @@ impl Engine {
         if let Some(Phase::Running(service)) = left {
             service.stop().await;
         }
-        self.parts.is_unsettled.store(true, Ordering::Release);
+        self.parts.look_again();
     }
 
-    async fn started(self: &Arc<Self>, next: &Next) -> Result<Service, String> {
+    async fn started(self: &Arc<Self>, next: &Next) -> Result<Service, Hindrance> {
         let is_encrypted = next.part.ports.iter().any(|port| port.encryption != NEVER);
         if is_encrypted && self.parts.certificate.current().is_none() {
-            return Err(NO_CERTIFICATE.to_owned());
+            return Err(NO_CERTIFICATE.to_owned().into());
         }
         for port in &next.part.ports {
             if self.parts.is_kept(port.port) {
-                return Err(format!("port {} is not free for apps", port.port));
+                return Err(format!("port {} is not free for apps", port.port).into());
             }
         }
         let host = &self.parts.settings.host;
@@ -220,10 +266,10 @@ impl Engine {
         self.runtime
             .start_service(&lease.serving.id, &plugin, spec)
             .await
-            .map_err(|error| error.to_string())
+            .map_err(|error| Hindrance::Failure(error.to_string()))
     }
 
-    async fn replaced(self: &Arc<Self>, next: &Next, service: &Service) -> Result<(), String> {
+    async fn replaced(self: &Arc<Self>, next: &Next, service: &Service) -> Result<(), Hindrance> {
         let lease = self.lease_of(next).await?;
         let replacement = Replacement {
             limits: ServiceLimits::default(),
@@ -234,22 +280,22 @@ impl Engine {
         self.runtime
             .replace_service(service, &lease.serving.id, &plugin, replacement)
             .await
-            .map_err(|error| error.to_string())
+            .map_err(|error| Hindrance::Failure(error.to_string()))
     }
 
-    async fn lease_of(&self, next: &Next) -> Result<Lease, String> {
+    async fn lease_of(&self, next: &Next) -> Result<Lease, Hindrance> {
         let lease = self
             .current_lease()
             .await
             .map_err(|error| error.to_string())?;
-        if lease.serving.left_out.contains(&next.plugin) {
-            return Err("this app needs an update".to_owned());
+        if let Some(why) = lease.serving.left_out.get(&next.plugin) {
+            return Err(Hindrance::LeftOut(why.into()));
         }
         let active = lease.serving.digests.get(&next.plugin);
         if active.is_some_and(|active| active == &next.part.digest) {
             Ok(lease)
         } else {
-            Err("another version is active".to_owned())
+            Err("another version is active".to_owned().into())
         }
     }
 

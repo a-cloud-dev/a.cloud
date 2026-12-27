@@ -1,10 +1,9 @@
 pub mod filing;
 pub mod history;
 pub mod library;
-pub mod live;
 pub mod locks;
 pub mod notices;
-pub mod outside;
+pub mod plans;
 pub mod plugin_fill;
 pub mod plugin_sql;
 pub mod plugin_store;
@@ -14,22 +13,24 @@ pub mod settings;
 pub mod sharing;
 pub mod stalling;
 pub mod statements;
+pub mod teams;
 
 use sqlx::{Connection, PgConnection, PgPool};
 
 pub mod aging;
-pub mod app_data;
+pub mod counted;
 pub mod groups;
 pub mod holds;
 pub mod hooks;
 pub mod invitations;
+pub mod releases;
 
 use crate::iam::{By, Client, Iam, Targets};
 use crate::secret::{random_token, unix_now};
 use crate::server_login::role_of;
 use crate::{Cloud, Result};
-use acloud_base::Db;
 use acloud_base::rights::Proof;
+use acloud_base::{Db, Error, Tx};
 
 const PREFIX: &str = "acloud_t_";
 const STALE_AFTER_SECONDS: i64 = 3600;
@@ -178,30 +179,6 @@ pub async fn set_email(db: &sqlx::PgPool, user_id: i64, address: &str) -> Result
     Ok(())
 }
 
-pub async fn refuse_outbox_finish(db: &sqlx::PgPool) -> Result<()> {
-    sqlx::raw_sql(
-        "CREATE FUNCTION test_refuse_finish() RETURNS TRIGGER LANGUAGE plpgsql AS \
-         $$ BEGIN RAISE EXCEPTION 'the server dies here'; END $$; \
-         CREATE TRIGGER test_refuse_finish BEFORE UPDATE OF state ON outgoing_messages \
-         FOR EACH ROW WHEN (new.state IN ('sent', 'failed')) \
-         EXECUTE FUNCTION test_refuse_finish()",
-    )
-    .execute(db)
-    .await?;
-    Ok(())
-}
-
-pub async fn restart_after_refused_finish(db: &sqlx::PgPool) -> Result<()> {
-    sqlx::raw_sql(
-        "DROP TRIGGER test_refuse_finish ON outgoing_messages; \
-         DROP FUNCTION test_refuse_finish(); \
-         UPDATE outgoing_messages SET claimed_until = 0",
-    )
-    .execute(db)
-    .await?;
-    Ok(())
-}
-
 pub async fn waiting_in_a_transaction(url: &str) -> Result<i64> {
     let mut connection = PgConnection::connect(url).await?;
     let count = sqlx::query_scalar(
@@ -221,6 +198,16 @@ pub async fn hold_table(url: &str, table: &'static str) -> Result<PgConnection> 
         .execute(&mut connection)
         .await?;
     Ok(connection)
+}
+
+pub async fn committed<T, E: From<Error>>(
+    cloud: &Cloud,
+    work: impl AsyncFnOnce(&mut Tx) -> std::result::Result<T, E>,
+) -> std::result::Result<T, E> {
+    let mut tx = cloud.base.begin();
+    let done = work(&mut tx).await?;
+    tx.commit().await?;
+    Ok(done)
 }
 
 #[cfg(test)]
