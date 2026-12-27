@@ -94,6 +94,7 @@ pub mod store_install;
 pub mod team_folder_groups;
 pub mod team_folders;
 pub mod trashed_files;
+pub mod unopened;
 pub mod user_deletions;
 pub mod user_passwords;
 pub mod users;

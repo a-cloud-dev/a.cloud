@@ -37,7 +37,7 @@ use crate::http::handlers::plugin_api::caller;
 use crate::http::middleware::zone::ResolvedZone;
 use crate::http::{Failure, Result};
 use crate::identity::login::DEVICE_KEY;
-use crate::services::component_runtime::{ComponentRuntime, Unheld, Visitor};
+use crate::services::component_runtime::{Engine, Unheld, Visitor};
 use crate::support::Account;
 use crate::support::plugin_page::Watched;
 
@@ -77,7 +77,7 @@ pub(crate) async fn stream(
     Extension(zone): Extension<ResolvedZone>,
     Params((plugin, viewer, about)): Params<(String, String, String)>,
     live: Inject<LiveFeeds>,
-    runtime: Inject<ComponentRuntime>,
+    runtime: Inject<Engine>,
     session: Session,
     headers: HeaderMap,
 ) -> Result<EventStream> {
@@ -114,7 +114,7 @@ pub(crate) async fn stream(
         caller,
     };
     let notices = live.rooms.follow().await?;
-    let runtime = ComponentRuntime::clone(&runtime);
+    let runtime = Engine::clone(&runtime);
     let live = LiveFeeds::clone(&live);
     Ok(EventStream::channel(async move |sender| {
         laravel::task::background(async move {
@@ -161,7 +161,7 @@ async fn pause(about: &About, page: (&str, &str), sender: &Sender) {
 impl Watch {
     async fn run(
         mut self,
-        (live, runtime): (&LiveFeeds, &ComponentRuntime),
+        (live, runtime): (&LiveFeeds, &Engine),
         (rooms, mut feed): (&mut Rooms, Feed),
         sender: &Sender,
     ) {
@@ -272,12 +272,7 @@ impl Watch {
             .collect()
     }
 
-    async fn report(
-        &self,
-        runtime: &ComponentRuntime,
-        changed: &BTreeSet<usize>,
-        sender: &Sender,
-    ) -> bool {
+    async fn report(&self, runtime: &Engine, changed: &BTreeSet<usize>, sender: &Sender) -> bool {
         let subjects: Vec<&LiveSubject> = changed
             .iter()
             .map(|index| &self.watched[*index].about)

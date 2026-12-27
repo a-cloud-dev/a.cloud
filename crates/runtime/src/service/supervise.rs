@@ -118,12 +118,14 @@ impl Supervisor {
         };
         room.end();
         Ok(match ended {
+            Err(Error::Budget(Resource::Memory) | Error::Overloaded(Limit::Memory)) => {
+                "it used too much memory".to_owned()
+            }
             Err(error @ Error::Overloaded(_)) => return Err(error),
             Ok(()) => "it ended by itself".to_owned(),
             Err(Error::Budget(Resource::Fuel) | Error::Deadline) => {
                 "it did not finish handling an event in time".to_owned()
             }
-            Err(Error::Budget(Resource::Memory)) => "it used too much memory".to_owned(),
             Err(error) => error.to_string(),
         })
     }

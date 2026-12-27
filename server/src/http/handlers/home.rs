@@ -11,7 +11,7 @@ use laravel::prelude::*;
 use crate::http::Result;
 use crate::http::handlers::plugin_api::caller;
 use crate::http::middleware::zone::ResolvedZone;
-use crate::services::component_runtime::ComponentRuntime;
+use crate::services::component_runtime::Engine;
 use crate::support::{Account, home_views, places};
 
 #[laravel::input]
@@ -32,12 +32,12 @@ pub(crate) async fn show(
     Query(place): Query<Place>,
     Extension(zone): Extension<ResolvedZone>,
     cloud: Inject<Cloud>,
-    runtime: Inject<ComponentRuntime>,
+    runtime: Inject<Engine>,
 ) -> Result<Page> {
     let reader = caller(&account, &zone);
     let person = account.user.id;
     let day_cloud = Cloud::clone(&cloud);
-    let runtime = ComponentRuntime::clone(&runtime);
+    let runtime = Engine::clone(&runtime);
     let agenda = inertia::optional(async move || -> laravel::Result<Vec<AgendaEntry>> {
         let zone = place.tz.as_deref().unwrap_or_default();
         let day = day_cloud.profiles.today(person, zone).await?;
@@ -53,7 +53,7 @@ pub(crate) async fn show(
     ))
 }
 
-async fn agenda_of(runtime: &ComponentRuntime, reader: &Caller, day: Day) -> Vec<AgendaEntry> {
+async fn agenda_of(runtime: &Engine, reader: &Caller, day: Day) -> Vec<AgendaEntry> {
     let found = match runtime.flight().await {
         Ok(flight) => flight.agenda(reader, day).await,
         Err(stopped) => Err(stopped),

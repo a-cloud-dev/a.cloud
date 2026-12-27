@@ -1,21 +1,22 @@
-import type { AiBlock, AiChatResponse, AiImageAttachment, AiPendingAction, AiStreamEvent, AiToolTrace } from '@/types/api'
+import type { AiFault, AiBlock, AiChatResponse, AiImageAttachment, AiNotice, AiPendingAction, AiStreamEvent, AiTold, AiToolTrace } from '@/types/api'
 
 export type Entry = {
   id: string
   role: 'user' | 'assistant'
   content: string
+  notice: AiNotice | null
   traces: readonly AiToolTrace[]
   pending: readonly AiPendingAction[]
   images: readonly AiImageAttachment[]
   blocks: readonly AiBlock[]
-  resolved: Readonly<Record<string, { ok: boolean; text: string }>>
+  resolved: Readonly<Record<string, { ok: boolean; told: AiTold }>>
 }
 
 type State = {
   draft: string
   busy: boolean
   confirming: string | null
-  error: string | null
+  error: AiFault | 'failed' | null
   entries: readonly Entry[]
 }
 
@@ -24,9 +25,9 @@ type Action =
   | { type: 'send'; userEntry: Entry; assistantEntry: Entry }
   | { type: 'streamEvent'; entryId: string; event: AiStreamEvent }
   | { type: 'reply'; entryId: string; response: AiChatResponse }
-  | { type: 'error'; message: string }
+  | { type: 'error' }
   | { type: 'confirmStart'; token: string }
-  | { type: 'confirmDone'; entryId: string; token: string; ok: boolean; text: string; images: readonly AiImageAttachment[]; blocks: readonly AiBlock[] }
+  | { type: 'confirmDone'; entryId: string; token: string; ok: boolean; told: AiTold; images: readonly AiImageAttachment[]; blocks: readonly AiBlock[] }
   | { type: 'clear' }
 
 export const INITIAL_AI_STATE: State = { draft: '', busy: false, confirming: null, error: null, entries: [] }
@@ -54,6 +55,7 @@ function applyStreamEvent(state: State, entryId: string, event: AiStreamEvent): 
         entries: patchEntry(state.entries, entryId, (e) => ({
           ...e,
           content: event.response.reply,
+          notice: event.response.notice,
           traces: event.response.toolCalls,
           pending: event.response.pendingActions,
           images: event.response.images,
@@ -61,7 +63,7 @@ function applyStreamEvent(state: State, entryId: string, event: AiStreamEvent): 
         })),
       }
     case 'error':
-      return { ...state, busy: false, error: event.message }
+      return { ...state, busy: false, error: event.fault }
   }
 }
 
@@ -80,6 +82,7 @@ export function aiReducer(state: State, action: Action): State {
         entries: patchEntry(state.entries, action.entryId, (e) => ({
           ...e,
           content: action.response.reply,
+          notice: action.response.notice,
           traces: action.response.toolCalls,
           pending: action.response.pendingActions,
           images: action.response.images,
@@ -87,7 +90,7 @@ export function aiReducer(state: State, action: Action): State {
         })),
       }
     case 'error':
-      return { ...state, busy: false, confirming: null, error: action.message }
+      return { ...state, busy: false, confirming: null, error: 'failed' }
     case 'confirmStart':
       return { ...state, confirming: action.token, error: null }
     case 'confirmDone':
@@ -98,7 +101,7 @@ export function aiReducer(state: State, action: Action): State {
           ...entry,
           images: [...entry.images, ...action.images],
           blocks: [...entry.blocks, ...action.blocks],
-          resolved: { ...entry.resolved, [action.token]: { ok: action.ok, text: action.text } },
+          resolved: { ...entry.resolved, [action.token]: { ok: action.ok, told: action.told } },
         })),
       }
     case 'clear':

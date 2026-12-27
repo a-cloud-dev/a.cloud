@@ -11,7 +11,7 @@ use laravel::validation::InvalidInput;
 
 use crate::http::Result;
 use crate::services::component_runtime::{
-    Asked, ComponentRuntime, Installation, Outcome, Verdict, within,
+    Asked, Installation, Installations, Outcome, Verdict, within,
 };
 
 const BROWSER_WAIT: Duration = Duration::from_secs(2);
@@ -19,12 +19,11 @@ const CALLER_WAIT: Duration = Duration::from_secs(540);
 const RETRY_SECONDS: &str = "2";
 
 pub(crate) async fn prepared(
-    runtime: &ComponentRuntime,
     headers: &HeaderMap,
     asked: Asked,
     work: impl Future<Output = Verdict> + Send + 'static,
 ) -> Result<Response> {
-    let installations = runtime.installations();
+    let installations = laravel::resolve::<Installations>().await?;
     let running = installations.join_or_start(asked.clone(), work)?;
     let is_browser = headers.contains_key("x-inertia");
     let Some(verdict) = within(running, patience(headers, is_browser)).await else {
@@ -41,12 +40,8 @@ pub(crate) async fn prepared(
     })
 }
 
-pub(crate) fn shown(
-    runtime: &ComponentRuntime,
-    actor: i64,
-    found: &Catalog,
-) -> Vec<InstallationView> {
-    let asked = runtime.installations().show_to(actor);
+pub(crate) async fn shown(actor: i64, found: &Catalog) -> Result<Vec<InstallationView>> {
+    let asked = laravel::resolve::<Installations>().await?.show_to(actor);
     let started = found
         .apps
         .iter()
@@ -59,11 +54,11 @@ pub(crate) fn shown(
             verdict: None,
         })
         .collect::<Vec<_>>();
-    asked
+    Ok(asked
         .into_iter()
         .chain(started)
         .map(|installation| view(installation, found))
-        .collect()
+        .collect())
 }
 
 fn patience(headers: &HeaderMap, is_browser: bool) -> Duration {

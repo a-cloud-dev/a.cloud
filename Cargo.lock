@@ -15,10 +15,12 @@ dependencies = [
  "acloud",
  "acloud-api",
  "acloud-apps",
+ "acloud-assistant",
  "acloud-base",
  "acloud-catalog",
  "acloud-core",
  "acloud-embed",
+ "acloud-engine",
  "acloud-extract",
  "acloud-files",
  "acloud-mail",
@@ -35,8 +37,8 @@ dependencies = [
  "acloud-search",
  "acloud-sso",
  "acloud-store",
+ "acloud-tools",
  "anyhow",
- "arc-swap",
  "async-trait",
  "axum",
  "base64 0.23.1",
@@ -64,7 +66,6 @@ dependencies = [
  "rlimit",
  "rmcp",
  "rustls",
- "rustls-webpki",
  "serde",
  "serde_json",
  "sha2 0.10.9",
@@ -83,7 +84,6 @@ dependencies = [
  "webauthn-authenticator-rs",
  "webauthn-rs",
  "wit-component",
- "x509-parser",
  "zip",
 ]
 
@@ -106,12 +106,37 @@ dependencies = [
  "acloud-people",
  "acloud-rights",
  "acloud-store",
+ "blake3",
+ "brotli 8.0.4",
+ "bytes",
  "jiff 1.1.1",
  "semver",
  "serde",
  "serde_json",
  "sqlx",
  "thiserror 2.0.21",
+]
+
+[[package]]
+name = "acloud-assistant"
+version = "0.7.1"
+dependencies = [
+ "acloud-api",
+ "acloud-base",
+ "acloud-core",
+ "acloud-files",
+ "acloud-outbound",
+ "acloud-rights",
+ "acloud-tools",
+ "base64 0.23.1",
+ "bytes",
+ "futures-util",
+ "reqwest",
+ "serde",
+ "serde_json",
+ "tempfile",
+ "tokio",
+ "tracing",
 ]
 
 [[package]]
@@ -203,6 +228,37 @@ dependencies = [
 ]
 
 [[package]]
+name = "acloud-engine"
+version = "0.7.1"
+dependencies = [
+ "acloud-apps",
+ "acloud-base",
+ "acloud-core",
+ "acloud-people",
+ "acloud-platform",
+ "acloud-plugins",
+ "acloud-rights",
+ "acloud-runtime",
+ "acloud-store",
+ "arc-swap",
+ "async-trait",
+ "blake3",
+ "bytes",
+ "futures-util",
+ "rcgen",
+ "rustls",
+ "rustls-webpki",
+ "serde",
+ "serde_json",
+ "thiserror 2.0.21",
+ "tokio",
+ "tokio-util",
+ "tracing",
+ "url",
+ "x509-parser",
+]
+
+[[package]]
 name = "acloud-extract"
 version = "0.7.1"
 dependencies = [
@@ -274,7 +330,7 @@ dependencies = [
  "acloud-core",
  "acloud-files",
  "acloud-rights",
- "acloud-search",
+ "acloud-tools",
  "async-trait",
  "axum",
  "bytes",
@@ -576,6 +632,24 @@ dependencies = [
  "thiserror 2.0.21",
  "tokio",
  "toml",
+ "tracing",
+]
+
+[[package]]
+name = "acloud-tools"
+version = "0.7.1"
+dependencies = [
+ "acloud-base",
+ "acloud-core",
+ "acloud-files",
+ "acloud-rights",
+ "acloud-search",
+ "bytes",
+ "futures-util",
+ "serde_json",
+ "sqlx",
+ "tempfile",
+ "tokio",
  "tracing",
 ]
 

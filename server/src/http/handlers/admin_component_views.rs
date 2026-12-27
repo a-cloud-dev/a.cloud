@@ -142,13 +142,10 @@ pub(super) fn runtime_failure(error: RuntimeFailure) -> Failure {
         }
         RuntimeFailure::Call(Engine::Denied(ref reason)) if reason == PROVIDER_OFF => 503,
         RuntimeFailure::Call(Engine::Denied(_)) => 403,
-        RuntimeFailure::Call(Engine::Deadline) => 504,
+        RuntimeFailure::Call(Engine::Deadline) => return crowded(&error, 504),
+        RuntimeFailure::Call(Engine::Overloaded(_)) => return crowded(&error, 503),
         RuntimeFailure::Call(
-            Engine::Overloaded(_)
-            | Engine::Unavailable(_)
-            | Engine::Absent
-            | Engine::Cancelled
-            | Engine::NotNow(_),
+            Engine::Unavailable(_) | Engine::Absent | Engine::Cancelled | Engine::NotNow(_),
         )
         | RuntimeFailure::NoApps
         | RuntimeFailure::NotServing
@@ -164,12 +161,19 @@ pub(super) fn runtime_failure(error: RuntimeFailure) -> Failure {
         )
         | RuntimeFailure::Malformed => 502,
         RuntimeFailure::NoEndpoint => 404,
-        RuntimeFailure::Corrupt | RuntimeFailure::Capability(_) => 500,
+        RuntimeFailure::Corrupt | RuntimeFailure::Capability(_) | RuntimeFailure::Lifecycle(_) => {
+            500
+        }
     };
     if status >= 500 {
         tracing::warn!(%error, status, "component call failed");
     }
     Failure::from(laravel::abort(status))
+}
+
+fn crowded(error: &RuntimeFailure, status: u16) -> Failure {
+    tracing::warn!(%error, status, "an app has no room or time for a call");
+    Failure::crowded(status)
 }
 
 fn schema_failure(failure: SchemaFailure) -> Failure {

@@ -15,7 +15,7 @@ use serde_json::{Value, json};
 
 use crate::http::handlers::installing;
 use crate::services::catalog::{at, load_for};
-use crate::services::component_runtime::ComponentRuntime;
+use crate::services::component_runtime::{Engine, Installations};
 use crate::support::Account;
 use crate::support::by::{self, Operator};
 use crate::support::props::lazy_page;
@@ -39,7 +39,7 @@ pub(crate) struct AppQuery {
 
 pub(crate) async fn index(
     Authenticated(person): Authenticated<Account>,
-    runtime: Inject<ComponentRuntime>,
+    runtime: Inject<Engine>,
     Query(query): Query<StoreQuery>,
     headers: HeaderMap,
     cloud: Inject<Cloud>,
@@ -50,7 +50,7 @@ pub(crate) async fn index(
             &["view", "installations"],
             store_data(
                 Cloud::clone(&cloud),
-                ComponentRuntime::clone(&runtime),
+                Engine::clone(&runtime),
                 person.user.id,
                 query,
                 headers,
@@ -61,7 +61,7 @@ pub(crate) async fn index(
 
 async fn store_data(
     cloud: Cloud,
-    runtime: ComponentRuntime,
+    runtime: Engine,
     user_id: i64,
     query: StoreQuery,
     headers: HeaderMap,
@@ -81,7 +81,7 @@ async fn store_data(
     if section == StoreSection::Installed {
         view.removed = removed_apps(&cloud).await?;
     }
-    let installations = installing::shown(&runtime, user_id, &found);
+    let installations = installing::shown(user_id, &found).await?;
     Ok(json!({ "view": view, "installations": installations }))
 }
 
@@ -100,7 +100,7 @@ async fn removed_apps(cloud: &Cloud) -> Result<Vec<AdminRemovedAppView>> {
 
 pub(crate) async fn show(
     Authenticated(person): Authenticated<Account>,
-    runtime: Inject<ComponentRuntime>,
+    runtime: Inject<Engine>,
     Params(id): Params<String>,
     Query(query): Query<AppQuery>,
     cloud: Inject<Cloud>,
@@ -114,7 +114,7 @@ pub(crate) async fn show(
             &["app", "installations"],
             app_data(
                 Cloud::clone(&cloud),
-                ComponentRuntime::clone(&runtime),
+                Engine::clone(&runtime),
                 RegistryClient::clone(&client),
                 (operator, id, query),
                 arrived.headers().clone(),
@@ -125,7 +125,7 @@ pub(crate) async fn show(
 
 async fn app_data(
     cloud: Cloud,
-    runtime: ComponentRuntime,
+    runtime: Engine,
     client: RegistryClient,
     (operator, id, query): (Operator, String, AppQuery),
     headers: HeaderMap,
@@ -135,8 +135,9 @@ async fn app_data(
         .app(&id)
         .ok_or_else(|| Failure::from(laravel::abort(404)))?;
     let language = &found.language;
-    let installations = installing::shown(&runtime, operator.id(), &found);
-    let is_wanted = query.install.is_some() && !runtime.installations().is_preparing(&id);
+    let installations = installing::shown(operator.id(), &found).await?;
+    let is_wanted =
+        query.install.is_some() && !laravel::resolve::<Installations>().await?.is_preparing(&id);
     let card = app.card(language);
     let wants_offer = is_wanted && (card.state != StoreAppState::Installed || card.cannot_start);
     let offer = if wants_offer {

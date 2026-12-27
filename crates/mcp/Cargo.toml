@@ -9,13 +9,10 @@ publish.workspace = true
 [dependencies]
 acloud-base.workspace = true
 acloud-core.workspace = true
-acloud-files.workspace = true
 acloud-rights.workspace = true
-acloud-search.workspace = true
+acloud-tools.workspace = true
 async-trait = "0.1"
 axum.workspace = true
-bytes.workspace = true
-futures-util.workspace = true
 rmcp = { version = "3.15", default-features = false, features = ["server", "transport-streamable-http-server"] }
 serde_json.workspace = true
 tracing.workspace = true

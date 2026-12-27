@@ -1,12 +1,13 @@
 use acloud_platform::ApprovedServer;
 use laravel::prelude::*;
-use laravel::validation::Valid;
+use laravel::validation::ValidRequest;
 
 use crate::http::Result;
 use crate::http::handlers::admin_component_settings::refused;
 use crate::http::handlers::admin_component_views::runtime_failure;
-use crate::services::component_runtime::ComponentRuntime;
+use crate::services::component_runtime::Engine;
 use crate::support::Account;
+use crate::support::by;
 
 #[laravel::input]
 #[validate(authenticated)]
@@ -34,9 +35,10 @@ pub struct ServerAt {
 pub(crate) async fn approve(
     Authenticated(operator): Authenticated<Account>,
     Params(plugin): Params<String>,
-    runtime: Inject<ComponentRuntime>,
-    Valid(input): Valid<ServerInput>,
+    runtime: Inject<Engine>,
+    input: ValidRequest<ServerInput>,
 ) -> Result<Redirect> {
+    let (input, arrived) = input.into_parts();
     let server = ApprovedServer {
         need: input.need,
         host: input.host.trim().to_lowercase(),
@@ -44,9 +46,10 @@ pub(crate) async fn approve(
         in_network: input.in_network,
         ca: input.ca.filter(|ca| !ca.trim().is_empty()),
     };
-    let flight = runtime.flight().await.map_err(runtime_failure)?;
-    flight
-        .approve_server(&plugin, &server, operator.user.id)
+    let changes = runtime.changes(by::operator(&operator, &arrived)).await;
+    changes
+        .map_err(runtime_failure)?
+        .approve_server(&plugin, &server)
         .await
         .map_err(refused)?;
     Ok(Redirect::back())
@@ -55,16 +58,14 @@ pub(crate) async fn approve(
 pub(crate) async fn allow(
     Authenticated(operator): Authenticated<Account>,
     Params(plugin): Params<String>,
-    runtime: Inject<ComponentRuntime>,
-    Valid(input): Valid<ServerAt>,
+    runtime: Inject<Engine>,
+    input: ValidRequest<ServerAt>,
 ) -> Result<Redirect> {
-    let flight = runtime.flight().await.map_err(runtime_failure)?;
-    flight
-        .allow_in_network(
-            &plugin,
-            (&input.host, i32::from(input.port)),
-            operator.user.id,
-        )
+    let (input, arrived) = input.into_parts();
+    let changes = runtime.changes(by::operator(&operator, &arrived)).await;
+    changes
+        .map_err(runtime_failure)?
+        .allow_in_network(&plugin, (&input.host, i32::from(input.port)))
         .await
         .map_err(refused)?;
     Ok(Redirect::back())
@@ -73,16 +74,14 @@ pub(crate) async fn allow(
 pub(crate) async fn remove(
     Authenticated(operator): Authenticated<Account>,
     Params(plugin): Params<String>,
-    runtime: Inject<ComponentRuntime>,
-    Valid(input): Valid<ServerAt>,
+    runtime: Inject<Engine>,
+    input: ValidRequest<ServerAt>,
 ) -> Result<Redirect> {
-    let flight = runtime.flight().await.map_err(runtime_failure)?;
-    flight
-        .remove_server(
-            &plugin,
-            (&input.host, i32::from(input.port)),
-            operator.user.id,
-        )
+    let (input, arrived) = input.into_parts();
+    let changes = runtime.changes(by::operator(&operator, &arrived)).await;
+    changes
+        .map_err(runtime_failure)?
+        .remove_server(&plugin, (&input.host, i32::from(input.port)))
         .await
         .map_err(refused)?;
     Ok(Redirect::back())

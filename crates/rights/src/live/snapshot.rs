@@ -1,4 +1,6 @@
 use std::collections::{HashMap, HashSet};
+use std::sync::Arc;
+use std::time::{Duration, Instant};
 
 use sqlx::{FromRow, PgConnection, PgPool};
 
@@ -7,10 +9,19 @@ use acloud_base::transactions::begin_snapshot;
 
 use super::decide::Given;
 use super::hop::Hop;
-use crate::zones::{ZoneSnapshot, load_zones};
+use crate::zones::{POLICIES, ZONES, ZoneSnapshot, load_zones};
 
+const USED_AGAIN_FOR: Duration = Duration::from_secs(3);
 const EDGES: &str = include_str!("../../sql/live/edges.sql");
+const GENERATIONS: &str = "SELECT scope, generation FROM plugin_component_generations";
+const MEMBERS: &str =
+    "SELECT scope, generation, plugin_id, digest FROM plugin_component_live_members";
+const ACCOUNTS: &str = "SELECT id, is_disabled FROM users";
+const ACCOUNTS_OF: &str = "SELECT id, is_disabled FROM users WHERE id = ANY($1)";
+const REVISION: &str = "SELECT revision FROM plugin_rights_revision";
 const USES: &str = include_str!("../../sql/live/uses.sql");
+pub const SNAPSHOT_READS: [&str; 7] =
+    [GENERATIONS, MEMBERS, USES, EDGES, ZONES, POLICIES, ACCOUNTS];
 
 pub(super) enum People {
     All,
@@ -44,6 +55,7 @@ pub(super) struct Generation {
 }
 
 pub(super) struct Snapshot {
+    begun: Instant,
     pub(super) revision: i64,
     pub(super) scopes: HashMap<String, HashMap<i64, Generation>>,
     pub(super) zones: ZoneSnapshot,
@@ -68,21 +80,31 @@ struct AccountRow {
 }
 
 impl Snapshot {
-    pub(super) async fn load(db: &PgPool) -> Result<Self> {
+    pub(super) async fn newest(db: &PgPool, known: Option<Arc<Self>>) -> Result<Arc<Self>> {
+        if let Some(known) = known.filter(|known| known.begun.elapsed() < USED_AGAIN_FOR) {
+            let revision: i64 = sqlx::query_scalar(REVISION).fetch_one(db).await?;
+            if known.revision == revision {
+                return Ok(known);
+            }
+        }
+        Self::load(db).await
+    }
+
+    pub(super) async fn load(db: &PgPool) -> Result<Arc<Self>> {
         let mut tx = begin_snapshot(db).await?;
         let snapshot = Self::read(&mut tx, People::All).await?;
         tx.commit().await?;
-        Ok(snapshot)
+        Ok(Arc::new(snapshot))
     }
 
     pub(super) async fn read(tx: &mut PgConnection, people: People) -> Result<Self> {
-        let revision = sqlx::query_scalar("SELECT revision FROM plugin_rights_revision")
-            .fetch_one(&mut *tx)
-            .await?;
+        let begun = Instant::now();
+        let revision = sqlx::query_scalar(REVISION).fetch_one(&mut *tx).await?;
         let scopes = load_scopes(tx).await?;
         let zones = load_zones(tx).await?;
         let accounts = Accounts::load(tx, people).await?;
         Ok(Self {
+            begun,
             revision,
             scopes,
             zones,
@@ -93,10 +115,7 @@ impl Snapshot {
 
 async fn load_scopes(tx: &mut PgConnection) -> Result<HashMap<String, HashMap<i64, Generation>>> {
     let mut scopes: HashMap<String, HashMap<i64, Generation>> = HashMap::new();
-    let generations: Vec<(String, i64)> =
-        sqlx::query_as("SELECT scope, generation FROM plugin_component_generations")
-            .fetch_all(&mut *tx)
-            .await?;
+    let generations: Vec<(String, i64)> = sqlx::query_as(GENERATIONS).fetch_all(&mut *tx).await?;
     for (scope, generation) in generations {
         scopes
             .entry(scope)
@@ -104,11 +123,8 @@ async fn load_scopes(tx: &mut PgConnection) -> Result<HashMap<String, HashMap<i6
             .entry(generation)
             .or_default();
     }
-    let members: Vec<(String, i64, String, String)> = sqlx::query_as(
-        "SELECT scope, generation, plugin_id, digest FROM plugin_component_live_members",
-    )
-    .fetch_all(&mut *tx)
-    .await?;
+    let members: Vec<(String, i64, String, String)> =
+        sqlx::query_as(MEMBERS).fetch_all(&mut *tx).await?;
     for (scope, generation, plugin, digest) in members {
         let found = scopes
             .entry(scope)
@@ -147,16 +163,11 @@ async fn load_scopes(tx: &mut PgConnection) -> Result<HashMap<String, HashMap<i6
 
 impl Accounts {
     async fn load(tx: &mut PgConnection, wanted: People) -> Result<Self> {
-        let (all, some) = match wanted {
-            People::All => (true, Vec::new()),
-            People::Of(people) => (false, people),
+        let asked = match wanted {
+            People::All => sqlx::query_as(ACCOUNTS),
+            People::Of(people) => sqlx::query_as(ACCOUNTS_OF).bind(people),
         };
-        let rows: Vec<AccountRow> =
-            sqlx::query_as("SELECT id, is_disabled FROM users WHERE $1 OR id = ANY($2)")
-                .bind(all)
-                .bind(some)
-                .fetch_all(tx)
-                .await?;
+        let rows: Vec<AccountRow> = asked.fetch_all(tx).await?;
         Ok(Self(
             rows.into_iter().map(|row| (row.id, row.account)).collect(),
         ))

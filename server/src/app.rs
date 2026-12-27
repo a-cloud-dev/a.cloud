@@ -66,7 +66,7 @@ pub fn configure() -> ApplicationBuilder {
         .with_errors(errors::configure)
         .with_ticks(register_ticks)
         .booted(|container| async move { validate(&container).await });
-    services::component_runtime::ComponentRuntime::new().register(builder)
+    services::component_runtime::register(builder)
 }
 
 fn register_ticks(ticks: &mut laravel::task::Ticks, config: &laravel::config::Config) {

@@ -1,6 +1,6 @@
 use std::collections::BTreeSet;
 
-use acloud_api::{ComponentEdgeView, StoreChoiceView, StoreConnectionView};
+use acloud_api::{AppVersionFault, ComponentEdgeView, StoreChoiceView, StoreConnectionView};
 use acloud_apps::{
     BoundEdge, ComponentImport, InstalledComponent, component_interface_offers, shown_name_in,
 };
@@ -19,32 +19,38 @@ pub(crate) struct Wiring<'a> {
     pub(crate) language: &'a str,
 }
 
+pub(crate) struct Gap {
+    pub(crate) fault: AppVersionFault,
+    pub(crate) apps: Vec<String>,
+    pub(crate) reason: String,
+}
+
 #[derive(Default)]
 pub(crate) struct Connected {
     pub(crate) connections: Vec<StoreConnectionView>,
     pub(crate) choices: Vec<StoreChoiceView>,
-    pub(crate) missing: Option<String>,
+    pub(crate) missing: Option<Gap>,
 }
 
 impl Connected {
-    pub(crate) fn unresolved(&self) -> Option<String> {
-        self.missing.clone().or_else(|| {
-            self.choices
-                .iter()
-                .find(|choice| choice.required)
-                .map(|choice| {
-                    let names: Vec<&str> = choice
-                        .candidates
-                        .iter()
-                        .map(|view| view.name.as_str())
-                        .collect();
-                    format!(
-                        "several apps provide {}: {}",
-                        choice.interface,
-                        names.join(", ")
-                    )
-                })
-        })
+    pub(crate) fn unresolved(self) -> Option<Gap> {
+        let mut choices = self.choices.into_iter();
+        self.missing
+            .or_else(|| choices.find(|choice| choice.required).map(ambiguous))
+    }
+}
+
+fn ambiguous(choice: StoreChoiceView) -> Gap {
+    let candidates = choice.candidates.into_iter();
+    let apps: Vec<String> = candidates.map(|view| view.name).collect();
+    Gap {
+        fault: AppVersionFault::SeveralApps,
+        reason: format!(
+            "several apps provide {}: {}",
+            choice.interface,
+            apps.join(", ")
+        ),
+        apps,
     }
 }
 
@@ -70,7 +76,7 @@ pub(crate) fn connect(standing: &Standing, wiring: &Wiring<'_>) -> Connected {
             wiring,
             import,
             &members,
-            edges,
+            standing,
             is_installed,
         );
     }
@@ -89,10 +95,11 @@ fn wire_import(
     wiring: &Wiring<'_>,
     import: &ComponentImport,
     members: &[&InstalledComponent],
-    edges: &[BoundEdge],
+    standing: &Standing,
     is_installed: bool,
 ) {
-    let previous = edges
+    let previous = standing
+        .edges
         .iter()
         .find(|edge| edge.consumer == wiring.plugin && edge.interface == import.interface);
     let previously =
@@ -118,7 +125,7 @@ fn wire_import(
             candidates: providers.into_iter().map(connect).collect(),
         }),
         None if import.required => {
-            connected.missing = Some(unprovided(&import.interface, &off, wiring.language));
+            connected.missing = Some(unprovided(&import.interface, &off, (standing, wiring)));
         }
         None => {}
     }
@@ -159,18 +166,33 @@ fn view(name: String, said: Meaning, is_new: bool, edge: ComponentEdgeView) -> S
     }
 }
 
-fn unprovided(interface: &str, off: &[(&InstalledComponent, &String)], language: &str) -> String {
+fn unprovided(
+    interface: &str,
+    off: &[(&InstalledComponent, &String)],
+    (standing, wiring): (&Standing, &Wiring<'_>),
+) -> Gap {
+    let names = |rows: &mut dyn Iterator<Item = &InstalledComponent>| -> Vec<String> {
+        let names = rows.map(|row| name_of(&row.manifest, &row.plugin, wiring.language));
+        names.collect::<BTreeSet<_>>().into_iter().collect()
+    };
+    let gap = |apps, reason| Gap {
+        fault: AppVersionFault::NeedsApp,
+        apps,
+        reason,
+    };
     if off.is_empty() {
-        return format!("no installed app provides {interface}");
+        let mut in_another_version = standing.releases.iter().filter(|row| {
+            row.plugin != wiring.plugin && offering(&row.exports, interface).is_some()
+        });
+        let reason = format!("no installed app provides {interface}");
+        return gap(names(&mut in_another_version), reason);
     }
-    let names: Vec<String> = off
-        .iter()
-        .map(|(member, _)| name_of(&member.manifest, &member.plugin, language))
-        .collect();
-    format!(
+    let apps = names(&mut off.iter().map(|(member, _)| *member));
+    let reason = format!(
         "{interface} is provided only by an app that is switched off: {}",
-        names.join(", ")
-    )
+        apps.join(", ")
+    );
+    gap(apps, reason)
 }
 
 fn wire_consumer(
@@ -187,7 +209,11 @@ fn wire_consumer(
     );
     let Some(export) = offering(wiring.exports, &edge.interface) else {
         if edge.required {
-            connected.missing = Some(format!("{name} still needs {}", edge.interface));
+            connected.missing = Some(Gap {
+                fault: AppVersionFault::StillNeeded,
+                reason: format!("{name} still needs {}", edge.interface),
+                apps: vec![name],
+            });
         }
         return;
     };

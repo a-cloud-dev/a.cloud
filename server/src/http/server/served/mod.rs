@@ -21,16 +21,14 @@ use axum::http::request::Parts;
 use axum::http::{HeaderValue, Method, StatusCode, header};
 use axum::middleware::Next;
 use axum::response::Response;
-use base64::Engine;
+use base64::Engine as _;
 use base64::engine::general_purpose::STANDARD;
 use laravel::Application;
 
 use self::places::Places;
 use crate::config::ClusterConfig;
 use crate::http::app_answer;
-use crate::services::component_runtime::{
-    ComponentRuntime, Content, Flight, ServedReply, ServedRequest,
-};
+use crate::services::component_runtime::{Content, Engine, Flight, ServedReply, ServedRequest};
 
 const BODY_DEADLINE: Duration = Duration::from_secs(10 * 60);
 const UNKNOWN_CLIENT: &str = "unknown";
@@ -142,7 +140,7 @@ impl Served {
             caller,
         } = visit;
         let destination = rules::destination(&parts.headers, &claim.claim)?;
-        let runtime = self.app.resolve::<ComponentRuntime>().await;
+        let runtime = self.app.resolve::<Engine>().await;
         let flight = runtime.flight().await.map_err(reply::runtime_status)?;
         if !flight.may_serve(&claim.plugin, &caller).await {
             return Err(StatusCode::FORBIDDEN);

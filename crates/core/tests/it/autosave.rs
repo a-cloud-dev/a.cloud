@@ -30,6 +30,14 @@ async fn versions(w: &World, person: i64, node: i64) -> usize {
         .len()
 }
 
+async fn updates(w: &World, node: i64) -> i64 {
+    sqlx::query_scalar("SELECT count(*) FROM file_activity WHERE node_id = $1 AND kind = 'updated'")
+        .bind(node)
+        .fetch_one(&w.db)
+        .await
+        .unwrap()
+}
+
 async fn clean_up(w: &World, hashes: &[String]) {
     sqlx::query("UPDATE dead_blobs SET dead_since = 0")
         .execute(&w.db)
@@ -72,6 +80,7 @@ async fn a_hundred_autosaves_leave_one_version_and_nothing_of_what_they_replaced
         written.push(autosave(&w, ann, id, &format!("typing {number:03}")).await);
     }
     assert_eq!(versions(&w, ann, id).await, 1);
+    assert_eq!(updates(&w, id).await, 1);
     assert_eq!(w.cloud.files().usage(ann).await.unwrap(), used);
 
     clean_up(&w, &written).await;
@@ -89,4 +98,5 @@ async fn a_hundred_autosaves_leave_one_version_and_nothing_of_what_they_replaced
         .unwrap();
     autosave(&w, ann, id, "a quarter of an hour later").await;
     assert_eq!(versions(&w, ann, id).await, 4);
+    assert_eq!(updates(&w, id).await, 4);
 }

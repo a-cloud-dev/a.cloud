@@ -16,7 +16,7 @@ use crate::http::middleware::zone::ResolvedZone;
 use crate::http::{Failure, Result};
 use crate::identity::confirm;
 use crate::services::agent_tools::offering_apps;
-use crate::services::component_runtime::ComponentRuntime;
+use crate::services::component_runtime::Engine;
 use crate::support::props::lazy_page;
 use crate::support::{Account, drive};
 
@@ -102,7 +102,7 @@ fn call_view(call: &AgentCall) -> AgentCallView {
 pub(crate) async fn index(
     Authenticated(account): Authenticated<Account>,
     Extension(zone): Extension<ResolvedZone>,
-    runtime: Inject<ComponentRuntime>,
+    runtime: Inject<Engine>,
     cloud: Inject<Cloud>,
 ) -> Result<Page> {
     let user = account.user.id;
@@ -112,7 +112,7 @@ pub(crate) async fn index(
         &["tokens", "apps"],
         token_data(
             Cloud::clone(&cloud),
-            ComponentRuntime::clone(&runtime),
+            Engine::clone(&runtime),
             caller(&account, &zone),
             user,
         ),
@@ -132,7 +132,7 @@ pub(crate) async fn index(
 
 async fn token_data(
     cloud: Cloud,
-    runtime: ComponentRuntime,
+    runtime: Engine,
     caller: acloud_runtime::Caller,
     user: i64,
 ) -> Result<Value> {
@@ -170,7 +170,7 @@ pub(crate) async fn store(
     Authenticated(account): Authenticated<Account>,
     session: Session,
     Extension(zone): Extension<ResolvedZone>,
-    runtime: Inject<ComponentRuntime>,
+    runtime: Inject<Engine>,
     cloud: Inject<Cloud>,
     Valid(input): Valid<NewAgent>,
 ) -> Result<Response> {

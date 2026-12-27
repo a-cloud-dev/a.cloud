@@ -14,7 +14,7 @@ const fixtures = fileURLToPath(new URL('../../public/build/plugin-fixtures/', im
 const manifests = fileURLToPath(new URL('../e2e-plugins/manifests/', import.meta.url))
 const BUNDLES: Record<string, string> = { notes: 'notes', harbour: 'harbour', showcase: 'showcase', loop: 'trouble', memory: 'trouble', visits: 'trouble', escape: 'trouble', unknown: 'trouble', tampered: 'notes', flood: 'flood', easel: 'easel', trap: 'trouble', noise: 'trouble' }
 
-const LOGOS: Record<string, string> = { harbour: fileURLToPath(new URL('../../public/store-icon.svg', import.meta.url)) }
+const LOGOS: Record<string, string> = { harbour: fileURLToPath(new URL('../js/apps/marks/store.svg', import.meta.url)) }
 
 let data = createPluginData()
 let log: string[] = []
@@ -25,7 +25,11 @@ let isDeveloped = false
 const WATCHED: Readonly<Record<string, { url: string; key: string; watches: boolean }>> = { Draft: { url: '/watch/mock', key: 'draft', watches: false }, Year: { url: '/watch/mock', key: 'year', watches: true }, Sheet: { url: '/watch/mock', key: 'sheet', watches: true } }
 let uploads: readonly { name: string; bytes: Buffer }[] = []
 
+const ASKED = '/open/7'
+let isOpened = false
+
 export function resetPlugins(): void {
+  isOpened = false
   data = createPluginData()
   log = []
   next = null
@@ -128,7 +132,9 @@ export function pluginPage(session: Session, url: URL, only: readonly string[] =
   if (!match || !bundle) return null
   if (session.userId === null) return { redirect: '/login' }
   if (id === 'easel' && match[2] === '/outdated') return { component: 'plugins/View', props: { outdated: id, installedApps: [{ id, name: manifestOf(bundle).name, logo: null, apps: [] }] } }
-  const page = pluginData(data, id, match[2] ?? '/', url.searchParams, only, named)
+  const isAsked = id === 'easel' && match[2] === ASKED
+  if (isAsked && !isOpened) return { component: 'plugins/View', props: { unopened: { app: id, file: 7, name: 'Quartalsbericht 2027.docx', address: `${ASKED}${url.search}` }, installedApps: [{ id, name: manifestOf(bundle).name, logo: null, apps: [] }] } }
+  const page = pluginData(data, id, isAsked ? '/' : (match[2] ?? '/'), url.searchParams, only, named)
   if (!page) return { status: 404, message: 'Not found' }
   const digest = digestOf(bundle)
   const received = data.received.map((file) => [named(file), `/apps/${id}/files/${file}`])
@@ -140,6 +146,10 @@ export function pluginPage(session: Session, url: URL, only: readonly string[] =
 }
 
 export function pluginVisit(session: Session, path: string, body: Record<string, unknown>, attached: string): string | null {
+  if (path === '/files/7/open') {
+    isOpened = true
+    return `/apps/${String(body.app)}${String(body.address)}`
+  }
   if (!path.startsWith('/apps/')) return null
   if (path === '/apps/showcase/parts/files') {
     data = { ...data, received: [...data.received, ...attached.split(',').filter((file) => uploaded(file))] }

@@ -53,8 +53,10 @@ test('a surface draws itself and talks with its page', async ({ page }, info) =>
   await page.getByRole('button', { name: 'Greet the surface' }).click()
   await expect(inside.getByRole('heading', { name: 'greet: from the page' })).toBeVisible()
 
-  await body.click()
-  await page.keyboard.type('measured keys for the delay', { delay: 40 })
+  for (const round of ['first', 'second', 'third']) {
+    await body.click()
+    await page.keyboard.type(`${round} round of measured keys`, { delay: 40 })
+  }
   await inside.getByRole('button', { name: 'Delays' }).click()
   const line = await page.getByText(/^delays \[/).textContent()
   const delays: number[] = JSON.parse(line?.slice('delays '.length) ?? '[]')

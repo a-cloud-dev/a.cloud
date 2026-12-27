@@ -231,6 +231,7 @@ pub struct AdminAppVersionView {
     pub version: String,
     pub is_current: bool,
     pub unusable: Option<AppVersionFault>,
+    pub blocked_by: Vec<String>,
     pub permissions: Vec<StorePermissionView>,
     pub connections: Vec<StoreConnectionView>,
 }
@@ -241,6 +242,9 @@ pub struct AdminAppVersionView {
 pub enum AppVersionFault {
     Damaged,
     Missing,
+    NeedsApp,
+    SeveralApps,
+    StillNeeded,
 }
 
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize, TS)]

@@ -18,6 +18,7 @@ mod order;
 pub mod pages;
 mod permanent;
 mod permit;
+mod precompressed;
 pub mod registries;
 mod resolve;
 mod schema;
@@ -27,6 +28,7 @@ pub mod settings;
 mod staging_checks;
 mod subscriptions;
 mod switch;
+mod to_install;
 mod tools;
 mod turn;
 
@@ -49,6 +51,7 @@ pub use model::{InstalledPlugin, PluginArtwork, PluginRegistry, is_registry_key}
 pub use pages::{ComponentPage, ComponentPageRef, LivePage, page_versions};
 pub use permanent::{OpenPort, PermanentPart, permanent_parts};
 pub use permit::{Change, ComponentGrant, permit};
+pub use precompressed::{brotli_of, precompressed};
 pub use resolve::{
     ArtifactRef, BoundEdge, ComponentCandidate, ComponentEdge, ComponentImport, Graph,
     MAX_COMPONENT_DEPTH, MAX_COMPONENT_EDGES, MAX_COMPONENT_INTERFACES, MAX_COMPONENT_NODES,
@@ -57,6 +60,7 @@ pub use resolve::{
 pub use schema::{Schema, planned, prepare};
 pub use served_table::{LiveOpener, Served, ServedTable};
 pub use switch::{ComponentPlan, Cutover, Expected, To, plan_switch, switch};
+pub use to_install::{Code, Install};
 pub use tools::{OfferingApp, offering_apps};
 pub use turn::{turn, uninstall};
 

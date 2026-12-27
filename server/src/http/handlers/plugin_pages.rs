@@ -17,14 +17,17 @@ use crate::http::handlers::plugin_api::{caller, refuse_other_sites};
 use crate::http::handlers::plugin_files::{attached, links};
 use crate::http::handlers::plugin_watch::{self, Watching};
 use crate::http::handlers::store::serve_artwork;
+use crate::http::handlers::unopened::unopened;
 use crate::http::middleware::zone::ResolvedZone;
 use crate::http::{Failure, Result};
-use crate::services::component_runtime::{ComponentRuntime, Flight, PageVisit, RuntimeFailure};
+use crate::services::component_runtime::{
+    Engine, Flight, Installations, PageVisit, RuntimeFailure,
+};
 use crate::support::Account;
 use crate::support::plugin_page::{self, Asked, PageAnswer, PluginRef, ShownPage, address};
 
 const MAX_PATH_BYTES: usize = 2048;
-const VIEW: &str = "plugins/View";
+pub(super) const VIEW: &str = "plugins/View";
 const OF_THE_PAGE: [&str; 6] = ["data", "files", "plugin", "preparing", "view", "watching"];
 
 fn not_opened(error: RuntimeFailure) -> Failure {
@@ -43,26 +46,26 @@ pub(crate) async fn root(
     Authenticated(account): Authenticated<Account>,
     Extension(zone): Extension<ResolvedZone>,
     Params(plugin): Params<String>,
-    runtime: Inject<ComponentRuntime>,
+    (cloud, runtime): (Inject<Cloud>, Inject<Engine>),
     parts: Parts,
     body: Bytes,
 ) -> Result<Response> {
     let incoming = Incoming { parts, body };
     let caller = caller(&account, &zone);
-    visit(&runtime, &plugin, "", caller, incoming).await
+    visit((&cloud, &runtime), &plugin, "", caller, incoming).await
 }
 
 pub(crate) async fn path(
     Authenticated(account): Authenticated<Account>,
     Extension(zone): Extension<ResolvedZone>,
     Params((plugin, rest)): Params<(String, String)>,
-    runtime: Inject<ComponentRuntime>,
+    (cloud, runtime): (Inject<Cloud>, Inject<Engine>),
     parts: Parts,
     body: Bytes,
 ) -> Result<Response> {
     let incoming = Incoming { parts, body };
     let caller = caller(&account, &zone);
-    visit(&runtime, &plugin, &rest, caller, incoming).await
+    visit((&cloud, &runtime), &plugin, &rest, caller, incoming).await
 }
 
 pub(crate) async fn logo(
@@ -81,7 +84,7 @@ pub(crate) async fn logo(
 const LOAD_PATIENCE: std::time::Duration = std::time::Duration::from_secs(1);
 
 async fn visit(
-    runtime: &ComponentRuntime,
+    (cloud, runtime): (&Cloud, &Engine),
     plugin: &str,
     rest: &str,
     caller: acloud_runtime::Caller,
@@ -91,9 +94,10 @@ async fn visit(
     let asked = asked(&incoming.parts.headers);
     let headers = incoming.parts.headers.clone();
     let mut request = page_visit(rest, incoming)?;
+    let link = address_of(&request);
     let flight = runtime.flight().await.map_err(runtime_failure)?;
     let is_visit = request.method == "get" && matches!(asked, Asked::Visit);
-    let Some(page) = opened(runtime, &flight, plugin, &caller, is_visit).await? else {
+    let Some(page) = opened(&flight, plugin, &caller, is_visit).await? else {
         return Ok(preparing(plugin));
     };
     let person = person(&caller);
@@ -102,11 +106,7 @@ async fn visit(
         return Ok(inertia::render(VIEW, props! {}).into_response());
     }
     if is_visit && let Some(absence) = flight.absences().await.get(plugin) {
-        return Ok(match absence {
-            Absence::Preparing => preparing(plugin),
-            Absence::NeedsUpdate => outdated(plugin),
-            Absence::Refused => refused(plugin),
-        });
+        return Ok(absent(*absence, plugin));
     }
     if request.method != "get" {
         request.files = attached(plugin, &caller, &headers).await?;
@@ -120,6 +120,12 @@ async fn visit(
         .handle_page(plugin, caller.clone(), request)
         .await
         .map_err(runtime_failure)?;
+    if is_visit
+        && matches!(answer, PageAnswer::NotFound | PageAnswer::Denied)
+        && let Some(offered) = unopened(cloud, plugin, &caller, &link).await?
+    {
+        return Ok(offered);
+    }
     let watching = match &answer {
         PageAnswer::Page(shown) => {
             plugin_watch::address(plugin, &caller, drawn, &shown.watch).await?
@@ -144,7 +150,6 @@ async fn visit(
 }
 
 async fn opened(
-    runtime: &ComponentRuntime,
     flight: &Flight,
     plugin: &str,
     caller: &acloud_runtime::Caller,
@@ -155,7 +160,10 @@ async fn opened(
     }
     match flight.open_page(plugin, caller).await {
         Err(RuntimeFailure::NoApps | RuntimeFailure::NoEndpoint)
-            if is_visit && runtime.installations().is_preparing(plugin) =>
+            if is_visit
+                && laravel::resolve::<Installations>()
+                    .await?
+                    .is_preparing(plugin) =>
         {
             Ok(None)
         }
@@ -167,6 +175,21 @@ async fn is_loaded_soon(flight: &Flight) -> bool {
     tokio::time::timeout(LOAD_PATIENCE, flight.lease())
         .await
         .is_ok()
+}
+
+fn address_of(request: &PageVisit) -> String {
+    match request.query.as_str() {
+        "" => request.path.clone(),
+        query => format!("{}?{query}", request.path),
+    }
+}
+
+fn absent(absence: Absence, plugin: &str) -> Response {
+    match absence {
+        Absence::Preparing => preparing(plugin),
+        Absence::NeedsUpdate => outdated(plugin),
+        Absence::Refused => refused(plugin),
+    }
 }
 
 fn preparing(plugin: &str) -> Response {

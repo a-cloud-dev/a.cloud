@@ -7,13 +7,14 @@ use acloud_platform::NewSecret;
 use acloud_plugins::PluginManifest;
 use acloud_rights::Error as CapabilityError;
 use laravel::prelude::*;
-use laravel::validation::{InvalidInput, Valid};
+use laravel::validation::{InvalidInput, ValidRequest};
 use serde_json::Value;
 
 use crate::http::handlers::admin_component_views::runtime_failure;
 use crate::http::{Failure, Result};
-use crate::services::component_runtime::ComponentRuntime;
+use crate::services::component_runtime::Engine;
 use crate::support::Account;
+use crate::support::by;
 
 #[laravel::input]
 #[validate(authenticated)]
@@ -25,19 +26,21 @@ pub struct SettingsInput {
 pub(crate) async fn write(
     Authenticated(operator): Authenticated<Account>,
     Params(plugin): Params<String>,
-    runtime: Inject<ComponentRuntime>,
+    runtime: Inject<Engine>,
     cloud: Inject<Cloud>,
-    Valid(input): Valid<SettingsInput>,
+    input: ValidRequest<SettingsInput>,
 ) -> Result<Redirect> {
+    let (input, arrived) = input.into_parts();
     let manifest = acloud_apps::installed_app(&mut *cloud.connection().await?, &plugin)
         .await?
         .as_ref()
         .and_then(manifest_of)
         .ok_or_else(|| Failure::from(laravel::abort(404)))?;
-    let changes = checked(&manifest, input.values)?;
-    let flight = runtime.flight().await.map_err(runtime_failure)?;
-    flight
-        .configure(&plugin, &changes, operator.user.id)
+    let values = checked(&manifest, input.values)?;
+    let changes = runtime.changes(by::operator(&operator, &arrived)).await;
+    changes
+        .map_err(runtime_failure)?
+        .configure(&plugin, &values)
         .await
         .map_err(refused)?;
     Ok(Redirect::back())
@@ -77,9 +80,10 @@ pub struct SecretInput {
 pub(crate) async fn keep_secret(
     Authenticated(operator): Authenticated<Account>,
     Params(plugin): Params<String>,
-    runtime: Inject<ComponentRuntime>,
-    Valid(input): Valid<SecretInput>,
+    runtime: Inject<Engine>,
+    input: ValidRequest<SecretInput>,
 ) -> Result<Redirect> {
+    let (input, arrived) = input.into_parts();
     let new = match (input.value, input.host) {
         (Some(value), host) => Some(NewSecret {
             value,
@@ -90,9 +94,10 @@ pub(crate) async fn keep_secret(
             return Err(Failure::invalid("value", "a key is saved with its address"));
         }
     };
-    let flight = runtime.flight().await.map_err(runtime_failure)?;
-    flight
-        .keep_secret(&plugin, &input.name, new.as_ref(), operator.user.id)
+    let changes = runtime.changes(by::operator(&operator, &arrived)).await;
+    changes
+        .map_err(runtime_failure)?
+        .keep_secret(&plugin, &input.name, new)
         .await
         .map_err(refused)?;
     Ok(Redirect::back())

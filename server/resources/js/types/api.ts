@@ -4,7 +4,7 @@ export type AboutView = { version: string, sourceUrl: string, apps: Array<AppLic
 
 export type AccessContextView = { zone: ZoneSummary, apps: { [key in string]: TargetAccessView }, plugins: { [key in string]: TargetAccessView }, };
 
-export type AdminAppVersionView = { digest: string, version: string, isCurrent: boolean, unusable: AppVersionFault | null, permissions: Array<StorePermissionView>, connections: Array<StoreConnectionView>, };
+export type AdminAppVersionView = { digest: string, version: string, isCurrent: boolean, unusable: AppVersionFault | null, blockedBy: Array<string>, permissions: Array<StorePermissionView>, connections: Array<StoreConnectionView>, };
 
 export type AdminAppView = { card: StoreCardView, installedVersion: string, isEnabled: boolean, permissions: Array<StorePermissionView>, subscriptions: Array<StoreSubscriptionView>, turnedOff: Array<StoreTurnedOff>, worksWithout: Array<string>, versions: Array<AdminAppVersionView>, secrets: Array<AdminSecretView>, secretHosts: Array<string>, keys: Array<AdminKeyView>, servers: Array<AdminServerNeedView>, settings: Array<AdminSettingView>, opens: Array<AdminOpenerView>, revision: number, };
 
@@ -60,29 +60,33 @@ export type AiBlockAction = { id: string, label: string, action: string, payload
 
 export type AiBlockActionRequest = { action: string, blockKind: string, payload: unknown, };
 
-export type AiBlockActionResponse = { ok: boolean, message: string, href: string | null, data: unknown, };
+export type AiBlockActionResponse = { savedAs: string, href: string, };
 
 export type AiChartSeries = { name: string, values: Array<number>, tone: string | null, };
 
 export type AiChatRequest = { messages: Array<AiHistoryItem>, context: AiContext, };
 
-export type AiChatResponse = { reply: string, toolCalls: Array<AiToolTrace>, pendingActions: Array<AiPendingAction>, images: Array<AiImageAttachment>, blocks: Array<AiBlock>, };
+export type AiChatResponse = { reply: string, notice: AiNotice | null, toolCalls: Array<AiToolTrace>, pendingActions: Array<AiPendingAction>, images: Array<AiImageAttachment>, blocks: Array<AiBlock>, };
 
 export type AiConfirmRequest = { token: string, approve: boolean, };
 
-export type AiConfirmResponse = { ok: boolean, tool: string, summary: string, images: Array<AiImageAttachment>, blocks: Array<AiBlock>, };
+export type AiConfirmResponse = { ok: boolean, tool: string, told: AiTold, images: Array<AiImageAttachment>, blocks: Array<AiBlock>, };
 
 export type AiConfirmationPolicy = "write_only" | "always" | "never";
 
-export type AiContext = { app: string, path: string, title: string | null, fileId: number | null, fileKind: string | null, threadId: number | null, pageId: number | null, };
+export type AiContext = { app: string, path: string, title: string | null, fileId: number | null, fileKind: string | null, };
 
 export type AiEntityCard = { entityKind: string, id: string, title: string, subtitle: string | null, status: string | null, tone: string | null, href: string | null, meta: Array<AiMetaPair>, actions: Array<AiBlockAction>, };
+
+export type AiFault = "key_missing" | "key_refused" | "model_unknown" | "too_many" | "address_refused" | "unreachable" | "unreadable" | "provider_failed";
 
 export type AiHistoryItem = { role: string, content: string, };
 
 export type AiImageAttachment = { label: string, dataUrl: string, };
 
 export type AiMetaPair = { label: string, value: string, };
+
+export type AiNotice = "confirm_first" | "steps_used_up";
 
 export type AiPendingAction = { token: string, tool: string, app: string, title: string, summary: string, preview: AiBlock | null, };
 
@@ -92,11 +96,13 @@ export type AiPublicStatus = { enabled: boolean, provider: AiProviderKind, model
 
 export type AiSettingsView = { enabled: boolean, provider: AiProviderKind, endpoint: string, model: string, hasApiKey: boolean, confirmation: AiConfirmationPolicy, disabledApps: Array<string>, allowExternalMcp: boolean, maxSteps: number, };
 
-export type AiStreamEvent = { "event": "delta", text: string, } | { "event": "trace", trace: AiToolTrace, } | { "event": "block", block: AiBlock, } | { "event": "pending", action: AiPendingAction, } | { "event": "image", image: AiImageAttachment, } | { "event": "done", response: AiChatResponse, } | { "event": "error", message: string, };
+export type AiStreamEvent = { "event": "delta", text: string, } | { "event": "trace", trace: AiToolTrace, } | { "event": "block", block: AiBlock, } | { "event": "pending", action: AiPendingAction, } | { "event": "image", image: AiImageAttachment, } | { "event": "done", response: AiChatResponse, } | { "event": "error", fault: AiFault, };
 
-export type AiTestResult = { ok: boolean, message: string, models: Array<string>, };
+export type AiTestResult = { fault: AiFault | null, models: Array<string>, };
 
-export type AiToolTrace = { id: string, tool: string, app: string, summary: string, ok: boolean, };
+export type AiTold = { "kind": "hits", count: number, query: string, } | { "kind": "photos", count: number, } | { "kind": "drawn", title: string, } | { "kind": "cancelled" } | { "kind": "not_allowed" } | { "kind": "not_understood" } | { "kind": "failed" };
+
+export type AiToolTrace = { id: string, tool: string, app: string, told: AiTold, ok: boolean, };
 
 export type AiVisualBlock = { visualKind: AiVisualKind, title: string, chartType: string | null, labels: Array<string>, series: Array<AiChartSeries>, columns: Array<string>, rows: Array<Array<string>>, diagramSource: string | null, exportable: boolean, };
 
@@ -112,7 +118,7 @@ export type AppPasswordTarget = { id: string, name: string, };
 
 export type AppTokenView = { id: number, name: string, createdAt: number, lastUsedAt: number | null, lastIp: string | null, app: AppPasswordTarget | null, };
 
-export type AppVersionFault = "damaged" | "missing";
+export type AppVersionFault = "damaged" | "missing" | "needsApp" | "severalApps" | "stillNeeded";
 
 export type AppVersionRequest = { digest: string, expectedRevision: number, permissions: Array<StorePermission>, connections: Array<ComponentEdgeView>, turnOn: boolean, };
 
@@ -368,7 +374,7 @@ export type NotificationPreference = { app: string, enabled: boolean, };
 
 export type NotificationPreferenceRequest = { app: string, enabled: boolean, };
 
-export type OpenFileRequest = { app: string, always: boolean, };
+export type OpenFileRequest = { app: string, always: boolean, address?: string, };
 
 export type OpenerApp = { id: string, name: string, logo: string | null, extensions: Array<string>, types: Array<string>, creates: Array<OpenerCreate>, };
 
@@ -559,6 +565,8 @@ export type ThemeRequest = { theme: string, };
 export type TokenUsageView = { id: number, displayName: string, appPasswords: number, agentTokens: number, };
 
 export type TotpSetup = { secret: string, otpauthUrl: string, qrDataUri: string, };
+
+export type UnopenedFile = { app: string, file: number, name: string, address: string, };
 
 export type UpdateInstanceSettings = { name: string, language: string, startPage: string, linksEnabled: boolean, linkExpiryDays: number, linkPasswordRequired: boolean, nextcloudClients: boolean, };
 

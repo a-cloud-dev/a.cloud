@@ -10,7 +10,7 @@ use crate::http::handlers::admin_component_views::runtime_failure;
 use crate::http::handlers::plugin_api::{caller, refuse_other_sites};
 use crate::http::middleware::zone::ResolvedZone;
 use crate::http::{Failure, Result};
-use crate::services::component_runtime::ComponentRuntime;
+use crate::services::component_runtime::Engine;
 use crate::support::Account;
 
 #[laravel::input]
@@ -105,11 +105,7 @@ fn status(code: u16) -> Failure {
 }
 
 impl Place {
-    async fn access(
-        &self,
-        runtime: &ComponentRuntime,
-        needs: Needs,
-    ) -> Result<(String, RoomRights)> {
+    async fn access(&self, runtime: &Engine, needs: Needs) -> Result<(String, RoomRights)> {
         if !matches!(self.caller.identity, Identity::User(_)) {
             return Err(status(403));
         }
@@ -135,15 +131,25 @@ impl Place {
 
     async fn member(
         &self,
-        (live, runtime): (&LiveFeeds, &ComponentRuntime),
+        (live, runtime): (&LiveFeeds, &Engine),
         member: &str,
         needs: Needs,
     ) -> Result<Allowed> {
         let (digest, _) = self.access(runtime, needs).await?;
-        let membership = live
-            .rooms
-            .member(member)
-            .await?
+        self.allowed(digest, live.rooms.member(member).await?)
+    }
+
+    async fn writer(
+        &self,
+        (live, runtime): (&LiveFeeds, &ComponentRuntime),
+        member: &str,
+    ) -> Result<Allowed> {
+        let (digest, _) = self.access(runtime, Needs::Write).await?;
+        self.allowed(digest, live.rooms.writer(member).await?)
+    }
+
+    fn allowed(&self, digest: String, found: Option<Membership>) -> Result<Allowed> {
+        let membership = found
             .filter(|held| held.person == self.person && held.room == self.room)
             .ok_or_else(|| status(410))?;
         Ok(Allowed { digest, membership })
@@ -167,7 +173,7 @@ pub(crate) async fn join(
     Params(path): Params<(String, String, String)>,
     headers: HeaderMap,
     live: Inject<LiveFeeds>,
-    runtime: Inject<ComponentRuntime>,
+    runtime: Inject<Engine>,
     Valid(input): Valid<Join>,
 ) -> Result<Json<LiveJoinAnswer>> {
     refuse_other_sites(&headers)?;
@@ -192,14 +198,12 @@ pub(crate) async fn ops(
     Params(path): Params<(String, String, String)>,
     headers: HeaderMap,
     live: Inject<LiveFeeds>,
-    runtime: Inject<ComponentRuntime>,
+    runtime: Inject<Engine>,
     Valid(input): Valid<Ops>,
 ) -> Result<Json<LiveOpsAnswer>> {
     refuse_other_sites(&headers)?;
     let place = place(&account, &zone, path);
-    let allowed = place
-        .member((&live, &runtime), &input.member, Needs::Write)
-        .await?;
+    let allowed = place.writer((&live, &runtime), &input.member).await?;
     place.require_one_version(&live, &allowed).await?;
     let appended = live
         .rooms
@@ -225,7 +229,7 @@ pub(crate) async fn presence(
     Params(path): Params<(String, String, String)>,
     headers: HeaderMap,
     live: Inject<LiveFeeds>,
-    runtime: Inject<ComponentRuntime>,
+    runtime: Inject<Engine>,
     Valid(input): Valid<Presence>,
 ) -> Result<StatusCode> {
     refuse_other_sites(&headers)?;
@@ -251,7 +255,7 @@ pub(crate) async fn signal(
     Params(path): Params<(String, String, String)>,
     headers: HeaderMap,
     live: Inject<LiveFeeds>,
-    runtime: Inject<ComponentRuntime>,
+    runtime: Inject<Engine>,
     Valid(input): Valid<Signal>,
 ) -> Result<StatusCode> {
     refuse_other_sites(&headers)?;
@@ -271,7 +275,7 @@ pub(crate) async fn snapshot(
     Params(path): Params<(String, String, String)>,
     headers: HeaderMap,
     live: Inject<LiveFeeds>,
-    runtime: Inject<ComponentRuntime>,
+    runtime: Inject<Engine>,
     Valid(input): Valid<Snapshot>,
 ) -> Result<StatusCode> {
     refuse_other_sites(&headers)?;

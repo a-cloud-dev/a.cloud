@@ -7,7 +7,7 @@ import { onSignedOut } from './signedOut'
 import { streamAiChat } from './aiStream'
 import { loadText } from './text'
 
-const context = { app: 'files', path: '/files', title: null, fileId: null, fileKind: null, threadId: null, pageId: null }
+const context = { app: 'files', path: '/files', title: null, fileId: null, fileKind: null }
 
 function answerAsAGuest(_url: string, init: RequestInit): Promise<Response> {
   const [preferred] = (new Headers(init.headers).get('accept') ?? '*/*').split(',')

@@ -1,15 +1,17 @@
 use std::time::{Duration, Instant};
 
-use acloud_rights::{Actor, Call, Error, Rights, Verdict, Who};
+use acloud_base::rights::WITHDRAWN_WITHIN;
+use acloud_rights::{Actor, Call, Error, Principal, Rights, Verdict, Who};
 use sqlx::{PgPool, Postgres, Transaction, postgres::PgPoolOptions};
 
-use crate::platform_rights::{EVERY_WAY, Taken, ask, staged};
+use crate::platform_rights::{EVERY_WAY, Taken, account, ask, staged};
 use crate::support::{SCOPE, TestResult};
 
 const ROUNDS: usize = 16;
 const MANY: u32 = 64;
 const LOADS: u32 = 2;
 const PATIENCE: Duration = Duration::from_secs(20);
+const PROMPTLY: Duration = Duration::from_secs(1);
 const LOOK: Duration = Duration::from_millis(10);
 const READING: &str = "SELECT count(*) FROM pg_stat_activity
     WHERE datname = current_database() AND wait_event_type = 'Lock'
@@ -115,5 +117,69 @@ async fn whoever_asks_after_a_withdrawal_gets_no_load_that_began_before_it(
     before.await??;
     let after = after.await?;
     assert!(matches!(after, Err(Error::Denied)), "{after:?}");
+    Ok(())
+}
+
+#[sqlx::test]
+async fn a_load_is_used_again_while_the_database_says_that_nothing_changed(
+    db: PgPool,
+) -> TestResult {
+    let stage = staged(db.clone()).await?;
+    let call = stage.call().await?;
+    let (rights, _own) = unproven(&db).await?;
+    ask(&rights, &call, Taken::Grant).await?;
+    let held = held_while_reading(&db).await?;
+
+    for what in EVERY_WAY {
+        tokio::time::timeout(PROMPTLY, ask(&rights, &call, what)).await??;
+    }
+    held.rollback().await?;
+    stage.take(Taken::Grant).await?;
+
+    let after = ask(&rights, &call, Taken::Grant).await;
+    assert!(matches!(after, Err(Error::Denied)), "{after:?}");
+    Ok(())
+}
+
+#[sqlx::test]
+async fn an_account_made_since_the_last_load_is_known(db: PgPool) -> TestResult {
+    let stage = staged(db.clone()).await?;
+    let call = stage.call().await?;
+    let (rights, _own) = unproven(&db).await?;
+    ask(&rights, &call, Taken::Grant).await?;
+
+    let ben = account(&stage.world, "ben", false).await?;
+    let call = Call {
+        principal: Principal::User(ben),
+        ..call
+    };
+
+    for what in EVERY_WAY {
+        ask(&rights, &call, what).await?;
+    }
+    assert!(entered(&rights, &call, ben).await?);
+    Ok(())
+}
+
+#[sqlx::test]
+async fn a_withdrawal_that_raises_nothing_counts_in_time_all_the_same(db: PgPool) -> TestResult {
+    let stage = staged(db.clone()).await?;
+    let call = stage.call().await?;
+    let (rights, _own) = unproven(&db).await?;
+    ask(&rights, &call, Taken::Account).await?;
+    sqlx::raw_sql("ALTER TABLE users DISABLE TRIGGER USER")
+        .execute(&db)
+        .await?;
+
+    sqlx::query("UPDATE users SET is_disabled = TRUE WHERE id = $1")
+        .bind(stage.user)
+        .execute(&db)
+        .await?;
+
+    let started = Instant::now();
+    while ask(&rights, &call, Taken::Account).await.is_ok() {
+        assert!(started.elapsed() < WITHDRAWN_WITHIN, "it still counts");
+        tokio::time::sleep(LOOK).await;
+    }
     Ok(())
 }

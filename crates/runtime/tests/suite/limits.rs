@@ -239,7 +239,7 @@ async fn concurrent_guests_cannot_exceed_the_total_memory_budget() {
     let refused = world.number(greedy.clone()).await;
     hold.release.add_permits(1);
 
-    assert_eq!(refused, Err(Error::Budget(Resource::Memory)));
+    assert_eq!(refused, Err(Error::Overloaded(Limit::Memory)));
     assert_eq!(holder.await.unwrap(), Ok(2));
     assert_eq!(world.number(greedy).await, Ok(5 * PAGES_PER_MIB));
 }
@@ -260,7 +260,7 @@ async fn a_hop_draws_on_the_same_total_memory_budget() {
         .await;
 
     assert_eq!(fits, Ok(PAGES_PER_MIB));
-    assert_eq!(refused, Err(Error::Budget(Resource::Memory)));
+    assert_eq!(refused, Err(Error::Overloaded(Limit::Memory)));
 }
 
 #[tokio::test(flavor = "multi_thread")]

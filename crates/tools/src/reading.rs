@@ -1,0 +1,120 @@
+use acloud_files::Of;
+use serde_json::{Value, json};
+
+use crate::args::Args;
+use crate::caller::{Caller, describe};
+use crate::outcome::{Done, Outcome, Refused};
+use crate::untrusted;
+
+const DEFAULT_READ: i64 = 16 * 1024;
+const MAX_READ: i64 = 64 * 1024;
+const MAX_ITEMS: u16 = 200;
+
+fn is_text(mime: &str, name: &str) -> bool {
+    let by_name = [
+        "md", "txt", "csv", "json", "yaml", "yml", "xml", "toml", "log", "ini", "html", "css",
+        "js", "ts", "rs", "py", "sql",
+    ]
+    .iter()
+    .any(|extension| {
+        name.to_ascii_lowercase()
+            .ends_with(&format!(".{extension}"))
+    });
+    mime.starts_with("text/")
+        || matches!(
+            mime,
+            "application/json" | "application/xml" | "application/yaml" | "application/x-yaml"
+        )
+        || by_name
+}
+
+fn listing(entries: &[Value], note: &str) -> Value {
+    json!({"untrusted_names": note, "items": entries})
+}
+
+pub async fn search(caller: &Caller<'_>, args: &Args<'_>) -> Outcome {
+    let query = args.text("query")?;
+    let limit = args.limit(20, 50)?;
+    let found = caller.found((query, &[]), limit).await?;
+    let items: Vec<Value> = found.iter().map(describe).collect();
+    Ok(Done {
+        text: format!("{} matches. {}", items.len(), untrusted::names_note()),
+        data: listing(&items, untrusted::names_note()),
+        audit: format!("query of {} characters", query.chars().count()),
+        pictures: Vec::new(),
+    })
+}
+
+pub async fn list_folder(caller: &Caller<'_>, args: &Args<'_>) -> Outcome {
+    let entries = match args.opt_int("folder_id")? {
+        Some(id) => {
+            let folder = caller.entry(id).await?;
+            if !folder.node.is_dir {
+                return Err(Refused::Invalid("that is a file, not a folder".to_owned()));
+            }
+            caller.listed(Of::Folder(id), MAX_ITEMS).await?
+        }
+        None => {
+            let mut roots = Vec::new();
+            for id in caller.roots().await? {
+                if let Ok(entry) = caller.entry(id).await {
+                    roots.push(entry);
+                }
+            }
+            roots
+        }
+    };
+    let items: Vec<Value> = entries
+        .iter()
+        .take(usize::from(MAX_ITEMS))
+        .map(describe)
+        .collect();
+    Ok(Done {
+        text: format!("{} items. {}", items.len(), untrusted::names_note()),
+        data: listing(&items, untrusted::names_note()),
+        audit: format!("folder {}", args.opt_int("folder_id")?.unwrap_or(0)),
+        pictures: Vec::new(),
+    })
+}
+
+pub async fn read_text(caller: &Caller<'_>, args: &Args<'_>) -> Outcome {
+    let id = args.int("file_id")?;
+    let limit = args
+        .opt_int("max_bytes")?
+        .unwrap_or(DEFAULT_READ)
+        .clamp(1, MAX_READ);
+    let entry = caller.entry(id).await?;
+    if entry.node.is_dir {
+        return Err(Refused::Invalid("that is a folder, not a file".to_owned()));
+    }
+    let blob = entry.node.content()?;
+    if !is_text(&entry.node.mime, &entry.name) {
+        return Err(Refused::Invalid("only text files can be read".to_owned()));
+    }
+    let most = u64::try_from(limit).unwrap_or(0) + 1;
+    let mut bytes = caller.cloud.blobs.start(blob, most).await?;
+    let is_truncated = i64::try_from(bytes.len()).unwrap_or(i64::MAX) > limit;
+    bytes.truncate(usize::try_from(limit).unwrap_or(0));
+    let content = String::from_utf8_lossy(&bytes).into_owned();
+    Ok(Done {
+        text: untrusted::wrap(&entry.name, id, is_truncated, &content),
+        data: json!({"untrusted": true, "file_id": id, "name": entry.name, "truncated": is_truncated, "bytes": bytes.len(), "content": content}),
+        audit: format!("file {id}, {} bytes", bytes.len()),
+        pictures: Vec::new(),
+    })
+}
+
+pub async fn activity(caller: &Caller<'_>, args: &Args<'_>) -> Outcome {
+    let limit = args.limit(20, 50)?;
+    let items: Vec<_> = caller.changed(limit).await?.iter().map(describe).collect();
+    Ok(Done {
+        text: format!(
+            "{} recently changed files. {}",
+            items.len(),
+            untrusted::names_note()
+        ),
+        data: listing(&items, untrusted::names_note()),
+        audit: format!("limit {limit}"),
+        pictures: Vec::new(),
+    })
+}

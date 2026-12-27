@@ -11,7 +11,7 @@ use laravel::prelude::*;
 use crate::config::{CloudConfig, ClusterConfig};
 use crate::http::handlers::plugin_api::caller;
 use crate::http::middleware::zone::{self, ResolvedZone};
-use crate::services::component_runtime::ComponentRuntime;
+use crate::services::component_runtime::Engine;
 use crate::services::opening;
 use crate::support::props::kept;
 use crate::support::{Account, drive, notification_feed, plugin_page, views};
@@ -37,7 +37,7 @@ impl inertia::Middleware for HandleInertiaRequests {
         let zone = resolved_zone(request, &cloud).await?;
         let access = zone::access_context_view(&zone.snapshot, &zone.trust);
         let caller = account.as_ref().map(|account| caller(account, &zone));
-        let ai_enabled = crate::ai::settings::load(&cloud).await.enabled;
+        let ai_enabled = acloud_assistant::settings::load(&cloud).await.enabled;
         let password_min_length = acloud_base::passwords::minimum_length();
         let me = me_prop(&cloud, account);
 
@@ -222,7 +222,7 @@ async fn app_badges(
     if served.pages.is_empty() {
         return Ok(none);
     }
-    let runtime = laravel::resolve::<ComponentRuntime>().await?;
+    let runtime = laravel::resolve::<Engine>().await?;
     let counted = async {
         let flight = runtime.flight().await?;
         flight.badges(&caller, only.as_deref()).await
@@ -290,7 +290,7 @@ pub(crate) async fn installed_apps(
     if served.pages.is_empty() {
         return Ok(Vec::new());
     }
-    let runtime = laravel::resolve::<ComponentRuntime>().await?;
+    let runtime = laravel::resolve::<Engine>().await?;
     let flight = match runtime.flight().await {
         Ok(flight) => flight,
         Err(error) => {

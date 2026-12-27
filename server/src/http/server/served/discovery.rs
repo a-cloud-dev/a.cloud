@@ -6,7 +6,7 @@ use acloud_nextcloud::dav::{Claimed, Discovery};
 use axum::http::request::Parts;
 
 use super::Served;
-use crate::services::component_runtime::ComponentRuntime;
+use crate::services::component_runtime::Engine;
 
 impl Discovery for Served {
     fn claims<'a>(&'a self, user: &'a User, parts: &'a Parts) -> Claimed<'a> {
@@ -32,7 +32,7 @@ impl Served {
         let Ok(caller) = self.caller(parts, user.id).await else {
             return Vec::new();
         };
-        let runtime = self.app.resolve::<ComponentRuntime>().await;
+        let runtime = self.app.resolve::<Engine>().await;
         let Ok(flight) = runtime.flight().await else {
             return Vec::new();
         };

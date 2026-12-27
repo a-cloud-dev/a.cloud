@@ -5,7 +5,7 @@ use laravel::prelude::*;
 use crate::http::Result;
 use crate::http::handlers::admin_component_engine;
 use crate::http::handlers::admin_store_registry::store_view;
-use crate::services::component_runtime::ComponentRuntime;
+use crate::services::component_runtime::Engine;
 use crate::support::Account;
 use crate::support::by;
 
@@ -13,12 +13,12 @@ pub(crate) async fn index(
     Authenticated(account): Authenticated<Account>,
     Query(query): Query<admin_component_engine::StoreQuery>,
     cloud: Inject<Cloud>,
-    runtime: Inject<ComponentRuntime>,
+    runtime: Inject<Engine>,
     arrived: Request,
 ) -> Result<Page> {
     let (for_store, for_engine) = (Cloud::clone(&cloud), Cloud::clone(&cloud));
     let operator = by::operator(&account, &arrived);
-    let runtime = ComponentRuntime::clone(&runtime);
+    let runtime = Engine::clone(&runtime);
     Ok(inertia::render(
         "admin/Store",
         props! {
