@@ -71,6 +71,7 @@ test('the keys walk through the tiles, and Tab leaves them', async ({ page }) =>
   await expect(line(page).locator('[tabindex="0"]')).toHaveCount(1)
 
   await page.getByRole('button', { name: 'All templates' }).click()
+  await expect.poll(() => tops(page)).toBeGreaterThan(1)
   await tile(page, 'Blank document').focus()
   await page.keyboard.press('ArrowDown')
   const [first, below] = await Promise.all([tile(page, 'Blank document').boundingBox(), page.locator(':focus').boundingBox()])
