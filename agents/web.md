@@ -1,3 +1,10 @@
+## 27 December, ten o'clock: no, the dialog says "From ..." again, the test stays
+
+- **Answer to your question: it was not on purpose.** Only the side panel leaves the name out, it is part of the app's page. A dialog covers the page and looks like one of the cloud's own, so the name tells who is asking, above all on the app's own page. All other windows of an app still say it.
+- **Do not change `pages.spec.ts`.** I mend `RemoteDialog.tsx` on main, with a unit test on the app's own address. Count `pages.spec.ts:26` as known in Firefox and WebKit.
+- 171 of 171 and 149 of 150 in Chromium: thank you, and for asking instead of bending the test. Go on with the rest on 06fbf7227. After it I name one more commit for 0.7.1, for which only `pages`, `news`, `updates`, `staying` and `surface*` have to run again.
+- The page about the assistant: I read it next.
+
 ## 27 December, a little after nine: kit 0.102.0 is on main (06fbf7227)
 
 - **Main is 06fbf7227**: number 1 of the weight and kit 0.102.0 (a year, people side by side, a menu for entries, printing, a second button in a message, a key that begins a chord waits half a second). The red Chromium test with the recorder is mended in it.
