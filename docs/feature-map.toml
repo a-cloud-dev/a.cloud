@@ -1693,6 +1693,7 @@ tests = [
   "server/resources/e2e-plugins/surface.spec.ts::a form inside a surface answers the Enter key and its button",
   "server/resources/e2e-plugins/surface.spec.ts::a hostile surface reaches neither the cloud nor the network",
   "server/resources/e2e-plugins/surface.spec.ts::the page hands the keyboard over and a click in the surface leads out",
+  "server/resources/e2e-plugins/surface-tempted.spec.ts::a surface that rewrites Function.prototype.call, which also stops the trace recorder, opens nothing and holds no port",
   "server/resources/e2e-plugins/surface.spec.ts::a page that is one surface fills the window at",
   "server/resources/js/ui/dom/frameReach.dom.test.tsx::leaves a field of the page but not the search of the shell",
   "crates/core/tests/component_activation/storage.rs::assets_leave_with_their_version_and_give_their_blobs_back",
