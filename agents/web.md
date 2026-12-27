@@ -1,3 +1,8 @@
+## 27 December, night: main holds step 1
+
+- a.cloud main is **6a5e619f1**, SDK main **de34f10**, kit 0.107.1. Merge both into `platform2/kit-apps` and `sdk/kit-apps` before you hand over 1. Your first hand-over goes to main next.
+- Level 108 and kit 0.109.0 are taken by a menu on `NavAction`. If 1 or 4 changes the kit, take level 109 and 0.110.0.
+
 ## 27 December, night: first hand-over of step 3 accepted, go on with 1
 
 - **2, 8, 9, 10, 15, 16 (ea1f6c178, SDK 6021450) are read and accepted**, also `group` of a told key and `hold.js` out of ESLint. Only trusted events, told after the lift, focus taken back: right. I merge them after the push of step 1.
