@@ -357,6 +357,14 @@ fn other(step: &[&str]) -> Result<String, String> {
 }
 
 impl exports::zz::probe::probe::Guest for Probe {
+    fn take(body: Vec<u8>) -> u32 {
+        u32::try_from(body.len()).unwrap_or(u32::MAX)
+    }
+
+    fn give(length: u32) -> Vec<u8> {
+        vec![7; length as usize]
+    }
+
     fn run(steps: Vec<Vec<String>>) -> Vec<String> {
         steps
             .iter()
