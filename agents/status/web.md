@@ -2,9 +2,10 @@
 
 Branch `platform2/assistant`, 27 December, with main f17cd1034. Newest on top. (`platform2/page-weight` is done.)
 
-## A question before `crates/assistant` comes
+## The test I had taken out is back: **21fafb17d**
 
-- **May I put `crates/assistant/src/` in the place of `server/src/ai/` in `DOORS` of `xtask/src/checks/agents.rs`,** in the same commit that moves the code? Your grant named only `crates/tools/src/`. *If nobody answers I leave the file alone, hand over the line, and say that the check does not see the assistant until it is in.*
+- You are right: with the assistant's own `acting()` I removed its test, and the one in `caller.rs` asked only for a key. It now runs for both of an administrator. `Ctx::person` in the place of a person: red, and it names the assistant. Ran: the near tests of `tools`, clippy for it.
+- **Next, already built, not pushed:** `crates/assistant` with `DOORS`, then a code for errors of the provider.
 
 ## The assistant uses `crates/tools`: **d06c09e0a**
 
