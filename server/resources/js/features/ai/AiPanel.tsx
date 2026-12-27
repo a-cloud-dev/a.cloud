@@ -14,7 +14,7 @@ import { Markdown } from '@/ui/Markdown'
 import { AiBlockView } from './AiBlockView'
 import { detectAiContext } from './context'
 import { aiReducer, INITIAL_AI_STATE, type Entry } from './state'
-import { noticeWords, toldWords } from './told'
+import { faultWords, noticeWords, toldWords } from './told'
 
 function PendingCard({
   action,
@@ -102,7 +102,7 @@ export function AiPanel() {
         dispatch({ type: 'reply', entryId: assistantId, response })
       }
     } catch {
-      dispatch({ type: 'error', message: t('shell.ai.failed') })
+      dispatch({ type: 'error' })
     }
   }
 
@@ -120,7 +120,7 @@ export function AiPanel() {
         blocks: result.blocks,
       })
     } catch {
-      dispatch({ type: 'error', message: t('shell.ai.failed') })
+      dispatch({ type: 'error' })
     }
   }
 
@@ -208,7 +208,7 @@ export function AiPanel() {
             {t('shell.ai.thinking')}
           </div>
         ) : null}
-        {state.error ? <Callout tone="warning">{state.error}</Callout> : null}
+        {state.error ? <Callout tone="warning">{state.error === 'failed' ? t('shell.ai.failed') : faultWords(t, state.error)}</Callout> : null}
       </div>
       <div className="flex items-end gap-1 border-t border-border bg-background p-2">
         <AutoTextarea

@@ -8,7 +8,7 @@ use acloud_core::Cloud;
 use axum::Extension;
 use laravel::http::sse::EventStream;
 use laravel::prelude::*;
-use serde_json::Value;
+use serde_json::{Value, json};
 
 use crate::http::middleware::zone::ResolvedZone;
 use crate::http::{Failure, Result};
@@ -131,7 +131,7 @@ pub async fn chat(
     let req = to_chat_request(input);
     let answer = acloud_assistant::run_chat(&env, &loaded, &req)
         .await
-        .map_err(|error| laravel::abort_with(502, error))?;
+        .map_err(|fault| laravel::abort_with(502, json!(fault).to_string()))?;
     Ok(Json(answer))
 }
 

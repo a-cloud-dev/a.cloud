@@ -1123,7 +1123,7 @@ area = "home"
 title = "Built-in context-aware AI assistant with multi-provider tool calling, slide previews, Drive photo insertion, and 1-click write confirmation"
 status = "done"
 endpoints = ["GET /ai/status", "POST /ai/chat", "POST /ai/confirm"]
-tests = ["server/tests/assistant.rs::the_provider_of_the_model_gets_the_name_of_a_file_and_none_of_its_text", "server/tests/assistant.rs::the_name_of_the_open_file_reaches_the_model_inside_a_fence", "server/tests/assistant.rs::what_the_assistant_says_itself_comes_as_a_code", "server/resources/js/features/ai/told.test.ts::what the assistant did is told in the language of the person", "crates/tools/tests/fence.rs::no_tool_lets_a_person_reach_what_belongs_to_another", "server/tests/ai.rs::ai_is_off_by_default_and_admin_can_configure_provider_and_restrictions"]
+tests = ["server/tests/assistant.rs::the_provider_of_the_model_gets_the_name_of_a_file_and_none_of_its_text", "server/tests/assistant.rs::the_name_of_the_open_file_reaches_the_model_inside_a_fence", "server/tests/assistant.rs::what_the_assistant_says_itself_comes_as_a_code", "server/tests/assistant.rs::an_error_of_the_provider_reaches_the_page_as_a_code_and_never_as_its_text", "crates/assistant/src/vendor.rs::every_provider_asks_for_a_tool_in_its_own_way_and_means_the_same", "server/resources/js/features/ai/told.test.ts::what the assistant did is told in the language of the person", "crates/tools/tests/fence.rs::no_tool_lets_a_person_reach_what_belongs_to_another", "server/tests/ai.rs::ai_is_off_by_default_and_admin_can_configure_provider_and_restrictions"]
 [feature.ui]
 route = "/home"
 control = "AI Assistant tab and Sparkles toggle in the suite bar"

@@ -1,4 +1,4 @@
-import type { AiBlock, AiChatResponse, AiImageAttachment, AiNotice, AiPendingAction, AiStreamEvent, AiTold, AiToolTrace } from '@/types/api'
+import type { AiFault, AiBlock, AiChatResponse, AiImageAttachment, AiNotice, AiPendingAction, AiStreamEvent, AiTold, AiToolTrace } from '@/types/api'
 
 export type Entry = {
   id: string
@@ -16,7 +16,7 @@ type State = {
   draft: string
   busy: boolean
   confirming: string | null
-  error: string | null
+  error: AiFault | 'failed' | null
   entries: readonly Entry[]
 }
 
@@ -25,7 +25,7 @@ type Action =
   | { type: 'send'; userEntry: Entry; assistantEntry: Entry }
   | { type: 'streamEvent'; entryId: string; event: AiStreamEvent }
   | { type: 'reply'; entryId: string; response: AiChatResponse }
-  | { type: 'error'; message: string }
+  | { type: 'error' }
   | { type: 'confirmStart'; token: string }
   | { type: 'confirmDone'; entryId: string; token: string; ok: boolean; told: AiTold; images: readonly AiImageAttachment[]; blocks: readonly AiBlock[] }
   | { type: 'clear' }
@@ -63,7 +63,7 @@ function applyStreamEvent(state: State, entryId: string, event: AiStreamEvent): 
         })),
       }
     case 'error':
-      return { ...state, busy: false, error: event.message }
+      return { ...state, busy: false, error: event.fault }
   }
 }
 
@@ -90,7 +90,7 @@ export function aiReducer(state: State, action: Action): State {
         })),
       }
     case 'error':
-      return { ...state, busy: false, confirming: null, error: action.message }
+      return { ...state, busy: false, confirming: null, error: 'failed' }
     case 'confirmStart':
       return { ...state, confirming: action.token, error: null }
     case 'confirmDone':

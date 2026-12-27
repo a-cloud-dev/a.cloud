@@ -1,138 +1,78 @@
-use acloud_api::{AiProviderKind, AiTestResult};
-use acloud_outbound::Client;
-use reqwest::Method;
+use acloud_api::{AiFault, AiProviderKind, AiTestResult};
+use reqwest::{Method, RequestBuilder};
 
-use crate::providers::{MAX_PROBE_BYTES, client_for, send_json_capped};
-use crate::settings::{StoredAiSettings, validate_endpoint};
+use crate::providers::{MAX_PROBE_BYTES, Service};
+use crate::settings::StoredAiSettings;
 
-struct ProbeSpec {
-    url: String,
-    list_key: &'static str,
-    field_key: &'static str,
-    strip_prefix: &'static str,
-    label: &'static str,
-    limit: usize,
+const MOST_MODELS: usize = 50;
+
+struct Probe {
+    path: &'static str,
+    list: &'static str,
+    name: &'static str,
+    prefix: &'static str,
 }
 
-fn fail(message: String) -> AiTestResult {
-    AiTestResult {
-        ok: false,
-        message,
-        models: Vec::new(),
+const fn probe_of(provider: AiProviderKind) -> Probe {
+    let (path, list, name, prefix) = match provider {
+        AiProviderKind::Ollama | AiProviderKind::OllamaCloud => ("/api/tags", "models", "name", ""),
+        AiProviderKind::OpenAi => ("/models", "data", "id", ""),
+        AiProviderKind::Anthropic => ("/v1/models", "data", "id", ""),
+        AiProviderKind::Gemini => ("/v1beta/models", "models", "name", "models/"),
+    };
+    Probe {
+        path,
+        list,
+        name,
+        prefix,
     }
 }
 
-pub async fn test_connection(settings: &StoredAiSettings, key: Option<&str>) -> AiTestResult {
-    let client = match client_for(settings.provider) {
-        Ok(client) => client,
-        Err(error) => return fail(error),
-    };
-    let base = match validate_endpoint(settings.provider, &settings.endpoint) {
-        Ok(base) => base,
-        Err(error) => return fail(error),
-    };
-    let (req, spec) = match build_probe(client, settings.provider, &base, key) {
-        Ok(pair) => pair,
-        Err(message) => return fail(message),
-    };
-    match send_json_capped(req, MAX_PROBE_BYTES, spec.label).await {
-        Ok(body) => {
-            let models = body[spec.list_key]
-                .as_array()
-                .map(|arr| {
-                    arr.iter()
-                        .filter_map(|item| item[spec.field_key].as_str())
-                        .map(|name| name.trim_start_matches(spec.strip_prefix).to_owned())
-                        .take(spec.limit)
-                        .collect()
-                })
-                .unwrap_or_default();
-            AiTestResult {
-                ok: true,
-                message: format!("Connected to {}", spec.label),
-                models,
+fn with_key(
+    request: RequestBuilder,
+    provider: AiProviderKind,
+    key: Option<&str>,
+) -> Result<RequestBuilder, AiFault> {
+    let needed = || key.ok_or(AiFault::KeyMissing);
+    Ok(match provider {
+        AiProviderKind::Anthropic => request
+            .header("x-api-key", needed()?)
+            .header("anthropic-version", "2023-06-01"),
+        AiProviderKind::Gemini => request.header("x-goog-api-key", needed()?),
+        AiProviderKind::Ollama | AiProviderKind::OllamaCloud | AiProviderKind::OpenAi => {
+            match key {
+                Some(key) => request.bearer_auth(key),
+                None => request,
             }
         }
-        Err(error) => fail(error),
-    }
-}
-
-fn get(client: &Client, url: &str) -> Result<reqwest::RequestBuilder, String> {
-    client
-        .request(Method::GET, url)
-        .map_err(|error| error.to_string())
-}
-
-fn bearer_get(
-    client: &Client,
-    url: &str,
-    key: Option<&str>,
-) -> Result<reqwest::RequestBuilder, String> {
-    let req = get(client, url)?;
-    Ok(match key {
-        Some(token) => req.bearer_auth(token),
-        None => req,
     })
 }
 
-fn build_probe(
-    client: &Client,
-    provider: AiProviderKind,
-    base: &str,
-    key: Option<&str>,
-) -> Result<(reqwest::RequestBuilder, ProbeSpec), String> {
-    match provider {
-        AiProviderKind::Ollama | AiProviderKind::OllamaCloud => {
-            let spec = ProbeSpec {
-                url: format!("{base}/api/tags"),
-                list_key: "models",
-                field_key: "name",
-                strip_prefix: "",
-                label: "Ollama",
-                limit: 50,
-            };
-            Ok((bearer_get(client, &spec.url, key)?, spec))
-        }
-        AiProviderKind::OpenAi => {
-            let spec = ProbeSpec {
-                url: format!("{base}/models"),
-                list_key: "data",
-                field_key: "id",
-                strip_prefix: "",
-                label: "OpenAI-compatible API",
-                limit: 50,
-            };
-            Ok((bearer_get(client, &spec.url, key)?, spec))
-        }
-        AiProviderKind::Anthropic => {
-            let token = key.ok_or_else(|| "API key is required for Anthropic".to_owned())?;
-            let spec = ProbeSpec {
-                url: format!("{base}/v1/models"),
-                list_key: "data",
-                field_key: "id",
-                strip_prefix: "",
-                label: "Anthropic",
-                limit: 40,
-            };
-            let req = get(client, &spec.url)?
-                .header("x-api-key", token)
-                .header("anthropic-version", "2023-06-01");
-            Ok((req, spec))
-        }
-        AiProviderKind::Gemini => {
-            let token = key.ok_or_else(|| "API key is required for Gemini".to_owned())?;
-            let spec = ProbeSpec {
-                url: format!("{base}/v1beta/models"),
-                list_key: "models",
-                field_key: "name",
-                strip_prefix: "models/",
-                label: "Gemini",
-                limit: 40,
-            };
-            Ok((
-                get(client, &spec.url)?.header("x-goog-api-key", token),
-                spec,
-            ))
-        }
+async fn models(settings: &StoredAiSettings, key: Option<&str>) -> Result<Vec<String>, AiFault> {
+    let service = Service::of(settings)?;
+    let probe = probe_of(settings.provider);
+    let request = service.request(Method::GET, probe.path)?;
+    let request = with_key(request, settings.provider, key)?;
+    let answer = service.answer(request, MAX_PROBE_BYTES).await?;
+    let listed = answer[probe.list].as_array().map(Vec::as_slice);
+    Ok(listed
+        .unwrap_or_default()
+        .iter()
+        .filter_map(|item| item[probe.name].as_str())
+        .map(|name| name.trim_start_matches(probe.prefix).to_owned())
+        .take(MOST_MODELS)
+        .collect())
+}
+
+pub async fn test_connection(settings: &StoredAiSettings, key: Option<&str>) -> AiTestResult {
+    match models(settings, key).await {
+        Ok(models) => AiTestResult {
+            fault: None,
+            models,
+        },
+        Err(fault) => AiTestResult {
+            fault: Some(fault),
+            models: Vec::new(),
+        },
     }
 }

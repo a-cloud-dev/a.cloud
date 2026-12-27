@@ -1,13 +1,11 @@
+use acloud_api::AiFault;
+use reqwest::Method;
 use serde_json::{Value, json};
 
-use crate::providers::{
-    CallCtx, LlmMessage, LlmReply, LlmToolCall, MAX_COMPLETION_BYTES, send_json_capped,
-};
+use crate::providers::{CallCtx, LlmMessage, LlmReply, LlmToolCall, MAX_COMPLETION_BYTES};
 
-pub(crate) async fn call_anthropic(ctx: &CallCtx<'_>) -> Result<LlmReply, String> {
-    let token = ctx
-        .key
-        .ok_or_else(|| "Anthropic API key is missing".to_owned())?;
+pub(crate) async fn call_anthropic(ctx: &CallCtx<'_>) -> Result<LlmReply, AiFault> {
+    let token = ctx.key.ok_or(AiFault::KeyMissing)?;
     let wire: Vec<Value> = ctx.messages.iter().map(anthropic_message).collect();
     let specs: Vec<Value> = ctx
         .tools
@@ -24,13 +22,12 @@ pub(crate) async fn call_anthropic(ctx: &CallCtx<'_>) -> Result<LlmReply, String
         "tools": specs,
     });
     let req = ctx
-        .client
-        .request(reqwest::Method::POST, &format!("{}/v1/messages", ctx.base))
-        .map_err(|error| error.to_string())?
+        .service
+        .request(Method::POST, "/v1/messages")?
         .header("x-api-key", token)
         .header("anthropic-version", "2023-06-01")
         .json(&body);
-    let parsed = send_json_capped(req, MAX_COMPLETION_BYTES, "Anthropic").await?;
+    let parsed = ctx.service.answer(req, MAX_COMPLETION_BYTES).await?;
     Ok(parse_anthropic_reply(&parsed))
 }
 
@@ -93,10 +90,8 @@ fn parse_anthropic_reply(parsed: &Value) -> LlmReply {
     LlmReply { text, tool_calls }
 }
 
-pub(crate) async fn call_gemini(ctx: &CallCtx<'_>) -> Result<LlmReply, String> {
-    let token = ctx
-        .key
-        .ok_or_else(|| "Gemini API key is missing".to_owned())?;
+pub(crate) async fn call_gemini(ctx: &CallCtx<'_>) -> Result<LlmReply, AiFault> {
+    let token = ctx.key.ok_or(AiFault::KeyMissing)?;
     let contents: Vec<Value> = ctx.messages.iter().map(gemini_content).collect();
     let declarations: Vec<Value> = ctx
         .tools
@@ -109,15 +104,14 @@ pub(crate) async fn call_gemini(ctx: &CallCtx<'_>) -> Result<LlmReply, String> {
         "tools": [{"functionDeclarations": declarations}],
     });
     let req = ctx
-        .client
+        .service
         .request(
-            reqwest::Method::POST,
-            &format!("{}/v1beta/models/{}:generateContent", ctx.base, ctx.model),
-        )
-        .map_err(|error| error.to_string())?
+            Method::POST,
+            &format!("/v1beta/models/{}:generateContent", ctx.model),
+        )?
         .header("x-goog-api-key", token)
         .json(&body);
-    let parsed = send_json_capped(req, MAX_COMPLETION_BYTES, "Gemini").await?;
+    let parsed = ctx.service.answer(req, MAX_COMPLETION_BYTES).await?;
     Ok(parse_gemini_reply(&parsed))
 }
 

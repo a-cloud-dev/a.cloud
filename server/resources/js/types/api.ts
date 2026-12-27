@@ -78,6 +78,8 @@ export type AiContext = { app: string, path: string, title: string | null, fileI
 
 export type AiEntityCard = { entityKind: string, id: string, title: string, subtitle: string | null, status: string | null, tone: string | null, href: string | null, meta: Array<AiMetaPair>, actions: Array<AiBlockAction>, };
 
+export type AiFault = "key_missing" | "key_refused" | "model_unknown" | "too_many" | "address_refused" | "unreachable" | "unreadable" | "provider_failed";
+
 export type AiHistoryItem = { role: string, content: string, };
 
 export type AiImageAttachment = { label: string, dataUrl: string, };
@@ -94,9 +96,9 @@ export type AiPublicStatus = { enabled: boolean, provider: AiProviderKind, model
 
 export type AiSettingsView = { enabled: boolean, provider: AiProviderKind, endpoint: string, model: string, hasApiKey: boolean, confirmation: AiConfirmationPolicy, disabledApps: Array<string>, allowExternalMcp: boolean, maxSteps: number, };
 
-export type AiStreamEvent = { "event": "delta", text: string, } | { "event": "trace", trace: AiToolTrace, } | { "event": "block", block: AiBlock, } | { "event": "pending", action: AiPendingAction, } | { "event": "image", image: AiImageAttachment, } | { "event": "done", response: AiChatResponse, } | { "event": "error", message: string, };
+export type AiStreamEvent = { "event": "delta", text: string, } | { "event": "trace", trace: AiToolTrace, } | { "event": "block", block: AiBlock, } | { "event": "pending", action: AiPendingAction, } | { "event": "image", image: AiImageAttachment, } | { "event": "done", response: AiChatResponse, } | { "event": "error", fault: AiFault, };
 
-export type AiTestResult = { ok: boolean, message: string, models: Array<string>, };
+export type AiTestResult = { fault: AiFault | null, models: Array<string>, };
 
 export type AiTold = { "kind": "hits", count: number, query: string, } | { "kind": "photos", count: number, } | { "kind": "drawn", title: string, } | { "kind": "cancelled" } | { "kind": "not_allowed" } | { "kind": "not_understood" } | { "kind": "failed" };
 

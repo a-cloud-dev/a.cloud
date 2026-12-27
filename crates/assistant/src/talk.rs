@@ -1,6 +1,6 @@
 use acloud_api::{
     AiBlock, AiChatRequest, AiChatResponse, AiConfirmResponse, AiConfirmationPolicy, AiContext,
-    AiImageAttachment, AiNotice, AiPendingAction, AiStreamEvent, AiTold, AiToolTrace,
+    AiFault, AiImageAttachment, AiNotice, AiPendingAction, AiStreamEvent, AiTold, AiToolTrace,
 };
 use acloud_core::hidden::without_hidden;
 use acloud_tools::{Refused, untrusted};
@@ -243,7 +243,7 @@ pub async fn run_chat(
     env: &Env<'_>,
     settings: &StoredAiSettings,
     request: &AiChatRequest,
-) -> Result<AiChatResponse, String> {
+) -> Result<AiChatResponse, AiFault> {
     run_chat_inner(env, settings, request, None).await
 }
 
@@ -265,8 +265,8 @@ pub async fn run_chat_stream(
             }
             emit(Some(&sink), AiStreamEvent::Done { response });
         }
-        Err(message) => {
-            emit(Some(&sink), AiStreamEvent::Error { message });
+        Err(fault) => {
+            emit(Some(&sink), AiStreamEvent::Error { fault });
         }
     }
 }
@@ -287,7 +287,7 @@ async fn run_chat_inner(
     settings: &StoredAiSettings,
     request: &AiChatRequest,
     sink: Option<&UnboundedSender<AiStreamEvent>>,
-) -> Result<AiChatResponse, String> {
+) -> Result<AiChatResponse, AiFault> {
     let specs = allowed_specs(env, settings).await;
     let system = build_system_prompt(env.person.name, &request.context);
     let mut history = initial_history(&request.messages);

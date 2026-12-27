@@ -15,6 +15,7 @@ use crate::support;
 struct Model {
     wants: Value,
     stops: bool,
+    fails: Option<(axum::http::StatusCode, &'static str)>,
     heard: Arc<Mutex<Vec<Value>>>,
 }
 
@@ -23,6 +24,7 @@ impl Model {
         Self {
             wants: json!([{"function": {"name": tool, "arguments": arguments}}]),
             stops: true,
+            fails: None,
             heard: Arc::default(),
         }
     }
@@ -40,14 +42,24 @@ impl Model {
         Value::Array(self.heard.lock().expect("the talk").clone()).to_string()
     }
 
+    fn reply(&self, asked: Option<Value>) -> (axum::http::StatusCode, String) {
+        if let Some((status, text)) = self.fails {
+            return (status, text.to_owned());
+        }
+        let said = asked.map_or_else(|| json!({"models": []}), |asked| self.answer(asked));
+        (axum::http::StatusCode::OK, said.to_string())
+    }
+
     async fn serve(&self) -> String {
-        let model = self.clone();
-        let answer =
-            |axum::Json(asked): axum::Json<Value>| async move { axum::Json(model.answer(asked)) };
+        let (talking, listing) = (self.clone(), self.clone());
+        let talk = async move |axum::Json(asked): axum::Json<Value>| talking.reply(Some(asked));
+        let list = async move || listing.reply(None);
         let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await;
         let listener = listener.expect("listener");
         let address = listener.local_addr().expect("address");
-        let router = axum::Router::new().route("/api/chat", axum::routing::post(answer));
+        let router = axum::Router::new()
+            .route("/api/chat", axum::routing::post(talk))
+            .route("/api/tags", axum::routing::get(list));
         tokio::spawn(async move { axum::serve(listener, router).await });
         format!("http://{address}")
     }
@@ -212,5 +224,53 @@ async fn a_step_that_waits_for_a_yes_says_so_as_a_code(app: Application) {
     assert_eq!(
         refused.assert_ok().json()["told"],
         json!({"kind": "cancelled"})
+    );
+}
+
+#[laravel::test(app = support::app)]
+async fn an_error_of_the_provider_reaches_the_page_as_a_code_and_never_as_its_text(
+    app: Application,
+) {
+    let person = support::member(&app, "alice", false).await;
+    let model = Model {
+        fails: Some((
+            axum::http::StatusCode::UNAUTHORIZED,
+            "wrong key sk-abc for http://10.0.0.5",
+        )),
+        ..Model::that_wants("find_photos", json!({}))
+    };
+    let admin = model.is_used_by(&app, "write_only").await;
+    let request = json!({
+        "messages": [{"role": "user", "content": "please"}],
+        "context": {"app": "files", "path": "/files"},
+    });
+    let streamed = app.post("/ai/chat/stream").acting_as(&person);
+    let streamed = streamed.json(request.clone()).await.text();
+    assert!(streamed.contains("key_refused"), "{streamed}");
+    let whole = app.post("/ai/chat").acting_as(&person).json(request).await;
+    for page in [streamed, whole.text()] {
+        assert!(
+            !page.contains("sk-abc") && !page.contains("10.0.0.5"),
+            "{page}"
+        );
+    }
+
+    let probe = app
+        .post("/admin/ai/test")
+        .acting_as(&admin)
+        .from("/admin/ai")
+        .json(json!({}))
+        .header("accept", support::VISIT)
+        .await;
+    let page = app
+        .get("/admin/ai")
+        .acting_as(&admin)
+        .with_cookies_from(&probe)
+        .await;
+    page.assert_inertia().has_flash("aiTest.fault");
+    let page = page.text();
+    assert!(
+        !page.contains("sk-abc") && !page.contains("10.0.0.5"),
+        "{page}"
     );
 }

@@ -1,4 +1,4 @@
-import type { AiNotice, AiTold } from '@/types/api'
+import type { AiFault, AiNotice, AiTold } from '@/types/api'
 import type { Translator } from '@/i18n'
 
 export function toldWords(t: Translator, told: AiTold): string {
@@ -18,6 +18,10 @@ export function toldWords(t: Translator, told: AiTold): string {
     case 'failed':
       return t('shell.ai.told.failed')
   }
+}
+
+export function faultWords(t: Translator, fault: AiFault): string {
+  return t(`shell.ai.fault.${fault}`)
 }
 
 export function noticeWords(t: Translator, notice: AiNotice): string {

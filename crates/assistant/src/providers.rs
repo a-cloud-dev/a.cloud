@@ -2,10 +2,12 @@ use std::borrow::Cow;
 use std::sync::LazyLock;
 use std::time::Duration;
 
-use acloud_api::AiProviderKind;
+use acloud_api::{AiFault, AiProviderKind};
 use acloud_outbound::{Client, Policy, Settings};
+use reqwest::{Method, RequestBuilder};
 use serde_json::{Value, json};
 
+use crate::fault::{logged, of_answer};
 use crate::settings::{StoredAiSettings, may_stand_inside, validate_endpoint, validate_model};
 use crate::vendor::{call_anthropic, call_gemini};
 
@@ -65,8 +67,7 @@ pub struct LlmReply {
 }
 
 pub(crate) struct CallCtx<'a> {
-    pub client: &'a Client,
-    pub base: &'a str,
+    pub service: Service,
     pub key: Option<&'a str>,
     pub model: &'a str,
     pub system: &'a str,
@@ -74,47 +75,74 @@ pub(crate) struct CallCtx<'a> {
     pub tools: &'a [ToolSpec],
 }
 
-pub(crate) fn client_for(provider: AiProviderKind) -> Result<&'static Client, String> {
-    let slot = if may_stand_inside(provider) {
-        &*LOCAL_CLIENT
-    } else {
-        &*PUBLIC_CLIENT
-    };
-    slot.as_ref().map_err(Clone::clone)
+pub(crate) struct Service {
+    pub client: &'static Client,
+    pub base: String,
+    pub name: &'static str,
 }
 
-pub(crate) async fn read_capped_bytes(
-    mut response: reqwest::Response,
-    limit: usize,
-) -> Result<Vec<u8>, String> {
-    let mut out = Vec::new();
-    while let Some(chunk) = response.chunk().await.map_err(|e| e.to_string())? {
-        if out.len().saturating_add(chunk.len()) > limit {
-            return Err("provider response exceeded size limit".to_owned());
+const fn name_of(provider: AiProviderKind) -> &'static str {
+    match provider {
+        AiProviderKind::Ollama | AiProviderKind::OllamaCloud => "Ollama",
+        AiProviderKind::OpenAi => "OpenAI",
+        AiProviderKind::Anthropic => "Anthropic",
+        AiProviderKind::Gemini => "Gemini",
+    }
+}
+
+impl Service {
+    pub(crate) fn of(settings: &StoredAiSettings) -> Result<Self, AiFault> {
+        let name = name_of(settings.provider);
+        let slot = if may_stand_inside(settings.provider) {
+            &*LOCAL_CLIENT
+        } else {
+            &*PUBLIC_CLIENT
+        };
+        let client = slot
+            .as_ref()
+            .map_err(|error| logged(AiFault::Unreachable, name, error))?;
+        let base = validate_endpoint(settings.provider, &settings.endpoint)
+            .map_err(|error| logged(AiFault::AddressRefused, name, error))?;
+        Ok(Self { client, base, name })
+    }
+
+    pub(crate) fn request(&self, method: Method, path: &str) -> Result<RequestBuilder, AiFault> {
+        self.client
+            .request(method, &format!("{}{path}", self.base))
+            .map_err(|error| logged(AiFault::AddressRefused, self.name, error))
+    }
+
+    pub(crate) async fn answer(
+        &self,
+        request: RequestBuilder,
+        limit: usize,
+    ) -> Result<Value, AiFault> {
+        let lost = |error| logged(AiFault::Unreachable, self.name, error);
+        let mut response = request.send().await.map_err(lost)?;
+        let status = response.status();
+        let mut bytes = Vec::new();
+        while let Some(chunk) = response.chunk().await.map_err(lost)? {
+            if bytes.len().saturating_add(chunk.len()) > limit {
+                return Err(logged(AiFault::Unreadable, self.name, "too long an answer"));
+            }
+            bytes.extend_from_slice(&chunk);
         }
-        out.extend_from_slice(&chunk);
+        if !status.is_success() {
+            let raw = String::from_utf8_lossy(&bytes);
+            let start: String = raw
+                .chars()
+                .filter(|ch| !ch.is_control())
+                .take(MAX_ERROR_CHARS)
+                .collect();
+            return Err(logged(
+                of_answer(status),
+                self.name,
+                format!("{status}: {start}"),
+            ));
+        }
+        serde_json::from_slice(&bytes)
+            .map_err(|error| logged(AiFault::Unreadable, self.name, error))
     }
-    Ok(out)
-}
-
-pub(crate) async fn send_json_capped(
-    request: reqwest::RequestBuilder,
-    limit: usize,
-    provider: &str,
-) -> Result<Value, String> {
-    let response = request.send().await.map_err(|e| e.to_string())?;
-    let status = response.status();
-    let bytes = read_capped_bytes(response, limit).await?;
-    if !status.is_success() {
-        let raw = String::from_utf8_lossy(&bytes);
-        let snippet: String = raw
-            .chars()
-            .filter(|ch| !ch.is_control())
-            .take(MAX_ERROR_CHARS)
-            .collect();
-        return Err(format!("{provider} error {status}: {snippet}"));
-    }
-    serde_json::from_slice(&bytes).map_err(|e| e.to_string())
 }
 
 pub async fn complete(
@@ -123,13 +151,12 @@ pub async fn complete(
     system: &str,
     messages: &[LlmMessage],
     tools: &[ToolSpec],
-) -> Result<LlmReply, String> {
-    let client = client_for(settings.provider)?;
-    let base = validate_endpoint(settings.provider, &settings.endpoint)?;
-    let model = validate_model(&settings.model)?;
+) -> Result<LlmReply, AiFault> {
+    let service = Service::of(settings)?;
+    let model = validate_model(&settings.model)
+        .map_err(|error| logged(AiFault::ModelUnknown, service.name, error))?;
     let ctx = CallCtx {
-        client,
-        base: &base,
+        service,
         key,
         model: &model,
         system,
@@ -160,7 +187,7 @@ fn openai_tools(tools: &[ToolSpec]) -> Vec<Value> {
         .collect()
 }
 
-async fn call_ollama(ctx: &CallCtx<'_>) -> Result<LlmReply, String> {
+async fn call_ollama(ctx: &CallCtx<'_>) -> Result<LlmReply, AiFault> {
     let mut wire = vec![json!({"role": "system", "content": ctx.system})];
     for msg in ctx.messages {
         let mut entry = json!({"role": msg.role, "content": msg.content});
@@ -183,15 +210,11 @@ async fn call_ollama(ctx: &CallCtx<'_>) -> Result<LlmReply, String> {
         "tools": openai_tools(ctx.tools),
         "stream": false,
     });
-    let mut req = ctx
-        .client
-        .request(reqwest::Method::POST, &format!("{}/api/chat", ctx.base))
-        .map_err(|error| error.to_string())?
-        .json(&body);
+    let mut req = ctx.service.request(Method::POST, "/api/chat")?.json(&body);
     if let Some(token) = ctx.key {
         req = req.bearer_auth(token);
     }
-    let parsed = send_json_capped(req, MAX_COMPLETION_BYTES, "Ollama").await?;
+    let parsed = ctx.service.answer(req, MAX_COMPLETION_BYTES).await?;
     let msg = &parsed["message"];
     Ok(LlmReply {
         text: msg["content"].as_str().unwrap_or_default().to_owned(),
@@ -225,7 +248,7 @@ pub(crate) fn parse_calls(value: &Value) -> Vec<LlmToolCall> {
         .unwrap_or_default()
 }
 
-async fn call_openai(ctx: &CallCtx<'_>) -> Result<LlmReply, String> {
+async fn call_openai(ctx: &CallCtx<'_>) -> Result<LlmReply, AiFault> {
     let mut wire = vec![json!({"role": "system", "content": ctx.system})];
     for msg in ctx.messages {
         if msg.role == "tool" {
@@ -253,17 +276,13 @@ async fn call_openai(ctx: &CallCtx<'_>) -> Result<LlmReply, String> {
     }
     let body = json!({"model": ctx.model, "messages": wire, "tools": openai_tools(ctx.tools)});
     let mut req = ctx
-        .client
-        .request(
-            reqwest::Method::POST,
-            &format!("{}/chat/completions", ctx.base),
-        )
-        .map_err(|error| error.to_string())?
+        .service
+        .request(Method::POST, "/chat/completions")?
         .json(&body);
     if let Some(token) = ctx.key {
         req = req.bearer_auth(token);
     }
-    let parsed = send_json_capped(req, MAX_COMPLETION_BYTES, "OpenAI").await?;
+    let parsed = ctx.service.answer(req, MAX_COMPLETION_BYTES).await?;
     let msg = &parsed["choices"][0]["message"];
     Ok(LlmReply {
         text: msg["content"].as_str().unwrap_or_default().to_owned(),

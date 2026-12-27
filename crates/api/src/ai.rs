@@ -280,14 +280,27 @@ pub enum AiStreamEvent {
     Pending { action: AiPendingAction },
     Image { image: AiImageAttachment },
     Done { response: AiChatResponse },
-    Error { message: String },
+    Error { fault: AiFault },
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize, TS)]
+#[ts(export, export_to = "api.ts")]
+#[serde(rename_all = "snake_case")]
+pub enum AiFault {
+    KeyMissing,
+    KeyRefused,
+    ModelUnknown,
+    TooMany,
+    AddressRefused,
+    Unreachable,
+    Unreadable,
+    ProviderFailed,
 }
 
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize, TS)]
 #[ts(export, export_to = "api.ts")]
 #[serde(rename_all = "camelCase")]
 pub struct AiTestResult {
-    pub ok: bool,
-    pub message: String,
+    pub fault: Option<AiFault>,
     pub models: Vec<String>,
 }
