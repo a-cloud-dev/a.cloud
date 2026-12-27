@@ -7,6 +7,7 @@ use crate::files::watch::CHOOSE;
 use crate::files::{FileAccess, refused};
 use acloud_base::only;
 use acloud_base::secret::unix_now;
+use acloud_core::capabilities::covering::files_open_from;
 use acloud_core::iam::Iam;
 use acloud_files::{Clash, Entry, Permissions, Which, create_folders, find};
 use acloud_rights::{Error as CapabilityError, Result as CapabilityResult, audit};
@@ -67,6 +68,11 @@ async fn record_gift(
     Ok(given)
 }
 
+const fn may_be_given(entry: &Entry, by_opening: bool) -> bool {
+    let is_folder_opened = by_opening && entry.node.is_dir;
+    entry.node.parent_id.is_some() && entry.node.trashed_at.is_none() && !is_folder_opened
+}
+
 #[derive(Debug, Clone, Copy)]
 pub struct Giving<'a> {
     pub scope: &'a str,
@@ -118,6 +124,27 @@ impl FileGifts {
         let holder = (by.tenant, by.plugin);
         let access = self.access.access_of(holder, Some(by.person), node).await?;
         Ok(access.entry)
+    }
+
+    pub async fn unopened(
+        &self,
+        by: Giving<'_>,
+        zone: &str,
+        node: i64,
+    ) -> CapabilityResult<Option<Entry>> {
+        let is_open = {
+            let mut c = self.access.db.acquire().await?;
+            files_open_from(&mut c, zone).await.map_err(refused)?
+        };
+        let holder = (by.tenant, by.plugin);
+        match self.access.access_of(holder, Some(by.person), node).await {
+            Err(CapabilityError::NotFound) => {}
+            Err(error) => return Err(error),
+            Ok(_) => return Ok(None),
+        }
+        let seen = self.access.seen(by.person, &[node]).await?;
+        let found = seen.into_iter().find(|entry| may_be_given(entry, true));
+        Ok(found.filter(|_| is_open))
     }
 
     pub async fn give_chosen(
@@ -177,8 +204,7 @@ impl FileGifts {
         let found = find(&mut c, &ctx, Which::Ids(&[wanted.node])).await;
         drop(c);
         let entry = found.and_then(only).map_err(refused)?;
-        let is_folder_opened = by_opening && entry.node.is_dir;
-        if entry.node.parent_id.is_none() || entry.node.trashed_at.is_some() || is_folder_opened {
+        if !may_be_given(&entry, by_opening) {
             return Err(CapabilityError::Denied);
         }
         let can_change = entry.permissions.allows(Permissions::UPDATE)

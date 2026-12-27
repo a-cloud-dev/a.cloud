@@ -88,6 +88,10 @@ describe('what a wiki page shows', () => {
 
   test('the added and removed words, named for screen readers', async () => {
     const { container } = await draw([one('Diff', { label: 'Changes', before: 'pier closed', after: 'pier open' })])
+    await vi.waitFor(async () => {
+      await act(async () => undefined)
+      if (!container.querySelector('ins')) throw new Error('not drawn yet')
+    })
 
     expect([container.querySelector('del')?.textContent, container.querySelector('ins')?.textContent]).toEqual(['Removed: closed', 'Added: open'])
   })

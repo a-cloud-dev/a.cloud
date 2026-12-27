@@ -12,9 +12,9 @@ const nodes: WireNode[] = [
 ]
 
 async function start() {
-  let hear: Parameters<Awaited<ReturnType<Load>>>[0] | undefined
+  let hear: Parameters<Load>[1] | undefined
   const posted: HostMessage[] = []
-  const load: Load = async () => (listener) => {
+  const load: Load = (_plugin, listener) => {
     hear = listener
     return { post: (message) => posted.push(message), destroy: () => undefined }
   }

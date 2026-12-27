@@ -11,6 +11,8 @@ export const deFiles: Record<keyof typeof enFiles, string> = {
   'files.action.open': 'Öffnen',
   'files.action.openWith': 'Öffnen mit…',
   'files.action.preview': 'Vorschau',
+  'files.unopened.title': '{name} mit {app} öffnen',
+  'files.unopened.body': '{app} bekommt nur diese eine Datei.',
   'files.openWith.title': '{name} öffnen mit',
   'files.openWith.apps': 'Apps',
   'files.openWith.always': 'Diese App immer für .{extension}-Dateien verwenden',

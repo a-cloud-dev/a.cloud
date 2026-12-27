@@ -68,6 +68,7 @@ export const AUDIT_ACTIONS = [
   'admin.network.open',
   'admin.search.backfill',
   'admin.registry.add',
+  'admin.registry.move',
   'admin.registry.sync',
   'admin.registry.trust',
   'admin.app.install',

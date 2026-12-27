@@ -21,7 +21,8 @@ export const navigate = (url: string, { method, data, only, files, background, d
       preserveScroll: true,
       preserveUrl: download !== undefined,
       onSuccess: ({ props }) => {
-        if (give) errors = give(fileAddress(filesOf(props.files), download))
+        if ('unopened' in props) errors = { visit: 'failed 404' }
+        else if (give) errors = give(fileAddress(filesOf(props.files), download))
       },
       onError: (failures) => {
         errors = failures

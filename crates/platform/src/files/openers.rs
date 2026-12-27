@@ -1,9 +1,8 @@
-use serde_json::{Value, json};
+use serde_json::json;
 use sqlx::{PgConnection, PgPool};
 
 use acloud_rights::{Result as CapabilityResult, audit};
 
-const OPENERS: &str = include_str!("../../sql/file_openers.sql");
 const DEFAULTS: &str = "SELECT extension, plugin_id, person_id IS NULL AS is_for_all
     FROM plugin_open_defaults WHERE tenant = $1 AND (person_id = $2 OR person_id IS NULL)";
 const DEFAULTS_FOR_ALL: &str = "SELECT extension FROM plugin_open_defaults
@@ -14,14 +13,6 @@ const SET: &str = "INSERT INTO plugin_open_defaults (tenant, person_id, extensio
 const UNSET: &str = "DELETE FROM plugin_open_defaults
     WHERE tenant = $1 AND person_id IS NOT DISTINCT FROM $2 AND extension = $3
         AND ($4::text IS NULL OR plugin_id = $4)";
-
-#[derive(Debug, Clone, sqlx::FromRow)]
-pub struct LiveOpener {
-    pub plugin_id: String,
-    pub opens: Value,
-    pub creates: Value,
-    pub assets_digest: Option<String>,
-}
 
 #[derive(Debug, Clone, PartialEq, Eq, sqlx::FromRow)]
 pub struct OpenDefault {
@@ -46,13 +37,6 @@ pub struct FileOpeners {
 impl FileOpeners {
     pub const fn new(db: PgPool) -> Self {
         Self { db }
-    }
-
-    pub async fn of_apps(&self, scope: &str) -> CapabilityResult<Vec<LiveOpener>> {
-        Ok(sqlx::query_as(OPENERS)
-            .bind(scope)
-            .fetch_all(&self.db)
-            .await?)
     }
 
     pub async fn defaults(&self, tenant: &str, person: i64) -> CapabilityResult<Vec<OpenDefault>> {

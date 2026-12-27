@@ -14,7 +14,7 @@ use crate::http::handlers::admin_component_views::runtime_failure;
 use crate::http::middleware::zone::ResolvedZone;
 use crate::http::{Failure, Result};
 use crate::services::component_runtime::{
-    ComponentRuntime, HttpReply, HttpRequest, RefusedResponse, forwarded_headers, response_headers,
+    Engine, HttpReply, HttpRequest, RefusedResponse, forwarded_headers, response_headers,
 };
 use crate::support::Account;
 
@@ -29,7 +29,7 @@ pub(crate) async fn root(
     Authenticated(account): Authenticated<Account>,
     Extension(zone): Extension<ResolvedZone>,
     Params(plugin): Params<String>,
-    served: (Inject<Cloud>, Inject<Host>, Inject<ComponentRuntime>),
+    served: (Inject<Cloud>, Inject<Host>, Inject<Engine>),
     parts: Parts,
     body: Bytes,
 ) -> Result<Response> {
@@ -42,7 +42,7 @@ pub(crate) async fn path(
     Authenticated(account): Authenticated<Account>,
     Extension(zone): Extension<ResolvedZone>,
     Params((plugin, rest)): Params<(String, String)>,
-    served: (Inject<Cloud>, Inject<Host>, Inject<ComponentRuntime>),
+    served: (Inject<Cloud>, Inject<Host>, Inject<Engine>),
     parts: Parts,
     body: Bytes,
 ) -> Result<Response> {
@@ -67,7 +67,7 @@ pub(super) fn caller_of(user: i64, trust: &TrustContext) -> Caller {
 }
 
 async fn forward(
-    (cloud, host, runtime): (Inject<Cloud>, Inject<Host>, Inject<ComponentRuntime>),
+    (cloud, host, runtime): (Inject<Cloud>, Inject<Host>, Inject<Engine>),
     plugin: &str,
     rest: &str,
     caller: Caller,

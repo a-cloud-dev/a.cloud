@@ -3,6 +3,8 @@ mod bench;
 #[cfg(test)]
 mod between;
 #[cfg(test)]
+mod between_leased;
+#[cfg(test)]
 mod blobs;
 #[cfg(test)]
 mod border;
@@ -117,6 +119,8 @@ mod staging;
 mod steps;
 #[cfg(test)]
 mod store;
+#[cfg(test)]
+mod store_names;
 mod switching;
 #[cfg(test)]
 mod unmanaged;

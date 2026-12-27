@@ -20,8 +20,8 @@ use crate::http::handlers::admin_component_views as component_views;
 use crate::http::handlers::installing;
 use crate::http::handlers::store_install::{EdgeInput, PermissionInput, edge_set, permission_set};
 use crate::http::{Failure, Result};
-use crate::services::catalog::{HOST, installation, load_for};
-use crate::services::component_runtime::{Asked, ComponentRuntime, Outcome};
+use crate::services::catalog::{HOST, load_for};
+use crate::services::component_runtime::{Asked, Engine, Outcome};
 use crate::support::Account;
 use crate::support::by;
 use crate::support::props::lazy_page;
@@ -48,7 +48,7 @@ pub struct VersionInput {
 
 pub(crate) async fn show(
     Authenticated(person): Authenticated<Account>,
-    runtime: Inject<ComponentRuntime>,
+    runtime: Inject<Engine>,
     Params(id): Params<String>,
     headers: HeaderMap,
     cloud: Inject<Cloud>,
@@ -59,7 +59,7 @@ pub(crate) async fn show(
             &["app", "installations"],
             app_data(
                 Cloud::clone(&cloud),
-                ComponentRuntime::clone(&runtime),
+                Engine::clone(&runtime),
                 person.user.id,
                 id,
                 headers,
@@ -70,7 +70,7 @@ pub(crate) async fn show(
 
 async fn app_data(
     cloud: Cloud,
-    runtime: ComponentRuntime,
+    runtime: Engine,
     user_id: i64,
     id: String,
     headers: HeaderMap,
@@ -117,11 +117,11 @@ async fn app_data(
         opens,
         revision: standing.revision,
     };
-    let installations = installing::shown(&runtime, user_id, &found);
+    let installations = installing::shown(user_id, &found).await?;
     Ok(json!({ "app": app, "installations": installations }))
 }
 
-async fn works_without(runtime: &ComponentRuntime, found: &Catalog, id: &str) -> Vec<String> {
+async fn works_without(runtime: &Engine, found: &Catalog, id: &str) -> Vec<String> {
     let Ok(flight) = runtime.flight().await else {
         return Vec::new();
     };
@@ -158,7 +158,7 @@ pub(crate) async fn remove(
     Authenticated(account): Authenticated<Account>,
     Params(id): Params<String>,
     Query(query): Query<RemoveQuery>,
-    runtime: Inject<ComponentRuntime>,
+    runtime: Inject<Engine>,
     cloud: Inject<Cloud>,
     arrived: Request,
 ) -> Result<Redirect> {
@@ -185,7 +185,7 @@ pub(crate) async fn set_version(
     Params(id): Params<String>,
     headers: HeaderMap,
     cloud: Inject<Cloud>,
-    runtime: Inject<ComponentRuntime>,
+    runtime: Inject<Engine>,
     input: ValidRequest<VersionInput>,
 ) -> Result<Response> {
     let (input, arrived) = input.into_parts();
@@ -221,14 +221,14 @@ pub(crate) async fn set_version(
             acloud_base::Error::Invalid { field, reason } => Failure::invalid(field, reason),
             other => other.into(),
         })?;
-    let request = installation(order, operator, input.turn_on);
-    let flight = runtime
-        .flight()
+    let turn_on = input.turn_on;
+    let changes = runtime
+        .changes(operator)
         .await
         .map_err(component_views::runtime_failure)?;
-    installing::prepared(&runtime, &headers, asked, async move {
-        flight
-            .install(request)
+    installing::prepared(&headers, asked, async move {
+        changes
+            .install(order, turn_on)
             .await
             .map(|_| Outcome::Installed)
             .map_err(|error| component_views::runtime_failure(error).into())

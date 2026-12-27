@@ -1,8 +1,10 @@
 pub(crate) mod wire;
 
+use acloud_base::Tx;
 use acloud_mail::{Draft, Error, File, Order, Owner, Person, Submitted};
-use acloud_rights::identity::require_user;
-use acloud_rights::{Call as Invocation, Error as CapabilityError, Result as CapabilityResult};
+use acloud_rights::{
+    Call as Invocation, Error as CapabilityError, Result as CapabilityResult, Rights,
+};
 use sqlx::PgPool;
 
 use crate::{AppBlobs, CallBlobs};
@@ -12,6 +14,10 @@ const OWN_ADDRESS: &str = "SELECT display_name, email FROM users
 const MAX_ASKED: usize = 50;
 const MAX_ATTACHMENTS: usize = 20;
 const MAX_ATTACHED: usize = 20 * 1024 * 1024;
+
+pub async fn fail_overdue_mail(tx: &mut Tx, app: &str) -> acloud_base::Result<()> {
+    acloud_mail::fail_overdue(tx.conn().await?, app).await
+}
 
 pub(crate) struct Attachment {
     blob: String,
@@ -27,6 +33,7 @@ pub(crate) struct Request {
 #[derive(Clone)]
 pub struct OutgoingMail {
     db: PgPool,
+    rights: Rights,
     blobs: AppBlobs,
 }
 
@@ -44,12 +51,16 @@ fn number(id: &str) -> CapabilityResult<i64> {
 }
 
 impl OutgoingMail {
-    pub(crate) const fn new(db: PgPool, blobs: AppBlobs) -> Self {
-        Self { db, blobs }
+    pub(crate) fn new(rights: Rights, blobs: AppBlobs) -> Self {
+        Self {
+            db: rights.db().clone(),
+            rights,
+            blobs,
+        }
     }
 
     async fn owner<'a>(&self, by: &'a Invocation) -> CapabilityResult<Owner<'a>> {
-        let user = require_user(&mut *self.db.acquire().await?, by).await?;
+        let user = self.rights.person(by).await?;
         Ok(Owner {
             user,
             app: &by.plugin,

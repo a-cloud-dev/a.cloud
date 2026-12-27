@@ -52,7 +52,7 @@ function ShownPanel({ session, node, pane, close, children }: Shown) {
   useBackCloses(use(PanelInPlace) && pane.covering && !unasked && close !== undefined, () => close?.())
   if (unasked) return null
   return (
-    <SidePane pane={pane} storageKey={`plugin-panel:${session.plugin.id}`} label={label} onClose={close}>
+    <SidePane pane={pane} storageKey={`plugin-panel:${session.plugin.id}`} label={label} onClose={close} takesFocus={!openedWith.includes(node.id)}>
       <header className="flex h-toolbar shrink-0 items-center gap-2 border-b border-border pr-2 pl-4">
         <h2 title={label} className="min-w-0 flex-1 truncate text-base font-semibold">{label}</h2>
         {isHome(session.plugin) ? null : <span className="shrink-0 text-xs text-subtle">{t('plugin.from', { name: session.plugin.name })}</span>}

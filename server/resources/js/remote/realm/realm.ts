@@ -11,7 +11,7 @@ const ASKED = /^\{"t":"(?:visit|call)","id":(\d+),"i":(\d+),/
 
 const REALM_PATH = '/plugin-realm'
 
-export function startRealm(bundle: Uint8Array, listener: Listener): Realm {
+export function startRealm(bundle: Promise<Uint8Array>, listener: Listener): Realm {
   const frame = document.createElement('iframe')
   const channel = new MessageChannel()
   const stops = new Set<() => void>()
@@ -91,11 +91,19 @@ export function startRealm(bundle: Uint8Array, listener: Listener): Realm {
   frame.setAttribute('title', 'plugin code')
   frame.hidden = true
   frame.src = REALM_PATH
-  frame.addEventListener('load', () => frame.contentWindow?.postMessage(bundle, '*', [channel.port2]), { once: true })
+  const opened = new Promise<void>((resolve) => frame.addEventListener('load', () => resolve(), { once: true }))
   document.body.append(frame)
-  after(READY_MS, () => {
-    if (!ready) fail('did not start')
-  })
+
+  const hand = async () => {
+    const bytes = await bundle
+    if (dead) return
+    after(READY_MS, () => {
+      if (!ready) fail('did not start')
+    })
+    await opened
+    if (!dead) frame.contentWindow?.postMessage(bytes, '*', [channel.port2])
+  }
+  hand().catch((cause: unknown) => fail(cause instanceof Error ? cause.message : String(cause)))
 
   return { post: (message) => channel.port1.postMessage(message), destroy }
 }

@@ -20,6 +20,7 @@ import { openSurface, type SurfaceHandlers, type SurfaceHost } from '../surface/
 import { Filled } from './named.ts'
 import { holdsWork } from './renewal.ts'
 import { awaitAnswer } from './surfaceAnswer.ts'
+import { stoodBefore, stands } from './surfaceStanding.ts'
 import { surfaceReach } from './surfaceReach.ts'
 import { useSurfaceAsking, type Ask } from './surfaceAsk.tsx'
 import type { PartProps } from './part.ts'
@@ -64,6 +65,7 @@ function handlers({ session, id, fail, started, rooms, reach, ask, writing, answ
     shortcut: runGlobalKey,
     writing: writing.wrote,
     left: writing.left,
+    stood: (places) => stands(session, current(session, id)?.name, places),
     started: answered,
     read: async (name) => new Uint8Array(await getBytes(fileOf(session, id, name))).buffer,
     fontList: async () => (await import('../surface/sharedFonts.ts')).sharedFontList(),
@@ -105,7 +107,7 @@ function LiveSurface({ session, node: { id, props }, fail, signedOut, gone }: Pr
       release.current.push(rooms.leaveAll, writing.stop)
       const answered = awaitAnswer(() => statusOf(address), { signedOut, gone, fail })
       release.current.push(answered)
-      const opened = openSurface(frame, { data, files, fonts, theme: surfaceTheme(), shortcuts: globalKeys() }, handlers({ session, id, fail, started, rooms, reach, ask: asking.ask, writing, answered, painted: () => setReady(true) }))
+      const opened = openSurface(frame, { data, files, fonts, theme: surfaceTheme(), shortcuts: globalKeys(), stood: stoodBefore(session, props.name) }, handlers({ session, id, fail, started, rooms, reach, ask: asking.ask, writing, answered, painted: () => setReady(true) }))
       host.current = opened
       release.current.push(session.surface(id, opened.message, reach.focus), watchSurfaceTheme(opened.theme), opened.close)
     })

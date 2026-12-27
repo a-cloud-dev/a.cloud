@@ -34,37 +34,52 @@ struct Held<S> {
     proven: Proven,
 }
 
-pub struct Lease<S> {
-    held: Arc<ArcSwapOption<Held<S>>>,
-    _stop: oneshot::Sender<()>,
+pub struct Shown<S>(Arc<ArcSwapOption<Held<S>>>);
+
+impl<S> Default for Shown<S> {
+    fn default() -> Self {
+        Self(Arc::default())
+    }
 }
 
-impl<S: Send + Sync + 'static> Lease<S> {
-    pub fn follow(db: PgPool, proof: Proof, loader: impl Load<Snapshot = S>) -> Self {
-        let held = Arc::new(ArcSwapOption::empty());
-        let (stop, stopped) = oneshot::channel();
-        let keeper = Keeper {
-            db,
-            node: random_token(NODE_ID_BYTES),
-            held: held.clone(),
-            proof,
-            loader,
-        };
-        tokio::spawn(keeper.run(stopped));
-        Self { held, _stop: stop }
+impl<S> Clone for Shown<S> {
+    fn clone(&self) -> Self {
+        Self(Arc::clone(&self.0))
     }
+}
 
+impl<S> Shown<S> {
+    #[must_use]
     pub fn revision(&self) -> Option<i64> {
-        let held = self.held.load();
+        let held = self.0.load();
         held.as_ref()
             .filter(|held| held.proven.is_current())
             .map(|held| held.proven.revision)
     }
 
     pub fn answer<T>(&self, ask: impl FnOnce(&S) -> Option<T>) -> Option<T> {
-        let held = self.held.load();
+        let held = self.0.load();
         let held = held.as_ref().filter(|held| held.proven.is_current())?;
         ask(&held.snapshot).filter(|_| held.proven.is_current())
+    }
+}
+
+pub struct Lease {
+    _stop: oneshot::Sender<()>,
+}
+
+impl Lease {
+    pub fn follow<L: Load>(db: PgPool, proof: Proof, shown: Shown<L::Snapshot>, loader: L) -> Self {
+        let (stop, stopped) = oneshot::channel();
+        let keeper = Keeper {
+            db,
+            node: random_token(NODE_ID_BYTES),
+            held: shown.0,
+            proof,
+            loader,
+        };
+        tokio::spawn(keeper.run(stopped));
+        Self { _stop: stop }
     }
 }
 
@@ -206,5 +221,47 @@ impl<L: Load> Keeper<L> {
             .execute(&self.db)
             .await?;
         Ok(())
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use std::time::Duration;
+
+    use super::*;
+
+    const ALL_OF_IT: Duration = Duration::from_secs(3);
+    const NEARLY_ALL_OF_IT: Duration = Duration::from_millis(2900);
+    const A_LONG_QUESTION: Duration = Duration::from_millis(200);
+
+    fn shown_before(age: Duration) -> Shown<&'static str> {
+        let shown = Shown::default();
+        shown.0.store(Some(Arc::new(Held {
+            revision: 1,
+            snapshot: Arc::new("allowed"),
+            proven: Proven::before(age),
+        })));
+        shown
+    }
+
+    #[test]
+    fn what_was_last_known_answers_nothing_when_its_proof_ran_out() {
+        let (fresh, old) = (shown_before(Duration::ZERO), shown_before(ALL_OF_IT));
+
+        assert_eq!(fresh.answer(|known| Some(*known)), Some("allowed"));
+        assert_eq!(old.answer(|known| Some(*known)), None);
+        assert_eq!(old.revision(), None);
+    }
+
+    #[test]
+    fn an_answer_whose_proof_ran_out_while_it_was_found_does_not_count() {
+        let shown = shown_before(NEARLY_ALL_OF_IT);
+
+        let answer = shown.answer(|known| {
+            std::thread::sleep(A_LONG_QUESTION);
+            Some(*known)
+        });
+
+        assert_eq!(answer, None);
     }
 }

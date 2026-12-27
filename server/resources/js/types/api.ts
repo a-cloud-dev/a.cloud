@@ -368,7 +368,7 @@ export type NotificationPreference = { app: string, enabled: boolean, };
 
 export type NotificationPreferenceRequest = { app: string, enabled: boolean, };
 
-export type OpenFileRequest = { app: string, always: boolean, };
+export type OpenFileRequest = { app: string, always: boolean, address?: string, };
 
 export type OpenerApp = { id: string, name: string, logo: string | null, extensions: Array<string>, types: Array<string>, creates: Array<OpenerCreate>, };
 
@@ -559,6 +559,8 @@ export type ThemeRequest = { theme: string, };
 export type TokenUsageView = { id: number, displayName: string, appPasswords: number, agentTokens: number, };
 
 export type TotpSetup = { secret: string, otpauthUrl: string, qrDataUri: string, };
+
+export type UnopenedFile = { app: string, file: number, name: string, address: string, };
 
 export type UpdateInstanceSettings = { name: string, language: string, startPage: string, linksEnabled: boolean, linkExpiryDays: number, linkPasswordRequired: boolean, nextcloudClients: boolean, };
 

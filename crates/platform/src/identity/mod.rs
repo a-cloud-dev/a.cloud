@@ -50,12 +50,11 @@ impl Capability for Identity {
     async fn call(&self, turn: &mut Turn<'_>, call: IdentityCall) -> Answer {
         Ok(Some(match call {
             IdentityCall::Current {} => {
-                let mut c = self.host.connection().await?;
-                actor(identity::actor(&mut c, turn.call).await?)
+                let found = identity::actor(self.host.rights(), turn.call, turn.named);
+                actor(found.await?)
             }
             IdentityCall::Lookup { ids } => {
-                let mut c = self.host.connection().await?;
-                let people = identity::people(&mut c, turn.call, &ids).await?;
+                let people = identity::people(self.host.rights(), turn.call, &ids).await?;
                 Val::List(people.into_iter().map(person).collect())
             }
             IdentityCall::Caller {} => optional(turn.caller.map(|one| string(one.to_owned()))),

@@ -16,7 +16,7 @@ use crate::http::handlers::plugin_api::{caller, refuse_other_sites};
 use crate::http::handlers::plugin_choices::{gifts, refused};
 use crate::http::middleware::zone::ResolvedZone;
 use crate::http::{Failure, Result};
-use crate::services::opening::{AppList, Opening, extension_of, openings};
+use crate::services::opening::{AppList, FILE, Opening, extension_of, openings};
 use crate::support::plugin_page::address;
 use crate::support::{Account, drive};
 
@@ -28,6 +28,8 @@ pub struct OpenInput {
     app: String,
     #[serde(default)]
     always: bool,
+    #[validate(max_length(2048))]
+    address: Option<String>,
 }
 
 #[laravel::input]
@@ -78,12 +80,24 @@ impl Person<'_> {
         }
     }
 
-    async fn open(&self, cloud: &Cloud, opening: &Opening, entry: &Entry) -> Result<Redirect> {
+    async fn open(
+        &self,
+        cloud: &Cloud,
+        opening: &Opening,
+        entry: &Entry,
+        asked: Option<&str>,
+    ) -> Result<Redirect> {
         let extension = extension_of(&entry.name);
         let sections: Vec<&OpensSection> =
             opening.sections_for(&extension, &entry.node.mime).collect();
         let path = sections.first().ok_or_else(not_found)?;
         let node = entry.node.id;
+        let path = match asked {
+            Some(asked) if opening.is_address_of(entry, asked) => asked.to_owned(),
+            Some(_) => return Err(not_found()),
+            None => path.path.replace(FILE, &node.to_string()),
+        };
+        let to = address(&opening.app.id, &path).ok_or_else(not_found)?;
         let by = Giving {
             scope: self.caller.scope.as_str(),
             tenant: self.caller.tenant.as_str(),
@@ -99,8 +113,6 @@ impl Person<'_> {
             .await
             .map_err(refused)?
             .ok_or_else(not_found)?;
-        let path = path.path.replace("{file}", &node.to_string());
-        let to = address(&opening.app.id, &path).ok_or_else(not_found)?;
         Ok(Redirect::to(to))
     }
 }
@@ -120,7 +132,9 @@ pub(crate) async fn open(
     };
     let opening = person.opening(&cloud, &input.app).await?;
     let entry = drive::entry(&cloud, account.user.id, id).await?;
-    let opened = person.open(&cloud, &opening, &entry).await?;
+    let opened = person
+        .open(&cloud, &opening, &entry, input.address.as_deref())
+        .await?;
     let extension = extension_of(&entry.name);
     if input.always && !extension.is_empty() {
         FileOpeners::new(cloud.db.clone())
@@ -185,7 +199,7 @@ pub(crate) async fn create(
         clash: Clash::Rename,
     };
     let written = drive::put_at(&cloud, account.user.id, to, &blob, None).await?;
-    person.open(&cloud, &opening, &written.entry).await
+    person.open(&cloud, &opening, &written.entry, None).await
 }
 
 pub(crate) async fn choose_default(

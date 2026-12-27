@@ -1,19 +1,30 @@
 use std::sync::Arc;
 
 use acloud_base::rights::{Kept, Proof};
+use serde_json::Value;
 use sqlx::PgPool;
 
 use super::claims::ServedPath;
 use super::pages::{self, LivePage};
 
 const PATHS: &str = include_str!("../sql/served_paths.sql");
+const OPENERS: &str = include_str!("../sql/file_openers.sql");
 const COMPLIANCE: &str = include_str!("../sql/compliance_words.sql");
+
+#[derive(Debug, Clone, sqlx::FromRow)]
+pub struct LiveOpener {
+    pub plugin_id: String,
+    pub opens: Value,
+    pub creates: Value,
+    pub assets_digest: Option<String>,
+}
 
 #[derive(Debug, Default)]
 pub struct ServedTable {
     pub paths: Vec<ServedPath>,
     pub compliance: Vec<String>,
     pub pages: Vec<LivePage>,
+    pub openers: Vec<LiveOpener>,
 }
 
 #[derive(Debug)]
@@ -72,6 +83,10 @@ impl Served {
                 .fetch_all(&mut *c)
                 .await?,
             pages: pages::list(&mut c, scope).await?,
+            openers: sqlx::query_as(OPENERS)
+                .bind(scope)
+                .fetch_all(&mut *c)
+                .await?,
         });
         let loaded = Loaded {
             scope: scope.to_owned(),

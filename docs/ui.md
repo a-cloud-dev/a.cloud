@@ -125,6 +125,9 @@ The theme folder `ui/theme` holds only `tokens.ts` (sizes in pixels for the few 
 | Choose several from a list | `MultiSelectField` |
 | Type to filter one option | `Combobox` |
 | Keyboard navigation of rows | `useListKeys(searchSelector?, rows?)` |
+| Keys in a `List` | Built in: the rows are one stop of Tab, the arrows, Home and End lead through them, Enter opens. What stands inside a row keeps its own stop and its own keys |
+| A colour before a menu entry | `icon` with a `Dot`; an app gives `signal`, and `signalLabel` where the entry does not say the name of the colour |
+| Who gets the focus when a side panel opens | `SidePane` with `takesFocus`, for the panels of all apps: the panel, when a person opened it by a press or by Enter, unless a field in it wants the focus. Never a panel that opens by itself, with the page, while somebody types or goes through rows by arrows. A panel that shows what is selected, as the details in Files, has no `takesFocus`. Closing gives the focus back to what opened it |
 | Anything that floats at an element, a rectangle or a point | `Popover`; `FloatingToolbar`, `TriggerMenu` and the pickers are built on it |
 | A row in a list of choices | `Option`, in `Combobox`, `MultiSelectField`, `TriggerMenu` and `InputSuggestions` |
 | A colour button with its palette | `ColorButton` |

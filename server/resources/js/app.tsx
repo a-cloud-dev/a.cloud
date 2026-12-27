@@ -16,6 +16,7 @@ import type { Underway } from '@/refusedVisit'
 import { noticeSignOut } from '@/http/signedOut'
 import { isAddressUnder } from '@/ui/dom/address'
 import { keepFocus } from '@/ui/dom/keptFocus'
+import { keepScroll } from '@/ui/dom/keptScroll'
 import { sayPages } from '@/ui/dom/pageSaid'
 import { watchBack } from '@/ui/hooks/useBackCloses'
 import { watchLoadedPages } from '@/features/files/light'
@@ -76,6 +77,7 @@ tellServer(getLocale())
 watchSignIn()
 watchBack()
 keepFocus()
+keepScroll()
 sayPages()
 void loadLocale(getLocale()).then(() =>
   createInertiaApp({

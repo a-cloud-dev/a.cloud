@@ -12,7 +12,7 @@ use crate::harness::{Env, NOTES, SCOPE, user};
 use crate::lists::acting;
 use crate::switching::turn;
 
-const RAISING_TABLES: [&str; 17] = [
+const RAISING_TABLES: [&str; 19] = [
     "app_tokens",
     "exposure_policies",
     "iam_rules",
@@ -24,9 +24,11 @@ const RAISING_TABLES: [&str; 17] = [
     "plugin_component_generations",
     "plugin_component_grants",
     "plugin_component_members",
+    "plugin_component_publishers",
     "plugin_component_revoked_edges",
     "plugin_component_scopes",
     "plugin_servers",
+    "plugin_sql_schemas",
     "plugins",
     "settings",
     "users",

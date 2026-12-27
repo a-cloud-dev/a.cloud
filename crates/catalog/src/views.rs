@@ -7,7 +7,7 @@ use acloud_api::{
 use acloud_plugins::listing::{Highlightable, highlight, localized};
 use acloud_plugins::served::SERVE_CAPABILITY;
 use acloud_plugins::{PluginManifest, PortEncryption, PortSection};
-use acloud_rights::require::FREE_INTERFACES;
+use acloud_rights::FREE_INTERFACES;
 use acloud_rights::{capability_sentence, port_capability};
 use acloud_runtime::Absence;
 

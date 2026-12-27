@@ -176,7 +176,7 @@ async fn a_handler_calls_a_peer_only_over_an_approved_connection_and_as_no_perso
     }
     let cloud = world.app.resolve::<Cloud>().await;
     let owner = Principal::User(world.member.user.id);
-    Resources::new(cloud.db.clone())
+    Resources::new(cloud.known_rights.clone())
         .register(
             &invocation(&world, VAULT, &vault, owner).await,
             "page",

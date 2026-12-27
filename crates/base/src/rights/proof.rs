@@ -28,6 +28,16 @@ impl Proven {
         }
     }
 
+    #[cfg(test)]
+    pub(super) fn before(age: Duration) -> Self {
+        let now = Self::asked_now()(1);
+        Self {
+            since: now.since.checked_sub(age).unwrap_or(now.since),
+            since_wall: now.since_wall - age,
+            ..now
+        }
+    }
+
     pub(super) fn is_current(&self) -> bool {
         self.since.elapsed() < TRUSTED
             && self
@@ -68,9 +78,22 @@ impl Proof {
             proof: self.clone(),
             confirmed: Some(Confirmed {
                 revision,
-                since: Instant::now(),
+                since: self.known_since(revision),
             }),
         }
+    }
+
+    fn known_since(&self, revision: Option<i64>) -> Instant {
+        let now = Instant::now();
+        if revision.is_none() {
+            return now;
+        }
+        self.current()
+            .filter(|proven| Some(proven.revision) == revision)
+            .map_or_else(
+                || now.checked_sub(TRUSTED).unwrap_or(now),
+                |proven| proven.since,
+            )
     }
 }
 
@@ -216,6 +239,30 @@ impl<T> Kept<T> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    const NEARLY_ALL_OF_IT: Duration = Duration::from_millis(2700);
+    const SOON: Duration = Duration::from_secs(1);
+
+    #[tokio::test]
+    async fn what_an_old_proof_allowed_is_in_doubt_when_that_proof_runs_out() {
+        let proof = Proof::default();
+        proof.show(Some(Proven::before(NEARLY_ALL_OF_IT)));
+        let mut standing = proof.standing_since(proof.revision());
+
+        let doubt = tokio::time::timeout(SOON, standing.until_in_doubt());
+
+        assert!(doubt.await.is_ok(), "it was trusted for longer");
+    }
+
+    #[tokio::test]
+    async fn what_a_proof_allowed_that_is_gone_is_in_doubt_at_once() {
+        let proof = Proof::default();
+        let mut standing = proof.standing_since(Some(1));
+
+        let doubt = tokio::time::timeout(SOON, standing.until_in_doubt());
+
+        assert!(doubt.await.is_ok(), "it was trusted without a proof");
+    }
 
     #[test]
     fn what_was_being_loaded_when_it_changed_is_not_kept() {

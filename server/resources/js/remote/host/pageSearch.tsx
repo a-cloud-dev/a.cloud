@@ -18,6 +18,7 @@ type Node = NodeOf<'Page'>
 type Search = NonNullable<Node['props']['search']>
 
 const ENTRIES = 7
+const FOUND = 6
 
 export function PageSearch({ session, node }: PartProps<'Page'>) {
   const { search } = node.props
@@ -50,9 +51,10 @@ function ShownSearch({ session, node, search }: PartProps<'Page'> & { search: Se
 
   const words = text.trim()
   const everywhere = (query: string) => router.visit(resultsHref(query))
+  const found: BarEntry[] = words === '' ? [] : (search.hits ?? []).slice(0, FOUND).map(({ id, label, note, icon, signal }) => ({ id, label, note, signal, icon: icon && PLUGIN_ICON_GLYPHS[icon], run: () => tell('command', id) }))
   const commands: BarEntry[] = (search.commands ?? [])
     .filter(({ label }) => label.toLowerCase().includes(words.toLowerCase()))
-    .slice(0, ENTRIES)
+    .slice(0, ENTRIES - found.length)
     .map(({ id, label, icon, keys }) => ({ id, label, icon: icon && PLUGIN_ICON_GLYPHS[icon], keys: shownKeys(keys), run: () => tell('command', id) }))
   const wide: BarEntry[] = words === '' ? [] : [{ id: 'everywhere', label: t('shell.search.everywhereFor', { q: words }), icon: SearchIcon, keys: shownKeys('shift+enter'), run: () => everywhere(words) }]
 
@@ -67,7 +69,7 @@ function ShownSearch({ session, node, search }: PartProps<'Page'> & { search: Se
       onEnter={enter}
       onEverywhere={everywhere}
       filter={search.filter === undefined ? undefined : { label: search.filter, press: () => tell('filter', null) }}
-      entries={[...commands, ...wide]}
+      entries={[...found, ...commands, ...wide]}
     />,
     target,
   )

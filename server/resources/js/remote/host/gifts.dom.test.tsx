@@ -41,7 +41,7 @@ const settle = () => new Promise((resolve) => setTimeout(resolve, 0))
 async function stage() {
   const told: HostMessage[] = []
   let speak: (message: GuestMessage) => void = () => undefined
-  const session = createSession(plugin, async () => (events) => {
+  const session = createSession(plugin, (_plugin, events) => {
     speak = events.message
     return { post: (message) => void told.push(message), destroy: () => undefined }
   })

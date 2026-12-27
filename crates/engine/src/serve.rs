@@ -1,0 +1,139 @@
+use acloud_platform::PluginBlob;
+use acloud_runtime::{Authorizer, Caller, Digest, EntryRequest, Naming, PluginId, Val};
+use tokio_util::sync::CancellationToken;
+
+use super::failure::Failure;
+use super::flight::Flight;
+use super::running::{CALL_TIMEOUT, Endpoint, SERVE_INTERFACE};
+use super::wire::{Answer, answer, field, header, header_value, named, record};
+
+pub const SERVE_VALUE_BYTES: usize = 8 * 1024 * 1024;
+
+pub enum Content {
+    Text(String),
+    Bytes(Vec<u8>),
+    Blob(PluginBlob),
+}
+
+pub struct ServedRequest {
+    pub method: String,
+    pub path: String,
+    pub query: String,
+    pub headers: Vec<(String, String)>,
+    pub body: Content,
+}
+
+pub struct ServedReply {
+    pub status: u16,
+    pub headers: Vec<(String, String)>,
+    pub body: Answer,
+}
+
+fn case(name: &str, value: Val) -> Val {
+    Val::Variant(name.to_owned(), Some(Box::new(value)))
+}
+
+fn carried(body: &mut Content) -> Option<Vec<u8>> {
+    match body {
+        Content::Bytes(bytes) => Some(std::mem::take(bytes)),
+        Content::Text(_) | Content::Blob(_) => None,
+    }
+}
+
+fn content(body: Content) -> Val {
+    match body {
+        Content::Text(text) => case("text", Val::String(text)),
+        Content::Bytes(_) => case("bytes", Val::List(Vec::new())),
+        Content::Blob(blob) => case(
+            "blob",
+            record([
+                ("id", Val::String(blob.id)),
+                ("name", Val::String(blob.name)),
+                ("media-type", Val::String(blob.media_type)),
+                ("size", Val::U64(blob.size)),
+            ]),
+        ),
+    }
+}
+
+fn request_value(request: ServedRequest) -> Val {
+    let headers = request.headers.into_iter().map(header_value).collect();
+    record([
+        ("method", Val::String(request.method)),
+        ("path", Val::String(request.path)),
+        ("query", Val::String(request.query)),
+        ("headers", Val::List(headers)),
+        ("body", content(request.body)),
+    ])
+}
+
+fn reply(results: Vec<Val>, block: Option<Vec<u8>>) -> Option<ServedReply> {
+    let [Val::Record(fields)] = <[Val; 1]>::try_from(results).ok()? else {
+        return None;
+    };
+    let mut fields = fields.into_iter();
+    let (Val::U16(status), Val::List(headers), body) = (
+        field(&mut fields, "status")?,
+        field(&mut fields, "headers")?,
+        field(&mut fields, "body")?,
+    ) else {
+        return None;
+    };
+    Some(ServedReply {
+        status,
+        headers: headers.into_iter().map(header).collect::<Option<_>>()?,
+        body: answer(body, block)?,
+    })
+}
+
+impl Flight {
+    pub async fn serve(
+        &self,
+        plugin: &str,
+        caller: Caller,
+        mut request: ServedRequest,
+    ) -> Result<ServedReply, Failure> {
+        let lease = self.lease().await?;
+        let endpoint = Endpoint {
+            interface: SERVE_INTERFACE,
+            function: "handle",
+            missing: "answers no paths",
+            exported: lease.serving.serve_plugins.contains(plugin),
+            value_bytes: Some(SERVE_VALUE_BYTES),
+            timeout: CALL_TIMEOUT,
+        };
+        let files = match &request.body {
+            Content::Blob(blob) => vec![blob.id.clone()],
+            Content::Text(_) | Content::Bytes(_) => Vec::new(),
+        };
+        let block = carried(&mut request.body);
+        let args = vec![request_value(request)];
+        let cancel = CancellationToken::new();
+        let sent = (args, files, Some(named as Naming));
+        let called = self
+            .core()
+            .call_carrying(&lease, plugin, endpoint, caller, (sent, block), cancel)
+            .await?;
+        let mut answered = reply(called.results, called.block).ok_or(Failure::Malformed)?;
+        answered.body = answered.body.lent(called.lent);
+        Ok(answered)
+    }
+
+    pub async fn may_serve(&self, plugin: &str, caller: &Caller) -> bool {
+        let Ok(lease) = self.lease().await else {
+            return false;
+        };
+        let Ok(digest) = self.core().digest_of(&lease, plugin, caller).await else {
+            return false;
+        };
+        let entry = EntryRequest {
+            caller: caller.clone(),
+            generation: lease.serving.id.clone(),
+            plugin: PluginId::new(plugin),
+            digest: Digest::new(digest),
+            interface: SERVE_INTERFACE.to_owned(),
+            function: "handle".to_owned(),
+        };
+        self.core().authority.authorize_entry(&entry).await.is_ok()
+    }
+}

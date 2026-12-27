@@ -14,7 +14,7 @@ use crate::harness::{Env, NOTES, SCOPE};
 const PAUSE: &[&str] = &["q", READ_OF_THE_NOTES];
 const PATIENCE: Duration = Duration::from_secs(5);
 
-async fn around_a_change(
+pub(crate) async fn around_a_change(
     env: &Env,
     user: i64,
     step: &[&str],

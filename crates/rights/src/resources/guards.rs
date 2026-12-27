@@ -8,7 +8,6 @@ use sqlx::types::Json;
 
 use super::others::REGISTERED;
 use super::{audited, check_reference, lock_resource, owned};
-use crate::identity::require_user;
 use crate::lens::{LiveRights, declared_kinds};
 use crate::{Call, Error, Result};
 
@@ -87,7 +86,7 @@ impl Resources {
         guard: &RoomGuard,
     ) -> Result<()> {
         check_reference(kind, id)?;
-        let user = require_user(&mut *self.db.acquire().await?, invocation).await?;
+        let user = self.rights.person(invocation).await?;
         self.check_guard(invocation, kind, guard).await?;
         let resource = owned(invocation, kind, id);
         let standing = self.standing(invocation, &resource, user).await?;

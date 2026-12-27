@@ -5,7 +5,7 @@ use super::{LiveDocument, LiveRooms, Room};
 use acloud_core::events::EventBus;
 use acloud_rights::resources::{Resources, Watcher};
 use acloud_rights::{
-    Call as Invocation, Error as CapabilityError, Principal, Result as CapabilityResult,
+    Call as Invocation, Error as CapabilityError, Principal, Result as CapabilityResult, Rights,
 };
 
 enum Need {
@@ -33,10 +33,10 @@ pub struct LiveDocuments {
 }
 
 impl LiveDocuments {
-    pub fn new(db: PgPool) -> Self {
+    pub fn new(rights: Rights) -> Self {
         Self {
-            resources: Resources::new(db.clone()),
-            db,
+            db: rights.db().clone(),
+            resources: Resources::new(rights),
         }
     }
 

@@ -253,7 +253,7 @@ area = "files"
 title = "Rename, move and copy"
 status = "done"
 endpoints = ["POST /files/{id}/relocate", "POST /files/actions"]
-tests = ["server/resources/js/ui/VirtualLines.dom.test.tsx::scrolling draws the lines that come into view and leaves the others alone", "server/resources/e2e/paging.spec.ts::only the rows in view are drawn, and keyboard, select all and going back reach the others", "server/resources/e2e/paging.spec.ts::tiles draw the lines in view and the keyboard reaches the last tile", "server/resources/js/features/files/lines.test.ts::a box reaches every entry of the lines it covers, drawn or not", "server/resources/e2e/files.spec.ts::star, rename with undo, new folder and context menu", "crates/core/tests/it/files_tree_2.rs::relocate_renames_moves_overwrites_and_refuses_cycles_root_and_bad_names", "crates/nextcloud/tests/dav/tree_ops.rs::copy_duplicates_content"]
+tests = ["server/resources/js/ui/VirtualLines.dom.test.tsx::scrolling draws the lines that come into view and leaves the others alone", "server/resources/e2e/paging.spec.ts::only the rows in view are drawn, and keyboard, select all and going back reach the others", "server/resources/e2e/paging.spec.ts::who scrolls on while the next rows arrive is not taken back", "server/resources/e2e/paging.spec.ts::tiles draw the lines in view and the keyboard reaches the last tile", "server/resources/js/features/files/lines.test.ts::a box reaches every entry of the lines it covers, drawn or not", "server/resources/e2e/files.spec.ts::star, rename with undo, new folder and context menu", "crates/core/tests/it/files_tree_2.rs::relocate_renames_moves_overwrites_and_refuses_cycles_root_and_bad_names", "crates/nextcloud/tests/dav/tree_ops.rs::copy_duplicates_content"]
 [feature.ui]
 route = "/files"
 control = "Row menu, Move or copy"
@@ -1460,6 +1460,14 @@ tests = [
   "server/tests/component_http/admin.rs::the_page_lists_versions_sources_and_requests_by_their_raw_names",
   "server/tests/component_http/admin.rs::the_review_names_missing_bindings_before_anything_changes",
   "server/tests/component_http/admin.rs::grants_are_stored_listed_and_revoked_only_for_declared_capabilities",
+  "crates/core/tests/component_activation/platform_rights.rs::a_right_taken_away_is_refused_as_soon_as_the_change_returned",
+  "crates/core/tests/component_activation/platform_rights.rs::a_server_that_hears_nothing_refuses_a_right_taken_away_in_time",
+  "crates/core/tests/component_activation/platform_rights.rs::without_a_database_no_right_is_answered_from_what_was_last_known",
+  "crates/core/tests/component_activation/raised.rs::every_table_and_column_the_snapshot_reads_raises_the_revision",
+  "crates/core/tests/component_activation/shared_load.rs::a_withdrawal_that_raises_nothing_counts_in_time_all_the_same",
+  "crates/core/tests/component_activation/shared_load.rs::whoever_asks_after_a_withdrawal_gets_no_load_that_began_before_it",
+  "crates/platform/tests/suite/between_leased.rs::a_server_that_hears_nothing_stops_the_next_call_of_a_request_in_time",
+  "crates/platform/tests/suite/store_names.rs::a_server_that_hears_nothing_closes_a_store_in_time",
   "server/tests/component_http/admin.rs::history_keeps_earlier_generations_and_a_refusal_says_why",
   "server/tests/component_http/admin.rs::distrusting_a_source_is_shown_and_takes_effect",
   "server/tests/component_http/admin.rs::only_administrators_reach_the_page_and_every_action",
@@ -1467,6 +1475,11 @@ tests = [
   "server/tests/registries.rs::a_registry_that_cannot_be_read_is_added_and_says_why",
   "server/tests/registries.rs::a_registry_without_a_key_is_not_added",
   "server/tests/registries.rs::a_name_that_belongs_to_a_source_already_is_refused_and_changes_nothing",
+  "server/tests/component_http/store_moved.rs::a_source_that_moved_offers_only_what_its_new_address_lists",
+  "server/tests/component_http/store_moved.rs::a_source_that_moved_to_a_silent_address_offers_nothing_old",
+  "crates/core/tests/plugin_registry.rs::a_source_with_the_same_key_moves_and_forgets_what_the_old_address_said",
+  "crates/core/tests/plugin_registry.rs::what_the_old_address_answers_after_the_move_is_not_kept",
+  "crates/core/tests/plugin_registry.rs::two_moves_at_once_leave_one_address_and_a_true_trail",
   "crates/core/tests/component_activation/grants.rs::only_known_capabilities_can_be_granted_or_count",
   "server/tests/component_http/platform.rs::a_guest_uses_the_platform_over_http",
   "server/tests/component_http/work_start.rs::jobs_due_before_the_first_visit_after_a_start_run_on_time",
@@ -1598,7 +1611,13 @@ tests = [
   "server/resources/js/remote/host/tables.dom.test.tsx::a list row with a file downloads it",
   "server/resources/js/remote/host/moves.dom.test.tsx::is at its new place at once, also in another list",
   "server/resources/js/remote/host/moves.dom.test.tsx::goes back and says why when the answer keeps the old order",
+  "server/resources/js/remote/host/moves.dom.test.tsx::says nothing when the plugin answers with a question",
   "server/resources/js/remote/host/moves.dom.test.tsx::is at once elsewhere in a tree too",
+  "server/resources/js/remote/host/rowKeys.dom.test.tsx::a list is one stop of Tab, and the arrows, Home and End lead through its rows",
+  "server/resources/js/remote/host/rowKeys.dom.test.tsx::the buttons inside the rows keep their place in the order of Tab and their own keys",
+  "server/resources/js/remote/host/rowKeys.dom.test.tsx::Tab comes in at the selected row, and a row that goes leaves the list a stop",
+  "server/resources/js/remote/host/rowKeys.dom.test.tsx::Shift with an arrow still moves a row, the arrow alone goes to its neighbour",
+  "server/resources/js/remote/host/actions.dom.test.tsx::a menu entry shows its colour with a name and opens further entries",
   "server/resources/js/remote/host/moves.dom.test.tsx::is at once elsewhere on a board too",
   "server/resources/js/remote/host/lists.dom.test.tsx::takes a dragged row into an empty list",
   "server/resources/js/remote/host/lists.dom.test.tsx::takes every checked row along",
@@ -2534,10 +2553,35 @@ area = "files"
 title = "Open a file in an app, choosing among several, with a default per person and for everyone; the app gets that one file"
 status = "done"
 endpoints = ["POST /files/{id}/open", "PUT /account/openers", "PUT /admin/apps/{id}/opens"]
-tests = ["server/tests/component_http/store_open.rs::opening_gives_the_app_that_one_file_and_only_to_who_may_see_it", "server/tests/component_http/store_open.rs::the_default_is_the_persons_then_the_administrators_and_a_switched_off_app_is_gone", "crates/platform/tests/suite/watch.rs::a_file_given_by_opening_is_dropped_after_90_days_and_a_chosen_one_stays"]
+tests = ["server/tests/component_http/store_open.rs::opening_gives_the_app_that_one_file_and_only_to_who_may_see_it", "server/tests/component_http/store_open.rs::the_default_is_the_persons_then_the_administrators_and_a_switched_off_app_is_gone", "server/tests/component_http/store_open.rs::a_server_that_hears_nothing_offers_an_app_without_the_right_to_files_no_longer_in_time", "crates/platform/tests/suite/watch.rs::a_file_given_by_opening_is_dropped_after_90_days_and_a_chosen_one_stays"]
 [feature.ui]
 route = "/files"
 control = "Double click and Open with in the file menu"
+
+[[feature]]
+id = "files.app-link"
+area = "files"
+title = "A link to a file inside an app asks whoever may read the file to open it with the app; only the click gives the app the file"
+status = "done"
+endpoints = ["GET /apps/{plugin}/{*path}", "POST /files/{id}/open"]
+tests = [
+  "server/tests/component_http/store_link.rs::the_owner_of_a_file_never_opened_is_asked_and_only_the_click_gives_it",
+  "server/tests/component_http/store_link.rs::a_colleague_with_a_share_is_asked_and_everybody_else_finds_nothing",
+  "server/tests/component_http/store_link.rs::only_a_file_of_a_declared_kind_at_the_declared_address_is_offered",
+  "server/tests/component_http/store_link.rs::an_app_that_leads_to_the_address_itself_gets_nothing",
+  "server/tests/component_http/store_link.rs::a_forged_click_gives_nothing_and_the_page_is_never_framed",
+  "server/tests/component_http/store_link.rs::where_files_are_closed_the_address_finds_nothing",
+  "server/tests/component_http/store_link.rs::the_key_of_an_agent_and_somebody_not_signed_in_are_not_asked",
+  "server/src/services/opening.rs::an_address_names_a_file_only_in_the_declared_shape",
+  "server/resources/js/features/plugins/Unopened.dom.test.tsx::a file never opened with the app names both and has one button",
+  "server/resources/js/features/plugins/Unopened.dom.test.tsx::nothing is given without a click, nor by a click meant for the page before",
+  "server/resources/js/features/plugins/Unopened.dom.test.tsx::the click opens the asked address in place of the question",
+  "server/resources/e2e-plugins/unopened.spec.ts::a link to a file never opened with the app asks, opens as asked, and back leads to where one came from",
+  "server/resources/js/remote/host/navigate.test.ts::an app cannot tell a file the person is asked about from one that does not exist",
+]
+[feature.ui]
+route = "/apps/{plugin}/{*path}"
+control = "Open"
 
 [[feature]]
 id = "files.new-from-app"
@@ -2838,6 +2882,7 @@ tests = [
   "server/resources/js/remote/host/calendarMore.dom.test.tsx::a right click selects an entry and offers what the page says about it",
   "server/resources/js/remote/host/calendarMore.dom.test.tsx::a right click beside the entries leaves the menu of the browser alone",
   "server/resources/js/remote/host/calendarMore.dom.test.tsx::a double click edits an entry",
+  "server/resources/js/remote/host/calendarMore.dom.test.tsx::the entry that gets the keyboard is told, so that a key of the page means that one",
 ]
 [feature.ui]
 route = "/apps/{plugin}"
@@ -3275,7 +3320,10 @@ area = "plugins"
 title = "A card above the page of an app for what asks for an answer, read out and moving nothing"
 status = "done"
 endpoints = []
-tests = ["server/resources/js/remote/host/notice.dom.test.tsx::tells which answer was pressed, and the cross"]
+tests = [
+  "server/resources/js/remote/host/notice.dom.test.tsx::tells which answer was pressed, and the cross",
+  "server/resources/js/remote/host/notice.dom.test.tsx::an answer with an address opens it and is told as well",
+]
 [feature.ui]
 route = "/apps/{plugin}"
 control = "Notice"
@@ -3401,6 +3449,9 @@ tests = [
   "server/resources/e2e-plugins/pagesearch.spec.ts::the bar searches in the app, and the address keeps the words",
   "server/resources/e2e-plugins/pagesearch.spec.ts::keys lead into the field, and everything else stays one step away",
   "server/resources/e2e-plugins/pagesearch.spec.ts::on a phone the search icon opens the field across the bar",
+  "server/resources/js/remote/host/found.dom.test.tsx::the search shows what the page found, also when the words are not in its name",
+  "server/resources/js/remote/host/found.dom.test.tsx::commands still have to fit the words and stand below what was found",
+  "server/resources/js/remote/host/found.dom.test.tsx::without words nothing counts as found",
   "server/resources/js/remote/host/toldText.test.ts::an answer to earlier words does not take away what was typed since",
 ]
 [feature.ui]
@@ -3584,7 +3635,7 @@ area = "ui"
 title = "A dialog opened from a menu gives the keyboard back to the button of the menu"
 status = "done"
 endpoints = []
-tests = ["server/resources/js/ui/menuDialog.dom.test.tsx::a dialog opened from %s gives the keyboard back to the button of the menu", "server/resources/js/ui/Dialog.dom.test.tsx::returns focus after a field that takes it by itself, every time", "server/resources/e2e-plugins/pages.spec.ts::a title that has scrolled away stands in the bar, and a dialog from a menu there gives the keyboard back"]
+tests = ["server/resources/js/ui/menuDialog.dom.test.tsx::a dialog opened from %s gives the keyboard back to the button of the menu", "server/resources/js/ui/Dialog.dom.test.tsx::returns focus after a field that takes it by itself, every time", "server/resources/js/ui/Dialog.dom.test.tsx::returns focus to the first opener when one dialog took the place of the other", "server/resources/e2e-plugins/pages.spec.ts::a title that has scrolled away stands in the bar, and a dialog from a menu there gives the keyboard back"]
 [feature.ui]
 route = "/apps/{plugin}"
 control = "Dialog"
@@ -3619,7 +3670,10 @@ status = "done"
 endpoints = []
 tests = ["server/resources/js/ui/SidePane.dom.test.tsx::a covering panel closes with Escape and gives the focus back",
   "server/resources/js/ui/SidePane.dom.test.tsx::a panel beside the content gives the focus back to where it came from",
-  "server/resources/js/ui/SidePane.dom.test.tsx::a panel opened from a card that is gone gives the focus back to what opened the card"]
+  "server/resources/js/ui/SidePane.dom.test.tsx::a panel opened from a card that is gone gives the focus back to what opened the card",
+  "server/resources/js/ui/SidePane.dom.test.tsx::a panel that a person opens takes the focus and gives it back",
+  "server/resources/js/ui/SidePane.dom.test.tsx::a field of the panel that wants the focus keeps it",
+  "server/resources/js/ui/SidePane.dom.test.tsx::a panel that %s leaves the focus where it is"]
 [feature.ui]
 route = "/apps/{plugin}"
 control = "SidePanel"
@@ -3949,10 +4003,10 @@ control = "Notifications bell"
 [[feature]]
 id = "store.development-editions"
 area = "store"
-title = "Who develops an app sees every new edition in the open page by itself and at once, whether the page or the code changed, and a tab that was hidden shows it when it is seen again; nobody else is told"
+title = "Who develops an app sees every new edition in the open page by itself and at once, whether the page or the code changed, and a tab that was hidden shows it when it is seen again; the page stands where it was, with the half-typed text; nobody else is told"
 status = "done"
 endpoints = ["GET /news/stream"]
-tests = ["server/tests/component_http/store_development.rs::only_whoever_installed_an_edition_in_development_is_told_and_has_it_replaced_at_once", "server/tests/component_http/store_development.rs::an_edition_from_a_source_elsewhere_is_never_in_development", "server/tests/component_http/store_development.rs::nobody_is_told_of_a_published_edition", "server/resources/js/features/shell/reloadForNews.test.ts::a new edition is drawn by the open page of that app and by no other", "server/resources/js/features/shell/reloadForNews.test.ts::a page that was hidden shows what changed meanwhile only while its app is developed", "server/resources/js/remote/host/renewal.dom.test.tsx::while an app is developed a new version starts at once, also beside half a sentence, and waits only for an answer", "server/resources/js/remote/host/renewal.dom.test.tsx::for everybody else the edition after one in development waits for a half-written sentence", "server/resources/js/pages/plugins/View.dom.test.tsx::while an app is developed each of its versions is an edition of its own"]
+tests = ["server/tests/component_http/store_development.rs::only_whoever_installed_an_edition_in_development_is_told_and_has_it_replaced_at_once", "server/tests/component_http/store_development.rs::an_edition_from_a_source_elsewhere_is_never_in_development", "server/tests/component_http/store_development.rs::nobody_is_told_of_a_published_edition", "server/resources/js/features/shell/reloadForNews.test.ts::a new edition is drawn by the open page of that app and by no other", "server/resources/js/features/shell/reloadForNews.test.ts::a page that was hidden shows what changed meanwhile only while its app is developed", "server/resources/js/remote/host/renewal.dom.test.tsx::while an app is developed a new version starts at once, also beside half a sentence, and waits only for an answer", "server/resources/js/remote/host/renewal.dom.test.tsx::for everybody else the edition after one in development waits for a half-written sentence", "server/resources/js/pages/plugins/View.dom.test.tsx::while an app is developed each of its versions is an edition of its own", "server/resources/js/remote/host/updated.dom.test.tsx::while an app is developed what was typed stands in its field again after each edition", "server/resources/js/remote/host/updated.dom.test.tsx::what was typed at one address does not come back at another one", "server/resources/js/remote/host/updated.dom.test.tsx::an edition is started once, also when half a sentence leaves with the old page", "server/resources/e2e-plugins/standing.spec.ts::a page in development stands where it was, with the half-typed text, after each edition", "server/resources/e2e-plugins/standing.spec.ts::a surface in development stands where it was after an edition"]
 [feature.ui]
 route = "/apps/{plugin}"
 control = "The page of the app"

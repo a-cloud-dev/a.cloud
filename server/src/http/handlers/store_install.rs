@@ -15,8 +15,8 @@ use laravel::validation::ValidRequest;
 use crate::http::handlers::admin_component_views as component_views;
 use crate::http::handlers::installing;
 use crate::http::{Failure, Result};
-use crate::services::catalog::{at, installation, load_for};
-use crate::services::component_runtime::{Asked, ComponentRuntime, Outcome, RuntimeFailure};
+use crate::services::catalog::{at, load_for};
+use crate::services::component_runtime::{Asked, Engine, Outcome, RuntimeFailure};
 use crate::support::Account;
 use crate::support::by::{self, Operator};
 use crate::support::plugin_page;
@@ -142,7 +142,7 @@ pub(crate) async fn install(
     headers: HeaderMap,
     cloud: Inject<Cloud>,
     client: Inject<RegistryClient>,
-    runtime: Inject<ComponentRuntime>,
+    runtime: Inject<Engine>,
     input: ValidRequest<InstallAppInput>,
 ) -> Result<Response> {
     let (input, arrived) = input.into_parts();
@@ -176,7 +176,7 @@ pub(crate) async fn install(
         answer: answer(input),
         operator,
     };
-    installing::prepared(&runtime, &headers, asked, async move {
+    installing::prepared(&headers, asked, async move {
         wanted.install().await.map_err(laravel::Error::from)
     })
     .await
@@ -185,7 +185,7 @@ pub(crate) async fn install(
 struct Wanted {
     cloud: Cloud,
     client: RegistryClient,
-    runtime: ComponentRuntime,
+    runtime: Engine,
     offered: Offered,
     language: String,
     turn_on: bool,
@@ -207,10 +207,10 @@ impl Wanted {
         };
         let person = self.operator.id();
         let order = order(&self.offered, package, agreed).map_err(failure)?;
-        let flight = self.runtime.flight().await;
-        flight
+        let changes = self.runtime.changes(self.operator).await;
+        changes
             .map_err(component_views::runtime_failure)?
-            .install(installation(order, self.operator, self.turn_on))
+            .install(order, self.turn_on)
             .await
             .map_err(refused)?;
         let Offered { registry, entry } = &self.offered;

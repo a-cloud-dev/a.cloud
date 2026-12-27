@@ -83,7 +83,14 @@ A benchmark compares a hop with a native function call, a direct component link 
 | May this plugin call that interface, and which provider it reaches | The snapshot |
 | Account disabled, admin, network zone, exposure policy, app switched off | The snapshot |
 | Approvals, revoked edges, members and digests of a generation, trust | The snapshot |
-| A platform call: grant of a capability, rights on a resource, deny rules, group membership, declared kinds | The database, on every call |
+| A platform call: may this release use this interface or reach this public host, and is the account still enabled | The snapshot. The name of the app's store is kept under the same proof |
+| Rights on a resource, deny rules, group membership, declared kinds, servers entered in an app | The database, on every call |
+
+**What changed for platform calls.** Until 0.7.1 each platform call asked the database, so a grant that was taken away, an app switched off or an account disabled counted with the very next call, on every server. Now they come from the snapshot like the entry and the calls between apps. On a server that hears the notice nothing changes for the administrator: the answer still waits until every server has confirmed. On a server that hears nothing it takes up to 4 s until the next call is refused, also in the middle of a long request. Without a proof the database is asked, and without a database the call is refused: what was last known never counts. A disabled account is now refused at every platform call, before only at those that asked for the person.
+
+**Many calls without a proof share one load.** While the proof is out, entry, calls between apps and platform calls read the whole snapshot from the database. One load runs at a time. It answers only those who asked before it began to read, whoever comes later waits for the next one, so a right taken away before the question is never answered from an older load. It first asks for the revision only: if the last load has the same one, that load still counts, for 3 s at most, so calls one after another cost one question each. Every table and column the snapshot reads raises the revision when it changes, and the 3 s hold the promised 4 s even for a change that would not. A user or generation it does not know is looked up in a whole load, because a new account does not raise the revision. However many ask at once, two loads and one or two connections are enough. A load that takes longer than 4 s has failed. A load that failed refuses everyone who waited for it, and the next question tries again.
+
+The name, language and time zone of a person are read once for each call of an app. Whether the account is disabled is asked every time.
 
 A user or generation that the snapshot does not know yet is looked up in the database. A refused hop is also written to the database as before.
 
@@ -95,8 +102,8 @@ Everything hangs on one proof, which the lease below renews every 500 ms: "the s
 
 | What is kept | When it counts | Without a proof |
 | --- | --- | --- |
-| Entry to an app, calls between apps | The proof shows the revision of the snapshot | Asks the database |
-| Deny rules, network zones, refused networks, servers people entered in apps, public addresses of apps, the list of apps for the menu (who may open one is asked for every request) | The proof shows the revision they were read with, noted in the same statement or before it | Asks the database |
+| Entry to an app, calls between apps, platform calls, the name of the store of an app | The proof shows the revision of the snapshot | Asks the database |
+| Deny rules, network zones, refused networks, servers people entered in apps, public addresses of apps, the list of apps for the menu and of the apps that open files (who may open one is asked for every request) | The proof shows the revision they were read with, noted in the same statement or before it | Asks the database |
 | A sign-in with a password or an app password | Only the slow check of the password is kept. Each use asks the database whether account, password and second factor still stand. The kept name is a digest with a secret of the process, it goes after 30 s, and one person has 64 at most | Asks the database |
 | A connection of a permanent part | Asked again as soon as the revision changes | Asks the database after 3 s, closes at 4 s |
 | An open connection to a server entered in an app or to a public host | Only until the revision changes. The next request then opens a new one | Closes after 3 s |
@@ -138,9 +145,13 @@ A kept sign-in costs one statement with an app password (0.6 ms) and two with th
 | Kept | Withdrawn | Silent | No database |
 | --- | --- | --- | --- |
 | Rights of apps and calls | `rights.rs`: `a_revoked_edge_is_refused_as_soon_as_the_revocation_returned` | `a_cut_notification_channel_keeps_no_revoked_right`, `an_expired_lease_asks_the_database` | `an_unreachable_database_ends_in_denial` |
+| Platform rights, public hosts and accounts | `platform_rights.rs`: `a_right_taken_away_is_refused_as_soon_as_the_change_returned`; inside a request `between_leased.rs`: `a_right_taken_away_inside_a_request_stops_its_next_call_at_once` | `a_server_that_hears_nothing_refuses_a_right_taken_away_in_time`, `a_server_that_hears_nothing_stops_the_next_call_of_a_request_in_time` | `lease.rs`: `what_was_last_known_answers_nothing_when_its_proof_ran_out`; `without_a_database_no_right_is_answered_from_what_was_last_known`, `without_a_database_the_next_call_of_a_request_is_refused` |
+| Loads shared without a proof | `shared_load.rs`: `whoever_asks_after_a_withdrawal_gets_no_load_that_began_before_it`, `everyone_who_asks_without_a_proof_needs_no_more_than_two_connections`, `a_load_is_used_again_while_the_database_says_that_nothing_changed`, `a_withdrawal_that_raises_nothing_counts_in_time_all_the_same`; `raised.rs`: `every_table_and_column_the_snapshot_reads_raises_the_revision` | the same tests, their server has no proof at all | `loads.rs`: `a_load_that_failed_refuses_everyone_who_waited_and_nobody_after` |
+| Name of the store of an app | `store_names.rs`: `a_store_given_to_another_publisher_is_closed_at_once` | `a_server_that_hears_nothing_closes_a_store_in_time` | `without_a_database_no_store_is_found` |
 | Deny rules | `iam/nodes.rs`: `a_rule_changed_on_one_node_counts_on_the_other_at_once` | `a_node_that_hears_nothing_knows_a_new_rule_in_time` | none, asks the database each time |
 | Networks and refused networks | `component_activation/clock.rs` | `a_server_that_hears_nothing_knows_a_refused_network_in_time` | the same test |
 | Public addresses of apps | `served.rs`: `a_withdrawn_app_and_a_removed_person_are_out_with_the_next_request`, same server | `served/unheard.rs` | none, asks the database each time |
+| Apps that open files | `store_open.rs`: `the_default_is_the_persons_then_the_administrators_and_a_switched_off_app_is_gone`, same server | `a_server_that_hears_nothing_offers_an_app_without_the_right_to_files_no_longer_in_time` | none, asks the database each time |
 | Sign-ins with a password | `it/accounts_review.rs`: `revoked_tokens_stop_working_in_other_processes` | `a_server_that_hears_nothing_ends_kept_sign_ins_in_time` | the same test |
 | Ports and their connections | `parts_changes.rs`: port, app off, app removed | `component_http/clock.rs`: `a_server_that_hears_nothing_closes_a_port_in_time` | `a_server_without_a_database_closes_a_port_in_time` |
 | Connections of a person to a port | `parts.rs`: app password, account, zone | `a_node_that_hears_nothing_closes_the_connections_of_a_deleted_app_password`, `clock.rs`: `a_server_that_hears_nothing_closes_a_port_outside_the_network` | as the port |

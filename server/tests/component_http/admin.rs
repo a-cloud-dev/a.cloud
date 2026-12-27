@@ -1,5 +1,5 @@
 use acloud_core::Cloud;
-use acloud_rights::require::FREE_INTERFACES;
+use acloud_rights::FREE_INTERFACES;
 use acloud_rights::{KNOWN_CAPABILITIES, SERVICE_IDENTITY_CAPABILITY};
 use laravel::testing::prelude::*;
 use serde_json::Value;

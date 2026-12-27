@@ -1,7 +1,7 @@
 use std::collections::BTreeSet;
 
 use acloud_api::{AdminAppVersionView, StorePermission};
-use acloud_apps::{ComponentEdge, InstalledComponent};
+use acloud_apps::{Code, ComponentEdge, Install, InstalledComponent};
 use acloud_base::{Error, Result};
 use acloud_files::blobs::Blobs;
 use acloud_plugins::PluginManifest;
@@ -9,7 +9,6 @@ use futures_util::future::join_all;
 
 use super::agreed::edges;
 use super::connections::{Connected, Wiring, connect};
-use super::order::{Order, OrderedCode};
 use super::standing::Standing;
 use super::stored::{Intact, PackageFault, examined};
 use super::views::{declared, described};
@@ -89,7 +88,7 @@ impl Earlier {
         unreadable.or_else(|| self.lacking.clone())
     }
 
-    pub async fn order(self, blobs: &Blobs, revision: i64) -> Result<Order> {
+    pub async fn order(self, blobs: &Blobs, revision: i64) -> Result<Install> {
         let refused = |fault: PackageFault| Error::invalid("plugin", fault.reason());
         let damaged = || refused(PackageFault::Damaged);
         let permissions = self.permissions.ok_or_else(damaged)?;
@@ -97,7 +96,7 @@ impl Earlier {
         if let Some(fault) = examined(blobs, &row.blob_hash).await? {
             return Err(refused(fault));
         }
-        Ok(Order {
+        Ok(Install {
             plugin: row.plugin,
             version: row.version,
             digest: row.digest,
@@ -106,7 +105,10 @@ impl Earlier {
             imports: row.imports,
             exports: row.exports,
             source: self.source,
-            permissions: permissions.into_iter().collect(),
+            permissions: permissions
+                .into_iter()
+                .map(|wanted| (wanted.capability, wanted.resource))
+                .collect(),
             connections: self.connections.into_iter().collect(),
             subscriptions: None,
             revision,
@@ -114,7 +116,7 @@ impl Earlier {
             artwork: None,
             page: None,
             page_files: Vec::new(),
-            code: OrderedCode::Stored(row.blob_hash),
+            code: Code::Stored(row.blob_hash),
         })
     }
 }

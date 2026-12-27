@@ -11,7 +11,9 @@ use crate::work::{Effect, check_id, check_name};
 use acloud_core::iam::PluginRules;
 use acloud_rights::resources::Resources;
 use acloud_rights::resources::{Audience, Declarations};
-use acloud_rights::{Call as Invocation, Error as CapabilityError, Result as CapabilityResult};
+use acloud_rights::{
+    Call as Invocation, Error as CapabilityError, Result as CapabilityResult, Rights,
+};
 
 const TEXTS: &str = "SELECT m.manifest_json -> 'notifications' -> $5
     FROM plugin_component_live_members m
@@ -84,11 +86,11 @@ pub struct Notices {
 }
 
 impl Notices {
-    pub(crate) fn new(files: FileAccess, db: PgPool) -> Self {
+    pub(crate) fn new(files: FileAccess, rights: Rights) -> Self {
         Self {
-            resources: Resources::new(db.clone()),
+            db: rights.db().clone(),
+            resources: Resources::new(rights),
             allowance: Allowance::default(),
-            db,
             files,
         }
     }

@@ -1,7 +1,7 @@
 use crate::zones::{TargetKind, TrustContext, decide};
 
 use super::hop::Hop;
-use super::snapshot::{Generation, Snapshot};
+use super::snapshot::{Accounts, Generation, Member, Snapshot};
 
 #[derive(Clone, Copy, Debug)]
 pub enum Who<'a> {
@@ -34,9 +34,17 @@ pub enum Verdict<T> {
 }
 
 pub(super) const NOT_ACTIVE: &str = "the plugin is not active";
+const NOT_GIVEN: &str = "the right was not given";
 pub(super) const NO_BINDING: &str = "no approved binding";
 pub const PROVIDER_OFF: &str = "unavailable: the provider is switched off";
 pub(super) const NO_ACCOUNT: &str = "the account does not exist";
+const DISABLED: &str = "the account is disabled";
+
+#[derive(Clone, Copy)]
+pub(super) struct Given<'a> {
+    pub(super) capability: &'a str,
+    pub(super) resource: &'a str,
+}
 
 #[derive(Clone, Copy)]
 pub(super) enum Question<'a> {
@@ -48,11 +56,32 @@ pub(super) enum Question<'a> {
         consumer: &'a str,
         interface: &'a str,
     },
+    Use {
+        plugin: &'a str,
+        digest: &'a str,
+        given: Option<Given<'a>>,
+    },
+}
+
+struct Bound<'a> {
+    entered: Option<&'a str>,
+    hop: Option<Hop>,
 }
 
 pub(super) enum Answer {
     Unknown,
     Decided(Verdict<Option<Hop>>),
+}
+
+impl Accounts {
+    pub(super) fn verdict(&self, user: i64) -> Option<Verdict<i64>> {
+        let account = self.0.get(&user)?;
+        Some(if account.is_disabled {
+            Verdict::Refused(DISABLED)
+        } else {
+            Verdict::Allowed(user)
+        })
+    }
 }
 
 impl Snapshot {
@@ -64,7 +93,7 @@ impl Snapshot {
         else {
             return Answer::Unknown;
         };
-        let (target, hop) = match bound(generation, question) {
+        let Bound { entered, hop } = match bound(generation, question) {
             Ok(found) => found,
             Err(reason) => return Answer::Decided(Verdict::Refused(reason)),
         };
@@ -77,13 +106,13 @@ impl Snapshot {
         let Some(user) = actor.who.person() else {
             return Answer::Decided(Verdict::Refused("there is no signed-in user"));
         };
-        let Some(account) = self.accounts.get(&user) else {
-            return Answer::Unknown;
-        };
-        if account.is_disabled {
-            return Answer::Decided(Verdict::Refused("the account is disabled"));
+        match self.accounts.verdict(user) {
+            None => return Answer::Unknown,
+            Some(Verdict::Refused(reason)) => return Answer::Decided(Verdict::Refused(reason)),
+            Some(_) => {}
         }
-        Answer::Decided(match self.restriction(actor.zone, target) {
+        let restriction = entered.and_then(|plugin| self.restriction(actor.zone, plugin));
+        Answer::Decided(match restriction {
             Some(reason) => Verdict::Refused(reason),
             None => Verdict::Allowed(hop),
         })
@@ -118,21 +147,48 @@ fn service_refusal(name: &str, question: Question<'_>) -> Option<&'static str> {
         Question::Enter { plugin, .. } => {
             (plugin != name).then_some("a service acts only for its own plugin")
         }
-        Question::Hop { .. } => None,
+        Question::Hop { .. } | Question::Use { .. } => None,
     }
+}
+
+fn active<'a>(
+    generation: &'a Generation,
+    plugin: &str,
+    digest: &str,
+) -> Result<&'a Member, &'static str> {
+    generation
+        .members
+        .get(plugin)
+        .filter(|member| member.digest == digest)
+        .ok_or(NOT_ACTIVE)
 }
 
 fn bound<'a>(
     generation: &'a Generation,
     question: Question<'a>,
-) -> Result<(&'a str, Option<Hop>), &'static str> {
+) -> Result<Bound<'a>, &'static str> {
     match question {
-        Question::Enter { plugin, digest } => generation
-            .members
-            .get(plugin)
-            .filter(|active| *active == digest)
-            .map(|_| (plugin, None))
-            .ok_or(NOT_ACTIVE),
+        Question::Enter { plugin, digest } => {
+            active(generation, plugin, digest)?;
+            Ok(Bound {
+                entered: Some(plugin),
+                hop: None,
+            })
+        }
+        Question::Use {
+            plugin,
+            digest,
+            given,
+        } => {
+            let member = active(generation, plugin, digest)?;
+            if given.is_some_and(|given| !member.holds(given)) {
+                return Err(NOT_GIVEN);
+            }
+            Ok(Bound {
+                entered: None,
+                hop: None,
+            })
+        }
         Question::Hop {
             consumer,
             interface,
@@ -140,7 +196,10 @@ fn bound<'a>(
             .edges
             .get(consumer)
             .and_then(|bound| bound.get(interface))
-            .map(|hop| (hop.provider.as_str(), Some(hop.clone())))
+            .map(|hop| Bound {
+                entered: Some(hop.provider.as_str()),
+                hop: Some(hop.clone()),
+            })
             .ok_or(NO_BINDING),
     }
 }

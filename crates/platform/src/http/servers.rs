@@ -5,7 +5,7 @@ use std::sync::{Arc, Mutex, MutexGuard, PoisonError, Weak};
 use crate::{ApprovedServer, Host};
 use acloud_base::rights::{Proof, Standing};
 use acloud_outbound::Client;
-use acloud_rights::{Call as Invocation, Error as CapabilityError, require};
+use acloud_rights::{Call as Invocation, Error as CapabilityError};
 
 use super::outbound::Outbound;
 
@@ -66,8 +66,8 @@ impl Right<'_> {
         let server = match &self.allowed.reached {
             Reached::Entered(server) => server,
             Reached::Public(host) => {
-                let mut c = self.capabilities.connection().await?;
-                return match require::require_host(&mut c, self.invocation, host).await {
+                let rights = self.capabilities.rights();
+                return match rights.require_host(self.invocation, host).await {
                     Ok(()) => Ok(true),
                     Err(CapabilityError::Denied) => Ok(false),
                     Err(error) => Err(error),
@@ -92,9 +92,11 @@ impl Right<'_> {
         let mut standing = proof.standing_since(self.allowed.seen);
         loop {
             standing.until_in_doubt().await;
+            let seen = proof.revision();
             if !self.still_holds(&mut standing).await {
                 return;
             }
+            standing = proof.standing_since(seen);
         }
     }
 }

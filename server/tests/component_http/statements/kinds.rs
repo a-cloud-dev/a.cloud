@@ -8,8 +8,6 @@ use acloud_core::testing::statements::{
 use super::Bounds;
 use super::proxy::Statement;
 
-const ALLOWS: &str = include_str!("../../../../crates/rights/sql/platform_grant.sql");
-const SERVES: &str = include_str!("../../../../crates/rights/sql/platform_member.sql");
 const PLUGIN_ROLE: &str = "acl_l_";
 const NOT_COUNTED: &str = "connect";
 
@@ -41,9 +39,6 @@ fn kind(statement: &Statement) -> &'static str {
 }
 
 fn by_table(text: &str) -> &'static str {
-    if text == ALLOWS.trim() || text == SERVES.trim() {
-        return "grants";
-    }
     let has = |parts: &[&str]| parts.iter().any(|part| text.contains(part));
     if has(&[LOOKUP_OF_A_PLUGIN_STORE]) {
         "schema"

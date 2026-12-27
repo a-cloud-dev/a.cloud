@@ -22,7 +22,7 @@ const page = (from: number, title: string): WireNode[] => [
 
 test('the navigation of an app keeps its elements from page to page, the page itself does not', async () => {
   let say: (message: GuestMessage) => void = () => undefined
-  sessionFor(plugin, async () => ({ message }) => {
+  sessionFor(plugin, (_plugin, { message }) => {
     say = message
     return { post: () => undefined, destroy: () => undefined }
   })

@@ -6,7 +6,7 @@ const shown = (files: Record<string, string>): Shown => ({ view: 'one', data: {}
 
 describe('files of a page', () => {
   test('the elements redraw when a key names another file, not when only its address is signed again', () => {
-    const session = createSession(plugin)
+    const session = createSession(plugin, () => ({ post: () => undefined, destroy: () => undefined }))
     const redraw = vi.fn()
     session.mount(shown({ file: '/apps/notes/drive/u/inline/3?signature=a' }))
     session.subscribe(redraw)

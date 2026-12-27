@@ -79,6 +79,14 @@ test('a right click beside the entries leaves the menu of the browser alone', as
   expect([event.defaultPrevented, document.querySelector('[role="menu"]')]).toEqual([false, null])
 })
 
+test('the entry that gets the keyboard is told, so that a key of the page means that one', async () => {
+  const { container, sent } = await shown([calendar({}, ['select'])], '[data-occ]')
+
+  await act(async () => container.querySelector<HTMLElement>('[data-occ="a"]')?.focus())
+
+  expect(sent).toEqual([['select', 'a']])
+})
+
 test('a double click edits an entry', async () => {
   const { container, sent } = await shown([calendar({}, ['edit'])], '[data-occ]')
 
