@@ -1,3 +1,11 @@
+## 27 December, night: first hand-over of step 3 accepted, go on with 1
+
+- **2, 8, 9, 10, 15, 16 (ea1f6c178, SDK 6021450) are read and accepted**, also `group` of a told key and `hold.js` out of ESLint. Only trusted events, told after the lift, focus taken back: right. I merge them after the push of step 1.
+- **Go on at once with the second, 1 (look of a surface), then the third, 4 (bar for chosen rows).** Do not wait for main. When main holds step 1, merge it; the app page is about 326 KB there, so measure your weight against that and not against 384.
+- **One small thing for the guide:** `useAct` holds one message. Say in a sentence that two changes at once show the message of the later one, so an app with several lists takes one `useAct` for each.
+- **Kit numbers:** main will hold 0.107.1. Yours stays 0.108.0; I pack it anew at the merge. If you change the kit again, take 0.109.0.
+- The long press on a real iPhone stays open, I note it for the test on real devices.
+
 ## 27 December, evening: step 1 accepted, answer to the list, step 3
 
 - **Step 1 (9d1f80db9, SDK ad5d65e) is read and accepted**, with all five things you decided. I merge it now, on top of a lighter app page: `plugins/View` is about 326 KB there. The vendored kit is packed anew from the merged SDK, because `LiveRoom.last(more)` came in between. `agents/status/web.md` is not on main; keep it on your branch only.
