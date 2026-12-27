@@ -11,21 +11,22 @@ A fast, self-hosted cloud that Nextcloud clients can sync with.
 | `crates/store` | The database schemas, logins and migrations of apps and the check of the SQL they send. No HTTP, no packages. | `base` |
 | `crates/rights` | Who may do what for apps: roles, grants, what an app may use, trust zones and the trail of refusals. No HTTP, no packages. | `base`, `people`, `store` |
 | `crates/apps` | Installed apps, their editions, sources, settings and switches. No HTTP; of `files` only the hold on blobs. | `base`, `files`, `people`, `rights`, `store` |
-| `crates/mail` | Messages of apps to people: writing them, the queue, the limits and handing them to the mail server of the administrator. Speaks SMTP only. No HTTP, no apps. | `base` |
+| `crates/outbound` | Every connection to a server somebody named: which addresses may be reached, looked up and judged each time, the only way to an HTTP client. No SQL, no apps. | `base` |
+| `crates/mail` | Messages of apps to people: writing them, the queue, the limits and handing them to the mail server of the administrator. Speaks SMTP only. No HTTP, no apps. | `base`, `outbound` |
 | `crates/search` | The search index, its outbox and the ranking; what is found comes from sources. No HTTP, no files, no apps. | `base` |
 | `crates/core` | Domain, PostgreSQL, blobs. No HTTP. | `apps`, `base`, `files`, `people`, `rights`, `store`, `search` |
 | `crates/api` | JSON types and `routes.toml`, the contract between server and web | nothing of ours |
 | `crates/render` | Thumbnails of PDF and text in a sandboxed child process: the renderer binary, the code that runs it, the cache of thumbnails and the check of uploaded pictures | `sandbox` |
 | `crates/runtime` | Plugin engine on embedded wasmCloud: one workload per component digest, the broker that binds business imports, limits and leases. No HTTP ingress, no database | `sandbox` |
-| `crates/platform` | The host capabilities plugins may import | `apps`, `base`, `core`, `files`, `mail`, `people`, `rights`, `store`, `search`, `runtime` |
+| `crates/platform` | The host capabilities plugins may import | `apps`, `base`, `core`, `files`, `mail`, `outbound`, `people`, `rights`, `store`, `search`, `runtime` |
 | `crates/platform/tests/guest` | Test guest of the platform tests | nothing of ours |
 | `crates/sandbox` | Landlock confinement, resource limits and running a child process with a timeout and an output cap, shared by `render` and `extract`. No HTTP, no database. | nothing of ours |
 | `crates/extract` | Plain text from PDF, DOCX, XLSX and PPTX for the search index: the extractor binary that runs on untrusted files in a sandboxed child process and the code that runs it. No HTTP, no database. | `sandbox` |
 | `crates/embed` | Text embeddings for the search index: the client for an `embed` service or any OpenAI-compatible endpoint, and with the feature `onnx` the `acloud-embed` service binary that runs a local ONNX model. Speaks HTTP to a configured endpoint only. No SQL. | `base`, `core`, `search` |
 | `crates/mcp` | Model Context Protocol server for agents at `/mcp` | `base`, `core`, `files`, `people`, `rights`, `search` |
 | `crates/nextcloud` | What exists only for Nextcloud clients: WebDAV under `/remote.php`, status, capabilities, OCS answers, login flow, and the switch of the administrator that closes all of it. No SQL, no web. | `apps`, `base`, `core`, `files`, `rights` |
-| `crates/plugins` | Signed `.acpkg` component packages, Ed25519 verification, artwork and registry index | `base`, `core`, `api`, `rights` |
-| `server` | The Laravel Rust app: routes, handlers, sessions, OCS | `apps`, `base`, `core`, `files`, `mail`, `people`, `rights`, `store`, `search`, `api`, `embed`, `extract`, `mcp`, `nextcloud`, `plugins`, `render`, `platform`, `runtime`, `s3` |
+| `crates/plugins` | Signed `.acpkg` component packages, Ed25519 verification, artwork and registry index | `base`, `core`, `api`, `outbound`, `rights` |
+| `server` | The Laravel Rust app: routes, handlers, sessions, OCS | `apps`, `base`, `core`, `files`, `mail`, `outbound`, `people`, `rights`, `store`, `search`, `api`, `embed`, `extract`, `mcp`, `nextcloud`, `plugins`, `render`, `platform`, `runtime`, `s3` |
 | `server/resources` | Its frontend: Inertia pages in React, built with Vite | generated types from `api` |
 | `vendor/acloud-licences` | Collects the licence texts, the same copy the packer of the SDK uses | nothing of ours |
 | `xtask` | `cargo xtask verify`: every rule below as a check | `acloud-licences` |

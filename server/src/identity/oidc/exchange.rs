@@ -1,4 +1,4 @@
-use laravel::http::client::Client;
+use crate::identity::ssrf::Guarded;
 use serde::Deserialize;
 use serde_json::{Map, Value};
 
@@ -20,7 +20,7 @@ pub struct CodeGrant<'a> {
 }
 
 pub async fn redeem(
-    http: &Client,
+    http: &Guarded,
     discovery: &Discovery,
     grant: &CodeGrant<'_>,
 ) -> Result<TokenResponse, OidcError> {
@@ -30,7 +30,10 @@ pub async fn redeem(
         ("redirect_uri", grant.redirect_uri),
         ("code_verifier", grant.verifier),
     ];
-    let mut request = http.post(&discovery.token_endpoint).accept_json();
+    let mut request = http
+        .post(&discovery.token_endpoint)
+        .map_err(|error| OidcError::Provider(error.to_string()))?
+        .accept_json();
     match (grant.secret, uses_basic(discovery)) {
         (Some(secret), true) => {
             request = request.basic_auth(form_encode(grant.client_id), form_encode(secret));
@@ -62,7 +65,7 @@ pub async fn redeem(
 }
 
 pub async fn userinfo(
-    http: &Client,
+    http: &Guarded,
     discovery: &Discovery,
     access_token: &str,
 ) -> Result<Map<String, Value>, OidcError> {
@@ -71,6 +74,7 @@ pub async fn userinfo(
     };
     let response = http
         .get(endpoint)
+        .map_err(|error| OidcError::Provider(error.to_string()))?
         .token(access_token)
         .accept_json()
         .stream()

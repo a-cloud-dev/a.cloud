@@ -64,7 +64,8 @@ pub fn validate_endpoint(provider: AiProviderKind, raw: &str) -> Result<String, 
         trimmed
     };
     network_policy(provider)
-        .check_url(candidate)
+        .policy()
+        .check(candidate)
         .map_err(|error| error.to_string())?;
     Ok(candidate.to_owned())
 }
