@@ -36,3 +36,5 @@ mod hooked;
 mod today;
 #[cfg(feature = "measured")]
 mod measured;
+#[cfg(feature = "opener")]
+mod opener;

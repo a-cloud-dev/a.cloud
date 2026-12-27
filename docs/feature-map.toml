@@ -2549,6 +2549,31 @@ route = "/files"
 control = "Double click and Open with in the file menu"
 
 [[feature]]
+id = "files.app-link"
+area = "files"
+title = "A link to a file inside an app asks whoever may read the file to open it with the app; only the click gives the app the file"
+status = "done"
+endpoints = ["GET /apps/{plugin}/{*path}", "POST /files/{id}/open"]
+tests = [
+  "server/tests/component_http/store_link.rs::the_owner_of_a_file_never_opened_is_asked_and_only_the_click_gives_it",
+  "server/tests/component_http/store_link.rs::a_colleague_with_a_share_is_asked_and_everybody_else_finds_nothing",
+  "server/tests/component_http/store_link.rs::only_a_file_of_a_declared_kind_at_the_declared_address_is_offered",
+  "server/tests/component_http/store_link.rs::an_app_that_leads_to_the_address_itself_gets_nothing",
+  "server/tests/component_http/store_link.rs::a_forged_click_gives_nothing_and_the_page_is_never_framed",
+  "server/tests/component_http/store_link.rs::where_files_are_closed_the_address_finds_nothing",
+  "server/tests/component_http/store_link.rs::the_key_of_an_agent_and_somebody_not_signed_in_are_not_asked",
+  "server/src/services/opening.rs::an_address_names_a_file_only_in_the_declared_shape",
+  "server/resources/js/features/plugins/Unopened.dom.test.tsx::a file never opened with the app names both and has one button",
+  "server/resources/js/features/plugins/Unopened.dom.test.tsx::nothing is given without a click, nor by a click meant for the page before",
+  "server/resources/js/features/plugins/Unopened.dom.test.tsx::the click opens the asked address in place of the question",
+  "server/resources/e2e-plugins/unopened.spec.ts::a link to a file never opened with the app asks, opens as asked, and back leads to where one came from",
+  "server/resources/js/remote/host/navigate.test.ts::an app cannot tell a file the person is asked about from one that does not exist",
+]
+[feature.ui]
+route = "/apps/{plugin}/{*path}"
+control = "Open"
+
+[[feature]]
 id = "files.new-from-app"
 area = "files"
 title = "New menu makes a file from an app's template in the open folder and opens it"

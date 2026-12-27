@@ -1,5 +1,5 @@
 import { router } from '@inertiajs/react'
-import type { FileEntry, Openers } from '@/types/api'
+import type { FileEntry, Openers, UnopenedFile } from '@/types/api'
 import { tNow } from '@/i18n'
 import { notifyError } from '@/ui/dom/snackbar'
 import { createStore } from '@/store'
@@ -17,6 +17,10 @@ function refused({ status }: { status: number }): boolean {
 
 export function launch(fileId: number, app: string, always = false): void {
   router.post(`/files/${fileId}/open`, { app, always }, { onError: failed, onHttpException: refused })
+}
+
+export function openAsked({ app, file, address }: UnopenedFile): void {
+  router.post(`/files/${file}/open`, { app, always: false, address }, { replace: true, onError: failed, onHttpException: refused })
 }
 
 export function createFile(folderId: number, app: string, extension: string, name: string): void {

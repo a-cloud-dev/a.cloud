@@ -30,6 +30,14 @@ test('a change that was refused has the words of the app', async () => {
   expect(await navigate('/apps/notes/notes', change)).toEqual({ text: 'Too long' })
 })
 
+test('an app cannot tell a file the person is asked about from one that does not exist', async () => {
+  answeredBy(({ onSuccess }) => onSuccess({ props: { unopened: { file: 7 } } }))
+  const asked = await navigate('/apps/notes/open/7', change)
+  answeredBy(({ onHttpException }) => onHttpException({ status: 404 }))
+
+  expect(asked).toEqual(await navigate('/apps/notes/open/8', change))
+})
+
 test('a change that never reached the server is told to the app as failed', async () => {
   answeredBy(({ onNetworkError }) => onNetworkError())
 
