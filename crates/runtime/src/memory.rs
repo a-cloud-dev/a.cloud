@@ -48,6 +48,7 @@ struct AllBudgets {
     process: StoreMemoryLimiter,
     refused: Arc<AtomicBool>,
     is_crowded: Arc<AtomicBool>,
+    is_full: Arc<AtomicBool>,
 }
 
 impl AllBudgets {
@@ -71,7 +72,10 @@ impl ResourceLimiter for AllBudgets {
             self.is_crowded.store(true, Ordering::Relaxed);
             return Ok(false);
         }
-        granted = granted && self.process.memory_growing(current, desired, maximum)?;
+        if granted && !self.process.memory_growing(current, desired, maximum)? {
+            self.is_full.store(true, Ordering::Relaxed);
+            granted = false;
+        }
         Ok(self.note(granted))
     }
 
@@ -88,12 +92,14 @@ impl ResourceLimiter for AllBudgets {
 pub(crate) struct MemoryRefusal {
     refused: Arc<AtomicBool>,
     is_crowded: Arc<AtomicBool>,
+    is_full: Arc<AtomicBool>,
 }
 
 impl MemoryRefusal {
     pub(crate) fn reset(&self) {
         self.refused.store(false, Ordering::Relaxed);
         self.is_crowded.store(false, Ordering::Relaxed);
+        self.is_full.store(false, Ordering::Relaxed);
     }
 
     pub(crate) fn happened(&self) -> bool {
@@ -102,6 +108,10 @@ impl MemoryRefusal {
 
     pub(crate) fn is_crowded(&self) -> bool {
         self.is_crowded.load(Ordering::Relaxed)
+    }
+
+    pub(crate) fn is_full(&self) -> bool {
+        self.is_full.load(Ordering::Relaxed)
     }
 }
 
@@ -116,6 +126,7 @@ pub(crate) fn limit(
     ));
     let refused = Arc::new(AtomicBool::new(false));
     let is_crowded = Arc::new(AtomicBool::new(false));
+    let is_full = Arc::new(AtomicBool::new(false));
     let data = store.data_mut();
     let process = std::mem::replace(&mut data.memory_limiter, own.limiter());
     let slot = data
@@ -126,6 +137,7 @@ pub(crate) fn limit(
             process,
             refused: refused.clone(),
             is_crowded: is_crowded.clone(),
+            is_full: is_full.clone(),
         })
         .map_err(|error| Error::Unavailable(error.to_string()))?
         .rep();
@@ -141,5 +153,6 @@ pub(crate) fn limit(
     Ok(MemoryRefusal {
         refused,
         is_crowded,
+        is_full,
     })
 }

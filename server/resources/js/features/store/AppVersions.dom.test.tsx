@@ -26,7 +26,7 @@ afterEach(async () => {
   setLocale('en')
 })
 
-const version = (name: string, unusable: AppVersionFault | null, isCurrent = false): AdminAppVersionView => ({ digest: name, version: name, isCurrent, unusable, permissions: [], connections: [] })
+const version = (name: string, unusable: AppVersionFault | null, isCurrent = false, blockedBy: string[] = []): AdminAppVersionView => ({ digest: name, version: name, isCurrent, unusable, blockedBy, permissions: [], connections: [] })
 
 const app = (versions: AdminAppVersionView[]): AdminAppView => ({
   card: { id: 'notes', name: 'Notes', summary: '', category: 'knowledge', version: '3.0.0', iconUrl: null, screenshot: null, state: 'installed', isOff: false, openUrl: null, needs: [], needsUpdate: false, cannotStart: false },
@@ -57,4 +57,22 @@ test('the current version stays marked as current when its package is gone', asy
 
   expect(row('3.0.0')?.textContent).toContain('Current')
   expect(row('3.0.0')?.textContent).toContain('The package of this version is missing.')
+})
+
+test.each([
+  ['en', 'needsApp', ['Calendar'], 'This version needs Calendar. That app is turned off or does not fit.'],
+  ['en', 'needsApp', [], 'This version needs an app that is not installed.'],
+  ['en', 'severalApps', ['Calendar', 'Diary'], 'This version works with only one of these apps, and several are turned on: Calendar, Diary.'],
+  ['en', 'stillNeeded', ['Calendar'], 'Calendar needs the current version.'],
+  ['de', 'needsApp', ['Kalender'], 'Diese Version braucht Kalender. Diese App ist ausgeschaltet oder passt nicht.'],
+  ['de', 'needsApp', [], 'Diese Version braucht eine App, die nicht installiert ist.'],
+  ['de', 'severalApps', ['Kalender', 'Tagebuch'], 'Diese Version arbeitet nur mit einer dieser Apps, und mehrere sind eingeschaltet: Kalender, Tagebuch.'],
+  ['de', 'stillNeeded', ['Kalender'], 'Kalender braucht die aktuelle Version.'],
+] as const)('in %s a version that is blocked by %s %j names the apps and offers no way back', async (locale, fault, apps, words) => {
+  await loadLocale(locale)
+  setLocale(locale)
+  await show([version('2.0.0', null, true), version('1.0.0', fault, false, [...apps])])
+
+  expect(row('1.0.0')?.textContent).toContain(words)
+  expect(row('1.0.0')?.querySelector('button')).toBeNull()
 })

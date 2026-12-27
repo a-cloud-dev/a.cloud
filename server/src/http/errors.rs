@@ -2,14 +2,16 @@ use acloud_base::Error as CoreError;
 use acloud_nextcloud::is_ocs;
 use laravel::errors::Errors;
 use laravel::http::header;
-use laravel::http::{Json, Redirect, Request, Response, StatusCode};
+use laravel::http::{IntoResponse, Json, Redirect, Request, Response, StatusCode};
+use laravel::inertia::{self, props};
 use laravel::validation::InvalidInput;
-use serde_json::Value;
+use serde_json::{Value, json};
 
-use crate::http::failure::{BUSY_SECONDS, Failure};
+use crate::http::failure::{BUSY_SECONDS, Crowded, Failure};
 
 pub fn configure(errors: &mut Errors, _config: &laravel::config::Config) {
     errors.render(|error: &CoreError, _, _| is_busy(error).then(|| Failure::from(CoreError::Busy)));
+    errors.render(busy_page);
     errors.render(back_without_what_was_typed);
     errors.respond(|response, error, request| {
         let mut answer = reshape(response, error, request);
@@ -19,12 +21,24 @@ pub fn configure(errors: &mut Errors, _config: &laravel::config::Config) {
     errors.respond(ask_to_try_again);
 }
 
+fn busy_page(_crowded: &Crowded, request: &Request, status: StatusCode) -> Option<Response> {
+    let reason = status.canonical_reason().unwrap_or_default();
+    let error = json!({ "status": status.as_u16(), "message": reason, "busy": true });
+    let nothing_to_ask_for_later = props! { badges => json!({}), notifications => Value::Null };
+    (!request.expects_json()).then(|| {
+        inertia::render("Error", nothing_to_ask_for_later.with("error", error))
+            .with_status(status)
+            .into_response()
+    })
+}
+
 const fn is_busy(error: &CoreError) -> bool {
     matches!(error, CoreError::Busy)
 }
 
-fn ask_to_try_again(response: Response, error: &laravel::Error, _request: &Request) -> Response {
-    if error.downcast_ref().is_some_and(is_busy) {
+fn ask_to_try_again(response: Response, error: &laravel::Error, request: &Request) -> Response {
+    let changes_nothing = request.method().is_safe();
+    if error.downcast_ref().is_some_and(is_busy) || (changes_nothing && error.is::<Crowded>()) {
         response.with_header("retry-after", BUSY_SECONDS)
     } else {
         response

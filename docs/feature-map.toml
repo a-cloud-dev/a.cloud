@@ -1489,6 +1489,9 @@ tests = [
   "server/tests/component_http/store_versions.rs::a_version_whose_package_is_damaged_or_missing_says_so_and_is_refused",
   "server/tests/component_http/store_versions.rs::a_version_whose_manifest_cannot_be_read_is_listed_as_damaged_and_refused",
   "server/resources/js/features/store/AppVersions.dom.test.tsx::in %s a %s version says so and offers no way back",
+  "server/tests/component_http/store_versions.rs::a_version_without_the_app_it_needs_names_that_app_and_is_refused",
+  "server/tests/component_http/store_versions.rs::a_version_another_app_cannot_work_with_names_that_app_and_is_refused",
+  "server/resources/js/features/store/AppVersions.dom.test.tsx::in %s a version that is blocked by %s %j names the apps and offers no way back",
   "server/resources/js/features/store/AppVersions.dom.test.tsx::the current version stays marked as current when its package is gone",
   "crates/core/tests/it/blob_presence.rs::a_file_in_the_store_is_whole_damaged_or_gone",
   "crates/core/tests/it/blob_presence.rs::an_object_in_remote_storage_is_there_or_gone_and_an_outage_is_neither",
@@ -3859,6 +3862,29 @@ tests = [
 [feature.ui]
 route = "/apps/{plugin}/{path}"
 control = "Sharing with a group and telling its people"
+
+[[feature]]
+id = "plugins.busy"
+area = "plugins"
+title = "An app or a server without room or time says by its name that it is busy right now, offers to ask for the same address again and keeps the way to the files; a click that is refused keeps the page and says the same, and a change is never offered again"
+status = "done"
+endpoints = []
+tests = [
+  "server/tests/component_http/statements/crowded.rs::a_page_the_server_has_no_room_for_says_that_it_is_busy_and_nothing_technical",
+  "server/tests/component_http/statements/crowded.rs::a_call_the_server_has_no_room_for_is_asked_to_come_again",
+  "server/tests/component_http/served/busy.rs::without_a_free_connection_everyone_is_asked_to_try_again",
+  "crates/runtime/tests/suite/greedy.rs::greedy_apps_at_once_are_refused_before_the_kernel_ends_the_server",
+  "server/resources/js/pages/errorCopy.test.ts::a page without room or time says so, and only what may pass offers to try again",
+  "server/resources/js/pages/Error.dom.test.tsx::a busy app says so by its name and offers to try again before the way to the files",
+  "server/resources/js/pages/Error.dom.test.tsx::a broken page keeps its words and may be asked for again, a missing one not",
+  "server/resources/js/refusedVisit.dom.test.tsx::a click that finds no room is told by the name of the app and asked once more only when wanted",
+  "server/resources/js/refusedVisit.dom.test.tsx::a change is never offered again, because it may have happened",
+  "server/resources/e2e/busy.spec.ts::a page without room says so, asks the same address again when told to, and not by itself",
+  "server/resources/e2e/busy.spec.ts::a click that finds no room keeps the page and offers to try again until it opens",
+]
+[feature.ui]
+route = "/apps/{plugin}/{path}"
+control = "Try again"
 
 [[feature]]
 id = "plugins.slow-install"
