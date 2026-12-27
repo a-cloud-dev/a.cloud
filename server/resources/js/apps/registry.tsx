@@ -32,12 +32,12 @@ function lazySlot(load: () => Promise<{ default: ComponentType }>): ComponentTyp
   }
 }
 
-const FilesNav = lazySlot(() => import('@/features/files/light').then((m) => ({ default: m.FilesNav })))
-const FilesSearch = lazySlot(() => import('@/features/files/light').then((m) => ({ default: m.SearchBox })))
-const FilesContribute = lazySlot(() => import('@/features/files/light').then((m) => ({ default: m.NewMenu })))
+const FilesNav = lazySlot(() => import('@/features/files/shellParts').then((m) => ({ default: m.FilesNav })))
+const FilesSearch = lazySlot(() => import('@/features/files/shellParts').then((m) => ({ default: m.SearchBox })))
+const FilesContribute = lazySlot(() => import('@/features/files/shellParts').then((m) => ({ default: m.NewMenu })))
 const FilesExtras = lazySlot(() => import('@/features/upload').then((m) => ({ default: m.UploadCard })))
-const StoreNav = lazySlot(() => import('@/features/store/light').then((m) => ({ default: m.StoreNav })))
-const StoreSearch = lazySlot(() => import('@/features/store/light').then((m) => ({ default: m.StoreSearch })))
+const StoreNav = lazySlot(() => import('@/features/store/shellParts').then((m) => ({ default: m.StoreNav })))
+const StoreSearch = lazySlot(() => import('@/features/store/shellParts').then((m) => ({ default: m.StoreSearch })))
 const AdminNav = lazySlot(() => import('@/features/admin/light').then((m) => ({ default: m.AdminNav })))
 const AccountNav = lazySlot(() => import('@/features/account/light').then((m) => ({ default: m.AccountNav })))
 

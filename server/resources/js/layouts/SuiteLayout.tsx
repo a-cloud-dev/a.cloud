@@ -6,12 +6,11 @@ import { useLauncher } from '@/apps/launcher'
 import { Shell, type SwitcherApp } from '@/features/shell'
 import { useT } from '@/i18n'
 import type { PluginRef } from '@/remote/host/session'
-import { PluginNavigation } from '@/remote/host/navigation'
-import { PluginWindows } from '@/remote/host/windows'
+import { PluginNavigation, PluginWindows } from '@/remote/host/light'
 import { PluginNav, pluginTabs } from './pluginShell'
 import { NavSlot } from '@/apps/NavSlot'
 import { currentEntry, entryApp, pluginApp, useAppLookup } from '@/apps/installed'
-import { Reader } from '@/remote/host/listColumn'
+import { Reader } from '@/remote/host/reader'
 
 const marked = (apps: readonly SwitcherApp[], app: SwitcherApp) => apps.find((one) => one.id === app.id) ?? app
 
