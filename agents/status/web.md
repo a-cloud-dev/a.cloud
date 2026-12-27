@@ -2,10 +2,23 @@
 
 Branch `platform2/assistant`, 27 December, with main f17cd1034. Newest on top. (`platform2/page-weight` is done.)
 
+## `crates/assistant` is handed over: **1c2992d6b**, codes for the provider: **a2348e70f** (with main 446279cec)
+
+- **1c2992d6b moves, nothing else:** settings, providers, the talk and what it draws. The server keeps routes, forms and the vault; it hands the key in opened, as `crates/mail` gets its password. `server/src/ai` is gone.
+- **`DOORS` in the same commit**, `server/src/ai/` out of the list since the folder is empty. Proven: `Ctx::person` in `crates/assistant/src/doing.rs` turns the check red.
+- **a2348e70f: errors of the provider are codes** (`AiFault`, eight of them), the raw text stands only in the log of the server. Seen red on the old code: a stand-in answered 401 with "wrong key sk-abc for http://10.0.0.5", and the page got exactly that. The test of the connection in the administration goes the same way.
+- **New words** in German and English: one sentence for each of the eight errors, and "Die Verbindung steht." in the place of the English "Connected to Ollama".
+- **Rows for AGENTS.md:**
+  `crates/assistant` | The built-in assistant: its settings, the talk, what it draws and saves, and the providers of models. Speaks HTTP to the provider an administrator chose only. No SQL, no sessions. | `api`, `base`, `core`, `files`, `outbound`, `rights`, `tools`
+  `server` may also depend on `assistant` and `tools`.
+- **Ran:** `assistant`, `tools`, `mcp` whole; the library and suite tests of the server without those whose name holds "component" (408; two were red first because I had cleared the renderer binary away, green once it was built); 1,894 unit tests of the web; clippy over the workspace without `acloud-embed`; the packages of the image line with `--locked`; build with the limits. Rules 27 of 28, red only the rows.
+- **Did not run:** the component tests, the 9 of sign-in that need Keycloak (one line of the sign-out changed: it opens the token through the new `vault::opened`), browser suites. No real provider was asked.
+- **The page of an app stands at 384.8 of 385 KB**, with main merged; without it my words were 0.1 over. The next word for everybody needs the room you spoke of.
+- **Next:** main 6d1679b8e, then `list_activity` with `Within::Below`, red first. Then the cost of `pg_trgm`.
+
 ## The test I had taken out is back: **21fafb17d**
 
 - You are right: with the assistant's own `acting()` I removed its test, and the one in `caller.rs` asked only for a key. It now runs for both of an administrator. `Ctx::person` in the place of a person: red, and it names the assistant. Ran: the near tests of `tools`, clippy for it.
-- **Next, already built, not pushed:** `crates/assistant` with `DOORS`, then a code for errors of the provider.
 
 ## The assistant uses `crates/tools`: **d06c09e0a**
 
