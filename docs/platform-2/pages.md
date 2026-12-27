@@ -244,6 +244,12 @@ names = { en = "Document", de = "Dokument" }
 
 `template` is a file in `assets/` of at most 1 MiB. A double click in Files or search opens the file in the person's default app, else in the only app, else it asks. The person's default comes before the administrator's. The click gives the app that one file, writable only if `write = true` and the person may write; only the pages of the core can do this. The grant is listed under Files in apps and is dropped when the file was not opened for 90 days. An app that is switched off or that the person may not open is not offered.
 
+The address in `path` works as a link. When somebody follows it to a file the app was never given for them, the app answers `not-found` or `denied`, as for any number it does not know. The core then looks for itself: is this the declared address of a file of the declared kind, and may this person see and read it from here? Only then the core shows its own page "Open {name} with {app}" instead of the error. The click there is the same consent as in Files, and it opens the address as asked, with its query. Everybody else sees the error of the app.
+
+- The app is asked the same way whether the page appears or not, and its page code hears `failed 404` in both cases. An app that leads to such an address itself leads to this page and gets nothing.
+- The button waits 0.7 s and never has the focus, so a double click or Enter meant for the page before does not give a file away.
+- An app that draws a page of its own for an unknown file never gets this one. Answer `not-found`.
+
 ## A window that keeps running
 
 `<DockWindow keep={{ to: '/timer' }}>` in the `windows` of an app keeps that window, its surfaces and the app's page code alive while the person is in another app. It shrinks to a pill with the title and the app's name. Pressing it leads to `to`, inside the app; the cross emits `close` and ends the app's page code half a second later, whether the app removed the window or not.

@@ -102,7 +102,7 @@ pub use notifications::{
 };
 pub use opening::{
     AdminOpenerRequest, AdminOpenerView, NewFileRequest, OpenFileRequest, OpenerApp, OpenerCreate,
-    OpenerDefaultRequest, Openers,
+    OpenerDefaultRequest, Openers, UnopenedFile,
 };
 pub use outgoing::*;
 pub use plugins::{
