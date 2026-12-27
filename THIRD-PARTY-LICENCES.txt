@@ -236,8 +236,8 @@ ONNX Runtime 1.31.0 (data, MIT)
 
 Applies to:
 
-@a-cloud/ui 0.117.1 (npm, Apache-2.0)
-  https://www.npmjs.com/package/@a-cloud/ui/v/0.117.1
+@a-cloud/ui 0.117.2 (npm, Apache-2.0)
+  https://www.npmjs.com/package/@a-cloud/ui/v/0.117.2
 Rust standard library 1.99.0 (data, MIT OR Apache-2.0)
   https://github.com/rust-lang/rust/tree/1.99.0/library
 addr2line 0.26.1 (Rust, Apache-2.0 OR MIT)
@@ -823,8 +823,8 @@ SOFTWARE.
 
 Applies to:
 
-@a-cloud/ui 0.117.1 (npm, Apache-2.0)
-  https://www.npmjs.com/package/@a-cloud/ui/v/0.117.1
+@a-cloud/ui 0.117.2 (npm, Apache-2.0)
+  https://www.npmjs.com/package/@a-cloud/ui/v/0.117.2
 lucide-react 1.96.0 (npm, ISC)
   https://www.npmjs.com/package/lucide-react/v/1.96.0
 
