@@ -1,5 +1,7 @@
 use std::fs;
 
+use acloud_plugins::sha256_hex;
+
 use super::*;
 
 const APP: &str = "notes-sync";
