@@ -1,7 +1,7 @@
 use wash_runtime::engine::ctx::SharedCtx;
 use wasmtime::{
-    AsContext, Store,
-    component::{ComponentNamedList, ComponentType, Instance, Lift, Lower, Val, WasmList},
+    Store,
+    component::{ComponentNamedList, ComponentType, Instance, Lift, Lower, Val},
 };
 
 use crate::{
@@ -30,18 +30,14 @@ trait Handler: ComponentType + Lower + Send + Sync + Sized + 'static {
 
     fn read(argument: &Val, block: Option<&[u8]>) -> Option<Self>;
 
-    fn answered(
-        answer: Self::Answer,
-        store: &Store<SharedCtx>,
-        limits: &Limits,
-    ) -> Result<Answered>;
+    fn answered(answer: Self::Answer, limits: &Limits) -> Result<Answered>;
 }
 
-fn copied(bytes: &WasmList<u8>, store: &Store<SharedCtx>, limits: &Limits) -> Result<Vec<u8>> {
+fn within(bytes: Vec<u8>, limits: &Limits) -> Result<Vec<u8>> {
     if bytes.len() > limits.max_value_bytes {
         return Err(Error::Budget(Resource::ValueSize));
     }
-    Ok(bytes.as_le_slice(store.as_context()).to_vec())
+    Ok(bytes)
 }
 
 async fn handled<H: Handler>(
@@ -63,7 +59,7 @@ where
         )));
     };
     Some(match func.call_async(&mut *store, (request,)).await {
-        Ok((answer,)) => Ok(H::answered(answer, store, limits)),
+        Ok((answer,)) => Ok(H::answered(answer, limits)),
         Err(error) => Err(error),
     })
 }

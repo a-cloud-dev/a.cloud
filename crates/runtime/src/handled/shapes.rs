@@ -1,10 +1,6 @@
-use wash_runtime::engine::ctx::SharedCtx;
-use wasmtime::{
-    Store,
-    component::{ComponentType, Lift, Lower, Val, WasmList},
-};
+use wasmtime::component::{ComponentType, Lift, Lower, Val};
 
-use super::{Answered, Handler, copied};
+use super::{Answered, Handler, within};
 use crate::{error::Result, limits::Limits};
 
 #[derive(ComponentType, Lift, Lower)]
@@ -51,7 +47,7 @@ pub(super) enum ServeBody {
     #[component(name = "text")]
     Text(String),
     #[component(name = "bytes")]
-    Bytes(WasmList<u8>),
+    Bytes(Vec<u8>),
     #[component(name = "blob")]
     Blob(String),
 }
@@ -107,7 +103,7 @@ pub(super) struct HttpRequest {
 #[component(variant)]
 pub(super) enum HttpBody {
     #[component(name = "bytes")]
-    Bytes(WasmList<u8>),
+    Bytes(Vec<u8>),
     #[component(name = "blob")]
     Blob(String),
 }
@@ -226,15 +222,11 @@ impl Handler for ServeRequest {
         })
     }
 
-    fn answered(
-        answer: ServeResponse,
-        store: &Store<SharedCtx>,
-        limits: &Limits,
-    ) -> Result<Answered> {
+    fn answered(answer: ServeResponse, limits: &Limits) -> Result<Answered> {
         let (body, block) = match answer.body {
             ServeBody::Text(found) => (("text", Val::String(found)), None),
             ServeBody::Blob(id) => (("blob", Val::String(id)), None),
-            ServeBody::Bytes(found) => (("bytes", empty()), Some(copied(&found, store, limits)?)),
+            ServeBody::Bytes(found) => (("bytes", empty()), Some(within(found, limits)?)),
         };
         Ok(Answered {
             results: response(answer.status, answer.headers, body),
@@ -274,14 +266,10 @@ impl Handler for HttpRequest {
         })
     }
 
-    fn answered(
-        answer: HttpResponse,
-        store: &Store<SharedCtx>,
-        limits: &Limits,
-    ) -> Result<Answered> {
+    fn answered(answer: HttpResponse, limits: &Limits) -> Result<Answered> {
         let (body, block) = match answer.body {
             HttpBody::Blob(id) => (("blob", Val::String(id)), None),
-            HttpBody::Bytes(found) => (("bytes", empty()), Some(copied(&found, store, limits)?)),
+            HttpBody::Bytes(found) => (("bytes", empty()), Some(within(found, limits)?)),
         };
         Ok(Answered {
             results: response(answer.status, answer.headers, body),
@@ -305,7 +293,7 @@ impl Handler for Delivery {
         })
     }
 
-    fn answered(answer: Self::Answer, _: &Store<SharedCtx>, _: &Limits) -> Result<Answered> {
+    fn answered(answer: Self::Answer, _: &Limits) -> Result<Answered> {
         let answer = match answer {
             Ok(()) => Ok(None),
             Err(reason) => Err(Some(Box::new(Val::String(reason)))),
