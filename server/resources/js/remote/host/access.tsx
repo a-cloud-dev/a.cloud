@@ -12,7 +12,7 @@ type Who = PropsOf<'Access'>['entries'][number]
 const PAUSE_MS = 160
 
 export default function RemoteAccess({ session, node }: PartProps<'Access'>) {
-  const { label, roles = [], owner, entries, total = 0, empty, found, disabled } = node.props
+  const { label, roles = [], owner, entries, total = 0, empty, found, disabled, autoFocus, first } = node.props
   const files = usePageFiles(session)
   const on = sends(session, node)
   const [query, setQuery] = useState('')
@@ -32,7 +32,7 @@ export default function RemoteAccess({ session, node }: PartProps<'Access'>) {
     setQuery('')
   }
   const matches = wanted !== '' && found?.query.trim() === wanted ? found.people.filter((who) => !taken.has(who.id)).map(targetOf) : null
-  const role = roles.some((one) => one.value === chosen) ? chosen : roles[0]?.value
+  const role = roles.some((one) => one.value === chosen) ? chosen : (roles.find((one) => one.value === first) ?? roles[0])?.value
   const add = on('add', (id: string) => ({ id, ...(role !== undefined && { role }) }))
   return (
     <div className="flex flex-col gap-4">
@@ -43,6 +43,7 @@ export default function RemoteAccess({ session, node }: PartProps<'Access'>) {
           matches={matches}
           newRole={role}
           disabled={disabled}
+          autoFocus={autoFocus}
           onQuery={setQuery}
           onNewRole={setChosen}
           onAdd={(id) => {

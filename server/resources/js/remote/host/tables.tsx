@@ -60,7 +60,7 @@ function CellView({ session, cell, links, typed }: { session: Session; cell: Cel
         </Text>
       </Stack>
     )
-  if (!Array.isArray(cell)) return <MarkView session={session} mark={cell} links={links} cell />
+  if (!Array.isArray(cell)) return <MarkView session={session} mark={cell} links={links} truncate cell />
   return (
     <Row gap={1} align="start">
       <Marks session={session} marks={cell} links={links} truncate cell />

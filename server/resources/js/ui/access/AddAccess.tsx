@@ -8,7 +8,7 @@ import { Select } from '../kit/Select'
 import { GroupBadge } from './GroupBadge'
 import type { AccessDialogProps, AccessTarget } from './types'
 
-type Props = Pick<AccessDialogProps, 'roles' | 'query' | 'matches' | 'newRole' | 'onQuery' | 'onNewRole' | 'onAdd'> & { disabled?: boolean }
+type Props = Pick<AccessDialogProps, 'roles' | 'query' | 'matches' | 'newRole' | 'onQuery' | 'onNewRole' | 'onAdd'> & { disabled?: boolean; autoFocus?: boolean }
 
 function Match({ target, onAdd }: { target: AccessTarget; onAdd: (key: string) => void }) {
   if (target.picture === 'none') {
@@ -29,7 +29,7 @@ function Match({ target, onAdd }: { target: AccessTarget; onAdd: (key: string) =
   )
 }
 
-export function AddAccess({ roles, query, matches, newRole, onQuery, onNewRole, onAdd, disabled }: Props) {
+export function AddAccess({ roles, query, matches, newRole, onQuery, onNewRole, onAdd, disabled, autoFocus }: Props) {
   const t = useT()
   const searching = query.trim() !== ''
   return (
@@ -39,7 +39,8 @@ export function AddAccess({ roles, query, matches, newRole, onQuery, onNewRole, 
           label={t('share.addPeople')}
           value={query}
           autoComplete="off"
-          className="min-w-0"
+          className="min-w-0 [&>label]:whitespace-nowrap"
+          autoFocus={autoFocus}
           disabled={disabled}
           role="combobox"
           aria-expanded={searching && matches !== null}
