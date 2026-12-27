@@ -134,11 +134,13 @@ impl Engine {
             timeout: CALL_TIMEOUT,
         };
         let args = vec![wire::request_value(request)];
-        let sent = (args, Vec::new(), None);
+        let sent = (args, Vec::new(), Some(wire::named as Naming));
         let called = self
             .call(lease, plugin, endpoint, caller, sent, cancel)
             .await?;
-        wire::reply(called.results).ok_or(RuntimeFailure::Malformed)
+        let mut answered = wire::reply(called.results).ok_or(RuntimeFailure::Malformed)?;
+        answered.body = answered.body.lent(called.lent);
+        Ok(answered)
     }
 
     pub(super) async fn handle_page(
