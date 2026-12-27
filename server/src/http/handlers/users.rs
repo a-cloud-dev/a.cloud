@@ -1,4 +1,4 @@
-use crate::support::by::Operator;
+use crate::support::by;
 use crate::support::groups_of;
 use acloud_api::{AdminUser, DeletedAccountView, InvitationView, UserFilterView};
 use acloud_core::Cloud;
@@ -193,7 +193,7 @@ pub async fn store(
     input: ValidRequest<NewAccount>,
 ) -> Result<Redirect> {
     let (input, arrived) = input.into_parts();
-    let operator = Operator::arrived(&account, &arrived);
+    let operator = by::operator(&account, &arrived);
     let new = NewUser {
         username: input.username,
         display_name: input.display_name.unwrap_or_default(),
@@ -219,7 +219,7 @@ pub async fn update(
     input: ValidRequest<AccountChanges>,
 ) -> Result<Redirect> {
     let (input, arrived) = input.into_parts();
-    let operator = Operator::arrived(&account, &arrived);
+    let operator = by::operator(&account, &arrived);
     let update = UserUpdate {
         display_name: input.display_name,
         email: input.email,
@@ -243,7 +243,7 @@ pub async fn destroy(
     input: ValidRequest<Departure>,
 ) -> Result<Redirect> {
     let (input, arrived) = input.into_parts();
-    let operator = Operator::arrived(&account, &arrived);
+    let operator = by::operator(&account, &arrived);
     if account.user.id == id {
         return Err(Failure::invalid("user", "cannot_delete_self"));
     }

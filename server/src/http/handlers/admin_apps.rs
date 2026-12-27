@@ -29,7 +29,7 @@ use crate::services::store::catalog::{self, App};
 use crate::services::store::connections::{Connected, Wiring, connect};
 use crate::services::store::{events, settings, turned_off, views};
 use crate::support::Account;
-use crate::support::by::Operator;
+use crate::support::by::{self, Operator};
 use crate::support::props::lazy_page;
 
 #[laravel::input]
@@ -223,7 +223,7 @@ pub async fn set_enabled(
     input: ValidRequest<EnabledInput>,
 ) -> Result<Redirect> {
     let (input, arrived) = input.into_parts();
-    let operator = Operator::arrived(&account, &arrived);
+    let operator = by::operator(&account, &arrived);
     let mut tx = cloud.base.begin();
     turn(&mut tx, &id, input.enabled, &operator.by(&cloud))
         .await
@@ -245,7 +245,7 @@ pub(crate) async fn remove(
     cloud: Inject<Cloud>,
     arrived: Request,
 ) -> Result<Redirect> {
-    let operator = Operator::arrived(&account, &arrived);
+    let operator = by::operator(&account, &arrived);
     let mut tx = cloud.base.begin();
     uninstall(&mut tx, &id, &operator.by(&cloud))
         .await
@@ -272,7 +272,7 @@ pub(crate) async fn set_version(
     input: ValidRequest<VersionInput>,
 ) -> Result<Response> {
     let (input, arrived) = input.into_parts();
-    let operator = Operator::arrived(&account, &arrived);
+    let operator = by::operator(&account, &arrived);
     let record = installed(&cloud, &id).await?;
     let row = acloud_apps::releases(&mut *cloud.connection().await?)
         .await?

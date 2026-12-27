@@ -1,3 +1,4 @@
+mod operator;
 mod targets;
 mod token_reach;
 
@@ -10,4 +11,5 @@ pub use acloud_people::rules::{
 pub use acloud_people::{By, Client};
 pub use acloud_rights::AppRights;
 pub use acloud_rights::lens::{PluginKind, PluginRules};
+pub use operator::Operator;
 pub use targets::Targets;
