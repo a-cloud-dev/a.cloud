@@ -31,7 +31,7 @@ type Props = {
 
 const SIZES = { fit: 'w-auto', match: 'w-auto min-w-(--radix-popover-trigger-width)', narrow: 'w-64', menu: 'w-80', panel: 'w-96', wide: 'w-104' }
 
-const PADDINGS = { none: 'p-0', list: 'scroll-thin max-h-80 overflow-y-auto p-1', normal: 'p-2', roomy: 'p-3' }
+const PADDINGS = { none: 'p-0', list: 'scroll-thin max-h-80 overflow-y-auto p-1', normal: 'p-2', roomy: 'scroll-thin max-h-(--radix-popover-content-available-height) overflow-y-auto p-3' }
 
 function rectOf(target: Exclude<PopoverTarget, null>): DOMRect {
   if (target instanceof HTMLElement) return target.getBoundingClientRect()

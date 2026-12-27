@@ -23,6 +23,13 @@ describe('where the card of an entry stands', () => {
     )
   })
 
+  test('below or above an entry with too little room on either side', () => {
+    const tablet = { left: 0, top: 50, right: 768, bottom: 1024 }
+    expect(cardSpot({ left: 362, top: 640, right: 462, bottom: 690 }, tablet)).toEqual({ x: 362, y: 632, side: 'top' })
+    expect(cardSpot({ left: 362, top: 200, right: 462, bottom: 250 }, tablet)).toEqual({ x: 362, y: 258, side: 'bottom' })
+    expect(cardSpot({ left: 362, top: 200, right: 462, bottom: 250 }, { ...tablet, bottom: 400 }).side).toBe('left')
+  })
+
   test('an entry as wide as the day keeps its title free: the card stands over its end', () => {
     expect(cardSpot({ left: 300, top: 200, right: 1436, bottom: 260 }, room)).toEqual({ x: 1428, y: 200, side: 'left' })
   })
