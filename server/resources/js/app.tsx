@@ -8,7 +8,7 @@ import { onceLoaded } from '@/pageComponents'
 import { SnackbarHost } from '@/ui/Snackbar'
 import { ConfirmHost } from '@/confirmHost'
 import { watchSignIn } from '@/remote/host/signInEnded'
-import { WindowHost } from '@/remote/host/WindowHost'
+import { prepareApp, WindowHost } from '@/remote/host/light'
 import { notifyError } from '@/ui/dom/snackbar'
 import { failedVisit } from '@/http/failedVisit'
 import { noticeSignOut } from '@/http/signedOut'
@@ -28,6 +28,7 @@ const resolvePage = onceLoaded(async (name) => {
     resolvePageComponent(`./pages/${name}.tsx`, pages),
     STANDS_ALONE.test(name) ? undefined : import('@/layouts/SuiteLayout'),
     administers ? loadAdministration() : undefined,
+    name === 'plugins/View' ? prepareApp() : undefined,
   ])
   page.default.layout ??= suite?.default
   return page.default

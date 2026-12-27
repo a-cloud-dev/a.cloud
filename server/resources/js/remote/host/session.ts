@@ -16,6 +16,7 @@ import { applyCommit, emptyTree, keptTree, type Tree } from '@a-cloud/ui/check'
 import { UI_LEVEL } from '@a-cloud/ui/contract'
 import { inSandbox, type Load } from './load.ts'
 import { within } from './rate.ts'
+import { sessions } from './openSessions.ts'
 import { staysOpen } from './renewal.ts'
 import { createRunning } from './running.ts'
 import { headers, navigate } from './navigate.ts'
@@ -284,10 +285,6 @@ export function createSession(plugin: PluginRef, load: Load = inSandbox) {
 export type Session = ReturnType<typeof createSession>
 
 export { fileAddress, type Load }
-
-const sessions = new Map<string, Session>()
-
-export const openSessions = (): Session[] => [...sessions.values()]
 
 export function sessionFor(plugin: PluginRef, load?: Load): Session {
   const existing = sessions.get(plugin.id)

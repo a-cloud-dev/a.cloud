@@ -8,12 +8,12 @@ import { cn } from '@/ui/cn'
 import { sectionButtons } from './planning.tsx'
 import { useInPlace } from './inPlace.ts'
 import type { NodeOf, PartProps } from './part.ts'
+import { Reader } from './reader.ts'
 import type { Session } from './session.ts'
 
 type Column = NodeOf<'ListColumn'>
 type Header = NodeOf<'AppHeader'>
 
-export const Reader = createContext(0)
 const Folds = createContext<string | null>(null)
 
 export function ColumnSection(props: Parameters<typeof Section>[0]) {

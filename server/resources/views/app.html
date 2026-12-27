@@ -25,7 +25,17 @@
         {{ vite("resources/js/app.tsx", "resources/js/pages/" ~ page.component ~ ".tsx", texts ~ "/base.ts") }}
         {% endif %}
         {% if page.props.me %}
+        {% set beside = {
+            "account": "resources/js/features/account/light.ts",
+            "admin": "resources/js/features/admin/light.ts",
+            "files": "resources/js/features/files/shellParts.ts",
+            "plugins": "resources/js/remote/host/beside.ts",
+            "store": "resources/js/features/store/shellParts.ts",
+        }[page.component|split("/")|first] %}
         {{ vite("resources/js/layouts/SuiteLayout.tsx") }}
+        {% if beside %}
+        {{ vite(beside) }}
+        {% endif %}
         {% endif %}
         {{ inertia_head }}
     </head>

@@ -4,8 +4,8 @@ import { asksBeforeUnload } from '@/ui/dom/beforeUnload'
 import { shownAddress } from '@/ui/dom/openTab'
 import { dismissSignedOut, notifySignedOut } from '@/ui/dom/signedOutNotice'
 import { holdsTyped, watchTyped } from '@/ui/dom/typed'
+import { openSessions } from './openSessions.ts'
 import { holdsWork } from './renewal.ts'
-import { openSessions } from './session.ts'
 
 const SIGN_IN_PAGES = 'auth/'
 
