@@ -1,9 +1,9 @@
-import { useEffect, useState, type ComponentType } from 'react'
+import { useEffect, useState, type ComponentType, type ReactNode } from 'react'
 import { createStore, useStore } from '@/store'
 
 type ReadyView<P> = { View: ComponentType<P>; prepare: () => Promise<void> }
 
-export function readyView<P extends object>(load: () => Promise<ComponentType<P>>): ReadyView<P> {
+export function readyView<P extends object>(load: () => Promise<ComponentType<P>>, fallback: ReactNode = null): ReadyView<P> {
   const loaded = createStore<ComponentType<P> | null>(null)
   let loading: Promise<void> | null = null
 
@@ -23,7 +23,7 @@ export function readyView<P extends object>(load: () => Promise<ComponentType<P>
       prepare().catch((reason: unknown) => setFailure({ reason }))
     }, [])
     if (failure) throw failure.reason
-    return Loaded ? <Loaded {...props} /> : null
+    return Loaded ? <Loaded {...props} /> : fallback
   }
 
   return { View, prepare }

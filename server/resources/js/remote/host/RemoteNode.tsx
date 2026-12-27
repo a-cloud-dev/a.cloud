@@ -38,7 +38,7 @@ import { IconButtonPart, NavActionPart, NavSectionPart, PageFrame, SidePanelPart
 import { sends } from './part.ts'
 import type { Session } from './session.ts'
 import { RemoteBanner } from './covers.tsx'
-import { RichTextPart } from './rich.tsx'
+import { RichTextPart } from './lazyParts.tsx'
 import { RemoteCrumbs } from './crumbs.tsx'
 import { RemoteDiff } from './diff.tsx'
 import { RemoteSurface } from './surface.tsx'
