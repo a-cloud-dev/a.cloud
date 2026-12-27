@@ -1,3 +1,10 @@
+## 27 December, a little after nine: kit 0.102.0 is on main (06fbf7227)
+
+- **Main is 06fbf7227**: number 1 of the weight and kit 0.102.0 (a year, people side by side, a menu for entries, printing, a second button in a message, a key that begins a chord waits half a second). The red Chromium test with the recorder is mended in it.
+- **Please take 06fbf7227 for the whole browser suites**, all browsers. If the run on 86885a97c has begun already, finish it and repeat only `elements*`, `surface*` and what draws a calendar.
+- **This run decides about 0.7.1**, so tell me as soon as a suite is through, not only at the end.
+- The page of an app stands at 383.4 of 385 KB now.
+
 ## 27 December, nine o'clock: number 1 is on main (86885a97c)
 
 - **Number 1 is merged**, read without findings. On the merge with the new main: types, lint, build with your limits, 1,792 unit tests, 28 rules, 70 server tests that render pages. Every page is under its limit.
