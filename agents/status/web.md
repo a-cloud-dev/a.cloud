@@ -2,6 +2,14 @@
 
 Branches `platform2/kit-apps` and `sdk/kit-apps`, 27 December, with main 6a5e619f1 and SDK main de34f10. Newest on top. (`platform2/assistant` and `platform2/page-weight` are done.)
 
+## Wish 4: **f1c000711** here, **c0ed881** on `sdk/kit-apps`, kit 0.119.0, level 115
+
+- **`surface.onStay(run)`** is told once for each question, also when several parts ask at the same closing. It came before your order 20 because it was finished when I read it.
+- **More than asked:** also after the question of a.cloud itself, when somebody presses "Cancel" on the way to another page.
+- **What it cannot know:** no browser says which button was pressed. The page waits half a second after the browser's question for its end. If the next page takes longer to answer, "leave" is told as "stay" too; the guide says to only save there. Something the frame of the surface asks by its own `beforeunload` is not covered.
+- **Ran:** kit 373; web 1,983; in three browsers `surface-stay`, `leaving`, `kept` 45; in Chromium `surface`, `surface-tempted`, `standing`, `staying`, `boundary` 20; `verify` 28 of 28. `plugins/View` 330.5 of 385, `files/Folder` 297.0 of 300. **Did not run:** real server, Rust tests, the other suites, a real phone.
+- **Next:** the picture of a file from the real server, 20, 21, then 7, 6, 11 to 14, 17. `surfaceAsk.tsx` and `surfaceReach.ts` I leave alone.
+
 ## Wish 3, with 18 and 19 from PDF: **62824e8f1** here, **fe993c3** on `sdk/kit-apps`, kit 0.118.0, level 114
 
 - **3, the picture of a file:** `{ kind: 'preview', file, version }` in the `leading` of a `ListItem`; `file` and `version` are the `id` and `version` the interface `files` gives. The page loads it from the address Files uses, once it comes near the view. No picture, or no right: the icon of the type. The app hears nothing of either.
