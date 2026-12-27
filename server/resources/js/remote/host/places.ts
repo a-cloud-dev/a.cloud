@@ -1,8 +1,7 @@
 import { call } from '@/http/client'
 import { createStore } from '@/store'
+import type { FileLocation } from '@/types/api'
 import { later } from '@/ui/timers'
-
-export type FilePlace = { id: number; top: 'own' | 'shared' | 'team'; folders: string[] }
 
 const MOST_AT_ONCE = 200
 const TOGETHER_MS = 30
@@ -10,11 +9,11 @@ const TOGETHER_MS = 30
 const inParts = (ids: readonly number[]): number[][] => Array.from({ length: Math.ceil(ids.length / MOST_AT_ONCE) }, (_, at) => ids.slice(at * MOST_AT_ONCE, (at + 1) * MOST_AT_ONCE))
 
 export function createPlaces() {
-  const known = createStore<ReadonlyMap<number, FilePlace>>(new Map())
+  const known = createStore<ReadonlyMap<number, FileLocation>>(new Map())
   const wanted = new Set<number>()
 
   const fetchPart = async (ids: readonly number[]) => {
-    const found = await call<FilePlace[]>('get', `/files/locations?ids=${ids.join()}`).catch(() => null)
+    const found = await call<FileLocation[]>('get', `/files/locations?ids=${ids.join()}`).catch(() => null)
     if (found === null) return
     const next = new Map(known.get())
     ids.forEach((id) => next.delete(id))
