@@ -1,4 +1,4 @@
-import { use, useRef, useState, useSyncExternalStore } from 'react'
+import { useRef, useState, useSyncExternalStore } from 'react'
 import * as v from 'valibot'
 import { contract, type PropsOf } from '@a-cloud/ui/contract'
 import { useIsPhone } from '@/ui/hooks/useMediaQuery'
@@ -7,9 +7,9 @@ import { later } from '@/ui/timers'
 import { ScheduleGrid, type ScheduleEntry, type ScheduleSpan, type ScheduleWorkHours } from '@/ui/ScheduleGrid'
 import { HOUR_HEIGHT } from '@/ui/schedule/hourHeight'
 import { CalendarCard } from './calendarCard.tsx'
+import { useCalendarHeight } from './calendarPlace.tsx'
 import { useAsked } from './useAsked.ts'
 import { useDraft } from './draft.ts'
-import { Filled } from './named.ts'
 import { sends, useMoved, type PartProps } from './part.ts'
 
 type Entry = PropsOf<'Calendar'>['entries'][number]
@@ -44,7 +44,7 @@ const entryIn = (area: HTMLElement | null, key: string) => area?.querySelector<H
 
 export default function RemoteCalendar({ session, node, children: card = [] }: PartProps<'Calendar'>) {
   const { id, props, events } = node
-  const filled = use(Filled)
+  const height = useCalendarHeight()
   const on = sends(session, node)
   const listens = (name: string) => events.includes(name)
   const [hourHeight, setHourHeight] = useDraft(session, id, props.hourHeight ?? HOUR_HEIGHT, listens('zoom'), 'zoom')
@@ -73,7 +73,7 @@ export default function RemoteCalendar({ session, node, children: card = [] }: P
   })
 
   return (
-    <section ref={area} data-slot="calendar" aria-label={props.label} className={cn('flex min-w-0 flex-col', filled ? 'min-h-0 flex-1' : 'h-[max(24rem,calc(100dvh-14rem))]')}>
+    <section ref={area} data-slot="calendar" aria-label={props.label} className={cn('flex min-w-0 flex-col', height)}>
       <ScheduleGrid
         view={props.view}
         date={date}

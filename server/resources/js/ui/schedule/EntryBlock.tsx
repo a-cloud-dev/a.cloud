@@ -61,6 +61,8 @@ export const EntryBlock = memo(function EntryBlock({ block, hourHeight, columnPx
   }
   const title = entry.title || t('plugin.calendar.untitled')
   const range = fmt.timeRange(item.startMs, item.endMs)
+  const shown = compact ? fmt.time(item.startMs) : range
+  const spoken = [title, compact ? `${shown} – ${fmt.time(item.endMs)}` : range, entry.detail].filter(Boolean).join(', ')
   const line = { lineHeight: `${Math.min(height, clear)}px` }
   const canResize = entry.editable && entry.check === undefined
   const bufferBefore = ((entry.bufferMinutes ?? 0) / 60) * hourHeight
@@ -76,7 +78,7 @@ export const EntryBlock = memo(function EntryBlock({ block, hourHeight, columnPx
         style={style}
         data-occ={item.key}
         data-focus={item.key}
-        aria-label={`${spokenTitle(entry, t)}, ${range}${entry.detail ? `, ${entry.detail}` : ''}`}
+        aria-label={spokenTitle({ ...entry, title: spoken }, t)}
         aria-pressed={selected}
         title={`${title}\n${range}`}
       >
@@ -86,8 +88,8 @@ export const EntryBlock = memo(function EntryBlock({ block, hourHeight, columnPx
             {entry.check ? <CheckMark check={entry.check} /> : null}
             {title}
           </span>
-          {hasTime ? <span className={cn('block truncate', compact && 'flex-none')} style={compact ? line : undefined}>{compact ? fmt.time(item.startMs) : range}</span> : null}
-          {hasTime && wraps && entry.detail ? <span className="block truncate">{entry.detail}</span> : null}
+          {hasTime ? <span className={cn('block truncate', compact && 'flex-none')} style={compact ? line : undefined}>{` ${shown}`}</span> : null}
+          {hasTime && wraps && entry.detail ? <span className="block truncate">{` ${entry.detail}`}</span> : null}
         </div>
         <AlsoBars signals={entry.also} />
         {canResize && !block.continuesAfter ? (

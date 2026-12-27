@@ -8,7 +8,7 @@ const SHOTS = resolve(import.meta.dirname, '../../../artifacts/ui/elements')
 const WIDTHS = [375, 1440]
 const THEMES = ['light', 'dark']
 const REACH = 11
-const DRAWN: Record<string, string> = { rows: '[data-slot=item]', facts: '[data-slot=section]', tabs: '[role=tab]', table: 'tbody tr[data-row]', timeline: '[role=treegrid] [role=row]', calendar: '[data-occ]', hidden: '[data-slot=item]', block: '[data-app-block]', rail: '[role=checkbox]' }
+const DRAWN: Record<string, string> = { rows: '[data-slot=item]', facts: '[data-slot=section]', tabs: '[role=tab]', table: 'tbody tr[data-row]', timeline: '[role=treegrid] [role=row]', calendar: '[data-occ]', week: '[data-occ]', 'week-24': '[data-occ]', hidden: '[data-slot=item]', block: '[data-app-block]', rail: '[role=checkbox]' }
 
 test.use({ baseURL: BASE })
 
@@ -41,8 +41,8 @@ const reaches = (target: Locator) =>
     })
   }, REACH)
 
-async function faults(page: Page, rules: string[]) {
-  const results = await new AxeBuilder({ page }).withRules(rules).analyze()
+async function faults(page: Page, rules: string[], within = 'body') {
+  const results = await new AxeBuilder({ page }).include(within).withRules(rules).analyze()
   return results.violations.flatMap((violation) => violation.nodes.map((node) => `${violation.id}: ${node.html.slice(0, 120)}`))
 }
 
@@ -97,6 +97,15 @@ for (const [name, rules] of Object.entries(RULES))
       await open(page, name, 1440, theme)
       await page.screenshot({ path: resolve(SHOTS, `${name}-${theme}.png`) })
       expect(await faults(page, rules)).toEqual([])
+    })
+
+for (const clock of ['week', 'week-24'])
+  for (const width of WIDTHS)
+    test(`an entry is spoken with the words and the time it shows: ${clock} at ${width}`, async ({ page }) => {
+      await open(page, clock, width)
+      const entries = page.locator('[data-occ]')
+      expect((await entries.allInnerTexts()).join(' ')).toContain(clock === 'week' ? '9:00 AM' : '09:00')
+      expect(await faults(page, ['label-content-name-mismatch'], '[data-occ]')).toEqual([])
     })
 
 test('a row whose marks are all hidden has one line, and what belongs to it stands below', async ({ page }) => {
@@ -195,23 +204,32 @@ test('the narrow side bar shows calendars as ticks, no month, and nothing reache
   await expect(page.getByRole('menuitem', { name: 'Share' })).toBeVisible()
 })
 
+async function movedWhileLoading(page: Page, name: string, width: number, part: RegExp, loaded: string) {
+  let release = () => {}
+  const held = new Promise<void>((resolve) => (release = resolve))
+  await page.route(part, async (route) => {
+    await held
+    await route.continue()
+  })
+  await page.setViewportSize({ width, height: 900 })
+  await page.goto(`/elements.html?case=${name}`, { waitUntil: 'commit' })
+  const below = page.getByText('Below')
+  const before = await box(below)
+  await expect(page.locator(loaded)).toHaveCount(0)
+  release()
+  await expect(page.locator(loaded).first()).toBeVisible()
+  return Math.abs((await box(below)).y - before.y)
+}
+
+for (const width of WIDTHS)
+  test(`a calendar holds its place while it loads, at ${width}`, async ({ page }) => {
+    expect(await movedWhileLoading(page, 'week', width, /assets\/calendar-[^/]*\.js/, '[data-occ]')).toBe(0)
+  })
+
 for (const name of ['comment', 'description', 'undescribed', 'composer'])
   for (const width of WIDTHS)
     test(`formatted text holds its place while it loads: ${name} at ${width}`, async ({ page }) => {
-      let release = () => {}
-      const held = new Promise<void>((resolve) => (release = resolve))
-      await page.route(/richtext[^/]*\.js/i, async (route) => {
-        await held
-        await route.continue()
-      })
-      await page.setViewportSize({ width, height: 900 })
-      await page.goto(`/elements.html?case=${name}`)
-      const below = page.getByText('Below')
-      const before = await box(below)
-      release()
-      await expect(page.locator('.ProseMirror, button').first()).toBeVisible()
-      const after = await box(below)
-      expect(Math.abs(after.y - before.y)).toBeLessThanOrEqual(2)
+      expect(await movedWhileLoading(page, name, width, /richtext[^/]*\.js/i, '.ProseMirror, button')).toBeLessThanOrEqual(2)
     })
 
 test('the wheel turns the month once for a movement, and only when the page has nothing left to scroll', async ({ page }) => {

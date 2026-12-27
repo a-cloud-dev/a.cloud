@@ -2773,6 +2773,20 @@ route = "/apps/{plugin}"
 control = "Calendar"
 
 [[feature]]
+id = "plugins.pages.calendar.named"
+area = "plugins"
+title = "An entry of a calendar is spoken with the words and the time it shows, on either clock, and a calendar loaded late moves nothing below it"
+status = "done"
+endpoints = []
+tests = [
+  "server/resources/e2e/elements.spec.ts::an entry is spoken with the words and the time it shows: ${clock} at ${width}",
+  "server/resources/e2e/elements.spec.ts::a calendar holds its place while it loads, at ${width}",
+]
+[feature.ui]
+route = "/apps/{plugin}"
+control = "Calendar"
+
+[[feature]]
 id = "plugins.pages.nav.narrow"
 area = "plugins"
 title = "In the narrow side bar a calendar is a tick in its colour, its name a tooltip, its menu and its problem in reach, and there is no small month"

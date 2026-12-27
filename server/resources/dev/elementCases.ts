@@ -22,6 +22,32 @@ const rows = (id: number, label: string, from: number, extra: object): WireNode[
 
 const entry = (id: string, title: string, day: string, extra: object = {}) => ({ id, title, start: day, end: day, allDay: true, ...extra })
 
+const at = (id: string, title: string, from: string, to: string, extra: object = {}) => ({ id, title, start: `2027-01-${from}:00Z`, end: `2027-01-${to}:00Z`, ...extra })
+const week = (clock: '12' | '24'): WireNode => [
+  2,
+  'Calendar',
+  {
+    label: 'Berths',
+    view: 'week',
+    date: '2027-01-05',
+    timeZone: 'UTC',
+    clock,
+    entries: [
+      at('a', 'Call', '04T09:00', '04T09:30'),
+      at('b', 'Over noon', '05T11:45', '05T12:15'),
+      at('c', 'Dock', '05T09:00', '05T11:00', { detail: 'Quay 4', also: ['teal'] }),
+      at('d', 'Pay the ropes', '06T09:00', '06T09:30', { check: 'open' }),
+      at('e', 'Order the lamp', '06T13:00', '06T15:00', { check: 'done' }),
+      at('f', 'Watch', '07T22:00', '08T02:00', { state: 'tentative' }),
+      at('g', 'Tides', '08T09:00', '08T10:00'),
+      at('h', 'Pilots', '08T09:30', '08T10:30'),
+      at('i', '', '09T09:00', '09T09:30'),
+    ],
+  },
+  ['open', 'check', 'change'],
+  [],
+]
+
 const more = [{ id: 'share', label: 'Share' }]
 const paragraph = (text: string) => ({ type: 'paragraph', content: [{ type: 'text', text }] })
 const words = {
@@ -84,6 +110,8 @@ export const CASES: Record<string, Case> = {
     children: [2],
     wires: [[2, 'Timeline', { label: 'Roadmap', column: 'Work', scale: 'month', rows: [{ id: 'a', title: 'Quay', start: '2027-01-02', end: '2027-02-01' }], markers: [{ date: '2027-01-20', label: 'Release' }] }, [], []]],
   },
+  week: { children: [2, 3], wires: [week('12'), [3, 'Text', {}, [], ['Below']]] },
+  'week-24': { children: [2], wires: [week('24')] },
   calendar: {
     children: [2],
     wires: [
