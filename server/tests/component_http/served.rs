@@ -13,8 +13,6 @@ use super::fixtures::Fixture;
 use super::world::{World, package};
 use crate::support;
 
-const TEST: By<'static> = By::System("test");
-
 mod alone;
 mod busy;
 mod leaving;
@@ -22,6 +20,7 @@ mod own_password;
 mod second;
 mod unheard;
 
+const TEST: By<'static> = By::System("test");
 const PLUGIN: &str = "served";
 const SYNC: &str = "/remote.php/dav/served";
 const OWN: &str = "/served";
