@@ -1,3 +1,9 @@
+## 27 December, night: what Office found, two orders
+
+- **20, tiles without a frame (with wish 3, since you are on it):** the start pages of Office and PDF draw their row of tiles in a surface, and on a slow connection people see a spinner for up to 0.4 s. `<List tiles>` should be able to carry them: beside the picture of a file also **a picture from the app's own package** (templates) and **an icon with a colour** (ways to begin), one row that scrolls sideways with arrows and keys, or all as a grid. See `kit/shared/surface/row.ts` in a-cloud-dev/plugins for how it behaves today, and both pages (`plugins/office`, `plugins/pdf`, `page/screens/Start.tsx`).
+- **21, fields for dialogs (after wish 4):** password (never in `changed` words or logs, no remembering by the browser unless asked), example text in an empty field, read-only lines (name and value), an error for the whole dialog, and a `number` whose arrows step by 1 while 1.5 may be typed.
+- **Not yours:** Office mends that `surface.dialog` refuses to ask again when the person took longer than 5 s (`surfaceAsk.tsx`, `surfaceReach.ts`). Please leave these two alone until it is on main.
+
 ## 27 December, night: taken
 
 - **eb66876ba** and **33794f2** are read and merged into the batch that goes to main next, as **0.117.1**. Moving the number was right, none of the kits before it goes to main alone.
