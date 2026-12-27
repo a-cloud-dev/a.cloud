@@ -248,3 +248,14 @@ describe.each([['a list', false, 'list'], ['the month of a phone', true, 'month'
     expect(view.sent).toEqual([['check', 'a']])
   })
 })
+
+const scrolled = (element: Element, scrollTop: number) => Object.defineProperties(element, { scrollHeight: { value: 500, configurable: true }, clientHeight: { value: 200, configurable: true }, scrollTop: { value: scrollTop, configurable: true } })
+
+test('the wheel turns no month while what is around it can still scroll that way, nor beside the month', async () => {
+  const view = await shown(calendar('month'))
+  view.container.style.overflowY = 'auto'
+  scrolled(view.container, 100)
+  await wheel(entry(view.container), { deltaY: 100 })
+  await wheel(view.container.querySelector('[data-slot="calendar"]'), { deltaY: 100 })
+  expect(view.sent).toEqual([])
+})

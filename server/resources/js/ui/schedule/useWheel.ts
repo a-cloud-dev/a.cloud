@@ -1,4 +1,5 @@
 import { useEffect, useEffectEvent, useState, type RefObject } from 'react'
+import { canScroll } from './canScroll'
 import { pageTurner, zoomer } from './wheel'
 
 type Props = { onTurn?: (step: 1 | -1) => void; onZoom?: (step: 1 | -1) => void }
@@ -11,7 +12,7 @@ export function useWheel(ref: RefObject<HTMLElement | null>, { onTurn, onZoom }:
     const run = isZoom ? onZoom : onTurn
     if (!run) return
     if (isZoom) event.preventDefault()
-    const step = (isZoom ? zoomed : turned)(event)
+    const step = isZoom ? zoomed(event) : turned(event, canScroll(event.target, event.deltaY))
     if (step !== null) run(step)
   })
   useEffect(() => {

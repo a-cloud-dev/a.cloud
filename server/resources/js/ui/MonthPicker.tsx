@@ -1,4 +1,4 @@
-import { useState, type KeyboardEvent } from 'react'
+import { useRef, useState, type KeyboardEvent } from 'react'
 import { ChevronLeftIcon, ChevronRightIcon } from 'lucide-react'
 import { useLocale, useT } from '@/i18n'
 import { IconButton } from './Button'
@@ -10,7 +10,7 @@ import { makeFormatter } from './schedule/format'
 import { daysFrom } from './schedule/range'
 import { addMonthsToDay, dayOfIso, formatLocalDate, isoWeekNumber, monthStartDay, startOfWeekDay, ymdOfDay } from './schedule/time'
 
-type Props = { label: string; value: string | null; min?: string; weekStart?: number; weekNumbers?: boolean; onChange?: (date: string) => void; onPick?: () => void }
+type Props = { label: string; value: string | null; min?: string; weekStart?: number; weekNumbers?: boolean; onChange?: (date: string) => void }
 
 const WEEKS = 6
 
@@ -19,28 +19,45 @@ const todayAt = (now: number) => {
   return Date.UTC(date.getFullYear(), date.getMonth(), date.getDate()) / 86_400_000
 }
 
-export function MonthPicker({ label, value, min, weekStart = 1, weekNumbers = false, onChange, onPick }: Props) {
+function reached(key: string, day: number, weekStart: number): number | null {
+  const by = sideways(key) + vertical(key) * 7
+  if (by !== 0) return day + by
+  if (key === 'Home') return startOfWeekDay(day, weekStart)
+  if (key === 'End') return startOfWeekDay(day, weekStart) + 6
+  if (key === 'PageUp' || key === 'PageDown') return addMonthsToDay(day, key === 'PageUp' ? -1 : 1)
+  return null
+}
+
+export function MonthPicker({ label, value, min, weekStart = 1, weekNumbers = false, onChange }: Props) {
   const t = useT()
   const fmt = makeFormatter(useLocale(), 'UTC')
   const today = todayAt(useNow())
   const picked = value === null ? null : dayOfIso(value)
-  const at = picked ?? today
   const least = min === undefined ? Number.NEGATIVE_INFINITY : dayOfIso(min)
   const [turned, turn] = useState<{ value: string | null; day: number } | null>(null)
-  const shown = turned?.value === value ? turned.day : at
-  const first = startOfWeekDay(monthStartDay(shown), weekStart)
-  const month = ymdOfDay(shown).month
-  const step = (months: number) => turn({ value, day: addMonthsToDay(monthStartDay(shown), months) })
+  const at = Math.max(turned?.value === value ? turned.day : (picked ?? today), least)
+  const wanted = useRef<number | null>(null)
+  const first = startOfWeekDay(monthStartDay(at), weekStart)
+  const month = ymdOfDay(at).month
+  const step = (months: number) => turn({ value, day: Math.max(addMonthsToDay(at, months), least) })
   const move = (event: KeyboardEvent<HTMLElement>) => {
-    const by = sideways(event.key) + vertical(event.key) * 7
-    if (by === 0) return
+    const next = reached(event.key, at, weekStart)
+    if (next === null || event.ctrlKey || event.metaKey || event.altKey) return
     event.preventDefault()
-    if (at + by >= least) onChange?.(formatLocalDate(at + by))
+    const day = Math.max(next, least)
+    if (day === at) return
+    wanted.current = day
+    turn({ value, day })
+  }
+  const takeFocus = (button: HTMLElement | null) => {
+    if (!button || wanted.current !== at) return
+    wanted.current = null
+    button.focus()
   }
   return (
     <div role="group" aria-label={label} data-slot="month-picker" className="px-1 pt-1">
       <div className="flex h-dense items-center pl-1">
-        <span aria-live="polite" className="flex-1 truncate text-sm font-medium">{fmt.monthYear(shown)}</span>
+        <span aria-live="polite" className="flex-1 truncate text-sm font-medium">{fmt.monthYear(at)}</span>
         <IconButton small icon={ChevronLeftIcon} label={t('plugin.month.earlier')} onClick={() => step(-1)} />
         <IconButton small icon={ChevronRightIcon} label={t('plugin.month.later')} onClick={() => step(1)} />
       </div>
@@ -60,15 +77,15 @@ export function MonthPicker({ label, value, min, weekStart = 1, weekNumbers = fa
           ...daysFrom(week, 7).map((day) => (
             <RowButton
               key={day}
-              ref={day === at ? (button) => void (button?.parentElement?.contains(document.activeElement) && button.focus()) : undefined}
+              ref={day === at ? takeFocus : undefined}
               disabled={day < least}
-              tabIndex={day === at || (day === first && ymdOfDay(at).month !== month) ? 0 : -1}
+              tabIndex={day === at ? 0 : -1}
               aria-label={fmt.dayLong(day)}
               aria-current={day === today ? 'date' : undefined}
               aria-pressed={day === picked}
               onClick={() => {
+                turn({ value, day })
                 onChange?.(formatLocalDate(day))
-                onPick?.()
               }}
               className={cn('mx-auto size-7 min-h-0 justify-center rounded-md p-0 text-xs disabled:pointer-events-none disabled:opacity-40 pointer-coarse:size-9', ymdOfDay(day).month !== month && 'text-subtle', day === picked && 'bg-selected font-medium text-selected-foreground', day === today && 'bg-primary font-medium text-primary-foreground hover:bg-primary')}
             >

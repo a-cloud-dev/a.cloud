@@ -82,7 +82,6 @@ function Schedule(props: ScheduleGridProps) {
   const gestures = {
     onCheck: props.onCheck,
     onTurn: phone && view !== 'list' && props.onDate ? turn : undefined,
-    onWheelTurn: view === 'month' && props.onDate ? turn : undefined,
     onZoom: onHourHeight && (view === 'week' || view === 'day') ? (step: 1 | -1) => onHourHeight(nextHourHeight(hourHeight, step)) : undefined,
   }
 
@@ -111,6 +110,7 @@ function Schedule(props: ScheduleGridProps) {
               hiddenWeekdays={hidden}
               weekNumbers={props.weekNumbers ?? false}
               onGotoDay={phone ? show : openDay}
+              onTurn={props.onDate ? turn : undefined}
             />
           </div>
           {phone ? (

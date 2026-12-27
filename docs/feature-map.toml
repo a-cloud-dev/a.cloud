@@ -2764,6 +2764,8 @@ status = "done"
 endpoints = []
 tests = [
   "server/resources/js/remote/host/calendar.dom.test.tsx::the wheel over a month turns to the next one, over a week it only scrolls",
+  "server/resources/js/remote/host/calendar.dom.test.tsx::the wheel turns no month while what is around it can still scroll that way, nor beside the month",
+  "server/resources/e2e/elements.spec.ts::the wheel turns the month once for a movement, and only when the page has nothing left to scroll",
   "server/resources/js/remote/host/calendar.dom.test.tsx::the wheel with ctrl makes the hours taller where the page listens",
 ]
 [feature.ui]

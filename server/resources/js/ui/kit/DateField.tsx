@@ -41,7 +41,7 @@ export function DateField({ plain, placeholder, label, value, onChange, openLabe
   }
   const pick = (iso: string) => {
     onChange(iso)
-    patch({ text: null })
+    patch({ text: null, anchor: null })
   }
   const open = (event: { currentTarget: HTMLElement }) => patch({ anchor: event.currentTarget })
   return (
@@ -73,7 +73,7 @@ export function DateField({ plain, placeholder, label, value, onChange, openLabe
       )}
       <Popover target={state.anchor} onOpenChange={() => patch({ anchor: null })} label={label} padding="roomy" restoreFocus={false}>
         <div className="w-56 pointer-coarse:w-70">
-          <MonthPicker label={label} value={value} min={min} onChange={pick} onPick={() => patch({ anchor: null })} />
+          <MonthPicker label={label} value={value} min={min} onChange={pick} />
         </div>
       </Popover>
     </>

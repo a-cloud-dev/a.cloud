@@ -213,3 +213,18 @@ for (const name of ['comment', 'description', 'undescribed', 'composer'])
       const after = await box(below)
       expect(Math.abs(after.y - before.y)).toBeLessThanOrEqual(2)
     })
+
+test('the wheel turns the month once for a movement, and only when the page has nothing left to scroll', async ({ page }) => {
+  await open(page, 'calendar', 1440)
+  const shown = (name: string) => expect(page.getByRole('grid', { name })).toBeVisible()
+  await page.locator('[data-occ]').first().hover()
+  for (const _ of [1, 2, 3, 4]) await page.mouse.wheel(0, 60)
+  await shown('February 2027')
+
+  await page.setViewportSize({ width: 1440, height: 300 })
+  await page.waitForTimeout(400)
+  await page.mouse.move(700, 150)
+  await page.mouse.wheel(0, 120)
+  await expect.poll(() => page.evaluate(() => scrollY)).toBeGreaterThan(0)
+  await shown('February 2027')
+})

@@ -39,13 +39,30 @@ test('a press tells the day, and turning the page of the month tells nothing', a
   expect(chosen).toEqual(['2026-07-15'])
 })
 
-test('arrows go from day to day over the end of the month and keep the focus', async () => {
+const press = (key: string) => act(async () => void document.activeElement?.dispatchEvent(new KeyboardEvent('keydown', { key, bubbles: true, cancelable: true })))
+
+test('arrows, page and home keys only move the focus, over the end of the month too', async () => {
   const holder = await draw()
   await act(async () => day(holder, 'June 30')?.focus())
-  await act(async () => void document.activeElement?.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowRight', bubbles: true })))
-  await act(async () => void document.activeElement?.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowDown', bubbles: true })))
-  expect([title(holder), chosen]).toEqual(['July 2026', ['2026-07-01', '2026-07-08']])
-  expect(document.activeElement).toBe(day(holder, 'July 8'))
+  const steps = [['ArrowRight', 'July 1'], ['ArrowDown', 'July 8'], ['Home', 'July 6'], ['End', 'July 12'], ['PageDown', 'August 12'], ['PageUp', 'July 12']] as const
+  for (const [key, name] of steps) {
+    await press(key)
+    expect(document.activeElement).toBe(day(holder, name))
+  }
+  expect([title(holder), chosen]).toEqual(['July 2026', []])
+  expect(day(holder, 'June 30')?.getAttribute('aria-pressed')).toBe('true')
+
+  await act(async () => day(holder, 'July 12')?.click())
+  expect(chosen).toEqual(['2026-07-12'])
+})
+
+test('after turning the page the keys go on from the day reached there', async () => {
+  const holder = await draw()
+  await act(async () => holder.querySelector<HTMLElement>('button[aria-label="Next month"]')?.click())
+  expect(holder.querySelectorAll('button[aria-pressed][tabindex="0"]')).toHaveLength(1)
+  await act(async () => holder.querySelector<HTMLElement>('button[aria-pressed][tabindex="0"]')?.focus())
+  await press('ArrowRight')
+  expect(document.activeElement).toBe(day(holder, 'July 31'))
 })
 
 test('the week starts where the person wants it, always with six rows', async () => {
@@ -71,4 +88,19 @@ test('without a day it starts at today, and days before the first allowed one ca
     act(() => root.unmount())
     holder.remove()
   })
+})
+
+test('a day before the first allowed one leaves the way in by keyboard to the nearest allowed day', async () => {
+  const holder = document.body.appendChild(document.createElement('div'))
+  const root = createRoot(holder)
+  stops.push(() => {
+    act(() => root.unmount())
+    holder.remove()
+  })
+  await act(async () => root.render(<MonthPicker label="Due" value="2026-04-02" min="2026-06-15" />))
+  const stop = holder.querySelector<HTMLElement>('button[aria-pressed][tabindex="0"]')
+  expect(stop).toBe(day(holder, 'June 15'))
+  await act(async () => stop?.focus())
+  await press('PageUp')
+  expect(document.activeElement).toBe(stop)
 })

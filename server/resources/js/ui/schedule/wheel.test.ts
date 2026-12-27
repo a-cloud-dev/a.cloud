@@ -4,6 +4,13 @@ import { pageTurner, zoomer } from './wheel'
 const roll = (deltaY: number, timeStamp: number, more: { deltaX?: number; deltaMode?: number } = {}) => ({ deltaX: 0, deltaMode: 0, deltaY, timeStamp, ...more })
 
 describe('turning pages with the wheel', () => {
+  test('a movement that scrolled something first does not go on to turn the page, the next one does', () => {
+    const turn = pageTurner()
+    expect(turn(roll(100, 0), true)).toBeNull()
+    expect(turn(roll(100, 100))).toBeNull()
+    expect(turn(roll(100, 600))).toBe(1)
+  })
+
   test('one notch of a mouse turns one page, and the next notch the next', () => {
     const turn = pageTurner()
     expect([turn(roll(100, 0)), turn(roll(100, 400)), turn(roll(-100, 800))]).toEqual([1, 1, -1])

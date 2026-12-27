@@ -16,6 +16,7 @@ import { useGridInteraction } from './gridInteraction'
 import { MorePopover, type MoreAsked } from './MorePopover'
 import { weekdayShown } from './range'
 import type { ScheduleDraft } from './types'
+import { useWheel } from './useWheel'
 
 type Props = {
   weekStarts: readonly number[]
@@ -32,6 +33,7 @@ type Props = {
   canChange: boolean
   onEmit: (emit: Emit) => void
   onGotoDay: (day: number) => void
+  onTurn?: (step: 1 | -1) => void
   onOpen: (key: string) => void
   onItemKey: (item: Item, event: KeyboardEvent<HTMLElement>) => void
   rootRef: RefObject<HTMLDivElement | null>
@@ -90,6 +92,8 @@ export function MonthGrid({ rootRef, ...props }: Props) {
   const tabbableId = sorted.some((item) => item.key === props.selectedId) ? props.selectedId : (sorted[0]?.key ?? null)
   const live = useSyncExternalStore(interaction.store.subscribe, () => previewOf(interaction.store.get()), () => null)
   const ghost = live ?? (props.draft ? intervalOfSpan(props.draft, zone) : null)
+
+  useWheel(rootRef, { onTurn: props.onTurn })
 
   const columns = { gridTemplateColumns: numbers ? `2.25rem repeat(${count}, minmax(0, 1fr))` : `repeat(${count}, minmax(0, 1fr))` }
   const cellColumns = { gridTemplateColumns: `repeat(${count}, minmax(0, 1fr))` }

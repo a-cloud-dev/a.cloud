@@ -2,15 +2,15 @@ import { useRef, type ReactNode, type PointerEvent } from 'react'
 import { swiped, type Touched } from './swipe'
 import { useWheel } from './useWheel'
 
-type Props = { onCheck?: (key: string) => void; onTurn?: (step: 1 | -1) => void; onWheelTurn?: (step: 1 | -1) => void; onZoom?: (step: 1 | -1) => void; children: ReactNode }
+type Props = { onCheck?: (key: string) => void; onTurn?: (step: 1 | -1) => void; onZoom?: (step: 1 | -1) => void; children: ReactNode }
 
 function placeOf(event: PointerEvent): Touched | null {
   return event.pointerType === 'touch' && event.isPrimary ? { x: event.clientX, y: event.clientY, at: event.timeStamp } : null
 }
 
-export function Gestures({ onCheck, onTurn, onWheelTurn, onZoom, children }: Props) {
+export function Gestures({ onCheck, onTurn, onZoom, children }: Props) {
   const area = useRef<HTMLDivElement>(null)
-  useWheel(area, { onTurn: onWheelTurn, onZoom })
+  useWheel(area, { onZoom })
   const from = useRef<Touched | null>(null)
   return (
     <div
