@@ -97,7 +97,7 @@ pub(crate) async fn keep_secret(
     let changes = runtime.changes(by::operator(&operator, &arrived)).await;
     changes
         .map_err(runtime_failure)?
-        .keep_secret(&plugin, &input.name, new.as_ref())
+        .keep_secret(&plugin, &input.name, new)
         .await
         .map_err(refused)?;
     Ok(Redirect::back())
