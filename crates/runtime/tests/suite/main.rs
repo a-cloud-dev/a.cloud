@@ -19,6 +19,8 @@ mod describe;
 #[cfg(test)]
 mod fixtures;
 #[cfg(test)]
+mod freed;
+#[cfg(test)]
 mod generations;
 #[cfg(test)]
 mod hop_bench;
