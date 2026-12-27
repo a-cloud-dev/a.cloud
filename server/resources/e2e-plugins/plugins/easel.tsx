@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react'
-import { AppHeader, Button, definePlugin, Dialog, DockWindow, FileBar, NavItem, NavSection, Page, Ribbon, Spacer, Surface, Text, TextField, useShared, useSurface, useVisit } from '@a-cloud/ui'
+import { AppHeader, Button, Checkbox, definePlugin, Dialog, DockWindow, FileBar, IconButton, List, ListItem, NavItem, NavSection, Page, Ribbon, Row, Spacer, StatusChip, Surface, Tag, Text, TextField, useShared, useSurface, useVisit } from '@a-cloud/ui'
 
 type Props = { surface: string; sink: string; core: string }
 
@@ -173,4 +173,35 @@ function Year({ year }: { year: number }) {
   )
 }
 
-definePlugin({ views: { Easel, Whole, Timer, Letter, Styles, Sheet, Year }, windows: Tea })
+function Looks() {
+  const [filled, setFilled] = useState(true)
+  return (
+    <Page title="Looks">
+      <Row>
+        <Button>Outlined</Button>
+        <Button variant="filled">Filled</Button>
+        <Button variant="text">Text</Button>
+        <Button variant="quiet">Quiet</Button>
+        <Button variant="danger">Danger</Button>
+        <Button disabled>Off</Button>
+        <Button variant="filled" disabled>Filled off</Button>
+        <IconButton icon="star" label="Star" />
+        <IconButton icon="pin" label="Pinned" pressed />
+      </Row>
+      <Row>
+        <Tag label="Tag" />
+        <StatusChip label="Tinted" signal="green" tinted />
+        <Checkbox label="Checked" checked={filled} onChange={setFilled} />
+        <Checkbox label="Empty" checked={false} onChange={() => undefined} />
+      </Row>
+      <TextField label="Field" value="Written" onChange={() => undefined} />
+      <List label="Rows">
+        <ListItem title="First row" onPress={() => undefined} />
+        <ListItem title="Chosen row" selected onPress={() => undefined} />
+      </List>
+      <Surface name="looks" label="Drawing" height={260} />
+    </Page>
+  )
+}
+
+definePlugin({ views: { Easel, Whole, Looks, Timer, Letter, Styles, Sheet, Year }, windows: Tea })
