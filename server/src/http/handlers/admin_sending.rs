@@ -1,14 +1,21 @@
+use std::collections::BTreeMap;
+
 use acloud_api::{OutgoingServerView, OutgoingTestView};
+use acloud_base::Tx;
+use acloud_base::audit::{self, Outcome};
 use acloud_core::Cloud;
+use acloud_core::iam::By;
 use acloud_mail::{Server, clear_server, parse_address, set_server};
 use laravel::inertia::{self, Page};
 use laravel::mail::{self, Message};
 use laravel::prelude::*;
-
+use laravel::validation::ValidRequest;
 use serde_json::{Value, json};
 
 use crate::http::{Failure, Result};
 use crate::identity::vault;
+use crate::support::Account;
+use crate::support::by;
 use crate::support::props::lazy_page;
 
 const MAX_HOST: usize = 253;
@@ -98,7 +105,29 @@ async fn sending_data(cloud: Cloud) -> Result<Value> {
     Ok(json!({ "server": server }))
 }
 
-pub async fn update(cloud: Inject<Cloud>, Valid(form): Valid<ServerForm>) -> Result<Redirect> {
+async fn note(tx: &mut Tx, by: &By<'_>, action: &str, server: Option<&Server>) -> Result<()> {
+    by.administering(tx.conn().await?).await?;
+    let details = server.map(|server| {
+        BTreeMap::from([
+            ("host".to_owned(), server.host.clone()),
+            ("port".to_owned(), server.port.to_string()),
+            ("sender".to_owned(), server.sender.clone()),
+        ])
+    });
+    let event = by
+        .event(action, Outcome::Ok)
+        .about("settings", "", "")
+        .with(details.unwrap_or_default());
+    Ok(audit::record(tx, &[event]).await?)
+}
+
+pub async fn update(
+    Authenticated(account): Authenticated<Account>,
+    cloud: Inject<Cloud>,
+    form: ValidRequest<ServerForm>,
+) -> Result<Redirect> {
+    let (form, arrived) = form.into_parts();
+    let operator = by::operator(&account, &arrived);
     let host = checked_host(&form.host)?;
     let username = form.username.as_deref().unwrap_or_default().trim();
     let kept = stored_server(&cloud)
@@ -113,14 +142,34 @@ pub async fn update(cloud: Inject<Cloud>, Valid(form): Valid<ServerForm>) -> Res
         sender: checked_address(&form.sender, "sender")?,
     };
     let mut tx = cloud.base.begin();
+    note(
+        &mut tx,
+        &operator.by(&cloud),
+        "admin.sending.set",
+        Some(&stored),
+    )
+    .await?;
     set_server(&mut tx, &stored).await?;
     tx.commit().await?;
 
     Ok(Redirect::back())
 }
 
-pub async fn destroy(cloud: Inject<Cloud>) -> Result<Redirect> {
+pub async fn destroy(
+    Authenticated(account): Authenticated<Account>,
+    cloud: Inject<Cloud>,
+    arrived: Request,
+) -> Result<Redirect> {
+    let operator = by::operator(&account, &arrived);
     let mut tx = cloud.base.begin();
+    let stored = acloud_mail::server(tx.conn().await?).await?;
+    note(
+        &mut tx,
+        &operator.by(&cloud),
+        "admin.sending.remove",
+        stored.as_ref(),
+    )
+    .await?;
     clear_server(&mut tx).await?;
     tx.commit().await?;
 

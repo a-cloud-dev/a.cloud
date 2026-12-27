@@ -1,6 +1,6 @@
 import type { Page } from '@playwright/test'
 import { SIGNED_OUT, expect, test } from './fixtures'
-import { signIn, unique, type Person } from './helpers'
+import { signIn, unique, type Person, endSignIn } from './helpers'
 
 test.use({ storageState: SIGNED_OUT })
 
@@ -109,7 +109,7 @@ test('a form sent after the sign-in ended says so, keeps what was typed and is s
   await signIn(page, person.login, person.password)
   await page.goto('/account')
   await page.getByLabel('Full name').fill('Pia Newname')
-  await page.context().clearCookies()
+  await endSignIn(page)
 
   await page.getByRole('button', { name: 'Save' }).click()
   await signInOnANewTab(page, person)

@@ -2,6 +2,8 @@
 
 use crate::support;
 
+use acloud_base::Ask;
+use acloud_base::audit::{Filter, Recorded, search};
 use acloud_core::Cloud;
 use acloud_core::testing::aging;
 use app::support::Account;
@@ -45,6 +47,58 @@ async fn only_administrators_reach_the_mail_server(app: Application) {
         .await
         .assert_forbidden();
     app.delete(PAGE).acting_as(&alice).await.assert_forbidden();
+}
+
+async fn trail(app: &Application) -> Vec<Recorded> {
+    let cloud = app.resolve::<Cloud>().await;
+    let filter = Filter {
+        action: Some("admin.sending.".to_owned()),
+        ..Filter::default()
+    };
+    let c = &mut *cloud.connection().await.expect("a connection");
+    let found = search(c, &filter, &Ask::first(10)).await;
+    found.expect("the trail").items
+}
+
+#[laravel::test(app = support::app)]
+async fn every_change_of_the_mail_server_says_who_and_where_to_but_not_the_password(
+    app: Application,
+) {
+    let admin = support::member(&app, "root", true).await;
+    save(
+        &app,
+        &admin,
+        form("relay.example.org", 465, "login", Some(SECRET)),
+    )
+    .await;
+    app.put(PAGE)
+        .acting_as(&admin)
+        .json(form("not a host", 465, "", None))
+        .await
+        .assert_status(422);
+    app.delete(PAGE).acting_as(&admin).await.assert_redirect();
+
+    let rows = trail(&app).await;
+    let said: Vec<_> = rows
+        .iter()
+        .map(|row| (row.action.as_str(), row.outcome.as_str()))
+        .collect();
+    assert_eq!(
+        said,
+        [
+            ("admin.sending.remove", "ok"),
+            ("admin.sending.set", "fail"),
+            ("admin.sending.set", "ok"),
+        ]
+    );
+    for row in [&rows[0], &rows[2]] {
+        assert_eq!(row.actor_name, "root");
+        let details = serde_json::to_value(&row.details).expect("details");
+        let expected =
+            json!({"host": "relay.example.org", "port": "465", "sender": "cloud@example.org"});
+        assert_eq!(details, expected);
+    }
+    assert!(!format!("{rows:?}").contains(SECRET));
 }
 
 #[laravel::test(app = support::app)]

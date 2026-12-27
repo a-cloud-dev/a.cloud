@@ -10,7 +10,7 @@ pub struct Operator {
 }
 
 impl Operator {
-    pub fn new(person: i64, client: Client) -> Self {
+    pub const fn new(person: i64, client: Client) -> Self {
         Self { person, client }
     }
 
