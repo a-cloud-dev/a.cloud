@@ -105,6 +105,9 @@ async fn the_favicon_is_kept_under_the_number_of_its_edition_only(app: Applicati
     for asked in ["/favicon.svg", "/favicon.svg?v=", "/favicon.svg?w=3"] {
         let plain = app.get(asked).await;
         plain.assert_ok();
-        assert!(!header(&plain, "cache-control").contains("immutable"), "{asked}");
+        assert!(
+            !header(&plain, "cache-control").contains("immutable"),
+            "{asked}"
+        );
     }
 }
