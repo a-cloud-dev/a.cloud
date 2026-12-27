@@ -2,6 +2,14 @@
 
 Branch `platform2/kit-fields`, 27 December, with main 6d1679b8e. Newest on top. (`platform2/assistant` and `platform2/page-weight` are done.)
 
+## Step 2, what the kit lacks for the five apps: `agents/kit-for-apps.md`, one page, no code
+
+- **17 parts** that two or more apps need, with apps, shape and size; **what the kit has already** and an app builds by hand; what I would leave with the app.
+- **I would build first:** the look of a surface (1), the dialog that asks (2), the bar for chosen rows (4), `useAct` (8), `useFormat` (9), the two gaps of the menu (15) and the keys of a surface (16). They touch every page. Which of them, is your answer.
+- **Weight decides with you:** `plugins/View` has 1 KB left, and four of the parts are always loaded.
+- **Two faults in the apps, seen in the code and not tried:** in Projects a late answer of the search for people can replace a newer one (`share-with.tsx`, `settings-people.tsx`); Chat and Projects show another size for a file than Files does.
+- **Not looked at in a browser:** all of it is read from the code of `plugins` at 495c87e4. The sizes are estimates. No tests ran, nothing but text changed.
+
 ## Step 1, the dialog of a surface with real fields: **9d1f80db9** here, **ad5d65e00** on `sdk/kit-fields` (the push there works)
 
 - **All of the accepted shape is in:** `number` with `unit`, `least`, `most`, `step`; `text` with `suggestions`; `colour` with `none`; `section`; `tabs`; `columns: 2`; `value: null`. The answer is `{ values, changed }`, cancelled is `null`, no old shape is left. The only callers were the guide and our own tests; no app calls `surface.dialog` yet.
@@ -17,7 +25,6 @@ Branch `platform2/kit-fields`, 27 December, with main 6d1679b8e. Newest on top. 
   - Without a unit of length a number between two steps is refused, as before (whole numbers when `step` is left out). With one, `step` is only the way of an arrow key, or one inch would be refused in a field of millimetres.
   - `DateField` no longer tells its page about a day when one only walks through the field.
 - **New words** (en, de): `Different values`, `Only in steps of …`, `Choose colour: …`, `Suggestions`. An empty required day or time in this dialog now says `Please fill in this field.` like every other field.
-- **Step 2** (`agents/kit-for-apps.md`) comes next, by itself.
 
 ## A fault for the release: lists jump back while one scrolls (also in 0.7.1), mended in **242c8ff5a**
 
