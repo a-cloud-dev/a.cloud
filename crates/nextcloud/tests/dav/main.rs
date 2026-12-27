@@ -43,3 +43,5 @@ mod teams;
 mod trash;
 #[cfg(test)]
 mod tree_ops;
+#[cfg(test)]
+mod whole_files;

@@ -2,10 +2,12 @@ use acloud_api::FileEntry;
 use acloud_base::Error;
 use acloud_base::client_body;
 use acloud_core::Cloud;
+use acloud_files::uploads::Space;
 use acloud_files::{Clash, To, no_room, room};
 use acloud_rights::zones::ClientAddress;
 use axum::Extension;
 use axum::body::Body;
+use axum::http::{HeaderMap, header};
 use laravel::prelude::*;
 
 use super::file_content::client_of;
@@ -43,6 +45,7 @@ pub async fn store(
     Query(upload): Query<Upload>,
     cloud: Inject<Cloud>,
     address: Option<Extension<ClientAddress>>,
+    headers: HeaderMap,
     body: Body,
 ) -> Result<Response> {
     let user_id = account.user.id;
@@ -51,11 +54,14 @@ pub async fn store(
         .acquire(Some(user_id), &client_of(address))?;
     let ctx = drive::person(&cloud, user_id);
     let limit = room(&mut *cloud.base.connection().await?, &ctx, upload.parent_id).await?;
-    let stored = cloud
-        .blobs
-        .sent_by(user_id)
-        .store(client_body(body.into_data_stream()), limit, ())
-        .await;
+    let space = Space {
+        limit,
+        declared: headers
+            .get(header::CONTENT_LENGTH)
+            .and_then(|length| length.to_str().ok()?.parse().ok()),
+    };
+    let chunks = client_body(body.into_data_stream());
+    let stored = cloud.uploads.put_whole(user_id, chunks, space, ()).await;
     let blob = match stored {
         Ok((blob, ())) => blob,
         Err(Error::QuotaExceeded) => {

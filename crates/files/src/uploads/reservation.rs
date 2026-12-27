@@ -21,11 +21,16 @@ const GROW: &str =
 const CLOSE: &str = "DELETE FROM upload_reservations WHERE id = $1";
 const FORGET: &str = "DELETE FROM upload_reservations WHERE renewed_at <= $1";
 const STORED_BESIDE: &str = "SELECT COALESCE(sum(size), 0)::bigint FROM upload_pieces
-    WHERE person = $1 AND NOT (upload = $2 AND chunk = $3)";
+    WHERE person = $1 AND NOT COALESCE(upload = $2 AND chunk = $3, FALSE)";
+
+#[derive(Clone, Copy)]
+pub(super) enum Sending<'a> {
+    Piece { of: Upload<'a>, name: &'a str },
+    Whole { person: i64 },
+}
 
 pub(super) struct Reservation<'a> {
-    upload: Upload<'a>,
-    chunk: &'a str,
+    sending: Sending<'a>,
     limit: i64,
     row: Row,
     bytes: i64,
@@ -58,6 +63,29 @@ fn require_one(done: &sqlx::postgres::PgQueryResult) -> Result<()> {
         Ok(())
     } else {
         Err(Error::Busy)
+    }
+}
+
+impl<'a> Sending<'a> {
+    const fn person(self) -> i64 {
+        match self {
+            Self::Piece { of, .. } => of.person,
+            Self::Whole { person } => person,
+        }
+    }
+
+    const fn upload(self) -> Option<&'a str> {
+        match self {
+            Self::Piece { of, .. } => Some(of.name),
+            Self::Whole { .. } => None,
+        }
+    }
+
+    const fn chunk(self) -> Option<&'a str> {
+        match self {
+            Self::Piece { name, .. } => Some(name),
+            Self::Whole { .. } => None,
+        }
     }
 }
 
@@ -95,22 +123,20 @@ async fn remove(db: &Db, id: i64) -> Result<()> {
 impl<'a> Reservation<'a> {
     pub(super) async fn open(
         db: &Db,
-        upload: Upload<'a>,
-        chunk: &'a str,
+        sending: Sending<'a>,
         limit: i64,
         declared: Option<i64>,
     ) -> Result<Self> {
         let mut tx = db.begin();
-        tx.hold(&[queue_of(upload.person)]).await?;
+        tx.hold(&[queue_of(sending.person())]).await?;
         let id: i64 = sqlx::query_scalar(OPEN)
-            .bind(upload.person)
-            .bind(upload.name)
+            .bind(sending.person())
+            .bind(sending.upload())
             .bind(unix_now())
             .fetch_one(tx.conn().await?)
             .await?;
         let mut new = Self {
-            upload,
-            chunk,
+            sending,
             limit,
             row: Row {
                 db: db.clone(),
@@ -168,7 +194,7 @@ impl<'a> Reservation<'a> {
             return Ok(());
         }
         let mut tx = self.row.db.begin();
-        tx.hold(&[queue_of(self.upload.person)]).await?;
+        tx.hold(&[queue_of(self.sending.person())]).await?;
         let bytes = self.grown(&mut tx, missing, ahead).await?;
         tx.commit().await?;
         self.bytes = bytes;
@@ -178,13 +204,13 @@ impl<'a> Reservation<'a> {
 
     async fn grown(&self, tx: &mut Tx, needed: i64, ahead: fn(i64) -> i64) -> Result<i64> {
         let held: i64 = sqlx::query_scalar(HELD)
-            .bind(self.upload.person)
+            .bind(self.sending.person())
             .fetch_one(tx.conn().await?)
             .await?;
         let stored: i64 = sqlx::query_scalar(STORED_BESIDE)
-            .bind(self.upload.person)
-            .bind(self.upload.name)
-            .bind(self.chunk)
+            .bind(self.sending.person())
+            .bind(self.sending.upload())
+            .bind(self.sending.chunk())
             .fetch_one(tx.conn().await?)
             .await?;
         let room = self.limit.saturating_sub(stored).saturating_sub(held);
@@ -203,7 +229,7 @@ impl<'a> Reservation<'a> {
     }
 
     pub(super) async fn close_in(&self, tx: &mut Tx) -> Result<()> {
-        tx.hold(&[queue_of(self.upload.person)]).await?;
+        tx.hold(&[queue_of(self.sending.person())]).await?;
         let done = sqlx::query(CLOSE)
             .bind(self.row.id)
             .execute(tx.conn().await?)
