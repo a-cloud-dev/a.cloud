@@ -1,6 +1,6 @@
 # web: state of the work
 
-Branch `platform2/after-release-web`, 27 December, merged with bc0d820d. Newest on top. What is on main already is left out here, git has it.
+Branch `platform2/after-release-web`, 27 December, merged with d0a4411f. Newest on top. What is on main already is left out here, git has it.
 
 ## 00. The kit is through: **bbf38ba4 can go to main**
 
@@ -18,7 +18,7 @@ Branch `platform2/after-release-web`, 27 December, merged with bc0d820d. Newest 
 
 ## 01. sso: the server tests ran, both steps are ready
 
-67ae1ed8 (step 1) and b3bef482 (step 2). By name (sso, oidc, outbound, discovery, redirect, hardening, ai, store, registry, provider, upload, s3, mail, sign_in, idle, broken, chunk): **220 passed, 0 failed, 20 ignored** (Keycloak and others marked so). `crates/sso`: 10 passed, 3 need Keycloak. Clippy clean, `verify` 27 of 28: `boundaries` waits for your rows (`crates/sso`: `base`, `outbound`, `people`; `server` also `sso`). Not run: the whole server suite, a real provider.
+**Take eb5dae44**: 67ae1ed8 (step 1), b3bef482 (step 2) and main d0a4411f merged; only the licence file and this status collided. The same tests again on it: 215 passed, 0 failed, 20 ignored; clippy of the whole workspace clean. Before the merge, by name (sso, oidc, outbound, discovery, redirect, hardening, ai, store, registry, provider, upload, s3, mail, sign_in, idle, broken, chunk): **220 passed, 0 failed, 20 ignored** (Keycloak and others marked so). `crates/sso`: 10 passed, 3 need Keycloak. Clippy clean, `verify` 27 of 28: `boundaries` waits for your rows (`crates/sso`: `base`, `outbound`, `people`; `server` also `sso`). Not run: the whole server suite, a real provider.
 
 ## 1. For main: 92ec44ac (b67fa395 with bc0d820d merged), an upload that only trickles
 
