@@ -35,7 +35,7 @@ import { ROUND_ACTION_ROOM } from '@/ui/RoundAction'
 export const OpenedWith = createContext<ReadonlyArray<number | string>>([])
 export const PanelInPlace = createContext(true)
 const OUT_OF_FLOW: ReadonlySet<TreeNode['type'] | undefined> = new Set(['AppHeader', 'SidePanel', 'ListColumn', 'NavSection', 'NavItem', 'NavAction', 'Dialog', 'Hotkey', 'FilePicker', 'CommandPicker', 'Ribbon', 'FileBar', 'Toast'])
-const SCROLLS_ITSELF: ReadonlySet<TreeNode['type'] | undefined> = new Set(['Surface', 'Calendar'])
+const scrollsItself = (node: TreeNode | undefined) => node?.type === 'Calendar' || (node?.type === 'Surface' && node.props.height === 'fill')
 const FRAMED: ReadonlyArray<TreeNode['type'] | undefined> = ['AppHeader', 'SidePanel', 'ListColumn', 'Ribbon', 'FileBar']
 
 export function PageFrame({ session, node, parts: all }: { session: Session; node: NodeOf<'Page'>; parts: ReadonlyArray<{ type: TreeNode['type'] | undefined; element: ReactNode }> }) {
@@ -71,7 +71,7 @@ export function PageFrame({ session, node, parts: all }: { session: Session; nod
       <div data-slot="page" data-fill className="flex h-full min-h-0 flex-col text-foreground">
         <Head title={tab} />
         {header.length > 0 ? header : fileBar.length > 0 || isOwn ? null : <PageHeading title={node.props.title} />}
-        <div data-slot="page-body" className={cn('scroll-thin flex min-h-0 min-w-0 flex-1 flex-col overflow-auto [&>*]:shrink-0', !SCROLLS_ITSELF.has(sole?.type) && ROUND_ACTION_ROOM)}>
+        <div data-slot="page-body" className={cn('scroll-thin flex min-h-0 min-w-0 flex-1 flex-col overflow-auto [&>*]:shrink-0', !inFlow.some((child) => scrollsItself(session.node(child))) && ROUND_ACTION_ROOM)}>
           {rest}
         </div>
       </div>
