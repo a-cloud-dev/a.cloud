@@ -2,6 +2,17 @@
 
 Branches `platform2/kit-apps` and `sdk/kit-apps`, 27 December, with main 505b6d291 and SDK main 774eb4d. Newest on top. (`platform2/assistant` and `platform2/page-weight` are done.)
 
+## Order 27, the window for writing: **c6577757f** here, **daf9fd7** on `sdk/kit-apps`, kit 0.124.0, level 120
+
+- Picture `agents/status/writing-window.png`: tools above, `tools="below"`, phone; light and dark. **Mail needs no change** for 1, 2 and 3; only `tools="below"` is asked for by the app.
+- **Foot:** the last `Row` stands there whatever is in it, also when a `Text`, `Hotkey` or `Dialog` follows it, which is how Mail is built. Such a `Text` ("Saved") stands above the foot, so the foot does not move. Below "Send" there were 169 px on the desk and 421 px on a phone in my copy of that window, now at most 12. The `RichText` fills the rest, and a press in it writes.
+- **Keyboard of a phone:** the window follows `visualViewport`. Tested with a made-up viewport, not on a real phone.
+- **Tools:** one row for every `RichText`, not only in a window; what finds no room is behind "More actions", on a phone all behind "Aa". Tab goes To, Subject, text, tools, foot: the tools come after the text for the keyboard although they are drawn above it. That holds for every `RichText`.
+- **`FileField` in the foot:** a paper clip, 32 px as its neighbours; the picked files stand above the foot. Its tooltip is its `label`. Mail gives an empty one, so there it says "Choose files"; a label such as "Attach files" would be better.
+- **Weight:** `plugins/View` 355.6 → 356.0 of 360, `files/Folder` 297.3 → 297.1 of 300.
+- **Ran:** kit 378; web 2,008; `letter.spec.ts` 15 in each of three browsers; 11 neighbouring suites in Chromium 75; gallery 12 in Chromium; `verify` 28 of 28. All 15 new cases red on the old code, four of them (`below`) only because the prop did not exist. **Did not run:** Mail itself, real server, Rust tests, the other suites, a screen reader, a real phone.
+- **Next:** 28, then 25 with 26, then 7, 6, 11 to 14, 17 (28 takes 17 with it).
+
 ## Orders 23 and 24, main merged: **67c1847e4** (merge), **4def9edee** here, **8f737f5** on `sdk/kit-apps`, kit 0.123.0, level 119
 
 - They were finished when I read order 25, so they come before it. Picture `agents/status/tables-access.png`.
