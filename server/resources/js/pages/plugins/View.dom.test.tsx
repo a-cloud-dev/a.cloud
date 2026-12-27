@@ -20,7 +20,7 @@ const stops: (() => void)[] = []
 
 afterEach(() => stops.splice(0).forEach((stop) => stop()))
 
-async function draw(props: ComponentProps<typeof View> = { preparing: 'notes' }) {
+async function draw(props: ComponentProps<typeof View>) {
   const holder = document.body.appendChild(document.createElement('div'))
   const root = createRoot(holder)
   await act(async () => root.render(<View {...props} />))
@@ -31,9 +31,15 @@ async function draw(props: ComponentProps<typeof View> = { preparing: 'notes' })
   return holder
 }
 
+async function told(props: ComponentProps<typeof View> = { preparing: 'notes' }) {
+  const holder = await draw(props)
+  await act(() => vi.waitFor(() => expect(holder.textContent).not.toBe('')))
+  return holder
+}
+
 test('an app that is not ready says so and asks again on its own', async () => {
   installed.apps = [{ id: 'notes', name: 'Notes' }]
-  const holder = await draw()
+  const holder = await told()
 
   expect(holder.querySelector('[role="status"]')?.textContent).toContain('Getting ready')
   expect(holder.textContent).toContain('Notes')
@@ -42,7 +48,7 @@ test('an app that is not ready says so and asks again on its own', async () => {
 
 test('someone who may not open the app does not learn its name', async () => {
   installed.apps = []
-  const holder = await draw()
+  const holder = await told()
 
   expect(holder.textContent).toContain('Getting ready')
   expect(holder.textContent).not.toContain('notes')
@@ -86,7 +92,7 @@ test('while an app is developed each of its versions is an edition of its own', 
 test('an administrator reads that an app needs an update and gets to it in the App Store', async () => {
   installed.apps = [{ id: 'notes', name: 'Notes' }]
   installed.isAdmin = true
-  const holder = await draw({ outdated: 'notes' })
+  const holder = await told({ outdated: 'notes' })
 
   expect(holder.querySelector('h2')?.textContent).toBe('Notes needs an update')
   expect(holder.textContent).toContain('Its data is kept.')
@@ -97,7 +103,7 @@ test('an administrator reads that an app needs an update and gets to it in the A
 test('everybody else is sent to their administrator', async () => {
   installed.apps = [{ id: 'notes', name: 'Notes' }]
   installed.isAdmin = false
-  const holder = await draw({ outdated: 'notes' })
+  const holder = await told({ outdated: 'notes' })
 
   expect(holder.textContent).toContain('Its data is kept. Ask your administrator.')
   expect(holder.textContent).not.toMatch(/try again/i)
@@ -107,7 +113,7 @@ test('everybody else is sent to their administrator', async () => {
 test('an app that could not be started leads an administrator to the App Store and speaks of no update', async () => {
   installed.apps = [{ id: 'notes', name: 'Notes' }]
   installed.isAdmin = true
-  const holder = await draw({ refused: 'notes' })
+  const holder = await told({ refused: 'notes' })
 
   expect(holder.querySelector('h2')?.textContent).toBe('Notes could not be started')
   expect(holder.textContent).toContain('You can try again in the App Store.')

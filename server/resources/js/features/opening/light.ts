@@ -1,3 +1,3 @@
-export { createFile, openByApp, openWith } from './launch'
+export { createFile, openAsked, openByApp, openWith } from './launch'
 export { appsFor } from './match'
 export { OpenWithHost } from './OpenWithHost'

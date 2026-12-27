@@ -5,6 +5,7 @@ import { markUrl } from '@/apps/icons'
 import { useLauncher } from '@/apps/launcher'
 import { Shell, type SwitcherApp } from '@/features/shell'
 import { useT } from '@/i18n'
+import type { UnopenedFile } from '@/types/api'
 import type { PluginRef } from '@/remote/host/session'
 import { PluginNavigation, PluginWindows } from '@/remote/host/light'
 import { PluginNav, pluginTabs } from './pluginShell'
@@ -16,12 +17,12 @@ const marked = (apps: readonly SwitcherApp[], app: SwitcherApp) => apps.find((on
 
 export default function SuiteLayout({ children }: { children: ReactNode }) {
   const t = useT()
-  const { url, props, component } = usePage<{ plugin?: PluginRef; outdated?: string; preparing?: string }>()
+  const { url, props, component } = usePage<{ plugin?: PluginRef; outdated?: string; preparing?: string; unopened?: UnopenedFile }>()
   const path = new URL(url, 'http://local').pathname
   const isPlugin = component === 'plugins/View'
   const page = isPlugin ? props.plugin : undefined
   const lookup = useAppLookup()
-  const missing = isPlugin ? (props.outdated ?? props.preparing) : undefined
+  const missing = isPlugin ? (props.outdated ?? props.preparing ?? props.unopened?.app) : undefined
   const absent = missing === undefined ? undefined : lookup(missing)
   const own = page ?? absent
   const app = appForPath(path)

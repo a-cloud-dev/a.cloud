@@ -9,6 +9,8 @@ export const enFiles = {
   'files.action.open': 'Open',
   'files.action.openWith': 'Open with…',
   'files.action.preview': 'Preview',
+  'files.unopened.title': 'Open {name} with {app}',
+  'files.unopened.body': '{app} gets only this one file.',
   'files.openWith.title': 'Open {name} with',
   'files.openWith.apps': 'Apps',
   'files.openWith.always': 'Always use this app for .{extension} files',
