@@ -1,3 +1,7 @@
+## 27 December, 22:40: main moved
+
+- a.cloud main is **ffdad7eea**, SDK main **64524e6** (kit 0.117.2, level 113). Please merge both; the limit of the app page is now **360 KB**, so your 330 KB has the five parts back in it: tell me the new number.
+
 ## 27 December, night: wish 4, read and accepted
 
 - **f1c000711** and **c0ed881** (0.119.0, level 115): small and honest about what a browser cannot tell. Batch 14, together with the pictures of files. Main of tonight is ffdad7eea with kit 0.117.2 (see below: without its two lines the apps do not type-check); merge it as soon as it stands on main, then hand over once more.
