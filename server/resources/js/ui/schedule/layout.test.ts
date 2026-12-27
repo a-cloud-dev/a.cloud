@@ -62,6 +62,22 @@ describe('column packing', () => {
     )
   })
 
+  test('nothing that starts later lies over what gathers the hidden ones', () => {
+    fc.assert(
+      fc.property(itemsArb, fc.integer({ min: 2, max: 9 }), (items, capacity) => {
+        const { placements, gathered } = packColumns(items, room(capacity))
+        const starts = new Map(items.map(({ id, start }) => [id, start]))
+        const later = [...placements.map((placement) => ({ ...placement, start: starts.get(placement.id) ?? 0 })), ...gathered]
+        for (const rest of gathered) {
+          expect(rest.end - rest.start).toBeGreaterThanOrEqual(MIN)
+          const over = later.filter(({ start, left, width }) => start > rest.start && start < rest.end && left < rest.left + rest.width - 1e-9 && left + width > rest.left + 1e-9)
+          expect(over).toEqual([])
+        }
+      }),
+      { numRuns: 300 },
+    )
+  })
+
   test('the result does not depend on the order given', () => {
     fc.assert(
       fc.property(itemsArb, fc.integer(), (items, seed) => {
