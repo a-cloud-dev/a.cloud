@@ -141,7 +141,7 @@ impl Place {
 
     async fn writer(
         &self,
-        (live, runtime): (&LiveFeeds, &ComponentRuntime),
+        (live, runtime): (&LiveFeeds, &Engine),
         member: &str,
     ) -> Result<Allowed> {
         let (digest, _) = self.access(runtime, Needs::Write).await?;
