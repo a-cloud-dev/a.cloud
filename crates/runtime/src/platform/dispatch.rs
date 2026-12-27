@@ -119,7 +119,7 @@ async fn serve(
     let interface = recording.subject.request.interface.clone();
     provider.authorize(&invocation, &interface).await?;
     let params = handles::lower(store, carried.params).map_err(trapped)?;
-    let bytes = values::check_with(&params, carried.block, &core.limits)
+    let bytes = values::check_block(&params, carried.block, &core.limits)
         .map_err(|_| too_large("arguments"))?;
     spend(store, recording, bytes as u64)?;
     let carried = Carried {
@@ -128,7 +128,7 @@ async fn serve(
     };
     let said = call(core, frame, provider, recording, carried).await?;
     let block = said.block.as_deref();
-    let bytes = values::check_with(said.value.as_slice(), block, &core.limits)
+    let bytes = values::check_block(said.value.as_slice(), block, &core.limits)
         .map_err(|_| too_large("result"))?;
     spend(store, recording, bytes as u64)?;
     let function = &recording.subject.request.function;

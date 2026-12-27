@@ -8,14 +8,17 @@ use crate::{
 const CONTAINER_BYTES: usize = 8;
 
 pub(crate) fn check(values: &[Val], limits: &Limits) -> Result<usize> {
-    check_with(values, None, limits)
+    check_with(values, 0, limits)
 }
 
-pub(crate) fn check_with(values: &[Val], block: Option<&[u8]>, limits: &Limits) -> Result<usize> {
+pub(crate) fn check_block(values: &[Val], block: Option<&[u8]>, limits: &Limits) -> Result<usize> {
+    let beside = block.map_or(0, |block| CONTAINER_BYTES.saturating_add(block.len()));
+    check_with(values, beside, limits)
+}
+
+pub(crate) fn check_with(values: &[Val], beside: usize, limits: &Limits) -> Result<usize> {
     let mut budget = limits.max_value_bytes;
-    if let Some(block) = block {
-        spend(&mut budget, CONTAINER_BYTES.saturating_add(block.len()))?;
-    }
+    spend(&mut budget, beside)?;
     values
         .iter()
         .try_for_each(|value| measure(value, limits.max_value_depth, &mut budget))?;

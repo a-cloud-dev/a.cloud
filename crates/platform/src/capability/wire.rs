@@ -1,6 +1,6 @@
 use acloud_runtime::{Fault, Val};
 
-use crate::convert::{amount, bytes, list, malformed, optional_value, subject, text, texts};
+use crate::convert::{amount, malformed, optional_value, subject, text, texts};
 
 pub(crate) trait Wire: Sized {
     fn read(value: &Val) -> Result<Self, Fault>;
@@ -65,15 +65,12 @@ impl Shown for bool {
 }
 
 impl Wire for Vec<u8> {
-    fn read(value: &Val) -> Result<Self, Fault> {
-        bytes(list(value)?)
+    fn read(_: &Val) -> Result<Self, Fault> {
+        Err(malformed())
     }
 
     fn take<'a>(rest: &mut Rest<'a>) -> Result<Self, Fault> {
-        match rest.block.take() {
-            Some(block) => Ok(block.to_vec()),
-            None => Self::read(rest.args.next().ok_or_else(malformed)?),
-        }
+        rest.block.take().map(<[u8]>::to_vec).ok_or_else(malformed)
     }
 }
 

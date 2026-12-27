@@ -27,6 +27,8 @@ pub(super) const PAGE_INTERFACE: &str = "acloud:page/handler@1.0.0";
 pub(super) const HANDLER_FUNCTION: &str = "handle";
 pub(super) const CALL_TIMEOUT: std::time::Duration = std::time::Duration::from_secs(25);
 
+type Sent = (Vec<Val>, Vec<String>, Option<Naming>);
+
 pub(super) struct Endpoint {
     pub(super) interface: &'static str,
     pub(super) function: &'static str,
@@ -137,12 +139,15 @@ impl Engine {
             value_bytes: None,
             timeout: CALL_TIMEOUT,
         };
+        let mut request = request;
+        let block = Vec::from(std::mem::take(&mut request.body));
         let args = vec![wire::request_value(request)];
         let sent = (args, Vec::new(), Some(wire::named as Naming));
         let called = self
-            .call(lease, plugin, endpoint, caller, sent, cancel)
+            .call_carrying(lease, plugin, endpoint, caller, (sent, Some(block)), cancel)
             .await?;
-        let mut answered = wire::reply(called.results).ok_or(RuntimeFailure::Malformed)?;
+        let reply = wire::reply(called.results, called.block);
+        let mut answered = reply.ok_or(RuntimeFailure::Malformed)?;
         answered.body = answered.body.lent(called.lent);
         Ok(answered)
     }
@@ -178,7 +183,33 @@ impl Engine {
         plugin: &str,
         endpoint: Endpoint,
         caller: Caller,
-        (args, files, naming): (Vec<Val>, Vec<String>, Option<Naming>),
+        sent: Sent,
+        cancel: CancellationToken,
+    ) -> Result<Reply, RuntimeFailure> {
+        self.reaching(lease, plugin, endpoint, caller, (sent, None), cancel)
+            .await
+    }
+
+    pub(super) async fn call_carrying(
+        &self,
+        lease: &Lease,
+        plugin: &str,
+        endpoint: Endpoint,
+        caller: Caller,
+        (sent, block): (Sent, Option<Vec<u8>>),
+        cancel: CancellationToken,
+    ) -> Result<Reply, RuntimeFailure> {
+        self.reaching(lease, plugin, endpoint, caller, (sent, Some(block)), cancel)
+            .await
+    }
+
+    async fn reaching(
+        &self,
+        lease: &Lease,
+        plugin: &str,
+        endpoint: Endpoint,
+        caller: Caller,
+        ((args, files, naming), carried): (Sent, Option<Option<Vec<u8>>>),
         cancel: CancellationToken,
     ) -> Result<Reply, RuntimeFailure> {
         if let Some(why) = lease.serving.left_out.get(plugin) {
@@ -205,10 +236,19 @@ impl Engine {
             fuel: limits().max_fuel,
             value_bytes: endpoint.value_bytes,
         };
-        self.runtime
-            .invoke_naming(call, budget, cancel, naming)
-            .await
-            .map_err(RuntimeFailure::Call)
+        let called = match carried {
+            Some(block) => {
+                self.runtime
+                    .invoke_carrying(call, block, budget, cancel, naming)
+                    .await
+            }
+            None => {
+                self.runtime
+                    .invoke_naming(call, budget, cancel, naming)
+                    .await
+            }
+        };
+        called.map_err(RuntimeFailure::Call)
     }
 
     pub(super) async fn shutdown(self: Arc<Self>) -> Result<(), String> {

@@ -69,8 +69,8 @@ fn argument(delivery: &Delivery) -> (&'static str, &'static str, Vec<Val>) {
             ]);
             (JOB_HANDLER, run)
         }
-        Work::Webhook { about, body } => {
-            let body = Val::List(body.iter().map(|byte| Val::U8(*byte)).collect());
+        Work::Webhook { about, .. } => {
+            let body = Val::List(Vec::new());
             let told = record([
                 ("name", text(&delivery.name)),
                 ("about", text(about)),
@@ -129,11 +129,17 @@ impl Engine {
             fuel: super::engine::limits().max_fuel,
             value_bytes: None,
         };
-        let reply = self
-            .runtime
-            .invoke(call, budget, CancellationToken::new())
-            .await
-            .map_err(|error| error.to_string())?;
+        let cancel = CancellationToken::new();
+        let called = match &delivery.work {
+            Work::Webhook { body, .. } => {
+                let block = Some(body.clone());
+                self.runtime
+                    .invoke_carrying(call, block, budget, cancel, None)
+                    .await
+            }
+            _ => self.runtime.invoke(call, budget, cancel).await,
+        };
+        let reply = called.map_err(|error| error.to_string())?;
         outcome(&reply.results)
     }
 

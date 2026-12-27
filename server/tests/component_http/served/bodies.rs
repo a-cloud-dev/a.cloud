@@ -30,6 +30,17 @@ async fn a_blob_the_answer_names_is_sent_and_nothing_of_it_stays() {
 }
 
 #[tokio::test(flavor = "multi_thread")]
+async fn an_answer_of_four_mebibytes_of_bytes_arrives_whole() {
+    let doors = doors().await;
+
+    let answered = doors.ask("GET", &format!("{OWN}/heavy"), &[]).await;
+
+    assert_eq!(answered.status, 200);
+    assert_eq!(answered.body.len(), 4 * 1024 * 1024);
+    assert!(answered.body.bytes().all(|byte| byte == b'h'));
+}
+
+#[tokio::test(flavor = "multi_thread")]
 async fn a_client_that_leaves_in_the_middle_leaves_no_blob_behind() {
     let doors = doors().await;
     let request = Request::builder()
