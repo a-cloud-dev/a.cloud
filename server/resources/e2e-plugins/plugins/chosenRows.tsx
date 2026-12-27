@@ -1,4 +1,4 @@
-import { AppHeader, Button, IconButton, List, ListItem, Menu, Page, Popover, SearchField, SelectionBar, Text, useState } from '@a-cloud/ui'
+import { AppHeader, Button, IconButton, List, ListItem, Menu, Page, Popover, SearchField, SelectionBar, Surface, Text, useState } from '@a-cloud/ui'
 
 const ALL = Array.from({ length: 40 }, (_, at) => String(at + 1))
 const LABELS = [{ id: 'harbour', label: 'Harbour' }, { id: 'ropes', label: 'Ropes' }]
@@ -35,6 +35,22 @@ export function Chosen({ crowded }: { crowded: boolean }) {
           <ListItem key={id} id={id} title={`Letter ${id}`} description="From the harbour master" />
         ))}
       </List>
+    </Page>
+  )
+}
+
+export function Both() {
+  return (
+    <Page title="Letters">
+      <SelectionBar count={3} total={40} onAll={() => undefined} onClear={() => undefined}>
+        <IconButton icon="archive" label="Archive" onPress={() => undefined} />
+        <IconButton icon="star" label="Star" pressed onPress={() => undefined} />
+        <Menu label="Label" items={LABELS} onChoose={() => undefined} />
+        <Button disabled onPress={() => undefined}>Merge</Button>
+        <Button variant="danger" onPress={() => undefined}>Report spam</Button>
+        <Menu label="More" icon="more" items={MORE} onChoose={() => undefined} />
+      </SelectionBar>
+      <Surface name="chosen" label="Drawing" height={360} />
     </Page>
   )
 }

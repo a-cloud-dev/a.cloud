@@ -1747,6 +1747,22 @@ route = "/apps/{plugin}"
 control = "Access list of an app, in a dialog or on a page"
 
 [[feature]]
+id = "plugins.selection-bar-surface"
+area = "plugins"
+title = "A surface shows the bar for chosen things of a.cloud: how many, all of them, none, and actions that fold where there is no room"
+status = "done"
+endpoints = ["GET /apps/{plugin}"]
+tests = [
+  "server/resources/e2e-plugins/surface-chosen.spec.ts::a surface shows how many are chosen, in the words of a.cloud, and acts on them",
+  "server/resources/e2e-plugins/surface-chosen.spec.ts::it stays at the edge of the list while that scrolls",
+  "server/resources/e2e-plugins/surface-chosen.spec.ts::without room the actions fold into its menu, the last ones first, and those with a menu still open it",
+  "server/resources/e2e-plugins/surface-looks.spec.ts::the bar for chosen things is the same in a surface and on a page, ${theme}",
+]
+[feature.ui]
+route = "/apps/{plugin}"
+control = "Bar for chosen things in a surface of an app"
+
+[[feature]]
 id = "plugins.surfaces"
 area = "plugins"
 title = "A page of an app draws an editor or a canvas itself in an area that reaches neither the cloud nor the network"

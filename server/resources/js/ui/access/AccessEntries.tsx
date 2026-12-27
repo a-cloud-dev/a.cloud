@@ -12,6 +12,7 @@ type Props = {
   roles: readonly AccessRole[]
   entries: readonly (AccessTarget & { role?: string })[]
   owner?: AccessTarget
+  others?: number
   empty?: string
   disabled?: boolean
   onRole?: (key: string, role: string) => void
@@ -32,7 +33,7 @@ function Who({ target }: { target: AccessTarget }) {
   )
 }
 
-export function AccessEntries({ heading, roles, entries, owner, empty, disabled, onRole, onRemove }: Props) {
+export function AccessEntries({ heading, roles, entries, owner, others = 0, empty, disabled, onRole, onRemove }: Props) {
   const t = useT()
   const headingId = useId()
   const options = [...roles.map((role) => ({ ...role, text: role.label })), ...(onRemove ? [{ value: REMOVE, label: t('share.remove'), text: t('share.remove') }] : [])]
@@ -62,6 +63,7 @@ export function AccessEntries({ heading, roles, entries, owner, empty, disabled,
           </li>
         ))}
       </ul>
+      {others > 0 ? <p className="py-2 text-sm text-muted-foreground">{t.plural('share.others', others)}</p> : null}
       {empty && entries.length === 0 ? <p className="py-2 text-sm text-muted-foreground">{empty}</p> : null}
     </section>
   )

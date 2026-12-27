@@ -86,3 +86,25 @@ test('under the pointer and with the keyboard they look the same too', async ({ 
   expect(shadows).not.toContain('')
   for (const pair of named('Field')) await alikeWhile(pair, 'focused', (one) => one.locator('input').or(one).last().press('Shift'))
 })
+
+for (const theme of ['light', 'dark'] as const)
+  test(`the bar for chosen things is the same in a surface and on a page, ${theme}`, async ({ page }) => {
+    await page.emulateMedia({ colorScheme: theme, reducedMotion: 'reduce' })
+    await enter(page)
+    await page.goto('/apps/easel/both')
+    const [theirs, ours] = [inside(page), page.locator('main')].map((side) => side.getByRole('toolbar', { name: 'Actions for the selection' }))
+    if (!theirs || !ours) return
+    await expect(theirs).toBeVisible()
+    await alike({ name: 'the bar', theirs, ours, looks: [...GROUND, ...EDGE, 'height', 'width', 'padding-left', 'padding-right', 'column-gap'] }, 'at rest')
+    await alike({ name: 'the number', theirs: theirs.getByRole('status'), ours: ours.getByRole('status'), looks: [...TEXT, 'margin-right', 'width'] }, 'at rest')
+    const names = ['Clear selection', 'Select all 40', 'Archive', 'Star', 'Label', 'Merge', 'Report spam', 'More actions']
+    const placeOf = (bar: Locator, name: string) => bar.evaluate((one, label) => {
+      const button = [...one.querySelectorAll('button')].find((own) => (own.getAttribute('aria-label') ?? own.textContent) === label)
+      return Math.round((button?.getBoundingClientRect().left ?? -1) - one.getBoundingClientRect().left)
+    }, name)
+    for (const name of names) {
+      const [mine, own] = [theirs, ours].map((side) => side.getByRole('button', { name, exact: true }))
+      if (mine && own) await alike({ name, theirs: mine, ours: own, looks: [...TEXT, ...GROUND, ...EDGE, ...ROOM, 'width'] }, 'at rest')
+      expect.soft(await placeOf(theirs, name), name).toBe(await placeOf(ours, name))
+    }
+  })

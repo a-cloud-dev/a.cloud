@@ -12,7 +12,7 @@ type Who = PropsOf<'Access'>['entries'][number]
 const PAUSE_MS = 160
 
 export default function RemoteAccess({ session, node }: PartProps<'Access'>) {
-  const { label, roles = [], owner, entries, empty, found, disabled } = node.props
+  const { label, roles = [], owner, entries, total = 0, empty, found, disabled } = node.props
   const files = usePageFiles(session)
   const on = sends(session, node)
   const [query, setQuery] = useState('')
@@ -56,6 +56,7 @@ export default function RemoteAccess({ session, node }: PartProps<'Access'>) {
         roles={roles}
         entries={entries.map((who) => ({ ...targetOf(who), role: who.role }))}
         owner={owner && targetOf(owner)}
+        others={total - entries.length}
         empty={empty}
         disabled={disabled}
         onRole={on('role', (id: string, next: string) => ({ id, role: next }))}

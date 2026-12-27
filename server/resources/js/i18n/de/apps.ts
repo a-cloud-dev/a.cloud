@@ -21,6 +21,8 @@ export const deApps: Record<keyof typeof enApps, string> = {
   'share.role.editor': 'Bearbeiter',
   'share.remove': 'Zugriff entfernen',
   'share.removeFor': 'Zugriff von {name} entfernen',
+  'share.others.one': '1 weiterer Zugriff',
+  'share.others.other': '{n} weitere Zugriffe',
   'share.generalAccess': 'Allgemeiner Zugriff',
   'share.restricted': 'Eingeschränkt',
   'share.restrictedHint': 'Nur Personen mit Zugriff können dies über den Link öffnen.',

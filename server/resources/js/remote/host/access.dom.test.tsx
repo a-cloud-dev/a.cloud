@@ -75,3 +75,8 @@ test('nobody named says who has access, and an entry without a role can only be 
   expect(named('Remove access of Somebody')).not.toBeNull()
   expect(named('Role of Somebody: Can read')).toBeNull()
 })
+
+test('a list cut short says how many more there are', async () => {
+  const { container } = await draw([wire({ total: 300 })])
+  expect(container.textContent).toContain('299 more have access')
+})
