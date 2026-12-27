@@ -24,9 +24,9 @@ use futures_util::future::join_all;
 use tokio::task::JoinHandle;
 use tokio_util::{sync::CancellationToken, task::TaskTracker};
 
-use super::engine::Engine;
 use super::failure::RuntimeFailure;
 use super::generations::Serving;
+use super::running::Core;
 use super::surroundings::{Ports, Settings};
 use super::work::contained;
 use certificate::Certificate;
@@ -54,13 +54,13 @@ struct Reach {
     outward: Arc<Outward>,
 }
 
-struct Held(Weak<Engine>);
+struct Held(Weak<Core>);
 
 impl Drop for Held {
     fn drop(&mut self) {
-        if let Some(engine) = self.0.upgrade() {
-            engine.parts.reach.store(None);
-            let _gone = std::mem::take(&mut *engine.parts.entries());
+        if let Some(core) = self.0.upgrade() {
+            core.parts.reach.store(None);
+            let _gone = std::mem::take(&mut *core.parts.entries());
         }
     }
 }
@@ -81,14 +81,17 @@ pub(super) struct Parts {
 }
 
 impl Parts {
-    pub(super) async fn new(cloud: &Cloud, settings: Settings) -> Result<Self, acloud_base::Error> {
+    pub(super) async fn new(
+        cloud: &Cloud,
+        settings: &Settings,
+    ) -> Result<Self, acloud_base::Error> {
         let zones = cloud.access.current().await?;
         Ok(Self {
             certificate: Arc::new(Certificate::new(settings.ports.certificate.clone())),
             reach: ArcSwapOption::empty(),
-            ports: settings.ports,
-            public_url: settings.public_url,
-            fixed_zone: settings.fixed_zone,
+            ports: settings.ports.clone(),
+            public_url: settings.public_url.clone(),
+            fixed_zone: settings.fixed_zone.clone(),
             zones: Arc::new(ArcSwap::from_pointee(zones)),
             entries: Mutex::default(),
             changes: TaskTracker::new(),
@@ -103,15 +106,15 @@ impl Parts {
         self.entries.lock().unwrap_or_else(PoisonError::into_inner)
     }
 
-    pub(super) fn keep(&self, engine: &Arc<Engine>, outward: Arc<Outward>) {
+    pub(super) fn keep(&self, core: &Arc<Core>, outward: Arc<Outward>) {
         let mut keeper = self.keeper.lock().unwrap_or_else(PoisonError::into_inner);
         if keeper.is_none() {
             self.reach.store(Some(Arc::new(Reach { outward })));
-            let held = Held(Arc::downgrade(engine));
-            let standing = engine.cloud.proof.standing();
-            let following = follow(Arc::downgrade(engine), standing, self.stop.clone());
-            let taking_in = take_in(Arc::downgrade(engine), self.stop.clone());
-            let hearing = news::pass_on(Arc::downgrade(engine), self.stop.clone());
+            let held = Held(Arc::downgrade(core));
+            let standing = core.cloud.proof.standing();
+            let following = follow(Arc::downgrade(core), standing, self.stop.clone());
+            let taking_in = take_in(Arc::downgrade(core), self.stop.clone());
+            let hearing = news::pass_on(Arc::downgrade(core), self.stop.clone());
             *keeper = Some(tokio::spawn(async move {
                 tokio::join!(following, hearing, taking_in);
                 held
@@ -206,14 +209,14 @@ async fn close(gone: Vec<Entry>) {
     .await;
 }
 
-async fn take_in(engine: Weak<Engine>, stop: CancellationToken) {
+async fn take_in(core: Weak<Core>, stop: CancellationToken) {
     let looking = async {
         loop {
             tokio::time::sleep(LOOK).await;
-            let Some(engine) = engine.upgrade() else {
+            let Some(core) = core.upgrade() else {
                 return;
             };
-            engine.take_in_newly_ready().await;
+            core.take_in_newly_ready().await;
         }
     };
     tokio::select! {
@@ -223,7 +226,7 @@ async fn take_in(engine: Weak<Engine>, stop: CancellationToken) {
     }
 }
 
-async fn follow(engine: Weak<Engine>, mut standing: Standing, stop: CancellationToken) {
+async fn follow(core: Weak<Core>, mut standing: Standing, stop: CancellationToken) {
     loop {
         let is_in_doubt = tokio::select! {
             biased;
@@ -231,21 +234,21 @@ async fn follow(engine: Weak<Engine>, mut standing: Standing, stop: Cancellation
             () = standing.until_in_doubt() => true,
             () = tokio::time::sleep(LOOK) => false,
         };
-        let Some(engine) = engine.upgrade() else {
+        let Some(core) = core.upgrade() else {
             return;
         };
-        if engine.parts.is_settled() && !is_in_doubt {
+        if core.parts.is_settled() && !is_in_doubt {
             continue;
         }
         tokio::select! {
             biased;
             () = stop.cancelled() => return,
-            () = engine.look_after_parts(&mut standing) => {}
+            () = core.look_after_parts(&mut standing) => {}
         }
     }
 }
 
-impl Engine {
+impl Core {
     async fn look_after_parts(self: &Arc<Self>, standing: &mut Standing) {
         let settled = standing.confirm(|| self.settled_parts()).await;
         if settled.is_none() {

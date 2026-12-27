@@ -19,7 +19,7 @@ impl Flight {
         if named.is_empty() {
             return;
         }
-        let blobs = &self.engine().services.capabilities.blobs;
+        let blobs = &self.core().services.capabilities.blobs;
         let unkept = blobs.not_kept(caller.tenant.as_str(), plugin, &named).await;
         if unkept.is_ok_and(|unkept| !unkept.is_empty()) {
             tracing::warn!(

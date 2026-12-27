@@ -16,7 +16,7 @@ use crate::http::handlers::admin_component_views as component_views;
 use crate::http::handlers::installing;
 use crate::http::{Failure, Result};
 use crate::services::catalog::{at, load_for};
-use crate::services::component_runtime::{Asked, ComponentRuntime, Outcome, RuntimeFailure};
+use crate::services::component_runtime::{Asked, Engine, Outcome, RuntimeFailure};
 use crate::support::Account;
 use crate::support::by::{self, Operator};
 use crate::support::plugin_page;
@@ -142,7 +142,7 @@ pub(crate) async fn install(
     headers: HeaderMap,
     cloud: Inject<Cloud>,
     client: Inject<RegistryClient>,
-    runtime: Inject<ComponentRuntime>,
+    runtime: Inject<Engine>,
     input: ValidRequest<InstallAppInput>,
 ) -> Result<Response> {
     let (input, arrived) = input.into_parts();
@@ -176,7 +176,7 @@ pub(crate) async fn install(
         answer: answer(input),
         operator,
     };
-    installing::prepared(&runtime, &headers, asked, async move {
+    installing::prepared(&headers, asked, async move {
         wanted.install().await.map_err(laravel::Error::from)
     })
     .await
@@ -185,7 +185,7 @@ pub(crate) async fn install(
 struct Wanted {
     cloud: Cloud,
     client: RegistryClient,
-    runtime: ComponentRuntime,
+    runtime: Engine,
     offered: Offered,
     language: String,
     turn_on: bool,

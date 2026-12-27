@@ -11,9 +11,9 @@ use crate::config::{ClusterConfig, PortsConfig, kept_ports};
 use crate::identity::vault;
 use crate::services::ChildPainter;
 
-#[derive(Default)]
+#[derive(Clone, Default)]
 pub(super) struct Around {
-    app: OnceLock<Application>,
+    app: Arc<OnceLock<Application>>,
 }
 
 impl Around {

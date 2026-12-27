@@ -12,7 +12,7 @@ use serde_json::Value;
 
 use crate::http::handlers::admin_component_views::runtime_failure;
 use crate::http::{Failure, Result};
-use crate::services::component_runtime::ComponentRuntime;
+use crate::services::component_runtime::Engine;
 use crate::support::Account;
 use crate::support::by;
 
@@ -26,7 +26,7 @@ pub struct SettingsInput {
 pub(crate) async fn write(
     Authenticated(operator): Authenticated<Account>,
     Params(plugin): Params<String>,
-    runtime: Inject<ComponentRuntime>,
+    runtime: Inject<Engine>,
     cloud: Inject<Cloud>,
     input: ValidRequest<SettingsInput>,
 ) -> Result<Redirect> {
@@ -80,7 +80,7 @@ pub struct SecretInput {
 pub(crate) async fn keep_secret(
     Authenticated(operator): Authenticated<Account>,
     Params(plugin): Params<String>,
-    runtime: Inject<ComponentRuntime>,
+    runtime: Inject<Engine>,
     input: ValidRequest<SecretInput>,
 ) -> Result<Redirect> {
     let (input, arrived) = input.into_parts();

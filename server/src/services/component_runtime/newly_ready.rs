@@ -3,11 +3,11 @@ use std::sync::{Arc, PoisonError};
 
 use acloud_runtime::Absence;
 
-use super::engine::Engine;
 use super::failure::RuntimeFailure;
 use super::generations::Serving;
+use super::running::Core;
 
-impl Engine {
+impl Core {
     pub(super) fn serving_now(&self) -> Option<Arc<Serving>> {
         self.serving
             .read()

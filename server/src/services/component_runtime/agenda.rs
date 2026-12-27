@@ -5,10 +5,10 @@ use acloud_runtime::{Authorizer, Caller, Digest, EntryRequest, PluginId, Val};
 use futures_util::future::join_all;
 use tokio_util::sync::CancellationToken;
 
-use super::engine::Endpoint;
 use super::failure::RuntimeFailure;
 use super::flight::Flight;
 use super::generations::Lease;
+use super::running::Endpoint;
 
 pub(super) const SHELL_INTERFACE: &str = "acloud:shell/contributions@1.0.0";
 const AGENDA_FUNCTION: &str = "agenda";
@@ -104,8 +104,8 @@ impl Flight {
     }
 
     async fn may_enter(&self, lease: &Lease, plugin: &str, caller: &Caller) -> bool {
-        let engine = self.engine();
-        let Ok(digest) = engine.digest_of(lease, plugin, caller).await else {
+        let core = self.core();
+        let Ok(digest) = core.digest_of(lease, plugin, caller).await else {
             return false;
         };
         let entry = EntryRequest {
@@ -116,7 +116,7 @@ impl Flight {
             interface: SHELL_INTERFACE.to_owned(),
             function: AGENDA_FUNCTION.to_owned(),
         };
-        engine.authority.authorize_entry(&entry).await.is_ok()
+        core.authority.authorize_entry(&entry).await.is_ok()
     }
 
     async fn agenda_of(
@@ -145,7 +145,7 @@ impl Flight {
         };
         let cancel = CancellationToken::new();
         let called = self
-            .engine()
+            .core()
             .call(
                 lease,
                 plugin,

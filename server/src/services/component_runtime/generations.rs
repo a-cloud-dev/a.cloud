@@ -11,8 +11,8 @@ use bytes::Bytes;
 use tokio_util::task::{TaskTracker, task_tracker::TaskTrackerToken};
 
 use super::agenda::SHELL_INTERFACE;
-use super::engine::{Engine, HANDLER_INTERFACE, PAGE_INTERFACE, SERVE_INTERFACE};
 use super::failure::RuntimeFailure;
+use super::running::{Core, HANDLER_INTERFACE, PAGE_INTERFACE, SERVE_INTERFACE};
 use crate::support::by::Operator;
 
 const RETRY_REFUSED_AFTER: Duration = Duration::from_secs(30);
@@ -65,7 +65,7 @@ pub(super) struct Refusal {
     at: Instant,
 }
 
-impl Engine {
+impl Core {
     pub(super) fn leased(&self, number: i64) -> Option<Lease> {
         self.serving
             .read()

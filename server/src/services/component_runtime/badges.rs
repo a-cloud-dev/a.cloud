@@ -8,9 +8,9 @@ use tokio::time::timeout;
 use tokio_util::sync::CancellationToken;
 
 use super::agenda::SHELL_INTERFACE;
-use super::engine::Endpoint;
 use super::failure::RuntimeFailure;
 use super::flight::Flight;
+use super::running::Endpoint;
 
 const BADGE_FUNCTION: &str = "badge";
 const ANSWERS_WITHIN: Duration = Duration::from_secs(1);
@@ -37,7 +37,7 @@ impl Flight {
         only: Option<&str>,
     ) -> Result<BTreeMap<String, u32>, RuntimeFailure> {
         let counting = self.counting().await?;
-        let served = &self.engine().cloud.served;
+        let served = &self.core().cloud.served;
         let table = served.table(DEFAULT_COMPONENT_SCOPE).await?;
         let asked = table.pages.iter().filter(|page| {
             counting.contains(&page.plugin) && only.is_none_or(|plugin| plugin == page.plugin)
@@ -78,7 +78,7 @@ impl Flight {
         let cancel = CancellationToken::new();
         let nothing = (Vec::new(), Vec::new(), None);
         let called = self
-            .engine()
+            .core()
             .call(&lease, plugin, endpoint, caller.clone(), nothing, cancel)
             .await?;
         count(&called.results).ok_or(RuntimeFailure::Malformed)

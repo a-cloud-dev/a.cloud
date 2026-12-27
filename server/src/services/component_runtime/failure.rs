@@ -29,5 +29,5 @@ pub(crate) enum RuntimeFailure {
     #[error("the plugin returned a malformed response")]
     Malformed,
     #[error("{0}")]
-    Start(String),
+    Lifecycle(String),
 }

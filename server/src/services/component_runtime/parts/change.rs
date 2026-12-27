@@ -13,9 +13,9 @@ use acloud_runtime::{
 
 use super::host::PartHost;
 use super::{Entry, GRACE, Parts, Phase, RETRY, close};
-use crate::services::component_runtime::engine::Engine;
 use crate::services::component_runtime::flight::told;
 use crate::services::component_runtime::generations::Lease;
+use crate::services::component_runtime::running::Core;
 
 const ALWAYS: &str = "always";
 const NEVER: &str = "none";
@@ -87,13 +87,13 @@ impl Parts {
     }
 }
 
-impl Engine {
+impl Core {
     pub(super) async fn change_parts(self: &Arc<Self>, wanted: HashMap<String, PermanentPart>) {
         let (gone, changes) = self.planned(wanted);
-        let engine = self.clone();
+        let core = self.clone();
         let changing = async move {
             close(gone).await;
-            engine.start_changes(changes);
+            core.start_changes(changes);
         };
         let done = tokio::spawn(self.parts.changes.track_future(changing)).await;
         if let Err(error) = done {
@@ -103,11 +103,11 @@ impl Engine {
 
     fn start_changes(self: &Arc<Self>, changes: Vec<Change>) {
         for change in changes {
-            let engine = self.clone();
+            let core = self.clone();
             let work = async move {
                 match change {
-                    Change::Begin(next) => engine.begin(next).await,
-                    Change::Replace(next, service) => engine.replace(next, service).await,
+                    Change::Begin(next) => core.begin(next).await,
+                    Change::Replace(next, service) => core.replace(next, service).await,
                 }
             };
             tokio::spawn(self.parts.changes.track_future(work));
@@ -302,7 +302,7 @@ impl Engine {
     fn part_host(self: &Arc<Self>, next: &Next) -> Arc<dyn ServiceHost> {
         let reach = self.parts.reach.load();
         Arc::new(PartHost {
-            engine: Arc::downgrade(self),
+            core: Arc::downgrade(self),
             cloud: self.cloud.clone(),
             zones: self.parts.zones.clone(),
             fixed_zone: self.parts.fixed_zone.clone(),

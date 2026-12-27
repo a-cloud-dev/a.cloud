@@ -11,10 +11,10 @@ use acloud_runtime::{
 use futures_util::FutureExt;
 use tokio_util::sync::CancellationToken;
 
-use super::engine::Engine;
 use super::failure::RuntimeFailure;
 use super::flight::Flight;
 use super::generations::Lease;
+use super::running::Core;
 
 const EVENT_HANDLER: &str = "acloud:platform/event-handler@1.0.0";
 const JOB_HANDLER: &str = "acloud:platform/job-handler@1.0.0";
@@ -107,7 +107,7 @@ pub(super) async fn contained<T>(work: impl Future<Output = T>) -> Result<T, Str
         .map_err(|_| "the work panicked".to_owned())
 }
 
-impl Engine {
+impl Core {
     async fn run_handler(&self, lease: &Lease, delivery: &Delivery) -> Result<Option<Val>, String> {
         let (interface, function, args) = argument(delivery);
         let call = Call {
@@ -131,7 +131,7 @@ impl Engine {
         };
         let budget = Budget {
             timeout: HANDLER_TIMEOUT,
-            fuel: super::engine::limits().max_fuel,
+            fuel: super::running::limits().max_fuel,
             value_bytes,
         };
         let cancel = CancellationToken::new();
@@ -276,10 +276,10 @@ impl Engine {
 }
 
 impl Flight {
-    pub(crate) async fn deliver_work(&self) -> Result<(), RuntimeFailure> {
+    pub(super) async fn deliver_work(&self) -> Result<(), RuntimeFailure> {
         let now = now_micros();
-        let host = &self.engine.services.capabilities;
-        self.engine
+        let host = &self.core.services.capabilities;
+        self.core
             .rest
             .turn(
                 (&host.work, &host.gifts),
@@ -295,17 +295,15 @@ impl Flight {
             Err(RuntimeFailure::NoApps) => return Ok(()),
             Err(error) => return Err(error),
         }
-        let engine = &self.engine;
-        engine
-            .services
+        let core = &self.core;
+        core.services
             .capabilities
             .prepare_work(DEFAULT_COMPONENT_SCOPE, now)
             .await?;
-        while let Some(delivery) = engine.claim_one().await? {
-            let slot = engine.clone().work_slot(delivery);
-            engine
-                .around
-                .spawn(Box::pin(engine.retiring.track_future(slot)));
+        while let Some(delivery) = core.claim_one().await? {
+            let slot = core.clone().work_slot(delivery);
+            core.around
+                .spawn(Box::pin(core.retiring.track_future(slot)));
         }
         Ok(())
     }

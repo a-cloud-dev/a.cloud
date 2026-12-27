@@ -17,6 +17,7 @@ pub(crate) struct Settings {
     pub(crate) fixed_zone: Option<String>,
 }
 
+#[derive(Clone)]
 pub(crate) struct Ports {
     pub(crate) host: String,
     pub(crate) certificate: Option<(PathBuf, PathBuf)>,

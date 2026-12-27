@@ -50,11 +50,7 @@ impl Serve {
             server::serve(listener, router, options, termination()).await?;
             Ok(0)
         };
-        let served = app
-            .resolve::<crate::services::component_runtime::ComponentRuntime>()
-            .await
-            .run(app, serve)
-            .await;
+        let served = crate::services::component_runtime::run(app, serve).await;
         cloud.iam.drain_refusals().await;
         served
     }

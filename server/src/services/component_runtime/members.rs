@@ -2,10 +2,10 @@ use acloud_apps::{ArtifactRef, ComponentError, DEFAULT_COMPONENT_SCOPE, Graph, W
 use acloud_runtime::{Artifact, Digest, PluginId};
 use bytes::Bytes;
 
-use super::engine::Engine;
 use super::failure::RuntimeFailure;
+use super::running::Core;
 
-impl Engine {
+impl Core {
     pub(super) async fn next_number(&self) -> Result<i64, RuntimeFailure> {
         let mut c = self.cloud.connection().await?;
         let standing = acloud_apps::standing(&mut c, DEFAULT_COMPONENT_SCOPE).await?;

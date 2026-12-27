@@ -10,7 +10,7 @@ use laravel::prelude::*;
 use tokio::time::timeout;
 use tokio_util::sync::CancellationToken;
 
-use crate::services::component_runtime::{ComponentRuntime, Flight, Place, RuntimeFailure};
+use crate::services::component_runtime::{Engine, Flight, Place, RuntimeFailure};
 
 const SENT_WITHIN: Duration = Duration::from_secs(10);
 
@@ -33,7 +33,7 @@ pub(super) struct Line<'a> {
     pub(super) plugin: &'a str,
     pub(super) caller: &'a Caller,
     pub(super) rooms: &'a LiveRooms,
-    pub(super) runtime: &'a ComponentRuntime,
+    pub(super) runtime: &'a Engine,
     pub(super) sender: &'a Sender,
 }
 

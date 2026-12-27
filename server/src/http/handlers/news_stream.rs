@@ -10,14 +10,14 @@ use tokio::time::sleep;
 
 use crate::http::{Failure, Result};
 use crate::identity::login::DEVICE_KEY;
-use crate::services::component_runtime::ComponentRuntime;
+use crate::services::component_runtime::Engine;
 use crate::support::Account;
 
 const STREAM_LIFETIME: Duration = Duration::from_secs(300);
 const GATHERING: Duration = Duration::from_millis(200);
 
 struct Listener {
-    runtime: ComponentRuntime,
+    runtime: Engine,
     cloud: Cloud,
     user: i64,
     token: String,
@@ -27,11 +27,11 @@ pub(crate) async fn show(
     Authenticated(account): Authenticated<Account>,
     session: Session,
     cloud: Inject<Cloud>,
-    runtime: Inject<ComponentRuntime>,
+    runtime: Inject<Engine>,
 ) -> Result<EventStream> {
     let ended = || Failure::from(laravel::abort(401));
     let listener = Listener {
-        runtime: ComponentRuntime::clone(&runtime),
+        runtime: Engine::clone(&runtime),
         token: session.get::<String>(DEVICE_KEY).ok_or_else(ended)?,
         user: account.user.id,
         cloud: Cloud::clone(&cloud),

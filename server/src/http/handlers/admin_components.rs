@@ -8,7 +8,7 @@ use laravel::validation::ValidRequest;
 
 use crate::http::handlers::admin_component_views as views;
 use crate::http::{Failure, Result};
-use crate::services::component_runtime::{ComponentRuntime, Switch, Target};
+use crate::services::component_runtime::{Engine, Switch, Target};
 use crate::support::Account;
 use crate::support::by::{self, Operator};
 
@@ -229,7 +229,7 @@ pub(crate) async fn grant(
 
 pub(crate) async fn activate(
     Authenticated(account): Authenticated<Account>,
-    runtime: Inject<ComponentRuntime>,
+    runtime: Inject<Engine>,
     input: ValidRequest<ActivateInput>,
 ) -> Result<Redirect> {
     let (input, arrived) = input.into_parts();
@@ -244,7 +244,7 @@ pub(crate) async fn activate(
 
 pub(crate) async fn rollback(
     Authenticated(account): Authenticated<Account>,
-    runtime: Inject<ComponentRuntime>,
+    runtime: Inject<Engine>,
     input: ValidRequest<RollbackInput>,
 ) -> Result<Redirect> {
     let (input, arrived) = input.into_parts();
@@ -257,7 +257,7 @@ pub(crate) async fn rollback(
     apply(&runtime, operator, switch).await
 }
 
-async fn apply(runtime: &ComponentRuntime, operator: Operator, switch: Switch) -> Result<Redirect> {
+async fn apply(runtime: &Engine, operator: Operator, switch: Switch) -> Result<Redirect> {
     let changes = runtime.changes(operator).await;
     changes
         .map_err(views::runtime_failure)?

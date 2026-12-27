@@ -22,7 +22,7 @@ use async_trait::async_trait;
 use tokio_util::sync::CancellationToken;
 
 use super::welcome::{Networks, Welcome};
-use crate::services::component_runtime::engine::{Engine, limits};
+use crate::services::component_runtime::running::{Core, limits};
 use crate::services::component_runtime::surroundings::{Surroundings, inside};
 
 const RUN: &str = "run";
@@ -35,7 +35,7 @@ const WITHDRAWN: &str = "this person may no longer use this connection";
 const ENDING: &str = "this part is ending";
 
 pub(super) struct PartHost {
-    pub(super) engine: Weak<Engine>,
+    pub(super) core: Weak<Core>,
     pub(super) around: Option<Arc<dyn Surroundings>>,
     pub(super) outward: Option<Arc<Outward>>,
     pub(super) cloud: Cloud,
@@ -136,12 +136,12 @@ impl PartHost {
 
     async fn run(
         &self,
-        engine: Arc<Engine>,
+        core: Arc<Core>,
         name: &str,
         input: Vec<u8>,
         by: Option<&Guest>,
     ) -> Result<Vec<u8>, String> {
-        let lease = engine
+        let lease = core
             .current_lease()
             .await
             .map_err(|error| error.to_string())?;
@@ -165,7 +165,7 @@ impl PartHost {
             fuel: limits().max_fuel,
             value_bytes: None,
         };
-        let reply = engine
+        let reply = core
             .runtime
             .invoke(call, budget, CancellationToken::new())
             .await
@@ -217,10 +217,10 @@ impl ServiceHost for PartHost {
         {
             return Err(WITHDRAWN.to_owned());
         }
-        let engine = self.engine.upgrade().ok_or(ENDING)?;
-        let retiring = engine.retiring.clone();
+        let core = self.core.upgrade().ok_or(ENDING)?;
+        let retiring = core.retiring.clone();
         let around = self.around.as_ref().ok_or(ENDING)?;
-        let running = inside(&**around, self.run(engine, name, input, by));
+        let running = inside(&**around, self.run(core, name, input, by));
         retiring.track_future(running).await.ok_or(ENDING)?
     }
 

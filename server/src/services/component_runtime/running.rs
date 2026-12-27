@@ -39,7 +39,7 @@ pub(super) struct Endpoint {
     pub(super) timeout: std::time::Duration,
 }
 
-pub(super) struct Engine {
+pub(super) struct Core {
     pub(super) runtime: Arc<Runtime>,
     pub(super) cloud: Cloud,
     pub(super) live: LiveFeeds,
@@ -69,18 +69,18 @@ pub(super) fn limits() -> Limits {
     }
 }
 
-impl Engine {
+impl Core {
     pub(super) async fn start(
         cloud: Cloud,
         host: Host,
         live: LiveFeeds,
         border: Border,
         ready: ReadyApps,
-        (settings, around): (Settings, Arc<dyn Surroundings>),
+        (settings, around): (Arc<Settings>, Arc<dyn Surroundings>),
     ) -> Result<Self, RuntimeFailure> {
         let services = Services::start(&cloud, host, border, around.clone())
             .await
-            .map_err(RuntimeFailure::Start)?;
+            .map_err(RuntimeFailure::Lifecycle)?;
         let authority = Arc::new(CoreAuthority::new(cloud.clone()));
         let (audit, audit_writer) = AuditQueue::start(cloud.clone());
         let platform = services.platform.clone();
@@ -92,8 +92,8 @@ impl Engine {
             ready,
         )
         .await
-        .map_err(|error| RuntimeFailure::Start(error.to_string()))?;
-        let parts = Parts::new(&cloud, settings).await?;
+        .map_err(|error| RuntimeFailure::Lifecycle(error.to_string()))?;
+        let parts = Parts::new(&cloud, &settings).await?;
         let held_rooms = HeldRooms::new(&services.capabilities.resources, &cloud, &live.rooms);
         Ok(Self {
             runtime: Arc::new(runtime),
@@ -259,13 +259,13 @@ impl Engine {
         self.parts.end().await;
         self.retiring.close();
         self.retiring.wait().await;
-        let engine = Arc::into_inner(self).ok_or("component engine is still in use")?;
-        let runtime = Arc::into_inner(engine.runtime).ok_or("component runtime is still in use")?;
+        let core = Arc::into_inner(self).ok_or("component core is still in use")?;
+        let runtime = Arc::into_inner(core.runtime).ok_or("component runtime is still in use")?;
         runtime
             .shutdown()
             .await
             .map_err(|error| error.to_string())?;
-        drop(engine.audit);
-        engine.audit_writer.await.map_err(|error| error.to_string())
+        drop(core.audit);
+        core.audit_writer.await.map_err(|error| error.to_string())
     }
 }

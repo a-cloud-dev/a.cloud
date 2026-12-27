@@ -3,9 +3,9 @@ use acloud_plugins::package::TOOLS_SCOPE;
 use acloud_runtime::{Authorizer, Caller, Digest, EntryRequest, PluginId, Val};
 use tokio_util::sync::CancellationToken;
 
-use super::engine::{CALL_TIMEOUT, Endpoint};
 use super::failure::RuntimeFailure;
 use super::flight::Flight;
+use super::running::{CALL_TIMEOUT, Endpoint};
 
 const TOOLS_INTERFACE: &str = "acloud:platform/assistant-tools@1.0.0";
 const TOOLS_FUNCTION: &str = "call";
@@ -74,9 +74,9 @@ impl Flight {
         caller: &Caller,
     ) -> Result<Vec<OfferingApp>, RuntimeFailure> {
         let lease = self.lease().await?;
-        let engine = self.engine();
+        let core = self.core();
         let apps = acloud_apps::offering_apps(
-            &mut *engine.cloud.connection().await?,
+            &mut *core.cloud.connection().await?,
             caller.scope.as_str(),
             lease.serving.number,
             TOOLS_SCOPE,
@@ -92,7 +92,7 @@ impl Flight {
                 interface: TOOLS_INTERFACE.to_owned(),
                 function: TOOLS_FUNCTION.to_owned(),
             };
-            if engine.authority.authorize_entry(&entry).await.is_ok() {
+            if core.authority.authorize_entry(&entry).await.is_ok() {
                 open.push(app);
             }
         }
@@ -117,7 +117,7 @@ impl Flight {
         let args = vec![Val::String(name), Val::String(input)];
         let cancel = CancellationToken::new();
         let called = self
-            .engine()
+            .core()
             .call(
                 &lease,
                 plugin,

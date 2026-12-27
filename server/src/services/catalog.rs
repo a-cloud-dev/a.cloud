@@ -5,7 +5,7 @@ use acloud_core::Cloud;
 use acloud_plugins::RegistryClient;
 use axum::http::HeaderMap;
 
-use super::component_runtime::ComponentRuntime;
+use super::component_runtime::Engine;
 use crate::config::kept_ports;
 use crate::support::language;
 
@@ -29,7 +29,7 @@ pub(crate) fn at<'a>(cloud: &'a Cloud, client: &'a RegistryClient) -> At<'a> {
 
 pub(crate) async fn load_for(
     cloud: &Cloud,
-    runtime: &ComponentRuntime,
+    runtime: &Engine,
     headers: &HeaderMap,
 ) -> Result<Catalog, acloud_base::Error> {
     let own = cloud.instance.read().await?.language;

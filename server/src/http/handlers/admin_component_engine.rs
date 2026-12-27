@@ -17,7 +17,7 @@ use serde_json::Value;
 
 use crate::http::handlers::admin_component_views as views;
 use crate::http::{Failure, Result};
-use crate::services::component_runtime::{ComponentRuntime, PendingMigration, RuntimeFailure};
+use crate::services::component_runtime::{Engine, PendingMigration, RuntimeFailure};
 use crate::support::by::Operator;
 
 const KEY_HEX_LENGTH: usize = 64;
@@ -29,7 +29,7 @@ pub(crate) struct StoreQuery {
 
 pub(super) async fn build(
     cloud: &Cloud,
-    runtime: &ComponentRuntime,
+    runtime: &Engine,
     operator: &Operator,
     select: Option<&str>,
 ) -> Result<ComponentEngineView> {
@@ -73,7 +73,7 @@ pub(super) async fn build(
     })
 }
 
-async fn status(runtime: &ComponentRuntime) -> Result<Option<ComponentRuntimeView>> {
+async fn status(runtime: &Engine) -> Result<Option<ComponentRuntimeView>> {
     match runtime.status().await {
         Ok(status) => Ok(Some(views::status(status))),
         Err(RuntimeFailure::Stopped) => Ok(None),
@@ -102,7 +102,7 @@ async fn history(cloud: &Cloud) -> Result<Vec<ComponentHistoryView>> {
 }
 
 async fn pending_migrations(
-    runtime: &ComponentRuntime,
+    runtime: &Engine,
     order: &[ArtifactRef],
 ) -> Result<Vec<PendingMigration>> {
     match runtime.pending(order).await {
@@ -126,7 +126,7 @@ fn selection(select: &str) -> Result<Vec<ArtifactRef>> {
 }
 
 async fn review(
-    runtime: &ComponentRuntime,
+    runtime: &Engine,
     inventory: &[InstalledComponent],
     approvals: &[ComponentEdge],
     selected: Vec<ArtifactRef>,

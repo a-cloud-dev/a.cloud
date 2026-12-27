@@ -7,7 +7,7 @@ use acloud_rights::Error as CapabilityError;
 use super::failure::RuntimeFailure;
 use super::generations::Switch;
 use super::surroundings::{Lost, apart};
-use super::{ComponentRuntime, Flight};
+use super::{Engine, Flight};
 use crate::support::by::Operator;
 
 #[derive(Clone)]
@@ -16,7 +16,7 @@ pub(crate) struct Changes {
     operator: Operator,
 }
 
-impl ComponentRuntime {
+impl Engine {
     pub(crate) async fn changes(&self, operator: Operator) -> Result<Changes, RuntimeFailure> {
         let flight = self.flight().await?;
         Ok(Changes { flight, operator })
@@ -42,9 +42,9 @@ impl Changes {
         E: From<Lost> + Send + 'static,
         F: Future<Output = Result<T, E>> + Send + 'static,
     {
-        let db = self.flight.engine.cloud.db.clone();
+        let db = self.flight.core.cloud.db.clone();
         let change = Box::pin(change(self.clone()));
-        let around = self.flight.engine.around.clone();
+        let around = self.flight.core.around.clone();
         apart(&*around, async move {
             let (outcome, raised) = noting_rights(change).await;
             if let Some(raise) = raised {
@@ -58,8 +58,8 @@ impl Changes {
 
     pub(crate) async fn switch(&self, switch: Switch) -> Result<Generation, RuntimeFailure> {
         self.made(|changes| async move {
-            let engine = &changes.flight.engine;
-            engine.switch(switch, &changes.operator).await
+            let core = &changes.flight.core;
+            core.switch(switch, &changes.operator).await
         })
         .await
     }
@@ -70,10 +70,8 @@ impl Changes {
         turn_on: bool,
     ) -> Result<Generation, RuntimeFailure> {
         self.made(|changes| async move {
-            let engine = &changes.flight.engine;
-            engine
-                .install_app(install, &changes.operator, turn_on)
-                .await
+            let core = &changes.flight.core;
+            core.install_app(install, &changes.operator, turn_on).await
         })
         .await
     }
@@ -85,7 +83,7 @@ impl Changes {
     ) -> Result<(), CapabilityError> {
         let (plugin, settings) = (plugin.to_owned(), settings.to_vec());
         self.made(|changes| async move {
-            let host = &changes.flight.engine.services.capabilities;
+            let host = &changes.flight.core.services.capabilities;
             let actor = changes.operator.id();
             host.settings
                 .write(DEFAULT_COMPONENT_SCOPE, &plugin, &settings, actor)
@@ -102,7 +100,7 @@ impl Changes {
     ) -> Result<(), CapabilityError> {
         let (plugin, name) = (plugin.to_owned(), name.to_owned());
         self.made(|changes| async move {
-            let host = &changes.flight.engine.services.capabilities;
+            let host = &changes.flight.core.services.capabilities;
             let at = (DEFAULT_COMPONENT_SCOPE, plugin.as_str(), name.as_str());
             host.secrets
                 .administer(at, new.as_ref(), changes.operator.id())
@@ -118,7 +116,7 @@ impl Changes {
     ) -> Result<(), CapabilityError> {
         let (plugin, tenant, name) = (plugin.to_owned(), tenant.to_owned(), name.to_owned());
         self.made(|changes| async move {
-            let host = &changes.flight.engine.services.capabilities;
+            let host = &changes.flight.core.services.capabilities;
             let key = (tenant.as_str(), plugin.as_str(), name.as_str());
             host.keys.delete(key, changes.operator.id()).await
         })
@@ -128,9 +126,9 @@ impl Changes {
     pub(crate) async fn delete_app_data(&self, plugin: &str) -> Result<(), CapabilityError> {
         let plugin = plugin.to_owned();
         self.made(|changes| async move {
-            let engine = &changes.flight.engine;
-            let by = changes.operator.by(&engine.cloud);
-            purge_app(&engine.cloud, &engine.services.sql, &plugin, &by).await
+            let core = &changes.flight.core;
+            let by = changes.operator.by(&core.cloud);
+            purge_app(&core.cloud, &core.services.sql, &plugin, &by).await
         })
         .await
     }
@@ -142,7 +140,7 @@ impl Changes {
     ) -> Result<(), CapabilityError> {
         let (plugin, server) = (plugin.to_owned(), server.clone());
         self.made(|changes| async move {
-            let host = &changes.flight.engine.services.capabilities;
+            let host = &changes.flight.core.services.capabilities;
             let at = (DEFAULT_COMPONENT_SCOPE, plugin.as_str());
             host.servers
                 .approve(at, &server, changes.operator.id())
@@ -158,7 +156,7 @@ impl Changes {
     ) -> Result<(), CapabilityError> {
         let (plugin, host) = (plugin.to_owned(), host.to_owned());
         self.made(|changes| async move {
-            let servers = &changes.flight.engine.services.capabilities.servers;
+            let servers = &changes.flight.core.services.capabilities.servers;
             let at = (DEFAULT_COMPONENT_SCOPE, plugin.as_str());
             let actor = changes.operator.id();
             servers.allow_in_network(at, (&host, port), actor).await
@@ -173,7 +171,7 @@ impl Changes {
     ) -> Result<(), CapabilityError> {
         let (plugin, host) = (plugin.to_owned(), host.to_owned());
         self.made(|changes| async move {
-            let servers = &changes.flight.engine.services.capabilities.servers;
+            let servers = &changes.flight.core.services.capabilities.servers;
             let at = (DEFAULT_COMPONENT_SCOPE, plugin.as_str());
             let actor = changes.operator.id();
             servers.remove(at, (&host, port), actor).await

@@ -2,9 +2,9 @@ use acloud_platform::PluginBlob;
 use acloud_runtime::{Authorizer, Caller, Digest, EntryRequest, Naming, PluginId, Val};
 use tokio_util::sync::CancellationToken;
 
-use super::engine::{CALL_TIMEOUT, Endpoint, SERVE_INTERFACE};
 use super::failure::RuntimeFailure;
 use super::flight::Flight;
+use super::running::{CALL_TIMEOUT, Endpoint, SERVE_INTERFACE};
 use super::wire::{Answer, answer, field, header, header_value, named, record};
 
 pub(crate) const SERVE_VALUE_BYTES: usize = 8 * 1024 * 1024;
@@ -111,7 +111,7 @@ impl Flight {
         let cancel = CancellationToken::new();
         let sent = (args, files, Some(named as Naming));
         let called = self
-            .engine()
+            .core()
             .call_carrying(&lease, plugin, endpoint, caller, (sent, block), cancel)
             .await?;
         let mut answered = reply(called.results, called.block).ok_or(RuntimeFailure::Malformed)?;
@@ -123,7 +123,7 @@ impl Flight {
         let Ok(lease) = self.lease().await else {
             return false;
         };
-        let Ok(digest) = self.engine().digest_of(&lease, plugin, caller).await else {
+        let Ok(digest) = self.core().digest_of(&lease, plugin, caller).await else {
             return false;
         };
         let entry = EntryRequest {
@@ -134,10 +134,6 @@ impl Flight {
             interface: SERVE_INTERFACE.to_owned(),
             function: "handle".to_owned(),
         };
-        self.engine()
-            .authority
-            .authorize_entry(&entry)
-            .await
-            .is_ok()
+        self.core().authority.authorize_entry(&entry).await.is_ok()
     }
 }

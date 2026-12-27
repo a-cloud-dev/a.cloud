@@ -9,7 +9,7 @@ use laravel::validation::ValidRequest;
 use crate::http::Result;
 use crate::http::handlers::admin_component_settings::refused;
 use crate::http::handlers::admin_component_views::runtime_failure;
-use crate::services::component_runtime::ComponentRuntime;
+use crate::services::component_runtime::Engine;
 use crate::support::Account;
 use crate::support::by;
 
@@ -26,7 +26,7 @@ pub struct KeyInput {
 pub(crate) async fn delete_made(
     Authenticated(operator): Authenticated<Account>,
     Params(plugin): Params<String>,
-    runtime: Inject<ComponentRuntime>,
+    runtime: Inject<Engine>,
     input: ValidRequest<KeyInput>,
 ) -> Result<Redirect> {
     let (input, arrived) = input.into_parts();

@@ -3,7 +3,7 @@ use acloud_core::health::{Check, Status};
 use acloud_plugins::KEPT_PORTS;
 
 use super::{Entry, Parts};
-use crate::services::component_runtime::engine::Engine;
+use crate::services::component_runtime::running::Core;
 
 const ID: &str = "appPorts";
 
@@ -28,7 +28,7 @@ impl Parts {
     }
 }
 
-impl Engine {
+impl Core {
     pub(in crate::services::component_runtime) fn refused_ports(
         &self,
     ) -> (Cloud, Vec<(String, i32)>) {

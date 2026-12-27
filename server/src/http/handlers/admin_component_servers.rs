@@ -5,7 +5,7 @@ use laravel::validation::ValidRequest;
 use crate::http::Result;
 use crate::http::handlers::admin_component_settings::refused;
 use crate::http::handlers::admin_component_views::runtime_failure;
-use crate::services::component_runtime::ComponentRuntime;
+use crate::services::component_runtime::Engine;
 use crate::support::Account;
 use crate::support::by;
 
@@ -35,7 +35,7 @@ pub struct ServerAt {
 pub(crate) async fn approve(
     Authenticated(operator): Authenticated<Account>,
     Params(plugin): Params<String>,
-    runtime: Inject<ComponentRuntime>,
+    runtime: Inject<Engine>,
     input: ValidRequest<ServerInput>,
 ) -> Result<Redirect> {
     let (input, arrived) = input.into_parts();
@@ -58,7 +58,7 @@ pub(crate) async fn approve(
 pub(crate) async fn allow(
     Authenticated(operator): Authenticated<Account>,
     Params(plugin): Params<String>,
-    runtime: Inject<ComponentRuntime>,
+    runtime: Inject<Engine>,
     input: ValidRequest<ServerAt>,
 ) -> Result<Redirect> {
     let (input, arrived) = input.into_parts();
@@ -74,7 +74,7 @@ pub(crate) async fn allow(
 pub(crate) async fn remove(
     Authenticated(operator): Authenticated<Account>,
     Params(plugin): Params<String>,
-    runtime: Inject<ComponentRuntime>,
+    runtime: Inject<Engine>,
     input: ValidRequest<ServerAt>,
 ) -> Result<Redirect> {
     let (input, arrived) = input.into_parts();

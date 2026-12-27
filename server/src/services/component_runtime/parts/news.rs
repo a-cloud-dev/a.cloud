@@ -6,33 +6,33 @@ use acloud_platform::{HeardNews, NewsFeed, PluginNews};
 use tokio_util::sync::CancellationToken;
 
 use super::{Parts, Phase};
-use crate::services::component_runtime::engine::Engine;
+use crate::services::component_runtime::running::Core;
 
 const RETRY: Duration = Duration::from_secs(1);
 
-pub(super) async fn pass_on(engine: Weak<Engine>, stop: CancellationToken) {
+pub(super) async fn pass_on(core: Weak<Core>, stop: CancellationToken) {
     tokio::select! {
         biased;
         () = stop.cancelled() => {}
-        () = hear(engine) => {}
+        () = hear(core) => {}
     }
 }
 
-async fn hear(engine: Weak<Engine>) {
-    while let Some(found) = engine.upgrade() {
+async fn hear(core: Weak<Core>) {
+    while let Some(found) = core.upgrade() {
         let feed = found.live.changes.news().await;
         drop(found);
         match feed {
-            Ok(feed) => hear_all(&engine, feed).await,
+            Ok(feed) => hear_all(&core, feed).await,
             Err(error) => tracing::warn!(%error, "news for connections of apps wait"),
         }
         tokio::time::sleep(RETRY).await;
     }
 }
 
-async fn hear_all(engine: &Weak<Engine>, mut feed: NewsFeed) {
+async fn hear_all(core: &Weak<Core>, mut feed: NewsFeed) {
     let mut heard = HeardNews::Missed;
-    while let Some(found) = engine.upgrade() {
+    while let Some(found) = core.upgrade() {
         found.parts.tell(&heard);
         drop(found);
         match feed.next().await {

@@ -11,10 +11,10 @@ use acloud_mail::fail_overdue;
 use bytes::Bytes;
 use futures_util::stream;
 
-use super::engine::Engine;
 use super::failure::RuntimeFailure;
 use super::generations::Serving;
 use super::platform::SchemaFailure;
+use super::running::Core;
 use crate::support::by::Operator;
 use crate::support::precompressed::precompressed;
 
@@ -47,7 +47,7 @@ fn requested(app: &Install) -> Vec<RequestedCapability<'_>> {
         .collect()
 }
 
-impl Engine {
+impl Core {
     pub(super) async fn install_app(
         &self,
         app: Install,

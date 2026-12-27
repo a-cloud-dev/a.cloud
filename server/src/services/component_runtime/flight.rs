@@ -5,16 +5,16 @@ use acloud_runtime::Absence;
 use tokio::sync::OwnedRwLockReadGuard;
 use tokio_util::sync::CancellationToken;
 
-use super::engine::Engine;
 use super::failure::RuntimeFailure;
 use super::generations::Lease;
+use super::running::Core;
 use super::surroundings::apart;
 use super::wire::{HttpReply, HttpRequest};
-use super::{ComponentRuntime, State};
+use super::{Engine, State};
 
 #[derive(Clone)]
 pub(crate) struct Flight {
-    pub(super) engine: Arc<Engine>,
+    pub(super) core: Arc<Core>,
     _guard: Arc<OwnedRwLockReadGuard<()>>,
 }
 
@@ -26,12 +26,12 @@ pub(super) const fn told(why: Absence) -> &'static str {
     }
 }
 
-impl ComponentRuntime {
+impl Engine {
     pub(crate) async fn flight(&self) -> Result<Flight, RuntimeFailure> {
-        let guard = self.1.clone().read_owned().await;
-        match &*self.0.lock().await {
-            State::Running(engine) => Ok(Flight {
-                engine: engine.clone(),
+        let guard = self.drain.clone().read_owned().await;
+        match &*self.state.lock().await {
+            State::Running(core) => Ok(Flight {
+                core: core.clone(),
                 _guard: Arc::new(guard),
             }),
             _ => Err(RuntimeFailure::Stopped),
@@ -40,18 +40,18 @@ impl ComponentRuntime {
 }
 
 impl Flight {
-    pub(super) fn engine(&self) -> &Engine {
-        &self.engine
+    pub(super) fn core(&self) -> &Core {
+        &self.core
     }
 
     pub(crate) async fn lease(&self) -> Result<Lease, RuntimeFailure> {
-        let active = self.engine.active_number().await?;
-        if let Some(lease) = self.engine.leased(active) {
+        let active = self.core.active_number().await?;
+        if let Some(lease) = self.core.leased(active) {
             return Ok(lease);
         }
         let flight = self.clone();
-        let around = self.engine.around.clone();
-        apart(&*around, async move { flight.engine.synchronize().await })
+        let around = self.core.around.clone();
+        apart(&*around, async move { flight.core.synchronize().await })
             .await
             .map_err(|_| RuntimeFailure::Stopped)?
     }
@@ -82,7 +82,7 @@ impl Flight {
     ) -> Result<HttpReply, RuntimeFailure> {
         let lease = self.lease().await?;
         let cancel = CancellationToken::new();
-        self.engine
+        self.core
             .handle_http(&lease, plugin, caller, request, cancel)
             .await
     }

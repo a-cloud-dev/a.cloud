@@ -12,14 +12,14 @@ use tokio::sync::mpsc::UnboundedSender;
 use tokio_util::sync::CancellationToken;
 
 use super::answer::{PageAnswer, logo_address};
-use super::engine::{Engine, HANDLER_FUNCTION, PAGE_INTERFACE};
 use super::failure::RuntimeFailure;
 use super::flight::Flight;
 use super::generations::Lease;
 use super::held_rooms::{Decided, Place, StreamPlace};
 use super::page_wire::PageVisit;
+use super::running::{Core, HANDLER_FUNCTION, PAGE_INTERFACE};
 
-impl Engine {
+impl Core {
     pub(super) async fn digest_of(
         &self,
         lease: &Lease,
@@ -88,33 +88,28 @@ pub(crate) struct Visitor<'a> {
 }
 
 #[cfg(feature = "testing")]
-impl super::ComponentRuntime {
+impl super::Engine {
     pub(crate) async fn seats_in_use(&self) -> usize {
         let flight = self.flight().await;
-        flight.map_or(0, |flight| flight.engine().held_rooms.taken())
+        flight.map_or(0, |flight| flight.core().held_rooms.taken())
     }
 
     pub(crate) async fn every_free_seat(&self) -> Option<tokio::sync::OwnedSemaphorePermit> {
         let flight = self.flight().await.ok()?;
-        flight.engine().held_rooms.every_free_seat()
+        flight.core().held_rooms.every_free_seat()
     }
 }
 
 impl Flight {
     pub(crate) async fn logo_of(&self, plugin: &str) -> Result<Option<String>, RuntimeFailure> {
         let found =
-            acloud_apps::artwork::logo(&mut *self.engine().cloud.connection().await?, plugin)
-                .await?;
+            acloud_apps::artwork::logo(&mut *self.core().cloud.connection().await?, plugin).await?;
         Ok(found.map(|file| logo_address(plugin, &file.sha256)))
     }
 
     pub(crate) async fn may_open(&self, caller: &Caller, page: &LivePage) -> bool {
         let entry = entry(caller, page);
-        self.engine()
-            .authority
-            .authorize_entry(&entry)
-            .await
-            .is_ok()
+        self.core().authority.authorize_entry(&entry).await.is_ok()
     }
 
     pub(crate) async fn open_page(
@@ -123,7 +118,7 @@ impl Flight {
         caller: &Caller,
     ) -> Result<ComponentPageRef, RuntimeFailure> {
         let lease = self.lease().await?;
-        let (_, page) = self.engine().open_page(&lease, plugin, caller).await?;
+        let (_, page) = self.core().open_page(&lease, plugin, caller).await?;
         Ok(page)
     }
 
@@ -134,11 +129,11 @@ impl Flight {
         bundle_digest: &str,
     ) -> Result<Vec<u8>, RuntimeFailure> {
         let lease = self.lease().await?;
-        let engine = self.engine();
-        let (digest, _) = engine.open_page(&lease, plugin, caller).await?;
+        let core = self.core();
+        let (digest, _) = core.open_page(&lease, plugin, caller).await?;
         let running = ArtifactRef::new(plugin, digest);
         acloud_apps::pages::bundle(
-            &mut *engine.cloud.connection().await?,
+            &mut *core.cloud.connection().await?,
             (caller.scope.as_str(), &running),
             bundle_digest,
         )
@@ -153,8 +148,8 @@ impl Flight {
         subjects: &[&LiveSubject],
     ) -> Result<Vec<bool>, RuntimeFailure> {
         let lease = self.lease().await?;
-        let engine = self.engine();
-        engine.open_page(&lease, plugin, caller).await?;
+        let core = self.core();
+        core.open_page(&lease, plugin, caller).await?;
         let Identity::User(user) = &caller.identity else {
             return Ok(vec![false; subjects.len()]);
         };
@@ -165,7 +160,7 @@ impl Flight {
         };
         let mut allowed = Vec::with_capacity(subjects.len());
         for subject in subjects {
-            let may = engine
+            let may = core
                 .services
                 .capabilities
                 .resources
@@ -194,7 +189,7 @@ impl Flight {
             origin: visitor.origin.clone(),
             rooms: Vec::new(),
         };
-        let held = self.engine().held_rooms.open(stream, verdicts);
+        let held = self.core().held_rooms.open(stream, verdicts);
         held.ok_or(Unheld::TooMany)
     }
 
@@ -208,7 +203,7 @@ impl Flight {
             kind: room.kind.clone(),
             id: room.id.clone(),
         };
-        self.engine().held_rooms.seat(stream, (member, held), told)
+        self.core().held_rooms.seat(stream, (member, held), told)
     }
 
     pub(crate) async fn room_access(
@@ -218,8 +213,8 @@ impl Flight {
         (kind, id): (&str, &str),
     ) -> Result<(String, RoomRights), RuntimeFailure> {
         let lease = self.lease().await?;
-        let engine = self.engine();
-        let (digest, page) = engine.open_page(&lease, plugin, caller).await?;
+        let core = self.core();
+        let (digest, page) = core.open_page(&lease, plugin, caller).await?;
         let version = page.version();
         let Identity::User(user) = &caller.identity else {
             return Ok((version, RoomRights::default()));
@@ -229,7 +224,7 @@ impl Flight {
             plugin,
             user: user.parse().unwrap_or_default(),
         };
-        let resources = &engine.services.capabilities.resources;
+        let resources = &core.services.capabilities.resources;
         let zone = caller.zone.as_str();
         let rights = room_rights_from(resources, zone, watcher, &digest, (kind, id))
             .await
@@ -246,7 +241,7 @@ impl Flight {
         let lease = self.lease().await?;
         let cancel = CancellationToken::new();
         let answer = self
-            .engine()
+            .core()
             .handle_page(&lease, plugin, caller.clone(), visit, cancel)
             .await?;
         self.warn_of_unkept(plugin, &caller, &answer).await;
