@@ -2,17 +2,17 @@
 
 Branch `platform2/page-weight`, 27 December, with main 06fbf7227. Newest on top.
 
-## 06c2ed4e9, the commit for 0.7.1 (one line as each ends)
+## 06c2ed4e9, the commit for 0.7.1: every file you named is green in all its browsers
 
 | Suite | Result |
 | --- | --- |
 | App pages in Chromium: `pages`, `updates`, `staying`, `late`, `outdated`, `surface*` | **72 passed**, none red |
 | The same in Firefox | **71 passed**, none red, 1 skipped (composing letters, only Chromium can) |
-| The same in WebKit | running |
+| The same in WebKit | **71 passed**, none red, the same 1 skipped |
 | `surface.spec.ts:31` alone in WebKit | passed, 37 ms |
-| `news`, `plugin-page`, `plugin-together`, `late-answers`, `surface-sign-in`, Chromium and Firefox | wait |
+| `news`, `plugin-page`, `plugin-together`, `late-answers`, `surface-sign-in` | **11 passed in Chromium, 11 in Firefox**, none red |
 
-`pages.spec.ts:26` is green again in both. Server and compile helper built from this commit, optimised, without LTO.
+`pages.spec.ts:26` is green again in all three. Server and compile helper built from this commit, optimised, without LTO.
 
 ## Browser suites on main 06fbf7227 (done)
 
