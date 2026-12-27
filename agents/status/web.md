@@ -2,6 +2,16 @@
 
 Branches `platform2/kit-apps` and `sdk/kit-apps`, 27 December, with main 6a5e619f1 and SDK main de34f10. Newest on top. (`platform2/assistant` and `platform2/page-weight` are done.)
 
+## Orders 20 and 22, main merged: **107fa38bd**, **5c6b3eafc** (merge), **cc8503ac8**, SDK **ca7e0b3**, kit 0.121.0, level 117
+
+- **20, tiles without a frame** (level 116, `agents/status/begin-tiles.png`): `leading` takes `{ kind: 'picture', asset, whole }` (a file below `surface/assets/`) and `{ kind: 'sign', icon, signal }`; `tiles="row"` is one line with arrows, `tiles` alone the grid. Arrow keys, Home and End walk in both, Tab leaves them: this also changes the tiles of 0.118.0. **More than asked:** `pick` with `onPick` on a `ListItem` opens the file chooser, or PDF's "from this device" would need a dialog.
+- **What Office and PDF lose with their surface:** it fetches the engine of the editor when the pointer comes near a tile. A page has no way to do that. My answer if nobody replies: measure first in the app, and add a "fetch early" for a surface only if opening gets slower.
+- **22, the place** (level 117, `agents/status/file-places.png`): `{ kind: 'place', file }` in `trailing`; on a tile it has its own last line. One request for all in view, at most 200, later rows ask for theirs only. Without an answer nothing stands there and the line keeps its height. Cut at the front, whole in the hint.
+- **Not proven against the server:** the route is not on main, the tests answer `GET /files/locations` themselves. The type stands in `remote/host/places.ts`; when `FileLocation` is on main I take that one.
+- **Weight:** `plugins/View` 330.5 → 332.1 (20) → **354.3 of 360** with main's five parts → 355.2 (22). `files/Folder` 297.2 of 300. **4.8 KB are left**, so 7 and 6 load with their first use.
+- **Ran:** kit 377; web 1,987; in three browsers `begin`, `preview`, `place`, `parts` 45, before that with `file-entry` and `filebar` 105; `verify` 28 of 28. The whole app-page suite in Chromium after the merge, before 22: 194 of 195; `measure` ran out of my limit of 20 s and passed alone with its own, 7 of 7. Red before the mend: the key downwards in the grid. **Did not run:** real server, Rust tests, a screen reader, a real phone.
+- **Next:** 21, then 7, 6, 11 to 14, 17.
+
 ## The picture of a file from the real server: **58d038f48**, no change of the kit
 
 - `resources/e2e/plugin-pictures.spec.ts` with an installed app (`page-probe`, a new page `/pictured/…`): a text file of the first person is drawn by the renderer and stands in the tile. Somebody without a right to it gets 404 for the picture, sees the icon and the title, the page has no error and the app gets no call. It proves what was there, so it was never red.
