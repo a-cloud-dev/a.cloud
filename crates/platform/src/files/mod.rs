@@ -108,6 +108,7 @@ pub struct Drive {
     blobs: AppBlobs,
     uploads: Uploads,
     painter: Arc<dyn PreviewPainter>,
+    rewrites: rewriting::Queue,
 }
 
 impl Drive {
@@ -121,6 +122,7 @@ impl Drive {
             access,
             uploads,
             painter,
+            rewrites: rewriting::Queue::default(),
         }
     }
 
