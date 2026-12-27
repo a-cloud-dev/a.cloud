@@ -68,6 +68,17 @@ describe('a field for people', () => {
     expect(view.changes()).toEqual([[andre]])
   })
 
+  test('enter takes the first one that still fits while the answer is one letter behind', async () => {
+    const view = await field(suggested)
+    await view.write('and')
+    expect(view.options().map((option) => option.textContent)).toEqual([expect.stringContaining('André')])
+    await view.key('Enter')
+    expect(view.changes()).toEqual([[andre]])
+    await view.write('anx')
+    await view.key('Enter')
+    expect(view.changes().at(-1)).toContainEqual({ id: 'anx', title: 'anx', typed: true })
+  })
+
   test('escape closes the suggestions and goes no further, an arrow brings them back', async () => {
     const view = await field(suggested)
     await view.write('an')

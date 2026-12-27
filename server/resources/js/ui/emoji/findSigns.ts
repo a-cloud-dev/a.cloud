@@ -1,7 +1,6 @@
 import type { Locale } from '@/i18n'
+import { plain } from '../plain'
 import { SIGNS, type Sign } from './signs'
-
-const plain = (text: string) => text.toLowerCase().normalize('NFD').replace(/\p{M}/gu, '')
 
 const nameOf = (one: Sign, locale: Locale) => one[locale].split(', ')[0] ?? one.sign
 

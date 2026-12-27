@@ -1,4 +1,4 @@
-import { Button, List, ListItem, Page, Table, Text, TextField, useState } from '@a-cloud/ui'
+import { AppHeader, Button, Dialog, List, ListItem, Page, Table, Text, TextField, useState } from '@a-cloud/ui'
 
 const LONG = `https://example.com/${'path/'.repeat(500)}`
 
@@ -18,8 +18,19 @@ function Ships() {
 export function Outside({ shape }: { shape: string }) {
   const [text, setText] = useState('')
   const [sent, setSent] = useState('')
+  const [asking, setAsking] = useState(false)
   return (
-    <Page title="Post">
+    <Page title="Post" fill={shape === 'crowded' || shape === 'inside'} onSettings={() => setAsking(true)}>
+      <Dialog title="Post settings" open={asking} onClose={() => setAsking(false)}>
+        <Text>How long a mail is kept</Text>
+      </Dialog>
+      {shape === 'crowded' ? (
+        <AppHeader title="Post">
+          <Button onPress={() => setSent('x')}>Answer</Button>
+          <Button onPress={() => setSent('x')}>Forward</Button>
+        </AppHeader>
+      ) : null}
+      {shape === 'inside' ? <AppHeader title="One mail" back="All mail" onBack={() => setSent('')} /> : null}
       {shape === 'mail' ? <Mail /> : null}
       {shape === 'ships' ? <Ships /> : null}
       {shape === 'typing' ? (

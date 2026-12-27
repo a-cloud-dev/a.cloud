@@ -14,7 +14,7 @@ import { Brand } from './Brand'
 import { InstanceMark } from './InstanceMark'
 import { openSearch } from './openSearch'
 
-type Props = { app: SwitcherApp; apps: readonly SwitcherApp[]; me: Me | null; phone: boolean; settings: (() => void) | null; menu: ReactNode; search?: ReactNode; children: InRoom }
+type Props = { app: SwitcherApp; apps: readonly SwitcherApp[]; me: Me | null; phone: boolean; settings?: { label: string; open: () => void }; menu: ReactNode; search?: ReactNode; children: InRoom }
 
 const SQUARE_SIZE = 20
 const NOTHING: OpenPage['end'] = []
@@ -24,9 +24,8 @@ export function PageBar({ me, ...props }: Props) {
 }
 
 function PhoneBar({ me, ...props }: Props & { me: Me }) {
-  const t = useT()
   const { page } = useAppBar()
-  const { rest, notices } = useBarRest(me, props.apps, props.settings ? { label: t('app.settingsOf', { app: props.app.label }), open: props.settings } : undefined)
+  const { rest, notices } = useBarRest(me, props.apps, props.settings)
   const isFull = (page?.end.length ?? 0) > 0
   return (
     <Bar {...props} me={me} rest={isFull ? rest : []}>
