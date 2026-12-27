@@ -28,7 +28,7 @@ export function NavItemPart({ session, node }: PartProps<'NavItem'>) {
   const more = items.length > 0 ? <Menu align="end" trigger={<IconButton small icon={EllipsisVerticalIcon} label={t('plugin.nav.more', { name: label })} />} entries={menuEntries({ items }, chooseItem(session, node.id, node.events, copy))} /> : undefined
   const { problem } = node.props
   const sign = problem ? <ProblemSign name={label} text={problem.text} action={problem.action} onAction={sends(session, node)('problem')} /> : undefined
-  if (signal && href === undefined) return <TickItem label={label} icon={<Dot signal={signal} />} count={count} check={{ checked: isOn, onChange: setOn }} trailing={more} sign={sign} />
+  if (signal && href === undefined) return <TickItem label={label} signal={signal} count={count} check={{ checked: isOn, onChange: setOn }} trailing={more} sign={sign} />
   const leading = colour ? <Avatar name={label} color={colour} square size={SQUARE_SIZE} /> : signal ? <Dot signal={signal} /> : PLUGIN_ICON_GLYPHS[icon ?? 'list']
   return <NavItem href={href} onPress={press} pressed={pressed} label={label} icon={leading} active={active ?? false} count={count} strong={node.props.strong} trailing={more} sign={sign} prefetch={false} />
 }

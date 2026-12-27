@@ -1,7 +1,7 @@
 import { readFileSync } from 'node:fs'
 import { fileURLToPath } from 'node:url'
 import { describe, expect, test } from 'vitest'
-import { ENTRY_FILL, ENTRY_PAST } from './entryFill'
+import { ENTRY_FILL, ENTRY_PAST, TICK_LINE } from './entryFill'
 import { AVATAR_BG, AVATAR_SHADE, AVATAR_SIGNALS, SIGNAL_DARK, SIGNAL_LIGHT, type Signal } from './signal'
 
 const TEXT = 4.5
@@ -73,5 +73,19 @@ describe('text on an entry of a calendar', () => {
     expect(ratio(dark.ground, channels(SIGNAL_DARK[signal]))).toBeGreaterThanOrEqual(TEXT)
     expect(ratio(light.text, mixed(channels(SIGNAL_LIGHT[signal]), light.ground, past))).toBeGreaterThanOrEqual(TEXT)
     expect(ratio(dark.text, mixed(channels(SIGNAL_DARK[signal]), dark.ground, past))).toBeGreaterThanOrEqual(TEXT)
+  })
+})
+
+const MARK = 3
+
+describe('a tick in the colour of a calendar', () => {
+  test.each(SIGNALS)('%s shows its mark, and its box while it is empty, in both themes', (signal) => {
+    const [light, dark] = [block(':root'), block('.dark,')]
+    const fill = ENTRY_FILL[signal]
+    const mark = fill.includes('text-white') ? [1, 1, 1] : channels(light.get('foreground') ?? '')
+    expect(ratio(mark, mixed(channels(SIGNAL_LIGHT[signal]), [0, 0, 0], shareOf(fill, 'black')))).toBeGreaterThanOrEqual(MARK)
+    expect(ratio(channels(dark.get('background') ?? ''), channels(SIGNAL_DARK[signal]))).toBeGreaterThanOrEqual(MARK)
+    expect(ratio(channels(light.get('sidebar') ?? ''), mixed(channels(SIGNAL_LIGHT[signal]), [0, 0, 0], shareOf(TICK_LINE[signal], 'black')))).toBeGreaterThanOrEqual(MARK)
+    expect(ratio(channels(dark.get('sidebar') ?? ''), channels(SIGNAL_DARK[signal]))).toBeGreaterThanOrEqual(MARK)
   })
 })

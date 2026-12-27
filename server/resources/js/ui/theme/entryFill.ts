@@ -51,3 +51,16 @@ export const ENTRY_HATCH: Record<Signal, string> = {
   teal: 'bg-[repeating-linear-gradient(135deg,color-mix(in_srgb,var(--signal-teal),transparent_75%)_0_4px,transparent_4px_9px)]',
   pink: 'bg-[repeating-linear-gradient(135deg,color-mix(in_srgb,var(--signal-pink),transparent_75%)_0_4px,transparent_4px_9px)]',
 }
+
+export const TICK_LINE: Record<Signal, string> = {
+  gray: 'border-[color-mix(in_srgb,var(--signal-gray),black_20%)] dark:border-signal-gray',
+  amber: 'border-[color-mix(in_srgb,var(--signal-amber),black_20%)] dark:border-signal-amber',
+  indigo: 'border-[color-mix(in_srgb,var(--signal-indigo),black_20%)] dark:border-signal-indigo',
+  green: 'border-[color-mix(in_srgb,var(--signal-green),black_20%)] dark:border-signal-green',
+  blue: 'border-[color-mix(in_srgb,var(--signal-blue),black_20%)] dark:border-signal-blue',
+  red: 'border-[color-mix(in_srgb,var(--signal-red),black_20%)] dark:border-signal-red',
+  violet: 'border-[color-mix(in_srgb,var(--signal-violet),black_20%)] dark:border-signal-violet',
+  orange: 'border-[color-mix(in_srgb,var(--signal-orange),black_20%)] dark:border-signal-orange',
+  teal: 'border-[color-mix(in_srgb,var(--signal-teal),black_20%)] dark:border-signal-teal',
+  pink: 'border-[color-mix(in_srgb,var(--signal-pink),black_20%)] dark:border-signal-pink',
+}

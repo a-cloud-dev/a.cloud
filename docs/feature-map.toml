@@ -2775,7 +2775,7 @@ control = "Calendar"
 [[feature]]
 id = "plugins.pages.nav.narrow"
 area = "plugins"
-title = "In the narrow side bar a calendar is a tick with its colour, its name a tooltip, its menu and its problem in reach, and there is no small month"
+title = "In the narrow side bar a calendar is a tick in its colour, its name a tooltip, its menu and its problem in reach, and there is no small month"
 status = "done"
 endpoints = []
 tests = [
