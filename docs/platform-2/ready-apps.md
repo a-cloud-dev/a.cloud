@@ -8,6 +8,7 @@ Loading compiled code needs the only `unsafe` call of the workspace, `Component:
 
 Installing an app and its page in the store examine it first: which interfaces it uses and offers, and whether it is allowed at all. `acloud-compile describe` does this in the same confined child. Only names come back, no code, and the memory ends with the child. Nothing is compiled for it: every module of the app is validated as it is, then wasmtime reads the interfaces from a copy in which each function only traps. An app is compiled once, when it first runs.
 
+- The offer in the store and the install that follows examine a package once: the server remembers what the last 32 packages use and offer, by the digest of the package and the key that signed it. Signature, digest and listing are checked every time.
 - The child runs the same `inspect` as the server and refuses for the same reasons.
 - Components nested more than 32 deep are refused.
 - An app that crashes the child, makes it answer too much or needs more than 60 seconds of processor time is refused. It is not tried again inside the server. When two minutes pass on the clock first, the server is too busy: the answer is "try again later", nothing is held against the app.
