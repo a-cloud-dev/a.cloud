@@ -19,6 +19,7 @@ use crate::pipeline::{read_range, write_file};
 mod arriving;
 mod copies;
 pub(crate) mod pieces;
+mod presence;
 mod reading_on;
 mod room;
 mod sweep;
@@ -27,6 +28,7 @@ use arriving::Place;
 use copies::Copies;
 pub use copies::LocalCopy;
 use pieces::{forget_older_uploads, loosen};
+pub use presence::Presence;
 use room::{Room, parts_that_fit};
 
 pub const PART_BYTES: u64 = 64 * 1024 * 1024;

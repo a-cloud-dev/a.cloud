@@ -72,6 +72,7 @@ mod store_signing;
 mod store_slow;
 mod store_switched_off;
 mod store_unfit;
+mod store_versions;
 mod store_waiting;
 mod store_world;
 mod surface;

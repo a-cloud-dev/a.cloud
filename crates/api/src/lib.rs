@@ -127,11 +127,11 @@ pub use start::{AdminNote, AgendaEntry, HomeView, StartPageRequest, WaitingItem}
 pub use store::{
     AdminAppVersionView, AdminAppView, AdminKeyView, AdminRemovedAppView, AdminSecretView,
     AdminServerNeedView, AdminServerReach, AdminServerView, AdminSettingChoiceView,
-    AdminSettingKind, AdminSettingView, AppVersionRequest, InstallAppRequest, StoreAppState,
-    StoreAppView, StoreCardView, StoreChoice, StoreChoiceView, StoreConnectionView, StoreOfferView,
-    StoreOutdatedRefusal, StorePageView, StorePermission, StorePermissionView, StorePictureView,
-    StoreRefusal, StoreRefusalKind, StoreReleaseView, StoreSection, StoreSubscription,
-    StoreSubscriptionView, StoreTurnedOff,
+    AdminSettingKind, AdminSettingView, AppVersionFault, AppVersionRequest, InstallAppRequest,
+    StoreAppState, StoreAppView, StoreCardView, StoreChoice, StoreChoiceView, StoreConnectionView,
+    StoreOfferView, StoreOutdatedRefusal, StorePageView, StorePermission, StorePermissionView,
+    StorePictureView, StoreRefusal, StoreRefusalKind, StoreReleaseView, StoreSection,
+    StoreSubscription, StoreSubscriptionView, StoreTurnedOff,
 };
 pub use teams::{
     CreateTeamFolderRequest, SetTeamGroupRequest, TeamFolderView, TeamGroupView, TeamRole,

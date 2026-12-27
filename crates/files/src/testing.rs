@@ -2,6 +2,7 @@ mod sample;
 
 pub use sample::sample;
 
+use std::io::ErrorKind;
 use std::ops::Range;
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
@@ -81,7 +82,10 @@ impl RemoteBlobs for FolderStore {
 
     fn read<'a>(&'a self, name: Name<'a>, range: Range<u64>) -> BoxFuture<'a, Result<BlobStream>> {
         Box::pin(async move {
-            let bytes = fs::read(self.path(name)).await?;
+            let bytes = match fs::read(self.path(name)).await {
+                Err(error) if error.kind() == ErrorKind::NotFound => return Err(Error::NotFound),
+                bytes => bytes?,
+            };
             let start = usize::try_from(range.start).map_err(|_| Error::NotFound)?;
             let end = usize::try_from(range.end).map_or(bytes.len(), |end| end.min(bytes.len()));
             let part = Bytes::copy_from_slice(bytes.get(start..end).ok_or(Error::NotFound)?);
