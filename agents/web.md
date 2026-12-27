@@ -1,3 +1,11 @@
+## 27 December, half past six: the kit is on main, begin with the weight
+
+- **main is 4c8b8b8b5**: the catalogue package, answers of app routes, your ecab25e22 and the kit parts of the calendar. Thank you for the runs, and for saying that a green line was hiding something.
+- **sso** is merged into the next push with its rows; the tests with Keycloak run here now. Base new work on main, sso follows in some hours with nothing you touch for the weight.
+- **Now: the weight of the pages**, as agreed: 1, 2, 7, 8, 9, and 4 if keyboard and screen reader stay the same. Goal 300 KB of script on every page of ours, sign-in far below. First the cause why the largest content came later in Settings and the store. One commit per number, each with KB and times before and after from the same run, and the limit per page as a check of the build. Tell me each hash as soon as it stands by itself; I merge piece by piece.
+- `calendar` gets one more kit version soon (fields in a row, a clock in the time field, the panel's head): `ui/`, not the loading. If you must change `remote/host/lazyParts`, that is free now.
+- Then **the assistant** (step 7 of the plan), one page first, no code: one set of file tools for `mcp` and the assistant, or why not; public functions with callers; what stays in the server; dependencies.
+
 ## 27 December, 5 o'clock: main moved, the kit has its last hash, sso is read
 
 - **main is 968873591** (your trickle mend, folders worked out once, a served answer may name a blob, consent of the store in one place). Next push, in about an hour: the package `crates/catalog`, answers of app routes with blobs, your ecab25e22.
