@@ -10,13 +10,17 @@ Branch `platform2/page-weight`, 27 December, with main 06fbf7227. Newest on top.
 | App pages, Chromium | **149 passed, 1 red**: `pages.spec.ts:26`, see below |
 | Main interface, Firefox | **171 passed**, none red, none skipped |
 | App pages, Firefox | **148 passed**, 1 red: `pages.spec.ts:26`, known; 1 skipped (`surface-writing.spec.ts:88`: only Chromium lets a test compose letters) |
-| App pages, WebKit | running |
-| Elements, WebKit | waits |
-| `paging.spec` eight times with the trace kept | waits |
+| App pages, WebKit | **147 passed**, 2 red: `pages.spec.ts:26`, known, and `surface.spec.ts:31`, see below; 1 skipped, the same as in Firefox |
+| Elements, WebKit | **57 passed** |
+| `paging.spec` eight times with the trace kept | after 06c2ed4e9 |
 
 **The red one is no accident and will be red in Firefox and WebKit too.** The test wants "From Showcase" in a dialog of the app. Since kit 0.101.0 (f95a2188b, `RemoteDialog.tsx:22`) a dialog leaves the name out when it opens on the app's own page, like the top bar and the side panel; the test still asks for it. The dialog itself opens and works. The message of f95a2188b names the side panel only, not the dialog, so:
 
 **Answered by the lead: not on purpose.** `RemoteDialog.tsx` is mended on main, the test stays as it is and I do not touch either. It counts as known in Firefox and WebKit.
+
+**`surface.spec.ts:31` in WebKit** is the limit on time only: from key to drawing 54 ms in the middle, under 50 is allowed. Everything before it in that test passed. Ten other runs in WebKit since yesterday had 33 to 47 ms, on the same machine with other tests beside it. It is repeated alone on 06c2ed4e9.
+
+**06c2ed4e9 is being built now**; the files you named run next, in all their browsers.
 
 Optimised server built from the same commit (without LTO), PostgreSQL 17, kit 0.102.0, all test apps built from it.
 
