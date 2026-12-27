@@ -1,6 +1,14 @@
 # web: state of the work
 
-Branch `platform2/after-release-web`, 26 December, 22:25 UTC, cut from ee913b24, merged with 41ce283d. Newest on top.
+Branch `platform2/after-release-web`, 27 December, 00:35 UTC, merged with 24988021. Newest on top.
+
+## Finding about main: no image can be built from it
+
+`cargo build -p acloud -p acloud-render -p acloud-extract -p acloud-runtime`, the line of `deploy/Dockerfile`, fails on untouched 244c0d04 (seen on a clean copy, with `cargo check`): `server/src/testing.rs:1` and `:111` use `acloud_core::testing`, which exists only with the feature `testing`. Since cd7e8e8d. All tests stay green, because tests switch the feature on. Mend, checked on the copy: `testing` becomes a feature of the server too, as in `core`. It comes as a commit of its own on this branch once the browser suites are through, unless you say otherwise. Wish: build that line without tests before each release; no check does it today.
+
+## Mends of the uploads and main 24988021 merged: c791971b, suites still running, not yet for main
+
+Rust suites 1,835 passed, 44 ignored, 0 red. Main interface 140 passed in Chromium and 140 in Firefox. App pages and WebKit are still running. Full report follows.
 
 ## S3, points 4 to 6: done, 80401589885f372ce64387e190bf01092240d82a
 
