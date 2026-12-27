@@ -1,0 +1,28 @@
+[package]
+name = "acloud-tools"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+publish.workspace = true
+
+[dependencies]
+acloud-base.workspace = true
+acloud-core.workspace = true
+acloud-files.workspace = true
+acloud-rights.workspace = true
+acloud-search.workspace = true
+bytes.workspace = true
+futures-util.workspace = true
+serde_json.workspace = true
+tracing.workspace = true
+
+[dev-dependencies]
+acloud-core = { workspace = true, features = ["testing"] }
+acloud-files = { workspace = true, features = ["testing"] }
+sqlx.workspace = true
+tempfile.workspace = true
+tokio.workspace = true
+
+[lints]
+workspace = true

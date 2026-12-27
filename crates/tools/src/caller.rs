@@ -7,18 +7,18 @@ use serde_json::{Value, json};
 
 use crate::outcome::Refused;
 
-pub struct Ctx<'a> {
+pub struct Caller<'a> {
     pub cloud: &'a Cloud,
     pub session: &'a AgentSession,
     pub trust: Option<&'a TrustContext>,
 }
 
-impl Ctx<'_> {
-    pub fn user(&self) -> i64 {
+impl Caller<'_> {
+    fn user(&self) -> i64 {
         self.session.user_id
     }
 
-    pub async fn allow(&self, node_id: i64) -> Result<(), Refused> {
+    pub(crate) async fn allow(&self, node_id: i64) -> Result<(), Refused> {
         if self.cloud.agents.allows(self.session, node_id).await? {
             Ok(())
         } else {
@@ -26,7 +26,7 @@ impl Ctx<'_> {
         }
     }
 
-    pub async fn allow_below(&self, node_id: i64) -> Result<(), Refused> {
+    pub(crate) async fn allow_below(&self, node_id: i64) -> Result<(), Refused> {
         if self
             .cloud
             .agents
@@ -44,39 +44,44 @@ impl Ctx<'_> {
         }
     }
 
-    pub async fn entry(&self, node_id: i64) -> Result<Entry, Refused> {
+    pub(crate) async fn entry(&self, node_id: i64) -> Result<Entry, Refused> {
         self.allow(node_id).await?;
         let mut c = self.cloud.base.connection().await?;
         let found = find(&mut c, &self.acting(), Which::Ids(&[node_id])).await?;
         Ok(only(found)?)
     }
 
-    pub fn acting(&self) -> acloud_base::Ctx<'_> {
+    pub(crate) fn acting(&self) -> acloud_base::Ctx<'_> {
         acloud_base::Ctx::agent(self.user(), Some(self.session.token_id), &self.cloud.iam)
     }
 
-    pub async fn listed(&self, of: Of<'_>, most: u16) -> Result<Vec<Entry>, Refused> {
+    pub(crate) async fn listed(&self, of: Of<'_>, most: u16) -> Result<Vec<Entry>, Refused> {
         let mut c = self.cloud.base.connection().await?;
         let ask = Ask::first(most);
         let page = list(&mut c, &self.acting(), of, &View::default(), &ask).await?;
         Ok(page.items)
     }
 
-    pub async fn found(&self, text: &str, most: u16) -> Result<Vec<Entry>, Refused> {
+    pub(crate) async fn found(
+        &self,
+        (text, types): (&str, &[String]),
+        most: u16,
+    ) -> Result<Vec<Entry>, Refused> {
         if text.trim().is_empty() {
             return Ok(Vec::new());
         }
+        let granted = self.cloud.agents.roots(self.session).await?;
         let search = Search {
             text,
-            within: Within::Everything,
-            is_dir: None,
-            types: &[],
+            within: Within::Below(&granted),
+            is_dir: (!types.is_empty()).then_some(false),
+            types,
         };
         self.listed(Of::Matching(&search), most).await
     }
 }
 
-pub fn describe(entry: &Entry) -> Value {
+pub(crate) fn describe(entry: &Entry) -> Value {
     json!({
         "id": entry.node.id,
         "name": entry.name,
@@ -95,7 +100,7 @@ mod tests {
     use acloud_core::users::NewUser;
     use sqlx::PgPool;
 
-    use super::Ctx;
+    use super::Caller;
 
     async fn key_of_an_administrator(cloud: &Cloud) -> String {
         let new = NewUser {
@@ -131,15 +136,15 @@ mod tests {
         let cloud = Cloud::with_pool(pool, data.path()).expect("the cloud");
         let key = key_of_an_administrator(&cloud).await;
         let session = cloud.agents.authenticate(&key).await.expect("a session");
-        let ctx = Ctx {
+        let caller = Caller {
             cloud: &cloud,
             session: &session,
             trust: None,
         };
 
         let mut c = cloud.base.connection().await.expect("a connection");
-        let shared = ctx.acting().require(&mut c, "files.share.link").await;
-        let administered = ctx.acting().require(&mut c, ADMINISTER).await;
+        let shared = caller.acting().require(&mut c, "files.share.link").await;
+        let administered = caller.acting().require(&mut c, ADMINISTER).await;
 
         assert!(shared.is_ok());
         assert!(matches!(administered, Err(Error::Forbidden)));

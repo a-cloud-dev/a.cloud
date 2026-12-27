@@ -1,8 +1,8 @@
-use rmcp::model::JsonObject;
+use serde_json::{Map, Value};
 
 use crate::outcome::Refused;
 
-pub struct Args<'a>(pub &'a JsonObject);
+pub struct Args<'a>(pub &'a Map<String, Value>);
 
 impl Args<'_> {
     pub fn int(&self, key: &str) -> Result<i64, Refused> {
@@ -12,7 +12,7 @@ impl Args<'_> {
 
     pub fn opt_int(&self, key: &str) -> Result<Option<i64>, Refused> {
         match self.0.get(key) {
-            None | Some(serde_json::Value::Null) => Ok(None),
+            None | Some(Value::Null) => Ok(None),
             Some(value) => value
                 .as_i64()
                 .map(Some)
@@ -27,7 +27,7 @@ impl Args<'_> {
 
     pub fn opt_text(&self, key: &str) -> Result<Option<&str>, Refused> {
         match self.0.get(key) {
-            None | Some(serde_json::Value::Null) => Ok(None),
+            None | Some(Value::Null) => Ok(None),
             Some(value) => value
                 .as_str()
                 .map(Some)
@@ -35,10 +35,12 @@ impl Args<'_> {
         }
     }
 
+    pub fn limit(&self, usual: u16, most: u16) -> Result<u16, Refused> {
+        let asked = self.opt_int("limit")?.unwrap_or(i64::from(usual));
+        Ok(u16::try_from(asked.clamp(1, i64::from(most))).unwrap_or(most))
+    }
+
     pub fn flag(&self, key: &str) -> bool {
-        self.0
-            .get(key)
-            .and_then(serde_json::Value::as_bool)
-            .unwrap_or(false)
+        self.0.get(key).and_then(Value::as_bool).unwrap_or(false)
     }
 }

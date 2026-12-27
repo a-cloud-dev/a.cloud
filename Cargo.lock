@@ -274,7 +274,7 @@ dependencies = [
  "acloud-core",
  "acloud-files",
  "acloud-rights",
- "acloud-search",
+ "acloud-tools",
  "async-trait",
  "axum",
  "bytes",
@@ -576,6 +576,24 @@ dependencies = [
  "thiserror 2.0.21",
  "tokio",
  "toml",
+ "tracing",
+]
+
+[[package]]
+name = "acloud-tools"
+version = "0.7.1"
+dependencies = [
+ "acloud-base",
+ "acloud-core",
+ "acloud-files",
+ "acloud-rights",
+ "acloud-search",
+ "bytes",
+ "futures-util",
+ "serde_json",
+ "sqlx",
+ "tempfile",
+ "tokio",
  "tracing",
 ]
 

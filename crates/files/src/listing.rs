@@ -47,17 +47,18 @@ pub struct Timeline<'a> {
 #[derive(Clone, Copy, Debug)]
 pub struct Search<'a> {
     pub text: &'a str,
-    pub within: Within,
+    pub within: Within<'a>,
     pub is_dir: Option<bool>,
     pub types: &'a [String],
 }
 
 #[derive(Clone, Copy, Debug)]
-pub enum Within {
+pub enum Within<'a> {
     Everything,
     Own,
     Shared,
     Folder(i64),
+    Below(&'a [i64]),
 }
 
 #[derive(Clone, Debug, Default)]

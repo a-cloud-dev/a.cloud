@@ -1,21 +1,17 @@
 use acloud_rights::zones::Origin;
 use acloud_search::{Kind, Mode, Patience, Query};
-use serde_json::json;
+use serde_json::{Value, json};
 
 use crate::args::Args;
-use crate::ctx::{Ctx, describe};
+use crate::caller::{Caller, describe};
 use crate::outcome::{Done, Outcome};
 use crate::untrusted;
 
-const MAX_SUITE_HITS: usize = 30;
-const MAX_PHOTOS: usize = 25;
-const MOST_FOUND: u16 = 200;
 const SEARCHED: [Kind; 2] = [Kind::File, Kind::Person];
 
-pub async fn search_suite(ctx: &Ctx<'_>, args: &Args<'_>) -> Outcome {
+pub async fn search_suite(caller: &Caller<'_>, args: &Args<'_>) -> Outcome {
     let query = args.text("query")?;
-    let limit = usize::try_from(args.opt_int("limit")?.unwrap_or(15).clamp(1, 30))
-        .unwrap_or(MAX_SUITE_HITS);
+    let limit = usize::from(args.limit(15, 30)?);
     let kinds = args
         .opt_text("kind")?
         .and_then(Kind::parse)
@@ -32,12 +28,12 @@ pub async fn search_suite(ctx: &Ctx<'_>, args: &Args<'_>) -> Outcome {
         within: None,
         now: acloud_base::secret::unix_now(),
     };
-    let zones = ctx.cloud.access.snapshot().await?;
+    let zones = caller.cloud.access.snapshot().await?;
     let lowest = Origin::default().trust(&zones);
-    let place = (&*zones, ctx.trust.unwrap_or(&lowest));
-    let answer = ctx
+    let place = (&*zones, caller.trust.unwrap_or(&lowest));
+    let answer = caller
         .cloud
-        .find_in_trust(&ctx.acting(), &asked, place)
+        .find_in_trust(&caller.acting(), &asked, place)
         .await?;
     let mut hits = Vec::with_capacity(limit);
     for hit in answer.groups.into_iter().flat_map(|g| g.hits).take(limit) {
@@ -59,23 +55,13 @@ pub async fn search_suite(ctx: &Ctx<'_>, args: &Args<'_>) -> Outcome {
     })
 }
 
-pub async fn find_photos(ctx: &Ctx<'_>, args: &Args<'_>) -> Outcome {
+pub async fn find_photos(caller: &Caller<'_>, args: &Args<'_>) -> Outcome {
     let query = args.opt_text("query")?.unwrap_or("");
-    let limit =
-        usize::try_from(args.opt_int("limit")?.unwrap_or(15).clamp(1, 25)).unwrap_or(MAX_PHOTOS);
-    let found = ctx.found(query, MOST_FOUND).await?;
-    let mut photos = Vec::new();
-    for entry in found {
-        if photos.len() >= limit {
-            break;
-        }
-        if !entry.node.is_dir
-            && entry.node.mime.starts_with("image/")
-            && ctx.cloud.agents.allows(ctx.session, entry.node.id).await?
-        {
-            photos.push(describe(&entry));
-        }
-    }
+    let limit = args.limit(15, 25)?;
+    let found = caller
+        .found((query, &["image/*".to_owned()]), limit)
+        .await?;
+    let photos: Vec<Value> = found.iter().map(describe).collect();
     Ok(Done {
         text: format!("{} photos found. {}", photos.len(), untrusted::names_note()),
         data: json!({"items": photos}),

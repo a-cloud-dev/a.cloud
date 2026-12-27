@@ -14,6 +14,15 @@ owners AS (
     JOIN nodes n ON n.id = g.node_id
     WHERE g.bits > 0
 ),
+below AS (
+    SELECT f.id
+    FROM nodes f
+    WHERE $6::text = 'below' AND f.id = ANY ($7::bigint[])
+    UNION
+    SELECT f.id
+    FROM below b
+    JOIN nodes f ON f.parent_id = b.id AND f.is_dir AND f.trashed_at IS NULL
+),
 cand AS MATERIALIZED (
     SELECT c.id
     FROM nodes c
@@ -26,7 +35,8 @@ cand AS MATERIALIZED (
       AND (
           $6::text = 'any'
           OR ($6::text = 'root' AND c.parent_id = (SELECT r.id FROM nodes r WHERE r.owner_id = $1 AND r.parent_id IS NULL))
-          OR ($6::text = 'folder' AND c.parent_id = $7::bigint)
+          OR ($6::text = 'folder' AND c.parent_id = ANY ($7::bigint[]))
+          OR ($6::text = 'below' AND (c.id = ANY ($7::bigint[]) OR c.parent_id IN (SELECT b.id FROM below b)))
           OR ($6::text = 'shared' AND c.owner_id <> $1)
       )
     ORDER BY c.mtime DESC, c.id
@@ -62,7 +72,7 @@ WHERE ok.is_live AND (n.owner_id = $1 OR ok.granted > 0)
   AND ($6::text <> 'shared' OR share_bits($1, n.parent_id, $2) = 0)
   AND ($6::text <> 'folder' OR (
         SELECT CASE WHEN f.owner_id = $1 THEN 31 ELSE share_bits($1, f.id, $2) END
-        FROM nodes f WHERE f.id = $7::bigint
+        FROM nodes f WHERE f.id = ANY ($7::bigint[])
       ) > 0)
 ORDER BY n.mtime DESC, n.id
 LIMIT $4

@@ -3,13 +3,13 @@ use std::sync::Arc;
 
 use acloud_core::agents::{AgentApp, AgentSession, WRITE};
 use acloud_core::hidden::without_hidden;
+use acloud_tools::{Policy, named, untrusted};
 use async_trait::async_trait;
 use axum::http::request::Parts;
 use rmcp::model::{CallToolResponse, CallToolResult, ContentBlock, JsonObject, Tool};
 use serde_json::Value;
 
 use crate::server::{AgentServer, failure};
-use crate::{tools, untrusted};
 
 #[derive(Clone, Debug)]
 pub struct AppTool {
@@ -85,7 +85,7 @@ fn listed(all: Vec<AppTool>, chosen: &[AgentApp], session: &AgentSession) -> Vec
     all.into_iter()
         .filter_map(|tool| {
             let name = format!("{}_{}", tool.app, tool.tool);
-            let is_free = tools::spec_of(&name).is_none() && taken.insert(name.clone());
+            let is_free = named(&name).is_none() && taken.insert(name.clone());
             is_free.then(|| Listed {
                 is_usable: may_use(&tool, chosen, session),
                 name,
@@ -138,12 +138,12 @@ impl AgentServer {
         &self,
         session: &AgentSession,
         from: &Parts,
-        disabled: &[String],
+        policy: &Policy,
     ) -> Vec<Tool> {
         self.app_tools(session, from)
             .await
             .into_iter()
-            .filter(|listed| listed.is_usable && !disabled.contains(&listed.tool.app))
+            .filter(|listed| listed.is_usable && !policy.is_closed(&listed.tool.app))
             .map(definition)
             .collect()
     }
@@ -153,7 +153,7 @@ impl AgentServer {
         session: &AgentSession,
         from: &Parts,
         (name, arguments): (&str, &JsonObject),
-        disabled: &[String],
+        policy: &Policy,
     ) -> CallToolResponse {
         let found = self
             .app_tools(session, from)
@@ -165,7 +165,7 @@ impl AgentServer {
         };
         let tool = listed.tool;
         let summary = format!("app {}", tool.app);
-        if !listed.is_usable || disabled.contains(&tool.app) {
+        if !listed.is_usable || policy.is_closed(&tool.app) {
             self.audit(session, name, &summary, "denied").await;
             return failure("this agent token may not use that tool");
         }
