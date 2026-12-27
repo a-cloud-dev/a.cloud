@@ -16,4 +16,4 @@ Ran in full on cb1729b3, PostgreSQL 17, Linux, 56 programs: 54 without a failure
 
 **Did not run:** all ignored tests except the benchmark above, browser suites, checks of the frontend (no file of the web changed), doc tests, helm, cargo-deny (no new package). Never a real S3 or MinIO. The speed of a single download was not measured again.
 
-Found, not changed: a server that dies in the middle of a whole file leaves its part in `staging/`; nothing removes it. Question: shall the sweep remove parts older than a day? Without an answer I leave it.
+**Parts a stopped server leaves in `staging/`** (decided by the owner on 27 December): the hourly sweep removes what nobody touched for a day. A file still on its way to S3 is touched with each claim, every ten minutes, so one that takes longer than a day stays. Both tests in `crates/core/tests/it/staging.rs` seen red: the first on the old code, the second with the sweep but without the touch. Ran after this change: core `it` 247, dav 114, files 8, stalled upload 1, 63 of the server suite (files, uploads, archive, sweep, backup, remote), clippy, fmt, `verify`: green. The other programs did not run again.

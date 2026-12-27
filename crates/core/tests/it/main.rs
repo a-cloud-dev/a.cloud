@@ -47,6 +47,7 @@ mod sign_in_steps;
 mod sso;
 mod sso_mapping;
 mod sso_sessions;
+mod staging;
 mod statements;
 mod stored_again;
 mod stress;

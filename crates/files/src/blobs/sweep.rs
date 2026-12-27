@@ -1,4 +1,5 @@
 use std::io::ErrorKind;
+use std::path::Path;
 use std::time::Duration;
 
 use acloud_base::secret::unix_now;
@@ -9,6 +10,7 @@ use super::{Blobs, hold};
 const GRACE_SECONDS: i64 = 3600;
 const BATCH: i64 = 500;
 const LEFTOVERS_AFTER: Duration = Duration::from_secs(7 * 24 * 60 * 60);
+const STAGED_LEFTOVERS_AFTER: Duration = Duration::from_secs(24 * 60 * 60);
 
 const CANDIDATES: &str = include_str!("../../sql/blobs/dead_blob_candidates.sql");
 
@@ -25,6 +27,7 @@ impl Blobs {
     pub async fn sweep(&self) -> Result<u64> {
         self.abort_leftovers().await;
         self.tidy_copies().await;
+        self.tidy_staging().await;
         let mut guard = self.db.connection().await?.detach();
         let is_free: bool = sqlx::query_scalar("SELECT pg_try_advisory_lock_shared($1, $2)")
             .bind(BACKUP_LOCK.0)
@@ -55,6 +58,13 @@ impl Blobs {
             && let Err(error) = copies.tidy().await
         {
             tracing::warn!(%error, "the copies of remote files were not tidied");
+        }
+    }
+
+    async fn tidy_staging(&self) {
+        match remove_leftovers(&self.staging_directory()).await {
+            Ok(removed) => tracing::info!(removed, "parts of broken uploads swept"),
+            Err(error) => tracing::warn!(%error, "parts of broken uploads were not swept"),
         }
     }
 
@@ -138,4 +148,27 @@ impl Blobs {
             _ => Ok(()),
         }
     }
+}
+
+async fn remove_leftovers(staging: &Path) -> Result<u64> {
+    let mut removed = 0;
+    let mut files = tokio::fs::read_dir(staging).await?;
+    while let Some(file) = files.next_entry().await? {
+        match remove_leftover(&file.path()).await {
+            Ok(is_removed) => removed += u64::from(is_removed),
+            Err(error) if error.kind() == ErrorKind::NotFound => {}
+            Err(error) => return Err(error.into()),
+        }
+    }
+    Ok(removed)
+}
+
+async fn remove_leftover(file: &Path) -> std::io::Result<bool> {
+    let metadata = tokio::fs::symlink_metadata(file).await?;
+    let age = metadata.modified()?.elapsed().unwrap_or(Duration::ZERO);
+    if !metadata.is_file() || age < STAGED_LEFTOVERS_AFTER {
+        return Ok(false);
+    }
+    tokio::fs::remove_file(file).await?;
+    Ok(true)
 }

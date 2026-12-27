@@ -5,7 +5,7 @@ use std::ops::Range;
 use std::path::{Path, PathBuf};
 use std::pin::Pin;
 use std::sync::Arc;
-use std::time::Duration;
+use std::time::{Duration, SystemTime};
 
 use acloud_base::secret::{random_token, unix_now};
 use acloud_base::{Db, Error, Result};
@@ -105,6 +105,11 @@ pub struct Blobs {
 pub(crate) struct Staged {
     pub(crate) path: PathBuf,
     pub(crate) is_kept: bool,
+}
+
+async fn touch(file: &Path) -> std::io::Result<()> {
+    let file = fs::OpenOptions::new().write(true).open(file).await?;
+    file.into_std().await.set_modified(SystemTime::now())
 }
 
 impl Drop for Staged {
@@ -260,7 +265,7 @@ impl Blobs {
             self.claim(hash).await?;
             tokio::select! {
                 stored = remote.store.put(hash, &staged.path) => stored?,
-                never = self.stay_claimed(hash) => never,
+                never = self.stay_claimed(hash, &staged.path) => never,
             }
             return self.claim(hash).await;
         }
@@ -273,13 +278,18 @@ impl Blobs {
         tx.commit().await
     }
 
-    async fn stay_claimed(&self, hash: &str) -> ! {
+    async fn stay_claimed(&self, hash: &str, staged: &Path) -> ! {
         loop {
             tokio::time::sleep(self.claim_every).await;
-            if let Err(error) = self.claim(hash).await {
+            if let Err(error) = self.claim_again(hash, staged).await {
                 tracing::warn!(%error, "a long upload could not be claimed again");
             }
         }
+    }
+
+    async fn claim_again(&self, hash: &str, staged: &Path) -> Result<()> {
+        self.claim(hash).await?;
+        Ok(touch(staged).await?)
     }
 
     async fn claim(&self, hash: &str) -> Result<()> {
