@@ -11,8 +11,6 @@ use x509_parser::certificate::X509Certificate;
 use x509_parser::extensions::GeneralName;
 use x509_parser::prelude::FromDer;
 
-use crate::config::PortsConfig;
-
 type Written = (Option<SystemTime>, Option<SystemTime>);
 
 #[derive(Clone)]
@@ -27,9 +25,9 @@ pub(super) struct Certificate {
 }
 
 impl Certificate {
-    pub(super) fn new(settings: &PortsConfig) -> Self {
+    pub(super) fn new(files: Option<(PathBuf, PathBuf)>) -> Self {
         Self {
-            files: settings.tls_cert.clone().zip(settings.tls_key.clone()),
+            files,
             loaded: Mutex::default(),
         }
     }

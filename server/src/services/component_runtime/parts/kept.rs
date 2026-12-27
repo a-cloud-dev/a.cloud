@@ -10,7 +10,7 @@ const ID: &str = "appPorts";
 impl Parts {
     pub(super) fn is_kept(&self, port: i32) -> bool {
         u16::try_from(port)
-            .is_ok_and(|port| self.kept_ports.contains(&port) || KEPT_PORTS.contains(&port))
+            .is_ok_and(|port| self.ports.kept.contains(&port) || KEPT_PORTS.contains(&port))
     }
 
     pub(super) fn kept_port_of(&self, entry: &Entry) -> Option<i32> {

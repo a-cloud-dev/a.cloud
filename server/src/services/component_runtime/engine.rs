@@ -18,6 +18,7 @@ use super::held_rooms::HeldRooms;
 use super::page_wire::{self, PageVisit};
 use super::parts::Parts;
 use super::platform::Services;
+use super::surroundings::{Settings, Surroundings};
 use super::wire::{self, HttpReply, HttpRequest};
 use crate::support::plugin_page::PageAnswer;
 
@@ -56,6 +57,7 @@ pub(super) struct Engine {
     pub(super) held_rooms: HeldRooms,
     pub(super) running: tokio::sync::Mutex<std::collections::BTreeMap<String, i64>>,
     pub(super) rest: Arc<WorkRest>,
+    pub(super) around: Arc<dyn Surroundings>,
 }
 
 pub(super) fn limits() -> Limits {
@@ -74,10 +76,11 @@ impl Engine {
         live: LiveFeeds,
         border: Border,
         ready: ReadyApps,
-    ) -> laravel::Result<Self> {
-        let services = Services::start(&cloud, host, border)
+        (settings, around): (Settings, Arc<dyn Surroundings>),
+    ) -> Result<Self, RuntimeFailure> {
+        let services = Services::start(&cloud, host, border, around.clone())
             .await
-            .map_err(laravel::Error::msg)?;
+            .map_err(RuntimeFailure::Start)?;
         let authority = Arc::new(CoreAuthority::new(cloud.clone()));
         let (audit, audit_writer) = AuditQueue::start(cloud.clone());
         let platform = services.platform.clone();
@@ -89,8 +92,8 @@ impl Engine {
             ready,
         )
         .await
-        .map_err(|error| laravel::Error::new(500, error))?;
-        let parts = Parts::new(&cloud).await?;
+        .map_err(|error| RuntimeFailure::Start(error.to_string()))?;
+        let parts = Parts::new(&cloud, settings).await?;
         let held_rooms = HeldRooms::new(&services.capabilities.resources, &cloud, &live.rooms);
         Ok(Self {
             runtime: Arc::new(runtime),
@@ -110,6 +113,7 @@ impl Engine {
             held_rooms,
             running: tokio::sync::Mutex::default(),
             rest: Arc::default(),
+            around,
         })
     }
 

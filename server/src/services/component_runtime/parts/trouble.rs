@@ -38,8 +38,8 @@ fn trouble(phase: &Phase) -> Option<(Status, String)> {
     }
 }
 
-fn cloud_host() -> Option<String> {
-    let url = url::Url::parse(&laravel::config().app.url).ok()?;
+fn cloud_host(public_url: &str) -> Option<String> {
+    let url = url::Url::parse(public_url).ok()?;
     url.host_str().map(str::to_owned)
 }
 
@@ -49,8 +49,8 @@ impl Parts {
             let mut ports = entry.part.ports.iter();
             ports.any(|port| port.encryption != NEVER)
         });
-        let host =
-            cloud_host().filter(|host| is_encrypting && self.certificate.is_also_for(host))?;
+        let host = cloud_host(&self.public_url)
+            .filter(|host| is_encrypting && self.certificate.is_also_for(host))?;
         Some(Check::new(
             CERTIFICATE_ID,
             Status::Warning,

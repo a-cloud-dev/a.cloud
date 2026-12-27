@@ -2,13 +2,13 @@ use std::collections::HashMap;
 use std::sync::Arc;
 
 use acloud_runtime::Absence;
-use laravel::task;
 use tokio::sync::OwnedRwLockReadGuard;
 use tokio_util::sync::CancellationToken;
 
 use super::engine::Engine;
 use super::failure::RuntimeFailure;
 use super::generations::Lease;
+use super::surroundings::apart;
 use super::wire::{HttpReply, HttpRequest};
 use super::{ComponentRuntime, State};
 
@@ -50,7 +50,8 @@ impl Flight {
             return Ok(lease);
         }
         let flight = self.clone();
-        task::spawn(async move { flight.engine.synchronize().await })
+        let around = self.engine.around.clone();
+        apart(&*around, async move { flight.engine.synchronize().await })
             .await
             .map_err(|_| RuntimeFailure::Stopped)?
     }

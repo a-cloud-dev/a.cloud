@@ -21,15 +21,14 @@ use acloud_rights::zones::ZoneSnapshot;
 use acloud_runtime::{Absence, Audience, Error, Guest, PluginId, Service, ServiceLimits};
 use arc_swap::{ArcSwap, ArcSwapOption};
 use futures_util::future::join_all;
-use laravel::Application;
 use tokio::task::JoinHandle;
 use tokio_util::{sync::CancellationToken, task::TaskTracker};
 
 use super::engine::Engine;
 use super::failure::RuntimeFailure;
 use super::generations::Serving;
+use super::surroundings::{Ports, Settings};
 use super::work::contained;
-use crate::config::{ClusterConfig, PortsConfig, kept_ports};
 use certificate::Certificate;
 use welcome::{Networks, Welcome};
 
@@ -52,7 +51,6 @@ struct Entry {
 }
 
 struct Reach {
-    app: Application,
     outward: Arc<Outward>,
 }
 
@@ -69,8 +67,8 @@ impl Drop for Held {
 
 pub(super) struct Parts {
     reach: ArcSwapOption<Reach>,
-    settings: PortsConfig,
-    kept_ports: [u16; 2],
+    ports: Ports,
+    public_url: String,
     fixed_zone: Option<String>,
     certificate: Arc<Certificate>,
     zones: Arc<ArcSwap<ZoneSnapshot>>,
@@ -83,17 +81,14 @@ pub(super) struct Parts {
 }
 
 impl Parts {
-    pub(super) async fn new(cloud: &Cloud) -> laravel::Result<Self> {
-        let settings = laravel::config().section::<PortsConfig>().clone();
+    pub(super) async fn new(cloud: &Cloud, settings: Settings) -> Result<Self, acloud_base::Error> {
         let zones = cloud.access.current().await?;
         Ok(Self {
-            certificate: Arc::new(Certificate::new(&settings)),
+            certificate: Arc::new(Certificate::new(settings.ports.certificate.clone())),
             reach: ArcSwapOption::empty(),
-            settings,
-            kept_ports: kept_ports(),
-            fixed_zone: laravel::config()
-                .section::<ClusterConfig>()
-                .effective_zone(),
+            ports: settings.ports,
+            public_url: settings.public_url,
+            fixed_zone: settings.fixed_zone,
             zones: Arc::new(ArcSwap::from_pointee(zones)),
             entries: Mutex::default(),
             changes: TaskTracker::new(),
@@ -108,11 +103,10 @@ impl Parts {
         self.entries.lock().unwrap_or_else(PoisonError::into_inner)
     }
 
-    pub(super) fn keep(&self, engine: &Arc<Engine>, app: &Application, outward: Arc<Outward>) {
+    pub(super) fn keep(&self, engine: &Arc<Engine>, outward: Arc<Outward>) {
         let mut keeper = self.keeper.lock().unwrap_or_else(PoisonError::into_inner);
         if keeper.is_none() {
-            let app = app.clone();
-            self.reach.store(Some(Arc::new(Reach { app, outward })));
+            self.reach.store(Some(Arc::new(Reach { outward })));
             let held = Held(Arc::downgrade(engine));
             let standing = engine.cloud.proof.standing();
             let following = follow(Arc::downgrade(engine), standing, self.stop.clone());

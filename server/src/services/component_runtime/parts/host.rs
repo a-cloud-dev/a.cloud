@@ -19,11 +19,11 @@ use acloud_runtime::{
 };
 use arc_swap::ArcSwap;
 use async_trait::async_trait;
-use laravel::Application;
 use tokio_util::sync::CancellationToken;
 
 use super::welcome::{Networks, Welcome};
 use crate::services::component_runtime::engine::{Engine, limits};
+use crate::services::component_runtime::surroundings::{Surroundings, inside};
 
 const RUN: &str = "run";
 const INTERNAL: &str = "internal";
@@ -36,7 +36,7 @@ const ENDING: &str = "this part is ending";
 
 pub(super) struct PartHost {
     pub(super) engine: Weak<Engine>,
-    pub(super) app: Option<Application>,
+    pub(super) around: Option<Arc<dyn Surroundings>>,
     pub(super) outward: Option<Arc<Outward>>,
     pub(super) cloud: Cloud,
     pub(super) zones: Arc<ArcSwap<ZoneSnapshot>>,
@@ -219,9 +219,9 @@ impl ServiceHost for PartHost {
         }
         let engine = self.engine.upgrade().ok_or(ENDING)?;
         let retiring = engine.retiring.clone();
-        let app = self.app.as_ref().ok_or(ENDING)?;
-        let running = app.scope(async || self.run(engine, name, input, by).await);
-        retiring.track_future(running).await
+        let around = self.around.as_ref().ok_or(ENDING)?;
+        let running = inside(&**around, self.run(engine, name, input, by));
+        retiring.track_future(running).await.ok_or(ENDING)?
     }
 
     async fn sign_in(&self, name: &str, password: &str, address: IpAddr) -> Option<Person> {

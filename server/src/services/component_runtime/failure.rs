@@ -28,4 +28,6 @@ pub(crate) enum RuntimeFailure {
     NoEndpoint,
     #[error("the plugin returned a malformed response")]
     Malformed,
+    #[error("{0}")]
+    Start(String),
 }

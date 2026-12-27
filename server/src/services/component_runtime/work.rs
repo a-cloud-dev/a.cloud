@@ -303,7 +303,9 @@ impl Flight {
             .await?;
         while let Some(delivery) = engine.claim_one().await? {
             let slot = engine.clone().work_slot(delivery);
-            laravel::task::spawn(engine.retiring.track_future(slot));
+            engine
+                .around
+                .spawn(Box::pin(engine.retiring.track_future(slot)));
         }
         Ok(())
     }

@@ -10,6 +10,7 @@ use tokio::sync::{Mutex, RwLock, watch};
 
 mod agenda;
 mod answer;
+mod around;
 mod audit;
 mod authority;
 mod badges;
@@ -30,9 +31,13 @@ mod page_wire;
 mod parts;
 mod platform;
 mod serve;
+mod surroundings;
 mod tools;
 mod wire;
 mod work;
+
+use around::Around;
+use surroundings::Surroundings;
 
 pub(crate) use held_rooms::{Decided, Place, StreamPlace};
 
@@ -63,7 +68,12 @@ enum State {
 }
 
 #[derive(Clone)]
-pub(crate) struct ComponentRuntime(Arc<Mutex<State>>, Arc<RwLock<()>>, Installations);
+pub(crate) struct ComponentRuntime(
+    Arc<Mutex<State>>,
+    Arc<RwLock<()>>,
+    Installations,
+    Arc<Around>,
+);
 
 impl ComponentRuntime {
     pub(crate) fn new() -> Self {
@@ -71,6 +81,7 @@ impl ComponentRuntime {
             Arc::new(Mutex::new(State::Idle)),
             Arc::new(RwLock::new(())),
             Installations::default(),
+            Arc::default(),
         )
     }
 
@@ -82,7 +93,7 @@ impl ComponentRuntime {
         let service = self.clone();
         builder.with_services(move |services| {
             services.instance(service);
-            services.singleton(async |app| Ok(platform::host(&*app.resolve::<Cloud>().await?)));
+            services.singleton(async |app| Ok(around::host(&*app.resolve::<Cloud>().await?)));
         })
     }
 
@@ -103,7 +114,10 @@ impl ComponentRuntime {
                 }
                 State::Idle => {}
             }
-            let engine = Engine::start(cloud, host, live, border, ready).await?;
+            let around = (around::settings(), self.3.clone() as Arc<dyn Surroundings>);
+            let engine = Engine::start(cloud, host, live, border, ready, around)
+                .await
+                .map_err(|error| laravel::Error::msg(error.to_string()))?;
             *state = State::Running(Arc::new(engine));
         }
         self.preload().await;
@@ -142,7 +156,8 @@ impl ComponentRuntime {
     pub(crate) async fn keep_parts(&self, app: &Application) {
         if let State::Running(engine) = &*self.0.lock().await {
             let outward = app.resolve::<Outward>().await;
-            engine.parts.keep(engine, app, outward.into());
+            self.3.attach(app);
+            engine.parts.keep(engine, outward.into());
         }
     }
 

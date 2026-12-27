@@ -239,7 +239,7 @@ impl Engine {
                 return Err(format!("port {} is not free for apps", port.port).into());
             }
         }
-        let host = &self.parts.settings.host;
+        let host = &self.parts.ports.host;
         let address: IpAddr = host
             .parse()
             .map_err(|_| format!("PLUGIN_PORTS_HOST is not an address: {host}"))?;
@@ -306,7 +306,7 @@ impl Engine {
             cloud: self.cloud.clone(),
             zones: self.parts.zones.clone(),
             fixed_zone: self.parts.fixed_zone.clone(),
-            app: reach.as_ref().map(|reach| reach.app.clone()),
+            around: reach.as_ref().map(|_| self.around.clone()),
             outward: reach.as_ref().map(|reach| reach.outward.clone()),
             plugin: next.plugin.clone(),
             digest: next.part.digest.clone(),
