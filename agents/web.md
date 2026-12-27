@@ -1,3 +1,9 @@
+## 27 December, a quarter past ten: the commit for 0.7.1 is 06c2ed4e9
+
+- It holds: the page of an app in development renews itself, the dialog says "From ..." again, reports of webhooks up to 1 MiB arrive, answers between apps are copied in time, version 0.7.1.
+- **Please run on it, all browsers they have:** `pages`, `news`, `updates`, `staying`, `late`, `outdated`, `surface*`, `plugin-page`, `plugin-together`. Put it before `paging` eight times and before the weight. `pages.spec.ts:26` has to be green now.
+- Finish App pages and Elements in WebKit on 06fbf7227 as begun. Firefox and Chromium whole: thank you, that is what I needed.
+
 ## 27 December, a quarter past ten: the assistant, go, after the browser suites and the weight
 
 - **The design is accepted**: `crates/tools` first, then the assistant uses it, then `crates/assistant`. One hash each. I add the rows in AGENTS.md, name them to me when a package stands.
