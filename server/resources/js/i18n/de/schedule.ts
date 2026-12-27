@@ -22,4 +22,7 @@ export const deSchedule: Record<keyof typeof enSchedule, string> = {
   'plugin.calendar.key.move': 'Ausgewählten Eintrag verschieben',
   'plugin.calendar.key.resize': 'Länge des ausgewählten Eintrags ändern',
   'plugin.calendar.key.delete': 'Ausgewählten Eintrag löschen',
+  'plugin.calendar.busy': 'Beschäftigt',
+  'plugin.calendar.maybeBusy': 'Vielleicht beschäftigt',
+  'plugin.calendar.openMonth': '{month} öffnen',
 }

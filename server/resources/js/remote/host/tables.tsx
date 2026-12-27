@@ -109,7 +109,7 @@ function rowButtons({ session, node: { id, events } }: Props, t: ReturnType<type
   const actions = line.actions ?? []
   const press = (action: string) => void session.emit(id, 'action', { row: line.id, action })
   const fold = rowActions({ label: t('plugin.row.actions', { title: words(line.cells[0]) }), actions, listens: events.includes('action'), send: press })
-  if (narrow && fold.folded)
+  if (fold.folded && (narrow || fold.folded.always))
     return (
       <>
         {fold.kept}

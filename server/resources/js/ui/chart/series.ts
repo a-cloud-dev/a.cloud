@@ -4,11 +4,13 @@ const ORDER: readonly Signal[] = ['blue', 'amber', 'teal', 'orange', 'violet', '
 
 const SHAPES = ['circle', 'square', 'diamond', 'triangle'] as const
 
-export type Look = { color: string; shape: (typeof SHAPES)[number]; dash: string | undefined }
+export type Look = { signal: Signal; color: string; shape: (typeof SHAPES)[number]; dash: string | undefined }
 
 export function lookOf(at: number, signal: Signal | undefined): Look {
+  const worn = signal ?? ORDER[at % ORDER.length] ?? 'gray'
   return {
-    color: `var(--signal-${signal ?? ORDER[at % ORDER.length]})`,
+    signal: worn,
+    color: `var(--signal-${worn})`,
     shape: SHAPES[at % SHAPES.length] ?? 'circle',
     dash: at < SHAPES.length ? undefined : '7 3',
   }

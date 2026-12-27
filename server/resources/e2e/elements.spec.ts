@@ -2,33 +2,20 @@ import { mkdirSync } from 'node:fs'
 import { resolve } from 'node:path'
 import AxeBuilder from '@axe-core/playwright'
 import { expect, test, type Locator, type Page } from '@playwright/test'
+import { box, DRAWN, open, SHOTS } from './support/elements'
 import { GALLERY as BASE } from './support/gallery'
 
-const SHOTS = resolve(import.meta.dirname, '../../../artifacts/ui/elements')
 const WIDTHS = [375, 1440]
 const THEMES = ['light', 'dark']
 const REACH = 11
 const ONE_LINE = 2
 const NEAR = 16
-const DRAWN: Record<string, string> = { rows: '[data-slot=item]', facts: '[data-slot=section]', tabs: '[role=tab]', table: 'tbody tr[data-row]', timeline: '[role=treegrid] [role=row]', calendar: '[data-occ]', week: '[data-occ]', 'week-24': '[data-occ]', hidden: '[data-slot=item]', block: '[data-app-block]', rail: '[role=checkbox]', form: '.ProseMirror' }
 
 test.use({ baseURL: BASE })
 
 test.beforeAll(() => {
   mkdirSync(SHOTS, { recursive: true })
 })
-
-async function open(page: Page, name: string, width: number, theme = 'light') {
-  await page.setViewportSize({ width, height: 900 })
-  await page.goto(`/elements.html?case=${name}&theme=${theme}`)
-  await expect(page.locator(DRAWN[name] ?? 'main').first()).toBeVisible()
-}
-
-const box = async (locator: Locator) => {
-  const found = await locator.boundingBox()
-  if (!found) throw new Error('not on screen')
-  return found
-}
 
 const rowsOf = (page: Page, label: string) => page.getByRole('list', { name: label }).locator('[data-slot="item"]')
 
@@ -88,6 +75,8 @@ const RULES: Record<string, string[]> = {
   timeline: ['aria-required-children'],
   table: ['empty-table-header', 'aria-required-children'],
   calendar: ['label-content-name-mismatch', 'target-size'],
+  beside: ['color-contrast', 'aria-required-children'],
+  year: ['label-content-name-mismatch', 'target-size', 'color-contrast'],
   rows: ['target-size', 'color-contrast'],
   hidden: ['list', 'listitem', 'color-contrast'],
   block: ['color-contrast'],
@@ -268,3 +257,19 @@ test('the wheel turns the month once for a movement, and only when the page has 
   await expect.poll(() => page.evaluate(() => scrollY)).toBeGreaterThan(0)
   await shown('February 2027')
 })
+
+for (const theme of THEMES)
+  for (const width of WIDTHS)
+    test(`an action with a text stands in its row at ${width} px, ${theme}`, async ({ page }) => {
+      await open(page, 'kept', width, theme)
+      await page.screenshot({ path: resolve(SHOTS, `kept-${width}-${theme}.png`), fullPage: true })
+      for (const row of await rowsOf(page, 'Trash').all()) {
+        const button = row.getByText('Restore', { exact: true })
+        await expect(button).toBeVisible()
+        const { x, width: wide } = await box(button)
+        expect(x + wide).toBeLessThanOrEqual(width)
+        await expect(row.getByRole('button', { name: /^Actions of/ })).toBeVisible()
+      }
+      await expect(page.getByRole('status', { name: 'More' })).toBeVisible()
+      expect(await faults(page, ['color-contrast', 'button-name', 'label-content-name-mismatch'])).toEqual([])
+    })

@@ -14,6 +14,7 @@ export const COLLAPSED_LANES = 3
 type Props = {
   second: boolean
   days: readonly number[]
+  names?: readonly string[]
   bars: readonly BarSegment[]
   selectedId: string | null
   expanded: boolean
@@ -23,7 +24,7 @@ type Props = {
   ghost: ReactNode
 }
 
-export const AllDayRow = memo(function AllDayRow({ second, days, bars, selectedId, expanded, onToggle, tabbableId, ghostLane, ghost }: Props) {
+export const AllDayRow = memo(function AllDayRow({ second, days, names, bars, selectedId, expanded, onToggle, tabbableId, ghostLane, ghost }: Props) {
   const { fmt } = useScheduleText()
   const t = useT()
   const laneCount = bars.reduce((max, bar) => Math.max(max, bar.lane + 1), (ghostLane ?? -1) + 1)
@@ -39,7 +40,7 @@ export const AllDayRow = memo(function AllDayRow({ second, days, bars, selectedI
         {days.map((day, index) => {
           const mine = bars.filter((bar) => bar.lane < limit && Math.max(bar.startDay, first) === day)
           return (
-            <div key={day} role="gridcell" aria-label={`${fmt.dayLong(day)}, ${t('plugin.calendar.allDay')}`} className="border-l border-border">
+            <div key={day} role="gridcell" aria-label={`${names?.[index] ?? fmt.dayLong(day)}, ${t('plugin.calendar.allDay')}`} className="border-l border-border">
               {index === 0 ? ghost : null}
               {mine.map((bar) => {
                 const { key, entry } = bar.item

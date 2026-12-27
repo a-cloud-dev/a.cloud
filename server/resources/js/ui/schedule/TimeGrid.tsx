@@ -11,6 +11,8 @@ import { isoWeekday, isoWeekNumber, MS_DAY, MS_HOUR, zoneTable } from './time'
 import { packBars } from './bars'
 import { dayShape } from './day'
 import { layoutDays } from './dayLayout'
+import { layoutLanes, packLanes } from './lanes'
+import { PeopleHead } from './PeopleHead'
 import { AllDayRow, COLLAPSED_LANES } from './AllDayRow'
 import { DayColumns } from './DayColumns'
 import { takeDraft, takeDraftBar, withDraft } from './draftPlace'
@@ -32,6 +34,7 @@ type Props = {
   suggestion: ScheduleSpan | null
   newColor: Signal
   lanes: readonly ScheduleLane[]
+  sideBySide: boolean
   secondZone: string | null
   workHours: ScheduleWorkHours
   scrollKey: string
@@ -47,9 +50,12 @@ type Props = {
 
 const TITLE_PX = 20
 const READABLE_PX = 40
+const PERSON_PX = 144
 
 export function TimeGrid({ rootRef, ...props }: Props) {
-  const { days, hourHeight, items, itemMap, now } = props
+  const { hourHeight, items, itemMap, now } = props
+  const people = props.sideBySide ? props.lanes : []
+  const days = people.length > 0 ? people.map(() => props.days[0] ?? 0) : props.days
   const { fmt, zone } = useScheduleText()
   const t = useT()
   const scrollRef = useRef<HTMLDivElement>(null)
@@ -60,9 +66,11 @@ export function TimeGrid({ rootRef, ...props }: Props) {
   const daysSize = useElementSize(daysRef)
   const dayWidth = daysSize.width / Math.max(1, days.length)
   const titleLength = (TITLE_PX / hourHeight) * 60
+  const room = { minLength: titleLength, titleLength, capacity: dayWidth > 0 ? Math.floor(dayWidth / READABLE_PX) : Infinity }
   const drawn = withDraft(items, props.draft, zone, now)
-  const { layouts, places } = takeDraft(layoutDays(drawn, zone, days, { minLength: titleLength, titleLength, capacity: dayWidth > 0 ? Math.floor(dayWidth / READABLE_PX) : Infinity }))
-  const { bars, lane } = takeDraftBar(packBars(props.draft?.allDay ? drawn : items, days[0] ?? 0, (days[days.length - 1] ?? 0) + 1))
+  const { layouts, places } = takeDraft(people.length > 0 ? layoutLanes(drawn, people, zone, days[0] ?? 0, room) : layoutDays(drawn, zone, days, room))
+  const whole = props.draft?.allDay ? drawn : items
+  const { bars, lane } = takeDraftBar(people.length > 0 ? packLanes(whole, people, days[0] ?? 0) : packBars(whole, days[0] ?? 0, (days[days.length - 1] ?? 0) + 1))
   const interaction = useGridInteraction({
     zone,
     hourHeight,
@@ -103,6 +111,7 @@ export function TimeGrid({ rootRef, ...props }: Props) {
     const middle = (scroller.clientHeight - (headRef.current?.offsetHeight ?? 0)) / 2
     scroller.scrollTop = ((scroller.scrollTop + middle) * hourHeight) / before - middle
   }, [hourHeight])
+  const wide = people.length > 0 ? { minWidth: people.length * PERSON_PX } : undefined
   const secondBase = zoneTable(zone).localToInstant(firstDay * MS_DAY)
 
   return (
@@ -120,12 +129,12 @@ export function TimeGrid({ rootRef, ...props }: Props) {
         if (item) props.onItemKey(item, event)
       }}
     >
-      <div ref={scrollRef} className="scroll-thin relative min-h-0 flex-1 overflow-x-hidden overflow-y-scroll overscroll-contain">
-        <div ref={headRef} className="sticky top-0 z-6 bg-background" role="rowgroup">
+      <div ref={scrollRef} className={cn('scroll-thin relative min-h-0 flex-1 overflow-y-scroll overscroll-contain', wide ? 'overflow-x-auto' : 'overflow-x-hidden')}>
+        <div ref={headRef} className="sticky top-0 z-6 bg-background" style={wide} role="rowgroup">
           <div className="grid border-b border-border" style={gutterColumns(props.secondZone !== null)} role="row">
             <div className="flex items-end justify-center pb-2 text-xs text-subtle">{props.showWeek ? t('plugin.calendar.week', { n: String(isoWeekNumber(firstDay)) }) : null}</div>
             <div className="grid" style={columns}>
-              {days.map((day) => {
+              {people.length > 0 ? <PeopleHead people={people} /> : days.map((day) => {
                 const shape = dayShape(zone, day)
                 return (
                   <div key={day} role="columnheader" aria-label={fmt.dayLong(day)} className="flex min-w-0 flex-col items-center gap-0.5 py-1.5">
@@ -145,18 +154,19 @@ export function TimeGrid({ rootRef, ...props }: Props) {
           </div>
           <AllDayRow
             second={props.secondZone !== null}
-            days={days}
+            days={people.length > 0 ? days.map((day, column) => day + column) : days}
+            names={people.length > 0 ? people.map(({ name }) => name) : undefined}
             bars={bars}
             selectedId={props.selectedId}
             expanded={expanded || (lane ?? 0) >= COLLAPSED_LANES}
             onToggle={() => setExpanded(!expanded)}
             tabbableId={tabbableId}
             ghostLane={lane}
-            ghost={<AllDayGhosts lane={lane} days={days} store={interaction.store} items={itemMap} newColor={props.newColor} draft={props.draft} />}
+            ghost={<AllDayGhosts lane={lane} days={props.days} store={interaction.store} items={itemMap} newColor={props.newColor} draft={props.draft} />}
           />
         </div>
-        <div className="relative grid" role="row" style={{ ...gutterColumns(props.secondZone !== null), height: 24 * hourHeight }}>
-          <div className="relative" aria-hidden="true">
+        <div className="relative grid" role="row" style={{ ...gutterColumns(props.secondZone !== null), height: 24 * hourHeight, ...wide }}>
+          <div className={wide ? 'sticky left-0 z-5 bg-background' : 'relative'} aria-hidden="true">
             {Array.from({ length: 23 }, (_, index) => index + 1).map((hour) => (
               <span key={hour} className="absolute right-2 -translate-y-1/2 text-xs whitespace-nowrap text-subtle tabular-nums" style={{ top: hour * hourHeight }}>
                 {fmt.hourLabel(hour)}
@@ -184,12 +194,13 @@ export function TimeGrid({ rootRef, ...props }: Props) {
               tabbableId={tabbableId}
               store={interaction.store}
               lanes={props.lanes}
+              sideBySide={people.length > 0}
               workHours={props.workHours}
             />
             {todayIndex >= 0 ? (
               <div
                 className="pointer-events-none absolute z-4 h-0 border-t-2 border-destructive before:absolute before:-top-1.5 before:-left-1.5 before:size-2.5 before:rounded-full before:bg-destructive"
-                style={{ top: (nowMinute / 60) * hourHeight, left: `${(todayIndex / days.length) * 100}%`, width: `${100 / days.length}%` }}
+                style={{ top: (nowMinute / 60) * hourHeight, left: `${(todayIndex / days.length) * 100}%`, width: people.length > 0 ? '100%' : `${100 / days.length}%` }}
                 aria-hidden="true"
               />
             ) : null}

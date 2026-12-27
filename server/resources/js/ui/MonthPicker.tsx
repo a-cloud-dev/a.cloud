@@ -70,7 +70,7 @@ export function MonthPicker({ label, value, min, weekStart = 1, weekNumbers = fa
         ))}
         {Array.from({ length: WEEKS }, (_, week) => first + week * 7).flatMap((week) => [
           weekNumbers ? (
-            <span key={`w${week}`} aria-label={t('plugin.calendar.week', { n: String(isoWeekNumber(week + 3)) })} className="text-xs leading-7 text-subtle">
+            <span key={`w${week}`} aria-label={t('plugin.calendar.week', { n: String(isoWeekNumber(week + 3)) })} className="flex items-center justify-center text-xs text-subtle">
               {isoWeekNumber(week + 3)}
             </span>
           ) : null,

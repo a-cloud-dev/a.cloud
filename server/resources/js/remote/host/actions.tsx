@@ -54,19 +54,21 @@ export function RemoteEmpty({ node: { props }, children = [] }: PartProps<'Empty
 export function RemoteToast({ session, node }: PartProps<'Toast'>) {
   const { props } = node
   const { name, id: plugin } = session.plugin
-  const run = sends(session, node)('action')
-  const action = props.action && run ? { label: props.action, run } : undefined
+  const buttonFor = (label: string | undefined, run: (() => void) | undefined) => (label !== undefined && run ? { label, run } : undefined)
+  const action = buttonFor(props.action, sends(session, node)('action'))
+  const second = buttonFor(props.second, sends(session, node)('second'))
   const shown = `plugin:${plugin}`
-  const hasAction = action !== undefined
-  const show = useEffectEvent(() => notify(`${name}: ${props.message}`, { id: shown, action }))
+  const hasAction = action !== undefined || second !== undefined
+  const show = useEffectEvent(() => notify(`${name}: ${props.message}`, { id: shown, action, second }))
   useEffect(() => void show(), [props.message])
-  useEffect(() => (hasAction ? () => dismissSnackbar(shown) : undefined), [hasAction, props.action, shown])
+  useEffect(() => (hasAction ? () => dismissSnackbar(shown) : undefined), [hasAction, props.action, props.second, shown])
   return null
 }
 
 type PluginAction = NonNullable<PropsOf<'ListItem'>['actions']>[number]
 
 export function ActionButton({ action, listens, onClick }: { action: PluginAction; listens: boolean; onClick: () => void }) {
+  if (action.text !== undefined) return <Button variant="outlined" compact tone={action.danger ? 'danger' : 'default'} aria-label={action.label} aria-pressed={action.pressed} disabled={action.disabled || !listens} onClick={onClick}>{action.text}</Button>
   return (
     <IconButton
       small
@@ -85,12 +87,14 @@ type RowActions = { label: string; actions: NonNullable<PropsOf<'ListItem'>['act
 
 export function rowActions({ label, actions, listens, send }: RowActions) {
   const button = (action: PluginAction) => <ActionButton key={action.id} action={action} listens={listens} onClick={() => send(action.id)} />
-  const kept = actions.filter((action) => action.pressed)
-  const revealed = actions.filter((action) => !action.pressed)
+  const stays = (action: PluginAction) => action.pressed === true || action.text !== undefined
+  const kept = actions.filter(stays)
+  const always = actions.some((action) => action.text !== undefined)
+  const revealed = actions.filter((action) => !stays(action))
   const entries = revealed.map<MenuEntry>((action) => ({ id: action.id, label: action.label, icon: PLUGIN_ICON_GLYPHS[action.icon], danger: action.danger, disabled: action.disabled || !listens, onSelect: () => send(action.id) }))
   return {
     kept: kept.length > 0 ? kept.map(button) : undefined,
     revealed: revealed.length > 0 ? revealed.map(button) : undefined,
-    folded: revealed.length > 1 ? { label, entries } : undefined,
+    folded: revealed.length > (always ? 0 : 1) ? { label, entries, always } : undefined,
   }
 }

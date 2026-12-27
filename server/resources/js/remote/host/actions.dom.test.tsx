@@ -86,6 +86,16 @@ describe('actions of a plugin page', () => {
     expect(shown()).toContain('Notes: Tide saved')
   })
 
+  test('a message may have a second button, which is told on its own', async () => {
+    const view = await draw([[2, 'Toast', { message: 'Tide moved', action: 'Undo', second: 'Show' }, ['action', 'second'], []]])
+    const told = toast.getToasts().find((entry) => 'title' in entry && entry.title === 'Notes: Tide moved')
+    const second = told && 'cancel' in told ? told.cancel : undefined
+    if (typeof second !== 'object' || second === null || !('onClick' in second)) throw new Error('no second button')
+    expect(second.label).toBe('Show')
+    Reflect.apply(second.onClick, undefined, [])
+    expect(view.sent).toEqual([['second', null]])
+  })
+
   test('a switch takes effect at once', async () => {
     const view = await draw([[2, 'Switch', { label: 'Show archived', checked: false }, ['change'], []]])
     await click(view.container.querySelector('[role="switch"]'))
@@ -93,6 +103,29 @@ describe('actions of a plugin page', () => {
     expect(view.sent).toEqual([['change', true]])
     expect(view.container.querySelector('label')?.textContent).toBe('Show archived')
     expect(view.container.querySelector('[role="switch"]')?.getAttribute('aria-checked')).toBe('true')
+  })
+
+  test('an action with a text always stands in the row, the others are in its menu', async () => {
+    const view = await draw([
+      [2, 'List', { label: 'Trash' }, [], [3]],
+      [3, 'ListItem', { title: 'Tide tables', actions: [{ id: 'restore', icon: 'restore', label: 'Restore Tide tables', text: 'Restore' }, { id: 'drop', icon: 'trash', label: 'Delete Tide tables', danger: true }] }, ['action'], []],
+    ])
+    const buttons = [...view.container.querySelectorAll('button')]
+    expect(buttons.map((button) => [button.getAttribute('aria-label'), button.textContent])).toEqual([['Restore Tide tables', 'Restore'], ['Actions of Tide tables', '']])
+    expect(view.container.querySelector('[data-slot="row-actions"]')).toBeNull()
+    await click(buttons[0])
+    expect(view.sent).toEqual([['action', 'restore']])
+  })
+
+  test('a list that is loading shows the shape of its rows until there are some', async () => {
+    const view = await draw([[2, 'List', { label: 'Trash', empty: 'Nothing here', loading: true }, [], []]])
+    const waiting = view.container.querySelector('[role="status"]')
+    expect(waiting?.getAttribute('aria-label')).toBe('Trash')
+    expect(waiting?.getAttribute('aria-busy')).toBe('true')
+    expect(view.container.textContent).toBe('')
+    view.update([2, 'List', { label: 'Trash', empty: 'Nothing here' }, [], []])
+    await act(async () => undefined)
+    expect(view.container.textContent).toContain('Nothing here')
   })
 
   test('an empty state has its buttons', async () => {
