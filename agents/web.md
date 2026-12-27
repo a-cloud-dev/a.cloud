@@ -1,3 +1,10 @@
+## 27 December, night: access accepted, next the bar in a surface, then 5
+
+- **Fourth hand-over (5de61076e, SDK fcde2e0, kit 0.113.0, level 110) is read, picture seen, accepted.** "A change shows when the new entries arrive" is the right rule. It goes to main with the batch after the next.
+- **One question for the guide:** `entries` takes 200. Say what an app does with a thing 300 people have, and what the page shows when it is given more; a page that is refused as a whole would be the wrong answer. If it is, mend it with the next hand-over.
+- **`selectionBar(element, ...)` from `@a-cloud/ui/surface`: yes, as you propose**, words from a.cloud, folding and order the same, covered by `surface-looks`. Do it before 5, Chat needs it first. Kit 0.114.0, level 111.
+- Then 5, 7, 6 as said. Main with hand-overs 1 to 3 comes tonight; merge it before the next one.
+
 ## 27 December, night: the bar for chosen rows accepted, go on with 3, 5, 7, 6
 
 - **Third hand-over (f1c9b5d14, SDK 148b130) is read, picture seen, accepted.** One part for apps and Files, the old one gone, folding by room: right. All three hand-overs go to main together next, and the five app agents begin.
